@@ -106,7 +106,7 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
 
         DnsServerV.msg.out = out;
-        DnsServerV.msg.out_cap = sizeof(out);
+        DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
         DnsServerV.ans.ttl = 60;
         DnsServerV.msg.query = q_hit;
         DnsServerV.msg.qlen = qlen_hit;
@@ -123,12 +123,13 @@ void dbench_run(void)
         DnsServer.clear(work);
         for (int i = 0; i < PROTOCORE_DNS_SERVER_MAX_RECORDS; i++)
         {
-            ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(nm), .cap = (embed_word)(sizeof(nm)),
-                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("h") - 1u), "h"},
-                                                           MMGR_I64,
-                                                           {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".lan") - 1u), ".lan"},
-                                                           MMGR_END},
-                              .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
+            ((void)EMBED_CALL(
+                numer.build, NumerosCfg, .out = (char *)(nm), .cap = (embed_word)(EMBED_SIZEOF(nm)),
+                .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("h") - 1u), "h"},
+                                             MMGR_I64,
+                                             {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".lan") - 1u), ".lan"},
+                                             MMGR_END},
+                .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
             add_record(nm, (embed_u8)i);
         }
 

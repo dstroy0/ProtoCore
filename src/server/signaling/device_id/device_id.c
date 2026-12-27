@@ -56,8 +56,8 @@ void protocore_device_id_from_mac(const embed_u8 *work)
         return;
     }
     sha1.begin(w);
-    sha1.take(w, input, sizeof(input));
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = h, .at = sha1.finish(w), .size = sizeof(h));
+    sha1.take(w, input, EMBED_SIZEOF(input));
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = h, .at = sha1.finish(w), .size = EMBED_SIZEOF(h));
     guard->buf_release(w, protocore_secure_owner());
     h[6] = (embed_u8)((h[6] & 0x0F) | 0x50); // version 5
     h[8] = (embed_u8)((h[8] & 0x3F) | 0x80); // RFC 4122 variant

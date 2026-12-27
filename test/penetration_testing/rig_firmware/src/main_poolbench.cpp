@@ -116,14 +116,15 @@ static void bench_release(embed_word n)
     char label[48];
 
     ([&]() -> int {
-        static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("protocore_plaintext_release ") - 1u), "protocore_plaintext_release "},
-            MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("B") - 1u), "B"},
-            MMGR_END};
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u,
+                                           (embed_u16)(EMBED_SIZEOF("protocore_plaintext_release ") - 1u),
+                                           "protocore_plaintext_release "},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("B") - 1u), "B"},
+                                          MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)n))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (embed_word)(sizeof(label)),
-                               .spec = spec, .vals = values, .nvals = 1u);
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label),
+                               .cap = (embed_word)(EMBED_SIZEOF(label)), .spec = spec, .vals = values, .nvals = 1u);
     }());
     embed_u32 c0 = cyc_now();
     for (embed_u32 i = 0; i < BENCH_ITERS; i++)
@@ -138,13 +139,13 @@ static void bench_release(embed_word n)
 
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("secure_release ") - 1u), "secure_release "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("secure_release ") - 1u), "secure_release "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("B (wipes)") - 1u), "B (wipes)"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("B (wipes)") - 1u), "B (wipes)"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)n))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (embed_word)(sizeof(label)),
-                               .spec = spec, .vals = values, .nvals = 1u);
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label),
+                               .cap = (embed_word)(EMBED_SIZEOF(label)), .spec = spec, .vals = values, .nvals = 1u);
     }());
     c0 = cyc_now();
     for (embed_u32 i = 0; i < BENCH_ITERS; i++)
@@ -185,7 +186,7 @@ static int cmp_u32(const void *a, const void *b)
             expr;                                                                                                      \
             g_spread[_i] = cyc_now() - _a;                                                                             \
         }                                                                                                              \
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_spread, .bytes = sizeof(g_spread[0]),                        \
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = g_spread, .bytes = EMBED_SIZEOF(g_spread[0]),                  \
                          .scratch = g_spread_scratch, .count = SPREAD_N, .order = cmp_u32);                            \
         Serial.printf("PB %-30s min=%-7u med=%-7u max=%-7u spread=%ux\n", label, g_spread[0], g_spread[SPREAD_N / 2],  \
                       g_spread[SPREAD_N - 1], g_spread[0] ? (unsigned)(g_spread[SPREAD_N - 1] / g_spread[0]) : 0u);    \

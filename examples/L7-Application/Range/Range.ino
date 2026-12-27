@@ -61,7 +61,7 @@ static void make_demo_file()
     }
     for (int k = 0; k < 4; k++) // 4 * 256 = 1024 bytes
     {
-        f.write(buf, sizeof(buf));
+        f.write(buf, EMBED_SIZEOF(buf));
     }
     f.close();
 }

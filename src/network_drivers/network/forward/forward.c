@@ -86,7 +86,7 @@ struct ForwardStorage
 // that pointer plus a compile-time offset. Thus the assert below proves the span covers them before
 // anything runs.
 #define FORWARD_OFF_CTX 0u
-EMBED_STATIC_ASSERT(FORWARD_OFF_CTX + sizeof(struct ForwardStorage) <= PROTOCORE_FORWARD_BORROW,
+EMBED_STATIC_ASSERT(FORWARD_OFF_CTX + EMBED_SIZEOF(struct ForwardStorage) <= PROTOCORE_FORWARD_BORROW,
                     "PROTOCORE_FORWARD_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -304,17 +304,18 @@ void protocore_forward_reset(embed_u8 *work)
 {
     // The interfaces belong to layer 1. A reset of this plane leaves them registered.
     EMBED_CALL(memor.set, MemoriaCfg, .dst = FORWARD_CTX(work)->rules, .val = 0,
-               .bytes = sizeof(FORWARD_CTX(work)->rules));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = FORWARD_CTX(work)->acl, .val = 0, .bytes = sizeof(FORWARD_CTX(work)->acl));
+               .bytes = EMBED_SIZEOF(FORWARD_CTX(work)->rules));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = FORWARD_CTX(work)->acl, .val = 0,
+               .bytes = EMBED_SIZEOF(FORWARD_CTX(work)->acl));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = FORWARD_CTX(work)->routes, .val = 0,
-               .bytes = sizeof(FORWARD_CTX(work)->routes));
+               .bytes = EMBED_SIZEOF(FORWARD_CTX(work)->routes));
     FORWARD_CTX(work)->acl_default = PROTOCORE_FWD_ALLOW;
 #if PROTOCORE_FWD_INSPECT
     FORWARD_CTX(work)->inspector = EMBED_NULL;
     FORWARD_CTX(work)->inspect_ctx = EMBED_NULL;
 #endif
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &FORWARD_CTX(work)->stats, .val = 0,
-               .bytes = sizeof(FORWARD_CTX(work)->stats));
+               .bytes = EMBED_SIZEOF(FORWARD_CTX(work)->stats));
 }
 
 void protocore_forward_acl_set_default(embed_u8 *work)

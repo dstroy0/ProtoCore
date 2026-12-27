@@ -133,7 +133,7 @@ static embed_bool ssh_host_read_pins(const char *text)
     HexV.io.text = text;
     HexV.io.n = len;
     HexV.io.bytes = &ssh_host_pins[0][0];
-    HexV.io.cap = sizeof(ssh_host_pins);
+    HexV.io.cap = EMBED_SIZEOF(ssh_host_pins);
     Hex.decode(ssh_host_borrow);
     // Explicit cast widens the count of bytes, which the bound of 4 pins holds far below the range of embed_i32
     if (HexV.i32 != (embed_i32)(len / 2u))
@@ -213,7 +213,7 @@ static void ssh_host_key(void)
 {
     embed_u8 seed[32];
     RngV.fill_args.out = seed;
-    RngV.fill_args.len = sizeof(seed);
+    RngV.fill_args.len = EMBED_SIZEOF(seed);
     Rng.fill(protocore_rng_span());
     protocore_ssh_hostkey_ed25519_set(seed);
     for (embed_u32 draw = 0u; (draw < SSH_HOST_ECDSA_DRAWS) && !protocore_ssh_hostkey_ecdsa_available(); draw++)
@@ -221,7 +221,7 @@ static void ssh_host_key(void)
         Rng.fill(protocore_rng_span());
         protocore_ssh_hostkey_ecdsa_set(seed);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .val = 0, .bytes = sizeof(seed));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .val = 0, .bytes = EMBED_SIZEOF(seed));
 }
 
 // Reads the DER of an RSA host key from the file that @p path names, puts it in NVS, and loads it. A null path loads
@@ -233,17 +233,18 @@ static embed_bool ssh_host_rsa_key(const char *path)
     {
         return EMBED_TRUE;
     }
-    const intptr_t file = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
+    const embed_i64 file = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
     if (file == -1)
     {
         return EMBED_FALSE;
     }
     embed_word len = 0u;
     embed_i32 got = 1;
-    while (got > 0 && len < sizeof(ssh_host_rsa_der))
+    while (got > 0 && len < EMBED_SIZEOF(ssh_host_rsa_der))
     {
         // Explicit cast narrows the room, which the buffer above holds far below 4 GiB
-        got = protocore_platform_file_read(file, ssh_host_rsa_der + len, (embed_u32)(sizeof(ssh_host_rsa_der) - len));
+        got = protocore_platform_file_read(file, ssh_host_rsa_der + len,
+                                           (embed_u32)(EMBED_SIZEOF(ssh_host_rsa_der) - len));
         len += got > 0 ? (embed_word)got : 0u;
     }
     protocore_platform_file_close(file);
@@ -252,7 +253,7 @@ static embed_bool ssh_host_rsa_key(const char *path)
     {
         stored = protocore_nvs_put_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, ssh_host_rsa_der, len);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ssh_host_rsa_der, .val = 0, .bytes = sizeof(ssh_host_rsa_der));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ssh_host_rsa_der, .val = 0, .bytes = EMBED_SIZEOF(ssh_host_rsa_der));
     if (!stored)
     {
         return EMBED_FALSE;
@@ -266,7 +267,7 @@ static embed_bool ssh_host_rsa_key(const char *path)
 static const char *ssh_host_env(const char *name)
 {
     static char value[4096];
-    return protocore_platform_env_get(name, value, sizeof(value)) ? value : EMBED_NULL;
+    return protocore_platform_env_get(name, value, EMBED_SIZEOF(value)) ? value : EMBED_NULL;
 }
 
 int main(int argc, char **argv)

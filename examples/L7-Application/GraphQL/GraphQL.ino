@@ -60,7 +60,7 @@ static bool resolver(const char *path, const protocore_gql_args *args, protocore
     {
         static char ip[20];
         Physical.egress_ip(protocore_physical_span()); // octet n of the egress IPv4 is PhysicalV.ip[n]
-        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(PhysicalV.ip[0])), MMGR_VU64((embed_u64)(PhysicalV.ip[1])), MMGR_VU64((embed_u64)(PhysicalV.ip[2])), MMGR_VU64((embed_u64)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip), .cap = (embed_word)(sizeof(ip)), .spec = spec, .vals = values, .nvals = 4u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(PhysicalV.ip[0])), MMGR_VU64((embed_u64)(PhysicalV.ip[1])), MMGR_VU64((embed_u64)(PhysicalV.ip[2])), MMGR_VU64((embed_u64)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip), .cap = (embed_word)(EMBED_SIZEOF(ip)), .spec = spec, .vals = values, .nvals = 4u); }());
         out->type = protocore_gql_type::PROTOCORE_GQL_STR;
         out->s = ip;
         return true;
@@ -72,7 +72,7 @@ static bool resolver(const char *path, const protocore_gql_args *args, protocore
         GraphQL.arg_str(protocore_graphql_span());
         const char *who = GraphQLV.ok ? GraphQLV.text : "?";
         static char b[64];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("hi ") - 1u), "hi "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(who))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("hi ") - 1u), "hi "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(who))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         out->type = protocore_gql_type::PROTOCORE_GQL_STR;
         out->s = b;
         return true;
@@ -99,7 +99,7 @@ void setup()
         GraphQLV.request.len = req->body_len;
         GraphQLV.request.resolver = resolver;
         GraphQLV.response.out = body;
-        GraphQLV.response.cap = sizeof(body);
+        GraphQLV.response.cap = EMBED_SIZEOF(body);
         GraphQL.execute(protocore_graphql_span());
         protocore_gql_result rc = GraphQLV.result;
         // The engine writes {"data":...} on success or {"errors":...} on a parse

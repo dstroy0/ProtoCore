@@ -462,7 +462,7 @@ static void missing_reset(void)
 static void missing_put(const char *s)
 {
     embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_missing), .cap = MMGR_CARCER_MAX);
-    while (*s && n + 1 < sizeof(g_missing))
+    while (*s && n + 1 < EMBED_SIZEOF(g_missing))
     {
         g_missing[n++] = *s++;
     }
@@ -529,11 +529,11 @@ void test_the_xml_checker_rejects_malformed_documents(void)
         "text",           // No element.
         "",               //
     };
-    for (embed_word i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(GOOD) / EMBED_SIZEOF(GOOD[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(xml_wf(GOOD[i]), GOOD[i]);
     }
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(xml_wf(BAD[i]), BAD[i]);
     }
@@ -542,7 +542,7 @@ void test_the_xml_checker_rejects_malformed_documents(void)
 static char g_buf[8192];
 
 // The capacity that the four builders give.
-static embed_word g_cap = sizeof(g_buf);
+static embed_word g_cap = EMBED_SIZEOF(g_buf);
 
 static embed_word build_streams(void)
 {
@@ -662,7 +662,7 @@ void test_every_document_is_well_formed_xml(void)
     MtConnectV.streams.component_id = "d1";
     MtConnectV.streams.device_uuid = "uuid-1";
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 7;
     MtConnectV.streams.device_name = "VF2";
     MtConnectV.query.from = 1000;
@@ -680,19 +680,19 @@ void test_root_namespaces_are_the_published_target_namespaces(void)
     char v[128];
 
     TEST_ASSERT_TRUE(build_streams() > 0);
-    attr_value(find_tag_from(g_buf, "MTConnectStreams"), "xmlns", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "MTConnectStreams"), "xmlns", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("urn:mtconnect.org:MTConnectStreams:1.4", v);
 
     TEST_ASSERT_TRUE(build_devices() > 0);
-    attr_value(find_tag_from(g_buf, "MTConnectDevices"), "xmlns", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "MTConnectDevices"), "xmlns", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("urn:mtconnect.org:MTConnectDevices:1.4", v);
 
     TEST_ASSERT_TRUE(build_assets() > 0);
-    attr_value(find_tag_from(g_buf, "MTConnectAssets"), "xmlns", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "MTConnectAssets"), "xmlns", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("urn:mtconnect.org:MTConnectAssets:1.4", v);
 
     TEST_ASSERT_TRUE(build_error() > 0);
-    attr_value(find_tag_from(g_buf, "MTConnectError"), "xmlns", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "MTConnectError"), "xmlns", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("urn:mtconnect.org:MTConnectError:1.4", v);
 }
 
@@ -744,7 +744,7 @@ void test_every_header_carries_the_attributes_its_schema_marks_required(void)
     missing_reset();
 
     TEST_ASSERT_TRUE(build_streams() > 0);
-    require_attrs(g_buf, "Header", "streams", STREAMS, sizeof(STREAMS) / sizeof(STREAMS[0]));
+    require_attrs(g_buf, "Header", "streams", STREAMS, EMBED_SIZEOF(STREAMS) / EMBED_SIZEOF(STREAMS[0]));
 
     MtConnectV.streams.next_seq = 1000;
     MtConnect.ring_init(protocore_mtconnect_span());
@@ -759,23 +759,23 @@ void test_every_header_carries_the_attributes_its_schema_marks_required(void)
     MtConnectV.streams.component_id = "d1";
     MtConnectV.streams.device_uuid = "uuid-1";
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 7;
     MtConnectV.streams.device_name = "VF2";
     MtConnectV.query.from = 1000;
     MtConnectV.query.count = 10;
     MtConnect.ring_query(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.n > 0);
-    require_attrs(g_buf, "Header", "sample", STREAMS, sizeof(STREAMS) / sizeof(STREAMS[0]));
+    require_attrs(g_buf, "Header", "sample", STREAMS, EMBED_SIZEOF(STREAMS) / EMBED_SIZEOF(STREAMS[0]));
 
     TEST_ASSERT_TRUE(build_devices() > 0);
-    require_attrs(g_buf, "Header", "devices", DEVICES, sizeof(DEVICES) / sizeof(DEVICES[0]));
+    require_attrs(g_buf, "Header", "devices", DEVICES, EMBED_SIZEOF(DEVICES) / EMBED_SIZEOF(DEVICES[0]));
 
     TEST_ASSERT_TRUE(build_assets() > 0);
-    require_attrs(g_buf, "Header", "assets", ASSETS, sizeof(ASSETS) / sizeof(ASSETS[0]));
+    require_attrs(g_buf, "Header", "assets", ASSETS, EMBED_SIZEOF(ASSETS) / EMBED_SIZEOF(ASSETS[0]));
 
     TEST_ASSERT_TRUE(build_error() > 0);
-    require_attrs(g_buf, "Header", "error", ERRORS, sizeof(ERRORS) / sizeof(ERRORS[0]));
+    require_attrs(g_buf, "Header", "error", ERRORS, EMBED_SIZEOF(ERRORS) / EMBED_SIZEOF(ERRORS[0]));
 
     TEST_ASSERT_EQUAL_STRING("", g_missing);
 }
@@ -803,7 +803,7 @@ void test_the_device_stream_carries_name_and_uuid(void)
     MtConnectV.streams.component_id = "d1";
     MtConnectV.streams.device_uuid = "uuid-1";
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 7;
     MtConnectV.streams.device_name = "VF2";
     MtConnectV.query.from = 1000;
@@ -841,7 +841,7 @@ void test_the_component_stream_groups_each_category_once_and_in_order(void)
     MtConnectV.window.first_seq = 1u;
     MtConnectV.window.last_seq = 0u;
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 7;
     MtConnectV.streams.next_seq = 100;
     MtConnectV.streams.device_name = "VF2";
@@ -903,7 +903,7 @@ void test_a_sample_and_an_event_carry_the_required_result_attributes(void)
     MtConnectV.window.first_seq = 1u;
     MtConnectV.window.last_seq = 0u;
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 7;
     MtConnectV.streams.next_seq = 100;
     MtConnectV.streams.device_name = "VF2";
@@ -931,13 +931,13 @@ void test_a_sample_and_an_event_carry_the_required_result_attributes(void)
     TEST_ASSERT_EQUAL_STRING("", g_missing);
 
     char v[64];
-    attr_value(find_tag_from(g_buf, "Position"), "sequence", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "Position"), "sequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("11", v);
-    attr_value(find_tag_from(g_buf, "Position"), "dataItemId", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "Position"), "dataItemId", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("Xabs", v);
-    text_of(g_buf, "Position", v, sizeof(v));
+    text_of(g_buf, "Position", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1.5", v);
-    text_of(g_buf, "Execution", v, sizeof(v));
+    text_of(g_buf, "Execution", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("ACTIVE", v);
 }
 
@@ -949,7 +949,7 @@ void test_a_condition_is_one_of_the_four_published_states(void)
     static const char *const STATE[] = {"Unavailable", "Normal", "Warning", "Fault"};
     static const char *const REQ[] = {"sequence", "timestamp", "dataItemId", "type"};
 
-    for (embed_word i = 0; i < sizeof(STATE) / sizeof(STATE[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(STATE) / EMBED_SIZEOF(STATE[0]); i++)
     {
         MtConnectV.doc.sender = "agent-1";
         MtConnectV.streams.component = "Device";
@@ -959,7 +959,7 @@ void test_a_condition_is_one_of_the_four_published_states(void)
         MtConnectV.window.first_seq = 1u;
         MtConnectV.window.last_seq = 0u;
         MtConnectV.doc.out = g_buf;
-        MtConnectV.doc.cap = sizeof(g_buf);
+        MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
         MtConnectV.doc.instance_id = 7;
         MtConnectV.streams.next_seq = 100;
         MtConnectV.streams.device_name = "VF2";
@@ -980,7 +980,7 @@ void test_a_condition_is_one_of_the_four_published_states(void)
         TEST_ASSERT_EQUAL_STRING("", g_missing);
 
         char v[64];
-        attr_value(find_tag_from(g_buf, STATE[i]), "type", v, sizeof(v));
+        attr_value(find_tag_from(g_buf, STATE[i]), "type", v, EMBED_SIZEOF(v));
         TEST_ASSERT_EQUAL_STRING("SYSTEM", v);
     }
 
@@ -993,7 +993,7 @@ void test_a_condition_is_one_of_the_four_published_states(void)
     MtConnectV.window.first_seq = 1u;
     MtConnectV.window.last_seq = 0u;
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 7;
     MtConnectV.streams.next_seq = 100;
     MtConnectV.streams.device_name = "VF2";
@@ -1008,7 +1008,7 @@ void test_a_condition_is_one_of_the_four_published_states(void)
     MtConnect.streams_end(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.n > 0);
     int found = 0;
-    for (embed_word i = 0; i < sizeof(STATE) / sizeof(STATE[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(STATE) / EMBED_SIZEOF(STATE[0]); i++)
     {
         found += find_tag_from(g_buf, STATE[i]) ? 1 : 0;
     }
@@ -1025,7 +1025,7 @@ void test_a_data_item_carries_its_required_attributes_and_a_published_category(v
     MtConnectV.assets.asset_count = 0u;
     MtConnectV.doc.sender = "agent-1";
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 7;
     MtConnectV.device.device_id = "d1";
     MtConnectV.device.device_name = "VF2";
@@ -1069,7 +1069,7 @@ void test_a_data_item_carries_its_required_attributes_and_a_published_category(v
             }
         }
         char v[64];
-        attr_value(tag, "category", v, sizeof(v));
+        attr_value(tag, "category", v, EMBED_SIZEOF(v));
         TEST_ASSERT_EQUAL_STRING(CATEGORY[i], v);
         p = tag + 1;
     }
@@ -1096,9 +1096,9 @@ void test_the_probed_device_carries_id_name_and_uuid(void)
 
     char v[64];
     const char *tag = find_tag_from(g_buf, "Device");
-    attr_value(tag, "id", v, sizeof(v));
+    attr_value(tag, "id", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("d1", v);
-    attr_value(tag, "uuid", v, sizeof(v));
+    attr_value(tag, "uuid", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("uuid-1", v);
 }
 
@@ -1118,7 +1118,7 @@ void test_markup_characters_in_values_are_escaped(void)
     MtConnectV.window.first_seq = 1u;
     MtConnectV.window.last_seq = 0u;
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 1;
     MtConnectV.streams.next_seq = 1;
     MtConnectV.streams.device_name = NAME;
@@ -1135,14 +1135,14 @@ void test_markup_characters_in_values_are_escaped(void)
     TEST_ASSERT_TRUE_MESSAGE(xml_wf(g_buf), "escaping produced a document that does not parse");
 
     char v[128];
-    attr_value(find_tag_from(g_buf, "DeviceStream"), "name", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "DeviceStream"), "name", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING(NAME, v);
-    text_of(g_buf, "Message", v, sizeof(v));
+    text_of(g_buf, "Message", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING(VALUE, v);
 
     TEST_ASSERT_TRUE(build_error() > 0);
     TEST_ASSERT_TRUE(xml_wf(g_buf));
-    text_of(g_buf, "Error", v, sizeof(v));
+    text_of(g_buf, "Error", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("'from' must be <= 99", v);
 }
 
@@ -1195,19 +1195,19 @@ void test_the_cutting_tool_reports_its_asset_id_and_life_values(void)
 
     const char *tool = find_tag_from(g_buf, "CuttingTool");
     TEST_ASSERT_NOT_NULL(tool);
-    attr_value(tool, "assetId", v, sizeof(v));
+    attr_value(tool, "assetId", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("T5", v);
-    attr_value(tool, "timestamp", v, sizeof(v));
+    attr_value(tool, "timestamp", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("2026-01-01T00:00:00Z", v);
 
     const char *first = find_tag_from(g_buf, "ToolLife");
-    text_of(first, "ToolLife", v, sizeof(v));
+    text_of(first, "ToolLife", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("37", v);
-    attr_value(first, "type", v, sizeof(v));
+    attr_value(first, "type", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("MINUTES", v);
 
     const char *second = find_tag_from(first + 1, "ToolLife");
-    text_of(second, "ToolLife", v, sizeof(v));
+    text_of(second, "ToolLife", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("12", v);
 }
 
@@ -1224,7 +1224,7 @@ void test_overflow_reports_zero_length(void)
     MtConnectV.window.first_seq = 1u;
     MtConnectV.window.last_seq = 0u;
     MtConnectV.doc.out = small;
-    MtConnectV.doc.cap = sizeof(small);
+    MtConnectV.doc.cap = EMBED_SIZEOF(small);
     MtConnectV.doc.instance_id = 1;
     MtConnectV.streams.next_seq = 1;
     MtConnectV.streams.device_name = "VF2";
@@ -1270,7 +1270,7 @@ void test_overflow_reports_zero_length(void)
     MtConnectV.err.error_code = "OUT_OF_RANGE";
     MtConnectV.err.message = "x";
     MtConnectV.doc.out = EMBED_NULL;
-    MtConnectV.doc.cap = sizeof(small);
+    MtConnectV.doc.cap = EMBED_SIZEOF(small);
     MtConnect.error(protocore_mtconnect_span());
     TEST_ASSERT_EQUAL_size_t(0u, MtConnectV.n);
 
@@ -1368,7 +1368,7 @@ void test_sample_query_replays_the_requested_window(void)
     MtConnectV.streams.component_id = "d1";
     MtConnectV.streams.device_uuid = "uuid-1";
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 7;
     MtConnectV.streams.device_name = "VF2";
     MtConnectV.query.from = 1000;
@@ -1376,16 +1376,16 @@ void test_sample_query_replays_the_requested_window(void)
     MtConnect.ring_query(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.n > 0);
     const char *h = find_tag_from(g_buf, "Header");
-    attr_value(h, "firstSequence", v, sizeof(v));
+    attr_value(h, "firstSequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1000", v);
-    attr_value(h, "lastSequence", v, sizeof(v));
+    attr_value(h, "lastSequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1002", v);
-    attr_value(h, "nextSequence", v, sizeof(v));
+    attr_value(h, "nextSequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1003", v);
     TEST_ASSERT_EQUAL_INT(3, count_tag(g_buf, "Position"));
-    attr_value(find_tag_from(g_buf, "Position"), "sequence", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "Position"), "sequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1000", v);
-    text_of(g_buf, "Position", v, sizeof(v));
+    text_of(g_buf, "Position", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1.0", v);
 
     MtConnectV.doc.sender = "agent-1";
@@ -1393,19 +1393,19 @@ void test_sample_query_replays_the_requested_window(void)
     MtConnectV.streams.component_id = "d1";
     MtConnectV.streams.device_uuid = "uuid-1";
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 7;
     MtConnectV.streams.device_name = "VF2";
     MtConnectV.query.from = 1001;
     MtConnectV.query.count = 1;
     MtConnect.ring_query(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.n > 0);
-    attr_value(find_tag_from(g_buf, "Header"), "nextSequence", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "Header"), "nextSequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1002", v);
     TEST_ASSERT_EQUAL_INT(1, count_tag(g_buf, "Position"));
-    attr_value(find_tag_from(g_buf, "Position"), "sequence", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "Position"), "sequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1001", v);
-    text_of(g_buf, "Position", v, sizeof(v));
+    text_of(g_buf, "Position", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("2.0", v);
 }
 
@@ -1431,7 +1431,7 @@ void test_sample_query_clamps_a_stale_from(void)
     MtConnectV.streams.component_id = "d1";
     MtConnectV.streams.device_uuid = "uuid-1";
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 7;
     MtConnectV.streams.device_name = "VF2";
     MtConnectV.query.from = 0;
@@ -1440,12 +1440,12 @@ void test_sample_query_clamps_a_stale_from(void)
     TEST_ASSERT_TRUE(MtConnectV.n > 0);
 
     const char *h = find_tag_from(g_buf, "Header");
-    attr_value(h, "firstSequence", v, sizeof(v));
+    attr_value(h, "firstSequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1001", v);
-    attr_value(h, "nextSequence", v, sizeof(v));
+    attr_value(h, "nextSequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1003", v);
     TEST_ASSERT_EQUAL_INT(2, count_tag(g_buf, "Execution"));
-    attr_value(find_tag_from(g_buf, "Execution"), "sequence", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "Execution"), "sequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1001", v);
 }
 
@@ -1469,14 +1469,14 @@ void test_sample_query_past_the_newest_returns_no_observations(void)
     MtConnectV.streams.component_id = "d1";
     MtConnectV.streams.device_uuid = "uuid-1";
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 7;
     MtConnectV.streams.device_name = "VF2";
     MtConnectV.query.from = 1001;
     MtConnectV.query.count = 10;
     MtConnect.ring_query(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.n > 0);
-    attr_value(find_tag_from(g_buf, "Header"), "nextSequence", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "Header"), "nextSequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1001", v);
     TEST_ASSERT_EQUAL_INT(0, count_tag(g_buf, "ComponentStream"));
     TEST_ASSERT_EQUAL_INT(1, count_tag(g_buf, "DeviceStream"));
@@ -1489,7 +1489,7 @@ void test_sample_query_past_the_newest_returns_no_observations(void)
     MtConnectV.streams.component_id = "d1";
     MtConnectV.streams.device_uuid = "uuid-1";
     MtConnectV.doc.out = g_buf;
-    MtConnectV.doc.cap = sizeof(g_buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(g_buf);
     MtConnectV.doc.instance_id = 7;
     MtConnectV.streams.device_name = "VF2";
     MtConnectV.query.from = 1000;
@@ -1497,11 +1497,11 @@ void test_sample_query_past_the_newest_returns_no_observations(void)
     MtConnect.ring_query(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.n > 0);
     const char *h = find_tag_from(g_buf, "Header");
-    attr_value(h, "firstSequence", v, sizeof(v));
+    attr_value(h, "firstSequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1000", v);
-    attr_value(h, "lastSequence", v, sizeof(v));
+    attr_value(h, "lastSequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("999", v);
-    attr_value(h, "nextSequence", v, sizeof(v));
+    attr_value(h, "nextSequence", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("1000", v);
 }
 
@@ -1521,7 +1521,7 @@ void test_each_short_buffer_gives_no_document(void)
         TEST_ASSERT_EQUAL_size_t(whole + 1u, refused);
         g_cap = whole + 1u;
         TEST_ASSERT_EQUAL_size_t(whole, BUILD[i]());
-        g_cap = sizeof(g_buf);
+        g_cap = EMBED_SIZEOF(g_buf);
     }
 }
 
@@ -1540,11 +1540,11 @@ void test_the_creation_time_is_the_time_of_the_clock(void)
     TEST_ASSERT_TRUE(protocore_time_source_add("test", 1, epoch_source));
     g_epoch = 1767225600u + 3661u; // one hour, one minute and one second into the year 2026
     TEST_ASSERT_TRUE(build_error() > 0u);
-    attr_value(find_tag_from(g_buf, "Header"), "creationTime", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "Header"), "creationTime", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("2026-01-01T01:01:01Z", v);
     g_epoch = 0u;
     TEST_ASSERT_TRUE(build_error() > 0u);
-    attr_value(find_tag_from(g_buf, "Header"), "creationTime", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "Header"), "creationTime", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_MEMORY("1970-01-01T", v, 11);
     protocore_time_source_reset();
 }
@@ -1569,7 +1569,7 @@ void test_an_observation_that_does_not_fit_reports_it(void)
     char small[640];
     (void)build_streams();
     MtConnectV.doc.out = small;
-    MtConnectV.doc.cap = sizeof(small);
+    MtConnectV.doc.cap = EMBED_SIZEOF(small);
     MtConnect.streams_begin(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.ok);
     embed_word added = 0u;
@@ -1589,8 +1589,8 @@ void test_an_observation_that_does_not_fit_reports_it(void)
 void test_the_ring_refuses_a_text_that_does_not_fit(void)
 {
     char field[PROTOCORE_MTC_TS_MAX + PROTOCORE_MTC_VAL_MAX + PROTOCORE_MTC_STR_MAX];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .val = 'x', .bytes = sizeof(field));
-    field[sizeof(field) - 1u] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = field, .val = 'x', .bytes = EMBED_SIZEOF(field));
+    field[EMBED_SIZEOF(field) - 1u] = '\0';
     MtConnectV.streams.next_seq = 1u;
     MtConnect.ring_init(protocore_mtconnect_span());
     const char **const FIELDS[4] = {&MtConnectV.obs.type, &MtConnectV.obs.data_id, &MtConnectV.obs.timestamp,
@@ -1638,7 +1638,7 @@ void test_absent_texts(void)
     TEST_ASSERT_TRUE(MtConnectV.n > 0u);
     TEST_ASSERT_EQUAL_INT(1, count_tag(g_buf, "Normal"));
     char v[32];
-    attr_value(find_tag_from(g_buf, "ComponentStream"), "component", v, sizeof(v));
+    attr_value(find_tag_from(g_buf, "ComponentStream"), "component", v, EMBED_SIZEOF(v));
     TEST_ASSERT_EQUAL_STRING("Device", v);
 
     (void)build_devices();

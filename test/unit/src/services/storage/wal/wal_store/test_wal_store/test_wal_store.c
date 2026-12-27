@@ -155,7 +155,7 @@ static void scan_cb(embed_u64 seq, embed_u64 data_off, const embed_u8 *payload, 
 
 void test_format_then_mount_empty(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -170,8 +170,8 @@ void test_format_then_mount_empty(void)
 
 void test_mount_unformatted_fails(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_disk), .val = (embed_u8)(0xAB), .bytes = (sizeof(g_disk)));
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_disk), .val = (embed_u8)(0xAB), .bytes = (EMBED_SIZEOF(g_disk)));
     WalDev dev = make_dev(&d);
     WalStore m;
     TEST_ASSERT_FALSE(protocore_wal_store_mount(&m, &dev));
@@ -179,7 +179,7 @@ void test_mount_unformatted_fails(void)
 
 void test_append_without_checkpoint_recovers_via_tail(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -197,7 +197,7 @@ void test_append_without_checkpoint_recovers_via_tail(void)
 
 void test_checkpoint_commits_then_tail(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -216,7 +216,7 @@ void test_checkpoint_commits_then_tail(void)
 
 void test_torn_tail_recovers_to_last_good(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -235,7 +235,7 @@ void test_torn_tail_recovers_to_last_good(void)
 
 void test_ab_superblock_fallback(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -258,7 +258,7 @@ void test_ab_superblock_fallback(void)
 void test_append_full_fails_closed(void)
 {
     static embed_u8 tiny[WAL_DATA_OFFSET + 100];
-    RamDisk d = {tiny, sizeof(tiny), 0};
+    RamDisk d = {tiny, EMBED_SIZEOF(tiny), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -293,7 +293,7 @@ void test_format_and_mount_too_small(void)
 
 void test_format_write_b_unwired_fails(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     dev.write = EMBED_NULL;
     WalStore s;
@@ -302,7 +302,7 @@ void test_format_write_b_unwired_fails(void)
 
 void test_format_write_super_a_fails(void)
 {
-    FaultDisk fd = make_fault(g_disk, sizeof(g_disk));
+    FaultDisk fd = make_fault(g_disk, EMBED_SIZEOF(g_disk));
     fd.write_fail_lt = WAL_SUPER_SIZE;
     WalDev dev = make_fault_dev(&fd);
     WalStore s;
@@ -311,7 +311,7 @@ void test_format_write_super_a_fails(void)
 
 void test_null_sync_still_commits(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     dev.sync = EMBED_NULL;
     WalStore s;
@@ -326,7 +326,7 @@ void test_null_sync_still_commits(void)
 
 void test_mount_read_unwired_fails(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -338,7 +338,7 @@ void test_mount_read_unwired_fails(void)
 
 void test_mount_super_crc_mismatch(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -349,13 +349,13 @@ void test_mount_super_crc_mismatch(void)
 
 void test_mount_head_past_capacity_rejected(void)
 {
-    RamDisk big = {g_disk, sizeof(g_disk), 0};
+    RamDisk big = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev bigdev = make_dev(&big);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &bigdev));
     static embed_u8 blob[3000];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (blob), .val = (embed_u8)(0x5A), .bytes = (sizeof(blob)));
-    TEST_ASSERT_TRUE(protocore_wal_store_append(&s, blob, sizeof(blob)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (blob), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(blob)));
+    TEST_ASSERT_TRUE(protocore_wal_store_append(&s, blob, EMBED_SIZEOF(blob)));
     TEST_ASSERT_TRUE(protocore_wal_store_checkpoint(&s));
 
     RamDisk small = {g_disk, 2000, 0};
@@ -367,7 +367,7 @@ void test_mount_head_past_capacity_rejected(void)
 
 void test_replay_truncated_len_stops(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -380,7 +380,7 @@ void test_replay_truncated_len_stops(void)
 
 void test_replay_header_read_fails(void)
 {
-    FaultDisk fd = make_fault(g_disk, sizeof(g_disk));
+    FaultDisk fd = make_fault(g_disk, EMBED_SIZEOF(g_disk));
     WalDev dev = make_fault_dev(&fd);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -392,7 +392,7 @@ void test_replay_header_read_fails(void)
 
 void test_replay_payload_read_fails(void)
 {
-    FaultDisk fd = make_fault(g_disk, sizeof(g_disk));
+    FaultDisk fd = make_fault(g_disk, EMBED_SIZEOF(g_disk));
     WalDev dev = make_fault_dev(&fd);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -405,7 +405,7 @@ void test_replay_payload_read_fails(void)
 
 void test_append_header_write_fails(void)
 {
-    FaultDisk fd = make_fault(g_disk, sizeof(g_disk));
+    FaultDisk fd = make_fault(g_disk, EMBED_SIZEOF(g_disk));
     WalDev dev = make_fault_dev(&fd);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -415,7 +415,7 @@ void test_append_header_write_fails(void)
 
 void test_append_payload_write_fails(void)
 {
-    FaultDisk fd = make_fault(g_disk, sizeof(g_disk));
+    FaultDisk fd = make_fault(g_disk, EMBED_SIZEOF(g_disk));
     WalDev dev = make_fault_dev(&fd);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -425,7 +425,7 @@ void test_append_payload_write_fails(void)
 
 void test_checkpoint_super_write_fails(void)
 {
-    FaultDisk fd = make_fault(g_disk, sizeof(g_disk));
+    FaultDisk fd = make_fault(g_disk, EMBED_SIZEOF(g_disk));
     WalDev dev = make_fault_dev(&fd);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -435,7 +435,7 @@ void test_checkpoint_super_write_fails(void)
 
 void test_checkpoint_second_sync_fails(void)
 {
-    FaultDisk fd = make_fault(g_disk, sizeof(g_disk));
+    FaultDisk fd = make_fault(g_disk, EMBED_SIZEOF(g_disk));
     WalDev dev = make_fault_dev(&fd);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -446,7 +446,7 @@ void test_checkpoint_second_sync_fails(void)
 
 void test_scan_reads_records(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -454,7 +454,7 @@ void test_scan_reads_records(void)
     TEST_ASSERT_TRUE(protocore_wal_store_append(&s, (const embed_u8 *)"bravo", 5));
     g_scan_count = 0;
     embed_u8 scratch[128];
-    TEST_ASSERT_EQUAL_UINT(2, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, sizeof(scratch)));
+    TEST_ASSERT_EQUAL_UINT(2, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, EMBED_SIZEOF(scratch)));
     TEST_ASSERT_EQUAL_INT(2, g_scan_count);
     TEST_ASSERT_EQUAL_UINT64(0, g_scan_seq[0]);
     TEST_ASSERT_EQUAL_UINT64(1, g_scan_seq[1]);
@@ -463,19 +463,19 @@ void test_scan_reads_records(void)
 
 void test_scan_null_callback_counts(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
     TEST_ASSERT_TRUE(protocore_wal_store_append(&s, (const embed_u8 *)"one", 3));
     TEST_ASSERT_TRUE(protocore_wal_store_append(&s, (const embed_u8 *)"two", 3));
     embed_u8 scratch[128];
-    TEST_ASSERT_EQUAL_UINT(2, protocore_wal_store_scan(&s, EMBED_NULL, EMBED_NULL, scratch, sizeof(scratch)));
+    TEST_ASSERT_EQUAL_UINT(2, protocore_wal_store_scan(&s, EMBED_NULL, EMBED_NULL, scratch, EMBED_SIZEOF(scratch)));
 }
 
 void test_scan_scratch_too_small(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -486,7 +486,7 @@ void test_scan_scratch_too_small(void)
 
 void test_scan_header_read_fails(void)
 {
-    FaultDisk fd = make_fault(g_disk, sizeof(g_disk));
+    FaultDisk fd = make_fault(g_disk, EMBED_SIZEOF(g_disk));
     WalDev dev = make_fault_dev(&fd);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -494,49 +494,49 @@ void test_scan_header_read_fails(void)
     fd.read_fail_ge = WAL_DATA_OFFSET;
     g_scan_count = 0;
     embed_u8 scratch[128];
-    TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, sizeof(scratch)));
+    TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, EMBED_SIZEOF(scratch)));
     TEST_ASSERT_EQUAL_INT(0, g_scan_count);
 }
 
 void test_scan_full_read_fails(void)
 {
-    FaultDisk fd = make_fault(g_disk, sizeof(g_disk));
+    FaultDisk fd = make_fault(g_disk, EMBED_SIZEOF(g_disk));
     WalDev dev = make_fault_dev(&fd);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
     TEST_ASSERT_TRUE(protocore_wal_store_append(&s, (const embed_u8 *)"hi", 2));
     fd.read_fail_len = WAL_RECORD_HEADER + 1;
     embed_u8 scratch[128];
-    TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, sizeof(scratch)));
+    TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, EMBED_SIZEOF(scratch)));
 }
 
 void test_scan_bad_magic_stops(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
     TEST_ASSERT_TRUE(protocore_wal_store_append(&s, (const embed_u8 *)"x", 1));
     g_disk[WAL_DATA_OFFSET] ^= 0xFF;
     embed_u8 scratch[128];
-    TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, sizeof(scratch)));
+    TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, EMBED_SIZEOF(scratch)));
 }
 
 void test_scan_crc_mismatch_stops(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
     TEST_ASSERT_TRUE(protocore_wal_store_append(&s, (const embed_u8 *)"hello", 5));
     g_disk[WAL_DATA_OFFSET + WAL_RECORD_HEADER + 1] ^= 0xFF;
     embed_u8 scratch[128];
-    TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, sizeof(scratch)));
+    TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, EMBED_SIZEOF(scratch)));
 }
 
 void test_mount_picks_newer_generation_a(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -555,14 +555,14 @@ void test_mount_picks_newer_generation_a(void)
 
 void test_replay_tail_seq_not_bumped_when_not_newer(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
 
     embed_u8 buf[128];
-    embed_word n0 = protocore_wal_record_encode(buf, sizeof(buf), 5, (const embed_u8 *)"one", 3);
-    embed_word n1 = protocore_wal_record_encode(buf + n0, sizeof(buf) - n0, 2, (const embed_u8 *)"two", 3);
+    embed_word n0 = protocore_wal_record_encode(buf, EMBED_SIZEOF(buf), 5, (const embed_u8 *)"one", 3);
+    embed_word n1 = protocore_wal_record_encode(buf + n0, EMBED_SIZEOF(buf) - n0, 2, (const embed_u8 *)"two", 3);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_disk + WAL_DATA_OFFSET), .src = (buf), .bytes = (n0 + n1));
 
     WalStore m;
@@ -573,7 +573,7 @@ void test_replay_tail_seq_not_bumped_when_not_newer(void)
 
 void test_format_sync_fails(void)
 {
-    FaultDisk fd = make_fault(g_disk, sizeof(g_disk));
+    FaultDisk fd = make_fault(g_disk, EMBED_SIZEOF(g_disk));
     WalDev dev = make_fault_dev(&fd);
     fd.sync_fail_on = 1;
     WalStore s;
@@ -582,7 +582,7 @@ void test_format_sync_fails(void)
 
 void test_checkpoint_first_sync_fails(void)
 {
-    FaultDisk fd = make_fault(g_disk, sizeof(g_disk));
+    FaultDisk fd = make_fault(g_disk, EMBED_SIZEOF(g_disk));
     WalDev dev = make_fault_dev(&fd);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -593,7 +593,7 @@ void test_checkpoint_first_sync_fails(void)
 
 void test_scan_stops_on_length_overrun(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
@@ -601,26 +601,26 @@ void test_scan_stops_on_length_overrun(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_disk + WAL_DATA_OFFSET + 12), .val = (embed_u8)(0xFF), .bytes = (4));
     embed_u8 scratch[128];
     g_scan_count = 0;
-    TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, sizeof(scratch)));
+    TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, EMBED_SIZEOF(scratch)));
     TEST_ASSERT_EQUAL_INT(0, g_scan_count);
 }
 
 void test_scan_stops_when_record_exceeds_scratch(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
     TEST_ASSERT_TRUE(protocore_wal_store_append(&s, (const embed_u8 *)"hello world!", 12));
     embed_u8 scratch[WAL_RECORD_HEADER + 4];
     g_scan_count = 0;
-    TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, sizeof(scratch)));
+    TEST_ASSERT_EQUAL_UINT(0, protocore_wal_store_scan(&s, scan_cb, EMBED_NULL, scratch, EMBED_SIZEOF(scratch)));
     TEST_ASSERT_EQUAL_INT(0, g_scan_count);
 }
 
 void test_pread_in_and_out_of_range(void)
 {
-    RamDisk d = {g_disk, sizeof(g_disk), 0};
+    RamDisk d = {g_disk, EMBED_SIZEOF(g_disk), 0};
     WalDev dev = make_dev(&d);
     WalStore s;
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));

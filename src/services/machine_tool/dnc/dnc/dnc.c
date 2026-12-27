@@ -77,7 +77,7 @@ static const DncEiaPair DNC_EIA_MAP[] = {
     {'%', (embed_u8)DNC_EIA_EOR},
 };
 
-static const embed_word DNC_EIA_MAP_LEN = sizeof(DNC_EIA_MAP) / sizeof(DNC_EIA_MAP[0]);
+static const embed_word DNC_EIA_MAP_LEN = EMBED_SIZEOF(DNC_EIA_MAP) / EMBED_SIZEOF(DNC_EIA_MAP[0]);
 
 embed_u8 protocore_dnc_iso_to_eia(char c)
 {

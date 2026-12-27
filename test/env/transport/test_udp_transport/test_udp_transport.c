@@ -35,12 +35,12 @@ static void on_datagram(const embed_u8 *data, embed_word len, const struct proto
     g_calls++;
     g_ctx_seen = ctx;
     g_whole_len = len;
-    g_last_len = (len < sizeof(g_last)) ? len : sizeof(g_last) - 1;
+    g_last_len = (len < EMBED_SIZEOF(g_last)) ? len : EMBED_SIZEOF(g_last) - 1;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_last), .src = (data), .bytes = (g_last_len));
     g_last[g_last_len] = '\0';
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.peer_args.ip_out = g_src_ip;
-    UdpListenerV.peer_args.ip_cap = sizeof(g_src_ip);
+    UdpListenerV.peer_args.ip_cap = EMBED_SIZEOF(g_src_ip);
     UdpListenerV.peer_args.port_out = &g_src_port;
     UdpListener.peer_addr(protocore_udp_listener_span());
 }
@@ -67,7 +67,7 @@ static void close_all_ports(void)
 {
     static const embed_u16 ports[] = {1111, 1900, 2222, 3333, 4000, 5000, 5353,
                                       5683, 6000, 6100, 7000, 7001, 7002, 9999};
-    for (embed_word i = 0; i < sizeof(ports) / sizeof(ports[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(ports) / EMBED_SIZEOF(ports[0]); i++)
     {
         UdpListenerV.port = ports[i];
         UdpListener.close(protocore_udp_listener_span());
@@ -542,7 +542,7 @@ void test_peer_addr_rejects_null_peer()
     embed_u16 port = 0;
     UdpListenerV.peer_args.peer = EMBED_NULL;
     UdpListenerV.peer_args.ip_out = ip;
-    UdpListenerV.peer_args.ip_cap = sizeof(ip);
+    UdpListenerV.peer_args.ip_cap = EMBED_SIZEOF(ip);
     UdpListenerV.peer_args.port_out = &port;
     UdpListener.peer_addr(protocore_udp_listener_span());
 
@@ -678,7 +678,7 @@ void test_send_rejects_null_zero_and_oversized_payload()
     UdpListenerV.send_args.dst = addr("192.168.1.20");
     UdpListenerV.send_args.dst_port = 6100;
     UdpListenerV.send_args.data = big;
-    UdpListenerV.send_args.len = sizeof(big);
+    UdpListenerV.send_args.len = EMBED_SIZEOF(big);
     UdpListener.sendto(protocore_udp_listener_span());
 
     TEST_ASSERT_FALSE(UdpListenerV.ok);
@@ -777,7 +777,7 @@ static void on_datagram_edge_cases(const embed_u8 *, embed_word, const struct pr
     embed_u16 port_tmp = 0;
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.peer_args.ip_out = EMBED_NULL;
-    UdpListenerV.peer_args.ip_cap = sizeof(g_edge_ip);
+    UdpListenerV.peer_args.ip_cap = EMBED_SIZEOF(g_edge_ip);
     UdpListenerV.peer_args.port_out = &port_tmp;
     UdpListener.peer_addr(protocore_udp_listener_span());
     g_edge_had_ip_out = UdpListenerV.ok;
@@ -804,7 +804,7 @@ static void on_datagram_edge_cases(const embed_u8 *, embed_word, const struct pr
 
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.peer_args.ip_out = g_edge_ip;
-    UdpListenerV.peer_args.ip_cap = sizeof(g_edge_ip);
+    UdpListenerV.peer_args.ip_cap = EMBED_SIZEOF(g_edge_ip);
     UdpListenerV.peer_args.port_out = EMBED_NULL;
     UdpListener.peer_addr(protocore_udp_listener_span());
     g_edge_had_port_out = UdpListenerV.ok;
@@ -831,9 +831,9 @@ void test_a_datagram_longer_than_the_buffer_is_dropped()
 {
     static embed_u8 data[PROTOCORE_UDP_RX_BUF_SIZE + 1];
     TEST_ASSERT_TRUE(listen_on(4000, on_datagram));
-    inject(4000, "10.0.0.1", 1, data, sizeof(data));
+    inject(4000, "10.0.0.1", 1, data, EMBED_SIZEOF(data));
     TEST_ASSERT_EQUAL_INT(0, g_calls);
-    inject(4000, "10.0.0.1", 1, data, sizeof(data) - 1u);
+    inject(4000, "10.0.0.1", 1, data, EMBED_SIZEOF(data) - 1u);
     TEST_ASSERT_EQUAL_INT(1, g_calls);
     TEST_ASSERT_EQUAL_UINT((unsigned)PROTOCORE_UDP_RX_BUF_SIZE, (unsigned)g_whole_len);
 }
@@ -842,16 +842,16 @@ void test_a_datagram_longer_than_the_buffer_is_dropped()
 void test_a_full_ring_drops_the_datagram()
 {
     static embed_u8 data[PROTOCORE_UDP_RX_BUF_SIZE];
-    const int more = (int)(PROTOCORE_UDP_RX_RING / sizeof(data)) + 1;
+    const int more = (int)(PROTOCORE_UDP_RX_RING / EMBED_SIZEOF(data)) + 1;
     TEST_ASSERT_TRUE(listen_on(4000, on_datagram));
     for (int i = 0; i < more; i++)
     {
-        (void)protocore_net_host_udp_deliver(4000, "10.0.0.1", 1, data, (embed_u16)sizeof(data));
+        (void)protocore_net_host_udp_deliver(4000, "10.0.0.1", 1, data, (embed_u16)EMBED_SIZEOF(data));
     }
     UdpListener.poll(protocore_udp_listener_span());
     TEST_ASSERT_TRUE(g_calls > 0 && g_calls < more);
     g_calls = 0;
-    inject(4000, "10.0.0.1", 1, data, sizeof(data));
+    inject(4000, "10.0.0.1", 1, data, EMBED_SIZEOF(data));
     TEST_ASSERT_EQUAL_INT(1, g_calls);
 }
 
@@ -985,7 +985,7 @@ void test_a_send_that_cannot_go_is_refused()
     strange.family = 99;
     TEST_ASSERT_TRUE(listen_on(6100, on_datagram));
     const protocore_ip *const BAD[] = {EMBED_NULL, &none, &strange};
-    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE(listener_send(BAD[i]));
         TEST_ASSERT_FALSE(client_send(BAD[i]));

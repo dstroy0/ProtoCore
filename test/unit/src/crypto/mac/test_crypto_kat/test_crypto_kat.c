@@ -99,7 +99,7 @@ typedef struct
 
 #include "kat_data.inc"
 
-#define ROWS(a) (sizeof(a) / sizeof((a)[0]))
+#define ROWS(a) (EMBED_SIZEOF(a) / EMBED_SIZEOF((a)[0]))
 #define MAXB 2048 // the widest field in the tables: an Ed25519 message runs to 1023 octets
 
 EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 g_work[4096];
@@ -260,17 +260,17 @@ void test_aes128gcm_counter_carry(void)
     static embed_u8 pt[4200];
     static embed_u8 sealed[4200 + 16];
     static embed_u8 opened[4200];
-    for (embed_word i = 0; i < sizeof(pt); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(pt); i++)
     {
         pt[i] = (embed_u8)(i * 131u + 7u);
     }
 
-    gcm_seal(KEY, IV, EMBED_NULL, 0, pt, sizeof(pt), sealed, sealed + sizeof(pt));
-    TEST_ASSERT_TRUE(gcm_open(KEY, IV, EMBED_NULL, 0, sealed, sizeof(pt), sealed + sizeof(pt), opened));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(pt, opened, sizeof(pt));
+    gcm_seal(KEY, IV, EMBED_NULL, 0, pt, EMBED_SIZEOF(pt), sealed, sealed + EMBED_SIZEOF(pt));
+    TEST_ASSERT_TRUE(gcm_open(KEY, IV, EMBED_NULL, 0, sealed, EMBED_SIZEOF(pt), sealed + EMBED_SIZEOF(pt), opened));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(pt, opened, EMBED_SIZEOF(pt));
 
-    sealed[sizeof(pt) + 15] ^= 0x80;
-    TEST_ASSERT_FALSE(gcm_open(KEY, IV, EMBED_NULL, 0, sealed, sizeof(pt), sealed + sizeof(pt), opened));
+    sealed[EMBED_SIZEOF(pt) + 15] ^= 0x80;
+    TEST_ASSERT_FALSE(gcm_open(KEY, IV, EMBED_NULL, 0, sealed, EMBED_SIZEOF(pt), sealed + EMBED_SIZEOF(pt), opened));
 }
 
 // ---- X25519 ---------------------------------------------------------------
@@ -373,13 +373,13 @@ void test_hkdf_expand_length_bound(void)
     embed_u8 prk[32];
     unhex(KAT_HKDF[0].prk, prk);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(out)));
     TEST_ASSERT_TRUE(hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, EMBED_NULL, 0, out, (embed_word)255 * 32));
     TEST_ASSERT_NOT_EQUAL(0xAA, out[0]);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(out)));
     TEST_ASSERT_FALSE(hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, EMBED_NULL, 0, out, (embed_word)255 * 32 + 1));
-    TEST_ASSERT_EACH_EQUAL_HEX8(0xAA, out, sizeof(out));
+    TEST_ASSERT_EACH_EQUAL_HEX8(0xAA, out, EMBED_SIZEOF(out));
 }
 
 // ---- ChaCha20 (RFC 8439 sec 2.4.2) and Poly1305 (sec 2.5.2) ---------------
@@ -392,9 +392,9 @@ void test_chacha20_block(void)
         unhex(v->key, key);
         unhex(v->nonce, nonce);
         unhex(v->keystream, want);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = got, .val = 0, .bytes = sizeof(got));
-        TEST_ASSERT_TRUE(chacha20.key(g_work, key, nonce, sizeof(nonce)));
-        TEST_ASSERT_TRUE(chacha20.crypt(g_work, v->counter, got, got, sizeof(got)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = got, .val = 0, .bytes = EMBED_SIZEOF(got));
+        TEST_ASSERT_TRUE(chacha20.key(g_work, key, nonce, EMBED_SIZEOF(nonce)));
+        TEST_ASSERT_TRUE(chacha20.crypt(g_work, v->counter, got, got, EMBED_SIZEOF(got)));
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 64, v->keystream);
     }
 }

@@ -37,7 +37,7 @@ typedef struct
 // covers them before anything runs.
 #define HTTP_PARSER_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    HTTP_PARSER_OFF_CTX + sizeof(HttpParserCtx) <= PROTOCORE_HTTP_PARSER_BORROW,
+    HTTP_PARSER_OFF_CTX + EMBED_SIZEOF(HttpParserCtx) <= PROTOCORE_HTTP_PARSER_BORROW,
     "PROTOCORE_HTTP_PARSER_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -46,7 +46,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    HTTP_PARSER_OFF_CTX % _Alignof(HttpParserCtx) == 0,
+    HTTP_PARSER_OFF_CTX % EMBED_ALIGNOF(HttpParserCtx) == 0,
     "HTTP_PARSER_OFF_CTX is not a multiple of alignof(HttpParserCtx) - HTTP_PARSER_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -272,22 +272,22 @@ static void long_header_begin(HttpReq *p, const char *name, embed_word len)
     p->long_cap = 0u;
     p->long_idx = 0u;
 #if PROTOCORE_CAPTURE_AUTH_HEADER
-    if (header_name_is(name, len, "Authorization", sizeof("Authorization") - 1u))
+    if (header_name_is(name, len, "Authorization", EMBED_SIZEOF("Authorization") - 1u))
     {
         p->long_at = p->authorization;
-        p->long_cap = sizeof(p->authorization);
+        p->long_cap = EMBED_SIZEOF(p->authorization);
     }
 #endif
 #if PROTOCORE_CAPTURE_DAV_HEADERS
-    if (header_name_is(name, len, "Destination", sizeof("Destination") - 1u))
+    if (header_name_is(name, len, "Destination", EMBED_SIZEOF("Destination") - 1u))
     {
         p->long_at = p->destination;
-        p->long_cap = sizeof(p->destination);
+        p->long_cap = EMBED_SIZEOF(p->destination);
     }
-    if (header_name_is(name, len, "If", sizeof("If") - 1u))
+    if (header_name_is(name, len, "If", EMBED_SIZEOF("If") - 1u))
     {
         p->long_at = p->if_header;
-        p->long_cap = sizeof(p->if_header);
+        p->long_cap = EMBED_SIZEOF(p->if_header);
     }
 #endif
 }
@@ -519,7 +519,7 @@ static void target_path_byte(HttpReq *p, char c)
     if (c == '/' && p->path[0] != '/' && (path_so_far_is(p, "http:/", 6u) || path_so_far_is(p, "https:/", 7u)))
     {
         // The authority goes into the Host header, and the path starts again behind it.
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = p->headers[0].key, .src = "Host", .bytes = sizeof("Host"));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = p->headers[0].key, .src = "Host", .bytes = EMBED_SIZEOF("Host"));
         EMBED_CALL(memor.set, MemoriaCfg, .dst = p->path, .val = 0u, .bytes = p->path_idx);
         p->path_idx = 0u;
         p->target_host = EMBED_TRUE;
@@ -583,7 +583,7 @@ void protocore_http_parser_feed(const embed_u8 *work, HttpReq *req, embed_u8 byt
             // RFC 7230 §3.1.1: method = token; any non-tchar is malformed
             p->parse_state = PARSE_ERROR;
         }
-        else if (p->current_token_idx < sizeof(p->method) - 1)
+        else if (p->current_token_idx < EMBED_SIZEOF(p->method) - 1)
         {
             p->method[p->current_token_idx++] = c;
         }
@@ -811,11 +811,11 @@ const char *protocore_http_parser_get_header(const embed_u8 *work, const HttpReq
     // The entry of the table below has the first MAX_VAL_LEN - 1 characters of these two. The buffer has the whole
     // value, also when the table was full.
     const embed_word key_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = MAX_KEY_LEN);
-    if (req->destination[0] != '\0' && header_name_is(key, key_len, "Destination", sizeof("Destination") - 1u))
+    if (req->destination[0] != '\0' && header_name_is(key, key_len, "Destination", EMBED_SIZEOF("Destination") - 1u))
     {
         return req->destination;
     }
-    if (req->if_header[0] != '\0' && header_name_is(key, key_len, "If", sizeof("If") - 1u))
+    if (req->if_header[0] != '\0' && header_name_is(key, key_len, "If", EMBED_SIZEOF("If") - 1u))
     {
         return req->if_header;
     }
@@ -860,7 +860,7 @@ embed_bool protocore_http_parser_get_cookie(const embed_u8 *work, const HttpReq 
     while (at < clen) // each pair consumes at least its ';'. Thus clen bounds the trips
     {
         const char *semi = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = c + at, .cap = clen - at, .other = ";",
-                                      .other_cap = sizeof(";"), .ci = EMBED_FALSE);
+                                      .other_cap = EMBED_SIZEOF(";"), .ci = EMBED_FALSE);
         const embed_word stop = semi ? (embed_word)(semi - c) : clen;
 
         embed_word a = at;
@@ -870,7 +870,7 @@ embed_bool protocore_http_parser_get_cookie(const embed_u8 *work, const HttpReq 
         }
 
         const char *eqp = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = c + a, .cap = stop - a, .other = "=",
-                                     .other_cap = sizeof("="), .ci = EMBED_FALSE);
+                                     .other_cap = EMBED_SIZEOF("="), .ci = EMBED_FALSE);
         const embed_word eq = eqp ? (embed_word)(eqp - c) : stop;
         const embed_bool named = eqp && eq - a == nlen &&
                                  EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = c + a, .other = name, .cap = nlen,
@@ -944,7 +944,7 @@ static embed_bool fwd_extract_client(const char *s, embed_word n, char *out, emb
         embed_word i = 1;
         for (; i < n && s[i] != ']'; i++)
         {
-            if (tlen + 1 >= sizeof(tok))
+            if (tlen + 1 >= EMBED_SIZEOF(tok))
             {
                 return EMBED_FALSE;
             }
@@ -965,7 +965,7 @@ static embed_bool fwd_extract_client(const char *s, embed_word n, char *out, emb
                                                    .bytes = n - (embed_word)(first_colon + 1 - s), .val = ':')
                         : EMBED_NULL;
         const embed_word take = (first_colon && !second_colon) ? (embed_word)(first_colon - s) : n;
-        if (take == 0 || take + 1 > sizeof(tok))
+        if (take == 0 || take + 1 > EMBED_SIZEOF(tok))
         {
             return EMBED_FALSE;
         }
@@ -998,14 +998,14 @@ static embed_word fwd_skip_quoted(const char *s, embed_word n, embed_word i)
     while (at < n) // each trip moves past one quoted-pair
     {
         const char *dq = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = n - at, .other = "\"",
-                                    .other_cap = sizeof("\""), .ci = EMBED_FALSE);
+                                    .other_cap = EMBED_SIZEOF("\""), .ci = EMBED_FALSE);
         if (!dq)
         {
             return n;
         }
         const embed_word span = (embed_word)(dq - (s + at));
         const char *bs = span ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = span, .other = "\\",
-                                           .other_cap = sizeof("\\"), .ci = EMBED_FALSE)
+                                           .other_cap = EMBED_SIZEOF("\\"), .ci = EMBED_FALSE)
                               : EMBED_NULL;
         if (!bs)
         {
@@ -1031,7 +1031,7 @@ static embed_word fwd_split(const char *s, embed_word n, const char *stop)
         }
         const embed_word span = (embed_word)(hit - (s + at));
         const char *dq = span ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = span, .other = "\"",
-                                           .other_cap = sizeof("\""), .ci = EMBED_FALSE)
+                                           .other_cap = EMBED_SIZEOF("\""), .ci = EMBED_FALSE)
                               : EMBED_NULL;
         if (!dq)
         {
@@ -1135,7 +1135,7 @@ embed_bool protocore_http_parser_forwarded_client(const embed_u8 *work, const Ht
     if (xff)
     {
         const char *end = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = xff, .cap = MAX_VAL_LEN, .other = ",",
-                                     .other_cap = sizeof(","), .ci = EMBED_FALSE);
+                                     .other_cap = EMBED_SIZEOF(","), .ci = EMBED_FALSE);
         embed_word len =
             end ? (embed_word)(end - xff) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = xff, .cap = MAX_VAL_LEN);
         if (fwd_extract_client(xff, len, ip_out, ip_cap))

@@ -119,7 +119,7 @@ static void unwrap_schedule(embed_u32 *schedule, const embed_u8 *key)
 
     for (embed_word word = 0u; word < UNWRAP_COLUMNS; word++)
     {
-        schedule[word] = unwrap_rd(key + (word * sizeof(embed_u32)));
+        schedule[word] = unwrap_rd(key + (word * EMBED_SIZEOF(embed_u32)));
     }
     for (embed_word word = UNWRAP_COLUMNS; word < UNWRAP_KEY_WORDS; word++)
     {
@@ -175,7 +175,7 @@ embed_bool protocore_rsn_unwrap(RsnUnwrapWork *work, const embed_u8 *key, const 
 
     unwrap_schedule(work->schedule, key);
     work->state[0] = unwrap_rd(wrapped);
-    work->state[1] = unwrap_rd(wrapped + sizeof(embed_u32));
+    work->state[1] = unwrap_rd(wrapped + EMBED_SIZEOF(embed_u32));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = wrapped + UNWRAP_HALF, .bytes = halves * UNWRAP_HALF);
     // RFC 3394 sec 2.2.2, with the count of its step 2 from the last step to the first
     for (embed_word step = UNWRAP_STEPS * halves; step > 0u; step--)
@@ -187,19 +187,19 @@ embed_bool protocore_rsn_unwrap(RsnUnwrapWork *work, const embed_u8 *key, const 
         const embed_u32 count = (embed_u32)step;
         work->state[1] ^= ((count & 0xFFu) << 24) | ((count & 0xFF00u) << 8);
         work->state[2] = unwrap_rd(half);
-        work->state[3] = unwrap_rd(half + sizeof(embed_u32));
+        work->state[3] = unwrap_rd(half + EMBED_SIZEOF(embed_u32));
         unwrap_block(work);
         unwrap_wr(half, work->state[2]);
-        unwrap_wr(half + sizeof(embed_u32), work->state[3]);
+        unwrap_wr(half + EMBED_SIZEOF(embed_u32), work->state[3]);
     }
     unwrap_wr(work->check, work->state[0]);
-    unwrap_wr(work->check + sizeof(embed_u32), work->state[1]);
+    unwrap_wr(work->check + EMBED_SIZEOF(embed_u32), work->state[1]);
     const embed_bool good = span.eq(work->check, check, PROTOCORE_RSN_UNWRAP_CHECK_LEN);
     if (!good)
     {
         mmgr_buf_zero(out, halves * UNWRAP_HALF);
     }
-    mmgr_buf_zero(work, sizeof *work);
+    mmgr_buf_zero(work, EMBED_SIZEOF(*work));
     return good;
 }
 

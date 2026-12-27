@@ -57,7 +57,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define LD2410_OFF_CTX 0u
-EMBED_STATIC_ASSERT(LD2410_OFF_CTX + sizeof(Ld2410Ctx) <= PROTOCORE_LD2410_BORROW,
+EMBED_STATIC_ASSERT(LD2410_OFF_CTX + EMBED_SIZEOF(Ld2410Ctx) <= PROTOCORE_LD2410_BORROW,
                     "PROTOCORE_LD2410_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -65,7 +65,7 @@ EMBED_STATIC_ASSERT(LD2410_OFF_CTX + sizeof(Ld2410Ctx) <= PROTOCORE_LD2410_BORRO
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(LD2410_OFF_CTX % _Alignof(Ld2410Ctx) == 0,
+EMBED_STATIC_ASSERT(LD2410_OFF_CTX % EMBED_ALIGNOF(Ld2410Ctx) == 0,
                     "LD2410_OFF_CTX is not a multiple of alignof(Ld2410Ctx) - LD2410_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -176,7 +176,7 @@ static void ld2410_parse_report(const embed_u8 *work)
 
     const embed_u8 *p = f + 6;
     Ld2410Report r;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &r, .val = 0, .bytes = sizeof(r));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &r, .val = 0, .bytes = EMBED_SIZEOF(r));
     if (p[0] == 0x02)
     {
         if (dl != LEN_BASIC)
@@ -516,8 +516,8 @@ static void ld2410_poll(embed_u8 *work)
 {
 
     embed_bool fresh = EMBED_FALSE;
-    embed_word n =
-        protocore_uart_read((embed_u8)PROTOCORE_LD2410_UART, LD2410_CTX(work)->rx, sizeof(LD2410_CTX(work)->rx), 0);
+    embed_word n = protocore_uart_read((embed_u8)PROTOCORE_LD2410_UART, LD2410_CTX(work)->rx,
+                                       EMBED_SIZEOF(LD2410_CTX(work)->rx), 0);
     for (embed_word i = 0; i < n; i++)
     {
         Ld2410Report r;
@@ -560,16 +560,16 @@ static void ld2410_set_engineering(embed_u8 *work)
     embed_bool on = Ld2410.set_engineering_args.on;
 
     Ld2410.cmd_config_enable_args.buf = LD2410_CTX(work)->cmd;
-    Ld2410.cmd_config_enable_args.cap = sizeof(LD2410_CTX(work)->cmd);
+    Ld2410.cmd_config_enable_args.cap = EMBED_SIZEOF(LD2410_CTX(work)->cmd);
     ld2410_cmd_config_enable(work);
     embed_bool ok = send_cmd(work, Ld2410.n);
     Ld2410.cmd_engineering_args.buf = LD2410_CTX(work)->cmd;
-    Ld2410.cmd_engineering_args.cap = sizeof(LD2410_CTX(work)->cmd);
+    Ld2410.cmd_engineering_args.cap = EMBED_SIZEOF(LD2410_CTX(work)->cmd);
     Ld2410.cmd_engineering_args.on = on;
     ld2410_cmd_engineering(work);
     ok &= send_cmd(work, Ld2410.n);
     Ld2410.cmd_config_end_args.buf = LD2410_CTX(work)->cmd;
-    Ld2410.cmd_config_end_args.cap = sizeof(LD2410_CTX(work)->cmd);
+    Ld2410.cmd_config_end_args.cap = EMBED_SIZEOF(LD2410_CTX(work)->cmd);
     ld2410_cmd_config_end(work);
     ok &= send_cmd(work, Ld2410.n);
     Ld2410.ok = ok;
@@ -579,15 +579,15 @@ static void ld2410_restart(embed_u8 *work)
 {
 
     Ld2410.cmd_config_enable_args.buf = LD2410_CTX(work)->cmd;
-    Ld2410.cmd_config_enable_args.cap = sizeof(LD2410_CTX(work)->cmd);
+    Ld2410.cmd_config_enable_args.cap = EMBED_SIZEOF(LD2410_CTX(work)->cmd);
     ld2410_cmd_config_enable(work);
     embed_bool ok = send_cmd(work, Ld2410.n);
     Ld2410.cmd_restart_args.buf = LD2410_CTX(work)->cmd;
-    Ld2410.cmd_restart_args.cap = sizeof(LD2410_CTX(work)->cmd);
+    Ld2410.cmd_restart_args.cap = EMBED_SIZEOF(LD2410_CTX(work)->cmd);
     ld2410_cmd_restart(work);
     ok &= send_cmd(work, Ld2410.n);
     Ld2410.cmd_config_end_args.buf = LD2410_CTX(work)->cmd;
-    Ld2410.cmd_config_end_args.cap = sizeof(LD2410_CTX(work)->cmd);
+    Ld2410.cmd_config_end_args.cap = EMBED_SIZEOF(LD2410_CTX(work)->cmd);
     ld2410_cmd_config_end(work);
     ok &= send_cmd(work, Ld2410.n);
     Ld2410.ok = ok;

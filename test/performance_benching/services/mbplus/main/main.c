@@ -33,9 +33,9 @@ void dbench_run(void)
     MbplusV.build_args.address = 5;
     MbplusV.build_args.control = MBPLUS_CTRL_DATA;
     MbplusV.build_args.payload = payload;
-    MbplusV.build_args.payload_len = sizeof(payload);
+    MbplusV.build_args.payload_len = EMBED_SIZEOF(payload);
     MbplusV.build_args.out = frame;
-    MbplusV.build_args.cap = sizeof(frame);
+    MbplusV.build_args.cap = EMBED_SIZEOF(frame);
     Mbplus.build(mbplus_work);
     frame_len = MbplusV.n;
 
@@ -51,15 +51,16 @@ void dbench_run(void)
 
         // CRC-16/X-25 FCS over the 9-byte check vector - bulk op. Thus we also get ns/byte + MB/s.
         MbplusV.crc_args.bytes = crc_vec;
-        MbplusV.crc_args.len = sizeof(crc_vec);
-        DBENCH_BULK("Mbplus.crc (X-25)", 100000, sizeof(crc_vec), sink16 += (Mbplus.crc(mbplus_work), MbplusV.value));
+        MbplusV.crc_args.len = EMBED_SIZEOF(crc_vec);
+        DBENCH_BULK("Mbplus.crc (X-25)", 100000, EMBED_SIZEOF(crc_vec),
+                    sink16 += (Mbplus.crc(mbplus_work), MbplusV.value));
         // Build a full HDLC data frame (flags + addr + ctrl + payload + CRC).
         MbplusV.build_args.address = 5;
         MbplusV.build_args.control = MBPLUS_CTRL_DATA;
         MbplusV.build_args.payload = payload;
-        MbplusV.build_args.payload_len = sizeof(payload);
+        MbplusV.build_args.payload_len = EMBED_SIZEOF(payload);
         MbplusV.build_args.out = out;
-        MbplusV.build_args.cap = sizeof(out);
+        MbplusV.build_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Mbplus.build (data+3B)", 50000, sink += (Mbplus.build(mbplus_work), MbplusV.n));
         // Validate flags + CRC and parse the pre-built frame.
         MbPlusFrame f;

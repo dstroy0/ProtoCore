@@ -151,7 +151,7 @@ void loop()
     {
         last = millis();
         char msg[48];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("hello from esp32 #") - 1u), "hello from esp32 #"}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("hello from esp32 #") - 1u), "hello from esp32 #"}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(EMBED_SIZEOF(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         WsClientV.msg.text = msg;
         WsClient.send_text(protocore_ws_client_span());
     }

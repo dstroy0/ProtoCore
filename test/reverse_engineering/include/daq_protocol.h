@@ -71,7 +71,7 @@ struct DaqPacketHeader
 #pragma pack(pop)
 
 #define DAQ_MAGIC "DAQ1"
-#define DAQ_HEADER_SIZE ((embed_u16)sizeof(DaqPacketHeader))
+#define DAQ_HEADER_SIZE ((embed_u16)EMBED_SIZEOF(DaqPacketHeader))
 
 /**
  * @brief On-wire packet layout: [DaqPacketHeader][payload_len bytes of samples][embed_u16

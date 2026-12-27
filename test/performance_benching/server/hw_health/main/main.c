@@ -65,7 +65,7 @@ void dbench_run(void)
         // Serialize the monitor to the "/health" JSON fragment (strbuf u32 formatting).
         HwHealthV.rail.m_ro = &rail;
         HwHealthV.out_args.out = json;
-        HwHealthV.out_args.cap = sizeof(json);
+        HwHealthV.out_args.cap = EMBED_SIZEOF(json);
         DBENCH_OP("HwHealth.rail_json", 100000, HwHealth.rail_json(hw_health_work); sink += (embed_u32)HwHealthV.n);
 
         // Hysteretic SPI-clock backoff: feed a failing CRC result through the state machine.

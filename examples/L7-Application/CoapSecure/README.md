@@ -31,10 +31,10 @@ CoapV.resource.handler = coap_hello;
 Coap.add_resource(protocore_coap_span());
 
 CoapsServerV.identity.cert_der = COAPS_CERT_DER;
-CoapsServerV.identity.cert_len = sizeof(COAPS_CERT_DER);
-EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (COAPS_ED25519_SEED), .bytes = (sizeof CoapsServerV.identity.ed25519_seed));
+CoapsServerV.identity.cert_len = EMBED_SIZEOF(COAPS_CERT_DER);
+EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (COAPS_ED25519_SEED), .bytes = (EMBED_SIZEOF(CoapsServerV.identity.ed25519_seed)));
 // A fresh HelloRetryRequest cookie secret per boot.
-esp_fill_random(CoapsServerV.identity.cookie_key, sizeof CoapsServerV.identity.cookie_key);
+esp_fill_random(CoapsServerV.identity.cookie_key, EMBED_SIZEOF(CoapsServerV.identity.cookie_key));
 CoapsServerV.identity.rng = coaps_rng;
 CoapsServerV.bind.port = PROTOCORE_COAPS_PORT;
 CoapsServer.begin(protocore_coaps_server_span());

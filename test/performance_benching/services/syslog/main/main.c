@@ -36,7 +36,7 @@ void dbench_run(void)
         DBENCH_BANNER("syslog");
         volatile embed_word sink = 0;
         static char out[256];
-        DBENCH_OP("Syslog.format (RFC 5424)", 200000, sink += syslog_line(out, sizeof(out), msg));
+        DBENCH_OP("Syslog.format (RFC 5424)", 200000, sink += syslog_line(out, EMBED_SIZEOF(out), msg));
         (void)sink;
         DBENCH_DONE();
     }

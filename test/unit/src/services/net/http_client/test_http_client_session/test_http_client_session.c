@@ -60,7 +60,7 @@ static embed_bool sent(const char *text)
 void test_a_get_brings_the_body_of_the_origin(void)
 {
     static const char REPLY[] = "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello";
-    protocore_net_host_arm_reply(REPLY, sizeof(REPLY) - 1u);
+    protocore_net_host_arm_reply(REPLY, EMBED_SIZEOF(REPLY) - 1u);
     TEST_ASSERT_EQUAL_INT32(200, get(ORIGIN "/a?b=1"));
     TEST_ASSERT_EQUAL_size_t(5u, HttpClientV.body_len);
     TEST_ASSERT_EQUAL_MEMORY("hello", HttpClientV.body, 5u);
@@ -72,11 +72,11 @@ void test_a_post_carries_its_content(void)
 {
     static const char REPLY[] = "HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n";
     static const embed_u8 CONTENT[] = "k=v";
-    protocore_net_host_arm_reply(REPLY, sizeof(REPLY) - 1u);
+    protocore_net_host_arm_reply(REPLY, EMBED_SIZEOF(REPLY) - 1u);
     HttpClientV.target.url = ORIGIN "/form";
     HttpClientV.request.content_type = "text/plain";
     HttpClientV.request.body = CONTENT;
-    HttpClientV.request.body_len = sizeof(CONTENT) - 1u;
+    HttpClientV.request.body_len = EMBED_SIZEOF(CONTENT) - 1u;
     HttpClient.post(protocore_http_client_span());
     TEST_ASSERT_EQUAL_INT32(201, HttpClientV.status);
     TEST_ASSERT_TRUE(sent("POST /form HTTP/1.1\r\n"));
@@ -93,11 +93,11 @@ void test_a_request_that_cannot_go_opens_no_connection(void)
     TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_URL, get("ftp://192.0.2.2/a"));
     TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_TLS, get("https://192.0.2.2/a"));
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = type, .val = (embed_u8)'t', .bytes = sizeof(type) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = type, .val = (embed_u8)'t', .bytes = EMBED_SIZEOF(type) - 1u);
     HttpClientV.target.url = ORIGIN "/form";
     HttpClientV.request.content_type = type;
     HttpClientV.request.body = CONTENT;
-    HttpClientV.request.body_len = sizeof(CONTENT) - 1u;
+    HttpClientV.request.body_len = EMBED_SIZEOF(CONTENT) - 1u;
     HttpClient.post(protocore_http_client_span());
     TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_URL, HttpClientV.status);
     TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
@@ -143,7 +143,7 @@ void test_an_origin_that_does_not_answer_is_a_timeout(void)
 void test_an_answer_that_is_not_http_is_a_response_error(void)
 {
     static const char REPLY[] = "220 mail.example.com ESMTP\r\n\r\n";
-    protocore_net_host_arm_reply(REPLY, sizeof(REPLY) - 1u);
+    protocore_net_host_arm_reply(REPLY, EMBED_SIZEOF(REPLY) - 1u);
     TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, get(ORIGIN "/"));
     TEST_ASSERT_NULL(HttpClientV.body);
 }
@@ -153,9 +153,9 @@ void test_an_answer_past_the_buffer_stops_at_its_end(void)
 {
     static const char HEAD[] = "HTTP/1.1 200 OK\r\n\r\n";
     static char reply[PROTOCORE_HTTP_CLIENT_BUF_SIZE + 500u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = reply, .val = (embed_u8)'z', .bytes = sizeof(reply));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = reply, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
-    protocore_net_host_arm_reply(reply, sizeof(reply));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = reply, .val = (embed_u8)'z', .bytes = EMBED_SIZEOF(reply));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = reply, .src = HEAD, .bytes = EMBED_SIZEOF(HEAD) - 1u);
+    protocore_net_host_arm_reply(reply, EMBED_SIZEOF(reply));
     TEST_ASSERT_EQUAL_INT32(200, get(ORIGIN "/"));
-    TEST_ASSERT_EQUAL_size_t(PROTOCORE_HTTP_CLIENT_BUF_SIZE - (sizeof(HEAD) - 1u), HttpClientV.body_len);
+    TEST_ASSERT_EQUAL_size_t(PROTOCORE_HTTP_CLIENT_BUF_SIZE - (EMBED_SIZEOF(HEAD) - 1u), HttpClientV.body_len);
 }

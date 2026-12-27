@@ -43,7 +43,7 @@ void test_soc_frame(void)
     embed_u8 out[16];
     PowerlinkV.soc_args.source = EPL_NODE_MN;
     PowerlinkV.soc_args.out = out;
-    PowerlinkV.soc_args.cap = sizeof(out);
+    PowerlinkV.soc_args.cap = EMBED_SIZEOF(out);
     Powerlink.soc(powerlink_work);
     embed_word n = PowerlinkV.n;
     TEST_ASSERT_EQUAL_UINT(3u, n);
@@ -72,16 +72,16 @@ void test_preq_frame(void)
     PowerlinkV.preq_args.dest_cn = 7;
     PowerlinkV.preq_args.source = EPL_NODE_MN;
     PowerlinkV.preq_args.pdo = PDO;
-    PowerlinkV.preq_args.pdo_len = sizeof(PDO);
+    PowerlinkV.preq_args.pdo_len = EMBED_SIZEOF(PDO);
     PowerlinkV.preq_args.out = out;
-    PowerlinkV.preq_args.cap = sizeof(out);
+    PowerlinkV.preq_args.cap = EMBED_SIZEOF(out);
     Powerlink.preq(powerlink_work);
     embed_word n = PowerlinkV.n;
-    TEST_ASSERT_EQUAL_UINT(3u + sizeof(PDO), n);
+    TEST_ASSERT_EQUAL_UINT(3u + EMBED_SIZEOF(PDO), n);
     TEST_ASSERT_EQUAL_HEX8(EPL_MSG_PREQ, out[0]);
     TEST_ASSERT_EQUAL_HEX8(7, out[1]); // unicast to the CN
     TEST_ASSERT_EQUAL_HEX8(EPL_NODE_MN, out[2]);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(PDO, out + 3, sizeof(PDO));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PDO, out + 3, EMBED_SIZEOF(PDO));
 
     EplFrame f;
     PowerlinkV.parse_args.frame = out;
@@ -91,8 +91,8 @@ void test_preq_frame(void)
     TEST_ASSERT_TRUE(PowerlinkV.ok);
     TEST_ASSERT_EQUAL_HEX8(EPL_MSG_PREQ, f.msg_type);
     TEST_ASSERT_EQUAL_HEX8(7, f.dest);
-    TEST_ASSERT_EQUAL_UINT(sizeof(PDO), f.payload_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(PDO, f.payload, sizeof(PDO));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(PDO), f.payload_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PDO, f.payload, EMBED_SIZEOF(PDO));
     TEST_ASSERT_EQUAL_PTR(out + 3, f.payload); // the payload points into the frame, not a copy
 }
 
@@ -104,9 +104,9 @@ void test_pres_frame(void)
     embed_u8 out[16];
     PowerlinkV.pres_args.source_cn = 7;
     PowerlinkV.pres_args.pdo = PDO;
-    PowerlinkV.pres_args.pdo_len = sizeof(PDO);
+    PowerlinkV.pres_args.pdo_len = EMBED_SIZEOF(PDO);
     PowerlinkV.pres_args.out = out;
-    PowerlinkV.pres_args.cap = sizeof(out);
+    PowerlinkV.pres_args.cap = EMBED_SIZEOF(out);
     Powerlink.pres(powerlink_work);
     embed_word n = PowerlinkV.n;
     TEST_ASSERT_EQUAL_UINT(5u, n);
@@ -133,7 +133,7 @@ void test_soa_frame(void)
     PowerlinkV.soa_args.payload = EMBED_NULL;
     PowerlinkV.soa_args.payload_len = 0;
     PowerlinkV.soa_args.out = out;
-    PowerlinkV.soa_args.cap = sizeof(out);
+    PowerlinkV.soa_args.cap = EMBED_SIZEOF(out);
     Powerlink.soa(powerlink_work);
     embed_word n = PowerlinkV.n;
     TEST_ASSERT_EQUAL_UINT(3u, n);
@@ -143,13 +143,13 @@ void test_soa_frame(void)
     static const embed_u8 FIELDS[3] = {0x05, 0x01, 0x20}; // NMT status, requested service, target
     PowerlinkV.soa_args.source = EPL_NODE_MN;
     PowerlinkV.soa_args.payload = FIELDS;
-    PowerlinkV.soa_args.payload_len = sizeof(FIELDS);
+    PowerlinkV.soa_args.payload_len = EMBED_SIZEOF(FIELDS);
     PowerlinkV.soa_args.out = out;
-    PowerlinkV.soa_args.cap = sizeof(out);
+    PowerlinkV.soa_args.cap = EMBED_SIZEOF(out);
     Powerlink.soa(powerlink_work);
     n = PowerlinkV.n;
     TEST_ASSERT_EQUAL_UINT(6u, n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(FIELDS, out + 3, sizeof(FIELDS));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(FIELDS, out + 3, EMBED_SIZEOF(FIELDS));
 }
 
 // EPSG DS 301 section 4.6.1.1.6: ASnd carries the asynchronous service block and may be addressed
@@ -162,23 +162,23 @@ void test_asnd_frame(void)
     PowerlinkV.asnd_args.dest = 1;
     PowerlinkV.asnd_args.source = 240;
     PowerlinkV.asnd_args.payload = SERVICE;
-    PowerlinkV.asnd_args.payload_len = sizeof(SERVICE);
+    PowerlinkV.asnd_args.payload_len = EMBED_SIZEOF(SERVICE);
     PowerlinkV.asnd_args.out = out;
-    PowerlinkV.asnd_args.cap = sizeof(out);
+    PowerlinkV.asnd_args.cap = EMBED_SIZEOF(out);
     Powerlink.asnd(powerlink_work);
     embed_word n = PowerlinkV.n;
     TEST_ASSERT_EQUAL_UINT(6u, n);
     TEST_ASSERT_EQUAL_HEX8(EPL_MSG_ASND, out[0]);
     TEST_ASSERT_EQUAL_HEX8(1, out[1]);
     TEST_ASSERT_EQUAL_HEX8(240, out[2]);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(SERVICE, out + 3, sizeof(SERVICE));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(SERVICE, out + 3, EMBED_SIZEOF(SERVICE));
 
     PowerlinkV.asnd_args.dest = EPL_NODE_BROADCAST;
     PowerlinkV.asnd_args.source = 5;
     PowerlinkV.asnd_args.payload = SERVICE;
-    PowerlinkV.asnd_args.payload_len = sizeof(SERVICE);
+    PowerlinkV.asnd_args.payload_len = EMBED_SIZEOF(SERVICE);
     PowerlinkV.asnd_args.out = out;
-    PowerlinkV.asnd_args.cap = sizeof(out);
+    PowerlinkV.asnd_args.cap = EMBED_SIZEOF(out);
     Powerlink.asnd(powerlink_work);
     n = PowerlinkV.n;
     TEST_ASSERT_EQUAL_UINT(6u, n);
@@ -191,14 +191,14 @@ void test_build_parse_round_trip(void)
 {
     static const embed_u8 TYPES[5] = {EPL_MSG_SOC, EPL_MSG_PREQ, EPL_MSG_PRES, EPL_MSG_SOA, EPL_MSG_ASND};
     embed_u8 payload[32];
-    for (embed_word i = 0; i < sizeof(payload); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(payload); i++)
     {
         payload[i] = (embed_u8)(i * 7 + 1);
     }
 
-    for (embed_word t = 0; t < sizeof(TYPES); t++)
+    for (embed_word t = 0; t < EMBED_SIZEOF(TYPES); t++)
     {
-        for (embed_word len = 0; len <= sizeof(payload); len++)
+        for (embed_word len = 0; len <= EMBED_SIZEOF(payload); len++)
         {
             embed_u8 out[64];
             PowerlinkV.build_args.msg_type = TYPES[t];
@@ -207,7 +207,7 @@ void test_build_parse_round_trip(void)
             PowerlinkV.build_args.payload = len ? payload : EMBED_NULL;
             PowerlinkV.build_args.payload_len = len;
             PowerlinkV.build_args.out = out;
-            PowerlinkV.build_args.cap = sizeof(out);
+            PowerlinkV.build_args.cap = EMBED_SIZEOF(out);
             Powerlink.build(powerlink_work);
             embed_word n = PowerlinkV.n;
             TEST_ASSERT_EQUAL_UINT(3u + len, n);
@@ -237,11 +237,11 @@ void test_parse_refuses_an_undefined_message_type(void)
 {
     EplFrame f;
     static const embed_u8 UNDEFINED[] = {0x00, 0x02, 0x07, 0x08, 0x0D, 0x7F, 0xFF};
-    for (embed_word i = 0; i < sizeof(UNDEFINED); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(UNDEFINED); i++)
     {
         embed_u8 frame[4] = {UNDEFINED[i], EPL_NODE_BROADCAST, EPL_NODE_MN, 0x00};
         PowerlinkV.parse_args.frame = frame;
-        PowerlinkV.parse_args.len = sizeof(frame);
+        PowerlinkV.parse_args.len = EMBED_SIZEOF(frame);
         PowerlinkV.parse_args.out = &f;
         Powerlink.parse(powerlink_work);
         TEST_ASSERT_FALSE_MESSAGE(PowerlinkV.ok, "undefined message type accepted");
@@ -285,13 +285,13 @@ void test_build_refuses_bad_arguments(void)
     static const embed_u8 PDO[4] = {1, 2, 3, 4};
     embed_u8 out[16];
 
-    for (embed_word cap = 0; cap < 3 + sizeof(PDO); cap++)
+    for (embed_word cap = 0; cap < 3 + EMBED_SIZEOF(PDO); cap++)
     {
         PowerlinkV.build_args.msg_type = EPL_MSG_PREQ;
         PowerlinkV.build_args.dest = 1;
         PowerlinkV.build_args.source = 240;
         PowerlinkV.build_args.payload = PDO;
-        PowerlinkV.build_args.payload_len = sizeof(PDO);
+        PowerlinkV.build_args.payload_len = EMBED_SIZEOF(PDO);
         PowerlinkV.build_args.out = out;
         PowerlinkV.build_args.cap = cap;
         Powerlink.build(powerlink_work);
@@ -301,7 +301,7 @@ void test_build_refuses_bad_arguments(void)
     PowerlinkV.build_args.dest = 1;
     PowerlinkV.build_args.source = 240;
     PowerlinkV.build_args.payload = PDO;
-    PowerlinkV.build_args.payload_len = sizeof(PDO);
+    PowerlinkV.build_args.payload_len = EMBED_SIZEOF(PDO);
     PowerlinkV.build_args.out = out;
     PowerlinkV.build_args.cap = 7;
     Powerlink.build(powerlink_work);
@@ -313,7 +313,7 @@ void test_build_refuses_bad_arguments(void)
     PowerlinkV.build_args.payload = EMBED_NULL;
     PowerlinkV.build_args.payload_len = 4;
     PowerlinkV.build_args.out = out;
-    PowerlinkV.build_args.cap = sizeof(out);
+    PowerlinkV.build_args.cap = EMBED_SIZEOF(out);
     Powerlink.build(powerlink_work);
     TEST_ASSERT_EQUAL_UINT(0u, PowerlinkV.n);
     PowerlinkV.build_args.msg_type = EPL_MSG_SOC;
@@ -322,7 +322,7 @@ void test_build_refuses_bad_arguments(void)
     PowerlinkV.build_args.payload = EMBED_NULL;
     PowerlinkV.build_args.payload_len = 0;
     PowerlinkV.build_args.out = EMBED_NULL;
-    PowerlinkV.build_args.cap = sizeof(out);
+    PowerlinkV.build_args.cap = EMBED_SIZEOF(out);
     Powerlink.build(powerlink_work);
     TEST_ASSERT_EQUAL_UINT(0u, PowerlinkV.n);
 
@@ -334,14 +334,14 @@ void test_build_refuses_bad_arguments(void)
     TEST_ASSERT_EQUAL_UINT(0u, PowerlinkV.n);
     PowerlinkV.pres_args.source_cn = 7;
     PowerlinkV.pres_args.pdo = PDO;
-    PowerlinkV.pres_args.pdo_len = sizeof(PDO);
+    PowerlinkV.pres_args.pdo_len = EMBED_SIZEOF(PDO);
     PowerlinkV.pres_args.out = out;
     PowerlinkV.pres_args.cap = 6;
     Powerlink.pres(powerlink_work);
     TEST_ASSERT_EQUAL_UINT(0u, PowerlinkV.n);
     PowerlinkV.soa_args.source = EPL_NODE_MN;
     PowerlinkV.soa_args.payload = PDO;
-    PowerlinkV.soa_args.payload_len = sizeof(PDO);
+    PowerlinkV.soa_args.payload_len = EMBED_SIZEOF(PDO);
     PowerlinkV.soa_args.out = out;
     PowerlinkV.soa_args.cap = 6;
     Powerlink.soa(powerlink_work);
@@ -349,7 +349,7 @@ void test_build_refuses_bad_arguments(void)
     PowerlinkV.asnd_args.dest = 1;
     PowerlinkV.asnd_args.source = 240;
     PowerlinkV.asnd_args.payload = PDO;
-    PowerlinkV.asnd_args.payload_len = sizeof(PDO);
+    PowerlinkV.asnd_args.payload_len = EMBED_SIZEOF(PDO);
     PowerlinkV.asnd_args.out = out;
     PowerlinkV.asnd_args.cap = 6;
     Powerlink.asnd(powerlink_work);
@@ -366,7 +366,7 @@ void test_isochronous_cycle_sequence(void)
 
     PowerlinkV.soc_args.source = EPL_NODE_MN;
     PowerlinkV.soc_args.out = buf;
-    PowerlinkV.soc_args.cap = sizeof(buf);
+    PowerlinkV.soc_args.cap = EMBED_SIZEOF(buf);
     Powerlink.soc(powerlink_work);
     TEST_ASSERT_EQUAL_UINT(3u, PowerlinkV.n);
     PowerlinkV.parse_args.frame = buf;
@@ -382,9 +382,9 @@ void test_isochronous_cycle_sequence(void)
         PowerlinkV.preq_args.dest_cn = cn;
         PowerlinkV.preq_args.source = EPL_NODE_MN;
         PowerlinkV.preq_args.pdo = outputs;
-        PowerlinkV.preq_args.pdo_len = sizeof(outputs);
+        PowerlinkV.preq_args.pdo_len = EMBED_SIZEOF(outputs);
         PowerlinkV.preq_args.out = buf;
-        PowerlinkV.preq_args.cap = sizeof(buf);
+        PowerlinkV.preq_args.cap = EMBED_SIZEOF(buf);
         Powerlink.preq(powerlink_work);
         embed_word n = PowerlinkV.n;
         PowerlinkV.parse_args.frame = buf;
@@ -399,9 +399,9 @@ void test_isochronous_cycle_sequence(void)
         embed_u8 inputs[2] = {(embed_u8)(cn + 100), 0};
         PowerlinkV.pres_args.source_cn = cn;
         PowerlinkV.pres_args.pdo = inputs;
-        PowerlinkV.pres_args.pdo_len = sizeof(inputs);
+        PowerlinkV.pres_args.pdo_len = EMBED_SIZEOF(inputs);
         PowerlinkV.pres_args.out = buf;
-        PowerlinkV.pres_args.cap = sizeof(buf);
+        PowerlinkV.pres_args.cap = EMBED_SIZEOF(buf);
         Powerlink.pres(powerlink_work);
         n = PowerlinkV.n;
         PowerlinkV.parse_args.frame = buf;
@@ -419,7 +419,7 @@ void test_isochronous_cycle_sequence(void)
     PowerlinkV.soa_args.payload = EMBED_NULL;
     PowerlinkV.soa_args.payload_len = 0;
     PowerlinkV.soa_args.out = buf;
-    PowerlinkV.soa_args.cap = sizeof(buf);
+    PowerlinkV.soa_args.cap = EMBED_SIZEOF(buf);
     Powerlink.soa(powerlink_work);
     TEST_ASSERT_EQUAL_UINT(3u, PowerlinkV.n);
     PowerlinkV.parse_args.frame = buf;

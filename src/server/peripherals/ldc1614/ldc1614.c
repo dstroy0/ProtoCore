@@ -112,7 +112,7 @@ void protocore_ldc1614_build_config(const embed_u8 *work)
     // The two counts of the caller come first, then the fixed registers in LDC1614_CONFIG_FIXED.
     embed_word o = config_put(buf, 0u, LDC1614_REG_RCOUNT_CH0, rcount);
     o = config_put(buf, o, LDC1614_REG_SETTLECOUNT_CH0, settlecount);
-    for (embed_word i = 0; i < sizeof(LDC1614_CONFIG_FIXED) / sizeof(LDC1614_CONFIG_FIXED[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(LDC1614_CONFIG_FIXED) / EMBED_SIZEOF(LDC1614_CONFIG_FIXED[0]); i++)
     {
         o = config_put(buf, o, (embed_u8)LDC1614_CONFIG_FIXED[i][0], LDC1614_CONFIG_FIXED[i][1]);
     }
@@ -134,7 +134,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define LDC1614_OFF_CTX 0u
-EMBED_STATIC_ASSERT(LDC1614_OFF_CTX + sizeof(Ldc1614Ctx) <= PROTOCORE_I2C_DEVICE_BORROW,
+EMBED_STATIC_ASSERT(LDC1614_OFF_CTX + EMBED_SIZEOF(Ldc1614Ctx) <= PROTOCORE_I2C_DEVICE_BORROW,
                     "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -143,7 +143,7 @@ EMBED_STATIC_ASSERT(LDC1614_OFF_CTX + sizeof(Ldc1614Ctx) <= PROTOCORE_I2C_DEVICE
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    LDC1614_OFF_CTX % _Alignof(Ldc1614Ctx) == 0,
+    LDC1614_OFF_CTX % EMBED_ALIGNOF(Ldc1614Ctx) == 0,
     "LDC1614_OFF_CTX is not a multiple of alignof(Ldc1614Ctx) - LDC1614_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -182,7 +182,7 @@ static embed_bool write16(embed_u8 *work, embed_u8 reg, embed_u16 val)
     LDC1614_CTX(work)->frame[0] = reg;
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = &LDC1614_CTX(work)->frame[1], .val = val,
                      .width = MMGR_ENDIAN_16);
-    return protocore_i2c_write(dev_addr(work), LDC1614_CTX(work)->frame, sizeof(LDC1614_CTX(work)->frame));
+    return protocore_i2c_write(dev_addr(work), LDC1614_CTX(work)->frame, EMBED_SIZEOF(LDC1614_CTX(work)->frame));
 }
 
 void protocore_ldc1614_begin(embed_u8 *work)
@@ -209,7 +209,7 @@ void protocore_ldc1614_begin(embed_u8 *work)
         return;
     }
     Ldc1614V.build_config_args.buf = LDC1614_CTX(work)->config;
-    Ldc1614V.build_config_args.cap = sizeof(LDC1614_CTX(work)->config);
+    Ldc1614V.build_config_args.cap = EMBED_SIZEOF(LDC1614_CTX(work)->config);
     Ldc1614V.build_config_args.rcount = rcount;
     Ldc1614V.build_config_args.settlecount = settlecount;
     protocore_ldc1614_build_config(work);

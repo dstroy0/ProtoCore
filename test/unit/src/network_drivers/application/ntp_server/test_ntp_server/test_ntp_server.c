@@ -144,26 +144,26 @@ void test_rfc5905_first_octet_packing(void)
 
     make_request(req, 0x1Bu, 6, 1, 1);
     NtpServerV.build_response_args.req = req;
-    NtpServerV.build_response_args.req_len = sizeof req;
+    NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
     NtpServerV.build_response_args.stratum = 1;
     NtpServerV.build_response_args.refid = 0x4C4F434Cu;
     NtpServerV.build_response_args.protocore_ntp_secs = 1;
     NtpServerV.build_response_args.protocore_ntp_frac = 1;
     NtpServerV.build_response_args.out = out;
-    NtpServerV.build_response_args.out_cap = sizeof out;
+    NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
     NtpServer.build_response(protocore_ntp_server_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_NTP_PACKET_LEN, NtpServerV.n);
     TEST_ASSERT_EQUAL_HEX8(0x1Cu, out[0]);
 
     make_request(req, 0x23u, 6, 1, 1);
     NtpServerV.build_response_args.req = req;
-    NtpServerV.build_response_args.req_len = sizeof req;
+    NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
     NtpServerV.build_response_args.stratum = 1;
     NtpServerV.build_response_args.refid = 0x4C4F434Cu;
     NtpServerV.build_response_args.protocore_ntp_secs = 1;
     NtpServerV.build_response_args.protocore_ntp_frac = 1;
     NtpServerV.build_response_args.out = out;
-    NtpServerV.build_response_args.out_cap = sizeof out;
+    NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
     NtpServer.build_response(protocore_ntp_server_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_NTP_PACKET_LEN, NtpServerV.n);
     TEST_ASSERT_EQUAL_HEX8(0x24u, out[0]);
@@ -184,13 +184,13 @@ void test_rfc4330_version_and_poll_are_copied_intact(void)
             // LI 0, VN vn, Mode 3: 0 * 64 + vn * 8 + 3.
             make_request(req, (embed_u8)((vn * 8u) + 3u), POLL[i], 1, 1);
             NtpServerV.build_response_args.req = req;
-            NtpServerV.build_response_args.req_len = sizeof req;
+            NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
             NtpServerV.build_response_args.stratum = 1;
             NtpServerV.build_response_args.refid = 0x4C4F434Cu;
             NtpServerV.build_response_args.protocore_ntp_secs = 1;
             NtpServerV.build_response_args.protocore_ntp_frac = 1;
             NtpServerV.build_response_args.out = out;
-            NtpServerV.build_response_args.out_cap = sizeof out;
+            NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
             NtpServer.build_response(protocore_ntp_server_span());
             TEST_ASSERT_EQUAL_UINT(PROTOCORE_NTP_PACKET_LEN, NtpServerV.n);
             TEST_ASSERT_EQUAL_UINT8(vn, vn_of(out[0]));
@@ -209,13 +209,13 @@ void test_rfc4330_a_zero_poll_is_copied_intact_too(void)
 
     make_request(req, REQ_V4_CLIENT, 0, 1, 1);
     NtpServerV.build_response_args.req = req;
-    NtpServerV.build_response_args.req_len = sizeof req;
+    NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
     NtpServerV.build_response_args.stratum = 1;
     NtpServerV.build_response_args.refid = 0x4C4F434Cu;
     NtpServerV.build_response_args.protocore_ntp_secs = 1;
     NtpServerV.build_response_args.protocore_ntp_frac = 1;
     NtpServerV.build_response_args.out = out;
-    NtpServerV.build_response_args.out_cap = sizeof out;
+    NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
     NtpServer.build_response(protocore_ntp_server_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_NTP_PACKET_LEN, NtpServerV.n);
     TEST_ASSERT_EQUAL_UINT8(0u, out[PROTOCORE_NTP_OFF_POLL]);
@@ -230,13 +230,13 @@ void test_rfc4330_precision_lies_in_the_published_range(void)
     embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
     make_request(req, REQ_V4_CLIENT, 6, 1, 1);
     NtpServerV.build_response_args.req = req;
-    NtpServerV.build_response_args.req_len = sizeof req;
+    NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
     NtpServerV.build_response_args.stratum = 1;
     NtpServerV.build_response_args.refid = 0x4C4F434Cu;
     NtpServerV.build_response_args.protocore_ntp_secs = 1;
     NtpServerV.build_response_args.protocore_ntp_frac = 1;
     NtpServerV.build_response_args.out = out;
-    NtpServerV.build_response_args.out_cap = sizeof out;
+    NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
     NtpServer.build_response(protocore_ntp_server_span());
     (void)NtpServerV.n;
 
@@ -255,13 +255,13 @@ void test_rfc4330_a_primary_server_zeroes_delay_and_dispersion(void)
     embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
     make_request(req, REQ_V4_CLIENT, 6, 1, 1);
     NtpServerV.build_response_args.req = req;
-    NtpServerV.build_response_args.req_len = sizeof req;
+    NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
     NtpServerV.build_response_args.stratum = PROTOCORE_NTP_STRATUM_PRIMARY;
     NtpServerV.build_response_args.refid = 0x4C4F434Cu;
     NtpServerV.build_response_args.protocore_ntp_secs = 1;
     NtpServerV.build_response_args.protocore_ntp_frac = 1;
     NtpServerV.build_response_args.out = out;
-    NtpServerV.build_response_args.out_cap = sizeof out;
+    NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
     NtpServer.build_response(protocore_ntp_server_span());
     (void)NtpServerV.n;
 
@@ -278,13 +278,13 @@ void test_rfc4330_origin_is_the_request_transmit_stamp(void)
     embed_u8 out[PROTOCORE_NTP_PACKET_LEN];
     make_request(req, REQ_V4_CLIENT, 6, 0xCAFEF00Du, 0x0000FFFFu);
     NtpServerV.build_response_args.req = req;
-    NtpServerV.build_response_args.req_len = sizeof req;
+    NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
     NtpServerV.build_response_args.stratum = 1;
     NtpServerV.build_response_args.refid = 0x4C4F434Cu;
     NtpServerV.build_response_args.protocore_ntp_secs = 0xE4A2C1F0u;
     NtpServerV.build_response_args.protocore_ntp_frac = 0x80000000u;
     NtpServerV.build_response_args.out = out;
-    NtpServerV.build_response_args.out_cap = sizeof out;
+    NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
     NtpServer.build_response(protocore_ntp_server_span());
     (void)NtpServerV.n;
 
@@ -307,13 +307,13 @@ void test_rfc5905_stratum_and_reference_id_are_written_verbatim(void)
     {
         make_request(req, REQ_V4_CLIENT, 6, 1, 1);
         NtpServerV.build_response_args.req = req;
-        NtpServerV.build_response_args.req_len = sizeof req;
+        NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
         NtpServerV.build_response_args.stratum = stratum;
         NtpServerV.build_response_args.refid = 0x4C4F434Cu;
         NtpServerV.build_response_args.protocore_ntp_secs = 1;
         NtpServerV.build_response_args.protocore_ntp_frac = 1;
         NtpServerV.build_response_args.out = out;
-        NtpServerV.build_response_args.out_cap = sizeof out;
+        NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
         NtpServer.build_response(protocore_ntp_server_span());
         (void)NtpServerV.n;
         TEST_ASSERT_EQUAL_UINT8(stratum, out[PROTOCORE_NTP_OFF_STRATUM]);
@@ -341,13 +341,13 @@ void test_rfc5905_a_synchronized_reply_carries_no_zero_timestamp(void)
 
     make_request(req, REQ_V4_CLIENT, 6, 1, 1);
     NtpServerV.build_response_args.req = req;
-    NtpServerV.build_response_args.req_len = sizeof req;
+    NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
     NtpServerV.build_response_args.stratum = 1;
     NtpServerV.build_response_args.refid = 0x4C4F434Cu;
     NtpServerV.build_response_args.protocore_ntp_secs = secs;
     NtpServerV.build_response_args.protocore_ntp_frac = frac;
     NtpServerV.build_response_args.out = out;
-    NtpServerV.build_response_args.out_cap = sizeof out;
+    NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
     NtpServer.build_response(protocore_ntp_server_span());
     (void)NtpServerV.n;
 
@@ -379,11 +379,11 @@ void test_a_packet_short_of_the_48_octet_header_is_refused(void)
     NtpServerV.build_response_args.protocore_ntp_secs = 1;
     NtpServerV.build_response_args.protocore_ntp_frac = 1;
     NtpServerV.build_response_args.out = out;
-    NtpServerV.build_response_args.out_cap = sizeof out;
+    NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
     NtpServer.build_response(protocore_ntp_server_span());
     TEST_ASSERT_EQUAL_UINT(0, NtpServerV.n);
     NtpServerV.build_response_args.req = req;
-    NtpServerV.build_response_args.req_len = sizeof req;
+    NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
     NtpServerV.build_response_args.stratum = 1;
     NtpServerV.build_response_args.refid = 0x4C4F434Cu;
     NtpServerV.build_response_args.protocore_ntp_secs = 1;
@@ -399,11 +399,11 @@ void test_a_packet_short_of_the_48_octet_header_is_refused(void)
     NtpServerV.build_response_args.protocore_ntp_secs = 1;
     NtpServerV.build_response_args.protocore_ntp_frac = 1;
     NtpServerV.build_response_args.out = out;
-    NtpServerV.build_response_args.out_cap = sizeof out;
+    NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
     NtpServer.build_response(protocore_ntp_server_span());
     TEST_ASSERT_EQUAL_UINT(0, NtpServerV.n);
     NtpServerV.build_response_args.req = req;
-    NtpServerV.build_response_args.req_len = sizeof req;
+    NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
     NtpServerV.build_response_args.stratum = 1;
     NtpServerV.build_response_args.refid = 0x4C4F434Cu;
     NtpServerV.build_response_args.protocore_ntp_secs = 1;
@@ -549,7 +549,7 @@ void test_a_runt_datagram_is_dropped(void)
     start_server(1700000000u, 1, 0x4C4F434Cu);
 
     embed_u8 runt[8] = {REQ_V4_CLIENT, 0, 6, 0, 0, 0, 0, 0};
-    serve(runt, (embed_u16)sizeof runt, "192.0.2.5", 40000);
+    serve(runt, (embed_u16)EMBED_SIZEOF(runt), "192.0.2.5", 40000);
 
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 }

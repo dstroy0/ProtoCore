@@ -59,7 +59,7 @@ void dbench_run(void)
         volatile embed_word sink = 0;
         static char buf[256];
         DBENCH_OP("UdpTelemetry line build (2 tags, 3 fields)", 200000, {
-            line_open(buf, sizeof(buf), "env");
+            line_open(buf, EMBED_SIZEOF(buf), "env");
             line_tag("host", "rig-1");
             line_tag("room", "lab");
             line_float("temp", 21.5f, 1);

@@ -36,7 +36,7 @@ void dbench_run(void)
         {"spiffs", 1, 0x82, 0x320000, 0x0D0000, EMBED_FALSE},   // data / spiffs
         {"coredump", 1, 0x03, 0x3F0000, 0x010000, EMBED_FALSE}, // data / coredump
     };
-    static const embed_u8 count = (embed_u8)(sizeof(table) / sizeof(table[0]));
+    static const embed_u8 count = (embed_u8)(EMBED_SIZEOF(table) / EMBED_SIZEOF(table[0]));
     static char buf[1024];
 
     // volatile inputs keep the classifier honest (the compiler can't fold a constant-argument call
@@ -63,13 +63,13 @@ void dbench_run(void)
         PartitionMonitorV.json_args.parts = table;
         PartitionMonitorV.json_args.count = count;
         PartitionMonitorV.json_args.out = buf;
-        PartitionMonitorV.json_args.cap = sizeof(buf);
+        PartitionMonitorV.json_args.cap = EMBED_SIZEOF(buf);
         PartitionMonitor.json(partition_monitor_work);
         int jlen = PartitionMonitorV.n;
         PartitionMonitorV.json_args.parts = table;
         PartitionMonitorV.json_args.count = count;
         PartitionMonitorV.json_args.out = buf;
-        PartitionMonitorV.json_args.cap = sizeof(buf);
+        PartitionMonitorV.json_args.cap = EMBED_SIZEOF(buf);
         DBENCH_BULK("protocore_partition_json (7 parts)", 20000, (jlen > 0 ? (embed_word)jlen : 1),
                     (PartitionMonitor.json(partition_monitor_work), jsink += PartitionMonitorV.n));
 

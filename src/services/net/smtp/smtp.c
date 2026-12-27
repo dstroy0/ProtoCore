@@ -79,7 +79,7 @@ struct SmtpStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SMTP_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SMTP_OFF_CTX + sizeof(struct SmtpStorage) <= PROTOCORE_SMTP_BORROW,
+EMBED_STATIC_ASSERT(SMTP_OFF_CTX + EMBED_SIZEOF(struct SmtpStorage) <= PROTOCORE_SMTP_BORROW,
                     "PROTOCORE_SMTP_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -220,12 +220,12 @@ static SmtpResult read_reply(embed_u8 *work, const char *keyword)
             }
             return SMTP_OK;
         }
-        if (len >= sizeof(SMTP_CTX(work)->reply))
+        if (len >= EMBED_SIZEOF(SMTP_CTX(work)->reply))
         {
             return SMTP_ERR_OVERFLOW;
         }
         int n = SmtpV.transport.recv(SmtpV.transport.ctx, (embed_u8 *)SMTP_CTX(work)->reply + len,
-                                     sizeof(SMTP_CTX(work)->reply) - len);
+                                     EMBED_SIZEOF(SMTP_CTX(work)->reply) - len);
         if (n <= 0)
         {
             return SMTP_ERR_IO;
@@ -273,7 +273,7 @@ static SmtpResult initiate_session(embed_u8 *work)
 
     const char *client_name = SmtpV.session.client_name;
     char *const sb_out = SMTP_CTX(work)->line;
-    const embed_word sb_cap = sizeof(SMTP_CTX(work)->line);
+    const embed_word sb_cap = EMBED_SIZEOF(SMTP_CTX(work)->line);
     embed_word sb = 0;
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sb_cap, .at = sb, .text = "EHLO ");
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sb_cap, .at = sb,
@@ -327,9 +327,9 @@ static SmtpResult upgrade_starttls(embed_u8 *work)
 // (RFC 4954 sec 4; RFC 4648 sec 4 is the encoding). The reply code lands in store->code.
 static SmtpResult auth_response(embed_u8 *work, const char *secret)
 {
-    embed_word slen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = secret, .cap = sizeof(SMTP_CTX(work)->b64));
+    embed_word slen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = secret, .cap = EMBED_SIZEOF(SMTP_CTX(work)->b64));
     embed_word elen = ((slen + 2) / 3) * 4; // base64 encodes three octets into four characters
-    if (elen + 3 > sizeof(SMTP_CTX(work)->b64))
+    if (elen + 3 > EMBED_SIZEOF(SMTP_CTX(work)->b64))
     {
         return SMTP_ERR_OVERFLOW; // the encoding plus CRLF plus NUL must fit
     }
@@ -377,7 +377,7 @@ static SmtpResult authenticate(embed_u8 *work)
 static int build_content(embed_u8 *work)
 {
     char *out = SMTP_CTX(work)->content;
-    const embed_word cap = sizeof(SMTP_CTX(work)->content);
+    const embed_word cap = EMBED_SIZEOF(SMTP_CTX(work)->content);
 
     embed_word sb = 0;
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb, .text = "From: <");
@@ -460,7 +460,7 @@ static int build_content(embed_u8 *work)
 static SmtpResult mail_transaction(embed_u8 *work)
 {
     char *const sb_mail_out = SMTP_CTX(work)->line;
-    const embed_word sb_mail_cap = sizeof(SMTP_CTX(work)->line);
+    const embed_word sb_mail_cap = EMBED_SIZEOF(SMTP_CTX(work)->line);
     embed_word sb_mail = 0;
     sb_mail = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_mail_out, .cap = sb_mail_cap, .at = sb_mail,
                          .text = "MAIL FROM:<");
@@ -480,7 +480,7 @@ static SmtpResult mail_transaction(embed_u8 *work)
     }
 
     char *const sb_rcpt_out = SMTP_CTX(work)->line;
-    const embed_word sb_rcpt_cap = sizeof(SMTP_CTX(work)->line);
+    const embed_word sb_rcpt_cap = EMBED_SIZEOF(SMTP_CTX(work)->line);
     embed_word sb_rcpt = 0;
     sb_rcpt = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_rcpt_out, .cap = sb_rcpt_cap, .at = sb_rcpt,
                          .text = "RCPT TO:<");

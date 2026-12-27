@@ -160,7 +160,7 @@ static void serve_sourcetable(CasterRover *r, NtripVersion version)
     ConnPool.listener_id(protocore_conn_pool_span());
     embed_word nm = mounts_on_listener(ConnPoolV.u8, list, PROTOCORE_NTRIP_MAX_MOUNTS);
     char buf[PROTOCORE_NTRIP_REQ_MAX + 256];
-    embed_word n = protocore_ntrip_build_sourcetable(buf, sizeof(buf), version, list, nm);
+    embed_word n = protocore_ntrip_build_sourcetable(buf, EMBED_SIZEOF(buf), version, list, nm);
     reply_and_close(r, buf, n);
 }
 
@@ -170,7 +170,7 @@ static void dispatch(CasterRover *r, const NtripRequest *req)
     char buf[192];
     if (!req->is_get)
     {
-        embed_word n = protocore_ntrip_build_error_response(buf, sizeof(buf), req->version);
+        embed_word n = protocore_ntrip_build_error_response(buf, EMBED_SIZEOF(buf), req->version);
         reply_and_close(r, buf, n);
         return;
     }
@@ -189,11 +189,11 @@ static void dispatch(CasterRover *r, const NtripRequest *req)
     }
     if (!auth_ok(req, s_ctx.mounts[mi].auth_b64))
     {
-        embed_word n = protocore_ntrip_build_unauthorized_response(buf, sizeof(buf), req->version);
+        embed_word n = protocore_ntrip_build_unauthorized_response(buf, EMBED_SIZEOF(buf), req->version);
         reply_and_close(r, buf, n);
         return;
     }
-    embed_word n = protocore_ntrip_build_stream_response(buf, sizeof(buf), req->version);
+    embed_word n = protocore_ntrip_build_stream_response(buf, EMBED_SIZEOF(buf), req->version);
     ConnPoolV.slot = r->conn_slot;
     ConnPool.active(protocore_conn_pool_span());
     const embed_bool up = ConnPoolV.ok;
@@ -252,7 +252,7 @@ static void caster_on_data(embed_u8 slot)
             }
             ConnPoolV.slot = slot;
             ConnPoolV.io.buf = sink;
-            ConnPoolV.io.cap = sizeof(sink);
+            ConnPoolV.io.cap = EMBED_SIZEOF(sink);
             ConnPool.read(protocore_conn_pool_span());
             if (ConnPoolV.n == 0)
             {
@@ -266,13 +266,13 @@ static void caster_on_data(embed_u8 slot)
     {
         ConnPoolV.slot = slot;
         ConnPool.available(protocore_conn_pool_span());
-        if (ConnPoolV.n == 0 || r->req_len >= sizeof(r->req) - 1)
+        if (ConnPoolV.n == 0 || r->req_len >= EMBED_SIZEOF(r->req) - 1)
         {
             break;
         }
         ConnPoolV.slot = slot;
         ConnPoolV.io.buf = (embed_u8 *)r->req + r->req_len;
-        ConnPoolV.io.cap = sizeof(r->req) - 1 - r->req_len;
+        ConnPoolV.io.cap = EMBED_SIZEOF(r->req) - 1 - r->req_len;
         ConnPool.read(protocore_conn_pool_span());
         if (ConnPoolV.n == 0)
         {
@@ -286,10 +286,10 @@ static void caster_on_data(embed_u8 slot)
         dispatch(r, &req);
         return;
     }
-    if (r->req_len >= sizeof(r->req) - 1) // request too large without a header terminator
+    if (r->req_len >= EMBED_SIZEOF(r->req) - 1) // request too large without a header terminator
     {
         char buf[64];
-        embed_word n = protocore_ntrip_build_error_response(buf, sizeof(buf), NTRIP_V1);
+        embed_word n = protocore_ntrip_build_error_response(buf, EMBED_SIZEOF(buf), NTRIP_V1);
         reply_and_close(r, buf, n);
     }
 }

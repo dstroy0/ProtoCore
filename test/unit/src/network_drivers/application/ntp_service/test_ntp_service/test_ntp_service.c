@@ -76,12 +76,12 @@ static const protocore_net_host_dgram *ask(const char *server)
 static void reply_with(embed_u8 li, embed_u8 mode, embed_u8 stratum, embed_u32 origin_sec, embed_u32 unix_epoch)
 {
     embed_u8 r[PROTOCORE_NTP_PACKET_LEN];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (r), .val = (embed_u8)(0), .bytes = (sizeof r));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (r), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(r)));
     r[PROTOCORE_NTP_OFF_LI_VN_MODE] = PROTOCORE_NTP_LI_VN_MODE(li, PROTOCORE_NTP_VERSION, mode);
     r[PROTOCORE_NTP_OFF_STRATUM] = stratum;
     wr_be32(r + PROTOCORE_NTP_OFF_ORIGIN_SEC, origin_sec);
     wr_be32(r + PROTOCORE_NTP_OFF_TX_SEC, unix_epoch + PROTOCORE_NTP_UNIX_OFFSET);
-    protocore_net_host_udp_deliver(PROTOCORE_NTP_CLIENT_PORT, SERVER_IP, PROTOCORE_NTP_PORT, r, sizeof r);
+    protocore_net_host_udp_deliver(PROTOCORE_NTP_CLIENT_PORT, SERVER_IP, PROTOCORE_NTP_PORT, r, EMBED_SIZEOF(r));
     UdpListener.poll(protocore_udp_listener_span());
 }
 
@@ -170,7 +170,7 @@ void test_a_packet_that_is_not_a_server_reply_is_ignored(void)
                                           PROTOCORE_NTP_MODE_SYM_PASSIVE, PROTOCORE_NTP_MODE_CLIENT,
                                           PROTOCORE_NTP_MODE_BROADCAST,   PROTOCORE_NTP_MODE_CONTROL,
                                           PROTOCORE_NTP_MODE_PRIVATE};
-    for (embed_word i = 0; i < sizeof NOT_SERVER / sizeof NOT_SERVER[0]; i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(NOT_SERVER) / EMBED_SIZEOF(NOT_SERVER[0]); i++)
     {
         reply_with(PROTOCORE_NTP_LI_NONE, NOT_SERVER[i], 2, cookie, GOOD_EPOCH);
         NtpService.synced(protocore_ntp_service_span());
@@ -244,10 +244,10 @@ void test_a_reply_short_of_48_octets_is_ignored(void)
 {
     (void)ask(SERVER_IP);
     embed_u8 runt[PROTOCORE_NTP_PACKET_LEN - 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (runt), .val = (embed_u8)(0), .bytes = (sizeof runt));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (runt), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(runt)));
     runt[PROTOCORE_NTP_OFF_LI_VN_MODE] =
         PROTOCORE_NTP_LI_VN_MODE(PROTOCORE_NTP_LI_NONE, PROTOCORE_NTP_VERSION, PROTOCORE_NTP_MODE_SERVER);
-    protocore_net_host_udp_deliver(PROTOCORE_NTP_CLIENT_PORT, SERVER_IP, PROTOCORE_NTP_PORT, runt, sizeof runt);
+    protocore_net_host_udp_deliver(PROTOCORE_NTP_CLIENT_PORT, SERVER_IP, PROTOCORE_NTP_PORT, runt, EMBED_SIZEOF(runt));
     UdpListener.poll(protocore_udp_listener_span());
     NtpService.synced(protocore_ntp_service_span());
     TEST_ASSERT_FALSE(NtpServiceV.ok);

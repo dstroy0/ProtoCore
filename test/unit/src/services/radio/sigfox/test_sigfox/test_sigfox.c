@@ -34,7 +34,7 @@ void test_sigfox_published_uplink_example(void)
 {
     static const embed_u8 PAYLOAD[12] = {'I', 'o', 'T', 'E', 'a', 's', 't', 'e', 'r', 'E', 'g', 'g'};
     char out[64];
-    embed_u16 sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, sizeof(PAYLOAD), out, sizeof(out));
+    embed_u16 sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, EMBED_SIZEOF(PAYLOAD), out, EMBED_SIZEOF(out));
     const embed_u16 n = sigfox_value;
     TEST_ASSERT_EQUAL_STRING("AT$SF=496F54456173746572456767\r\n", out);
     // "AT$SF=" is 6, the hex is 2 per octet, and the command ends CR LF; the NUL is past the count.
@@ -51,19 +51,19 @@ void test_hex_is_uppercase_and_msb_nibble_first(void)
 
     // 0x0A and 0xB3 separate the two nibbles and cover both halves of the digit alphabet.
     static const embed_u8 NIBBLES[2] = {0x0A, 0xB3};
-    embed_u16 sigfox_value = Sigfox.build_uplink(sigfox_work, NIBBLES, sizeof(NIBBLES), out, sizeof(out));
+    embed_u16 sigfox_value = Sigfox.build_uplink(sigfox_work, NIBBLES, EMBED_SIZEOF(NIBBLES), out, EMBED_SIZEOF(out));
     (void)sigfox_value;
     TEST_ASSERT_EQUAL_STRING("AT$SF=0AB3\r\n", out);
 
     // Every hex digit, in order, from six octets.
     static const embed_u8 ALL[8] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF};
-    sigfox_value = Sigfox.build_uplink(sigfox_work, ALL, sizeof(ALL), out, sizeof(out));
+    sigfox_value = Sigfox.build_uplink(sigfox_work, ALL, EMBED_SIZEOF(ALL), out, EMBED_SIZEOF(out));
     (void)sigfox_value;
     TEST_ASSERT_EQUAL_STRING("AT$SF=0123456789ABCDEF\r\n", out);
 
     // The extremes of one octet.
     static const embed_u8 EDGES[2] = {0x00, 0xFF};
-    sigfox_value = Sigfox.build_uplink(sigfox_work, EDGES, sizeof(EDGES), out, sizeof(out));
+    sigfox_value = Sigfox.build_uplink(sigfox_work, EDGES, EMBED_SIZEOF(EDGES), out, EMBED_SIZEOF(out));
     (void)sigfox_value;
     TEST_ASSERT_EQUAL_STRING("AT$SF=00FF\r\n", out);
 }
@@ -75,13 +75,13 @@ void test_payload_cap_is_twelve_octets(void)
     char out[64];
 
     TEST_ASSERT_EQUAL_INT(12, PROTOCORE_SIGFOX_MAX_PAYLOAD);
-    embed_u16 sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 12, out, sizeof(out));
+    embed_u16 sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 12, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(6 + 24 + 2, sigfox_value);
-    sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 13, out, sizeof(out));
+    sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 13, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, sigfox_value);
 
     // A zero-length uplink is not a message either: AT$SF= carries no payload to send.
-    sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 0, out, sizeof(out));
+    sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 0, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, sigfox_value);
 }
 
@@ -98,9 +98,9 @@ void test_build_fails_closed(void)
     TEST_ASSERT_EQUAL_STRING("AT$SF=DEADBEEF\r\n", out);
     sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 4, out, (embed_u16)(need - 1));
     TEST_ASSERT_EQUAL_UINT16(0, sigfox_value);
-    sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 4, EMBED_NULL, sizeof(out));
+    sigfox_value = Sigfox.build_uplink(sigfox_work, PAYLOAD, 4, EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, sigfox_value);
-    sigfox_value = Sigfox.build_uplink(sigfox_work, EMBED_NULL, 4, out, sizeof(out));
+    sigfox_value = Sigfox.build_uplink(sigfox_work, EMBED_NULL, 4, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, sigfox_value);
 }
 

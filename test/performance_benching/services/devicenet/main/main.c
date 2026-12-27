@@ -84,13 +84,13 @@ void dbench_run(void)
         DevicenetV.frag_reset_args.rx = &rx;
         DevicenetV.frag_feed_args.rx = &rx;
         DevicenetV.frag_feed_args.body = f0;
-        DevicenetV.frag_feed_args.body_len = sizeof(f0);
+        DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(f0);
         DevicenetV.frag_feed_args.rx = &rx;
         DevicenetV.frag_feed_args.body = f1;
-        DevicenetV.frag_feed_args.body_len = sizeof(f1);
+        DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(f1);
         DevicenetV.frag_feed_args.rx = &rx;
         DevicenetV.frag_feed_args.body = f2;
-        DevicenetV.frag_feed_args.body_len = sizeof(f2);
+        DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(f2);
         DBENCH_BULK("Devicenet.frag_feed (3-frame reasm)", 50000, 14,
                     (Devicenet.frag_reset(devicenet_work), Devicenet.frag_feed(devicenet_work),
                      Devicenet.frag_feed(devicenet_work), Devicenet.frag_feed(devicenet_work)));

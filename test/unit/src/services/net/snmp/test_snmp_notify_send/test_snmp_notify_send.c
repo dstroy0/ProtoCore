@@ -25,7 +25,7 @@ void setUp(void)
 {
     protocore_net_host_udp_reset();
     SnmpNotifyV.pdu.trap_oid = TRAP_OID;
-    SnmpNotifyV.pdu.trap_oid_len = sizeof(TRAP_OID) / sizeof(TRAP_OID[0]);
+    SnmpNotifyV.pdu.trap_oid_len = EMBED_SIZEOF(TRAP_OID) / EMBED_SIZEOF(TRAP_OID[0]);
     SnmpNotifyV.pdu.vbs = EMBED_NULL;
     SnmpNotifyV.pdu.vb_count = 0u;
     SnmpNotifyV.dst.dst_ip = "192.0.2.9";

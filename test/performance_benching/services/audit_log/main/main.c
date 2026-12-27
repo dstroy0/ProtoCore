@@ -58,11 +58,11 @@ void dbench_run(void)
         volatile int sinki = 0;
         AuditLogV.format_args.entry = e;
         AuditLogV.format_args.out = fmt_buf;
-        AuditLogV.format_args.cap = sizeof(fmt_buf);
+        AuditLogV.format_args.cap = EMBED_SIZEOF(fmt_buf);
         DBENCH_OP("protocore_audit_format", 20000, (AuditLog.format(protocore_audit_log_span()), sinki += AuditLogV.n));
 
         AuditLogV.dump_json_args.out = dump_buf;
-        AuditLogV.dump_json_args.cap = sizeof(dump_buf);
+        AuditLogV.dump_json_args.cap = EMBED_SIZEOF(dump_buf);
         // Dump: verify + render the entire retained window as one JSON document (what an
         // endpoint handler would call to serve the audit log).
         DBENCH_OP("protocore_audit_dump_json (full ring)", 1000,

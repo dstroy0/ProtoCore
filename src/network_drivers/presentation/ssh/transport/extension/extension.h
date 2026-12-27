@@ -25,7 +25,7 @@ EMBED_BEGIN_DECLS
  *
  * The names of the two roles have the same length. Thus one bound covers either role.
  */
-#define PROTOCORE_SSH_INDICATORS_MAX sizeof(",ext-info-s,kex-strict-s-v00@openssh.com")
+#define PROTOCORE_SSH_INDICATORS_MAX EMBED_SIZEOF(",ext-info-s,kex-strict-s-v00@openssh.com")
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct

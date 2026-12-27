@@ -34,7 +34,7 @@ void test_published_check_value(void)
 {
     static const embed_u8 CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     MbplusV.crc_args.bytes = CHECK;
-    MbplusV.crc_args.len = sizeof(CHECK);
+    MbplusV.crc_args.len = EMBED_SIZEOF(CHECK);
     Mbplus.crc(mbplus_work);
     TEST_ASSERT_EQUAL_HEX16(0x906Eu, MbplusV.value);
     // init=0xffff and xorout=0xffff cancel over an empty message.
@@ -62,9 +62,9 @@ void test_frame_layout(void)
     MbplusV.build_args.address = 5;
     MbplusV.build_args.control = MBPLUS_CTRL_DATA;
     MbplusV.build_args.payload = PAYLOAD;
-    MbplusV.build_args.payload_len = sizeof(PAYLOAD);
+    MbplusV.build_args.payload_len = EMBED_SIZEOF(PAYLOAD);
     MbplusV.build_args.out = out;
-    MbplusV.build_args.cap = sizeof(out);
+    MbplusV.build_args.cap = EMBED_SIZEOF(out);
     Mbplus.build(mbplus_work);
     embed_word n = MbplusV.n;
     TEST_ASSERT_EQUAL_size_t(9u, n); // 1 + 1 + 1 + 3 + 2 + 1
@@ -72,7 +72,7 @@ void test_frame_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x7Eu, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x05u, out[1]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, out[2]);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, out + 3, sizeof(PAYLOAD));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, out + 3, EMBED_SIZEOF(PAYLOAD));
     TEST_ASSERT_EQUAL_HEX8(0x7Eu, out[8]);
 
     MbplusV.crc_args.bytes = out + 1;
@@ -83,7 +83,7 @@ void test_frame_layout(void)
     TEST_ASSERT_EQUAL_HEX8((embed_u8)(crc >> 8), out[7]);
 
     MbPlusFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f)));
     MbplusV.parse_args.frame = out;
     MbplusV.parse_args.len = n;
     MbplusV.parse_args.out = &f;
@@ -91,8 +91,8 @@ void test_frame_layout(void)
     TEST_ASSERT_TRUE(MbplusV.ok);
     TEST_ASSERT_EQUAL_HEX8(5u, f.address);
     TEST_ASSERT_EQUAL_HEX8(MBPLUS_CTRL_DATA, f.control);
-    TEST_ASSERT_EQUAL_size_t(sizeof(PAYLOAD), f.payload_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, f.payload, sizeof(PAYLOAD));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(PAYLOAD), f.payload_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, f.payload, EMBED_SIZEOF(PAYLOAD));
 }
 
 // A token pass carries no payload: flags, address, control, CRC, flag.
@@ -104,14 +104,14 @@ void test_token_frame_has_no_payload(void)
     MbplusV.build_args.payload = EMBED_NULL;
     MbplusV.build_args.payload_len = 0;
     MbplusV.build_args.out = out;
-    MbplusV.build_args.cap = sizeof(out);
+    MbplusV.build_args.cap = EMBED_SIZEOF(out);
     Mbplus.build(mbplus_work);
     embed_word n = MbplusV.n;
     TEST_ASSERT_EQUAL_size_t(6u, n);
     TEST_ASSERT_EQUAL_HEX8(MBPLUS_CTRL_TOKEN, out[2]);
 
     MbPlusFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f)));
     MbplusV.parse_args.frame = out;
     MbplusV.parse_args.len = n;
     MbplusV.parse_args.out = &f;
@@ -129,7 +129,7 @@ void test_round_trip(void)
     static const embed_u8 PAYLOAD[8] = {0x7E, 0x00, 0xFF, 0x7D, 0x5E, 0x01, 0x02, 0x03};
     for (embed_u8 addr = 1; addr <= MBPLUS_MAX_STATION; addr++)
     {
-        for (embed_word len = 0; len <= sizeof(PAYLOAD); len += 4)
+        for (embed_word len = 0; len <= EMBED_SIZEOF(PAYLOAD); len += 4)
         {
             embed_u8 frame[24];
             MbplusV.build_args.address = addr;
@@ -137,13 +137,13 @@ void test_round_trip(void)
             MbplusV.build_args.payload = len ? PAYLOAD : EMBED_NULL;
             MbplusV.build_args.payload_len = len;
             MbplusV.build_args.out = frame;
-            MbplusV.build_args.cap = sizeof(frame);
+            MbplusV.build_args.cap = EMBED_SIZEOF(frame);
             Mbplus.build(mbplus_work);
             embed_word n = MbplusV.n;
             TEST_ASSERT_EQUAL_size_t(len + 6u, n);
 
             MbPlusFrame f;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f)));
             MbplusV.parse_args.frame = frame;
             MbplusV.parse_args.len = n;
             MbplusV.parse_args.out = &f;
@@ -168,9 +168,9 @@ void test_single_bit_corruption_is_refused(void)
     MbplusV.build_args.address = 9;
     MbplusV.build_args.control = MBPLUS_CTRL_DATA;
     MbplusV.build_args.payload = PAYLOAD;
-    MbplusV.build_args.payload_len = sizeof(PAYLOAD);
+    MbplusV.build_args.payload_len = EMBED_SIZEOF(PAYLOAD);
     MbplusV.build_args.out = frame;
-    MbplusV.build_args.cap = sizeof(frame);
+    MbplusV.build_args.cap = EMBED_SIZEOF(frame);
     Mbplus.build(mbplus_work);
     embed_word len = MbplusV.n;
 
@@ -199,9 +199,9 @@ void test_parse_rejects_bad_framing(void)
     MbplusV.build_args.address = 3;
     MbplusV.build_args.control = MBPLUS_CTRL_DATA;
     MbplusV.build_args.payload = PAYLOAD;
-    MbplusV.build_args.payload_len = sizeof(PAYLOAD);
+    MbplusV.build_args.payload_len = EMBED_SIZEOF(PAYLOAD);
     MbplusV.build_args.out = frame;
-    MbplusV.build_args.cap = sizeof(frame);
+    MbplusV.build_args.cap = EMBED_SIZEOF(frame);
     Mbplus.build(mbplus_work);
     embed_word len = MbplusV.n;
     MbPlusFrame f;
@@ -250,13 +250,13 @@ void test_parse_rejects_bad_framing(void)
 void test_token_ring_rotation(void)
 {
     static const embed_u8 MAX_STATIONS[3] = {1, 8, MBPLUS_MAX_STATION};
-    for (embed_word m = 0; m < sizeof(MAX_STATIONS) / sizeof(MAX_STATIONS[0]); m++)
+    for (embed_word m = 0; m < EMBED_SIZEOF(MAX_STATIONS) / EMBED_SIZEOF(MAX_STATIONS[0]); m++)
     {
         embed_u8 max = MAX_STATIONS[m];
         for (embed_u8 start = 1; start <= max; start++)
         {
             embed_u8 seen[MBPLUS_MAX_STATION + 1];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (seen), .val = (embed_u8)(0), .bytes = (sizeof(seen)));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (seen), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(seen)));
             embed_u8 at = start;
             for (embed_u8 step = 0; step < max; step++)
             {
@@ -304,7 +304,7 @@ void test_build_refuses_bad_arguments(void)
     MbplusV.build_args.payload = PAYLOAD;
     MbplusV.build_args.payload_len = 2;
     MbplusV.build_args.out = out;
-    MbplusV.build_args.cap = sizeof(out);
+    MbplusV.build_args.cap = EMBED_SIZEOF(out);
     Mbplus.build(mbplus_work);
     TEST_ASSERT_EQUAL_size_t(0u, MbplusV.n);
     MbplusV.build_args.address = 1;
@@ -312,7 +312,7 @@ void test_build_refuses_bad_arguments(void)
     MbplusV.build_args.payload = PAYLOAD;
     MbplusV.build_args.payload_len = 2;
     MbplusV.build_args.out = out;
-    MbplusV.build_args.cap = sizeof(out);
+    MbplusV.build_args.cap = EMBED_SIZEOF(out);
     Mbplus.build(mbplus_work);
     TEST_ASSERT_EQUAL_size_t(8u, MbplusV.n);
     MbplusV.build_args.address = 64;
@@ -320,7 +320,7 @@ void test_build_refuses_bad_arguments(void)
     MbplusV.build_args.payload = PAYLOAD;
     MbplusV.build_args.payload_len = 2;
     MbplusV.build_args.out = out;
-    MbplusV.build_args.cap = sizeof(out);
+    MbplusV.build_args.cap = EMBED_SIZEOF(out);
     Mbplus.build(mbplus_work);
     TEST_ASSERT_EQUAL_size_t(8u, MbplusV.n);
     MbplusV.build_args.address = 65;
@@ -328,7 +328,7 @@ void test_build_refuses_bad_arguments(void)
     MbplusV.build_args.payload = PAYLOAD;
     MbplusV.build_args.payload_len = 2;
     MbplusV.build_args.out = out;
-    MbplusV.build_args.cap = sizeof(out);
+    MbplusV.build_args.cap = EMBED_SIZEOF(out);
     Mbplus.build(mbplus_work);
     TEST_ASSERT_EQUAL_size_t(0u, MbplusV.n);
 
@@ -345,7 +345,7 @@ void test_build_refuses_bad_arguments(void)
     MbplusV.build_args.payload = PAYLOAD;
     MbplusV.build_args.payload_len = 2;
     MbplusV.build_args.out = EMBED_NULL;
-    MbplusV.build_args.cap = sizeof(out);
+    MbplusV.build_args.cap = EMBED_SIZEOF(out);
     Mbplus.build(mbplus_work);
     TEST_ASSERT_EQUAL_size_t(0u, MbplusV.n);
     MbplusV.build_args.address = 1;
@@ -353,7 +353,7 @@ void test_build_refuses_bad_arguments(void)
     MbplusV.build_args.payload = EMBED_NULL;
     MbplusV.build_args.payload_len = 2;
     MbplusV.build_args.out = out;
-    MbplusV.build_args.cap = sizeof(out);
+    MbplusV.build_args.cap = EMBED_SIZEOF(out);
     Mbplus.build(mbplus_work);
     TEST_ASSERT_EQUAL_size_t(0u, MbplusV.n);
 }

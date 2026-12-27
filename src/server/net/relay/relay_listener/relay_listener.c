@@ -60,7 +60,7 @@ typedef struct
 // covers them before anything runs.
 #define RELAY_LISTENER_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    RELAY_LISTENER_OFF_CTX + sizeof(RelayListenerCtx) <= PROTOCORE_RELAY_LISTENER_BORROW,
+    RELAY_LISTENER_OFF_CTX + EMBED_SIZEOF(RelayListenerCtx) <= PROTOCORE_RELAY_LISTENER_BORROW,
     "PROTOCORE_RELAY_LISTENER_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -69,7 +69,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    RELAY_LISTENER_OFF_CTX % _Alignof(RelayListenerCtx) == 0,
+    RELAY_LISTENER_OFF_CTX % EMBED_ALIGNOF(RelayListenerCtx) == 0,
     "RELAY_LISTENER_OFF_CTX is not a multiple of alignof(RelayListenerCtx) - RELAY_LISTENER_CTX() would "
     "return a misaligned "
     "pointer; pad the region ahead of it");

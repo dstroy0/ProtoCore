@@ -114,7 +114,8 @@ void protocore_wisun_init(const embed_u8 *work, WisunFan *fan, const protocore_i
     }
     else
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &fan->border_router, .val = 0, .bytes = sizeof(fan->border_router));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &fan->border_router, .val = 0,
+                   .bytes = EMBED_SIZEOF(fan->border_router));
     }
     fan->nodes = storage;
     fan->cap = storage ? cap : 0;
@@ -206,7 +207,7 @@ embed_word protocore_wisun_nodes_json(const embed_u8 *work, const WisunFan *fan,
         astr[0] = '\0'; // a family-less address formats to nothing and not to stack contents
         IpV.args.ip = &fan->nodes[i].addr;
         IpV.args.buf = astr;
-        IpV.args.cap = sizeof(astr);
+        IpV.args.cap = EMBED_SIZEOF(astr);
         Ip.format(work);
         b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = "{\"addr\":\"");
         b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = astr);

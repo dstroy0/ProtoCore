@@ -26,7 +26,7 @@ void dbench_run(void)
         static embed_u8 out[128];
         DBENCH_OP("protocore_wisun_build_coap (CON PUT)", 200000,
                   sink += Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_PUT, 0x1234, EMBED_NULL, 0, "led",
-                                           body, sizeof(body), out, sizeof(out)));
+                                           body, EMBED_SIZEOF(body), out, EMBED_SIZEOF(out)));
         Wisun.init(wisun_work, &fan, &br, storage, 8);
         embed_u8 na[16] = {0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2};
         DBENCH_OP("protocore_wisun_node_register", 100000, {

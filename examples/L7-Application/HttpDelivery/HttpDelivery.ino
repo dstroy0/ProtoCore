@@ -79,7 +79,7 @@ void setup()
     on_http("/", HTTP_GET, root_handler);
     // Serves /sw.js + /precache.json.
     HttpDeliveryV.serve_sw_args.paths = SHELL;
-    HttpDeliveryV.serve_sw_args.n = sizeof(SHELL) / sizeof(SHELL[0]);
+    HttpDeliveryV.serve_sw_args.n = EMBED_SIZEOF(SHELL) / EMBED_SIZEOF(SHELL[0]);
     HttpDeliveryV.serve_sw_args.version = SHELL_VERSION;
     HttpDelivery.serve_sw(http_delivery_work);
     if (!HttpDeliveryV.ok)

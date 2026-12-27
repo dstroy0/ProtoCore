@@ -91,7 +91,7 @@ static embed_word build(embed_u8 *out, embed_word cap, embed_u8 pdu_tag, embed_u
     SnmpNotifyV.pdu.pdu_tag = pdu_tag;
     SnmpNotifyV.pdu.request_id = request_id;
     SnmpNotifyV.pdu.trap_oid = TRAP_OID;
-    SnmpNotifyV.pdu.trap_oid_len = sizeof(TRAP_OID) / sizeof(TRAP_OID[0]);
+    SnmpNotifyV.pdu.trap_oid_len = EMBED_SIZEOF(TRAP_OID) / EMBED_SIZEOF(TRAP_OID[0]);
     SnmpNotifyV.pdu.uptime_ticks = uptime;
     SnmpNotifyV.pdu.vbs = vbs;
     SnmpNotifyV.pdu.vb_count = vb_count;
@@ -137,14 +137,14 @@ void test_rfc3416_trap_variable_bindings(void)
 {
     static const embed_u32 VB_OID[] = {1, 3, 6, 1, 4, 1, 9999, 3, 0};
     SnmpVarbind vb;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .val = (embed_u8)(0), .bytes = (sizeof(vb)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(vb)));
     vb.oid = VB_OID;
-    vb.oid_len = sizeof(VB_OID) / sizeof(VB_OID[0]);
+    vb.oid_len = EMBED_SIZEOF(VB_OID) / EMBED_SIZEOF(VB_OID[0]);
     vb.type = (embed_u8)SNMP_VB_GAUGE32;
     vb.ival = 42;
 
     embed_u8 msg[256];
-    const embed_word n = build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 7, 12345, &vb, 1, "public");
+    const embed_word n = build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 7, 12345, &vb, 1, "public");
     TEST_ASSERT_TRUE(SnmpNotifyV.ok);
     TEST_ASSERT_TRUE(n > 0);
 
@@ -154,7 +154,7 @@ void test_rfc3416_trap_variable_bindings(void)
     // binding 1: sysUpTime.0 with a TimeTicks value
     TEST_ASSERT_TRUE(read_header());
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_BER_SEQUENCE, SnmpBerV.tag);
-    expect_oid(OID_SYSUPTIME_0, sizeof(OID_SYSUPTIME_0) / sizeof(OID_SYSUPTIME_0[0]), "sysUpTime.0");
+    expect_oid(OID_SYSUPTIME_0, EMBED_SIZEOF(OID_SYSUPTIME_0) / EMBED_SIZEOF(OID_SYSUPTIME_0[0]), "sysUpTime.0");
     TEST_ASSERT_TRUE(read_header());
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_SNMP_TIMETICKS, SnmpBerV.tag);
     skip_value(SnmpBerV.vlen);
@@ -162,13 +162,14 @@ void test_rfc3416_trap_variable_bindings(void)
     // binding 2: snmpTrapOID.0 whose value is the notification's own name
     TEST_ASSERT_TRUE(read_header());
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_BER_SEQUENCE, SnmpBerV.tag);
-    expect_oid(OID_SNMPTRAPOID_0, sizeof(OID_SNMPTRAPOID_0) / sizeof(OID_SNMPTRAPOID_0[0]), "snmpTrapOID.0");
-    expect_oid(TRAP_OID, sizeof(TRAP_OID) / sizeof(TRAP_OID[0]), "trap OID value");
+    expect_oid(OID_SNMPTRAPOID_0, EMBED_SIZEOF(OID_SNMPTRAPOID_0) / EMBED_SIZEOF(OID_SNMPTRAPOID_0[0]),
+               "snmpTrapOID.0");
+    expect_oid(TRAP_OID, EMBED_SIZEOF(TRAP_OID) / EMBED_SIZEOF(TRAP_OID[0]), "trap OID value");
 
     // binding 3: the caller's Gauge32
     TEST_ASSERT_TRUE(read_header());
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_BER_SEQUENCE, SnmpBerV.tag);
-    expect_oid(VB_OID, sizeof(VB_OID) / sizeof(VB_OID[0]), "caller binding");
+    expect_oid(VB_OID, EMBED_SIZEOF(VB_OID) / EMBED_SIZEOF(VB_OID[0]), "caller binding");
     TEST_ASSERT_TRUE(read_header());
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_SNMP_GAUGE32, SnmpBerV.tag);
 }
@@ -180,12 +181,12 @@ void test_sysuptime_value_is_the_caller_uptime(void)
 {
     embed_u8 msg[256];
     const embed_word n =
-        build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 0x80000000u, EMBED_NULL, 0, "public");
+        build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 0x80000000u, EMBED_NULL, 0, "public");
     TEST_ASSERT_TRUE(n > 0);
     (void)walk_to_varbinds(msg, n, "public");
 
     TEST_ASSERT_TRUE(read_header()); // binding SEQUENCE
-    expect_oid(OID_SYSUPTIME_0, sizeof(OID_SYSUPTIME_0) / sizeof(OID_SYSUPTIME_0[0]), "sysUpTime.0");
+    expect_oid(OID_SYSUPTIME_0, EMBED_SIZEOF(OID_SYSUPTIME_0) / EMBED_SIZEOF(OID_SYSUPTIME_0[0]), "sysUpTime.0");
     TEST_ASSERT_TRUE(read_header());
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_SNMP_TIMETICKS, SnmpBerV.tag);
     TEST_ASSERT_EQUAL_size_t(5, SnmpBerV.vlen);
@@ -199,11 +200,11 @@ void test_rfc3416_pdu_tags(void)
 {
     embed_u8 msg[256];
 
-    embed_word n = build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, EMBED_NULL, 0, "public");
+    embed_word n = build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, EMBED_NULL, 0, "public");
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_HEX8(0xA7, walk_to_varbinds(msg, n, "public"));
 
-    n = build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_INFORM, 1, 1, EMBED_NULL, 0, "public");
+    n = build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_INFORM, 1, 1, EMBED_NULL, 0, "public");
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_HEX8(0xA6, walk_to_varbinds(msg, n, "public"));
 }
@@ -214,7 +215,7 @@ void test_request_id_is_the_callers(void)
 {
     embed_u8 msg[256];
     const embed_word n =
-        build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_INFORM, 305419896u, 1, EMBED_NULL, 0, "public");
+        build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_INFORM, 305419896u, 1, EMBED_NULL, 0, "public");
     TEST_ASSERT_TRUE(n > 0);
 
     dec_open(msg, n);
@@ -233,7 +234,8 @@ void test_request_id_is_the_callers(void)
 void test_rfc1901_message_wrapper(void)
 {
     embed_u8 msg[256];
-    const embed_word n = build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, EMBED_NULL, 0, "s3cr3t-ro");
+    const embed_word n =
+        build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, EMBED_NULL, 0, "s3cr3t-ro");
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_HEX8(0x30, msg[0]);
     (void)walk_to_varbinds(msg, n, "s3cr3t-ro");
@@ -247,11 +249,11 @@ void test_rfc2578_varbind_value_tags(void)
     static const embed_u32 OID_VALUE[] = {1, 3, 6, 1, 2, 1};
     static const embed_u8 IPV4[4] = {10, 0, 0, 1};
     SnmpVarbind vbs[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (vbs), .val = (embed_u8)(0), .bytes = (sizeof(vbs)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (vbs), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(vbs)));
     for (embed_word i = 0; i < 6; i++)
     {
         vbs[i].oid = NAME;
-        vbs[i].oid_len = sizeof(NAME) / sizeof(NAME[0]);
+        vbs[i].oid_len = EMBED_SIZEOF(NAME) / EMBED_SIZEOF(NAME[0]);
     }
     vbs[0].type = (embed_u8)SNMP_VB_INT;
     vbs[0].ival = -5;
@@ -260,7 +262,7 @@ void test_rfc2578_varbind_value_tags(void)
     vbs[1].blen = 2;
     vbs[2].type = (embed_u8)SNMP_VB_OID;
     vbs[2].oid_val = OID_VALUE;
-    vbs[2].oid_val_len = sizeof(OID_VALUE) / sizeof(OID_VALUE[0]);
+    vbs[2].oid_val_len = EMBED_SIZEOF(OID_VALUE) / EMBED_SIZEOF(OID_VALUE[0]);
     vbs[3].type = (embed_u8)SNMP_VB_COUNTER32;
     vbs[3].ival = 100;
     vbs[4].type = (embed_u8)SNMP_VB_TIMETICKS;
@@ -270,7 +272,7 @@ void test_rfc2578_varbind_value_tags(void)
     vbs[5].blen = 4;
 
     embed_u8 msg[512];
-    const embed_word n = build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, vbs, 6, "public");
+    const embed_word n = build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, vbs, 6, "public");
     TEST_ASSERT_TRUE(SnmpNotifyV.ok);
     (void)walk_to_varbinds(msg, n, "public");
 
@@ -289,7 +291,7 @@ void test_rfc2578_varbind_value_tags(void)
     {
         TEST_ASSERT_TRUE(read_header()); // binding SEQUENCE
         TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_BER_SEQUENCE, SnmpBerV.tag);
-        expect_oid(NAME, sizeof(NAME) / sizeof(NAME[0]), "binding name");
+        expect_oid(NAME, EMBED_SIZEOF(NAME) / EMBED_SIZEOF(NAME[0]), "binding name");
         TEST_ASSERT_TRUE(read_header()); // the typed value
         TEST_ASSERT_EQUAL_HEX8(WANT[i], SnmpBerV.tag);
         skip_value(SnmpBerV.vlen);
@@ -303,15 +305,15 @@ void test_rfc2578_ipaddress_is_four_octets(void)
     static const embed_u32 NAME[] = {1, 3, 6, 1, 4, 1, 1, 1};
     static const embed_u8 IPV4[4] = {192, 0, 2, 1}; // RFC 5737 documentation address
     SnmpVarbind vb;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .val = (embed_u8)(0), .bytes = (sizeof(vb)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(vb)));
     vb.oid = NAME;
-    vb.oid_len = sizeof(NAME) / sizeof(NAME[0]);
+    vb.oid_len = EMBED_SIZEOF(NAME) / EMBED_SIZEOF(NAME[0]);
     vb.type = (embed_u8)SNMP_VB_IPADDR;
     vb.bytes = IPV4;
     vb.blen = 4;
 
     embed_u8 msg[256];
-    const embed_word n = build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, &vb, 1, "public");
+    const embed_word n = build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, &vb, 1, "public");
     (void)walk_to_varbinds(msg, n, "public");
     for (int i = 0; i < 2; i++)
     {
@@ -319,7 +321,7 @@ void test_rfc2578_ipaddress_is_four_octets(void)
         skip_value(SnmpBerV.vlen);
     }
     TEST_ASSERT_TRUE(read_header());
-    expect_oid(NAME, sizeof(NAME) / sizeof(NAME[0]), "binding name");
+    expect_oid(NAME, EMBED_SIZEOF(NAME) / EMBED_SIZEOF(NAME[0]), "binding name");
     TEST_ASSERT_TRUE(read_header());
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_SNMP_IPADDRESS, SnmpBerV.tag);
     TEST_ASSERT_EQUAL_size_t(4, SnmpBerV.vlen);
@@ -334,13 +336,13 @@ void test_build_pdu_appends_to_an_open_encoder(void)
     BerEnc e;
     SnmpBerV.enc = &e;
     SnmpBerV.buf.out = buf;
-    SnmpBerV.buf.cap = sizeof(buf);
+    SnmpBerV.buf.cap = EMBED_SIZEOF(buf);
     SnmpBer.enc_init(snmp_ber_work);
 
     SnmpNotifyV.pdu.pdu_tag = (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2;
     SnmpNotifyV.pdu.request_id = 3;
     SnmpNotifyV.pdu.trap_oid = TRAP_OID;
-    SnmpNotifyV.pdu.trap_oid_len = sizeof(TRAP_OID) / sizeof(TRAP_OID[0]);
+    SnmpNotifyV.pdu.trap_oid_len = EMBED_SIZEOF(TRAP_OID) / EMBED_SIZEOF(TRAP_OID[0]);
     SnmpNotifyV.pdu.uptime_ticks = 9;
     SnmpNotifyV.pdu.vbs = EMBED_NULL;
     SnmpNotifyV.pdu.vb_count = 0;
@@ -358,7 +360,7 @@ void test_build_pdu_appends_to_an_open_encoder(void)
     TEST_ASSERT_TRUE(read_integer());
     TEST_ASSERT_TRUE(read_header()); // variable-bindings SEQUENCE
     TEST_ASSERT_TRUE(read_header()); // first binding
-    expect_oid(OID_SYSUPTIME_0, sizeof(OID_SYSUPTIME_0) / sizeof(OID_SYSUPTIME_0[0]), "sysUpTime.0");
+    expect_oid(OID_SYSUPTIME_0, EMBED_SIZEOF(OID_SYSUPTIME_0) / EMBED_SIZEOF(OID_SYSUPTIME_0[0]), "sysUpTime.0");
 }
 
 // A buffer too small for the whole message reports nothing written and not a truncated
@@ -366,7 +368,8 @@ void test_build_pdu_appends_to_an_open_encoder(void)
 void test_short_buffer_writes_nothing(void)
 {
     embed_u8 small[8];
-    const embed_word n = build(small, sizeof(small), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, EMBED_NULL, 0, "public");
+    const embed_word n =
+        build(small, EMBED_SIZEOF(small), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, EMBED_NULL, 0, "public");
     TEST_ASSERT_EQUAL_size_t(0, n);
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
 }
@@ -377,13 +380,13 @@ void test_unknown_varbind_type_fails_closed(void)
 {
     static const embed_u32 NAME[] = {1, 3, 6, 1};
     SnmpVarbind vb;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .val = (embed_u8)(0), .bytes = (sizeof(vb)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(vb)));
     vb.oid = NAME;
     vb.oid_len = 4;
     vb.type = 99;
 
     embed_u8 msg[256];
-    const embed_word n = build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, &vb, 1, "public");
+    const embed_word n = build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, &vb, 1, "public");
     TEST_ASSERT_EQUAL_size_t(0, n);
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
 }
@@ -395,16 +398,16 @@ void test_missing_arguments_are_refused(void)
 {
     embed_u8 msg[128];
     TEST_ASSERT_EQUAL_size_t(
-        0, build(EMBED_NULL, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, EMBED_NULL, 0, "public"));
+        0, build(EMBED_NULL, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, EMBED_NULL, 0, "public"));
     TEST_ASSERT_EQUAL_size_t(
-        0, build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, EMBED_NULL, 0, EMBED_NULL));
+        0, build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, EMBED_NULL, 0, EMBED_NULL));
 
     SnmpNotifyV.pdu.pdu_tag = (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2;
     SnmpNotifyV.pdu.trap_oid = EMBED_NULL;
     SnmpNotifyV.pdu.trap_oid_len = 0;
     SnmpNotifyV.dst.community = "public";
     SnmpNotifyV.buf.out = msg;
-    SnmpNotifyV.buf.cap = sizeof(msg);
+    SnmpNotifyV.buf.cap = EMBED_SIZEOF(msg);
     SnmpNotify.build_v2c(protocore_snmp_notify_span());
     TEST_ASSERT_EQUAL_size_t(0, SnmpNotifyV.n);
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
@@ -413,7 +416,7 @@ void test_missing_arguments_are_refused(void)
     BerEnc enc;
     SnmpBerV.enc = &enc;
     SnmpBerV.buf.out = msg;
-    SnmpBerV.buf.cap = sizeof(msg);
+    SnmpBerV.buf.cap = EMBED_SIZEOF(msg);
     SnmpBer.enc_init(protocore_snmp_notify_span());
     SnmpNotifyV.buf.enc = &enc;
     SnmpNotifyV.ok = EMBED_TRUE;
@@ -423,7 +426,7 @@ void test_missing_arguments_are_refused(void)
     // build_pdu with no open encoder is the same refusal.
     SnmpNotifyV.buf.enc = EMBED_NULL;
     SnmpNotifyV.pdu.trap_oid = TRAP_OID;
-    SnmpNotifyV.pdu.trap_oid_len = sizeof(TRAP_OID) / sizeof(TRAP_OID[0]);
+    SnmpNotifyV.pdu.trap_oid_len = EMBED_SIZEOF(TRAP_OID) / EMBED_SIZEOF(TRAP_OID[0]);
     SnmpNotify.build_pdu(protocore_snmp_notify_span());
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
 }
@@ -433,16 +436,16 @@ void test_missing_arguments_are_refused(void)
 void test_a_community_that_is_too_long_is_refused(void)
 {
     char community[SNMP_COMMUNITY_MAX + 2u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = community, .val = 'c', .bytes = sizeof(community));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = community, .val = 'c', .bytes = EMBED_SIZEOF(community));
     community[SNMP_COMMUNITY_MAX] = '\0';
     embed_u8 msg[256];
     const embed_u8 tag = (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2;
-    const embed_word n = build(msg, sizeof(msg), tag, 1, 1, EMBED_NULL, 0, community);
+    const embed_word n = build(msg, EMBED_SIZEOF(msg), tag, 1, 1, EMBED_NULL, 0, community);
     TEST_ASSERT_TRUE(n > 0);
     (void)walk_to_varbinds(msg, n, community);
     community[SNMP_COMMUNITY_MAX] = 'c';
     community[SNMP_COMMUNITY_MAX + 1u] = '\0';
-    TEST_ASSERT_EQUAL_size_t(0, build(msg, sizeof(msg), tag, 1, 1, EMBED_NULL, 0, community));
+    TEST_ASSERT_EQUAL_size_t(0, build(msg, EMBED_SIZEOF(msg), tag, 1, 1, EMBED_NULL, 0, community));
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
 }
 
@@ -451,7 +454,7 @@ void test_a_request_id_has_four_octets_at_most(void)
 {
     embed_u8 msg[256];
     const embed_word n =
-        build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_INFORM, 0x80000001u, 1, EMBED_NULL, 0, "public");
+        build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_INFORM, 0x80000001u, 1, EMBED_NULL, 0, "public");
     TEST_ASSERT_TRUE(n > 0);
     dec_open(msg, n);
     TEST_ASSERT_TRUE(read_header());
@@ -460,7 +463,7 @@ void test_a_request_id_has_four_octets_at_most(void)
     skip_value(SnmpBerV.vlen);
     TEST_ASSERT_TRUE(read_header()); // the PDU, and its request-id behind it
     static const embed_u8 WANT[6] = {0x02, 0x04, 0x80, 0x00, 0x00, 0x01};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_dec.buf + g_dec.pos, sizeof(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_dec.buf + g_dec.pos, EMBED_SIZEOF(WANT));
 }
 
 // RFC 2578 sec 7.1.5: an IpAddress has four octets. Another length gives no message.
@@ -469,14 +472,15 @@ void test_an_ipaddress_of_another_length_is_refused(void)
     static const embed_u32 NAME[] = {1, 3, 6, 1, 4, 1, 1, 1};
     static const embed_u8 OCTETS[16] = {0x20, 0x01, 0x0D, 0xB8};
     SnmpVarbind vb;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &vb, .val = 0u, .bytes = sizeof(vb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &vb, .val = 0u, .bytes = EMBED_SIZEOF(vb));
     vb.oid = NAME;
-    vb.oid_len = sizeof(NAME) / sizeof(NAME[0]);
+    vb.oid_len = EMBED_SIZEOF(NAME) / EMBED_SIZEOF(NAME[0]);
     vb.type = (embed_u8)SNMP_VB_IPADDR;
     vb.bytes = OCTETS;
-    vb.blen = sizeof(OCTETS);
+    vb.blen = EMBED_SIZEOF(OCTETS);
     embed_u8 msg[256];
-    TEST_ASSERT_EQUAL_size_t(0, build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, &vb, 1, "public"));
+    TEST_ASSERT_EQUAL_size_t(0,
+                             build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, &vb, 1, "public"));
     TEST_ASSERT_FALSE(SnmpNotifyV.ok);
 }
 
@@ -485,7 +489,7 @@ void test_an_ipaddress_of_another_length_is_refused(void)
 void test_sends_report_no_transport(void)
 {
     SnmpNotifyV.pdu.trap_oid = TRAP_OID;
-    SnmpNotifyV.pdu.trap_oid_len = sizeof(TRAP_OID) / sizeof(TRAP_OID[0]);
+    SnmpNotifyV.pdu.trap_oid_len = EMBED_SIZEOF(TRAP_OID) / EMBED_SIZEOF(TRAP_OID[0]);
     SnmpNotifyV.pdu.vbs = EMBED_NULL;
     SnmpNotifyV.pdu.vb_count = 0;
     SnmpNotifyV.dst.dst_ip = "127.0.0.1";
@@ -508,14 +512,14 @@ void test_each_short_buffer_gives_no_message(void)
     static const embed_u32 NAME[] = {1, 3, 6, 1, 4, 1, 9999, 1, 7};
     static const embed_u8 IPV4[4] = {192, 0, 2, 1};
     SnmpVarbind vb;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &vb, .val = 0u, .bytes = sizeof(vb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &vb, .val = 0u, .bytes = EMBED_SIZEOF(vb));
     vb.oid = NAME;
-    vb.oid_len = sizeof(NAME) / sizeof(NAME[0]);
+    vb.oid_len = EMBED_SIZEOF(NAME) / EMBED_SIZEOF(NAME[0]);
     vb.type = (embed_u8)SNMP_VB_IPADDR;
     vb.bytes = IPV4;
-    vb.blen = sizeof(IPV4);
+    vb.blen = EMBED_SIZEOF(IPV4);
     embed_u8 msg[256];
-    const embed_word whole = build(msg, sizeof(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, &vb, 1, "public");
+    const embed_word whole = build(msg, EMBED_SIZEOF(msg), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 1, 1, &vb, 1, "public");
     TEST_ASSERT_TRUE(whole > 0u);
     for (embed_word cap = 0u; cap < whole; cap++)
     {

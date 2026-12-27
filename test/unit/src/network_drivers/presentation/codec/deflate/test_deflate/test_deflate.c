@@ -30,8 +30,8 @@ static embed_u8 g_plain[2048];
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_comp), .val = (embed_u8)(0), .bytes = (sizeof(g_comp)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_plain), .val = (embed_u8)(0), .bytes = (sizeof(g_plain)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_comp), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_comp)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_plain), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_plain)));
 }
 
 void tearDown(void)
@@ -41,8 +41,8 @@ void tearDown(void)
 static embed_word compress(const embed_u8 *src, embed_word src_len)
 {
     embed_word clen = 0;
-    DeflateResult deflate_value =
-        Deflate.raw(deflate_work, src, src_len, g_comp, sizeof(g_comp), &clen, g_dscratch, sizeof(g_dscratch));
+    DeflateResult deflate_value = Deflate.raw(deflate_work, src, src_len, g_comp, EMBED_SIZEOF(g_comp), &clen,
+                                              g_dscratch, EMBED_SIZEOF(g_dscratch));
     TEST_ASSERT_EQUAL_INT(DEFLATE_OK, deflate_value);
     return clen;
 }
@@ -53,7 +53,7 @@ static embed_word round_trip(const embed_u8 *src, embed_word src_len)
 {
     embed_word clen = compress(src, src_len);
 
-    TEST_ASSERT_TRUE(clen + 4 <= sizeof(g_comp));
+    TEST_ASSERT_TRUE(clen + 4 <= EMBED_SIZEOF(g_comp));
     g_comp[clen + 0] = 0x00;
     g_comp[clen + 1] = 0x00;
     g_comp[clen + 2] = 0xff;
@@ -63,10 +63,10 @@ static embed_word round_trip(const embed_u8 *src, embed_word src_len)
     InflateV.raw_args.src = g_comp;
     InflateV.raw_args.src_len = clen + 4;
     InflateV.raw_args.dst = g_plain;
-    InflateV.raw_args.dst_cap = sizeof(g_plain);
+    InflateV.raw_args.dst_cap = EMBED_SIZEOF(g_plain);
     InflateV.raw_args.out_len = &plen;
     InflateV.raw_args.scratch = g_iscratch;
-    InflateV.raw_args.scratch_len = sizeof(g_iscratch);
+    InflateV.raw_args.scratch_len = EMBED_SIZEOF(g_iscratch);
     Inflate.raw(inflate_work);
     TEST_ASSERT_EQUAL_INT(INFLATE_OK, InflateV.value);
     TEST_ASSERT_EQUAL_size_t(src_len, plen);
@@ -95,8 +95,8 @@ void test_rfc1951_fixed_block_bytes(void)
 {
     static const embed_u8 WANT_A[] = {0x72, 0x04, 0x00};
     embed_word n = compress((const embed_u8 *)"A", 1);
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT_A), n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_A, g_comp, sizeof(WANT_A));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT_A), n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_A, g_comp, EMBED_SIZEOF(WANT_A));
 
     // "Hi": 'H' is 72 -> 00110000 + 72 = 01111000, 'i' is 105 -> 00110000 + 105 = 10011001.
     //   bits  0..7  = 0,1,0,0,1,1,1,1 -> 0xf2
@@ -105,8 +105,8 @@ void test_rfc1951_fixed_block_bytes(void)
     //   bits 24..31 = 0                -> 0x00
     static const embed_u8 WANT_HI[] = {0xf2, 0xc8, 0x04, 0x00};
     n = compress((const embed_u8 *)"Hi", 2);
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT_HI), n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_HI, g_comp, sizeof(WANT_HI));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT_HI), n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_HI, g_comp, EMBED_SIZEOF(WANT_HI));
 
     // "AAAA": one literal 'A', then a back-reference of length 3 at distance 1. sec 3.2.5 gives
     // length 3 the code 257 with no extra bits, which sec 3.2.6 codes as the 7-bit 0000001, and
@@ -120,8 +120,8 @@ void test_rfc1951_fixed_block_bytes(void)
     //   bit  32     = 0                -> 0x00
     static const embed_u8 WANT_AAAA[] = {0x72, 0x04, 0x02, 0x00, 0x00};
     n = compress((const embed_u8 *)"AAAA", 4);
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT_AAAA), n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_AAAA, g_comp, sizeof(WANT_AAAA));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT_AAAA), n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_AAAA, g_comp, EMBED_SIZEOF(WANT_AAAA));
 }
 
 // The payload never sets BFINAL: a permessage-deflate message is one block in a stream the peer
@@ -173,7 +173,7 @@ void test_round_trip_every_octet_value(void)
     {
         buf[i] = (embed_u8)i;
     }
-    round_trip(buf, sizeof(buf));
+    round_trip(buf, EMBED_SIZEOF(buf));
 }
 
 // Highly repetitive input must actually shrink, which is the only evidence that the LZ77 matcher
@@ -181,12 +181,12 @@ void test_round_trip_every_octet_value(void)
 void test_repetitive_input_shrinks(void)
 {
     embed_u8 buf[512];
-    for (embed_word i = 0; i < sizeof(buf); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(buf); i++)
     {
         buf[i] = (embed_u8)('A' + (i % 4));
     }
-    embed_word clen = round_trip(buf, sizeof(buf));
-    TEST_ASSERT_TRUE(clen < sizeof(buf) / 4);
+    embed_word clen = round_trip(buf, EMBED_SIZEOF(buf));
+    TEST_ASSERT_TRUE(clen < EMBED_SIZEOF(buf) / 4);
 }
 
 // A realistic frame with repeated field names compresses below its own size.
@@ -210,7 +210,7 @@ void test_hash_chain_exhaustion_round_trips(void)
         buf[k * 4 + 2] = 'C';
         buf[k * 4 + 3] = (embed_u8)k;
     }
-    round_trip(buf, sizeof(buf));
+    round_trip(buf, EMBED_SIZEOF(buf));
 }
 
 // Two copies of one three-octet tag farther apart than the compressor's window, with nothing else
@@ -219,14 +219,14 @@ void test_hash_chain_exhaustion_round_trips(void)
 void test_match_past_the_window_is_not_used(void)
 {
     embed_u8 buf[600];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(buf)));
     buf[0] = 'Q';
     buf[1] = 'R';
     buf[2] = 'S';
     buf[520] = 'Q';
     buf[521] = 'R';
     buf[522] = 'S';
-    round_trip(buf, sizeof(buf));
+    round_trip(buf, EMBED_SIZEOF(buf));
 }
 
 // A match of the longest length sec 3.2.5 codes (258) and one at the window's far edge, both of
@@ -234,8 +234,8 @@ void test_match_past_the_window_is_not_used(void)
 void test_longest_match_round_trips(void)
 {
     embed_u8 buf[600];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)('x'), .bytes = (sizeof(buf)));
-    round_trip(buf, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)('x'), .bytes = (EMBED_SIZEOF(buf)));
+    round_trip(buf, EMBED_SIZEOF(buf));
 }
 
 static embed_u32 g_rng = 0x1234abcdu;
@@ -255,7 +255,7 @@ void test_random_input_round_trips(void)
     embed_u8 buf[512];
     for (int iter = 0; iter < 200; iter++)
     {
-        embed_word n = rng() % (sizeof(buf) + 1);
+        embed_word n = rng() % (EMBED_SIZEOF(buf) + 1);
         for (embed_word i = 0; i < n; i++)
         {
             buf[i] = (embed_u8)rng();
@@ -270,7 +270,7 @@ void test_low_entropy_input_round_trips(void)
     embed_u8 buf[512];
     for (int iter = 0; iter < 100; iter++)
     {
-        embed_word n = 1 + (rng() % sizeof(buf));
+        embed_word n = 1 + (rng() % EMBED_SIZEOF(buf));
         for (embed_word i = 0; i < n; i++)
         {
             buf[i] = (embed_u8)('a' + (rng() % 5));
@@ -283,14 +283,14 @@ void test_low_entropy_input_round_trips(void)
 void test_output_overflow_fails_closed(void)
 {
     embed_u8 buf[256];
-    for (embed_word i = 0; i < sizeof(buf); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(buf); i++)
     {
         buf[i] = (embed_u8)rng();
     }
     embed_u8 tiny[16];
     embed_word clen = 0;
-    DeflateResult deflate_value =
-        Deflate.raw(deflate_work, buf, sizeof(buf), tiny, sizeof(tiny), &clen, g_dscratch, sizeof(g_dscratch));
+    DeflateResult deflate_value = Deflate.raw(deflate_work, buf, EMBED_SIZEOF(buf), tiny, EMBED_SIZEOF(tiny), &clen,
+                                              g_dscratch, EMBED_SIZEOF(g_dscratch));
     TEST_ASSERT_EQUAL_INT(DEFLATE_ERR_OVERFLOW, deflate_value);
 }
 
@@ -299,7 +299,7 @@ void test_scratch_too_small_fails_closed(void)
 {
     embed_u8 small[DEFLATE_SCRATCH_SIZE - 1];
     embed_word clen = 0;
-    DeflateResult deflate_value =
-        Deflate.raw(deflate_work, (const embed_u8 *)"anything", 8, g_comp, sizeof(g_comp), &clen, small, sizeof(small));
+    DeflateResult deflate_value = Deflate.raw(deflate_work, (const embed_u8 *)"anything", 8, g_comp,
+                                              EMBED_SIZEOF(g_comp), &clen, small, EMBED_SIZEOF(small));
     TEST_ASSERT_EQUAL_INT(DEFLATE_ERR_SCRATCH, deflate_value);
 }

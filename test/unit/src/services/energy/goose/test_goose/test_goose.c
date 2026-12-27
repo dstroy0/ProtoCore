@@ -43,7 +43,7 @@ static protocore_goose sample(void)
     g.nds_com = EMBED_FALSE;
     g.num_entries = 0u;
     g.all_data = ALL_DATA;
-    g.all_data_len = sizeof(ALL_DATA);
+    g.all_data_len = EMBED_SIZEOF(ALL_DATA);
     return g;
 }
 
@@ -83,9 +83,9 @@ void test_pdu_is_ber_encoded_in_tag_order(void)
     };
     embed_u8 out[128];
     protocore_goose g = sample();
-    embed_word n = protocore_goose_pdu(&g, out, sizeof(out));
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, sizeof(WANT));
+    embed_word n = protocore_goose_pdu(&g, out, EMBED_SIZEOF(out));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
 }
 
 // X.690 sec 11.1: "If the boolean value is TRUE the octet shall have any non-zero value" and DER
@@ -96,7 +96,7 @@ void test_boolean_true_is_all_ones(void)
     protocore_goose g = sample();
     g.simulation = EMBED_TRUE;
     g.nds_com = EMBED_TRUE;
-    embed_word n = protocore_goose_pdu(&g, out, sizeof(out));
+    embed_word n = protocore_goose_pdu(&g, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT(47u, n);
     TEST_ASSERT_EQUAL_HEX8(0x87u, out[31]);
     TEST_ASSERT_EQUAL_HEX8(0x01u, out[32]);
@@ -116,7 +116,7 @@ void test_integer_contents_are_minimal_and_positive(void)
     g.st_num = 0u;
     g.sq_num = 0x80u;
     g.conf_rev = 0x0100u;
-    embed_word n = protocore_goose_pdu(&g, out, sizeof(out));
+    embed_word n = protocore_goose_pdu(&g, out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(n > 0u);
 
     // stNum 0 is one 0x00 octet, and not an empty content.
@@ -133,7 +133,7 @@ void test_integer_contents_are_minimal_and_positive(void)
     embed_u8 frame[256];
     protocore_goose_rx rx;
     static const embed_u8 MAC[6] = {0x01, 0x0C, 0xCD, 0x01, 0x00, 0x01};
-    embed_word f = protocore_goose_frame(MAC, MAC, 0x3000u, &g, frame, sizeof(frame));
+    embed_word f = protocore_goose_frame(MAC, MAC, 0x3000u, &g, frame, EMBED_SIZEOF(frame));
     TEST_ASSERT_TRUE(protocore_goose_parse_frame(frame, f, &rx));
     TEST_ASSERT_EQUAL_UINT32(0u, rx.st_num);
     TEST_ASSERT_EQUAL_UINT32(0x80u, rx.sq_num);
@@ -147,13 +147,13 @@ void test_long_form_length_boundary(void)
     embed_u8 big[200];
     embed_u8 out[512];
     protocore_goose g = sample();
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x5A), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(big)));
     g.all_data = big;
-    g.all_data_len = sizeof(big);
+    g.all_data_len = EMBED_SIZEOF(big);
 
     // The allData TLV is 1 tag + 2 length octets + 200 = 203; the other eleven fields are 41 octets. Thus the content
     // is 244 and the wrapper becomes 61 81 F4.
-    embed_word n = protocore_goose_pdu(&g, out, sizeof(out));
+    embed_word n = protocore_goose_pdu(&g, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT(247u, n);
     TEST_ASSERT_EQUAL_HEX8(0x61u, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x81u, out[1]);
@@ -168,11 +168,11 @@ void test_long_form_length_boundary(void)
     embed_u8 frame[512];
     protocore_goose_rx rx;
     static const embed_u8 MAC[6] = {0x01, 0x0C, 0xCD, 0x01, 0x00, 0x01};
-    embed_word f = protocore_goose_frame(MAC, MAC, 0x3000u, &g, frame, sizeof(frame));
+    embed_word f = protocore_goose_frame(MAC, MAC, 0x3000u, &g, frame, EMBED_SIZEOF(frame));
     TEST_ASSERT_EQUAL_UINT(22u + n, f);
     TEST_ASSERT_TRUE(protocore_goose_parse_frame(frame, f, &rx));
-    TEST_ASSERT_EQUAL_UINT(sizeof(big), rx.all_data_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(big, rx.all_data, sizeof(big));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(big), rx.all_data_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(big, rx.all_data, EMBED_SIZEOF(big));
 }
 
 // The Ethernet + GOOSE header: destination, source, ethertype 0x88B8, then APPID, the length field
@@ -184,7 +184,7 @@ void test_ethernet_and_goose_header_layout(void)
     embed_u8 frame[256];
     protocore_goose g = sample();
 
-    embed_word n = protocore_goose_frame(DST, SRC, 0x3001u, &g, frame, sizeof(frame));
+    embed_word n = protocore_goose_frame(DST, SRC, 0x3001u, &g, frame, EMBED_SIZEOF(frame));
     TEST_ASSERT_EQUAL_UINT(22u + 47u, n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(DST, frame, 6);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(SRC, frame + 6, 6);
@@ -223,7 +223,7 @@ void test_publish_subscribe_round_trip(void)
     g.nds_com = EMBED_FALSE;
     g.num_entries = 3u;
 
-    embed_word n = protocore_goose_frame(DST, SRC, 0x1234u, &g, frame, sizeof(frame));
+    embed_word n = protocore_goose_frame(DST, SRC, 0x1234u, &g, frame, EMBED_SIZEOF(frame));
     TEST_ASSERT_TRUE(n > 22u);
     TEST_ASSERT_TRUE(protocore_goose_parse_frame(frame, n, &rx));
 
@@ -246,8 +246,8 @@ void test_publish_subscribe_round_trip(void)
     TEST_ASSERT_EQUAL_UINT32(7u, rx.conf_rev);
     TEST_ASSERT_FALSE(rx.nds_com);
     TEST_ASSERT_EQUAL_UINT32(3u, rx.num_entries);
-    TEST_ASSERT_EQUAL_UINT(sizeof(ALL_DATA), rx.all_data_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(ALL_DATA, rx.all_data, sizeof(ALL_DATA));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(ALL_DATA), rx.all_data_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(ALL_DATA, rx.all_data, EMBED_SIZEOF(ALL_DATA));
 
     // The decoded strings and blobs point into the frame of the caller, and not into a copy.
     TEST_ASSERT_TRUE(rx.gocb_ref > (const char *)frame);
@@ -272,7 +272,7 @@ void test_unknown_pdu_tags_are_skipped(void)
         0x85, 0x01, 0x07,                   // stNum 7
     };
     protocore_goose_rx rx;
-    TEST_ASSERT_TRUE(protocore_goose_parse_frame(FRAME, sizeof(FRAME), &rx));
+    TEST_ASSERT_TRUE(protocore_goose_parse_frame(FRAME, EMBED_SIZEOF(FRAME), &rx));
     TEST_ASSERT_EQUAL_HEX16(0x4001u, rx.appid);
     TEST_ASSERT_EQUAL_UINT(1u, rx.gocb_ref_len);
     TEST_ASSERT_EQUAL_MEMORY("A", rx.gocb_ref, 1);
@@ -288,7 +288,7 @@ void test_parse_rejects_a_frame_that_is_not_a_valid_goose_apdu(void)
     embed_u8 frame[256];
     protocore_goose_rx rx;
     protocore_goose g = sample();
-    embed_word n = protocore_goose_frame(DST, DST, 0x3000u, &g, frame, sizeof(frame));
+    embed_word n = protocore_goose_frame(DST, DST, 0x3000u, &g, frame, EMBED_SIZEOF(frame));
     TEST_ASSERT_TRUE(protocore_goose_parse_frame(frame, n, &rx));
 
     TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, 23u, &rx)); // below the minimum
@@ -320,19 +320,19 @@ void test_build_refuses_an_undersized_buffer(void)
     embed_u8 out[128];
     protocore_goose g = sample();
 
-    embed_word pdu = protocore_goose_pdu(&g, out, sizeof(out));
+    embed_word pdu = protocore_goose_pdu(&g, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT(47u, pdu);
     TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_pdu(&g, out, pdu - 1u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_pdu(&g, out, 3u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_pdu(EMBED_NULL, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_pdu(&g, EMBED_NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_pdu(EMBED_NULL, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_pdu(&g, EMBED_NULL, EMBED_SIZEOF(out)));
 
-    embed_word frame = protocore_goose_frame(MAC, MAC, 1u, &g, out, sizeof(out));
+    embed_word frame = protocore_goose_frame(MAC, MAC, 1u, &g, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT(22u + pdu, frame);
     TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_frame(MAC, MAC, 1u, &g, out, frame - 1u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_frame(MAC, MAC, 1u, &g, out, 21u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_frame(EMBED_NULL, MAC, 1u, &g, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_frame(MAC, EMBED_NULL, 1u, &g, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_frame(EMBED_NULL, MAC, 1u, &g, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_goose_frame(MAC, EMBED_NULL, 1u, &g, out, EMBED_SIZEOF(out)));
 }
 
 // A null string field encodes as a zero-length one and not dereferencing, and a null UtcTime
@@ -348,7 +348,7 @@ void test_absent_optional_fields_encode_as_empty(void)
     g.all_data = EMBED_NULL;
     g.all_data_len = 0u;
 
-    embed_word n = protocore_goose_pdu(&g, out, sizeof(out));
+    embed_word n = protocore_goose_pdu(&g, out, EMBED_SIZEOF(out));
     // Content: 2+2+2 (three empty strings) + 4 (ttl 1000) + 10 (t) + 3+3+3+3 (stNum, sqNum, confRev,
     // numDatSetEntries) + 3+3 (two booleans) + 2 (empty allData) = 40. Thus the wrapper is 61 28.
     TEST_ASSERT_EQUAL_UINT(42u, n);
@@ -394,7 +394,7 @@ void test_an_integer_that_does_not_fit_is_refused(void)
     static const embed_u8 LONG[6] = {0};
     embed_u8 frame[64];
     protocore_goose_rx rx;
-    for (embed_word i = 0u; i < sizeof(TAGS); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(TAGS); i++)
     {
         TEST_ASSERT_TRUE(protocore_goose_parse_frame(frame, frame_with(frame, TAGS[i], LARGEST, 5u), &rx));
         TEST_ASSERT_FALSE(protocore_goose_parse_frame(frame, frame_with(frame, TAGS[i], PAST, 5u), &rx));
@@ -428,7 +428,7 @@ void test_each_bad_length_is_refused(void)
     static const embed_u8 LENGTHS[][3] = {{0x80, 0, 0}, {0x85, 0, 0}, {0x83, 0, 0}, {0x81, 0x7F, 0}, {0x03, 0, 0}};
     embed_u8 frame[32];
     protocore_goose_rx rx;
-    for (embed_word i = 0u; i < sizeof(LENGTHS) / sizeof(LENGTHS[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(LENGTHS) / EMBED_SIZEOF(LENGTHS[0]); i++)
     {
         const embed_word len = frame_with(frame, 0x80, EMBED_NULL, 0u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame + 23, .src = LENGTHS[i], .bytes = 3u);
@@ -453,7 +453,7 @@ void test_each_short_buffer_gives_no_pdu(void)
     static const embed_u8 MAC[6] = {0x01, 0x0C, 0xCD, 0x01, 0x00, 0x01};
     embed_u8 out[128];
     protocore_goose g = sample();
-    const embed_word whole = protocore_goose_pdu(&g, out, sizeof(out));
+    const embed_word whole = protocore_goose_pdu(&g, out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(whole > 0u);
     for (embed_word cap = 0u; cap < whole; cap++)
     {
@@ -461,18 +461,18 @@ void test_each_short_buffer_gives_no_pdu(void)
         TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, MAC, 1u, &g, out, 22u + cap));
     }
     g.all_data_len = PROTOCORE_WORD_MAX;
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, EMBED_SIZEOF(out)));
     g.all_data_len = PROTOCORE_WORD_MAX - 16u;
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, EMBED_SIZEOF(out)));
     g.all_data = EMBED_NULL;
     g.all_data_len = 2u;
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(EMBED_NULL, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, EMBED_NULL, sizeof(out)));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(EMBED_NULL, MAC, 1u, &g, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, EMBED_NULL, 1u, &g, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, MAC, 1u, EMBED_NULL, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, MAC, 1u, &g, EMBED_NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(EMBED_NULL, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, EMBED_NULL, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(EMBED_NULL, MAC, 1u, &g, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, EMBED_NULL, 1u, &g, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, MAC, 1u, EMBED_NULL, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, MAC, 1u, &g, EMBED_NULL, EMBED_SIZEOF(out)));
 }
 
 // The length of the GOOSE header has 16 bits, and it counts its own eight octets. A PDU past it gives no frame, and a
@@ -486,13 +486,13 @@ void test_a_pdu_past_the_length_field_is_refused(void)
     g.all_data = data;
     // The other fields have 41 octets. The tag and the length of the data have four, and those of the PDU have four.
     g.all_data_len = 0xFFFFu - 8u - 4u - 41u - 4u;
-    const embed_word frame = protocore_goose_frame(MAC, MAC, 1u, &g, out, sizeof(out));
+    const embed_word frame = protocore_goose_frame(MAC, MAC, 1u, &g, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(22u + 0xFFFFu - 8u, frame);
     TEST_ASSERT_EQUAL_HEX8(0xFF, out[16]);
     TEST_ASSERT_EQUAL_HEX8(0xFF, out[17]);
     g.all_data_len++;
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, MAC, 1u, &g, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_size_t(0xFFFFu - 7u, protocore_goose_pdu(&g, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_frame(MAC, MAC, 1u, &g, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_size_t(0xFFFFu - 7u, protocore_goose_pdu(&g, out, EMBED_SIZEOF(out)));
     g.all_data_len = 0x10000u - 45u;
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_goose_pdu(&g, out, EMBED_SIZEOF(out)));
 }

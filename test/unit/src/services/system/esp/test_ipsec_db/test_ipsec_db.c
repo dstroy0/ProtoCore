@@ -42,7 +42,7 @@ static void v4(embed_u8 out[4], embed_u8 a, embed_u8 b, embed_u8 c, embed_u8 d)
 static void sel_v4(IpsecSelector *s, const embed_u8 *src_lo, const embed_u8 *src_hi, const embed_u8 *dst_lo,
                    const embed_u8 *dst_hi, embed_u8 proto)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (s), .val = (embed_u8)(0), .bytes = (sizeof(*s)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (s), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*s)));
     s->addr_len = 4;
     s->ip_protocol = proto;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->src_lo), .src = (src_lo), .bytes = (4));
@@ -331,7 +331,7 @@ void test_selector_compares_whole_addresses_and_families(void)
 void test_selector_matches_ipv6_ranges(void)
 {
     IpsecSelector s;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&s), .val = (embed_u8)(0), .bytes = (sizeof(s)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&s), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(s)));
     s.addr_len = 16;
     s.ip_protocol = 0;
     // 2001:db8:: through 2001:db8::ffff, any destination.
@@ -419,8 +419,8 @@ void test_selector_from_ikev2_traffic_selectors(void)
 
     IkeTrafficSelector tsi;
     IkeTrafficSelector tsr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tsi), .val = (embed_u8)(0), .bytes = (sizeof(tsi)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tsr), .val = (embed_u8)(0), .bytes = (sizeof(tsr)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tsi), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(tsi)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tsr), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(tsr)));
     tsi.ip_protocol = 6;
     tsi.start_port = 0;
     tsi.end_port = 65535;

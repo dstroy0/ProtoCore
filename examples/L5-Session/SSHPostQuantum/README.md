@@ -32,12 +32,12 @@ board:
 
 ```cpp
 embed_u8 seed[32];
-if (protocore_nvs_get_blob(HOST_KEY_NS, HOST_KEY_ITEM, seed, sizeof(seed)) != sizeof(seed))
+if (protocore_nvs_get_blob(HOST_KEY_NS, HOST_KEY_ITEM, seed, EMBED_SIZEOF(seed)) != EMBED_SIZEOF(seed))
 {
     RngV.fill_args.out = seed;
-    RngV.fill_args.len = sizeof(seed);
+    RngV.fill_args.len = EMBED_SIZEOF(seed);
     Rng.fill(protocore_rng_span());
-    protocore_nvs_put_blob(HOST_KEY_NS, HOST_KEY_ITEM, seed, sizeof(seed));
+    protocore_nvs_put_blob(HOST_KEY_NS, HOST_KEY_ITEM, seed, EMBED_SIZEOF(seed));
 }
 protocore_ssh_hostkey_ed25519_set(seed);
 ```

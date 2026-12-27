@@ -13,12 +13,12 @@ static embed_bool g_found_a, g_found_b, g_found_missing;
 
 static void h_form(embed_u8 slot, HttpReq *req)
 {
-    embed_bool http_parser_ok = HttpParser.get_form(protocore_http_parser_span(), req, "a", g_a, sizeof(g_a));
+    embed_bool http_parser_ok = HttpParser.get_form(protocore_http_parser_span(), req, "a", g_a, EMBED_SIZEOF(g_a));
     g_found_a = http_parser_ok;
-    embed_bool http_parser_ok2 = HttpParser.get_form(protocore_http_parser_span(), req, "b", g_b, sizeof(g_b));
+    embed_bool http_parser_ok2 = HttpParser.get_form(protocore_http_parser_span(), req, "b", g_b, EMBED_SIZEOF(g_b));
     g_found_b = http_parser_ok2;
     embed_bool http_parser_ok3 =
-        HttpParser.get_form(protocore_http_parser_span(), req, "nope", g_missing, sizeof(g_missing));
+        HttpParser.get_form(protocore_http_parser_span(), req, "nope", g_missing, EMBED_SIZEOF(g_missing));
     g_found_missing = http_parser_ok3;
     send_text(slot, 200, "text/plain", "ok");
 }
@@ -27,7 +27,8 @@ static char g_trunc[4];
 static embed_bool g_found_trunc;
 static void h_form_trunc(embed_u8 slot, HttpReq *req)
 {
-    embed_bool http_parser_ok = HttpParser.get_form(protocore_http_parser_span(), req, "a", g_trunc, sizeof(g_trunc));
+    embed_bool http_parser_ok =
+        HttpParser.get_form(protocore_http_parser_span(), req, "a", g_trunc, EMBED_SIZEOF(g_trunc));
     g_found_trunc = http_parser_ok;
     send_text(slot, 200, "text/plain", "ok");
 }

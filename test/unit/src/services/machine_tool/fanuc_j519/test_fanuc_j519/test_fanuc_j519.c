@@ -154,7 +154,7 @@ void test_status_bit_masks(void)
 // Fill a motion command with distinct values. Thus a field at the wrong offset shows up.
 static void fill_motion(J519MotionCommand *cmd)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cmd), .val = (embed_u8)(0), .bytes = (sizeof(*cmd)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cmd), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*cmd)));
     cmd->version_no = 1u;
     cmd->sequence_no = 0x11223344u;
     cmd->last_data = 0x5A;
@@ -174,7 +174,7 @@ static void fill_motion(J519MotionCommand *cmd)
 
 static void fill_status(J519RobotStatus *st)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (st), .val = (embed_u8)(0), .bytes = (sizeof(*st)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (st), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*st)));
     st->version_no = 1u;
     st->sequence_no = 0x01020304u;
     st->status = J519_STATUS_READY | J519_STATUS_SYSRDY;
@@ -214,8 +214,8 @@ void test_motion_octet_field_offsets(void)
     J519MotionCommand cmd;
     fill_motion(&cmd);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(g_buf)));
-    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(g_buf)));
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, EMBED_SIZEOF(g_buf), &cmd));
 
     TEST_ASSERT_EQUAL_HEX8(0x5A, g_buf[12]);
     TEST_ASSERT_EQUAL_HEX8((embed_u8)J519_IO_DI, g_buf[13]);
@@ -224,7 +224,7 @@ void test_motion_octet_field_offsets(void)
     TEST_ASSERT_EQUAL_HEX8(0xEE, g_buf[64]);
 
     cmd.data_style = J519_STYLE_CARTESIAN;
-    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, EMBED_SIZEOF(g_buf), &cmd));
     TEST_ASSERT_EQUAL_HEX8(0x00, g_buf[18]);
 }
 
@@ -250,8 +250,8 @@ void test_status_octet_field_offsets(void)
     J519RobotStatus st;
     fill_status(&st);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(g_buf)));
-    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, sizeof(g_buf), &st));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(g_buf)));
+    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, EMBED_SIZEOF(g_buf), &st));
     TEST_ASSERT_EQUAL_HEX8(J519_STATUS_READY | J519_STATUS_SYSRDY, g_buf[12]);
     TEST_ASSERT_EQUAL_HEX8((embed_u8)J519_IO_UI, g_buf[13]);
     TEST_ASSERT_EQUAL_HEX8(0xEE, g_buf[132]);
@@ -268,11 +268,11 @@ void test_status_octet_field_offsets(void)
 // ```
 void test_header_words_are_big_endian(void)
 {
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_j519_build_start(g_buf, sizeof(g_buf), 0x04030201u));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_j519_build_start(g_buf, EMBED_SIZEOF(g_buf), 0x04030201u));
     static const embed_u8 WANT[8] = {0x00, 0x00, 0x00, 0x00, 0x04, 0x03, 0x02, 0x01};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_buf, 8);
 
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_j519_build_stop(g_buf, sizeof(g_buf), 1u));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_j519_build_stop(g_buf, EMBED_SIZEOF(g_buf), 1u));
     static const embed_u8 WANT_STOP[8] = {0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x01};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_STOP, g_buf, 8);
 }
@@ -290,7 +290,7 @@ void test_body_integers_are_big_endian(void)
 {
     J519MotionCommand cmd;
     fill_motion(&cmd);
-    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, EMBED_SIZEOF(g_buf), &cmd));
 
     static const embed_u8 SEQ[4] = {0x11, 0x22, 0x33, 0x44};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SEQ, g_buf + 8, 4);
@@ -299,7 +299,7 @@ void test_body_integers_are_big_endian(void)
 
     J519RobotStatus st;
     fill_status(&st);
-    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, sizeof(g_buf), &st));
+    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, EMBED_SIZEOF(g_buf), &st));
     static const embed_u8 TS[4] = {0x44, 0x55, 0x66, 0x77};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(TS, g_buf + 20, 4);
 }
@@ -321,7 +321,7 @@ void test_axis_values_are_big_endian_binary32(void)
 {
     J519MotionCommand cmd;
     fill_motion(&cmd);
-    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, EMBED_SIZEOF(g_buf), &cmd));
 
     static const embed_u8 ONE_F[4] = {0x3F, 0x80, 0x00, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ONE_F, g_buf + 28, 4);
@@ -330,7 +330,7 @@ void test_axis_values_are_big_endian_binary32(void)
 
     J519RobotStatus st;
     fill_status(&st);
-    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, sizeof(g_buf), &st));
+    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, EMBED_SIZEOF(g_buf), &st));
     static const embed_u8 HUNDRED_F[4] = {0x42, 0xC8, 0x00, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(HUNDRED_F, g_buf + 24, 4);
 }
@@ -341,27 +341,27 @@ void test_builders_leave_no_residue(void)
 {
     J519MotionCommand cmd;
     fill_motion(&cmd);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(g_buf)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_alt), .val = (embed_u8)(0x00), .bytes = (sizeof(g_alt)));
-    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
-    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_alt, sizeof(g_alt), &cmd));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(g_buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_alt), .val = (embed_u8)(0x00), .bytes = (EMBED_SIZEOF(g_alt)));
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, EMBED_SIZEOF(g_buf), &cmd));
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_alt, EMBED_SIZEOF(g_alt), &cmd));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(g_buf, g_alt, 64);
 
     J519RobotStatus st;
     fill_status(&st);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(g_buf)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_alt), .val = (embed_u8)(0x00), .bytes = (sizeof(g_alt)));
-    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, sizeof(g_buf), &st));
-    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_alt, sizeof(g_alt), &st));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(g_buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_alt), .val = (embed_u8)(0x00), .bytes = (EMBED_SIZEOF(g_alt)));
+    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, EMBED_SIZEOF(g_buf), &st));
+    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_alt, EMBED_SIZEOF(g_alt), &st));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(g_buf, g_alt, 132);
 
     J519Ack ack;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (embed_u8)(0), .bytes = (sizeof(ack)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(ack)));
     ack.axis_no = 3u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(g_buf)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_alt), .val = (embed_u8)(0x00), .bytes = (sizeof(g_alt)));
-    TEST_ASSERT_EQUAL_UINT(184u, protocore_j519_build_ack(g_buf, sizeof(g_buf), &ack));
-    TEST_ASSERT_EQUAL_UINT(184u, protocore_j519_build_ack(g_alt, sizeof(g_alt), &ack));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(g_buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_alt), .val = (embed_u8)(0x00), .bytes = (EMBED_SIZEOF(g_alt)));
+    TEST_ASSERT_EQUAL_UINT(184u, protocore_j519_build_ack(g_buf, EMBED_SIZEOF(g_buf), &ack));
+    TEST_ASSERT_EQUAL_UINT(184u, protocore_j519_build_ack(g_alt, EMBED_SIZEOF(g_alt), &ack));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(g_buf, g_alt, 184);
 }
 
@@ -371,10 +371,10 @@ void test_motion_round_trip(void)
 {
     J519MotionCommand cmd;
     fill_motion(&cmd);
-    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, EMBED_SIZEOF(g_buf), &cmd));
 
     J519MotionCommand back;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&back), .val = (embed_u8)(0xFF), .bytes = (sizeof(back)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&back), .val = (embed_u8)(0xFF), .bytes = (EMBED_SIZEOF(back)));
     TEST_ASSERT_TRUE(protocore_j519_parse_motion(g_buf, 64u, &back));
     TEST_ASSERT_EQUAL_UINT32(cmd.version_no, back.version_no);
     TEST_ASSERT_EQUAL_UINT32(cmd.sequence_no, back.sequence_no);
@@ -398,10 +398,10 @@ void test_status_round_trip(void)
 {
     J519RobotStatus st;
     fill_status(&st);
-    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, sizeof(g_buf), &st));
+    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, EMBED_SIZEOF(g_buf), &st));
 
     J519RobotStatus back;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&back), .val = (embed_u8)(0xFF), .bytes = (sizeof(back)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&back), .val = (embed_u8)(0xFF), .bytes = (EMBED_SIZEOF(back)));
     TEST_ASSERT_TRUE(protocore_j519_parse_status(g_buf, 132u, &back));
     TEST_ASSERT_EQUAL_UINT32(st.version_no, back.version_no);
     TEST_ASSERT_EQUAL_UINT32(st.sequence_no, back.sequence_no);
@@ -425,21 +425,21 @@ void test_status_round_trip(void)
 void test_request_and_ack_round_trip(void)
 {
     J519Request req;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (sizeof(req)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(req)));
     req.version_no = 1u;
     req.axis_no = 3u;
     req.threshold_type = J519_THR_ACCELERATION;
 
-    TEST_ASSERT_EQUAL_UINT(16u, protocore_j519_build_request(g_buf, sizeof(g_buf), &req));
+    TEST_ASSERT_EQUAL_UINT(16u, protocore_j519_build_request(g_buf, EMBED_SIZEOF(g_buf), &req));
     J519Request rback;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rback), .val = (embed_u8)(0xFF), .bytes = (sizeof(rback)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rback), .val = (embed_u8)(0xFF), .bytes = (EMBED_SIZEOF(rback)));
     TEST_ASSERT_TRUE(protocore_j519_parse_request(g_buf, 16u, &rback));
     TEST_ASSERT_EQUAL_UINT32(req.version_no, rback.version_no);
     TEST_ASSERT_EQUAL_UINT32(req.axis_no, rback.axis_no);
     TEST_ASSERT_EQUAL_UINT32(req.threshold_type, rback.threshold_type);
 
     J519Ack ack;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (embed_u8)(0), .bytes = (sizeof(ack)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(ack)));
     ack.version_no = 1u;
     ack.axis_no = 3u;
     ack.threshold_type = J519_THR_ACCELERATION;
@@ -451,12 +451,12 @@ void test_request_and_ack_round_trip(void)
         ack.threshold_max_load[i] = (float)((i + 1) * 5) / 2.0f;
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(g_buf)));
-    TEST_ASSERT_EQUAL_UINT(184u, protocore_j519_build_ack(g_buf, sizeof(g_buf), &ack));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_buf), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(g_buf)));
+    TEST_ASSERT_EQUAL_UINT(184u, protocore_j519_build_ack(g_buf, EMBED_SIZEOF(g_buf), &ack));
     TEST_ASSERT_EQUAL_HEX8(0xEE, g_buf[184]);
 
     J519Ack aback;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&aback), .val = (embed_u8)(0xFF), .bytes = (sizeof(aback)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&aback), .val = (embed_u8)(0xFF), .bytes = (EMBED_SIZEOF(aback)));
     TEST_ASSERT_TRUE(protocore_j519_parse_ack(g_buf, 184u, &aback));
     TEST_ASSERT_EQUAL_UINT32(ack.axis_no, aback.axis_no);
     TEST_ASSERT_EQUAL_UINT32(ack.threshold_type, aback.threshold_type);
@@ -476,15 +476,15 @@ void test_axis_values_survive_the_binary32_packing(void)
     static const float V[PROTOCORE_J519_AXES] = {0.0f,    -1.0f,         0.5f,     -0.5f, 1234.5f,
                                                  -0.125f, 3.4028235e38f, 1.5e-38f, -0.0f};
     J519MotionCommand cmd;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (embed_u8)(0), .bytes = (sizeof(cmd)));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cmd.joint_data), .src = (V), .bytes = (sizeof(V)));
-    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cmd)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cmd.joint_data), .src = (V), .bytes = (EMBED_SIZEOF(V)));
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, EMBED_SIZEOF(g_buf), &cmd));
 
     J519MotionCommand back;
     TEST_ASSERT_TRUE(protocore_j519_parse_motion(g_buf, 64u, &back));
     for (int i = 0; i < PROTOCORE_J519_AXES; i++)
     {
-        TEST_ASSERT_EQUAL_MEMORY(&V[i], &back.joint_data[i], sizeof(float));
+        TEST_ASSERT_EQUAL_MEMORY(&V[i], &back.joint_data[i], EMBED_SIZEOF(float));
     }
 }
 
@@ -496,27 +496,27 @@ void test_length_separates_the_shared_type_codes(void)
 {
     J519RobotStatus st;
     fill_status(&st);
-    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, sizeof(g_buf), &st));
+    TEST_ASSERT_EQUAL_UINT(132u, protocore_j519_build_status(g_buf, EMBED_SIZEOF(g_buf), &st));
 
     J519RobotStatus sback;
     TEST_ASSERT_TRUE(protocore_j519_parse_status(g_buf, 132u, &sback));
     TEST_ASSERT_FALSE(protocore_j519_parse_status(g_buf, 131u, &sback));
     TEST_ASSERT_FALSE(protocore_j519_parse_status(g_buf, 133u, &sback));
 
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_j519_build_start(g_buf, sizeof(g_buf), 1u));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_j519_build_start(g_buf, EMBED_SIZEOF(g_buf), 1u));
     TEST_ASSERT_FALSE(protocore_j519_parse_status(g_buf, 8u, &sback));
 
     J519Ack ack;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (embed_u8)(0), .bytes = (sizeof(ack)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(ack)));
     J519Ack aback;
-    TEST_ASSERT_EQUAL_UINT(184u, protocore_j519_build_ack(g_buf, sizeof(g_buf), &ack));
+    TEST_ASSERT_EQUAL_UINT(184u, protocore_j519_build_ack(g_buf, EMBED_SIZEOF(g_buf), &ack));
     TEST_ASSERT_TRUE(protocore_j519_parse_ack(g_buf, 184u, &aback));
     TEST_ASSERT_FALSE(protocore_j519_parse_ack(g_buf, 183u, &aback));
 
     J519Request req;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (sizeof(req)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(req)));
     J519Request rback;
-    TEST_ASSERT_EQUAL_UINT(16u, protocore_j519_build_request(g_buf, sizeof(g_buf), &req));
+    TEST_ASSERT_EQUAL_UINT(16u, protocore_j519_build_request(g_buf, EMBED_SIZEOF(g_buf), &req));
     TEST_ASSERT_TRUE(protocore_j519_parse_request(g_buf, 16u, &rback));
     TEST_ASSERT_FALSE(protocore_j519_parse_ack(g_buf, 16u, &aback));
 }
@@ -526,24 +526,24 @@ void test_length_separates_the_shared_type_codes(void)
 void test_parsers_check_the_type_word(void)
 {
     J519Request req;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (sizeof(req)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(req)));
     J519Request rback;
     for (int i = 0; i < 4; i++)
     {
-        TEST_ASSERT_EQUAL_UINT(16u, protocore_j519_build_request(g_buf, sizeof(g_buf), &req));
+        TEST_ASSERT_EQUAL_UINT(16u, protocore_j519_build_request(g_buf, EMBED_SIZEOF(g_buf), &req));
         TEST_ASSERT_TRUE(protocore_j519_parse_request(g_buf, 16u, &rback));
         g_buf[i] ^= 0xFF;
         TEST_ASSERT_FALSE(protocore_j519_parse_request(g_buf, 16u, &rback));
     }
 
     J519MotionCommand cmd;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (embed_u8)(0), .bytes = (sizeof(cmd)));
-    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cmd)));
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, EMBED_SIZEOF(g_buf), &cmd));
     J519MotionCommand mback;
     TEST_ASSERT_TRUE(protocore_j519_parse_motion(g_buf, 64u, &mback));
     for (int i = 0; i < 4; i++)
     {
-        TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
+        TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, EMBED_SIZEOF(g_buf), &cmd));
         g_buf[i] ^= 0xFF;
         TEST_ASSERT_FALSE(protocore_j519_parse_motion(g_buf, 64u, &mback));
     }
@@ -553,7 +553,7 @@ void test_parsers_check_the_type_word(void)
 // type / version it reports round-trip through the codec's own header writer.
 void test_peek_needs_a_whole_header(void)
 {
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_j519_build_stop(g_buf, sizeof(g_buf), 7u));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_j519_build_stop(g_buf, EMBED_SIZEOF(g_buf), 7u));
     TEST_ASSERT_FALSE(protocore_j519_peek(g_buf, 7u, EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_j519_peek(EMBED_NULL, 8u, EMBED_NULL, EMBED_NULL));
 
@@ -562,7 +562,7 @@ void test_peek_needs_a_whole_header(void)
     TEST_ASSERT_EQUAL_UINT32((embed_u32)J519_STOP, type);
     TEST_ASSERT_EQUAL_UINT32(7u, ver);
 
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_j519_build_start(g_buf, sizeof(g_buf), 1u));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_j519_build_start(g_buf, EMBED_SIZEOF(g_buf), 1u));
     TEST_ASSERT_TRUE(protocore_j519_peek(g_buf, 8u, &type, &ver));
     TEST_ASSERT_EQUAL_UINT32((embed_u32)J519_START_OR_STATUS, type);
     TEST_ASSERT_EQUAL_UINT32(1u, ver);
@@ -573,13 +573,13 @@ void test_peek_needs_a_whole_header(void)
 void test_builders_refuse_a_short_buffer(void)
 {
     J519MotionCommand cmd;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (embed_u8)(0), .bytes = (sizeof(cmd)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cmd)));
     J519RobotStatus st;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&st), .val = (embed_u8)(0), .bytes = (sizeof(st)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&st), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(st)));
     J519Request req;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (sizeof(req)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(req)));
     J519Ack ack;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (embed_u8)(0), .bytes = (sizeof(ack)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(ack)));
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_start(g_buf, 7u, 1u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_stop(g_buf, 7u, 1u));
@@ -590,18 +590,18 @@ void test_builders_refuse_a_short_buffer(void)
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_start(EMBED_NULL, 8u, 1u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_stop(EMBED_NULL, 8u, 1u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_motion(g_buf, sizeof(g_buf), EMBED_NULL));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_status(g_buf, sizeof(g_buf), EMBED_NULL));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_request(g_buf, sizeof(g_buf), EMBED_NULL));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_ack(g_buf, sizeof(g_buf), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_motion(g_buf, EMBED_SIZEOF(g_buf), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_status(g_buf, EMBED_SIZEOF(g_buf), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_request(g_buf, EMBED_SIZEOF(g_buf), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_j519_build_ack(g_buf, EMBED_SIZEOF(g_buf), EMBED_NULL));
 }
 
 // The same refusal on the parse side.
 void test_parsers_refuse_missing_arguments(void)
 {
     J519MotionCommand cmd;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (embed_u8)(0), .bytes = (sizeof(cmd)));
-    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, sizeof(g_buf), &cmd));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cmd)));
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_j519_build_motion(g_buf, EMBED_SIZEOF(g_buf), &cmd));
 
     TEST_ASSERT_FALSE(protocore_j519_parse_motion(g_buf, 64u, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_j519_parse_motion(EMBED_NULL, 64u, &cmd));

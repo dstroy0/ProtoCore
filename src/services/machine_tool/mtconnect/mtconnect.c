@@ -65,8 +65,8 @@ typedef struct
 
 // The caller's borrow, split: the running context, then the observation ring the sample replay reads.
 #define MTC_OFF_CTX 0u
-#define MTC_OFF_RING (MTC_OFF_CTX + sizeof(MtConnectCtx))
-EMBED_STATIC_ASSERT(MTC_OFF_RING + (embed_word)PROTOCORE_MTC_SAMPLE_BUFFER * sizeof(MtConnectObs) <=
+#define MTC_OFF_RING (MTC_OFF_CTX + EMBED_SIZEOF(MtConnectCtx))
+EMBED_STATIC_ASSERT(MTC_OFF_RING + (embed_word)PROTOCORE_MTC_SAMPLE_BUFFER * EMBED_SIZEOF(MtConnectObs) <=
                         PROTOCORE_MTCONNECT_BORROW,
                     "PROTOCORE_MTCONNECT_BORROW is short of the context and the observation ring - raise it in "
                     "protocore_config.h, which sums it into its arena");
@@ -75,10 +75,10 @@ EMBED_STATIC_ASSERT(MTC_OFF_RING + (embed_word)PROTOCORE_MTC_SAMPLE_BUFFER * siz
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(MTC_OFF_CTX % _Alignof(MtConnectCtx) == 0,
+EMBED_STATIC_ASSERT(MTC_OFF_CTX % EMBED_ALIGNOF(MtConnectCtx) == 0,
                     "MTC_OFF_CTX is not a multiple of alignof(MtConnectCtx) - MTC_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
-EMBED_STATIC_ASSERT(MTC_OFF_RING % _Alignof(MtConnectObs) == 0,
+EMBED_STATIC_ASSERT(MTC_OFF_RING % EMBED_ALIGNOF(MtConnectObs) == 0,
                     "MTC_OFF_RING is not a multiple of alignof(MtConnectObs) - MTC_RING() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -672,19 +672,20 @@ void protocore_mt_connect_ring_add(embed_u8 *work)
     MtConnectCtx *c = MTC_CTX(work);
     MtConnectObs *o = &MTC_RING(work)[c->head];
     // The test comes before the first write, because the row can have the oldest observation of the ring.
-    MtConnectV.ok = fits(MtConnectV.obs.type, sizeof(o->type)) && fits(MtConnectV.obs.data_id, sizeof(o->data_id)) &&
-                    fits(MtConnectV.obs.timestamp, sizeof(o->timestamp)) &&
-                    fits(MtConnectV.obs.value, sizeof(o->value));
+    MtConnectV.ok = fits(MtConnectV.obs.type, EMBED_SIZEOF(o->type)) &&
+                    fits(MtConnectV.obs.data_id, EMBED_SIZEOF(o->data_id)) &&
+                    fits(MtConnectV.obs.timestamp, EMBED_SIZEOF(o->timestamp)) &&
+                    fits(MtConnectV.obs.value, EMBED_SIZEOF(o->value));
     if (!MtConnectV.ok)
     {
         return;
     }
     o->cat = (embed_u8)MtConnectV.obs.cat;
     o->seq = c->next_seq;
-    copy_str(o->type, sizeof(o->type), MtConnectV.obs.type);
-    copy_str(o->data_id, sizeof(o->data_id), MtConnectV.obs.data_id);
-    copy_str(o->timestamp, sizeof(o->timestamp), MtConnectV.obs.timestamp);
-    copy_str(o->value, sizeof(o->value), MtConnectV.obs.value);
+    copy_str(o->type, EMBED_SIZEOF(o->type), MtConnectV.obs.type);
+    copy_str(o->data_id, EMBED_SIZEOF(o->data_id), MtConnectV.obs.data_id);
+    copy_str(o->timestamp, EMBED_SIZEOF(o->timestamp), MtConnectV.obs.timestamp);
+    copy_str(o->value, EMBED_SIZEOF(o->value), MtConnectV.obs.value);
     c->head = (c->head + 1) % PROTOCORE_MTC_SAMPLE_BUFFER;
     if (c->count < PROTOCORE_MTC_SAMPLE_BUFFER)
     {

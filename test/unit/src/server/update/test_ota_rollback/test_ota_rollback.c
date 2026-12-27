@@ -85,7 +85,7 @@ void test_only_a_pending_image_is_ever_acted_on(void)
 {
     static const embed_u8 SETTLED[] = {PROTOCORE_OTA_IMG_NEW, PROTOCORE_OTA_IMG_VALID, PROTOCORE_OTA_IMG_INVALID,
                                        PROTOCORE_OTA_IMG_ABORTED, PROTOCORE_OTA_IMG_UNDEFINED};
-    for (embed_word i = 0; i < sizeof(SETTLED) / sizeof(SETTLED[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(SETTLED) / EMBED_SIZEOF(SETTLED[0]); i++)
     {
         TEST_ASSERT_EQUAL_INT(PROTOCORE_OTA_WAIT, decide(SETTLED[i], EMBED_FALSE, 0u, 30000u));
         TEST_ASSERT_EQUAL_INT(PROTOCORE_OTA_WAIT, decide(SETTLED[i], EMBED_TRUE, 0u, 30000u));

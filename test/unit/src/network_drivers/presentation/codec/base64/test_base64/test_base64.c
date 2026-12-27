@@ -41,7 +41,7 @@ static void expect_decode(const char *in, const char *want)
     embed_u8 out[128];
     Base64V.decode_args.src = in;
     Base64V.decode_args.dst = out;
-    Base64V.decode_args.dst_cap = sizeof(out);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(out);
     Base64.decode(base64_work);
     embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), n);
@@ -86,13 +86,13 @@ void test_rfc4648_alphabets_are_the_two_tables(void)
     char url_enc[8];
 
     Base64V.encode_args.src = INPUT;
-    Base64V.encode_args.src_len = sizeof(INPUT);
+    Base64V.encode_args.src_len = EMBED_SIZEOF(INPUT);
     Base64V.encode_args.dst = std_enc;
     Base64.encode(base64_work);
     TEST_ASSERT_EQUAL_STRING("/+//", std_enc);
 
     Base64V.url_encode_args.src = INPUT;
-    Base64V.url_encode_args.src_len = sizeof(INPUT);
+    Base64V.url_encode_args.src_len = EMBED_SIZEOF(INPUT);
     Base64V.url_encode_args.dst = url_enc;
     Base64.url_encode(base64_work);
     embed_word n = Base64V.n;
@@ -103,7 +103,7 @@ void test_rfc4648_alphabets_are_the_two_tables(void)
     Base64V.url_decode_args.src = "_-__";
     Base64V.url_decode_args.src_len = 4;
     Base64V.url_decode_args.dst = out;
-    Base64V.url_decode_args.dst_cap = sizeof(out);
+    Base64V.url_decode_args.dst_cap = EMBED_SIZEOF(out);
     Base64.url_decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(3, Base64V.n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(INPUT, out, 3);
@@ -117,12 +117,12 @@ void test_each_alphabet_rejects_the_others_characters(void)
     Base64V.url_decode_args.src = "/+//";
     Base64V.url_decode_args.src_len = 4;
     Base64V.url_decode_args.dst = out;
-    Base64V.url_decode_args.dst_cap = sizeof(out);
+    Base64V.url_decode_args.dst_cap = EMBED_SIZEOF(out);
     Base64.url_decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(0, Base64V.n);
     Base64V.decode_args.src = "_-__";
     Base64V.decode_args.dst = out;
-    Base64V.decode_args.dst_cap = sizeof(out);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(out);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(0, Base64V.n);
 }
@@ -134,32 +134,32 @@ void test_decode_rejects_malformed(void)
     embed_u8 out[64];
     Base64V.decode_args.src = "Zm9";
     Base64V.decode_args.dst = out;
-    Base64V.decode_args.dst_cap = sizeof(out);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(out);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(0, Base64V.n); // not a multiple of 4
     Base64V.decode_args.src = "Zm=v";
     Base64V.decode_args.dst = out;
-    Base64V.decode_args.dst_cap = sizeof(out);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(out);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(0, Base64V.n); // pad before the tail
     Base64V.decode_args.src = "Zg=x";
     Base64V.decode_args.dst = out;
-    Base64V.decode_args.dst_cap = sizeof(out);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(out);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(0, Base64V.n); // lone pad in the 3rd slot
     Base64V.decode_args.src = "Zm9vYg==Zm9v";
     Base64V.decode_args.dst = out;
-    Base64V.decode_args.dst_cap = sizeof(out);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(out);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(0, Base64V.n); // padding mid-stream
     Base64V.decode_args.src = "Zm9 ";
     Base64V.decode_args.dst = out;
-    Base64V.decode_args.dst_cap = sizeof(out);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(out);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(0, Base64V.n); // space is not in the alphabet
     Base64V.decode_args.src = "Z@9v";
     Base64V.decode_args.dst = out;
-    Base64V.decode_args.dst_cap = sizeof(out);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(out);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(0, Base64V.n); // nor is '@'
 }
@@ -171,14 +171,14 @@ void test_decode_refuses_a_short_destination(void)
     embed_u8 small[2];
     Base64V.decode_args.src = "Zm9vYmFy";
     Base64V.decode_args.dst = small;
-    Base64V.decode_args.dst_cap = sizeof(small);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(small);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(0, Base64V.n);
 
     embed_u8 exact[6];
     Base64V.decode_args.src = "Zm9vYmFy";
     Base64V.decode_args.dst = exact;
-    Base64V.decode_args.dst_cap = sizeof(exact);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(exact);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(6, Base64V.n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY((const embed_u8 *)"foobar", exact, 6);
@@ -218,13 +218,13 @@ void test_url_decode_refuses_padding(void)
 {
     embed_u8 out[8];
     static const char *const REFUSED[] = {"Zm9v=", "Zm8=", "Zg==", "=", "Zm9v=Zm9", "Z", "Zm9vZ"};
-    for (embed_word k = 0u; k < sizeof(REFUSED) / sizeof(REFUSED[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(REFUSED) / EMBED_SIZEOF(REFUSED[0]); k++)
     {
         Base64V.url_decode_args.src = REFUSED[k];
         Base64V.url_decode_args.src_len =
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = REFUSED[k], .cap = sizeof("Zm9v=Zm9"));
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = REFUSED[k], .cap = EMBED_SIZEOF("Zm9v=Zm9"));
         Base64V.url_decode_args.dst = out;
-        Base64V.url_decode_args.dst_cap = sizeof(out);
+        Base64V.url_decode_args.dst_cap = EMBED_SIZEOF(out);
         Base64.url_decode(base64_work);
         TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, Base64V.n, REFUSED[k]);
     }
@@ -233,14 +233,14 @@ void test_url_decode_refuses_padding(void)
     Base64V.url_decode_args.src = "Zg";
     Base64V.url_decode_args.src_len = 2;
     Base64V.url_decode_args.dst = out;
-    Base64V.url_decode_args.dst_cap = sizeof(out);
+    Base64V.url_decode_args.dst_cap = EMBED_SIZEOF(out);
     Base64.url_decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(1, Base64V.n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY((const embed_u8 *)"f", out, 1);
     Base64V.url_decode_args.src = "Zm8";
     Base64V.url_decode_args.src_len = 3;
     Base64V.url_decode_args.dst = out;
-    Base64V.url_decode_args.dst_cap = sizeof(out);
+    Base64V.url_decode_args.dst_cap = EMBED_SIZEOF(out);
     Base64.url_decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(2, Base64V.n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY((const embed_u8 *)"fo", out, 2);
@@ -322,7 +322,7 @@ void test_round_trip_is_the_identity(void)
         embed_u8 dec[96];
         Base64V.decode_args.src = enc;
         Base64V.decode_args.dst = dec;
-        Base64V.decode_args.dst_cap = sizeof(dec);
+        Base64V.decode_args.dst_cap = EMBED_SIZEOF(dec);
         Base64.decode(base64_work);
         TEST_ASSERT_EQUAL_size_t(len, Base64V.n);
 
@@ -336,7 +336,7 @@ void test_round_trip_is_the_identity(void)
         Base64V.url_decode_args.src = uenc;
         Base64V.url_decode_args.src_len = ulen;
         Base64V.url_decode_args.dst = udec;
-        Base64V.url_decode_args.dst_cap = sizeof(udec);
+        Base64V.url_decode_args.dst_cap = EMBED_SIZEOF(udec);
         Base64.url_decode(base64_work);
         TEST_ASSERT_EQUAL_size_t(len, Base64V.n);
 

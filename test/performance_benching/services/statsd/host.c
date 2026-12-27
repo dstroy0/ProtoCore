@@ -38,14 +38,14 @@ static embed_word statsd_counter_line(char *out, embed_word cap)
 int main(void)
 {
     char out[256];
-    embed_word len = statsd_counter_line(out, sizeof(out));
+    embed_word len = statsd_counter_line(out, EMBED_SIZEOF(out));
 
     hbench_header();
 
     // format one sampled counter line with tags (the per-metric cost before the UDP send).
     volatile embed_word sink = 0;
     double ns = 0.0;
-    HBENCH_NS(3000000, sink += statsd_counter_line(out, sizeof(out)), ns);
+    HBENCH_NS(3000000, sink += statsd_counter_line(out, EMBED_SIZEOF(out)), ns);
     hbench_row("statsd", "Statsd.format (counter)", ns, (double)len);
     (void)sink;
 

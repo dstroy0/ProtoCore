@@ -60,7 +60,7 @@ static void hear(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p, const pro
     (void)port;
     s_heard++;
     s_got_len = p->tot_len;
-    TEST_ASSERT_LESS_OR_EQUAL_UINT(sizeof(s_got), s_got_len);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT(EMBED_SIZEOF(s_got), s_got_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_got, .src = p->payload, .bytes = s_got_len);
     protocore_net_pbuf_free(p);
 }
@@ -75,7 +75,7 @@ void setUp(void)
     protocore_net_udp_recv(s_pcb, hear, EMBED_NULL);
     s_heard = 0u;
     s_got_len = 0u;
-    for (embed_word i = 0u; i < sizeof(s_sent); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(s_sent); i++)
     {
         s_sent[i] = (embed_u8)(i * 7u + (i >> 8)); // explicit cast: a pattern that does not repeat in a fragment
     }

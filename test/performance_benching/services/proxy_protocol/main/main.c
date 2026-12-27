@@ -45,7 +45,7 @@ void dbench_run(void)
     static embed_u8 v1hdr[64];
     static embed_u8 v2hdr[32];
     ProxyProtocolV.v1_build_args.buf = (char *)v1hdr;
-    ProxyProtocolV.v1_build_args.cap = sizeof(v1hdr);
+    ProxyProtocolV.v1_build_args.cap = EMBED_SIZEOF(v1hdr);
     ProxyProtocolV.v1_build_args.src_addr = SRC;
     ProxyProtocolV.v1_build_args.dst_addr = DST;
     ProxyProtocolV.v1_build_args.src_port = 12345;
@@ -53,7 +53,7 @@ void dbench_run(void)
     ProxyProtocol.v1_build(proxy_protocol_work);
     embed_word v1len = ProxyProtocolV.n;
     ProxyProtocolV.v2_build_args.buf = v2hdr;
-    ProxyProtocolV.v2_build_args.cap = sizeof(v2hdr);
+    ProxyProtocolV.v2_build_args.cap = EMBED_SIZEOF(v2hdr);
     ProxyProtocolV.v2_build_args.src_addr = SRC;
     ProxyProtocolV.v2_build_args.dst_addr = DST;
     ProxyProtocolV.v2_build_args.src_port = 12345;
@@ -70,13 +70,13 @@ void dbench_run(void)
         // inside the argument: DBENCH_OP re-evaluates it. Thus the operands belong in the timed
         // expression and not above it.
         DBENCH_OP("ProxyProtocol.v1_build (TCP4 text)", 50000,
-                  (ProxyProtocolV.v1_build_args.buf = v1buf, ProxyProtocolV.v1_build_args.cap = sizeof(v1buf),
+                  (ProxyProtocolV.v1_build_args.buf = v1buf, ProxyProtocolV.v1_build_args.cap = EMBED_SIZEOF(v1buf),
                    ProxyProtocolV.v1_build_args.src_addr = SRC, ProxyProtocolV.v1_build_args.dst_addr = DST,
                    ProxyProtocolV.v1_build_args.src_port = 12345, ProxyProtocolV.v1_build_args.dst_port = 80,
                    ProxyProtocol.v1_build(proxy_protocol_work), sink += ProxyProtocolV.n));
         // v2 (binary) build: signature memcpy + big-endian pack - cheap. Thus a large N.
         DBENCH_OP("ProxyProtocol.v2_build (TCP4 binary)", 200000,
-                  (ProxyProtocolV.v2_build_args.buf = v2buf, ProxyProtocolV.v2_build_args.cap = sizeof(v2buf),
+                  (ProxyProtocolV.v2_build_args.buf = v2buf, ProxyProtocolV.v2_build_args.cap = EMBED_SIZEOF(v2buf),
                    ProxyProtocolV.v2_build_args.src_addr = SRC, ProxyProtocolV.v2_build_args.dst_addr = DST,
                    ProxyProtocolV.v2_build_args.src_port = 12345, ProxyProtocolV.v2_build_args.dst_port = 80,
                    ProxyProtocol.v2_build(proxy_protocol_work), sink += ProxyProtocolV.n));

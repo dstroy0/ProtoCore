@@ -217,7 +217,7 @@ static void send_window(embed_u8 frontend, embed_u32 trace_id, const embed_u8 *s
     }
 
     DaqPacketHeader hdr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&hdr), .bytes = (sizeof(hdr)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&hdr), .bytes = (EMBED_SIZEOF(hdr)), .val = (embed_u8)(0));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (hdr.magic), .src = (DAQ_MAGIC), .bytes = (4));
     hdr.version = DAQ_PROTO_VERSION;
     hdr.msg_type = DAQ_MSG_WINDOW;
@@ -236,14 +236,14 @@ static void send_window(embed_u8 frontend, embed_u32 trace_id, const embed_u8 *s
     hdr.wall_clock_us = wall_clock_us_now();
     hdr.payload_len = (embed_u16)((embed_u32)n_samples * sample_bytes * channel_count);
     hdr.header_crc16 = 0;
-    hdr.header_crc16 = daq_crc16((const embed_u8 *)&hdr, sizeof(hdr));
+    hdr.header_crc16 = daq_crc16((const embed_u8 *)&hdr, EMBED_SIZEOF(hdr));
 
     embed_u16 payload_crc = daq_crc16(samples, hdr.payload_len);
     embed_u8 trailer[2] = {(embed_u8)(payload_crc & 0xFF), (embed_u8)(payload_crc >> 8)};
 
-    protocore_client_send(g_analysis_cid, &hdr, sizeof(hdr));
+    protocore_client_send(g_analysis_cid, &hdr, EMBED_SIZEOF(hdr));
     protocore_client_send(g_analysis_cid, samples, hdr.payload_len);
-    protocore_client_send(g_analysis_cid, trailer, sizeof(trailer));
+    protocore_client_send(g_analysis_cid, trailer, EMBED_SIZEOF(trailer));
 }
 
 #if DAQ_FRONTEND == DAQ_FRONTEND_SCPI_SCOPE
@@ -296,7 +296,7 @@ static bool scope_link()
 static bool scpi_send(const char *header, const char *const *args, embed_word argc)
 {
     char line[128];
-    embed_word n = protocore_scpi_build(line, sizeof(line), header, args, argc);
+    embed_word n = protocore_scpi_build(line, EMBED_SIZEOF(line), header, args, argc);
     if (!n)
     {
         return false;
@@ -357,7 +357,7 @@ static bool scpi_query_number(const char *header, double *out)
         return false;
     }
     char line[64];
-    embed_word n = scpi_read_line(line, sizeof(line), 2000);
+    embed_word n = scpi_read_line(line, EMBED_SIZEOF(line), 2000);
     return n && protocore_scpi_parse_number(line, n, out);
 }
 
@@ -373,7 +373,7 @@ static bool scpi_wait_opc(embed_u32 timeout_ms)
             return false;
         }
         char line[16];
-        embed_word n = scpi_read_line(line, sizeof(line), 500);
+        embed_word n = scpi_read_line(line, EMBED_SIZEOF(line), 500);
         bool v = false;
         if (n && protocore_scpi_parse_bool(line, n, &v) && v)
         {
@@ -414,7 +414,7 @@ static void pull_one_record()
     scpi_send(SCPI_WAVE_DATA_Q, nullptr, 0);
     const embed_u8 *data = nullptr;
     embed_word data_len = 0;
-    if (!scpi_read_block(g_wave_buf, sizeof(g_wave_buf), &data, &data_len, 8000))
+    if (!scpi_read_block(g_wave_buf, EMBED_SIZEOF(g_wave_buf), &data, &data_len, 8000))
     {
         return;
     }
@@ -436,11 +436,11 @@ void setup()
     if (scope_link())
     {
         char idn[96];
-        protocore_scpi_build(idn, sizeof(idn), protocore_scpi_common(ScpiCommon::SCPI_IDN_Q), nullptr, 0);
+        protocore_scpi_build(idn, EMBED_SIZEOF(idn), protocore_scpi_common(ScpiCommon::SCPI_IDN_Q), nullptr, 0);
         protocore_client_send(g_scope_cid, idn,
                               EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (idn), .cap = MMGR_CARCER_MAX));
         char reply[96];
-        scpi_read_line(reply, sizeof(reply), 2000);
+        scpi_read_line(reply, EMBED_SIZEOF(reply), 2000);
         Serial.printf("[+] Scope *IDN?: %s\n", reply);
     }
     else
@@ -540,7 +540,7 @@ union pq_item {
     dma_msg msg;
     embed_u8 raw[PROTOCORE_PQ_ITEM_SIZE];
 };
-static_assert(sizeof(pq_item) <= PROTOCORE_PQ_ITEM_SIZE, "dma_msg must fit PROTOCORE_PQ_ITEM_SIZE");
+static_assert(EMBED_SIZEOF(pq_item) <= PROTOCORE_PQ_ITEM_SIZE, "dma_msg must fit PROTOCORE_PQ_ITEM_SIZE");
 
 // Runs in the high-priority task of the DMA lane, and not in the ISR. Thus the samples_be16 -> uint16 unpack + feed()
 // is safe here. protocore_tc_feed() is O(n) bounded, and ISR-safe. Thus a direct call from on_dma_complete() is also
@@ -565,8 +565,8 @@ static void on_dma_complete(const protocore_dma_event *ev, void *)
         return;
     }
     pq_item item;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&item), .bytes = (sizeof(item)), .val = (embed_u8)(0));
-    embed_u16 n = (ev->len < sizeof(item.msg.bytes)) ? ev->len : sizeof(item.msg.bytes);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&item), .bytes = (EMBED_SIZEOF(item)), .val = (embed_u8)(0));
+    embed_u16 n = (ev->len < EMBED_SIZEOF(item.msg.bytes)) ? ev->len : EMBED_SIZEOF(item.msg.bytes);
     item.msg.len = n;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item.msg.bytes), .src = (ev->data),
                .bytes = (n)); // must copy now - ev->data is only valid until the next completion
@@ -686,21 +686,22 @@ static bool ad9238_bringup()
     };
 
     embed_u8 buf[3];
-    protocore_ad9238_build_write((embed_u16)Ad9238Reg::AD9238_REG_POWER_DOWN, 0x00, buf, sizeof(buf)); // 0 = powered up
-    xfer(buf, sizeof(buf), nullptr);
+    protocore_ad9238_build_write((embed_u16)Ad9238Reg::AD9238_REG_POWER_DOWN, 0x00, buf,
+                                 EMBED_SIZEOF(buf)); // 0 = powered up
+    xfer(buf, EMBED_SIZEOF(buf), nullptr);
     protocore_ad9238_build_write((embed_u16)Ad9238Reg::AD9238_REG_OUTPUT_MODE,
-                                 (embed_u8)Ad9238OutputFormat::AD9238_FORMAT_OFFSET_BINARY, buf, sizeof(buf));
-    xfer(buf, sizeof(buf), nullptr);
+                                 (embed_u8)Ad9238OutputFormat::AD9238_FORMAT_OFFSET_BINARY, buf, EMBED_SIZEOF(buf));
+    xfer(buf, EMBED_SIZEOF(buf), nullptr);
     protocore_ad9238_build_write((embed_u16)Ad9238Reg::AD9238_REG_TEST_IO, (embed_u8)Ad9238TestPattern::AD9238_TEST_OFF,
-                                 buf, sizeof(buf));
-    xfer(buf, sizeof(buf), nullptr);
+                                 buf, EMBED_SIZEOF(buf));
+    xfer(buf, EMBED_SIZEOF(buf), nullptr);
     embed_u8 xfer_buf[3];
-    protocore_ad9238_build_transfer(xfer_buf, sizeof(xfer_buf)); // latch the shadowed writes above
-    xfer(xfer_buf, sizeof(xfer_buf), nullptr);
+    protocore_ad9238_build_transfer(xfer_buf, EMBED_SIZEOF(xfer_buf)); // latch the shadowed writes above
+    xfer(xfer_buf, EMBED_SIZEOF(xfer_buf), nullptr);
 
     embed_u8 rd[3] = {0, 0, 0};
     embed_u8 rd_hdr[2];
-    protocore_ad9238_build_read((embed_u16)Ad9238Reg::AD9238_REG_POWER_DOWN, rd_hdr, sizeof(rd_hdr));
+    protocore_ad9238_build_read((embed_u16)Ad9238Reg::AD9238_REG_POWER_DOWN, rd_hdr, EMBED_SIZEOF(rd_hdr));
     embed_u8 tx3[3] = {rd_hdr[0], rd_hdr[1], 0x00};
     xfer(tx3, 3, rd);
     return rd[2] == 0x00; // read back what we wrote (powered up)

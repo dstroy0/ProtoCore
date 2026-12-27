@@ -44,20 +44,21 @@ static embed_word stomp_take_frame(StompFrame *f, const char *in, embed_word len
 void dbench_run(void)
 {
     static const char body[] = "hello-from-pc-rig";
-    const embed_word blen = sizeof(body) - 1;
+    const embed_word blen = EMBED_SIZEOF(body) - 1;
     static const char *const bk[] = {"destination", "content-length"};
     static const char *const bv[] = {"/topic/pc", "20"};
     // A representative inbound MESSAGE frame (what a subscriber receives). Ends at the NUL.
     static const char msg[] = "MESSAGE\ndestination:/topic/pc\nmessage-id:007\nsubscription:0\n"
                               "content-length:18\n\nhello-from-pc-rig";
-    const embed_word mlen = sizeof(msg);
+    const embed_word mlen = EMBED_SIZEOF(msg);
 
     for (;;)
     {
         DBENCH_BANNER("stomp");
         volatile embed_word sink = 0;
         static char frame[384];
-        DBENCH_OP("Stomp.build (SEND)", 200000, sink += stomp_send_frame(frame, sizeof(frame), bk, bv, body, blen));
+        DBENCH_OP("Stomp.build (SEND)", 200000,
+                  sink += stomp_send_frame(frame, EMBED_SIZEOF(frame), bk, bv, body, blen));
         DBENCH_OP("Stomp.parse (MESSAGE)", 200000, {
             StompFrame f;
             sink += stomp_take_frame(&f, msg, mlen);

@@ -68,7 +68,7 @@ void protocore_quic_crypto_keys_from_secret(const embed_u8 *work, embed_u8 *keys
     embed_u8 *hpk = k + IDEMIP_AES128_KEY_LEN;
     expand_label(keys_work, secret, "quic key", k, IDEMIP_AES128_KEY_LEN);
     (void)aes_gcm.key(out->gcm, k, IDEMIP_AES128_KEY_LEN); // the key length is right
-    expand_label(keys_work, secret, "quic iv", out->iv, sizeof(out->iv));
+    expand_label(keys_work, secret, "quic iv", out->iv, EMBED_SIZEOF(out->iv));
     expand_label(keys_work, secret, "quic hp", hpk, IDEMIP_AES128_KEY_LEN);
     (void)aes.key(out->header_key, hpk, IDEMIP_AES128_KEY_LEN); // the key length is right
     mmgr_buf_zero(k, 2 * IDEMIP_AES128_KEY_LEN);
@@ -79,14 +79,14 @@ void protocore_quic_crypto_derive_initial_secrets(const embed_u8 *work, embed_u8
 {
 
     embed_u8 initial_secret[IDEMIP_SHA256_LEN];
-    (void)hkdf.extract(keys_work, IDEMIP_SHA256_LEN, INITIAL_SALT, sizeof(INITIAL_SALT), dcid, dcid_len,
+    (void)hkdf.extract(keys_work, IDEMIP_SHA256_LEN, INITIAL_SALT, EMBED_SIZEOF(INITIAL_SALT), dcid, dcid_len,
                        initial_secret); // the length of the digest is right
     mmgr_buf_zero(keys_work, IDEMIP_HKDF_WORK_BYTES);
 
     embed_u8 client_secret[IDEMIP_SHA256_LEN];
     embed_u8 server_secret[IDEMIP_SHA256_LEN];
-    expand_label(keys_work, initial_secret, "client in", client_secret, sizeof(client_secret));
-    expand_label(keys_work, initial_secret, "server in", server_secret, sizeof(server_secret));
+    expand_label(keys_work, initial_secret, "client in", client_secret, EMBED_SIZEOF(client_secret));
+    expand_label(keys_work, initial_secret, "server in", server_secret, EMBED_SIZEOF(server_secret));
 
     QuicCrypto.keys_from_secret(work, keys_work, client_secret, &out->client);
     QuicCrypto.keys_from_secret(work, keys_work, server_secret, &out->server);
@@ -212,7 +212,7 @@ void protocore_quic_crypto_retry_integrity_tag(const embed_u8 *work, const embed
     embed_u8 aad[1 + QUIC_MAX_CID_LEN + 256];
     embed_word p = 0;
     aad[p++] = (embed_u8)odcid_len;
-    if (odcid_len > QUIC_MAX_CID_LEN || 1 + odcid_len + retry_len > sizeof(aad))
+    if (odcid_len > QUIC_MAX_CID_LEN || 1 + odcid_len + retry_len > EMBED_SIZEOF(aad))
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = tag, .val = 0, .bytes = 16);
         return;

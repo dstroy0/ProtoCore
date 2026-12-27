@@ -47,16 +47,16 @@ static void hello_build(void)
     static const embed_u8 SHARE[32] = {0x99};
     static const embed_u8 IDENTITY[IDENTITY_LENGTH] = {'i', 'd', 'e', 'n', 't'};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &Tls13MsgV.build_client_hello_args, .val = 0,
-               .bytes = sizeof(Tls13MsgV.build_client_hello_args));
+               .bytes = EMBED_SIZEOF(Tls13MsgV.build_client_hello_args));
     Tls13MsgV.build_client_hello_args.out = g_hello;
-    Tls13MsgV.build_client_hello_args.cap = sizeof(g_hello);
+    Tls13MsgV.build_client_hello_args.cap = EMBED_SIZEOF(g_hello);
     Tls13MsgV.build_client_hello_args.random = RANDOM;
     Tls13MsgV.build_client_hello_args.share = SHARE;
-    Tls13MsgV.build_client_hello_args.share_len = sizeof(SHARE);
+    Tls13MsgV.build_client_hello_args.share_len = EMBED_SIZEOF(SHARE);
     Tls13MsgV.build_client_hello_args.group = TLS_GROUP_X25519;
     Tls13MsgV.build_client_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
     Tls13MsgV.build_client_hello_args.psk_identity = IDENTITY;
-    Tls13MsgV.build_client_hello_args.psk_identity_length = sizeof(IDENTITY);
+    Tls13MsgV.build_client_hello_args.psk_identity_length = EMBED_SIZEOF(IDENTITY);
     Tls13MsgV.build_client_hello_args.psk_obfuscated_age = 0x01020304u;
     Tls13MsgV.build_client_hello_args.psk_binder_length = BINDER_LENGTH;
     Tls13Msg.build_client_hello(tls13_msg_work);
@@ -135,7 +135,7 @@ void test_rfc8446_s4_2_11_the_lists_of_an_offer_agree(void)
     static embed_u8 body[2u + 14u + 2u + 2u * (1u + BINDER_LENGTH)] = {0u, 14u, 0u, 1u, 'a', 0u, 0u, 0u,  1u, 0u,
                                                                        1u, 'b', 0u, 0u, 0u,  2u, 0u, 66u, 32u};
     body[2u + 14u + 2u + 1u + BINDER_LENGTH] = BINDER_LENGTH;
-    TEST_ASSERT_TRUE(psk_parses(body, sizeof(body)));
+    TEST_ASSERT_TRUE(psk_parses(body, EMBED_SIZEOF(body)));
     // The parser gives the first of each list
     TEST_ASSERT_EQUAL_size_t(1u, g_parsed.psk_identity_length);
     TEST_ASSERT_EQUAL_UINT8('a', g_parsed.psk_identity[0]);
@@ -143,19 +143,19 @@ void test_rfc8446_s4_2_11_the_lists_of_an_offer_agree(void)
 
     // Two identities and one binder
     body[17] = 1u + BINDER_LENGTH;
-    TEST_ASSERT_FALSE(psk_parses(body, sizeof(body) - 1u - BINDER_LENGTH));
+    TEST_ASSERT_FALSE(psk_parses(body, EMBED_SIZEOF(body) - 1u - BINDER_LENGTH));
 
     // No identity and no binder
     static const embed_u8 EMPTY[4] = {0u};
-    TEST_ASSERT_FALSE(psk_parses(EMPTY, sizeof(EMPTY)));
+    TEST_ASSERT_FALSE(psk_parses(EMPTY, EMBED_SIZEOF(EMPTY)));
 
     // A binder shorter than the smallest hash
     static const embed_u8 SHORT[2u + 7u + 2u + 32u] = {0u, 7u, 0u, 1u, 'a', 0u, 0u, 0u, 0u, 0u, 32u, 31u};
-    TEST_ASSERT_FALSE(psk_parses(SHORT, sizeof(SHORT)));
+    TEST_ASSERT_FALSE(psk_parses(SHORT, EMBED_SIZEOF(SHORT)));
 
     // An identity whose age runs past the list of identities, into the binders
     static const embed_u8 PAST[2u + 7u + 2u + 33u] = {0u, 5u, 0u, 1u, 'a', 0u, 0u, 0u, 0u, 0u, 33u, 32u};
-    TEST_ASSERT_FALSE(psk_parses(PAST, sizeof(PAST)));
+    TEST_ASSERT_FALSE(psk_parses(PAST, EMBED_SIZEOF(PAST)));
 }
 
 // sec 4.2.11: the pre_shared_key extension is the last one. An extension after it makes the hello illegal.
@@ -180,12 +180,12 @@ void test_rfc8446_s4_2_9_the_key_exchange_modes(void)
         {{1u, 1u}, 2u, EMBED_TRUE}, {{2u, 0u, 1u}, 3u, EMBED_TRUE}, {{1u, 0u}, 2u, EMBED_FALSE},
         {{0u}, 1u, EMBED_FALSE},    {{0u}, 0u, EMBED_FALSE},        {{5u, 1u}, 2u, EMBED_FALSE},
     };
-    for (embed_word k = 0u; k < sizeof(MODES) / sizeof(MODES[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(MODES) / EMBED_SIZEOF(MODES[0]); k++)
     {
         embed_u8 *const at = g_hello + HELLO_EXTENSIONS_AT + 2u;
         uint16_put(at, 0x002Du);
         uint16_put(at + 2u, MODES[k].length);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + 4u, .src = MODES[k].body, .bytes = sizeof(MODES[k].body));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + 4u, .src = MODES[k].body, .bytes = EMBED_SIZEOF(MODES[k].body));
         TEST_ASSERT_TRUE(hello_parses(HELLO_EXTENSIONS_AT + 2u + 4u + MODES[k].length));
         TEST_ASSERT_EQUAL(MODES[k].offers, g_parsed.offers_psk_dhe_ke);
     }
@@ -221,7 +221,7 @@ void test_rfc8446_s4_6_1_a_ticket_reads_back_and_no_part_of_it_does(void)
 {
     embed_u8 message[64];
     Tls13NewSessionTicket ticket = {0};
-    const embed_word length = ticket_build(message, sizeof(message), 2u, 8u);
+    const embed_word length = ticket_build(message, EMBED_SIZEOF(message), 2u, 8u);
     TEST_ASSERT_EQUAL_size_t(4u + 4u + 4u + 1u + 2u + 2u + 8u + 2u, length);
     TEST_ASSERT_TRUE(ticket_parses(message, length, &ticket));
     TEST_ASSERT_EQUAL_UINT32(604800u, ticket.lifetime_seconds);
@@ -247,7 +247,7 @@ void test_rfc8446_s4_6_1_a_ticket_reads_back_and_no_part_of_it_does(void)
     TEST_ASSERT_FALSE(ticket_parses(message, length + 1u, &untouched));
 
     // sec 4.6.1: opaque ticket<1..2^16-1>
-    TEST_ASSERT_EQUAL_size_t(length, ticket_build(message, sizeof(message), 2u, 8u));
+    TEST_ASSERT_EQUAL_size_t(length, ticket_build(message, EMBED_SIZEOF(message), 2u, 8u));
     uint16_put(message + 15u, 0u);
     uint16_put(message + 17u, 6u);
     TEST_ASSERT_FALSE(ticket_parses(message, length, &untouched));
@@ -257,9 +257,9 @@ void test_rfc8446_s4_6_1_a_ticket_reads_back_and_no_part_of_it_does(void)
 void test_rfc8446_s4_6_1_the_builder_refuses_a_bad_length(void)
 {
     embed_u8 message[64];
-    TEST_ASSERT_EQUAL_size_t(0u, ticket_build(message, sizeof(message), 256u, 8u));
-    TEST_ASSERT_EQUAL_size_t(0u, ticket_build(message, sizeof(message), 2u, 0u));
-    TEST_ASSERT_EQUAL_size_t(0u, ticket_build(message, sizeof(message), 2u, 65536u));
+    TEST_ASSERT_EQUAL_size_t(0u, ticket_build(message, EMBED_SIZEOF(message), 256u, 8u));
+    TEST_ASSERT_EQUAL_size_t(0u, ticket_build(message, EMBED_SIZEOF(message), 2u, 0u));
+    TEST_ASSERT_EQUAL_size_t(0u, ticket_build(message, EMBED_SIZEOF(message), 2u, 65536u));
     for (embed_word cap = 0u; cap < 27u; cap++)
     {
         TEST_ASSERT_EQUAL_size_t(0u, ticket_build(message, cap, 2u, 8u));

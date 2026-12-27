@@ -71,7 +71,7 @@ static WalDev dev_over(RamDisk *d)
 }
 
 static embed_u8 g_disk[131072]; // 128 KiB: comfortably covers one pass's put/fill/delete traffic below
-static RamDisk g_ramdisk = {g_disk, sizeof(g_disk)};
+static RamDisk g_ramdisk = {g_disk, EMBED_SIZEOF(g_disk)};
 static WalDev g_dev;
 static WalStore g_wal;
 static protocore_dbm g_db;
@@ -90,8 +90,8 @@ static int g_del_idx = 0;
 static embed_bool del_next(void)
 {
     char k[16];
-    ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("s") - 1u), "s"},
+    ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(EMBED_SIZEOF(k)),
+                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("s") - 1u), "s"},
                                                    {MMGR_FK_DEC, 5u, 0u, EMBED_NULL},
                                                    MMGR_END},
                       .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(g_del_idx))}, .nvals = 1u));
@@ -126,7 +126,7 @@ void dbench_run(void)
         // Read path: index lookup + a pread of the value back out of the WAL data region. Does not
         // append. Thus it is free to run at a much larger N.
         DBENCH_OP("protocore_dbm_get (existing key)", 50000,
-                  sinkl = protocore_dbm_get(&g_db, "alpha", 5, getbuf, sizeof(getbuf)));
+                  sinkl = protocore_dbm_get(&g_db, "alpha", 5, getbuf, EMBED_SIZEOF(getbuf)));
 
         // Existence check: same probe as get, without the value read.
         DBENCH_OP("protocore_dbm_contains", 50000, sinkb = protocore_dbm_contains(&g_db, "alpha", 5));
@@ -136,8 +136,8 @@ void dbench_run(void)
         for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
         {
             char k[16];
-            ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("s") - 1u), "s"},
+            ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(EMBED_SIZEOF(k)),
+                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("s") - 1u), "s"},
                                                            {MMGR_FK_DEC, 5u, 0u, EMBED_NULL},
                                                            MMGR_END},
                               .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));

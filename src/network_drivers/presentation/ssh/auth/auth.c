@@ -86,7 +86,7 @@ struct SshAuthStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_AUTH_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SSH_AUTH_OFF_CTX + sizeof(struct SshAuthStorage) <= PROTOCORE_SSH_AUTH_BORROW,
+EMBED_STATIC_ASSERT(SSH_AUTH_OFF_CTX + EMBED_SIZEOF(struct SshAuthStorage) <= PROTOCORE_SSH_AUTH_BORROW,
                     "PROTOCORE_SSH_AUTH_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -134,8 +134,8 @@ static embed_bool auth_failure_over_threshold(embed_u8 i, mmgr_span out)
     static const char desc[] = "too many authentication failures";
     embed_word n = 0;
     // A packet buffer holds the message. A build that fails leaves the length 0, and no packet goes out for that.
-    (void)ssh_pkt_build_disconnect(SSH_DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE, desc, sizeof(desc) - 1, out.buf, &n,
-                                   out.cap);
+    (void)ssh_pkt_build_disconnect(SSH_DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE, desc, EMBED_SIZEOF(desc) - 1, out.buf,
+                                   &n, out.cap);
     SshNetworkV.ssh_slot = i;
     SshNetworkV.msg.payload = out.buf;
     SshNetworkV.msg.len = n;
@@ -151,7 +151,7 @@ static void auth_flush_state(embed_u8 i)
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
     SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].pending = EMBED_FALSE;
     mmgr_buf_zero(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user,
-                  sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user));
+                  EMBED_SIZEOF(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user));
 #endif
 }
 
@@ -161,7 +161,7 @@ static void auth_attempt_begin(embed_u8 i, const char *user)
 {
     auth_flush_state(i);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user, .src = user,
-               .cap = sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user));
+               .cap = EMBED_SIZEOF(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user));
     SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].known = EMBED_TRUE;
 }
 
@@ -233,7 +233,7 @@ void protocore_ssh_auth_reset(const embed_u8 *work)
     SSH_AUTH_CTX(protocore_ssh_auth_span())->started[i] = EMBED_FALSE;
     SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].known = EMBED_FALSE;
     mmgr_buf_zero(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user,
-                  sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user));
+                  EMBED_SIZEOF(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user));
 }
 
 void protocore_ssh_auth_user_of(const embed_u8 *work)
@@ -368,7 +368,7 @@ void protocore_ssh_auth_parse_request(const embed_u8 *work)
     const embed_u8 *payload = SshAuthV.msg.payload;
     const embed_word len = SshAuthV.msg.len;
     SshAuthReq *req = SshAuthV.req;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = req, .val = 0, .bytes = sizeof(*req));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = req, .val = 0, .bytes = EMBED_SIZEOF(*req));
     if (len < 1 || payload[0] != SSH_MSG_USERAUTH_REQUEST)
     {
         SshAuthV.i32 = -1;
@@ -376,12 +376,12 @@ void protocore_ssh_auth_parse_request(const embed_u8 *work)
     }
 
     embed_word off = 1;
-    if (!read_string(payload, len, &off, req->user, sizeof(req->user)))
+    if (!read_string(payload, len, &off, req->user, EMBED_SIZEOF(req->user)))
     {
         SshAuthV.i32 = -1;
         return;
     }
-    if (!read_string(payload, len, &off, req->service, sizeof(req->service)))
+    if (!read_string(payload, len, &off, req->service, EMBED_SIZEOF(req->service)))
     {
         SshAuthV.i32 = -1;
         return;
@@ -389,19 +389,19 @@ void protocore_ssh_auth_parse_request(const embed_u8 *work)
     // RFC 4252 sec 5: the service to start after auth must be one the server offers, and it sits
     // inside the signed blob. Thus a service the server never checks is one the signature does not bind.
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->service, .other = "ssh-connection",
-                    .cap = sizeof(req->service), .ci = EMBED_FALSE))
+                    .cap = EMBED_SIZEOF(req->service), .ci = EMBED_FALSE))
     {
         SshAuthV.i32 = -1;
         return;
     }
-    if (!read_string(payload, len, &off, req->method, sizeof(req->method)))
+    if (!read_string(payload, len, &off, req->method, EMBED_SIZEOF(req->method)))
     {
         SshAuthV.i32 = -1;
         return;
     }
 
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "password", .cap = sizeof(req->method),
-                   .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "password",
+                   .cap = EMBED_SIZEOF(req->method), .ci = EMBED_FALSE))
     {
         // boolean (FALSE = not a password change) || string password [|| string new-password]
         if (off >= len)
@@ -412,19 +412,19 @@ void protocore_ssh_auth_parse_request(const embed_u8 *work)
         req->is_pw_change = payload[off] != 0; // RFC 4252 sec 8: TRUE means old || new
         off++;
         // A change request carries the new password too; the handler routes it to the change callback.
-        if (!read_string(payload, len, &off, req->password, sizeof(req->password)) ||
-            (req->is_pw_change && !read_string(payload, len, &off, req->new_password, sizeof(req->new_password))))
+        if (!read_string(payload, len, &off, req->password, EMBED_SIZEOF(req->password)) ||
+            (req->is_pw_change && !read_string(payload, len, &off, req->new_password, EMBED_SIZEOF(req->new_password))))
         {
             // The caller drops a refused request. Thus the wipe of the two passwords is here.
-            mmgr_buf_zero(req->password, sizeof(req->password));
-            mmgr_buf_zero(req->new_password, sizeof(req->new_password));
+            mmgr_buf_zero(req->password, EMBED_SIZEOF(req->password));
+            mmgr_buf_zero(req->new_password, EMBED_SIZEOF(req->new_password));
             SshAuthV.i32 = -1;
             return;
         }
         req->is_password = EMBED_TRUE;
     }
     else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "publickey",
-                        .cap = sizeof(req->method), .ci = EMBED_FALSE))
+                        .cap = EMBED_SIZEOF(req->method), .ci = EMBED_FALSE))
     {
         // boolean has_signature || string algo || string pubkey-blob [|| string signature]
         if (off >= len)
@@ -433,7 +433,7 @@ void protocore_ssh_auth_parse_request(const embed_u8 *work)
             return;
         }
         req->has_signature = payload[off++] != 0;
-        if (!read_string(payload, len, &off, req->pk_algo, sizeof(req->pk_algo)))
+        if (!read_string(payload, len, &off, req->pk_algo, EMBED_SIZEOF(req->pk_algo)))
         {
             SshAuthV.i32 = -1;
             return;
@@ -476,7 +476,7 @@ void protocore_ssh_auth_parse_request(const embed_u8 *work)
     }
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
     else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "keyboard-interactive",
-                        .cap = sizeof(req->method), .ci = EMBED_FALSE))
+                        .cap = EMBED_SIZEOF(req->method), .ci = EMBED_FALSE))
     {
         // RFC 4256 §3.1: string(language tag, deprecated) || string(submethods). The server ignores both, because it
         // always drives a single "Password:" prompt.
@@ -508,7 +508,7 @@ void protocore_ssh_auth_build_failure(const embed_u8 *work)
 #else
     static const char methods[] = "publickey"; // password auth disabled for hardening
 #endif
-    embed_u32 ml = (embed_u32)(sizeof(methods) - 1);
+    embed_u32 ml = (embed_u32)(EMBED_SIZEOF(methods) - 1);
     if (cap < 1 + 4 + ml + 1)
     {
         SshAuthV.i32 = -1;
@@ -544,7 +544,8 @@ void protocore_ssh_auth_build_success(const embed_u8 *work)
 // signature for this key (RFC 4252 §7).
 static int build_pk_ok(const SshAuthReq *req, embed_u8 *out, embed_word *out_len, embed_word cap)
 {
-    embed_u32 al = (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req->pk_algo, .cap = sizeof(req->pk_algo));
+    embed_u32 al =
+        (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req->pk_algo, .cap = EMBED_SIZEOF(req->pk_algo));
     if (cap < (embed_word)1 + 4 + al + 4 + req->pk_blob_len)
     {
         return -1;
@@ -569,7 +570,7 @@ static int build_pk_ok(const SshAuthReq *req, embed_u8 *out, embed_word *out_len
 static int build_info_request(embed_u8 *out, embed_word *out_len, embed_word cap)
 {
     static const char prompt[] = "Password: ";
-    const embed_u32 pl = (embed_u32)(sizeof(prompt) - 1);
+    const embed_u32 pl = (embed_u32)(EMBED_SIZEOF(prompt) - 1);
     const embed_word need = 1 + 4 + 4 + 4 + 4 + 4 + pl + 1; // msg,name,instr,lang,num-prompts,prompt,echo
     if (cap < need)
     {
@@ -651,7 +652,7 @@ void protocore_ssh_auth_handle_request(const embed_u8 *work)
         }
         SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].pending = EMBED_TRUE;
         embed_word ul = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req.user,
-                                   .cap = sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user) - 1);
+                                   .cap = EMBED_SIZEOF(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user) - 1);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user, .src = req.user,
                    .bytes = ul);
         SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user[ul] = '\0';
@@ -680,14 +681,14 @@ void protocore_ssh_auth_handle_request(const embed_u8 *work)
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_open[i] = EMBED_TRUE;
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[i] = PROTOCORE_SSH_PW_CHANGE_BUSY;
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_cb(i, req.user, req.password, req.new_password);
-            mmgr_buf_zero(req.password, sizeof(req.password));
-            mmgr_buf_zero(req.new_password, sizeof(req.new_password));
+            mmgr_buf_zero(req.password, EMBED_SIZEOF(req.password));
+            mmgr_buf_zero(req.new_password, EMBED_SIZEOF(req.new_password));
             *out_len = 0; // the reply follows once the application reports
             SshAuthV.i32 = 0;
             return;
         }
-        mmgr_buf_zero(req.password, sizeof(req.password));
-        mmgr_buf_zero(req.new_password, sizeof(req.new_password));
+        mmgr_buf_zero(req.password, EMBED_SIZEOF(req.password));
+        mmgr_buf_zero(req.new_password, EMBED_SIZEOF(req.new_password));
         SshAuthV.out_args.out = out;
         SshAuthV.out_args.cap = cap;
         SshAuthV.partial = EMBED_FALSE;
@@ -707,8 +708,8 @@ void protocore_ssh_auth_handle_request(const embed_u8 *work)
 #endif
 
     // Wipe both passwords from the stack regardless of the outcome.
-    mmgr_buf_zero(req.password, sizeof(req.password));
-    mmgr_buf_zero(req.new_password, sizeof(req.new_password));
+    mmgr_buf_zero(req.password, EMBED_SIZEOF(req.password));
+    mmgr_buf_zero(req.new_password, EMBED_SIZEOF(req.new_password));
 
     if (ok)
     {
@@ -829,16 +830,16 @@ void protocore_ssh_auth_handle_info_response(const embed_u8 *work)
 
     char resp[SSH_AUTH_PASS_MAX];
     embed_bool ok = EMBED_FALSE;
-    if (nr == 1 && read_string(payload, len, &off, resp, sizeof(resp)))
+    if (nr == 1 && read_string(payload, len, &off, resp, EMBED_SIZEOF(resp)))
     {
         ok = SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_cb &&
              SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_cb(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user, resp);
     }
 
     // Wipe the response and the remembered user from memory regardless of outcome.
-    mmgr_buf_zero(resp, sizeof(resp));
+    mmgr_buf_zero(resp, EMBED_SIZEOF(resp));
     mmgr_buf_zero(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user,
-                  sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user));
+                  EMBED_SIZEOF(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user));
 
     if (ok)
     {
@@ -967,7 +968,7 @@ void protocore_ssh_auth_dispatch(embed_u8 *work) // NOSONAR(c:S995): the SshAuth
             static const char desc[] = "connection protocol message before authentication";
             embed_word dn = 0;
             // A build that fails leaves the length 0, and no packet goes out for that.
-            (void)ssh_pkt_build_disconnect(SSH_DISCONNECT_PROTOCOL_ERROR, desc, sizeof(desc) - 1, reply.buf, &dn,
+            (void)ssh_pkt_build_disconnect(SSH_DISCONNECT_PROTOCOL_ERROR, desc, EMBED_SIZEOF(desc) - 1, reply.buf, &dn,
                                            reply.cap);
             SshNetworkV.ssh_slot = i;
             SshNetworkV.msg.payload = reply.buf;

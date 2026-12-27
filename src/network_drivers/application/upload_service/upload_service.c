@@ -40,7 +40,7 @@ typedef struct
 // covers them before anything runs.
 #define UPLOAD_SERVICE_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    UPLOAD_SERVICE_OFF_CTX + sizeof(UploadCtx) <= PROTOCORE_UPLOAD_SERVICE_BORROW,
+    UPLOAD_SERVICE_OFF_CTX + EMBED_SIZEOF(UploadCtx) <= PROTOCORE_UPLOAD_SERVICE_BORROW,
     "PROTOCORE_UPLOAD_SERVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -49,7 +49,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    UPLOAD_SERVICE_OFF_CTX % _Alignof(UploadCtx) == 0,
+    UPLOAD_SERVICE_OFF_CTX % EMBED_ALIGNOF(UploadCtx) == 0,
     "UPLOAD_SERVICE_OFF_CTX is not a multiple of alignof(UploadCtx) - UPLOAD_SERVICE_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -91,7 +91,7 @@ static embed_bool upload_stream_begin(HttpReq *req) // NOSONAR(c:S995): the stre
     // accessor and not a parameter.
     embed_u8 *work = protocore_upload_service_span();
 
-    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "POST", .cap = sizeof("POST"),
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "POST", .cap = EMBED_SIZEOF("POST"),
                     .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
@@ -189,7 +189,7 @@ static void upload_handle(embed_u8 slot_id, HttpReq *req)
         return;
     }
     char msg[48];
-    EMBED_CALL(numer.build, NumerosCfg, .out = msg, .cap = sizeof(msg), .spec = UPLOAD_OK,
+    EMBED_CALL(numer.build, NumerosCfg, .out = msg, .cap = EMBED_SIZEOF(msg), .spec = UPLOAD_OK,
                .vals = (const mmgr_fval[]){MMGR_VU32((embed_u32)UPLOAD_SERVICE_CTX(work)->written)}, .nvals = 1);
     send_text(slot_id, 200, PROTOCORE_MIME_TEXT_PLAIN, msg);
 }

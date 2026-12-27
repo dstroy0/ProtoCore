@@ -93,22 +93,22 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
 
         AdsV.build_read_args.buf = buf;
-        AdsV.build_read_args.cap = sizeof(buf);
+        AdsV.build_read_args.cap = EMBED_SIZEOF(buf);
         AdsV.build_read_args.r = &r;
         AdsV.build_read_args.index_group = ADS_IGRP_PLC_RW_M;
         AdsV.build_read_args.index_offset = 0;
         AdsV.build_read_args.read_len = 4;
         DBENCH_OP("Ads.build_read", 100000, sink += (Ads.build_read(ads_work), AdsV.n));
         AdsV.build_write_args.buf = buf;
-        AdsV.build_write_args.cap = sizeof(buf);
+        AdsV.build_write_args.cap = EMBED_SIZEOF(buf);
         AdsV.build_write_args.r = &r;
         AdsV.build_write_args.index_group = ADS_IGRP_PLC_RW_M;
         AdsV.build_write_args.index_offset = 8;
         AdsV.build_write_args.data = val;
-        AdsV.build_write_args.len = sizeof(val);
+        AdsV.build_write_args.len = EMBED_SIZEOF(val);
         DBENCH_OP("Ads.build_write", 100000, sink += (Ads.build_write(ads_work), AdsV.n));
         AdsV.build_read_write_args.buf = buf;
-        AdsV.build_read_write_args.cap = sizeof(buf);
+        AdsV.build_read_write_args.cap = EMBED_SIZEOF(buf);
         AdsV.build_read_write_args.r = &r;
         AdsV.build_read_write_args.index_group = ADS_IGRP_SYM_HND_BY_NAME;
         AdsV.build_read_write_args.index_offset = 0;
@@ -119,13 +119,13 @@ void dbench_run(void)
 
         AdsAmsHeader h;
         AdsV.parse_ams_header_args.buf = read_resp;
-        AdsV.parse_ams_header_args.len = sizeof(read_resp);
+        AdsV.parse_ams_header_args.len = EMBED_SIZEOF(read_resp);
         AdsV.parse_ams_header_args.out = &h;
-        DBENCH_BULK("Ads.parse_ams_header", 100000, sizeof(read_resp),
+        DBENCH_BULK("Ads.parse_ams_header", 100000, EMBED_SIZEOF(read_resp),
                     sinkb = (Ads.parse_ams_header(ads_work), AdsV.ok));
 
         AdsV.parse_ams_header_args.buf = read_resp;
-        AdsV.parse_ams_header_args.len = sizeof(read_resp);
+        AdsV.parse_ams_header_args.len = EMBED_SIZEOF(read_resp);
         AdsV.parse_ams_header_args.out = &h;
         Ads.parse_ams_header(ads_work);
         (void)AdsV.ok; // refresh h.data for the parse below
@@ -136,10 +136,10 @@ void dbench_run(void)
         DBENCH_OP("Ads.parse_read", 100000, sinkb = (Ads.parse_read(ads_work), AdsV.ok));
 
         AdsV.parse_notification_args.data = notif_payload;
-        AdsV.parse_notification_args.data_len = sizeof(notif_payload);
+        AdsV.parse_notification_args.data_len = EMBED_SIZEOF(notif_payload);
         AdsV.parse_notification_args.on_sample = on_sample;
         AdsV.parse_notification_args.user = EMBED_NULL;
-        DBENCH_BULK("Ads.parse_notification", 50000, sizeof(notif_payload),
+        DBENCH_BULK("Ads.parse_notification", 50000, EMBED_SIZEOF(notif_payload),
                     sinkb = (Ads.parse_notification(ads_work), AdsV.ok));
 
         (void)sink;

@@ -46,7 +46,7 @@ typedef struct
 // covers them before anything runs.
 #define AUDIT_LOG_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    AUDIT_LOG_OFF_CTX + sizeof(AuditCtx) <= PROTOCORE_AUDIT_LOG_BORROW,
+    AUDIT_LOG_OFF_CTX + EMBED_SIZEOF(AuditCtx) <= PROTOCORE_AUDIT_LOG_BORROW,
     "PROTOCORE_AUDIT_LOG_BORROW is short of the module context - raise it in protocore_config.h, which\n"
     " sums it into its arena");
 
@@ -55,7 +55,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    AUDIT_LOG_OFF_CTX % _Alignof(AuditCtx) == 0,
+    AUDIT_LOG_OFF_CTX % EMBED_ALIGNOF(AuditCtx) == 0,
     "AUDIT_LOG_OFF_CTX is not a multiple of alignof(AuditCtx) - AUDIT_LOG_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -222,7 +222,7 @@ void protocore_audit_log_reset(embed_u8 *work)
     AUDIT_LOG_CTX(work)->count = 0;
     AUDIT_LOG_CTX(work)->seq = 0;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = AUDIT_LOG_CTX(work)->anchor, .val = 0,
-               .bytes = sizeof(AUDIT_LOG_CTX(work)->anchor)); // genesis
+               .bytes = EMBED_SIZEOF(AUDIT_LOG_CTX(work)->anchor)); // genesis
 }
 
 void protocore_audit_log_set_sink(embed_u8 *work)
@@ -443,7 +443,7 @@ void protocore_audit_log_format(const embed_u8 *work)
         return;
     }
     static const char mid[] = "\",\"hash\":\"";
-    embed_word mid_len = sizeof(mid) - 1;
+    embed_word mid_len = EMBED_SIZEOF(mid) - 1;
     if (pos + mid_len > cap)
     {
         AuditLogV.n = 0;

@@ -169,9 +169,9 @@ typedef struct
 // The caller's borrow, split: the context at its offset. One pointer arrives and every region is that pointer plus a
 // compile-time offset. Thus the assert below proves the span covers them before anything runs.
 #define TPM_OFF_CTX 0u
-EMBED_STATIC_ASSERT(TPM_OFF_CTX + sizeof(TpmCtx) <= PROTOCORE_TPM_BORROW,
+EMBED_STATIC_ASSERT(TPM_OFF_CTX + EMBED_SIZEOF(TpmCtx) <= PROTOCORE_TPM_BORROW,
                     "PROTOCORE_TPM_BORROW is short of the module context - raise it in feature_en_error.h");
-EMBED_STATIC_ASSERT(TPM_OFF_CTX % _Alignof(TpmCtx) == 0,
+EMBED_STATIC_ASSERT(TPM_OFF_CTX % EMBED_ALIGNOF(TpmCtx) == 0,
                     "TPM_OFF_CTX is not a multiple of alignof(TpmCtx) - TPM_CTX() would return a misaligned pointer");
 
 // The region, at its offset in the caller's borrow.
@@ -255,7 +255,7 @@ static embed_bool tpm_register_write(TpmCtx *tpm, embed_u8 reg, const embed_u8 *
 // Read TPM_STS, and keep its burstCount, at most one block.
 static embed_bool tpm_status(TpmCtx *tpm, embed_u32 *status)
 {
-    if (!tpm_register_read(tpm, TPM_REG_STS, tpm->register_bytes, (embed_u8)sizeof(tpm->register_bytes)))
+    if (!tpm_register_read(tpm, TPM_REG_STS, tpm->register_bytes, (embed_u8)EMBED_SIZEOF(tpm->register_bytes)))
     {
         return EMBED_FALSE;
     }
@@ -483,14 +483,14 @@ static void tpm_take(TpmCtx *tpm, embed_u8 *dst, embed_word len)
 
 static embed_u16 tpm_take_u16(TpmCtx *tpm)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = tpm->field, .val = 0, .bytes = sizeof(tpm->field));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tpm->field, .val = 0, .bytes = EMBED_SIZEOF(tpm->field));
     tpm_take(tpm, tpm->field, 2u);
     return (embed_u16)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = tpm->field, .width = MMGR_ENDIAN_16);
 }
 
 static embed_u32 tpm_take_u32(TpmCtx *tpm)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = tpm->field, .val = 0, .bytes = sizeof(tpm->field));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tpm->field, .val = 0, .bytes = EMBED_SIZEOF(tpm->field));
     tpm_take(tpm, tpm->field, 4u);
     return (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = tpm->field, .width = MMGR_ENDIAN_32);
 }
@@ -578,7 +578,7 @@ embed_bool protocore_tpm_begin(embed_u8 *work, const TpmLink *link)
         return EMBED_FALSE;
     }
     TpmCtx *const tpm = TPM_CTX(work);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = tpm, .val = 0, .bytes = sizeof(TpmCtx));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tpm, .val = 0, .bytes = EMBED_SIZEOF(TpmCtx));
     tpm->bus = link->bus;
     tpm->spi_host = link->spi_host;
     tpm->cs_pin = link->cs_pin;
@@ -614,7 +614,7 @@ embed_bool protocore_tpm_begin(embed_u8 *work, const TpmLink *link)
     {
         return EMBED_FALSE;
     }
-    if (!tpm_register_read(tpm, TPM_REG_DID_VID, tpm->register_bytes, (embed_u8)sizeof(tpm->register_bytes)))
+    if (!tpm_register_read(tpm, TPM_REG_DID_VID, tpm->register_bytes, (embed_u8)EMBED_SIZEOF(tpm->register_bytes)))
     {
         return EMBED_FALSE;
     }

@@ -81,7 +81,7 @@ void dbench_run(void)
 {
     static embed_u8 buf[256];
     // The read needs an instance, and this one is of the form of the standard.
-    const embed_word encoded_len = lwm2m_encode_instance(buf, sizeof(buf));
+    const embed_word encoded_len = lwm2m_encode_instance(buf, EMBED_SIZEOF(buf));
 
     // An integer value of 4 octets: 0x12345678, big-endian.
     static const embed_u8 int_val[4] = {0x12, 0x34, 0x56, 0x78};
@@ -92,14 +92,14 @@ void dbench_run(void)
         volatile embed_word sink = 0;
         volatile embed_i64 isink = 0;
 
-        DBENCH_OP("Lwm2mTlv instance", 50000, sink += lwm2m_encode_instance(buf, sizeof(buf)));
+        DBENCH_OP("Lwm2mTlv instance", 50000, sink += lwm2m_encode_instance(buf, EMBED_SIZEOF(buf)));
         DBENCH_BULK("Lwm2mTlv.next (each TLV)", 50000, encoded_len, sink += lwm2m_decode_all(buf, encoded_len));
         Lwm2mTlvV.val.opaque = int_val;
-        Lwm2mTlvV.val.len = sizeof(int_val);
+        Lwm2mTlvV.val.len = EMBED_SIZEOF(int_val);
         DBENCH_OP("Lwm2mTlv.value_integer", 200000,
                   (Lwm2mTlv.value_integer(protocore_lwm2m_tlv_span()), isink += Lwm2mTlvV.val.integer_value));
-        DBENCH_OP("Lwm2mTlv.write_integer", 200000, sink += lwm2m_write_one_int(buf, sizeof(buf)));
-        lwm2m_encode_instance(buf, sizeof(buf));
+        DBENCH_OP("Lwm2mTlv.write_integer", 200000, sink += lwm2m_write_one_int(buf, EMBED_SIZEOF(buf)));
+        lwm2m_encode_instance(buf, EMBED_SIZEOF(buf));
 
         (void)sink;
         (void)isink;

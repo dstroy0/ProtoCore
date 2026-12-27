@@ -17,7 +17,7 @@ Preferences (NVS).
 ```cpp
 char ssid[33];
 char psk[64];
-if (Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), psk, sizeof(psk)))
+if (Prov.load(protocore_provisioning_service_span(), ssid, EMBED_SIZEOF(ssid), psk, EMBED_SIZEOF(psk)))
 {
     // Credentials present: connect as a normal station.
     PhysicalV.wifi.ssid = ssid;
@@ -100,7 +100,7 @@ void setup()
 
     char ssid[33];
     char psk[64];
-    if (Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), psk, sizeof(psk)))
+    if (Prov.load(protocore_provisioning_service_span(), ssid, EMBED_SIZEOF(ssid), psk, EMBED_SIZEOF(psk)))
     {
         // Credentials present: connect as a normal station.
         PhysicalV.wifi.ssid = ssid;

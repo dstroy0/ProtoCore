@@ -70,20 +70,20 @@ static void ssh_on_data(embed_u8 slot_id, embed_u32 channel, const embed_u8 *dat
 static bool install_host_key()
 {
     embed_u8 seed[32];
-    if (protocore_nvs_get_blob(HOST_KEY_NS, HOST_KEY_ITEM, seed, sizeof(seed)) != sizeof(seed))
+    if (protocore_nvs_get_blob(HOST_KEY_NS, HOST_KEY_ITEM, seed, EMBED_SIZEOF(seed)) != EMBED_SIZEOF(seed))
     {
         RngV.fill_args.out = seed;
-        RngV.fill_args.len = sizeof(seed);
+        RngV.fill_args.len = EMBED_SIZEOF(seed);
         Rng.fill(protocore_rng_span());
-        if (!protocore_nvs_put_blob(HOST_KEY_NS, HOST_KEY_ITEM, seed, sizeof(seed)))
+        if (!protocore_nvs_put_blob(HOST_KEY_NS, HOST_KEY_ITEM, seed, EMBED_SIZEOF(seed)))
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .bytes = sizeof(seed), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .bytes = EMBED_SIZEOF(seed), .val = 0);
             return false;
         }
         Serial.println("Host key: drew a new ssh-ed25519 seed, and put it in NVS");
     }
     protocore_ssh_hostkey_ed25519_set(seed);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .bytes = sizeof(seed), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .bytes = EMBED_SIZEOF(seed), .val = 0);
     return protocore_ssh_hostkey_ed25519_available();
 }
 

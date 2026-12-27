@@ -24,7 +24,7 @@ void test_format_mounts_an_empty_volume()
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, d);
     protocore_mnt_stat st;
     char name[64];
-    TEST_ASSERT_FALSE(b->readdir(d, &st, name, sizeof(name)));
+    TEST_ASSERT_FALSE(b->readdir(d, &st, name, EMBED_SIZEOF(name)));
     b->close(d);
 }
 
@@ -47,7 +47,7 @@ void test_write_then_read_round_trips()
     h = b->open("/a.txt", PROTOCORE_MNT_READ);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, h);
     TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX),
-                          b->read(h, back, sizeof(back)));
+                          b->read(h, back, EMBED_SIZEOF(back)));
     b->close(h);
     TEST_ASSERT_EQUAL_STRING(body, back);
 }
@@ -59,7 +59,7 @@ void test_seek_reads_from_the_offset()
     int h = b->open("/s.txt", PROTOCORE_MNT_READ);
     TEST_ASSERT_TRUE(b->seek(h, 4));
     char back[8] = {0};
-    TEST_ASSERT_EQUAL_INT(6, b->read(h, back, sizeof(back)));
+    TEST_ASSERT_EQUAL_INT(6, b->read(h, back, EMBED_SIZEOF(back)));
     b->close(h);
     TEST_ASSERT_EQUAL_STRING("456789", back);
 }
@@ -77,7 +77,7 @@ void test_directory_lists_its_children_only()
     protocore_mnt_stat st;
     char name[64];
     int files = 0, dirs = 0;
-    while (b->readdir(d, &st, name, sizeof(name)))
+    while (b->readdir(d, &st, name, EMBED_SIZEOF(name)))
     {
 
         TEST_ASSERT_NOT_EQUAL(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (name), .other = ("."),
@@ -150,7 +150,7 @@ void test_a_full_volume_refuses_rather_than_pretending()
 
     const protocore_mnt_backend *b = lfsm();
     static embed_u8 chunk[512];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (embed_u8)('A'), .bytes = (sizeof(chunk)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (embed_u8)('A'), .bytes = (EMBED_SIZEOF(chunk)));
 
     int h = b->open("/big.bin", PROTOCORE_MNT_WRITE);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, h);
@@ -158,7 +158,7 @@ void test_a_full_volume_refuses_rather_than_pretending()
     int rc = 0;
     for (int i = 0; i < LFSM_BLOCK_COUNT * 2; i++)
     {
-        rc = b->write(h, chunk, sizeof(chunk));
+        rc = b->write(h, chunk, EMBED_SIZEOF(chunk));
         if (rc < 0)
         {
             break;
@@ -185,11 +185,11 @@ void test_fill_leaving_room_still_creates_but_cannot_write()
     int h = b->open("/hdr.bin", PROTOCORE_MNT_WRITE);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, h);
     static embed_u8 big[4096];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('B'), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('B'), .bytes = (EMBED_SIZEOF(big)));
     int total = 0, rc = 0;
     for (int i = 0; i < 8; i++)
     {
-        rc = b->write(h, big, sizeof(big));
+        rc = b->write(h, big, EMBED_SIZEOF(big));
         if (rc < 0)
         {
             break;
@@ -197,7 +197,7 @@ void test_fill_leaving_room_still_creates_but_cannot_write()
         total += rc;
     }
     b->close(h);
-    TEST_ASSERT_LESS_THAN_INT(8 * (int)sizeof(big), total);
+    TEST_ASSERT_LESS_THAN_INT(8 * (int)EMBED_SIZEOF(big), total);
 }
 
 void test_read_one_file_while_writing_another()
@@ -213,7 +213,7 @@ void test_read_one_file_while_writing_another()
     char buf[8];
     for (;;)
     {
-        int n = b->read(r, buf, sizeof(buf));
+        int n = b->read(r, buf, EMBED_SIZEOF(buf));
         if (n <= 0)
         {
             break;
@@ -252,7 +252,7 @@ void test_store_still_answers_after_a_full_fill()
     int h = b->open("/keep.txt", PROTOCORE_MNT_READ);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, h);
     char buf[8] = {0};
-    TEST_ASSERT_EQUAL_INT(4, b->read(h, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(4, b->read(h, buf, EMBED_SIZEOF(buf)));
     b->close(h);
 
     h = b->open("/keep.txt", PROTOCORE_MNT_APPEND);

@@ -39,7 +39,7 @@ void test_crc24q_residue_is_zero(void)
             payload[k] = (embed_u8)(k * 7u + 1u);
         }
         embed_u8 frame[RTCM3_MAX_FRAME];
-        embed_word n = protocore_rtcm3_frame_build(frame, sizeof(frame), payload, LENGTHS[i]);
+        embed_word n = protocore_rtcm3_frame_build(frame, EMBED_SIZEOF(frame), payload, LENGTHS[i]);
         TEST_ASSERT_EQUAL_UINT32((embed_u32)(RTCM3_HDR_LEN + LENGTHS[i] + RTCM3_CRC_LEN), (embed_u32)n);
         TEST_ASSERT_EQUAL_HEX32(0u, protocore_rtcm3_crc24q(frame, n));
     }
@@ -80,7 +80,8 @@ void test_frame_header_layout(void)
         embed_u8 payload[RTCM3_MAX_PAYLOAD];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (embed_u8)(0x5A), .bytes = (LENGTHS[i]));
         embed_u8 frame[RTCM3_MAX_FRAME];
-        embed_word n = protocore_rtcm3_frame_build(frame, sizeof(frame), LENGTHS[i] ? payload : EMBED_NULL, LENGTHS[i]);
+        embed_word n =
+            protocore_rtcm3_frame_build(frame, EMBED_SIZEOF(frame), LENGTHS[i] ? payload : EMBED_NULL, LENGTHS[i]);
         TEST_ASSERT_EQUAL_UINT32((embed_u32)(RTCM3_HDR_LEN + LENGTHS[i] + RTCM3_CRC_LEN), (embed_u32)n);
 
         TEST_ASSERT_EQUAL_HEX8(RTCM3_PREAMBLE, frame[0]);
@@ -93,8 +94,9 @@ void test_frame_header_layout(void)
     // 1023 is the widest a 10-bit length can name; one more does not fit the field.
     embed_u8 big[RTCM3_MAX_PAYLOAD + 1];
     embed_u8 out[RTCM3_MAX_FRAME + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0), .bytes = (sizeof(big)));
-    TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)protocore_rtcm3_frame_build(out, sizeof(out), big, RTCM3_MAX_PAYLOAD + 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(big)));
+    TEST_ASSERT_EQUAL_UINT32(
+        0, (embed_u32)protocore_rtcm3_frame_build(out, EMBED_SIZEOF(out), big, RTCM3_MAX_PAYLOAD + 1));
     // A buffer one octet short of the frame writes nothing.
     TEST_ASSERT_EQUAL_UINT32(
         0, (embed_u32)protocore_rtcm3_frame_build(out, RTCM3_HDR_LEN + 19 + RTCM3_CRC_LEN - 1, big, 19));
@@ -105,18 +107,18 @@ void test_frame_header_layout(void)
 void test_frame_parse_round_trip(void)
 {
     embed_u8 payload[19];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (embed_u8)(0), .bytes = (sizeof(payload)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(payload)));
     payload[0] = 0x3E; // 1005 = 0x3ED: the top twelve bits are 0011 1110 1101
     payload[1] = 0xD0;
 
     embed_u8 frame[RTCM3_MAX_FRAME];
-    embed_word n = protocore_rtcm3_frame_build(frame, sizeof(frame), payload, sizeof(payload));
+    embed_word n = protocore_rtcm3_frame_build(frame, EMBED_SIZEOF(frame), payload, EMBED_SIZEOF(payload));
     Rtcm3Frame f;
     TEST_ASSERT_EQUAL_UINT32((embed_u32)n, (embed_u32)protocore_rtcm3_frame_parse(frame, n, &f));
     TEST_ASSERT_TRUE(f.crc_ok);
     TEST_ASSERT_EQUAL_UINT16(1005, f.msg_type);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(payload), f.payload_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(payload, f.payload, sizeof(payload));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(payload), f.payload_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(payload, f.payload, EMBED_SIZEOF(payload));
     TEST_ASSERT_EQUAL_PTR(frame + RTCM3_HDR_LEN, f.payload);
 
     // Extra bytes after the frame belong to the next one and are not consumed.
@@ -132,7 +134,7 @@ void test_frame_parse_waits_for_the_whole_frame(void)
 {
     embed_u8 payload[19] = {0};
     embed_u8 frame[RTCM3_MAX_FRAME];
-    embed_word n = protocore_rtcm3_frame_build(frame, sizeof(frame), payload, sizeof(payload));
+    embed_word n = protocore_rtcm3_frame_build(frame, EMBED_SIZEOF(frame), payload, EMBED_SIZEOF(payload));
     Rtcm3Frame f;
     for (embed_word have = 0; have < n; have++)
     {
@@ -146,12 +148,12 @@ void test_frame_parse_waits_for_the_whole_frame(void)
 void test_frame_parse_reports_a_bad_crc(void)
 {
     embed_u8 payload[19];
-    for (unsigned i = 0; i < sizeof(payload); i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(payload); i++)
     {
         payload[i] = (embed_u8)i;
     }
     embed_u8 good[RTCM3_MAX_FRAME];
-    embed_word n = protocore_rtcm3_frame_build(good, sizeof(good), payload, sizeof(payload));
+    embed_word n = protocore_rtcm3_frame_build(good, EMBED_SIZEOF(good), payload, EMBED_SIZEOF(payload));
 
     for (embed_word byte = RTCM3_HDR_LEN; byte < n; byte++)
     {
@@ -168,10 +170,10 @@ void test_frame_parse_reports_a_bad_crc(void)
 void test_sync_finds_the_next_preamble(void)
 {
     static const embed_u8 NOISE[6] = {0x00, 0xFF, 0x12, 0xD3, 0x34, 0xD3};
-    TEST_ASSERT_EQUAL_UINT32(3, (embed_u32)protocore_rtcm3_sync(NOISE, sizeof(NOISE)));
+    TEST_ASSERT_EQUAL_UINT32(3, (embed_u32)protocore_rtcm3_sync(NOISE, EMBED_SIZEOF(NOISE)));
     TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)protocore_rtcm3_sync(NOISE + 3, 3));
     static const embed_u8 NONE[4] = {0x00, 0x01, 0x02, 0x03};
-    TEST_ASSERT_EQUAL_UINT32(4, (embed_u32)protocore_rtcm3_sync(NONE, sizeof(NONE)));
+    TEST_ASSERT_EQUAL_UINT32(4, (embed_u32)protocore_rtcm3_sync(NONE, EMBED_SIZEOF(NONE)));
     TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)protocore_rtcm3_sync(NONE, 0));
 }
 
@@ -181,9 +183,9 @@ void test_sync_finds_the_next_preamble(void)
 void test_bit_writer_is_msb_first(void)
 {
     embed_u8 buf[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(buf)));
     RtcmBitWriter w;
-    protocore_rtcm_bw_init(&w, buf, sizeof(buf));
+    protocore_rtcm_bw_init(&w, buf, EMBED_SIZEOF(buf));
     protocore_rtcm_bw_u(&w, 1005u, 12);
     TEST_ASSERT_EQUAL_HEX8(0x3E, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0xD0, buf[1]);
@@ -201,12 +203,12 @@ void test_bit_writer_is_msb_first(void)
     TEST_ASSERT_EQUAL_UINT64(0x0Au, protocore_rtcm_br_u(buf, &pos, 4));
 
     // A single bit, and the widest field the cursor takes.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
-    protocore_rtcm_bw_init(&w, buf, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(buf)));
+    protocore_rtcm_bw_init(&w, buf, EMBED_SIZEOF(buf));
     protocore_rtcm_bw_u(&w, 1u, 1);
     TEST_ASSERT_EQUAL_HEX8(0x80, buf[0]);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
-    protocore_rtcm_bw_init(&w, buf, sizeof(buf));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(buf)));
+    protocore_rtcm_bw_init(&w, buf, EMBED_SIZEOF(buf));
     protocore_rtcm_bw_u(&w, 0xFFFFFFFFFFFFFFFFull, 64);
     for (unsigned i = 0; i < 8; i++)
     {
@@ -217,8 +219,8 @@ void test_bit_writer_is_msb_first(void)
 
     // A write past the buffer clears ok and not running off the end.
     embed_u8 tiny[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (tiny), .val = (embed_u8)(0), .bytes = (sizeof(tiny)));
-    protocore_rtcm_bw_init(&w, tiny, sizeof(tiny));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (tiny), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(tiny)));
+    protocore_rtcm_bw_init(&w, tiny, EMBED_SIZEOF(tiny));
     protocore_rtcm_bw_u(&w, 0u, 8);
     TEST_ASSERT_TRUE(w.ok);
     protocore_rtcm_bw_u(&w, 1u, 1);
@@ -234,9 +236,9 @@ void test_bit_cursor_signed_fields(void)
     for (unsigned i = 0; i < 7; i++)
     {
         embed_u8 buf[16];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(buf)));
         RtcmBitWriter w;
-        protocore_rtcm_bw_init(&w, buf, sizeof(buf));
+        protocore_rtcm_bw_init(&w, buf, EMBED_SIZEOF(buf));
         protocore_rtcm_bw_s(&w, VALUES[i], WIDTHS[i]);
         TEST_ASSERT_TRUE(w.ok);
         embed_word pos = 0;
@@ -247,9 +249,9 @@ void test_bit_cursor_signed_fields(void)
     // -1 in a 38-bit field is 38 set bits: the first four octets are 0xFF and the next six bits are
     // set too, leaving the low two bits of octet 4 clear.
     embed_u8 buf[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(buf)));
     RtcmBitWriter w;
-    protocore_rtcm_bw_init(&w, buf, sizeof(buf));
+    protocore_rtcm_bw_init(&w, buf, EMBED_SIZEOF(buf));
     protocore_rtcm_bw_s(&w, -1, 38);
     TEST_ASSERT_EQUAL_HEX8(0xFF, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0xFF, buf[1]);
@@ -269,7 +271,7 @@ void test_message_1005_field_offsets(void)
     const embed_i64 z = 42ll;
 
     embed_u8 frame[RTCM3_MAX_FRAME];
-    embed_word n = protocore_rtcm3_build_1005(frame, sizeof(frame), station, x, y, z);
+    embed_word n = protocore_rtcm3_build_1005(frame, EMBED_SIZEOF(frame), station, x, y, z);
     TEST_ASSERT_EQUAL_UINT32((embed_u32)(RTCM3_HDR_LEN + 19 + RTCM3_CRC_LEN), (embed_u32)n);
 
     Rtcm3Frame f;
@@ -306,7 +308,7 @@ void test_message_1006_adds_the_antenna_height(void)
 {
     const embed_u16 height = 1500; // 0.15 m in 0.1 mm units
     embed_u8 frame[RTCM3_MAX_FRAME];
-    embed_word n = protocore_rtcm3_build_1006(frame, sizeof(frame), 7, 1ll, -1ll, 0ll, height);
+    embed_word n = protocore_rtcm3_build_1006(frame, EMBED_SIZEOF(frame), 7, 1ll, -1ll, 0ll, height);
     TEST_ASSERT_EQUAL_UINT32((embed_u32)(RTCM3_HDR_LEN + 21 + RTCM3_CRC_LEN), (embed_u32)n);
 
     Rtcm3Frame f;
@@ -337,7 +339,7 @@ void test_ecef_coordinates_span_the_38_bit_range(void)
     for (unsigned i = 0; i < 6; i++)
     {
         embed_u8 frame[RTCM3_MAX_FRAME];
-        embed_word n = protocore_rtcm3_build_1005(frame, sizeof(frame), 4095, CASES[i], -CASES[i] - 1, CASES[i]);
+        embed_word n = protocore_rtcm3_build_1005(frame, EMBED_SIZEOF(frame), 4095, CASES[i], -CASES[i] - 1, CASES[i]);
         TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)n);
         Rtcm3Frame f;
         TEST_ASSERT_EQUAL_UINT32((embed_u32)n, (embed_u32)protocore_rtcm3_frame_parse(frame, n, &f));
@@ -356,7 +358,7 @@ void test_ecef_coordinates_span_the_38_bit_range(void)
 void test_parse_1005_rejects_what_it_is_not(void)
 {
     embed_u8 frame[RTCM3_MAX_FRAME];
-    embed_word n = protocore_rtcm3_build_1005(frame, sizeof(frame), 1, 0, 0, 0);
+    embed_word n = protocore_rtcm3_build_1005(frame, EMBED_SIZEOF(frame), 1, 0, 0, 0);
     Rtcm3Frame f;
     TEST_ASSERT_EQUAL_UINT32((embed_u32)n, (embed_u32)protocore_rtcm3_frame_parse(frame, n, &f));
 

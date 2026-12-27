@@ -12,7 +12,7 @@ sketch owns the sockets, and runs the standard session.
 The instrument channel is on a **dynamic** port. Thus you first ask the portmapper (TCP 111):
 
 ```cpp
-embed_word n = protocore_vxi11_build_getport(req, sizeof(req), 1,
+embed_word n = protocore_vxi11_build_getport(req, EMBED_SIZEOF(req), 1,
                                    PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS, PROTOCORE_RPC_PROTO_TCP);
 // ...send, read the reply...
 embed_u32 core_port;
@@ -23,11 +23,11 @@ Then open a link, write a SCPI command, and read the reply - each call is XDR ov
 record mark:
 
 ```cpp
-protocore_vxi11_build_create_link(req, sizeof(req), 2, clientId, /*lock=*/false, 0, "inst0");   // -> lid
-protocore_vxi11_build_device_write(req, sizeof(req), 3, lid, 10000, 0, PROTOCORE_VXI11_FLAG_END,
+protocore_vxi11_build_create_link(req, EMBED_SIZEOF(req), 2, clientId, /*lock=*/false, 0, "inst0");   // -> lid
+protocore_vxi11_build_device_write(req, EMBED_SIZEOF(req), 3, lid, 10000, 0, PROTOCORE_VXI11_FLAG_END,
                              (const embed_u8 *)"*IDN?\n", 6);
-protocore_vxi11_build_device_read (req, sizeof(req), 4, lid, 1024, 10000, 0, 0, 0);             // -> data
-protocore_vxi11_build_destroy_link(req, sizeof(req), 5, lid);
+protocore_vxi11_build_device_read (req, EMBED_SIZEOF(req), 4, lid, 1024, 10000, 0, 0, 0);             // -> data
+protocore_vxi11_build_destroy_link(req, EMBED_SIZEOF(req), 5, lid);
 ```
 
 The ONC RPC frame code (`protocore_rpc_record_mark`, `protocore_rpc_parse_reply`) is for other code too. A

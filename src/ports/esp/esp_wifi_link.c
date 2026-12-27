@@ -120,7 +120,7 @@ static void link_rx_open(void)
     s_link.rx_window = EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_link_rx);
 }
 
-static size_t link_rx_claim(const embed_u8 **frame)
+static embed_size link_rx_claim(const embed_u8 **frame)
 {
     if (s_link.rx_window == 0u)
     {
@@ -145,7 +145,7 @@ static void link_rx_release(const embed_u8 *frame)
     EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_link_rx, .index = slot);
 }
 
-static embed_u8 *link_tx_claim(size_t len)
+static embed_u8 *link_tx_claim(embed_size len)
 {
     if (len > IDEMIP_DMA_BUF_STRIDE)
     {
@@ -157,7 +157,7 @@ static embed_u8 *link_tx_claim(size_t len)
     return s_link.tx_claimed;
 }
 
-static embed_bool link_tx_commit(size_t len)
+static embed_bool link_tx_commit(embed_size len)
 {
     if (s_link.tx_claimed == EMBED_NULL || link_load(&s_link.up) == 0u)
     {
@@ -169,7 +169,7 @@ static embed_bool link_tx_commit(size_t len)
 }
 
 // The buffers are in internal RAM, which the data cache of the part does not cover for the radio.
-static void link_cache(const void *p, size_t len)
+static void link_cache(const void *p, embed_size len)
 {
     (void)p;
     (void)len;
@@ -305,11 +305,11 @@ embed_bool protocore_esp_wifi_link_start(const char *ssid, const char *password)
     }
     // The ring is laid before the radio can give a frame. A fresh ring marks each loculus free.
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &s_link_rx, .buf = s_link_rx_order,
-                     .capacity = sizeof(s_link_rx_order), .segment_count = 1u);
+                     .capacity = EMBED_SIZEOF(s_link_rx_order), .segment_count = 1u);
     wifi_config_t config = {0};
     const embed_bool has_key = password != EMBED_NULL && password[0] != '\0';
-    if (!link_text(config.sta.ssid, sizeof config.sta.ssid, ssid) ||
-        (has_key && !link_text(config.sta.password, sizeof config.sta.password, password)))
+    if (!link_text(config.sta.ssid, EMBED_SIZEOF(config.sta.ssid), ssid) ||
+        (has_key && !link_text(config.sta.password, EMBED_SIZEOF(config.sta.password), password)))
     {
         return EMBED_FALSE;
     }

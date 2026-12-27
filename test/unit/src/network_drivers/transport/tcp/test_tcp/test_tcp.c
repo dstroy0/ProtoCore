@@ -144,13 +144,13 @@ void test_a_close_behind_waiting_data_sends_the_data_and_the_fin(void)
     host_peer_stall(conn, EMBED_TRUE);
     tcp_capture_reset();
     static const char text[] = "pc-close-behind-data";
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK,
-                          protocore_net_write(pcb, text, (embed_u16)(sizeof(text) - 1u), PROTOCORE_NET_WRITE_COPY));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(pcb, text, (embed_u16)(EMBED_SIZEOF(text) - 1u),
+                                                                PROTOCORE_NET_WRITE_COPY));
     protocore_net_close(pcb);
     (void)host_peer_window(conn);
     host_peer_stall(conn, EMBED_FALSE);
     host_peer_pump();
-    TEST_ASSERT_EQUAL_UINT(sizeof(text) - 1u, tcp_captured_len());
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(text) - 1u, tcp_captured_len());
     TEST_ASSERT_TRUE_MESSAGE(host_peer_fin_seen(conn), "the FIN behind the data did not go out");
 }
 
@@ -169,15 +169,15 @@ void test_a_close_before_the_fin_of_the_peer_ends_in_time_wait(void)
     host_peer_stall(conn, EMBED_TRUE);
     tcp_capture_reset();
     static const char text[] = "pc-close-first";
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK,
-                          protocore_net_write(pcb, text, (embed_u16)(sizeof(text) - 1u), PROTOCORE_NET_WRITE_COPY));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(pcb, text, (embed_u16)(EMBED_SIZEOF(text) - 1u),
+                                                                PROTOCORE_NET_WRITE_COPY));
     protocore_net_close(pcb);
     TEST_ASSERT_FALSE_MESSAGE(host_peer_fin_seen(conn), "the FIN went out before the data that it waits behind");
     host_peer_close(conn);
     (void)host_peer_window(conn);
     host_peer_stall(conn, EMBED_FALSE);
     host_peer_pump();
-    TEST_ASSERT_EQUAL_UINT(sizeof(text) - 1u, tcp_captured_len());
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(text) - 1u, tcp_captured_len());
     TEST_ASSERT_TRUE_MESSAGE(host_peer_fin_seen(conn), "the FIN behind the data did not go out");
     TEST_ASSERT_NOT_NULL_MESSAGE(protocore_net_tcp_find(local_port, remote_port),
                                  "the TCB left TIME-WAIT out: it went through LAST-ACK and closed");
@@ -468,14 +468,14 @@ void test_ack_consumed_reopens_the_window(void)
 {
     const int conn = arm_slot(0);
     embed_u8 payload[RX_BUF_SIZE / 2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (embed_u8)(0xAB), .bytes = (sizeof(payload)));
-    TEST_ASSERT_EQUAL_UINT(sizeof(payload), host_peer_send(conn, payload, sizeof(payload)));
-    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - sizeof(payload), host_peer_window(conn));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (embed_u8)(0xAB), .bytes = (EMBED_SIZEOF(payload)));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(payload), host_peer_send(conn, payload, EMBED_SIZEOF(payload)));
+    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - EMBED_SIZEOF(payload), host_peer_window(conn));
 
-    embed_u8 got[sizeof(payload)];
+    embed_u8 got[EMBED_SIZEOF(payload)];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = got;
-    ConnPoolV.io.cap = sizeof(got);
+    ConnPoolV.io.cap = EMBED_SIZEOF(got);
     Tcp.conn->read(g_conn);
 
     ConnPoolV.slot = 0;
@@ -496,13 +496,13 @@ void test_a_connection_over_ipv6_is_accepted_and_carries_text(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(peer6, conn_pool[0].pcb->remote_ip.bytes, 16);
 
     const embed_u8 payload[] = "over the sixth version";
-    TEST_ASSERT_EQUAL_UINT(sizeof(payload), host_peer_send(conn, payload, sizeof(payload)));
-    embed_u8 got[sizeof(payload)];
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(payload), host_peer_send(conn, payload, EMBED_SIZEOF(payload)));
+    embed_u8 got[EMBED_SIZEOF(payload)];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = got;
-    ConnPoolV.io.cap = sizeof(got);
+    ConnPoolV.io.cap = EMBED_SIZEOF(got);
     Tcp.conn->read(g_conn);
-    TEST_ASSERT_EQUAL_MEMORY(payload, got, sizeof(payload));
+    TEST_ASSERT_EQUAL_MEMORY(payload, got, EMBED_SIZEOF(payload));
 }
 
 // A connection in LAST-ACK that still retransmits its data must not disturb a connection on the next TCB. The first
@@ -540,14 +540,14 @@ void test_a_second_connection_runs_while_the_first_retransmits_in_last_ack(void)
         advance_to(round * 1500u);
         host_peer_pump();
         static const char request[] = "request";
-        TEST_ASSERT_EQUAL_UINT(sizeof(request) - 1u, host_peer_send(second, request, sizeof(request) - 1u));
+        TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(request) - 1u, host_peer_send(second, request, EMBED_SIZEOF(request) - 1u));
         embed_u8 got[16] = {0};
         ConnPoolV.slot = 0;
         ConnPoolV.io.buf = got;
-        ConnPoolV.io.cap = sizeof(got);
+        ConnPoolV.io.cap = EMBED_SIZEOF(got);
         Tcp.conn->read(g_conn);
-        TEST_ASSERT_EQUAL_UINT(sizeof(request) - 1u, ConnPoolV.n);
-        TEST_ASSERT_EQUAL_MEMORY(request, got, sizeof(request) - 1u);
+        TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(request) - 1u, ConnPoolV.n);
+        TEST_ASSERT_EQUAL_MEMORY(request, got, EMBED_SIZEOF(request) - 1u);
         ConnPoolV.slot = 0;
         Tcp.conn->ack_consumed(g_conn);
 

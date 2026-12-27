@@ -146,7 +146,7 @@ embed_u8 *protocore_rng_span(void);
  * @param len how many octets
  * @return EMBED_FALSE when the generator gave nothing.
  */
-embed_bool protocore_rng_octets(embed_u8 *out, size_t len);
+embed_bool protocore_rng_octets(embed_u8 *out, embed_size len);
 
 EMBED_END_DECLS
 

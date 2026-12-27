@@ -132,6 +132,6 @@ void test_each_message_carries_the_rfc_4361_client_identifier(void)
     expected[8] = 1u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = expected + 9u, .src = mac, .bytes = IDEMIP_MAC_LEN);
     embed_u8 sent[255];
-    TEST_ASSERT_EQUAL_UINT(sizeof(expected), host_peer_dhcp_client_id(sent, sizeof(sent)));
-    TEST_ASSERT_EQUAL_MEMORY(expected, sent, sizeof(expected));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(expected), host_peer_dhcp_client_id(sent, EMBED_SIZEOF(sent)));
+    TEST_ASSERT_EQUAL_MEMORY(expected, sent, EMBED_SIZEOF(expected));
 }

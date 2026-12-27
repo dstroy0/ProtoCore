@@ -97,9 +97,9 @@ typedef struct
 // One pointer arrives and every region is that pointer plus a compile-time offset. Thus the assert
 // below proves the span covers them before anything runs.
 #define QSRV_OFF_CTX 0u
-#define QSRV_OFF_POOL (QSRV_OFF_CTX + sizeof(QuicServerCtx))
-#define QSRV_OFF_RING (QSRV_OFF_POOL + (embed_word)PROTOCORE_QUIC_MAX_CONNS * sizeof(QuicSlot))
-EMBED_STATIC_ASSERT(QSRV_OFF_RING + (embed_word)PROTOCORE_QUIC_INGEST_RING * sizeof(QuicIngest) <=
+#define QSRV_OFF_POOL (QSRV_OFF_CTX + EMBED_SIZEOF(QuicServerCtx))
+#define QSRV_OFF_RING (QSRV_OFF_POOL + (embed_word)PROTOCORE_QUIC_MAX_CONNS * EMBED_SIZEOF(QuicSlot))
+EMBED_STATIC_ASSERT(QSRV_OFF_RING + (embed_word)PROTOCORE_QUIC_INGEST_RING * EMBED_SIZEOF(QuicIngest) <=
                         PROTOCORE_QUIC_SERVER_BORROW,
                     "PROTOCORE_QUIC_SERVER_BORROW is short of the server - raise it in protocore_config.h, which"
                     " sums it into its arena");
@@ -108,13 +108,13 @@ EMBED_STATIC_ASSERT(QSRV_OFF_RING + (embed_word)PROTOCORE_QUIC_INGEST_RING * siz
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(QSRV_OFF_CTX % _Alignof(QuicServerCtx) == 0,
+EMBED_STATIC_ASSERT(QSRV_OFF_CTX % EMBED_ALIGNOF(QuicServerCtx) == 0,
                     "QSRV_OFF_CTX is not a multiple of alignof(QuicServerCtx) - QSRV_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
-EMBED_STATIC_ASSERT(QSRV_OFF_POOL % _Alignof(QuicSlot) == 0,
+EMBED_STATIC_ASSERT(QSRV_OFF_POOL % EMBED_ALIGNOF(QuicSlot) == 0,
                     "QSRV_OFF_POOL is not a multiple of alignof(QuicSlot) - QSRV_POOL() would return a misaligned "
                     "pointer; pad the region ahead of it");
-EMBED_STATIC_ASSERT(QSRV_OFF_RING % _Alignof(QuicIngest) == 0,
+EMBED_STATIC_ASSERT(QSRV_OFF_RING % EMBED_ALIGNOF(QuicIngest) == 0,
                     "QSRV_OFF_RING is not a multiple of alignof(QuicIngest) - QSRV_RING() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -214,7 +214,7 @@ static embed_bool ring_push(embed_u8 *work, const embed_u8 *dg, embed_word len, 
     QuicIngest *e = &QSRV_RING(work)[head];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->data, .src = dg, .bytes = len);
     e->len = (embed_u16)len;
-    copy_str(e->ip, sizeof e->ip, ip);
+    copy_str(e->ip, EMBED_SIZEOF(e->ip), ip);
     e->port = port;
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &QSRV_CTX(work)->ring_head,
                .value = next); // publish after the record is fully written
@@ -261,7 +261,7 @@ static QuicSlot *alloc_slot(embed_u8 *work)
             embed_u8 *qc_ctx = s->qc;
             embed_u8 *qc_bytes = s->qcb;
             embed_u8 *h3_bytes = s->h3;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof *s);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = EMBED_SIZEOF(*s));
             s->qc = qc_ctx;
             s->qcb = qc_bytes;
             s->h3 = h3_bytes;
@@ -321,11 +321,11 @@ static QuicSlot *open_conn(embed_u8 *work, const QuicLongHeader *lh, const char 
     }
 
     QuicTlsConfig tc;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tc, .val = 0, .bytes = sizeof tc);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tc, .val = 0, .bytes = EMBED_SIZEOF(tc));
     tc.cert_der = QSRV_CTX(work)->cfg.cert_der;
     tc.cert_len = QSRV_CTX(work)->cfg.cert_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tc.ed25519_seed, .src = QSRV_CTX(work)->cfg.ed25519_seed,
-               .bytes = sizeof tc.ed25519_seed);
+               .bytes = EMBED_SIZEOF(tc.ed25519_seed));
     QuicTp.defaults(work, &tc.params);
     // The defaults of RFC 9000 sec 18.2 are all zero, and a zero stops each stream of the client. Thus the server
     // advertises room for the request, control and QPACK streams.
@@ -333,14 +333,14 @@ static QuicSlot *open_conn(embed_u8 *work, const QuicLongHeader *lh, const char 
     tc.params.initial_max_sd_bidi_remote = 262144;       // client-initiated request streams
     tc.params.initial_max_sd_uni = 262144;               // client control / QPACK encoder+decoder streams
     tc.params.max_idle_timeout = PROTOCORE_QUIC_IDLE_MS; // both ends reclaim the connection after this idle
-    QSRV_CTX(work)->cfg.rng(tc.ephemeral_priv, sizeof tc.ephemeral_priv);
-    QSRV_CTX(work)->cfg.rng(tc.random, sizeof tc.random);
+    QSRV_CTX(work)->cfg.rng(tc.ephemeral_priv, EMBED_SIZEOF(tc.ephemeral_priv));
+    QSRV_CTX(work)->cfg.rng(tc.random, EMBED_SIZEOF(tc.random));
 #if PROTOCORE_ENABLE_PQC_KEX
     tc.draw = protocore_rng_octets;
 #endif
 
     embed_u8 our_scid[PROTOCORE_QUIC_SCID_LEN];
-    QSRV_CTX(work)->cfg.rng(our_scid, sizeof our_scid);
+    QSRV_CTX(work)->cfg.rng(our_scid, EMBED_SIZEOF(our_scid));
 
     // The slot's spans, taken once from the cellblocks of the connections and reused by every connection
     // this slot carries. The context span is secure because the TLS handshake in it is key material.
@@ -370,7 +370,7 @@ static QuicSlot *open_conn(embed_u8 *work, const QuicLongHeader *lh, const char 
 
     QuicConnCallbacks cb;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &cb, .val = 0,
-               .bytes = sizeof cb); // H3Conn.init installs the real callbacks
+               .bytes = EMBED_SIZEOF(cb)); // H3Conn.init installs the real callbacks
     QuicConnV.bind.b = s->qcb;
     QuicConnV.cb = cb;
     QuicConnV.init_args.cfg = &tc;
@@ -389,7 +389,7 @@ static QuicSlot *open_conn(embed_u8 *work, const QuicLongHeader *lh, const char 
     H3ConnV.app_args.app = s;
     H3Conn.init(s->h3);
 
-    copy_str(s->peer_ip, sizeof s->peer_ip, ip);
+    copy_str(s->peer_ip, EMBED_SIZEOF(s->peer_ip), ip);
     s->peer_port = port;
     return s; // the poll that took this datagram sets last_ms
 }
@@ -475,7 +475,7 @@ static void flush_and_reap(embed_u8 *work, embed_u32 now_ms)
         for (;;)
         {
             QuicConnV.send_args.out = out;
-            QuicConnV.send_args.cap = sizeof out;
+            QuicConnV.send_args.cap = EMBED_SIZEOF(out);
             QuicConn.send(s->qc);
             if (QuicConnV.n == 0)
             {
@@ -500,7 +500,7 @@ static void udp_ingest_cb(const embed_u8 *data, embed_word len, const struct pro
     embed_u16 port = 0;
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.peer_args.ip_out = ip;
-    UdpListenerV.peer_args.ip_cap = sizeof ip;
+    UdpListenerV.peer_args.ip_cap = EMBED_SIZEOF(ip);
     UdpListenerV.peer_args.port_out = &port;
     UdpListener.peer_addr(protocore_udp_listener_span());
     if (!UdpListenerV.ok)

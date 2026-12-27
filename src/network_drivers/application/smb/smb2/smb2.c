@@ -117,7 +117,7 @@ embed_word protocore_smb2_build_negotiate(const embed_u8 *work, embed_u8 *buf, e
                                           const embed_u8 *client_guid, embed_u16 security_mode)
 {
     static const Smb2Dialect dialects[] = {SMB2_DIALECT_0202, SMB2_DIALECT_0210, SMB2_DIALECT_0300, SMB2_DIALECT_0302};
-    const embed_u16 ndialects = (embed_u16)(sizeof(dialects) / sizeof(dialects[0]));
+    const embed_u16 ndialects = (embed_u16)(EMBED_SIZEOF(dialects) / EMBED_SIZEOF(dialects[0]));
     const embed_word total =
         PROTOCORE_SMB2_HEADER_SIZE + 36 + (embed_word)ndialects * 2; // header + fixed body + dialects
     if (!buf || !client_guid || cap < total)
@@ -207,7 +207,7 @@ embed_word protocore_smb2_build_negotiate_311(const embed_u8 *work, embed_u8 *bu
 {
     static const Smb2Dialect dialects[] = {SMB2_DIALECT_0202, SMB2_DIALECT_0210, SMB2_DIALECT_0300, SMB2_DIALECT_0302,
                                            SMB2_DIALECT_0311};
-    const embed_u16 ndialects = (embed_u16)(sizeof(dialects) / sizeof(dialects[0]));
+    const embed_u16 ndialects = (embed_u16)(EMBED_SIZEOF(dialects) / EMBED_SIZEOF(dialects[0]));
     if (!buf || !client_guid || !salt || salt_len == 0 || salt_len > 0xFFFF ||
         cipher_count > PROTOCORE_SMB2_MAX_OFFER_CIPHERS || (cipher_count > 0 && !ciphers))
     {
@@ -316,7 +316,7 @@ embed_bool protocore_smb2_parse_negotiate_contexts(const embed_u8 *work, const e
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     Smb2Header h;
     embed_bool smb2_ok = Smb2.parse_header(work, msg, len, &h);
     if (!smb2_ok || h.command != SMB2_NEGOTIATE)
@@ -411,7 +411,7 @@ void protocore_smb2_preauth_init(const embed_u8 *work, SmbPreauth *p)
     if (p)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = p->hash, .val = 0,
-                   .bytes = sizeof(p->hash)); // the preauth hash starts as 64 zero bytes (MS-SMB2 §3.1.5.2)
+                   .bytes = EMBED_SIZEOF(p->hash)); // the preauth hash starts as 64 zero bytes (MS-SMB2 §3.1.5.2)
     }
 }
 
@@ -426,9 +426,10 @@ void protocore_smb2_preauth_update(const embed_u8 *work, embed_u8 *crypto_work, 
     }
     // hash = SHA-512(previous hash || message); chain the current value with the next handshake message.
     sha512.begin(crypto_work);
-    sha512.take(crypto_work, p->hash, sizeof(p->hash));
+    sha512.take(crypto_work, p->hash, EMBED_SIZEOF(p->hash));
     sha512.take(crypto_work, msg, len);
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = p->hash, .at = sha512.finish(crypto_work), .size = sizeof(p->hash));
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = p->hash, .at = sha512.finish(crypto_work),
+               .size = EMBED_SIZEOF(p->hash));
 }
 
 embed_word protocore_smb2_build_session_setup(const embed_u8 *work, embed_u8 *buf, embed_word cap, embed_u64 message_id,
@@ -950,8 +951,8 @@ embed_bool protocore_smb2_derive_signing_key(const embed_u8 *work, const embed_u
             return EMBED_FALSE;
         }
         static const char label[] = "SMBSigningKey"; // sizeof == 14 ("SMBSigningKey\0")
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = label, .bytes = sizeof(label));
-        n += sizeof(label);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = label, .bytes = EMBED_SIZEOF(label));
+        n += EMBED_SIZEOF(label);
         fixed[n++] = 0x00; // Label||0x00 separator
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = preauth,
                    .bytes = 64); // Context = the 64-byte preauth-integrity hash
@@ -961,11 +962,11 @@ embed_bool protocore_smb2_derive_signing_key(const embed_u8 *work, const embed_u
     {
         static const char label[] = "SMB2AESCMAC"; // sizeof == 12 ("SMB2AESCMAC\0")
         static const char context[] = "SmbSign";   // sizeof == 8  ("SmbSign\0")
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = label, .bytes = sizeof(label));
-        n += sizeof(label);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = label, .bytes = EMBED_SIZEOF(label));
+        n += EMBED_SIZEOF(label);
         fixed[n++] = 0x00; // separator
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = context, .bytes = sizeof(context));
-        n += sizeof(context);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = context, .bytes = EMBED_SIZEOF(context));
+        n += EMBED_SIZEOF(context);
     }
     // [L] = the derived-key length in bits (128), 32-bit big-endian.
     fixed[n++] = 0x00;
@@ -993,8 +994,8 @@ static embed_bool smb3_derive_cipher_key(const embed_u8 session_key[16], embed_u
         static const char c2s_label[] = "SMBC2SCipherKey"; // sizeof == 16 (15 chars + NUL)
         static const char s2c_label[] = "SMBS2CCipherKey";
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = c2s ? c2s_label : s2c_label,
-                   .bytes = sizeof(c2s_label));
-        n += sizeof(c2s_label);
+                   .bytes = EMBED_SIZEOF(c2s_label));
+        n += EMBED_SIZEOF(c2s_label);
         fixed[n++] = 0x00; // Label||0x00 separator
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = preauth,
                    .bytes = 64); // Context = the 64-byte preauth-integrity hash
@@ -1005,11 +1006,12 @@ static embed_bool smb3_derive_cipher_key(const embed_u8 session_key[16], embed_u
         static const char label[] = "SMB2AESCCM";  // sizeof == 11
         static const char ctx_in[] = "ServerIn ";  // sizeof == 10, with the space at the end (MS-SMB2 §3.1.4.2)
         static const char ctx_out[] = "ServerOut"; // sizeof == 10
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = label, .bytes = sizeof(label));
-        n += sizeof(label);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = label, .bytes = EMBED_SIZEOF(label));
+        n += EMBED_SIZEOF(label);
         fixed[n++] = 0x00;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = c2s ? ctx_in : ctx_out, .bytes = sizeof(ctx_in));
-        n += sizeof(ctx_in);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = c2s ? ctx_in : ctx_out,
+                   .bytes = EMBED_SIZEOF(ctx_in));
+        n += EMBED_SIZEOF(ctx_in);
     }
     const embed_u32 l_bits = (embed_u32)(key_len * 8); // [L] = key length in bits, 32-bit big-endian
     fixed[n++] = (embed_u8)((l_bits >> 24) & 0xff);

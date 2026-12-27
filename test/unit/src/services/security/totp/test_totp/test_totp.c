@@ -33,7 +33,7 @@ static const embed_u8 RFC_SECRET[20] = {0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37
 static embed_u32 hotp_of(embed_u64 counter, embed_u8 digit)
 {
     TotpV.k = RFC_SECRET;
-    TotpV.keylen = sizeof(RFC_SECRET);
+    TotpV.keylen = EMBED_SIZEOF(RFC_SECRET);
     TotpV.digit = digit;
     TotpV.step.counter = counter;
     Totp.hotp(totp_work);
@@ -43,7 +43,7 @@ static embed_u32 hotp_of(embed_u64 counter, embed_u8 digit)
 static embed_u32 totp_of(embed_u64 unix_time, embed_u64 t0, embed_u32 x, embed_u8 digit)
 {
     TotpV.k = RFC_SECRET;
-    TotpV.keylen = sizeof(RFC_SECRET);
+    TotpV.keylen = EMBED_SIZEOF(RFC_SECRET);
     TotpV.digit = digit;
     TotpV.step.unix_time = unix_time;
     TotpV.step.t0 = t0;
@@ -113,7 +113,7 @@ void test_rfc6238_totp_test_vectors(void)
         {59ull, 94287082u},         {1111111109ull, 7081804u},  {1111111111ull, 14050471u},
         {1234567890ull, 89005924u}, {2000000000ull, 69279037u}, {20000000000ull, 65353130u},
     };
-    for (unsigned i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         TEST_ASSERT_EQUAL_UINT32(CASES[i].totp, totp_of(CASES[i].seconds, 0, 30, 8));
     }
@@ -133,7 +133,7 @@ void test_rfc6238_time_step_matches_the_published_t(void)
         {1111111111ull, 0x0000000023523EDull},  {1234567890ull, 0x00000000273EF07ull},
         {2000000000ull, 0x0000000003F940AAull}, {20000000000ull, 0x0000000027BC86AAull},
     };
-    for (unsigned i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         TEST_ASSERT_EQUAL_UINT32(hotp_of(CASES[i].t, 8), totp_of(CASES[i].seconds, 0, 30, 8));
     }
@@ -174,7 +174,7 @@ void test_time_step_honors_x(void)
 static embed_bool verify_at(embed_u64 unix_time, embed_u32 otp, embed_i32 drift)
 {
     TotpV.k = RFC_SECRET;
-    TotpV.keylen = sizeof(RFC_SECRET);
+    TotpV.keylen = EMBED_SIZEOF(RFC_SECRET);
     TotpV.digit = 8;
     TotpV.step.unix_time = unix_time;
     TotpV.step.t0 = 0;
@@ -244,10 +244,10 @@ void test_rfc4648_base32_test_vectors(void)
         {"MZXW6YTB", "fooba", 5},
         {"MZXW6YTBOI======", "foobar", 6},
     };
-    for (unsigned i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         embed_u8 out[16] = {0};
-        TEST_ASSERT_EQUAL_INT32_MESSAGE(CASES[i].n, b32(CASES[i].b32, out, sizeof(out)), CASES[i].b32);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE(CASES[i].n, b32(CASES[i].b32, out, EMBED_SIZEOF(out)), CASES[i].b32);
         if (CASES[i].n > 0)
         {
             TEST_ASSERT_EQUAL_MEMORY_MESSAGE(CASES[i].plain, out, (embed_word)CASES[i].n, CASES[i].b32);
@@ -262,9 +262,9 @@ void test_base32_accepts_the_provisioning_spellings(void)
     embed_u8 upper[8] = {0};
     embed_u8 lower[8] = {0};
     embed_u8 spaced[8] = {0};
-    TEST_ASSERT_EQUAL_INT32(6, b32("MZXW6YTBOI======", upper, sizeof(upper)));
-    TEST_ASSERT_EQUAL_INT32(6, b32("mzxw6ytboi", lower, sizeof(lower)));
-    TEST_ASSERT_EQUAL_INT32(6, b32("MZXW-6YTB OI", spaced, sizeof(spaced)));
+    TEST_ASSERT_EQUAL_INT32(6, b32("MZXW6YTBOI======", upper, EMBED_SIZEOF(upper)));
+    TEST_ASSERT_EQUAL_INT32(6, b32("mzxw6ytboi", lower, EMBED_SIZEOF(lower)));
+    TEST_ASSERT_EQUAL_INT32(6, b32("MZXW-6YTB OI", spaced, EMBED_SIZEOF(spaced)));
     TEST_ASSERT_EQUAL_MEMORY(upper, lower, 6);
     TEST_ASSERT_EQUAL_MEMORY(upper, spaced, 6);
 }
@@ -274,12 +274,12 @@ void test_base32_accepts_the_provisioning_spellings(void)
 void test_base32_refuses_bad_input(void)
 {
     embed_u8 out[8] = {0};
-    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT!", out, sizeof(out)));  // '!' is not in the alphabet
-    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT1", out, sizeof(out)));  // '1' is not in base32
-    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTB0", out, sizeof(out))); // '0' likewise
-    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT~", out, sizeof(out)));  // '~' is past 'z'
-    TEST_ASSERT_EQUAL_INT32(-1, b32(EMBED_NULL, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTBOI======", EMBED_NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT!", out, EMBED_SIZEOF(out)));  // '!' is not in the alphabet
+    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT1", out, EMBED_SIZEOF(out)));  // '1' is not in base32
+    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTB0", out, EMBED_SIZEOF(out))); // '0' likewise
+    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YT~", out, EMBED_SIZEOF(out)));  // '~' is past 'z'
+    TEST_ASSERT_EQUAL_INT32(-1, b32(EMBED_NULL, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTBOI======", EMBED_NULL, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_INT32(-1, b32("MZXW6YTBOI======", out, 3)); // 6 bytes into 3
 }
 
@@ -288,24 +288,24 @@ void test_base32_refuses_bad_input(void)
 void test_long_key_is_hashed_to_the_block(void)
 {
     embed_u8 longk[65];
-    for (unsigned i = 0; i < sizeof(longk); i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(longk); i++)
     {
         longk[i] = (embed_u8)i;
     }
     TotpV.k = longk;
-    TotpV.keylen = sizeof(longk);
+    TotpV.keylen = EMBED_SIZEOF(longk);
     TotpV.digit = 6;
     TotpV.step.counter = 1;
     Totp.hotp(totp_work);
     embed_u32 from_long = TotpV.u32;
 
     embed_u8 exact[64];
-    for (unsigned i = 0; i < sizeof(exact); i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(exact); i++)
     {
         exact[i] = (embed_u8)i;
     }
     TotpV.k = exact;
-    TotpV.keylen = sizeof(exact);
+    TotpV.keylen = EMBED_SIZEOF(exact);
     TotpV.step.counter = 1;
     Totp.hotp(totp_work);
     // 65 bytes takes the hashed path, 64 the padded one. Thus the two OTPs must differ.
@@ -313,7 +313,7 @@ void test_long_key_is_hashed_to_the_block(void)
 
     // The same 65-byte key always produces the same OTP: the call holds no state between uses.
     TotpV.k = longk;
-    TotpV.keylen = sizeof(longk);
+    TotpV.keylen = EMBED_SIZEOF(longk);
     TotpV.step.counter = 1;
     Totp.hotp(totp_work);
     TEST_ASSERT_EQUAL_UINT32(from_long, TotpV.u32);

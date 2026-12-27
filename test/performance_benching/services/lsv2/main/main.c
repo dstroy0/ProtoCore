@@ -31,12 +31,12 @@ void dbench_run(void)
     // An S_RI run-info data reply carrying 3 payload bytes (test golden vector) for the parser.
     static const embed_u8 sri_frame[] = {0x00, 0x00, 0x00, 0x03, 'S', '_', 'R', 'I', 0xAA, 0xBB, 0xCC};
     static Lsv2Telegram err_t;
-    protocore_lsv2_parse(err_frame, sizeof(err_frame), &err_t, EMBED_NULL);
+    protocore_lsv2_parse(err_frame, EMBED_SIZEOF(err_frame), &err_t, EMBED_NULL);
 
     // A 256-byte payload for a bulk framing pass (e.g. a C_FL file-data block): exercises the
     // header write + memcpy throughput the framer is dominated by for real transfers.
     static embed_u8 big_payload[256];
-    for (embed_word i = 0; i < sizeof(big_payload); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(big_payload); i++)
     {
         big_payload[i] = (embed_u8)i;
     }
@@ -49,23 +49,23 @@ void dbench_run(void)
 
         // ── request builders (cheap: header write + a small copy) ──────────────────────────────
         DBENCH_OP("protocore_lsv2_build_run_info", 200000,
-                  sink += protocore_lsv2_build_run_info(buf, sizeof(buf), LSV2_RI_PGM_STATE));
+                  sink += protocore_lsv2_build_run_info(buf, EMBED_SIZEOF(buf), LSV2_RI_PGM_STATE));
         DBENCH_OP("protocore_lsv2_build_login", 100000,
-                  sink += protocore_lsv2_build_login(buf, sizeof(buf), PROTOCORE_LSV2_LOGIN_INSPECT, EMBED_NULL));
+                  sink += protocore_lsv2_build_login(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_LOGIN_INSPECT, EMBED_NULL));
         DBENCH_OP("protocore_lsv2_build_filename", 100000,
-                  sink += protocore_lsv2_build_filename(buf, sizeof(buf), PROTOCORE_LSV2_CMD_FILE_LOAD, "PGM.H"));
+                  sink += protocore_lsv2_build_filename(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_CMD_FILE_LOAD, "PGM.H"));
 
         // ── framer throughput over a 256-byte payload block ────────────────────────────────────
-        DBENCH_BULK("protocore_lsv2_build 256B", 100000, sizeof(big_payload),
-                    sink += protocore_lsv2_build(buf, sizeof(buf), PROTOCORE_LSV2_CMD_FILE_SEND, big_payload,
-                                                 sizeof(big_payload)));
+        DBENCH_BULK("protocore_lsv2_build 256B", 100000, EMBED_SIZEOF(big_payload),
+                    sink += protocore_lsv2_build(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_CMD_FILE_SEND, big_payload,
+                                                 EMBED_SIZEOF(big_payload)));
 
         // ── parse + response readers ───────────────────────────────────────────────────────────
         {
             Lsv2Telegram t;
             embed_word consumed = 0;
             DBENCH_OP("protocore_lsv2_parse S_RI", 200000,
-                      sink += protocore_lsv2_parse(sri_frame, sizeof(sri_frame), &t, &consumed) ? consumed : 0);
+                      sink += protocore_lsv2_parse(sri_frame, EMBED_SIZEOF(sri_frame), &t, &consumed) ? consumed : 0);
         }
         {
             embed_u8 ec = 0, code = 0;

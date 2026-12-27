@@ -73,7 +73,7 @@ static const OpcUaHostVariable VARIABLES[] = {
     {20u, "BoolValue"},   {21u, "Int32Value"}, {22u, "UInt32Value"}, {23u, "Int64Value"},
     {24u, "UInt64Value"}, {25u, "FloatValue"}, {26u, "DoubleValue"}, {27u, "StringValue"},
 };
-#define OPCUA_HOST_VARIABLES (sizeof(VARIABLES) / sizeof(VARIABLES[0]))
+#define OPCUA_HOST_VARIABLES (EMBED_SIZEOF(VARIABLES) / EMBED_SIZEOF(VARIABLES[0]))
 
 // The type of each typed variable, by id - OPCUA_HOST_TYPED_FIRST.
 static const OpcUaVariantType TYPED[OPCUA_HOST_TYPED_COUNT] = {OPCUA_VAR_BOOL,   OPCUA_VAR_INT32,  OPCUA_VAR_UINT32,

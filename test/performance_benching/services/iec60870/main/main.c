@@ -36,11 +36,11 @@ void dbench_run(void)
 
     // Pre-build the two frames we will parse in the loop. Thus parse timing is not polluted by build.
     static embed_u8 i_frame[32];
-    embed_word i_len = protocore_iec104_build_i(i_frame, sizeof(i_frame), 100, 50, asdu, sizeof(asdu));
+    embed_word i_len = protocore_iec104_build_i(i_frame, EMBED_SIZEOF(i_frame), 100, 50, asdu, EMBED_SIZEOF(asdu));
 
     static embed_u8 var_frame[32];
-    embed_word var_len = protocore_iec101_build_variable(var_frame, sizeof(var_frame), IEC_FC_USER_DATA_CONFIRM, 0x01,
-                                                         asdu, sizeof(asdu));
+    embed_word var_len = protocore_iec101_build_variable(var_frame, EMBED_SIZEOF(var_frame), IEC_FC_USER_DATA_CONFIRM,
+                                                         0x01, asdu, EMBED_SIZEOF(asdu));
 
     // A 3-octet IOA (little-endian 0x123456) for the read benchmark.
     static const embed_u8 ioa_bytes[3] = {0x56, 0x34, 0x12};
@@ -67,7 +67,7 @@ void dbench_run(void)
 
         // -104 APCI encode/decode (I-format).
         DBENCH_OP("protocore_iec104_build_i", 100000,
-                  sink += protocore_iec104_build_i(out, sizeof(out), 100, 50, asdu, sizeof(asdu)));
+                  sink += protocore_iec104_build_i(out, EMBED_SIZEOF(out), 100, 50, asdu, EMBED_SIZEOF(asdu)));
         {
             Iec104Apci a;
             embed_word c;
@@ -76,12 +76,12 @@ void dbench_run(void)
 
         // Shared ASDU header encode.
         DBENCH_OP("protocore_iec_asdu_build_header", 200000,
-                  sink += protocore_iec_asdu_build_header(out, sizeof(out), &hdr));
+                  sink += protocore_iec_asdu_build_header(out, EMBED_SIZEOF(out), &hdr));
 
         // -101 FT1.2 variable frame build + parse (both walk the body for the sum checksum).
         DBENCH_BULK("protocore_iec101_build_variable", 50000, var_len,
-                    sink += protocore_iec101_build_variable(out, sizeof(out), IEC_FC_USER_DATA_CONFIRM, 0x01, asdu,
-                                                            (embed_u8)sizeof(asdu)));
+                    sink += protocore_iec101_build_variable(out, EMBED_SIZEOF(out), IEC_FC_USER_DATA_CONFIRM, 0x01,
+                                                            asdu, (embed_u8)EMBED_SIZEOF(asdu)));
         {
             Iec101Frame f;
             embed_word c;

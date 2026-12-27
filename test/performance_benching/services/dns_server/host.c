@@ -39,7 +39,7 @@ int main(void)
     // "test.lan" A IN: 12-byte header + question (04 test 03 lan 00 + qtype/qclass).
     const embed_u8 query[] = {0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04,
                               't',  'e',  's',  't',  0x03, 'l',  'a',  'n',  0x00, 0x00, 0x01, 0x00, 0x01};
-    const embed_word qlen = sizeof(query);
+    const embed_word qlen = EMBED_SIZEOF(query);
     embed_u8 out[192]; // >= PROTOCORE_DNS_NAME_MAX (128) + one A answer
 
     hbench_header();
@@ -48,7 +48,7 @@ int main(void)
     {
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(5000000, sink += DnsServer.build_response(query, qlen, 60, resolve_hit, out, sizeof(out)), ns);
+        HBENCH_NS(5000000, sink += DnsServer.build_response(query, qlen, 60, resolve_hit, out, EMBED_SIZEOF(out)), ns);
         hbench_row("dns", "build_response (A hit)", ns, (double)qlen);
         (void)sink;
     }
@@ -56,7 +56,7 @@ int main(void)
     {
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(5000000, sink += DnsServer.build_response(query, qlen, 60, resolve_miss, out, sizeof(out)), ns);
+        HBENCH_NS(5000000, sink += DnsServer.build_response(query, qlen, 60, resolve_miss, out, EMBED_SIZEOF(out)), ns);
         hbench_row("dns", "build_response (NXDOMAIN)", ns, (double)qlen);
         (void)sink;
     }

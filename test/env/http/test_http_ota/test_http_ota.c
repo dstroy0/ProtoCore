@@ -24,7 +24,7 @@ static embed_bool begin_cb(HttpReq *req)
 static void data_cb(HttpReq *req, const embed_u8 *d, embed_word n)
 {
     (void)req;
-    if (g_total + n <= sizeof(g_capture))
+    if (g_total + n <= EMBED_SIZEOF(g_capture))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_capture + g_total), .src = (d), .bytes = (n));
     }
@@ -59,15 +59,16 @@ void test_large_body_streams_to_completion()
 
     const embed_word N = 4096;
     char hdr[128];
-    ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                      (embed_u16)(sizeof("POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u),
-                                      "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: "},
-                                     MMGR_U64,
-                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
-                                     MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VU64((embed_u64)((unsigned)N))}, .nvals = 1u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(EMBED_SIZEOF(hdr)),
+                     .spec =
+                         (const mmgr_field[]){
+                             {MMGR_FK_LIT, 0u,
+                              (embed_u16)(EMBED_SIZEOF("POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u),
+                              "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: "},
+                             MMGR_U64,
+                             {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
+                             MMGR_END},
+                     .vals = (const mmgr_fval[]){MMGR_VU64((embed_u64)((unsigned)N))}, .nvals = 1u));
     feed(&r, hdr);
     for (embed_word i = 0; i < N; i++)
     {
@@ -93,15 +94,16 @@ void test_partial_tail_chunk_is_flushed()
 
     const embed_word N = 300;
     char hdr[128];
-    ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                      (embed_u16)(sizeof("POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u),
-                                      "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: "},
-                                     MMGR_U64,
-                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
-                                     MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VU64((embed_u64)((unsigned)N))}, .nvals = 1u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(EMBED_SIZEOF(hdr)),
+                     .spec =
+                         (const mmgr_field[]){
+                             {MMGR_FK_LIT, 0u,
+                              (embed_u16)(EMBED_SIZEOF("POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u),
+                              "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: "},
+                             MMGR_U64,
+                             {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
+                             MMGR_END},
+                     .vals = (const mmgr_fval[]){MMGR_VU64((embed_u64)((unsigned)N))}, .nvals = 1u));
     feed(&r, hdr);
     for (embed_word i = 0; i < N; i++)
     {
@@ -122,15 +124,16 @@ void test_stream_begin_without_data_sink_tolerates_null()
 
     const embed_word N = 300;
     char hdr[128];
-    ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                      (embed_u16)(sizeof("POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u),
-                                      "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: "},
-                                     MMGR_U64,
-                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
-                                     MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VU64((embed_u64)((unsigned)N))}, .nvals = 1u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(EMBED_SIZEOF(hdr)),
+                     .spec =
+                         (const mmgr_field[]){
+                             {MMGR_FK_LIT, 0u,
+                              (embed_u16)(EMBED_SIZEOF("POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u),
+                              "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: "},
+                             MMGR_U64,
+                             {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
+                             MMGR_END},
+                     .vals = (const mmgr_fval[]){MMGR_VU64((embed_u64)((unsigned)N))}, .nvals = 1u));
     feed(&r, hdr);
     for (embed_word i = 0; i < N; i++)
     {
@@ -166,8 +169,9 @@ void test_xff_bracketed_ipv6_overflow()
 {
     char req[128];
     int off = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET / HTTP/1.1\r\nX-Forwarded-For: [") - 1u),
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                      (embed_u16)(EMBED_SIZEOF("GET / HTTP/1.1\r\nX-Forwarded-For: [") - 1u),
                                       "GET / HTTP/1.1\r\nX-Forwarded-For: ["},
                                      MMGR_END},
         .vals = EMBED_NULL, .nvals = 0u));
@@ -176,8 +180,9 @@ void test_xff_bracketed_ipv6_overflow()
         req[off++] = 'f';
     }
     off += ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req + off), .cap = (embed_word)(sizeof(req) - (embed_word)off),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END},
+        numer.build, NumerosCfg, .out = (char *)(req + off), .cap = (embed_word)(EMBED_SIZEOF(req) - (embed_word)off),
+        .spec =
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END},
         .vals = EMBED_NULL, .nvals = 0u));
     req[off] = '\0';
 
@@ -188,7 +193,7 @@ void test_xff_bracketed_ipv6_overflow()
 
     char ip[PROTOCORE_IP_STR_MAX];
     embed_bool http_parser_ok =
-        HttpParser.forwarded_client(protocore_http_parser_span(), &r, ip, sizeof(ip), EMBED_NULL);
+        HttpParser.forwarded_client(protocore_http_parser_span(), &r, ip, EMBED_SIZEOF(ip), EMBED_NULL);
     TEST_ASSERT_FALSE(http_parser_ok);
 
     HttpReq r2 = {0};
@@ -196,7 +201,7 @@ void test_xff_bracketed_ipv6_overflow()
     HttpParser.reset(protocore_http_parser_span(), &r2);
     feed(&r2, "GET / HTTP/1.1\r\nX-Forwarded-For: [2001:db8::1]\r\n\r\n");
     embed_bool http_parser_ok2 =
-        HttpParser.forwarded_client(protocore_http_parser_span(), &r2, ip, sizeof(ip), EMBED_NULL);
+        HttpParser.forwarded_client(protocore_http_parser_span(), &r2, ip, EMBED_SIZEOF(ip), EMBED_NULL);
     TEST_ASSERT_TRUE(http_parser_ok2);
     TEST_ASSERT_EQUAL_STRING("2001:db8::1", ip);
 }

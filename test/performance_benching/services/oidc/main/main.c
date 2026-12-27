@@ -78,12 +78,13 @@ void dbench_run(void)
         DBENCH_BANNER("oidc");
         protocore_console_put(
             PROTOCORE_CONSOLE_OUT,
-            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("DB key_resolved=") - 1u), "DB key_resolved="},
-                                 MMGR_I64,
-                                 {MMGR_FK_LIT, 0u,
-                                  (embed_u16)(sizeof(" (0 would mean the verify blocks measure the fail path)\n") - 1u),
-                                  " (0 would mean the verify blocks measure the fail path)\n"},
-                                 MMGR_END},
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("DB key_resolved=") - 1u), "DB key_resolved="},
+                MMGR_I64,
+                {MMGR_FK_LIT, 0u,
+                 (embed_u16)(EMBED_SIZEOF(" (0 would mean the verify blocks measure the fail path)\n") - 1u),
+                 " (0 would mean the verify blocks measure the fail path)\n"},
+                MMGR_END},
             (const mmgr_fval[]){MMGR_VI64((embed_i64)((int)key_ok))}, 1u);
 
         volatile int sink = 0;

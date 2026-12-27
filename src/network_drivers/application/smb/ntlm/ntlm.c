@@ -38,7 +38,7 @@ typedef struct
 static NtlmCell *ntlm_cell(void)
 {
     // Explicit cast gives the cell its type. The pool aligns each cell for every type.
-    return (NtlmCell *)protocore_secure_guard()->temporary_buf_alloc(sizeof(NtlmCell), protocore_secure_owner());
+    return (NtlmCell *)protocore_secure_guard()->temporary_buf_alloc(EMBED_SIZEOF(NtlmCell), protocore_secure_owner());
 }
 
 // Put the UTF-16LE form of @p text into the cell at @p at, and step past it. EMBED_FALSE when the text is not UTF-8 or
@@ -47,7 +47,7 @@ static embed_bool ntlm_text(const embed_u8 *work, NtlmCell *cell, embed_word *at
 {
     Utf8V.utf16_args.text = text;
     Utf8V.utf16_args.out = cell->text + *at;
-    Utf8V.utf16_args.cap = sizeof(cell->text) - *at;
+    Utf8V.utf16_args.cap = EMBED_SIZEOF(cell->text) - *at;
     Utf8V.utf16_args.upper = upper;
     Utf8.to_utf16le(work);
     *at += Utf8V.n;

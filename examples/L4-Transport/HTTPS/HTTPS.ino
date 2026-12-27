@@ -55,7 +55,7 @@ void handle_status(embed_u8 slot_id, HttpReq *req)
 {
     (void)req;
     char body[96];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"tls\":true,\"uptime_ms\":") - 1u), "{\"tls\":true,\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(millis())), MMGR_VU64((embed_u64)(ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"tls\":true,\"uptime_ms\":") - 1u), "{\"tls\":true,\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(millis())), MMGR_VU64((embed_u64)(ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(EMBED_SIZEOF(body)), .spec = spec, .vals = values, .nvals = 2u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 
@@ -80,7 +80,7 @@ void setup()
 
     // Give the key pair to the TLS engine, and listen on 443.
     embed_i32 result =
-        begin_tls(443, SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED), EMBED_NULL);
+        begin_tls(443, SERVER_PUBLIC_KEY, EMBED_SIZEOF(SERVER_PUBLIC_KEY), SERVER_SEED, EMBED_SIZEOF(SERVER_SEED), EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin_tls() failed (error %d) - check the key and the seed\n", result);

@@ -341,10 +341,10 @@ def scan_std_headers(argv):
 # Ban #26: embed_word is the type of each offset and each length. The type size_t is as wide as a pointer. Thus one
 # source gives different code on a 64-bit host and on a 32-bit board.
 _SIZE_TYPE = re.compile(
-    r"\b(?:size_t|ssize_t|ptrdiff_t|u?int(?:8|16|32|64|ptr|max)_t|NULL|offsetof|U?INT(?:8|16|32|64)_(?:MAX|MIN|C)|SIZE_MAX)\b"
+    r"\b(?:size_t|ssize_t|ptrdiff_t|u?int(?:8|16|32|64|ptr|max)_t|NULL|offsetof|U?INT(?:8|16|32|64)_(?:MAX|MIN|C)|SIZE_MAX|sizeof|alignof|_Alignof)\b"
     r"|\bstd::"
 )
-_SIZE_MSG = "a name of the C library; use embed_word for a length, and the names of embedded_types"
+_SIZE_MSG = "a banned name; use embed_word for a length, EMBED_SIZEOF, and the names of embedded_types"
 SIZE_COUNTS = pathlib.Path(__file__).with_name("size_baseline.json")
 # The files of these directories come from a generator or from a dependency.
 _NOT_OURS = ("src/src/", "src/ports/arduino/", "deps/")

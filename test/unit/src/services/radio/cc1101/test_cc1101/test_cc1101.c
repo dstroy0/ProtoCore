@@ -131,7 +131,7 @@ static protocore_cc1101_config default_cfg()
 
 void setUp()
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g), .val = (embed_u8)(0), .bytes = (sizeof(g)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g)));
     g.version = 0x14;
 }
 void tearDown()
@@ -211,7 +211,7 @@ void test_recv_reads_packet_and_rssi(void)
     g.rxread = 0;
     embed_u8 buf[16];
     embed_i16 rssi = 0;
-    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), &rssi);
+    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, EMBED_SIZEOF(buf), &rssi);
     int n = cc1101_n;
     TEST_ASSERT_EQUAL_INT(3, n);
     TEST_ASSERT_EQUAL_MEMORY(payload, buf, 3);
@@ -222,7 +222,7 @@ void test_recv_empty(void)
 {
     g.rxcount = 0;
     embed_u8 buf[16];
-    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
+    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, EMBED_SIZEOF(buf), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, cc1101_n);
 }
 
@@ -238,7 +238,7 @@ void test_recv_truncates(void)
     g.rxcount = 7;
     g.rxread = 0;
     embed_u8 buf[2];
-    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
+    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, EMBED_SIZEOF(buf), EMBED_NULL);
     int n = cc1101_n;
     TEST_ASSERT_EQUAL_INT(2, n);
     TEST_ASSERT_EQUAL_HEX8(0x60, buf[0]);
@@ -313,11 +313,11 @@ void test_recv_null_args(void)
 {
     embed_u8 buf[16];
     embed_i16 rssi = 0;
-    int cc1101_n = Cc1101.recv(cc1101_work, EMBED_NULL, buf, sizeof(buf), &rssi);
+    int cc1101_n = Cc1101.recv(cc1101_work, EMBED_NULL, buf, EMBED_SIZEOF(buf), &rssi);
     TEST_ASSERT_EQUAL_INT(-1, cc1101_n);
-    cc1101_n = Cc1101.recv(cc1101_work, &g_bus_no_spi, buf, sizeof(buf), &rssi);
+    cc1101_n = Cc1101.recv(cc1101_work, &g_bus_no_spi, buf, EMBED_SIZEOF(buf), &rssi);
     TEST_ASSERT_EQUAL_INT(-1, cc1101_n);
-    cc1101_n = Cc1101.recv(cc1101_work, &g_bus, EMBED_NULL, sizeof(buf), &rssi);
+    cc1101_n = Cc1101.recv(cc1101_work, &g_bus, EMBED_NULL, EMBED_SIZEOF(buf), &rssi);
     TEST_ASSERT_EQUAL_INT(-1, cc1101_n);
 }
 
@@ -329,7 +329,7 @@ void test_recv_bad_length(void)
     g.rxcount = 1;
     g.rxread = 0;
     g.last_strobe = 0;
-    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
+    int cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, EMBED_SIZEOF(buf), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, cc1101_n);
     TEST_ASSERT_EQUAL_HEX8(0x3A, g.last_strobe);
 
@@ -337,7 +337,7 @@ void test_recv_bad_length(void)
     g.rxcount = 5;
     g.rxread = 0;
     g.last_strobe = 0;
-    cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
+    cc1101_n = Cc1101.recv(cc1101_work, &g_bus, buf, EMBED_SIZEOF(buf), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, cc1101_n);
     TEST_ASSERT_EQUAL_HEX8(0x3A, g.last_strobe);
 }

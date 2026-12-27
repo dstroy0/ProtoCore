@@ -50,7 +50,7 @@ static embed_bool matches(const char *host)
 // The whole of a leaf, against what OpenSSL says it holds.
 void test_an_ed25519_leaf_reads_as_openssl_wrote_it(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
+    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER)));
 
     TEST_ASSERT_EQUAL_UINT8(2, X509V.cert.version); // v3
     TEST_ASSERT_EQUAL(PROTOCORE_X509_SIG_ED25519, X509V.cert.sig_alg);
@@ -73,14 +73,14 @@ void test_an_ed25519_leaf_reads_as_openssl_wrote_it(void)
     // begins at the second value of the Certificate SEQUENCE and is itself a SEQUENCE.
     TEST_ASSERT_NOT_NULL(X509V.cert.tbs.p);
     TEST_ASSERT_EQUAL_HEX8(0x30, X509V.cert.tbs.p[0]);
-    TEST_ASSERT_TRUE(X509V.cert.tbs.len < sizeof(X509_ED25519_DER));
+    TEST_ASSERT_TRUE(X509V.cert.tbs.len < EMBED_SIZEOF(X509_ED25519_DER));
 }
 
 // An EC leaf: the curve is named in the algorithm parameters, and a key on a curve this build does
 // not implement must not read as one it does (RFC 5480 sec 2.1.1).
 void test_a_p256_leaf_reports_its_curve(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_P256_DER, sizeof(X509_P256_DER)));
+    TEST_ASSERT_TRUE(parse(X509_P256_DER, EMBED_SIZEOF(X509_P256_DER)));
     TEST_ASSERT_EQUAL(PROTOCORE_X509_KEY_EC_P256, X509V.cert.key_alg);
     TEST_ASSERT_EQUAL(PROTOCORE_X509_SIG_ECDSA_SHA256, X509V.cert.sig_alg); // signed BY the P-256 CA
     // RFC 5480 sec 2.2: an uncompressed P-256 point is 0x04 then two 32-octet coordinates.
@@ -90,7 +90,7 @@ void test_a_p256_leaf_reports_its_curve(void)
 
 void test_an_rsa_leaf_reads_its_key(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_RSA_DER, sizeof(X509_RSA_DER)));
+    TEST_ASSERT_TRUE(parse(X509_RSA_DER, EMBED_SIZEOF(X509_RSA_DER)));
     TEST_ASSERT_EQUAL(PROTOCORE_X509_KEY_RSA, X509V.cert.key_alg);
     // A 2048-bit RSAPublicKey SEQUENCE is a little over 256 octets once the modulus and exponent are wrapped; the test
     // checks that it is the bytes of the key, and not empty.
@@ -101,7 +101,7 @@ void test_an_rsa_leaf_reads_its_key(void)
 // sec 4.2.1.9 and sec 4.2.1.3 on the CA the leaves were signed by.
 void test_a_ca_reports_its_constraints_and_usage(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_CA_DER, sizeof(X509_CA_DER)));
+    TEST_ASSERT_TRUE(parse(X509_CA_DER, EMBED_SIZEOF(X509_CA_DER)));
     TEST_ASSERT_TRUE(X509V.cert.has_bc);
     TEST_ASSERT_TRUE(X509V.cert.is_ca);
     TEST_ASSERT_TRUE(X509V.cert.has_path_len);
@@ -118,7 +118,7 @@ void test_a_ca_reports_its_constraints_and_usage(void)
 // read as cA TRUE - that confusion is what lets a leaf sign other certificates.
 void test_a_leaf_is_not_a_ca(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
+    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER)));
     TEST_ASSERT_FALSE(X509V.cert.is_ca);
 }
 
@@ -126,13 +126,13 @@ void test_a_leaf_is_not_a_ca(void)
 // is built on, which is why the Name is kept encoded and not decoded and re-compared.
 void test_the_leaf_issuer_is_the_ca_subject_byte_for_byte(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
+    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER)));
     static embed_u8 issuer[256];
     const embed_word issuer_len = X509V.cert.issuer.len;
-    TEST_ASSERT_TRUE(issuer_len <= sizeof(issuer));
+    TEST_ASSERT_TRUE(issuer_len <= EMBED_SIZEOF(issuer));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (issuer), .src = (X509V.cert.issuer.p), .bytes = (issuer_len));
 
-    TEST_ASSERT_TRUE(parse(X509_CA_DER, sizeof(X509_CA_DER)));
+    TEST_ASSERT_TRUE(parse(X509_CA_DER, EMBED_SIZEOF(X509_CA_DER)));
     TEST_ASSERT_EQUAL_UINT(issuer_len, X509V.cert.subject.len);
     TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (issuer), .other = (X509V.cert.subject.p),
                                               .bytes = (issuer_len))));
@@ -148,14 +148,14 @@ void test_nothing_and_rubbish_are_refused(void)
     TEST_ASSERT_FALSE(parse(X509_ED25519_DER, 0));
 
     const embed_u8 junk[] = {0x01, 0x02, 0x03, 0x04};
-    TEST_ASSERT_FALSE(parse(junk, sizeof(junk)));
+    TEST_ASSERT_FALSE(parse(junk, EMBED_SIZEOF(junk)));
 }
 
 // A truncated certificate is refused at whatever field runs off the end, not read as far as it goes
 // and then reported as a certificate.
 void test_a_truncated_certificate_is_refused(void)
 {
-    for (embed_word cut = 1; cut < sizeof(X509_ED25519_DER); cut += 17)
+    for (embed_word cut = 1; cut < EMBED_SIZEOF(X509_ED25519_DER); cut += 17)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse(X509_ED25519_DER, cut), "a truncated certificate parsed");
     }
@@ -166,20 +166,20 @@ void test_a_truncated_certificate_is_refused(void)
 // buffer - the parser is walked over every byte position and not the happy path only.
 void test_a_flipped_length_octet_does_not_run_off_the_buffer(void)
 {
-    static embed_u8 buf[sizeof(X509_ED25519_DER)];
-    for (embed_word i = 0; i < sizeof(buf); i += 7)
+    static embed_u8 buf[EMBED_SIZEOF(X509_ED25519_DER)];
+    for (embed_word i = 0; i < EMBED_SIZEOF(buf); i += 7)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (X509_ED25519_DER), .bytes = (sizeof(buf)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (X509_ED25519_DER), .bytes = (EMBED_SIZEOF(buf)));
         buf[i] ^= 0x80u; // set the high bit: on a length octet this means "long form"
-        (void)parse(buf, sizeof(buf));
+        (void)parse(buf, EMBED_SIZEOF(buf));
         // No assertion on the verdict: a parse may legitimately still succeed. What must hold is
         // that every reported field stays inside the buffer.
         if (X509V.ok)
         {
             TEST_ASSERT_TRUE(X509V.cert.tbs.p >= buf);
-            TEST_ASSERT_TRUE(X509V.cert.tbs.p + X509V.cert.tbs.len <= buf + sizeof(buf));
-            TEST_ASSERT_TRUE(X509V.cert.key.p + X509V.cert.key.len <= buf + sizeof(buf));
-            TEST_ASSERT_TRUE(X509V.cert.sig.p + X509V.cert.sig.len <= buf + sizeof(buf));
+            TEST_ASSERT_TRUE(X509V.cert.tbs.p + X509V.cert.tbs.len <= buf + EMBED_SIZEOF(buf));
+            TEST_ASSERT_TRUE(X509V.cert.key.p + X509V.cert.key.len <= buf + EMBED_SIZEOF(buf));
+            TEST_ASSERT_TRUE(X509V.cert.sig.p + X509V.cert.sig.len <= buf + EMBED_SIZEOF(buf));
         }
     }
 }
@@ -191,7 +191,7 @@ void test_a_flipped_length_octet_does_not_run_off_the_buffer(void)
 // The fixture's SAN is DNS:leaf.example.com, DNS:*.wild.example.com, DNS:other.example.net.
 void test_an_exact_dns_name_matches(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
+    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER)));
     TEST_ASSERT_TRUE(matches("leaf.example.com"));
     TEST_ASSERT_TRUE(matches("other.example.net")); // any entry in the list, not just the first
 }
@@ -199,14 +199,14 @@ void test_an_exact_dns_name_matches(void)
 // sec 6.3: the comparison ignores the case, and a dot at the end names the same host.
 void test_a_name_matches_regardless_of_case_or_a_trailing_dot(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
+    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER)));
     TEST_ASSERT_TRUE(matches("LEAF.Example.COM"));
     TEST_ASSERT_TRUE(matches("leaf.example.com."));
 }
 
 void test_a_name_that_is_not_in_the_list_does_not_match(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
+    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER)));
     TEST_ASSERT_FALSE(matches("evil.example.com"));
     TEST_ASSERT_FALSE(matches("example.com"));
     TEST_ASSERT_FALSE(matches(""));
@@ -215,7 +215,7 @@ void test_a_name_that_is_not_in_the_list_does_not_match(void)
 // sec 6.3: the wildcard label matches exactly one label.
 void test_a_wildcard_matches_one_label(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
+    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER)));
     TEST_ASSERT_TRUE(matches("a.wild.example.com"));
     TEST_ASSERT_TRUE(matches("anything.wild.example.com"));
 }
@@ -224,7 +224,7 @@ void test_a_wildcard_matches_one_label(void)
 // "*.wild.example.com" matching "a.b.wild.example.com" is the classic wildcard over-reach.
 void test_a_wildcard_does_not_span_a_dot_or_match_the_bare_domain(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
+    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER)));
     TEST_ASSERT_FALSE(matches("a.b.wild.example.com"));
     TEST_ASSERT_FALSE(matches("wild.example.com"));
 }
@@ -233,14 +233,14 @@ void test_a_wildcard_does_not_span_a_dot_or_match_the_bare_domain(void)
 // subject.
 void test_a_certificate_without_a_san_matches_nothing(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_CA_DER, sizeof(X509_CA_DER))); // CN=Test Root CA, no SAN
+    TEST_ASSERT_TRUE(parse(X509_CA_DER, EMBED_SIZEOF(X509_CA_DER))); // CN=Test Root CA, no SAN
     TEST_ASSERT_FALSE(matches("Test Root CA"));
     TEST_ASSERT_FALSE(matches("test.root.ca"));
 }
 
 void test_a_match_needs_both_a_certificate_and_a_name(void)
 {
-    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
+    TEST_ASSERT_TRUE(parse(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER)));
 
     X509V.match_args.cert = EMBED_NULL;
     X509V.match_args.host = "leaf.example.com";
@@ -340,7 +340,7 @@ void test_a_part_that_is_malformed_is_refused(void)
         {X509_PART_SIG, 6u, {0x03, 0x02, 0x00, 0xAA, 0x05, 0x00}},
     };
     static const embed_u8 CUT[] = {0x30, 0xFF};
-    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); k++)
     {
         X509Parts parts = x509_parts();
         parts.part[BAD[k].part].p = BAD[k].octets;
@@ -357,9 +357,9 @@ void test_a_part_that_is_malformed_is_refused(void)
     static const embed_u8 NO_TBS[] = {0x30, 0x02, 0x05, 0x00};
     static const embed_u8 NOTHING[] = {0x30, 0x00};
     static const embed_u8 EMPTY_TBS[] = {0x30, 0x02, 0x30, 0x00};
-    TEST_ASSERT_FALSE(parse(NO_TBS, sizeof(NO_TBS)));
-    TEST_ASSERT_FALSE(parse(NOTHING, sizeof(NOTHING)));
-    TEST_ASSERT_FALSE(parse(EMPTY_TBS, sizeof(EMPTY_TBS)));
+    TEST_ASSERT_FALSE(parse(NO_TBS, EMBED_SIZEOF(NO_TBS)));
+    TEST_ASSERT_FALSE(parse(NOTHING, EMBED_SIZEOF(NOTHING)));
+    TEST_ASSERT_FALSE(parse(EMPTY_TBS, EMBED_SIZEOF(EMPTY_TBS)));
 }
 
 // A value ends inside the value that holds it. Here the key follows the SubjectPublicKeyInfo, and does not lie in it.
@@ -407,7 +407,7 @@ void test_each_signature_algorithm_and_its_two_copies(void)
         {7u, {0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x72}, PROTOCORE_X509_SIG_UNKNOWN},
         {2u, {0x30, 0x00}, PROTOCORE_X509_SIG_UNKNOWN},
     };
-    const embed_word count = sizeof(ALG) / sizeof(ALG[0]);
+    const embed_word count = EMBED_SIZEOF(ALG) / EMBED_SIZEOF(ALG[0]);
     for (embed_word inner = 0u; inner < count; inner++)
     {
         for (embed_word outer = 0u; outer < count; outer++)
@@ -448,13 +448,13 @@ void test_each_key_algorithm(void)
     };
     static const embed_u8 KEY[] = {0x03, 0x02, 0x00, 0x11};
     embed_u8 spki[32];
-    for (embed_word k = 0u; k < sizeof(ALG) / sizeof(ALG[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(ALG) / EMBED_SIZEOF(ALG[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki, .src = ALG[k].octets, .bytes = ALG[k].len);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki + ALG[k].len, .src = KEY, .bytes = sizeof(KEY));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki + ALG[k].len, .src = KEY, .bytes = EMBED_SIZEOF(KEY));
         X509Parts parts = x509_parts();
         parts.part[X509_PART_SPKI].p = spki;
-        parts.part[X509_PART_SPKI].len = x509_put(spki, 0x30u, spki, ALG[k].len + sizeof(KEY));
+        parts.part[X509_PART_SPKI].len = x509_put(spki, 0x30u, spki, ALG[k].len + EMBED_SIZEOF(KEY));
         TEST_ASSERT_TRUE(parse_parts(&parts));
         TEST_ASSERT_EQUAL_UINT8(ALG[k].want, X509V.cert.key_alg);
     }
@@ -476,13 +476,13 @@ void test_each_key_algorithm(void)
 void test_rfc5280_an_unknown_critical_extension_is_refused(void)
 {
     static const embed_u8 VALUE[] = {0x30, 0x00};
-    TEST_ASSERT_FALSE(parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_TRUE, VALUE, sizeof(VALUE)));
-    TEST_ASSERT_TRUE(parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_FALSE, VALUE, sizeof(VALUE)));
+    TEST_ASSERT_FALSE(parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_TRUE, VALUE, EMBED_SIZEOF(VALUE)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_FALSE, VALUE, EMBED_SIZEOF(VALUE)));
     // critical has the default FALSE. An encoder that writes it says no more than one that does not.
     static const embed_u8 WRITTEN[] = {0x30, 0x0C, 0x06, 0x03, 0x55, 0x1D, 0x1E,
                                        0x01, 0x01, 0x00, 0x04, 0x02, 0x30, 0x00};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_list, .src = WRITTEN, .bytes = sizeof(WRITTEN));
-    TEST_ASSERT_TRUE(parse_list(sizeof(WRITTEN)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_list, .src = WRITTEN, .bytes = EMBED_SIZEOF(WRITTEN));
+    TEST_ASSERT_TRUE(parse_list(EMBED_SIZEOF(WRITTEN)));
 }
 
 // sec 4.2: a certificate MUST NOT include more than one instance of a particular extension.
@@ -492,8 +492,10 @@ void test_rfc5280_a_repeated_extension_is_refused(void)
     static const embed_u8 USAGE[] = {0x03, 0x02, 0x07, 0x80};
     static const embed_u8 NAMES[] = {0x30, 0x03, 0x82, 0x01, 'a'};
     static const embed_u8 PURPOSE[] = {0x30, 0x06, 0x06, 0x04, 0x55, 0x1D, 0x25, 0x00};
-    static const X509Bytes VALUE[4] = {
-        {CONSTRAINTS, sizeof(CONSTRAINTS)}, {USAGE, sizeof(USAGE)}, {NAMES, sizeof(NAMES)}, {PURPOSE, sizeof(PURPOSE)}};
+    static const X509Bytes VALUE[4] = {{CONSTRAINTS, EMBED_SIZEOF(CONSTRAINTS)},
+                                       {USAGE, EMBED_SIZEOF(USAGE)},
+                                       {NAMES, EMBED_SIZEOF(NAMES)},
+                                       {PURPOSE, EMBED_SIZEOF(PURPOSE)}};
     static const embed_u8 LEAF[4] = {LEAF_BASIC_CONSTRAINTS, LEAF_KEY_USAGE, LEAF_SUBJECT_ALT_NAME, LEAF_EXT_KEY_USAGE};
     for (embed_word k = 0u; k < 4u; k++)
     {
@@ -535,7 +537,7 @@ void test_an_extension_value_that_is_malformed_is_refused(void)
         {LEAF_EXT_KEY_USAGE, 4u, {0x30, 0x02, 0x06, 0xFF}},
         {LEAF_EXT_KEY_USAGE, 10u, {0x30, 0x06, 0x06, 0x04, 0x55, 0x1D, 0x25, 0x00, 0x05, 0x00}},
     };
-    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); k++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse_extension(BAD[k].leaf, EMBED_FALSE, BAD[k].octets, BAD[k].len),
                                   "a malformed extension value parsed");
@@ -556,7 +558,7 @@ void test_an_extension_that_is_malformed_is_refused(void)
         {0u, 12u, {0x30, 0x0A, 0x06, 0x03, 0x55, 0x1D, 0x0E, 0x01, 0x01, 0x01, 0x04, 0x00}},
         {0u, 11u, {0x30, 0x09, 0x06, 0x03, 0x55, 0x1D, 0x0E, 0x04, 0x00, 0x05, 0x00}},
     };
-    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_list, .src = BAD[k].octets, .bytes = BAD[k].len);
         TEST_ASSERT_FALSE_MESSAGE(parse_list(BAD[k].len), "a malformed extension parsed");
@@ -568,28 +570,28 @@ void test_each_extension_value_reads_as_it_is_written(void)
     static const embed_u8 NO_CA[] = {0x30, 0x00};
     static const embed_u8 WRITTEN_NO_CA[] = {0x30, 0x03, 0x01, 0x01, 0x00};
     static const embed_u8 LENGTH_ONLY[] = {0x30, 0x03, 0x02, 0x01, 0x02};
-    TEST_ASSERT_TRUE(parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, NO_CA, sizeof(NO_CA)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, NO_CA, EMBED_SIZEOF(NO_CA)));
     TEST_ASSERT_TRUE(X509V.cert.has_bc);
     TEST_ASSERT_FALSE(X509V.cert.is_ca);
     TEST_ASSERT_FALSE(X509V.cert.has_path_len);
-    TEST_ASSERT_TRUE(parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, WRITTEN_NO_CA, sizeof(WRITTEN_NO_CA)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, WRITTEN_NO_CA, EMBED_SIZEOF(WRITTEN_NO_CA)));
     TEST_ASSERT_FALSE(X509V.cert.is_ca);
-    TEST_ASSERT_TRUE(parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, LENGTH_ONLY, sizeof(LENGTH_ONLY)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_BASIC_CONSTRAINTS, EMBED_TRUE, LENGTH_ONLY, EMBED_SIZEOF(LENGTH_ONLY)));
     TEST_ASSERT_EQUAL_UINT32(2u, X509V.cert.path_len);
 
     // sec 4.2.1.3: bit 8, decipherOnly, is the first bit of the second octet. The bits past it name nothing.
     static const embed_u8 NINE_BITS[] = {0x03, 0x03, 0x07, 0x01, 0x80};
     static const embed_u8 MORE_BITS[] = {0x03, 0x04, 0x00, 0x80, 0x00, 0xFF};
-    TEST_ASSERT_TRUE(parse_extension(LEAF_KEY_USAGE, EMBED_TRUE, NINE_BITS, sizeof(NINE_BITS)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_KEY_USAGE, EMBED_TRUE, NINE_BITS, EMBED_SIZEOF(NINE_BITS)));
     TEST_ASSERT_EQUAL_HEX16(0x0180u, X509V.cert.key_usage);
-    TEST_ASSERT_TRUE(parse_extension(LEAF_KEY_USAGE, EMBED_TRUE, MORE_BITS, sizeof(MORE_BITS)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_KEY_USAGE, EMBED_TRUE, MORE_BITS, EMBED_SIZEOF(MORE_BITS)));
     TEST_ASSERT_EQUAL_HEX16(PROTOCORE_X509_KU_DIGITAL_SIGNATURE, X509V.cert.key_usage);
 
     // sec 4.2.1.12: clientAuth, then serverAuth, then anyExtendedKeyUsage
     static const embed_u8 PURPOSE[] = {0x30, 0x1A, 0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07,
                                        0x03, 0x02, 0x06, 0x08, 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07,
                                        0x03, 0x01, 0x06, 0x04, 0x55, 0x1D, 0x25, 0x00};
-    TEST_ASSERT_TRUE(parse_extension(LEAF_EXT_KEY_USAGE, EMBED_TRUE, PURPOSE, sizeof(PURPOSE)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_EXT_KEY_USAGE, EMBED_TRUE, PURPOSE, EMBED_SIZEOF(PURPOSE)));
     TEST_ASSERT_TRUE(X509V.cert.has_eku);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_X509_EKU_SERVER_AUTH | PROTOCORE_X509_EKU_ANY, X509V.cert.ext_key_usage);
 }
@@ -629,7 +631,7 @@ void test_rfc9525_a_wildcard_is_the_whole_first_label(void)
         {"", 0u, ".", EMBED_FALSE},
         {"", 0u, "", EMBED_FALSE},
     };
-    for (embed_word k = 0u; k < sizeof(CASES) / sizeof(CASES[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); k++)
     {
         embed_u8 names[48];
         // Explicit cast reads the text as octets
@@ -647,18 +649,18 @@ void test_a_name_list_with_another_form_matches_only_its_dns_names(void)
     static const embed_u8 MAIL[] = {0x30, 0x05, 0x81, 0x03, 'a', '.', 'b'};
     static const embed_u8 CUT[] = {0x30, 0x02, 0x82, 0xFF};
     static const embed_u8 NO_LIST[] = {0x82, 0x03, 'a', '.', 'b'};
-    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, MIXED, sizeof(MIXED)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, MIXED, EMBED_SIZEOF(MIXED)));
     TEST_ASSERT_TRUE(matches("a.b"));
     // A caller can give the length, and the name then needs no terminator
     X509V.match_args.host = "a.bcd";
     X509V.match_args.host_len = 3u;
     X509.name_match(EMBED_NULL);
     TEST_ASSERT_TRUE(X509V.ok);
-    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, MAIL, sizeof(MAIL)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, MAIL, EMBED_SIZEOF(MAIL)));
     TEST_ASSERT_FALSE(matches("a.b"));
-    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, CUT, sizeof(CUT)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, CUT, EMBED_SIZEOF(CUT)));
     TEST_ASSERT_FALSE(matches("a.b"));
-    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, NO_LIST, sizeof(NO_LIST)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, NO_LIST, EMBED_SIZEOF(NO_LIST)));
     TEST_ASSERT_FALSE(matches("a.b"));
     TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, NO_LIST, 0u));
     TEST_ASSERT_FALSE(matches("a.b"));

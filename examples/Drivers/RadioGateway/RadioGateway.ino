@@ -36,7 +36,7 @@ static const embed_u8 RADIO_PORT = 0; // DMA channel 0 == the LoRa module
 static bool northbound_publish(const protocore_gateway_msg *m, void *)
 {
     char topic[48];
-    Gateway.topic(protocore_gateway_span(), m, topic, sizeof(topic));
+    Gateway.topic(protocore_gateway_span(), m, topic, EMBED_SIZEOF(topic));
     Serial.printf("  PUBLISH %s  (%u bytes, rssi %d, seq %u)\n", topic, m->len, m->rssi, (unsigned)m->seq);
     return true;
 }
@@ -88,7 +88,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *)
     pq_item it = {};
     it.f.port = RADIO_PORT;
     it.f.len = ev->bytes;
-    embed_u16 n = (ev->bytes < sizeof(it.f.bytes)) ? ev->bytes : sizeof(it.f.bytes);
+    embed_u16 n = (ev->bytes < EMBED_SIZEOF(it.f.bytes)) ? ev->bytes : EMBED_SIZEOF(it.f.bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (it.f.bytes), .src = (ev->data), .bytes = (n));
     PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
     PreemptQueueV.post_args.item = &it;
@@ -134,7 +134,7 @@ void loop()
     // A radio frame arrives from one of four nodes (0x40..0x43): [addr_hi][addr_lo][0xAB][seq].
     embed_u16 addr = 0x0040 + (g_seq & 0x03);
     embed_u8 frame[4] = {(embed_u8)(addr >> 8), (embed_u8)(addr & 0xFF), 0xAB, g_seq};
-    const PraetTransferCfg frame_out = {RADIO_PORT, frame, sizeof(frame)};
+    const PraetTransferCfg frame_out = {RADIO_PORT, frame, EMBED_SIZEOF(frame)};
     praet.tx_submit(&frame_out);
     static const PraetCfg poll_all = {0u, 0u, false, nullptr};
     praet.poll(&poll_all); // completes RX -> FORWARD lane -> codec -> uplink publish
@@ -143,7 +143,7 @@ void loop()
     if ((g_seq & 0x07) == 0)
     {
         embed_u8 cmd[2] = {0x01, g_seq};
-        Gateway.downlink(protocore_gateway_span(), RADIO_PORT, 0x0040, cmd, sizeof(cmd)); // command node 0x40
+        Gateway.downlink(protocore_gateway_span(), RADIO_PORT, 0x0040, cmd, EMBED_SIZEOF(cmd)); // command node 0x40
         protocore_gateway_stats st;
         Gateway.get_stats(protocore_gateway_span(), &st);
         Serial.printf("stats: up_in=%lu published=%lu down_sent=%lu\n", (unsigned long)st.up_in,

@@ -127,15 +127,16 @@ static const embed_u8 g_frame[20] = {0xFF, 0x02, 0x10, 0x00, 0x11, 0x22, 0x33, 0
 void dbench_run(void)
 {
     // Prime the init/send chip: RegVersion reads back the SX127x id so protocore_lora_init() accepts it.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_chip), .val = (embed_u8)(0), .bytes = (sizeof(g_chip)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_chip), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_chip)));
     g_chip.reg[0x42] = 0x12; // RegVersion = SX127x id
 
     // Prime the recv chip with a 20-byte frame permanently ready to be drained.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_recv_chip), .val = (embed_u8)(0), .bytes = (sizeof(g_recv_chip)));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_recv_chip.fifo), .src = (g_frame), .bytes = (sizeof(g_frame)));
-    g_recv_chip.reg[0x13] = (embed_u8)sizeof(g_frame); // RegRxNbBytes
-    g_recv_chip.reg[0x10] = 0x00;                      // RegFifoRxCurrentAddr
-    g_recv_chip.reg[0x1A] = 120;                       // RegPktRssiValue -> -157 + 120 = -37 dBm
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_recv_chip), .val = (embed_u8)(0),
+               .bytes = (EMBED_SIZEOF(g_recv_chip)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_recv_chip.fifo), .src = (g_frame), .bytes = (EMBED_SIZEOF(g_frame)));
+    g_recv_chip.reg[0x13] = (embed_u8)EMBED_SIZEOF(g_frame); // RegRxNbBytes
+    g_recv_chip.reg[0x10] = 0x00;                            // RegFifoRxCurrentAddr
+    g_recv_chip.reg[0x1A] = 120;                             // RegPktRssiValue -> -157 + 120 = -37 dBm
 
     protocore_lora_config cfg = default_cfg();
     protocore_lora_header hdr = {g_frame[0], g_frame[1], g_frame[2], g_frame[3]};
@@ -154,16 +155,16 @@ void dbench_run(void)
         const embed_u8 *ppl = EMBED_NULL;
         embed_u16 plen = 0;
         DBENCH_OP("protocore_lora_frame_parse", 200000,
-                  bsink ^= Lora.frame_parse(lora_work, g_frame, (embed_u16)sizeof(g_frame), &ph, &ppl, &plen));
+                  bsink ^= Lora.frame_parse(lora_work, g_frame, (embed_u16)EMBED_SIZEOF(g_frame), &ph, &ppl, &plen));
         DBENCH_OP("protocore_lora_frame_build", 200000,
-                  usink += Lora.frame_build(lora_work, &hdr, g_frame + 4, 16, out, (embed_u16)sizeof(out)));
+                  usink += Lora.frame_build(lora_work, &hdr, g_frame + 4, 16, out, (embed_u16)EMBED_SIZEOF(out)));
 
         // Driver register protocol against the mock bus (memory-only; no SPI/radio).
         DBENCH_OP("protocore_lora_init", 50000, bsink ^= Lora.init(lora_work, &g_bus, &cfg));
         DBENCH_OP("protocore_lora_send", 50000,
-                  bsink ^= Lora.send(lora_work, &g_bus, g_frame, (embed_u8)sizeof(g_frame)));
+                  bsink ^= Lora.send(lora_work, &g_bus, g_frame, (embed_u8)EMBED_SIZEOF(g_frame)));
         DBENCH_OP("protocore_lora_recv", 50000,
-                  isink += Lora.recv(lora_work, &g_recv_bus, rxbuf, (embed_u8)sizeof(rxbuf), EMBED_NULL));
+                  isink += Lora.recv(lora_work, &g_recv_bus, rxbuf, (embed_u8)EMBED_SIZEOF(rxbuf), EMBED_NULL));
 
         (void)usink;
         (void)isink;

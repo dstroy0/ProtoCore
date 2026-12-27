@@ -60,7 +60,7 @@ void dbench_run(void)
         Mpr121V.word10_args.msb = filt_msb;
         DBENCH_OP("Mpr121.word10 combine", 200000, (Mpr121.word10(w), sink16 += Mpr121V.value));
         Mpr121V.build_init_args.buf = initbuf;
-        Mpr121V.build_init_args.cap = sizeof(initbuf);
+        Mpr121V.build_init_args.cap = EMBED_SIZEOF(initbuf);
         Mpr121V.build_init_args.n_electrodes = MPR121_ELECTRODES;
         Mpr121V.build_init_args.touch_thr = 12;
         Mpr121V.build_init_args.release_thr = 6;

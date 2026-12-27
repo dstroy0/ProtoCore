@@ -44,7 +44,7 @@ typedef struct
 #define MODBUS_OFF_CTX 0u
 // A request waits in the receive ring until it is whole, and the ring holds RX_BUF_SIZE - 1 octets.
 EMBED_STATIC_ASSERT(MODBUS_ADU_MAX < RX_BUF_SIZE, "RX_BUF_SIZE must hold a Modbus request - raise RX_BUF_SIZE");
-EMBED_STATIC_ASSERT(MODBUS_OFF_CTX + sizeof(ModbusCtx) <= PROTOCORE_MODBUS_BORROW,
+EMBED_STATIC_ASSERT(MODBUS_OFF_CTX + EMBED_SIZEOF(ModbusCtx) <= PROTOCORE_MODBUS_BORROW,
                     "PROTOCORE_MODBUS_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -52,7 +52,7 @@ EMBED_STATIC_ASSERT(MODBUS_OFF_CTX + sizeof(ModbusCtx) <= PROTOCORE_MODBUS_BORRO
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(MODBUS_OFF_CTX % _Alignof(ModbusCtx) == 0,
+EMBED_STATIC_ASSERT(MODBUS_OFF_CTX % EMBED_ALIGNOF(ModbusCtx) == 0,
                     "MODBUS_OFF_CTX is not a multiple of alignof(ModbusCtx) - MODBUS_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -111,13 +111,13 @@ void protocore_modbus_server_init(embed_u8 *work)
 {
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = MODBUS_CTX(work)->coils, .val = 0,
-               .bytes = sizeof(MODBUS_CTX(work)->coils));
+               .bytes = EMBED_SIZEOF(MODBUS_CTX(work)->coils));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = MODBUS_CTX(work)->discrete, .val = 0,
-               .bytes = sizeof(MODBUS_CTX(work)->discrete));
+               .bytes = EMBED_SIZEOF(MODBUS_CTX(work)->discrete));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = MODBUS_CTX(work)->holding, .val = 0,
-               .bytes = sizeof(MODBUS_CTX(work)->holding));
+               .bytes = EMBED_SIZEOF(MODBUS_CTX(work)->holding));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = MODBUS_CTX(work)->input, .val = 0,
-               .bytes = sizeof(MODBUS_CTX(work)->input));
+               .bytes = EMBED_SIZEOF(MODBUS_CTX(work)->input));
     MODBUS_CTX(work)->write_cb = EMBED_NULL;
 }
 
@@ -702,7 +702,7 @@ void protocore_modbus_rx(embed_u8 *work)
         ModbusV.process_adu_args.req = MODBUS_CTX(work)->adu;
         ModbusV.process_adu_args.req_len = frame_total;
         ModbusV.process_adu_args.resp = MODBUS_CTX(work)->resp;
-        ModbusV.process_adu_args.protocore_resp_cap = sizeof(MODBUS_CTX(work)->resp);
+        ModbusV.process_adu_args.protocore_resp_cap = EMBED_SIZEOF(MODBUS_CTX(work)->resp);
         protocore_modbus_process_adu(work);
         embed_word rl = ModbusV.n;
         if (rl)

@@ -42,7 +42,7 @@ static embed_bool tlv_at(const embed_u8 *buf, embed_word len, embed_word pos, em
     {
         const embed_word count = n & 0x7Fu;
         // X.690 sec 8.1.3.6 indefinite length: BER only, and sec 10.1 forbids it in DER.
-        if (count == 0u || count > sizeof(embed_word))
+        if (count == 0u || count > EMBED_SIZEOF(embed_word))
         {
             return EMBED_FALSE;
         }

@@ -39,7 +39,7 @@ void test_amqp091_protocol_header(void)
     static const embed_u8 WANT[8] = {0x41, 0x4D, 0x51, 0x50, 0x00, 0x00, 0x09, 0x01};
     embed_u8 buf[16];
     AmqpV.out.buf = buf;
-    AmqpV.out.cap = sizeof(buf);
+    AmqpV.out.cap = EMBED_SIZEOF(buf);
     Amqp.protocol_header(amqp_work);
     TEST_ASSERT_TRUE(AmqpV.ok);
     TEST_ASSERT_EQUAL_UINT(8u, AmqpV.n);
@@ -84,15 +84,15 @@ void test_amqp091_frame_layout(void)
     embed_u8 buf[32];
 
     AmqpV.out.buf = buf;
-    AmqpV.out.cap = sizeof(buf);
+    AmqpV.out.cap = EMBED_SIZEOF(buf);
     AmqpV.frame.type = AMQP_FRAME_BODY;
     AmqpV.frame.channel = 0x0102;
     AmqpV.payload.data = PAYLOAD;
-    AmqpV.payload.len = sizeof(PAYLOAD);
+    AmqpV.payload.len = EMBED_SIZEOF(PAYLOAD);
     Amqp.build_frame(amqp_work);
     TEST_ASSERT_TRUE(AmqpV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), AmqpV.n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), AmqpV.n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 
     // an empty payload frames to the eight octets of overhead alone
     AmqpV.payload.data = EMBED_NULL;
@@ -113,11 +113,11 @@ void test_frame_end_is_checked_before_decoding(void)
     embed_u8 buf[32];
 
     AmqpV.out.buf = buf;
-    AmqpV.out.cap = sizeof(buf);
+    AmqpV.out.cap = EMBED_SIZEOF(buf);
     AmqpV.frame.type = AMQP_FRAME_BODY;
     AmqpV.frame.channel = 1;
     AmqpV.payload.data = PAYLOAD;
-    AmqpV.payload.len = sizeof(PAYLOAD);
+    AmqpV.payload.len = EMBED_SIZEOF(PAYLOAD);
     Amqp.build_frame(amqp_work);
     embed_word n = AmqpV.n;
 
@@ -149,17 +149,17 @@ void test_frame_round_trip_and_consumed(void)
     embed_u8 buf[64];
 
     AmqpV.out.buf = buf;
-    AmqpV.out.cap = sizeof(buf);
+    AmqpV.out.cap = EMBED_SIZEOF(buf);
     AmqpV.frame.type = AMQP_FRAME_BODY;
     AmqpV.frame.channel = 65535; // the widest channel the 2-octet field can name
     AmqpV.payload.data = PAYLOAD;
-    AmqpV.payload.len = sizeof(PAYLOAD);
+    AmqpV.payload.len = EMBED_SIZEOF(PAYLOAD);
     Amqp.build_frame(amqp_work);
     embed_word first = AmqpV.n;
 
     // a second frame right behind it. Thus the consumed count has something to be wrong about
     AmqpV.out.buf = buf + first;
-    AmqpV.out.cap = sizeof(buf) - first;
+    AmqpV.out.cap = EMBED_SIZEOF(buf) - first;
     Amqp.build_heartbeat(amqp_work);
     embed_word total = first + AmqpV.n;
 
@@ -169,8 +169,8 @@ void test_frame_round_trip_and_consumed(void)
     TEST_ASSERT_TRUE(AmqpV.ok);
     TEST_ASSERT_EQUAL_UINT(AMQP_FRAME_BODY, AmqpV.frame.type);
     TEST_ASSERT_EQUAL_UINT16(65535u, AmqpV.frame.channel);
-    TEST_ASSERT_EQUAL_UINT(sizeof(PAYLOAD), AmqpV.payload.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, AmqpV.payload.data, sizeof(PAYLOAD));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(PAYLOAD), AmqpV.payload.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, AmqpV.payload.data, EMBED_SIZEOF(PAYLOAD));
     TEST_ASSERT_EQUAL_UINT(first, AmqpV.consumed);
 
     AmqpV.in.buf = buf + AmqpV.consumed;
@@ -188,11 +188,11 @@ void test_partial_frame_is_not_parsed(void)
     static const embed_u8 PAYLOAD[] = {1, 2, 3, 4, 5, 6, 7, 8};
     embed_u8 buf[32];
     AmqpV.out.buf = buf;
-    AmqpV.out.cap = sizeof(buf);
+    AmqpV.out.cap = EMBED_SIZEOF(buf);
     AmqpV.frame.type = AMQP_FRAME_BODY;
     AmqpV.frame.channel = 1;
     AmqpV.payload.data = PAYLOAD;
-    AmqpV.payload.len = sizeof(PAYLOAD);
+    AmqpV.payload.len = EMBED_SIZEOF(PAYLOAD);
     Amqp.build_frame(amqp_work);
     embed_word n = AmqpV.n;
 
@@ -225,16 +225,16 @@ void test_amqp091_method_frame_layout(void)
     embed_u8 buf[32];
 
     AmqpV.out.buf = buf;
-    AmqpV.out.cap = sizeof(buf);
+    AmqpV.out.cap = EMBED_SIZEOF(buf);
     AmqpV.frame.channel = 0; // connection class methods are global to the connection
     AmqpV.method.class_id = 10;
     AmqpV.method.method_id = 10;
     AmqpV.method.args = ARGS;
-    AmqpV.method.args_len = sizeof(ARGS);
+    AmqpV.method.args_len = EMBED_SIZEOF(ARGS);
     Amqp.build_method(amqp_work);
     TEST_ASSERT_TRUE(AmqpV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), AmqpV.n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), AmqpV.n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 }
 
 // parse_frame hands its payload straight to parse_method, and the class / method indices come back
@@ -260,16 +260,16 @@ void test_method_round_trip_over_the_class_table(void)
         {90, 10, 1}, // tx.select
     };
     static const embed_u8 ARGS[] = {0x11, 0x22, 0x33};
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         embed_u8 buf[32];
         AmqpV.out.buf = buf;
-        AmqpV.out.cap = sizeof(buf);
+        AmqpV.out.cap = EMBED_SIZEOF(buf);
         AmqpV.frame.channel = CASES[i].channel;
         AmqpV.method.class_id = CASES[i].class_id;
         AmqpV.method.method_id = CASES[i].method_id;
         AmqpV.method.args = ARGS;
-        AmqpV.method.args_len = sizeof(ARGS);
+        AmqpV.method.args_len = EMBED_SIZEOF(ARGS);
         Amqp.build_method(amqp_work);
         TEST_ASSERT_TRUE(AmqpV.ok);
         embed_word n = AmqpV.n;
@@ -291,8 +291,8 @@ void test_method_round_trip_over_the_class_table(void)
         TEST_ASSERT_TRUE(AmqpV.ok);
         TEST_ASSERT_EQUAL_UINT16(CASES[i].class_id, AmqpV.method.class_id);
         TEST_ASSERT_EQUAL_UINT16(CASES[i].method_id, AmqpV.method.method_id);
-        TEST_ASSERT_EQUAL_UINT(sizeof(ARGS), AmqpV.method.args_len);
-        TEST_ASSERT_EQUAL_HEX8_ARRAY(ARGS, AmqpV.method.args, sizeof(ARGS));
+        TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(ARGS), AmqpV.method.args_len);
+        TEST_ASSERT_EQUAL_HEX8_ARRAY(ARGS, AmqpV.method.args, EMBED_SIZEOF(ARGS));
     }
 }
 
@@ -301,14 +301,14 @@ void test_method_payload_shorter_than_its_indices(void)
 {
     static const embed_u8 SHORT[] = {0, 10, 0};
     AmqpV.payload.data = SHORT;
-    AmqpV.payload.len = sizeof(SHORT);
+    AmqpV.payload.len = EMBED_SIZEOF(SHORT);
     Amqp.parse_method(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
 
     // exactly four octets is a method with no arguments
     static const embed_u8 BARE[] = {0, 10, 0, 51}; // connection.close-ok
     AmqpV.payload.data = BARE;
-    AmqpV.payload.len = sizeof(BARE);
+    AmqpV.payload.len = EMBED_SIZEOF(BARE);
     Amqp.parse_method(amqp_work);
     TEST_ASSERT_TRUE(AmqpV.ok);
     TEST_ASSERT_EQUAL_UINT16(10u, AmqpV.method.class_id);
@@ -331,16 +331,16 @@ void test_amqp091_content_header_layout(void)
     embed_u8 buf[64];
 
     AmqpV.out.buf = buf;
-    AmqpV.out.cap = sizeof(buf);
+    AmqpV.out.cap = EMBED_SIZEOF(buf);
     AmqpV.frame.channel = 1;
     AmqpV.content.class_id = 60;
     AmqpV.content.body_size = 0x0102030405060708ull;
     AmqpV.content.property_flags = 0x8000;
     AmqpV.content.property_list = PROPS;
-    AmqpV.content.property_list_len = sizeof(PROPS);
+    AmqpV.content.property_list_len = EMBED_SIZEOF(PROPS);
     Amqp.build_content_header(amqp_work);
     TEST_ASSERT_TRUE(AmqpV.ok);
-    TEST_ASSERT_EQUAL_UINT(8u + 14u + sizeof(PROPS), AmqpV.n);
+    TEST_ASSERT_EQUAL_UINT(8u + 14u + EMBED_SIZEOF(PROPS), AmqpV.n);
 
     TEST_ASSERT_EQUAL_HEX8(AMQP_FRAME_HEADER, buf[0]);
     static const embed_u8 HDR[7] = {AMQP_FRAME_HEADER, 0x00, 0x01, 0x00, 0x00, 0x00, 0x19}; // size 25
@@ -351,7 +351,7 @@ void test_amqp091_content_header_layout(void)
                                               0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, // body-size
                                               0x80, 0x00};                                    // property-flags
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD_HEAD, buf + 7, 14);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(PROPS, buf + 21, sizeof(PROPS));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PROPS, buf + 21, EMBED_SIZEOF(PROPS));
     TEST_ASSERT_EQUAL_HEX8(AMQP_FRAME_END, buf[AmqpV.n - 1]);
 
     // and the whole thing parses back as one frame
@@ -373,7 +373,7 @@ void test_amqp091_heartbeat(void)
     embed_u8 buf[16];
 
     AmqpV.out.buf = buf;
-    AmqpV.out.cap = sizeof(buf);
+    AmqpV.out.cap = EMBED_SIZEOF(buf);
     AmqpV.frame.channel = 1234; // ignored: a heartbeat is always channel 0
     AmqpV.payload.data = WANT;
     AmqpV.payload.len = 8;
@@ -407,7 +407,7 @@ void test_builds_refuse_a_short_buffer(void)
     AmqpV.frame.type = AMQP_FRAME_BODY;
     AmqpV.frame.channel = 1;
     AmqpV.payload.data = P;
-    AmqpV.payload.len = sizeof(P);
+    AmqpV.payload.len = EMBED_SIZEOF(P);
     AmqpV.out.cap = 12;
     Amqp.build_frame(amqp_work);
     TEST_ASSERT_TRUE(AmqpV.ok);
@@ -417,7 +417,7 @@ void test_builds_refuse_a_short_buffer(void)
     TEST_ASSERT_FALSE(AmqpV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, AmqpV.n);
 
-    AmqpV.out.cap = sizeof(buf);
+    AmqpV.out.cap = EMBED_SIZEOF(buf);
     AmqpV.payload.data = EMBED_NULL;
     AmqpV.payload.len = 4;
     Amqp.build_frame(amqp_work);
@@ -430,27 +430,27 @@ void test_builds_refuse_a_short_buffer(void)
 
     AmqpV.out.buf = buf;
     AmqpV.method.args = P;
-    AmqpV.method.args_len = sizeof(P);
+    AmqpV.method.args_len = EMBED_SIZEOF(P);
     AmqpV.out.cap = 16; // 8 overhead + 4 indices + 4 args
     Amqp.build_method(amqp_work);
     TEST_ASSERT_TRUE(AmqpV.ok);
     AmqpV.out.cap = 15;
     Amqp.build_method(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
-    AmqpV.out.cap = sizeof(buf);
+    AmqpV.out.cap = EMBED_SIZEOF(buf);
     AmqpV.method.args = EMBED_NULL;
     Amqp.build_method(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
 
     AmqpV.content.property_list = P;
-    AmqpV.content.property_list_len = sizeof(P);
+    AmqpV.content.property_list_len = EMBED_SIZEOF(P);
     AmqpV.out.cap = 26; // 8 overhead + 14 fixed fields + 4 list
     Amqp.build_content_header(amqp_work);
     TEST_ASSERT_TRUE(AmqpV.ok);
     AmqpV.out.cap = 25;
     Amqp.build_content_header(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
-    AmqpV.out.cap = sizeof(buf);
+    AmqpV.out.cap = EMBED_SIZEOF(buf);
     AmqpV.content.property_list = EMBED_NULL;
     Amqp.build_content_header(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
@@ -471,7 +471,7 @@ void test_an_oversized_size_field_is_refused(void)
     frame[7] = AMQP_FRAME_END;
 
     AmqpV.in.buf = frame;
-    AmqpV.in.len = sizeof(frame);
+    AmqpV.in.len = EMBED_SIZEOF(frame);
     Amqp.parse_frame(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, AmqpV.consumed);
@@ -481,13 +481,13 @@ void test_an_oversized_size_field_is_refused(void)
     frame[4] = 0;
     frame[5] = 0;
     frame[6] = 9; // 8 overhead + 9 payload needs 17 octets
-    AmqpV.in.len = sizeof(frame);
+    AmqpV.in.len = EMBED_SIZEOF(frame);
     Amqp.parse_frame(amqp_work);
     TEST_ASSERT_FALSE(AmqpV.ok);
 
     frame[6] = 8; // 8 overhead + 8 payload is exactly the buffer
     frame[15] = AMQP_FRAME_END;
-    AmqpV.in.len = sizeof(frame);
+    AmqpV.in.len = EMBED_SIZEOF(frame);
     Amqp.parse_frame(amqp_work);
     TEST_ASSERT_TRUE(AmqpV.ok);
     TEST_ASSERT_EQUAL_UINT(16u, AmqpV.consumed);

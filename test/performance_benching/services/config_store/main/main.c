@@ -44,7 +44,7 @@ void dbench_run(void)
 
         ConfigStoreV.get_str_args.key = "k";
         ConfigStoreV.get_str_args.out = out_str;
-        ConfigStoreV.get_str_args.out_cap = sizeof(out_str);
+        ConfigStoreV.get_str_args.out_cap = EMBED_SIZEOF(out_str);
         ConfigStoreV.get_str_args.def = "123456789";
         // Missing-key default fallback: strnlen(def) + capacity clamp + memcpy + null-terminate.
         // out_cap=4 truncates the 9-char default to 3 chars - the same clamp path exercised by
@@ -68,7 +68,7 @@ void dbench_run(void)
 
         ConfigStoreV.get_blob_args.key = "psk";
         ConfigStoreV.get_blob_args.out = out_blob;
-        ConfigStoreV.get_blob_args.out_cap = sizeof(out_blob);
+        ConfigStoreV.get_blob_args.out_cap = EMBED_SIZEOF(out_blob);
         // Missing-key blob lookup (key from test_blob_missing_returns_zero / test_blob_round_trip).
         DBENCH_OP("protocore_config_get_blob (missing)", 100000,
                   (ConfigStore.get_blob(protocore_config_store_span()), sink_sz += ConfigStoreV.n));

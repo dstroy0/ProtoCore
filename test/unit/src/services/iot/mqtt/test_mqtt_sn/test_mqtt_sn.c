@@ -32,9 +32,9 @@ static embed_u8 g_out[1024];
 
 static void bind_out(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (sizeof(g_out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_out)));
     MqttsnV.buf.out = g_out;
-    MqttsnV.buf.cap = sizeof(g_out);
+    MqttsnV.buf.cap = EMBED_SIZEOF(g_out);
 }
 
 static embed_u8 make_flags(embed_bool dup, embed_u8 qos, embed_bool retain, embed_bool will, embed_bool clean,
@@ -75,7 +75,7 @@ void test_length_field_switches_at_255(void)
     // A PUBLISH is Length + MsgType + Flags + TopicId 2 + MsgId 2 + Data. Thus the 1-octet form covers
     // a Data of 249 octets (1+1+1+2+2+249 = 256 would not, 248 gives 255 exactly).
     static embed_u8 data[1000];
-    for (embed_word i = 0; i < sizeof(data); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(data); i++)
     {
         data[i] = (embed_u8)i;
     }
@@ -169,12 +169,12 @@ void test_connect_variable_part(void)
     static const embed_u8 WANT[12] = {
         12, MQTTSN_CONNECT, 0x0C, 0x01, 0x00, 0x3C, 'n', 'o', 'd', 'e', '-', '1',
     };
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), MqttsnV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), MqttsnV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, EMBED_SIZEOF(WANT));
 
     // The gateway's CONNACK is Length, MsgType, ReturnCode: three octets (sec 5.4.5).
     static const embed_u8 CONNACK[3] = {3, MQTTSN_CONNACK, MQTTSN_RC_ACCEPTED};
-    TEST_ASSERT_TRUE(parse_header(CONNACK, sizeof(CONNACK)));
+    TEST_ASSERT_TRUE(parse_header(CONNACK, EMBED_SIZEOF(CONNACK)));
     TEST_ASSERT_EQUAL_UINT(3u, MqttsnV.n);
     TEST_ASSERT_EQUAL_HEX8(MQTTSN_CONNACK, MqttsnV.header.msg_type);
     TEST_ASSERT_EQUAL_UINT(1u, MqttsnV.header.variable_len);
@@ -224,10 +224,10 @@ void test_register_and_regack(void)
     Mqttsn.build_regack(mqtt_sn_work);
     TEST_ASSERT_TRUE(MqttsnV.ok);
     static const embed_u8 REGACK[7] = {7, MQTTSN_REGACK, 0x00, 0xAB, 0x12, 0x34, MQTTSN_RC_ACCEPTED};
-    TEST_ASSERT_EQUAL_UINT(sizeof(REGACK), MqttsnV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(REGACK, g_out, sizeof(REGACK));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(REGACK), MqttsnV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(REGACK, g_out, EMBED_SIZEOF(REGACK));
 
-    TEST_ASSERT_TRUE(parse_header(REGACK, sizeof(REGACK)));
+    TEST_ASSERT_TRUE(parse_header(REGACK, EMBED_SIZEOF(REGACK)));
     seat_variable();
     Mqttsn.parse_regack(mqtt_sn_work);
     TEST_ASSERT_TRUE(MqttsnV.ok);
@@ -246,13 +246,13 @@ void test_publish_and_puback(void)
     MqttsnV.topic.topic_id = 0x00AB;
     MqttsnV.field.msg_id = 0x0007;
     MqttsnV.data.data = DATA;
-    MqttsnV.data.data_len = sizeof(DATA);
+    MqttsnV.data.data_len = EMBED_SIZEOF(DATA);
     Mqttsn.build_publish(mqtt_sn_work);
     TEST_ASSERT_TRUE(MqttsnV.ok);
     // 1 + 1 + 1 + 2 + 2 + 4 = 11.
     const embed_u8 WANT[11] = {11, MQTTSN_PUBLISH, flags, 0x00, 0xAB, 0x00, 0x07, 0xde, 0xad, 0xbe, 0xef};
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), MqttsnV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), MqttsnV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, EMBED_SIZEOF(WANT));
 
     TEST_ASSERT_TRUE(parse_header(g_out, 11));
     seat_variable();
@@ -285,10 +285,10 @@ void test_publish_and_puback(void)
     Mqttsn.build_puback(mqtt_sn_work);
     TEST_ASSERT_TRUE(MqttsnV.ok);
     static const embed_u8 PUBACK[7] = {7, MQTTSN_PUBACK, 0x00, 0xAB, 0x00, 0x07, MQTTSN_RC_INVALID_TOPIC_ID};
-    TEST_ASSERT_EQUAL_UINT(sizeof(PUBACK), MqttsnV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(PUBACK, g_out, sizeof(PUBACK));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(PUBACK), MqttsnV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(PUBACK, g_out, EMBED_SIZEOF(PUBACK));
 
-    TEST_ASSERT_TRUE(parse_header(PUBACK, sizeof(PUBACK)));
+    TEST_ASSERT_TRUE(parse_header(PUBACK, EMBED_SIZEOF(PUBACK)));
     seat_variable();
     Mqttsn.parse_puback(mqtt_sn_work);
     TEST_ASSERT_TRUE(MqttsnV.ok);
@@ -308,8 +308,8 @@ void test_subscribe_by_name_and_by_id(void)
     TEST_ASSERT_TRUE(MqttsnV.ok);
     // 1 + 1 + 1 + 2 + 3 = 8.
     const embed_u8 WANT_NAME[8] = {8, MQTTSN_SUBSCRIBE, by_name, 0x00, 0x02, 'a', '/', 'b'};
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT_NAME), MqttsnV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_NAME, g_out, sizeof(WANT_NAME));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT_NAME), MqttsnV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_NAME, g_out, EMBED_SIZEOF(WANT_NAME));
 
     bind_out();
     const embed_u8 by_id = make_flags(EMBED_FALSE, 1, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, MQTTSN_TOPIC_PREDEFINED);
@@ -318,13 +318,13 @@ void test_subscribe_by_name_and_by_id(void)
     TEST_ASSERT_TRUE(MqttsnV.ok);
     // 1 + 1 + 1 + 2 + 2 = 7.
     const embed_u8 WANT_ID[7] = {7, MQTTSN_SUBSCRIBE, by_id, 0x00, 0x02, 0x01, 0x01};
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT_ID), MqttsnV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_ID, g_out, sizeof(WANT_ID));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT_ID), MqttsnV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_ID, g_out, EMBED_SIZEOF(WANT_ID));
 
     // SUBACK: eight octets, with the granted QoS in the Flags octet (sec 5.4.16).
     const embed_u8 granted = make_flags(EMBED_FALSE, 1, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, MQTTSN_TOPIC_NORMAL);
     const embed_u8 SUBACK[8] = {8, MQTTSN_SUBACK, granted, 0x00, 0xAB, 0x00, 0x02, MQTTSN_RC_ACCEPTED};
-    TEST_ASSERT_TRUE(parse_header(SUBACK, sizeof(SUBACK)));
+    TEST_ASSERT_TRUE(parse_header(SUBACK, EMBED_SIZEOF(SUBACK)));
     TEST_ASSERT_EQUAL_HEX8(MQTTSN_SUBACK, MqttsnV.header.msg_type);
     seat_variable();
     Mqttsn.parse_suback(mqtt_sn_work);
@@ -367,8 +367,8 @@ void test_pingreq_and_disconnect_optional_fields(void)
     Mqttsn.build_disconnect(mqtt_sn_work);
     TEST_ASSERT_TRUE(MqttsnV.ok);
     static const embed_u8 SLEEP[4] = {4, MQTTSN_DISCONNECT, 0x0E, 0x10}; // 3600 = 0x0E10
-    TEST_ASSERT_EQUAL_UINT(sizeof(SLEEP), MqttsnV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(SLEEP, g_out, sizeof(SLEEP));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(SLEEP), MqttsnV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(SLEEP, g_out, EMBED_SIZEOF(SLEEP));
 
     // sec 5.4.2: SEARCHGW is Length, MsgType, Radius, and Radius 0x00 broadcasts to all nodes.
     bind_out();
@@ -376,8 +376,8 @@ void test_pingreq_and_disconnect_optional_fields(void)
     Mqttsn.build_searchgw(mqtt_sn_work);
     TEST_ASSERT_TRUE(MqttsnV.ok);
     static const embed_u8 SEARCHGW[3] = {3, MQTTSN_SEARCHGW, 0x00};
-    TEST_ASSERT_EQUAL_UINT(sizeof(SEARCHGW), MqttsnV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(SEARCHGW, g_out, sizeof(SEARCHGW));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(SEARCHGW), MqttsnV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(SEARCHGW, g_out, EMBED_SIZEOF(SEARCHGW));
 }
 
 // Sec 5.2.2 Table 3: the MsgType octets. A receiver dispatches on them.
@@ -420,15 +420,15 @@ void test_header_parse_refuses_an_inconsistent_length(void)
 {
     static const embed_u8 SHORT_TOTAL[4] = {1, 0x00, 0x02, MQTTSN_PINGREQ};
     // The 3-octet form with a total of 2 cannot cover its own three octets plus a MsgType.
-    TEST_ASSERT_FALSE(parse_header(SHORT_TOTAL, sizeof(SHORT_TOTAL)));
+    TEST_ASSERT_FALSE(parse_header(SHORT_TOTAL, EMBED_SIZEOF(SHORT_TOTAL)));
 
     // A 3-octet Length with a total of 3 covers only its own field. Thus there is no MsgType octet in it.
     static const embed_u8 NO_TYPE[4] = {1, 0x00, 0x03, MQTTSN_PINGREQ};
-    TEST_ASSERT_FALSE(parse_header(NO_TYPE, sizeof(NO_TYPE)));
+    TEST_ASSERT_FALSE(parse_header(NO_TYPE, EMBED_SIZEOF(NO_TYPE)));
 
     // A Length that claims more octets than the buffer holds waits, and does not decode.
     static const embed_u8 NOT_ALL_THERE[3] = {7, MQTTSN_REGACK, 0x00};
-    TEST_ASSERT_FALSE(parse_header(NOT_ALL_THERE, sizeof(NOT_ALL_THERE)));
+    TEST_ASSERT_FALSE(parse_header(NOT_ALL_THERE, EMBED_SIZEOF(NOT_ALL_THERE)));
 
     // Fewer than two octets is not a header, and neither is no buffer at all.
     static const embed_u8 ONE[1] = {2};
@@ -437,7 +437,7 @@ void test_header_parse_refuses_an_inconsistent_length(void)
 
     // The 3-octet form with only two octets buffered is incomplete.
     static const embed_u8 PARTIAL3[2] = {MQTTSN_LEN3_PREFIX, 0x01};
-    TEST_ASSERT_FALSE(parse_header(PARTIAL3, sizeof(PARTIAL3)));
+    TEST_ASSERT_FALSE(parse_header(PARTIAL3, EMBED_SIZEOF(PARTIAL3)));
 
     // A datagram with two messages walks by the total that each header reports.
     embed_u8 two[16];
@@ -502,9 +502,9 @@ void test_typed_parsers_refuse_a_short_variable_part(void)
 void test_builders_fail_closed(void)
 {
     embed_u8 small[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)(0xAA), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(small)));
     MqttsnV.buf.out = small;
-    MqttsnV.buf.cap = sizeof(small);
+    MqttsnV.buf.cap = EMBED_SIZEOF(small);
     MqttsnV.field.client_id = "node-1";
     MqttsnV.field.duration = 60;
     Mqttsn.build_connect(mqtt_sn_work); // needs 12
@@ -531,7 +531,7 @@ void test_builders_fail_closed(void)
     TEST_ASSERT_FALSE(MqttsnV.ok);
 
     MqttsnV.buf.out = EMBED_NULL;
-    MqttsnV.buf.cap = sizeof(g_out);
+    MqttsnV.buf.cap = EMBED_SIZEOF(g_out);
     Mqttsn.build_pingreq(mqtt_sn_work);
     TEST_ASSERT_FALSE(MqttsnV.ok);
     Mqttsn.build_disconnect(mqtt_sn_work);
@@ -563,7 +563,7 @@ void test_the_length_of_an_id_and_a_name(void)
 {
     static const char LONGEST[] = "abcdefghijklmnopqrstuvw";
     static const char LONGER[] = "abcdefghijklmnopqrstuvwx";
-    TEST_ASSERT_EQUAL_UINT(24u, sizeof(LONGEST));
+    TEST_ASSERT_EQUAL_UINT(24u, EMBED_SIZEOF(LONGEST));
     bind_out();
     MqttsnV.field.client_id = LONGEST;
     Mqttsn.build_connect(mqtt_sn_work);
@@ -600,8 +600,8 @@ void test_each_short_capacity_gives_no_message(void)
     MqttsnV.field.with_duration = EMBED_TRUE;
     MqttsnV.topic.topic_name = "a/b";
     MqttsnV.data.data = DATA;
-    MqttsnV.data.data_len = sizeof(DATA);
-    for (embed_word i = 0u; i < sizeof(builders) / sizeof(builders[0]); i++)
+    MqttsnV.data.data_len = EMBED_SIZEOF(DATA);
+    for (embed_word i = 0u; i < EMBED_SIZEOF(builders) / EMBED_SIZEOF(builders[0]); i++)
     {
         bind_out();
         builders[i](mqtt_sn_work);
@@ -626,7 +626,7 @@ void test_a_message_past_the_length_field_is_refused(void)
     static embed_u8 data[0x10000u];
     static embed_u8 out[0x10000u + 16u];
     MqttsnV.buf.out = out;
-    MqttsnV.buf.cap = sizeof(out);
+    MqttsnV.buf.cap = EMBED_SIZEOF(out);
     MqttsnV.data.data = data;
     MqttsnV.data.data_len = 0xFFFFu - 9u; // the head of a long PUBLISH has nine octets
     Mqttsn.build_publish(mqtt_sn_work);

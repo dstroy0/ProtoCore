@@ -208,7 +208,7 @@ void protocore_grpc_web_trailers_status(const embed_u8 *work)
     embed_word j = 0;
     GrpcWebV.ok = EMBED_FALSE;
     GrpcWebV.i32 = 0;
-    if (!body || !find_key(body, len, key, sizeof(key) - 1, &j))
+    if (!body || !find_key(body, len, key, EMBED_SIZEOF(key) - 1, &j))
     {
         return;
     }
@@ -243,7 +243,7 @@ void protocore_grpc_web_trailers_message(const embed_u8 *work)
     GrpcWebV.ok = EMBED_FALSE;
     GrpcWebV.text = EMBED_NULL;
     GrpcWebV.text_len = 0;
-    if (!body || !find_key(body, len, key, sizeof(key) - 1, &start))
+    if (!body || !find_key(body, len, key, EMBED_SIZEOF(key) - 1, &start))
     {
         return;
     }

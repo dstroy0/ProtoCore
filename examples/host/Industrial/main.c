@@ -44,7 +44,7 @@
 #define INDUSTRIAL_MASK 0xFFFFFF00u
 
 /** @brief A literal field of a numer.build spec, with its length from the text. */
-#define INDUSTRIAL_LIT(text_) {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(text_) - 1u), (text_)}
+#define INDUSTRIAL_LIT(text_) {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(text_) - 1u), (text_)}
 
 // The addresses of the Modbus data model. The dashboard and SNMP show the same state.
 #define MB_UPTIME_INPUT_REG 0u  // the application publishes the uptime in seconds here, read-only
@@ -112,7 +112,7 @@ static void on_modbus_write(embed_u8 fc, embed_u16 start, embed_u16 count)
 {
     char line[96];
     const mmgr_fval values[] = {MMGR_VHEX(fc), MMGR_VU64(start), MMGR_VU64(count)};
-    (void)EMBED_CALL(numer.build, NumerosCfg, .out = line, .cap = sizeof(line), .spec = MODBUS_WRITE_LINE,
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = line, .cap = EMBED_SIZEOF(line), .spec = MODBUS_WRITE_LINE,
                      .vals = values, .nvals = 3u);
     industrial_say(line);
 }
@@ -126,9 +126,9 @@ static void handle_root(embed_u8 slot, HttpReq *request)
     char body[512];
     const mmgr_fval values[] = {MMGR_VU64(millis() / 1000u), MMGR_VU64(protocore_platform_heap_free()),
                                 MMGR_VU64(MB_SETPOINT_HOLD_REG), MMGR_VU64(ModbusV.value)};
-    const embed_word n = EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = DASHBOARD_PAGE,
-                                    .vals = values, .nvals = 4u);
-    if (n >= sizeof(body))
+    const embed_word n = EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = EMBED_SIZEOF(body),
+                                    .spec = DASHBOARD_PAGE, .vals = values, .nvals = 4u);
+    if (n >= EMBED_SIZEOF(body))
     {
         send_text(slot, 500, "text/plain", "render error");
         return;
@@ -169,7 +169,7 @@ int main(int argc, char **argv)
     SnmpAgentV.system.services = 72;
     SnmpAgent.set_system(protocore_snmp_agent_span());
     SnmpAgentV.object.oid = OID_FREE_HEAP;
-    SnmpAgentV.object.oid_len = sizeof(OID_FREE_HEAP) / sizeof(OID_FREE_HEAP[0]);
+    SnmpAgentV.object.oid_len = EMBED_SIZEOF(OID_FREE_HEAP) / EMBED_SIZEOF(OID_FREE_HEAP[0]);
     SnmpAgentV.object.type = (embed_u8)SNMP_TAG_SNMP_COUNTER64;
     SnmpAgentV.object.getter = get_free_heap;
     SnmpAgent.add_dynamic(protocore_snmp_agent_span());

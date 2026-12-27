@@ -20,7 +20,7 @@ static embed_word g_order_len;
 
 static void order_push(char c)
 {
-    if (g_order_len + 1 < sizeof(g_order))
+    if (g_order_len + 1 < EMBED_SIZEOF(g_order))
     {
         g_order[g_order_len++] = c;
         g_order[g_order_len] = '\0';
@@ -289,12 +289,12 @@ static embed_bool answer_has(const char *text)
 void test_a_refusal_has_no_header_of_the_client_before(void)
 {
     static char long_path[MAX_PATH_LEN + 32u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_path, .val = (embed_u8)'p', .bytes = sizeof(long_path) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_path, .val = (embed_u8)'p', .bytes = EMBED_SIZEOF(long_path) - 1u);
     on_http("/login", HTTP_GET, h_session);
     static const char *const LOGIN = "GET /login HTTP/1.1\r\nHost: x\r\n\r\n";
     static const char *const REFUSED[] = {"400 Bad Request", "413 Payload Too Large", "414 URI Too Long",
                                           "408 Request Timeout"};
-    for (embed_word row = 0u; row < sizeof(REFUSED) / sizeof(REFUSED[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(REFUSED) / EMBED_SIZEOF(REFUSED[0]); row++)
     {
         (void)do_req(0, LOGIN);
         TEST_ASSERT_TRUE(answer_has("Set-Cookie: session=of-the-first-client\r\n"));

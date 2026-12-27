@@ -27,7 +27,7 @@ _Static_assert(IDEMIP_RX_DESCRIPTORS <= MMGR_RING_LOCULI,
 _Static_assert(IDEMIP_RX_DESCRIPTORS <= 256u, "the byte stream carries the number of a receive buffer in one octet");
 
 /** @brief The octets of one record on the send ring: its length, then the frame. */
-#define HOST_LINK_SENT_HEADER ((embed_word)sizeof(embed_u16))
+#define HOST_LINK_SENT_HEADER ((embed_word)EMBED_SIZEOF(embed_u16))
 
 /**
  * @brief The octets of the send ring: a power of two above PROTOCORE_HOST_LINK_FRAMES records of the longest frame.
@@ -70,9 +70,9 @@ static void host_link_rings_set(void)
         return;
     }
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &s_host_link_rx, .buf = s_host_link_rx_order,
-                     .capacity = sizeof(s_host_link_rx_order), .segment_count = 1u);
+                     .capacity = EMBED_SIZEOF(s_host_link_rx_order), .segment_count = 1u);
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &s_host_link_sent, .buf = s_host_link_sent_bytes,
-                     .capacity = sizeof(s_host_link_sent_bytes), .segment_count = 1u);
+                     .capacity = EMBED_SIZEOF(s_host_link_sent_bytes), .segment_count = 1u);
     s_host_link.rings_set = EMBED_TRUE;
 }
 
@@ -160,7 +160,7 @@ static void host_link_rx_open(void)
     s_host_link.rx_window = EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_host_link_rx);
 }
 
-static size_t host_link_rx_claim(const embed_u8 **frame)
+static embed_size host_link_rx_claim(const embed_u8 **frame)
 {
     if (s_host_link.rx_window == 0u)
     {
@@ -185,7 +185,7 @@ static void host_link_rx_release(const embed_u8 *frame)
     EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_host_link_rx, .index = slot);
 }
 
-static embed_u8 *host_link_tx_claim(size_t len)
+static embed_u8 *host_link_tx_claim(embed_size len)
 {
     if (len > IDEMIP_DMA_BUF_STRIDE)
     {
@@ -197,7 +197,7 @@ static embed_u8 *host_link_tx_claim(size_t len)
     return s_host_link.tx_claimed;
 }
 
-static embed_bool host_link_tx_commit(size_t len)
+static embed_bool host_link_tx_commit(embed_size len)
 {
     host_link_rings_set();
     // A link that is down carries no frame. The commit refuses it, and the send of the stack fails.
@@ -219,7 +219,7 @@ static const embed_u8 *host_link_mac(void)
     return HOST_LINK_MAC;
 }
 
-static void host_link_cache(const void *p, size_t len)
+static void host_link_cache(const void *p, embed_size len)
 {
     (void)p;
     (void)len;

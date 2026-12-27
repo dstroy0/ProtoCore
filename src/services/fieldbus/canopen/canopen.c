@@ -23,7 +23,7 @@ static void std_frame(CanFrame *f, embed_u32 id, embed_u8 dlc)
     f->extended = EMBED_FALSE;
     f->rtr = EMBED_FALSE;
     f->dlc = dlc;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = f->data, .val = 0, .bytes = sizeof(f->data));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = f->data, .val = 0, .bytes = EMBED_SIZEOF(f->data));
 }
 
 static embed_bool valid_node(embed_u8 node_id)
@@ -492,7 +492,7 @@ void protocore_canopen_parse_sdo_response(const embed_u8 *work)
     out->is_upload = EMBED_FALSE;
     out->expedited = EMBED_FALSE;
     out->len = 0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out->data, .val = 0, .bytes = sizeof(out->data));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out->data, .val = 0, .bytes = EMBED_SIZEOF(out->data));
 
     if (scs == CANOPEN_SDO_ABORT)
     {

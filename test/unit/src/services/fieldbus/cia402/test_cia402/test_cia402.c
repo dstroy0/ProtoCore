@@ -100,7 +100,7 @@ void test_statusword_mask_value_table(void)
         {0x4Fu, 0x0Fu, CIA402_STATE_FAULT_REACTION_ACTIVE},  // x0xx 1111
         {0x4Fu, 0x08u, CIA402_STATE_FAULT},                  // x0xx 1000
     };
-    for (embed_word i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); i++)
     {
         embed_u16 bare = ROWS[i].value;
         embed_u16 decorated = (embed_u16)(ROWS[i].value | (embed_u16)~ROWS[i].mask);
@@ -354,7 +354,7 @@ void test_sdo_setters_target_the_right_objects(void)
 static CanFrame upload_response(embed_u8 node, embed_u16 index, const embed_u8 *value, embed_u8 n)
 {
     CanFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f)));
     f.id = 0x580u + node;
     f.extended = EMBED_FALSE;
     f.rtr = EMBED_FALSE;
@@ -517,9 +517,9 @@ void test_sdo_get_i32_is_signed(void)
 void test_pdo_pack_and_unpack_round_trip(void)
 {
     embed_u8 buf[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(buf)));
     Cia402V.pack_command_args.buf = buf;
-    Cia402V.pack_command_args.cap = sizeof(buf);
+    Cia402V.pack_command_args.cap = EMBED_SIZEOF(buf);
     Cia402V.pack_command_args.controlword = 0x000Fu;
     Cia402V.pack_command_args.target = -1000;
     Cia402.pack_command(cia402_work);
@@ -543,7 +543,7 @@ void test_pdo_pack_and_unpack_round_trip(void)
     // A real cyclic exchange: Statusword 0x0637 with a position of 2147483647.
     static const embed_u8 TPDO[6] = {0x37, 0x06, 0xFF, 0xFF, 0xFF, 0x7F};
     Cia402V.unpack_status_args.buf = TPDO;
-    Cia402V.unpack_status_args.len = sizeof(TPDO);
+    Cia402V.unpack_status_args.len = EMBED_SIZEOF(TPDO);
     Cia402V.unpack_status_args.statusword = &sw;
     Cia402V.unpack_status_args.actual = &actual;
     Cia402.unpack_status(cia402_work);
@@ -562,7 +562,7 @@ void test_pdo_pack_and_unpack_round_trip(void)
     Cia402.pack_command(cia402_work);
     TEST_ASSERT_EQUAL_size_t(0u, Cia402V.n);
     Cia402V.pack_command_args.buf = EMBED_NULL;
-    Cia402V.pack_command_args.cap = sizeof(buf);
+    Cia402V.pack_command_args.cap = EMBED_SIZEOF(buf);
     Cia402V.pack_command_args.controlword = 0x000Fu;
     Cia402V.pack_command_args.target = 0;
     Cia402.pack_command(cia402_work);

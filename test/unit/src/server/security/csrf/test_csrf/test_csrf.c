@@ -32,7 +32,7 @@ void setUp(void)
 {
     Csrf.reset(protocore_csrf_span());
     CsrfV.secret_args.secret = SECRET;
-    CsrfV.secret_args.len = sizeof(SECRET);
+    CsrfV.secret_args.len = EMBED_SIZEOF(SECRET);
     Csrf.set_secret(protocore_csrf_span());
 }
 void tearDown(void)
@@ -59,18 +59,18 @@ void test_token_is_the_documented_hmac_over_the_nonce(void)
 {
     char token[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = token;
-    CsrfV.issue_args.cap = sizeof(token);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(token);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
 
     embed_u8 nonce[CSRF_NONCE_BYTES] = {1, 0, 0, 0, 0, 0};
     char want_nonce[CSRF_NONCE_BYTES * 2 + 1];
-    hex_of(nonce, sizeof(nonce), want_nonce);
+    hex_of(nonce, EMBED_SIZEOF(nonce), want_nonce);
     TEST_ASSERT_EQUAL_STRING_LEN(want_nonce, token, CSRF_NONCE_BYTES * 2);
     TEST_ASSERT_EQUAL_CHAR('.', token[CSRF_NONCE_BYTES * 2]);
 
-    sha256.hmac_begin(g_work, SECRET, sizeof(SECRET));
-    sha256.take(g_work, nonce, sizeof(nonce));
+    sha256.hmac_begin(g_work, SECRET, EMBED_SIZEOF(SECRET));
+    sha256.take(g_work, nonce, EMBED_SIZEOF(nonce));
     const embed_u8 *const mac = sha256.hmac_finish(g_work);
     char want_sig[CSRF_SIG_BYTES * 2 + 1];
     hex_of(mac, CSRF_SIG_BYTES, want_sig);
@@ -90,9 +90,9 @@ void test_the_nonce_counter_advances_by_one(void)
     {
         embed_u8 nonce[CSRF_NONCE_BYTES] = {(embed_u8)c, 0, 0, 0, 0, 0};
         char want[CSRF_NONCE_BYTES * 2 + 1];
-        hex_of(nonce, sizeof(nonce), want);
+        hex_of(nonce, EMBED_SIZEOF(nonce), want);
         CsrfV.issue_args.out = t;
-        CsrfV.issue_args.cap = sizeof(t);
+        CsrfV.issue_args.cap = EMBED_SIZEOF(t);
         Csrf.issue(protocore_csrf_span());
         TEST_ASSERT_TRUE(CsrfV.n > 0);
         TEST_ASSERT_EQUAL_STRING_LEN(want, t, CSRF_NONCE_BYTES * 2);
@@ -105,7 +105,7 @@ void test_the_token_shape_is_fixed(void)
 {
     char t[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = t;
-    CsrfV.issue_args.cap = sizeof(t);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(t);
     Csrf.issue(protocore_csrf_span());
     int n = CsrfV.n;
     TEST_ASSERT_EQUAL_INT(CSRF_NONCE_BYTES * 2 + 1 + CSRF_SIG_BYTES * 2, n);
@@ -138,7 +138,7 @@ void test_issued_tokens_verify(void)
     {
         char t[CSRF_TOKEN_BUF];
         CsrfV.issue_args.out = t;
-        CsrfV.issue_args.cap = sizeof(t);
+        CsrfV.issue_args.cap = EMBED_SIZEOF(t);
         Csrf.issue(protocore_csrf_span());
         TEST_ASSERT_TRUE(CsrfV.n > 0);
         CsrfV.verify_args.token = t;
@@ -152,11 +152,11 @@ void test_successive_tokens_differ(void)
 {
     char a[CSRF_TOKEN_BUF], b[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = a;
-    CsrfV.issue_args.cap = sizeof(a);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(a);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
     CsrfV.issue_args.out = b;
-    CsrfV.issue_args.cap = sizeof(b);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(b);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
     TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (b), .cap = MMGR_CARCER_MAX,
@@ -175,14 +175,14 @@ void test_every_signature_character_is_checked(void)
 {
     char t[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = t;
-    CsrfV.issue_args.cap = sizeof(t);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(t);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
 
     for (int i = 0; i < CSRF_SIG_BYTES * 2; i++)
     {
         char tampered[CSRF_TOKEN_BUF];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (tampered), .src = (t), .bytes = (sizeof(tampered)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (tampered), .src = (t), .bytes = (EMBED_SIZEOF(tampered)));
         char *c = &tampered[CSRF_NONCE_BYTES * 2 + 1 + i];
         *c = (*c == 'a') ? 'b' : 'a';
         CsrfV.verify_args.token = tampered;
@@ -200,14 +200,14 @@ void test_every_nonce_character_is_checked(void)
 {
     char t[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = t;
-    CsrfV.issue_args.cap = sizeof(t);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(t);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
 
     for (int i = 0; i < CSRF_NONCE_BYTES * 2; i++)
     {
         char tampered[CSRF_TOKEN_BUF];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (tampered), .src = (t), .bytes = (sizeof(tampered)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (tampered), .src = (t), .bytes = (EMBED_SIZEOF(tampered)));
         tampered[i] = (tampered[i] == 'a') ? 'b' : 'a';
         CsrfV.verify_args.token = tampered;
         Csrf.verify(protocore_csrf_span());
@@ -221,7 +221,7 @@ void test_a_token_is_bound_to_its_secret(void)
 {
     char t[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = t;
-    CsrfV.issue_args.cap = sizeof(t);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(t);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
     CsrfV.verify_args.token = t;
@@ -229,9 +229,9 @@ void test_a_token_is_bound_to_its_secret(void)
     TEST_ASSERT_TRUE(CsrfV.valid);
 
     embed_u8 other[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (other), .val = (embed_u8)(0xAB), .bytes = (sizeof(other)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (other), .val = (embed_u8)(0xAB), .bytes = (EMBED_SIZEOF(other)));
     CsrfV.secret_args.secret = other;
-    CsrfV.secret_args.len = sizeof(other);
+    CsrfV.secret_args.len = EMBED_SIZEOF(other);
     Csrf.set_secret(protocore_csrf_span());
     CsrfV.verify_args.token = t;
     Csrf.verify(protocore_csrf_span());
@@ -240,11 +240,11 @@ void test_a_token_is_bound_to_its_secret(void)
     Csrf.reset(protocore_csrf_span());
     // the same nonce under the new secret is a different, valid token
     CsrfV.secret_args.secret = other;
-    CsrfV.secret_args.len = sizeof(other);
+    CsrfV.secret_args.len = EMBED_SIZEOF(other);
     Csrf.set_secret(protocore_csrf_span());
     char u[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = u;
-    CsrfV.issue_args.cap = sizeof(u);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(u);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
     TEST_ASSERT_EQUAL_STRING_LEN(t, u, CSRF_NONCE_BYTES * 2); // same nonce
@@ -261,29 +261,29 @@ void test_a_token_is_bound_to_its_secret(void)
 void test_the_secret_is_capped_at_thirty_two_octets(void)
 {
     embed_u8 long_key[64];
-    for (embed_word i = 0; i < sizeof(long_key); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(long_key); i++)
     {
         long_key[i] = (embed_u8)i;
     }
 
     Csrf.reset(protocore_csrf_span());
     CsrfV.secret_args.secret = long_key;
-    CsrfV.secret_args.len = sizeof(long_key);
+    CsrfV.secret_args.len = EMBED_SIZEOF(long_key);
     Csrf.set_secret(protocore_csrf_span());
     char a[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = a;
-    CsrfV.issue_args.cap = sizeof(a);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(a);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
 
     Csrf.reset(protocore_csrf_span());
     long_key[32] ^= 0xFFu; // an octet past the cap
     CsrfV.secret_args.secret = long_key;
-    CsrfV.secret_args.len = sizeof(long_key);
+    CsrfV.secret_args.len = EMBED_SIZEOF(long_key);
     Csrf.set_secret(protocore_csrf_span());
     char b[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = b;
-    CsrfV.issue_args.cap = sizeof(b);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(b);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
     TEST_ASSERT_EQUAL_STRING(a, b);
@@ -292,11 +292,11 @@ void test_the_secret_is_capped_at_thirty_two_octets(void)
     long_key[31] ^= 0xFFu;
     Csrf.reset(protocore_csrf_span());
     CsrfV.secret_args.secret = long_key;
-    CsrfV.secret_args.len = sizeof(long_key);
+    CsrfV.secret_args.len = EMBED_SIZEOF(long_key);
     Csrf.set_secret(protocore_csrf_span());
     char c[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = c;
-    CsrfV.issue_args.cap = sizeof(c);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(c);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
     TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (c), .cap = MMGR_CARCER_MAX,
@@ -309,7 +309,7 @@ void test_no_secret_fails_closed(void)
     Csrf.reset(protocore_csrf_span());
     char t[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = t;
-    CsrfV.issue_args.cap = sizeof(t);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(t);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_EQUAL_INT(0, CsrfV.n);
     CsrfV.verify_args.token = "010000000000.0102030405060708090a0b0c0d0e";
@@ -317,14 +317,14 @@ void test_no_secret_fails_closed(void)
     TEST_ASSERT_FALSE(CsrfV.valid);
 
     CsrfV.secret_args.secret = SECRET;
-    CsrfV.secret_args.len = sizeof(SECRET);
+    CsrfV.secret_args.len = EMBED_SIZEOF(SECRET);
     Csrf.set_secret(protocore_csrf_span());
     // a null secret pointer clears the length and not leaving the previous secret installed
     CsrfV.secret_args.secret = EMBED_NULL;
     CsrfV.secret_args.len = 5;
     Csrf.set_secret(protocore_csrf_span());
     CsrfV.issue_args.out = t;
-    CsrfV.issue_args.cap = sizeof(t);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(t);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_EQUAL_INT(0, CsrfV.n);
 }
@@ -335,11 +335,11 @@ void test_reset_restarts_the_counter(void)
 {
     char first[CSRF_TOKEN_BUF], again[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = first;
-    CsrfV.issue_args.cap = sizeof(first);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(first);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
     CsrfV.issue_args.out = again;
-    CsrfV.issue_args.cap = sizeof(again);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(again);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
     TEST_ASSERT_TRUE((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (first), .other = (again), .cap = MMGR_CARCER_MAX,
@@ -347,10 +347,10 @@ void test_reset_restarts_the_counter(void)
 
     Csrf.reset(protocore_csrf_span());
     CsrfV.secret_args.secret = SECRET;
-    CsrfV.secret_args.len = sizeof(SECRET);
+    CsrfV.secret_args.len = EMBED_SIZEOF(SECRET);
     Csrf.set_secret(protocore_csrf_span());
     CsrfV.issue_args.out = again;
-    CsrfV.issue_args.cap = sizeof(again);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(again);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
     TEST_ASSERT_EQUAL_STRING(first, again);
@@ -374,7 +374,7 @@ void test_malformed_tokens_are_refused(void)
         "010000000000.0102030405060708090a0b0c0d0e00", // signature too long
         ".0102030405060708090a0b0c0d0e",               // empty nonce
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         CsrfV.verify_args.token = BAD[i];
         Csrf.verify(protocore_csrf_span());
@@ -398,7 +398,7 @@ void test_issue_refuses_a_short_buffer(void)
     char small[CSRF_TOKEN_BUF];
     for (embed_word cap = 0; cap < CSRF_TOKEN_BUF; cap++)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('#'), .bytes = (sizeof(small)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('#'), .bytes = (EMBED_SIZEOF(small)));
         CsrfV.issue_args.out = small;
         CsrfV.issue_args.cap = cap;
         Csrf.issue(protocore_csrf_span());
@@ -420,7 +420,7 @@ void test_verify_holds_no_state(void)
 {
     char t[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = t;
-    CsrfV.issue_args.cap = sizeof(t);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(t);
     Csrf.issue(protocore_csrf_span());
     TEST_ASSERT_TRUE(CsrfV.n > 0);
     CsrfV.verify_args.token = t;

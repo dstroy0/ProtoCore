@@ -134,15 +134,16 @@ void set_cors(const char *origin)
     }
     char *const sb_out = s_resp.cors_header_buf;
     embed_word sb = 0;
-    sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sizeof(s_resp.cors_header_buf), .at = sb,
-                    .text = "Access-Control-Allow-Origin: ");
-    sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sizeof(s_resp.cors_header_buf), .at = sb,
-                    .text = origin);
-    sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sizeof(s_resp.cors_header_buf), .at = sb,
+    sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = EMBED_SIZEOF(s_resp.cors_header_buf),
+                    .at = sb, .text = "Access-Control-Allow-Origin: ");
+    sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = EMBED_SIZEOF(s_resp.cors_header_buf),
+                    .at = sb, .text = origin);
+    sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = EMBED_SIZEOF(s_resp.cors_header_buf),
+                    .at = sb,
                     .text = "\r\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, PATCH, HEAD, "
                             "OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\n");
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_out, .cap = sizeof(s_resp.cors_header_buf), .at = sb) ==
-        0)
+    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_out, .cap = EMBED_SIZEOF(s_resp.cors_header_buf),
+                   .at = sb) == 0)
     {
         s_resp.cors_header_buf[0] = '\0';
     }
@@ -158,13 +159,13 @@ void set_cache_control(const char *value)
     }
     char *const sb_out = s_resp.cache_control_buf;
     embed_word sb = 0;
-    sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sizeof(s_resp.cache_control_buf), .at = sb,
-                    .text = "Cache-Control: ");
-    sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sizeof(s_resp.cache_control_buf), .at = sb,
-                    .text = value);
-    sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sizeof(s_resp.cache_control_buf), .at = sb,
-                    .text = "\r\n");
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_out, .cap = sizeof(s_resp.cache_control_buf),
+    sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = EMBED_SIZEOF(s_resp.cache_control_buf),
+                    .at = sb, .text = "Cache-Control: ");
+    sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = EMBED_SIZEOF(s_resp.cache_control_buf),
+                    .at = sb, .text = value);
+    sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = EMBED_SIZEOF(s_resp.cache_control_buf),
+                    .at = sb, .text = "\r\n");
+    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_out, .cap = EMBED_SIZEOF(s_resp.cache_control_buf),
                    .at = sb) == 0)
     {
         s_resp.cache_control_buf[0] = '\0';
@@ -465,7 +466,7 @@ static embed_word tmpl_render(const char *tmpl, TemplateVar resolver, embed_u8 *
     while (from < end)
     {
         const char *const open = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = from, .cap = (embed_word)(end - from),
-                                            .other = "{{", .other_cap = sizeof("{{"), .ci = EMBED_FALSE);
+                                            .other = "{{", .other_cap = EMBED_SIZEOF("{{"), .ci = EMBED_FALSE);
         at = tmpl_put(out, cap, at, from, (embed_word)((open != EMBED_NULL ? open : end) - from));
         if (open == EMBED_NULL)
         {
@@ -474,7 +475,7 @@ static embed_word tmpl_render(const char *tmpl, TemplateVar resolver, embed_u8 *
         const char *const label = open + 2;
         const char *const close =
             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = label, .cap = (embed_word)(end - label), .other = "}}",
-                       .other_cap = sizeof("}}"), .ci = EMBED_FALSE);
+                       .other_cap = EMBED_SIZEOF("}}"), .ci = EMBED_FALSE);
         const embed_word label_len = close != EMBED_NULL ? (embed_word)(close - label) : 0u;
         if (close == EMBED_NULL || label_len > TMPL_NAME_MAX)
         {
@@ -512,25 +513,25 @@ void send_template(embed_u8 slot_id, int code, const char *content_type, const c
     char header[RESP_HDR_BUF_SIZE];
     embed_word hb = 0;
     hb = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb,
-                    .text = "HTTP/1.1 ", .text_len = sizeof("HTTP/1.1 ") - 1u);
+                    .text = "HTTP/1.1 ", .text_len = EMBED_SIZEOF("HTTP/1.1 ") - 1u);
     hb = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb,
                     .val = (embed_u32)code);
     hb = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb, .text = " ",
-                    .text_len = sizeof(" ") - 1u);
+                    .text_len = EMBED_SIZEOF(" ") - 1u);
     HttpV.code = code;
     Http.status_text(protocore_http_span());
     hb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb,
                     .text = HttpV.text);
     hb = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb,
-                    .text = "\r\nContent-Type: ", .text_len = sizeof("\r\nContent-Type: ") - 1u);
+                    .text = "\r\nContent-Type: ", .text_len = EMBED_SIZEOF("\r\nContent-Type: ") - 1u);
     hb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb,
                     .text = content_type);
     hb = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb,
-                    .text = "\r\nContent-Length: ", .text_len = sizeof("\r\nContent-Length: ") - 1u);
+                    .text = "\r\nContent-Length: ", .text_len = EMBED_SIZEOF("\r\nContent-Length: ") - 1u);
     hb = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb,
                     .sval = (embed_i64)body_len);
     hb = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb,
-                    .text = "\r\n", .text_len = sizeof("\r\n") - 1u);
+                    .text = "\r\n", .text_len = EMBED_SIZEOF("\r\n") - 1u);
     int hlen = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb);
     hlen = proto_append_resp_trailer(header, RESP_HDR_BUF_SIZE, hlen, slot_id, cl);
     if (hlen == 0)
@@ -880,11 +881,11 @@ const char *mime_type(const char *path)
         {"pdf", "application/pdf"},
         {"gz", "application/gzip"},
     };
-    if (ext_len == 0u || ext_len >= sizeof(table[0].ext))
+    if (ext_len == 0u || ext_len >= EMBED_SIZEOF(table[0].ext))
     {
         return PROTOCORE_MIME_OCTET_STREAM;
     }
-    for (embed_word row = 0; row < sizeof(table) / sizeof(table[0]); row++)
+    for (embed_word row = 0; row < EMBED_SIZEOF(table) / EMBED_SIZEOF(table[0]); row++)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ext, .other = table[row].ext, .cap = ext_len + 1u,
                        .ci = EMBED_TRUE))
@@ -917,40 +918,40 @@ static StatsCtx s_stats;
 
 static const char *stats_var(const char *name)
 {
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "uptime_ms", .cap = sizeof("uptime_ms"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "uptime_ms", .cap = EMBED_SIZEOF("uptime_ms"),
                    .ci = EMBED_FALSE))
     {
         return s_stats.uptime;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "requests", .cap = sizeof("requests"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "requests", .cap = EMBED_SIZEOF("requests"),
                    .ci = EMBED_FALSE))
     {
         return s_stats.requests;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "http_2xx", .cap = sizeof("http_2xx"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "http_2xx", .cap = EMBED_SIZEOF("http_2xx"),
                    .ci = EMBED_FALSE))
     {
         return s_stats.n2xx;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "http_4xx", .cap = sizeof("http_4xx"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "http_4xx", .cap = EMBED_SIZEOF("http_4xx"),
                    .ci = EMBED_FALSE))
     {
         return s_stats.n4xx;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "http_5xx", .cap = sizeof("http_5xx"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "http_5xx", .cap = EMBED_SIZEOF("http_5xx"),
                    .ci = EMBED_FALSE))
     {
         return s_stats.n5xx;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "active_conns", .cap = sizeof("active_conns"),
-                   .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "active_conns",
+                   .cap = EMBED_SIZEOF("active_conns"), .ci = EMBED_FALSE))
     {
         return s_stats.active;
     }
     // The not-found tail cannot run. Only stats() calls stats_var, against PROTOCORE_STATS_JSON. The seven placeholders
     // of that asset are exactly the seven names that this tests. Thus the last one always matches. It stays, because
     // the resolver must answer an unknown name.
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "free_heap", .cap = sizeof("free_heap"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "free_heap", .cap = EMBED_SIZEOF("free_heap"),
                    .ci = EMBED_FALSE))
     {
         return s_stats.heap;
@@ -977,13 +978,13 @@ void stats(embed_u8 slot_id)
     Signal.know(protocore_signaling_span());
 
     // millis() is a 32-bit tick counter. Thus the uptime field wraps with it.
-    num_field(s_stats.uptime, sizeof(s_stats.uptime), (embed_u32)up);
-    num_field(s_stats.requests, sizeof(s_stats.requests), sig.requests_total);
-    num_field(s_stats.n2xx, sizeof(s_stats.n2xx), sig.responses_2xx);
-    num_field(s_stats.n4xx, sizeof(s_stats.n4xx), sig.responses_4xx);
-    num_field(s_stats.n5xx, sizeof(s_stats.n5xx), sig.responses_5xx);
-    num_field(s_stats.active, sizeof(s_stats.active), (embed_u32)(active < 0 ? 0 : active));
-    num_field(s_stats.heap, sizeof(s_stats.heap), heap);
+    num_field(s_stats.uptime, EMBED_SIZEOF(s_stats.uptime), (embed_u32)up);
+    num_field(s_stats.requests, EMBED_SIZEOF(s_stats.requests), sig.requests_total);
+    num_field(s_stats.n2xx, EMBED_SIZEOF(s_stats.n2xx), sig.responses_2xx);
+    num_field(s_stats.n4xx, EMBED_SIZEOF(s_stats.n4xx), sig.responses_4xx);
+    num_field(s_stats.n5xx, EMBED_SIZEOF(s_stats.n5xx), sig.responses_5xx);
+    num_field(s_stats.active, EMBED_SIZEOF(s_stats.active), (embed_u32)(active < 0 ? 0 : active));
+    num_field(s_stats.heap, EMBED_SIZEOF(s_stats.heap), heap);
 
     send_template(slot_id, 200, PROTOCORE_MIME_JSON, PROTOCORE_STATS_JSON, stats_var);
 }
@@ -1012,52 +1013,52 @@ static MetricsCtx s_metrics;
 
 static const char *metrics_var(const char *name)
 {
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "uptime_seconds", .cap = sizeof("uptime_seconds"),
-                   .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "uptime_seconds",
+                   .cap = EMBED_SIZEOF("uptime_seconds"), .ci = EMBED_FALSE))
     {
         return s_metrics.uptime;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "requests_total", .cap = sizeof("requests_total"),
-                   .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "requests_total",
+                   .cap = EMBED_SIZEOF("requests_total"), .ci = EMBED_FALSE))
     {
         return s_metrics.requests;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "resp_2xx", .cap = sizeof("resp_2xx"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "resp_2xx", .cap = EMBED_SIZEOF("resp_2xx"),
                    .ci = EMBED_FALSE))
     {
         return s_metrics.n2xx;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "resp_4xx", .cap = sizeof("resp_4xx"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "resp_4xx", .cap = EMBED_SIZEOF("resp_4xx"),
                    .ci = EMBED_FALSE))
     {
         return s_metrics.n4xx;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "resp_5xx", .cap = sizeof("resp_5xx"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "resp_5xx", .cap = EMBED_SIZEOF("resp_5xx"),
                    .ci = EMBED_FALSE))
     {
         return s_metrics.n5xx;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "active_conns", .cap = sizeof("active_conns"),
-                   .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "active_conns",
+                   .cap = EMBED_SIZEOF("active_conns"), .ci = EMBED_FALSE))
     {
         return s_metrics.active;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "max_conns", .cap = sizeof("max_conns"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "max_conns", .cap = EMBED_SIZEOF("max_conns"),
                    .ci = EMBED_FALSE))
     {
         return s_metrics.max;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "free_heap", .cap = sizeof("free_heap"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "free_heap", .cap = EMBED_SIZEOF("free_heap"),
                    .ci = EMBED_FALSE))
     {
         return s_metrics.heap;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "min_free_heap", .cap = sizeof("min_free_heap"),
-                   .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "min_free_heap",
+                   .cap = EMBED_SIZEOF("min_free_heap"), .ci = EMBED_FALSE))
     {
         return s_metrics.minheap;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "heap_size", .cap = sizeof("heap_size"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "heap_size", .cap = EMBED_SIZEOF("heap_size"),
                    .ci = EMBED_FALSE))
     {
         return s_metrics.heapsize;
@@ -1065,8 +1066,8 @@ static const char *metrics_var(const char *name)
     // The not-found tail cannot run. Only the placeholders in PROTOCORE_METRICS_PROM.txt drive metrics_var, and each of
     // the 11 resolves to a case above. A test proves that. test_metrics_emits_prometheus asserts that every sample line
     // carries a value. Thus it fails when a placeholder stops its resolve.
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "max_alloc_heap", .cap = sizeof("max_alloc_heap"),
-                   .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "max_alloc_heap",
+                   .cap = EMBED_SIZEOF("max_alloc_heap"), .ci = EMBED_FALSE))
     {
         return s_metrics.maxalloc;
     }
@@ -1095,17 +1096,17 @@ void metrics(embed_u8 slot_id)
     SignalV.out = &sig;
     Signal.know(protocore_signaling_span());
 
-    num_field(s_metrics.uptime, sizeof(s_metrics.uptime), (embed_u32)(up / 1000UL));
-    num_field(s_metrics.requests, sizeof(s_metrics.requests), sig.requests_total);
-    num_field(s_metrics.n2xx, sizeof(s_metrics.n2xx), sig.responses_2xx);
-    num_field(s_metrics.n4xx, sizeof(s_metrics.n4xx), sig.responses_4xx);
-    num_field(s_metrics.n5xx, sizeof(s_metrics.n5xx), sig.responses_5xx);
-    num_field(s_metrics.active, sizeof(s_metrics.active), (embed_u32)(active < 0 ? 0 : active));
-    num_field(s_metrics.max, sizeof(s_metrics.max), (embed_u32)MAX_CONNS);
-    num_field(s_metrics.heap, sizeof(s_metrics.heap), heap);
-    num_field(s_metrics.minheap, sizeof(s_metrics.minheap), min_heap);
-    num_field(s_metrics.heapsize, sizeof(s_metrics.heapsize), heap_size);
-    num_field(s_metrics.maxalloc, sizeof(s_metrics.maxalloc), max_alloc);
+    num_field(s_metrics.uptime, EMBED_SIZEOF(s_metrics.uptime), (embed_u32)(up / 1000UL));
+    num_field(s_metrics.requests, EMBED_SIZEOF(s_metrics.requests), sig.requests_total);
+    num_field(s_metrics.n2xx, EMBED_SIZEOF(s_metrics.n2xx), sig.responses_2xx);
+    num_field(s_metrics.n4xx, EMBED_SIZEOF(s_metrics.n4xx), sig.responses_4xx);
+    num_field(s_metrics.n5xx, EMBED_SIZEOF(s_metrics.n5xx), sig.responses_5xx);
+    num_field(s_metrics.active, EMBED_SIZEOF(s_metrics.active), (embed_u32)(active < 0 ? 0 : active));
+    num_field(s_metrics.max, EMBED_SIZEOF(s_metrics.max), (embed_u32)MAX_CONNS);
+    num_field(s_metrics.heap, EMBED_SIZEOF(s_metrics.heap), heap);
+    num_field(s_metrics.minheap, EMBED_SIZEOF(s_metrics.minheap), min_heap);
+    num_field(s_metrics.heapsize, EMBED_SIZEOF(s_metrics.heapsize), heap_size);
+    num_field(s_metrics.maxalloc, EMBED_SIZEOF(s_metrics.maxalloc), max_alloc);
 
     send_template(slot_id, 200, "text/plain; version=0.0.4; charset=utf-8", PROTOCORE_METRICS_PROM, metrics_var);
 }
@@ -1178,7 +1179,7 @@ const char PROTOCORE_RESP_HDR_OVERFLOW[] = "HTTP/1.1 500 Internal Server Error\r
                                            "Connection: close\r\n\r\n";
 // The step takes sizeof at the definition, where the array bound is still visible. The send site sees only `extern
 // const char[]`. Thus a measure there is a scan of a string whose length the code already knows.
-const embed_word PROTOCORE_RESP_HDR_OVERFLOW_LEN = sizeof(PROTOCORE_RESP_HDR_OVERFLOW) - 1;
+const embed_word PROTOCORE_RESP_HDR_OVERFLOW_LEN = EMBED_SIZEOF(PROTOCORE_RESP_HDR_OVERFLOW) - 1;
 
 int proto_append_resp_trailer(char *buf, embed_word cap, int hlen, embed_u8 slot_id, const char *cl)
 {
@@ -1209,13 +1210,13 @@ int proto_append_resp_trailer(char *buf, embed_word cap, int hlen, embed_u8 slot
     if (HttpClockV.n > 0)
     {
         embed_word sb_date_hdr = 0;
-        sb_date_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = date_hdr, .cap = sizeof(date_hdr),
+        sb_date_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = date_hdr, .cap = EMBED_SIZEOF(date_hdr),
                                  .at = sb_date_hdr, .text = "Date: ");
-        sb_date_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = date_hdr, .cap = sizeof(date_hdr),
+        sb_date_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = date_hdr, .cap = EMBED_SIZEOF(date_hdr),
                                  .at = sb_date_hdr, .text = HttpClockV.imf);
-        sb_date_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = date_hdr, .cap = sizeof(date_hdr),
+        sb_date_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = date_hdr, .cap = EMBED_SIZEOF(date_hdr),
                                  .at = sb_date_hdr, .text = "\r\n");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = date_hdr, .cap = sizeof(date_hdr),
+        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = date_hdr, .cap = EMBED_SIZEOF(date_hdr),
                        .at = sb_date_hdr) == 0)
         {
             date_hdr[0] = '\0';
@@ -1286,29 +1287,29 @@ void send_bin(embed_u8 slot_id, int code, const char *content_type, const embed_
 
     char header[RESP_HDR_BUF_SIZE];
     embed_word sb_header2 = 0;
-    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header2,
-                            .text = "HTTP/1.1 ");
-    sb_header2 = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header2,
-                            .sval = (embed_i64)(code));
-    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header2,
-                            .text = " ");
+    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header2, .text = "HTTP/1.1 ");
+    sb_header2 = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header2, .sval = (embed_i64)(code));
+    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header2, .text = " ");
     HttpV.code = code;
     Http.status_text(protocore_http_span());
-    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header2,
-                            .text = HttpV.text);
-    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header2,
-                            .text = "\r\nContent-Type: ");
-    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header2,
-                            .text = content_type);
-    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header2,
-                            .text = "\r\nContent-Length: ");
-    sb_header2 = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header2,
-                            .sval = (embed_i64)body_len);
-    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header2,
-                            .text = "\r\n");
-    int hlen =
-        (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header2);
-    hlen = proto_append_resp_trailer(header, sizeof(header), hlen, slot_id, cl);
+    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header2, .text = HttpV.text);
+    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header2, .text = "\r\nContent-Type: ");
+    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header2, .text = content_type);
+    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header2, .text = "\r\nContent-Length: ");
+    sb_header2 = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header2, .sval = (embed_i64)body_len);
+    sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header2, .text = "\r\n");
+    int hlen = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                               .at = sb_header2);
+    hlen = proto_append_resp_trailer(header, EMBED_SIZEOF(header), hlen, slot_id, cl);
     if (hlen == 0)
     {
         protocore_resp_head_refuse(slot_id);
@@ -1342,22 +1343,23 @@ void send_empty(embed_u8 slot_id, int code)
 
     char header[RESP_HDR_BUF_SIZE];
     embed_word sb_header3 = 0;
-    sb_header3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header3,
-                            .text = "HTTP/1.1 ");
-    sb_header3 = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header3,
-                            .sval = (embed_i64)(code));
-    sb_header3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header3,
-                            .text = " ");
+    sb_header3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header3, .text = "HTTP/1.1 ");
+    sb_header3 = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header3, .sval = (embed_i64)(code));
+    sb_header3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header3, .text = " ");
     HttpV.code = code;
     Http.status_text(protocore_http_span());
-    sb_header3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header3,
-                            .text = HttpV.text);
-    sb_header3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header3,
-                            // RFC 9110 sec 8.6: an answer 1xx and an answer 204 have no Content-Length
-                            .text = (code == 204 || code < 200) ? "\r\n" : "\r\nContent-Length: 0\r\n");
-    int hlen =
-        (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header3);
-    hlen = proto_append_resp_trailer(header, sizeof(header), hlen, slot_id, cl);
+    sb_header3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header3, .text = HttpV.text);
+    sb_header3 =
+        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header), .at = sb_header3,
+                   // RFC 9110 sec 8.6: an answer 1xx and an answer 204 have no Content-Length
+                   .text = (code == 204 || code < 200) ? "\r\n" : "\r\nContent-Length: 0\r\n");
+    int hlen = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                               .at = sb_header3);
+    hlen = proto_append_resp_trailer(header, EMBED_SIZEOF(header), hlen, slot_id, cl);
     if (hlen == 0)
     {
         protocore_resp_head_refuse(slot_id);
@@ -1393,25 +1395,25 @@ void redirect(embed_u8 slot_id, int code, const char *location)
 
     char header[RESP_HDR_BUF_SIZE];
     embed_word sb_header4 = 0;
-    sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header4,
-                            .text = "HTTP/1.1 ");
-    sb_header4 = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header4,
-                            .sval = (embed_i64)(code));
-    sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header4,
-                            .text = " ");
+    sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header4, .text = "HTTP/1.1 ");
+    sb_header4 = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header4, .sval = (embed_i64)(code));
+    sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header4, .text = " ");
     HttpV.code = code;
     Http.status_text(protocore_http_span());
-    sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header4,
-                            .text = HttpV.text);
-    sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header4,
-                            .text = "\r\nLocation: ");
-    sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header4,
-                            .text = location);
-    sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header4,
-                            .text = "\r\nContent-Length: 0\r\n");
-    int hlen =
-        (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header4);
-    hlen = proto_append_resp_trailer(header, sizeof(header), hlen, slot_id, cl);
+    sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header4, .text = HttpV.text);
+    sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header4, .text = "\r\nLocation: ");
+    sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header4, .text = location);
+    sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                            .at = sb_header4, .text = "\r\nContent-Length: 0\r\n");
+    int hlen = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                               .at = sb_header4);
+    hlen = proto_append_resp_trailer(header, EMBED_SIZEOF(header), hlen, slot_id, cl);
     if (hlen == 0)
     {
         protocore_resp_head_refuse(slot_id);

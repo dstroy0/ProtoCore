@@ -29,26 +29,26 @@ void test_datasheet_crc_check_value(void)
 {
     static const embed_u8 BEEF[2] = {0xBE, 0xEF};
     Sht3xV.crc8_args.data = BEEF;
-    Sht3xV.crc8_args.len = sizeof(BEEF);
+    Sht3xV.crc8_args.len = EMBED_SIZEOF(BEEF);
     Sht3x.crc8(protocore_sht3x_span());
     TEST_ASSERT_EQUAL_HEX8(0x92, Sht3xV.crc);
 
     // the CRC covers exactly the two data bytes. Thus a different pair gives a different check byte
     static const embed_u8 OTHER[2] = {0xBE, 0xEE};
     Sht3xV.crc8_args.data = OTHER;
-    Sht3xV.crc8_args.len = sizeof(OTHER);
+    Sht3xV.crc8_args.len = EMBED_SIZEOF(OTHER);
     Sht3x.crc8(protocore_sht3x_span());
     TEST_ASSERT_NOT_EQUAL(0x92, Sht3xV.crc);
     static const embed_u8 SWAPPED[2] = {0xEF, 0xBE};
     Sht3xV.crc8_args.data = SWAPPED;
-    Sht3xV.crc8_args.len = sizeof(SWAPPED);
+    Sht3xV.crc8_args.len = EMBED_SIZEOF(SWAPPED);
     Sht3x.crc8(protocore_sht3x_span());
     TEST_ASSERT_NOT_EQUAL(0x92, Sht3xV.crc);
 
     // an initialization of 0xFF and not 0x00 is what makes a zero word check non-zero
     static const embed_u8 ZEROS[2] = {0x00, 0x00};
     Sht3xV.crc8_args.data = ZEROS;
-    Sht3xV.crc8_args.len = sizeof(ZEROS);
+    Sht3xV.crc8_args.len = EMBED_SIZEOF(ZEROS);
     Sht3x.crc8(protocore_sht3x_span());
     TEST_ASSERT_NOT_EQUAL(0x00, Sht3xV.crc);
 }

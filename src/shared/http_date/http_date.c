@@ -67,14 +67,16 @@ void protocore_http_date_format(const embed_u8 *work)
     // Each field has one width. Thus the whole form is 29 octets, and one bound of the builder tells whether it fits.
     embed_word b = 0;
     b = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = out_cap, .at = b,
-                   .text = PROTOCORE_HTTP_DATE_DAY[broken_down.wday], .text_len = sizeof PROTOCORE_HTTP_DATE_DAY[0]);
+                   .text = PROTOCORE_HTTP_DATE_DAY[broken_down.wday],
+                   .text_len = EMBED_SIZEOF(PROTOCORE_HTTP_DATE_DAY[0]));
     b = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = out_cap, .at = b, .text = ", ",
                    .text_len = 2);
     b = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = out, .cap = out_cap, .at = b,
                    .val = (embed_u32)broken_down.mday, .min = PROTOCORE_HTTP_DATE_2DIGIT);
     b = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = out_cap, .at = b, .ch = ' ');
     b = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = out_cap, .at = b,
-                   .text = PROTOCORE_HTTP_DATE_MON[broken_down.month], .text_len = sizeof PROTOCORE_HTTP_DATE_MON[0]);
+                   .text = PROTOCORE_HTTP_DATE_MON[broken_down.month],
+                   .text_len = EMBED_SIZEOF(PROTOCORE_HTTP_DATE_MON[0]));
     b = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = out_cap, .at = b, .ch = ' ');
     b = EMBED_CALL(verba_numerus.u32w, VerbaNumerusCfg, .out = out, .cap = out_cap, .at = b, .val = (embed_u32)year,
                    .min = PROTOCORE_HTTP_DATE_4DIGIT);

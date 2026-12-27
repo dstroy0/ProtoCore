@@ -57,16 +57,16 @@ void test_rfc7296_detection_notify_layout(void)
     TEST_ASSERT_EQUAL_INT(20, PROTOCORE_IKE_NATD_HASH_LEN);
 
     embed_u8 want_hash[PROTOCORE_IKE_NATD_HASH_LEN];
-    TEST_ASSERT_EQUAL_size_t(20, digest_of(SPI_I, SPI_R, IP4, sizeof(IP4), 500, want_hash));
+    TEST_ASSERT_EQUAL_size_t(20, digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 500, want_hash));
 
     embed_u8 out[64];
     IkeNattV.spi.init_spi = SPI_I;
     IkeNattV.spi.resp_spi = SPI_R;
     IkeNattV.addr.ip = IP4;
-    IkeNattV.addr.ip_len = sizeof(IP4);
+    IkeNattV.addr.ip_len = EMBED_SIZEOF(IP4);
     IkeNattV.addr.port = 500;
     IkeNattV.out.buf = out;
-    IkeNattV.out.cap = sizeof(out);
+    IkeNattV.out.cap = EMBED_SIZEOF(out);
     IkeNattV.out.next_payload = IKE_PL_NOTIFY; // another Notify follows this one
     IkeNatt.source_build(ikev2_natt_work);
 
@@ -98,45 +98,45 @@ void test_every_digest_input_matters(void)
 {
     embed_u8 base[20];
     embed_u8 other[20];
-    TEST_ASSERT_EQUAL_size_t(20, digest_of(SPI_I, SPI_R, IP4, sizeof(IP4), 500, base));
+    TEST_ASSERT_EQUAL_size_t(20, digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 500, base));
 
     // A different initiator SPI.
     embed_u8 spi[8];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (spi), .src = (SPI_I), .bytes = (8));
     spi[7] = (embed_u8)(spi[7] ^ 0x01);
-    digest_of(spi, SPI_R, IP4, sizeof(IP4), 500, other);
+    digest_of(spi, SPI_R, IP4, EMBED_SIZEOF(IP4), 500, other);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
 
     // A different responder SPI.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (spi), .src = (SPI_R), .bytes = (8));
     spi[7] = (embed_u8)(spi[7] ^ 0x01);
-    digest_of(SPI_I, spi, IP4, sizeof(IP4), 500, other);
+    digest_of(SPI_I, spi, IP4, EMBED_SIZEOF(IP4), 500, other);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
 
     // The SPIs swapped: the header order is part of the digest. Thus this is a different value.
-    digest_of(SPI_R, SPI_I, IP4, sizeof(IP4), 500, other);
+    digest_of(SPI_R, SPI_I, IP4, EMBED_SIZEOF(IP4), 500, other);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
 
     // A different address, which is what a NAT rewrote.
     embed_u8 ip[4];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (ip), .src = (IP4), .bytes = (4));
     ip[3] = (embed_u8)(ip[3] ^ 0x01);
-    digest_of(SPI_I, SPI_R, ip, sizeof(ip), 500, other);
+    digest_of(SPI_I, SPI_R, ip, EMBED_SIZEOF(ip), 500, other);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
 
     // A different port, which is what a port-translating NAT rewrote.
-    digest_of(SPI_I, SPI_R, IP4, sizeof(IP4), 4500, other);
+    digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 4500, other);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
 
     // The port goes in big endian. Thus 0x0100 and 0x0001 are not the same input.
     embed_u8 a[20];
     embed_u8 b[20];
-    digest_of(SPI_I, SPI_R, IP4, sizeof(IP4), 0x0100, a);
-    digest_of(SPI_I, SPI_R, IP4, sizeof(IP4), 0x0001, b);
+    digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 0x0100, a);
+    digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 0x0001, b);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (20))) != 0);
 
     // The same inputs always give the same digest.
-    digest_of(SPI_I, SPI_R, IP4, sizeof(IP4), 500, other);
+    digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 500, other);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(base, other, 20);
 }
 
@@ -163,7 +163,7 @@ void test_address_length_is_four_or_sixteen(void)
     IkeNattV.addr.ip_len = 5;
     IkeNattV.addr.port = 500;
     IkeNattV.out.buf = buf;
-    IkeNattV.out.cap = sizeof(buf);
+    IkeNattV.out.cap = EMBED_SIZEOF(buf);
     IkeNattV.out.next_payload = IKE_PL_NONE;
     IkeNatt.source_build(ikev2_natt_work);
     TEST_ASSERT_EQUAL_size_t(0, IkeNattV.n);
@@ -176,13 +176,13 @@ void test_address_length_is_four_or_sixteen(void)
 void test_nat_detection_verdicts(void)
 {
     embed_u8 sent[20];
-    digest_of(SPI_I, SPI_R, IP4, sizeof(IP4), 500, sent);
+    digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 500, sent);
 
     // The observed source is what the peer said it was: no NAT on that axis.
     IkeNattV.spi.init_spi = SPI_I;
     IkeNattV.spi.resp_spi = SPI_R;
     IkeNattV.addr.ip = IP4;
-    IkeNattV.addr.ip_len = sizeof(IP4);
+    IkeNattV.addr.ip_len = EMBED_SIZEOF(IP4);
     IkeNattV.addr.port = 500;
     IkeNattV.digest.received = sent;
     IkeNatt.match(ikev2_natt_work);
@@ -200,18 +200,18 @@ void test_nat_detection_verdicts(void)
     // The same test on the destination axis says this system is behind a NAT.
     static const embed_u8 OUR_IP[4] = {198, 51, 100, 7}; // RFC 5737 TEST-NET-2
     embed_u8 peer_saw[20];
-    digest_of(SPI_I, SPI_R, IP4, sizeof(IP4), 500, peer_saw); // the peer sent to a translated address
+    digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 500, peer_saw); // the peer sent to a translated address
     IkeNattV.addr.ip = OUR_IP;
-    IkeNattV.addr.ip_len = sizeof(OUR_IP);
+    IkeNattV.addr.ip_len = EMBED_SIZEOF(OUR_IP);
     IkeNattV.addr.port = 500;
     IkeNattV.digest.received = peer_saw;
     IkeNatt.self_behind_nat(ikev2_natt_work);
     TEST_ASSERT_TRUE(IkeNattV.ok);
 
     embed_u8 our_own[20];
-    digest_of(SPI_I, SPI_R, OUR_IP, sizeof(OUR_IP), 500, our_own);
+    digest_of(SPI_I, SPI_R, OUR_IP, EMBED_SIZEOF(OUR_IP), 500, our_own);
     IkeNattV.addr.ip = OUR_IP;
-    IkeNattV.addr.ip_len = sizeof(OUR_IP);
+    IkeNattV.addr.ip_len = EMBED_SIZEOF(OUR_IP);
     IkeNattV.addr.port = 500;
     IkeNattV.digest.received = our_own;
     IkeNatt.self_behind_nat(ikev2_natt_work);
@@ -232,10 +232,10 @@ void test_built_payload_carries_the_matching_digest(void)
     IkeNattV.spi.init_spi = SPI_I;
     IkeNattV.spi.resp_spi = SPI_R;
     IkeNattV.addr.ip = IP6;
-    IkeNattV.addr.ip_len = sizeof(IP6);
+    IkeNattV.addr.ip_len = EMBED_SIZEOF(IP6);
     IkeNattV.addr.port = PROTOCORE_NATT_PORT;
     IkeNattV.out.buf = out;
-    IkeNattV.out.cap = sizeof(out);
+    IkeNattV.out.cap = EMBED_SIZEOF(out);
     IkeNattV.out.next_payload = IKE_PL_NONE;
     IkeNatt.source_build(ikev2_natt_work);
     TEST_ASSERT_EQUAL_size_t(28, IkeNattV.n);
@@ -249,7 +249,7 @@ void test_built_payload_carries_the_matching_digest(void)
     IkeNatt.source_build(ikev2_natt_work);
     TEST_ASSERT_EQUAL_size_t(0, IkeNattV.n);
     IkeNattV.out.buf = EMBED_NULL;
-    IkeNattV.out.cap = sizeof(out);
+    IkeNattV.out.cap = EMBED_SIZEOF(out);
     IkeNatt.source_build(ikev2_natt_work);
     TEST_ASSERT_EQUAL_size_t(0, IkeNattV.n);
 }
@@ -298,7 +298,7 @@ void test_rfc3948_non_esp_marker(void)
     // Marker then an IKE header whose Initiator's SPI leads.
     static const embed_u8 IKE_MSG[12] = {0, 0, 0, 0, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
     IkeNattV.pkt.p = IKE_MSG;
-    IkeNattV.pkt.len = sizeof(IKE_MSG);
+    IkeNattV.pkt.len = EMBED_SIZEOF(IKE_MSG);
     IkeNatt.is_ike(ikev2_natt_work);
     TEST_ASSERT_TRUE(IkeNattV.ok);
 
@@ -308,7 +308,7 @@ void test_rfc3948_non_esp_marker(void)
         embed_u8 esp[12] = {0, 0, 0, 0, 0x00, 0x00, 0x00, 0x01, 0, 0, 0, 0};
         esp[i] = 0x01;
         IkeNattV.pkt.p = esp;
-        IkeNattV.pkt.len = sizeof(esp);
+        IkeNattV.pkt.len = EMBED_SIZEOF(esp);
         IkeNatt.is_ike(ikev2_natt_work);
         TEST_ASSERT_FALSE(IkeNattV.ok);
     }
@@ -316,7 +316,7 @@ void test_rfc3948_non_esp_marker(void)
     // A datagram too short to hold the marker is neither.
     static const embed_u8 SHORT[3] = {0, 0, 0};
     IkeNattV.pkt.p = SHORT;
-    IkeNattV.pkt.len = sizeof(SHORT);
+    IkeNattV.pkt.len = EMBED_SIZEOF(SHORT);
     IkeNatt.is_ike(ikev2_natt_work);
     TEST_ASSERT_FALSE(IkeNattV.ok);
 

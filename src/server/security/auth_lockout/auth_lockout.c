@@ -40,7 +40,7 @@ typedef struct
 
 // The caller's borrow, split: the whole table, at its offset.
 #define LOCKOUT_OFF_CTX 0u
-EMBED_STATIC_ASSERT(LOCKOUT_OFF_CTX + sizeof(LockoutCtx) <= PROTOCORE_AUTH_LOCKOUT_BORROW,
+EMBED_STATIC_ASSERT(LOCKOUT_OFF_CTX + EMBED_SIZEOF(LockoutCtx) <= PROTOCORE_AUTH_LOCKOUT_BORROW,
                     "PROTOCORE_AUTH_LOCKOUT_BORROW is short of the bucket table - raise it in protocore_config.h, "
                     "which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
@@ -49,7 +49,7 @@ EMBED_STATIC_ASSERT(LOCKOUT_OFF_CTX + sizeof(LockoutCtx) <= PROTOCORE_AUTH_LOCKO
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    LOCKOUT_OFF_CTX % _Alignof(LockoutCtx) == 0,
+    LOCKOUT_OFF_CTX % EMBED_ALIGNOF(LockoutCtx) == 0,
     "LOCKOUT_OFF_CTX is not a multiple of alignof(LockoutCtx) - LOCKOUT_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 

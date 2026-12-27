@@ -52,7 +52,7 @@ typedef struct
 // that pointer plus a compile-time offset. Thus the assert below proves the span covers them before
 // anything runs.
 #define H2_SERVER_OFF_CTX 0u
-EMBED_STATIC_ASSERT(H2_SERVER_OFF_CTX + sizeof(H2ServerCtx) <= PROTOCORE_H2_SERVER_BORROW,
+EMBED_STATIC_ASSERT(H2_SERVER_OFF_CTX + EMBED_SIZEOF(H2ServerCtx) <= PROTOCORE_H2_SERVER_BORROW,
                     "PROTOCORE_H2_SERVER_BORROW is short of the module context - raise it in"
                     " protocore_config.h, which sums it into its arena");
 
@@ -61,7 +61,7 @@ EMBED_STATIC_ASSERT(H2_SERVER_OFF_CTX + sizeof(H2ServerCtx) <= PROTOCORE_H2_SERV
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    H2_SERVER_OFF_CTX % _Alignof(H2ServerCtx) == 0,
+    H2_SERVER_OFF_CTX % EMBED_ALIGNOF(H2ServerCtx) == 0,
     "H2_SERVER_OFF_CTX is not a multiple of alignof(H2ServerCtx) - H2_SERVER_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -173,7 +173,7 @@ static void open_conn(embed_u8 *work)
     (void)work;
     const embed_u8 slot = H2Server.slot;
     H2Callbacks cb;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cb, .val = 0, .bytes = sizeof cb);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cb, .val = 0, .bytes = EMBED_SIZEOF(cb));
     cb.write = cb_write;
     cb.on_header = cb_header;
     cb.on_headers_end = cb_headers_end;
@@ -195,7 +195,7 @@ static void data(const embed_u8 *work)
     embed_u8 buf[512];
     for (;;)
     {
-        const int n = protocore_tls_read(slot, buf, sizeof buf);
+        const int n = protocore_tls_read(slot, buf, EMBED_SIZEOF(buf));
         if (n <= 0)
         {
             return;

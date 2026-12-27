@@ -48,7 +48,7 @@ static embed_bool text_is(const char *text, embed_word len, const char *want, em
 }
 
 // text_is with the length of a literal.
-#define TEXT_IS(text_, len_, literal_) text_is((text_), (len_), (literal_), sizeof(literal_) - 1u)
+#define TEXT_IS(text_, len_, literal_) text_is((text_), (len_), (literal_), EMBED_SIZEOF(literal_) - 1u)
 
 // RFC 9113 sec 8.2.1 and 8.3: a name of one or more bytes of NAME_BYTES, after one ':' at index 0 at most.
 static embed_bool name_ok(const char *name, embed_word len)
@@ -156,10 +156,10 @@ static void add_header(HttpReq *req, const char *name, embed_word name_len, cons
     }
     Header *const entry = &req->headers[req->header_count];
     req->header_count++;
-    (void)copy_whole(entry->key, sizeof(entry->key), name,
-                     name_len < sizeof(entry->key) ? name_len : sizeof(entry->key) - 1u);
-    (void)copy_whole(entry->val, sizeof(entry->val), value,
-                     value_len < sizeof(entry->val) ? value_len : sizeof(entry->val) - 1u);
+    (void)copy_whole(entry->key, EMBED_SIZEOF(entry->key), name,
+                     name_len < EMBED_SIZEOF(entry->key) ? name_len : EMBED_SIZEOF(entry->key) - 1u);
+    (void)copy_whole(entry->val, EMBED_SIZEOF(entry->val), value,
+                     value_len < EMBED_SIZEOF(entry->val) ? value_len : EMBED_SIZEOF(entry->val) - 1u);
 }
 
 // The Content-Length of the request. A value that is not 1*DIGIT, or a second value, is malformed (RFC 9110 sec 8.6).
@@ -204,7 +204,7 @@ static void take_path(HttpReq *req, embed_u8 *seen, const char *value, embed_wor
     const char *const mark =
         (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = (embed_u8)'?');
     const embed_word path_len = mark != EMBED_NULL ? (embed_word)(mark - value) : len;
-    if (!copy_whole(req->path, sizeof(req->path), value, path_len))
+    if (!copy_whole(req->path, EMBED_SIZEOF(req->path), value, path_len))
     {
         refuse(req, PARSE_URI_TOO_LONG);
         return;
@@ -215,7 +215,7 @@ static void take_path(HttpReq *req, embed_u8 *seen, const char *value, embed_wor
         return;
     }
     const embed_word query_len = len - path_len - 1u;
-    if (!copy_whole(req->query, sizeof(req->query), mark + 1, query_len))
+    if (!copy_whole(req->query, EMBED_SIZEOF(req->query), mark + 1, query_len))
     {
         refuse(req, PARSE_URI_TOO_LONG);
         return;
@@ -238,7 +238,7 @@ static void take_pseudo(HttpReq *req, embed_u8 *seen, const char *name, embed_wo
     if (bit == FIELD_METHOD)
     {
         // The HTTP/1.1 parser gives 400 for a method too long for its field. A cut method can name another one.
-        if (!copy_whole(req->method, sizeof(req->method), value, len))
+        if (!copy_whole(req->method, EMBED_SIZEOF(req->method), value, len))
         {
             refuse(req, PARSE_ERROR);
         }

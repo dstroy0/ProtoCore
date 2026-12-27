@@ -73,7 +73,7 @@ static WalDev dev_over(RamDisk *d)
 }
 
 static embed_u8 g_disk[131072]; // 128 KiB: comfortably covers one pass's seed + put/find traffic below
-static RamDisk g_ramdisk = {g_disk, sizeof(g_disk)};
+static RamDisk g_ramdisk = {g_disk, EMBED_SIZEOF(g_disk)};
 static WalDev g_dev;
 static WalStore g_wal;
 static protocore_dbm g_db;
@@ -111,8 +111,8 @@ void dbench_run(void)
         for (int i = 0; i < NUM_DOCS; i++)
         {
             char id[8];
-            ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (embed_word)(sizeof(id)),
-                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("d") - 1u), "d"},
+            ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (embed_word)(EMBED_SIZEOF(id)),
+                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("d") - 1u), "d"},
                                                            {MMGR_FK_DEC, 3u, 0u, EMBED_NULL},
                                                            MMGR_END},
                               .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
@@ -141,7 +141,7 @@ void dbench_run(void)
         // Read path: dbm index lookup + a pread of the JSON body back out of the WAL data region. Does
         // not append. Thus it is free to run at a much larger N.
         DBENCH_OP("protocore_docstore_get (existing id)", 50000,
-                  sinkl = protocore_docstore_get(&g_ds, "u1", 2, getbuf, sizeof(getbuf)));
+                  sinkl = protocore_docstore_get(&g_ds, "u1", 2, getbuf, EMBED_SIZEOF(getbuf)));
 
         // Field query: scan all NUM_DOCS live documents, parsing each JSON body through the zero-heap
         // json.h reader and comparing the top-level string field. Null callback = count-only (the same

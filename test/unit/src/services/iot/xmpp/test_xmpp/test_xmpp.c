@@ -32,7 +32,7 @@ static char g_buf[512];
 static void reset(void)
 {
     XmppV.out.buf = g_buf;
-    XmppV.out.cap = sizeof(g_buf);
+    XmppV.out.cap = EMBED_SIZEOF(g_buf);
     XmppV.text.in = EMBED_NULL;
     XmppV.text.len = 0;
     XmppV.stream.from = EMBED_NULL;
@@ -48,7 +48,7 @@ static void reset(void)
 static void read_stanza(const char *xml, const char *attr)
 {
     XmppV.out.buf = g_buf;
-    XmppV.out.cap = sizeof(g_buf);
+    XmppV.out.cap = EMBED_SIZEOF(g_buf);
     XmppV.stanza.xml = xml;
     XmppV.stanza.len = xml ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (xml), .cap = MMGR_CARCER_MAX) : 0;
     XmppV.stanza.attr = attr;
@@ -62,7 +62,7 @@ void test_predefined_entities(void)
     static const char IN[] = "a<b>c&d'e\"f";
     reset();
     XmppV.text.in = IN;
-    XmppV.text.len = sizeof(IN) - 1;
+    XmppV.text.len = EMBED_SIZEOF(IN) - 1;
     Xmpp.escape(xmpp_work);
 
     TEST_ASSERT_TRUE(XmppV.ok);
@@ -76,7 +76,7 @@ void test_escape_leaves_ordinary_text_alone(void)
     static const char IN[] = "Wherefore art thou, Romeo?";
     reset();
     XmppV.text.in = IN;
-    XmppV.text.len = sizeof(IN) - 1;
+    XmppV.text.len = EMBED_SIZEOF(IN) - 1;
     Xmpp.escape(xmpp_work);
     TEST_ASSERT_TRUE(XmppV.ok);
     TEST_ASSERT_EQUAL_STRING(IN, g_buf);
@@ -333,7 +333,7 @@ void test_build_refuses_a_short_buffer(void)
     char small[8];
     reset();
     XmppV.out.buf = small;
-    XmppV.out.cap = sizeof(small);
+    XmppV.out.cap = EMBED_SIZEOF(small);
     XmppV.common.to = "romeo@example.net";
     Xmpp.message(xmpp_work);
     TEST_ASSERT_FALSE(XmppV.ok);

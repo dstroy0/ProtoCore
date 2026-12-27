@@ -13,7 +13,7 @@
 void dbench_run(void)
 {
     static embed_u8 src[1024];
-    for (embed_word i = 0; i < sizeof(src); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(src); i++)
     {
         src[i] = (embed_u8)(i * 31 + 7);
     }
@@ -26,7 +26,7 @@ void dbench_run(void)
         DBENCH_BULK("protocore_wal_crc32 (128 B)", 200000, 128, sink += protocore_wal_crc32(src, 128));
         static embed_u8 rec[256];
         DBENCH_OP("protocore_wal_record_encode (128B)", 200000,
-                  sink += (embed_u32)protocore_wal_record_encode(rec, sizeof(rec), 1, src, 128));
+                  sink += (embed_u32)protocore_wal_record_encode(rec, EMBED_SIZEOF(rec), 1, src, 128));
         (void)sink;
         DBENCH_DONE();
     }

@@ -36,7 +36,7 @@ struct DiffServStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define DIFFSERV_OFF_CTX 0u
-EMBED_STATIC_ASSERT(DIFFSERV_OFF_CTX + sizeof(struct DiffServStorage) <= PROTOCORE_DIFFSERV_BORROW,
+EMBED_STATIC_ASSERT(DIFFSERV_OFF_CTX + EMBED_SIZEOF(struct DiffServStorage) <= PROTOCORE_DIFFSERV_BORROW,
                     "PROTOCORE_DIFFSERV_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 

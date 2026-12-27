@@ -37,7 +37,7 @@ struct RadioStorage
 // covers them before anything runs.
 #define RADIO_POWER_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    RADIO_POWER_OFF_CTX + sizeof(struct RadioStorage) <= PROTOCORE_RADIO_POWER_BORROW,
+    RADIO_POWER_OFF_CTX + EMBED_SIZEOF(struct RadioStorage) <= PROTOCORE_RADIO_POWER_BORROW,
     "PROTOCORE_RADIO_POWER_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 

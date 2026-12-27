@@ -27,8 +27,8 @@ static Tls13KeySchedule g_ks;
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ks_bytes), .val = (embed_u8)(0), .bytes = (sizeof(g_ks_bytes)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_ks), .val = (embed_u8)(0), .bytes = (sizeof(g_ks)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ks_bytes), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_ks_bytes)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_ks), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_ks)));
 }
 void tearDown(void)
 {
@@ -1066,7 +1066,7 @@ static void bind_early(const Tls13Kdf *kdf)
 // IKM and nothing ever writes it, which only holds if the bytes start zeroed.
 static void bind_early384(const Tls13Kdf *kdf)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ks_bytes), .val = (embed_u8)(0), .bytes = (sizeof(g_ks_bytes)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ks_bytes), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_ks_bytes)));
     Tls13KsV.bind.kdf = kdf;
     Tls13KsV.bind.ks = &g_ks;
     Tls13KsV.bind.s = g_ks_bytes;
@@ -1116,7 +1116,7 @@ void test_rfc8448_secret_chain(void)
 
     Tls13KsV.bind.ks = &g_ks;
     Tls13KsV.step.ecdhe = RFC8448_ECDHE;
-    Tls13KsV.step.ecdhe_len = sizeof(RFC8448_ECDHE);
+    Tls13KsV.step.ecdhe_len = EMBED_SIZEOF(RFC8448_ECDHE);
     Tls13KsV.step.ch_sh_hash = ch_sh;
     Tls13Ks.handshake(EMBED_NULL);
 
@@ -1189,15 +1189,15 @@ void test_rfc8446_7_3_traffic_key_expansion(void)
     Tls13KsV.derive_args.secret = RFC8448_S_HS;
     Tls13KsV.derive_args.label = "key";
     Tls13KsV.derive_args.out = key;
-    Tls13KsV.derive_args.out_len = sizeof(key);
+    Tls13KsV.derive_args.out_len = EMBED_SIZEOF(key);
     Tls13Ks.expand_label(EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_S_HS_KEY, key, sizeof(key));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_S_HS_KEY, key, EMBED_SIZEOF(key));
 
     Tls13KsV.derive_args.label = "iv";
     Tls13KsV.derive_args.out = iv;
-    Tls13KsV.derive_args.out_len = sizeof(iv);
+    Tls13KsV.derive_args.out_len = EMBED_SIZEOF(iv);
     Tls13Ks.expand_label(EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_S_HS_IV, iv, sizeof(iv));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_S_HS_IV, iv, EMBED_SIZEOF(iv));
 }
 
 // The same three published inputs run through Derive-Secret directly, which is what the steps
@@ -1248,7 +1248,7 @@ void test_dtls_prefix_separates_the_schedules(void)
     Tls13KsV.derive_args.out = tls_out;
     Tls13Ks.derive_secret(EMBED_NULL);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ks_bytes), .val = (embed_u8)(0), .bytes = (sizeof(g_ks_bytes)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ks_bytes), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_ks_bytes)));
     bind_early(&DTLS13_KDF);
     Tls13KsV.derive_args.work = g_hkdf_work;
     Tls13KsV.derive_args.secret = RFC8448_HANDSHAKE;
@@ -1272,13 +1272,13 @@ void test_a_different_ecdhe_gives_a_different_handshake_secret(void)
     embed_u8 ch_sh[32];
     embed_u8 ecdhe[32];
     transcript(SH_END, ch_sh);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (ecdhe), .src = (RFC8448_ECDHE), .bytes = (sizeof(ecdhe)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (ecdhe), .src = (RFC8448_ECDHE), .bytes = (EMBED_SIZEOF(ecdhe)));
     ecdhe[31] ^= 0x01;
 
     bind_early(&TLS13_KDF);
     Tls13KsV.bind.ks = &g_ks;
     Tls13KsV.step.ecdhe = ecdhe;
-    Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
+    Tls13KsV.step.ecdhe_len = EMBED_SIZEOF(ecdhe);
     Tls13KsV.step.ch_sh_hash = ch_sh;
     Tls13Ks.handshake(EMBED_NULL);
 
@@ -1304,7 +1304,7 @@ void test_client_and_server_secrets_differ_at_every_level(void)
     bind_early(&TLS13_KDF);
     Tls13KsV.bind.ks = &g_ks;
     Tls13KsV.step.ecdhe = RFC8448_ECDHE;
-    Tls13KsV.step.ecdhe_len = sizeof(RFC8448_ECDHE);
+    Tls13KsV.step.ecdhe_len = EMBED_SIZEOF(RFC8448_ECDHE);
     Tls13KsV.step.ch_sh_hash = ch_sh;
     Tls13Ks.handshake(EMBED_NULL);
     Tls13KsV.bind.ks = &g_ks;
@@ -1336,19 +1336,19 @@ void test_a_null_borrow_is_refused(void)
     transcript(SH_END, ch_sh);
     Tls13KsV.bind.ks = &g_ks;
     Tls13KsV.step.ecdhe = RFC8448_ECDHE;
-    Tls13KsV.step.ecdhe_len = sizeof(RFC8448_ECDHE);
+    Tls13KsV.step.ecdhe_len = EMBED_SIZEOF(RFC8448_ECDHE);
     Tls13KsV.step.ch_sh_hash = ch_sh;
     Tls13Ks.handshake(EMBED_NULL);
     Tls13KsV.step.ch_sfin_hash = ch_sh;
     Tls13Ks.master(EMBED_NULL);
 
     embed_u8 out[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0x5a), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0x5a), .bytes = (EMBED_SIZEOF(out)));
     Tls13KsV.finished_args.base_secret = RFC8448_S_HS;
     Tls13KsV.finished_args.transcript_hash = ch_sh;
     Tls13KsV.finished_args.out = out;
     Tls13Ks.finished_mac(EMBED_NULL);
-    for (embed_word i = 0; i < sizeof(out); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(out); i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x5a, out[i]); // nothing was written
     }
@@ -1488,9 +1488,10 @@ void test_the_two_hashes_give_different_schedules(void)
     embed_u8 early256[32];
 
     bind_early(&TLS13_KDF);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (early256), .src = (g_ks.s + TLS13_KS_EARLY), .bytes = (sizeof(early256)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (early256), .src = (g_ks.s + TLS13_KS_EARLY),
+               .bytes = (EMBED_SIZEOF(early256)));
 
     bind_early384(&TLS13_KDF);
     TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (early256),
-                                              .other = (g_ks.s + TLS13_KS_EARLY), .bytes = (sizeof(early256)))));
+                                              .other = (g_ks.s + TLS13_KS_EARLY), .bytes = (EMBED_SIZEOF(early256)))));
 }

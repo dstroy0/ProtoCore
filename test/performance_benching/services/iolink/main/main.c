@@ -46,9 +46,9 @@ void dbench_run(void)
 
     // A finalized copy so protocore_iol_verify runs against a valid checksum on every iteration.
     static embed_u8 vframe[4];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (vframe), .src = (frame), .bytes = (sizeof(vframe)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (vframe), .src = (frame), .bytes = (EMBED_SIZEOF(vframe)));
     IolinkV.finalize_args.msg = vframe;
-    IolinkV.finalize_args.len = sizeof(vframe);
+    IolinkV.finalize_args.len = EMBED_SIZEOF(vframe);
     IolinkV.finalize_args.check_idx = check_idx;
     Iolink.finalize(iolink_work);
 
@@ -73,20 +73,20 @@ void dbench_run(void)
 
         // SDCI checksum over the 4-octet frame (seed 0x52 + 8->6 compression); bulk reports MB/s.
         IolinkV.checksum6_args.msg = frame;
-        IolinkV.checksum6_args.len = sizeof(frame);
-        DBENCH_BULK("Iolink.checksum6 x4B", 100000, sizeof(frame),
+        IolinkV.checksum6_args.len = EMBED_SIZEOF(frame);
+        DBENCH_BULK("Iolink.checksum6 x4B", 100000, EMBED_SIZEOF(frame),
                     sink8 += (Iolink.checksum6(iolink_work), IolinkV.value));
 
         // Finalize-in-place (zero checksum field, recompute, OR in) - idempotent. Thus re-running
         // on the same buffer stays valid.
         IolinkV.finalize_args.msg = frame;
-        IolinkV.finalize_args.len = sizeof(frame);
+        IolinkV.finalize_args.len = EMBED_SIZEOF(frame);
         IolinkV.finalize_args.check_idx = check_idx;
         DBENCH_OP("Iolink.finalize x4B", 100000, sink8 += (Iolink.finalize(iolink_work), IolinkV.value));
 
         // Verify a known-good frame (recompute + compare the 6-bit field).
         IolinkV.verify_args.msg = vframe;
-        IolinkV.verify_args.len = sizeof(vframe);
+        IolinkV.verify_args.len = EMBED_SIZEOF(vframe);
         IolinkV.verify_args.check_idx = check_idx;
         DBENCH_OP("Iolink.verify x4B", 100000, sinkb = (Iolink.verify(iolink_work), IolinkV.ok));
 

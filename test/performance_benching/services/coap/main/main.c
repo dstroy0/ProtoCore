@@ -112,17 +112,17 @@ void dbench_run(void)
     static embed_u8 post_block1[13 + 64];
     {
         static const embed_u8 hdr[] = {0x40, 0x02, 0x36, 0x00, 0xB4, 0x74, 0x65, 0x6D, 0x70, 0xD1, 0x03, 0x0A, 0xFF};
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (post_block1), .src = (hdr), .bytes = (sizeof(hdr)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (post_block1), .src = (hdr), .bytes = (EMBED_SIZEOF(hdr)));
         for (int i = 0; i < 64; i++)
         {
-            post_block1[sizeof(hdr) + i] = (embed_u8)i;
+            post_block1[EMBED_SIZEOF(hdr) + i] = (embed_u8)i;
         }
     }
 
     static embed_u8 resp[300];
 
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
 
     for (;;)
     {
@@ -130,23 +130,23 @@ void dbench_run(void)
         volatile embed_word sink = 0;
 
         CoapV.msg.req = get_temp;
-        CoapV.msg.req_len = sizeof(get_temp);
+        CoapV.msg.req_len = EMBED_SIZEOF(get_temp);
         DBENCH_OP("Coap.process GET", 20000, Coap.process(protocore_coap_span()); sink += CoapV.n);
 
         CoapV.msg.req = put_temp;
-        CoapV.msg.req_len = sizeof(put_temp);
+        CoapV.msg.req_len = EMBED_SIZEOF(put_temp);
         DBENCH_OP("Coap.process PUT", 20000, Coap.process(protocore_coap_span()); sink += CoapV.n);
 
         CoapV.msg.req = get_discovery;
-        CoapV.msg.req_len = sizeof(get_discovery);
+        CoapV.msg.req_len = EMBED_SIZEOF(get_discovery);
         DBENCH_OP("Coap.process discovery", 20000, Coap.process(protocore_coap_span()); sink += CoapV.n);
 
         CoapV.msg.req = get_block2;
-        CoapV.msg.req_len = sizeof(get_block2);
+        CoapV.msg.req_len = EMBED_SIZEOF(get_block2);
         DBENCH_BULK("Coap.process block2", 20000, 64, Coap.process(protocore_coap_span()); sink += CoapV.n);
 
         CoapV.msg.req = post_block1;
-        CoapV.msg.req_len = sizeof(post_block1);
+        CoapV.msg.req_len = EMBED_SIZEOF(post_block1);
         DBENCH_BULK("Coap.process block1", 20000, 64, Coap.process(protocore_coap_span()); sink += CoapV.n);
 
         (void)sink;

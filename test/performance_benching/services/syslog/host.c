@@ -40,7 +40,7 @@ int main(void)
 {
     char out[256];
     const char *msg = "sensor=21.4C rh=48% link=up heap=131072";
-    embed_word len = syslog_line(out, sizeof(out), msg);
+    embed_word len = syslog_line(out, EMBED_SIZEOF(out), msg);
 
     hbench_header();
 
@@ -48,7 +48,7 @@ int main(void)
     {
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(2000000, sink += syslog_line(out, sizeof(out), msg), ns);
+        HBENCH_NS(2000000, sink += syslog_line(out, EMBED_SIZEOF(out), msg), ns);
         hbench_row("syslog", "Syslog.format (RFC 5424)", ns, (double)len);
         (void)sink;
     }

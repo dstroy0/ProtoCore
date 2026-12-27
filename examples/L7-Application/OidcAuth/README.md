@@ -146,13 +146,13 @@ void setup()
         if (rc != protocore_oidc_result::PROTOCORE_OIDC_OK)
         {
             char b[40];
-            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"error\":") - 1u), "{\"error\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((embed_i64)((int)rc))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
+            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"error\":") - 1u), "{\"error\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((embed_i64)((int)rc))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)), .spec = spec, .vals = values, .nvals = 1u); }());
             proto_add_response_header(id, "WWW-Authenticate", "Bearer");
             send_text(id, 401, "application/json", b);
             return;
         }
         char b[192];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"sub\":\"") - 1u), "{\"sub\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(claims.sub)), MMGR_VSTR((const char *)(claims.email))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"sub\":\"") - 1u), "{\"sub\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(claims.sub)), MMGR_VSTR((const char *)(claims.email))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)), .spec = spec, .vals = values, .nvals = 2u); }());
         send_text(id, 200, "application/json", b);
     });
 

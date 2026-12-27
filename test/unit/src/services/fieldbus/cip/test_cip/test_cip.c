@@ -67,9 +67,9 @@ void test_identity_vendor_id_request(void)
 {
     static const embed_u8 WANT[8] = {0x0E, 0x03, 0x20, 0x01, 0x24, 0x01, 0x30, 0x01};
     embed_u8 buf[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(buf)));
     CipV.build_get_attr_single_args.buf = buf;
-    CipV.build_get_attr_single_args.cap = sizeof(buf);
+    CipV.build_get_attr_single_args.cap = EMBED_SIZEOF(buf);
     CipV.build_get_attr_single_args.class_id = 0x0001u;
     CipV.build_get_attr_single_args.instance_id = 0x0001u;
     CipV.build_get_attr_single_args.attribute_id = 0x0001u;
@@ -86,7 +86,7 @@ void test_get_attributes_all_has_no_attribute_segment(void)
     static const embed_u8 WANT[6] = {0x01, 0x02, 0x20, 0x01, 0x24, 0x01};
     embed_u8 buf[16];
     CipV.build_get_attr_all_args.buf = buf;
-    CipV.build_get_attr_all_args.cap = sizeof(buf);
+    CipV.build_get_attr_all_args.cap = EMBED_SIZEOF(buf);
     CipV.build_get_attr_all_args.class_id = 0x0001u;
     CipV.build_get_attr_all_args.instance_id = 0x0001u;
     Cip.build_get_attr_all(cip_work);
@@ -102,7 +102,7 @@ void test_wide_ids_use_the_sixteen_bit_segment_form(void)
 {
     embed_u8 epath[16];
     CipV.build_epath_args.buf = epath;
-    CipV.build_epath_args.cap = sizeof(epath);
+    CipV.build_epath_args.cap = EMBED_SIZEOF(epath);
     CipV.build_epath_args.class_id = 0x0100u;
     CipV.build_epath_args.instance_id = 0x0001u;
     CipV.build_epath_args.attribute_id = 0x0001u;
@@ -115,7 +115,7 @@ void test_wide_ids_use_the_sixteen_bit_segment_form(void)
 
     // All three wide: 4 octets each.
     CipV.build_epath_args.buf = epath;
-    CipV.build_epath_args.cap = sizeof(epath);
+    CipV.build_epath_args.cap = EMBED_SIZEOF(epath);
     CipV.build_epath_args.class_id = 0x1234u;
     CipV.build_epath_args.instance_id = 0xABCDu;
     CipV.build_epath_args.attribute_id = 0x0102u;
@@ -128,7 +128,7 @@ void test_wide_ids_use_the_sixteen_bit_segment_form(void)
 
     // 0xFF is the widest 8-bit id; 0x0100 is the narrowest 16-bit one.
     CipV.build_epath_args.buf = epath;
-    CipV.build_epath_args.cap = sizeof(epath);
+    CipV.build_epath_args.cap = EMBED_SIZEOF(epath);
     CipV.build_epath_args.class_id = 0x00FFu;
     CipV.build_epath_args.instance_id = 0x0100u;
     CipV.build_epath_args.attribute_id = 0;
@@ -149,7 +149,7 @@ void test_epath_is_always_word_aligned(void)
         for (embed_u32 instance = 0x00FEu; instance <= 0x0101u; instance++)
         {
             CipV.build_epath_args.buf = epath;
-            CipV.build_epath_args.cap = sizeof(epath);
+            CipV.build_epath_args.cap = EMBED_SIZEOF(epath);
             CipV.build_epath_args.class_id = (embed_u16)class_id;
             CipV.build_epath_args.instance_id = (embed_u16)instance;
             CipV.build_epath_args.attribute_id = 5;
@@ -161,7 +161,7 @@ void test_epath_is_always_word_aligned(void)
 
             embed_u8 req[24];
             CipV.build_request_args.buf = req;
-            CipV.build_request_args.cap = sizeof(req);
+            CipV.build_request_args.cap = EMBED_SIZEOF(req);
             CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
             CipV.build_request_args.epath = epath;
             CipV.build_request_args.epath_len = n;
@@ -182,12 +182,12 @@ void test_set_attribute_single_appends_the_value(void)
     static const embed_u8 VALUE[5] = {0x04, 'A', 'C', 'M', 'E'}; // SHORT_STRING "ACME"
     embed_u8 buf[24];
     CipV.build_set_attr_single_args.buf = buf;
-    CipV.build_set_attr_single_args.cap = sizeof(buf);
+    CipV.build_set_attr_single_args.cap = EMBED_SIZEOF(buf);
     CipV.build_set_attr_single_args.class_id = 0x0001u;
     CipV.build_set_attr_single_args.instance_id = 0x0001u;
     CipV.build_set_attr_single_args.attribute_id = 0x0007u;
     CipV.build_set_attr_single_args.value = VALUE;
-    CipV.build_set_attr_single_args.value_len = sizeof(VALUE);
+    CipV.build_set_attr_single_args.value_len = EMBED_SIZEOF(VALUE);
     Cip.build_set_attr_single(cip_work);
     embed_word n = CipV.n;
     static const embed_u8 WANT[13] = {0x10, 0x03, 0x20, 0x01, 0x24, 0x01, 0x30, 0x07, 0x04, 'A', 'C', 'M', 'E'};
@@ -196,7 +196,7 @@ void test_set_attribute_single_appends_the_value(void)
 
     // A zero-length value is legal and yields the bare request.
     CipV.build_set_attr_single_args.buf = buf;
-    CipV.build_set_attr_single_args.cap = sizeof(buf);
+    CipV.build_set_attr_single_args.cap = EMBED_SIZEOF(buf);
     CipV.build_set_attr_single_args.class_id = 0x0001u;
     CipV.build_set_attr_single_args.instance_id = 0x0001u;
     CipV.build_set_attr_single_args.attribute_id = 0x0007u;
@@ -208,7 +208,7 @@ void test_set_attribute_single_appends_the_value(void)
 
     // A length without a value is refused.
     CipV.build_set_attr_single_args.buf = buf;
-    CipV.build_set_attr_single_args.cap = sizeof(buf);
+    CipV.build_set_attr_single_args.cap = EMBED_SIZEOF(buf);
     CipV.build_set_attr_single_args.class_id = 1;
     CipV.build_set_attr_single_args.instance_id = 1;
     CipV.build_set_attr_single_args.attribute_id = 7;
@@ -226,7 +226,7 @@ void test_parse_successful_response(void)
     static const embed_u8 RESP[6] = {0x8E, 0x00, 0x00, 0x00, 0x4D, 0x00};
     CipResponse r;
     CipV.parse_response_args.buf = RESP;
-    CipV.parse_response_args.len = sizeof(RESP);
+    CipV.parse_response_args.len = EMBED_SIZEOF(RESP);
     CipV.parse_response_args.out = &r;
     Cip.parse_response(cip_work);
     TEST_ASSERT_TRUE(CipV.ok);
@@ -240,7 +240,7 @@ void test_parse_successful_response(void)
     // No service data at all: a Set reply.
     static const embed_u8 ACK[4] = {0x90, 0x00, 0x00, 0x00};
     CipV.parse_response_args.buf = ACK;
-    CipV.parse_response_args.len = sizeof(ACK);
+    CipV.parse_response_args.len = EMBED_SIZEOF(ACK);
     CipV.parse_response_args.out = &r;
     Cip.parse_response(cip_work);
     TEST_ASSERT_TRUE(CipV.ok);
@@ -256,7 +256,7 @@ void test_additional_status_is_counted_in_words(void)
     static const embed_u8 RESP[10] = {0x8E, 0x00, 0x1F, 0x02, 0x11, 0x22, 0x33, 0x44, 0xAA, 0xBB};
     CipResponse r;
     CipV.parse_response_args.buf = RESP;
-    CipV.parse_response_args.len = sizeof(RESP);
+    CipV.parse_response_args.len = EMBED_SIZEOF(RESP);
     CipV.parse_response_args.out = &r;
     Cip.parse_response(cip_work);
     TEST_ASSERT_TRUE(CipV.ok);
@@ -268,7 +268,7 @@ void test_additional_status_is_counted_in_words(void)
     // One word of additional status, no data left over.
     static const embed_u8 ONE[6] = {0x8E, 0x00, 0x05, 0x01, 0x00, 0x01}; // 0x05 = path destination unknown
     CipV.parse_response_args.buf = ONE;
-    CipV.parse_response_args.len = sizeof(ONE);
+    CipV.parse_response_args.len = EMBED_SIZEOF(ONE);
     CipV.parse_response_args.out = &r;
     Cip.parse_response(cip_work);
     TEST_ASSERT_TRUE(CipV.ok);
@@ -278,7 +278,7 @@ void test_additional_status_is_counted_in_words(void)
     // An additional-status size that runs past the buffer is refused.
     static const embed_u8 LIES[6] = {0x8E, 0x00, 0x05, 0x08, 0x00, 0x01};
     CipV.parse_response_args.buf = LIES;
-    CipV.parse_response_args.len = sizeof(LIES);
+    CipV.parse_response_args.len = EMBED_SIZEOF(LIES);
     CipV.parse_response_args.out = &r;
     Cip.parse_response(cip_work);
     TEST_ASSERT_FALSE(CipV.ok);
@@ -324,7 +324,7 @@ void test_request_refuses_a_misaligned_or_oversized_path(void)
     embed_u8 buf[32];
 
     CipV.build_request_args.buf = buf;
-    CipV.build_request_args.cap = sizeof(buf);
+    CipV.build_request_args.cap = EMBED_SIZEOF(buf);
     CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
     CipV.build_request_args.epath = EPATH;
     CipV.build_request_args.epath_len = 6;
@@ -333,7 +333,7 @@ void test_request_refuses_a_misaligned_or_oversized_path(void)
     Cip.build_request(cip_work);
     TEST_ASSERT_EQUAL_size_t(8u, CipV.n);
     CipV.build_request_args.buf = buf;
-    CipV.build_request_args.cap = sizeof(buf);
+    CipV.build_request_args.cap = EMBED_SIZEOF(buf);
     CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
     CipV.build_request_args.epath = EPATH;
     CipV.build_request_args.epath_len = 5;
@@ -342,7 +342,7 @@ void test_request_refuses_a_misaligned_or_oversized_path(void)
     Cip.build_request(cip_work);
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n);
     CipV.build_request_args.buf = buf;
-    CipV.build_request_args.cap = sizeof(buf);
+    CipV.build_request_args.cap = EMBED_SIZEOF(buf);
     CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
     CipV.build_request_args.epath = EMBED_NULL;
     CipV.build_request_args.epath_len = 6;
@@ -351,7 +351,7 @@ void test_request_refuses_a_misaligned_or_oversized_path(void)
     Cip.build_request(cip_work);
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n);
     CipV.build_request_args.buf = EMBED_NULL;
-    CipV.build_request_args.cap = sizeof(buf);
+    CipV.build_request_args.cap = EMBED_SIZEOF(buf);
     CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
     CipV.build_request_args.epath = EPATH;
     CipV.build_request_args.epath_len = 6;
@@ -360,7 +360,7 @@ void test_request_refuses_a_misaligned_or_oversized_path(void)
     Cip.build_request(cip_work);
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n);
     CipV.build_request_args.buf = buf;
-    CipV.build_request_args.cap = sizeof(buf);
+    CipV.build_request_args.cap = EMBED_SIZEOF(buf);
     CipV.build_request_args.service = CIP_SC_GET_ATTR_SINGLE;
     CipV.build_request_args.epath = EPATH;
     CipV.build_request_args.epath_len = 6;
@@ -425,7 +425,7 @@ void test_epath_refuses_a_short_buffer(void)
     Cip.build_epath(cip_work);
     TEST_ASSERT_EQUAL_size_t(0u, CipV.n); // wide needs 4
     CipV.build_epath_args.buf = EMBED_NULL;
-    CipV.build_epath_args.cap = sizeof(epath);
+    CipV.build_epath_args.cap = EMBED_SIZEOF(epath);
     CipV.build_epath_args.class_id = 1;
     CipV.build_epath_args.instance_id = 1;
     CipV.build_epath_args.attribute_id = 1;
@@ -455,7 +455,7 @@ void test_service_and_reply_service_differ_only_by_the_reply_bit(void)
 {
     embed_u8 req[16];
     CipV.build_get_attr_single_args.buf = req;
-    CipV.build_get_attr_single_args.cap = sizeof(req);
+    CipV.build_get_attr_single_args.cap = EMBED_SIZEOF(req);
     CipV.build_get_attr_single_args.class_id = 0x0001u;
     CipV.build_get_attr_single_args.instance_id = 0x0001u;
     CipV.build_get_attr_single_args.attribute_id = 0x0001u;

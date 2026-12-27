@@ -57,7 +57,7 @@ struct ResolverStorage
 // covers them before anything runs.
 #define DNS_RESOLVER_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    DNS_RESOLVER_OFF_CTX + sizeof(struct ResolverStorage) <= PROTOCORE_DNS_RESOLVER_BORROW,
+    DNS_RESOLVER_OFF_CTX + EMBED_SIZEOF(struct ResolverStorage) <= PROTOCORE_DNS_RESOLVER_BORROW,
     "PROTOCORE_DNS_RESOLVER_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 

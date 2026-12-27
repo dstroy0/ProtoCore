@@ -25,12 +25,12 @@ int main(void)
     // A typical IEC 61850 Data Object reference (indication status value) - the item a client reads most.
     const char *item = "LD0/GGIO1$ST$Ind1$stVal";
     embed_u8 req[128];
-    embed_word req_len = protocore_mms_read_request(0x0102, item, req, sizeof(req));
+    embed_word req_len = protocore_mms_read_request(0x0102, item, req, EMBED_SIZEOF(req));
 
     // A pre-encoded BER AccessResult data value (boolean-ish: 85 01 01) for the response builder.
     const embed_u8 data[] = {0x85, 0x01, 0x01};
     embed_u8 resp[128];
-    embed_word resp_len = protocore_mms_read_response(0x0102, data, sizeof(data), resp, sizeof(resp));
+    embed_word resp_len = protocore_mms_read_response(0x0102, data, EMBED_SIZEOF(data), resp, EMBED_SIZEOF(resp));
 
     hbench_header();
 
@@ -39,7 +39,7 @@ int main(void)
         embed_u8 buf[128];
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(5000000, sink += protocore_mms_read_request(0x0102, item, buf, sizeof(buf)), ns);
+        HBENCH_NS(5000000, sink += protocore_mms_read_request(0x0102, item, buf, EMBED_SIZEOF(buf)), ns);
         hbench_row("mms", "read_request (build)", ns, (double)req_len);
         (void)sink;
     }
@@ -49,7 +49,8 @@ int main(void)
         embed_u8 buf[128];
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(5000000, sink += protocore_mms_read_response(0x0102, data, sizeof(data), buf, sizeof(buf)), ns);
+        HBENCH_NS(5000000,
+                  sink += protocore_mms_read_response(0x0102, data, EMBED_SIZEOF(data), buf, EMBED_SIZEOF(buf)), ns);
         hbench_row("mms", "read_response (build)", ns, (double)resp_len);
         (void)sink;
     }

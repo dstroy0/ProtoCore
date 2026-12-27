@@ -185,7 +185,7 @@ embed_word protocore_net_ssid(char *out, embed_word cap)
         return 0u;
     }
     embed_word length =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)info.ssid, .cap = sizeof(info.ssid));
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)info.ssid, .cap = EMBED_SIZEOF(info.ssid));
     if (length >= cap)
     {
         length = cap - 1u;

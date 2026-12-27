@@ -48,7 +48,7 @@ static nrf_bus g_bus = {nrf_spi, nrf_ce, nullptr};
 static bool northbound_publish(const protocore_gateway_msg *m, void *)
 {
     char topic[48];
-    Gateway.topic(protocore_gateway_span(), m, topic, sizeof(topic));
+    Gateway.topic(protocore_gateway_span(), m, topic, EMBED_SIZEOF(topic));
     Serial.printf("PUBLISH %s  (%u bytes)\n", topic, m->len);
     return true;
 }
@@ -109,7 +109,7 @@ void loop()
 {
     embed_u8 buf[PROTOCORE_NRF24_PAYLOAD];
     embed_u8 pipe = 0;
-    int n = Nrf24.recv(nrf24_work, &g_bus, buf, sizeof(buf), &pipe);
+    int n = Nrf24.recv(nrf24_work, &g_bus, buf, EMBED_SIZEOF(buf), &pipe);
     if (n > 0)
     {
         Gateway.uplink(protocore_gateway_span(), RADIO_PORT, pipe, buf, (embed_u16)n, 0); // pipe = source address

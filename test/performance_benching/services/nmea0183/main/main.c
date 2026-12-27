@@ -52,7 +52,7 @@ void dbench_run(void)
                     sink8 += protocore_nmea0183_checksum(GGA_BODY, body_len));
         // Build `$<body>*HH\r\n` (checksum + framing) from the GGA body.
         DBENCH_OP("protocore_nmea0183_build", 100000,
-                  sinksz += protocore_nmea0183_build(build_buf, sizeof(build_buf), GGA_BODY));
+                  sinksz += protocore_nmea0183_build(build_buf, EMBED_SIZEOF(build_buf), GGA_BODY));
         // Full parse: guard + checksum validation + comma field split + talker/type derivation.
         DBENCH_OP("protocore_nmea0183_parse GGA", 50000, sinkb ^= protocore_nmea0183_parse(GGA, gga_len, &m));
         // Field-value helpers: decode field 2 ("4807.038") as float, field 7 ("08") as int.

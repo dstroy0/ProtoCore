@@ -20,7 +20,7 @@ static embed_u8 s_out[24];
 
 void setUp(void)
 {
-    for (embed_word at = 0u; at < sizeof WRAPPED; at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(WRAPPED); at++)
     {
         s_wrapped[at] = WRAPPED[at];
     }
@@ -32,8 +32,8 @@ void tearDown(void)
 
 void test_the_vector_of_rfc_3394_sec_4_1(void)
 {
-    TEST_ASSERT_TRUE(protocore_rsn_unwrap(&s_work, KEY, WRAPPED, sizeof WRAPPED, s_out));
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(PLAIN, s_out, sizeof PLAIN);
+    TEST_ASSERT_TRUE(protocore_rsn_unwrap(&s_work, KEY, WRAPPED, EMBED_SIZEOF(WRAPPED), s_out));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(PLAIN, s_out, EMBED_SIZEOF(PLAIN));
 }
 
 // RFC 3394 sec 2.2.3.1: a changed octet anywhere makes the integrity check wrong.
@@ -41,11 +41,11 @@ void test_a_changed_octet_is_a_refusal_with_no_output(void)
 {
     static const embed_u8 zeros[16] = {0u};
 
-    for (embed_word at = 0u; at < sizeof WRAPPED; at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(WRAPPED); at++)
     {
         s_wrapped[at] ^= 0x80u;
-        TEST_ASSERT_FALSE(protocore_rsn_unwrap(&s_work, KEY, s_wrapped, sizeof WRAPPED, s_out));
-        TEST_ASSERT_EQUAL_UINT8_ARRAY(zeros, s_out, sizeof zeros);
+        TEST_ASSERT_FALSE(protocore_rsn_unwrap(&s_work, KEY, s_wrapped, EMBED_SIZEOF(WRAPPED), s_out));
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(zeros, s_out, EMBED_SIZEOF(zeros));
         s_wrapped[at] ^= 0x80u;
     }
 }
@@ -62,8 +62,8 @@ void test_the_working_set_holds_no_key_after_the_call(void)
 {
     const embed_u8 *const octets = (const embed_u8 *)&s_work;
 
-    TEST_ASSERT_TRUE(protocore_rsn_unwrap(&s_work, KEY, WRAPPED, sizeof WRAPPED, s_out));
-    for (embed_word at = 0u; at < sizeof s_work; at++)
+    TEST_ASSERT_TRUE(protocore_rsn_unwrap(&s_work, KEY, WRAPPED, EMBED_SIZEOF(WRAPPED), s_out));
+    for (embed_word at = 0u; at < EMBED_SIZEOF(s_work); at++)
     {
         TEST_ASSERT_EQUAL_HEX8(0u, octets[at]);
     }

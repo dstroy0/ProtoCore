@@ -114,12 +114,12 @@ void protocore_dtls_record_keys_derive(const embed_u8 *work, DtlsRecordKeys *out
         protocore_secure_guard()->buf_release(snk.buf, protocore_secure_owner());
         protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
         protocore_secure_guard()->buf_release(k.buf, protocore_secure_owner());
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = out->iv, .bytes = sizeof(out->iv), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = out->iv, .bytes = EMBED_SIZEOF(out->iv), .val = 0);
         return; // unkeyed: every protect/unprotect over these keys refuses
     }
     expand_label(work, ws.buf, secret, "key", k.buf, IDEMIP_AES128_KEY_LEN);
     (void)aes_gcm.key(out->gcm, k.buf, IDEMIP_AES128_KEY_LEN); // the key length is right
-    expand_label(work, ws.buf, secret, "iv", out->iv, sizeof(out->iv));
+    expand_label(work, ws.buf, secret, "iv", out->iv, EMBED_SIZEOF(out->iv));
     expand_label(work, ws.buf, secret, "sn", snk.buf, IDEMIP_AES128_KEY_LEN);
     (void)aes.key(out->sequence_key, snk.buf, IDEMIP_AES128_KEY_LEN); // the key length is right
     protocore_secure_guard()->buf_release(snk.buf, protocore_secure_owner());

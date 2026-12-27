@@ -63,7 +63,7 @@ static int dump_into(char *out, embed_word cap)
 
 static const char *dump(void)
 {
-    (void)dump_into(g_out, sizeof(g_out));
+    (void)dump_into(g_out, EMBED_SIZEOF(g_out));
     return g_out;
 }
 
@@ -79,9 +79,9 @@ static void on_trap(embed_u8 level, const char *line)
     if (line)
     {
         embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX);
-        if (n >= sizeof(g_trap_line))
+        if (n >= EMBED_SIZEOF(g_trap_line))
         {
-            n = sizeof(g_trap_line) - 1;
+            n = EMBED_SIZEOF(g_trap_line) - 1;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_trap_line), .src = (line), .bytes = (n));
         g_trap_line[n] = '\0';
@@ -175,8 +175,8 @@ void test_a_null_message_renders_the_letter_alone(void)
 void test_a_line_that_does_not_fit_is_empty(void)
 {
     char big[PROTOCORE_LOG_LINE_LEN + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('x'), .bytes = (sizeof(big) - 1));
-    big[sizeof(big) - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('x'), .bytes = (EMBED_SIZEOF(big) - 1));
+    big[EMBED_SIZEOF(big) - 1] = '\0';
     put(PROTOCORE_LOG_WARN, big);
     TEST_ASSERT_EQUAL_UINT16(1, held());
     TEST_ASSERT_EQUAL_STRING("", at(0));
@@ -202,17 +202,17 @@ void test_dump_fails_closed_when_a_line_would_not_fit(void)
     put(PROTOCORE_LOG_ERROR, "b");
     put(PROTOCORE_LOG_ERROR, "c");
     char exact[12]; // "E a\nE b\nE c" is 11 characters plus the terminator
-    TEST_ASSERT_EQUAL_INT(11, dump_into(exact, sizeof(exact)));
+    TEST_ASSERT_EQUAL_INT(11, dump_into(exact, EMBED_SIZEOF(exact)));
     TEST_ASSERT_EQUAL_STRING("E a\nE b\nE c", exact);
 
     char one_short[11];
-    TEST_ASSERT_EQUAL_INT(0, dump_into(one_short, sizeof(one_short)));
+    TEST_ASSERT_EQUAL_INT(0, dump_into(one_short, EMBED_SIZEOF(one_short)));
     TEST_ASSERT_EQUAL_STRING("", one_short);
 }
 
 void test_dump_of_an_empty_ring_is_an_empty_string(void)
 {
-    TEST_ASSERT_EQUAL_INT(0, dump_into(g_out, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_INT(0, dump_into(g_out, EMBED_SIZEOF(g_out)));
     TEST_ASSERT_EQUAL_STRING("", g_out);
 }
 
@@ -221,7 +221,7 @@ void test_dump_refuses_null_and_zero_capacity(void)
     put(PROTOCORE_LOG_INFO, "a");
     char buf[8];
     buf[0] = 'x';
-    TEST_ASSERT_EQUAL_INT(0, dump_into(EMBED_NULL, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(0, dump_into(EMBED_NULL, EMBED_SIZEOF(buf)));
     TEST_ASSERT_EQUAL_INT(0, dump_into(buf, 0));
     TEST_ASSERT_EQUAL_CHAR('x', buf[0]);
 }

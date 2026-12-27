@@ -58,8 +58,8 @@ static void apply_timeout(Socket *sock)
 
         tv.tv_sec = sock->timeout / 1000;
         tv.tv_usec = (sock->timeout % 1000) * 1000;
-        setsockopt(sock->fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-        setsockopt(sock->fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+        setsockopt(sock->fd, SOL_SOCKET, SO_RCVTIMEO, &tv, EMBED_SIZEOF(tv));
+        setsockopt(sock->fd, SOL_SOCKET, SO_SNDTIMEO, &tv, EMBED_SIZEOF(tv));
     }
 }
 
@@ -76,7 +76,7 @@ Socket *socketOpen(uint_t type, uint_t protocol)
         return EMBED_NULL;
     }
 
-    sock = osAllocMem(sizeof(Socket));
+    sock = osAllocMem(EMBED_SIZEOF(Socket));
     if (sock == EMBED_NULL)
     {
         close(fd);
@@ -129,17 +129,17 @@ error_t socketConnect(Socket *socket, const IpAddr *remoteIpAddr, embed_u16 remo
         return ERROR_INVALID_PARAMETER;
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sa), .val = (embed_u8)(0), .bytes = (sizeof(sa)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sa), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(sa)));
     sa.sin_family = AF_INET;
     sa.sin_port = htons(remotePort);
     sa.sin_addr.s_addr = remoteIpAddr->ipv4Addr; // already network byte order
 
-    r = connect(socket->fd, (struct sockaddr *)&sa, sizeof(sa));
+    r = connect(socket->fd, (struct sockaddr *)&sa, EMBED_SIZEOF(sa));
     if (r == 0)
     {
         // SSH is latency-sensitive: coalescing is handled at the packet layer.
         int one = 1;
-        setsockopt(socket->fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+        setsockopt(socket->fd, IPPROTO_TCP, TCP_NODELAY, &one, EMBED_SIZEOF(one));
         return NO_ERROR;
     }
 
@@ -430,7 +430,7 @@ void socketClose(Socket *socket)
 error_t socketGetRemoteAddr(Socket *socket, IpAddr *ipAddr, embed_u16 *port)
 {
     struct sockaddr_in sa;
-    socklen_t len = sizeof(sa);
+    socklen_t len = EMBED_SIZEOF(sa);
 
     if (socket == EMBED_NULL || socket->fd < 0 || ipAddr == EMBED_NULL)
     {

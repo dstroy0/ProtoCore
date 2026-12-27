@@ -55,7 +55,7 @@ void dbench_run(void)
         Fdc2214V.sensor_freq_hz_args.fref_hz = fref_hz;
         DBENCH_OP("Fdc2214.sensor_freq_hz", 200000, (Fdc2214.sensor_freq_hz(w), sink64 += Fdc2214V.hz));
         Fdc2214V.build_config_args.buf = cfg;
-        Fdc2214V.build_config_args.cap = sizeof(cfg);
+        Fdc2214V.build_config_args.cap = EMBED_SIZEOF(cfg);
         Fdc2214V.build_config_args.rcount = rcount;
         Fdc2214V.build_config_args.settlecount = settlecount;
         DBENCH_BULK("Fdc2214.build_config", 50000, FDC2214_CONFIG_MAX, (Fdc2214.build_config(w), sinksz += Fdc2214V.n));

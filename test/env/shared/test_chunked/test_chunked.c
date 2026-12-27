@@ -63,7 +63,8 @@ static embed_word src_printf(embed_u8 *buf, embed_word cap, void *ctx)
     {
         return (embed_word)((int)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("x=") - 1u), "x="}, MMGR_I64, MMGR_END},
+            .spec =
+                (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("x=") - 1u), "x="}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(42))}, .nvals = 1u));
     }
     return 0;
@@ -445,9 +446,9 @@ void test_chunked_source_overreport_clamped()
     const char *r = tcp_captured();
 
     char expect_sz[16];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(expect_sz), .cap = (embed_word)(sizeof(expect_sz)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(expect_sz), .cap = (embed_word)(EMBED_SIZEOF(expect_sz)),
                      .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, EMBED_NULL},
-                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n") - 1u), "\r\n"},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n") - 1u), "\r\n"},
                                                   MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VHEX((embed_u64)((unsigned)CHUNK_BUF_SIZE))}, .nvals = 1u));
     TEST_ASSERT_NOT_NULL(
@@ -469,10 +470,10 @@ void test_hex_u32_size_line()
     TEST_ASSERT_EQUAL_HEX8('0', out[0]);
 
     const embed_u32 vals[] = {1, 0xF, 0x10, 0x5A0, 0xFFFF, 0x12345, 0xFFFFFFFFu};
-    for (embed_word i = 0; i < sizeof(vals) / sizeof(vals[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(vals) / EMBED_SIZEOF(vals[0]); i++)
     {
         char ref[16];
-        int rn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ref), .cap = (embed_word)(sizeof(ref)),
+        int rn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ref), .cap = (embed_word)(EMBED_SIZEOF(ref)),
                                   .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, EMBED_NULL}, MMGR_END},
                                   .vals = (const mmgr_fval[]){MMGR_VHEX((embed_u64)((unsigned)vals[i]))}, .nvals = 1u));
         HexV.args.v = vals[i];

@@ -50,7 +50,7 @@ int main(void)
     NtsV.ke_record_args.body = next_proto;
     NtsV.ke_record_args.body_len = 2;
     NtsV.ke_record_args.out = resp + rl;
-    NtsV.ke_record_args.cap = sizeof(resp) - rl;
+    NtsV.ke_record_args.cap = EMBED_SIZEOF(resp) - rl;
     Nts.ke_record(nts_work);
     rl += NtsV.n;
     NtsV.ke_record_args.critical = EMBED_TRUE;
@@ -58,15 +58,15 @@ int main(void)
     NtsV.ke_record_args.body = aead;
     NtsV.ke_record_args.body_len = 2;
     NtsV.ke_record_args.out = resp + rl;
-    NtsV.ke_record_args.cap = sizeof(resp) - rl;
+    NtsV.ke_record_args.cap = EMBED_SIZEOF(resp) - rl;
     Nts.ke_record(nts_work);
     rl += NtsV.n;
     NtsV.ke_record_args.critical = EMBED_FALSE;
     NtsV.ke_record_args.type = NTS_KE_COOKIE;
     NtsV.ke_record_args.body = cookie;
-    NtsV.ke_record_args.body_len = sizeof(cookie);
+    NtsV.ke_record_args.body_len = EMBED_SIZEOF(cookie);
     NtsV.ke_record_args.out = resp + rl;
-    NtsV.ke_record_args.cap = sizeof(resp) - rl;
+    NtsV.ke_record_args.cap = EMBED_SIZEOF(resp) - rl;
     Nts.ke_record(nts_work);
     rl += NtsV.n;
     NtsV.ke_record_args.critical = EMBED_TRUE;
@@ -74,7 +74,7 @@ int main(void)
     NtsV.ke_record_args.body = EMBED_NULL;
     NtsV.ke_record_args.body_len = 0;
     NtsV.ke_record_args.out = resp + rl;
-    NtsV.ke_record_args.cap = sizeof(resp) - rl;
+    NtsV.ke_record_args.cap = EMBED_SIZEOF(resp) - rl;
     Nts.ke_record(nts_work);
     rl += NtsV.n;
 
@@ -89,13 +89,13 @@ int main(void)
     // Build the NTS-KE request (client hello: next-protocol + AEAD offer). Once per key establishment.
     {
         NtsV.ke_request_args.out = out;
-        NtsV.ke_request_args.cap = sizeof(out);
+        NtsV.ke_request_args.cap = EMBED_SIZEOF(out);
         Nts.ke_request(nts_work);
         embed_word req_len = NtsV.n;
         volatile embed_word sink = 0;
         double ns = 0.0;
         NtsV.ke_request_args.out = out;
-        NtsV.ke_request_args.cap = sizeof(out);
+        NtsV.ke_request_args.cap = EMBED_SIZEOF(out);
         Nts.ke_request(nts_work);
         HBENCH_NS(2000000, sink += NtsV.n, ns);
         hbench_row("nts", "ke_request (build)", ns, (double)req_len);
@@ -128,17 +128,17 @@ int main(void)
     // Build a Unique-Identifier EF (RFC 8915 5.3) - on every NTS-protected NTP request the client sends.
     {
         NtsV.ef_unique_id_args.nonce = nonce;
-        NtsV.ef_unique_id_args.nonce_len = sizeof(nonce);
+        NtsV.ef_unique_id_args.nonce_len = EMBED_SIZEOF(nonce);
         NtsV.ef_unique_id_args.out = out;
-        NtsV.ef_unique_id_args.cap = sizeof(out);
+        NtsV.ef_unique_id_args.cap = EMBED_SIZEOF(out);
         Nts.ef_unique_id(nts_work);
         embed_word ef_len = NtsV.n;
         volatile embed_word sink = 0;
         double ns = 0.0;
         NtsV.ef_unique_id_args.nonce = nonce;
-        NtsV.ef_unique_id_args.nonce_len = sizeof(nonce);
+        NtsV.ef_unique_id_args.nonce_len = EMBED_SIZEOF(nonce);
         NtsV.ef_unique_id_args.out = out;
-        NtsV.ef_unique_id_args.cap = sizeof(out);
+        NtsV.ef_unique_id_args.cap = EMBED_SIZEOF(out);
         Nts.ef_unique_id(nts_work);
         HBENCH_NS(5000000, sink += NtsV.n, ns);
         hbench_row("nts", "ef_unique_id (build)", ns, (double)ef_len);
@@ -148,17 +148,17 @@ int main(void)
     // Build a Cookie EF - carried on every NTS-protected NTP request (one cookie spent per exchange).
     {
         NtsV.ef_cookie_args.cookie = cookie;
-        NtsV.ef_cookie_args.cookie_len = sizeof(cookie);
+        NtsV.ef_cookie_args.cookie_len = EMBED_SIZEOF(cookie);
         NtsV.ef_cookie_args.out = out;
-        NtsV.ef_cookie_args.cap = sizeof(out);
+        NtsV.ef_cookie_args.cap = EMBED_SIZEOF(out);
         Nts.ef_cookie(nts_work);
         embed_word ck_len = NtsV.n;
         volatile embed_word sink = 0;
         double ns = 0.0;
         NtsV.ef_cookie_args.cookie = cookie;
-        NtsV.ef_cookie_args.cookie_len = sizeof(cookie);
+        NtsV.ef_cookie_args.cookie_len = EMBED_SIZEOF(cookie);
         NtsV.ef_cookie_args.out = out;
-        NtsV.ef_cookie_args.cap = sizeof(out);
+        NtsV.ef_cookie_args.cap = EMBED_SIZEOF(out);
         Nts.ef_cookie(nts_work);
         HBENCH_NS(5000000, sink += NtsV.n, ns);
         hbench_row("nts", "ef_cookie (build)", ns, (double)ck_len);

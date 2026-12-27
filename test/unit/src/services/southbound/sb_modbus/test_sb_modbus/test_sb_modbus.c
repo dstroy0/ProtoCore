@@ -306,7 +306,7 @@ void test_a_reply_to_another_request_is_refused()
         {0, 0x01, 0}, {1, 0x01, 0}, {6, 0x02, 0}, {7, 0x07, 0}, {2, 0x01, 0},
         {8, 0x02, 0}, {0, 0x00, 8}, {0, 0x00, 5}, {0, 0x00, 9}, {0, 0x00, MODBUS_ADU_MAX + 1}};
     embed_i32 v[2] = {-7, -7};
-    for (embed_word i = 0; i < sizeof(READ_FAULTS) / sizeof(READ_FAULTS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(READ_FAULTS) / EMBED_SIZEOF(READ_FAULTS[0]); i++)
     {
         Southbound.clear(protocore_southbound_span());
         sbm_init(&g_ctx, faulty_txn, (void *)&READ_FAULTS[i], MODBUS_FC_READ_HOLDING_REGS, 1);
@@ -321,7 +321,7 @@ void test_a_reply_to_another_request_is_refused()
     // A write reply repeats the address at 8 and the value, or the count, at 10.
     static const ReplyFault WRITE_FAULTS[] = {{0, 0x01, 0}, {6, 0x02, 0}, {9, 0x01, 0}, {11, 0x01, 0}, {0, 0x00, 11}};
     const embed_i32 in[2] = {1, 2};
-    for (embed_word i = 0; i < sizeof(WRITE_FAULTS) / sizeof(WRITE_FAULTS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(WRITE_FAULTS) / EMBED_SIZEOF(WRITE_FAULTS[0]); i++)
     {
         Southbound.clear(protocore_southbound_span());
         sbm_init(&g_ctx, faulty_txn, (void *)&WRITE_FAULTS[i], MODBUS_FC_READ_HOLDING_REGS, 1);

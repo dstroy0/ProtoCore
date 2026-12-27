@@ -70,20 +70,20 @@ void dbench_run(void)
     embed_word read_resp_len = 0;
     {
         embed_u8 rq[256];
-        embed_word rn = protocore_opcua_client_read(&c, items, 2, rq, sizeof(rq));
+        embed_word rn = protocore_opcua_client_read(&c, items, 2, rq, EMBED_SIZEOF(rq));
         OpcUaReadRequest rr;
         if (rn > 0 && protocore_opcua_parse_read(rq, rn, &rr))
         {
             OpcUaVariant sv[2];
             embed_u32 ss[2];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (embed_u8)(0), .bytes = (sizeof(sv)));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (sv), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(sv)));
             sv[0].type = OPCUA_VAR_UINT32;
             sv[0].u32 = 4242;
             ss[0] = OPCUA_STATUS_GOOD;
             sv[1].type = OPCUA_VAR_DOUBLE;
             sv[1].f64 = 2.5;
             ss[1] = OPCUA_STATUS_GOOD;
-            read_resp_len = protocore_opcua_build_read_response(&rr, sv, ss, 3, 0, read_resp, sizeof(read_resp));
+            read_resp_len = protocore_opcua_build_read_response(&rr, sv, ss, 3, 0, read_resp, EMBED_SIZEOF(read_resp));
         }
     }
 
@@ -92,12 +92,12 @@ void dbench_run(void)
     embed_word browse_resp_len = 0;
     {
         embed_u8 bq[256];
-        embed_word bn = protocore_opcua_client_browse(&c, 0, 85, bq, sizeof(bq));
+        embed_word bn = protocore_opcua_client_browse(&c, 0, 85, bq, EMBED_SIZEOF(bq));
         OpcUaBrowseRequest br;
         if (bn > 0 && protocore_opcua_parse_browse(bq, bn, &br))
         {
             browse_resp_len = protocore_opcua_build_browse_response(&br, srv_browse, EMBED_NULL, 4, 0, browse_resp,
-                                                                    sizeof(browse_resp));
+                                                                    EMBED_SIZEOF(browse_resp));
         }
     }
 
@@ -109,11 +109,11 @@ void dbench_run(void)
 
         // Request builders (little-endian encode into a caller buffer, then patch the frame size).
         DBENCH_OP("protocore_opcua_client_hello", 20000,
-                  sink += protocore_opcua_client_hello("opc.tcp://host:4840", reqbuf, sizeof(reqbuf)));
+                  sink += protocore_opcua_client_hello("opc.tcp://host:4840", reqbuf, EMBED_SIZEOF(reqbuf)));
         DBENCH_OP("protocore_opcua_client_open", 20000,
-                  sink += protocore_opcua_client_open(&c, reqbuf, sizeof(reqbuf)));
+                  sink += protocore_opcua_client_open(&c, reqbuf, EMBED_SIZEOF(reqbuf)));
         DBENCH_OP("protocore_opcua_client_read x2", 20000,
-                  sink += protocore_opcua_client_read(&c, items, 2, reqbuf, sizeof(reqbuf)));
+                  sink += protocore_opcua_client_read(&c, items, 2, reqbuf, EMBED_SIZEOF(reqbuf)));
 
         // Response parsers (validate the UACP + MSG envelope, then decode the service body).
         OpcUaVariant cvals[2];

@@ -474,12 +474,12 @@ void test_a_malformed_query_is_dropped(void)
 
     // QDCOUNT 1, then a label of five octets that has three.
     embed_u8 q[16] = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 5, 'l', 'o', 'c'};
-    deliver(q, (embed_u16)sizeof q);
+    deliver(q, (embed_u16)EMBED_SIZEOF(q));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 
     // A header with a question count and no question at all.
     embed_u8 hdr[12] = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0};
-    deliver(hdr, (embed_u16)sizeof hdr);
+    deliver(hdr, (embed_u16)EMBED_SIZEOF(hdr));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 }
 
@@ -501,8 +501,8 @@ static void ask_many(const char *name, embed_u16 qtype, embed_u8 times)
     for (embed_u8 i = 1; i < times; i++)
     {
         const embed_u8 again[6] = {0xC0, 12, (embed_u8)(qtype >> 8), (embed_u8)qtype, 0, 1};
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = q + n, .src = again, .bytes = sizeof again);
-        n += sizeof again;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = q + n, .src = again, .bytes = EMBED_SIZEOF(again));
+        n += EMBED_SIZEOF(again);
     }
     deliver(q, (embed_u16)n);
 }
@@ -539,7 +539,7 @@ void test_an_answer_ends_before_the_record_that_does_not_fit(void)
         {"_http._tcp.local", T_PTR, 18 + 10 + 25},
         {"_services._dns-sd._udp.local", T_PTR, 30 + 10 + 18},
     };
-    for (embed_word i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); i++)
     {
         ask_many(ROWS[i].name, ROWS[i].type, 40);
         const protocore_net_host_dgram *const d = response();
@@ -569,7 +569,7 @@ void test_the_class_of_a_question(void)
         embed_u8 low;
         embed_word answers;
     } ROWS[] = {{0x00, 1, 1}, {0x80, 1, 1}, {0x00, 255, 1}, {0x00, 3, 0}, {0x80, 4, 0}};
-    for (embed_word i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); i++)
     {
         embed_u8 q[256];
         const embed_word n = make_query(q, "_http._tcp.local", T_PTR);
@@ -600,10 +600,10 @@ void test_a_name_with_no_encoding_is_refused(void)
 {
     starts();
     char longest[PROTOCORE_MDNS_LABEL_MAX + 1u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = longest, .val = 'x', .bytes = sizeof longest);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = longest, .val = 'x', .bytes = EMBED_SIZEOF(longest));
     longest[PROTOCORE_MDNS_LABEL_MAX] = '\0';
     const char *const bad[] = {longest, "", "two..dots", "end."};
-    for (embed_word i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(bad) / EMBED_SIZEOF(bad[0]); i++)
     {
         MdnsServiceV.begin_args.hostname = bad[i];
         MdnsService.begin(protocore_mdns_service_span());
@@ -632,14 +632,14 @@ void test_a_txt_pair_that_does_not_fit_is_refused(void)
 {
     starts();
     char wide[PROTOCORE_MDNS_TXT_MAX + 8u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = wide, .val = 'v', .bytes = sizeof wide);
-    wide[sizeof(wide) - 1u] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = wide, .val = 'v', .bytes = EMBED_SIZEOF(wide));
+    wide[EMBED_SIZEOF(wide) - 1u] = '\0';
     const struct
     {
         const char *key;
         const char *value;
     } rows[] = {{"", "v"}, {"a=b", "v"}, {wide, wide}, {"k", wide}};
-    for (embed_word i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(rows) / EMBED_SIZEOF(rows[0]); i++)
     {
         MdnsServiceV.txt_args.key = rows[i].key;
         MdnsServiceV.txt_args.value = rows[i].value;

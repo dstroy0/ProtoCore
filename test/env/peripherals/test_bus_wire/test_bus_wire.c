@@ -41,7 +41,7 @@ void test_sht3x_read_wire(void)
     Sht3xV.crc8_args.len = 2;
     Sht3x.crc8(protocore_sht3x_span());
     reply[5] = Sht3xV.crc;
-    protocore_bus_host_preload(reply, sizeof(reply));
+    protocore_bus_host_preload(reply, EMBED_SIZEOF(reply));
 
     embed_i32 t = 0;
     embed_i32 rh = 0;
@@ -51,7 +51,7 @@ void test_sht3x_read_wire(void)
     TEST_ASSERT_TRUE(Sht3xV.ok);
 
     const embed_u8 want[2] = {(embed_u8)(SHT3X_CMD_SINGLE_HIGH >> 8), (embed_u8)(SHT3X_CMD_SINGLE_HIGH & 0xFF)};
-    expect_tx(want, sizeof(want), "sht3x measurement command");
+    expect_tx(want, EMBED_SIZEOF(want), "sht3x measurement command");
 
     Sht3xV.temp_mc_args.raw = 0x6666;
     Sht3x.temp_mc(protocore_sht3x_span());
@@ -64,7 +64,7 @@ void test_sht3x_read_wire(void)
 void test_sht3x_bad_crc_rejected(void)
 {
     embed_u8 reply[6] = {0x66, 0x66, 0x00, 0x80, 0x00, 0x00};
-    protocore_bus_host_preload(reply, sizeof(reply));
+    protocore_bus_host_preload(reply, EMBED_SIZEOF(reply));
     embed_i32 t = 0;
     embed_i32 rh = 0;
     Sht3xV.read_args.temp_mc = &t;
@@ -82,7 +82,7 @@ void test_pca9685_set_pwm_wire(void)
     TEST_ASSERT_TRUE(Pca9685V.ok);
     const embed_u8 want[5] = {(embed_u8)(PCA9685_REG_LED0_ON_L + 4 * 3), 0x00, 0x00, (embed_u8)(2048 & 0xFF),
                               (embed_u8)((2048 >> 8) & 0x1F)};
-    expect_tx(want, sizeof(want), "pca9685 channel 3 write");
+    expect_tx(want, EMBED_SIZEOF(want), "pca9685 channel 3 write");
 }
 
 void test_pca9685_servo_wire(void)
@@ -96,7 +96,7 @@ void test_pca9685_servo_wire(void)
     Pca9685.us_to_count(protocore_pca9685_span());
     embed_u16 off = Pca9685V.count;
     const embed_u8 want[5] = {PCA9685_REG_LED0_ON_L, 0x00, 0x00, (embed_u8)(off & 0xFF), (embed_u8)((off >> 8) & 0x1F)};
-    expect_tx(want, sizeof(want), "pca9685 servo write");
+    expect_tx(want, EMBED_SIZEOF(want), "pca9685 servo write");
 }
 
 void test_ina219_wire_is_big_endian(void)
@@ -127,13 +127,13 @@ void test_ina219_wire_is_big_endian(void)
 void test_rtc_read_wire(void)
 {
     const embed_u8 regs[7] = {0x05, 0x04, 0x03, 0x02, 0x02, 0x01, 0x24};
-    protocore_bus_host_preload(regs, sizeof(regs));
+    protocore_bus_host_preload(regs, EMBED_SIZEOF(regs));
 
     embed_u32 rtc_epoch = Rtc.read_epoch(protocore_rtc_span());
     embed_u32 epoch = rtc_epoch;
 
     const embed_u8 want[1] = {0x00};
-    expect_tx(want, sizeof(want), "rtc register pointer");
+    expect_tx(want, EMBED_SIZEOF(want), "rtc register pointer");
 
     embed_u32 expect = 0;
     embed_bool rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), regs, &expect);
@@ -150,7 +150,7 @@ void test_rtc_set_wire(void)
     embed_u8 want[8];
     want[0] = 0x00;
     Rtc.epoch_to_regs(protocore_rtc_span(), epoch, &want[1]);
-    expect_tx(want, sizeof(want), "rtc set");
+    expect_tx(want, EMBED_SIZEOF(want), "rtc set");
 }
 
 void test_smbus_pec_on_the_wire(void)
@@ -160,9 +160,9 @@ void test_smbus_pec_on_the_wire(void)
     TEST_ASSERT_TRUE(smbus_ok);
 
     const embed_u8 payload[2] = {0x10, 0x5A};
-    embed_u8 smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, payload, sizeof(payload));
+    embed_u8 smbus_value = Smbus.pec_write(protocore_smbus_span(), 0x2A, payload, EMBED_SIZEOF(payload));
     const embed_u8 want[3] = {0x10, 0x5A, smbus_value};
-    expect_tx(want, sizeof(want), "smbus write byte with pec");
+    expect_tx(want, EMBED_SIZEOF(want), "smbus write byte with pec");
     Smbus.set_pec(protocore_smbus_span(), EMBED_FALSE);
 }
 
@@ -172,7 +172,7 @@ void test_smbus_without_pec(void)
     embed_bool smbus_ok = Smbus.write_byte(protocore_smbus_span(), 0x2A, 0x10, 0x5A);
     TEST_ASSERT_TRUE(smbus_ok);
     const embed_u8 want[2] = {0x10, 0x5A};
-    expect_tx(want, sizeof(want), "smbus write byte without pec");
+    expect_tx(want, EMBED_SIZEOF(want), "smbus write byte without pec");
 }
 
 void test_smbus_word_is_little_endian(void)
@@ -180,25 +180,25 @@ void test_smbus_word_is_little_endian(void)
     embed_bool smbus_ok = Smbus.write_word(protocore_smbus_span(), 0x2A, 0x20, 0xBEEF);
     TEST_ASSERT_TRUE(smbus_ok);
     const embed_u8 want[3] = {0x20, 0xEF, 0xBE};
-    expect_tx(want, sizeof(want), "smbus write word");
+    expect_tx(want, EMBED_SIZEOF(want), "smbus write word");
 }
 
 void test_smbus_read_word_wire(void)
 {
     const embed_u8 reply[2] = {0xEF, 0xBE};
-    protocore_bus_host_preload(reply, sizeof(reply));
+    protocore_bus_host_preload(reply, EMBED_SIZEOF(reply));
     embed_u16 v = 0;
     embed_bool smbus_ok = Smbus.read_word(protocore_smbus_span(), 0x2A, 0x20, &v);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_HEX16(0xBEEF, v);
     const embed_u8 want[1] = {0x20};
-    expect_tx(want, sizeof(want), "smbus read word command");
+    expect_tx(want, EMBED_SIZEOF(want), "smbus read word command");
 }
 
 void test_i2c_scan_probes_every_address(void)
 {
     embed_u8 found[8];
-    TEST_ASSERT_EQUAL_size_t(0, protocore_i2c_scan(found, sizeof(found)));
+    TEST_ASSERT_EQUAL_size_t(0, protocore_i2c_scan(found, EMBED_SIZEOF(found)));
 
     embed_u32 want = PROTOCORE_I2C_SCAN_LAST - PROTOCORE_I2C_SCAN_FIRST + 1;
     TEST_ASSERT_EQUAL_UINT32(want, protocore_bus_host_count());
@@ -226,7 +226,7 @@ void test_transfers_carry_their_address(void)
 void test_rtc_read_is_one_transaction(void)
 {
     const embed_u8 regs[7] = {0x05, 0x04, 0x03, 0x02, 0x02, 0x01, 0x24};
-    protocore_bus_host_preload(regs, sizeof(regs));
+    protocore_bus_host_preload(regs, EMBED_SIZEOF(regs));
     embed_u32 rtc_epoch = Rtc.read_epoch(protocore_rtc_span());
     (void)rtc_epoch;
 
@@ -261,13 +261,13 @@ void test_spi_wire(void)
 {
     TEST_ASSERT_TRUE(protocore_spi_begin());
     const embed_u8 out[3] = {0xDE, 0xAD, 0xBE};
-    TEST_ASSERT_TRUE(protocore_spi_write(out, sizeof(out)));
-    expect_tx(out, sizeof(out), "spi write");
+    TEST_ASSERT_TRUE(protocore_spi_write(out, EMBED_SIZEOF(out)));
+    expect_tx(out, EMBED_SIZEOF(out), "spi write");
 
     const embed_u8 reply[2] = {0x11, 0x22};
-    protocore_bus_host_preload(reply, sizeof(reply));
+    protocore_bus_host_preload(reply, EMBED_SIZEOF(reply));
     embed_u8 in[3] = {0xFF, 0xFF, 0xFF};
-    TEST_ASSERT_TRUE(protocore_spi_read(in, sizeof(in)));
+    TEST_ASSERT_TRUE(protocore_spi_read(in, EMBED_SIZEOF(in)));
     TEST_ASSERT_EQUAL_HEX8(0x11, in[0]);
     TEST_ASSERT_EQUAL_HEX8(0x22, in[1]);
     TEST_ASSERT_EQUAL_HEX8(0x00, in[2]);

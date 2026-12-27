@@ -86,7 +86,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_H3_QPACK_BLOCK >= RESP_HDR_BUF_SIZE,
 #define H3_OFF_QPACK (H3_OFF_BODY + (embed_word)PROTOCORE_H3_STREAM_BUF)
 #define H3_OFF_BLOCK (H3_OFF_QPACK + (embed_word)PROTOCORE_H3_QPACK_SCRATCH)
 #define H3_OFF_OUT (H3_OFF_BLOCK + (embed_word)PROTOCORE_H3_QPACK_BLOCK)
-EMBED_STATIC_ASSERT(sizeof(H3ConnCtx) <= PROTOCORE_H3_CONN_CTX,
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(H3ConnCtx) <= PROTOCORE_H3_CONN_CTX,
                     "PROTOCORE_H3_CONN_CTX is short of the connection context - raise it in protocore_config.h, "
                     "which derives PROTOCORE_H3_CONN_BORROW from it");
 EMBED_STATIC_ASSERT(H3_OFF_OUT + (embed_word)PROTOCORE_H3_STREAM_BUF <= PROTOCORE_H3_CONN_BORROW,
@@ -101,7 +101,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_H3_QPACK_SCRATCH >= (embed_word)PROTOCORE_H3_STREA
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(H3_OFF_CTX % _Alignof(H3ConnCtx) == 0,
+EMBED_STATIC_ASSERT(H3_OFF_CTX % EMBED_ALIGNOF(H3ConnCtx) == 0,
                     "H3_OFF_CTX is not a multiple of alignof(H3ConnCtx) - H3_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -149,7 +149,7 @@ static H3Stream *protocore_h3_stream_get(H3ConnCtx *h3, embed_u64 id, embed_bool
         return EMBED_NULL;
     }
     embed_u8 *buf = free_slot->buf;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = free_slot, .val = 0, .bytes = sizeof(*free_slot));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = free_slot, .val = 0, .bytes = EMBED_SIZEOF(*free_slot));
     free_slot->buf = buf;
     free_slot->id = id;
     return free_slot;
@@ -290,13 +290,13 @@ static void refuse_request(H3ConnCtx *h3, const H3Stream *st, int status)
     switch (status)
     {
     case 400:
-        (void)answer_head(h3, st->id, BAD_REQUEST, sizeof(BAD_REQUEST) - 1u, EMBED_TRUE);
+        (void)answer_head(h3, st->id, BAD_REQUEST, EMBED_SIZEOF(BAD_REQUEST) - 1u, EMBED_TRUE);
         break;
     case 413:
-        (void)answer_head(h3, st->id, TOO_LARGE, sizeof(TOO_LARGE) - 1u, EMBED_TRUE);
+        (void)answer_head(h3, st->id, TOO_LARGE, EMBED_SIZEOF(TOO_LARGE) - 1u, EMBED_TRUE);
         break;
     default: // 431
-        (void)answer_head(h3, st->id, FIELDS_TOO_LARGE, sizeof(FIELDS_TOO_LARGE) - 1u, EMBED_TRUE);
+        (void)answer_head(h3, st->id, FIELDS_TOO_LARGE, EMBED_SIZEOF(FIELDS_TOO_LARGE) - 1u, EMBED_TRUE);
         break;
     }
 }
@@ -553,11 +553,11 @@ static void on_handshake_done(void *app, embed_u8 *qc)
 
     // Server control stream (id 3): stream type 0x00 + SETTINGS.
     embed_u8 buf[64];
-    embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, buf, sizeof(buf), 0x00);
+    embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, buf, EMBED_SIZEOF(buf), 0x00);
     embed_word p = quic_varint_n;
     static const embed_u64 ids[] = {H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY, H3_SETTINGS_QPACK_BLOCKED_STREAMS};
     static const embed_u64 vals[] = {0, 0};
-    embed_word h3_frame_n = H3Frame.build_settings(h3_frame_work, buf + p, sizeof(buf) - p, ids, vals, 2);
+    embed_word h3_frame_n = H3Frame.build_settings(h3_frame_work, buf + p, EMBED_SIZEOF(buf) - p, ids, vals, 2);
     p += h3_frame_n;
     QuicConnV.stream_send_args.stream_id = 3;
     QuicConnV.stream_send_args.data = buf;
@@ -587,7 +587,7 @@ static void on_handshake_done(void *app, embed_u8 *qc)
 static void h3_conn_open(const embed_u8 *work, H3ConnCtx *h3, embed_u8 *qc, const H3ConnAppArgs *app)
 {
     embed_u8 *base = h3->b; // the span is the connection's, bound before this call
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = h3, .val = 0, .bytes = sizeof(*h3));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = h3, .val = 0, .bytes = EMBED_SIZEOF(*h3));
     h3->b = base;
     if (!h3_conn_slot_storage(h3))
     {

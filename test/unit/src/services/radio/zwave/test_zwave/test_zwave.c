@@ -36,7 +36,7 @@ void test_ins12350_getversion_frame(void)
 {
     static const embed_u8 WANT[5] = {ZWAVE_SOF, 0x03, ZWAVE_REQ, 0x15, 0xE9};
     embed_u8 out[16];
-    embed_u16 zwave_value = Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x15, EMBED_NULL, 0, out, sizeof(out));
+    embed_u16 zwave_value = Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x15, EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(5, zwave_value);
     TEST_ASSERT_EQUAL_MEMORY(WANT, out, 5);
 
@@ -44,7 +44,7 @@ void test_ins12350_getversion_frame(void)
     embed_u8 cmd = 0;
     const embed_u8 *data = EMBED_NULL;
     embed_u8 data_len = 0xFF;
-    int zwave_n = Zwave.parse_frame(zwave_work, WANT, sizeof(WANT), &type, &cmd, &data, &data_len);
+    int zwave_n = Zwave.parse_frame(zwave_work, WANT, EMBED_SIZEOF(WANT), &type, &cmd, &data, &data_len);
     TEST_ASSERT_EQUAL_INT(5, zwave_n);
     TEST_ASSERT_EQUAL_UINT8(ZWAVE_REQ, type);
     TEST_ASSERT_EQUAL_HEX8(0x15, cmd);
@@ -58,9 +58,9 @@ void test_len_field_counts_type_through_checksum(void)
     for (embed_u8 n = 0; n <= 8; n++)
     {
         embed_u8 data[8];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (embed_u8)(0xA5), .bytes = (sizeof(data)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (embed_u8)(0xA5), .bytes = (EMBED_SIZEOF(data)));
         embed_u8 out[32];
-        embed_u16 zwave_value = Zwave.build_frame(zwave_work, ZWAVE_RES, 0x04, data, n, out, sizeof(out));
+        embed_u16 zwave_value = Zwave.build_frame(zwave_work, ZWAVE_RES, 0x04, data, n, out, EMBED_SIZEOF(out));
         const embed_u16 total = zwave_value;
         TEST_ASSERT_EQUAL_UINT16((embed_u16)(n + 5), total);
         TEST_ASSERT_EQUAL_HEX8(ZWAVE_SOF, out[0]);
@@ -73,7 +73,8 @@ void test_checksum_span_and_position(void)
 {
     static const embed_u8 DATA[3] = {0x01, 0x0A, 0xAB};
     embed_u8 out[32];
-    embed_u16 zwave_value = Zwave.build_frame(zwave_work, ZWAVE_RES, 0x04, DATA, sizeof(DATA), out, sizeof(out));
+    embed_u16 zwave_value =
+        Zwave.build_frame(zwave_work, ZWAVE_RES, 0x04, DATA, EMBED_SIZEOF(DATA), out, EMBED_SIZEOF(out));
     const embed_u16 n = zwave_value;
     TEST_ASSERT_EQUAL_UINT16(8, n);
 
@@ -90,7 +91,8 @@ void test_build_then_parse_round_trip(void)
 {
     static const embed_u8 DATA[3] = {0x01, 0x0A, 0xAB};
     embed_u8 buf[32];
-    embed_u16 zwave_value = Zwave.build_frame(zwave_work, ZWAVE_RES, 0x04, DATA, sizeof(DATA), buf, sizeof(buf));
+    embed_u16 zwave_value =
+        Zwave.build_frame(zwave_work, ZWAVE_RES, 0x04, DATA, EMBED_SIZEOF(DATA), buf, EMBED_SIZEOF(buf));
     const embed_u16 n = zwave_value;
     TEST_ASSERT_EQUAL_UINT16(8, n);
 
@@ -102,8 +104,8 @@ void test_build_then_parse_round_trip(void)
     TEST_ASSERT_EQUAL_INT(8, zwave_n);
     TEST_ASSERT_EQUAL_UINT8(ZWAVE_RES, type);
     TEST_ASSERT_EQUAL_HEX8(0x04, cmd);
-    TEST_ASSERT_EQUAL_UINT8(sizeof(DATA), data_len);
-    TEST_ASSERT_EQUAL_MEMORY(DATA, data, sizeof(DATA));
+    TEST_ASSERT_EQUAL_UINT8(EMBED_SIZEOF(DATA), data_len);
+    TEST_ASSERT_EQUAL_MEMORY(DATA, data, EMBED_SIZEOF(DATA));
 }
 
 // One flipped bit anywhere from LEN onward must fail the checksum. SOF is excluded: changing it
@@ -112,7 +114,8 @@ void test_parse_rejects_a_corrupted_frame(void)
 {
     static const embed_u8 DATA[4] = {0x11, 0x22, 0x33, 0x44};
     embed_u8 frame[32];
-    embed_u16 zwave_value = Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x13, DATA, sizeof(DATA), frame, sizeof(frame));
+    embed_u16 zwave_value =
+        Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x13, DATA, EMBED_SIZEOF(DATA), frame, EMBED_SIZEOF(frame));
     const embed_u16 n = zwave_value;
     TEST_ASSERT_EQUAL_UINT16(9, n);
 
@@ -131,7 +134,8 @@ void test_parse_rejects_a_corrupted_frame(void)
 void test_parse_rejects_a_non_sof_start(void)
 {
     static const embed_u8 FRAME[5] = {0x00, 0x03, 0x00, 0x15, 0xE9};
-    int zwave_n = Zwave.parse_frame(zwave_work, FRAME, sizeof(FRAME), EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
+    int zwave_n =
+        Zwave.parse_frame(zwave_work, FRAME, EMBED_SIZEOF(FRAME), EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, zwave_n);
 
     static const embed_u8 ACK_ONLY[1] = {ZWAVE_ACK};
@@ -145,12 +149,12 @@ void test_parse_waits_for_the_rest(void)
     static const embed_u8 FRAME[5] = {ZWAVE_SOF, 0x03, 0x00, 0x15, 0xE9};
     int zwave_n = Zwave.parse_frame(zwave_work, FRAME, 0, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(0, zwave_n);
-    for (embed_u16 have = 1; have < sizeof(FRAME); have++)
+    for (embed_u16 have = 1; have < EMBED_SIZEOF(FRAME); have++)
     {
         int zwave_n = Zwave.parse_frame(zwave_work, FRAME, have, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
         TEST_ASSERT_EQUAL_INT(0, zwave_n);
     }
-    zwave_n = Zwave.parse_frame(zwave_work, FRAME, sizeof(FRAME), EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
+    zwave_n = Zwave.parse_frame(zwave_work, FRAME, EMBED_SIZEOF(FRAME), EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(5, zwave_n);
 }
 
@@ -162,12 +166,12 @@ void test_parse_rejects_an_out_of_range_len(void)
     {
         const embed_u8 frame[4] = {ZWAVE_SOF, len, 0x00, 0x00};
         int zwave_n =
-            Zwave.parse_frame(zwave_work, frame, sizeof(frame), EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
+            Zwave.parse_frame(zwave_work, frame, EMBED_SIZEOF(frame), EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
         TEST_ASSERT_EQUAL_INT(-1, zwave_n);
     }
     const embed_u8 too_long[4] = {ZWAVE_SOF, (embed_u8)(PROTOCORE_ZWAVE_MAX_DATA + 4), 0x00, 0x00};
     int zwave_n =
-        Zwave.parse_frame(zwave_work, too_long, sizeof(too_long), EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
+        Zwave.parse_frame(zwave_work, too_long, EMBED_SIZEOF(too_long), EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, zwave_n);
 }
 
@@ -199,7 +203,7 @@ void test_control_octets(void)
     TEST_ASSERT_FALSE(zwave_ok);
 
     embed_u8 out[2] = {0xAA, 0xAA};
-    embed_u16 zwave_value = Zwave.build_ack(zwave_work, out, sizeof(out));
+    embed_u16 zwave_value = Zwave.build_ack(zwave_work, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(1, zwave_value);
     TEST_ASSERT_EQUAL_HEX8(ZWAVE_ACK, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0xAA, out[1]); // one octet written, no more
@@ -214,17 +218,18 @@ void test_control_octets(void)
 void test_build_bounds(void)
 {
     embed_u8 data[PROTOCORE_ZWAVE_MAX_DATA + 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (embed_u8)(0x5A), .bytes = (sizeof(data)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (data), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(data)));
     embed_u8 out[PROTOCORE_ZWAVE_MAX_DATA + 8];
 
     embed_u16 zwave_value =
-        Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x01, data, PROTOCORE_ZWAVE_MAX_DATA + 1, out, sizeof(out));
+        Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x01, data, PROTOCORE_ZWAVE_MAX_DATA + 1, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, zwave_value);
-    zwave_value = Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x01, data, PROTOCORE_ZWAVE_MAX_DATA, out, sizeof(out));
+    zwave_value =
+        Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x01, data, PROTOCORE_ZWAVE_MAX_DATA, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16((embed_u16)(PROTOCORE_ZWAVE_MAX_DATA + 5), zwave_value);
-    zwave_value = Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x01, data, 4, EMBED_NULL, sizeof(out));
+    zwave_value = Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x01, data, 4, EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, zwave_value);
-    zwave_value = Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x01, EMBED_NULL, 4, out, sizeof(out));
+    zwave_value = Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x01, EMBED_NULL, 4, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, zwave_value);
     zwave_value = Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x01, data, 4, out, 8);
     TEST_ASSERT_EQUAL_UINT16(0, zwave_value); // needs 9
@@ -236,7 +241,8 @@ void test_build_bounds(void)
 void test_parse_accepts_null_out_parameters(void)
 {
     static const embed_u8 FRAME[5] = {ZWAVE_SOF, 0x03, 0x00, 0x15, 0xE9};
-    int zwave_n = Zwave.parse_frame(zwave_work, FRAME, sizeof(FRAME), EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
+    int zwave_n =
+        Zwave.parse_frame(zwave_work, FRAME, EMBED_SIZEOF(FRAME), EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(5, zwave_n);
     zwave_n = Zwave.parse_frame(zwave_work, EMBED_NULL, 5, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(0, zwave_n);

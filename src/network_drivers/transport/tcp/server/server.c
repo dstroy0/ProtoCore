@@ -117,7 +117,7 @@ typedef struct
 typedef struct
 {
     protocore_platform_queue_ctrl wq_struct[PROTOCORE_WORKER_COUNT];
-    embed_u8 wq_storage[PROTOCORE_WORKER_COUNT][EVT_QUEUE_DEPTH * sizeof(TcpEvt)];
+    embed_u8 wq_storage[PROTOCORE_WORKER_COUNT][EVT_QUEUE_DEPTH * EMBED_SIZEOF(TcpEvt)];
     protocore_platform_queue wq[PROTOCORE_WORKER_COUNT];
 } ListenerQueueCtx;
 #endif // PROTOCORE_WORKER_COUNT > 1
@@ -142,7 +142,7 @@ struct TcpListenerStorage
 // covers them before anything runs.
 #define TCP_LISTENER_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    TCP_LISTENER_OFF_CTX + sizeof(struct TcpListenerStorage) <= PROTOCORE_TCP_LISTENER_BORROW,
+    TCP_LISTENER_OFF_CTX + EMBED_SIZEOF(struct TcpListenerStorage) <= PROTOCORE_TCP_LISTENER_BORROW,
     "PROTOCORE_TCP_LISTENER_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -320,7 +320,7 @@ void protocore_tcp_listener_ip_allow_add_cidr(embed_u8 *work)
             slash = p;
             break;
         }
-        if (n + 1 >= sizeof(addr))
+        if (n + 1 >= EMBED_SIZEOF(addr))
         {
             return; // address text too long to be valid
         }
@@ -414,7 +414,7 @@ void protocore_tcp_listener_worker_queues_init(embed_u8 *work)
         if (!TCP_LISTENER_CTX(work)->lq.wq[i])
         {
             TCP_LISTENER_CTX(work)->lq.wq[i] = protocore_platform_queue_create(
-                EVT_QUEUE_DEPTH, sizeof(TcpEvt), TCP_LISTENER_CTX(work)->lq.wq_storage[i],
+                EVT_QUEUE_DEPTH, EMBED_SIZEOF(TcpEvt), TCP_LISTENER_CTX(work)->lq.wq_storage[i],
                 &TCP_LISTENER_CTX(work)->lq.wq_struct[i]);
         }
     }
@@ -694,8 +694,8 @@ void protocore_tcp_listener_add(embed_u8 *work) // NOSONAR(c:S995): the TcpListe
     lst->idle_ms = TcpListenerV.bind.idle_ms;
 
 #if PROTOCORE_WORKER_COUNT == 1
-    lst->queue =
-        protocore_platform_queue_create(EVT_QUEUE_DEPTH, sizeof(TcpEvt), lst->_queue_storage, &lst->_queue_struct);
+    lst->queue = protocore_platform_queue_create(EVT_QUEUE_DEPTH, EMBED_SIZEOF(TcpEvt), lst->_queue_storage,
+                                                 &lst->_queue_struct);
     if (!lst->queue)
     {
         TcpListenerV.i32 = -1;
@@ -884,8 +884,8 @@ void protocore_tcp_listener_add_dynamic(embed_u8 *work) // NOSONAR(c:S995): the 
     lst->idle_ms = TcpListenerV.bind.idle_ms;
 
 #if PROTOCORE_WORKER_COUNT == 1
-    lst->queue =
-        protocore_platform_queue_create(EVT_QUEUE_DEPTH, sizeof(TcpEvt), lst->_queue_storage, &lst->_queue_struct);
+    lst->queue = protocore_platform_queue_create(EVT_QUEUE_DEPTH, EMBED_SIZEOF(TcpEvt), lst->_queue_storage,
+                                                 &lst->_queue_struct);
     if (!lst->queue)
     {
         TcpListenerV.i32 = -1;

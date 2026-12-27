@@ -15,7 +15,7 @@ static UmatiMachineTool g_mt;
 
 void dbench_run(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mt), .val = (embed_u8)(0), .bytes = (sizeof(g_mt)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mt), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_mt)));
     g_mt.name = "CNC-1";
     g_mt.ident.manufacturer = "Acme Machines";
     g_mt.ident.model = "AX-500";

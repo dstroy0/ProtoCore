@@ -21,13 +21,13 @@
 int main(void)
 {
     const embed_u8 payload[] = "{\"v\":21.4,\"u\":\"C\",\"ts\":1720700000}";
-    const embed_word plen = sizeof(payload) - 1;
+    const embed_word plen = EMBED_SIZEOF(payload) - 1;
     char pub[128];
-    embed_word publen = pc_nats_build_pub(pub, sizeof(pub), "factory.line1.temp", EMBED_NULL, payload, plen);
+    embed_word publen = pc_nats_build_pub(pub, EMBED_SIZEOF(pub), "factory.line1.temp", EMBED_NULL, payload, plen);
 
     // A representative inbound MSG frame (what a subscriber receives).
     const char msg[] = "MSG factory.line1.temp 1 34\r\n{\"v\":21.4,\"u\":\"C\",\"ts\":1720700000}\r\n";
-    const embed_word mlen = sizeof(msg) - 1;
+    const embed_word mlen = EMBED_SIZEOF(msg) - 1;
 
     hbench_header();
 
@@ -35,7 +35,8 @@ int main(void)
     {
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(3000000, sink += pc_nats_build_pub(pub, sizeof(pub), "factory.line1.temp", EMBED_NULL, payload, plen),
+        HBENCH_NS(3000000,
+                  sink += pc_nats_build_pub(pub, EMBED_SIZEOF(pub), "factory.line1.temp", EMBED_NULL, payload, plen),
                   ns);
         hbench_row("nats", "build PUB", ns, (double)publen);
         (void)sink;

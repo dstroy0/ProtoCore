@@ -28,7 +28,7 @@ _Static_assert(PROTOCORE_EDGE_FETCH_BUF < 1000000000u, "a fetch buffer must hold
 
 // The longest run of hex digits in a chunk size: one digit less than an embed_word holds. Thus the size, and the sum
 // of the offset and the size, do not wrap.
-#define EDGE_FETCH_CHUNK_DIGITS (sizeof(embed_word) * 2u - 1u)
+#define EDGE_FETCH_CHUNK_DIGITS (EMBED_SIZEOF(embed_word) * 2u - 1u)
 
 // The offset of the first LF at or after @p at in @p b[0..n), or @p n when no LF is there.
 static embed_word line_feed_at(const embed_u8 *b, embed_word n, embed_word at)
@@ -183,12 +183,12 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const embed_u8 *work, const
     EdgeCacheV.header_value_args.len = h;
     EdgeCacheV.header_value_args.name = "Content-Length";
     EdgeCacheV.header_value_args.out = v;
-    EdgeCacheV.header_value_args.out_cap = sizeof(v);
+    EdgeCacheV.header_value_args.out_cap = EMBED_SIZEOF(v);
     EdgeCache.header_value(work);
     if (EdgeCacheV.ok)
     {
         const embed_word digits =
-            EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = v, .cap = sizeof(v), .other = "0123456789");
+            EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = v, .cap = EMBED_SIZEOF(v), .other = "0123456789");
         if (digits > EDGE_FETCH_LENGTH_DIGITS)
         {
             return EMBED_FALSE; // a body that no fetch buffer holds is never whole
@@ -205,11 +205,11 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const embed_u8 *work, const
     EdgeCacheV.header_value_args.len = h;
     EdgeCacheV.header_value_args.name = "Transfer-Encoding";
     EdgeCacheV.header_value_args.out = te;
-    EdgeCacheV.header_value_args.out_cap = sizeof(te);
+    EdgeCacheV.header_value_args.out_cap = EMBED_SIZEOF(te);
     EdgeCache.header_value(work);
     // RFC 9112 sec 7: the names of the transfer codings are case-insensitive
-    if (EdgeCacheV.ok && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = te, .cap = sizeof(te), .other = "chunked",
-                                    .other_cap = sizeof("chunked"), .ci = EMBED_TRUE))
+    if (EdgeCacheV.ok && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = te, .cap = EMBED_SIZEOF(te), .other = "chunked",
+                                    .other_cap = EMBED_SIZEOF("chunked"), .ci = EMBED_TRUE))
     {
         return chunked_complete(buf + h, len - h);
     }
@@ -221,11 +221,11 @@ void protocore_edge_fetcher_begin(const embed_u8 *work, EdgeFetch *f, const Edge
 {
     (void)work;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = f, .val = 0, .bytes = sizeof(*f));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = f, .val = 0, .bytes = EMBED_SIZEOF(*f));
     f->cid = -1;
     f->start_ms = now_ms;
     f->st = EDGE_FETCH_STATUS_PENDING;
-    if (request == EMBED_NULL || req_len == 0 || req_len > sizeof(f->buf))
+    if (request == EMBED_NULL || req_len == 0 || req_len > EMBED_SIZEOF(f->buf))
     {
         f->st = EDGE_FETCH_STATUS_FAILED;
         return;
@@ -303,9 +303,9 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const embed_u8 *work, EdgeFetch *f, 
 
     // This test comes before the reads. Thus each octet of an origin that closed is there for them.
     const embed_bool ended = t->closed(t->ctx, f->cid);
-    while (f->got < sizeof(f->buf))
+    while (f->got < EMBED_SIZEOF(f->buf))
     {
-        embed_word n = t->read(t->ctx, f->cid, f->buf + f->got, sizeof(f->buf) - f->got);
+        embed_word n = t->read(t->ctx, f->cid, f->buf + f->got, EMBED_SIZEOF(f->buf) - f->got);
         if (n == 0)
         {
             break;
@@ -313,7 +313,7 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const embed_u8 *work, EdgeFetch *f, 
         f->got += n;
     }
     // More octets can follow a full buffer. Thus the close does not make such an answer whole.
-    const embed_bool closed = (embed_bool)(ended && f->got < sizeof(f->buf));
+    const embed_bool closed = (embed_bool)(ended && f->got < EMBED_SIZEOF(f->buf));
 
     embed_word hl = 0;
     embed_bool edge_fetcher_ok = EdgeFetcher.edge_resp_complete(work, f->buf, f->got, closed, &hl);
@@ -336,7 +336,7 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const embed_u8 *work, EdgeFetch *f, 
         f->st = EDGE_FETCH_STATUS_DONE;
         return f->st;
     }
-    if (f->got >= sizeof(f->buf)) // full but not complete -> too big to cache
+    if (f->got >= EMBED_SIZEOF(f->buf)) // full but not complete -> too big to cache
     {
         f->st = EDGE_FETCH_STATUS_OVERSIZE;
         return f->st;

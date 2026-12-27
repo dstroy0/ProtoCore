@@ -54,7 +54,7 @@ static const char *vary_lookup(void *ctx, const char *name)
         {"accept-encoding", "gzip"},
         {"accept-language", "en-US"},
     };
-    for (embed_word i = 0; i < sizeof(req_hdrs) / sizeof(req_hdrs[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(req_hdrs) / EMBED_SIZEOF(req_hdrs[0]); i++)
     {
         if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (req_hdrs[i].name), .other = (name), .cap = MMGR_CARCER_MAX,
                          .ci = EMBED_TRUE)) == 0)
@@ -79,7 +79,7 @@ void dbench_run(void)
     EdgeCacheV.key_canon_args.query = "x=1";
     EdgeCacheV.key_canon_args.include_query = /*include_query=*/EMBED_TRUE;
     EdgeCacheV.key_canon_args.out = key_out;
-    EdgeCacheV.key_canon_args.out_cap = sizeof(key_out);
+    EdgeCacheV.key_canon_args.out_cap = EMBED_SIZEOF(key_out);
     EdgeCache.key_canon(edge_cache_work);
     embed_word key_len = EdgeCacheV.n;
 
@@ -105,7 +105,7 @@ void dbench_run(void)
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RESP_HEAD), .cap = MMGR_CARCER_MAX);
         EdgeCacheV.header_value_args.name = "ETag";
         EdgeCacheV.header_value_args.out = hdr_out;
-        EdgeCacheV.header_value_args.out_cap = sizeof(hdr_out);
+        EdgeCacheV.header_value_args.out_cap = EMBED_SIZEOF(hdr_out);
         DBENCH_OP("EdgeCache.header_value (ETag)", 100000,
                   (EdgeCache.header_value(edge_cache_work), sinkb = EdgeCacheV.ok));
         HttpDateV.parse_args.text = IMF_DATE;
@@ -118,7 +118,7 @@ void dbench_run(void)
         EdgeCacheV.key_canon_args.query = "x=1";
         EdgeCacheV.key_canon_args.include_query = EMBED_TRUE;
         EdgeCacheV.key_canon_args.out = key_out;
-        EdgeCacheV.key_canon_args.out_cap = sizeof(key_out);
+        EdgeCacheV.key_canon_args.out_cap = EMBED_SIZEOF(key_out);
         DBENCH_OP("EdgeCache.key_canon", 100000, (EdgeCache.key_canon(edge_cache_work), sinksz = EdgeCacheV.n));
         EdgeCacheV.key_digest_args.digest_work = tw;
         EdgeCacheV.key_digest_args.canon = key_out;
@@ -129,7 +129,7 @@ void dbench_run(void)
         EdgeCacheV.vary_serialize_args.lookup = vary_lookup;
         EdgeCacheV.vary_serialize_args.ctx = EMBED_NULL;
         EdgeCacheV.vary_serialize_args.out = vary_out;
-        EdgeCacheV.vary_serialize_args.out_cap = sizeof(vary_out);
+        EdgeCacheV.vary_serialize_args.out_cap = EMBED_SIZEOF(vary_out);
         DBENCH_OP("EdgeCache.vary_serialize", 50000,
                   (EdgeCache.vary_serialize(edge_cache_work), sinkb = EdgeCacheV.ok));
         EdgeCacheV.store_lookup_args.s = &store;

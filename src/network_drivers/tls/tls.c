@@ -78,7 +78,7 @@ struct TlsStorage
 // that pointer plus a compile-time offset. Thus the assert below proves the span covers them before
 // anything runs.
 #define TLS_OFF_CTX 0u
-EMBED_STATIC_ASSERT(TLS_OFF_CTX + sizeof(struct TlsStorage) <= PROTOCORE_TLS_BORROW,
+EMBED_STATIC_ASSERT(TLS_OFF_CTX + EMBED_SIZEOF(struct TlsStorage) <= PROTOCORE_TLS_BORROW,
                     "PROTOCORE_TLS_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -242,7 +242,7 @@ static embed_bool tls_cert_of_seed(embed_u8 *work, const embed_u8 *cert, embed_w
     }
     // The work of the derive holds the hash of the seed. Thus the wipe follows the derive.
     ed25519.public_key(storage->out, key, storage->ed_pub);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = storage->out, .val = 0u, .bytes = sizeof(storage->out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = storage->out, .val = 0u, .bytes = EMBED_SIZEOF(storage->out));
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = storage->ed_pub, .other = X509V.cert.key.p, .bytes = 32u) == 0;
 }
 #endif
@@ -315,12 +315,12 @@ static void ticket_keys_rotate(embed_u8 *work, embed_u32 now_seconds)
     }
     storage->ticket_previous_ready = previous_kept;
     RngV.fill_args.out = storage->ticket_key_seed;
-    RngV.fill_args.len = sizeof(storage->ticket_key_seed);
+    RngV.fill_args.len = EMBED_SIZEOF(storage->ticket_key_seed);
     Rng.fill(protocore_rng_span());
     // The key length is right, thus the call has no refusal.
     (void)aes_gcm.key(storage->ticket_key[next], storage->ticket_key_seed, IDEMIP_AES256_KEY_LEN);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = storage->ticket_key_seed, .val = 0u,
-               .bytes = sizeof(storage->ticket_key_seed));
+               .bytes = EMBED_SIZEOF(storage->ticket_key_seed));
     storage->ticket_current = next;
     storage->ticket_period = period;
     storage->ticket_current_ready = EMBED_TRUE;
@@ -367,7 +367,7 @@ embed_bool protocore_tls_conn_begin(embed_u8 slot)
     const embed_u32 now_seconds = Clock.ms / 1000u;
     ticket_keys_rotate(work, now_seconds);
     RngV.fill_args.out = storage->ticket_random[slot];
-    RngV.fill_args.len = sizeof(storage->ticket_random[slot]);
+    RngV.fill_args.len = EMBED_SIZEOF(storage->ticket_random[slot]);
     Rng.fill(protocore_rng_span());
     const embed_u8 previous = (storage->ticket_current == 0u) ? 1u : 0u;
     cfg->now_seconds = now_seconds;
@@ -417,7 +417,7 @@ int protocore_tls_handshake(embed_u8 slot)
         TlsConnectionV.conn = c;
         TlsConnectionV.io.rx_len = rec;
         TlsConnectionV.out_args.out = TLS_CTX(work)->out;
-        TlsConnectionV.out_args.out_cap = sizeof(TLS_CTX(work)->out);
+        TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(TLS_CTX(work)->out);
         TlsConnection.process(protocore_tls_span());
         const int wrote = TlsConnectionV.i32;
         if (wrote < 0)
@@ -545,7 +545,7 @@ int protocore_tls_write(embed_u8 slot, const void *data, embed_word len)
         TlsConnectionV.io.data = text + done;
         TlsConnectionV.io.len = part;
         TlsConnectionV.out_args.out = storage->out;
-        TlsConnectionV.out_args.out_cap = sizeof(storage->out);
+        TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(storage->out);
         TlsConnection.seal_app(work);
         if (!emit(work, slot, TlsConnectionV.n))
         {
@@ -575,7 +575,7 @@ static void end_alert_send(embed_u8 *work, embed_u8 slot)
     alert[1] = failed ? connection->alert : (embed_u8)TLS_ALERT_CLOSE_NOTIFY;
     TlsRecordV.content_type = PROTOCORE_TLS_CT_ALERT;
     TlsRecordV.out_args.out = TLS_CTX(work)->out;
-    TlsRecordV.out_args.out_cap = sizeof(TLS_CTX(work)->out);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(TLS_CTX(work)->out);
     if (connection->ap_keys_ready || connection->hs_keys_ready)
     {
         TlsRecordV.key.keys = connection->ap_keys_ready ? &connection->ap_tx : &connection->hs_tx;
@@ -629,14 +629,14 @@ void protocore_tls_conn_free(embed_u8 slot)
     TlsRecord.keys_wipe(protocore_tls_span());
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &TLS_CTX(work)->cfg[slot], .val = 0,
-               .bytes = sizeof(TLS_CTX(work)->cfg[slot]));
+               .bytes = EMBED_SIZEOF(TLS_CTX(work)->cfg[slot]));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->eph[slot], .val = 0, .bytes = 32u);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->rnd[slot], .val = 0, .bytes = 32u);
     TLS_CTX(work)->pcb[slot] = EMBED_NULL;
     TLS_CTX(work)->begun[slot] = EMBED_FALSE;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->ticket_random[slot], .val = 0u,
-               .bytes = sizeof(TLS_CTX(work)->ticket_random[slot]));
+               .bytes = EMBED_SIZEOF(TLS_CTX(work)->ticket_random[slot]));
 #endif
 }
 

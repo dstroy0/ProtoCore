@@ -36,7 +36,7 @@
 #include "sdkconfig.h"                                   // CONFIG_LOG_MAXIMUM_LEVEL
 #include "verba_scribo/verba_linea.h"                    // The line under each format.
 
-_Static_assert(sizeof(embed_word) == sizeof(embed_u32), "an argument word of an ESP call has 32 bits");
+_Static_assert(EMBED_SIZEOF(embed_word) == EMBED_SIZEOF(embed_u32), "an argument word of an ESP call has 32 bits");
 
 /** @brief The bytes of the line that passes a format to its stream in pieces. */
 #define ESP_FORMAT_LINE_BYTES 128u
@@ -78,7 +78,7 @@ static int esp_format_stream_flush(void *stream, const char *bytes, embed_word s
 int protocore_console_format_write(const VerbaFormaCfg *args)
 {
     char console_text[ESP_FORMAT_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(console_text, sizeof console_text);
+    VerbaLinea line = mmgr_line_over(console_text, EMBED_SIZEOF(console_text));
 
     line.flush = esp_format_stream_flush;
     const embed_word output_length = EMBED_CALL(mmgr_line_format, VerbaFormaCfg, .line = &line,
@@ -122,7 +122,7 @@ static embed_word esp_format_line_write(VerbaLinea *line, const EspFormatCall *a
 static int esp_format_stream_write(const EspFormatCall *args)
 {
     char line_text[ESP_FORMAT_LINE_BYTES];
-    VerbaLinea line = mmgr_line_over(line_text, sizeof line_text);
+    VerbaLinea line = mmgr_line_over(line_text, EMBED_SIZEOF(line_text));
 
     line.flush = esp_format_stream_flush;
     line.context = args->stream;
@@ -162,14 +162,14 @@ static int esp_format_text_write(const EspFormatCall *args)
 #define ESP_FORMAT_LIST_PARAMETERS const embed_word *stack_words, const embed_word *register_words, embed_word next_byte
 
 /** @brief The word index of the first argument of the list. */
-#define ESP_FORMAT_LIST_FIRST (next_byte / sizeof(embed_word))
+#define ESP_FORMAT_LIST_FIRST (next_byte / EMBED_SIZEOF(embed_word))
 
 /** @brief Copies the words of the list to words_. */
 #define ESP_FORMAT_LIST_TAKE(words_) esp_format_list_take((words_), stack_words, register_words, next_byte)
 
 static void esp_format_list_take(embed_word *words, ESP_FORMAT_LIST_PARAMETERS)
 {
-    embed_word next_word = next_byte / sizeof(embed_word);
+    embed_word next_word = next_byte / EMBED_SIZEOF(embed_word);
 
     for (embed_word taken = 0u; taken < PROTOCORE_ESP_CALL_WORDS; taken++)
     {
@@ -187,12 +187,12 @@ static void esp_format_list_take(embed_word *words, ESP_FORMAT_LIST_PARAMETERS)
 
 /** @brief The word index of the first argument of the list in memory. Its parity is the parity of the register. */
 // Explicit cast gives the address of the word.
-#define ESP_FORMAT_LIST_FIRST ((embed_word)((embed_address)next_words / sizeof(embed_word)))
+#define ESP_FORMAT_LIST_FIRST ((embed_word)((embed_address)next_words / EMBED_SIZEOF(embed_word)))
 
 /** @brief Copies the words of the list to words_. */
 #define ESP_FORMAT_LIST_TAKE(words_)                                                                                   \
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (words_), .src = next_words,                                              \
-               .bytes = PROTOCORE_ESP_CALL_WORDS * sizeof(embed_word))
+               .bytes = PROTOCORE_ESP_CALL_WORDS * EMBED_SIZEOF(embed_word))
 
 #endif
 
@@ -228,9 +228,9 @@ int protocore_esp_sprintf(char *text, const char *format, ESP_FORMAT_WORD_PARAME
 PROTOCORE_ESP_C_NAME(protocore_esp_sprintf, "sprintf");
 
 /** @brief snprintf: writes a format to a text, at max capacity bytes with the terminator. */
-int protocore_esp_snprintf(char *text, size_t capacity, const char *format,
+int protocore_esp_snprintf(char *text, embed_size capacity, const char *format,
                            ESP_FORMAT_WORD_PARAMETERS) PROTOCORE_ESP_LINKER_NAME;
-int protocore_esp_snprintf(char *text, size_t capacity, const char *format, ESP_FORMAT_WORD_PARAMETERS)
+int protocore_esp_snprintf(char *text, embed_size capacity, const char *format, ESP_FORMAT_WORD_PARAMETERS)
 {
     const embed_word words[PROTOCORE_ESP_CALL_WORDS] = ESP_FORMAT_WORD_LIST;
     return EMBED_CALL(esp_format_text_write, EspFormatCall, .text = text, .capacity = capacity, .format = format,
@@ -275,9 +275,9 @@ int protocore_esp_vsprintf(char *text, const char *format, ESP_FORMAT_LIST_PARAM
 PROTOCORE_ESP_C_NAME(protocore_esp_vsprintf, "vsprintf");
 
 /** @brief vsnprintf: writes a format to a text of capacity bytes, with the list of the caller. */
-int protocore_esp_vsnprintf(char *text, size_t capacity, const char *format,
+int protocore_esp_vsnprintf(char *text, embed_size capacity, const char *format,
                             ESP_FORMAT_LIST_PARAMETERS) PROTOCORE_ESP_LINKER_NAME;
-int protocore_esp_vsnprintf(char *text, size_t capacity, const char *format, ESP_FORMAT_LIST_PARAMETERS)
+int protocore_esp_vsnprintf(char *text, embed_size capacity, const char *format, ESP_FORMAT_LIST_PARAMETERS)
 {
     embed_word words[PROTOCORE_ESP_CALL_WORDS];
 

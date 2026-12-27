@@ -56,7 +56,7 @@ void test_a_body_leaves_the_scratch_free(void)
     TEST_ASSERT_EQUAL_size_t(whole, plain->buf_available());
 
     // One word less than the most, because a cell has a whole number of words
-    void *const body = protocore_plain_body_alloc(most - sizeof(embed_address));
+    void *const body = protocore_plain_body_alloc(most - EMBED_SIZEOF(embed_address));
     TEST_ASSERT_NOT_NULL(body);
     TEST_ASSERT_GREATER_OR_EQUAL_size_t(PROTOCORE_PLAINTEXT_SCRATCH, plain->buf_available());
     void *const borrow = plain->temporary_buf_alloc(PROTOCORE_PLAIN_WORK_DIAG, protocore_plain_owner());

@@ -151,7 +151,8 @@
     EMBED_ALIGN(MMGR_ALIGN_BYTES)                                                                                      \
     static embed_u8 mmgr_pars_storage_##name_[bytes_] __attribute__((section(".protocore_" #segment_ "." #name_)));    \
     static const embed_u8 *const name_ EMBED_UNUSED = mmgr_pars_storage_##name_;                                       \
-    EMBED_STATIC_ASSERT(sizeof(mmgr_pars_storage_##name_) == name_##_bytes, #name_ " is not the size it was declared")
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF(mmgr_pars_storage_##name_) == name_##_bytes,                                      \
+                        #name_ " is not the size it was declared")
 #endif
 
 /**

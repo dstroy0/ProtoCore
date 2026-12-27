@@ -89,7 +89,7 @@ static void https_pq_gap(void)
 // file that does not open, or a file of @p cap octets or more.
 static embed_word https_pq_read(const char *path, embed_u8 *out, embed_word cap)
 {
-    const intptr_t file = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
+    const embed_i64 file = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
     if (file == -1)
     {
         return 0u;
@@ -123,8 +123,8 @@ static embed_bool https_pq_credential(void)
 {
     static char cert_path[HOST_VALUE_MAX];
     static char seed_path[HOST_VALUE_MAX];
-    const embed_bool has_cert = protocore_platform_env_get("PROTOCORE_TLS_CERT", cert_path, sizeof(cert_path));
-    const embed_bool has_seed = protocore_platform_env_get("PROTOCORE_TLS_SEED", seed_path, sizeof(seed_path));
+    const embed_bool has_cert = protocore_platform_env_get("PROTOCORE_TLS_CERT", cert_path, EMBED_SIZEOF(cert_path));
+    const embed_bool has_seed = protocore_platform_env_get("PROTOCORE_TLS_SEED", seed_path, EMBED_SIZEOF(seed_path));
     if (!has_cert && !has_seed)
     {
         RngV.fill_args.out = https_pq_seed;
@@ -138,8 +138,8 @@ static embed_bool https_pq_credential(void)
     {
         return EMBED_FALSE;
     }
-    https_pq_cert_len = https_pq_read(cert_path, https_pq_cert, sizeof(https_pq_cert));
-    const embed_word seed_len = https_pq_read(seed_path, https_pq_seed, sizeof(https_pq_seed));
+    https_pq_cert_len = https_pq_read(cert_path, https_pq_cert, EMBED_SIZEOF(https_pq_cert));
+    const embed_word seed_len = https_pq_read(seed_path, https_pq_seed, EMBED_SIZEOF(https_pq_seed));
     return https_pq_cert_len > HTTPS_PQ_KEY_BYTES && seed_len == HTTPS_PQ_KEY_BYTES;
 }
 
@@ -163,7 +163,7 @@ int main(int argc, char **argv)
     on_http("/", HTTP_GET, https_pq_root);
     const embed_i32 started =
         begin_tls(443u, https_pq_cert, https_pq_cert_len, https_pq_seed, HTTPS_PQ_KEY_BYTES, EMBED_NULL);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = https_pq_seed, .val = 0u, .bytes = sizeof(https_pq_seed));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = https_pq_seed, .val = 0u, .bytes = EMBED_SIZEOF(https_pq_seed));
     if (started < 0)
     {
         https_pq_say("https-pq: the TLS listener did not start. A certificate must carry the key of the seed\n");

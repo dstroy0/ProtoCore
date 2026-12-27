@@ -74,7 +74,7 @@ void test_each_wide_size_and_each_double_takes_two_words(void)
                                           "%E",  "%g",  "%G",  "%a",   "%A", "%lf"};
     const embed_u32 expected[3] = {2u, 3u, 0u};
 
-    for (embed_word index = 0u; index < sizeof formats / sizeof formats[0]; index++)
+    for (embed_word index = 0u; index < EMBED_SIZEOF(formats) / EMBED_SIZEOF(formats[0]); index++)
     {
         setUp();
         align(formats[index], 1u);
@@ -87,7 +87,7 @@ void test_each_other_size_takes_one_word(void)
     static const char *const formats[] = {"%ld%d", "%hd%d", "%hhd%d", "%zu%d", "%td%d", "%p%d"};
     const embed_u32 expected[3] = {1u, 2u, 0u};
 
-    for (embed_word index = 0u; index < sizeof formats / sizeof formats[0]; index++)
+    for (embed_word index = 0u; index < EMBED_SIZEOF(formats) / EMBED_SIZEOF(formats[0]); index++)
     {
         setUp();
         align(formats[index], 1u);

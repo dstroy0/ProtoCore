@@ -237,7 +237,7 @@ void test_backpressure_counts_when_ring_full()
     conn_pool[0].pcb = EMBED_NULL;
     rx_reset(&conn_pool[0]);
     protocore_pbuf p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     p.tot_len = RX_BUF_SIZE * 2;
     protocore_net_err rc = lowlevel_recv_cb(&conn_pool[0], EMBED_NULL, &p, PROTOCORE_NET_OK);
     TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_MEM, rc);
@@ -378,7 +378,7 @@ void test_enqueue_failure_from_recv_cb_counts_defer_drop()
 
     embed_u8 byte = 'x';
     protocore_pbuf p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     p.payload = &byte;
     p.len = 1;
     p.tot_len = 1;
@@ -421,7 +421,7 @@ void test_recv_during_closing_is_reset_not_processed()
                                                           .word = &conn_pool[0].state));
 
     protocore_pbuf p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     p.tot_len = 8;
     protocore_net_err rc = lowlevel_recv_cb(&conn_pool[0], &pcb, &p, PROTOCORE_NET_OK);
     TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_ABRT, rc);

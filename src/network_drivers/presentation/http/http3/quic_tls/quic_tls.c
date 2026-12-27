@@ -44,11 +44,11 @@ EMBED_STATIC_ASSERT(PROTOCORE_H3_CRYPTO_BUF >= PROTOCORE_QUIC_TLS_EE_MAX,
 #define PROTOCORE_QUIC_TLS_HRR_MAX (PROTOCORE_QUIC_TLS_SH_FIXED - 2)
 
 #if PROTOCORE_ENABLE_PQC_KEX
-EMBED_STATIC_ASSERT(sizeof(((QuicTls *)0)->flight_initial) >=
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(((QuicTls *)0)->flight_initial) >=
                         PROTOCORE_QUIC_TLS_HRR_MAX + PROTOCORE_QUIC_TLS_SH_FIXED + IDEMIP_ML_KEM_CIPHER_LEN + 32,
                     "QuicTls.flight_initial must hold a HelloRetryRequest and a ServerHello with the hybrid share");
 #else
-EMBED_STATIC_ASSERT(sizeof(((QuicTls *)0)->flight_initial) >= PROTOCORE_QUIC_TLS_SH_FIXED + 32,
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(((QuicTls *)0)->flight_initial) >= PROTOCORE_QUIC_TLS_SH_FIXED + 32,
                     "QuicTls.flight_initial must hold a ServerHello with the X25519 share");
 #endif
 
@@ -150,14 +150,14 @@ static void send_hello_retry(const embed_u8 *work, QuicTls *qt, const embed_u8 *
     transcript_start(qt, qt->transcript);
     embed_u8 mh[40];
     Tls13MsgV.build_message_hash_args.out = mh;
-    Tls13MsgV.build_message_hash_args.cap = sizeof(mh);
+    Tls13MsgV.build_message_hash_args.cap = EMBED_SIZEOF(mh);
     Tls13MsgV.build_message_hash_args.ch1_hash = ch1_hash;
     Tls13Msg.build_message_hash(work);
     transcript_add(qt, qt->transcript, mh, Tls13MsgV.n); // message_hash is transcript-only, never sent
 
     qt->flight_initial_len = 0;
     Tls13MsgV.build_hello_retry_request_args.out = qt->flight_initial;
-    Tls13MsgV.build_hello_retry_request_args.cap = sizeof(qt->flight_initial);
+    Tls13MsgV.build_hello_retry_request_args.cap = EMBED_SIZEOF(qt->flight_initial);
     Tls13MsgV.build_hello_retry_request_args.session_id = ch->session_id;
     Tls13MsgV.build_hello_retry_request_args.session_id_len = ch->session_id_len;
     Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519MLKEM768;
@@ -261,7 +261,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
         const embed_bool sealed = ml_kem.encaps(qt->sign_work, qt->cfg.draw, ch.client_mlkem_ek,
                                                 IDEMIP_ML_KEM_PUBLIC_LEN, server_share, ml_ss);
         // The region lives as long as the connection. Thus the terms of the private key go out here.
-        mmgr_buf_zero(qt->sign_work, sizeof qt->sign_work);
+        mmgr_buf_zero(qt->sign_work, EMBED_SIZEOF(qt->sign_work));
         if (!sealed)
         {
             // draft-ietf-tls-ecdhe-mlkem sec 4.2: a key that fails the check of FIPS 203 sec 7.2
@@ -271,7 +271,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
         embed_u8 x_ss[32];
         embed_u8 server_pub[32];
         const embed_bool agreed = x25519.shared(qt->sign_work, qt->cfg.ephemeral_priv, ch.client_hybrid_x25519, x_ss);
-        mmgr_buf_zero(qt->sign_work, sizeof qt->sign_work);
+        mmgr_buf_zero(qt->sign_work, EMBED_SIZEOF(qt->sign_work));
         if (!agreed)
         {
             // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the client's key share was
@@ -280,13 +280,13 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
             return EMBED_FALSE;
         }
         x25519.public_key(qt->sign_work, qt->cfg.ephemeral_priv, server_pub);
-        mmgr_buf_zero(qt->sign_work, sizeof qt->sign_work);
+        mmgr_buf_zero(qt->sign_work, EMBED_SIZEOF(qt->sign_work));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = server_share + IDEMIP_ML_KEM_CIPHER_LEN, .src = server_pub,
                    .bytes = 32);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ecdhe, .src = ml_ss, .bytes = 32);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ecdhe + 32, .src = x_ss, .bytes = 32);
-        mmgr_buf_zero(ml_ss, sizeof ml_ss);
-        mmgr_buf_zero(x_ss, sizeof x_ss);
+        mmgr_buf_zero(ml_ss, EMBED_SIZEOF(ml_ss));
+        mmgr_buf_zero(x_ss, EMBED_SIZEOF(x_ss));
         ecdhe_len = 64;
         share_len = IDEMIP_ML_KEM_CIPHER_LEN + 32;
         group = TLS_GROUP_X25519MLKEM768;
@@ -298,7 +298,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
     {
         const embed_bool agreed = x25519.shared(qt->sign_work, qt->cfg.ephemeral_priv, ch.client_x25519, ecdhe);
         // The region lives as long as the connection. Thus the terms of the private key go out here.
-        mmgr_buf_zero(qt->sign_work, sizeof qt->sign_work);
+        mmgr_buf_zero(qt->sign_work, EMBED_SIZEOF(qt->sign_work));
         if (!agreed)
         {
             // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the client's key share was
@@ -307,7 +307,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
             return EMBED_FALSE;
         }
         x25519.public_key(qt->sign_work, qt->cfg.ephemeral_priv, server_share);
-        mmgr_buf_zero(qt->sign_work, sizeof qt->sign_work);
+        mmgr_buf_zero(qt->sign_work, EMBED_SIZEOF(qt->sign_work));
         ecdhe_len = 32;
         share_len = 32;
         group = TLS_GROUP_X25519;
@@ -321,7 +321,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
     // HelloRetryRequest, the ServerHello goes after the HRR in flight_initial. Build at the current offset, and do
     // not reset the length. The offset is 0 on the usual path, and the end of the HRR on a retry.
     Tls13MsgV.build_server_hello_args.out = qt->flight_initial + qt->flight_initial_len;
-    Tls13MsgV.build_server_hello_args.cap = sizeof(qt->flight_initial) - qt->flight_initial_len;
+    Tls13MsgV.build_server_hello_args.cap = EMBED_SIZEOF(qt->flight_initial) - qt->flight_initial_len;
     Tls13MsgV.build_server_hello_args.random = qt->cfg.random;
     Tls13MsgV.build_server_hello_args.session_id = ch.session_id;
     Tls13MsgV.build_server_hello_args.session_id_len = ch.session_id_len;
@@ -351,7 +351,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
     // Handshake-level flight: EncryptedExtensions, Certificate, CertificateVerify, Finished.
     qt->flight_hs_len = 0;
     embed_u8 tp_enc[PROTOCORE_QUIC_TLS_TP_ENC_CAP];
-    const embed_word tp_len = QuicTp.encode(work, &qt->cfg.params, tp_enc, sizeof(tp_enc));
+    const embed_word tp_len = QuicTp.encode(work, &qt->cfg.params, tp_enc, EMBED_SIZEOF(tp_enc));
     if (tp_len == 0u)
     {
         fail(qt, TLS_ALERT_INTERNAL_ERROR); // the configuration has a limit past 62 bits
@@ -359,7 +359,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
     }
 
     Tls13MsgV.build_encrypted_extensions_args.out = qt->flight_hs + qt->flight_hs_len;
-    Tls13MsgV.build_encrypted_extensions_args.cap = sizeof(qt->flight_hs) - qt->flight_hs_len;
+    Tls13MsgV.build_encrypted_extensions_args.cap = EMBED_SIZEOF(qt->flight_hs) - qt->flight_hs_len;
     Tls13MsgV.build_encrypted_extensions_args.quic_tp = tp_enc;
     Tls13MsgV.build_encrypted_extensions_args.quic_tp_len = tp_len;
     Tls13MsgV.build_encrypted_extensions_args.rpk_server_cert = /*rpk_server_cert=*/EMBED_FALSE;
@@ -367,7 +367,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
     take_message(qt, qt->flight_hs, &qt->flight_hs_len, Tls13MsgV.n);
 
     Tls13MsgV.build_certificate_args.out = qt->flight_hs + qt->flight_hs_len;
-    Tls13MsgV.build_certificate_args.cap = sizeof(qt->flight_hs) - qt->flight_hs_len;
+    Tls13MsgV.build_certificate_args.cap = EMBED_SIZEOF(qt->flight_hs) - qt->flight_hs_len;
     Tls13MsgV.build_certificate_args.cert_der = qt->cfg.cert_der;
     Tls13MsgV.build_certificate_args.cert_len = qt->cfg.cert_len;
     Tls13Msg.build_certificate(work);
@@ -380,7 +380,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
     snapshot_hash(qt, qt->transcript, hash);
     Tls13MsgV.build_cert_verify_args.sign_work = qt->sign_work;
     Tls13MsgV.build_cert_verify_args.out = qt->flight_hs + qt->flight_hs_len;
-    Tls13MsgV.build_cert_verify_args.cap = sizeof(qt->flight_hs) - qt->flight_hs_len;
+    Tls13MsgV.build_cert_verify_args.cap = EMBED_SIZEOF(qt->flight_hs) - qt->flight_hs_len;
     Tls13MsgV.build_cert_verify_args.transcript_hash = hash;
     Tls13MsgV.build_cert_verify_args.hash_len = qt->ks.len;
     Tls13MsgV.build_cert_verify_args.seed = qt->cfg.ed25519_seed;
@@ -395,7 +395,7 @@ static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const 
     embed_u8 verify[TLS13_SECRET_MAX];
     ks_finished(work, qt, qt->ks.s + TLS13_KS_SERVER_HS, hash, verify);
     Tls13MsgV.build_finished_args.out = qt->flight_hs + qt->flight_hs_len;
-    Tls13MsgV.build_finished_args.cap = sizeof(qt->flight_hs) - qt->flight_hs_len;
+    Tls13MsgV.build_finished_args.cap = EMBED_SIZEOF(qt->flight_hs) - qt->flight_hs_len;
     Tls13MsgV.build_finished_args.verify_data = verify;
     Tls13MsgV.build_finished_args.verify_len = qt->ks.len;
     Tls13Msg.build_finished(work);
@@ -462,7 +462,7 @@ void protocore_quic_tls_server_server_init(const embed_u8 *work)
     QuicTls *qt = QuicTlsServerV.server_init_args.qt;
     const QuicTlsConfig *cfg = QuicTlsServerV.server_init_args.cfg;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = qt, .bytes = sizeof(*qt), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = qt, .bytes = EMBED_SIZEOF(*qt), .val = 0);
     qt->cfg = *cfg;
     qt->transcript = qt->hash_work;
     transcript_start(qt, qt->transcript);

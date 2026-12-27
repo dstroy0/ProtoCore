@@ -26,7 +26,7 @@ static void h_info(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
     static const char body[] = "{\"uptime_ms\":123456,\"free_heap\":204800}";
-    embed_word n = sizeof(body) - 1;
+    embed_word n = EMBED_SIZEOF(body) - 1;
     if (n > resp->payload_cap)
     {
         n = resp->payload_cap;
@@ -62,24 +62,24 @@ int main(void)
         volatile embed_word sink = 0;
         double ns = 0.0;
         CoapV.msg.req = get_info;
-        CoapV.msg.req_len = sizeof(get_info);
+        CoapV.msg.req_len = EMBED_SIZEOF(get_info);
         CoapV.msg.resp = resp;
-        CoapV.msg.resp_cap = sizeof(resp);
+        CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
         Coap.process(protocore_coap_span());
         HBENCH_NS(1000000, sink += CoapV.n, ns);
-        hbench_row("coap", "process GET /info", ns, (double)sizeof(get_info));
+        hbench_row("coap", "process GET /info", ns, (double)EMBED_SIZEOF(get_info));
         (void)sink;
     }
     {
         volatile embed_word sink = 0;
         double ns = 0.0;
         CoapV.msg.req = get_abc;
-        CoapV.msg.req_len = sizeof(get_abc);
+        CoapV.msg.req_len = EMBED_SIZEOF(get_abc);
         CoapV.msg.resp = resp;
-        CoapV.msg.resp_cap = sizeof(resp);
+        CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
         Coap.process(protocore_coap_span());
         HBENCH_NS(1000000, sink += CoapV.n, ns);
-        hbench_row("coap", "process GET /a/b/c", ns, (double)sizeof(get_abc));
+        hbench_row("coap", "process GET /a/b/c", ns, (double)EMBED_SIZEOF(get_abc));
         (void)sink;
     }
 

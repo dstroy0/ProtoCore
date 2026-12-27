@@ -95,22 +95,22 @@ void dbench_run(void)
         // Each entry call stays inside its DBENCH_OP / DBENCH_BULK so the timed loop measures the
         // codec, not the read that follows it. Args that do not vary are staged just above.
         Ld2410.parse_report_args.frame = BASIC;
-        Ld2410.parse_report_args.len = sizeof(BASIC);
+        Ld2410.parse_report_args.len = EMBED_SIZEOF(BASIC);
         Ld2410.parse_report_args.out = &rep;
         DBENCH_OP("Ld2410.parse_report basic", 100000,
                   (Ld2410.parse_report(protocore_ld2410_span()), sink += Ld2410.ok));
         Ld2410.parse_report_args.frame = ENG;
-        Ld2410.parse_report_args.len = sizeof(ENG);
+        Ld2410.parse_report_args.len = EMBED_SIZEOF(ENG);
         DBENCH_OP("Ld2410.parse_report eng", 100000, (Ld2410.parse_report(protocore_ld2410_span()), sink += Ld2410.ok));
         // Per-byte UART reassembly throughput over a whole basic frame (reports ns/B, MB/s).
-        DBENCH_BULK("Ld2410.stream_push basic", 20000, sizeof(BASIC),
-                    sink += feed_frame(&stream, BASIC, sizeof(BASIC), &rep));
+        DBENCH_BULK("Ld2410.stream_push basic", 20000, EMBED_SIZEOF(BASIC),
+                    sink += feed_frame(&stream, BASIC, EMBED_SIZEOF(BASIC), &rep));
         Ld2410.parse_ack_args.frame = MAC_ACK;
-        Ld2410.parse_ack_args.len = sizeof(MAC_ACK);
+        Ld2410.parse_ack_args.len = EMBED_SIZEOF(MAC_ACK);
         Ld2410.parse_ack_args.out = &ack;
         DBENCH_OP("Ld2410.parse_ack mac", 100000, (Ld2410.parse_ack(protocore_ld2410_span()), sink += Ld2410.ok));
         Ld2410.cmd_get_mac_args.buf = cmd;
-        Ld2410.cmd_get_mac_args.cap = sizeof(cmd);
+        Ld2410.cmd_get_mac_args.cap = EMBED_SIZEOF(cmd);
         DBENCH_OP("Ld2410.cmd_get_mac build", 100000, (Ld2410.cmd_get_mac(protocore_ld2410_span()), sink += Ld2410.n));
 
         (void)sink;

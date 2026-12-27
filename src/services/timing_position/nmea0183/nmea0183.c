@@ -85,7 +85,7 @@ embed_bool protocore_nmea0183_parse(const char *s, embed_word len, Nmea0183 *out
     // stops at a NUL, which no sentence carries. Thus a NUL before the '*' refuses the sentence. A NUL adds nothing to
     // the XOR of the checksum, and the checksum alone does not catch it.
     const embed_word star = 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s + 1, .cap = len - 1u,
-                                            .other = "*\r\n", .other_cap = sizeof("*\r\n"), .ci = EMBED_FALSE);
+                                            .other = "*\r\n", .other_cap = EMBED_SIZEOF("*\r\n"), .ci = EMBED_FALSE);
     if (star >= len || s[star] != '*' || star + 2 >= len) // need two checksum hex digits after '*'
     {
         return EMBED_FALSE;
@@ -122,8 +122,8 @@ embed_bool protocore_nmea0183_parse(const char *s, embed_word len, Nmea0183 *out
     out->field_count = fc;
 
     // Derive talker / type from the address field (field 0).
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out->talker, .val = 0, .bytes = sizeof(out->talker));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out->type, .val = 0, .bytes = sizeof(out->type));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out->talker, .val = 0, .bytes = EMBED_SIZEOF(out->talker));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out->type, .val = 0, .bytes = EMBED_SIZEOF(out->type));
     // The split always ends at the '*'. Thus field 0 is always present.
     const embed_u8 address_len = out->field_len[0];
     const char *const address = out->fields[0];
@@ -222,13 +222,13 @@ static void nmea_date(const Nmea0183 *m, embed_u8 idx, embed_u8 *d, embed_u8 *mo
 embed_bool protocore_nmea0183_parse_gga(const Nmea0183 *m, protocore_nmea_gga *out)
 {
     if (!m || !out ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "GGA", .cap = sizeof(m->type),
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "GGA", .cap = EMBED_SIZEOF(m->type),
                     .ci = EMBED_FALSE) ||
         m->field_count < 10) // need through altitude (field 9)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     nmea_time(m, 1, &out->hour, &out->minute, &out->second);
     float lat = 0.0f;
     float lon = 0.0f;
@@ -258,13 +258,13 @@ embed_bool protocore_nmea0183_parse_gga(const Nmea0183 *m, protocore_nmea_gga *o
 embed_bool protocore_nmea0183_parse_rmc(const Nmea0183 *m, protocore_nmea_rmc *out)
 {
     if (!m || !out ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "RMC", .cap = sizeof(m->type),
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "RMC", .cap = EMBED_SIZEOF(m->type),
                     .ci = EMBED_FALSE) ||
         m->field_count < 10) // need through date (field 9)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     nmea_time(m, 1, &out->hour, &out->minute, &out->second);
     out->valid = (m->field_len[2] >= 1 && (m->fields[2][0] == 'A' || m->fields[2][0] == 'a'));
     float lat = 0.0f;
@@ -286,13 +286,13 @@ embed_bool protocore_nmea0183_parse_rmc(const Nmea0183 *m, protocore_nmea_rmc *o
 embed_bool protocore_nmea0183_parse_gsv(const Nmea0183 *m, protocore_nmea_gsv *out)
 {
     if (!m || !out ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "GSV", .cap = sizeof(m->type),
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "GSV", .cap = EMBED_SIZEOF(m->type),
                     .ci = EMBED_FALSE) ||
         m->field_count < 4) // header: totalMsgs, msgNum, satsInView
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     long v = 0;
     if (protocore_nmea0183_field_int(m, 1, &v))
     {
@@ -343,13 +343,13 @@ embed_bool protocore_nmea0183_parse_gsv(const Nmea0183 *m, protocore_nmea_gsv *o
 embed_bool protocore_nmea0183_parse_zda(const Nmea0183 *m, protocore_nmea_zda *out)
 {
     if (!m || !out ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "ZDA", .cap = sizeof(m->type),
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "ZDA", .cap = EMBED_SIZEOF(m->type),
                     .ci = EMBED_FALSE) ||
         m->field_count < 5) // need through year (field 4)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     nmea_time(m, 1, &out->hour, &out->minute, &out->second);
     long v = 0;
     if (protocore_nmea0183_field_int(m, 2, &v))
@@ -379,13 +379,13 @@ embed_bool protocore_nmea0183_parse_zda(const Nmea0183 *m, protocore_nmea_zda *o
 embed_bool protocore_nmea0183_parse_vtg(const Nmea0183 *m, protocore_nmea_vtg *out)
 {
     if (!m || !out ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "VTG", .cap = sizeof(m->type),
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "VTG", .cap = EMBED_SIZEOF(m->type),
                     .ci = EMBED_FALSE) ||
         m->field_count < 9) // need through the km/h unit (field 8)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     protocore_nmea0183_field_float(m, 1, &out->course_true_deg); // stays 0 if empty (out was zeroed)
     protocore_nmea0183_field_float(m, 3, &out->course_mag_deg);
     protocore_nmea0183_field_float(m, 5, &out->speed_knots);
@@ -401,13 +401,13 @@ embed_bool protocore_nmea0183_parse_vtg(const Nmea0183 *m, protocore_nmea_vtg *o
 embed_bool protocore_nmea0183_parse_gsa(const Nmea0183 *m, protocore_nmea_gsa *out)
 {
     if (!m || !out ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "GSA", .cap = sizeof(m->type),
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "GSA", .cap = EMBED_SIZEOF(m->type),
                     .ci = EMBED_FALSE) ||
         m->field_count < 18) // need through VDOP (field 17)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     if (m->field_len[1] >= 1)
     {
         out->mode = m->fields[1][0];
@@ -436,13 +436,13 @@ embed_bool protocore_nmea0183_parse_gsa(const Nmea0183 *m, protocore_nmea_gsa *o
 embed_bool protocore_nmea0183_parse_mwv(const Nmea0183 *m, protocore_nmea_mwv *out)
 {
     if (!m || !out ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "MWV", .cap = sizeof(m->type),
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "MWV", .cap = EMBED_SIZEOF(m->type),
                     .ci = EMBED_FALSE) ||
         m->field_count < 6) // need through status (field 5)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     protocore_nmea0183_field_float(m, 1, &out->wind_angle_deg); // stays 0 if empty (out was zeroed)
     if (m->field_len[2] >= 1)
     {
@@ -460,13 +460,13 @@ embed_bool protocore_nmea0183_parse_mwv(const Nmea0183 *m, protocore_nmea_mwv *o
 embed_bool protocore_nmea0183_parse_dpt(const Nmea0183 *m, protocore_nmea_dpt *out)
 {
     if (!m || !out ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "DPT", .cap = sizeof(m->type),
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "DPT", .cap = EMBED_SIZEOF(m->type),
                     .ci = EMBED_FALSE) ||
         m->field_count < 3) // need depth (field 1) + offset (field 2)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     protocore_nmea0183_field_float(m, 1, &out->depth_m); // stays 0 if empty (out was zeroed)
     protocore_nmea0183_field_float(m, 2, &out->offset_m);
     out->has_range = protocore_nmea0183_field_float(m, 3, &out->range_m); // the range scale is optional
@@ -476,13 +476,13 @@ embed_bool protocore_nmea0183_parse_dpt(const Nmea0183 *m, protocore_nmea_dpt *o
 embed_bool protocore_nmea0183_parse_hdg(const Nmea0183 *m, protocore_nmea_hdg *out)
 {
     if (!m || !out ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "HDG", .cap = sizeof(m->type),
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "HDG", .cap = EMBED_SIZEOF(m->type),
                     .ci = EMBED_FALSE) ||
         m->field_count < 6) // heading + dev + dir + var + dir
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     protocore_nmea0183_field_float(m, 1, &out->heading_deg);
     float dev = 0.0f;
     if (protocore_nmea0183_field_float(m, 2, &dev)) // field 3 is the E/W direction (West -> negative)
@@ -500,13 +500,13 @@ embed_bool protocore_nmea0183_parse_hdg(const Nmea0183 *m, protocore_nmea_hdg *o
 embed_bool protocore_nmea0183_parse_gll(const Nmea0183 *m, protocore_nmea_gll *out)
 {
     if (!m || !out ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "GLL", .cap = sizeof(m->type),
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "GLL", .cap = EMBED_SIZEOF(m->type),
                     .ci = EMBED_FALSE) ||
         m->field_count < 7) // need through status (field 6)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     float lat = 0.0f;
     float lon = 0.0f;
     if (protocore_nmea0183_field_float(m, 1, &lat) && m->field_len[2] >= 1)
@@ -530,13 +530,13 @@ embed_bool protocore_nmea0183_parse_gll(const Nmea0183 *m, protocore_nmea_gll *o
 embed_bool protocore_nmea0183_parse_vhw(const Nmea0183 *m, protocore_nmea_vhw *out)
 {
     if (!m || !out ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "VHW", .cap = sizeof(m->type),
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "VHW", .cap = EMBED_SIZEOF(m->type),
                     .ci = EMBED_FALSE) ||
         m->field_count < 8) // need through speed km/h (field 7)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     protocore_nmea0183_field_float(m, 1, &out->heading_true_deg); // heading true; stays 0 if empty (out was zeroed)
     protocore_nmea0183_field_float(m, 3, &out->heading_mag_deg);  // heading magnetic
     protocore_nmea0183_field_float(m, 5, &out->speed_knots);      // speed through water, knots
@@ -547,13 +547,13 @@ embed_bool protocore_nmea0183_parse_vhw(const Nmea0183 *m, protocore_nmea_vhw *o
 embed_bool protocore_nmea0183_parse_vlw(const Nmea0183 *m, protocore_nmea_vlw *out)
 {
     if (!m || !out ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "VLW", .cap = sizeof(m->type),
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m->type, .other = "VLW", .cap = EMBED_SIZEOF(m->type),
                     .ci = EMBED_FALSE) ||
         m->field_count < 4) // need through the trip distance (field 3)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     protocore_nmea0183_field_float(m, 1, &out->total_water_nm); // total cumulative; stays 0 if empty (out was zeroed)
     protocore_nmea0183_field_float(m, 3, &out->trip_water_nm);  // since the last reset
     return EMBED_TRUE;

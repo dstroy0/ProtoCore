@@ -96,10 +96,10 @@ static void ssh_pq_key(void)
 {
     embed_u8 seed[32];
     RngV.fill_args.out = seed;
-    RngV.fill_args.len = sizeof(seed);
+    RngV.fill_args.len = EMBED_SIZEOF(seed);
     Rng.fill(protocore_rng_span());
     protocore_ssh_hostkey_ed25519_set(seed);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .val = 0, .bytes = sizeof(seed));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .val = 0, .bytes = EMBED_SIZEOF(seed));
 }
 
 int main(int argc, char **argv)

@@ -29,7 +29,7 @@ engine derives the public key from the seed, and refuses a certificate whose key
 
 ```cpp
 embed_i32 result =
-    begin_tls(443, SERVER_CERT_DER, sizeof(SERVER_CERT_DER), SERVER_SEED, sizeof(SERVER_SEED), EMBED_NULL);
+    begin_tls(443, SERVER_CERT_DER, EMBED_SIZEOF(SERVER_CERT_DER), SERVER_SEED, EMBED_SIZEOF(SERVER_SEED), EMBED_NULL);
 if (result < 0)
     Serial.printf("begin_tls() failed (error %d) - check the certificate and the seed\n", result);
 ```
@@ -169,7 +169,7 @@ void setup()
     // Give the certificate and its seed to the TLS engine, and listen on 443. The engine refuses a certificate whose
     // key is not the key of the seed.
     embed_i32 result =
-        begin_tls(443, SERVER_CERT_DER, sizeof(SERVER_CERT_DER), SERVER_SEED, sizeof(SERVER_SEED), EMBED_NULL);
+        begin_tls(443, SERVER_CERT_DER, EMBED_SIZEOF(SERVER_CERT_DER), SERVER_SEED, EMBED_SIZEOF(SERVER_SEED), EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin_tls() failed (error %d) - check the certificate and the seed\n", result);

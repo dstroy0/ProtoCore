@@ -112,15 +112,15 @@ void test_query_numbers_match_the_published_table(void)
 void test_query_line_spells_the_published_command(void)
 {
     char buf[32];
-    embed_word n = protocore_haas_mdc_build_q(buf, sizeof(buf), HAAS_Q_SERIAL);
+    embed_word n = protocore_haas_mdc_build_q(buf, EMBED_SIZEOF(buf), HAAS_Q_SERIAL);
     TEST_ASSERT_TRUE(n >= 6u);
     TEST_ASSERT_EQUAL_MEMORY("?Q100", buf, 5u);
 
-    n = protocore_haas_mdc_build_q(buf, sizeof(buf), HAAS_Q_PROGRAM_STATUS);
+    n = protocore_haas_mdc_build_q(buf, EMBED_SIZEOF(buf), HAAS_Q_PROGRAM_STATUS);
     TEST_ASSERT_TRUE(n >= 6u);
     TEST_ASSERT_EQUAL_MEMORY("?Q500", buf, 5u);
 
-    n = protocore_haas_mdc_build_q(buf, sizeof(buf), HAAS_Q_MODE);
+    n = protocore_haas_mdc_build_q(buf, EMBED_SIZEOF(buf), HAAS_Q_MODE);
     TEST_ASSERT_TRUE(n >= 6u);
     TEST_ASSERT_EQUAL_MEMORY("?Q104", buf, 5u);
 }
@@ -130,11 +130,11 @@ void test_query_line_spells_the_published_command(void)
 void test_macro_read_line_is_q600_space_variable(void)
 {
     char buf[32];
-    embed_word n = protocore_haas_mdc_build_var(buf, sizeof(buf), 100);
+    embed_word n = protocore_haas_mdc_build_var(buf, EMBED_SIZEOF(buf), 100);
     TEST_ASSERT_TRUE(n >= 10u);
     TEST_ASSERT_EQUAL_MEMORY("?Q600 100", buf, 9u);
 
-    n = protocore_haas_mdc_build_var(buf, sizeof(buf), 1);
+    n = protocore_haas_mdc_build_var(buf, EMBED_SIZEOF(buf), 1);
     TEST_ASSERT_TRUE(n >= 8u);
     TEST_ASSERT_EQUAL_MEMORY("?Q600 1", buf, 7u);
 }
@@ -144,12 +144,12 @@ void test_macro_read_line_is_q600_space_variable(void)
 void test_query_letters_are_uppercase(void)
 {
     char buf[32];
-    embed_word n = protocore_haas_mdc_build_q(buf, sizeof(buf), HAAS_Q_SERIAL);
+    embed_word n = protocore_haas_mdc_build_q(buf, EMBED_SIZEOF(buf), HAAS_Q_SERIAL);
     for (embed_word i = 0; i < n; i++)
     {
         TEST_ASSERT_FALSE(buf[i] >= 'a' && buf[i] <= 'z');
     }
-    n = protocore_haas_mdc_build_var(buf, sizeof(buf), 100);
+    n = protocore_haas_mdc_build_var(buf, EMBED_SIZEOF(buf), 100);
     for (embed_word i = 0; i < n; i++)
     {
         TEST_ASSERT_FALSE(buf[i] >= 'a' && buf[i] <= 'z');
@@ -162,7 +162,7 @@ void test_query_letters_are_uppercase(void)
 void test_numbered_query_is_terminated_with_a_new_line(void)
 {
     char buf[32];
-    embed_word n = protocore_haas_mdc_build_q(buf, sizeof(buf), HAAS_Q_SERIAL);
+    embed_word n = protocore_haas_mdc_build_q(buf, EMBED_SIZEOF(buf), HAAS_Q_SERIAL);
     TEST_ASSERT_TRUE(n >= 6u);
     TEST_ASSERT_EQUAL_HEX8(0x0Au, (embed_u8)buf[n - 1u]);
 }
@@ -171,7 +171,7 @@ void test_numbered_query_is_terminated_with_a_new_line(void)
 void test_macro_query_is_terminated_with_a_new_line(void)
 {
     char buf[32];
-    embed_word n = protocore_haas_mdc_build_var(buf, sizeof(buf), 100);
+    embed_word n = protocore_haas_mdc_build_var(buf, EMBED_SIZEOF(buf), 100);
     TEST_ASSERT_TRUE(n >= 10u);
     TEST_ASSERT_EQUAL_HEX8(0x0Au, (embed_u8)buf[n - 1u]);
 }
@@ -211,7 +211,7 @@ void test_published_example_responses_split_on_the_commas(void)
         {"M30 #2, 380", "M30 #2", "380"},
         {"MACRO, 0.0", "MACRO", "0.0"},
     };
-    for (embed_word i = 0; i < sizeof(ROW) / sizeof(ROW[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(ROW) / EMBED_SIZEOF(ROW[0]); i++)
     {
         const HaasMdcResp *r = framed(ROW[i].payload);
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(2u, r->n_fields, ROW[i].payload);
@@ -279,7 +279,7 @@ void test_ngc_ethernet_response_is_parsed(void)
 {
     static const char FRAME[] = ">SERIAL NUMBER, 1234567\r\n";
     HaasMdcResp r;
-    TEST_ASSERT_TRUE(protocore_haas_mdc_parse(FRAME, sizeof(FRAME) - 1u, &r));
+    TEST_ASSERT_TRUE(protocore_haas_mdc_parse(FRAME, EMBED_SIZEOF(FRAME) - 1u, &r));
     assert_field(&r, 0, "SERIAL NUMBER");
     assert_field(&r, 1, "1234567");
 }
@@ -293,7 +293,7 @@ void test_bytes_outside_the_frame_are_ignored(void)
                                 "MODE, ZERO"
                                 "\x17\r\n>";
     HaasMdcResp r;
-    TEST_ASSERT_TRUE(protocore_haas_mdc_parse(FRAME, sizeof(FRAME) - 1u, &r));
+    TEST_ASSERT_TRUE(protocore_haas_mdc_parse(FRAME, EMBED_SIZEOF(FRAME) - 1u, &r));
     TEST_ASSERT_EQUAL_UINT8(2u, r.n_fields);
     assert_field(&r, 0, "MODE");
     assert_field(&r, 1, "ZERO");
@@ -308,7 +308,7 @@ void test_fields_are_trimmed_of_surrounding_spaces(void)
                                 "  P.O. TIME  ,     06282:17:13   "
                                 "\x17";
     HaasMdcResp r;
-    TEST_ASSERT_TRUE(protocore_haas_mdc_parse(FRAME, sizeof(FRAME) - 1u, &r));
+    TEST_ASSERT_TRUE(protocore_haas_mdc_parse(FRAME, EMBED_SIZEOF(FRAME) - 1u, &r));
     assert_field(&r, 0, "P.O. TIME");
     assert_field(&r, 1, "06282:17:13");
 }
@@ -321,8 +321,8 @@ void test_incomplete_frame_is_refused(void)
     static const char NO_ETB[] = "\x02"
                                  "SERIAL NUMBER, 1234567";
     static const char NO_STX[] = "SERIAL NUMBER, 1234567\x17\r\n>";
-    TEST_ASSERT_FALSE(protocore_haas_mdc_parse(NO_ETB, sizeof(NO_ETB) - 1u, &r));
-    TEST_ASSERT_FALSE(protocore_haas_mdc_parse(NO_STX, sizeof(NO_STX) - 1u, &r));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse(NO_ETB, EMBED_SIZEOF(NO_ETB) - 1u, &r));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_parse(NO_STX, EMBED_SIZEOF(NO_STX) - 1u, &r));
     TEST_ASSERT_FALSE(protocore_haas_mdc_parse(EMBED_NULL, 4u, &r));
 }
 
@@ -365,16 +365,16 @@ void test_dprnt_line_is_unframed_text(void)
                                "\r\n\x14";
     const char *text = EMBED_NULL;
     embed_word len = 0;
-    TEST_ASSERT_TRUE(protocore_haas_mdc_dprnt_line(LINE, sizeof(LINE) - 1u, &text, &len));
+    TEST_ASSERT_TRUE(protocore_haas_mdc_dprnt_line(LINE, EMBED_SIZEOF(LINE) - 1u, &text, &len));
     assert_slice(text, len, "TOOL 5 LIFE 87");
 
     static const char FRAMED_REPLY[] = "\x02"
                                        "SERIAL NUMBER, 1234567"
                                        "\x17";
-    TEST_ASSERT_FALSE(protocore_haas_mdc_dprnt_line(FRAMED_REPLY, sizeof(FRAMED_REPLY) - 1u, &text, &len));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_dprnt_line(FRAMED_REPLY, EMBED_SIZEOF(FRAMED_REPLY) - 1u, &text, &len));
 
     static const char EMPTY[] = ">\r\n";
-    TEST_ASSERT_FALSE(protocore_haas_mdc_dprnt_line(EMPTY, sizeof(EMPTY) - 1u, &text, &len));
+    TEST_ASSERT_FALSE(protocore_haas_mdc_dprnt_line(EMPTY, EMBED_SIZEOF(EMPTY) - 1u, &text, &len));
     TEST_ASSERT_FALSE(protocore_haas_mdc_dprnt_line(LINE, 0u, &text, &len));
 }
 
@@ -385,7 +385,7 @@ void test_dprnt_keeps_interior_spaces(void)
     static const char LINE[] = "X 12.5  Y 3.0\r\n";
     const char *text = EMBED_NULL;
     embed_word len = 0;
-    TEST_ASSERT_TRUE(protocore_haas_mdc_dprnt_line(LINE, sizeof(LINE) - 1u, &text, &len));
+    TEST_ASSERT_TRUE(protocore_haas_mdc_dprnt_line(LINE, EMBED_SIZEOF(LINE) - 1u, &text, &len));
     assert_slice(text, len, "X 12.5  Y 3.0");
 }
 
@@ -397,7 +397,7 @@ void test_field_table_is_bounded(void)
                                 "1,2,3,4,5,6,7,8,9,10"
                                 "\x17";
     HaasMdcResp r;
-    TEST_ASSERT_TRUE(protocore_haas_mdc_parse(FRAME, sizeof(FRAME) - 1u, &r));
+    TEST_ASSERT_TRUE(protocore_haas_mdc_parse(FRAME, EMBED_SIZEOF(FRAME) - 1u, &r));
     TEST_ASSERT_EQUAL_UINT8((embed_u8)PROTOCORE_HAAS_MDC_MAX_FIELDS, r.n_fields);
     assert_field(&r, 0, "1");
     assert_field(&r, PROTOCORE_HAAS_MDC_MAX_FIELDS - 1u, "8");
@@ -410,8 +410,8 @@ void test_builders_refuse_a_short_buffer(void)
 {
     char buf[8];
     TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_q(buf, 6, HAAS_Q_SERIAL));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_var(buf, sizeof(buf), 100));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_q(EMBED_NULL, sizeof(buf), HAAS_Q_SERIAL));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_var(buf, EMBED_SIZEOF(buf), 100));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_q(EMBED_NULL, EMBED_SIZEOF(buf), HAAS_Q_SERIAL));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_q(buf, 0, HAAS_Q_SERIAL));
 }
 
@@ -423,7 +423,7 @@ void test_a_frame_with_no_complete_payload_is_refused(void)
         "\x02", ">\r\n\x02MODE, ZERO", ">", ">MODE, ZERO", ">\r\n", "\x02\x17", "\x02   \x17", "MODE, ZERO\r\n", "",
     };
     HaasMdcResp r;
-    for (embed_word i = 0u; i < sizeof(FRAME) / sizeof(FRAME[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(FRAME) / EMBED_SIZEOF(FRAME[0]); i++)
     {
         const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = FRAME[i], .cap = MMGR_CARCER_MAX);
         TEST_ASSERT_FALSE_MESSAGE(protocore_haas_mdc_parse(FRAME[i], len, &r), FRAME[i]);
@@ -480,6 +480,6 @@ void test_short_replies_and_absent_operands(void)
     TEST_ASSERT_FALSE(protocore_haas_mdc_is_error(EMBED_NULL));
     TEST_ASSERT_TRUE(protocore_haas_mdc_dprnt_line("A\r", 2u, EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_haas_mdc_dprnt_line(EMBED_NULL, 2u, EMBED_NULL, EMBED_NULL));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_var(EMBED_NULL, sizeof(buf), 1u));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_var(EMBED_NULL, EMBED_SIZEOF(buf), 1u));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_haas_mdc_build_var(buf, 0u, 1u));
 }

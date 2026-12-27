@@ -37,7 +37,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_RSA_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SSH_RSA_OFF_CTX + sizeof(SshRsaCtx) <= PROTOCORE_SSH_RSA_BORROW,
+EMBED_STATIC_ASSERT(SSH_RSA_OFF_CTX + EMBED_SIZEOF(SshRsaCtx) <= PROTOCORE_SSH_RSA_BORROW,
                     "PROTOCORE_SSH_RSA_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -45,7 +45,7 @@ EMBED_STATIC_ASSERT(SSH_RSA_OFF_CTX + sizeof(SshRsaCtx) <= PROTOCORE_SSH_RSA_BOR
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(SSH_RSA_OFF_CTX % _Alignof(SshRsaCtx) == 0,
+EMBED_STATIC_ASSERT(SSH_RSA_OFF_CTX % EMBED_ALIGNOF(SshRsaCtx) == 0,
                     "SSH_RSA_OFF_CTX is not a multiple of alignof(SshRsaCtx) - SSH_RSA_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -208,7 +208,7 @@ static embed_bool rsa_key_parse(const embed_u8 *der, embed_word len, embed_u8 *d
         }
     }
     return der_int(der, end, &off, ssh_host_pubkey.n, PROTOCORE_RSA_KEY_BYTES) &&
-           der_int(der, end, &off, ssh_host_pubkey.e_bytes, sizeof(ssh_host_pubkey.e_bytes)) &&
+           der_int(der, end, &off, ssh_host_pubkey.e_bytes, EMBED_SIZEOF(ssh_host_pubkey.e_bytes)) &&
            der_int(der, end, &off, d, PROTOCORE_RSA_KEY_BYTES);
 }
 
@@ -351,7 +351,7 @@ void protocore_ssh_rsa_encode_pubkey(const embed_u8 *work)
     p = put_u32(p, (embed_u32)alg_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = p, .src = alg, .bytes = alg_len);
     p += alg_len;
-    p = put_mpint(p, ssh_host_pubkey.e_bytes, sizeof(ssh_host_pubkey.e_bytes));
+    p = put_mpint(p, ssh_host_pubkey.e_bytes, EMBED_SIZEOF(ssh_host_pubkey.e_bytes));
     p = put_mpint(p, ssh_host_pubkey.n, PROTOCORE_RSA_KEY_BYTES);
 
     *out_len = (embed_word)(p - out);

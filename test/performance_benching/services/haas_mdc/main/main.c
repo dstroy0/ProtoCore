@@ -44,8 +44,8 @@ void dbench_run(void)
     // against these already-split field views so each op times only its own decode work.
     static HaasMdcResp r_status;
     static HaasMdcResp r_macro;
-    protocore_haas_mdc_parse(frame_status, sizeof(frame_status) - 1, &r_status);
-    protocore_haas_mdc_parse(frame_macro, sizeof(frame_macro) - 1, &r_macro);
+    protocore_haas_mdc_parse(frame_status, EMBED_SIZEOF(frame_status) - 1, &r_status);
+    protocore_haas_mdc_parse(frame_macro, EMBED_SIZEOF(frame_macro) - 1, &r_macro);
 
     for (;;)
     {
@@ -54,14 +54,14 @@ void dbench_run(void)
 
         // Query builders (snprintf-backed `?Q###\r` / `?Q600 <var>\r`).
         DBENCH_OP("protocore_haas_mdc_build_q Q500", 50000,
-                  sink += protocore_haas_mdc_build_q(qbuf, sizeof(qbuf), HAAS_Q_PROGRAM_STATUS));
+                  sink += protocore_haas_mdc_build_q(qbuf, EMBED_SIZEOF(qbuf), HAAS_Q_PROGRAM_STATUS));
         DBENCH_OP("protocore_haas_mdc_build_var 5021", 50000,
-                  sink += protocore_haas_mdc_build_var(qbuf, sizeof(qbuf), 5021));
+                  sink += protocore_haas_mdc_build_var(qbuf, EMBED_SIZEOF(qbuf), 5021));
 
         // Frame parse: STX/ETB scan + CSV field split (Q500 5-field payload).
         HaasMdcResp r;
         DBENCH_OP("protocore_haas_mdc_parse Q500 frame", 20000,
-                  sink += protocore_haas_mdc_parse(frame_status, sizeof(frame_status) - 1, &r) ? 1 : 0);
+                  sink += protocore_haas_mdc_parse(frame_status, EMBED_SIZEOF(frame_status) - 1, &r) ? 1 : 0);
 
         // Typed decoders over the pre-split field views.
         HaasMdcStatus st;
@@ -77,7 +77,7 @@ void dbench_run(void)
         const char *txt = EMBED_NULL;
         embed_word txt_len = 0;
         DBENCH_OP("protocore_haas_mdc_dprnt_line", 50000,
-                  sink += protocore_haas_mdc_dprnt_line(dprnt, sizeof(dprnt) - 1, &txt, &txt_len) ? 1 : 0);
+                  sink += protocore_haas_mdc_dprnt_line(dprnt, EMBED_SIZEOF(dprnt) - 1, &txt, &txt_len) ? 1 : 0);
 
         (void)sink;
         DBENCH_DONE();

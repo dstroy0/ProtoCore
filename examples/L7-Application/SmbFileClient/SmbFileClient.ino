@@ -127,7 +127,7 @@ void read_program()
     SmbXport x = {cid, 0};
 
     SmbConfig cfg;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (sizeof(cfg)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (EMBED_SIZEOF(cfg)), .val = (embed_u8)(0));
     cfg.user = SMB_USER;
     cfg.pass = SMB_PASS;
     cfg.domain = SMB_DOMAIN;
@@ -152,7 +152,7 @@ void read_program()
     embed_u8 buf[1024];
     embed_word got = 0;
     x.deadline = millis() + 8000;
-    rc = SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, cl_send, cl_recv, &x);
+    rc = SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, EMBED_SIZEOF(buf), &got, cl_send, cl_recv, &x);
     if (rc == SMB_OK)
     {
         Serial.printf("--- first %u bytes ---\n", (unsigned)got);

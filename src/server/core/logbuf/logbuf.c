@@ -38,7 +38,7 @@ struct LogbufStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define LOGBUF_OFF_CTX 0u
-EMBED_STATIC_ASSERT(LOGBUF_OFF_CTX + sizeof(struct LogbufStorage) <= PROTOCORE_LOGBUF_BORROW,
+EMBED_STATIC_ASSERT(LOGBUF_OFF_CTX + EMBED_SIZEOF(struct LogbufStorage) <= PROTOCORE_LOGBUF_BORROW,
                     "PROTOCORE_LOGBUF_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 

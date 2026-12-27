@@ -25,7 +25,8 @@ void dbench_run(void)
     const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (MSG), .cap = MMGR_CARCER_MAX);
     static embed_u8 comp[512], plain[512];
     embed_word clen = 0;
-    Deflate.raw(deflate_work, (const embed_u8 *)MSG, n, comp, sizeof(comp), &clen, dscratch, DEFLATE_SCRATCH_SIZE);
+    Deflate.raw(deflate_work, (const embed_u8 *)MSG, n, comp, EMBED_SIZEOF(comp), &clen, dscratch,
+                DEFLATE_SCRATCH_SIZE);
     comp[clen] = 0x00;
     comp[clen + 1] = 0x00;
     comp[clen + 2] = 0xFF;
@@ -36,8 +37,8 @@ void dbench_run(void)
         volatile int sink = 0;
         DBENCH_BULK("Deflate.raw (json msg)", 20000, n, {
             embed_word o = 0;
-            DeflateResult deflate_value = Deflate.raw(deflate_work, (const embed_u8 *)MSG, n, comp, sizeof(comp), &o,
-                                                      dscratch, DEFLATE_SCRATCH_SIZE);
+            DeflateResult deflate_value = Deflate.raw(deflate_work, (const embed_u8 *)MSG, n, comp, EMBED_SIZEOF(comp),
+                                                      &o, dscratch, DEFLATE_SCRATCH_SIZE);
             sink += (int)deflate_value;
         });
         DBENCH_BULK("Inflate.raw (json msg)", 20000, n, {
@@ -45,7 +46,7 @@ void dbench_run(void)
             InflateV.raw_args.src = comp;
             InflateV.raw_args.src_len = clen + 4;
             InflateV.raw_args.dst = plain;
-            InflateV.raw_args.dst_cap = sizeof(plain);
+            InflateV.raw_args.dst_cap = EMBED_SIZEOF(plain);
             InflateV.raw_args.out_len = &plen;
             InflateV.raw_args.scratch = iscratch;
             InflateV.raw_args.scratch_len = INFLATE_SCRATCH_SIZE;

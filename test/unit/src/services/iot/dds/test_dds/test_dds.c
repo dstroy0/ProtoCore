@@ -66,7 +66,7 @@ static void *g_seen_arg;
 static void on_submessage(embed_u8 id, embed_u8 flags, const embed_u8 *contents, embed_word len, void *arg)
 {
     g_seen_arg = arg;
-    if (g_seen_n < sizeof(g_seen) / sizeof(g_seen[0]))
+    if (g_seen_n < EMBED_SIZEOF(g_seen) / EMBED_SIZEOF(g_seen[0]))
     {
         g_seen[g_seen_n].id = id;
         g_seen[g_seen_n].flags = flags;
@@ -131,8 +131,8 @@ static embed_bool walk(const embed_u8 *msg, embed_word len)
 void test_header_matches_the_published_layout(void)
 {
     embed_u8 buf[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(buf)));
-    TEST_ASSERT_EQUAL_UINT(20u, build_header(buf, sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(buf)));
+    TEST_ASSERT_EQUAL_UINT(20u, build_header(buf, EMBED_SIZEOF(buf)));
     TEST_ASSERT_EQUAL_UINT(20u, (unsigned)RTPS_HEADER_LEN);
     TEST_ASSERT_EQUAL_UINT(12u, (unsigned)RTPS_GUIDPREFIX_LEN);
 
@@ -157,7 +157,7 @@ void test_header_matches_the_published_layout(void)
 void test_header_refuses_a_short_buffer(void)
 {
     embed_u8 buf[RTPS_HEADER_LEN];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(buf)));
     TEST_ASSERT_EQUAL_UINT(0u, build_header(buf, RTPS_HEADER_LEN - 1));
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[0]);
     TEST_ASSERT_EQUAL_UINT(20u, build_header(buf, RTPS_HEADER_LEN));
@@ -168,7 +168,7 @@ void test_header_refuses_a_short_buffer(void)
     RtpsV.hdr.guid_prefix = EMBED_NULL;
     RtpsV.hdr.vendor_id = VENDOR;
     RtpsV.out.buf = buf;
-    RtpsV.out.cap = sizeof(buf);
+    RtpsV.out.cap = EMBED_SIZEOF(buf);
     Rtps.header(dds_work);
     TEST_ASSERT_EQUAL_UINT(0u, RtpsV.n);
     RtpsV.hdr.guid_prefix = GUID;
@@ -190,9 +190,9 @@ void test_submessage_header_is_four_octets_then_contents(void)
 {
     static const embed_u8 BODY[6] = {0xde, 0xad, 0xbe, 0xef, 0x00, 0x11};
     embed_u8 buf[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(buf)));
 
-    TEST_ASSERT_EQUAL_UINT(4u + 6u, build_submessage(buf, sizeof(buf), RTPS_SM_DATA, RTPS_FLAG_ENDIAN, BODY, 6));
+    TEST_ASSERT_EQUAL_UINT(4u + 6u, build_submessage(buf, EMBED_SIZEOF(buf), RTPS_SM_DATA, RTPS_FLAG_ENDIAN, BODY, 6));
     TEST_ASSERT_EQUAL_HEX8(0x15, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x01, buf[1]);
     TEST_ASSERT_EQUAL_HEX8(0x06, buf[2]);
@@ -214,22 +214,23 @@ void test_octets_to_next_header_follows_the_endianness_flag(void)
     embed_u8 little[4 + 0x0102];
     TEST_ASSERT_EQUAL_HEX8(0x01, RTPS_FLAG_ENDIAN);
 
-    TEST_ASSERT_EQUAL_UINT(4u + 0x0102u, build_submessage(big, sizeof(big), RTPS_SM_HEARTBEAT, 0x00, BODY, 0x0102));
+    TEST_ASSERT_EQUAL_UINT(4u + 0x0102u,
+                           build_submessage(big, EMBED_SIZEOF(big), RTPS_SM_HEARTBEAT, 0x00, BODY, 0x0102));
     TEST_ASSERT_EQUAL_HEX8(0x01, big[2]);
     TEST_ASSERT_EQUAL_HEX8(0x02, big[3]);
 
-    TEST_ASSERT_EQUAL_UINT(4u + 0x0102u,
-                           build_submessage(little, sizeof(little), RTPS_SM_HEARTBEAT, RTPS_FLAG_ENDIAN, BODY, 0x0102));
+    TEST_ASSERT_EQUAL_UINT(4u + 0x0102u, build_submessage(little, EMBED_SIZEOF(little), RTPS_SM_HEARTBEAT,
+                                                          RTPS_FLAG_ENDIAN, BODY, 0x0102));
     TEST_ASSERT_EQUAL_HEX8(0x02, little[2]);
     TEST_ASSERT_EQUAL_HEX8(0x01, little[3]);
 
     embed_u8 msg[4 + 0x0102 + RTPS_HEADER_LEN];
-    embed_word n = build_header(msg, sizeof(msg));
-    n += build_submessage(msg + n, sizeof(msg) - n, RTPS_SM_HEARTBEAT, 0x00, BODY, 0x0102);
+    embed_word n = build_header(msg, EMBED_SIZEOF(msg));
+    n += build_submessage(msg + n, EMBED_SIZEOF(msg) - n, RTPS_SM_HEARTBEAT, 0x00, BODY, 0x0102);
     TEST_ASSERT_TRUE(walk(msg, n));
     TEST_ASSERT_EQUAL_UINT(0x0102u, g_seen[0].contents_len);
-    n = build_header(msg, sizeof(msg));
-    n += build_submessage(msg + n, sizeof(msg) - n, RTPS_SM_HEARTBEAT, RTPS_FLAG_ENDIAN, BODY, 0x0102);
+    n = build_header(msg, EMBED_SIZEOF(msg));
+    n += build_submessage(msg + n, EMBED_SIZEOF(msg) - n, RTPS_SM_HEARTBEAT, RTPS_FLAG_ENDIAN, BODY, 0x0102);
     TEST_ASSERT_TRUE(walk(msg, n));
     TEST_ASSERT_EQUAL_UINT(0x0102u, g_seen[0].contents_len);
 }
@@ -242,9 +243,9 @@ void test_parse_walks_every_submessage(void)
     static const embed_u8 HB[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     static const embed_u8 DATA[4] = {0xa0, 0xa1, 0xa2, 0xa3};
     embed_u8 msg[64];
-    embed_word n = build_header(msg, sizeof(msg));
-    n += build_submessage(msg + n, sizeof(msg) - n, RTPS_SM_HEARTBEAT, RTPS_FLAG_ENDIAN, HB, 8);
-    n += build_submessage(msg + n, sizeof(msg) - n, RTPS_SM_DATA, 0x00, DATA, 4);
+    embed_word n = build_header(msg, EMBED_SIZEOF(msg));
+    n += build_submessage(msg + n, EMBED_SIZEOF(msg) - n, RTPS_SM_HEARTBEAT, RTPS_FLAG_ENDIAN, HB, 8);
+    n += build_submessage(msg + n, EMBED_SIZEOF(msg) - n, RTPS_SM_DATA, 0x00, DATA, 4);
     TEST_ASSERT_EQUAL_UINT(20u + 12u + 8u, n);
 
     TEST_ASSERT_TRUE(walk(msg, n));
@@ -266,7 +267,7 @@ void test_parse_walks_every_submessage(void)
 void test_zero_octets_to_next_header_runs_to_the_end(void)
 {
     embed_u8 msg[32];
-    embed_word n = build_header(msg, sizeof(msg));
+    embed_word n = build_header(msg, EMBED_SIZEOF(msg));
     msg[n + 0] = RTPS_SM_DATA;
     msg[n + 1] = 0x00;
     msg[n + 2] = 0x00;
@@ -293,7 +294,7 @@ void test_pad_and_info_ts_do_not_swallow_the_rest(void)
     for (embed_word k = 0; k < 2; k++)
     {
         embed_u8 msg[32];
-        embed_word n = build_header(msg, sizeof(msg));
+        embed_word n = build_header(msg, EMBED_SIZEOF(msg));
         msg[n + 0] = KIND[k];
         msg[n + 1] = 0x00;
         msg[n + 2] = 0x00;
@@ -323,12 +324,12 @@ void test_parse_refuses_a_foreign_protocol(void)
     embed_u8 msg[RTPS_HEADER_LEN];
     for (embed_word i = 0; i < 4; i++)
     {
-        (void)build_header(msg, sizeof(msg));
+        (void)build_header(msg, EMBED_SIZEOF(msg));
         msg[i] = (embed_u8)(msg[i] ^ 0xFFu);
-        TEST_ASSERT_FALSE(walk(msg, sizeof(msg)));
+        TEST_ASSERT_FALSE(walk(msg, EMBED_SIZEOF(msg)));
     }
-    (void)build_header(msg, sizeof(msg));
-    TEST_ASSERT_TRUE(walk(msg, sizeof(msg)));
+    (void)build_header(msg, EMBED_SIZEOF(msg));
+    TEST_ASSERT_TRUE(walk(msg, EMBED_SIZEOF(msg)));
 }
 
 // Sec 8.3.6.3, first bullet: a Header is invalid when the Message has fewer octets than a full Header needs. The PSM
@@ -336,7 +337,7 @@ void test_parse_refuses_a_foreign_protocol(void)
 void test_parse_refuses_a_message_short_of_the_header(void)
 {
     embed_u8 msg[RTPS_HEADER_LEN];
-    (void)build_header(msg, sizeof(msg));
+    (void)build_header(msg, EMBED_SIZEOF(msg));
     for (embed_word len = 0; len < RTPS_HEADER_LEN; len++)
     {
         TEST_ASSERT_FALSE(walk(msg, len));
@@ -353,9 +354,9 @@ void test_parse_refuses_a_larger_major_version(void)
     embed_u8 msg[RTPS_HEADER_LEN];
     for (unsigned major = (unsigned)RTPS_VERSION[0] + 1u; major < 256u; major++)
     {
-        (void)build_header(msg, sizeof(msg));
+        (void)build_header(msg, EMBED_SIZEOF(msg));
         msg[4] = (embed_u8)major;
-        TEST_ASSERT_FALSE(walk(msg, sizeof(msg)));
+        TEST_ASSERT_FALSE(walk(msg, EMBED_SIZEOF(msg)));
     }
 }
 
@@ -368,9 +369,9 @@ void test_any_minor_protocol_version_is_valid(void)
     embed_u8 msg[RTPS_HEADER_LEN];
     for (unsigned minor = 0; minor < 256u; minor++)
     {
-        (void)build_header(msg, sizeof(msg));
+        (void)build_header(msg, EMBED_SIZEOF(msg));
         msg[5] = (embed_u8)minor;
-        TEST_ASSERT_TRUE(walk(msg, sizeof(msg)));
+        TEST_ASSERT_TRUE(walk(msg, EMBED_SIZEOF(msg)));
     }
 }
 
@@ -381,7 +382,7 @@ void test_any_minor_protocol_version_is_valid(void)
 void test_contents_past_the_end_are_refused(void)
 {
     embed_u8 msg[32];
-    embed_word n = build_header(msg, sizeof(msg));
+    embed_word n = build_header(msg, EMBED_SIZEOF(msg));
     msg[n + 0] = RTPS_SM_GAP;
     msg[n + 1] = 0x00;
     msg[n + 2] = 0x00;
@@ -401,8 +402,8 @@ void test_a_partial_submessage_header_invalidates_the_rest(void)
     for (embed_word stub = 0; stub < 4u; stub++)
     {
         embed_u8 msg[32];
-        embed_word n = build_header(msg, sizeof(msg));
-        n += build_submessage(msg + n, sizeof(msg) - n, RTPS_SM_ACKNACK, 0x00, BODY, 2);
+        embed_word n = build_header(msg, EMBED_SIZEOF(msg));
+        n += build_submessage(msg + n, EMBED_SIZEOF(msg) - n, RTPS_SM_ACKNACK, 0x00, BODY, 2);
         for (embed_word i = 0; i < stub; i++)
         {
             msg[n + i] = 0x00;
@@ -453,11 +454,11 @@ void test_submessage_kinds_match_the_published_enum(void)
     TEST_ASSERT_EQUAL_HEX8(0x15, RTPS_SM_DATA);
     TEST_ASSERT_EQUAL_HEX8(0x16, RTPS_SM_DATA_FRAG);
 
-    for (embed_word i = 0; i < sizeof(KIND); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(KIND); i++)
     {
         embed_u8 msg[32];
-        embed_word n = build_header(msg, sizeof(msg));
-        n += build_submessage(msg + n, sizeof(msg) - n, KIND[i], RTPS_FLAG_ENDIAN, BODY, 3);
+        embed_word n = build_header(msg, EMBED_SIZEOF(msg));
+        n += build_submessage(msg + n, EMBED_SIZEOF(msg) - n, KIND[i], RTPS_FLAG_ENDIAN, BODY, 3);
         TEST_ASSERT_TRUE(walk(msg, n));
         TEST_ASSERT_EQUAL_UINT(1u, g_seen_n);
         TEST_ASSERT_EQUAL_HEX8(KIND[i], g_seen[0].id);
@@ -472,18 +473,18 @@ void test_submessage_refuses_a_short_buffer(void)
 {
     static const embed_u8 BODY[4] = {1, 2, 3, 4};
     embed_u8 buf[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(buf)));
     TEST_ASSERT_EQUAL_UINT(0u, build_submessage(buf, 7, RTPS_SM_DATA, 0x00, BODY, 4));
     TEST_ASSERT_EQUAL_HEX8(0xAA, buf[0]);
     TEST_ASSERT_EQUAL_UINT(8u, build_submessage(buf, 8, RTPS_SM_DATA, 0x00, BODY, 4));
 
-    TEST_ASSERT_EQUAL_UINT(0u, build_submessage(buf, sizeof(buf), RTPS_SM_DATA, 0x00, EMBED_NULL, 4));
+    TEST_ASSERT_EQUAL_UINT(0u, build_submessage(buf, EMBED_SIZEOF(buf), RTPS_SM_DATA, 0x00, EMBED_NULL, 4));
 
     TEST_ASSERT_EQUAL_UINT(0u, build_submessage(EMBED_NULL, 64, RTPS_SM_DATA, 0x00, BODY, 4));
 
     // A submessage with no contents is its four-octet header alone, and needs no contents pointer.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(buf)));
-    TEST_ASSERT_EQUAL_UINT(4u, build_submessage(buf, sizeof(buf), RTPS_SM_DATA, 0x00, EMBED_NULL, 0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(buf)));
+    TEST_ASSERT_EQUAL_UINT(4u, build_submessage(buf, EMBED_SIZEOF(buf), RTPS_SM_DATA, 0x00, EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[2]);
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[3]);
     TEST_ASSERT_EQUAL_HEX8(0xAA, buf[4]);
@@ -495,8 +496,8 @@ void test_parse_without_a_sink_still_validates(void)
 {
     static const embed_u8 BODY[2] = {0x01, 0x02};
     embed_u8 msg[32];
-    embed_word n = build_header(msg, sizeof(msg));
-    n += build_submessage(msg + n, sizeof(msg) - n, RTPS_SM_DATA, 0x00, BODY, 2);
+    embed_word n = build_header(msg, EMBED_SIZEOF(msg));
+    n += build_submessage(msg + n, EMBED_SIZEOF(msg) - n, RTPS_SM_DATA, 0x00, BODY, 2);
 
     RtpsV.msg.msg = msg;
     RtpsV.msg.len = n;

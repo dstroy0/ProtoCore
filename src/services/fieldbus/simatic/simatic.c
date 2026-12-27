@@ -160,7 +160,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SIMATIC_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SIMATIC_OFF_CTX + sizeof(SimaticCtx) <= PROTOCORE_SIMATIC_BORROW,
+EMBED_STATIC_ASSERT(SIMATIC_OFF_CTX + EMBED_SIZEOF(SimaticCtx) <= PROTOCORE_SIMATIC_BORROW,
                     "PROTOCORE_SIMATIC_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -169,7 +169,7 @@ EMBED_STATIC_ASSERT(SIMATIC_OFF_CTX + sizeof(SimaticCtx) <= PROTOCORE_SIMATIC_BO
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    SIMATIC_OFF_CTX % _Alignof(SimaticCtx) == 0,
+    SIMATIC_OFF_CTX % EMBED_ALIGNOF(SimaticCtx) == 0,
     "SIMATIC_OFF_CTX is not a multiple of alignof(SimaticCtx) - SIMATIC_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -326,7 +326,7 @@ void protocore_simatic_init_3964r(const embed_u8 *work)
     Simatic3964RxFn rx = SimaticV.init_3964r_args.rx;
     void *user = SimaticV.init_3964r_args.user;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ctx, .val = 0, .bytes = sizeof(*ctx));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ctx, .val = 0, .bytes = EMBED_SIZEOF(*ctx));
     ctx->state = SIMATIC3964_STATE_IDLE;
     ctx->high_priority = high_priority;
     ctx->with_bcc = with_bcc;
@@ -348,7 +348,7 @@ void protocore_simatic_send_3964r(const embed_u8 *work)
         return;
     }
     SimaticV.build_block_3964r_args.buf = ctx->txbuf;
-    SimaticV.build_block_3964r_args.cap = sizeof(ctx->txbuf);
+    SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(ctx->txbuf);
     SimaticV.build_block_3964r_args.data = data;
     SimaticV.build_block_3964r_args.len = len;
     SimaticV.build_block_3964r_args.with_bcc = ctx->with_bcc;
@@ -375,7 +375,7 @@ static void deliver_or_nak(embed_u8 *work)
     SimaticV.parse_block_3964r_args.len = ctx->rxpos;
     SimaticV.parse_block_3964r_args.with_bcc = ctx->with_bcc;
     SimaticV.parse_block_3964r_args.out = out;
-    SimaticV.parse_block_3964r_args.out_cap = sizeof(out);
+    SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(out);
     SimaticV.parse_block_3964r_args.out_len = &olen;
     protocore_simatic_parse_block_3964r(work);
     SimaticV.parse_block_3964r_args.out_len = EMBED_NULL;
@@ -403,7 +403,7 @@ static void rx_collect_byte(embed_u8 *work)
     Simatic3964Ctx *ctx = SIMATIC_CTX(work)->link;
     embed_u8 b = SIMATIC_CTX(work)->b;
     embed_u32 now_ms = SIMATIC_CTX(work)->now_ms;
-    if (ctx->rxpos >= sizeof(ctx->rxbuf))
+    if (ctx->rxpos >= EMBED_SIZEOF(ctx->rxbuf))
     {
         emit(ctx, SIMATIC_NAK); // overflow -> reject
         end_receive(ctx, now_ms);

@@ -768,7 +768,7 @@ static const char *const k_status[] = {
     "DROPPED",
     "EMPTY",
 };
-EMBED_STATIC_ASSERT(sizeof(k_status) / sizeof(k_status[0]) == SPINEL_STATUS_EMPTY + 1,
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(k_status) / EMBED_SIZEOF(k_status[0]) == SPINEL_STATUS_EMPTY + 1,
                     "k_status must name each LAST_STATUS code from SPINEL_STATUS_OK to SPINEL_STATUS_EMPTY");
 
 const SpinelPropInfo *protocore_thread_spinel_prop_lookup(const embed_u8 *work, embed_u32 id)
@@ -776,7 +776,7 @@ const SpinelPropInfo *protocore_thread_spinel_prop_lookup(const embed_u8 *work, 
     (void)work;
 
     embed_word lo = 0u;
-    embed_word hi = sizeof(k_props) / sizeof(k_props[0]);
+    embed_word hi = EMBED_SIZEOF(k_props) / EMBED_SIZEOF(k_props[0]);
     while (lo < hi)
     {
         const embed_word mid = lo + (hi - lo) / 2u;
@@ -789,7 +789,7 @@ const SpinelPropInfo *protocore_thread_spinel_prop_lookup(const embed_u8 *work, 
             hi = mid;
         }
     }
-    if (lo < sizeof(k_props) / sizeof(k_props[0]) && k_props[lo].id == id)
+    if (lo < EMBED_SIZEOF(k_props) / EMBED_SIZEOF(k_props[0]) && k_props[lo].id == id)
     {
         return &k_props[lo];
     }
@@ -810,7 +810,7 @@ const char *protocore_thread_spinel_status_name(const embed_u8 *work, embed_u32 
 {
     (void)work;
 
-    if (status < sizeof(k_status) / sizeof(k_status[0]))
+    if (status < EMBED_SIZEOF(k_status) / EMBED_SIZEOF(k_status[0]))
     {
         return k_status[status];
     }

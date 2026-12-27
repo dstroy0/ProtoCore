@@ -85,7 +85,7 @@ static embed_bool g_refuse; // the emit refuses each field
 
 static void list_put(const char *text, embed_word len)
 {
-    TEST_ASSERT_TRUE(g_list_len + len < sizeof(g_list));
+    TEST_ASSERT_TRUE(g_list_len + len < EMBED_SIZEOF(g_list));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_list + g_list_len, .src = text, .bytes = len);
     g_list_len += len;
     g_list[g_list_len] = '\0';
@@ -155,7 +155,7 @@ static embed_word encode(embed_u8 *out, embed_word cap, const char *name, const 
 
 void setUp(void)
 {
-    g_scratch_cap = sizeof(g_scratch);
+    g_scratch_cap = EMBED_SIZEOF(g_scratch);
     g_refuse = EMBED_FALSE;
     table_init(0u);
 }
@@ -171,7 +171,7 @@ void tearDown(void)
 // C.2.1: a literal with incremental indexing enters the dynamic table.
 void test_c2_1_a_literal_with_indexing_enters_the_table(void)
 {
-    TEST_ASSERT_TRUE(decode(C2_1, sizeof(C2_1)));
+    TEST_ASSERT_TRUE(decode(C2_1, EMBED_SIZEOF(C2_1)));
     TEST_ASSERT_EQUAL_STRING("custom-key: custom-header\n", g_list);
     table_is("custom-key: custom-header\n", 1u);
 }
@@ -179,10 +179,10 @@ void test_c2_1_a_literal_with_indexing_enters_the_table(void)
 // C.2.2 and C.2.3: a literal without indexing, and one that is never indexed, leave the table empty.
 void test_c2_2_and_c2_3_literals_leave_the_table_empty(void)
 {
-    TEST_ASSERT_TRUE(decode(C2_2, sizeof(C2_2)));
+    TEST_ASSERT_TRUE(decode(C2_2, EMBED_SIZEOF(C2_2)));
     TEST_ASSERT_EQUAL_STRING(":path: /sample/path\n", g_list);
     table_is("", 0u);
-    TEST_ASSERT_TRUE(decode(C2_3, sizeof(C2_3)));
+    TEST_ASSERT_TRUE(decode(C2_3, EMBED_SIZEOF(C2_3)));
     TEST_ASSERT_EQUAL_STRING("password: secret\n", g_list);
     table_is("", 0u);
 }
@@ -190,7 +190,7 @@ void test_c2_2_and_c2_3_literals_leave_the_table_empty(void)
 // C.2.4: an indexed field from the static table.
 void test_c2_4_an_indexed_field_reads_the_static_table(void)
 {
-    TEST_ASSERT_TRUE(decode(C2_4, sizeof(C2_4)));
+    TEST_ASSERT_TRUE(decode(C2_4, EMBED_SIZEOF(C2_4)));
     TEST_ASSERT_EQUAL_STRING(":method: GET\n", g_list);
     table_is("", 0u);
 }
@@ -225,13 +225,13 @@ static void three_requests(const embed_u8 *first, embed_word first_len, const em
 // C.3: three requests with no Huffman code.
 void test_c3_requests_without_huffman(void)
 {
-    three_requests(C3_1, sizeof(C3_1), C3_2, sizeof(C3_2), C3_3, sizeof(C3_3));
+    three_requests(C3_1, EMBED_SIZEOF(C3_1), C3_2, EMBED_SIZEOF(C3_2), C3_3, EMBED_SIZEOF(C3_3));
 }
 
 // C.4: the same three requests with the Huffman code.
 void test_c4_requests_with_huffman(void)
 {
-    three_requests(C4_1, sizeof(C4_1), C4_2, sizeof(C4_2), C4_3, sizeof(C4_3));
+    three_requests(C4_1, EMBED_SIZEOF(C4_1), C4_2, EMBED_SIZEOF(C4_2), C4_3, EMBED_SIZEOF(C4_3));
 }
 
 static const char RESP1[] = ":status: 302\ncache-control: private\ndate: Mon, 21 Oct 2013 20:13:21 GMT\n"
@@ -268,13 +268,13 @@ static void three_responses(const embed_u8 *first, embed_word first_len, const e
 // C.5: three responses with no Huffman code.
 void test_c5_responses_without_huffman_evict(void)
 {
-    three_responses(C5_1, sizeof(C5_1), C5_2, sizeof(C5_2), C5_3, sizeof(C5_3));
+    three_responses(C5_1, EMBED_SIZEOF(C5_1), C5_2, EMBED_SIZEOF(C5_2), C5_3, EMBED_SIZEOF(C5_3));
 }
 
 // C.6: the same three responses with the Huffman code.
 void test_c6_responses_with_huffman_evict(void)
 {
-    three_responses(C6_1, sizeof(C6_1), C6_2, sizeof(C6_2), C6_3, sizeof(C6_3));
+    three_responses(C6_1, EMBED_SIZEOF(C6_1), C6_2, EMBED_SIZEOF(C6_2), C6_3, EMBED_SIZEOF(C6_3));
 }
 
 // ---------------------------------------------------------------------------
@@ -291,15 +291,15 @@ void test_a_size_update_evicts_and_refuses_past_the_limit(void)
     static const embed_u8 TO_4097[] = {0x3F, 0xE2, 0x1F};
     static const embed_u8 CUT[] = {0x3F};
 
-    three_requests(C3_1, sizeof(C3_1), C3_2, sizeof(C3_2), C3_3, sizeof(C3_3));
-    TEST_ASSERT_TRUE(decode(TO_110, sizeof(TO_110)));
+    three_requests(C3_1, EMBED_SIZEOF(C3_1), C3_2, EMBED_SIZEOF(C3_2), C3_3, EMBED_SIZEOF(C3_3));
+    TEST_ASSERT_TRUE(decode(TO_110, EMBED_SIZEOF(TO_110)));
     TEST_ASSERT_EQUAL_STRING("", g_list);
     table_is("custom-key: custom-value\ncache-control: no-cache\n", 2u);
-    TEST_ASSERT_TRUE(decode(TO_0, sizeof(TO_0)));
+    TEST_ASSERT_TRUE(decode(TO_0, EMBED_SIZEOF(TO_0)));
     table_is("", 0u);
-    TEST_ASSERT_TRUE(decode(TO_4096, sizeof(TO_4096)));
-    TEST_ASSERT_FALSE(decode(TO_4097, sizeof(TO_4097)));
-    TEST_ASSERT_FALSE(decode(CUT, sizeof(CUT)));
+    TEST_ASSERT_TRUE(decode(TO_4096, EMBED_SIZEOF(TO_4096)));
+    TEST_ASSERT_FALSE(decode(TO_4097, EMBED_SIZEOF(TO_4097)));
+    TEST_ASSERT_FALSE(decode(CUT, EMBED_SIZEOF(CUT)));
 }
 
 // RFC 7541 sec 4.4: an entry bigger than the maximum size empties the table, and the decoder still gives the field.
@@ -313,10 +313,10 @@ void test_an_entry_bigger_than_the_table_empties_it(void)
     big[3] = 40u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = big + 4, .val = (embed_u8)'v', .bytes = 40u);
 
-    TEST_ASSERT_TRUE(decode(TO_64, sizeof(TO_64)));
-    TEST_ASSERT_TRUE(decode(C2_1, sizeof(C2_1)));
+    TEST_ASSERT_TRUE(decode(TO_64, EMBED_SIZEOF(TO_64)));
+    TEST_ASSERT_TRUE(decode(C2_1, EMBED_SIZEOF(C2_1)));
     table_is("custom-key: custom-header\n", 1u);
-    TEST_ASSERT_TRUE(decode(big, sizeof(big))); // 1 + 40 + 32 octets is past 64
+    TEST_ASSERT_TRUE(decode(big, EMBED_SIZEOF(big))); // 1 + 40 + 32 octets is past 64
     TEST_ASSERT_EQUAL_STRING("a: vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\n", g_list);
     table_is("", 0u);
 }
@@ -379,14 +379,14 @@ void test_a_malformed_block_is_a_decoding_error(void)
     static const embed_u8 VALUE_PAST_BLOCK[] = {0x41, 0x05, 'a'};
     static const embed_u8 PLAIN_CUT[] = {0x0F};
 
-    TEST_ASSERT_FALSE(decode(INDEX_0, sizeof(INDEX_0))); // sec 6.1: no entry has index 0
-    TEST_ASSERT_FALSE(decode(INDEX_PAST, sizeof(INDEX_PAST)));
-    TEST_ASSERT_FALSE(decode(INDEX_CUT, sizeof(INDEX_CUT)));
-    TEST_ASSERT_FALSE(decode(NAME_INDEX_CUT, sizeof(NAME_INDEX_CUT)));
-    TEST_ASSERT_FALSE(decode(NAME_PAST_BLOCK, sizeof(NAME_PAST_BLOCK)));
-    TEST_ASSERT_FALSE(decode(NAME_INDEX_PAST, sizeof(NAME_INDEX_PAST)));
-    TEST_ASSERT_FALSE(decode(VALUE_PAST_BLOCK, sizeof(VALUE_PAST_BLOCK)));
-    TEST_ASSERT_FALSE(decode(PLAIN_CUT, sizeof(PLAIN_CUT)));
+    TEST_ASSERT_FALSE(decode(INDEX_0, EMBED_SIZEOF(INDEX_0))); // sec 6.1: no entry has index 0
+    TEST_ASSERT_FALSE(decode(INDEX_PAST, EMBED_SIZEOF(INDEX_PAST)));
+    TEST_ASSERT_FALSE(decode(INDEX_CUT, EMBED_SIZEOF(INDEX_CUT)));
+    TEST_ASSERT_FALSE(decode(NAME_INDEX_CUT, EMBED_SIZEOF(NAME_INDEX_CUT)));
+    TEST_ASSERT_FALSE(decode(NAME_PAST_BLOCK, EMBED_SIZEOF(NAME_PAST_BLOCK)));
+    TEST_ASSERT_FALSE(decode(NAME_INDEX_PAST, EMBED_SIZEOF(NAME_INDEX_PAST)));
+    TEST_ASSERT_FALSE(decode(VALUE_PAST_BLOCK, EMBED_SIZEOF(VALUE_PAST_BLOCK)));
+    TEST_ASSERT_FALSE(decode(PLAIN_CUT, EMBED_SIZEOF(PLAIN_CUT)));
     table_is("", 0u);
 }
 
@@ -394,8 +394,8 @@ void test_a_malformed_block_is_a_decoding_error(void)
 void test_an_emit_that_refuses_stops_the_decode(void)
 {
     g_refuse = EMBED_TRUE;
-    TEST_ASSERT_FALSE(decode(C2_4, sizeof(C2_4)));
-    TEST_ASSERT_FALSE(decode(C2_1, sizeof(C2_1)));
+    TEST_ASSERT_FALSE(decode(C2_4, EMBED_SIZEOF(C2_4)));
+    TEST_ASSERT_FALSE(decode(C2_1, EMBED_SIZEOF(C2_1)));
     g_refuse = EMBED_FALSE;
 }
 
@@ -409,17 +409,17 @@ void test_a_field_past_the_scratch_is_refused(void)
     static const embed_u8 NEWEST[] = {0xBE};
 
     g_scratch_cap = 3u;
-    TEST_ASSERT_FALSE(decode(STATIC_NAME, sizeof(STATIC_NAME))); // ":authority" is 10 octets
-    TEST_ASSERT_FALSE(decode(C2_4, sizeof(C2_4)));               // ":method" and "GET" are 10 octets
+    TEST_ASSERT_FALSE(decode(STATIC_NAME, EMBED_SIZEOF(STATIC_NAME))); // ":authority" is 10 octets
+    TEST_ASSERT_FALSE(decode(C2_4, EMBED_SIZEOF(C2_4)));               // ":method" and "GET" are 10 octets
 
-    g_scratch_cap = sizeof(g_scratch);
-    TEST_ASSERT_TRUE(decode(C2_1, sizeof(C2_1)));
+    g_scratch_cap = EMBED_SIZEOF(g_scratch);
+    TEST_ASSERT_TRUE(decode(C2_1, EMBED_SIZEOF(C2_1)));
     g_scratch_cap = 5u;
-    TEST_ASSERT_FALSE(decode(NEWEST, sizeof(NEWEST)));
-    TEST_ASSERT_FALSE(decode(DYNAMIC_NAME, sizeof(DYNAMIC_NAME)));
+    TEST_ASSERT_FALSE(decode(NEWEST, EMBED_SIZEOF(NEWEST)));
+    TEST_ASSERT_FALSE(decode(DYNAMIC_NAME, EMBED_SIZEOF(DYNAMIC_NAME)));
 
-    g_scratch_cap = sizeof(g_scratch);
-    TEST_ASSERT_TRUE(decode(DYNAMIC_NAME_ABC, sizeof(DYNAMIC_NAME_ABC)));
+    g_scratch_cap = EMBED_SIZEOF(g_scratch);
+    TEST_ASSERT_TRUE(decode(DYNAMIC_NAME_ABC, EMBED_SIZEOF(DYNAMIC_NAME_ABC)));
     TEST_ASSERT_EQUAL_STRING("custom-key: abc\n", g_list);
     table_is("custom-key: abc\ncustom-key: custom-header\n", 2u);
 }
@@ -433,19 +433,19 @@ void test_a_field_past_the_scratch_is_refused(void)
 void test_the_encoder_indexes_or_writes_a_literal(void)
 {
     embed_u8 out[64];
-    TEST_ASSERT_EQUAL_size_t(1u, encode(out, sizeof(out), ":method", "GET"));
+    TEST_ASSERT_EQUAL_size_t(1u, encode(out, EMBED_SIZEOF(out), ":method", "GET"));
     TEST_ASSERT_EQUAL_HEX8(0x82, out[0]);
-    TEST_ASSERT_EQUAL_size_t(1u, encode(out, sizeof(out), ":status", "200"));
+    TEST_ASSERT_EQUAL_size_t(1u, encode(out, EMBED_SIZEOF(out), ":status", "200"));
     TEST_ASSERT_EQUAL_HEX8(0x88, out[0]);
 
-    embed_word n = encode(out, sizeof(out), "content-type", "text/plain");
+    embed_word n = encode(out, EMBED_SIZEOF(out), "content-type", "text/plain");
     TEST_ASSERT_TRUE(n > 2u);
     TEST_ASSERT_EQUAL_HEX8(0x0F, out[0]); // index 31 is 15 and 16 in a 4 bit prefix
     TEST_ASSERT_EQUAL_HEX8(0x10, out[1]);
     TEST_ASSERT_TRUE(decode(out, n));
     TEST_ASSERT_EQUAL_STRING("content-type: text/plain\n", g_list);
 
-    n = encode(out, sizeof(out), "x-custom", "on");
+    n = encode(out, EMBED_SIZEOF(out), "x-custom", "on");
     TEST_ASSERT_TRUE(n > 1u);
     TEST_ASSERT_EQUAL_HEX8(0x00, out[0]); // a new name
     TEST_ASSERT_TRUE(decode(out, n));

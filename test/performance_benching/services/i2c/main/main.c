@@ -46,7 +46,7 @@ void dbench_run(void)
             PROTOCORE_CONSOLE_OUT,
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (embed_u16)(sizeof(
+                 (embed_u16)(EMBED_SIZEOF(
                                  "DB (no pure op to bench: server/peripherals/i2c.h is hardware bus bring-up only)\n") -
                              1u),
                  "DB (no pure op to bench: server/peripherals/i2c.h is hardware bus bring-up only)\n"},

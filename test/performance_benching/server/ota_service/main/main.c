@@ -54,7 +54,8 @@ void dbench_run(void)
             PROTOCORE_CONSOLE_OUT,
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (embed_u16)(sizeof("DB (no pure op to bench: ota_service is Update-flash registration only)\n") - 1u),
+                 (embed_u16)(EMBED_SIZEOF("DB (no pure op to bench: ota_service is Update-flash registration only)\n") -
+                             1u),
                  "DB (no pure op to bench: ota_service is Update-flash registration only)\n"},
                 MMGR_END},
             EMBED_NULL, 0u);

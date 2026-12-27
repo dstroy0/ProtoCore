@@ -37,7 +37,7 @@ repository.
 size constants as JSON. Thus you can verify a build with no debugger:
 
 ```cpp
-snprintf(body, sizeof(body), "{\"MAX_CONNS\":%u,\"RX_BUF_SIZE\":%u,\"BODY_BUF_SIZE\":%u,...}",
+snprintf(body, EMBED_SIZEOF(body), "{\"MAX_CONNS\":%u,\"RX_BUF_SIZE\":%u,\"BODY_BUF_SIZE\":%u,...}",
          (unsigned)MAX_CONNS, (unsigned)RX_BUF_SIZE, (unsigned)BODY_BUF_SIZE, ...);
 ```
 
@@ -201,7 +201,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 void handle_config(embed_u8 slot_id, HttpReq *req)
 {
     char body[384];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"MAX_CONNS\":") - 1u), "{\"MAX_CONNS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"RX_BUF_SIZE\":") - 1u), ",\"RX_BUF_SIZE\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"CONN_TIMEOUT_MS\":") - 1u), ",\"CONN_TIMEOUT_MS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_HEADERS\":") - 1u), ",\"MAX_HEADERS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_PATH_LEN\":") - 1u), ",\"MAX_PATH_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_KEY_LEN\":") - 1u), ",\"MAX_KEY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_VAL_LEN\":") - 1u), ",\"MAX_VAL_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_QUERY_LEN\":") - 1u), ",\"MAX_QUERY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_QUERY_PARAMS\":") - 1u), ",\"MAX_QUERY_PARAMS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"QUERY_KEY_LEN\":") - 1u), ",\"QUERY_KEY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"QUERY_VAL_LEN\":") - 1u), ",\"QUERY_VAL_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"BODY_BUF_SIZE\":") - 1u), ",\"BODY_BUF_SIZE\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"MAX_ROUTES\":") - 1u), ",\"MAX_ROUTES\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)MAX_CONNS)), MMGR_VU64((embed_u64)((unsigned)RX_BUF_SIZE)), MMGR_VU64((embed_u64)((unsigned)CONN_TIMEOUT_MS)), MMGR_VU64((embed_u64)((unsigned)MAX_HEADERS)), MMGR_VU64((embed_u64)((unsigned)MAX_PATH_LEN)), MMGR_VU64((embed_u64)((unsigned)MAX_KEY_LEN)), MMGR_VU64((embed_u64)((unsigned)MAX_VAL_LEN)), MMGR_VU64((embed_u64)((unsigned)MAX_QUERY_LEN)), MMGR_VU64((embed_u64)((unsigned)MAX_QUERY_PARAMS)), MMGR_VU64((embed_u64)((unsigned)QUERY_KEY_LEN)), MMGR_VU64((embed_u64)((unsigned)QUERY_VAL_LEN)), MMGR_VU64((embed_u64)((unsigned)BODY_BUF_SIZE)), MMGR_VU64((embed_u64)((unsigned)MAX_ROUTES))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 13u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"MAX_CONNS\":") - 1u), "{\"MAX_CONNS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"RX_BUF_SIZE\":") - 1u), ",\"RX_BUF_SIZE\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"CONN_TIMEOUT_MS\":") - 1u), ",\"CONN_TIMEOUT_MS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"MAX_HEADERS\":") - 1u), ",\"MAX_HEADERS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"MAX_PATH_LEN\":") - 1u), ",\"MAX_PATH_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"MAX_KEY_LEN\":") - 1u), ",\"MAX_KEY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"MAX_VAL_LEN\":") - 1u), ",\"MAX_VAL_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"MAX_QUERY_LEN\":") - 1u), ",\"MAX_QUERY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"MAX_QUERY_PARAMS\":") - 1u), ",\"MAX_QUERY_PARAMS\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"QUERY_KEY_LEN\":") - 1u), ",\"QUERY_KEY_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"QUERY_VAL_LEN\":") - 1u), ",\"QUERY_VAL_LEN\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"BODY_BUF_SIZE\":") - 1u), ",\"BODY_BUF_SIZE\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"MAX_ROUTES\":") - 1u), ",\"MAX_ROUTES\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)MAX_CONNS)), MMGR_VU64((embed_u64)((unsigned)RX_BUF_SIZE)), MMGR_VU64((embed_u64)((unsigned)CONN_TIMEOUT_MS)), MMGR_VU64((embed_u64)((unsigned)MAX_HEADERS)), MMGR_VU64((embed_u64)((unsigned)MAX_PATH_LEN)), MMGR_VU64((embed_u64)((unsigned)MAX_KEY_LEN)), MMGR_VU64((embed_u64)((unsigned)MAX_VAL_LEN)), MMGR_VU64((embed_u64)((unsigned)MAX_QUERY_LEN)), MMGR_VU64((embed_u64)((unsigned)MAX_QUERY_PARAMS)), MMGR_VU64((embed_u64)((unsigned)QUERY_KEY_LEN)), MMGR_VU64((embed_u64)((unsigned)QUERY_VAL_LEN)), MMGR_VU64((embed_u64)((unsigned)BODY_BUF_SIZE)), MMGR_VU64((embed_u64)((unsigned)MAX_ROUTES))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(EMBED_SIZEOF(body)), .spec = spec, .vals = values, .nvals = 13u); }());
 
     send_text(slot_id, 200, "application/json", body);
 }
@@ -220,22 +220,22 @@ void handle_echo(embed_u8 slot_id, HttpReq *req)
 void handle_search(embed_u8 slot_id, HttpReq *req)
 {
     char body[256];
-    embed_word at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = sizeof(body), .text = "params: ");
+    embed_word at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = EMBED_SIZEOF(body), .text = "params: ");
     for (embed_u8 i = 0; i < req->query_count; i++)
     {
         if (i > 0)
         {
-            at = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = at,
+            at = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = body, .cap = EMBED_SIZEOF(body), .at = at,
                             .text = ", ");
         }
-        at = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = at,
+        at = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = body, .cap = EMBED_SIZEOF(body), .at = at,
                         .text = req->query_params[i].key);
-        at = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = at,
+        at = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = body, .cap = EMBED_SIZEOF(body), .at = at,
                         .text = "=");
-        at = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = at,
+        at = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = body, .cap = EMBED_SIZEOF(body), .at = at,
                         .text = req->query_params[i].val);
     }
-    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = body, .cap = sizeof(body), .at = at);
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = body, .cap = EMBED_SIZEOF(body), .at = at);
     send_text(slot_id, 200, "text/plain", body);
 }
 

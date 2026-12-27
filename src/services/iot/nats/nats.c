@@ -355,7 +355,7 @@ void protocore_nats_parse(const embed_u8 *work)
         return;
     }
     const char *const crlf = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = buf, .cap = len, .other = NATS_CRLF,
-                                        .other_cap = sizeof(NATS_CRLF), .other_len = NATS_CRLF_LEN);
+                                        .other_cap = EMBED_SIZEOF(NATS_CRLF), .other_len = NATS_CRLF_LEN);
     if (crlf == EMBED_NULL)
     {
         return; // control line not fully buffered

@@ -55,20 +55,20 @@ void dbench_run(void)
         volatile embed_u32 sink = 0;
         WifiFrameInfo fi;
         DBENCH_OP("wifi_frame_parse beacon(mgmt)", 200000,
-                  sink += Promisc.wifi_frame_parse(promisc_work, beacon, sizeof(beacon), &fi));
+                  sink += Promisc.wifi_frame_parse(promisc_work, beacon, EMBED_SIZEOF(beacon), &fi));
         DBENCH_OP("wifi_frame_parse data(from-ds)", 200000,
-                  sink += Promisc.wifi_frame_parse(promisc_work, data_fromds, sizeof(data_fromds), &fi));
+                  sink += Promisc.wifi_frame_parse(promisc_work, data_fromds, EMBED_SIZEOF(data_fromds), &fi));
         DBENCH_OP("wifi_frame_parse qos data", 200000,
-                  sink += Promisc.wifi_frame_parse(promisc_work, qos, sizeof(qos), &fi));
+                  sink += Promisc.wifi_frame_parse(promisc_work, qos, EMBED_SIZEOF(qos), &fi));
         PcapV.args.out = pcaprec;
-        PcapV.args.cap = sizeof(pcaprec);
+        PcapV.args.cap = EMBED_SIZEOF(pcaprec);
         PcapV.rec.ts_sec = 1720700000u;
         PcapV.rec.ts_usec = 123456u;
         PcapV.rec.caplen = 128u;
         PcapV.rec.origlen = 128u;
         DBENCH_OP("Pcap.record_header", 200000, (Pcap.record_header(promisc_work), sink += PcapV.n));
         PcapV.args.out = pcapglob;
-        PcapV.args.cap = sizeof(pcapglob);
+        PcapV.args.cap = EMBED_SIZEOF(pcapglob);
         PcapV.args.linktype = PROTOCORE_DLT_IEEE802_11;
         DBENCH_OP("Pcap.global_header", 200000, (Pcap.global_header(promisc_work), sink += PcapV.n));
         (void)sink;

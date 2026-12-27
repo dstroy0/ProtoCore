@@ -64,19 +64,19 @@ static void resp_snprintf()
 {
     int n = ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" ") - 1u), " "},
             MMGR_STR,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\nContent-Type: ") - 1u), "\r\nContent-Type: "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\nContent-Type: ") - 1u), "\r\nContent-Type: "},
             MMGR_STR,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n") - 1u), "\r\n"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n") - 1u), "\r\n"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((embed_u64)(200u)), MMGR_VSTR((const char *)("OK")),
                                     MMGR_VSTR((const char *)("text/plain")), MMGR_VU64((embed_u64)(21u))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(EMBED_SIZEOF(buf)),
                                .spec = spec, .vals = values, .nvals = 4u);
     }());
     g_sink += (embed_u32)n;
@@ -84,7 +84,7 @@ static void resp_snprintf()
 
 static void resp_sb()
 {
-    protocore_sb b = {buf, sizeof(buf), 0, true};
+    protocore_sb b = {buf, EMBED_SIZEOF(buf), 0, true};
     protocore_sb_lit(&b, "HTTP/1.1 ");
     protocore_sb_u32(&b, 200u);
     protocore_sb_lit(&b, " ");
@@ -99,7 +99,7 @@ static void resp_sb()
 
 static void resp_frame()
 {
-    g_sink += (embed_u32)frame.build(buf, sizeof(buf), FRAME_RESP,
+    g_sink += (embed_u32)frame.build(buf, EMBED_SIZEOF(buf), FRAME_RESP,
                                      (const protocore_fval[]){PROTOCORE_VU32(200u), PROTOCORE_VSTR("OK"),
                                                               PROTOCORE_VSTR("text/plain"), PROTOCORE_VU32(21u)},
                                      4);
@@ -116,22 +116,23 @@ static const protocore_field FRAME_JSON[] = {
 static void json_snprintf()
 {
     int n = ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"uptime\":") - 1u), ",\"uptime\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"reqs\":") - 1u), ",\"reqs\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"temp_c\":") - 1u), ",\"temp_c\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
-                                          MMGR_END};
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"uptime\":") - 1u), ",\"uptime\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"reqs\":") - 1u), ",\"reqs\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"temp_c\":") - 1u), ",\"temp_c\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
+            MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((embed_u64)(240u)), MMGR_VU64((embed_u64)(198000u)),
                                     MMGR_VU64((embed_u64)(123456u)), MMGR_VU64((embed_u64)(4200u)),
                                     MMGR_VI64((embed_i64)(-7))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(EMBED_SIZEOF(buf)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
     g_sink += (embed_u32)n;
@@ -139,7 +140,7 @@ static void json_snprintf()
 
 static void json_frame()
 {
-    g_sink += (embed_u32)frame.build(buf, sizeof(buf), FRAME_JSON,
+    g_sink += (embed_u32)frame.build(buf, EMBED_SIZEOF(buf), FRAME_JSON,
                                      (const protocore_fval[]){PROTOCORE_VU32(240u), PROTOCORE_VU32(198000u),
                                                               PROTOCORE_VU32(123456u), PROTOCORE_VU32(4200u),
                                                               PROTOCORE_VI64(-7)},
@@ -154,14 +155,14 @@ static void u32_snprintf()
     g_sink += (embed_u32)([&]() -> int {
         static const mmgr_field spec[] = {MMGR_U64, MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((embed_u64)(4294967295u))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(EMBED_SIZEOF(buf)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
 }
 
 static void u32_sb()
 {
-    protocore_sb b = {buf, sizeof(buf), 0, true};
+    protocore_sb b = {buf, EMBED_SIZEOF(buf), 0, true};
     protocore_sb_u32(&b, 4294967295u);
     g_sink += (embed_u32)protocore_sb_finish(&b);
 }
@@ -172,14 +173,14 @@ static void hex_snprintf()
     g_sink += (embed_u32)([&]() -> int {
         static const mmgr_field spec[] = {{MMGR_FK_HEX, 8u, 0u, EMBED_NULL}, MMGR_END};
         const mmgr_fval values[] = {MMGR_VHEX((embed_u64)(0xdeadbeefu))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(EMBED_SIZEOF(buf)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
 }
 
 static void hex_sb()
 {
-    protocore_sb b = {buf, sizeof(buf), 0, true};
+    protocore_sb b = {buf, EMBED_SIZEOF(buf), 0, true};
     protocore_sb_hex(&b, 0xdeadbeefu, 8);
     g_sink += (embed_u32)protocore_sb_finish(&b);
 }
@@ -191,14 +192,14 @@ static void g_snprintf()
     g_sink += (embed_u32)([&]() -> int {
         static const mmgr_field spec[] = {{MMGR_FK_G, 6u, 0u, EMBED_NULL}, MMGR_END};
         const mmgr_fval values[] = {MMGR_VG((double)(3.14159265358979))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(EMBED_SIZEOF(buf)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
 }
 
 static void g_sb()
 {
-    protocore_sb b = {buf, sizeof(buf), 0, true};
+    protocore_sb b = {buf, EMBED_SIZEOF(buf), 0, true};
     protocore_sb_g(&b, 3.14159265358979, 6);
     g_sink += (embed_u32)protocore_sb_finish(&b);
 }
@@ -208,14 +209,14 @@ static void fix_snprintf()
     g_sink += (embed_u32)([&]() -> int {
         static const mmgr_field spec[] = {{MMGR_FK_FIX, 2u, 0u, EMBED_NULL}, MMGR_END};
         const mmgr_fval values[] = {MMGR_VFIX((double)(1234.5678))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(EMBED_SIZEOF(buf)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
 }
 
 static void fix_sb()
 {
-    protocore_sb b = {buf, sizeof(buf), 0, true};
+    protocore_sb b = {buf, EMBED_SIZEOF(buf), 0, true};
     protocore_sb_fixed(&b, 1234.5678, 2);
     g_sink += (embed_u32)protocore_sb_finish(&b);
 }
@@ -224,11 +225,11 @@ static void fix_sb()
 static void lit_snprintf()
 {
     g_sink += (embed_u32)([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u,
-                                           (embed_u16)(sizeof("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n") - 1u),
-                                           "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"},
-                                          MMGR_END};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n") - 1u),
+             "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"},
+            MMGR_END};
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(EMBED_SIZEOF(buf)),
                                .spec = spec, .vals = nullptr, .nvals = 0u);
     }());
 }
@@ -238,7 +239,7 @@ static const protocore_field FRAME_LIT[] = {{PROTOCORE_FK_LIT, 0, 38, "HTTP/1.1 
 
 static void lit_frame()
 {
-    g_sink += (embed_u32)frame.build(buf, sizeof(buf), FRAME_LIT, EMBED_NULL, 0);
+    g_sink += (embed_u32)frame.build(buf, EMBED_SIZEOF(buf), FRAME_LIT, EMBED_NULL, 0);
 }
 
 // Correctness gate: a bench that measures the wrong output is worthless. Thus every pair is proven
@@ -246,12 +247,13 @@ static void lit_frame()
 static bool same_output(void (*a)(), void (*b)())
 {
     char first[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .bytes = (sizeof(buf)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .bytes = (EMBED_SIZEOF(buf)), .val = (embed_u8)(0));
     a();
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (first), .src = (buf), .bytes = (sizeof(first)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .bytes = (sizeof(buf)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (first), .src = (buf), .bytes = (EMBED_SIZEOF(first)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .bytes = (EMBED_SIZEOF(buf)), .val = (embed_u8)(0));
     b();
-    return ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (first), .other = (buf), .bytes = (sizeof(first)))) == 0;
+    return ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (first), .other = (buf), .bytes = (EMBED_SIZEOF(first)))) ==
+           0;
 }
 
 #define CHECK_PAIR(name, a, b)                                                                                         \

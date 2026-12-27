@@ -172,7 +172,7 @@ embed_bool net_global_ipv6(protocore_ip *out)
         return EMBED_FALSE;
     }
     out->family = PROTOCORE_IP_V6;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out->bytes), .src = (s_mock.v6), .bytes = (sizeof(s_mock.v6)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out->bytes), .src = (s_mock.v6), .bytes = (EMBED_SIZEOF(s_mock.v6)));
     return EMBED_TRUE;
 }
 
@@ -244,7 +244,7 @@ embed_bool protocore_net_mac(embed_u8 out[6])
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (s_mock.sta_mac), .bytes = (sizeof(s_mock.sta_mac)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (s_mock.sta_mac), .bytes = (EMBED_SIZEOF(s_mock.sta_mac)));
     return EMBED_TRUE;
 }
 
@@ -257,10 +257,11 @@ embed_bool protocore_net_egress_mac(embed_u8 out[6])
     }
     if (s_mock.eth_up)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (s_mock.eth_mac), .bytes = (sizeof(s_mock.eth_mac)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (s_mock.eth_mac),
+                   .bytes = (EMBED_SIZEOF(s_mock.eth_mac)));
         return EMBED_TRUE;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (s_mock.sta_mac), .bytes = (sizeof(s_mock.sta_mac)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (s_mock.sta_mac), .bytes = (EMBED_SIZEOF(s_mock.sta_mac)));
     return EMBED_TRUE;
 }
 

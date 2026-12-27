@@ -38,12 +38,12 @@ void protocore_amqp_protocol_header(const embed_u8 *work)
     static const embed_u8 hdr[8] = {'A', 'M', 'Q', 'P', 0, 0, 9, 1};
     AmqpV.n = 0;
     AmqpV.ok = EMBED_FALSE;
-    if (!AmqpV.out.buf || AmqpV.out.cap < sizeof(hdr))
+    if (!AmqpV.out.buf || AmqpV.out.cap < EMBED_SIZEOF(hdr))
     {
         return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = AmqpV.out.buf, .src = hdr, .bytes = sizeof(hdr));
-    AmqpV.n = sizeof(hdr);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = AmqpV.out.buf, .src = hdr, .bytes = EMBED_SIZEOF(hdr));
+    AmqpV.n = EMBED_SIZEOF(hdr);
     AmqpV.ok = EMBED_TRUE;
 }
 

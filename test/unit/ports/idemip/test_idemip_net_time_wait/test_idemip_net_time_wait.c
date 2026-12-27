@@ -92,7 +92,7 @@ static void close_from_stack(void)
 // The text of the peer on @p conn reaches the callback of the last block, and the text of the stack reaches the peer.
 static void both_ways(int conn)
 {
-    const embed_word len = sizeof(s_text) - 1u;
+    const embed_word len = EMBED_SIZEOF(s_text) - 1u;
     s_received = 0u;
     TEST_ASSERT_EQUAL_UINT(len, host_peer_send(conn, s_text, len));
     TEST_ASSERT_EQUAL_UINT(len, s_received);

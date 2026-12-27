@@ -115,12 +115,12 @@ static void agree_with_walk(const CalendarWalk *walk)
     const embed_i64 epoch = walk->day * TIME_COMPAT_TEST_DAY_S + positive_second;
     TimeCompatCivil got;
     char where[32];
-    embed_word at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = where, .cap = sizeof(where), .at = 0u,
+    embed_word at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = where, .cap = EMBED_SIZEOF(where), .at = 0u,
                                .text = walk->day < 0 ? "day -" : "day ");
     // Explicit cast takes the magnitude of the day count, which the walk keeps far inside 64 bits
-    at = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = where, .cap = sizeof(where), .at = at,
+    at = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = where, .cap = EMBED_SIZEOF(where), .at = at,
                     .val = (embed_u64)(walk->day < 0 ? -walk->day : walk->day));
-    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = where, .cap = sizeof(where), .at = at);
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = where, .cap = EMBED_SIZEOF(where), .at = at);
 
     TEST_ASSERT_NOT_NULL_MESSAGE(conv(epoch, &got), where);
     TEST_ASSERT_EQUAL_INT32_MESSAGE(walk->year, got.year, where);
@@ -162,7 +162,7 @@ void test_agrees_with_the_walk_before_1970(void)
 void test_epoch_zero_is_the_definition(void)
 {
     TimeCompatCivil t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(t)));
     TEST_ASSERT_NOT_NULL(conv(0, &t));
     TEST_ASSERT_EQUAL_INT32(1970, t.year);
     TEST_ASSERT_EQUAL_UINT8(0u, t.month);
@@ -180,8 +180,8 @@ void test_fills_caller_storage(void)
 {
     TimeCompatCivil a;
     TimeCompatCivil b;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&b), .val = (embed_u8)(0), .bytes = (sizeof(b)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&b), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(b)));
 
     const TimeCompatCivil *const first = conv(0, &a);
     const TimeCompatCivil *const second = conv(TIME_COMPAT_TEST_DAY_S, &b);
@@ -197,7 +197,7 @@ void test_fills_caller_storage(void)
 void test_one_day_advances_one_date(void)
 {
     TimeCompatCivil t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(t)));
     TEST_ASSERT_NOT_NULL(conv(TIME_COMPAT_TEST_DAY_S, &t));
     TEST_ASSERT_EQUAL_INT32(1970, t.year);
     TEST_ASSERT_EQUAL_UINT8(0u, t.month);
@@ -210,7 +210,7 @@ void test_one_day_advances_one_date(void)
 void test_end_of_first_day(void)
 {
     TimeCompatCivil t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(t)));
     TEST_ASSERT_NOT_NULL(conv(TIME_COMPAT_TEST_DAY_S - 1, &t));
     TEST_ASSERT_EQUAL_UINT8(1u, t.mday);
     TEST_ASSERT_EQUAL_UINT8(23u, t.hour);
@@ -222,7 +222,7 @@ void test_end_of_first_day(void)
 void test_signed_32_bit_limit(void)
 {
     TimeCompatCivil t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(t)));
     TEST_ASSERT_NOT_NULL(conv(2147483647, &t));
     TEST_ASSERT_EQUAL_INT32(2038, t.year);
     TEST_ASSERT_EQUAL_UINT8(0u, t.month); // January
@@ -239,7 +239,7 @@ void test_signed_32_bit_limit(void)
 void test_leap_day_2000(void)
 {
     TimeCompatCivil t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(t)));
     TEST_ASSERT_NOT_NULL(conv((embed_i64)11016 * TIME_COMPAT_TEST_DAY_S, &t));
     TEST_ASSERT_EQUAL_INT32(2000, t.year);
     TEST_ASSERT_EQUAL_UINT8(1u, t.month); // February

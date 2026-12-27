@@ -12,7 +12,7 @@ static embed_u8 base64_work[16]; // the borrow an entry takes; Base64 never read
 void dbench_run(void)
 {
     static embed_u8 src[1024];
-    for (embed_word i = 0; i < sizeof(src); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(src); i++)
     {
         src[i] = (embed_u8)(i * 31 + 7);
     }
@@ -31,7 +31,7 @@ void dbench_run(void)
         });
         Base64V.decode_args.src = enc;
         Base64V.decode_args.dst = dec;
-        Base64V.decode_args.dst_cap = sizeof(dec);
+        Base64V.decode_args.dst_cap = EMBED_SIZEOF(dec);
         DBENCH_BULK("Base64.decode (1 KiB)", 100000, 1024, sink += (Base64.decode(base64_work), Base64V.n));
         (void)sink;
         DBENCH_DONE();

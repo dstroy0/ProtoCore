@@ -50,12 +50,12 @@ static void record(const CoapRequest *req)
 {
     g_called = EMBED_TRUE;
     g_method = req->method;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_path), .src = (req->path), .cap = (sizeof(g_path)));
-    g_path[sizeof(g_path) - 1] = '\0';
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_query), .src = (req->query), .cap = (sizeof(g_query)));
-    g_query[sizeof(g_query) - 1] = '\0';
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_path), .src = (req->path), .cap = (EMBED_SIZEOF(g_path)));
+    g_path[EMBED_SIZEOF(g_path) - 1] = '\0';
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_query), .src = (req->query), .cap = (EMBED_SIZEOF(g_query)));
+    g_query[EMBED_SIZEOF(g_query) - 1] = '\0';
     g_cf = req->content_format;
-    g_payload_len = req->payload_len < sizeof(g_payload) ? req->payload_len : sizeof(g_payload);
+    g_payload_len = req->payload_len < EMBED_SIZEOF(g_payload) ? req->payload_len : EMBED_SIZEOF(g_payload);
     if (g_payload_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_payload), .src = (req->payload), .bytes = (g_payload_len));
@@ -384,7 +384,7 @@ void test_get_content()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     TEST_ASSERT_GREATER_THAN_UINT(0, n);
@@ -415,7 +415,7 @@ void test_not_found()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -434,7 +434,7 @@ void test_method_not_allowed()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -452,7 +452,7 @@ void test_non_request_type()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -471,7 +471,7 @@ void test_put_with_payload()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -494,7 +494,7 @@ void test_multi_segment_path()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -513,7 +513,7 @@ void test_uri_query()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -530,7 +530,7 @@ void test_empty_con_ping_rst()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -552,7 +552,7 @@ void test_bad_version_rst()
     CoapV.msg.req = req;
     CoapV.msg.req_len = 4;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -570,7 +570,7 @@ void test_delete()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -589,7 +589,7 @@ void test_token_8_bytes()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -607,7 +607,7 @@ void test_extended_option_length()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -625,7 +625,7 @@ void test_ack_ignored()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     TEST_ASSERT_EQUAL_UINT(0, n);
@@ -639,7 +639,7 @@ void test_root_path()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -658,7 +658,7 @@ void test_unknown_method_not_allowed()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -686,7 +686,7 @@ void test_unknown_critical_option_bad_option()
     CoapV.msg.req = m;
     CoapV.msg.req_len = k;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -704,7 +704,7 @@ void test_observe_option_in_response()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     CoapV.observe.seq = 5;
     Coap.process_observe(protocore_coap_span());
     embed_word n = CoapV.n;
@@ -745,7 +745,7 @@ void test_no_observe_option_when_seq_negative()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     CoapV.observe.seq = -1;
     Coap.process_observe(protocore_coap_span());
     embed_word n = CoapV.n;
@@ -768,7 +768,7 @@ void test_block2_explicit_paging()
         CoapV.msg.req = req;
         CoapV.msg.req_len = e.len;
         CoapV.msg.resp = resp;
-        CoapV.msg.resp_cap = sizeof(resp);
+        CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
         Coap.process(protocore_coap_span());
         embed_word n = CoapV.n;
         TEST_ASSERT_GREATER_THAN_UINT(0, n);
@@ -797,7 +797,7 @@ void test_block2_auto_when_large()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -819,7 +819,7 @@ void test_block2_szx_clamped()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -837,7 +837,7 @@ void test_block2_absent_for_small()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -856,7 +856,7 @@ void test_block2_out_of_range()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -874,7 +874,7 @@ void test_block2_reserved_szx()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -904,7 +904,7 @@ void test_block1_upload_two_blocks()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -922,7 +922,7 @@ void test_block1_upload_two_blocks()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     n = CoapV.n;
     TEST_ASSERT_TRUE(dec(resp, n, &d));
@@ -959,7 +959,7 @@ void test_block1_out_of_order()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
 
     enc_init(&e, req, (embed_u8)COAP_TYPE_CON, (embed_u8)COAP_POST, EMBED_NULL, 0, 0x3701);
@@ -969,7 +969,7 @@ void test_block1_out_of_order()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -996,7 +996,7 @@ void test_block1_too_large()
         CoapV.msg.req = req;
         CoapV.msg.req_len = e.len;
         CoapV.msg.resp = resp;
-        CoapV.msg.resp_cap = sizeof(resp);
+        CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
         Coap.process(protocore_coap_span());
         embed_word n = CoapV.n;
         TEST_ASSERT_TRUE(dec(resp, n, &d));
@@ -1021,7 +1021,7 @@ void test_well_known_core_discovery()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -1031,7 +1031,7 @@ void test_well_known_core_discovery()
     TEST_ASSERT_FALSE(g_called);
 
     char body[512];
-    TEST_ASSERT_TRUE(d.payload_len < sizeof(body));
+    TEST_ASSERT_TRUE(d.payload_len < EMBED_SIZEOF(body));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (body), .src = (d.payload), .bytes = (d.payload_len));
     body[d.payload_len] = '\0';
     TEST_ASSERT_NOT_NULL(
@@ -1054,7 +1054,7 @@ void test_well_known_core_rejects_post()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -1109,7 +1109,7 @@ void test_short_and_truncated_token()
     CoapV.msg.req = too_short;
     CoapV.msg.req_len = 3;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_EQUAL_UINT(0, CoapV.n);
 
@@ -1117,7 +1117,7 @@ void test_short_and_truncated_token()
     CoapV.msg.req = bad_tkl;
     CoapV.msg.req_len = 4;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     TEST_ASSERT_EQUAL_UINT(4, n);
@@ -1145,7 +1145,7 @@ void test_malformed_options_bad_request()
         {"olen14_truncated", {0x0E, 0x01}, 2},
         {"value_truncated", {0x03, 0x61, 0x62}, 3},
     };
-    for (embed_word i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(cases) / EMBED_SIZEOF(cases[0]); i++)
     {
         embed_u8 req[16];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (req), .src = (hdr), .bytes = (4));
@@ -1153,7 +1153,7 @@ void test_malformed_options_bad_request()
         CoapV.msg.req = req;
         CoapV.msg.req_len = 4 + cases[i].olen;
         CoapV.msg.resp = resp;
-        CoapV.msg.resp_cap = sizeof(resp);
+        CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
         Coap.process(protocore_coap_span());
         embed_word n = CoapV.n;
         TEST_ASSERT_TRUE(n > 0);
@@ -1170,20 +1170,20 @@ void test_extended_delta_and_length_ignored()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_UINT((embed_u8)COAP_RSP_CONTENT, resp[1]);
 
     embed_u8 big[269];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('x'), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('x'), .bytes = (EMBED_SIZEOF(big)));
     enc_init(&e, req, (embed_u8)COAP_TYPE_CON, (embed_u8)COAP_GET, tok, 0, 2);
-    enc_option(&e, 60, big, sizeof(big));
+    enc_option(&e, 60, big, EMBED_SIZEOF(big));
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     n = CoapV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -1196,25 +1196,25 @@ void test_oversized_path_and_query()
     embed_u8 seg[80];
     CoapEnc e;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (seg), .val = (embed_u8)('p'), .bytes = (sizeof(seg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (seg), .val = (embed_u8)('p'), .bytes = (EMBED_SIZEOF(seg)));
     enc_init(&e, req, (embed_u8)COAP_TYPE_CON, (embed_u8)COAP_GET, tok, 0, 1);
-    enc_option(&e, 11, seg, sizeof(seg));
+    enc_option(&e, 11, seg, EMBED_SIZEOF(seg));
     enc_option(&e, 11, seg, 1u); // the walk stops before this one
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_TRUE(CoapV.n > 0);
     TEST_ASSERT_EQUAL_UINT((embed_u8)COAP_RSP_BAD_REQUEST, resp[1]);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (seg), .val = (embed_u8)('q'), .bytes = (sizeof(seg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (seg), .val = (embed_u8)('q'), .bytes = (EMBED_SIZEOF(seg)));
     enc_init(&e, req, (embed_u8)COAP_TYPE_CON, (embed_u8)COAP_GET, tok, 0, 2);
-    enc_option(&e, 15, seg, sizeof(seg));
+    enc_option(&e, 15, seg, EMBED_SIZEOF(seg));
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_TRUE(CoapV.n > 0);
     TEST_ASSERT_EQUAL_UINT((embed_u8)COAP_RSP_BAD_REQUEST, resp[1]);
@@ -1231,7 +1231,7 @@ void test_block_option_too_wide()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_TRUE(CoapV.n > 0);
     TEST_ASSERT_EQUAL_UINT((embed_u8)COAP_RSP_BAD_REQUEST, resp[1]);
@@ -1242,7 +1242,7 @@ void test_block_option_too_wide()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_TRUE(CoapV.n > 0);
     TEST_ASSERT_EQUAL_UINT((embed_u8)COAP_RSP_BAD_REQUEST, resp[1]);
@@ -1258,7 +1258,7 @@ void test_block1_reserved_szx()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_TRUE(CoapV.n > 0);
     // RFC 7959 sec 2.2: a reserved SZX of 7 "MUST lead to a 4.00 Bad Request response code upon
@@ -1270,16 +1270,16 @@ void test_block1_continue_no_space()
 {
     embed_u8 req[64], resp[3], tok[1] = {0}, v[1] = {0x0A};
     embed_u8 pl[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pl), .val = (embed_u8)('z'), .bytes = (sizeof(pl)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pl), .val = (embed_u8)('z'), .bytes = (EMBED_SIZEOF(pl)));
     CoapEnc e;
     enc_init(&e, req, (embed_u8)COAP_TYPE_CON, (embed_u8)COAP_PUT, tok, 0, 1);
     enc_option(&e, 11, (const embed_u8 *)"big", 3);
     enc_option(&e, 27, v, 1);
-    enc_payload(&e, pl, sizeof(pl));
+    enc_payload(&e, pl, EMBED_SIZEOF(pl));
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_EQUAL_UINT(0, CoapV.n);
 }
@@ -1298,7 +1298,7 @@ void test_response_payload_clamped()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -1314,7 +1314,7 @@ void test_response_buffer_too_small()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_EQUAL_UINT(0, CoapV.n);
 }
@@ -1343,7 +1343,7 @@ void test_well_known_core_truncates()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -1360,14 +1360,14 @@ void test_observe_large_seq_encoding()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     CoapV.observe.seq = 0x0102;
     Coap.process_observe(protocore_coap_span());
     TEST_ASSERT_TRUE(CoapV.n > 0);
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     CoapV.observe.seq = 0x010203;
     Coap.process_observe(protocore_coap_span());
     TEST_ASSERT_TRUE(CoapV.n > 0);
@@ -1409,7 +1409,7 @@ static embed_u8 code_with_option(embed_u8 code, embed_u32 number, const embed_u8
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     CoapDec d;
     TEST_ASSERT_TRUE(dec(resp, CoapV.n, &d));
@@ -1421,7 +1421,7 @@ static embed_u8 code_with_option(embed_u8 code, embed_u32 number, const embed_u8
 void test_rfc7252_the_host_and_the_port_of_a_request(void)
 {
     static embed_u8 host[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .val = 'h', .bytes = sizeof(host));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = host, .val = 'h', .bytes = EMBED_SIZEOF(host));
     TEST_ASSERT_EQUAL_UINT8((embed_u8)COAP_RSP_CONTENT, code_with_option((embed_u8)COAP_GET, 3, host, 9u));
     TEST_ASSERT_EQUAL_UINT8((embed_u8)COAP_RSP_CONTENT, code_with_option((embed_u8)COAP_GET, 3, host, 255u));
     TEST_ASSERT_EQUAL_UINT8((embed_u8)COAP_RSP_BAD_OPTION, code_with_option((embed_u8)COAP_GET, 3, host, 256u));
@@ -1496,13 +1496,13 @@ void test_accept_leaves_errors_and_the_same_format_alone(void)
         for (embed_word part = 0u; part < 2u && PATHS[k][part] != EMBED_NULL; part++)
         {
             enc_option(&e, 11, (const embed_u8 *)PATHS[k][part],
-                       EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = PATHS[k][part], .cap = sizeof(req)));
+                       EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = PATHS[k][part], .cap = EMBED_SIZEOF(req)));
         }
-        enc_option(&e, 17, LINK, sizeof(LINK));
+        enc_option(&e, 17, LINK, EMBED_SIZEOF(LINK));
         CoapV.msg.req = req;
         CoapV.msg.req_len = e.len;
         CoapV.msg.resp = resp;
-        CoapV.msg.resp_cap = sizeof(resp);
+        CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
         Coap.process(protocore_coap_span());
         TEST_ASSERT_TRUE(CoapV.n >= 4u);
         TEST_ASSERT_EQUAL_UINT8(CODES[k], resp[1]);
@@ -1515,9 +1515,9 @@ void test_process_with_an_absent_operand(void)
     static const embed_u8 PING[4] = {0x40, 0x00, 0x12, 0x34};
     embed_u8 resp[8];
     CoapV.msg.req = EMBED_NULL;
-    CoapV.msg.req_len = sizeof(PING);
+    CoapV.msg.req_len = EMBED_SIZEOF(PING);
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_EQUAL_size_t(0u, CoapV.n);
     CoapV.msg.req = PING;
@@ -1534,7 +1534,7 @@ void test_an_acknowledgement_gets_no_datagram(void)
     CoapV.bind.port = 5683;
     Coap.begin(protocore_coap_span());
     protocore_net_host_udp_reset();
-    inject(5683, "10.0.0.9", 5555, ACK, sizeof(ACK));
+    inject(5683, "10.0.0.9", 5555, ACK, EMBED_SIZEOF(ACK));
     TEST_ASSERT_EQUAL_size_t(0u, sent_len());
 }
 
@@ -1547,14 +1547,14 @@ static embed_u8 upload(const char *ip, embed_u16 port, embed_u8 code, const char
     embed_u8 chunk[64];
     CoapEnc e;
     mid++;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = chunk, .val = fill, .bytes = sizeof(chunk));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = chunk, .val = fill, .bytes = EMBED_SIZEOF(chunk));
     enc_init(&e, req, (embed_u8)COAP_TYPE_CON, code, EMBED_NULL, 0, mid);
     enc_option(&e, 11, (const embed_u8 *)path,
                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = MMGR_CARCER_MAX));
     enc_option(&e, 15, (const embed_u8 *)query,
                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = query, .cap = MMGR_CARCER_MAX));
     enc_block(&e, 27, num, more, 2);
-    enc_payload(&e, chunk, sizeof(chunk));
+    enc_payload(&e, chunk, EMBED_SIZEOF(chunk));
     protocore_net_host_udp_reset();
     inject(5683, ip, port, req, e.len);
     CoapDec d;
@@ -1618,9 +1618,9 @@ void test_non_confirmable_malformed_is_silent()
     embed_u8 bad_tkl_con[16] = {(embed_u8)((1 << 6) | ((embed_u8)COAP_TYPE_CON << 4) | 9), (embed_u8)COAP_GET, 0x01,
                                 0x02};
     CoapV.msg.req = bad_tkl_con;
-    CoapV.msg.req_len = sizeof(bad_tkl_con);
+    CoapV.msg.req_len = EMBED_SIZEOF(bad_tkl_con);
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     TEST_ASSERT_EQUAL_UINT(4, n);
@@ -1632,7 +1632,7 @@ void test_non_confirmable_malformed_is_silent()
     CoapV.msg.req = bad_ver_non;
     CoapV.msg.req_len = 4;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_EQUAL_UINT(0, CoapV.n);
 
@@ -1641,7 +1641,7 @@ void test_non_confirmable_malformed_is_silent()
     CoapV.msg.req = bad_tkl_non;
     CoapV.msg.req_len = 4;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_EQUAL_UINT(0, CoapV.n);
 
@@ -1650,7 +1650,7 @@ void test_non_confirmable_malformed_is_silent()
     CoapV.msg.req = short_tok_non;
     CoapV.msg.req_len = 4;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_EQUAL_UINT(0, CoapV.n);
 
@@ -1658,7 +1658,7 @@ void test_non_confirmable_malformed_is_silent()
     CoapV.msg.req = empty_non;
     CoapV.msg.req_len = 4;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     TEST_ASSERT_EQUAL_UINT(0, CoapV.n);
 }
@@ -1672,7 +1672,7 @@ void test_response_code_as_request_is_method_not_allowed()
     CoapV.msg.req = req;
     CoapV.msg.req_len = rl;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -1691,7 +1691,7 @@ void test_block1_ignored_on_get()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -1718,7 +1718,7 @@ void test_block1_block_size_change_is_incomplete()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     TEST_ASSERT_TRUE(dec(resp, n, &d));
@@ -1731,7 +1731,7 @@ void test_block1_block_size_change_is_incomplete()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     n = CoapV.n;
     TEST_ASSERT_TRUE(dec(resp, n, &d));
@@ -1750,7 +1750,7 @@ void test_block1_empty_intermediate_block()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     TEST_ASSERT_TRUE(dec(resp, n, &d));
@@ -1763,7 +1763,7 @@ void test_block1_empty_intermediate_block()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     n = CoapV.n;
     TEST_ASSERT_TRUE(dec(resp, n, &d));
@@ -1806,12 +1806,12 @@ void test_accept_on_an_error_and_on_a_body_with_no_format(void)
         CoapEnc e;
         enc_init(&e, req, (embed_u8)COAP_TYPE_CON, (embed_u8)COAP_GET, EMBED_NULL, 0, 0x0D04);
         enc_option(&e, 11, (const embed_u8 *)PATHS[k] + 1,
-                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = PATHS[k] + 1, .cap = sizeof(req)));
-        enc_option(&e, 17, JSON, sizeof(JSON));
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = PATHS[k] + 1, .cap = EMBED_SIZEOF(req)));
+        enc_option(&e, 17, JSON, EMBED_SIZEOF(JSON));
         CoapV.msg.req = req;
         CoapV.msg.req_len = e.len;
         CoapV.msg.resp = resp;
-        CoapV.msg.resp_cap = sizeof(resp);
+        CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
         Coap.process(protocore_coap_span());
         TEST_ASSERT_TRUE(CoapV.n >= 4u);
         TEST_ASSERT_EQUAL_UINT8(CODES[k], resp[1]);
@@ -1833,7 +1833,7 @@ void test_error_response_carries_no_observe_or_block2()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     CoapV.observe.seq = 9;
     Coap.process_observe(protocore_coap_span());
     embed_word n = CoapV.n;
@@ -1874,7 +1874,7 @@ void test_block2_offset_at_end_of_representation()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     TEST_ASSERT_TRUE(dec(resp, n, &d));
@@ -1888,7 +1888,7 @@ void test_block2_offset_at_end_of_representation()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     n = CoapV.n;
     TEST_ASSERT_TRUE(dec(resp, n, &d));
@@ -1905,7 +1905,7 @@ void test_block2_on_empty_success_body()
     CoapV.msg.req = req;
     CoapV.msg.req_len = e.len;
     CoapV.msg.resp = resp;
-    CoapV.msg.resp_cap = sizeof(resp);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
     Coap.process(protocore_coap_span());
     embed_word n = CoapV.n;
     CoapDec d;
@@ -2072,7 +2072,7 @@ void test_rfc7641_an_observe_value_with_no_meaning(void)
 
     CoapEnc e;
     enc_init(&e, req, (embed_u8)COAP_TYPE_CON, (embed_u8)COAP_GET, EMBED_NULL, 0, 0x0823);
-    enc_option(&e, 6, LONG, sizeof(LONG));
+    enc_option(&e, 6, LONG, EMBED_SIZEOF(LONG));
     enc_option(&e, 11, (const embed_u8 *)"q", 1);
     inject(5683, "10.0.0.10", 40000, req, e.len);
     TEST_ASSERT_EQUAL_INT(-1, observe_seq_of_last_reply());
@@ -2117,11 +2117,11 @@ void test_coap_observe_over_udp()
     embed_u8 req[64];
 
     protocore_net_host_udp_reset();
-    embed_word rl = build_observe_get(req, "temp", 0, tok, sizeof(tok), 0x0001);
+    embed_word rl = build_observe_get(req, "temp", 0, tok, EMBED_SIZEOF(tok), 0x0001);
     inject(5683, "10.0.0.9", 40000, req, rl);
     TEST_ASSERT_TRUE(sent_len() > 0);
 
-    rl = build_observe_get(req, "temp", 0, tok, sizeof(tok), 0x0005);
+    rl = build_observe_get(req, "temp", 0, tok, EMBED_SIZEOF(tok), 0x0005);
     inject(5683, "10.0.0.9", 40000, req, rl);
 
     protocore_net_host_udp_reset();
@@ -2139,16 +2139,16 @@ void test_coap_observe_over_udp()
     Coap.notify(protocore_coap_span());
     TEST_ASSERT_EQUAL_UINT(0, sent_len());
 
-    rl = build_observe_get(req, "temp", 0, tok, sizeof(tok), 0x0002);
+    rl = build_observe_get(req, "temp", 0, tok, EMBED_SIZEOF(tok), 0x0002);
     inject(5683, "10.0.0.9", 40000, req, rl);
-    rl = build_observe_get(req, "temp", 1, tok, sizeof(tok), 0x0003);
+    rl = build_observe_get(req, "temp", 1, tok, EMBED_SIZEOF(tok), 0x0003);
     inject(5683, "10.0.0.9", 40000, req, rl);
     protocore_net_host_udp_reset();
     CoapV.observe.path = "/temp";
     Coap.notify(protocore_coap_span());
     TEST_ASSERT_EQUAL_UINT(0, sent_len());
 
-    rl = build_observe_get(req, "temp", 0, tok, sizeof(tok), 0x0004);
+    rl = build_observe_get(req, "temp", 0, tok, EMBED_SIZEOF(tok), 0x0004);
     inject(5683, "10.0.0.9", 40000, req, rl);
     embed_u8 rst[8];
     CoapEnc re;
@@ -2198,7 +2198,7 @@ void test_coap_observe_registry_key_fields()
     embed_u8 req[64];
 
     protocore_net_host_udp_reset();
-    embed_word rl = build_observe_get(req, "temp", 0, tok, sizeof(tok), 0x0201);
+    embed_word rl = build_observe_get(req, "temp", 0, tok, EMBED_SIZEOF(tok), 0x0201);
     inject(5683, "10.0.0.9", 40000, req, rl);
     TEST_ASSERT_EQUAL_INT(1, observe_seq_of_last_reply());
 
@@ -2206,22 +2206,22 @@ void test_coap_observe_registry_key_fields()
     Coap.notify(protocore_coap_span());
 
     protocore_net_host_udp_reset();
-    rl = build_observe_get(req, "temp", 0, tok, sizeof(tok), 0x0202);
+    rl = build_observe_get(req, "temp", 0, tok, EMBED_SIZEOF(tok), 0x0202);
     inject(5683, "10.0.0.9", 40000, req, rl);
     TEST_ASSERT_EQUAL_INT(2, observe_seq_of_last_reply());
 
     protocore_net_host_udp_reset();
-    rl = build_observe_get(req, "ro", 0, tok, sizeof(tok), 0x0203);
+    rl = build_observe_get(req, "ro", 0, tok, EMBED_SIZEOF(tok), 0x0203);
     inject(5683, "10.0.0.9", 40000, req, rl);
     TEST_ASSERT_EQUAL_INT(1, observe_seq_of_last_reply());
 
     protocore_net_host_udp_reset();
-    rl = build_observe_get(req, "temp", 0, tok, sizeof(tok), 0x0204);
+    rl = build_observe_get(req, "temp", 0, tok, EMBED_SIZEOF(tok), 0x0204);
     inject(5683, "10.0.0.9", 40001, req, rl);
     TEST_ASSERT_EQUAL_INT(1, observe_seq_of_last_reply());
 
     protocore_net_host_udp_reset();
-    rl = build_observe_get(req, "temp", 0, tok, sizeof(tok), 0x0205);
+    rl = build_observe_get(req, "temp", 0, tok, EMBED_SIZEOF(tok), 0x0205);
     inject(5683, "10.0.0.11", 40000, req, rl);
     TEST_ASSERT_EQUAL_INT(1, observe_seq_of_last_reply());
 
@@ -2243,7 +2243,7 @@ void test_coap_observe_zero_length_token()
     const embed_u8 tok[2] = {0xAA, 0xBB};
     embed_u8 req[64];
 
-    embed_word rl = build_observe_get(req, "temp", 0, tok, sizeof(tok), 0x0301);
+    embed_word rl = build_observe_get(req, "temp", 0, tok, EMBED_SIZEOF(tok), 0x0301);
     inject(5683, "10.0.0.9", 40000, req, rl);
 
     protocore_net_host_udp_reset();
@@ -2417,7 +2417,7 @@ void test_dedup_store_lookup_roundtrip()
     CoapV.exchange.src_port = 5683;
     CoapV.exchange.mid = 0x1234;
     CoapV.exchange.resp = r;
-    CoapV.exchange.resp_len = sizeof(r);
+    CoapV.exchange.resp_len = EMBED_SIZEOF(r);
     Coap.dedup_store(protocore_coap_span());
     const embed_u8 *c = EMBED_NULL;
     embed_word cl = 0;
@@ -2428,7 +2428,7 @@ void test_dedup_store_lookup_roundtrip()
     c = CoapV.bytes;
     cl = CoapV.n;
     TEST_ASSERT_TRUE(CoapV.bytes != EMBED_NULL);
-    TEST_ASSERT_EQUAL_size_t(sizeof(r), cl);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(r), cl);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(r, c, cl);
     Clock.src.fn = EMBED_NULL;
     Clock.src.ticks_per_second = 1000;
@@ -2447,7 +2447,7 @@ void test_dedup_full_address_keying()
     CoapV.exchange.src_port = 5683;
     CoapV.exchange.mid = 0x1234;
     CoapV.exchange.resp = r;
-    CoapV.exchange.resp_len = sizeof(r);
+    CoapV.exchange.resp_len = EMBED_SIZEOF(r);
     Coap.dedup_store(protocore_coap_span());
     const embed_u8 *c = EMBED_NULL;
     embed_word cl = 0;
@@ -2496,7 +2496,7 @@ void test_dedup_expiry()
     CoapV.exchange.src_port = 5683;
     CoapV.exchange.mid = 0x0001;
     CoapV.exchange.resp = r;
-    CoapV.exchange.resp_len = sizeof(r);
+    CoapV.exchange.resp_len = EMBED_SIZEOF(r);
     Coap.dedup_store(protocore_coap_span());
     const embed_u8 *c = EMBED_NULL;
     embed_word cl = 0;
@@ -2542,7 +2542,7 @@ void test_dedup_two_clients_with_one_message_id(void)
             CoapV.exchange.src_port = PORTS[k];
             CoapV.exchange.mid = 0x0042;
             CoapV.exchange.resp = ANSWERS[k];
-            CoapV.exchange.resp_len = sizeof(ANSWERS[k]);
+            CoapV.exchange.resp_len = EMBED_SIZEOF(ANSWERS[k]);
             Coap.dedup_store(protocore_coap_span());
             TEST_ASSERT_TRUE(CoapV.ok);
         }
@@ -2552,7 +2552,7 @@ void test_dedup_two_clients_with_one_message_id(void)
             CoapV.exchange.src_port = PORTS[k];
             Coap.dedup_lookup(protocore_coap_span());
             TEST_ASSERT_TRUE(CoapV.ok);
-            TEST_ASSERT_EQUAL_HEX8_ARRAY(ANSWERS[k], CoapV.bytes, sizeof(ANSWERS[k]));
+            TEST_ASSERT_EQUAL_HEX8_ARRAY(ANSWERS[k], CoapV.bytes, EMBED_SIZEOF(ANSWERS[k]));
         }
         at_ms(1000 + PROTOCORE_COAP_DEDUP_LIFETIME_MS);
     }
@@ -2569,7 +2569,7 @@ void test_dedup_with_an_absent_operand(void)
     CoapV.exchange.src_port = 5683;
     CoapV.exchange.mid = 0x0043;
     CoapV.exchange.resp = ANSWER;
-    CoapV.exchange.resp_len = sizeof(ANSWER);
+    CoapV.exchange.resp_len = EMBED_SIZEOF(ANSWER);
     Coap.dedup_store(protocore_coap_span());
     TEST_ASSERT_FALSE(CoapV.ok);
     Coap.dedup_lookup(protocore_coap_span());
@@ -2592,12 +2592,12 @@ void test_dedup_too_large_not_cached()
     at_ms(1000);
     Coap.reset(protocore_coap_span());
     static embed_u8 big[PROTOCORE_COAP_DEDUP_RESP_MAX + 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0xAA), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(big)));
     CoapV.exchange.src_ip = "10.0.0.2";
     CoapV.exchange.src_port = 5683;
     CoapV.exchange.mid = 0x0002;
     CoapV.exchange.resp = big;
-    CoapV.exchange.resp_len = sizeof(big);
+    CoapV.exchange.resp_len = EMBED_SIZEOF(big);
     Coap.dedup_store(protocore_coap_span());
     const embed_u8 *c = EMBED_NULL;
     embed_word cl = 0;
@@ -2624,16 +2624,17 @@ void test_dedup_eviction_and_update()
     {
         at_ms(1000 + (embed_u32)i);
         char ip[16];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ip), .cap = (embed_word)(sizeof(ip)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("10.0.1.") - 1u), "10.0.1."},
-                                                      MMGR_I64,
-                                                      MMGR_END},
-                         .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)(ip), .cap = (embed_word)(EMBED_SIZEOF(ip)),
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("10.0.1.") - 1u), "10.0.1."},
+                                         MMGR_I64,
+                                         MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         CoapV.exchange.src_ip = ip;
         CoapV.exchange.src_port = 5683;
         CoapV.exchange.mid = (embed_u16)(0x100 + i);
         CoapV.exchange.resp = r;
-        CoapV.exchange.resp_len = sizeof(r);
+        CoapV.exchange.resp_len = EMBED_SIZEOF(r);
         Coap.dedup_store(protocore_coap_span());
     }
     at_ms(2000);
@@ -2641,7 +2642,7 @@ void test_dedup_eviction_and_update()
     CoapV.exchange.src_port = 5683;
     CoapV.exchange.mid = 0x999;
     CoapV.exchange.resp = r;
-    CoapV.exchange.resp_len = sizeof(r);
+    CoapV.exchange.resp_len = EMBED_SIZEOF(r);
     Coap.dedup_store(protocore_coap_span());
     const embed_u8 *c = EMBED_NULL;
     embed_word cl = 0;
@@ -2665,7 +2666,7 @@ void test_dedup_eviction_and_update()
     CoapV.exchange.src_port = 5683;
     CoapV.exchange.mid = 0x999;
     CoapV.exchange.resp = r2;
-    CoapV.exchange.resp_len = sizeof(r2);
+    CoapV.exchange.resp_len = EMBED_SIZEOF(r2);
     Coap.dedup_store(protocore_coap_span());
     CoapV.exchange.src_ip = "10.0.1.99";
     CoapV.exchange.src_port = 5683;
@@ -2674,7 +2675,7 @@ void test_dedup_eviction_and_update()
     c = CoapV.bytes;
     cl = CoapV.n;
     TEST_ASSERT_TRUE(CoapV.bytes != EMBED_NULL);
-    TEST_ASSERT_EQUAL_size_t(sizeof(r2), cl);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(r2), cl);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(r2, c, cl);
     Clock.src.fn = EMBED_NULL;
     Clock.src.ticks_per_second = 1000;

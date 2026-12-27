@@ -45,7 +45,7 @@ void test_the_borrow_covers_the_context(void)
 {
     TEST_ASSERT_NOT_NULL(work);
     TEST_ASSERT_EQUAL_PTR(work, protocore_relay_listener_span()); // taken once, same bytes after
-    TEST_ASSERT_TRUE(sizeof(RelayListenerCtx) <= PROTOCORE_RELAY_LISTENER_BORROW);
+    TEST_ASSERT_TRUE(EMBED_SIZEOF(RelayListenerCtx) <= PROTOCORE_RELAY_LISTENER_BORROW);
     TEST_ASSERT_EQUAL_PTR(work, (embed_u8 *)RELAY_LISTENER_CTX(work));
 }
 
@@ -76,11 +76,11 @@ void test_lookup_of_an_unpublished_listener_finds_nothing(void)
 void test_a_bad_origin_host_is_refused_and_takes_no_slot(void)
 {
     char toolong[PROTOCORE_RELAY_HOST_MAX + 8];
-    for (embed_word i = 0; i < sizeof(toolong) - 1; i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(toolong) - 1; i++)
     {
         toolong[i] = 'a';
     }
-    toolong[sizeof(toolong) - 1] = '\0';
+    toolong[EMBED_SIZEOF(toolong) - 1] = '\0';
 
     embed_bool relay_listener_ok = RelayListener.publish(work, 1, EMBED_NULL, 80);
     TEST_ASSERT_FALSE(relay_listener_ok);

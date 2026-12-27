@@ -195,8 +195,9 @@ void protocore_partition_monitor_collect(const embed_u8 *work)
     for (embed_u8 i = 0; i < n; i++)
     {
         protocore_partition_info *d = &out[i];
-        (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = d->label, .src = tbl[i].label, .cap = sizeof(d->label));
-        d->label[sizeof(d->label) - 1] = '\0';
+        (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = d->label, .src = tbl[i].label,
+                         .cap = EMBED_SIZEOF(d->label));
+        d->label[EMBED_SIZEOF(d->label) - 1] = '\0';
         d->type = tbl[i].type;
         d->subtype = tbl[i].subtype;
         d->address = tbl[i].address;

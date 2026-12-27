@@ -53,7 +53,7 @@ struct HttpStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define HTTP_OFF_CTX 0u
-EMBED_STATIC_ASSERT(HTTP_OFF_CTX + sizeof(struct HttpStorage) <= PROTOCORE_HTTP_BORROW,
+EMBED_STATIC_ASSERT(HTTP_OFF_CTX + EMBED_SIZEOF(struct HttpStorage) <= PROTOCORE_HTTP_BORROW,
                     "PROTOCORE_HTTP_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -234,37 +234,41 @@ void protocore_http_parse_method(const embed_u8 *work)
     // The token of each compare bounds that compare, and the source buffer of @p m does not. One byte more than the
     // literal is enough to decide. A longer method scans to the bound, finds no terminator, and fails on length before
     // the compare of a byte. Thus this function stays correct for a caller that it does not constrain in other ways.
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "GET", .cap = sizeof("GET"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "GET", .cap = EMBED_SIZEOF("GET"), .ci = EMBED_FALSE))
     {
         HttpV.method_of = HTTP_GET;
         return;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "POST", .cap = sizeof("POST"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "POST", .cap = EMBED_SIZEOF("POST"),
+                   .ci = EMBED_FALSE))
     {
         HttpV.method_of = HTTP_POST;
         return;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "PUT", .cap = sizeof("PUT"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "PUT", .cap = EMBED_SIZEOF("PUT"), .ci = EMBED_FALSE))
     {
         HttpV.method_of = HTTP_PUT;
         return;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "DELETE", .cap = sizeof("DELETE"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "DELETE", .cap = EMBED_SIZEOF("DELETE"),
+                   .ci = EMBED_FALSE))
     {
         HttpV.method_of = HTTP_DELETE;
         return;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "PATCH", .cap = sizeof("PATCH"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "PATCH", .cap = EMBED_SIZEOF("PATCH"),
+                   .ci = EMBED_FALSE))
     {
         HttpV.method_of = HTTP_PATCH;
         return;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "HEAD", .cap = sizeof("HEAD"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "HEAD", .cap = EMBED_SIZEOF("HEAD"),
+                   .ci = EMBED_FALSE))
     {
         HttpV.method_of = HTTP_HEAD;
         return;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "OPTIONS", .cap = sizeof("OPTIONS"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "OPTIONS", .cap = EMBED_SIZEOF("OPTIONS"),
                    .ci = EMBED_FALSE))
     {
         HttpV.method_of = HTTP_OPTIONS;
@@ -428,7 +432,7 @@ void protocore_http_req_is_head(const embed_u8 *work)
 {
     (void)work;
     HttpV.ok = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = http_pool[HttpV.slot].method, .other = "HEAD",
-                          .cap = sizeof("HEAD"), .ci = EMBED_FALSE);
+                          .cap = EMBED_SIZEOF("HEAD"), .ci = EMBED_FALSE);
 }
 
 // Append a method token to a comma-separated Allow list, with no duplicates.
@@ -446,7 +450,7 @@ void protocore_http_allow_append(const embed_u8 *work)
     // The Allow header then loses one method with no error.
     embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = cap);
     if (!m[0] || EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = buf, .cap = len, .other = m,
-                            .other_cap = sizeof("OPTIONS"), .ci = EMBED_FALSE))
+                            .other_cap = EMBED_SIZEOF("OPTIONS"), .ci = EMBED_FALSE))
     {
         return;
     }
@@ -491,26 +495,26 @@ static void send_error_close(embed_u8 slot_id, const char *status, const char *e
     int blen = (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = 0xFFFF);
     char header[RESP_HDR_BUF_SIZE];
     embed_word sb_header = 0;
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "HTTP/1.1 ");
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = status);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "\r\n");
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = extra_hdr);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "Content-Type: ");
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = PROTOCORE_MIME_TEXT_PLAIN);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "\r\nContent-Length: ");
-    sb_header = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .sval = (embed_i64)(blen));
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "\r\nConnection: close\r\n\r\n");
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = "HTTP/1.1 ");
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = status);
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = "\r\n");
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = extra_hdr);
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = "Content-Type: ");
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = PROTOCORE_MIME_TEXT_PLAIN);
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = "\r\nContent-Length: ");
+    sb_header = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .sval = (embed_i64)(blen));
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = "\r\nConnection: close\r\n\r\n");
     int hlen =
-        (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header);
+        (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = EMBED_SIZEOF(header), .at = sb_header);
 
     // The last send also flushes. Thus the response leaves with or without a body after the header.
     HttpV.slot = slot_id;
@@ -529,14 +533,14 @@ static void send_method_not_allowed(embed_u8 slot_id, const char *allow)
 {
     char extra[80];
     embed_word sb_extra = 0;
-    sb_extra = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra,
+    sb_extra = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = EMBED_SIZEOF(extra), .at = sb_extra,
                           .text = "Allow: ");
-    sb_extra =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra, .text = allow);
-    sb_extra = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra,
+    sb_extra = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = EMBED_SIZEOF(extra), .at = sb_extra,
+                          .text = allow);
+    sb_extra = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = EMBED_SIZEOF(extra), .at = sb_extra,
                           .text = "\r\n");
     // The Allow list of the dispatcher has 64 octets at most. Thus the header always fits.
-    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra);
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = extra, .cap = EMBED_SIZEOF(extra), .at = sb_extra);
     send_error_close(slot_id, "405 Method Not Allowed", extra, "Method Not Allowed");
 }
 
@@ -560,14 +564,14 @@ static void send_too_many_requests(embed_u8 slot_id, embed_u32 retry_after_s)
 {
     char extra[40];
     embed_word sb_extra2 = 0;
-    sb_extra2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra2,
+    sb_extra2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = EMBED_SIZEOF(extra), .at = sb_extra2,
                            .text = "Retry-After: ");
-    sb_extra2 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra2,
-                           .val = (embed_u32)((unsigned long)retry_after_s));
-    sb_extra2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra2,
+    sb_extra2 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = extra, .cap = EMBED_SIZEOF(extra),
+                           .at = sb_extra2, .val = (embed_u32)((unsigned long)retry_after_s));
+    sb_extra2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = EMBED_SIZEOF(extra), .at = sb_extra2,
                            .text = "\r\n");
     // A 32-bit count has 10 digits at most. Thus the header always fits.
-    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra2);
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = extra, .cap = EMBED_SIZEOF(extra), .at = sb_extra2);
     send_error_close(slot_id, "429 Too Many Requests", extra, "Too Many Requests");
 }
 #endif // PROTOCORE_ENABLE_AUTH_LOCKOUT
@@ -620,25 +624,25 @@ static embed_bool protocore_csrf_gate(embed_u8 slot_id, HttpReq *req, HttpMethod
     // Built-in token endpoint: GET /csrf issues a signed token, and also sets it as the csrf cookie. Clients send it
     // back in X-CSRF-Token on requests that change state.
     if (method == HTTP_GET && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->path, .other = "/csrf",
-                                         .cap = sizeof("/csrf"), .ci = EMBED_FALSE))
+                                         .cap = EMBED_SIZEOF("/csrf"), .ci = EMBED_FALSE))
     {
         char tok[CSRF_TOKEN_BUF];
         CsrfV.issue_args.out = tok;
-        CsrfV.issue_args.cap = sizeof(tok);
+        CsrfV.issue_args.cap = EMBED_SIZEOF(tok);
         Csrf.issue(protocore_csrf_span());
         if (CsrfV.n > 0)
         {
             set_cookie(slot_id, "csrf", tok, "Path=/; SameSite=Strict");
             char body[CSRF_TOKEN_BUF + 16];
             embed_word sb_body = 0;
-            sb_body = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = sb_body,
-                                 .text = "{\"token\":\"");
-            sb_body = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = sb_body,
-                                 .text = tok);
-            sb_body = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = sb_body,
-                                 .text = "\"}");
+            sb_body = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = EMBED_SIZEOF(body),
+                                 .at = sb_body, .text = "{\"token\":\"");
+            sb_body = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = EMBED_SIZEOF(body),
+                                 .at = sb_body, .text = tok);
+            sb_body = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = EMBED_SIZEOF(body),
+                                 .at = sb_body, .text = "\"}");
             // The body has 16 octets more than the token at its longest. Thus the text always fits.
-            (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = body, .cap = sizeof(body), .at = sb_body);
+            (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = body, .cap = EMBED_SIZEOF(body), .at = sb_body);
             send_text(slot_id, 200, PROTOCORE_MIME_JSON, body);
         }
         else
@@ -685,7 +689,7 @@ static void handle_ws_route(const embed_u8 *work, embed_u8 slot_id, const HttpRe
     HttpConn.has_token(protocore_http_conn_span());
     embed_bool is_ws_upgrade = (method == HTTP_GET) && (upgrade_hdr != EMBED_NULL) &&
                                EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = upgrade_hdr, .other = "websocket",
-                                          .cap = sizeof("websocket"), .ci = EMBED_TRUE) &&
+                                          .cap = EMBED_SIZEOF("websocket"), .ci = EMBED_TRUE) &&
                                HttpConnV.ok;
     if (!is_ws_upgrade)
     {
@@ -695,8 +699,8 @@ static void handle_ws_route(const embed_u8 *work, embed_u8 slot_id, const HttpRe
     // RFC 6455 §4.2.1: the server supports only version 13; for other versions, 426.
     const char *http_parser_text3 = HttpParser.get_header(protocore_http_parser_span(), req, "Sec-WebSocket-Version");
     const char *ws_ver = http_parser_text3;
-    if (ws_ver == EMBED_NULL ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ws_ver, .other = "13", .cap = sizeof("13"), .ci = EMBED_FALSE))
+    if (ws_ver == EMBED_NULL || !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ws_ver, .other = "13",
+                                            .cap = EMBED_SIZEOF("13"), .ci = EMBED_FALSE))
     {
         ws_send_version_required(slot_id);
         return;
@@ -729,7 +733,7 @@ static embed_bool proto_authorize_request(embed_u8 slot_id, HttpReq *req, const 
     {
         char fbuf[PROTOCORE_IP_STR_MAX];
         embed_bool http_parser_ok =
-            HttpParser.forwarded_client(protocore_http_parser_span(), req, fbuf, sizeof(fbuf), EMBED_NULL);
+            HttpParser.forwarded_client(protocore_http_parser_span(), req, fbuf, EMBED_SIZEOF(fbuf), EMBED_NULL);
         const char *fwd = http_parser_ok ? fbuf : EMBED_NULL;
         protocore_ip eff;
         ForwardedTrustV.effective_ip_args.peer = &cip;
@@ -953,7 +957,7 @@ void protocore_http_match_and_execute(embed_u8 *work)
         {
             continue;
         }
-        if (dispatch_matched_route(work, slot_id, req, method, r, &path_matched, allow_buf, sizeof(allow_buf)))
+        if (dispatch_matched_route(work, slot_id, req, method, r, &path_matched, allow_buf, EMBED_SIZEOF(allow_buf)))
         {
             return;
         }
@@ -1089,7 +1093,7 @@ void protocore_http_poll_slot(embed_u8 *work)
             embed_bool more = EMBED_TRUE;
             while (more)
             {
-                n = protocore_tls_read(i, tbuf, sizeof(tbuf));
+                n = protocore_tls_read(i, tbuf, EMBED_SIZEOF(tbuf));
                 ws_feed_bytes(ws, tbuf, n);
                 more = n > 0 && !ws_ended(ws);
             }

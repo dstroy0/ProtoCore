@@ -69,7 +69,7 @@ void protocore_snmp_crypto_localize_key(const embed_u8 *work)
         count += 64;
     }
     embed_u8 ku[SNMP_USM_KEY_LEN];
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = ku, .at = sha256.finish(sha), .size = sizeof(ku));
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = ku, .at = sha256.finish(sha), .size = EMBED_SIZEOF(ku));
 
     sha256.begin(sha);
     sha256.take(sha, ku, SNMP_USM_KEY_LEN);
@@ -78,8 +78,8 @@ void protocore_snmp_crypto_localize_key(const embed_u8 *work)
     EMBED_CALL(proxim.read, ProximusCfg, .dst = key_out, .at = sha256.finish(sha),
                .size = (embed_word)SNMP_USM_KEY_LEN);
 
-    mmgr_buf_zero(ku, sizeof(ku));
-    mmgr_buf_zero(block, sizeof(block));
+    mmgr_buf_zero(ku, EMBED_SIZEOF(ku));
+    mmgr_buf_zero(block, EMBED_SIZEOF(block));
     SnmpCryptoV.ok = EMBED_TRUE;
 }
 
@@ -145,8 +145,8 @@ void protocore_snmp_crypto_aes_cfb128(const embed_u8 *work)
     }
 
     mmgr_buf_zero(cipher_work, IDEMIP_AES128_WORK_BYTES);
-    mmgr_buf_zero(ks, sizeof(ks));
-    mmgr_buf_zero(fb, sizeof(fb));
+    mmgr_buf_zero(ks, EMBED_SIZEOF(ks));
+    mmgr_buf_zero(fb, EMBED_SIZEOF(fb));
     SnmpCryptoV.ok = EMBED_TRUE;
 }
 

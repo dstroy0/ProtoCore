@@ -17,11 +17,13 @@ void dbench_run(void)
         DBENCH_BANNER("utmc");
         volatile embed_word sink = 0;
         static char out[256];
-        DBENCH_OP("protocore_utmc_request", 200000, sink += protocore_utmc_request("DET/1/1/1", out, sizeof(out)));
+        DBENCH_OP("protocore_utmc_request", 200000,
+                  sink += protocore_utmc_request("DET/1/1/1", out, EMBED_SIZEOF(out)));
         DBENCH_OP("protocore_utmc_response", 200000,
-                  sink += protocore_utmc_response("DET/1/1/1", "42", 1, "2026-07-23T12:00:00Z", out, sizeof(out)));
+                  sink +=
+                  protocore_utmc_response("DET/1/1/1", "42", 1, "2026-07-23T12:00:00Z", out, EMBED_SIZEOF(out)));
         DBENCH_OP("protocore_utmc_parse_request", 200000,
-                  sink += protocore_utmc_parse_request(req_xml, sizeof(req_xml) - 1, out, sizeof(out)));
+                  sink += protocore_utmc_parse_request(req_xml, EMBED_SIZEOF(req_xml) - 1, out, EMBED_SIZEOF(out)));
         (void)sink;
         DBENCH_DONE();
     }

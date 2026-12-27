@@ -59,7 +59,7 @@ static int protocore_pn532_command(const embed_u8 *cmd, embed_u8 cmd_len, embed_
     Pn532V.build_frame_args.data = cmd;
     Pn532V.build_frame_args.len = cmd_len;
     Pn532V.build_frame_args.out = frame;
-    Pn532V.build_frame_args.cap = sizeof(frame);
+    Pn532V.build_frame_args.cap = EMBED_SIZEOF(frame);
     Pn532.build_frame(pn532_work);
     embed_u16 n = Pn532V.len;
     if (n == 0 || !protocore_pn532_write(frame, (embed_u8)n))
@@ -98,7 +98,7 @@ static int protocore_pn532_command(const embed_u8 *cmd, embed_u8 cmd_len, embed_
 static bool northbound_publish(const protocore_gateway_msg *m, void *)
 {
     char topic[48];
-    Gateway.topic(protocore_gateway_span(), m, topic, sizeof(topic));
+    Gateway.topic(protocore_gateway_span(), m, topic, EMBED_SIZEOF(topic));
     Serial.printf("PUBLISH %s  (UID %u bytes)\n", topic, m->len);
     return true;
 }
@@ -121,7 +121,7 @@ void setup()
     embed_u8 resp[32];
     const embed_u8 *pd = nullptr;
     embed_u8 pdlen = 0;
-    if (protocore_pn532_command(getver, 1, resp, sizeof(resp), &pd, &pdlen) == 0 && pdlen >= 2)
+    if (protocore_pn532_command(getver, 1, resp, EMBED_SIZEOF(resp), &pd, &pdlen) == 0 && pdlen >= 2)
     {
         Serial.printf("PN532 firmware %u.%u ready\n", pd[1], pd[2]);
     }
@@ -140,7 +140,7 @@ void loop()
     embed_u8 resp[48];
     const embed_u8 *pd = nullptr;
     embed_u8 pdlen = 0;
-    if (protocore_pn532_command(detect, 3, resp, sizeof(resp), &pd, &pdlen) == 0 && pdlen >= 7 && pd[1] >= 1)
+    if (protocore_pn532_command(detect, 3, resp, EMBED_SIZEOF(resp), &pd, &pdlen) == 0 && pdlen >= 7 && pd[1] >= 1)
     {
         // Response PData: 4B | NbTg | Tg | SENS_RES(2) | SEL_RES | IDLen | NFCID...
         embed_u8 id_len = pd[6];

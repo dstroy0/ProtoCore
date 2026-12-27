@@ -79,15 +79,16 @@ void dbench_run(void)
     static const embed_u32 OID_SYSDESCR[] = {1, 3, 6, 1, 2, 1, 1, 1, 0}; // sysDescr.0
     static const embed_u32 OID_SYSTEM[] = {1, 3, 6, 1, 2, 1, 1};         // system group (GetNext root)
     static embed_u8 reqget[128], reqnext[128], resp[512];
-    embed_word nget = build_req(reqget, sizeof(reqget), (embed_u8)SNMP_TAG_SNMP_PDU_GET, 0x0102, OID_SYSDESCR, 9);
-    embed_word nnext = build_req(reqnext, sizeof(reqnext), (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT, 0x0103, OID_SYSTEM, 7);
+    embed_word nget = build_req(reqget, EMBED_SIZEOF(reqget), (embed_u8)SNMP_TAG_SNMP_PDU_GET, 0x0102, OID_SYSDESCR, 9);
+    embed_word nnext =
+        build_req(reqnext, EMBED_SIZEOF(reqnext), (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT, 0x0103, OID_SYSTEM, 7);
 
     for (;;)
     {
         DBENCH_BANNER("snmp");
         volatile embed_word sink = 0;
         SnmpAgentV.msg.resp = resp;
-        SnmpAgentV.msg.resp_cap = sizeof(resp);
+        SnmpAgentV.msg.resp_cap = EMBED_SIZEOF(resp);
         SnmpAgentV.msg.req = reqget;
         SnmpAgentV.msg.req_len = nget;
         DBENCH_OP("SnmpAgent.process GET", 100000, (SnmpAgent.process(agent), sink += SnmpAgentV.n));

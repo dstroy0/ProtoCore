@@ -119,7 +119,7 @@ static embed_bool skip(embed_word n)
 static void check_integer(long v, const embed_u8 *want, embed_word want_len, const char *msg)
 {
     embed_u8 buf[16];
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     put_integer(v);
     TEST_ASSERT_TRUE_MESSAGE(g_enc.ok, msg);
     TEST_ASSERT_EQUAL_size_t_MESSAGE(want_len, g_enc.len, msg);
@@ -132,25 +132,25 @@ void test_x690_integer_minimal_octets(void)
 {
     // 0 needs one content octet: 8.3.1 forbids a zero-length value.
     static const embed_u8 V0[] = {0x02, 0x01, 0x00};
-    check_integer(0, V0, sizeof(V0), "0");
+    check_integer(0, V0, EMBED_SIZEOF(V0), "0");
     // 127 = 0x7F, sign bit clear, one octet.
     static const embed_u8 V127[] = {0x02, 0x01, 0x7F};
-    check_integer(127, V127, sizeof(V127), "127");
+    check_integer(127, V127, EMBED_SIZEOF(V127), "127");
     // 128 = 0x80: one octet would read as -128. Thus a 0x00 sign octet goes in front.
     static const embed_u8 V128[] = {0x02, 0x02, 0x00, 0x80};
-    check_integer(128, V128, sizeof(V128), "128");
+    check_integer(128, V128, EMBED_SIZEOF(V128), "128");
     // 256 = 0x0100, two octets, first nine bits are not all zeros.
     static const embed_u8 V256[] = {0x02, 0x02, 0x01, 0x00};
-    check_integer(256, V256, sizeof(V256), "256");
+    check_integer(256, V256, EMBED_SIZEOF(V256), "256");
     // -1 is all ones; one octet 0xFF, since 8.3.2 only forbids all-ones across the first nine bits.
     static const embed_u8 VM1[] = {0x02, 0x01, 0xFF};
-    check_integer(-1, VM1, sizeof(VM1), "-1");
+    check_integer(-1, VM1, EMBED_SIZEOF(VM1), "-1");
     // -128 = 0x80 in two's complement, one octet.
     static const embed_u8 VM128[] = {0x02, 0x01, 0x80};
-    check_integer(-128, VM128, sizeof(VM128), "-128");
+    check_integer(-128, VM128, EMBED_SIZEOF(VM128), "-128");
     // -256 = 0xFF00: without the 0xFF, the 0x00 reads as +0.
     static const embed_u8 VM256[] = {0x02, 0x02, 0xFF, 0x00};
-    check_integer(-256, VM256, sizeof(VM256), "-256");
+    check_integer(-256, VM256, EMBED_SIZEOF(VM256), "-256");
 }
 
 // X.690 8.19.4: the first subidentifier is 40 * arc0 + arc1, and 8.19.2 encodes every subidentifier
@@ -165,11 +165,11 @@ void test_x690_object_identifier_first_subidentifier(void)
     static const embed_u32 ARCS[] = {2, 100, 3};
     static const embed_u8 WANT[] = {0x06, 0x03, 0x81, 0x34, 0x03};
     embed_u8 buf[16];
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     put_oid(ARCS, 3);
     TEST_ASSERT_TRUE(g_enc.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), g_enc.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 
     // The decoder must split the multi-octet first subidentifier back into arc0 and arc1.
     embed_u32 arcs[SNMP_MAX_OID_LEN];
@@ -191,11 +191,11 @@ void test_rfc3418_sysname_instance_oid(void)
     static const embed_u32 ARCS[] = {1, 3, 6, 1, 2, 1, 1, 5, 0};
     static const embed_u8 WANT[] = {0x06, 0x08, 0x2B, 0x06, 0x01, 0x02, 0x01, 0x01, 0x05, 0x00};
     embed_u8 buf[32];
-    enc_open(buf, sizeof(buf));
-    put_oid(ARCS, sizeof(ARCS) / sizeof(ARCS[0]));
+    enc_open(buf, EMBED_SIZEOF(buf));
+    put_oid(ARCS, EMBED_SIZEOF(ARCS) / EMBED_SIZEOF(ARCS[0]));
     TEST_ASSERT_TRUE(g_enc.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), g_enc.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 }
 
 // An arc above 127 spans several base-128 groups. Enterprise 8072 (net-snmp's IANA assignment)
@@ -209,17 +209,17 @@ void test_x690_multi_octet_subidentifier(void)
     static const embed_u32 ARCS[] = {1, 3, 6, 1, 4, 1, 8072, 3, 2, 10};
     static const embed_u8 WANT[] = {0x06, 0x0A, 0x2B, 0x06, 0x01, 0x04, 0x01, 0xBF, 0x08, 0x03, 0x02, 0x0A};
     embed_u8 buf[32];
-    enc_open(buf, sizeof(buf));
-    put_oid(ARCS, sizeof(ARCS) / sizeof(ARCS[0]));
+    enc_open(buf, EMBED_SIZEOF(buf));
+    put_oid(ARCS, EMBED_SIZEOF(ARCS) / EMBED_SIZEOF(ARCS[0]));
     TEST_ASSERT_TRUE(g_enc.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), g_enc.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 
     embed_u32 arcs[SNMP_MAX_OID_LEN];
     dec_open(buf, g_enc.len);
     TEST_ASSERT_TRUE(read_oid(arcs, SNMP_MAX_OID_LEN));
-    TEST_ASSERT_EQUAL_size_t(sizeof(ARCS) / sizeof(ARCS[0]), SnmpBerV.n);
-    for (embed_word i = 0; i < sizeof(ARCS) / sizeof(ARCS[0]); i++)
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(ARCS) / EMBED_SIZEOF(ARCS[0]), SnmpBerV.n);
+    for (embed_word i = 0; i < EMBED_SIZEOF(ARCS) / EMBED_SIZEOF(ARCS[0]); i++)
     {
         TEST_ASSERT_EQUAL_UINT32(ARCS[i], arcs[i]);
     }
@@ -235,49 +235,49 @@ void test_rfc2578_application_types_stay_non_negative(void)
 
     // Counter32 0x80000000: top bit set -> 41 05 00 80 00 00 00
     static const embed_u8 C32[] = {0x41, 0x05, 0x00, 0x80, 0x00, 0x00, 0x00};
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     put_uint((embed_u8)SNMP_TAG_SNMP_COUNTER32, 0x80000000u);
     TEST_ASSERT_TRUE(g_enc.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(C32), g_enc.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(C32, buf, sizeof(C32));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(C32), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(C32, buf, EMBED_SIZEOF(C32));
 
     // Gauge32 at its stated maximum 4294967295 = 0xFFFFFFFF -> 42 05 00 FF FF FF FF
     static const embed_u8 G32[] = {0x42, 0x05, 0x00, 0xFF, 0xFF, 0xFF, 0xFF};
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     put_uint((embed_u8)SNMP_TAG_SNMP_GAUGE32, 4294967295u);
     TEST_ASSERT_TRUE(g_enc.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(G32), g_enc.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(G32, buf, sizeof(G32));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(G32), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(G32, buf, EMBED_SIZEOF(G32));
 
     // TimeTicks 0: one content octet, no sign octet -> 43 01 00
     static const embed_u8 T0[] = {0x43, 0x01, 0x00};
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     put_uint((embed_u8)SNMP_TAG_SNMP_TIMETICKS, 0u);
     TEST_ASSERT_TRUE(g_enc.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(T0), g_enc.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(T0, buf, sizeof(T0));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(T0), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(T0, buf, EMBED_SIZEOF(T0));
 
     // TimeTicks 127: still one octet, sign bit clear -> 43 01 7F
     static const embed_u8 T127[] = {0x43, 0x01, 0x7F};
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     put_uint((embed_u8)SNMP_TAG_SNMP_TIMETICKS, 127u);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(T127, buf, sizeof(T127));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(T127, buf, EMBED_SIZEOF(T127));
 
     // Counter64 at its maximum 2^64-1 (RFC 2578 sec 7.1.10): eight octets and a sign octet -> 46 09 00 FF x8
     static const embed_u8 C64_MAX[] = {0x46, 0x09, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     put_uint((embed_u8)SNMP_TAG_SNMP_COUNTER64, 0xFFFFFFFFFFFFFFFFull);
     TEST_ASSERT_TRUE(g_enc.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(C64_MAX), g_enc.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(C64_MAX, buf, sizeof(C64_MAX));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(C64_MAX), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(C64_MAX, buf, EMBED_SIZEOF(C64_MAX));
 
     // Counter64 2^32: five octets, no sign octet -> 46 05 01 00 00 00 00
     static const embed_u8 C64_2_32[] = {0x46, 0x05, 0x01, 0x00, 0x00, 0x00, 0x00};
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     put_uint((embed_u8)SNMP_TAG_SNMP_COUNTER64, 0x100000000ull);
     TEST_ASSERT_TRUE(g_enc.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(C64_2_32), g_enc.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(C64_2_32, buf, sizeof(C64_2_32));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(C64_2_32), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(C64_2_32, buf, EMBED_SIZEOF(C64_2_32));
 }
 
 // X.690 8.7 OCTET STRING and 8.8 EMBED_NULL. The community "public" is 6 octets. Thus the short-form
@@ -286,17 +286,17 @@ void test_x690_octet_string_and_null(void)
 {
     embed_u8 buf[16];
     static const embed_u8 WANT[] = {0x04, 0x06, 'p', 'u', 'b', 'l', 'i', 'c'};
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     put_octet_string((embed_u8)SNMP_TAG_BER_OCTET_STRING, "public", 6);
     TEST_ASSERT_TRUE(g_enc.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), g_enc.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 
     static const embed_u8 NUL[] = {0x05, 0x00};
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     SnmpBer.put_null(snmp_ber_work);
-    TEST_ASSERT_EQUAL_size_t(sizeof(NUL), g_enc.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(NUL, buf, sizeof(NUL));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(NUL), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(NUL, buf, EMBED_SIZEOF(NUL));
 }
 
 // X.690 8.1.3.5: a length of 128 or more takes the long form - an octet 0x80|k naming k length
@@ -305,9 +305,9 @@ void test_x690_long_form_length(void)
 {
     embed_u8 val[200];
     embed_u8 buf[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (val), .val = (embed_u8)(0xA5), .bytes = (sizeof(val)));
-    enc_open(buf, sizeof(buf));
-    put_octet_string((embed_u8)SNMP_TAG_BER_OCTET_STRING, val, sizeof(val));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (val), .val = (embed_u8)(0xA5), .bytes = (EMBED_SIZEOF(val)));
+    enc_open(buf, EMBED_SIZEOF(buf));
+    put_octet_string((embed_u8)SNMP_TAG_BER_OCTET_STRING, val, EMBED_SIZEOF(val));
     TEST_ASSERT_TRUE(g_enc.ok);
     TEST_ASSERT_EQUAL_size_t(1 + 2 + 200, g_enc.len);
     TEST_ASSERT_EQUAL_HEX8(0x81, buf[1]);
@@ -333,14 +333,14 @@ void test_rfc3417_definite_long_sequence(void)
 {
     static const embed_u8 WANT[] = {0x30, 0x82, 0x00, 0x0B, 0x02, 0x01, 0x01, 0x04, 0x06, 'p', 'u', 'b', 'l', 'i', 'c'};
     embed_u8 buf[64];
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     const embed_word seq = seq_begin((embed_u8)SNMP_TAG_BER_SEQUENCE);
     put_integer(1);
     put_octet_string((embed_u8)SNMP_TAG_BER_OCTET_STRING, "public", 6);
     seq_end(seq);
     TEST_ASSERT_TRUE(g_enc.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), g_enc.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 
     // And it reads back as one SEQUENCE holding those two values.
     dec_open(buf, g_enc.len);
@@ -361,13 +361,13 @@ void test_put_raw_appends_verbatim(void)
 {
     static const embed_u8 PRE[] = {0x02, 0x01, 0x07};
     embed_u8 buf[16];
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     SnmpBerV.tlv.bytes = PRE;
-    SnmpBerV.tlv.len = sizeof(PRE);
+    SnmpBerV.tlv.len = EMBED_SIZEOF(PRE);
     SnmpBer.put_raw(snmp_ber_work);
     TEST_ASSERT_TRUE(g_enc.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(PRE), g_enc.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(PRE, buf, sizeof(PRE));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(PRE), g_enc.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PRE, buf, EMBED_SIZEOF(PRE));
 }
 
 // RFC 3417 sec 8 item 1: "use of the indefinite form encoding is prohibited". The indefinite form
@@ -375,7 +375,7 @@ void test_put_raw_appends_verbatim(void)
 void test_rfc3417_indefinite_length_is_refused(void)
 {
     static const embed_u8 BAD[] = {0x30, 0x80, 0x02, 0x01, 0x01, 0x00, 0x00};
-    dec_open(BAD, sizeof(BAD));
+    dec_open(BAD, EMBED_SIZEOF(BAD));
     TEST_ASSERT_FALSE(read_header());
     TEST_ASSERT_FALSE(g_dec.ok);
 }
@@ -386,28 +386,28 @@ void test_decoder_refuses_a_length_past_the_buffer(void)
 {
     // short form: claims 10 content octets, 2 present
     static const embed_u8 SHORT[] = {0x04, 0x0A, 0x01, 0x02};
-    dec_open(SHORT, sizeof(SHORT));
+    dec_open(SHORT, EMBED_SIZEOF(SHORT));
     TEST_ASSERT_FALSE(read_header());
 
     // long form: 0x84 says four length octets follow, only two are present
     static const embed_u8 COUNT[] = {0x04, 0x84, 0x00, 0x00};
-    dec_open(COUNT, sizeof(COUNT));
+    dec_open(COUNT, EMBED_SIZEOF(COUNT));
     TEST_ASSERT_FALSE(read_header());
 
     // long form wider than the four octets of an embed_word length
     static const embed_u8 WIDE[] = {0x04, 0x85, 0x01, 0x00, 0x00, 0x00, 0x00};
-    dec_open(WIDE, sizeof(WIDE));
+    dec_open(WIDE, EMBED_SIZEOF(WIDE));
     TEST_ASSERT_FALSE(read_header());
 
     // long form that parses, then names 256 content octets with two present
     static const embed_u8 CONTENT[] = {0x04, 0x82, 0x01, 0x00, 0xAA, 0xBB};
-    dec_open(CONTENT, sizeof(CONTENT));
+    dec_open(CONTENT, EMBED_SIZEOF(CONTENT));
     TEST_ASSERT_FALSE(read_header());
 
     // the widest four-octet length: pos + len wraps on a 32-bit embed_word. Thus the check compares
     // against the octets left
     static const embed_u8 MAXU32[] = {0x04, 0x84, 0xFF, 0xFF, 0xFF, 0xFF, 0xAA};
-    dec_open(MAXU32, sizeof(MAXU32));
+    dec_open(MAXU32, EMBED_SIZEOF(MAXU32));
     TEST_ASSERT_FALSE(read_header());
 }
 
@@ -416,17 +416,17 @@ void test_decoder_refuses_a_length_past_the_buffer(void)
 void test_read_integer_refuses_malformed(void)
 {
     static const embed_u8 ZERO_LEN[] = {0x02, 0x00};
-    dec_open(ZERO_LEN, sizeof(ZERO_LEN));
+    dec_open(ZERO_LEN, EMBED_SIZEOF(ZERO_LEN));
     SnmpBerV.ival = 12345;
     TEST_ASSERT_FALSE(read_integer());
     TEST_ASSERT_EQUAL_INT(12345, SnmpBerV.ival); // left alone
 
     static const embed_u8 NINE[] = {0x02, 0x09, 0, 0, 0, 0, 0, 0, 0, 0, 1};
-    dec_open(NINE, sizeof(NINE));
+    dec_open(NINE, EMBED_SIZEOF(NINE));
     TEST_ASSERT_FALSE(read_integer());
 
     static const embed_u8 NOT_INT[] = {0x04, 0x01, 0x05};
-    dec_open(NOT_INT, sizeof(NOT_INT));
+    dec_open(NOT_INT, EMBED_SIZEOF(NOT_INT));
     TEST_ASSERT_FALSE(read_integer());
 }
 
@@ -435,18 +435,18 @@ void test_read_integer_refuses_malformed(void)
 void test_read_integer_sign_extends(void)
 {
     static const embed_u8 M1[] = {0x02, 0x01, 0xFF};
-    dec_open(M1, sizeof(M1));
+    dec_open(M1, EMBED_SIZEOF(M1));
     TEST_ASSERT_TRUE(read_integer());
     TEST_ASSERT_EQUAL_INT(-1, SnmpBerV.ival);
 
     static const embed_u8 M256[] = {0x02, 0x02, 0xFF, 0x00};
-    dec_open(M256, sizeof(M256));
+    dec_open(M256, EMBED_SIZEOF(M256));
     TEST_ASSERT_TRUE(read_integer());
     TEST_ASSERT_EQUAL_INT(-256, SnmpBerV.ival);
 
     // 0x00 0x80 is +128, and not -128: the sign octet separates them.
     static const embed_u8 P128[] = {0x02, 0x02, 0x00, 0x80};
-    dec_open(P128, sizeof(P128));
+    dec_open(P128, EMBED_SIZEOF(P128));
     TEST_ASSERT_TRUE(read_integer());
     TEST_ASSERT_EQUAL_INT(128, SnmpBerV.ival);
 }
@@ -456,12 +456,12 @@ void test_read_integer_sign_extends(void)
 void test_encoder_fails_closed(void)
 {
     embed_u8 small[3];
-    enc_open(small, sizeof(small));
+    enc_open(small, EMBED_SIZEOF(small));
     put_octet_string((embed_u8)SNMP_TAG_BER_OCTET_STRING, "too long", 8);
     TEST_ASSERT_FALSE(g_enc.ok);
 
     embed_u8 buf[8];
-    enc_open(EMBED_NULL, sizeof(buf));
+    enc_open(EMBED_NULL, EMBED_SIZEOF(buf));
     TEST_ASSERT_FALSE(g_enc.ok);
     SnmpBer.put_null(snmp_ber_work);
     TEST_ASSERT_FALSE(g_enc.ok);
@@ -479,17 +479,17 @@ void test_put_oid_bounds(void)
 {
     embed_u8 buf[256];
     static const embed_u32 ONE[] = {1};
-    enc_open(buf, sizeof(buf));
+    enc_open(buf, EMBED_SIZEOF(buf));
     put_oid(ONE, 1);
     TEST_ASSERT_FALSE(g_enc.ok);
 
     embed_u32 big[SNMP_MAX_OID_LEN + 8];
-    for (embed_word i = 0; i < sizeof(big) / sizeof(big[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(big) / EMBED_SIZEOF(big[0]); i++)
     {
         big[i] = 0xFFFFFFFFu; // five base-128 groups each, past SNMP_MAX_OID_LEN * 5
     }
-    enc_open(buf, sizeof(buf));
-    put_oid(big, sizeof(big) / sizeof(big[0]));
+    enc_open(buf, EMBED_SIZEOF(buf));
+    put_oid(big, EMBED_SIZEOF(big) / EMBED_SIZEOF(big[0]));
     TEST_ASSERT_FALSE(g_enc.ok);
 }
 
@@ -499,19 +499,19 @@ void test_read_oid_bounds(void)
 {
     embed_u32 arcs[8];
     static const embed_u8 INT_TLV[] = {0x02, 0x01, 0x05};
-    dec_open(INT_TLV, sizeof(INT_TLV));
+    dec_open(INT_TLV, EMBED_SIZEOF(INT_TLV));
     TEST_ASSERT_FALSE(read_oid(arcs, 8));
 
     static const embed_u8 TRUNCATED[] = {0x06}; // tag with no length octet
-    dec_open(TRUNCATED, sizeof(TRUNCATED));
+    dec_open(TRUNCATED, EMBED_SIZEOF(TRUNCATED));
     TEST_ASSERT_FALSE(read_oid(arcs, 8));
 
     static const embed_u8 OID_1_3_6_1[] = {0x06, 0x03, 0x2B, 0x06, 0x01};
-    dec_open(OID_1_3_6_1, sizeof(OID_1_3_6_1));
+    dec_open(OID_1_3_6_1, EMBED_SIZEOF(OID_1_3_6_1));
     TEST_ASSERT_FALSE(read_oid(arcs, 1)); // cannot hold arc0 and arc1
-    dec_open(OID_1_3_6_1, sizeof(OID_1_3_6_1));
+    dec_open(OID_1_3_6_1, EMBED_SIZEOF(OID_1_3_6_1));
     TEST_ASSERT_FALSE(read_oid(arcs, 2)); // holds those two, not the two that follow
-    dec_open(OID_1_3_6_1, sizeof(OID_1_3_6_1));
+    dec_open(OID_1_3_6_1, EMBED_SIZEOF(OID_1_3_6_1));
     TEST_ASSERT_TRUE(read_oid(arcs, 4));
     TEST_ASSERT_EQUAL_size_t(4, SnmpBerV.n);
 }
@@ -520,7 +520,7 @@ void test_read_oid_bounds(void)
 void test_skip_bounds(void)
 {
     static const embed_u8 DATA[8] = {1, 2, 3, 4, 5, 6, 7, 8};
-    dec_open(DATA, sizeof(DATA));
+    dec_open(DATA, EMBED_SIZEOF(DATA));
     TEST_ASSERT_TRUE(skip(3));
     TEST_ASSERT_EQUAL_size_t(3, g_dec.pos);
     TEST_ASSERT_TRUE(skip(5));
@@ -532,8 +532,8 @@ void test_skip_bounds(void)
     TEST_ASSERT_FALSE(skip(0));
 
     // The cursor belongs to the caller. A cursor past the end of its buffer refuses each skip.
-    dec_open(DATA, sizeof(DATA));
-    g_dec.pos = sizeof(DATA) + 1u;
+    dec_open(DATA, EMBED_SIZEOF(DATA));
+    g_dec.pos = EMBED_SIZEOF(DATA) + 1u;
     TEST_ASSERT_FALSE(skip(0));
 }
 
@@ -552,11 +552,11 @@ static embed_u8 g_filler[0x10000];
 static embed_u8 g_wide[0x10010];
 void test_seq_end_refuses_over_65535_octets(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_filler), .val = (embed_u8)(0x5A), .bytes = (sizeof(g_filler)));
-    enc_open(g_wide, sizeof(g_wide));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_filler), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(g_filler)));
+    enc_open(g_wide, EMBED_SIZEOF(g_wide));
     const embed_word seq = seq_begin((embed_u8)SNMP_TAG_BER_SEQUENCE);
     SnmpBerV.tlv.bytes = g_filler;
-    SnmpBerV.tlv.len = sizeof(g_filler);
+    SnmpBerV.tlv.len = EMBED_SIZEOF(g_filler);
     SnmpBer.put_raw(snmp_ber_work);
     TEST_ASSERT_TRUE(g_enc.ok);
     seq_end(seq);

@@ -209,7 +209,7 @@ void test_rfc1035_published_qname(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, q[7]);  // ANCOUNT 0
     TEST_ASSERT_EQUAL_HEX8(0x00u, q[9]);  // NSCOUNT 0
     TEST_ASSERT_EQUAL_HEX8(0x01u, q[11]); // ARCOUNT 1
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(QNAME, &q[QUESTION_AT], sizeof(QNAME));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(QNAME, &q[QUESTION_AT], EMBED_SIZEOF(QNAME));
     TEST_ASSERT_EQUAL_HEX8(TYPE_A, q[25]);
     TEST_ASSERT_EQUAL_HEX8(CLASS_IN, q[27]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, q[28]);
@@ -603,7 +603,7 @@ void test_a_message_past_the_pool_ends_its_connection(void)
     static const embed_u8 LONG_MESSAGE[3] = {0xFFu, 0xFFu, 0u};
     embed_u16 id = 0u;
     const int conn = truncated(&id);
-    (void)host_peer_send(conn, LONG_MESSAGE, sizeof(LONG_MESSAGE));
+    (void)host_peer_send(conn, LONG_MESSAGE, EMBED_SIZEOF(LONG_MESSAGE));
     TEST_ASSERT_TRUE(host_peer_fin_seen(conn));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
 }

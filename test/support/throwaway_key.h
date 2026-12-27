@@ -51,8 +51,8 @@ static inline void throwaway_ed25519_seed(embed_u8 out[32])
 {
     char pin[80];
     embed_bool pinned = EMBED_FALSE;
-    if (protocore_platform_env_get("PROTOCORE_TEST_KEY_SEED", pin, sizeof(pin)) &&
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (pin), .cap = sizeof(pin)) >= 64)
+    if (protocore_platform_env_get("PROTOCORE_TEST_KEY_SEED", pin, EMBED_SIZEOF(pin)) &&
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (pin), .cap = EMBED_SIZEOF(pin)) >= 64)
     {
         embed_u8 tmp[32]; // parse into a scratch buffer; only commit to out[] once fully valid
         pinned = EMBED_TRUE;
@@ -81,7 +81,7 @@ static inline void throwaway_ed25519_seed(embed_u8 out[32])
             PROTOCORE_CONSOLE_OUT,
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (embed_u16)(sizeof("[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n") - 1u),
+                 (embed_u16)(EMBED_SIZEOF("[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n") - 1u),
                  "[throwaway-key] ed25519 seed pinned via PROTOCORE_TEST_KEY_SEED\n"},
                 MMGR_END},
             EMBED_NULL, 0u);
@@ -90,11 +90,11 @@ static inline void throwaway_ed25519_seed(embed_u8 out[32])
 
     // OS entropy on the host. A seed the kernel did not supply is not a throwaway key. Thus a read
     // that comes up short aborts the run and not handing back a partly-filled buffer.
-    const intptr_t urandom = protocore_platform_file_open("/dev/urandom", PROTOCORE_FILE_READ);
+    const embed_i64 urandom = protocore_platform_file_open("/dev/urandom", PROTOCORE_FILE_READ);
     if (urandom == -1 || protocore_platform_file_read(urandom, out, 32u) != 32)
     {
         static const char fail[] = "[throwaway-key] no OS entropy: /dev/urandom unreadable\n";
-        protocore_console_write(PROTOCORE_CONSOLE_OUT, fail, sizeof(fail) - 1u);
+        protocore_console_write(PROTOCORE_CONSOLE_OUT, fail, EMBED_SIZEOF(fail) - 1u);
         if (urandom != -1)
         {
             protocore_platform_file_close(urandom);
@@ -113,13 +113,13 @@ static inline void throwaway_ed25519_seed(embed_u8 out[32])
     hex[64] = '\0';
     protocore_console_put(
         PROTOCORE_CONSOLE_OUT,
-        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("[throwaway-key] ed25519 seed=") - 1u),
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("[throwaway-key] ed25519 seed=") - 1u),
                               "[throwaway-key] ed25519 seed="},
                              MMGR_STR,
-                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" (re-pin: PROTOCORE_TEST_KEY_SEED=") - 1u),
+                             {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" (re-pin: PROTOCORE_TEST_KEY_SEED=") - 1u),
                               " (re-pin: PROTOCORE_TEST_KEY_SEED="},
                              MMGR_STR,
-                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(")\n") - 1u), ")\n"},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(")\n") - 1u), ")\n"},
                              MMGR_END},
         (const mmgr_fval[]){MMGR_VSTR((const char *)(hex)), MMGR_VSTR((const char *)(hex))}, 2u);
 }

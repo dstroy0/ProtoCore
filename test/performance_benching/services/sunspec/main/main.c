@@ -19,14 +19,15 @@ void dbench_run(void)
     {
         DBENCH_BANNER("sunspec");
         volatile embed_u32 sink = 0;
-        DBENCH_OP("protocore_sunspec_check_marker", 200000, sink += protocore_sunspec_check_marker(regs, sizeof(regs)));
+        DBENCH_OP("protocore_sunspec_check_marker", 200000,
+                  sink += protocore_sunspec_check_marker(regs, EMBED_SIZEOF(regs)));
         DBENCH_OP("protocore_sunspec_u16", 200000, sink += protocore_sunspec_u16(regs, 3));
         DBENCH_OP("protocore_sunspec_i16", 200000, sink += (embed_u32)protocore_sunspec_i16(regs, 4));
         DBENCH_OP("protocore_sunspec_u32", 200000, sink += protocore_sunspec_u32(regs, 5));
         SunSpecWriter w;
         static embed_u8 out[64];
         DBENCH_OP("protocore_sunspec writer (marker+hdr+2)", 200000, {
-            protocore_sunspec_writer_init(&w, out, sizeof(out));
+            protocore_sunspec_writer_init(&w, out, EMBED_SIZEOF(out));
             protocore_sunspec_write_marker(&w);
             protocore_sunspec_write_model_header(&w, 1, 66);
             protocore_sunspec_write_u16(&w, 0x1234);

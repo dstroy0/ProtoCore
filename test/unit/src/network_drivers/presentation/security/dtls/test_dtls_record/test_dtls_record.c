@@ -31,8 +31,8 @@ static const embed_u8 MSG[24] = "the quick brown fox jump";
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_keys), .val = (embed_u8)(0), .bytes = (sizeof(g_keys)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0xAA), .bytes = (sizeof(g_out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_keys), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_keys)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(g_out)));
     DtlsRecord.keys_derive(dtls_record_work, &g_keys, DTLS_CIPHER_AES_128_GCM_SHA256, 3, SECRET);
 }
 void tearDown(void)
@@ -47,10 +47,11 @@ void tearDown(void)
 // The rest is `uint48 sequence_number; uint16 length; opaque fragment[...];`.
 void test_rfc9147_4_plaintext_record_layout(void)
 {
-    embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0x0102,
-                                                          0x0000AABBCCDDull, MSG, sizeof(MSG), g_out, sizeof(g_out));
+    embed_word dtls_record_n =
+        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0x0102, 0x0000AABBCCDDull, MSG,
+                                   EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out));
     embed_word n = dtls_record_n;
-    TEST_ASSERT_EQUAL_UINT(PROTOCORE_DTLS_PLAINTEXT_HDR_LEN + sizeof(MSG), n);
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_DTLS_PLAINTEXT_HDR_LEN + EMBED_SIZEOF(MSG), n);
 
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DTLS_CT_HANDSHAKE, g_out[0]);
     TEST_ASSERT_EQUAL_HEX8(0xFE, g_out[1]); // {254, 253} = DTLS 1.2
@@ -64,8 +65,8 @@ void test_rfc9147_4_plaintext_record_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0xCC, g_out[9]);
     TEST_ASSERT_EQUAL_HEX8(0xDD, g_out[10]);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_out[11]); // uint16 length
-    TEST_ASSERT_EQUAL_HEX8(sizeof(MSG), g_out[12]);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(MSG, g_out + PROTOCORE_DTLS_PLAINTEXT_HDR_LEN, sizeof(MSG));
+    TEST_ASSERT_EQUAL_HEX8(EMBED_SIZEOF(MSG), g_out[12]);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(MSG, g_out + PROTOCORE_DTLS_PLAINTEXT_HDR_LEN, EMBED_SIZEOF(MSG));
 
     DtlsPlaintext view;
     dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, g_out, n, &view);
@@ -73,8 +74,8 @@ void test_rfc9147_4_plaintext_record_layout(void)
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DTLS_CT_HANDSHAKE, view.content_type);
     TEST_ASSERT_EQUAL_HEX16(0x0102, view.epoch);
     TEST_ASSERT_EQUAL_UINT64(0x0000AABBCCDDull, view.seq);
-    TEST_ASSERT_EQUAL_UINT(sizeof(MSG), view.frag_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(MSG, view.fragment, sizeof(MSG));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(MSG), view.frag_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(MSG, view.fragment, EMBED_SIZEOF(MSG));
 }
 
 // sec 4: a receiver MUST ignore legacy_record_version for all purposes, and the initial ClientHello can carry {254,
@@ -82,7 +83,7 @@ void test_rfc9147_4_plaintext_record_layout(void)
 void test_legacy_record_version_is_ignored(void)
 {
     embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, MSG,
-                                                          sizeof(MSG), g_out, sizeof(g_out));
+                                                          EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out));
     embed_word n = dtls_record_n;
     g_out[1] = 0xFE;
     g_out[2] = 0xFF; // {254, 255}, the compatibility form
@@ -90,7 +91,7 @@ void test_legacy_record_version_is_ignored(void)
     DtlsPlaintext view;
     dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, g_out, n, &view);
     TEST_ASSERT_EQUAL_UINT(n, dtls_record_n);
-    TEST_ASSERT_EQUAL_UINT(sizeof(MSG), view.frag_len);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(MSG), view.frag_len);
 
     g_out[1] = 0x00;
     g_out[2] = 0x00; // nonsense, still ignored
@@ -103,7 +104,7 @@ void test_legacy_record_version_is_ignored(void)
 void test_plaintext_parse_bounds(void)
 {
     embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_ACK, 0, 1, MSG,
-                                                          sizeof(MSG), g_out, sizeof(g_out));
+                                                          EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out));
     embed_word n = dtls_record_n;
     DtlsPlaintext view;
 
@@ -119,10 +120,10 @@ void test_plaintext_parse_bounds(void)
 
     // A destination too small writes nothing.
     dtls_record_n =
-        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_ACK, 0, 1, MSG, sizeof(MSG), g_out, n - 1);
+        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_ACK, 0, 1, MSG, EMBED_SIZEOF(MSG), g_out, n - 1);
     TEST_ASSERT_EQUAL_UINT(0u, dtls_record_n);
     dtls_record_n =
-        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_ACK, 0, 1, MSG, sizeof(MSG), g_out, n);
+        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_ACK, 0, 1, MSG, EMBED_SIZEOF(MSG), g_out, n);
     TEST_ASSERT_EQUAL_UINT(n, dtls_record_n);
 }
 
@@ -132,10 +133,10 @@ void test_plaintext_parse_bounds(void)
 void test_rfc9147_4_unified_header(void)
 {
     embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, 0x1234, PROTOCORE_DTLS_CT_APPLICATION_DATA,
-                                                  MSG, sizeof(MSG), g_out, sizeof(g_out), EMBED_NULL, 0);
+                                                  MSG, EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out), EMBED_NULL, 0);
     embed_word n = dtls_record_n;
     const embed_word hdr_len = 1 + 2 + 2;
-    const embed_word enc_len = sizeof(MSG) + 1 + PROTOCORE_DTLS_TAG_LEN;
+    const embed_word enc_len = EMBED_SIZEOF(MSG) + 1 + PROTOCORE_DTLS_TAG_LEN;
     TEST_ASSERT_EQUAL_UINT(hdr_len + enc_len, n);
 
     TEST_ASSERT_EQUAL_HEX8(0x20, g_out[0] & 0xE0); // fixed bits 001
@@ -149,10 +150,10 @@ void test_rfc9147_4_unified_header(void)
 
     // An epoch whose low two bits are 0 gives E E = 00.
     DtlsRecordKeys e4;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e4), .val = (embed_u8)(0), .bytes = (sizeof(e4)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e4), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(e4)));
     DtlsRecord.keys_derive(dtls_record_work, &e4, DTLS_CIPHER_AES_128_GCM_SHA256, 4, SECRET);
-    dtls_record_n = DtlsRecord.protect(dtls_record_work, &e4, 1, PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG, sizeof(MSG),
-                                       g_out, sizeof(g_out), EMBED_NULL, 0);
+    dtls_record_n = DtlsRecord.protect(dtls_record_work, &e4, 1, PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG,
+                                       EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out), EMBED_NULL, 0);
     TEST_ASSERT_TRUE(dtls_record_n > 0);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_out[0] & 0x03);
 }
@@ -164,7 +165,7 @@ void test_rfc9147_4_2_3_sequence_number_encryption(void)
 {
     const embed_u64 SEQ = 0x1234;
     embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, SEQ, PROTOCORE_DTLS_CT_APPLICATION_DATA,
-                                                  MSG, sizeof(MSG), g_out, sizeof(g_out), EMBED_NULL, 0);
+                                                  MSG, EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out), EMBED_NULL, 0);
     embed_word n = dtls_record_n;
     TEST_ASSERT_TRUE(n > 0);
 
@@ -174,12 +175,12 @@ void test_rfc9147_4_2_3_sequence_number_encryption(void)
     embed_u8 pt[64];
     DtlsCiphertext info;
     embed_bool dtls_record_ok =
-        DtlsRecord.unprotect(dtls_record_work, &g_keys, SEQ, g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+        DtlsRecord.unprotect(dtls_record_work, &g_keys, SEQ, g_out, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
     TEST_ASSERT_TRUE(dtls_record_ok);
     TEST_ASSERT_EQUAL_UINT64(SEQ, info.seq);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DTLS_CT_APPLICATION_DATA, info.content_type);
-    TEST_ASSERT_EQUAL_UINT(sizeof(MSG), info.pt_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(MSG, pt, sizeof(MSG));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(MSG), info.pt_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(MSG, pt, EMBED_SIZEOF(MSG));
     TEST_ASSERT_EQUAL_HEX16(3, info.epoch);
 
     // The mask depends on the ciphertext. Thus two records with the same sequence number but different
@@ -187,7 +188,7 @@ void test_rfc9147_4_2_3_sequence_number_encryption(void)
     embed_u8 other[512];
     static const embed_u8 MSG2[24] = "THE QUICK BROWN FOX JUMP";
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, SEQ, PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG2,
-                                       sizeof(MSG2), other, sizeof(other), EMBED_NULL, 0);
+                                       EMBED_SIZEOF(MSG2), other, EMBED_SIZEOF(other), EMBED_NULL, 0);
     embed_word m = dtls_record_n;
     TEST_ASSERT_EQUAL_UINT(n, m);
     TEST_ASSERT_FALSE(other[1] == g_out[1] && other[2] == g_out[2]);
@@ -202,16 +203,16 @@ void test_rfc9147_4_2_2_sequence_reconstruction(void)
     embed_u8 pt[64];
     DtlsCiphertext info;
 
-    for (embed_word i = 0; i < sizeof(SEQS) / sizeof(SEQS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(SEQS) / EMBED_SIZEOF(SEQS[0]); i++)
     {
         embed_word dtls_record_n =
-            DtlsRecord.protect(dtls_record_work, &g_keys, SEQS[i], PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG, sizeof(MSG),
-                               g_out, sizeof(g_out), EMBED_NULL, 0);
+            DtlsRecord.protect(dtls_record_work, &g_keys, SEQS[i], PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG,
+                               EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out), EMBED_NULL, 0);
         embed_word n = dtls_record_n;
         TEST_ASSERT_TRUE(n > 0);
         // The receiver expects the next record after the previous one.
-        embed_bool dtls_record_ok =
-            DtlsRecord.unprotect(dtls_record_work, &g_keys, SEQS[i], g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+        embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &g_keys, SEQS[i], g_out, n, pt,
+                                                         EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
         TEST_ASSERT_TRUE(dtls_record_ok);
         TEST_ASSERT_EQUAL_UINT64(SEQS[i], info.seq);
     }
@@ -219,10 +220,10 @@ void test_rfc9147_4_2_2_sequence_reconstruction(void)
     // Reordering inside the 16-bit window still resolves: a record 100 behind the expectation.
     embed_word dtls_record_n =
         DtlsRecord.protect(dtls_record_work, &g_keys, 0x10000 - 100, PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG,
-                           sizeof(MSG), g_out, sizeof(g_out), EMBED_NULL, 0);
+                           EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out), EMBED_NULL, 0);
     embed_word n = dtls_record_n;
     embed_bool dtls_record_ok =
-        DtlsRecord.unprotect(dtls_record_work, &g_keys, 0x10000, g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+        DtlsRecord.unprotect(dtls_record_work, &g_keys, 0x10000, g_out, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
     TEST_ASSERT_TRUE(dtls_record_ok);
     TEST_ASSERT_EQUAL_UINT64(0x10000ull - 100, info.seq);
 }
@@ -234,18 +235,18 @@ void test_a_wrong_sequence_number_fails_deprotection(void)
     embed_u8 pt[64];
     DtlsCiphertext info;
     embed_word dtls_record_n =
-        DtlsRecord.protect(dtls_record_work, &g_keys, 0x10000, PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG, sizeof(MSG),
-                           g_out, sizeof(g_out), EMBED_NULL, 0);
+        DtlsRecord.protect(dtls_record_work, &g_keys, 0x10000, PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG,
+                           EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out), EMBED_NULL, 0);
     embed_word n = dtls_record_n;
     TEST_ASSERT_TRUE(n > 0);
 
     // An expectation a whole 16-bit window away resolves to a different full number and fails.
     embed_bool dtls_record_ok =
-        DtlsRecord.unprotect(dtls_record_work, &g_keys, 0x30000, g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+        DtlsRecord.unprotect(dtls_record_work, &g_keys, 0x30000, g_out, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
     TEST_ASSERT_FALSE(dtls_record_ok);
     // The right expectation still opens it.
     dtls_record_ok =
-        DtlsRecord.unprotect(dtls_record_work, &g_keys, 0x10000, g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+        DtlsRecord.unprotect(dtls_record_work, &g_keys, 0x10000, g_out, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
     TEST_ASSERT_TRUE(dtls_record_ok);
 }
 
@@ -256,28 +257,30 @@ void test_epoch_bits_select_the_keys(void)
     embed_u8 pt[64];
     DtlsCiphertext info;
     embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, 7, PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG,
-                                                  sizeof(MSG), g_out, sizeof(g_out), EMBED_NULL, 0);
+                                                  EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out), EMBED_NULL, 0);
     embed_word n = dtls_record_n;
 
     DtlsRecordKeys other;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&other), .val = (embed_u8)(0), .bytes = (sizeof(other)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&other), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(other)));
     DtlsRecord.keys_derive(dtls_record_work, &other, DTLS_CIPHER_AES_128_GCM_SHA256, 2, SECRET); // low bits 10, not 11
     embed_bool dtls_record_ok =
-        DtlsRecord.unprotect(dtls_record_work, &other, 7, g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+        DtlsRecord.unprotect(dtls_record_work, &other, 7, g_out, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
     TEST_ASSERT_FALSE(dtls_record_ok);
 
     // Epoch 7 shares the low two bits with epoch 3. Thus the header accepts it, and then the AEAD rejects it, because
     // the keys came from the secret of a different epoch.
     DtlsRecordKeys e7;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e7), .val = (embed_u8)(0), .bytes = (sizeof(e7)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e7), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(e7)));
     static const embed_u8 OTHER_SECRET[32] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb,
                                               0xcc, 0xdd, 0xee, 0xff, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
                                               0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x00};
     DtlsRecord.keys_derive(dtls_record_work, &e7, DTLS_CIPHER_AES_128_GCM_SHA256, 7, OTHER_SECRET);
-    dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &e7, 7, g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+    dtls_record_ok =
+        DtlsRecord.unprotect(dtls_record_work, &e7, 7, g_out, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
     TEST_ASSERT_FALSE(dtls_record_ok);
 
-    dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &g_keys, 7, g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+    dtls_record_ok =
+        DtlsRecord.unprotect(dtls_record_work, &g_keys, 7, g_out, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
     TEST_ASSERT_TRUE(dtls_record_ok);
 }
 
@@ -290,42 +293,44 @@ void test_rfc9146_connection_id(void)
     embed_u8 pt[64];
     DtlsCiphertext info;
 
-    embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, 5, PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG,
-                                                  sizeof(MSG), g_out, sizeof(g_out), CID, sizeof(CID));
+    embed_word dtls_record_n =
+        DtlsRecord.protect(dtls_record_work, &g_keys, 5, PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG, EMBED_SIZEOF(MSG),
+                           g_out, EMBED_SIZEOF(g_out), CID, EMBED_SIZEOF(CID));
     embed_word n = dtls_record_n;
-    TEST_ASSERT_EQUAL_UINT(1 + sizeof(CID) + 2 + 2 + sizeof(MSG) + 1 + PROTOCORE_DTLS_TAG_LEN, n);
+    TEST_ASSERT_EQUAL_UINT(1 + EMBED_SIZEOF(CID) + 2 + 2 + EMBED_SIZEOF(MSG) + 1 + PROTOCORE_DTLS_TAG_LEN, n);
     TEST_ASSERT_EQUAL_HEX8(0x10, g_out[0] & 0x10); // C set
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(CID, g_out + 1, sizeof(CID));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(CID, g_out + 1, EMBED_SIZEOF(CID));
 
-    embed_bool dtls_record_ok =
-        DtlsRecord.unprotect(dtls_record_work, &g_keys, 5, g_out, n, pt, sizeof(pt), &info, CID, sizeof(CID));
+    embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &g_keys, 5, g_out, n, pt, EMBED_SIZEOF(pt),
+                                                     &info, CID, EMBED_SIZEOF(CID));
     TEST_ASSERT_TRUE(dtls_record_ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(MSG), info.pt_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(MSG, pt, sizeof(MSG));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(MSG), info.pt_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(MSG, pt, EMBED_SIZEOF(MSG));
 
     // Another endpoint's CID is not ours.
-    dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &g_keys, 5, g_out, n, pt, sizeof(pt), &info, WRONG_CID,
-                                          sizeof(WRONG_CID));
+    dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &g_keys, 5, g_out, n, pt, EMBED_SIZEOF(pt), &info,
+                                          WRONG_CID, EMBED_SIZEOF(WRONG_CID));
     TEST_ASSERT_FALSE(dtls_record_ok);
     // A receiver that expects no CID must refuse a record that carries one, and the opposite.
-    dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &g_keys, 5, g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+    dtls_record_ok =
+        DtlsRecord.unprotect(dtls_record_work, &g_keys, 5, g_out, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
     TEST_ASSERT_FALSE(dtls_record_ok);
 
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, 5, PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG,
-                                       sizeof(MSG), g_out, sizeof(g_out), EMBED_NULL, 0);
+                                       EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out), EMBED_NULL, 0);
     embed_word m = dtls_record_n;
-    dtls_record_ok =
-        DtlsRecord.unprotect(dtls_record_work, &g_keys, 5, g_out, m, pt, sizeof(pt), &info, CID, sizeof(CID));
+    dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &g_keys, 5, g_out, m, pt, EMBED_SIZEOF(pt), &info, CID,
+                                          EMBED_SIZEOF(CID));
     TEST_ASSERT_FALSE(dtls_record_ok);
 
     // The code refuses a connection id wider than the header scratch, and does not truncate it.
     embed_u8 big[PROTOCORE_DTLS_CID_MAX + 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x11), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x11), .bytes = (EMBED_SIZEOF(big)));
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, 5, PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG,
-                                       sizeof(MSG), g_out, sizeof(g_out), big, sizeof(big));
+                                       EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out), big, EMBED_SIZEOF(big));
     TEST_ASSERT_EQUAL_UINT(0u, dtls_record_n);
-    dtls_record_ok =
-        DtlsRecord.unprotect(dtls_record_work, &g_keys, 5, g_out, m, pt, sizeof(pt), &info, big, sizeof(big));
+    dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &g_keys, 5, g_out, m, pt, EMBED_SIZEOF(pt), &info, big,
+                                          EMBED_SIZEOF(big));
     TEST_ASSERT_FALSE(dtls_record_ok);
 }
 
@@ -339,28 +344,28 @@ void test_inner_content_type_and_padding(void)
     static const embed_u8 TYPES[] = {PROTOCORE_DTLS_CT_CHANGE_CIPHER_SPEC, PROTOCORE_DTLS_CT_ALERT,
                                      PROTOCORE_DTLS_CT_HANDSHAKE, PROTOCORE_DTLS_CT_APPLICATION_DATA,
                                      PROTOCORE_DTLS_CT_ACK};
-    for (embed_word i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(TYPES) / EMBED_SIZEOF(TYPES[0]); i++)
     {
-        embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, i, TYPES[i], MSG, sizeof(MSG), g_out,
-                                                      sizeof(g_out), EMBED_NULL, 0);
+        embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, i, TYPES[i], MSG, EMBED_SIZEOF(MSG),
+                                                      g_out, EMBED_SIZEOF(g_out), EMBED_NULL, 0);
         embed_word n = dtls_record_n;
         TEST_ASSERT_TRUE(n > 0);
         embed_bool dtls_record_ok =
-            DtlsRecord.unprotect(dtls_record_work, &g_keys, i, g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+            DtlsRecord.unprotect(dtls_record_work, &g_keys, i, g_out, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
         TEST_ASSERT_TRUE(dtls_record_ok);
         TEST_ASSERT_EQUAL_HEX8(TYPES[i], info.content_type);
-        TEST_ASSERT_EQUAL_UINT(sizeof(MSG), info.pt_len);
+        TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(MSG), info.pt_len);
     }
 
     // A seal of "abc" || 0x17 under an outer type of 0x00 gives the same inner plaintext as a peer that pads by one
     // octet. That is content, content type, then a zero.
     static const embed_u8 INNER[4] = {'a', 'b', 'c', PROTOCORE_DTLS_CT_APPLICATION_DATA};
-    embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, 9, 0x00, INNER, sizeof(INNER), g_out,
-                                                  sizeof(g_out), EMBED_NULL, 0);
+    embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, 9, 0x00, INNER, EMBED_SIZEOF(INNER), g_out,
+                                                  EMBED_SIZEOF(g_out), EMBED_NULL, 0);
     embed_word n = dtls_record_n;
     TEST_ASSERT_TRUE(n > 0);
     embed_bool dtls_record_ok =
-        DtlsRecord.unprotect(dtls_record_work, &g_keys, 9, g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+        DtlsRecord.unprotect(dtls_record_work, &g_keys, 9, g_out, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
     TEST_ASSERT_TRUE(dtls_record_ok);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DTLS_CT_APPLICATION_DATA, info.content_type);
     TEST_ASSERT_EQUAL_UINT(3u, info.pt_len);
@@ -369,11 +374,11 @@ void test_inner_content_type_and_padding(void)
     // An inner plaintext that is all zeros names no content type: an invalid record (sec 4.5.2).
     static const embed_u8 ZERO = 0x00;
     dtls_record_n =
-        DtlsRecord.protect(dtls_record_work, &g_keys, 10, 0x00, &ZERO, 1, g_out, sizeof(g_out), EMBED_NULL, 0);
+        DtlsRecord.protect(dtls_record_work, &g_keys, 10, 0x00, &ZERO, 1, g_out, EMBED_SIZEOF(g_out), EMBED_NULL, 0);
     n = dtls_record_n;
     TEST_ASSERT_TRUE(n > 0);
     dtls_record_ok =
-        DtlsRecord.unprotect(dtls_record_work, &g_keys, 10, g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+        DtlsRecord.unprotect(dtls_record_work, &g_keys, 10, g_out, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
     TEST_ASSERT_FALSE(dtls_record_ok);
 }
 
@@ -384,7 +389,7 @@ void test_rfc9147_4_5_2_invalid_records(void)
     embed_u8 pt[64];
     DtlsCiphertext info;
     embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, 11, PROTOCORE_DTLS_CT_APPLICATION_DATA,
-                                                  MSG, sizeof(MSG), g_out, sizeof(g_out), EMBED_NULL, 0);
+                                                  MSG, EMBED_SIZEOF(MSG), g_out, EMBED_SIZEOF(g_out), EMBED_NULL, 0);
     embed_word n = dtls_record_n;
     embed_u8 rec[128];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (g_out), .bytes = (n));
@@ -395,7 +400,7 @@ void test_rfc9147_4_5_2_invalid_records(void)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (g_out), .bytes = (n));
         rec[0] = (embed_u8)((rec[0] & 0x1F) | (embed_u8)(top << 5));
         embed_bool dtls_record_ok =
-            DtlsRecord.unprotect(dtls_record_work, &g_keys, 11, rec, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+            DtlsRecord.unprotect(dtls_record_work, &g_keys, 11, rec, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
         embed_bool ok = dtls_record_ok;
         if (top == 1)
         {
@@ -414,7 +419,7 @@ void test_rfc9147_4_5_2_invalid_records(void)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (g_out), .bytes = (n));
         rec[i] ^= 0x01;
         embed_bool dtls_record_ok =
-            DtlsRecord.unprotect(dtls_record_work, &g_keys, 11, rec, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+            DtlsRecord.unprotect(dtls_record_work, &g_keys, 11, rec, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
         TEST_ASSERT_FALSE_MESSAGE(dtls_record_ok, "a flipped bit must not deprotect");
     }
 
@@ -422,8 +427,8 @@ void test_rfc9147_4_5_2_invalid_records(void)
     // shorter records": every truncation of this record is short of its own declared length.
     for (embed_word take = 0; take < n; take++)
     {
-        embed_bool dtls_record_ok =
-            DtlsRecord.unprotect(dtls_record_work, &g_keys, 11, g_out, take, pt, sizeof(pt), &info, EMBED_NULL, 0);
+        embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &g_keys, 11, g_out, take, pt,
+                                                         EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
         TEST_ASSERT_FALSE(dtls_record_ok);
     }
 
@@ -432,7 +437,7 @@ void test_rfc9147_4_5_2_invalid_records(void)
         DtlsRecord.unprotect(dtls_record_work, &g_keys, 11, g_out, n, pt, 4, &info, EMBED_NULL, 0);
     TEST_ASSERT_FALSE(dtls_record_ok);
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &g_keys, 11, PROTOCORE_DTLS_CT_APPLICATION_DATA, MSG,
-                                       sizeof(MSG), g_out, n - 1, EMBED_NULL, 0);
+                                       EMBED_SIZEOF(MSG), g_out, n - 1, EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_UINT(0u, dtls_record_n);
 }
 
@@ -509,20 +514,20 @@ void test_round_trip_over_lengths(void)
     embed_u8 src[200];
     embed_u8 pt[256];
     DtlsCiphertext info;
-    for (embed_word i = 0; i < sizeof(src); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(src); i++)
     {
         src[i] = (embed_u8)(i * 7 + 1);
     }
 
-    for (embed_word len = 0; len <= sizeof(src); len += 13)
+    for (embed_word len = 0; len <= EMBED_SIZEOF(src); len += 13)
     {
         embed_word dtls_record_n =
             DtlsRecord.protect(dtls_record_work, &g_keys, len, PROTOCORE_DTLS_CT_APPLICATION_DATA, src, len, g_out,
-                               sizeof(g_out), EMBED_NULL, 0);
+                               EMBED_SIZEOF(g_out), EMBED_NULL, 0);
         embed_word n = dtls_record_n;
         TEST_ASSERT_TRUE(n > 0);
         embed_bool dtls_record_ok =
-            DtlsRecord.unprotect(dtls_record_work, &g_keys, len, g_out, n, pt, sizeof(pt), &info, EMBED_NULL, 0);
+            DtlsRecord.unprotect(dtls_record_work, &g_keys, len, g_out, n, pt, EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
         TEST_ASSERT_TRUE(dtls_record_ok);
         TEST_ASSERT_EQUAL_UINT(len, info.pt_len);
         TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DTLS_CT_APPLICATION_DATA, info.content_type);

@@ -14,7 +14,7 @@ void dbench_run(void)
 {
     // A 24-byte 802.11 beacon MAC header (mgmt/beacon, no DS bits) + a little body.
     static embed_u8 frame[40];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (embed_u8)(0), .bytes = (sizeof(frame)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(frame)));
     frame[0] = 0x80; // mgmt, beacon
     for (int i = 4; i < 22; i++)
     {
@@ -30,7 +30,7 @@ void dbench_run(void)
         WifiSnifferV.stats_reset_args.s = &st;
         WifiSniffer.stats_reset(protocore_wifi_sniffer_span());
         WifiSnifferV.parse_args.frame = frame;
-        WifiSnifferV.parse_args.len = sizeof(frame);
+        WifiSnifferV.parse_args.len = EMBED_SIZEOF(frame);
         WifiSnifferV.parse_args.out = &wf;
         DBENCH_OP("WifiSniffer.parse", 200000,
                   (WifiSniffer.parse(protocore_wifi_sniffer_span()), sink += WifiSnifferV.ok));

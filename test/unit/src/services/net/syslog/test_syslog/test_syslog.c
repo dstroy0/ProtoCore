@@ -31,7 +31,7 @@ void test_pri_local0_info()
 {
     char buf[256];
     SyslogV.line.out = buf;
-    SyslogV.line.cap = sizeof(buf);
+    SyslogV.line.cap = EMBED_SIZEOF(buf);
     SyslogV.header.facility = SYSLOG_FAC_LOCAL0;
     SyslogV.record.severity = SYSLOG_INFO;
     SyslogV.header.hostname = "esp32";
@@ -49,7 +49,7 @@ void test_pri_computation_varies()
     char buf[256];
 
     SyslogV.line.out = buf;
-    SyslogV.line.cap = sizeof(buf);
+    SyslogV.line.cap = EMBED_SIZEOF(buf);
     SyslogV.header.facility = SYSLOG_FAC_DAEMON;
     SyslogV.record.severity = SYSLOG_ERR;
     SyslogV.header.hostname = "h";
@@ -59,7 +59,7 @@ void test_pri_computation_varies()
     TEST_ASSERT_EQUAL_STRING("<27>1 - h a - - - m", buf);
 
     SyslogV.line.out = buf;
-    SyslogV.line.cap = sizeof(buf);
+    SyslogV.line.cap = EMBED_SIZEOF(buf);
     SyslogV.header.facility = SYSLOG_FAC_LOCAL7;
     SyslogV.record.severity = SYSLOG_EMERG;
     SyslogV.header.hostname = "h";
@@ -73,7 +73,7 @@ void test_nilvalue_for_empty_fields()
 {
     char buf[256];
     SyslogV.line.out = buf;
-    SyslogV.line.cap = sizeof(buf);
+    SyslogV.line.cap = EMBED_SIZEOF(buf);
     SyslogV.header.facility = SYSLOG_FAC_USER;
     SyslogV.record.severity = SYSLOG_DEBUG;
     SyslogV.header.hostname = EMBED_NULL;
@@ -88,7 +88,7 @@ void test_empty_message_ok()
 {
     char buf[256];
     SyslogV.line.out = buf;
-    SyslogV.line.cap = sizeof(buf);
+    SyslogV.line.cap = EMBED_SIZEOF(buf);
     SyslogV.header.facility = SYSLOG_FAC_LOCAL0;
     SyslogV.record.severity = SYSLOG_NOTICE;
     SyslogV.header.hostname = "h";
@@ -105,7 +105,7 @@ void test_overflow_returns_zero()
 {
     char buf[16];
     SyslogV.line.out = buf;
-    SyslogV.line.cap = sizeof(buf);
+    SyslogV.line.cap = EMBED_SIZEOF(buf);
     SyslogV.header.facility = SYSLOG_FAC_LOCAL0;
     SyslogV.record.severity = SYSLOG_INFO;
     SyslogV.header.hostname = "esp32";
@@ -120,7 +120,7 @@ void test_length_matches_strlen()
 {
     char buf[256];
     SyslogV.line.out = buf;
-    SyslogV.line.cap = sizeof(buf);
+    SyslogV.line.cap = EMBED_SIZEOF(buf);
     SyslogV.header.facility = SYSLOG_FAC_LOCAL0;
     SyslogV.record.severity = SYSLOG_INFO;
     SyslogV.header.hostname = "host";
@@ -171,7 +171,7 @@ void test_format_null_and_pri_clamp()
     char buf[64];
 
     SyslogV.line.out = EMBED_NULL;
-    SyslogV.line.cap = sizeof(buf);
+    SyslogV.line.cap = EMBED_SIZEOF(buf);
     SyslogV.header.facility = (SyslogFacility)0;
     SyslogV.record.severity = (SyslogSeverity)0;
     SyslogV.header.hostname = "h";
@@ -190,7 +190,7 @@ void test_format_null_and_pri_clamp()
     TEST_ASSERT_EQUAL_UINT(0, SyslogV.n);
 
     SyslogV.line.out = buf;
-    SyslogV.line.cap = sizeof(buf);
+    SyslogV.line.cap = EMBED_SIZEOF(buf);
     SyslogV.header.facility = (SyslogFacility)25;
     SyslogV.record.severity = (SyslogSeverity)0;
     SyslogV.header.hostname = "h";
@@ -204,8 +204,8 @@ void test_init_truncates_long_fields()
 {
     protocore_net_host_udp_reset();
     char longname[PROTOCORE_SYSLOG_FIELD_MAX + 16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (embed_u8)('H'), .bytes = (sizeof(longname) - 1));
-    longname[sizeof(longname) - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (embed_u8)('H'), .bytes = (EMBED_SIZEOF(longname) - 1));
+    longname[EMBED_SIZEOF(longname) - 1] = '\0';
     SyslogV.collector.addr = "10.0.0.1";
     SyslogV.collector.port = 514;
     SyslogV.header.hostname = longname;
@@ -269,7 +269,7 @@ void test_format_hostname_empty_appname_null()
 {
     char buf[64];
     SyslogV.line.out = buf;
-    SyslogV.line.cap = sizeof(buf);
+    SyslogV.line.cap = EMBED_SIZEOF(buf);
     SyslogV.header.facility = SYSLOG_FAC_USER;
     SyslogV.record.severity = SYSLOG_WARNING;
     SyslogV.header.hostname = "";
@@ -286,7 +286,7 @@ void test_format_append_boundaries()
 {
     char buf[32];
     static const embed_word fail_caps[] = {1, 2, 7, 8, 9, 10, 17, 18};
-    for (embed_word i = 0; i < sizeof(fail_caps) / sizeof(fail_caps[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(fail_caps) / EMBED_SIZEOF(fail_caps[0]); i++)
     {
         SyslogV.line.out = buf;
         SyslogV.line.cap = fail_caps[i];
@@ -317,8 +317,8 @@ void test_log_overflow_when_ready()
 {
     protocore_net_host_udp_reset();
     char longname[PROTOCORE_SYSLOG_FIELD_MAX + 16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (embed_u8)('H'), .bytes = (sizeof(longname) - 1));
-    longname[sizeof(longname) - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (embed_u8)('H'), .bytes = (EMBED_SIZEOF(longname) - 1));
+    longname[EMBED_SIZEOF(longname) - 1] = '\0';
     SyslogV.collector.addr = "10.0.0.1";
     SyslogV.collector.port = 514;
     SyslogV.header.hostname = longname;
@@ -326,8 +326,8 @@ void test_log_overflow_when_ready()
     SyslogV.header.facility = SYSLOG_FAC_LOCAL0;
     Syslog.init(protocore_syslog_span());
     char longmsg[240];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longmsg), .val = (embed_u8)('M'), .bytes = (sizeof(longmsg) - 1));
-    longmsg[sizeof(longmsg) - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longmsg), .val = (embed_u8)('M'), .bytes = (EMBED_SIZEOF(longmsg) - 1));
+    longmsg[EMBED_SIZEOF(longmsg) - 1] = '\0';
 
     SyslogV.record.severity = SYSLOG_INFO;
     SyslogV.record.msg = longmsg;

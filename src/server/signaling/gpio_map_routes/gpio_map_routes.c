@@ -39,7 +39,7 @@ static void gpio_get_handler(embed_u8 slot_id, HttpReq *req)
     char buf[PROTOCORE_GPIO_JSON_BUF];
     GpioMapV.args.pins = s_gpior.pins;
     GpioMapV.out_args.out = buf;
-    GpioMapV.out_args.cap = sizeof(buf);
+    GpioMapV.out_args.cap = EMBED_SIZEOF(buf);
     GpioMap.json(gpio_map_work);
     // No instance test: a handler only runs because this service registered the route, and the
     // response goes out through the server's own entry point and not a pointer to it.
@@ -78,7 +78,7 @@ static void gpio_post_handler(embed_u8 slot_id, HttpReq *req)
     char buf[PROTOCORE_GPIO_JSON_BUF];
     GpioMapV.args.pins = s_gpior.pins;
     GpioMapV.out_args.out = buf;
-    GpioMapV.out_args.cap = sizeof(buf);
+    GpioMapV.out_args.cap = EMBED_SIZEOF(buf);
     GpioMap.json(gpio_map_work);
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, buf);
 }

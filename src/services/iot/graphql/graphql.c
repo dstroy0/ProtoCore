@@ -117,7 +117,7 @@ struct GraphQLStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define GRAPHQL_OFF_CTX 0u
-EMBED_STATIC_ASSERT(GRAPHQL_OFF_CTX + sizeof(struct GraphQLStorage) <= PROTOCORE_GRAPHQL_BORROW,
+EMBED_STATIC_ASSERT(GRAPHQL_OFF_CTX + EMBED_SIZEOF(struct GraphQLStorage) <= PROTOCORE_GRAPHQL_BORROW,
                     "PROTOCORE_GRAPHQL_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -163,7 +163,7 @@ static void skip_ignored(GqlLexer *lx)
     for (;;)
     {
         lx->p += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = lx->p, .cap = lexer_left(lx), .other = kIgnored,
-                            .other_cap = sizeof(kIgnored));
+                            .other_cap = EMBED_SIZEOF(kIgnored));
         if (lx->p >= lx->e || *lx->p != '#')
         {
             return;
@@ -241,7 +241,7 @@ static embed_bool parse_name(embed_u8 *work, GqlLexer *lx, char *out, embed_word
         limit = cap;
     }
     const embed_word run = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = lx->p, .cap = lexer_left(lx),
-                                      .other = kNameContinue, .other_cap = sizeof(kNameContinue));
+                                      .other = kNameContinue, .other_cap = EMBED_SIZEOF(kNameContinue));
     if (run >= limit)
     {
         GRAPHQL_CTX(work)->doc.err = PROTOCORE_GQL_ERR_LIMIT;
@@ -257,7 +257,7 @@ static embed_bool parse_name(embed_u8 *work, GqlLexer *lx, char *out, embed_word
 static embed_word digit_run(const GqlLexer *lx)
 {
     return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = lx->p, .cap = lexer_left(lx), .other = kDigits,
-                      .other_cap = sizeof(kDigits));
+                      .other_cap = EMBED_SIZEOF(kDigits));
 }
 
 // The octets that end a run of plain StringCharacters (sec 2.9.4): the quotation mark, the backslash, and each C0
@@ -455,7 +455,7 @@ static embed_bool parse_value(embed_u8 *work, GqlLexer *lx, protocore_gql_value 
         for (;;)
         {
             const embed_word plain = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = lx->p, .cap = lexer_left(lx),
-                                                .other = kStringStop, .other_cap = sizeof(kStringStop));
+                                                .other = kStringStop, .other_cap = EMBED_SIZEOF(kStringStop));
             if ((embed_word)n + plain + 1u > (embed_word)room)
             {
                 return string_refuse(work, PROTOCORE_GQL_ERR_LIMIT);
@@ -591,21 +591,21 @@ static embed_bool parse_value(embed_u8 *work, GqlLexer *lx, protocore_gql_value 
     char *const kw = GRAPHQL_CTX(work)->doc.word;
     if (parse_name(work, lx, kw, kKeywordCap))
     {
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = kw, .other = "true", .cap = sizeof("true"),
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = kw, .other = "true", .cap = EMBED_SIZEOF("true"),
                        .ci = EMBED_FALSE))
         {
             v->type = PROTOCORE_GQL_BOOL;
             v->b = EMBED_TRUE;
             return EMBED_TRUE;
         }
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = kw, .other = "false", .cap = sizeof("false"),
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = kw, .other = "false", .cap = EMBED_SIZEOF("false"),
                        .ci = EMBED_FALSE))
         {
             v->type = PROTOCORE_GQL_BOOL;
             v->b = EMBED_FALSE;
             return EMBED_TRUE;
         }
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = kw, .other = "null", .cap = sizeof("null"),
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = kw, .other = "null", .cap = EMBED_SIZEOF("null"),
                        .ci = EMBED_FALSE))
         {
             v->type = PROTOCORE_GQL_NULL;
@@ -627,7 +627,7 @@ static int parse_field(embed_u8 *work, GqlLexer *lx, int depth)
     {
         return -1;
     }
-    if (!parse_name(work, lx, doc->fields[idx].name, sizeof(doc->fields[idx].name)))
+    if (!parse_name(work, lx, doc->fields[idx].name, EMBED_SIZEOF(doc->fields[idx].name)))
     {
         flag_request_error(work);
         return -1;
@@ -646,7 +646,7 @@ static int parse_field(embed_u8 *work, GqlLexer *lx, int depth)
                 return -1;
             }
             GqlArgument *a = &doc->args[doc->n_args];
-            if (!parse_name(work, lx, a->name, sizeof(a->name)))
+            if (!parse_name(work, lx, a->name, EMBED_SIZEOF(a->name)))
             {
                 flag_request_error(work);
                 return -1;
@@ -736,15 +736,15 @@ static embed_bool parse_document(embed_u8 *work, GqlLexer *lx)
     char c = peek(lx);
     if (c != '{')
     {
-        if (!parse_name(work, lx, doc->word, sizeof(doc->word)) ||
-            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = doc->word, .other = "query", .cap = sizeof("query"),
+        if (!parse_name(work, lx, doc->word, EMBED_SIZEOF(doc->word)) ||
+            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = doc->word, .other = "query", .cap = EMBED_SIZEOF("query"),
                         .ci = EMBED_FALSE))
         {
             doc->err = PROTOCORE_GQL_ERR_PARSE; // only the query OperationType
             return EMBED_FALSE;
         }
         // The operation Name is optional (sec 2.3).
-        if ((peek(lx) != '{') && !parse_name(work, lx, doc->word, sizeof(doc->word)))
+        if ((peek(lx) != '{') && !parse_name(work, lx, doc->word, EMBED_SIZEOF(doc->word)))
         {
             flag_request_error(work);
             return EMBED_FALSE;
@@ -828,7 +828,7 @@ static void w_json_str(GqlWriter *w, const char *s)
     while (at < len)
     {
         const embed_word plain = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s + at, .cap = len - at,
-                                            .other = kJsonStop, .other_cap = sizeof(kJsonStop));
+                                            .other = kJsonStop, .other_cap = EMBED_SIZEOF(kJsonStop));
         w_raw(w, s + at, plain);
         at += plain;
         if (at < len)
@@ -908,7 +908,7 @@ static void execute_field(embed_u8 *work, GqlWriter *w, int idx, int path_len)
         }
         ex->path[plen++] = '.';
     }
-    int nl = (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = field->name, .cap = sizeof(field->name));
+    int nl = (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = field->name, .cap = EMBED_SIZEOF(field->name));
     if (plen + nl >= PROTOCORE_GQL_PATH_MAX)
     {
         w->ovf = EMBED_TRUE;
@@ -992,7 +992,7 @@ static const GqlArgument *arg_lookup(embed_u8 *work)
     {
         const GqlArgument *a = &GRAPHQL_CTX(work)->doc.args[view->idx[k]];
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = a->name, .other = GraphQLV.argument.name,
-                       .cap = sizeof(a->name), .ci = EMBED_FALSE))
+                       .cap = EMBED_SIZEOF(a->name), .ci = EMBED_FALSE))
         {
             return a;
         }
@@ -1105,7 +1105,7 @@ void protocore_graph_ql_execute(embed_u8 *work)
         {
             msg = "query exceeds a configured limit";
         }
-        GqlWriter w = {out, cap, 0, EMBED_FALSE, ex->scalar_text, sizeof(ex->scalar_text)};
+        GqlWriter w = {out, cap, 0, EMBED_FALSE, ex->scalar_text, EMBED_SIZEOF(ex->scalar_text)};
         w_str(&w, "{\"errors\":[{\"message\":");
         w_json_str(&w, msg);
         w_str(&w, "}]}");
@@ -1119,7 +1119,7 @@ void protocore_graph_ql_execute(embed_u8 *work)
         return;
     }
 
-    GqlWriter w = {out, cap, 0, EMBED_FALSE, ex->scalar_text, sizeof(ex->scalar_text)};
+    GqlWriter w = {out, cap, 0, EMBED_FALSE, ex->scalar_text, EMBED_SIZEOF(ex->scalar_text)};
     w_str(&w, "{\"data\":");
     execute_selection_set(work, &w, doc->root, 0);
     w_str(&w, "}");

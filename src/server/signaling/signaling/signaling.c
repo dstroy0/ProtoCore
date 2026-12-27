@@ -26,7 +26,7 @@ struct SignalingStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SIGNALING_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SIGNALING_OFF_CTX + sizeof(struct SignalingStorage) <= PROTOCORE_SIGNALING_BORROW,
+EMBED_STATIC_ASSERT(SIGNALING_OFF_CTX + EMBED_SIZEOF(struct SignalingStorage) <= PROTOCORE_SIGNALING_BORROW,
                     "PROTOCORE_SIGNALING_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 

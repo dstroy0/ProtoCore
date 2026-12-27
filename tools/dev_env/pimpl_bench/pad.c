@@ -43,9 +43,9 @@ struct Padded
     embed_u8 _pad[64 - 40]; // the fields above total 40, not 48 - counted by hand, then measured
 };
 
-_Static_assert(sizeof(struct Nat) == 32, "Nat is expected to land on 32 naturally");
-_Static_assert(sizeof(struct Odd) == 40, "Odd is expected to land on 40");
-_Static_assert(sizeof(struct Padded) == 64, "Padded is expected to land on 64");
+_Static_assert(EMBED_SIZEOF(struct Nat) == 32, "Nat is expected to land on 32 naturally");
+_Static_assert(EMBED_SIZEOF(struct Odd) == 40, "Odd is expected to land on 40");
+_Static_assert(EMBED_SIZEOF(struct Padded) == 64, "Padded is expected to land on 64");
 
 static struct Nat s_nat[SLOTS];
 static struct Odd s_odd[SLOTS];

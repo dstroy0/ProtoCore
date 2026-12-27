@@ -129,7 +129,7 @@ void protocore_enip_build_register_session(const embed_u8 *work)
     const embed_u8 *sender_context = EnipV.build_register_session_args.sender_context;
 
     EipHeader h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &h, .val = 0, .bytes = sizeof(h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &h, .val = 0, .bytes = EMBED_SIZEOF(h));
     h.command = EIP_CMD_REGISTER_SESSION;
     if (sender_context)
     {
@@ -142,7 +142,7 @@ void protocore_enip_build_register_session(const embed_u8 *work)
     EnipV.build_args.cap = cap;
     EnipV.build_args.h = &h;
     EnipV.build_args.data = data;
-    EnipV.build_args.data_len = sizeof(data);
+    EnipV.build_args.data_len = EMBED_SIZEOF(data);
     protocore_enip_build(work);
     EnipV.build_args.data = EMBED_NULL;
     EnipV.build_args.h = EMBED_NULL;
@@ -156,7 +156,7 @@ void protocore_enip_build_unregister_session(const embed_u8 *work)
     const embed_u8 *sender_context = EnipV.build_unregister_session_args.sender_context;
 
     EipHeader h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &h, .val = 0, .bytes = sizeof(h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &h, .val = 0, .bytes = EMBED_SIZEOF(h));
     h.command = EIP_CMD_UNREGISTER_SESSION;
     h.session_handle = session_handle; // the session to close
     if (sender_context)
@@ -199,7 +199,7 @@ void protocore_enip_build_send_rr_data(const embed_u8 *work)
     // Write the header (length = the command-data length) then the command data straight into
     // buf - no temp buffer. Thus a large CIP payload never lands on the stack.
     EipHeader h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &h, .val = 0, .bytes = sizeof(h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &h, .val = 0, .bytes = EMBED_SIZEOF(h));
     h.command = EIP_CMD_SEND_RR_DATA;
     h.session_handle = session_handle;
     if (sender_context)
@@ -239,7 +239,7 @@ void protocore_enip_build_list_identity(const embed_u8 *work)
     const embed_u8 *sender_context = EnipV.build_list_identity_args.sender_context;
 
     EipHeader h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &h, .val = 0, .bytes = sizeof(h));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &h, .val = 0, .bytes = EMBED_SIZEOF(h));
     h.command = EIP_CMD_LIST_IDENTITY;
     if (sender_context)
     {

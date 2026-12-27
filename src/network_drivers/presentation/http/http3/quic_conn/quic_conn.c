@@ -366,7 +366,7 @@ typedef struct
 #define QUIC_OFF_CTX 0u
 #define QUIC_OFF_TX 0u
 #define QUIC_OFF_CRYPTO (QUIC_OFF_TX + (embed_word)PROTOCORE_QUIC_MAX_STREAMS * PROTOCORE_QUIC_STREAM_TX)
-EMBED_STATIC_ASSERT(sizeof(QuicConnCtx) <= PROTOCORE_QUIC_CONN_CTX_BORROW,
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(QuicConnCtx) <= PROTOCORE_QUIC_CONN_CTX_BORROW,
                     "PROTOCORE_QUIC_CONN_CTX_BORROW is short of the connection context - raise it in "
                     "protocore_config.h");
 EMBED_STATIC_ASSERT(QUIC_OFF_CRYPTO + 3u * (embed_word)PROTOCORE_QUIC_CRYPTO_RX <= PROTOCORE_QUIC_CONN_BORROW,
@@ -377,7 +377,7 @@ EMBED_STATIC_ASSERT(QUIC_OFF_CRYPTO + 3u * (embed_word)PROTOCORE_QUIC_CRYPTO_RX 
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(QUIC_OFF_CTX % _Alignof(QuicConnCtx) == 0,
+EMBED_STATIC_ASSERT(QUIC_OFF_CTX % EMBED_ALIGNOF(QuicConnCtx) == 0,
                     "QUIC_OFF_CTX is not a multiple of alignof(QuicConnCtx) - QUIC_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -491,7 +491,7 @@ static QuicStream *stream_get(QuicConnCtx *qc, embed_u64 id, embed_bool create)
     }
     // The bytes belong to the connection, and last longer than the stream that last used them.
     embed_u8 *tx = free_slot->tx;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = free_slot, .val = 0, .bytes = sizeof(*free_slot));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = free_slot, .val = 0, .bytes = EMBED_SIZEOF(*free_slot));
     free_slot->tx = tx;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = tx, .val = 0, .bytes = PROTOCORE_QUIC_STREAM_TX);
     free_slot->id = id;
@@ -657,7 +657,7 @@ static void quic_conn_open(const embed_u8 *work, QuicConnCtx *qc, const QuicTlsC
                            const embed_u8 *our_scid, embed_u8 our_scid_len, const QuicConnCallbacks *cb)
 {
     embed_u8 *b = qc->b; // the plaintext span is the connection's, bound before this call
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = qc, .val = 0, .bytes = sizeof(*qc));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = qc, .val = 0, .bytes = EMBED_SIZEOF(*qc));
     qc->b = b;
     (void)quic_conn_slot_storage(qc); // the entry refused a connection with no bytes
     // The span carries the previous connection's stream and handshake bytes.
@@ -1143,7 +1143,7 @@ static embed_word recv_packet(QuicConnCtx *qc, const embed_u8 *dg, embed_word le
     // sequentially on one task. Thus the scratch is a shared static (not reentrant).
     static embed_u8 work[PROTOCORE_QUIC_MAX_DATAGRAM];
     static embed_u8 plain[PROTOCORE_QUIC_MAX_DATAGRAM];
-    if (pkt_len > sizeof(work))
+    if (pkt_len > EMBED_SIZEOF(work))
     {
         return 0;
     }

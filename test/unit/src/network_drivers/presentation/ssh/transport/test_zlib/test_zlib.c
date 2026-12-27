@@ -67,7 +67,7 @@ static void test_rfc1950_header_is_emitted_once_at_stream_start(void)
 {
     const embed_u8 msg[] = "the quick brown fox";
     embed_u8 out[512];
-    const embed_word n = compress_one(msg, sizeof(msg) - 1, out, sizeof(out));
+    const embed_word n = compress_one(msg, EMBED_SIZEOF(msg) - 1, out, EMBED_SIZEOF(out));
     TEST_ASSERT_GREATER_THAN_size_t(2u, n);
 
     // "CM ... identifies the compression method used in the file. CM = 8 denotes the "deflate"
@@ -92,8 +92,8 @@ static void test_rfc1950_header_is_not_repeated_per_packet(void)
 {
     const embed_u8 msg[] = "abcabcabcabc";
     embed_u8 first[512], second[512];
-    (void)compress_one(msg, sizeof(msg) - 1, first, sizeof(first));
-    const embed_word n2 = compress_one(msg, sizeof(msg) - 1, second, sizeof(second));
+    (void)compress_one(msg, EMBED_SIZEOF(msg) - 1, first, EMBED_SIZEOF(first));
+    const embed_word n2 = compress_one(msg, EMBED_SIZEOF(msg) - 1, second, EMBED_SIZEOF(second));
 
     // A repeated header would put CM = 8 at the front of the second packet with a multiple-of-31
     // check word; the second packet instead opens mid-stream.
@@ -107,11 +107,11 @@ static void test_rfc1950_header_is_not_repeated_per_packet(void)
 static void test_sec6_2_history_carries_across_packets(void)
 {
     static const embed_u8 msg[] = "a string long enough to be worth a back reference, twice over now";
-    const embed_word len = sizeof(msg) - 1;
+    const embed_word len = EMBED_SIZEOF(msg) - 1;
 
     embed_u8 c1[1024], c2[1024];
-    const embed_word n1 = compress_one(msg, len, c1, sizeof(c1));
-    const embed_word n2 = compress_one(msg, len, c2, sizeof(c2));
+    const embed_word n1 = compress_one(msg, len, c1, EMBED_SIZEOF(c1));
+    const embed_word n2 = compress_one(msg, len, c2, EMBED_SIZEOF(c2));
 
     // The compressor matches the second copy against the first out of the window. Thus it costs less.
     TEST_ASSERT_LESS_THAN_size_t(n1, n2);
@@ -121,29 +121,29 @@ static void test_sec6_2_history_carries_across_packets(void)
 static void test_repetitive_payload_round_trips_and_shrinks(void)
 {
     embed_u8 src[1024];
-    for (embed_word k = 0; k < sizeof(src); k++)
+    for (embed_word k = 0; k < EMBED_SIZEOF(src); k++)
     {
         src[k] = (embed_u8)('A' + (k % 4u));
     }
     embed_u8 comp[4096], back[4096];
-    const embed_word cn = compress_one(src, sizeof(src), comp, sizeof(comp));
-    const embed_word bn = expand_one(comp, cn, back, sizeof(back));
-    TEST_ASSERT_EQUAL_size_t(sizeof(src), bn);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(src, back, sizeof(src));
-    TEST_ASSERT_LESS_THAN_size_t(sizeof(src), cn);
+    const embed_word cn = compress_one(src, EMBED_SIZEOF(src), comp, EMBED_SIZEOF(comp));
+    const embed_word bn = expand_one(comp, cn, back, EMBED_SIZEOF(back));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(src), bn);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(src, back, EMBED_SIZEOF(src));
+    TEST_ASSERT_LESS_THAN_size_t(EMBED_SIZEOF(src), cn);
 }
 
 // ssh_deflate_bound is what a caller sizes its destination by. Thus it has to cover the worst case.
 static void test_deflate_bound_covers_incompressible_input(void)
 {
     embed_u8 src[512];
-    for (embed_word k = 0; k < sizeof(src); k++)
+    for (embed_word k = 0; k < EMBED_SIZEOF(src); k++)
     {
         src[k] = (embed_u8)((k * 61u + 7u) & 0xFFu);
     }
     embed_u8 comp[4096];
-    const embed_word cn = compress_one(src, sizeof(src), comp, sizeof(comp));
-    TEST_ASSERT_LESS_OR_EQUAL_size_t(ssh_deflate_bound(sizeof(src)), cn);
+    const embed_word cn = compress_one(src, EMBED_SIZEOF(src), comp, EMBED_SIZEOF(comp));
+    TEST_ASSERT_LESS_OR_EQUAL_size_t(ssh_deflate_bound(EMBED_SIZEOF(src)), cn);
 }
 
 // The compressor refuses a destination that is too small, and does not write half of it.
@@ -152,7 +152,7 @@ static void test_undersized_destination_is_refused(void)
     const embed_u8 msg[] = "something that will not fit in four bytes";
     embed_u8 comp[4];
     embed_word out = 0;
-    int zlib_n = Zlib.packet(zlib_work, &s_def, msg, sizeof(msg) - 1, comp, sizeof(comp), &out);
+    int zlib_n = Zlib.packet(zlib_work, &s_def, msg, EMBED_SIZEOF(msg) - 1, comp, EMBED_SIZEOF(comp), &out);
     TEST_ASSERT_NOT_EQUAL(0, zlib_n);
 }
 

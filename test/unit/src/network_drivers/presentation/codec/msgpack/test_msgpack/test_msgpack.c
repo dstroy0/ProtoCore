@@ -29,15 +29,15 @@ static embed_u8 g_buf[128];
 #define ENC(call, want)                                                                                                \
     do                                                                                                                 \
     {                                                                                                                  \
-        mmgr_span w_ = EMBED_CALL(spat.from, SpatiumCfg, .buf = g_buf, .cap = sizeof(g_buf));                          \
+        mmgr_span w_ = EMBED_CALL(spat.from, SpatiumCfg, .buf = g_buf, .cap = EMBED_SIZEOF(g_buf));                    \
         call;                                                                                                          \
         TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = w_));                                                 \
-        TEST_ASSERT_EQUAL_UINT(sizeof(want) - 1, w_.pos);                                                              \
-        TEST_ASSERT_EQUAL_MEMORY(want, g_buf, sizeof(want) - 1);                                                       \
+        TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(want) - 1, w_.pos);                                                        \
+        TEST_ASSERT_EQUAL_MEMORY(want, g_buf, EMBED_SIZEOF(want) - 1);                                                 \
     } while (0)
 
 // Bind a reader over a literal byte string, whose length is its size minus the C terminator.
-#define RD(lit) EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = (const embed_u8 *)(lit), .cap = sizeof(lit) - 1)
+#define RD(lit) EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = (const embed_u8 *)(lit), .cap = EMBED_SIZEOF(lit) - 1)
 
 // The overview table of the spec, family by family, at each range boundary that it states.
 //
@@ -146,7 +146,7 @@ void test_peek_maps_first_byte_to_type(void)
         {0xde, PROTOCORE_CODEC_MAP},   {0xdf, PROTOCORE_CODEC_MAP},   {0xe0, PROTOCORE_CODEC_INT},
         {0xff, PROTOCORE_CODEC_INT},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         embed_u8 one = CASES[i].b;
         mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = &one, .cap = 1);
@@ -160,7 +160,7 @@ void test_peek_maps_first_byte_to_type(void)
 void test_never_used_and_ext_are_invalid(void)
 {
     static const embed_u8 BAD[] = {0xc1, 0xc7, 0xc8, 0xc9, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8};
-    for (embed_word i = 0; i < sizeof(BAD); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD); i++)
     {
         embed_u8 one = BAD[i];
         mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = &one, .cap = 1);
@@ -222,7 +222,7 @@ void test_decode_int_widths(void)
 void test_decode_str_and_bin_alias_the_input(void)
 {
     static const embed_u8 IN[] = {0xa3, 'a', 'b', 'c', 0xc4, 0x02, 0xde, 0xad};
-    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = IN, .cap = sizeof(IN));
+    mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = IN, .cap = EMBED_SIZEOF(IN));
     const char *s = EMBED_NULL;
     embed_word n = 0;
     TEST_ASSERT_TRUE(MsgPack.get_str(&r, &s, &n));
@@ -234,7 +234,7 @@ void test_decode_str_and_bin_alias_the_input(void)
     TEST_ASSERT_TRUE(MsgPack.get_bytes(&r, &b, &n));
     TEST_ASSERT_EQUAL_UINT(2u, n);
     TEST_ASSERT_EQUAL_PTR(&IN[6], b);
-    TEST_ASSERT_EQUAL_UINT(sizeof(IN), r.pos);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(IN), r.pos);
 }
 
 // str and bin are separate families. The decoder does not read a str header as bin, or a bin header as str.
@@ -280,7 +280,7 @@ void test_decode_nil_bool_float(void)
 // reads back item for item.
 void test_map_round_trip(void)
 {
-    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = g_buf, .cap = sizeof(g_buf));
+    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = g_buf, .cap = EMBED_SIZEOF(g_buf));
     MsgPack.put_map(&w, 2);
     MsgPack.put_str(&w, "id");
     MsgPack.put_uint(&w, 4294967295ULL);
@@ -313,7 +313,7 @@ void test_map_round_trip(void)
 // An array header of 16 or more takes the array 16 form, and its count survives the round trip.
 void test_array_16_round_trip(void)
 {
-    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = g_buf, .cap = sizeof(g_buf));
+    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = g_buf, .cap = EMBED_SIZEOF(g_buf));
     MsgPack.put_array(&w, 16);
     for (embed_u64 i = 0; i < 16; i++)
     {
@@ -381,7 +381,7 @@ void test_error_is_sticky(void)
 void test_overflow_reports_the_size_needed(void)
 {
     embed_u8 small[4];
-    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = small, .cap = sizeof(small));
+    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = small, .cap = EMBED_SIZEOF(small));
     MsgPack.put_str_n(&w, "abcdefghij", 10); // 1 header byte + 10 data bytes
     TEST_ASSERT_FALSE(EMBED_CALL(spat.ok, SpatiumCfg, .span = w));
     TEST_ASSERT_TRUE(EMBED_CALL(spat.has_storage, SpatiumCfg, .span = w));
@@ -407,14 +407,14 @@ static embed_u8 g_big_src[65536u];
 
 static mmgr_span big_span(void)
 {
-    return EMBED_CALL(spat.from, SpatiumCfg, .buf = g_big, .cap = sizeof(g_big));
+    return EMBED_CALL(spat.from, SpatiumCfg, .buf = g_big, .cap = EMBED_SIZEOF(g_big));
 }
 
 // str 16 and bin 16 carry a 16 bit length, and str 32 and bin 32 a 32 bit length, big-endian. Each reads back to a view
 // of the same octets.
 void test_spec_str_and_bin_16_and_32(void)
 {
-    for (embed_word i = 0; i < sizeof(g_big_src); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(g_big_src); i++)
     {
         g_big_src[i] = (embed_u8)(i * 7u);
     }

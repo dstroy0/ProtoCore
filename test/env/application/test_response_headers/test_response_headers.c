@@ -73,8 +73,8 @@ static void h_oversized(embed_u8 slot, HttpReq *req)
 {
     (void)req;
     static char big[EXTRA_HDR_BUF_SIZE + 64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('A'), .bytes = (sizeof(big) - 1));
-    big[sizeof(big) - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('A'), .bytes = (EMBED_SIZEOF(big) - 1));
+    big[EMBED_SIZEOF(big) - 1] = '\0';
     proto_add_response_header(slot, "X-Big", big);
     proto_add_response_header(slot, "X-Small", "ok");
     send_text(slot, 200, "text/plain", "ok");

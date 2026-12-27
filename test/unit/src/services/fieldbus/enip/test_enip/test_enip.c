@@ -71,16 +71,16 @@ void test_register_session_octets(void)
     };
     embed_u8 buf[64];
     EnipV.build_register_session_args.buf = buf;
-    EnipV.build_register_session_args.cap = sizeof(buf);
+    EnipV.build_register_session_args.cap = EMBED_SIZEOF(buf);
     EnipV.build_register_session_args.sender_context = CTX;
     Enip.build_register_session(enip_work);
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), EnipV.n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), EnipV.n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 
     // A null context is the same request with eight zero octets.
     static const embed_u8 ZEROS[8] = {0};
     EnipV.build_register_session_args.buf = buf;
-    EnipV.build_register_session_args.cap = sizeof(buf);
+    EnipV.build_register_session_args.cap = EMBED_SIZEOF(buf);
     EnipV.build_register_session_args.sender_context = EMBED_NULL;
     Enip.build_register_session(enip_work);
     TEST_ASSERT_EQUAL_size_t(28u, EnipV.n);
@@ -94,21 +94,21 @@ void test_headers_without_command_data(void)
     embed_u8 buf[64];
 
     EnipV.build_unregister_session_args.buf = buf;
-    EnipV.build_unregister_session_args.cap = sizeof(buf);
+    EnipV.build_unregister_session_args.cap = EMBED_SIZEOF(buf);
     EnipV.build_unregister_session_args.session_handle = 0x11223344u;
     EnipV.build_unregister_session_args.sender_context = CTX;
     Enip.build_unregister_session(enip_work);
     TEST_ASSERT_EQUAL_size_t(24u, EnipV.n);
     static const embed_u8 UNREG[8] = {0x66, 0x00, 0x00, 0x00, 0x44, 0x33, 0x22, 0x11};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(UNREG, buf, sizeof(UNREG)); // command, length 0, handle little-endian
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(UNREG, buf, EMBED_SIZEOF(UNREG)); // command, length 0, handle little-endian
 
     EnipV.build_list_identity_args.buf = buf;
-    EnipV.build_list_identity_args.cap = sizeof(buf);
+    EnipV.build_list_identity_args.cap = EMBED_SIZEOF(buf);
     EnipV.build_list_identity_args.sender_context = CTX;
     Enip.build_list_identity(enip_work);
     TEST_ASSERT_EQUAL_size_t(24u, EnipV.n);
     static const embed_u8 LISTID[8] = {0x63, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(LISTID, buf, sizeof(LISTID));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(LISTID, buf, EMBED_SIZEOF(LISTID));
 }
 
 // SendRRData wraps an unconnected CIP message in the Common Packet Format:
@@ -143,16 +143,16 @@ void test_send_rr_data_common_packet_format(void)
     };
     embed_u8 buf[64];
     EnipV.build_send_rr_data_args.buf = buf;
-    EnipV.build_send_rr_data_args.cap = sizeof(buf);
+    EnipV.build_send_rr_data_args.cap = EMBED_SIZEOF(buf);
     EnipV.build_send_rr_data_args.session_handle = 0x87654321u;
     EnipV.build_send_rr_data_args.sender_context = CTX;
     EnipV.build_send_rr_data_args.timeout = 10;
     EnipV.build_send_rr_data_args.cip = CIP;
-    EnipV.build_send_rr_data_args.cip_len = sizeof(CIP);
+    EnipV.build_send_rr_data_args.cip_len = EMBED_SIZEOF(CIP);
     Enip.build_send_rr_data(enip_work);
     embed_word n = EnipV.n;
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 
     // The reply extractor walks the same CPF and hands back exactly the CIP octets.
     EipHeader h;
@@ -177,8 +177,8 @@ void test_send_rr_data_common_packet_format(void)
     EnipV.parse_send_rr_data_args.cip_len = &cip_len;
     Enip.parse_send_rr_data(enip_work);
     TEST_ASSERT_TRUE(EnipV.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(CIP), cip_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(CIP, cip, sizeof(CIP));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(CIP), cip_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(CIP, cip, EMBED_SIZEOF(CIP));
 }
 
 // Each header field comes back from a parse of the message with the same value. The target must echo the eight octets
@@ -186,7 +186,7 @@ void test_send_rr_data_common_packet_format(void)
 void test_header_round_trip(void)
 {
     EipHeader h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(h)));
     h.command = EIP_CMD_SEND_UNIT_DATA;
     h.session_handle = 0xDEADBEEFu;
     h.status = 0x00000064u;
@@ -196,10 +196,10 @@ void test_header_round_trip(void)
     static const embed_u8 DATA[3] = {0xAA, 0xBB, 0xCC};
     embed_u8 buf[64];
     EnipV.build_args.buf = buf;
-    EnipV.build_args.cap = sizeof(buf);
+    EnipV.build_args.cap = EMBED_SIZEOF(buf);
     EnipV.build_args.h = &h;
     EnipV.build_args.data = DATA;
-    EnipV.build_args.data_len = sizeof(DATA);
+    EnipV.build_args.data_len = EMBED_SIZEOF(DATA);
     Enip.build(enip_work);
     embed_word n = EnipV.n;
     TEST_ASSERT_EQUAL_size_t(27u, n);
@@ -220,8 +220,8 @@ void test_header_round_trip(void)
     TEST_ASSERT_EQUAL_HEX32(h.status, got.status);
     TEST_ASSERT_EQUAL_HEX32(h.options, got.options);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(CTX, got.sender_context, 8);
-    TEST_ASSERT_EQUAL_size_t(sizeof(DATA), data_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, data, sizeof(DATA));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(DATA), data_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, data, EMBED_SIZEOF(DATA));
 }
 
 // The parse refuses a header whose Length is past the octets that arrived. Thus it gives no data past the end of the
@@ -230,15 +230,15 @@ void test_parse_refuses_a_truncated_message(void)
 {
     static const embed_u8 DATA[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     EipHeader h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(h)));
     h.command = EIP_CMD_SEND_RR_DATA;
 
     embed_u8 buf[64];
     EnipV.build_args.buf = buf;
-    EnipV.build_args.cap = sizeof(buf);
+    EnipV.build_args.cap = EMBED_SIZEOF(buf);
     EnipV.build_args.h = &h;
     EnipV.build_args.data = DATA;
-    EnipV.build_args.data_len = sizeof(DATA);
+    EnipV.build_args.data_len = EMBED_SIZEOF(DATA);
     Enip.build(enip_work);
     embed_word n = EnipV.n;
     TEST_ASSERT_EQUAL_size_t(32u, n);
@@ -286,8 +286,8 @@ void test_parse_refuses_a_truncated_message(void)
 void test_list_identity_item(void)
 {
     static const embed_u8 NAME[6] = {'1', '7', '5', '6', '-', 'E'};
-    embed_u8 item[34 + sizeof(NAME)];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (item), .val = (embed_u8)(0), .bytes = (sizeof(item)));
+    embed_u8 item[34 + EMBED_SIZEOF(NAME)];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (item), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(item)));
     item[0] = 0x01;
     item[1] = 0x00; // protocol version 1
     // item[2..17] is the 16-octet socket address; left zero, the codec does not reinterpret it.
@@ -305,24 +305,24 @@ void test_list_identity_item(void)
     item[29] = 0x56;
     item[30] = 0x34;
     item[31] = 0x12; // serial 0x12345678 little-endian
-    item[32] = (embed_u8)sizeof(NAME);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item + 33), .src = (NAME), .bytes = (sizeof(NAME)));
-    item[33 + sizeof(NAME)] = 0x03; // device state
+    item[32] = (embed_u8)EMBED_SIZEOF(NAME);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item + 33), .src = (NAME), .bytes = (EMBED_SIZEOF(NAME)));
+    item[33 + EMBED_SIZEOF(NAME)] = 0x03; // device state
 
     // The CPF block: item count, then the item's type, length and body.
-    embed_u8 block[6 + sizeof(item)];
+    embed_u8 block[6 + EMBED_SIZEOF(item)];
     block[0] = 0x01;
     block[1] = 0x00;
     block[2] = 0x0C;
     block[3] = 0x00;
-    block[4] = (embed_u8)(sizeof(item) & 0xFF);
-    block[5] = (embed_u8)(sizeof(item) >> 8);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (block + 6), .src = (item), .bytes = (sizeof(item)));
+    block[4] = (embed_u8)(EMBED_SIZEOF(item) & 0xFF);
+    block[5] = (embed_u8)(EMBED_SIZEOF(item) >> 8);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (block + 6), .src = (item), .bytes = (EMBED_SIZEOF(item)));
 
     EipIdentity id;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&id), .val = (embed_u8)(0), .bytes = (sizeof(id)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&id), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(id)));
     EnipV.parse_list_identity_args.data = block;
-    EnipV.parse_list_identity_args.data_len = sizeof(block);
+    EnipV.parse_list_identity_args.data_len = EMBED_SIZEOF(block);
     EnipV.parse_list_identity_args.out = &id;
     Enip.parse_list_identity(enip_work);
     TEST_ASSERT_TRUE(EnipV.ok);
@@ -334,14 +334,14 @@ void test_list_identity_item(void)
     TEST_ASSERT_EQUAL_HEX8(0x05u, id.revision_minor);
     TEST_ASSERT_EQUAL_HEX16(0x0030u, id.status);
     TEST_ASSERT_EQUAL_HEX32(0x12345678u, id.serial_number);
-    TEST_ASSERT_EQUAL_UINT8((embed_u8)sizeof(NAME), id.product_name_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(NAME, (const embed_u8 *)id.product_name, sizeof(NAME));
+    TEST_ASSERT_EQUAL_UINT8((embed_u8)EMBED_SIZEOF(NAME), id.product_name_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(NAME, (const embed_u8 *)id.product_name, EMBED_SIZEOF(NAME));
     TEST_ASSERT_EQUAL_HEX8(0x03u, id.state);
 
     // The parse refuses an item that ends inside the name.
     block[4] = 33;
     EnipV.parse_list_identity_args.data = block;
-    EnipV.parse_list_identity_args.data_len = sizeof(block);
+    EnipV.parse_list_identity_args.data_len = EMBED_SIZEOF(block);
     EnipV.parse_list_identity_args.out = &id;
     Enip.parse_list_identity(enip_work);
     TEST_ASSERT_FALSE(EnipV.ok);
@@ -371,7 +371,7 @@ void test_cpf_walk_refuses_a_missing_item(void)
     // The walk also refuses an item with a length past the block.
     static const embed_u8 OVERRUN[12] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0xB2, 0x00, 0xFF, 0x00};
     EnipV.parse_send_rr_data_args.data = OVERRUN;
-    EnipV.parse_send_rr_data_args.data_len = sizeof(OVERRUN);
+    EnipV.parse_send_rr_data_args.data_len = EMBED_SIZEOF(OVERRUN);
     EnipV.parse_send_rr_data_args.cip = &cip;
     EnipV.parse_send_rr_data_args.cip_len = &cip_len;
     Enip.parse_send_rr_data(enip_work);
@@ -412,7 +412,7 @@ void test_builders_refuse_a_short_buffer(void)
     EnipV.build_send_rr_data_args.sender_context = CTX;
     EnipV.build_send_rr_data_args.timeout = 10;
     EnipV.build_send_rr_data_args.cip = CIP;
-    EnipV.build_send_rr_data_args.cip_len = sizeof(CIP);
+    EnipV.build_send_rr_data_args.cip_len = EMBED_SIZEOF(CIP);
     Enip.build_send_rr_data(enip_work);
     TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
     EnipV.build_send_rr_data_args.buf = buf;
@@ -421,11 +421,11 @@ void test_builders_refuse_a_short_buffer(void)
     EnipV.build_send_rr_data_args.sender_context = CTX;
     EnipV.build_send_rr_data_args.timeout = 10;
     EnipV.build_send_rr_data_args.cip = CIP;
-    EnipV.build_send_rr_data_args.cip_len = sizeof(CIP);
+    EnipV.build_send_rr_data_args.cip_len = EMBED_SIZEOF(CIP);
     Enip.build_send_rr_data(enip_work);
     TEST_ASSERT_EQUAL_size_t(44u, EnipV.n);
     EnipV.build_send_rr_data_args.buf = buf;
-    EnipV.build_send_rr_data_args.cap = sizeof(buf);
+    EnipV.build_send_rr_data_args.cap = EMBED_SIZEOF(buf);
     EnipV.build_send_rr_data_args.session_handle = 1u;
     EnipV.build_send_rr_data_args.sender_context = CTX;
     EnipV.build_send_rr_data_args.timeout = 10;
@@ -435,23 +435,23 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
 
     EipHeader h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(h)));
     EnipV.build_args.buf = EMBED_NULL;
-    EnipV.build_args.cap = sizeof(buf);
+    EnipV.build_args.cap = EMBED_SIZEOF(buf);
     EnipV.build_args.h = &h;
     EnipV.build_args.data = EMBED_NULL;
     EnipV.build_args.data_len = 0;
     Enip.build(enip_work);
     TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
     EnipV.build_args.buf = buf;
-    EnipV.build_args.cap = sizeof(buf);
+    EnipV.build_args.cap = EMBED_SIZEOF(buf);
     EnipV.build_args.h = EMBED_NULL;
     EnipV.build_args.data = EMBED_NULL;
     EnipV.build_args.data_len = 0;
     Enip.build(enip_work);
     TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
     EnipV.build_args.buf = buf;
-    EnipV.build_args.cap = sizeof(buf);
+    EnipV.build_args.cap = EMBED_SIZEOF(buf);
     EnipV.build_args.h = &h;
     EnipV.build_args.data = EMBED_NULL;
     EnipV.build_args.data_len = 4;
@@ -470,9 +470,9 @@ void test_builders_with_no_sender_context(void)
     embed_u8 buf[64];
     for (embed_word k = 0u; k < 4u; k++)
     {
-        for (embed_word cap = 0u; cap <= sizeof(buf); cap++)
+        for (embed_word cap = 0u; cap <= EMBED_SIZEOF(buf); cap++)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = buf, .val = 0xA5, .bytes = sizeof(buf));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = buf, .val = 0xA5, .bytes = EMBED_SIZEOF(buf));
             EnipV.build_register_session_args = (EnipBuildRegisterSessionArgs){.buf = buf, .cap = cap};
             EnipV.build_unregister_session_args = (EnipBuildUnregisterSessionArgs){.buf = buf, .cap = cap};
             EnipV.build_send_rr_data_args = (EnipBuildSendRrDataArgs){.buf = buf, .cap = cap};
@@ -480,7 +480,7 @@ void test_builders_with_no_sender_context(void)
             EACH[k](enip_work);
             TEST_ASSERT_EQUAL_size_t(cap < SIZE[k] ? 0u : SIZE[k], EnipV.n);
         }
-        TEST_ASSERT_EQUAL_UINT8_ARRAY(ZERO, buf + 12, sizeof(ZERO));
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(ZERO, buf + 12, EMBED_SIZEOF(ZERO));
     }
 }
 
@@ -491,10 +491,10 @@ void test_a_payload_past_the_length_field_is_refused(void)
     static embed_u8 buf[0x10100];
     EipHeader h = {.command = EIP_CMD_SEND_RR_DATA};
     EnipV.build_args =
-        (EnipBuildArgs){.buf = buf, .cap = sizeof(buf), .h = &h, .data = cip, .data_len = sizeof(cip) - 1u};
+        (EnipBuildArgs){.buf = buf, .cap = EMBED_SIZEOF(buf), .h = &h, .data = cip, .data_len = EMBED_SIZEOF(cip) - 1u};
     Enip.build(enip_work);
     TEST_ASSERT_EQUAL_size_t((embed_word)EIP_HEADER_SIZE + 0xFFFFu, EnipV.n);
-    EnipV.build_args.data_len = sizeof(cip);
+    EnipV.build_args.data_len = EMBED_SIZEOF(cip);
     Enip.build(enip_work);
     TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
     EnipV.build_args.data_len = 1u;
@@ -506,7 +506,7 @@ void test_a_payload_past_the_length_field_is_refused(void)
     TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
 
     EnipV.build_send_rr_data_args =
-        (EnipBuildSendRrDataArgs){.buf = buf, .cap = sizeof(buf), .cip = cip, .cip_len = 0xFFFFu - 16u};
+        (EnipBuildSendRrDataArgs){.buf = buf, .cap = EMBED_SIZEOF(buf), .cip = cip, .cip_len = 0xFFFFu - 16u};
     Enip.build_send_rr_data(enip_work);
     TEST_ASSERT_EQUAL_size_t((embed_word)EIP_HEADER_SIZE + 0xFFFFu, EnipV.n);
     TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[2]);
@@ -527,29 +527,29 @@ void test_readers_with_absent_operands(void)
 {
     embed_u8 buf[24] = {0};
     EipHeader h;
-    EnipV.parse_args = (EnipParseArgs){.buf = buf, .len = sizeof(buf), .out = &h};
+    EnipV.parse_args = (EnipParseArgs){.buf = buf, .len = EMBED_SIZEOF(buf), .out = &h};
     Enip.parse(enip_work);
     TEST_ASSERT_TRUE(EnipV.ok);
     EnipV.parse_args.out = EMBED_NULL;
     Enip.parse(enip_work);
     TEST_ASSERT_FALSE(EnipV.ok);
-    EnipV.parse_args = (EnipParseArgs){.buf = EMBED_NULL, .len = sizeof(buf), .out = &h};
+    EnipV.parse_args = (EnipParseArgs){.buf = EMBED_NULL, .len = EMBED_SIZEOF(buf), .out = &h};
     Enip.parse(enip_work);
     TEST_ASSERT_FALSE(EnipV.ok);
 
     // One item: unconnected data with one octet.
     static const embed_u8 RR[13] = {0, 0, 0, 0, 0, 0, 1, 0, 0xB2, 0x00, 1, 0, 0x55};
-    EnipV.parse_send_rr_data_args = (EnipParseSendRrDataArgs){.data = RR, .data_len = sizeof(RR)};
+    EnipV.parse_send_rr_data_args = (EnipParseSendRrDataArgs){.data = RR, .data_len = EMBED_SIZEOF(RR)};
     Enip.parse_send_rr_data(enip_work);
     TEST_ASSERT_TRUE(EnipV.ok);
     // Each length below the whole message is an error.
-    for (embed_word len = 0u; len < sizeof(RR); len++)
+    for (embed_word len = 0u; len < EMBED_SIZEOF(RR); len++)
     {
         EnipV.parse_send_rr_data_args.data_len = len;
         Enip.parse_send_rr_data(enip_work);
         TEST_ASSERT_FALSE(EnipV.ok);
     }
-    EnipV.parse_send_rr_data_args = (EnipParseSendRrDataArgs){.data = EMBED_NULL, .data_len = sizeof(RR)};
+    EnipV.parse_send_rr_data_args = (EnipParseSendRrDataArgs){.data = EMBED_NULL, .data_len = EMBED_SIZEOF(RR)};
     Enip.parse_send_rr_data(enip_work);
     TEST_ASSERT_FALSE(EnipV.ok);
 }
@@ -565,18 +565,19 @@ void test_an_identity_that_ends_early_is_refused(void)
     item[33] = 'P';
     item[34] = 'C';
     item[35] = 3u; // the state
-    EnipV.parse_list_identity_args = (EnipParseListIdentityArgs){.data = msg, .data_len = sizeof(msg), .out = &id};
+    EnipV.parse_list_identity_args =
+        (EnipParseListIdentityArgs){.data = msg, .data_len = EMBED_SIZEOF(msg), .out = &id};
     Enip.parse_list_identity(enip_work);
     TEST_ASSERT_TRUE(EnipV.ok);
     TEST_ASSERT_EQUAL_UINT8(2u, id.product_name_len);
     TEST_ASSERT_EQUAL_UINT8(3u, id.state);
-    for (embed_word len = 0u; len < sizeof(msg); len++)
+    for (embed_word len = 0u; len < EMBED_SIZEOF(msg); len++)
     {
         EnipV.parse_list_identity_args.data_len = len;
         Enip.parse_list_identity(enip_work);
         TEST_ASSERT_FALSE(EnipV.ok);
     }
-    EnipV.parse_list_identity_args.data_len = sizeof(msg);
+    EnipV.parse_list_identity_args.data_len = EMBED_SIZEOF(msg);
     msg[7] = 0x0Du; // no item is an identity
     Enip.parse_list_identity(enip_work);
     TEST_ASSERT_FALSE(EnipV.ok);
@@ -591,7 +592,7 @@ void test_an_identity_that_ends_early_is_refused(void)
     Enip.parse_list_identity(enip_work);
     TEST_ASSERT_FALSE(EnipV.ok);
     EnipV.parse_list_identity_args =
-        (EnipParseListIdentityArgs){.data = EMBED_NULL, .data_len = sizeof(msg), .out = &id};
+        (EnipParseListIdentityArgs){.data = EMBED_NULL, .data_len = EMBED_SIZEOF(msg), .out = &id};
     Enip.parse_list_identity(enip_work);
     TEST_ASSERT_FALSE(EnipV.ok);
 }

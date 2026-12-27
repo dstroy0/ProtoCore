@@ -36,7 +36,7 @@ typedef struct
 } X509Parts;
 
 /** @brief The octets of an array, as one part. */
-#define X509_BYTES(array_) ((X509Bytes){.p = (array_), .len = sizeof(array_)})
+#define X509_BYTES(array_) ((X509Bytes){.p = (array_), .len = EMBED_SIZEOF(array_)})
 
 static const embed_u8 X509_BUILD_V3[] = {0xA0, 0x03, 0x02, 0x01, 0x02};
 static const embed_u8 X509_BUILD_SERIAL[] = {0x02, 0x01, 0x05};
@@ -145,12 +145,12 @@ static inline embed_word x509_extension(embed_u8 *out, embed_u8 leaf, embed_bool
 {
     static const embed_u8 CRITICAL[3] = {0x01, 0x01, 0xFF};
     const embed_u8 oid[5] = {0x06, 0x03, 0x55, 0x1D, leaf};
-    embed_word used = sizeof(oid);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = oid, .bytes = sizeof(oid));
+    embed_word used = EMBED_SIZEOF(oid);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = oid, .bytes = EMBED_SIZEOF(oid));
     if (critical)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + used, .src = CRITICAL, .bytes = sizeof(CRITICAL));
-        used += sizeof(CRITICAL);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + used, .src = CRITICAL, .bytes = EMBED_SIZEOF(CRITICAL));
+        used += EMBED_SIZEOF(CRITICAL);
     }
     used += x509_put(out + used, 0x04u, value, len);
     return x509_put(out, 0x30u, out, used);

@@ -75,9 +75,9 @@ void test_destroy_link_call_is_byte_exact(void)
                                       0x00, 0x00, 0x00, 0x17, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
                                       0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07};
     embed_u8 buf[64];
-    embed_word n = protocore_vxi11_build_destroy_link(buf, sizeof(buf), 0xDEADBEEFu, 7);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    embed_word n = protocore_vxi11_build_destroy_link(buf, EMBED_SIZEOF(buf), 0xDEADBEEFu, 7);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 }
 
 // RFC 1833 sec 3: "const PMAP_PORT = 111", program 100000 version 2, "PMAPPROC_GETPORT(mapping) =
@@ -93,10 +93,10 @@ void test_rfc1833_getport_call_is_byte_exact(void)
                                       0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0x07, 0xAF,
                                       0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00};
     embed_u8 buf[80];
-    embed_word n = protocore_vxi11_build_getport(buf, sizeof(buf), 1, PROTOCORE_VXI11_CORE_PROG,
+    embed_word n = protocore_vxi11_build_getport(buf, EMBED_SIZEOF(buf), 1, PROTOCORE_VXI11_CORE_PROG,
                                                  PROTOCORE_VXI11_CORE_VERS, PROTOCORE_RPC_PROTO_TCP);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 
     TEST_ASSERT_EQUAL_HEX32(0x0607AFu, PROTOCORE_VXI11_CORE_PROG);
     TEST_ASSERT_EQUAL_UINT(1u, PROTOCORE_VXI11_CORE_VERS);
@@ -115,7 +115,7 @@ void test_rfc5531_record_marking(void)
     embed_bool last = EMBED_FALSE;
     embed_u32 frag = 0;
 
-    TEST_ASSERT_EQUAL_UINT(4u, protocore_rpc_record_mark(buf, sizeof(buf), 0x2C));
+    TEST_ASSERT_EQUAL_UINT(4u, protocore_rpc_record_mark(buf, EMBED_SIZEOF(buf), 0x2C));
     static const embed_u8 WANT[4] = {0x80, 0x00, 0x00, 0x2C};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 4);
     TEST_ASSERT_TRUE(protocore_rpc_parse_record_mark(buf, 4, &last, &frag));
@@ -123,10 +123,10 @@ void test_rfc5531_record_marking(void)
     TEST_ASSERT_EQUAL_UINT32(0x2Cu, frag);
 
     // the largest length the 31-bit field can name
-    TEST_ASSERT_EQUAL_UINT(4u, protocore_rpc_record_mark(buf, sizeof(buf), 0x7FFFFFFFu));
+    TEST_ASSERT_EQUAL_UINT(4u, protocore_rpc_record_mark(buf, EMBED_SIZEOF(buf), 0x7FFFFFFFu));
     TEST_ASSERT_TRUE(protocore_rpc_parse_record_mark(buf, 4, &last, &frag));
     TEST_ASSERT_EQUAL_UINT32(0x7FFFFFFFu, frag);
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_rpc_record_mark(buf, sizeof(buf), 0x80000000u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_rpc_record_mark(buf, EMBED_SIZEOF(buf), 0x80000000u));
 
     // a fragment with the flag clear is not the last one
     static const embed_u8 NOT_LAST[4] = {0x00, 0x00, 0x01, 0x00};
@@ -157,9 +157,9 @@ void test_create_link_call_pads_the_device_string(void)
         0x00, 0x00, 0x27, 0x10,                                                             // lock_timeout 10000
         0x00, 0x00, 0x00, 0x05, 'i',  'n',  's',  't',  '0',  0x00, 0x00, 0x00};            // "inst0" + 3 pad
     embed_u8 buf[96];
-    embed_word n = protocore_vxi11_build_create_link(buf, sizeof(buf), 2, 1234, EMBED_FALSE, 10000, "inst0");
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    embed_word n = protocore_vxi11_build_create_link(buf, EMBED_SIZEOF(buf), 2, 1234, EMBED_FALSE, 10000, "inst0");
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 }
 
 // The RPCL gives Device_WriteParms as lid, io_timeout, lock_timeout, flags, data. "*IDN?\n" is six
@@ -168,8 +168,8 @@ void test_device_write_parameter_order(void)
 {
     static const embed_u8 SCPI[] = {'*', 'I', 'D', 'N', '?', '\n'};
     embed_u8 buf[96];
-    embed_word n = protocore_vxi11_build_device_write(buf, sizeof(buf), 3, 7, 2000, 10000, PROTOCORE_VXI11_FLAG_END,
-                                                      SCPI, sizeof(SCPI));
+    embed_word n = protocore_vxi11_build_device_write(buf, EMBED_SIZEOF(buf), 3, 7, 2000, 10000,
+                                                      PROTOCORE_VXI11_FLAG_END, SCPI, EMBED_SIZEOF(SCPI));
     TEST_ASSERT_EQUAL_UINT(72u, n);
 
     embed_word o = 44;
@@ -188,7 +188,8 @@ void test_device_write_parameter_order(void)
     static const embed_u8 PROC[4] = {0, 0, 0, 11};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PROC, buf + 24, 4);
 
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, sizeof(buf), 3, 7, 0, 0, 0, EMBED_NULL, 4));
+    TEST_ASSERT_EQUAL_UINT(0u,
+                           protocore_vxi11_build_device_write(buf, EMBED_SIZEOF(buf), 3, 7, 0, 0, 0, EMBED_NULL, 4));
 }
 
 // The RPCL gives Device_ReadParms as lid, requestSize, io_timeout, lock_timeout, flags, termChar,
@@ -196,7 +197,7 @@ void test_device_write_parameter_order(void)
 void test_device_read_parameter_order(void)
 {
     embed_u8 buf[96];
-    embed_word n = protocore_vxi11_build_device_read(buf, sizeof(buf), 4, 7, 4096, 2000, 10000,
+    embed_word n = protocore_vxi11_build_device_read(buf, EMBED_SIZEOF(buf), 4, 7, 4096, 2000, 10000,
                                                      PROTOCORE_VXI11_FLAG_TERMCHRSET, '\n');
     TEST_ASSERT_EQUAL_UINT(44u + 24u, n);
 
@@ -229,10 +230,10 @@ void test_generic_parms_calls_share_a_layout(void)
         {protocore_vxi11_build_device_trigger, 14},
         {protocore_vxi11_build_device_clear, 15},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         embed_u8 buf[96];
-        embed_word n = CASES[i].build(buf, sizeof(buf), 5, 7, PROTOCORE_VXI11_FLAG_WAITLOCK, 10000, 2000);
+        embed_word n = CASES[i].build(buf, EMBED_SIZEOF(buf), 5, 7, PROTOCORE_VXI11_FLAG_WAITLOCK, 10000, 2000);
         TEST_ASSERT_EQUAL_UINT(60u, n);
         TEST_ASSERT_EQUAL_HEX8(CASES[i].proc, buf[27]);
         TEST_ASSERT_EQUAL_HEX8_ARRAY(PARAMS, buf + 44, 16);
@@ -423,12 +424,12 @@ void test_error_codes_have_distinct_descriptions(void)
     TEST_ASSERT_EQUAL_INT32(17, PROTOCORE_VXI11_ERR_IO_ERROR);
     TEST_ASSERT_EQUAL_INT32(23, PROTOCORE_VXI11_ERR_ABORT);
 
-    for (embed_word i = 0; i < sizeof(CODES) / sizeof(CODES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CODES) / EMBED_SIZEOF(CODES[0]); i++)
     {
         const char *a = protocore_vxi11_error_str(CODES[i]);
         TEST_ASSERT_NOT_NULL(a);
         TEST_ASSERT_TRUE(a[0] != '\0');
-        for (embed_word j = i + 1; j < sizeof(CODES) / sizeof(CODES[0]); j++)
+        for (embed_word j = i + 1; j < EMBED_SIZEOF(CODES) / EMBED_SIZEOF(CODES[0]); j++)
         {
             TEST_ASSERT_TRUE(
                 (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (protocore_vxi11_error_str(CODES[j])),
@@ -465,8 +466,8 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_create_link(buf, 67, 1, 1, EMBED_FALSE, 0, "inst0"));
 
     // 44 header + 16 parameter words + (4 count + 3 data + 1 XDR pad) = 68
-    TEST_ASSERT_EQUAL_UINT(68u, protocore_vxi11_build_device_write(buf, 68, 1, 1, 0, 0, 0, D, sizeof(D)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, 67, 1, 1, 0, 0, 0, D, sizeof(D)));
+    TEST_ASSERT_EQUAL_UINT(68u, protocore_vxi11_build_device_write(buf, 68, 1, 1, 0, 0, 0, D, EMBED_SIZEOF(D)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, 67, 1, 1, 0, 0, 0, D, EMBED_SIZEOF(D)));
 
     TEST_ASSERT_EQUAL_UINT(68u, protocore_vxi11_build_device_read(buf, 68, 1, 1, 0, 0, 0, 0, 0));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_read(buf, 67, 1, 1, 0, 0, 0, 0, 0));
@@ -500,7 +501,7 @@ void test_an_opaque_length_near_two_to_the_32_is_refused(void)
 void test_each_error_code_has_a_text(void)
 {
     static const embed_i32 CODES[] = {0, 1, 3, 4, 5, 6, 8, 9, 11, 12, 15, 17, 21, 23, 29};
-    for (embed_word i = 0u; i < sizeof(CODES) / sizeof(CODES[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(CODES) / EMBED_SIZEOF(CODES[0]); i++)
     {
         const char *const at = protocore_vxi11_error_str(CODES[i]);
         TEST_ASSERT_FALSE(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = at, .other = "unknown error",
@@ -530,11 +531,13 @@ void test_an_empty_and_a_huge_opaque(void)
 {
     static const embed_u8 D[4] = {1, 2, 3, 4};
     embed_u8 buf[96];
-    TEST_ASSERT_EQUAL_UINT(60u, protocore_vxi11_build_create_link(buf, sizeof(buf), 1, 1, EMBED_TRUE, 0, EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(60u,
+                           protocore_vxi11_build_create_link(buf, EMBED_SIZEOF(buf), 1, 1, EMBED_TRUE, 0, EMBED_NULL));
     TEST_ASSERT_EQUAL_HEX8(1u, buf[51]); // lockDevice
-    TEST_ASSERT_EQUAL_UINT(64u, protocore_vxi11_build_device_write(buf, sizeof(buf), 1, 1, 0, 0, 0, EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(64u,
+                           protocore_vxi11_build_device_write(buf, EMBED_SIZEOF(buf), 1, 1, 0, 0, 0, EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_UINT(
-        0u, protocore_vxi11_build_device_write(buf, sizeof(buf), 1, 1, 0, 0, 0, D, PROTOCORE_WORD_MAX - 60u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, 63u, 1, 1, 0, 0, 0, D, sizeof(D)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, 0u, 1, 1, 0, 0, 0, D, sizeof(D)));
+        0u, protocore_vxi11_build_device_write(buf, EMBED_SIZEOF(buf), 1, 1, 0, 0, 0, D, PROTOCORE_WORD_MAX - 60u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, 63u, 1, 1, 0, 0, 0, D, EMBED_SIZEOF(D)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, 0u, 1, 1, 0, 0, 0, D, EMBED_SIZEOF(D)));
 }

@@ -30,13 +30,13 @@ static embed_bool head_field_of_connection(const HttpHeadCursor *cursor)
         const char *name;
         embed_word len;
     } FIELDS[] = {
-        {"connection", sizeof("connection") - 1u},
-        {"keep-alive", sizeof("keep-alive") - 1u},
-        {"proxy-connection", sizeof("proxy-connection") - 1u},
-        {"transfer-encoding", sizeof("transfer-encoding") - 1u},
-        {"upgrade", sizeof("upgrade") - 1u},
+        {"connection", EMBED_SIZEOF("connection") - 1u},
+        {"keep-alive", EMBED_SIZEOF("keep-alive") - 1u},
+        {"proxy-connection", EMBED_SIZEOF("proxy-connection") - 1u},
+        {"transfer-encoding", EMBED_SIZEOF("transfer-encoding") - 1u},
+        {"upgrade", EMBED_SIZEOF("upgrade") - 1u},
     };
-    for (embed_word index = 0; index < sizeof(FIELDS) / sizeof(FIELDS[0]); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(FIELDS) / EMBED_SIZEOF(FIELDS[0]); index++)
     {
         if (cursor->name_len == FIELDS[index].len &&
             EMBED_CALL(memor.cmp, MemoriaCfg, .src = cursor->name, .other = FIELDS[index].name,
@@ -54,7 +54,7 @@ static embed_bool head_line_take(HttpHeadCursor *cursor, const char *line, embed
     // Explicit cast gives the found octet its type
     const char *const colon =
         (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = line_len, .val = (embed_u8)':');
-    if (colon == EMBED_NULL || colon == line || (embed_word)(colon - line) > sizeof(cursor->name))
+    if (colon == EMBED_NULL || colon == line || (embed_word)(colon - line) > EMBED_SIZEOF(cursor->name))
     {
         return EMBED_FALSE;
     }
@@ -83,21 +83,21 @@ HttpHeadStep protocore_http_head_next(HttpHeadCursor *cursor)
         const char *const line = cursor->text + cursor->at;
         const embed_bool first = (embed_bool)(cursor->at == 0u);
         const char *const end = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = cursor->len - cursor->at,
-                                           .other = "\r\n", .other_cap = sizeof("\r\n"), .ci = EMBED_FALSE);
+                                           .other = "\r\n", .other_cap = EMBED_SIZEOF("\r\n"), .ci = EMBED_FALSE);
         if (end == EMBED_NULL)
         {
             return HTTP_HEAD_MALFORMED;
         }
         const embed_word line_len = (embed_word)(end - line);
-        cursor->at += line_len + sizeof("\r\n") - 1u;
+        cursor->at += line_len + EMBED_SIZEOF("\r\n") - 1u;
         if (first)
         {
             if (line_len < HEAD_STATUS_AT + HEAD_STATUS_LEN)
             {
                 return HTTP_HEAD_MALFORMED;
             }
-            cursor->name_len = sizeof(STATUS) - 1u;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cursor->name, .src = STATUS, .bytes = sizeof(STATUS) - 1u);
+            cursor->name_len = EMBED_SIZEOF(STATUS) - 1u;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cursor->name, .src = STATUS, .bytes = EMBED_SIZEOF(STATUS) - 1u);
             cursor->value = line + HEAD_STATUS_AT;
             cursor->value_len = HEAD_STATUS_LEN;
             return HTTP_HEAD_FIELD;

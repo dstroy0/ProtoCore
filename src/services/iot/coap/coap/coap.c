@@ -143,7 +143,7 @@ struct CoapStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define COAP_OFF_CTX 0u
-EMBED_STATIC_ASSERT(COAP_OFF_CTX + sizeof(struct CoapStorage) <= PROTOCORE_COAP_BORROW,
+EMBED_STATIC_ASSERT(COAP_OFF_CTX + EMBED_SIZEOF(struct CoapStorage) <= PROTOCORE_COAP_BORROW,
                     "PROTOCORE_COAP_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -237,9 +237,12 @@ static void transfer_begin(embed_u8 *work, embed_u8 code, embed_u8 szx)
     st->b1_code = code;
     st->b1_secure = CoapV.exchange.secure;
     st->b1_port = CoapV.exchange.src_port;
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = st->b1_ip, .src = client_ip(), .cap = sizeof(st->b1_ip));
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = st->b1_path, .src = st->path, .cap = sizeof(st->b1_path));
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = st->b1_query, .src = st->query, .cap = sizeof(st->b1_query));
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = st->b1_ip, .src = client_ip(),
+                     .cap = EMBED_SIZEOF(st->b1_ip));
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = st->b1_path, .src = st->path,
+                     .cap = EMBED_SIZEOF(st->b1_path));
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = st->b1_query, .src = st->query,
+                     .cap = EMBED_SIZEOF(st->b1_query));
 }
 
 // The block belongs to the transfer that the server assembles. A block of another client never goes into its body.
@@ -247,9 +250,10 @@ static embed_bool transfer_own(const embed_u8 *work, embed_u8 code)
 {
     const struct CoapStorage *const st = COAP_CTX(work);
     return (embed_bool)(st->b1_code == code && st->b1_secure == CoapV.exchange.secure &&
-                        st->b1_port == CoapV.exchange.src_port && text_eq(st->b1_ip, client_ip(), sizeof(st->b1_ip)) &&
-                        text_eq(st->b1_path, st->path, sizeof(st->b1_path)) &&
-                        text_eq(st->b1_query, st->query, sizeof(st->b1_query)));
+                        st->b1_port == CoapV.exchange.src_port &&
+                        text_eq(st->b1_ip, client_ip(), EMBED_SIZEOF(st->b1_ip)) &&
+                        text_eq(st->b1_path, st->path, EMBED_SIZEOF(st->b1_path)) &&
+                        text_eq(st->b1_query, st->query, EMBED_SIZEOF(st->b1_query)));
 }
 #endif
 
@@ -452,7 +456,7 @@ static embed_i32 find_resource_index(const embed_u8 *work, const char *path)
 void protocore_coap_reset(embed_u8 *work)
 {
     COAP_CTX(work)->res_count = 0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = COAP_CTX(work)->res, .val = 0, .bytes = sizeof(COAP_CTX(work)->res));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = COAP_CTX(work)->res, .val = 0, .bytes = EMBED_SIZEOF(COAP_CTX(work)->res));
 #if PROTOCORE_ENABLE_COAP_BLOCK
     COAP_CTX(work)->b1_len = 0;
     COAP_CTX(work)->b1_szx = 0;
@@ -610,14 +614,14 @@ void protocore_coap_process_observe(embed_u8 *work)
         switch (opt_num)
         {
         case COAP_OPT_URI_PATH:
-            if (!seg_append(COAP_CTX(work)->path, sizeof(COAP_CTX(work)->path), &path_len, '/', val, olen))
+            if (!seg_append(COAP_CTX(work)->path, EMBED_SIZEOF(COAP_CTX(work)->path), &path_len, '/', val, olen))
             {
                 format_error = EMBED_TRUE;
             }
             break;
         case COAP_OPT_URI_QUERY:
-            if (!seg_append(COAP_CTX(work)->query, sizeof(COAP_CTX(work)->query), &query_len, query_len ? '&' : '\0',
-                            val, olen))
+            if (!seg_append(COAP_CTX(work)->query, EMBED_SIZEOF(COAP_CTX(work)->query), &query_len,
+                            query_len ? '&' : '\0', val, olen))
             {
                 format_error = EMBED_TRUE;
             }
@@ -742,7 +746,7 @@ void protocore_coap_process_observe(embed_u8 *work)
     cresp.code = (embed_u8)COAP_RSP_CONTENT;
     cresp.content_format = COAP_CF_NONE;
     cresp.payload = COAP_CTX(work)->pl;
-    cresp.payload_cap = sizeof(COAP_CTX(work)->pl);
+    cresp.payload_cap = EMBED_SIZEOF(COAP_CTX(work)->pl);
     cresp.payload_len = 0;
     embed_i32 block1_echo = -1; // the Block1 option the final block's response echoes
 
@@ -759,9 +763,10 @@ void protocore_coap_process_observe(embed_u8 *work)
         for (embed_word i = 0; i < COAP_CTX(work)->res_count; i++)
         {
             const char *rpath = COAP_CTX(work)->res[i].path;
-            embed_word plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rpath, .cap = sizeof(COAP_CTX(work)->pl));
+            embed_word plen =
+                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rpath, .cap = EMBED_SIZEOF(COAP_CTX(work)->pl));
             embed_word need = (pl ? 1u : 0u) + 2u + plen; // ',' then '<' then the path then '>'
-            if (pl + need > sizeof(COAP_CTX(work)->pl))
+            if (pl + need > EMBED_SIZEOF(COAP_CTX(work)->pl))
             {
                 break; // the listing outgrew the body buffer; it ends on a whole link-value
             }
@@ -831,7 +836,7 @@ void protocore_coap_process_observe(embed_u8 *work)
                                       token, tkl);
                 return;
             }
-            if (COAP_CTX(work)->b1_len + payload_len > sizeof(COAP_CTX(work)->b1))
+            if (COAP_CTX(work)->b1_len + payload_len > EMBED_SIZEOF(COAP_CTX(work)->b1))
             {
                 COAP_CTX(work)->b1_len = 0;
                 CoapV.n =
@@ -874,9 +879,9 @@ void protocore_coap_process_observe(embed_u8 *work)
         creq.accept = req_accept;
 
         r->handler(&creq, &cresp);
-        if (cresp.payload_len > sizeof(COAP_CTX(work)->pl))
+        if (cresp.payload_len > EMBED_SIZEOF(COAP_CTX(work)->pl))
         {
-            cresp.payload_len = sizeof(COAP_CTX(work)->pl); // a handler that overstated what it wrote
+            cresp.payload_len = EMBED_SIZEOF(COAP_CTX(work)->pl); // a handler that overstated what it wrote
         }
     }
     // The effect of a POST, a PUT or a DELETE stands. Thus only the answer to a GET can become a 4.06.
@@ -983,7 +988,7 @@ void protocore_coap_dedup_lookup(embed_u8 *work)
         const CoapDedupEntry *e = &COAP_CTX(work)->dedup[i];
         if (e->valid && e->mid == CoapV.exchange.mid && e->port == CoapV.exchange.src_port &&
             (now - e->stamp_ms) < PROTOCORE_COAP_DEDUP_LIFETIME_MS &&
-            text_eq(e->ip, CoapV.exchange.src_ip, sizeof(e->ip)))
+            text_eq(e->ip, CoapV.exchange.src_ip, EMBED_SIZEOF(e->ip)))
         {
             CoapV.bytes = e->resp;
             CoapV.n = e->len;
@@ -1010,7 +1015,7 @@ void protocore_coap_dedup_store(embed_u8 *work)
     {
         const CoapDedupEntry *e = &COAP_CTX(work)->dedup[i];
         const embed_bool same_key = e->valid && e->mid == CoapV.exchange.mid && e->port == CoapV.exchange.src_port &&
-                                    text_eq(e->ip, CoapV.exchange.src_ip, sizeof(e->ip));
+                                    text_eq(e->ip, CoapV.exchange.src_ip, EMBED_SIZEOF(e->ip));
         const embed_bool reusable = !e->valid || (now - e->stamp_ms) >= PROTOCORE_COAP_DEDUP_LIFETIME_MS;
         if (same_key || reusable)
         {
@@ -1025,7 +1030,8 @@ void protocore_coap_dedup_store(embed_u8 *work)
         }
     }
     CoapDedupEntry *e = &COAP_CTX(work)->dedup[victim];
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->ip, .src = CoapV.exchange.src_ip, .cap = sizeof(e->ip));
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->ip, .src = CoapV.exchange.src_ip,
+                     .cap = EMBED_SIZEOF(e->ip));
     e->port = CoapV.exchange.src_port;
     e->mid = CoapV.exchange.mid;
     e->stamp_ms = now;
@@ -1090,7 +1096,7 @@ static embed_bool same_token(const embed_u8 *work, const CoapObserver *o)
 // The entry belongs to this endpoint (RFC 7641 sec 4.1: the key of the list is client endpoint and Token).
 static embed_bool same_endpoint(const embed_u8 *work, const CoapObserver *o)
 {
-    return o->port == CoapV.exchange.src_port && text_eq(o->ip, CoapV.exchange.src_ip, sizeof(o->ip));
+    return o->port == CoapV.exchange.src_port && text_eq(o->ip, CoapV.exchange.src_ip, EMBED_SIZEOF(o->ip));
 }
 
 // Add the request in flight to the list of observers of resource @p res_idx, or refresh the entry that is already
@@ -1121,7 +1127,7 @@ static embed_i32 obs_register(embed_u8 *work, embed_i32 res_idx)
     {
         o->active = EMBED_TRUE;
         (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = o->ip, .src = CoapV.exchange.src_ip,
-                         .cap = sizeof(o->ip));
+                         .cap = EMBED_SIZEOF(o->ip));
         o->port = CoapV.exchange.src_port;
         o->tkl = COAP_CTX(work)->last_tkl;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = o->token, .src = COAP_CTX(work)->last_token, .bytes = o->tkl);
@@ -1133,7 +1139,7 @@ static embed_i32 obs_register(embed_u8 *work, embed_i32 res_idx)
     // The last request names the representation that the client wants
     o->accept = COAP_CTX(work)->last_accept;
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = o->query, .src = COAP_CTX(work)->query,
-                     .cap = sizeof(o->query));
+                     .cap = EMBED_SIZEOF(o->query));
     return at;
 }
 
@@ -1193,12 +1199,12 @@ void protocore_coap_notify(embed_u8 *work)
         cresp.code = (embed_u8)COAP_RSP_CONTENT;
         cresp.content_format = COAP_CF_NONE;
         cresp.payload = COAP_CTX(work)->pl;
-        cresp.payload_cap = sizeof(COAP_CTX(work)->pl);
+        cresp.payload_cap = EMBED_SIZEOF(COAP_CTX(work)->pl);
         cresp.payload_len = 0;
         COAP_CTX(work)->res[ridx].handler(&creq, &cresp);
-        if (cresp.payload_len > sizeof(COAP_CTX(work)->pl))
+        if (cresp.payload_len > EMBED_SIZEOF(COAP_CTX(work)->pl))
         {
-            cresp.payload_len = sizeof(COAP_CTX(work)->pl);
+            cresp.payload_len = EMBED_SIZEOF(COAP_CTX(work)->pl);
         }
 
         accept_check(o->accept, &cresp);
@@ -1208,9 +1214,9 @@ void protocore_coap_notify(embed_u8 *work)
         o->mid = mid_next(work);
         o->notified = EMBED_TRUE;
         o->seq = (o->seq + 1) & 0xFFFFFF;
-        embed_word n = emit_header(COAP_CTX(work)->tx, sizeof(COAP_CTX(work)->tx), COAP_TYPE_NON, cresp.code, o->mid,
-                                   o->token, o->tkl); // the buffer has the room of a header and a Token
-        n = emit_options_payload(COAP_CTX(work)->tx, sizeof(COAP_CTX(work)->tx), n, cresp.code, (embed_i32)o->seq,
+        embed_word n = emit_header(COAP_CTX(work)->tx, EMBED_SIZEOF(COAP_CTX(work)->tx), COAP_TYPE_NON, cresp.code,
+                                   o->mid, o->token, o->tkl); // the buffer has the room of a header and a Token
+        n = emit_options_payload(COAP_CTX(work)->tx, EMBED_SIZEOF(COAP_CTX(work)->tx), n, cresp.code, (embed_i32)o->seq,
                                  cresp.content_format, -1, -1, cresp.payload, cresp.payload_len);
         protocore_ip dst = {PROTOCORE_IP_NONE, {0}};
         IpV.args.text = o->ip;
@@ -1295,7 +1301,7 @@ static void datagram_answer(embed_u8 *work, const embed_u8 *data, embed_word len
     CoapV.msg.req = data;
     CoapV.msg.req_len = len;
     CoapV.msg.resp = COAP_CTX(work)->tx;
-    CoapV.msg.resp_cap = sizeof(COAP_CTX(work)->tx);
+    CoapV.msg.resp_cap = EMBED_SIZEOF(COAP_CTX(work)->tx);
     protocore_coap_process(work);
     embed_word answered = CoapV.n;
     if (answered == 0)
@@ -1318,7 +1324,7 @@ static void coap_udp_handler(const embed_u8 *data, embed_word len, const struct 
     (void)user;
     char ip[COAP_ENDPOINT_TEXT] = {0};
     embed_u16 port = 0;
-    peer_text(peer, ip, sizeof(ip), &port);
+    peer_text(peer, ip, EMBED_SIZEOF(ip), &port);
     CoapV.exchange.src_ip = ip;
     CoapV.exchange.src_port = port;
     datagram_answer(protocore_coap_span(), data, len, peer);
@@ -1338,7 +1344,7 @@ void protocore_coap_begin(embed_u8 *work)
 #endif
     // Explicit cast: the octets of the counter. Their order has no effect on a random number.
     RngV.fill_args.out = (embed_u8 *)&COAP_CTX(work)->next_mid;
-    RngV.fill_args.len = sizeof(COAP_CTX(work)->next_mid);
+    RngV.fill_args.len = EMBED_SIZEOF(COAP_CTX(work)->next_mid);
     Rng.fill(protocore_rng_span());
     UdpListenerV.port = CoapV.bind.port;
     UdpListenerV.bind.handler = coap_udp_handler;

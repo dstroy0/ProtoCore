@@ -139,7 +139,7 @@ void protocore_cip_build_get_attr_single(const embed_u8 *work)
 
     embed_u8 epath[12];
     CipV.build_epath_args.buf = epath;
-    CipV.build_epath_args.cap = sizeof(epath);
+    CipV.build_epath_args.cap = EMBED_SIZEOF(epath);
     CipV.build_epath_args.class_id = class_id;
     CipV.build_epath_args.instance_id = instance_id;
     CipV.build_epath_args.attribute_id = attribute_id;
@@ -172,7 +172,7 @@ void protocore_cip_build_get_attr_all(const embed_u8 *work)
 
     embed_u8 epath[8]; // class + instance logical segments only (no attribute), worst case 4B each
     CipV.build_epath_args.buf = epath;
-    CipV.build_epath_args.cap = sizeof(epath);
+    CipV.build_epath_args.cap = EMBED_SIZEOF(epath);
     CipV.build_epath_args.class_id = class_id;
     CipV.build_epath_args.instance_id = instance_id;
     CipV.build_epath_args.attribute_id = 0;
@@ -208,7 +208,7 @@ void protocore_cip_build_set_attr_single(const embed_u8 *work)
 
     embed_u8 epath[12];
     CipV.build_epath_args.buf = epath;
-    CipV.build_epath_args.cap = sizeof(epath);
+    CipV.build_epath_args.cap = EMBED_SIZEOF(epath);
     CipV.build_epath_args.class_id = class_id;
     CipV.build_epath_args.instance_id = instance_id;
     CipV.build_epath_args.attribute_id = attribute_id;

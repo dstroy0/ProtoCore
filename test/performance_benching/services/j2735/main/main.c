@@ -55,9 +55,9 @@ void dbench_run(void)
     static embed_u8 bsm_buf[64];
     static embed_u8 spat_buf[64];
     static embed_u8 map_buf[64];
-    embed_word bsm_n = protocore_j2735_bsm_core_encode(&bsm, bsm_buf, sizeof(bsm_buf));
-    embed_word spat_n = protocore_j2735_spat_encode(spat, 3, spat_buf, sizeof(spat_buf));
-    embed_word map_n = protocore_j2735_map_encode(&isect, lanes, 3, map_buf, sizeof(map_buf));
+    embed_word bsm_n = protocore_j2735_bsm_core_encode(&bsm, bsm_buf, EMBED_SIZEOF(bsm_buf));
+    embed_word spat_n = protocore_j2735_spat_encode(spat, 3, spat_buf, EMBED_SIZEOF(spat_buf));
+    embed_word map_n = protocore_j2735_map_encode(&isect, lanes, 3, map_buf, EMBED_SIZEOF(map_buf));
 
     static embed_u8 out[64];
 
@@ -69,7 +69,7 @@ void dbench_run(void)
 
         // BSMcore encode/decode - the high-rate (10 Hz) safety kernel every BSM carries.
         DBENCH_OP("protocore_j2735_bsm_core_encode", 50000,
-                  sink += protocore_j2735_bsm_core_encode(&bsm, out, sizeof(out)));
+                  sink += protocore_j2735_bsm_core_encode(&bsm, out, EMBED_SIZEOF(out)));
         {
             J2735BsmCore d;
             DBENCH_OP("protocore_j2735_bsm_core_decode", 50000,
@@ -78,7 +78,7 @@ void dbench_run(void)
 
         // SPaT MovementState list (3 states) encode/decode.
         DBENCH_OP("protocore_j2735_spat_encode x3", 30000,
-                  sink += protocore_j2735_spat_encode(spat, 3, out, sizeof(out)));
+                  sink += protocore_j2735_spat_encode(spat, 3, out, EMBED_SIZEOF(out)));
         {
             J2735MovementState so[8];
             embed_word sc = 0;
@@ -88,7 +88,7 @@ void dbench_run(void)
 
         // MAP intersection geometry (3 lanes) encode/decode.
         DBENCH_OP("protocore_j2735_map_encode x3", 30000,
-                  sink += protocore_j2735_map_encode(&isect, lanes, 3, out, sizeof(out)));
+                  sink += protocore_j2735_map_encode(&isect, lanes, 3, out, EMBED_SIZEOF(out)));
         {
             J2735MapIntersection di;
             J2735Lane lo[8];

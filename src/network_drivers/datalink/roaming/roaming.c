@@ -192,7 +192,7 @@ void protocore_roam_parse_btm_request(const embed_u8 *work)
     protocore_roam_btm *out = &RoamV.hint;
 
     RoamV.ok = EMBED_FALSE;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     if (!frame || len < PROTOCORE_ROAM_BTM_FIXED_LEN || frame[0] != PROTOCORE_ROAM_WNM_CATEGORY ||
         frame[1] != PROTOCORE_ROAM_BTM_REQ_ACTION)
     {

@@ -32,11 +32,11 @@ void dbench_run(void)
     CclinkV.build_args.station = 5;
     CclinkV.build_args.command = CCLINK_CMD_REFRESH;
     CclinkV.build_args.bits = bits;
-    CclinkV.build_args.bit_len = sizeof(bits);
+    CclinkV.build_args.bit_len = EMBED_SIZEOF(bits);
     CclinkV.build_args.words = words;
-    CclinkV.build_args.word_len = sizeof(words);
+    CclinkV.build_args.word_len = EMBED_SIZEOF(words);
     CclinkV.build_args.out = frame;
-    CclinkV.build_args.cap = sizeof(frame);
+    CclinkV.build_args.cap = EMBED_SIZEOF(frame);
     Cclink.build(cclink_work);
     embed_word frame_len = CclinkV.n;
 
@@ -55,11 +55,11 @@ void dbench_run(void)
         CclinkV.build_args.station = 5;
         CclinkV.build_args.command = CCLINK_CMD_REFRESH;
         CclinkV.build_args.bits = bits;
-        CclinkV.build_args.bit_len = sizeof(bits);
+        CclinkV.build_args.bit_len = EMBED_SIZEOF(bits);
         CclinkV.build_args.words = words;
-        CclinkV.build_args.word_len = sizeof(words);
+        CclinkV.build_args.word_len = EMBED_SIZEOF(words);
         CclinkV.build_args.out = frame;
-        CclinkV.build_args.cap = sizeof(frame);
+        CclinkV.build_args.cap = EMBED_SIZEOF(frame);
         DBENCH_OP("Cclink.build", 100000, sinkz += (Cclink.build(cclink_work), CclinkV.n));
 
         static CcLinkFrame parsed;
@@ -69,12 +69,12 @@ void dbench_run(void)
         DBENCH_OP("Cclink.parse", 100000, sinkb ^= (Cclink.parse(cclink_work), CclinkV.ok));
 
         CclinkV.get_bit_args.bits = bits;
-        CclinkV.get_bit_args.bit_len = sizeof(bits);
+        CclinkV.get_bit_args.bit_len = EMBED_SIZEOF(bits);
         CclinkV.get_bit_args.index = 7;
         DBENCH_OP("Cclink.get_bit", 200000, sinkb ^= (Cclink.get_bit(cclink_work), CclinkV.ok));
 
         CclinkV.get_word_args.words = words;
-        CclinkV.get_word_args.word_len = sizeof(words);
+        CclinkV.get_word_args.word_len = EMBED_SIZEOF(words);
         CclinkV.get_word_args.index = 1;
         DBENCH_OP("Cclink.get_word", 200000, sink16 += (Cclink.get_word(cclink_work), CclinkV.u16));
 

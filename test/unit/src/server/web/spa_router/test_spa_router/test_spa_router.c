@@ -46,13 +46,13 @@ void test_extension_lives_in_the_last_segment(void)
         "/trailing.",   // nothing follows the dot
         "/a.b/c",       //
     };
-    for (embed_word i = 0; i < sizeof(HAS) / sizeof(HAS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(HAS) / EMBED_SIZEOF(HAS[0]); i++)
     {
         SpaRouterV.has_extension_args.path = HAS[i];
         SpaRouter.has_extension(spa_router_work);
         TEST_ASSERT_TRUE_MESSAGE(SpaRouterV.ok, HAS[i]);
     }
-    for (embed_word i = 0; i < sizeof(HAS_NOT) / sizeof(HAS_NOT[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(HAS_NOT) / EMBED_SIZEOF(HAS_NOT[0]); i++)
     {
         SpaRouterV.has_extension_args.path = HAS_NOT[i];
         SpaRouter.has_extension(spa_router_work);
@@ -169,7 +169,7 @@ void test_route_ex_matches_plain_route_when_healthy(void)
 {
     protocore_spa_ctx c = healthy();
     static const char *const PATHS[] = {"/", "/dashboard", "/app.js", "/api/state", "/devices/42"};
-    for (embed_word i = 0; i < sizeof(PATHS) / sizeof(PATHS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(PATHS) / EMBED_SIZEOF(PATHS[0]); i++)
     {
         // The case keeps the plain decision before the extended one runs: both report through
         // SpaRouter.action. Thus one expression of both compares the second with itself.
@@ -287,7 +287,7 @@ static embed_word drain(const protocore_ui_fragment *frags, embed_word count, vo
 void test_stream_output_is_chunk_size_independent(void)
 {
     char whole[512];
-    embed_word n = drain(PAGE, 4, EMBED_NULL, 64, whole, sizeof(whole));
+    embed_word n = drain(PAGE, 4, EMBED_NULL, 64, whole, EMBED_SIZEOF(whole));
     TEST_ASSERT_EQUAL_STRING("<html><body><div id=status>RUN</div></body></html>", whole);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg,
                                       .src = ("<html><body><div id=status>RUN</div></body></html>"),
@@ -297,7 +297,7 @@ void test_stream_output_is_chunk_size_independent(void)
     for (embed_word cap = 1; cap <= 64; cap++)
     {
         char got[512];
-        embed_word m = drain(PAGE, 4, EMBED_NULL, cap, got, sizeof(got));
+        embed_word m = drain(PAGE, 4, EMBED_NULL, cap, got, EMBED_SIZEOF(got));
         TEST_ASSERT_EQUAL_UINT(n, m);
         TEST_ASSERT_EQUAL_STRING(whole, got);
     }
@@ -315,7 +315,7 @@ void test_predicates_run_as_the_stream_reaches_them(void)
 
     flag = 0;
     char off[64];
-    TEST_ASSERT_EQUAL_UINT(4u, drain(FRAGS, 2, &flag, 64, off, sizeof(off)));
+    TEST_ASSERT_EQUAL_UINT(4u, drain(FRAGS, 2, &flag, 64, off, EMBED_SIZEOF(off)));
     TEST_ASSERT_EQUAL_STRING("AAAA", off);
 
     // Emit the first fragment, flip the flag, then continue: the stream now includes the second fragment.
@@ -362,7 +362,7 @@ void test_empty_and_all_skipped_streams_finish_immediately(void)
     TEST_ASSERT_TRUE(SpaRouterV.ok);
     SpaRouterV.ui_stream_next_args.s = &s;
     SpaRouterV.ui_stream_next_args.out = buf;
-    SpaRouterV.ui_stream_next_args.cap = sizeof(buf);
+    SpaRouterV.ui_stream_next_args.cap = EMBED_SIZEOF(buf);
     SpaRouter.ui_stream_next(spa_router_work);
     TEST_ASSERT_EQUAL_UINT(0u, SpaRouterV.n);
 
@@ -389,7 +389,7 @@ void test_empty_and_all_skipped_streams_finish_immediately(void)
     TEST_ASSERT_FALSE(SpaRouterV.ok);
     SpaRouterV.ui_stream_next_args.s = &s;
     SpaRouterV.ui_stream_next_args.out = buf;
-    SpaRouterV.ui_stream_next_args.cap = sizeof(buf);
+    SpaRouterV.ui_stream_next_args.cap = EMBED_SIZEOF(buf);
     SpaRouter.ui_stream_next(spa_router_work);
     TEST_ASSERT_EQUAL_UINT(0u, SpaRouterV.n);
     SpaRouterV.ui_stream_done_args.s = &s;
@@ -406,7 +406,7 @@ void test_null_fragment_body_is_skipped(void)
         {"b", "BBBB", EMBED_NULL},
     };
     char got[32];
-    TEST_ASSERT_EQUAL_UINT(4u, drain(FRAGS, 2, EMBED_NULL, 32, got, sizeof(got)));
+    TEST_ASSERT_EQUAL_UINT(4u, drain(FRAGS, 2, EMBED_NULL, 32, got, EMBED_SIZEOF(got)));
     TEST_ASSERT_EQUAL_STRING("BBBB", got);
 }
 
@@ -423,7 +423,7 @@ void test_stream_refuses_bad_arguments(void)
     SpaRouter.ui_stream_begin(spa_router_work);
     SpaRouterV.ui_stream_next_args.s = &s;
     SpaRouterV.ui_stream_next_args.out = EMBED_NULL;
-    SpaRouterV.ui_stream_next_args.cap = sizeof(buf);
+    SpaRouterV.ui_stream_next_args.cap = EMBED_SIZEOF(buf);
     SpaRouter.ui_stream_next(spa_router_work);
     TEST_ASSERT_EQUAL_UINT(0u, SpaRouterV.n);
     SpaRouterV.ui_stream_next_args.s = &s;
@@ -434,7 +434,7 @@ void test_stream_refuses_bad_arguments(void)
     TEST_ASSERT_EQUAL_CHAR('x', buf[0]);
     SpaRouterV.ui_stream_next_args.s = EMBED_NULL;
     SpaRouterV.ui_stream_next_args.out = buf;
-    SpaRouterV.ui_stream_next_args.cap = sizeof(buf);
+    SpaRouterV.ui_stream_next_args.cap = EMBED_SIZEOF(buf);
     SpaRouter.ui_stream_next(spa_router_work);
     TEST_ASSERT_EQUAL_UINT(0u, SpaRouterV.n);
     SpaRouterV.ui_stream_done_args.s = EMBED_NULL;

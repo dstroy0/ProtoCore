@@ -341,7 +341,7 @@ void test_gga_without_a_fix_is_refused(void)
     protocore_gnss_survey_reset(&s);
 
     TEST_ASSERT_GREATER_THAN_UINT32(
-        0, (embed_u32)protocore_nmea0183_build(buf, sizeof(buf),
+        0, (embed_u32)protocore_nmea0183_build(buf, EMBED_SIZEOF(buf),
                                                "GNGGA,001043.00,4404.14036,N,12118.85961,W,0,00,,,M,,M,,"));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
@@ -375,7 +375,7 @@ static embed_bool fix_of(const char *body, GnssGeodetic *g)
 {
     static char sentence[128];
     static Nmea0183 m;
-    const embed_word n = protocore_nmea0183_build(sentence, sizeof(sentence), body);
+    const embed_word n = protocore_nmea0183_build(sentence, EMBED_SIZEOF(sentence), body);
     TEST_ASSERT_TRUE_MESSAGE(n > 0u, body);
     TEST_ASSERT_TRUE_MESSAGE(protocore_nmea0183_parse(sentence, n, &m), body);
     return protocore_gnss_gga_to_geodetic(&m, g);
@@ -410,7 +410,7 @@ void test_gga_with_a_bad_field_is_refused(void)
         "GPGGA,1,4530.0,N,00830.0,E,4,12,1.0,,M",
     };
     GnssGeodetic g;
-    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(fix_of(BAD[i], &g), BAD[i]);
     }

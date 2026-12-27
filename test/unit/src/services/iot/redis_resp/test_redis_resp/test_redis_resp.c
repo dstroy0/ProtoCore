@@ -37,12 +37,12 @@ static char g_out[256];
 
 static embed_word encode(const char *const *argv, embed_word argc, const embed_word *argv_len)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (sizeof(g_out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_out)));
     RespV.command.argv = argv;
     RespV.command.argv_len = argv_len;
     RespV.command.argc = argc;
     RespV.out.buf = g_out;
-    RespV.out.cap = sizeof(g_out);
+    RespV.out.cap = EMBED_SIZEOF(g_out);
     Resp.encode_command(redis_resp_work);
     return RespV.n;
 }
@@ -66,7 +66,7 @@ void test_sending_commands_to_a_redis_server(void)
 {
     static const char *const ARGV[2] = {"LLEN", "mylist"};
     static const char WANT[] = "*2\r\n$4\r\nLLEN\r\n$6\r\nmylist\r\n";
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1, encode(ARGV, 2, EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT) - 1, encode(ARGV, 2, EMBED_NULL));
     TEST_ASSERT_TRUE(RespV.ok);
     TEST_ASSERT_EQUAL_STRING(WANT, g_out);
 
@@ -83,11 +83,11 @@ void test_binary_safe_arguments(void)
 {
     static const char BINARY[] = {'a', '\0', '\r', '\n', 'b'};
     static const char *const ARGV[3] = {"SET", "k", BINARY};
-    static const embed_word LENS[3] = {3, 1, sizeof(BINARY)};
+    static const embed_word LENS[3] = {3, 1, EMBED_SIZEOF(BINARY)};
     static const char WANT[] = "*3\r\n$3\r\nSET\r\n$1\r\nk\r\n$5\r\na\0\r\nb\r\n";
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1, encode(ARGV, 3, LENS));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT) - 1, encode(ARGV, 3, LENS));
     TEST_ASSERT_TRUE(RespV.ok);
-    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, sizeof(WANT) - 1);
+    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, EMBED_SIZEOF(WANT) - 1);
 
     // A zero-length argument is `$0\r\n\r\n`, the empty bulk string of the specification.
     static const char *const EMPTY[2] = {"ECHO", ""};
@@ -119,8 +119,8 @@ void test_simple_strings_and_errors(void)
     static const char WRONGTYPE[] = "-WRONGTYPE Operation against a key holding the wrong kind of value\r\n";
     // The message is the line less the leading '-' and the CRLF at the end. Thus three of the octets that the literal
     // holds, plus the NUL that sizeof counts.
-    TEST_ASSERT_TRUE(parse(WRONGTYPE, sizeof(WRONGTYPE) - 1));
-    TEST_ASSERT_EQUAL_UINT(sizeof(WRONGTYPE) - 4, RespV.reply.str_len);
+    TEST_ASSERT_TRUE(parse(WRONGTYPE, EMBED_SIZEOF(WRONGTYPE) - 1));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WRONGTYPE) - 4, RespV.reply.str_len);
     TEST_ASSERT_EQUAL_MEMORY("WRONGTYPE Operation", RespV.reply.str, 19);
 }
 
@@ -139,7 +139,7 @@ void test_integers(void)
         {":9223372036854775807\r\n", 9223372036854775807ll},
         {":-9223372036854775808\r\n", (-9223372036854775807ll - 1)},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(parse_z(CASES[i].wire), CASES[i].wire);
         TEST_ASSERT_EQUAL_INT(RESP_INTEGER, RespV.reply.type);
@@ -173,11 +173,11 @@ void test_bulk_strings(void)
 
     // Bulk strings are binary safe: a CRLF inside the body is data, and the length is what ends it.
     static const char EMBEDDED[] = "$4\r\na\r\nb\r\n";
-    TEST_ASSERT_TRUE(parse(EMBEDDED, sizeof(EMBEDDED) - 1));
+    TEST_ASSERT_TRUE(parse(EMBEDDED, EMBED_SIZEOF(EMBEDDED) - 1));
     TEST_ASSERT_EQUAL_INT(RESP_BULK_STRING, RespV.reply.type);
     TEST_ASSERT_EQUAL_UINT(4u, RespV.reply.str_len);
     TEST_ASSERT_EQUAL_MEMORY("a\r\nb", RespV.reply.str, 4);
-    TEST_ASSERT_EQUAL_UINT(sizeof(EMBEDDED) - 1, RespV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(EMBEDDED) - 1, RespV.n);
 
     // The terminator has to sit where the length puts it, and the whole body has to be in the buffer.
     TEST_ASSERT_FALSE(parse_z("$5\r\nhelloXX"));
@@ -203,78 +203,78 @@ void test_arrays_walk_element_by_element(void)
 
     static const char TWO[] = "*2\r\n$5\r\nhello\r\n$5\r\nworld\r\n";
     embed_word off = 0;
-    TEST_ASSERT_TRUE(parse(TWO + off, sizeof(TWO) - 1 - off));
+    TEST_ASSERT_TRUE(parse(TWO + off, EMBED_SIZEOF(TWO) - 1 - off));
     TEST_ASSERT_EQUAL_INT(RESP_ARRAY, RespV.reply.type);
     TEST_ASSERT_EQUAL_INT64(2, RespV.reply.count);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(TWO + off, sizeof(TWO) - 1 - off));
+    TEST_ASSERT_TRUE(parse(TWO + off, EMBED_SIZEOF(TWO) - 1 - off));
     TEST_ASSERT_EQUAL_MEMORY("hello", RespV.reply.str, 5);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(TWO + off, sizeof(TWO) - 1 - off));
+    TEST_ASSERT_TRUE(parse(TWO + off, EMBED_SIZEOF(TWO) - 1 - off));
     TEST_ASSERT_EQUAL_MEMORY("world", RespV.reply.str, 5);
     off += RespV.n;
-    TEST_ASSERT_EQUAL_UINT(sizeof(TWO) - 1, off);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(TWO) - 1, off);
 
     // The specification's array of three integers, `*3\r\n:1\r\n:2\r\n:3\r\n`.
     static const char THREE[] = "*3\r\n:1\r\n:2\r\n:3\r\n";
     off = 0;
-    TEST_ASSERT_TRUE(parse(THREE, sizeof(THREE) - 1));
+    TEST_ASSERT_TRUE(parse(THREE, EMBED_SIZEOF(THREE) - 1));
     TEST_ASSERT_EQUAL_INT64(3, RespV.reply.count);
     off += RespV.n;
     for (embed_i64 want = 1; want <= 3; want++)
     {
-        TEST_ASSERT_TRUE(parse(THREE + off, sizeof(THREE) - 1 - off));
+        TEST_ASSERT_TRUE(parse(THREE + off, EMBED_SIZEOF(THREE) - 1 - off));
         TEST_ASSERT_EQUAL_INT(RESP_INTEGER, RespV.reply.type);
         TEST_ASSERT_EQUAL_INT64(want, RespV.reply.ival);
         off += RespV.n;
     }
-    TEST_ASSERT_EQUAL_UINT(sizeof(THREE) - 1, off);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(THREE) - 1, off);
 
     // All of the aggregate RESP types support nested values. This is the specification's nested example. One array
     // holds two arrays: three integers, and a simple string with an error.
     static const char NESTED[] = "*2\r\n*3\r\n:1\r\n:2\r\n:3\r\n*2\r\n+Hello\r\n-World\r\n";
     off = 0;
-    TEST_ASSERT_TRUE(parse(NESTED, sizeof(NESTED) - 1));
+    TEST_ASSERT_TRUE(parse(NESTED, EMBED_SIZEOF(NESTED) - 1));
     TEST_ASSERT_EQUAL_INT64(2, RespV.reply.count);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(NESTED + off, sizeof(NESTED) - 1 - off));
+    TEST_ASSERT_TRUE(parse(NESTED + off, EMBED_SIZEOF(NESTED) - 1 - off));
     TEST_ASSERT_EQUAL_INT(RESP_ARRAY, RespV.reply.type);
     TEST_ASSERT_EQUAL_INT64(3, RespV.reply.count);
     off += RespV.n;
     for (int i = 0; i < 3; i++)
     {
-        TEST_ASSERT_TRUE(parse(NESTED + off, sizeof(NESTED) - 1 - off));
+        TEST_ASSERT_TRUE(parse(NESTED + off, EMBED_SIZEOF(NESTED) - 1 - off));
         off += RespV.n;
     }
-    TEST_ASSERT_TRUE(parse(NESTED + off, sizeof(NESTED) - 1 - off));
+    TEST_ASSERT_TRUE(parse(NESTED + off, EMBED_SIZEOF(NESTED) - 1 - off));
     TEST_ASSERT_EQUAL_INT(RESP_ARRAY, RespV.reply.type);
     TEST_ASSERT_EQUAL_INT64(2, RespV.reply.count);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(NESTED + off, sizeof(NESTED) - 1 - off));
+    TEST_ASSERT_TRUE(parse(NESTED + off, EMBED_SIZEOF(NESTED) - 1 - off));
     TEST_ASSERT_EQUAL_INT(RESP_SIMPLE_STRING, RespV.reply.type);
     TEST_ASSERT_EQUAL_MEMORY("Hello", RespV.reply.str, 5);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(NESTED + off, sizeof(NESTED) - 1 - off));
+    TEST_ASSERT_TRUE(parse(NESTED + off, EMBED_SIZEOF(NESTED) - 1 - off));
     TEST_ASSERT_EQUAL_INT(RESP_SIMPLE_ERROR, RespV.reply.type);
     TEST_ASSERT_EQUAL_MEMORY("World", RespV.reply.str, 5);
     off += RespV.n;
-    TEST_ASSERT_EQUAL_UINT(sizeof(NESTED) - 1, off);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(NESTED) - 1, off);
 
     // "Null elements in arrays": the specification's `*3\r\n$5\r\nhello\r\n$-1\r\n$5\r\nworld\r\n`.
     static const char WITH_NULL[] = "*3\r\n$5\r\nhello\r\n$-1\r\n$5\r\nworld\r\n";
     off = 0;
-    TEST_ASSERT_TRUE(parse(WITH_NULL, sizeof(WITH_NULL) - 1));
+    TEST_ASSERT_TRUE(parse(WITH_NULL, EMBED_SIZEOF(WITH_NULL) - 1));
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(WITH_NULL + off, sizeof(WITH_NULL) - 1 - off));
+    TEST_ASSERT_TRUE(parse(WITH_NULL + off, EMBED_SIZEOF(WITH_NULL) - 1 - off));
     TEST_ASSERT_EQUAL_INT(RESP_BULK_STRING, RespV.reply.type);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(WITH_NULL + off, sizeof(WITH_NULL) - 1 - off));
+    TEST_ASSERT_TRUE(parse(WITH_NULL + off, EMBED_SIZEOF(WITH_NULL) - 1 - off));
     TEST_ASSERT_EQUAL_INT(RESP_NULL, RespV.reply.type);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(WITH_NULL + off, sizeof(WITH_NULL) - 1 - off));
+    TEST_ASSERT_TRUE(parse(WITH_NULL + off, EMBED_SIZEOF(WITH_NULL) - 1 - off));
     TEST_ASSERT_EQUAL_MEMORY("world", RespV.reply.str, 5);
     off += RespV.n;
-    TEST_ASSERT_EQUAL_UINT(sizeof(WITH_NULL) - 1, off);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WITH_NULL) - 1, off);
 }
 
 // The RESP3 simple types: "Nulls" `_\r\n`, "Booleans" `#<t|f>\r\n`, "Big numbers"
@@ -297,7 +297,7 @@ void test_resp3_simple_types(void)
     TEST_ASSERT_FALSE(parse_z("#true\r\n"));
 
     static const char BIG[] = "(3492890328409238509324850943850943825024385\r\n";
-    TEST_ASSERT_TRUE(parse(BIG, sizeof(BIG) - 1));
+    TEST_ASSERT_TRUE(parse(BIG, EMBED_SIZEOF(BIG) - 1));
     TEST_ASSERT_EQUAL_INT(RESP_BIG_NUMBER, RespV.reply.type);
     TEST_ASSERT_EQUAL_UINT(43u, RespV.reply.str_len);
     TEST_ASSERT_EQUAL_MEMORY("3492890328409238509324850943850943825024385", RespV.reply.str, 43);
@@ -357,24 +357,24 @@ void test_maps_report_two_children_per_entry(void)
 {
     static const char MAP[] = "%2\r\n+first\r\n:1\r\n+second\r\n:2\r\n";
     embed_word off = 0;
-    TEST_ASSERT_TRUE(parse(MAP, sizeof(MAP) - 1));
+    TEST_ASSERT_TRUE(parse(MAP, EMBED_SIZEOF(MAP) - 1));
     TEST_ASSERT_EQUAL_INT(RESP_MAP, RespV.reply.type);
     TEST_ASSERT_EQUAL_INT64(4, RespV.reply.count);
     off += RespV.n;
 
-    TEST_ASSERT_TRUE(parse(MAP + off, sizeof(MAP) - 1 - off));
+    TEST_ASSERT_TRUE(parse(MAP + off, EMBED_SIZEOF(MAP) - 1 - off));
     TEST_ASSERT_EQUAL_MEMORY("first", RespV.reply.str, 5);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(MAP + off, sizeof(MAP) - 1 - off));
+    TEST_ASSERT_TRUE(parse(MAP + off, EMBED_SIZEOF(MAP) - 1 - off));
     TEST_ASSERT_EQUAL_INT64(1, RespV.reply.ival);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(MAP + off, sizeof(MAP) - 1 - off));
+    TEST_ASSERT_TRUE(parse(MAP + off, EMBED_SIZEOF(MAP) - 1 - off));
     TEST_ASSERT_EQUAL_MEMORY("second", RespV.reply.str, 6);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(MAP + off, sizeof(MAP) - 1 - off));
+    TEST_ASSERT_TRUE(parse(MAP + off, EMBED_SIZEOF(MAP) - 1 - off));
     TEST_ASSERT_EQUAL_INT64(2, RespV.reply.ival);
     off += RespV.n;
-    TEST_ASSERT_EQUAL_UINT(sizeof(MAP) - 1, off);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(MAP) - 1, off);
 
     TEST_ASSERT_TRUE(parse_z("%0\r\n"));
     TEST_ASSERT_EQUAL_INT(RESP_MAP, RespV.reply.type);
@@ -388,34 +388,34 @@ void test_sets_and_pushes(void)
 {
     static const char SET[] = "~3\r\n+orange\r\n+apple\r\n#t\r\n";
     embed_word off = 0;
-    TEST_ASSERT_TRUE(parse(SET, sizeof(SET) - 1));
+    TEST_ASSERT_TRUE(parse(SET, EMBED_SIZEOF(SET) - 1));
     TEST_ASSERT_EQUAL_INT(RESP_SET, RespV.reply.type);
     TEST_ASSERT_EQUAL_INT64(3, RespV.reply.count);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(SET + off, sizeof(SET) - 1 - off));
+    TEST_ASSERT_TRUE(parse(SET + off, EMBED_SIZEOF(SET) - 1 - off));
     TEST_ASSERT_EQUAL_MEMORY("orange", RespV.reply.str, 6);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(SET + off, sizeof(SET) - 1 - off));
+    TEST_ASSERT_TRUE(parse(SET + off, EMBED_SIZEOF(SET) - 1 - off));
     TEST_ASSERT_EQUAL_MEMORY("apple", RespV.reply.str, 5);
     off += RespV.n;
-    TEST_ASSERT_TRUE(parse(SET + off, sizeof(SET) - 1 - off));
+    TEST_ASSERT_TRUE(parse(SET + off, EMBED_SIZEOF(SET) - 1 - off));
     TEST_ASSERT_EQUAL_INT(RESP_BOOLEAN, RespV.reply.type);
     off += RespV.n;
-    TEST_ASSERT_EQUAL_UINT(sizeof(SET) - 1, off);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(SET) - 1, off);
 
     static const char PUSH[] = ">4\r\n+pubsub\r\n+message\r\n+somechannel\r\n+this is the message\r\n";
     off = 0;
-    TEST_ASSERT_TRUE(parse(PUSH, sizeof(PUSH) - 1));
+    TEST_ASSERT_TRUE(parse(PUSH, EMBED_SIZEOF(PUSH) - 1));
     TEST_ASSERT_EQUAL_INT(RESP_PUSH, RespV.reply.type);
     TEST_ASSERT_EQUAL_INT64(4, RespV.reply.count);
     off += RespV.n;
     for (int i = 0; i < 4; i++)
     {
-        TEST_ASSERT_TRUE(parse(PUSH + off, sizeof(PUSH) - 1 - off));
+        TEST_ASSERT_TRUE(parse(PUSH + off, EMBED_SIZEOF(PUSH) - 1 - off));
         TEST_ASSERT_EQUAL_INT(RESP_SIMPLE_STRING, RespV.reply.type);
         off += RespV.n;
     }
-    TEST_ASSERT_EQUAL_UINT(sizeof(PUSH) - 1, off);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(PUSH) - 1, off);
 }
 
 // The Attributes type (|) is the only first byte in the table that this parser does not carry. The parser refuses any
@@ -424,7 +424,7 @@ void test_unknown_first_bytes_are_refused(void)
 {
     TEST_ASSERT_FALSE(parse_z("|1\r\n+key-popularity\r\n"));
     static const char *const BAD[] = {"?1\r\n", "@x\r\n", "1\r\n", " \r\n", "\r\n\r\n"};
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse_z(BAD[i]), BAD[i]);
         TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
@@ -436,7 +436,7 @@ void test_unknown_first_bytes_are_refused(void)
 void test_parse_waits_for_the_whole_value(void)
 {
     static const char WIRE[] = "$5\r\nhello\r\n";
-    const embed_word total = sizeof(WIRE) - 1;
+    const embed_word total = EMBED_SIZEOF(WIRE) - 1;
     for (embed_word have = 0; have < total; have++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse(WIRE, have), WIRE);
@@ -460,7 +460,7 @@ void test_encode_fails_closed(void)
     RespV.command.argv_len = EMBED_NULL;
     RespV.command.argc = 2;
     RespV.out.buf = small;
-    RespV.out.cap = sizeof(small); // the command needs 26 plus a NUL
+    RespV.out.cap = EMBED_SIZEOF(small); // the command needs 26 plus a NUL
     Resp.encode_command(redis_resp_work);
     TEST_ASSERT_FALSE(RespV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
@@ -479,7 +479,7 @@ void test_encode_fails_closed(void)
     RespV.command.argv = ARGV;
     RespV.command.argc = 2;
     RespV.out.buf = EMBED_NULL;
-    RespV.out.cap = sizeof(g_out);
+    RespV.out.cap = EMBED_SIZEOF(g_out);
     Resp.encode_command(redis_resp_work);
     TEST_ASSERT_FALSE(RespV.ok);
     RespV.out.buf = g_out;
@@ -494,18 +494,18 @@ void test_multi_argument_command(void)
 {
     static const char *const ARGV[5] = {"HSET", "myhash", "field1", "value1", "x"};
     static const char WANT[] = "*5\r\n$4\r\nHSET\r\n$6\r\nmyhash\r\n$6\r\nfield1\r\n$6\r\nvalue1\r\n$1\r\nx\r\n";
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1, encode(ARGV, 5, EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT) - 1, encode(ARGV, 5, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING(WANT, g_out);
 
     // The encoded command reads back as an Array header of five bulk strings.
     embed_word off = 0;
-    TEST_ASSERT_TRUE(parse(g_out + off, sizeof(WANT) - 1 - off));
+    TEST_ASSERT_TRUE(parse(g_out + off, EMBED_SIZEOF(WANT) - 1 - off));
     TEST_ASSERT_EQUAL_INT(RESP_ARRAY, RespV.reply.type);
     TEST_ASSERT_EQUAL_INT64(5, RespV.reply.count);
     off += RespV.n;
     for (embed_word i = 0; i < 5; i++)
     {
-        TEST_ASSERT_TRUE(parse(g_out + off, sizeof(WANT) - 1 - off));
+        TEST_ASSERT_TRUE(parse(g_out + off, EMBED_SIZEOF(WANT) - 1 - off));
         TEST_ASSERT_EQUAL_INT(RESP_BULK_STRING, RespV.reply.type);
         TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ARGV[i]), .cap = MMGR_CARCER_MAX),
                                RespV.reply.str_len);
@@ -513,7 +513,7 @@ void test_multi_argument_command(void)
                                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ARGV[i]), .cap = MMGR_CARCER_MAX));
         off += RespV.n;
     }
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1, off);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT) - 1, off);
 }
 
 // "Integers": the sign is optional, and both signs are legal. A value past 64 bits has no Integers form.
@@ -529,7 +529,7 @@ void test_an_integer_has_a_sign_and_a_bound(void)
                                       ":-9223372036854775809\r\n",
                                       ":18446744073709551617\r\n",
                                       ":99999999999999999999999\r\n"};
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse_z(BAD[i]), BAD[i]);
         TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
@@ -550,7 +550,7 @@ void test_a_length_that_is_no_length_is_refused(void)
                                       "~-1\r\n",
                                       "%x\r\n",
                                       "%4611686018427387904\r\n"};
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse_z(BAD[i]), BAD[i]);
         TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
@@ -578,7 +578,7 @@ void test_doubles_in_each_form(void)
         {",+1.5\r\n", 1.5},    {",-1.5\r\n", -1.5},     {",25e-1\r\n", 2.5},
         {",25E+1\r\n", 250.0}, {",0e9999999\r\n", 0.0}, {",1e-9999999\r\n", 0.0},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(parse_z(CASES[i].wire), CASES[i].wire);
         TEST_ASSERT_TRUE_MESSAGE(CASES[i].value == RespV.reply.dval, CASES[i].wire);
@@ -590,7 +590,7 @@ void test_doubles_in_each_form(void)
     static const char *const BAD[] = {",\r\n",     ", 1\r\n",   ",+\r\n",    ",.\r\n",  ",abc\r\n",
                                       ",1.5x\r\n", ",1e\r\n",   ",1e+\r\n",  ",in\r\n", ",infx\r\n",
                                       ",1 2\r\n",  ",0x10\r\n", ",-nan\r\n", ",xyz\r\n"};
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse_z(BAD[i]), BAD[i]);
         TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
@@ -603,16 +603,16 @@ void test_encode_refuses_each_short_buffer(void)
 {
     static const char *const ARGV[2] = {"LLEN", "mylist"};
     static const char WANT[] = "*2\r\n$4\r\nLLEN\r\n$6\r\nmylist\r\n";
-    char out[sizeof(WANT)];
+    char out[EMBED_SIZEOF(WANT)];
     RespV.command.argv = ARGV;
     RespV.command.argv_len = EMBED_NULL;
     RespV.command.argc = 2;
     RespV.out.buf = out;
-    for (embed_word cap = 1u; cap <= sizeof(out); cap++)
+    for (embed_word cap = 1u; cap <= EMBED_SIZEOF(out); cap++)
     {
         RespV.out.cap = cap;
         Resp.encode_command(redis_resp_work);
-        TEST_ASSERT_EQUAL(cap == sizeof(out), RespV.ok);
+        TEST_ASSERT_EQUAL(cap == EMBED_SIZEOF(out), RespV.ok);
     }
     TEST_ASSERT_EQUAL_STRING(WANT, out);
 
@@ -620,7 +620,7 @@ void test_encode_refuses_each_short_buffer(void)
     char wide[64];
     RespV.command.argv_len = HUGE_LEN;
     RespV.out.buf = wide;
-    RespV.out.cap = sizeof(wide);
+    RespV.out.cap = EMBED_SIZEOF(wide);
     Resp.encode_command(redis_resp_work);
     TEST_ASSERT_FALSE(RespV.ok);
 }

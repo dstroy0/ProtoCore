@@ -95,9 +95,9 @@ void test_ams_header_octet_layout(void)
     };
     AdsRequest r = route();
     embed_u8 buf[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(buf)));
     AdsV.build_read_device_info_args.buf = buf;
-    AdsV.build_read_device_info_args.cap = sizeof(buf);
+    AdsV.build_read_device_info_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_read_device_info_args.r = &r;
     Ads.build_read_device_info(ads_work);
     embed_word n = AdsV.n;
@@ -113,7 +113,7 @@ void test_read_request_length_and_payload(void)
     AdsRequest r = route();
     embed_u8 buf[64];
     AdsV.build_read_args.buf = buf;
-    AdsV.build_read_args.cap = sizeof(buf);
+    AdsV.build_read_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_read_args.r = &r;
     AdsV.build_read_args.index_group = ADS_IGRP_SYM_VAL_BY_HANDLE;
     AdsV.build_read_args.index_offset = 0x00010001u;
@@ -140,7 +140,7 @@ void test_header_round_trip(void)
     AdsRequest r = route();
     embed_u8 buf[64];
     AdsV.build_read_state_args.buf = buf;
-    AdsV.build_read_state_args.cap = sizeof(buf);
+    AdsV.build_read_state_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_read_state_args.r = &r;
     Ads.build_read_state(ads_work);
     embed_word n = AdsV.n;
@@ -171,12 +171,12 @@ void test_write_frames_the_data_after_the_length(void)
     static const embed_u8 DATA[3] = {0xDE, 0xAD, 0xBE};
     embed_u8 buf[64];
     AdsV.build_write_args.buf = buf;
-    AdsV.build_write_args.cap = sizeof(buf);
+    AdsV.build_write_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_write_args.r = &r;
     AdsV.build_write_args.index_group = ADS_IGRP_PLC_RW_M;
     AdsV.build_write_args.index_offset = 0x20u;
     AdsV.build_write_args.data = DATA;
-    AdsV.build_write_args.len = sizeof(DATA);
+    AdsV.build_write_args.len = EMBED_SIZEOF(DATA);
     Ads.build_write(ads_work);
     embed_word n = AdsV.n;
     TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 12u + 3u, n);
@@ -196,7 +196,7 @@ void test_write_frames_the_data_after_the_length(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, h.data, 15);
 
     AdsV.build_write_args.buf = buf;
-    AdsV.build_write_args.cap = sizeof(buf);
+    AdsV.build_write_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_write_args.r = &r;
     AdsV.build_write_args.index_group = 0;
     AdsV.build_write_args.index_offset = 0;
@@ -214,13 +214,13 @@ void test_read_write_symbol_by_name(void)
     static const embed_u8 NAME[8] = {'M', 'A', 'I', 'N', '.', 'v', 'a', 'l'};
     embed_u8 buf[80];
     AdsV.build_read_write_args.buf = buf;
-    AdsV.build_read_write_args.cap = sizeof(buf);
+    AdsV.build_read_write_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_read_write_args.r = &r;
     AdsV.build_read_write_args.index_group = ADS_IGRP_SYM_HND_BY_NAME;
     AdsV.build_read_write_args.index_offset = 0;
     AdsV.build_read_write_args.read_len = 4;
     AdsV.build_read_write_args.write_data = NAME;
-    AdsV.build_read_write_args.write_len = sizeof(NAME);
+    AdsV.build_read_write_args.write_len = EMBED_SIZEOF(NAME);
     Ads.build_read_write(ads_work);
     embed_word n = AdsV.n;
     TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 16u + 8u, n);
@@ -245,7 +245,7 @@ void test_write_control_carries_the_state_pair(void)
     AdsRequest r = route();
     embed_u8 buf[64];
     AdsV.build_write_control_args.buf = buf;
-    AdsV.build_write_control_args.cap = sizeof(buf);
+    AdsV.build_write_control_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_write_control_args.r = &r;
     AdsV.build_write_control_args.protocore_ads_state = ADS_STATE_RUN;
     AdsV.build_write_control_args.device_state = 0;
@@ -274,7 +274,7 @@ void test_add_notification_payload_is_forty_octets(void)
     AdsRequest r = route();
     embed_u8 buf[96];
     AdsV.build_add_notification_args.buf = buf;
-    AdsV.build_add_notification_args.cap = sizeof(buf);
+    AdsV.build_add_notification_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_add_notification_args.r = &r;
     AdsV.build_add_notification_args.index_group = ADS_IGRP_SYM_VAL_BY_HANDLE;
     AdsV.build_add_notification_args.index_offset = 0x11u;
@@ -306,7 +306,7 @@ void test_add_notification_payload_is_forty_octets(void)
     TEST_ASSERT_EQUAL_INT(4, ADS_TRANS_MODE_SERVER_ON_CHANGE);
 
     AdsV.build_del_notification_args.buf = buf;
-    AdsV.build_del_notification_args.cap = sizeof(buf);
+    AdsV.build_del_notification_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_del_notification_args.r = &r;
     AdsV.build_del_notification_args.notification_handle = 0x0000002Au;
     Ads.build_del_notification(ads_work);
@@ -328,7 +328,7 @@ void test_parse_read_response(void)
     static const embed_u8 RESP[12] = {0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04};
     AdsReadResult res;
     AdsV.parse_read_args.data = RESP;
-    AdsV.parse_read_args.data_len = sizeof(RESP);
+    AdsV.parse_read_args.data_len = EMBED_SIZEOF(RESP);
     AdsV.parse_read_args.out = &res;
     Ads.parse_read(ads_work);
     TEST_ASSERT_TRUE(AdsV.ok);
@@ -340,7 +340,7 @@ void test_parse_read_response(void)
     // An error result: ADS error 0x00000706 (invalid index group / symbol not found).
     static const embed_u8 ERR[8] = {0x06, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
     AdsV.parse_read_args.data = ERR;
-    AdsV.parse_read_args.data_len = sizeof(ERR);
+    AdsV.parse_read_args.data_len = EMBED_SIZEOF(ERR);
     AdsV.parse_read_args.out = &res;
     Ads.parse_read(ads_work);
     TEST_ASSERT_TRUE(AdsV.ok);
@@ -350,7 +350,7 @@ void test_parse_read_response(void)
     // The parse refuses a Length that runs past the buffer.
     static const embed_u8 LIES[10] = {0x00, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0xAA, 0xBB};
     AdsV.parse_read_args.data = LIES;
-    AdsV.parse_read_args.data_len = sizeof(LIES);
+    AdsV.parse_read_args.data_len = EMBED_SIZEOF(LIES);
     AdsV.parse_read_args.out = &res;
     Ads.parse_read(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
@@ -367,7 +367,7 @@ void test_parse_read_state_response(void)
     static const embed_u8 RESP[8] = {0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x01, 0x00};
     AdsReadStateResult st;
     AdsV.parse_read_state_args.data = RESP;
-    AdsV.parse_read_state_args.data_len = sizeof(RESP);
+    AdsV.parse_read_state_args.data_len = EMBED_SIZEOF(RESP);
     AdsV.parse_read_state_args.out = &st;
     Ads.parse_read_state(ads_work);
     TEST_ASSERT_TRUE(AdsV.ok);
@@ -382,7 +382,7 @@ void test_parse_read_state_response(void)
 
     embed_u32 result = 0xFFFFFFFFu;
     AdsV.parse_result_args.data = RESP;
-    AdsV.parse_result_args.data_len = sizeof(RESP);
+    AdsV.parse_result_args.data_len = EMBED_SIZEOF(RESP);
     AdsV.parse_result_args.result = &result;
     Ads.parse_result(ads_work);
     TEST_ASSERT_TRUE(AdsV.ok);
@@ -406,7 +406,7 @@ void test_parse_device_info_terminates_a_full_name(void)
     };
     AdsDeviceInfo info;
     AdsV.parse_read_device_info_args.data = RESP;
-    AdsV.parse_read_device_info_args.data_len = sizeof(RESP);
+    AdsV.parse_read_device_info_args.data_len = EMBED_SIZEOF(RESP);
     AdsV.parse_read_device_info_args.out = &info;
     Ads.parse_read_device_info(ads_work);
     TEST_ASSERT_TRUE(AdsV.ok);
@@ -431,7 +431,7 @@ void test_parse_add_notification_response(void)
     static const embed_u8 RESP[8] = {0x00, 0x00, 0x00, 0x00, 0x21, 0x43, 0x65, 0x87};
     embed_u32 result = 1, handle = 0;
     AdsV.parse_add_notification_args.data = RESP;
-    AdsV.parse_add_notification_args.data_len = sizeof(RESP);
+    AdsV.parse_add_notification_args.data_len = EMBED_SIZEOF(RESP);
     AdsV.parse_add_notification_args.result = &result;
     AdsV.parse_add_notification_args.handle = &handle;
     Ads.parse_add_notification(ads_work);
@@ -491,7 +491,7 @@ void test_walks_a_notification_stamp(void)
     g_stamp = 0;
     g_first_sample = 0;
     AdsV.parse_notification_args.data = NOTE;
-    AdsV.parse_notification_args.data_len = sizeof(NOTE);
+    AdsV.parse_notification_args.data_len = EMBED_SIZEOF(NOTE);
     AdsV.parse_notification_args.on_sample = on_sample;
     AdsV.parse_notification_args.user = EMBED_NULL;
     Ads.parse_notification(ads_work);
@@ -510,7 +510,7 @@ void test_walks_a_notification_stamp(void)
     };
     g_calls = 0;
     AdsV.parse_notification_args.data = TRUNC;
-    AdsV.parse_notification_args.data_len = sizeof(TRUNC);
+    AdsV.parse_notification_args.data_len = EMBED_SIZEOF(TRUNC);
     AdsV.parse_notification_args.on_sample = on_sample;
     AdsV.parse_notification_args.user = EMBED_NULL;
     Ads.parse_notification(ads_work);
@@ -531,7 +531,7 @@ void test_malformed_framing_is_refused(void)
     AdsRequest r = route();
     embed_u8 buf[64];
     AdsV.build_read_state_args.buf = buf;
-    AdsV.build_read_state_args.cap = sizeof(buf);
+    AdsV.build_read_state_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_read_state_args.r = &r;
     Ads.build_read_state(ads_work);
     embed_word n = AdsV.n;
@@ -607,12 +607,12 @@ void test_builders_refuse_a_short_buffer(void)
     Ads.build_read(ads_work);
     TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);
     AdsV.build_read_device_info_args.buf = EMBED_NULL;
-    AdsV.build_read_device_info_args.cap = sizeof(buf);
+    AdsV.build_read_device_info_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_read_device_info_args.r = &r;
     Ads.build_read_device_info(ads_work);
     TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);
     AdsV.build_read_device_info_args.buf = buf;
-    AdsV.build_read_device_info_args.cap = sizeof(buf);
+    AdsV.build_read_device_info_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_read_device_info_args.r = EMBED_NULL;
     Ads.build_read_device_info(ads_work);
     TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);
@@ -624,7 +624,7 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     AdsRequest r = route();
     embed_u8 buf[64];
     AdsV.build_read_state_args.buf = buf;
-    AdsV.build_read_state_args.cap = sizeof(buf);
+    AdsV.build_read_state_args.cap = EMBED_SIZEOF(buf);
     AdsV.build_read_state_args.r = &r;
     Ads.build_read_state(ads_work);
     const embed_word n = AdsV.n;
@@ -637,11 +637,11 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     for (embed_word k = 0u; k < 2u; k++)
     {
         embed_u8 kept[4];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = buf + FIELD[k], .bytes = sizeof(kept));
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = buf + FIELD[k], .val = 0xFF, .bytes = sizeof(kept));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = buf + FIELD[k], .bytes = EMBED_SIZEOF(kept));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = buf + FIELD[k], .val = 0xFF, .bytes = EMBED_SIZEOF(kept));
         Ads.parse_ams_header(ads_work);
         TEST_ASSERT_FALSE(AdsV.ok);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + FIELD[k], .src = kept, .bytes = sizeof(kept));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + FIELD[k], .src = kept, .bytes = EMBED_SIZEOF(kept));
         Ads.parse_ams_header(ads_work);
         TEST_ASSERT_TRUE(AdsV.ok);
     }
@@ -649,7 +649,7 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     static const embed_u8 RESP[10] = {0x00, 0x00, 0x00, 0x00, 0xFC, 0xFF, 0xFF, 0xFF, 0xAA, 0xBB};
     AdsReadResult res;
     AdsV.parse_read_args.data = RESP;
-    AdsV.parse_read_args.data_len = sizeof(RESP);
+    AdsV.parse_read_args.data_len = EMBED_SIZEOF(RESP);
     AdsV.parse_read_args.out = &res;
     Ads.parse_read(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
@@ -664,11 +664,11 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     AdsV.parse_notification_args.on_sample = on_sample;
     AdsV.parse_notification_args.user = EMBED_NULL;
     AdsV.parse_notification_args.data = LENGTH;
-    AdsV.parse_notification_args.data_len = sizeof(LENGTH);
+    AdsV.parse_notification_args.data_len = EMBED_SIZEOF(LENGTH);
     Ads.parse_notification(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
     AdsV.parse_notification_args.data = SAMPLE;
-    AdsV.parse_notification_args.data_len = sizeof(SAMPLE);
+    AdsV.parse_notification_args.data_len = EMBED_SIZEOF(SAMPLE);
     Ads.parse_notification(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
     TEST_ASSERT_EQUAL_UINT32(0u, g_calls);
@@ -700,28 +700,28 @@ void test_requests_with_data_keep_their_bounds(void)
     static const embed_u8 DATA[2] = {0xAAu, 0xBBu};
     embed_u8 buf[64];
     embed_word made[3];
-    build_each_with_data(buf, sizeof(buf), EMBED_NULL, 0u, made);
+    build_each_with_data(buf, EMBED_SIZEOF(buf), EMBED_NULL, 0u, made);
     for (embed_word k = 0u; k < 3u; k++)
     {
         TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + FIXED[k], made[k]);
     }
-    build_each_with_data(buf, sizeof(buf), EMBED_NULL, 1u, made);
+    build_each_with_data(buf, EMBED_SIZEOF(buf), EMBED_NULL, 1u, made);
     for (embed_word k = 0u; k < 3u; k++)
     {
         TEST_ASSERT_EQUAL_size_t(0u, made[k]);
     }
     for (embed_word k = 0u; k < 3u; k++)
     {
-        const embed_word need = (embed_word)ADS_HDR_LEN + FIXED[k] + sizeof(DATA);
-        build_each_with_data(buf, need, DATA, sizeof(DATA), made);
+        const embed_word need = (embed_word)ADS_HDR_LEN + FIXED[k] + EMBED_SIZEOF(DATA);
+        build_each_with_data(buf, need, DATA, EMBED_SIZEOF(DATA), made);
         TEST_ASSERT_EQUAL_size_t(need, made[k]);
-        build_each_with_data(buf, need - 1u, DATA, sizeof(DATA), made);
+        build_each_with_data(buf, need - 1u, DATA, EMBED_SIZEOF(DATA), made);
         TEST_ASSERT_EQUAL_size_t(0u, made[k]);
     }
     // Each sum of a fixed length with one of these lengths wraps to a small number.
     for (embed_u32 len = 0xFFFFFFF0u; len != 0u; len++)
     {
-        build_each_with_data(buf, sizeof(buf), DATA, len, made);
+        build_each_with_data(buf, EMBED_SIZEOF(buf), DATA, len, made);
         for (embed_word k = 0u; k < 3u; k++)
         {
             TEST_ASSERT_EQUAL_size_t(0u, made[k]);
@@ -751,7 +751,7 @@ void test_a_preamble_with_a_reserved_octet_set_is_refused(void)
     AdsRequest r = route();
     AdsAmsHeader h;
     embed_u8 buf[64];
-    AdsV.build_read_state_args = (AdsBuildReadStateArgs){.buf = buf, .cap = sizeof(buf), .r = &r};
+    AdsV.build_read_state_args = (AdsBuildReadStateArgs){.buf = buf, .cap = EMBED_SIZEOF(buf), .r = &r};
     Ads.build_read_state(ads_work);
     AdsV.parse_ams_header_args = (AdsParseAmsHeaderArgs){.buf = buf, .len = AdsV.n, .out = &h};
     for (embed_word k = 0u; k < 2u; k++)
@@ -796,7 +796,7 @@ void test_the_readers_refuse_an_absent_operand(void)
         Ads.parse_read_state(ads_work);
         TEST_ASSERT_EQUAL(whole, AdsV.ok);
         AdsV.parse_read_device_info_args = (AdsParseReadDeviceInfoArgs){
-            .data = data, .data_len = sizeof(DATA) - less, .out = absent == 2 ? EMBED_NULL : &info};
+            .data = data, .data_len = EMBED_SIZEOF(DATA) - less, .out = absent == 2 ? EMBED_NULL : &info};
         Ads.parse_read_device_info(ads_work);
         TEST_ASSERT_EQUAL(whole, AdsV.ok);
         AdsV.parse_add_notification_args = (AdsParseAddNotificationArgs){.data = data,
@@ -820,15 +820,15 @@ void test_a_notification_that_ends_early_is_refused(void)
         0x00, 0x80, 0x3E, 0xD5, 0xDE, 0xB1, 0x9D, 0x01, 0x01, 0x00, 0x00, 0x00, // one sample
         0x0A, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x11,                   // handle 10, one octet
     };
-    embed_u8 cut[sizeof(WHOLE)];
-    for (embed_word len = 8u; len <= sizeof(WHOLE); len++)
+    embed_u8 cut[EMBED_SIZEOF(WHOLE)];
+    for (embed_word len = 8u; len <= EMBED_SIZEOF(WHOLE); len++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut, .src = WHOLE, .bytes = len);
         cut[0] = (embed_u8)(len - 4u); // the length field agrees with the octets
         g_calls = 0;
         AdsV.parse_notification_args = (AdsParseNotificationArgs){.data = cut, .data_len = len, .on_sample = on_sample};
         Ads.parse_notification(ads_work);
-        TEST_ASSERT_EQUAL(len == sizeof(WHOLE), AdsV.ok);
-        TEST_ASSERT_EQUAL_UINT32(len == sizeof(WHOLE) ? 1u : 0u, g_calls);
+        TEST_ASSERT_EQUAL(len == EMBED_SIZEOF(WHOLE), AdsV.ok);
+        TEST_ASSERT_EQUAL_UINT32(len == EMBED_SIZEOF(WHOLE) ? 1u : 0u, g_calls);
     }
 }

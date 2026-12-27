@@ -57,7 +57,7 @@ void dbench_run(void)
         Oauth2V.code_grant.redirect_uri = kRedirect;
         Oauth2V.code_grant.code_verifier = EMBED_NULL;
         Oauth2V.request.out = body;
-        Oauth2V.request.cap = sizeof(body);
+        Oauth2V.request.cap = EMBED_SIZEOF(body);
         DBENCH_OP("Oauth2.build_code_request", 100000, (Oauth2.build_code_request(oauth2_work), sinki += Oauth2V.i32));
         // Public client with PKCE: no secret, appends &code_verifier.
         Oauth2V.client.client_secret = EMBED_NULL;

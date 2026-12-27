@@ -40,7 +40,7 @@ the ring in RAM goes around:
 ```cpp
 static void audit_sink(const protocore_audit_entry *e) {
     char line[256];
-    if (protocore_audit_format(e, line, sizeof(line)) > 0) {
+    if (protocore_audit_format(e, line, EMBED_SIZEOF(line)) > 0) {
         Serial.print("[AUDIT] "); Serial.println(line);
         // SD card:  File f = SD.open("/audit.log", FILE_APPEND); f.println(line); f.close();
         // Log svc:  protocore_webhook_post("http://logs.example/ingest", line);
@@ -116,7 +116,7 @@ static void audit_sink(const protocore_audit_entry *e)
     char line[256];
     AuditLogV.format_args.entry = e;
     AuditLogV.format_args.out = line;
-    AuditLogV.format_args.cap = sizeof(line);
+    AuditLogV.format_args.cap = EMBED_SIZEOF(line);
     AuditLog.format(protocore_audit_log_span());
     if (AuditLogV.n > 0)
     {
@@ -152,7 +152,7 @@ void setup()
         const char *pass = HttpParser.get_query(protocore_http_parser_span(), req, "pass");
         char msg[PROTOCORE_AUDIT_MSG_LEN];
         bool ok = pass && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (pass), .cap = MMGR_CARCER_MAX, .other = ("secret"), .ci = EMBED_FALSE)) == 0;
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("login ") - 1u), "login "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(user ? user : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("login ") - 1u), "login "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(user ? user : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(EMBED_SIZEOF(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         AuditLogV.append_args.category = ok ? PROTOCORE_AUDIT_AUTH : PROTOCORE_AUDIT_AUTH_FAIL;
         AuditLogV.append_args.msg = msg;
         AuditLog.append(protocore_audit_log_span());
@@ -162,7 +162,7 @@ void setup()
     on_http("/config", HTTP_GET, [](embed_u8 id, HttpReq *req) {
         const char *port = HttpParser.get_query(protocore_http_parser_span(), req, "http_port");
         char msg[PROTOCORE_AUDIT_MSG_LEN];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("set http_port=") - 1u), "set http_port="}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(port ? port : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("set http_port=") - 1u), "set http_port="}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(port ? port : "?"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(EMBED_SIZEOF(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         AuditLogV.append_args.category = PROTOCORE_AUDIT_CONFIG;
         AuditLogV.append_args.msg = msg;
         AuditLog.append(protocore_audit_log_span());
@@ -172,7 +172,7 @@ void setup()
     on_http("/audit", HTTP_GET, [](embed_u8 id, HttpReq *) {
         char doc[2048];
         AuditLogV.dump_json_args.out = doc;
-        AuditLogV.dump_json_args.cap = sizeof(doc);
+        AuditLogV.dump_json_args.cap = EMBED_SIZEOF(doc);
         AuditLog.dump_json(protocore_audit_log_span());
         if (AuditLogV.n > 0)
         {

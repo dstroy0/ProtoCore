@@ -122,7 +122,7 @@ static embed_word exchange(int cid, embed_word reqlen)
     embed_u32 frame =
         (embed_u32)c_resp[2] | ((embed_u32)c_resp[3] << 8) | ((embed_u32)c_resp[4] << 16) | ((embed_u32)c_resp[5] << 24);
     embed_word total = ADS_AMSTCP_HDR_LEN + frame;
-    if (frame < ADS_AMS_HDR_LEN || total > sizeof(c_resp))
+    if (frame < ADS_AMS_HDR_LEN || total > EMBED_SIZEOF(c_resp))
     {
         return 0;
     }
@@ -170,7 +170,7 @@ static void run_client(const char *host)
     // 1) ReadDeviceInfo.
     r = next_request();
     AdsV.build_read_device_info_args.buf = c_req;
-    AdsV.build_read_device_info_args.cap = sizeof(c_req);
+    AdsV.build_read_device_info_args.cap = EMBED_SIZEOF(c_req);
     AdsV.build_read_device_info_args.r = &r;
     Ads.build_read_device_info(ads_work);
     n = exchange(cid, AdsV.n);
@@ -205,7 +205,7 @@ static void run_client(const char *host)
     // 2) ReadState.
     r = next_request();
     AdsV.build_read_state_args.buf = c_req;
-    AdsV.build_read_state_args.cap = sizeof(c_req);
+    AdsV.build_read_state_args.cap = EMBED_SIZEOF(c_req);
     AdsV.build_read_state_args.r = &r;
     Ads.build_read_state(ads_work);
     n = exchange(cid, AdsV.n);
@@ -243,7 +243,7 @@ static void run_client(const char *host)
     // 3) ReadWrite: resolve the symbol name to a handle.
     r = next_request();
     AdsV.build_read_write_args.buf = c_req;
-    AdsV.build_read_write_args.cap = sizeof(c_req);
+    AdsV.build_read_write_args.cap = EMBED_SIZEOF(c_req);
     AdsV.build_read_write_args.r = &r;
     AdsV.build_read_write_args.index_group = ADS_IGRP_SYM_HND_BY_NAME;
     AdsV.build_read_write_args.index_offset = 0;
@@ -283,7 +283,7 @@ static void run_client(const char *host)
     // 4) Read the symbol value (INT32) by handle.
     r = next_request();
     AdsV.build_read_args.buf = c_req;
-    AdsV.build_read_args.cap = sizeof(c_req);
+    AdsV.build_read_args.cap = EMBED_SIZEOF(c_req);
     AdsV.build_read_args.r = &r;
     AdsV.build_read_args.index_group = ADS_IGRP_SYM_VAL_BY_HANDLE;
     AdsV.build_read_args.index_offset = handle;
@@ -322,7 +322,7 @@ static void run_client(const char *host)
     r = next_request();
     embed_u8 hb[4] = {(embed_u8)handle, (embed_u8)(handle >> 8), (embed_u8)(handle >> 16), (embed_u8)(handle >> 24)};
     AdsV.build_write_args.buf = c_req;
-    AdsV.build_write_args.cap = sizeof(c_req);
+    AdsV.build_write_args.cap = EMBED_SIZEOF(c_req);
     AdsV.build_write_args.r = &r;
     AdsV.build_write_args.index_group = ADS_IGRP_SYM_RELEASE_HANDLE;
     AdsV.build_write_args.index_offset = 0;

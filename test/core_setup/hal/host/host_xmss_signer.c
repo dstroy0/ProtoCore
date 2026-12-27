@@ -163,7 +163,7 @@ void protocore_host_xmss_clear(embed_u32 key)
 {
     if (key < PROTOCORE_HOST_XMSS_SLOTS)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_xmss.slots[key], .val = 0, .bytes = sizeof(HostXmssSlot));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_xmss.slots[key], .val = 0, .bytes = EMBED_SIZEOF(HostXmssSlot));
     }
 }
 
@@ -244,8 +244,8 @@ embed_word protocore_platform_xmss_sign(embed_u32 key, const embed_u8 *msg, embe
     EMBED_CALL(memor.set, MemoriaCfg, .dst = index32, .val = 0, .bytes = 24u);
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = index32 + 24u, .val = idx, .width = MMGR_ENDIAN_64);
     embed_u8 *const randomizer = sig + param->idx_len;
-    protocore_xmss_keyed(work, param, (embed_u8)PROTOCORE_XMSS_PAD_PRF, slot->sk_prf, index32, sizeof(s_xmss.index32),
-                         EMBED_NULL, 0u, randomizer);
+    protocore_xmss_keyed(work, param, (embed_u8)PROTOCORE_XMSS_PAD_PRF, slot->sk_prf, index32,
+                         EMBED_SIZEOF(s_xmss.index32), EMBED_NULL, 0u, randomizer);
     protocore_xmss_message_hash(work, param, randomizer, slot->root, idx, msg, msg_len);
 
     embed_u8 *layer_sig = randomizer + n;

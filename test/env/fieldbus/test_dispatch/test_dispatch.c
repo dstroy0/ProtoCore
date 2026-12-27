@@ -48,7 +48,7 @@ void setUp()
     static const embed_u8 protocore_csrf_key[16] = {0x53, 0x65, 0x63, 0x72, 0x65, 0x74, 0x4b, 0x65,
                                                     0x79, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36};
     CsrfV.secret_args.secret = protocore_csrf_key;
-    CsrfV.secret_args.len = sizeof(protocore_csrf_key);
+    CsrfV.secret_args.len = EMBED_SIZEOF(protocore_csrf_key);
     Csrf.set_secret(protocore_csrf_span());
 #endif
 }
@@ -72,31 +72,31 @@ static void feed_unsafe(embed_u8 slot, const char *method, const char *path)
 #if PROTOCORE_ENABLE_CSRF
     char tok[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = tok;
-    CsrfV.issue_args.cap = sizeof(tok);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(tok);
     Csrf.issue(protocore_csrf_span());
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(reqbuf), .cap = (embed_word)(sizeof(reqbuf)),
-                     .spec =
-                         (const mmgr_field[]){MMGR_STR,
-                                              {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "},
-                                              MMGR_STR,
-                                              {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\nX-CSRF-Token: ") - 1u),
-                                               " HTTP/1.1\r\nX-CSRF-Token: "},
-                                              MMGR_STR,
-                                              {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
-                                              MMGR_END},
-                     .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path)),
-                                                 MMGR_VSTR((const char *)(tok))},
-                     .nvals = 3u));
-#else
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(reqbuf), .cap = (embed_word)(sizeof(reqbuf)),
-        .spec =
-            (const mmgr_field[]){MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "},
-                                 MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\n\r\n") - 1u), " HTTP/1.1\r\n\r\n"},
-                                 MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path))}, .nvals = 2u));
+        numer.build, NumerosCfg, .out = (char *)(reqbuf), .cap = (embed_word)(EMBED_SIZEOF(reqbuf)),
+        .spec = (const mmgr_field[]){MMGR_STR,
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" ") - 1u), " "},
+                                     MMGR_STR,
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" HTTP/1.1\r\nX-CSRF-Token: ") - 1u),
+                                      " HTTP/1.1\r\nX-CSRF-Token: "},
+                                     MMGR_STR,
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                     MMGR_END},
+        .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path)),
+                                    MMGR_VSTR((const char *)(tok))},
+        .nvals = 3u));
+#else
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(reqbuf), .cap = (embed_word)(EMBED_SIZEOF(reqbuf)),
+                     .spec = (const mmgr_field[]){MMGR_STR,
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" ") - 1u), " "},
+                                                  MMGR_STR,
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" HTTP/1.1\r\n\r\n") - 1u),
+                                                   " HTTP/1.1\r\n\r\n"},
+                                                  MMGR_END},
+                     .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path))},
+                     .nvals = 2u));
 #endif
     feed_and_handle(slot, reqbuf);
 }
@@ -222,7 +222,7 @@ void test_http_parse_skips_ws_upgraded_slot()
 
     const embed_u8 frame[] = {0x81, 0x85, 0x01, 0x02, 0x03, 0x04, 0x41, 0x43, 0x42, 0x45, 0x44};
     TcpConn *c = &conn_pool[2];
-    for (embed_word i = 0; i < sizeof(frame); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(frame); i++)
     {
         rx_put(c, (embed_u8)(frame[i]));
     }
@@ -352,7 +352,7 @@ void test_an_allow_list_with_no_room_keeps_its_text(void)
     Http.allow_append(protocore_http_span());
     TEST_ASSERT_EQUAL_STRING("", list);
 
-    HttpV.allow.cap = sizeof(list);
+    HttpV.allow.cap = EMBED_SIZEOF(list);
     HttpV.method_args.token = "GET";
     Http.allow_append(protocore_http_span());
     TEST_ASSERT_EQUAL_STRING("GET", list);
@@ -398,11 +398,13 @@ static embed_bool upgrade_takes(const char *offer)
     static const char HEAD[] = "GET /wsd HTTP/1.1\r\nHost: h\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                                "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
                                "Sec-WebSocket-Extensions: ";
-    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = request, .cap = sizeof(request), .at = at, .text = HEAD);
-    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = request, .cap = sizeof(request), .at = at, .text = offer);
-    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = request, .cap = sizeof(request), .at = at,
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = request, .cap = EMBED_SIZEOF(request), .at = at,
+                    .text = HEAD);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = request, .cap = EMBED_SIZEOF(request), .at = at,
+                    .text = offer);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = request, .cap = EMBED_SIZEOF(request), .at = at,
                     .text = "\r\n\r\n");
-    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = request, .cap = sizeof(request), .at = at);
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = request, .cap = EMBED_SIZEOF(request), .at = at);
     Ws.init(protocore_ws_span());
     on_ws("/wsd", EMBED_NULL, ws_message, EMBED_NULL);
     tcp_capture_reset();
@@ -438,11 +440,11 @@ void test_a_compression_offer_that_the_server_can_obey(void)
         "permessage-deflate; server_max_window_bits=10",
         "permessage-deflate; client_no_context_takeover; server_max_window_bits=10",
     };
-    for (embed_word index = 0u; index < sizeof(TAKEN) / sizeof(TAKEN[0]); index++)
+    for (embed_word index = 0u; index < EMBED_SIZEOF(TAKEN) / EMBED_SIZEOF(TAKEN[0]); index++)
     {
         TEST_ASSERT_TRUE_MESSAGE(upgrade_takes(TAKEN[index]), TAKEN[index]);
     }
-    for (embed_word index = 0u; index < sizeof(LEFT) / sizeof(LEFT[0]); index++)
+    for (embed_word index = 0u; index < EMBED_SIZEOF(LEFT) / EMBED_SIZEOF(LEFT[0]); index++)
     {
         TEST_ASSERT_FALSE_MESSAGE(upgrade_takes(LEFT[index]), LEFT[index]);
     }
@@ -488,7 +490,7 @@ void test_a_method_that_changes_state_needs_a_csrf_token(void)
     };
     static const HttpMethod METHODS[] = {HTTP_POST, HTTP_PUT, HTTP_PATCH, HTTP_DELETE};
     static const char *const NAMES[] = {"POST", "PUT", "PATCH", "DELETE"};
-    for (embed_word row = 0u; row < sizeof(METHODS) / sizeof(METHODS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(METHODS) / EMBED_SIZEOF(METHODS[0]); row++)
     {
         setUp();
         on_http("/res", METHODS[row], handle_ok);

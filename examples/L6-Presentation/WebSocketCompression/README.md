@@ -18,7 +18,7 @@ by default. The library does the decompression of each frame before `ws_message(
 void ws_message(embed_u8 ws_id) {
     // buf is already decompressed plaintext, even when the frame arrived compressed.
     char out[WS_FRAME_SIZE + 8];
-    snprintf(out, sizeof(out), "echo: %s", (const char *)ws_pool[ws_id].buf);
+    snprintf(out, EMBED_SIZEOF(out), "echo: %s", (const char *)ws_pool[ws_id].buf);
     ws_send_text(ws_id, out);
 }
 ```
@@ -105,7 +105,7 @@ void ws_message(embed_u8 ws_id)
 {
     // buf is already decompressed plaintext, even when the frame arrived compressed.
     char out[WS_FRAME_SIZE + 8];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("echo: ") - 1u), "echo: "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)((const char *)ws_pool[ws_id].buf))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (embed_word)(sizeof(out)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("echo: ") - 1u), "echo: "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)((const char *)ws_pool[ws_id].buf))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (embed_word)(EMBED_SIZEOF(out)), .spec = spec, .vals = values, .nvals = 1u); }());
     ws_send_text(ws_id, out);
 }
 

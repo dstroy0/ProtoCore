@@ -63,7 +63,7 @@ struct TelnetStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define TELNET_OFF_CTX 0u
-EMBED_STATIC_ASSERT(TELNET_OFF_CTX + sizeof(struct TelnetStorage) <= PROTOCORE_TELNET_BORROW,
+EMBED_STATIC_ASSERT(TELNET_OFF_CTX + EMBED_SIZEOF(struct TelnetStorage) <= PROTOCORE_TELNET_BORROW,
                     "PROTOCORE_TELNET_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -189,7 +189,7 @@ void protocore_telnet_accept(embed_u8 *work)
         ConnPool.close(protocore_conn_pool_span());
         return;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = t, .val = 0, .bytes = sizeof(*t));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = t, .val = 0, .bytes = EMBED_SIZEOF(*t));
     t->used = EMBED_TRUE;
     t->slot = TelnetV.slot;
     t->st = TN_NORMAL;
@@ -197,9 +197,9 @@ void protocore_telnet_accept(embed_u8 *work)
 
     // Server-side echo + character-at-a-time (suppress go-ahead).
     static const embed_u8 neg[] = {T_IAC, T_WILL, OPT_ECHO, T_IAC, T_WILL, OPT_SGA};
-    command_send(TelnetV.slot, neg, sizeof(neg));
+    command_send(TelnetV.slot, neg, EMBED_SIZEOF(neg));
     static const char greet[] = "PC Telnet ready\r\n> ";
-    command_send(TelnetV.slot, greet, sizeof(greet) - 1);
+    command_send(TelnetV.slot, greet, EMBED_SIZEOF(greet) - 1);
 }
 
 void protocore_telnet_close(embed_u8 *work)
@@ -262,7 +262,7 @@ static void nvt_data(embed_u8 slot, Nvt *t, embed_u8 b)
     {
         return;
     }
-    if (t->len < sizeof(t->line) - 1)
+    if (t->len < EMBED_SIZEOF(t->line) - 1)
     {
         t->line[t->len++] = (char)b;
         data_send(slot, &b, 1); // echo (doubles a literal IAC per RFC 854)
@@ -357,12 +357,12 @@ void protocore_telnet_rx(embed_u8 *work)
     const embed_u8 slot = TelnetV.slot;
     Nvt *t = TELNET_CTX(work)->conn;
 
-    embed_word count = sizeof(TELNET_CTX(work)->rx);
-    while (count == sizeof(TELNET_CTX(work)->rx) && t->used)
+    embed_word count = EMBED_SIZEOF(TELNET_CTX(work)->rx);
+    while (count == EMBED_SIZEOF(TELNET_CTX(work)->rx) && t->used)
     {
         ConnPoolV.slot = slot;
         ConnPoolV.io.buf = TELNET_CTX(work)->rx;
-        ConnPoolV.io.cap = sizeof(TELNET_CTX(work)->rx);
+        ConnPoolV.io.cap = EMBED_SIZEOF(TELNET_CTX(work)->rx);
         ConnPool.read(protocore_conn_pool_span());
         count = ConnPoolV.n;
         for (embed_word i = 0; i < count && t->used; i++)
@@ -416,7 +416,7 @@ void protocore_telnet_println(embed_u8 *work)
 void protocore_telnet_frame(embed_u8 *work)
 {
     char buf[TELNET_BUF_SIZE];
-    embed_word n = EMBED_CALL(numer.build, NumerosCfg, .out = buf, .cap = sizeof(buf), .spec = TelnetV.out.spec,
+    embed_word n = EMBED_CALL(numer.build, NumerosCfg, .out = buf, .cap = EMBED_SIZEOF(buf), .spec = TelnetV.out.spec,
                               .vals = TelnetV.out.val, .nvals = TelnetV.out.nv);
     if (n > 0)
     {

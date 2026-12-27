@@ -53,7 +53,7 @@ embed_bool protocore_n2k_fastpacket_build_frame(CanFrame *out, embed_u8 seq, emb
     out->rtr = EMBED_FALSE;
     out->dlc = PROTOCORE_CAN_MAX_DLC; // Fast Packet frames are full 8-octet frames
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out->data, .val = 0xFF,
-               .bytes = sizeof(out->data)); // pad unused octets with 0xFF
+               .bytes = EMBED_SIZEOF(out->data)); // pad unused octets with 0xFF
 
     out->data[0] = (embed_u8)((seq << N2K_FP_SEQ_SHIFT) | (frame_idx & N2K_FP_FRAME_MASK));
     if (frame_idx == 0)
@@ -76,7 +76,7 @@ void protocore_n2k_fastpacket_reset(N2kFastPacketRx *rx)
 {
     if (rx)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = rx, .val = 0, .bytes = sizeof(*rx));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = rx, .val = 0, .bytes = EMBED_SIZEOF(*rx));
     }
 }
 

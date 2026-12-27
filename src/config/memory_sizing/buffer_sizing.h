@@ -3059,7 +3059,7 @@
  *        PROTOCORE_SSH_SLOT_BYTES.
  */
 #ifndef PROTOCORE_SSH_BORROW
-#define PROTOCORE_SSH_BORROW ((embed_word)MAX_SSH_CONNS * sizeof(embed_u8 *))
+#define PROTOCORE_SSH_BORROW ((embed_word)MAX_SSH_CONNS * EMBED_SIZEOF(embed_u8 *))
 #endif
 
 /**
@@ -3587,7 +3587,7 @@
  * @brief The bytes that one cell costs beyond its payload. MMgr adds two words and rounds the payload up to
  *        a word.
  */
-#define PROTOCORE_CELL_COST (3u * sizeof(embed_address))
+#define PROTOCORE_CELL_COST (3u * EMBED_SIZEOF(embed_address))
 /**
  * @brief The cellblock of one module span: the span and the cost of its cell, in whole MMGR_ALIGN_BYTES.
  *
@@ -3609,7 +3609,7 @@
  */
 #ifndef PROTOCORE_STACK_BORROW
 #define PROTOCORE_STACK_BORROW                                                                                         \
-    ((PROTOCORE_STACK_CELLS * sizeof(embed_u8 *)) + (IDEMIP_NETIF_COUNT * (sizeof(embed_u8 *) + 1u)) + 64u)
+    ((PROTOCORE_STACK_CELLS * EMBED_SIZEOF(embed_u8 *)) + (IDEMIP_NETIF_COUNT * (EMBED_SIZEOF(embed_u8 *) + 1u)) + 64u)
 #endif
 /**
  * @brief The cellblock of the units of idemIP: each unit and the cost of its cell, in whole MMGR_ALIGN_BYTES.

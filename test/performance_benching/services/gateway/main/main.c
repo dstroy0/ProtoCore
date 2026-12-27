@@ -76,18 +76,19 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
         volatile embed_u16 sink16 = 0;
         DBENCH_OP("protocore_gateway_uplink (publish)", 50000,
-                  sinkb =
-                      protocore_gateway_uplink(protocore_gateway_span(), 0, 0x42, up_payload, sizeof(up_payload), -50));
+                  sinkb = protocore_gateway_uplink(protocore_gateway_span(), 0, 0x42, up_payload,
+                                                   EMBED_SIZEOF(up_payload), -50));
         // Fail-closed reject: port 9 was never registered. Thus find_port() walks the whole table and
         // the frame is dropped + counted, never published (see test_uplink_unknown_port_drops()).
         DBENCH_OP("protocore_gateway_uplink (drop:port)", 50000,
-                  sinkb =
-                      protocore_gateway_uplink(protocore_gateway_span(), 9, 0x42, up_payload, sizeof(up_payload), -50));
+                  sinkb = protocore_gateway_uplink(protocore_gateway_span(), 9, 0x42, up_payload,
+                                                   EMBED_SIZEOF(up_payload), -50));
+        DBENCH_OP("protocore_gateway_downlink (tx)", 50000,
+                  sinkb = protocore_gateway_downlink(protocore_gateway_span(), 1, 0x10, down_payload,
+                                                     EMBED_SIZEOF(down_payload)));
         DBENCH_OP(
-            "protocore_gateway_downlink (tx)", 50000,
-            sinkb = protocore_gateway_downlink(protocore_gateway_span(), 1, 0x10, down_payload, sizeof(down_payload)));
-        DBENCH_OP("protocore_gateway_topic (format)", 100000,
-                  sink16 = protocore_gateway_topic(protocore_gateway_span(), &topic_msg, topic_buf, sizeof(topic_buf)));
+            "protocore_gateway_topic (format)", 100000,
+            sink16 = protocore_gateway_topic(protocore_gateway_span(), &topic_msg, topic_buf, EMBED_SIZEOF(topic_buf)));
         (void)sinkb;
         (void)sink16;
         DBENCH_DONE();

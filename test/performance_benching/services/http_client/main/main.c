@@ -47,8 +47,8 @@ void dbench_run(void)
     static char reqbuf[768];     // request-builder output
     static embed_u8 clbuf[128];  // Content-Length response (parsed in place, but unmutated)
     static embed_u8 chkbuf[128]; // chunked response working copy (rewritten in place each parse)
-    const embed_word cl_len = sizeof(RESP_CL) - 1;
-    const embed_word chk_len = sizeof(RESP_CHUNKED) - 1;
+    const embed_word cl_len = EMBED_SIZEOF(RESP_CL) - 1;
+    const embed_word chk_len = EMBED_SIZEOF(RESP_CHUNKED) - 1;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (clbuf), .src = (RESP_CL), .bytes = (cl_len));
 
     for (;;)
@@ -66,9 +66,9 @@ void dbench_run(void)
 
         // 1) URL parse: http:// with an explicit path.
         HttpClientV.target.host = host;
-        HttpClientV.target.host_cap = sizeof(host);
+        HttpClientV.target.host_cap = EMBED_SIZEOF(host);
         HttpClientV.target.path = path;
-        HttpClientV.target.path_cap = sizeof(path);
+        HttpClientV.target.path_cap = EMBED_SIZEOF(path);
         HttpClientV.target.url = URL_HTTP;
         DBENCH_OP("parse_url http+path", 100000,
                   (HttpClient.parse_target_uri(http_client_work), sinkb += HttpClientV.ok));
@@ -84,7 +84,7 @@ void dbench_run(void)
         HttpClientV.request.body = EMBED_NULL;
         HttpClientV.request.body_len = 0;
         HttpClientV.request.out = reqbuf;
-        HttpClientV.request.cap = sizeof(reqbuf);
+        HttpClientV.request.cap = EMBED_SIZEOF(reqbuf);
         DBENCH_OP("build_request GET", 50000, (HttpClient.build_request(http_client_work), sinkn += HttpClientV.n));
         // 4) Request build: POST with a JSON body + non-default port (Host carries the port).
         HttpClientV.target.url = "http://host:8080/ingest";
@@ -92,7 +92,7 @@ void dbench_run(void)
         HttpClientV.request.method = "POST";
         HttpClientV.request.content_type = "application/json";
         HttpClientV.request.body = (const embed_u8 *)POST_BODY;
-        HttpClientV.request.body_len = sizeof(POST_BODY) - 1;
+        HttpClientV.request.body_len = EMBED_SIZEOF(POST_BODY) - 1;
         DBENCH_OP("build_request POST+body", 50000,
                   (HttpClient.build_request(http_client_work), sinkn += HttpClientV.n));
         // 5) Response parse: Content-Length framed (buffer is not mutated -> reuse directly).

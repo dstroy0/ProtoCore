@@ -44,7 +44,7 @@ void test_rfc7541_c1_integer_examples(void)
     embed_word consumed = 0;
     embed_u32 v = 0;
 
-    embed_word hpack_prim_n = HpackPrim.encode_int(hpack_prim_work, b, sizeof(b), 5, 0, 10);
+    embed_word hpack_prim_n = HpackPrim.encode_int(hpack_prim_work, b, EMBED_SIZEOF(b), 5, 0, 10);
     TEST_ASSERT_EQUAL_size_t(1, hpack_prim_n);
     TEST_ASSERT_EQUAL_HEX8(0x0a, b[0]);
     embed_bool hpack_prim_ok = HpackPrim.decode_int(hpack_prim_work, b, 1, 5, &consumed, &v);
@@ -53,15 +53,15 @@ void test_rfc7541_c1_integer_examples(void)
     TEST_ASSERT_EQUAL_size_t(1, consumed);
 
     static const embed_u8 C112[3] = {0x1f, 0x9a, 0x0a};
-    embed_word hpack_prim_n2 = HpackPrim.encode_int(hpack_prim_work, b, sizeof(b), 5, 0, 1337);
+    embed_word hpack_prim_n2 = HpackPrim.encode_int(hpack_prim_work, b, EMBED_SIZEOF(b), 5, 0, 1337);
     TEST_ASSERT_EQUAL_size_t(3, hpack_prim_n2);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(C112, b, 3);
-    embed_bool hpack_prim_ok2 = HpackPrim.decode_int(hpack_prim_work, C112, sizeof(C112), 5, &consumed, &v);
+    embed_bool hpack_prim_ok2 = HpackPrim.decode_int(hpack_prim_work, C112, EMBED_SIZEOF(C112), 5, &consumed, &v);
     TEST_ASSERT_TRUE(hpack_prim_ok2);
     TEST_ASSERT_EQUAL_UINT32(1337, v);
     TEST_ASSERT_EQUAL_size_t(3, consumed);
 
-    embed_word hpack_prim_n3 = HpackPrim.encode_int(hpack_prim_work, b, sizeof(b), 8, 0, 42);
+    embed_word hpack_prim_n3 = HpackPrim.encode_int(hpack_prim_work, b, EMBED_SIZEOF(b), 8, 0, 42);
     TEST_ASSERT_EQUAL_size_t(1, hpack_prim_n3);
     TEST_ASSERT_EQUAL_HEX8(0x2a, b[0]);
     embed_bool hpack_prim_ok3 = HpackPrim.decode_int(hpack_prim_work, b, 1, 8, &consumed, &v);
@@ -78,7 +78,7 @@ void test_prefix_flags_are_left_alone(void)
     embed_u32 v = 0;
 
     // A dynamic table size update is 001 then a 5-bit prefix integer (sec 6.3).
-    embed_word hpack_prim_n = HpackPrim.encode_int(hpack_prim_work, b, sizeof(b), 5, 0x20, 10);
+    embed_word hpack_prim_n = HpackPrim.encode_int(hpack_prim_work, b, EMBED_SIZEOF(b), 5, 0x20, 10);
     TEST_ASSERT_EQUAL_size_t(1, hpack_prim_n);
     TEST_ASSERT_EQUAL_HEX8(0x2a, b[0]);
     embed_bool hpack_prim_ok = HpackPrim.decode_int(hpack_prim_work, b, 1, 5, &consumed, &v);
@@ -86,7 +86,7 @@ void test_prefix_flags_are_left_alone(void)
     TEST_ASSERT_EQUAL_UINT32(10, v);
 
     // An indexed header field is 1 then a 7-bit prefix (sec 6.1); index 2 gives C.2.4's 0x82.
-    embed_word hpack_prim_n2 = HpackPrim.encode_int(hpack_prim_work, b, sizeof(b), 7, 0x80, 2);
+    embed_word hpack_prim_n2 = HpackPrim.encode_int(hpack_prim_work, b, EMBED_SIZEOF(b), 7, 0x80, 2);
     TEST_ASSERT_EQUAL_size_t(1, hpack_prim_n2);
     TEST_ASSERT_EQUAL_HEX8(0x82, b[0]);
     embed_bool hpack_prim_ok2 = HpackPrim.decode_int(hpack_prim_work, b, 1, 7, &consumed, &v);
@@ -102,10 +102,10 @@ void test_prefix_int_round_trips_at_every_width(void)
     {
         const embed_u32 max = (1u << bits) - 1u;
         const embed_u32 VALUES[] = {0, 1, max - 1u, max, max + 1u, max + 127u, max + 128u, 65535u, 1000000u};
-        for (embed_word i = 0; i < sizeof(VALUES) / sizeof(VALUES[0]); i++)
+        for (embed_word i = 0; i < EMBED_SIZEOF(VALUES) / EMBED_SIZEOF(VALUES[0]); i++)
         {
             embed_u8 b[8];
-            embed_word hpack_prim_n = HpackPrim.encode_int(hpack_prim_work, b, sizeof(b), bits, 0, VALUES[i]);
+            embed_word hpack_prim_n = HpackPrim.encode_int(hpack_prim_work, b, EMBED_SIZEOF(b), bits, 0, VALUES[i]);
             embed_word n = hpack_prim_n;
             TEST_ASSERT_TRUE(n > 0);
 
@@ -129,34 +129,37 @@ void test_prefix_int_rejects_an_overflowing_encoding(void)
 
     // Four continuations put the fifth octet's payload at bit 28. Thus its value may not exceed 0x0f.
     static const embed_u8 LARGEST[6] = {0x1f, 0x80, 0x80, 0x80, 0x80, 0x0f};
-    embed_bool hpack_prim_ok = HpackPrim.decode_int(hpack_prim_work, LARGEST, sizeof(LARGEST), 5, &consumed, &v);
+    embed_bool hpack_prim_ok = HpackPrim.decode_int(hpack_prim_work, LARGEST, EMBED_SIZEOF(LARGEST), 5, &consumed, &v);
     TEST_ASSERT_TRUE(hpack_prim_ok);
     TEST_ASSERT_EQUAL_UINT32(31u + (0x0fu << 28), v);
     TEST_ASSERT_EQUAL_size_t(6, consumed);
 
     static const embed_u8 JUST_OVER[6] = {0x1f, 0x80, 0x80, 0x80, 0x80, 0x10};
-    embed_bool hpack_prim_ok2 = HpackPrim.decode_int(hpack_prim_work, JUST_OVER, sizeof(JUST_OVER), 5, &consumed, &v);
+    embed_bool hpack_prim_ok2 =
+        HpackPrim.decode_int(hpack_prim_work, JUST_OVER, EMBED_SIZEOF(JUST_OVER), 5, &consumed, &v);
     TEST_ASSERT_FALSE(hpack_prim_ok2);
 
     static const embed_u8 WAY_OVER[6] = {0x1f, 0x80, 0x80, 0x80, 0x80, 0x7f};
-    embed_bool hpack_prim_ok3 = HpackPrim.decode_int(hpack_prim_work, WAY_OVER, sizeof(WAY_OVER), 5, &consumed, &v);
+    embed_bool hpack_prim_ok3 =
+        HpackPrim.decode_int(hpack_prim_work, WAY_OVER, EMBED_SIZEOF(WAY_OVER), 5, &consumed, &v);
     TEST_ASSERT_FALSE(hpack_prim_ok3);
 
     // The octet-length bound: a sixth continuation is past any shift a 32-bit result can take.
     static const embed_u8 TOO_LONG[8] = {0x1f, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00};
-    embed_bool hpack_prim_ok4 = HpackPrim.decode_int(hpack_prim_work, TOO_LONG, sizeof(TOO_LONG), 5, &consumed, &v);
+    embed_bool hpack_prim_ok4 =
+        HpackPrim.decode_int(hpack_prim_work, TOO_LONG, EMBED_SIZEOF(TOO_LONG), 5, &consumed, &v);
     TEST_ASSERT_FALSE(hpack_prim_ok4);
 
     // A continuation that never terminates inside the octets available.
     static const embed_u8 UNTERMINATED[3] = {0x1f, 0x80, 0x80};
     embed_bool hpack_prim_ok5 =
-        HpackPrim.decode_int(hpack_prim_work, UNTERMINATED, sizeof(UNTERMINATED), 5, &consumed, &v);
+        HpackPrim.decode_int(hpack_prim_work, UNTERMINATED, EMBED_SIZEOF(UNTERMINATED), 5, &consumed, &v);
     TEST_ASSERT_FALSE(hpack_prim_ok5);
 
     // A prefix at its maximum with no continuation at all.
     static const embed_u8 NO_CONTINUATION[1] = {0x1f};
     embed_bool hpack_prim_ok6 =
-        HpackPrim.decode_int(hpack_prim_work, NO_CONTINUATION, sizeof(NO_CONTINUATION), 5, &consumed, &v);
+        HpackPrim.decode_int(hpack_prim_work, NO_CONTINUATION, EMBED_SIZEOF(NO_CONTINUATION), 5, &consumed, &v);
     TEST_ASSERT_FALSE(hpack_prim_ok6);
 
     // Nothing to read.
@@ -208,18 +211,18 @@ void test_appendix_c_huffman_strings(void)
         const embed_u8 *want;
         embed_word n;
     } static const CASES[] = {
-        {"www.example.com", V_WWW, sizeof(V_WWW)},
-        {"no-cache", V_NOCACHE, sizeof(V_NOCACHE)},
-        {"custom-key", V_CUSTOM_KEY, sizeof(V_CUSTOM_KEY)},
-        {"custom-value", V_CUSTOM_VALUE, sizeof(V_CUSTOM_VALUE)},
-        {"302", V_302, sizeof(V_302)},
-        {"private", V_PRIVATE, sizeof(V_PRIVATE)},
-        {"Mon, 21 Oct 2013 20:13:21 GMT", V_DATE, sizeof(V_DATE)},
-        {"https://www.example.com", V_LOCATION, sizeof(V_LOCATION)},
-        {"gzip", V_GZIP, sizeof(V_GZIP)},
+        {"www.example.com", V_WWW, EMBED_SIZEOF(V_WWW)},
+        {"no-cache", V_NOCACHE, EMBED_SIZEOF(V_NOCACHE)},
+        {"custom-key", V_CUSTOM_KEY, EMBED_SIZEOF(V_CUSTOM_KEY)},
+        {"custom-value", V_CUSTOM_VALUE, EMBED_SIZEOF(V_CUSTOM_VALUE)},
+        {"302", V_302, EMBED_SIZEOF(V_302)},
+        {"private", V_PRIVATE, EMBED_SIZEOF(V_PRIVATE)},
+        {"Mon, 21 Oct 2013 20:13:21 GMT", V_DATE, EMBED_SIZEOF(V_DATE)},
+        {"https://www.example.com", V_LOCATION, EMBED_SIZEOF(V_LOCATION)},
+        {"gzip", V_GZIP, EMBED_SIZEOF(V_GZIP)},
     };
 
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].text), .cap = MMGR_CARCER_MAX);
         embed_u8 out[64];
@@ -228,12 +231,12 @@ void test_appendix_c_huffman_strings(void)
 
         embed_word hpack_prim_n = HpackPrim.huff_len(hpack_prim_work, CASES[i].text, len);
         TEST_ASSERT_EQUAL_size_t(CASES[i].n, hpack_prim_n);
-        embed_word hpack_prim_n2 = HpackPrim.huff_encode(hpack_prim_work, out, sizeof(out), CASES[i].text, len);
+        embed_word hpack_prim_n2 = HpackPrim.huff_encode(hpack_prim_work, out, EMBED_SIZEOF(out), CASES[i].text, len);
         TEST_ASSERT_EQUAL_size_t(CASES[i].n, hpack_prim_n2);
         TEST_ASSERT_EQUAL_UINT8_ARRAY(CASES[i].want, out, CASES[i].n);
 
         embed_bool hpack_prim_ok =
-            HpackPrim.huff_decode(hpack_prim_work, CASES[i].want, CASES[i].n, back, sizeof(back), &back_len);
+            HpackPrim.huff_decode(hpack_prim_work, CASES[i].want, CASES[i].n, back, EMBED_SIZEOF(back), &back_len);
         TEST_ASSERT_TRUE(hpack_prim_ok);
         TEST_ASSERT_EQUAL_size_t(len, back_len);
         TEST_ASSERT_EQUAL_MEMORY(CASES[i].text, back, len);
@@ -308,13 +311,14 @@ void test_appendix_b_huffman_table(void)
         embed_u8 out[8];
         embed_word hpack_prim_n = HpackPrim.huff_len(hpack_prim_work, &in, 1);
         TEST_ASSERT_EQUAL_size_t(octets, hpack_prim_n);
-        embed_word hpack_prim_n2 = HpackPrim.huff_encode(hpack_prim_work, out, sizeof(out), &in, 1);
+        embed_word hpack_prim_n2 = HpackPrim.huff_encode(hpack_prim_work, out, EMBED_SIZEOF(out), &in, 1);
         TEST_ASSERT_EQUAL_size_t(octets, hpack_prim_n2);
         TEST_ASSERT_EQUAL_UINT8_ARRAY(want, out, octets);
 
         char back[8];
         embed_word back_len = 0;
-        embed_bool hpack_prim_ok = HpackPrim.huff_decode(hpack_prim_work, want, octets, back, sizeof(back), &back_len);
+        embed_bool hpack_prim_ok =
+            HpackPrim.huff_decode(hpack_prim_work, want, octets, back, EMBED_SIZEOF(back), &back_len);
         TEST_ASSERT_TRUE(hpack_prim_ok);
         TEST_ASSERT_EQUAL_size_t(1, back_len);
         TEST_ASSERT_EQUAL_UINT8((embed_u8)sym, (embed_u8)back[0]);
@@ -330,33 +334,35 @@ void test_huffman_decode_rejects_bad_padding_and_eos(void)
 
     // EOS is the 30-bit all-ones code. Thus four octets of 0xff resolve to it.
     static const embed_u8 EOS[4] = {0xff, 0xff, 0xff, 0xff};
-    embed_bool hpack_prim_ok = HpackPrim.huff_decode(hpack_prim_work, EOS, sizeof(EOS), out, sizeof(out), &out_len);
+    embed_bool hpack_prim_ok =
+        HpackPrim.huff_decode(hpack_prim_work, EOS, EMBED_SIZEOF(EOS), out, EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok);
 
     // '0' is the 5-bit code 00000. Thus five of them fill 25 bits and leave 7 of padding: legal when
     // the padding is all ones, a decoding error when it is not.
     static const embed_u8 PAD_ONES[4] = {0x00, 0x00, 0x00, 0x7f};
     embed_bool hpack_prim_ok2 =
-        HpackPrim.huff_decode(hpack_prim_work, PAD_ONES, sizeof(PAD_ONES), out, sizeof(out), &out_len);
+        HpackPrim.huff_decode(hpack_prim_work, PAD_ONES, EMBED_SIZEOF(PAD_ONES), out, EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_TRUE(hpack_prim_ok2);
     TEST_ASSERT_EQUAL_size_t(5, out_len);
     TEST_ASSERT_EQUAL_MEMORY("00000", out, 5);
 
     static const embed_u8 PAD_ZEROS[4] = {0x00, 0x00, 0x00, 0x00};
     embed_bool hpack_prim_ok3 =
-        HpackPrim.huff_decode(hpack_prim_work, PAD_ZEROS, sizeof(PAD_ZEROS), out, sizeof(out), &out_len);
+        HpackPrim.huff_decode(hpack_prim_work, PAD_ZEROS, EMBED_SIZEOF(PAD_ZEROS), out, EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok3);
 
     // A whole octet of ones with nothing before it is eight bits of padding, one more than allowed.
     static const embed_u8 PAD_OCTET[1] = {0xff};
     embed_bool hpack_prim_ok4 =
-        HpackPrim.huff_decode(hpack_prim_work, PAD_OCTET, sizeof(PAD_OCTET), out, sizeof(out), &out_len);
+        HpackPrim.huff_decode(hpack_prim_work, PAD_OCTET, EMBED_SIZEOF(PAD_OCTET), out, EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok4);
 
     // The decode refuses a destination too small for the decoded symbols, and does not overrun it.
     static const embed_u8 WWW[12] = {0xf1, 0xe3, 0xc2, 0xe5, 0xf2, 0x3a, 0x6b, 0xa0, 0xab, 0x90, 0xf4, 0xff};
     char tiny[4];
-    embed_bool hpack_prim_ok5 = HpackPrim.huff_decode(hpack_prim_work, WWW, sizeof(WWW), tiny, sizeof(tiny), &out_len);
+    embed_bool hpack_prim_ok5 =
+        HpackPrim.huff_decode(hpack_prim_work, WWW, EMBED_SIZEOF(WWW), tiny, EMBED_SIZEOF(tiny), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok5);
 }
 
@@ -386,39 +392,39 @@ void test_decode_str_reads_both_forms(void)
     static const embed_u8 RAW[16] = {0x0f, 0x77, 0x77, 0x77, 0x2e, 0x65, 0x78, 0x61,
                                      0x6d, 0x70, 0x6c, 0x65, 0x2e, 0x63, 0x6f, 0x6d};
     embed_bool hpack_prim_ok =
-        HpackPrim.decode_str(hpack_prim_work, RAW, sizeof(RAW), &pos, out, sizeof(out), &out_len);
+        HpackPrim.decode_str(hpack_prim_work, RAW, EMBED_SIZEOF(RAW), &pos, out, EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_TRUE(hpack_prim_ok);
     TEST_ASSERT_EQUAL_size_t(15, out_len);
     TEST_ASSERT_EQUAL_MEMORY("www.example.com", out, 15);
-    TEST_ASSERT_EQUAL_size_t(sizeof(RAW), pos);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(RAW), pos);
 
     // C.4.1's Huffman form: 0x8c then twelve octets.
     static const embed_u8 HUFF[13] = {0x8c, 0xf1, 0xe3, 0xc2, 0xe5, 0xf2, 0x3a, 0x6b, 0xa0, 0xab, 0x90, 0xf4, 0xff};
     pos = 0;
     embed_bool hpack_prim_ok2 =
-        HpackPrim.decode_str(hpack_prim_work, HUFF, sizeof(HUFF), &pos, out, sizeof(out), &out_len);
+        HpackPrim.decode_str(hpack_prim_work, HUFF, EMBED_SIZEOF(HUFF), &pos, out, EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_TRUE(hpack_prim_ok2);
     TEST_ASSERT_EQUAL_size_t(15, out_len);
     TEST_ASSERT_EQUAL_MEMORY("www.example.com", out, 15);
-    TEST_ASSERT_EQUAL_size_t(sizeof(HUFF), pos);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(HUFF), pos);
 
     // Three literals back to back: the cursor is always where the next one starts, and a zero-length
     // literal is a valid empty string.
     static const embed_u8 SEQ[6] = {0x02, 'a', 'b', 0x01, 'c', 0x00};
     pos = 0;
     embed_bool hpack_prim_ok3 =
-        HpackPrim.decode_str(hpack_prim_work, SEQ, sizeof(SEQ), &pos, out, sizeof(out), &out_len);
+        HpackPrim.decode_str(hpack_prim_work, SEQ, EMBED_SIZEOF(SEQ), &pos, out, EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_TRUE(hpack_prim_ok3);
     TEST_ASSERT_EQUAL_size_t(2, out_len);
     TEST_ASSERT_EQUAL_size_t(3, pos);
     embed_bool hpack_prim_ok4 =
-        HpackPrim.decode_str(hpack_prim_work, SEQ, sizeof(SEQ), &pos, out, sizeof(out), &out_len);
+        HpackPrim.decode_str(hpack_prim_work, SEQ, EMBED_SIZEOF(SEQ), &pos, out, EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_TRUE(hpack_prim_ok4);
     TEST_ASSERT_EQUAL_size_t(1, out_len);
     TEST_ASSERT_EQUAL_MEMORY("c", out, 1);
     TEST_ASSERT_EQUAL_size_t(5, pos);
     embed_bool hpack_prim_ok5 =
-        HpackPrim.decode_str(hpack_prim_work, SEQ, sizeof(SEQ), &pos, out, sizeof(out), &out_len);
+        HpackPrim.decode_str(hpack_prim_work, SEQ, EMBED_SIZEOF(SEQ), &pos, out, EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_TRUE(hpack_prim_ok5);
     TEST_ASSERT_EQUAL_size_t(0, out_len);
     TEST_ASSERT_EQUAL_size_t(6, pos);
@@ -433,34 +439,34 @@ void test_decode_str_fails_closed(void)
     embed_word pos = 0;
 
     static const embed_u8 OVER_BLOCK[3] = {0x0f, 'w', 'w'}; // declares fifteen octets, carries two
-    embed_bool hpack_prim_ok =
-        HpackPrim.decode_str(hpack_prim_work, OVER_BLOCK, sizeof(OVER_BLOCK), &pos, out, sizeof(out), &out_len);
+    embed_bool hpack_prim_ok = HpackPrim.decode_str(hpack_prim_work, OVER_BLOCK, EMBED_SIZEOF(OVER_BLOCK), &pos, out,
+                                                    EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok);
 
     pos = 0;
     static const embed_u8 TEN[11] = {0x0a, '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
     char tiny[4];
     embed_bool hpack_prim_ok2 =
-        HpackPrim.decode_str(hpack_prim_work, TEN, sizeof(TEN), &pos, tiny, sizeof(tiny), &out_len);
+        HpackPrim.decode_str(hpack_prim_work, TEN, EMBED_SIZEOF(TEN), &pos, tiny, EMBED_SIZEOF(tiny), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok2);
 
     pos = 0;
     static const embed_u8 ONE[1] = {0x00};
-    embed_bool hpack_prim_ok3 = HpackPrim.decode_str(hpack_prim_work, ONE, 0, &pos, out, sizeof(out), &out_len);
+    embed_bool hpack_prim_ok3 = HpackPrim.decode_str(hpack_prim_work, ONE, 0, &pos, out, EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok3); // nothing to read
 
     // A length prefix whose continuation never terminates.
     pos = 0;
     static const embed_u8 BAD_LEN[2] = {0xff, 0x80};
     embed_bool hpack_prim_ok4 =
-        HpackPrim.decode_str(hpack_prim_work, BAD_LEN, sizeof(BAD_LEN), &pos, out, sizeof(out), &out_len);
+        HpackPrim.decode_str(hpack_prim_work, BAD_LEN, EMBED_SIZEOF(BAD_LEN), &pos, out, EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok4);
 
     // A Huffman literal whose padding is zeros and not the EOS prefix.
     pos = 0;
     static const embed_u8 BAD_PAD[2] = {0x81, 0x00};
     embed_bool hpack_prim_ok5 =
-        HpackPrim.decode_str(hpack_prim_work, BAD_PAD, sizeof(BAD_PAD), &pos, out, sizeof(out), &out_len);
+        HpackPrim.decode_str(hpack_prim_work, BAD_PAD, EMBED_SIZEOF(BAD_PAD), &pos, out, EMBED_SIZEOF(out), &out_len);
     TEST_ASSERT_FALSE(hpack_prim_ok5);
 }
 
@@ -475,11 +481,11 @@ void test_encode_str_picks_the_shorter_form(void)
 
     // "www.example.com" is fifteen octets raw and twelve Huffman-coded. Thus the H bit is 1, and the length is the
     // Huffman length: C.4.1's 0x8c.
-    embed_word hpack_prim_n = HpackPrim.encode_str(hpack_prim_work, out, sizeof(out), "www.example.com", 15);
+    embed_word hpack_prim_n = HpackPrim.encode_str(hpack_prim_work, out, EMBED_SIZEOF(out), "www.example.com", 15);
     embed_word n = hpack_prim_n;
     TEST_ASSERT_EQUAL_size_t(13, n);
     TEST_ASSERT_EQUAL_HEX8(0x8c, out[0]);
-    embed_bool hpack_prim_ok = HpackPrim.decode_str(hpack_prim_work, out, n, &pos, back, sizeof(back), &back_len);
+    embed_bool hpack_prim_ok = HpackPrim.decode_str(hpack_prim_work, out, n, &pos, back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_TRUE(hpack_prim_ok);
     TEST_ASSERT_EQUAL_size_t(15, back_len);
     TEST_ASSERT_EQUAL_MEMORY("www.example.com", back, 15);
@@ -487,18 +493,19 @@ void test_encode_str_picks_the_shorter_form(void)
     // Two octets whose Appendix B codes are 28 and 30 bits: Huffman makes them longer. Thus the raw
     // form wins and the H bit stays clear.
     static const char WIDE[2] = {(char)0x02, (char)0x0a};
-    embed_word hpack_prim_n2 = HpackPrim.encode_str(hpack_prim_work, out, sizeof(out), WIDE, sizeof(WIDE));
+    embed_word hpack_prim_n2 = HpackPrim.encode_str(hpack_prim_work, out, EMBED_SIZEOF(out), WIDE, EMBED_SIZEOF(WIDE));
     n = hpack_prim_n2;
     TEST_ASSERT_EQUAL_size_t(3, n);
     TEST_ASSERT_EQUAL_HEX8(0x02, out[0]); // H clear, length two
     pos = 0;
-    embed_bool hpack_prim_ok2 = HpackPrim.decode_str(hpack_prim_work, out, n, &pos, back, sizeof(back), &back_len);
+    embed_bool hpack_prim_ok2 =
+        HpackPrim.decode_str(hpack_prim_work, out, n, &pos, back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_TRUE(hpack_prim_ok2);
     TEST_ASSERT_EQUAL_size_t(2, back_len);
     TEST_ASSERT_EQUAL_MEMORY(WIDE, back, 2);
 
     // The empty string is one octet either way.
-    embed_word hpack_prim_n3 = HpackPrim.encode_str(hpack_prim_work, out, sizeof(out), "", 0);
+    embed_word hpack_prim_n3 = HpackPrim.encode_str(hpack_prim_work, out, EMBED_SIZEOF(out), "", 0);
     n = hpack_prim_n3;
     TEST_ASSERT_EQUAL_size_t(1, n);
     TEST_ASSERT_EQUAL_HEX8(0x00, out[0]);
@@ -521,17 +528,18 @@ void test_encode_str_round_trips_every_octet(void)
     }
 
     embed_u8 block[1024];
-    embed_word hpack_prim_n = HpackPrim.encode_str(hpack_prim_work, block, sizeof(block), in, sizeof(in));
+    embed_word hpack_prim_n = HpackPrim.encode_str(hpack_prim_work, block, EMBED_SIZEOF(block), in, EMBED_SIZEOF(in));
     embed_word n = hpack_prim_n;
     TEST_ASSERT_TRUE(n > 0);
 
     char back[256];
     embed_word back_len = 0;
     embed_word pos = 0;
-    embed_bool hpack_prim_ok = HpackPrim.decode_str(hpack_prim_work, block, n, &pos, back, sizeof(back), &back_len);
+    embed_bool hpack_prim_ok =
+        HpackPrim.decode_str(hpack_prim_work, block, n, &pos, back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_TRUE(hpack_prim_ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(in), back_len);
-    TEST_ASSERT_EQUAL_MEMORY(in, back, sizeof(in));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(in), back_len);
+    TEST_ASSERT_EQUAL_MEMORY(in, back, EMBED_SIZEOF(in));
     TEST_ASSERT_EQUAL_size_t(n, pos);
 }
 
@@ -548,10 +556,10 @@ void test_a_string_length_near_two_to_the_32_is_refused(void)
         embed_word pos = 0u;
         embed_word used = 0u;
         embed_u32 value = 0u;
-        TEST_ASSERT_TRUE(HpackPrim.decode_int(hpack_prim_work, block, sizeof(block), 7, &used, &value));
+        TEST_ASSERT_TRUE(HpackPrim.decode_int(hpack_prim_work, block, EMBED_SIZEOF(block), 7, &used, &value));
         TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFCu, value);
         TEST_ASSERT_FALSE(
-            HpackPrim.decode_str(hpack_prim_work, block, sizeof(block), &pos, out, sizeof(out), &out_len));
+            HpackPrim.decode_str(hpack_prim_work, block, EMBED_SIZEOF(block), &pos, out, EMBED_SIZEOF(out), &out_len));
         block[0] = 0xFFu; // the Huffman flag of sec 5.2
     }
 }
@@ -563,7 +571,7 @@ void test_an_integer_whose_sum_passes_32_bits_is_refused(void)
     static const embed_u8 PAST[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F};
     embed_word used = 0u;
     embed_u32 value = 0u;
-    TEST_ASSERT_FALSE(HpackPrim.decode_int(hpack_prim_work, PAST, sizeof(PAST), 8, &used, &value));
+    TEST_ASSERT_FALSE(HpackPrim.decode_int(hpack_prim_work, PAST, EMBED_SIZEOF(PAST), 8, &used, &value));
 }
 
 // A plain string into an output with no octet, and into one with room for the length only, gives 0.

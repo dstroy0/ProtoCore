@@ -40,16 +40,16 @@ void dbench_run(void)
     static embed_u8 bcc_frame[32];
     static embed_u8 crc_frame[32];
     Df1V.build_frame_args.buf = bcc_frame;
-    Df1V.build_frame_args.cap = sizeof(bcc_frame);
+    Df1V.build_frame_args.cap = EMBED_SIZEOF(bcc_frame);
     Df1V.build_frame_args.data = bcc_frame_data;
-    Df1V.build_frame_args.data_len = sizeof(bcc_frame_data);
+    Df1V.build_frame_args.data_len = EMBED_SIZEOF(bcc_frame_data);
     Df1V.build_frame_args.check = DF1_CHECK_BCC;
     Df1.build_frame(df1_work);
     embed_word bcc_frame_len = Df1V.n;
     Df1V.build_frame_args.buf = crc_frame;
-    Df1V.build_frame_args.cap = sizeof(crc_frame);
+    Df1V.build_frame_args.cap = EMBED_SIZEOF(crc_frame);
     Df1V.build_frame_args.data = crc_frame_data;
-    Df1V.build_frame_args.data_len = sizeof(crc_frame_data);
+    Df1V.build_frame_args.data_len = EMBED_SIZEOF(crc_frame_data);
     Df1V.build_frame_args.check = DF1_CHECK_CRC;
     Df1.build_frame(df1_work);
     embed_word crc_frame_len = Df1V.n;
@@ -64,24 +64,24 @@ void dbench_run(void)
         embed_word out_len;
 
         Df1V.bcc_args.data = bcc_data;
-        Df1V.bcc_args.len = sizeof(bcc_data);
-        DBENCH_BULK("Df1.bcc", 200000, sizeof(bcc_data), sink += (Df1.bcc(df1_work), Df1V.value));
+        Df1V.bcc_args.len = EMBED_SIZEOF(bcc_data);
+        DBENCH_BULK("Df1.bcc", 200000, EMBED_SIZEOF(bcc_data), sink += (Df1.bcc(df1_work), Df1V.value));
 
         Df1V.crc_args.data = crc_data;
-        Df1V.crc_args.len = sizeof(crc_data) - 1;
-        DBENCH_BULK("Df1.crc", 100000, sizeof(crc_data) - 1, sink16 += (Df1.crc(df1_work), Df1V.u16));
+        Df1V.crc_args.len = EMBED_SIZEOF(crc_data) - 1;
+        DBENCH_BULK("Df1.crc", 100000, EMBED_SIZEOF(crc_data) - 1, sink16 += (Df1.crc(df1_work), Df1V.u16));
 
         Df1V.build_frame_args.buf = bcc_frame;
-        Df1V.build_frame_args.cap = sizeof(bcc_frame);
+        Df1V.build_frame_args.cap = EMBED_SIZEOF(bcc_frame);
         Df1V.build_frame_args.data = bcc_frame_data;
-        Df1V.build_frame_args.data_len = sizeof(bcc_frame_data);
+        Df1V.build_frame_args.data_len = EMBED_SIZEOF(bcc_frame_data);
         Df1V.build_frame_args.check = DF1_CHECK_BCC;
         DBENCH_OP("Df1.build_frame BCC", 50000, sink += (Df1.build_frame(df1_work), Df1V.n));
 
         Df1V.build_frame_args.buf = crc_frame;
-        Df1V.build_frame_args.cap = sizeof(crc_frame);
+        Df1V.build_frame_args.cap = EMBED_SIZEOF(crc_frame);
         Df1V.build_frame_args.data = crc_frame_data;
-        Df1V.build_frame_args.data_len = sizeof(crc_frame_data);
+        Df1V.build_frame_args.data_len = EMBED_SIZEOF(crc_frame_data);
         Df1V.build_frame_args.check = DF1_CHECK_CRC;
         DBENCH_OP("Df1.build_frame CRC", 50000, sink += (Df1.build_frame(df1_work), Df1V.n));
 
@@ -89,7 +89,7 @@ void dbench_run(void)
         Df1V.parse_frame_args.len = bcc_frame_len;
         Df1V.parse_frame_args.check = DF1_CHECK_BCC;
         Df1V.parse_frame_args.out = out;
-        Df1V.parse_frame_args.out_cap = sizeof(out);
+        Df1V.parse_frame_args.out_cap = EMBED_SIZEOF(out);
         Df1V.parse_frame_args.out_len = &out_len;
         DBENCH_OP("Df1.parse_frame BCC", 50000, sink += (Df1.parse_frame(df1_work), Df1V.ok));
 
@@ -97,7 +97,7 @@ void dbench_run(void)
         Df1V.parse_frame_args.len = crc_frame_len;
         Df1V.parse_frame_args.check = DF1_CHECK_CRC;
         Df1V.parse_frame_args.out = out;
-        Df1V.parse_frame_args.out_cap = sizeof(out);
+        Df1V.parse_frame_args.out_cap = EMBED_SIZEOF(out);
         Df1V.parse_frame_args.out_len = &out_len;
         DBENCH_OP("Df1.parse_frame CRC", 50000, sink += (Df1.parse_frame(df1_work), Df1V.ok));
 

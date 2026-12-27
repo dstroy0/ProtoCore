@@ -86,7 +86,7 @@ static void harvest(void)
     for (embed_word i = 0; i < protocore_net_host_udp_count() && g_out_n < 16; i++)
     {
         const protocore_net_host_dgram *d = protocore_net_host_udp_at(i);
-        if (d->len <= sizeof(g_out[0]))
+        if (d->len <= EMBED_SIZEOF(g_out[0]))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_out[g_out_n]), .src = (d->data), .bytes = (d->len));
             g_out_len[g_out_n] = d->len;
@@ -133,8 +133,8 @@ static void keep_field(char *dst, embed_word cap, const char *want, const char *
 static void app_field(void *, embed_u32, embed_u64, const char *name, embed_word nlen, const char *value,
                       embed_word vlen)
 {
-    keep_field(g_method, sizeof(g_method), ":method", name, nlen, value, vlen);
-    keep_field(g_path, sizeof(g_path), ":path", name, nlen, value, vlen);
+    keep_field(g_method, EMBED_SIZEOF(g_method), ":method", name, nlen, value, vlen);
+    keep_field(g_path, EMBED_SIZEOF(g_path), ":path", name, nlen, value, vlen);
 }
 // Send a whole response in two steps: the head, then the body.
 static embed_bool answer(embed_u8 *h3, embed_u64 stream_id, const char *head, const void *body, embed_word len)
@@ -177,9 +177,9 @@ static void fill()
 
 static void config(QuicServerConfig *scfg, void (*rng)(embed_u8 *, embed_word))
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (scfg), .val = (embed_u8)(0), .bytes = (sizeof(*scfg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (scfg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*scfg)));
     scfg->cert_der = CERT;
-    scfg->cert_len = sizeof(CERT);
+    scfg->cert_len = EMBED_SIZEOF(CERT);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (scfg->ed25519_seed), .src = (SERVER_SEED), .bytes = (32));
     scfg->rng = rng;
 }
@@ -328,18 +328,18 @@ static embed_word build_client_hello(embed_u8 *out, const embed_u8 client_pub[32
     static const embed_u8 sa[] = {0x00, 0x0d, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07};
     static const embed_u8 ks[] = {0x00, 0x33, 0x00, 0x26, 0x00, 0x24, 0x00, 0x1d, 0x00, 0x20};
     static const embed_u8 al[] = {0x00, 0x10, 0x00, 0x05, 0x00, 0x03, 0x02, 'h', '3'};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sv), .bytes = (sizeof(sv)));
-    p += sizeof(sv);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sg), .bytes = (sizeof(sg)));
-    p += sizeof(sg);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sa), .bytes = (sizeof(sa)));
-    p += sizeof(sa);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (ks), .bytes = (sizeof(ks)));
-    p += sizeof(ks);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sv), .bytes = (EMBED_SIZEOF(sv)));
+    p += EMBED_SIZEOF(sv);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sg), .bytes = (EMBED_SIZEOF(sg)));
+    p += EMBED_SIZEOF(sg);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sa), .bytes = (EMBED_SIZEOF(sa)));
+    p += EMBED_SIZEOF(sa);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (ks), .bytes = (EMBED_SIZEOF(ks)));
+    p += EMBED_SIZEOF(ks);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (client_pub), .bytes = (32));
     p += 32;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (al), .bytes = (sizeof(al)));
-    p += sizeof(al);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (al), .bytes = (EMBED_SIZEOF(al)));
+    p += EMBED_SIZEOF(al);
     out[p++] = 0x00;
     out[p++] = 0x39;
     out[p++] = (embed_u8)(tp_len >> 8);
@@ -359,27 +359,27 @@ static embed_word build_client_hello(embed_u8 *out, const embed_u8 client_pub[32
 static embed_word make_client_initial(embed_u8 *dg, embed_word cap)
 {
     QuicInitialSecrets init;
-    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
+    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
-    own_scid(&ctp, sizeof(CLIENT_SCID));
+    own_scid(&ctp, EMBED_SIZEOF(CLIENT_SCID));
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
     ctp.initial_max_sd_uni = 1024;
     embed_u8 ctpe[128];
-    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, sizeof(ctpe));
+    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, EMBED_SIZEOF(ctpe));
     embed_word ctpl = quic_tp_n;
     embed_u8 client_pub[32];
     x25519.public_key(tw, CLIENT_PRIV, client_pub);
     embed_u8 ch[512];
     embed_word chl = build_client_hello(ch, client_pub, ctpe, ctpl);
     embed_u8 frames[1200];
-    embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, chl);
+    embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, ch, chl);
     embed_word fl = quic_frame_n;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
     fl = 1100;
-    return build_long(dg, cap, QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID), 0, &init.client,
-                      frames, fl);
+    return build_long(dg, cap, QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID, EMBED_SIZEOF(CLIENT_SCID), 0,
+                      &init.client, frames, fl);
 }
 
 typedef struct
@@ -409,7 +409,7 @@ static embed_bool response_ok(QuicPacketKeys *ap_s)
         {
             continue;
         }
-        embed_word p2 = open_short(dg, len, sizeof(CLIENT_SCID), ap_s, plain);
+        embed_word p2 = open_short(dg, len, EMBED_SIZEOF(CLIENT_SCID), ap_s, plain);
         if (p2 == PROTOCORE_WORD_MAX)
         {
             continue;
@@ -452,7 +452,7 @@ static embed_bool response_ok(QuicPacketKeys *ap_s)
                     char sc[128];
                     StatusCapture e = {status};
                     embed_bool qpack_ok =
-                        Qpack.decode(qpack_work, hp, (embed_word)hf.length, sc, sizeof(sc), capture_status, &e);
+                        Qpack.decode(qpack_work, hp, (embed_word)hf.length, sc, EMBED_SIZEOF(sc), capture_status, &e);
                     (void)qpack_ok;
                 }
                 else if (hf.type == H3_DATA)
@@ -491,29 +491,29 @@ void test_quic_server_http3_get()
     TEST_ASSERT_TRUE(QuicServer.ok);
 
     QuicInitialSecrets init;
-    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
+    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
 
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
-    own_scid(&ctp, sizeof(CLIENT_SCID));
+    own_scid(&ctp, EMBED_SIZEOF(CLIENT_SCID));
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
     ctp.initial_max_sd_uni = 1024;
     embed_u8 ctpe[128];
-    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, sizeof(ctpe));
+    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, EMBED_SIZEOF(ctpe));
     embed_word ctpl = quic_tp_n;
     embed_u8 client_pub[32];
     x25519.public_key(tw, CLIENT_PRIV, client_pub);
     embed_u8 ch[512];
     embed_word chl = build_client_hello(ch, client_pub, ctpe, ctpl);
     embed_u8 frames[1200];
-    embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, chl);
+    embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, ch, chl);
     embed_word fl = quic_frame_n;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
     fl = 1100;
     embed_u8 dg[1500];
-    embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
-                               0, &init.client, frames, fl);
+    embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
+                               EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, frames, fl);
 
     feed(dg, dl, "192.0.2.10", 40000, 0);
     QuicServer.active_conns(protocore_quic_server_span());
@@ -546,7 +546,7 @@ void test_quic_server_http3_get()
     Tls13Ks.early(EMBED_NULL);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ecdhe = ecdhe;
-    Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
+    Tls13KsV.step.ecdhe_len = EMBED_SIZEOF(ecdhe);
     Tls13KsV.step.ch_sh_hash = chsh;
     Tls13Ks.handshake(EMBED_NULL);
     QuicPacketKeys hs_s, hs_c, ap_s, ap_c;
@@ -565,11 +565,11 @@ void test_quic_server_http3_get()
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_CLIENT_AP, &ap_c);
 
     embed_u8 ifr[64];
-    quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, sizeof(ifr), 0, 0, 0);
+    quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, EMBED_SIZEOF(ifr), 0, 0, 0);
     embed_word ifl = quic_frame_n;
     embed_u8 idg[256];
-    embed_word idl = build_long(idg, sizeof(idg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID,
-                                sizeof(CLIENT_SCID), 1, &init.client, ifr, ifl);
+    embed_word idl = build_long(idg, EMBED_SIZEOF(idg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
+                                EMBED_SIZEOF(CLIENT_SCID), 1, &init.client, ifr, ifl);
     embed_u8 cfin[36] = {TLS_HS_FINISHED, 0x00, 0x00, 0x20};
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.finished_args.base_secret = cks.s + TLS13_KS_CLIENT_HS;
@@ -577,31 +577,32 @@ void test_quic_server_http3_get()
     Tls13KsV.finished_args.out = cfin + 4;
     Tls13Ks.finished_mac(EMBED_NULL);
     embed_u8 hfr[64];
-    quic_frame_n = QuicFrame.build_ack(quic_frame_work, hfr, sizeof(hfr), 0, 0, 0);
+    quic_frame_n = QuicFrame.build_ack(quic_frame_work, hfr, EMBED_SIZEOF(hfr), 0, 0, 0);
     embed_word hfl = quic_frame_n;
-    quic_frame_n = QuicFrame.build_crypto(quic_frame_work, hfr + hfl, sizeof(hfr) - hfl, 0, cfin, sizeof(cfin));
+    quic_frame_n =
+        QuicFrame.build_crypto(quic_frame_work, hfr + hfl, EMBED_SIZEOF(hfr) - hfl, 0, cfin, EMBED_SIZEOF(cfin));
     hfl += quic_frame_n;
-    embed_word hdl = build_long(idg + idl, sizeof(idg) - idl, QUIC_LP_HANDSHAKE, ODCID, sizeof(ODCID), CLIENT_SCID,
-                                sizeof(CLIENT_SCID), 0, &hs_c, hfr, hfl);
+    embed_word hdl = build_long(idg + idl, EMBED_SIZEOF(idg) - idl, QUIC_LP_HANDSHAKE, ODCID, EMBED_SIZEOF(ODCID),
+                                CLIENT_SCID, EMBED_SIZEOF(CLIENT_SCID), 0, &hs_c, hfr, hfl);
     feed(idg, idl + hdl, "192.0.2.10", 40000, 0);
 
     embed_u8 block[128];
-    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, EMBED_SIZEOF(block));
     embed_word bp = qpack_n;
-    qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":method", 7, "GET", 3);
+    qpack_n = Qpack.encode_header(qpack_work, block + bp, EMBED_SIZEOF(block) - bp, ":method", 7, "GET", 3);
     bp += qpack_n;
-    qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":path", 5, "/hello", 6);
+    qpack_n = Qpack.encode_header(qpack_work, block + bp, EMBED_SIZEOF(block) - bp, ":path", 5, "/hello", 6);
     bp += qpack_n;
-    qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":authority", 10, "h3.test", 7);
+    qpack_n = Qpack.encode_header(qpack_work, block + bp, EMBED_SIZEOF(block) - bp, ":authority", 10, "h3.test", 7);
     bp += qpack_n;
     embed_u8 h3req[256];
-    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, h3req, sizeof(h3req), block, bp);
+    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, h3req, EMBED_SIZEOF(h3req), block, bp);
     embed_word h3l = h3_frame_n;
     embed_u8 sfr[300];
-    quic_frame_n = QuicFrame.build_stream(quic_frame_work, sfr, sizeof(sfr), 0, 0, h3req, h3l, EMBED_TRUE);
+    quic_frame_n = QuicFrame.build_stream(quic_frame_work, sfr, EMBED_SIZEOF(sfr), 0, 0, h3req, h3l, EMBED_TRUE);
     embed_word sfrl = quic_frame_n;
     embed_u8 s1[512];
-    embed_word s1l = build_short(s1, sizeof(s1), SERVER_SCID, sizeof(SERVER_SCID), 0, &ap_c, sfr, sfrl);
+    embed_word s1l = build_short(s1, EMBED_SIZEOF(s1), SERVER_SCID, EMBED_SIZEOF(SERVER_SCID), 0, &ap_c, sfr, sfrl);
 
     feed(s1, s1l, "192.0.2.10", 40000, 0);
 
@@ -631,7 +632,7 @@ void test_idle_connection_reaped()
     TEST_ASSERT_TRUE(QuicServer.ok);
 
     embed_u8 dg[1500];
-    embed_word dl = make_client_initial(dg, sizeof(dg));
+    embed_word dl = make_client_initial(dg, EMBED_SIZEOF(dg));
     feed(dg, dl, "192.0.2.10", 40000, now);
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);
@@ -661,9 +662,9 @@ static embed_word make_min_initial(embed_u8 *dg, embed_word cap, const embed_u8 
     QuicInitialSecrets init;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, dcid, dcl, &init);
     embed_u8 frames[64];
-    const embed_word fl = QuicFrame.build_padding(quic_frame_work, frames, sizeof(frames), 20);
-    return build_long(dg, cap, QUIC_LP_INITIAL, dcid, dcl, CLIENT_SCID, sizeof(CLIENT_SCID), 0, &init.client, frames,
-                      fl);
+    const embed_word fl = QuicFrame.build_padding(quic_frame_work, frames, EMBED_SIZEOF(frames), 20);
+    return build_long(dg, cap, QUIC_LP_INITIAL, dcid, dcl, CLIENT_SCID, EMBED_SIZEOF(CLIENT_SCID), 0, &init.client,
+                      frames, fl);
 }
 
 void test_quic_server_input_guards()
@@ -703,7 +704,7 @@ void test_quic_server_input_guards()
     embed_u8 one[1] = {0x40};
     feed(one, 0, "192.0.2.1", 1, 0);
     static embed_u8 huge[PROTOCORE_QUIC_MAX_DATAGRAM + 1];
-    feed(huge, sizeof(huge), "192.0.2.1", 1, 0);
+    feed(huge, EMBED_SIZEOF(huge), "192.0.2.1", 1, 0);
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(0, QuicServer.u8);
     TEST_ASSERT_EQUAL_INT(0, (int)protocore_net_host_udp_sent());
@@ -712,11 +713,11 @@ void test_quic_server_input_guards()
     TEST_ASSERT_FALSE(answer(EMBED_NULL, 0, "HTTP/1.1 200 OK\r\n\r\n", EMBED_NULL, 0u));
 
     embed_u8 bad_long[1] = {0xC0};
-    feed(bad_long, sizeof(bad_long), "192.0.2.1", 1, 0);
+    feed(bad_long, EMBED_SIZEOF(bad_long), "192.0.2.1", 1, 0);
     embed_u8 short_tiny[2] = {0x40, 0x00};
-    feed(short_tiny, sizeof(short_tiny), "192.0.2.1", 1, 0);
+    feed(short_tiny, EMBED_SIZEOF(short_tiny), "192.0.2.1", 1, 0);
     embed_u8 short_unknown[1 + PROTOCORE_QUIC_SCID_LEN] = {0x40, 9, 9, 9, 9, 9, 9, 9, 9};
-    feed(short_unknown, sizeof(short_unknown), "192.0.2.1", 1, 0);
+    feed(short_unknown, EMBED_SIZEOF(short_unknown), "192.0.2.1", 1, 0);
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(0, QuicServer.u8);
 
@@ -739,13 +740,13 @@ void test_ingest_ring_drops_past_capacity()
     embed_u8 dcid_a[8] = {0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7};
     embed_u8 dcid_b[8] = {0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7};
     embed_u8 a[256], b[256], junk[1] = {0x40};
-    embed_word al = make_min_initial(a, sizeof(a), dcid_a, sizeof(dcid_a));
-    embed_word bl = make_min_initial(b, sizeof(b), dcid_b, sizeof(dcid_b));
+    embed_word al = make_min_initial(a, EMBED_SIZEOF(a), dcid_a, EMBED_SIZEOF(dcid_a));
+    embed_word bl = make_min_initial(b, EMBED_SIZEOF(b), dcid_b, EMBED_SIZEOF(dcid_b));
 
     deliver(a, al, "192.0.2.1", 1);
     for (int i = 0; i < PROTOCORE_QUIC_INGEST_RING - 3; i++)
     {
-        deliver(junk, sizeof(junk), "192.0.2.1", 1);
+        deliver(junk, EMBED_SIZEOF(junk), "192.0.2.1", 1);
     }
     deliver(b, bl, "192.0.2.1", 1);
     run(0);
@@ -764,7 +765,7 @@ void test_ingest_ring_drops_past_capacity()
     deliver(a, al, "192.0.2.1", 1);
     for (int i = 0; i < PROTOCORE_QUIC_INGEST_RING; i++)
     {
-        deliver(junk, sizeof(junk), "192.0.2.1", 1);
+        deliver(junk, EMBED_SIZEOF(junk), "192.0.2.1", 1);
     }
     deliver(b, bl, "192.0.2.1", 1);
     run(0);
@@ -791,7 +792,7 @@ void test_quic_server_pool_full()
     {
         embed_u8 dcid[8] = {0xA0, (embed_u8)i, 0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5};
         embed_u8 dg[256];
-        embed_word dl = make_min_initial(dg, sizeof(dg), dcid, sizeof(dcid));
+        embed_word dl = make_min_initial(dg, EMBED_SIZEOF(dg), dcid, EMBED_SIZEOF(dcid));
         deliver(dg, dl, "192.0.2.10", 40000);
     }
     run(0);
@@ -814,7 +815,7 @@ void test_quic_server_replies_to_the_captured_peer()
     TEST_ASSERT_TRUE(QuicServer.ok);
 
     embed_u8 dg[1500];
-    embed_word dl = make_client_initial(dg, sizeof(dg));
+    embed_word dl = make_client_initial(dg, EMBED_SIZEOF(dg));
     // The longest text of a dotted quad, 15 characters, from a source that names one host. RFC 1122 sec 3.2.1.3
     // discards a datagram from a broadcast source. Thus 255.255.255.255 does not arrive.
     feed(dg, dl, "223.255.255.254", 40009, 0);
@@ -849,7 +850,7 @@ void test_quic_server_answers_an_ipv6_peer()
     TEST_ASSERT_TRUE(QuicServer.ok);
 
     embed_u8 dg[1500];
-    embed_word dl = make_client_initial(dg, sizeof(dg));
+    embed_word dl = make_client_initial(dg, EMBED_SIZEOF(dg));
     feed(dg, dl, "2001:db8:1:2:ffff:ffff:ffff:fffe", 40010, 0);
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);
@@ -880,7 +881,7 @@ void test_quic_server_unknown_id_with_active_conn()
     TEST_ASSERT_TRUE(QuicServer.ok);
 
     embed_u8 dg0[256];
-    embed_word dl0 = make_min_initial(dg0, sizeof(dg0), ODCID, sizeof(ODCID));
+    embed_word dl0 = make_min_initial(dg0, EMBED_SIZEOF(dg0), ODCID, EMBED_SIZEOF(ODCID));
     feed(dg0, dl0, "192.0.2.10", 40000, 0);
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);
@@ -920,7 +921,7 @@ void test_quic_server_route_header_edges()
     TEST_ASSERT_TRUE(QuicServer.ok);
 
     embed_u8 dg0[256];
-    embed_word dl0 = make_min_initial(dg0, sizeof(dg0), ODCID, sizeof(ODCID));
+    embed_word dl0 = make_min_initial(dg0, EMBED_SIZEOF(dg0), ODCID, EMBED_SIZEOF(ODCID));
     feed(dg0, dl0, "192.0.2.10", 40000, 0);
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);
@@ -928,23 +929,23 @@ void test_quic_server_route_header_edges()
     embed_u8 short_dcid[4] = {0x11, 0x22, 0x33, 0x44};
     embed_u8 hs_hdr[64];
     embed_word quic_packet_n =
-        QuicPacket.build_long_header(quic_packet_work, hs_hdr, sizeof(hs_hdr), QUIC_LP_HANDSHAKE, QUIC_VERSION_1,
-                                     short_dcid, sizeof(short_dcid), CLIENT_SCID, sizeof(CLIENT_SCID), 1);
+        QuicPacket.build_long_header(quic_packet_work, hs_hdr, EMBED_SIZEOF(hs_hdr), QUIC_LP_HANDSHAKE, QUIC_VERSION_1,
+                                     short_dcid, EMBED_SIZEOF(short_dcid), CLIENT_SCID, EMBED_SIZEOF(CLIENT_SCID), 1);
     embed_word hs_len = quic_packet_n;
     deliver(hs_hdr, hs_len, "192.0.2.11", 40001);
 
     embed_u8 other_dcid[8] = {0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78};
     embed_u8 ver_hdr[64];
     quic_packet_n =
-        QuicPacket.build_long_header(quic_packet_work, ver_hdr, sizeof(ver_hdr), QUIC_LP_INITIAL, 0xAABBCCDDu,
-                                     other_dcid, sizeof(other_dcid), CLIENT_SCID, sizeof(CLIENT_SCID), 1);
+        QuicPacket.build_long_header(quic_packet_work, ver_hdr, EMBED_SIZEOF(ver_hdr), QUIC_LP_INITIAL, 0xAABBCCDDu,
+                                     other_dcid, EMBED_SIZEOF(other_dcid), CLIENT_SCID, EMBED_SIZEOF(CLIENT_SCID), 1);
     embed_word ver_len = quic_packet_n;
     deliver(ver_hdr, ver_len, "192.0.2.12", 40002);
 
     embed_u8 scid_hdr[64];
-    quic_packet_n =
-        QuicPacket.build_long_header(quic_packet_work, scid_hdr, sizeof(scid_hdr), QUIC_LP_HANDSHAKE, QUIC_VERSION_1,
-                                     SERVER_SCID, sizeof(SERVER_SCID), CLIENT_SCID, sizeof(CLIENT_SCID), 1);
+    quic_packet_n = QuicPacket.build_long_header(quic_packet_work, scid_hdr, EMBED_SIZEOF(scid_hdr), QUIC_LP_HANDSHAKE,
+                                                 QUIC_VERSION_1, SERVER_SCID, EMBED_SIZEOF(SERVER_SCID), CLIENT_SCID,
+                                                 EMBED_SIZEOF(CLIENT_SCID), 1);
     embed_word scid_hdr_len = quic_packet_n;
     deliver(scid_hdr, scid_hdr_len, "192.0.2.13", 40003);
 
@@ -958,7 +959,7 @@ void test_quic_server_route_header_edges()
     {
         wrong_scid[1 + i] = (embed_u8)(0xEE + i);
     }
-    feed(wrong_scid, sizeof(wrong_scid), "192.0.2.14", 40004, 0);
+    feed(wrong_scid, EMBED_SIZEOF(wrong_scid), "192.0.2.14", 40004, 0);
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);
 
@@ -981,25 +982,25 @@ void test_quic_server_close_reaped_before_idle()
     TEST_ASSERT_TRUE(QuicServer.ok);
 
     QuicInitialSecrets init;
-    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
+    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
 
     embed_u8 frames0[64];
-    embed_word quic_frame_n = QuicFrame.build_padding(quic_frame_work, frames0, sizeof(frames0), 20);
+    embed_word quic_frame_n = QuicFrame.build_padding(quic_frame_work, frames0, EMBED_SIZEOF(frames0), 20);
     embed_word fl0 = quic_frame_n;
     embed_u8 dg0[256];
-    embed_word dl0 = build_long(dg0, sizeof(dg0), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID,
-                                sizeof(CLIENT_SCID), 0, &init.client, frames0, fl0);
+    embed_word dl0 = build_long(dg0, EMBED_SIZEOF(dg0), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
+                                EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, frames0, fl0);
     feed(dg0, dl0, "192.0.2.20", 40010, now);
     QuicServer.active_conns(protocore_quic_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, QuicServer.u8);
 
     embed_u8 cc_frames[64];
-    quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, cc_frames, sizeof(cc_frames), EMBED_FALSE, 0, 0,
-                                                    EMBED_NULL, 0);
+    quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, cc_frames, EMBED_SIZEOF(cc_frames), EMBED_FALSE, 0,
+                                                    0, EMBED_NULL, 0);
     embed_word cc_len = quic_frame_n;
     embed_u8 dg1[256];
-    embed_word dl1 = build_long(dg1, sizeof(dg1), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID,
-                                sizeof(CLIENT_SCID), 1, &init.client, cc_frames, cc_len);
+    embed_word dl1 = build_long(dg1, EMBED_SIZEOF(dg1), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
+                                EMBED_SIZEOF(CLIENT_SCID), 1, &init.client, cc_frames, cc_len);
     now += 5;
     feed(dg1, dl1, "192.0.2.20", 40010, now);
     QuicServer.active_conns(protocore_quic_server_span());
@@ -1023,29 +1024,29 @@ void test_quic_server_on_request_null()
     TEST_ASSERT_TRUE(QuicServer.ok);
 
     QuicInitialSecrets init;
-    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
+    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
 
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
-    own_scid(&ctp, sizeof(CLIENT_SCID));
+    own_scid(&ctp, EMBED_SIZEOF(CLIENT_SCID));
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
     ctp.initial_max_sd_uni = 1024;
     embed_u8 ctpe[128];
-    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, sizeof(ctpe));
+    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, EMBED_SIZEOF(ctpe));
     embed_word ctpl = quic_tp_n;
     embed_u8 client_pub[32];
     x25519.public_key(tw, CLIENT_PRIV, client_pub);
     embed_u8 ch[512];
     embed_word chl = build_client_hello(ch, client_pub, ctpe, ctpl);
     embed_u8 frames[1200];
-    embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, chl);
+    embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, ch, chl);
     embed_word fl = quic_frame_n;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
     fl = 1100;
     embed_u8 dg[1500];
-    embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
-                               0, &init.client, frames, fl);
+    embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
+                               EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, frames, fl);
 
     feed(dg, dl, "192.0.2.10", 40000, 0);
     QuicServer.active_conns(protocore_quic_server_span());
@@ -1078,7 +1079,7 @@ void test_quic_server_on_request_null()
     Tls13Ks.early(EMBED_NULL);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ecdhe = ecdhe;
-    Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
+    Tls13KsV.step.ecdhe_len = EMBED_SIZEOF(ecdhe);
     Tls13KsV.step.ch_sh_hash = chsh;
     Tls13Ks.handshake(EMBED_NULL);
     QuicPacketKeys hs_s, hs_c, ap_c;
@@ -1096,11 +1097,11 @@ void test_quic_server_on_request_null()
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_CLIENT_AP, &ap_c);
 
     embed_u8 ifr[64];
-    quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, sizeof(ifr), 0, 0, 0);
+    quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, EMBED_SIZEOF(ifr), 0, 0, 0);
     embed_word ifl = quic_frame_n;
     embed_u8 idg[256];
-    embed_word idl = build_long(idg, sizeof(idg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID,
-                                sizeof(CLIENT_SCID), 1, &init.client, ifr, ifl);
+    embed_word idl = build_long(idg, EMBED_SIZEOF(idg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
+                                EMBED_SIZEOF(CLIENT_SCID), 1, &init.client, ifr, ifl);
     embed_u8 cfin[36] = {TLS_HS_FINISHED, 0x00, 0x00, 0x20};
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.finished_args.base_secret = cks.s + TLS13_KS_CLIENT_HS;
@@ -1108,31 +1109,32 @@ void test_quic_server_on_request_null()
     Tls13KsV.finished_args.out = cfin + 4;
     Tls13Ks.finished_mac(EMBED_NULL);
     embed_u8 hfr[64];
-    quic_frame_n = QuicFrame.build_ack(quic_frame_work, hfr, sizeof(hfr), 0, 0, 0);
+    quic_frame_n = QuicFrame.build_ack(quic_frame_work, hfr, EMBED_SIZEOF(hfr), 0, 0, 0);
     embed_word hfl = quic_frame_n;
-    quic_frame_n = QuicFrame.build_crypto(quic_frame_work, hfr + hfl, sizeof(hfr) - hfl, 0, cfin, sizeof(cfin));
+    quic_frame_n =
+        QuicFrame.build_crypto(quic_frame_work, hfr + hfl, EMBED_SIZEOF(hfr) - hfl, 0, cfin, EMBED_SIZEOF(cfin));
     hfl += quic_frame_n;
-    embed_word hdl = build_long(idg + idl, sizeof(idg) - idl, QUIC_LP_HANDSHAKE, ODCID, sizeof(ODCID), CLIENT_SCID,
-                                sizeof(CLIENT_SCID), 0, &hs_c, hfr, hfl);
+    embed_word hdl = build_long(idg + idl, EMBED_SIZEOF(idg) - idl, QUIC_LP_HANDSHAKE, ODCID, EMBED_SIZEOF(ODCID),
+                                CLIENT_SCID, EMBED_SIZEOF(CLIENT_SCID), 0, &hs_c, hfr, hfl);
     feed(idg, idl + hdl, "192.0.2.10", 40000, 0);
 
     embed_u8 block[128];
-    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, EMBED_SIZEOF(block));
     embed_word bp = qpack_n;
-    qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":method", 7, "GET", 3);
+    qpack_n = Qpack.encode_header(qpack_work, block + bp, EMBED_SIZEOF(block) - bp, ":method", 7, "GET", 3);
     bp += qpack_n;
-    qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":path", 5, "/hello", 6);
+    qpack_n = Qpack.encode_header(qpack_work, block + bp, EMBED_SIZEOF(block) - bp, ":path", 5, "/hello", 6);
     bp += qpack_n;
-    qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":authority", 10, "h3.test", 7);
+    qpack_n = Qpack.encode_header(qpack_work, block + bp, EMBED_SIZEOF(block) - bp, ":authority", 10, "h3.test", 7);
     bp += qpack_n;
     embed_u8 h3req[256];
-    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, h3req, sizeof(h3req), block, bp);
+    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, h3req, EMBED_SIZEOF(h3req), block, bp);
     embed_word h3l = h3_frame_n;
     embed_u8 sfr[300];
-    quic_frame_n = QuicFrame.build_stream(quic_frame_work, sfr, sizeof(sfr), 0, 0, h3req, h3l, EMBED_TRUE);
+    quic_frame_n = QuicFrame.build_stream(quic_frame_work, sfr, EMBED_SIZEOF(sfr), 0, 0, h3req, h3l, EMBED_TRUE);
     embed_word sfrl = quic_frame_n;
     embed_u8 s1[512];
-    embed_word s1l = build_short(s1, sizeof(s1), SERVER_SCID, sizeof(SERVER_SCID), 0, &ap_c, sfr, sfrl);
+    embed_word s1l = build_short(s1, EMBED_SIZEOF(s1), SERVER_SCID, EMBED_SIZEOF(SERVER_SCID), 0, &ap_c, sfr, sfrl);
 
     feed(s1, s1l, "192.0.2.10", 40000, 0);
 

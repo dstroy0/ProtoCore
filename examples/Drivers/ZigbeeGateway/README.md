@@ -21,7 +21,7 @@ ASH puts each frame in the form `[control | payload | CRC16]`. It does the stuff
 bytes, and ends with a Flag `0x7E`. `services/radio/zigbee` does the frame format:
 
 ```cpp
-int n = Zigbee.ash_frame_decode(zigbee_work, g_buf, g_len, &control, payload, sizeof(payload), &plen);
+int n = Zigbee.ash_frame_decode(zigbee_work, g_buf, g_len, &control, payload, EMBED_SIZEOF(payload), &plen);
 
 Gateway.uplink(protocore_gateway_span(), RADIO_PORT, node, payload, plen, 0);
 ```

@@ -82,7 +82,7 @@ void protocore_rfc1951_build_fixed(const embed_u8 *work)
 
     // Canonical code assignment (RFC 1951 sec 3.2.2) for the lit/length alphabet.
     embed_u16 bl_count[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = bl_count, .val = 0, .bytes = sizeof(bl_count));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bl_count, .val = 0, .bytes = EMBED_SIZEOF(bl_count));
     for (sym = 0; sym < 288; sym++)
     {
         bl_count[ll_len[sym]]++;

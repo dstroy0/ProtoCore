@@ -31,7 +31,7 @@ void dbench_run(void)
 {
     // Standard data frame, id 0x123, 8 data bytes (test_standard_data_frame in test_bus_capture.cpp).
     static CanFrame std8;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&std8), .val = (embed_u8)(0), .bytes = (sizeof(std8)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&std8), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(std8)));
     std8.id = 0x123;
     std8.extended = EMBED_FALSE;
     std8.rtr = EMBED_FALSE;
@@ -43,7 +43,7 @@ void dbench_run(void)
 
     // Extended (29-bit) J1939-style id, 2 data bytes (test_extended_id_sets_eff).
     static CanFrame ext2;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ext2), .val = (embed_u8)(0), .bytes = (sizeof(ext2)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ext2), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(ext2)));
     ext2.id = 0x18FEF100;
     ext2.extended = EMBED_TRUE;
     ext2.dlc = 2;
@@ -52,7 +52,7 @@ void dbench_run(void)
 
     // RTR frame, no data (test_rtr_flag_and_no_data).
     static CanFrame rtr4;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rtr4), .val = (embed_u8)(0), .bytes = (sizeof(rtr4)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rtr4), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(rtr4)));
     rtr4.id = 0x7FF;
     rtr4.rtr = EMBED_TRUE;
     rtr4.dlc = 4;
@@ -67,7 +67,7 @@ void dbench_run(void)
         volatile embed_word sink = 0;
         BusCaptureV.can_to_socketcan_args.f = &std8;
         BusCaptureV.can_to_socketcan_args.out = out;
-        BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+        BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
         DBENCH_BULK("can_to_socketcan std8", 100000, PROTOCORE_SOCKETCAN_FRAME_LEN,
                     (BusCapture.can_to_socketcan(protocore_bus_capture_span()), sink += BusCaptureV.n));
         BusCaptureV.can_to_socketcan_args.f = &ext2;
@@ -77,7 +77,7 @@ void dbench_run(void)
         DBENCH_OP("can_to_socketcan rtr4", 100000,
                   (BusCapture.can_to_socketcan(protocore_bus_capture_span()), sink += BusCaptureV.n));
         PcapV.args.out = pcap_hdr;
-        PcapV.args.cap = sizeof(pcap_hdr);
+        PcapV.args.cap = EMBED_SIZEOF(pcap_hdr);
         PcapV.args.linktype = PROTOCORE_DLT_CAN_SOCKETCAN;
         DBENCH_OP("Pcap.global_header can", 100000, Pcap.global_header(pcap_work); sink += PcapV.n);
         (void)sink;

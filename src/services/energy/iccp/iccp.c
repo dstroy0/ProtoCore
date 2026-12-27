@@ -67,7 +67,7 @@ embed_word protocore_iccp_state_q(embed_u8 state, embed_u8 flags, const embed_u8
     embed_u8 inner[16];
     embed_word n = 0;
     embed_u8 sq = (embed_u8)(((state & 0x3) << 6) | (flags & ICCP_QUAL_MASK)); // state in high bits + quality
-    embed_word r = tlv(0x85, &sq, 1, inner + n, sizeof(inner) - n);
+    embed_word r = tlv(0x85, &sq, 1, inner + n, EMBED_SIZEOF(inner) - n);
     if (!r)
     {
         return 0;
@@ -75,7 +75,7 @@ embed_word protocore_iccp_state_q(embed_u8 state, embed_u8 flags, const embed_u8
     n += r;
     if (time)
     {
-        r = tlv(0x17, time, 4, inner + n, sizeof(inner) - n);
+        r = tlv(0x17, time, 4, inner + n, EMBED_SIZEOF(inner) - n);
         if (!r)
         {
             return 0;
@@ -96,14 +96,14 @@ embed_word protocore_iccp_real_q(embed_i32 milli, embed_u8 flags, const embed_u8
     embed_word n = 0;
     embed_u8 ic[5];
     embed_word il = int_content(milli, ic);
-    embed_word r = tlv(0x02, ic, il, inner + n, sizeof(inner) - n); // INTEGER value
+    embed_word r = tlv(0x02, ic, il, inner + n, EMBED_SIZEOF(inner) - n); // INTEGER value
     if (!r)
     {
         return 0;
     }
     n += r;
     embed_u8 q = (embed_u8)(flags & ICCP_QUAL_MASK);
-    r = tlv(0x85, &q, 1, inner + n, sizeof(inner) - n); // quality
+    r = tlv(0x85, &q, 1, inner + n, EMBED_SIZEOF(inner) - n); // quality
     if (!r)
     {
         return 0;
@@ -111,7 +111,7 @@ embed_word protocore_iccp_real_q(embed_i32 milli, embed_u8 flags, const embed_u8
     n += r;
     if (time)
     {
-        r = tlv(0x17, time, 4, inner + n, sizeof(inner) - n);
+        r = tlv(0x17, time, 4, inner + n, EMBED_SIZEOF(inner) - n);
         if (!r)
         {
             return 0;

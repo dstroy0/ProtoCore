@@ -40,7 +40,7 @@ typedef struct
 // takes the front so its own alignment is the borrow's.
 #define KEXHASH_OFF_HASH 0u
 #define KEXHASH_OFF_CTX (KEXHASH_OFF_HASH + IDEMIP_SHA512_WORK_BYTES)
-EMBED_STATIC_ASSERT(KEXHASH_OFF_CTX + sizeof(SshKexHashCtx) <= PROTOCORE_SSH_KEXHASH_BORROW,
+EMBED_STATIC_ASSERT(KEXHASH_OFF_CTX + EMBED_SIZEOF(SshKexHashCtx) <= PROTOCORE_SSH_KEXHASH_BORROW,
                     "PROTOCORE_SSH_KEXHASH_BORROW is short of the SHA-512 region and the selection - raise it "
                     "in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 EMBED_STATIC_ASSERT(IDEMIP_SHA256_STREAM_BYTES <= IDEMIP_SHA512_WORK_BYTES,
@@ -51,7 +51,7 @@ EMBED_STATIC_ASSERT(IDEMIP_SHA256_STREAM_BYTES <= IDEMIP_SHA512_WORK_BYTES,
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    KEXHASH_OFF_CTX % _Alignof(SshKexHashCtx) == 0,
+    KEXHASH_OFF_CTX % EMBED_ALIGNOF(SshKexHashCtx) == 0,
     "KEXHASH_OFF_CTX is not a multiple of alignof(SshKexHashCtx) - KEXHASH_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 

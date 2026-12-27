@@ -38,7 +38,7 @@ static void arm(SclConn *c)
 void test_init_starts_in_init_with_no_fault(void)
 {
     SclConn c;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (embed_u8)(0xEE), .bytes = (sizeof(c)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(c)));
     arm(&c);
     TEST_ASSERT_EQUAL_INT(SCL_STATE_INIT, protocore_scl_state(&c));
     TEST_ASSERT_EQUAL_INT(SCL_FAULT_PROTOCORE_NONE, protocore_scl_fault(&c));

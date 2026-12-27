@@ -54,7 +54,7 @@ EMBED_STATIC_ASSERT(
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_SCP_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SSH_SCP_OFF_CTX + sizeof(SshScpCtx) <= PROTOCORE_SSH_SCP_BORROW,
+EMBED_STATIC_ASSERT(SSH_SCP_OFF_CTX + EMBED_SIZEOF(SshScpCtx) <= PROTOCORE_SSH_SCP_BORROW,
                     "PROTOCORE_SSH_SCP_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -62,7 +62,7 @@ EMBED_STATIC_ASSERT(SSH_SCP_OFF_CTX + sizeof(SshScpCtx) <= PROTOCORE_SSH_SCP_BOR
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(SSH_SCP_OFF_CTX % _Alignof(SshScpCtx) == 0,
+EMBED_STATIC_ASSERT(SSH_SCP_OFF_CTX % EMBED_ALIGNOF(SshScpCtx) == 0,
                     "SSH_SCP_OFF_CTX is not a multiple of alignof(SshScpCtx) - SSH_SCP_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -179,7 +179,7 @@ static void scp_put(ScpConn *c, const void *record, embed_word len)
 static void ack(ScpConn *c)
 {
     static const embed_u8 ACK_OK = PROTOCORE_SCP_ACK_OK;
-    scp_put(c, &ACK_OK, sizeof(ACK_OK));
+    scp_put(c, &ACK_OK, EMBED_SIZEOF(ACK_OK));
 }
 
 // Asks the store for the facts of the path that the command names. False when nothing has that name.
@@ -207,7 +207,7 @@ static void target_open(ScpConn *c, const char *name, protocore_mnt_mode mode)
 // The length of the path that the command names. The parse of the command gives no empty path.
 static embed_word target_len(const ScpConn *c)
 {
-    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c->dest, .cap = sizeof(c->dest));
+    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c->dest, .cap = EMBED_SIZEOF(c->dest));
 }
 
 // --- the rcp SOURCE: a download -------------------------------------------------------------------
@@ -223,13 +223,13 @@ static void source_open(ScpConn *c)
     protocore_mnt_stat st = {0};
     if (!target_stat(c, &st) || st.is_dir || c->dest[target_len(c) - 1u] == '/')
     {
-        scp_fail(c, SCP_ERR_NO_FILE, sizeof(SCP_ERR_NO_FILE) - 1);
+        scp_fail(c, SCP_ERR_NO_FILE, EMBED_SIZEOF(SCP_ERR_NO_FILE) - 1);
         return;
     }
     target_open(c, "", PROTOCORE_MNT_READ);
     if (c->fh < 0)
     {
-        scp_fail(c, SCP_ERR_NO_FILE, sizeof(SCP_ERR_NO_FILE) - 1);
+        scp_fail(c, SCP_ERR_NO_FILE, EMBED_SIZEOF(SCP_ERR_NO_FILE) - 1);
         return;
     }
     c->remaining = st.size;
@@ -283,7 +283,7 @@ static void source_pump(ScpConn *c, SshChannel *channel)
         const int got = Fs.i32;
         if (got <= 0)
         {
-            scp_fail(c, SCP_ERR_READ, sizeof(SCP_ERR_READ) - 1);
+            scp_fail(c, SCP_ERR_READ, EMBED_SIZEOF(SCP_ERR_READ) - 1);
             return;
         }
         // Explicit casts widen the count of the read, which the test above holds above 0
@@ -297,10 +297,11 @@ static void source_cline(ScpConn *c)
 {
     embed_u8 *const work = protocore_ssh_scp_span();
     char *const line = (char *)SSH_SCP_CTX(work)->chunk;
-    const char *const slash =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = c->dest, .cap = sizeof(c->dest), .byte = (embed_u8)'/');
+    const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = c->dest, .cap = EMBED_SIZEOF(c->dest),
+                                         .byte = (embed_u8)'/');
     const char *const name = slash != EMBED_NULL ? slash + 1 : c->dest;
-    const embed_word len = Scp.build_cline(work, 0644u, c->remaining, name, line, sizeof(SSH_SCP_CTX(work)->chunk));
+    const embed_word len =
+        Scp.build_cline(work, 0644u, c->remaining, name, line, EMBED_SIZEOF(SSH_SCP_CTX(work)->chunk));
     c->st = SRC_CLINE;
     scp_put(c, line, len);
 }
@@ -383,17 +384,17 @@ static void sink_record(ScpConn *c)
     embed_u32 mode = 0u;
     embed_u64 size = 0u;
     // A line that fills its buffer can have more octets than the buffer took. Its name would then be a cut one.
-    if (line_len == sizeof(c->cl) - 1u ||
-        !Scp.parse_cline(work, c->cl, line_len, &mode, &size, leaf, sizeof(SSH_SCP_CTX(work)->leaf)))
+    if (line_len == EMBED_SIZEOF(c->cl) - 1u ||
+        !Scp.parse_cline(work, c->cl, line_len, &mode, &size, leaf, EMBED_SIZEOF(SSH_SCP_CTX(work)->leaf)))
     {
         // For example a D or an E record of a directory. This server takes no scp -r.
-        scp_fail(c, SCP_ERR_BAD_RECORD, sizeof(SCP_ERR_BAD_RECORD) - 1);
+        scp_fail(c, SCP_ERR_BAD_RECORD, EMBED_SIZEOF(SCP_ERR_BAD_RECORD) - 1);
         return;
     }
     target_open(c, c->dest_is_dir ? leaf : "", PROTOCORE_MNT_WRITE);
     if (c->fh < 0)
     {
-        scp_fail(c, SCP_ERR_CREATE, sizeof(SCP_ERR_CREATE) - 1);
+        scp_fail(c, SCP_ERR_CREATE, EMBED_SIZEOF(SCP_ERR_CREATE) - 1);
         return;
     }
     c->err = EMBED_FALSE;
@@ -408,7 +409,7 @@ static embed_word sink_line(ScpConn *c, const embed_u8 *data, embed_word len)
     const embed_u8 *const lf =
         (const embed_u8 *)EMBED_CALL(memor.chr, MemoriaCfg, .src = data, .bytes = len, .val = '\n');
     const embed_word take = lf != EMBED_NULL ? (embed_word)(lf - data) : len; // Explicit cast: lf is not before data
-    const embed_word room = sizeof(c->cl) - 1u - c->cl_len;
+    const embed_word room = EMBED_SIZEOF(c->cl) - 1u - c->cl_len;
     const embed_word keep = take < room ? take : room;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->cl + c->cl_len, .src = data, .bytes = keep);
     c->cl_len = (embed_u16)(c->cl_len + keep); // Explicit cast: the room above bounds the sum
@@ -449,7 +450,7 @@ static embed_word sink_file_end(ScpConn *c, embed_u8 end)
     close_file(c);
     if (c->err)
     {
-        scp_fail(c, SCP_ERR_WRITE, sizeof(SCP_ERR_WRITE) - 1);
+        scp_fail(c, SCP_ERR_WRITE, EMBED_SIZEOF(SCP_ERR_WRITE) - 1);
         return 1u;
     }
     c->st = WAIT_CLINE;
@@ -519,7 +520,7 @@ static void protocore_scp_on_open(embed_u8 slot, embed_u32 channel, const char *
     // A connection has one entry. A second command on another channel does not take it from a transfer that runs.
     if (c->active && c->channel != channel && channel_of(slot, c->channel) != EMBED_NULL)
     {
-        (void)channel_put(slot, channel, SCP_ERR_BUSY, sizeof(SCP_ERR_BUSY) - 1);
+        (void)channel_put(slot, channel, SCP_ERR_BUSY, EMBED_SIZEOF(SCP_ERR_BUSY) - 1);
         channel_end(slot, channel, 1u);
         return;
     }
@@ -532,7 +533,7 @@ static void protocore_scp_on_open(embed_u8 slot, embed_u32 channel, const char *
     c->cl_len = 0u;
 
     // The parse writes into the field that keeps it. A parse into scratch and a copy would move a whole path two times.
-    const ScpMode mode = Scp.parse_cmd(protocore_ssh_scp_span(), cmd, cmd_len, c->dest, sizeof(c->dest));
+    const ScpMode mode = Scp.parse_cmd(protocore_ssh_scp_span(), cmd, cmd_len, c->dest, EMBED_SIZEOF(c->dest));
     if (mode == SCP_MODE_SINK)
     {
         c->dest_is_dir = sink_takes_directory(c);
@@ -545,7 +546,7 @@ static void protocore_scp_on_open(embed_u8 slot, embed_u32 channel, const char *
     }
     else
     {
-        scp_fail(c, SCP_ERR_BAD_CMD, sizeof(SCP_ERR_BAD_CMD) - 1);
+        scp_fail(c, SCP_ERR_BAD_CMD, EMBED_SIZEOF(SCP_ERR_BAD_CMD) - 1);
     }
 }
 

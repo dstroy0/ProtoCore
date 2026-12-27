@@ -31,8 +31,8 @@ void dbench_run(void)
     // same shape the host test builds and parses.
     static const embed_u8 cmd_data[3] = {0x01, 0x02, 0x03};
     static embed_u8 frame[16];
-    embed_word frame_len = protocore_nema_ts2_build(0x05, 0x10, NEMA_TS2_FT_CMD_LOADSWITCH, cmd_data, sizeof(cmd_data),
-                                                    frame, sizeof(frame));
+    embed_word frame_len = protocore_nema_ts2_build(0x05, 0x10, NEMA_TS2_FT_CMD_LOADSWITCH, cmd_data,
+                                                    EMBED_SIZEOF(cmd_data), frame, EMBED_SIZEOF(frame));
 
     static embed_u8 out[16];
 
@@ -45,12 +45,12 @@ void dbench_run(void)
         NemaTs2Frame parsed;
 
         // FCS-16 (CRC-16/X-25) over the 9-byte check vector - reports MB/s.
-        DBENCH_BULK("protocore_nema_ts2_crc x25 (9B)", 50000, sizeof(chk),
-                    sink16 += protocore_nema_ts2_crc(chk, sizeof(chk)));
+        DBENCH_BULK("protocore_nema_ts2_crc x25 (9B)", 50000, EMBED_SIZEOF(chk),
+                    sink16 += protocore_nema_ts2_crc(chk, EMBED_SIZEOF(chk)));
         // Build a full command frame (header + memcpy(data) + FCS-16).
         DBENCH_OP("protocore_nema_ts2_build cmd+3B", 50000,
-                  sinksz += protocore_nema_ts2_build(0x05, 0x10, NEMA_TS2_FT_CMD_LOADSWITCH, cmd_data, sizeof(cmd_data),
-                                                     out, sizeof(out)));
+                  sinksz += protocore_nema_ts2_build(0x05, 0x10, NEMA_TS2_FT_CMD_LOADSWITCH, cmd_data,
+                                                     EMBED_SIZEOF(cmd_data), out, EMBED_SIZEOF(out)));
         // Validate the FCS and parse a well-formed command frame.
         DBENCH_OP("protocore_nema_ts2_parse cmd+3B", 50000,
                   sinkb ^= protocore_nema_ts2_parse(frame, frame_len, &parsed));

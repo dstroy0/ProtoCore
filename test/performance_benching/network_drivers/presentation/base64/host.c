@@ -43,7 +43,7 @@ int main(void)
     double ns_d = 0.0;
     Base64V.decode_args.src = enc;
     Base64V.decode_args.dst = dec;
-    Base64V.decode_args.dst_cap = sizeof(dec);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dec);
     Base64.decode(base64_work);
     HBENCH_NS(200000, sink += Base64V.n, ns_d);
     hbench_row("base64", "decode 1 KiB", ns_d, (double)N);

@@ -43,10 +43,10 @@ static char g_topic[64];
 static void bind_buffers(void)
 {
     MqttV.buf.out = g_out;
-    MqttV.buf.cap = sizeof(g_out);
+    MqttV.buf.cap = EMBED_SIZEOF(g_out);
     MqttV.buf.body = g_body;
-    MqttV.buf.body_cap = sizeof(g_body);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (sizeof(g_out)));
+    MqttV.buf.body_cap = EMBED_SIZEOF(g_body);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_out)));
 }
 
 // MQTT 3.1.1 sec 2.2.3 Table 2.4 "Size of `Remaining Length` field", verbatim: the From and To value of each row, with
@@ -70,7 +70,7 @@ void test_table_2_4_remaining_length_boundaries(void)
     };
     TEST_ASSERT_EQUAL_UINT32(268435455u, PROTOCORE_MQTT_REMAINING_LENGTH_MAX);
 
-    for (embed_word i = 0; i < sizeof(TABLE) / sizeof(TABLE[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(TABLE) / EMBED_SIZEOF(TABLE[0]); i++)
     {
         bind_buffers();
         MqttV.packet.remaining_length = TABLE[i].value;
@@ -121,7 +121,7 @@ void test_remaining_length_bounds(void)
     // Four continuation octets: the field would run to a fifth.
     static const embed_u8 FIVE[5] = {0x80, 0x80, 0x80, 0x80, 0x01};
     MqttV.buf.in = FIVE;
-    MqttV.buf.avail = sizeof(FIVE);
+    MqttV.buf.avail = EMBED_SIZEOF(FIVE);
     Mqtt.decode_remaining_length(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
 
@@ -174,13 +174,13 @@ void test_connect_matches_figure_3_6(void)
     MqttV.session.clean_session = EMBED_TRUE;
     MqttV.will.topic = "wt";
     MqttV.will.message = WILL;
-    MqttV.will.message_len = sizeof(WILL);
+    MqttV.will.message_len = EMBED_SIZEOF(WILL);
     MqttV.will.qos = 1;
     MqttV.will.retain = EMBED_FALSE;
     Mqtt.build_connect(mqtt_work());
     TEST_ASSERT_TRUE(MqttV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), MqttV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), MqttV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, EMBED_SIZEOF(WANT));
     TEST_ASSERT_EQUAL_HEX8(0x04, PROTOCORE_MQTT_PROTOCOL_LEVEL);
 }
 
@@ -209,8 +209,8 @@ void test_connect_flags_follow_the_fields_present(void)
     MqttV.will.retain = EMBED_TRUE;
     Mqtt.build_connect(mqtt_work());
     TEST_ASSERT_TRUE(MqttV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), MqttV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), MqttV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, EMBED_SIZEOF(WANT));
 
     // Will QoS 2 and Will Retain set, with a Will Topic present this time: bits 4-3 are 10 and bit 5
     // is 1. Thus the flags byte is 0b0011_0110 = 0x36.
@@ -242,8 +242,8 @@ void test_publish_matches_figure_3_11(void)
     MqttV.packet.packet_id = 10;
     Mqtt.build_publish(mqtt_work());
     TEST_ASSERT_TRUE(MqttV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), MqttV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), MqttV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, EMBED_SIZEOF(WANT));
 }
 
 // sec 3.3.1: DUP is bit 3, QoS is bits 2-1 and RETAIN is bit 0 of byte 1. sec 3.3.2.2: the Packet
@@ -266,12 +266,12 @@ void test_publish_fixed_header_flags(void)
         {1, EMBED_FALSE, EMBED_TRUE, 0x3A, 11},  // DUP, bit 3
         {2, EMBED_TRUE, EMBED_TRUE, 0x3D, 11},   // all three at once
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         bind_buffers();
         MqttV.message.topic_name = "a/b";
         MqttV.message.payload = PAYLOAD;
-        MqttV.message.payload_len = sizeof(PAYLOAD);
+        MqttV.message.payload_len = EMBED_SIZEOF(PAYLOAD);
         MqttV.message.qos = CASES[i].qos;
         MqttV.message.retain = CASES[i].retain;
         MqttV.message.dup = CASES[i].dup;
@@ -294,7 +294,7 @@ void test_publish_fixed_header_flags(void)
 void test_publish_refuses_wildcards(void)
 {
     static const char *const BAD[] = {"+", "#", "a/+", "a/#", "sport/+/player1", "a/b/#"};
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         bind_buffers();
         MqttV.message.topic_name = BAD[i];
@@ -307,7 +307,7 @@ void test_publish_refuses_wildcards(void)
         TEST_ASSERT_FALSE_MESSAGE(MqttV.ok, BAD[i]);
     }
     // A SUBSCRIBE accepts the same filters.
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         bind_buffers();
         MqttV.filter.topic_filter = BAD[i];
@@ -335,8 +335,8 @@ void test_subscribe_matches_figure_3_23(void)
     MqttV.packet.packet_id = 10;
     Mqtt.build_subscribe(mqtt_work());
     TEST_ASSERT_TRUE(MqttV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), MqttV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), MqttV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, EMBED_SIZEOF(WANT));
 
     // MQTT-3.8.3-4: the Requested QoS must be 0, 1 or 2.
     bind_buffers();
@@ -357,8 +357,8 @@ void test_unsubscribe_reserved_flags(void)
     MqttV.packet.packet_id = 10;
     Mqtt.build_unsubscribe(mqtt_work());
     TEST_ASSERT_TRUE(MqttV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), MqttV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), MqttV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, EMBED_SIZEOF(WANT));
 }
 
 // Sec 3.4 to sec 3.7: PUBACK, PUBREC, PUBREL and PUBCOMP are only a fixed header plus a Packet Identifier. Thus four
@@ -375,7 +375,7 @@ void test_ack_packets_are_four_octets(void)
         {MQTT_PUBREL, 0x62},
         {MQTT_PUBCOMP, 0x70},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         bind_buffers();
         MqttV.packet.type = CASES[i].type;
@@ -460,7 +460,7 @@ void test_parse_fixed_header(void)
     // The parse reads a two-octet `Remaining Length` as two octets.
     static const embed_u8 LONG_HEADER[4] = {0x30, 0x80, 0x01, 0x00};
     MqttV.buf.in = LONG_HEADER;
-    MqttV.buf.avail = sizeof(LONG_HEADER);
+    MqttV.buf.avail = EMBED_SIZEOF(LONG_HEADER);
     Mqtt.parse_fixed_header(mqtt_work());
     TEST_ASSERT_TRUE(MqttV.ok);
     TEST_ASSERT_EQUAL_UINT(3u, MqttV.n);
@@ -475,7 +475,7 @@ void test_parse_publish_round_trip(void)
     bind_buffers();
     MqttV.message.topic_name = "sport/tennis";
     MqttV.message.payload = PAYLOAD;
-    MqttV.message.payload_len = sizeof(PAYLOAD);
+    MqttV.message.payload_len = EMBED_SIZEOF(PAYLOAD);
     MqttV.message.qos = 1;
     MqttV.message.retain = EMBED_TRUE;
     MqttV.message.dup = EMBED_TRUE;
@@ -493,7 +493,7 @@ void test_parse_publish_round_trip(void)
     MqttV.buf.in = g_out + hdr;
     MqttV.buf.avail = total - hdr;
     MqttV.message.topic_out = g_topic;
-    MqttV.message.topic_cap = sizeof(g_topic);
+    MqttV.message.topic_cap = EMBED_SIZEOF(g_topic);
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_TRUE(MqttV.ok);
     TEST_ASSERT_EQUAL_STRING("sport/tennis", g_topic);
@@ -502,15 +502,15 @@ void test_parse_publish_round_trip(void)
     TEST_ASSERT_TRUE(MqttV.message.retain);
     TEST_ASSERT_TRUE(MqttV.message.dup);
     TEST_ASSERT_EQUAL_UINT16(0x0102, MqttV.packet.packet_id);
-    TEST_ASSERT_EQUAL_UINT(sizeof(PAYLOAD), MqttV.message.payload_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(PAYLOAD, MqttV.message.payload, sizeof(PAYLOAD));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(PAYLOAD), MqttV.message.payload_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(PAYLOAD, MqttV.message.payload, EMBED_SIZEOF(PAYLOAD));
 
     // sec 3.3.2.2: at QoS 0 there is no Packet Identifier. Thus the whole body past the Topic Name is
     // Payload.
     bind_buffers();
     MqttV.message.topic_name = "a";
     MqttV.message.payload = PAYLOAD;
-    MqttV.message.payload_len = sizeof(PAYLOAD);
+    MqttV.message.payload_len = EMBED_SIZEOF(PAYLOAD);
     MqttV.message.qos = 0;
     MqttV.message.retain = EMBED_FALSE;
     MqttV.message.dup = EMBED_FALSE;
@@ -520,11 +520,11 @@ void test_parse_publish_round_trip(void)
     MqttV.packet.remaining_length = (embed_u32)(MqttV.n - 2);
     MqttV.packet.flags = 0x00;
     MqttV.message.topic_out = g_topic;
-    MqttV.message.topic_cap = sizeof(g_topic);
+    MqttV.message.topic_cap = EMBED_SIZEOF(g_topic);
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_TRUE(MqttV.ok);
     TEST_ASSERT_EQUAL_UINT16(0, MqttV.packet.packet_id);
-    TEST_ASSERT_EQUAL_UINT(sizeof(PAYLOAD), MqttV.message.payload_len);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(PAYLOAD), MqttV.message.payload_len);
 }
 
 // MQTT-3.3.1-4: a PUBLISH Packet MUST NOT have both QoS bits set to 1. MQTT-1.5.3-1 and MQTT-1.5.3-2: a UTF-8 encoded
@@ -534,19 +534,19 @@ void test_parse_publish_refuses_a_malformed_body(void)
     // Both QoS bits set.
     static const embed_u8 BODY[5] = {0x00, 0x01, 'a', 0x00, 0x0A};
     MqttV.buf.in = BODY;
-    MqttV.buf.avail = sizeof(BODY);
-    MqttV.packet.remaining_length = sizeof(BODY);
+    MqttV.buf.avail = EMBED_SIZEOF(BODY);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(BODY);
     MqttV.packet.flags = 0x06; // QoS bits 2-1 both set
     MqttV.message.topic_out = g_topic;
-    MqttV.message.topic_cap = sizeof(g_topic);
+    MqttV.message.topic_cap = EMBED_SIZEOF(g_topic);
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
 
     // A Topic Name that is not correct UTF-8.
     static const embed_u8 BAD_UTF8[3] = {0x00, 0x01, 0xFF};
     MqttV.buf.in = BAD_UTF8;
-    MqttV.buf.avail = sizeof(BAD_UTF8);
-    MqttV.packet.remaining_length = sizeof(BAD_UTF8);
+    MqttV.buf.avail = EMBED_SIZEOF(BAD_UTF8);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(BAD_UTF8);
     MqttV.packet.flags = 0x00;
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
@@ -554,24 +554,24 @@ void test_parse_publish_refuses_a_malformed_body(void)
     // A Topic Name encoding U+0000.
     static const embed_u8 NUL_IN_TOPIC[4] = {0x00, 0x02, 'a', 0x00};
     MqttV.buf.in = NUL_IN_TOPIC;
-    MqttV.buf.avail = sizeof(NUL_IN_TOPIC);
-    MqttV.packet.remaining_length = sizeof(NUL_IN_TOPIC);
+    MqttV.buf.avail = EMBED_SIZEOF(NUL_IN_TOPIC);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(NUL_IN_TOPIC);
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
 
     // A Topic Name longer than the `Remaining Length` allows.
     static const embed_u8 OVER[4] = {0x00, 0x40, 'a', 'b'};
     MqttV.buf.in = OVER;
-    MqttV.buf.avail = sizeof(OVER);
-    MqttV.packet.remaining_length = sizeof(OVER);
+    MqttV.buf.avail = EMBED_SIZEOF(OVER);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(OVER);
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
 
     // A Topic Name that does not fit the caller's buffer, NUL included.
     static const embed_u8 THREE[5] = {0x00, 0x03, 'a', 'b', 'c'};
     MqttV.buf.in = THREE;
-    MqttV.buf.avail = sizeof(THREE);
-    MqttV.packet.remaining_length = sizeof(THREE);
+    MqttV.buf.avail = EMBED_SIZEOF(THREE);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(THREE);
     MqttV.message.topic_cap = 3; // three octets plus a NUL needs four
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
@@ -585,14 +585,14 @@ void test_parse_publish_refuses_a_malformed_body(void)
     MqttV.buf.in = STUB;
     MqttV.buf.avail = 1;
     MqttV.packet.remaining_length = 1;
-    MqttV.message.topic_cap = sizeof(g_topic);
+    MqttV.message.topic_cap = EMBED_SIZEOF(g_topic);
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
 
     // No destination for the Topic Name at all.
     MqttV.buf.in = THREE;
-    MqttV.buf.avail = sizeof(THREE);
-    MqttV.packet.remaining_length = sizeof(THREE);
+    MqttV.buf.avail = EMBED_SIZEOF(THREE);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(THREE);
     MqttV.message.topic_out = EMBED_NULL;
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
@@ -607,7 +607,7 @@ void test_parse_connack_table_3_1(void)
     {
         const embed_u8 body[2] = {0x00, code};
         MqttV.buf.in = body;
-        MqttV.buf.avail = sizeof(body);
+        MqttV.buf.avail = EMBED_SIZEOF(body);
         MqttV.packet.remaining_length = 2;
         Mqtt.parse_connack(mqtt_work());
         TEST_ASSERT_TRUE(MqttV.ok);
@@ -617,7 +617,7 @@ void test_parse_connack_table_3_1(void)
 
     static const embed_u8 PRESENT[2] = {0x01, 0x00};
     MqttV.buf.in = PRESENT;
-    MqttV.buf.avail = sizeof(PRESENT);
+    MqttV.buf.avail = EMBED_SIZEOF(PRESENT);
     MqttV.packet.remaining_length = 2;
     Mqtt.parse_connack(mqtt_work());
     TEST_ASSERT_TRUE(MqttV.ok);
@@ -638,11 +638,11 @@ void test_parse_suback_return_codes(void)
 {
     static const embed_u8 CODE[] = {0x00, 0x01, 0x02, 0x80};
     TEST_ASSERT_EQUAL_HEX8(0x80, PROTOCORE_MQTT_SUBACK_FAILURE);
-    for (embed_word i = 0; i < sizeof(CODE) / sizeof(CODE[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CODE) / EMBED_SIZEOF(CODE[0]); i++)
     {
         const embed_u8 body[3] = {0x00, 0x0A, CODE[i]};
         MqttV.buf.in = body;
-        MqttV.buf.avail = sizeof(body);
+        MqttV.buf.avail = EMBED_SIZEOF(body);
         MqttV.packet.remaining_length = 3;
         Mqtt.parse_suback(mqtt_work());
         TEST_ASSERT_TRUE(MqttV.ok);
@@ -653,7 +653,7 @@ void test_parse_suback_return_codes(void)
     // A SUBACK with no return code at all reports Failure and not a subscription that took.
     static const embed_u8 SHORT[2] = {0x00, 0x0A};
     MqttV.buf.in = SHORT;
-    MqttV.buf.avail = sizeof(SHORT);
+    MqttV.buf.avail = EMBED_SIZEOF(SHORT);
     MqttV.packet.remaining_length = 2;
     Mqtt.parse_suback(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
@@ -748,7 +748,7 @@ static void bind_connect(void)
     static const embed_u8 WILL[2] = {'w', 'm'};
     bind_buffers();
     MqttV.session = (MqttSessionArgs){.client_id = "c", .clean_session = EMBED_TRUE};
-    MqttV.will = (MqttWillArgs){.topic = "wt", .message = WILL, .message_len = sizeof(WILL)};
+    MqttV.will = (MqttWillArgs){.topic = "wt", .message = WILL, .message_len = EMBED_SIZEOF(WILL)};
 }
 
 static embed_bool build_connect(void)
@@ -762,7 +762,7 @@ static embed_bool build_connect(void)
 void test_connect_refuses_what_the_document_does_not_allow(void)
 {
     static char long_text[0x10001];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_text, .val = (embed_u8)'x', .bytes = sizeof(long_text) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_text, .val = (embed_u8)'x', .bytes = EMBED_SIZEOF(long_text) - 1u);
     bind_connect();
     TEST_ASSERT_TRUE(build_connect());
 
@@ -798,7 +798,7 @@ void test_connect_refuses_what_the_document_does_not_allow(void)
 
     // A room that ends inside the variable header takes no octet past its end.
     bind_connect();
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_body, .val = 0xA5u, .bytes = sizeof(g_body));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_body, .val = 0xA5u, .bytes = EMBED_SIZEOF(g_body));
     MqttV.buf.body_cap = 7u;
     TEST_ASSERT_FALSE(build_connect());
     TEST_ASSERT_EQUAL_HEX8(0xA5, g_body[7]);
@@ -818,7 +818,7 @@ void test_a_topic_filter_has_its_wildcards_alone_in_a_level(void)
 {
     static const char *const GOOD[] = {"a", "/", "+", "#", "+/+", "/+", "a/+/b", "a/#", "+/a/#", "a b"};
     static const char *const BAD[] = {"", "a+", "a#", "+a", "#/a", "a/#/b", "a/+b", "a/b+/c", "##", "++"};
-    for (embed_word index = 0; index < sizeof(GOOD) / sizeof(GOOD[0]); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(GOOD) / EMBED_SIZEOF(GOOD[0]); index++)
     {
         bind_buffers();
         MqttV.packet.packet_id = 1;
@@ -828,7 +828,7 @@ void test_a_topic_filter_has_its_wildcards_alone_in_a_level(void)
         Mqtt.build_unsubscribe(mqtt_work());
         TEST_ASSERT_TRUE_MESSAGE(MqttV.ok, GOOD[index]);
     }
-    for (embed_word index = 0; index < sizeof(BAD) / sizeof(BAD[0]); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); index++)
     {
         bind_buffers();
         MqttV.packet.packet_id = 1;
@@ -875,11 +875,11 @@ void test_a_build_can_use_one_area(void)
     static const embed_u8 WANT[7] = {0x30, 0x05, 0x00, 0x01, 'a', 'h', 'i'};
     bind_buffers();
     MqttV.buf.body = g_out + 5;
-    MqttV.buf.body_cap = sizeof(g_out) - 5u;
+    MqttV.buf.body_cap = EMBED_SIZEOF(g_out) - 5u;
     MqttV.message = (MqttPublishArgs){.topic_name = "a", .payload = (const embed_u8 *)"hi", .payload_len = 2};
     Mqtt.build_publish(mqtt_work());
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), MqttV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), MqttV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, EMBED_SIZEOF(WANT));
 }
 
 static embed_bool parse_header(const embed_u8 *octets, embed_word length)
@@ -898,16 +898,16 @@ void test_a_malformed_header_is_not_a_short_one(void)
                                     0x82, 0x90, 0xA2, 0xB0, 0xC0, 0xD0, 0xE0};
     static const embed_u8 BAD[] = {0x00, 0xF0, 0x11, 0x36, 0x3F, 0x42, 0x60, 0x63, 0x80, 0xA0, 0xC1, 0xE8};
     static const embed_u8 LONG[5] = {0x30, 0xFF, 0xFF, 0xFF, 0xFF};
-    for (embed_word index = 0; index < sizeof(GOOD); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(GOOD); index++)
     {
         const embed_u8 header[2] = {GOOD[index], 0x00};
-        TEST_ASSERT_TRUE(parse_header(header, sizeof(header)));
+        TEST_ASSERT_TRUE(parse_header(header, EMBED_SIZEOF(header)));
         TEST_ASSERT_FALSE(MqttV.malformed);
     }
-    for (embed_word index = 0; index < sizeof(BAD); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(BAD); index++)
     {
         const embed_u8 header[2] = {BAD[index], 0x00};
-        TEST_ASSERT_FALSE(parse_header(header, sizeof(header)));
+        TEST_ASSERT_FALSE(parse_header(header, EMBED_SIZEOF(header)));
         TEST_ASSERT_TRUE(MqttV.malformed);
     }
     TEST_ASSERT_FALSE(parse_header(LONG, 4u));
@@ -922,10 +922,10 @@ void test_a_body_that_is_not_all_there_is_refused(void)
     static const embed_u8 BODY[8] = {0x00, 0x01, 'a', 0x00, 0x05, 'x', 'y', 'z'};
     MqttV.buf.in = BODY;
     MqttV.buf.avail = 4u;
-    MqttV.packet.remaining_length = sizeof(BODY);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(BODY);
     MqttV.packet.flags = 0x02;
     MqttV.message.topic_out = g_topic;
-    MqttV.message.topic_cap = sizeof(g_topic);
+    MqttV.message.topic_cap = EMBED_SIZEOF(g_topic);
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
     MqttV.packet.remaining_length = 4u; // the identifier does not fit in the body
@@ -950,20 +950,20 @@ void test_a_received_message_obeys_the_rules_of_a_topic(void)
     static const embed_u8 WILDCARD[3] = {0x00, 0x01, '+'};
     static const embed_u8 EMPTY[2] = {0x00, 0x00};
     MqttV.message.topic_out = g_topic;
-    MqttV.message.topic_cap = sizeof(g_topic);
+    MqttV.message.topic_cap = EMBED_SIZEOF(g_topic);
     MqttV.buf.in = ZERO_ID;
-    MqttV.buf.avail = sizeof(ZERO_ID);
-    MqttV.packet.remaining_length = sizeof(ZERO_ID);
+    MqttV.buf.avail = EMBED_SIZEOF(ZERO_ID);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(ZERO_ID);
     MqttV.packet.flags = 0x02;
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
     MqttV.packet.flags = 0x00;
     MqttV.buf.in = WILDCARD;
-    MqttV.packet.remaining_length = sizeof(WILDCARD);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(WILDCARD);
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
     MqttV.buf.in = EMPTY;
-    MqttV.packet.remaining_length = sizeof(EMPTY);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(EMPTY);
     Mqtt.parse_publish(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
 }
@@ -977,19 +977,19 @@ void test_an_answer_with_a_reserved_value_is_malformed(void)
     static const embed_u8 SUBACK_ZERO[3] = {0x00, 0x00, 0x00};
     static const embed_u8 ACK[3] = {0x00, 0x01, 0x00};
     MqttV.buf.in = CONNACK;
-    MqttV.buf.avail = sizeof(CONNACK);
-    MqttV.packet.remaining_length = sizeof(CONNACK);
+    MqttV.buf.avail = EMBED_SIZEOF(CONNACK);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(CONNACK);
     Mqtt.parse_connack(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
     TEST_ASSERT_EQUAL_INT32(-1, MqttV.i32);
     MqttV.buf.in = LONG_CONNACK;
-    MqttV.buf.avail = sizeof(LONG_CONNACK);
-    MqttV.packet.remaining_length = sizeof(LONG_CONNACK);
+    MqttV.buf.avail = EMBED_SIZEOF(LONG_CONNACK);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(LONG_CONNACK);
     Mqtt.parse_connack(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
     MqttV.buf.in = SUBACK;
-    MqttV.buf.avail = sizeof(SUBACK);
-    MqttV.packet.remaining_length = sizeof(SUBACK);
+    MqttV.buf.avail = EMBED_SIZEOF(SUBACK);
+    MqttV.packet.remaining_length = EMBED_SIZEOF(SUBACK);
     Mqtt.parse_suback(mqtt_work());
     TEST_ASSERT_FALSE(MqttV.ok);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_MQTT_SUBACK_FAILURE, MqttV.u8);
@@ -1026,7 +1026,7 @@ void test_a_session_needs_a_net_stack(void)
         protocore_mqtt_on_message,  protocore_mqtt_connect, protocore_mqtt_publish,    protocore_mqtt_subscribe,
         protocore_mqtt_unsubscribe, protocore_mqtt_loop,    protocore_mqtt_disconnect,
     };
-    for (embed_word index = 0; index < sizeof(CALLS) / sizeof(CALLS[0]); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(CALLS) / EMBED_SIZEOF(CALLS[0]); index++)
     {
         MqttV.ok = EMBED_TRUE;
         CALLS[index](EMBED_NULL);

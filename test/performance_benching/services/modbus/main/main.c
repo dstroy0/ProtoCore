@@ -45,14 +45,14 @@ void dbench_run(void)
         // The args do not vary across iterations. So they are staged once above the timed loop and
         // only the call and its result read sit inside it.
         ModbusV.process_adu_args.req = rd8;
-        ModbusV.process_adu_args.req_len = sizeof(rd8);
+        ModbusV.process_adu_args.req_len = EMBED_SIZEOF(rd8);
         ModbusV.process_adu_args.resp = resp;
-        ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
+        ModbusV.process_adu_args.protocore_resp_cap = EMBED_SIZEOF(resp);
         DBENCH_OP("Modbus.process_adu read x8 (FC3)", 20000, sink += (Modbus.process_adu(w), ModbusV.n));
         ModbusV.process_adu_args.req = wr2;
-        ModbusV.process_adu_args.req_len = sizeof(wr2);
+        ModbusV.process_adu_args.req_len = EMBED_SIZEOF(wr2);
         ModbusV.process_adu_args.resp = resp;
-        ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
+        ModbusV.process_adu_args.protocore_resp_cap = EMBED_SIZEOF(resp);
         DBENCH_OP("Modbus.process_adu write x2 (FC16)", 20000, sink += (Modbus.process_adu(w), ModbusV.n));
         (void)sink;
         DBENCH_DONE();

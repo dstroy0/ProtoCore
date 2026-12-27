@@ -95,7 +95,7 @@ static void harvest(void)
     for (embed_word i = 0; i < protocore_net_host_udp_count() && g_out_n < 16; i++)
     {
         const protocore_net_host_dgram *d = protocore_net_host_udp_at(i);
-        if (d->len <= sizeof(g_out[0]))
+        if (d->len <= EMBED_SIZEOF(g_out[0]))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_out[g_out_n]), .src = (d->data), .bytes = (d->len));
             g_out_len[g_out_n] = d->len;
@@ -281,18 +281,18 @@ static embed_word build_client_hello(embed_u8 *out, const embed_u8 client_pub[32
     static const embed_u8 sa[] = {0x00, 0x0d, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07};
     static const embed_u8 ks[] = {0x00, 0x33, 0x00, 0x26, 0x00, 0x24, 0x00, 0x1d, 0x00, 0x20};
     static const embed_u8 al[] = {0x00, 0x10, 0x00, 0x05, 0x00, 0x03, 0x02, 'h', '3'};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sv), .bytes = (sizeof(sv)));
-    p += sizeof(sv);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sg), .bytes = (sizeof(sg)));
-    p += sizeof(sg);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sa), .bytes = (sizeof(sa)));
-    p += sizeof(sa);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (ks), .bytes = (sizeof(ks)));
-    p += sizeof(ks);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sv), .bytes = (EMBED_SIZEOF(sv)));
+    p += EMBED_SIZEOF(sv);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sg), .bytes = (EMBED_SIZEOF(sg)));
+    p += EMBED_SIZEOF(sg);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (sa), .bytes = (EMBED_SIZEOF(sa)));
+    p += EMBED_SIZEOF(sa);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (ks), .bytes = (EMBED_SIZEOF(ks)));
+    p += EMBED_SIZEOF(ks);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (client_pub), .bytes = (32));
     p += 32;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (al), .bytes = (sizeof(al)));
-    p += sizeof(al);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + p), .src = (al), .bytes = (EMBED_SIZEOF(al)));
+    p += EMBED_SIZEOF(al);
     out[p++] = 0x00;
     out[p++] = 0x39;
     out[p++] = (embed_u8)(tp_len >> 8);
@@ -319,7 +319,7 @@ static embed_bool response_ok(QuicPacketKeys *ap_s)
         {
             continue;
         }
-        embed_word p2 = open_short(g_out[d], g_out_len[d], sizeof(CLIENT_SCID), ap_s, plain);
+        embed_word p2 = open_short(g_out[d], g_out_len[d], EMBED_SIZEOF(CLIENT_SCID), ap_s, plain);
         if (p2 == PROTOCORE_WORD_MAX)
         {
             continue;
@@ -361,7 +361,7 @@ static embed_bool response_ok(QuicPacketKeys *ap_s)
                 {
                     char sc[128];
                     H3StatusCtx e = {status};
-                    Qpack.decode(qpack_work, hp, (embed_word)hf.length, sc, sizeof(sc), h3_take_status, &e);
+                    Qpack.decode(qpack_work, hp, (embed_word)hf.length, sc, EMBED_SIZEOF(sc), h3_take_status, &e);
                 }
                 else if (hf.type == H3_DATA)
                 {
@@ -389,33 +389,33 @@ void test_h3_request_served_by_route()
     fill();
 
     on_http("/hello", HTTP_GET, h_hello);
-    TEST_ASSERT_TRUE(protocore_h3_cert(CERT, sizeof(CERT), SERVER_SEED, 443));
+    TEST_ASSERT_TRUE(protocore_h3_cert(CERT, EMBED_SIZEOF(CERT), SERVER_SEED, 443));
     TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, proto_begin(EMBED_NULL));
 
     QuicInitialSecrets init;
-    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, sizeof(ODCID), &init);
+    QuicCrypto.derive_initial_secrets(quic_crypto_work, tw, ODCID, EMBED_SIZEOF(ODCID), &init);
 
     QuicTransportParams ctp;
     QuicTp.defaults(quic_tp_work, &ctp);
-    own_scid(&ctp, sizeof(CLIENT_SCID));
+    own_scid(&ctp, EMBED_SIZEOF(CLIENT_SCID));
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
     ctp.initial_max_sd_uni = 1024;
     embed_u8 ctpe[128];
-    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, sizeof(ctpe));
+    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, EMBED_SIZEOF(ctpe));
     embed_word ctpl = quic_tp_n;
     embed_u8 client_pub[32];
     x25519.public_key(tw, CLIENT_PRIV, client_pub);
     embed_u8 ch[512];
     embed_word chl = build_client_hello(ch, client_pub, ctpe, ctpl);
     embed_u8 frames[1200];
-    embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, chl);
+    embed_word quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, EMBED_SIZEOF(frames), 0, ch, chl);
     embed_word fl = quic_frame_n;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (frames + fl), .val = (embed_u8)(0), .bytes = (1100 - fl));
     fl = 1100;
     embed_u8 dg[1500];
-    embed_word dl = build_long(dg, sizeof(dg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID, sizeof(CLIENT_SCID),
-                               0, &init.client, frames, fl);
+    embed_word dl = build_long(dg, EMBED_SIZEOF(dg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
+                               EMBED_SIZEOF(CLIENT_SCID), 0, &init.client, frames, fl);
     feed(dg, dl, "192.0.2.10", 40000);
     TEST_ASSERT_GREATER_THAN(0, g_out_n);
 
@@ -471,11 +471,11 @@ void test_h3_request_served_by_route()
     QuicCrypto.keys_from_secret(quic_crypto_work, tw, cks.s + TLS13_KS_CLIENT_AP, &ap_c);
 
     embed_u8 ifr[64];
-    quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, sizeof(ifr), 0, 0, 0);
+    quic_frame_n = QuicFrame.build_ack(quic_frame_work, ifr, EMBED_SIZEOF(ifr), 0, 0, 0);
     embed_word ifl = quic_frame_n;
     embed_u8 idg[256];
-    embed_word idl = build_long(idg, sizeof(idg), QUIC_LP_INITIAL, ODCID, sizeof(ODCID), CLIENT_SCID,
-                                sizeof(CLIENT_SCID), 1, &init.client, ifr, ifl);
+    embed_word idl = build_long(idg, EMBED_SIZEOF(idg), QUIC_LP_INITIAL, ODCID, EMBED_SIZEOF(ODCID), CLIENT_SCID,
+                                EMBED_SIZEOF(CLIENT_SCID), 1, &init.client, ifr, ifl);
     embed_u8 cfin[36] = {TLS_HS_FINISHED, 0x00, 0x00, 0x20};
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.finished_args.base_secret = cks.s + TLS13_KS_CLIENT_HS;
@@ -483,33 +483,34 @@ void test_h3_request_served_by_route()
     Tls13KsV.finished_args.out = cfin + 4;
     Tls13Ks.finished_mac(EMBED_NULL);
     embed_u8 hfr[64];
-    quic_frame_n = QuicFrame.build_ack(quic_frame_work, hfr, sizeof(hfr), 0, 0, 0);
+    quic_frame_n = QuicFrame.build_ack(quic_frame_work, hfr, EMBED_SIZEOF(hfr), 0, 0, 0);
     embed_word hfl = quic_frame_n;
-    quic_frame_n = QuicFrame.build_crypto(quic_frame_work, hfr + hfl, sizeof(hfr) - hfl, 0, cfin, sizeof(cfin));
+    quic_frame_n =
+        QuicFrame.build_crypto(quic_frame_work, hfr + hfl, EMBED_SIZEOF(hfr) - hfl, 0, cfin, EMBED_SIZEOF(cfin));
     hfl += quic_frame_n;
-    embed_word hdl = build_long(idg + idl, sizeof(idg) - idl, QUIC_LP_HANDSHAKE, ODCID, sizeof(ODCID), CLIENT_SCID,
-                                sizeof(CLIENT_SCID), 0, &hs_c, hfr, hfl);
+    embed_word hdl = build_long(idg + idl, EMBED_SIZEOF(idg) - idl, QUIC_LP_HANDSHAKE, ODCID, EMBED_SIZEOF(ODCID),
+                                CLIENT_SCID, EMBED_SIZEOF(CLIENT_SCID), 0, &hs_c, hfr, hfl);
     feed(idg, idl + hdl, "192.0.2.10", 40000);
 
     embed_u8 block[128];
-    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, EMBED_SIZEOF(block));
     embed_word bp = qpack_n;
-    qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":method", 7, "GET", 3);
+    qpack_n = Qpack.encode_header(qpack_work, block + bp, EMBED_SIZEOF(block) - bp, ":method", 7, "GET", 3);
     bp += qpack_n;
-    qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":scheme", 7, "https", 5);
+    qpack_n = Qpack.encode_header(qpack_work, block + bp, EMBED_SIZEOF(block) - bp, ":scheme", 7, "https", 5);
     bp += qpack_n;
-    qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":path", 5, "/hello", 6);
+    qpack_n = Qpack.encode_header(qpack_work, block + bp, EMBED_SIZEOF(block) - bp, ":path", 5, "/hello", 6);
     bp += qpack_n;
-    qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":authority", 10, "h3.test", 7);
+    qpack_n = Qpack.encode_header(qpack_work, block + bp, EMBED_SIZEOF(block) - bp, ":authority", 10, "h3.test", 7);
     bp += qpack_n;
     embed_u8 h3req[256];
-    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, h3req, sizeof(h3req), block, bp);
+    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, h3req, EMBED_SIZEOF(h3req), block, bp);
     embed_word h3l = h3_frame_n;
     embed_u8 sfr[300];
-    quic_frame_n = QuicFrame.build_stream(quic_frame_work, sfr, sizeof(sfr), 0, 0, h3req, h3l, EMBED_TRUE);
+    quic_frame_n = QuicFrame.build_stream(quic_frame_work, sfr, EMBED_SIZEOF(sfr), 0, 0, h3req, h3l, EMBED_TRUE);
     embed_word sfrl = quic_frame_n;
     embed_u8 s1[512];
-    embed_word s1l = build_short(s1, sizeof(s1), server_scid, server_scid_len, 0, &ap_c, sfr, sfrl);
+    embed_word s1l = build_short(s1, EMBED_SIZEOF(s1), server_scid, server_scid_len, 0, &ap_c, sfr, sfrl);
 
     feed(s1, s1l, "192.0.2.10", 40000);
 
@@ -587,7 +588,7 @@ void test_h3_a_request_past_a_bound_is_refused()
     static char text[BODY_BUF_SIZE + 2];
     fill();
     on_http("/*", HTTP_GET, h_empty);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = (embed_u8)'p', .bytes = sizeof(text) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = (embed_u8)'p', .bytes = EMBED_SIZEOF(text) - 1u);
     text[0] = '/';
     text[MAX_PATH_LEN] = '\0';
     g_empty_ran = EMBED_FALSE;
@@ -616,7 +617,7 @@ void test_h3_a_malformed_request_is_refused()
         {{"accept", " a"}, {EMBED_NULL, EMBED_NULL}},        {{":new", "a"}, {EMBED_NULL, EMBED_NULL}}};
     fill();
     on_http("/hello", HTTP_GET, h_hello);
-    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); k++)
     {
         TEST_ASSERT_EQUAL_INT_MESSAGE(400, ask("GET", "/hello", BAD[k], (const embed_u8 *)"body", 4), BAD[k][0].name);
         TEST_ASSERT_FALSE(g_handler_ran);
@@ -641,7 +642,7 @@ static void h_fields(embed_u8 slot, HttpReq *req)
     {
         const char *const value = HttpParser.get_header(protocore_http_parser_span(), req, NAMES[k]);
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = g_seen[k], .src = value != EMBED_NULL ? value : "none",
-                   .cap = sizeof(g_seen[k]));
+                   .cap = EMBED_SIZEOF(g_seen[k]));
     }
     g_seen_body = req->body_len;
     send_text(slot, 200, "text/plain", "ok");
@@ -671,9 +672,9 @@ void test_h3_dispatch_edges()
     on_http("/hello", HTTP_GET, h_hello);
     on_http("/empty", HTTP_GET, h_empty);
 
-    TEST_ASSERT_FALSE(protocore_h3_cert(EMBED_NULL, sizeof(CERT), SERVER_SEED, 443));
+    TEST_ASSERT_FALSE(protocore_h3_cert(EMBED_NULL, EMBED_SIZEOF(CERT), SERVER_SEED, 443));
     TEST_ASSERT_FALSE(protocore_h3_cert(CERT, 0, SERVER_SEED, 443));
-    TEST_ASSERT_FALSE(protocore_h3_cert(CERT, sizeof(CERT), EMBED_NULL, 443));
+    TEST_ASSERT_FALSE(protocore_h3_cert(CERT, EMBED_SIZEOF(CERT), EMBED_NULL, 443));
 
     TEST_ASSERT_EQUAL_INT(200, ask("GET", "/hello?a=1&b=2", EMBED_NULL, EMBED_NULL, 0));
     TEST_ASSERT_TRUE(g_handler_ran);

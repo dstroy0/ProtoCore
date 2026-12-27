@@ -40,7 +40,7 @@ struct SshForwardStorage
 {
     SshForwardName name[MAX_SSH_CONNS][PROTOCORE_SSH_MAX_CHANNELS];
 };
-EMBED_STATIC_ASSERT(sizeof(struct SshForwardStorage) <= PROTOCORE_SSH_FORWARD_BORROW,
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(struct SshForwardStorage) <= PROTOCORE_SSH_FORWARD_BORROW,
                     "PROTOCORE_SSH_FORWARD_BORROW is short of the module context - raise it in protocore_config.h");
 
 // The one owned instance, private to this TU.

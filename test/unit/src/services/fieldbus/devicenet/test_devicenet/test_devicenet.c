@@ -70,7 +70,7 @@ void test_group_ranges_match_the_identifier_allocation(void)
         {DEVICENET_GROUP_2, 7, 63, 0x5FFu}, {DEVICENET_GROUP_3, 0, 0, 0x600u},    {DEVICENET_GROUP_3, 6, 63, 0x7BFu},
         {DEVICENET_GROUP_4, 0, 0, 0x7C0u},  {DEVICENET_GROUP_4, 0x2F, 0, 0x7EFu},
     };
-    for (embed_word i = 0; i < sizeof(EDGES) / sizeof(EDGES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(EDGES) / EMBED_SIZEOF(EDGES[0]); i++)
     {
         embed_u32 id = 0xFFFFFFFFu;
         DevicenetV.encode_id_args.id = &id;
@@ -399,7 +399,7 @@ void test_single_frame_explicit_message(void)
     DevicenetV.build_explicit_args.msg_id = DEVICENET_G2_UNCONNECTED_EXPLICIT_REQ;
     DevicenetV.build_explicit_args.mac_id = 5;
     DevicenetV.build_explicit_args.body = CIP;
-    DevicenetV.build_explicit_args.body_len = sizeof(CIP);
+    DevicenetV.build_explicit_args.body_len = EMBED_SIZEOF(CIP);
     Devicenet.build_explicit(devicenet_work);
     TEST_ASSERT_TRUE(DevicenetV.ok);
     TEST_ASSERT_EQUAL_HEX32(0x42Cu, f.id);
@@ -479,7 +479,7 @@ void test_fragment_frame_layout(void)
     DevicenetV.build_fragment_args.frag_type = DEVICENET_FRAG_FIRST;
     DevicenetV.build_fragment_args.frag_count = 0;
     DevicenetV.build_fragment_args.data = SIX;
-    DevicenetV.build_fragment_args.data_len = sizeof(SIX);
+    DevicenetV.build_fragment_args.data_len = EMBED_SIZEOF(SIX);
     Devicenet.build_fragment(devicenet_work);
     TEST_ASSERT_TRUE(DevicenetV.ok);
     TEST_ASSERT_EQUAL_HEX32(0x42Cu, f.id);
@@ -582,7 +582,7 @@ void test_unfragmented_message_completes_immediately(void)
     Devicenet.frag_reset(devicenet_work);
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = BODY;
-    DevicenetV.frag_feed_args.body_len = sizeof(BODY);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(BODY);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_COMPLETE, DevicenetV.frag);
     TEST_ASSERT_EQUAL_UINT16(4u, rx.len);
@@ -701,7 +701,7 @@ void test_reassembly_refusals(void)
     Devicenet.frag_reset(devicenet_work);
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = MIDDLE_1;
-    DevicenetV.frag_feed_args.body_len = sizeof(MIDDLE_1);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(MIDDLE_1);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_ERR, DevicenetV.frag);
     TEST_ASSERT_EQUAL_UINT16(0u, rx.len);
@@ -711,7 +711,7 @@ void test_reassembly_refusals(void)
     Devicenet.frag_reset(devicenet_work);
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = LAST_2;
-    DevicenetV.frag_feed_args.body_len = sizeof(LAST_2);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(LAST_2);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_ERR, DevicenetV.frag);
 
@@ -720,12 +720,12 @@ void test_reassembly_refusals(void)
     Devicenet.frag_reset(devicenet_work);
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = FIRST;
-    DevicenetV.frag_feed_args.body_len = sizeof(FIRST);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(FIRST);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, DevicenetV.frag);
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = MIDDLE_2;
-    DevicenetV.frag_feed_args.body_len = sizeof(MIDDLE_2);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(MIDDLE_2);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_ERR, DevicenetV.frag);
     TEST_ASSERT_FALSE(rx.active);
@@ -737,7 +737,7 @@ void test_reassembly_refusals(void)
     Devicenet.frag_reset(devicenet_work);
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = STUB;
-    DevicenetV.frag_feed_args.body_len = sizeof(STUB);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(STUB);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_ERR, DevicenetV.frag);
 
@@ -747,19 +747,19 @@ void test_reassembly_refusals(void)
     Devicenet.frag_reset(devicenet_work);
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = FIRST;
-    DevicenetV.frag_feed_args.body_len = sizeof(FIRST);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(FIRST);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, DevicenetV.frag);
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = ACK;
-    DevicenetV.frag_feed_args.body_len = sizeof(ACK);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(ACK);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_IGNORED, DevicenetV.frag);
     TEST_ASSERT_EQUAL_UINT16(6u, rx.len); // unchanged by the acknowledge
     TEST_ASSERT_TRUE(rx.active);
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = MIDDLE_1;
-    DevicenetV.frag_feed_args.body_len = sizeof(MIDDLE_1);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(MIDDLE_1);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_PROGRESS, DevicenetV.frag);
     TEST_ASSERT_EQUAL_UINT16(12u, rx.len);
@@ -778,14 +778,14 @@ void test_a_new_first_fragment_restarts_the_message(void)
     Devicenet.frag_reset(devicenet_work);
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = FIRST;
-    DevicenetV.frag_feed_args.body_len = sizeof(FIRST);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(FIRST);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, DevicenetV.frag);
     TEST_ASSERT_EQUAL_UINT16(6u, rx.len);
 
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = FIRST_AGAIN;
-    DevicenetV.frag_feed_args.body_len = sizeof(FIRST_AGAIN);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(FIRST_AGAIN);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, DevicenetV.frag);
     TEST_ASSERT_EQUAL_UINT16(2u, rx.len);
@@ -793,7 +793,7 @@ void test_a_new_first_fragment_restarts_the_message(void)
 
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = LAST_1;
-    DevicenetV.frag_feed_args.body_len = sizeof(LAST_1);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(LAST_1);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_COMPLETE, DevicenetV.frag);
     static const embed_u8 WANT[4] = {0xAA, 0xBB, 0xCC, 0xDD};
@@ -813,19 +813,19 @@ void test_fragment_count_wraps_at_sixty_four(void)
 
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = FIRST_63;
-    DevicenetV.frag_feed_args.body_len = sizeof(FIRST_63);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(FIRST_63);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, DevicenetV.frag);
     TEST_ASSERT_EQUAL_UINT8(0u, rx.next_count); // (63 + 1) mod 64
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = MIDDLE_0;
-    DevicenetV.frag_feed_args.body_len = sizeof(MIDDLE_0);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(MIDDLE_0);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_PROGRESS, DevicenetV.frag);
     TEST_ASSERT_EQUAL_UINT8(1u, rx.next_count);
     DevicenetV.frag_feed_args.rx = &rx;
     DevicenetV.frag_feed_args.body = LAST_1;
-    DevicenetV.frag_feed_args.body_len = sizeof(LAST_1);
+    DevicenetV.frag_feed_args.body_len = EMBED_SIZEOF(LAST_1);
     Devicenet.frag_feed(devicenet_work);
     TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_COMPLETE, DevicenetV.frag);
     static const embed_u8 WANT[6] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
@@ -879,12 +879,12 @@ void test_empty_fragments_and_a_last_one_out_of_sequence(void)
     static const embed_u8 MIDDLE[2] = {DEVICENET_HDR_FRAG, DEVICENET_FRAG_MIDDLE | 1u};
     static const embed_u8 LAST[2] = {DEVICENET_HDR_FRAG, DEVICENET_FRAG_LAST | 2u};
     DeviceNetFragRx rx = {0};
-    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, feed(&rx, FIRST, sizeof(FIRST)));
-    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_PROGRESS, feed(&rx, MIDDLE, sizeof(MIDDLE)));
-    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_COMPLETE, feed(&rx, LAST, sizeof(LAST)));
+    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, feed(&rx, FIRST, EMBED_SIZEOF(FIRST)));
+    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_PROGRESS, feed(&rx, MIDDLE, EMBED_SIZEOF(MIDDLE)));
+    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_COMPLETE, feed(&rx, LAST, EMBED_SIZEOF(LAST)));
     TEST_ASSERT_EQUAL_UINT16(0u, rx.len);
-    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, feed(&rx, FIRST, sizeof(FIRST)));
-    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_ERR, feed(&rx, LAST, sizeof(LAST)));
+    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, feed(&rx, FIRST, EMBED_SIZEOF(FIRST)));
+    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_ERR, feed(&rx, LAST, EMBED_SIZEOF(LAST)));
     TEST_ASSERT_FALSE(rx.active);
     DevicenetV.frag_reset_args.rx = EMBED_NULL;
     Devicenet.frag_reset(devicenet_work);
@@ -911,7 +911,7 @@ void test_each_operand_of_a_fragment_out_of_range(void)
     Devicenet.build_fragment(devicenet_work);
     TEST_ASSERT_FALSE(DevicenetV.ok);
     DevicenetV.build_fragment_args.data = DATA;
-    DevicenetV.build_fragment_args.data_len = sizeof(DATA);
+    DevicenetV.build_fragment_args.data_len = EMBED_SIZEOF(DATA);
     Devicenet.build_fragment(devicenet_work);
     TEST_ASSERT_FALSE(DevicenetV.ok);
     DevicenetV.build_fragment_args.data_len = 6u;

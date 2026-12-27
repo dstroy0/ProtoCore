@@ -65,7 +65,7 @@ static bool g_uploaded = false;
 static void serial_log_sink(embed_u8 level, const char *line)
 {
     static const char letters[] = "DIWE";
-    Serial.printf("[%c] %s\n", level < sizeof(letters) - 1 ? letters[level] : '?', line);
+    Serial.printf("[%c] %s\n", level < EMBED_SIZEOF(letters) - 1 ? letters[level] : '?', line);
 }
 
 // Pull the image straight out of the core-dump partition for the uploader. This is the whole
@@ -122,7 +122,7 @@ void setup()
         if (ExcV.ok)
         {
             ExcV.out_args.out = g_last_json;
-            ExcV.out_args.cap = sizeof(g_last_json);
+            ExcV.out_args.cap = EMBED_SIZEOF(g_last_json);
             Exc.json(exc_work);
             Serial.printf("crash: %s\n", g_last_json);
         }

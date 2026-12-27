@@ -79,7 +79,7 @@ void test_a_record_answer()
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_foo;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     embed_word n = DnsServerV.n;
 
@@ -117,7 +117,7 @@ void test_nxdomain()
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_none;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     embed_word n = DnsServerV.n;
     TEST_ASSERT_EQUAL_UINT(qlen, n);
@@ -134,7 +134,7 @@ void test_non_a_query_no_error()
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_foo;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     embed_word n = DnsServerV.n;
     TEST_ASSERT_EQUAL_UINT(qlen, n);
@@ -145,8 +145,8 @@ void test_non_a_query_no_error()
 static char g_seen[128];
 static embed_u32 capture_name(const char *name)
 {
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_seen), .src = (name), .cap = (sizeof(g_seen)));
-    g_seen[sizeof(g_seen) - 1] = 0;
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_seen), .src = (name), .cap = (EMBED_SIZEOF(g_seen)));
+    g_seen[EMBED_SIZEOF(g_seen) - 1] = 0;
     return 0;
 }
 
@@ -159,7 +159,7 @@ void test_multilabel_name_reaches_resolver()
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = capture_name;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     TEST_ASSERT_EQUAL_STRING("a.b.c.example", g_seen);
 }
@@ -173,7 +173,7 @@ void test_malformed_guards()
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_foo;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     TEST_ASSERT_EQUAL_UINT(0, DnsServerV.n);
     DnsServerV.msg.query = EMBED_NULL;
@@ -181,7 +181,7 @@ void test_malformed_guards()
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_foo;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     TEST_ASSERT_EQUAL_UINT(0, DnsServerV.n);
     DnsServerV.msg.query = q;
@@ -189,7 +189,7 @@ void test_malformed_guards()
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = EMBED_NULL;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     TEST_ASSERT_EQUAL_UINT(0, DnsServerV.n);
     DnsServerV.msg.query = q;
@@ -197,17 +197,17 @@ void test_malformed_guards()
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_foo;
     DnsServerV.msg.out = EMBED_NULL;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     TEST_ASSERT_EQUAL_UINT(0, DnsServerV.n);
 
     embed_u8 bad[16] = {0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0xC0, 0x0C, 0, 1};
     DnsServerV.msg.query = bad;
-    DnsServerV.msg.qlen = sizeof(bad);
+    DnsServerV.msg.qlen = EMBED_SIZEOF(bad);
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_foo;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     TEST_ASSERT_EQUAL_UINT(0, DnsServerV.n);
 
@@ -274,7 +274,7 @@ void test_end_to_end_with_table()
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = protocore_dns_server_resolve; // the built-in table as a DnsResolveFn
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     embed_word n = DnsServerV.n;
     TEST_ASSERT_EQUAL_UINT(qlen + 16, n);
@@ -316,7 +316,7 @@ void test_dns_opcode_notimp()
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_foo;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     embed_word n = DnsServerV.n;
     TEST_ASSERT_EQUAL_UINT(12, n);
@@ -337,29 +337,29 @@ void test_dns_truncated_questions()
     embed_u8 out[64];
     embed_u8 hdr_only[12] = {0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0};
     DnsServerV.msg.query = hdr_only;
-    DnsServerV.msg.qlen = sizeof(hdr_only);
+    DnsServerV.msg.qlen = EMBED_SIZEOF(hdr_only);
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_foo;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     TEST_ASSERT_EQUAL_UINT(0, DnsServerV.n);
     embed_u8 label_past[15] = {0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0x05, 'a', 'b'};
     DnsServerV.msg.query = label_past;
-    DnsServerV.msg.qlen = sizeof(label_past);
+    DnsServerV.msg.qlen = EMBED_SIZEOF(label_past);
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_foo;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     TEST_ASSERT_EQUAL_UINT(0, DnsServerV.n);
     embed_u8 no_qtype[17] = {0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0x03, 'a', 'b', 'c', 0x00};
     DnsServerV.msg.query = no_qtype;
-    DnsServerV.msg.qlen = sizeof(no_qtype);
+    DnsServerV.msg.qlen = EMBED_SIZEOF(no_qtype);
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_foo;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     TEST_ASSERT_EQUAL_UINT(0, DnsServerV.n);
 }
@@ -374,7 +374,7 @@ void test_dns_oversized_name()
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_foo;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     TEST_ASSERT_EQUAL_UINT(0, DnsServerV.n);
     const embed_u8 char_overflow[3] = {63, 62, 2};
@@ -384,7 +384,7 @@ void test_dns_oversized_name()
     DnsServerV.ans.ttl = 60;
     DnsServerV.ans.resolve = resolve_foo;
     DnsServerV.msg.out = out;
-    DnsServerV.msg.out_cap = sizeof(out);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(out);
     DnsServer.build_response(protocore_dns_server_span());
     TEST_ASSERT_EQUAL_UINT(0, DnsServerV.n);
 }
@@ -420,8 +420,8 @@ void test_dns_add_and_lookup_guards()
     DnsServer.add(protocore_dns_server_span());
     TEST_ASSERT_FALSE(DnsServerV.ok);
     char toolong[PROTOCORE_DNS_NAME_MAX + 4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (toolong), .val = (embed_u8)('a'), .bytes = (sizeof(toolong) - 1));
-    toolong[sizeof(toolong) - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (toolong), .val = (embed_u8)('a'), .bytes = (EMBED_SIZEOF(toolong) - 1));
+    toolong[EMBED_SIZEOF(toolong) - 1] = '\0';
     DnsServerV.rec.name = toolong;
     DnsServerV.rec.a = 1;
     DnsServerV.rec.b = 2;
@@ -433,10 +433,10 @@ void test_dns_add_and_lookup_guards()
     char nm[16];
     for (int i = 0; i < PROTOCORE_DNS_SERVER_MAX_RECORDS; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(nm), .cap = (embed_word)(sizeof(nm)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("h") - 1u), "h"},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(nm), .cap = (embed_word)(EMBED_SIZEOF(nm)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("h") - 1u), "h"},
                                                       MMGR_I64,
-                                                      {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".lan") - 1u), ".lan"},
+                                                      {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".lan") - 1u), ".lan"},
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         DnsServerV.rec.name = nm;

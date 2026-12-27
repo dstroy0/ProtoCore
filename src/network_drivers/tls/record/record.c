@@ -131,11 +131,11 @@ void protocore_tls_record_keys_derive(const embed_u8 *work)
     {
         protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
         protocore_secure_guard()->buf_release(k.buf, protocore_secure_owner());
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = out->iv, .bytes = sizeof(out->iv), .val = 0);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = out->iv, .bytes = EMBED_SIZEOF(out->iv), .val = 0);
         return; // no key material: every protect/unprotect below fails closed on the unkeyed context
     }
     expand_label(work, out->cipher, ws.buf, TlsRecordV.key.secret, "key", k.buf, key_len);
-    expand_label(work, out->cipher, ws.buf, TlsRecordV.key.secret, "iv", out->iv, sizeof(out->iv));
+    expand_label(work, out->cipher, ws.buf, TlsRecordV.key.secret, "iv", out->iv, EMBED_SIZEOF(out->iv));
     // With no keyed context, each record operation refuses.
     out->ready = aes_gcm.key(out->gcm, k.buf, key_len);
     protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
@@ -147,8 +147,8 @@ void protocore_tls_record_keys_wipe(const embed_u8 *work)
     (void)work;
     TlsRecordKeys *keys = TlsRecordV.key.keys;
     mmgr_buf_zero(keys->gcm, IDEMIP_AES_GCM_WORK_BYTES);
-    mmgr_buf_zero(keys->iv, sizeof(keys->iv));
-    mmgr_buf_zero(keys->nonce, sizeof(keys->nonce));
+    mmgr_buf_zero(keys->iv, EMBED_SIZEOF(keys->iv));
+    mmgr_buf_zero(keys->nonce, EMBED_SIZEOF(keys->nonce));
     keys->ready = EMBED_FALSE;
     keys->seq = 0;
 }

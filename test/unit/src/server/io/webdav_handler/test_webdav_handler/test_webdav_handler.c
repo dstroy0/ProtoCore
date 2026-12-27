@@ -80,7 +80,7 @@ static embed_bool tree_content_eq(const char *path, const char *exp)
         return EMBED_FALSE;
     }
     char buf[512];
-    if (st.size >= sizeof(buf))
+    if (st.size >= EMBED_SIZEOF(buf))
     {
         return EMBED_FALSE;
     }
@@ -89,7 +89,7 @@ static embed_bool tree_content_eq(const char *path, const char *exp)
     {
         return EMBED_FALSE;
     }
-    int n = lfsm()->read(h, buf, sizeof(buf));
+    int n = lfsm()->read(h, buf, EMBED_SIZEOF(buf));
     lfsm()->close(h);
     return (n == (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (exp), .cap = MMGR_CARCER_MAX) &&
             ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (exp), .bytes = ((embed_word)n))) == 0)
@@ -99,11 +99,12 @@ static embed_bool tree_content_eq(const char *path, const char *exp)
 static embed_bool protocore_resp_status(int code)
 {
     char want[20];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(want), .cap = (embed_word)(sizeof(want)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
-                                                  MMGR_I64,
-                                                  MMGR_END},
-                     .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(code))}, .nvals = 1u));
+    ((int)EMBED_CALL(
+        numer.build, NumerosCfg, .out = (char *)(want), .cap = (embed_word)(EMBED_SIZEOF(want)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
+                                     MMGR_I64,
+                                     MMGR_END},
+        .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(code))}, .nvals = 1u));
     return ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
                                               .cap = PROTOCORE_NET_HOST_TXCAP, .other = (want),
                                               .other_cap = MMGR_CARCER_MAX)) != EMBED_NULL;
@@ -218,7 +219,7 @@ void test_a_copy_or_move_onto_its_own_source_keeps_it()
         "MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav\r\n\r\n",
     };
     populate_src();
-    for (embed_word k = 0u; k < sizeof(REQUESTS) / sizeof(REQUESTS[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(REQUESTS) / EMBED_SIZEOF(REQUESTS[0]); k++)
     {
         rearm();
         feed_and_handle(0, REQUESTS[k]);
@@ -372,17 +373,18 @@ void test_get_file_through_mount()
 static void feed_put(embed_u8 slot, const char *path, const embed_u8 *body, embed_word n)
 {
     char hdr[128];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("PUT ") - 1u), "PUT "},
-                                                  MMGR_STR,
-                                                  {MMGR_FK_LIT, 0u,
-                                                   (embed_u16)(sizeof(" HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u),
-                                                   " HTTP/1.1\r\nHost: x\r\nContent-Length: "},
-                                                  MMGR_U64,
-                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
-                                                  MMGR_END},
-                     .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path)), MMGR_VU64((embed_u64)((unsigned)n))},
-                     .nvals = 2u));
+    ((int)EMBED_CALL(
+        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(EMBED_SIZEOF(hdr)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("PUT ") - 1u), "PUT "},
+                                     MMGR_STR,
+                                     {MMGR_FK_LIT, 0u,
+                                      (embed_u16)(EMBED_SIZEOF(" HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u),
+                                      " HTTP/1.1\r\nHost: x\r\nContent-Length: "},
+                                     MMGR_U64,
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                     MMGR_END},
+        .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path)), MMGR_VU64((embed_u64)((unsigned)n))},
+        .nvals = 2u));
     push_str(slot, hdr);
     HttpConnV.slot = slot;
     HttpConn.parse(protocore_http_conn_span());
@@ -427,8 +429,8 @@ void test_put_stream_write_fails_507()
 {
     lfsm_fail_prog_after(3);
     static embed_u8 big[2100];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('A'), .bytes = (sizeof(big)));
-    feed_put(0, "/dav/big.txt", big, sizeof(big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('A'), .bytes = (EMBED_SIZEOF(big)));
+    feed_put(0, "/dav/big.txt", big, EMBED_SIZEOF(big));
     TEST_ASSERT_TRUE(protocore_resp_status(507));
 }
 
@@ -479,16 +481,16 @@ static void feed_put_if(embed_u8 slot, const char *path, const char *if_hdr, con
 {
     char hdr[256];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("PUT ") - 1u), "PUT "},
+        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(EMBED_SIZEOF(hdr)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("PUT ") - 1u), "PUT "},
                                      MMGR_STR,
-                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\nHost: x\r\nIf: ") - 1u),
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" HTTP/1.1\r\nHost: x\r\nIf: ") - 1u),
                                       " HTTP/1.1\r\nHost: x\r\nIf: "},
                                      MMGR_STR,
-                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\nContent-Length: ") - 1u),
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\nContent-Length: ") - 1u),
                                       "\r\nContent-Length: "},
                                      MMGR_U64,
-                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
                                      MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path)), MMGR_VSTR((const char *)(if_hdr)),
                                     MMGR_VU64((embed_u64)((unsigned)n))},
@@ -538,7 +540,7 @@ void test_lock_enforcement()
     feed_and_handle(0, "LOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nContent-Length: 9\r\n\r\n<D:lock/>");
     TEST_ASSERT_TRUE(protocore_resp_status(200));
     char token[48];
-    TEST_ASSERT_TRUE(extract_lock_token(tcp_captured(), token, sizeof(token)));
+    TEST_ASSERT_TRUE(extract_lock_token(tcp_captured(), token, EMBED_SIZEOF(token)));
 
     rearm();
     feed_put(0, "/dav/src/a.txt", (const embed_u8 *)"HACKED", 6);
@@ -551,10 +553,10 @@ void test_lock_enforcement()
 
     rearm();
     char if_hdr[64];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(if_hdr), .cap = (embed_word)(sizeof(if_hdr)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("(<") - 1u), "(<"},
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(if_hdr), .cap = (embed_word)(EMBED_SIZEOF(if_hdr)),
+                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("(<") - 1u), "(<"},
                                                   MMGR_STR,
-                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(">)") - 1u), ">)"},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(">)") - 1u), ">)"},
                                                   MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(token))}, .nvals = 1u));
     feed_put_if(0, "/dav/src/a.txt", if_hdr, (const embed_u8 *)"updated", 7);
@@ -563,22 +565,23 @@ void test_lock_enforcement()
 
     rearm();
     char ltok[64];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ltok), .cap = (embed_word)(sizeof(ltok)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("<") - 1u), "<"},
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ltok), .cap = (embed_word)(EMBED_SIZEOF(ltok)),
+                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("<") - 1u), "<"},
                                                   MMGR_STR,
-                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(">") - 1u), ">"},
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(">") - 1u), ">"},
                                                   MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(token))}, .nvals = 1u));
     char unlock[160];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(unlock), .cap = (embed_word)(sizeof(unlock)),
+        numer.build, NumerosCfg, .out = (char *)(unlock), .cap = (embed_word)(EMBED_SIZEOF(unlock)),
         .spec =
-            (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                  (embed_u16)(sizeof("UNLOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nLock-Token: ") - 1u),
-                                  "UNLOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nLock-Token: "},
-                                 MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
-                                 MMGR_END},
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u,
+                 (embed_u16)(EMBED_SIZEOF("UNLOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nLock-Token: ") - 1u),
+                 "UNLOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nLock-Token: "},
+                MMGR_STR,
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
+                MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(ltok))}, .nvals = 1u));
     feed_and_handle(0, unlock);
     TEST_ASSERT_TRUE(protocore_resp_status(204));
@@ -602,9 +605,10 @@ static void ask(const char *const *parts)
     embed_word at = 0u;
     for (embed_word k = 0u; parts[k] != EMBED_NULL; k++)
     {
-        at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_ask + at, .src = parts[k], .cap = sizeof(s_ask) - at);
+        at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_ask + at, .src = parts[k],
+                         .cap = EMBED_SIZEOF(s_ask) - at);
     }
-    TEST_ASSERT_TRUE(at + 1u < sizeof(s_ask));
+    TEST_ASSERT_TRUE(at + 1u < EMBED_SIZEOF(s_ask));
     rearm();
     feed_and_handle(0, s_ask);
 }
@@ -613,7 +617,7 @@ static void ask(const char *const *parts)
 static void lock_path(const char *path, const char *extra, const char *body, char *token, embed_word cap)
 {
     char length[24];
-    EMBED_CALL(numer.build, NumerosCfg, .out = length, .cap = sizeof(length),
+    EMBED_CALL(numer.build, NumerosCfg, .out = length, .cap = EMBED_SIZEOF(length),
                .spec = (const mmgr_field[]){MMGR_I64, MMGR_END},
                .vals = (const mmgr_fval[]){MMGR_VI64(
                    (embed_i64)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = MMGR_CARCER_MAX))},
@@ -645,10 +649,10 @@ void test_each_write_method_obeys_a_lock()
     };
     char token[48];
     populate_src();
-    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
+    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, token, EMBED_SIZEOF(token));
     TEST_ASSERT_TRUE(protocore_resp_status(200));
     TEST_ASSERT_TRUE(answer_has("<D:exclusive/>"));
-    for (embed_word k = 0u; k < sizeof(DENIED) / sizeof(DENIED[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(DENIED) / EMBED_SIZEOF(DENIED[0]); k++)
     {
         const char *const body = k == 6u ? BODY_SHARED : "";
         ask((const char *const[]){DENIED[k][0], " HTTP/1.1\r\nHost: x\r\n", DENIED[k][1], "\r\n", body, EMBED_NULL});
@@ -670,7 +674,7 @@ void test_the_lock_of_a_member_stops_a_change_of_its_collection()
 {
     char first[48];
     populate_src();
-    lock_path("/dav/src/sub/c.txt", "", BODY_EXCLUSIVE, first, sizeof(first));
+    lock_path("/dav/src/sub/c.txt", "", BODY_EXCLUSIVE, first, EMBED_SIZEOF(first));
     ask((const char *const[]){"DELETE /dav/src HTTP/1.1\r\nHost: x\r\n\r\n", EMBED_NULL});
     TEST_ASSERT_TRUE(protocore_resp_status(423));
     ask((const char *const[]){"MOVE /dav/src HTTP/1.1\r\nHost: x\r\nDestination: /dav/new\r\n\r\n", EMBED_NULL});
@@ -699,7 +703,7 @@ void test_a_move_leaves_no_lock_behind()
 {
     char token[48];
     populate_src();
-    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
+    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, token, EMBED_SIZEOF(token));
     ask((const char *const[]){"MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/moved\r\nIf: (<", token,
                               ">)\r\n\r\n", EMBED_NULL});
     TEST_ASSERT_TRUE(protocore_resp_status(201));
@@ -722,10 +726,10 @@ void test_a_depth_0_lock_guards_the_members_of_a_collection()
     };
     char token[48];
     populate_src();
-    lock_path("/dav/src/", "Depth: 0\r\n", BODY_EXCLUSIVE, token, sizeof(token));
+    lock_path("/dav/src/", "Depth: 0\r\n", BODY_EXCLUSIVE, token, EMBED_SIZEOF(token));
     TEST_ASSERT_TRUE(protocore_resp_status(200));
     TEST_ASSERT_TRUE(answer_has("<D:depth>0</D:depth>"));
-    for (embed_word k = 0u; k < sizeof(DENIED) / sizeof(DENIED[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(DENIED) / EMBED_SIZEOF(DENIED[0]); k++)
     {
         ask((const char *const[]){DENIED[k], EMBED_NULL});
         TEST_ASSERT_TRUE_MESSAGE(protocore_resp_status(423), DENIED[k]);
@@ -747,7 +751,7 @@ void test_a_lock_refresh_needs_the_token_of_the_resource()
 {
     char token[48];
     populate_src();
-    lock_path("/dav/src/a.txt", "Depth: 0\r\n", BODY_SHARED, token, sizeof(token));
+    lock_path("/dav/src/a.txt", "Depth: 0\r\n", BODY_SHARED, token, EMBED_SIZEOF(token));
     TEST_ASSERT_TRUE(protocore_resp_status(200));
     clock_to(3000u * 1000u);
     ask((const char *const[]){"LOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nIf: (<", token, ">)\r\n\r\n", EMBED_NULL});
@@ -784,16 +788,16 @@ void test_a_lock_refresh_needs_the_token_of_the_resource()
 void test_a_lock_of_a_new_name_makes_an_empty_file()
 {
     char token[48];
-    lock_path("/dav/new.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
+    lock_path("/dav/new.txt", "", BODY_EXCLUSIVE, token, EMBED_SIZEOF(token));
     TEST_ASSERT_TRUE(protocore_resp_status(201));
     TEST_ASSERT_TRUE(tree_content_eq("/dav/new.txt", ""));
     ask((const char *const[]){"DELETE /dav/new.txt HTTP/1.1\r\nHost: x\r\n\r\n", EMBED_NULL});
     TEST_ASSERT_TRUE(protocore_resp_status(423));
 
-    lock_path("/dav/no/new.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
+    lock_path("/dav/no/new.txt", "", BODY_EXCLUSIVE, token, EMBED_SIZEOF(token));
     TEST_ASSERT_TRUE(protocore_resp_status(409));
     tree_mkdir("/dav/no");
-    lock_path("/dav/no/new.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
+    lock_path("/dav/no/new.txt", "", BODY_EXCLUSIVE, token, EMBED_SIZEOF(token));
     TEST_ASSERT_TRUE(protocore_resp_status(201));
 }
 
@@ -804,18 +808,18 @@ void test_the_scope_and_the_depth_of_a_lock()
     char token[48];
     char other[48];
     populate_src();
-    lock_path("/dav/src", "Depth: 1\r\n", BODY_EXCLUSIVE, token, sizeof(token));
+    lock_path("/dav/src", "Depth: 1\r\n", BODY_EXCLUSIVE, token, EMBED_SIZEOF(token));
     TEST_ASSERT_TRUE(protocore_resp_status(400));
-    lock_path("/dav/src", "", BODY_SHARED, token, sizeof(token));
+    lock_path("/dav/src", "", BODY_SHARED, token, EMBED_SIZEOF(token));
     TEST_ASSERT_TRUE(protocore_resp_status(200));
     TEST_ASSERT_TRUE(answer_has("<D:depth>infinity</D:depth>"));
-    lock_path("/dav/src/a.txt", "", BODY_SHARED, other, sizeof(other));
+    lock_path("/dav/src/a.txt", "", BODY_SHARED, other, EMBED_SIZEOF(other));
     TEST_ASSERT_TRUE(protocore_resp_status(200));
-    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, other, sizeof(other));
+    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, other, EMBED_SIZEOF(other));
     TEST_ASSERT_TRUE(protocore_resp_status(423));
-    lock_path("/dav/one", "", "<D:lockscope>shared", other, sizeof(other));
+    lock_path("/dav/one", "", "<D:lockscope>shared", other, EMBED_SIZEOF(other));
     TEST_ASSERT_TRUE(answer_has("<D:exclusive/>"));
-    lock_path("/dav/two", "", "shared", other, sizeof(other));
+    lock_path("/dav/two", "", "shared", other, EMBED_SIZEOF(other));
     TEST_ASSERT_TRUE(answer_has("<D:exclusive/>"));
 }
 
@@ -827,10 +831,10 @@ void test_an_unlock_needs_the_token_of_the_resource()
                                       "<opaquelocktoken:0123456789012345678901234567890123456789>"};
     char token[48];
     populate_src();
-    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
+    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, token, EMBED_SIZEOF(token));
     ask((const char *const[]){"UNLOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\n\r\n", EMBED_NULL});
     TEST_ASSERT_TRUE(protocore_resp_status(400));
-    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); k++)
     {
         ask((const char *const[]){"UNLOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nLock-Token: ", BAD[k], "\r\n\r\n",
                                   EMBED_NULL});
@@ -861,8 +865,8 @@ void test_a_long_destination_names_its_whole_path()
     TEST_ASSERT_TRUE(protocore_resp_status(204));
     TEST_ASSERT_TRUE(tree_content_eq(LONG, "bravo"));
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = past, .val = (embed_u8)'n', .bytes = sizeof(past) - 1u);
-    past[sizeof(past) - 1u] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = past, .val = (embed_u8)'n', .bytes = EMBED_SIZEOF(past) - 1u);
+    past[EMBED_SIZEOF(past) - 1u] = '\0';
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = past, .src = "/dav/", .bytes = 5u);
     ask((const char *const[]){"MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: ", past, "\r\n\r\n",
                               EMBED_NULL});
@@ -882,8 +886,8 @@ void test_a_long_if_header_gives_each_token()
     char first[48];
     char second[48];
     populate_src();
-    lock_path("/dav/src/sub/c.txt", "", BODY_EXCLUSIVE, first, sizeof(first));
-    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, second, sizeof(second));
+    lock_path("/dav/src/sub/c.txt", "", BODY_EXCLUSIVE, first, EMBED_SIZEOF(first));
+    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, second, EMBED_SIZEOF(second));
     TEST_ASSERT_TRUE(protocore_resp_status(200));
     ask((const char *const[]){"DELETE /dav/src HTTP/1.1\r\nHost: x\r\nIf: (<", first, ">)\r\n\r\n", EMBED_NULL});
     TEST_ASSERT_TRUE(protocore_resp_status(423));
@@ -914,7 +918,7 @@ void test_a_name_with_escapes_is_one_file()
     TEST_ASSERT_TRUE(answer_has("<D:href>/dav/a%20b/</D:href>"));
 
     static const char *const BAD[][2] = {{"%zz", "400"}, {"a%00b", "400"}, {"a%", "400"}, {"%2e%2E/secret", "403"}};
-    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); k++)
     {
         ask((const char *const[]){"DELETE /dav/", BAD[k][0], " HTTP/1.1\r\nHost: x\r\n\r\n", EMBED_NULL});
         TEST_ASSERT_TRUE_MESSAGE(answer_has(BAD[k][1]), BAD[k][0]);
@@ -974,15 +978,17 @@ void test_webdav_deep_tree_rejected()
 {
     char p[300];
     int off = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(p), .cap = (embed_word)(sizeof p),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("/dav/deep") - 1u), "/dav/deep"}, MMGR_END},
+        numer.build, NumerosCfg, .out = (char *)(p), .cap = (embed_word)(EMBED_SIZEOF(p)),
+        .spec =
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("/dav/deep") - 1u), "/dav/deep"}, MMGR_END},
         .vals = EMBED_NULL, .nvals = 0u));
     tree_mkdir(p);
     for (int i = 0; i < 10; i++)
     {
         off += ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(p + off), .cap = (embed_word)(sizeof(p) - off),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("/l") - 1u), "/l"}, MMGR_I64, MMGR_END},
+            numer.build, NumerosCfg, .out = (char *)(p + off), .cap = (embed_word)(EMBED_SIZEOF(p) - off),
+            .spec =
+                (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("/l") - 1u), "/l"}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         tree_mkdir(p);
     }
@@ -1002,10 +1008,10 @@ void test_webdav_propfind_limit_and_proppatch()
     {
         char p[64];
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(p), .cap = (embed_word)(sizeof p),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("/dav/big/f") - 1u), "/dav/big/f"},
+            numer.build, NumerosCfg, .out = (char *)(p), .cap = (embed_word)(EMBED_SIZEOF(p)),
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("/dav/big/f") - 1u), "/dav/big/f"},
                                          {MMGR_FK_DEC, 2u, 0u, EMBED_NULL},
-                                         {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".txt") - 1u), ".txt"},
+                                         {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".txt") - 1u), ".txt"},
                                          MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
         tree_put(p, "x");
@@ -1046,8 +1052,8 @@ static unsigned answer_count(const char *text)
 static void populate_letters(const char *dir, unsigned files, embed_word width)
 {
     char path[160];
-    const embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = dir, .cap = sizeof(path));
-    TEST_ASSERT_TRUE(at + width + 1u < sizeof(path));
+    const embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = dir, .cap = EMBED_SIZEOF(path));
+    TEST_ASSERT_TRUE(at + width + 1u < EMBED_SIZEOF(path));
     path[at] = '/';
     path[at + 1u + width] = '\0';
     for (unsigned file = 0u; file < files; file++)
@@ -1095,8 +1101,8 @@ void test_a_proppatch_with_too_many_properties_gets_a_507()
 {
     static char body[BODY_BUF_SIZE];
     char length[24];
-    embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body, .src = "<D:prop>", .cap = sizeof(body));
-    const embed_word width = (sizeof(body) - 32u) / PROTOCORE_WEBDAV_MAX_PROPS;
+    embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body, .src = "<D:prop>", .cap = EMBED_SIZEOF(body));
+    const embed_word width = (EMBED_SIZEOF(body) - 32u) / PROTOCORE_WEBDAV_MAX_PROPS;
     for (unsigned prop = 0u; prop < PROTOCORE_WEBDAV_MAX_PROPS; prop++)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = body + at, .val = 'p', .bytes = width);
@@ -1105,8 +1111,9 @@ void test_a_proppatch_with_too_many_properties_gets_a_507()
         body[at + width - 1u] = '>';
         at += width;
     }
-    at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body + at, .src = "</D:prop>", .cap = sizeof(body) - at);
-    EMBED_CALL(numer.build, NumerosCfg, .out = length, .cap = sizeof(length),
+    at +=
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body + at, .src = "</D:prop>", .cap = EMBED_SIZEOF(body) - at);
+    EMBED_CALL(numer.build, NumerosCfg, .out = length, .cap = EMBED_SIZEOF(length),
                .spec = (const mmgr_field[]){MMGR_I64, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)at)},
                .nvals = 1u);
     tree_put("/dav/file.txt", "data");
@@ -1135,11 +1142,11 @@ void test_a_mount_uses_the_store_that_it_names()
     s_second_opens = 0u;
     dav("/two", &s_second, "/dav");
     rearm();
-    feed_put(0, "/dav/a.txt", BODY, sizeof(BODY) - 1u);
+    feed_put(0, "/dav/a.txt", BODY, EMBED_SIZEOF(BODY) - 1u);
     TEST_ASSERT_TRUE(protocore_resp_status(201));
     TEST_ASSERT_EQUAL_UINT(0u, s_second_opens);
     rearm();
-    feed_put(0, "/two/b.txt", BODY, sizeof(BODY) - 1u);
+    feed_put(0, "/two/b.txt", BODY, EMBED_SIZEOF(BODY) - 1u);
     TEST_ASSERT_TRUE(protocore_resp_status(201));
     TEST_ASSERT_EQUAL_UINT(1u, s_second_opens);
     ask((const char *const[]){"GET /two/b.txt HTTP/1.1\r\nHost: x\r\n\r\n", EMBED_NULL});
@@ -1148,13 +1155,13 @@ void test_a_mount_uses_the_store_that_it_names()
     TEST_ASSERT_EQUAL_UINT(2u, s_second_opens);
 
     char token[PROTOCORE_DAV_LOCK_TOKEN_MAX];
-    lock_path("/dav/a.txt", "", BODY_SHARED, token, sizeof(token));
+    lock_path("/dav/a.txt", "", BODY_SHARED, token, EMBED_SIZEOF(token));
     TEST_ASSERT_TRUE(token[0] != '\0');
     rearm();
-    feed_put(0, "/dav/a.txt", BODY, sizeof(BODY) - 1u);
+    feed_put(0, "/dav/a.txt", BODY, EMBED_SIZEOF(BODY) - 1u);
     TEST_ASSERT_TRUE(protocore_resp_status(423));
     rearm();
-    feed_put(0, "/two/a.txt", BODY, sizeof(BODY) - 1u);
+    feed_put(0, "/two/a.txt", BODY, EMBED_SIZEOF(BODY) - 1u);
     TEST_ASSERT_TRUE(protocore_resp_status(204));
 }
 
@@ -1170,12 +1177,12 @@ void test_a_mount_of_one_interface_answers_there_only()
     TEST_ASSERT_TRUE(protocore_resp_status(404));
     rearm();
     conn_pool[0].iface = PROTOCORE_IF_WIFI_STA;
-    feed_put(0, "/dav/new.txt", BODY, sizeof(BODY) - 1u);
+    feed_put(0, "/dav/new.txt", BODY, EMBED_SIZEOF(BODY) - 1u);
     TEST_ASSERT_TRUE(protocore_resp_status(404));
     TEST_ASSERT_FALSE(tree_has("/dav/new.txt"));
     rearm();
     conn_pool[0].iface = PROTOCORE_IF_WIFI_AP;
-    feed_put(0, "/dav/new.txt", BODY, sizeof(BODY) - 1u);
+    feed_put(0, "/dav/new.txt", BODY, EMBED_SIZEOF(BODY) - 1u);
     TEST_ASSERT_TRUE(protocore_resp_status(201));
     TEST_ASSERT_TRUE(tree_content_eq("/dav/new.txt", "abc"));
 }
@@ -1257,19 +1264,19 @@ void test_webdav_copy_dest_path_too_long_414()
 {
 
     static char longroot[241];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longroot), .val = (embed_u8)('r'), .bytes = (sizeof(longroot) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longroot), .val = (embed_u8)('r'), .bytes = (EMBED_SIZEOF(longroot) - 1));
     longroot[0] = '/';
-    longroot[sizeof(longroot) - 1] = '\0';
+    longroot[EMBED_SIZEOF(longroot) - 1] = '\0';
     dav("/d2", davfs, longroot);
 
     char req[128];
 
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
                      .spec =
                          (const mmgr_field[]){
                              {MMGR_FK_LIT, 0u,
-                              (embed_u16)(sizeof("COPY /d2/s HTTP/1.1\r\nHost: x\r\nDestination: "
-                                                 "/d2/destination_file_name.txt\r\n\r\n") -
+                              (embed_u16)(EMBED_SIZEOF("COPY /d2/s HTTP/1.1\r\nHost: x\r\nDestination: "
+                                                       "/d2/destination_file_name.txt\r\n\r\n") -
                                           1u),
                               "COPY /d2/s HTTP/1.1\r\nHost: x\r\nDestination: /d2/destination_file_name.txt\r\n\r\n"},
                              MMGR_END},
@@ -1299,9 +1306,9 @@ void test_webdav_recursive_open_failure()
 void test_webdav_source_path_too_long_414()
 {
     static char longroot[255];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longroot), .val = (embed_u8)('r'), .bytes = (sizeof(longroot) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longroot), .val = (embed_u8)('r'), .bytes = (EMBED_SIZEOF(longroot) - 1));
     longroot[0] = '/';
-    longroot[sizeof(longroot) - 1] = '\0';
+    longroot[EMBED_SIZEOF(longroot) - 1] = '\0';
     dav("/d3", davfs, longroot);
     feed_and_handle(0, "GET /d3/x HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(414));
@@ -1320,8 +1327,9 @@ void test_webdav_dav_wildcard_and_route_full()
     {
         char p[16];
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(p), .cap = (embed_word)(sizeof p),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("/r") - 1u), "/r"}, MMGR_I64, MMGR_END},
+            numer.build, NumerosCfg, .out = (char *)(p), .cap = (embed_word)(EMBED_SIZEOF(p)),
+            .spec =
+                (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("/r") - 1u), "/r"}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         dav(p, davfs, "/r");
     }
@@ -1559,7 +1567,7 @@ void test_webdav_status_text_table()
         {501, "Not Implemented"},
         {503, "Service Unavailable"},
     };
-    for (embed_word i = 0; i < sizeof(expect) / sizeof(expect[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(expect) / EMBED_SIZEOF(expect[0]); i++)
     {
         HttpV.code = expect[i].code;
         Http.status_text(protocore_http_span());
@@ -1598,9 +1606,9 @@ void test_put_stream_error_latches_for_later_chunks()
 {
 
     static embed_u8 big[2600];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('A'), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('A'), .bytes = (EMBED_SIZEOF(big)));
     lfsm_fail_prog_after(6);
-    feed_put(0, "/dav/huge.txt", big, sizeof(big));
+    feed_put(0, "/dav/huge.txt", big, EMBED_SIZEOF(big));
     lfsm_no_prog_failure();
     TEST_ASSERT_TRUE(protocore_resp_status(507));
 
@@ -1608,7 +1616,7 @@ void test_put_stream_error_latches_for_later_chunks()
     if (lfsm()->stat("/dav/huge.txt", &hst))
     {
         TEST_ASSERT_LESS_OR_EQUAL_UINT64((embed_u64)(LFSM_BLOCK_SIZE * LFSM_BLOCK_COUNT), hst.size);
-        TEST_ASSERT_LESS_THAN_UINT64((embed_u64)sizeof(big), hst.size);
+        TEST_ASSERT_LESS_THAN_UINT64((embed_u64)EMBED_SIZEOF(big), hst.size);
     }
 }
 
@@ -1616,13 +1624,13 @@ void test_protocore_fs_join_seam()
 {
     char out[64];
 
-    TEST_ASSERT_TRUE(protocore_fs_join("/a/", "/b", "", out, sizeof(out)));
+    TEST_ASSERT_TRUE(protocore_fs_join("/a/", "/b", "", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("/a/b", out);
 
-    TEST_ASSERT_TRUE(protocore_fs_join("/a/", "b", "", out, sizeof(out)));
+    TEST_ASSERT_TRUE(protocore_fs_join("/a/", "b", "", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("/a/b", out);
 
-    TEST_ASSERT_TRUE(protocore_fs_join("/", "/b", "", out, sizeof(out)));
+    TEST_ASSERT_TRUE(protocore_fs_join("/", "/b", "", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("/b", out);
 
     TEST_ASSERT_FALSE(protocore_fs_join("/abc/", "def", "", out, 4));
@@ -1632,15 +1640,15 @@ void test_protocore_fs_resolve_traversal_and_root_edge()
 {
     char out[64];
 
-    TEST_ASSERT_EQUAL_INT(-1, protocore_fs_resolve("/root/", "/a/../b", "", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_fs_resolve("/root/", "/a/../b", "", out, EMBED_SIZEOF(out)));
 
-    TEST_ASSERT_EQUAL_INT(0, protocore_fs_resolve("/", "/", "", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(0, protocore_fs_resolve("/", "/", "", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("/", out);
 
-    TEST_ASSERT_EQUAL_INT(0, protocore_fs_resolve("/a/", "/", "", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(0, protocore_fs_resolve("/a/", "/", "", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("/a", out);
 
-    TEST_ASSERT_EQUAL_INT(0, protocore_fs_resolve("/a/", "/b", "", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(0, protocore_fs_resolve("/a/", "/b", "", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("/a/b", out);
 
     TEST_ASSERT_EQUAL_INT(-2, protocore_fs_resolve("/abc/", "def", "", out, 4));

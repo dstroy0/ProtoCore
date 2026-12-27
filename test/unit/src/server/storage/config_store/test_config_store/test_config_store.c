@@ -20,7 +20,7 @@ static const char *get_str(const char *key, const char *def)
     static char buf[64];
     ConfigStoreV.get_str_args.key = key;
     ConfigStoreV.get_str_args.out = buf;
-    ConfigStoreV.get_str_args.out_cap = sizeof(buf);
+    ConfigStoreV.get_str_args.out_cap = EMBED_SIZEOF(buf);
     ConfigStoreV.get_str_args.def = def;
     ConfigStore.get_str(protocore_config_store_span());
     return buf;
@@ -63,7 +63,7 @@ void test_string_round_trip(void)
     char buf[32];
     ConfigStoreV.get_str_args.key = "ssid";
     ConfigStoreV.get_str_args.out = buf;
-    ConfigStoreV.get_str_args.out_cap = sizeof(buf);
+    ConfigStoreV.get_str_args.out_cap = EMBED_SIZEOF(buf);
     ConfigStoreV.get_str_args.def = "";
     ConfigStore.get_str(protocore_config_store_span());
     TEST_ASSERT_EQUAL_size_t(5u, ConfigStoreV.n);
@@ -107,18 +107,18 @@ void test_blob_round_trip(void)
     static const embed_u8 key[] = {0xDE, 0xAD, 0x00, 0xBE, 0xEF};
     ConfigStoreV.set_blob_args.key = "psk";
     ConfigStoreV.set_blob_args.data = key;
-    ConfigStoreV.set_blob_args.len = sizeof(key);
+    ConfigStoreV.set_blob_args.len = EMBED_SIZEOF(key);
     ConfigStore.set_blob(protocore_config_store_span());
     TEST_ASSERT_TRUE(ConfigStoreV.ok);
 
     embed_u8 out[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(out)));
     ConfigStoreV.get_blob_args.key = "psk";
     ConfigStoreV.get_blob_args.out = out;
-    ConfigStoreV.get_blob_args.out_cap = sizeof(out);
+    ConfigStoreV.get_blob_args.out_cap = EMBED_SIZEOF(out);
     ConfigStore.get_blob(protocore_config_store_span());
-    TEST_ASSERT_EQUAL_size_t(sizeof(key), ConfigStoreV.n);
-    TEST_ASSERT_EQUAL_MEMORY(key, out, sizeof(key));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(key), ConfigStoreV.n);
+    TEST_ASSERT_EQUAL_MEMORY(key, out, EMBED_SIZEOF(key));
     TEST_ASSERT_EQUAL_UINT8(0xAA, out[5]); // nothing written past the blob's length
 }
 
@@ -274,10 +274,10 @@ void test_a_short_destination_is_bounded_and_terminated(void)
     TEST_ASSERT_TRUE(ConfigStoreV.ok);
 
     char small[5];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('Z'), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('Z'), .bytes = (EMBED_SIZEOF(small)));
     ConfigStoreV.get_str_args.key = "ssid";
     ConfigStoreV.get_str_args.out = small;
-    ConfigStoreV.get_str_args.out_cap = sizeof(small);
+    ConfigStoreV.get_str_args.out_cap = EMBED_SIZEOF(small);
     ConfigStoreV.get_str_args.def = "";
     ConfigStore.get_str(protocore_config_store_span());
     embed_word n = ConfigStoreV.n;
@@ -285,10 +285,10 @@ void test_a_short_destination_is_bounded_and_terminated(void)
     TEST_ASSERT_EQUAL_STRING("0123", small);
 
     // The default is bounded the same way when the key is absent.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('Z'), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('Z'), .bytes = (EMBED_SIZEOF(small)));
     ConfigStoreV.get_str_args.key = "nothere";
     ConfigStoreV.get_str_args.out = small;
-    ConfigStoreV.get_str_args.out_cap = sizeof(small);
+    ConfigStoreV.get_str_args.out_cap = EMBED_SIZEOF(small);
     ConfigStoreV.get_str_args.def = "0123456789";
     ConfigStore.get_str(protocore_config_store_span());
     n = ConfigStoreV.n;

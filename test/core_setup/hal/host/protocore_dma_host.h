@@ -124,7 +124,7 @@ static inline void protocore_dma_host_complete(PcDmaHostCh *c, embed_u8 ch, embe
                                                embed_u16 len)
 {
     mmgr_praet_event ev;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ev), .val = (embed_u8)(0), .bytes = (sizeof(ev)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ev), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(ev)));
     ev.data = data;
     ev.bytes = len;
     ev.sequence = c->seq;
@@ -161,7 +161,7 @@ static inline embed_u16 protocore_dma_host_capture(embed_u8 ch, embed_u8 *out, e
 static inline void protocore_dma_host_reset(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_protocore_dma), .val = (embed_u8)(0),
-               .bytes = (sizeof(g_protocore_dma)));
+               .bytes = (EMBED_SIZEOF(g_protocore_dma)));
 }
 
 // --- the seam memoriam_praetereo.c dispatches to ----------------------------
@@ -179,7 +179,7 @@ embed_bool mmgr_praet_hw_open(const PraetCfg *args)
         return EMBED_FALSE;
     }
     PcDmaHostCh *c = &g_protocore_dma[args->channel];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (c), .val = (embed_u8)(0), .bytes = (sizeof(*c)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (c), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*c)));
     c->peripheral = args->peripheral;
     c->loopback = args->loopback;
     c->on_complete = args->on_complete;
@@ -214,7 +214,7 @@ void mmgr_praet_hw_close(const PraetTransferCfg *args)
     if (args->channel < PROTOCORE_DMA_CHANNELS)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_dma[args->channel]), .val = (embed_u8)(0),
-                   .bytes = (sizeof(g_protocore_dma[args->channel])));
+                   .bytes = (EMBED_SIZEOF(g_protocore_dma[args->channel])));
     }
 }
 

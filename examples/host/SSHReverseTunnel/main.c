@@ -118,7 +118,7 @@ static void tunnel_say_pubkey(void)
     SshAppClientV.pub = tunnel_pub;
     SshAppClient.pubkey(tunnel_borrow);
     HexV.io.in = tunnel_pub;
-    HexV.io.n = sizeof(tunnel_pub);
+    HexV.io.n = EMBED_SIZEOF(tunnel_pub);
     HexV.io.out = tunnel_pub_hex;
     Hex.encode(tunnel_borrow);
     tunnel_say("tunnel: device ssh-ed25519 public key (raw, hex): ");
@@ -129,7 +129,7 @@ static void tunnel_say_pubkey(void)
 int main(int argc, char **argv)
 {
     static char seed[TUNNEL_HEX_DIGITS + 1u];
-    if (argc < 4 || !protocore_platform_env_get("PROTOCORE_TUNNEL_SEED", seed, sizeof(seed)) ||
+    if (argc < 4 || !protocore_platform_env_get("PROTOCORE_TUNNEL_SEED", seed, EMBED_SIZEOF(seed)) ||
         !tunnel_hex32(seed, tunnel_seed) || !tunnel_hex32(argv[3], tunnel_pin))
     {
         tunnel_say("usage: PROTOCORE_TUNNEL_SEED=<64 hex digits> SSHReverseTunnel <TAP device> <user> <pin>\n");

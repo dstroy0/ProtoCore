@@ -55,7 +55,7 @@ static void round_trip(const char *s)
     protocore_ip ip;
     char out[PROTOCORE_IP_STR_MAX];
     TEST_ASSERT_TRUE_MESSAGE(parse(s, &ip), s);
-    TEST_ASSERT_EQUAL_STRING(s, format(&ip, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING(s, format(&ip, out, EMBED_SIZEOF(out)));
 }
 
 void test_v4_round_trip(void)
@@ -89,12 +89,12 @@ void test_rfc5952_canonical_output(void)
         // a full-length address with nothing to compress
         {"2001:db8:1:2:3:4:5:6", "2001:db8:1:2:3:4:5:6"},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         protocore_ip ip;
         char out[PROTOCORE_IP_STR_MAX];
         TEST_ASSERT_TRUE_MESSAGE(parse(CASES[i].in, &ip), CASES[i].in);
-        TEST_ASSERT_EQUAL_STRING_MESSAGE(CASES[i].want, format(&ip, out, sizeof(out)), CASES[i].in);
+        TEST_ASSERT_EQUAL_STRING_MESSAGE(CASES[i].want, format(&ip, out, EMBED_SIZEOF(out)), CASES[i].in);
     }
 }
 
@@ -106,7 +106,7 @@ void test_v4_mapped(void)
     TEST_ASSERT_TRUE(parse("::ffff:10.0.0.1", &ip));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_V6, ip.family);
     TEST_ASSERT_TRUE(protocore_ip_is_v4_mapped(&ip));
-    TEST_ASSERT_EQUAL_STRING("::ffff:10.0.0.1", format(&ip, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING("::ffff:10.0.0.1", format(&ip, out, EMBED_SIZEOF(out)));
 
     // a plain v4 address is not a mapped one
     protocore_ip v4;
@@ -123,7 +123,7 @@ void test_malformed_text_is_refused(void)
         "12345::",                                        // a field wider than four hex digits
         "0xg::",    "1.2.3.4:80", "unknown",
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         protocore_ip ip;
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &ip), BAD[i]);
@@ -160,12 +160,12 @@ void test_a_wrong_count_of_fields_is_refused(void)
         "0000:0000:0000:0000:0000:0000:0000:0000:000000",
     };
     static const char *const GOOD[] = {"1:2:3:4:5:6:7:8", "1::", "1:2:3:4:5:6:7::", "::2:3:4:5:6:7:8", "1::8"};
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         protocore_ip ip;
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &ip), BAD[i]);
     }
-    for (embed_word i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(GOOD) / EMBED_SIZEOF(GOOD[0]); i++)
     {
         protocore_ip ip;
         TEST_ASSERT_TRUE_MESSAGE(parse(GOOD[i], &ip), GOOD[i]);
@@ -182,7 +182,7 @@ void test_an_octet_has_no_zero_in_front(void)
 {
     static const char *const BAD[] = {"010.0.0.1", "10.00.0.1", "10.0.0.01", "::ffff:1.2.3.04"};
     protocore_ip ip;
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &ip), BAD[i]);
     }
@@ -194,7 +194,7 @@ void test_a_refused_text_leaves_the_address(void)
 {
     static const char *const BAD[] = {"9.9.9.300", "9::x", "", "nine"};
     const protocore_ip before = protocore_ip_from_v4_octets(192, 0, 2, 1);
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         protocore_ip ip = before;
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &ip), BAD[i]);
@@ -212,11 +212,11 @@ void test_an_empty_address(void)
     const protocore_ip none = {PROTOCORE_IP_NONE, {0}};
     const protocore_ip four = protocore_ip_from_v4_octets(192, 0, 2, 1);
     char out[PROTOCORE_IP_STR_MAX] = "x";
-    (void)format(&none, out, sizeof(out));
+    (void)format(&none, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
-    (void)format(EMBED_NULL, out, sizeof(out));
+    (void)format(EMBED_NULL, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
-    (void)format(&four, EMBED_NULL, sizeof(out));
+    (void)format(&four, EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
     (void)format(&four, out, 0u);
     TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
@@ -397,7 +397,7 @@ void test_a_prefix_ends_inside_an_octet(void)
                 {"10.1.2.3", "10.1.2.3", 33u, EMBED_FALSE},        {"febf::1", "fe80::", 10u, EMBED_TRUE},
                 {"fec0::1", "fe80::", 10u, EMBED_FALSE},           {"2001:db8::1", "2001:db8::1", 128u, EMBED_TRUE},
                 {"2001:db8::1", "2001:db8::1", 129u, EMBED_FALSE}, {"10.1.2.3", "::", 0u, EMBED_FALSE}};
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
         protocore_ip address;
         protocore_ip block;
@@ -412,12 +412,12 @@ void test_a_prefix_ends_inside_an_octet(void)
 void test_format_needs_the_whole_text(void)
 {
     static const char *const TEXTS[] = {"203.0.113.254", "::ffff:203.0.113.254", "2001:db8::a", "::", "1::"};
-    for (embed_word row = 0u; row < sizeof(TEXTS) / sizeof(TEXTS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(TEXTS) / EMBED_SIZEOF(TEXTS[0]); row++)
     {
         protocore_ip ip;
         char out[PROTOCORE_IP_STR_MAX];
         TEST_ASSERT_TRUE(parse(TEXTS[row], &ip));
-        (void)format(&ip, out, sizeof(out));
+        (void)format(&ip, out, EMBED_SIZEOF(out));
         const embed_word length = IpV.n;
         TEST_ASSERT_EQUAL_STRING(TEXTS[row], out);
         (void)format(&ip, out, length + 1u);
@@ -435,7 +435,7 @@ void test_format_refuses_a_short_buffer(void)
     TEST_ASSERT_TRUE(parse("2001:db8:1:2:3:4:5:6", &ip));
     IpV.args.ip = &ip;
     IpV.args.buf = small;
-    IpV.args.cap = sizeof(small);
+    IpV.args.cap = EMBED_SIZEOF(small);
     Ip.format(ip_work);
     TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
 }

@@ -81,7 +81,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_SFTP_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SSH_SFTP_OFF_CTX + sizeof(SshSftpCtx) <= PROTOCORE_SSH_SFTP_BORROW,
+EMBED_STATIC_ASSERT(SSH_SFTP_OFF_CTX + EMBED_SIZEOF(SshSftpCtx) <= PROTOCORE_SSH_SFTP_BORROW,
                     "PROTOCORE_SSH_SFTP_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -90,7 +90,7 @@ EMBED_STATIC_ASSERT(SSH_SFTP_OFF_CTX + sizeof(SshSftpCtx) <= PROTOCORE_SSH_SFTP_
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    SSH_SFTP_OFF_CTX % _Alignof(SshSftpCtx) == 0,
+    SSH_SFTP_OFF_CTX % EMBED_ALIGNOF(SshSftpCtx) == 0,
     "SSH_SFTP_OFF_CTX is not a multiple of alignof(SshSftpCtx) - SSH_SFTP_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -283,13 +283,13 @@ static embed_word build_entry(embed_u8 *work, const protocore_mnt_stat *st, cons
     SftpV.format_longname_args.mtime = a.mtime;
     SftpV.format_longname_args.name = name;
     SftpV.format_longname_args.out = SSH_SFTP_CTX(work)->ln;
-    SftpV.format_longname_args.cap = sizeof(SSH_SFTP_CTX(work)->ln);
+    SftpV.format_longname_args.cap = EMBED_SIZEOF(SSH_SFTP_CTX(work)->ln);
     Sftp.format_longname(work);
     embed_word ln_len = SftpV.n;
     SftpWriter w;
     SftpV.wr_init_args.w = &w;
     SftpV.wr_init_args.out = SSH_SFTP_CTX(work)->ent;
-    SftpV.wr_init_args.cap = sizeof(SSH_SFTP_CTX(work)->ent);
+    SftpV.wr_init_args.cap = EMBED_SIZEOF(SSH_SFTP_CTX(work)->ent);
     Sftp.wr_init(work); // reserves a 4-byte length prefix we discard below
     SftpV.wr_string_args.w = &w;
     SftpV.wr_string_args.s = name;
@@ -350,7 +350,7 @@ static void do_readdir(embed_u8 *work, SftpSession *s, embed_u32 id, SftpHandle 
         Fs.io.handle = H->fh;
         Fs.io.stat = &st;
         Fs.io.name_out = SSH_SFTP_CTX(work)->nm;
-        Fs.io.name_cap = sizeof(SSH_SFTP_CTX(work)->nm);
+        Fs.io.name_cap = EMBED_SIZEOF(SSH_SFTP_CTX(work)->nm);
         Fs.readdir(protocore_filesystem_span());
         if (!Fs.ok)
         {
@@ -359,7 +359,7 @@ static void do_readdir(embed_u8 *work, SftpSession *s, embed_u32 id, SftpHandle 
         }
         embed_word el = build_entry(work, &st, SSH_SFTP_CTX(work)->nm,
                                     EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SSH_SFTP_CTX(work)->nm,
-                                               .cap = sizeof(SSH_SFTP_CTX(work)->nm)));
+                                               .cap = EMBED_SIZEOF(SSH_SFTP_CTX(work)->nm)));
         SftpV.wr_pos_args.w = &w;
         Sftp.wr_pos(work);
         if (SftpV.n + el > PROTOCORE_SFTP_RESP_CAP - 8) // does not fit this answer: stash it for the next READDIR
@@ -399,7 +399,7 @@ static void do_readdir(embed_u8 *work, SftpSession *s, embed_u32 id, SftpHandle 
 // has no room for its NUL in H->req.
 static void keep_req(SftpHandle *H, const char *req)
 {
-    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req, .cap = sizeof(H->req) - 1u);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req, .cap = EMBED_SIZEOF(H->req) - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = H->req, .src = req, .bytes = n);
     H->req[n] = '\0';
 }
@@ -836,7 +836,8 @@ static void handle_packet(embed_u8 *work, SftpSession *s, const embed_u8 *buf, e
         // REALPATH answers in the client's namespace. Thus it canonicalizes against "/" and not the
         // mount root. This is the accessor's own canonicalizer, called with the root the answer is in.
         // The entry has one octet more than the longest request path. Thus only a traversal fails here.
-        int rc = protocore_fs_resolve("/", req, "", SSH_SFTP_CTX(work)->req[1], sizeof(SSH_SFTP_CTX(work)->req[1]));
+        int rc =
+            protocore_fs_resolve("/", req, "", SSH_SFTP_CTX(work)->req[1], EMBED_SIZEOF(SSH_SFTP_CTX(work)->req[1]));
         if (rc != 0)
         {
             send_status(work, s, id, PROTOCORE_SSH_FX_PERMISSION_DENIED, "traversal");
@@ -854,7 +855,7 @@ static void handle_packet(embed_u8 *work, SftpSession *s, const embed_u8 *buf, e
         SftpV.format_longname_args.mtime = 0;
         SftpV.format_longname_args.name = SSH_SFTP_CTX(work)->req[1];
         SftpV.format_longname_args.out = SSH_SFTP_CTX(work)->ln;
-        SftpV.format_longname_args.cap = sizeof(SSH_SFTP_CTX(work)->ln);
+        SftpV.format_longname_args.cap = EMBED_SIZEOF(SSH_SFTP_CTX(work)->ln);
         Sftp.format_longname(work);
         SftpV.build_name1_args.id = id;
         SftpV.build_name1_args.name = SSH_SFTP_CTX(work)->req[1];
@@ -970,7 +971,7 @@ static embed_bool process_acc(embed_u8 *work, SftpSession *s)
         }
 
         // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
-        if (plen > sizeof(s->acc) - 4u)
+        if (plen > EMBED_SIZEOF(s->acc) - 4u)
         {
             return EMBED_FALSE; // a non-WRITE packet larger than the buffer -> drop the channel
         }
@@ -1040,7 +1041,7 @@ static embed_word acc_wants(const SftpSession *s)
         {
             const embed_word handle =
                 EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = s->acc + 9, .width = MMGR_ENDIAN_32);
-            end = handle < sizeof(s->acc) ? SFTP_WRITE_HEAD + handle + SFTP_WRITE_TAIL : sizeof(s->acc);
+            end = handle < EMBED_SIZEOF(s->acc) ? SFTP_WRITE_HEAD + handle + SFTP_WRITE_TAIL : EMBED_SIZEOF(s->acc);
         }
     }
     return end - s->acc_len;
@@ -1086,7 +1087,7 @@ static void protocore_sftp_on_data(embed_u8 slot, embed_u32 channel, const embed
             }
             continue;
         }
-        embed_word space = sizeof(s->acc) - s->acc_len;
+        embed_word space = EMBED_SIZEOF(s->acc) - s->acc_len;
         if (space == 0)
         {
             SshConnectionV.chan.slot = slot;

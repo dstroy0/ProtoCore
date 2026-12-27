@@ -53,14 +53,14 @@ static int sb_modbus_read_span(protocore_sb_modbus_ctx *c, embed_u32 first, embe
 
     embed_u8 req[12];
     const embed_word rn = ModbusMaster.build_read(modbus_master_work, (embed_u8)c->fc, c->txid++, c->unit,
-                                                  (embed_u16)first, (embed_u16)n, req, sizeof(req));
+                                                  (embed_u16)first, (embed_u16)n, req, EMBED_SIZEOF(req));
     if (rn == 0)
     {
         return SB_ERR_ARG;
     }
 
     embed_u8 resp[MODBUS_ADU_MAX];
-    const int pn = sb_modbus_exchange(c, req, rn, resp, sizeof(resp));
+    const int pn = sb_modbus_exchange(c, req, rn, resp, EMBED_SIZEOF(resp));
     if (pn < 0)
     {
         return pn;
@@ -102,7 +102,7 @@ static int sb_modbus_read_block(void *vctx, embed_u32 first, embed_i32 *out, emb
 static int sb_modbus_write_txn(protocore_sb_modbus_ctx *c, const embed_u8 *req, embed_word req_len)
 {
     embed_u8 resp[MODBUS_ADU_MAX];
-    const int pn = sb_modbus_exchange(c, req, req_len, resp, sizeof(resp));
+    const int pn = sb_modbus_exchange(c, req, req_len, resp, EMBED_SIZEOF(resp));
     if (pn < 0)
     {
         return pn;
@@ -132,7 +132,7 @@ static int sb_modbus_write(void *vctx, embed_u32 point, embed_i32 value)
     }
     embed_u8 req[12]; // the length of each single write
     const embed_word rn = ModbusMaster.build_write_single(modbus_master_work, c->txid++, c->unit, (embed_u16)point,
-                                                          (embed_u16)value, req, sizeof(req));
+                                                          (embed_u16)value, req, EMBED_SIZEOF(req));
     const int w = sb_modbus_write_txn(c, req, rn);
     return w < 0 ? w : SB_OK;
 }
@@ -156,7 +156,7 @@ static int sb_modbus_write_block(void *vctx, embed_u32 first, const embed_i32 *i
     }
     embed_u8 req[13 + 2 * 123]; // the length of the largest block write
     const embed_word rn = ModbusMaster.build_write_multiple(modbus_master_work, c->txid++, c->unit, (embed_u16)first,
-                                                            vals, (embed_u16)n, req, sizeof(req));
+                                                            vals, (embed_u16)n, req, EMBED_SIZEOF(req));
     return sb_modbus_write_txn(c, req, rn); // the count written, or a negative code
 }
 

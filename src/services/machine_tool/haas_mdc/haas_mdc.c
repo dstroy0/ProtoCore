@@ -74,7 +74,7 @@ embed_word protocore_haas_mdc_build_q(char *buf, embed_word cap, embed_u16 qnum)
     }
     embed_word sb_q = 0;
     sb_q = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_q, .text = "?Q",
-                      .text_len = sizeof("?Q") - 1);
+                      .text_len = EMBED_SIZEOF("?Q") - 1);
     sb_q = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_q, .val = qnum);
     // [NGC] Query Format: the query is "terminated with a new line"
     sb_q = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = buf, .cap = cap, .at = sb_q, .ch = '\n');
@@ -89,7 +89,7 @@ embed_word protocore_haas_mdc_build_var(char *buf, embed_word cap, embed_u32 var
     }
     embed_word sb_var = 0;
     sb_var = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_var, .text = "?Q600 ",
-                        .text_len = sizeof("?Q600 ") - 1);
+                        .text_len = EMBED_SIZEOF("?Q600 ") - 1);
     sb_var = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_var, .val = var);
     // the ?Q600 line is a query in the ?Q### family, same sentence
     sb_var = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = buf, .cap = cap, .at = sb_var, .ch = '\n');

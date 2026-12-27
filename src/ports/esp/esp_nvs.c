@@ -95,7 +95,7 @@ embed_word protocore_nvs_get_blob(const char *ns, const char *key, void *out, em
     {
         return 0u;
     }
-    size_t stored_length = 0u;
+    embed_size stored_length = 0u;
     // A first read with no buffer gives the length. NVS reads no part of a blob. Thus a blob past cap is a refusal
     esp_err_t status = nvs_get_blob(handle, key, EMBED_NULL, &stored_length);
 
@@ -132,7 +132,7 @@ embed_word protocore_nvs_get_str(const char *ns, const char *key, char *out, emb
         return 0u;
     }
     // NVS counts the terminator in the length of a string. A string past cap is a refusal, as a blob past cap is
-    size_t stored_length = 0u;
+    embed_size stored_length = 0u;
     esp_err_t status = nvs_get_str(handle, key, EMBED_NULL, &stored_length);
 
     if (status == ESP_OK && stored_length <= cap)

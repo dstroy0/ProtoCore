@@ -96,7 +96,7 @@ static embed_u16 m_seq = 0;
 static void master_tick()
 {
     protocore_ptp_header h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (sizeof(h)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (EMBED_SIZEOF(h)), .val = (embed_u8)(0));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h.clock_identity), .src = (my_clock_id), .bytes = (8));
     h.port_number = MY_PORT;
     h.sequence_id = m_seq;
@@ -104,7 +104,7 @@ static void master_tick()
 
     // Announce: advertise this grandmaster's quality + identity.
     protocore_ptp_announce a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .bytes = (sizeof(a)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .bytes = (EMBED_SIZEOF(a)), .val = (embed_u8)(0));
     a.utc_offset = 37;    // TAI - UTC as of 2017+
     a.gm_priority1 = 128; // default selectable priority
     a.gm_priority2 = 128;
@@ -118,7 +118,7 @@ static void master_tick()
     PtpV.ts_from_ns_args.ts = &a.origin;
     Ptp.ts_from_ns(ptp_work);
     PtpV.build_announce_args.buf = buf;
-    PtpV.build_announce_args.cap = sizeof(buf);
+    PtpV.build_announce_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_announce_args.h = &h;
     PtpV.build_announce_args.a = &a;
     Ptp.build_announce(ptp_work);
@@ -134,7 +134,7 @@ static void master_tick()
     h.flags = 0x0200; // twoStepFlag
     protocore_ptp_timestamp zero = {0, 0};
     PtpV.build_sync_args.buf = buf;
-    PtpV.build_sync_args.cap = sizeof(buf);
+    PtpV.build_sync_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_sync_args.h = &h;
     PtpV.build_sync_args.origin = &zero;
     Ptp.build_sync(ptp_work);
@@ -154,7 +154,7 @@ static void master_tick()
     PtpV.ts_from_ns_args.ts = &ts1;
     Ptp.ts_from_ns(ptp_work);
     PtpV.build_follow_up_args.buf = buf;
-    PtpV.build_follow_up_args.cap = sizeof(buf);
+    PtpV.build_follow_up_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_follow_up_args.h = &h;
     PtpV.build_follow_up_args.precise = &ts1;
     Ptp.build_follow_up(ptp_work);
@@ -174,7 +174,7 @@ static void master_on_delay_req(const protocore_ptp_header *req)
 {
     embed_i64 t4 = master_time_ns();
     protocore_ptp_header h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (sizeof(h)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (EMBED_SIZEOF(h)), .val = (embed_u8)(0));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h.clock_identity), .src = (my_clock_id), .bytes = (8));
     h.port_number = MY_PORT;
     h.sequence_id = req->sequence_id; // echo the requester's sequenceId
@@ -184,7 +184,7 @@ static void master_on_delay_req(const protocore_ptp_header *req)
     Ptp.ts_from_ns(ptp_work);
     embed_u8 buf[64];
     PtpV.build_delay_resp_args.buf = buf;
-    PtpV.build_delay_resp_args.cap = sizeof(buf);
+    PtpV.build_delay_resp_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_delay_resp_args.h = &h;
     PtpV.build_delay_resp_args.recv = &t4ts;
     PtpV.build_delay_resp_args.req_clock_id = req->clock_identity;
@@ -227,7 +227,7 @@ static bool awaiting_t1 = false;
 static void send_delay_req()
 {
     protocore_ptp_header h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (sizeof(h)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .bytes = (EMBED_SIZEOF(h)), .val = (embed_u8)(0));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h.clock_identity), .src = (my_clock_id), .bytes = (8));
     h.port_number = MY_PORT;
     h.sequence_id = ++dreq_seq;
@@ -235,7 +235,7 @@ static void send_delay_req()
     protocore_ptp_timestamp zero = {0, 0};
     embed_u8 buf[PROTOCORE_PTP_HEADER_LEN + PROTOCORE_PTP_TS_LEN];
     PtpV.build_delay_req_args.buf = buf;
-    PtpV.build_delay_req_args.cap = sizeof(buf);
+    PtpV.build_delay_req_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_delay_req_args.h = &h;
     PtpV.build_delay_req_args.origin = &zero;
     Ptp.build_delay_req(ptp_work);

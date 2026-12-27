@@ -38,8 +38,8 @@ void test_ivi61_table2_header_layout(void)
     embed_u8 buf[PROTOCORE_HISLIP_HEADER_LEN];
     TEST_ASSERT_EQUAL_UINT(16u, PROTOCORE_HISLIP_HEADER_LEN);
 
-    embed_word n =
-        protocore_hislip_build_header(buf, sizeof(buf), HISLIP_MSG_DATA_END, 0x5A, 0x01020304u, 0x0102030405060708ull);
+    embed_word n = protocore_hislip_build_header(buf, EMBED_SIZEOF(buf), HISLIP_MSG_DATA_END, 0x5A, 0x01020304u,
+                                                 0x0102030405060708ull);
     TEST_ASSERT_EQUAL_UINT(16u, n);
 
     TEST_ASSERT_EQUAL_HEX8('H', buf[0]); // 'H' in the most significant position
@@ -59,9 +59,9 @@ void test_header_round_trip(void)
 {
     embed_u8 buf[PROTOCORE_HISLIP_HEADER_LEN];
     HislipHeader h;
-    protocore_hislip_build_header(buf, sizeof(buf), HISLIP_MSG_ASYNC_STATUS_RESPONSE, 0xFF, 0xFFFFFFFFu,
+    protocore_hislip_build_header(buf, EMBED_SIZEOF(buf), HISLIP_MSG_ASYNC_STATUS_RESPONSE, 0xFF, 0xFFFFFFFFu,
                                   0xFFFFFFFFFFFFFFFFull);
-    TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, sizeof(buf), &h));
+    TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, EMBED_SIZEOF(buf), &h));
     TEST_ASSERT_EQUAL_INT(HISLIP_MSG_ASYNC_STATUS_RESPONSE, h.type);
     TEST_ASSERT_EQUAL_HEX8(0xFF, h.control);
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, h.parameter);
@@ -74,16 +74,16 @@ void test_prologue_is_checked(void)
 {
     embed_u8 buf[PROTOCORE_HISLIP_HEADER_LEN];
     HislipHeader h;
-    protocore_hislip_build_header(buf, sizeof(buf), HISLIP_MSG_DATA, 0, 0, 0);
-    TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, sizeof(buf), &h));
+    protocore_hislip_build_header(buf, EMBED_SIZEOF(buf), HISLIP_MSG_DATA, 0, 0, 0);
+    TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, EMBED_SIZEOF(buf), &h));
 
     buf[0] = 'h'; // the prologue is the exact uppercase pair
-    TEST_ASSERT_FALSE(protocore_hislip_parse_header(buf, sizeof(buf), &h));
+    TEST_ASSERT_FALSE(protocore_hislip_parse_header(buf, EMBED_SIZEOF(buf), &h));
     buf[0] = 'H';
     buf[1] = 's';
-    TEST_ASSERT_FALSE(protocore_hislip_parse_header(buf, sizeof(buf), &h));
+    TEST_ASSERT_FALSE(protocore_hislip_parse_header(buf, EMBED_SIZEOF(buf), &h));
     buf[1] = 'S';
-    TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, sizeof(buf), &h));
+    TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, EMBED_SIZEOF(buf), &h));
 
     for (embed_word shorter = 0; shorter < PROTOCORE_HISLIP_HEADER_LEN; shorter++)
     {
@@ -153,7 +153,8 @@ void test_initialize_packs_version_and_vendor(void)
     HislipHeader h;
     HislipInitialize init;
 
-    embed_word n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_2_0, 0x5043, "hislip0");
+    embed_word n =
+        protocore_hislip_build_initialize(buf, EMBED_SIZEOF(buf), PROTOCORE_HISLIP_VERSION_2_0, 0x5043, "hislip0");
     TEST_ASSERT_EQUAL_UINT(16u + 7u, n);
     TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, n, &h));
     TEST_ASSERT_EQUAL_INT(HISLIP_MSG_INITIALIZE, h.type);
@@ -168,7 +169,7 @@ void test_initialize_packs_version_and_vendor(void)
     TEST_ASSERT_EQUAL_MEMORY("hislip0", init.sub_address, 7);
 
     // "may be of zero length": no payload at all is a legal Initialize
-    n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_0, 0, EMBED_NULL);
+    n = protocore_hislip_build_initialize(buf, EMBED_SIZEOF(buf), PROTOCORE_HISLIP_VERSION_1_0, 0, EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(16u, n);
     TEST_ASSERT_TRUE(protocore_hislip_parse_initialize(buf, n, &init));
     TEST_ASSERT_EQUAL_UINT(0u, init.sub_address_len);
@@ -191,7 +192,7 @@ void test_initialize_response_control_bits_and_session(void)
     embed_u8 buf[32];
     HislipInitializeResponse r;
 
-    TEST_ASSERT_EQUAL_UINT(16u, protocore_hislip_build_initialize_response(buf, sizeof(buf),
+    TEST_ASSERT_EQUAL_UINT(16u, protocore_hislip_build_initialize_response(buf, EMBED_SIZEOF(buf),
                                                                            PROTOCORE_HISLIP_INITRESP_OVERLAP,
                                                                            PROTOCORE_HISLIP_VERSION_2_0, 0x1234));
     TEST_ASSERT_TRUE(protocore_hislip_parse_initialize_response(buf, 16, &r));
@@ -201,7 +202,7 @@ void test_initialize_response_control_bits_and_session(void)
     TEST_ASSERT_FALSE(r.encryption_mandatory);
 
     // bit 0 clear is "Prefer Synchronized"; bit 1 set is "encryption mandatory"
-    protocore_hislip_build_initialize_response(buf, sizeof(buf), PROTOCORE_HISLIP_INITRESP_ENC_MANDATORY,
+    protocore_hislip_build_initialize_response(buf, EMBED_SIZEOF(buf), PROTOCORE_HISLIP_INITRESP_ENC_MANDATORY,
                                                PROTOCORE_HISLIP_VERSION_2_0, 1);
     TEST_ASSERT_TRUE(protocore_hislip_parse_initialize_response(buf, 16, &r));
     TEST_ASSERT_FALSE(r.overlap);
@@ -219,17 +220,17 @@ void test_typed_parsers_reject_the_wrong_type(void)
     HislipInitialize init;
     HislipInitializeResponse r;
 
-    protocore_hislip_build_initialize_response(buf, sizeof(buf), 0, PROTOCORE_HISLIP_VERSION_1_0, 1);
+    protocore_hislip_build_initialize_response(buf, EMBED_SIZEOF(buf), 0, PROTOCORE_HISLIP_VERSION_1_0, 1);
     TEST_ASSERT_FALSE(protocore_hislip_parse_initialize(buf, 16, &init));
 
-    protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_0, 0, EMBED_NULL);
+    protocore_hislip_build_initialize(buf, EMBED_SIZEOF(buf), PROTOCORE_HISLIP_VERSION_1_0, 0, EMBED_NULL);
     TEST_ASSERT_FALSE(protocore_hislip_parse_initialize_response(buf, 16, &r));
 
     // A typed parser needs a place for its result, and a header that parses.
     TEST_ASSERT_TRUE(protocore_hislip_parse_initialize(buf, 16, &init));
     TEST_ASSERT_FALSE(protocore_hislip_parse_initialize(buf, 16, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_hislip_parse_initialize(buf, 4, &init));
-    protocore_hislip_build_initialize_response(buf, sizeof(buf), 0, PROTOCORE_HISLIP_VERSION_1_0, 1);
+    protocore_hislip_build_initialize_response(buf, EMBED_SIZEOF(buf), 0, PROTOCORE_HISLIP_VERSION_1_0, 1);
     TEST_ASSERT_TRUE(protocore_hislip_parse_initialize_response(buf, 16, &r));
     TEST_ASSERT_FALSE(protocore_hislip_parse_initialize_response(buf, 16, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_hislip_parse_initialize_response(buf, 4, &r));
@@ -240,7 +241,8 @@ void test_initialize_refuses_a_short_payload(void)
 {
     embed_u8 buf[64];
     HislipInitialize init;
-    embed_word n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_0, 1, "hislip0");
+    embed_word n =
+        protocore_hislip_build_initialize(buf, EMBED_SIZEOF(buf), PROTOCORE_HISLIP_VERSION_1_0, 1, "hislip0");
     TEST_ASSERT_TRUE(protocore_hislip_parse_initialize(buf, n, &init));
     for (embed_word shorter = PROTOCORE_HISLIP_HEADER_LEN; shorter < n; shorter++)
     {
@@ -255,13 +257,13 @@ void test_async_initialize_pair(void)
     embed_u8 buf[32];
     HislipHeader h;
 
-    TEST_ASSERT_EQUAL_UINT(16u, protocore_hislip_build_async_initialize(buf, sizeof(buf), 0xBEEF));
+    TEST_ASSERT_EQUAL_UINT(16u, protocore_hislip_build_async_initialize(buf, EMBED_SIZEOF(buf), 0xBEEF));
     TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, 16, &h));
     TEST_ASSERT_EQUAL_INT(HISLIP_MSG_ASYNC_INITIALIZE, h.type);
     TEST_ASSERT_EQUAL_HEX32(0x0000BEEFu, h.parameter);
     TEST_ASSERT_EQUAL_UINT64(0u, h.payload_len);
 
-    TEST_ASSERT_EQUAL_UINT(16u, protocore_hislip_build_async_initialize_response(buf, sizeof(buf), 0, 0x4B53));
+    TEST_ASSERT_EQUAL_UINT(16u, protocore_hislip_build_async_initialize_response(buf, EMBED_SIZEOF(buf), 0, 0x4B53));
     TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, 16, &h));
     TEST_ASSERT_EQUAL_INT(HISLIP_MSG_ASYNC_INITIALIZE_RESPONSE, h.type);
     TEST_ASSERT_EQUAL_HEX32(0x00004B53u, h.parameter);
@@ -275,23 +277,24 @@ void test_data_and_data_end(void)
     embed_u8 buf[64];
     HislipHeader h;
 
-    embed_word n = protocore_hislip_build_data(buf, sizeof(buf), EMBED_TRUE, 0, 0xFFFFFF00u, SCPI, sizeof(SCPI));
-    TEST_ASSERT_EQUAL_UINT(16u + sizeof(SCPI), n);
+    embed_word n =
+        protocore_hislip_build_data(buf, EMBED_SIZEOF(buf), EMBED_TRUE, 0, 0xFFFFFF00u, SCPI, EMBED_SIZEOF(SCPI));
+    TEST_ASSERT_EQUAL_UINT(16u + EMBED_SIZEOF(SCPI), n);
     TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, n, &h));
     TEST_ASSERT_EQUAL_INT(HISLIP_MSG_DATA_END, h.type);
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFF00u, h.parameter);
-    TEST_ASSERT_EQUAL_UINT64(sizeof(SCPI), h.payload_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(SCPI, buf + 16, sizeof(SCPI));
+    TEST_ASSERT_EQUAL_UINT64(EMBED_SIZEOF(SCPI), h.payload_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(SCPI, buf + 16, EMBED_SIZEOF(SCPI));
 
-    n = protocore_hislip_build_data(buf, sizeof(buf), EMBED_FALSE, PROTOCORE_HISLIP_DATA_RMT_DELIVERED, 2, SCPI,
-                                    sizeof(SCPI));
+    n = protocore_hislip_build_data(buf, EMBED_SIZEOF(buf), EMBED_FALSE, PROTOCORE_HISLIP_DATA_RMT_DELIVERED, 2, SCPI,
+                                    EMBED_SIZEOF(SCPI));
     TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, n, &h));
     TEST_ASSERT_EQUAL_INT(HISLIP_MSG_DATA, h.type);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_HISLIP_DATA_RMT_DELIVERED, h.control);
     TEST_ASSERT_EQUAL_HEX8(0x01, PROTOCORE_HISLIP_DATA_RMT_DELIVERED);
 
     // an empty payload is legal and the length field says so
-    n = protocore_hislip_build_data(buf, sizeof(buf), EMBED_TRUE, 0, 0, EMBED_NULL, 0);
+    n = protocore_hislip_build_data(buf, EMBED_SIZEOF(buf), EMBED_TRUE, 0, 0, EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_UINT(16u, n);
     TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, n, &h));
     TEST_ASSERT_EQUAL_UINT64(0u, h.payload_len);
@@ -328,10 +331,10 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_header(buf, 15, HISLIP_MSG_DATA, 0, 0, 0));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_header(EMBED_NULL, 16, HISLIP_MSG_DATA, 0, 0, 0));
 
-    TEST_ASSERT_EQUAL_UINT(20u, protocore_hislip_build_data(buf, 20, EMBED_TRUE, 0, 0, P, sizeof(P)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_data(buf, 19, EMBED_TRUE, 0, 0, P, sizeof(P)));
+    TEST_ASSERT_EQUAL_UINT(20u, protocore_hislip_build_data(buf, 20, EMBED_TRUE, 0, 0, P, EMBED_SIZEOF(P)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_data(buf, 19, EMBED_TRUE, 0, 0, P, EMBED_SIZEOF(P)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_data(buf, 64, EMBED_TRUE, 0, 0, EMBED_NULL, 4));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_data(EMBED_NULL, 64, EMBED_TRUE, 0, 0, P, sizeof(P)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_data(EMBED_NULL, 64, EMBED_TRUE, 0, 0, P, EMBED_SIZEOF(P)));
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_initialize_response(buf, 15, 0, 0, 0));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_hislip_build_async_initialize(buf, 15, 0));
@@ -345,7 +348,7 @@ void test_unknown_message_type_is_carried_through(void)
 {
     embed_u8 buf[PROTOCORE_HISLIP_HEADER_LEN];
     HislipHeader h;
-    protocore_hislip_build_header(buf, sizeof(buf), (HislipMsg)200, 0, 0, 0); // vendor-specific range
-    TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, sizeof(buf), &h));
+    protocore_hislip_build_header(buf, EMBED_SIZEOF(buf), (HislipMsg)200, 0, 0, 0); // vendor-specific range
+    TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, EMBED_SIZEOF(buf), &h));
     TEST_ASSERT_EQUAL_INT(200, (int)h.type);
 }

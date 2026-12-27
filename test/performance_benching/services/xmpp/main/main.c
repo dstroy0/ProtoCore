@@ -66,10 +66,10 @@ void dbench_run(void)
         DBENCH_BANNER("xmpp");
         volatile embed_word sink = 0;
         static char out[512];
-        DBENCH_OP("Xmpp.escape", 200000, sink += xmpp_escape(out, sizeof(out)));
-        DBENCH_OP("Xmpp.stream_open", 200000, sink += xmpp_stream_open(out, sizeof(out)));
-        DBENCH_OP("Xmpp.message", 200000, sink += xmpp_message(out, sizeof(out)));
-        DBENCH_OP("Xmpp.iq", 200000, sink += xmpp_iq(out, sizeof(out)));
+        DBENCH_OP("Xmpp.escape", 200000, sink += xmpp_escape(out, EMBED_SIZEOF(out)));
+        DBENCH_OP("Xmpp.stream_open", 200000, sink += xmpp_stream_open(out, EMBED_SIZEOF(out)));
+        DBENCH_OP("Xmpp.message", 200000, sink += xmpp_message(out, EMBED_SIZEOF(out)));
+        DBENCH_OP("Xmpp.iq", 200000, sink += xmpp_iq(out, EMBED_SIZEOF(out)));
         (void)sink;
         DBENCH_DONE();
     }

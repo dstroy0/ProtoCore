@@ -26,7 +26,7 @@ static embed_u8 g_payload[64];
 static embed_word src_bytes(void *ctx, embed_word offset, embed_u8 *out, embed_word cap)
 {
     (void)ctx;
-    const embed_word left = offset < sizeof(g_payload) ? sizeof(g_payload) - offset : 0;
+    const embed_word left = offset < EMBED_SIZEOF(g_payload) ? EMBED_SIZEOF(g_payload) - offset : 0;
     const embed_word n = cap < left ? cap : left;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = g_payload + offset, .bytes = n);
     return n;
@@ -50,7 +50,7 @@ void setUp(void)
         FTP_SESSION_CTX(work)->ctrl = -1;
         FTP_SESSION_CTX(work)->data = -1;
     }
-    for (embed_word i = 0; i < sizeof(g_payload); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(g_payload); i++)
     {
         g_payload[i] = (embed_u8)i;
     }
@@ -95,7 +95,7 @@ static protocore_ftp_state step(void)
     g_target.pass = "guest@";
     FtpSessionV.store_args.target = &g_target;
     FtpSessionV.store_args.remote_path = "/upload/O1234.nc";
-    FtpSessionV.store_args.total = sizeof(g_payload);
+    FtpSessionV.store_args.total = EMBED_SIZEOF(g_payload);
     FtpSessionV.store_args.src = src_bytes;
     FtpSessionV.store_args.ctx = EMBED_NULL;
     FtpSession.store(protocore_ftp_session_span());
@@ -118,7 +118,7 @@ void test_the_span_carves_the_session(void)
     embed_u8 *work = protocore_ftp_session_span();
     TEST_ASSERT_NOT_NULL(work);
     TEST_ASSERT_EQUAL_PTR(work, (embed_u8 *)FTP_SESSION_CTX(work));
-    TEST_ASSERT_TRUE(sizeof(FtpSessionCtx) <= PROTOCORE_FTP_SESSION_BORROW);
+    TEST_ASSERT_TRUE(EMBED_SIZEOF(FtpSessionCtx) <= PROTOCORE_FTP_SESSION_BORROW);
 }
 
 // A borrow arrives zeroed and 0 is a valid socket handle. Thus the carve seats both handles closed.
@@ -308,8 +308,8 @@ static void stream_and_finish(embed_u16 data_port)
     tcp_capture_reset();
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
     host_peer_pump();
-    TEST_ASSERT_EQUAL_size_t(sizeof(g_payload), tcp_captured_len());
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, protocore_net_host_tx, sizeof(g_payload));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(g_payload), tcp_captured_len());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, protocore_net_host_tx, EMBED_SIZEOF(g_payload));
     const int data = host_peer_conn_to(data_port);
     TEST_ASSERT_NOT_EQUAL_INT(-1, data);
     TEST_ASSERT_TRUE(host_peer_fin_seen(data));
@@ -402,9 +402,9 @@ void test_a_short_source_stops_the_stream(void)
 void test_a_path_too_long_for_a_command_fails_the_transfer(void)
 {
     static char long_path[PROTOCORE_FTP_CMD_MAX + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_path, .val = (embed_u8)'a', .bytes = sizeof(long_path) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_path, .val = (embed_u8)'a', .bytes = EMBED_SIZEOF(long_path) - 1u);
     long_path[0] = '/';
-    long_path[sizeof(long_path) - 1u] = '\0';
+    long_path[EMBED_SIZEOF(long_path) - 1u] = '\0';
 
     login_to_epsv();
     deliver("229 Entering Extended Passive Mode (|||41234|)\r\n");
@@ -424,7 +424,7 @@ void test_a_230_to_user_goes_straight_to_type(void)
     g_target.port = 0; // the control port of FTP
     FtpSessionV.store_args.target = &g_target;
     FtpSessionV.store_args.remote_path = "/upload/O1234.nc";
-    FtpSessionV.store_args.total = sizeof(g_payload);
+    FtpSessionV.store_args.total = EMBED_SIZEOF(g_payload);
     FtpSessionV.store_args.src = src_bytes;
     FtpSessionV.store_args.ctx = EMBED_NULL;
     FtpSession.store(protocore_ftp_session_span());
@@ -539,7 +539,7 @@ void test_a_host_name_that_does_not_resolve_fails_the_transfer(void)
     g_target.pass = "guest@";
     FtpSessionV.store_args.target = &g_target;
     FtpSessionV.store_args.remote_path = "/upload/O1234.nc";
-    FtpSessionV.store_args.total = sizeof(g_payload);
+    FtpSessionV.store_args.total = EMBED_SIZEOF(g_payload);
     FtpSessionV.store_args.src = src_bytes;
     FtpSessionV.store_args.ctx = EMBED_NULL;
     FtpSession.store(protocore_ftp_session_span());

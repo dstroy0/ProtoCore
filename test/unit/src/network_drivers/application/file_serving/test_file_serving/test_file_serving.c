@@ -150,8 +150,9 @@ void test_content_length_matches_file_size()
     feed_and_handle(0, "GET /page HTTP/1.1\r\n\r\n");
 
     char expected_cl[64];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(expected_cl), .cap = (embed_word)(sizeof(expected_cl)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("Content-Length: ") - 1u),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(expected_cl),
+                     .cap = (embed_word)(EMBED_SIZEOF(expected_cl)),
+                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("Content-Length: ") - 1u),
                                                    "Content-Length: "},
                                                   MMGR_U64,
                                                   MMGR_END},
@@ -280,8 +281,9 @@ void test_large_file_body_fully_sent()
                                                             .other_cap = MMGR_CARCER_MAX)));
 
     char expected_cl[64];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(expected_cl), .cap = (embed_word)(sizeof(expected_cl)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("Content-Length: ") - 1u),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(expected_cl),
+                     .cap = (embed_word)(EMBED_SIZEOF(expected_cl)),
+                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("Content-Length: ") - 1u),
                                                    "Content-Length: "},
                                                   MMGR_U64,
                                                   MMGR_END},
@@ -349,12 +351,13 @@ void test_multiple_content_types()
 
         mock_mnt_set_text(cases[i].body);
         char req_str[128];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req_str), .cap = (embed_word)(sizeof(req_str)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET ") - 1u), "GET "},
-                                                      MMGR_STR,
-                                                      {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\n\r\n") - 1u),
-                                                       " HTTP/1.1\r\n\r\n"},
-                                                      MMGR_END},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req_str), .cap = (embed_word)(EMBED_SIZEOF(req_str)),
+                         .spec =
+                             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("GET ") - 1u), "GET "},
+                                                  MMGR_STR,
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" HTTP/1.1\r\n\r\n") - 1u),
+                                                   " HTTP/1.1\r\n\r\n"},
+                                                  MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(cases[i].path))}, .nvals = 1u));
         feed_and_handle(0, req_str);
 
@@ -468,9 +471,9 @@ void test_serve_static_directory_and_overlong_path()
 
     rearm(0);
     static char longroot[255];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longroot), .val = (embed_u8)('r'), .bytes = (sizeof(longroot) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longroot), .val = (embed_u8)('r'), .bytes = (EMBED_SIZEOF(longroot) - 1));
     longroot[0] = '/';
-    longroot[sizeof(longroot) - 1] = '\0';
+    longroot[EMBED_SIZEOF(longroot) - 1] = '\0';
     FileServingV.serve_static_args.url_prefix = "/lp";
     FileServingV.serve_static_args.file_sys = g_fs;
     FileServingV.serve_static_args.fs_root = longroot;
@@ -498,7 +501,7 @@ void test_serve_static_reads_the_escapes_of_a_path()
     feed_and_handle(0, "GET /esc/my%20page.htm HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
                                 .other = "200 OK", .other_cap = MMGR_CARCER_MAX));
-    for (unsigned k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (unsigned k = 0u; k < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); k++)
     {
         rearm(0);
         feed_and_handle(0, BAD[k]);
@@ -596,20 +599,20 @@ void test_serve_static_inm_non_matching_forms()
     static const char *misses[] = {
         "\"nope\",", "\"a\",\t\"b\"", "Wxyz", "bare-token", "\"unterminated", "\"f-3e9\"",
     };
-    for (embed_word i = 0; i < sizeof(misses) / sizeof(misses[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(misses) / EMBED_SIZEOF(misses[0]); i++)
     {
         rearm(0);
         char req[200];
-        ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-            .spec =
-                (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                      (embed_u16)(sizeof("GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: ") - 1u),
-                                      "GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: "},
-                                     MMGR_STR,
-                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
-                                     MMGR_END},
-            .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(misses[i]))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
+                         .spec =
+                             (const mmgr_field[]){
+                                 {MMGR_FK_LIT, 0u,
+                                  (embed_u16)(EMBED_SIZEOF("GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: ") - 1u),
+                                  "GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: "},
+                                 MMGR_STR,
+                                 {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                 MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(misses[i]))}, .nvals = 1u));
         feed_and_handle(0, req);
         TEST_ASSERT_NOT_NULL_MESSAGE(
             ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
@@ -753,10 +756,10 @@ static void inject_header(embed_u8 slot, const char *key, const char *val)
     HttpReq *r = &http_pool[slot];
     TEST_ASSERT_TRUE(r->header_count < MAX_HEADERS);
     Header *h = &r->headers[r->header_count++];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(h->key), .cap = (embed_word)(sizeof(h->key)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(h->key), .cap = (embed_word)(EMBED_SIZEOF(h->key)),
                      .spec = (const mmgr_field[]){MMGR_STR, MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(key))}, .nvals = 1u));
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(h->val), .cap = (embed_word)(sizeof(h->val)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(h->val), .cap = (embed_word)(EMBED_SIZEOF(h->val)),
                      .spec = (const mmgr_field[]){MMGR_STR, MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(val))}, .nvals = 1u));
 }
@@ -832,8 +835,8 @@ void test_serve_static_overlong_prefix_registers_nothing()
 
     char prefix[MAX_PATH_LEN + 8];
     prefix[0] = '/';
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (prefix + 1), .val = (embed_u8)('p'), .bytes = (sizeof(prefix) - 2));
-    prefix[sizeof(prefix) - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (prefix + 1), .val = (embed_u8)('p'), .bytes = (EMBED_SIZEOF(prefix) - 2));
+    prefix[EMBED_SIZEOF(prefix) - 1] = '\0';
     FileServingV.serve_static_args.url_prefix = prefix;
     FileServingV.serve_static_args.file_sys = g_fs;
     FileServingV.serve_static_args.fs_root = "/www";
@@ -844,10 +847,10 @@ void test_serve_static_overlong_prefix_registers_nothing()
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (path), .src = (prefix), .bytes = (MAX_PATH_LEN - 1));
     path[MAX_PATH_LEN - 1] = '\0';
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET ") - 1u), "GET "},
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("GET ") - 1u), "GET "},
                                      MMGR_STR,
-                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\nHost: x\r\n\r\n") - 1u),
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" HTTP/1.1\r\nHost: x\r\n\r\n") - 1u),
                                       " HTTP/1.1\r\nHost: x\r\n\r\n"},
                                      MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path))}, .nvals = 1u));
@@ -901,9 +904,9 @@ void test_serve_static_joined_path_overflow_is_404()
 {
     mock_mnt_reset();
     static char longroot[201];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longroot), .val = (embed_u8)('r'), .bytes = (sizeof(longroot) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longroot), .val = (embed_u8)('r'), .bytes = (EMBED_SIZEOF(longroot) - 1));
     longroot[0] = '/';
-    longroot[sizeof(longroot) - 1] = '\0';
+    longroot[EMBED_SIZEOF(longroot) - 1] = '\0';
     FileServingV.serve_static_args.url_prefix = "/";
     FileServingV.serve_static_args.file_sys = g_fs;
     FileServingV.serve_static_args.fs_root = longroot;
@@ -911,13 +914,13 @@ void test_serve_static_joined_path_overflow_is_404()
 
     char req[128];
     char sub[60];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sub), .val = (embed_u8)('s'), .bytes = (sizeof(sub) - 1));
-    sub[sizeof(sub) - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sub), .val = (embed_u8)('s'), .bytes = (EMBED_SIZEOF(sub) - 1));
+    sub[EMBED_SIZEOF(sub) - 1] = '\0';
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET /") - 1u), "GET /"},
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("GET /") - 1u), "GET /"},
                                      MMGR_STR,
-                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\nHost: x\r\n\r\n") - 1u),
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" HTTP/1.1\r\nHost: x\r\n\r\n") - 1u),
                                       " HTTP/1.1\r\nHost: x\r\n\r\n"},
                                      MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(sub))}, .nvals = 1u));
@@ -990,7 +993,7 @@ void test_rfc9110_s13_1_5_a_range_is_for_the_file_of_its_if_range(void)
     mock_mnt_add_text("/www/part.bin", "0123456789", CHANGE_TIME);
     mock_mnt_add_text("/www/undated.bin", "0123456789", 0u);
     static_www();
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
         ask_with("GET /part.bin HTTP/1.1\r\nRange: bytes=4-6\r\nIf-Range: ", ROWS[row].value);
         TEST_ASSERT_TRUE_MESSAGE(answer_has(ROWS[row].status), ROWS[row].value);
@@ -1031,7 +1034,7 @@ void test_rfc9110_s13_1_3_a_date_of_each_form_is_a_condition(void)
     mock_mnt_add_text("/www/dated.txt", "text", CHANGE_TIME);
     mock_mnt_add_text("/www/undated.txt", "text", 0u);
     static_www();
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
         ask_with("GET /dated.txt HTTP/1.1\r\nIf-Modified-Since: ", ROWS[row].value);
         TEST_ASSERT_TRUE_MESSAGE(answer_has(ROWS[row].status), ROWS[row].value);
@@ -1071,7 +1074,7 @@ void test_rfc9110_s12_5_3_the_gzip_form_goes_to_a_client_that_takes_it(void)
     mock_mnt_add_text("/www/app.js", "the plain text", CHANGE_TIME);
     mock_mnt_add_text("/www/app.js.gz", "the gzip form!", CHANGE_TIME);
     static_www();
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
         ask_with("GET /app.js HTTP/1.1\r\nAccept-Encoding: ", ROWS[row].value);
         TEST_ASSERT_EQUAL_MESSAGE(ROWS[row].gzip, answer_has("Content-Encoding: gzip\r\n"), ROWS[row].value);
@@ -1120,7 +1123,8 @@ static void handle_own_header(embed_u8 slot_id, HttpReq *req)
 // A head that does not fit gives a 500 and the end of the connection. The body does not go out with no head.
 void test_a_head_that_does_not_fit_is_a_500(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_long_type, .val = (embed_u8)'t', .bytes = sizeof(g_long_type) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_long_type, .val = (embed_u8)'t',
+               .bytes = EMBED_SIZEOF(g_long_type) - 1u);
     mock_mnt_add_text("/index.html", "the body", 0u);
     on_http("/type", HTTP_GET, handle_long_type);
     on_http("/to", HTTP_GET, handle_long_redirect);
@@ -1214,7 +1218,7 @@ void test_a_store_with_no_stat_or_no_seek(void)
 {
     static embed_u8 large[3000];
     mock_mnt_add_text("/www/part.bin", "0123456789", CHANGE_TIME);
-    mock_mnt_add("/www/large.bin", large, sizeof(large), 0u);
+    mock_mnt_add("/www/large.bin", large, EMBED_SIZEOF(large), 0u);
     static_www();
     mount_with(no_stat, mock_mnt_seek);
     feed_and_handle(0, "GET /part.bin HTTP/1.1\r\n\r\n");
@@ -1285,7 +1289,7 @@ void test_a_full_pool_serves_no_file(void)
         for (embed_word size = 16384u; size >= 16u; size /= 2u)
         {
             void *cell = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
-            while (cell != EMBED_NULL && taken < sizeof(cells) / sizeof(cells[0]) - 1u)
+            while (cell != EMBED_NULL && taken < EMBED_SIZEOF(cells) / EMBED_SIZEOF(cells[0]) - 1u)
             {
                 cells[taken] = cell;
                 taken++;
@@ -1315,12 +1319,12 @@ static unsigned s_second_closed;
 
 static embed_bool second_stat(const char *path, protocore_mnt_stat *out)
 {
-    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path, .other = "/www/one.txt", .cap = sizeof("/www/one.txt"),
-                    .ci = EMBED_FALSE))
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path, .other = "/www/one.txt",
+                    .cap = EMBED_SIZEOF("/www/one.txt"), .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
     }
-    *out = (protocore_mnt_stat){.size = sizeof(SECOND_TEXT) - 1u, .mtime = 5u};
+    *out = (protocore_mnt_stat){.size = EMBED_SIZEOF(SECOND_TEXT) - 1u, .mtime = 5u};
     return EMBED_TRUE;
 }
 static embed_bool second_exists(const char *path)
@@ -1336,7 +1340,7 @@ static int second_open(const char *path, int mode)
 static int second_read(int handle, void *buf, embed_word n)
 {
     TEST_ASSERT_EQUAL_INT(5, handle);
-    const embed_word left = sizeof(SECOND_TEXT) - 1u - s_second_at;
+    const embed_word left = EMBED_SIZEOF(SECOND_TEXT) - 1u - s_second_at;
     const embed_word part = left < n ? left : n;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = SECOND_TEXT + s_second_at, .bytes = part);
     s_second_at += part;
@@ -1372,7 +1376,7 @@ static void test_a_file_comes_from_the_store_of_its_mount(void)
 
     feed_and_handle(0, "GET /second/one.txt HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                .other = SECOND_TEXT, .other_cap = sizeof(SECOND_TEXT), .ci = EMBED_FALSE));
+                                .other = SECOND_TEXT, .other_cap = EMBED_SIZEOF(SECOND_TEXT), .ci = EMBED_FALSE));
     TEST_ASSERT_EQUAL_UINT(1u, s_second_closed);
     rearm(0);
     feed_and_handle(0, "GET /mounted/one.txt HTTP/1.1\r\nHost: x\r\n\r\n");

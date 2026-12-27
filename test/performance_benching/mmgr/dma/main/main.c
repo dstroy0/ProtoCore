@@ -52,9 +52,9 @@ void dbench_run(void)
         DBENCH_OP("praet.close + open", 50000,
                   (EMBED_CALL(praet.close, PraetTransferCfg, .channel = 0),
                    sink += EMBED_CALL(praet.open, PraetCfg, .channel = 0, .loopback = EMBED_TRUE)));
-        DBENCH_BULK("praet.tx_submit", 30000, sizeof(payload),
+        DBENCH_BULK("praet.tx_submit", 30000, EMBED_SIZEOF(payload),
                     sink += EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = 0, .buf = payload,
-                                       .bytes = (embed_u16)sizeof(payload)));
+                                       .bytes = (embed_u16)EMBED_SIZEOF(payload)));
         DBENCH_OP("praet.poll", 50000, EMBED_CALL(praet.poll, PraetCfg, .channel = 0));
         (void)sink;
         DBENCH_DONE();

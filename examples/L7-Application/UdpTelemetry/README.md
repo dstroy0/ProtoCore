@@ -24,7 +24,7 @@ The `i` at the end of an integer, which InfluxDB uses, comes from the `_int`/`_u
 ```cpp
 char buf[PROTOCORE_UDP_TELEMETRY_BUF];
 UdpTelemetryV.line.buf = buf;
-UdpTelemetryV.line.cap = sizeof(buf);
+UdpTelemetryV.line.cap = EMBED_SIZEOF(buf);
 UdpTelemetryV.line.measurement = "esp32";
 UdpTelemetry.measurement(protocore_udp_telemetry_span());
 UdpTelemetryV.fields.key = "heap";
@@ -119,7 +119,7 @@ void loop()
         last = millis();
         char buf[PROTOCORE_UDP_TELEMETRY_BUF];
         UdpTelemetryV.line.buf = buf;
-        UdpTelemetryV.line.cap = sizeof(buf);
+        UdpTelemetryV.line.cap = EMBED_SIZEOF(buf);
         UdpTelemetryV.line.measurement = "esp32";
         UdpTelemetry.measurement(protocore_udp_telemetry_span());
         UdpTelemetryV.fields.key = "heap";

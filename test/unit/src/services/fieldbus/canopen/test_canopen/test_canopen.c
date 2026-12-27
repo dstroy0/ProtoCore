@@ -110,7 +110,7 @@ void test_sdo_expedited_download_encodes_the_unused_octet_count(void)
         {4, 0x23}, // n = 0
     };
     static const embed_u8 DATA[4] = {0x11, 0x22, 0x33, 0x44};
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         CanFrame f;
         CanopenV.build_sdo_write_args.out = &f;
@@ -831,7 +831,7 @@ void test_segmented_upload_reassembly(void)
     CanopenSdoReasm r;
     CanopenV.sdo_reasm_init_args.r = &r;
     CanopenV.sdo_reasm_init_args.buf = buf;
-    CanopenV.sdo_reasm_init_args.cap = sizeof(buf);
+    CanopenV.sdo_reasm_init_args.cap = EMBED_SIZEOF(buf);
     Canopen.sdo_reasm_init(canopen_work);
     TEST_ASSERT_FALSE(r.expect_toggle); // the first segment carries toggle 0
     TEST_ASSERT_FALSE(r.done);
@@ -873,7 +873,7 @@ void test_segmented_upload_reassembly(void)
     // A repeated toggle is the CiA 301 "toggle bit not alternated" condition and is refused.
     CanopenV.sdo_reasm_init_args.r = &r;
     CanopenV.sdo_reasm_init_args.buf = buf;
-    CanopenV.sdo_reasm_init_args.cap = sizeof(buf);
+    CanopenV.sdo_reasm_init_args.cap = EMBED_SIZEOF(buf);
     Canopen.sdo_reasm_init(canopen_work);
     CanopenV.sdo_reasm_feed_args.r = &r;
     CanopenV.sdo_reasm_feed_args.data = SRC;
@@ -896,7 +896,7 @@ void test_segmented_upload_reassembly(void)
     embed_u8 tiny[8];
     CanopenV.sdo_reasm_init_args.r = &r;
     CanopenV.sdo_reasm_init_args.buf = tiny;
-    CanopenV.sdo_reasm_init_args.cap = sizeof(tiny);
+    CanopenV.sdo_reasm_init_args.cap = EMBED_SIZEOF(tiny);
     Canopen.sdo_reasm_init(canopen_work);
     CanopenV.sdo_reasm_feed_args.r = &r;
     CanopenV.sdo_reasm_feed_args.data = SRC;
@@ -927,7 +927,7 @@ void test_segmented_upload_reassembly(void)
     TEST_ASSERT_FALSE(CanopenV.ok);
     CanopenV.sdo_reasm_init_args.r = EMBED_NULL;
     CanopenV.sdo_reasm_init_args.buf = buf;
-    CanopenV.sdo_reasm_init_args.cap = sizeof(buf);
+    CanopenV.sdo_reasm_init_args.cap = EMBED_SIZEOF(buf);
     Canopen.sdo_reasm_init(canopen_work); // must not fault
 }
 
@@ -952,7 +952,7 @@ void test_each_builder_refuses_no_frame_and_a_bad_node(void)
                  {&frame, 0u, EMBED_FALSE},
                  {&frame, 128u, EMBED_FALSE},
                  {&frame, 127u, EMBED_TRUE}};
-    for (embed_word k = 0u; k < sizeof(calls) / sizeof(calls[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(calls) / EMBED_SIZEOF(calls[0]); k++)
     {
         CanFrame *const out = calls[k].out;
         const embed_u8 node = calls[k].node;
@@ -981,7 +981,7 @@ void test_each_builder_refuses_no_frame_and_a_bad_node(void)
             Canopen.build_sdo_download_segment,
             Canopen.build_sdo_upload_segment_req,
         };
-        for (embed_word b = 0u; b < sizeof(builders) / sizeof(builders[0]); b++)
+        for (embed_word b = 0u; b < EMBED_SIZEOF(builders) / EMBED_SIZEOF(builders[0]); b++)
         {
             builders[b](canopen_work);
             TEST_ASSERT_EQUAL(calls[k].ok, CanopenV.ok);
@@ -1000,7 +1000,7 @@ void test_each_builder_refuses_a_bad_payload(void)
         {.out = &frame, .pdo_num = 0u, .node_id = 1u, .data = DATA, .len = 1u},
         {.out = &frame, .pdo_num = 5u, .node_id = 1u, .data = DATA, .len = 1u},
     };
-    for (embed_word k = 0u; k < sizeof(pdos) / sizeof(pdos[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(pdos) / EMBED_SIZEOF(pdos[0]); k++)
     {
         CanopenV.build_tpdo_args = pdos[k];
         Canopen.build_tpdo(canopen_work);
@@ -1011,7 +1011,7 @@ void test_each_builder_refuses_a_bad_payload(void)
         const embed_u8 *data;
         embed_u8 len;
     } writes[] = {{EMBED_NULL, 4u}, {DATA, 0u}, {DATA, 8u}};
-    for (embed_word k = 0u; k < sizeof(writes) / sizeof(writes[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(writes) / EMBED_SIZEOF(writes[0]); k++)
     {
         CanopenV.build_sdo_write_args =
             (CanopenBuildSdoWriteArgs){.out = &frame, .node_id = 1u, .data = writes[k].data, .len = writes[k].len};
@@ -1054,7 +1054,7 @@ static void decoders_say(const CanFrame *frame, const embed_bool want[5])
     CanopenV.parse_sdo_segment_args = (CanopenParseSdoSegmentArgs){.f = frame};
     void (*const decoders[])(const embed_u8 *) = {Canopen.parse_emcy, Canopen.parse_heartbeat, Canopen.parse_time,
                                                   Canopen.parse_sdo_response, Canopen.parse_sdo_segment};
-    for (embed_word k = 0u; k < sizeof(decoders) / sizeof(decoders[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(decoders) / EMBED_SIZEOF(decoders[0]); k++)
     {
         decoders[k](canopen_work);
         TEST_ASSERT_EQUAL(want[k], CanopenV.ok);
@@ -1079,7 +1079,7 @@ void test_each_decoder_takes_only_its_own_frame(void)
         {{.id = 0x580u, .dlc = 8u, .data = {0x42u}}, {EMBED_FALSE}},
         {{.id = 0x585u, .dlc = 8u, .data = {0xE0u}}, {EMBED_FALSE}},
     };
-    for (embed_word k = 0u; k < sizeof(OWN) / sizeof(OWN[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(OWN) / EMBED_SIZEOF(OWN[0]); k++)
     {
         decoders_say(&OWN[k].frame, OWN[k].want);
         CanFrame other = OWN[k].frame;
@@ -1120,7 +1120,7 @@ void test_the_reassembly_refuses_a_missing_operand(void)
     Canopen.sdo_reasm_feed(canopen_work);
     TEST_ASSERT_FALSE(CanopenV.ok);
 
-    CanopenV.sdo_reasm_init_args = (CanopenSdoReasmInitArgs){.r = &r, .buf = buf, .cap = sizeof(buf)};
+    CanopenV.sdo_reasm_init_args = (CanopenSdoReasmInitArgs){.r = &r, .buf = buf, .cap = EMBED_SIZEOF(buf)};
     Canopen.sdo_reasm_init(canopen_work);
     CanopenV.sdo_reasm_feed_args = (CanopenSdoReasmFeedArgs){.r = &r, .data = EMBED_NULL, .len = 1u};
     Canopen.sdo_reasm_feed(canopen_work);

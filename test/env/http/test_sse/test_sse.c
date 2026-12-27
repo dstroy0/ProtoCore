@@ -336,7 +336,7 @@ void test_http_conn_open_leaves_other_slot_sse_binding()
 void test_sse_format_data_only()
 {
     char buf[64];
-    int n = sse_format(buf, sizeof(buf), "hello", EMBED_NULL, EMBED_NULL);
+    int n = sse_format(buf, EMBED_SIZEOF(buf), "hello", EMBED_NULL, EMBED_NULL);
     TEST_ASSERT_EQUAL_STRING("data: hello\n\n", buf);
     TEST_ASSERT_EQUAL((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("data: hello\n\n"), .cap = MMGR_CARCER_MAX),
                       n);
@@ -345,7 +345,7 @@ void test_sse_format_data_only()
 void test_sse_format_event_and_data()
 {
     char buf[64];
-    int n = sse_format(buf, sizeof(buf), "payload", "update", EMBED_NULL);
+    int n = sse_format(buf, EMBED_SIZEOF(buf), "payload", "update", EMBED_NULL);
     TEST_ASSERT_EQUAL_STRING("event: update\ndata: payload\n\n", buf);
     TEST_ASSERT_EQUAL((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("event: update\ndata: payload\n\n"),
                                       .cap = MMGR_CARCER_MAX),
@@ -355,7 +355,7 @@ void test_sse_format_event_and_data()
 void test_sse_format_id_and_data()
 {
     char buf[64];
-    int n = sse_format(buf, sizeof(buf), "payload", EMBED_NULL, "42");
+    int n = sse_format(buf, EMBED_SIZEOF(buf), "payload", EMBED_NULL, "42");
     TEST_ASSERT_EQUAL_STRING("id: 42\ndata: payload\n\n", buf);
     TEST_ASSERT_EQUAL(
         (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("id: 42\ndata: payload\n\n"), .cap = MMGR_CARCER_MAX), n);
@@ -365,7 +365,7 @@ void test_sse_format_all_fields_ordering()
 {
 
     char buf[64];
-    int n = sse_format(buf, sizeof(buf), "body", "status", "1");
+    int n = sse_format(buf, EMBED_SIZEOF(buf), "body", "status", "1");
     TEST_ASSERT_EQUAL_STRING("event: status\nid: 1\ndata: body\n\n", buf);
     TEST_ASSERT_EQUAL((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("event: status\nid: 1\ndata: body\n\n"),
                                       .cap = MMGR_CARCER_MAX),
@@ -377,47 +377,48 @@ void test_sse_format_all_fields_ordering()
 void test_sse_format_gives_each_line_its_data_field()
 {
     char buf[96];
-    TEST_ASSERT_GREATER_THAN_INT(0, sse_format(buf, sizeof(buf), "one\ntwo\r\nthree\rfour", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_GREATER_THAN_INT(0,
+                                 sse_format(buf, EMBED_SIZEOF(buf), "one\ntwo\r\nthree\rfour", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("data: one\ndata: two\ndata: three\ndata: four\n\n", buf);
-    TEST_ASSERT_GREATER_THAN_INT(0, sse_format(buf, sizeof(buf), "a\n\nevent: b", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_GREATER_THAN_INT(0, sse_format(buf, EMBED_SIZEOF(buf), "a\n\nevent: b", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("data: a\ndata: \ndata: event: b\n\n", buf);
-    TEST_ASSERT_GREATER_THAN_INT(0, sse_format(buf, sizeof(buf), "end\n", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_GREATER_THAN_INT(0, sse_format(buf, EMBED_SIZEOF(buf), "end\n", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("data: end\ndata: \n\n", buf);
-    TEST_ASSERT_GREATER_THAN_INT(0, sse_format(buf, sizeof(buf), "", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_GREATER_THAN_INT(0, sse_format(buf, EMBED_SIZEOF(buf), "", EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_EQUAL_STRING("data: \n\n", buf);
 }
 
 void test_sse_format_refuses_a_line_end_in_a_name_or_an_id()
 {
     char buf[96];
-    TEST_ASSERT_EQUAL_INT(0, sse_format(buf, sizeof(buf), "x", "name\ndata: forged", EMBED_NULL));
-    TEST_ASSERT_EQUAL_INT(0, sse_format(buf, sizeof(buf), "x", EMBED_NULL, "7\rdata: forged"));
+    TEST_ASSERT_EQUAL_INT(0, sse_format(buf, EMBED_SIZEOF(buf), "x", "name\ndata: forged", EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(0, sse_format(buf, EMBED_SIZEOF(buf), "x", EMBED_NULL, "7\rdata: forged"));
 }
 
 // Each place of the record where the bytes can run out gives 0. A size one byte larger than the record gives it whole.
 void test_sse_format_at_each_size_is_whole_or_nothing()
 {
     static const char WHOLE[] = "event: e\nid: 1\ndata: a\ndata: b\n\n";
-    char buf[sizeof(WHOLE)];
-    for (embed_word size = 0u; size < sizeof(WHOLE); size++)
+    char buf[EMBED_SIZEOF(WHOLE)];
+    for (embed_word size = 0u; size < EMBED_SIZEOF(WHOLE); size++)
     {
         TEST_ASSERT_EQUAL_INT(0, sse_format(buf, size, "a\nb", "e", "1"));
     }
-    TEST_ASSERT_EQUAL_INT((int)sizeof(WHOLE) - 1, sse_format(buf, sizeof(WHOLE), "a\nb", "e", "1"));
+    TEST_ASSERT_EQUAL_INT((int)EMBED_SIZEOF(WHOLE) - 1, sse_format(buf, EMBED_SIZEOF(WHOLE), "a\nb", "e", "1"));
     TEST_ASSERT_EQUAL_STRING(WHOLE, buf);
 }
 
 void test_sse_format_null_data_returns_zero()
 {
     char buf[64];
-    TEST_ASSERT_EQUAL(0, sse_format(buf, sizeof(buf), EMBED_NULL, "x", "1"));
+    TEST_ASSERT_EQUAL(0, sse_format(buf, EMBED_SIZEOF(buf), EMBED_NULL, "x", "1"));
 }
 
 void test_sse_format_overflow_returns_zero()
 {
 
     char buf[8];
-    TEST_ASSERT_EQUAL(0, sse_format(buf, sizeof(buf), "a-long-payload-value", "an-event", "99"));
+    TEST_ASSERT_EQUAL(0, sse_format(buf, EMBED_SIZEOF(buf), "a-long-payload-value", "an-event", "99"));
 }
 
 void test_sse_format_zero_size_returns_zero()
@@ -429,37 +430,37 @@ void test_sse_format_zero_size_returns_zero()
 void test_sse_format_event_prefix_itself_overflows()
 {
     char buf[5];
-    TEST_ASSERT_EQUAL(0, sse_format(buf, sizeof(buf), "y", "x", EMBED_NULL));
+    TEST_ASSERT_EQUAL(0, sse_format(buf, EMBED_SIZEOF(buf), "y", "x", EMBED_NULL));
 }
 
 void test_sse_format_event_newline_overflows()
 {
     char buf[10];
-    TEST_ASSERT_EQUAL(0, sse_format(buf, sizeof(buf), "unused", "ab", EMBED_NULL));
+    TEST_ASSERT_EQUAL(0, sse_format(buf, EMBED_SIZEOF(buf), "unused", "ab", EMBED_NULL));
 }
 
 void test_sse_format_id_block_failure_arms()
 {
     char a[4];
-    TEST_ASSERT_EQUAL(0, sse_format(a, sizeof(a), "d", EMBED_NULL, "z"));
+    TEST_ASSERT_EQUAL(0, sse_format(a, EMBED_SIZEOF(a), "d", EMBED_NULL, "z"));
 
     char b[7];
-    TEST_ASSERT_EQUAL(0, sse_format(b, sizeof(b), "d", EMBED_NULL, "XYZ"));
+    TEST_ASSERT_EQUAL(0, sse_format(b, EMBED_SIZEOF(b), "d", EMBED_NULL, "XYZ"));
 
     char c[7];
-    TEST_ASSERT_EQUAL(0, sse_format(c, sizeof(c), "d", EMBED_NULL, "XY"));
+    TEST_ASSERT_EQUAL(0, sse_format(c, EMBED_SIZEOF(c), "d", EMBED_NULL, "XY"));
 }
 
 void test_sse_format_data_block_failure_arms()
 {
     char a[5];
-    TEST_ASSERT_EQUAL(0, sse_format(a, sizeof(a), "abcdef", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL(0, sse_format(a, EMBED_SIZEOF(a), "abcdef", EMBED_NULL, EMBED_NULL));
 
     char b[10];
-    TEST_ASSERT_EQUAL(0, sse_format(b, sizeof(b), "abcdef", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL(0, sse_format(b, EMBED_SIZEOF(b), "abcdef", EMBED_NULL, EMBED_NULL));
 
     char c[9];
-    TEST_ASSERT_EQUAL(0, sse_format(c, sizeof(c), "ab", EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL(0, sse_format(c, EMBED_SIZEOF(c), "ab", EMBED_NULL, EMBED_NULL));
 }
 
 void stress_sse_alloc_free_100_cycles()

@@ -118,7 +118,7 @@ void test_checksum_is_the_xor_of_the_body(void)
 void test_build_frames_the_body(void)
 {
     char buf[96];
-    embed_word n = protocore_nmea0183_build(buf, sizeof(buf), "INDPT,2.3,0.0");
+    embed_word n = protocore_nmea0183_build(buf, EMBED_SIZEOF(buf), "INDPT,2.3,0.0");
     TEST_ASSERT_EQUAL_UINT32(
         (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("$INDPT,2.3,0.0*46\r\n"), .cap = MMGR_CARCER_MAX),
         (embed_u32)n);
@@ -135,7 +135,7 @@ void test_build_frames_the_body(void)
         body[blen] = '\0';
 
         char out[160];
-        TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_nmea0183_build(out, sizeof(out), body));
+        TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_nmea0183_build(out, EMBED_SIZEOF(out), body));
         TEST_ASSERT_EQUAL_MEMORY_MESSAGE(
             PUBLISHED[i], out, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (PUBLISHED[i]), .cap = MMGR_CARCER_MAX),
             PUBLISHED[i]);
@@ -205,11 +205,11 @@ void test_framing_is_enforced(void)
     // A NUL adds nothing to the XOR. Thus the checksum 46 still matches with a NUL in the body. The search for the '*'
     // stops at the NUL, and the parse refuses the sentence.
     static const char WITH_NUL[] = "$INDPT,2.3\0,0.0*46";
-    TEST_ASSERT_FALSE(protocore_nmea0183_parse(WITH_NUL, sizeof(WITH_NUL) - 1u, &m));
+    TEST_ASSERT_FALSE(protocore_nmea0183_parse(WITH_NUL, EMBED_SIZEOF(WITH_NUL) - 1u, &m));
 
     // '!' is the AIS-encapsulation delimiter and is accepted; the checksum rule is unchanged.
     char ais[32];
-    embed_word n = protocore_nmea0183_build(ais, sizeof(ais), "INDPT,2.3,0.0");
+    embed_word n = protocore_nmea0183_build(ais, EMBED_SIZEOF(ais), "INDPT,2.3,0.0");
     TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)n);
     ais[0] = '!';
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(ais, n, &m));
@@ -369,7 +369,7 @@ void test_dpt_decodes_the_published_depth(void)
 
     char with_range[64];
     TEST_ASSERT_GREATER_THAN_UINT32(
-        0, (embed_u32)protocore_nmea0183_build(with_range, sizeof(with_range), "INDPT,12.5,-0.5,200.0"));
+        0, (embed_u32)protocore_nmea0183_build(with_range, EMBED_SIZEOF(with_range), "INDPT,12.5,-0.5,200.0"));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         with_range, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (with_range), .cap = MMGR_CARCER_MAX), &m));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse_dpt(&m, &d));
@@ -388,7 +388,8 @@ void test_instrument_sentences_round_trip(void)
     Nmea0183 m;
 
     // MWV: angle, reference, speed, units, status.
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_nmea0183_build(buf, sizeof(buf), "WIMWV,214.8,R,0.1,K,A"));
+    TEST_ASSERT_GREATER_THAN_UINT32(
+        0, (embed_u32)protocore_nmea0183_build(buf, EMBED_SIZEOF(buf), "WIMWV,214.8,R,0.1,K,A"));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     protocore_nmea_mwv w;
@@ -401,7 +402,8 @@ void test_instrument_sentences_round_trip(void)
 
     // HDG: heading, deviation E/W, variation E/W. East is positive, West negative. Thus a westerly
     // variation of 3.5 reads back as -3.5.
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_nmea0183_build(buf, sizeof(buf), "HCHDG,98.3,2.0,E,3.5,W"));
+    TEST_ASSERT_GREATER_THAN_UINT32(
+        0, (embed_u32)protocore_nmea0183_build(buf, EMBED_SIZEOF(buf), "HCHDG,98.3,2.0,E,3.5,W"));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     protocore_nmea_hdg h;
@@ -412,7 +414,7 @@ void test_instrument_sentences_round_trip(void)
 
     // VHW: heading true / magnetic, then speed in knots and km/h.
     TEST_ASSERT_GREATER_THAN_UINT32(
-        0, (embed_u32)protocore_nmea0183_build(buf, sizeof(buf), "VWVHW,100.0,T,102.0,M,5.5,N,10.2,K"));
+        0, (embed_u32)protocore_nmea0183_build(buf, EMBED_SIZEOF(buf), "VWVHW,100.0,T,102.0,M,5.5,N,10.2,K"));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     protocore_nmea_vhw v;
@@ -423,7 +425,8 @@ void test_instrument_sentences_round_trip(void)
     f_close(10.2f, v.speed_kmh);
 
     // VLW: cumulative and trip water distance.
-    TEST_ASSERT_GREATER_THAN_UINT32(0, (embed_u32)protocore_nmea0183_build(buf, sizeof(buf), "VWVLW,1234.5,N,12.3,N"));
+    TEST_ASSERT_GREATER_THAN_UINT32(
+        0, (embed_u32)protocore_nmea0183_build(buf, EMBED_SIZEOF(buf), "VWVLW,1234.5,N,12.3,N"));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
     protocore_nmea_vlw l;
@@ -464,8 +467,8 @@ void test_typed_decoders_check_the_sentence_type(void)
 
     // A GGA truncated before its altitude no longer has the fields the decoder needs.
     char shortgga[64];
-    TEST_ASSERT_GREATER_THAN_UINT32(0,
-                                    (embed_u32)protocore_nmea0183_build(shortgga, sizeof(shortgga), "GNGGA,001043.00"));
+    TEST_ASSERT_GREATER_THAN_UINT32(
+        0, (embed_u32)protocore_nmea0183_build(shortgga, EMBED_SIZEOF(shortgga), "GNGGA,001043.00"));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         shortgga, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (shortgga), .cap = MMGR_CARCER_MAX), &m));
     TEST_ASSERT_FALSE(protocore_nmea0183_parse_gga(&m, &gga));
@@ -480,7 +483,7 @@ void test_hemisphere_letters_set_the_sign(void)
     protocore_nmea_gga g;
 
     TEST_ASSERT_GREATER_THAN_UINT32(
-        0, (embed_u32)protocore_nmea0183_build(buf, sizeof(buf),
+        0, (embed_u32)protocore_nmea0183_build(buf, EMBED_SIZEOF(buf),
                                                "GPGGA,123519,4807.038,S,01131.000,E,1,08,0.9,545.4,M,,M,,"));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
@@ -492,7 +495,7 @@ void test_hemisphere_letters_set_the_sign(void)
     f_close(19.0f, g.second);
 
     TEST_ASSERT_GREATER_THAN_UINT32(
-        0, (embed_u32)protocore_nmea0183_build(buf, sizeof(buf),
+        0, (embed_u32)protocore_nmea0183_build(buf, EMBED_SIZEOF(buf),
                                                "GPGGA,123519,4807.038,N,01131.000,W,1,08,0.9,545.4,M,,M,,"));
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(
         buf, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), &m));
@@ -508,7 +511,7 @@ static char s_sentence[256];
 static Nmea0183 make_sentence(const char *body)
 {
     Nmea0183 m;
-    TEST_ASSERT_GREATER_THAN_size_t(0u, protocore_nmea0183_build(s_sentence, sizeof(s_sentence), body));
+    TEST_ASSERT_GREATER_THAN_size_t(0u, protocore_nmea0183_build(s_sentence, EMBED_SIZEOF(s_sentence), body));
     TEST_ASSERT_TRUE_MESSAGE(parse(s_sentence, &m), body);
     return m;
 }
@@ -666,7 +669,7 @@ void test_heading_corrections_take_their_sign(void)
         {"HCHDG,10.0,2.0,E,3.0,E", 2.0f, 3.0f},
         {"HCHDG,10.0,2.0,,3.0,", 2.0f, 3.0f},
     };
-    for (embed_word i = 0u; i < sizeof(CASE) / sizeof(CASE[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(CASE) / EMBED_SIZEOF(CASE[0]); i++)
     {
         const Nmea0183 m = make_sentence(CASE[i].body);
         protocore_nmea_hdg hdg;
@@ -710,7 +713,7 @@ void test_a_short_address_gives_a_short_talker_and_type(void)
         const char *talker;
         const char *type;
     } CASE[] = {{",1", "", ""}, {"G,1", "G", ""}, {"GP,1", "GP", ""}, {"GPG,1", "GP", "G"}};
-    for (embed_word i = 0u; i < sizeof(CASE) / sizeof(CASE[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(CASE) / EMBED_SIZEOF(CASE[0]); i++)
     {
         const Nmea0183 m = make_sentence(CASE[i].body);
         TEST_ASSERT_EQUAL_STRING(CASE[i].talker, m.talker);
@@ -726,7 +729,7 @@ void test_the_checksum_digits_are_hexadecimal(void)
     TEST_ASSERT_TRUE(parse(LOWER, &m));
     static const char *const BAD[] = {"$INDPT,2.3,0.0*!6", "$INDPT,2.3,0.0*4!", "$INDPT,2.3,0.0*:6",
                                       "$INDPT,2.3,0.0*4G", "$INDPT,2.3,0.0*4g", "$INDPT,2.3,0.0*~6"};
-    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &m), BAD[i]);
     }
@@ -751,6 +754,6 @@ void test_a_field_that_is_no_number_is_refused(void)
 void test_build_refuses_a_null(void)
 {
     char out[32];
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_nmea0183_build(EMBED_NULL, sizeof(out), "INDPT,1.0,0.0"));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_nmea0183_build(out, sizeof(out), EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_nmea0183_build(EMBED_NULL, EMBED_SIZEOF(out), "INDPT,1.0,0.0"));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_nmea0183_build(out, EMBED_SIZEOF(out), EMBED_NULL));
 }

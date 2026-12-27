@@ -39,7 +39,7 @@ typedef struct
 
 static void mock_init(MockCtrl *m, DncCode code)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (embed_u8)(0), .bytes = (sizeof(*m)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*m)));
     protocore_dnc_decode_init(&m->dec, code);
 }
 
@@ -111,7 +111,7 @@ static int mock_recv(void *c, embed_u8 *buf, embed_word cap)
 static DncCfg iso_cfg()
 {
     DncCfg c;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (embed_u8)(0), .bytes = (sizeof(c)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(c)));
     c.code = DNC_CODE_ISO;
     return c;
 }

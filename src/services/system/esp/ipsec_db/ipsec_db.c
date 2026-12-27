@@ -178,7 +178,7 @@ void protocore_ipsec_db_protocore_ipsec_selector_from_ts(const embed_u8 *work)
         return;
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     embed_u8 len = (embed_u8)ts_src->addr_len; // addr_len is an IP address length (<= 16), fits a embed_u8
     out->addr_len = len;
     out->ip_protocol = ts_src->ip_protocol ? ts_src->ip_protocol : ts_dst->ip_protocol;
@@ -249,7 +249,7 @@ void protocore_ipsec_db_protocore_ipsec_sad_add(const embed_u8 *work)
         return;
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = e, .val = 0, .bytes = sizeof(*e));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = e, .val = 0, .bytes = EMBED_SIZEOF(*e));
     e->spi = spi;
     e->addr_len = addr_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->dst, .src = dst, .bytes = addr_len);
@@ -302,7 +302,8 @@ void protocore_ipsec_db_protocore_ipsec_sad_remove(const embed_u8 *work)
         IpsecDbV.ok = EMBED_FALSE;
         return;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = e, .val = 0, .bytes = sizeof(*e)); // wipe the key material with the slot
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = e, .val = 0,
+               .bytes = EMBED_SIZEOF(*e)); // wipe the key material with the slot
     e->valid = EMBED_FALSE;
     if (sad->count)
     {

@@ -76,12 +76,12 @@ void dbench_run(void)
         Cia402V.sdo_get_u16_args.value = &sdo_val;
         DBENCH_OP("Cia402.sdo_get_u16", 100000, sinkb |= (Cia402.sdo_get_u16(cia402_work), Cia402V.ok));
         Cia402V.pack_command_args.buf = pdo_out;
-        Cia402V.pack_command_args.cap = sizeof(pdo_out);
+        Cia402V.pack_command_args.cap = EMBED_SIZEOF(pdo_out);
         Cia402V.pack_command_args.controlword = 0x000F;
         Cia402V.pack_command_args.target = -12345;
         DBENCH_BULK("Cia402.pack_command", 100000, 6, sinksz += (Cia402.pack_command(cia402_work), Cia402V.n));
         Cia402V.unpack_status_args.buf = tpdo;
-        Cia402V.unpack_status_args.len = sizeof(tpdo);
+        Cia402V.unpack_status_args.len = EMBED_SIZEOF(tpdo);
         Cia402V.unpack_status_args.statusword = &pdo_sw;
         Cia402V.unpack_status_args.actual = &pdo_actual;
         DBENCH_BULK("Cia402.unpack_status", 100000, 6, sinkb |= (Cia402.unpack_status(cia402_work), Cia402V.ok));

@@ -117,7 +117,7 @@ void test_json_is_an_rfc8259_object(void)
 {
     protocore_health h = {20000, 15000, 10000, 2048};
     char buf[128];
-    int n = json_of(&h, buf, sizeof(buf));
+    int n = json_of(&h, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_EQUAL_STRING(WANT, buf);
     TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
 }
@@ -127,7 +127,7 @@ void test_json_writes_zero_as_one_digit(void)
 {
     protocore_health h = {0, 0, 0, 0};
     char buf[128];
-    TEST_ASSERT_TRUE(json_of(&h, buf, sizeof(buf)) > 0);
+    TEST_ASSERT_TRUE(json_of(&h, buf, EMBED_SIZEOF(buf)) > 0);
     TEST_ASSERT_EQUAL_STRING("{\"free_heap\":0,\"min_free_heap\":0,\"largest_free_block\":0,\"stack_free\":0}", buf);
 }
 
@@ -136,7 +136,7 @@ void test_json_writes_the_full_32_bit_range(void)
 {
     protocore_health h = {4294967295u, 4294967295u, 4294967295u, 4294967295u};
     char buf[160];
-    TEST_ASSERT_TRUE(json_of(&h, buf, sizeof(buf)) > 0);
+    TEST_ASSERT_TRUE(json_of(&h, buf, EMBED_SIZEOF(buf)) > 0);
     TEST_ASSERT_EQUAL_STRING("{\"free_heap\":4294967295,\"min_free_heap\":4294967295,"
                              "\"largest_free_block\":4294967295,\"stack_free\":4294967295}",
                              buf);
@@ -147,12 +147,12 @@ void test_json_writes_the_full_32_bit_range(void)
 void test_json_boundary_is_the_object_plus_its_terminator(void)
 {
     protocore_health h = {20000, 15000, 10000, 2048};
-    char exact[sizeof(WANT)];
-    TEST_ASSERT_EQUAL_INT((int)sizeof(WANT) - 1, json_of(&h, exact, sizeof(exact)));
+    char exact[EMBED_SIZEOF(WANT)];
+    TEST_ASSERT_EQUAL_INT((int)EMBED_SIZEOF(WANT) - 1, json_of(&h, exact, EMBED_SIZEOF(exact)));
     TEST_ASSERT_EQUAL_STRING(WANT, exact);
 
-    char one_short[sizeof(WANT) - 1];
-    TEST_ASSERT_EQUAL_INT(0, json_of(&h, one_short, sizeof(one_short)));
+    char one_short[EMBED_SIZEOF(WANT) - 1];
+    TEST_ASSERT_EQUAL_INT(0, json_of(&h, one_short, EMBED_SIZEOF(one_short)));
     TEST_ASSERT_EQUAL_CHAR('\0', one_short[0]);
 }
 
@@ -161,10 +161,10 @@ void test_json_refuses_null_and_zero_capacity(void)
     protocore_health h = {20000, 15000, 10000, 2048};
     char buf[128];
     buf[0] = 'x';
-    TEST_ASSERT_EQUAL_INT(0, json_of(&h, EMBED_NULL, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(0, json_of(&h, EMBED_NULL, EMBED_SIZEOF(buf)));
     TEST_ASSERT_EQUAL_INT(0, json_of(&h, buf, 0));
     TEST_ASSERT_EQUAL_CHAR('x', buf[0]); // zero capacity leaves the buffer alone
-    TEST_ASSERT_EQUAL_INT(0, json_of(EMBED_NULL, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(0, json_of(EMBED_NULL, buf, EMBED_SIZEOF(buf)));
     TEST_ASSERT_EQUAL_STRING("", buf); // a null snapshot empties the destination
 }
 

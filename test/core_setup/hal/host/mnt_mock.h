@@ -229,7 +229,7 @@ static inline int mock_mnt_write(int handle, const void *buf, embed_word n)
     {
         return -1;
     }
-    embed_word room = sizeof(g_mock_mnt.wbuf) - g_mock_mnt.wlen;
+    embed_word room = EMBED_SIZEOF(g_mock_mnt.wbuf) - g_mock_mnt.wlen;
     if (n > room)
     {
         n = room; // a full store short-writes; the caller sees the count it actually placed
@@ -259,7 +259,7 @@ static inline void mock_mnt_write_reset(void)
 /** @brief Pre-fill the capture so only (cap - n) bytes of room are left, to drive a short write. */
 static inline void mock_mnt_write_fill(embed_word n)
 {
-    g_mock_mnt.wlen = (n < sizeof(g_mock_mnt.wbuf)) ? n : sizeof(g_mock_mnt.wbuf);
+    g_mock_mnt.wlen = (n < EMBED_SIZEOF(g_mock_mnt.wbuf)) ? n : EMBED_SIZEOF(g_mock_mnt.wbuf);
 }
 
 static inline void mock_mnt_close(int handle)

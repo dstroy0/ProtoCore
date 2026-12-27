@@ -136,7 +136,7 @@ void test_wifi_bring_up_associates_the_station(void)
 void test_ipv6_autoconfigures_a_global_address(void)
 {
     protocore_ip addr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&addr), .val = (embed_u8)(0), .bytes = (sizeof(addr)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&addr), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(addr)));
 
     Physical.ip6_ready(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok); // not brought up yet
@@ -188,7 +188,7 @@ void test_mac_readouts_fill_six_octets(void)
 {
     static const embed_u8 BEFORE[6] = {0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02};
     embed_u8 mac[6];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BEFORE), .bytes = (sizeof(mac)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BEFORE), .bytes = (EMBED_SIZEOF(mac)));
 
     PhysicalV.wifi.ssid = "protocore-net";
     PhysicalV.wifi.password = "passphrase";
@@ -200,7 +200,7 @@ void test_mac_readouts_fill_six_octets(void)
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (BEFORE), .other = (mac), .bytes = (6))) !=
                      0); // the readout wrote the six octets
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BEFORE), .bytes = (sizeof(mac)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BEFORE), .bytes = (EMBED_SIZEOF(mac)));
     PhysicalV.read.mac = mac;
     Physical.wifi_mac(protocore_physical_span());
     TEST_ASSERT_TRUE(PhysicalV.ok);

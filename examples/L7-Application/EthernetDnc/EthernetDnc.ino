@@ -120,7 +120,7 @@ void send_program()
     }
 
     DncCfg cfg;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (sizeof(cfg)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (EMBED_SIZEOF(cfg)), .val = (embed_u8)(0));
     cfg.code = DNC_CODE_ISO; // ISO 7-bit / ASCII; use DncCode::DNC_CODE_EIA for an EIA RS-244 controller
     cfg.crlf = true;                  // many controllers expect CR before the LF End-of-Block
     cfg.leader_len = 16;              // a short NUL runout before/after the program

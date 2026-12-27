@@ -100,7 +100,7 @@ void dbench_run(void)
 {
     // A header to build (mirrors GV_HDR: init SPI 0x11..0x88, IKE_SA_INIT, Initiator).
     IkeHeader hdr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&hdr), .val = (embed_u8)(0), .bytes = (sizeof(hdr)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&hdr), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(hdr)));
     for (int i = 0; i < PROTOCORE_IKE_SPI_LEN; i++)
     {
         hdr.init_spi[i] = (embed_u8)((i + 1) * 0x11);
@@ -125,13 +125,13 @@ void dbench_run(void)
         volatile embed_word sink = 0;
         IkeV.hdr = hdr;
         IkeV.out.buf = hbuf;
-        IkeV.out.cap = sizeof(hbuf);
+        IkeV.out.cap = EMBED_SIZEOF(hbuf);
         DBENCH_OP("Ike.hdr_build", 200000, (Ike.hdr_build(ike_work), sink += IkeV.n));
         IkeV.wire.msg = GV_HDR;
-        IkeV.wire.len = sizeof(GV_HDR);
+        IkeV.wire.len = EMBED_SIZEOF(GV_HDR);
         DBENCH_OP("Ike.hdr_parse", 200000, (Ike.hdr_parse(ike_work), sink += IkeV.ok));
         IkeV.out.buf = sabuf;
-        IkeV.out.cap = sizeof(sabuf);
+        IkeV.out.cap = EMBED_SIZEOF(sabuf);
         IkeV.pl.next_payload = IKE_PL_KE;
         IkeV.prop.proposal_num = 1;
         IkeV.prop.protocol_id = IKE_PROTO_IKE;
@@ -141,9 +141,9 @@ void dbench_run(void)
         IkeV.prop.num_transforms = 2;
         DBENCH_OP("Ike.sa_build (2 transforms)", 100000, (Ike.sa_build(ike_work), sink += IkeV.n));
         DBENCH_OP("protocore_ike_sa_parse (prop+tx tree)", 100000,
-                  sink += ike_sa_parse_tree(GV_SA_KEYLEN + 4, sizeof(GV_SA_KEYLEN) - 4));
-        DBENCH_BULK("protocore_ike chain walk (SA_INIT)", 50000, sizeof(GV_FULL),
-                    sink += ike_chain_walk(GV_FULL, sizeof(GV_FULL)));
+                  sink += ike_sa_parse_tree(GV_SA_KEYLEN + 4, EMBED_SIZEOF(GV_SA_KEYLEN) - 4));
+        DBENCH_BULK("protocore_ike chain walk (SA_INIT)", 50000, EMBED_SIZEOF(GV_FULL),
+                    sink += ike_chain_walk(GV_FULL, EMBED_SIZEOF(GV_FULL)));
         (void)sink;
         DBENCH_DONE();
     }

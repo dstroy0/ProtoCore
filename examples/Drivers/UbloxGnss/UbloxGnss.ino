@@ -50,7 +50,7 @@ static void IRAM_ATTR on_pps()
 static void poll_mon_ver()
 {
     embed_u8 f[8];
-    embed_word n = protocore_ubx_build_poll(f, sizeof(f), 0x0A, 0x04); // UBX-MON-VER
+    embed_word n = protocore_ubx_build_poll(f, EMBED_SIZEOF(f), 0x0A, 0x04); // UBX-MON-VER
     GNSS.write(f, n);
 }
 
@@ -59,7 +59,7 @@ static void enable_nav_pvt()
     // UBX-CFG-MSG: set UBX-NAV-PVT (class 0x01 id 0x07) rate to 1 (every nav solution).
     const embed_u8 pay[] = {0x01, 0x07, 0x01};
     embed_u8 f[16];
-    embed_word n = protocore_ubx_build(f, sizeof(f), 0x06, 0x01, pay, sizeof(pay));
+    embed_word n = protocore_ubx_build(f, EMBED_SIZEOF(f), 0x06, 0x01, pay, EMBED_SIZEOF(pay));
     GNSS.write(f, n);
 }
 
@@ -161,7 +161,7 @@ void loop()
                     ln = 0;
                 }
             }
-            else if (ln < sizeof(line) - 1)
+            else if (ln < EMBED_SIZEOF(line) - 1)
             {
                 line[ln++] = (char)pass;
             }

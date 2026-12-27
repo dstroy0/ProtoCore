@@ -41,35 +41,35 @@ void test_core_spec_att_pdu_layout(void)
 
     // Read Request: [0x0A][handle:2]
     static const embed_u8 READ_REQ[] = {0x0A, 0x34, 0x12};
-    embed_word ble_gatt_n = BleGatt.att_read_req(ble_gatt_work, 0x1234, out, sizeof(out));
-    TEST_ASSERT_EQUAL_size_t(sizeof(READ_REQ), ble_gatt_n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(READ_REQ, out, sizeof(READ_REQ));
+    embed_word ble_gatt_n = BleGatt.att_read_req(ble_gatt_work, 0x1234, out, EMBED_SIZEOF(out));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(READ_REQ), ble_gatt_n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(READ_REQ, out, EMBED_SIZEOF(READ_REQ));
 
     // Read Response: [0x0B][value...] - no handle, the request already named it
     static const embed_u8 VAL[3] = {0xDE, 0xAD, 0xBE};
     static const embed_u8 READ_RSP[] = {0x0B, 0xDE, 0xAD, 0xBE};
-    ble_gatt_n = BleGatt.att_read_rsp(ble_gatt_work, VAL, sizeof(VAL), out, sizeof(out));
-    TEST_ASSERT_EQUAL_size_t(sizeof(READ_RSP), ble_gatt_n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(READ_RSP, out, sizeof(READ_RSP));
+    ble_gatt_n = BleGatt.att_read_rsp(ble_gatt_work, VAL, EMBED_SIZEOF(VAL), out, EMBED_SIZEOF(out));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(READ_RSP), ble_gatt_n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(READ_RSP, out, EMBED_SIZEOF(READ_RSP));
 
     // Write Request: [0x12][handle:2][value...]
     static const embed_u8 WRITE_REQ[] = {0x12, 0x34, 0x12, 0xDE, 0xAD, 0xBE};
-    ble_gatt_n = BleGatt.att_write_req(ble_gatt_work, 0x1234, VAL, sizeof(VAL), out, sizeof(out));
-    TEST_ASSERT_EQUAL_size_t(sizeof(WRITE_REQ), ble_gatt_n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WRITE_REQ, out, sizeof(WRITE_REQ));
+    ble_gatt_n = BleGatt.att_write_req(ble_gatt_work, 0x1234, VAL, EMBED_SIZEOF(VAL), out, EMBED_SIZEOF(out));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WRITE_REQ), ble_gatt_n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WRITE_REQ, out, EMBED_SIZEOF(WRITE_REQ));
 
     // Handle Value Notification: [0x1B][handle:2][value...] - the same shape under another opcode
     static const embed_u8 NOTIFY[] = {0x1B, 0x34, 0x12, 0xDE, 0xAD, 0xBE};
-    ble_gatt_n = BleGatt.att_notify(ble_gatt_work, 0x1234, VAL, sizeof(VAL), out, sizeof(out));
-    TEST_ASSERT_EQUAL_size_t(sizeof(NOTIFY), ble_gatt_n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(NOTIFY, out, sizeof(NOTIFY));
+    ble_gatt_n = BleGatt.att_notify(ble_gatt_work, 0x1234, VAL, EMBED_SIZEOF(VAL), out, EMBED_SIZEOF(out));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(NOTIFY), ble_gatt_n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(NOTIFY, out, EMBED_SIZEOF(NOTIFY));
 
     // Error Response: [0x01][request opcode][handle:2][error code], five octets, always
     // (Vol 3 Part F sec 3.4.1.1). 0x0A is the Attribute Not Found error code.
     static const embed_u8 ERROR_RSP[] = {0x01, 0x0A, 0x34, 0x12, 0x0A};
-    ble_gatt_n = BleGatt.att_error_rsp(ble_gatt_work, ATT_OP_READ_REQ, 0x1234, 0x0A, out, sizeof(out));
-    TEST_ASSERT_EQUAL_size_t(sizeof(ERROR_RSP), ble_gatt_n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(ERROR_RSP, out, sizeof(ERROR_RSP));
+    ble_gatt_n = BleGatt.att_error_rsp(ble_gatt_work, ATT_OP_READ_REQ, 0x1234, 0x0A, out, EMBED_SIZEOF(out));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(ERROR_RSP), ble_gatt_n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(ERROR_RSP, out, EMBED_SIZEOF(ERROR_RSP));
 }
 
 // The opcode constants this codec emits are the spec's own numbering.
@@ -87,7 +87,7 @@ void test_core_spec_opcode_values(void)
     // high bits clear.
     static const embed_u8 OPS[] = {ATT_OP_ERROR_RSP, ATT_OP_READ_REQ,  ATT_OP_READ_RSP,
                                    ATT_OP_WRITE_REQ, ATT_OP_WRITE_RSP, ATT_OP_HANDLE_VALUE_NTF};
-    for (embed_word i = 0; i < sizeof(OPS); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(OPS); i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x00, OPS[i] & 0xC0);
     }
@@ -108,7 +108,7 @@ void test_core_spec_characteristic_property_bits(void)
     static const embed_u8 BITS[] = {GATT_PROP_READ, GATT_PROP_WRITE_NR, GATT_PROP_WRITE, GATT_PROP_NOTIFY,
                                     GATT_PROP_INDICATE};
     embed_u8 seen = 0;
-    for (embed_word i = 0; i < sizeof(BITS); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BITS); i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0, seen & BITS[i]);
         seen = (embed_u8)(seen | BITS[i]);
@@ -123,30 +123,31 @@ void test_build_parse_round_trip(void)
     static const embed_u8 VAL[2] = {0x01, 0x02};
     AttPdu p;
 
-    embed_word ble_gatt_n = BleGatt.att_write_req(ble_gatt_work, 0x0031, VAL, sizeof(VAL), pdu, sizeof(pdu));
+    embed_word ble_gatt_n =
+        BleGatt.att_write_req(ble_gatt_work, 0x0031, VAL, EMBED_SIZEOF(VAL), pdu, EMBED_SIZEOF(pdu));
     embed_word n = ble_gatt_n;
     embed_bool ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, pdu, n, &p);
     TEST_ASSERT_TRUE(ble_gatt_ok);
     TEST_ASSERT_EQUAL_HEX8(ATT_OP_WRITE_REQ, p.opcode);
     TEST_ASSERT_EQUAL_HEX16(0x0031, p.handle);
-    TEST_ASSERT_EQUAL_size_t(sizeof(VAL), p.value_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(VAL, p.value, sizeof(VAL));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(VAL), p.value_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(VAL, p.value, EMBED_SIZEOF(VAL));
 
-    ble_gatt_n = BleGatt.att_notify(ble_gatt_work, 0xABCD, VAL, sizeof(VAL), pdu, sizeof(pdu));
+    ble_gatt_n = BleGatt.att_notify(ble_gatt_work, 0xABCD, VAL, EMBED_SIZEOF(VAL), pdu, EMBED_SIZEOF(pdu));
     n = ble_gatt_n;
     ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, pdu, n, &p);
     TEST_ASSERT_TRUE(ble_gatt_ok);
     TEST_ASSERT_EQUAL_HEX8(ATT_OP_HANDLE_VALUE_NTF, p.opcode);
     TEST_ASSERT_EQUAL_HEX16(0xABCD, p.handle);
 
-    ble_gatt_n = BleGatt.att_read_req(ble_gatt_work, 0xFF01, pdu, sizeof(pdu));
+    ble_gatt_n = BleGatt.att_read_req(ble_gatt_work, 0xFF01, pdu, EMBED_SIZEOF(pdu));
     n = ble_gatt_n;
     ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, pdu, n, &p);
     TEST_ASSERT_TRUE(ble_gatt_ok);
     TEST_ASSERT_EQUAL_HEX16(0xFF01, p.handle);
     TEST_ASSERT_NULL(p.value);
 
-    ble_gatt_n = BleGatt.att_error_rsp(ble_gatt_work, ATT_OP_WRITE_REQ, 0x0025, 0x03, pdu, sizeof(pdu));
+    ble_gatt_n = BleGatt.att_error_rsp(ble_gatt_work, ATT_OP_WRITE_REQ, 0x0025, 0x03, pdu, EMBED_SIZEOF(pdu));
     n = ble_gatt_n; // 0x03 = Write Not Permitted
     ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, pdu, n, &p);
     TEST_ASSERT_TRUE(ble_gatt_ok);
@@ -155,12 +156,12 @@ void test_build_parse_round_trip(void)
     TEST_ASSERT_EQUAL_HEX16(0x0025, p.handle);
     TEST_ASSERT_EQUAL_HEX8(0x03, p.error);
 
-    ble_gatt_n = BleGatt.att_read_rsp(ble_gatt_work, VAL, sizeof(VAL), pdu, sizeof(pdu));
+    ble_gatt_n = BleGatt.att_read_rsp(ble_gatt_work, VAL, EMBED_SIZEOF(VAL), pdu, EMBED_SIZEOF(pdu));
     n = ble_gatt_n;
     ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, pdu, n, &p);
     TEST_ASSERT_TRUE(ble_gatt_ok);
     TEST_ASSERT_EQUAL_HEX8(ATT_OP_READ_RSP, p.opcode);
-    TEST_ASSERT_EQUAL_size_t(sizeof(VAL), p.value_len);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(VAL), p.value_len);
 }
 
 // A PDU shorter than its opcode's fixed fields is not that PDU: the handle would be read out of
@@ -169,19 +170,19 @@ void test_parse_refuses_a_truncated_pdu(void)
 {
     AttPdu p;
     static const embed_u8 WRITE_NO_HANDLE[] = {ATT_OP_WRITE_REQ, 0x31};
-    embed_bool ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, WRITE_NO_HANDLE, sizeof(WRITE_NO_HANDLE), &p);
+    embed_bool ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, WRITE_NO_HANDLE, EMBED_SIZEOF(WRITE_NO_HANDLE), &p);
     TEST_ASSERT_FALSE(ble_gatt_ok);
 
     static const embed_u8 READ_NO_HANDLE[] = {ATT_OP_READ_REQ, 0x25};
-    ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, READ_NO_HANDLE, sizeof(READ_NO_HANDLE), &p);
+    ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, READ_NO_HANDLE, EMBED_SIZEOF(READ_NO_HANDLE), &p);
     TEST_ASSERT_FALSE(ble_gatt_ok);
 
     static const embed_u8 NTF_NO_HANDLE[] = {ATT_OP_HANDLE_VALUE_NTF, 0x25};
-    ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, NTF_NO_HANDLE, sizeof(NTF_NO_HANDLE), &p);
+    ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, NTF_NO_HANDLE, EMBED_SIZEOF(NTF_NO_HANDLE), &p);
     TEST_ASSERT_FALSE(ble_gatt_ok);
 
     static const embed_u8 ERR_SHORT[] = {ATT_OP_ERROR_RSP, ATT_OP_READ_REQ, 0x25};
-    ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, ERR_SHORT, sizeof(ERR_SHORT), &p);
+    ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, ERR_SHORT, EMBED_SIZEOF(ERR_SHORT), &p);
     TEST_ASSERT_FALSE(ble_gatt_ok);
 
     static const embed_u8 NOTHING[1] = {0};
@@ -199,25 +200,25 @@ void test_parse_value_absent_and_unknown_opcode(void)
 {
     AttPdu p;
     static const embed_u8 WRITE_RSP[] = {ATT_OP_WRITE_RSP};
-    embed_bool ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, WRITE_RSP, sizeof(WRITE_RSP), &p);
+    embed_bool ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, WRITE_RSP, EMBED_SIZEOF(WRITE_RSP), &p);
     TEST_ASSERT_TRUE(ble_gatt_ok);
     TEST_ASSERT_EQUAL_HEX8(ATT_OP_WRITE_RSP, p.opcode);
     TEST_ASSERT_NULL(p.value);
     TEST_ASSERT_EQUAL_size_t(0, p.value_len);
 
     static const embed_u8 READ_RSP_EMPTY[] = {ATT_OP_READ_RSP};
-    ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, READ_RSP_EMPTY, sizeof(READ_RSP_EMPTY), &p);
+    ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, READ_RSP_EMPTY, EMBED_SIZEOF(READ_RSP_EMPTY), &p);
     TEST_ASSERT_TRUE(ble_gatt_ok);
     TEST_ASSERT_NULL(p.value);
 
     static const embed_u8 WRITE_NO_VALUE[] = {ATT_OP_WRITE_REQ, 0x31, 0x00};
-    ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, WRITE_NO_VALUE, sizeof(WRITE_NO_VALUE), &p);
+    ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, WRITE_NO_VALUE, EMBED_SIZEOF(WRITE_NO_VALUE), &p);
     TEST_ASSERT_TRUE(ble_gatt_ok);
     TEST_ASSERT_EQUAL_HEX16(0x0031, p.handle);
     TEST_ASSERT_NULL(p.value);
 
     static const embed_u8 UNKNOWN[] = {0xFF, 0x01};
-    ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, UNKNOWN, sizeof(UNKNOWN), &p);
+    ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, UNKNOWN, EMBED_SIZEOF(UNKNOWN), &p);
     TEST_ASSERT_TRUE(ble_gatt_ok);
     TEST_ASSERT_EQUAL_HEX8(0xFF, p.opcode);
     TEST_ASSERT_EQUAL_HEX16(0x0000, p.handle);
@@ -230,7 +231,7 @@ void test_parsed_value_points_into_the_input(void)
 {
     AttPdu p;
     static const embed_u8 PDU[] = {ATT_OP_HANDLE_VALUE_NTF, 0x25, 0x00, 0xAA, 0xBB, 0xCC};
-    embed_bool ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, PDU, sizeof(PDU), &p);
+    embed_bool ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, PDU, EMBED_SIZEOF(PDU), &p);
     TEST_ASSERT_TRUE(ble_gatt_ok);
     TEST_ASSERT_EQUAL_PTR(PDU + 3, p.value);
     TEST_ASSERT_EQUAL_size_t(3, p.value_len);
@@ -245,36 +246,36 @@ void test_builders_fail_closed(void)
 
     embed_word ble_gatt_n = BleGatt.att_read_req(ble_gatt_work, 0x0025, out, 2);
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
-    ble_gatt_n = BleGatt.att_read_req(ble_gatt_work, 0x0025, EMBED_NULL, sizeof(out));
+    ble_gatt_n = BleGatt.att_read_req(ble_gatt_work, 0x0025, EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
 
     ble_gatt_n = BleGatt.att_read_rsp(ble_gatt_work, VAL, 3, out, 3);
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n); // needs 1 + 3
-    ble_gatt_n = BleGatt.att_read_rsp(ble_gatt_work, VAL, 3, EMBED_NULL, sizeof(out));
+    ble_gatt_n = BleGatt.att_read_rsp(ble_gatt_work, VAL, 3, EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
-    ble_gatt_n = BleGatt.att_read_rsp(ble_gatt_work, EMBED_NULL, 3, out, sizeof(out));
+    ble_gatt_n = BleGatt.att_read_rsp(ble_gatt_work, EMBED_NULL, 3, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
 
     ble_gatt_n = BleGatt.att_write_req(ble_gatt_work, 0x0010, VAL, 3, out, 5);
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n); // needs 3 + 3
-    ble_gatt_n = BleGatt.att_write_req(ble_gatt_work, 0x0010, VAL, 3, EMBED_NULL, sizeof(out));
+    ble_gatt_n = BleGatt.att_write_req(ble_gatt_work, 0x0010, VAL, 3, EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
-    ble_gatt_n = BleGatt.att_write_req(ble_gatt_work, 0x0010, EMBED_NULL, 3, out, sizeof(out));
+    ble_gatt_n = BleGatt.att_write_req(ble_gatt_work, 0x0010, EMBED_NULL, 3, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
 
     ble_gatt_n = BleGatt.att_notify(ble_gatt_work, 0x0010, VAL, 3, out, 5);
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
     ble_gatt_n = BleGatt.att_error_rsp(ble_gatt_work, ATT_OP_READ_REQ, 0x0010, 0x0A, out, 4);
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
-    ble_gatt_n = BleGatt.att_error_rsp(ble_gatt_work, ATT_OP_READ_REQ, 0x0010, 0x0A, EMBED_NULL, sizeof(out));
+    ble_gatt_n = BleGatt.att_error_rsp(ble_gatt_work, ATT_OP_READ_REQ, 0x0010, 0x0A, EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
 
     // A zero-length Attribute Value is legal: Vol 3 Part F sec 3.2.9 allows an attribute value of
     // length zero. Thus the PDU is just its fixed fields.
-    ble_gatt_n = BleGatt.att_read_rsp(ble_gatt_work, EMBED_NULL, 0, out, sizeof(out));
+    ble_gatt_n = BleGatt.att_read_rsp(ble_gatt_work, EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(1, ble_gatt_n);
     TEST_ASSERT_EQUAL_HEX8(ATT_OP_READ_RSP, out[0]);
-    ble_gatt_n = BleGatt.att_write_req(ble_gatt_work, 0x0010, EMBED_NULL, 0, out, sizeof(out));
+    ble_gatt_n = BleGatt.att_write_req(ble_gatt_work, 0x0010, EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(3, ble_gatt_n);
     TEST_ASSERT_EQUAL_HEX8(ATT_OP_WRITE_REQ, out[0]);
 }
@@ -288,20 +289,20 @@ void test_characteristic_table_json(void)
     static const GattChar CHARS[2] = {{0x0025, 0x2A37, GATT_PROP_READ | GATT_PROP_NOTIFY},
                                       {0x0031, 0x2A6E, GATT_PROP_READ}};
     char out[160];
-    embed_word ble_gatt_n = BleGatt.char_json(ble_gatt_work, CHARS, 2, out, sizeof(out));
+    embed_word ble_gatt_n = BleGatt.char_json(ble_gatt_work, CHARS, 2, out, EMBED_SIZEOF(out));
     const embed_word n = ble_gatt_n;
     TEST_ASSERT_EQUAL_STRING(
         "[{\"handle\":37,\"uuid\":\"0x2a37\",\"props\":18},{\"handle\":49,\"uuid\":\"0x2a6e\",\"props\":2}]", out);
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
 
     // An empty table gives the empty array, and not an empty string.
-    ble_gatt_n = BleGatt.char_json(ble_gatt_work, EMBED_NULL, 0, out, sizeof(out));
+    ble_gatt_n = BleGatt.char_json(ble_gatt_work, EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(2, ble_gatt_n);
     TEST_ASSERT_EQUAL_STRING("[]", out);
 
     // The UUID field is always four hex digits. Thus a low assigned number keeps its leading zeros.
     static const GattChar ONE = {0x0001, 0x002A, GATT_PROP_WRITE};
-    ble_gatt_n = BleGatt.char_json(ble_gatt_work, &ONE, 1, out, sizeof(out));
+    ble_gatt_n = BleGatt.char_json(ble_gatt_work, &ONE, 1, out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(ble_gatt_n > 0);
     TEST_ASSERT_EQUAL_STRING("[{\"handle\":1,\"uuid\":\"0x002a\",\"props\":8}]", out);
 }
@@ -313,14 +314,14 @@ void test_characteristic_table_json_fails_closed(void)
     static const GattChar CHARS[2] = {{0x0025, 0x2A37, GATT_PROP_READ | GATT_PROP_NOTIFY},
                                       {0x0031, 0x2A6E, GATT_PROP_READ}};
     char tiny[8];
-    embed_word ble_gatt_n = BleGatt.char_json(ble_gatt_work, CHARS, 2, tiny, sizeof(tiny));
+    embed_word ble_gatt_n = BleGatt.char_json(ble_gatt_work, CHARS, 2, tiny, EMBED_SIZEOF(tiny));
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
 
     char out[64];
-    ble_gatt_n = BleGatt.char_json(ble_gatt_work, CHARS, 1, EMBED_NULL, sizeof(out));
+    ble_gatt_n = BleGatt.char_json(ble_gatt_work, CHARS, 1, EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
     ble_gatt_n = BleGatt.char_json(ble_gatt_work, CHARS, 1, out, 0);
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
-    ble_gatt_n = BleGatt.char_json(ble_gatt_work, EMBED_NULL, 1, out, sizeof(out));
+    ble_gatt_n = BleGatt.char_json(ble_gatt_work, EMBED_NULL, 1, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
 }

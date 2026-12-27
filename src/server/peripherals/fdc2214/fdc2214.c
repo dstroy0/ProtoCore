@@ -102,7 +102,7 @@ void protocore_fdc2214_build_config(const embed_u8 *work)
         {FDC2214_REG_CONFIG, 0x1E01},             // active CH0, internal ref, full current, start
     };
     embed_word o = 0;
-    for (embed_word i = 0; i < sizeof(seq) / sizeof(seq[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(seq) / EMBED_SIZEOF(seq[0]); i++)
     {
         buf[o++] = (embed_u8)seq[i][0];
         buf[o++] = (embed_u8)(seq[i][1] >> 8);
@@ -126,7 +126,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define FDC2214_OFF_CTX 0u
-EMBED_STATIC_ASSERT(FDC2214_OFF_CTX + sizeof(Fdc2214Ctx) <= PROTOCORE_I2C_DEVICE_BORROW,
+EMBED_STATIC_ASSERT(FDC2214_OFF_CTX + EMBED_SIZEOF(Fdc2214Ctx) <= PROTOCORE_I2C_DEVICE_BORROW,
                     "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -135,7 +135,7 @@ EMBED_STATIC_ASSERT(FDC2214_OFF_CTX + sizeof(Fdc2214Ctx) <= PROTOCORE_I2C_DEVICE
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    FDC2214_OFF_CTX % _Alignof(Fdc2214Ctx) == 0,
+    FDC2214_OFF_CTX % EMBED_ALIGNOF(Fdc2214Ctx) == 0,
     "FDC2214_OFF_CTX is not a multiple of alignof(Fdc2214Ctx) - FDC2214_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -169,7 +169,7 @@ static embed_bool write16(embed_u8 *work, embed_u8 reg, embed_u16 val)
     FDC2214_CTX(work)->frame[0] = reg;
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = &FDC2214_CTX(work)->frame[1], .val = val,
                      .width = MMGR_ENDIAN_16);
-    return protocore_i2c_write(dev_addr(work), FDC2214_CTX(work)->frame, sizeof(FDC2214_CTX(work)->frame));
+    return protocore_i2c_write(dev_addr(work), FDC2214_CTX(work)->frame, EMBED_SIZEOF(FDC2214_CTX(work)->frame));
 }
 
 void protocore_fdc2214_begin(embed_u8 *work)
@@ -192,7 +192,7 @@ void protocore_fdc2214_begin(embed_u8 *work)
         return;
     }
     Fdc2214V.build_config_args.buf = FDC2214_CTX(work)->config;
-    Fdc2214V.build_config_args.cap = sizeof(FDC2214_CTX(work)->config);
+    Fdc2214V.build_config_args.cap = EMBED_SIZEOF(FDC2214_CTX(work)->config);
     Fdc2214V.build_config_args.rcount = rcount;
     Fdc2214V.build_config_args.settlecount = settlecount;
     protocore_fdc2214_build_config(work);

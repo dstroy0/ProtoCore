@@ -68,24 +68,24 @@ int main(void)
         volatile embed_word sink = 0;
         double ns = 0.0;
         ModbusV.process_adu_args.req = rd8;
-        ModbusV.process_adu_args.req_len = sizeof(rd8);
+        ModbusV.process_adu_args.req_len = EMBED_SIZEOF(rd8);
         ModbusV.process_adu_args.resp = resp;
-        ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
+        ModbusV.process_adu_args.protocore_resp_cap = EMBED_SIZEOF(resp);
         Modbus.process_adu(protocore_modbus_span());
         HBENCH_NS(1000000, sink += ModbusV.n, ns);
-        hbench_row("modbus", "read holding x8 (FC3)", ns, (double)sizeof(rd8));
+        hbench_row("modbus", "read holding x8 (FC3)", ns, (double)EMBED_SIZEOF(rd8));
         (void)sink;
     }
     {
         volatile embed_word sink = 0;
         double ns = 0.0;
         ModbusV.process_adu_args.req = wr2;
-        ModbusV.process_adu_args.req_len = sizeof(wr2);
+        ModbusV.process_adu_args.req_len = EMBED_SIZEOF(wr2);
         ModbusV.process_adu_args.resp = resp;
-        ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
+        ModbusV.process_adu_args.protocore_resp_cap = EMBED_SIZEOF(resp);
         Modbus.process_adu(protocore_modbus_span());
         HBENCH_NS(1000000, sink += ModbusV.n, ns);
-        hbench_row("modbus", "write multi x2 (FC16)", ns, (double)sizeof(wr2));
+        hbench_row("modbus", "write multi x2 (FC16)", ns, (double)EMBED_SIZEOF(wr2));
         (void)sink;
     }
 

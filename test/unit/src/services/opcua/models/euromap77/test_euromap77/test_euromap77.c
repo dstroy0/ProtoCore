@@ -78,7 +78,7 @@ static OpcUaReference g_refs[16];
 
 static void bind_machine(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_imm), .val = (embed_u8)(0), .bytes = (sizeof(g_imm)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_imm), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_imm)));
     g_imm.name = "IMM_MES_Interface";
     g_imm.info.manufacturer = "ACME Machines";
     g_imm.info.model = "IMM-250";
@@ -125,7 +125,7 @@ static const OpcUaReference *child(const OpcUaReference *refs, embed_i32 n, cons
 
 static embed_i32 browse(embed_u16 ns, embed_u32 id)
 {
-    const OpcUaBrowseWindow window = {g_refs, 0u, (embed_u32)(sizeof(g_refs) / sizeof(g_refs[0]))};
+    const OpcUaBrowseWindow window = {g_refs, 0u, (embed_u32)(EMBED_SIZEOF(g_refs) / EMBED_SIZEOF(g_refs[0]))};
     return em77_browse(ns, id, &window);
 }
 
@@ -153,7 +153,7 @@ static embed_u32 node_at(const char *a, const char *b)
 
 static embed_bool read_value(embed_u32 id, OpcUaVariant *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(*out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*out)));
     return em77_read(Euromap77V.ns, id, OPCUA_ATTR_VALUE, out);
 }
 
@@ -211,7 +211,7 @@ static const struct PublishedLeaf LEAF[] = {
     {"Jobs", "ActiveJobValues", "JobBadPartsCounter", OPCUA_VAR_UINT64, UA_HAS_COMPONENT, UA_BASE_DATA_VARIABLE_TYPE},
     {"Jobs", "ActiveJobValues", "JobStatus", OPCUA_VAR_INT32, UA_HAS_PROPERTY, UA_PROPERTY_TYPE},
 };
-#define LEAF_N (sizeof(LEAF) / sizeof(LEAF[0]))
+#define LEAF_N (EMBED_SIZEOF(LEAF) / EMBED_SIZEOF(LEAF[0]))
 
 static const OpcUaReference *leaf_ref(const struct PublishedLeaf *l)
 {
@@ -387,7 +387,7 @@ void test_every_value_comes_from_the_bound_model(void)
         {"Jobs", "ActiveJob", "ProductName", "bezel"},
         {"Jobs", "ActiveJob", "MouldId", "M-19"},
     };
-    for (embed_word i = 0; i < sizeof(STR) / sizeof(STR[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(STR) / EMBED_SIZEOF(STR[0]); i++)
     {
         const embed_i32 n = browse(Euromap77V.ns, node_at(STR[i].container, STR[i].sub));
         const OpcUaReference *r = child(g_refs, n, STR[i].name);
@@ -413,7 +413,7 @@ void test_every_value_comes_from_the_bound_model(void)
         {"ActiveJobValues", "JobGoodPartsCounter", 4900ull},
         {"ActiveJobValues", "JobBadPartsCounter", 36ull},
     };
-    for (embed_word i = 0; i < sizeof(U64) / sizeof(U64[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(U64) / EMBED_SIZEOF(U64[0]); i++)
     {
         const embed_i32 n = browse(Euromap77V.ns, node_at("Jobs", U64[i].sub));
         const OpcUaReference *r = child(g_refs, n, U64[i].name);
@@ -433,7 +433,7 @@ void test_every_value_comes_from_the_bound_model(void)
         {"ActiveJobValues", "LastCycleTime", 12250.0},
         {"ActiveJobValues", "AverageCycleTime", 12750.0},
     };
-    for (embed_word i = 0; i < sizeof(F64) / sizeof(F64[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(F64) / EMBED_SIZEOF(F64[0]); i++)
     {
         const embed_i32 n = browse(Euromap77V.ns, node_at("Jobs", F64[i].sub));
         const OpcUaReference *r = child(g_refs, n, F64[i].name);
@@ -464,7 +464,7 @@ void test_every_value_comes_from_the_bound_model(void)
 void test_the_counters_keep_the_full_published_uint64_width(void)
 {
     static const embed_u64 WIDE[] = {0ull, 4294967295ull, 4294967296ull, 18446744073709551615ull};
-    for (embed_word w = 0; w < sizeof(WIDE) / sizeof(WIDE[0]); w++)
+    for (embed_word w = 0; w < EMBED_SIZEOF(WIDE) / EMBED_SIZEOF(WIDE[0]); w++)
     {
         bind_machine();
         g_imm.active_job_values.machine_cycle_counter = WIDE[w];
@@ -559,7 +559,7 @@ void test_every_reference_is_forward_and_in_the_models_namespace(void)
         node_at("Jobs", "ActiveJob"),
         node_at("Jobs", "ActiveJobValues"),
     };
-    for (embed_word c = 0; c < sizeof(container) / sizeof(container[0]); c++)
+    for (embed_word c = 0; c < EMBED_SIZEOF(container) / EMBED_SIZEOF(container[0]); c++)
     {
         const embed_i32 n = browse(Euromap77V.ns, container[c]);
         TEST_ASSERT_TRUE(n > 0);
@@ -625,7 +625,7 @@ void test_browse_respects_the_caller_bound(void)
     TEST_ASSERT_EQUAL_INT32(8, browse(Euromap77V.ns, info));
 
     OpcUaReference few[3];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (few), .val = (embed_u8)(0), .bytes = (sizeof(few)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (few), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(few)));
     const OpcUaBrowseWindow middle = {few, 3u, 3u};
     TEST_ASSERT_EQUAL_INT32(8, em77_browse(Euromap77V.ns, info, &middle));
     for (embed_u32 i = 0; i < 3u; i++)
@@ -635,7 +635,7 @@ void test_browse_respects_the_caller_bound(void)
     }
 
     OpcUaReference one[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (one), .val = (embed_u8)(0), .bytes = (sizeof(one)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (one), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(one)));
     const OpcUaBrowseWindow empty = {one, 0u, 0u};
     TEST_ASSERT_EQUAL_INT32(8, em77_browse(Euromap77V.ns, info, &empty));
     TEST_ASSERT_NULL(one[0].browse_name);

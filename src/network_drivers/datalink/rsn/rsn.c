@@ -116,7 +116,7 @@ static void rsn_password_block(RsnLink *link, const embed_u8 *password, embed_wo
 {
     sha1.hmac_begin(link->work, password, password_len);
     sha1.take(link->work, name, name_len);
-    sha1.take(link->work, number, sizeof(embed_u32));
+    sha1.take(link->work, number, EMBED_SIZEOF(embed_u32));
     rsn_copy(link->round, sha1.hmac_finish(link->work), IDEMIP_SHA1_LEN);
     rsn_copy(link->block, link->round, IDEMIP_SHA1_LEN);
     for (embed_u32 iteration = 1u; iteration < RSN_PASSWORD_ROUNDS; iteration++)
@@ -147,7 +147,7 @@ embed_bool protocore_rsn_password(RsnLink *link, const char *password, const emb
                                   embed_u8 *pmk)
 {
     // The number of a block of PBKDF2, big endian
-    static const embed_u8 numbers[2][sizeof(embed_u32)] = {{0u, 0u, 0u, 1u}, {0u, 0u, 0u, 2u}};
+    static const embed_u8 numbers[2][EMBED_SIZEOF(embed_u32)] = {{0u, 0u, 0u, 1u}, {0u, 0u, 0u, 2u}};
     const embed_word len =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = password, .cap = PROTOCORE_RSN_KEY_TEXT_LEN + 1u);
 
@@ -175,8 +175,8 @@ embed_bool protocore_rsn_password(RsnLink *link, const char *password, const emb
     rsn_copy(pmk, link->block, IDEMIP_SHA1_LEN);
     rsn_password_block(link, octets, len, name, name_len, numbers[1]);
     rsn_copy(pmk + IDEMIP_SHA1_LEN, link->block, PROTOCORE_RSN_PMK_LEN - IDEMIP_SHA1_LEN);
-    mmgr_buf_zero(link->round, sizeof link->round);
-    mmgr_buf_zero(link->block, sizeof link->block);
+    mmgr_buf_zero(link->round, EMBED_SIZEOF(link->round));
+    mmgr_buf_zero(link->block, EMBED_SIZEOF(link->block));
     mmgr_buf_zero(link->work, IDEMIP_SHA1_WORK_BYTES);
     return EMBED_TRUE;
 }
@@ -202,14 +202,14 @@ static void rsn_pairwise_make(RsnLink *link)
     // Explicit cast gives the key as octets. RsnPairwise is three arrays of octets
     embed_u8 *const out = (embed_u8 *)&link->fresh;
 
-    for (embed_u8 count = 0u; (count * IDEMIP_SHA1_LEN) < sizeof(RsnPairwise); count++)
+    for (embed_u8 count = 0u; (count * IDEMIP_SHA1_LEN) < EMBED_SIZEOF(RsnPairwise); count++)
     {
         const embed_word at = (embed_word)count * IDEMIP_SHA1_LEN;
-        const embed_word left = sizeof(RsnPairwise) - at;
+        const embed_word left = EMBED_SIZEOF(RsnPairwise) - at;
 
         sha1.hmac_begin(link->work, link->pmk, PROTOCORE_RSN_PMK_LEN);
         // Explicit cast keeps the octets of the label
-        sha1.take(link->work, (const embed_u8 *)label, sizeof label);
+        sha1.take(link->work, (const embed_u8 *)label, EMBED_SIZEOF(label));
         sha1.take(link->work, station_first ? link->station : link->point, PROTOCORE_RSN_MAC_LEN);
         sha1.take(link->work, station_first ? link->point : link->station, PROTOCORE_RSN_MAC_LEN);
         sha1.take(link->work, nonce_first ? link->station_nonce : link->point_nonce, PROTOCORE_RSN_NONCE_LEN);
@@ -333,7 +333,7 @@ embed_bool protocore_rsn_begin(RsnLink *link, const RsnBegin *facts)
 
 void protocore_rsn_end(RsnLink *link)
 {
-    mmgr_buf_zero(link, sizeof *link);
+    mmgr_buf_zero(link, EMBED_SIZEOF(*link));
 }
 
 // Writes the answer to a frame, with its replay counter and the integrity code under @p confirm.
@@ -350,7 +350,7 @@ static RsnAction rsn_answer(RsnLink *link, embed_u16 info, const embed_u8 *repla
     rsn_wr16(reply + RSN_AT_LENGTH, (embed_u16)(len - RSN_HEADER_LEN));
     reply[RSN_AT_DESCRIPTOR] = RSN_DESCRIPTOR_RSN;
     rsn_wr16(reply + RSN_AT_INFO, info);
-    rsn_copy(reply + RSN_AT_REPLAY, replay, sizeof(embed_u64));
+    rsn_copy(reply + RSN_AT_REPLAY, replay, EMBED_SIZEOF(embed_u64));
     if (nonce != EMBED_NULL)
     {
         rsn_copy(reply + RSN_AT_NONCE, nonce, PROTOCORE_RSN_NONCE_LEN);
@@ -441,7 +441,7 @@ static embed_bool rsn_key_data_take(RsnLink *link, const embed_u8 *frame, const 
         protocore_rsn_unwrap(&link->unwrap, encrypt, frame + RSN_AT_DATA, wrapped, link->key_data) &&
         rsn_key_data_read(link, wrapped - PROTOCORE_RSN_UNWRAP_CHECK_LEN, frame, element_seen);
 
-    mmgr_buf_zero(link->key_data, sizeof link->key_data);
+    mmgr_buf_zero(link->key_data, EMBED_SIZEOF(link->key_data));
     return good;
 }
 
@@ -536,7 +536,7 @@ RsnAction protocore_rsn_sent(RsnLink *link, embed_bool success)
     if (link->pairwise_waits)
     {
         link->pairwise = link->fresh;
-        mmgr_buf_zero(&link->fresh, sizeof link->fresh);
+        mmgr_buf_zero(&link->fresh, EMBED_SIZEOF(link->fresh));
         link->fresh_ready = EMBED_FALSE;
         link->pairwise_waits = EMBED_FALSE;
         link->pairwise_ready = EMBED_TRUE;
@@ -551,7 +551,7 @@ RsnAction protocore_rsn_sent(RsnLink *link, embed_bool success)
             link->group = link->fresh_group;
             action |= RSN_SET_GROUP;
         }
-        mmgr_buf_zero(&link->fresh_group, sizeof link->fresh_group);
+        mmgr_buf_zero(&link->fresh_group, EMBED_SIZEOF(link->fresh_group));
     }
     if (!link->ready)
     {

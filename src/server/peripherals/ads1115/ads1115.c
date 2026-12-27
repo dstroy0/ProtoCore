@@ -126,7 +126,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define ADS1115_OFF_CTX 0u
-EMBED_STATIC_ASSERT(ADS1115_OFF_CTX + sizeof(Ads1115Ctx) <= PROTOCORE_I2C_DEVICE_BORROW,
+EMBED_STATIC_ASSERT(ADS1115_OFF_CTX + EMBED_SIZEOF(Ads1115Ctx) <= PROTOCORE_I2C_DEVICE_BORROW,
                     "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -135,7 +135,7 @@ EMBED_STATIC_ASSERT(ADS1115_OFF_CTX + sizeof(Ads1115Ctx) <= PROTOCORE_I2C_DEVICE
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    ADS1115_OFF_CTX % _Alignof(Ads1115Ctx) == 0,
+    ADS1115_OFF_CTX % EMBED_ALIGNOF(Ads1115Ctx) == 0,
     "ADS1115_OFF_CTX is not a multiple of alignof(Ads1115Ctx) - ADS1115_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -158,7 +158,7 @@ static embed_bool wr16(embed_u8 *work, embed_u8 reg, embed_u16 v)
     ADS1115_CTX(work)->frame[0] = reg;
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = &ADS1115_CTX(work)->frame[1], .val = v,
                      .width = MMGR_ENDIAN_16);
-    return protocore_i2c_write(dev_addr(work), ADS1115_CTX(work)->frame, sizeof(ADS1115_CTX(work)->frame));
+    return protocore_i2c_write(dev_addr(work), ADS1115_CTX(work)->frame, EMBED_SIZEOF(ADS1115_CTX(work)->frame));
 }
 
 static embed_bool rd16(embed_u8 *work, embed_u8 reg, embed_u16 *v)

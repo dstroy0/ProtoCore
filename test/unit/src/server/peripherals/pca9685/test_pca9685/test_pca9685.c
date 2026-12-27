@@ -184,7 +184,7 @@ void test_set_pwm_bytes_layout(void)
     embed_u8 buf[8];
     // ON = 0, OFF = 0x0ABC: the 12-bit count splits into 0xBC low and 0x0A high.
     Pca9685V.set_pwm_bytes_args.buf = buf;
-    Pca9685V.set_pwm_bytes_args.cap = sizeof(buf);
+    Pca9685V.set_pwm_bytes_args.cap = EMBED_SIZEOF(buf);
     Pca9685V.set_pwm_bytes_args.channel = 0;
     Pca9685V.set_pwm_bytes_args.on = 0;
     Pca9685V.set_pwm_bytes_args.off = 0x0ABC;
@@ -198,7 +198,7 @@ void test_set_pwm_bytes_layout(void)
 
     // channel 15 addresses its own register block, and a full-scale count fills both halves.
     Pca9685V.set_pwm_bytes_args.buf = buf;
-    Pca9685V.set_pwm_bytes_args.cap = sizeof(buf);
+    Pca9685V.set_pwm_bytes_args.cap = EMBED_SIZEOF(buf);
     Pca9685V.set_pwm_bytes_args.channel = 15;
     Pca9685V.set_pwm_bytes_args.on = 0x0FFF;
     Pca9685V.set_pwm_bytes_args.off = 0x0FFF;
@@ -220,7 +220,7 @@ void test_full_on_and_full_off_flags(void)
     TEST_ASSERT_EQUAL_HEX16(0x1000, PCA9685_FULL_OFF);
 
     Pca9685V.set_pwm_bytes_args.buf = buf;
-    Pca9685V.set_pwm_bytes_args.cap = sizeof(buf);
+    Pca9685V.set_pwm_bytes_args.cap = EMBED_SIZEOF(buf);
     Pca9685V.set_pwm_bytes_args.channel = 0;
     Pca9685V.set_pwm_bytes_args.on = PCA9685_FULL_ON;
     Pca9685V.set_pwm_bytes_args.off = 0;
@@ -230,7 +230,7 @@ void test_full_on_and_full_off_flags(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[4]);
 
     Pca9685V.set_pwm_bytes_args.buf = buf;
-    Pca9685V.set_pwm_bytes_args.cap = sizeof(buf);
+    Pca9685V.set_pwm_bytes_args.cap = EMBED_SIZEOF(buf);
     Pca9685V.set_pwm_bytes_args.channel = 0;
     Pca9685V.set_pwm_bytes_args.on = 0;
     Pca9685V.set_pwm_bytes_args.off = PCA9685_FULL_OFF;
@@ -241,7 +241,7 @@ void test_full_on_and_full_off_flags(void)
 
     // anything a caller sets above bit 12 belongs to no field and never reaches the reserved bits.
     Pca9685V.set_pwm_bytes_args.buf = buf;
-    Pca9685V.set_pwm_bytes_args.cap = sizeof(buf);
+    Pca9685V.set_pwm_bytes_args.cap = EMBED_SIZEOF(buf);
     Pca9685V.set_pwm_bytes_args.channel = 0;
     Pca9685V.set_pwm_bytes_args.on = 0xFFFF;
     Pca9685V.set_pwm_bytes_args.off = 0xFFFF;
@@ -273,14 +273,14 @@ void test_set_pwm_bytes_refuses_bad_arguments(void)
     TEST_ASSERT_EQUAL_size_t(0, Pca9685V.n);
     TEST_ASSERT_EQUAL_HEX8(0xAA, buf[0]); // untouched
     Pca9685V.set_pwm_bytes_args.buf = buf;
-    Pca9685V.set_pwm_bytes_args.cap = sizeof(buf);
+    Pca9685V.set_pwm_bytes_args.cap = EMBED_SIZEOF(buf);
     Pca9685V.set_pwm_bytes_args.channel = PCA9685_CHANNELS;
     Pca9685V.set_pwm_bytes_args.on = 0;
     Pca9685V.set_pwm_bytes_args.off = 100;
     Pca9685.set_pwm_bytes(protocore_pca9685_span());
     TEST_ASSERT_EQUAL_size_t(0, Pca9685V.n);
     Pca9685V.set_pwm_bytes_args.buf = buf;
-    Pca9685V.set_pwm_bytes_args.cap = sizeof(buf);
+    Pca9685V.set_pwm_bytes_args.cap = EMBED_SIZEOF(buf);
     Pca9685V.set_pwm_bytes_args.channel = 255;
     Pca9685V.set_pwm_bytes_args.on = 0;
     Pca9685V.set_pwm_bytes_args.off = 100;

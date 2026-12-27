@@ -45,7 +45,7 @@ static embed_bool words_has(const char *set, embed_word set_size, char byte)
 // True where the conversion takes 64 bits. A double always does, and an integer does after ll, j, q or L.
 static embed_bool words_wide(const char *sizes, embed_word size_count, char conversion)
 {
-    if (words_has(ESP_WORDS_DOUBLES, sizeof ESP_WORDS_DOUBLES - 1u, conversion))
+    if (words_has(ESP_WORDS_DOUBLES, EMBED_SIZEOF(ESP_WORDS_DOUBLES) - 1u, conversion))
     {
         return EMBED_TRUE;
     }
@@ -53,7 +53,7 @@ static embed_bool words_wide(const char *sizes, embed_word size_count, char conv
     {
         return EMBED_FALSE;
     }
-    return words_has(ESP_WORDS_WIDE_SIZES, sizeof ESP_WORDS_WIDE_SIZES - 1u, sizes[0]) ||
+    return words_has(ESP_WORDS_WIDE_SIZES, EMBED_SIZEOF(ESP_WORDS_WIDE_SIZES) - 1u, sizes[0]) ||
            (size_count == 2u && sizes[0] == 'l');
 }
 
@@ -96,15 +96,15 @@ void protocore_esp_words_align(const EspFormatWords *args)
     while (room && percent != EMBED_NULL)
     {
         const char *cursor = percent + 1u;
-        cursor += words_span(cursor, ESP_WORDS_FLAGS, sizeof ESP_WORDS_FLAGS - 1u);
+        cursor += words_span(cursor, ESP_WORDS_FLAGS, EMBED_SIZEOF(ESP_WORDS_FLAGS) - 1u);
         // Each star takes one int from the call, for the width or for the precision
         while (room && cursor[0] == '*')
         {
             room = words_copy(args, &place, EMBED_FALSE);
             cursor += 1u;
-            cursor += words_span(cursor, ESP_WORDS_FLAGS, sizeof ESP_WORDS_FLAGS - 1u);
+            cursor += words_span(cursor, ESP_WORDS_FLAGS, EMBED_SIZEOF(ESP_WORDS_FLAGS) - 1u);
         }
-        const embed_word size_count = words_span(cursor, ESP_WORDS_SIZES, sizeof ESP_WORDS_SIZES - 1u);
+        const embed_word size_count = words_span(cursor, ESP_WORDS_SIZES, EMBED_SIZEOF(ESP_WORDS_SIZES) - 1u);
         const char conversion = cursor[size_count];
 
         if (conversion == '\0')

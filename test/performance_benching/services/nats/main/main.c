@@ -46,11 +46,11 @@ void dbench_run(void)
 
         // --- builders ---
         NatsV.out.buf = (char *)out;
-        NatsV.out.cap = sizeof(out);
+        NatsV.out.cap = EMBED_SIZEOF(out);
         NatsV.publish.subject = "foo";
         NatsV.publish.reply_to = EMBED_NULL;
         NatsV.publish.payload = payload;
-        NatsV.publish.payload_len = sizeof(payload);
+        NatsV.publish.payload_len = EMBED_SIZEOF(payload);
         DBENCH_OP("Nats.pub", 50000, (Nats.pub(nats_work), sink += NatsV.n));
         NatsV.subscription.subject = "foo";
         NatsV.subscription.queue_group = "workers";
@@ -61,13 +61,13 @@ void dbench_run(void)
 
         // --- parser ---
         NatsV.in.buf = (const char *)msg_raw;
-        NatsV.in.len = sizeof(msg_raw) - 1;
+        NatsV.in.len = EMBED_SIZEOF(msg_raw) - 1;
         DBENCH_OP("Nats.parse MSG", 50000, (Nats.parse(nats_work), sink += NatsV.consumed));
         NatsV.in.buf = (const char *)msg_reply_raw;
-        NatsV.in.len = sizeof(msg_reply_raw) - 1;
+        NatsV.in.len = EMBED_SIZEOF(msg_reply_raw) - 1;
         DBENCH_OP("Nats.parse MSG+reply", 50000, (Nats.parse(nats_work), sink += NatsV.consumed));
         NatsV.in.buf = (const char *)info_raw;
-        NatsV.in.len = sizeof(info_raw) - 1;
+        NatsV.in.len = EMBED_SIZEOF(info_raw) - 1;
         DBENCH_OP("Nats.parse INFO", 50000, (Nats.parse(nats_work), sink += NatsV.consumed));
 
         (void)sink;

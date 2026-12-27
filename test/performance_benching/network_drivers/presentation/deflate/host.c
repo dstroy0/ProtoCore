@@ -44,7 +44,8 @@ int main(void)
     embed_u8 plain[512];
     embed_word clen = 0, plen = 0;
 
-    Deflate.raw(deflate_work, (const embed_u8 *)MSG, n, comp, sizeof(comp), &clen, dscratch, DEFLATE_SCRATCH_SIZE);
+    Deflate.raw(deflate_work, (const embed_u8 *)MSG, n, comp, EMBED_SIZEOF(comp), &clen, dscratch,
+                DEFLATE_SCRATCH_SIZE);
     // The permessage-deflate extension (RFC 7692) strips the 00 00 FF FF sync-flush trailer on send. The receiver
     // appends it back before the inflate, and calls Inflate.raw with comp_len + 4.
     comp[clen] = 0x00;
@@ -62,8 +63,8 @@ int main(void)
             200000,
             {
                 embed_word o = 0;
-                DeflateResult deflate_value = Deflate.raw(deflate_work, (const embed_u8 *)MSG, n, comp, sizeof(comp),
-                                                          &o, dscratch, DEFLATE_SCRATCH_SIZE);
+                DeflateResult deflate_value = Deflate.raw(deflate_work, (const embed_u8 *)MSG, n, comp,
+                                                          EMBED_SIZEOF(comp), &o, dscratch, DEFLATE_SCRATCH_SIZE);
                 sink += (int)deflate_value;
             },
             ns);
@@ -81,7 +82,7 @@ int main(void)
                 InflateV.raw_args.src = comp;
                 InflateV.raw_args.src_len = clen + 4;
                 InflateV.raw_args.dst = plain;
-                InflateV.raw_args.dst_cap = sizeof(plain);
+                InflateV.raw_args.dst_cap = EMBED_SIZEOF(plain);
                 InflateV.raw_args.out_len = &plen;
                 InflateV.raw_args.scratch = iscratch;
                 InflateV.raw_args.scratch_len = INFLATE_SCRATCH_SIZE;
@@ -95,15 +96,15 @@ int main(void)
 
     protocore_console_put(
         PROTOCORE_CONSOLE_OUT,
-        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("compressed ") - 1u), "compressed "},
+        (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("compressed ") - 1u), "compressed "},
                              MMGR_U64,
-                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" -> ") - 1u), " -> "},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" -> ") - 1u), " -> "},
                              MMGR_U64,
-                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" bytes (") - 1u), " bytes ("},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" bytes (") - 1u), " bytes ("},
                              {MMGR_FK_FIX, 0u, 0u, EMBED_NULL},
-                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("%); round-trip ") - 1u), "%); round-trip "},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("%); round-trip ") - 1u), "%); round-trip "},
                              MMGR_STR,
-                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
+                             {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\n") - 1u), "\n"},
                              MMGR_END},
         (const mmgr_fval[]){
             MMGR_VU64((embed_u64)(n)), MMGR_VU64((embed_u64)(clen)),

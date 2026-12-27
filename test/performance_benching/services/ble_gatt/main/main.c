@@ -39,17 +39,19 @@ void dbench_run(void)
         volatile embed_word sink = 0;
         AttPdu p;
 
-        DBENCH_OP("att_read_req", 100000, sink += BleGatt.att_read_req(ble_gatt_work, 0x0025, buf, sizeof(buf)));
+        DBENCH_OP("att_read_req", 100000, sink += BleGatt.att_read_req(ble_gatt_work, 0x0025, buf, EMBED_SIZEOF(buf)));
         DBENCH_OP("att_write_req", 100000,
-                  sink += BleGatt.att_write_req(ble_gatt_work, 0x0031, wr_val, sizeof(wr_val), buf, sizeof(buf)));
+                  sink +=
+                  BleGatt.att_write_req(ble_gatt_work, 0x0031, wr_val, EMBED_SIZEOF(wr_val), buf, EMBED_SIZEOF(buf)));
         DBENCH_OP("att_notify", 100000,
-                  sink += BleGatt.att_notify(ble_gatt_work, 0x0031, wr_val, sizeof(wr_val), buf, sizeof(buf)));
+                  sink +=
+                  BleGatt.att_notify(ble_gatt_work, 0x0031, wr_val, EMBED_SIZEOF(wr_val), buf, EMBED_SIZEOF(buf)));
         DBENCH_OP("att_error_rsp", 100000,
-                  sink += BleGatt.att_error_rsp(ble_gatt_work, ATT_OP_READ_REQ, 0x0025, 0x0A, buf, sizeof(buf)));
+                  sink += BleGatt.att_error_rsp(ble_gatt_work, ATT_OP_READ_REQ, 0x0025, 0x0A, buf, EMBED_SIZEOF(buf)));
         DBENCH_OP("att_parse", 100000,
-                  sink += (embed_word)BleGatt.att_parse(ble_gatt_work, write_req_pdu, sizeof(write_req_pdu), &p));
+                  sink += (embed_word)BleGatt.att_parse(ble_gatt_work, write_req_pdu, EMBED_SIZEOF(write_req_pdu), &p));
         DBENCH_OP("protocore_gatt_char_json", 50000,
-                  sink += BleGatt.char_json(ble_gatt_work, chars, 2, json, sizeof(json)));
+                  sink += BleGatt.char_json(ble_gatt_work, chars, 2, json, EMBED_SIZEOF(json)));
 
         (void)sink;
         DBENCH_DONE();

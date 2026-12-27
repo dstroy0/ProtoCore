@@ -56,7 +56,7 @@ void dbench_run(void)
         DBENCH_OP("Ldc1614.sensor_freq_hz", 200000, (Ldc1614.sensor_freq_hz(w), sink64 += Ldc1614V.hz));
         // Config builder emits 21 bytes (7 register writes * 3 bytes) - benched as a bulk producer.
         Ldc1614V.build_config_args.buf = cfg;
-        Ldc1614V.build_config_args.cap = sizeof(cfg);
+        Ldc1614V.build_config_args.cap = EMBED_SIZEOF(cfg);
         Ldc1614V.build_config_args.rcount = 0xFFFF;
         Ldc1614V.build_config_args.settlecount = 0x0400;
         DBENCH_BULK("Ldc1614.build_config", 100000, LDC1614_CONFIG_MAX,

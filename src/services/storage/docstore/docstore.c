@@ -92,12 +92,12 @@ static embed_bool find_cb(const char *key, embed_u16 key_len, void *vctx)
         JsonV.get_str_args.json = json;
         JsonV.get_str_args.key = f->field;
         JsonV.get_str_args.out = f->fieldtmp;
-        JsonV.get_str_args.out_cap = sizeof(f->fieldtmp);
+        JsonV.get_str_args.out_cap = EMBED_SIZEOF(f->fieldtmp);
         Json.get_str(json_work);
         if (JsonV.ok)
         {
             match = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = f->fieldtmp, .other = f->sval,
-                               .cap = sizeof(f->fieldtmp), .ci = EMBED_FALSE);
+                               .cap = EMBED_SIZEOF(f->fieldtmp), .ci = EMBED_FALSE);
         }
     }
     else if (f->kind == FIND_INT)

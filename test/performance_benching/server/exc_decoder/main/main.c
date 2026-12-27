@@ -83,7 +83,7 @@ void dbench_run(void)
 
         DBENCH_OP("Exc.parse (backtrace-only)", 20000, sinkb ^= exc_parse(BT_ONLY, &info_full));
 
-        DBENCH_OP("Exc.json (full dump)", 20000, sinksz += exc_json(&info_full, json_buf, sizeof(json_buf)));
+        DBENCH_OP("Exc.json (full dump)", 20000, sinksz += exc_json(&info_full, json_buf, EMBED_SIZEOF(json_buf)));
 
         (void)sinkb;
         (void)sinksz;

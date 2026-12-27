@@ -31,16 +31,16 @@
 /** @brief Puts a function in RAM, with each function that it calls in line. */
 #define ESP_STRING_IN_RAM IRAM_ATTR __attribute__((flatten, used, externally_visible))
 
-void *memcpy(void *dest, const void *source, size_t bytes) ESP_STRING_IN_RAM;
-void *memmove(void *dest, const void *source, size_t bytes) ESP_STRING_IN_RAM;
-int memcmp(const void *left, const void *right, size_t bytes) ESP_STRING_IN_RAM;
+void *memcpy(void *dest, const void *source, embed_size bytes) ESP_STRING_IN_RAM;
+void *memmove(void *dest, const void *source, embed_size bytes) ESP_STRING_IN_RAM;
+int memcmp(const void *left, const void *right, embed_size bytes) ESP_STRING_IN_RAM;
 char *strcpy(char *dest, const char *source) ESP_STRING_IN_RAM;
-char *strncpy(char *dest, const char *source, size_t limit) ESP_STRING_IN_RAM;
+char *strncpy(char *dest, const char *source, embed_size limit) ESP_STRING_IN_RAM;
 int strcmp(const char *left, const char *right) ESP_STRING_IN_RAM;
-int strncmp(const char *left, const char *right, size_t limit) ESP_STRING_IN_RAM;
+int strncmp(const char *left, const char *right, embed_size limit) ESP_STRING_IN_RAM;
 
 /** @brief The memcpy of MMgr, under a name of this unit. */
-void *protocore_esp_octets_copy(void *dest, const void *source, size_t bytes) __attribute__((always_inline));
+void *protocore_esp_octets_copy(void *dest, const void *source, embed_size bytes) __attribute__((always_inline));
 
 // The shim defines memcpy. The macro gives that definition the name above.
 #define memcpy protocore_esp_octets_copy
@@ -55,17 +55,18 @@ void *protocore_esp_octets_copy(void *dest, const void *source, size_t bytes) __
 /** @brief A word that can be a part of any object. */
 typedef embed_u32 EMBED_ALIAS EspStringWord;
 
-void *memcpy(void *dest, const void *source, size_t bytes)
+void *memcpy(void *dest, const void *source, embed_size bytes)
 {
     // Explicit casts give the low bits of each address and of the count: a multiple of 4 has none
-    if ((((embed_address)dest | (embed_address)source | (embed_address)bytes) & (sizeof(EspStringWord) - 1u)) != 0u)
+    if ((((embed_address)dest | (embed_address)source | (embed_address)bytes) & (EMBED_SIZEOF(EspStringWord) - 1u)) !=
+        0u)
     {
         return protocore_esp_octets_copy(dest, source, bytes);
     }
     // The volatile word keeps one write of 32 bits for each, and the compiler makes no call to memcpy from the loop
     volatile EspStringWord *const words = (volatile EspStringWord *)dest;
     const EspStringWord *const from = (const EspStringWord *)source;
-    const embed_word count = bytes / sizeof(EspStringWord);
+    const embed_word count = bytes / EMBED_SIZEOF(EspStringWord);
     for (embed_word at = 0u; at < count; at++)
     {
         words[at] = from[at];

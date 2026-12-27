@@ -54,7 +54,7 @@ EMBED_ENUM_BYTE(protocore_tcp_op, PROTOCORE_OP_SEND, PROTOCORE_OP_OUTPUT, PROTOC
                 PROTOCORE_OP_RECVED,      // In stack context: open the receive window again (ack-on-consume).
                 PROTOCORE_OP_SET_TTL,     // In stack context: put the TTL on a control block. `len` has the value.
 );
-EMBED_STATIC_ASSERT(sizeof(protocore_tcp_op) == 1, "protocore_tcp_op must stay one byte (EMBED_ENUM_BYTE)");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(protocore_tcp_op) == 1, "protocore_tcp_op must stay one byte (EMBED_ENUM_BYTE)");
 
 /**
  * @brief The lower-level interface: what this endpoint can ask the module below it to do.

@@ -24,7 +24,7 @@ static Cap g_cap[CAP_IFACES];
 
 static void cap_reset(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cap), .val = (embed_u8)(0), .bytes = (sizeof(g_cap)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cap), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_cap)));
     for (embed_word i = 0; i < CAP_IFACES; i++)
     {
         g_cap[i].accept = EMBED_TRUE;

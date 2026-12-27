@@ -75,7 +75,7 @@ static void storage_handler(embed_u8 slot_id, HttpReq *req)
     (void)req;
     char json[96];
     HotswapV.json_args.out = json;
-    HotswapV.json_args.cap = sizeof(json);
+    HotswapV.json_args.cap = EMBED_SIZEOF(json);
     Hotswap.json(protocore_hotswap_span());
     if (HotswapV.n == 0)
     {
@@ -101,7 +101,7 @@ static void write_handler(embed_u8 slot_id, HttpReq *req)
     if (f)
     {
         char line[64];
-        int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("write ") - 1u), "write "}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)++g_writes))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (embed_word)(sizeof(line)), .spec = spec, .vals = values, .nvals = 1u); }());
+        int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("write ") - 1u), "write "}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)++g_writes))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (embed_word)(EMBED_SIZEOF(line)), .spec = spec, .vals = values, .nvals = 1u); }());
         ok = (n > 0) && (f.write((const embed_u8 *)line, (embed_word)n) == (embed_word)n);
         f.close();
     }

@@ -54,14 +54,14 @@ void handle_root(embed_u8 slot_id, HttpReq *)
         char addr[PROTOCORE_IP_STR_MAX];
         IpV.args.ip = &v6;
         IpV.args.buf = addr;
-        IpV.args.cap = sizeof(addr);
+        IpV.args.cap = EMBED_SIZEOF(addr);
         Ip.format(ip_work);
         Ip.classify(ip_work);
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("Served over IPv6. My global address is [") - 1u), "Served over IPv6. My global address is ["}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("] (") - 1u), "] ("}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(").") - 1u), ")."}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(addr)), MMGR_VSTR((const char *)(scope_name(IpV.scope)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("Served over IPv6. My global address is [") - 1u), "Served over IPv6. My global address is ["}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("] (") - 1u), "] ("}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(").") - 1u), ")."}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(addr)), MMGR_VSTR((const char *)(scope_name(IpV.scope)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(EMBED_SIZEOF(buf)), .spec = spec, .vals = values, .nvals = 2u); }());
     }
     else
     {
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("Served over IPv4 (no global IPv6 address yet).") - 1u), "Served over IPv4 (no global IPv6 address yet)."}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = nullptr, .nvals = 0u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("Served over IPv4 (no global IPv6 address yet).") - 1u), "Served over IPv4 (no global IPv6 address yet)."}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(EMBED_SIZEOF(buf)), .spec = spec, .vals = nullptr, .nvals = 0u); }());
     }
     send_text(slot_id, 200, "text/plain", buf);
 }
@@ -101,7 +101,7 @@ void setup()
         char addr[PROTOCORE_IP_STR_MAX];
         IpV.args.ip = &v6;
         IpV.args.buf = addr;
-        IpV.args.cap = sizeof(addr);
+        IpV.args.cap = EMBED_SIZEOF(addr);
         Ip.format(ip_work);
         Serial.printf("\nIPv6: %s\n", addr);
         Serial.printf("Try: curl -g 'http://[%s]/'\n", addr);

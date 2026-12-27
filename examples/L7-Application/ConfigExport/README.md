@@ -28,7 +28,7 @@ ConfigIoV.export_args.ns = "app";
 ConfigIoV.export_args.fields = SCHEMA;
 ConfigIoV.export_args.n = SCHEMA_N;
 ConfigIoV.export_args.out = buf;
-ConfigIoV.export_args.cap = sizeof(buf);
+ConfigIoV.export_args.cap = EMBED_SIZEOF(buf);
 ConfigIo.export_lines(config_io_work);
 
 ConfigIoV.import_args.ns = "app";
@@ -99,7 +99,7 @@ static const protocore_cfg_field SCHEMA[] = {
     {"http_port", protocore_cfg_type::PROTOCORE_CFG_U32},
     {"location", protocore_cfg_type::PROTOCORE_CFG_STR},
 };
-static const embed_word SCHEMA_N = sizeof(SCHEMA) / sizeof(SCHEMA[0]);
+static const embed_word SCHEMA_N = EMBED_SIZEOF(SCHEMA) / EMBED_SIZEOF(SCHEMA[0]);
 
 void setup()
 {
@@ -133,7 +133,7 @@ void setup()
         ConfigIoV.export_args.fields = SCHEMA;
         ConfigIoV.export_args.n = SCHEMA_N;
         ConfigIoV.export_args.out = buf;
-        ConfigIoV.export_args.cap = sizeof(buf);
+        ConfigIoV.export_args.cap = EMBED_SIZEOF(buf);
         ConfigIo.export_lines(config_io_work);
         send_text(id, 200, "text/plain", buf);
     });
@@ -146,7 +146,7 @@ void setup()
         ConfigIo.import_lines(config_io_work);
         int n = ConfigIoV.n;
         char msg[48];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("imported ") - 1u), "imported "}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" field(s)\n") - 1u), " field(s)\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((embed_i64)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("imported ") - 1u), "imported "}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" field(s)\n") - 1u), " field(s)\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((embed_i64)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(EMBED_SIZEOF(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "text/plain", msg);
     });
     begin_http(80, EMBED_NULL);

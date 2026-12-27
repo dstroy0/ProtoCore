@@ -57,7 +57,7 @@ void test_published_crc_over_worked_frames(void)
         {2047u, EMBED_TRUE, 0xFFFFu},
     };
 
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         DshotV.encode_args.value11 = CASES[i].value;
         DshotV.encode_args.telemetry = CASES[i].tlm;
@@ -144,7 +144,7 @@ void test_encode_decode_round_trip_over_the_whole_value_domain(void)
 void test_every_single_bit_error_is_rejected(void)
 {
     static const embed_u16 VALUE[] = {0u, 48u, 1000u, 1500u, 2047u};
-    for (embed_word i = 0; i < sizeof(VALUE) / sizeof(VALUE[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(VALUE) / EMBED_SIZEOF(VALUE[0]); i++)
     {
         DshotV.encode_args.value11 = VALUE[i];
         DshotV.encode_args.telemetry = EMBED_FALSE;
@@ -217,7 +217,7 @@ void test_values_wider_than_eleven_bits_are_masked(void)
         {1u, 0xF801u, EMBED_FALSE},   // bits 11..15 set
         {2047u, 0xFFFFu, EMBED_TRUE}, // every bit above the field set
     };
-    for (embed_word i = 0; i < sizeof(PAIR) / sizeof(PAIR[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(PAIR) / EMBED_SIZEOF(PAIR[0]); i++)
     {
         DshotV.encode_args.value11 = PAIR[i].inside;
         DshotV.encode_args.telemetry = PAIR[i].tlm;
@@ -241,7 +241,7 @@ void test_published_command_and_throttle_domains(void)
         DSHOT_CMD_SPIN_DIRECTION_1, DSHOT_CMD_SPIN_DIRECTION_2, DSHOT_CMD_3D_MODE_OFF, DSHOT_CMD_3D_MODE_ON,
         DSHOT_CMD_SETTINGS_REQUEST, DSHOT_CMD_SAVE_SETTINGS,
     };
-    for (embed_word i = 0; i < sizeof(CMD) / sizeof(CMD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CMD) / EMBED_SIZEOF(CMD[0]); i++)
     {
         TEST_ASSERT_TRUE(CMD[i] < DSHOT_THROTTLE_MIN);
         embed_u16 got = 0xFFFFu;
@@ -284,7 +284,7 @@ void test_bit_timing_is_three_quarters_and_three_eighths_of_the_period(void)
         embed_u32 period;
     } static const RATE[] = {{150u, 6667u}, {300u, 3333u}, {600u, 1667u}, {1200u, 833u}};
 
-    for (embed_word i = 0; i < sizeof(RATE) / sizeof(RATE[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(RATE) / EMBED_SIZEOF(RATE[0]); i++)
     {
         DshotV.bit_ns_args.rate_kbit = RATE[i].rate;
         DshotV.bit_ns_args.bit = EMBED_TRUE;
@@ -347,7 +347,7 @@ void test_analog_pulse_width_endpoints_and_midpoint(void)
         {PROTOCORE_ESC_ONESHOT42, 42000u, 84000u},
         {PROTOCORE_ESC_MULTISHOT, 5000u, 25000u},
     };
-    for (embed_word i = 0; i < sizeof(MODE) / sizeof(MODE[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(MODE) / EMBED_SIZEOF(MODE[0]); i++)
     {
         DshotV.esc_pwm_ns_args.throttle_1000 = 0u;
         DshotV.esc_pwm_ns_args.mode = MODE[i].mode;
@@ -378,7 +378,7 @@ void test_analog_pulse_width_is_monotone_and_bounded(void)
 {
     static const protocore_esc_pwm MODE[] = {PROTOCORE_ESC_PWM, PROTOCORE_ESC_ONESHOT125, PROTOCORE_ESC_ONESHOT42,
                                              PROTOCORE_ESC_MULTISHOT};
-    for (embed_word m = 0; m < sizeof(MODE) / sizeof(MODE[0]); m++)
+    for (embed_word m = 0; m < EMBED_SIZEOF(MODE) / EMBED_SIZEOF(MODE[0]); m++)
     {
         DshotV.esc_pwm_ns_args.throttle_1000 = 0u;
         DshotV.esc_pwm_ns_args.mode = MODE[m];

@@ -38,7 +38,7 @@ static protocore_gpio_pin gpio_pins[] = {
     {4, "Relay", PROTOCORE_GPIO_DIR_OUT, 0},
     {34, "ADC sense", PROTOCORE_GPIO_DIR_IN, 0},
 };
-static const embed_u8 gpio_count = sizeof(gpio_pins) / sizeof(gpio_pins[0]);
+static const embed_u8 gpio_count = EMBED_SIZEOF(gpio_pins) / EMBED_SIZEOF(gpio_pins[0]);
 
 // A tiny zero-dependency diag page: fetch /gpio, render rows, toggle outputs.
 static const char DIAG_PAGE[] = R"HTML(<!doctype html><meta name=viewport content="width=device-width">

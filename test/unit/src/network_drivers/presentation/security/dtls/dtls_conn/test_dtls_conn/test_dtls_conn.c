@@ -40,7 +40,7 @@ static void assert_ctx_match(embed_u8 *a, embed_u8 *b)
                                            .aad = EMBED_NULL,
                                            .aad_len = 0,
                                            .in = zpt,
-                                           .len = sizeof zpt,
+                                           .len = EMBED_SIZEOF(zpt),
                                            .out = c1},
                              t1);
     g_aead_ok = aes_gcm.seal(b,
@@ -49,11 +49,11 @@ static void assert_ctx_match(embed_u8 *a, embed_u8 *b)
                                            .aad = EMBED_NULL,
                                            .aad_len = 0,
                                            .in = zpt,
-                                           .len = sizeof zpt,
+                                           .len = EMBED_SIZEOF(zpt),
                                            .out = c2},
                              t2);
-    TEST_ASSERT_EQUAL_MEMORY(c1, c2, sizeof c1);
-    TEST_ASSERT_EQUAL_MEMORY(t1, t2, sizeof t1);
+    TEST_ASSERT_EQUAL_MEMORY(c1, c2, EMBED_SIZEOF(c1));
+    TEST_ASSERT_EQUAL_MEMORY(t1, t2, EMBED_SIZEOF(t1));
 }
 
 static embed_u32 g_ms = 0;
@@ -424,7 +424,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
         embed_u8 inner[512];
         DtlsCiphertext info;
         embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &srv_read, exp_seq, flight + off, crl, inner,
-                                                         sizeof(inner), &info, client_cid, client_cid_len);
+                                                         EMBED_SIZEOF(inner), &info, client_cid, client_cid_len);
         TEST_ASSERT_TRUE(dtls_record_ok);
         exp_seq = info.seq + 1;
         off += crl;
@@ -442,7 +442,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
                        .size = (embed_word)IDEMIP_SHA256_LEN);
             embed_u8 content[160];
             Tls13MsgV.cert_verify_content_args.out = content;
-            Tls13MsgV.cert_verify_content_args.cap = sizeof(content);
+            Tls13MsgV.cert_verify_content_args.cap = EMBED_SIZEOF(content);
             Tls13MsgV.cert_verify_content_args.transcript_hash = h_ch_cert;
             Tls13MsgV.cert_verify_content_args.hash_len = 32;
             Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;
@@ -482,7 +482,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
             if (expect_rpk)
             {
                 TEST_ASSERT_EQUAL_UINT32(44, entry_len);
-                TEST_ASSERT_EQUAL_MEMORY(SPKI_PREFIX, cert_data, sizeof(SPKI_PREFIX));
+                TEST_ASSERT_EQUAL_MEMORY(SPKI_PREFIX, cert_data, EMBED_SIZEOF(SPKI_PREFIX));
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cert_pub), .src = (cert_data + 12), .bytes = (32));
             }
             else
@@ -509,7 +509,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
     Tls13Ks.finished_mac(EMBED_NULL);
     embed_u8 cfin[64];
     Tls13MsgV.build_finished_args.out = cfin;
-    Tls13MsgV.build_finished_args.cap = sizeof(cfin);
+    Tls13MsgV.build_finished_args.cap = EMBED_SIZEOF(cfin);
     Tls13MsgV.build_finished_args.verify_data = cfin_verify;
     Tls13MsgV.build_finished_args.verify_len = 32;
     Tls13Msg.build_finished(tls13_msg_work);
@@ -521,11 +521,11 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
     embed_u8 cfin_frag[80];
     embed_word dtls_handshake_n =
         DtlsHandshake.frag_build(dtls_handshake_work, cfin[0], cfin_msg_seq, (embed_u32)(cfin_len - 4), 0, cfin + 4,
-                                 (embed_u32)(cfin_len - 4), cfin_frag, sizeof(cfin_frag));
+                                 (embed_u32)(cfin_len - 4), cfin_frag, EMBED_SIZEOF(cfin_frag));
     embed_word cff = dtls_handshake_n;
     embed_u8 cfin_rec[128];
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &cli_write, 0, PROTOCORE_DTLS_CT_HANDSHAKE, cfin_frag, cff,
-                                       cfin_rec, sizeof(cfin_rec), scid_len ? scid : EMBED_NULL, scid_len);
+                                       cfin_rec, EMBED_SIZEOF(cfin_rec), scid_len ? scid : EMBED_NULL, scid_len);
     embed_word cfr = dtls_record_n;
 
     embed_u8 out2[64];
@@ -533,7 +533,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
     DtlsServerV.process_args.dgram = cfin_rec;
     DtlsServerV.process_args.len = cfr;
     DtlsServerV.process_args.out = out2;
-    DtlsServerV.process_args.out_cap = sizeof(out2);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out2);
     DtlsServer.process(dtls_server_work);
     int r2 = DtlsServerV.n;
     TEST_ASSERT_TRUE(r2 > 0);
@@ -551,7 +551,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
     embed_u8 ack_pt[64];
     DtlsCiphertext ackinfo;
     embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &cli_app_read, 0, out2, (embed_word)r2, ack_pt,
-                                                     sizeof(ack_pt), &ackinfo, client_cid, client_cid_len);
+                                                     EMBED_SIZEOF(ack_pt), &ackinfo, client_cid, client_cid_len);
     TEST_ASSERT_TRUE(dtls_record_ok);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ACK, ackinfo.content_type);
 
@@ -571,14 +571,14 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
 
     embed_u8 cfin_rec2[128];
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &cli_write, 1, PROTOCORE_DTLS_CT_HANDSHAKE, cfin_frag, cff,
-                                       cfin_rec2, sizeof(cfin_rec2), scid_len ? scid : EMBED_NULL, scid_len);
+                                       cfin_rec2, EMBED_SIZEOF(cfin_rec2), scid_len ? scid : EMBED_NULL, scid_len);
     embed_word cfr2 = dtls_record_n;
     embed_u8 out3[64];
     DtlsServerV.process_args.c = conn;
     DtlsServerV.process_args.dgram = cfin_rec2;
     DtlsServerV.process_args.len = cfr2;
     DtlsServerV.process_args.out = out3;
-    DtlsServerV.process_args.out_cap = sizeof(out3);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out3);
     DtlsServer.process(dtls_server_work);
     int r3 = DtlsServerV.n;
     TEST_ASSERT_TRUE(r3 > 0);
@@ -588,14 +588,14 @@ static void complete_handshake_from_flight(DtlsConn *conn, embed_u8 *tr, embed_u
     embed_u8 ack_pt3[64];
     DtlsCiphertext ackinfo3;
     dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &cli_app_read, 1, out3, (embed_word)r3, ack_pt3,
-                                          sizeof(ack_pt3), &ackinfo3, client_cid, client_cid_len);
+                                          EMBED_SIZEOF(ack_pt3), &ackinfo3, client_cid, client_cid_len);
     TEST_ASSERT_TRUE(dtls_record_ok);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ACK, ackinfo3.content_type);
 }
 
 static void server_cfg(DtlsServerConfig *cfg, const embed_u8 server_ed_pub[32])
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cfg), .val = (embed_u8)(0), .bytes = (sizeof(*cfg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cfg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*cfg)));
     cfg->cert_der = server_ed_pub;
     cfg->cert_len = 32;
     cfg->ed25519_seed = SERVER_ED_SEED;
@@ -628,12 +628,13 @@ void test_full_handshake(void)
     sha256.take(tr, ch, ch_len);
 
     embed_u8 ch_frag[300];
-    embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0,
-                                                           ch + 4, (embed_u32)(ch_len - 4), ch_frag, sizeof(ch_frag));
+    embed_word dtls_handshake_n =
+        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
+                                 (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
     embed_word ch_fl = dtls_handshake_n;
     embed_u8 ch_rec[320];
     embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                          ch_fl, ch_rec, sizeof(ch_rec));
+                                                          ch_fl, ch_rec, EMBED_SIZEOF(ch_rec));
     embed_word ch_rl = dtls_record_n;
 
     embed_u8 flight[2048];
@@ -641,7 +642,7 @@ void test_full_handshake(void)
     DtlsServerV.process_args.dgram = ch_rec;
     DtlsServerV.process_args.len = ch_rl;
     DtlsServerV.process_args.out = flight;
-    DtlsServerV.process_args.out_cap = sizeof(flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(flight);
     DtlsServer.process(dtls_server_work);
     int fl = DtlsServerV.n;
     TEST_ASSERT_TRUE(fl > 0);
@@ -674,12 +675,13 @@ void test_full_handshake_rpk(void)
     sha256.take(tr, ch, ch_len);
 
     embed_u8 ch_frag[300];
-    embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0,
-                                                           ch + 4, (embed_u32)(ch_len - 4), ch_frag, sizeof(ch_frag));
+    embed_word dtls_handshake_n =
+        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
+                                 (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
     embed_word ch_fl = dtls_handshake_n;
     embed_u8 ch_rec[320];
     embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                          ch_fl, ch_rec, sizeof(ch_rec));
+                                                          ch_fl, ch_rec, EMBED_SIZEOF(ch_rec));
     embed_word ch_rl = dtls_record_n;
 
     embed_u8 flight[2048];
@@ -687,7 +689,7 @@ void test_full_handshake_rpk(void)
     DtlsServerV.process_args.dgram = ch_rec;
     DtlsServerV.process_args.len = ch_rl;
     DtlsServerV.process_args.out = flight;
-    DtlsServerV.process_args.out_cap = sizeof(flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(flight);
     DtlsServer.process(dtls_server_work);
     int fl = DtlsServerV.n;
     TEST_ASSERT_TRUE(fl > 0);
@@ -712,20 +714,21 @@ void test_cid_handshake(void)
 
     const embed_u8 client_cid[3] = {0xC1, 0xC2, 0xC3};
     embed_u8 ch[256];
-    embed_word ch_len = build_client_hello_ex(ch, client_pub, EMBED_TRUE, EMBED_NULL, 0, client_cid, sizeof(client_cid),
-                                              EMBED_FALSE, TLS_GROUP_X25519, TLS_SIG_ED25519);
+    embed_word ch_len = build_client_hello_ex(ch, client_pub, EMBED_TRUE, EMBED_NULL, 0, client_cid,
+                                              EMBED_SIZEOF(client_cid), EMBED_FALSE, TLS_GROUP_X25519, TLS_SIG_ED25519);
     embed_u8 *tr;
     tr = tw_tr;
     sha256.begin(tr);
     sha256.take(tr, ch, ch_len);
 
     embed_u8 ch_frag[300];
-    embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0,
-                                                           ch + 4, (embed_u32)(ch_len - 4), ch_frag, sizeof(ch_frag));
+    embed_word dtls_handshake_n =
+        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
+                                 (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
     embed_word ch_fl = dtls_handshake_n;
     embed_u8 ch_rec[320];
     embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                          ch_fl, ch_rec, sizeof(ch_rec));
+                                                          ch_fl, ch_rec, EMBED_SIZEOF(ch_rec));
     embed_word ch_rl = dtls_record_n;
 
     embed_u8 flight[2048];
@@ -733,7 +736,7 @@ void test_cid_handshake(void)
     DtlsServerV.process_args.dgram = ch_rec;
     DtlsServerV.process_args.len = ch_rl;
     DtlsServerV.process_args.out = flight;
-    DtlsServerV.process_args.out_cap = sizeof(flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(flight);
     DtlsServer.process(dtls_server_work);
     int fl = DtlsServerV.n;
     TEST_ASSERT_TRUE(fl > 0);
@@ -744,10 +747,10 @@ void test_cid_handshake(void)
     TEST_ASSERT_TRUE(shrl > 0);
     const embed_u8 *ep2 = flight + shrl;
     TEST_ASSERT_TRUE((ep2[0] & 0x10) != 0);
-    TEST_ASSERT_EQUAL_MEMORY(client_cid, ep2 + 1, sizeof(client_cid));
+    TEST_ASSERT_EQUAL_MEMORY(client_cid, ep2 + 1, EMBED_SIZEOF(client_cid));
 
-    complete_handshake_from_flight(&g_dtls, tr, 1, flight, (embed_word)fl, client_cid, sizeof(client_cid), EMBED_FALSE,
-                                   0);
+    complete_handshake_from_flight(&g_dtls, tr, 1, flight, (embed_word)fl, client_cid, EMBED_SIZEOF(client_cid),
+                                   EMBED_FALSE, 0);
 }
 
 void test_hrr_group_renegotiation(void)
@@ -762,7 +765,7 @@ void test_hrr_group_renegotiation(void)
     DtlsServerV.init_args.c = &g_dtls;
     DtlsServerV.init_args.cfg = &cfg;
     DtlsServerV.init_args.peer_addr = TEST_PEER_ADDR;
-    DtlsServerV.init_args.peer_addr_len = sizeof(TEST_PEER_ADDR);
+    DtlsServerV.init_args.peer_addr_len = EMBED_SIZEOF(TEST_PEER_ADDR);
     DtlsServer.init(dtls_server_work);
 
     embed_u8 ch1[256];
@@ -770,11 +773,11 @@ void test_hrr_group_renegotiation(void)
                                                TLS_GROUP_X25519, TLS_SIG_ED25519);
     embed_u8 f1[300];
     embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch1[0], 0, (embed_u32)(ch1_len - 4), 0,
-                                                           ch1 + 4, (embed_u32)(ch1_len - 4), f1, sizeof(f1));
+                                                           ch1 + 4, (embed_u32)(ch1_len - 4), f1, EMBED_SIZEOF(f1));
     embed_word f1l = dtls_handshake_n;
     embed_u8 r1[320];
     embed_word dtls_record_n =
-        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, f1, f1l, r1, sizeof(r1));
+        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, f1, f1l, r1, EMBED_SIZEOF(r1));
     embed_word r1l = dtls_record_n;
 
     embed_u8 hrr_flight[512];
@@ -782,7 +785,7 @@ void test_hrr_group_renegotiation(void)
     DtlsServerV.process_args.dgram = r1;
     DtlsServerV.process_args.len = r1l;
     DtlsServerV.process_args.out = hrr_flight;
-    DtlsServerV.process_args.out_cap = sizeof(hrr_flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(hrr_flight);
     DtlsServer.process(dtls_server_work);
     int hf = DtlsServerV.n;
     TEST_ASSERT_TRUE(hf > 0);
@@ -817,7 +820,7 @@ void test_hrr_group_renegotiation(void)
     sha256.begin(tr);
     embed_u8 mh[36];
     Tls13MsgV.build_message_hash_args.out = mh;
-    Tls13MsgV.build_message_hash_args.cap = sizeof(mh);
+    Tls13MsgV.build_message_hash_args.cap = EMBED_SIZEOF(mh);
     Tls13MsgV.build_message_hash_args.ch1_hash = ch1_hash;
     Tls13Msg.build_message_hash(tls13_msg_work);
     embed_word mhl = Tls13MsgV.n;
@@ -832,11 +835,11 @@ void test_hrr_group_renegotiation(void)
 
     embed_u8 f2[380];
     dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch2[0], 1, (embed_u32)(ch2_len - 4), 0, ch2 + 4,
-                                                (embed_u32)(ch2_len - 4), f2, sizeof(f2));
+                                                (embed_u32)(ch2_len - 4), f2, EMBED_SIZEOF(f2));
     embed_word f2l = dtls_handshake_n;
     embed_u8 r2[420];
     dtls_record_n =
-        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 1, f2, f2l, r2, sizeof(r2));
+        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 1, f2, f2l, r2, EMBED_SIZEOF(r2));
     embed_word r2l = dtls_record_n;
 
     embed_u8 flight[2048];
@@ -844,7 +847,7 @@ void test_hrr_group_renegotiation(void)
     DtlsServerV.process_args.dgram = r2;
     DtlsServerV.process_args.len = r2l;
     DtlsServerV.process_args.out = flight;
-    DtlsServerV.process_args.out_cap = sizeof(flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(flight);
     DtlsServer.process(dtls_server_work);
     int fl = DtlsServerV.n;
     TEST_ASSERT_TRUE(fl > 0);
@@ -864,7 +867,7 @@ void test_hrr_retry_without_cookie_rejected(void)
     DtlsServerV.init_args.c = &g_dtls;
     DtlsServerV.init_args.cfg = &cfg;
     DtlsServerV.init_args.peer_addr = TEST_PEER_ADDR;
-    DtlsServerV.init_args.peer_addr_len = sizeof(TEST_PEER_ADDR);
+    DtlsServerV.init_args.peer_addr_len = EMBED_SIZEOF(TEST_PEER_ADDR);
     DtlsServer.init(dtls_server_work);
 
     embed_u8 ch1[256];
@@ -872,18 +875,18 @@ void test_hrr_retry_without_cookie_rejected(void)
                                                TLS_GROUP_X25519, TLS_SIG_ED25519);
     embed_u8 f1[300];
     embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch1[0], 0, (embed_u32)(ch1_len - 4), 0,
-                                                           ch1 + 4, (embed_u32)(ch1_len - 4), f1, sizeof(f1));
+                                                           ch1 + 4, (embed_u32)(ch1_len - 4), f1, EMBED_SIZEOF(f1));
     embed_word f1l = dtls_handshake_n;
     embed_u8 r1[320];
     embed_word dtls_record_n =
-        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, f1, f1l, r1, sizeof(r1));
+        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, f1, f1l, r1, EMBED_SIZEOF(r1));
     embed_word r1l = dtls_record_n;
     embed_u8 hrr_flight[512];
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = r1;
     DtlsServerV.process_args.len = r1l;
     DtlsServerV.process_args.out = hrr_flight;
-    DtlsServerV.process_args.out_cap = sizeof(hrr_flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(hrr_flight);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.n > 0);
 
@@ -892,18 +895,18 @@ void test_hrr_retry_without_cookie_rejected(void)
                                                TLS_GROUP_X25519, TLS_SIG_ED25519);
     embed_u8 f2[380];
     dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch2[0], 1, (embed_u32)(ch2_len - 4), 0, ch2 + 4,
-                                                (embed_u32)(ch2_len - 4), f2, sizeof(f2));
+                                                (embed_u32)(ch2_len - 4), f2, EMBED_SIZEOF(f2));
     embed_word f2l = dtls_handshake_n;
     embed_u8 r2[420];
     dtls_record_n =
-        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 1, f2, f2l, r2, sizeof(r2));
+        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 1, f2, f2l, r2, EMBED_SIZEOF(r2));
     embed_word r2l = dtls_record_n;
     embed_u8 out[2048];
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = r2;
     DtlsServerV.process_args.len = r2l;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -938,16 +941,16 @@ void test_reject_no_tls13(void)
     }
     embed_u8 frag[300], rec[320], out[1024];
     embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0,
-                                                           ch + 4, (embed_u32)(ch_len - 4), frag, sizeof(frag));
+                                                           ch + 4, (embed_u32)(ch_len - 4), frag, EMBED_SIZEOF(frag));
     embed_word fl = dtls_handshake_n;
-    embed_word dtls_record_n =
-        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, frag, fl, rec, sizeof(rec));
+    embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, frag, fl,
+                                                          rec, EMBED_SIZEOF(rec));
     embed_word rl = dtls_record_n;
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -972,12 +975,13 @@ static int drive_server_flight(DtlsConn *conn, DtlsServerConfig *cfg, embed_u8 *
     sha256.begin(*tr);
     sha256.take(*tr, ch, ch_len);
     embed_u8 ch_frag[300];
-    embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0,
-                                                           ch + 4, (embed_u32)(ch_len - 4), ch_frag, sizeof(ch_frag));
+    embed_word dtls_handshake_n =
+        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
+                                 (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
     embed_word ch_fl = dtls_handshake_n;
     embed_u8 ch_rec[320];
     embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                          ch_fl, ch_rec, sizeof(ch_rec));
+                                                          ch_fl, ch_rec, EMBED_SIZEOF(ch_rec));
     embed_word ch_rl = dtls_record_n;
     DtlsServerV.process_args.c = conn;
     DtlsServerV.process_args.dgram = ch_rec;
@@ -996,7 +1000,7 @@ void test_pto_retransmit_and_recovery(void)
     server_cfg(&cfg, server_ed_pub);
     embed_u8 *tr;
     embed_u8 flight[2048];
-    int fl = drive_server_flight(&g_dtls, &cfg, &tr, flight, sizeof(flight));
+    int fl = drive_server_flight(&g_dtls, &cfg, &tr, flight, EMBED_SIZEOF(flight));
     TEST_ASSERT_TRUE(fl > 0);
 
     DtlsServerV.timeout_ms_args.c = &g_dtls;
@@ -1006,14 +1010,14 @@ void test_pto_retransmit_and_recovery(void)
     embed_u8 rflight[2048];
     DtlsServerV.on_timeout_args.c = &g_dtls;
     DtlsServerV.on_timeout_args.out = rflight;
-    DtlsServerV.on_timeout_args.out_cap = sizeof(rflight);
+    DtlsServerV.on_timeout_args.out_cap = EMBED_SIZEOF(rflight);
     DtlsServer.on_timeout(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
 
     advance_ms(PROTOCORE_DTLS_PTO_INITIAL_MS);
     DtlsServerV.on_timeout_args.c = &g_dtls;
     DtlsServerV.on_timeout_args.out = rflight;
-    DtlsServerV.on_timeout_args.out_cap = sizeof(rflight);
+    DtlsServerV.on_timeout_args.out_cap = EMBED_SIZEOF(rflight);
     DtlsServer.on_timeout(dtls_server_work);
     int rfl = DtlsServerV.n;
     TEST_ASSERT_TRUE(rfl > 0);
@@ -1052,7 +1056,7 @@ void test_pto_backoff_and_giveup(void)
     server_cfg(&cfg, server_ed_pub);
     embed_u8 *tr;
     embed_u8 flight[2048], rflight[2048];
-    TEST_ASSERT_TRUE(drive_server_flight(&g_dtls, &cfg, &tr, flight, sizeof(flight)) > 0);
+    TEST_ASSERT_TRUE(drive_server_flight(&g_dtls, &cfg, &tr, flight, EMBED_SIZEOF(flight)) > 0);
 
     static const int PTO_MS[PROTOCORE_DTLS_MAX_RETRANSMITS] = {2000, 4000, 8000, 16000, 32000, 60000, 60000, 60000};
     DtlsServerV.timeout_ms_args.c = &g_dtls;
@@ -1063,7 +1067,7 @@ void test_pto_backoff_and_giveup(void)
         advance_ms(PROTOCORE_DTLS_PTO_MAX_MS + 1000);
         DtlsServerV.on_timeout_args.c = &g_dtls;
         DtlsServerV.on_timeout_args.out = rflight;
-        DtlsServerV.on_timeout_args.out_cap = sizeof(rflight);
+        DtlsServerV.on_timeout_args.out_cap = EMBED_SIZEOF(rflight);
         DtlsServer.on_timeout(dtls_server_work);
         TEST_ASSERT_TRUE(DtlsServerV.n > 0);
         DtlsServerV.timeout_ms_args.c = &g_dtls;
@@ -1073,7 +1077,7 @@ void test_pto_backoff_and_giveup(void)
     advance_ms(PROTOCORE_DTLS_PTO_MAX_MS + 1000);
     DtlsServerV.on_timeout_args.c = &g_dtls;
     DtlsServerV.on_timeout_args.out = rflight;
-    DtlsServerV.on_timeout_args.out_cap = sizeof(rflight);
+    DtlsServerV.on_timeout_args.out_cap = EMBED_SIZEOF(rflight);
     DtlsServer.on_timeout(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.timeout_ms_args.c = &g_dtls;
@@ -1083,7 +1087,7 @@ void test_pto_backoff_and_giveup(void)
     DtlsServerV.process_args.dgram = rflight;
     DtlsServerV.process_args.len = 1;
     DtlsServerV.process_args.out = rflight;
-    DtlsServerV.process_args.out_cap = sizeof(rflight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(rflight);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
 }
@@ -1098,7 +1102,7 @@ void test_pto_ack_cancels_retransmit(void)
     server_cfg(&cfg, server_ed_pub);
     embed_u8 *tr;
     embed_u8 flight[2048];
-    int fl = drive_server_flight(&g_dtls, &cfg, &tr, flight, sizeof(flight));
+    int fl = drive_server_flight(&g_dtls, &cfg, &tr, flight, EMBED_SIZEOF(flight));
     TEST_ASSERT_TRUE(fl > 0);
     DtlsServerV.timeout_ms_args.c = &g_dtls;
     DtlsServer.timeout_ms(dtls_server_work);
@@ -1139,12 +1143,13 @@ void test_pto_ack_cancels_retransmit(void)
 
     DtlsRecordNumber rns[5] = {{0, 0}, {2, 0}, {2, 1}, {2, 2}, {2, 3}};
     embed_u8 ack_body[2 + 5 * 16];
-    embed_word dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, rns, 5, ack_body, sizeof(ack_body));
+    embed_word dtls_handshake_n =
+        DtlsHandshake.ack_build(dtls_handshake_work, rns, 5, ack_body, EMBED_SIZEOF(ack_body));
     embed_word bl = dtls_handshake_n;
     TEST_ASSERT_TRUE(bl > 0);
     embed_u8 ack_rec[160];
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &cli_write, 0, PROTOCORE_DTLS_CT_ACK, ack_body, bl, ack_rec,
-                                       sizeof(ack_rec), EMBED_NULL, 0);
+                                       EMBED_SIZEOF(ack_rec), EMBED_NULL, 0);
     embed_word ar = dtls_record_n;
     TEST_ASSERT_TRUE(ar > 0);
 
@@ -1153,7 +1158,7 @@ void test_pto_ack_cancels_retransmit(void)
     DtlsServerV.process_args.dgram = ack_rec;
     DtlsServerV.process_args.len = ar;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     DtlsServerV.timeout_ms_args.c = &g_dtls;
     DtlsServer.timeout_ms(dtls_server_work);
@@ -1166,7 +1171,7 @@ static embed_word plain_hs_record(embed_u8 *out, embed_word out_cap, const embed
     embed_u8 frag[512];
     embed_word dtls_handshake_n =
         DtlsHandshake.frag_build(dtls_handshake_work, tls_msg[0], msg_seq, (embed_u32)(tls_len - 4), 0, tls_msg + 4,
-                                 (embed_u32)(tls_len - 4), frag, sizeof(frag));
+                                 (embed_u32)(tls_len - 4), frag, EMBED_SIZEOF(frag));
     embed_word fl = dtls_handshake_n;
     if (!fl)
     {
@@ -1206,7 +1211,7 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
     sha256.take(tr, ch, ch_len);
 
     embed_u8 rec[320];
-    embed_word rl = plain_hs_record(rec, sizeof(rec), ch, ch_len, 0, 0);
+    embed_word rl = plain_hs_record(rec, EMBED_SIZEOF(rec), ch, ch_len, 0, 0);
     if (!rl)
     {
         return EMBED_FALSE;
@@ -1216,7 +1221,7 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = flight;
-    DtlsServerV.process_args.out_cap = sizeof(flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(flight);
     DtlsServer.process(dtls_server_work);
     int fl = DtlsServerV.n;
     if (fl <= 0)
@@ -1274,7 +1279,7 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
         embed_u8 inner[512];
         DtlsCiphertext info;
         embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &st->srv_hs_read, exp_seq, flight + off, crl,
-                                                         inner, sizeof(inner), &info, EMBED_NULL, 0);
+                                                         inner, EMBED_SIZEOF(inner), &info, EMBED_NULL, 0);
         if (!dtls_record_ok)
         {
             return EMBED_FALSE;
@@ -1308,7 +1313,7 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
     Tls13Ks.finished_mac(EMBED_NULL);
     embed_u8 cfin[64];
     Tls13MsgV.build_finished_args.out = cfin;
-    Tls13MsgV.build_finished_args.cap = sizeof(cfin);
+    Tls13MsgV.build_finished_args.cap = EMBED_SIZEOF(cfin);
     Tls13MsgV.build_finished_args.verify_data = verify;
     Tls13MsgV.build_finished_args.verify_len = 32;
     Tls13Msg.build_finished(tls13_msg_work);
@@ -1319,7 +1324,7 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
     }
     embed_word dtls_handshake_n =
         DtlsHandshake.frag_build(dtls_handshake_work, cfin[0], 1, (embed_u32)(cfin_len - 4), 0, cfin + 4,
-                                 (embed_u32)(cfin_len - 4), st->cfin_frag, sizeof(st->cfin_frag));
+                                 (embed_u32)(cfin_len - 4), st->cfin_frag, EMBED_SIZEOF(st->cfin_frag));
     st->cfin_frag_len = dtls_handshake_n;
     return st->cfin_frag_len > 0;
 }
@@ -1327,8 +1332,9 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
 static int feed_client_finished(DtlsConn *conn, ClientSession *st, embed_u64 seq, embed_u8 *out, embed_word out_cap)
 {
     embed_u8 rec[128];
-    embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &st->cli_hs_write, seq, PROTOCORE_DTLS_CT_HANDSHAKE,
-                                                  st->cfin_frag, st->cfin_frag_len, rec, sizeof(rec), EMBED_NULL, 0);
+    embed_word dtls_record_n =
+        DtlsRecord.protect(dtls_record_work, &st->cli_hs_write, seq, PROTOCORE_DTLS_CT_HANDSHAKE, st->cfin_frag,
+                           st->cfin_frag_len, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
     embed_word rl = dtls_record_n;
     if (!rl)
     {
@@ -1349,7 +1355,7 @@ static int feed_epoch2_msg(DtlsConn *conn, ClientSession *st, embed_u64 seq, emb
     embed_u8 frag[128];
     embed_word dtls_handshake_n =
         DtlsHandshake.frag_build(dtls_handshake_work, tls_msg[0], msg_seq, (embed_u32)(tls_len - 4), 0, tls_msg + 4,
-                                 (embed_u32)(tls_len - 4), frag, sizeof(frag));
+                                 (embed_u32)(tls_len - 4), frag, EMBED_SIZEOF(frag));
     embed_word fl = dtls_handshake_n;
     if (!fl)
     {
@@ -1357,7 +1363,7 @@ static int feed_epoch2_msg(DtlsConn *conn, ClientSession *st, embed_u64 seq, emb
     }
     embed_u8 rec[192];
     embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &st->cli_hs_write, seq, PROTOCORE_DTLS_CT_HANDSHAKE,
-                                                  frag, fl, rec, sizeof(rec), EMBED_NULL, 0);
+                                                  frag, fl, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
     embed_word rl = dtls_record_n;
     if (!rl)
     {
@@ -1377,7 +1383,7 @@ static int feed_epoch2_ack(DtlsConn *conn, ClientSession *st, embed_u64 seq, con
 {
     embed_u8 rec[192];
     embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &st->cli_hs_write, seq, PROTOCORE_DTLS_CT_ACK, body,
-                                                  blen, rec, sizeof(rec), EMBED_NULL, 0);
+                                                  blen, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
     embed_word rl = dtls_record_n;
     if (!rl)
     {
@@ -1408,9 +1414,9 @@ void test_ciphertext_truncated_header_stops_walk(void)
     const embed_u8 short_len[3] = {0x2C, 0x00, 0x01};
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = short_len;
-    DtlsServerV.process_args.len = sizeof(short_len);
+    DtlsServerV.process_args.len = EMBED_SIZEOF(short_len);
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -1425,9 +1431,9 @@ void test_ciphertext_truncated_header_stops_walk(void)
     const embed_u8 long_len[5] = {0x2C, 0x00, 0x01, 0x00, 0xFF};
     DtlsServerV.process_args.c = &g_dtls2;
     DtlsServerV.process_args.dgram = long_len;
-    DtlsServerV.process_args.len = sizeof(long_len);
+    DtlsServerV.process_args.len = EMBED_SIZEOF(long_len);
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls2;
@@ -1451,9 +1457,9 @@ void test_ciphertext_before_keys_is_discarded(void)
     const embed_u8 with_len[7] = {0x2C, 0x00, 0x01, 0x00, 0x02, 0xAA, 0xBB};
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = with_len;
-    DtlsServerV.process_args.len = sizeof(with_len);
+    DtlsServerV.process_args.len = EMBED_SIZEOF(with_len);
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -1468,9 +1474,9 @@ void test_ciphertext_before_keys_is_discarded(void)
     const embed_u8 no_len[4] = {0x20, 0x01, 0xAA, 0xBB};
     DtlsServerV.process_args.c = &g_dtls2;
     DtlsServerV.process_args.dgram = no_len;
-    DtlsServerV.process_args.len = sizeof(no_len);
+    DtlsServerV.process_args.len = EMBED_SIZEOF(no_len);
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls2;
@@ -1495,7 +1501,7 @@ void test_plaintext_non_handshake_record_ignored(void)
     const embed_u8 alert_body[2] = {0x01, 0x00};
     embed_u8 rec[32];
     embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_ALERT, 0, 0, alert_body,
-                                                          sizeof(alert_body), rec, sizeof(rec));
+                                                          EMBED_SIZEOF(alert_body), rec, EMBED_SIZEOF(rec));
     embed_word rl = dtls_record_n;
     TEST_ASSERT_TRUE(rl > 0);
     embed_u8 out[2048];
@@ -1503,7 +1509,7 @@ void test_plaintext_non_handshake_record_ignored(void)
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -1513,13 +1519,13 @@ void test_plaintext_non_handshake_record_ignored(void)
     embed_u8 ch[256];
     embed_word ch_len = build_client_hello(ch, client_pub);
     embed_u8 ch_rec[320];
-    embed_word ch_rl = plain_hs_record(ch_rec, sizeof(ch_rec), ch, ch_len, 0, 1);
+    embed_word ch_rl = plain_hs_record(ch_rec, EMBED_SIZEOF(ch_rec), ch, ch_len, 0, 1);
     TEST_ASSERT_TRUE(ch_rl > 0);
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = ch_rec;
     DtlsServerV.process_args.len = ch_rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.n > 0);
 }
@@ -1539,7 +1545,7 @@ void test_truncated_handshake_fragment_ignored(void)
     const embed_u8 stub[5] = {0x01, 0x00, 0x00, 0x20, 0x00};
     embed_u8 rec[32];
     embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, stub,
-                                                          sizeof(stub), rec, sizeof(rec));
+                                                          EMBED_SIZEOF(stub), rec, EMBED_SIZEOF(rec));
     embed_word rl = dtls_record_n;
     TEST_ASSERT_TRUE(rl > 0);
     embed_u8 out[64];
@@ -1547,7 +1553,7 @@ void test_truncated_handshake_fragment_ignored(void)
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -1572,27 +1578,27 @@ void test_fragment_for_other_msg_seq_ignored(void)
     embed_u8 ch[256];
     embed_word ch_len = build_client_hello(ch, client_pub);
     embed_u8 rec[320];
-    embed_word rl = plain_hs_record(rec, sizeof(rec), ch, ch_len, 7, 0);
+    embed_word rl = plain_hs_record(rec, EMBED_SIZEOF(rec), ch, ch_len, 7, 0);
     TEST_ASSERT_TRUE(rl > 0);
     embed_u8 out[2048];
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
     DtlsServer.alert(dtls_server_work);
     TEST_ASSERT_EQUAL_UINT8(0, DtlsServerV.value);
 
-    embed_word rl0 = plain_hs_record(rec, sizeof(rec), ch, ch_len, 0, 1);
+    embed_word rl0 = plain_hs_record(rec, EMBED_SIZEOF(rec), ch, ch_len, 0, 1);
     TEST_ASSERT_TRUE(rl0 > 0);
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl0;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.n > 0);
 }
@@ -1613,12 +1619,12 @@ void test_oversize_handshake_message_rejected(void)
     embed_u8 frag[32];
     embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, TLS_HS_CLIENT_HELLO, 0,
                                                            (embed_u32)(PROTOCORE_DTLS_CONN_REASM_CAP + 1), 0, body,
-                                                           sizeof(body), frag, sizeof(frag));
+                                                           EMBED_SIZEOF(body), frag, EMBED_SIZEOF(frag));
     embed_word fl = dtls_handshake_n;
     TEST_ASSERT_TRUE(fl > 0);
     embed_u8 rec[64];
-    embed_word dtls_record_n =
-        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, frag, fl, rec, sizeof(rec));
+    embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, frag, fl,
+                                                          rec, EMBED_SIZEOF(rec));
     embed_word rl = dtls_record_n;
     TEST_ASSERT_TRUE(rl > 0);
     embed_u8 out[64];
@@ -1626,7 +1632,7 @@ void test_oversize_handshake_message_rejected(void)
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -1653,14 +1659,14 @@ void test_unexpected_message_in_start_rejected(void)
     fin[3] = 32;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (fin + 4), .val = (embed_u8)(0xAA), .bytes = (32));
     embed_u8 rec[64];
-    embed_word rl = plain_hs_record(rec, sizeof(rec), fin, sizeof(fin), 0, 0);
+    embed_word rl = plain_hs_record(rec, EMBED_SIZEOF(rec), fin, EMBED_SIZEOF(fin), 0, 0);
     TEST_ASSERT_TRUE(rl > 0);
     embed_u8 out[64];
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -1687,13 +1693,13 @@ void test_client_hello_missing_algorithms_rejected(void)
     embed_u8 ch_a[256];
     embed_word la = build_client_hello_ex(ch_a, client_pub, EMBED_TRUE, EMBED_NULL, 0, EMBED_NULL, 0, EMBED_FALSE,
                                           TLS_GROUP_X25519, 0x0804);
-    embed_word ra = plain_hs_record(rec, sizeof(rec), ch_a, la, 0, 0);
+    embed_word ra = plain_hs_record(rec, EMBED_SIZEOF(rec), ch_a, la, 0, 0);
     TEST_ASSERT_TRUE(ra > 0);
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = ra;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -1708,13 +1714,13 @@ void test_client_hello_missing_algorithms_rejected(void)
     embed_u8 ch_b[256];
     embed_word lb = build_client_hello_ex(ch_b, client_pub, EMBED_TRUE, EMBED_NULL, 0, EMBED_NULL, 0, EMBED_FALSE,
                                           0x0017, TLS_SIG_ED25519);
-    embed_word rb = plain_hs_record(rec, sizeof(rec), ch_b, lb, 0, 0);
+    embed_word rb = plain_hs_record(rec, EMBED_SIZEOF(rec), ch_b, lb, 0, 0);
     TEST_ASSERT_TRUE(rb > 0);
     DtlsServerV.process_args.c = &g_dtls2;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rb;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls2;
@@ -1729,12 +1735,12 @@ void test_oversize_certificate_is_internal_error(void)
     embed_u8 server_ed_pub[32];
     ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     static embed_u8 big_cert[PROTOCORE_DTLS_CONN_MSG_CAP + 200];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big_cert), .val = (embed_u8)(0xAB), .bytes = (sizeof(big_cert)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big_cert), .val = (embed_u8)(0xAB), .bytes = (EMBED_SIZEOF(big_cert)));
 
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     cfg.cert_der = big_cert;
-    cfg.cert_len = sizeof(big_cert);
+    cfg.cert_len = EMBED_SIZEOF(big_cert);
     DtlsServerV.init_args.c = &g_dtls;
     DtlsServerV.init_args.cfg = &cfg;
     DtlsServerV.init_args.peer_addr = EMBED_NULL;
@@ -1744,14 +1750,14 @@ void test_oversize_certificate_is_internal_error(void)
     embed_u8 ch[256];
     embed_word ch_len = build_client_hello(ch, client_pub);
     embed_u8 rec[320];
-    embed_word rl = plain_hs_record(rec, sizeof(rec), ch, ch_len, 0, 0);
+    embed_word rl = plain_hs_record(rec, EMBED_SIZEOF(rec), ch, ch_len, 0, 0);
     TEST_ASSERT_TRUE(rl > 0);
     embed_u8 out[4096];
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -1777,13 +1783,13 @@ void test_flight_out_cap_too_small_is_internal_error(void)
     DtlsServer.init(dtls_server_work);
     embed_u8 ch[256];
     embed_word ch_len = build_client_hello(ch, client_pub);
-    embed_word rl = plain_hs_record(rec, sizeof(rec), ch, ch_len, 0, 0);
+    embed_word rl = plain_hs_record(rec, EMBED_SIZEOF(rec), ch, ch_len, 0, 0);
     TEST_ASSERT_TRUE(rl > 0);
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = tiny;
-    DtlsServerV.process_args.out_cap = sizeof(tiny);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(tiny);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -1793,18 +1799,18 @@ void test_flight_out_cap_too_small_is_internal_error(void)
     DtlsServerV.init_args.c = &g_dtls2;
     DtlsServerV.init_args.cfg = &cfg;
     DtlsServerV.init_args.peer_addr = TEST_PEER_ADDR;
-    DtlsServerV.init_args.peer_addr_len = sizeof(TEST_PEER_ADDR);
+    DtlsServerV.init_args.peer_addr_len = EMBED_SIZEOF(TEST_PEER_ADDR);
     DtlsServer.init(dtls_server_work);
     embed_u8 ch1[256];
     embed_word ch1_len = build_client_hello_ex(ch1, client_pub, EMBED_FALSE, EMBED_NULL, 0, EMBED_NULL, 0, EMBED_FALSE,
                                                TLS_GROUP_X25519, TLS_SIG_ED25519);
-    embed_word r1 = plain_hs_record(rec, sizeof(rec), ch1, ch1_len, 0, 0);
+    embed_word r1 = plain_hs_record(rec, EMBED_SIZEOF(rec), ch1, ch1_len, 0, 0);
     TEST_ASSERT_TRUE(r1 > 0);
     DtlsServerV.process_args.c = &g_dtls2;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = r1;
     DtlsServerV.process_args.out = tiny;
-    DtlsServerV.process_args.out_cap = sizeof(tiny);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(tiny);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls2;
@@ -1820,13 +1826,13 @@ void test_retransmit_out_cap_too_small(void)
     server_cfg(&cfg, server_ed_pub);
     embed_u8 *tr;
     embed_u8 flight[2048];
-    TEST_ASSERT_TRUE(drive_server_flight(&g_dtls, &cfg, &tr, flight, sizeof(flight)) > 0);
+    TEST_ASSERT_TRUE(drive_server_flight(&g_dtls, &cfg, &tr, flight, EMBED_SIZEOF(flight)) > 0);
 
     advance_ms(PROTOCORE_DTLS_PTO_INITIAL_MS);
     embed_u8 tiny[32];
     DtlsServerV.on_timeout_args.c = &g_dtls;
     DtlsServerV.on_timeout_args.out = tiny;
-    DtlsServerV.on_timeout_args.out_cap = sizeof(tiny);
+    DtlsServerV.on_timeout_args.out_cap = EMBED_SIZEOF(tiny);
     DtlsServer.on_timeout(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
 }
@@ -1843,7 +1849,7 @@ void test_timer_idle_when_done_or_failed(void)
 
     ClientSession st;
     TEST_ASSERT_TRUE(run_to_finished(&g_dtls, &cfg, &st));
-    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, out, sizeof(out)) > 0);
+    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, out, EMBED_SIZEOF(out)) > 0);
     DtlsServerV.established_args.c = &g_dtls;
     DtlsServer.established(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
@@ -1853,26 +1859,26 @@ void test_timer_idle_when_done_or_failed(void)
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.on_timeout_args.c = &g_dtls;
     DtlsServerV.on_timeout_args.out = out;
-    DtlsServerV.on_timeout_args.out_cap = sizeof(out);
+    DtlsServerV.on_timeout_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.on_timeout(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
 
     embed_u8 *tr;
     embed_u8 flight[2048];
-    TEST_ASSERT_TRUE(drive_server_flight(&g_dtls2, &cfg, &tr, flight, sizeof(flight)) > 0);
+    TEST_ASSERT_TRUE(drive_server_flight(&g_dtls2, &cfg, &tr, flight, EMBED_SIZEOF(flight)) > 0);
     DtlsServerV.timeout_ms_args.c = &g_dtls2;
     DtlsServer.timeout_ms(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.n >= 0);
     embed_u8 ch[256];
     embed_word ch_len = build_client_hello(ch, client_pub);
     embed_u8 rec[320];
-    embed_word rl = plain_hs_record(rec, sizeof(rec), ch, ch_len, 1, 1);
+    embed_word rl = plain_hs_record(rec, EMBED_SIZEOF(rec), ch, ch_len, 1, 1);
     TEST_ASSERT_TRUE(rl > 0);
     DtlsServerV.process_args.c = &g_dtls2;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls2;
@@ -1883,7 +1889,7 @@ void test_timer_idle_when_done_or_failed(void)
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.on_timeout_args.c = &g_dtls2;
     DtlsServerV.on_timeout_args.out = out;
-    DtlsServerV.on_timeout_args.out_cap = sizeof(out);
+    DtlsServerV.on_timeout_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.on_timeout(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
 }
@@ -1904,7 +1910,8 @@ void test_client_finished_error_paths(void)
     shortfin[2] = 0;
     shortfin[3] = 31;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (shortfin + 4), .val = (embed_u8)(0x5A), .bytes = (31));
-    TEST_ASSERT_EQUAL_INT(-1, feed_epoch2_msg(&g_dtls, &sa, 0, 1, shortfin, sizeof(shortfin), out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(
+        -1, feed_epoch2_msg(&g_dtls, &sa, 0, 1, shortfin, EMBED_SIZEOF(shortfin), out, EMBED_SIZEOF(out)));
     DtlsServerV.alert_args.c = &g_dtls;
     DtlsServer.alert(dtls_server_work);
     TEST_ASSERT_EQUAL_UINT8(50, DtlsServerV.value);
@@ -1917,7 +1924,8 @@ void test_client_finished_error_paths(void)
     badfin[2] = 0;
     badfin[3] = 32;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (badfin + 4), .val = (embed_u8)(0xAA), .bytes = (32));
-    TEST_ASSERT_EQUAL_INT(-1, feed_epoch2_msg(&g_dtls2, &sb, 0, 1, badfin, sizeof(badfin), out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(-1,
+                          feed_epoch2_msg(&g_dtls2, &sb, 0, 1, badfin, EMBED_SIZEOF(badfin), out, EMBED_SIZEOF(out)));
     DtlsServerV.alert_args.c = &g_dtls2;
     DtlsServer.alert(dtls_server_work);
     TEST_ASSERT_EQUAL_UINT8(51, DtlsServerV.value);
@@ -1930,7 +1938,7 @@ void test_client_finished_error_paths(void)
     stray[2] = 0;
     stray[3] = 10;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (stray + 4), .val = (embed_u8)(0x11), .bytes = (10));
-    TEST_ASSERT_EQUAL_INT(-1, feed_epoch2_msg(&g_dtls2, &sc, 0, 1, stray, sizeof(stray), out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(-1, feed_epoch2_msg(&g_dtls2, &sc, 0, 1, stray, EMBED_SIZEOF(stray), out, EMBED_SIZEOF(out)));
     DtlsServerV.alert_args.c = &g_dtls2;
     DtlsServer.alert(dtls_server_work);
     TEST_ASSERT_EQUAL_UINT8(10, DtlsServerV.value);
@@ -1950,7 +1958,8 @@ void test_ack_malformed_and_partial_keep_timer(void)
     embed_u8 out[64];
 
     const embed_u8 malformed[2] = {0x00, 0x10};
-    TEST_ASSERT_EQUAL_INT(0, feed_epoch2_ack(&g_dtls, &st, 0, malformed, sizeof(malformed), out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(0,
+                          feed_epoch2_ack(&g_dtls, &st, 0, malformed, EMBED_SIZEOF(malformed), out, EMBED_SIZEOF(out)));
     DtlsServerV.alert_args.c = &g_dtls;
     DtlsServer.alert(dtls_server_work);
     TEST_ASSERT_EQUAL_UINT8(0, DtlsServerV.value);
@@ -1960,10 +1969,10 @@ void test_ack_malformed_and_partial_keep_timer(void)
 
     DtlsRecordNumber one = {0, 0};
     embed_u8 body[2 + 16];
-    embed_word dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, &one, 1, body, sizeof(body));
+    embed_word dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, &one, 1, body, EMBED_SIZEOF(body));
     embed_word bl = dtls_handshake_n;
     TEST_ASSERT_TRUE(bl > 0);
-    TEST_ASSERT_EQUAL_INT(0, feed_epoch2_ack(&g_dtls, &st, 1, body, bl, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(0, feed_epoch2_ack(&g_dtls, &st, 1, body, bl, out, EMBED_SIZEOF(out)));
     DtlsServerV.timeout_ms_args.c = &g_dtls;
     DtlsServer.timeout_ms(dtls_server_work);
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_DTLS_PTO_INITIAL_MS, DtlsServerV.n);
@@ -1981,19 +1990,19 @@ void test_ack_replay_and_late_ack_ignored(void)
 
     DtlsRecordNumber rns[5] = {{0, 0}, {2, 0}, {2, 1}, {2, 2}, {2, 3}};
     embed_u8 body[2 + 5 * 16];
-    embed_word dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, rns, 5, body, sizeof(body));
+    embed_word dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, rns, 5, body, EMBED_SIZEOF(body));
     embed_word bl = dtls_handshake_n;
     TEST_ASSERT_TRUE(bl > 0);
     embed_u8 rec[192];
     embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &st.cli_hs_write, 0, PROTOCORE_DTLS_CT_ACK, body,
-                                                  bl, rec, sizeof(rec), EMBED_NULL, 0);
+                                                  bl, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
     embed_word rl = dtls_record_n;
     TEST_ASSERT_TRUE(rl > 0);
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
     DtlsServerV.timeout_ms_args.c = &g_dtls;
@@ -2004,14 +2013,14 @@ void test_ack_replay_and_late_ack_ignored(void)
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
     DtlsServer.alert(dtls_server_work);
     TEST_ASSERT_EQUAL_UINT8(0, DtlsServerV.value);
 
-    TEST_ASSERT_EQUAL_INT(0, feed_epoch2_ack(&g_dtls, &st, 1, body, bl, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(0, feed_epoch2_ack(&g_dtls, &st, 1, body, bl, out, EMBED_SIZEOF(out)));
     DtlsServerV.alert_args.c = &g_dtls;
     DtlsServer.alert(dtls_server_work);
     TEST_ASSERT_EQUAL_UINT8(0, DtlsServerV.value);
@@ -2019,7 +2028,7 @@ void test_ack_replay_and_late_ack_ignored(void)
     DtlsServer.timeout_ms(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
 
-    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 2, out, sizeof(out)) > 0);
+    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 2, out, EMBED_SIZEOF(out)) > 0);
     DtlsServerV.established_args.c = &g_dtls;
     DtlsServer.established(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
@@ -2035,7 +2044,7 @@ void test_completion_ack_deferred_when_out_full(void)
     TEST_ASSERT_TRUE(run_to_finished(&g_dtls, &cfg, &st));
 
     embed_u8 tiny[16];
-    TEST_ASSERT_EQUAL_INT(0, feed_client_finished(&g_dtls, &st, 0, tiny, sizeof(tiny)));
+    TEST_ASSERT_EQUAL_INT(0, feed_client_finished(&g_dtls, &st, 0, tiny, EMBED_SIZEOF(tiny)));
     DtlsServerV.established_args.c = &g_dtls;
     DtlsServer.established(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
@@ -2045,14 +2054,14 @@ void test_completion_ack_deferred_when_out_full(void)
     DtlsServerV.process_args.dgram = tiny;
     DtlsServerV.process_args.len = 0;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     int n = DtlsServerV.n;
     TEST_ASSERT_TRUE(n > 0);
     embed_u8 pt[64];
     DtlsCiphertext info;
     embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &st.cli_app_read, 0, out, (embed_word)n, pt,
-                                                     sizeof(pt), &info, EMBED_NULL, 0);
+                                                     EMBED_SIZEOF(pt), &info, EMBED_NULL, 0);
     TEST_ASSERT_TRUE(dtls_record_ok);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_ACK, info.content_type);
 }
@@ -2067,21 +2076,21 @@ void test_forged_record_does_not_end_the_association(void)
     ClientSession st;
     TEST_ASSERT_TRUE(run_to_finished(&g_dtls, &cfg, &st));
     embed_u8 out[512];
-    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, out, sizeof(out)) > 0);
+    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, out, EMBED_SIZEOF(out)) > 0);
     DtlsServerV.established_args.c = &g_dtls;
     DtlsServer.established(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
 
     embed_u8 junk[48];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (junk), .val = (embed_u8)(0xA5), .bytes = (sizeof(junk)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (junk), .val = (embed_u8)(0xA5), .bytes = (EMBED_SIZEOF(junk)));
     junk[0] = 0x2F;
     junk[3] = 0x00;
     junk[4] = 0x2B;
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = junk;
-    DtlsServerV.process_args.len = sizeof(junk);
+    DtlsServerV.process_args.len = EMBED_SIZEOF(junk);
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
     DtlsServerV.established_args.c = &g_dtls;
@@ -2095,7 +2104,7 @@ void test_forged_record_does_not_end_the_association(void)
     embed_u8 apprec[64];
     embed_word dtls_record_n =
         DtlsRecord.protect(dtls_record_work, &st.cli_app_write, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA, payload,
-                           sizeof(payload), apprec, sizeof(apprec), EMBED_NULL, 0);
+                           EMBED_SIZEOF(payload), apprec, EMBED_SIZEOF(apprec), EMBED_NULL, 0);
     embed_word pl = dtls_record_n;
     TEST_ASSERT_TRUE(pl > 0);
     embed_u8 plain[64];
@@ -2104,12 +2113,12 @@ void test_forged_record_does_not_end_the_association(void)
     DtlsServerV.open_app_args.rec = apprec;
     DtlsServerV.open_app_args.rec_len = pl;
     DtlsServerV.open_app_args.out = plain;
-    DtlsServerV.open_app_args.out_cap = sizeof(plain);
+    DtlsServerV.open_app_args.out_cap = EMBED_SIZEOF(plain);
     DtlsServerV.open_app_args.out_len = &plen;
     DtlsServer.open_app(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
-    TEST_ASSERT_EQUAL_UINT32(sizeof(payload), (embed_u32)plen);
-    TEST_ASSERT_EQUAL_MEMORY(payload, plain, sizeof(payload));
+    TEST_ASSERT_EQUAL_UINT32(EMBED_SIZEOF(payload), (embed_u32)plen);
+    TEST_ASSERT_EQUAL_MEMORY(payload, plain, EMBED_SIZEOF(payload));
 }
 
 void test_app_records_before_and_after_established(void)
@@ -2128,20 +2137,20 @@ void test_app_records_before_and_after_established(void)
     DtlsServerV.init_args.peer_addr_len = 0;
     DtlsServer.init(dtls_server_work);
     embed_u8 dummy[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (dummy), .val = (embed_u8)(0x2F), .bytes = (sizeof(dummy)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (dummy), .val = (embed_u8)(0x2F), .bytes = (EMBED_SIZEOF(dummy)));
     DtlsServerV.open_app_args.c = &g_dtls;
     DtlsServerV.open_app_args.rec = dummy;
-    DtlsServerV.open_app_args.rec_len = sizeof(dummy);
+    DtlsServerV.open_app_args.rec_len = EMBED_SIZEOF(dummy);
     DtlsServerV.open_app_args.out = plain;
-    DtlsServerV.open_app_args.out_cap = sizeof(plain);
+    DtlsServerV.open_app_args.out_cap = EMBED_SIZEOF(plain);
     DtlsServerV.open_app_args.out_len = &plen;
     DtlsServer.open_app(dtls_server_work);
     TEST_ASSERT_FALSE(DtlsServerV.ok);
     DtlsServerV.seal_app_args.c = &g_dtls;
     DtlsServerV.seal_app_args.data = payload;
-    DtlsServerV.seal_app_args.len = sizeof(payload);
+    DtlsServerV.seal_app_args.len = EMBED_SIZEOF(payload);
     DtlsServerV.seal_app_args.out = plain;
-    DtlsServerV.seal_app_args.out_cap = sizeof(plain);
+    DtlsServerV.seal_app_args.out_cap = EMBED_SIZEOF(plain);
     DtlsServer.seal_app(dtls_server_work);
     embed_word sealed = DtlsServerV.n;
     TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)sealed);
@@ -2160,7 +2169,7 @@ void test_app_records_before_and_after_established(void)
     ClientSession st;
     TEST_ASSERT_TRUE(run_to_finished(&g_dtls2, &cfg, &st));
     embed_u8 out[256];
-    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls2, &st, 0, out, sizeof(out)) > 0);
+    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls2, &st, 0, out, EMBED_SIZEOF(out)) > 0);
     DtlsServerV.established_args.c = &g_dtls2;
     DtlsServer.established(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
@@ -2169,53 +2178,54 @@ void test_app_records_before_and_after_established(void)
     TEST_ASSERT_NOT_NULL(DtlsServerV.ptr);
 
     embed_u8 junk[48];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (junk), .val = (embed_u8)(0xA5), .bytes = (sizeof(junk)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (junk), .val = (embed_u8)(0xA5), .bytes = (EMBED_SIZEOF(junk)));
     junk[0] = 0x2F;
     junk[3] = 0x00;
     junk[4] = 0x2B;
     DtlsServerV.open_app_args.c = &g_dtls2;
     DtlsServerV.open_app_args.rec = junk;
-    DtlsServerV.open_app_args.rec_len = sizeof(junk);
+    DtlsServerV.open_app_args.rec_len = EMBED_SIZEOF(junk);
     DtlsServerV.open_app_args.out = plain;
-    DtlsServerV.open_app_args.out_cap = sizeof(plain);
+    DtlsServerV.open_app_args.out_cap = EMBED_SIZEOF(plain);
     DtlsServerV.open_app_args.out_len = &plen;
     DtlsServer.open_app(dtls_server_work);
     TEST_ASSERT_FALSE(DtlsServerV.ok);
 
     embed_u8 ackrec[64];
-    embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, &st.cli_app_write, 0, PROTOCORE_DTLS_CT_ACK,
-                                                  payload, sizeof(payload), ackrec, sizeof(ackrec), EMBED_NULL, 0);
+    embed_word dtls_record_n =
+        DtlsRecord.protect(dtls_record_work, &st.cli_app_write, 0, PROTOCORE_DTLS_CT_ACK, payload,
+                           EMBED_SIZEOF(payload), ackrec, EMBED_SIZEOF(ackrec), EMBED_NULL, 0);
     embed_word al = dtls_record_n;
     TEST_ASSERT_TRUE(al > 0);
     DtlsServerV.open_app_args.c = &g_dtls2;
     DtlsServerV.open_app_args.rec = ackrec;
     DtlsServerV.open_app_args.rec_len = al;
     DtlsServerV.open_app_args.out = plain;
-    DtlsServerV.open_app_args.out_cap = sizeof(plain);
+    DtlsServerV.open_app_args.out_cap = EMBED_SIZEOF(plain);
     DtlsServerV.open_app_args.out_len = &plen;
     DtlsServer.open_app(dtls_server_work);
     TEST_ASSERT_FALSE(DtlsServerV.ok);
 
     embed_u8 apprec[64];
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &st.cli_app_write, 1, PROTOCORE_DTLS_CT_APPLICATION_DATA,
-                                       payload, sizeof(payload), apprec, sizeof(apprec), EMBED_NULL, 0);
+                                       payload, EMBED_SIZEOF(payload), apprec, EMBED_SIZEOF(apprec), EMBED_NULL, 0);
     embed_word pl = dtls_record_n;
     TEST_ASSERT_TRUE(pl > 0);
     DtlsServerV.open_app_args.c = &g_dtls2;
     DtlsServerV.open_app_args.rec = apprec;
     DtlsServerV.open_app_args.rec_len = pl;
     DtlsServerV.open_app_args.out = plain;
-    DtlsServerV.open_app_args.out_cap = sizeof(plain);
+    DtlsServerV.open_app_args.out_cap = EMBED_SIZEOF(plain);
     DtlsServerV.open_app_args.out_len = &plen;
     DtlsServer.open_app(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
-    TEST_ASSERT_EQUAL_UINT32(sizeof(payload), (embed_u32)plen);
-    TEST_ASSERT_EQUAL_MEMORY(payload, plain, sizeof(payload));
+    TEST_ASSERT_EQUAL_UINT32(EMBED_SIZEOF(payload), (embed_u32)plen);
+    TEST_ASSERT_EQUAL_MEMORY(payload, plain, EMBED_SIZEOF(payload));
     DtlsServerV.open_app_args.c = &g_dtls2;
     DtlsServerV.open_app_args.rec = apprec;
     DtlsServerV.open_app_args.rec_len = pl;
     DtlsServerV.open_app_args.out = plain;
-    DtlsServerV.open_app_args.out_cap = sizeof(plain);
+    DtlsServerV.open_app_args.out_cap = EMBED_SIZEOF(plain);
     DtlsServerV.open_app_args.out_len = &plen;
     DtlsServer.open_app(dtls_server_work);
     TEST_ASSERT_FALSE(DtlsServerV.ok);
@@ -2223,19 +2233,19 @@ void test_app_records_before_and_after_established(void)
     embed_u8 srec[64];
     DtlsServerV.seal_app_args.c = &g_dtls2;
     DtlsServerV.seal_app_args.data = payload;
-    DtlsServerV.seal_app_args.len = sizeof(payload);
+    DtlsServerV.seal_app_args.len = EMBED_SIZEOF(payload);
     DtlsServerV.seal_app_args.out = srec;
-    DtlsServerV.seal_app_args.out_cap = sizeof(srec);
+    DtlsServerV.seal_app_args.out_cap = EMBED_SIZEOF(srec);
     DtlsServer.seal_app(dtls_server_work);
     embed_word sl = DtlsServerV.n;
     TEST_ASSERT_TRUE(sl > 0);
     DtlsCiphertext info;
     embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &st.cli_app_read, 1, srec, sl, plain,
-                                                     sizeof(plain), &info, EMBED_NULL, 0);
+                                                     EMBED_SIZEOF(plain), &info, EMBED_NULL, 0);
     TEST_ASSERT_TRUE(dtls_record_ok);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_APPLICATION_DATA, info.content_type);
-    TEST_ASSERT_EQUAL_UINT32(sizeof(payload), (embed_u32)info.pt_len);
-    TEST_ASSERT_EQUAL_MEMORY(payload, plain, sizeof(payload));
+    TEST_ASSERT_EQUAL_UINT32(EMBED_SIZEOF(payload), (embed_u32)info.pt_len);
+    TEST_ASSERT_EQUAL_MEMORY(payload, plain, EMBED_SIZEOF(payload));
 }
 
 void test_conn_id_edge_cases(void)
@@ -2251,22 +2261,22 @@ void test_conn_id_edge_cases(void)
     embed_u8 cid_out[PROTOCORE_DTLS_CID_MAX];
 
     embed_u8 big_cid[PROTOCORE_DTLS_CID_MAX + 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big_cid), .val = (embed_u8)(0xD1), .bytes = (sizeof(big_cid)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big_cid), .val = (embed_u8)(0xD1), .bytes = (EMBED_SIZEOF(big_cid)));
     DtlsServerV.init_args.c = &g_dtls;
     DtlsServerV.init_args.cfg = &cfg;
     DtlsServerV.init_args.peer_addr = EMBED_NULL;
     DtlsServerV.init_args.peer_addr_len = 0;
     DtlsServer.init(dtls_server_work);
     embed_u8 ch_a[256];
-    embed_word la = build_client_hello_ex(ch_a, client_pub, EMBED_TRUE, EMBED_NULL, 0, big_cid, sizeof(big_cid),
+    embed_word la = build_client_hello_ex(ch_a, client_pub, EMBED_TRUE, EMBED_NULL, 0, big_cid, EMBED_SIZEOF(big_cid),
                                           EMBED_FALSE, TLS_GROUP_X25519, TLS_SIG_ED25519);
-    embed_word ra = plain_hs_record(rec, sizeof(rec), ch_a, la, 0, 0);
+    embed_word ra = plain_hs_record(rec, EMBED_SIZEOF(rec), ch_a, la, 0, 0);
     TEST_ASSERT_TRUE(ra > 0);
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = ra;
     DtlsServerV.process_args.out = flight;
-    DtlsServerV.process_args.out_cap = sizeof(flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(flight);
     DtlsServer.process(dtls_server_work);
     int fa = DtlsServerV.n;
     TEST_ASSERT_TRUE(fa > 0);
@@ -2289,13 +2299,13 @@ void test_conn_id_edge_cases(void)
     embed_u8 ch_b[256];
     embed_word lb = build_client_hello_ex(ch_b, client_pub, EMBED_TRUE, EMBED_NULL, 0, empty_cid, 0, EMBED_FALSE,
                                           TLS_GROUP_X25519, TLS_SIG_ED25519);
-    embed_word rb = plain_hs_record(rec, sizeof(rec), ch_b, lb, 0, 0);
+    embed_word rb = plain_hs_record(rec, EMBED_SIZEOF(rec), ch_b, lb, 0, 0);
     TEST_ASSERT_TRUE(rb > 0);
     DtlsServerV.process_args.c = &g_dtls2;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rb;
     DtlsServerV.process_args.out = flight;
-    DtlsServerV.process_args.out_cap = sizeof(flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(flight);
     DtlsServer.process(dtls_server_work);
     int fb = DtlsServerV.n;
     TEST_ASSERT_TRUE(fb > 0);
@@ -2328,7 +2338,7 @@ static embed_bool hrr_roundtrip_accepted(const embed_u8 *addr, embed_word addr_l
     embed_word ch1_len = build_client_hello_ex(ch1, client_pub, EMBED_FALSE, EMBED_NULL, 0, EMBED_NULL, 0, EMBED_FALSE,
                                                TLS_GROUP_X25519, TLS_SIG_ED25519);
     embed_u8 rec[420];
-    embed_word r1 = plain_hs_record(rec, sizeof(rec), ch1, ch1_len, 0, 0);
+    embed_word r1 = plain_hs_record(rec, EMBED_SIZEOF(rec), ch1, ch1_len, 0, 0);
     if (!r1)
     {
         return EMBED_FALSE;
@@ -2338,7 +2348,7 @@ static embed_bool hrr_roundtrip_accepted(const embed_u8 *addr, embed_word addr_l
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = r1;
     DtlsServerV.process_args.out = hrr_flight;
-    DtlsServerV.process_args.out_cap = sizeof(hrr_flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(hrr_flight);
     DtlsServer.process(dtls_server_work);
     int hf = DtlsServerV.n;
     if (hf <= 0)
@@ -2364,7 +2374,7 @@ static embed_bool hrr_roundtrip_accepted(const embed_u8 *addr, embed_word addr_l
     embed_u8 ch2[320];
     embed_word ch2_len = build_client_hello_ex(ch2, client_pub, EMBED_TRUE, cookie, cookie_len, EMBED_NULL, 0,
                                                EMBED_FALSE, TLS_GROUP_X25519, TLS_SIG_ED25519);
-    embed_word r2 = plain_hs_record(rec, sizeof(rec), ch2, ch2_len, 1, 1);
+    embed_word r2 = plain_hs_record(rec, EMBED_SIZEOF(rec), ch2, ch2_len, 1, 1);
     if (!r2)
     {
         return EMBED_FALSE;
@@ -2374,7 +2384,7 @@ static embed_bool hrr_roundtrip_accepted(const embed_u8 *addr, embed_word addr_l
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = r2;
     DtlsServerV.process_args.out = flight;
-    DtlsServerV.process_args.out_cap = sizeof(flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(flight);
     DtlsServer.process(dtls_server_work);
     return DtlsServerV.n > 0;
 }
@@ -2389,7 +2399,7 @@ void test_flight_fragments_to_the_pmtu(void)
 
     embed_u8 *tr;
     embed_u8 flight[2048];
-    int fl = drive_server_flight(&g_dtls, &cfg, &tr, flight, sizeof(flight));
+    int fl = drive_server_flight(&g_dtls, &cfg, &tr, flight, EMBED_SIZEOF(flight));
     TEST_ASSERT_TRUE(fl > 0);
 
     TEST_ASSERT_TRUE(g_dtls.flight_count > 5);
@@ -2403,7 +2413,7 @@ void test_flight_fragments_to_the_pmtu(void)
     server_cfg(&wide, server_ed_pub);
     embed_u8 *tr2;
     embed_u8 flight2[2048];
-    TEST_ASSERT_TRUE(drive_server_flight(&g_dtls2, &wide, &tr2, flight2, sizeof(flight2)) > 0);
+    TEST_ASSERT_TRUE(drive_server_flight(&g_dtls2, &wide, &tr2, flight2, EMBED_SIZEOF(flight2)) > 0);
     TEST_ASSERT_TRUE(g_dtls2.flight_count < g_dtls.flight_count);
 }
 
@@ -2421,20 +2431,20 @@ void test_cookie_is_worthless_to_another_peer(void)
     DtlsServerV.init_args.c = &g_dtls;
     DtlsServerV.init_args.cfg = &cfg;
     DtlsServerV.init_args.peer_addr = TEST_PEER_ADDR;
-    DtlsServerV.init_args.peer_addr_len = sizeof(TEST_PEER_ADDR);
+    DtlsServerV.init_args.peer_addr_len = EMBED_SIZEOF(TEST_PEER_ADDR);
     DtlsServer.init(dtls_server_work);
     embed_u8 ch1[256];
     embed_word ch1_len = build_client_hello_ex(ch1, client_pub, EMBED_FALSE, EMBED_NULL, 0, EMBED_NULL, 0, EMBED_FALSE,
                                                TLS_GROUP_X25519, TLS_SIG_ED25519);
     embed_u8 rec[420];
-    embed_word r1 = plain_hs_record(rec, sizeof(rec), ch1, ch1_len, 0, 0);
+    embed_word r1 = plain_hs_record(rec, EMBED_SIZEOF(rec), ch1, ch1_len, 0, 0);
     TEST_ASSERT_TRUE(r1 > 0);
     embed_u8 hrr_flight[512];
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = r1;
     DtlsServerV.process_args.out = hrr_flight;
-    DtlsServerV.process_args.out_cap = sizeof(hrr_flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(hrr_flight);
     DtlsServer.process(dtls_server_work);
     int hf = DtlsServerV.n;
     TEST_ASSERT_TRUE(hf > 0);
@@ -2452,23 +2462,23 @@ void test_cookie_is_worthless_to_another_peer(void)
     embed_u8 ch2[320];
     embed_word ch2_len = build_client_hello_ex(ch2, client_pub, EMBED_TRUE, cookie, cookie_len, EMBED_NULL, 0,
                                                EMBED_FALSE, TLS_GROUP_X25519, TLS_SIG_ED25519);
-    embed_word r2 = plain_hs_record(rec, sizeof(rec), ch2, ch2_len, 1, 1);
+    embed_word r2 = plain_hs_record(rec, EMBED_SIZEOF(rec), ch2, ch2_len, 1, 1);
     TEST_ASSERT_TRUE(r2 > 0);
 
     embed_u8 rec1[420];
-    embed_word r1b = plain_hs_record(rec1, sizeof(rec1), ch1, ch1_len, 0, 0);
+    embed_word r1b = plain_hs_record(rec1, EMBED_SIZEOF(rec1), ch1, ch1_len, 0, 0);
     TEST_ASSERT_TRUE(r1b > 0);
     DtlsServerV.init_args.c = &g_dtls2;
     DtlsServerV.init_args.cfg = &cfg;
     DtlsServerV.init_args.peer_addr = OTHER_ADDR;
-    DtlsServerV.init_args.peer_addr_len = sizeof(OTHER_ADDR);
+    DtlsServerV.init_args.peer_addr_len = EMBED_SIZEOF(OTHER_ADDR);
     DtlsServer.init(dtls_server_work);
     embed_u8 flight[2048];
     DtlsServerV.process_args.c = &g_dtls2;
     DtlsServerV.process_args.dgram = rec1;
     DtlsServerV.process_args.len = r1b;
     DtlsServerV.process_args.out = flight;
-    DtlsServerV.process_args.out_cap = sizeof(flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(flight);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.n > 0);
 
@@ -2476,7 +2486,7 @@ void test_cookie_is_worthless_to_another_peer(void)
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = r2;
     DtlsServerV.process_args.out = flight;
-    DtlsServerV.process_args.out_cap = sizeof(flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(flight);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls2;
@@ -2487,7 +2497,7 @@ void test_cookie_is_worthless_to_another_peer(void)
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = r2;
     DtlsServerV.process_args.out = flight;
-    DtlsServerV.process_args.out_cap = sizeof(flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(flight);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.n > 0);
 }
@@ -2497,11 +2507,11 @@ void test_peer_addr_zero_length_and_clamped(void)
 
     TEST_ASSERT_TRUE(hrr_roundtrip_accepted(TEST_PEER_ADDR, 0));
     embed_u8 big_addr[PROTOCORE_DTLS_PEER_ADDR_MAX + 14];
-    for (embed_word i = 0; i < sizeof(big_addr); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(big_addr); i++)
     {
         big_addr[i] = (embed_u8)(0x40 + i);
     }
-    TEST_ASSERT_TRUE(hrr_roundtrip_accepted(big_addr, sizeof(big_addr)));
+    TEST_ASSERT_TRUE(hrr_roundtrip_accepted(big_addr, EMBED_SIZEOF(big_addr)));
 }
 
 void test_hrr_retry_without_keyshare_rejected(void)
@@ -2515,31 +2525,31 @@ void test_hrr_retry_without_keyshare_rejected(void)
     DtlsServerV.init_args.c = &g_dtls;
     DtlsServerV.init_args.cfg = &cfg;
     DtlsServerV.init_args.peer_addr = TEST_PEER_ADDR;
-    DtlsServerV.init_args.peer_addr_len = sizeof(TEST_PEER_ADDR);
+    DtlsServerV.init_args.peer_addr_len = EMBED_SIZEOF(TEST_PEER_ADDR);
     DtlsServer.init(dtls_server_work);
 
     embed_u8 ch[256];
     embed_word ch_len = build_client_hello_ex(ch, client_pub, EMBED_FALSE, EMBED_NULL, 0, EMBED_NULL, 0, EMBED_FALSE,
                                               TLS_GROUP_X25519, TLS_SIG_ED25519);
     embed_u8 rec[320];
-    embed_word r1 = plain_hs_record(rec, sizeof(rec), ch, ch_len, 0, 0);
+    embed_word r1 = plain_hs_record(rec, EMBED_SIZEOF(rec), ch, ch_len, 0, 0);
     TEST_ASSERT_TRUE(r1 > 0);
     embed_u8 out[1024];
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = r1;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.n > 0);
 
-    embed_word r2 = plain_hs_record(rec, sizeof(rec), ch, ch_len, 1, 1);
+    embed_word r2 = plain_hs_record(rec, EMBED_SIZEOF(rec), ch, ch_len, 1, 1);
     TEST_ASSERT_TRUE(r2 > 0);
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = r2;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -2558,21 +2568,21 @@ void test_hrr_retry_with_corrupt_cookie_rejected(void)
     DtlsServerV.init_args.c = &g_dtls;
     DtlsServerV.init_args.cfg = &cfg;
     DtlsServerV.init_args.peer_addr = TEST_PEER_ADDR;
-    DtlsServerV.init_args.peer_addr_len = sizeof(TEST_PEER_ADDR);
+    DtlsServerV.init_args.peer_addr_len = EMBED_SIZEOF(TEST_PEER_ADDR);
     DtlsServer.init(dtls_server_work);
 
     embed_u8 ch1[256];
     embed_word ch1_len = build_client_hello_ex(ch1, client_pub, EMBED_FALSE, EMBED_NULL, 0, EMBED_NULL, 0, EMBED_FALSE,
                                                TLS_GROUP_X25519, TLS_SIG_ED25519);
     embed_u8 rec[420];
-    embed_word r1 = plain_hs_record(rec, sizeof(rec), ch1, ch1_len, 0, 0);
+    embed_word r1 = plain_hs_record(rec, EMBED_SIZEOF(rec), ch1, ch1_len, 0, 0);
     TEST_ASSERT_TRUE(r1 > 0);
     embed_u8 hrr_flight[512];
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = r1;
     DtlsServerV.process_args.out = hrr_flight;
-    DtlsServerV.process_args.out_cap = sizeof(hrr_flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(hrr_flight);
     DtlsServer.process(dtls_server_work);
     int hf = DtlsServerV.n;
     TEST_ASSERT_TRUE(hf > 0);
@@ -2592,14 +2602,14 @@ void test_hrr_retry_with_corrupt_cookie_rejected(void)
     embed_u8 ch2[320];
     embed_word ch2_len = build_client_hello_ex(ch2, client_pub, EMBED_TRUE, cookie, cookie_len, EMBED_NULL, 0,
                                                EMBED_FALSE, TLS_GROUP_X25519, TLS_SIG_ED25519);
-    embed_word r2 = plain_hs_record(rec, sizeof(rec), ch2, ch2_len, 1, 1);
+    embed_word r2 = plain_hs_record(rec, EMBED_SIZEOF(rec), ch2, ch2_len, 1, 1);
     TEST_ASSERT_TRUE(r2 > 0);
     embed_u8 out[2048];
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = r2;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -2616,7 +2626,7 @@ void test_non_finished_message_after_done_rejected(void)
     ClientSession st;
     TEST_ASSERT_TRUE(run_to_finished(&g_dtls, &cfg, &st));
     embed_u8 out[256];
-    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, out, sizeof(out)) > 0);
+    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, out, EMBED_SIZEOF(out)) > 0);
     DtlsServerV.established_args.c = &g_dtls;
     DtlsServer.established(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
@@ -2627,7 +2637,7 @@ void test_non_finished_message_after_done_rejected(void)
     stray[2] = 0;
     stray[3] = 10;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (stray + 4), .val = (embed_u8)(0x33), .bytes = (10));
-    TEST_ASSERT_EQUAL_INT(-1, feed_epoch2_msg(&g_dtls, &st, 1, 1, stray, sizeof(stray), out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(-1, feed_epoch2_msg(&g_dtls, &st, 1, 1, stray, EMBED_SIZEOF(stray), out, EMBED_SIZEOF(out)));
     DtlsServerV.alert_args.c = &g_dtls;
     DtlsServer.alert(dtls_server_work);
     TEST_ASSERT_EQUAL_UINT8(10, DtlsServerV.value);
@@ -2646,7 +2656,7 @@ void test_epoch2_other_content_type_ignored(void)
     embed_u8 rec[128];
     embed_word dtls_record_n =
         DtlsRecord.protect(dtls_record_work, &st.cli_hs_write, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA, payload,
-                           sizeof(payload), rec, sizeof(rec), EMBED_NULL, 0);
+                           EMBED_SIZEOF(payload), rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
     embed_word rl = dtls_record_n;
     TEST_ASSERT_TRUE(rl > 0);
     embed_u8 out[128];
@@ -2654,7 +2664,7 @@ void test_epoch2_other_content_type_ignored(void)
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -2667,7 +2677,7 @@ void test_epoch2_other_content_type_ignored(void)
     DtlsServer.timeout_ms(dtls_server_work);
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_DTLS_PTO_INITIAL_MS, DtlsServerV.n);
 
-    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 1, out, sizeof(out)) > 0);
+    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 1, out, EMBED_SIZEOF(out)) > 0);
     DtlsServerV.established_args.c = &g_dtls;
     DtlsServer.established(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
@@ -2682,7 +2692,7 @@ void test_timer_stopped_by_done_state(void)
     ClientSession st;
     embed_u8 out[512];
     TEST_ASSERT_TRUE(run_to_finished(&g_dtls, &cfg, &st));
-    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, out, sizeof(out)) > 0);
+    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, out, EMBED_SIZEOF(out)) > 0);
     DtlsServerV.established_args.c = &g_dtls;
     DtlsServer.established(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
@@ -2694,7 +2704,7 @@ void test_timer_stopped_by_done_state(void)
     TEST_ASSERT_EQUAL_INT(-1, DtlsServerV.n);
     DtlsServerV.on_timeout_args.c = &g_dtls;
     DtlsServerV.on_timeout_args.out = out;
-    DtlsServerV.on_timeout_args.out_cap = sizeof(out);
+    DtlsServerV.on_timeout_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.on_timeout(dtls_server_work);
     TEST_ASSERT_EQUAL_INT(0, DtlsServerV.n);
     DtlsServerV.alert_args.c = &g_dtls;
@@ -2711,7 +2721,7 @@ void test_established_requires_app_keys(void)
     ClientSession st;
     embed_u8 out[512];
     TEST_ASSERT_TRUE(run_to_finished(&g_dtls, &cfg, &st));
-    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, out, sizeof(out)) > 0);
+    TEST_ASSERT_TRUE(feed_client_finished(&g_dtls, &st, 0, out, EMBED_SIZEOF(out)) > 0);
     DtlsServerV.established_args.c = &g_dtls;
     DtlsServer.established(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.ok);
@@ -2733,7 +2743,7 @@ void test_established_requires_app_keys(void)
     DtlsServerV.open_app_args.rec = out;
     DtlsServerV.open_app_args.rec_len = 16;
     DtlsServerV.open_app_args.out = app;
-    DtlsServerV.open_app_args.out_cap = sizeof(app);
+    DtlsServerV.open_app_args.out_cap = EMBED_SIZEOF(app);
     DtlsServerV.open_app_args.out_len = &app_len;
     DtlsServer.open_app(dtls_server_work);
     TEST_ASSERT_FALSE(DtlsServerV.ok);
@@ -2755,17 +2765,17 @@ void test_local_cid_requires_nonempty_id(void)
     DtlsServerV.init_args.peer_addr_len = 0;
     DtlsServer.init(dtls_server_work);
     embed_u8 ch[256];
-    embed_word chl = build_client_hello_ex(ch, client_pub, EMBED_TRUE, EMBED_NULL, 0, peer_cid, sizeof(peer_cid),
+    embed_word chl = build_client_hello_ex(ch, client_pub, EMBED_TRUE, EMBED_NULL, 0, peer_cid, EMBED_SIZEOF(peer_cid),
                                            EMBED_FALSE, TLS_GROUP_X25519, TLS_SIG_ED25519);
     embed_u8 rec[320];
-    embed_word rl = plain_hs_record(rec, sizeof(rec), ch, chl, 0, 0);
+    embed_word rl = plain_hs_record(rec, EMBED_SIZEOF(rec), ch, chl, 0, 0);
     TEST_ASSERT_TRUE(rl > 0);
     embed_u8 flight[2048];
     DtlsServerV.process_args.c = &g_dtls;
     DtlsServerV.process_args.dgram = rec;
     DtlsServerV.process_args.len = rl;
     DtlsServerV.process_args.out = flight;
-    DtlsServerV.process_args.out_cap = sizeof(flight);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(flight);
     DtlsServer.process(dtls_server_work);
     TEST_ASSERT_TRUE(DtlsServerV.n > 0);
     TEST_ASSERT_TRUE(g_dtls.cid_negotiated);
@@ -2777,7 +2787,7 @@ void test_local_cid_requires_nonempty_id(void)
     TEST_ASSERT_EQUAL_UINT32((embed_u32)PROTOCORE_DTLS_CONN_LOCAL_CID_LEN, (embed_u32)DtlsServerV.n);
 
     g_dtls.local_cid_len = 0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cid_out), .val = (embed_u8)(0xEE), .bytes = (sizeof(cid_out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cid_out), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(cid_out)));
     DtlsServerV.local_cid_args.c = &g_dtls;
     DtlsServerV.local_cid_args.out = cid_out;
     DtlsServer.local_cid(dtls_server_work);
@@ -2802,12 +2812,13 @@ static void low_order_share_is_refused(const embed_u8 client_pub[32], const char
     embed_word ch_len = build_client_hello(ch, client_pub);
 
     embed_u8 ch_frag[300];
-    embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0,
-                                                           ch + 4, (embed_u32)(ch_len - 4), ch_frag, sizeof(ch_frag));
+    embed_word dtls_handshake_n =
+        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
+                                 (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
     embed_word ch_fl = dtls_handshake_n;
     embed_u8 ch_rec[320];
     embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                          ch_fl, ch_rec, sizeof(ch_rec));
+                                                          ch_fl, ch_rec, EMBED_SIZEOF(ch_rec));
     embed_word ch_rl = dtls_record_n;
 
     embed_u8 out[2048];
@@ -2815,7 +2826,7 @@ static void low_order_share_is_refused(const embed_u8 client_pub[32], const char
     DtlsServerV.process_args.dgram = ch_rec;
     DtlsServerV.process_args.len = ch_rl;
     DtlsServerV.process_args.out = out;
-    DtlsServerV.process_args.out_cap = sizeof(out);
+    DtlsServerV.process_args.out_cap = EMBED_SIZEOF(out);
     DtlsServer.process(dtls_server_work);
     int rc = DtlsServerV.n;
     TEST_ASSERT_EQUAL_INT_MESSAGE(-1, rc, what);
@@ -2827,14 +2838,14 @@ static void low_order_share_is_refused(const embed_u8 client_pub[32], const char
 void test_low_order_keyshare_all_zero_is_refused(void)
 {
     embed_u8 pub[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pub), .val = (embed_u8)(0), .bytes = (sizeof(pub)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pub), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(pub)));
     low_order_share_is_refused(pub, "all-zero key share");
 }
 
 void test_low_order_keyshare_one_is_refused(void)
 {
     embed_u8 pub[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pub), .val = (embed_u8)(0), .bytes = (sizeof(pub)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pub), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(pub)));
     pub[0] = 0x01;
     low_order_share_is_refused(pub, "key share u=1");
 }

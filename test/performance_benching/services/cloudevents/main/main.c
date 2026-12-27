@@ -43,7 +43,7 @@ void dbench_run(void)
     static char buf[256];
 
     CloudEventsV.envelope.out = buf;
-    CloudEventsV.envelope.cap = sizeof(buf);
+    CloudEventsV.envelope.cap = EMBED_SIZEOF(buf);
 
     for (;;)
     {

@@ -83,7 +83,7 @@ static embed_u8 g_rec[2048];
 static embed_u8 g_pt[2048];
 
 // The octets that ML-KEM draws in this suite. Each call gives the same ones, thus a run repeats.
-static embed_bool fixed_octets(embed_u8 *out, size_t len)
+static embed_bool fixed_octets(embed_u8 *out, embed_size len)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0x3Cu, .bytes = len);
     return EMBED_TRUE;
@@ -91,13 +91,13 @@ static embed_bool fixed_octets(embed_u8 *out, size_t len)
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_cfg, .val = 0u, .bytes = sizeof(g_cfg));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_cli_ks, .val = 0u, .bytes = sizeof(g_cli_ks));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_cli_ks_bytes, .val = 0u, .bytes = sizeof(g_cli_ks_bytes));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_cli_hs_rx, .val = 0u, .bytes = sizeof(g_cli_hs_rx));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_cli_hs_tx, .val = 0u, .bytes = sizeof(g_cli_hs_tx));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_server_priv, .val = 0x77u, .bytes = sizeof(g_server_priv));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_server_random, .val = 0x5Au, .bytes = sizeof(g_server_random));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_cfg, .val = 0u, .bytes = EMBED_SIZEOF(g_cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_cli_ks, .val = 0u, .bytes = EMBED_SIZEOF(g_cli_ks));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_cli_ks_bytes, .val = 0u, .bytes = EMBED_SIZEOF(g_cli_ks_bytes));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_cli_hs_rx, .val = 0u, .bytes = EMBED_SIZEOF(g_cli_hs_rx));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_cli_hs_tx, .val = 0u, .bytes = EMBED_SIZEOF(g_cli_hs_tx));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_server_priv, .val = 0x77u, .bytes = EMBED_SIZEOF(g_server_priv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_server_random, .val = 0x5Au, .bytes = EMBED_SIZEOF(g_server_random));
     g_cfg.ed25519_seed = SERVER_ED_SEED;
     g_cfg.ed25519_pub = SERVER_ED_PUB;
     g_cfg.ephemeral_priv = g_server_priv;
@@ -107,12 +107,12 @@ void setUp(void)
 
     embed_u8 d[32];
     embed_u8 z[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0x11u, .bytes = sizeof(d));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = z, .val = 0x22u, .bytes = sizeof(z));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0x11u, .bytes = EMBED_SIZEOF(d));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = z, .val = 0x22u, .bytes = EMBED_SIZEOF(z));
     TEST_ASSERT_TRUE(ml_kem.generate(g_mlkem_work, fixed_octets, g_mlkem_ek, g_mlkem_dk));
 #endif
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_hybrid_priv, .val = 0x33u, .bytes = sizeof(g_hybrid_priv));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_classical_priv, .val = 0x44u, .bytes = sizeof(g_classical_priv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_hybrid_priv, .val = 0x33u, .bytes = EMBED_SIZEOF(g_hybrid_priv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_classical_priv, .val = 0x44u, .bytes = EMBED_SIZEOF(g_classical_priv));
     x25519.public_key(g_curve_work, g_hybrid_priv, g_hybrid_pub);
     x25519.public_key(g_curve_work, g_classical_priv, g_classical_pub);
 }
@@ -240,7 +240,7 @@ static int feed_handshake(const embed_u8 *msg, embed_word len)
     TlsRecordV.plain.fragment = msg;
     TlsRecordV.plain.frag_len = len;
     TlsRecordV.out_args.out = g_rec;
-    TlsRecordV.out_args.out_cap = sizeof(g_rec);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(g_rec);
     TlsRecord.plaintext_build(EMBED_NULL);
     TEST_ASSERT_TRUE(TlsRecordV.n > 0u);
     TEST_ASSERT_TRUE(TlsRecordV.n <= PROTOCORE_TLS_CONN_REC_CAP);
@@ -248,7 +248,7 @@ static int feed_handshake(const embed_u8 *msg, embed_word len)
     TlsConnectionV.conn = &g_conn;
     TlsConnectionV.io.rx_len = TlsRecordV.n;
     TlsConnectionV.out_args.out = g_srv_out;
-    TlsConnectionV.out_args.out_cap = sizeof(g_srv_out);
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(g_srv_out);
     TlsConnection.process(EMBED_NULL);
     return TlsConnectionV.i32;
 }
@@ -265,7 +265,7 @@ static const embed_u8 *first_plaintext(embed_word *frag_len, embed_word *rec_len
 {
     static TlsPlaintext view;
     TlsRecordV.sealed.rec = g_srv_out;
-    TlsRecordV.sealed.rec_len = sizeof(g_srv_out);
+    TlsRecordV.sealed.rec_len = EMBED_SIZEOF(g_srv_out);
     TlsRecordV.plain.view = &view;
     TlsRecord.plaintext_parse(EMBED_NULL);
     TEST_ASSERT_TRUE(TlsRecordV.n > 0u);
@@ -317,7 +317,7 @@ static void client_opens_the_flight(const Tls13ServerHello *sh, embed_word off, 
     Tls13Ks.early(EMBED_NULL);
     TEST_ASSERT_TRUE(Tls13KsV.ok);
     Tls13KsV.step.ecdhe = ecdhe;
-    Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
+    Tls13KsV.step.ecdhe_len = EMBED_SIZEOF(ecdhe);
     Tls13KsV.step.ch_sh_hash = ch_sh_hash;
     Tls13Ks.handshake(EMBED_NULL);
     cli_keys(&g_cli_hs_rx, g_cli_ks.s + TLS13_KS_SERVER_HS);
@@ -335,15 +335,15 @@ static void client_opens_the_flight(const Tls13ServerHello *sh, embed_word off, 
         TlsRecordV.sealed.rec_len = whole;
         TlsRecordV.sealed.info = &info;
         TlsRecordV.out_args.out = g_pt;
-        TlsRecordV.out_args.out_cap = sizeof(g_pt);
+        TlsRecordV.out_args.out_cap = EMBED_SIZEOF(g_pt);
         TlsRecord.unprotect(EMBED_NULL);
         TEST_ASSERT_TRUE_MESSAGE(TlsRecordV.ok, "the two ends hold other handshake keys");
-        TEST_ASSERT_TRUE(seen < sizeof(FLIGHT));
+        TEST_ASSERT_TRUE(seen < EMBED_SIZEOF(FLIGHT));
         TEST_ASSERT_EQUAL_HEX8(FLIGHT[seen], g_pt[0]);
         off += whole;
         seen++;
     }
-    TEST_ASSERT_EQUAL_UINT(sizeof(FLIGHT), seen);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(FLIGHT), seen);
 }
 #endif
 
@@ -390,7 +390,7 @@ void test_a_hybrid_offer_with_no_hybrid_share_gets_a_retry_for_it(void)
     const embed_u8 *const hrr_msg = first_plaintext(&hrr_len, &hrr_rec_len);
     TEST_ASSERT_EQUAL_UINT((embed_word)hrr_wrote, hrr_rec_len);
     static embed_u8 hrr[512];
-    TEST_ASSERT_TRUE(hrr_len <= sizeof(hrr));
+    TEST_ASSERT_TRUE(hrr_len <= EMBED_SIZEOF(hrr));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hrr, .src = hrr_msg, .bytes = hrr_len);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(HRR_RANDOM, hrr + 6, 32);
     Tls13ServerHello parsed;
@@ -415,7 +415,7 @@ void test_a_hybrid_offer_with_no_hybrid_share_gets_a_retry_for_it(void)
     EMBED_CALL(proxim.read, ProximusCfg, .dst = message_hash + 4, .at = sha256.finish(g_cli_hash_work),
                .size = (embed_word)IDEMIP_SHA256_LEN);
     sha256.begin(g_cli_hash_work);
-    sha256.take(g_cli_hash_work, message_hash, sizeof(message_hash));
+    sha256.take(g_cli_hash_work, message_hash, EMBED_SIZEOF(message_hash));
     sha256.take(g_cli_hash_work, hrr, hrr_len);
     sha256.take(g_cli_hash_work, g_ch, ch2_len);
     sha256.take(g_cli_hash_work, sh_msg, sh_len);
@@ -484,7 +484,7 @@ void test_a_classical_client_gets_x25519(void)
     Tls13KsV.bind.s = g_cli_ks_bytes;
     Tls13Ks.early(EMBED_NULL);
     Tls13KsV.step.ecdhe = ecdhe;
-    Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
+    Tls13KsV.step.ecdhe_len = EMBED_SIZEOF(ecdhe);
     Tls13KsV.step.ch_sh_hash = ch_sh_hash;
     Tls13Ks.handshake(EMBED_NULL);
     cli_keys(&g_cli_hs_rx, g_cli_ks.s + TLS13_KS_SERVER_HS);
@@ -496,7 +496,7 @@ void test_a_classical_client_gets_x25519(void)
     TlsRecordV.sealed.rec_len = whole;
     TlsRecordV.sealed.info = &info;
     TlsRecordV.out_args.out = g_pt;
-    TlsRecordV.out_args.out_cap = sizeof(g_pt);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(g_pt);
     TlsRecord.unprotect(EMBED_NULL);
     TEST_ASSERT_TRUE_MESSAGE(TlsRecordV.ok, "the two ends hold other handshake keys");
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_ENCRYPTED_EXTENSIONS, g_pt[0]);

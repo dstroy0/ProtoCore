@@ -33,7 +33,7 @@ typedef struct
 // covers them before anything runs.
 #define HAPPY_EYEBALLS_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    HAPPY_EYEBALLS_OFF_CTX + sizeof(HappyEyeballsCtx) <= PROTOCORE_HAPPY_EYEBALLS_BORROW,
+    HAPPY_EYEBALLS_OFF_CTX + EMBED_SIZEOF(HappyEyeballsCtx) <= PROTOCORE_HAPPY_EYEBALLS_BORROW,
     "PROTOCORE_HAPPY_EYEBALLS_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -42,7 +42,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    HAPPY_EYEBALLS_OFF_CTX % _Alignof(HappyEyeballsCtx) == 0,
+    HAPPY_EYEBALLS_OFF_CTX % EMBED_ALIGNOF(HappyEyeballsCtx) == 0,
     "HAPPY_EYEBALLS_OFF_CTX is not a multiple of alignof(HappyEyeballsCtx) - HAPPY_EYEBALLS_CTX() would "
     "return a misaligned "
     "pointer; pad the region ahead of it");

@@ -41,8 +41,8 @@ void dbench_run(void)
         DBENCH_BANNER("webhook");
         volatile int sink = 0;
         static char out[256];
-        DBENCH_OP("Webhook.ifttt_url", 200000, sink += ifttt_url(out, sizeof(out)));
-        DBENCH_OP("Webhook.ifttt_payload", 200000, sink += ifttt_payload(out, sizeof(out)));
+        DBENCH_OP("Webhook.ifttt_url", 200000, sink += ifttt_url(out, EMBED_SIZEOF(out)));
+        DBENCH_OP("Webhook.ifttt_payload", 200000, sink += ifttt_payload(out, EMBED_SIZEOF(out)));
         (void)sink;
         DBENCH_DONE();
     }

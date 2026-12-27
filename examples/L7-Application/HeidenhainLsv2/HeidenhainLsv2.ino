@@ -109,7 +109,7 @@ static bool txrx(int cid, embed_word tx_len, Lsv2Telegram *r, const char *label)
     TcpClientV.io.data = c_tx;
     TcpClientV.io.len = tx_len;
     TcpClient.send(protocore_tcp_client_span());
-    embed_word n = read_response(cid, c_rx, sizeof(c_rx));
+    embed_word n = read_response(cid, c_rx, EMBED_SIZEOF(c_rx));
     embed_word consumed = 0;
     if (!protocore_lsv2_parse(c_rx, n, r, &consumed))
     {
@@ -123,7 +123,7 @@ static bool txrx(int cid, embed_word tx_len, Lsv2Telegram *r, const char *label)
 static void query_run_info(int cid, embed_u16 sel, const char *label)
 {
     Lsv2Telegram r;
-    if (!txrx(cid, protocore_lsv2_build_run_info(c_tx, sizeof(c_tx), sel), &r, label))
+    if (!txrx(cid, protocore_lsv2_build_run_info(c_tx, EMBED_SIZEOF(c_tx), sel), &r, label))
     {
         return;
     }
@@ -164,7 +164,7 @@ static void run_session(const char *host)
 
     // gain INSPECT (read) access rights
     Lsv2Telegram r;
-    if (!txrx(cid, protocore_lsv2_build_login(c_tx, sizeof(c_tx), PROTOCORE_LSV2_LOGIN_INSPECT, nullptr), &r, "login") ||
+    if (!txrx(cid, protocore_lsv2_build_login(c_tx, EMBED_SIZEOF(c_tx), PROTOCORE_LSV2_LOGIN_INSPECT, nullptr), &r, "login") ||
         !protocore_lsv2_is_ok(&r))
     {
         Serial.println("[lsv2] login INSPECT failed");
@@ -179,7 +179,7 @@ static void run_session(const char *host)
     query_run_info(cid, LSV2_RI_OVERRIDE, "override");
 
     // drop all access rights
-    txrx(cid, protocore_lsv2_build_logout(c_tx, sizeof(c_tx), nullptr), &r, "logout");
+    txrx(cid, protocore_lsv2_build_logout(c_tx, EMBED_SIZEOF(c_tx), nullptr), &r, "logout");
     TcpClientV.cid = cid;
     TcpClient.close(protocore_tcp_client_span());
     Serial.println("[lsv2] done");

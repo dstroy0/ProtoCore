@@ -51,7 +51,7 @@ static bool eth_send(embed_u8, const embed_u8 *frame, embed_u16 len, void *)
     }
     embed_u32 us = (embed_u32)micros();
     PcapV.args.out = buf;
-    PcapV.args.cap = sizeof(buf);
+    PcapV.args.cap = EMBED_SIZEOF(buf);
     PcapV.rec.ts_sec = us / 1000000u;
     PcapV.rec.ts_usec = us % 1000000u;
     PcapV.rec.caplen = len;

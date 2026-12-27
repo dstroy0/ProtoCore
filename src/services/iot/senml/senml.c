@@ -55,15 +55,15 @@ static void json_number(const embed_u8 *work, protocore_json_writer *w, double d
     embed_word sb = 0;
     if (is_integral(d))
     {
-        sb = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = tmp, .cap = sizeof(tmp), .at = sb,
+        sb = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = tmp, .cap = EMBED_SIZEOF(tmp), .at = sb,
                         .sval = (embed_i64)d);
     }
     else
     {
-        sb = EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = tmp, .cap = sizeof(tmp), .at = sb, .real = d,
+        sb = EMBED_CALL(verba_fractio.g, VerbaFractioCfg, .out = tmp, .cap = EMBED_SIZEOF(tmp), .at = sb, .real = d,
                         .sig = SENML_JSON_NUMBER_DIGITS);
     }
-    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp, .cap = sizeof(tmp), .at = sb);
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp, .cap = EMBED_SIZEOF(tmp), .at = sb);
     JsonV.put_raw_args.w = w;
     JsonV.put_raw_args.literal = tmp;
     Json.put_raw(work);
@@ -350,12 +350,13 @@ void protocore_senml_resolve(const embed_u8 *work)
         SenmlResolved *o = &out[i];
         char *const sb_name_out = o->name;
         embed_word sb_name = 0;
-        sb_name = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_name_out, .cap = sizeof(o->name),
+        sb_name = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_name_out, .cap = EMBED_SIZEOF(o->name),
                              .at = sb_name, .text = base_name ? base_name : "");
-        sb_name = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_name_out, .cap = sizeof(o->name),
+        sb_name = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_name_out, .cap = EMBED_SIZEOF(o->name),
                              .at = sb_name, .text = r->name ? r->name : "");
-        (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_name_out, .cap = sizeof(o->name), .at = sb_name);
-        if (!EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .out = sb_name_out, .cap = sizeof(o->name), .at = sb_name))
+        (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_name_out, .cap = EMBED_SIZEOF(o->name),
+                         .at = sb_name);
+        if (!EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .out = sb_name_out, .cap = EMBED_SIZEOF(o->name), .at = sb_name))
         {
             // A part of a name is the name of another resource.
             o->name[0] = '\0';

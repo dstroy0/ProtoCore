@@ -383,7 +383,7 @@
 // MMGR_RING_WORDS machine words. MMgr takes that count from MMGR_RING_LOCULI of mmgr_settings.h. The
 // static_assert behind each borrow that uses it proves it against the size of the ring type.
 #include "memoria_anularis/memoria_anularis.h" // MMGR_RING_WORDS: the size of one ring of MMgr.
-#define PROTOCORE_RING_STORAGE_BYTES ((embed_word)MMGR_RING_WORDS * sizeof(embed_address))
+#define PROTOCORE_RING_STORAGE_BYTES ((embed_word)MMGR_RING_WORDS * EMBED_SIZEOF(embed_address))
 
 #ifndef PROTOCORE_UDP_LISTENER_BORROW
 #define PROTOCORE_UDP_LISTENER_BORROW                                                                                  \
@@ -1117,8 +1117,8 @@
 // Both of these are struct members (TcpConn::proto, TcpConn::iface, Listener::proto, and a route's interface gate).
 // Thus their width is per-connection BSS, and not a detail of the type. This file pins it, because the footprint comes
 // from the pool sizes in this file.
-EMBED_STATIC_ASSERT(sizeof(ProtoConn) == 1, "ProtoConn must stay one byte: it is a per-slot struct member");
-EMBED_STATIC_ASSERT(sizeof(protocore_if_kind) == 1,
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(ProtoConn) == 1, "ProtoConn must stay one byte: it is a per-slot struct member");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(protocore_if_kind) == 1,
                     "protocore_if_kind must stay one byte: it is a per-slot struct member");
 
 // ---------------------------------------------------------------------------

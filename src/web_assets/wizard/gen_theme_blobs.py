@@ -186,9 +186,9 @@ def render_source(themes):
         else:
             lines.append('    {"%s", %s},' % (name, c_ident(name)))
     lines.append("};")
-    # sizeof so the count stays correct whether or not the trademark-gated entries are compiled in.
+    # EMBED_SIZEOF so the count stays correct whether or not the trademark-gated entries are compiled in.
     lines.append(
-        "const embed_word PROTOCORE_THEME_BLOB_COUNT = sizeof(PROTOCORE_THEME_BLOBS) / sizeof(PROTOCORE_THEME_BLOBS[0]);"
+        "const embed_word PROTOCORE_THEME_BLOB_COUNT = EMBED_SIZEOF(PROTOCORE_THEME_BLOBS) / EMBED_SIZEOF(PROTOCORE_THEME_BLOBS[0]);"
     )
     lines += [
         "",

@@ -48,10 +48,10 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
 
         BacnetV.bvlc_build_args.buf = bvlc_buf;
-        BacnetV.bvlc_build_args.cap = sizeof(bvlc_buf);
+        BacnetV.bvlc_build_args.cap = EMBED_SIZEOF(bvlc_buf);
         BacnetV.bvlc_build_args.function = BVLC_FUNC_ORIGINAL_UNICAST;
         BacnetV.bvlc_build_args.npdu = npdu_local;
-        BacnetV.bvlc_build_args.npdu_len = sizeof(npdu_local);
+        BacnetV.bvlc_build_args.npdu_len = EMBED_SIZEOF(npdu_local);
         DBENCH_OP("Bacnet.bvlc_build", 50000, sinkz += (Bacnet.bvlc_build(bacnet_work), BacnetV.n));
 
         {
@@ -59,7 +59,7 @@ void dbench_run(void)
             const embed_u8 *p;
             embed_word plen;
             BacnetV.bvlc_parse_args.buf = bvlc_buf;
-            BacnetV.bvlc_parse_args.len = sizeof(bvlc_buf);
+            BacnetV.bvlc_parse_args.len = EMBED_SIZEOF(bvlc_buf);
             BacnetV.bvlc_parse_args.function = &func;
             BacnetV.bvlc_parse_args.npdu = &p;
             BacnetV.bvlc_parse_args.npdu_len = &plen;
@@ -67,7 +67,7 @@ void dbench_run(void)
         }
 
         BacnetV.npdu_build_args.buf = npdu_buf;
-        BacnetV.npdu_build_args.cap = sizeof(npdu_buf);
+        BacnetV.npdu_build_args.cap = EMBED_SIZEOF(npdu_buf);
         BacnetV.npdu_build_args.expecting_reply = EMBED_FALSE;
         BacnetV.npdu_build_args.priority = NPDU_PRIO_NORMAL;
         BacnetV.npdu_build_args.has_dest = EMBED_FALSE;
@@ -76,26 +76,26 @@ void dbench_run(void)
         BacnetV.npdu_build_args.dadr_len = 0;
         BacnetV.npdu_build_args.hop_count = 0;
         BacnetV.npdu_build_args.apdu = apdu_local;
-        BacnetV.npdu_build_args.apdu_len = sizeof(apdu_local);
+        BacnetV.npdu_build_args.apdu_len = EMBED_SIZEOF(apdu_local);
         DBENCH_OP("Bacnet.npdu_build local", 50000, sinkz += (Bacnet.npdu_build(bacnet_work), BacnetV.n));
 
         BacnetV.npdu_build_args.buf = npdu_buf;
-        BacnetV.npdu_build_args.cap = sizeof(npdu_buf);
+        BacnetV.npdu_build_args.cap = EMBED_SIZEOF(npdu_buf);
         BacnetV.npdu_build_args.expecting_reply = EMBED_TRUE;
         BacnetV.npdu_build_args.priority = NPDU_PRIO_NORMAL;
         BacnetV.npdu_build_args.has_dest = EMBED_TRUE;
         BacnetV.npdu_build_args.dnet = 0x0005;
         BacnetV.npdu_build_args.dadr = dadr_routed;
-        BacnetV.npdu_build_args.dadr_len = sizeof(dadr_routed);
+        BacnetV.npdu_build_args.dadr_len = EMBED_SIZEOF(dadr_routed);
         BacnetV.npdu_build_args.hop_count = 0xFF;
         BacnetV.npdu_build_args.apdu = apdu_routed;
-        BacnetV.npdu_build_args.apdu_len = sizeof(apdu_routed);
+        BacnetV.npdu_build_args.apdu_len = EMBED_SIZEOF(apdu_routed);
         DBENCH_OP("Bacnet.npdu_build routed", 50000, sinkz += (Bacnet.npdu_build(bacnet_work), BacnetV.n));
 
         {
             NpduInfo info;
             BacnetV.npdu_parse_args.buf = npdu_full;
-            BacnetV.npdu_parse_args.len = sizeof(npdu_full);
+            BacnetV.npdu_parse_args.len = EMBED_SIZEOF(npdu_full);
             BacnetV.npdu_parse_args.out = &info;
             DBENCH_OP("Bacnet.npdu_parse dest+src", 50000, sinkb = (Bacnet.npdu_parse(bacnet_work), BacnetV.ok));
         }

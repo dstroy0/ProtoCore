@@ -47,7 +47,7 @@ struct SshNetworkStorage
 // covers them before anything runs.
 #define SSH_NETWORK_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    SSH_NETWORK_OFF_CTX + sizeof(struct SshNetworkStorage) <= PROTOCORE_SSH_NETWORK_BORROW,
+    SSH_NETWORK_OFF_CTX + EMBED_SIZEOF(struct SshNetworkStorage) <= PROTOCORE_SSH_NETWORK_BORROW,
     "PROTOCORE_SSH_NETWORK_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 

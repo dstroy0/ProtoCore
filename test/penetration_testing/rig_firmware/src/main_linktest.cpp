@@ -74,7 +74,7 @@ void setup()
     {
         char ssid[33] = {0};
         PhysicalV.read.text = ssid;
-        PhysicalV.read.cap = sizeof(ssid);
+        PhysicalV.read.cap = EMBED_SIZEOF(ssid);
         Physical.wifi_ssid(protocore_physical_span());
         Serial.printf("LT wifi ssid=%s channel=%u rssi=%d\n", ssid, (unsigned)protocore_physical_channel(),
                       (int)protocore_physical_rssi());

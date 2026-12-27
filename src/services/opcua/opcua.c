@@ -561,7 +561,7 @@ embed_word protocore_opcua_build_open_response(const OpcUaOpenChannel *req, embe
 
     // Asymmetric security header (SecurityPolicy None: null sender cert + thumbprint).
     protocore_ua_w_u32(&w, channel_id);
-    protocore_ua_w_string(&w, OPCUA_POLICY_NONE_URI, (embed_i32)(sizeof(OPCUA_POLICY_NONE_URI) - 1));
+    protocore_ua_w_string(&w, OPCUA_POLICY_NONE_URI, (embed_i32)(EMBED_SIZEOF(OPCUA_POLICY_NONE_URI) - 1));
     protocore_ua_w_string(&w, EMBED_NULL, -1); // SenderCertificate
     protocore_ua_w_string(&w, EMBED_NULL, -1); // ReceiverCertificateThumbprint
 
@@ -805,7 +805,7 @@ void protocore_ua_w_endpoint_description(UaWriter *w, const OpcUaServerInfo *inf
     protocore_ua_w_string(w, EMBED_NULL, -1); // ServerCertificate (ByteString, null)
     protocore_ua_w_u32(w, 1);                 // MessageSecurityMode = None
     protocore_ua_w_string(w, OPCUA_POLICY_NONE_URI,
-                          (embed_i32)(sizeof(OPCUA_POLICY_NONE_URI) - 1)); // SecurityPolicyUri
+                          (embed_i32)(EMBED_SIZEOF(OPCUA_POLICY_NONE_URI) - 1)); // SecurityPolicyUri
     // UserIdentityTokens[] - one Anonymous policy.
     protocore_ua_w_i32(w, 1);
     protocore_ua_w_string(w, "anonymous", 9); // UserTokenPolicy.PolicyId
@@ -813,8 +813,9 @@ void protocore_ua_w_endpoint_description(UaWriter *w, const OpcUaServerInfo *inf
     protocore_ua_w_string(w, EMBED_NULL, -1); // IssuedTokenType
     protocore_ua_w_string(w, EMBED_NULL, -1); // IssuerEndpointUrl
     protocore_ua_w_string(w, EMBED_NULL, -1); // SecurityPolicyUri
-    protocore_ua_w_string(w, OPCUA_TRANSPORT_URI, (embed_i32)(sizeof(OPCUA_TRANSPORT_URI) - 1)); // TransportProfileUri
-    protocore_ua_w_u8(w, 0);                                                                     // SecurityLevel (Byte)
+    protocore_ua_w_string(w, OPCUA_TRANSPORT_URI,
+                          (embed_i32)(EMBED_SIZEOF(OPCUA_TRANSPORT_URI) - 1)); // TransportProfileUri
+    protocore_ua_w_u8(w, 0);                                                   // SecurityLevel (Byte)
 }
 
 embed_word protocore_opcua_build_create_session_response(const OpcUaMsg *req, embed_u32 session_id,
@@ -961,7 +962,7 @@ void protocore_ua_w_datavalue(UaWriter *w, const OpcUaVariant *v, embed_u32 stat
 
 embed_bool protocore_ua_r_variant(UaReader *r, OpcUaVariant *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     embed_u8 enc = protocore_ua_r_u8(r);
     if (enc & 0x80) // the array bit: this scalar decoder does not decode arrays
     {
@@ -1018,7 +1019,7 @@ embed_bool protocore_ua_r_variant(UaReader *r, OpcUaVariant *out)
 
 embed_bool protocore_ua_r_datavalue(UaReader *r, OpcUaVariant *out_value, embed_u32 *out_status)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out_value, .val = 0, .bytes = sizeof(*out_value));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out_value, .val = 0, .bytes = EMBED_SIZEOF(*out_value));
     if (out_status)
     {
         *out_status = OPCUA_STATUS_GOOD;
@@ -1430,7 +1431,7 @@ static embed_word browse_finish(UaWriter *w, OpcUaBrowsePoints *points, const Op
     const embed_word n = patch_size(w);
     if (n == 0u && points)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = points, .src = kept, .bytes = sizeof(*points));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = points, .src = kept, .bytes = EMBED_SIZEOF(*points));
     }
     return n;
 }
@@ -1578,7 +1579,8 @@ OpcUaBrowseHandler protocore_opcua_browse_handler(void)
 // a closed Session and a new SecureChannel free them. The last token stays. Thus an old token names no new point.
 static void opcua_points_free(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_opcua.points.point, .val = 0, .bytes = sizeof(s_opcua.points.point));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_opcua.points.point, .val = 0,
+               .bytes = EMBED_SIZEOF(s_opcua.points.point));
 }
 
 // Answers one MSG request: it builds the response of the service in s_opcua.resp, and gives its length. A request
@@ -1591,18 +1593,18 @@ static embed_word opcua_service_answer(const OpcUaMsg *msg, const embed_u8 *octe
     if (msg->type_id == OPCUA_ID_GET_ENDPOINTS_REQ)
     {
         n = protocore_opcua_build_get_endpoints_response(msg, &s_opcua.server_info, seq, now, s_opcua.resp,
-                                                         sizeof(s_opcua.resp));
+                                                         EMBED_SIZEOF(s_opcua.resp));
     }
     else if (msg->type_id == OPCUA_ID_CREATE_SESSION_REQ)
     {
         opcua_points_free();
         n = protocore_opcua_build_create_session_response(msg, ++s_opcua.session_id, ++s_opcua.auth_token, 1200000.0,
                                                           &s_opcua.server_info, seq, now, s_opcua.resp,
-                                                          sizeof(s_opcua.resp));
+                                                          EMBED_SIZEOF(s_opcua.resp));
     }
     else if (msg->type_id == OPCUA_ID_ACTIVATE_SESSION_REQ)
     {
-        n = protocore_opcua_build_activate_session_response(msg, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
+        n = protocore_opcua_build_activate_session_response(msg, seq, now, s_opcua.resp, EMBED_SIZEOF(s_opcua.resp));
     }
     else if (msg->type_id == OPCUA_ID_READ_REQ)
     {
@@ -1616,12 +1618,12 @@ static embed_word opcua_service_answer(const OpcUaMsg *msg, const embed_u8 *octe
         embed_u32 sts[PROTOCORE_OPCUA_READ_MAX];
         for (embed_u32 i = 0; i < rr.count; i++)
         {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &vals[i], .val = 0, .bytes = sizeof(vals[i]));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &vals[i], .val = 0, .bytes = EMBED_SIZEOF(vals[i]));
             embed_bool ok = s_opcua.read_handler &&
                             s_opcua.read_handler(rr.items[i].ns, rr.items[i].id, rr.items[i].attribute, &vals[i]);
             sts[i] = ok ? OPCUA_STATUS_GOOD : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
         }
-        n = protocore_opcua_build_read_response(&rr, vals, sts, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
+        n = protocore_opcua_build_read_response(&rr, vals, sts, seq, now, s_opcua.resp, EMBED_SIZEOF(s_opcua.resp));
     }
     else if (msg->type_id == OPCUA_ID_BROWSE_REQ)
     {
@@ -1632,7 +1634,7 @@ static embed_word opcua_service_answer(const OpcUaMsg *msg, const embed_u8 *octe
             return 0;
         }
         n = protocore_opcua_build_browse_response(&br, s_opcua.browse_handler, &s_opcua.points, seq, now, s_opcua.resp,
-                                                  sizeof(s_opcua.resp));
+                                                  EMBED_SIZEOF(s_opcua.resp));
     }
     else if (msg->type_id == PROTOCORE_UA_ID_BRWS_NEXT_REQ)
     {
@@ -1643,7 +1645,7 @@ static embed_word opcua_service_answer(const OpcUaMsg *msg, const embed_u8 *octe
             return 0;
         }
         n = protocore_opcua_build_browse_next_response(&bn, s_opcua.browse_handler, &s_opcua.points, seq, now,
-                                                       s_opcua.resp, sizeof(s_opcua.resp));
+                                                       s_opcua.resp, EMBED_SIZEOF(s_opcua.resp));
     }
     else if (msg->type_id == OPCUA_ID_WRITE_REQ)
     {
@@ -1660,22 +1662,22 @@ static embed_word opcua_service_answer(const OpcUaMsg *msg, const embed_u8 *octe
                                                                    wr.items[i].attribute, &wr.items[i].value)
                                            : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
         }
-        n = protocore_opcua_build_write_response(&wr, res, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
+        n = protocore_opcua_build_write_response(&wr, res, seq, now, s_opcua.resp, EMBED_SIZEOF(s_opcua.resp));
     }
     else if (msg->type_id == OPCUA_ID_CLOSE_SESSION_REQ)
     {
         opcua_points_free();
-        n = protocore_opcua_build_close_session_response(msg, seq, now, s_opcua.resp, sizeof(s_opcua.resp));
+        n = protocore_opcua_build_close_session_response(msg, seq, now, s_opcua.resp, EMBED_SIZEOF(s_opcua.resp));
     }
     else
     {
         n = protocore_opcua_build_service_fault(msg, OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED, seq, now, s_opcua.resp,
-                                                sizeof(s_opcua.resp));
+                                                EMBED_SIZEOF(s_opcua.resp));
     }
     if (n == 0)
     {
         n = protocore_opcua_build_service_fault(msg, PROTOCORE_UA_BAD_RESP_TOO_LARGE, seq, now, s_opcua.resp,
-                                                sizeof(s_opcua.resp));
+                                                EMBED_SIZEOF(s_opcua.resp));
     }
     return n;
 }
@@ -1712,7 +1714,7 @@ static void opcua_end(embed_u8 slot)
 // Sends the Error message with @p code, and closes the connection (Part 6 sec 7.1.2.5).
 static void opcua_refuse(embed_u8 slot, embed_u32 code, const char *reason)
 {
-    const embed_word len = protocore_opcua_build_error(code, reason, s_opcua.resp, sizeof(s_opcua.resp));
+    const embed_word len = protocore_opcua_build_error(code, reason, s_opcua.resp, EMBED_SIZEOF(s_opcua.resp));
     conn_io_send(slot, s_opcua.resp, len);
     opcua_end(slot);
 }
@@ -1769,7 +1771,7 @@ static embed_word opcua_hello_answer(const embed_u8 *msg, embed_word len)
 {
     OpcUaHello hello;
     return protocore_opcua_parse_hello(msg, len, &hello)
-               ? protocore_opcua_build_ack(&hello, s_opcua.resp, sizeof(s_opcua.resp))
+               ? protocore_opcua_build_ack(&hello, s_opcua.resp, EMBED_SIZEOF(s_opcua.resp))
                : 0;
 }
 
@@ -1790,7 +1792,7 @@ static embed_word opcua_open_answer(const embed_u8 *msg, embed_word len, embed_i
     const embed_u32 seq = ++s_opcua.seq;
     const embed_u32 lifetime = oc.requested_lifetime ? oc.requested_lifetime : 3600000u;
     return protocore_opcua_build_open_response(&oc, oc.secure_channel_id, token, seq, now, lifetime, s_opcua.resp,
-                                               sizeof(s_opcua.resp));
+                                               EMBED_SIZEOF(s_opcua.resp));
 }
 
 // Answers the whole message of @p conn. EMBED_FALSE when the connection must close: the message is malformed, or it is
@@ -1842,7 +1844,7 @@ void protocore_opcua_rx(embed_u8 slot)
             opcua_refuse(slot, PROTOCORE_OPCUA_BAD_TCP_MESSAGE_TYPE_INVALID, "message type");
             return;
         }
-        if (h.size > sizeof(conn->msg))
+        if (h.size > EMBED_SIZEOF(conn->msg))
         {
             opcua_refuse(slot, PROTOCORE_OPCUA_BAD_TCP_MESSAGE_TOO_LARGE, "message size");
             return;

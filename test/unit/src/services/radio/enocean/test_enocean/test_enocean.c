@@ -43,7 +43,7 @@ void test_esp3_crc8_published_table(void)
         {0x08, 0x38}, {0x0F, 0x2D}, {0x10, 0x70}, {0x14, 0x6C}, {0x20, 0xE0}, {0x40, 0xC7},
         {0x55, 0xAC}, {0x7A, 0x61}, {0x80, 0x89}, {0xF6, 0xCC}, {0xFF, 0xF3},
     };
-    for (embed_word i = 0; i < sizeof(TABLE) / sizeof(TABLE[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(TABLE) / EMBED_SIZEOF(TABLE[0]); i++)
     {
         const embed_u8 one = TABLE[i].octet;
         embed_u8 enocean_value = Enocean.esp3_crc8(enocean_work, &one, 1);
@@ -81,10 +81,11 @@ void test_esp3_published_crc_octets(void)
     static const embed_u8 DATA[1] = {0x00};
     static const embed_u8 WANT[] = {0x55, 0x00, 0x01, 0x00, 0x01, 0x6C, 0x00, 0x00};
     embed_u8 out[32];
-    embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 1, EMBED_NULL, 0, out, sizeof(out));
+    embed_u16 enocean_u16 =
+        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 1, EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     const embed_u16 n = enocean_u16;
-    TEST_ASSERT_EQUAL_UINT16(sizeof(WANT), n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(WANT), n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
 }
 
 // The field offsets that a gateway reads. They are sync, DATA length big-endian, OPTIONAL_DATA
@@ -95,8 +96,8 @@ void test_esp3_telegram_field_offsets(void)
     static const embed_u8 DATA[7] = {0xF6, 0x50, 0x00, 0x29, 0x26, 0x8C, 0x30};
     static const embed_u8 OPT[3] = {0x01, 0xFF, 0xFF};
     embed_u8 out[64];
-    embed_u16 enocean_u16 =
-        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), OPT, sizeof(OPT), out, sizeof(out));
+    embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, EMBED_SIZEOF(DATA), OPT,
+                                               EMBED_SIZEOF(OPT), out, EMBED_SIZEOF(out));
     const embed_u16 n = enocean_u16;
     TEST_ASSERT_EQUAL_UINT16(6 + 7 + 3 + 1, n);
 
@@ -107,8 +108,8 @@ void test_esp3_telegram_field_offsets(void)
     TEST_ASSERT_EQUAL_HEX8(0x01, out[4]); // PACKET type RADIO_ERP1
     embed_u8 enocean_value = Enocean.esp3_crc8(enocean_work, &out[1], 4);
     TEST_ASSERT_EQUAL_HEX8(enocean_value, out[5]);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, out + 6, sizeof(DATA));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(OPT, out + 6 + sizeof(DATA), sizeof(OPT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, out + 6, EMBED_SIZEOF(DATA));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(OPT, out + 6 + EMBED_SIZEOF(DATA), EMBED_SIZEOF(OPT));
     enocean_value = Enocean.esp3_crc8(enocean_work, &out[6], 10);
     TEST_ASSERT_EQUAL_HEX8(enocean_value, out[16]);
 }
@@ -120,29 +121,30 @@ void test_esp3_build_parse_round_trip(void)
     static const embed_u8 DATA[7] = {0xF6, 0x50, 0x00, 0x29, 0x26, 0x8C, 0x30};
     static const embed_u8 OPT[2] = {0x01, 0x02};
     embed_u8 wire[64];
-    embed_u16 enocean_u16 =
-        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), OPT, sizeof(OPT), wire, sizeof(wire));
+    embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, EMBED_SIZEOF(DATA), OPT,
+                                               EMBED_SIZEOF(OPT), wire, EMBED_SIZEOF(wire));
     const embed_u16 n = enocean_u16;
 
     protocore_esp3_packet p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     int enocean_n = Enocean.esp3_parse(enocean_work, wire, n, &p);
     TEST_ASSERT_EQUAL_INT((int)n, enocean_n);
     TEST_ASSERT_EQUAL_HEX8(ESP3_RADIO_ERP1, p.type);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(DATA), p.data_len);
-    TEST_ASSERT_EQUAL_UINT8(sizeof(OPT), p.opt_len);
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(DATA), p.data_len);
+    TEST_ASSERT_EQUAL_UINT8(EMBED_SIZEOF(OPT), p.opt_len);
     TEST_ASSERT_EQUAL_PTR(wire + 6, p.data);
-    TEST_ASSERT_EQUAL_PTR(wire + 6 + sizeof(DATA), p.opt);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, p.data, sizeof(DATA));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(OPT, p.opt, sizeof(OPT));
+    TEST_ASSERT_EQUAL_PTR(wire + 6 + EMBED_SIZEOF(DATA), p.opt);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, p.data, EMBED_SIZEOF(DATA));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(OPT, p.opt, EMBED_SIZEOF(OPT));
 
     // Every ESP3 packet type frames the same way; only the type octet differs.
     static const protocore_esp3_type TYPES[] = {ESP3_RADIO_ERP1, ESP3_RESPONSE,       ESP3_RADIO_SUB_TEL,
                                                 ESP3_EVENT,      ESP3_COMMON_COMMAND, ESP3_SMART_ACK,
                                                 ESP3_REMOTE_MAN, ESP3_RADIO_ERP2};
-    for (embed_word i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(TYPES) / EMBED_SIZEOF(TYPES[0]); i++)
     {
-        embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, TYPES[i], DATA, 1, EMBED_NULL, 0, wire, sizeof(wire));
+        embed_u16 enocean_u16 =
+            Enocean.esp3_build(enocean_work, TYPES[i], DATA, 1, EMBED_NULL, 0, wire, EMBED_SIZEOF(wire));
         const embed_u16 m = enocean_u16;
         int enocean_n = Enocean.esp3_parse(enocean_work, wire, m, &p);
         TEST_ASSERT_EQUAL_INT((int)m, enocean_n);
@@ -157,8 +159,8 @@ void test_esp3_parse_waits_for_the_whole_telegram(void)
     static const embed_u8 DATA[4] = {0xA5, 0x01, 0x02, 0x03};
     embed_u8 wire[32];
     protocore_esp3_packet p;
-    embed_u16 enocean_u16 =
-        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), EMBED_NULL, 0, wire, sizeof(wire));
+    embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, EMBED_SIZEOF(DATA), EMBED_NULL, 0,
+                                               wire, EMBED_SIZEOF(wire));
     const embed_u16 n = enocean_u16;
 
     for (embed_u16 k = 1; k < n; k++)
@@ -206,8 +208,8 @@ void test_esp3_resynchronizes_on_a_bad_frame(void)
     stream[3] = 0x00;
     stream[4] = 0x01;
     stream[5] = 0x00;
-    embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), EMBED_NULL, 0,
-                                               stream + 6, sizeof(stream) - 6);
+    embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, EMBED_SIZEOF(DATA), EMBED_NULL, 0,
+                                               stream + 6, EMBED_SIZEOF(stream) - 6);
     const embed_u16 n = enocean_u16;
     enocean_n = Enocean.esp3_parse(enocean_work, stream, (embed_u16)(6 + n), &p);
     TEST_ASSERT_EQUAL_INT(-1, enocean_n);
@@ -216,8 +218,8 @@ void test_esp3_resynchronizes_on_a_bad_frame(void)
 
     // A corrupted data octet fails CRC8D. CRC8D has this purpose.
     embed_u8 wire[32];
-    enocean_u16 =
-        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, sizeof(DATA), EMBED_NULL, 0, wire, sizeof(wire));
+    enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, EMBED_SIZEOF(DATA), EMBED_NULL, 0, wire,
+                                     EMBED_SIZEOF(wire));
     const embed_u16 m = enocean_u16;
     wire[7] ^= 0x01;
     enocean_n = Enocean.esp3_parse(enocean_work, wire, m, &p);
@@ -226,7 +228,7 @@ void test_esp3_resynchronizes_on_a_bad_frame(void)
     // A DATA length past the limit of this build is implausible. Thus the decoder finds the next sync,
     // and does not wait for octets that never come.
     static const embed_u8 TOO_LONG[6] = {0x55, 0x02, 0x01, 0x00, 0x01, 0x00}; // DATA length 513
-    enocean_n = Enocean.esp3_parse(enocean_work, TOO_LONG, sizeof(TOO_LONG), &p);
+    enocean_n = Enocean.esp3_parse(enocean_work, TOO_LONG, EMBED_SIZEOF(TOO_LONG), &p);
     TEST_ASSERT_EQUAL_INT(-1, enocean_n);
 }
 
@@ -236,14 +238,14 @@ void test_esp3_build_fails_closed(void)
     static const embed_u8 DATA[4] = {1, 2, 3, 4};
     embed_u8 out[16];
     embed_u16 enocean_u16 =
-        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 4, EMBED_NULL, 0, EMBED_NULL, sizeof(out));
+        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 4, EMBED_NULL, 0, EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16);
     enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 4, EMBED_NULL, 0, out, 10);
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16); // needs 11
     enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, DATA, 4, EMBED_NULL, 0, out, 11);
     TEST_ASSERT_EQUAL_UINT16(11, enocean_u16);
     enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, EMBED_NULL, PROTOCORE_ENOCEAN_MAX_DATA + 1,
-                                     EMBED_NULL, 0, out, sizeof(out));
+                                     EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16);
 }
 
@@ -254,7 +256,7 @@ void test_erp1_field_layout(void)
     // RPS (0xF6, rocker switches) carries one payload octet.
     static const embed_u8 RPS[7] = {0xF6, 0x50, 0x00, 0x29, 0x26, 0x8C, 0x30};
     protocore_erp1 e;
-    embed_bool enocean_ok = Enocean.erp1_parse(enocean_work, RPS, sizeof(RPS), &e);
+    embed_bool enocean_ok = Enocean.erp1_parse(enocean_work, RPS, EMBED_SIZEOF(RPS), &e);
     TEST_ASSERT_TRUE(enocean_ok);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_ERP_RORG_RPS, e.rorg);
     TEST_ASSERT_EQUAL_UINT8(1, e.payload_len);
@@ -265,7 +267,7 @@ void test_erp1_field_layout(void)
 
     // 4BS (0xA5, sensors) carries four.
     static const embed_u8 FOURBS[10] = {0xA5, 0x08, 0x28, 0x46, 0x0F, 0x01, 0x82, 0x5D, 0x8B, 0x00};
-    enocean_ok = Enocean.erp1_parse(enocean_work, FOURBS, sizeof(FOURBS), &e);
+    enocean_ok = Enocean.erp1_parse(enocean_work, FOURBS, EMBED_SIZEOF(FOURBS), &e);
     TEST_ASSERT_TRUE(enocean_ok);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_ERP_RORG_4BS, e.rorg);
     TEST_ASSERT_EQUAL_UINT8(4, e.payload_len);
@@ -274,7 +276,7 @@ void test_erp1_field_layout(void)
 
     // A telegram with no payload at all is still six octets: RORG, sender id, status.
     static const embed_u8 BARE[6] = {0xD2, 0x11, 0x22, 0x33, 0x44, 0x20};
-    enocean_ok = Enocean.erp1_parse(enocean_work, BARE, sizeof(BARE), &e);
+    enocean_ok = Enocean.erp1_parse(enocean_work, BARE, EMBED_SIZEOF(BARE), &e);
     TEST_ASSERT_TRUE(enocean_ok);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_ERP_RORG_VLD, e.rorg);
     TEST_ASSERT_EQUAL_UINT8(0, e.payload_len);
@@ -289,13 +291,13 @@ void test_erp1_round_trip(void)
     static const embed_u8 RORGS[] = {PROTOCORE_ERP_RORG_RPS, PROTOCORE_ERP_RORG_1BS, PROTOCORE_ERP_RORG_4BS,
                                      PROTOCORE_ERP_RORG_VLD, PROTOCORE_ERP_RORG_MSC, PROTOCORE_ERP_RORG_ADT,
                                      PROTOCORE_ERP_RORG_UTE};
-    for (embed_word i = 0; i < sizeof(RORGS); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(RORGS); i++)
     {
         for (embed_u8 plen = 0; plen <= 4; plen++)
         {
             embed_u8 out[16];
             embed_u16 enocean_u16 =
-                Enocean.erp1_build(enocean_work, out, sizeof(out), RORGS[i], PAYLOAD, plen, 0xFEDCBA98u, 0x30);
+                Enocean.erp1_build(enocean_work, out, EMBED_SIZEOF(out), RORGS[i], PAYLOAD, plen, 0xFEDCBA98u, 0x30);
             const embed_u16 n = enocean_u16;
             TEST_ASSERT_EQUAL_UINT16((embed_u16)(1 + plen + 5), n);
 
@@ -320,7 +322,7 @@ void test_erp1_fails_closed(void)
 {
     static const embed_u8 FIVE[5] = {0xF6, 0x00, 0x29, 0x26, 0x8C};
     protocore_erp1 e;
-    embed_bool enocean_ok = Enocean.erp1_parse(enocean_work, FIVE, sizeof(FIVE), &e);
+    embed_bool enocean_ok = Enocean.erp1_parse(enocean_work, FIVE, EMBED_SIZEOF(FIVE), &e);
     TEST_ASSERT_FALSE(enocean_ok);
     enocean_ok = Enocean.erp1_parse(enocean_work, EMBED_NULL, 6, &e);
     TEST_ASSERT_FALSE(enocean_ok);
@@ -329,9 +331,9 @@ void test_erp1_fails_closed(void)
 
     static const embed_u8 PAYLOAD[4] = {1, 2, 3, 4};
     embed_u8 out[16];
-    embed_u16 enocean_u16 = Enocean.erp1_build(enocean_work, EMBED_NULL, sizeof(out), 0xF6, PAYLOAD, 4, 1, 0);
+    embed_u16 enocean_u16 = Enocean.erp1_build(enocean_work, EMBED_NULL, EMBED_SIZEOF(out), 0xF6, PAYLOAD, 4, 1, 0);
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16);
-    enocean_u16 = Enocean.erp1_build(enocean_work, out, sizeof(out), 0xF6, EMBED_NULL, 4, 1, 0);
+    enocean_u16 = Enocean.erp1_build(enocean_work, out, EMBED_SIZEOF(out), 0xF6, EMBED_NULL, 4, 1, 0);
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16); // length, no payload
     enocean_u16 = Enocean.erp1_build(enocean_work, out, 9, 0xF6, PAYLOAD, 4, 1, 0);
     TEST_ASSERT_EQUAL_UINT16(0, enocean_u16); // needs 10
@@ -345,12 +347,13 @@ void test_erp1_inside_an_esp3_packet(void)
 {
     static const embed_u8 PAYLOAD[1] = {0x50};
     embed_u8 erp1[16];
-    embed_u16 enocean_u16 =
-        Enocean.erp1_build(enocean_work, erp1, sizeof(erp1), PROTOCORE_ERP_RORG_RPS, PAYLOAD, 1, 0x0029268Cu, 0x30);
+    embed_u16 enocean_u16 = Enocean.erp1_build(enocean_work, erp1, EMBED_SIZEOF(erp1), PROTOCORE_ERP_RORG_RPS, PAYLOAD,
+                                               1, 0x0029268Cu, 0x30);
     const embed_u16 elen = enocean_u16;
 
     embed_u8 wire[64];
-    enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, erp1, elen, EMBED_NULL, 0, wire, sizeof(wire));
+    enocean_u16 =
+        Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, erp1, elen, EMBED_NULL, 0, wire, EMBED_SIZEOF(wire));
     const embed_u16 wlen = enocean_u16;
 
     protocore_esp3_packet p;

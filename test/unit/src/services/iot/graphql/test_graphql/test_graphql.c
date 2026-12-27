@@ -45,7 +45,7 @@ static embed_bool arg_int(const struct protocore_gql_args *args, const char *nam
 static embed_bool resolver(const char *path, const struct protocore_gql_args *args, protocore_gql_value *out)
 {
     embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX);
-    if (n < sizeof(g_last_path))
+    if (n < EMBED_SIZEOF(g_last_path))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_last_path), .src = (path), .bytes = (n + 1));
     }
@@ -213,7 +213,7 @@ static const char *run(const char *doc)
     GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = resolver;
     GraphQLV.response.out = g_out;
-    GraphQLV.response.cap = sizeof(g_out);
+    GraphQLV.response.cap = EMBED_SIZEOF(g_out);
     GraphQL.execute(protocore_graphql_span());
     return g_out;
 }
@@ -244,7 +244,7 @@ void test_query_shorthand_matches_the_long_form(void)
         "query { user(id: 4) { name } }",
         "query GetUser { user(id: 4) { name } }",
     };
-    for (embed_word i = 0; i < sizeof(SPELLING) / sizeof(SPELLING[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(SPELLING) / EMBED_SIZEOF(SPELLING[0]); i++)
     {
         TEST_ASSERT_EQUAL_STRING_MESSAGE("{\"data\":{\"user\":{\"name\":\"Mark Zuckerberg\"}}}", run(SPELLING[i]),
                                          SPELLING[i]);
@@ -344,13 +344,13 @@ static embed_bool probe_resolver(const char *path, const struct protocore_gql_ar
 // sec 3.5 scalar kind the accessor asks for.
 void test_argument_accessors_are_named_and_typed(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (embed_u8)(0), .bytes = (sizeof(g_probe)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_probe)));
     GraphQLV.request.document = "{ probe(count: 7, label: \"kw\", flag: true) }";
     GraphQLV.request.len =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = probe_resolver;
     GraphQLV.response.out = g_out;
-    GraphQLV.response.cap = sizeof(g_out);
+    GraphQLV.response.cap = EMBED_SIZEOF(g_out);
     GraphQL.execute(protocore_graphql_span());
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"probe\":null}}", g_out);
 
@@ -373,7 +373,7 @@ void test_no_resolver_completes_every_leaf_as_null(void)
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = EMBED_NULL;
     GraphQLV.response.out = g_out;
-    GraphQLV.response.cap = sizeof(g_out);
+    GraphQLV.response.cap = EMBED_SIZEOF(g_out);
     GraphQL.execute(protocore_graphql_span());
     TEST_ASSERT_TRUE(GraphQLV.ok);
     TEST_ASSERT_EQUAL_STRING("{\"data\":{\"user\":{\"name\":null},\"id\":null}}", g_out);
@@ -402,12 +402,12 @@ void test_string_values_are_json_escaped(void)
 // or the argument is absent.
 static const char *label_of(const char *doc)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (embed_u8)(0), .bytes = (sizeof(g_probe)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_probe)));
     GraphQLV.request.document = doc;
     GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = probe_resolver;
     GraphQLV.response.out = g_out;
-    GraphQLV.response.cap = sizeof(g_out);
+    GraphQLV.response.cap = EMBED_SIZEOF(g_out);
     GraphQL.execute(protocore_graphql_span());
     return GraphQLV.ok && g_probe.str_ok ? g_probe.s : EMBED_NULL;
 }
@@ -440,7 +440,7 @@ void test_string_values_that_do_not_parse_are_request_errors(void)
         "{ probe(label: \"open) }",      "{ probe(label: \"\"\"block\"\"\") }",
         "{ probe(label: \"\\",
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_NULL_MESSAGE(label_of(BAD[i]), BAD[i]);
         TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, BAD[i]);
@@ -461,7 +461,7 @@ void test_request_error_carries_errors_and_no_data(void)
         "{ a } trailing", // Junk past the end of the operation.
         "notquery { a }", // Sec 2.3: the server executes only the query OperationType.
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         const char *got = run(BAD[i]);
         TEST_ASSERT_FALSE_MESSAGE(GraphQLV.ok, BAD[i]);
@@ -495,7 +495,7 @@ void test_out_of_scope_grammar_is_a_request_error(void)
         "{ f(list: [1, 2]) }",                                            // sec 2.9.7 list values
         "{ f(obj: {a: 1}) }",                                             // sec 2.9.8 input objects
     };
-    for (embed_word i = 0; i < sizeof(OUT) / sizeof(OUT[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(OUT) / EMBED_SIZEOF(OUT[0]); i++)
     {
         const char *got = run(OUT[i]);
         TEST_ASSERT_FALSE_MESSAGE(GraphQLV.ok, OUT[i]);
@@ -586,7 +586,7 @@ void test_short_buffer_reports_overflow(void)
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GraphQLV.request.document), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = resolver;
     GraphQLV.response.out = small;
-    GraphQLV.response.cap = sizeof(small);
+    GraphQLV.response.cap = EMBED_SIZEOF(small);
     GraphQL.execute(protocore_graphql_span());
     TEST_ASSERT_FALSE(GraphQLV.ok);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_OVERFLOW, GraphQLV.result);
@@ -600,7 +600,7 @@ void test_null_inputs_are_refused(void)
     GraphQLV.request.len = 0;
     GraphQLV.request.resolver = resolver;
     GraphQLV.response.out = g_out;
-    GraphQLV.response.cap = sizeof(g_out);
+    GraphQLV.response.cap = EMBED_SIZEOF(g_out);
     GraphQL.execute(protocore_graphql_span());
     TEST_ASSERT_FALSE(GraphQLV.ok);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result);
@@ -608,7 +608,7 @@ void test_null_inputs_are_refused(void)
     GraphQLV.request.document = "{ id }";
     GraphQLV.request.len = 6;
     GraphQLV.response.out = EMBED_NULL;
-    GraphQLV.response.cap = sizeof(g_out);
+    GraphQLV.response.cap = EMBED_SIZEOF(g_out);
     GraphQL.execute(protocore_graphql_span());
     TEST_ASSERT_FALSE(GraphQLV.ok);
 
@@ -639,12 +639,12 @@ void test_argument_accessor_without_values_reports_absence(void)
 // Execute @p doc with the probe resolver, and give the ok of the call.
 static embed_bool probe_run(const char *doc)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (embed_u8)(0), .bytes = (sizeof(g_probe)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_probe), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_probe)));
     GraphQLV.request.document = doc;
     GraphQLV.request.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX);
     GraphQLV.request.resolver = probe_resolver;
     GraphQLV.response.out = g_out;
-    GraphQLV.response.cap = sizeof(g_out);
+    GraphQLV.response.cap = EMBED_SIZEOF(g_out);
     GraphQL.execute(protocore_graphql_span());
     return GraphQLV.ok;
 }
@@ -657,7 +657,7 @@ static embed_word g_doc_n;
 static void doc_put(const char *text)
 {
     const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
-    TEST_ASSERT_TRUE(g_doc_n + n < sizeof(g_doc));
+    TEST_ASSERT_TRUE(g_doc_n + n < EMBED_SIZEOF(g_doc));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_doc + g_doc_n), .src = (text), .bytes = (n));
     g_doc_n += n;
     g_doc[g_doc_n] = '\0';
@@ -666,7 +666,7 @@ static void doc_put(const char *text)
 // Append @p count copies of @p fill to g_doc.
 static void doc_fill(char fill, embed_word count)
 {
-    TEST_ASSERT_TRUE(g_doc_n + count < sizeof(g_doc));
+    TEST_ASSERT_TRUE(g_doc_n + count < EMBED_SIZEOF(g_doc));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_doc + g_doc_n), .val = (embed_u8)(fill), .bytes = (count));
     g_doc_n += count;
     g_doc[g_doc_n] = '\0';
@@ -697,7 +697,7 @@ void test_number_values_follow_sec_2_9_1_and_2_9_2(void)
         "{ probe(count: 1E+2) }",    "{ probe(count: 6.0221413e23) }", "{ probe(count: 6.123456789e-1) }",
         "{ probe(count: -1.5e-3) }", "{ probe(count: 1e4000) }",       "{ probe(count: 1e-4000) }",
     };
-    for (embed_word i = 0; i < sizeof(FLOATS) / sizeof(FLOATS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(FLOATS) / EMBED_SIZEOF(FLOATS[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(probe_run(FLOATS[i]), FLOATS[i]);
         TEST_ASSERT_FALSE_MESSAGE(g_probe.int_ok, FLOATS[i]);
@@ -775,7 +775,7 @@ void test_the_string_pool_bound_is_a_request_error(void)
 
     static const char *const TAILS[] = {"x", "\\n", "\\u00e9"};
     static const embed_word FILL[] = {PROTOCORE_GQL_STRBUF - 1, PROTOCORE_GQL_STRBUF - 1, PROTOCORE_GQL_STRBUF - 2};
-    for (embed_word i = 0; i < sizeof(TAILS) / sizeof(TAILS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(TAILS) / EMBED_SIZEOF(TAILS[0]); i++)
     {
         doc_start("{ probe(label: \"");
         doc_fill('x', FILL[i]);

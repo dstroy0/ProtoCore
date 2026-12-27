@@ -50,7 +50,7 @@ void test_rfc7252_figure_16_request(void)
                                       'p',  'e',  'r',  'a',  't',  'u', 'r', 'e'};
     embed_u8 out[64];
     embed_word wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 0x7d34, EMBED_NULL, 0,
-                                          "temperature", EMBED_NULL, 0, out, sizeof(out));
+                                          "temperature", EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     const embed_word n = wisun_n;
     TEST_ASSERT_EQUAL_size_t(16, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, 16);
@@ -62,10 +62,10 @@ void test_leading_slash_is_not_a_segment(void)
     embed_u8 with[64];
     embed_u8 without[64];
     embed_word wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 0x7d34, EMBED_NULL, 0,
-                                          "/temperature", EMBED_NULL, 0, with, sizeof(with));
+                                          "/temperature", EMBED_NULL, 0, with, EMBED_SIZEOF(with));
     const embed_word a = wisun_n;
     wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 0x7d34, EMBED_NULL, 0, "temperature",
-                               EMBED_NULL, 0, without, sizeof(without));
+                               EMBED_NULL, 0, without, EMBED_SIZEOF(without));
     const embed_word b = wisun_n;
     TEST_ASSERT_EQUAL_size_t(b, a);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(without, with, a);
@@ -77,11 +77,11 @@ void test_type_field_selects_confirmable_or_not(void)
 {
     embed_u8 out[32];
     embed_word wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 1, EMBED_NULL, 0, EMBED_NULL,
-                                          EMBED_NULL, 0, out, sizeof(out));
+                                          EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(4, wisun_n);
     TEST_ASSERT_EQUAL_HEX8(0x40, out[0]);
     wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_NON, WISUN_COAP_GET, 1, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL, 0,
-                               out, sizeof(out));
+                               out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(4, wisun_n);
     TEST_ASSERT_EQUAL_HEX8(0x50, out[0]);
 
@@ -89,7 +89,7 @@ void test_type_field_selects_confirmable_or_not(void)
     TEST_ASSERT_EQUAL_HEX8(0x01, WISUN_COAP_GET);
     TEST_ASSERT_EQUAL_HEX8(0x03, WISUN_COAP_PUT);
     wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_PUT, 0xABCD, EMBED_NULL, 0, EMBED_NULL,
-                               EMBED_NULL, 0, out, sizeof(out));
+                               EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(4, wisun_n);
     TEST_ASSERT_EQUAL_HEX8(0x03, out[1]);
     TEST_ASSERT_EQUAL_HEX8(0xAB, out[2]); // Message ID is network byte order
@@ -101,8 +101,8 @@ void test_token_length_and_placement(void)
 {
     static const embed_u8 TOKEN[4] = {0xDE, 0xAD, 0xBE, 0xEF};
     embed_u8 out[64];
-    embed_word wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 0x0001, TOKEN, sizeof(TOKEN),
-                                          "temp", EMBED_NULL, 0, out, sizeof(out));
+    embed_word wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 0x0001, TOKEN,
+                                          EMBED_SIZEOF(TOKEN), "temp", EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     const embed_word n = wisun_n;
     TEST_ASSERT_EQUAL_size_t(4 + 4 + 1 + 4, n); // header + token + option header + "temp"
     TEST_ASSERT_EQUAL_HEX8(0x44, out[0]);       // Ver 1, CON, TKL 4
@@ -115,12 +115,12 @@ void test_token_length_and_placement(void)
     {
         embed_u8 big[16] = {0};
         embed_word wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 1, big, tkl, "a", EMBED_NULL,
-                                              0, out, sizeof(out));
+                                              0, out, EMBED_SIZEOF(out));
         TEST_ASSERT_EQUAL_size_t(0, wisun_n);
     }
     // A non-zero length with no token is refused and not read from nothing.
     wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 1, EMBED_NULL, 4, "a", EMBED_NULL, 0, out,
-                               sizeof(out));
+                               EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(0, wisun_n);
 }
 
@@ -133,7 +133,7 @@ void test_each_path_segment_is_its_own_option(void)
                                       0x04, 't',  'e',  'm'};                     // delta 0, len 4 (cut below)
     embed_u8 out[64];
     embed_word wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 42, EMBED_NULL, 0, "sensors/temp",
-                                          EMBED_NULL, 0, out, sizeof(out));
+                                          EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     const embed_word n = wisun_n;
     TEST_ASSERT_EQUAL_size_t(4 + 8 + 5, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, 16);
@@ -141,7 +141,7 @@ void test_each_path_segment_is_its_own_option(void)
 
     // Three segments: one option each, the last two at delta 0.
     wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 42, EMBED_NULL, 0, "a/b/c", EMBED_NULL, 0,
-                               out, sizeof(out));
+                               out, EMBED_SIZEOF(out));
     const embed_word m = wisun_n;
     TEST_ASSERT_EQUAL_size_t(4 + 2 + 2 + 2, m);
     TEST_ASSERT_EQUAL_HEX8(0xB1, out[4]);
@@ -160,7 +160,7 @@ void test_option_length_extension(void)
     static const char SEG12[] = "abcdefghijkl";
     embed_u8 out[512];
     embed_word wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 1, EMBED_NULL, 0, SEG12,
-                                          EMBED_NULL, 0, out, sizeof(out));
+                                          EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     embed_word n = wisun_n;
     TEST_ASSERT_EQUAL_size_t(4 + 1 + 12, n);
     TEST_ASSERT_EQUAL_HEX8(0xBC, out[4]); // delta 11, length 12, no extension
@@ -168,7 +168,7 @@ void test_option_length_extension(void)
     // 13 is the first length that needs the extension, and its extension octet is 13 - 13 = 0.
     static const char SEG13[] = "abcdefghijklm";
     wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 1, EMBED_NULL, 0, SEG13, EMBED_NULL, 0, out,
-                               sizeof(out));
+                               EMBED_SIZEOF(out));
     n = wisun_n;
     TEST_ASSERT_EQUAL_size_t(4 + 2 + 13, n);
     TEST_ASSERT_EQUAL_HEX8(0xBD, out[4]);
@@ -178,7 +178,7 @@ void test_option_length_extension(void)
     // 20 octets: nibble 13, extension 20 - 13 = 7.
     static const char SEG20[] = "abcdefghijklmnopqrst";
     wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 1, EMBED_NULL, 0, SEG20, EMBED_NULL, 0, out,
-                               sizeof(out));
+                               EMBED_SIZEOF(out));
     n = wisun_n;
     TEST_ASSERT_EQUAL_size_t(4 + 2 + 20, n);
     TEST_ASSERT_EQUAL_HEX8(0xBD, out[4]);
@@ -192,18 +192,18 @@ void test_payload_marker(void)
     static const embed_u8 BODY[6] = {'2', '2', '.', '3', ' ', 'C'};
     embed_u8 out[64];
     embed_word wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_PUT, 0x7d34, EMBED_NULL, 0, "temp",
-                                          BODY, sizeof(BODY), out, sizeof(out));
+                                          BODY, EMBED_SIZEOF(BODY), out, EMBED_SIZEOF(out));
     const embed_word n = wisun_n;
     TEST_ASSERT_EQUAL_size_t(4 + 5 + 1 + 6, n);
     TEST_ASSERT_EQUAL_HEX8(0xFF, out[9]);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(BODY, out + 10, 6);
 
     wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_PUT, 0x7d34, EMBED_NULL, 0, "temp", EMBED_NULL, 0,
-                               out, sizeof(out));
+                               out, EMBED_SIZEOF(out));
     const embed_word m = wisun_n;
     TEST_ASSERT_EQUAL_size_t(9, m); // header + option, no marker
     wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_PUT, 1, EMBED_NULL, 0, "a", EMBED_NULL, 4, out,
-                               sizeof(out));
+                               EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(0, wisun_n);
 }
 
@@ -212,7 +212,7 @@ void test_build_refuses_a_short_buffer(void)
 {
     embed_u8 out[64];
     embed_word wisun_n = Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_GET, 0x7d34, EMBED_NULL, 0,
-                                          "temperature", EMBED_NULL, 0, out, sizeof(out));
+                                          "temperature", EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     const embed_word exact = wisun_n;
     TEST_ASSERT_EQUAL_size_t(16, exact);
     for (embed_word cap = 0; cap < exact; cap++)
@@ -328,7 +328,7 @@ void test_nodes_json(void)
     Wisun.init(wisun_work, &fan, &br, storage, 2);
 
     char out[128];
-    embed_word wisun_n = Wisun.nodes_json(wisun_work, &fan, out, sizeof(out));
+    embed_word wisun_n = Wisun.nodes_json(wisun_work, &fan, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(2, wisun_n);
     TEST_ASSERT_EQUAL_STRING("[]", out);
 
@@ -339,7 +339,7 @@ void test_nodes_json(void)
     wisun_i32 = Wisun.node_register(wisun_work, &fan, &b, 2);
     TEST_ASSERT_EQUAL_INT(1, wisun_i32);
 
-    wisun_n = Wisun.nodes_json(wisun_work, &fan, out, sizeof(out));
+    wisun_n = Wisun.nodes_json(wisun_work, &fan, out, EMBED_SIZEOF(out));
     const embed_word n = wisun_n;
     TEST_ASSERT_EQUAL_STRING("[{\"addr\":\"fd00::a\",\"joined\":true},{\"addr\":\"2001:db8::1\",\"joined\":true}]",
                              out);
@@ -349,15 +349,15 @@ void test_nodes_json(void)
     for (embed_word cap = 1; cap <= n; cap++)
     {
         char small[128];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('x'), .bytes = (sizeof(small)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('x'), .bytes = (EMBED_SIZEOF(small)));
         embed_word wisun_n = Wisun.nodes_json(wisun_work, &fan, small, cap);
         TEST_ASSERT_EQUAL_size_t(0, wisun_n);
     }
     wisun_n = Wisun.nodes_json(wisun_work, &fan, out, 0);
     TEST_ASSERT_EQUAL_size_t(0, wisun_n);
-    wisun_n = Wisun.nodes_json(wisun_work, EMBED_NULL, out, sizeof(out));
+    wisun_n = Wisun.nodes_json(wisun_work, EMBED_NULL, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(0, wisun_n);
-    wisun_n = Wisun.nodes_json(wisun_work, &fan, EMBED_NULL, sizeof(out));
+    wisun_n = Wisun.nodes_json(wisun_work, &fan, EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(0, wisun_n);
 }
 
@@ -367,15 +367,15 @@ void test_a_segment_past_its_limit_is_refused(void)
 {
     static char path[0x10000u + 8u];
     static embed_u8 out[0x10000u + 64u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = path, .val = (embed_u8)'a', .bytes = sizeof(path) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = path, .val = (embed_u8)'a', .bytes = EMBED_SIZEOF(path) - 1u);
     TEST_ASSERT_EQUAL_size_t(
-        0u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, path, EMBED_NULL, 0, out, sizeof(out)));
+        0u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, path, EMBED_NULL, 0, out, EMBED_SIZEOF(out)));
     path[256] = '\0';
     TEST_ASSERT_EQUAL_size_t(
-        0u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, path, EMBED_NULL, 0, out, sizeof(out)));
+        0u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, path, EMBED_NULL, 0, out, EMBED_SIZEOF(out)));
     path[255] = '\0';
-    TEST_ASSERT_EQUAL_size_t(
-        4u + 2u + 255u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, path, EMBED_NULL, 0, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(4u + 2u + 255u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, path, EMBED_NULL, 0,
+                                                              out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_HEX8(0xBD, out[4]); // delta 11, and the length in one more octet
     TEST_ASSERT_EQUAL_UINT8(255u - 13u, out[5]);
 }
@@ -388,23 +388,24 @@ void test_each_short_capacity_gives_no_request(void)
     static const embed_u8 PAYLOAD[3] = {7, 8, 9};
     static const char PATH[] = "//sensors/temperature-1//";
     embed_u8 out[64];
-    const embed_word whole = Wisun.build_coap(wisun_work, 0, 1, 1, TOKEN, 2, PATH, PAYLOAD, 3, out, sizeof(out));
+    const embed_word whole = Wisun.build_coap(wisun_work, 0, 1, 1, TOKEN, 2, PATH, PAYLOAD, 3, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(4u + 2u + 1u + 7u + 2u + 13u + 1u + 3u, whole);
     for (embed_word cap = 0u; cap < whole; cap++)
     {
         TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, TOKEN, 2, PATH, PAYLOAD, 3, out, cap));
     }
+    TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, "", PAYLOAD, PROTOCORE_WORD_MAX,
+                                                  out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_size_t(
-        0u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, "", PAYLOAD, PROTOCORE_WORD_MAX, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_size_t(0u,
-                             Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, "", EMBED_NULL, 1, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_size_t(0u,
-                             Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 1, "", EMBED_NULL, 0, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, TOKEN, 9, "", EMBED_NULL, 0, out, sizeof(out)));
+        0u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, "", EMBED_NULL, 1, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_size_t(
-        0u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, "", EMBED_NULL, 0, EMBED_NULL, sizeof(out)));
+        0u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 1, "", EMBED_NULL, 0, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_size_t(
-        4u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL, 0, out, sizeof(out)));
+        0u, Wisun.build_coap(wisun_work, 0, 1, 1, TOKEN, 9, "", EMBED_NULL, 0, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_size_t(
+        0u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, "", EMBED_NULL, 0, EMBED_NULL, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_size_t(
+        4u, Wisun.build_coap(wisun_work, 0, 1, 1, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL, 0, out, EMBED_SIZEOF(out)));
 }
 
 // Each absent argument of the registry is refused. The index of a node that the call finds is an optional output.
@@ -426,6 +427,6 @@ void test_registry_absent_arguments(void)
     TEST_ASSERT_EQUAL_size_t(0u, Wisun.joined_count(wisun_work, &fan));
     TEST_ASSERT_EQUAL_size_t(0u, Wisun.joined_count(wisun_work, EMBED_NULL));
     char json[64];
-    TEST_ASSERT_TRUE(Wisun.nodes_json(wisun_work, &fan, json, sizeof(json)) > 0u);
+    TEST_ASSERT_TRUE(Wisun.nodes_json(wisun_work, &fan, json, EMBED_SIZEOF(json)) > 0u);
     TEST_ASSERT_EQUAL_STRING("[{\"addr\":\"fd00::1\",\"joined\":false}]", json);
 }

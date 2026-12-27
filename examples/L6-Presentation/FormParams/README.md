@@ -17,8 +17,8 @@ into your buffer, and returns if it found it. It works only with the
 ```cpp
 char name[48];
 char email[64];
-bool have_name = HttpParser.get_form(protocore_http_parser_span(), req, "name", name, sizeof(name));
-bool have_email = HttpParser.get_form(protocore_http_parser_span(), req, "email", email, sizeof(email));
+bool have_name = HttpParser.get_form(protocore_http_parser_span(), req, "name", name, EMBED_SIZEOF(name));
+bool have_email = HttpParser.get_form(protocore_http_parser_span(), req, "email", email, EMBED_SIZEOF(email));
 ```
 
 **More than one source.** A `?debug=1` query parameter (read with `HttpParser.get_query`) turns on more
@@ -86,8 +86,8 @@ void handle_form(embed_u8 slot_id, HttpReq *req)
 {
     char name[48];
     char email[64];
-    bool have_name = HttpParser.get_form(protocore_http_parser_span(), req, "name", name, sizeof(name));
-    bool have_email = HttpParser.get_form(protocore_http_parser_span(), req, "email", email, sizeof(email));
+    bool have_name = HttpParser.get_form(protocore_http_parser_span(), req, "name", name, EMBED_SIZEOF(name));
+    bool have_email = HttpParser.get_form(protocore_http_parser_span(), req, "email", email, EMBED_SIZEOF(email));
 
     if (!have_name && !have_email)
     {
@@ -101,11 +101,11 @@ void handle_form(embed_u8 slot_id, HttpReq *req)
     if (debug && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (debug), .cap = MMGR_CARCER_MAX, .other = ("1"), .ci = EMBED_FALSE)) == 0)
     {
         const char *ua = HttpParser.get_header(protocore_http_parser_span(), req, "User-Agent");
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"name\":\"") - 1u), "{\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"ua\":\"") - 1u), "\",\"ua\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(have_name ? name : "")), MMGR_VSTR((const char *)(have_email ? email : "")), MMGR_VSTR((const char *)(ua ? ua : ""))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 3u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"name\":\"") - 1u), "{\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\",\"ua\":\"") - 1u), "\",\"ua\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(have_name ? name : "")), MMGR_VSTR((const char *)(have_email ? email : "")), MMGR_VSTR((const char *)(ua ? ua : ""))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(EMBED_SIZEOF(body)), .spec = spec, .vals = values, .nvals = 3u); }());
     }
     else
     {
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"name\":\"") - 1u), "{\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(have_name ? name : "")), MMGR_VSTR((const char *)(have_email ? email : ""))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"name\":\"") - 1u), "{\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(have_name ? name : "")), MMGR_VSTR((const char *)(have_email ? email : ""))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(EMBED_SIZEOF(body)), .spec = spec, .vals = values, .nvals = 2u); }());
     }
     send_text(slot_id, 200, "application/json", body);
 }

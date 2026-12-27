@@ -339,7 +339,7 @@ static inline protocore_tpm_dev_sequence *protocore_tpm_dev_sequence_at(protocor
 }
 
 // The random octets of the deterministic variant of FIPS 204 sec 3.4, which are zeros
-static inline embed_bool protocore_tpm_dev_zeros(embed_u8 *out, size_t len)
+static inline embed_bool protocore_tpm_dev_zeros(embed_u8 *out, embed_size len)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = len);
     return EMBED_TRUE;
@@ -482,10 +482,10 @@ static inline embed_u32 protocore_tpm_dev_create_primary(protocore_tpm_dev *d, e
     // The seed of the key: SHAKE256 of the primary seed and the template.
     embed_u8 xi[IDEMIP_ML_DSA_SEED_LEN];
     (void)sha3.begin(d->sha3_work, IDEMIP_SHAKE256_RATE, IDEMIP_SHAKE_DOMAIN);
-    (void)sha3.take(d->sha3_work, d->seed, sizeof(d->seed));
+    (void)sha3.take(d->sha3_work, d->seed, EMBED_SIZEOF(d->seed));
     (void)sha3.take(d->sha3_work, d->command + public_start, public_size);
     (void)sha3.close(d->sha3_work);
-    (void)sha3.squeeze(d->sha3_work, xi, sizeof(xi));
+    (void)sha3.squeeze(d->sha3_work, xi, EMBED_SIZEOF(xi));
     object->set = (embed_u8)(parameter_set - 1u);
     if (!ml_dsa.expand(d->mldsa_work, object->set, xi, object->pk, object->sk))
     {
@@ -533,7 +533,7 @@ static inline embed_u32 protocore_tpm_dev_read_public(protocore_tpm_dev *d)
                .width = MMGR_ENDIAN_32);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = chain + 4u, .src = object->name, .bytes = PROTOCORE_TPM_DEV_NAME_BYTES);
     embed_u8 qualified[PROTOCORE_TPM_DEV_NAME_BYTES];
-    protocore_tpm_dev_name(d, chain, sizeof(chain), qualified);
+    protocore_tpm_dev_name(d, chain, EMBED_SIZEOF(chain), qualified);
     protocore_tpm_dev_put(d, PROTOCORE_TPM_DEV_NAME_BYTES, 2u);
     protocore_tpm_dev_put_bytes(d, qualified, PROTOCORE_TPM_DEV_NAME_BYTES);
     return PROTOCORE_TPM_DEV_RC_SUCCESS;
@@ -576,11 +576,11 @@ static inline embed_u32 protocore_tpm_dev_sign_start(protocore_tpm_dev *d)
 
     // tr = H(pk, 64), then M' = 0 || |ctx| || ctx in front of the message (FIPS 204 Algorithm 2 and Algorithm 7).
     (void)sha3.xof(d->sha3_work, IDEMIP_SHAKE256_RATE, key->pk, ml_dsa.sizes(key->set)->public_len, d->tr,
-                   sizeof(d->tr));
+                   EMBED_SIZEOF(d->tr));
     (void)sha3.begin(sequence->sponge, IDEMIP_SHAKE256_RATE, IDEMIP_SHAKE_DOMAIN);
-    protocore_tpm_dev_feed(sequence, d->tr, sizeof(d->tr));
+    protocore_tpm_dev_feed(sequence, d->tr, EMBED_SIZEOF(d->tr));
     const embed_u8 prefix[2] = {0u, (embed_u8)ctx_len};
-    protocore_tpm_dev_feed(sequence, prefix, sizeof(prefix));
+    protocore_tpm_dev_feed(sequence, prefix, EMBED_SIZEOF(prefix));
     protocore_tpm_dev_feed(sequence, ctx, ctx_len);
 
     protocore_tpm_dev_put(d, PROTOCORE_TPM_DEV_SEQUENCE_BASE + slot, 4u);
@@ -654,8 +654,8 @@ static inline embed_u32 protocore_tpm_dev_sign_complete(protocore_tpm_dev *d, em
         return part;
     }
     (void)sha3.close(sequence->sponge);
-    (void)sha3.squeeze(sequence->sponge, d->mu, sizeof(d->mu));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sequence, .val = 0, .bytes = sizeof(*sequence));
+    (void)sha3.squeeze(sequence->sponge, d->mu, EMBED_SIZEOF(d->mu));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sequence, .val = 0, .bytes = EMBED_SIZEOF(*sequence));
 
     const MlDsaSizes *const sizes = ml_dsa.sizes(key->set);
     const embed_u32 sig_len = sizes->signature_len;
@@ -667,7 +667,7 @@ static inline embed_u32 protocore_tpm_dev_sign_complete(protocore_tpm_dev *d, em
     {
         return PROTOCORE_TPM_DEV_RC_SIZE;
     }
-    const MlDsaMessage message = {.octets = d->mu, .len = sizeof(d->mu), .form = IDEMIP_ML_DSA_REPRESENT};
+    const MlDsaMessage message = {.octets = d->mu, .len = EMBED_SIZEOF(d->mu), .form = IDEMIP_ML_DSA_REPRESENT};
     if (!ml_dsa.sign(d->mldsa_work, key->set, protocore_tpm_dev_zeros, key->sk, sizes->secret_len, &message,
                      d->response + d->response_len))
     {
@@ -688,12 +688,12 @@ static inline embed_u32 protocore_tpm_dev_flush_context(protocore_tpm_dev *d)
     protocore_tpm_dev_sequence *const sequence = protocore_tpm_dev_sequence_at(d, handle);
     if (object)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = object, .val = 0, .bytes = sizeof(*object));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = object, .val = 0, .bytes = EMBED_SIZEOF(*object));
         return PROTOCORE_TPM_DEV_RC_SUCCESS;
     }
     if (sequence)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = sequence, .val = 0, .bytes = sizeof(*sequence));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = sequence, .val = 0, .bytes = EMBED_SIZEOF(*sequence));
         return PROTOCORE_TPM_DEV_RC_SUCCESS;
     }
     return PROTOCORE_TPM_DEV_RC_HANDLE;
@@ -1186,17 +1186,17 @@ static inline void protocore_tpm_dev_power_cycle(protocore_tpm_dev *d)
     d->response_at = 0u;
     d->spi_phase = PROTOCORE_TPM_DEV_SPI_HEADER;
     d->started = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = d->objects, .val = 0, .bytes = sizeof(d->objects));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = d->sequences, .val = 0, .bytes = sizeof(d->sequences));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = d->objects, .val = 0, .bytes = EMBED_SIZEOF(d->objects));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = d->sequences, .val = 0, .bytes = EMBED_SIZEOF(d->sequences));
 }
 
 /** @brief A new part: a burst of 64, no wait states, the test ID, and a primary seed of 32 bytes 0x5A. */
 static inline void protocore_tpm_dev_init(protocore_tpm_dev *d)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0, .bytes = sizeof(*d));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0, .bytes = EMBED_SIZEOF(*d));
     d->burst = 64u;
     d->did_vid = PROTOCORE_TPM_DEV_DID_VID;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = d->seed, .val = 0x5A, .bytes = sizeof(d->seed));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = d->seed, .val = 0x5A, .bytes = EMBED_SIZEOF(d->seed));
     protocore_tpm_dev_power_cycle(d);
 }
 

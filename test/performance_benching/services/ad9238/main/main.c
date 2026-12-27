@@ -44,16 +44,16 @@ void dbench_run(void)
         Ad9238V.build_write_args.reg_addr = (embed_u16)AD9238_REG_POWER_DOWN;
         Ad9238V.build_write_args.value = 0x01;
         Ad9238V.build_write_args.out = out3;
-        Ad9238V.build_write_args.cap = sizeof(out3);
+        Ad9238V.build_write_args.cap = EMBED_SIZEOF(out3);
         DBENCH_OP("Ad9238.build_write", 200000, (Ad9238.build_write(ad9238_work), sinkz += Ad9238V.n));
 
         Ad9238V.build_read_args.reg_addr = (embed_u16)AD9238_REG_CHIP_ID;
         Ad9238V.build_read_args.out = out2;
-        Ad9238V.build_read_args.cap = sizeof(out2);
+        Ad9238V.build_read_args.cap = EMBED_SIZEOF(out2);
         DBENCH_OP("Ad9238.build_read", 200000, (Ad9238.build_read(ad9238_work), sinkz += Ad9238V.n));
 
         Ad9238V.build_transfer_args.out = out3;
-        Ad9238V.build_transfer_args.cap = sizeof(out3);
+        Ad9238V.build_transfer_args.cap = EMBED_SIZEOF(out3);
         DBENCH_OP("Ad9238.build_transfer", 200000, (Ad9238.build_transfer(ad9238_work), sinkz += Ad9238V.n));
 
         (void)sinkb;

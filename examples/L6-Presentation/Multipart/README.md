@@ -84,7 +84,7 @@ void handle_upload(embed_u8 id, HttpReq *req)
     }
     const char *name = Multipart.get_field(multipart_work, &mp, "name");
     char out[160];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("parsed ") - 1u), "parsed "}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" part(s); field 'name' = ") - 1u), " part(s); field 'name' = "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((embed_i64)(mp.part_count)), MMGR_VSTR((const char *)(name ? name : "(absent)"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (embed_word)(sizeof(out)), .spec = spec, .vals = values, .nvals = 2u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("parsed ") - 1u), "parsed "}, MMGR_I64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" part(s); field 'name' = ") - 1u), " part(s); field 'name' = "}, MMGR_STR, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((embed_i64)(mp.part_count)), MMGR_VSTR((const char *)(name ? name : "(absent)"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (embed_word)(EMBED_SIZEOF(out)), .spec = spec, .vals = values, .nvals = 2u); }());
     send_text(id, 200, "text/plain", out);
 }
 

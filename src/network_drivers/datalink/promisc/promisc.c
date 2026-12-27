@@ -51,7 +51,7 @@ embed_bool protocore_promisc_wifi_frame_parse(const embed_u8 *work, const embed_
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
 
     const embed_u8 fc0 = frame[0];
     const embed_u8 fc1 = frame[1];
@@ -144,7 +144,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define PROMISC_OFF_CTX 0u
-EMBED_STATIC_ASSERT(PROMISC_OFF_CTX + sizeof(PromiscCtx) <= PROTOCORE_PROMISC_BORROW,
+EMBED_STATIC_ASSERT(PROMISC_OFF_CTX + EMBED_SIZEOF(PromiscCtx) <= PROTOCORE_PROMISC_BORROW,
                     "PROTOCORE_PROMISC_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -153,7 +153,7 @@ EMBED_STATIC_ASSERT(PROMISC_OFF_CTX + sizeof(PromiscCtx) <= PROTOCORE_PROMISC_BO
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    PROMISC_OFF_CTX % _Alignof(PromiscCtx) == 0,
+    PROMISC_OFF_CTX % EMBED_ALIGNOF(PromiscCtx) == 0,
     "PROMISC_OFF_CTX is not a multiple of alignof(PromiscCtx) - PROMISC_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 

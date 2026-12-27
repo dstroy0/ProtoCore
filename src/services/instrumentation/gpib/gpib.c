@@ -24,10 +24,10 @@ embed_word protocore_gpib_command(char *buf, embed_word cap, const char *cmd)
     }
     embed_word sb_cmd = 0;
     sb_cmd = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_cmd, .text = "++",
-                        .text_len = sizeof("++") - 1);
+                        .text_len = EMBED_SIZEOF("++") - 1);
     sb_cmd = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_cmd, .text = cmd);
     sb_cmd = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_cmd, .text = "\n",
-                        .text_len = sizeof("\n") - 1);
+                        .text_len = EMBED_SIZEOF("\n") - 1);
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_cmd);
 }
 
@@ -39,7 +39,7 @@ embed_word protocore_gpib_addr(char *buf, embed_word cap, embed_u8 pad, int sad)
     }
     embed_word sb_addr = 0;
     sb_addr = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_addr, .text = "++addr ",
-                         .text_len = sizeof("++addr ") - 1);
+                         .text_len = EMBED_SIZEOF("++addr ") - 1);
     sb_addr = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_addr, .val = pad);
     if (sad >= 0)
     {
@@ -47,7 +47,7 @@ embed_word protocore_gpib_addr(char *buf, embed_word cap, embed_u8 pad, int sad)
         sb_addr = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_addr, .sval = sad);
     }
     sb_addr = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_addr, .text = "\n",
-                         .text_len = sizeof("\n") - 1);
+                         .text_len = EMBED_SIZEOF("\n") - 1);
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_addr);
 }
 
@@ -62,19 +62,19 @@ embed_word protocore_gpib_read(char *buf, embed_word cap, GpibRead mode, embed_u
     {
     case UNTIL_EOI:
         sb_read = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_read,
-                             .text = "++read eoi\n", .text_len = sizeof("++read eoi\n") - 1);
+                             .text = "++read eoi\n", .text_len = EMBED_SIZEOF("++read eoi\n") - 1);
         break;
     case UNTIL_CHAR:
         sb_read = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_read,
-                             .text = "++read ", .text_len = sizeof("++read ") - 1);
+                             .text = "++read ", .text_len = EMBED_SIZEOF("++read ") - 1);
         sb_read = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_read, .val = ch);
         sb_read = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_read, .text = "\n",
-                             .text_len = sizeof("\n") - 1);
+                             .text_len = EMBED_SIZEOF("\n") - 1);
         break;
     case UNTIL_TIMEOUT:
     default:
         sb_read = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_read,
-                             .text = "++read\n", .text_len = sizeof("++read\n") - 1);
+                             .text = "++read\n", .text_len = EMBED_SIZEOF("++read\n") - 1);
         break;
     }
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_read);
@@ -88,7 +88,7 @@ embed_word protocore_gpib_spoll(char *buf, embed_word cap, int pad, int sad)
     }
     embed_word sb_spoll = 0;
     sb_spoll = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_spoll, .text = "++spoll",
-                          .text_len = sizeof("++spoll") - 1);
+                          .text_len = EMBED_SIZEOF("++spoll") - 1);
     if (pad >= 0)
     {
         sb_spoll = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = buf, .cap = cap, .at = sb_spoll, .ch = ' ');
@@ -101,7 +101,7 @@ embed_word protocore_gpib_spoll(char *buf, embed_word cap, int pad, int sad)
         }
     }
     sb_spoll = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_spoll, .text = "\n",
-                          .text_len = sizeof("\n") - 1);
+                          .text_len = EMBED_SIZEOF("\n") - 1);
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_spoll);
 }
 
@@ -113,12 +113,12 @@ embed_word protocore_gpib_eos(char *buf, embed_word cap, GpibEos eos)
     }
     embed_word sb_eos = 0;
     sb_eos = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_eos, .text = "++eos ",
-                        .text_len = sizeof("++eos ") - 1);
+                        .text_len = EMBED_SIZEOF("++eos ") - 1);
     // the wire field IS the enumerator's decimal value
     sb_eos =
         EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_eos, .sval = (embed_i64)eos);
     sb_eos = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_eos, .text = "\n",
-                        .text_len = sizeof("\n") - 1);
+                        .text_len = EMBED_SIZEOF("\n") - 1);
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_eos);
 }
 
@@ -267,7 +267,7 @@ embed_bool protocore_gpib_parse_version(const char *s, embed_word len, const cha
         return EMBED_FALSE;
     }
     static const char key[] = "version ";
-    const embed_word klen = sizeof(key) - 1;
+    const embed_word klen = EMBED_SIZEOF(key) - 1;
     if (len < klen)
     {
         return EMBED_FALSE;

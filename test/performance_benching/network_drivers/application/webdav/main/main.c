@@ -25,23 +25,23 @@ void dbench_run(void)
         volatile embed_word sink = 0;
         static char buf[4096];
         DBENCH_OP("protocore_webdav_ms_entry (1 file)", 100000,
-                  sink += Webdav.ms_entry(webdav_work, buf, sizeof(buf), 0, "/dav/report.txt", EMBED_FALSE, 4096, mtime,
-                                          "text/plain"));
+                  sink += Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), 0, "/dav/report.txt", EMBED_FALSE, 4096,
+                                          mtime, "text/plain"));
         DBENCH_OP("protocore_webdav propfind (dir+2)", 100000, {
-            embed_word webdav_n = Webdav.ms_begin(webdav_work, buf, sizeof(buf), 0);
+            embed_word webdav_n = Webdav.ms_begin(webdav_work, buf, EMBED_SIZEOF(buf), 0);
             embed_word len = webdav_n;
-            webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/", EMBED_TRUE, 0, mtime, "");
+            webdav_n = Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), len, "/dav/", EMBED_TRUE, 0, mtime, "");
             len = webdav_n;
-            webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/sensor-log.csv", EMBED_FALSE, 12800,
-                                       mtime, "text/csv");
+            webdav_n = Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), len, "/dav/sensor-log.csv", EMBED_FALSE,
+                                       12800, mtime, "text/csv");
             len = webdav_n;
-            webdav_n = Webdav.ms_end(webdav_work, buf, sizeof(buf), len);
+            webdav_n = Webdav.ms_end(webdav_work, buf, EMBED_SIZEOF(buf), len);
             len = webdav_n;
             sink += len;
         });
         static char esc[256];
         DBENCH_OP("protocore_webdav_xml_escape", 200000,
-                  sink += Webdav.xml_escape(webdav_work, esc, sizeof(esc), "/dav/a&b<c>\"d'e.txt"));
+                  sink += Webdav.xml_escape(webdav_work, esc, EMBED_SIZEOF(esc), "/dav/a&b<c>\"d'e.txt"));
         (void)sink;
         DBENCH_DONE();
     }

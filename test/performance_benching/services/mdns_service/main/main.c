@@ -41,7 +41,8 @@ void dbench_run(void)
             PROTOCORE_CONSOLE_OUT,
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (embed_u16)(sizeof("DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench\n") -
+                 (embed_u16)(EMBED_SIZEOF(
+                                 "DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench\n") -
                              1u),
                  "DB note: mdns_service is a pure ESP-IDF mdns pass-through - nothing to bench\n"},
                 MMGR_END},

@@ -212,7 +212,7 @@ void protocore_hostlink_build_read(const embed_u8 *work)
     HostlinkV.build_args.node = node;
     HostlinkV.build_args.header_code = "RD";
     HostlinkV.build_args.text = text;
-    HostlinkV.build_args.text_len = sizeof(text);
+    HostlinkV.build_args.text_len = EMBED_SIZEOF(text);
     protocore_hostlink_build(work);
     HostlinkV.build_args.text = EMBED_NULL;
 }

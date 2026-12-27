@@ -166,7 +166,7 @@ void test_an877_transfer_register_write(void)
 {
     embed_u8 out[4] = {0u, 0u, 0u, 0xEEu};
     Ad9238V.build_transfer_args.out = out;
-    Ad9238V.build_transfer_args.cap = sizeof(out);
+    Ad9238V.build_transfer_args.cap = EMBED_SIZEOF(out);
     Ad9238.build_transfer(ad9238_work);
     TEST_ASSERT_EQUAL_size_t(3u, Ad9238V.n);
     TEST_ASSERT_EQUAL_HEX8(0x00u, out[0]);
@@ -198,7 +198,7 @@ void test_an877_chip_id_read_transaction(void)
     embed_u8 out[3] = {0u, 0u, 0xEEu};
     Ad9238V.build_read_args.reg_addr = 0x001u;
     Ad9238V.build_read_args.out = out;
-    Ad9238V.build_read_args.cap = sizeof(out);
+    Ad9238V.build_read_args.cap = EMBED_SIZEOF(out);
     Ad9238.build_read(ad9238_work);
     TEST_ASSERT_EQUAL_size_t(2u, Ad9238V.n);
     TEST_ASSERT_EQUAL_HEX8(0x80u, out[0]);
@@ -222,7 +222,7 @@ void test_an877_output_mode_write_transaction(void)
     Ad9238V.build_write_args.reg_addr = 0x014u;
     Ad9238V.build_write_args.value = 0x01u;
     Ad9238V.build_write_args.out = out;
-    Ad9238V.build_write_args.cap = sizeof(out);
+    Ad9238V.build_write_args.cap = EMBED_SIZEOF(out);
     Ad9238.build_write(ad9238_work);
     TEST_ASSERT_EQUAL_size_t(3u, Ad9238V.n);
     TEST_ASSERT_EQUAL_HEX8(0x00u, out[0]);
@@ -340,7 +340,7 @@ void test_named_register_addresses_are_distinct(void)
         (embed_u16)AD9238_REG_ANALOG_INPUT,     (embed_u16)AD9238_REG_TEST_IO,      (embed_u16)AD9238_REG_OFFSET_ADJUST,
         (embed_u16)AD9238_REG_DEVICE_UPDATE,
     };
-    const embed_word n = sizeof(REG) / sizeof(REG[0]);
+    const embed_word n = EMBED_SIZEOF(REG) / EMBED_SIZEOF(REG[0]);
     for (embed_word i = 0; i < n; i++)
     {
         TEST_ASSERT_TRUE(REG[i] <= 0x1FFFu);
@@ -348,7 +348,7 @@ void test_named_register_addresses_are_distinct(void)
         Ad9238V.build_write_args.reg_addr = REG[i];
         Ad9238V.build_write_args.value = 0x00u;
         Ad9238V.build_write_args.out = out;
-        Ad9238V.build_write_args.cap = sizeof(out);
+        Ad9238V.build_write_args.cap = EMBED_SIZEOF(out);
         Ad9238.build_write(ad9238_work);
         TEST_ASSERT_EQUAL_size_t(3u, Ad9238V.n);
         embed_u16 word = (embed_u16)(((embed_u16)out[0] << 8) | out[1]);

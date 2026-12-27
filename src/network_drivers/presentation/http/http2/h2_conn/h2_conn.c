@@ -71,7 +71,7 @@ typedef struct
 #define H2_CTL_FRAME_MAX (H2_FRAME_HEADER_LEN + 8)
 
 #define H2_CONN_OFF_CTX 0u
-#define H2_CONN_OFF_FBUF (H2_CONN_OFF_CTX + sizeof(H2ConnCtx))
+#define H2_CONN_OFF_FBUF (H2_CONN_OFF_CTX + EMBED_SIZEOF(H2ConnCtx))
 #define H2_CONN_OFF_HBLOCK (H2_CONN_OFF_FBUF + PROTOCORE_H2_MAX_FRAME)
 #define H2_CONN_OFF_HSCRATCH (H2_CONN_OFF_HBLOCK + PROTOCORE_H2_HDR_BLOCK)
 #define H2_CONN_OFF_FHDR (H2_CONN_OFF_HSCRATCH + PROTOCORE_H2_HDR_BLOCK)
@@ -84,7 +84,7 @@ EMBED_STATIC_ASSERT(H2_CONN_OFF_CTL + H2_CTL_FRAME_MAX <= PROTOCORE_H2_CONN_BORR
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(H2_CONN_OFF_CTX % _Alignof(H2ConnCtx) == 0,
+EMBED_STATIC_ASSERT(H2_CONN_OFF_CTX % EMBED_ALIGNOF(H2ConnCtx) == 0,
                     "H2_CONN_OFF_CTX is not a multiple of alignof(H2ConnCtx) - H2_CONN_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -136,7 +136,7 @@ static H2Stream *alloc_stream(embed_u8 *work, embed_u32 id)
         if (H2_CONN_CTX(work)->streams[i].id == 0)
         {
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &H2_CONN_CTX(work)->streams[i], .val = 0,
-                       .bytes = sizeof H2_CONN_CTX(work)->streams[i]);
+                       .bytes = EMBED_SIZEOF(H2_CONN_CTX(work)->streams[i]));
             H2_CONN_CTX(work)->streams[i].id = id;
             H2_CONN_CTX(work)->streams[i].state = H2_ST_OPEN;
             H2_CONN_CTX(work)->streams[i].send_window = (embed_i32)H2_CONN_CTX(work)->peer.initial_window_size;
@@ -174,7 +174,7 @@ static void send_our_settings(const embed_u8 *work)
     static const embed_u32 vals[4] = {0, PROTOCORE_H2_MAX_STREAMS, 65535, PROTOCORE_H2_MAX_FRAME};
     embed_u8 buf[H2_FRAME_HEADER_LEN + 4 * 6];
     H2FrameV.build_settings_args.buf = buf;
-    H2FrameV.build_settings_args.cap = sizeof buf;
+    H2FrameV.build_settings_args.cap = EMBED_SIZEOF(buf);
     H2FrameV.build_settings_args.ids = ids;
     H2FrameV.build_settings_args.vals = vals;
     H2FrameV.build_settings_args.n = 4;
@@ -199,7 +199,7 @@ static embed_word build_settings_ack(embed_u8 *work, embed_u8 *out, embed_word c
 static void send_control(embed_u8 *work, embed_word (*build)(embed_u8 *, embed_u8 *, embed_word))
 {
     embed_u8 buf[H2_FRAME_HEADER_LEN + 16];
-    embed_word n = build(work, buf, sizeof buf);
+    embed_word n = build(work, buf, EMBED_SIZEOF(buf));
     // The builder here (SETTINGS ACK, 9 bytes) fits this 25-byte buffer. Thus the code never gets to the zero return.
     // It stays for a builder that can fail. Such a builder must not write a short frame with no error.
     if (n)
@@ -763,7 +763,7 @@ static embed_bool process_frame(embed_u8 *work)
 
 void protocore_h2_conn_init(embed_u8 *work)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = H2_CONN_CTX(work), .val = 0, .bytes = sizeof(H2ConnCtx));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = H2_CONN_CTX(work), .val = 0, .bytes = EMBED_SIZEOF(H2ConnCtx));
     H2_CONN_CTX(work)->cb = *H2ConnV.init_args.cb;
     H2_CONN_CTX(work)->phase = 0;
     H2FrameV.settings_args.s = &H2_CONN_CTX(work)->peer;
@@ -967,7 +967,7 @@ static void h2_goaway_run(embed_u8 *work, embed_u32 error)
 {
     embed_u8 buf[H2_FRAME_HEADER_LEN + 8];
     H2FrameV.goaway_args.buf = buf;
-    H2FrameV.goaway_args.cap = sizeof buf;
+    H2FrameV.goaway_args.cap = EMBED_SIZEOF(buf);
     H2FrameV.goaway_args.last_stream_id = H2_CONN_CTX(work)->last_peer_stream;
     H2FrameV.goaway_args.error = error;
     H2Frame.build_goaway(work);

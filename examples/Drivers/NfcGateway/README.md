@@ -28,7 +28,7 @@ static int protocore_pn532_command(const embed_u8 *cmd, embed_u8 cmd_len, embed_
     Pn532V.build_frame_args.data = cmd;
     Pn532V.build_frame_args.len = cmd_len;
     Pn532V.build_frame_args.out = frame;
-    Pn532V.build_frame_args.cap = sizeof(frame);
+    Pn532V.build_frame_args.cap = EMBED_SIZEOF(frame);
     Pn532.build_frame(pn532_work);
     embed_u16 n = Pn532V.len;
     if (n == 0 || !protocore_pn532_write(frame, (embed_u8)n))

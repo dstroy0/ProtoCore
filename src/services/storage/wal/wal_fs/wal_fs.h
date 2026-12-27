@@ -99,12 +99,12 @@ EMBED_INLINE embed_bool protocore_wal_fs_prealloc(const protocore_mnt_backend *f
         return EMBED_FALSE;
     }
     embed_u8 z[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = z, .bytes = sizeof z, .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = z, .bytes = EMBED_SIZEOF(z), .val = 0);
     embed_u64 left = size;
     embed_bool ok = EMBED_TRUE;
     while (left)
     {
-        embed_word n = left < sizeof z ? (embed_word)left : sizeof z;
+        embed_word n = left < EMBED_SIZEOF(z) ? (embed_word)left : EMBED_SIZEOF(z);
         if (fs->write(h, z, n) != (int)n)
         {
             ok = EMBED_FALSE;

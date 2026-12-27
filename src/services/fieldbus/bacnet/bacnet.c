@@ -430,7 +430,7 @@ void protocore_bacnet_apdu_parse(const embed_u8 *work)
         BacnetV.ok = EMBED_FALSE;
         return;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     out->pdu_type = (embed_u8)(apdu[0] >> 4);
     embed_word p = 1;
     switch (out->pdu_type)

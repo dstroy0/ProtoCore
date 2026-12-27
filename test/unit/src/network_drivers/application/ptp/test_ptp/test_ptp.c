@@ -61,7 +61,7 @@ static const embed_u8 REQ_ID[8] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x11, 0x2
 
 static void base_header(protocore_ptp_header *h)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (h), .val = (embed_u8)(0), .bytes = (sizeof(*h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (h), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*h)));
     h->version = 2;
     h->domain = 0;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (h->clock_identity), .src = (CLOCK_ID), .bytes = (8));
@@ -102,7 +102,7 @@ void test_timestamp_published_example(void)
     PtpV.ts_write_args.ts = &ts;
     Ptp.ts_write(ptp_work);
     static const embed_u8 WANT[10] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x01};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, w, sizeof(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, w, EMBED_SIZEOF(WANT));
 }
 
 // RFC 8877 sec 4.3: PTP uses an 80-bit timestamp format. 80 bits = 10 octets. The low 32 bits are
@@ -119,7 +119,7 @@ void test_timestamp_octet_layout(void)
     PtpV.ts_write_args.ts = &ts;
     Ptp.ts_write(ptp_work);
     static const embed_u8 WANT[10] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, w, sizeof(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, w, EMBED_SIZEOF(WANT));
 
     protocore_ptp_timestamp back;
     PtpV.ts_read_args.p = w;
@@ -146,7 +146,7 @@ void test_timestamp_octet_layout(void)
 void test_nanosecond_conversion_is_exact_and_carries_at_one_second(void)
 {
     static const embed_i64 NS[] = {0, 1, 999999999LL, 1000000000LL, 1000000001LL, 1234567890123456789LL};
-    for (embed_word i = 0; i < sizeof(NS) / sizeof(NS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(NS) / EMBED_SIZEOF(NS[0]); i++)
     {
         protocore_ptp_timestamp ts;
         PtpV.ts_from_ns_args.ns = NS[i];
@@ -209,7 +209,7 @@ void test_correction_field_published_example(void)
 
     embed_u8 buf[PROTOCORE_PTP_HEADER_LEN];
     PtpV.build_header_args.buf = buf;
-    PtpV.build_header_args.cap = sizeof(buf);
+    PtpV.build_header_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_header_args.h = &h;
     PtpV.build_header_args.body_len = 0;
     Ptp.build_header(ptp_work);
@@ -221,7 +221,7 @@ void test_correction_field_published_example(void)
 
     protocore_ptp_header back;
     PtpV.parse_header_args.s = buf;
-    PtpV.parse_header_args.len = sizeof(buf);
+    PtpV.parse_header_args.len = EMBED_SIZEOF(buf);
     PtpV.parse_header_args.h = &back;
     Ptp.parse_header(ptp_work);
     TEST_ASSERT_TRUE(PtpV.ok);
@@ -229,7 +229,7 @@ void test_correction_field_published_example(void)
 
     h.correction = -163840LL;
     PtpV.build_header_args.buf = buf;
-    PtpV.build_header_args.cap = sizeof(buf);
+    PtpV.build_header_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_header_args.h = &h;
     PtpV.build_header_args.body_len = 0;
     Ptp.build_header(ptp_work);
@@ -237,7 +237,7 @@ void test_correction_field_published_example(void)
     static const embed_u8 WANT_NEG[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFD, 0x80, 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_NEG, buf + 8, 8);
     PtpV.parse_header_args.s = buf;
-    PtpV.parse_header_args.len = sizeof(buf);
+    PtpV.parse_header_args.len = EMBED_SIZEOF(buf);
     PtpV.parse_header_args.h = &back;
     Ptp.parse_header(ptp_work);
     TEST_ASSERT_TRUE(PtpV.ok);
@@ -281,7 +281,7 @@ void test_common_header_field_offsets(void)
     embed_u8 buf[PROTOCORE_PTP_HEADER_LEN];
     TEST_ASSERT_EQUAL_size_t(34, (embed_word)PROTOCORE_PTP_HEADER_LEN);
     PtpV.build_header_args.buf = buf;
-    PtpV.build_header_args.cap = sizeof(buf);
+    PtpV.build_header_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_header_args.h = &h;
     PtpV.build_header_args.body_len = 30;
     Ptp.build_header(ptp_work);
@@ -332,7 +332,7 @@ void test_header_round_trip(void)
 
     embed_u8 buf[PROTOCORE_PTP_HEADER_LEN];
     PtpV.build_header_args.buf = buf;
-    PtpV.build_header_args.cap = sizeof(buf);
+    PtpV.build_header_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_header_args.h = &h;
     PtpV.build_header_args.body_len = 20;
     Ptp.build_header(ptp_work);
@@ -340,7 +340,7 @@ void test_header_round_trip(void)
 
     protocore_ptp_header g;
     PtpV.parse_header_args.s = buf;
-    PtpV.parse_header_args.len = sizeof(buf);
+    PtpV.parse_header_args.len = EMBED_SIZEOF(buf);
     PtpV.parse_header_args.h = &g;
     Ptp.parse_header(ptp_work);
     TEST_ASSERT_TRUE(PtpV.ok);
@@ -430,12 +430,12 @@ void test_message_lengths(void)
     base_header(&h);
     protocore_ptp_timestamp ts = {12, 500};
     protocore_ptp_announce a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(a)));
     a.origin = ts;
     embed_u8 buf[128];
 
     PtpV.build_sync_args.buf = buf;
-    PtpV.build_sync_args.cap = sizeof(buf);
+    PtpV.build_sync_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_sync_args.h = &h;
     PtpV.build_sync_args.origin = &ts;
     Ptp.build_sync(ptp_work);
@@ -443,7 +443,7 @@ void test_message_lengths(void)
     TEST_ASSERT_EQUAL_UINT16(44, be16(buf + 2));
 
     PtpV.build_follow_up_args.buf = buf;
-    PtpV.build_follow_up_args.cap = sizeof(buf);
+    PtpV.build_follow_up_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_follow_up_args.h = &h;
     PtpV.build_follow_up_args.precise = &ts;
     Ptp.build_follow_up(ptp_work);
@@ -451,7 +451,7 @@ void test_message_lengths(void)
     TEST_ASSERT_EQUAL_UINT16(44, be16(buf + 2));
 
     PtpV.build_pdelay_req_args.buf = buf;
-    PtpV.build_pdelay_req_args.cap = sizeof(buf);
+    PtpV.build_pdelay_req_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_req_args.h = &h;
     PtpV.build_pdelay_req_args.origin = &ts;
     Ptp.build_pdelay_req(ptp_work);
@@ -459,7 +459,7 @@ void test_message_lengths(void)
     TEST_ASSERT_EQUAL_UINT16(54, be16(buf + 2));
 
     PtpV.build_pdelay_resp_args.buf = buf;
-    PtpV.build_pdelay_resp_args.cap = sizeof(buf);
+    PtpV.build_pdelay_resp_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_resp_args.h = &h;
     PtpV.build_pdelay_resp_args.recv = &ts;
     PtpV.build_pdelay_resp_args.req_clock_id = REQ_ID;
@@ -469,7 +469,7 @@ void test_message_lengths(void)
     TEST_ASSERT_EQUAL_UINT16(54, be16(buf + 2));
 
     PtpV.build_pdelay_resp_follow_up_args.buf = buf;
-    PtpV.build_pdelay_resp_follow_up_args.cap = sizeof(buf);
+    PtpV.build_pdelay_resp_follow_up_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_resp_follow_up_args.h = &h;
     PtpV.build_pdelay_resp_follow_up_args.origin = &ts;
     PtpV.build_pdelay_resp_follow_up_args.req_clock_id = REQ_ID;
@@ -479,7 +479,7 @@ void test_message_lengths(void)
     TEST_ASSERT_EQUAL_UINT16(54, be16(buf + 2));
 
     PtpV.build_announce_args.buf = buf;
-    PtpV.build_announce_args.cap = sizeof(buf);
+    PtpV.build_announce_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_announce_args.h = &h;
     PtpV.build_announce_args.a = &a;
     Ptp.build_announce(ptp_work);
@@ -487,13 +487,13 @@ void test_message_lengths(void)
     TEST_ASSERT_EQUAL_UINT16(64, be16(buf + 2));
 
     PtpV.build_sync_args.buf = buf;
-    PtpV.build_sync_args.cap = sizeof(buf);
+    PtpV.build_sync_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_sync_args.h = &h;
     PtpV.build_sync_args.origin = &ts;
     Ptp.build_sync(ptp_work);
     const embed_word sync_len = PtpV.n;
     PtpV.build_delay_req_args.buf = buf;
-    PtpV.build_delay_req_args.cap = sizeof(buf);
+    PtpV.build_delay_req_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_delay_req_args.h = &h;
     PtpV.build_delay_req_args.origin = &ts;
     Ptp.build_delay_req(ptp_work);
@@ -501,7 +501,7 @@ void test_message_lengths(void)
     TEST_ASSERT_EQUAL_UINT16((embed_u16)sync_len, be16(buf + 2));
 
     PtpV.build_pdelay_resp_args.buf = buf;
-    PtpV.build_pdelay_resp_args.cap = sizeof(buf);
+    PtpV.build_pdelay_resp_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_resp_args.h = &h;
     PtpV.build_pdelay_resp_args.recv = &ts;
     PtpV.build_pdelay_resp_args.req_clock_id = REQ_ID;
@@ -509,7 +509,7 @@ void test_message_lengths(void)
     Ptp.build_pdelay_resp(ptp_work);
     const embed_word presp_len = PtpV.n;
     PtpV.build_delay_resp_args.buf = buf;
-    PtpV.build_delay_resp_args.cap = sizeof(buf);
+    PtpV.build_delay_resp_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_delay_resp_args.h = &h;
     PtpV.build_delay_resp_args.recv = &ts;
     PtpV.build_delay_resp_args.req_clock_id = REQ_ID;
@@ -531,12 +531,12 @@ void test_timestamp_message_build_and_parse(void)
     // An entry takes the borrow, and reports on the namespace. Thus the three builders cannot be in
     // one function-pointer table. The loop calls each in its own arm, and compares the results.
     static const embed_u8 TYPES[] = {PROTOCORE_PTP_SYNC, PROTOCORE_PTP_DELAY_REQ, PROTOCORE_PTP_FOLLOW_UP};
-    for (embed_word i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(TYPES) / EMBED_SIZEOF(TYPES[0]); i++)
     {
         if (TYPES[i] == PROTOCORE_PTP_SYNC)
         {
             PtpV.build_sync_args.buf = buf;
-            PtpV.build_sync_args.cap = sizeof(buf);
+            PtpV.build_sync_args.cap = EMBED_SIZEOF(buf);
             PtpV.build_sync_args.h = &h;
             PtpV.build_sync_args.origin = &ts;
             Ptp.build_sync(ptp_work);
@@ -544,7 +544,7 @@ void test_timestamp_message_build_and_parse(void)
         else if (TYPES[i] == PROTOCORE_PTP_DELAY_REQ)
         {
             PtpV.build_delay_req_args.buf = buf;
-            PtpV.build_delay_req_args.cap = sizeof(buf);
+            PtpV.build_delay_req_args.cap = EMBED_SIZEOF(buf);
             PtpV.build_delay_req_args.h = &h;
             PtpV.build_delay_req_args.origin = &ts;
             Ptp.build_delay_req(ptp_work);
@@ -552,7 +552,7 @@ void test_timestamp_message_build_and_parse(void)
         else
         {
             PtpV.build_follow_up_args.buf = buf;
-            PtpV.build_follow_up_args.cap = sizeof(buf);
+            PtpV.build_follow_up_args.cap = EMBED_SIZEOF(buf);
             PtpV.build_follow_up_args.h = &h;
             PtpV.build_follow_up_args.precise = &ts;
             Ptp.build_follow_up(ptp_work);
@@ -583,9 +583,9 @@ void test_timestamp_message_build_and_parse(void)
 
     // An Announce is not one of the three. Thus the single-timestamp parse must refuse it.
     protocore_ptp_announce a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(a)));
     PtpV.build_announce_args.buf = buf;
-    PtpV.build_announce_args.cap = sizeof(buf);
+    PtpV.build_announce_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_announce_args.h = &h;
     PtpV.build_announce_args.a = &a;
     Ptp.build_announce(ptp_work);
@@ -611,7 +611,7 @@ void test_delay_resp_body(void)
     protocore_ptp_timestamp t4 = {1000, 250000000U};
     embed_u8 buf[64];
     PtpV.build_delay_resp_args.buf = buf;
-    PtpV.build_delay_resp_args.cap = sizeof(buf);
+    PtpV.build_delay_resp_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_delay_resp_args.h = &h;
     PtpV.build_delay_resp_args.recv = &t4;
     PtpV.build_delay_resp_args.req_clock_id = REQ_ID;
@@ -638,7 +638,7 @@ void test_delay_resp_body(void)
 
     protocore_ptp_timestamp ts = {0, 0};
     PtpV.build_sync_args.buf = buf;
-    PtpV.build_sync_args.cap = sizeof(buf);
+    PtpV.build_sync_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_sync_args.h = &h;
     PtpV.build_sync_args.origin = &ts;
     Ptp.build_sync(ptp_work);
@@ -664,7 +664,7 @@ void test_peer_delay_messages(void)
 
     protocore_ptp_timestamp origin = {0, 0};
     PtpV.build_pdelay_req_args.buf = buf;
-    PtpV.build_pdelay_req_args.cap = sizeof(buf);
+    PtpV.build_pdelay_req_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_req_args.h = &h;
     PtpV.build_pdelay_req_args.origin = &origin;
     Ptp.build_pdelay_req(ptp_work);
@@ -687,7 +687,7 @@ void test_peer_delay_messages(void)
 
     protocore_ptp_timestamp t2 = {5, 6};
     PtpV.build_pdelay_resp_args.buf = buf;
-    PtpV.build_pdelay_resp_args.cap = sizeof(buf);
+    PtpV.build_pdelay_resp_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_resp_args.h = &h;
     PtpV.build_pdelay_resp_args.recv = &t2;
     PtpV.build_pdelay_resp_args.req_clock_id = REQ_ID;
@@ -720,7 +720,7 @@ void test_peer_delay_messages(void)
 
     protocore_ptp_timestamp t3 = {7, 8};
     PtpV.build_pdelay_resp_follow_up_args.buf = buf;
-    PtpV.build_pdelay_resp_follow_up_args.cap = sizeof(buf);
+    PtpV.build_pdelay_resp_follow_up_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_resp_follow_up_args.h = &h;
     PtpV.build_pdelay_resp_follow_up_args.origin = &t3;
     PtpV.build_pdelay_resp_follow_up_args.req_clock_id = REQ_ID;
@@ -754,7 +754,7 @@ void test_pdelay_req_frame_is_fifty_four_octets(void)
     protocore_ptp_timestamp origin = {0, 0};
     embed_u8 buf[64];
     PtpV.build_pdelay_req_args.buf = buf;
-    PtpV.build_pdelay_req_args.cap = sizeof(buf);
+    PtpV.build_pdelay_req_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_req_args.h = &h;
     PtpV.build_pdelay_req_args.origin = &origin;
     Ptp.build_pdelay_req(ptp_work);
@@ -804,7 +804,7 @@ void test_announce_body_offsets(void)
     protocore_ptp_header h;
     base_header(&h);
     protocore_ptp_announce a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(a)));
     a.origin.seconds = 0x0000AABBCCDDULL;
     a.origin.nanoseconds = 0x11223344U;
     a.utc_offset = 37;
@@ -819,7 +819,7 @@ void test_announce_body_offsets(void)
 
     embed_u8 buf[80];
     PtpV.build_announce_args.buf = buf;
-    PtpV.build_announce_args.cap = sizeof(buf);
+    PtpV.build_announce_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_announce_args.h = &h;
     PtpV.build_announce_args.a = &a;
     Ptp.build_announce(ptp_work);
@@ -865,11 +865,11 @@ void test_announce_utc_offset_is_signed(void)
     protocore_ptp_header h;
     base_header(&h);
     protocore_ptp_announce a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(a)));
     a.utc_offset = -1;
     embed_u8 buf[80];
     PtpV.build_announce_args.buf = buf;
-    PtpV.build_announce_args.cap = sizeof(buf);
+    PtpV.build_announce_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_announce_args.h = &h;
     PtpV.build_announce_args.a = &a;
     Ptp.build_announce(ptp_work);
@@ -892,35 +892,35 @@ void test_announce_utc_offset_is_signed(void)
 void test_builders_stamp_version_two(void)
 {
     protocore_ptp_header h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(h)));
     protocore_ptp_timestamp ts = {1, 2};
     protocore_ptp_announce a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(a)));
     embed_u8 buf[80];
 
     PtpV.build_sync_args.buf = buf;
-    PtpV.build_sync_args.cap = sizeof(buf);
+    PtpV.build_sync_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_sync_args.h = &h;
     PtpV.build_sync_args.origin = &ts;
     Ptp.build_sync(ptp_work);
     TEST_ASSERT_EQUAL_size_t(44, PtpV.n);
     TEST_ASSERT_EQUAL_HEX8(0x02, buf[1] & 0x0F);
     PtpV.build_delay_req_args.buf = buf;
-    PtpV.build_delay_req_args.cap = sizeof(buf);
+    PtpV.build_delay_req_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_delay_req_args.h = &h;
     PtpV.build_delay_req_args.origin = &ts;
     Ptp.build_delay_req(ptp_work);
     TEST_ASSERT_EQUAL_size_t(44, PtpV.n);
     TEST_ASSERT_EQUAL_HEX8(0x02, buf[1] & 0x0F);
     PtpV.build_follow_up_args.buf = buf;
-    PtpV.build_follow_up_args.cap = sizeof(buf);
+    PtpV.build_follow_up_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_follow_up_args.h = &h;
     PtpV.build_follow_up_args.precise = &ts;
     Ptp.build_follow_up(ptp_work);
     TEST_ASSERT_EQUAL_size_t(44, PtpV.n);
     TEST_ASSERT_EQUAL_HEX8(0x02, buf[1] & 0x0F);
     PtpV.build_delay_resp_args.buf = buf;
-    PtpV.build_delay_resp_args.cap = sizeof(buf);
+    PtpV.build_delay_resp_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_delay_resp_args.h = &h;
     PtpV.build_delay_resp_args.recv = &ts;
     PtpV.build_delay_resp_args.req_clock_id = REQ_ID;
@@ -929,14 +929,14 @@ void test_builders_stamp_version_two(void)
     TEST_ASSERT_EQUAL_size_t(54, PtpV.n);
     TEST_ASSERT_EQUAL_HEX8(0x02, buf[1] & 0x0F);
     PtpV.build_pdelay_req_args.buf = buf;
-    PtpV.build_pdelay_req_args.cap = sizeof(buf);
+    PtpV.build_pdelay_req_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_req_args.h = &h;
     PtpV.build_pdelay_req_args.origin = &ts;
     Ptp.build_pdelay_req(ptp_work);
     TEST_ASSERT_EQUAL_size_t(54, PtpV.n);
     TEST_ASSERT_EQUAL_HEX8(0x02, buf[1] & 0x0F);
     PtpV.build_pdelay_resp_args.buf = buf;
-    PtpV.build_pdelay_resp_args.cap = sizeof(buf);
+    PtpV.build_pdelay_resp_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_resp_args.h = &h;
     PtpV.build_pdelay_resp_args.recv = &ts;
     PtpV.build_pdelay_resp_args.req_clock_id = REQ_ID;
@@ -945,7 +945,7 @@ void test_builders_stamp_version_two(void)
     TEST_ASSERT_EQUAL_size_t(54, PtpV.n);
     TEST_ASSERT_EQUAL_HEX8(0x02, buf[1] & 0x0F);
     PtpV.build_pdelay_resp_follow_up_args.buf = buf;
-    PtpV.build_pdelay_resp_follow_up_args.cap = sizeof(buf);
+    PtpV.build_pdelay_resp_follow_up_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_resp_follow_up_args.h = &h;
     PtpV.build_pdelay_resp_follow_up_args.origin = &ts;
     PtpV.build_pdelay_resp_follow_up_args.req_clock_id = REQ_ID;
@@ -954,7 +954,7 @@ void test_builders_stamp_version_two(void)
     TEST_ASSERT_EQUAL_size_t(54, PtpV.n);
     TEST_ASSERT_EQUAL_HEX8(0x02, buf[1] & 0x0F);
     PtpV.build_announce_args.buf = buf;
-    PtpV.build_announce_args.cap = sizeof(buf);
+    PtpV.build_announce_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_announce_args.h = &h;
     PtpV.build_announce_args.a = &a;
     Ptp.build_announce(ptp_work);
@@ -1009,7 +1009,7 @@ void test_offset_and_delay_from_the_four_timestamps(void)
         {0LL, 5000LL, 0LL},
         {0LL, 0LL, 7LL},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         const embed_i64 t1 = CASES[i].t1;
         const embed_i64 t2 = t1 + CASES[i].d + CASES[i].o;
@@ -1097,7 +1097,7 @@ void test_short_buffers_are_refused(void)
     base_header(&h);
     protocore_ptp_timestamp ts = {1, 2};
     protocore_ptp_announce a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(a)));
     embed_u8 buf[80];
 
     PtpV.build_header_args.buf = buf;
@@ -1107,13 +1107,13 @@ void test_short_buffers_are_refused(void)
     Ptp.build_header(ptp_work);
     TEST_ASSERT_EQUAL_size_t(0, PtpV.n);
     PtpV.build_header_args.buf = EMBED_NULL;
-    PtpV.build_header_args.cap = sizeof(buf);
+    PtpV.build_header_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_header_args.h = &h;
     PtpV.build_header_args.body_len = 0;
     Ptp.build_header(ptp_work);
     TEST_ASSERT_EQUAL_size_t(0, PtpV.n);
     PtpV.build_header_args.buf = buf;
-    PtpV.build_header_args.cap = sizeof(buf);
+    PtpV.build_header_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_header_args.h = EMBED_NULL;
     PtpV.build_header_args.body_len = 0;
     Ptp.build_header(ptp_work);
@@ -1145,7 +1145,7 @@ void test_short_buffers_are_refused(void)
     Ptp.build_delay_resp(ptp_work);
     TEST_ASSERT_EQUAL_size_t(0, PtpV.n);
     PtpV.build_delay_resp_args.buf = buf;
-    PtpV.build_delay_resp_args.cap = sizeof(buf);
+    PtpV.build_delay_resp_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_delay_resp_args.h = &h;
     PtpV.build_delay_resp_args.recv = &ts;
     PtpV.build_delay_resp_args.req_clock_id = EMBED_NULL;
@@ -1199,7 +1199,7 @@ void test_short_buffers_are_refused(void)
     TEST_ASSERT_FALSE(PtpV.ok);
 
     PtpV.build_sync_args.buf = buf;
-    PtpV.build_sync_args.cap = sizeof(buf);
+    PtpV.build_sync_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_sync_args.h = &h;
     PtpV.build_sync_args.origin = &ts;
     Ptp.build_sync(ptp_work);
@@ -1212,7 +1212,7 @@ void test_short_buffers_are_refused(void)
     TEST_ASSERT_FALSE(PtpV.ok);
 
     PtpV.build_delay_resp_args.buf = buf;
-    PtpV.build_delay_resp_args.cap = sizeof(buf);
+    PtpV.build_delay_resp_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_delay_resp_args.h = &h;
     PtpV.build_delay_resp_args.recv = &ts;
     PtpV.build_delay_resp_args.req_clock_id = REQ_ID;
@@ -1227,7 +1227,7 @@ void test_short_buffers_are_refused(void)
     TEST_ASSERT_FALSE(PtpV.ok);
 
     PtpV.build_announce_args.buf = buf;
-    PtpV.build_announce_args.cap = sizeof(buf);
+    PtpV.build_announce_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_announce_args.h = &h;
     PtpV.build_announce_args.a = &a;
     Ptp.build_announce(ptp_work);
@@ -1240,7 +1240,7 @@ void test_short_buffers_are_refused(void)
     TEST_ASSERT_FALSE(PtpV.ok);
 
     PtpV.build_pdelay_resp_args.buf = buf;
-    PtpV.build_pdelay_resp_args.cap = sizeof(buf);
+    PtpV.build_pdelay_resp_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_resp_args.h = &h;
     PtpV.build_pdelay_resp_args.recv = &ts;
     PtpV.build_pdelay_resp_args.req_clock_id = REQ_ID;
@@ -1255,7 +1255,7 @@ void test_short_buffers_are_refused(void)
     TEST_ASSERT_FALSE(PtpV.ok);
 
     PtpV.build_pdelay_resp_follow_up_args.buf = buf;
-    PtpV.build_pdelay_resp_follow_up_args.cap = sizeof(buf);
+    PtpV.build_pdelay_resp_follow_up_args.cap = EMBED_SIZEOF(buf);
     PtpV.build_pdelay_resp_follow_up_args.h = &h;
     PtpV.build_pdelay_resp_follow_up_args.origin = &ts;
     PtpV.build_pdelay_resp_follow_up_args.req_clock_id = REQ_ID;
@@ -1431,14 +1431,14 @@ void test_each_parser_refuses_other_types_and_short_messages(void)
             // Explicit cast narrows a type below 16
             buf[0] = (embed_u8)type;
             const embed_bool own = (embed_bool)(((TYPES[kind] >> type) & 1u) != 0u);
-            TEST_ASSERT_EQUAL(own, parse_one(kind, buf, sizeof(buf), &h, EMBED_TRUE));
-            for (embed_word len = 0u; own && len < sizeof(buf); len++)
+            TEST_ASSERT_EQUAL(own, parse_one(kind, buf, EMBED_SIZEOF(buf), &h, EMBED_TRUE));
+            for (embed_word len = 0u; own && len < EMBED_SIZEOF(buf); len++)
             {
                 TEST_ASSERT_EQUAL(len >= LENGTHS[kind], parse_one(kind, buf, len, &h, EMBED_TRUE));
             }
-            TEST_ASSERT_FALSE(parse_one(kind, buf, sizeof(buf), &h, EMBED_FALSE));
-            TEST_ASSERT_FALSE(parse_one(kind, buf, sizeof(buf), EMBED_NULL, EMBED_TRUE));
-            TEST_ASSERT_FALSE(parse_one(kind, EMBED_NULL, sizeof(buf), &h, EMBED_TRUE));
+            TEST_ASSERT_FALSE(parse_one(kind, buf, EMBED_SIZEOF(buf), &h, EMBED_FALSE));
+            TEST_ASSERT_FALSE(parse_one(kind, buf, EMBED_SIZEOF(buf), EMBED_NULL, EMBED_TRUE));
+            TEST_ASSERT_FALSE(parse_one(kind, EMBED_NULL, EMBED_SIZEOF(buf), &h, EMBED_TRUE));
         }
     }
 }

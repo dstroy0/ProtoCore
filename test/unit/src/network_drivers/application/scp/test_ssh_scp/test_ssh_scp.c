@@ -42,8 +42,8 @@ void test_the_span_carves_the_context(void)
     embed_u8 *work = protocore_ssh_scp_span();
     TEST_ASSERT_NOT_NULL(work);
     TEST_ASSERT_EQUAL_PTR(work, (embed_u8 *)SSH_SCP_CTX(work));
-    TEST_ASSERT_EQUAL_size_t(PROTOCORE_FILESYSTEM_PATH_MAX, sizeof(SSH_SCP_CTX(work)->leaf));
-    TEST_ASSERT_TRUE(sizeof(SshScpCtx) <= PROTOCORE_SSH_SCP_BORROW);
+    TEST_ASSERT_EQUAL_size_t(PROTOCORE_FILESYSTEM_PATH_MAX, EMBED_SIZEOF(SSH_SCP_CTX(work)->leaf));
+    TEST_ASSERT_TRUE(EMBED_SIZEOF(SshScpCtx) <= PROTOCORE_SSH_SCP_BORROW);
 
     // A borrow arrives zeroed and root 0 is a valid root. Thus an unbound server reading 0 would
     // resolve against whatever storage was bound first. The carve seats -1, and this runs before
@@ -303,7 +303,7 @@ static embed_u32 channel_opens(embed_u32 window)
     static const embed_u8 SESSION[] = {SSH_MSG_CHANNEL_OPEN, 0u, 0u, 0u, 7u, 's', 'e', 's', 's', 'i', 'o', 'n'};
     static embed_u8 message[32];
     static embed_u8 reply[64];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = SESSION, .bytes = sizeof(SESSION));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = SESSION, .bytes = EMBED_SIZEOF(SESSION));
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = message + 12u, .val = PEER_CHANNEL, .width = MMGR_ENDIAN_32);
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = message + 16u, .val = window, .width = MMGR_ENDIAN_32);
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = message + 20u, .val = 32768u, .width = MMGR_ENDIAN_32);
@@ -311,7 +311,7 @@ static embed_u32 channel_opens(embed_u32 window)
     SshConnectionV.chan.payload = message;
     SshConnectionV.chan.len = 24u;
     SshConnectionV.chan.out = reply;
-    SshConnectionV.chan.cap = sizeof(reply);
+    SshConnectionV.chan.cap = EMBED_SIZEOF(reply);
     SshConnection.channel_handle_open(protocore_ssh_connection_span());
     TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, reply[0]);
@@ -365,9 +365,9 @@ static void client_ends(embed_u32 channel, embed_u8 type, void (*const handle)(c
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = message + 1u, .val = channel, .width = MMGR_ENDIAN_32);
     SshConnectionV.chan.slot = 0u;
     SshConnectionV.chan.payload = message;
-    SshConnectionV.chan.len = sizeof(message);
+    SshConnectionV.chan.len = EMBED_SIZEOF(message);
     SshConnectionV.chan.out = reply;
-    SshConnectionV.chan.cap = sizeof(reply);
+    SshConnectionV.chan.cap = EMBED_SIZEOF(reply);
     handle(protocore_ssh_connection_span());
     TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
 }
@@ -408,7 +408,7 @@ static void expect_file(const char *name, const char *data)
     TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, handle, name);
     Fs.io.handle = handle;
     Fs.io.buf = found;
-    Fs.io.n = sizeof(found);
+    Fs.io.n = EMBED_SIZEOF(found);
     Fs.read(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT(text_len(data), Fs.i32);
     TEST_ASSERT_EQUAL_STRING_LEN(data, found, text_len(data));
@@ -466,7 +466,7 @@ void test_the_target_names_a_file_or_a_directory(void)
         const char *file;
     } ROWS[] = {{"scp -t /name", "name"}, {"scp -t .", "leaf"},    {"scp -t .rc", ".rc"},
                 {"scp -t /old", "old"},   {"scp -t /d", "d/leaf"}, {"scp -t /d/", "d/leaf"}};
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
         MntRam.format(suite_mnt_work);
         server_starts();
@@ -506,14 +506,14 @@ void test_a_control_line_past_the_buffer_draws_an_error(void)
     const embed_u32 channel = channel_opens(WIDE_WINDOW);
     runs(channel, "scp -t /");
     expect_ack();
-    char line[sizeof(scp_conns[0].cl) + 8u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = line, .val = '0', .bytes = sizeof(line));
+    char line[EMBED_SIZEOF(scp_conns[0].cl) + 8u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = line, .val = '0', .bytes = EMBED_SIZEOF(line));
     line[0] = 'C';
     line[8] = ' ';
     static const char NAME_AT_THE_END[] = " long_name\n";
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line + sizeof(line) - (sizeof(NAME_AT_THE_END) - 1u),
-               .src = NAME_AT_THE_END, .bytes = sizeof(NAME_AT_THE_END) - 1u);
-    sends(channel, line, sizeof(line));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line + EMBED_SIZEOF(line) - (EMBED_SIZEOF(NAME_AT_THE_END) - 1u),
+               .src = NAME_AT_THE_END, .bytes = EMBED_SIZEOF(NAME_AT_THE_END) - 1u);
+    sends(channel, line, EMBED_SIZEOF(line));
     static const char REFUSAL[] = "\x02unsupported scp record\n";
     expect_end(1u);
     TEST_ASSERT_EQUAL_size_t(text_len(REFUSAL), g_answer.data_len);
@@ -529,7 +529,7 @@ void test_an_error_of_the_source_gives_a_bad_status(void)
     runs(channel, "scp -t /");
     expect_ack();
     static const char GONE[] = "\x01scp: gone: No such file\n";
-    sends(channel, GONE, sizeof(GONE) - 1u);
+    sends(channel, GONE, EMBED_SIZEOF(GONE) - 1u);
     answer_read();
     TEST_ASSERT_EQUAL_size_t(0u, g_answer.data_len);
     sends(channel, "C0644 2 good\nok\0", 16u);
@@ -541,7 +541,7 @@ void test_an_error_of_the_source_gives_a_bad_status(void)
     const embed_u32 next = channel_opens(WIDE_WINDOW);
     runs(next, "scp -t /");
     static const char BAD[] = "C0644 2 bad\n..\x01scp: bad: I/O error\n";
-    sends(next, BAD, sizeof(BAD) - 1u);
+    sends(next, BAD, EMBED_SIZEOF(BAD) - 1u);
     expect_data("\0\0\0", 3u);
     sends_eof(next);
     expect_end(1u);
@@ -551,7 +551,7 @@ void test_an_error_of_the_source_gives_a_bad_status(void)
 void test_an_upload_that_ends_early_has_a_bad_status(void)
 {
     static const char *const SENT[] = {"C0644 5", "C0644 5 f\nab", "C0644 2 f\nab"};
-    for (embed_word row = 0u; row < sizeof(SENT) / sizeof(SENT[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(SENT) / EMBED_SIZEOF(SENT[0]); row++)
     {
         server_starts();
         const embed_u32 channel = channel_opens(WIDE_WINDOW);
@@ -580,7 +580,7 @@ void test_each_failure_gives_its_record_and_ends_the_channel(void)
         {"scp -f /", "", "\x02no such file\n"},
         {"scp -f /f/", "", "\x02no such file\n"},
     };
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
         server_starts();
         file_put("f", "x", 1u);
@@ -601,8 +601,8 @@ void test_a_full_store_gives_an_error_behind_the_file(void)
     const embed_u32 channel = channel_opens(WIDE_WINDOW);
     runs(channel, "scp -t /full");
     sends(channel, "C0644 3000 full\n", 16u);
-    sends(channel, (const char *)g_octets, sizeof(g_octets));
-    sends(channel, (const char *)g_octets, sizeof(g_octets));
+    sends(channel, (const char *)g_octets, EMBED_SIZEOF(g_octets));
+    sends(channel, (const char *)g_octets, EMBED_SIZEOF(g_octets));
     expect_data("\0\0", 2u);
     sends(channel, "\0", 1u);
     expect_end(1u);
@@ -614,20 +614,20 @@ void test_a_full_store_gives_an_error_behind_the_file(void)
 void test_a_download_follows_the_window_of_the_client(void)
 {
     static const char LINE[] = "C0644 1500 f\n";
-    for (embed_word at = 0u; at < sizeof(g_octets); at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(g_octets); at++)
     {
         g_octets[at] = (embed_u8)(at * 7u); // Explicit cast keeps the low octet of the pattern
     }
     server_starts();
-    file_put("f", g_octets, sizeof(g_octets));
+    file_put("f", g_octets, EMBED_SIZEOF(g_octets));
     const embed_u32 channel =
-        channel_opens((embed_u32)(sizeof(LINE) - 1u + 1100u)); // Explicit cast of a small constant
+        channel_opens((embed_u32)(EMBED_SIZEOF(LINE) - 1u + 1100u)); // Explicit cast of a small constant
     runs(channel, "scp -f /f");
     protocore_scp_on_poll(0u); // the sink is not ready
     answer_read();
     TEST_ASSERT_EQUAL_size_t(0u, g_answer.data_len);
     sends(channel, "\0", 1u);
-    expect_data(LINE, sizeof(LINE) - 1u);
+    expect_data(LINE, EMBED_SIZEOF(LINE) - 1u);
     sends(channel, "\0", 1u);
     ssh_sess[0].kexinit_sent = EMBED_TRUE; // a key exchange stops the data of each channel (RFC 4253 sec 7.1)
     protocore_scp_on_poll(0u);
@@ -734,8 +734,8 @@ void test_a_second_transfer_does_not_take_the_entry_of_the_first(void)
     expect_data("\0\0", 2u);
     runs(second, "scp -t /g");
     answer_read();
-    TEST_ASSERT_EQUAL_size_t(sizeof(BUSY) - 1u, g_answer.data_len);
-    TEST_ASSERT_EQUAL_MEMORY(BUSY, g_answer.data, sizeof(BUSY) - 1u);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(BUSY) - 1u, g_answer.data_len);
+    TEST_ASSERT_EQUAL_MEMORY(BUSY, g_answer.data, EMBED_SIZEOF(BUSY) - 1u);
     TEST_ASSERT_EQUAL_UINT32(1u, g_answer.status);
     TEST_ASSERT_EQUAL_UINT(1u, g_answer.closes);
     sends(first, "b\0", 2u);

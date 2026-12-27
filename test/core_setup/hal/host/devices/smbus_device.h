@@ -153,7 +153,7 @@ static inline embed_u32 protocore_smbus_dev_txn(void *ctx, const embed_u8 *w, em
     if (d->last_cmd == d->block_cmd)
     {
         out[n++] = d->block_len;
-        for (embed_u32 i = 0; i < d->block_len && n < sizeof(out) && n < want; i++)
+        for (embed_u32 i = 0; i < d->block_len && n < EMBED_SIZEOF(out) && n < want; i++)
         {
             out[n++] = d->block[i];
         }
@@ -181,7 +181,7 @@ static inline embed_u32 protocore_smbus_dev_txn(void *ctx, const embed_u8 *w, em
         }
         crc = protocore_smbus_dev_crc(crc, &rd_addr, 1u);
         crc = protocore_smbus_dev_crc(crc, out, n);
-        if (n < sizeof(out))
+        if (n < EMBED_SIZEOF(out))
         {
             out[n++] = (embed_u8)(d->corrupt_pec ? (crc ^ 0xFFu) : crc);
         }

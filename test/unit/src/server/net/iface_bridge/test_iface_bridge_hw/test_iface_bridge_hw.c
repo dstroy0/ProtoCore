@@ -35,7 +35,7 @@ static embed_u8 *work; // the glue's own span, the borrow every entry runs out o
 static BridgeTarget uart_target(embed_u32 baud)
 {
     BridgeTarget t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &t, .val = 0, .bytes = sizeof(t));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &t, .val = 0, .bytes = EMBED_SIZEOF(t));
     t.bus = BRIDGE_BUS_UART;
     t.mode = BRIDGE_MODE_STREAM;
     t.rate = baud;
@@ -58,7 +58,7 @@ void test_the_borrow_covers_the_context(void)
 {
     TEST_ASSERT_NOT_NULL(work);
     TEST_ASSERT_EQUAL_PTR(work, protocore_iface_bridge_hw_span()); // taken once, same bytes after
-    TEST_ASSERT_TRUE(sizeof(BridgeGlueCtx) <= PROTOCORE_IFACE_BRIDGE_HW_BORROW);
+    TEST_ASSERT_TRUE(EMBED_SIZEOF(BridgeGlueCtx) <= PROTOCORE_IFACE_BRIDGE_HW_BORROW);
     TEST_ASSERT_EQUAL_PTR(work, (embed_u8 *)IFACE_BRIDGE_HW_CTX(work));
 }
 
@@ -196,7 +196,7 @@ void test_reset_clears_every_bind_and_every_rule(void)
 // has the size that protocore_config.h states.
 void test_the_stream_chunk_is_in_the_borrow(void)
 {
-    TEST_ASSERT_EQUAL_size_t(PROTOCORE_BRIDGE_STREAM_CHUNK, sizeof(IFACE_BRIDGE_HW_CTX(work)->stream));
+    TEST_ASSERT_EQUAL_size_t(PROTOCORE_BRIDGE_STREAM_CHUNK, EMBED_SIZEOF(IFACE_BRIDGE_HW_CTX(work)->stream));
     embed_u8 *chunk = IFACE_BRIDGE_HW_CTX(work)->stream;
     TEST_ASSERT_TRUE(chunk >= work);
     TEST_ASSERT_TRUE(chunk + PROTOCORE_BRIDGE_STREAM_CHUNK <= work + PROTOCORE_IFACE_BRIDGE_HW_BORROW);
@@ -274,7 +274,7 @@ static int live_open(const BridgeTarget *t)
 static BridgeTarget txn_target(BridgeBus bus, embed_u16 addr_cs, embed_u32 rate)
 {
     BridgeTarget t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &t, .val = 0, .bytes = sizeof(t));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &t, .val = 0, .bytes = EMBED_SIZEOF(t));
     t.bus = bus;
     t.mode = BRIDGE_MODE_TRANSACTION;
     t.addr_cs = addr_cs;

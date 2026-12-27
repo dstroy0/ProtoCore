@@ -88,7 +88,7 @@ void dbench_run(void)
         // The /health serializer: snprintf of `{"storage":..,"mounts":N,"faults":N}` from the owned
         // singleton - the heaviest pure op here, hence the smaller N.
         HotswapV.json_args.out = json;
-        HotswapV.json_args.cap = sizeof(json);
+        HotswapV.json_args.cap = EMBED_SIZEOF(json);
         DBENCH_OP("Hotswap.json", 50000, (Hotswap.json(w), sink += HotswapV.n));
 
         (void)sink;

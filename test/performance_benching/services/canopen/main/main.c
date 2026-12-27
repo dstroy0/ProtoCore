@@ -45,14 +45,14 @@ void dbench_run(void)
     // COB-ID classifier bench frame: TPDO1 + node 10 (test_parse_all_function_codes).
     static CanFrame classify_frame;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&classify_frame), .val = (embed_u8)(0),
-               .bytes = (sizeof(classify_frame)));
+               .bytes = (EMBED_SIZEOF(classify_frame)));
     classify_frame.id = 0x18A;
 
     // Expedited SDO upload response sample (test_sdo_upload_response_expedited): node 0x20,
     // object 0x1018/01, value 0x029A little-endian.
     static CanFrame sdo_resp_frame;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sdo_resp_frame), .val = (embed_u8)(0),
-               .bytes = (sizeof(sdo_resp_frame)));
+               .bytes = (EMBED_SIZEOF(sdo_resp_frame)));
     sdo_resp_frame.id = 0x580 + 0x20;
     sdo_resp_frame.dlc = 8;
     sdo_resp_frame.data[0] = 0x4B;

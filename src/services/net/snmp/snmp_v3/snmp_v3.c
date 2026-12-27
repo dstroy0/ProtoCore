@@ -107,7 +107,7 @@ struct SnmpV3Storage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SNMP_V3_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SNMP_V3_OFF_CTX + sizeof(struct SnmpV3Storage) <= PROTOCORE_SNMP_V3_BORROW,
+EMBED_STATIC_ASSERT(SNMP_V3_OFF_CTX + EMBED_SIZEOF(struct SnmpV3Storage) <= PROTOCORE_SNMP_V3_BORROW,
                     "PROTOCORE_SNMP_V3_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -154,7 +154,7 @@ embed_u8 *protocore_snmp_v3_span(void)
         SNMP_V3_CTX(s_own.span)->engine_id_len = 9;
         static const embed_u8 engine_id0[] = {0x80, 0x00, 0xC0, 0xDE, 0x05, 0x01, 0x02, 0x03, 0x04};
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = SNMP_V3_CTX(s_own.span)->engine_id, .src = engine_id0,
-                   .bytes = sizeof(engine_id0));
+                   .bytes = EMBED_SIZEOF(engine_id0));
     }
     return s_own.span;
 }
@@ -166,7 +166,7 @@ embed_u8 *protocore_snmp_v3_span(void)
 // the encoder's overflow guard into a live path. Thus it is a build error here.
 _Static_assert(4 + 3 + SNMP_V3_ENGINEID_MAX + 7 + 7 + 3 + SNMP_V3_USER_MAX + 2 + SNMP_V3_AUTH_PARAM_LEN + 2 +
                        SNMP_V3_PRIV_PARAM_LEN <=
-                   sizeof(((struct SnmpV3Storage *)0)->v3_sec),
+                   EMBED_SIZEOF(((struct SnmpV3Storage *)0)->v3_sec),
                "v3_sec is too small for SNMP_V3_ENGINEID_MAX + SNMP_V3_USER_MAX: raise v3_sec or lower the maxima");
 
 // ---------------------------------------------------------------------------
@@ -208,7 +208,7 @@ void protocore_snmp_v3_set_user(embed_u8 *work)
     const char *priv_pass = SnmpV3V.user.priv_pass;
 
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = SNMP_V3_CTX(work)->user, .src = user ? user : "",
-                     .cap = sizeof(SNMP_V3_CTX(work)->user));
+                     .cap = EMBED_SIZEOF(SNMP_V3_CTX(work)->user));
     SNMP_V3_CTX(work)->auth_set = auth_pass && auth_pass[0];
     SNMP_V3_CTX(work)->priv_set = priv_pass && priv_pass[0];
 
@@ -344,7 +344,7 @@ static embed_word build_message(embed_u8 *work, long msg_id, embed_bool auth, em
         EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = iv, .val = SNMP_V3_CTX(work)->boots, .width = MMGR_ENDIAN_32);
         EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = iv + 4, .val = now, .width = MMGR_ENDIAN_32);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = iv + 8, .src = salt, .bytes = SNMP_V3_PRIV_PARAM_LEN);
-        if (scoped_len > sizeof(SNMP_V3_CTX(work)->v3_d))
+        if (scoped_len > EMBED_SIZEOF(SNMP_V3_CTX(work)->v3_d))
         {
             return 0;
         }
@@ -364,7 +364,7 @@ static embed_word build_message(embed_u8 *work, long msg_id, embed_bool auth, em
     BerEnc se;
     SnmpBerV.enc = &se;
     SnmpBerV.buf.out = SNMP_V3_CTX(work)->v3_sec;
-    SnmpBerV.buf.cap = sizeof(SNMP_V3_CTX(work)->v3_sec);
+    SnmpBerV.buf.cap = EMBED_SIZEOF(SNMP_V3_CTX(work)->v3_sec);
     SnmpBer.enc_init(work);
     SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
@@ -385,7 +385,7 @@ static embed_word build_message(embed_u8 *work, long msg_id, embed_bool auth, em
     // msgAuthenticationParameters: the field is written as zero octets and the digest lands in it
     // after the message is finished (RFC 7860 sec 4.2.1). zeros stays in scope across the write.
     embed_u8 zeros[SNMP_V3_AUTH_PARAM_LEN];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = zeros, .val = 0, .bytes = sizeof(zeros));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = zeros, .val = 0, .bytes = EMBED_SIZEOF(zeros));
     embed_word auth_off = 0;
     if (auth)
     {
@@ -492,7 +492,7 @@ static embed_word build_report(embed_u8 *work, long msg_id, embed_bool auth, emb
     BerEnc e;
     SnmpBerV.enc = &e;
     SnmpBerV.buf.out = SNMP_V3_CTX(work)->v3_b;
-    SnmpBerV.buf.cap = sizeof(SNMP_V3_CTX(work)->v3_b);
+    SnmpBerV.buf.cap = EMBED_SIZEOF(SNMP_V3_CTX(work)->v3_b);
     SnmpBer.enc_init(work);
     SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_SNMP_PDU_REPORT;
     SnmpBer.seq_begin(work);
@@ -531,7 +531,7 @@ static embed_word build_report(embed_u8 *work, long msg_id, embed_bool auth, emb
     BerEnc sc;
     SnmpBerV.enc = &sc;
     SnmpBerV.buf.out = SNMP_V3_CTX(work)->v3_c;
-    SnmpBerV.buf.cap = sizeof(SNMP_V3_CTX(work)->v3_c);
+    SnmpBerV.buf.cap = EMBED_SIZEOF(SNMP_V3_CTX(work)->v3_c);
     SnmpBer.enc_init(work);
     SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
@@ -728,7 +728,7 @@ void protocore_snmp_v3_process(embed_u8 *work)
 
     // Authentication (RFC 7860 sec 4.2.2): the digest is recomputed over the whole message with
     // msgAuthenticationParameters replaced by zero octets, then compared.
-    if (aparm_len != SNMP_V3_AUTH_PARAM_LEN || req_len > sizeof(SNMP_V3_CTX(work)->v3_a))
+    if (aparm_len != SNMP_V3_AUTH_PARAM_LEN || req_len > EMBED_SIZEOF(SNMP_V3_CTX(work)->v3_a))
     {
         SNMP_V3_CTX(work)->stat_wrong_digest++;
         SnmpV3V.n = build_report(work, msg_id, EMBED_FALSE, USM_STAT_WRONG_DIGEST, SNMP_V3_CTX(work)->stat_wrong_digest,
@@ -787,7 +787,7 @@ void protocore_snmp_v3_process(embed_u8 *work)
         }
         const embed_u8 *ct = md.buf + md.pos;
         const embed_word ct_len = SnmpBerV.vlen;
-        if (ct_len > sizeof(SNMP_V3_CTX(work)->v3_a))
+        if (ct_len > EMBED_SIZEOF(SNMP_V3_CTX(work)->v3_a))
         {
             return;
         }
@@ -827,7 +827,7 @@ void protocore_snmp_v3_process(embed_u8 *work)
     SnmpAgentV.pdu.allow_write = EMBED_TRUE;
     SnmpAgentV.pdu.v2c = EMBED_TRUE;
     SnmpAgentV.pdu.out = SNMP_V3_CTX(work)->v3_b;
-    SnmpAgentV.pdu.out_cap = sizeof(SNMP_V3_CTX(work)->v3_b);
+    SnmpAgentV.pdu.out_cap = EMBED_SIZEOF(SNMP_V3_CTX(work)->v3_b);
     SnmpAgent.dispatch_pdu(protocore_snmp_agent_span());
     const embed_word rpdu = SnmpAgentV.n;
     if (rpdu == 0)
@@ -839,7 +839,7 @@ void protocore_snmp_v3_process(embed_u8 *work)
     BerEnc sc;
     SnmpBerV.enc = &sc;
     SnmpBerV.buf.out = SNMP_V3_CTX(work)->v3_c;
-    SnmpBerV.buf.cap = sizeof(SNMP_V3_CTX(work)->v3_c);
+    SnmpBerV.buf.cap = EMBED_SIZEOF(SNMP_V3_CTX(work)->v3_c);
     SnmpBer.enc_init(work);
     SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
@@ -883,7 +883,7 @@ static void send_notify(embed_u8 *work, embed_u8 pdu_tag)
     BerEnc e;
     SnmpBerV.enc = &e;
     SnmpBerV.buf.out = SNMP_V3_CTX(work)->v3_b;
-    SnmpBerV.buf.cap = sizeof(SNMP_V3_CTX(work)->v3_b);
+    SnmpBerV.buf.cap = EMBED_SIZEOF(SNMP_V3_CTX(work)->v3_b);
     SnmpBer.enc_init(work);
     SnmpNotifyV.buf.enc = &e;
     SnmpNotifyV.pdu.pdu_tag = pdu_tag;
@@ -904,7 +904,7 @@ static void send_notify(embed_u8 *work, embed_u8 pdu_tag)
     BerEnc sc;
     SnmpBerV.enc = &sc;
     SnmpBerV.buf.out = SNMP_V3_CTX(work)->v3_c;
-    SnmpBerV.buf.cap = sizeof(SNMP_V3_CTX(work)->v3_c);
+    SnmpBerV.buf.cap = EMBED_SIZEOF(SNMP_V3_CTX(work)->v3_c);
     SnmpBer.enc_init(work);
     SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
@@ -926,9 +926,9 @@ static void send_notify(embed_u8 *work, embed_u8 pdu_tag)
         return;
     }
 
-    const embed_word len =
-        build_message(work, (long)SnmpV3V.notify.request_id, SNMP_V3_CTX(work)->auth_set, SNMP_V3_CTX(work)->priv_set,
-                      SNMP_V3_CTX(work)->v3_c, sc.len, SNMP_V3_CTX(work)->v3_tx, sizeof(SNMP_V3_CTX(work)->v3_tx));
+    const embed_word len = build_message(work, (long)SnmpV3V.notify.request_id, SNMP_V3_CTX(work)->auth_set,
+                                         SNMP_V3_CTX(work)->priv_set, SNMP_V3_CTX(work)->v3_c, sc.len,
+                                         SNMP_V3_CTX(work)->v3_tx, EMBED_SIZEOF(SNMP_V3_CTX(work)->v3_tx));
     SnmpV3V.n = len;
     if (len == 0)
     {

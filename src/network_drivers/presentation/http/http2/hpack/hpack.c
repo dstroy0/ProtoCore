@@ -48,7 +48,7 @@ typedef struct
 // that pointer plus a compile-time offset. Thus the assert below proves the span covers it before
 // anything runs.
 #define HPACK_OFF_CTX 0u
-EMBED_STATIC_ASSERT(HPACK_OFF_CTX + sizeof(HpackDynTable) <= PROTOCORE_HPACK_BORROW,
+EMBED_STATIC_ASSERT(HPACK_OFF_CTX + EMBED_SIZEOF(HpackDynTable) <= PROTOCORE_HPACK_BORROW,
                     "PROTOCORE_HPACK_BORROW is short of the dynamic table - raise it in protocore_config.h,"
                     " which sums it into the connection that owns it");
 
@@ -56,7 +56,7 @@ EMBED_STATIC_ASSERT(HPACK_OFF_CTX + sizeof(HpackDynTable) <= PROTOCORE_HPACK_BOR
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(HPACK_OFF_CTX % _Alignof(HpackDynTable) == 0,
+EMBED_STATIC_ASSERT(HPACK_OFF_CTX % EMBED_ALIGNOF(HpackDynTable) == 0,
                     "HPACK_OFF_CTX is not a multiple of alignof(HpackDynTable) - HPACK_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -338,7 +338,7 @@ static embed_bool decode_literal(const embed_u8 *work, HpackDynTable *t, const e
 
 static void hpack_dyn_init_run(HpackDynTable *t, embed_u32 max_bytes)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = t, .val = 0, .bytes = sizeof(*t));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = t, .val = 0, .bytes = EMBED_SIZEOF(*t));
     t->max_size = (embed_u32)HPACK_BYTES; // a maximum of zero takes the storage of the table
     if (max_bytes != 0u)
     {

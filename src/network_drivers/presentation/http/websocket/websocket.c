@@ -58,7 +58,7 @@ typedef struct
 // that pointer plus a compile-time offset. Thus the assert below proves the span covers them before
 // anything runs.
 #define WS_OFF_CTX 0u
-EMBED_STATIC_ASSERT(WS_OFF_CTX + sizeof(WsCtx) <= PROTOCORE_WS_BORROW,
+EMBED_STATIC_ASSERT(WS_OFF_CTX + EMBED_SIZEOF(WsCtx) <= PROTOCORE_WS_BORROW,
                     "PROTOCORE_WS_BORROW is short of the module context - raise it in protocore_config.h,"
                     " which sums it into its arena");
 
@@ -66,7 +66,7 @@ EMBED_STATIC_ASSERT(WS_OFF_CTX + sizeof(WsCtx) <= PROTOCORE_WS_BORROW,
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(WS_OFF_CTX % _Alignof(WsCtx) == 0,
+EMBED_STATIC_ASSERT(WS_OFF_CTX % EMBED_ALIGNOF(WsCtx) == 0,
                     "WS_OFF_CTX is not a multiple of alignof(WsCtx) - WS_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -499,7 +499,8 @@ static void ws_finish_frame(embed_u8 *work, WsConn *ws)
     // ---- Control frames (ping/pong/close): use the separate ctl_buf ----
     if (ws_is_control(ws->opcode))
     {
-        embed_word n = ws->payload_idx < sizeof(ws->ctl_buf) - 1 ? ws->payload_idx : sizeof(ws->ctl_buf) - 1;
+        embed_word n =
+            ws->payload_idx < EMBED_SIZEOF(ws->ctl_buf) - 1 ? ws->payload_idx : EMBED_SIZEOF(ws->ctl_buf) - 1;
         ws->ctl_buf[n] = '\0';
 
         if (ws->opcode == WS_OP_PING)
@@ -909,7 +910,7 @@ void protocore_ws_feed_byte(embed_u8 *work)
             if (ws_is_control(ws->opcode))
             {
                 // Control payload goes to its own buffer. Thus it never changes a partly assembled data message.
-                if (ws->payload_idx < sizeof(ws->ctl_buf) - 1)
+                if (ws->payload_idx < EMBED_SIZEOF(ws->ctl_buf) - 1)
                 {
                     ws->ctl_buf[ws->payload_idx] = unmasked;
                 }

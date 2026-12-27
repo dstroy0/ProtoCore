@@ -58,10 +58,10 @@ static embed_u64 le64(const embed_u8 *p)
 void test_msnlmp_smb2_header_layout(void)
 {
     embed_u8 buf[PROTOCORE_SMB2_HEADER_SIZE];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(buf)));
     TEST_ASSERT_EQUAL_INT(64, PROTOCORE_SMB2_HEADER_SIZE);
-    embed_word smb2_n = Smb2.build_header(smb2_work, buf, sizeof(buf), SMB2_TREE_CONNECT, 0x0100, 0x0123456789ABCDEFull,
-                                          0x11223344u, 0xFEDCBA9876543210ull);
+    embed_word smb2_n = Smb2.build_header(smb2_work, buf, EMBED_SIZEOF(buf), SMB2_TREE_CONNECT, 0x0100,
+                                          0x0123456789ABCDEFull, 0x11223344u, 0xFEDCBA9876543210ull);
     TEST_ASSERT_EQUAL_size_t(64, smb2_n);
 
     static const embed_u8 PROTOCOL_ID[4] = {0xFE, 'S', 'M', 'B'};
@@ -84,8 +84,8 @@ void test_msnlmp_smb2_header_layout(void)
     }
 
     Smb2Header h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0xEE), .bytes = (sizeof(h)));
-    embed_bool smb2_ok = Smb2.parse_header(smb2_work, buf, sizeof(buf), &h);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(h)));
+    embed_bool smb2_ok = Smb2.parse_header(smb2_work, buf, EMBED_SIZEOF(buf), &h);
     TEST_ASSERT_TRUE(smb2_ok);
     TEST_ASSERT_EQUAL_INT(SMB2_TREE_CONNECT, h.command);
     TEST_ASSERT_EQUAL_UINT32(0, h.status);
@@ -102,28 +102,28 @@ void test_header_parse_fails_closed(void)
 {
     embed_u8 buf[PROTOCORE_SMB2_HEADER_SIZE];
     Smb2Header h;
-    embed_word smb2_n = Smb2.build_header(smb2_work, buf, sizeof(buf), SMB2_NEGOTIATE, 1, 0, 0, 0);
+    embed_word smb2_n = Smb2.build_header(smb2_work, buf, EMBED_SIZEOF(buf), SMB2_NEGOTIATE, 1, 0, 0, 0);
     TEST_ASSERT_EQUAL_size_t(64, smb2_n);
-    embed_bool smb2_ok = Smb2.parse_header(smb2_work, buf, sizeof(buf), &h);
+    embed_bool smb2_ok = Smb2.parse_header(smb2_work, buf, EMBED_SIZEOF(buf), &h);
     TEST_ASSERT_TRUE(smb2_ok);
 
     smb2_ok = Smb2.parse_header(smb2_work, buf, 63, &h);
     TEST_ASSERT_FALSE(smb2_ok);
 
     embed_u8 bad[PROTOCORE_SMB2_HEADER_SIZE];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (sizeof(bad)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (EMBED_SIZEOF(bad)));
     bad[0] = 0xFF; // not 0xFE
-    smb2_ok = Smb2.parse_header(smb2_work, bad, sizeof(bad), &h);
+    smb2_ok = Smb2.parse_header(smb2_work, bad, EMBED_SIZEOF(bad), &h);
     TEST_ASSERT_FALSE(smb2_ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (sizeof(bad)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (EMBED_SIZEOF(bad)));
     bad[1] = 'X'; // not 'S'
-    smb2_ok = Smb2.parse_header(smb2_work, bad, sizeof(bad), &h);
+    smb2_ok = Smb2.parse_header(smb2_work, bad, EMBED_SIZEOF(bad), &h);
     TEST_ASSERT_FALSE(smb2_ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (sizeof(bad)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (EMBED_SIZEOF(bad)));
     bad[4] = 65; // StructureSize
-    smb2_ok = Smb2.parse_header(smb2_work, bad, sizeof(bad), &h);
+    smb2_ok = Smb2.parse_header(smb2_work, bad, EMBED_SIZEOF(bad), &h);
     TEST_ASSERT_FALSE(smb2_ok);
 
     smb2_ok = Smb2.parse_header(smb2_work, EMBED_NULL, 64, &h);
@@ -198,23 +198,23 @@ void test_direct_tcp_transport_framing(void)
 {
     static const embed_u8 MSG[5] = {1, 2, 3, 4, 5};
     embed_u8 out[16];
-    embed_word smb2_n = Smb2.transport_frame(smb2_work, out, sizeof(out), MSG, sizeof(MSG));
+    embed_word smb2_n = Smb2.transport_frame(smb2_work, out, EMBED_SIZEOF(out), MSG, EMBED_SIZEOF(MSG));
     embed_word n = smb2_n;
     TEST_ASSERT_EQUAL_size_t(9, n);
     static const embed_u8 WANT[9] = {0x00, 0x00, 0x00, 0x05, 1, 2, 3, 4, 5};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
 
     embed_u32 smb2_u32 = Smb2.transport_len(smb2_work, out, n);
     TEST_ASSERT_EQUAL_UINT32(5, smb2_u32);
 
     // The three length octets are big-endian. Thus a value in all three octets reads one way only.
     static const embed_u8 BIG[4] = {0x00, 0x12, 0x34, 0x56};
-    smb2_u32 = Smb2.transport_len(smb2_work, BIG, sizeof(BIG));
+    smb2_u32 = Smb2.transport_len(smb2_work, BIG, EMBED_SIZEOF(BIG));
     TEST_ASSERT_EQUAL_UINT32(0x123456u, smb2_u32);
 
     // A non-zero first octet is not a Direct TCP frame.
     static const embed_u8 BAD[4] = {0x01, 0x00, 0x00, 0x05};
-    smb2_u32 = Smb2.transport_len(smb2_work, BAD, sizeof(BAD));
+    smb2_u32 = Smb2.transport_len(smb2_work, BAD, EMBED_SIZEOF(BAD));
     TEST_ASSERT_EQUAL_UINT32(0, smb2_u32);
     smb2_u32 = Smb2.transport_len(smb2_work, out, 3);
     TEST_ASSERT_EQUAL_UINT32(0, smb2_u32);
@@ -222,15 +222,15 @@ void test_direct_tcp_transport_framing(void)
     TEST_ASSERT_EQUAL_UINT32(0, smb2_u32);
 
     // A length past 24 bits has no encoding, and the destination must hold prefix plus message.
-    smb2_n = Smb2.transport_frame(smb2_work, out, sizeof(out), MSG, 0x01000000u);
+    smb2_n = Smb2.transport_frame(smb2_work, out, EMBED_SIZEOF(out), MSG, 0x01000000u);
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
-    smb2_n = Smb2.transport_frame(smb2_work, out, 8, MSG, sizeof(MSG));
+    smb2_n = Smb2.transport_frame(smb2_work, out, 8, MSG, EMBED_SIZEOF(MSG));
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
-    smb2_n = Smb2.transport_frame(smb2_work, out, 9, MSG, sizeof(MSG));
+    smb2_n = Smb2.transport_frame(smb2_work, out, 9, MSG, EMBED_SIZEOF(MSG));
     TEST_ASSERT_EQUAL_size_t(9, smb2_n);
-    smb2_n = Smb2.transport_frame(smb2_work, EMBED_NULL, 16, MSG, sizeof(MSG));
+    smb2_n = Smb2.transport_frame(smb2_work, EMBED_NULL, 16, MSG, EMBED_SIZEOF(MSG));
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
-    smb2_n = Smb2.transport_frame(smb2_work, out, 16, EMBED_NULL, sizeof(MSG));
+    smb2_n = Smb2.transport_frame(smb2_work, out, 16, EMBED_NULL, EMBED_SIZEOF(MSG));
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
 }
 
@@ -243,7 +243,7 @@ void test_negotiate_request_body(void)
     static const embed_u8 GUID[16] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
                                       0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF};
     embed_u8 buf[256];
-    embed_word smb2_n = Smb2.build_negotiate(smb2_work, buf, sizeof(buf), GUID, SMB2_NEGOTIATE_SIGNING_ENABLED);
+    embed_word smb2_n = Smb2.build_negotiate(smb2_work, buf, EMBED_SIZEOF(buf), GUID, SMB2_NEGOTIATE_SIGNING_ENABLED);
     embed_word n = smb2_n;
     TEST_ASSERT_EQUAL_size_t(108, n);
 
@@ -270,9 +270,9 @@ void test_negotiate_request_body(void)
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
     smb2_n = Smb2.build_negotiate(smb2_work, buf, 108, GUID, 0);
     TEST_ASSERT_EQUAL_size_t(108, smb2_n);
-    smb2_n = Smb2.build_negotiate(smb2_work, buf, sizeof(buf), EMBED_NULL, 0);
+    smb2_n = Smb2.build_negotiate(smb2_work, buf, EMBED_SIZEOF(buf), EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
-    smb2_n = Smb2.build_negotiate(smb2_work, EMBED_NULL, sizeof(buf), GUID, 0);
+    smb2_n = Smb2.build_negotiate(smb2_work, EMBED_NULL, EMBED_SIZEOF(buf), GUID, 0);
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
 }
 
@@ -287,8 +287,8 @@ void test_negotiate_response_parse(void)
     static const embed_u8 SEC_BUF[6] = {'N', 'T', 'L', 'M', 0x01, 0x02};
 
     embed_u8 msg[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (sizeof(msg)));
-    embed_word smb2_n = Smb2.build_header(smb2_work, msg, sizeof(msg), SMB2_NEGOTIATE, 1, 0, 0, 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(msg)));
+    embed_word smb2_n = Smb2.build_header(smb2_work, msg, EMBED_SIZEOF(msg), SMB2_NEGOTIATE, 1, 0, 0, 0);
     TEST_ASSERT_EQUAL_size_t(64, smb2_n);
     msg[16] = SMB2_FLAGS_SERVER_TO_REDIR; // a response
 
@@ -314,12 +314,12 @@ void test_negotiate_response_parse(void)
     const embed_u16 sec_off = 64 + 64; // SecurityBufferOffset counts from the start of the message
     b[56] = (embed_u8)(sec_off & 0xFF);
     b[57] = (embed_u8)(sec_off >> 8);
-    b[58] = (embed_u8)sizeof(SEC_BUF);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg + sec_off), .src = (SEC_BUF), .bytes = (sizeof(SEC_BUF)));
+    b[58] = (embed_u8)EMBED_SIZEOF(SEC_BUF);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg + sec_off), .src = (SEC_BUF), .bytes = (EMBED_SIZEOF(SEC_BUF)));
 
     Smb2NegotiateResp r;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0xEE), .bytes = (sizeof(r)));
-    embed_bool smb2_ok = Smb2.parse_negotiate_response(smb2_work, msg, sec_off + sizeof(SEC_BUF), &r);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(r)));
+    embed_bool smb2_ok = Smb2.parse_negotiate_response(smb2_work, msg, sec_off + EMBED_SIZEOF(SEC_BUF), &r);
     TEST_ASSERT_TRUE(smb2_ok);
     TEST_ASSERT_EQUAL_UINT16(SMB2_NEGOTIATE_SIGNING_ENABLED, r.security_mode);
     TEST_ASSERT_EQUAL_UINT16(SMB2_DIALECT_0311, r.dialect);
@@ -328,26 +328,26 @@ void test_negotiate_response_parse(void)
     TEST_ASSERT_EQUAL_HEX32(0x00100000u, r.max_transact);
     TEST_ASSERT_EQUAL_HEX32(0x00100000u, r.max_read);
     TEST_ASSERT_EQUAL_HEX32(0x00100000u, r.max_write);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(SEC_BUF), r.sec_buf_len);
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(SEC_BUF), r.sec_buf_len);
     TEST_ASSERT_EQUAL_PTR(msg + sec_off, r.sec_buf);
 
     // A StructureSize other than 65 is not a NEGOTIATE response body.
     b[0] = 64;
-    smb2_ok = Smb2.parse_negotiate_response(smb2_work, msg, sec_off + sizeof(SEC_BUF), &r);
+    smb2_ok = Smb2.parse_negotiate_response(smb2_work, msg, sec_off + EMBED_SIZEOF(SEC_BUF), &r);
     TEST_ASSERT_FALSE(smb2_ok);
     b[0] = 65;
 
     // The parse refuses a security buffer that runs past the message, and gives no pointer to it.
     b[58] = 0xFF;
     b[59] = 0xFF;
-    smb2_ok = Smb2.parse_negotiate_response(smb2_work, msg, sec_off + sizeof(SEC_BUF), &r);
+    smb2_ok = Smb2.parse_negotiate_response(smb2_work, msg, sec_off + EMBED_SIZEOF(SEC_BUF), &r);
     TEST_ASSERT_FALSE(smb2_ok);
-    b[58] = (embed_u8)sizeof(SEC_BUF);
+    b[58] = (embed_u8)EMBED_SIZEOF(SEC_BUF);
     b[59] = 0;
 
     // A wrong command in the header, and a message too short for the body.
     msg[12] = SMB2_SESSION_SETUP;
-    smb2_ok = Smb2.parse_negotiate_response(smb2_work, msg, sec_off + sizeof(SEC_BUF), &r);
+    smb2_ok = Smb2.parse_negotiate_response(smb2_work, msg, sec_off + EMBED_SIZEOF(SEC_BUF), &r);
     TEST_ASSERT_FALSE(smb2_ok);
     msg[12] = SMB2_NEGOTIATE;
     smb2_ok = Smb2.parse_negotiate_response(smb2_work, msg, 64, &r);
@@ -366,63 +366,63 @@ void test_signing_round_trip_and_tamper_detection(void)
     static const embed_u8 KEY[16] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
                                      0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f};
     embed_u8 msg[128];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (sizeof(msg)));
-    Smb2.build_header(smb2_work, msg, sizeof(msg), SMB2_TREE_CONNECT, 1, 42, 7, 0xAABBCCDDEEFF0011ull);
-    for (embed_word i = 64; i < sizeof(msg); i++)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(msg)));
+    Smb2.build_header(smb2_work, msg, EMBED_SIZEOF(msg), SMB2_TREE_CONNECT, 1, 42, 7, 0xAABBCCDDEEFF0011ull);
+    for (embed_word i = 64; i < EMBED_SIZEOF(msg); i++)
     {
         msg[i] = (embed_u8)i;
     }
 
     embed_u8 plain[128];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (plain), .src = (msg), .bytes = (sizeof(plain)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (plain), .src = (msg), .bytes = (EMBED_SIZEOF(plain)));
 
-    Smb2.sign(smb2_work, g_work, KEY, msg, sizeof(msg));
+    Smb2.sign(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_TRUE((le32(msg + 16) & SMB2_FLAGS_SIGNED) != 0);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (msg + 48), .other = (plain + 48),
                                       .bytes = (16))) != 0); // the sign wrote a signature
-    embed_bool smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, sizeof(msg));
+    embed_bool smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_TRUE(smb2_ok);
 
     // Verification leaves the message as it found it. Thus a caller can hand it on.
     embed_u8 after[128];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (after), .src = (msg), .bytes = (sizeof(after)));
-    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, sizeof(msg));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (after), .src = (msg), .bytes = (EMBED_SIZEOF(after)));
+    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_TRUE(smb2_ok);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(after, msg, sizeof(after));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(after, msg, EMBED_SIZEOF(after));
 
     // A single flipped body bit, a changed header field, and a wrong key all fail.
     msg[70] ^= 0x01;
-    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, sizeof(msg));
+    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_FALSE(smb2_ok);
     msg[70] ^= 0x01;
-    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, sizeof(msg));
+    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_TRUE(smb2_ok);
 
     msg[36] ^= 0x01; // TreeId
-    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, sizeof(msg));
+    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_FALSE(smb2_ok);
     msg[36] ^= 0x01;
 
     msg[48] ^= 0x80; // the signature itself
-    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, sizeof(msg));
+    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_FALSE(smb2_ok);
     msg[48] ^= 0x80;
 
     embed_u8 other_key[16];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_key), .src = (KEY), .bytes = (sizeof(other_key)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_key), .src = (KEY), .bytes = (EMBED_SIZEOF(other_key)));
     other_key[0] ^= 0x01;
-    smb2_ok = Smb2.verify(smb2_work, g_work, other_key, msg, sizeof(msg));
+    smb2_ok = Smb2.verify(smb2_work, g_work, other_key, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_FALSE(smb2_ok);
 
     // A message shorter than the header has no signature field. Thus the sign does not change it.
     embed_u8 stub[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (stub), .val = (embed_u8)(0x5A), .bytes = (sizeof(stub)));
-    Smb2.sign(smb2_work, g_work, KEY, stub, sizeof(stub));
-    for (embed_word i = 0; i < sizeof(stub); i++)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (stub), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(stub)));
+    Smb2.sign(smb2_work, g_work, KEY, stub, EMBED_SIZEOF(stub));
+    for (embed_word i = 0; i < EMBED_SIZEOF(stub); i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x5A, stub[i]);
     }
-    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, stub, sizeof(stub));
+    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, stub, EMBED_SIZEOF(stub));
     TEST_ASSERT_FALSE(smb2_ok);
 }
 
@@ -433,25 +433,25 @@ void test_cmac_signing_is_a_distinct_algorithm(void)
     static const embed_u8 KEY[16] = {0x0f, 0x0e, 0x0d, 0x0c, 0x0b, 0x0a, 0x09, 0x08,
                                      0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x00};
     embed_u8 msg[96];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (sizeof(msg)));
-    Smb2.build_header(smb2_work, msg, sizeof(msg), SMB2_WRITE, 1, 9, 3, 0x1122334455667788ull);
-    for (embed_word i = 64; i < sizeof(msg); i++)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(msg)));
+    Smb2.build_header(smb2_work, msg, EMBED_SIZEOF(msg), SMB2_WRITE, 1, 9, 3, 0x1122334455667788ull);
+    for (embed_word i = 64; i < EMBED_SIZEOF(msg); i++)
     {
         msg[i] = (embed_u8)(i * 3);
     }
 
-    Smb2.sign_cmac(smb2_work, g_work, KEY, msg, sizeof(msg));
+    Smb2.sign_cmac(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_TRUE((le32(msg + 16) & SMB2_FLAGS_SIGNED) != 0);
-    embed_bool smb2_ok = Smb2.verify_cmac(smb2_work, g_work, KEY, msg, sizeof(msg));
+    embed_bool smb2_ok = Smb2.verify_cmac(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_TRUE(smb2_ok);
-    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, sizeof(msg));
+    smb2_ok = Smb2.verify(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_FALSE(smb2_ok);
 
     msg[80] ^= 0x40;
-    smb2_ok = Smb2.verify_cmac(smb2_work, g_work, KEY, msg, sizeof(msg));
+    smb2_ok = Smb2.verify_cmac(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_FALSE(smb2_ok);
     msg[80] ^= 0x40;
-    smb2_ok = Smb2.verify_cmac(smb2_work, g_work, KEY, msg, sizeof(msg));
+    smb2_ok = Smb2.verify_cmac(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg));
     TEST_ASSERT_TRUE(smb2_ok);
 }
 
@@ -499,12 +499,12 @@ void test_transform_round_trip_for_every_cipher(void)
     embed_u8 blob[256];
     embed_u8 back[256];
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (embed_u8)(0x2B), .bytes = (sizeof(key)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nonce), .val = (embed_u8)(0), .bytes = (sizeof(nonce)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (embed_u8)(0x2B), .bytes = (EMBED_SIZEOF(key)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nonce), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(nonce)));
     nonce[0] = 0x01;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (sizeof(msg)));
-    Smb2.build_header(smb2_work, msg, sizeof(msg), SMB2_READ, 1, 5, 2, 0x0102030405060708ull);
-    for (embed_word i = 64; i < sizeof(msg); i++)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(msg)));
+    Smb2.build_header(smb2_work, msg, EMBED_SIZEOF(msg), SMB2_READ, 1, 5, 2, 0x0102030405060708ull);
+    for (embed_word i = 64; i < EMBED_SIZEOF(msg); i++)
     {
         msg[i] = (embed_u8)(i ^ 0x5A);
     }
@@ -512,52 +512,52 @@ void test_transform_round_trip_for_every_cipher(void)
     for (embed_word c = 0; c < 4; c++)
     {
         const embed_u16 cipher = CIPHERS[c];
-        embed_word smb2_n =
-            Smb2.encrypt(smb2_work, cipher, key, nonce, 0x0102030405060708ull, msg, sizeof(msg), blob, sizeof(blob));
+        embed_word smb2_n = Smb2.encrypt(smb2_work, cipher, key, nonce, 0x0102030405060708ull, msg, EMBED_SIZEOF(msg),
+                                         blob, EMBED_SIZEOF(blob));
         embed_word n = smb2_n;
-        TEST_ASSERT_EQUAL_size_t(PROTOCORE_SMB2_TRANSFORM_HDR_LEN + sizeof(msg), n);
+        TEST_ASSERT_EQUAL_size_t(PROTOCORE_SMB2_TRANSFORM_HDR_LEN + EMBED_SIZEOF(msg), n);
 
         // The header sec 2.2.41 describes, at its own offsets.
         TEST_ASSERT_EQUAL_HEX32(PROTOCORE_SMB2_TRANSFORM_PROTOCOL_ID, le32(blob));
         TEST_ASSERT_EQUAL_HEX8_ARRAY(nonce, blob + 20, PROTOCORE_SMB2_NONCE_FIELD_LEN);
-        TEST_ASSERT_EQUAL_UINT32(sizeof(msg), le32(blob + 36));
+        TEST_ASSERT_EQUAL_UINT32(EMBED_SIZEOF(msg), le32(blob + 36));
         TEST_ASSERT_EQUAL_UINT16(0x0001, le16(blob + 42)); // Flags: Encrypted
         TEST_ASSERT_EQUAL_HEX64(0x0102030405060708ull, le64(blob + 44));
         // The plaintext is not in the blob.
         TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (blob + PROTOCORE_SMB2_TRANSFORM_HDR_LEN),
-                                          .other = (msg), .bytes = (sizeof(msg)))) != 0);
+                                          .other = (msg), .bytes = (EMBED_SIZEOF(msg)))) != 0);
 
-        smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, sizeof(back));
+        smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, EMBED_SIZEOF(back));
         embed_word m = smb2_n;
-        TEST_ASSERT_EQUAL_size_t(sizeof(msg), m);
-        TEST_ASSERT_EQUAL_HEX8_ARRAY(msg, back, sizeof(msg));
+        TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(msg), m);
+        TEST_ASSERT_EQUAL_HEX8_ARRAY(msg, back, EMBED_SIZEOF(msg));
 
         // A flipped ciphertext bit, a flipped tag bit and a flipped AAD bit each fail the tag check.
         blob[PROTOCORE_SMB2_TRANSFORM_HDR_LEN] ^= 0x01;
-        smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, sizeof(back));
+        smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, EMBED_SIZEOF(back));
         TEST_ASSERT_EQUAL_size_t(0, smb2_n);
         blob[PROTOCORE_SMB2_TRANSFORM_HDR_LEN] ^= 0x01;
 
         blob[4] ^= 0x01; // Signature (the AEAD tag)
-        smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, sizeof(back));
+        smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, EMBED_SIZEOF(back));
         TEST_ASSERT_EQUAL_size_t(0, smb2_n);
         blob[4] ^= 0x01;
 
         blob[44] ^= 0x01; // SessionId, which is inside the AAD
-        smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, sizeof(back));
+        smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, EMBED_SIZEOF(back));
         TEST_ASSERT_EQUAL_size_t(0, smb2_n);
         blob[44] ^= 0x01;
 
         blob[0] ^= 0x01; // ProtocolId
-        smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, sizeof(back));
+        smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, EMBED_SIZEOF(back));
         TEST_ASSERT_EQUAL_size_t(0, smb2_n);
         blob[0] ^= 0x01;
 
         // The right blob under the wrong cipher is not decryptable either.
-        smb2_n = Smb2.decrypt(smb2_work, CIPHERS[(c + 1) % 4], key, blob, n, back, sizeof(back));
+        smb2_n = Smb2.decrypt(smb2_work, CIPHERS[(c + 1) % 4], key, blob, n, back, EMBED_SIZEOF(back));
         TEST_ASSERT_EQUAL_size_t(0, smb2_n);
 
-        smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, sizeof(back));
+        smb2_n = Smb2.decrypt(smb2_work, cipher, key, blob, n, back, EMBED_SIZEOF(back));
         TEST_ASSERT_EQUAL_size_t(m, smb2_n);
     }
 }
@@ -571,34 +571,35 @@ void test_transform_fails_closed(void)
     embed_u8 msg[16];
     embed_u8 blob[128];
     embed_u8 back[128];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (embed_u8)(0x11), .bytes = (sizeof(key)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nonce), .val = (embed_u8)(0x22), .bytes = (sizeof(nonce)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0x33), .bytes = (sizeof(msg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (embed_u8)(0x11), .bytes = (EMBED_SIZEOF(key)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nonce), .val = (embed_u8)(0x22), .bytes = (EMBED_SIZEOF(nonce)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0x33), .bytes = (EMBED_SIZEOF(msg)));
 
-    embed_word smb2_n = Smb2.encrypt(smb2_work, 0x0099, key, nonce, 0, msg, sizeof(msg), blob, sizeof(blob));
+    embed_word smb2_n =
+        Smb2.encrypt(smb2_work, 0x0099, key, nonce, 0, msg, EMBED_SIZEOF(msg), blob, EMBED_SIZEOF(blob));
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
-    smb2_n =
-        Smb2.encrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, EMBED_NULL, nonce, 0, msg, sizeof(msg), blob, sizeof(blob));
+    smb2_n = Smb2.encrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, EMBED_NULL, nonce, 0, msg, EMBED_SIZEOF(msg), blob,
+                          EMBED_SIZEOF(blob));
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
-    smb2_n = Smb2.encrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, key, nonce, 0, msg, sizeof(msg), blob,
-                          PROTOCORE_SMB2_TRANSFORM_HDR_LEN + sizeof(msg) - 1);
+    smb2_n = Smb2.encrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, key, nonce, 0, msg, EMBED_SIZEOF(msg), blob,
+                          PROTOCORE_SMB2_TRANSFORM_HDR_LEN + EMBED_SIZEOF(msg) - 1);
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
-    smb2_n = Smb2.encrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, key, nonce, 0, msg, sizeof(msg), blob,
-                          PROTOCORE_SMB2_TRANSFORM_HDR_LEN + sizeof(msg));
+    smb2_n = Smb2.encrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, key, nonce, 0, msg, EMBED_SIZEOF(msg), blob,
+                          PROTOCORE_SMB2_TRANSFORM_HDR_LEN + EMBED_SIZEOF(msg));
     embed_word n = smb2_n;
-    TEST_ASSERT_EQUAL_size_t(PROTOCORE_SMB2_TRANSFORM_HDR_LEN + sizeof(msg), n);
+    TEST_ASSERT_EQUAL_size_t(PROTOCORE_SMB2_TRANSFORM_HDR_LEN + EMBED_SIZEOF(msg), n);
 
-    smb2_n = Smb2.decrypt(smb2_work, 0x0099, key, blob, n, back, sizeof(back));
+    smb2_n = Smb2.decrypt(smb2_work, 0x0099, key, blob, n, back, EMBED_SIZEOF(back));
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
     smb2_n = Smb2.decrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, key, blob, PROTOCORE_SMB2_TRANSFORM_HDR_LEN - 1, back,
-                          sizeof(back));
+                          EMBED_SIZEOF(back));
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
-    smb2_n = Smb2.decrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, key, EMBED_NULL, n, back, sizeof(back));
+    smb2_n = Smb2.decrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, key, EMBED_NULL, n, back, EMBED_SIZEOF(back));
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
-    smb2_n = Smb2.decrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, key, blob, n, back, sizeof(msg) - 1);
+    smb2_n = Smb2.decrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, key, blob, n, back, EMBED_SIZEOF(msg) - 1);
     TEST_ASSERT_EQUAL_size_t(0, smb2_n);
-    smb2_n = Smb2.decrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, key, blob, n, back, sizeof(msg));
-    TEST_ASSERT_EQUAL_size_t(sizeof(msg), smb2_n);
+    smb2_n = Smb2.decrypt(smb2_work, SMB2_ENCRYPTION_AES128_GCM, key, blob, n, back, EMBED_SIZEOF(msg));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(msg), smb2_n);
 }
 
 // sec 3.1.4.2 derives the signing and cipher keys from the session key. Different labels must give
@@ -609,7 +610,7 @@ void test_key_derivation_separates_its_outputs(void)
     static const embed_u8 SESSION_KEY[16] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
                                              0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10};
     embed_u8 preauth[PROTOCORE_SMB2_PREAUTH_HASH_LEN];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (preauth), .val = (embed_u8)(0x77), .bytes = (sizeof(preauth)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (preauth), .val = (embed_u8)(0x77), .bytes = (EMBED_SIZEOF(preauth)));
 
     embed_u8 sign_311[16];
     embed_u8 sign_300[16];
@@ -629,7 +630,7 @@ void test_key_derivation_separates_its_outputs(void)
 
     // A different preauth hash gives a different signing key.
     embed_u8 other_preauth[PROTOCORE_SMB2_PREAUTH_HASH_LEN];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_preauth), .src = (preauth), .bytes = (sizeof(other_preauth)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (other_preauth), .src = (preauth), .bytes = (EMBED_SIZEOF(other_preauth)));
     other_preauth[0] ^= 0x01;
     smb2_ok = Smb2.derive_signing_key(smb2_work, SESSION_KEY, SMB2_DIALECT_0311, other_preauth, tmp);
     TEST_ASSERT_TRUE(smb2_ok);
@@ -713,15 +714,16 @@ void test_a_full_secure_pool_fails_each_cipher_closed(void)
     embed_u8 key[32];
     embed_u8 nonce[PROTOCORE_SMB2_NONCE_FIELD_LEN];
     embed_u8 msg[24];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0x11u, .bytes = sizeof(key));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = nonce, .val = 0x22u, .bytes = sizeof(nonce));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = msg, .val = 0x33u, .bytes = sizeof(msg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0x11u, .bytes = EMBED_SIZEOF(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = nonce, .val = 0x22u, .bytes = EMBED_SIZEOF(nonce));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = msg, .val = 0x33u, .bytes = EMBED_SIZEOF(msg));
     static embed_u8 blobs[4][PROTOCORE_SMB2_TRANSFORM_HDR_LEN + 24];
     embed_word lens[4];
     for (embed_word i = 0u; i < 4u; i++)
     {
-        lens[i] = Smb2.encrypt(smb2_work, CIPHERS[i], key, nonce, 1u, msg, sizeof(msg), blobs[i], sizeof(blobs[i]));
-        TEST_ASSERT_EQUAL_size_t(sizeof(blobs[i]), lens[i]);
+        lens[i] = Smb2.encrypt(smb2_work, CIPHERS[i], key, nonce, 1u, msg, EMBED_SIZEOF(msg), blobs[i],
+                               EMBED_SIZEOF(blobs[i]));
+        TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(blobs[i]), lens[i]);
     }
 
     const embed_word room = secure_room();
@@ -729,13 +731,13 @@ void test_a_full_secure_pool_fails_each_cipher_closed(void)
     TEST_ASSERT_NOT_NULL(hog);
     embed_word sealed[4];
     embed_word opened[4];
-    embed_u8 out[sizeof(blobs[0])];
-    embed_u8 back[4][sizeof(msg)];
+    embed_u8 out[EMBED_SIZEOF(blobs[0])];
+    embed_u8 back[4][EMBED_SIZEOF(msg)];
     for (embed_word i = 0u; i < 4u; i++)
     {
-        sealed[i] = Smb2.encrypt(smb2_work, CIPHERS[i], key, nonce, 1u, msg, sizeof(msg), out, sizeof(out));
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = back[i], .val = 0u, .bytes = sizeof(back[i]));
-        opened[i] = Smb2.decrypt(smb2_work, CIPHERS[i], key, blobs[i], lens[i], back[i], sizeof(back[i]));
+        sealed[i] = Smb2.encrypt(smb2_work, CIPHERS[i], key, nonce, 1u, msg, EMBED_SIZEOF(msg), out, EMBED_SIZEOF(out));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = back[i], .val = 0u, .bytes = EMBED_SIZEOF(back[i]));
+        opened[i] = Smb2.decrypt(smb2_work, CIPHERS[i], key, blobs[i], lens[i], back[i], EMBED_SIZEOF(back[i]));
     }
     static const embed_u8 SESSION_KEY[16] = {0x01};
     embed_u8 sign[16];
@@ -750,8 +752,8 @@ void test_a_full_secure_pool_fails_each_cipher_closed(void)
     {
         TEST_ASSERT_EQUAL_size_t(0u, sealed[i]);
         TEST_ASSERT_EQUAL_size_t(0u, opened[i]);
-        TEST_ASSERT_EQUAL_size_t(sizeof(back[i]),
-                                 EMBED_CALL(memor.run, MemoriaCfg, .src = back[i], .bytes = sizeof(back[i]), .val = 0));
+        TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(back[i]), EMBED_CALL(memor.run, MemoriaCfg, .src = back[i],
+                                                                   .bytes = EMBED_SIZEOF(back[i]), .val = 0));
     }
     TEST_ASSERT_FALSE(signed_key);
     TEST_ASSERT_FALSE(cipher_keys);
@@ -767,25 +769,26 @@ static const embed_u16 OFFER[2] = {SMB2_ENCRYPTION_AES128_GCM, SMB2_ENCRYPTION_A
 void test_negotiate_311_refuses_each_bad_input(void)
 {
     embed_u8 buf[256];
+    TEST_ASSERT_EQUAL_size_t(0, Smb2.build_negotiate_311(smb2_work, EMBED_NULL, EMBED_SIZEOF(buf), CLIENT_GUID, 0, SALT,
+                                                         EMBED_SIZEOF(SALT), OFFER, 2));
+    TEST_ASSERT_EQUAL_size_t(0, Smb2.build_negotiate_311(smb2_work, buf, EMBED_SIZEOF(buf), EMBED_NULL, 0, SALT,
+                                                         EMBED_SIZEOF(SALT), OFFER, 2));
+    TEST_ASSERT_EQUAL_size_t(0, Smb2.build_negotiate_311(smb2_work, buf, EMBED_SIZEOF(buf), CLIENT_GUID, 0, EMBED_NULL,
+                                                         EMBED_SIZEOF(SALT), OFFER, 2));
     TEST_ASSERT_EQUAL_size_t(
-        0, Smb2.build_negotiate_311(smb2_work, EMBED_NULL, sizeof(buf), CLIENT_GUID, 0, SALT, sizeof(SALT), OFFER, 2));
+        0, Smb2.build_negotiate_311(smb2_work, buf, EMBED_SIZEOF(buf), CLIENT_GUID, 0, SALT, 0, OFFER, 2));
     TEST_ASSERT_EQUAL_size_t(
-        0, Smb2.build_negotiate_311(smb2_work, buf, sizeof(buf), EMBED_NULL, 0, SALT, sizeof(SALT), OFFER, 2));
-    TEST_ASSERT_EQUAL_size_t(
-        0, Smb2.build_negotiate_311(smb2_work, buf, sizeof(buf), CLIENT_GUID, 0, EMBED_NULL, sizeof(SALT), OFFER, 2));
-    TEST_ASSERT_EQUAL_size_t(0,
-                             Smb2.build_negotiate_311(smb2_work, buf, sizeof(buf), CLIENT_GUID, 0, SALT, 0, OFFER, 2));
-    TEST_ASSERT_EQUAL_size_t(
-        0, Smb2.build_negotiate_311(smb2_work, buf, sizeof(buf), CLIENT_GUID, 0, SALT, 0x10000u, OFFER, 2));
-    TEST_ASSERT_EQUAL_size_t(0, Smb2.build_negotiate_311(smb2_work, buf, sizeof(buf), CLIENT_GUID, 0, SALT,
-                                                         sizeof(SALT), OFFER, PROTOCORE_SMB2_MAX_OFFER_CIPHERS + 1u));
-    TEST_ASSERT_EQUAL_size_t(
-        0, Smb2.build_negotiate_311(smb2_work, buf, sizeof(buf), CLIENT_GUID, 0, SALT, sizeof(SALT), EMBED_NULL, 2));
+        0, Smb2.build_negotiate_311(smb2_work, buf, EMBED_SIZEOF(buf), CLIENT_GUID, 0, SALT, 0x10000u, OFFER, 2));
+    TEST_ASSERT_EQUAL_size_t(0, Smb2.build_negotiate_311(smb2_work, buf, EMBED_SIZEOF(buf), CLIENT_GUID, 0, SALT,
+                                                         EMBED_SIZEOF(SALT), OFFER,
+                                                         PROTOCORE_SMB2_MAX_OFFER_CIPHERS + 1u));
+    TEST_ASSERT_EQUAL_size_t(0, Smb2.build_negotiate_311(smb2_work, buf, EMBED_SIZEOF(buf), CLIENT_GUID, 0, SALT,
+                                                         EMBED_SIZEOF(SALT), EMBED_NULL, 2));
     const embed_word n =
-        Smb2.build_negotiate_311(smb2_work, buf, sizeof(buf), CLIENT_GUID, 0, SALT, sizeof(SALT), OFFER, 2);
+        Smb2.build_negotiate_311(smb2_work, buf, EMBED_SIZEOF(buf), CLIENT_GUID, 0, SALT, EMBED_SIZEOF(SALT), OFFER, 2);
     TEST_ASSERT_NOT_EQUAL(0u, n);
     TEST_ASSERT_EQUAL_size_t(
-        0, Smb2.build_negotiate_311(smb2_work, buf, n - 1u, CLIENT_GUID, 0, SALT, sizeof(SALT), OFFER, 2));
+        0, Smb2.build_negotiate_311(smb2_work, buf, n - 1u, CLIENT_GUID, 0, SALT, EMBED_SIZEOF(SALT), OFFER, 2));
 }
 
 // MS-SMB2 sec 2.2.3.1: a client that offers no cipher sends two contexts. A salt of 2 octets ends the preauth context
@@ -794,7 +797,7 @@ void test_negotiate_311_with_no_cipher_and_no_pad(void)
 {
     embed_u8 buf[256];
     const embed_word n =
-        Smb2.build_negotiate_311(smb2_work, buf, sizeof(buf), CLIENT_GUID, 0, SALT, 2u, EMBED_NULL, 0u);
+        Smb2.build_negotiate_311(smb2_work, buf, EMBED_SIZEOF(buf), CLIENT_GUID, 0, SALT, 2u, EMBED_NULL, 0u);
     const embed_u8 *b = buf + PROTOCORE_SMB2_HEADER_SIZE;
     const embed_u32 ctx = le32(b + 28);
     TEST_ASSERT_EQUAL_UINT16(2, le16(b + 32));
@@ -809,8 +812,8 @@ static embed_u8 g_reply[256];
 
 static void negotiate_reply(embed_u16 count, embed_u32 offset)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_reply, .val = 0u, .bytes = sizeof(g_reply));
-    (void)Smb2.build_header(smb2_work, g_reply, sizeof(g_reply), SMB2_NEGOTIATE, 1, 0, 0, 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_reply, .val = 0u, .bytes = EMBED_SIZEOF(g_reply));
+    (void)Smb2.build_header(smb2_work, g_reply, EMBED_SIZEOF(g_reply), SMB2_NEGOTIATE, 1, 0, 0, 0);
     embed_u8 *const b = g_reply + PROTOCORE_SMB2_HEADER_SIZE;
     b[0] = 65u;
     b[6] = (embed_u8)count;
@@ -919,11 +922,11 @@ void test_preauth_takes_each_edge_input(void)
     Smb2.preauth_init(smb2_work, &pre);
     Smb2.preauth_update(smb2_work, g_work, EMBED_NULL, g_reply, 4u);
     Smb2.preauth_update(smb2_work, g_work, &pre, EMBED_NULL, 4u);
-    TEST_ASSERT_EQUAL_size_t(sizeof(pre.hash),
-                             EMBED_CALL(memor.run, MemoriaCfg, .src = pre.hash, .bytes = sizeof(pre.hash), .val = 0));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(pre.hash), EMBED_CALL(memor.run, MemoriaCfg, .src = pre.hash,
+                                                                .bytes = EMBED_SIZEOF(pre.hash), .val = 0));
     Smb2.preauth_update(smb2_work, g_work, &pre, EMBED_NULL, 0u);
-    TEST_ASSERT_NOT_EQUAL(sizeof(pre.hash),
-                          EMBED_CALL(memor.run, MemoriaCfg, .src = pre.hash, .bytes = sizeof(pre.hash), .val = 0));
+    TEST_ASSERT_NOT_EQUAL(EMBED_SIZEOF(pre.hash), EMBED_CALL(memor.run, MemoriaCfg, .src = pre.hash,
+                                                             .bytes = EMBED_SIZEOF(pre.hash), .val = 0));
 }
 
 // MS-SMB2 sec 2.2.5 to sec 2.2.21: each request build refuses no buffer and no field. It refuses a field of no octets
@@ -933,7 +936,7 @@ void test_each_request_build_refuses_each_bad_input(void)
     static const embed_u8 TOKEN[4] = {1, 2, 3, 4};
     static const embed_u8 FILE_ID[16] = {7};
     embed_u8 buf[160];
-    const embed_word cap = sizeof(buf);
+    const embed_word cap = EMBED_SIZEOF(buf);
     TEST_ASSERT_EQUAL_size_t(0, Smb2.build_session_setup(smb2_work, EMBED_NULL, cap, 1, 1, 0, TOKEN, 4));
     TEST_ASSERT_EQUAL_size_t(0, Smb2.build_session_setup(smb2_work, buf, cap, 1, 1, 0, EMBED_NULL, 4));
     TEST_ASSERT_EQUAL_size_t(0, Smb2.build_session_setup(smb2_work, buf, cap, 1, 1, 0, TOKEN, 0));
@@ -973,8 +976,8 @@ void test_each_request_build_refuses_each_bad_input(void)
 // The response of @p command with its fixed body of @p body octets, and the StructureSize @p size.
 static embed_word response(Smb2Command command, embed_word body, embed_u16 size)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_reply, .val = 0u, .bytes = sizeof(g_reply));
-    (void)Smb2.build_header(smb2_work, g_reply, sizeof(g_reply), command, 1, 0, 0, 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_reply, .val = 0u, .bytes = EMBED_SIZEOF(g_reply));
+    (void)Smb2.build_header(smb2_work, g_reply, EMBED_SIZEOF(g_reply), command, 1, 0, 0, 0);
     g_reply[PROTOCORE_SMB2_HEADER_SIZE] = (embed_u8)size;
     return PROTOCORE_SMB2_HEADER_SIZE + body;
 }
@@ -1065,15 +1068,15 @@ void test_signing_keys_and_aead_refuse_each_null_input(void)
 {
     static const embed_u8 KEY[32] = {0x42};
     embed_u8 msg[PROTOCORE_SMB2_HEADER_SIZE];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = msg, .val = 0x33u, .bytes = sizeof(msg));
-    Smb2.sign(smb2_work, g_work, EMBED_NULL, msg, sizeof(msg));
-    Smb2.sign(smb2_work, g_work, KEY, EMBED_NULL, sizeof(msg));
-    Smb2.sign_cmac(smb2_work, g_work, KEY, msg, sizeof(msg) - 1u);
-    TEST_ASSERT_EQUAL_size_t(sizeof(msg),
-                             EMBED_CALL(memor.run, MemoriaCfg, .src = msg, .bytes = sizeof(msg), .val = 0x33));
-    TEST_ASSERT_FALSE(Smb2.verify(smb2_work, g_work, EMBED_NULL, msg, sizeof(msg)));
-    TEST_ASSERT_FALSE(Smb2.verify(smb2_work, g_work, KEY, EMBED_NULL, sizeof(msg)));
-    TEST_ASSERT_FALSE(Smb2.verify_cmac(smb2_work, g_work, KEY, msg, sizeof(msg) - 1u));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = msg, .val = 0x33u, .bytes = EMBED_SIZEOF(msg));
+    Smb2.sign(smb2_work, g_work, EMBED_NULL, msg, EMBED_SIZEOF(msg));
+    Smb2.sign(smb2_work, g_work, KEY, EMBED_NULL, EMBED_SIZEOF(msg));
+    Smb2.sign_cmac(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg) - 1u);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(msg),
+                             EMBED_CALL(memor.run, MemoriaCfg, .src = msg, .bytes = EMBED_SIZEOF(msg), .val = 0x33));
+    TEST_ASSERT_FALSE(Smb2.verify(smb2_work, g_work, EMBED_NULL, msg, EMBED_SIZEOF(msg)));
+    TEST_ASSERT_FALSE(Smb2.verify(smb2_work, g_work, KEY, EMBED_NULL, EMBED_SIZEOF(msg)));
+    TEST_ASSERT_FALSE(Smb2.verify_cmac(smb2_work, g_work, KEY, msg, EMBED_SIZEOF(msg) - 1u));
 
     embed_u8 c2s[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
     embed_u8 s2c[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
@@ -1082,19 +1085,20 @@ void test_signing_keys_and_aead_refuse_each_null_input(void)
     TEST_ASSERT_FALSE(Smb2.derive_encryption_keys(smb2_work, KEY, SMB2_DIALECT_0300, EMBED_NULL, 16, c2s, EMBED_NULL));
 
     embed_u8 nonce[PROTOCORE_SMB2_NONCE_FIELD_LEN] = {0};
-    embed_u8 blob[PROTOCORE_SMB2_TRANSFORM_HDR_LEN + sizeof(msg)];
+    embed_u8 blob[PROTOCORE_SMB2_TRANSFORM_HDR_LEN + EMBED_SIZEOF(msg)];
     const embed_u16 cipher = SMB2_ENCRYPTION_AES128_GCM;
-    TEST_ASSERT_EQUAL_size_t(0,
-                             Smb2.encrypt(smb2_work, cipher, KEY, EMBED_NULL, 0, msg, sizeof(msg), blob, sizeof(blob)));
     TEST_ASSERT_EQUAL_size_t(
-        0, Smb2.encrypt(smb2_work, cipher, KEY, nonce, 0, EMBED_NULL, sizeof(msg), blob, sizeof(blob)));
+        0, Smb2.encrypt(smb2_work, cipher, KEY, EMBED_NULL, 0, msg, EMBED_SIZEOF(msg), blob, EMBED_SIZEOF(blob)));
     TEST_ASSERT_EQUAL_size_t(
-        0, Smb2.encrypt(smb2_work, cipher, KEY, nonce, 0, msg, sizeof(msg), EMBED_NULL, sizeof(blob)));
-    const embed_word n = Smb2.encrypt(smb2_work, cipher, KEY, nonce, 0, msg, sizeof(msg), blob, sizeof(blob));
-    TEST_ASSERT_EQUAL_size_t(sizeof(blob), n);
-    embed_u8 back[sizeof(msg)];
-    TEST_ASSERT_EQUAL_size_t(0, Smb2.decrypt(smb2_work, cipher, EMBED_NULL, blob, n, back, sizeof(back)));
-    TEST_ASSERT_EQUAL_size_t(0, Smb2.decrypt(smb2_work, cipher, KEY, blob, n, EMBED_NULL, sizeof(back)));
+        0, Smb2.encrypt(smb2_work, cipher, KEY, nonce, 0, EMBED_NULL, EMBED_SIZEOF(msg), blob, EMBED_SIZEOF(blob)));
+    TEST_ASSERT_EQUAL_size_t(
+        0, Smb2.encrypt(smb2_work, cipher, KEY, nonce, 0, msg, EMBED_SIZEOF(msg), EMBED_NULL, EMBED_SIZEOF(blob)));
+    const embed_word n =
+        Smb2.encrypt(smb2_work, cipher, KEY, nonce, 0, msg, EMBED_SIZEOF(msg), blob, EMBED_SIZEOF(blob));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(blob), n);
+    embed_u8 back[EMBED_SIZEOF(msg)];
+    TEST_ASSERT_EQUAL_size_t(0, Smb2.decrypt(smb2_work, cipher, EMBED_NULL, blob, n, back, EMBED_SIZEOF(back)));
+    TEST_ASSERT_EQUAL_size_t(0, Smb2.decrypt(smb2_work, cipher, KEY, blob, n, EMBED_NULL, EMBED_SIZEOF(back)));
 }
 
 // MS-SMB2 sec 2.2.20: DataLength has 32 bits. A sum with the length wraps in 32 bits, and the reader must refuse it on

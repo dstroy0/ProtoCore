@@ -37,14 +37,14 @@ int main(void)
         HBENCH_NS(
             1000000,
             {
-                embed_word webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), 0, "/dav/report.txt", EMBED_FALSE,
-                                                      4096, mtime, "text/plain");
+                embed_word webdav_n = Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), 0, "/dav/report.txt",
+                                                      EMBED_FALSE, 4096, mtime, "text/plain");
                 embed_word n = webdav_n;
                 sink += n;
             },
             ns);
-        embed_word webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), 0, "/dav/report.txt", EMBED_FALSE, 4096,
-                                              mtime, "text/plain");
+        embed_word webdav_n = Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), 0, "/dav/report.txt", EMBED_FALSE,
+                                              4096, mtime, "text/plain");
         embed_word bytes = webdav_n;
         hbench_row("webdav", "ms_entry file", ns, (double)bytes);
         (void)sink;
@@ -57,32 +57,32 @@ int main(void)
         HBENCH_NS(
             200000,
             {
-                embed_word webdav_n = Webdav.ms_begin(webdav_work, buf, sizeof(buf), 0);
+                embed_word webdav_n = Webdav.ms_begin(webdav_work, buf, EMBED_SIZEOF(buf), 0);
                 embed_word len = webdav_n;
-                webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/", EMBED_TRUE, 0, mtime, "");
+                webdav_n = Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), len, "/dav/", EMBED_TRUE, 0, mtime, "");
                 len = webdav_n;
                 for (int k = 0; k < 8; k++)
                 {
-                    embed_word webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/sensor-log.csv",
-                                                          EMBED_FALSE, 12800, mtime, "text/csv");
+                    embed_word webdav_n = Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), len,
+                                                          "/dav/sensor-log.csv", EMBED_FALSE, 12800, mtime, "text/csv");
                     len = webdav_n;
                 }
-                webdav_n = Webdav.ms_end(webdav_work, buf, sizeof(buf), len);
+                webdav_n = Webdav.ms_end(webdav_work, buf, EMBED_SIZEOF(buf), len);
                 len = webdav_n;
                 sink += len;
             },
             ns);
-        embed_word webdav_n = Webdav.ms_begin(webdav_work, buf, sizeof(buf), 0);
+        embed_word webdav_n = Webdav.ms_begin(webdav_work, buf, EMBED_SIZEOF(buf), 0);
         embed_word len = webdav_n;
-        webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/", EMBED_TRUE, 0, mtime, "");
+        webdav_n = Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), len, "/dav/", EMBED_TRUE, 0, mtime, "");
         len = webdav_n;
         for (int k = 0; k < 8; k++)
         {
-            embed_word webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/sensor-log.csv",
+            embed_word webdav_n = Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), len, "/dav/sensor-log.csv",
                                                   EMBED_FALSE, 12800, mtime, "text/csv");
             len = webdav_n;
         }
-        webdav_n = Webdav.ms_end(webdav_work, buf, sizeof(buf), len);
+        webdav_n = Webdav.ms_end(webdav_work, buf, EMBED_SIZEOF(buf), len);
         len = webdav_n;
         hbench_row("webdav", "PROPFIND depth-1 (8)", ns, (double)len);
         (void)sink;
@@ -93,9 +93,9 @@ int main(void)
         char esc[256];
         volatile embed_word sink = 0;
         double ns = 0.0;
-        embed_word webdav_n = Webdav.xml_escape(webdav_work, esc, sizeof(esc), "/dav/a&b<c>\"d'e.txt");
+        embed_word webdav_n = Webdav.xml_escape(webdav_work, esc, EMBED_SIZEOF(esc), "/dav/a&b<c>\"d'e.txt");
         HBENCH_NS(2000000, sink += webdav_n, ns);
-        webdav_n = Webdav.xml_escape(webdav_work, esc, sizeof(esc), "/dav/a&b<c>\"d'e.txt");
+        webdav_n = Webdav.xml_escape(webdav_work, esc, EMBED_SIZEOF(esc), "/dav/a&b<c>\"d'e.txt");
         embed_word bytes = webdav_n;
         hbench_row("webdav", "xml_escape", ns, (double)bytes);
         (void)sink;

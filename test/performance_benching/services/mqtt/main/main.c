@@ -24,7 +24,7 @@
 
 // A realistic ~55-byte JSON telemetry payload (the kind of message a sensor node PUBLISHes).
 static const embed_u8 kPubPayload[] = "{\"t\":23.5,\"h\":48.2,\"p\":1013.2,\"batt\":97,\"ts\":1721764800}";
-#define PUB_PAYLOAD_LEN (sizeof(kPubPayload) - 1) // drop the string NUL
+#define PUB_PAYLOAD_LEN (EMBED_SIZEOF(kPubPayload) - 1) // drop the string NUL
 
 void dbench_run(void)
 {
@@ -48,9 +48,9 @@ void dbench_run(void)
     MqttV.will.qos = 1;
     MqttV.will.retain = EMBED_TRUE;
     MqttV.message.topic_out = topic;
-    MqttV.message.topic_cap = sizeof(topic);
+    MqttV.message.topic_cap = EMBED_SIZEOF(topic);
     MqttV.buf.body = body;
-    MqttV.buf.body_cap = sizeof(body);
+    MqttV.buf.body_cap = EMBED_SIZEOF(body);
 
     // The parse entries read this PUBLISH.
     MqttV.message.topic_name = topic_name;
@@ -61,7 +61,7 @@ void dbench_run(void)
     MqttV.message.dup = EMBED_FALSE;
     MqttV.packet.packet_id = 0x1234;
     MqttV.buf.out = pkt;
-    MqttV.buf.cap = sizeof(pkt);
+    MqttV.buf.cap = EMBED_SIZEOF(pkt);
     Mqtt.build_publish(mqtt_work);
     const embed_word pkt_len = MqttV.n;
 
@@ -70,7 +70,7 @@ void dbench_run(void)
         DBENCH_BANNER("mqtt");
         volatile embed_word sink = 0;
         MqttV.buf.out = out;
-        MqttV.buf.cap = sizeof(out);
+        MqttV.buf.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Mqtt.build_connect", 50000, (Mqtt.build_connect(mqtt_work), sink += MqttV.n));
         MqttV.message.topic_name = topic_name;
         MqttV.message.payload = kPubPayload;

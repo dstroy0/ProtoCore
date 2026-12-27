@@ -25,7 +25,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SSH_OFF_CTX + sizeof(SshMemCtx) <= PROTOCORE_SSH_BORROW,
+EMBED_STATIC_ASSERT(SSH_OFF_CTX + EMBED_SIZEOF(SshMemCtx) <= PROTOCORE_SSH_BORROW,
                     "PROTOCORE_SSH_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -33,7 +33,7 @@ EMBED_STATIC_ASSERT(SSH_OFF_CTX + sizeof(SshMemCtx) <= PROTOCORE_SSH_BORROW,
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(SSH_OFF_CTX % _Alignof(SshMemCtx) == 0,
+EMBED_STATIC_ASSERT(SSH_OFF_CTX % EMBED_ALIGNOF(SshMemCtx) == 0,
                     "SSH_OFF_CTX is not a multiple of alignof(SshMemCtx) - SSH_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 

@@ -56,12 +56,12 @@ static embed_i32 hex_decode_nonce(const char *text, embed_u8 *out)
 void dbench_run(void)
 {
     CsrfV.secret_args.secret = SECRET;
-    CsrfV.secret_args.len = sizeof(SECRET);
+    CsrfV.secret_args.len = EMBED_SIZEOF(SECRET);
     Csrf.set_secret(protocore_csrf_span());
 
     static char token[CSRF_TOKEN_BUF];
     CsrfV.issue_args.out = token;
-    CsrfV.issue_args.cap = sizeof(token);
+    CsrfV.issue_args.cap = EMBED_SIZEOF(token);
     Csrf.issue(protocore_csrf_span()); // seed a valid token for the verify bench
     int tlen = CsrfV.n;
     (void)tlen;
@@ -78,7 +78,7 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
 
         CsrfV.issue_args.out = token;
-        CsrfV.issue_args.cap = sizeof(token);
+        CsrfV.issue_args.cap = EMBED_SIZEOF(token);
         DBENCH_OP("Csrf.issue", 20000, {
             Csrf.issue(protocore_csrf_span());
             sinki += CsrfV.n;

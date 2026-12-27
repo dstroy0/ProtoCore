@@ -86,7 +86,7 @@ void setup()
     Dashboard.on_control(protocore_dashboard_span());
     DashboardV.begin_args.path = "/dashboard";
     DashboardV.begin_args.widgets = WIDGETS;
-    DashboardV.begin_args.count = sizeof(WIDGETS) / sizeof(WIDGETS[0]);
+    DashboardV.begin_args.count = EMBED_SIZEOF(WIDGETS) / EMBED_SIZEOF(WIDGETS[0]);
     Dashboard.begin(protocore_dashboard_span());
     begin_http(80, EMBED_NULL);
 }

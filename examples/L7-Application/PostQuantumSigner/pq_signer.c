@@ -121,7 +121,7 @@ static void pq_signer_work_give(embed_u8 *work)
 // The seeds of the SLH-DSA key, in the order that its key generation draws them: SK.seed, SK.prf and PK.seed (FIPS 205
 // Algorithm 21). The pointer moves with each draw, and it is EMBED_NULL outside pq_signer_begin.
 static const embed_u8 *s_slhdsa_seeds;
-static embed_bool pq_signer_seed_octets(embed_u8 *out, size_t len)
+static embed_bool pq_signer_seed_octets(embed_u8 *out, embed_size len)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_slhdsa_seeds, .bytes = len);
     s_slhdsa_seeds += len;

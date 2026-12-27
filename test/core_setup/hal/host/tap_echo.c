@@ -198,7 +198,7 @@ static protocore_net_err tap_echo_accept(void *arg, protocore_pcb *pcb, protocor
             c->pcb = pcb;
             c->fin = EMBED_FALSE;
             (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &c->ring, .buf = c->octets,
-                             .capacity = sizeof(c->octets), .segment_count = 1u);
+                             .capacity = EMBED_SIZEOF(c->octets), .segment_count = 1u);
             protocore_net_arg(pcb, c);
             protocore_net_on_recv(pcb, tap_echo_recv);
             protocore_net_on_sent(pcb, tap_echo_sent);

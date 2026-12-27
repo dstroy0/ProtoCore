@@ -88,7 +88,7 @@ void dbench_run(void)
     // Size the JSON buffer once up front (8 armed entries; digit widths are stable across the
     // repeating loop below. Thus this length stays accurate for every DBENCH_BULK pass).
     static char json[1024];
-    embed_word json_len = (embed_word)failsafe_json(5000, json, sizeof(json));
+    embed_word json_len = (embed_word)failsafe_json(5000, json, EMBED_SIZEOF(json));
 
     for (;;)
     {
@@ -111,7 +111,7 @@ void dbench_run(void)
         DBENCH_OP("Failsafe.check", 50000, sinkm += failsafe_check(100000));
 
         // /health-style JSON serialization of the whole registry.
-        DBENCH_BULK("Failsafe.json", 20000, json_len, sinkj += failsafe_json(5000, json, sizeof(json)));
+        DBENCH_BULK("Failsafe.json", 20000, json_len, sinkj += failsafe_json(5000, json, EMBED_SIZEOF(json)));
 
         (void)sinkb;
         (void)sinkf;

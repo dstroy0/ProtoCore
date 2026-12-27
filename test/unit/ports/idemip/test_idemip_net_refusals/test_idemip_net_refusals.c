@@ -486,7 +486,7 @@ void test_a_block_with_no_receive_callback_keeps_its_window_open(void)
     const int conn = host_peer_conn_of(block);
     for (unsigned part = 0u; part < 8u; part++)
     {
-        TEST_ASSERT_EQUAL_UINT(sizeof(text), host_peer_send(conn, text, sizeof(text)));
+        TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(text), host_peer_send(conn, text, EMBED_SIZEOF(text)));
     }
     TEST_ASSERT_TRUE(host_peer_window(conn) != 0u);
 }
@@ -504,8 +504,8 @@ void test_the_address_text_refuses_a_missing_argument(void)
     TEST_ASSERT_NULL(protocore_net_ip_print(&host, EMBED_NULL, 16));
     TEST_ASSERT_EQUAL_PTR(text, protocore_net_ip_print(&host, text, 0));
     TEST_ASSERT_EQUAL_STRING("x", text);
-    TEST_ASSERT_EQUAL_STRING("", protocore_net_ip_print(EMBED_NULL, text, (int)sizeof(text)));
-    TEST_ASSERT_EQUAL_STRING("192.0.2.1", protocore_net_ip_print(&host, text, (int)sizeof(text)));
+    TEST_ASSERT_EQUAL_STRING("", protocore_net_ip_print(EMBED_NULL, text, (int)EMBED_SIZEOF(text)));
+    TEST_ASSERT_EQUAL_STRING("192.0.2.1", protocore_net_ip_print(&host, text, (int)EMBED_SIZEOF(text)));
 }
 
 void test_a_marshaled_call_needs_a_function_and_a_record(void)
@@ -544,10 +544,10 @@ void test_an_ipv6_packet_with_too_many_options_goes_to_no_socket(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, REFUSAL_PORT));
     protocore_net_udp_recv(pcb, hear, EMBED_NULL);
     s_heard = 0u;
-    host_peer_ip6_options_send(own.bytes, REFUSAL_PORT, PADDED, sizeof(PADDED));
+    host_peer_ip6_options_send(own.bytes, REFUSAL_PORT, PADDED, EMBED_SIZEOF(PADDED));
     const unsigned padded = s_heard;
-    host_peer_ip6_options_send(own.bytes, REFUSAL_PORT, PAD1_RUN, sizeof(PAD1_RUN));
-    host_peer_ip6_options_send(own.bytes, REFUSAL_PORT, MANY, sizeof(MANY));
+    host_peer_ip6_options_send(own.bytes, REFUSAL_PORT, PAD1_RUN, EMBED_SIZEOF(PAD1_RUN));
+    host_peer_ip6_options_send(own.bytes, REFUSAL_PORT, MANY, EMBED_SIZEOF(MANY));
     protocore_net_udp_remove(pcb);
     TEST_ASSERT_EQUAL_UINT(1u, padded);
     TEST_ASSERT_EQUAL_UINT(1u, s_heard);

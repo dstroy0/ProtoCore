@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Writes the primitive defaults of each ESP die, in src/ports/board_profiles/board_profile.h.
 
@@ -92,6 +92,8 @@ KEYWORDS = {
     "const",
     "return",
     "sizeof",
+    "EMBED_SIZEOF",
+    "EMBED_ALIGNOF",
     "typedef",
     "struct",
     "__attribute__",

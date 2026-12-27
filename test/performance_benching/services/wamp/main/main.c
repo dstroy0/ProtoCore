@@ -63,9 +63,9 @@ void dbench_run(void)
         DBENCH_BANNER("wamp");
         volatile embed_word sink = 0;
         static char buf[256];
-        DBENCH_OP("Wamp.build_hello", 200000, sink += wamp_hello(buf, sizeof(buf)));
-        DBENCH_OP("Wamp.build_subscribe", 200000, sink += wamp_subscribe(buf, sizeof(buf)));
-        DBENCH_OP("Wamp.build_goodbye", 200000, sink += wamp_goodbye(buf, sizeof(buf)));
+        DBENCH_OP("Wamp.build_hello", 200000, sink += wamp_hello(buf, EMBED_SIZEOF(buf)));
+        DBENCH_OP("Wamp.build_subscribe", 200000, sink += wamp_subscribe(buf, EMBED_SIZEOF(buf)));
+        DBENCH_OP("Wamp.build_goodbye", 200000, sink += wamp_goodbye(buf, EMBED_SIZEOF(buf)));
         embed_i32 type = 0;
         DBENCH_OP("Wamp.get_type (parse)", 200000, sink += wamp_type(welcome, &type) ? 1u : 0u);
         (void)sink;

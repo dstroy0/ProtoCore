@@ -33,17 +33,18 @@ void dbench_run(void)
     // Pre-build a confirmed-request Read PDU once (outside timing) so the parse bench has a known-good,
     // spec-conformant buffer to walk on every iteration.
     static embed_u8 reqbuf[256];
-    embed_word reqlen = protocore_mms_read_request(42, item, reqbuf, sizeof(reqbuf));
+    embed_word reqlen = protocore_mms_read_request(42, item, reqbuf, EMBED_SIZEOF(reqbuf));
 
     for (;;)
     {
         DBENCH_BANNER("mms");
         volatile embed_word sink = 0;
         // Encode: confirmed-request / Read for one named variable.
-        DBENCH_OP("protocore_mms_read_request", 50000, sink += protocore_mms_read_request(42, item, out, sizeof(out)));
+        DBENCH_OP("protocore_mms_read_request", 50000,
+                  sink += protocore_mms_read_request(42, item, out, EMBED_SIZEOF(out)));
         // Encode: confirmed-response / Read carrying one AccessResult data value.
         DBENCH_OP("protocore_mms_read_response", 50000,
-                  sink += protocore_mms_read_response(42, data, sizeof(data), out, sizeof(out)));
+                  sink += protocore_mms_read_response(42, data, EMBED_SIZEOF(data), out, EMBED_SIZEOF(out)));
         // Decode: parse the outer PDU header (tag + invokeID + service tag) of the pre-built request.
         MmsPdu p;
         DBENCH_OP("protocore_mms_parse", 100000, sink += protocore_mms_parse(reqbuf, reqlen, &p) ? 1u : 0u);

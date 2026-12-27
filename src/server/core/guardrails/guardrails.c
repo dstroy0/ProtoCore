@@ -26,7 +26,7 @@ struct GuardrailsStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define GUARDRAILS_OFF_CTX 0u
-EMBED_STATIC_ASSERT(GUARDRAILS_OFF_CTX + sizeof(struct GuardrailsStorage) <= PROTOCORE_GUARDRAILS_BORROW,
+EMBED_STATIC_ASSERT(GUARDRAILS_OFF_CTX + EMBED_SIZEOF(struct GuardrailsStorage) <= PROTOCORE_GUARDRAILS_BORROW,
                     "PROTOCORE_GUARDRAILS_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 

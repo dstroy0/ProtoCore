@@ -34,7 +34,7 @@ void test_published_check_value(void)
 {
     static const embed_u8 CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     InterbusV.fcs_args.bytes = CHECK;
-    InterbusV.fcs_args.len = sizeof(CHECK);
+    InterbusV.fcs_args.len = EMBED_SIZEOF(CHECK);
     Interbus.fcs(interbus_work);
     TEST_ASSERT_EQUAL_HEX16(0x29B1u, InterbusV.value);
     // init=0xffff, xorout=0x0000: an empty message leaves the seed untouched.
@@ -63,13 +63,13 @@ void test_frame_layout(void)
     InterbusV.build_args.words = WORDS;
     InterbusV.build_args.word_count = 2;
     InterbusV.build_args.out = out;
-    InterbusV.build_args.cap = sizeof(out);
+    InterbusV.build_args.cap = EMBED_SIZEOF(out);
     Interbus.build(interbus_work);
     embed_word n = InterbusV.n;
     TEST_ASSERT_EQUAL_size_t(8u, n); // 2 + 2*2 + 2
 
     static const embed_u8 HEAD[6] = {0xFF, 0xFF, 0x12, 0x34, 0x56, 0x78};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(HEAD, out, sizeof(HEAD));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(HEAD, out, EMBED_SIZEOF(HEAD));
 
     // The trailing FCS is the CRC of everything before it, big-endian.
     InterbusV.fcs_args.bytes = out;
@@ -93,7 +93,7 @@ void test_zero_word_frame(void)
     InterbusV.build_args.words = EMBED_NULL;
     InterbusV.build_args.word_count = 0;
     InterbusV.build_args.out = out;
-    InterbusV.build_args.cap = sizeof(out);
+    InterbusV.build_args.cap = EMBED_SIZEOF(out);
     Interbus.build(interbus_work);
     embed_word n = InterbusV.n;
     TEST_ASSERT_EQUAL_size_t(4u, n);
@@ -120,20 +120,20 @@ void test_zero_word_frame(void)
 void test_round_trip(void)
 {
     static const embed_u16 WORDS[6] = {0x0000, 0xFFFF, 0x00FF, 0xFF00, 0x8001, 0x1234};
-    for (embed_word n = 0; n <= sizeof(WORDS) / sizeof(WORDS[0]); n++)
+    for (embed_word n = 0; n <= EMBED_SIZEOF(WORDS) / EMBED_SIZEOF(WORDS[0]); n++)
     {
         embed_u8 frame[32];
         InterbusV.build_args.words = n ? WORDS : EMBED_NULL;
         InterbusV.build_args.word_count = n;
         InterbusV.build_args.out = frame;
-        InterbusV.build_args.cap = sizeof(frame);
+        InterbusV.build_args.cap = EMBED_SIZEOF(frame);
         Interbus.build(interbus_work);
         embed_word len = InterbusV.n;
         TEST_ASSERT_EQUAL_size_t(4u + n * 2u, len);
 
         embed_u16 got[8];
         embed_word count = 0;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (got), .val = (embed_u8)(0), .bytes = (sizeof(got)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (got), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(got)));
         InterbusV.parse_args.frame = frame;
         InterbusV.parse_args.len = len;
         InterbusV.parse_args.out_words = got;
@@ -158,7 +158,7 @@ void test_single_bit_corruption_is_refused(void)
     InterbusV.build_args.words = WORDS;
     InterbusV.build_args.word_count = 3;
     InterbusV.build_args.out = frame;
-    InterbusV.build_args.cap = sizeof(frame);
+    InterbusV.build_args.cap = EMBED_SIZEOF(frame);
     Interbus.build(interbus_work);
     embed_word len = InterbusV.n;
 
@@ -191,7 +191,7 @@ void test_open_ring_is_refused(void)
     InterbusV.build_args.words = WORDS;
     InterbusV.build_args.word_count = 1;
     InterbusV.build_args.out = frame;
-    InterbusV.build_args.cap = sizeof(frame);
+    InterbusV.build_args.cap = EMBED_SIZEOF(frame);
     Interbus.build(interbus_work);
     embed_word len = InterbusV.n;
 
@@ -224,7 +224,7 @@ void test_parse_refuses_malformed_lengths(void)
     InterbusV.build_args.words = WORDS;
     InterbusV.build_args.word_count = 2;
     InterbusV.build_args.out = frame;
-    InterbusV.build_args.cap = sizeof(frame);
+    InterbusV.build_args.cap = EMBED_SIZEOF(frame);
     Interbus.build(interbus_work);
     embed_word len = InterbusV.n;
     TEST_ASSERT_EQUAL_size_t(8u, len);
@@ -303,13 +303,13 @@ void test_build_refuses_a_short_buffer(void)
     InterbusV.build_args.words = WORDS;
     InterbusV.build_args.word_count = 2;
     InterbusV.build_args.out = EMBED_NULL;
-    InterbusV.build_args.cap = sizeof(out);
+    InterbusV.build_args.cap = EMBED_SIZEOF(out);
     Interbus.build(interbus_work);
     TEST_ASSERT_EQUAL_size_t(0u, InterbusV.n);
     InterbusV.build_args.words = EMBED_NULL;
     InterbusV.build_args.word_count = 2;
     InterbusV.build_args.out = out;
-    InterbusV.build_args.cap = sizeof(out);
+    InterbusV.build_args.cap = EMBED_SIZEOF(out);
     Interbus.build(interbus_work);
     TEST_ASSERT_EQUAL_size_t(0u, InterbusV.n);
 }

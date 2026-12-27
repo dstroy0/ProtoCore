@@ -151,7 +151,7 @@ void test_build_config_writes_the_datasheet_registers_in_order(void)
 {
     embed_u8 buf[LDC1614_CONFIG_MAX];
     Ldc1614V.build_config_args.buf = buf;
-    Ldc1614V.build_config_args.cap = sizeof(buf);
+    Ldc1614V.build_config_args.cap = EMBED_SIZEOF(buf);
     Ldc1614V.build_config_args.rcount = 0xFFFF;
     Ldc1614V.build_config_args.settlecount = 0x0400;
     Ldc1614.build_config(protocore_ldc1614_span());
@@ -185,7 +185,7 @@ void test_build_config_honors_the_reserved_fields(void)
 {
     embed_u8 buf[LDC1614_CONFIG_MAX];
     Ldc1614V.build_config_args.buf = buf;
-    Ldc1614V.build_config_args.cap = sizeof(buf);
+    Ldc1614V.build_config_args.cap = EMBED_SIZEOF(buf);
     Ldc1614V.build_config_args.rcount = 0xFFFF;
     Ldc1614V.build_config_args.settlecount = 0x0400;
     Ldc1614.build_config(protocore_ldc1614_span());
@@ -217,7 +217,7 @@ void test_build_config_refuses_a_short_buffer(void)
     embed_u8 small[LDC1614_CONFIG_MAX - 1];
     small[0] = 0xAA;
     Ldc1614V.build_config_args.buf = small;
-    Ldc1614V.build_config_args.cap = sizeof(small);
+    Ldc1614V.build_config_args.cap = EMBED_SIZEOF(small);
     Ldc1614V.build_config_args.rcount = 0xFFFF;
     Ldc1614V.build_config_args.settlecount = 0x0400;
     Ldc1614.build_config(protocore_ldc1614_span());

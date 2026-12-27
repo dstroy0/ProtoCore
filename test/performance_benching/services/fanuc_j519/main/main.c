@@ -26,7 +26,7 @@ void dbench_run(void)
     // Motion Command (PC -> robot, 64 octets): realistic joint setpoints, mirrors
     // test/test_fanuc_j519's make_motion() sample data.
     static J519MotionCommand cmd;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (embed_u8)(0), .bytes = (sizeof(cmd)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cmd), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cmd)));
     cmd.version_no = 1;
     cmd.sequence_no = 0x11223344;
     cmd.last_data = 0;
@@ -47,7 +47,7 @@ void dbench_run(void)
 
     // Robot Status (robot -> PC, 132 octets): mirrors test/test_fanuc_j519's make_status().
     static J519RobotStatus st;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&st), .val = (embed_u8)(0), .bytes = (sizeof(st)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&st), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(st)));
     st.version_no = 1;
     st.sequence_no = 0x55667788;
     st.status = J519_STATUS_READY | J519_STATUS_SYSRDY;
@@ -66,7 +66,7 @@ void dbench_run(void)
     // Ack (robot -> PC, 184 octets): mirrors test/test_fanuc_j519's make_ack() (largest packet -
     // two 20-entry float tables).
     static J519Ack ack;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (embed_u8)(0), .bytes = (sizeof(ack)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ack), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(ack)));
     ack.version_no = 1;
     ack.axis_no = 6;
     ack.threshold_type = (embed_u32)J519_THR_JERK;
@@ -81,9 +81,9 @@ void dbench_run(void)
     static embed_u8 motion_buf[PROTOCORE_J519_LEN_MOTION];
     static embed_u8 status_buf[PROTOCORE_J519_LEN_STATUS];
     static embed_u8 ack_buf[PROTOCORE_J519_LEN_ACK];
-    protocore_j519_build_motion(motion_buf, sizeof(motion_buf), &cmd);
-    protocore_j519_build_status(status_buf, sizeof(status_buf), &st);
-    protocore_j519_build_ack(ack_buf, sizeof(ack_buf), &ack);
+    protocore_j519_build_motion(motion_buf, EMBED_SIZEOF(motion_buf), &cmd);
+    protocore_j519_build_status(status_buf, EMBED_SIZEOF(status_buf), &st);
+    protocore_j519_build_ack(ack_buf, EMBED_SIZEOF(ack_buf), &ack);
 
     static J519MotionCommand got_cmd;
     static J519RobotStatus got_st;
@@ -96,15 +96,17 @@ void dbench_run(void)
         volatile embed_bool ok = EMBED_FALSE;
 
         DBENCH_OP("protocore_j519_build_motion", 100000,
-                  sink += protocore_j519_build_motion(motion_buf, sizeof(motion_buf), &cmd));
+                  sink += protocore_j519_build_motion(motion_buf, EMBED_SIZEOF(motion_buf), &cmd));
         DBENCH_OP("protocore_j519_parse_motion", 100000,
-                  ok = protocore_j519_parse_motion(motion_buf, sizeof(motion_buf), &got_cmd));
+                  ok = protocore_j519_parse_motion(motion_buf, EMBED_SIZEOF(motion_buf), &got_cmd));
         DBENCH_OP("protocore_j519_build_status", 50000,
-                  sink += protocore_j519_build_status(status_buf, sizeof(status_buf), &st));
+                  sink += protocore_j519_build_status(status_buf, EMBED_SIZEOF(status_buf), &st));
         DBENCH_OP("protocore_j519_parse_status", 50000,
-                  ok = protocore_j519_parse_status(status_buf, sizeof(status_buf), &got_st));
-        DBENCH_OP("protocore_j519_build_ack", 20000, sink += protocore_j519_build_ack(ack_buf, sizeof(ack_buf), &ack));
-        DBENCH_OP("protocore_j519_parse_ack", 20000, ok = protocore_j519_parse_ack(ack_buf, sizeof(ack_buf), &got_ack));
+                  ok = protocore_j519_parse_status(status_buf, EMBED_SIZEOF(status_buf), &got_st));
+        DBENCH_OP("protocore_j519_build_ack", 20000,
+                  sink += protocore_j519_build_ack(ack_buf, EMBED_SIZEOF(ack_buf), &ack));
+        DBENCH_OP("protocore_j519_parse_ack", 20000,
+                  ok = protocore_j519_parse_ack(ack_buf, EMBED_SIZEOF(ack_buf), &got_ack));
 
         (void)sink;
         (void)ok;

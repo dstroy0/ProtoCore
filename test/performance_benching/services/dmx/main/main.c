@@ -35,7 +35,7 @@ void dbench_run(void)
 
     // Build a GET DEVICE_INFO RDM packet (no parameter data) - see test_rdm_get_roundtrip().
     RdmPacket get_p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&get_p), .val = (embed_u8)(0), .bytes = (sizeof(get_p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&get_p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(get_p)));
     DmxV.rdm_uid_args.manufacturer = 0x4444;
     DmxV.rdm_uid_args.device = 0x00000001;
     Dmx.rdm_uid(dmx_work);
@@ -55,7 +55,7 @@ void dbench_run(void)
     // Build a SET DMX_START_ADDRESS RDM packet with 2 octets of parameter data - see
     // test_rdm_set_with_data().
     RdmPacket set_p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&set_p), .val = (embed_u8)(0), .bytes = (sizeof(set_p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&set_p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(set_p)));
     DmxV.rdm_uid_args.manufacturer = 0x4444;
     DmxV.rdm_uid_args.device = 0x00000001;
     Dmx.rdm_uid(dmx_work);
@@ -73,14 +73,14 @@ void dbench_run(void)
     static embed_u8 rdm_get_buf[64];
     static embed_u8 rdm_set_buf[64];
     DmxV.rdm_build_args.buf = rdm_get_buf;
-    DmxV.rdm_build_args.cap = sizeof(rdm_get_buf);
+    DmxV.rdm_build_args.cap = EMBED_SIZEOF(rdm_get_buf);
     DmxV.rdm_build_args.p = &get_p;
     DmxV.rdm_build_args.pdata = EMBED_NULL;
     DmxV.rdm_build_args.pdl = 0;
     Dmx.rdm_build(dmx_work);
     embed_word rdm_get_len = DmxV.n;
     DmxV.rdm_build_args.buf = rdm_set_buf;
-    DmxV.rdm_build_args.cap = sizeof(rdm_set_buf);
+    DmxV.rdm_build_args.cap = EMBED_SIZEOF(rdm_set_buf);
     DmxV.rdm_build_args.p = &set_p;
     DmxV.rdm_build_args.pdata = start_addr;
     DmxV.rdm_build_args.pdl = 2;
@@ -100,16 +100,16 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
 
         DmxV.build_args.buf = dmx_frame;
-        DmxV.build_args.cap = sizeof(dmx_frame);
+        DmxV.build_args.cap = EMBED_SIZEOF(dmx_frame);
         DmxV.build_args.start_code = DMX_SC_DIMMER;
         DmxV.build_args.channels = channels;
         DmxV.build_args.n = DMX_MAX_CHANNELS;
         // Every entry call stays inside its DBENCH_OP / DBENCH_BULK so the timed loop measures the
         // codec, not the read that follows it. Args that do not vary are staged once, above.
-        DBENCH_BULK("Dmx.build (512ch)", 20000, sizeof(dmx_frame), (Dmx.build(dmx_work), sink += DmxV.n));
+        DBENCH_BULK("Dmx.build (512ch)", 20000, EMBED_SIZEOF(dmx_frame), (Dmx.build(dmx_work), sink += DmxV.n));
 
         DmxV.get_channel_args.buf = dmx_frame;
-        DmxV.get_channel_args.len = sizeof(dmx_frame);
+        DmxV.get_channel_args.len = EMBED_SIZEOF(dmx_frame);
         DmxV.get_channel_args.ch = 256;
         DBENCH_OP("Dmx.get_channel", 100000, (Dmx.get_channel(dmx_work), sink8 += DmxV.u8));
 
@@ -122,7 +122,7 @@ void dbench_run(void)
         DBENCH_BULK("Dmx.rdm_checksum", 50000, rdm_set_len, (Dmx.rdm_checksum(dmx_work), sink16 += DmxV.checksum));
 
         DmxV.rdm_build_args.buf = rdm_build_scratch;
-        DmxV.rdm_build_args.cap = sizeof(rdm_build_scratch);
+        DmxV.rdm_build_args.cap = EMBED_SIZEOF(rdm_build_scratch);
         DmxV.rdm_build_args.p = &get_p;
         DmxV.rdm_build_args.pdata = EMBED_NULL;
         DmxV.rdm_build_args.pdl = 0;

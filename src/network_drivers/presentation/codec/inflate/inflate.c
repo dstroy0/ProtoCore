@@ -52,7 +52,7 @@ typedef struct
     short dsym[PROTOCORE_MAXDCODES];
     short lengths[PROTOCORE_MAXLCODES + PROTOCORE_MAXDCODES]; // code lengths during construction
 } Tables;
-EMBED_STATIC_ASSERT(sizeof(Tables) <= INFLATE_SCRATCH_SIZE, "bump INFLATE_SCRATCH_SIZE");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(Tables) <= INFLATE_SCRATCH_SIZE, "bump INFLATE_SCRATCH_SIZE");
 
 // Decoder state.
 typedef struct

@@ -73,7 +73,7 @@ static embed_word rpc_call(int cid, embed_word req_len)
     }
     bool last = false;
     embed_u32 frag = 0;
-    if (got < 4 || !protocore_rpc_parse_record_mark(rm, 4, &last, &frag) || frag > sizeof(c_resp))
+    if (got < 4 || !protocore_rpc_parse_record_mark(rm, 4, &last, &frag) || frag > EMBED_SIZEOF(c_resp))
     {
         return 0;
     }
@@ -116,7 +116,7 @@ static void run_session(const char *host)
         return;
     }
     embed_word n =
-        protocore_vxi11_build_getport(c_req, sizeof(c_req), 1, PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS, PROTOCORE_RPC_PROTO_TCP);
+        protocore_vxi11_build_getport(c_req, EMBED_SIZEOF(c_req), 1, PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS, PROTOCORE_RPC_PROTO_TCP);
     embed_u32 core_port = 0;
     if (!protocore_vxi11_parse_getport_resp(c_resp, rpc_call(pmap_cid, n), &core_port) || core_port == 0)
     {
@@ -148,7 +148,7 @@ static void run_session(const char *host)
         Serial.println("[vxi11] core connect failed");
         return;
     }
-    n = protocore_vxi11_build_create_link(c_req, sizeof(c_req), 2, 0x44575345 /* "PCE" */, false, 0, "inst0");
+    n = protocore_vxi11_build_create_link(c_req, EMBED_SIZEOF(c_req), 2, 0x44575345 /* "PCE" */, false, 0, "inst0");
     Vxi11CreateLinkResp link;
     if (!protocore_vxi11_parse_create_link_resp(c_resp, rpc_call(core_cid, n), &link) || link.error != PROTOCORE_VXI11_ERR_NONE)
     {
@@ -160,12 +160,12 @@ static void run_session(const char *host)
     Serial.printf("[vxi11] link=%d maxRecv=%u\n", link.lid, link.max_recv_size);
 
     // 3) Write "*IDN?" (END-terminated), then read the identity back.
-    n = protocore_vxi11_build_device_write(c_req, sizeof(c_req), 3, link.lid, 10000, 0, PROTOCORE_VXI11_FLAG_END,
+    n = protocore_vxi11_build_device_write(c_req, EMBED_SIZEOF(c_req), 3, link.lid, 10000, 0, PROTOCORE_VXI11_FLAG_END,
                                     (const embed_u8 *)"*IDN?\n", 6);
     Vxi11WriteResp wr;
     protocore_vxi11_parse_write_resp(c_resp, rpc_call(core_cid, n), &wr);
 
-    n = protocore_vxi11_build_device_read(c_req, sizeof(c_req), 4, link.lid, 1024, 10000, 0, 0, 0);
+    n = protocore_vxi11_build_device_read(c_req, EMBED_SIZEOF(c_req), 4, link.lid, 1024, 10000, 0, 0, 0);
     Vxi11ReadResp rd;
     if (protocore_vxi11_parse_read_resp(c_resp, rpc_call(core_cid, n), &rd) && rd.error == PROTOCORE_VXI11_ERR_NONE)
     {
@@ -177,7 +177,7 @@ static void run_session(const char *host)
     }
 
     // 4) Close the link.
-    n = protocore_vxi11_build_destroy_link(c_req, sizeof(c_req), 5, link.lid);
+    n = protocore_vxi11_build_destroy_link(c_req, EMBED_SIZEOF(c_req), 5, link.lid);
     embed_i32 err = 0;
     protocore_vxi11_parse_error_resp(c_resp, rpc_call(core_cid, n), &err);
     TcpClientV.cid = core_cid;

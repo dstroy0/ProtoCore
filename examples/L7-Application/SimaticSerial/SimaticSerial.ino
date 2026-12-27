@@ -43,7 +43,7 @@ struct ByteQ
 static ByteQ q_a2b, q_b2a;
 static void q_push(ByteQ *q, embed_u8 b)
 {
-    embed_word n = (q->head + 1) % sizeof(q->buf);
+    embed_word n = (q->head + 1) % EMBED_SIZEOF(q->buf);
     if (n != q->tail)
     {
         q->buf[q->head] = b;
@@ -57,7 +57,7 @@ static bool q_pop(ByteQ *q, embed_u8 *b)
         return false;
     }
     *b = q->buf[q->tail];
-    q->tail = (q->tail + 1) % sizeof(q->buf);
+    q->tail = (q->tail + 1) % EMBED_SIZEOF(q->buf);
     return true;
 }
 
@@ -94,7 +94,7 @@ static void hexstr(char *out, embed_word cap, const embed_u8 *d, embed_word n)
 static void b_on_rx(void *u, const embed_u8 *d, embed_word n)
 {
     (void)u;
-    hexstr(g_last_fetch, sizeof(g_last_fetch), d, n);
+    hexstr(g_last_fetch, EMBED_SIZEOF(g_last_fetch), d, n);
     Rk512Header h;
     SimaticV.parse_header_rk512_args.buf = d;
     SimaticV.parse_header_rk512_args.len = n;
@@ -104,7 +104,7 @@ static void b_on_rx(void *u, const embed_u8 *d, embed_word n)
     {
         embed_u8 react[8];
         SimaticV.build_reaction_rk512_args.buf = react;
-        SimaticV.build_reaction_rk512_args.cap = sizeof(react);
+        SimaticV.build_reaction_rk512_args.cap = EMBED_SIZEOF(react);
         SimaticV.build_reaction_rk512_args.status = 0x0000;
         Simatic.build_reaction_rk512(protocore_simatic_span());
         embed_word rn = SimaticV.n; // ok
@@ -120,7 +120,7 @@ static void b_on_rx(void *u, const embed_u8 *d, embed_word n)
 static void a_on_rx(void *u, const embed_u8 *d, embed_word n)
 {
     (void)u;
-    hexstr(g_last_reaction, sizeof(g_last_reaction), d, n);
+    hexstr(g_last_reaction, EMBED_SIZEOF(g_last_reaction), d, n);
     embed_u16 status = 0xFFFF;
     SimaticV.parse_reaction_rk512_args.buf = d;
     SimaticV.parse_reaction_rk512_args.len = n;
@@ -139,7 +139,7 @@ static void handle_status(embed_u8 slot, HttpReq *req)
     (void)req;
     char body[192];
     int nn =
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"rounds\":") - 1u), "{\"rounds\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"lastFetchTelegram\":\"") - 1u), ",\"lastFetchTelegram\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"lastReactionTelegram\":\"") - 1u), "\",\"lastReactionTelegram\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)g_round)), MMGR_VSTR((const char *)(g_last_fetch)), MMGR_VSTR((const char *)(g_last_reaction))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 3u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"rounds\":") - 1u), "{\"rounds\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"lastFetchTelegram\":\"") - 1u), ",\"lastFetchTelegram\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\",\"lastReactionTelegram\":\"") - 1u), "\",\"lastReactionTelegram\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)g_round)), MMGR_VSTR((const char *)(g_last_fetch)), MMGR_VSTR((const char *)(g_last_reaction))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(EMBED_SIZEOF(body)), .spec = spec, .vals = values, .nvals = 3u); }());
     send_bin(slot, 200, "application/json", (const embed_u8 *)body, (embed_word)(nn < 0 ? 0 : nn));
 }
 
@@ -218,7 +218,7 @@ void loop()
         last = now;
         embed_u8 fetch[8];
         SimaticV.build_fetch_rk512_args.buf = fetch;
-        SimaticV.build_fetch_rk512_args.cap = sizeof(fetch);
+        SimaticV.build_fetch_rk512_args.cap = EMBED_SIZEOF(fetch);
         SimaticV.build_fetch_rk512_args.area = RK512_AREA_DB;
         SimaticV.build_fetch_rk512_args.dbnr = 5;
         SimaticV.build_fetch_rk512_args.addr = 0x0000;

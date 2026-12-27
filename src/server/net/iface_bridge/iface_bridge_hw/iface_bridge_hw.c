@@ -57,7 +57,7 @@ typedef struct
 // covers them before anything runs.
 #define IFACE_BRIDGE_HW_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    IFACE_BRIDGE_HW_OFF_CTX + sizeof(BridgeGlueCtx) <= PROTOCORE_IFACE_BRIDGE_HW_BORROW,
+    IFACE_BRIDGE_HW_OFF_CTX + EMBED_SIZEOF(BridgeGlueCtx) <= PROTOCORE_IFACE_BRIDGE_HW_BORROW,
     "PROTOCORE_IFACE_BRIDGE_HW_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -65,7 +65,7 @@ EMBED_STATIC_ASSERT(
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(IFACE_BRIDGE_HW_OFF_CTX % _Alignof(BridgeGlueCtx) == 0,
+EMBED_STATIC_ASSERT(IFACE_BRIDGE_HW_OFF_CTX % EMBED_ALIGNOF(BridgeGlueCtx) == 0,
                     "IFACE_BRIDGE_HW_OFF_CTX is not a multiple of alignof(BridgeGlueCtx) - IFACE_BRIDGE_HW_CTX() would "
                     "return a misaligned "
                     "pointer; pad the region ahead of it");
@@ -205,7 +205,7 @@ static void stream_sock_to_uart(embed_u8 *work, embed_u8 slot, const BridgeTarge
     {
         ConnPoolV.slot = slot;
         ConnPoolV.io.buf = IFACE_BRIDGE_HW_CTX(work)->stream;
-        ConnPoolV.io.cap = sizeof IFACE_BRIDGE_HW_CTX(work)->stream;
+        ConnPoolV.io.cap = EMBED_SIZEOF(IFACE_BRIDGE_HW_CTX(work)->stream);
         ConnPool.read(protocore_conn_pool_span());
         const embed_word n = ConnPoolV.n;
         if (n == 0)
@@ -224,7 +224,7 @@ static void stream_uart_to_sock(embed_u8 *work, embed_u8 slot, const BridgeTarge
     for (embed_u8 i = 0; i < PROTOCORE_BRIDGE_MAX_DRAIN && protocore_uart_available(t->unit) > 0; i++)
     {
         embed_word n = protocore_uart_read(t->unit, IFACE_BRIDGE_HW_CTX(work)->stream,
-                                           sizeof IFACE_BRIDGE_HW_CTX(work)->stream, 0);
+                                           EMBED_SIZEOF(IFACE_BRIDGE_HW_CTX(work)->stream), 0);
         if (n == 0)
         {
             return;

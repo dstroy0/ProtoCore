@@ -16,15 +16,16 @@ void dbench_run(void)
         DBENCH_BANNER("vxi11");
         volatile embed_word sink = 0;
         static embed_u8 buf[128];
-        DBENCH_OP("protocore_rpc_record_mark", 200000, sink += protocore_rpc_record_mark(buf, sizeof(buf), 64));
+        DBENCH_OP("protocore_rpc_record_mark", 200000, sink += protocore_rpc_record_mark(buf, EMBED_SIZEOF(buf), 64));
         embed_bool last;
         embed_u32 frag;
         DBENCH_OP("protocore_rpc_parse_record_mark", 200000,
                   sink += protocore_rpc_parse_record_mark(buf, 4, &last, &frag));
         DBENCH_OP("protocore_vxi11_build_getport", 200000,
-                  sink += protocore_vxi11_build_getport(buf, sizeof(buf), 0x0001, 0x0607AF, 1, 6));
+                  sink += protocore_vxi11_build_getport(buf, EMBED_SIZEOF(buf), 0x0001, 0x0607AF, 1, 6));
         DBENCH_OP("protocore_vxi11_build_create_link", 200000,
-                  sink += protocore_vxi11_build_create_link(buf, sizeof(buf), 0x0002, 42, EMBED_FALSE, 0, "inst0"));
+                  sink +=
+                  protocore_vxi11_build_create_link(buf, EMBED_SIZEOF(buf), 0x0002, 42, EMBED_FALSE, 0, "inst0"));
         (void)sink;
         DBENCH_DONE();
     }

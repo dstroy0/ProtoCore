@@ -32,9 +32,9 @@ void dbench_run(void)
     static const embed_u8 payload[4] = {'A', 'B', 'C', 'D'};
     static embed_u8 data_frame[16];
     DirectnetV.data_args.data = payload;
-    DirectnetV.data_args.data_len = sizeof(payload);
+    DirectnetV.data_args.data_len = EMBED_SIZEOF(payload);
     DirectnetV.data_args.out = data_frame;
-    DirectnetV.data_args.cap = sizeof(data_frame);
+    DirectnetV.data_args.cap = EMBED_SIZEOF(data_frame);
     Directnet.data(directnet_work);
     embed_word data_frame_len = DirectnetV.n;
 
@@ -49,8 +49,8 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
 
         DirectnetV.lrc_args.bytes = lrc_buf;
-        DirectnetV.lrc_args.len = sizeof(lrc_buf);
-        DBENCH_BULK("Directnet.lrc", 100000, sizeof(lrc_buf),
+        DirectnetV.lrc_args.len = EMBED_SIZEOF(lrc_buf);
+        DBENCH_BULK("Directnet.lrc", 100000, EMBED_SIZEOF(lrc_buf),
                     sink8 += (Directnet.lrc(directnet_work), DirectnetV.value));
 
         DirectnetV.header_args.slave = 1;
@@ -58,13 +58,13 @@ void dbench_run(void)
         DirectnetV.header_args.address = 0x0040;
         DirectnetV.header_args.blocks = 2;
         DirectnetV.header_args.out = hdr;
-        DirectnetV.header_args.cap = sizeof(hdr);
+        DirectnetV.header_args.cap = EMBED_SIZEOF(hdr);
         DBENCH_OP("Directnet.header build", 100000, sinkz += (Directnet.header(directnet_work), DirectnetV.n));
 
         DirectnetV.data_args.data = payload;
-        DirectnetV.data_args.data_len = sizeof(payload);
+        DirectnetV.data_args.data_len = EMBED_SIZEOF(payload);
         DirectnetV.data_args.out = data_frame;
-        DirectnetV.data_args.cap = sizeof(data_frame);
+        DirectnetV.data_args.cap = EMBED_SIZEOF(data_frame);
         DBENCH_OP("Directnet.data build (4B)", 100000, sinkz += (Directnet.data(directnet_work), DirectnetV.n));
 
         {

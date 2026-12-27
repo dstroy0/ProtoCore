@@ -84,7 +84,7 @@ void test_espressif_published_panic(void)
 void test_json_of_the_published_panic(void)
 {
     TEST_ASSERT_TRUE(decode(PANIC));
-    const char *s = serialize(sizeof(g_json));
+    const char *s = serialize(EMBED_SIZEOF(g_json));
     TEST_ASSERT_EQUAL_STRING("{\"core\":0,\"cause\":\"IllegalInstruction\",\"pc\":\"0x400e14ed\","
                              "\"excvaddr\":\"0x00000000\","
                              "\"backtrace\":[\"0x400e14ed\",\"0x400d0802\"]}",
@@ -109,7 +109,7 @@ void test_pc_falls_back_to_the_first_frame(void)
 void test_absent_fields_are_omitted_from_the_report(void)
 {
     TEST_ASSERT_TRUE(decode("Backtrace: 0x400e1111:0x3ffc0000\n"));
-    const char *s = serialize(sizeof(g_json));
+    const char *s = serialize(EMBED_SIZEOF(g_json));
     TEST_ASSERT_EQUAL_STRING("{\"cause\":\"\",\"pc\":\"0x400e1111\",\"backtrace\":[\"0x400e1111\"]}", s);
 }
 
@@ -119,7 +119,7 @@ void test_core_number_is_decimal(void)
     TEST_ASSERT_TRUE(decode("Guru Meditation Error: Core 1 panic'ed (LoadProhibited).\n"));
     TEST_ASSERT_EQUAL_INT(1, g_info.core);
     TEST_ASSERT_EQUAL_STRING("{\"core\":1,\"cause\":\"LoadProhibited\",\"pc\":\"0x00000000\",\"backtrace\":[]}",
-                             serialize(sizeof(g_json)));
+                             serialize(EMBED_SIZEOF(g_json)));
 
     TEST_ASSERT_TRUE(decode("Guru Meditation Error: Core 12 panic'ed (LoadProhibited).\n"));
     TEST_ASSERT_EQUAL_INT(12, g_info.core);
@@ -208,7 +208,7 @@ void test_the_frame_list_stops_at_its_capacity(void)
 void test_the_cause_is_bounded(void)
 {
     TEST_ASSERT_TRUE(decode("panic'ed (ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789).\n"));
-    TEST_ASSERT_EQUAL_size_t(sizeof(g_info.cause) - 1u,
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(g_info.cause) - 1u,
                              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_info.cause), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_STRING("ABCDEFGHIJKLMNOPQRSTUVWXYZ01234", g_info.cause);
 
@@ -224,7 +224,7 @@ void test_json_escapes_the_two_characters_a_string_must(void)
     TEST_ASSERT_EQUAL_STRING("a\"b\\c", g_info.cause);
     TEST_ASSERT_EQUAL_STRING("{\"core\":0,\"cause\":\"a\\\"b\\\\c\",\"pc\":\"0x400d1234\","
                              "\"backtrace\":[\"0x400d1234\"]}",
-                             serialize(sizeof(g_json)));
+                             serialize(EMBED_SIZEOF(g_json)));
 }
 
 // Text with none of the three markers is not a panic dump, and an empty text is not a panic dump.
@@ -258,13 +258,13 @@ void test_null_arguments_are_refused(void)
 
     ExcV.parse_args.info = EMBED_NULL;
     ExcV.out_args.out = g_json;
-    ExcV.out_args.cap = sizeof(g_json);
+    ExcV.out_args.cap = EMBED_SIZEOF(g_json);
     Exc.json(exc_decoder_work);
     TEST_ASSERT_EQUAL_size_t(0u, ExcV.n);
 
     ExcV.parse_args.info = &g_info;
     ExcV.out_args.out = EMBED_NULL;
-    ExcV.out_args.cap = sizeof(g_json);
+    ExcV.out_args.cap = EMBED_SIZEOF(g_json);
     Exc.json(exc_decoder_work);
     TEST_ASSERT_EQUAL_size_t(0u, ExcV.n);
 

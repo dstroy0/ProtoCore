@@ -36,11 +36,11 @@ static int g_sock;
 static void out_sink(void *, const embed_u8 *dg, embed_word len, const char *ip, embed_u16 port)
 {
     struct sockaddr_in d;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&d), .bytes = (sizeof d), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&d), .bytes = (EMBED_SIZEOF(d)), .val = (embed_u8)(0));
     d.sin_family = AF_INET;
     d.sin_port = htons(port);
     inet_pton(AF_INET, ip, &d.sin_addr);
-    sendto(g_sock, dg, len, 0, (struct sockaddr *)&d, sizeof d);
+    sendto(g_sock, dg, len, 0, (struct sockaddr *)&d, EMBED_SIZEOF(d));
 }
 
 // A completed HTTP/3 request: answer 200 (HEAD would need the body suppressed, which the real
@@ -49,16 +49,17 @@ static void on_request(void *, embed_u32 cid, embed_u64 sid, const char *method,
                        const char *authority, const embed_u8 *, embed_word body_len)
 {
     ([&]() -> embed_word {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("[h3] ") - 1u), "[h3] "},
-                                          MMGR_STR,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "},
-                                          MMGR_STR,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" authority=") - 1u), " authority="},
-                                          MMGR_STR,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" body=") - 1u), " body="},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
-                                          MMGR_END};
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("[h3] ") - 1u), "[h3] "},
+            MMGR_STR,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" ") - 1u), " "},
+            MMGR_STR,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" authority=") - 1u), " authority="},
+            MMGR_STR,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" body=") - 1u), " body="},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\n") - 1u), "\n"},
+            MMGR_END};
         const mmgr_fval values[] = {MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path)),
                                     MMGR_VSTR((const char *)(authority ? authority : "")),
                                     MMGR_VU64((embed_u64)(body_len))};
@@ -111,24 +112,25 @@ int main(int argc, char **argv)
     const char *seed_path = argc > 3 ? argv[3] : "seed.bin";
 
     static embed_u8 cert[4096];
-    embed_word clen = load(cert_path, cert, sizeof cert);
+    embed_word clen = load(cert_path, cert, EMBED_SIZEOF(cert));
     embed_u8 seed[32];
-    load(seed_path, seed, sizeof seed);
+    load(seed_path, seed, EMBED_SIZEOF(seed));
 
     QuicServerConfig cfg;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (sizeof cfg), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .bytes = (EMBED_SIZEOF(cfg)), .val = (embed_u8)(0));
     cfg.cert_der = cert;
     cfg.cert_len = clen;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cfg.ed25519_seed), .src = (seed), .bytes = (sizeof cfg.ed25519_seed));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cfg.ed25519_seed), .src = (seed),
+               .bytes = (EMBED_SIZEOF(cfg.ed25519_seed)));
     cfg.rng = rng;
 
     g_sock = socket(AF_INET, SOCK_DGRAM, 0);
     struct sockaddr_in a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .bytes = (sizeof a), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .bytes = (EMBED_SIZEOF(a)), .val = (embed_u8)(0));
     a.sin_family = AF_INET;
     a.sin_addr.s_addr = htonl(INADDR_ANY);
     a.sin_port = htons(port);
-    if (bind(g_sock, (struct sockaddr *)&a, sizeof a) < 0)
+    if (bind(g_sock, (struct sockaddr *)&a, EMBED_SIZEOF(a)) < 0)
     {
         protocore_console_fail("bind", os_error());
         return 1;
@@ -136,27 +138,28 @@ int main(int argc, char **argv)
     // A short receive timeout so the loop polls on a timer even when no datagram arrives - this is
     // what drives loss recovery (the PTO) on schedule, exactly as the ESP32 worker loop does.
     struct timeval rcv = {0, 50000}; // 50 ms
-    setsockopt(g_sock, SOL_SOCKET, SO_RCVTIMEO, &rcv, sizeof rcv);
+    setsockopt(g_sock, SOL_SOCKET, SO_RCVTIMEO, &rcv, EMBED_SIZEOF(rcv));
 
     quic_server_set_out_sink(out_sink, EMBED_NULL);
     if (!quic_server_begin(port, &cfg, on_request, EMBED_NULL))
     {
         ([&]() -> embed_word {
-            static const mmgr_field spec[] = {
-                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("quic_server_begin failed\n") - 1u), "quic_server_begin failed\n"},
-                MMGR_END};
+            static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u,
+                                               (embed_u16)(EMBED_SIZEOF("quic_server_begin failed\n") - 1u),
+                                               "quic_server_begin failed\n"},
+                                              MMGR_END};
             return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, nullptr, 0u);
         }());
         return 1;
     }
     ([&]() -> embed_word {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("[h3] HTTP/3 listening on UDP ") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("[h3] HTTP/3 listening on UDP ") - 1u),
              "[h3] HTTP/3 listening on UDP "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" (Ed25519 cert ") - 1u), " (Ed25519 cert "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" (Ed25519 cert ") - 1u), " (Ed25519 cert "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("B)\n") - 1u), "B)\n"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("B)\n") - 1u), "B)\n"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((embed_u64)(port)), MMGR_VU64((embed_u64)(clen))};
         return protocore_console_put(PROTOCORE_CONSOLE_ERR, spec, values, 2u);
@@ -166,12 +169,12 @@ int main(int argc, char **argv)
     for (;;)
     {
         struct sockaddr_in src;
-        socklen_t sl = sizeof src;
-        ssize_t n = recvfrom(g_sock, buf, sizeof buf, 0, (struct sockaddr *)&src, &sl);
+        socklen_t sl = EMBED_SIZEOF(src);
+        ssize_t n = recvfrom(g_sock, buf, EMBED_SIZEOF(buf), 0, (struct sockaddr *)&src, &sl);
         if (n > 0)
         {
             char ip[16];
-            inet_ntop(AF_INET, &src.sin_addr, ip, sizeof ip);
+            inet_ntop(AF_INET, &src.sin_addr, ip, EMBED_SIZEOF(ip));
             quic_server_ingest(buf, (embed_word)n, ip, ntohs(src.sin_port));
         }
         quic_server_poll(monotonic_ms()); // always poll (drives PTO retransmission on schedule)

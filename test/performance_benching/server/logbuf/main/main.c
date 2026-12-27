@@ -78,15 +78,15 @@ static void fill_ring(void)
     for (int i = 0; i < PROTOCORE_LOG_LINES + 8; i++)
     {
         ((void)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)),
-            .spec =
-                (const mmgr_field[]){
-                    {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("client 192.168.1.") - 1u), "client 192.168.1."},
-                    MMGR_I64,
-                    {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" auth failed (attempt ") - 1u), " auth failed (attempt "},
-                    MMGR_I64,
-                    {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(")") - 1u), ")"},
-                    MMGR_END},
+            numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(EMBED_SIZEOF(msg)),
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("client 192.168.1.") - 1u),
+                                          "client 192.168.1."},
+                                         MMGR_I64,
+                                         {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" auth failed (attempt ") - 1u),
+                                          " auth failed (attempt "},
+                                         MMGR_I64,
+                                         {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(")") - 1u), ")"},
+                                         MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(40 + (i & 7))), MMGR_VI64((embed_i64)(i))}, .nvals = 2u));
         log_put(PROTOCORE_LOG_INFO, msg);
     }
@@ -104,14 +104,14 @@ void dbench_run(void)
         // Read-side benches first, on a freshly filled full ring (append below mutates it).
         fill_ring();
         log_set_trap(0xFF, EMBED_NULL); // trap disabled for the read-side ops
-        int dumped = log_dump(dumpbuf, sizeof(dumpbuf));
+        int dumped = log_dump(dumpbuf, EMBED_SIZEOF(dumpbuf));
 
         volatile embed_word sink = 0;
         volatile embed_address psink = 0;
 
         // Dump the whole ring (oldest-first, newline-joined) into a caller buffer - bulk memcpy path.
         DBENCH_BULK("Logbuf.dump full ring", 20000, (embed_word)(dumped > 0 ? dumped : 1),
-                    sink += (embed_word)log_dump(dumpbuf, sizeof(dumpbuf)));
+                    sink += (embed_word)log_dump(dumpbuf, EMBED_SIZEOF(dumpbuf)));
         // Indexed oldest-first retrieval (head+i modulo ring size).
         DBENCH_OP("Logbuf.at fetch", 200000, psink += (embed_address)log_at(7));
 

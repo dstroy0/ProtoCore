@@ -71,7 +71,7 @@ static bool g_cam = false, g_mic = false;
 static bool camera_init()
 {
     camera_config_t c;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .bytes = (sizeof(c)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .bytes = (EMBED_SIZEOF(c)), .val = (embed_u8)(0));
     c.ledc_channel = LEDC_CHANNEL_0;
     c.ledc_timer = LEDC_TIMER_0;
     c.pin_d0 = CAM_Y2;
@@ -121,7 +121,7 @@ static embed_word video_source(embed_u8 *buf, embed_word cap, void *v)
         {
             return 0; // camera stall ends the stream
         }
-        s->hlen = (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n--") - 1u), "\r\n--"}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\nContent-Type: image/jpeg\r\nContent-Length: ") - 1u), "\r\nContent-Type: image/jpeg\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MJPEG_BOUNDARY)), MMGR_VU64((embed_u64)((unsigned)s->fb->len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(s->hdr), .cap = (embed_word)(sizeof(s->hdr)), .spec = spec, .vals = values, .nvals = 2u); }());
+        s->hlen = (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n--") - 1u), "\r\n--"}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\nContent-Type: image/jpeg\r\nContent-Length: ") - 1u), "\r\nContent-Type: image/jpeg\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MJPEG_BOUNDARY)), MMGR_VU64((embed_u64)((unsigned)s->fb->len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(s->hdr), .cap = (embed_word)(EMBED_SIZEOF(s->hdr)), .spec = spec, .vals = values, .nvals = 2u); }());
         s->hoff = 0;
         s->off = 0;
         s->phase = 1;
@@ -161,7 +161,7 @@ void handle_video(embed_u8 slot, HttpReq *)
     {
         esp_camera_fb_return(g_vid.fb);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_vid), .bytes = (sizeof(g_vid)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_vid), .bytes = (EMBED_SIZEOF(g_vid)), .val = (embed_u8)(0));
     send_chunked(slot, 200, "multipart/x-mixed-replace; boundary=detframe", video_source, &g_vid);
 }
 

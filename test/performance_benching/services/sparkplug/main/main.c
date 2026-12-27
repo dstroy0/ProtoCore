@@ -63,11 +63,11 @@ void dbench_run(void)
         DBENCH_BANNER("sparkplug");
         volatile embed_word sink = 0;
         static char topic[128];
-        DBENCH_OP("Sparkplug.build_topic", 200000, sink += spb_topic(topic, sizeof(topic)));
+        DBENCH_OP("Sparkplug.build_topic", 200000, sink += spb_topic(topic, EMBED_SIZEOF(topic)));
         static embed_u8 buf[256];
-        DBENCH_OP("Sparkplug.build_metric", 200000, sink += spb_metric(buf, sizeof(buf), &metrics[0]));
+        DBENCH_OP("Sparkplug.build_metric", 200000, sink += spb_metric(buf, EMBED_SIZEOF(buf), &metrics[0]));
         DBENCH_OP("Sparkplug.build_payload (3 metrics)", 200000,
-                  sink += spb_payload(buf, sizeof(buf), metrics, 3, 1720700000000ull, 1));
+                  sink += spb_payload(buf, EMBED_SIZEOF(buf), metrics, 3, 1720700000000ull, 1));
         (void)sink;
         DBENCH_DONE();
     }

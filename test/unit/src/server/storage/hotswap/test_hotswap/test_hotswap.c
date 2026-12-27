@@ -464,7 +464,7 @@ void test_json_and_overflow_is_fail_closed()
 {
     char buf[64];
     HotswapV.json_args.out = buf;
-    HotswapV.json_args.cap = sizeof(buf);
+    HotswapV.json_args.cap = EMBED_SIZEOF(buf);
     Hotswap.json(protocore_hotswap_span());
     embed_word n = HotswapV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -472,7 +472,7 @@ void test_json_and_overflow_is_fail_closed()
 
     char tiny[8];
     HotswapV.json_args.out = tiny;
-    HotswapV.json_args.cap = sizeof(tiny);
+    HotswapV.json_args.cap = EMBED_SIZEOF(tiny);
     Hotswap.json(protocore_hotswap_span());
     TEST_ASSERT_EQUAL_UINT32(0, HotswapV.n);
     TEST_ASSERT_EQUAL_STRING("", tiny);

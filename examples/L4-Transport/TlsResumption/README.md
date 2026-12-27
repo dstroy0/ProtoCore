@@ -128,7 +128,7 @@ void setup()
 
     // Give the key pair to the TLS engine, and listen on 443. The engine issues and accepts the tickets.
     embed_i32 result =
-        begin_tls(443, SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED), EMBED_NULL);
+        begin_tls(443, SERVER_PUBLIC_KEY, EMBED_SIZEOF(SERVER_PUBLIC_KEY), SERVER_SEED, EMBED_SIZEOF(SERVER_SEED), EMBED_NULL);
     if (result < 0)
     {
         Serial.printf("begin_tls() failed (error %d) - check the key and the seed\n", result);

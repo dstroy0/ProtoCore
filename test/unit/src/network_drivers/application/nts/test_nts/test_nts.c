@@ -64,7 +64,7 @@ void test_ke_length_counts_body_only_ef_counts_whole_field(void)
     NtsV.ke_record_args.body = VALUE;
     NtsV.ke_record_args.body_len = 2;
     NtsV.ke_record_args.out = rec;
-    NtsV.ke_record_args.cap = sizeof(rec);
+    NtsV.ke_record_args.cap = EMBED_SIZEOF(rec);
     Nts.ke_record(nts_work);
     embed_word rn = NtsV.n;
     TEST_ASSERT_EQUAL_size_t(6, rn);
@@ -74,7 +74,7 @@ void test_ke_length_counts_body_only_ef_counts_whole_field(void)
     NtsV.ef_args.value = VALUE;
     NtsV.ef_args.value_len = 2;
     NtsV.ef_args.out = ef;
-    NtsV.ef_args.cap = sizeof(ef);
+    NtsV.ef_args.cap = EMBED_SIZEOF(ef);
     Nts.ef(nts_work);
     embed_word en = NtsV.n;
     TEST_ASSERT_EQUAL_size_t(8, en);
@@ -95,11 +95,11 @@ void test_ke_record_field_layout(void)
     NtsV.ke_record_args.body = NTPV4;
     NtsV.ke_record_args.body_len = 2;
     NtsV.ke_record_args.out = out;
-    NtsV.ke_record_args.cap = sizeof(out);
+    NtsV.ke_record_args.cap = EMBED_SIZEOF(out);
     Nts.ke_record(nts_work);
     embed_word n = NtsV.n;
     static const embed_u8 WANT[6] = {0x80, 0x01, 0x00, 0x02, 0x00, 0x00};
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, n);
     TEST_ASSERT_EQUAL_INT(1, rec_critical(out));
     TEST_ASSERT_EQUAL_UINT16(NTS_KE_NEXT_PROTOCOL, rec_type(out));
@@ -116,7 +116,7 @@ void test_ke_record_critical_bit_is_separable_from_the_type(void)
     NtsV.ke_record_args.body = EMBED_NULL;
     NtsV.ke_record_args.body_len = 0;
     NtsV.ke_record_args.out = out;
-    NtsV.ke_record_args.cap = sizeof(out);
+    NtsV.ke_record_args.cap = EMBED_SIZEOF(out);
     Nts.ke_record(nts_work);
     embed_word n = NtsV.n;
     TEST_ASSERT_EQUAL_size_t(4, n);
@@ -136,7 +136,7 @@ void test_ke_record_type_is_fifteen_bits(void)
     NtsV.ke_record_args.body = EMBED_NULL;
     NtsV.ke_record_args.body_len = 0;
     NtsV.ke_record_args.out = out;
-    NtsV.ke_record_args.cap = sizeof(out);
+    NtsV.ke_record_args.cap = EMBED_SIZEOF(out);
     Nts.ke_record(nts_work);
     TEST_ASSERT_EQUAL_size_t(4, NtsV.n);
     TEST_ASSERT_EQUAL_INT(0, rec_critical(out));
@@ -147,7 +147,7 @@ void test_ke_record_type_is_fifteen_bits(void)
     NtsV.ke_record_args.body = EMBED_NULL;
     NtsV.ke_record_args.body_len = 0;
     NtsV.ke_record_args.out = out;
-    NtsV.ke_record_args.cap = sizeof(out);
+    NtsV.ke_record_args.cap = EMBED_SIZEOF(out);
     Nts.ke_record(nts_work);
     TEST_ASSERT_EQUAL_size_t(4, NtsV.n);
     TEST_ASSERT_EQUAL_INT(1, rec_critical(out));
@@ -171,12 +171,12 @@ void test_ke_request_is_the_three_records_the_rfc_requires(void)
 {
     embed_u8 out[32];
     NtsV.ke_request_args.out = out;
-    NtsV.ke_request_args.cap = sizeof(out);
+    NtsV.ke_request_args.cap = EMBED_SIZEOF(out);
     Nts.ke_request(nts_work);
     embed_word n = NtsV.n;
     static const embed_u8 WANT[16] = {0x80, 0x01, 0x00, 0x02, 0x00, 0x00, 0x80, 0x04,
                                       0x00, 0x02, 0x00, 0x0F, 0x80, 0x00, 0x00, 0x00};
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, n);
 }
 
@@ -207,11 +207,11 @@ void test_ke_parse_recovers_the_request_it_was_built_from(void)
 {
     embed_u8 req[32];
     NtsV.ke_request_args.out = req;
-    NtsV.ke_request_args.cap = sizeof(req);
+    NtsV.ke_request_args.cap = EMBED_SIZEOF(req);
     Nts.ke_request(nts_work);
     embed_word n = NtsV.n;
     Records r;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0), .bytes = (sizeof(r)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(r)));
     NtsV.ke_parse_args.buf = req;
     NtsV.ke_parse_args.len = n;
     NtsV.ke_parse_args.cb = collect;
@@ -237,7 +237,7 @@ void test_ke_parse_requires_end_of_message(void)
 {
     static const embed_u8 NO_END[6] = {0x80, 0x01, 0x00, 0x02, 0x00, 0x00};
     NtsV.ke_parse_args.buf = NO_END;
-    NtsV.ke_parse_args.len = sizeof(NO_END);
+    NtsV.ke_parse_args.len = EMBED_SIZEOF(NO_END);
     NtsV.ke_parse_args.cb = EMBED_NULL;
     NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
@@ -245,7 +245,7 @@ void test_ke_parse_requires_end_of_message(void)
 
     static const embed_u8 TRUNCATED[5] = {0x80, 0x01, 0x00, 0x02, 0x00};
     NtsV.ke_parse_args.buf = TRUNCATED;
-    NtsV.ke_parse_args.len = sizeof(TRUNCATED);
+    NtsV.ke_parse_args.len = EMBED_SIZEOF(TRUNCATED);
     NtsV.ke_parse_args.cb = EMBED_NULL;
     NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
@@ -253,7 +253,7 @@ void test_ke_parse_requires_end_of_message(void)
 
     static const embed_u8 END_ONLY[4] = {0x80, 0x00, 0x00, 0x00};
     NtsV.ke_parse_args.buf = END_ONLY;
-    NtsV.ke_parse_args.len = sizeof(END_ONLY);
+    NtsV.ke_parse_args.len = EMBED_SIZEOF(END_ONLY);
     NtsV.ke_parse_args.cb = EMBED_NULL;
     NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
@@ -276,7 +276,7 @@ void test_ke_parse_refuses_a_record_after_end_of_message(void)
 {
     static const embed_u8 TRAILING[10] = {0x80, 0x00, 0x00, 0x00, 0x80, 0x05, 0x00, 0x02, 0xDE, 0xAD};
     NtsV.ke_parse_args.buf = TRAILING;
-    NtsV.ke_parse_args.len = sizeof(TRAILING);
+    NtsV.ke_parse_args.len = EMBED_SIZEOF(TRAILING);
     NtsV.ke_parse_args.cb = EMBED_NULL;
     NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
@@ -284,7 +284,7 @@ void test_ke_parse_refuses_a_record_after_end_of_message(void)
 
     static const embed_u8 TWO_ENDS[8] = {0x80, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00};
     NtsV.ke_parse_args.buf = TWO_ENDS;
-    NtsV.ke_parse_args.len = sizeof(TWO_ENDS);
+    NtsV.ke_parse_args.len = EMBED_SIZEOF(TWO_ENDS);
     NtsV.ke_parse_args.cb = EMBED_NULL;
     NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
@@ -292,7 +292,7 @@ void test_ke_parse_refuses_a_record_after_end_of_message(void)
 
     static const embed_u8 STUB[6] = {0x80, 0x00, 0x00, 0x00, 0x80, 0x05};
     NtsV.ke_parse_args.buf = STUB;
-    NtsV.ke_parse_args.len = sizeof(STUB);
+    NtsV.ke_parse_args.len = EMBED_SIZEOF(STUB);
     NtsV.ke_parse_args.cb = EMBED_NULL;
     NtsV.ke_parse_args.arg = EMBED_NULL;
     Nts.ke_parse(nts_work);
@@ -312,11 +312,11 @@ void test_rfc7822_length_includes_header_and_padding(void)
     embed_u8 out[64];
 
     embed_u8 uid[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (uid), .val = (embed_u8)(0xAB), .bytes = (sizeof(uid)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (uid), .val = (embed_u8)(0xAB), .bytes = (EMBED_SIZEOF(uid)));
     NtsV.ef_unique_id_args.nonce = uid;
-    NtsV.ef_unique_id_args.nonce_len = sizeof(uid);
+    NtsV.ef_unique_id_args.nonce_len = EMBED_SIZEOF(uid);
     NtsV.ef_unique_id_args.out = out;
-    NtsV.ef_unique_id_args.cap = sizeof(out);
+    NtsV.ef_unique_id_args.cap = EMBED_SIZEOF(out);
     Nts.ef_unique_id(nts_work);
     TEST_ASSERT_EQUAL_size_t(36, NtsV.n);
     TEST_ASSERT_EQUAL_UINT16(36, be16(out + 2));
@@ -324,13 +324,13 @@ void test_rfc7822_length_includes_header_and_padding(void)
     static const embed_u8 FIVE[5] = {1, 2, 3, 4, 5};
     NtsV.ef_args.field_type = NTS_EF_COOKIE;
     NtsV.ef_args.value = FIVE;
-    NtsV.ef_args.value_len = sizeof(FIVE);
+    NtsV.ef_args.value_len = EMBED_SIZEOF(FIVE);
     NtsV.ef_args.out = out;
-    NtsV.ef_args.cap = sizeof(out);
+    NtsV.ef_args.cap = EMBED_SIZEOF(out);
     Nts.ef(nts_work);
     TEST_ASSERT_EQUAL_size_t(12, NtsV.n);
     TEST_ASSERT_EQUAL_UINT16(12, be16(out + 2));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(FIVE, out + 4, sizeof(FIVE));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(FIVE, out + 4, EMBED_SIZEOF(FIVE));
     TEST_ASSERT_EQUAL_HEX8(0x00, out[9]);
     TEST_ASSERT_EQUAL_HEX8(0x00, out[10]);
     TEST_ASSERT_EQUAL_HEX8(0x00, out[11]);
@@ -339,7 +339,7 @@ void test_rfc7822_length_includes_header_and_padding(void)
     NtsV.ef_args.value = EMBED_NULL;
     NtsV.ef_args.value_len = 0;
     NtsV.ef_args.out = out;
-    NtsV.ef_args.cap = sizeof(out);
+    NtsV.ef_args.cap = EMBED_SIZEOF(out);
     Nts.ef(nts_work);
     TEST_ASSERT_EQUAL_size_t(4, NtsV.n);
     TEST_ASSERT_EQUAL_UINT16(4, be16(out + 2));
@@ -357,7 +357,7 @@ void test_every_extension_field_is_word_aligned(void)
         NtsV.ef_args.value = len ? V : EMBED_NULL;
         NtsV.ef_args.value_len = len;
         NtsV.ef_args.out = out;
-        NtsV.ef_args.cap = sizeof(out);
+        NtsV.ef_args.cap = EMBED_SIZEOF(out);
         Nts.ef(nts_work);
         embed_word n = NtsV.n;
         TEST_ASSERT_EQUAL_size_t(0, n & 3u);
@@ -386,17 +386,17 @@ void test_extension_field_types_match_the_registry(void)
     TEST_ASSERT_EQUAL_UINT16(0x0404, NTS_EF_AUTH_AND_ENCRYPTED);
 
     NtsV.ef_unique_id_args.nonce = V;
-    NtsV.ef_unique_id_args.nonce_len = sizeof(V);
+    NtsV.ef_unique_id_args.nonce_len = EMBED_SIZEOF(V);
     NtsV.ef_unique_id_args.out = out;
-    NtsV.ef_unique_id_args.cap = sizeof(out);
+    NtsV.ef_unique_id_args.cap = EMBED_SIZEOF(out);
     Nts.ef_unique_id(nts_work);
     TEST_ASSERT_EQUAL_size_t(12, NtsV.n);
     TEST_ASSERT_EQUAL_UINT16(NTS_EF_UNIQUE_IDENTIFIER, be16(out));
 
     NtsV.ef_cookie_args.cookie = V;
-    NtsV.ef_cookie_args.cookie_len = sizeof(V);
+    NtsV.ef_cookie_args.cookie_len = EMBED_SIZEOF(V);
     NtsV.ef_cookie_args.out = out;
-    NtsV.ef_cookie_args.cap = sizeof(out);
+    NtsV.ef_cookie_args.cap = EMBED_SIZEOF(out);
     Nts.ef_cookie(nts_work);
     TEST_ASSERT_EQUAL_size_t(12, NtsV.n);
     TEST_ASSERT_EQUAL_UINT16(NTS_EF_COOKIE, be16(out));
@@ -438,7 +438,7 @@ void test_ke_record_fails_closed(void)
     NtsV.ke_record_args.body = BODY;
     NtsV.ke_record_args.body_len = 2;
     NtsV.ke_record_args.out = EMBED_NULL;
-    NtsV.ke_record_args.cap = sizeof(out);
+    NtsV.ke_record_args.cap = EMBED_SIZEOF(out);
     Nts.ke_record(nts_work);
     TEST_ASSERT_EQUAL_size_t(0, NtsV.n);
     NtsV.ke_record_args.critical = EMBED_TRUE;
@@ -446,7 +446,7 @@ void test_ke_record_fails_closed(void)
     NtsV.ke_record_args.body = EMBED_NULL;
     NtsV.ke_record_args.body_len = 2;
     NtsV.ke_record_args.out = out;
-    NtsV.ke_record_args.cap = sizeof(out);
+    NtsV.ke_record_args.cap = EMBED_SIZEOF(out);
     Nts.ke_record(nts_work);
     TEST_ASSERT_EQUAL_size_t(0, NtsV.n);
     NtsV.ke_record_args.critical = EMBED_TRUE;
@@ -471,7 +471,7 @@ void test_ke_record_fails_closed(void)
     NtsV.ke_record_args.body = BODY;
     NtsV.ke_record_args.body_len = 0x10000;
     NtsV.ke_record_args.out = out;
-    NtsV.ke_record_args.cap = sizeof(out);
+    NtsV.ke_record_args.cap = EMBED_SIZEOF(out);
     Nts.ke_record(nts_work);
     TEST_ASSERT_EQUAL_size_t(0, NtsV.n);
 }
@@ -511,13 +511,13 @@ void test_extension_field_length_bound(void)
 {
     static embed_u8 big[65536];
     static embed_u8 out[65536];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x5A), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(big)));
 
     NtsV.ef_args.field_type = NTS_EF_COOKIE;
     NtsV.ef_args.value = big;
     NtsV.ef_args.value_len = 65529;
     NtsV.ef_args.out = out;
-    NtsV.ef_args.cap = sizeof(out);
+    NtsV.ef_args.cap = EMBED_SIZEOF(out);
     Nts.ef(nts_work);
     TEST_ASSERT_EQUAL_size_t(0, NtsV.n);
 
@@ -525,7 +525,7 @@ void test_extension_field_length_bound(void)
     NtsV.ef_args.value = big;
     NtsV.ef_args.value_len = 65528;
     NtsV.ef_args.out = out;
-    NtsV.ef_args.cap = sizeof(out);
+    NtsV.ef_args.cap = EMBED_SIZEOF(out);
     Nts.ef(nts_work);
     TEST_ASSERT_EQUAL_size_t(65532, NtsV.n);
     TEST_ASSERT_EQUAL_UINT16(65532, be16(out + 2));
@@ -539,28 +539,28 @@ void test_extension_field_fails_closed(void)
     static const embed_u8 V[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     NtsV.ef_args.field_type = NTS_EF_COOKIE;
     NtsV.ef_args.value = V;
-    NtsV.ef_args.value_len = sizeof(V);
+    NtsV.ef_args.value_len = EMBED_SIZEOF(V);
     NtsV.ef_args.out = EMBED_NULL;
-    NtsV.ef_args.cap = sizeof(out);
+    NtsV.ef_args.cap = EMBED_SIZEOF(out);
     Nts.ef(nts_work);
     TEST_ASSERT_EQUAL_size_t(0, NtsV.n);
     NtsV.ef_args.field_type = NTS_EF_COOKIE;
     NtsV.ef_args.value = EMBED_NULL;
     NtsV.ef_args.value_len = 8;
     NtsV.ef_args.out = out;
-    NtsV.ef_args.cap = sizeof(out);
+    NtsV.ef_args.cap = EMBED_SIZEOF(out);
     Nts.ef(nts_work);
     TEST_ASSERT_EQUAL_size_t(0, NtsV.n);
     NtsV.ef_args.field_type = NTS_EF_COOKIE;
     NtsV.ef_args.value = V;
-    NtsV.ef_args.value_len = sizeof(V);
+    NtsV.ef_args.value_len = EMBED_SIZEOF(V);
     NtsV.ef_args.out = out;
     NtsV.ef_args.cap = 11;
     Nts.ef(nts_work);
     TEST_ASSERT_EQUAL_size_t(0, NtsV.n);
     NtsV.ef_args.field_type = NTS_EF_COOKIE;
     NtsV.ef_args.value = V;
-    NtsV.ef_args.value_len = sizeof(V);
+    NtsV.ef_args.value_len = EMBED_SIZEOF(V);
     NtsV.ef_args.out = out;
     NtsV.ef_args.cap = 12;
     Nts.ef(nts_work);

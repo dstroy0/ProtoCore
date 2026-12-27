@@ -42,7 +42,7 @@ typedef struct
 
 #include "rsa_kat_data.inc"
 
-#define ROWS(a) (sizeof(a) / sizeof((a)[0]))
+#define ROWS(a) (EMBED_SIZEOF(a) / EMBED_SIZEOF((a)[0]))
 #define MAXMSG 512 // the widest message in the tables: a 256-octet sign vector
 
 EMBED_ENUM_BYTE(RsaPadding, RSA_PKCS1_SHA256, RSA_PKCS1_SHA512, RSA_PSS_SHA256, );

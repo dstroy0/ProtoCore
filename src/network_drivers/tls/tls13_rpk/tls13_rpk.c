@@ -30,8 +30,8 @@ embed_word protocore_tls13_rpk_ed25519_spki(const embed_u8 *work, embed_u8 *out,
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = PREFIX, .bytes = sizeof(PREFIX));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + sizeof(PREFIX), .src = pub, .bytes = 32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = PREFIX, .bytes = EMBED_SIZEOF(PREFIX));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + EMBED_SIZEOF(PREFIX), .src = pub, .bytes = 32);
     return PROTOCORE_TLS13_ED25519_SPKI_LEN;
 }
 
@@ -42,11 +42,11 @@ embed_bool protocore_tls13_rpk_ed25519_from_spki(const embed_u8 *work, const emb
 
     static const embed_u8 PREFIX[12] = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00};
     if (len != PROTOCORE_TLS13_ED25519_SPKI_LEN ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = spki, .other = PREFIX, .bytes = sizeof(PREFIX)) != 0)
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = spki, .other = PREFIX, .bytes = EMBED_SIZEOF(PREFIX)) != 0)
     {
         return EMBED_FALSE;
     }
-    *pub = spki + sizeof(PREFIX);
+    *pub = spki + EMBED_SIZEOF(PREFIX);
     return EMBED_TRUE;
 }
 
@@ -55,7 +55,7 @@ embed_word protocore_tls13_rpk_build_certificate(const embed_u8 *work, embed_u8 
 {
 
     embed_u8 spki[PROTOCORE_TLS13_ED25519_SPKI_LEN];
-    embed_word tls13_rpk_n = Tls13Rpk.ed25519_spki(work, spki, sizeof(spki), ed25519_pub);
+    embed_word tls13_rpk_n = Tls13Rpk.ed25519_spki(work, spki, EMBED_SIZEOF(spki), ed25519_pub);
     if (!tls13_rpk_n)
     {
         return 0;
@@ -63,7 +63,7 @@ embed_word protocore_tls13_rpk_build_certificate(const embed_u8 *work, embed_u8 
     Tls13MsgV.build_certificate_args.out = out;
     Tls13MsgV.build_certificate_args.cap = cap;
     Tls13MsgV.build_certificate_args.cert_der = spki;
-    Tls13MsgV.build_certificate_args.cert_len = sizeof(spki);
+    Tls13MsgV.build_certificate_args.cert_len = EMBED_SIZEOF(spki);
     Tls13Msg.build_certificate(work);
     return Tls13MsgV.n;
 }

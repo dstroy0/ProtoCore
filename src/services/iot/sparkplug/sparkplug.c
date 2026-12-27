@@ -26,7 +26,7 @@ EMBED_BEGIN_DECLS
 
 // Sparkplug 3.0.0 sec 4.1: the namespace element and the MQTT topic level separator that follows it.
 #define SPB_TOPIC_PREFIX SPB_NAMESPACE "/"
-#define SPB_TOPIC_PREFIX_LEN (sizeof(SPB_TOPIC_PREFIX) - 1)
+#define SPB_TOPIC_PREFIX_LEN (EMBED_SIZEOF(SPB_TOPIC_PREFIX) - 1)
 
 // Sparkplug 3.0.0 sec 6.4.1 Payload field numbers. uuid(4) and body(5) are not written.
 #define SPB_PAYLOAD_TIMESTAMP 1
@@ -65,7 +65,7 @@ struct SparkplugStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SPARKPLUG_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SPARKPLUG_OFF_CTX + sizeof(struct SparkplugStorage) <= PROTOCORE_SPARKPLUG_BORROW,
+EMBED_STATIC_ASSERT(SPARKPLUG_OFF_CTX + EMBED_SIZEOF(struct SparkplugStorage) <= PROTOCORE_SPARKPLUG_BORROW,
                     "PROTOCORE_SPARKPLUG_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -275,7 +275,7 @@ void protocore_sparkplug_build_payload(embed_u8 *work)
     for (embed_word i = 0; i < count; i++)
     {
         embed_word mlen = metric_encode(SPB_SLOT_METRIC, SPARKPLUG_CTX(work)->metric,
-                                        sizeof(SPARKPLUG_CTX(work)->metric), &SparkplugV.metrics.list[i]);
+                                        EMBED_SIZEOF(SPARKPLUG_CTX(work)->metric), &SparkplugV.metrics.list[i]);
         if (!mlen)
         {
             return;
@@ -295,7 +295,7 @@ void protocore_sparkplug_parse_payload(const embed_u8 *work)
 {
     (void)work;
     SparkplugV.ok = EMBED_FALSE;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &SparkplugV.header, .val = 0, .bytes = sizeof(SparkplugV.header));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &SparkplugV.header, .val = 0, .bytes = EMBED_SIZEOF(SparkplugV.header));
     if (!SparkplugV.source.buf)
     {
         return;
@@ -475,7 +475,7 @@ void protocore_sparkplug_parse_metric(const embed_u8 *work)
 {
     (void)work;
     SparkplugV.ok = EMBED_FALSE;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &SparkplugV.metric, .val = 0, .bytes = sizeof(SparkplugV.metric));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &SparkplugV.metric, .val = 0, .bytes = EMBED_SIZEOF(SparkplugV.metric));
     if (!SparkplugV.source.buf)
     {
         return;

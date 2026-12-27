@@ -88,7 +88,7 @@ void test_a_message_goes_to_the_server(void)
         "221 bye\r\n",
     };
     g_answers = ANSWERS;
-    g_answer_count = sizeof(ANSWERS) / sizeof(ANSWERS[0]);
+    g_answer_count = EMBED_SIZEOF(ANSWERS) / EMBED_SIZEOF(ANSWERS[0]);
     TEST_ASSERT_EQUAL_INT32((embed_i32)SMTP_OK, sends());
     TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = (const char *)tcp_captured(),
                                 .cap = tcp_captured_len(), .other = "RCPT TO:<b@example.com>\r\n",
@@ -106,7 +106,7 @@ void test_a_server_that_stops_in_the_middle_ends_in_time(void)
 {
     static const char *const ANSWERS[] = {"220 mail.example.com\r\n", "250 mail.example.com\r\n"};
     g_answers = ANSWERS;
-    g_answer_count = sizeof(ANSWERS) / sizeof(ANSWERS[0]);
+    g_answer_count = EMBED_SIZEOF(ANSWERS) / EMBED_SIZEOF(ANSWERS[0]);
     TEST_ASSERT_TRUE(sends() != (embed_i32)SMTP_OK);
     TEST_ASSERT_UINT32_WITHIN(1000u, PROTOCORE_SMTP_TIMEOUT_MS, millis());
 }

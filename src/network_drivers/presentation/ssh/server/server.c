@@ -41,7 +41,7 @@ struct SshServerStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_SERVER_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SSH_SERVER_OFF_CTX + sizeof(struct SshServerStorage) <= PROTOCORE_SSH_SERVER_BORROW,
+EMBED_STATIC_ASSERT(SSH_SERVER_OFF_CTX + EMBED_SIZEOF(struct SshServerStorage) <= PROTOCORE_SSH_SERVER_BORROW,
                     "PROTOCORE_SSH_SERVER_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -305,9 +305,10 @@ static void net_poll(embed_u8 conn_slot)
     if (SshAuthV.ok)
     {
         static const char desc[] = "authentication timeout";
-        embed_u8 out[13 + sizeof(desc) - 1];
+        embed_u8 out[13 + EMBED_SIZEOF(desc) - 1];
         embed_word n = 0;
-        if (ssh_pkt_build_disconnect(SSH_DISCONNECT_BY_APPLICATION, desc, sizeof(desc) - 1, out, &n, sizeof(out)) == 0)
+        if (ssh_pkt_build_disconnect(SSH_DISCONNECT_BY_APPLICATION, desc, EMBED_SIZEOF(desc) - 1, out, &n,
+                                     EMBED_SIZEOF(out)) == 0)
         {
             SshNetworkV.ssh_slot = j;
             SshNetworkV.msg.payload = out;

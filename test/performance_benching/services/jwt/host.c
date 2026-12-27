@@ -40,7 +40,7 @@ int main(void)
     {
         volatile int sink = 0;
         double ns = 0.0;
-        HBENCH_NS(2000000, sink += pc_jwt_verify_hs256(tok, tlen, secret, sizeof(secret) - 1) ? 1 : 0, ns);
+        HBENCH_NS(2000000, sink += pc_jwt_verify_hs256(tok, tlen, secret, EMBED_SIZEOF(secret) - 1) ? 1 : 0, ns);
         hbench_row("jwt", "pc_jwt_verify_hs256", ns, (double)tlen);
         (void)sink;
     }

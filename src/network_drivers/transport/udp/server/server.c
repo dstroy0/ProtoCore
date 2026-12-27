@@ -82,7 +82,7 @@ struct UdpListenerStorage
 // covers them before anything runs.
 #define UDP_LISTENER_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    UDP_LISTENER_OFF_CTX + sizeof(struct UdpListenerStorage) <= PROTOCORE_UDP_LISTENER_BORROW,
+    UDP_LISTENER_OFF_CTX + EMBED_SIZEOF(struct UdpListenerStorage) <= PROTOCORE_UDP_LISTENER_BORROW,
     "PROTOCORE_UDP_LISTENER_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -584,7 +584,7 @@ void protocore_udp_listener_poll(embed_u8 *work)
         // A binding with no handler still drains its ring.
         protocore_udp_dgram d = {{PROTOCORE_IP_NONE, {0}}, 0, 0};
         while (protocore_udp_dgram_take(&b->ring, UDP_LISTENER_CTX(work)->rx_rhdr, &d, UDP_LISTENER_CTX(work)->rx_stage,
-                                        sizeof(UDP_LISTENER_CTX(work)->rx_stage)))
+                                        EMBED_SIZEOF(UDP_LISTENER_CTX(work)->rx_stage)))
         {
             if (b->handler != EMBED_NULL)
             {
@@ -669,7 +669,7 @@ void protocore_udp_listener_joined_group(embed_u8 *work)
     }
     IpV.args.ip = &UDP_LISTENER_CTX(work)->slot->group;
     IpV.args.buf = UDP_LISTENER_CTX(work)->group_text;
-    IpV.args.cap = sizeof(UDP_LISTENER_CTX(work)->group_text);
+    IpV.args.cap = EMBED_SIZEOF(UDP_LISTENER_CTX(work)->group_text);
     Ip.format(work); // group_text holds the longest text of an address
     UdpListenerV.text = UDP_LISTENER_CTX(work)->group_text;
 }

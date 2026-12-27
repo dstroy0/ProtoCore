@@ -46,7 +46,7 @@ PROTOCORE_POOL_STORAGE_AT(PROTOCORE_TLS_ARENA_IN_PSRAM, tls_conn_cells,
 LocusCarcerum(tls_conn_site, MMGR_MAXIMUM_SECURITY(tls_conn_cells));
 
 EMBED_STATIC_ASSERT(
-    PROTOCORE_TLS13_TRANSCRIPT_BORROW + sizeof(Tls13ClientHello) + PROTOCORE_TLS13_KS_BORROW +
+    PROTOCORE_TLS13_TRANSCRIPT_BORROW + EMBED_SIZEOF(Tls13ClientHello) + PROTOCORE_TLS13_KS_BORROW +
             PROTOCORE_TLS_SIGN_BORROW <=
         PROTOCORE_TLS_CONN_STATE_CAP,
     "PROTOCORE_TLS_CONN_STATE_CAP must cover the transcript's working bytes, the parsed ClientHello, the "
@@ -58,7 +58,7 @@ EMBED_STATIC_ASSERT(
 #define TLS_OFF_TERMS (TLS_OFF_RX + PROTOCORE_TLS_CONN_REC_CAP)
 #define TLS_OFF_HASH (TLS_OFF_TERMS + PROTOCORE_TLS_CONN_TERMS_CAP)
 #define TLS_OFF_HELLO (TLS_OFF_HASH + PROTOCORE_TLS13_TRANSCRIPT_BORROW)
-#define TLS_OFF_KS (TLS_OFF_HELLO + sizeof(Tls13ClientHello))
+#define TLS_OFF_KS (TLS_OFF_HELLO + EMBED_SIZEOF(Tls13ClientHello))
 #define TLS_OFF_SIGN (TLS_OFF_KS + PROTOCORE_TLS13_KS_BORROW)
 #define TLS_OFF_PEERKEY (TLS_OFF_SIGN + PROTOCORE_TLS_SIGN_BORROW)
 #define TLS_OFF_KEM (TLS_OFF_PEERKEY + PROTOCORE_TLS_CONN_PEERKEY_CAP)
@@ -873,7 +873,7 @@ static embed_word server_ticket_issue(const embed_u8 *work)
     uint32_big_endian_write(plain + TLS_TICKET_AT_ISSUED, cfg->now_seconds);
     uint32_big_endian_write(plain + TLS_TICKET_AT_AGE_ADD, age_add);
     plain[TLS_TICKET_AT_PSK_LENGTH] = (embed_u8)conn->ks.len;
-    ticket_psk_derive(work, s_ticket_nonce, sizeof(s_ticket_nonce), plain + TLS_TICKET_PLAIN_HEAD);
+    ticket_psk_derive(work, s_ticket_nonce, EMBED_SIZEOF(s_ticket_nonce), plain + TLS_TICKET_PLAIN_HEAD);
     mmgr_buf_zero(conn->terms + TLS_TERM_RESUMPTION_MASTER, TLS13_SECRET_MAX);
     conn->resumption_master_ready = EMBED_FALSE;
     // The seal writes the ciphertext over the plaintext. Thus the PSK does not stay in RX.
@@ -896,7 +896,7 @@ static embed_word server_ticket_issue(const embed_u8 *work)
     Tls13MsgV.build_new_session_ticket_args.lifetime_seconds = PROTOCORE_TLS_TICKET_LIFETIME_S;
     Tls13MsgV.build_new_session_ticket_args.age_add = age_add;
     Tls13MsgV.build_new_session_ticket_args.nonce = s_ticket_nonce;
-    Tls13MsgV.build_new_session_ticket_args.nonce_length = sizeof(s_ticket_nonce);
+    Tls13MsgV.build_new_session_ticket_args.nonce_length = EMBED_SIZEOF(s_ticket_nonce);
     Tls13MsgV.build_new_session_ticket_args.ticket = sealed;
     Tls13MsgV.build_new_session_ticket_args.ticket_length = IDEMIP_AEAD_NONCE_LEN + plain_length + IDEMIP_AEAD_TAG_LEN;
     Tls13Msg.build_new_session_ticket(work);
@@ -984,7 +984,7 @@ void protocore_tls_connection_release(const embed_u8 *work)
     conn->ks_work = EMBED_NULL;
     conn->hello = EMBED_NULL;
     conn->transcript = EMBED_NULL;
-    mmgr_buf_zero(&conn->ks, sizeof(conn->ks));
+    mmgr_buf_zero(&conn->ks, EMBED_SIZEOF(conn->ks));
     conn->state = TLS_CONN_START;
     conn->hs_keys_ready = EMBED_FALSE;
     conn->ap_keys_ready = EMBED_FALSE;
@@ -1009,11 +1009,11 @@ void protocore_tls_connection_init(const embed_u8 *work)
     // The bytes carry the previous tenant's key material. The pointers to them stay, or the next
     // init would ask the persistent end for a second borrow it never gives back.
     mmgr_buf_zero(conn->tx, PROTOCORE_TLS_CONN_BORROW);
-    mmgr_buf_zero(&conn->ks, sizeof(conn->ks));
-    mmgr_buf_zero(&conn->hs_tx, sizeof(conn->hs_tx));
-    mmgr_buf_zero(&conn->hs_rx, sizeof(conn->hs_rx));
-    mmgr_buf_zero(&conn->ap_tx, sizeof(conn->ap_tx));
-    mmgr_buf_zero(&conn->ap_rx, sizeof(conn->ap_rx));
+    mmgr_buf_zero(&conn->ks, EMBED_SIZEOF(conn->ks));
+    mmgr_buf_zero(&conn->hs_tx, EMBED_SIZEOF(conn->hs_tx));
+    mmgr_buf_zero(&conn->hs_rx, EMBED_SIZEOF(conn->hs_rx));
+    mmgr_buf_zero(&conn->ap_tx, EMBED_SIZEOF(conn->ap_tx));
+    mmgr_buf_zero(&conn->ap_rx, EMBED_SIZEOF(conn->ap_rx));
     // Each flag of the previous tenant goes back to its start. A HelloRetryRequest of an earlier
     // connection in this TlsConn does not refuse the one that the next connection needs.
     conn->hrr_sent = EMBED_FALSE;
@@ -1327,7 +1327,7 @@ static void client_on_cert_verify(const embed_u8 *work, const embed_u8 *msg, emb
     // sec 4.4.3: 64 spaces, the 33-byte context string, a zero byte, then the transcript hash.
     embed_u8 content[64u + 33u + 1u + TLS13_SECRET_MAX];
     Tls13MsgV.cert_verify_content_args.out = content;
-    Tls13MsgV.cert_verify_content_args.cap = sizeof(content);
+    Tls13MsgV.cert_verify_content_args.cap = EMBED_SIZEOF(content);
     Tls13MsgV.cert_verify_content_args.transcript_hash = conn->terms + TLS_TERM_HASH;
     Tls13MsgV.cert_verify_content_args.hash_len = conn->ks.len;
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;
@@ -1336,7 +1336,7 @@ static void client_on_cert_verify(const embed_u8 *work, const embed_u8 *msg, emb
     const embed_word content_length = Tls13MsgV.n;
     // The key the Certificate carried, as much of a certificate as a signature check reads.
     X509Cert signer;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &signer, .val = 0u, .bytes = sizeof(signer));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &signer, .val = 0u, .bytes = EMBED_SIZEOF(signer));
     // peer_key_keep stores the algorithm as one byte. The cast widens that byte to the same value.
     signer.key_alg = (protocore_x509_key_alg)TLS_PEERKEY_ALG(conn->tx);
     signer.key.p = TLS_PEERKEY_P(conn->tx);

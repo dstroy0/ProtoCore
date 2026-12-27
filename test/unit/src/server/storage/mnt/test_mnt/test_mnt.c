@@ -84,7 +84,7 @@ void test_write_then_read_file()
     Fs.path.dir = "/a.txt";
     Fs.path.name = "";
     Fs.io.buf = buf;
-    Fs.io.n = sizeof(buf);
+    Fs.io.n = EMBED_SIZEOF(buf);
     Fs.read_file(protocore_filesystem_span());
     long n = Fs.len;
     TEST_ASSERT_EQUAL_INT32((long)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX), n);
@@ -171,7 +171,7 @@ void test_write_mode_truncates()
     Fs.path.dir = "/t.txt";
     Fs.path.name = "";
     Fs.io.buf = buf;
-    Fs.io.n = sizeof(buf);
+    Fs.io.n = EMBED_SIZEOF(buf);
     Fs.read_file(protocore_filesystem_span());
     long n = Fs.len;
     buf[n] = '\0';
@@ -209,7 +209,7 @@ void test_append_extends()
     Fs.path.dir = "/log";
     Fs.path.name = "";
     Fs.io.buf = buf;
-    Fs.io.n = sizeof(buf);
+    Fs.io.n = EMBED_SIZEOF(buf);
     Fs.read_file(protocore_filesystem_span());
     long n = Fs.len;
     buf[n] = '\0';
@@ -246,7 +246,7 @@ void test_remove_and_rename()
     Fs.path.dir = "/new";
     Fs.path.name = "";
     Fs.io.buf = buf;
-    Fs.io.n = sizeof(buf);
+    Fs.io.n = EMBED_SIZEOF(buf);
     Fs.read_file(protocore_filesystem_span());
     long n = Fs.len;
     buf[n] = '\0';
@@ -292,7 +292,7 @@ void test_missing_file_fails_closed()
     Fs.path.dir = "/nope";
     Fs.path.name = "";
     Fs.io.buf = buf;
-    Fs.io.n = sizeof(buf);
+    Fs.io.n = EMBED_SIZEOF(buf);
     Fs.read_file(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT32(-1, Fs.len);
     Fs.path.root = s_root;
@@ -367,7 +367,7 @@ void test_read_buffer_too_small_fails_closed()
     Fs.path.dir = "/big";
     Fs.path.name = "";
     Fs.io.buf = tiny;
-    Fs.io.n = sizeof(tiny);
+    Fs.io.n = EMBED_SIZEOF(tiny);
     Fs.read_file(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT32(-1, Fs.len);
 }
@@ -382,13 +382,13 @@ void test_file_full_is_bounded()
     int h = Fs.i32;
     TEST_ASSERT_TRUE(h >= 0);
     static embed_u8 chunk[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (embed_u8)('x'), .bytes = (sizeof(chunk)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (embed_u8)('x'), .bytes = (EMBED_SIZEOF(chunk)));
     embed_word written = 0;
     for (int i = 0; i < 100; i++)
     {
         Fs.io.handle = h;
         Fs.io.wbuf = chunk;
-        Fs.io.n = sizeof(chunk);
+        Fs.io.n = EMBED_SIZEOF(chunk);
         Fs.write(protocore_filesystem_span());
         int w = Fs.i32;
         if (w <= 0)
@@ -414,8 +414,9 @@ void test_file_pool_exhaustion()
     for (int i = 0; i < PROTOCORE_MNT_RAM_FILES; i++)
     {
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(name), .cap = (embed_word)(sizeof(name)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("/f") - 1u), "/f"}, MMGR_I64, MMGR_END},
+            numer.build, NumerosCfg, .out = (char *)(name), .cap = (embed_word)(EMBED_SIZEOF(name)),
+            .spec =
+                (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("/f") - 1u), "/f"}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         Fs.path.root = s_root;
         Fs.path.dir = name;
@@ -528,12 +529,12 @@ void test_ram_guard_subconditions()
 
     Fs.io.handle = 999;
     Fs.io.buf = b;
-    Fs.io.n = sizeof(b);
+    Fs.io.n = EMBED_SIZEOF(b);
     Fs.read(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
     Fs.io.handle = 999;
     Fs.io.wbuf = b;
-    Fs.io.n = sizeof(b);
+    Fs.io.n = EMBED_SIZEOF(b);
     Fs.write(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
     Fs.io.handle = 999;
@@ -543,7 +544,7 @@ void test_ram_guard_subconditions()
     Fs.path.dir = "/nope";
     Fs.path.name = "";
     Fs.io.buf = b;
-    Fs.io.n = sizeof(b);
+    Fs.io.n = EMBED_SIZEOF(b);
     Fs.read_file(protocore_filesystem_span());
     TEST_ASSERT_TRUE(Fs.len < 0);
 }
@@ -555,12 +556,12 @@ void test_unmounted_all_entry_points()
     embed_u8 b[8] = {0};
     Fs.io.handle = 0;
     Fs.io.buf = b;
-    Fs.io.n = sizeof(b);
+    Fs.io.n = EMBED_SIZEOF(b);
     Fs.read(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
     Fs.io.handle = 0;
     Fs.io.wbuf = b;
-    Fs.io.n = sizeof(b);
+    Fs.io.n = EMBED_SIZEOF(b);
     Fs.write(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
     Fs.io.handle = 0;
@@ -581,7 +582,7 @@ void test_unmounted_all_entry_points()
     Fs.path.dir = "/a";
     Fs.path.name = "";
     Fs.io.buf = b;
-    Fs.io.n = sizeof(b);
+    Fs.io.n = EMBED_SIZEOF(b);
     Fs.read_file(protocore_filesystem_span());
     TEST_ASSERT_TRUE(Fs.len < 0);
     const protocore_mnt_backend *mnt_ram_backend = MntRam.backend(mnt_work);
@@ -601,12 +602,12 @@ void test_handle_validity_edges()
     embed_u8 b[8] = {0};
     Fs.io.handle = -1;
     Fs.io.buf = b;
-    Fs.io.n = sizeof(b);
+    Fs.io.n = EMBED_SIZEOF(b);
     Fs.read(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
     Fs.io.handle = -1;
     Fs.io.wbuf = b;
-    Fs.io.n = sizeof(b);
+    Fs.io.n = EMBED_SIZEOF(b);
     Fs.write(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
     Fs.io.handle = -1;
@@ -631,12 +632,12 @@ void test_handle_validity_edges()
 
     Fs.io.handle = h;
     Fs.io.buf = b;
-    Fs.io.n = sizeof(b);
+    Fs.io.n = EMBED_SIZEOF(b);
     Fs.read(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
     Fs.io.handle = h;
     Fs.io.wbuf = b;
-    Fs.io.n = sizeof(b);
+    Fs.io.n = EMBED_SIZEOF(b);
     Fs.write(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
     Fs.path.root = s_root;
@@ -687,8 +688,8 @@ void test_rename_argument_guards()
     Fs.write_file(protocore_filesystem_span());
     TEST_ASSERT_TRUE(Fs.ok);
     char longname[PROTOCORE_MNT_NAME_MAX + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (embed_u8)('a'), .bytes = (sizeof(longname) - 1));
-    longname[sizeof(longname) - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longname), .val = (embed_u8)('a'), .bytes = (EMBED_SIZEOF(longname) - 1));
+    longname[EMBED_SIZEOF(longname) - 1] = '\0';
     Fs.path.root = s_root;
     Fs.path.dir = EMBED_NULL;
     Fs.path.name = "";
@@ -765,7 +766,7 @@ void test_rename_overwrites_destination()
     Fs.path.dir = "/dst";
     Fs.path.name = "";
     Fs.io.buf = buf;
-    Fs.io.n = sizeof(buf);
+    Fs.io.n = EMBED_SIZEOF(buf);
     Fs.read_file(protocore_filesystem_span());
     long n = Fs.len;
     TEST_ASSERT_EQUAL_INT32(3, n);
@@ -798,7 +799,7 @@ void test_read_file_handle_exhaustion()
     Fs.path.dir = "/rf";
     Fs.path.name = "";
     Fs.io.buf = buf;
-    Fs.io.n = sizeof(buf);
+    Fs.io.n = EMBED_SIZEOF(buf);
     Fs.read_file(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT32(-1, Fs.len);
     for (int i = 0; i < PROTOCORE_MNT_MAX_OPEN; i++)
@@ -810,7 +811,7 @@ void test_read_file_handle_exhaustion()
     Fs.path.dir = "/rf";
     Fs.path.name = "";
     Fs.io.buf = buf;
-    Fs.io.n = sizeof(buf);
+    Fs.io.n = EMBED_SIZEOF(buf);
     Fs.read_file(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT32(10, Fs.len);
 }
@@ -818,12 +819,12 @@ void test_read_file_handle_exhaustion()
 void test_write_file_larger_than_capacity()
 {
     static embed_u8 big[PROTOCORE_MNT_RAM_FILE_SIZE + 16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('z'), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('z'), .bytes = (EMBED_SIZEOF(big)));
     Fs.path.root = s_root;
     Fs.path.dir = "/cap";
     Fs.path.name = "";
     Fs.io.wbuf = big;
-    Fs.io.n = sizeof(big);
+    Fs.io.n = EMBED_SIZEOF(big);
     Fs.write_file(protocore_filesystem_span());
     TEST_ASSERT_FALSE(Fs.ok);
     Fs.path.root = s_root;
@@ -913,7 +914,7 @@ void test_zero_progress_backend_terminates()
     Fs.path.dir = "/x";
     Fs.path.name = "";
     Fs.io.buf = buf;
-    Fs.io.n = sizeof(buf);
+    Fs.io.n = EMBED_SIZEOF(buf);
     Fs.read_file(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT32(0, Fs.len);
     Fs.path.root = s_root;
@@ -1128,7 +1129,7 @@ void test_copy_file()
     Fs.path.dir = "/c2";
     Fs.path.name = "";
     Fs.io.buf = buf;
-    Fs.io.n = sizeof(buf);
+    Fs.io.n = EMBED_SIZEOF(buf);
     Fs.read_file(protocore_filesystem_span());
     long n = Fs.len;
     TEST_ASSERT_EQUAL_INT32(7, n);
@@ -1173,7 +1174,7 @@ void test_copy_takes_the_whole_subtree()
     Fs.path.dir = "/t/f";
     Fs.path.name = "";
     Fs.io.buf = buf;
-    Fs.io.n = sizeof(buf);
+    Fs.io.n = EMBED_SIZEOF(buf);
     Fs.read_file(protocore_filesystem_span());
     long n = Fs.len;
     TEST_ASSERT_EQUAL_INT32(3, n);
@@ -1332,12 +1333,12 @@ void test_status_separates_the_reasons()
 
     Fs.clear(protocore_filesystem_span());
     static embed_u8 big[PROTOCORE_MNT_RAM_FILE_SIZE + 16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('z'), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('z'), .bytes = (EMBED_SIZEOF(big)));
     Fs.path.root = s_root;
     Fs.path.dir = "/toobig";
     Fs.path.name = "";
     Fs.io.wbuf = big;
-    Fs.io.n = sizeof(big);
+    Fs.io.n = EMBED_SIZEOF(big);
     Fs.write_file(protocore_filesystem_span());
     TEST_ASSERT_FALSE(Fs.ok);
     Fs.status(protocore_filesystem_span());
@@ -1597,7 +1598,7 @@ void test_a_read_whose_open_fails_gives_no_length(void)
     char out[8];
     name_path("/t/f");
     Fs.io.buf = out;
-    Fs.io.n = sizeof(out);
+    Fs.io.n = EMBED_SIZEOF(out);
     Fs.read_file(protocore_filesystem_span());
     TEST_ASSERT_EQUAL_INT32(-1, (embed_i32)Fs.len);
     mount_ram();
@@ -1674,7 +1675,7 @@ static const protocore_mnt_backend ENDLESS = {.close = endless_close,
 static const char *long_path(embed_word len)
 {
     static char path[PROTOCORE_FILESYSTEM_PATH_MAX + 8];
-    TEST_ASSERT_LESS_THAN_size_t(sizeof(path), len);
+    TEST_ASSERT_LESS_THAN_size_t(EMBED_SIZEOF(path), len);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = path, .val = 'a', .bytes = len);
     path[0] = '/';
     path[len] = '\0';
@@ -1724,7 +1725,7 @@ void test_each_path_entry_refuses_a_bad_path_and_no_store(void)
     void (*const ENTRY[])(embed_u8 *) = {Fs.open, Fs.size,  Fs.exists, Fs.stat,    Fs.remove,    Fs.rename,
                                          Fs.copy, Fs.mkdir, Fs.rmdir,  Fs.opendir, Fs.read_file, Fs.write_file};
     make_tree();
-    for (embed_word i = 0u; i < sizeof(ENTRY) / sizeof(ENTRY[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(ENTRY) / EMBED_SIZEOF(ENTRY[0]); i++)
     {
         for (embed_u32 bad = 0u; bad < 3u; bad++)
         {
@@ -1763,7 +1764,7 @@ void test_a_path_with_no_root_or_no_text_is_refused(void)
                                      {.root = PROTOCORE_FS_MAX_ROOTS, .dir = "/t", .name = ""},
                                      {.root = 0, .dir = EMBED_NULL, .name = ""},
                                      {.root = 0, .dir = "/t", .name = EMBED_NULL}};
-    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         Fs.path = BAD[i];
         Fs.text = "";
@@ -1883,7 +1884,7 @@ void test_a_root_has_a_store_of_its_own(void)
     Fs.io.handle = Fs.i32;
     Fs.io.stat = &st;
     Fs.io.name_out = name;
-    Fs.io.name_cap = sizeof(name);
+    Fs.io.name_cap = EMBED_SIZEOF(name);
     Fs.readdir(protocore_filesystem_span());
     TEST_ASSERT_TRUE(Fs.ok);
     Fs.close(protocore_filesystem_span());
@@ -1967,7 +1968,7 @@ void test_a_directory_read_ends(void)
     Fs.io.handle = directory;
     Fs.io.stat = &st;
     Fs.io.name_out = name;
-    Fs.io.name_cap = sizeof(name);
+    Fs.io.name_cap = EMBED_SIZEOF(name);
     Fs.readdir(protocore_filesystem_span());
     TEST_ASSERT_TRUE(Fs.ok);
     TEST_ASSERT_EQUAL_STRING("g", name);
@@ -1985,7 +1986,7 @@ void test_a_directory_read_ends(void)
 void test_a_bind_makes_and_bounds_its_roots(void)
 {
     static _Alignas(16) embed_u8 work[PROTOCORE_FILESYSTEM_BORROW];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = work, .val = 0, .bytes = sizeof(work));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = work, .val = 0, .bytes = EMBED_SIZEOF(work));
     make_tree();
     Fs.mount = EMBED_NULL;
     Fs.begin(work);

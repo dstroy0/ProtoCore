@@ -73,14 +73,14 @@ void test_lontalk_nv_header_is_two_octets(void)
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
     LonworksV.build_nv_args.selector = 0x1234u;
     LonworksV.build_nv_args.value = VALUE;
-    LonworksV.build_nv_args.value_len = sizeof(VALUE);
+    LonworksV.build_nv_args.value_len = EMBED_SIZEOF(VALUE);
     LonworksV.build_nv_args.out = out;
-    LonworksV.build_nv_args.cap = sizeof(out);
+    LonworksV.build_nv_args.cap = EMBED_SIZEOF(out);
     Lonworks.build_nv(lonworks_work);
-    TEST_ASSERT_EQUAL_size_t(2u + sizeof(VALUE), LonworksV.n);
+    TEST_ASSERT_EQUAL_size_t(2u + EMBED_SIZEOF(VALUE), LonworksV.n);
     TEST_ASSERT_EQUAL_HEX8(0x80u, (embed_u8)(out[0] & 0x80u));
     TEST_ASSERT_EQUAL_HEX16(0x1234u, (embed_u16)(((embed_u16)(out[0] & 0x3Fu) << 8) | out[1]));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(VALUE, out + 2, sizeof(VALUE));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(VALUE, out + 2, EMBED_SIZEOF(VALUE));
 }
 
 // The same two-octet header, read back. The octet 0xD2 = 1 1 010010 is a network variable message out, with selector
@@ -89,10 +89,10 @@ void test_lontalk_parse_reads_the_two_octet_header(void)
 {
     static const embed_u8 PDU[4] = {0xD2, 0x34, 0xAA, 0xBB};
     LonNv nv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&nv), .val = (embed_u8)(0), .bytes = (sizeof(nv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&nv), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(nv)));
 
     LonworksV.parse_nv_args.pdu = PDU;
-    LonworksV.parse_nv_args.len = sizeof(PDU);
+    LonworksV.parse_nv_args.len = EMBED_SIZEOF(PDU);
     LonworksV.parse_nv_args.out = &nv;
     Lonworks.parse_nv(lonworks_work);
     TEST_ASSERT_TRUE(LonworksV.ok);
@@ -107,10 +107,10 @@ void test_lontalk_a_poll_response_is_header_only(void)
 {
     static const embed_u8 PDU[2] = {0x92, 0x34};
     LonNv nv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&nv), .val = (embed_u8)(0), .bytes = (sizeof(nv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&nv), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(nv)));
 
     LonworksV.parse_nv_args.pdu = PDU;
-    LonworksV.parse_nv_args.len = sizeof(PDU);
+    LonworksV.parse_nv_args.len = EMBED_SIZEOF(PDU);
     LonworksV.parse_nv_args.out = &nv;
     Lonworks.parse_nv(lonworks_work);
     TEST_ASSERT_TRUE(LonworksV.ok);
@@ -130,7 +130,7 @@ void test_nv_selector_bounds_and_round_trip(void)
     LonworksV.build_nv_args.value = EMBED_NULL;
     LonworksV.build_nv_args.value_len = 0;
     LonworksV.build_nv_args.out = out;
-    LonworksV.build_nv_args.cap = sizeof(out);
+    LonworksV.build_nv_args.cap = EMBED_SIZEOF(out);
     Lonworks.build_nv(lonworks_work);
     TEST_ASSERT_EQUAL_size_t(0u, LonworksV.n);
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
@@ -138,7 +138,7 @@ void test_nv_selector_bounds_and_round_trip(void)
     LonworksV.build_nv_args.value = EMBED_NULL;
     LonworksV.build_nv_args.value_len = 0;
     LonworksV.build_nv_args.out = out;
-    LonworksV.build_nv_args.cap = sizeof(out);
+    LonworksV.build_nv_args.cap = EMBED_SIZEOF(out);
     Lonworks.build_nv(lonworks_work);
     TEST_ASSERT_EQUAL_size_t(0u, LonworksV.n);
 
@@ -149,7 +149,7 @@ void test_nv_selector_bounds_and_round_trip(void)
         LonworksV.build_nv_args.value = EMBED_NULL;
         LonworksV.build_nv_args.value_len = 0;
         LonworksV.build_nv_args.out = out;
-        LonworksV.build_nv_args.cap = sizeof(out);
+        LonworksV.build_nv_args.cap = EMBED_SIZEOF(out);
         Lonworks.build_nv(lonworks_work);
         embed_word n = LonworksV.n;
         TEST_ASSERT_TRUE(n != 0u);
@@ -173,9 +173,9 @@ void test_nv_value_round_trip(void)
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
     LonworksV.build_nv_args.selector = 0x2AAAu;
     LonworksV.build_nv_args.value = VALUE;
-    LonworksV.build_nv_args.value_len = sizeof(VALUE);
+    LonworksV.build_nv_args.value_len = EMBED_SIZEOF(VALUE);
     LonworksV.build_nv_args.out = out;
-    LonworksV.build_nv_args.cap = sizeof(out);
+    LonworksV.build_nv_args.cap = EMBED_SIZEOF(out);
     Lonworks.build_nv(lonworks_work);
     embed_word n = LonworksV.n;
     TEST_ASSERT_TRUE(n != 0u);
@@ -185,8 +185,8 @@ void test_nv_value_round_trip(void)
     Lonworks.parse_nv(lonworks_work);
     TEST_ASSERT_TRUE(LonworksV.ok);
     TEST_ASSERT_EQUAL_HEX16(0x2AAAu, nv.selector);
-    TEST_ASSERT_EQUAL_size_t(sizeof(VALUE), nv.value_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(VALUE, nv.value, sizeof(VALUE));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(VALUE), nv.value_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(VALUE, nv.value, EMBED_SIZEOF(VALUE));
 }
 
 // SNVT Master List, SNVT_temp (index 39, size 2, Neuron C unsigned long, Minimum 0, Maximum 65535):
@@ -406,16 +406,16 @@ void test_guards(void)
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
     LonworksV.build_nv_args.selector = 1;
     LonworksV.build_nv_args.value = VALUE;
-    LonworksV.build_nv_args.value_len = sizeof(VALUE);
+    LonworksV.build_nv_args.value_len = EMBED_SIZEOF(VALUE);
     LonworksV.build_nv_args.out = out;
-    LonworksV.build_nv_args.cap = sizeof(out);
+    LonworksV.build_nv_args.cap = EMBED_SIZEOF(out);
     Lonworks.build_nv(lonworks_work);
     embed_word n = LonworksV.n;
     TEST_ASSERT_TRUE(n != 0u);
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
     LonworksV.build_nv_args.selector = 1;
     LonworksV.build_nv_args.value = VALUE;
-    LonworksV.build_nv_args.value_len = sizeof(VALUE);
+    LonworksV.build_nv_args.value_len = EMBED_SIZEOF(VALUE);
     LonworksV.build_nv_args.out = out;
     LonworksV.build_nv_args.cap = n - 1u;
     Lonworks.build_nv(lonworks_work);
@@ -423,17 +423,17 @@ void test_guards(void)
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
     LonworksV.build_nv_args.selector = 1;
     LonworksV.build_nv_args.value = VALUE;
-    LonworksV.build_nv_args.value_len = sizeof(VALUE);
+    LonworksV.build_nv_args.value_len = EMBED_SIZEOF(VALUE);
     LonworksV.build_nv_args.out = EMBED_NULL;
-    LonworksV.build_nv_args.cap = sizeof(out);
+    LonworksV.build_nv_args.cap = EMBED_SIZEOF(out);
     Lonworks.build_nv(lonworks_work);
     TEST_ASSERT_EQUAL_size_t(0u, LonworksV.n);
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
     LonworksV.build_nv_args.selector = 1;
     LonworksV.build_nv_args.value = EMBED_NULL;
-    LonworksV.build_nv_args.value_len = sizeof(VALUE);
+    LonworksV.build_nv_args.value_len = EMBED_SIZEOF(VALUE);
     LonworksV.build_nv_args.out = out;
-    LonworksV.build_nv_args.cap = sizeof(out);
+    LonworksV.build_nv_args.cap = EMBED_SIZEOF(out);
     Lonworks.build_nv(lonworks_work);
     TEST_ASSERT_EQUAL_size_t(0u, LonworksV.n);
 

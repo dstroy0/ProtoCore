@@ -107,7 +107,7 @@ embed_bool protocore_prov_form_field(const embed_u8 *work, const char *body, con
     while (o + 1u < cap)
     {
         embed_word run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (embed_word)(end - q),
-                                    .other = "&+%", .other_cap = sizeof("&+%"));
+                                    .other = "&+%", .other_cap = EMBED_SIZEOF("&+%"));
         if (run > cap - 1u - o)
         {
             run = cap - 1u - o;
@@ -169,7 +169,7 @@ typedef struct
 // covers them before anything runs.
 #define PROVISIONING_SERVICE_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    PROVISIONING_SERVICE_OFF_CTX + sizeof(ProvCtx) <= PROTOCORE_PROVISIONING_BORROW,
+    PROVISIONING_SERVICE_OFF_CTX + EMBED_SIZEOF(ProvCtx) <= PROTOCORE_PROVISIONING_BORROW,
     "PROTOCORE_PROVISIONING_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -178,7 +178,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    PROVISIONING_SERVICE_OFF_CTX % _Alignof(ProvCtx) == 0,
+    PROVISIONING_SERVICE_OFF_CTX % EMBED_ALIGNOF(ProvCtx) == 0,
     "PROVISIONING_SERVICE_OFF_CTX is not a multiple of alignof(ProvCtx) - PROVISIONING_SERVICE_CTX() would "
     "return a misaligned "
     "pointer; pad the region ahead of it");
@@ -248,20 +248,21 @@ static void prov_dns_recv(const embed_u8 *req, embed_word qlen, const struct pro
     }
 
     embed_u8 *const resp = PROVISIONING_SERVICE_CTX(work)->dns_reply;
-    if (qend + sizeof(DNS_ANSWER) + 4u > PROV_DNS_REPLY_MAX)
+    if (qend + EMBED_SIZEOF(DNS_ANSWER) + 4u > PROV_DNS_REPLY_MAX)
     {
         return;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp, .src = req, .bytes = qend);
     resp[2] = (embed_u8)(0x80u | (req[2] & 0x01u)); // QR=1, opcode 0, RD copied (RFC 1035 sec 4.1.1)
     resp[3] = 0x80;                                 // RA=1, RCODE 0
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + 4, .src = DNS_COUNTS, .bytes = sizeof(DNS_COUNTS));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + qend, .src = DNS_ANSWER, .bytes = sizeof(DNS_ANSWER));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + qend + sizeof(DNS_ANSWER), .src = ap_address(work), .bytes = 4u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + 4, .src = DNS_COUNTS, .bytes = EMBED_SIZEOF(DNS_COUNTS));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + qend, .src = DNS_ANSWER, .bytes = EMBED_SIZEOF(DNS_ANSWER));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + qend + EMBED_SIZEOF(DNS_ANSWER), .src = ap_address(work),
+               .bytes = 4u);
 
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.send_args.data = resp;
-    UdpListenerV.send_args.len = qend + sizeof(DNS_ANSWER) + 4u;
+    UdpListenerV.send_args.len = qend + EMBED_SIZEOF(DNS_ANSWER) + 4u;
     UdpListener.reply(protocore_udp_listener_span());
 }
 
@@ -312,10 +313,10 @@ static void prov_save_handler(embed_u8 slot_id, HttpReq *req)
     char *const ssid = PROVISIONING_SERVICE_CTX(work)->ssid;
     char *const psk = PROVISIONING_SERVICE_CTX(work)->psk;
     embed_bool prov_ok = Prov.form_field(work, (const char *)req->body, PROTOCORE_PROV_KEY_SSID, ssid,
-                                         sizeof(PROVISIONING_SERVICE_CTX(work)->ssid));
+                                         EMBED_SIZEOF(PROVISIONING_SERVICE_CTX(work)->ssid));
     embed_bool have_ssid = prov_ok && ssid[0] != '\0';
     Prov.form_field(work, (const char *)req->body, PROTOCORE_PROV_KEY_PSK, psk,
-                    sizeof(PROVISIONING_SERVICE_CTX(work)->psk));
+                    EMBED_SIZEOF(PROVISIONING_SERVICE_CTX(work)->psk));
     if (!have_ssid)
     {
         send_text(slot_id, 400, PROTOCORE_MIME_TEXT_PLAIN, "SSID required");

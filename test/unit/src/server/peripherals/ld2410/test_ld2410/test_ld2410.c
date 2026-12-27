@@ -55,9 +55,9 @@ static const embed_u8 ENGINEERING[45] = {0xF4, 0xF3, 0xF2, 0xF1, 0x23, 0x00, 0x0
 void test_v102_published_report_frames(void)
 {
     Ld2410Report r;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0xEE), .bytes = (sizeof(r)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(r)));
     Ld2410.parse_report_args.frame = BASIC;
-    Ld2410.parse_report_args.len = sizeof(BASIC);
+    Ld2410.parse_report_args.len = EMBED_SIZEOF(BASIC);
     Ld2410.parse_report_args.out = &r;
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -74,9 +74,9 @@ void test_v102_published_report_frames(void)
     TEST_ASSERT_EQUAL_UINT8(0u, r.light);
     TEST_ASSERT_EQUAL_UINT8(0u, r.out_pin);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0xEE), .bytes = (sizeof(r)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(r)));
     Ld2410.parse_report_args.frame = ENGINEERING;
-    Ld2410.parse_report_args.len = sizeof(ENGINEERING);
+    Ld2410.parse_report_args.len = EMBED_SIZEOF(ENGINEERING);
     Ld2410.parse_report_args.out = &r;
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -106,11 +106,11 @@ void test_v102_published_report_frames(void)
 // the whole frame is 4 + 2 + length + 4.
 void test_v102_frame_lengths(void)
 {
-    TEST_ASSERT_EQUAL_size_t(4u + 2u + 0x0Du + 4u, sizeof(BASIC));
-    TEST_ASSERT_EQUAL_size_t(4u + 2u + 0x23u + 4u, sizeof(ENGINEERING));
+    TEST_ASSERT_EQUAL_size_t(4u + 2u + 0x0Du + 4u, EMBED_SIZEOF(BASIC));
+    TEST_ASSERT_EQUAL_size_t(4u + 2u + 0x23u + 4u, EMBED_SIZEOF(ENGINEERING));
     TEST_ASSERT_EQUAL_UINT8(0x0Du, BASIC[4]);
     TEST_ASSERT_EQUAL_UINT8(0x23u, ENGINEERING[4]);
-    TEST_ASSERT_TRUE(sizeof(ENGINEERING) <= LD2410_FRAME_MAX);
+    TEST_ASSERT_TRUE(EMBED_SIZEOF(ENGINEERING) <= LD2410_FRAME_MAX);
 }
 
 // Table 12 assigns 0x00 no target, 0x01 moving, 0x02 stationary, 0x03 both. Presence follows the
@@ -118,7 +118,7 @@ void test_v102_frame_lengths(void)
 void test_v102_target_state_drives_presence_and_distance(void)
 {
     Ld2410Report r;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0), .bytes = (sizeof(r)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(r)));
     r.moving_cm = 111u;
     r.static_cm = 222u;
 
@@ -168,15 +168,15 @@ void test_v102_target_state_drives_presence_and_distance(void)
 void test_malformed_report_frames_are_refused(void)
 {
     Ld2410Report r;
-    embed_u8 bad[sizeof(ENGINEERING)];
+    embed_u8 bad[EMBED_SIZEOF(ENGINEERING)];
 
     Ld2410.parse_report_args.frame = EMBED_NULL;
-    Ld2410.parse_report_args.len = sizeof(BASIC);
+    Ld2410.parse_report_args.len = EMBED_SIZEOF(BASIC);
     Ld2410.parse_report_args.out = &r;
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
     Ld2410.parse_report_args.frame = BASIC;
-    Ld2410.parse_report_args.len = sizeof(BASIC);
+    Ld2410.parse_report_args.len = EMBED_SIZEOF(BASIC);
     Ld2410.parse_report_args.out = EMBED_NULL;
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
@@ -193,75 +193,75 @@ void test_malformed_report_frames_are_refused(void)
 
     for (embed_word k = 0; k < 4u; k++)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (EMBED_SIZEOF(BASIC)));
         bad[k] ^= 0xFFu; // header octet
         Ld2410.parse_report_args.frame = bad;
-        Ld2410.parse_report_args.len = sizeof(BASIC);
+        Ld2410.parse_report_args.len = EMBED_SIZEOF(BASIC);
         Ld2410.parse_report_args.out = &r;
         Ld2410.parse_report(protocore_ld2410_span());
         TEST_ASSERT_FALSE(Ld2410.ok);
 
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (EMBED_SIZEOF(BASIC)));
         bad[19u + k] ^= 0xFFu; // footer octet
         Ld2410.parse_report_args.frame = bad;
-        Ld2410.parse_report_args.len = sizeof(BASIC);
+        Ld2410.parse_report_args.len = EMBED_SIZEOF(BASIC);
         Ld2410.parse_report_args.out = &r;
         Ld2410.parse_report(protocore_ld2410_span());
         TEST_ASSERT_FALSE(Ld2410.ok);
     }
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (EMBED_SIZEOF(BASIC)));
     bad[6] = 0x03u; // Table 10 defines only 0x01 and 0x02
     Ld2410.parse_report_args.frame = bad;
-    Ld2410.parse_report_args.len = sizeof(BASIC);
+    Ld2410.parse_report_args.len = EMBED_SIZEOF(BASIC);
     Ld2410.parse_report_args.out = &r;
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (EMBED_SIZEOF(BASIC)));
     bad[6] = 0x01u; // engineering type with the basic length
     Ld2410.parse_report_args.frame = bad;
-    Ld2410.parse_report_args.len = sizeof(BASIC);
+    Ld2410.parse_report_args.len = EMBED_SIZEOF(BASIC);
     Ld2410.parse_report_args.out = &r;
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (ENGINEERING), .bytes = (sizeof(ENGINEERING)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (ENGINEERING), .bytes = (EMBED_SIZEOF(ENGINEERING)));
     bad[6] = 0x02u; // basic type with the engineering length
     Ld2410.parse_report_args.frame = bad;
-    Ld2410.parse_report_args.len = sizeof(ENGINEERING);
+    Ld2410.parse_report_args.len = EMBED_SIZEOF(ENGINEERING);
     Ld2410.parse_report_args.out = &r;
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (EMBED_SIZEOF(BASIC)));
     bad[7] = 0x00u; // intra-frame head marker
     Ld2410.parse_report_args.frame = bad;
-    Ld2410.parse_report_args.len = sizeof(BASIC);
+    Ld2410.parse_report_args.len = EMBED_SIZEOF(BASIC);
     Ld2410.parse_report_args.out = &r;
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (EMBED_SIZEOF(BASIC)));
     bad[17] = 0x00u; // tail
     Ld2410.parse_report_args.frame = bad;
-    Ld2410.parse_report_args.len = sizeof(BASIC);
+    Ld2410.parse_report_args.len = EMBED_SIZEOF(BASIC);
     Ld2410.parse_report_args.out = &r;
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (ENGINEERING), .bytes = (sizeof(ENGINEERING)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (ENGINEERING), .bytes = (EMBED_SIZEOF(ENGINEERING)));
     bad[39] = 0x00u; // engineering tail
     Ld2410.parse_report_args.frame = bad;
-    Ld2410.parse_report_args.len = sizeof(ENGINEERING);
+    Ld2410.parse_report_args.len = EMBED_SIZEOF(ENGINEERING);
     Ld2410.parse_report_args.out = &r;
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (EMBED_SIZEOF(BASIC)));
     bad[4] = 0x0Cu; // the length no longer frames the buffer
     Ld2410.parse_report_args.frame = bad;
-    Ld2410.parse_report_args.len = sizeof(BASIC);
+    Ld2410.parse_report_args.len = EMBED_SIZEOF(BASIC);
     Ld2410.parse_report_args.out = &r;
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
@@ -272,7 +272,7 @@ void test_malformed_report_frames_are_refused(void)
 static void feed_noise(Ld2410Stream *s, Ld2410Report *r)
 {
     static const embed_u8 NOISE[] = {0x00, 0xF4, 0xF3, 0x11, 0xFF, 0xF4, 0x00, 0x5A};
-    for (embed_word i = 0; i < sizeof(NOISE); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(NOISE); i++)
     {
         Ld2410.stream_push_args.s = s;
         Ld2410.stream_push_args.byte = NOISE[i];
@@ -290,7 +290,7 @@ void test_stream_resyncs_past_noise_and_reports_once(void)
     Ld2410.stream_reset(protocore_ld2410_span());
 
     feed_noise(&s, &r);
-    for (embed_word i = 0; i + 1u < sizeof(BASIC); i++)
+    for (embed_word i = 0; i + 1u < EMBED_SIZEOF(BASIC); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = BASIC[i];
@@ -299,7 +299,7 @@ void test_stream_resyncs_past_noise_and_reports_once(void)
         TEST_ASSERT_FALSE_MESSAGE(Ld2410.ok, "reported before the last octet");
     }
     Ld2410.stream_push_args.s = &s;
-    Ld2410.stream_push_args.byte = BASIC[sizeof(BASIC) - 1u];
+    Ld2410.stream_push_args.byte = BASIC[EMBED_SIZEOF(BASIC) - 1u];
     Ld2410.stream_push_args.out = &r;
     Ld2410.stream_push(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -308,7 +308,7 @@ void test_stream_resyncs_past_noise_and_reports_once(void)
 
     // The stream is back in sync for the next frame, also for a different frame kind.
     feed_noise(&s, &r);
-    for (embed_word i = 0; i + 1u < sizeof(ENGINEERING); i++)
+    for (embed_word i = 0; i + 1u < EMBED_SIZEOF(ENGINEERING); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = ENGINEERING[i];
@@ -317,7 +317,7 @@ void test_stream_resyncs_past_noise_and_reports_once(void)
         TEST_ASSERT_FALSE(Ld2410.ok);
     }
     Ld2410.stream_push_args.s = &s;
-    Ld2410.stream_push_args.byte = ENGINEERING[sizeof(ENGINEERING) - 1u];
+    Ld2410.stream_push_args.byte = ENGINEERING[EMBED_SIZEOF(ENGINEERING) - 1u];
     Ld2410.stream_push_args.out = &r;
     Ld2410.stream_push(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -335,7 +335,7 @@ void test_stream_handles_a_partial_header_before_the_real_one(void)
     Ld2410.stream_reset(protocore_ld2410_span());
 
     static const embed_u8 PARTIAL[] = {0xF4, 0xF3, 0xF2, 0xF4, 0xF4, 0xF3};
-    for (embed_word i = 0; i < sizeof(PARTIAL); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(PARTIAL); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = PARTIAL[i];
@@ -343,7 +343,7 @@ void test_stream_handles_a_partial_header_before_the_real_one(void)
         Ld2410.stream_push(protocore_ld2410_span());
         TEST_ASSERT_FALSE(Ld2410.ok);
     }
-    for (embed_word i = 0; i + 1u < sizeof(BASIC); i++)
+    for (embed_word i = 0; i + 1u < EMBED_SIZEOF(BASIC); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = BASIC[i];
@@ -352,7 +352,7 @@ void test_stream_handles_a_partial_header_before_the_real_one(void)
         TEST_ASSERT_FALSE(Ld2410.ok);
     }
     Ld2410.stream_push_args.s = &s;
-    Ld2410.stream_push_args.byte = BASIC[sizeof(BASIC) - 1u];
+    Ld2410.stream_push_args.byte = BASIC[EMBED_SIZEOF(BASIC) - 1u];
     Ld2410.stream_push_args.out = &r;
     Ld2410.stream_push(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -369,7 +369,7 @@ void test_stream_drops_an_absurd_length_and_recovers(void)
     Ld2410.stream_reset(protocore_ld2410_span());
 
     static const embed_u8 OVERSIZE[6] = {0xF4, 0xF3, 0xF2, 0xF1, 0xFF, 0xFF};
-    for (embed_word i = 0; i < sizeof(OVERSIZE); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(OVERSIZE); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = OVERSIZE[i];
@@ -380,7 +380,7 @@ void test_stream_drops_an_absurd_length_and_recovers(void)
     TEST_ASSERT_EQUAL_UINT16(0u, s.pos);
     TEST_ASSERT_EQUAL_UINT8(0u, s.phase);
 
-    for (embed_word i = 0; i + 1u < sizeof(BASIC); i++)
+    for (embed_word i = 0; i + 1u < EMBED_SIZEOF(BASIC); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = BASIC[i];
@@ -389,7 +389,7 @@ void test_stream_drops_an_absurd_length_and_recovers(void)
         TEST_ASSERT_FALSE(Ld2410.ok);
     }
     Ld2410.stream_push_args.s = &s;
-    Ld2410.stream_push_args.byte = BASIC[sizeof(BASIC) - 1u];
+    Ld2410.stream_push_args.byte = BASIC[EMBED_SIZEOF(BASIC) - 1u];
     Ld2410.stream_push_args.out = &r;
     Ld2410.stream_push(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -401,13 +401,13 @@ void test_stream_drops_a_bad_frame_and_keeps_going(void)
 {
     Ld2410Stream s;
     Ld2410Report r;
-    embed_u8 bad[sizeof(BASIC)];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
+    embed_u8 bad[EMBED_SIZEOF(BASIC)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (EMBED_SIZEOF(BASIC)));
     bad[7] = 0x00u; // no 0xAA head marker
 
     Ld2410.stream_reset_args.s = &s;
     Ld2410.stream_reset(protocore_ld2410_span());
-    for (embed_word i = 0; i < sizeof(bad); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(bad); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = bad[i];
@@ -415,7 +415,7 @@ void test_stream_drops_a_bad_frame_and_keeps_going(void)
         Ld2410.stream_push(protocore_ld2410_span());
         TEST_ASSERT_FALSE(Ld2410.ok);
     }
-    for (embed_word i = 0; i + 1u < sizeof(BASIC); i++)
+    for (embed_word i = 0; i + 1u < EMBED_SIZEOF(BASIC); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = BASIC[i];
@@ -424,7 +424,7 @@ void test_stream_drops_a_bad_frame_and_keeps_going(void)
         TEST_ASSERT_FALSE(Ld2410.ok);
     }
     Ld2410.stream_push_args.s = &s;
-    Ld2410.stream_push_args.byte = BASIC[sizeof(BASIC) - 1u];
+    Ld2410.stream_push_args.byte = BASIC[EMBED_SIZEOF(BASIC) - 1u];
     Ld2410.stream_push_args.out = &r;
     Ld2410.stream_push(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -439,7 +439,7 @@ void test_v102_published_command_frames(void)
     static const embed_u8 ENABLE[14] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0xFF,
                                         0x00, 0x01, 0x00, 0x04, 0x03, 0x02, 0x01};
     Ld2410.cmd_config_enable_args.buf = buf;
-    Ld2410.cmd_config_enable_args.cap = sizeof(buf);
+    Ld2410.cmd_config_enable_args.cap = EMBED_SIZEOF(buf);
     Ld2410.cmd_config_enable(protocore_ld2410_span());
     TEST_ASSERT_EQUAL_size_t(14u, Ld2410.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ENABLE, buf, 14u);
@@ -447,7 +447,7 @@ void test_v102_published_command_frames(void)
     // 2.2.2 end configuration: word 0x00FE, no value
     static const embed_u8 END[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0xFE, 0x00, 0x04, 0x03, 0x02, 0x01};
     Ld2410.cmd_config_end_args.buf = buf;
-    Ld2410.cmd_config_end_args.cap = sizeof(buf);
+    Ld2410.cmd_config_end_args.cap = EMBED_SIZEOF(buf);
     Ld2410.cmd_config_end(protocore_ld2410_span());
     TEST_ASSERT_EQUAL_size_t(12u, Ld2410.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(END, buf, 12u);
@@ -455,7 +455,7 @@ void test_v102_published_command_frames(void)
     // 2.2.5 enable engineering mode: word 0x0062
     static const embed_u8 ENG_ON[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0x62, 0x00, 0x04, 0x03, 0x02, 0x01};
     Ld2410.cmd_engineering_args.buf = buf;
-    Ld2410.cmd_engineering_args.cap = sizeof(buf);
+    Ld2410.cmd_engineering_args.cap = EMBED_SIZEOF(buf);
     Ld2410.cmd_engineering_args.on = EMBED_TRUE;
     Ld2410.cmd_engineering(protocore_ld2410_span());
     TEST_ASSERT_EQUAL_size_t(12u, Ld2410.n);
@@ -464,7 +464,7 @@ void test_v102_published_command_frames(void)
     // 2.2.6 close engineering mode: word 0x0063
     static const embed_u8 ENG_OFF[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0x63, 0x00, 0x04, 0x03, 0x02, 0x01};
     Ld2410.cmd_engineering_args.buf = buf;
-    Ld2410.cmd_engineering_args.cap = sizeof(buf);
+    Ld2410.cmd_engineering_args.cap = EMBED_SIZEOF(buf);
     Ld2410.cmd_engineering_args.on = EMBED_FALSE;
     Ld2410.cmd_engineering(protocore_ld2410_span());
     TEST_ASSERT_EQUAL_size_t(12u, Ld2410.n);
@@ -473,7 +473,7 @@ void test_v102_published_command_frames(void)
     // 2.2.11 restart the module: word 0x00A3
     static const embed_u8 RESTART[12] = {0xFD, 0xFC, 0xFB, 0xFA, 0x02, 0x00, 0xA3, 0x00, 0x04, 0x03, 0x02, 0x01};
     Ld2410.cmd_restart_args.buf = buf;
-    Ld2410.cmd_restart_args.cap = sizeof(buf);
+    Ld2410.cmd_restart_args.cap = EMBED_SIZEOF(buf);
     Ld2410.cmd_restart(protocore_ld2410_span());
     TEST_ASSERT_EQUAL_size_t(12u, Ld2410.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(RESTART, buf, 12u);
@@ -491,13 +491,13 @@ void test_ld2410b_command_frames_follow_the_same_envelope(void)
     static const embed_u8 BT_OFF[14] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0xA4,
                                         0x00, 0x00, 0x00, 0x04, 0x03, 0x02, 0x01};
     Ld2410.cmd_bluetooth_args.buf = buf;
-    Ld2410.cmd_bluetooth_args.cap = sizeof(buf);
+    Ld2410.cmd_bluetooth_args.cap = EMBED_SIZEOF(buf);
     Ld2410.cmd_bluetooth_args.on = EMBED_TRUE;
     Ld2410.cmd_bluetooth(protocore_ld2410_span());
     TEST_ASSERT_EQUAL_size_t(14u, Ld2410.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(BT_ON, buf, 14u);
     Ld2410.cmd_bluetooth_args.buf = buf;
-    Ld2410.cmd_bluetooth_args.cap = sizeof(buf);
+    Ld2410.cmd_bluetooth_args.cap = EMBED_SIZEOF(buf);
     Ld2410.cmd_bluetooth_args.on = EMBED_FALSE;
     Ld2410.cmd_bluetooth(protocore_ld2410_span());
     TEST_ASSERT_EQUAL_size_t(14u, Ld2410.n);
@@ -507,7 +507,7 @@ void test_ld2410b_command_frames_follow_the_same_envelope(void)
     static const embed_u8 MAC[14] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0xA5,
                                      0x00, 0x01, 0x00, 0x04, 0x03, 0x02, 0x01};
     Ld2410.cmd_get_mac_args.buf = buf;
-    Ld2410.cmd_get_mac_args.cap = sizeof(buf);
+    Ld2410.cmd_get_mac_args.cap = EMBED_SIZEOF(buf);
     Ld2410.cmd_get_mac(protocore_ld2410_span());
     TEST_ASSERT_EQUAL_size_t(14u, Ld2410.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(MAC, buf, 14u);
@@ -517,13 +517,13 @@ void test_ld2410b_command_frames_follow_the_same_envelope(void)
     static const embed_u8 PWD[18] = {0xFD, 0xFC, 0xFB, 0xFA, 0x08, 0x00, 0xA9, 0x00, 0x48,
                                      0x69, 0x4C, 0x69, 0x6E, 0x6B, 0x04, 0x03, 0x02, 0x01};
     Ld2410.cmd_set_bt_password_args.buf = buf;
-    Ld2410.cmd_set_bt_password_args.cap = sizeof(buf);
+    Ld2410.cmd_set_bt_password_args.cap = EMBED_SIZEOF(buf);
     Ld2410.cmd_set_bt_password_args.password = "HiLink";
     Ld2410.cmd_set_bt_password(protocore_ld2410_span());
     TEST_ASSERT_EQUAL_size_t(18u, Ld2410.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PWD, buf, 18u);
     Ld2410.cmd_set_bt_password_args.buf = buf;
-    Ld2410.cmd_set_bt_password_args.cap = sizeof(buf);
+    Ld2410.cmd_set_bt_password_args.cap = EMBED_SIZEOF(buf);
     Ld2410.cmd_set_bt_password_args.password = EMBED_NULL;
     Ld2410.cmd_set_bt_password(protocore_ld2410_span());
     TEST_ASSERT_EQUAL_size_t(0u, Ld2410.n);
@@ -534,7 +534,7 @@ void test_command_encoders_fail_closed(void)
 {
     embed_u8 buf[24];
     Ld2410.cmd_config_enable_args.buf = EMBED_NULL;
-    Ld2410.cmd_config_enable_args.cap = sizeof(buf);
+    Ld2410.cmd_config_enable_args.cap = EMBED_SIZEOF(buf);
     Ld2410.cmd_config_enable(protocore_ld2410_span());
     TEST_ASSERT_EQUAL_size_t(0u, Ld2410.n);
     Ld2410.cmd_config_enable_args.buf = buf;
@@ -587,7 +587,7 @@ void test_v102_published_ack_frames(void)
                                             0x00, 0x01, 0x00, 0x40, 0x00, 0x04, 0x03, 0x02, 0x01};
     Ld2410Ack a;
     Ld2410.parse_ack_args.frame = ENABLE_ACK;
-    Ld2410.parse_ack_args.len = sizeof(ENABLE_ACK);
+    Ld2410.parse_ack_args.len = EMBED_SIZEOF(ENABLE_ACK);
     Ld2410.parse_ack_args.out = &a;
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -604,7 +604,7 @@ void test_v102_published_ack_frames(void)
     static const embed_u8 END_ACK[14] = {0xFD, 0xFC, 0xFB, 0xFA, 0x04, 0x00, 0xFE,
                                          0x01, 0x00, 0x00, 0x04, 0x03, 0x02, 0x01};
     Ld2410.parse_ack_args.frame = END_ACK;
-    Ld2410.parse_ack_args.len = sizeof(END_ACK);
+    Ld2410.parse_ack_args.len = EMBED_SIZEOF(END_ACK);
     Ld2410.parse_ack_args.out = &a;
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -618,10 +618,10 @@ void test_v102_published_ack_frames(void)
 
     // "0 success, 1 failure": a non-zero status is not an accepted command.
     embed_u8 fail[14];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (fail), .src = (END_ACK), .bytes = (sizeof(END_ACK)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (fail), .src = (END_ACK), .bytes = (EMBED_SIZEOF(END_ACK)));
     fail[8] = 0x01u;
     Ld2410.parse_ack_args.frame = fail;
-    Ld2410.parse_ack_args.len = sizeof(fail);
+    Ld2410.parse_ack_args.len = EMBED_SIZEOF(fail);
     Ld2410.parse_ack_args.out = &a;
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -644,7 +644,7 @@ void test_get_mac_ack_yields_the_address(void)
     Ld2410Ack a;
     embed_u8 mac[6] = {0};
     Ld2410.parse_ack_args.frame = MAC_ACK;
-    Ld2410.parse_ack_args.len = sizeof(MAC_ACK);
+    Ld2410.parse_ack_args.len = EMBED_SIZEOF(MAC_ACK);
     Ld2410.parse_ack_args.out = &a;
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -659,10 +659,10 @@ void test_get_mac_ack_yields_the_address(void)
 
     // A failed get-MAC, a different command word, and a short payload all yield nothing.
     embed_u8 bad[20];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MAC_ACK), .bytes = (sizeof(MAC_ACK)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MAC_ACK), .bytes = (EMBED_SIZEOF(MAC_ACK)));
     bad[8] = 0x01u; // status failure
     Ld2410.parse_ack_args.frame = bad;
-    Ld2410.parse_ack_args.len = sizeof(bad);
+    Ld2410.parse_ack_args.len = EMBED_SIZEOF(bad);
     Ld2410.parse_ack_args.out = &a;
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -671,10 +671,10 @@ void test_get_mac_ack_yields_the_address(void)
     Ld2410.ack_mac(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MAC_ACK), .bytes = (sizeof(MAC_ACK)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MAC_ACK), .bytes = (EMBED_SIZEOF(MAC_ACK)));
     bad[6] = 0xA4u; // the Bluetooth-enable ACK, not get-MAC
     Ld2410.parse_ack_args.frame = bad;
-    Ld2410.parse_ack_args.len = sizeof(bad);
+    Ld2410.parse_ack_args.len = EMBED_SIZEOF(bad);
     Ld2410.parse_ack_args.out = &a;
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -717,17 +717,17 @@ void test_malformed_ack_frames_are_refused(void)
     embed_u8 bad[14];
 
     Ld2410.parse_ack_args.frame = EMBED_NULL;
-    Ld2410.parse_ack_args.len = sizeof(GOOD);
+    Ld2410.parse_ack_args.len = EMBED_SIZEOF(GOOD);
     Ld2410.parse_ack_args.out = &a;
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
     Ld2410.parse_ack_args.frame = GOOD;
-    Ld2410.parse_ack_args.len = sizeof(GOOD);
+    Ld2410.parse_ack_args.len = EMBED_SIZEOF(GOOD);
     Ld2410.parse_ack_args.out = EMBED_NULL;
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
     Ld2410.parse_ack_args.frame = GOOD;
-    Ld2410.parse_ack_args.len = sizeof(GOOD);
+    Ld2410.parse_ack_args.len = EMBED_SIZEOF(GOOD);
     Ld2410.parse_ack_args.out = &a;
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
@@ -739,48 +739,48 @@ void test_malformed_ack_frames_are_refused(void)
 
     for (embed_word k = 0; k < 4u; k++)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (sizeof(GOOD)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (EMBED_SIZEOF(GOOD)));
         bad[k] ^= 0xFFu;
         Ld2410.parse_ack_args.frame = bad;
-        Ld2410.parse_ack_args.len = sizeof(GOOD);
+        Ld2410.parse_ack_args.len = EMBED_SIZEOF(GOOD);
         Ld2410.parse_ack_args.out = &a;
         Ld2410.parse_ack(protocore_ld2410_span());
         TEST_ASSERT_FALSE(Ld2410.ok);
 
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (sizeof(GOOD)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (EMBED_SIZEOF(GOOD)));
         bad[10u + k] ^= 0xFFu;
         Ld2410.parse_ack_args.frame = bad;
-        Ld2410.parse_ack_args.len = sizeof(GOOD);
+        Ld2410.parse_ack_args.len = EMBED_SIZEOF(GOOD);
         Ld2410.parse_ack_args.out = &a;
         Ld2410.parse_ack(protocore_ld2410_span());
         TEST_ASSERT_FALSE(Ld2410.ok);
     }
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (sizeof(GOOD)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (EMBED_SIZEOF(GOOD)));
     bad[4] = 0x03u; // below the command word plus status
     Ld2410.parse_ack_args.frame = bad;
-    Ld2410.parse_ack_args.len = sizeof(GOOD);
+    Ld2410.parse_ack_args.len = EMBED_SIZEOF(GOOD);
     Ld2410.parse_ack_args.out = &a;
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (sizeof(GOOD)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (EMBED_SIZEOF(GOOD)));
     bad[4] = 0x06u; // a length the buffer cannot hold
     Ld2410.parse_ack_args.frame = bad;
-    Ld2410.parse_ack_args.len = sizeof(GOOD);
+    Ld2410.parse_ack_args.len = EMBED_SIZEOF(GOOD);
     Ld2410.parse_ack_args.out = &a;
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
 
     // A report frame is not an ACK: the two envelopes never accept each other's frames.
     Ld2410.parse_ack_args.frame = BASIC;
-    Ld2410.parse_ack_args.len = sizeof(BASIC);
+    Ld2410.parse_ack_args.len = EMBED_SIZEOF(BASIC);
     Ld2410.parse_ack_args.out = &a;
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
     Ld2410Report r;
     Ld2410.parse_report_args.frame = GOOD;
-    Ld2410.parse_report_args.len = sizeof(GOOD);
+    Ld2410.parse_report_args.len = EMBED_SIZEOF(GOOD);
     Ld2410.parse_report_args.out = &r;
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok);
@@ -815,7 +815,7 @@ void test_poll_takes_report_frames_off_the_uart(void)
     TEST_ASSERT_NULL(uart_last());
     TEST_ASSERT_FALSE(uart_poll()); // nothing arrived
 
-    protocore_bus_host_preload(BASIC, sizeof(BASIC));
+    protocore_bus_host_preload(BASIC, EMBED_SIZEOF(BASIC));
     TEST_ASSERT_TRUE(uart_poll());
     TEST_ASSERT_NOT_NULL(uart_last());
     TEST_ASSERT_EQUAL_UINT8(0u, uart_last()->engineering);
@@ -824,7 +824,7 @@ void test_poll_takes_report_frames_off_the_uart(void)
     protocore_bus_host_preload(ENGINEERING, 20u);
     TEST_ASSERT_FALSE(uart_poll());
     TEST_ASSERT_EQUAL_UINT8(0u, uart_last()->engineering); // the earlier report stands
-    protocore_bus_host_preload(ENGINEERING + 20, sizeof(ENGINEERING) - 20u);
+    protocore_bus_host_preload(ENGINEERING + 20, EMBED_SIZEOF(ENGINEERING) - 20u);
     TEST_ASSERT_TRUE(uart_poll());
     TEST_ASSERT_EQUAL_UINT8(1u, uart_last()->engineering);
     protocore_bus_host_reset();
@@ -855,17 +855,17 @@ void test_set_engineering_and_restart_send_three_frames(void)
     TEST_ASSERT_TRUE(Ld2410.ok);
     TEST_ASSERT_EQUAL_UINT32(3u, protocore_bus_host_count());
     embed_u32 len = 0u;
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(ENABLE, protocore_bus_host_txn_bytes(0u, &len), sizeof(ENABLE));
-    TEST_ASSERT_EQUAL_UINT32(sizeof(ENABLE), len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(ENGINEERING_ON, protocore_bus_host_txn_bytes(1u, &len), sizeof(ENGINEERING_ON));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(END, protocore_bus_host_txn_bytes(2u, &len), sizeof(END));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(ENABLE, protocore_bus_host_txn_bytes(0u, &len), EMBED_SIZEOF(ENABLE));
+    TEST_ASSERT_EQUAL_UINT32(EMBED_SIZEOF(ENABLE), len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(ENGINEERING_ON, protocore_bus_host_txn_bytes(1u, &len), EMBED_SIZEOF(ENGINEERING_ON));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(END, protocore_bus_host_txn_bytes(2u, &len), EMBED_SIZEOF(END));
     TEST_ASSERT_EQUAL_UINT16(PROTOCORE_LD2410_UART, protocore_bus_host_txn_at(0u)->target);
 
     protocore_bus_host_reset();
     Ld2410.restart(protocore_ld2410_span());
     TEST_ASSERT_TRUE(Ld2410.ok);
     TEST_ASSERT_EQUAL_UINT32(3u, protocore_bus_host_count());
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(RESTART, protocore_bus_host_txn_bytes(1u, &len), sizeof(RESTART));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(RESTART, protocore_bus_host_txn_bytes(1u, &len), EMBED_SIZEOF(RESTART));
 
     // A write that the UART does not take fails the change.
     protocore_bus_host_reset();

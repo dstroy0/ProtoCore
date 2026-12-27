@@ -43,9 +43,10 @@ void test_rfc9000_sample_varints_as_frame_lengths(void)
         {494878333u, (const embed_u8 *)"\x9d\x7f\x3e\x7d", 4},
         {151288809941952652ULL, (const embed_u8 *)"\xc2\x19\x7c\x5e\xff\x14\xe8\x8c", 8},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
-        embed_word h3_frame_n = H3Frame.write_header(h3_frame_work, g_out, sizeof(g_out), H3_DATA, CASES[i].length);
+        embed_word h3_frame_n =
+            H3Frame.write_header(h3_frame_work, g_out, EMBED_SIZEOF(g_out), H3_DATA, CASES[i].length);
         embed_word n = h3_frame_n;
         TEST_ASSERT_EQUAL_UINT(1u + CASES[i].n, n);
         TEST_ASSERT_EQUAL_HEX8(0x00, g_out[0]);
@@ -67,12 +68,12 @@ void test_rfc9000_long_spelling_decodes_but_is_not_emitted(void)
 {
     static const embed_u8 LONG_FORM[3] = {0x00, 0x40, 0x25};
     H3FrameHeader f;
-    embed_bool h3_frame_ok = H3Frame.parse_header(h3_frame_work, LONG_FORM, sizeof(LONG_FORM), &f);
+    embed_bool h3_frame_ok = H3Frame.parse_header(h3_frame_work, LONG_FORM, EMBED_SIZEOF(LONG_FORM), &f);
     TEST_ASSERT_TRUE(h3_frame_ok);
     TEST_ASSERT_EQUAL_HEX64(37u, f.length);
     TEST_ASSERT_EQUAL_UINT(3u, f.header_len);
 
-    embed_word h3_frame_n = H3Frame.write_header(h3_frame_work, g_out, sizeof(g_out), H3_DATA, 37);
+    embed_word h3_frame_n = H3Frame.write_header(h3_frame_work, g_out, EMBED_SIZEOF(g_out), H3_DATA, 37);
     TEST_ASSERT_EQUAL_UINT(2u, h3_frame_n);
     TEST_ASSERT_EQUAL_HEX8(0x25, g_out[1]);
 }
@@ -139,7 +140,7 @@ void test_rfc9114_settings_round_trip(void)
     static const embed_u64 VALS[4] = {4096u, 16384u, 100u, 0u};
     // varint widths: 1+2 (id 0x01, 4096) + 1+4 (id 0x06, 16384 exceeds the 14-bit form)
     //              + 1+2 (id 0x07, 100)  + 1+1 (id 0x21, 0)  = 13 payload octets
-    embed_word h3_frame_n = H3Frame.build_settings(h3_frame_work, g_out, sizeof(g_out), IDS, VALS, 4);
+    embed_word h3_frame_n = H3Frame.build_settings(h3_frame_work, g_out, EMBED_SIZEOF(g_out), IDS, VALS, 4);
     embed_word n = h3_frame_n;
     TEST_ASSERT_EQUAL_UINT(2u + 13u, n);
 
@@ -168,7 +169,7 @@ void test_rfc9114_reserved_settings_identifiers(void)
         embed_u8 pay[2] = {id, 0x00};
         H3Settings s;
         H3Frame.settings_defaults(h3_frame_work, &s);
-        embed_bool h3_frame_ok = H3Frame.parse_settings(h3_frame_work, pay, sizeof(pay), &s);
+        embed_bool h3_frame_ok = H3Frame.parse_settings(h3_frame_work, pay, EMBED_SIZEOF(pay), &s);
         TEST_ASSERT_FALSE(h3_frame_ok);
     }
     // an empty SETTINGS payload is legal and changes nothing
@@ -185,12 +186,12 @@ void test_rfc9114_settings_truncated_pair(void)
     static const embed_u8 ODD[1] = {H3_SETTINGS_MAX_FIELD_SECTION_SIZE}; // an id with no value
     H3Settings s;
     H3Frame.settings_defaults(h3_frame_work, &s);
-    embed_bool h3_frame_ok = H3Frame.parse_settings(h3_frame_work, ODD, sizeof(ODD), &s);
+    embed_bool h3_frame_ok = H3Frame.parse_settings(h3_frame_work, ODD, EMBED_SIZEOF(ODD), &s);
     TEST_ASSERT_FALSE(h3_frame_ok);
 
     static const embed_u8 SHORT_VAL[2] = {H3_SETTINGS_MAX_FIELD_SECTION_SIZE, 0x40}; // 2-byte value, 1 present
     H3Frame.settings_defaults(h3_frame_work, &s);
-    h3_frame_ok = H3Frame.parse_settings(h3_frame_work, SHORT_VAL, sizeof(SHORT_VAL), &s);
+    h3_frame_ok = H3Frame.parse_settings(h3_frame_work, SHORT_VAL, EMBED_SIZEOF(SHORT_VAL), &s);
     TEST_ASSERT_FALSE(h3_frame_ok);
 }
 
@@ -201,7 +202,7 @@ void test_rfc9114_data_and_headers_builders(void)
     static const embed_u8 BODY[5] = {'h', 'e', 'l', 'l', 'o'};
     H3FrameHeader f;
 
-    embed_word h3_frame_n = H3Frame.build_data(h3_frame_work, g_out, sizeof(g_out), BODY, sizeof(BODY));
+    embed_word h3_frame_n = H3Frame.build_data(h3_frame_work, g_out, EMBED_SIZEOF(g_out), BODY, EMBED_SIZEOF(BODY));
     embed_word n = h3_frame_n;
     TEST_ASSERT_EQUAL_UINT(2u + 5u, n);
     embed_bool h3_frame_ok = H3Frame.parse_header(h3_frame_work, g_out, n, &f);
@@ -210,7 +211,7 @@ void test_rfc9114_data_and_headers_builders(void)
     TEST_ASSERT_EQUAL_HEX64(5u, f.length);
     TEST_ASSERT_EQUAL_MEMORY(BODY, g_out + f.header_len, 5);
 
-    h3_frame_n = H3Frame.build_headers(h3_frame_work, g_out, sizeof(g_out), BODY, sizeof(BODY));
+    h3_frame_n = H3Frame.build_headers(h3_frame_work, g_out, EMBED_SIZEOF(g_out), BODY, EMBED_SIZEOF(BODY));
     n = h3_frame_n;
     TEST_ASSERT_EQUAL_UINT(2u + 5u, n);
     h3_frame_ok = H3Frame.parse_header(h3_frame_work, g_out, n, &f);
@@ -219,7 +220,7 @@ void test_rfc9114_data_and_headers_builders(void)
     TEST_ASSERT_EQUAL_HEX64(5u, f.length);
 
     // a zero-length DATA frame is only the two header varints
-    h3_frame_n = H3Frame.build_data(h3_frame_work, g_out, sizeof(g_out), EMBED_NULL, 0);
+    h3_frame_n = H3Frame.build_data(h3_frame_work, g_out, EMBED_SIZEOF(g_out), EMBED_NULL, 0);
     n = h3_frame_n;
     TEST_ASSERT_EQUAL_UINT(2u, n);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_out[0]);
@@ -229,7 +230,7 @@ void test_rfc9114_data_and_headers_builders(void)
 // sec 7.2.6: GOAWAY (0x07) carries one varint. Thus its Length is that varint's own width.
 void test_rfc9114_goaway_builder(void)
 {
-    embed_word h3_frame_n = H3Frame.build_goaway(h3_frame_work, g_out, sizeof(g_out), 15293u);
+    embed_word h3_frame_n = H3Frame.build_goaway(h3_frame_work, g_out, EMBED_SIZEOF(g_out), 15293u);
     embed_word n = h3_frame_n;
     TEST_ASSERT_EQUAL_UINT(2u + 2u, n);
     TEST_ASSERT_EQUAL_HEX8(0x07, g_out[0]);
@@ -252,11 +253,11 @@ void test_truncated_header_is_refused(void)
     static const embed_u8 TYPE_ONLY[1] = {0x00};       // a type with no length
     static const embed_u8 SHORT_LEN[2] = {0x00, 0x40}; // length announces 2 octets, 1 present
     static const embed_u8 SHORT_TYPE[1] = {0x9d};      // type announces 4 octets, 1 present
-    embed_bool h3_frame_ok = H3Frame.parse_header(h3_frame_work, TYPE_ONLY, sizeof(TYPE_ONLY), &f);
+    embed_bool h3_frame_ok = H3Frame.parse_header(h3_frame_work, TYPE_ONLY, EMBED_SIZEOF(TYPE_ONLY), &f);
     TEST_ASSERT_FALSE(h3_frame_ok);
-    h3_frame_ok = H3Frame.parse_header(h3_frame_work, SHORT_LEN, sizeof(SHORT_LEN), &f);
+    h3_frame_ok = H3Frame.parse_header(h3_frame_work, SHORT_LEN, EMBED_SIZEOF(SHORT_LEN), &f);
     TEST_ASSERT_FALSE(h3_frame_ok);
-    h3_frame_ok = H3Frame.parse_header(h3_frame_work, SHORT_TYPE, sizeof(SHORT_TYPE), &f);
+    h3_frame_ok = H3Frame.parse_header(h3_frame_work, SHORT_TYPE, EMBED_SIZEOF(SHORT_TYPE), &f);
     TEST_ASSERT_FALSE(h3_frame_ok);
     h3_frame_ok = H3Frame.parse_header(h3_frame_work, TYPE_ONLY, 0, &f);
     TEST_ASSERT_FALSE(h3_frame_ok);
@@ -273,9 +274,9 @@ void test_builders_refuse_a_short_destination(void)
     TEST_ASSERT_EQUAL_UINT(0u, h3_frame_n);
     h3_frame_n = H3Frame.write_header(h3_frame_work, g_out, 1, H3_DATA, 15293);
     TEST_ASSERT_EQUAL_UINT(0u, h3_frame_n);
-    h3_frame_n = H3Frame.build_data(h3_frame_work, g_out, 6, BODY, sizeof(BODY));
+    h3_frame_n = H3Frame.build_data(h3_frame_work, g_out, 6, BODY, EMBED_SIZEOF(BODY));
     TEST_ASSERT_EQUAL_UINT(0u, h3_frame_n);
-    h3_frame_n = H3Frame.build_headers(h3_frame_work, g_out, 6, BODY, sizeof(BODY));
+    h3_frame_n = H3Frame.build_headers(h3_frame_work, g_out, 6, BODY, EMBED_SIZEOF(BODY));
     TEST_ASSERT_EQUAL_UINT(0u, h3_frame_n);
     h3_frame_n = H3Frame.build_settings(h3_frame_work, g_out, 4, IDS, VALS, 1);
     TEST_ASSERT_EQUAL_UINT(0u, h3_frame_n);

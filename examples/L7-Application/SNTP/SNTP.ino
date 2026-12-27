@@ -38,7 +38,7 @@ void handle_time(embed_u8 slot_id, HttpReq *req)
     NtpService.epoch(protocore_ntp_service_span());
     HttpDateV.args.epoch = NtpServiceV.value;
     HttpDateV.args.out = date;
-    HttpDateV.args.out_cap = sizeof(date);
+    HttpDateV.args.out_cap = EMBED_SIZEOF(date);
     HttpDate.format(http_date_work);
     if (HttpDateV.n == 0)
     {

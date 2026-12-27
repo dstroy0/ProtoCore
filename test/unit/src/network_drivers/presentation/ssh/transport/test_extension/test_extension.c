@@ -60,7 +60,7 @@ void test_sec2_3_message_starts_with_ext_info_and_a_count(void)
     embed_u8 out[512];
     embed_word len = 0;
 
-    int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
+    int extension_n = Extension.build(extension_work, out, &len, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_EXT_INFO, out[0]);
     TEST_ASSERT_EQUAL_UINT8(7u, out[0]); // the section fixes the value at 7
@@ -73,7 +73,7 @@ void test_sec2_3_one_name_value_pair_spans_the_whole_message(void)
 {
     embed_u8 out[512];
     embed_word len = 0;
-    int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
+    int extension_n = Extension.build(extension_work, out, &len, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
     embed_word off = 5u; // past the type byte and nr-extensions
@@ -95,7 +95,7 @@ void test_sec3_1_extension_name_is_server_sig_algs(void)
 {
     embed_u8 out[512];
     embed_word len = 0;
-    int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
+    int extension_n = Extension.build(extension_work, out, &len, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
     embed_word off = 5u;
@@ -112,7 +112,7 @@ void test_sec3_1_value_is_a_well_formed_name_list(void)
 {
     embed_u8 out[512];
     embed_word len = 0;
-    int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
+    int extension_n = Extension.build(extension_work, out, &len, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
     embed_word off = 5u;
@@ -139,7 +139,7 @@ void test_sec3_1_value_names_every_verifiable_algorithm(void)
 {
     embed_u8 out[512];
     embed_word len = 0;
-    int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
+    int extension_n = Extension.build(extension_work, out, &len, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
     // The value body, NUL-terminated into a scratch buffer. Thus a substring search is well defined.
@@ -149,7 +149,7 @@ void test_sec3_1_value_names_every_verifiable_algorithm(void)
     embed_u32 vlen = 0;
     const embed_u8 *val = take_str(out, &off, &vlen);
     char buf[256];
-    TEST_ASSERT_TRUE(vlen < sizeof(buf));
+    TEST_ASSERT_TRUE(vlen < EMBED_SIZEOF(buf));
     for (embed_u32 k = 0; k < vlen; k++)
     {
         buf[k] = (char)val[k];
@@ -180,10 +180,10 @@ void test_sec3_1_preference_reorders_but_keeps_the_same_members(void)
     embed_word blen = 0;
 
     ssh_kex_set_prefer_rsa(EMBED_FALSE);
-    int extension_n = Extension.build(extension_work, a, &alen, sizeof(a));
+    int extension_n = Extension.build(extension_work, a, &alen, EMBED_SIZEOF(a));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
     ssh_kex_set_prefer_rsa(EMBED_TRUE);
-    extension_n = Extension.build(extension_work, b, &blen, sizeof(b));
+    extension_n = Extension.build(extension_work, b, &blen, EMBED_SIZEOF(b));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
     ssh_kex_set_prefer_rsa(EMBED_FALSE); // leave the module as it was found
 
@@ -198,7 +198,7 @@ void test_sec3_1_rsa_preference_puts_rsa_first(void)
     embed_word len = 0;
 
     ssh_kex_set_prefer_rsa(EMBED_TRUE);
-    int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
+    int extension_n = Extension.build(extension_work, out, &len, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
     ssh_kex_set_prefer_rsa(EMBED_FALSE);
 
@@ -217,7 +217,7 @@ void test_sec3_1_default_preference_puts_ed25519_first(void)
     embed_word len = 0;
 
     ssh_kex_set_prefer_rsa(EMBED_FALSE);
-    int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
+    int extension_n = Extension.build(extension_work, out, &len, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
     embed_word off = 5u;
@@ -239,7 +239,7 @@ void test_undersized_buffer_is_refused(void)
 {
     embed_u8 out[512];
     embed_word full = 0;
-    int extension_n = Extension.build(extension_work, out, &full, sizeof(out));
+    int extension_n = Extension.build(extension_work, out, &full, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
     for (embed_word cap = 0; cap < full; cap += 8u)

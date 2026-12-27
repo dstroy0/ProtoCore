@@ -218,8 +218,8 @@ void test_the_key_in_the_store_forms_the_addresses(void)
 {
     embed_u8 first_key[IDEMIP_IID_SECRET_BYTES];
     embed_u8 second_key[IDEMIP_IID_SECRET_BYTES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = first_key, .val = 0x11u, .bytes = sizeof(first_key));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = second_key, .val = 0x22u, .bytes = sizeof(second_key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = first_key, .val = 0x11u, .bytes = EMBED_SIZEOF(first_key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = second_key, .val = 0x22u, .bytes = EMBED_SIZEOF(second_key));
     key_write(first_key);
     host_peer_begin();
     protocore_net_ip first;
@@ -259,7 +259,7 @@ void test_a_later_mount_gets_the_key_of_the_boot(void)
 void test_a_later_mount_with_a_key_keeps_that_key(void)
 {
     embed_u8 key[IDEMIP_IID_SECRET_BYTES];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0x33u, .bytes = sizeof(key));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .val = 0x33u, .bytes = EMBED_SIZEOF(key));
     key_write(key);
     store_unmount();
     host_peer_begin();

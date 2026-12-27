@@ -82,7 +82,7 @@ inline MockNode *_tree_add(const char *path, embed_bool is_dir)
                 static const mmgr_field spec[] = {MMGR_STR, MMGR_END};
                 const mmgr_fval values[] = {MMGR_VSTR((const char *)(path))};
                 return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(n[i].path),
-                                       .cap = (embed_word)(sizeof(n[i].path)), .spec = spec, .vals = values,
+                                       .cap = (embed_word)(EMBED_SIZEOF(n[i].path)), .spec = spec, .vals = values,
                                        .nvals = 1u);
             }());
             return &n[i];
@@ -242,8 +242,8 @@ class File
         ([&]() -> int {
             static const mmgr_field spec[] = {MMGR_STR, MMGR_END};
             const mmgr_fval values[] = {MMGR_VSTR((const char *)(node ? node->path : ""))};
-            return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(_dir), .cap = (embed_word)(sizeof(_dir)),
-                                   .spec = spec, .vals = values, .nvals = 1u);
+            return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(_dir),
+                                   .cap = (embed_word)(EMBED_SIZEOF(_dir)), .spec = spec, .vals = values, .nvals = 1u);
         }());
     }
 
@@ -255,7 +255,7 @@ class File
         }
         if (_wnode) // tree mode: append into the node (bounded by its buffer)
         {
-            embed_word cap = sizeof(_wnode->data) - _wnode->len;
+            embed_word cap = EMBED_SIZEOF(_wnode->data) - _wnode->len;
             embed_word w = sz < cap ? sz : cap;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (_wnode->data + _wnode->len), .src = (src), .bytes = (w));
             _wnode->len += w;
@@ -543,13 +543,14 @@ class FS
                     static const mmgr_field spec[] = {MMGR_STR, MMGR_STR, MMGR_END};
                     const mmgr_fval values[] = {MMGR_VSTR((const char *)(to)), MMGR_VSTR((const char *)(c->path + fl))};
                     return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(np),
-                                           .cap = (embed_word)(sizeof(np)), .spec = spec, .vals = values, .nvals = 2u);
+                                           .cap = (embed_word)(EMBED_SIZEOF(np)), .spec = spec, .vals = values,
+                                           .nvals = 2u);
                 }());
                 ([&]() -> int {
                     static const mmgr_field spec[] = {MMGR_STR, MMGR_END};
                     const mmgr_fval values[] = {MMGR_VSTR((const char *)(np))};
                     return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(c->path),
-                                           .cap = (embed_word)(sizeof(c->path)), .spec = spec, .vals = values,
+                                           .cap = (embed_word)(EMBED_SIZEOF(c->path)), .spec = spec, .vals = values,
                                            .nvals = 1u);
                 }());
             }

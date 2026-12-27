@@ -632,7 +632,7 @@ void protocore_sftp_format_longname(const embed_u8 *work)
     mode[10] = '\0';
 
     TimeCompatCivil tmv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tmv, .val = 0, .bytes = sizeof(tmv));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &tmv, .val = 0, .bytes = EMBED_SIZEOF(tmv));
     TimeCompatV.args.epoch = (embed_i64)mtime; // mtime==0 -> epoch, a harmless placeholder date
     TimeCompatV.args.out = &tmv;
     TimeCompat.gmtime(work);

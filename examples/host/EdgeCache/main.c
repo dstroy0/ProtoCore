@@ -76,19 +76,19 @@ static void handle_stats(embed_u8 slot, HttpReq *request)
     EdgeCacheStats stats;
     EdgeProxy.stats(protocore_edge_cache_proxy_span(), &stats);
     static const mmgr_field spec[] = {
-        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("hits ") - 1u), "hits "},
+        {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("hits ") - 1u), "hits "},
         MMGR_U64,
-        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\nmisses ") - 1u), "\nmisses "},
+        {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\nmisses ") - 1u), "\nmisses "},
         MMGR_U64,
-        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\nrevalidations ") - 1u), "\nrevalidations "},
+        {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\nrevalidations ") - 1u), "\nrevalidations "},
         MMGR_U64,
-        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\nreplaces ") - 1u), "\nreplaces "},
+        {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\nreplaces ") - 1u), "\nreplaces "},
         MMGR_U64,
-        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\nstores ") - 1u), "\nstores "},
+        {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\nstores ") - 1u), "\nstores "},
         MMGR_U64,
-        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\npurges ") - 1u), "\npurges "},
+        {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\npurges ") - 1u), "\npurges "},
         MMGR_U64,
-        {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
+        {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\n") - 1u), "\n"},
         MMGR_END};
     const mmgr_fval values[] = {MMGR_VU64((embed_u64)stats.hits),
                                 MMGR_VU64((embed_u64)stats.misses),
@@ -96,8 +96,8 @@ static void handle_stats(embed_u8 slot, HttpReq *request)
                                 MMGR_VU64((embed_u64)stats.replaces_200),
                                 MMGR_VU64((embed_u64)stats.stores),
                                 MMGR_VU64((embed_u64)stats.purges)};
-    (void)EMBED_CALL(numer.build, NumerosCfg, .out = edge_stats_text, .cap = sizeof(edge_stats_text), .spec = spec,
-                     .vals = values, .nvals = 6u);
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = edge_stats_text, .cap = EMBED_SIZEOF(edge_stats_text),
+                     .spec = spec, .vals = values, .nvals = 6u);
     send_text(slot, 200, "text/plain", edge_stats_text);
 }
 
@@ -106,13 +106,13 @@ static void handle_purge(embed_u8 slot, HttpReq *request)
 {
     (void)request;
     const embed_u32 purged = EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), EDGE_PREFIX);
-    static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("purged ") - 1u), "purged "},
+    static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("purged ") - 1u), "purged "},
                                       MMGR_U64,
-                                      {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
+                                      {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\n") - 1u), "\n"},
                                       MMGR_END};
     const mmgr_fval values[] = {MMGR_VU64((embed_u64)purged)};
-    (void)EMBED_CALL(numer.build, NumerosCfg, .out = edge_purge_text, .cap = sizeof(edge_purge_text), .spec = spec,
-                     .vals = values, .nvals = 1u);
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = edge_purge_text, .cap = EMBED_SIZEOF(edge_purge_text),
+                     .spec = spec, .vals = values, .nvals = 1u);
     send_text(slot, 200, "text/plain", edge_purge_text);
 }
 

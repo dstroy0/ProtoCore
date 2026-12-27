@@ -44,24 +44,25 @@ void dbench_run(void)
         volatile embed_bool bsink = EMBED_FALSE;
 
         // ── command builders (snprintf-backed) ──
-        DBENCH_OP("protocore_gpib_addr", 50000, sink += protocore_gpib_addr(cbuf, sizeof(cbuf), 9, 96));
-        DBENCH_OP("protocore_gpib_read eoi", 50000, sink += protocore_gpib_read(cbuf, sizeof(cbuf), UNTIL_EOI, 0));
-        DBENCH_OP("protocore_gpib_spoll", 50000, sink += protocore_gpib_spoll(cbuf, sizeof(cbuf), 9, 96));
+        DBENCH_OP("protocore_gpib_addr", 50000, sink += protocore_gpib_addr(cbuf, EMBED_SIZEOF(cbuf), 9, 96));
+        DBENCH_OP("protocore_gpib_read eoi", 50000,
+                  sink += protocore_gpib_read(cbuf, EMBED_SIZEOF(cbuf), UNTIL_EOI, 0));
+        DBENCH_OP("protocore_gpib_spoll", 50000, sink += protocore_gpib_spoll(cbuf, EMBED_SIZEOF(cbuf), 9, 96));
 
         // ── data-line escaping (byte-throughput hot path) ──
-        DBENCH_BULK("protocore_gpib_build_data esc", 50000, sizeof(esc_src),
-                    sink += protocore_gpib_build_data(dbuf, sizeof(dbuf), esc_src, sizeof(esc_src)));
-        DBENCH_BULK("protocore_gpib_build_data plain", 50000, sizeof(idn_src),
-                    sink += protocore_gpib_build_data(dbuf, sizeof(dbuf), idn_src, sizeof(idn_src)));
+        DBENCH_BULK("protocore_gpib_build_data esc", 50000, EMBED_SIZEOF(esc_src),
+                    sink += protocore_gpib_build_data(dbuf, EMBED_SIZEOF(dbuf), esc_src, EMBED_SIZEOF(esc_src)));
+        DBENCH_BULK("protocore_gpib_build_data plain", 50000, EMBED_SIZEOF(idn_src),
+                    sink += protocore_gpib_build_data(dbuf, EMBED_SIZEOF(dbuf), idn_src, EMBED_SIZEOF(idn_src)));
 
         // ── classifier + response parsers ──
         DBENCH_OP("protocore_gpib_is_command", 200000, bsink ^= protocore_gpib_is_command("++mode 1", 8));
         DBENCH_OP("protocore_gpib_parse_decimal", 100000,
-                  bsink ^= protocore_gpib_parse_decimal(dec_resp, sizeof(dec_resp) - 1, EMBED_NULL));
+                  bsink ^= protocore_gpib_parse_decimal(dec_resp, EMBED_SIZEOF(dec_resp) - 1, EMBED_NULL));
         DBENCH_OP("protocore_gpib_parse_addr", 100000,
-                  bsink ^= protocore_gpib_parse_addr(addr_resp, sizeof(addr_resp) - 1, EMBED_NULL, EMBED_NULL));
+                  bsink ^= protocore_gpib_parse_addr(addr_resp, EMBED_SIZEOF(addr_resp) - 1, EMBED_NULL, EMBED_NULL));
         DBENCH_OP("protocore_gpib_parse_version", 100000,
-                  bsink ^= protocore_gpib_parse_version(ver_resp, sizeof(ver_resp) - 1, EMBED_NULL, EMBED_NULL));
+                  bsink ^= protocore_gpib_parse_version(ver_resp, EMBED_SIZEOF(ver_resp) - 1, EMBED_NULL, EMBED_NULL));
 
         (void)sink;
         (void)bsink;

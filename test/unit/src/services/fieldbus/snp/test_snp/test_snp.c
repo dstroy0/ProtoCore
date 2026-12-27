@@ -56,15 +56,15 @@ void test_published_x_attach_block_check_codes(void)
                                                     0x00, 0x00, 0x17, 0x00, 0x00, 0x00, 0x00};
 
     SnpV.bcc_args.bytes = X_ATTACH_REQUEST;
-    SnpV.bcc_args.len = sizeof(X_ATTACH_REQUEST);
+    SnpV.bcc_args.len = EMBED_SIZEOF(X_ATTACH_REQUEST);
     Snp.bcc(snp_work);
     TEST_ASSERT_EQUAL_HEX8(0xB2, SnpV.value);
     SnpV.bcc_args.bytes = X_ATTACH_RESPONSE;
-    SnpV.bcc_args.len = sizeof(X_ATTACH_RESPONSE);
+    SnpV.bcc_args.len = EMBED_SIZEOF(X_ATTACH_RESPONSE);
     Snp.bcc(snp_work);
     TEST_ASSERT_EQUAL_HEX8(0xA2, SnpV.value);
     SnpV.bcc_args.bytes = X_ATTACH_BROADCAST;
-    SnpV.bcc_args.len = sizeof(X_ATTACH_BROADCAST);
+    SnpV.bcc_args.len = EMBED_SIZEOF(X_ATTACH_BROADCAST);
     Snp.bcc(snp_work);
     TEST_ASSERT_EQUAL_HEX8(0x79, SnpV.value);
 }
@@ -77,7 +77,7 @@ void test_rotate_wraps_the_top_bit_into_the_bottom(void)
 {
     static const embed_u8 ONE[] = {0x80};
     SnpV.bcc_args.bytes = ONE;
-    SnpV.bcc_args.len = sizeof(ONE);
+    SnpV.bcc_args.len = EMBED_SIZEOF(ONE);
     Snp.bcc(snp_work);
     TEST_ASSERT_EQUAL_HEX8(0x01, SnpV.value);
 
@@ -90,7 +90,7 @@ void test_rotate_wraps_the_top_bit_into_the_bottom(void)
     // ```
     static const embed_u8 ABC[] = {0x41, 0x42, 0x43};
     SnpV.bcc_args.bytes = ABC;
-    SnpV.bcc_args.len = sizeof(ABC);
+    SnpV.bcc_args.len = EMBED_SIZEOF(ABC);
     Snp.bcc(snp_work);
     TEST_ASSERT_EQUAL_HEX8(0x85, SnpV.value);
 }
@@ -112,12 +112,12 @@ void test_byte_order_changes_the_code(void)
     static const embed_u8 B[] = {0x04, 0x02, 0x01};
     // One result member. Thus the first code is taken into a local before the second call lands.
     SnpV.bcc_args.bytes = A;
-    SnpV.bcc_args.len = sizeof(A);
+    SnpV.bcc_args.len = EMBED_SIZEOF(A);
     Snp.bcc(snp_work);
     const embed_u8 code_a = SnpV.value;
 
     SnpV.bcc_args.bytes = B;
-    SnpV.bcc_args.len = sizeof(B);
+    SnpV.bcc_args.len = EMBED_SIZEOF(B);
     Snp.bcc(snp_work);
     TEST_ASSERT_NOT_EQUAL(code_a, SnpV.value);
 }
@@ -141,15 +141,15 @@ void test_frame_layout(void)
     embed_u8 out[16];
     SnpV.build_args.control = SNP_SOH;
     SnpV.build_args.data = DATA;
-    SnpV.build_args.data_len = sizeof(DATA);
+    SnpV.build_args.data_len = EMBED_SIZEOF(DATA);
     SnpV.build_args.out = out;
-    SnpV.build_args.cap = sizeof(out);
+    SnpV.build_args.cap = EMBED_SIZEOF(out);
     Snp.build(snp_work);
     embed_word n = SnpV.n;
-    TEST_ASSERT_EQUAL_UINT(2u + sizeof(DATA) + 1u, n);
+    TEST_ASSERT_EQUAL_UINT(2u + EMBED_SIZEOF(DATA) + 1u, n);
     TEST_ASSERT_EQUAL_HEX8(SNP_SOH, out[0]);
     TEST_ASSERT_EQUAL_HEX8(3, out[1]);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, out + 2, sizeof(DATA));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, out + 2, EMBED_SIZEOF(DATA));
     SnpV.bcc_args.bytes = out;
     SnpV.bcc_args.len = 5;
     Snp.bcc(snp_work);
@@ -162,18 +162,18 @@ void test_round_trip(void)
     static const embed_word LENS[] = {0, 1, 2, 254, 255};
     embed_u8 data[255];
     embed_u8 frame[258];
-    for (embed_word i = 0; i < sizeof(data); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(data); i++)
     {
         data[i] = (embed_u8)(i * 7u + 3u);
     }
-    for (embed_word k = 0; k < sizeof(LENS) / sizeof(LENS[0]); k++)
+    for (embed_word k = 0; k < EMBED_SIZEOF(LENS) / EMBED_SIZEOF(LENS[0]); k++)
     {
         SnpFrame f;
         SnpV.build_args.control = SNP_ENQ;
         SnpV.build_args.data = LENS[k] ? data : EMBED_NULL;
         SnpV.build_args.data_len = LENS[k];
         SnpV.build_args.out = frame;
-        SnpV.build_args.cap = sizeof(frame);
+        SnpV.build_args.cap = EMBED_SIZEOF(frame);
         Snp.build(snp_work);
         embed_word n = SnpV.n;
         TEST_ASSERT_EQUAL_UINT(LENS[k] + 3u, n);
@@ -203,9 +203,9 @@ void test_any_single_bit_flip_is_refused(void)
     embed_u8 good[16];
     SnpV.build_args.control = SNP_SOH;
     SnpV.build_args.data = DATA;
-    SnpV.build_args.data_len = sizeof(DATA);
+    SnpV.build_args.data_len = EMBED_SIZEOF(DATA);
     SnpV.build_args.out = good;
-    SnpV.build_args.cap = sizeof(good);
+    SnpV.build_args.cap = EMBED_SIZEOF(good);
     Snp.build(snp_work);
     embed_word n = SnpV.n;
     for (embed_word i = 0; i < n; i++)
@@ -237,9 +237,9 @@ void test_truncation_is_refused(void)
     embed_u8 frame[16];
     SnpV.build_args.control = SNP_SOH;
     SnpV.build_args.data = DATA;
-    SnpV.build_args.data_len = sizeof(DATA);
+    SnpV.build_args.data_len = EMBED_SIZEOF(DATA);
     SnpV.build_args.out = frame;
-    SnpV.build_args.cap = sizeof(frame);
+    SnpV.build_args.cap = EMBED_SIZEOF(frame);
     Snp.build(snp_work);
     embed_word n = SnpV.n;
     for (embed_word shorter = 0; shorter < n; shorter++)
@@ -267,9 +267,9 @@ void test_trailing_bytes_are_ignored(void)
     SnpFrame f;
     SnpV.build_args.control = SNP_ACK;
     SnpV.build_args.data = DATA;
-    SnpV.build_args.data_len = sizeof(DATA);
+    SnpV.build_args.data_len = EMBED_SIZEOF(DATA);
     SnpV.build_args.out = frame;
-    SnpV.build_args.cap = sizeof(frame);
+    SnpV.build_args.cap = EMBED_SIZEOF(frame);
     Snp.build(snp_work);
     embed_word n = SnpV.n;
     frame[n] = 0xFF;
@@ -279,7 +279,7 @@ void test_trailing_bytes_are_ignored(void)
     SnpV.parse_args.out = &f;
     Snp.parse(snp_work);
     TEST_ASSERT_TRUE(SnpV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(DATA), f.data_len);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(DATA), f.data_len);
 }
 
 // The builder refuses and not truncating: one byte short of the exact need reports 0, and a
@@ -289,25 +289,25 @@ void test_builder_refuses_bad_arguments(void)
     static const embed_u8 DATA[] = {1, 2, 3};
     embed_u8 out[16];
     embed_u8 big[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(big)));
 
     SnpV.build_args.control = SNP_SOH;
     SnpV.build_args.data = DATA;
-    SnpV.build_args.data_len = sizeof(DATA);
+    SnpV.build_args.data_len = EMBED_SIZEOF(DATA);
     SnpV.build_args.out = out;
     SnpV.build_args.cap = 6;
     Snp.build(snp_work);
     TEST_ASSERT_EQUAL_UINT(6u, SnpV.n);
     SnpV.build_args.control = SNP_SOH;
     SnpV.build_args.data = DATA;
-    SnpV.build_args.data_len = sizeof(DATA);
+    SnpV.build_args.data_len = EMBED_SIZEOF(DATA);
     SnpV.build_args.out = out;
     SnpV.build_args.cap = 5;
     Snp.build(snp_work);
     TEST_ASSERT_EQUAL_UINT(0u, SnpV.n);
     SnpV.build_args.control = SNP_SOH;
     SnpV.build_args.data = DATA;
-    SnpV.build_args.data_len = sizeof(DATA);
+    SnpV.build_args.data_len = EMBED_SIZEOF(DATA);
     SnpV.build_args.out = EMBED_NULL;
     SnpV.build_args.cap = 16;
     Snp.build(snp_work);
@@ -323,7 +323,7 @@ void test_builder_refuses_bad_arguments(void)
     SnpV.build_args.data = big;
     SnpV.build_args.data_len = 256;
     SnpV.build_args.out = out;
-    SnpV.build_args.cap = sizeof(out);
+    SnpV.build_args.cap = EMBED_SIZEOF(out);
     Snp.build(snp_work);
     TEST_ASSERT_EQUAL_UINT(0u, SnpV.n);
 }
@@ -337,7 +337,7 @@ void test_parser_refuses_bad_arguments(void)
     SnpV.build_args.data = EMBED_NULL;
     SnpV.build_args.data_len = 0;
     SnpV.build_args.out = frame;
-    SnpV.build_args.cap = sizeof(frame);
+    SnpV.build_args.cap = EMBED_SIZEOF(frame);
     Snp.build(snp_work);
     embed_word n = SnpV.n;
     TEST_ASSERT_EQUAL_UINT(3u, n);

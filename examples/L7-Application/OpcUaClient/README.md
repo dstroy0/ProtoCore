@@ -20,10 +20,10 @@ Hello/Ack -> OpenSecureChannel -> GetEndpoints -> CreateSession -> ActivateSessi
 that reads the reply:
 
 ```cpp
-n = exchange(sock, protocore_opcua_client_hello("opc.tcp://self:4840", c_req, sizeof(c_req)));
+n = exchange(sock, protocore_opcua_client_hello("opc.tcp://self:4840", c_req, EMBED_SIZEOF(c_req)));
 if (!n || !protocore_opcua_client_on_ack(c_resp, n, &ack)) { /* HELLO/ACK failed */ }
 
-n = exchange(sock, protocore_opcua_client_open(&c, c_req, sizeof(c_req)));
+n = exchange(sock, protocore_opcua_client_open(&c, c_req, EMBED_SIZEOF(c_req)));
 if (!n || !protocore_opcua_client_on_open(&c, c_resp, n)) { /* OpenSecureChannel failed */ }
 ```
 
@@ -39,7 +39,7 @@ static embed_word exchange(int cid, embed_word reqlen) {
     while (got < 8 && millis() < deadline) if (Tcp.client->available(cid)) got += Tcp.client->read(cid, c_resp + got, 8 - got);
     if (got < 8) return 0;
     embed_u32 size = (embed_u32)c_resp[4] | ((embed_u32)c_resp[5] << 8) | ((embed_u32)c_resp[6] << 16) | ((embed_u32)c_resp[7] << 24);
-    if (size < 8 || size > sizeof(c_resp)) return 0;
+    if (size < 8 || size > EMBED_SIZEOF(c_resp)) return 0;
     while (got < size && millis() < deadline) if (Tcp.client->available(cid)) got += Tcp.client->read(cid, c_resp + got, size - got);
     return got == size ? size : 0;
 }
@@ -217,7 +217,7 @@ static embed_word exchange(int cid, embed_word reqlen)
     }
     embed_u32 size =
         (embed_u32)c_resp[4] | ((embed_u32)c_resp[5] << 8) | ((embed_u32)c_resp[6] << 16) | ((embed_u32)c_resp[7] << 24);
-    if (size < 8 || size > sizeof(c_resp))
+    if (size < 8 || size > EMBED_SIZEOF(c_resp))
     {
         return 0;
     }
@@ -241,7 +241,7 @@ static void run_client(void)
 {
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     char host[16];
-    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(PhysicalV.ip[0])), MMGR_VU64((embed_u64)(PhysicalV.ip[1])), MMGR_VU64((embed_u64)(PhysicalV.ip[2])), MMGR_VU64((embed_u64)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(host), .cap = (embed_word)(sizeof(host)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(PhysicalV.ip[0])), MMGR_VU64((embed_u64)(PhysicalV.ip[1])), MMGR_VU64((embed_u64)(PhysicalV.ip[2])), MMGR_VU64((embed_u64)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(host), .cap = (embed_word)(EMBED_SIZEOF(host)), .spec = spec, .vals = values, .nvals = 4u); }());
     DialV.dial.host = host;
     DialV.dial.port = 4840;
     DialV.dial.timeout_ms = 8000;
@@ -265,28 +265,28 @@ static void run_client(void)
     OpcUaAckInfo ack;
     embed_word n;
 
-    n = exchange(cid, protocore_opcua_client_hello("opc.tcp://self:4840", c_req, sizeof(c_req)));
+    n = exchange(cid, protocore_opcua_client_hello("opc.tcp://self:4840", c_req, EMBED_SIZEOF(c_req)));
     if (!n || !protocore_opcua_client_on_ack(c_resp, n, &ack))
     {
         Serial.println("[opcua-client] HELLO/ACK failed");
         return;
     }
-    n = exchange(cid, protocore_opcua_client_open(&c, c_req, sizeof(c_req)));
+    n = exchange(cid, protocore_opcua_client_open(&c, c_req, EMBED_SIZEOF(c_req)));
     if (!n || !protocore_opcua_client_on_open(&c, c_resp, n))
     {
         Serial.println("[opcua-client] OpenSecureChannel failed");
         return;
     }
-    n = exchange(cid, protocore_opcua_client_get_endpoints(&c, "opc.tcp://self:4840", c_req, sizeof(c_req)));
+    n = exchange(cid, protocore_opcua_client_get_endpoints(&c, "opc.tcp://self:4840", c_req, EMBED_SIZEOF(c_req)));
     Serial.printf("[opcua-client] GetEndpoints -> %d endpoint(s)\n",
                   n ? (int)protocore_opcua_client_on_get_endpoints(c_resp, n) : -1);
-    n = exchange(cid, protocore_opcua_client_create_session(&c, "esp32", "opc.tcp://self:4840", c_req, sizeof(c_req)));
+    n = exchange(cid, protocore_opcua_client_create_session(&c, "esp32", "opc.tcp://self:4840", c_req, EMBED_SIZEOF(c_req)));
     if (!n || !protocore_opcua_client_on_create_session(&c, c_resp, n))
     {
         Serial.println("[opcua-client] CreateSession failed");
         return;
     }
-    n = exchange(cid, protocore_opcua_client_activate_session(&c, c_req, sizeof(c_req)));
+    n = exchange(cid, protocore_opcua_client_activate_session(&c, c_req, EMBED_SIZEOF(c_req)));
     if (!n || !protocore_opcua_client_on_activate_session(c_resp, n))
     {
         Serial.println("[opcua-client] ActivateSession failed");
@@ -295,7 +295,7 @@ static void run_client(void)
     Serial.printf("[opcua-client] session active (channel=%u token=%u)\n", c.channel_id, c.token_id);
 
     // Browse the Objects folder.
-    n = exchange(cid, protocore_opcua_client_browse(&c, 0, 85, c_req, sizeof(c_req)));
+    n = exchange(cid, protocore_opcua_client_browse(&c, 0, 85, c_req, EMBED_SIZEOF(c_req)));
     OpcUaClientRef refs[4];
     embed_i32 nrefs = n ? protocore_opcua_client_on_browse(c_resp, n, refs, 4) : -1;
     for (embed_i32 i = 0; i < nrefs; i++)
@@ -306,7 +306,7 @@ static void run_client(void)
 
     // Read the two variables.
     OpcUaReadItem items[2] = {{1, 1, true, OPCUA_ATTR_VALUE}, {1, 2, true, OPCUA_ATTR_VALUE}};
-    n = exchange(cid, protocore_opcua_client_read(&c, items, 2, c_req, sizeof(c_req)));
+    n = exchange(cid, protocore_opcua_client_read(&c, items, 2, c_req, EMBED_SIZEOF(c_req)));
     OpcUaVariant vals[2];
     embed_u32 sts[2];
     embed_i32 nv = n ? protocore_opcua_client_on_read(c_resp, n, vals, sts, 2) : -1;
@@ -317,18 +317,18 @@ static void run_client(void)
 
     // Write the setpoint (ns=1;i=3) then read it back.
     OpcUaWriteItem wi[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (wi), .bytes = (sizeof(wi)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (wi), .bytes = (EMBED_SIZEOF(wi)), .val = (embed_u8)(0));
     wi[0].ns = 1;
     wi[0].id = 3;
     wi[0].numeric = true;
     wi[0].attribute = OPCUA_ATTR_VALUE;
     wi[0].value.type = OPCUA_VAR_UINT32;
     wi[0].value.u32 = 555;
-    n = exchange(cid, protocore_opcua_client_write(&c, wi, 1, c_req, sizeof(c_req)));
+    n = exchange(cid, protocore_opcua_client_write(&c, wi, 1, c_req, EMBED_SIZEOF(c_req)));
     embed_u32 wres[1];
     embed_i32 nw = n ? protocore_opcua_client_on_write(c_resp, n, wres, 1) : -1;
     OpcUaReadItem rb[1] = {{1, 3, true, OPCUA_ATTR_VALUE}};
-    n = exchange(cid, protocore_opcua_client_read(&c, rb, 1, c_req, sizeof(c_req)));
+    n = exchange(cid, protocore_opcua_client_read(&c, rb, 1, c_req, EMBED_SIZEOF(c_req)));
     OpcUaVariant rbv[1];
     embed_u32 rbs[1];
     embed_i32 nrb = n ? protocore_opcua_client_on_read(c_resp, n, rbv, rbs, 1) : -1;
@@ -337,10 +337,10 @@ static void run_client(void)
         Serial.printf("[opcua-client] write setpoint=555 (status 0x%08X), read-back=%u\n", wres[0], rbv[0].u32);
     }
 
-    exchange(cid, protocore_opcua_client_close_session(&c, c_req, sizeof(c_req)));
+    exchange(cid, protocore_opcua_client_close_session(&c, c_req, EMBED_SIZEOF(c_req)));
     TcpClientV.cid = cid;
     TcpClientV.io.data = c_req;
-    TcpClientV.io.len = protocore_opcua_client_close_channel(c_req, sizeof(c_req));
+    TcpClientV.io.len = protocore_opcua_client_close_channel(c_req, EMBED_SIZEOF(c_req));
     TcpClient.send(protocore_tcp_client_span());
     TcpClientV.cid = cid;
     TcpClient.close(protocore_tcp_client_span());
@@ -361,7 +361,7 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     static char url[48];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("opc.tcp://") - 1u), "opc.tcp://"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(":4840") - 1u), ":4840"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(PhysicalV.ip[0])), MMGR_VU64((embed_u64)(PhysicalV.ip[1])), MMGR_VU64((embed_u64)(PhysicalV.ip[2])), MMGR_VU64((embed_u64)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(url), .cap = (embed_word)(sizeof(url)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("opc.tcp://") - 1u), "opc.tcp://"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(":4840") - 1u), ":4840"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)(PhysicalV.ip[0])), MMGR_VU64((embed_u64)(PhysicalV.ip[1])), MMGR_VU64((embed_u64)(PhysicalV.ip[2])), MMGR_VU64((embed_u64)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(url), .cap = (embed_word)(EMBED_SIZEOF(url)), .spec = spec, .vals = values, .nvals = 4u); }());
     protocore_opcua_set_endpoint_url(url); // advertised in GetEndpoints / CreateSession
     protocore_opcua_set_read_handler(srv_read);
     protocore_opcua_set_write_handler(srv_write);

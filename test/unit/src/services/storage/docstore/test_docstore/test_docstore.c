@@ -68,7 +68,7 @@ static WalDev dev_over(RamDisk *d)
 static void fresh(void)
 {
     g_d.buf = g_disk;
-    g_d.size = sizeof(g_disk);
+    g_d.size = EMBED_SIZEOF(g_disk);
     g_dev = dev_over(&g_d);
     TEST_ASSERT_TRUE(protocore_wal_store_format(&g_wal, &g_dev));
     TEST_ASSERT_TRUE(protocore_dbm_open(&g_db, &g_wal));
@@ -101,7 +101,7 @@ static embed_bool get_eq(const char *id, const char *expect)
     embed_u8 buf[PROTOCORE_DBM_VAL_MAX + 1];
     long n = protocore_docstore_get(
         &g_ds, id, (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX), buf,
-        sizeof(buf));
+        EMBED_SIZEOF(buf));
     if (n < 0)
     {
         return EMBED_FALSE;
@@ -237,17 +237,18 @@ void test_find_early_stop(void)
     {
         char id[8], doc[48];
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(id), .cap = (embed_word)(sizeof(id)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("d") - 1u), "d"}, MMGR_I64, MMGR_END},
+            numer.build, NumerosCfg, .out = (char *)(id), .cap = (embed_word)(EMBED_SIZEOF(id)),
+            .spec =
+                (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("d") - 1u), "d"}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(doc), .cap = (embed_word)(sizeof(doc)),
-                         .spec =
-                             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"grp\":\"x\",\"i\":") - 1u),
-                                                   "{\"grp\":\"x\",\"i\":"},
-                                                  MMGR_I64,
-                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
-                                                  MMGR_END},
-                         .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)(doc), .cap = (embed_word)(EMBED_SIZEOF(doc)),
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"grp\":\"x\",\"i\":") - 1u),
+                                          "{\"grp\":\"x\",\"i\":"},
+                                         MMGR_I64,
+                                         {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
+                                         MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         put_doc(id, doc);
     }
 

@@ -264,7 +264,7 @@ embed_bool protocore_goose_parse_frame(const embed_u8 *buf, embed_word len, prot
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     out->appid = (embed_u16)((buf[14] << 8) | buf[15]);
 
     const embed_u8 *end = buf + len;

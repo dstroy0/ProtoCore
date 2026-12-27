@@ -41,7 +41,7 @@ static embed_bool fs_has_dotdot(const char *s, embed_word cap)
 {
     // The search reads each octet of its cap. Thus the cap is the length of the text, and not the room of the output.
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
-    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s, .cap = len, .other = "..", .other_cap = sizeof(".."),
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s, .cap = len, .other = "..", .other_cap = EMBED_SIZEOF(".."),
                       .ci = EMBED_FALSE);
 }
 
@@ -100,7 +100,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define FILESYSTEM_OFF_CTX 0u
-EMBED_STATIC_ASSERT(FILESYSTEM_OFF_CTX + sizeof(FilesystemCtx) <= PROTOCORE_FILESYSTEM_BORROW,
+EMBED_STATIC_ASSERT(FILESYSTEM_OFF_CTX + EMBED_SIZEOF(FilesystemCtx) <= PROTOCORE_FILESYSTEM_BORROW,
                     "PROTOCORE_FILESYSTEM_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -109,7 +109,7 @@ EMBED_STATIC_ASSERT(FILESYSTEM_OFF_CTX + sizeof(FilesystemCtx) <= PROTOCORE_FILE
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    FILESYSTEM_OFF_CTX % _Alignof(FilesystemCtx) == 0,
+    FILESYSTEM_OFF_CTX % EMBED_ALIGNOF(FilesystemCtx) == 0,
     "FILESYSTEM_OFF_CTX is not a multiple of alignof(FilesystemCtx) - FILESYSTEM_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -647,7 +647,7 @@ static embed_bool copy_one(embed_u8 *work, const protocore_mnt_backend *b, const
     embed_bool more = EMBED_TRUE;
     while (more && ok)
     {
-        const int n = b->read(in, FILESYSTEM_CTX(work)->block, sizeof(FILESYSTEM_CTX(work)->block));
+        const int n = b->read(in, FILESYSTEM_CTX(work)->block, EMBED_SIZEOF(FILESYSTEM_CTX(work)->block));
         more = n > 0;
         if (more)
         {

@@ -102,7 +102,7 @@ struct SnmpAgentStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SNMP_AGENT_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SNMP_AGENT_OFF_CTX + sizeof(struct SnmpAgentStorage) <= PROTOCORE_SNMP_AGENT_BORROW,
+EMBED_STATIC_ASSERT(SNMP_AGENT_OFF_CTX + EMBED_SIZEOF(struct SnmpAgentStorage) <= PROTOCORE_SNMP_AGENT_BORROW,
                     "PROTOCORE_SNMP_AGENT_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -143,7 +143,7 @@ embed_u8 *protocore_snmp_agent_span(void)
 // community_match()'s non-empty test is a no-op only while the read-only community is never
 // empty. It is seeded from this macro and init() falls back to it. Thus an override that emptied it
 // would make an empty community match. That is a build error here and not a behavior change.
-_Static_assert(sizeof(PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY) > 1,
+_Static_assert(EMBED_SIZEOF(PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY) > 1,
                "PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY must be a non-empty string literal");
 
 // ---------------------------------------------------------------------------
@@ -247,7 +247,7 @@ static SnmpMibEntry *mib_alloc(embed_u8 *work)
         return EMBED_NULL;
     }
     SnmpMibEntry *e = &SNMP_AGENT_CTX(work)->mib[SNMP_AGENT_CTX(work)->mib_count++];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = e, .val = 0, .bytes = sizeof(*e));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = e, .val = 0, .bytes = EMBED_SIZEOF(*e));
     for (embed_word i = 0; i < n; i++)
     {
         e->oid[i] = oid[i];
@@ -267,7 +267,7 @@ void protocore_snmp_agent_init(embed_u8 *work)
         ro = PROTOCORE_SNMP_DEFAULT_RO_COMMUNITY;
     }
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = SNMP_AGENT_CTX(work)->ro, .src = ro,
-                     .cap = sizeof(SNMP_AGENT_CTX(work)->ro));
+                     .cap = EMBED_SIZEOF(SNMP_AGENT_CTX(work)->ro));
     SnmpAgentV.ok = EMBED_TRUE;
 }
 
@@ -282,7 +282,7 @@ void protocore_snmp_agent_set_rw_community(embed_u8 *work)
         return;
     }
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = SNMP_AGENT_CTX(work)->rw, .src = rw,
-                     .cap = sizeof(SNMP_AGENT_CTX(work)->rw));
+                     .cap = EMBED_SIZEOF(SNMP_AGENT_CTX(work)->rw));
     SNMP_AGENT_CTX(work)->rw_set = EMBED_TRUE;
     SnmpAgentV.ok = EMBED_TRUE;
 }
@@ -380,7 +380,7 @@ void protocore_snmp_agent_set_system(embed_u8 *work)
     {
         e->val.type = (embed_u8)SNMP_TAG_BER_OID;
         e->val.oid = g_sys_object_id;
-        e->val.oid_len = sizeof(g_sys_object_id) / sizeof(g_sys_object_id[0]);
+        e->val.oid_len = EMBED_SIZEOF(g_sys_object_id) / EMBED_SIZEOF(g_sys_object_id[0]);
     }
 
     SnmpAgentV.object.oid = o_uptime;
@@ -477,7 +477,7 @@ static void enc_value(BerEnc *e, const SnmpValue *v)
 // oidbuf. Leaves the cursor past the value.
 static embed_bool dec_value(BerDec *d, SnmpValue *v, embed_u32 *oidbuf)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = v, .val = 0, .bytes = sizeof(*v));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = v, .val = 0, .bytes = EMBED_SIZEOF(*v));
     embed_word save = d->pos;
     SnmpBerV.dec = d;
     SnmpBer.read_header(protocore_snmp_agent_span());
@@ -1017,7 +1017,7 @@ void protocore_snmp_agent_process(embed_u8 *work)
     SnmpAgentV.pdu.allow_write = is_rw;
     SnmpAgentV.pdu.v2c = (version == SNMP_V2C);
     SnmpAgentV.pdu.out = SNMP_AGENT_CTX(work)->pdu_stage;
-    SnmpAgentV.pdu.out_cap = sizeof(SNMP_AGENT_CTX(work)->pdu_stage);
+    SnmpAgentV.pdu.out_cap = EMBED_SIZEOF(SNMP_AGENT_CTX(work)->pdu_stage);
     protocore_snmp_agent_dispatch_pdu(work);
     const embed_word pn = SnmpAgentV.n;
     SnmpAgentV.n = 0;
@@ -1061,7 +1061,7 @@ static void snmp_udp_handler(const embed_u8 *data, embed_word len, const struct 
     SnmpAgentV.msg.req = data;
     SnmpAgentV.msg.req_len = len;
     SnmpAgentV.msg.resp = SNMP_AGENT_CTX(protocore_snmp_agent_span())->tx;
-    SnmpAgentV.msg.resp_cap = sizeof(((struct SnmpAgentStorage *)0)->tx);
+    SnmpAgentV.msg.resp_cap = EMBED_SIZEOF(((struct SnmpAgentStorage *)0)->tx);
     protocore_snmp_agent_process(protocore_snmp_agent_span());
     if (SnmpAgentV.n == 0)
     {

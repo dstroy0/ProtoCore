@@ -236,10 +236,10 @@ embed_i32 proto_begin(const WebServerConfig *cfg)
         // and redraws from the platform on its own schedule.
         embed_u8 sec[32];
         RngV.fill_args.out = sec;
-        RngV.fill_args.len = sizeof(sec);
+        RngV.fill_args.len = EMBED_SIZEOF(sec);
         Rng.fill(protocore_rng_span());
         CsrfV.secret_args.secret = sec;
-        CsrfV.secret_args.len = sizeof(sec);
+        CsrfV.secret_args.len = EMBED_SIZEOF(sec);
         Csrf.set_secret(protocore_csrf_span());
     }
 #endif
@@ -278,7 +278,7 @@ embed_i32 proto_begin(const WebServerConfig *cfg)
         h3cfg.cert_der = s_inst.h3_cert;
         h3cfg.cert_len = s_inst.h3_cert_len;
         EMBED_CALL(proxim.read, ProximusCfg, .dst = h3cfg.ed25519_seed, .at = s_inst.h3_seed,
-                   .size = sizeof(h3cfg.ed25519_seed));
+                   .size = EMBED_SIZEOF(h3cfg.ed25519_seed));
         h3cfg.rng = protocore_h3_server_rng;
         // No app pointer: the trampoline dispatches through the global route table. The QUIC server
         // records whether it came up and protocore_quic_server_poll() reads its own answer.
@@ -320,7 +320,8 @@ embed_bool protocore_h3_cert(const embed_u8 *cert_der, embed_word cert_len, cons
     }
     s_inst.h3_cert = cert_der;
     s_inst.h3_cert_len = cert_len;
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = s_inst.h3_seed, .at = ed25519_seed, .size = sizeof(s_inst.h3_seed));
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = s_inst.h3_seed, .at = ed25519_seed,
+               .size = EMBED_SIZEOF(s_inst.h3_seed));
     s_inst.h3_port = port;
     s_inst.h3_enabled = EMBED_TRUE;
     return EMBED_TRUE;
@@ -417,7 +418,7 @@ void fill_route_base(HttpRoute *r, const char *path)
     // If, and not where. The sieve sweeps the whole field for a fixed cost. It does not stop at the first `/`, because
     // a route path has many of them.
     r->is_param = EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN,
-                             .other = "/:", .other_cap = sizeof("/:"), .ci = EMBED_FALSE);
+                             .other = "/:", .other_cap = EMBED_SIZEOF("/:"), .ci = EMBED_FALSE);
     r->is_regex = EMBED_FALSE;
     r->iface_filter = PROTOCORE_IF_ANY;
 #if PROTOCORE_ENABLE_AUTH
@@ -568,7 +569,7 @@ embed_bool set_cache_control_swr(embed_u32 max_age_s, embed_u32 swr_s)
     HttpDeliveryV.cache_control_args.max_age_s = max_age_s;
     HttpDeliveryV.cache_control_args.swr_s = swr_s;
     HttpDeliveryV.cache_control_args.out = directive;
-    HttpDeliveryV.cache_control_args.cap = sizeof(directive);
+    HttpDeliveryV.cache_control_args.cap = EMBED_SIZEOF(directive);
     HttpDelivery.cache_control(http_delivery_work);
     if (HttpDeliveryV.n == 0)
     {

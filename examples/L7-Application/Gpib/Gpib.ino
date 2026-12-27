@@ -99,37 +99,37 @@ static void run_session(const char *host)
     // Configure the adapter as the controller-in-charge, targeting the instrument.
     TcpClientV.cid = cid;
     TcpClientV.io.data = c_cmd;
-    TcpClientV.io.len = protocore_gpib_command(c_cmd, sizeof(c_cmd), "mode 1");
+    TcpClientV.io.len = protocore_gpib_command(c_cmd, EMBED_SIZEOF(c_cmd), "mode 1");
     TcpClient.send(protocore_tcp_client_span());
     TcpClientV.cid = cid;
     TcpClientV.io.data = c_cmd;
-    TcpClientV.io.len = protocore_gpib_addr(c_cmd, sizeof(c_cmd), INSTRUMENT_ADDR, -1);
+    TcpClientV.io.len = protocore_gpib_addr(c_cmd, EMBED_SIZEOF(c_cmd), INSTRUMENT_ADDR, -1);
     TcpClient.send(protocore_tcp_client_span());
     TcpClientV.cid = cid;
     TcpClientV.io.data = c_cmd;
-    TcpClientV.io.len = protocore_gpib_eos(c_cmd, sizeof(c_cmd), GPIB_EOS_LF);
+    TcpClientV.io.len = protocore_gpib_eos(c_cmd, EMBED_SIZEOF(c_cmd), GPIB_EOS_LF);
     TcpClient.send(protocore_tcp_client_span());
     TcpClientV.cid = cid;
     TcpClientV.io.data = c_cmd;
-    TcpClientV.io.len = protocore_gpib_command(c_cmd, sizeof(c_cmd), "eoi 1");
+    TcpClientV.io.len = protocore_gpib_command(c_cmd, EMBED_SIZEOF(c_cmd), "eoi 1");
     TcpClient.send(protocore_tcp_client_span());
     TcpClientV.cid = cid;
     TcpClientV.io.data = c_cmd;
-    TcpClientV.io.len = protocore_gpib_command(c_cmd, sizeof(c_cmd), "auto 0");
+    TcpClientV.io.len = protocore_gpib_command(c_cmd, EMBED_SIZEOF(c_cmd), "auto 0");
     TcpClient.send(protocore_tcp_client_span());
 
     // Send "*IDN?" as (escaped) data, then request a read until EOI.
     TcpClientV.cid = cid;
     TcpClientV.io.data = c_data;
-    TcpClientV.io.len = protocore_gpib_build_data(c_data, sizeof(c_data), (const embed_u8 *)"*IDN?", 5);
+    TcpClientV.io.len = protocore_gpib_build_data(c_data, EMBED_SIZEOF(c_data), (const embed_u8 *)"*IDN?", 5);
     TcpClient.send(protocore_tcp_client_span());
     TcpClientV.cid = cid;
     TcpClientV.io.data = c_cmd;
-    TcpClientV.io.len = protocore_gpib_read(c_cmd, sizeof(c_cmd), UNTIL_EOI, 0);
+    TcpClientV.io.len = protocore_gpib_read(c_cmd, EMBED_SIZEOF(c_cmd), UNTIL_EOI, 0);
     TcpClient.send(protocore_tcp_client_span());
 
     char resp[160];
-    embed_word r = read_line(cid, resp, sizeof(resp));
+    embed_word r = read_line(cid, resp, EMBED_SIZEOF(resp));
     if (r)
     {
         Serial.printf("[gpib] *IDN? -> %s\n", resp);
@@ -142,9 +142,9 @@ static void run_session(const char *host)
     // Query the adapter's own version.
     TcpClientV.cid = cid;
     TcpClientV.io.data = c_cmd;
-    TcpClientV.io.len = protocore_gpib_command(c_cmd, sizeof(c_cmd), "ver");
+    TcpClientV.io.len = protocore_gpib_command(c_cmd, EMBED_SIZEOF(c_cmd), "ver");
     TcpClient.send(protocore_tcp_client_span());
-    r = read_line(cid, resp, sizeof(resp));
+    r = read_line(cid, resp, EMBED_SIZEOF(resp));
     const char *ver = nullptr;
     embed_word vlen = 0;
     if (protocore_gpib_parse_version(resp, r, &ver, &vlen))

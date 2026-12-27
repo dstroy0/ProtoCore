@@ -135,7 +135,7 @@ void test_x691_a_range_of_one_occupies_no_bits(void)
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_uper_cint_bits(5, 5));
 
-    protocore_uper_writer_init(&w, buf, sizeof(buf));
+    protocore_uper_writer_init(&w, buf, EMBED_SIZEOF(buf));
     protocore_uper_put_cint(&w, 42, 42, 42);
     TEST_ASSERT_EQUAL_UINT(0u, protocore_uper_writer_finish(&w));
     protocore_uper_reader_init(&r, buf, 0);
@@ -208,23 +208,23 @@ void test_bits_are_packed_msb_first(void)
     embed_u8 buf[4];
     UperWriter w;
 
-    protocore_uper_writer_init(&w, buf, sizeof(buf));
+    protocore_uper_writer_init(&w, buf, EMBED_SIZEOF(buf));
     protocore_uper_put_bits(&w, 1u, 1);
     TEST_ASSERT_EQUAL_UINT(1u, protocore_uper_writer_finish(&w));
     TEST_ASSERT_EQUAL_HEX8(0x80, buf[0]);
 
-    protocore_uper_writer_init(&w, buf, sizeof(buf));
+    protocore_uper_writer_init(&w, buf, EMBED_SIZEOF(buf));
     protocore_uper_put_bits(&w, 0x5u, 3);
     TEST_ASSERT_EQUAL_UINT(1u, protocore_uper_writer_finish(&w));
     TEST_ASSERT_EQUAL_HEX8(0xA0, buf[0]);
 
-    protocore_uper_writer_init(&w, buf, sizeof(buf));
+    protocore_uper_writer_init(&w, buf, EMBED_SIZEOF(buf));
     protocore_uper_put_bits(&w, 0xABCu, 12);
     TEST_ASSERT_EQUAL_UINT(2u, protocore_uper_writer_finish(&w));
     TEST_ASSERT_EQUAL_HEX8(0xAB, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0xC0, buf[1]);
 
-    protocore_uper_writer_init(&w, buf, sizeof(buf));
+    protocore_uper_writer_init(&w, buf, EMBED_SIZEOF(buf));
     protocore_uper_put_bool(&w, EMBED_TRUE);
     protocore_uper_put_bool(&w, EMBED_FALSE);
     protocore_uper_put_bool(&w, EMBED_TRUE);
@@ -252,7 +252,7 @@ void test_cint_is_the_offset_from_the_lower_bound(void)
     UperWriter w;
     UperReader r;
 
-    protocore_uper_writer_init(&w, buf, sizeof(buf));
+    protocore_uper_writer_init(&w, buf, EMBED_SIZEOF(buf));
     protocore_uper_put_cint(&w, -900000000, -900000000, 900000001);
     TEST_ASSERT_EQUAL_UINT(4u, protocore_uper_writer_finish(&w));
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[0]);
@@ -260,7 +260,7 @@ void test_cint_is_the_offset_from_the_lower_bound(void)
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[2]);
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[3]);
 
-    protocore_uper_writer_init(&w, buf, sizeof(buf));
+    protocore_uper_writer_init(&w, buf, EMBED_SIZEOF(buf));
     protocore_uper_put_cint(&w, 0, -900000000, 900000001);
     TEST_ASSERT_EQUAL_UINT(4u, protocore_uper_writer_finish(&w));
     TEST_ASSERT_EQUAL_HEX8(0x6B, buf[0]);
@@ -308,8 +308,8 @@ void test_bsm_core_bit_layout(void)
     c.speed = 0;
     c.heading = 0;
 
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), protocore_j2735_bsm_core_encode(&c, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), protocore_j2735_bsm_core_encode(&c, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
 }
 
 // Round-trip identity at both ends of every published range and at an interior point.
@@ -320,17 +320,17 @@ void test_bsm_core_round_trip_at_the_range_bounds(void)
     J2735BsmCore got;
     embed_u8 out[21];
 
-    TEST_ASSERT_EQUAL_UINT(sizeof(out), protocore_j2735_bsm_core_encode(&lo, out, sizeof(out)));
-    TEST_ASSERT_TRUE(protocore_j2735_bsm_core_decode(out, sizeof(out), &got));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(out), protocore_j2735_bsm_core_encode(&lo, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_TRUE(protocore_j2735_bsm_core_decode(out, EMBED_SIZEOF(out), &got));
     assert_bsm_equal(&lo, &got);
 
-    TEST_ASSERT_EQUAL_UINT(sizeof(out), protocore_j2735_bsm_core_encode(&hi, out, sizeof(out)));
-    TEST_ASSERT_TRUE(protocore_j2735_bsm_core_decode(out, sizeof(out), &got));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(out), protocore_j2735_bsm_core_encode(&hi, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_TRUE(protocore_j2735_bsm_core_decode(out, EMBED_SIZEOF(out), &got));
     assert_bsm_equal(&hi, &got);
 
     J2735BsmCore mid = {42, 0x1234ABCDu, 30000, 377749000, -1224194000, 100, 1250, 14400};
-    TEST_ASSERT_EQUAL_UINT(sizeof(out), protocore_j2735_bsm_core_encode(&mid, out, sizeof(out)));
-    TEST_ASSERT_TRUE(protocore_j2735_bsm_core_decode(out, sizeof(out), &got));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(out), protocore_j2735_bsm_core_encode(&mid, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_TRUE(protocore_j2735_bsm_core_decode(out, EMBED_SIZEOF(out), &got));
     assert_bsm_equal(&mid, &got);
 }
 
@@ -343,13 +343,13 @@ void test_bsm_core_bounds(void)
     embed_u8 out[21];
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_bsm_core_encode(&c, out, 20));
-    TEST_ASSERT_EQUAL_UINT(21u, protocore_j2735_bsm_core_encode(&c, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(21u, protocore_j2735_bsm_core_encode(&c, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_FALSE(protocore_j2735_bsm_core_decode(out, 20, &got));
 
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_bsm_core_encode(EMBED_NULL, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_bsm_core_encode(&c, EMBED_NULL, sizeof(out)));
-    TEST_ASSERT_FALSE(protocore_j2735_bsm_core_decode(EMBED_NULL, sizeof(out), &got));
-    TEST_ASSERT_FALSE(protocore_j2735_bsm_core_decode(out, sizeof(out), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_bsm_core_encode(EMBED_NULL, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_bsm_core_encode(&c, EMBED_NULL, EMBED_SIZEOF(out)));
+    TEST_ASSERT_FALSE(protocore_j2735_bsm_core_decode(EMBED_NULL, EMBED_SIZEOF(out), &got));
+    TEST_ASSERT_FALSE(protocore_j2735_bsm_core_decode(out, EMBED_SIZEOF(out), EMBED_NULL));
 }
 
 // The writer refuses a bit past the end of the caller's buffer, and the refusal stays. Thus a truncated encode cannot
@@ -359,7 +359,7 @@ void test_writer_overflow_latches(void)
     embed_u8 buf[1];
     UperWriter w;
 
-    protocore_uper_writer_init(&w, buf, sizeof(buf));
+    protocore_uper_writer_init(&w, buf, EMBED_SIZEOF(buf));
     protocore_uper_put_bits(&w, 0xFFu, 8);
     TEST_ASSERT_TRUE(w.ok);
     protocore_uper_put_bits(&w, 1u, 1);
@@ -403,9 +403,9 @@ void test_spat_round_trip(void)
     embed_u8 out[32];
     embed_word count = 0;
 
-    TEST_ASSERT_EQUAL_UINT(7u, protocore_j2735_spat_encode(in, 1, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(7u, protocore_j2735_spat_encode(in, 1, out, EMBED_SIZEOF(out)));
 
-    embed_word n = protocore_j2735_spat_encode(in, 3, out, sizeof(out));
+    embed_word n = protocore_j2735_spat_encode(in, 3, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT((5u + 3u * 44u + 7u) / 8u, n);
     TEST_ASSERT_TRUE(protocore_j2735_spat_decode(out, n, got, 3, &count));
     TEST_ASSERT_EQUAL_UINT(3u, count);
@@ -414,7 +414,7 @@ void test_spat_round_trip(void)
         assert_state_equal(&in[i], &got[i]);
     }
 
-    TEST_ASSERT_EQUAL_UINT(1u, protocore_j2735_spat_encode(in, 0, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(1u, protocore_j2735_spat_encode(in, 0, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_TRUE(protocore_j2735_spat_decode(out, 1, got, 3, &count));
     TEST_ASSERT_EQUAL_UINT(0u, count);
 }
@@ -428,12 +428,12 @@ void test_spat_count_bounds(void)
     embed_u8 out[32];
     embed_word count = 0;
 
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_spat_encode(in, 32, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_spat_encode(EMBED_NULL, 1, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_spat_encode(in, 1, EMBED_NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_spat_encode(in, 32, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_spat_encode(EMBED_NULL, 1, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_spat_encode(in, 1, EMBED_NULL, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_spat_encode(in, 3, out, 17));
 
-    embed_word n = protocore_j2735_spat_encode(in, 3, out, sizeof(out));
+    embed_word n = protocore_j2735_spat_encode(in, 3, out, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(protocore_j2735_spat_decode(out, n, got, 2, &count));
     TEST_ASSERT_FALSE(protocore_j2735_spat_decode(out, 4, got, 3, &count));
 }
@@ -453,9 +453,9 @@ void test_map_round_trip(void)
     embed_u8 out[32];
     embed_word count = 0;
 
-    TEST_ASSERT_EQUAL_UINT(11u, protocore_j2735_map_encode(&isect, lanes, 1, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(11u, protocore_j2735_map_encode(&isect, lanes, 1, out, EMBED_SIZEOF(out)));
 
-    embed_word n = protocore_j2735_map_encode(&isect, lanes, 2, out, sizeof(out));
+    embed_word n = protocore_j2735_map_encode(&isect, lanes, 2, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT((48u + 5u + 2u * 33u + 7u) / 8u, n);
     TEST_ASSERT_TRUE(protocore_j2735_map_decode(out, n, &got_isect, got_lanes, 2, &count));
     TEST_ASSERT_EQUAL_UINT(2u, count);
@@ -467,7 +467,7 @@ void test_map_round_trip(void)
         assert_lane_equal(&lanes[i], &got_lanes[i]);
     }
 
-    TEST_ASSERT_EQUAL_UINT(7u, protocore_j2735_map_encode(&isect, lanes, 0, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(7u, protocore_j2735_map_encode(&isect, lanes, 0, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_TRUE(protocore_j2735_map_decode(out, 7, &got_isect, got_lanes, 2, &count));
     TEST_ASSERT_EQUAL_UINT(0u, count);
     TEST_ASSERT_EQUAL_HEX16(0xBEEF, got_isect.intersection_id);
@@ -484,12 +484,12 @@ void test_map_bounds(void)
     embed_u8 out[32];
     embed_word count = 0;
 
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_map_encode(&isect, lanes, 32, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_map_encode(EMBED_NULL, lanes, 1, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_map_encode(&isect, EMBED_NULL, 1, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_map_encode(&isect, lanes, 32, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_map_encode(EMBED_NULL, lanes, 1, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_map_encode(&isect, EMBED_NULL, 1, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_map_encode(&isect, lanes, 1, out, 10));
 
-    embed_word n = protocore_j2735_map_encode(&isect, lanes, 1, out, sizeof(out));
+    embed_word n = protocore_j2735_map_encode(&isect, lanes, 1, out, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(protocore_j2735_map_decode(out, n, &got_isect, got_lanes, 0, &count));
     TEST_ASSERT_FALSE(protocore_j2735_map_decode(out, 8, &got_isect, got_lanes, 1, &count));
     TEST_ASSERT_FALSE(protocore_j2735_map_decode(EMBED_NULL, n, &got_isect, got_lanes, 1, &count));
@@ -532,7 +532,7 @@ void test_every_movement_phase_index_survives_the_round_trip(void)
     for (embed_u8 idx = 0; idx <= 9; idx++)
     {
         J2735MovementState in[1] = {{1, idx, 0, 0}};
-        embed_word n = protocore_j2735_spat_encode(in, 1, out, sizeof(out));
+        embed_word n = protocore_j2735_spat_encode(in, 1, out, EMBED_SIZEOF(out));
         TEST_ASSERT_EQUAL_UINT(7u, n);
         TEST_ASSERT_TRUE(protocore_j2735_spat_decode(out, n, got, 1, &count));
         TEST_ASSERT_EQUAL_UINT(1u, count);

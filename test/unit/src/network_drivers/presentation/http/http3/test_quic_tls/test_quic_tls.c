@@ -34,7 +34,7 @@ static embed_u8 quic_tp_work[16]; // the borrow an entry takes; QuicTp never rea
 static embed_u8 tw[4096]; // the borrow every namespace call in this suite runs out of
 
 // The octets that ML-KEM draws in this suite. Each call gives the same ones, thus a run repeats.
-static embed_bool fixed_octets(embed_u8 *out, size_t len)
+static embed_bool fixed_octets(embed_u8 *out, embed_size len)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0x3Cu, .bytes = len);
     return EMBED_TRUE;
@@ -115,8 +115,8 @@ static void pqc_client_keys(void)
 {
     embed_u8 d[32];
     embed_u8 z[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0x11u, .bytes = sizeof(d));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = z, .val = 0x22u, .bytes = sizeof(z));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0x11u, .bytes = EMBED_SIZEOF(d));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = z, .val = 0x22u, .bytes = EMBED_SIZEOF(z));
     TEST_ASSERT_TRUE(ml_kem.generate(g_mlkem_work, fixed_octets, g_mlkem_ek, g_mlkem_dk));
 }
 #endif
@@ -132,11 +132,11 @@ static embed_word build_client_hello(embed_u8 *out, const ChOpts *o)
     params.initial_max_data = 1048576;
     params.initial_max_streams_bidi = 8;
     params.has_initial_scid = !o->no_scid;
-    params.initial_scid_len = o->short_scid ? (embed_u8)(sizeof(SCID) - 1u) : (embed_u8)sizeof(SCID);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = params.initial_scid, .src = SCID, .bytes = sizeof(SCID));
+    params.initial_scid_len = o->short_scid ? (embed_u8)(EMBED_SIZEOF(SCID) - 1u) : (embed_u8)EMBED_SIZEOF(SCID);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = params.initial_scid, .src = SCID, .bytes = EMBED_SIZEOF(SCID));
     params.initial_scid[0] ^= o->other_scid ? 1u : 0u;
     params.has_retry_scid = o->server_param;
-    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &params, tp, sizeof(tp));
+    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &params, tp, EMBED_SIZEOF(tp));
     embed_word tp_len = quic_tp_n;
 
     W w = {out, 0};
@@ -214,7 +214,7 @@ static embed_word build_client_hello(embed_u8 *out, const ChOpts *o)
         if (o->x25519_other)
         {
             embed_u8 other_priv[32];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = other_priv, .val = 0x44u, .bytes = sizeof(other_priv));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = other_priv, .val = 0x44u, .bytes = EMBED_SIZEOF(other_priv));
             x25519.public_key(tw, other_priv, other_pub);
             x25519_pub = other_pub;
         }
@@ -251,27 +251,28 @@ static embed_word build_client_hello(embed_u8 *out, const ChOpts *o)
 // A server configured with fixed ephemeral inputs. Thus a run is reproducible.
 static void server_start(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cfg), .val = (embed_u8)(0), .bytes = (sizeof(g_cfg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cfg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_cfg)));
     g_cfg.cert_der = CERT_DER;
 #if PROTOCORE_ENABLE_PQC_KEX
     g_cfg.draw = fixed_octets;
 #endif
-    g_cfg.cert_len = sizeof(CERT_DER);
+    g_cfg.cert_len = EMBED_SIZEOF(CERT_DER);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.ed25519_seed), .val = (embed_u8)(0x42),
-               .bytes = (sizeof(g_cfg.ed25519_seed)));
+               .bytes = (EMBED_SIZEOF(g_cfg.ed25519_seed)));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.ephemeral_priv), .val = (embed_u8)(0x77),
-               .bytes = (sizeof(g_cfg.ephemeral_priv)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.random), .val = (embed_u8)(0x5A), .bytes = (sizeof(g_cfg.random)));
+               .bytes = (EMBED_SIZEOF(g_cfg.ephemeral_priv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.random), .val = (embed_u8)(0x5A),
+               .bytes = (EMBED_SIZEOF(g_cfg.random)));
     QuicTp.defaults(quic_tp_work, &g_cfg.params);
     g_cfg.params.initial_max_data = 65536;
     g_cfg.peer_scid = SCID;
-    g_cfg.peer_scid_len = sizeof(SCID);
+    g_cfg.peer_scid_len = EMBED_SIZEOF(SCID);
     QuicTlsServerV.server_init_args.qt = &g_qt;
     QuicTlsServerV.server_init_args.cfg = &g_cfg;
     QuicTlsServer.server_init(quic_tls_work);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_client_priv), .val = (embed_u8)(0x33),
-               .bytes = (sizeof(g_client_priv)));
+               .bytes = (EMBED_SIZEOF(g_client_priv)));
     x25519.public_key(tw, g_client_priv, g_client_pub);
 }
 
@@ -444,7 +445,7 @@ void test_handshake_interop_round_trip(void)
     (void)x25519.shared(tw, g_client_priv, sh + SH_SHARE_OFFSET, ecdhe);
 
     // Transcript-Hash(ClientHello .. ServerHello)
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ks_store), .val = (embed_u8)(0), .bytes = (sizeof(ks_store)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ks_store), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(ks_store)));
     tr = hash_work;
     sha256.begin(tr);
     sha256.take(tr, g_ch, g_ch_len);
@@ -457,7 +458,7 @@ void test_handshake_interop_round_trip(void)
     Tls13Ks.early(EMBED_NULL);
     TEST_ASSERT_TRUE(Tls13KsV.ok);
     Tls13KsV.step.ecdhe = ecdhe;
-    Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
+    Tls13KsV.step.ecdhe_len = EMBED_SIZEOF(ecdhe);
     Tls13KsV.step.ch_sh_hash = hash;
     Tls13Ks.handshake(EMBED_NULL);
 
@@ -535,7 +536,7 @@ void test_handshake_interop_round_trip(void)
     QuicTlsServerV.recv_crypto_args.qt = &g_qt;
     QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_HANDSHAKE;
     QuicTlsServerV.recv_crypto_args.data = cfin;
-    QuicTlsServerV.recv_crypto_args.len = sizeof(cfin);
+    QuicTlsServerV.recv_crypto_args.len = EMBED_SIZEOF(cfin);
     QuicTlsServer.recv_crypto(quic_tls_work);
     TEST_ASSERT_EQUAL_UINT(36u, QuicTlsServerV.n);
     TEST_ASSERT_EQUAL_INT(QTLS_DONE, g_qt.state);
@@ -553,7 +554,7 @@ void test_handshake_interop_round_trip(void)
     QuicTlsServerV.recv_crypto_args.qt = &g_qt;
     QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_HANDSHAKE;
     QuicTlsServerV.recv_crypto_args.data = cfin;
-    QuicTlsServerV.recv_crypto_args.len = sizeof(cfin);
+    QuicTlsServerV.recv_crypto_args.len = EMBED_SIZEOF(cfin);
     QuicTlsServer.recv_crypto(quic_tls_work);
     (void)QuicTlsServerV.n;
     TEST_ASSERT_EQUAL_INT(QTLS_FAILED, g_qt.state);
@@ -694,7 +695,7 @@ void test_malformed_client_hello(void)
     QuicTlsServerV.recv_crypto_args.qt = &g_qt;
     QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_INITIAL;
     QuicTlsServerV.recv_crypto_args.data = TRUNCATED;
-    QuicTlsServerV.recv_crypto_args.len = sizeof(TRUNCATED);
+    QuicTlsServerV.recv_crypto_args.len = EMBED_SIZEOF(TRUNCATED);
     QuicTlsServer.recv_crypto(quic_tls_work);
     TEST_ASSERT_EQUAL_UINT(8u, QuicTlsServerV.n);
     TEST_ASSERT_EQUAL_INT(QTLS_FAILED, g_qt.state);
@@ -749,14 +750,14 @@ static void hybrid_keys_agree(const Tls13ServerHello *sh, const embed_u8 *hash)
     TEST_ASSERT_TRUE(x25519.shared(tw, g_client_priv, sh->share + IDEMIP_ML_KEM_CIPHER_LEN, ecdhe + 32));
 
     Tls13KeySchedule ks;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = ks_store, .val = 0u, .bytes = sizeof(ks_store));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ks_store, .val = 0u, .bytes = EMBED_SIZEOF(ks_store));
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &ks;
     Tls13KsV.bind.s = ks_store;
     Tls13Ks.early(EMBED_NULL);
     TEST_ASSERT_TRUE(Tls13KsV.ok);
     Tls13KsV.step.ecdhe = ecdhe;
-    Tls13KsV.step.ecdhe_len = sizeof(ecdhe);
+    Tls13KsV.step.ecdhe_len = EMBED_SIZEOF(ecdhe);
     Tls13KsV.step.ch_sh_hash = hash;
     Tls13Ks.handshake(EMBED_NULL);
 
@@ -849,7 +850,7 @@ void test_pqc_a_hello_retry_request_asks_for_the_hybrid_share(void)
     embed_word hrr_len = 0u;
     const embed_u8 *hrr_at = server_flight(QUIC_ENC_INITIAL, &hrr_len);
     static embed_u8 hrr[512];
-    TEST_ASSERT_TRUE(hrr_len > 0u && hrr_len <= sizeof(hrr));
+    TEST_ASSERT_TRUE(hrr_len > 0u && hrr_len <= EMBED_SIZEOF(hrr));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hrr, .src = hrr_at, .bytes = hrr_len);
     Tls13ServerHello parsed;
     parse_server_hello(hrr, hrr_len, &parsed);
@@ -883,7 +884,7 @@ void test_pqc_a_hello_retry_request_asks_for_the_hybrid_share(void)
                .size = (embed_word)IDEMIP_SHA256_LEN);
     embed_u8 hash[32];
     sha256.begin(hash_work);
-    sha256.take(hash_work, mh, sizeof(mh));
+    sha256.take(hash_work, mh, EMBED_SIZEOF(mh));
     sha256.take(hash_work, hrr, hrr_len);
     sha256.take(hash_work, g_ch, g_ch_len);
     sha256.take(hash_work, sh, sh_len);
@@ -927,7 +928,7 @@ void test_transport_parameters_that_do_not_decode_are_refused(void)
     {
         at--; // the extension is the last one
         TEST_ASSERT_TRUE(at > 0u);
-    } while (EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_ch + at, .other = HEAD, .bytes = sizeof(HEAD)) != 0);
+    } while (EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_ch + at, .other = HEAD, .bytes = EMBED_SIZEOF(HEAD)) != 0);
     g_ch[at + 5] = 0x3Fu; // the length of the first parameter is past the end
     for (embed_word i = at + 6u; i < g_ch_len; i++)
     {
@@ -945,7 +946,7 @@ void test_transport_parameters_that_do_not_decode_are_refused(void)
 static void zero_the_x25519_key(void)
 {
     embed_word found = 0u;
-    for (embed_word at = 0u; at + sizeof(g_client_pub) <= g_ch_len; at++)
+    for (embed_word at = 0u; at + EMBED_SIZEOF(g_client_pub) <= g_ch_len; at++)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_ch + at, .other = g_client_pub, .bytes = 32u) == 0)
         {
@@ -1013,9 +1014,10 @@ void test_a_certificate_that_does_not_fit_ends_the_handshake(void)
 {
     static embed_u8 cert[PROTOCORE_H3_CRYPTO_BUF + 1];
     (void)feed_client_hello(&CH_FULL);
-    const embed_word others = g_qt.flight_hs_len - sizeof(CERT_DER); // each octet of the flight that is no certificate
+    const embed_word others =
+        g_qt.flight_hs_len - EMBED_SIZEOF(CERT_DER); // each octet of the flight that is no certificate
     const embed_word room = PROTOCORE_H3_CRYPTO_BUF - others;
-    const embed_word size[5] = {room, room + 1u, room + 36u, room + 36u + 68u, sizeof(cert)};
+    const embed_word size[5] = {room, room + 1u, room + 36u, room + 36u + 68u, EMBED_SIZEOF(cert)};
     for (embed_word i = 0u; i < 5u; i++)
     {
         server_start();

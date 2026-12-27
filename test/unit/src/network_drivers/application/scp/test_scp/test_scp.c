@@ -63,24 +63,24 @@ void test_mode_is_the_posix_permission_word_in_octal(void)
     embed_u64 size = 0;
     char name[64];
 
-    TEST_ASSERT_TRUE(parse_cline("C0644 0 f\n", &mode, &size, name, sizeof(name)));
+    TEST_ASSERT_TRUE(parse_cline("C0644 0 f\n", &mode, &size, name, EMBED_SIZEOF(name)));
     TEST_ASSERT_EQUAL_UINT32(420u, mode);
 
-    TEST_ASSERT_TRUE(parse_cline("C0755 0 f\n", &mode, &size, name, sizeof(name)));
+    TEST_ASSERT_TRUE(parse_cline("C0755 0 f\n", &mode, &size, name, EMBED_SIZEOF(name)));
     TEST_ASSERT_EQUAL_UINT32(493u, mode);
 
-    TEST_ASSERT_TRUE(parse_cline("C0000 0 f\n", &mode, &size, name, sizeof(name)));
+    TEST_ASSERT_TRUE(parse_cline("C0000 0 f\n", &mode, &size, name, EMBED_SIZEOF(name)));
     TEST_ASSERT_EQUAL_UINT32(0u, mode);
 
-    TEST_ASSERT_TRUE(parse_cline("C0777 0 f\n", &mode, &size, name, sizeof(name)));
+    TEST_ASSERT_TRUE(parse_cline("C0777 0 f\n", &mode, &size, name, EMBED_SIZEOF(name)));
     TEST_ASSERT_EQUAL_UINT32(511u, mode); // 0777 = 7*64 + 7*8 + 7
 
     char out[64];
-    embed_word scp_n = Scp.build_cline(scp_work, 420u, 0, "f", out, sizeof(out));
+    embed_word scp_n = Scp.build_cline(scp_work, 420u, 0, "f", out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C0644 0 f\n"), .cap = MMGR_CARCER_MAX),
                              scp_n);
     TEST_ASSERT_EQUAL_STRING("C0644 0 f\n", out);
-    scp_n = Scp.build_cline(scp_work, 493u, 0, "f", out, sizeof(out));
+    scp_n = Scp.build_cline(scp_work, 493u, 0, "f", out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C0755 0 f\n"), .cap = MMGR_CARCER_MAX),
                              scp_n);
     TEST_ASSERT_EQUAL_STRING("C0755 0 f\n", out);
@@ -93,10 +93,10 @@ void test_mode_rejects_non_octal_digits(void)
     embed_u32 mode = 0;
     embed_u64 size = 0;
     char name[64];
-    TEST_ASSERT_FALSE(parse_cline("C0648 10 n\n", &mode, &size, name, sizeof(name)));
-    TEST_ASSERT_FALSE(parse_cline("C0649 10 n\n", &mode, &size, name, sizeof(name)));
-    TEST_ASSERT_FALSE(parse_cline("Cxyz 10 n\n", &mode, &size, name, sizeof(name)));
-    TEST_ASSERT_FALSE(parse_cline("C 10 n\n", &mode, &size, name, sizeof(name))); // no digits at all
+    TEST_ASSERT_FALSE(parse_cline("C0648 10 n\n", &mode, &size, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_FALSE(parse_cline("C0649 10 n\n", &mode, &size, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_FALSE(parse_cline("Cxyz 10 n\n", &mode, &size, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_FALSE(parse_cline("C 10 n\n", &mode, &size, name, EMBED_SIZEOF(name))); // no digits at all
 }
 
 // Build then parse must return the same three fields. The size field is decimal. Thus a value with
@@ -116,10 +116,11 @@ void test_control_line_round_trip(void)
         {0666, 4294967296ULL, "big", "C0666 4294967296 big\n"}, // past 32 bits
         {0644, 18446744073709551615ULL, "max", "C0644 18446744073709551615 max\n"},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         char out[64];
-        embed_word scp_n = Scp.build_cline(scp_work, CASES[i].mode, CASES[i].size, CASES[i].name, out, sizeof(out));
+        embed_word scp_n =
+            Scp.build_cline(scp_work, CASES[i].mode, CASES[i].size, CASES[i].name, out, EMBED_SIZEOF(out));
         embed_word n = scp_n;
         TEST_ASSERT_EQUAL_size_t(
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].line), .cap = MMGR_CARCER_MAX), n);
@@ -128,7 +129,7 @@ void test_control_line_round_trip(void)
         embed_u32 mode = 0;
         embed_u64 size = 0;
         char name[32];
-        embed_bool scp_ok = Scp.parse_cline(scp_work, out, n, &mode, &size, name, sizeof(name));
+        embed_bool scp_ok = Scp.parse_cline(scp_work, out, n, &mode, &size, name, EMBED_SIZEOF(name));
         TEST_ASSERT_TRUE(scp_ok);
         TEST_ASSERT_EQUAL_UINT32(CASES[i].mode, mode);
         TEST_ASSERT_EQUAL_UINT64(CASES[i].size, size);
@@ -141,12 +142,12 @@ void test_control_line_round_trip(void)
 void test_build_masks_the_file_type_bits(void)
 {
     char out[64];
-    embed_word scp_n = Scp.build_cline(scp_work, 0100644u, 1, "f", out, sizeof(out));
+    embed_word scp_n = Scp.build_cline(scp_work, 0100644u, 1, "f", out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C0644 1 f\n"), .cap = MMGR_CARCER_MAX),
                              scp_n);
     TEST_ASSERT_EQUAL_STRING("C0644 1 f\n", out);
     // The setuid bit is inside the twelve. Thus it survives as a fifth-column-free 4-digit mode.
-    scp_n = Scp.build_cline(scp_work, 04755u, 1, "f", out, sizeof(out));
+    scp_n = Scp.build_cline(scp_work, 04755u, 1, "f", out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C4755 1 f\n"), .cap = MMGR_CARCER_MAX),
                              scp_n);
     TEST_ASSERT_EQUAL_STRING("C4755 1 f\n", out);
@@ -160,10 +161,10 @@ void test_only_c_records_are_file_records(void)
     embed_u32 mode = 0;
     embed_u64 size = 0;
     char name[64];
-    TEST_ASSERT_FALSE(parse_cline("D0755 0 dir\n", &mode, &size, name, sizeof(name)));
-    TEST_ASSERT_FALSE(parse_cline("E\n", &mode, &size, name, sizeof(name)));
-    TEST_ASSERT_FALSE(parse_cline("T1234567890 0 1234567890 0\n", &mode, &size, name, sizeof(name)));
-    TEST_ASSERT_FALSE(parse_cline("c0644 1 f\n", &mode, &size, name, sizeof(name))); // case matters
+    TEST_ASSERT_FALSE(parse_cline("D0755 0 dir\n", &mode, &size, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_FALSE(parse_cline("E\n", &mode, &size, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_FALSE(parse_cline("T1234567890 0 1234567890 0\n", &mode, &size, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_FALSE(parse_cline("c0644 1 f\n", &mode, &size, name, EMBED_SIZEOF(name))); // case matters
 }
 
 // A record that ends inside a field is refused and not completed with whatever follows in
@@ -173,16 +174,16 @@ void test_truncated_records_are_refused(void)
     embed_u32 mode = 0;
     embed_u64 size = 0;
     char name[64];
-    TEST_ASSERT_FALSE(parse_cline("C0644", &mode, &size, name, sizeof(name)));      // ends in the mode
-    TEST_ASSERT_FALSE(parse_cline("C0644 ", &mode, &size, name, sizeof(name)));     // no size
-    TEST_ASSERT_FALSE(parse_cline("C0644 123", &mode, &size, name, sizeof(name)));  // ends in the size
-    TEST_ASSERT_FALSE(parse_cline("C0644 123 ", &mode, &size, name, sizeof(name))); // no name
-    TEST_ASSERT_FALSE(parse_cline("C0644 10 \n", &mode, &size, name, sizeof(name)));
-    TEST_ASSERT_FALSE(parse_cline("C0644 12x name\n", &mode, &size, name, sizeof(name))); // junk in the size
-    TEST_ASSERT_FALSE(parse_cline("C0644  10 n\n", &mode, &size, name, sizeof(name)));    // two separators
-    embed_bool scp_ok = Scp.parse_cline(scp_work, EMBED_NULL, 12, &mode, &size, name, sizeof(name));
+    TEST_ASSERT_FALSE(parse_cline("C0644", &mode, &size, name, EMBED_SIZEOF(name)));      // ends in the mode
+    TEST_ASSERT_FALSE(parse_cline("C0644 ", &mode, &size, name, EMBED_SIZEOF(name)));     // no size
+    TEST_ASSERT_FALSE(parse_cline("C0644 123", &mode, &size, name, EMBED_SIZEOF(name)));  // ends in the size
+    TEST_ASSERT_FALSE(parse_cline("C0644 123 ", &mode, &size, name, EMBED_SIZEOF(name))); // no name
+    TEST_ASSERT_FALSE(parse_cline("C0644 10 \n", &mode, &size, name, EMBED_SIZEOF(name)));
+    TEST_ASSERT_FALSE(parse_cline("C0644 12x name\n", &mode, &size, name, EMBED_SIZEOF(name))); // junk in the size
+    TEST_ASSERT_FALSE(parse_cline("C0644  10 n\n", &mode, &size, name, EMBED_SIZEOF(name)));    // two separators
+    embed_bool scp_ok = Scp.parse_cline(scp_work, EMBED_NULL, 12, &mode, &size, name, EMBED_SIZEOF(name));
     TEST_ASSERT_FALSE(scp_ok);
-    scp_ok = Scp.parse_cline(scp_work, "C0644 1 x", 0, &mode, &size, name, sizeof(name));
+    scp_ok = Scp.parse_cline(scp_work, "C0644 1 x", 0, &mode, &size, name, EMBED_SIZEOF(name));
     TEST_ASSERT_FALSE(scp_ok);
 }
 
@@ -194,16 +195,16 @@ void test_name_ends_at_the_newline_or_the_length(void)
     embed_u64 size = 0;
     char name[64];
 
-    TEST_ASSERT_TRUE(parse_cline("C0644 7 a b c\n", &mode, &size, name, sizeof(name)));
+    TEST_ASSERT_TRUE(parse_cline("C0644 7 a b c\n", &mode, &size, name, EMBED_SIZEOF(name)));
     TEST_ASSERT_EQUAL_STRING("a b c", name); // spaces inside the name are kept
     TEST_ASSERT_EQUAL_UINT64(7, size);
 
-    TEST_ASSERT_TRUE(parse_cline("C0644 7 a b c", &mode, &size, name, sizeof(name)));
+    TEST_ASSERT_TRUE(parse_cline("C0644 7 a b c", &mode, &size, name, EMBED_SIZEOF(name)));
     TEST_ASSERT_EQUAL_STRING("a b c", name);
 
     // An embedded NUL terminates the name the same way a newline does.
     static const char REC[] = "C0644 10 abc\0xyz";
-    embed_bool scp_ok = Scp.parse_cline(scp_work, REC, sizeof(REC) - 1, &mode, &size, name, sizeof(name));
+    embed_bool scp_ok = Scp.parse_cline(scp_work, REC, EMBED_SIZEOF(REC) - 1, &mode, &size, name, EMBED_SIZEOF(name));
     TEST_ASSERT_TRUE(scp_ok);
     TEST_ASSERT_EQUAL_STRING("abc", name);
 }
@@ -215,15 +216,15 @@ void test_name_too_long_is_refused_not_truncated(void)
     embed_u32 mode = 0;
     embed_u64 size = 0;
     char small[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('Z'), .bytes = (sizeof(small)));
-    TEST_ASSERT_FALSE(parse_cline("C0644 10 longname\n", &mode, &size, small, sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('Z'), .bytes = (EMBED_SIZEOF(small)));
+    TEST_ASSERT_FALSE(parse_cline("C0644 10 longname\n", &mode, &size, small, EMBED_SIZEOF(small)));
     TEST_ASSERT_EQUAL_CHAR('Z', small[0]); // nothing was written
 
     // Exactly one short of the buffer fits; the buffer's worth does not (the NUL needs a byte).
     char four[4];
-    TEST_ASSERT_TRUE(parse_cline("C0644 10 abc\n", &mode, &size, four, sizeof(four)));
+    TEST_ASSERT_TRUE(parse_cline("C0644 10 abc\n", &mode, &size, four, EMBED_SIZEOF(four)));
     TEST_ASSERT_EQUAL_STRING("abc", four);
-    TEST_ASSERT_FALSE(parse_cline("C0644 10 abcd\n", &mode, &size, four, sizeof(four)));
+    TEST_ASSERT_FALSE(parse_cline("C0644 10 abcd\n", &mode, &size, four, EMBED_SIZEOF(four)));
 }
 
 // mode_out and size_out are optional. Thus a caller that only wants the filename may pass null for
@@ -231,7 +232,7 @@ void test_name_too_long_is_refused_not_truncated(void)
 void test_mode_and_size_outputs_are_optional(void)
 {
     char name[64];
-    TEST_ASSERT_TRUE(parse_cline("C0644 10 n\n", EMBED_NULL, EMBED_NULL, name, sizeof(name)));
+    TEST_ASSERT_TRUE(parse_cline("C0644 10 n\n", EMBED_NULL, EMBED_NULL, name, EMBED_SIZEOF(name)));
     TEST_ASSERT_EQUAL_STRING("n", name);
 }
 
@@ -240,8 +241,8 @@ void test_mode_and_size_outputs_are_optional(void)
 void test_build_refuses_a_short_buffer(void)
 {
     char tiny[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (tiny), .val = (embed_u8)('Z'), .bytes = (sizeof(tiny)));
-    embed_word scp_n = Scp.build_cline(scp_work, 0644, 1234, "part.nc", tiny, sizeof(tiny));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (tiny), .val = (embed_u8)('Z'), .bytes = (EMBED_SIZEOF(tiny)));
+    embed_word scp_n = Scp.build_cline(scp_work, 0644, 1234, "part.nc", tiny, EMBED_SIZEOF(tiny));
     TEST_ASSERT_EQUAL_size_t(0, scp_n);
 
     // "C0644 1 f\n" is 10 octets. Thus 10 leaves no room for the NUL and 11 does.
@@ -258,23 +259,23 @@ void test_build_refuses_a_short_buffer(void)
 void test_role_flag_selects_sink_or_source(void)
 {
     char path[128];
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp -t /gcode/prog.nc", path, sizeof(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp -t /gcode/prog.nc", path, EMBED_SIZEOF(path)));
     TEST_ASSERT_EQUAL_STRING("/gcode/prog.nc", path);
 
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_SOURCE, parse_cmd("scp -f /a/b.txt", path, sizeof(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_SOURCE, parse_cmd("scp -f /a/b.txt", path, EMBED_SIZEOF(path)));
     TEST_ASSERT_EQUAL_STRING("/a/b.txt", path);
 
     // The other flags scp sends (-v verbose, -r recursive, -p preserve, -d directory) are accepted
     // and do not disturb the role.
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_SOURCE, parse_cmd("scp -v -p -f /a/b.txt", path, sizeof(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_SOURCE, parse_cmd("scp -v -p -f /a/b.txt", path, EMBED_SIZEOF(path)));
     TEST_ASSERT_EQUAL_STRING("/a/b.txt", path);
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp -r -d -t /dir", path, sizeof(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp -r -d -t /dir", path, EMBED_SIZEOF(path)));
     TEST_ASSERT_EQUAL_STRING("/dir", path);
 
     // Flags may be bundled into one token, as scp itself does.
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp -vrt /dir", path, sizeof(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp -vrt /dir", path, EMBED_SIZEOF(path)));
     TEST_ASSERT_EQUAL_STRING("/dir", path);
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_SOURCE, parse_cmd("scp -pf /dir", path, sizeof(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_SOURCE, parse_cmd("scp -pf /dir", path, EMBED_SIZEOF(path)));
     TEST_ASSERT_EQUAL_STRING("/dir", path);
 }
 
@@ -282,12 +283,12 @@ void test_role_flag_selects_sink_or_source(void)
 void test_command_without_a_role_is_invalid(void)
 {
     char path[128];
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("scp /x", path, sizeof(path)));
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("scp -v /x", path, sizeof(path)));
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("", path, sizeof(path)));
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("   ", path, sizeof(path)));
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("-t", path, sizeof(path))); // role but no token
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("-f -v -r", path, sizeof(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("scp /x", path, EMBED_SIZEOF(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("scp -v /x", path, EMBED_SIZEOF(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("", path, EMBED_SIZEOF(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("   ", path, EMBED_SIZEOF(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("-t", path, EMBED_SIZEOF(path))); // role but no token
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("-f -v -r", path, EMBED_SIZEOF(path)));
 }
 
 // Whitespace is a separator, not data: repeated and trailing spaces produce no empty token, and a
@@ -295,11 +296,11 @@ void test_command_without_a_role_is_invalid(void)
 void test_command_tokenizing(void)
 {
     char path[128];
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp   -t    /x   ", path, sizeof(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp   -t    /x   ", path, EMBED_SIZEOF(path)));
     TEST_ASSERT_EQUAL_STRING("/x", path);
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp -t a", path, sizeof(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp -t a", path, EMBED_SIZEOF(path)));
     TEST_ASSERT_EQUAL_STRING("a", path);
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp -t -", path, sizeof(path)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp -t -", path, EMBED_SIZEOF(path)));
     TEST_ASSERT_EQUAL_STRING("-", path); // a lone '-' is too short to be a flag group
 }
 
@@ -307,22 +308,22 @@ void test_command_tokenizing(void)
 void test_path_too_long_is_refused(void)
 {
     char small[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('Z'), .bytes = (sizeof(small)));
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("scp -t /long/path", small, sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('Z'), .bytes = (EMBED_SIZEOF(small)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("scp -t /long/path", small, EMBED_SIZEOF(small)));
     TEST_ASSERT_EQUAL_CHAR('Z', small[0]);
 
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp -t abc", small, sizeof(small)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_SINK, parse_cmd("scp -t abc", small, EMBED_SIZEOF(small)));
     TEST_ASSERT_EQUAL_STRING("abc", small);
-    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("scp -t abcd", small, sizeof(small)));
+    TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, parse_cmd("scp -t abcd", small, EMBED_SIZEOF(small)));
 }
 
 // Null arguments and a zero capacity are refused before anything is parsed.
 void test_command_null_arguments_are_refused(void)
 {
     char path[128];
-    ScpMode scp_value = Scp.parse_cmd(scp_work, EMBED_NULL, 9, path, sizeof(path));
+    ScpMode scp_value = Scp.parse_cmd(scp_work, EMBED_NULL, 9, path, EMBED_SIZEOF(path));
     TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, scp_value);
-    scp_value = Scp.parse_cmd(scp_work, "scp -t /x", 9, EMBED_NULL, sizeof(path));
+    scp_value = Scp.parse_cmd(scp_work, "scp -t /x", 9, EMBED_NULL, EMBED_SIZEOF(path));
     TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, scp_value);
     scp_value = Scp.parse_cmd(scp_work, "scp -t /x", 9, path, 0);
     TEST_ASSERT_EQUAL_INT(SCP_MODE_INVALID, scp_value);

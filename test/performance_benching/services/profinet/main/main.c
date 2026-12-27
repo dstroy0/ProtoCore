@@ -45,7 +45,7 @@ void dbench_run(void)
     ProfinetV.dcp_block_args.value = (const embed_u8 *)"plc";
     ProfinetV.dcp_block_args.value_len = 3;
     ProfinetV.dcp_block_args.out = body + body_len;
-    ProfinetV.dcp_block_args.cap = sizeof(body) - body_len;
+    ProfinetV.dcp_block_args.cap = EMBED_SIZEOF(body) - body_len;
     Profinet.dcp_block(profinet_work);
     body_len += ProfinetV.n;
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_IP;
@@ -53,7 +53,7 @@ void dbench_run(void)
     ProfinetV.dcp_block_args.value = (const embed_u8 *)"ABCD";
     ProfinetV.dcp_block_args.value_len = 4;
     ProfinetV.dcp_block_args.out = body + body_len;
-    ProfinetV.dcp_block_args.cap = sizeof(body) - body_len;
+    ProfinetV.dcp_block_args.cap = EMBED_SIZEOF(body) - body_len;
     Profinet.dcp_block(profinet_work);
     body_len += ProfinetV.n;
 
@@ -76,18 +76,18 @@ void dbench_run(void)
         ProfinetV.dcp_header_args.response_delay = 0;
         ProfinetV.dcp_header_args.data_length = 8;
         ProfinetV.dcp_header_args.out = hdr_out;
-        ProfinetV.dcp_header_args.cap = sizeof(hdr_out);
+        ProfinetV.dcp_header_args.cap = EMBED_SIZEOF(hdr_out);
         DBENCH_OP("Profinet.dcp_header (Identify)", 200000, sink += (Profinet.dcp_header(profinet_work), ProfinetV.n));
         ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
         ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_NAME_OF_STATION;
         ProfinetV.dcp_block_args.value = (const embed_u8 *)"plc";
         ProfinetV.dcp_block_args.value_len = 3;
         ProfinetV.dcp_block_args.out = blk_out;
-        ProfinetV.dcp_block_args.cap = sizeof(blk_out);
+        ProfinetV.dcp_block_args.cap = EMBED_SIZEOF(blk_out);
         DBENCH_OP("Profinet.dcp_block (NameOfStation)", 200000,
                   sink += (Profinet.dcp_block(profinet_work), ProfinetV.n));
         ProfinetV.dcp_parse_header_args.frame = ident_hdr;
-        ProfinetV.dcp_parse_header_args.len = sizeof(ident_hdr);
+        ProfinetV.dcp_parse_header_args.len = EMBED_SIZEOF(ident_hdr);
         ProfinetV.dcp_parse_header_args.out = &h;
         DBENCH_OP("Profinet.dcp_parse_header", 200000,
                   sink += (embed_word)(Profinet.dcp_parse_header(profinet_work), ProfinetV.ok));

@@ -53,39 +53,39 @@ void test_um0701_getfirmwareversion_frames(void)
     Pn532V.build_frame_args.data = GET_FIRMWARE_VERSION;
     Pn532V.build_frame_args.len = 1;
     Pn532V.build_frame_args.out = out;
-    Pn532V.build_frame_args.cap = sizeof(out);
+    Pn532V.build_frame_args.cap = EMBED_SIZEOF(out);
     Pn532.build_frame(pn532_work);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(CMD), Pn532V.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(CMD, out, sizeof(CMD));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(CMD), Pn532V.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(CMD, out, EMBED_SIZEOF(CMD));
 
     // the response frame, framed and checked
     embed_u8 tfi = 0;
     const embed_u8 *pdata = EMBED_NULL;
     embed_u8 pdata_len = 0;
     Pn532V.parse_frame_args.raw = RSP;
-    Pn532V.parse_frame_args.len = sizeof(RSP);
+    Pn532V.parse_frame_args.len = EMBED_SIZEOF(RSP);
     Pn532V.parse_frame_args.tfi = &tfi;
     Pn532V.parse_frame_args.pdata = &pdata;
     Pn532V.parse_frame_args.pdata_len = &pdata_len;
     Pn532.parse_frame(pn532_work);
-    TEST_ASSERT_EQUAL_INT((int)sizeof(RSP), Pn532V.n);
+    TEST_ASSERT_EQUAL_INT((int)EMBED_SIZEOF(RSP), Pn532V.n);
     TEST_ASSERT_EQUAL_HEX8(PN532_TFI_PN532, tfi);
     TEST_ASSERT_EQUAL_UINT8(5, pdata_len);
 
     // section 7.2.2: PD0 is the response code 0x03, then IC 0x32, Ver, Rev, Support.
     static const embed_u8 WANT[5] = {0x03, 0x32, 0x01, 0x05, 0x07};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, pdata, sizeof(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, pdata, EMBED_SIZEOF(WANT));
 
     // A caller that wants only the frame length gives no out places.
     Pn532V.parse_frame_args.tfi = EMBED_NULL;
     Pn532V.parse_frame_args.pdata = EMBED_NULL;
     Pn532V.parse_frame_args.pdata_len = EMBED_NULL;
     Pn532.parse_frame(pn532_work);
-    TEST_ASSERT_EQUAL_INT((int)sizeof(RSP), Pn532V.n);
+    TEST_ASSERT_EQUAL_INT((int)EMBED_SIZEOF(RSP), Pn532V.n);
 
     // The start code is 00 FF. Thus a second octet of 01 is a refusal.
-    embed_u8 bad_start[sizeof(RSP)];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad_start, .src = RSP, .bytes = sizeof(RSP));
+    embed_u8 bad_start[EMBED_SIZEOF(RSP)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad_start, .src = RSP, .bytes = EMBED_SIZEOF(RSP));
     bad_start[1] = 0x01u;
     Pn532V.parse_frame_args.raw = bad_start;
     Pn532.parse_frame(pn532_work);
@@ -96,10 +96,10 @@ void test_um0701_getfirmwareversion_frames(void)
     Pn532V.build_frame_args.data = WANT;
     Pn532V.build_frame_args.len = 5;
     Pn532V.build_frame_args.out = out;
-    Pn532V.build_frame_args.cap = sizeof(out);
+    Pn532V.build_frame_args.cap = EMBED_SIZEOF(out);
     Pn532.build_frame(pn532_work);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(RSP), Pn532V.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP, out, sizeof(RSP));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(RSP), Pn532V.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP, out, EMBED_SIZEOF(RSP));
 }
 
 // Section 6.2.1.1: TFI is D4h host -> PN532 and D5h PN532 -> host.
@@ -115,12 +115,12 @@ void test_ack_frame(void)
     static const embed_u8 ACK[6] = {0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00};
     embed_u8 out[6];
     Pn532V.build_ack_args.out = out;
-    Pn532V.build_ack_args.cap = sizeof(out);
+    Pn532V.build_ack_args.cap = EMBED_SIZEOF(out);
     Pn532.build_ack(pn532_work);
     TEST_ASSERT_EQUAL_UINT16(6, Pn532V.len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(ACK, out, sizeof(ACK));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(ACK, out, EMBED_SIZEOF(ACK));
     Pn532V.is_ack_args.raw = ACK;
-    Pn532V.is_ack_args.len = sizeof(ACK);
+    Pn532V.is_ack_args.len = EMBED_SIZEOF(ACK);
     Pn532.is_ack(pn532_work);
     TEST_ASSERT_TRUE(Pn532V.ok);
 
@@ -149,12 +149,12 @@ void test_nack_is_not_an_ack(void)
 {
     static const embed_u8 NACK[6] = {0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00};
     Pn532V.is_ack_args.raw = NACK;
-    Pn532V.is_ack_args.len = sizeof(NACK);
+    Pn532V.is_ack_args.len = EMBED_SIZEOF(NACK);
     Pn532.is_ack(pn532_work);
     TEST_ASSERT_FALSE(Pn532V.ok);
     // nor is it an information frame: LEN + LCS is 0xFF, and not 0x00.
     Pn532V.parse_frame_args.raw = NACK;
-    Pn532V.parse_frame_args.len = sizeof(NACK);
+    Pn532V.parse_frame_args.len = EMBED_SIZEOF(NACK);
     Pn532V.parse_frame_args.tfi = EMBED_NULL;
     Pn532V.parse_frame_args.pdata = EMBED_NULL;
     Pn532V.parse_frame_args.pdata_len = EMBED_NULL;
@@ -167,7 +167,7 @@ void test_ack_is_not_an_information_frame(void)
 {
     static const embed_u8 ACK[6] = {0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00};
     Pn532V.parse_frame_args.raw = ACK;
-    Pn532V.parse_frame_args.len = sizeof(ACK);
+    Pn532V.parse_frame_args.len = EMBED_SIZEOF(ACK);
     Pn532V.parse_frame_args.tfi = EMBED_NULL;
     Pn532V.parse_frame_args.pdata = EMBED_NULL;
     Pn532V.parse_frame_args.pdata_len = EMBED_NULL;
@@ -183,7 +183,7 @@ void test_um0701_error_frame(void)
     embed_u8 tfi = 0;
     embed_u8 pdata_len = 0xFF;
     Pn532V.parse_frame_args.raw = ERR;
-    Pn532V.parse_frame_args.len = sizeof(ERR);
+    Pn532V.parse_frame_args.len = EMBED_SIZEOF(ERR);
     Pn532V.parse_frame_args.tfi = &tfi;
     Pn532V.parse_frame_args.pdata = EMBED_NULL;
     Pn532V.parse_frame_args.pdata_len = &pdata_len;
@@ -197,7 +197,7 @@ void test_um0701_error_frame(void)
 void test_round_trip(void)
 {
     embed_u8 payload[PROTOCORE_PN532_MAX_DATA];
-    for (embed_u8 i = 0; i < sizeof(payload); i++)
+    for (embed_u8 i = 0; i < EMBED_SIZEOF(payload); i++)
     {
         payload[i] = (embed_u8)(0x10 + i);
     }
@@ -208,7 +208,7 @@ void test_round_trip(void)
         Pn532V.build_frame_args.data = payload;
         Pn532V.build_frame_args.len = len;
         Pn532V.build_frame_args.out = frame;
-        Pn532V.build_frame_args.cap = sizeof(frame);
+        Pn532V.build_frame_args.cap = EMBED_SIZEOF(frame);
         Pn532.build_frame(pn532_work);
         const embed_u16 n = Pn532V.len;
         TEST_ASSERT_EQUAL_UINT16((embed_u16)(8 + len), n);
@@ -236,7 +236,7 @@ void test_round_trip(void)
 // stream reader drop a frame that only spans two reads.
 void test_incomplete_frame_asks_for_more(void)
 {
-    for (embed_u16 n = 0; n < (embed_u16)sizeof(RSP); n++)
+    for (embed_u16 n = 0; n < (embed_u16)EMBED_SIZEOF(RSP); n++)
     {
         // index 0..1 of a partial frame is still a legal preamble. Thus every prefix is "more needed"
         Pn532V.parse_frame_args.raw = RSP;
@@ -248,7 +248,7 @@ void test_incomplete_frame_asks_for_more(void)
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, Pn532V.n, "prefix");
     }
     Pn532V.parse_frame_args.raw = EMBED_NULL;
-    Pn532V.parse_frame_args.len = sizeof(RSP);
+    Pn532V.parse_frame_args.len = EMBED_SIZEOF(RSP);
     Pn532V.parse_frame_args.tfi = EMBED_NULL;
     Pn532V.parse_frame_args.pdata = EMBED_NULL;
     Pn532V.parse_frame_args.pdata_len = EMBED_NULL;
@@ -260,52 +260,52 @@ void test_incomplete_frame_asks_for_more(void)
 // next frame must know "not a frame here" from "not enough bytes yet".
 void test_malformed_frames_are_refused(void)
 {
-    embed_u8 bad[sizeof(RSP)];
+    embed_u8 bad[EMBED_SIZEOF(RSP)];
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (sizeof(RSP)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (EMBED_SIZEOF(RSP)));
     bad[0] = 0x01; // preamble
     Pn532V.parse_frame_args.raw = bad;
-    Pn532V.parse_frame_args.len = sizeof(bad);
+    Pn532V.parse_frame_args.len = EMBED_SIZEOF(bad);
     Pn532V.parse_frame_args.tfi = EMBED_NULL;
     Pn532V.parse_frame_args.pdata = EMBED_NULL;
     Pn532V.parse_frame_args.pdata_len = EMBED_NULL;
     Pn532.parse_frame(pn532_work);
     TEST_ASSERT_EQUAL_INT(-1, Pn532V.n);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (sizeof(RSP)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (EMBED_SIZEOF(RSP)));
     bad[2] = 0xFE; // start code 00 FF
     Pn532V.parse_frame_args.raw = bad;
-    Pn532V.parse_frame_args.len = sizeof(bad);
+    Pn532V.parse_frame_args.len = EMBED_SIZEOF(bad);
     Pn532V.parse_frame_args.tfi = EMBED_NULL;
     Pn532V.parse_frame_args.pdata = EMBED_NULL;
     Pn532V.parse_frame_args.pdata_len = EMBED_NULL;
     Pn532.parse_frame(pn532_work);
     TEST_ASSERT_EQUAL_INT(-1, Pn532V.n);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (sizeof(RSP)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (EMBED_SIZEOF(RSP)));
     bad[4] = 0xFB; // LCS: 0x06 + 0xFB != 0x00
     Pn532V.parse_frame_args.raw = bad;
-    Pn532V.parse_frame_args.len = sizeof(bad);
+    Pn532V.parse_frame_args.len = EMBED_SIZEOF(bad);
     Pn532V.parse_frame_args.tfi = EMBED_NULL;
     Pn532V.parse_frame_args.pdata = EMBED_NULL;
     Pn532V.parse_frame_args.pdata_len = EMBED_NULL;
     Pn532.parse_frame(pn532_work);
     TEST_ASSERT_EQUAL_INT(-1, Pn532V.n);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (sizeof(RSP)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (EMBED_SIZEOF(RSP)));
     bad[11] = 0xE8; // DCS one off
     Pn532V.parse_frame_args.raw = bad;
-    Pn532V.parse_frame_args.len = sizeof(bad);
+    Pn532V.parse_frame_args.len = EMBED_SIZEOF(bad);
     Pn532V.parse_frame_args.tfi = EMBED_NULL;
     Pn532V.parse_frame_args.pdata = EMBED_NULL;
     Pn532V.parse_frame_args.pdata_len = EMBED_NULL;
     Pn532.parse_frame(pn532_work);
     TEST_ASSERT_EQUAL_INT(-1, Pn532V.n);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (sizeof(RSP)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RSP), .bytes = (EMBED_SIZEOF(RSP)));
     bad[7] ^= 0x01; // a PData byte, which DCS covers
     Pn532V.parse_frame_args.raw = bad;
-    Pn532V.parse_frame_args.len = sizeof(bad);
+    Pn532V.parse_frame_args.len = EMBED_SIZEOF(bad);
     Pn532V.parse_frame_args.tfi = EMBED_NULL;
     Pn532V.parse_frame_args.pdata = EMBED_NULL;
     Pn532V.parse_frame_args.pdata_len = EMBED_NULL;
@@ -315,7 +315,7 @@ void test_malformed_frames_are_refused(void)
     // LEN 0 has no room for the TFI section 6.2.1.1 requires. LCS keeps the relation.
     static const embed_u8 EMPTY[8] = {0x00, 0x00, 0xFF, 0x00, 0x00, 0xD5, 0x2B, 0x00};
     Pn532V.parse_frame_args.raw = EMPTY;
-    Pn532V.parse_frame_args.len = sizeof(EMPTY);
+    Pn532V.parse_frame_args.len = EMBED_SIZEOF(EMPTY);
     Pn532V.parse_frame_args.tfi = EMBED_NULL;
     Pn532V.parse_frame_args.pdata = EMBED_NULL;
     Pn532V.parse_frame_args.pdata_len = EMBED_NULL;
@@ -330,7 +330,7 @@ void test_over_length_is_refused(void)
     // LEN 20, LCS 0xEC keeps LEN + LCS == 0. Thus only the length itself is out of range.
     static const embed_u8 LONG[8] = {0x00, 0x00, 0xFF, 20, 0xEC, 0xD5, 0x03, 0x00};
     Pn532V.parse_frame_args.raw = LONG;
-    Pn532V.parse_frame_args.len = sizeof(LONG);
+    Pn532V.parse_frame_args.len = EMBED_SIZEOF(LONG);
     Pn532V.parse_frame_args.tfi = EMBED_NULL;
     Pn532V.parse_frame_args.pdata = EMBED_NULL;
     Pn532V.parse_frame_args.pdata_len = EMBED_NULL;
@@ -339,12 +339,12 @@ void test_over_length_is_refused(void)
 
     embed_u8 payload[PROTOCORE_PN532_MAX_DATA + 1];
     embed_u8 out[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (embed_u8)(0x5A), .bytes = (sizeof(payload)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(payload)));
     Pn532V.build_frame_args.tfi = PN532_TFI_HOST;
     Pn532V.build_frame_args.data = payload;
     Pn532V.build_frame_args.len = PROTOCORE_PN532_MAX_DATA + 1;
     Pn532V.build_frame_args.out = out;
-    Pn532V.build_frame_args.cap = sizeof(out);
+    Pn532V.build_frame_args.cap = EMBED_SIZEOF(out);
     Pn532.build_frame(pn532_work);
     TEST_ASSERT_EQUAL_UINT16(0, Pn532V.len);
 }
@@ -360,7 +360,7 @@ void test_build_refuses_bad_arguments(void)
     Pn532V.build_frame_args.data = DATA;
     Pn532V.build_frame_args.len = 2;
     Pn532V.build_frame_args.out = EMBED_NULL;
-    Pn532V.build_frame_args.cap = sizeof(out);
+    Pn532V.build_frame_args.cap = EMBED_SIZEOF(out);
     Pn532.build_frame(pn532_work);
     TEST_ASSERT_EQUAL_UINT16(0, Pn532V.len);
     Pn532V.build_frame_args.tfi = PN532_TFI_HOST;
@@ -375,7 +375,7 @@ void test_build_refuses_bad_arguments(void)
     Pn532V.build_frame_args.data = EMBED_NULL;
     Pn532V.build_frame_args.len = 2;
     Pn532V.build_frame_args.out = out;
-    Pn532V.build_frame_args.cap = sizeof(out);
+    Pn532V.build_frame_args.cap = EMBED_SIZEOF(out);
     Pn532.build_frame(pn532_work);
     TEST_ASSERT_EQUAL_UINT16(0, Pn532V.len);
     // a null payload with zero length is the empty frame, which is legal
@@ -383,7 +383,7 @@ void test_build_refuses_bad_arguments(void)
     Pn532V.build_frame_args.data = EMBED_NULL;
     Pn532V.build_frame_args.len = 0;
     Pn532V.build_frame_args.out = out;
-    Pn532V.build_frame_args.cap = sizeof(out);
+    Pn532V.build_frame_args.cap = EMBED_SIZEOF(out);
     Pn532.build_frame(pn532_work);
     TEST_ASSERT_EQUAL_UINT16(8, Pn532V.len);
 }

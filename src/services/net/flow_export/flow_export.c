@@ -58,7 +58,7 @@ struct FlowExportStorage
 // covers them before anything runs.
 #define FLOW_EXPORT_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    FLOW_EXPORT_OFF_CTX + sizeof(struct FlowExportStorage) <= PROTOCORE_FLOW_EXPORT_BORROW,
+    FLOW_EXPORT_OFF_CTX + EMBED_SIZEOF(struct FlowExportStorage) <= PROTOCORE_FLOW_EXPORT_BORROW,
     "PROTOCORE_FLOW_EXPORT_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 

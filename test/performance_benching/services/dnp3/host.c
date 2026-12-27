@@ -32,7 +32,8 @@ int main(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (block), .src = (user), .bytes = (DNP3_BLOCK_LEN));
 
     embed_u8 frame[512];
-    embed_word frame_len = protocore_dnp3_build_frame(frame, sizeof(frame), 0x44, 0x0001, 0x0002, user, sizeof(user));
+    embed_word frame_len =
+        protocore_dnp3_build_frame(frame, EMBED_SIZEOF(frame), 0x44, 0x0001, 0x0002, user, EMBED_SIZEOF(user));
 
     hbench_header();
 
@@ -40,7 +41,7 @@ int main(void)
     {
         volatile embed_u16 sink = 0;
         double ns = 0.0;
-        HBENCH_NS(10000000, sink ^= protocore_dnp3_crc(block, sizeof(block)), ns);
+        HBENCH_NS(10000000, sink ^= protocore_dnp3_crc(block, EMBED_SIZEOF(block)), ns);
         hbench_row("dnp3", "crc16 (16-octet block)", ns, (double)DNP3_BLOCK_LEN);
         (void)sink;
     }
@@ -49,7 +50,7 @@ int main(void)
     {
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(2000000, sink += protocore_dnp3_build_frame(frame, sizeof(frame), 0x44, 1, 2, user, 32), ns);
+        HBENCH_NS(2000000, sink += protocore_dnp3_build_frame(frame, EMBED_SIZEOF(frame), 0x44, 1, 2, user, 32), ns);
         hbench_row("dnp3", "build_frame (32B user)", ns, (double)frame_len);
         (void)sink;
     }
@@ -65,7 +66,7 @@ int main(void)
                 Dnp3Frame f;
                 embed_u8 out[256];
                 embed_word ul = 0;
-                if (protocore_dnp3_parse_frame(frame, frame_len, &f, out, sizeof(out), &ul))
+                if (protocore_dnp3_parse_frame(frame, frame_len, &f, out, EMBED_SIZEOF(out), &ul))
                 {
                     sink += ul;
                 }

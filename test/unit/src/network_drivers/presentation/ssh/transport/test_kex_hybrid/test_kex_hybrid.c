@@ -89,12 +89,12 @@ static void assert_kex_list_is_want(embed_bool as_client)
     ssh_pkt[0].is_client = as_client;
     SshTransportV.slot = 0;
     SshTransportV.out_args.out = s_out;
-    SshTransportV.out_args.cap = sizeof(s_out);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(s_out);
     SshTransport.kexinit_build(protocore_ssh_transport_span());
     TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXINIT, s_out[0]);
     const embed_u32 len = get_u32(s_out + 17u);
-    const embed_word want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_want, .cap = sizeof(s_want));
+    const embed_word want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_want, .cap = EMBED_SIZEOF(s_want));
     TEST_ASSERT_EQUAL_UINT32(want_len, len);
     TEST_ASSERT_EQUAL_CHAR_ARRAY(s_want, (const char *)(s_out + 21u), want_len);
 }
@@ -105,9 +105,12 @@ static void want_of(const char *classical, embed_bool as_client)
 {
     const char *const indicator =
         as_client ? "ext-info-c,kex-strict-c-v00@openssh.com" : "ext-info-s,kex-strict-s-v00@openssh.com";
-    embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want, .src = HYBRIDS, .cap = sizeof(s_want));
-    at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want + at, .src = classical, .cap = sizeof(s_want) - at);
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want + at, .src = indicator, .cap = sizeof(s_want) - at);
+    embed_word at =
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want, .src = HYBRIDS, .cap = EMBED_SIZEOF(s_want));
+    at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want + at, .src = classical,
+                     .cap = EMBED_SIZEOF(s_want) - at);
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want + at, .src = indicator,
+                     .cap = EMBED_SIZEOF(s_want) - at);
 }
 
 // Build a KEXINIT of a client in s_kexinit, with @p kex as its kex_algorithms list. Then the server parses it. The
@@ -267,7 +270,7 @@ static embed_u8 s_sntrup_sk[IDEMIP_SNTRUP761_SECRET_LEN];
 
 // The octets that a key takes in this suite, from the generator of Marsaglia with 32 bits. They are the same in each
 // run. sntrup761 has no key from one octet that repeats, because that polynomial has no inverse.
-static embed_bool fixed_octets(embed_u8 *out, size_t len)
+static embed_bool fixed_octets(embed_u8 *out, embed_size len)
 {
     for (embed_word at = 0u; at < len; at++)
     {
@@ -311,7 +314,7 @@ static int server_replies(const char *kex, embed_word len)
     SshTransportV.pkt.payload = s_init;
     SshTransportV.pkt.len = len;
     SshTransportV.out_args.out = s_reply;
-    SshTransportV.out_args.cap = sizeof(s_reply);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(s_reply);
     SshTransportV.out_args.out_len = 0u;
     SshTransport.kexdh_reply(protocore_ssh_transport_span());
     return SshTransportV.i32;
@@ -402,7 +405,7 @@ static void client_refuses_each_bad_reply(SshKexAlg alg, embed_word ct_len, cons
     end.hybrid_sk = kem_secret;
     s_reply[ct_len] = 0u;
     TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, s_reply, len, s_k));
-    TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, sizeof(s_k));
+    TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, EMBED_SIZEOF(s_k));
 }
 
 void test_the_client_refuses_a_bad_mlkem768x25519_reply(void)
@@ -454,9 +457,9 @@ void test_a_hybrid_build_keeps_the_classical_methods(void)
     SshTransport.kex_generate(protocore_ssh_transport_span());
     TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
     SshKexEphemeral end = {.alg = SSH_KEX_DH_GROUP14, .priv = TWO};
-    TEST_ASSERT_TRUE(ssh_kex_shared_secret(&end, GOOD, sizeof(GOOD), s_k));
+    TEST_ASSERT_TRUE(ssh_kex_shared_secret(&end, GOOD, EMBED_SIZEOF(GOOD), s_k));
     TEST_ASSERT_EQUAL_UINT8(16u, s_k[255]); // 4 to the power 2
-    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, LOW, sizeof(LOW), s_k));
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, LOW, EMBED_SIZEOF(LOW), s_k));
     end.alg = (SshKexAlg)0x7F;
-    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, GOOD, sizeof(GOOD), s_k));
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&end, GOOD, EMBED_SIZEOF(GOOD), s_k));
 }

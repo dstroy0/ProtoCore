@@ -57,7 +57,7 @@ static char *extract_quoted_param(const char *src, const char *key)
     p++; // skip opening quote
     char *end = (char *)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p,
                                    .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = 0xFFFF) + 1u,
-                                   .other = "\"", .other_cap = sizeof("\""), .ci = EMBED_FALSE);
+                                   .other = "\"", .other_cap = EMBED_SIZEOF("\""), .ci = EMBED_FALSE);
     if (!end)
     {
         return EMBED_NULL;
@@ -86,7 +86,7 @@ embed_bool protocore_multipart_parse(const embed_u8 *work, HttpReq *req, Multipa
 
     // Extract boundary value (may be quoted or unquoted)
     const char *bsearch = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ct, .cap = MAX_VAL_LEN,
-                                     .other = "boundary=", .other_cap = sizeof("boundary="), .ci = EMBED_FALSE);
+                                     .other = "boundary=", .other_cap = EMBED_SIZEOF("boundary="), .ci = EMBED_FALSE);
     if (!bsearch)
     {
         return EMBED_FALSE;
@@ -183,7 +183,7 @@ embed_bool protocore_multipart_parse(const embed_u8 *work, HttpReq *req, Multipa
             {
                 const char *v = pos + 20;
                 v += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = v, .cap = hlen - 20u, .other = " ",
-                                .other_cap = sizeof(" "), .ci = EMBED_FALSE);
+                                .other_cap = EMBED_SIZEOF(" "), .ci = EMBED_FALSE);
                 // Extract filename before name: filename= appears after name= in the
                 // header. Thus extracting it first avoids corrupting name='s search
                 // when extract_quoted_param null-terminates the value in-place.
@@ -195,7 +195,7 @@ embed_bool protocore_multipart_parse(const embed_u8 *work, HttpReq *req, Multipa
             {
                 const char *v = pos + 13;
                 v += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = v, .cap = hlen - 13u, .other = " ",
-                                .other_cap = sizeof(" "), .ci = EMBED_FALSE);
+                                .other_cap = EMBED_SIZEOF(" "), .ci = EMBED_FALSE);
                 part->type = v;
             }
 

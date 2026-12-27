@@ -61,9 +61,9 @@ void loop()
         last = millis();
 
         SnmpVarbind vb;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .bytes = (sizeof(vb)), .val = (embed_u8)(0));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&vb), .bytes = (EMBED_SIZEOF(vb)), .val = (embed_u8)(0));
         vb.oid = HEAP_OID;
-        vb.oid_len = sizeof(HEAP_OID) / sizeof(embed_u32);
+        vb.oid_len = EMBED_SIZEOF(HEAP_OID) / EMBED_SIZEOF(embed_u32);
         vb.type = (embed_u8)SNMP_VB_GAUGE32;
         vb.ival = (long)ESP.getFreeHeap();
 
@@ -71,7 +71,7 @@ void loop()
         SnmpNotifyV.dst.port = TRAP_PORT;
         SnmpNotifyV.dst.community = "public";
         SnmpNotifyV.pdu.trap_oid = TRAP_OID;
-        SnmpNotifyV.pdu.trap_oid_len = sizeof(TRAP_OID) / sizeof(embed_u32);
+        SnmpNotifyV.pdu.trap_oid_len = EMBED_SIZEOF(TRAP_OID) / EMBED_SIZEOF(embed_u32);
         SnmpNotifyV.pdu.vbs = &vb;
         SnmpNotifyV.pdu.vb_count = 1;
         SnmpNotify.trap_v2c(protocore_snmp_notify_span());

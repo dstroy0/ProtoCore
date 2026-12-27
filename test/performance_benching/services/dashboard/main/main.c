@@ -70,14 +70,14 @@ void dbench_run(void)
         DashboardV.set_args.value = 23.5f;
         DBENCH_OP("Dashboard.set", 100000, (Dashboard.set(w), sinkb = DashboardV.ok));
         DashboardV.layout_json_args.out = layout_buf;
-        DashboardV.layout_json_args.cap = sizeof(layout_buf);
+        DashboardV.layout_json_args.cap = EMBED_SIZEOF(layout_buf);
         DBENCH_OP("Dashboard.layout_json", 20000, (Dashboard.layout_json(w), sinki += DashboardV.value));
         DashboardV.values_json_args.out = values_buf;
-        DashboardV.values_json_args.cap = sizeof(values_buf);
+        DashboardV.values_json_args.cap = EMBED_SIZEOF(values_buf);
         DBENCH_OP("Dashboard.values_json", 50000, (Dashboard.values_json(w), sinki += DashboardV.value));
         DashboardV.parse_control_args.msg = kControlMsg;
         DashboardV.parse_control_args.key_out = key_out;
-        DashboardV.parse_control_args.key_cap = sizeof(key_out);
+        DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key_out);
         DashboardV.parse_control_args.value_out = &parsed_value;
         DBENCH_OP("Dashboard.parse_control", 50000, (Dashboard.parse_control(w), sinkb = DashboardV.ok));
         DashboardV.dispatch_control_args.msg = kControlMsg;

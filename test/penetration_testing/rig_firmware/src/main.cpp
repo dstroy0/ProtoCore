@@ -100,12 +100,12 @@ static void h_health(embed_u8 id, HttpReq *)
 {
     char b[48];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"heap\":") - 1u), "{\"heap\":"},
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"heap\":") - 1u), "{\"heap\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
                                           MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
     server.send(id, 200, "application/json", b);
@@ -194,8 +194,8 @@ static void h_bench_reqparse(embed_u8 id, HttpReq *)
                                    "\r\n"
                                    "{\"ssid\":\"lab-net\",\"port\":8080,\"tls\":true,\"chan\":6}";
     static HttpReq rp; // large struct; keep off-stack like the real pool
-    const embed_word glen = sizeof(GET_REQ) - 1;
-    const embed_word plen = sizeof(POST_REQ) - 1;
+    const embed_word glen = EMBED_SIZEOF(GET_REQ) - 1;
+    const embed_word plen = EMBED_SIZEOF(POST_REQ) - 1;
     volatile int sink = 0;
 
     // reset-only (the *req = {} zero of the whole HttpReq).
@@ -237,37 +237,37 @@ static void h_bench_reqparse(embed_u8 id, HttpReq *)
     char b[288];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"n\":") - 1u), ",\"n\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"n\":") - 1u), ",\"n\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"httpreq_bytes\":") - 1u), ",\"httpreq_bytes\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"httpreq_bytes\":") - 1u), ",\"httpreq_bytes\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"reset\":{\"cyc\":") - 1u), ",\"reset\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"reset\":{\"cyc\":") - 1u), ",\"reset\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"get6hdr\":{\"cyc\":") - 1u), "},\"get6hdr\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"get6hdr\":{\"cyc\":") - 1u), "},\"get6hdr\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"bytes\":") - 1u), ",\"bytes\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"bytes\":") - 1u), ",\"bytes\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"feed_cyc\":") - 1u), ",\"feed_cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"feed_cyc\":") - 1u), ",\"feed_cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"post_json\":{\"cyc\":") - 1u), "},\"post_json\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"post_json\":{\"cyc\":") - 1u), "},\"post_json\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"bytes\":") - 1u), ",\"bytes\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"bytes\":") - 1u), ",\"bytes\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"feed_cyc\":") - 1u), ",\"feed_cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"feed_cyc\":") - 1u), ",\"feed_cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}}") - 1u), "}}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}}") - 1u), "}}"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((embed_u64)(mhz)),
                                     MMGR_VI64((embed_i64)(N)),
-                                    MMGR_VU64((embed_u64)((unsigned)sizeof(HttpReq))),
+                                    MMGR_VU64((embed_u64)((unsigned)EMBED_SIZEOF(HttpReq))),
                                     MMGR_VU64((embed_u64)(resetcyc)),
                                     MMGR_VU64((embed_u64)(resetcyc * 1000 / mhz)),
                                     MMGR_VU64((embed_u64)(getcyc)),
@@ -278,7 +278,7 @@ static void h_bench_reqparse(embed_u8 id, HttpReq *)
                                     MMGR_VU64((embed_u64)(postcyc * 1000 / mhz)),
                                     MMGR_VU64((embed_u64)((unsigned)plen)),
                                     MMGR_VU64((embed_u64)(postcyc > resetcyc ? postcyc - resetcyc : 0))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 13u);
     }());
     server.send(id, 200, "application/json", b);
@@ -307,7 +307,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        hd = protocore_hex_decode(hout, 32, hdout, sizeof(hdout));
+        hd = protocore_hex_decode(hout, 32, hdout, EMBED_SIZEOF(hdout));
     }
     embed_u32 hexdec = (ESP.getCycleCount() - c0) / N;
     (void)hd;
@@ -318,7 +318,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        bn = base64_decode(b64, bout, sizeof(bout));
+        bn = base64_decode(b64, bout, EMBED_SIZEOF(bout));
     }
     embed_u32 b64dec = (ESP.getCycleCount() - c0) / N;
     (void)bn;
@@ -339,7 +339,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        sn = sse_format(sbuf, sizeof(sbuf), "sensor=21.4C rh=48%", "telemetry", "12345");
+        sn = sse_format(sbuf, EMBED_SIZEOF(sbuf), "sensor=21.4C rh=48%", "telemetry", "12345");
     }
     embed_u32 ssecyc = (ESP.getCycleCount() - c0) / N;
     (void)sn;
@@ -351,7 +351,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        dn = webdav_ms_entry(dbuf, sizeof(dbuf), 0, "/dav/sensor-log.csv", false, 12800,
+        dn = webdav_ms_entry(dbuf, EMBED_SIZEOF(dbuf), 0, "/dav/sensor-log.csv", false, 12800,
                              "Mon, 07 Jul 2026 12:00:00 GMT", "text/csv");
     }
     embed_u32 davcyc = (ESP.getCycleCount() - c0) / N;
@@ -365,7 +365,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        cn = coap_server_process(creq, sizeof(creq), crsp, sizeof(crsp));
+        cn = coap_server_process(creq, EMBED_SIZEOF(creq), crsp, EMBED_SIZEOF(crsp));
     }
     embed_u32 coapcyc = (ESP.getCycleCount() - c0) / N;
     (void)cn;
@@ -375,7 +375,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     static const embed_u32 oid_sysdescr[] = {1, 3, 6, 1, 2, 1, 1, 1, 0};
     static embed_u8 sreq[96];
     BerEnc be;
-    ber_enc_init(&be, sreq, sizeof(sreq));
+    ber_enc_init(&be, sreq, EMBED_SIZEOF(sreq));
     embed_word smsg = ber_seq_begin(&be, (embed_u8)SnmpTag::BER_SEQUENCE);
     ber_put_integer(&be, 1); // v2c
     ber_put_octet_string(&be, (embed_u8)SnmpTag::BER_OCTET_STRING, (const embed_u8 *)"public", 6);
@@ -397,7 +397,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        snn = snmp_agent_process(sreq, sreqlen, srsp, sizeof(srsp));
+        snn = snmp_agent_process(sreq, sreqlen, srsp, EMBED_SIZEOF(srsp));
     }
     embed_u32 snmpcyc = (ESP.getCycleCount() - c0) / N;
     (void)snn;
@@ -424,7 +424,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     for (int i = 0; i < N; i++)
     {
         opcua_parse_hello(hel, heltot, &uahello);
-        un = opcua_build_ack(&uahello, uaack, sizeof(uaack));
+        un = opcua_build_ack(&uahello, uaack, EMBED_SIZEOF(uaack));
     }
     embed_u32 opcuacyc = (ESP.getCycleCount() - c0) / N;
     (void)un;
@@ -437,7 +437,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        mn = modbus_process_adu(madu, sizeof(madu), mrsp, sizeof(mrsp));
+        mn = modbus_process_adu(madu, EMBED_SIZEOF(madu), mrsp, EMBED_SIZEOF(mrsp));
     }
     embed_u32 modbuscyc = (ESP.getCycleCount() - c0) / N;
     (void)mn;
@@ -448,7 +448,8 @@ static void h_bench(embed_u8 id, HttpReq *)
     static embed_u8 wcomp[256];
     static embed_u8 wscr[DEFLATE_SCRATCH_SIZE > INFLATE_SCRATCH_SIZE ? DEFLATE_SCRATCH_SIZE : INFLATE_SCRATCH_SIZE];
     embed_word wclen = 0;
-    deflate_raw((const embed_u8 *)wmsg, sizeof(wmsg) - 1, wcomp, sizeof(wcomp) - 4, &wclen, wscr, DEFLATE_SCRATCH_SIZE);
+    deflate_raw((const embed_u8 *)wmsg, EMBED_SIZEOF(wmsg) - 1, wcomp, EMBED_SIZEOF(wcomp) - 4, &wclen, wscr,
+                DEFLATE_SCRATCH_SIZE);
     wcomp[wclen] = 0x00;
     wcomp[wclen + 1] = 0x00;
     wcomp[wclen + 2] = 0xFF;
@@ -459,7 +460,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     for (int i = 0; i < N; i++)
     {
         embed_word wo = 0;
-        wr = (int)inflate_raw(wcomp, wclen + 4, wout, sizeof(wout), &wo, wscr, INFLATE_SCRATCH_SIZE);
+        wr = (int)inflate_raw(wcomp, wclen + 4, wout, EMBED_SIZEOF(wout), &wo, wscr, INFLATE_SCRATCH_SIZE);
     }
     embed_u32 inflcyc = (ESP.getCycleCount() - c0) / N;
     (void)wr;
@@ -472,8 +473,8 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        mqn = mqtt_build_publish(mqpkt, sizeof(mqpkt), "factory/line1/sensor/temp", mqpl, sizeof(mqpl) - 1, 1, 0x1234,
-                                 false, false);
+        mqn = mqtt_build_publish(mqpkt, EMBED_SIZEOF(mqpkt), "factory/line1/sensor/temp", mqpl, EMBED_SIZEOF(mqpl) - 1,
+                                 1, 0x1234, false, false);
     }
     embed_u32 mqttcyc = (ESP.getCycleCount() - c0) / N;
     (void)mqn;
@@ -486,7 +487,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     {
         RespReply rr;
         embed_word ru = 0;
-        rn = resp_parse(rrep, sizeof(rrep) - 1, &rr, &ru) ? (int)ru : 0;
+        rn = resp_parse(rrep, EMBED_SIZEOF(rrep) - 1, &rr, &ru) ? (int)ru : 0;
     }
     embed_u32 rediscyc = (ESP.getCycleCount() - c0) / N;
     (void)rn;
@@ -500,7 +501,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     {
         int fc = 0;
         embed_word fu = 0;
-        fn = ftp_parse_reply(freq, sizeof(freq) - 1, &fc, &fu) ? (int)fu : 0;
+        fn = ftp_parse_reply(freq, EMBED_SIZEOF(freq) - 1, &fc, &fu) ? (int)fu : 0;
     }
     embed_u32 ftpcyc = (ESP.getCycleCount() - c0) / N;
     (void)fn;
@@ -529,7 +530,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        sln = syslog_format(slbuf, sizeof(slbuf), SyslogFacility::SYSLOG_FAC_LOCAL0, SyslogSeverity::SYSLOG_INFO,
+        sln = syslog_format(slbuf, EMBED_SIZEOF(slbuf), SyslogFacility::SYSLOG_FAC_LOCAL0, SyslogSeverity::SYSLOG_INFO,
                             "pc-rig", "rig-app", "sensor=21.4C rh=48% link=up heap=131072");
     }
     embed_u32 syslogcyc = (ESP.getCycleCount() - c0) / N;
@@ -543,8 +544,8 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        nn = ntp_server_build_response(nreq, sizeof(nreq), 2, NTP_REFID_LOCL, 0xE9A1B2C3u, 0x80000000u, nrsp,
-                                       sizeof(nrsp));
+        nn = ntp_server_build_response(nreq, EMBED_SIZEOF(nreq), 2, NTP_REFID_LOCL, 0xE9A1B2C3u, 0x80000000u, nrsp,
+                                       EMBED_SIZEOF(nrsp));
     }
     embed_u32 ntpcyc = (ESP.getCycleCount() - c0) / N;
     (void)nn;
@@ -558,7 +559,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        dnn = dns_server_build_response(dq, sizeof(dq), 60, bench_dns_resolve, drsp, sizeof(drsp));
+        dnn = dns_server_build_response(dq, EMBED_SIZEOF(dq), 60, bench_dns_resolve, drsp, EMBED_SIZEOF(drsp));
     }
     embed_u32 dnscyc = (ESP.getCycleCount() - c0) / N;
     (void)dnn;
@@ -572,7 +573,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     {
         NatsMsg nm;
         embed_word nu = 0;
-        npn = nats_parse(nmsg, sizeof(nmsg) - 1, &nm, &nu) ? (int)nu : 0;
+        npn = nats_parse(nmsg, EMBED_SIZEOF(nmsg) - 1, &nm, &nu) ? (int)nu : 0;
     }
     embed_u32 natscyc = (ESP.getCycleCount() - c0) / N;
     (void)npn;
@@ -581,7 +582,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     // head - the untrusted-input hot op a STOMP client runs on every broker frame. A MESSAGE with a body.
     static const char sfr[] = "MESSAGE\ndestination:/topic/pc\nmessage-id:007\nsubscription:0\n"
                               "content-length:20\n\nhello-from-pc-rig";
-    static const embed_word sfrlen = sizeof(sfr); // include the NUL that ends the body
+    static const embed_word sfrlen = EMBED_SIZEOF(sfr); // include the NUL that ends the body
     volatile int spn = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
@@ -600,7 +601,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        stn = statsd_format(stbuf, sizeof(stbuf), "api.requests", "1", StatsdType::STATSD_COUNTER, 0.1f,
+        stn = statsd_format(stbuf, EMBED_SIZEOF(stbuf), "api.requests", "1", StatsdType::STATSD_COUNTER, 0.1f,
                             "env:prod,host:pc-rig");
     }
     embed_u32 statsdcyc = (ESP.getCycleCount() - c0) / N;
@@ -616,7 +617,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
     {
-        jvn = jwt_verify_hs256(jtok, sizeof(jtok) - 1, JWT_RIG_SECRET, sizeof(JWT_RIG_SECRET) - 1) ? 1 : 0;
+        jvn = jwt_verify_hs256(jtok, EMBED_SIZEOF(jtok) - 1, JWT_RIG_SECRET, EMBED_SIZEOF(JWT_RIG_SECRET) - 1) ? 1 : 0;
     }
     embed_u32 jwtcyc = (ESP.getCycleCount() - c0) / N;
     (void)jvn;
@@ -634,13 +635,14 @@ static void h_bench(embed_u8 id, HttpReq *)
         {
             ck[i] = (embed_u8)(i * 7 + 3);
         }
+        ntsrl += protocore_nts_ke_record(true, Nts::NTS_KE_NEXT_PROTOCOL, np, 2, ntsresp + ntsrl,
+                                         EMBED_SIZEOF(ntsresp) - ntsrl);
+        ntsrl += protocore_nts_ke_record(true, Nts::NTS_KE_AEAD_ALGORITHM, ad, 2, ntsresp + ntsrl,
+                                         EMBED_SIZEOF(ntsresp) - ntsrl);
         ntsrl +=
-            protocore_nts_ke_record(true, Nts::NTS_KE_NEXT_PROTOCOL, np, 2, ntsresp + ntsrl, sizeof(ntsresp) - ntsrl);
-        ntsrl +=
-            protocore_nts_ke_record(true, Nts::NTS_KE_AEAD_ALGORITHM, ad, 2, ntsresp + ntsrl, sizeof(ntsresp) - ntsrl);
-        ntsrl += protocore_nts_ke_record(false, Nts::NTS_KE_COOKIE, ck, 32, ntsresp + ntsrl, sizeof(ntsresp) - ntsrl);
+            protocore_nts_ke_record(false, Nts::NTS_KE_COOKIE, ck, 32, ntsresp + ntsrl, EMBED_SIZEOF(ntsresp) - ntsrl);
         ntsrl += protocore_nts_ke_record(true, Nts::NTS_KE_END_OF_MESSAGE, nullptr, 0, ntsresp + ntsrl,
-                                         sizeof(ntsresp) - ntsrl);
+                                         EMBED_SIZEOF(ntsresp) - ntsrl);
     }
     volatile int ntsn = 0;
     c0 = ESP.getCycleCount();
@@ -664,7 +666,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     }
     static embed_u8 dnp3frame[64];
     embed_word dnp3flen =
-        dnp3_build_frame(dnp3frame, sizeof(dnp3frame), 0x44, 0x0001, 0x0002, dnp3user, sizeof(dnp3user));
+        dnp3_build_frame(dnp3frame, EMBED_SIZEOF(dnp3frame), 0x44, 0x0001, 0x0002, dnp3user, EMBED_SIZEOF(dnp3user));
     volatile embed_word dnp3n = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
@@ -672,7 +674,7 @@ static void h_bench(embed_u8 id, HttpReq *)
         Dnp3Frame df;
         embed_u8 du[64];
         embed_word dul = 0;
-        dnp3n += dnp3_parse_frame(dnp3frame, dnp3flen, &df, du, sizeof(du), &dul) ? dul : 0;
+        dnp3n += dnp3_parse_frame(dnp3frame, dnp3flen, &df, du, EMBED_SIZEOF(du), &dul) ? dul : 0;
     }
     embed_u32 dnp3cyc = (ESP.getCycleCount() - c0) / N;
     (void)dnp3n;
@@ -687,7 +689,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     const embed_u8 bacdadr[2] = {0x01, 0x02};
     static embed_u8 bacnpdu[64];
     embed_word bacnpdulen =
-        npdu_build(bacnpdu, sizeof(bacnpdu), true, NPDU_PRIO_NORMAL, true, 100, bacdadr, 2, 255, bacapdu, 8);
+        npdu_build(bacnpdu, EMBED_SIZEOF(bacnpdu), true, NPDU_PRIO_NORMAL, true, 100, bacdadr, 2, 255, bacapdu, 8);
     volatile embed_word bacn = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
@@ -703,7 +705,7 @@ static void h_bench(embed_u8 id, HttpReq *)
     static const S7ReadItem s7items[3] = {
         {S7_AREA_DB, 1, 0, S7_TS_BYTE, 16}, {S7_AREA_DB, 2, 4, S7_TS_WORD, 8}, {S7_AREA_FLAGS, 0, 0, S7_TS_BIT, 1}};
     static embed_u8 s7req[256];
-    embed_word s7reqlen = s7_build_read_request(s7req, sizeof(s7req), 0x0002, s7items, 3);
+    embed_word s7reqlen = s7_build_read_request(s7req, EMBED_SIZEOF(s7req), 0x0002, s7items, 3);
     volatile embed_word s7n = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
@@ -722,13 +724,13 @@ static void h_bench(embed_u8 id, HttpReq *)
     iecah.cot = IEC_COT_SPONTANEOUS;
     iecah.common_addr = 1;
     static embed_u8 iecasdu[32];
-    embed_word iecal = iec_asdu_build_header(iecasdu, sizeof(iecasdu), &iecah);
-    iecal += iec_put_ioa(iecasdu + iecal, sizeof(iecasdu) - iecal, 100);
+    embed_word iecal = iec_asdu_build_header(iecasdu, EMBED_SIZEOF(iecasdu), &iecah);
+    iecal += iec_put_ioa(iecasdu + iecal, EMBED_SIZEOF(iecasdu) - iecal, 100);
     iecasdu[iecal++] = 0x12; // normalized value LSB
     iecasdu[iecal++] = 0x34; // normalized value MSB
     iecasdu[iecal++] = 0x00; // quality descriptor
     static embed_u8 iecframe[64];
-    embed_word iecflen = iec104_build_i(iecframe, sizeof(iecframe), 0, 0, iecasdu, iecal);
+    embed_word iecflen = iec104_build_i(iecframe, EMBED_SIZEOF(iecframe), 0, 0, iecasdu, iecal);
     volatile embed_word iecn = 0;
     c0 = ESP.getCycleCount();
     for (int i = 0; i < N; i++)
@@ -743,133 +745,144 @@ static void h_bench(embed_u8 id, HttpReq *)
     char b[1728];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"cpu_mhz\":") - 1u), "{\"cpu_mhz\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"n\":") - 1u), ",\"n\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"n\":") - 1u), ",\"n\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"hex_encode16\":{\"cyc\":") - 1u), ",\"hex_encode16\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"hex_encode16\":{\"cyc\":") - 1u),
+             ",\"hex_encode16\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"hex_decode16\":{\"cyc\":") - 1u), "},\"hex_decode16\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"hex_decode16\":{\"cyc\":") - 1u),
+             "},\"hex_decode16\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"base64_decode11\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"base64_decode11\":{\"cyc\":") - 1u),
              "},\"base64_decode11\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"mime_type\":{\"cyc\":") - 1u), "},\"mime_type\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"mime_type\":{\"cyc\":") - 1u), "},\"mime_type\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"sse_format\":{\"cyc\":") - 1u), "},\"sse_format\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"sse_format\":{\"cyc\":") - 1u),
+             "},\"sse_format\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"webdav_ms_entry\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"webdav_ms_entry\":{\"cyc\":") - 1u),
              "},\"webdav_ms_entry\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"coap_process\":{\"cyc\":") - 1u), "},\"coap_process\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"coap_process\":{\"cyc\":") - 1u),
+             "},\"coap_process\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"snmp_process\":{\"cyc\":") - 1u), "},\"snmp_process\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"snmp_process\":{\"cyc\":") - 1u),
+             "},\"snmp_process\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"opcua_handshake\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"opcua_handshake\":{\"cyc\":") - 1u),
              "},\"opcua_handshake\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"modbus_process\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"modbus_process\":{\"cyc\":") - 1u),
              "},\"modbus_process\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"ws_inflate\":{\"cyc\":") - 1u), "},\"ws_inflate\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"ws_inflate\":{\"cyc\":") - 1u),
+             "},\"ws_inflate\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"mqtt_publish\":{\"cyc\":") - 1u), "},\"mqtt_publish\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"mqtt_publish\":{\"cyc\":") - 1u),
+             "},\"mqtt_publish\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"resp_parse\":{\"cyc\":") - 1u), "},\"resp_parse\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"resp_parse\":{\"cyc\":") - 1u),
+             "},\"resp_parse\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"ftp_parse_reply\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"ftp_parse_reply\":{\"cyc\":") - 1u),
              "},\"ftp_parse_reply\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"smtp_run\":{\"cyc\":") - 1u), "},\"smtp_run\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"smtp_run\":{\"cyc\":") - 1u), "},\"smtp_run\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"syslog_format\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"syslog_format\":{\"cyc\":") - 1u),
              "},\"syslog_format\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"ntp_build_response\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"ntp_build_response\":{\"cyc\":") - 1u),
              "},\"ntp_build_response\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"dns_build_response\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"dns_build_response\":{\"cyc\":") - 1u),
              "},\"dns_build_response\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"nats_parse\":{\"cyc\":") - 1u), "},\"nats_parse\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"nats_parse\":{\"cyc\":") - 1u),
+             "},\"nats_parse\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"stomp_parse_frame\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"stomp_parse_frame\":{\"cyc\":") - 1u),
              "},\"stomp_parse_frame\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"statsd_format\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"statsd_format\":{\"cyc\":") - 1u),
              "},\"statsd_format\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"nts_ke_parse\":{\"cyc\":") - 1u), "},\"nts_ke_parse\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"nts_ke_parse\":{\"cyc\":") - 1u),
+             "},\"nts_ke_parse\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"dnp3_parse_frame\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"dnp3_parse_frame\":{\"cyc\":") - 1u),
              "},\"dnp3_parse_frame\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"bacnet_npdu_parse\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"bacnet_npdu_parse\":{\"cyc\":") - 1u),
              "},\"bacnet_npdu_parse\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"s7_parse_header\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"s7_parse_header\":{\"cyc\":") - 1u),
              "},\"s7_parse_header\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"iec104_parse\":{\"cyc\":") - 1u), "},\"iec104_parse\":{\"cyc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"iec104_parse\":{\"cyc\":") - 1u),
+             "},\"iec104_parse\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("},\"jwt_verify_hs256\":{\"cyc\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("},\"jwt_verify_hs256\":{\"cyc\":") - 1u),
              "},\"jwt_verify_hs256\":{\"cyc\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ns\":") - 1u), ",\"ns\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ns\":") - 1u), ",\"ns\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}}") - 1u), "}}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}}") - 1u), "}}"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((embed_u64)(mhz)),       MMGR_VI64((embed_i64)(N)),
                                     MMGR_VU64((embed_u64)(hexenc)),    MMGR_VU64((embed_u64)(hexenc * 1000 / mhz)),
@@ -899,7 +912,7 @@ static void h_bench(embed_u8 id, HttpReq *)
                                     MMGR_VU64((embed_u64)(s7cyc)),     MMGR_VU64((embed_u64)(s7cyc * 1000 / mhz)),
                                     MMGR_VU64((embed_u64)(iec104cyc)), MMGR_VU64((embed_u64)(iec104cyc * 1000 / mhz)),
                                     MMGR_VU64((embed_u64)(jwtcyc)),    MMGR_VU64((embed_u64)(jwtcyc * 1000 / mhz))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 56u);
     }());
     server.send(id, 200, "application/json", b);
@@ -929,11 +942,11 @@ static void coap_info(const CoapRequest *, CoapResponse *resp)
 {
     int n = ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"free_heap\":") - 1u), ",\"free_heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)millis())),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
@@ -948,7 +961,7 @@ static void coap_info(const CoapRequest *, CoapResponse *resp)
 static void coap_hello(const CoapRequest *, CoapResponse *resp)
 {
     static const char msg[] = "hello from the pc-s3 rig";
-    embed_word n = sizeof(msg) - 1;
+    embed_word n = EMBED_SIZEOF(msg) - 1;
     if (n > resp->payload_cap)
     {
         n = resp->payload_cap;
@@ -1097,22 +1110,22 @@ static void h_mqtt_probe(embed_u8 id, HttpReq *r)
     char b[112];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":") - 1u), "{\"connected\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"connected\":") - 1u), "{\"connected\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"sub\":") - 1u), ",\"sub\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"sub\":") - 1u), ",\"sub\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"pub\":") - 1u), ",\"pub\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"pub\":") - 1u), ",\"pub\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"rx\":") - 1u), ",\"rx\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"rx\":") - 1u), ",\"rx\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)(conn)), MMGR_VI64((embed_i64)(sub)),
                                     MMGR_VI64((embed_i64)(pub)), MMGR_VI64((embed_i64)(g_mqtt_rx)),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
     server.send(id, 200, "application/json", b);
@@ -1162,9 +1175,9 @@ static void h_sparkplug_probe(embed_u8 id, HttpReq *r)
     m[2].string_value = "pc-rig";
 
     static embed_u8 payload[256];
-    embed_word plen = spb_build_payload(payload, sizeof(payload), (embed_u64)millis(), 0 /*seq*/, m, 3);
+    embed_word plen = spb_build_payload(payload, EMBED_SIZEOF(payload), (embed_u64)millis(), 0 /*seq*/, m, 3);
     char topic[96];
-    spb_build_topic(topic, sizeof(topic), group, "NBIRTH", node, nullptr);
+    spb_build_topic(topic, EMBED_SIZEOF(topic), group, "NBIRTH", node, nullptr);
 
     MqttConnectOpts opts = {};
     opts.client_id = "pc-rig-spb";
@@ -1184,22 +1197,22 @@ static void h_sparkplug_probe(embed_u8 id, HttpReq *r)
     char b[208];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":") - 1u), "{\"connected\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"connected\":") - 1u), "{\"connected\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"published\":") - 1u), ",\"published\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"published\":") - 1u), ",\"published\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"topic\":\"") - 1u), ",\"topic\":\""},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"topic\":\"") - 1u), ",\"topic\":\""},
             MMGR_STR,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"len\":") - 1u), "\",\"len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\",\"len\":") - 1u), "\",\"len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"metrics\":3,\"heap\":") - 1u), ",\"metrics\":3,\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"metrics\":3,\"heap\":") - 1u), ",\"metrics\":3,\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)(conn)), MMGR_VI64((embed_i64)(pub)),
                                     MMGR_VSTR((const char *)(topic)), MMGR_VU64((embed_u64)((unsigned)plen)),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
     server.send(id, 200, "application/json", b);
@@ -1239,7 +1252,7 @@ static void h_mtc_probe(embed_u8 id, HttpReq *)
 {
     static char buf[4096];
     protocore_mtc_streams s;
-    protocore_mtc_devices_begin(&s, buf, sizeof(buf), g_mtc_instance, "dev1", "pc-rig", "pc-rig-uuid");
+    protocore_mtc_devices_begin(&s, buf, EMBED_SIZEOF(buf), g_mtc_instance, "dev1", "pc-rig", "pc-rig-uuid");
     protocore_mtc_devices_add_item(&s, protocore_mtc_category::PROTOCORE_MTC_EVENT, "avail", "Availability", nullptr,
                                    nullptr);
     protocore_mtc_devices_add_item(&s, protocore_mtc_category::PROTOCORE_MTC_SAMPLE, "xpos", "Position", "Xpos",
@@ -1254,7 +1267,7 @@ static void h_mtc_current(embed_u8 id, HttpReq *)
 {
     static char buf[4096];
     protocore_mtc_streams s;
-    protocore_mtc_streams_begin(&s, buf, sizeof(buf), g_mtc_instance, g_mtc.next_seq, "pc-rig");
+    protocore_mtc_streams_begin(&s, buf, EMBED_SIZEOF(buf), g_mtc_instance, g_mtc.next_seq, "pc-rig");
     protocore_mtc_streams_add(&s, protocore_mtc_category::PROTOCORE_MTC_EVENT, "Availability", "avail",
                               g_mtc.next_seq - 3, "2026-07-11T10:00:00Z", "AVAILABLE");
     protocore_mtc_streams_add(&s, protocore_mtc_category::PROTOCORE_MTC_SAMPLE, "Position", "xpos", g_mtc.next_seq - 1,
@@ -1270,12 +1283,12 @@ static void h_mtc_sample(embed_u8 id, HttpReq *r)
     embed_u64 from = froms ? mtc_parse_u64(froms) : g_mtc.first_seq;
     embed_u32 count = counts ? (embed_u32)mtc_parse_u64(counts) : 100;
     static char buf[4096];
-    embed_word n = protocore_mtc_sample_query(&g_mtc, buf, sizeof(buf), g_mtc_instance, "pc-rig", from, count);
+    embed_word n = protocore_mtc_sample_query(&g_mtc, buf, EMBED_SIZEOF(buf), g_mtc_instance, "pc-rig", from, count);
     if (n == 0)
     {
         static char eb[512];
         embed_word en =
-            protocore_mtc_error(g_mtc_instance, "OUT_OF_RANGE", "sample window did not fit", eb, sizeof(eb));
+            protocore_mtc_error(g_mtc_instance, "OUT_OF_RANGE", "sample window did not fit", eb, EMBED_SIZEOF(eb));
         server.send(id, 400, "application/xml", en ? eb : "<MTConnectError/>");
         return;
     }
@@ -1307,22 +1320,22 @@ static void h_redis_parse(embed_u8 id, HttpReq *r)
     char b[112];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"values\":") - 1u), "{\"values\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"values\":") - 1u), "{\"values\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"consumed\":") - 1u), ",\"consumed\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"consumed\":") - 1u), ",\"consumed\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"len\":") - 1u), ",\"len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"clean\":") - 1u), ",\"clean\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"clean\":") - 1u), ",\"clean\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)(values)), MMGR_VU64((embed_u64)((unsigned)off)),
                                     MMGR_VU64((embed_u64)((unsigned)blen)), MMGR_VI64((embed_i64)(clean ? 1 : 0)),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
     server.send(id, 200, "application/json", b);
@@ -1338,24 +1351,24 @@ static void h_dnp3_parse(embed_u8 id, HttpReq *r)
     Dnp3Frame f;
     static embed_u8 out[300];
     embed_word ul = 0;
-    bool ok = dnp3_parse_frame(r->body, r->body_len, &f, out, sizeof(out), &ul);
+    bool ok = dnp3_parse_frame(r->body, r->body_len, &f, out, EMBED_SIZEOF(out), &ul);
     char b[128];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"parsed\":") - 1u), "{\"parsed\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"user_len\":") - 1u), ",\"user_len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"user_len\":") - 1u), ",\"user_len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"len\":") - 1u), ",\"len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)(ok ? 1 : 0)), MMGR_VU64((embed_u64)((unsigned)ul)),
                                     MMGR_VU64((embed_u64)((unsigned)r->body_len)),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 4u);
     }());
     server.send(id, 200, "application/json", b);
@@ -1375,23 +1388,23 @@ static void h_bacnet_parse(embed_u8 id, HttpReq *r)
     char b[128];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"bvlc\":") - 1u), "{\"bvlc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"bvlc\":") - 1u), "{\"bvlc\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"npdu\":") - 1u), ",\"npdu\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"npdu\":") - 1u), ",\"npdu\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"apdu_len\":") - 1u), ",\"apdu_len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"apdu_len\":") - 1u), ",\"apdu_len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"len\":") - 1u), ",\"len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)(bvlc ? 1 : 0)), MMGR_VI64((embed_i64)(npdu ? 1 : 0)),
                                     MMGR_VU64((embed_u64)(npdu ? (unsigned)info.apdu_len : 0)),
                                     MMGR_VU64((embed_u64)((unsigned)r->body_len)),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
     server.send(id, 200, "application/json", b);
@@ -1407,23 +1420,23 @@ static void h_s7_parse(embed_u8 id, HttpReq *r)
     char b[128];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"parsed\":") - 1u), "{\"parsed\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"header_len\":") - 1u), ",\"header_len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"header_len\":") - 1u), ",\"header_len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"rosctr\":") - 1u), ",\"rosctr\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"rosctr\":") - 1u), ",\"rosctr\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"len\":") - 1u), ",\"len\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"len\":") - 1u), ",\"len\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {
             MMGR_VI64((embed_i64)(ok ? 1 : 0)), MMGR_VU64((embed_u64)(ok ? (unsigned)h.header_len : 0)),
             MMGR_VU64((embed_u64)(ok ? (unsigned)h.rosctr : 0)), MMGR_VU64((embed_u64)((unsigned)r->body_len)),
             MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
     server.send(id, 200, "application/json", b);
@@ -1443,27 +1456,28 @@ static void h_iec104_parse(embed_u8 id, HttpReq *r)
         ok && a.format == Iec104Format::IEC104_I && a.asdu && iec_asdu_parse_header(a.asdu, a.asdu_len, &h, &hused);
     char b[160];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"parsed\":") - 1u), "{\"parsed\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"format\":") - 1u), ",\"format\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"asdu\":") - 1u), ",\"asdu\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"type\":") - 1u), ",\"type\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"len\":") - 1u), ",\"len\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
-                                          MMGR_END};
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"parsed\":") - 1u), "{\"parsed\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"format\":") - 1u), ",\"format\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"asdu\":") - 1u), ",\"asdu\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"type\":") - 1u), ",\"type\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"len\":") - 1u), ",\"len\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
+            MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)(ok ? 1 : 0)),
                                     MMGR_VU64((embed_u64)(ok ? (unsigned)a.format : 0)),
                                     MMGR_VI64((embed_i64)(asdu ? 1 : 0)),
                                     MMGR_VU64((embed_u64)(asdu ? (unsigned)h.type_id : 0)),
                                     MMGR_VU64((embed_u64)((unsigned)r->body_len)),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 6u);
     }());
     server.send(id, 200, "application/json", b);
@@ -1530,7 +1544,7 @@ static void h_graphql(embed_u8 id, HttpReq *r)
     static char out[512];
     out[0] = 0;
     protocore_gql_result rc =
-        protocore_graphql_execute((const char *)r->body, r->body_len, rig_gql_resolver, out, sizeof(out));
+        protocore_graphql_execute((const char *)r->body, r->body_len, rig_gql_resolver, out, EMBED_SIZEOF(out));
     server.send(id, rc == protocore_gql_result::PROTOCORE_GQL_OK ? 200 : 400, "application/json",
                 out[0] ? out : "{\"errors\":[{\"message\":\"overflow\"}]}");
 }
@@ -1554,7 +1568,7 @@ static void h_grpc(embed_u8 id, HttpReq *r)
         {
             if (f.field_number == 1 && f.wire_type == 2) // HelloRequest.name (string)
             {
-                embed_word n = f.len < sizeof(name) - 1 ? f.len : sizeof(name) - 1;
+                embed_word n = f.len < EMBED_SIZEOF(name) - 1 ? f.len : EMBED_SIZEOF(name) - 1;
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (name), .src = (f.data), .bytes = (n));
                 name[n] = 0;
             }
@@ -1568,20 +1582,20 @@ static void h_grpc(embed_u8 id, HttpReq *r)
     char msg[96];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("hello, ") - 1u), "hello, "}, MMGR_STR, MMGR_END};
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("hello, ") - 1u), "hello, "}, MMGR_STR, MMGR_END};
         const mmgr_fval values[] = {MMGR_VSTR((const char *)(name))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(EMBED_SIZEOF(msg)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
     embed_u8 pbbody[128];
     PbWriter w;
-    pb_writer_init(&w, pbbody, sizeof(pbbody));
+    pb_writer_init(&w, pbbody, EMBED_SIZEOF(pbbody));
     pb_string(&w, 1, msg); // HelloReply.message
     embed_word blen = pb_writer_finish(&w);
 
     static embed_u8 out[256];
-    embed_word off = grpcweb_frame_message(out, sizeof(out), pbbody, blen, false);
-    off += grpcweb_frame_trailer(out + off, sizeof(out) - off, 0, nullptr); // grpc-status: 0 trailer
+    embed_word off = grpcweb_frame_message(out, EMBED_SIZEOF(out), pbbody, blen, false);
+    off += grpcweb_frame_trailer(out + off, EMBED_SIZEOF(out) - off, 0, nullptr); // grpc-status: 0 trailer
     server.send(id, 200, "application/grpc-web+proto", out, off);
 }
 #endif
@@ -1624,7 +1638,7 @@ static void h_redis_probe(embed_u8 id, HttpReq *r)
                 rxlen -= used;
                 return true;
             }
-            embed_word got = protocore_client_read(cid, rx + rxlen, sizeof(rx) - rxlen);
+            embed_word got = protocore_client_read(cid, rx + rxlen, EMBED_SIZEOF(rx) - rxlen);
             rxlen += got;
             if (got == 0)
             {
@@ -1635,7 +1649,7 @@ static void h_redis_probe(embed_u8 id, HttpReq *r)
     };
     auto send_cmd = [&](const char *const *args, embed_word argc) -> bool {
         char cmd[256];
-        embed_word n = resp_encode_command(cmd, sizeof(cmd), args, nullptr, argc);
+        embed_word n = resp_encode_command(cmd, EMBED_SIZEOF(cmd), args, nullptr, argc);
         return n > 0 && protocore_client_send(cid, cmd, n);
     };
 
@@ -1650,20 +1664,21 @@ static void h_redis_probe(embed_u8 id, HttpReq *r)
 
     char b[128];
     ([&]() -> int {
-        static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"ping\":") - 1u), "{\"connected\":1,\"ping\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"set\":") - 1u), ",\"set\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"get\":") - 1u), ",\"get\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
-            MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
-            MMGR_END};
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u,
+                                           (embed_u16)(EMBED_SIZEOF("{\"connected\":1,\"ping\":") - 1u),
+                                           "{\"connected\":1,\"ping\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"set\":") - 1u), ",\"set\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"get\":") - 1u), ",\"get\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
+                                          MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)(pong)), MMGR_VI64((embed_i64)(setok)),
                                     MMGR_VI64((embed_i64)(getok)), MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 4u);
     }());
     server.send(id, 200, "application/json", b);
@@ -1724,7 +1739,7 @@ static void h_ftp_probe(embed_u8 id, HttpReq *r)
                 rxlen -= used;
                 return code;
             }
-            embed_word got = protocore_client_read(cc, (embed_u8 *)rx + rxlen, sizeof(rx) - rxlen);
+            embed_word got = protocore_client_read(cc, (embed_u8 *)rx + rxlen, EMBED_SIZEOF(rx) - rxlen);
             rxlen += got;
             if (got == 0)
             {
@@ -1735,7 +1750,7 @@ static void h_ftp_probe(embed_u8 id, HttpReq *r)
     };
     auto send_cmd = [&](const char *verb, const char *arg) -> bool {
         char cmd[128];
-        embed_word n = ftp_build_command(cmd, sizeof(cmd), verb, arg);
+        embed_word n = ftp_build_command(cmd, EMBED_SIZEOF(cmd), verb, arg);
         return n > 0 && protocore_client_send(cc, cmd, n);
     };
 
@@ -1760,7 +1775,7 @@ static void h_ftp_probe(embed_u8 id, HttpReq *r)
             embed_word used = 0;
             if (rxlen && ftp_parse_reply(rx, rxlen, &code, &used) && used)
             {
-                ll = used < sizeof(line) ? used : sizeof(line) - 1;
+                ll = used < EMBED_SIZEOF(line) ? used : EMBED_SIZEOF(line) - 1;
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (line), .src = (rx), .bytes = (ll));
                 line[ll] = 0;
                 EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (rx), .src = (rx + used), .bytes = (rxlen - used));
@@ -1768,7 +1783,7 @@ static void h_ftp_probe(embed_u8 id, HttpReq *r)
                 pasvok = (code == 227) && ftp_parse_pasv(line, ll, dip, &dport);
                 break;
             }
-            embed_word got = protocore_client_read(cc, (embed_u8 *)rx + rxlen, sizeof(rx) - rxlen);
+            embed_word got = protocore_client_read(cc, (embed_u8 *)rx + rxlen, EMBED_SIZEOF(rx) - rxlen);
             rxlen += got;
             if (got == 0)
             {
@@ -1783,22 +1798,23 @@ static void h_ftp_probe(embed_u8 id, HttpReq *r)
     {
         char dipstr[16];
         ([&]() -> int {
-            static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."},
-                                              MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."},
-                                              MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(".") - 1u), "."},
+            static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".") - 1u), "."},
+                                              MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".") - 1u), "."},
+                                              MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(".") - 1u), "."},
                                               MMGR_U64, MMGR_END};
             const mmgr_fval values[] = {MMGR_VU64((embed_u64)(dip[0])), MMGR_VU64((embed_u64)(dip[1])),
                                         MMGR_VU64((embed_u64)(dip[2])), MMGR_VU64((embed_u64)(dip[3]))};
             return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(dipstr),
-                                   .cap = (embed_word)(sizeof(dipstr)), .spec = spec, .vals = values, .nvals = 4u);
+                                   .cap = (embed_word)(EMBED_SIZEOF(dipstr)), .spec = spec, .vals = values,
+                                   .nvals = 4u);
         }());
         int dc = protocore_client_open(dipstr, dport, 4000);
         if (dc >= 0)
         {
             bool stor = send_cmd("STOR", "protocore_rig.txt") && ftp_reply_class(read_reply()) == 1; // 150 opening
-            if (stor && protocore_client_send(dc, FTP_UPLOAD, sizeof(FTP_UPLOAD) - 1))
+            if (stor && protocore_client_send(dc, FTP_UPLOAD, EMBED_SIZEOF(FTP_UPLOAD) - 1))
             {
-                sent = (int)(sizeof(FTP_UPLOAD) - 1);
+                sent = (int)(EMBED_SIZEOF(FTP_UPLOAD) - 1);
             }
             protocore_client_close(dc);                  // EOF on the data channel -> server finalizes the transfer
             storok = stor && ftp_reply_ok(read_reply()); // 226 transfer complete
@@ -1814,27 +1830,28 @@ static void h_ftp_probe(embed_u8 id, HttpReq *r)
 
     char b[192];
     ([&]() -> int {
-        static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"greet\":") - 1u), "{\"connected\":1,\"greet\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"user\":") - 1u), ",\"user\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"pass\":") - 1u), ",\"pass\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"type\":") - 1u), ",\"type\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"pasv\":") - 1u), ",\"pasv\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"stor\":") - 1u), ",\"stor\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"sent\":") - 1u), ",\"sent\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"size\":") - 1u), ",\"size\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
-            MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
-            MMGR_END};
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u,
+                                           (embed_u16)(EMBED_SIZEOF("{\"connected\":1,\"greet\":") - 1u),
+                                           "{\"connected\":1,\"greet\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"user\":") - 1u), ",\"user\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"pass\":") - 1u), ",\"pass\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"type\":") - 1u), ",\"type\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"pasv\":") - 1u), ",\"pasv\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"stor\":") - 1u), ",\"stor\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"sent\":") - 1u), ",\"sent\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"size\":") - 1u), ",\"size\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
+                                          MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)(greet)),
                                     MMGR_VI64((embed_i64)(userok)),
                                     MMGR_VI64((embed_i64)(passok)),
@@ -1844,7 +1861,7 @@ static void h_ftp_probe(embed_u8 id, HttpReq *r)
                                     MMGR_VI64((embed_i64)(sent)),
                                     MMGR_VI64((embed_i64)(sizeok)),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 9u);
     }());
     server.send(id, 200, "application/json", b);
@@ -1883,18 +1900,19 @@ static void h_smtp_probe(embed_u8 id, HttpReq *r)
 
     char b[96];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"result\":") - 1u), "{\"result\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"ok\":") - 1u), ",\"ok\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
-                                          MMGR_END};
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"result\":") - 1u), "{\"result\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"ok\":") - 1u), ",\"ok\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
+            MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)((int)rc)),
                                     MMGR_VI64((embed_i64)(rc == SmtpResult::SMTP_OK ? 1 : 0)),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 3u);
     }());
     server.send(id, 200, "application/json", b);
@@ -1963,26 +1981,27 @@ static void h_syslog_probe(embed_u8 id, HttpReq *r)
     }
 
     static char msg[512]; // larger than PROTOCORE_SYSLOG_MSG_MAX so oversized inputs test the format bound
-    url_decode(rawmsg ? rawmsg : "pc rig test message", msg, sizeof(msg));
+    url_decode(rawmsg ? rawmsg : "pc rig test message", msg, EMBED_SIZEOF(msg));
 
     syslog_init(host, port, "pc-rig", "rig-app");
     bool sent = syslog_log((SyslogSeverity)sev, msg);
 
     char b[96];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"sent\":") - 1u), "{\"sent\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"msglen\":") - 1u), ",\"msglen\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
-                                          MMGR_END};
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"sent\":") - 1u), "{\"sent\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"msglen\":") - 1u), ",\"msglen\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
+            MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)(sent ? 1 : 0)),
                                     MMGR_VU64((embed_u64)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
                                                                                .src = (msg), .cap = MMGR_CARCER_MAX))),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 3u);
     }());
     server.send(id, 200, "application/json", b);
@@ -2037,13 +2056,13 @@ static void h_nats_probe(embed_u8 id, HttpReq *r)
                 if (out->type == NatsMsgType::NATS_PING)
                 {
                     char pg[8];
-                    embed_word pn = nats_build_pong(pg, sizeof(pg));
+                    embed_word pn = nats_build_pong(pg, EMBED_SIZEOF(pg));
                     protocore_client_send(cid, pg, pn);
                     continue; // keep reading for the message we actually want
                 }
                 return true;
             }
-            embed_word got = protocore_client_read(cid, (embed_u8 *)rx + rxlen, sizeof(rx) - rxlen);
+            embed_word got = protocore_client_read(cid, (embed_u8 *)rx + rxlen, EMBED_SIZEOF(rx) - rxlen);
             rxlen += got;
             if (got == 0)
             {
@@ -2056,43 +2075,45 @@ static void h_nats_probe(embed_u8 id, HttpReq *r)
     char line[256];
     NatsMsg m;
     bool info = read_msg(&m) && m.type == NatsMsgType::NATS_INFO;
-    embed_word n = nats_build_connect(line, sizeof(line), "{\"verbose\":false,\"pedantic\":false,\"name\":\"pc-rig\"}");
+    embed_word n =
+        nats_build_connect(line, EMBED_SIZEOF(line), "{\"verbose\":false,\"pedantic\":false,\"name\":\"pc-rig\"}");
     bool sent_connect = n > 0 && protocore_client_send(cid, line, n);
-    n = nats_build_sub(line, sizeof(line), subject, nullptr, "1");
+    n = nats_build_sub(line, EMBED_SIZEOF(line), subject, nullptr, "1");
     bool subd = n > 0 && protocore_client_send(cid, line, n);
     static const embed_u8 payload[] = "hello-from-pc-rig";
-    n = nats_build_pub(line, sizeof(line), subject, nullptr, payload, sizeof(payload) - 1);
+    n = nats_build_pub(line, EMBED_SIZEOF(line), subject, nullptr, payload, EMBED_SIZEOF(payload) - 1);
     bool pubd = n > 0 && protocore_client_send(cid, line, n);
 
     // The server routes our PUB back to our own SUB as a MSG; verify the payload round-trips.
     bool got_msg = read_msg(&m) && m.type == NatsMsgType::NATS_MSG;
-    bool payload_ok = got_msg && m.payload_len == sizeof(payload) - 1 &&
+    bool payload_ok = got_msg && m.payload_len == EMBED_SIZEOF(payload) - 1 &&
                       ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (m.payload), .other = (payload),
-                                       .bytes = (sizeof(payload) - 1))) == 0;
+                                       .bytes = (EMBED_SIZEOF(payload) - 1))) == 0;
     protocore_client_close(cid);
 
     char b[160];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"info\":") - 1u), "{\"connected\":1,\"info\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"connected\":1,\"info\":") - 1u),
+             "{\"connected\":1,\"info\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"connect\":") - 1u), ",\"connect\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"connect\":") - 1u), ",\"connect\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"sub\":") - 1u), ",\"sub\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"sub\":") - 1u), ",\"sub\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"pub\":") - 1u), ",\"pub\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"pub\":") - 1u), ",\"pub\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"msg\":") - 1u), ",\"msg\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"msg\":") - 1u), ",\"msg\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {
             MMGR_VI64((embed_i64)(info)),       MMGR_VI64((embed_i64)(sent_connect && subd)),
             MMGR_VI64((embed_i64)(subd)),       MMGR_VI64((embed_i64)(pubd)),
             MMGR_VI64((embed_i64)(payload_ok)), MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 6u);
     }());
     server.send(id, 200, "application/json", b);
@@ -2145,7 +2166,7 @@ static void h_stomp_probe(embed_u8 id, HttpReq *r)
                 rxlen -= used;
                 return true;
             }
-            embed_word got = protocore_client_read(cid, (embed_u8 *)rx + rxlen, sizeof(rx) - rxlen);
+            embed_word got = protocore_client_read(cid, (embed_u8 *)rx + rxlen, EMBED_SIZEOF(rx) - rxlen);
             rxlen += got;
             if (got == 0)
             {
@@ -2157,7 +2178,7 @@ static void h_stomp_probe(embed_u8 id, HttpReq *r)
     auto send_frame = [&](const char *cmd, const char *const *k, const char *const *v, embed_word nh, const char *body,
                           embed_word blen) -> bool {
         char f[384];
-        embed_word fn = stomp_build_frame(f, sizeof(f), cmd, k, v, nh, body, blen);
+        embed_word fn = stomp_build_frame(f, EMBED_SIZEOF(f), cmd, k, v, nh, body, blen);
         return fn > 0 && protocore_client_send(cid, f, fn); // fn includes the NUL at the end, which is on the wire
     };
 
@@ -2176,7 +2197,7 @@ static void h_stomp_probe(embed_u8 id, HttpReq *r)
     static const char payload[] = "hello-from-pc-rig";
     const char *dk[] = {"destination", "content-length"};
     const char *dv[] = {dest, "20"};
-    bool sent = send_frame("SEND", dk, dv, 2, payload, sizeof(payload) - 1);
+    bool sent = send_frame("SEND", dk, dv, 2, payload, EMBED_SIZEOF(payload) - 1);
 
     // The broker routes our SEND back to our own SUBSCRIBE as a MESSAGE; verify the body round-trips.
     bool got_msg = false;
@@ -2189,9 +2210,9 @@ static void h_stomp_probe(embed_u8 id, HttpReq *r)
         if (fr.command_len == 7 &&
             ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (fr.command), .other = ("MESSAGE"), .bytes = (7))) == 0)
         {
-            got_msg = fr.body_len == sizeof(payload) - 1 &&
+            got_msg = fr.body_len == EMBED_SIZEOF(payload) - 1 &&
                       ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (fr.body), .other = (payload),
-                                       .bytes = (sizeof(payload) - 1))) == 0;
+                                       .bytes = (EMBED_SIZEOF(payload) - 1))) == 0;
         }
     }
     send_frame("DISCONNECT", nullptr, nullptr, 0, nullptr, 0);
@@ -2199,23 +2220,24 @@ static void h_stomp_probe(embed_u8 id, HttpReq *r)
 
     char b[176];
     ([&]() -> int {
-        static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"stomp\":") - 1u), "{\"connected\":1,\"stomp\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"sub\":") - 1u), ",\"sub\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"send\":") - 1u), ",\"send\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"msg\":") - 1u), ",\"msg\":"},
-            MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
-            MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
-            MMGR_END};
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u,
+                                           (embed_u16)(EMBED_SIZEOF("{\"connected\":1,\"stomp\":") - 1u),
+                                           "{\"connected\":1,\"stomp\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"sub\":") - 1u), ",\"sub\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"send\":") - 1u), ",\"send\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"msg\":") - 1u), ",\"msg\":"},
+                                          MMGR_I64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
+                                          MMGR_U64,
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
+                                          MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)(connected)), MMGR_VI64((embed_i64)(subd)),
                                     MMGR_VI64((embed_i64)(sent)), MMGR_VI64((embed_i64)(got_msg)),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
     server.send(id, 200, "application/json", b);
@@ -2288,13 +2310,13 @@ static void h_xmpp_probe(embed_u8 id, HttpReq *r)
                     return true;
                 }
             }
-            embed_word got = protocore_client_read(cid, (embed_u8 *)rx + rxlen, sizeof(rx) - 1 - rxlen);
+            embed_word got = protocore_client_read(cid, (embed_u8 *)rx + rxlen, EMBED_SIZEOF(rx) - 1 - rxlen);
             rxlen += got;
             if (got == 0)
             {
                 delay(5);
             }
-            if (rxlen >= sizeof(rx) - 1) // keep the newest half; thus a marker across the cut survives
+            if (rxlen >= EMBED_SIZEOF(rx) - 1) // keep the newest half; thus a marker across the cut survives
             {
                 EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (rx), .src = (rx + rxlen / 2),
                            .bytes = (rxlen - rxlen / 2));
@@ -2308,14 +2330,14 @@ static void h_xmpp_probe(embed_u8 id, HttpReq *r)
     char jid[128];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("@") - 1u), "@"}, MMGR_STR, MMGR_END};
+            MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("@") - 1u), "@"}, MMGR_STR, MMGR_END};
         const mmgr_fval values[] = {MMGR_VSTR((const char *)(user)), MMGR_VSTR((const char *)(domain))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(jid), .cap = (embed_word)(sizeof(jid)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(jid), .cap = (embed_word)(EMBED_SIZEOF(jid)),
                                .spec = spec, .vals = values, .nvals = 2u);
     }());
 
     // 1. open the stream (to=domain) and read the server's features (SASL mechanisms).
-    embed_word n = protocore_xmpp_stream_open(jid, domain, bufo, sizeof(bufo));
+    embed_word n = protocore_xmpp_stream_open(jid, domain, bufo, EMBED_SIZEOF(bufo));
     protocore_client_send(cid, bufo, n);
     bool features = read_until("</stream:features>");
 
@@ -2323,12 +2345,12 @@ static void h_xmpp_probe(embed_u8 id, HttpReq *r)
     embed_u8 plain[192];
     embed_word pl = 0;
     plain[pl++] = 0;
-    for (const char *u = user; *u && pl < sizeof(plain); u++)
+    for (const char *u = user; *u && pl < EMBED_SIZEOF(plain); u++)
     {
         plain[pl++] = (embed_u8)*u;
     }
     plain[pl++] = 0;
-    for (const char *p = pass; *p && pl < sizeof(plain); p++)
+    for (const char *p = pass; *p && pl < EMBED_SIZEOF(plain); p++)
     {
         plain[pl++] = (embed_u8)*p;
     }
@@ -2337,33 +2359,33 @@ static void h_xmpp_probe(embed_u8 id, HttpReq *r)
     int an = ([&]() -> int {
         static const mmgr_field spec[] = {
             {MMGR_FK_LIT, 0u,
-             (embed_u16)(sizeof("<auth xmlns='urn:ietf:params:xml:ns:xmpp-sasl' mechanism='PLAIN'>") - 1u),
+             (embed_u16)(EMBED_SIZEOF("<auth xmlns='urn:ietf:params:xml:ns:xmpp-sasl' mechanism='PLAIN'>") - 1u),
              "<auth xmlns='urn:ietf:params:xml:ns:xmpp-sasl' mechanism='PLAIN'>"},
             MMGR_STR,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("</auth>") - 1u), "</auth>"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("</auth>") - 1u), "</auth>"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VSTR((const char *)(b64))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(bufo), .cap = (embed_word)(sizeof(bufo)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(bufo), .cap = (embed_word)(EMBED_SIZEOF(bufo)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
     protocore_client_send(cid, bufo, an);
     bool auth = read_until("<success");
 
     // 3. restart the stream, read the bind feature, bind a resource, read the result JID.
-    n = protocore_xmpp_stream_open(jid, domain, bufo, sizeof(bufo));
+    n = protocore_xmpp_stream_open(jid, domain, bufo, EMBED_SIZEOF(bufo));
     protocore_client_send(cid, bufo, n);
     bool restart = read_until("</stream:features>");
     n = protocore_xmpp_iq("set", "bind1",
                           "<bind xmlns='urn:ietf:params:xml:ns:xmpp-bind'><resource>rig</resource></bind>", bufo,
-                          sizeof(bufo));
+                          EMBED_SIZEOF(bufo));
     protocore_client_send(cid, bufo, n);
     bool bind = read_until("</iq>");
 
     // 4. presence, then a chat message the server captures + validates.
-    n = protocore_xmpp_presence(nullptr, bufo, sizeof(bufo));
+    n = protocore_xmpp_presence(nullptr, bufo, EMBED_SIZEOF(bufo));
     protocore_client_send(cid, bufo, n);
     n = protocore_xmpp_message(to && to[0] ? to : "sink@pc.local", nullptr, "chat", "hello-from-pc-rig", bufo,
-                               sizeof(bufo));
+                               EMBED_SIZEOF(bufo));
     bool message = n > 0 && protocore_client_send(cid, bufo, n);
 
     protocore_client_send(cid, "</stream:stream>", 16);
@@ -2371,26 +2393,27 @@ static void h_xmpp_probe(embed_u8 id, HttpReq *r)
 
     char b[192];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"features\":") - 1u),
-                                           "{\"connected\":1,\"features\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"auth\":") - 1u), ",\"auth\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"restart\":") - 1u), ",\"restart\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"bind\":") - 1u), ",\"bind\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"message\":") - 1u), ",\"message\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
-                                          MMGR_END};
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"connected\":1,\"features\":") - 1u),
+             "{\"connected\":1,\"features\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"auth\":") - 1u), ",\"auth\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"restart\":") - 1u), ",\"restart\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"bind\":") - 1u), ",\"bind\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"message\":") - 1u), ",\"message\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
+            MMGR_END};
         const mmgr_fval values[] = {
             MMGR_VI64((embed_i64)(features)), MMGR_VI64((embed_i64)(auth)),
             MMGR_VI64((embed_i64)(restart)),  MMGR_VI64((embed_i64)(bind)),
             MMGR_VI64((embed_i64)(message)),  MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 6u);
     }());
     server.send(id, 200, "application/json", b);
@@ -2497,7 +2520,7 @@ static void h_amqp_probe(embed_u8 id, HttpReq *r)
                 rxlen -= consumed;
                 return ok;
             }
-            embed_word got = protocore_client_read(cid, rx + rxlen, sizeof(rx) - rxlen);
+            embed_word got = protocore_client_read(cid, rx + rxlen, EMBED_SIZEOF(rx) - rxlen);
             rxlen += got;
             if (got == 0)
             {
@@ -2511,7 +2534,7 @@ static void h_amqp_probe(embed_u8 id, HttpReq *r)
     embed_u16 cls = 0, mth = 0;
 
     // 1. protocol header -> Connection.Start (10,10)
-    embed_word hn = amqp_protocol_header(frame, sizeof(frame));
+    embed_word hn = amqp_protocol_header(frame, EMBED_SIZEOF(frame));
     protocore_client_send(cid, frame, hn);
     bool start = read_method(&cls, &mth) && cls == 10 && mth == 10;
 
@@ -2521,18 +2544,18 @@ static void h_amqp_probe(embed_u8 id, HttpReq *r)
     embed_u8 resp[160];
     embed_word rn = 0;
     resp[rn++] = 0;
-    for (const char *u = user; *u && rn < sizeof(resp); u++)
+    for (const char *u = user; *u && rn < EMBED_SIZEOF(resp); u++)
     {
         resp[rn++] = (embed_u8)*u;
     }
     resp[rn++] = 0;
-    for (const char *p = pass; *p && rn < sizeof(resp); p++)
+    for (const char *p = pass; *p && rn < EMBED_SIZEOF(resp); p++)
     {
         resp[rn++] = (embed_u8)*p;
     }
     an = amqp_put_longstr(abuf, an, resp, rn);
     an = amqp_put_shortstr(abuf, an, "en_US");
-    embed_word fn = amqp_build_method(frame, sizeof(frame), 0, 10, 11, abuf, an);
+    embed_word fn = amqp_build_method(frame, EMBED_SIZEOF(frame), 0, 10, 11, abuf, an);
     protocore_client_send(cid, frame, fn);
 
     // 3. read Connection.Tune (10,30) -> Tune-Ok (10,31) -> Connection.Open (10,40) -> read Open-Ok (10,41)
@@ -2540,18 +2563,18 @@ static void h_amqp_probe(embed_u8 id, HttpReq *r)
     an = amqp_put_u16(abuf, 0, 0);
     an = amqp_put_u32(abuf, an, 131072);
     an = amqp_put_u16(abuf, an, 0);
-    fn = amqp_build_method(frame, sizeof(frame), 0, 10, 31, abuf, an);
+    fn = amqp_build_method(frame, EMBED_SIZEOF(frame), 0, 10, 31, abuf, an);
     protocore_client_send(cid, frame, fn);
     an = amqp_put_shortstr(abuf, 0, "/");
     an = amqp_put_shortstr(abuf, an, "");
     abuf[an++] = 0; // reserved-2 bit
-    fn = amqp_build_method(frame, sizeof(frame), 0, 10, 40, abuf, an);
+    fn = amqp_build_method(frame, EMBED_SIZEOF(frame), 0, 10, 40, abuf, an);
     protocore_client_send(cid, frame, fn);
     bool openok = read_method(&cls, &mth) && cls == 10 && mth == 41;
 
     // 4. Channel.Open (20,10) on channel 1 -> read Channel.Open-Ok (20,11)
     an = amqp_put_shortstr(abuf, 0, "");
-    fn = amqp_build_method(frame, sizeof(frame), 1, 20, 10, abuf, an);
+    fn = amqp_build_method(frame, EMBED_SIZEOF(frame), 1, 20, 10, abuf, an);
     protocore_client_send(cid, frame, fn);
     bool chanok = read_method(&cls, &mth) && cls == 20 && mth == 11;
 
@@ -2560,18 +2583,18 @@ static void h_amqp_probe(embed_u8 id, HttpReq *r)
     an = amqp_put_shortstr(abuf, an, ""); // exchange (default)
     an = amqp_put_shortstr(abuf, an, rk); // routing-key
     abuf[an++] = 0;                       // mandatory/immediate bits
-    fn = amqp_build_method(frame, sizeof(frame), 1, 60, 40, abuf, an);
+    fn = amqp_build_method(frame, EMBED_SIZEOF(frame), 1, 60, 40, abuf, an);
     protocore_client_send(cid, frame, fn);
     static const char body[] = "hello-from-pc-rig";
-    embed_word blen = sizeof(body) - 1;
+    embed_word blen = EMBED_SIZEOF(body) - 1;
     an = amqp_put_u16(abuf, 0, 60);               // content class-id
     an = amqp_put_u16(abuf, an, 0);               // weight
     an = amqp_put_u32(abuf, an, 0);               // body-size (high 32 bits of the uint64)
     an = amqp_put_u32(abuf, an, (embed_u32)blen); // body-size (low 32)
     an = amqp_put_u16(abuf, an, 0);               // property-flags (none)
-    fn = amqp_build_frame(frame, sizeof(frame), AMQP_FRAME_HEADER, 1, abuf, an);
+    fn = amqp_build_frame(frame, EMBED_SIZEOF(frame), AMQP_FRAME_HEADER, 1, abuf, an);
     protocore_client_send(cid, frame, fn);
-    fn = amqp_build_frame(frame, sizeof(frame), AMQP_FRAME_BODY, 1, (const embed_u8 *)body, blen);
+    fn = amqp_build_frame(frame, EMBED_SIZEOF(frame), AMQP_FRAME_BODY, 1, (const embed_u8 *)body, blen);
     bool published = fn > 0 && protocore_client_send(cid, frame, fn);
 
     protocore_client_close(cid);
@@ -2579,25 +2602,26 @@ static void h_amqp_probe(embed_u8 id, HttpReq *r)
     char b[176];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"start\":") - 1u), "{\"connected\":1,\"start\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"connected\":1,\"start\":") - 1u),
+             "{\"connected\":1,\"start\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"tune\":") - 1u), ",\"tune\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"tune\":") - 1u), ",\"tune\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"openok\":") - 1u), ",\"openok\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"openok\":") - 1u), ",\"openok\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"chanok\":") - 1u), ",\"chanok\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"chanok\":") - 1u), ",\"chanok\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"published\":") - 1u), ",\"published\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"published\":") - 1u), ",\"published\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {
             MMGR_VI64((embed_i64)(start)),     MMGR_VI64((embed_i64)(tune)),
             MMGR_VI64((embed_i64)(openok)),    MMGR_VI64((embed_i64)(chanok)),
             MMGR_VI64((embed_i64)(published)), MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 6u);
     }());
     server.send(id, 200, "application/json", b);
@@ -2654,7 +2678,7 @@ static void h_wamp_probe(embed_u8 id, HttpReq *r)
             if (rxlen && ws_client_parse_frame(rx, rxlen, &opcode, &fin, &poff, &plen, &consumed))
             {
                 bool got = false;
-                if (opcode == (embed_u8)WsClientOpcode::WSC_OP_TEXT && plen < sizeof(msgbuf))
+                if (opcode == (embed_u8)WsClientOpcode::WSC_OP_TEXT && plen < EMBED_SIZEOF(msgbuf))
                 {
                     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msgbuf), .src = (rx + poff), .bytes = (plen));
                     msgbuf[plen] = '\0';
@@ -2669,7 +2693,7 @@ static void h_wamp_probe(embed_u8 id, HttpReq *r)
                 }
                 continue; // control frame (ping/pong/close) - keep reading
             }
-            embed_word g = protocore_client_read(cid, rx + rxlen, sizeof(rx) - rxlen);
+            embed_word g = protocore_client_read(cid, rx + rxlen, EMBED_SIZEOF(rx) - rxlen);
             rxlen += g;
             if (g == 0)
             {
@@ -2683,8 +2707,8 @@ static void h_wamp_probe(embed_u8 id, HttpReq *r)
         embed_u32 rnd = esp_random();
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mask), .src = (&rnd), .bytes = (4));
         static embed_u8 fr[640];
-        embed_word fn =
-            ws_client_build_frame(fr, sizeof(fr), WsClientOpcode::WSC_OP_TEXT, (const embed_u8 *)json, jlen, mask);
+        embed_word fn = ws_client_build_frame(fr, EMBED_SIZEOF(fr), WsClientOpcode::WSC_OP_TEXT, (const embed_u8 *)json,
+                                              jlen, mask);
         return fn > 0 && protocore_client_send(cid, fr, fn);
     };
 
@@ -2696,18 +2720,18 @@ static void h_wamp_probe(embed_u8 id, HttpReq *r)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (keyraw + i * 4), .src = (&rr), .bytes = (4));
     }
     char key[25];
-    base64_encode(keyraw, sizeof(keyraw), key);
+    base64_encode(keyraw, EMBED_SIZEOF(keyraw), key);
     char expect[32];
-    ws_client_accept_for_key(key, expect, sizeof(expect));
+    ws_client_accept_for_key(key, expect, EMBED_SIZEOF(expect));
     static embed_u8 hs[256];
-    embed_word hn = ws_client_build_handshake(hs, sizeof(hs), host, "/ws", key, "wamp.2.json");
+    embed_word hn = ws_client_build_handshake(hs, EMBED_SIZEOF(hs), host, "/ws", key, "wamp.2.json");
     protocore_client_send(cid, hs, hn);
 
     bool upgraded = false;
     embed_u32 t0 = millis();
     while (millis() - t0 < 3000)
     {
-        embed_word g = protocore_client_read(cid, rx + rxlen, sizeof(rx) - rxlen);
+        embed_word g = protocore_client_read(cid, rx + rxlen, EMBED_SIZEOF(rx) - rxlen);
         rxlen += g;
         int hdr_end = -1;
         for (embed_word i = 0; i + 3 < rxlen; i++)
@@ -2742,18 +2766,18 @@ static void h_wamp_probe(embed_u8 id, HttpReq *r)
     int ty = 0;
 
     // 2. HELLO -> WELCOME
-    embed_word n = wamp_build_hello(buf, sizeof(buf), "com.pc.realm",
+    embed_word n = wamp_build_hello(buf, EMBED_SIZEOF(buf), "com.pc.realm",
                                     "{\"roles\":{\"subscriber\":{},\"publisher\":{},\"caller\":{}}}");
     send_wamp(buf, n);
     bool welcome = read_wamp() && wamp_get_type(msgbuf, &ty) && ty == WAMP_WELCOME;
 
     // 3. SUBSCRIBE -> SUBSCRIBED
-    n = wamp_build_subscribe(buf, sizeof(buf), 1, topic, nullptr);
+    n = wamp_build_subscribe(buf, EMBED_SIZEOF(buf), 1, topic, nullptr);
     send_wamp(buf, n);
     bool subscribed = read_wamp() && wamp_get_type(msgbuf, &ty) && ty == WAMP_SUBSCRIBED;
 
     // 4. PUBLISH (acknowledge + exclude_me=false so the router routes the EVENT back) -> PUBLISHED + EVENT
-    n = wamp_build_publish(buf, sizeof(buf), 2, topic, "{\"acknowledge\":true,\"exclude_me\":false}",
+    n = wamp_build_publish(buf, EMBED_SIZEOF(buf), 2, topic, "{\"acknowledge\":true,\"exclude_me\":false}",
                            "[\"hello-from-pc-rig\"]", nullptr);
     send_wamp(buf, n);
     bool published = false, event = false;
@@ -2776,37 +2800,37 @@ static void h_wamp_probe(embed_u8 id, HttpReq *r)
     }
 
     // 5. CALL -> RESULT
-    n = wamp_build_call(buf, sizeof(buf), 3, "com.pc.echo", nullptr, "[42]", nullptr);
+    n = wamp_build_call(buf, EMBED_SIZEOF(buf), 3, "com.pc.echo", nullptr, "[42]", nullptr);
     send_wamp(buf, n);
     bool result = read_wamp() && wamp_get_type(msgbuf, &ty) && ty == WAMP_RESULT;
 
-    n = wamp_build_goodbye(buf, sizeof(buf), "wamp.close.normal", nullptr);
+    n = wamp_build_goodbye(buf, EMBED_SIZEOF(buf), "wamp.close.normal", nullptr);
     send_wamp(buf, n);
     protocore_client_close(cid);
 
     char b[176];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"welcome\":") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"connected\":1,\"welcome\":") - 1u),
              "{\"connected\":1,\"welcome\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"subscribed\":") - 1u), ",\"subscribed\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"subscribed\":") - 1u), ",\"subscribed\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"published\":") - 1u), ",\"published\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"published\":") - 1u), ",\"published\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"event\":") - 1u), ",\"event\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"event\":") - 1u), ",\"event\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"result\":") - 1u), ",\"result\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"result\":") - 1u), ",\"result\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {
             MMGR_VI64((embed_i64)(welcome)),   MMGR_VI64((embed_i64)(subscribed)),
             MMGR_VI64((embed_i64)(published)), MMGR_VI64((embed_i64)(event)),
             MMGR_VI64((embed_i64)(result)),    MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 6u);
     }());
     server.send(id, 200, "application/json", b);
@@ -2823,20 +2847,20 @@ static void h_wamp_probe(embed_u8 id, HttpReq *r)
 static void h_sep2_dcap(embed_u8 id, HttpReq *)
 {
     static char buf[512];
-    embed_word n = protocore_sep2_device_capability(900, "/edev", "/derp", buf, sizeof(buf));
+    embed_word n = protocore_sep2_device_capability(900, "/edev", "/derp", buf, EMBED_SIZEOF(buf));
     server.send(id, 200, "application/sep+xml", (const embed_u8 *)buf, n);
 }
 static void h_sep2_edev(embed_u8 id, HttpReq *)
 {
     static char buf[512];
     embed_word n =
-        protocore_sep2_end_device(123456789ULL, "3E4FA1B2C3D4E5F60718293A4B5C6D7E", "/edev/0", buf, sizeof(buf));
+        protocore_sep2_end_device(123456789ULL, "3E4FA1B2C3D4E5F60718293A4B5C6D7E", "/edev/0", buf, EMBED_SIZEOF(buf));
     server.send(id, 200, "application/sep+xml", (const embed_u8 *)buf, n);
 }
 static void h_sep2_derc(embed_u8 id, HttpReq *)
 {
     static char buf[512];
-    embed_word n = protocore_sep2_der_control("A1B2C3D4E5F6", 1720000000u, 3600u, -1500, buf, sizeof(buf));
+    embed_word n = protocore_sep2_der_control("A1B2C3D4E5F6", 1720000000u, 3600u, -1500, buf, EMBED_SIZEOF(buf));
     server.send(id, 200, "application/sep+xml", (const embed_u8 *)buf, n);
 }
 #endif // PROTOCORE_ENABLE_SEP2
@@ -2853,13 +2877,14 @@ static void h_openadr_event(embed_u8 id, HttpReq *)
         {1720003600u, 3600u, "PRICE", 0.125},
     };
     static char buf[512];
-    embed_word n = protocore_openadr_event("program-1", "pc-dr-event", iv, 2, buf, sizeof(buf));
+    embed_word n = protocore_openadr_event("program-1", "pc-dr-event", iv, 2, buf, EMBED_SIZEOF(buf));
     server.send(id, 200, "application/json", (const embed_u8 *)buf, n);
 }
 static void h_openadr_report(embed_u8 id, HttpReq *)
 {
     static char buf[512];
-    embed_word n = protocore_openadr_report("program-1", "event-9", "meter-A", -2.5, 1720000000u, buf, sizeof(buf));
+    embed_word n =
+        protocore_openadr_report("program-1", "event-9", "meter-A", -2.5, 1720000000u, buf, EMBED_SIZEOF(buf));
     server.send(id, 200, "application/json", (const embed_u8 *)buf, n);
 }
 #endif // PROTOCORE_ENABLE_OPENADR
@@ -2892,7 +2917,7 @@ static void h_statsd_probe(embed_u8 id, HttpReq *r)
     char tc = (types && types[0]) ? types[0] : 'c';
 
     static char name[512]; // larger than PROTOCORE_STATSD_LINE_MAX so oversized names test the format bound
-    url_decode(rawname ? rawname : "pc.rig.metric", name, sizeof(name));
+    url_decode(rawname ? rawname : "pc.rig.metric", name, EMBED_SIZEOF(name));
 
     // Parse the value as a signed integer by hand (no stdlib in the library zone; this is app code but keep it
     // consistent). Sets use the raw string member instead.
@@ -2920,8 +2945,8 @@ static void h_statsd_probe(embed_u8 id, HttpReq *r)
                                   : StatsdType::STATSD_COUNTER;
     // A statsd_format preview tells us whether the line fits (the emit helper drops it silently if not).
     char preview[PROTOCORE_STATSD_LINE_MAX];
-    embed_word plen =
-        statsd_format(preview, sizeof(preview), name, (st == StatsdType::STATSD_SET) ? name : value, st, 1.0f, nullptr);
+    embed_word plen = statsd_format(preview, EMBED_SIZEOF(preview), name, (st == StatsdType::STATSD_SET) ? name : value,
+                                    st, 1.0f, nullptr);
     if (st == StatsdType::STATSD_GAUGE)
     {
         statsd_gauge(name, v);
@@ -2941,21 +2966,22 @@ static void h_statsd_probe(embed_u8 id, HttpReq *r)
 
     char b[112];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"sent\":") - 1u), "{\"sent\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"linelen\":") - 1u), ",\"linelen\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"namelen\":") - 1u), ",\"namelen\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
-                                          MMGR_END};
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"sent\":") - 1u), "{\"sent\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"linelen\":") - 1u), ",\"linelen\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"namelen\":") - 1u), ",\"namelen\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
+            MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)(plen > 0 ? 1 : 0)), MMGR_VU64((embed_u64)((unsigned)plen)),
                                     MMGR_VU64((embed_u64)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
                                                                                .src = (name), .cap = MMGR_CARCER_MAX))),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 4u);
     }());
     server.send(id, 200, "application/json", b);
@@ -2978,29 +3004,30 @@ static void h_jwt_verify(embed_u8 id, HttpReq *r)
         return;
     }
     long now = (long)protocore_time_now();
-    bool sig = jwt_bearer_valid(auth, JWT_RIG_SECRET, sizeof(JWT_RIG_SECRET) - 1);
-    bool valid = jwt_bearer_valid_at(auth, JWT_RIG_SECRET, sizeof(JWT_RIG_SECRET) - 1, now, 60);
+    bool sig = jwt_bearer_valid(auth, JWT_RIG_SECRET, EMBED_SIZEOF(JWT_RIG_SECRET) - 1);
+    bool valid = jwt_bearer_valid_at(auth, JWT_RIG_SECRET, EMBED_SIZEOF(JWT_RIG_SECRET) - 1, now, 60);
 
     char b[128];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"sig\":") - 1u), "{\"sig\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"valid\":") - 1u), ",\"valid\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"now\":") - 1u), ",\"now\":"},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"tlen\":") - 1u), ",\"tlen\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
-                                          MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
-                                          MMGR_END};
+        static const mmgr_field spec[] = {
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"sig\":") - 1u), "{\"sig\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"valid\":") - 1u), ",\"valid\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"now\":") - 1u), ",\"now\":"},
+            MMGR_I64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"tlen\":") - 1u), ",\"tlen\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
+            MMGR_U64,
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
+            MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)(sig)), MMGR_VI64((embed_i64)(valid)),
                                     MMGR_VI64((embed_i64)(now)),
                                     MMGR_VU64((embed_u64)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
                                                                                .src = (auth), .cap = MMGR_CARCER_MAX))),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
     server.send(id, 200, "application/json", b);
@@ -3095,7 +3122,7 @@ void setup()
     {
         static embed_u8 ssregs[160]; // (2 marker + 2 header + 66 body + 2 end) regs * 2 bytes = 144
         SunSpecWriter w;
-        sunspec_writer_init(&w, ssregs, sizeof(ssregs));
+        sunspec_writer_init(&w, ssregs, EMBED_SIZEOF(ssregs));
         sunspec_write_marker(&w);
         sunspec_write_model_header(&w, SUNSPEC_COMMON_MODEL, 66); // Common model, 66 body registers
         sunspec_write_string(&w, "PROTOCORE", 16);                // Mn (manufacturer)

@@ -199,9 +199,9 @@ static const embed_u8 RSA_E[3] = {0x01, 0x00, 0x01};
 
 // The working set of each call, one at a time. The RSA signature takes the most.
 EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 g_work[24u * 1024u];
-EMBED_STATIC_ASSERT(IDEMIP_RSA_SIGN_BYTES <= sizeof(g_work), "the working set must hold an RSA signature");
-EMBED_STATIC_ASSERT(IDEMIP_DH_GROUP14_WORK_BYTES <= sizeof(g_work), "the working set must hold a group 14 power");
-EMBED_STATIC_ASSERT(IDEMIP_ML_KEM_WORK_BYTES <= sizeof(g_work), "the working set must hold ML-KEM");
+EMBED_STATIC_ASSERT(IDEMIP_RSA_SIGN_BYTES <= EMBED_SIZEOF(g_work), "the working set must hold an RSA signature");
+EMBED_STATIC_ASSERT(IDEMIP_DH_GROUP14_WORK_BYTES <= EMBED_SIZEOF(g_work), "the working set must hold a group 14 power");
+EMBED_STATIC_ASSERT(IDEMIP_ML_KEM_WORK_BYTES <= EMBED_SIZEOF(g_work), "the working set must hold ML-KEM");
 
 static embed_u8 g_octets[1024u + 64u]; // the message of a bulk operation, with room for a length and a tag
 static const embed_u32 BULK = 1024u;   // its octets
@@ -227,7 +227,7 @@ static bool digest_is(const embed_u8 *msg, embed_word len, const embed_u8 *want)
 }
 
 // The random octets of the benchmark: a count, because the time does not depend on them
-static embed_bool count_octets(embed_u8 *out, size_t len)
+static embed_bool count_octets(embed_u8 *out, embed_size len)
 {
     static embed_u32 s_next = 1u;
     for (embed_word at = 0u; at < len; at++)
@@ -242,15 +242,15 @@ static void check_hashes()
 {
     static const embed_u8 ABC[3] = {'a', 'b', 'c'};
     sha1.begin(g_work);
-    sha1.take(g_work, ABC, sizeof(ABC));
-    check("sha1", same(sha1.finish(g_work), SHA1_ABC, sizeof(SHA1_ABC)));
-    check("sha256", digest_is(ABC, sizeof(ABC), SHA256_ABC));
+    sha1.take(g_work, ABC, EMBED_SIZEOF(ABC));
+    check("sha1", same(sha1.finish(g_work), SHA1_ABC, EMBED_SIZEOF(SHA1_ABC)));
+    check("sha256", digest_is(ABC, EMBED_SIZEOF(ABC), SHA256_ABC));
     sha512.begin384(g_work);
-    sha512.take(g_work, ABC, sizeof(ABC));
-    check("sha384", same(sha512.finish(g_work), SHA384_ABC, sizeof(SHA384_ABC)));
+    sha512.take(g_work, ABC, EMBED_SIZEOF(ABC));
+    check("sha384", same(sha512.finish(g_work), SHA384_ABC, EMBED_SIZEOF(SHA384_ABC)));
     sha512.begin(g_work);
-    sha512.take(g_work, ABC, sizeof(ABC));
-    check("sha512", same(sha512.finish(g_work), SHA512_ABC, sizeof(SHA512_ABC)));
+    sha512.take(g_work, ABC, EMBED_SIZEOF(ABC));
+    check("sha512", same(sha512.finish(g_work), SHA512_ABC, EMBED_SIZEOF(SHA512_ABC)));
 
     // A block at each alignment, and a message of several blocks. The digest must not depend on either.
     embed_u8 first[IDEMIP_SHA256_LEN];
@@ -267,17 +267,17 @@ static void check_hashes()
         const embed_u8 *const digest = sha256.finish(g_work);
         if (shift == 0u)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = digest, .bytes = sizeof(first));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = digest, .bytes = EMBED_SIZEOF(first));
         }
-        good = good && same(digest, first, sizeof(first));
+        good = good && same(digest, first, EMBED_SIZEOF(first));
         sha512.begin(g_work);
         sha512.take(g_work, g_octets + shift, 300u);
         const embed_u8 *const digest512 = sha512.finish(g_work);
         if (shift == 0u)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first512, .src = digest512, .bytes = sizeof(first512));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first512, .src = digest512, .bytes = EMBED_SIZEOF(first512));
         }
-        good = good && same(digest512, first512, sizeof(first512));
+        good = good && same(digest512, first512, EMBED_SIZEOF(first512));
     }
     check("sha alignment", good);
 }
@@ -287,10 +287,10 @@ static void check_aes()
     embed_u8 out[16];
     bool made = aes_ctr.key(g_work, AES_KEY, 16u);
     aes_ctr.encrypt(g_work, AES_IN, out);
-    check("aes128", made && same(out, AES128_OUT, sizeof(out)));
+    check("aes128", made && same(out, AES128_OUT, EMBED_SIZEOF(out)));
     made = aes_ctr.key(g_work, AES_KEY, 32u);
     aes_ctr.encrypt(g_work, AES_IN, out);
-    check("aes256", made && same(out, AES256_OUT, sizeof(out)));
+    check("aes256", made && same(out, AES256_OUT, EMBED_SIZEOF(out)));
 }
 
 static void check_products()
@@ -299,30 +299,31 @@ static void check_products()
     static embed_u8 number[IDEMIP_DH_GROUP14_LEN];
     static embed_u8 shared[IDEMIP_DH_GROUP14_LEN];
     const RsaKey secret_key = {
-        .modulus = RSA_N, .modulus_len = sizeof(RSA_N), .exponent = RSA_D, .exponent_len = sizeof(RSA_D)};
+        .modulus = RSA_N, .modulus_len = EMBED_SIZEOF(RSA_N), .exponent = RSA_D, .exponent_len = EMBED_SIZEOF(RSA_D)};
     const RsaKey public_key = {
-        .modulus = RSA_N, .modulus_len = sizeof(RSA_N), .exponent = RSA_E, .exponent_len = sizeof(RSA_E)};
-    const RsaMessage message = {.text = TEXT, .len = sizeof(TEXT), .digest = IDEMIP_SHA256_LEN};
-    check("rsa verify", rsa.pkcs1_verify(g_work, &public_key, &message, RSA_SIG, sizeof(RSA_SIG)));
-    check("rsa sign", rsa.pkcs1_sign(g_work, &secret_key, &message, number) && same(number, RSA_SIG, sizeof(RSA_SIG)));
+        .modulus = RSA_N, .modulus_len = EMBED_SIZEOF(RSA_N), .exponent = RSA_E, .exponent_len = EMBED_SIZEOF(RSA_E)};
+    const RsaMessage message = {.text = TEXT, .len = EMBED_SIZEOF(TEXT), .digest = IDEMIP_SHA256_LEN};
+    check("rsa verify", rsa.pkcs1_verify(g_work, &public_key, &message, RSA_SIG, EMBED_SIZEOF(RSA_SIG)));
+    check("rsa sign",
+          rsa.pkcs1_sign(g_work, &secret_key, &message, number) && same(number, RSA_SIG, EMBED_SIZEOF(RSA_SIG)));
 
-    const embed_u8 *const secret = RSA_D + sizeof(RSA_D) - 32u;
+    const embed_u8 *const secret = RSA_D + EMBED_SIZEOF(RSA_D) - 32u;
     bool made = dh_group14.public_key(g_work, secret, 32u, number);
-    check("group14 public", made && digest_is(number, sizeof(number), DH_PUBLIC_SHA256));
+    check("group14 public", made && digest_is(number, EMBED_SIZEOF(number), DH_PUBLIC_SHA256));
     made = dh_group14.shared(g_work, secret, 32u, number, shared);
-    check("group14 shared", made && digest_is(shared, sizeof(shared), DH_SHARED_SHA256));
+    check("group14 shared", made && digest_is(shared, EMBED_SIZEOF(shared), DH_SHARED_SHA256));
 
     static const embed_u8 SAMPLE[6] = {'s', 'a', 'm', 'p', 'l', 'e'};
     embed_u8 key[IDEMIP_ECDSA_P256_PUBLIC_LEN];
     embed_u8 sig[IDEMIP_ECDSA_P256_SIG_LEN];
     made = ecdsa_p256.public_key(g_work, P256_SECRET, key) &&
-           ecdsa_p256.sign(g_work, P256_SECRET, SAMPLE, sizeof(SAMPLE), sig);
-    check("ecdsa sign", made && same(sig, P256_SIG, sizeof(sig)));
-    check("ecdsa verify", ecdsa_p256.verify(g_work, key, SAMPLE, sizeof(SAMPLE), P256_SIG));
+           ecdsa_p256.sign(g_work, P256_SECRET, SAMPLE, EMBED_SIZEOF(SAMPLE), sig);
+    check("ecdsa sign", made && same(sig, P256_SIG, EMBED_SIZEOF(sig)));
+    check("ecdsa verify", ecdsa_p256.verify(g_work, key, SAMPLE, EMBED_SIZEOF(SAMPLE), P256_SIG));
     sig[40] ^= 1u;
-    check("ecdsa refusal", !ecdsa_p256.verify(g_work, key, SAMPLE, sizeof(SAMPLE), sig));
+    check("ecdsa refusal", !ecdsa_p256.verify(g_work, key, SAMPLE, EMBED_SIZEOF(SAMPLE), sig));
     embed_u8 x[IDEMIP_ECDH_P256_LEN];
-    check("ecdh", ecdh_p256.shared(g_work, ECDH_SECRET, ECDH_PEER, x) && same(x, ECDH_SHARED, sizeof(x)));
+    check("ecdh", ecdh_p256.shared(g_work, ECDH_SECRET, ECDH_PEER, x) && same(x, ECDH_SHARED, EMBED_SIZEOF(x)));
 }
 
 static void check_ed25519()
@@ -331,9 +332,9 @@ static void check_ed25519()
     embed_u8 key[IDEMIP_ED25519_KEY_LEN];
     embed_u8 sig[IDEMIP_ED25519_SIG_LEN];
     ed25519.public_key(g_work, ED_SEED, key);
-    ed25519.sign(g_work, ED_SEED, TEXT, sizeof(TEXT), sig);
-    check("ed25519", same(key, ED_PUBLIC, sizeof(key)) && same(sig, ED_SIG, sizeof(sig)) &&
-                         ed25519.verify(g_work, ED_PUBLIC, TEXT, sizeof(TEXT), ED_SIG));
+    ed25519.sign(g_work, ED_SEED, TEXT, EMBED_SIZEOF(TEXT), sig);
+    check("ed25519", same(key, ED_PUBLIC, EMBED_SIZEOF(key)) && same(sig, ED_SIG, EMBED_SIZEOF(sig)) &&
+                         ed25519.verify(g_work, ED_PUBLIC, TEXT, EMBED_SIZEOF(TEXT), ED_SIG));
 }
 
 // One operation: the mean of N turns, in cycles and in microseconds
@@ -368,9 +369,9 @@ static void bench_engines()
 #if IDEMIP_AES_ENGINE
     static const embed_u8 KEY[32] = {1, 2, 3};
     BENCH_OP("aes lock", 200, (protocore_aes_hw_acquire(), protocore_aes_hw_release()));
-    BENCH_OP("aes256 1 block", 200, idemip_aes_engine.encrypt(KEY, sizeof(KEY), g_octets, g_octets, 1u));
-    BENCH_OP("aes256 2 blocks", 200, idemip_aes_engine.encrypt(KEY, sizeof(KEY), g_octets, g_octets, 2u));
-    BENCH_OP("aes256 32 blocks", 200, idemip_aes_engine.encrypt(KEY, sizeof(KEY), g_octets, g_octets, 32u));
+    BENCH_OP("aes256 1 block", 200, idemip_aes_engine.encrypt(KEY, EMBED_SIZEOF(KEY), g_octets, g_octets, 1u));
+    BENCH_OP("aes256 2 blocks", 200, idemip_aes_engine.encrypt(KEY, EMBED_SIZEOF(KEY), g_octets, g_octets, 2u));
+    BENCH_OP("aes256 32 blocks", 200, idemip_aes_engine.encrypt(KEY, EMBED_SIZEOF(KEY), g_octets, g_octets, 32u));
 #endif
 }
 
@@ -391,7 +392,7 @@ static void bench_bulk()
     (void)aes_ctr.key(g_work, KEY, 32u);
     BENCH_BULK("aes256-ctr", 200, (void)aes_ctr.crypt(g_work, counter, 16u, g_octets, g_octets, BULK));
     const AeadRecord record = {.nonce = NONCE,
-                               .nonce_len = sizeof(NONCE),
+                               .nonce_len = EMBED_SIZEOF(NONCE),
                                .aad = NONCE,
                                .aad_len = 5u,
                                .in = g_octets,
@@ -401,7 +402,7 @@ static void bench_bulk()
     BENCH_BULK("aes128-gcm", 200, (void)aes_gcm.seal(g_work, &record, tag));
     (void)aes_gcm.key(g_work, KEY, 32u);
     BENCH_BULK("aes256-gcm", 200, (void)aes_gcm.seal(g_work, &record, tag));
-    (void)chacha20.key(g_work, KEY, NONCE, sizeof(NONCE));
+    (void)chacha20.key(g_work, KEY, NONCE, EMBED_SIZEOF(NONCE));
     BENCH_BULK("chacha20", 200, (void)chacha20.crypt(g_work, 1u, g_octets, g_octets, BULK));
     BENCH_BULK("chacha20-poly1305@ssh", 200, chacha20_poly1305_ssh.seal(g_work, KEY, 7u, g_octets, g_octets, BULK));
 }
@@ -423,21 +424,22 @@ static void bench_keys()
     (void)ecdsa_p256.public_key(g_work, P256_SECRET, number);
     BENCH_OP("ecdsa-p256 verify", 4, (void)ecdsa_p256.verify(g_work, number, g_octets, 32u, out));
     BENCH_OP("ecdh-p256 shared", 4, (void)ecdh_p256.shared(g_work, ECDH_SECRET, ECDH_PEER, out));
-    const embed_u8 *const secret = RSA_D + sizeof(RSA_D) - 32u;
+    const embed_u8 *const secret = RSA_D + EMBED_SIZEOF(RSA_D) - 32u;
     BENCH_OP("group14 public", 2, (void)dh_group14.public_key(g_work, secret, 32u, number));
     BENCH_OP("group14 shared", 2, (void)dh_group14.shared(g_work, secret, 32u, number, shared));
     const RsaKey secret_key = {
-        .modulus = RSA_N, .modulus_len = sizeof(RSA_N), .exponent = RSA_D, .exponent_len = sizeof(RSA_D)};
+        .modulus = RSA_N, .modulus_len = EMBED_SIZEOF(RSA_N), .exponent = RSA_D, .exponent_len = EMBED_SIZEOF(RSA_D)};
     const RsaKey public_key = {
-        .modulus = RSA_N, .modulus_len = sizeof(RSA_N), .exponent = RSA_E, .exponent_len = sizeof(RSA_E)};
+        .modulus = RSA_N, .modulus_len = EMBED_SIZEOF(RSA_N), .exponent = RSA_E, .exponent_len = EMBED_SIZEOF(RSA_E)};
     const RsaMessage message = {.text = g_octets, .len = 32u, .digest = IDEMIP_SHA256_LEN};
     BENCH_OP("rsa-2048 sign", 2, (void)rsa.pkcs1_sign(g_work, &secret_key, &message, number));
-    BENCH_OP("rsa-2048 verify", 4, (void)rsa.pkcs1_verify(g_work, &public_key, &message, number, sizeof(number)));
+    BENCH_OP("rsa-2048 verify", 4, (void)rsa.pkcs1_verify(g_work, &public_key, &message, number, EMBED_SIZEOF(number)));
     BENCH_OP("ml-kem-768 generate", 4, (void)ml_kem.generate(g_work, count_octets, kem_key, kem_secret));
     BENCH_OP("ml-kem-768 encaps", 4,
-             (void)ml_kem.encaps(g_work, count_octets, kem_key, sizeof(kem_key), kem_cipher, out));
-    BENCH_OP("ml-kem-768 decaps", 4,
-             (void)ml_kem.decaps(g_work, kem_secret, sizeof(kem_secret), kem_cipher, sizeof(kem_cipher), out));
+             (void)ml_kem.encaps(g_work, count_octets, kem_key, EMBED_SIZEOF(kem_key), kem_cipher, out));
+    BENCH_OP(
+        "ml-kem-768 decaps", 4,
+        (void)ml_kem.decaps(g_work, kem_secret, EMBED_SIZEOF(kem_secret), kem_cipher, EMBED_SIZEOF(kem_cipher), out));
 }
 
 static void crypto_task(void *)

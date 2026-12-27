@@ -31,7 +31,7 @@ void tearDown(void)
 static CanFrame frame_of(embed_u32 id, embed_bool extended, embed_bool rtr, embed_u8 n)
 {
     CanFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f)));
     f.id = id;
     f.extended = extended;
     f.rtr = rtr;
@@ -52,7 +52,7 @@ static CanFrame frame_of(embed_u32 id, embed_bool extended, embed_bool rtr, embe
 void test_the_socketcan_layout_is_the_published_one(void)
 {
     CanFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f)));
     f.id = 0x123;
     f.dlc = 3;
     f.data[0] = 0x11;
@@ -60,10 +60,10 @@ void test_the_socketcan_layout_is_the_published_one(void)
     f.data[2] = 0x33;
 
     embed_u8 out[PROTOCORE_SOCKETCAN_FRAME_LEN];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xEE), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(out)));
     BusCaptureV.can_to_socketcan_args.f = &f;
     BusCaptureV.can_to_socketcan_args.out = out;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
 
@@ -73,7 +73,7 @@ void test_the_socketcan_layout_is_the_published_one(void)
         0x00, 0x00, 0x00,                              // fd flags, reserved, len8_dlc
         0x11, 0x22, 0x33, 0x00, 0x00, 0x00, 0x00, 0x00 // data, zero padded to eight
     };
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
 }
 
 // The record is exactly 16 octets for a classic CAN frame: 4 + 1 + 1 + 1 + 1 + 8.
@@ -107,7 +107,7 @@ void test_the_identifier_width_and_the_extended_flag(void)
     CanFrame std = frame_of(0x7FF, EMBED_FALSE, EMBED_FALSE, 0);
     BusCaptureV.can_to_socketcan_args.f = &std;
     BusCaptureV.can_to_socketcan_args.out = out;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
     TEST_ASSERT_EQUAL_HEX32(0x000007FFu, id_word(out));
@@ -115,7 +115,7 @@ void test_the_identifier_width_and_the_extended_flag(void)
     CanFrame ext = frame_of(0x1FFFFFFFu, EMBED_TRUE, EMBED_FALSE, 0);
     BusCaptureV.can_to_socketcan_args.f = &ext;
     BusCaptureV.can_to_socketcan_args.out = out;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
     TEST_ASSERT_EQUAL_HEX32(PROTOCORE_CAN_EFF_FLAG | 0x1FFFFFFFu, id_word(out));
@@ -124,7 +124,7 @@ void test_the_identifier_width_and_the_extended_flag(void)
     CanFrame wide_std = frame_of(0x1FFFFFFFu, EMBED_FALSE, EMBED_FALSE, 0);
     BusCaptureV.can_to_socketcan_args.f = &wide_std;
     BusCaptureV.can_to_socketcan_args.out = out;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
     TEST_ASSERT_EQUAL_HEX32(0x000007FFu, id_word(out));
@@ -133,7 +133,7 @@ void test_the_identifier_width_and_the_extended_flag(void)
     CanFrame wide_ext = frame_of(0xFFFFFFFFu, EMBED_TRUE, EMBED_FALSE, 0);
     BusCaptureV.can_to_socketcan_args.f = &wide_ext;
     BusCaptureV.can_to_socketcan_args.out = out;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
     TEST_ASSERT_EQUAL_HEX32(PROTOCORE_CAN_EFF_FLAG | 0x1FFFFFFFu, id_word(out));
@@ -147,7 +147,7 @@ void test_a_remote_frame_sets_its_flag_and_carries_no_data(void)
     CanFrame rtr = frame_of(0x100, EMBED_FALSE, EMBED_TRUE, 8);
     BusCaptureV.can_to_socketcan_args.f = &rtr;
     BusCaptureV.can_to_socketcan_args.out = out;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
 
@@ -162,7 +162,7 @@ void test_a_remote_frame_sets_its_flag_and_carries_no_data(void)
     CanFrame both = frame_of(0x1ABCDEFu, EMBED_TRUE, EMBED_TRUE, 4);
     BusCaptureV.can_to_socketcan_args.f = &both;
     BusCaptureV.can_to_socketcan_args.out = out;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
     TEST_ASSERT_EQUAL_HEX32(PROTOCORE_CAN_EFF_FLAG | PROTOCORE_CAN_RTR_FLAG | 0x1ABCDEFu, id_word(out));
@@ -178,7 +178,7 @@ void test_the_length_is_clamped_to_eight(void)
         CanFrame f = frame_of(0x200, EMBED_FALSE, EMBED_FALSE, n);
         BusCaptureV.can_to_socketcan_args.f = &f;
         BusCaptureV.can_to_socketcan_args.out = out;
-        BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+        BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
         BusCapture.can_to_socketcan(protocore_bus_capture_span());
         TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
         const embed_u8 want = n > PROTOCORE_CAN_MAX_DLC ? (embed_u8)PROTOCORE_CAN_MAX_DLC : n;
@@ -196,11 +196,11 @@ void test_the_length_is_clamped_to_eight(void)
 void test_the_reserved_octets_are_zeroed(void)
 {
     embed_u8 out[PROTOCORE_SOCKETCAN_FRAME_LEN];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xFF), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xFF), .bytes = (EMBED_SIZEOF(out)));
     CanFrame f = frame_of(0x321, EMBED_TRUE, EMBED_FALSE, 8);
     BusCaptureV.can_to_socketcan_args.f = &f;
     BusCaptureV.can_to_socketcan_args.out = out;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
     TEST_ASSERT_EQUAL_HEX8(0x00, out[5]);
@@ -216,7 +216,7 @@ void test_the_identifier_is_big_endian(void)
     CanFrame f = frame_of(0x0A0B0C0Du & PROTOCORE_CAN_EXT_ID_MASK, EMBED_TRUE, EMBED_FALSE, 0);
     BusCaptureV.can_to_socketcan_args.f = &f;
     BusCaptureV.can_to_socketcan_args.out = out;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
     // 0x0A0B0C0D & 0x1FFFFFFF = 0x0A0B0C0D, with the EFF flag on top
@@ -235,13 +235,13 @@ void test_a_short_buffer_writes_nothing(void)
 
     for (embed_word cap = 0; cap < PROTOCORE_SOCKETCAN_FRAME_LEN; cap++)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xEE), .bytes = (sizeof(out)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(out)));
         BusCaptureV.can_to_socketcan_args.f = &f;
         BusCaptureV.can_to_socketcan_args.out = out;
         BusCaptureV.can_to_socketcan_args.cap = cap;
         BusCapture.can_to_socketcan(protocore_bus_capture_span());
         TEST_ASSERT_EQUAL_UINT(0u, BusCaptureV.n);
-        for (embed_word i = 0; i < sizeof(out); i++)
+        for (embed_word i = 0; i < EMBED_SIZEOF(out); i++)
         {
             TEST_ASSERT_EQUAL_HEX8(0xEE, out[i]);
         }
@@ -260,12 +260,12 @@ void test_null_arguments_are_refused(void)
     CanFrame f = frame_of(0x123, EMBED_FALSE, EMBED_FALSE, 3);
     BusCaptureV.can_to_socketcan_args.f = EMBED_NULL;
     BusCaptureV.can_to_socketcan_args.out = out;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(0u, BusCaptureV.n);
     BusCaptureV.can_to_socketcan_args.f = &f;
     BusCaptureV.can_to_socketcan_args.out = EMBED_NULL;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(out);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(0u, BusCaptureV.n);
 }
@@ -283,20 +283,20 @@ void test_the_framer_holds_nothing(void)
 
     BusCaptureV.can_to_socketcan_args.f = &f;
     BusCaptureV.can_to_socketcan_args.out = a;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(a);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(a);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     (void)BusCaptureV.n;
     BusCaptureV.can_to_socketcan_args.f = &g;
     BusCaptureV.can_to_socketcan_args.out = other;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(other);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(other);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     (void)BusCaptureV.n;
     BusCaptureV.can_to_socketcan_args.f = &f;
     BusCaptureV.can_to_socketcan_args.out = b;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(b);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(b);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     (void)BusCaptureV.n;
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(a, b, sizeof(a));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(a, b, EMBED_SIZEOF(a));
 }
 
 // Distinct frames produce distinct records: the id, the flags, the length and the data all reach
@@ -307,15 +307,16 @@ static void records_differ(const CanFrame *x, const CanFrame *y)
     embed_u8 b[PROTOCORE_SOCKETCAN_FRAME_LEN];
     BusCaptureV.can_to_socketcan_args.f = x;
     BusCaptureV.can_to_socketcan_args.out = a;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(a);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(a);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
     BusCaptureV.can_to_socketcan_args.f = y;
     BusCaptureV.can_to_socketcan_args.out = b;
-    BusCaptureV.can_to_socketcan_args.cap = sizeof(b);
+    BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(b);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (sizeof(a)))));
+    TEST_ASSERT_NOT_EQUAL(
+        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (EMBED_SIZEOF(a)))));
 }
 
 void test_every_frame_field_reaches_the_record(void)

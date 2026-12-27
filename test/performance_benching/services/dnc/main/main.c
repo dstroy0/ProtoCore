@@ -89,14 +89,14 @@ void dbench_run(void)
     static embed_u8 iso_block[32];
     embed_word iso_block_len = protocore_dnc_encode_block(
         &iso_cfg, iso_line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (iso_line), .cap = MMGR_CARCER_MAX),
-        iso_block, sizeof(iso_block));
+        iso_block, EMBED_SIZEOF(iso_block));
 
     // "G01" (test_encode_block_eia) framed as one EIA block (0x80 end-of-block).
     static const char eia_line[] = "G01";
     static embed_u8 eia_block[32];
     embed_word eia_block_len = protocore_dnc_encode_block(
         &eia_cfg, eia_line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (eia_line), .cap = MMGR_CARCER_MAX),
-        eia_block, sizeof(eia_block));
+        eia_block, EMBED_SIZEOF(eia_block));
 
     // A 3-line ISO program (test_iso_roundtrip) drip-fed whole through dnc_stream.
     static const char prog[] = "N10 G0 X1 Y2\nN20 G1 X3 F100\nM30";
@@ -117,13 +117,13 @@ void dbench_run(void)
                     sink += protocore_dnc_encode_block(
                         &iso_cfg, iso_line,
                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (iso_line), .cap = MMGR_CARCER_MAX), iso_block,
-                        sizeof(iso_block)));
+                        EMBED_SIZEOF(iso_block)));
 
         DBENCH_BULK("protocore_dnc_encode_block (EIA)", 50000, eia_block_len,
                     sink += protocore_dnc_encode_block(
                         &eia_cfg, eia_line,
                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (eia_line), .cap = MMGR_CARCER_MAX), eia_block,
-                        sizeof(eia_block)));
+                        EMBED_SIZEOF(eia_block)));
 
         DBENCH_BULK("protocore_dnc_decode_feed (ISO block)", 50000, iso_block_len,
                     sinki += dnc_bench_decode_full(DNC_CODE_ISO, iso_block, iso_block_len));

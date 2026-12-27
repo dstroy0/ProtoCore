@@ -15,7 +15,8 @@ void dbench_run(void)
 {
     static const embed_u8 data[8] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
     static embed_u8 frame[32];
-    embed_u16 zwave_value = Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x13, data, sizeof(data), frame, sizeof(frame));
+    embed_u16 zwave_value =
+        Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x13, data, EMBED_SIZEOF(data), frame, EMBED_SIZEOF(frame));
     embed_u16 flen = zwave_value;
 
     for (;;)
@@ -24,7 +25,8 @@ void dbench_run(void)
         volatile embed_u32 sink = 0;
         static embed_u8 out[32];
         DBENCH_OP("protocore_zwave_build_frame", 200000,
-                  sink += Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x13, data, sizeof(data), out, sizeof(out)));
+                  sink +=
+                  Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x13, data, EMBED_SIZEOF(data), out, EMBED_SIZEOF(out)));
         DBENCH_OP("protocore_zwave_parse_frame", 200000, {
             embed_u8 type;
             embed_u8 cmd;
@@ -33,7 +35,7 @@ void dbench_run(void)
             int zwave_n = Zwave.parse_frame(zwave_work, frame, flen, &type, &cmd, &pdata, &pdata_len);
             sink += zwave_n >= 0 ? cmd : 0;
         });
-        DBENCH_OP("protocore_zwave_build_ack", 200000, sink += Zwave.build_ack(zwave_work, out, sizeof(out)));
+        DBENCH_OP("protocore_zwave_build_ack", 200000, sink += Zwave.build_ack(zwave_work, out, EMBED_SIZEOF(out)));
         (void)sink;
         DBENCH_DONE();
     }

@@ -34,9 +34,9 @@ void dbench_run(void)
     PowerlinkV.preq_args.dest_cn = 5;
     PowerlinkV.preq_args.source = EPL_NODE_MN;
     PowerlinkV.preq_args.pdo = pdo;
-    PowerlinkV.preq_args.pdo_len = sizeof(pdo);
+    PowerlinkV.preq_args.pdo_len = EMBED_SIZEOF(pdo);
     PowerlinkV.preq_args.out = preq_frame;
-    PowerlinkV.preq_args.cap = sizeof(preq_frame);
+    PowerlinkV.preq_args.cap = EMBED_SIZEOF(preq_frame);
     Powerlink.preq(powerlink_work);
     embed_word preq_len = PowerlinkV.n;
 
@@ -49,22 +49,22 @@ void dbench_run(void)
         // SoC: MN -> broadcast, no payload (start of the isochronous cycle).
         PowerlinkV.soc_args.source = EPL_NODE_MN;
         PowerlinkV.soc_args.out = out;
-        PowerlinkV.soc_args.cap = sizeof(out);
+        PowerlinkV.soc_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Powerlink.soc", 200000, sink += (Powerlink.soc(powerlink_work), PowerlinkV.n));
         // PReq: MN -> CN 5 carrying the 4-byte output PDO.
         PowerlinkV.preq_args.dest_cn = 5;
         PowerlinkV.preq_args.source = EPL_NODE_MN;
         PowerlinkV.preq_args.pdo = pdo;
-        PowerlinkV.preq_args.pdo_len = sizeof(pdo);
+        PowerlinkV.preq_args.pdo_len = EMBED_SIZEOF(pdo);
         PowerlinkV.preq_args.out = out;
-        PowerlinkV.preq_args.cap = sizeof(out);
+        PowerlinkV.preq_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Powerlink.preq x4B", 200000, sink += (Powerlink.preq(powerlink_work), PowerlinkV.n));
         // PRes: CN 5 -> broadcast carrying its 4-byte input PDO.
         PowerlinkV.pres_args.source_cn = 5;
         PowerlinkV.pres_args.pdo = pdo;
-        PowerlinkV.pres_args.pdo_len = sizeof(pdo);
+        PowerlinkV.pres_args.pdo_len = EMBED_SIZEOF(pdo);
         PowerlinkV.pres_args.out = out;
-        PowerlinkV.pres_args.cap = sizeof(out);
+        PowerlinkV.pres_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Powerlink.pres x4B", 200000, sink += (Powerlink.pres(powerlink_work), PowerlinkV.n));
         // Parse the pre-built PReq back into an EplFrame.
         EplFrame f;

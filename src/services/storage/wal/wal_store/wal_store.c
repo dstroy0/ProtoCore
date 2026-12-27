@@ -34,21 +34,21 @@ static embed_bool dev_write(const WalDev *d, embed_u64 off, const embed_u8 *buf,
 static embed_bool write_super(const WalStore *s, int ab, embed_u64 gen, embed_u64 head, embed_u64 seq)
 {
     embed_u8 sb[WAL_SUPER_SIZE];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = sb, .val = 0, .bytes = sizeof(sb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sb, .val = 0, .bytes = EMBED_SIZEOF(sb));
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = sb + 0, .val = WAL_SUPER_MAGIC, .width = MMGR_ENDIAN_32);
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = sb + 4, .val = gen, .width = MMGR_ENDIAN_64);
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = sb + 12, .val = head, .width = MMGR_ENDIAN_64);
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = sb + 20, .val = seq, .width = MMGR_ENDIAN_64);
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = sb + 28, .val = protocore_wal_crc32(sb, SUPER_USED),
                .width = MMGR_ENDIAN_32);
-    return dev_write(&s->dev, (embed_u64)ab * WAL_SUPER_SIZE, sb, sizeof(sb));
+    return dev_write(&s->dev, (embed_u64)ab * WAL_SUPER_SIZE, sb, EMBED_SIZEOF(sb));
 }
 
 // Read + validate a superblock copy. On a good CRC+magic fills gen/head/seq and returns true.
 static embed_bool read_super(const WalStore *s, int ab, embed_u64 *gen, embed_u64 *head, embed_u64 *seq)
 {
     embed_u8 sb[WAL_SUPER_SIZE];
-    if (!dev_read(&s->dev, (embed_u64)ab * WAL_SUPER_SIZE, sb, sizeof(sb)))
+    if (!dev_read(&s->dev, (embed_u64)ab * WAL_SUPER_SIZE, sb, EMBED_SIZEOF(sb)))
     {
         return EMBED_FALSE;
     }
@@ -101,7 +101,7 @@ static embed_bool tail_record_read(const WalStore *s, embed_u64 off, embed_u64 *
     embed_u32 left = *plen;
     while (left)
     {
-        const embed_word n = left < sizeof(chunk) ? left : sizeof(chunk);
+        const embed_word n = left < EMBED_SIZEOF(chunk) ? left : EMBED_SIZEOF(chunk);
         if (!dev_read(&s->dev, pos, chunk, n))
         {
             return EMBED_FALSE;
@@ -135,7 +135,7 @@ embed_bool protocore_wal_store_format(WalStore *s, const WalDev *dev)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof(*s));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = EMBED_SIZEOF(*s));
     s->dev = *dev;
     s->data_off = WAL_DATA_OFFSET;
     s->data_cap = dev->size - WAL_DATA_OFFSET;
@@ -146,8 +146,8 @@ embed_bool protocore_wal_store_format(WalStore *s, const WalDev *dev)
     s->ab = 0;
     // Invalidate copy B, then commit copy A as the live generation-1 superblock.
     embed_u8 zero[WAL_SUPER_SIZE];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = zero, .val = 0, .bytes = sizeof(zero));
-    if (!dev_write(&s->dev, (embed_u64)1 * WAL_SUPER_SIZE, zero, sizeof(zero)))
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = zero, .val = 0, .bytes = EMBED_SIZEOF(zero));
+    if (!dev_write(&s->dev, (embed_u64)1 * WAL_SUPER_SIZE, zero, EMBED_SIZEOF(zero)))
     {
         return EMBED_FALSE;
     }
@@ -164,7 +164,7 @@ embed_bool protocore_wal_store_mount(WalStore *s, const WalDev *dev)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof(*s));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = EMBED_SIZEOF(*s));
     s->dev = *dev;
     s->data_off = WAL_DATA_OFFSET;
     s->data_cap = dev->size - WAL_DATA_OFFSET;

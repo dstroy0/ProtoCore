@@ -45,7 +45,7 @@ typedef struct
 // one is driven through its own namespace. Thus this borrow carries a region for it and not
 // naming any term of it.
 #define CSRF_OFF_CTX 0u
-#define CSRF_OFF_MAC (CSRF_OFF_CTX + sizeof(CsrfCtx))
+#define CSRF_OFF_MAC (CSRF_OFF_CTX + EMBED_SIZEOF(CsrfCtx))
 EMBED_STATIC_ASSERT(CSRF_OFF_MAC % IDEMIP_ALIGN == 0u, "the working set of the MAC must start on a word");
 EMBED_STATIC_ASSERT(CSRF_OFF_MAC + IDEMIP_SHA256_STREAM_BYTES <= PROTOCORE_CSRF_BORROW,
                     "PROTOCORE_CSRF_BORROW is short of the secret, the counter and the nested HMAC borrow - raise "
@@ -55,7 +55,7 @@ EMBED_STATIC_ASSERT(CSRF_OFF_MAC + IDEMIP_SHA256_STREAM_BYTES <= PROTOCORE_CSRF_
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(CSRF_OFF_CTX % _Alignof(CsrfCtx) == 0,
+EMBED_STATIC_ASSERT(CSRF_OFF_CTX % EMBED_ALIGNOF(CsrfCtx) == 0,
                     "CSRF_OFF_CTX is not a multiple of alignof(CsrfCtx) - CSRF_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -125,7 +125,7 @@ void protocore_csrf_set_secret(embed_u8 *work)
         return;
     }
     const embed_word len = CsrfV.secret_args.len;
-    c->secret_len = len > sizeof(c->secret) ? sizeof(c->secret) : len;
+    c->secret_len = len > EMBED_SIZEOF(c->secret) ? EMBED_SIZEOF(c->secret) : len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->secret, .src = secret, .bytes = c->secret_len);
     CsrfV.ok = EMBED_TRUE;
 }
@@ -179,7 +179,7 @@ void protocore_csrf_verify(embed_u8 *work)
 
     const char *dot = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = token,
                                  .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = token, .cap = 0xFFFF) + 1u,
-                                 .other = ".", .other_cap = sizeof("."), .ci = EMBED_FALSE);
+                                 .other = ".", .other_cap = EMBED_SIZEOF("."), .ci = EMBED_FALSE);
     if (!dot)
     {
         return;
@@ -195,7 +195,7 @@ void protocore_csrf_verify(embed_u8 *work)
     HexV.io.text = token;
     HexV.io.n = (embed_u32)nhexlen;
     HexV.io.bytes = nonce;
-    HexV.io.cap = (embed_u32)sizeof(nonce);
+    HexV.io.cap = (embed_u32)EMBED_SIZEOF(nonce);
     Hex.decode(work);
     if (HexV.i32 != CSRF_NONCE_BYTES)
     {
@@ -219,7 +219,7 @@ void protocore_csrf_reset(embed_u8 *work)
 {
     CsrfV.ok = EMBED_FALSE;
     CsrfCtx *c = CSRF_CTX(work);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = c->secret, .val = 0, .bytes = sizeof(c->secret));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = c->secret, .val = 0, .bytes = EMBED_SIZEOF(c->secret));
     c->secret_len = 0;
     c->counter = 0;
     CsrfV.ok = EMBED_TRUE;

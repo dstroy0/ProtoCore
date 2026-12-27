@@ -145,7 +145,7 @@ int protocore_zigbee_ash_frame_decode(const embed_u8 *work, const embed_u8 *raw,
             }
             b = (embed_u8)(raw[i] ^ 0x20);
         }
-        if (n >= sizeof(un))
+        if (n >= EMBED_SIZEOF(un))
         {
             n_result = -1; // frame longer than we accept
             return n_result;

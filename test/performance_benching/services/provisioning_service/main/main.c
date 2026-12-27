@@ -42,13 +42,13 @@ void dbench_run(void)
 
         // First field, '+'-decoded value.
         DBENCH_OP("protocore_prov_form_field ssid (+)", 100000,
-                  sink += Prov.form_field(prov_work, body, "ssid", ssid, sizeof(ssid)));
+                  sink += Prov.form_field(prov_work, body, "ssid", ssid, EMBED_SIZEOF(ssid)));
         // Second field, '%XX'-decoded value (the hot path through protocore_hex_val).
         DBENCH_OP("protocore_prov_form_field psk (%XX)", 100000,
-                  sink += Prov.form_field(prov_work, body, "psk", psk, sizeof(psk)));
+                  sink += Prov.form_field(prov_work, body, "psk", psk, EMBED_SIZEOF(psk)));
         // Absent field: whole-body scan that never matches (worst-case lookup).
         DBENCH_OP("protocore_prov_form_field miss", 100000,
-                  sink += Prov.form_field(prov_work, body, "channel", ssid, sizeof(ssid)));
+                  sink += Prov.form_field(prov_work, body, "channel", ssid, EMBED_SIZEOF(ssid)));
         (void)sink;
 
         DBENCH_DONE();

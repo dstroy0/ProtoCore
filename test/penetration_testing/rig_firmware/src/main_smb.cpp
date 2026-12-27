@@ -102,13 +102,13 @@ static void handle_smb_probe(embed_u8 slot_id, HttpReq *req)
 
     char unc[128];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\\\\") - 1u), "\\\\"},
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\\\\") - 1u), "\\\\"},
                                           MMGR_STR,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\\") - 1u), "\\"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\\") - 1u), "\\"},
                                           MMGR_STR,
                                           MMGR_END};
         const mmgr_fval values[] = {MMGR_VSTR((const char *)(host)), MMGR_VSTR((const char *)(share_name))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(unc), .cap = (embed_word)(sizeof(unc)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(unc), .cap = (embed_word)(EMBED_SIZEOF(unc)),
                                .spec = spec, .vals = values, .nvals = 2u);
     }());
 
@@ -160,8 +160,8 @@ static void handle_smb_probe(embed_u8 slot_id, HttpReq *req)
     {
         static embed_u8 file_bytes[256];
         embed_word got = 0;
-        read_result = SmbClient.smb_read(protocore_smb_client_span(), &handle, 0, file_bytes, sizeof(file_bytes), &got,
-                                         smb_probe_send, smb_probe_recv, ctx);
+        read_result = SmbClient.smb_read(protocore_smb_client_span(), &handle, 0, file_bytes, EMBED_SIZEOF(file_bytes),
+                                         &got, smb_probe_send, smb_probe_recv, ctx);
         read_len = (int)got; // narrow: got is at most sizeof(file_bytes)
         file_size = (unsigned long long)handle.file_size;
         for (embed_word index = 0; index < got; index++)
@@ -177,25 +177,25 @@ static void handle_smb_probe(embed_u8 slot_id, HttpReq *req)
     char body[288];
     ([&]() -> int {
         static const mmgr_field spec[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"connected\":1,\"enc\":") - 1u), "{\"connected\":1,\"enc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"connected\":1,\"enc\":") - 1u), "{\"connected\":1,\"enc\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"cipher\":") - 1u), ",\"cipher\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"cipher\":") - 1u), ",\"cipher\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"open\":") - 1u), ",\"open\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"open\":") - 1u), ",\"open\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"read\":") - 1u), ",\"read\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"read\":") - 1u), ",\"read\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"read_rc\":") - 1u), ",\"read_rc\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"read_rc\":") - 1u), ",\"read_rc\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"size\":") - 1u), ",\"size\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"size\":") - 1u), ",\"size\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"fnv\":") - 1u), ",\"fnv\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"fnv\":") - 1u), ",\"fnv\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"close\":") - 1u), ",\"close\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"close\":") - 1u), ",\"close\":"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"heap\":") - 1u), ",\"heap\":"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"heap\":") - 1u), ",\"heap\":"},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VI64((embed_i64)((int)handle.encrypt_active)),
                                     MMGR_VU64((embed_u64)((unsigned)handle.enc_cipher)),
@@ -206,7 +206,7 @@ static void handle_smb_probe(embed_u8 slot_id, HttpReq *req)
                                     MMGR_VU64((embed_u64)((unsigned)fnv)),
                                     MMGR_VI64((embed_i64)((int)close_result)),
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(EMBED_SIZEOF(body)),
                                .spec = spec, .vals = values, .nvals = 9u);
     }());
     send_text(slot_id, 200, "application/json", body);
@@ -224,12 +224,12 @@ static void handle_health(embed_u8 slot_id, HttpReq *req)
     (void)req;
     char body[64];
     ([&]() -> int {
-        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"heap\":") - 1u), "{\"heap\":"},
+        static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"heap\":") - 1u), "{\"heap\":"},
                                           MMGR_U64,
-                                          {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
+                                          {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
                                           MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(EMBED_SIZEOF(body)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
     send_text(slot_id, 200, "application/json", body);

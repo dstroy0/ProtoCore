@@ -78,14 +78,15 @@ void dbench_run(void)
     // framing is a 5-octet prefix write + a memcpy of the body.
     static embed_u8 bigbody[256];
     static embed_u8 bigframe[512];
-    for (embed_word i = 0; i < sizeof(bigbody); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(bigbody); i++)
     {
         bigbody[i] = (embed_u8)(i * 31u + 7u);
     }
 
     // Pre-build one message frame and one trailers frame to feed the parser / status extractor.
-    const embed_word msg_frame_len = gw_frame_message(framebuf, sizeof(framebuf), msg, sizeof(msg), EMBED_FALSE);
-    const embed_word trailer_len = gw_frame_trailers(trailerbuf, sizeof(trailerbuf), 0, "OK");
+    const embed_word msg_frame_len =
+        gw_frame_message(framebuf, EMBED_SIZEOF(framebuf), msg, EMBED_SIZEOF(msg), EMBED_FALSE);
+    const embed_word trailer_len = gw_frame_trailers(trailerbuf, EMBED_SIZEOF(trailerbuf), 0, "OK");
 
     // Parse the trailers frame once so the status extractor benches against its real body slice
     // (body points INTO trailerbuf, which is static and lives for the task's lifetime).
@@ -103,11 +104,12 @@ void dbench_run(void)
         embed_i32 status = 0;
 
         DBENCH_OP("GrpcWeb.frame_message", 200000,
-                  sinksz += gw_frame_message(framebuf, sizeof(framebuf), msg, sizeof(msg), EMBED_FALSE));
-        DBENCH_BULK("GrpcWeb.frame_message 256B", 50000, sizeof(bigbody),
-                    sinksz += gw_frame_message(bigframe, sizeof(bigframe), bigbody, sizeof(bigbody), EMBED_FALSE));
+                  sinksz += gw_frame_message(framebuf, EMBED_SIZEOF(framebuf), msg, EMBED_SIZEOF(msg), EMBED_FALSE));
+        DBENCH_BULK("GrpcWeb.frame_message 256B", 50000, EMBED_SIZEOF(bigbody),
+                    sinksz +=
+                    gw_frame_message(bigframe, EMBED_SIZEOF(bigframe), bigbody, EMBED_SIZEOF(bigbody), EMBED_FALSE));
         DBENCH_OP("GrpcWeb.frame_trailers", 100000,
-                  sinksz += gw_frame_trailers(trailerbuf, sizeof(trailerbuf), 0, "OK"));
+                  sinksz += gw_frame_trailers(trailerbuf, EMBED_SIZEOF(trailerbuf), 0, "OK"));
         DBENCH_OP("GrpcWeb.parse", 200000, sinksz += gw_parse(&f, framebuf, msg_frame_len) ? 1u : 0u);
         DBENCH_OP("GrpcWeb.trailers_status", 100000,
                   sinki += gw_trailers_status(trailer_body, trailer_body_len, &status) ? 1 : 0);

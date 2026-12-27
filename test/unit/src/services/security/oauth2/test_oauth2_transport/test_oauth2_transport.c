@@ -28,25 +28,26 @@ static char g_reply[1024];
 static void arm_reply(int status, const char *reason, const char *json)
 {
     const int n = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(g_reply), .cap = (embed_word)(sizeof(g_reply)),
+        numer.build, NumerosCfg, .out = (char *)(g_reply), .cap = (embed_word)(EMBED_SIZEOF(g_reply)),
         .spec =
-            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
-                                 MMGR_I64,
-                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "},
-                                 MMGR_STR,
-                                 {MMGR_FK_LIT, 0u,
-                                  (embed_u16)(sizeof("\r\nContent-Type: application/json\r\nContent-Length: ") - 1u),
-                                  "\r\nContent-Type: application/json\r\nContent-Length: "},
-                                 MMGR_U64,
-                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
-                                 MMGR_STR,
-                                 MMGR_END},
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
+                MMGR_I64,
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" ") - 1u), " "},
+                MMGR_STR,
+                {MMGR_FK_LIT, 0u,
+                 (embed_u16)(EMBED_SIZEOF("\r\nContent-Type: application/json\r\nContent-Length: ") - 1u),
+                 "\r\nContent-Type: application/json\r\nContent-Length: "},
+                MMGR_U64,
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
+                MMGR_STR,
+                MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(status)), MMGR_VSTR((const char *)(reason)),
                                     MMGR_VU64((embed_u64)((unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg,
                                                                                .src = (json), .cap = MMGR_CARCER_MAX))),
                                     MMGR_VSTR((const char *)(json))},
         .nvals = 4u));
-    TEST_ASSERT_TRUE(n > 0 && (embed_word)n < sizeof(g_reply));
+    TEST_ASSERT_TRUE(n > 0 && (embed_word)n < EMBED_SIZEOF(g_reply));
     protocore_net_host_arm_reply(g_reply, (embed_word)n);
 }
 

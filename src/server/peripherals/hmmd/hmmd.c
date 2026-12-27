@@ -50,7 +50,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define HMMD_OFF_CTX 0u
-EMBED_STATIC_ASSERT(HMMD_OFF_CTX + sizeof(HmmdCtx) <= PROTOCORE_HMMD_BORROW,
+EMBED_STATIC_ASSERT(HMMD_OFF_CTX + EMBED_SIZEOF(HmmdCtx) <= PROTOCORE_HMMD_BORROW,
                     "PROTOCORE_HMMD_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -58,7 +58,7 @@ EMBED_STATIC_ASSERT(HMMD_OFF_CTX + sizeof(HmmdCtx) <= PROTOCORE_HMMD_BORROW,
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(HMMD_OFF_CTX % _Alignof(HmmdCtx) == 0,
+EMBED_STATIC_ASSERT(HMMD_OFF_CTX % EMBED_ALIGNOF(HmmdCtx) == 0,
                     "HMMD_OFF_CTX is not a multiple of alignof(HmmdCtx) - HMMD_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -138,7 +138,7 @@ static void hmmd_parse_report(const embed_u8 *work)
 
     const embed_u8 *p = f + 6;
     HmmdReport r;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &r, .val = 0, .bytes = sizeof(r));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &r, .val = 0, .bytes = EMBED_SIZEOF(r));
     r.detected = (p[0] == 0x01) ? 1u : 0u;
     r.distance_cm = rd16(p + 1);
     for (int i = 0; i < PROTOCORE_HMMD_GATES; i++)
@@ -450,7 +450,7 @@ static void hmmd_poll(embed_u8 *work)
 
     embed_bool fresh = EMBED_FALSE;
     embed_word n =
-        protocore_uart_read((embed_u8)PROTOCORE_HMMD_UART, HMMD_CTX(work)->rx, sizeof(HMMD_CTX(work)->rx), 0);
+        protocore_uart_read((embed_u8)PROTOCORE_HMMD_UART, HMMD_CTX(work)->rx, EMBED_SIZEOF(HMMD_CTX(work)->rx), 0);
     for (embed_word i = 0; i < n; i++)
     {
         HmmdReport r;

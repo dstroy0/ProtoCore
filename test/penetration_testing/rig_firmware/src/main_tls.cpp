@@ -32,7 +32,7 @@
 #endif
 
 // A literal field of a numer.build spec.
-#define RIG_LIT(text_) {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(text_) - 1u), (text_)}
+#define RIG_LIT(text_) {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(text_) - 1u), (text_)}
 
 // RFC 8032 sec 7.1, TEST 1: the Ed25519 public key.
 static const embed_u8 SERVER_PUBLIC_KEY[32] = {
@@ -72,8 +72,8 @@ static embed_bool bench_x25519(embed_u32 *gen_us, embed_u32 *shared_us)
     embed_u8 scalar[IDEMIP_X25519_LEN];
     embed_u8 share[IDEMIP_X25519_LEN];
     embed_u8 secret[IDEMIP_X25519_LEN];
-    esp_fill_random(peer_scalar, sizeof(peer_scalar));
-    esp_fill_random(scalar, sizeof(scalar));
+    esp_fill_random(peer_scalar, EMBED_SIZEOF(peer_scalar));
+    esp_fill_random(scalar, EMBED_SIZEOF(scalar));
     x25519.public_key(work, peer_scalar, peer_share);
     embed_u32 start = ESP.getCycleCount();
     x25519.public_key(work, scalar, share);
@@ -97,9 +97,9 @@ static embed_bool bench_ed25519_sign(embed_u32 *sign_us)
     }
     embed_u8 message[32];
     embed_u8 signature[IDEMIP_ED25519_SIG_LEN];
-    esp_fill_random(message, sizeof(message));
+    esp_fill_random(message, EMBED_SIZEOF(message));
     const embed_u32 start = ESP.getCycleCount();
-    ed25519.sign(work, SERVER_SEED, message, sizeof(message), signature);
+    ed25519.sign(work, SERVER_SEED, message, EMBED_SIZEOF(message), signature);
     *sign_us = cycles_to_us(ESP.getCycleCount() - start);
     protocore_secure_guard()->buf_release(work, protocore_secure_owner());
     return EMBED_TRUE;
@@ -134,7 +134,7 @@ static void handle_bench_tls(embed_u8 slot_id, HttpReq *)
         MMGR_VU64((embed_u64)ed25519_sign),
     };
     char body[128];
-    (void)EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = spec, .vals = values,
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = EMBED_SIZEOF(body), .spec = spec, .vals = values,
                      .nvals = 3u);
     send_text(slot_id, 200, "application/json", body);
 }
@@ -145,7 +145,7 @@ static void handle_health(embed_u8 slot_id, HttpReq *)
     static const mmgr_field spec[] = {RIG_LIT("{\"heap\":"), MMGR_U64, RIG_LIT("}"), MMGR_END};
     const mmgr_fval values[] = {MMGR_VU64((embed_u64)ESP.getFreeHeap())};
     char body[64];
-    (void)EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = spec, .vals = values,
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = EMBED_SIZEOF(body), .spec = spec, .vals = values,
                      .nvals = 1u);
     send_text(slot_id, 200, "application/json", body);
 }
@@ -157,7 +157,7 @@ static void handle_status(embed_u8 slot_id, HttpReq *)
         RIG_LIT("{\"tls\":true,\"uptime_ms\":"), MMGR_U64, RIG_LIT(",\"heap\":"), MMGR_U64, RIG_LIT("}"), MMGR_END};
     const mmgr_fval values[] = {MMGR_VU64((embed_u64)millis()), MMGR_VU64((embed_u64)ESP.getFreeHeap())};
     char body[96];
-    (void)EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = spec, .vals = values,
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = EMBED_SIZEOF(body), .spec = spec, .vals = values,
                      .nvals = 2u);
     send_text(slot_id, 200, "application/json", body);
 }
@@ -187,7 +187,7 @@ void setup()
 
     // The Ed25519 credential goes to the TLS 1.3 engine, and a TLS listener on :443 sits beside HTTP/80.
     const embed_bool credential =
-        tls_cert(SERVER_PUBLIC_KEY, sizeof(SERVER_PUBLIC_KEY), SERVER_SEED, sizeof(SERVER_SEED));
+        tls_cert(SERVER_PUBLIC_KEY, EMBED_SIZEOF(SERVER_PUBLIC_KEY), SERVER_SEED, EMBED_SIZEOF(SERVER_SEED));
     const embed_i32 tls_result = credential ? listen_tls(443) : (embed_i32)PROTOCORE_ERR_LISTEN_FAILED;
     Serial.printf("TLS=%ld\n", (long)tls_result);
 

@@ -65,17 +65,17 @@ static void server_answers(void)
     }
     static char key[KEY_LENGTH + 1u];
     static char accept[PROTOCORE_WS_ACCEPT_CAP];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key, .src = in_capture(KEY_FIELD) + sizeof(KEY_FIELD) - 1u,
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key, .src = in_capture(KEY_FIELD) + EMBED_SIZEOF(KEY_FIELD) - 1u,
                .bytes = KEY_LENGTH);
     const WsHandshakeArgs kept = WsClientV.handshake;
     WsClientV.handshake.key = key;
     WsClientV.handshake.accept = accept;
-    WsClientV.handshake.accept_cap = sizeof(accept);
+    WsClientV.handshake.accept_cap = EMBED_SIZEOF(accept);
     WsClient.accept_for_key(work());
     WsClientV.handshake = kept;
 
     static const char HEAD[] = "HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: ";
-    (void)host_peer_send(g_conn, HEAD, sizeof(HEAD) - 1u);
+    (void)host_peer_send(g_conn, HEAD, EMBED_SIZEOF(HEAD) - 1u);
     (void)host_peer_send(g_conn, accept, length_of(accept));
     (void)host_peer_send(g_conn, g_fields, length_of(g_fields));
     protocore_net_host_on_wait = EMBED_NULL;
@@ -143,7 +143,7 @@ static embed_bool server_sends(const embed_u8 *octets, embed_word length)
     return steps();
 }
 
-#define SERVER_SENDS(...) server_sends((const embed_u8[]){__VA_ARGS__}, sizeof((const embed_u8[]){__VA_ARGS__}))
+#define SERVER_SENDS(...) server_sends((const embed_u8[]){__VA_ARGS__}, EMBED_SIZEOF((const embed_u8[]){__VA_ARGS__}))
 
 // The client sent one frame with a mask, and this payload under it.
 static void client_sent(embed_u8 first, const embed_u8 *payload, embed_word length)
@@ -163,7 +163,7 @@ static void client_sent(embed_u8 first, const embed_u8 *payload, embed_word leng
 static void client_failed(embed_u16 code)
 {
     const embed_u8 status[2] = {(embed_u8)(code >> 8), (embed_u8)code};
-    client_sent(0x88u, status, sizeof(status));
+    client_sent(0x88u, status, EMBED_SIZEOF(status));
     WsClient.connected(work());
     TEST_ASSERT_FALSE(WsClientV.ok);
 }
@@ -216,7 +216,7 @@ void test_an_answer_that_breaks_a_rule_opens_nothing(void)
         "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Protocol: chat\r\n\r\n",
         "x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n",
     };
-    for (embed_word index = 0; index < sizeof(FIELDS) / sizeof(FIELDS[0]); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(FIELDS) / EMBED_SIZEOF(FIELDS[0]); index++)
     {
         setUp();
         g_fields = FIELDS[index];
@@ -267,8 +267,8 @@ static embed_word key_sent(char *key, embed_u8 *raw, embed_word cap)
 {
     const char *const field = in_capture(KEY_FIELD);
     TEST_ASSERT_NOT_NULL(field);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key, .src = field + sizeof(KEY_FIELD) - 1u, .bytes = KEY_LENGTH);
-    TEST_ASSERT_EQUAL_CHAR('\r', field[sizeof(KEY_FIELD) - 1u + KEY_LENGTH]);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key, .src = field + EMBED_SIZEOF(KEY_FIELD) - 1u, .bytes = KEY_LENGTH);
+    TEST_ASSERT_EQUAL_CHAR('\r', field[EMBED_SIZEOF(KEY_FIELD) - 1u + KEY_LENGTH]);
     Base64V.decode_args.src = key;
     Base64V.decode_args.dst = raw;
     Base64V.decode_args.dst_cap = cap;
@@ -286,10 +286,10 @@ void test_each_connection_has_a_new_key(void)
     static char second[KEY_LENGTH + 1u];
     static embed_u8 raw[24];
     TEST_ASSERT_TRUE(connects());
-    TEST_ASSERT_EQUAL_UINT32(16u, key_sent(first, raw, sizeof(raw)));
+    TEST_ASSERT_EQUAL_UINT32(16u, key_sent(first, raw, EMBED_SIZEOF(raw)));
     setUp();
     TEST_ASSERT_TRUE(connects());
-    TEST_ASSERT_EQUAL_UINT32(16u, key_sent(second, raw, sizeof(raw)));
+    TEST_ASSERT_EQUAL_UINT32(16u, key_sent(second, raw, EMBED_SIZEOF(raw)));
     TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = second, .bytes = KEY_LENGTH) != 0);
 }
 
@@ -372,12 +372,12 @@ void test_each_frame_has_a_new_mask(void)
     WsClient.send_text(work());
     host_peer_pump();
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = (const embed_u8 *)tcp_captured() + 2,
-               .bytes = sizeof(first));
+               .bytes = EMBED_SIZEOF(first));
     client_sent(0x81u, (const embed_u8 *)"Hi", 2u);
     WsClient.send_text(work());
     host_peer_pump();
     TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = (const embed_u8 *)tcp_captured() + 2,
-                                .bytes = sizeof(first)) != 0);
+                                .bytes = EMBED_SIZEOF(first)) != 0);
     client_sent(0x81u, (const embed_u8 *)"Hi", 2u);
 }
 
@@ -402,7 +402,7 @@ void test_a_masked_frame_ends_the_connection(void)
 void test_a_reserved_bit_ends_the_connection(void)
 {
     static const embed_u8 FIRST[] = {0xC1, 0xA1, 0x91};
-    for (embed_word index = 0; index < sizeof(FIRST); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(FIRST); index++)
     {
         setUp();
         session_up();
@@ -420,7 +420,7 @@ void test_a_reserved_bit_ends_the_connection(void)
 void test_an_unknown_opcode_ends_the_connection(void)
 {
     static const embed_u8 FIRST[] = {0x83, 0x87, 0x8B, 0x8F};
-    for (embed_word index = 0; index < sizeof(FIRST); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(FIRST); index++)
     {
         setUp();
         session_up();
@@ -499,7 +499,7 @@ void test_a_message_past_the_buffer_ends_the_connection(void)
     setUp();
     session_up();
     const embed_word half = PROTOCORE_WS_CLIENT_BUF_SIZE / 2u + 8u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_frame, .val = (embed_u8)'z', .bytes = sizeof(g_frame));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_frame, .val = (embed_u8)'z', .bytes = EMBED_SIZEOF(g_frame));
     g_frame[0] = 0x02;
     g_frame[1] = 0x7E;
     g_frame[2] = (embed_u8)(half >> 8);
@@ -546,7 +546,7 @@ void test_a_close_frame_with_a_body_that_breaks_a_rule(void)
         {0x88, 0x01, 0x03},       {0x88, 0x02, 0x03, 0xED}, {0x88, 0x02, 0x03, 0xEE},
         {0x88, 0x02, 0x03, 0xF7}, {0x88, 0x02, 0x03, 0xE7}, {0x88, 0x02, 0x13, 0x88},
     };
-    for (embed_word index = 0; index < sizeof(CASES) / sizeof(CASES[0]); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); index++)
     {
         setUp();
         session_up();
@@ -578,7 +578,7 @@ void test_a_message_before_the_end_of_the_transport(void)
 {
     session_up();
     static const embed_u8 LAST[] = {0x81, 0x01, 'x'};
-    TEST_ASSERT_EQUAL_size_t(sizeof(LAST), host_peer_send(g_conn, LAST, sizeof(LAST)));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(LAST), host_peer_send(g_conn, LAST, EMBED_SIZEOF(LAST)));
     host_peer_close(g_conn);
     (void)steps();
     TEST_ASSERT_EQUAL_UINT(1u, g_messages);

@@ -63,16 +63,17 @@ static const char WS_ACCEPT_GUID[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 #define WSC_CLOSE_NOT_UTF8 1007u
 #define WSC_CLOSE_TOO_BIG 1009u
 
-static const mmgr_field WSC_LOG_OPEN[] = {{MMGR_FK_LIT, 0, sizeof("[wsc] open failed (") - 1, "[wsc] open failed ("},
-                                          MMGR_I64,
-                                          {MMGR_FK_LIT, 0, sizeof(")") - 1, ")"},
-                                          MMGR_END};
+static const mmgr_field WSC_LOG_OPEN[] = {
+    {MMGR_FK_LIT, 0, EMBED_SIZEOF("[wsc] open failed (") - 1, "[wsc] open failed ("},
+    MMGR_I64,
+    {MMGR_FK_LIT, 0, EMBED_SIZEOF(")") - 1, ")"},
+    MMGR_END};
 static const mmgr_field WSC_LOG_DOWN[] = {
-    {MMGR_FK_LIT, 0, sizeof("[wsc] transport never came up") - 1, "[wsc] transport never came up"}, MMGR_END};
+    {MMGR_FK_LIT, 0, EMBED_SIZEOF("[wsc] transport never came up") - 1, "[wsc] transport never came up"}, MMGR_END};
 static const mmgr_field WSC_LOG_HANDSHAKE[] = {
-    {MMGR_FK_LIT, 0, sizeof("[wsc] handshake fail done=") - 1, "[wsc] handshake fail done="},
+    {MMGR_FK_LIT, 0, EMBED_SIZEOF("[wsc] handshake fail done=") - 1, "[wsc] handshake fail done="},
     MMGR_U32,
-    {MMGR_FK_LIT, 0, sizeof(" rlen=") - 1, " rlen="},
+    {MMGR_FK_LIT, 0, EMBED_SIZEOF(" rlen=") - 1, " rlen="},
     MMGR_U32,
     MMGR_END};
 
@@ -121,7 +122,7 @@ struct WsClientStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define WS_CLIENT_OFF_CTX 0u
-EMBED_STATIC_ASSERT(WS_CLIENT_OFF_CTX + sizeof(struct WsClientStorage) <= PROTOCORE_WS_CLIENT_BORROW,
+EMBED_STATIC_ASSERT(WS_CLIENT_OFF_CTX + EMBED_SIZEOF(struct WsClientStorage) <= PROTOCORE_WS_CLIENT_BORROW,
                     "PROTOCORE_WS_CLIENT_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -184,9 +185,9 @@ void protocore_ws_client_accept_for_key(const embed_u8 *work)
         return;
     }
     char concat[WSC_CONCAT_CAP];
-    const embed_word klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = sizeof(concat));
-    const embed_word glen = sizeof(WS_ACCEPT_GUID) - 1;
-    if (klen + glen >= sizeof(concat) || cap < PROTOCORE_WS_ACCEPT_CAP)
+    const embed_word klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = EMBED_SIZEOF(concat));
+    const embed_word glen = EMBED_SIZEOF(WS_ACCEPT_GUID) - 1;
+    if (klen + glen >= EMBED_SIZEOF(concat) || cap < PROTOCORE_WS_ACCEPT_CAP)
     {
         return;
     }
@@ -468,7 +469,7 @@ void protocore_ws_client_check_server_handshake(const embed_u8 *work)
     const char *value = EMBED_NULL;
     embed_word length = 0u;
     if (!one_field(from, end, "Upgrade", &value, &length) ||
-        !same_text(value, length, "websocket", sizeof("websocket") - 1u, EMBED_TRUE))
+        !same_text(value, length, "websocket", EMBED_SIZEOF("websocket") - 1u, EMBED_TRUE))
     {
         return;
     }
@@ -476,7 +477,7 @@ void protocore_ws_client_check_server_handshake(const embed_u8 *work)
     for (value = field_value(from, end, "Connection", &length); value && !upgrade;
          value = field_value(value + length, end, "Connection", &length))
     {
-        upgrade = list_has(value, length, "Upgrade", sizeof("Upgrade") - 1u, EMBED_TRUE);
+        upgrade = list_has(value, length, "Upgrade", EMBED_SIZEOF("Upgrade") - 1u, EMBED_TRUE);
     }
     if (!upgrade || !server_took_the_offer(from, end))
     {
@@ -679,7 +680,7 @@ static void ws_pump_plain(embed_u8 *work)
         }
         TcpClientV.cid = WS_CLIENT_CTX(work)->cid;
         TcpClientV.io.buf = tmp;
-        TcpClientV.io.cap = room < sizeof(tmp) ? room : sizeof(tmp);
+        TcpClientV.io.cap = room < EMBED_SIZEOF(tmp) ? room : EMBED_SIZEOF(tmp);
         TcpClient.read(protocore_tcp_client_span());
         const embed_word n = TcpClientV.n;
         if (n == 0)
@@ -729,14 +730,14 @@ static embed_bool ws_emit_frame(embed_u8 *work, embed_u8 opcode, const embed_u8 
     }
     embed_u8 mask[4];
     RngV.fill_args.out = mask;
-    RngV.fill_args.len = sizeof(mask);
+    RngV.fill_args.len = EMBED_SIZEOF(mask);
     Rng.fill(protocore_rng_span());
     WsClientV.frame.opcode = opcode;
     WsClientV.frame.payload = payload;
     WsClientV.frame.payload_len = len;
     WsClientV.frame.masking_key = mask;
     WsClientV.buf.out = WS_CLIENT_CTX(work)->tx;
-    WsClientV.buf.cap = sizeof(WS_CLIENT_CTX(work)->tx);
+    WsClientV.buf.cap = EMBED_SIZEOF(WS_CLIENT_CTX(work)->tx);
     protocore_ws_client_build_frame(work);
     const embed_word n = WsClientV.n;
     return n != 0 && ws_tx(work, WS_CLIENT_CTX(work)->tx, n);
@@ -850,8 +851,9 @@ static embed_u16 ws_header_error(embed_u8 *work)
     }
     // The ring holds one octet less than its size, and the fragments of a message go into one buffer of that size.
     const embed_word before = fragmented ? WS_CLIENT_CTX(work)->msg_len : 0u;
-    const embed_bool fits = (embed_bool)(WsClientV.frame.consumed < WSC_RING_SIZE &&
-                                         before + WsClientV.frame.payload_len <= sizeof(WS_CLIENT_CTX(work)->msg));
+    const embed_bool fits =
+        (embed_bool)(WsClientV.frame.consumed < WSC_RING_SIZE &&
+                     before + WsClientV.frame.payload_len <= EMBED_SIZEOF(WS_CLIENT_CTX(work)->msg));
     return fits ? 0u : WSC_CLOSE_TOO_BIG;
 }
 
@@ -964,7 +966,7 @@ static void ws_process_rx(embed_u8 *work)
         // A frame header is at most WSC_FRAME_HDR_MAX octets. Thus peeking that many is enough to
         // parse one; the parse is handed the ring's real count to test the frame's completeness.
         embed_u8 hdr[WSC_FRAME_HDR_MAX];
-        const embed_word hn = avail < sizeof(hdr) ? avail : sizeof(hdr);
+        const embed_word hn = avail < EMBED_SIZEOF(hdr) ? avail : EMBED_SIZEOF(hdr);
         for (embed_word i = 0; i < hn; i++)
         {
             hdr[i] = ring_peek(work, i);
@@ -1108,21 +1110,21 @@ void protocore_ws_client_connect(embed_u8 *work)
     // it implies is computed now and compared against the field the server sends back.
     embed_u8 key_raw[16];
     RngV.fill_args.out = key_raw;
-    RngV.fill_args.len = sizeof(key_raw);
+    RngV.fill_args.len = EMBED_SIZEOF(key_raw);
     Rng.fill(protocore_rng_span());
     char key_b64[PROTOCORE_WS_KEY_CAP];
     Base64V.encode_args.src = key_raw;
-    Base64V.encode_args.src_len = sizeof(key_raw);
+    Base64V.encode_args.src_len = EMBED_SIZEOF(key_raw);
     Base64V.encode_args.dst = key_b64;
     Base64.encode(work);
     char accept[PROTOCORE_WS_ACCEPT_CAP];
     WsClientV.handshake.key = key_b64;
     WsClientV.handshake.accept = accept;
-    WsClientV.handshake.accept_cap = sizeof(accept);
+    WsClientV.handshake.accept_cap = EMBED_SIZEOF(accept);
     protocore_ws_client_accept_for_key(work);
 
     WsClientV.buf.out = WS_CLIENT_CTX(work)->tx;
-    WsClientV.buf.cap = sizeof(WS_CLIENT_CTX(work)->tx);
+    WsClientV.buf.cap = EMBED_SIZEOF(WS_CLIENT_CTX(work)->tx);
     protocore_ws_client_build_opening_handshake(work);
     const embed_word n = WsClientV.n;
     if (n == 0 || !ws_tx(work, WS_CLIENT_CTX(work)->tx, n))
@@ -1139,7 +1141,7 @@ void protocore_ws_client_connect(embed_u8 *work)
     while (!done && !WS_CLIENT_CTX(work)->closed && now_ms() - began < WSC_CONNECT_TIMEOUT_MS)
     {
         ws_pump(work);
-        while (ring_avail(work) > 0 && rlen < sizeof(resp))
+        while (ring_avail(work) > 0 && rlen < EMBED_SIZEOF(resp))
         {
             resp[rlen++] = ring_peek(work, 0);
             ring_advance(work, 1);

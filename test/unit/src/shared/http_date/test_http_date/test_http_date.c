@@ -29,7 +29,7 @@ static const char *fmt(embed_i64 epoch)
 {
     HttpDateV.args.epoch = epoch;
     HttpDateV.args.out = g_out;
-    HttpDateV.args.out_cap = (embed_u32)sizeof(g_out);
+    HttpDateV.args.out_cap = (embed_u32)EMBED_SIZEOF(g_out);
     HttpDate.format(http_date_work);
     return g_out;
 }
@@ -133,7 +133,7 @@ void test_the_parse_stops_at_the_length_of_the_text(void)
         embed_word length;
         embed_i64 epoch;
     } ROWS[] = {{24u, (embed_i64)784111777}, {25u, 0}, {19u, -1}, {13u, -1}, {6u, -1}, {4u, -1}, {0u, -1}};
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
         HttpDateV.parse_args.text = ASCTIME;
         HttpDateV.parse_args.text_len = ROWS[row].length;
@@ -154,7 +154,7 @@ void test_short_buffer_yields_empty_not_partial(void)
     char small[PROTOCORE_HTTP_DATE_MAX - 1];
     HttpDateV.args.epoch = (embed_i64)784111777;
     HttpDateV.args.out = small;
-    HttpDateV.args.out_cap = (embed_u32)sizeof(small);
+    HttpDateV.args.out_cap = (embed_u32)EMBED_SIZEOF(small);
     HttpDate.format(http_date_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpDateV.n);
     TEST_ASSERT_EQUAL_CHAR('\0', small[0]);
@@ -245,7 +245,7 @@ void test_http_date_refuses_text_that_names_no_instant(void)
         "Sun Nov  6 08:49:37 19940000001",       // An asctime year of eleven digits.
         "Sun, 06 No",                            // A month cut at the end of the text.
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_EQUAL_INT64_MESSAGE((embed_i64)-1, date_of(BAD[i]), BAD[i]);
     }
@@ -272,7 +272,7 @@ void test_a_date_with_one_bad_field_names_no_instant(void)
         " \t ",
         "Sun, 06 Nov 1994 08:49:37 GMT and a text that goes past the bound",
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_EQUAL_INT64_MESSAGE((embed_i64)-1, date_of(BAD[i]), BAD[i]);
     }

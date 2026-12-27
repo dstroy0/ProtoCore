@@ -82,7 +82,7 @@ static void scp_open(embed_u8 i, embed_u32 channel, const char *cmd, embed_word 
     s_scp_opens++;
     s_opened_channel = channel;
     embed_word k = 0;
-    for (; k < cmd_len && k + 1 < sizeof(s_scp_command); k++)
+    for (; k < cmd_len && k + 1 < EMBED_SIZEOF(s_scp_command); k++)
     {
         s_scp_command[k] = cmd[k];
     }
@@ -200,7 +200,8 @@ static void test_sec6_5_subsystem_without_its_argument_is_not_accepted(void)
     embed_u8 payload[4] = {0, 0, 0, 8}; // claims eight bytes that are not there
     embed_word off = 0;
     embed_bool accept = EMBED_FALSE;
-    classify_file_transfer_request(0, ch, (const embed_u8 *)"subsystem", 9, payload, sizeof(payload), &off, &accept);
+    classify_file_transfer_request(0, ch, (const embed_u8 *)"subsystem", 9, payload, EMBED_SIZEOF(payload), &off,
+                                   &accept);
     TEST_ASSERT_FALSE(accept);
     TEST_ASSERT_EQUAL_INT(0, s_sftp_opens);
 }

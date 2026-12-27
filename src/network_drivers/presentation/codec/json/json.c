@@ -479,8 +479,8 @@ static embed_bool json_piece(JsonText *text, JsonPiece *piece)
         return EMBED_FALSE;
     }
     // Explicit cast gives the search the octet of the text, with no sign
-    const char *const escape =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = ESCAPES, .cap = sizeof(ESCAPES), .byte = (embed_u8)text->at[0]);
+    const char *const escape = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = ESCAPES, .cap = EMBED_SIZEOF(ESCAPES),
+                                          .byte = (embed_u8)text->at[0]);
     if (escape == EMBED_NULL)
     {
         return EMBED_FALSE;

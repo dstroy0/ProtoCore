@@ -110,7 +110,7 @@ void test_a_no_link_reports_no_route(void)
 
     // No route means no egress address, even before any interface has one of its own.
     embed_u8 mac[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mac), .val = (embed_u8)(0xFF), .bytes = (sizeof(mac)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mac), .val = (embed_u8)(0xFF), .bytes = (EMBED_SIZEOF(mac)));
     PhysicalV.read.mac = mac;
     Physical.egress_mac(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok);
@@ -143,9 +143,9 @@ void test_b_station_bring_up_is_live(void)
 void test_c_ssid_reads_back(void)
 {
     char out[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0x7F), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0x7F), .bytes = (EMBED_SIZEOF(out)));
 
-    embed_word n = read_ssid(out, sizeof(out));
+    embed_word n = read_ssid(out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("protocore-net"), .cap = MMGR_CARCER_MAX),
                              n);
     TEST_ASSERT_EQUAL_STRING("protocore-net", out);
@@ -156,14 +156,14 @@ void test_c_ssid_reads_back(void)
 void test_d_ssid_truncates_to_the_callers_cap(void)
 {
     char small[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)(0x7F), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)(0x7F), .bytes = (EMBED_SIZEOF(small)));
 
-    embed_word n = read_ssid(small, sizeof(small));
-    TEST_ASSERT_EQUAL_size_t(sizeof(small) - 1u, n);
+    embed_word n = read_ssid(small, EMBED_SIZEOF(small));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(small) - 1u, n);
     TEST_ASSERT_EQUAL_CHAR('\0', small[n]);
     TEST_ASSERT_EQUAL_MEMORY("proto", small, 5);
 
-    TEST_ASSERT_EQUAL_size_t(0, read_ssid(EMBED_NULL, sizeof(small)));
+    TEST_ASSERT_EQUAL_size_t(0, read_ssid(EMBED_NULL, EMBED_SIZEOF(small)));
 
     char untouched[4];
     untouched[0] = 'y';
@@ -180,7 +180,7 @@ void test_e_ssid_is_capped_at_the_802_11_limit(void)
     TEST_ASSERT_TRUE(join(LONG_SSID));
 
     char out[64];
-    embed_word n = read_ssid(out, sizeof(out));
+    embed_word n = read_ssid(out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(32, n);
     TEST_ASSERT_EQUAL_MEMORY(LONG_SSID, out, 32);
     TEST_ASSERT_EQUAL_CHAR('\0', out[32]);
@@ -193,7 +193,7 @@ void test_e_ssid_is_capped_at_the_802_11_limit(void)
 void test_f_station_mac_is_locally_administered_unicast(void)
 {
     embed_u8 mac[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mac), .val = (embed_u8)(0), .bytes = (sizeof(mac)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (mac), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(mac)));
 
     PhysicalV.read.mac = mac;
     Physical.wifi_mac(protocore_physical_span());
@@ -251,8 +251,8 @@ void test_i_egress_mac_tracks_the_route(void)
 {
     embed_u8 sta[6];
     embed_u8 out[6];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sta), .val = (embed_u8)(0), .bytes = (sizeof(sta)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (sta), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(sta)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
 
     PhysicalV.read.mac = sta;
     Physical.wifi_mac(protocore_physical_span());
@@ -274,7 +274,7 @@ void test_i_egress_mac_tracks_the_route(void)
 void test_j_ipv6_global_address(void)
 {
     protocore_ip addr;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&addr), .val = (embed_u8)(0), .bytes = (sizeof(addr)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&addr), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(addr)));
 
     Physical.ip6_ready(protocore_physical_span());
     TEST_ASSERT_FALSE(PhysicalV.ok); // ready() is not init()

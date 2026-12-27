@@ -98,7 +98,7 @@ void dbench_run(void)
         // to a client does this same Read and Binary encode.
         em77_read(PROTOCORE_EM77_NS, N_AJV_JOBCYCLECOUNTER, OPCUA_ATTR_VALUE, &v);
         DBENCH_BULK("protocore_ua_w_variant (uint64)", 100000, 9,
-                    (w = (UaWriter){wire, sizeof(wire), 0, EMBED_TRUE}, protocore_ua_w_variant(&w, &v)));
+                    (w = (UaWriter){wire, EMBED_SIZEOF(wire), 0, EMBED_TRUE}, protocore_ua_w_variant(&w, &v)));
 
         (void)sinkb;
         (void)sinki;

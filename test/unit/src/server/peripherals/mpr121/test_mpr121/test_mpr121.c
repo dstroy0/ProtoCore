@@ -187,7 +187,7 @@ void test_build_init_writes_the_datasheet_registers(void)
 {
     embed_u8 buf[MPR121_INIT_MAX];
     Mpr121V.build_init_args.buf = buf;
-    Mpr121V.build_init_args.cap = sizeof(buf);
+    Mpr121V.build_init_args.cap = EMBED_SIZEOF(buf);
     Mpr121V.build_init_args.n_electrodes = MPR121_ELECTRODES;
     Mpr121V.build_init_args.touch_thr = 12;
     Mpr121V.build_init_args.release_thr = 6;
@@ -239,7 +239,7 @@ void test_ecr_encodes_the_datasheet_fields(void)
     {
         embed_u8 buf[MPR121_INIT_MAX];
         Mpr121V.build_init_args.buf = buf;
-        Mpr121V.build_init_args.cap = sizeof(buf);
+        Mpr121V.build_init_args.cap = EMBED_SIZEOF(buf);
         Mpr121V.build_init_args.n_electrodes = COUNTS[i];
         Mpr121V.build_init_args.touch_thr = 12;
         Mpr121V.build_init_args.release_thr = 6;
@@ -260,14 +260,14 @@ void test_build_init_length_tracks_the_electrode_count(void)
     embed_u8 full[MPR121_INIT_MAX];
     embed_u8 four[MPR121_INIT_MAX];
     Mpr121V.build_init_args.buf = full;
-    Mpr121V.build_init_args.cap = sizeof(full);
+    Mpr121V.build_init_args.cap = EMBED_SIZEOF(full);
     Mpr121V.build_init_args.n_electrodes = 12;
     Mpr121V.build_init_args.touch_thr = 12;
     Mpr121V.build_init_args.release_thr = 6;
     Mpr121.build_init(protocore_mpr121_span());
     const embed_word n12 = Mpr121V.n;
     Mpr121V.build_init_args.buf = four;
-    Mpr121V.build_init_args.cap = sizeof(four);
+    Mpr121V.build_init_args.cap = EMBED_SIZEOF(four);
     Mpr121V.build_init_args.n_electrodes = 4;
     Mpr121V.build_init_args.touch_thr = 12;
     Mpr121V.build_init_args.release_thr = 6;
@@ -289,14 +289,14 @@ void test_build_init_refuses_bad_arguments(void)
     Mpr121.build_init(protocore_mpr121_span());
     TEST_ASSERT_EQUAL_size_t(0, Mpr121V.n);
     Mpr121V.build_init_args.buf = buf;
-    Mpr121V.build_init_args.cap = sizeof(buf);
+    Mpr121V.build_init_args.cap = EMBED_SIZEOF(buf);
     Mpr121V.build_init_args.n_electrodes = 0;
     Mpr121V.build_init_args.touch_thr = 12;
     Mpr121V.build_init_args.release_thr = 6;
     Mpr121.build_init(protocore_mpr121_span());
     TEST_ASSERT_EQUAL_size_t(0, Mpr121V.n);
     Mpr121V.build_init_args.buf = buf;
-    Mpr121V.build_init_args.cap = sizeof(buf);
+    Mpr121V.build_init_args.cap = EMBED_SIZEOF(buf);
     Mpr121V.build_init_args.n_electrodes = MPR121_ELECTRODES + 1;
     Mpr121V.build_init_args.touch_thr = 12;
     Mpr121V.build_init_args.release_thr = 6;

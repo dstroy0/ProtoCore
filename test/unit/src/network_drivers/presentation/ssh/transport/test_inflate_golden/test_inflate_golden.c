@@ -35,7 +35,7 @@ static int inflate_packet(embed_word packet, embed_word *out_len)
     SshInflaterV.packet_args.src = vec_comp[packet];
     SshInflaterV.packet_args.src_len = vec_comp_len[packet];
     SshInflaterV.packet_args.dst = s_plain;
-    SshInflaterV.packet_args.dst_cap = sizeof(s_plain);
+    SshInflaterV.packet_args.dst_cap = EMBED_SIZEOF(s_plain);
     SshInflaterV.packet_args.out_len = out_len;
     SshInflater.packet(inflate_work);
     return SshInflaterV.n;

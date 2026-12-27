@@ -36,7 +36,7 @@ static embed_u16 g_len = 0;
 static bool northbound_publish(const protocore_gateway_msg *m, void *)
 {
     char topic[48];
-    Gateway.topic(protocore_gateway_span(), m, topic, sizeof(topic));
+    Gateway.topic(protocore_gateway_span(), m, topic, EMBED_SIZEOF(topic));
     Serial.printf("PUBLISH %s  (%u bytes)\n", topic, m->len);
     return true;
 }
@@ -52,9 +52,9 @@ static void rcp_get(embed_u32 prop)
 {
     embed_u8 payload[16];
     embed_u16 plen = Thread.spinel_command_build(thread_work, protocore_spinel_header(0, 1), SPINEL_CMD_PROP_VALUE_GET, prop, nullptr,
-                                            0, payload, sizeof(payload));
+                                            0, payload, EMBED_SIZEOF(payload));
     embed_u8 frame[32];
-    embed_u16 n = Thread.spinel_frame_encode(thread_work, payload, plen, frame, sizeof(frame));
+    embed_u16 n = Thread.spinel_frame_encode(thread_work, payload, plen, frame, EMBED_SIZEOF(frame));
     if (n)
     {
         Serial2.write(frame, n);
@@ -145,7 +145,7 @@ void setup()
     // Reset the NCP: spinel RESET command (header | CMD_RESET), then query identity.
     const embed_u8 reset[2] = {protocore_spinel_header(0, 0), SPINEL_CMD_RESET};
     embed_u8 frame[8];
-    embed_u16 n = Thread.spinel_frame_encode(thread_work, reset, 2, frame, sizeof(frame));
+    embed_u16 n = Thread.spinel_frame_encode(thread_work, reset, 2, frame, EMBED_SIZEOF(frame));
     Serial2.write(frame, n);
     delay(200);
     rcp_get(SPINEL_PROP_PROTOCOL_VERSION);
@@ -156,7 +156,7 @@ void setup()
 
 void loop()
 {
-    while (Serial2.available() && g_len < sizeof(g_buf))
+    while (Serial2.available() && g_len < EMBED_SIZEOF(g_buf))
     {
         g_buf[g_len++] = (embed_u8)Serial2.read();
     }
@@ -169,7 +169,7 @@ void loop()
         }
         embed_u8 payload[PROTOCORE_THREAD_MAX_DATA];
         embed_u16 plen = 0;
-        int n = Thread.spinel_frame_decode(thread_work, g_buf, g_len, payload, sizeof(payload), &plen);
+        int n = Thread.spinel_frame_decode(thread_work, g_buf, g_len, payload, EMBED_SIZEOF(payload), &plen);
         if (n == 0)
         {
             break; // need more

@@ -35,7 +35,7 @@ typedef struct
 // that pointer plus a compile-time offset. Thus the assert below proves the span covers them before
 // anything runs.
 #define SSE_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SSE_OFF_CTX + sizeof(SseCtx) <= PROTOCORE_SSE_BORROW,
+EMBED_STATIC_ASSERT(SSE_OFF_CTX + EMBED_SIZEOF(SseCtx) <= PROTOCORE_SSE_BORROW,
                     "PROTOCORE_SSE_BORROW is short of the module context - raise it in protocore_config.h,"
                     " which sums it into its arena");
 
@@ -43,7 +43,7 @@ EMBED_STATIC_ASSERT(SSE_OFF_CTX + sizeof(SseCtx) <= PROTOCORE_SSE_BORROW,
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(SSE_OFF_CTX % _Alignof(SseCtx) == 0,
+EMBED_STATIC_ASSERT(SSE_OFF_CTX % EMBED_ALIGNOF(SseCtx) == 0,
                     "SSE_OFF_CTX is not a multiple of alignof(SseCtx) - SSE_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -99,7 +99,7 @@ void protocore_sse_alloc(embed_u8 *work)
             protocore_sse_pool[i].slot_id = SseV.slot;
             protocore_sse_pool[i].active = EMBED_TRUE;
             EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = protocore_sse_pool[i].path, .src = SseV.route.path,
-                       .cap = sizeof(protocore_sse_pool[i].path));
+                       .cap = EMBED_SIZEOF(protocore_sse_pool[i].path));
             protocore_sse_pool[i].path[MAX_PATH_LEN - 1] = '\0';
             SseV.conn = &protocore_sse_pool[i];
             return;
@@ -263,7 +263,7 @@ void protocore_sse_write(embed_u8 *work)
     }
 
     SseV.out.buf = SSE_CTX(work)->buf;
-    SseV.out.cap = sizeof(SSE_CTX(work)->buf);
+    SseV.out.cap = EMBED_SIZEOF(SSE_CTX(work)->buf);
     protocore_sse_format(work);
     if (SseV.n <= 0)
     {

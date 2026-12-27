@@ -76,11 +76,11 @@ void dbench_run(void)
         volatile embed_i16 sink16 = 0;
         DBENCH_OP("protocore_cc1101_init", 20000, sinkb = Cc1101.init(cc1101_work, &g_bus, &cfg));
         DBENCH_OP("protocore_cc1101_send", 50000,
-                  sinkb = Cc1101.send(cc1101_work, &g_bus, send_data, sizeof(send_data)));
+                  sinkb = Cc1101.send(cc1101_work, &g_bus, send_data, EMBED_SIZEOF(send_data)));
         DBENCH_OP("protocore_cc1101_tx_done", 100000, sinkb = Cc1101.tx_done(cc1101_work, &g_bus));
         DBENCH_OP("protocore_cc1101_set_rx", 50000, Cc1101.set_rx(cc1101_work, &g_bus));
         DBENCH_OP("protocore_cc1101_recv", 50000,
-                  sinki = Cc1101.recv(cc1101_work, &g_bus, recv_buf, sizeof(recv_buf), &recv_rssi));
+                  sinki = Cc1101.recv(cc1101_work, &g_bus, recv_buf, EMBED_SIZEOF(recv_buf), &recv_rssi));
         DBENCH_OP("protocore_cc1101_rssi_dbm", 200000, sink16 = Cc1101.rssi_dbm(cc1101_work, 0x50));
         (void)sinkb;
         (void)sinki;

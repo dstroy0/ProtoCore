@@ -125,7 +125,7 @@ void protocore_snmp_ber_put_integer(const embed_u8 *work)
     BerEnc *e = SnmpBerV.enc;
     // A long has 8 octets at most. Its eighth shift leaves 0 or -1 with the sign in tmp[7]. Thus the loop ends by the
     // eighth octet, and it does not need a test of k.
-    EMBED_STATIC_ASSERT(sizeof(long) <= 8u, "put_integer keeps at most eight octets of a long");
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF(long) <= 8u, "put_integer keeps at most eight octets of a long");
     embed_u8 tmp[8];
     int k = 0;
     long val = SnmpBerV.tlv.ival;
@@ -152,7 +152,7 @@ void protocore_snmp_ber_put_uint(const embed_u8 *work)
     BerEnc *e = SnmpBerV.enc;
     // val is 64 bits wide. Thus it reaches 0 by the eighth shift, and the loop writes at most eight octets. The ninth
     // octet holds the 0x00 that keeps the top bit from a sign.
-    EMBED_STATIC_ASSERT(sizeof(embed_u64) == 8u, "put_uint keeps at most eight value octets");
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF(embed_u64) == 8u, "put_uint keeps at most eight value octets");
     embed_u8 tmp[9];
     int k = 0;
     embed_u64 val = SnmpBerV.tlv.uval;
@@ -209,10 +209,10 @@ void protocore_snmp_ber_put_oid(const embed_u8 *work)
     }
     embed_u8 tmp[SNMP_MAX_OID_LEN * 5];
     embed_word t = 0;
-    oid_emit_arc(tmp, sizeof(tmp), &t, 40u * arcs[0] + arcs[1], e);
+    oid_emit_arc(tmp, EMBED_SIZEOF(tmp), &t, 40u * arcs[0] + arcs[1], e);
     for (embed_word i = 2; i < n; i++)
     {
-        oid_emit_arc(tmp, sizeof(tmp), &t, arcs[i], e);
+        oid_emit_arc(tmp, EMBED_SIZEOF(tmp), &t, arcs[i], e);
     }
     enc_tlv(e, (embed_u8)SNMP_TAG_BER_OID, tmp, t);
     SnmpBerV.ok = e->ok;

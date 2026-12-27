@@ -57,15 +57,15 @@ static embed_bool hit(const char *method, const char *path)
     tcp_capture_reset();
     g_called = EMBED_FALSE;
     char req[160];
-    ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-        .spec =
-            (const mmgr_field[]){MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" ") - 1u), " "},
-                                 MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\n\r\n") - 1u), " HTTP/1.1\r\n\r\n"},
-                                 MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path))}, .nvals = 2u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
+                     .spec = (const mmgr_field[]){MMGR_STR,
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" ") - 1u), " "},
+                                                  MMGR_STR,
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" HTTP/1.1\r\n\r\n") - 1u),
+                                                   " HTTP/1.1\r\n\r\n"},
+                                                  MMGR_END},
+                     .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path))},
+                     .nvals = 2u));
     push_str(0, req);
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());

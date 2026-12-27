@@ -28,7 +28,7 @@ SimaticV.init_3964r_args.user = nullptr;
 Simatic.init_3964r(protocore_simatic_span());
 
 SimaticV.build_fetch_rk512_args.buf = fetch;
-SimaticV.build_fetch_rk512_args.cap = sizeof(fetch);
+SimaticV.build_fetch_rk512_args.cap = EMBED_SIZEOF(fetch);
 SimaticV.build_fetch_rk512_args.area = RK512_AREA_DB;
 SimaticV.build_fetch_rk512_args.dbnr = 5;
 SimaticV.build_fetch_rk512_args.addr = 0x0000;

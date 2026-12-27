@@ -38,16 +38,16 @@ void dbench_run(void)
     ProfibusV.build_sd1_args.sa = 0x02;
     ProfibusV.build_sd1_args.fc = PB_FC_REQUEST_FDL_STATUS;
     ProfibusV.build_sd1_args.out = sd1_frame;
-    ProfibusV.build_sd1_args.cap = sizeof(sd1_frame);
+    ProfibusV.build_sd1_args.cap = EMBED_SIZEOF(sd1_frame);
     Profibus.build_sd1(profibus_work);
     embed_word sd1_len = ProfibusV.n;
     ProfibusV.build_sd2_args.da = 0x05;
     ProfibusV.build_sd2_args.sa = 0x02;
     ProfibusV.build_sd2_args.fc = PB_FC_SRD_HIGH;
     ProfibusV.build_sd2_args.data = data3;
-    ProfibusV.build_sd2_args.data_len = sizeof(data3);
+    ProfibusV.build_sd2_args.data_len = EMBED_SIZEOF(data3);
     ProfibusV.build_sd2_args.out = sd2_frame;
-    ProfibusV.build_sd2_args.cap = sizeof(sd2_frame);
+    ProfibusV.build_sd2_args.cap = EMBED_SIZEOF(sd2_frame);
     Profibus.build_sd2(profibus_work);
     embed_word sd2_len = ProfibusV.n;
 
@@ -59,21 +59,21 @@ void dbench_run(void)
         PbTelegram tg;
 
         ProfibusV.fcs_args.bytes = fcs_body;
-        ProfibusV.fcs_args.len = sizeof(fcs_body);
+        ProfibusV.fcs_args.len = EMBED_SIZEOF(fcs_body);
         DBENCH_OP("Profibus.fcs (DA+SA+FC)", 100000, sink8 += (Profibus.fcs(profibus_work), ProfibusV.value));
         ProfibusV.build_sd1_args.da = 0x03;
         ProfibusV.build_sd1_args.sa = 0x02;
         ProfibusV.build_sd1_args.fc = PB_FC_REQUEST_FDL_STATUS;
         ProfibusV.build_sd1_args.out = out;
-        ProfibusV.build_sd1_args.cap = sizeof(out);
+        ProfibusV.build_sd1_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Profibus.build_sd1", 100000, sink += (Profibus.build_sd1(profibus_work), ProfibusV.n));
         ProfibusV.build_sd2_args.da = 0x05;
         ProfibusV.build_sd2_args.sa = 0x02;
         ProfibusV.build_sd2_args.fc = PB_FC_SRD_HIGH;
         ProfibusV.build_sd2_args.data = data3;
-        ProfibusV.build_sd2_args.data_len = sizeof(data3);
+        ProfibusV.build_sd2_args.data_len = EMBED_SIZEOF(data3);
         ProfibusV.build_sd2_args.out = out;
-        ProfibusV.build_sd2_args.cap = sizeof(out);
+        ProfibusV.build_sd2_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Profibus.build_sd2 (3B data)", 50000, sink += (Profibus.build_sd2(profibus_work), ProfibusV.n));
         ProfibusV.parse_args.frame = sd1_frame;
         ProfibusV.parse_args.len = sd1_len;

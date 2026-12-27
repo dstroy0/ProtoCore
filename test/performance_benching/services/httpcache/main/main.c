@@ -47,7 +47,7 @@ void dbench_run(void)
     // A rich, spec-conformant response header to parse (copied from test_parse_all_directives).
     static const char kResponseHdr[] = "private, no-cache, no-transform, must-revalidate, proxy-revalidate, "
                                        "must-understand, immutable, only-if-cached, stale-while-revalidate=30";
-    static const embed_word kResponseLen = sizeof(kResponseHdr) - 1;
+    static const embed_word kResponseLen = EMBED_SIZEOF(kResponseHdr) - 1;
 
     // A freshness input with both s-maxage and max-age set (shared cache honors s-maxage first).
     protocore_cache_control fresh;
@@ -68,7 +68,7 @@ void dbench_run(void)
         // The operands do not vary across iterations. Thus each is staged once above its macro;
         // only the call is inside the timed loop.
         HttpcacheV.control_build_args.buf = out;
-        HttpcacheV.control_build_args.cap = sizeof(out);
+        HttpcacheV.control_build_args.cap = EMBED_SIZEOF(out);
         HttpcacheV.control_build_args.cc = &full;
         // Build the full directive set into a text buffer (all emit branches).
         DBENCH_OP("Httpcache.control_build full", 50000,

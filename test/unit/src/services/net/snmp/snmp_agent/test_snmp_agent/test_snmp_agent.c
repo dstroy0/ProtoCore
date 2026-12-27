@@ -381,7 +381,7 @@ static embed_word build_pdu(embed_u8 *buf, embed_word cap, int knob)
             embed_word vb = ber_seq_begin(&e, (embed_u8)SNMP_TAG_BER_SEQUENCE);
             ber_put_oid(&e, OID_SYSDESCR, 9);
             embed_u8 badv[2] = {(embed_u8)SNMP_TAG_BER_OCTET_STRING, 0x7F};
-            ber_put_raw(&e, badv, sizeof(badv));
+            ber_put_raw(&e, badv, EMBED_SIZEOF(badv));
             ber_seq_end(&e, vb);
         }
         else if (knob == VB_OID_VALUE)
@@ -396,7 +396,7 @@ static embed_word build_pdu(embed_u8 *buf, embed_word cap, int knob)
             embed_word vb = ber_seq_begin(&e, (embed_u8)SNMP_TAG_BER_SEQUENCE);
             ber_put_oid(&e, OID_SYSDESCR, 9);
             embed_u8 empty_oid[2] = {(embed_u8)SNMP_TAG_BER_OID, 0x00};
-            ber_put_raw(&e, empty_oid, sizeof(empty_oid));
+            ber_put_raw(&e, empty_oid, EMBED_SIZEOF(empty_oid));
             ber_seq_end(&e, vb);
         }
         else
@@ -432,7 +432,7 @@ typedef struct
 
 static embed_bool parse_resp(const embed_u8 *buf, embed_word len, RespView *rv)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rv), .val = (embed_u8)(0), .bytes = (sizeof(*rv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rv), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*rv)));
     BerDec d;
     ber_dec_init(&d, buf, len);
     embed_u8 tag;
@@ -493,7 +493,7 @@ static embed_bool parse_resp(const embed_u8 *buf, embed_word len, RespView *rv)
         }
         if (first)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rv->oid), .src = (oid), .bytes = (on * sizeof(embed_u32)));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rv->oid), .src = (oid), .bytes = (on * EMBED_SIZEOF(embed_u32)));
             rv->oid_len = on;
             rv->val_tag = valtag;
             if (valtag == (embed_u8)SNMP_TAG_BER_INTEGER)
@@ -504,7 +504,7 @@ static embed_bool parse_resp(const embed_u8 *buf, embed_word len, RespView *rv)
             else if (valtag == (embed_u8)SNMP_TAG_BER_OCTET_STRING || valtag == (embed_u8)SNMP_TAG_SNMP_IPADDRESS ||
                      valtag == (embed_u8)SNMP_TAG_SNMP_OPAQUE)
             {
-                embed_word cpy = vallen < sizeof(rv->str) - 1 ? vallen : sizeof(rv->str) - 1;
+                embed_word cpy = vallen < EMBED_SIZEOF(rv->str) - 1 ? vallen : EMBED_SIZEOF(rv->str) - 1;
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rv->str), .src = (d.buf + d.pos), .bytes = (cpy));
                 rv->str[cpy] = '\0';
                 rv->str_len = vallen;
@@ -530,10 +530,10 @@ static embed_bool parse_resp(const embed_u8 *buf, embed_word len, RespView *rv)
 void test_get_string_v2c()
 {
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 111, 0, 0,
-                              OID_SYSDESCR, 9, EMBED_NULL);
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 111, 0,
+                              0, OID_SYSDESCR, 9, EMBED_NULL);
     TEST_ASSERT_TRUE(rl > 0);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
@@ -547,9 +547,9 @@ void test_get_string_v2c()
 void test_get_unknown_v2c_exception()
 {
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 7, 0, 0,
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 7, 0, 0,
                               OID_UNKNOWN, 8, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
@@ -559,9 +559,9 @@ void test_get_unknown_v2c_exception()
 void test_get_bad_instance_v2c_nosuchinstance()
 {
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 8, 0, 0,
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 8, 0, 0,
                               OID_SYSDESCR_BADINST, 9, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
@@ -571,9 +571,9 @@ void test_get_bad_instance_v2c_nosuchinstance()
 void test_get_unknown_v1_error()
 {
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V1, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 7, 0, 0,
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V1, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 7, 0, 0,
                               OID_UNKNOWN, 8, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_SUCH_NAME, rv.err_status);
@@ -583,9 +583,9 @@ void test_get_unknown_v1_error()
 void test_getnext_walks_to_first()
 {
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT, 5, 0, 0,
-                              OID_SYSPREFIX, 7, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT, 5,
+                              0, 0, OID_SYSPREFIX, 7, EMBED_NULL);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
@@ -598,9 +598,9 @@ void test_getnext_walks_to_first()
 void test_getnext_past_end_endofmibview()
 {
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT, 9, 0, 0,
-                              OID_PAST_END, 9, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT, 9,
+                              0, 0, OID_PAST_END, 9, EMBED_NULL);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
@@ -611,12 +611,12 @@ void test_set_without_rw_community_denied()
 {
     embed_u8 req[256], resp[256];
     SnmpValue sv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (embed_u8)(0), .bytes = (sizeof(sv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(sv)));
     sv.type = (embed_u8)SNMP_TAG_BER_INTEGER;
     sv.ival = 99;
-    embed_word rl =
-        build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 3, 0, 0, OID_RW, 9, &sv);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 3, 0, 0,
+                              OID_RW, 9, &sv);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ACCESS, rv.err_status);
@@ -627,12 +627,12 @@ void test_set_with_rw_community_invokes_setter()
 {
     embed_u8 req[256], resp[256];
     SnmpValue sv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (embed_u8)(0), .bytes = (sizeof(sv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(sv)));
     sv.type = (embed_u8)SNMP_TAG_BER_INTEGER;
     sv.ival = 99;
-    embed_word rl =
-        build_req(req, sizeof(req), (int)SNMP_V2C, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 3, 0, 0, OID_RW, 9, &sv);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 3, 0,
+                              0, OID_RW, 9, &sv);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
@@ -644,12 +644,12 @@ void test_set_readonly_not_writable()
 {
     embed_u8 req[256], resp[256];
     SnmpValue sv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (embed_u8)(0), .bytes = (sizeof(sv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(sv)));
     sv.type = (embed_u8)SNMP_TAG_BER_INTEGER;
     sv.ival = 1;
-    embed_word rl =
-        build_req(req, sizeof(req), (int)SNMP_V2C, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 3, 0, 0, OID_RO, 9, &sv);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 3, 0,
+                              0, OID_RO, 9, &sv);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NOT_WRITABLE, rv.err_status);
@@ -659,9 +659,9 @@ void test_getbulk_returns_multiple()
 {
     embed_u8 req[512], resp[512];
 
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 1, 0, 3,
-                              OID_SYSPREFIX, 7, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 1,
+                              0, 3, OID_SYSPREFIX, 7, EMBED_NULL);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
@@ -672,9 +672,9 @@ void test_getbulk_returns_multiple()
 void test_dynamic_counter_value()
 {
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 2, 0, 0,
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 2, 0, 0,
                               OID_CTR, 9, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_SNMP_COUNTER32, rv.val_tag);
@@ -684,9 +684,9 @@ void test_dynamic_counter_value()
 void test_uptime_is_timeticks()
 {
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 2, 0, 0,
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 2, 0, 0,
                               OID_SYSUPTIME, 9, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_SNMP_TIMETICKS, rv.val_tag);
@@ -695,9 +695,9 @@ void test_uptime_is_timeticks()
 void test_unknown_community_no_response()
 {
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "wrongcomm", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1, 0, 0,
-                              OID_SYSDESCR, 9, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "wrongcomm", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1, 0,
+                              0, OID_SYSDESCR, 9, EMBED_NULL);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_EQUAL_UINT(0, n);
 }
 
@@ -705,14 +705,14 @@ void test_v3_message_dropped()
 {
     embed_u8 req[64];
     BerEnc e;
-    ber_enc_init(&e, req, sizeof(req));
+    ber_enc_init(&e, req, EMBED_SIZEOF(req));
     embed_word msg = ber_seq_begin(&e, (embed_u8)SNMP_TAG_BER_SEQUENCE);
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = (int)SNMP_V3;
     SnmpBer.put_integer(snmp_ber_work);
     ber_seq_end(&e, msg);
     embed_u8 resp[64];
-    embed_word n = snmp_process(req, e.len, resp, sizeof(resp));
+    embed_word n = snmp_process(req, e.len, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_EQUAL_UINT(0, n);
 }
 
@@ -734,12 +734,12 @@ void test_registration_and_rw_edges()
     snmp_set_rw_community(EMBED_NULL);
     embed_u8 req[256], resp[256];
     SnmpValue sv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (embed_u8)(0), .bytes = (sizeof(sv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(sv)));
     sv.type = (embed_u8)SNMP_TAG_BER_INTEGER;
     sv.ival = 1;
-    embed_word rl =
-        build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 3, 0, 0, OID_RW, 9, &sv);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 3, 0, 0,
+                              OID_RW, 9, &sv);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ACCESS, rv.err_status);
@@ -749,9 +749,9 @@ void test_ipaddress_value_encodes()
 {
     TEST_ASSERT_TRUE(snmp_add_dynamic(OID_IP, 9, (embed_u8)SNMP_TAG_SNMP_IPADDRESS, ip_getter));
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1, 0, 0,
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1, 0, 0,
                               OID_IP, 9, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
 
@@ -766,23 +766,23 @@ void test_set_wrong_type_and_unknown()
     embed_u8 req[256], resp[256];
     RespView rv;
     SnmpValue s;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&s), .val = (embed_u8)(0), .bytes = (sizeof(s)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&s), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(s)));
     s.type = (embed_u8)SNMP_TAG_BER_OCTET_STRING;
     s.str = "hi";
     s.str_len = 2;
-    embed_word rl =
-        build_req(req, sizeof(req), (int)SNMP_V2C, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 3, 0, 0, OID_RW, 9, &s);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 3, 0,
+                              0, OID_RW, 9, &s);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_WRONG_TYPE, rv.err_status);
 
     SnmpValue iv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&iv), .val = (embed_u8)(0), .bytes = (sizeof(iv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&iv), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(iv)));
     iv.type = (embed_u8)SNMP_TAG_BER_INTEGER;
     iv.ival = 1;
-    rl = build_req(req, sizeof(req), (int)SNMP_V2C, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 3, 0, 0, OID_UNKNOWN, 8,
-                   &iv);
-    n = snmp_process(req, rl, resp, sizeof(resp));
+    rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 3, 0, 0,
+                   OID_UNKNOWN, 8, &iv);
+    n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_SUCH_NAME, rv.err_status);
 }
@@ -792,20 +792,20 @@ void test_getbulk_variants()
     embed_u8 req[512], resp[512];
     RespView rv;
 
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 1, 1, 2,
-                              OID_SYSPREFIX, 7, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 1,
+                              1, 2, OID_SYSPREFIX, 7, EMBED_NULL);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
     TEST_ASSERT_GREATER_THAN(0, (int)rv.nvb);
 
-    rl = build_req(req, sizeof(req), (int)SNMP_V1, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 1, 0, 2,
+    rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V1, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 1, 0, 2,
                    OID_SYSPREFIX, 7, EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT(0, snmp_process(req, rl, resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_UINT(0, snmp_process(req, rl, resp, EMBED_SIZEOF(resp)));
 
-    rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 1, 0, 3,
+    rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 1, 0, 3,
                    OID_PAST_END, 9, EMBED_NULL);
-    n = snmp_process(req, rl, resp, sizeof(resp));
+    n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_SNMP_END_OF_MIB_VIEW, rv.val_tag);
 }
@@ -849,19 +849,19 @@ void test_dispatch_value_types_and_malformed()
 {
     embed_u8 pdu[128], out[256];
 
-    embed_word g = build_pdu_with_value(pdu, sizeof(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1);
-    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, g, EMBED_FALSE, EMBED_TRUE, out, sizeof(out)) > 0);
-    embed_word o = build_pdu_with_value(pdu, sizeof(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_GET, 2);
-    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, o, EMBED_FALSE, EMBED_TRUE, out, sizeof(out)) > 0);
+    embed_word g = build_pdu_with_value(pdu, EMBED_SIZEOF(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1);
+    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, g, EMBED_FALSE, EMBED_TRUE, out, EMBED_SIZEOF(out)) > 0);
+    embed_word o = build_pdu_with_value(pdu, EMBED_SIZEOF(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_GET, 2);
+    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, o, EMBED_FALSE, EMBED_TRUE, out, EMBED_SIZEOF(out)) > 0);
 
-    embed_word t = build_pdu_with_value(pdu, sizeof(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 0);
-    TEST_ASSERT_EQUAL_UINT(0, snmp_dispatch_pdu(pdu, t, EMBED_FALSE, EMBED_TRUE, out, sizeof(out)));
+    embed_word t = build_pdu_with_value(pdu, EMBED_SIZEOF(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_TRAPV2, 0);
+    TEST_ASSERT_EQUAL_UINT(0, snmp_dispatch_pdu(pdu, t, EMBED_FALSE, EMBED_TRUE, out, EMBED_SIZEOF(out)));
 
-    embed_word full = build_pdu_with_value(pdu, sizeof(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_GET, 0);
-    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, full, EMBED_FALSE, EMBED_TRUE, out, sizeof(out)) > 0);
+    embed_word full = build_pdu_with_value(pdu, EMBED_SIZEOF(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_GET, 0);
+    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, full, EMBED_FALSE, EMBED_TRUE, out, EMBED_SIZEOF(out)) > 0);
     for (embed_word l = 0; l < full; l++)
     {
-        TEST_ASSERT_EQUAL_UINT(0, snmp_dispatch_pdu(pdu, l, EMBED_FALSE, EMBED_TRUE, out, sizeof(out)));
+        TEST_ASSERT_EQUAL_UINT(0, snmp_dispatch_pdu(pdu, l, EMBED_FALSE, EMBED_TRUE, out, EMBED_SIZEOF(out)));
     }
 }
 
@@ -869,38 +869,38 @@ void test_getbulk_repeaters_and_end()
 {
     embed_u8 req[256], resp[512];
 
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 20, 0, 3,
-                              OID_SYSPREFIX, 7, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 20,
+                              0, 3, OID_SYSPREFIX, 7, EMBED_NULL);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_TRUE(rv.nvb >= 1);
 
-    rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 21, 1, 2,
+    rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 21, 1, 2,
                    OID_PAST_END, 9, EMBED_NULL);
-    TEST_ASSERT_TRUE(snmp_process(req, rl, resp, sizeof(resp)) > 0);
+    TEST_ASSERT_TRUE(snmp_process(req, rl, resp, EMBED_SIZEOF(resp)) > 0);
 }
 
 void test_getbulk_nonrep_clamp_and_v1_reject()
 {
     embed_u8 req[256], resp[512];
 
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 22, 5, 2,
-                              OID_SYSPREFIX, 7, EMBED_NULL);
-    TEST_ASSERT_TRUE(snmp_process(req, rl, resp, sizeof(resp)) > 0);
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 22,
+                              5, 2, OID_SYSPREFIX, 7, EMBED_NULL);
+    TEST_ASSERT_TRUE(snmp_process(req, rl, resp, EMBED_SIZEOF(resp)) > 0);
 
-    rl = build_req(req, sizeof(req), (int)SNMP_V1, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 23, 0, 3,
+    rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V1, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETBULK, 23, 0, 3,
                    OID_SYSPREFIX, 7, EMBED_NULL);
-    TEST_ASSERT_EQUAL_size_t(0, snmp_process(req, rl, resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_size_t(0, snmp_process(req, rl, resp, EMBED_SIZEOF(resp)));
 }
 
 void test_response_too_big_reencodes()
 {
     embed_u8 req[256], resp[28];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 40, 0, 0,
-                              OID_SYSDESCR, 9, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 40, 0,
+                              0, OID_SYSDESCR, 9, EMBED_NULL);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     if (n > 0)
     {
         RespView rv;
@@ -913,17 +913,17 @@ void test_version_and_community_guards()
 {
     embed_u8 req[256], resp[512];
 
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V3, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1, 0, 0,
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V3, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1, 0, 0,
                               OID_SYSDESCR, 9, EMBED_NULL);
-    TEST_ASSERT_EQUAL_size_t(0, snmp_process(req, rl, resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_size_t(0, snmp_process(req, rl, resp, EMBED_SIZEOF(resp)));
 
-    rl =
-        build_req(req, sizeof(req), 5, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1, 0, 0, OID_SYSDESCR, 9, EMBED_NULL);
-    TEST_ASSERT_EQUAL_size_t(0, snmp_process(req, rl, resp, sizeof(resp)));
+    rl = build_req(req, EMBED_SIZEOF(req), 5, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1, 0, 0, OID_SYSDESCR, 9,
+                   EMBED_NULL);
+    TEST_ASSERT_EQUAL_size_t(0, snmp_process(req, rl, resp, EMBED_SIZEOF(resp)));
 
-    rl = build_req(req, sizeof(req), (int)SNMP_V2C, "wrongcomm", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1, 0, 0, OID_SYSDESCR,
-                   9, EMBED_NULL);
-    TEST_ASSERT_EQUAL_size_t(0, snmp_process(req, rl, resp, sizeof(resp)));
+    rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "wrongcomm", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1, 0, 0,
+                   OID_SYSDESCR, 9, EMBED_NULL);
+    TEST_ASSERT_EQUAL_size_t(0, snmp_process(req, rl, resp, EMBED_SIZEOF(resp)));
 }
 
 void test_dispatch_malformed_pdu()
@@ -931,10 +931,12 @@ void test_dispatch_malformed_pdu()
     embed_u8 resp[128];
 
     embed_u8 junk[3] = {0xA0, 0x01, 0x05};
-    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(junk, sizeof(junk), EMBED_FALSE, EMBED_TRUE, resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_size_t(
+        0, snmp_dispatch_pdu(junk, EMBED_SIZEOF(junk), EMBED_FALSE, EMBED_TRUE, resp, EMBED_SIZEOF(resp)));
 
     embed_u8 bare[1] = {0xA0};
-    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(bare, sizeof(bare), EMBED_FALSE, EMBED_TRUE, resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_size_t(
+        0, snmp_dispatch_pdu(bare, EMBED_SIZEOF(bare), EMBED_FALSE, EMBED_TRUE, resp, EMBED_SIZEOF(resp)));
 }
 
 static void inject(embed_u16 port, const char *src_ip, embed_u16 src_port, const embed_u8 *data, embed_word len)
@@ -956,8 +958,8 @@ void test_udp_handler_via_inject()
     reset_udp();
     snmp_listen(161);
     embed_u8 req[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 50, 0, 0,
-                              OID_SYSDESCR, 9, EMBED_NULL);
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 50, 0,
+                              0, OID_SYSDESCR, 9, EMBED_NULL);
     inject(161, "192.0.2.1", 40000, req, rl);
 
     TEST_ASSERT_EQUAL_size_t(1, protocore_net_host_udp_count());
@@ -970,40 +972,40 @@ void test_malformed_message_guards()
 {
     embed_u8 resp[128];
     embed_u8 not_seq[3] = {0x02, 0x01, 0x00};
-    TEST_ASSERT_EQUAL_size_t(0, snmp_process(not_seq, sizeof(not_seq), resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_size_t(0, snmp_process(not_seq, EMBED_SIZEOF(not_seq), resp, EMBED_SIZEOF(resp)));
     embed_u8 empty_seq[2] = {0x30, 0x00};
-    TEST_ASSERT_EQUAL_size_t(0, snmp_process(empty_seq, sizeof(empty_seq), resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_size_t(0, snmp_process(empty_seq, EMBED_SIZEOF(empty_seq), resp, EMBED_SIZEOF(resp)));
     embed_u8 bad_comm[8] = {0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x00};
-    TEST_ASSERT_EQUAL_size_t(0, snmp_process(bad_comm, sizeof(bad_comm), resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_size_t(0, snmp_process(bad_comm, EMBED_SIZEOF(bad_comm), resp, EMBED_SIZEOF(resp)));
 }
 
 void test_snmp_dispatch_varbind_guards()
 {
     embed_u8 pdu[512], resp[256];
     int reject[] = {VB_BAD_VBL_TAG, VB_TOO_MANY, VB_BAD_VB_TAG, VB_BAD_OID, VB_BAD_VALUE, VB_BAD_OID_VALUE};
-    for (unsigned i = 0; i < sizeof(reject) / sizeof(reject[0]); i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(reject) / EMBED_SIZEOF(reject[0]); i++)
     {
-        embed_word n = build_pdu(pdu, sizeof(pdu), reject[i]);
+        embed_word n = build_pdu(pdu, EMBED_SIZEOF(pdu), reject[i]);
         TEST_ASSERT_TRUE(n > 0);
-        TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, n, EMBED_FALSE, EMBED_TRUE, resp, sizeof(resp)));
+        TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, n, EMBED_FALSE, EMBED_TRUE, resp, EMBED_SIZEOF(resp)));
     }
-    embed_word n = build_pdu(pdu, sizeof(pdu), VB_OID_VALUE);
+    embed_word n = build_pdu(pdu, EMBED_SIZEOF(pdu), VB_OID_VALUE);
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, n, EMBED_FALSE, EMBED_TRUE, resp, sizeof(resp)) > 0);
+    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, n, EMBED_FALSE, EMBED_TRUE, resp, EMBED_SIZEOF(resp)) > 0);
 
-    n = build_pdu(pdu, sizeof(pdu), VB_VALID);
+    n = build_pdu(pdu, EMBED_SIZEOF(pdu), VB_VALID);
     embed_u8 tiny[24];
-    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, n, EMBED_FALSE, EMBED_TRUE, tiny, sizeof(tiny)) > 0);
+    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, n, EMBED_FALSE, EMBED_TRUE, tiny, EMBED_SIZEOF(tiny)) > 0);
 }
 
 void test_snmp_oid_cmp_request_longer()
 {
     embed_u8 req[256], resp[256];
     static const embed_u32 OID_LONGER[] = {1, 3, 6, 1, 2, 1, 1, 1, 0, 7};
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1, 0, 0,
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 1, 0, 0,
                               OID_LONGER, 10, EMBED_NULL);
     TEST_ASSERT_TRUE(rl > 0);
-    TEST_ASSERT_TRUE(snmp_process(req, rl, resp, sizeof(resp)) > 0);
+    TEST_ASSERT_TRUE(snmp_process(req, rl, resp, EMBED_SIZEOF(resp)) > 0);
 }
 
 void test_init_community_defaults()
@@ -1015,9 +1017,9 @@ void test_init_community_defaults()
     {
         snmp_init(args[i]);
         snmp_set_system(SYSDESCR_VAL, "admin", "esp32", "lab", 72);
-        embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET,
+        embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET,
                                   60 + (long)i, 0, 0, OID_SYSDESCR, 9, EMBED_NULL);
-        embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+        embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
         TEST_ASSERT_TRUE(n > 0);
         TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
         TEST_ASSERT_EQUAL_STRING(SYSDESCR_VAL, rv.str);
@@ -1029,12 +1031,12 @@ void test_empty_rw_community_clears_write()
     snmp_set_rw_community("");
     embed_u8 req[256], resp[256];
     SnmpValue sv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (embed_u8)(0), .bytes = (sizeof(sv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(sv)));
     sv.type = (embed_u8)SNMP_TAG_BER_INTEGER;
     sv.ival = 5;
-    embed_word rl =
-        build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 61, 0, 0, OID_RW, 9, &sv);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 61, 0,
+                              0, OID_RW, 9, &sv);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ACCESS, rv.err_status);
@@ -1046,9 +1048,9 @@ void test_add_string_null_value()
     static const embed_u32 OID_NULLSTR[] = {1, 3, 6, 1, 4, 1, 49374, 6, 0};
     TEST_ASSERT_TRUE(snmp_add_string(OID_NULLSTR, 9, EMBED_NULL, EMBED_NULL));
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 62, 0, 0,
-                              OID_NULLSTR, 9, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 62, 0,
+                              0, OID_NULLSTR, 9, EMBED_NULL);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_BER_OCTET_STRING, rv.val_tag);
@@ -1078,9 +1080,9 @@ void test_registration_table_limits()
 
     snmp_set_system(SYSDESCR_VAL, "admin", "esp32", "lab", 72);
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 63, 0, 0,
-                              OID_SYSDESCR, 9, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 63, 0,
+                              0, OID_SYSDESCR, 9, EMBED_NULL);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_SNMP_NO_SUCH_OBJECT, rv.val_tag);
@@ -1091,9 +1093,9 @@ void test_getnext_picks_smallest_out_of_order()
     static const embed_u32 OID_EARLY[] = {1, 3, 6, 1, 2, 1, 1, 0, 0};
     TEST_ASSERT_TRUE(snmp_add_integer(OID_EARLY, 9, 1234, EMBED_NULL));
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT, 64, 0, 0,
-                              OID_SYSPREFIX, 7, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT, 64,
+                              0, 0, OID_SYSPREFIX, 7, EMBED_NULL);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_UINT(9, rv.oid_len);
@@ -1118,8 +1120,8 @@ static embed_bool c64_getter(SnmpValue *out)
 static RespView c64_request(long version, embed_u8 pdu, const embed_u32 *oid)
 {
     embed_u8 req[256], resp[256];
-    const embed_word rl = build_req(req, sizeof(req), version, "public", pdu, 70, 0, 0, oid, 9, EMBED_NULL);
-    const embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    const embed_word rl = build_req(req, EMBED_SIZEOF(req), version, "public", pdu, 70, 0, 0, oid, 9, EMBED_NULL);
+    const embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     return rv;
@@ -1196,10 +1198,11 @@ void test_counter64_value_in_v1_request_is_dropped()
 {
     static const embed_u8 value[] = {0x46, 0x01, 0x07};
     embed_u8 pdu[128], out[256];
-    const embed_word len = build_pdu_raw_value(pdu, sizeof(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_SET, value, sizeof(value));
+    const embed_word len =
+        build_pdu_raw_value(pdu, EMBED_SIZEOF(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_SET, value, EMBED_SIZEOF(value));
     TEST_ASSERT_TRUE(len > 0);
-    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_FALSE, out, sizeof(out)));
-    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, sizeof(out)) > 0);
+    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_FALSE, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, EMBED_SIZEOF(out)) > 0);
 }
 
 // RFC 2578 sec 7.1.10: a Counter64 value holds at most 64 bits. Nine octets are legal only with a zero sign octet.
@@ -1210,13 +1213,14 @@ void test_counter64_value_holds_64_bits_at_most()
     static const embed_u8 ten[] = {0x46, 0x0A, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     embed_u8 pdu[128], out[256];
 
-    embed_word len =
-        build_pdu_raw_value(pdu, sizeof(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_SET, nine_signed, sizeof(nine_signed));
-    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, sizeof(out)) > 0);
-    len = build_pdu_raw_value(pdu, sizeof(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_SET, nine_wide, sizeof(nine_wide));
-    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, sizeof(out)));
-    len = build_pdu_raw_value(pdu, sizeof(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_SET, ten, sizeof(ten));
-    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, sizeof(out)));
+    embed_word len = build_pdu_raw_value(pdu, EMBED_SIZEOF(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_SET, nine_signed,
+                                         EMBED_SIZEOF(nine_signed));
+    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, EMBED_SIZEOF(out)) > 0);
+    len = build_pdu_raw_value(pdu, EMBED_SIZEOF(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_SET, nine_wide,
+                              EMBED_SIZEOF(nine_wide));
+    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, EMBED_SIZEOF(out)));
+    len = build_pdu_raw_value(pdu, EMBED_SIZEOF(pdu), (embed_u8)SNMP_TAG_SNMP_PDU_SET, ten, EMBED_SIZEOF(ten));
+    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, len, EMBED_TRUE, EMBED_TRUE, out, EMBED_SIZEOF(out)));
 }
 
 void test_set_v1_error_variants()
@@ -1225,29 +1229,30 @@ void test_set_v1_error_variants()
     RespView rv;
 
     SnmpValue iv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&iv), .val = (embed_u8)(0), .bytes = (sizeof(iv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&iv), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(iv)));
     iv.type = (embed_u8)SNMP_TAG_BER_INTEGER;
     iv.ival = 1;
 
-    embed_word rl =
-        build_req(req, sizeof(req), (int)SNMP_V1, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 70, 0, 0, OID_RO, 9, &iv);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V1, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 70, 0,
+                              0, OID_RO, 9, &iv);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_READ_ONLY, rv.err_status);
 
     SnmpValue sv;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (embed_u8)(0), .bytes = (sizeof(sv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&sv), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(sv)));
     sv.type = (embed_u8)SNMP_TAG_BER_OCTET_STRING;
     sv.str = "hi";
     sv.str_len = 2;
-    rl =
-        build_req(req, sizeof(req), (int)SNMP_V1, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 71, 0, 0, OID_RW, 9, &sv);
-    n = snmp_process(req, rl, resp, sizeof(resp));
+    rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V1, "private", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 71, 0, 0, OID_RW,
+                   9, &sv);
+    n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_BAD_VALUE, rv.err_status);
 
-    rl = build_req(req, sizeof(req), (int)SNMP_V1, "public", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 72, 0, 0, OID_RW, 9, &iv);
-    n = snmp_process(req, rl, resp, sizeof(resp));
+    rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V1, "public", (embed_u8)SNMP_TAG_SNMP_PDU_SET, 72, 0, 0, OID_RW, 9,
+                   &iv);
+    n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_SUCH_NAME, rv.err_status);
     TEST_ASSERT_EQUAL_INT(1, rv.err_index);
@@ -1264,9 +1269,9 @@ void test_get_failing_getter_is_nosuchinstance()
     static const embed_u32 OID_FAIL[] = {1, 3, 6, 1, 4, 1, 49374, 7, 0};
     TEST_ASSERT_TRUE(snmp_add_dynamic(OID_FAIL, 9, (embed_u8)SNMP_TAG_SNMP_COUNTER32, failing_getter));
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 65, 0, 0,
-                              OID_FAIL, 9, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 65, 0,
+                              0, OID_FAIL, 9, EMBED_NULL);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_INT((int)SNMP_ERR_NO_ERROR, rv.err_status);
@@ -1279,9 +1284,9 @@ void test_get_short_oid_is_nosuchobject()
 {
     static const embed_u32 OID_SHORT[] = {1, 3, 6};
     embed_u8 req[256], resp[256];
-    embed_word rl = build_req(req, sizeof(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 66, 0, 0,
-                              OID_SHORT, 3, EMBED_NULL);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_req(req, EMBED_SIZEOF(req), (int)SNMP_V2C, "public", (embed_u8)SNMP_TAG_SNMP_PDU_GET, 66, 0,
+                              0, OID_SHORT, 3, EMBED_NULL);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
     TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_SNMP_NO_SUCH_OBJECT, rv.val_tag);
@@ -1324,9 +1329,9 @@ static embed_word build_getbulk_multi(embed_u8 *buf, embed_word cap, long reqid,
 void test_getbulk_saturates_varbind_table()
 {
     embed_u8 req[512], resp[2048];
-    embed_word rl = build_getbulk_multi(req, sizeof(req), 67, 0, 10, OID_SYSPREFIX, 7, 3);
+    embed_word rl = build_getbulk_multi(req, EMBED_SIZEOF(req), 67, 0, 10, OID_SYSPREFIX, 7, 3);
     TEST_ASSERT_TRUE(rl > 0);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
     RespView rv;
     TEST_ASSERT_TRUE(parse_resp(resp, n, &rv));
@@ -1343,10 +1348,12 @@ void test_dispatch_truncated_pdu_fields()
 
     const embed_u8 stub_vb[] = {0xA0, 0x0C, 0x02, 0x01, 0x01, 0x02, 0x01, 0x00, 0x02, 0x01, 0x00, 0x30, 0x01, 0x30};
     const embed_u8 *pdus[] = {no_field2, no_field3, no_vbl, stub_vb};
-    const embed_word lens[] = {sizeof(no_field2), sizeof(no_field3), sizeof(no_vbl), sizeof(stub_vb)};
+    const embed_word lens[] = {EMBED_SIZEOF(no_field2), EMBED_SIZEOF(no_field3), EMBED_SIZEOF(no_vbl),
+                               EMBED_SIZEOF(stub_vb)};
     for (unsigned i = 0; i < 4; i++)
     {
-        TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdus[i], lens[i], EMBED_FALSE, EMBED_TRUE, out, sizeof(out)));
+        TEST_ASSERT_EQUAL_size_t(0,
+                                 snmp_dispatch_pdu(pdus[i], lens[i], EMBED_FALSE, EMBED_TRUE, out, EMBED_SIZEOF(out)));
     }
 }
 
@@ -1354,7 +1361,7 @@ void test_dispatch_empty_varbind_list_tiny_buffer()
 {
     embed_u8 pdu[64];
     BerEnc e;
-    ber_enc_init(&e, pdu, sizeof(pdu));
+    ber_enc_init(&e, pdu, EMBED_SIZEOF(pdu));
     embed_word p = ber_seq_begin(&e, (embed_u8)SNMP_TAG_SNMP_PDU_GET);
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = 1;
@@ -1371,18 +1378,18 @@ void test_dispatch_empty_varbind_list_tiny_buffer()
     TEST_ASSERT_TRUE(e.ok);
 
     embed_u8 big[128];
-    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, e.len, EMBED_FALSE, EMBED_TRUE, big, sizeof(big)) > 0);
+    TEST_ASSERT_TRUE(snmp_dispatch_pdu(pdu, e.len, EMBED_FALSE, EMBED_TRUE, big, EMBED_SIZEOF(big)) > 0);
     embed_u8 tiny[8];
-    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, e.len, EMBED_FALSE, EMBED_TRUE, tiny, sizeof(tiny)));
+    TEST_ASSERT_EQUAL_size_t(0, snmp_dispatch_pdu(pdu, e.len, EMBED_FALSE, EMBED_TRUE, tiny, EMBED_SIZEOF(tiny)));
 }
 
 void test_message_truncated_before_community()
 {
     embed_u8 resp[128];
     const embed_u8 lone_tag[] = {0x30};
-    TEST_ASSERT_EQUAL_size_t(0, snmp_process(lone_tag, sizeof(lone_tag), resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_size_t(0, snmp_process(lone_tag, EMBED_SIZEOF(lone_tag), resp, EMBED_SIZEOF(resp)));
     const embed_u8 no_community[] = {0x30, 0x03, 0x02, 0x01, 0x01};
-    TEST_ASSERT_EQUAL_size_t(0, snmp_process(no_community, sizeof(no_community), resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_size_t(0, snmp_process(no_community, EMBED_SIZEOF(no_community), resp, EMBED_SIZEOF(resp)));
 }
 
 void test_udp_handler_drops_unanswerable()
@@ -1390,7 +1397,7 @@ void test_udp_handler_drops_unanswerable()
     reset_udp();
     snmp_listen(161);
     const embed_u8 junk[] = {0x02, 0x01, 0x00};
-    inject(161, "192.0.2.1", 40000, junk, sizeof(junk));
+    inject(161, "192.0.2.1", 40000, junk, EMBED_SIZEOF(junk));
     TEST_ASSERT_EQUAL_size_t(0, protocore_net_host_udp_count());
     reset_udp();
 }

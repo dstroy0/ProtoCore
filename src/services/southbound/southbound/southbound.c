@@ -35,7 +35,7 @@ struct SouthboundStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SOUTHBOUND_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SOUTHBOUND_OFF_CTX + sizeof(struct SouthboundStorage) <= PROTOCORE_SOUTHBOUND_BORROW,
+EMBED_STATIC_ASSERT(SOUTHBOUND_OFF_CTX + EMBED_SIZEOF(struct SouthboundStorage) <= PROTOCORE_SOUTHBOUND_BORROW,
                     "PROTOCORE_SOUTHBOUND_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 

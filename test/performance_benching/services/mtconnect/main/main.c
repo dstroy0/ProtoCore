@@ -55,7 +55,7 @@ void dbench_run(void)
     // What every timed document carries. Staged once above the loop: none of it varies across
     // iterations. Thus hoisting it keeps the macro timing the framing and not the assignments.
     MtConnectV.doc.out = buf;
-    MtConnectV.doc.cap = sizeof(buf);
+    MtConnectV.doc.cap = EMBED_SIZEOF(buf);
     MtConnectV.doc.instance_id = 1500;
     MtConnectV.doc.sender = "agent-1";
 

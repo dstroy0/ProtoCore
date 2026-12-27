@@ -93,11 +93,11 @@ static inline embed_word dbench_head(char *out, embed_word cap, const char *labe
 static inline void dbench_report_op(const char *label, double cy)
 {
     char line[PROTOCORE_CONSOLE_LINE_MAX];
-    embed_word at = dbench_head(line, sizeof(line), label);
-    at = dbench_cell(line, sizeof(line), at, " cyc=", cy, 0u, 11u);
-    at = dbench_cell(line, sizeof(line), at, " us=", cy / (double)DBENCH_CPU_MHZ, 2u, 9u);
-    at = dbench_cell(line, sizeof(line), at, " ns=", (cy * 1000.0) / (double)DBENCH_CPU_MHZ, 0u, 0u);
-    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof(line), .at = at, .text = "\n");
+    embed_word at = dbench_head(line, EMBED_SIZEOF(line), label);
+    at = dbench_cell(line, EMBED_SIZEOF(line), at, " cyc=", cy, 0u, 11u);
+    at = dbench_cell(line, EMBED_SIZEOF(line), at, " us=", cy / (double)DBENCH_CPU_MHZ, 2u, 9u);
+    at = dbench_cell(line, EMBED_SIZEOF(line), at, " ns=", (cy * 1000.0) / (double)DBENCH_CPU_MHZ, 0u, 0u);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = EMBED_SIZEOF(line), .at = at, .text = "\n");
     protocore_console_write(PROTOCORE_CONSOLE_OUT, line, at);
 }
 
@@ -105,13 +105,13 @@ static inline void dbench_report_op(const char *label, double cy)
 static inline void dbench_report_bulk(const char *label, double cy, double nspb, double mbs, unsigned bytes)
 {
     char line[PROTOCORE_CONSOLE_LINE_MAX];
-    embed_word at = dbench_head(line, sizeof(line), label);
-    at = dbench_cell(line, sizeof(line), at, " cyc=", cy, 0u, 11u);
-    at = dbench_cell(line, sizeof(line), at, " ns/B=", nspb, 2u, 8u);
-    at = dbench_cell(line, sizeof(line), at, " MB/s=", mbs, 1u, 8u);
-    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof(line), .at = at, .text = " (");
-    at = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = line, .cap = sizeof(line), .at = at, .val = bytes);
-    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof(line), .at = at, .text = "B)\n");
+    embed_word at = dbench_head(line, EMBED_SIZEOF(line), label);
+    at = dbench_cell(line, EMBED_SIZEOF(line), at, " cyc=", cy, 0u, 11u);
+    at = dbench_cell(line, EMBED_SIZEOF(line), at, " ns/B=", nspb, 2u, 8u);
+    at = dbench_cell(line, EMBED_SIZEOF(line), at, " MB/s=", mbs, 1u, 8u);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = EMBED_SIZEOF(line), .at = at, .text = " (");
+    at = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = line, .cap = EMBED_SIZEOF(line), .at = at, .val = bytes);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = EMBED_SIZEOF(line), .at = at, .text = "B)\n");
     protocore_console_write(PROTOCORE_CONSOLE_OUT, line, at);
 }
 
@@ -153,12 +153,13 @@ void dbench_run(void);
 #define DBENCH_BANNER(label)                                                                                           \
     protocore_console_put(                                                                                             \
         PROTOCORE_CONSOLE_OUT,                                                                                         \
-        (const mmgr_field[]){{MMGR_FK_LIT, 0u,                                                                         \
-                              (embed_u16)(sizeof("DB ==== " label " microbench start (" DBENCH_COUNTER " @ ") - 1u),   \
-                              "DB ==== " label " microbench start (" DBENCH_COUNTER " @ "},                            \
-                             MMGR_U32,                                                                                 \
-                             {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" MHz) ====\n") - 1u), " MHz) ====\n"},              \
-                             MMGR_END},                                                                                \
+        (const mmgr_field[]){                                                                                          \
+            {MMGR_FK_LIT, 0u,                                                                                          \
+             (embed_u16)(EMBED_SIZEOF("DB ==== " label " microbench start (" DBENCH_COUNTER " @ ") - 1u),              \
+             "DB ==== " label " microbench start (" DBENCH_COUNTER " @ "},                                             \
+            MMGR_U32,                                                                                                  \
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" MHz) ====\n") - 1u), " MHz) ====\n"},                         \
+            MMGR_END},                                                                                                 \
         (const mmgr_fval[]){MMGR_VU32((embed_u32)DBENCH_CPU_MHZ)}, 1u)
 
 /// End-of-cycle marker. On silicon it pauses and the caller's loop starts the next pass. On host it
@@ -170,7 +171,8 @@ void dbench_run(void);
         protocore_console_put(                                                                                         \
             PROTOCORE_CONSOLE_OUT,                                                                                     \
             (const mmgr_field[]){                                                                                      \
-                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("DB ==== DONE ====\n") - 1u), "DB ==== DONE ====\n"}, MMGR_END},  \
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("DB ==== DONE ====\n") - 1u), "DB ==== DONE ====\n"},       \
+                MMGR_END},                                                                                             \
             EMBED_NULL, 0u);                                                                                           \
         vTaskDelay(5000 / portTICK_PERIOD_MS);                                                                         \
     } while (0)
@@ -181,14 +183,15 @@ void dbench_run(void);
         protocore_console_put(                                                                                         \
             PROTOCORE_CONSOLE_OUT,                                                                                     \
             (const mmgr_field[]){                                                                                      \
-                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("DB ==== DONE ====\n") - 1u), "DB ==== DONE ====\n"}, MMGR_END},  \
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("DB ==== DONE ====\n") - 1u), "DB ==== DONE ====\n"},       \
+                MMGR_END},                                                                                             \
             EMBED_NULL, 0u);                                                                                           \
         protocore_platform_exit(0);                                                                                    \
     } while (0)
 #endif
 
 /// One literal text to the console. The text is a string literal. Thus the compiler knows its length.
-#define DBENCH_SAY(text_) protocore_console_write(PROTOCORE_CONSOLE_OUT, (text_), sizeof(text_) - 1u)
+#define DBENCH_SAY(text_) protocore_console_write(PROTOCORE_CONSOLE_OUT, (text_), EMBED_SIZEOF(text_) - 1u)
 
 /// The entry every bench shares: a boot line, then dbench_run() - pinned to core 1 at priority 24
 /// on silicon, called directly on host.

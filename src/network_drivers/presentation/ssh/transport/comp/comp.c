@@ -49,7 +49,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define COMP_OFF_CTX 0u
-EMBED_STATIC_ASSERT(COMP_OFF_CTX + sizeof(SshCompCtx) <= PROTOCORE_SSH_COMP_BORROW,
+EMBED_STATIC_ASSERT(COMP_OFF_CTX + EMBED_SIZEOF(SshCompCtx) <= PROTOCORE_SSH_COMP_BORROW,
                     "PROTOCORE_SSH_COMP_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -57,7 +57,7 @@ EMBED_STATIC_ASSERT(COMP_OFF_CTX + sizeof(SshCompCtx) <= PROTOCORE_SSH_COMP_BORR
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(COMP_OFF_CTX % _Alignof(SshCompCtx) == 0,
+EMBED_STATIC_ASSERT(COMP_OFF_CTX % EMBED_ALIGNOF(SshCompCtx) == 0,
                     "COMP_OFF_CTX is not a multiple of alignof(SshCompCtx) - COMP_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -127,9 +127,9 @@ void protocore_comp_reset(embed_u8 *work, embed_u8 i)
     c->c2s_active = EMBED_FALSE;
     c->authed = EMBED_FALSE;
     // These three regions have the plaintext of the session
-    mmgr_buf_zero(c->work, sizeof(c->work));
-    mmgr_buf_zero(c->inf_window, sizeof(c->inf_window));
-    mmgr_buf_zero(c->inf_text, sizeof(c->inf_text));
+    mmgr_buf_zero(c->work, EMBED_SIZEOF(c->work));
+    mmgr_buf_zero(c->inf_window, EMBED_SIZEOF(c->inf_window));
+    mmgr_buf_zero(c->inf_text, EMBED_SIZEOF(c->inf_text));
 }
 
 void protocore_comp_set_s2c(embed_u8 *work, embed_u8 i, SshCompAlg alg)

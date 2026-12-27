@@ -136,7 +136,7 @@ EMBED_INLINE int protocore_platform_uart_begin(embed_u8 unit, embed_u32 baud, in
     uart_read_bytes((uart_port_t)(unit), (buf), (len), pdMS_TO_TICKS(ms))
 EMBED_INLINE embed_u32 protocore_platform_uart_available(embed_u8 unit)
 {
-    size_t n = 0;
+    embed_size n = 0;
     return (uart_get_buffered_data_len((uart_port_t)unit, &n) == ESP_OK) ? (embed_u32)n : 0u;
 }
 

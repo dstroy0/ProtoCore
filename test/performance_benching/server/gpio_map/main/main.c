@@ -79,7 +79,7 @@ void dbench_run(void)
 
     // A well-formed control body straight out of the parser's unit test.
     static const char body[] = "pin=2&level=1";
-    static const embed_word body_len = sizeof(body) - 1;
+    static const embed_word body_len = EMBED_SIZEOF(body) - 1;
 
     static char json[PROTOCORE_GPIO_JSON_BUF];
 
@@ -96,11 +96,11 @@ void dbench_run(void)
         // Serialize the whole pin table to JSON (the browser GET path). This is the heaviest op
         // (per-pin fmtbuf formatting). Thus bench it two ways: cyc/op and throughput over the bytes it
         // emits.
-        DBENCH_OP("GpioMap.json (4 pins)", 20000, sink = (embed_word)gpio_json(pins, kCount, json, sizeof(json)));
+        DBENCH_OP("GpioMap.json (4 pins)", 20000, sink = (embed_word)gpio_json(pins, kCount, json, EMBED_SIZEOF(json)));
         {
-            embed_i32 _n = gpio_json(pins, kCount, json, sizeof(json));
+            embed_i32 _n = gpio_json(pins, kCount, json, EMBED_SIZEOF(json));
             DBENCH_BULK("GpioMap.json bytes", 20000, (embed_word)_n,
-                        sink = (embed_word)gpio_json(pins, kCount, json, sizeof(json)));
+                        sink = (embed_word)gpio_json(pins, kCount, json, EMBED_SIZEOF(json)));
         }
 
         // Parse the control POST body `pin=2&level=1` (the browser POST path); large N.

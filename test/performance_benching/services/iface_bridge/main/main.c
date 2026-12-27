@@ -33,7 +33,7 @@ void dbench_run(void)
 
     // A UART stream target, mirroring uart_target() in the host test.
     BridgeTarget uart;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&uart), .val = (embed_u8)(0), .bytes = (sizeof(uart)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&uart), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(uart)));
     uart.bus = BRIDGE_BUS_UART;
     uart.mode = BRIDGE_MODE_STREAM;
     uart.unit = 1;
@@ -65,11 +65,11 @@ void dbench_run(void)
 
         // 3) Transaction frame build (write-then-read request), MB/s over the whole emitted frame.
         IfaceBridgeV.txn_build_args.out = out;
-        IfaceBridgeV.txn_build_args.cap = sizeof(out);
+        IfaceBridgeV.txn_build_args.cap = EMBED_SIZEOF(out);
         IfaceBridgeV.txn_build_args.write_data = wr;
-        IfaceBridgeV.txn_build_args.write_len = (embed_u16)sizeof(wr);
+        IfaceBridgeV.txn_build_args.write_len = (embed_u16)EMBED_SIZEOF(wr);
         IfaceBridgeV.txn_build_args.read_len = 5;
-        DBENCH_BULK("protocore_iface_bridge_txn_build", 100000, (embed_word)PROTOCORE_BRIDGE_TXN_HDR + sizeof(wr),
+        DBENCH_BULK("protocore_iface_bridge_txn_build", 100000, (embed_word)PROTOCORE_BRIDGE_TXN_HDR + EMBED_SIZEOF(wr),
                     (IfaceBridge.txn_build(protocore_iface_bridge_span()), sink += IfaceBridgeV.n));
 
         // 4) Transaction frame parse: the per-request codec on the hot transaction-listener path
@@ -79,7 +79,7 @@ void dbench_run(void)
             embed_u16 rl = 0;
             const embed_u8 *wd = EMBED_NULL;
             IfaceBridgeV.txn_parse_args.buf = frame;
-            IfaceBridgeV.txn_parse_args.len = sizeof(frame);
+            IfaceBridgeV.txn_parse_args.len = EMBED_SIZEOF(frame);
             IfaceBridgeV.txn_parse_args.write_len = &wl;
             IfaceBridgeV.txn_parse_args.read_len = &rl;
             IfaceBridgeV.txn_parse_args.write_data = &wd;

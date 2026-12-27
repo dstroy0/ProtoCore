@@ -56,7 +56,7 @@ void dbench_run(void)
         // The shared formatter directly with a fixed spec epoch: pure gmtime_r + strftime, no clock read.
         HttpDateV.args.epoch = rfc_epoch;
         HttpDateV.args.out = datebuf;
-        HttpDateV.args.out_cap = sizeof(datebuf);
+        HttpDateV.args.out_cap = EMBED_SIZEOF(datebuf);
         DBENCH_OP("HttpDate.format", 20000, (HttpDate.format(http_date_work), sinkz += HttpDateV.n));
         // Cheap poll accessors the app calls to gate the Date header on / read the wall clock.
         DBENCH_OP("NtpService.epoch", 200000, sinku += (embed_u32)(NtpService.epoch(work), NtpServiceV.value));

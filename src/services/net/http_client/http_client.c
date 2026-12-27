@@ -39,19 +39,19 @@ EMBED_BEGIN_DECLS
 // ---------------------------------------------------------------------------
 
 // Stage tracing at the debug level of the log: where an exchange stalls.
-static const mmgr_field CL_LOG_TARGET[] = {{MMGR_FK_LIT, 0, sizeof("[hc] host=") - 1, "[hc] host="},
+static const mmgr_field CL_LOG_TARGET[] = {{MMGR_FK_LIT, 0, EMBED_SIZEOF("[hc] host=") - 1, "[hc] host="},
                                            MMGR_STR,
-                                           {MMGR_FK_LIT, 0, sizeof(" port=") - 1, " port="},
+                                           {MMGR_FK_LIT, 0, EMBED_SIZEOF(" port=") - 1, " port="},
                                            MMGR_U32,
-                                           {MMGR_FK_LIT, 0, sizeof(" https=") - 1, " https="},
+                                           {MMGR_FK_LIT, 0, EMBED_SIZEOF(" https=") - 1, " https="},
                                            MMGR_U32,
-                                           {MMGR_FK_LIT, 0, sizeof(" path=") - 1, " path="},
+                                           {MMGR_FK_LIT, 0, EMBED_SIZEOF(" path=") - 1, " path="},
                                            MMGR_STR,
                                            MMGR_END};
 static const mmgr_field CL_LOG_OPEN[] = {
-    {MMGR_FK_LIT, 0, sizeof("[hc] open cid=") - 1, "[hc] open cid="}, MMGR_I64, MMGR_END};
+    {MMGR_FK_LIT, 0, EMBED_SIZEOF("[hc] open cid=") - 1, "[hc] open cid="}, MMGR_I64, MMGR_END};
 static const mmgr_field CL_LOG_MSG[] = {
-    {MMGR_FK_LIT, 0, sizeof("[hc] msg_len=") - 1, "[hc] msg_len="}, MMGR_U32, MMGR_END};
+    {MMGR_FK_LIT, 0, EMBED_SIZEOF("[hc] msg_len=") - 1, "[hc] msg_len="}, MMGR_U32, MMGR_END};
 
 // The uri-host, the origin-form request target, and the request message the exchange builds.
 #define HTTP_CLIENT_HOST_CAP 80
@@ -91,7 +91,7 @@ struct HttpClientStorage
 // covers them before anything runs.
 #define HTTP_CLIENT_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    HTTP_CLIENT_OFF_CTX + sizeof(struct HttpClientStorage) <= PROTOCORE_HTTP_CLIENT_BORROW,
+    HTTP_CLIENT_OFF_CTX + EMBED_SIZEOF(struct HttpClientStorage) <= PROTOCORE_HTTP_CLIENT_BORROW,
     "PROTOCORE_HTTP_CLIENT_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -156,19 +156,19 @@ void protocore_http_client_parse_target_uri(const embed_u8 *work)
     }
 
     const char *p = ns->target.url;
-    if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = p, .other = "https://", .cap = sizeof("https://"),
+    if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = p, .other = "https://", .cap = EMBED_SIZEOF("https://"),
                    .ci = EMBED_FALSE))
     {
         ns->target.https = EMBED_TRUE;
         ns->target.port = 443;
-        p += sizeof("https://") - 1;
+        p += EMBED_SIZEOF("https://") - 1;
     }
-    else if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = p, .other = "http://", .cap = sizeof("http://"),
+    else if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = p, .other = "http://", .cap = EMBED_SIZEOF("http://"),
                         .ci = EMBED_FALSE)) // NOSONAR: a user agent dials http:// too
     {
         ns->target.https = EMBED_FALSE;
         ns->target.port = 80;
-        p += sizeof("http://") - 1; // NOSONAR(c:S5332): the length of the scheme that the caller gave
+        p += EMBED_SIZEOF("http://") - 1; // NOSONAR(c:S5332): the length of the scheme that the caller gave
     }
     else
     {
@@ -254,16 +254,16 @@ void protocore_http_client_build_request(const embed_u8 *work)
         (ns->target.https && ns->target.port == 443) || (!ns->target.https && ns->target.port == 80);
     char hosthdr[HTTP_CLIENT_HOST_CAP + 8];
     embed_word sb_host = 0;
-    sb_host = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hosthdr, .cap = sizeof(hosthdr), .at = sb_host,
+    sb_host = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hosthdr, .cap = EMBED_SIZEOF(hosthdr), .at = sb_host,
                          .text = ns->target.host);
     if (!default_port)
     {
-        sb_host = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hosthdr, .cap = sizeof(hosthdr), .at = sb_host,
-                             .text = ":");
-        sb_host = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = hosthdr, .cap = sizeof(hosthdr), .at = sb_host,
-                             .val = (embed_u32)ns->target.port);
+        sb_host = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hosthdr, .cap = EMBED_SIZEOF(hosthdr),
+                             .at = sb_host, .text = ":");
+        sb_host = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = hosthdr, .cap = EMBED_SIZEOF(hosthdr),
+                             .at = sb_host, .val = (embed_u32)ns->target.port);
     }
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = hosthdr, .cap = sizeof(hosthdr), .at = sb_host) == 0)
+    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = hosthdr, .cap = EMBED_SIZEOF(hosthdr), .at = sb_host) == 0)
     {
         return; // the Host field does not hold the name, and a request with another name is not this one
     }
@@ -325,7 +325,7 @@ void protocore_http_client_build_request(const embed_u8 *work)
 
 // The most hex digits of a chunk-size that the decode reads. A longer run names a chunk past each buffer, and its
 // value can wrap an embed_word.
-#define HTTP_CLIENT_CHUNK_DIGITS (sizeof(embed_word) * 2u - 1u)
+#define HTTP_CLIENT_CHUNK_DIGITS (EMBED_SIZEOF(embed_word) * 2u - 1u)
 
 // The most digits of a Content-Length that the parse converts. A longer run is past each buffer. Thus the parse takes
 // it as the largest length, and to_ulong does not wrap it to a short one.
@@ -399,7 +399,7 @@ static embed_bool chunked_is_final(const char *value, const char *end)
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = value, .cap = (embed_word)(end - value), .other = "\r\n");
     const embed_word trail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = value, .cap = line, .other = " \t");
     const embed_word vlen = line - trail;
-    const embed_word nlen = sizeof("chunked") - 1u;
+    const embed_word nlen = EMBED_SIZEOF("chunked") - 1u;
     if (vlen < nlen)
     {
         return EMBED_FALSE;
@@ -549,7 +549,7 @@ static embed_i32 status_line_code(const embed_u8 *head, embed_word len)
         return HTTP_CLIENT_NO_STATUS;
     }
     // The version has 8 octets, and the test above holds 4 octets after it.
-    const embed_u8 *const sp = head + sizeof("HTTP/1.1") - 1u;
+    const embed_u8 *const sp = head + EMBED_SIZEOF("HTTP/1.1") - 1u;
     if (*sp != ' ' || !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = (const char *)sp, .at = 1) ||
         !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = (const char *)sp, .at = 2) ||
         !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = (const char *)sp, .at = 3))
@@ -698,9 +698,9 @@ static void exchange(embed_u8 *work)
     ns->body_off = 0;
 
     ns->target.host = HTTP_CLIENT_CTX(work)->host;
-    ns->target.host_cap = sizeof(HTTP_CLIENT_CTX(work)->host);
+    ns->target.host_cap = EMBED_SIZEOF(HTTP_CLIENT_CTX(work)->host);
     ns->target.path = HTTP_CLIENT_CTX(work)->path;
-    ns->target.path_cap = sizeof(HTTP_CLIENT_CTX(work)->path);
+    ns->target.path_cap = EMBED_SIZEOF(HTTP_CLIENT_CTX(work)->path);
     protocore_http_client_parse_target_uri(work);
     if (!ns->ok)
     {
@@ -718,7 +718,7 @@ static void exchange(embed_u8 *work)
     }
 
     ns->request.out = HTTP_CLIENT_CTX(work)->req;
-    ns->request.cap = sizeof(HTTP_CLIENT_CTX(work)->req);
+    ns->request.cap = EMBED_SIZEOF(HTTP_CLIENT_CTX(work)->req);
     protocore_http_client_build_request(work);
     const embed_word reqlen = ns->n;
     if (reqlen == 0)
@@ -802,11 +802,11 @@ static void exchange(embed_u8 *work)
         {
             TcpClientV.cid = HTTP_CLIENT_CTX(work)->cid;
             TcpClientV.io.buf = HTTP_CLIENT_CTX(work)->rx + msg_len;
-            TcpClientV.io.cap = sizeof(HTTP_CLIENT_CTX(work)->rx) - msg_len;
+            TcpClientV.io.cap = EMBED_SIZEOF(HTTP_CLIENT_CTX(work)->rx) - msg_len;
             TcpClient.read(protocore_tcp_client_span());
             const embed_word got = TcpClientV.n;
             msg_len += got;
-            if (msg_len >= sizeof(HTTP_CLIENT_CTX(work)->rx))
+            if (msg_len >= EMBED_SIZEOF(HTTP_CLIENT_CTX(work)->rx))
             {
                 break;
             }

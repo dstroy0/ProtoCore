@@ -559,15 +559,15 @@ void test_read_mfr_string_reads_the_block_of_the_part(void)
     embed_u8 out[16] = {0};
     embed_word len = 0;
     s_part.block_cmd = PROTOCORE_PMBUS_MFR_ID;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_part.block, .src = id, .bytes = sizeof(id));
-    s_part.block_len = (embed_u8)sizeof(id);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_part.block, .src = id, .bytes = EMBED_SIZEOF(id));
+    s_part.block_len = (embed_u8)EMBED_SIZEOF(id);
     Pmbus.read_mfr_string_args.addr = TEST_PMBUS_ADDR;
     Pmbus.read_mfr_string_args.cmd = PROTOCORE_PMBUS_MFR_ID;
     Pmbus.read_mfr_string_args.out = out;
-    Pmbus.read_mfr_string_args.cap = sizeof(out);
+    Pmbus.read_mfr_string_args.cap = EMBED_SIZEOF(out);
     Pmbus.read_mfr_string_args.len = &len;
     Pmbus.read_mfr_string(pmbus_work);
     TEST_ASSERT_TRUE(Pmbus.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(id), len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(id, out, sizeof(id));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(id), len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(id, out, EMBED_SIZEOF(id));
 }

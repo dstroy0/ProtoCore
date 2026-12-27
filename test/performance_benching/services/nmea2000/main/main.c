@@ -40,11 +40,12 @@ void dbench_run(void)
     const embed_u8 fp_seq = 3;
 
     // Pre-build the 3 Fast Packet frames once so the feed/reassembly bench times only reassembly.
-    const embed_u8 fp_frames = protocore_n2k_fastpacket_num_frames(sizeof(fp_msg)); // 3
+    const embed_u8 fp_frames = protocore_n2k_fastpacket_num_frames(EMBED_SIZEOF(fp_msg)); // 3
     static CanFrame fp_built[3];
     for (embed_u8 i = 0; i < fp_frames; i++)
     {
-        protocore_n2k_fastpacket_build_frame(&fp_built[i], fp_seq, i, 6, fp_pgn, fp_sa, 0xFF, fp_msg, sizeof(fp_msg));
+        protocore_n2k_fastpacket_build_frame(&fp_built[i], fp_seq, i, 6, fp_pgn, fp_sa, 0xFF, fp_msg,
+                                             EMBED_SIZEOF(fp_msg));
     }
 
     for (;;)
@@ -60,7 +61,7 @@ void dbench_run(void)
                   sink += protocore_n2k_build_single(&out, 2, 0x01F200, 0x15, 0xFF, single_payload, 8));
         DBENCH_OP("protocore_n2k_fastpacket_build_frame", 50000,
                   sink += protocore_n2k_fastpacket_build_frame(&out, fp_seq, 1, 6, fp_pgn, fp_sa, 0xFF, fp_msg,
-                                                               sizeof(fp_msg)));
+                                                               EMBED_SIZEOF(fp_msg)));
         // One op = reset + feed all 3 frames = a complete 20-octet message reassembly.
         DBENCH_OP(
             "protocore_n2k_fastpacket_feed x3 (reassy)", 20000, do {

@@ -33,7 +33,7 @@ typedef struct
 // covers them before anything runs.
 #define FORWARDED_TRUST_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    FORWARDED_TRUST_OFF_CTX + sizeof(protocore_forwarded_trust_ctx) <= PROTOCORE_FORWARDED_TRUST_BORROW,
+    FORWARDED_TRUST_OFF_CTX + EMBED_SIZEOF(protocore_forwarded_trust_ctx) <= PROTOCORE_FORWARDED_TRUST_BORROW,
     "PROTOCORE_FORWARDED_TRUST_BORROW is short of the module context - raise it in protocore_config.h, which\n"
     " sums it into its arena");
 
@@ -41,7 +41,7 @@ EMBED_STATIC_ASSERT(
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(FORWARDED_TRUST_OFF_CTX % _Alignof(protocore_forwarded_trust_ctx) == 0,
+EMBED_STATIC_ASSERT(FORWARDED_TRUST_OFF_CTX % EMBED_ALIGNOF(protocore_forwarded_trust_ctx) == 0,
                     "FORWARDED_TRUST_OFF_CTX is not a multiple of alignof(protocore_forwarded_trust_ctx) - "
                     "FORWARDED_TRUST_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
@@ -178,7 +178,7 @@ void protocore_forwarded_trust_add_cidr(embed_u8 *work)
             (embed_word)(slash - cidr); // Explicit cast: slash is inside cidr, thus the difference is not negative
     }
     char addr[PROTOCORE_IP_STR_MAX];
-    if (addr_len >= sizeof(addr))
+    if (addr_len >= EMBED_SIZEOF(addr))
     {
         ForwardedTrustV.ok = EMBED_FALSE;
         return; // address text too long to be valid

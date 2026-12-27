@@ -39,7 +39,7 @@ void setUp()
 {
     protocore_net_host_udp_reset();
     g_calls = 0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_len), .val = (embed_u8)(0), .bytes = (sizeof(g_len)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_len), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_len)));
 }
 void tearDown()
 {
@@ -51,12 +51,12 @@ static void on_dgram(const embed_u8 *d, embed_word n, const struct protocore_udp
     (void)ctx;
     if (g_calls < 8)
     {
-        embed_word c = n < sizeof(g_buf[0]) ? n : sizeof(g_buf[0]);
+        embed_word c = n < EMBED_SIZEOF(g_buf[0]) ? n : EMBED_SIZEOF(g_buf[0]);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_buf[g_calls]), .src = (d), .bytes = (c));
         g_len[g_calls] = n;
         UdpListenerV.peer_args.peer = peer;
         UdpListenerV.peer_args.ip_out = g_peer_ip[g_calls];
-        UdpListenerV.peer_args.ip_cap = sizeof(g_peer_ip[0]);
+        UdpListenerV.peer_args.ip_cap = EMBED_SIZEOF(g_peer_ip[0]);
         UdpListenerV.peer_args.port_out = &g_peer_port[g_calls];
         UdpListener.peer_addr(protocore_udp_listener_span());
     }
@@ -87,8 +87,8 @@ void test_listener_delivers_in_order_with_boundaries()
     ensure_listening();
     const embed_u8 a[] = {1, 2, 3};
     const embed_u8 b[] = {9, 8, 7, 6, 5};
-    deliver("10.0.0.5", 1234, a, sizeof(a));
-    deliver("10.0.0.6", 4321, b, sizeof(b));
+    deliver("10.0.0.5", 1234, a, EMBED_SIZEOF(a));
+    deliver("10.0.0.6", 4321, b, EMBED_SIZEOF(b));
     UdpListener.poll(protocore_udp_listener_span());
 
     TEST_ASSERT_EQUAL_INT(2, g_calls);
@@ -112,7 +112,7 @@ void test_listener_peer_carries_v6()
     TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     ensure_listening();
     const embed_u8 d[] = {0xEE};
-    TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(PORT, "2001:db8::dead:beef", 7777, d, sizeof(d)));
+    TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(PORT, "2001:db8::dead:beef", 7777, d, EMBED_SIZEOF(d)));
     UdpListener.poll(protocore_udp_listener_span());
 
     TEST_ASSERT_EQUAL_INT(1, g_calls);
@@ -125,7 +125,7 @@ void test_a_v6_datagram_to_no_binding_draws_port_unreachable()
 {
     TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     const embed_u8 d[] = {0x01};
-    TEST_ASSERT_EQUAL_INT(0, protocore_net_host_udp_deliver(39999, "2001:db8::dead:beef", 7777, d, sizeof(d)));
+    TEST_ASSERT_EQUAL_INT(0, protocore_net_host_udp_deliver(39999, "2001:db8::dead:beef", 7777, d, EMBED_SIZEOF(d)));
 }
 
 // RFC 6936 sec 4 item 5: "The default IPv6 node receiver behavior MUST be to discard all IPv6 packets carrying
@@ -136,7 +136,7 @@ void test_a_v6_datagram_with_a_zero_checksum_reaches_no_binding()
     ensure_listening();
     host_peer_udp6_zero_cksum(EMBED_TRUE);
     const embed_u8 d[] = {0x5A};
-    TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(PORT, "2001:db8::dead:beef", 7777, d, sizeof(d)));
+    TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(PORT, "2001:db8::dead:beef", 7777, d, EMBED_SIZEOF(d)));
     UdpListener.poll(protocore_udp_listener_span());
     TEST_ASSERT_EQUAL_INT(0, g_calls);
 }
@@ -148,7 +148,7 @@ void test_a_v6_datagram_with_a_zero_checksum_to_no_binding_draws_no_unreachable(
     TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     host_peer_udp6_zero_cksum(EMBED_TRUE);
     const embed_u8 d[] = {0x01};
-    TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(39999, "2001:db8::dead:beef", 7777, d, sizeof(d)));
+    TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(39999, "2001:db8::dead:beef", 7777, d, EMBED_SIZEOF(d)));
 }
 
 void test_listener_sends_from_a_bound_port()
@@ -156,7 +156,7 @@ void test_listener_sends_from_a_bound_port()
     ensure_listening();
 
     embed_u8 pay[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0xAA), .bytes = (sizeof(pay)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(pay)));
 
     for (embed_word i = 1; i <= 8; i++)
     {
@@ -164,7 +164,7 @@ void test_listener_sends_from_a_bound_port()
         UdpListenerV.send_args.dst = addr("10.0.0.9");
         UdpListenerV.send_args.dst_port = 99;
         UdpListenerV.send_args.data = pay;
-        UdpListenerV.send_args.len = sizeof(pay);
+        UdpListenerV.send_args.len = EMBED_SIZEOF(pay);
         UdpListener.sendto(protocore_udp_listener_span());
         TEST_ASSERT_TRUE(UdpListenerV.ok);
         TEST_ASSERT_EQUAL_UINT(i, protocore_net_host_udp_sent());
@@ -174,7 +174,7 @@ void test_listener_sends_from_a_bound_port()
     UdpListenerV.send_args.dst = addr("10.0.0.9");
     UdpListenerV.send_args.dst_port = 99;
     UdpListenerV.send_args.data = pay;
-    UdpListenerV.send_args.len = sizeof(pay);
+    UdpListenerV.send_args.len = EMBED_SIZEOF(pay);
     UdpListener.sendto(protocore_udp_listener_span());
     TEST_ASSERT_FALSE(UdpListenerV.ok);
     TEST_ASSERT_EQUAL_UINT(8, protocore_net_host_udp_sent());
@@ -183,18 +183,18 @@ void test_listener_sends_from_a_bound_port()
 void test_client_refuses_a_malformed_address_without_sending()
 {
     embed_u8 pay[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x11), .bytes = (sizeof(pay)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x11), .bytes = (EMBED_SIZEOF(pay)));
     protocore_ip none = {PROTOCORE_IP_NONE, {0}};
     UdpClientV.dst = &none;
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
-    UdpClientV.len = sizeof(pay);
+    UdpClientV.len = EMBED_SIZEOF(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_FALSE(UdpClientV.ok);
     UdpClientV.dst = EMBED_NULL;
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
-    UdpClientV.len = sizeof(pay);
+    UdpClientV.len = EMBED_SIZEOF(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_FALSE(UdpClientV.ok);
     TEST_ASSERT_EQUAL_UINT(0, protocore_net_host_udp_sent());
@@ -203,12 +203,12 @@ void test_client_refuses_a_malformed_address_without_sending()
 void test_client_sends_both_families()
 {
     embed_u8 pay[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0xBB), .bytes = (sizeof(pay)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0xBB), .bytes = (EMBED_SIZEOF(pay)));
 
     UdpClientV.dst = addr("10.0.0.9");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
-    UdpClientV.len = sizeof(pay);
+    UdpClientV.len = EMBED_SIZEOF(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_TRUE(UdpClientV.ok);
     // The router of the link gives the prefix of 2001:db8::1, and the stack forms its global address from it.
@@ -216,7 +216,7 @@ void test_client_sends_both_families()
     UdpClientV.dst = addr("2001:db8::1");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
-    UdpClientV.len = sizeof(pay);
+    UdpClientV.len = EMBED_SIZEOF(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_TRUE(UdpClientV.ok);
     TEST_ASSERT_EQUAL_UINT(2, protocore_net_host_udp_count());
@@ -231,19 +231,19 @@ void test_a_route_information_option_gives_the_next_hop_off_the_link(void)
 {
     static const embed_u8 route[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0x77u};
     embed_u8 pay[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x44), .bytes = (sizeof(pay)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x44), .bytes = (EMBED_SIZEOF(pay)));
     host_peer_ra_route_send(route, 48u);
     TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     UdpClientV.dst = addr("2001:db8:77::9");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
-    UdpClientV.len = sizeof(pay);
+    UdpClientV.len = EMBED_SIZEOF(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_TRUE_MESSAGE(UdpClientV.ok, "the route gave no next hop");
     UdpClientV.dst = addr("2001:db8:99::9");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
-    UdpClientV.len = sizeof(pay);
+    UdpClientV.len = EMBED_SIZEOF(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_FALSE_MESSAGE(UdpClientV.ok, "a destination that no route matches went out");
     TEST_ASSERT_EQUAL_UINT(1, protocore_net_host_udp_count());
@@ -254,21 +254,21 @@ void test_a_route_information_option_gives_the_next_hop_off_the_link(void)
 void test_a_datagram_to_a_group_goes_out_with_a_ttl_of_one()
 {
     embed_u8 pay[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x22), .bytes = (sizeof(pay)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x22), .bytes = (EMBED_SIZEOF(pay)));
     TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     static const char *const destinations[] = {"239.1.2.3", "ff0e::1:3", "10.0.0.9"};
     static const embed_u8 expected_ttl[] = {1u, 1u, 255u};
-    for (embed_word index = 0u; index < sizeof(expected_ttl); index++)
+    for (embed_word index = 0u; index < EMBED_SIZEOF(expected_ttl); index++)
     {
         UdpClientV.dst = addr(destinations[index]);
         UdpClientV.dst_port = 99;
         UdpClientV.data = pay;
-        UdpClientV.len = sizeof(pay);
+        UdpClientV.len = EMBED_SIZEOF(pay);
         UdpClient.sendto(protocore_udp_client_span());
         TEST_ASSERT_TRUE(UdpClientV.ok);
     }
-    TEST_ASSERT_EQUAL_UINT(sizeof(expected_ttl), protocore_net_host_udp_count());
-    for (embed_word index = 0u; index < sizeof(expected_ttl); index++)
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(expected_ttl), protocore_net_host_udp_count());
+    for (embed_word index = 0u; index < EMBED_SIZEOF(expected_ttl); index++)
     {
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected_ttl[index], protocore_net_host_udp_at(index)->ttl,
                                         destinations[index]);
@@ -294,7 +294,7 @@ void test_a_group_bind_sends_with_the_ttl_that_it_names()
         UdpListenerV.send_args.dst = addr(groups[index]);
         UdpListenerV.send_args.dst_port = 5400;
         UdpListenerV.send_args.data = pay;
-        UdpListenerV.send_args.len = sizeof(pay);
+        UdpListenerV.send_args.len = EMBED_SIZEOF(pay);
         UdpListener.sendto(protocore_udp_listener_span());
         TEST_ASSERT_TRUE_MESSAGE(UdpListenerV.ok, groups[index]);
         TEST_ASSERT_EQUAL_UINT(index + 1u, protocore_net_host_udp_count());
@@ -362,7 +362,7 @@ void test_a_general_query_draws_an_igmpv3_current_state_report(void)
 void test_a_spent_pbuf_pool_drops_the_datagram()
 {
     embed_u8 pay[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x22), .bytes = (sizeof(pay)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x22), .bytes = (EMBED_SIZEOF(pay)));
 
     // Each buffer of the pool is out, and the send finds none.
     protocore_pbuf *held[PROTOCORE_NET_PBUFS];
@@ -374,7 +374,7 @@ void test_a_spent_pbuf_pool_drops_the_datagram()
     UdpClientV.dst = addr("10.0.0.9");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
-    UdpClientV.len = sizeof(pay);
+    UdpClientV.len = EMBED_SIZEOF(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_FALSE(UdpClientV.ok);
     TEST_ASSERT_EQUAL_UINT(0, protocore_net_host_udp_sent());
@@ -386,7 +386,7 @@ void test_a_spent_pbuf_pool_drops_the_datagram()
     UdpClientV.dst = addr("10.0.0.9");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
-    UdpClientV.len = sizeof(pay);
+    UdpClientV.len = EMBED_SIZEOF(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_TRUE(UdpClientV.ok);
     TEST_ASSERT_EQUAL_UINT(1, protocore_net_host_udp_sent());
@@ -395,13 +395,13 @@ void test_a_spent_pbuf_pool_drops_the_datagram()
 void test_every_send_returns_its_pbuf()
 {
     embed_u8 pay[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x33), .bytes = (sizeof(pay)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x33), .bytes = (EMBED_SIZEOF(pay)));
     for (int i = 0; i < PROTOCORE_NET_PBUFS * 3; i++)
     {
         UdpClientV.dst = addr("10.0.0.9");
         UdpClientV.dst_port = 99;
         UdpClientV.data = pay;
-        UdpClientV.len = sizeof(pay);
+        UdpClientV.len = EMBED_SIZEOF(pay);
         UdpClient.sendto(protocore_udp_client_span());
         TEST_ASSERT_TRUE(UdpClientV.ok);
     }
@@ -420,12 +420,12 @@ void test_capture_renders_a_v4_datagram()
     UdpClientV.dst = addr("10.0.0.9");
     UdpClientV.dst_port = 9999;
     UdpClientV.data = pay;
-    UdpClientV.len = sizeof(pay);
+    UdpClientV.len = EMBED_SIZEOF(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_TRUE(UdpClientV.ok);
     TEST_ASSERT_EQUAL_UINT(1, protocore_net_host_udp_count());
 
-    embed_word n = protocore_net_pcap_render(g_pcap, sizeof(g_pcap));
+    embed_word n = protocore_net_pcap_render(g_pcap, EMBED_SIZEOF(g_pcap));
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_PCAP_GLOBAL_HDR_LEN + PROTOCORE_PCAP_REC_HDR_LEN + 20 + 8 + 64, n);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DLT_RAW, g_pcap[20]);
 
@@ -448,16 +448,16 @@ void test_capture_renders_a_v4_datagram()
 void test_capture_renders_a_v6_datagram()
 {
     embed_u8 pay[17];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x5A), .bytes = (sizeof(pay)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(pay)));
     TEST_ASSERT_TRUE(host_peer_ipv6_up(EMBED_NULL));
     UdpClientV.dst = addr("2001:db8::1");
     UdpClientV.dst_port = 5353;
     UdpClientV.data = pay;
-    UdpClientV.len = sizeof(pay);
+    UdpClientV.len = EMBED_SIZEOF(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_TRUE(UdpClientV.ok);
 
-    embed_word n = protocore_net_pcap_render(g_pcap, sizeof(g_pcap));
+    embed_word n = protocore_net_pcap_render(g_pcap, EMBED_SIZEOF(g_pcap));
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_PCAP_GLOBAL_HDR_LEN + PROTOCORE_PCAP_REC_HDR_LEN + 40 + 8 + 17, n);
 
     const embed_u8 *ip = g_pcap + PROTOCORE_PCAP_GLOBAL_HDR_LEN + PROTOCORE_PCAP_REC_HDR_LEN;
@@ -477,11 +477,11 @@ void test_capture_renders_a_v6_datagram()
 void test_capture_refuses_a_buffer_that_cannot_hold_it()
 {
     embed_u8 pay[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x44), .bytes = (sizeof(pay)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (embed_u8)(0x44), .bytes = (EMBED_SIZEOF(pay)));
     UdpClientV.dst = addr("10.0.0.9");
     UdpClientV.dst_port = 99;
     UdpClientV.data = pay;
-    UdpClientV.len = sizeof(pay);
+    UdpClientV.len = EMBED_SIZEOF(pay);
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_TRUE(UdpClientV.ok);
     TEST_ASSERT_EQUAL_UINT(0, protocore_net_pcap_render(g_pcap, PROTOCORE_PCAP_GLOBAL_HDR_LEN));
@@ -527,7 +527,7 @@ static embed_bool stack_addr6(embed_bool link_local, embed_u8 state, embed_u8 ou
 static void solicited_node(const embed_u8 addr[16], embed_u8 out[16])
 {
     static const embed_u8 prefix[13] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u, 0xFFu};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = prefix, .bytes = sizeof(prefix));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = prefix, .bytes = EMBED_SIZEOF(prefix));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 13u, .src = addr + 13u, .bytes = 3u);
 }
 

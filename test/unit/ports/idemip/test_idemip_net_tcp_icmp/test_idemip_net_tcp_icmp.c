@@ -124,7 +124,7 @@ void test_a_port_unreachable_leaves_an_open_connection(void)
     host_peer_unreachable((embed_u16)ICMP_PEER_PORT, (embed_u8)IDEMIP_ICMP_DU_PORT);
     tcp_capture_reset();
     // Explicit cast narrows the length of the text above
-    const embed_u16 len = (embed_u16)(sizeof(s_text) - 1u);
+    const embed_u16 len = (embed_u16)(EMBED_SIZEOF(s_text) - 1u);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(pcb, s_text, len, 0u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_output(pcb));
     host_peer_pump();

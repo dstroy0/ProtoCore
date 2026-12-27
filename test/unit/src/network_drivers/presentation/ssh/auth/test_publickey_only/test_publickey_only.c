@@ -64,11 +64,11 @@ static void fails_with_publickey_only(const embed_u8 *request, embed_word len)
     SshAuthV.msg.payload = request;
     SshAuthV.msg.len = len;
     SshAuthV.out_args.out = out;
-    SshAuthV.out_args.cap = sizeof(out);
+    SshAuthV.out_args.cap = EMBED_SIZEOF(out);
     SshAuth.handle_request(protocore_ssh_auth_span());
     TEST_ASSERT_EQUAL_INT(0, SshAuthV.i32);
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), SshAuthV.out_args.out_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), SshAuthV.out_args.out_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
     PhaseMachineV.auth_complete_args.i = 0;
     PhaseMachine.auth_complete(protocore_ssh_auth_span());
     TEST_ASSERT_FALSE_MESSAGE(PhaseMachineV.ok, "a password opened the session");
@@ -84,7 +84,7 @@ static void fails_with_publickey_only(const embed_u8 *request, embed_word len)
 void test_sec8_no_password_opens_a_session(void)
 {
     static const embed_u8 REQUEST[] = {PASSWORD_HEAD, 0, 0, 0, 0, 3, 'a', 'n', 'y'};
-    fails_with_publickey_only(REQUEST, sizeof(REQUEST));
+    fails_with_publickey_only(REQUEST, EMBED_SIZEOF(REQUEST));
 }
 
 // The time is past the cooldown of a change. Thus only the build refuses it.
@@ -93,5 +93,5 @@ void test_sec8_no_password_change_starts(void)
     set_millis(2u * PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS);
     Clock.millis(Clock.internal);
     static const embed_u8 REQUEST[] = {PASSWORD_HEAD, 1, 0, 0, 0, 3, 'o', 'l', 'd', 0, 0, 0, 3, 'n', 'e', 'w'};
-    fails_with_publickey_only(REQUEST, sizeof(REQUEST));
+    fails_with_publickey_only(REQUEST, EMBED_SIZEOF(REQUEST));
 }

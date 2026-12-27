@@ -20,7 +20,7 @@ EMBED_BEGIN_DECLS
 static embed_bool flow_drain(DncFlow *flow, DncRecvFn recv, void *ctx)
 {
     embed_u8 tmp[16];
-    int r = recv(ctx, tmp, sizeof(tmp));
+    int r = recv(ctx, tmp, EMBED_SIZEOF(tmp));
     if (r < 0)
     {
         return EMBED_FALSE;
@@ -58,10 +58,10 @@ static embed_bool emit(DncFlow *flow, DncSendFn send, DncRecvFn recv, void *ctx,
 static embed_bool emit_runout(DncFlow *flow, DncSendFn send, DncRecvFn recv, void *ctx, embed_u16 count)
 {
     embed_u8 zeros[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = zeros, .val = 0, .bytes = sizeof(zeros));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = zeros, .val = 0, .bytes = EMBED_SIZEOF(zeros));
     while (count)
     {
-        embed_u16 chunk = count < sizeof(zeros) ? count : (embed_u16)sizeof(zeros);
+        embed_u16 chunk = count < EMBED_SIZEOF(zeros) ? count : (embed_u16)EMBED_SIZEOF(zeros);
         if (!emit(flow, send, recv, ctx, zeros, chunk))
         {
             return EMBED_FALSE;
@@ -93,7 +93,7 @@ DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, embed_word pr
     // A marker is at most three bytes: '%' or EOR, then CR and LF. The assert holds buf above that. Thus
     // the encode of the marker cannot fail.
     EMBED_STATIC_ASSERT(PROTOCORE_DNC_LINE_MAX + 8u >= 3u, "the DNC line buffer must hold a program marker");
-    embed_word n = protocore_dnc_encode_marker(cfg, buf, sizeof(buf));
+    embed_word n = protocore_dnc_encode_marker(cfg, buf, EMBED_SIZEOF(buf));
     if (!emit(&flow, send, recv, ctx, buf, n))
     {
         return DNC_STREAM_ERR_IO;
@@ -113,7 +113,7 @@ DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, embed_word pr
         {
             line_len--; // strip the CR at the end of a CRLF line
         }
-        n = protocore_dnc_encode_block(cfg, program + i, line_len, buf, sizeof(buf));
+        n = protocore_dnc_encode_block(cfg, program + i, line_len, buf, EMBED_SIZEOF(buf));
         if (n == 0)
         {
             return DNC_STREAM_ERR_ENCODE; // untranslatable char or over-long block - fail closed
@@ -126,7 +126,7 @@ DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, embed_word pr
     }
 
     // program-end marker (byte-identical to the start marker)
-    n = protocore_dnc_encode_marker(cfg, buf, sizeof(buf));
+    n = protocore_dnc_encode_marker(cfg, buf, EMBED_SIZEOF(buf));
     if (!emit(&flow, send, recv, ctx, buf, n))
     {
         return DNC_STREAM_ERR_IO;

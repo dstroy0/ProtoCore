@@ -214,7 +214,7 @@ void protocore_webhook_ifttt_trigger(const embed_u8 *work)
     char content[PROTOCORE_WEBHOOK_CONTENT_CAP];
 
     WebhookV.build.out = uri;
-    WebhookV.build.cap = sizeof(uri);
+    WebhookV.build.cap = EMBED_SIZEOF(uri);
     protocore_webhook_ifttt_url(work);
     if (WebhookV.n == 0)
     {
@@ -223,7 +223,7 @@ void protocore_webhook_ifttt_trigger(const embed_u8 *work)
         return;
     }
     WebhookV.build.out = content;
-    WebhookV.build.cap = sizeof(content);
+    WebhookV.build.cap = EMBED_SIZEOF(content);
     protocore_webhook_ifttt_payload(work);
     if (WebhookV.n == 0)
     {

@@ -43,7 +43,7 @@ void protocore_spa_router_has_extension(const embed_u8 *work)
     for (embed_word i = 0; i < n; ++i) // each hit advances seg by at least one. Thus n bounds the trips
     {
         const char *slash = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = seg, .cap = n - (embed_word)(seg - path),
-                                       .other = "/", .other_cap = sizeof("/"), .ci = EMBED_FALSE);
+                                       .other = "/", .other_cap = EMBED_SIZEOF("/"), .ci = EMBED_FALSE);
         if (!slash)
         {
             break;
@@ -55,7 +55,7 @@ void protocore_spa_router_has_extension(const embed_u8 *work)
     for (embed_word i = 0; i < n; ++i)
     {
         const char *hit = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = q, .cap = n - (embed_word)(q - path),
-                                     .other = ".", .other_cap = sizeof("."), .ci = EMBED_FALSE);
+                                     .other = ".", .other_cap = EMBED_SIZEOF("."), .ci = EMBED_FALSE);
         if (!hit)
         {
             break;

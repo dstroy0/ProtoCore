@@ -32,15 +32,15 @@ void dbench_run(void)
         // Scalar object (.0 instance): 1202 maxPhases root (12 arcs) + instance index.
         DBENCH_OP("protocore_ntcip_oid 1202 scalar", 200000,
                   sink += protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, NTCIP_1202_MAX_PHASES_LEN, 0, out,
-                                              sizeof(out) / sizeof(out[0])));
+                                              EMBED_SIZEOF(out) / EMBED_SIZEOF(out[0])));
         // Table column (row index): 1202 phaseMinimumGreen root (13 arcs) + row 4.
         DBENCH_OP("protocore_ntcip_oid 1202 phase.4", 200000,
                   sink += protocore_ntcip_oid(NTCIP_1202_PHASE_MIN_GREEN, NTCIP_1202_PHASE_MIN_GREEN_LEN, 4, out,
-                                              sizeof(out) / sizeof(out[0])));
+                                              EMBED_SIZEOF(out) / EMBED_SIZEOF(out[0])));
         // Longest root: 1203 dmsMessageMultiString table column (14 arcs) + row 1.
         DBENCH_OP("protocore_ntcip_oid 1203 dms.1", 200000,
                   sink += protocore_ntcip_oid(NTCIP_1203_DMS_MESSAGE_MULTI, NTCIP_1203_DMS_MESSAGE_MULTI_LEN, 1, out,
-                                              sizeof(out) / sizeof(out[0])));
+                                              EMBED_SIZEOF(out) / EMBED_SIZEOF(out[0])));
         (void)sink;
         DBENCH_DONE();
     }

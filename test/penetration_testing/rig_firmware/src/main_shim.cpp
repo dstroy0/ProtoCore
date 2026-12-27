@@ -43,11 +43,11 @@ static void format_cases()
 {
     char text[96];
 
-    snprintf(text, sizeof text, "%llu|%d|%llx", 1234567890123456789ULL, 7, 0xfedcba9876543210ULL);
+    snprintf(text, EMBED_SIZEOF(text), "%llu|%d|%llx", 1234567890123456789ULL, 7, 0xfedcba9876543210ULL);
     check("snprintf 64 bits", same(text, "1234567890123456789|7|fedcba9876543210"));
     sprintf(text, "%d|%llu|%d|%d|%lld", 1, 9876543210ULL, 2, 3, -9876543210LL);
     check("sprintf 64 bits", same(text, "1|9876543210|2|3|-9876543210"));
-    snprintf(text, sizeof text, "%s|%*lld|%.3f|%c", "ab", 5, -5LL, 2.5, 'z');
+    snprintf(text, EMBED_SIZEOF(text), "%s|%*lld|%.3f|%c", "ab", 5, -5LL, 2.5, 'z');
     check("snprintf star, double and char", same(text, "ab|   -5|2.500|z"));
     check("snprintf cut", snprintf(text, 4, "%s", "abcdef") == 6 && same(text, "abc"));
     // String::format of the core calls vsnprintf with the list of its caller
@@ -64,7 +64,7 @@ static int order_of_ints(const void *left, const void *right)
 static void number_cases()
 {
     int values[5] = {5, -1, 4, 0, 5};
-    qsort(values, 5, sizeof values[0], order_of_ints);
+    qsort(values, 5, EMBED_SIZEOF(values[0]), order_of_ints);
     check("qsort", values[0] == -1 && values[1] == 0 && values[2] == 4 && values[3] == 5 && values[4] == 5);
     char text[34];
     check("itoa", same(itoa(-120, text, 10), "-120") && same(itoa(255, text, 16), "ff"));
@@ -89,7 +89,7 @@ extern "C" embed_word protocore_blob_fwrite(const void *data, embed_word size, e
 static void changed_package_cases()
 {
     char text[32];
-    protocore_blob_snprintf(text, sizeof text, "%d|%llu", 7, 9876543210ULL);
+    protocore_blob_snprintf(text, EMBED_SIZEOF(text), "%d|%llu", 7, 9876543210ULL);
     check("snprintf of a changed package", same(text, "7|9876543210"));
     protocore_blob_sprintf(text, "%s", "ab");
     check("sprintf of a changed package", same(text, "ab"));
@@ -135,14 +135,14 @@ static void file_cases()
     {
         return;
     }
-    check("fgets line 1", fgets(text, sizeof text, file) != EMBED_NULL && same(text, "first 9876543210\n"));
+    check("fgets line 1", fgets(text, EMBED_SIZEOF(text), file) != EMBED_NULL && same(text, "first 9876543210\n"));
     check("ftell after a line", ftell(file) == 17);
     check("fgetc and ungetc",
           fgetc(file) == 's' && ungetc('S', file) == 'S' && ftell(file) == 17 && fgetc(file) == 'S');
-    check("fgets rest of line 2", fgets(text, sizeof text, file) != EMBED_NULL && same(text, "econd\n"));
+    check("fgets rest of line 2", fgets(text, EMBED_SIZEOF(text), file) != EMBED_NULL && same(text, "econd\n"));
     check("fgets of the last bytes",
-          fgets(text, sizeof text, file) != EMBED_NULL && same(text, "xyz") && feof(file) != 0);
-    check("fgets at the end", fgets(text, sizeof text, file) == EMBED_NULL);
+          fgets(text, EMBED_SIZEOF(text), file) != EMBED_NULL && same(text, "xyz") && feof(file) != 0);
+    check("fgets at the end", fgets(text, EMBED_SIZEOF(text), file) == EMBED_NULL);
     check("fseek", fseek(file, -3, SEEK_END) == 0 && feof(file) == 0 && fread(text, 1, 8, file) == 3 && text[0] == 'x');
     rewind(file);
     check("rewind", ftell(file) == 0 && fgets(text, 4, file) != EMBED_NULL && same(text, "fir"));

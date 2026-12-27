@@ -154,8 +154,9 @@ typedef struct
 
 /** @brief The storage of one MDL: the header, and one page frame number for each page. */
 typedef union {
-    MDL header;                                                             ///< the MDL that NDIS reads
-    embed_u8 bytes[sizeof(MDL) + (sizeof(PFN_NUMBER) * WIN_TAP_MDL_PAGES)]; ///< the header and its frame numbers
+    MDL header; ///< the MDL that NDIS reads
+    embed_u8
+        bytes[EMBED_SIZEOF(MDL) + (EMBED_SIZEOF(PFN_NUMBER) * WIN_TAP_MDL_PAGES)]; ///< the header and its frame numbers
 } WinTapMdlStorage;
 
 /**
@@ -448,7 +449,7 @@ static const WinTapFilter *win_tap_filter_live(void)
 static WinTapFilter *win_tap_filter_spare(void)
 {
     WinTapFilter *const spare = &s_win_tap_filters[(win_tap_word(&s_win_tap.filter_live) & 1u) ^ 1u];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spare, .src = win_tap_filter_live(), .bytes = sizeof(WinTapFilter));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spare, .src = win_tap_filter_live(), .bytes = EMBED_SIZEOF(WinTapFilter));
     return spare;
 }
 
@@ -544,7 +545,7 @@ static void win_tap_link_indicate(NDIS_MEDIA_CONNECT_STATE state)
         .SourceHandle = adapter,
         .StatusCode = NDIS_STATUS_LINK_STATE,
         .StatusBuffer = &link,
-        .StatusBufferSize = sizeof(link),
+        .StatusBufferSize = EMBED_SIZEOF(link),
     };
     NdisMIndicateStatusEx(adapter, &indication);
 }
@@ -557,7 +558,7 @@ static void win_tap_link_indicate(NDIS_MEDIA_CONNECT_STATE state)
 // other context touches the ring.
 static void win_tap_queue_reset(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_win_tap_slots, .bytes = sizeof(s_win_tap_slots), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_win_tap_slots, .bytes = EMBED_SIZEOF(s_win_tap_slots), .val = 0u);
     EMBED_CALL(embed_ticket_ring_table.begin, EmbedTicketRingBeginCfg, .ring = &s_win_tap_ring,
                .slots = s_win_tap_slots, .shift = WIN_TAP_QUEUE_SHIFT);
     win_tap_word_set(&s_win_tap_queue_next, 0u);
@@ -779,14 +780,14 @@ static NDIS_STATUS win_tap_answer(struct _QUERY *query, const void *source, ULON
 // NDIS asks of each OID_GEN_ counter.
 static NDIS_STATUS win_tap_answer_counter(struct _QUERY *query, WinTapAnswer *answer, ULONG64 value)
 {
-    if (query->InformationBufferLength >= sizeof(ULONG64))
+    if (query->InformationBufferLength >= EMBED_SIZEOF(ULONG64))
     {
         answer->wide = value;
-        return win_tap_answer(query, &answer->wide, sizeof(ULONG64));
+        return win_tap_answer(query, &answer->wide, EMBED_SIZEOF(ULONG64));
     }
     // Explicit cast keeps the low 32 bits of the counter, as the smaller buffer asks
     answer->word = (ULONG)value;
-    return win_tap_answer(query, &answer->word, sizeof(ULONG));
+    return win_tap_answer(query, &answer->word, EMBED_SIZEOF(ULONG));
 }
 
 // The sum of the three counters of one direction, from @p first, in the order of WinTapCast.
@@ -799,7 +800,7 @@ static ULONG64 win_tap_frames_total(WinTapCounter first)
 // Fills @p statistics from the counters.
 static void win_tap_statistics_fill(NDIS_STATISTICS_INFO *statistics)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = statistics, .bytes = sizeof(NDIS_STATISTICS_INFO), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = statistics, .bytes = EMBED_SIZEOF(NDIS_STATISTICS_INFO), .val = 0u);
     statistics->Header.Type = NDIS_OBJECT_TYPE_DEFAULT;
     statistics->Header.Revision = NDIS_STATISTICS_INFO_REVISION_1;
     statistics->Header.Size = NDIS_SIZEOF_STATISTICS_INFO_REVISION_1;
@@ -831,63 +832,63 @@ static NDIS_STATUS win_tap_query(struct _QUERY *query)
     switch (query->Oid)
     {
     case OID_GEN_SUPPORTED_LIST:
-        return win_tap_answer(query, s_win_tap_oids, sizeof(s_win_tap_oids));
+        return win_tap_answer(query, s_win_tap_oids, EMBED_SIZEOF(s_win_tap_oids));
     case OID_GEN_HARDWARE_STATUS:
         answer.hardware = NdisHardwareStatusReady;
-        return win_tap_answer(query, &answer.hardware, sizeof(answer.hardware));
+        return win_tap_answer(query, &answer.hardware, EMBED_SIZEOF(answer.hardware));
     case OID_GEN_MEDIA_SUPPORTED:
     case OID_GEN_MEDIA_IN_USE:
         answer.medium = NdisMedium802_3;
-        return win_tap_answer(query, &answer.medium, sizeof(answer.medium));
+        return win_tap_answer(query, &answer.medium, EMBED_SIZEOF(answer.medium));
     case OID_GEN_PHYSICAL_MEDIUM:
         answer.physical = NdisPhysicalMedium802_3;
-        return win_tap_answer(query, &answer.physical, sizeof(answer.physical));
+        return win_tap_answer(query, &answer.physical, EMBED_SIZEOF(answer.physical));
     case OID_GEN_MAXIMUM_LOOKAHEAD:
     case OID_GEN_MAXIMUM_FRAME_SIZE:
         answer.word = PROTOCORE_WIN_TAP_MTU;
-        return win_tap_answer(query, &answer.word, sizeof(answer.word));
+        return win_tap_answer(query, &answer.word, EMBED_SIZEOF(answer.word));
     case OID_GEN_CURRENT_LOOKAHEAD:
         answer.word = s_win_tap.lookahead;
-        return win_tap_answer(query, &answer.word, sizeof(answer.word));
+        return win_tap_answer(query, &answer.word, EMBED_SIZEOF(answer.word));
     case OID_GEN_MAXIMUM_TOTAL_SIZE:
     case OID_GEN_TRANSMIT_BLOCK_SIZE:
     case OID_GEN_RECEIVE_BLOCK_SIZE:
     case OID_GEN_RECEIVE_BUFFER_SPACE:
         answer.word = PROTOCORE_WIN_TAP_FRAME_MAX;
-        return win_tap_answer(query, &answer.word, sizeof(answer.word));
+        return win_tap_answer(query, &answer.word, EMBED_SIZEOF(answer.word));
     case OID_GEN_TRANSMIT_BUFFER_SPACE:
         answer.word = WIN_TAP_QUEUE_FRAMES * PROTOCORE_WIN_TAP_FRAME_MAX;
-        return win_tap_answer(query, &answer.word, sizeof(answer.word));
+        return win_tap_answer(query, &answer.word, EMBED_SIZEOF(answer.word));
     case OID_GEN_VENDOR_ID:
         // A vendor with no IEEE organizationally unique identifier gives 0xFFFFFF in the low three octets.
         answer.word = 0x00FFFFFFu;
-        return win_tap_answer(query, &answer.word, sizeof(answer.word));
+        return win_tap_answer(query, &answer.word, EMBED_SIZEOF(answer.word));
     case OID_GEN_VENDOR_DESCRIPTION:
-        return win_tap_answer(query, s_win_tap_vendor, sizeof(s_win_tap_vendor));
+        return win_tap_answer(query, s_win_tap_vendor, EMBED_SIZEOF(s_win_tap_vendor));
     case OID_GEN_VENDOR_DRIVER_VERSION:
         answer.word = 0x00010000u;
-        return win_tap_answer(query, &answer.word, sizeof(answer.word));
+        return win_tap_answer(query, &answer.word, EMBED_SIZEOF(answer.word));
     case OID_GEN_DRIVER_VERSION:
         answer.half = (USHORT)((NDIS_MINIPORT_MAJOR_VERSION << 8) | NDIS_MINIPORT_MINOR_VERSION);
-        return win_tap_answer(query, &answer.half, sizeof(answer.half));
+        return win_tap_answer(query, &answer.half, EMBED_SIZEOF(answer.half));
     case OID_GEN_MAC_OPTIONS:
         answer.word =
             NDIS_MAC_OPTION_COPY_LOOKAHEAD_DATA | NDIS_MAC_OPTION_TRANSFERS_NOT_PEND | NDIS_MAC_OPTION_NO_LOOPBACK;
-        return win_tap_answer(query, &answer.word, sizeof(answer.word));
+        return win_tap_answer(query, &answer.word, EMBED_SIZEOF(answer.word));
     case OID_GEN_LINK_SPEED:
         // The unit of this OID is 100 bits per second.
         answer.word = (ULONG)(WIN_TAP_LINK_SPEED / 100u);
-        return win_tap_answer(query, &answer.word, sizeof(answer.word));
+        return win_tap_answer(query, &answer.word, EMBED_SIZEOF(answer.word));
     case OID_GEN_MEDIA_CONNECT_STATUS:
         answer.media =
             win_tap_word(&s_win_tap.hold) == WIN_TAP_HELD ? NdisMediaStateConnected : NdisMediaStateDisconnected;
-        return win_tap_answer(query, &answer.media, sizeof(answer.media));
+        return win_tap_answer(query, &answer.media, EMBED_SIZEOF(answer.media));
     case OID_GEN_CURRENT_PACKET_FILTER:
         answer.word = win_tap_filter_live()->packet_filter;
-        return win_tap_answer(query, &answer.word, sizeof(answer.word));
+        return win_tap_answer(query, &answer.word, EMBED_SIZEOF(answer.word));
     case OID_GEN_MAXIMUM_SEND_PACKETS:
         answer.word = WIN_TAP_QUEUE_FRAMES;
-        return win_tap_answer(query, &answer.word, sizeof(answer.word));
+        return win_tap_answer(query, &answer.word, EMBED_SIZEOF(answer.word));
     case OID_GEN_XMIT_OK:
         return win_tap_answer_counter(query, &answer, win_tap_frames_total(WIN_TAP_OUT_UCAST_PKTS));
     case OID_GEN_RCV_OK:
@@ -915,7 +916,7 @@ static NDIS_STATUS win_tap_query(struct _QUERY *query)
                               win_tap_filter_live()->multicast_count * PROTOCORE_WIN_TAP_MAC_LEN);
     case OID_802_3_MAXIMUM_LIST_SIZE:
         answer.word = WIN_TAP_MULTICAST_MAX;
-        return win_tap_answer(query, &answer.word, sizeof(answer.word));
+        return win_tap_answer(query, &answer.word, EMBED_SIZEOF(answer.word));
     case OID_PNP_QUERY_POWER:
         return win_tap_answer(query, EMBED_NULL, 0u);
     default:
@@ -931,7 +932,7 @@ static NDIS_STATUS win_tap_set_multicast(struct _SET *set)
     {
         return NDIS_STATUS_INVALID_LENGTH;
     }
-    if (len > sizeof(s_win_tap_filters[0].multicast))
+    if (len > EMBED_SIZEOF(s_win_tap_filters[0].multicast))
     {
         return NDIS_STATUS_MULTICAST_FULL;
     }
@@ -957,13 +958,13 @@ static NDIS_STATUS win_tap_set_multicast(struct _SET *set)
 // Takes one ULONG from a set request into value. A shorter buffer is a refusal.
 static NDIS_STATUS win_tap_set_word(struct _SET *set, ULONG *value)
 {
-    if (set->InformationBufferLength < sizeof(ULONG))
+    if (set->InformationBufferLength < EMBED_SIZEOF(ULONG))
     {
-        set->BytesNeeded = sizeof(ULONG);
+        set->BytesNeeded = EMBED_SIZEOF(ULONG);
         return NDIS_STATUS_INVALID_LENGTH;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = set->InformationBuffer, .bytes = sizeof(ULONG));
-    set->BytesRead = sizeof(ULONG);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = set->InformationBuffer, .bytes = EMBED_SIZEOF(ULONG));
+    set->BytesRead = EMBED_SIZEOF(ULONG);
     return NDIS_STATUS_SUCCESS;
 }
 
@@ -1175,8 +1176,8 @@ static void win_tap_lane_lay(WinTapLane *lane, NDIS_HANDLE adapter, const embed_
         mdl = &lane->frame_mdl.header;
         bytes = len;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lane->buffer, .bytes = sizeof(lane->buffer), .val = 0u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lane->list, .bytes = sizeof(lane->list), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lane->buffer, .bytes = EMBED_SIZEOF(lane->buffer), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &lane->list, .bytes = EMBED_SIZEOF(lane->list), .val = 0u);
     NET_BUFFER_FIRST_MDL(&lane->buffer) = mdl;
     NET_BUFFER_CURRENT_MDL(&lane->buffer) = mdl;
     NET_BUFFER_DATA_LENGTH(&lane->buffer) = bytes;
@@ -1227,7 +1228,7 @@ static void win_tap_lanes_lay(void)
     for (embed_word place = 0u; place < EMBED_TURNSTILE_LANES; place++)
     {
         WinTapLane *const lane = &s_win_tap_lanes[place];
-        MmInitializeMdl(&lane->pad_mdl.header, lane->pad, sizeof(lane->pad));
+        MmInitializeMdl(&lane->pad_mdl.header, lane->pad, EMBED_SIZEOF(lane->pad));
         MmBuildMdlForNonPagedPool(&lane->pad_mdl.header);
     }
 }
@@ -1318,7 +1319,7 @@ static NDIS_STATUS win_tap_attributes_set(NDIS_HANDLE adapter)
         .ContextBackFillSize = 0u,
         // Explicit cast drops the const of the table. NDIS copies the list and writes nothing to it.
         .SupportedOidList = (PNDIS_OID)s_win_tap_oids,
-        .SupportedOidListLength = sizeof(s_win_tap_oids),
+        .SupportedOidListLength = EMBED_SIZEOF(s_win_tap_oids),
         .AutoNegotiationFlags = 0u,
         .PowerManagementCapabilitiesEx = &power,
     };
@@ -1359,7 +1360,7 @@ static NDIS_STATUS win_tap_initialize(NDIS_HANDLE adapter, NDIS_HANDLE driver_co
     win_tap_lanes_lay();
     win_tap_queue_reset();
     win_tap_word_set(&s_win_tap.run, WIN_TAP_PAUSED);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_win_tap_filters, .bytes = sizeof(s_win_tap_filters), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_win_tap_filters, .bytes = EMBED_SIZEOF(s_win_tap_filters), .val = 0u);
     win_tap_word_set(&s_win_tap.filter_live, 0u);
     s_win_tap.lookahead = PROTOCORE_WIN_TAP_MTU;
     for (embed_word counter = 0u; counter < WIN_TAP_COUNTERS; counter++)

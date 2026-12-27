@@ -91,7 +91,7 @@ void dbench_run(void)
 
         // Serialize a plan to the {"cpu_mhz":...} JSON object (snprintf-backed. Thus a touch heavier).
         PowerPlan p = power_decide(&cfg, 90, 41, EMBED_FALSE, 60000, EMBED_FALSE);
-        DBENCH_OP("Power.json serialize", 20000, sink_len += power_json(&p, 41, json, sizeof(json)));
+        DBENCH_OP("Power.json serialize", 20000, sink_len += power_json(&p, 41, json, EMBED_SIZEOF(json)));
 
         (void)sink_mhz;
         (void)sink_flags;

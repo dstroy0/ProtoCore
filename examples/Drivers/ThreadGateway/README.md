@@ -21,7 +21,7 @@ HDLC-lite puts an **FCS** (CRC-16/X-25) on each spinel frame. It does the stuffi
 and ends with a Flag `0x7E`. `services/radio/thread` does the frame format:
 
 ```cpp
-int n = Thread.spinel_frame_decode(thread_work, g_buf, g_len, payload, sizeof(payload), &plen);
+int n = Thread.spinel_frame_decode(thread_work, g_buf, g_len, payload, EMBED_SIZEOF(payload), &plen);
 
 Gateway.uplink(protocore_gateway_span(), RADIO_PORT, tid, payload, plen, 0);
 ```

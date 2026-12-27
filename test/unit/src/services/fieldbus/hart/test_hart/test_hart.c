@@ -63,21 +63,21 @@ void test_command_zero_frame(void)
     embed_u8 out[16];
     HartV.build_args.delimiter = HART_DELIM_STX;
     HartV.build_args.addr = ADDR;
-    HartV.build_args.addr_len = sizeof(ADDR);
+    HartV.build_args.addr_len = EMBED_SIZEOF(ADDR);
     HartV.build_args.command = 0;
     HartV.build_args.data = EMBED_NULL;
     HartV.build_args.data_len = 0;
     HartV.build_args.out = out;
-    HartV.build_args.cap = sizeof(out);
+    HartV.build_args.cap = EMBED_SIZEOF(out);
     Hart.build(hart_work);
     embed_word n = HartV.n;
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
 
     HartFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f)));
     HartV.parse_args.frame = WANT;
-    HartV.parse_args.len = sizeof(WANT);
+    HartV.parse_args.len = EMBED_SIZEOF(WANT);
     HartV.parse_args.out = &f;
     Hart.parse(hart_work);
     TEST_ASSERT_TRUE(HartV.ok);
@@ -98,12 +98,12 @@ void test_checksum_folds_the_frame_to_zero(void)
     embed_u8 out[32];
     HartV.build_args.delimiter = HART_DELIM_ACK | HART_DELIM_LONG_ADDR;
     HartV.build_args.addr = ADDR;
-    HartV.build_args.addr_len = sizeof(ADDR);
+    HartV.build_args.addr_len = EMBED_SIZEOF(ADDR);
     HartV.build_args.command = 0;
     HartV.build_args.data = DATA;
-    HartV.build_args.data_len = sizeof(DATA);
+    HartV.build_args.data_len = EMBED_SIZEOF(DATA);
     HartV.build_args.out = out;
-    HartV.build_args.cap = sizeof(out);
+    HartV.build_args.cap = EMBED_SIZEOF(out);
     Hart.build(hart_work);
     embed_word n = HartV.n;
     // delimiter + 5 address + command + byte count + 6 data + check = 15.
@@ -129,12 +129,12 @@ void test_long_address_is_driven_by_the_delimiter(void)
     embed_u8 out[32];
     HartV.build_args.delimiter = (embed_u8)(HART_DELIM_STX | HART_DELIM_LONG_ADDR);
     HartV.build_args.addr = ADDR5;
-    HartV.build_args.addr_len = sizeof(ADDR5);
+    HartV.build_args.addr_len = EMBED_SIZEOF(ADDR5);
     HartV.build_args.command = 3;
     HartV.build_args.data = DATA;
-    HartV.build_args.data_len = sizeof(DATA);
+    HartV.build_args.data_len = EMBED_SIZEOF(DATA);
     HartV.build_args.out = out;
-    HartV.build_args.cap = sizeof(out);
+    HartV.build_args.cap = EMBED_SIZEOF(out);
     Hart.build(hart_work);
     embed_word n = HartV.n;
     TEST_ASSERT_EQUAL_size_t(11u, n); // 1 + 5 + 1 + 1 + 2 + 1
@@ -160,7 +160,7 @@ void test_long_address_is_driven_by_the_delimiter(void)
     HartV.build_args.data = EMBED_NULL;
     HartV.build_args.data_len = 0;
     HartV.build_args.out = out;
-    HartV.build_args.cap = sizeof(out);
+    HartV.build_args.cap = EMBED_SIZEOF(out);
     Hart.build(hart_work);
     TEST_ASSERT_EQUAL_size_t(0u, HartV.n);
     HartV.build_args.delimiter = HART_DELIM_STX;
@@ -170,7 +170,7 @@ void test_long_address_is_driven_by_the_delimiter(void)
     HartV.build_args.data = EMBED_NULL;
     HartV.build_args.data_len = 0;
     HartV.build_args.out = out;
-    HartV.build_args.cap = sizeof(out);
+    HartV.build_args.cap = EMBED_SIZEOF(out);
     Hart.build(hart_work);
     TEST_ASSERT_EQUAL_size_t(0u, HartV.n);
     HartV.build_args.delimiter = HART_DELIM_STX;
@@ -180,7 +180,7 @@ void test_long_address_is_driven_by_the_delimiter(void)
     HartV.build_args.data = EMBED_NULL;
     HartV.build_args.data_len = 0;
     HartV.build_args.out = out;
-    HartV.build_args.cap = sizeof(out);
+    HartV.build_args.cap = EMBED_SIZEOF(out);
     Hart.build(hart_work);
     TEST_ASSERT_EQUAL_size_t(0u, HartV.n);
 }
@@ -195,19 +195,19 @@ void test_build_refuses_data_it_cannot_frame(void)
 
     HartV.build_args.delimiter = HART_DELIM_STX;
     HartV.build_args.addr = ADDR;
-    HartV.build_args.addr_len = sizeof(ADDR);
+    HartV.build_args.addr_len = EMBED_SIZEOF(ADDR);
     HartV.build_args.command = 0;
     HartV.build_args.data = EMBED_NULL;
     HartV.build_args.data_len = 2;
     HartV.build_args.out = out;
-    HartV.build_args.cap = sizeof(out);
+    HartV.build_args.cap = EMBED_SIZEOF(out);
     Hart.build(hart_work);
     TEST_ASSERT_EQUAL_size_t(0u, HartV.n);
 
     // The frame of command 0 is five octets.
     HartV.build_args.delimiter = HART_DELIM_STX;
     HartV.build_args.addr = ADDR;
-    HartV.build_args.addr_len = sizeof(ADDR);
+    HartV.build_args.addr_len = EMBED_SIZEOF(ADDR);
     HartV.build_args.command = 0;
     HartV.build_args.data = EMBED_NULL;
     HartV.build_args.data_len = 0;
@@ -218,12 +218,12 @@ void test_build_refuses_data_it_cannot_frame(void)
 
     HartV.build_args.delimiter = HART_DELIM_STX;
     HartV.build_args.addr = ADDR;
-    HartV.build_args.addr_len = sizeof(ADDR);
+    HartV.build_args.addr_len = EMBED_SIZEOF(ADDR);
     HartV.build_args.command = 0;
     HartV.build_args.data = data;
-    HartV.build_args.data_len = sizeof(data);
+    HartV.build_args.data_len = EMBED_SIZEOF(data);
     HartV.build_args.out = out;
-    HartV.build_args.cap = sizeof(out);
+    HartV.build_args.cap = EMBED_SIZEOF(out);
     Hart.build(hart_work);
     TEST_ASSERT_EQUAL_size_t(0u, HartV.n);
 }
@@ -233,23 +233,23 @@ void test_frame_round_trip(void)
 {
     static const embed_u8 DATA[8] = {0x00, 0x01, 0x7F, 0x80, 0xFE, 0xFF, 0x55, 0xAA};
     static const embed_u8 ADDR[1] = {0x81};
-    for (embed_word n = 0; n <= sizeof(DATA); n++)
+    for (embed_word n = 0; n <= EMBED_SIZEOF(DATA); n++)
     {
         embed_u8 out[32];
         HartV.build_args.delimiter = HART_DELIM_ACK;
         HartV.build_args.addr = ADDR;
-        HartV.build_args.addr_len = sizeof(ADDR);
+        HartV.build_args.addr_len = EMBED_SIZEOF(ADDR);
         HartV.build_args.command = 1;
         HartV.build_args.data = n ? DATA : EMBED_NULL;
         HartV.build_args.data_len = n;
         HartV.build_args.out = out;
-        HartV.build_args.cap = sizeof(out);
+        HartV.build_args.cap = EMBED_SIZEOF(out);
         Hart.build(hart_work);
         embed_word len = HartV.n;
         TEST_ASSERT_EQUAL_size_t(n + 5u, len);
 
         HartFrame f;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f)));
         HartV.parse_args.frame = out;
         HartV.parse_args.len = len;
         HartV.parse_args.out = &f;
@@ -276,12 +276,12 @@ void test_single_bit_corruption_is_refused(void)
     embed_u8 frame[16];
     HartV.build_args.delimiter = HART_DELIM_STX;
     HartV.build_args.addr = ADDR;
-    HartV.build_args.addr_len = sizeof(ADDR);
+    HartV.build_args.addr_len = EMBED_SIZEOF(ADDR);
     HartV.build_args.command = 6;
     HartV.build_args.data = DATA;
-    HartV.build_args.data_len = sizeof(DATA);
+    HartV.build_args.data_len = EMBED_SIZEOF(DATA);
     HartV.build_args.out = frame;
-    HartV.build_args.cap = sizeof(frame);
+    HartV.build_args.cap = EMBED_SIZEOF(frame);
     Hart.build(hart_work);
     embed_word len = HartV.n;
 
@@ -313,12 +313,12 @@ void test_parse_refuses_a_truncated_frame(void)
     embed_u8 frame[16];
     HartV.build_args.delimiter = HART_DELIM_STX;
     HartV.build_args.addr = ADDR;
-    HartV.build_args.addr_len = sizeof(ADDR);
+    HartV.build_args.addr_len = EMBED_SIZEOF(ADDR);
     HartV.build_args.command = 3;
     HartV.build_args.data = DATA;
-    HartV.build_args.data_len = sizeof(DATA);
+    HartV.build_args.data_len = EMBED_SIZEOF(DATA);
     HartV.build_args.out = frame;
-    HartV.build_args.cap = sizeof(frame);
+    HartV.build_args.cap = EMBED_SIZEOF(frame);
     Hart.build(hart_work);
     embed_word len = HartV.n;
     TEST_ASSERT_EQUAL_size_t(9u, len);
@@ -370,10 +370,10 @@ void test_hartip_header_octets(void)
     HartV.ip_build_header_args.seq = 0x1234;
     HartV.ip_build_header_args.total_len = 13;
     HartV.ip_build_header_args.out = out;
-    HartV.ip_build_header_args.cap = sizeof(out);
+    HartV.ip_build_header_args.cap = EMBED_SIZEOF(out);
     Hart.ip_build_header(hart_work);
     TEST_ASSERT_EQUAL_size_t(8u, HartV.n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
     HartV.ip_build_header_args.msg_type = 0;
     HartV.ip_build_header_args.msg_id = 0;
     HartV.ip_build_header_args.status = 0;
@@ -389,7 +389,7 @@ void test_hartip_header_octets(void)
     HartV.ip_build_header_args.seq = 0;
     HartV.ip_build_header_args.total_len = 8;
     HartV.ip_build_header_args.out = EMBED_NULL;
-    HartV.ip_build_header_args.cap = sizeof(out);
+    HartV.ip_build_header_args.cap = EMBED_SIZEOF(out);
     Hart.ip_build_header(hart_work);
     TEST_ASSERT_EQUAL_size_t(0u, HartV.n);
 }
@@ -403,15 +403,15 @@ void test_hartip_payload_slice(void)
     HartV.ip_build_header_args.msg_id = HARTIP_ID_TOKEN_PDU;
     HartV.ip_build_header_args.status = 0;
     HartV.ip_build_header_args.seq = 1;
-    HartV.ip_build_header_args.total_len = (embed_u16)(8 + sizeof(PDU));
+    HartV.ip_build_header_args.total_len = (embed_u16)(8 + EMBED_SIZEOF(PDU));
     HartV.ip_build_header_args.out = msg;
-    HartV.ip_build_header_args.cap = sizeof(msg);
+    HartV.ip_build_header_args.cap = EMBED_SIZEOF(msg);
     Hart.ip_build_header(hart_work);
     TEST_ASSERT_EQUAL_size_t(8u, HartV.n);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg + 8), .src = (PDU), .bytes = (sizeof(PDU)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg + 8), .src = (PDU), .bytes = (EMBED_SIZEOF(PDU)));
 
     HartIpHeader h;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (sizeof(h)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(h)));
     HartV.ip_parse_header_args.buf = msg;
     HartV.ip_parse_header_args.len = 13;
     HartV.ip_parse_header_args.out = &h;
@@ -423,8 +423,8 @@ void test_hartip_payload_slice(void)
     TEST_ASSERT_EQUAL_UINT8(0u, h.status);
     TEST_ASSERT_EQUAL_HEX16(1u, h.seq);
     TEST_ASSERT_EQUAL_UINT16(13u, h.total_len);
-    TEST_ASSERT_EQUAL_size_t(sizeof(PDU), h.payload_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(PDU, h.payload, sizeof(PDU));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(PDU), h.payload_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PDU, h.payload, EMBED_SIZEOF(PDU));
 
     // The sliced payload is itself a valid HART frame.
     HartFrame f;
@@ -441,7 +441,7 @@ void test_hartip_payload_slice(void)
 void test_hartip_refuses_impossible_byte_counts(void)
 {
     embed_u8 msg[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (sizeof(msg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(msg)));
     HartIpHeader h;
 
     msg[6] = 0x00;

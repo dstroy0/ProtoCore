@@ -149,7 +149,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SHT3X_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SHT3X_OFF_CTX + sizeof(Sht3xCtx) <= PROTOCORE_I2C_DEVICE_BORROW,
+EMBED_STATIC_ASSERT(SHT3X_OFF_CTX + EMBED_SIZEOF(Sht3xCtx) <= PROTOCORE_I2C_DEVICE_BORROW,
                     "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -157,7 +157,7 @@ EMBED_STATIC_ASSERT(SHT3X_OFF_CTX + sizeof(Sht3xCtx) <= PROTOCORE_I2C_DEVICE_BOR
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(SHT3X_OFF_CTX % _Alignof(Sht3xCtx) == 0,
+EMBED_STATIC_ASSERT(SHT3X_OFF_CTX % EMBED_ALIGNOF(Sht3xCtx) == 0,
                     "SHT3X_OFF_CTX is not a multiple of alignof(Sht3xCtx) - SHT3X_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -205,7 +205,7 @@ void protocore_sht3x_read(embed_u8 *work)
         return;
     }
     pcdelay(20); // a high-repeatability measurement completes in < 15 ms
-    if (!protocore_i2c_read(dev_addr(work), SHT3X_CTX(work)->frame, sizeof(SHT3X_CTX(work)->frame)))
+    if (!protocore_i2c_read(dev_addr(work), SHT3X_CTX(work)->frame, EMBED_SIZEOF(SHT3X_CTX(work)->frame)))
     {
         Sht3xV.ok = EMBED_FALSE;
         return;

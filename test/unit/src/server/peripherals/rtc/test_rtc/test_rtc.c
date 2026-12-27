@@ -187,7 +187,7 @@ void test_out_of_range_fields_are_refused(void)
     TEST_ASSERT_FALSE(rtc_ok);
 
     // an all-zero read, as an absent or never-set part gives
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (r), .val = (embed_u8)(0), .bytes = (sizeof(r)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (r), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(r)));
     rtc_ok = Rtc.regs_to_epoch(protocore_rtc_span(), r, &e);
     TEST_ASSERT_FALSE(rtc_ok);
 

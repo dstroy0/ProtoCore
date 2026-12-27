@@ -26,8 +26,8 @@ The codec builds the queries and reads each reply. It finds the STX/ETB marks, a
 positions. Thus `read_frame` only collects bytes up to the ETB:
 
 ```cpp
-protocore_haas_mdc_build_q(cmd, sizeof(cmd), HAAS_Q_SERIAL);   // "?Q100\r"
-protocore_haas_mdc_build_var(cmd, sizeof(cmd), 100);           // "?Q600 100\r"
+protocore_haas_mdc_build_q(cmd, EMBED_SIZEOF(cmd), HAAS_Q_SERIAL);   // "?Q100\r"
+protocore_haas_mdc_build_var(cmd, EMBED_SIZEOF(cmd), 100);           // "?Q600 100\r"
 HaasMdcResp r;  protocore_haas_mdc_parse(frame, len, &r);      // payload -> trimmed CSV fields
 protocore_haas_mdc_value(&r, &v, &vl);                         // simple "LABEL, value" reply
 protocore_haas_mdc_parse_status(&r, &s);                       // Q500: PROGRAM,... vs STATUS, BUSY

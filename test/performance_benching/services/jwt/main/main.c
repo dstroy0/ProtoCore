@@ -42,11 +42,12 @@ void dbench_run(void)
 
     // Full Authorization header value for the bearer-path bench.
     static char auth_hdr[PROTOCORE_AUTH_HDR_CAP_JWT];
-    ((void)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(auth_hdr), .cap = (embed_word)(sizeof(auth_hdr)),
-        .spec =
-            (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("Bearer ") - 1u), "Bearer "}, MMGR_STR, MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(TOKEN))}, .nvals = 1u));
+    ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(auth_hdr), .cap = (embed_word)(EMBED_SIZEOF(auth_hdr)),
+                      .spec =
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("Bearer ") - 1u), "Bearer "},
+                                               MMGR_STR,
+                                               MMGR_END},
+                      .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(TOKEN))}, .nvals = 1u));
 
     // A representative space-separated OAuth2 scope claim for the pure-string allow check.
     static const char *scope_claim = "read write admin";
@@ -74,7 +75,7 @@ void dbench_run(void)
 
         JwtV.claim.name = "sub";
         JwtV.claim.out = strbuf;
-        JwtV.claim.out_cap = sizeof(strbuf);
+        JwtV.claim.out_cap = EMBED_SIZEOF(strbuf);
         DBENCH_OP("Jwt.claim_str", 10000, Jwt.claim_str(jwt_work); sink += JwtV.ok ? 1 : 0);
 
         // --- Pure string path: whole-token scope match, no decode (large N). ---

@@ -63,7 +63,7 @@ EMBED_ENUM_BYTE(FtpStep,
 // covers them before anything runs.
 #define FTP_SESSION_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    FTP_SESSION_OFF_CTX + sizeof(FtpSessionCtx) <= PROTOCORE_FTP_SESSION_BORROW,
+    FTP_SESSION_OFF_CTX + EMBED_SIZEOF(FtpSessionCtx) <= PROTOCORE_FTP_SESSION_BORROW,
     "PROTOCORE_FTP_SESSION_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -72,7 +72,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    FTP_SESSION_OFF_CTX % _Alignof(FtpSessionCtx) == 0,
+    FTP_SESSION_OFF_CTX % EMBED_ALIGNOF(FtpSessionCtx) == 0,
     "FTP_SESSION_OFF_CTX is not a multiple of alignof(FtpSessionCtx) - FTP_SESSION_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -116,7 +116,7 @@ static const mmgr_field LOG_CTRL_CONNECT_FAILED[] = {{MMGR_FK_LIT, 0, 24, "ftp: 
 static embed_bool ftp_send(embed_u8 *work, const char *verb, const char *arg)
 {
     FtpV.build_command_args.buf = FTP_SESSION_CTX(work)->cmd;
-    FtpV.build_command_args.cap = sizeof(FTP_SESSION_CTX(work)->cmd);
+    FtpV.build_command_args.cap = EMBED_SIZEOF(FTP_SESSION_CTX(work)->cmd);
     FtpV.build_command_args.verb = verb;
     FtpV.build_command_args.arg = arg;
     Ftp.build_command(work);
@@ -156,7 +156,7 @@ static protocore_ftp_state ftp_await(embed_u8 *work, int *code, embed_word *rlen
     // Take every byte the control socket holds now; a zero read is what says it has no more.
     for (;;)
     {
-        const embed_word room = sizeof(FTP_SESSION_CTX(work)->rx) - FTP_SESSION_CTX(work)->rx_len;
+        const embed_word room = EMBED_SIZEOF(FTP_SESSION_CTX(work)->rx) - FTP_SESSION_CTX(work)->rx_len;
         if (room == 0)
         {
             break;
@@ -188,10 +188,10 @@ static protocore_ftp_state ftp_await(embed_u8 *work, int *code, embed_word *rlen
         PROTOCORE_LOGD(LOG_REPLY, ((const mmgr_fval[]){MMGR_VU32((embed_u32)*code)}), 1);
         return PROTOCORE_FTP_READY;
     }
-    if (FTP_SESSION_CTX(work)->rx_len == sizeof(FTP_SESSION_CTX(work)->rx))
+    if (FTP_SESSION_CTX(work)->rx_len == EMBED_SIZEOF(FTP_SESSION_CTX(work)->rx))
     {
         PROTOCORE_LOGW(LOG_REPLY_TOO_BIG,
-                       ((const mmgr_fval[]){MMGR_VU32((embed_u32)sizeof(FTP_SESSION_CTX(work)->rx))}), 1);
+                       ((const mmgr_fval[]){MMGR_VU32((embed_u32)EMBED_SIZEOF(FTP_SESSION_CTX(work)->rx))}), 1);
         return PROTOCORE_FTP_FAILED; // a reply that cannot fit is malformed, not incomplete
     }
     TcpClientV.cid = FTP_SESSION_CTX(work)->ctrl;
@@ -501,7 +501,7 @@ void protocore_ftp_session_store(embed_u8 *work)
             {
                 // Extended passive mode reuses the network address of the control connection (RFC 2428 sec 3).
                 EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = host, .src = target->host,
-                           .cap = sizeof(FTP_SESSION_CTX(work)->data_host));
+                           .cap = EMBED_SIZEOF(FTP_SESSION_CTX(work)->data_host));
             }
             if (FtpV.ok && (!ftp_data_connect(work, host, FTP_SESSION_CTX(work)->ctrl_ipv4, port) ||
                             !ftp_send(work, "STOR", remote_path)))
@@ -523,7 +523,8 @@ void protocore_ftp_session_store(embed_u8 *work)
 
         case FTP_STEP_PASV: {
             embed_u8 *const ip = FTP_SESSION_CTX(work)->pasv_ip;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = ip, .val = 0u, .bytes = sizeof(FTP_SESSION_CTX(work)->pasv_ip));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = ip, .val = 0u,
+                       .bytes = EMBED_SIZEOF(FTP_SESSION_CTX(work)->pasv_ip));
             st = ftp_await(work, &code, &rlen);
             if (st == PROTOCORE_FTP_BUSY)
             {
@@ -543,7 +544,7 @@ void protocore_ftp_session_store(embed_u8 *work)
             {
                 break;
             }
-            ftp_pasv_host(ip, host, sizeof(FTP_SESSION_CTX(work)->data_host));
+            ftp_pasv_host(ip, host, EMBED_SIZEOF(FTP_SESSION_CTX(work)->data_host));
             const embed_u32 pasv_ipv4 =
                 ((embed_u32)ip[0] << 24) | ((embed_u32)ip[1] << 16) | ((embed_u32)ip[2] << 8) | (embed_u32)ip[3];
             if (!ftp_data_connect(work, host, pasv_ipv4, port) || !ftp_send(work, "STOR", remote_path))
@@ -573,7 +574,7 @@ void protocore_ftp_session_store(embed_u8 *work)
             embed_bool sent = EMBED_TRUE;
             while (sent && FTP_SESSION_CTX(work)->off < total)
             {
-                embed_word want = sizeof(FTP_SESSION_CTX(work)->chunk);
+                embed_word want = EMBED_SIZEOF(FTP_SESSION_CTX(work)->chunk);
                 if (total - FTP_SESSION_CTX(work)->off < want)
                 {
                     want = total - FTP_SESSION_CTX(work)->off; // the last chunk of the payload

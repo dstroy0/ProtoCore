@@ -56,7 +56,7 @@ static void build_map(void)
 void test_snapshot_partitions_the_map(void)
 {
     build_map();
-    const embed_word n = protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
+    const embed_word n = protocore_atc_snapshot_json(&g_io, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"inputs\":["
                              "{\"name\":\"det.1\",\"value\":1},"
                              "{\"name\":\"det.2\",\"value\":0}"
@@ -72,7 +72,7 @@ void test_snapshot_partitions_the_map(void)
 void test_snapshot_of_an_empty_map(void)
 {
     AtcFieldIo empty = {EMBED_NULL, 0};
-    const embed_word n = protocore_atc_snapshot_json(&empty, g_out, sizeof(g_out));
+    const embed_word n = protocore_atc_snapshot_json(&empty, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"inputs\":[],\"outputs\":[]}", g_out);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 }
@@ -85,7 +85,7 @@ void test_snapshot_of_one_direction(void)
     only[0].is_output = EMBED_FALSE;
     only[0].value = 7;
     AtcFieldIo io = {only, 1};
-    (void)protocore_atc_snapshot_json(&io, g_out, sizeof(g_out));
+    (void)protocore_atc_snapshot_json(&io, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"inputs\":[{\"name\":\"det.1\",\"value\":7}],\"outputs\":[]}", g_out);
 }
 
@@ -99,7 +99,7 @@ void test_point_names_are_json_escaped(void)
     p[0].is_output = EMBED_FALSE;
     p[0].value = 0;
     AtcFieldIo io = {p, 1};
-    (void)protocore_atc_snapshot_json(&io, g_out, sizeof(g_out));
+    (void)protocore_atc_snapshot_json(&io, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"inputs\":[{\"name\":\"a\\\"b\\\\c\",\"value\":0}],\"outputs\":[]}", g_out);
 }
 
@@ -108,14 +108,14 @@ void test_point_names_are_json_escaped(void)
 void test_value_range(void)
 {
     static const embed_u8 V[] = {0, 1, 9, 10, 99, 100, 254, 255};
-    for (embed_word i = 0; i < sizeof(V) / sizeof(V[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(V) / EMBED_SIZEOF(V[0]); i++)
     {
         AtcPoint p[1];
         p[0].name = "v";
         p[0].is_output = EMBED_FALSE;
         p[0].value = V[i];
         AtcFieldIo io = {p, 1};
-        (void)protocore_atc_snapshot_json(&io, g_out, sizeof(g_out));
+        (void)protocore_atc_snapshot_json(&io, g_out, EMBED_SIZEOF(g_out));
 
         char want[64];
         char digits[4];
@@ -147,24 +147,24 @@ void test_value_range(void)
 void test_snapshot_refuses_a_short_buffer(void)
 {
     build_map();
-    const embed_word full = protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
+    const embed_word full = protocore_atc_snapshot_json(&g_io, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(full > 0);
 
     char small[16];
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&g_io, small, sizeof(small)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&g_io, small, EMBED_SIZEOF(small)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&g_io, g_out, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&g_io, EMBED_NULL, sizeof(g_out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(EMBED_NULL, g_out, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&g_io, EMBED_NULL, EMBED_SIZEOF(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(EMBED_NULL, g_out, EMBED_SIZEOF(g_out)));
 }
 
 // A buffer of exactly the document's length plus its NUL succeeds, and one octet less does not.
 void test_snapshot_buffer_boundary(void)
 {
     build_map();
-    const embed_word full = protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
+    const embed_word full = protocore_atc_snapshot_json(&g_io, g_out, EMBED_SIZEOF(g_out));
 
     char exact[256];
-    TEST_ASSERT_TRUE(full + 1 <= sizeof(exact));
+    TEST_ASSERT_TRUE(full + 1 <= EMBED_SIZEOF(exact));
     TEST_ASSERT_EQUAL_UINT(full, protocore_atc_snapshot_json(&g_io, exact, full + 1));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&g_io, exact, full));
 }
@@ -186,7 +186,7 @@ void test_set_output_then_get(void)
     TEST_ASSERT_EQUAL_UINT8(200u, protocore_atc_get(&g_io, "phase.2.green", &found));
 
     // The set is visible in the snapshot the engine reads back.
-    (void)protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
+    (void)protocore_atc_snapshot_json(&g_io, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
         .other = ("{\"name\":\"phase.2.green\",\"value\":200}"), .other_cap = MMGR_CARCER_MAX)));
@@ -266,7 +266,7 @@ void test_a_map_without_points_is_refused(void)
 {
     AtcFieldIo io = {EMBED_NULL, 2};
     embed_bool found = EMBED_TRUE;
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&io, g_out, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_atc_snapshot_json(&io, g_out, EMBED_SIZEOF(g_out)));
     TEST_ASSERT_EQUAL_UINT8(0u, protocore_atc_get(&io, "det.1", &found));
     TEST_ASSERT_FALSE(found);
     TEST_ASSERT_FALSE(protocore_atc_set_output(&io, "phase.2.green", 1));
@@ -285,7 +285,7 @@ void test_a_point_without_a_name(void)
     AtcFieldIo io = {p, 2};
     embed_bool found = EMBED_FALSE;
 
-    TEST_ASSERT_TRUE(protocore_atc_snapshot_json(&io, g_out, sizeof(g_out)) > 0u);
+    TEST_ASSERT_TRUE(protocore_atc_snapshot_json(&io, g_out, EMBED_SIZEOF(g_out)) > 0u);
     TEST_ASSERT_EQUAL_STRING(
         "{\"inputs\":[],\"outputs\":[{\"name\":\"\",\"value\":7},{\"name\":\"out.1\",\"value\":0}]}", g_out);
     TEST_ASSERT_TRUE(protocore_atc_set_output(&io, "out.1", 1));

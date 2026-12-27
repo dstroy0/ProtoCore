@@ -37,7 +37,7 @@ static char g_out[1024];
 // list the device offers.
 void test_device_capability_document(void)
 {
-    embed_word n = protocore_sep2_device_capability(900u, "/edev", "/derp", g_out, sizeof(g_out));
+    embed_word n = protocore_sep2_device_capability(900u, "/edev", "/derp", g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING(DECL "<DeviceCapability" NS " pollRate=\"900\">"
                                   "<EndDeviceListLink href=\"/edev\"/>"
                                   "<DERProgramListLink href=\"/derp\"/>"
@@ -53,7 +53,7 @@ void test_device_capability_document(void)
 // is decimal and wider than 32 bits. Thus the codec writes it through the 64-bit path.
 void test_end_device_document(void)
 {
-    embed_word n = protocore_sep2_end_device(68719476735u, "3E4F5A6B7C8D9E0F", "/edev/1", g_out, sizeof(g_out));
+    embed_word n = protocore_sep2_end_device(68719476735u, "3E4F5A6B7C8D9E0F", "/edev/1", g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING(DECL "<EndDevice" NS " href=\"/edev/1\">"
                                   "<sFDI>68719476735</sFDI>"
                                   "<lFDI>3E4F5A6B7C8D9E0F</lFDI>"
@@ -62,7 +62,7 @@ void test_end_device_document(void)
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 
     // 2^36 - 1 above and 0 here are the two ends of the range of the identifier.
-    TEST_ASSERT_TRUE(protocore_sep2_end_device(0u, "00", "/edev/0", g_out, sizeof(g_out)) > 0u);
+    TEST_ASSERT_TRUE(protocore_sep2_end_device(0u, "00", "/edev/0", g_out, EMBED_SIZEOF(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
                                            .other = ("<sFDI>0</sFDI>"), .other_cap = MMGR_CARCER_MAX)));
@@ -72,7 +72,7 @@ void test_end_device_document(void)
 // negative setpoint tells the DER to absorb and not export. Thus its sign must survive.
 void test_der_control_document(void)
 {
-    embed_word n = protocore_sep2_der_control("ABC123", 1700000000u, 3600u, -1500, g_out, sizeof(g_out));
+    embed_word n = protocore_sep2_der_control("ABC123", 1700000000u, 3600u, -1500, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING(DECL "<DERControl" NS ">"
                                   "<mRID>ABC123</mRID>"
                                   "<interval><start>1700000000</start><duration>3600</duration></interval>"
@@ -81,20 +81,20 @@ void test_der_control_document(void)
                              g_out);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 
-    TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 0u, 0u, 0, g_out, sizeof(g_out)) > 0u);
+    TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 0u, 0u, 0, g_out, EMBED_SIZEOF(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
                                            .other = ("<opModFixedW>0</opModFixedW>"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 0u, 0u, 2147483647, g_out, sizeof(g_out)) > 0u);
+    TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 0u, 0u, 2147483647, g_out, EMBED_SIZEOF(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
         .other = ("<opModFixedW>2147483647</opModFixedW>"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 0u, 0u, -2147483647 - 1, g_out, sizeof(g_out)) > 0u);
+    TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 0u, 0u, -2147483647 - 1, g_out, EMBED_SIZEOF(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
         .other = ("<opModFixedW>-2147483648</opModFixedW>"), .other_cap = MMGR_CARCER_MAX)));
     // The interval spans the full 32-bit epoch range of the fields.
-    TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 4294967295u, 4294967295u, 0, g_out, sizeof(g_out)) > 0u);
+    TEST_ASSERT_TRUE(protocore_sep2_der_control("M", 4294967295u, 4294967295u, 0, g_out, EMBED_SIZEOF(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
         .other = ("<start>4294967295</start><duration>4294967295</duration>"), .other_cap = MMGR_CARCER_MAX)));
@@ -105,7 +105,7 @@ void test_der_control_document(void)
 // string from the caller goes through that escape, in element content and in attribute values.
 void test_xml_special_characters_are_escaped(void)
 {
-    embed_word n = protocore_sep2_device_capability(1u, "/a&b", "/c<d>e\"f", g_out, sizeof(g_out));
+    embed_word n = protocore_sep2_device_capability(1u, "/a&b", "/c<d>e\"f", g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(n > 0u);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
@@ -114,13 +114,13 @@ void test_xml_special_characters_are_escaped(void)
         cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
         .other = ("<DERProgramListLink href=\"/c&lt;d&gt;e&quot;f\"/>"), .other_cap = MMGR_CARCER_MAX)));
 
-    n = protocore_sep2_der_control("A&B<C>", 0u, 0u, 0, g_out, sizeof(g_out));
+    n = protocore_sep2_der_control("A&B<C>", 0u, 0u, 0, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(n > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
                                            .other = ("<mRID>A&amp;B&lt;C&gt;</mRID>"), .other_cap = MMGR_CARCER_MAX)));
 
-    n = protocore_sep2_end_device(1u, "x&y", "/edev/\"1\"", g_out, sizeof(g_out));
+    n = protocore_sep2_end_device(1u, "x&y", "/edev/\"1\"", g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(n > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
@@ -152,7 +152,7 @@ void test_xml_special_characters_are_escaped(void)
 // correct XML, with an empty attribute or element.
 void test_null_strings_render_as_empty(void)
 {
-    TEST_ASSERT_TRUE(protocore_sep2_device_capability(60u, EMBED_NULL, EMBED_NULL, g_out, sizeof(g_out)) > 0u);
+    TEST_ASSERT_TRUE(protocore_sep2_device_capability(60u, EMBED_NULL, EMBED_NULL, g_out, EMBED_SIZEOF(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
                                            .other = ("<EndDeviceListLink href=\"\"/>"), .other_cap = MMGR_CARCER_MAX)));
@@ -160,7 +160,7 @@ void test_null_strings_render_as_empty(void)
         (char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
                                           .other = ("<DERProgramListLink href=\"\"/>"), .other_cap = MMGR_CARCER_MAX)));
 
-    TEST_ASSERT_TRUE(protocore_sep2_end_device(1u, EMBED_NULL, EMBED_NULL, g_out, sizeof(g_out)) > 0u);
+    TEST_ASSERT_TRUE(protocore_sep2_end_device(1u, EMBED_NULL, EMBED_NULL, g_out, EMBED_SIZEOF(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
                                            .other = ("href=\"\""), .other_cap = MMGR_CARCER_MAX)));
@@ -168,7 +168,7 @@ void test_null_strings_render_as_empty(void)
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
                                            .other = ("<lFDI></lFDI>"), .other_cap = MMGR_CARCER_MAX)));
 
-    TEST_ASSERT_TRUE(protocore_sep2_der_control(EMBED_NULL, 0u, 0u, 0, g_out, sizeof(g_out)) > 0u);
+    TEST_ASSERT_TRUE(protocore_sep2_der_control(EMBED_NULL, 0u, 0u, 0, g_out, EMBED_SIZEOF(g_out)) > 0u);
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
                                            .other = ("<mRID></mRID>"), .other_cap = MMGR_CARCER_MAX)));
@@ -178,22 +178,23 @@ void test_null_strings_render_as_empty(void)
 // an XML document does not parse, and its length would be false.
 void test_overflow_reports_zero(void)
 {
-    embed_word full = protocore_sep2_device_capability(900u, "/edev", "/derp", g_out, sizeof(g_out));
+    embed_word full = protocore_sep2_device_capability(900u, "/edev", "/derp", g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(full > 0u);
     TEST_ASSERT_EQUAL_UINT(full, protocore_sep2_device_capability(900u, "/edev", "/derp", g_out, full + 1u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_device_capability(900u, "/edev", "/derp", g_out, full));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_device_capability(900u, "/edev", "/derp", g_out, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_device_capability(900u, "/edev", "/derp", EMBED_NULL, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u,
+                           protocore_sep2_device_capability(900u, "/edev", "/derp", EMBED_NULL, EMBED_SIZEOF(g_out)));
 
-    embed_word ed = protocore_sep2_end_device(1u, "AB", "/edev/1", g_out, sizeof(g_out));
+    embed_word ed = protocore_sep2_end_device(1u, "AB", "/edev/1", g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(ed > 0u);
     TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_end_device(1u, "AB", "/edev/1", g_out, ed));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_end_device(1u, "AB", "/edev/1", EMBED_NULL, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_end_device(1u, "AB", "/edev/1", EMBED_NULL, EMBED_SIZEOF(g_out)));
 
-    embed_word dc = protocore_sep2_der_control("M", 1u, 2u, 3, g_out, sizeof(g_out));
+    embed_word dc = protocore_sep2_der_control("M", 1u, 2u, 3, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(dc > 0u);
     TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_der_control("M", 1u, 2u, 3, g_out, dc));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_der_control("M", 1u, 2u, 3, EMBED_NULL, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_der_control("M", 1u, 2u, 3, EMBED_NULL, EMBED_SIZEOF(g_out)));
 
     // A zero capacity is a refusal. A capacity that the XML declaration fills stops each number before it starts.
     TEST_ASSERT_EQUAL_UINT(0u, protocore_sep2_end_device(1u, "AB", "/edev/1", g_out, 0u));

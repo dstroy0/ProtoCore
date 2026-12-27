@@ -151,7 +151,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define PCA9685_OFF_CTX 0u
-EMBED_STATIC_ASSERT(PCA9685_OFF_CTX + sizeof(Pca9685Ctx) <= PROTOCORE_I2C_DEVICE_BORROW,
+EMBED_STATIC_ASSERT(PCA9685_OFF_CTX + EMBED_SIZEOF(Pca9685Ctx) <= PROTOCORE_I2C_DEVICE_BORROW,
                     "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -160,7 +160,7 @@ EMBED_STATIC_ASSERT(PCA9685_OFF_CTX + sizeof(Pca9685Ctx) <= PROTOCORE_I2C_DEVICE
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    PCA9685_OFF_CTX % _Alignof(Pca9685Ctx) == 0,
+    PCA9685_OFF_CTX % EMBED_ALIGNOF(Pca9685Ctx) == 0,
     "PCA9685_OFF_CTX is not a multiple of alignof(Pca9685Ctx) - PCA9685_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -219,7 +219,7 @@ void protocore_pca9685_set_pwm(embed_u8 *work)
     embed_u16 off = Pca9685V.set_pwm_args.off;
 
     Pca9685V.set_pwm_bytes_args.buf = PCA9685_CTX(work)->frame;
-    Pca9685V.set_pwm_bytes_args.cap = sizeof(PCA9685_CTX(work)->frame);
+    Pca9685V.set_pwm_bytes_args.cap = EMBED_SIZEOF(PCA9685_CTX(work)->frame);
     Pca9685V.set_pwm_bytes_args.channel = channel;
     Pca9685V.set_pwm_bytes_args.on = on;
     Pca9685V.set_pwm_bytes_args.off = off;

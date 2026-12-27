@@ -40,7 +40,7 @@ void test_global_header_is_24_octets(void)
 {
     embed_u8 out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
     PcapV.args.out = out;
-    PcapV.args.cap = sizeof(out);
+    PcapV.args.cap = EMBED_SIZEOF(out);
     PcapV.args.linktype = PROTOCORE_DLT_ETHERNET;
     Pcap.global_header(pcap_work);
     TEST_ASSERT_EQUAL_UINT(24u, PcapV.n);
@@ -52,7 +52,7 @@ void test_global_header_fields(void)
 {
     embed_u8 out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
     PcapV.args.out = out;
-    PcapV.args.cap = sizeof(out);
+    PcapV.args.cap = EMBED_SIZEOF(out);
     PcapV.args.linktype = PROTOCORE_DLT_IEEE802_11;
     Pcap.global_header(pcap_work);
 
@@ -71,7 +71,7 @@ void test_magic_octet_order_declares_little_endian(void)
 {
     embed_u8 out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
     PcapV.args.out = out;
-    PcapV.args.cap = sizeof(out);
+    PcapV.args.cap = EMBED_SIZEOF(out);
     PcapV.args.linktype = PROTOCORE_DLT_RAW;
     Pcap.global_header(pcap_work);
     TEST_ASSERT_EQUAL_HEX8(0xD4u, out[0]);
@@ -88,11 +88,11 @@ void test_linktype_reaches_the_file(void)
         PROTOCORE_DLT_ETHERNET,           PROTOCORE_DLT_IEEE802_11,       PROTOCORE_DLT_CAN_SOCKETCAN,
         PROTOCORE_DLT_IEEE802_15_4_NOFCS, PROTOCORE_DLT_IEEE802_15_4_TAP, PROTOCORE_DLT_RAW,
     };
-    for (embed_word i = 0; i < sizeof(DLT) / sizeof(DLT[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(DLT) / EMBED_SIZEOF(DLT[0]); i++)
     {
         embed_u8 out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
         PcapV.args.out = out;
-        PcapV.args.cap = sizeof(out);
+        PcapV.args.cap = EMBED_SIZEOF(out);
         PcapV.args.linktype = DLT[i];
         Pcap.global_header(pcap_work);
         TEST_ASSERT_EQUAL_UINT32(DLT[i], le32(out + 20));
@@ -103,7 +103,7 @@ void test_record_header_is_16_octets(void)
 {
     embed_u8 out[PROTOCORE_PCAP_REC_HDR_LEN];
     PcapV.args.out = out;
-    PcapV.args.cap = sizeof(out);
+    PcapV.args.cap = EMBED_SIZEOF(out);
     PcapV.rec.ts_sec = 1u;
     PcapV.rec.ts_usec = 2u;
     PcapV.rec.caplen = 3u;
@@ -119,7 +119,7 @@ void test_record_header_fields(void)
 {
     embed_u8 out[PROTOCORE_PCAP_REC_HDR_LEN];
     PcapV.args.out = out;
-    PcapV.args.cap = sizeof(out);
+    PcapV.args.cap = EMBED_SIZEOF(out);
     PcapV.rec.ts_sec = 0x5A5A5A5Au;
     PcapV.rec.ts_usec = 999999u; // the largest a microsecond field carries
     PcapV.rec.caplen = 128u;
@@ -137,18 +137,18 @@ void test_record_header_fields(void)
 void test_short_buffers_write_nothing(void)
 {
     embed_u8 small[PROTOCORE_PCAP_GLOBAL_HDR_LEN - 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)(0xEE), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(small)));
     PcapV.args.out = small;
-    PcapV.args.cap = sizeof(small);
+    PcapV.args.cap = EMBED_SIZEOF(small);
     PcapV.args.linktype = PROTOCORE_DLT_ETHERNET;
     Pcap.global_header(pcap_work);
     TEST_ASSERT_EQUAL_UINT(0u, PcapV.n);
     TEST_ASSERT_EQUAL_HEX8(0xEEu, small[0]);
 
     embed_u8 rsmall[PROTOCORE_PCAP_REC_HDR_LEN - 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rsmall), .val = (embed_u8)(0xEE), .bytes = (sizeof(rsmall)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rsmall), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(rsmall)));
     PcapV.args.out = rsmall;
-    PcapV.args.cap = sizeof(rsmall);
+    PcapV.args.cap = EMBED_SIZEOF(rsmall);
     PcapV.rec.ts_sec = 1u;
     PcapV.rec.ts_usec = 1u;
     PcapV.rec.caplen = 1u;

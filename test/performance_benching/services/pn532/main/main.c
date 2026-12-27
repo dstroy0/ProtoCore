@@ -47,7 +47,7 @@ void dbench_run(void)
         Pn532V.build_frame_args.data = cmd_gfv;
         Pn532V.build_frame_args.len = 1;
         Pn532V.build_frame_args.out = out;
-        Pn532V.build_frame_args.cap = sizeof(out);
+        Pn532V.build_frame_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Pn532.build_frame gfv", 200000, (Pn532.build_frame(pn532_work), sink += Pn532V.len));
         // Frame + verify the GetFirmwareVersion response (LCS + DCS checks over 5 PData bytes).
         DBENCH_OP("protocore_pn532_parse_frame gfv resp", 200000, {
@@ -55,7 +55,7 @@ void dbench_run(void)
             const embed_u8 *pd = EMBED_NULL;
             embed_u8 pdlen = 0;
             Pn532V.parse_frame_args.raw = resp_gfv;
-            Pn532V.parse_frame_args.len = sizeof(resp_gfv);
+            Pn532V.parse_frame_args.len = EMBED_SIZEOF(resp_gfv);
             Pn532V.parse_frame_args.tfi = &tfi;
             Pn532V.parse_frame_args.pdata = &pd;
             Pn532V.parse_frame_args.pdata_len = &pdlen;
@@ -64,10 +64,10 @@ void dbench_run(void)
         });
         // ACK detect (6-byte compare) and ACK build.
         Pn532V.is_ack_args.raw = ack;
-        Pn532V.is_ack_args.len = sizeof(ack);
+        Pn532V.is_ack_args.len = EMBED_SIZEOF(ack);
         DBENCH_OP("Pn532.is_ack", 200000, (Pn532.is_ack(pn532_work), bsink ^= Pn532V.ok));
         Pn532V.build_ack_args.out = out;
-        Pn532V.build_ack_args.cap = sizeof(out);
+        Pn532V.build_ack_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Pn532.build_ack", 200000, (Pn532.build_ack(pn532_work), sink += Pn532V.len));
 
         (void)sink;

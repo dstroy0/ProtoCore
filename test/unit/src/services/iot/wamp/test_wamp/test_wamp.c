@@ -30,7 +30,7 @@ static char g_uri[128];
 static void reset(void)
 {
     WampV.out.buf = g_buf;
-    WampV.out.cap = sizeof(g_buf);
+    WampV.out.cap = EMBED_SIZEOF(g_buf);
     WampV.id.request = 0;
     WampV.id.subscription = 0;
     WampV.id.registration = 0;
@@ -274,7 +274,7 @@ void test_build_refuses_a_short_buffer(void)
 {
     char small[8];
     WampV.out.buf = small;
-    WampV.out.cap = sizeof(small);
+    WampV.out.cap = EMBED_SIZEOF(small);
     WampV.id.request = 713845233u;
     WampV.uri.topic = "com.myapp.mytopic1";
     WampV.payload.options = EMBED_NULL;
@@ -373,7 +373,7 @@ void test_read_uri(void)
     WampV.parse.msg = "[32, 713845233, {}, \"com.myapp.mytopic1\"]";
     WampV.parse.index = 3;
     WampV.parse.uri_out = g_uri;
-    WampV.parse.uri_cap = sizeof(g_uri);
+    WampV.parse.uri_cap = EMBED_SIZEOF(g_uri);
     Wamp.get_uri(wamp_work);
     TEST_ASSERT_TRUE(WampV.ok);
     TEST_ASSERT_EQUAL_STRING("com.myapp.mytopic1", g_uri);
@@ -395,7 +395,7 @@ void test_element_slices_the_message(void)
     TEST_ASSERT_TRUE(WampV.ok);
     TEST_ASSERT_EQUAL_UINT(2u, WampV.n);
     TEST_ASSERT_EQUAL_MEMORY("{}", WampV.text, 2);
-    TEST_ASSERT_TRUE(WampV.text >= MSG && WampV.text < MSG + sizeof(MSG));
+    TEST_ASSERT_TRUE(WampV.text >= MSG && WampV.text < MSG + EMBED_SIZEOF(MSG));
 }
 
 // An index past the last element reports nothing, and not the last element or a stale slice.
@@ -428,7 +428,7 @@ void test_reads_refuse_the_wrong_element_kind(void)
 
     WampV.parse.index = 1; // the request id
     WampV.parse.uri_out = g_uri;
-    WampV.parse.uri_cap = sizeof(g_uri);
+    WampV.parse.uri_cap = EMBED_SIZEOF(g_uri);
     Wamp.get_uri(wamp_work);
     TEST_ASSERT_FALSE(WampV.ok);
 }
@@ -437,11 +437,11 @@ void test_reads_refuse_the_wrong_element_kind(void)
 // URI - which names a different topic.
 void test_get_uri_refuses_a_short_destination(void)
 {
-    char small[sizeof("com.myapp.mytopic1") - 1];
+    char small[EMBED_SIZEOF("com.myapp.mytopic1") - 1];
     WampV.parse.msg = "[32, 713845233, {}, \"com.myapp.mytopic1\"]";
     WampV.parse.index = 3;
     WampV.parse.uri_out = small;
-    WampV.parse.uri_cap = sizeof(small);
+    WampV.parse.uri_cap = EMBED_SIZEOF(small);
     Wamp.get_uri(wamp_work);
     TEST_ASSERT_FALSE(WampV.ok);
 
@@ -492,7 +492,7 @@ void test_build_then_read_round_trip(void)
 
     WampV.parse.index = 3;
     WampV.parse.uri_out = g_uri;
-    WampV.parse.uri_cap = sizeof(g_uri);
+    WampV.parse.uri_cap = EMBED_SIZEOF(g_uri);
     Wamp.get_uri(wamp_work);
     TEST_ASSERT_TRUE(WampV.ok);
     TEST_ASSERT_EQUAL_STRING("com.myapp.myprocedure1", g_uri);
@@ -504,7 +504,7 @@ void test_each_builder_needs_its_buffer(void)
     void (*const with_uri[])(const embed_u8 *) = {Wamp.build_hello,   Wamp.build_goodbye, Wamp.build_subscribe,
                                                   Wamp.build_publish, Wamp.build_call,    Wamp.build_register};
     void (*const with_id[])(const embed_u8 *) = {Wamp.build_unsubscribe, Wamp.build_unregister, Wamp.build_yield};
-    for (embed_word i = 0u; i < sizeof(with_uri) / sizeof(with_uri[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(with_uri) / EMBED_SIZEOF(with_uri[0]); i++)
     {
         reset();
         with_uri[i](wamp_work);
@@ -515,7 +515,7 @@ void test_each_builder_needs_its_buffer(void)
         TEST_ASSERT_FALSE(WampV.ok);
         TEST_ASSERT_EQUAL_UINT(0, WampV.n);
     }
-    for (embed_word i = 0u; i < sizeof(with_id) / sizeof(with_id[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(with_id) / EMBED_SIZEOF(with_id[0]); i++)
     {
         reset();
         WampV.out.buf = EMBED_NULL;
@@ -530,7 +530,7 @@ void test_each_message_carries_its_options(void)
 {
     void (*const builders[])(const embed_u8 *) = {Wamp.build_subscribe, Wamp.build_call, Wamp.build_register,
                                                   Wamp.build_yield};
-    for (embed_word i = 0u; i < sizeof(builders) / sizeof(builders[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(builders) / EMBED_SIZEOF(builders[0]); i++)
     {
         reset();
         WampV.id.request = 1u;
@@ -538,7 +538,7 @@ void test_each_message_carries_its_options(void)
         WampV.payload.options = "{\"x\":1}";
         builders[i](wamp_work);
         TEST_ASSERT_TRUE(WampV.ok);
-        TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = g_buf, .cap = sizeof(g_buf),
+        TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = g_buf, .cap = EMBED_SIZEOF(g_buf),
                                         .other = ",{\"x\":1}", .other_cap = 32u, .ci = EMBED_FALSE));
     }
 }
@@ -549,7 +549,7 @@ void test_an_id_with_no_memory_builds_nothing(void)
     static void *cells[64];
     embed_word count = 0u;
     embed_word size = 65536u;
-    while (size > 0u && count < sizeof(cells) / sizeof(cells[0]))
+    while (size > 0u && count < EMBED_SIZEOF(cells) / EMBED_SIZEOF(cells[0]))
     {
         cells[count] = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
         if (cells[count] == EMBED_NULL)
@@ -579,7 +579,7 @@ void test_a_message_that_ends_early_gives_no_element(void)
 {
     static const char *const CUT[] = {"[\"abc", "[\"abc\\", "[\"abc\\\"", "[[1,2", "[[", "[{\"a", "[{\"a\":1",
                                       "[",      " ",        "[,",         "[1 2",  "[1", "[]"};
-    for (embed_word i = 0u; i < sizeof(CUT) / sizeof(CUT[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(CUT) / EMBED_SIZEOF(CUT[0]); i++)
     {
         WampV.parse.msg = CUT[i];
         WampV.parse.index = 1u;
@@ -597,14 +597,14 @@ void test_get_uri_needs_a_place_and_an_element(void)
     WampV.parse.msg = "[1,\"a.b\"]";
     WampV.parse.index = 1u;
     WampV.parse.uri_out = EMBED_NULL;
-    WampV.parse.uri_cap = sizeof(g_uri);
+    WampV.parse.uri_cap = EMBED_SIZEOF(g_uri);
     Wamp.get_uri(wamp_work);
     TEST_ASSERT_FALSE(WampV.ok);
     WampV.parse.uri_out = g_uri;
     WampV.parse.uri_cap = 0u;
     Wamp.get_uri(wamp_work);
     TEST_ASSERT_FALSE(WampV.ok);
-    WampV.parse.uri_cap = sizeof(g_uri);
+    WampV.parse.uri_cap = EMBED_SIZEOF(g_uri);
     WampV.parse.index = 2u;
     Wamp.get_uri(wamp_work);
     TEST_ASSERT_FALSE(WampV.ok);

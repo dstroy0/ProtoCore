@@ -44,7 +44,7 @@ struct Oauth2Storage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define OAUTH2_OFF_CTX 0u
-EMBED_STATIC_ASSERT(OAUTH2_OFF_CTX + sizeof(struct Oauth2Storage) <= PROTOCORE_OAUTH2_BORROW,
+EMBED_STATIC_ASSERT(OAUTH2_OFF_CTX + EMBED_SIZEOF(struct Oauth2Storage) <= PROTOCORE_OAUTH2_BORROW,
                     "PROTOCORE_OAUTH2_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -200,7 +200,7 @@ void protocore_oauth2_parse_token_response(const embed_u8 *work)
     JsonV.get_str_args.json = json;
     JsonV.get_str_args.key = "access_token";
     JsonV.get_str_args.out = t->access_token;
-    JsonV.get_str_args.out_cap = sizeof(t->access_token);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(t->access_token);
     Json.get_str(work);
     if (!JsonV.ok)
     {
@@ -209,17 +209,17 @@ void protocore_oauth2_parse_token_response(const embed_u8 *work)
     JsonV.get_str_args.json = json;
     JsonV.get_str_args.key = "id_token";
     JsonV.get_str_args.out = t->id_token;
-    JsonV.get_str_args.out_cap = sizeof(t->id_token);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(t->id_token);
     Json.get_str(work);
     JsonV.get_str_args.json = json;
     JsonV.get_str_args.key = "refresh_token";
     JsonV.get_str_args.out = t->refresh_token;
-    JsonV.get_str_args.out_cap = sizeof(t->refresh_token);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(t->refresh_token);
     Json.get_str(work);
     JsonV.get_str_args.json = json;
     JsonV.get_str_args.key = "token_type";
     JsonV.get_str_args.out = t->token_type;
-    JsonV.get_str_args.out_cap = sizeof(t->token_type);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(t->token_type);
     Json.get_str(work);
     long e = 0;
     JsonV.get_int_args.json = json;
@@ -261,7 +261,7 @@ static void post_and_parse(embed_u8 *work, int body_len)
         Oauth2V.i32 = (embed_i32)PROTOCORE_OAUTH2_ERR_TRANSPORT;
         return;
     }
-    const embed_word room = sizeof(OAUTH2_CTX(work)->resp) - 1;
+    const embed_word room = EMBED_SIZEOF(OAUTH2_CTX(work)->resp) - 1;
     const embed_word k = HttpClientV.body_len < room ? HttpClientV.body_len : room;
     if (HttpClientV.body && k)
     {
@@ -278,7 +278,7 @@ static void post_and_parse(embed_u8 *work, int body_len)
 void protocore_oauth2_exchange_code(embed_u8 *work)
 {
     Oauth2V.request.out = OAUTH2_CTX(work)->body;
-    Oauth2V.request.cap = sizeof(OAUTH2_CTX(work)->body);
+    Oauth2V.request.cap = EMBED_SIZEOF(OAUTH2_CTX(work)->body);
     protocore_oauth2_build_code_request(work);
     post_and_parse(work, (int)Oauth2V.i32);
 }
@@ -287,7 +287,7 @@ void protocore_oauth2_exchange_code(embed_u8 *work)
 void protocore_oauth2_refresh(embed_u8 *work)
 {
     Oauth2V.request.out = OAUTH2_CTX(work)->body;
-    Oauth2V.request.cap = sizeof(OAUTH2_CTX(work)->body);
+    Oauth2V.request.cap = EMBED_SIZEOF(OAUTH2_CTX(work)->body);
     protocore_oauth2_build_refresh_request(work);
     post_and_parse(work, (int)Oauth2V.i32);
 }

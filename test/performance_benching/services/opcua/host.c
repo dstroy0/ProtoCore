@@ -93,8 +93,8 @@ int main(void)
     {
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(2000000, sink += protocore_opcua_build_ack(&hello, ack, sizeof(ack)), ns);
-        embed_word n = protocore_opcua_build_ack(&hello, ack, sizeof(ack));
+        HBENCH_NS(2000000, sink += protocore_opcua_build_ack(&hello, ack, EMBED_SIZEOF(ack)), ns);
+        embed_word n = protocore_opcua_build_ack(&hello, ack, EMBED_SIZEOF(ack));
         hbench_row("opcua", "build ACK", ns, (double)n);
         (void)sink;
     }
@@ -111,7 +111,7 @@ int main(void)
             {
                 UaWriter w;
                 w.o = out;
-                w.cap = sizeof(out);
+                w.cap = EMBED_SIZEOF(out);
                 w.n = 0;
                 w.ok = EMBED_TRUE;
                 protocore_ua_w_datavalue(&w, &v, 0);
@@ -120,7 +120,7 @@ int main(void)
             ns);
         UaWriter w;
         w.o = out;
-        w.cap = sizeof(out);
+        w.cap = EMBED_SIZEOF(out);
         w.n = 0;
         w.ok = EMBED_TRUE;
         protocore_ua_w_datavalue(&w, &v, 0);

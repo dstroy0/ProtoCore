@@ -67,15 +67,15 @@ typedef struct
     short ifr_flags;
     embed_u8 rest[22];
 } TapRequest;
-_Static_assert(sizeof(TapRequest) == 40u, "the kernel copies sizeof(struct ifreq), which is 40 on a 64-bit host");
+_Static_assert(EMBED_SIZEOF(TapRequest) == 40u, "the kernel copies sizeof(struct ifreq), which is 40 on a 64-bit host");
 
 // Attaches the TAP device @p name. IFF_NO_PI: each read and each write is one Ethernet frame, with no packet
 // information in front of it. O_NONBLOCK: a read that finds no frame gives -1 at once.
 static TapDevice tap_device_attach(const char *name)
 {
     TapRequest request = {0};
-    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = sizeof request.ifr_name);
-    if (len >= sizeof request.ifr_name)
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = EMBED_SIZEOF(request.ifr_name));
+    if (len >= EMBED_SIZEOF(request.ifr_name))
     {
         return TAP_DEVICE_NONE;
     }
@@ -124,13 +124,13 @@ typedef HANDLE TapDevice;
 
 // The path of the control device: the prefix, the name and a terminator. The open writes it, and nothing reads it
 // after the open.
-static char s_tap_path[sizeof(PROTOCORE_WIN_TAP_PATH_PREFIX) + TAP_NAME_MAX];
+static char s_tap_path[EMBED_SIZEOF(PROTOCORE_WIN_TAP_PATH_PREFIX) + TAP_NAME_MAX];
 
 // Opens the control device of the Windows TAP driver. The driver gives it to one handle at a time, and the link of
 // its adapter is up while that handle is open. A read that finds no frame gives 0 octets at once.
 static TapDevice tap_device_attach(const char *name)
 {
-    const embed_word prefix = sizeof(PROTOCORE_WIN_TAP_PATH_PREFIX) - 1u;
+    const embed_word prefix = EMBED_SIZEOF(PROTOCORE_WIN_TAP_PATH_PREFIX) - 1u;
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = TAP_NAME_MAX);
     if (len == 0u || len >= TAP_NAME_MAX)
     {
@@ -232,7 +232,7 @@ static void tap_rx_open(void)
     s_tap.rx_window = EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_tap_rx);
 }
 
-static size_t tap_rx_claim(const embed_u8 **frame)
+static embed_size tap_rx_claim(const embed_u8 **frame)
 {
     if (s_tap.rx_window == 0u)
     {
@@ -257,7 +257,7 @@ static void tap_rx_release(const embed_u8 *frame)
     EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_tap_rx, .index = slot);
 }
 
-static embed_u8 *tap_tx_claim(size_t len)
+static embed_u8 *tap_tx_claim(embed_size len)
 {
     if (len > IDEMIP_DMA_BUF_STRIDE)
     {
@@ -269,7 +269,7 @@ static embed_u8 *tap_tx_claim(size_t len)
     return s_tap.tx_claimed;
 }
 
-static embed_bool tap_tx_commit(size_t len)
+static embed_bool tap_tx_commit(embed_size len)
 {
     if (s_tap.tx_claimed == EMBED_NULL || s_tap.device == TAP_DEVICE_NONE)
     {
@@ -293,7 +293,7 @@ static const embed_u8 *tap_link_mac(void)
 }
 
 // The buffers are host memory, which no engine reads past the cache.
-static void tap_cache(const void *p, size_t len)
+static void tap_cache(const void *p, embed_size len)
 {
     (void)p;
     (void)len;
@@ -348,7 +348,7 @@ embed_bool protocore_tap_link_open(const char *name)
     }
     // The ring is laid before the first pass can read a frame. A fresh ring marks each loculus free.
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &s_tap_rx, .buf = s_tap_rx_order,
-                     .capacity = sizeof(s_tap_rx_order), .segment_count = 1u);
+                     .capacity = EMBED_SIZEOF(s_tap_rx_order), .segment_count = 1u);
     s_tap.device = device;
     // The stack binds interface 0 to this driver, and reads the address of the device at the bind.
     if (!protocore_net_start())

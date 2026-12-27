@@ -28,14 +28,14 @@ int main(void)
     ah.cot = 3; // spontaneous
     ah.common_addr = 1;
     embed_u8 asdu[32];
-    embed_word al = protocore_iec_asdu_build_header(asdu, sizeof(asdu), &ah);
-    al += protocore_iec_put_ioa(asdu + al, sizeof(asdu) - al, 100);
+    embed_word al = protocore_iec_asdu_build_header(asdu, EMBED_SIZEOF(asdu), &ah);
+    al += protocore_iec_put_ioa(asdu + al, EMBED_SIZEOF(asdu) - al, 100);
     asdu[al++] = 0x12; // normalized value LSB
     asdu[al++] = 0x34; // normalized value MSB
     asdu[al++] = 0x00; // quality descriptor
 
     embed_u8 frame[64];
-    embed_word frame_len = protocore_iec104_build_i(frame, sizeof(frame), 0, 0, asdu, al);
+    embed_word frame_len = protocore_iec104_build_i(frame, EMBED_SIZEOF(frame), 0, 0, asdu, al);
 
     hbench_header();
 
@@ -44,7 +44,7 @@ int main(void)
         embed_u8 buf[64];
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(5000000, sink += protocore_iec104_build_i(buf, sizeof(buf), 0, 0, asdu, al), ns);
+        HBENCH_NS(5000000, sink += protocore_iec104_build_i(buf, EMBED_SIZEOF(buf), 0, 0, asdu, al), ns);
         hbench_row("iec60870", "build_i (104 I-frame)", ns, (double)frame_len);
         (void)sink;
     }

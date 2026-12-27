@@ -47,7 +47,7 @@ extern "C"
     static inline embed_word protocore_console_put(embed_u8 stream, const mmgr_field *spec, const mmgr_fval *vals,
                                                    embed_word nvals)
     {
-        EMBED_STATIC_ASSERT(PROTOCORE_CONSOLE_LINE_MAX + (2u * sizeof(mmgr_fval)) + (2u * PROTOCORE_CELL_COST) <=
+        EMBED_STATIC_ASSERT(PROTOCORE_CONSOLE_LINE_MAX + (2u * EMBED_SIZEOF(mmgr_fval)) + (2u * PROTOCORE_CELL_COST) <=
                                 PROTOCORE_PLAIN_WORK_CONSOLE,
                             "PROTOCORE_PLAIN_WORK_CONSOLE must cover a line and two values");
         char *const line =
@@ -99,8 +99,8 @@ extern "C"
     {
         static const mmgr_field spec[] = {
             MMGR_STR, {MMGR_FK_LIT, 0u, 8u, ": error "}, MMGR_I64, {MMGR_FK_LIT, 0u, 1u, "\n"}, MMGR_END};
-        mmgr_fval *const vals =
-            (mmgr_fval *)protocore_plain_guard()->temporary_buf_alloc(2u * sizeof(mmgr_fval), protocore_plain_owner());
+        mmgr_fval *const vals = (mmgr_fval *)protocore_plain_guard()->temporary_buf_alloc(2u * EMBED_SIZEOF(mmgr_fval),
+                                                                                          protocore_plain_owner());
         if (vals == EMBED_NULL)
         {
             return;

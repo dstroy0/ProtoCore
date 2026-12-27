@@ -109,7 +109,7 @@ static void gps_poll()
             }
             n = 0;
         }
-        else if (n < sizeof(line) - 1)
+        else if (n < EMBED_SIZEOF(line) - 1)
         {
             line[n++] = c;
         }

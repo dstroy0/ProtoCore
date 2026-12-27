@@ -94,31 +94,31 @@ static protocore_x509_sig_alg sig_alg_at(const embed_u8 *work, const embed_u8 *d
     }
     // enter leaves the position on the first value inside, the OID.
     const embed_word alg = DerV.read_args.pos;
-    if (oid_is(work, der, len, alg, OID_RSA_SHA256, sizeof(OID_RSA_SHA256)))
+    if (oid_is(work, der, len, alg, OID_RSA_SHA256, EMBED_SIZEOF(OID_RSA_SHA256)))
     {
         return PROTOCORE_X509_SIG_RSA_SHA256;
     }
-    if (oid_is(work, der, len, alg, OID_RSA_SHA384, sizeof(OID_RSA_SHA384)))
+    if (oid_is(work, der, len, alg, OID_RSA_SHA384, EMBED_SIZEOF(OID_RSA_SHA384)))
     {
         return PROTOCORE_X509_SIG_RSA_SHA384;
     }
-    if (oid_is(work, der, len, alg, OID_RSA_SHA512, sizeof(OID_RSA_SHA512)))
+    if (oid_is(work, der, len, alg, OID_RSA_SHA512, EMBED_SIZEOF(OID_RSA_SHA512)))
     {
         return PROTOCORE_X509_SIG_RSA_SHA512;
     }
-    if (oid_is(work, der, len, alg, OID_RSASSA_PSS, sizeof(OID_RSASSA_PSS)))
+    if (oid_is(work, der, len, alg, OID_RSASSA_PSS, EMBED_SIZEOF(OID_RSASSA_PSS)))
     {
         return PROTOCORE_X509_SIG_RSA_PSS;
     }
-    if (oid_is(work, der, len, alg, OID_ECDSA_SHA256, sizeof(OID_ECDSA_SHA256)))
+    if (oid_is(work, der, len, alg, OID_ECDSA_SHA256, EMBED_SIZEOF(OID_ECDSA_SHA256)))
     {
         return PROTOCORE_X509_SIG_ECDSA_SHA256;
     }
-    if (oid_is(work, der, len, alg, OID_ECDSA_SHA384, sizeof(OID_ECDSA_SHA384)))
+    if (oid_is(work, der, len, alg, OID_ECDSA_SHA384, EMBED_SIZEOF(OID_ECDSA_SHA384)))
     {
         return PROTOCORE_X509_SIG_ECDSA_SHA384;
     }
-    if (oid_is(work, der, len, alg, OID_ED25519, sizeof(OID_ED25519)))
+    if (oid_is(work, der, len, alg, OID_ED25519, EMBED_SIZEOF(OID_ED25519)))
     {
         return PROTOCORE_X509_SIG_ED25519;
     }
@@ -151,18 +151,18 @@ static embed_bool spki_read(const embed_u8 *work, const embed_u8 *der, embed_wor
     const embed_word params = DerV.tlv.next;
 
     // The parse cleared the view. Thus a key that none of these names stays PROTOCORE_X509_KEY_UNKNOWN.
-    if (oid_is(work, der, alg_end, alg_oid, OID_ED25519, sizeof(OID_ED25519)))
+    if (oid_is(work, der, alg_end, alg_oid, OID_ED25519, EMBED_SIZEOF(OID_ED25519)))
     {
         out->key_alg = PROTOCORE_X509_KEY_ED25519;
     }
-    else if (oid_is(work, der, alg_end, alg_oid, OID_RSA_ENCRYPTION, sizeof(OID_RSA_ENCRYPTION)))
+    else if (oid_is(work, der, alg_end, alg_oid, OID_RSA_ENCRYPTION, EMBED_SIZEOF(OID_RSA_ENCRYPTION)))
     {
         out->key_alg = PROTOCORE_X509_KEY_RSA;
     }
     // RFC 5480 sec 2.1.1: for id-ecPublicKey the parameters name the curve. This build has one curve, and a key on
     // another one is of no use to it.
-    else if (oid_is(work, der, alg_end, alg_oid, OID_EC_PUBLIC_KEY, sizeof(OID_EC_PUBLIC_KEY)) &&
-             oid_is(work, der, alg_end, params, OID_SECP256R1, sizeof(OID_SECP256R1)))
+    else if (oid_is(work, der, alg_end, alg_oid, OID_EC_PUBLIC_KEY, EMBED_SIZEOF(OID_EC_PUBLIC_KEY)) &&
+             oid_is(work, der, alg_end, params, OID_SECP256R1, EMBED_SIZEOF(OID_SECP256R1)))
     {
         out->key_alg = PROTOCORE_X509_KEY_EC_P256;
     }
@@ -274,11 +274,11 @@ static embed_bool ext_key_usage_read(const embed_u8 *work, const embed_u8 *der, 
             return EMBED_FALSE;
         }
         const embed_word next = DerV.tlv.next;
-        if (oid_is(work, der, end, q, OID_KP_SERVER_AUTH, sizeof(OID_KP_SERVER_AUTH)))
+        if (oid_is(work, der, end, q, OID_KP_SERVER_AUTH, EMBED_SIZEOF(OID_KP_SERVER_AUTH)))
         {
             purposes |= PROTOCORE_X509_EKU_SERVER_AUTH;
         }
-        else if (oid_is(work, der, end, q, OID_ANY_EXT_KEY_USAGE, sizeof(OID_ANY_EXT_KEY_USAGE)))
+        else if (oid_is(work, der, end, q, OID_ANY_EXT_KEY_USAGE, EMBED_SIZEOF(OID_ANY_EXT_KEY_USAGE)))
         {
             purposes |= PROTOCORE_X509_EKU_ANY;
         }
@@ -320,19 +320,19 @@ static embed_bool extension_read(const embed_u8 *work, const embed_u8 *der, embe
     const X509Bytes value = {.p = DerV.tlv.content, .len = DerV.tlv.len};
     const embed_word val_pos = (embed_word)(value.p - der);
 
-    if (oid_is(work, der, end, oid_pos, OID_BASIC_CONSTRAINTS, sizeof(OID_BASIC_CONSTRAINTS)))
+    if (oid_is(work, der, end, oid_pos, OID_BASIC_CONSTRAINTS, EMBED_SIZEOF(OID_BASIC_CONSTRAINTS)))
     {
         return (embed_bool)(!out->has_bc && basic_constraints_read(work, der, end, val_pos, out));
     }
-    if (oid_is(work, der, end, oid_pos, OID_KEY_USAGE, sizeof(OID_KEY_USAGE)))
+    if (oid_is(work, der, end, oid_pos, OID_KEY_USAGE, EMBED_SIZEOF(OID_KEY_USAGE)))
     {
         return (embed_bool)(!out->has_ku && key_usage_read(work, der, end, val_pos, out));
     }
-    if (oid_is(work, der, end, oid_pos, OID_EXT_KEY_USAGE, sizeof(OID_EXT_KEY_USAGE)))
+    if (oid_is(work, der, end, oid_pos, OID_EXT_KEY_USAGE, EMBED_SIZEOF(OID_EXT_KEY_USAGE)))
     {
         return (embed_bool)(!out->has_eku && ext_key_usage_read(work, der, end, val_pos, out));
     }
-    if (oid_is(work, der, end, oid_pos, OID_SUBJECT_ALT_NAME, sizeof(OID_SUBJECT_ALT_NAME)))
+    if (oid_is(work, der, end, oid_pos, OID_SUBJECT_ALT_NAME, EMBED_SIZEOF(OID_SUBJECT_ALT_NAME)))
     {
         // sec 4.2.1.6: the value is a GeneralNames SEQUENCE. Kept whole and walked by a match.
         const embed_bool first = (embed_bool)(out->san.p == EMBED_NULL);
@@ -373,7 +373,7 @@ void protocore_x509_parse(const embed_u8 *work)
 {
     (void)work;
     X509V.ok = EMBED_FALSE;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &X509V.cert, .val = 0, .bytes = sizeof(X509V.cert));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &X509V.cert, .val = 0, .bytes = EMBED_SIZEOF(X509V.cert));
 
     const embed_u8 *der = X509V.parse_args.der;
     const embed_word len = X509V.parse_args.len;

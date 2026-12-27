@@ -62,22 +62,23 @@ static void handle_root(embed_u8 slot, HttpReq *)
     int n = ([&]() -> int {
         static const mmgr_field spec[] = {
             {MMGR_FK_LIT, 0u,
-             (embed_u16)(sizeof("<!doctype html><meta name=viewport "
-                                "content='width=device-width,initial-scale=1'><title>PC "
-                                "Industrial Gateway</title><h1>Industrial edge gateway</h1><ul><li>uptime: ") -
+             (embed_u16)(EMBED_SIZEOF("<!doctype html><meta name=viewport "
+                                      "content='width=device-width,initial-scale=1'><title>PC "
+                                      "Industrial Gateway</title><h1>Industrial edge gateway</h1><ul><li>uptime: ") -
                          1u),
              "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>PC Industrial "
              "Gateway</title><h1>Industrial edge gateway</h1><ul><li>uptime: "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" s</li><li>free heap: ") - 1u), " s</li><li>free heap: "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" s</li><li>free heap: ") - 1u), " s</li><li>free heap: "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" bytes</li><li>Modbus setpoint (holding reg ") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" bytes</li><li>Modbus setpoint (holding reg ") - 1u),
              " bytes</li><li>Modbus setpoint (holding reg "},
             MMGR_U64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("): ") - 1u), "): "},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("): ") - 1u), "): "},
             MMGR_U64,
             {MMGR_FK_LIT, 0u,
-             (embed_u16)(sizeof("</li></ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>") -
+             (embed_u16)(EMBED_SIZEOF(
+                             "</li></ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>") -
                          1u),
              "</li></ul><p>Modbus TCP on :502 &middot; SNMP on UDP:161 &middot; HTTP on :80</p>"},
             MMGR_END};
@@ -85,10 +86,10 @@ static void handle_root(embed_u8 slot, HttpReq *)
                                     MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap())),
                                     MMGR_VU64((embed_u64)((unsigned)MB_SETPOINT_HOLD_REG)),
                                     MMGR_VU64((embed_u64)((unsigned)ModbusV.value))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(EMBED_SIZEOF(body)),
                                .spec = spec, .vals = values, .nvals = 4u);
     }());
-    if (n < 0 || (embed_word)n >= sizeof(body))
+    if (n < 0 || (embed_word)n >= EMBED_SIZEOF(body))
     {
         return send_text(slot, 500, "text/plain", "render error");
     }

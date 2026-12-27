@@ -13,12 +13,12 @@ A line that starts with `++` is a controller command. Each other line is data, w
 over GPIB to the addressed instrument. Configure the adapter, then send SCPI as data:
 
 ```cpp
-protocore_gpib_command(cmd, sizeof(cmd), "mode 1");            // controller-in-charge
-protocore_gpib_addr(cmd, sizeof(cmd), 9, -1);                  // ++addr 9  (instrument address)
-protocore_gpib_eos(cmd, sizeof(cmd), GpibEos::LF);             // ++eos 2   (append LF over GPIB)
-protocore_gpib_command(cmd, sizeof(cmd), "eoi 1");             // assert EOI on the last byte
-protocore_gpib_build_data(data, sizeof(data), (const embed_u8 *)"*IDN?", 5);  // send SCPI as data
-protocore_gpib_read(cmd, sizeof(cmd), GpibRead::UNTIL_EOI, 0); // ++read eoi -> read the reply
+protocore_gpib_command(cmd, EMBED_SIZEOF(cmd), "mode 1");            // controller-in-charge
+protocore_gpib_addr(cmd, EMBED_SIZEOF(cmd), 9, -1);                  // ++addr 9  (instrument address)
+protocore_gpib_eos(cmd, EMBED_SIZEOF(cmd), GpibEos::LF);             // ++eos 2   (append LF over GPIB)
+protocore_gpib_command(cmd, EMBED_SIZEOF(cmd), "eoi 1");             // assert EOI on the last byte
+protocore_gpib_build_data(data, EMBED_SIZEOF(data), (const embed_u8 *)"*IDN?", 5);  // send SCPI as data
+protocore_gpib_read(cmd, EMBED_SIZEOF(cmd), GpibRead::UNTIL_EOI, 0); // ++read eoi -> read the reply
 ```
 
 The escape of the data is the difficult part. An ESC (27) goes before each CR / LF / ESC / `+` byte in

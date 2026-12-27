@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SSE codec (network_drivers/presentation/http/sse):
@@ -16,7 +16,7 @@ void dbench_run(void)
         volatile int sink = 0;
         static char buf[256];
         SseV.out.buf = buf;
-        SseV.out.cap = sizeof(buf);
+        SseV.out.cap = EMBED_SIZEOF(buf);
         SseV.event_args.data = "{\"temp\":21.4,\"rh\":48}";
         SseV.event_args.event = "telemetry";
         SseV.event_args.event_id = "42";

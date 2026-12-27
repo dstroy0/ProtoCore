@@ -27,9 +27,9 @@ static protocore_sigfox_result read_reply(embed_u32 timeout_ms)
     char buf[64];
     embed_u16 n = 0;
     embed_u32 t0 = millis();
-    while (millis() - t0 < timeout_ms && n < sizeof(buf) - 1)
+    while (millis() - t0 < timeout_ms && n < EMBED_SIZEOF(buf) - 1)
     {
-        while (Serial2.available() && n < sizeof(buf) - 1)
+        while (Serial2.available() && n < EMBED_SIZEOF(buf) - 1)
         {
             buf[n++] = (char)Serial2.read();
         }
@@ -60,7 +60,7 @@ void loop()
     embed_u8 payload[4] = {(embed_u8)(g_seq >> 8), (embed_u8)g_seq, (embed_u8)(value >> 8), (embed_u8)value};
 
     char cmd[32];
-    embed_u16 n = Sigfox.build_uplink(sigfox_work, payload, sizeof(payload), cmd, sizeof(cmd));
+    embed_u16 n = Sigfox.build_uplink(sigfox_work, payload, EMBED_SIZEOF(payload), cmd, EMBED_SIZEOF(cmd));
     if (n > 0)
     {
         Serial2.write((const embed_u8 *)cmd, n); // "AT$SF=xxxxxxxx\r\n"

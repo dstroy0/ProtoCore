@@ -54,20 +54,21 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
         volatile float sinkf = 0.0f;
 
-        DBENCH_OP("protocore_focas_build_sysinfo", 50000, sinkz += protocore_focas_build_sysinfo(buf, sizeof(buf)));
+        DBENCH_OP("protocore_focas_build_sysinfo", 50000,
+                  sinkz += protocore_focas_build_sysinfo(buf, EMBED_SIZEOF(buf)));
         DBENCH_OP("protocore_focas_build_read_position", 50000,
-                  sinkz += protocore_focas_build_read_position(buf, sizeof(buf), FOCAS_POS_ABSOLUTE, 0));
+                  sinkz += protocore_focas_build_read_position(buf, EMBED_SIZEOF(buf), FOCAS_POS_ABSOLUTE, 0));
 
         FocasResponse resp;
         DBENCH_OP("protocore_focas_parse_command_frame", 50000,
-                  sinkb = protocore_focas_parse_command_frame(sysinfo_frame, sizeof(sysinfo_frame), &resp));
+                  sinkb = protocore_focas_parse_command_frame(sysinfo_frame, EMBED_SIZEOF(sysinfo_frame), &resp));
 
         FocasSysInfo si;
         DBENCH_OP("protocore_focas_parse_sysinfo", 50000,
                   sinkb = protocore_focas_parse_sysinfo(resp.data, resp.data_len, &si));
 
         FocasValue fv;
-        DBENCH_OP("protocore_focas_decode8", 50000, sinkb = protocore_focas_decode8(value8, sizeof(value8), &fv));
+        DBENCH_OP("protocore_focas_decode8", 50000, sinkb = protocore_focas_decode8(value8, EMBED_SIZEOF(value8), &fv));
         DBENCH_OP("protocore_focas_value_f", 50000, sinkf = protocore_focas_value_f(&fv));
 
         (void)sinkz;

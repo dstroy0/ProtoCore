@@ -305,7 +305,7 @@ static void peer_capture(const embed_u8 *data, embed_word len)
     {
         return;
     }
-    const embed_word room = sizeof(protocore_net_host_tx) - 1u - protocore_net_host_tx_len;
+    const embed_word room = EMBED_SIZEOF(protocore_net_host_tx) - 1u - protocore_net_host_tx_len;
     const embed_word take = len < room ? len : room;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = protocore_net_host_tx + protocore_net_host_tx_len, .src = data,
                .bytes = take);
@@ -642,7 +642,8 @@ static void peer_dhcp_answer(const embed_u8 *msg, embed_word len)
         at += 3u + octets + 4u;
     }
     out[at] = IDEMIP_DHCP4_OPT_END;
-    peer_udp_put(HOST_PEER_GATEWAY, 0xFFFFFFFFu, IDEMIP_DHCP4_PORT_SERVER, IDEMIP_DHCP4_PORT_CLIENT, out, sizeof(out));
+    peer_udp_put(HOST_PEER_GATEWAY, 0xFFFFFFFFu, IDEMIP_DHCP4_PORT_SERVER, IDEMIP_DHCP4_PORT_CLIENT, out,
+                 EMBED_SIZEOF(out));
 }
 
 static void peer_udp_in(const embed_u8 *frame, const embed_u8 *ip, embed_word ip_len)
@@ -660,7 +661,7 @@ static void peer_udp_in(const embed_u8 *frame, const embed_u8 *ip, embed_word ip
         return;
     }
     protocore_net_host_dgram *const d = &protocore_net_host_dgrams[protocore_net_host_dgram_n++];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0, .bytes = sizeof(*d));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0, .bytes = EMBED_SIZEOF(*d));
     d->type = PROTOCORE_NET_TYPE_V4;
     const embed_u32 dst = idemip_ip4_dst(ip);
     d->addr[0] = (embed_u8)(dst >> 24);
@@ -679,7 +680,7 @@ static void peer_udp_in(const embed_u8 *frame, const embed_u8 *ip, embed_word ip
         (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = frame, .other = broadcast, .bytes = IDEMIP_MAC_LEN) == 0);
     d->ms = (embed_u32)protocore_platform_millis();
     const embed_u16 len = idemip_udp_payload_len(dgram);
-    d->len = len < sizeof(d->data) ? len : (embed_u16)sizeof(d->data);
+    d->len = len < EMBED_SIZEOF(d->data) ? len : (embed_u16)EMBED_SIZEOF(d->data);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = d->data, .src = dgram + IDEMIP_UDP_HDR_LEN, .bytes = d->len);
 }
 
@@ -988,7 +989,7 @@ static void peer6_dhcp6_in(const embed_u8 *src, const embed_u8 *msg, embed_word 
     embed_u8 server[4u + IDEMIP_MAC_LEN] = {0u, 3u, 0u, 1u};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = server + 4u, .src = PEER_MAC, .bytes = IDEMIP_MAC_LEN);
     embed_word put = peer6_dhcp6_option(out, IDEMIP_DHCP6_MSG_OFF_OPTIONS, IDEMIP_DHCP6_OPT_SERVERID, server,
-                                        (embed_u16)sizeof(server));
+                                        (embed_u16)EMBED_SIZEOF(server));
     put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_CLIENTID, client, client_len);
     if (has_ia && s_peer.dhcp6_assigns)
     {
@@ -1002,7 +1003,7 @@ static void peer6_dhcp6_in(const embed_u8 *src, const embed_u8 *msg, embed_word 
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = address, .src = s_peer.dhcp6_address, .bytes = 16u);
         peer_wr32(address + 16u, 3600u);
         peer_wr32(address + 20u, 7200u);
-        put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_IA_NA, ia, (embed_u16)sizeof(ia));
+        put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_IA_NA, ia, (embed_u16)EMBED_SIZEOF(ia));
     }
     if (type == (embed_u8)IDEMIP_DHCP6_SOLICIT)
     {
@@ -1020,7 +1021,7 @@ static void peer6_dhcp6_in(const embed_u8 *src, const embed_u8 *msg, embed_word 
         peer_wr16(ntp + IDEMIP_DHCP6_OPT_OFF_LEN, 16u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ntp + IDEMIP_DHCP6_OPT_OFF_DATA, .src = s_peer.dhcp6_ntp,
                    .bytes = 16u);
-        put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_NTP_SERVER, ntp, (embed_u16)sizeof(ntp));
+        put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_NTP_SERVER, ntp, (embed_u16)EMBED_SIZEOF(ntp));
     }
     static const embed_u8 ALL_NODES[16] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u};
     embed_u8 to[16];
@@ -1107,7 +1108,7 @@ static void peer6_in(const embed_u8 *frame, const embed_u8 *ip6)
             return;
         }
         protocore_net_host_dgram *const d = &protocore_net_host_dgrams[protocore_net_host_dgram_n++];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0, .bytes = sizeof(*d));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0, .bytes = EMBED_SIZEOF(*d));
         d->type = PROTOCORE_NET_TYPE_V6;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = d->addr, .src = idemip_ip6_dst(ip6), .bytes = IDEMIP_IP6_ADDR_LEN);
         d->src_port = idemip_udp_src_port(upper);
@@ -1116,7 +1117,7 @@ static void peer6_in(const embed_u8 *frame, const embed_u8 *ip6)
         d->ttl = idemip_ip6_hop_limit(ip6);
         d->ms = (embed_u32)protocore_platform_millis();
         const embed_u16 len = idemip_udp_payload_len(upper);
-        d->len = len < sizeof(d->data) ? len : (embed_u16)sizeof(d->data);
+        d->len = len < EMBED_SIZEOF(d->data) ? len : (embed_u16)EMBED_SIZEOF(d->data);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = d->data, .src = upper + IDEMIP_UDP_HDR_LEN, .bytes = d->len);
         return;
     }
@@ -1215,7 +1216,7 @@ static void peer6_in(const embed_u8 *frame, const embed_u8 *ip6)
         {
             s_peer.dad_contends--;
             embed_u8 other[IDEMIP_DAD_NONCE_LEN];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = other, .val = 0xA5u, .bytes = sizeof(other));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = other, .val = 0xA5u, .bytes = EMBED_SIZEOF(other));
             peer6_dad_ns_send(tentative, other);
         }
         if (peer6_same(target, s_peer_ip6) || peer6_same(target, s_peer_ll6))
@@ -1514,12 +1515,12 @@ void host_peer_pump(void)
     {
         protocore_net_pass();
         embed_bool any = EMBED_FALSE;
-        embed_word len = protocore_host_link_take(frame, sizeof(frame));
+        embed_word len = protocore_host_link_take(frame, EMBED_SIZEOF(frame));
         while (len != 0u)
         {
             any = EMBED_TRUE;
             peer_frame_in(frame, len);
-            len = protocore_host_link_take(frame, sizeof(frame));
+            len = protocore_host_link_take(frame, EMBED_SIZEOF(frame));
         }
         if (!any)
         {
@@ -1829,7 +1830,7 @@ static embed_bool peer_fill(protocore_pcb *pcb, embed_u16 room)
     while (written && now > room)
     {
         const embed_u16 want = (embed_u16)(now - room);
-        const embed_u16 chunk = want < sizeof(s_peer_filler) ? want : (embed_u16)sizeof(s_peer_filler);
+        const embed_u16 chunk = want < EMBED_SIZEOF(s_peer_filler) ? want : (embed_u16)EMBED_SIZEOF(s_peer_filler);
         written = (embed_bool)(protocore_net_write(pcb, s_peer_filler, chunk, 0u) == PROTOCORE_NET_OK);
         now = protocore_net_sndbuf(pcb);
     }
@@ -2721,7 +2722,7 @@ static void peer6_fragment_put(const HostPeerFragment *part, const embed_u8 *oct
 {
     static const embed_u8 PADDED[8] = {IDEMIP_IP6_NH_FRAGMENT, 0u, 1u, 4u, 0u, 0u, 0u, 0u};
     embed_u8 frame[IDEMIP_DMA_FRAME_MAX] = {0};
-    const embed_word before = options ? sizeof(PADDED) : 0u;
+    const embed_word before = options ? EMBED_SIZEOF(PADDED) : 0u;
     embed_u8 *const chain = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = chain, .src = PADDED, .bytes = before);
     idemip_ip6_frag_build(chain + before, IDEMIP_IP6_NH_UDP, part->offset, part->more, s_peer.fragment_id);
@@ -2745,7 +2746,7 @@ void host_peer_fragments_send(const HostPeerFragments *datagram)
     peer_ensure();
     // Explicit cast: HOST_PEER_FRAGMENTS_MAX holds the length below 65536
     const embed_u16 len = (embed_u16)(IDEMIP_UDP_HDR_LEN + datagram->len);
-    if (len > sizeof(s_octets))
+    if (len > EMBED_SIZEOF(s_octets))
     {
         return;
     }

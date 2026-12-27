@@ -56,7 +56,7 @@ void setup()
         Guardrails.sample(protocore_guardrails_span());
         char buf[128];
         GuardrailsV.out.out = buf;
-        GuardrailsV.out.cap = sizeof(buf);
+        GuardrailsV.out.cap = EMBED_SIZEOF(buf);
         Guardrails.json(protocore_guardrails_span());
         send_text(id, 200, "application/json", buf);
     });

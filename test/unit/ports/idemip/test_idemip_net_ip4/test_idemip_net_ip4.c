@@ -114,7 +114,7 @@ static void hear(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *b, const pro
     (void)arg;
     (void)pcb;
     (void)from;
-    s_heard_len = protocore_net_pbuf_copy(b, s_heard, (embed_u16)sizeof(s_heard), 0u);
+    s_heard_len = protocore_net_pbuf_copy(b, s_heard, (embed_u16)EMBED_SIZEOF(s_heard), 0u);
     s_heard_port = port;
     protocore_net_pbuf_free(b);
 }
@@ -181,12 +181,12 @@ void test_rfc6274_a_datagram_with_a_source_route_is_dropped(void)
     static const embed_u8 ROUTES[2][8] = {{0x83u, 7u, 8u, 192u, 0u, 2u, 1u, 0u}, {0x89u, 7u, 8u, 192u, 0u, 2u, 1u, 0u}};
     protocore_net_udp_recv(s_pcb, hear, EMBED_NULL);
     s_heard_len = 0u;
-    host_peer_ip4_options_send(IP4_TEST_PORT, NO_OPERATION, sizeof(NO_OPERATION));
+    host_peer_ip4_options_send(IP4_TEST_PORT, NO_OPERATION, EMBED_SIZEOF(NO_OPERATION));
     TEST_ASSERT_EQUAL_UINT16(4u, s_heard_len);
     for (embed_word i = 0u; i < 2u; i++)
     {
         s_heard_len = 0u;
-        host_peer_ip4_options_send(IP4_TEST_PORT, ROUTES[i], sizeof(ROUTES[i]));
+        host_peer_ip4_options_send(IP4_TEST_PORT, ROUTES[i], EMBED_SIZEOF(ROUTES[i]));
         TEST_ASSERT_EQUAL_UINT16(0u, s_heard_len);
     }
 }
@@ -212,13 +212,13 @@ void test_rfc1812_an_echo_reply_has_the_tos_of_the_request(void)
 void test_a_datagram_to_a_closed_port_draws_port_unreachable(void)
 {
     static const embed_u8 TEXT[32] = {0u};
-    host_peer_udp_send(9u, IP4_CLOSED_PORT, TEXT, sizeof(TEXT));
+    host_peer_udp_send(9u, IP4_CLOSED_PORT, TEXT, EMBED_SIZEOF(TEXT));
     const HostPeerIcmp4 error = host_peer_icmp4();
     TEST_ASSERT_EQUAL_UINT(1u, error.count);
     TEST_ASSERT_EQUAL_HEX32(HOST_PEER_IP, error.dst);
     TEST_ASSERT_EQUAL_UINT8(IDEMIP_ICMP_DEST_UNREACHABLE, error.type);
     TEST_ASSERT_EQUAL_UINT8(IDEMIP_ICMP_DU_PORT, error.code);
-    TEST_ASSERT_EQUAL_UINT(8u + 20u + 8u + sizeof(TEXT), error.len);
+    TEST_ASSERT_EQUAL_UINT(8u + 20u + 8u + EMBED_SIZEOF(TEXT), error.len);
     TEST_ASSERT_EQUAL_HEX8(0xC0u, error.tos);
 }
 
@@ -260,7 +260,7 @@ void test_a_segment_with_no_data_has_the_marks_of_its_connection(void)
     protocore_net_on_recv(pcb, take_text);
     pcb->tos = 0xB8u;
     pcb->ttl = 33u;
-    TEST_ASSERT_EQUAL_UINT(sizeof(text), host_peer_send(host_peer_conn_of(pcb), text, sizeof(text)));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(text), host_peer_send(host_peer_conn_of(pcb), text, EMBED_SIZEOF(text)));
     // RFC 9293 sec 3.8.6.3 SHLD-18: the acknowledgment of one short segment has a delay.
     host_peer_advance(IDEMIP_TCP_DELACK_MS);
     TEST_ASSERT_EQUAL_UINT32(0u, host_peer_unacked(host_peer_conn_of(pcb)));
@@ -271,7 +271,7 @@ void test_a_segment_with_no_data_has_the_marks_of_its_connection(void)
     // A TTL of 0 names no value. Thus the segment has the default of the stack.
     pcb->tos = 0x28u;
     pcb->ttl = 0u;
-    protocore_net_recved(pcb, sizeof(text));
+    protocore_net_recved(pcb, EMBED_SIZEOF(text));
     marks = host_peer_control_marks();
     TEST_ASSERT_EQUAL_HEX8(0x28u, marks.tos);
     TEST_ASSERT_EQUAL_UINT8(IDEMIP_IP_DEFAULT_TTL, marks.ttl);

@@ -83,11 +83,12 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
         volatile int sinki = 0;
         DBENCH_OP("protocore_nrf24_init", 20000, sinkb = Nrf24.init(nrf24_work, &g_bus, &cfg));
-        DBENCH_OP("protocore_nrf24_send", 50000, sinkb = Nrf24.send(nrf24_work, &g_bus, send_data, sizeof(send_data)));
+        DBENCH_OP("protocore_nrf24_send", 50000,
+                  sinkb = Nrf24.send(nrf24_work, &g_bus, send_data, EMBED_SIZEOF(send_data)));
         DBENCH_OP("protocore_nrf24_tx_done", 100000, sinkb = Nrf24.tx_done(nrf24_work, &g_bus));
         DBENCH_OP("protocore_nrf24_set_rx", 50000, Nrf24.set_rx(nrf24_work, &g_bus));
         DBENCH_OP("protocore_nrf24_recv", 50000,
-                  sinki = Nrf24.recv(nrf24_work, &g_bus, recv_buf, sizeof(recv_buf), &recv_pipe));
+                  sinki = Nrf24.recv(nrf24_work, &g_bus, recv_buf, EMBED_SIZEOF(recv_buf), &recv_pipe));
         (void)sinkb;
         (void)sinki;
         DBENCH_DONE();

@@ -31,7 +31,7 @@ static protocore_json_writer *wr(void)
 {
     JsonV.init_args.w = &g_w;
     JsonV.init_args.buf = g_buf;
-    JsonV.init_args.cap = sizeof(g_buf);
+    JsonV.init_args.cap = EMBED_SIZEOF(g_buf);
     Json.init(json_work);
     return &g_w;
 }
@@ -213,7 +213,7 @@ void test_rfc8259_g_clef_surrogate(void)
 {
     static const unsigned char WANT[4] = {0xF0, 0x9D, 0x84, 0x9E};
     char out[16];
-    TEST_ASSERT_TRUE(get_str("{\"clef\":\"\\uD834\\uDD1E\"}", "clef", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"clef\":\"\\uD834\\uDD1E\"}", "clef", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY(WANT, out, 4);
 }
@@ -226,14 +226,14 @@ void test_rfc8259_g_clef_surrogate(void)
 void test_rfc3629_escape_widths(void)
 {
     char out[16];
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\u005C\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\u005C\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("\\", out);
 
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\u00e9\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\u00e9\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY("\xC3\xA9", out, 2);
 
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\u20AC\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\u20AC\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY("\xE2\x82\xAC", out, 3);
 }
@@ -244,12 +244,12 @@ void test_rfc3629_escape_widths(void)
 void test_rfc8259_unpaired_surrogate(void)
 {
     char out[16];
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uDEAD\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uDEAD\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY("\xEF\xBF\xBD", out, 3);
 
     // A high surrogate in front of another character has no partner too
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834\\u0041\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834\\u0041\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY("\xEF\xBF\xBD"
                              "A",
@@ -262,7 +262,7 @@ void test_rfc8259_two_character_escapes(void)
 {
     static const char WANT[] = {'"', '\\', '/', '\b', '\f', '\n', '\r', '\t', '\0'};
     char out[16];
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING(WANT, out);
 }
 
@@ -283,7 +283,7 @@ void test_reader_matches_only_top_level_members(void)
     JsonV.get_str_args.json = RFC8259_DOC;
     JsonV.get_str_args.key = "Url";
     JsonV.get_str_args.out = out;
-    JsonV.get_str_args.out_cap = sizeof(out);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(out);
     Json.get_str(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
     JsonV.get_bool_args.json = RFC8259_DOC;
@@ -295,7 +295,7 @@ void test_reader_matches_only_top_level_members(void)
     JsonV.get_str_args.json = RFC8259_DOC;
     JsonV.get_str_args.key = "Image";
     JsonV.get_str_args.out = out;
-    JsonV.get_str_args.out_cap = sizeof(out);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(out);
     Json.get_str(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
 }
@@ -311,7 +311,7 @@ void test_reader_skips_insignificant_whitespace(void)
     JsonV.get_str_args.json = SPACED;
     JsonV.get_str_args.key = "s";
     JsonV.get_str_args.out = out;
-    JsonV.get_str_args.out_cap = sizeof(out);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(out);
     Json.get_str(json_work);
     TEST_ASSERT_TRUE(JsonV.ok);
     TEST_ASSERT_EQUAL_STRING("v", out);
@@ -362,7 +362,7 @@ void test_write_read_round_trip(void)
     JsonV.get_str_args.json = doc;
     JsonV.get_str_args.key = "s";
     JsonV.get_str_args.out = out;
-    JsonV.get_str_args.out_cap = sizeof(out);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(out);
     Json.get_str(json_work);
     TEST_ASSERT_TRUE(JsonV.ok);
     TEST_ASSERT_EQUAL_STRING("a\"b\\c\nd", out);
@@ -427,31 +427,31 @@ void test_reader_guards(void)
     JsonV.get_str_args.json = "{\"a\":\"x\"}";
     JsonV.get_str_args.key = "b";
     JsonV.get_str_args.out = out;
-    JsonV.get_str_args.out_cap = sizeof(out);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(out);
     Json.get_str(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
     JsonV.get_str_args.json = "[1,2]";
     JsonV.get_str_args.key = "a";
     JsonV.get_str_args.out = out;
-    JsonV.get_str_args.out_cap = sizeof(out);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(out);
     Json.get_str(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
     JsonV.get_str_args.json = EMBED_NULL;
     JsonV.get_str_args.key = "a";
     JsonV.get_str_args.out = out;
-    JsonV.get_str_args.out_cap = sizeof(out);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(out);
     Json.get_str(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
     JsonV.get_str_args.json = "{\"a\":\"x\"}";
     JsonV.get_str_args.key = EMBED_NULL;
     JsonV.get_str_args.out = out;
-    JsonV.get_str_args.out_cap = sizeof(out);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(out);
     Json.get_str(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
     JsonV.get_str_args.json = "{\"a\":\"x\"}";
     JsonV.get_str_args.key = "a";
     JsonV.get_str_args.out = EMBED_NULL;
-    JsonV.get_str_args.out_cap = sizeof(out);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(out);
     Json.get_str(json_work);
     TEST_ASSERT_FALSE(JsonV.ok);
     JsonV.get_str_args.json = "{\"a\":\"x\"}";
@@ -473,7 +473,7 @@ void test_reader_guards(void)
     JsonV.get_str_args.json = "{\"a\" \"x\"}";
     JsonV.get_str_args.key = "a";
     JsonV.get_str_args.out = out;
-    JsonV.get_str_args.out_cap = sizeof(out);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(out);
     Json.get_str(json_work);
     TEST_ASSERT_FALSE(JsonV.ok); // no ':'
     JsonV.get_int_args.json = "{}";
@@ -492,13 +492,13 @@ void test_reader_guards(void)
 void test_a_string_that_does_not_fit_is_refused(void)
 {
     char out[4];
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"abc\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"abc\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("abc", out);
-    TEST_ASSERT_FALSE(get_str("{\"k\":\"abcd\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_FALSE(get_str("{\"k\":\"abcd\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("", out);
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"a\\u00e9\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"a\\u00e9\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("a\xC3\xA9", out);
-    TEST_ASSERT_FALSE(get_str("{\"k\":\"ab\\u00e9\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_FALSE(get_str("{\"k\":\"ab\\u00e9\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("", out);
     TEST_ASSERT_TRUE(get_str("{\"k\":\"\"}", "k", out, 1u));
 }
@@ -513,19 +513,19 @@ void test_rfc8259_s7_a_malformed_string_is_refused(void)
         "{\"j\\x\":1,\"k\":\"\"}", "{\"j\":\"a\\",       "{\"j\":\"a",           "{\"j",
     };
     char out[16];
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(get_str(ROWS[row], "k", out, sizeof(out)), ROWS[row]);
+        TEST_ASSERT_FALSE_MESSAGE(get_str(ROWS[row], "k", out, EMBED_SIZEOF(out)), ROWS[row]);
     }
     // Each surrogate with no partner gives U+FFFD, and the text behind it stays
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834x\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834x\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("\xEF\xBF\xBDx", out);
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834\\n\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834\\n\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("\xEF\xBF\xBD\n", out);
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834\\uE000\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834\\uE000\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("\xEF\xBF\xBD\xEE\x80\x80", out);
-    TEST_ASSERT_FALSE(get_str("{\"k\":\"\\uD834\\uXX\"}", "k", out, sizeof(out)));
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uFFFF\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_FALSE(get_str("{\"k\":\"\\uD834\\uXX\"}", "k", out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uFFFF\"}", "k", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("\xEF\xBF\xBF", out);
 }
 
@@ -534,12 +534,12 @@ void test_rfc8259_s7_a_malformed_string_is_refused(void)
 void test_rfc8259_s8_3_a_name_compares_with_its_escapes_decoded(void)
 {
     char out[8];
-    TEST_ASSERT_TRUE(get_str("{\"\\u006bey\":\"v\"}", "key", out, sizeof(out)));
-    TEST_ASSERT_TRUE(get_str("{\"k\\\"y\":\"v\"}", "k\"y", out, sizeof(out)));
-    TEST_ASSERT_FALSE(get_str("{\"keys\":\"v\"}", "key", out, sizeof(out)));
-    TEST_ASSERT_FALSE(get_str("{\"ke\":\"v\"}", "key", out, sizeof(out)));
-    TEST_ASSERT_FALSE(get_str("{\"kay\":\"v\"}", "key", out, sizeof(out)));
-    TEST_ASSERT_TRUE(get_str("{\"\":\"v\"}", "", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"\\u006bey\":\"v\"}", "key", out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\\\"y\":\"v\"}", "k\"y", out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_FALSE(get_str("{\"keys\":\"v\"}", "key", out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_FALSE(get_str("{\"ke\":\"v\"}", "key", out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_FALSE(get_str("{\"kay\":\"v\"}", "key", out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_TRUE(get_str("{\"\":\"v\"}", "", out, EMBED_SIZEOF(out)));
 }
 
 // The reader steps past each value in front of the member. A value with no end, and a text that is no JSON, end the
@@ -566,14 +566,14 @@ void test_the_reader_steps_past_each_value(void)
         "\"k\":\"v\"",
     };
     char out[8];
-    for (embed_word row = 0u; row < sizeof(FOUND) / sizeof(FOUND[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(FOUND) / EMBED_SIZEOF(FOUND[0]); row++)
     {
-        TEST_ASSERT_TRUE_MESSAGE(get_str(FOUND[row], "k", out, sizeof(out)), FOUND[row]);
+        TEST_ASSERT_TRUE_MESSAGE(get_str(FOUND[row], "k", out, EMBED_SIZEOF(out)), FOUND[row]);
         TEST_ASSERT_EQUAL_STRING("v", out);
     }
-    for (embed_word row = 0u; row < sizeof(LOST) / sizeof(LOST[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(LOST) / EMBED_SIZEOF(LOST[0]); row++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(get_str(LOST[row], "k", out, sizeof(out)), LOST[row]);
+        TEST_ASSERT_FALSE_MESSAGE(get_str(LOST[row], "k", out, EMBED_SIZEOF(out)), LOST[row]);
     }
 }
 
@@ -608,7 +608,7 @@ void test_rfc8259_s6_get_int_takes_a_whole_integer_only(void)
         "{\"n\":0x10}",  "{\"n\":-99999999999999999999}",
     };
     long n = 7;
-    for (embed_word row = 0u; row < sizeof(REFUSED) / sizeof(REFUSED[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(REFUSED) / EMBED_SIZEOF(REFUSED[0]); row++)
     {
         TEST_ASSERT_FALSE_MESSAGE(get_int(REFUSED[row], &n), REFUSED[row]);
         TEST_ASSERT_EQUAL_INT64(7, n);
@@ -641,7 +641,7 @@ void test_a_writer_keeps_whole_pieces(void)
     char buffer[32];
     protocore_json_writer w;
     static const unsigned long LARGEST = ~0ul;
-    for (embed_word cap = 2u; cap < sizeof(buffer); cap++)
+    for (embed_word cap = 2u; cap < EMBED_SIZEOF(buffer); cap++)
     {
         JsonV.init_args.w = &w;
         JsonV.init_args.buf = buffer;
@@ -655,8 +655,8 @@ void test_a_writer_keeps_whole_pieces(void)
         const embed_bool fits = protocore_json_ok(&w);
         TEST_ASSERT_EQUAL_UINT(
             protocore_json_length(&w),
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = protocore_json_c_str(&w), .cap = sizeof(buffer)));
-        TEST_ASSERT_EQUAL(cap > 1u + (sizeof(long) == 8u ? 20u : 10u), fits);
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = protocore_json_c_str(&w), .cap = EMBED_SIZEOF(buffer)));
+        TEST_ASSERT_EQUAL(cap > 1u + (EMBED_SIZEOF(long) == 8u ? 20u : 10u), fits);
         if (!fits)
         {
             // Nothing goes out after the first piece that did not fit
@@ -668,7 +668,7 @@ void test_a_writer_keeps_whole_pieces(void)
             TEST_ASSERT_EQUAL_STRING("[", protocore_json_c_str(&w));
         }
     }
-    TEST_ASSERT_EQUAL_STRING(sizeof(long) == 8u ? "[18446744073709551615" : "[4294967295", buffer);
+    TEST_ASSERT_EQUAL_STRING(EMBED_SIZEOF(long) == 8u ? "[18446744073709551615" : "[4294967295", buffer);
     static const char *const NONE[2] = {EMBED_NULL, ""};
     for (embed_word row = 0u; row < 2u; row++)
     {
@@ -694,7 +694,7 @@ void test_writer_overflow_latches_and_terminates(void)
     protocore_json_writer w;
     JsonV.init_args.w = &w;
     JsonV.init_args.buf = small;
-    JsonV.init_args.cap = sizeof(small);
+    JsonV.init_args.cap = EMBED_SIZEOF(small);
     Json.init(json_work);
     JsonV.begin_object_args.w = &w;
     Json.begin_object(json_work);
@@ -705,9 +705,9 @@ void test_writer_overflow_latches_and_terminates(void)
     JsonV.end_object_args.w = &w;
     Json.end_object(json_work);
     TEST_ASSERT_FALSE(protocore_json_ok(&w));
-    TEST_ASSERT_EQUAL_UINT(sizeof(small) - 1,
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(small) - 1,
                            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX));
-    TEST_ASSERT_TRUE(protocore_json_length(&w) < sizeof(small));
+    TEST_ASSERT_TRUE(protocore_json_length(&w) < EMBED_SIZEOF(small));
 }
 
 // More open containers than JSON_MAX_DEPTH are a structural error.
@@ -800,7 +800,7 @@ void test_rfc8259_s6_get_double_takes_each_form_of_a_number(void)
                                       "{\"n\":2e3}", "{\"n\":25E-1}", "{\"n\":1.5e+2 }",
                                       "{\"n\":-0}"};
     static const double WANT[] = {0.0, -1.5, 1300819380.25, 2000.0, 2.5, 150.0, 0.0};
-    for (embed_word row = 0u; row < sizeof(DOC) / sizeof(DOC[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(DOC) / EMBED_SIZEOF(DOC[0]); row++)
     {
         double got = 7.0;
         TEST_ASSERT_TRUE_MESSAGE(get_double(DOC[row], &got), DOC[row]);
@@ -810,7 +810,7 @@ void test_rfc8259_s6_get_double_takes_each_form_of_a_number(void)
         "{\"n\":}",   "{\"n\":-}",  "{\"n\":01}", "{\"n\":.5}",    "{\"n\":1.}",   "{\"n\":1e}", "{\"n\":1e+}",
         "{\"n\":1x}", "{\"n\":+1}", "{\"n\":1.5", "{\"n\":\"1\"}", "{\"n\":true}", "{\"m\":1}",  "{\"n\":1.2.3}",
     };
-    for (embed_word row = 0u; row < sizeof(REFUSED) / sizeof(REFUSED[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(REFUSED) / EMBED_SIZEOF(REFUSED[0]); row++)
     {
         double got = 7.0;
         TEST_ASSERT_FALSE_MESSAGE(get_double(REFUSED[row], &got), REFUSED[row]);
@@ -835,11 +835,11 @@ void test_lacks_needs_a_whole_object(void)
         "",        "[]",       "{",        "{\"n\":1}",  "{\"a\":1,\"n\":null}", "{\"n\"}",
         "{\"a\"}", "{\"a\":}", "{\"a\":1", "{\"a\":1,}", "{\"a\":1 \"b\":2}",
     };
-    for (embed_word row = 0u; row < sizeof(WITHOUT) / sizeof(WITHOUT[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(WITHOUT) / EMBED_SIZEOF(WITHOUT[0]); row++)
     {
         TEST_ASSERT_TRUE_MESSAGE(lacks(WITHOUT[row], "n"), WITHOUT[row]);
     }
-    for (embed_word row = 0u; row < sizeof(OTHER) / sizeof(OTHER[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(OTHER) / EMBED_SIZEOF(OTHER[0]); row++)
     {
         TEST_ASSERT_FALSE_MESSAGE(lacks(OTHER[row], "n"), OTHER[row]);
     }

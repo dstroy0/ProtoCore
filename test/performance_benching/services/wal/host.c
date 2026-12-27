@@ -131,7 +131,7 @@ int main(void)
 
         embed_u8 rec[256];
         double ns2 = 0.0;
-        HBENCH_NS(2000000, sink += (embed_u32)protocore_wal_record_encode(rec, sizeof(rec), 1, src, 128), ns2);
+        HBENCH_NS(2000000, sink += (embed_u32)protocore_wal_record_encode(rec, EMBED_SIZEOF(rec), 1, src, 128), ns2);
         hbench_row("wal", "record_encode (128 B)", ns2, 128.0);
         (void)sink;
     }
@@ -167,11 +167,12 @@ int main(void)
         protocore_dbm_open(&db, &wal);
         char keys[100][8];
         embed_u8 val[64];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (val), .val = (embed_u8)(0x5A), .bytes = (sizeof(val)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (val), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(val)));
         for (int k = 0; k < 100; k++)
         {
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(keys[k]), .cap = (embed_word)(sizeof(keys[k])),
-                             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("k") - 1u), "k"},
+            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(keys[k]),
+                             .cap = (embed_word)(EMBED_SIZEOF(keys[k])),
+                             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("k") - 1u), "k"},
                                                           {MMGR_FK_DEC, 5u, 0u, EMBED_NULL},
                                                           MMGR_END},
                              .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(k))}, .nvals = 1u));
@@ -181,7 +182,7 @@ int main(void)
             protocore_dbm_put(
                 &db, keys[k],
                 (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (keys[k]), .cap = MMGR_CARCER_MAX), val,
-                sizeof(val));
+                EMBED_SIZEOF(val));
         }
         int idx = 0;
         double nput = 0.0;
@@ -191,7 +192,7 @@ int main(void)
                 protocore_dbm_put(
                     &db, keys[idx],
                     (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (keys[idx]), .cap = MMGR_CARCER_MAX), val,
-                    sizeof(val));
+                    EMBED_SIZEOF(val));
                 idx = (idx + 1) % 100;
             },
             nput);
@@ -206,7 +207,7 @@ int main(void)
                 sink += protocore_dbm_get(
                     &db, keys[idx],
                     (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (keys[idx]), .cap = MMGR_CARCER_MAX), out,
-                    sizeof(out));
+                    EMBED_SIZEOF(out));
                 idx = (idx + 1) % 100;
             },
             nget);
@@ -229,25 +230,26 @@ int main(void)
         {
             char id[8];
             char doc[80];
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (embed_word)(sizeof(id)),
-                             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("u") - 1u), "u"},
+            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (embed_word)(EMBED_SIZEOF(id)),
+                             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("u") - 1u), "u"},
                                                           {MMGR_FK_DEC, 5u, 0u, EMBED_NULL},
                                                           MMGR_END},
                              .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(k))}, .nvals = 1u));
-            ((int)EMBED_CALL(
-                numer.build, NumerosCfg, .out = (char *)(doc), .cap = (embed_word)(sizeof(doc)),
-                .spec =
-                    (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"city\":\"") - 1u), "{\"city\":\""},
-                                         MMGR_STR,
-                                         {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\",\"age\":") - 1u), "\",\"age\":"},
-                                         MMGR_I64,
-                                         {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"n\":") - 1u), ",\"n\":"},
-                                         MMGR_I64,
-                                         {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"},
-                                         MMGR_END},
-                .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)((k % 2) ? "paris" : "lyon")),
-                                            MMGR_VI64((embed_i64)(20 + k % 40)), MMGR_VI64((embed_i64)(k))},
-                .nvals = 3u));
+            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(doc), .cap = (embed_word)(EMBED_SIZEOF(doc)),
+                             .spec =
+                                 (const mmgr_field[]){
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"city\":\"") - 1u), "{\"city\":\""},
+                                     MMGR_STR,
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\",\"age\":") - 1u), "\",\"age\":"},
+                                     MMGR_I64,
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"n\":") - 1u), ",\"n\":"},
+                                     MMGR_I64,
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"},
+                                     MMGR_END},
+                             .vals =
+                                 (const mmgr_fval[]){MMGR_VSTR((const char *)((k % 2) ? "paris" : "lyon")),
+                                                     MMGR_VI64((embed_i64)(20 + k % 40)), MMGR_VI64((embed_i64)(k))},
+                             .nvals = 3u));
             protocore_docstore_put(
                 &ds, id, (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX),
                 (const embed_u8 *)doc,
@@ -276,7 +278,7 @@ int main(void)
         hbench_row("sqlite", "varint_decode", nv, 0);
 
         // A full table scan of the 40-row, 2-level b-tree fixture: ns per row.
-        struct RamDisk m = {(embed_u8 *)DB_MULTIPAGE, sizeof(DB_MULTIPAGE)};
+        struct RamDisk m = {(embed_u8 *)DB_MULTIPAGE, EMBED_SIZEOF(DB_MULTIPAGE)};
         double ns = 0.0;
         HBENCH_NS(
             20000,
@@ -311,7 +313,7 @@ int main(void)
         const embed_word lens[] = {3, 10, 17};
         volatile embed_word sink = 0;
         double ne = 0.0;
-        HBENCH_NS(2000000, sink += resp_encode(out, sizeof(out), args, lens, 3), ne);
+        HBENCH_NS(2000000, sink += resp_encode(out, EMBED_SIZEOF(out), args, lens, 3), ne);
         hbench_row("resp", "encode_command (3 args)", ne, (double)(3 + 10 + 17));
 
         const embed_u8 bulk[] = "$17\r\nhello-world-value\r\n";
@@ -320,7 +322,7 @@ int main(void)
             5000000,
             {
                 RespReply r;
-                if (resp_take(&r, bulk, sizeof(bulk) - 1))
+                if (resp_take(&r, bulk, EMBED_SIZEOF(bulk) - 1))
                 {
                     sink += r.str_len;
                 }

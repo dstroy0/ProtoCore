@@ -96,21 +96,21 @@ void dbench_run(void)
 
         // parse a whole report frame (header/footer/length checks + 16 gate energies) - bulk over 45B
         Hmmd.parse_report_args.frame = REPORT;
-        Hmmd.parse_report_args.len = sizeof(REPORT);
+        Hmmd.parse_report_args.len = EMBED_SIZEOF(REPORT);
         Hmmd.parse_report_args.out = &r;
         // Each entry call stays inside its DBENCH_OP / DBENCH_BULK so the timed loop measures the
         // codec, not the read that follows it. Args that do not vary are staged once, above.
-        DBENCH_BULK("Hmmd.parse_report", 100000, sizeof(REPORT),
+        DBENCH_BULK("Hmmd.parse_report", 100000, EMBED_SIZEOF(REPORT),
                     (Hmmd.parse_report(protocore_hmmd_span()), bsink ^= Hmmd.ok));
         // reassemble one full frame octet-by-octet through the resyncing stream (reset + 45 pushes)
         DBENCH_OP("Hmmd.stream_push x45", 20000, sink += hmmd_reassemble(REPORT, &r));
         // build a full open-command-mode frame (FD FC FB FA .. 04 03 02 01)
         Hmmd.cmd_open_args.buf = cmd;
-        Hmmd.cmd_open_args.cap = sizeof(cmd);
+        Hmmd.cmd_open_args.cap = EMBED_SIZEOF(cmd);
         DBENCH_OP("Hmmd.cmd_open", 100000, (Hmmd.cmd_open(protocore_hmmd_span()), sink += Hmmd.n));
         // decode one command-ACK frame
         Hmmd.parse_ack_args.frame = ACK;
-        Hmmd.parse_ack_args.len = sizeof(ACK);
+        Hmmd.parse_ack_args.len = EMBED_SIZEOF(ACK);
         Hmmd.parse_ack_args.out = &a;
         DBENCH_OP("Hmmd.parse_ack", 100000, (Hmmd.parse_ack(protocore_hmmd_span()), bsink ^= Hmmd.ok));
 

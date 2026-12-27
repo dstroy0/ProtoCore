@@ -250,15 +250,17 @@ void test_lock_oversized_path_and_token_are_refused(void)
     Webdav.lock_init(webdav_work, &t);
 
     char long_path[PROTOCORE_DAV_LOCK_PATH_MAX + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_path), .val = (embed_u8)('p'), .bytes = (sizeof(long_path) - 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_path), .val = (embed_u8)('p'),
+               .bytes = (EMBED_SIZEOF(long_path) - 1));
     long_path[0] = '/';
-    long_path[sizeof(long_path) - 1] = '\0';
+    long_path[EMBED_SIZEOF(long_path) - 1] = '\0';
     const DavLock *webdav_ptr = Webdav.lock_acquire(webdav_work, &t, long_path, "tok", EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NULL(webdav_ptr);
 
     char long_token[PROTOCORE_DAV_LOCK_TOKEN_MAX + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_token), .val = (embed_u8)('t'), .bytes = (sizeof(long_token) - 1));
-    long_token[sizeof(long_token) - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_token), .val = (embed_u8)('t'),
+               .bytes = (EMBED_SIZEOF(long_token) - 1));
+    long_token[EMBED_SIZEOF(long_token) - 1] = '\0';
     webdav_ptr = Webdav.lock_acquire(webdav_work, &t, "/r", long_token, EMBED_TRUE, EMBED_FALSE, 0);
     TEST_ASSERT_NULL(webdav_ptr);
 
@@ -295,38 +297,39 @@ void test_if_header_state_token(void)
     char out[64];
 
     embed_bool webdav_ok = Webdav.if_token(
-        webdav_work, "(<urn:uuid:181d4fae-7d8c-11d0-a765-00a0c91e6bf2> [\"I am an ETag\"])", out, sizeof(out));
+        webdav_work, "(<urn:uuid:181d4fae-7d8c-11d0-a765-00a0c91e6bf2> [\"I am an ETag\"])", out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(webdav_ok);
     TEST_ASSERT_EQUAL_STRING("urn:uuid:181d4fae-7d8c-11d0-a765-00a0c91e6bf2", out);
 
     // "Not" prefixes the condition; the first Coded-URL is still the token the list names.
-    webdav_ok = Webdav.if_token(webdav_work, "(Not <urn:uuid:181d4fae-7d8c-11d0-a765-00a0c91e6bf2>)", out, sizeof(out));
+    webdav_ok =
+        Webdav.if_token(webdav_work, "(Not <urn:uuid:181d4fae-7d8c-11d0-a765-00a0c91e6bf2>)", out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(webdav_ok);
     TEST_ASSERT_EQUAL_STRING("urn:uuid:181d4fae-7d8c-11d0-a765-00a0c91e6bf2", out);
 
     // Tagged-list: the Resource-Tag before the '(' is not the state token.
-    webdav_ok = Webdav.if_token(webdav_work, "</resource1> (<opaquelocktoken:abc-pc>)", out, sizeof(out));
+    webdav_ok = Webdav.if_token(webdav_work, "</resource1> (<opaquelocktoken:abc-pc>)", out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(webdav_ok);
     TEST_ASSERT_EQUAL_STRING("opaquelocktoken:abc-pc", out);
 
     // An entity-tag-only condition carries no state token.
-    webdav_ok = Webdav.if_token(webdav_work, "([\"I am another ETag\"])", out, sizeof(out));
+    webdav_ok = Webdav.if_token(webdav_work, "([\"I am another ETag\"])", out, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(webdav_ok);
     // No condition list at all.
-    webdav_ok = Webdav.if_token(webdav_work, "<opaquelocktoken:abc>", out, sizeof(out));
+    webdav_ok = Webdav.if_token(webdav_work, "<opaquelocktoken:abc>", out, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(webdav_ok);
     // Unterminated Coded-URL.
-    webdav_ok = Webdav.if_token(webdav_work, "(<opaquelocktoken:abc", out, sizeof(out));
+    webdav_ok = Webdav.if_token(webdav_work, "(<opaquelocktoken:abc", out, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(webdav_ok);
 
     // The parser refuses a token that does not fit, and does not truncate it.
     char tiny[8];
-    webdav_ok = Webdav.if_token(webdav_work, "(<opaquelocktoken:abc>)", tiny, sizeof(tiny));
+    webdav_ok = Webdav.if_token(webdav_work, "(<opaquelocktoken:abc>)", tiny, EMBED_SIZEOF(tiny));
     TEST_ASSERT_FALSE(webdav_ok);
 
-    webdav_ok = Webdav.if_token(webdav_work, EMBED_NULL, out, sizeof(out));
+    webdav_ok = Webdav.if_token(webdav_work, EMBED_NULL, out, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(webdav_ok);
-    webdav_ok = Webdav.if_token(webdav_work, "(<a>)", EMBED_NULL, sizeof(out));
+    webdav_ok = Webdav.if_token(webdav_work, "(<a>)", EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(webdav_ok);
     webdav_ok = Webdav.if_token(webdav_work, "(<a>)", out, 0);
     TEST_ASSERT_FALSE(webdav_ok);
@@ -386,7 +389,7 @@ void test_method_classification(void)
         {"propfind", DAV_M_UNSUPPORTED},
         {"Get", DAV_M_UNSUPPORTED},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         WebDavMethod webdav_value = Webdav.method(webdav_work, CASES[i].name);
         TEST_ASSERT_EQUAL_INT_MESSAGE(CASES[i].want, webdav_value, CASES[i].name);
@@ -402,23 +405,23 @@ void test_xml_escape(void)
 {
     char out[128];
 
-    embed_word webdav_n = Webdav.xml_escape(webdav_work, out, sizeof(out), "&<>\"'");
+    embed_word webdav_n = Webdav.xml_escape(webdav_work, out, EMBED_SIZEOF(out), "&<>\"'");
     TEST_ASSERT_EQUAL_size_t(
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("&amp;&lt;&gt;&quot;&apos;"), .cap = MMGR_CARCER_MAX),
         webdav_n);
     TEST_ASSERT_EQUAL_STRING("&amp;&lt;&gt;&quot;&apos;", out);
 
-    webdav_n = Webdav.xml_escape(webdav_work, out, sizeof(out), "/a b/c.txt");
+    webdav_n = Webdav.xml_escape(webdav_work, out, EMBED_SIZEOF(out), "/a b/c.txt");
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("/a b/c.txt"), .cap = MMGR_CARCER_MAX),
                              webdav_n);
     TEST_ASSERT_EQUAL_STRING("/a b/c.txt", out);
 
-    webdav_n = Webdav.xml_escape(webdav_work, out, sizeof(out), "");
+    webdav_n = Webdav.xml_escape(webdav_work, out, EMBED_SIZEOF(out), "");
     TEST_ASSERT_EQUAL_size_t(0, webdav_n);
     TEST_ASSERT_EQUAL_STRING("", out);
 
     // A closing tag smuggled into an href cannot survive the escape.
-    Webdav.xml_escape(webdav_work, out, sizeof(out), "</D:href><D:evil/>");
+    Webdav.xml_escape(webdav_work, out, EMBED_SIZEOF(out), "</D:href><D:evil/>");
     TEST_ASSERT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
                                            .other = ("<"), .other_cap = MMGR_CARCER_MAX)));
@@ -428,10 +431,10 @@ void test_xml_escape(void)
 
     // The result is always NUL-terminated inside the caller's buffer, whatever gets clipped.
     char small[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)(0x7F), .bytes = (sizeof(small)));
-    webdav_n = Webdav.xml_escape(webdav_work, small, sizeof(small), "&&&&&&&&");
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)(0x7F), .bytes = (EMBED_SIZEOF(small)));
+    webdav_n = Webdav.xml_escape(webdav_work, small, EMBED_SIZEOF(small), "&&&&&&&&");
     embed_word n = webdav_n;
-    TEST_ASSERT_TRUE(n < sizeof(small));
+    TEST_ASSERT_TRUE(n < EMBED_SIZEOF(small));
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX), n);
     webdav_n = Webdav.xml_escape(webdav_work, small, 0, "x");
     TEST_ASSERT_EQUAL_size_t(0, webdav_n);
@@ -444,48 +447,48 @@ void test_destination_header_path(void)
 {
     char out[128];
 
-    embed_bool webdav_ok = Webdav.dest_path(webdav_work, "http://host/p/q", out, sizeof(out));
+    embed_bool webdav_ok = Webdav.dest_path(webdav_work, "http://host/p/q", out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(webdav_ok);
     TEST_ASSERT_EQUAL_STRING("/p/q", out);
-    webdav_ok = Webdav.dest_path(webdav_work, "https://host:8080/p/q", out, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, "https://host:8080/p/q", out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(webdav_ok);
     TEST_ASSERT_EQUAL_STRING("/p/q", out);
-    webdav_ok = Webdav.dest_path(webdav_work, "/p/q", out, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, "/p/q", out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(webdav_ok);
     TEST_ASSERT_EQUAL_STRING("/p/q", out);
 
     // RFC 3986 sec 2.1: %20 is a space, and the hex digits are case-insensitive.
-    webdav_ok = Webdav.dest_path(webdav_work, "/a%20b/c%2Fd", out, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, "/a%20b/c%2Fd", out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(webdav_ok);
     TEST_ASSERT_EQUAL_STRING("/a b/c/d", out);
-    webdav_ok = Webdav.dest_path(webdav_work, "/a%2fb", out, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, "/a%2fb", out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(webdav_ok);
     TEST_ASSERT_EQUAL_STRING("/a/b", out);
 
     // A malformed escape is not a path.
-    webdav_ok = Webdav.dest_path(webdav_work, "/a%zzb", out, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, "/a%zzb", out, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(webdav_ok);
-    webdav_ok = Webdav.dest_path(webdav_work, "/a%2", out, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, "/a%2", out, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(webdav_ok);
-    webdav_ok = Webdav.dest_path(webdav_work, "/a%", out, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, "/a%", out, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(webdav_ok);
     // An authority with no path names no resource, and the parser refuses a relative reference.
-    webdav_ok = Webdav.dest_path(webdav_work, "http://host", out, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, "http://host", out, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(webdav_ok);
-    webdav_ok = Webdav.dest_path(webdav_work, "p/q", out, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, "p/q", out, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(webdav_ok);
 
     // Overflow is a refusal, and not a truncated path.
     char tiny[4];
     webdav_ok = Webdav.dest_path(webdav_work, "/abcdefg", out, 4);
     TEST_ASSERT_FALSE(webdav_ok);
-    webdav_ok = Webdav.dest_path(webdav_work, "/ab", tiny, sizeof(tiny));
+    webdav_ok = Webdav.dest_path(webdav_work, "/ab", tiny, EMBED_SIZEOF(tiny));
     TEST_ASSERT_TRUE(webdav_ok);
     TEST_ASSERT_EQUAL_STRING("/ab", tiny);
 
-    webdav_ok = Webdav.dest_path(webdav_work, EMBED_NULL, out, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, EMBED_NULL, out, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(webdav_ok);
-    webdav_ok = Webdav.dest_path(webdav_work, "/p", EMBED_NULL, sizeof(out));
+    webdav_ok = Webdav.dest_path(webdav_work, "/p", EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_FALSE(webdav_ok);
     webdav_ok = Webdav.dest_path(webdav_work, "/p", out, 0);
     TEST_ASSERT_FALSE(webdav_ok);
@@ -497,7 +500,7 @@ void test_destination_header_path(void)
 void test_multistatus_document_shape(void)
 {
     char buf[2048];
-    embed_word webdav_n = Webdav.ms_begin(webdav_work, buf, sizeof(buf), 0);
+    embed_word webdav_n = Webdav.ms_begin(webdav_work, buf, EMBED_SIZEOF(buf), 0);
     embed_word len = webdav_n;
     TEST_ASSERT_TRUE(len > 0);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
@@ -507,7 +510,7 @@ void test_multistatus_document_shape(void)
         cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX,
         .other = ("<D:multistatus xmlns:D=\"DAV:\">"), .other_cap = MMGR_CARCER_MAX)));
 
-    webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dir/", EMBED_TRUE, 0, "", "");
+    webdav_n = Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), len, "/dir/", EMBED_TRUE, 0, "", "");
     len = webdav_n;
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX,
@@ -516,7 +519,7 @@ void test_multistatus_document_shape(void)
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX,
                                            .other = ("<D:collection/>"), .other_cap = MMGR_CARCER_MAX)));
 
-    webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dir/f.txt", EMBED_FALSE, 1234,
+    webdav_n = Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), len, "/dir/f.txt", EMBED_FALSE, 1234,
                                "Sun, 06 Nov 1994 08:49:37 GMT", "text/plain");
     len = webdav_n;
     TEST_ASSERT_NOT_NULL(
@@ -544,7 +547,7 @@ void test_multistatus_document_shape(void)
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (file_entry), .cap = MMGR_CARCER_MAX,
                                            .other = ("<D:collection/>"), .other_cap = MMGR_CARCER_MAX)));
 
-    webdav_n = Webdav.ms_end(webdav_work, buf, sizeof(buf), len);
+    webdav_n = Webdav.ms_end(webdav_work, buf, EMBED_SIZEOF(buf), len);
     len = webdav_n;
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), len);
     TEST_ASSERT_NOT_NULL(
@@ -552,9 +555,9 @@ void test_multistatus_document_shape(void)
                                            .other = ("</D:multistatus>"), .other_cap = MMGR_CARCER_MAX)));
 
     // The builder escapes an href with XML metacharacters where it goes into the document.
-    webdav_n = Webdav.ms_begin(webdav_work, buf, sizeof(buf), 0);
+    webdav_n = Webdav.ms_begin(webdav_work, buf, EMBED_SIZEOF(buf), 0);
     len = webdav_n;
-    webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/a&b<c>", EMBED_FALSE, 1, "", "");
+    webdav_n = Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), len, "/a&b<c>", EMBED_FALSE, 1, "", "");
     len = webdav_n;
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX,
@@ -566,10 +569,10 @@ void test_multistatus_document_shape(void)
 void test_multistatus_entry_is_atomic(void)
 {
     char buf[256];
-    embed_word webdav_n = Webdav.ms_begin(webdav_work, buf, sizeof(buf), 0);
+    embed_word webdav_n = Webdav.ms_begin(webdav_work, buf, EMBED_SIZEOF(buf), 0);
     embed_word len = webdav_n;
     embed_word before = len;
-    webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dir/some-long-name.txt", EMBED_FALSE, 1234,
+    webdav_n = Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), len, "/dir/some-long-name.txt", EMBED_FALSE, 1234,
                                "Sun, 06 Nov 1994 08:49:37 GMT", "text/plain");
     embed_word after = webdav_n;
     TEST_ASSERT_EQUAL_size_t(before, after);
@@ -581,9 +584,9 @@ void test_multistatus_entry_is_atomic(void)
     // The same is true of begin and end against a buffer that cannot hold them.
     char tiny[8];
     tiny[0] = '\0';
-    webdav_n = Webdav.ms_begin(webdav_work, tiny, sizeof(tiny), 0);
+    webdav_n = Webdav.ms_begin(webdav_work, tiny, EMBED_SIZEOF(tiny), 0);
     TEST_ASSERT_EQUAL_size_t(0, webdav_n);
-    webdav_n = Webdav.ms_end(webdav_work, tiny, sizeof(tiny), 0);
+    webdav_n = Webdav.ms_end(webdav_work, tiny, EMBED_SIZEOF(tiny), 0);
     TEST_ASSERT_EQUAL_size_t(0, webdav_n);
 }
 
@@ -607,7 +610,8 @@ void test_proppatch_multistatus_echoes_the_requested_properties(void)
         "  </D:remove>\n"
         "</D:propertyupdate>";
     char buf[2048];
-    embed_word webdav_n = Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/bar.html", BODY, sizeof(BODY) - 1);
+    embed_word webdav_n =
+        Webdav.proppatch_ms(webdav_work, buf, EMBED_SIZEOF(buf), "/bar.html", BODY, EMBED_SIZEOF(BODY) - 1);
     embed_word n = webdav_n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
@@ -651,7 +655,8 @@ void test_proppatch_does_not_echo_injected_markup(void)
     char buf[2048];
 
     static const char INJECT[] = "<D:prop><evil attr=\"a\"><b\"/></D:prop>";
-    embed_word webdav_n = Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/r", INJECT, sizeof(INJECT) - 1);
+    embed_word webdav_n =
+        Webdav.proppatch_ms(webdav_work, buf, EMBED_SIZEOF(buf), "/r", INJECT, EMBED_SIZEOF(INJECT) - 1);
     embed_word n = webdav_n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_NULL(
@@ -659,7 +664,8 @@ void test_proppatch_does_not_echo_injected_markup(void)
                                            .other = ("<b\""), .other_cap = MMGR_CARCER_MAX)));
 
     static const char UNTERMINATED[] = "<D:prop><never-closed";
-    webdav_n = Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/r", UNTERMINATED, sizeof(UNTERMINATED) - 1);
+    webdav_n =
+        Webdav.proppatch_ms(webdav_work, buf, EMBED_SIZEOF(buf), "/r", UNTERMINATED, EMBED_SIZEOF(UNTERMINATED) - 1);
     n = webdav_n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_NULL(
@@ -670,7 +676,7 @@ void test_proppatch_does_not_echo_injected_markup(void)
         .other = ("<D:status>HTTP/1.1 403 Forbidden</D:status>"), .other_cap = MMGR_CARCER_MAX)));
 
     // An empty body still produces a well-formed document with no properties in it.
-    webdav_n = Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/r", "", 0);
+    webdav_n = Webdav.proppatch_ms(webdav_work, buf, EMBED_SIZEOF(buf), "/r", "", 0);
     n = webdav_n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_NOT_NULL(
@@ -679,7 +685,7 @@ void test_proppatch_does_not_echo_injected_markup(void)
 
     // A destination too small for even the fixed markup yields 0 and a valid empty C string.
     char tiny[16];
-    webdav_n = Webdav.proppatch_ms(webdav_work, tiny, sizeof(tiny), "/r", "", 0);
+    webdav_n = Webdav.proppatch_ms(webdav_work, tiny, EMBED_SIZEOF(tiny), "/r", "", 0);
     TEST_ASSERT_EQUAL_size_t(0, webdav_n);
     TEST_ASSERT_EQUAL_STRING("", tiny);
 }
@@ -707,7 +713,7 @@ static unsigned count_of(const char *document, const char *want)
 void test_a_list_is_whole_at_each_size_of_the_buffer(void)
 {
     static char buf[1200];
-    for (embed_word cap = 400u; cap <= sizeof(buf); cap++)
+    for (embed_word cap = 400u; cap <= EMBED_SIZEOF(buf); cap++)
     {
         embed_word len = Webdav.ms_begin(webdav_work, buf, cap, 0u);
         embed_word before = 0u;
@@ -733,15 +739,17 @@ void test_an_href_goes_in_whole(void)
     static char href[102];
     static char want[520];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = href, .val = (embed_u8)'&', .bytes = 100u);
-    embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = want, .src = "<D:href>", .cap = sizeof(want));
+    embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = want, .src = "<D:href>", .cap = EMBED_SIZEOF(want));
     for (unsigned mark = 0u; mark < 100u; mark++)
     {
-        at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = want + at, .src = "&amp;", .cap = sizeof(want) - at);
+        at +=
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = want + at, .src = "&amp;", .cap = EMBED_SIZEOF(want) - at);
     }
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = want + at, .src = "</D:href>", .cap = sizeof(want) - at);
-    (void)Webdav.ms_entry(webdav_work, buf, sizeof(buf), 0u, href, EMBED_TRUE, 0u, "", "");
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = want + at, .src = "</D:href>",
+                     .cap = EMBED_SIZEOF(want) - at);
+    (void)Webdav.ms_entry(webdav_work, buf, EMBED_SIZEOF(buf), 0u, href, EMBED_TRUE, 0u, "", "");
     TEST_ASSERT_EQUAL_UINT(1u, count_of(buf, want));
-    TEST_ASSERT_TRUE(Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), href, "", 0u) > 0u);
+    TEST_ASSERT_TRUE(Webdav.proppatch_ms(webdav_work, buf, EMBED_SIZEOF(buf), href, "", 0u) > 0u);
     TEST_ASSERT_EQUAL_UINT(1u, count_of(buf, want));
 }
 
@@ -755,9 +763,9 @@ void test_a_proppatch_answer_is_whole_or_absent(void)
         "end-has-about-one-hundred-and-thirty/></D:prop>";
     static char buf[900];
     embed_bool fitted = EMBED_FALSE;
-    for (embed_word cap = 0u; cap <= sizeof(buf); cap++)
+    for (embed_word cap = 0u; cap <= EMBED_SIZEOF(buf); cap++)
     {
-        const embed_word len = Webdav.proppatch_ms(webdav_work, buf, cap, "/f", BODY, sizeof(BODY) - 1u);
+        const embed_word len = Webdav.proppatch_ms(webdav_work, buf, cap, "/f", BODY, EMBED_SIZEOF(BODY) - 1u);
         if (len == 0u)
         {
             TEST_ASSERT_FALSE(fitted);
@@ -800,11 +808,11 @@ void test_the_walk_over_a_proppatch_body(void)
         {"text", 0u},
     };
     char buf[1024];
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
         const embed_word body_len =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ROWS[row].body, .cap = MMGR_CARCER_MAX);
-        TEST_ASSERT_TRUE(Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/f", ROWS[row].body, body_len) > 0u);
+        TEST_ASSERT_TRUE(Webdav.proppatch_ms(webdav_work, buf, EMBED_SIZEOF(buf), "/f", ROWS[row].body, body_len) > 0u);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(ROWS[row].names, count_of(buf, "<k/>"), ROWS[row].body);
     }
 }
@@ -814,12 +822,12 @@ void test_a_proppatch_answer_has_a_limit(void)
 {
     static char body[16u + 4u * (PROTOCORE_WEBDAV_MAX_PROPS + 3u)];
     static char buf[2048];
-    embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body, .src = "<D:prop>", .cap = sizeof(body));
+    embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body, .src = "<D:prop>", .cap = EMBED_SIZEOF(body));
     for (unsigned prop = 0u; prop < PROTOCORE_WEBDAV_MAX_PROPS + 3u; prop++)
     {
-        at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body + at, .src = "<k/>", .cap = sizeof(body) - at);
+        at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body + at, .src = "<k/>", .cap = EMBED_SIZEOF(body) - at);
     }
-    TEST_ASSERT_TRUE(Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/f", body, at) > 0u);
+    TEST_ASSERT_TRUE(Webdav.proppatch_ms(webdav_work, buf, EMBED_SIZEOF(buf), "/f", body, at) > 0u);
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_WEBDAV_MAX_PROPS, count_of(buf, "<k/>"));
 }
 
@@ -842,9 +850,9 @@ void test_a_destination_path_keeps_its_own_text(void)
         {"http://", EMBED_NULL},
     };
     char out[64];
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
-        const embed_bool ok = Webdav.dest_path(webdav_work, ROWS[row].value, out, sizeof(out));
+        const embed_bool ok = Webdav.dest_path(webdav_work, ROWS[row].value, out, EMBED_SIZEOF(out));
         TEST_ASSERT_EQUAL_MESSAGE(ROWS[row].path != EMBED_NULL, ok, ROWS[row].value);
         if (ROWS[row].path != EMBED_NULL)
         {
@@ -894,7 +902,7 @@ void test_a_token_needs_its_brackets(void)
     DavLockTable t;
     Webdav.lock_init(webdav_work, &t);
     TEST_ASSERT_NOT_NULL(Webdav.lock_acquire(webdav_work, &t, "/a", "tok", EMBED_TRUE, EMBED_FALSE, 0u));
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
         TEST_ASSERT_EQUAL_MESSAGE(ROWS[row].writes,
                                   Webdav.lock_can_write(webdav_work, &t, "/a", ROWS[row].value, EMBED_FALSE),

@@ -30,8 +30,8 @@ static const embed_u32 NEMA_PREFIX[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2};
 
 static void assert_under_nema(const embed_u32 *root, embed_word len, const char *what)
 {
-    TEST_ASSERT_TRUE_MESSAGE(len > sizeof(NEMA_PREFIX) / sizeof(NEMA_PREFIX[0]), what);
-    for (embed_word i = 0; i < sizeof(NEMA_PREFIX) / sizeof(NEMA_PREFIX[0]); i++)
+    TEST_ASSERT_TRUE_MESSAGE(len > EMBED_SIZEOF(NEMA_PREFIX) / EMBED_SIZEOF(NEMA_PREFIX[0]), what);
+    for (embed_word i = 0; i < EMBED_SIZEOF(NEMA_PREFIX) / EMBED_SIZEOF(NEMA_PREFIX[0]); i++)
     {
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(NEMA_PREFIX[i], root[i], what);
     }
@@ -50,7 +50,7 @@ void test_roots_sit_under_the_nema_enterprise_arc(void)
 // 1203 dynamic message signs off .3. Thus a controller object can never be read as a sign object.
 void test_device_class_arc_separates_1202_from_1203(void)
 {
-    const embed_word k = sizeof(NEMA_PREFIX) / sizeof(NEMA_PREFIX[0]); // index of the device-class arc
+    const embed_word k = EMBED_SIZEOF(NEMA_PREFIX) / EMBED_SIZEOF(NEMA_PREFIX[0]); // index of the device-class arc
 
     TEST_ASSERT_EQUAL_UINT32(1u, NTCIP_1202_MAX_PHASES[k]);
     TEST_ASSERT_EQUAL_UINT32(1u, NTCIP_1202_PHASE_MIN_GREEN[k]);
@@ -94,7 +94,7 @@ void test_oid_builder_appends_the_instance(void)
 {
     embed_u32 out[24];
     embed_word n = protocore_ntcip_oid(NTCIP_1202_PHASE_MIN_GREEN, NTCIP_1202_PHASE_MIN_GREEN_LEN, 4, out,
-                                       sizeof(out) / sizeof(out[0]));
+                                       EMBED_SIZEOF(out) / EMBED_SIZEOF(out[0]));
 
     TEST_ASSERT_EQUAL_UINT(NTCIP_1202_PHASE_MIN_GREEN_LEN + 1u, n);
     for (embed_word i = 0; i < NTCIP_1202_PHASE_MIN_GREEN_LEN; i++)
@@ -108,8 +108,8 @@ void test_oid_builder_appends_the_instance(void)
 void test_oid_builder_scalar_takes_zero(void)
 {
     embed_u32 out[24];
-    embed_word n =
-        protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, NTCIP_1202_MAX_PHASES_LEN, 0, out, sizeof(out) / sizeof(out[0]));
+    embed_word n = protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, NTCIP_1202_MAX_PHASES_LEN, 0, out,
+                                       EMBED_SIZEOF(out) / EMBED_SIZEOF(out[0]));
 
     TEST_ASSERT_EQUAL_UINT(NTCIP_1202_MAX_PHASES_LEN + 1u, n);
     TEST_ASSERT_EQUAL_UINT32(0u, out[n - 1]);
@@ -117,7 +117,7 @@ void test_oid_builder_scalar_takes_zero(void)
     // the same root with a different index is a different OID
     embed_u32 other[24];
     TEST_ASSERT_EQUAL_UINT(n, protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, NTCIP_1202_MAX_PHASES_LEN, 1, other,
-                                                  sizeof(other) / sizeof(other[0])));
+                                                  EMBED_SIZEOF(other) / EMBED_SIZEOF(other[0])));
     TEST_ASSERT_EQUAL_UINT32(1u, other[n - 1]);
     TEST_ASSERT_NOT_EQUAL(out[n - 1], other[n - 1]);
 }
@@ -141,10 +141,11 @@ void test_oid_builder_refuses_a_short_buffer(void)
 void test_oid_builder_null_guards(void)
 {
     embed_u32 out[24];
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_ntcip_oid(EMBED_NULL, 4, 0, out, sizeof(out) / sizeof(out[0])));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_ntcip_oid(EMBED_NULL, 4, 0, out, EMBED_SIZEOF(out) / EMBED_SIZEOF(out[0])));
     TEST_ASSERT_EQUAL_UINT(0u,
                            protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, NTCIP_1202_MAX_PHASES_LEN, 0, EMBED_NULL, 24));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, 0, 0, out, sizeof(out) / sizeof(out[0])));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, 0, 0, out, EMBED_SIZEOF(out) / EMBED_SIZEOF(out[0])));
 }
 
 // The published length constant must match the array it describes, or every caller walks off the end.

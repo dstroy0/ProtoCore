@@ -44,12 +44,12 @@ void dbench_run(void)
         DBENCH_BANNER("openadr");
         volatile embed_word sink = 0;
         DBENCH_OP("protocore_openadr_event x2 intervals", 20000,
-                  sink += protocore_openadr_event("program-1", "peak", iv2, 2, out, sizeof(out)));
+                  sink += protocore_openadr_event("program-1", "peak", iv2, 2, out, EMBED_SIZEOF(out)));
         DBENCH_OP("protocore_openadr_event x8 intervals", 10000,
-                  sink += protocore_openadr_event("program-1", "day-ahead", iv8, 8, out, sizeof(out)));
+                  sink += protocore_openadr_event("program-1", "day-ahead", iv8, 8, out, EMBED_SIZEOF(out)));
         DBENCH_OP("protocore_openadr_report reading", 20000,
-                  sink +=
-                  protocore_openadr_report("program-1", "event-9", "meter-A", -2.5, 1720000000u, out, sizeof(out)));
+                  sink += protocore_openadr_report("program-1", "event-9", "meter-A", -2.5, 1720000000u, out,
+                                                   EMBED_SIZEOF(out)));
         (void)sink;
         DBENCH_DONE();
     }

@@ -110,7 +110,7 @@ embed_bool rate_limit_check(embed_u8 slot_id)
     embed_u32 remain_ms = (s_mw.rl_window_ms > elapsed) ? (s_mw.rl_window_ms - elapsed) : 0;
     char secs[12];
     // Fails closed to an empty string on its own. Thus there is no failure arm to write here.
-    EMBED_CALL(numer.build, NumerosCfg, .out = secs, .cap = sizeof(secs), .spec = RETRY_AFTER,
+    EMBED_CALL(numer.build, NumerosCfg, .out = secs, .cap = EMBED_SIZEOF(secs), .spec = RETRY_AFTER,
                .vals = (const mmgr_fval[]){MMGR_VU32((embed_u32)((remain_ms + 999) / 1000))}, .nvals = 1);
     proto_add_response_header(slot_id, "Retry-After", secs);
     send_text(slot_id, 429, PROTOCORE_MIME_TEXT_PLAIN, "Too Many Requests");

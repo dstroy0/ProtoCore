@@ -123,7 +123,8 @@ static int ram_create(const char *name, embed_bool is_dir)
     int i = __builtin_ctz(free_bits);
     s_mnt.used |= (1u << i);
     s_mnt.rf[i].is_dir = is_dir;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_mnt.rf[i].name, .src = name, .cap = sizeof(s_mnt.rf[i].name));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_mnt.rf[i].name, .src = name,
+               .cap = EMBED_SIZEOF(s_mnt.rf[i].name));
     s_mnt.rf[i].name[PROTOCORE_MNT_NAME_MAX - 1] = '\0';
     s_mnt.rf[i].len = 0;
     return i;
@@ -173,7 +174,7 @@ static embed_bool ram_child_of(const char *name, const char *prefix, const char 
     }
     if (tail[0] == '\0' ||
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tail, .cap = PROTOCORE_MNT_NAME_MAX - (embed_word)(tail - name),
-                   .other = "/", .other_cap = sizeof("/"), .ci = EMBED_FALSE) != EMBED_NULL)
+                   .other = "/", .other_cap = EMBED_SIZEOF("/"), .ci = EMBED_FALSE) != EMBED_NULL)
     {
         return EMBED_FALSE; // the prefix itself, or something deeper than one level
     }
@@ -369,10 +370,10 @@ static embed_bool ram_rename(const char *from, const char *to)
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_mnt.moved + tlen, .src = s_mnt.rf[i].name + flen, .bytes = rest);
             s_mnt.moved[tlen + rest] = '\0';
             EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_mnt.rf[i].name, .src = s_mnt.moved,
-                       .cap = sizeof(s_mnt.rf[i].name));
+                       .cap = EMBED_SIZEOF(s_mnt.rf[i].name));
         }
     }
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_mnt.rf[f].name, .src = to, .cap = sizeof(s_mnt.rf[f].name));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_mnt.rf[f].name, .src = to, .cap = EMBED_SIZEOF(s_mnt.rf[f].name));
     s_mnt.rf[f].name[PROTOCORE_MNT_NAME_MAX - 1] = '\0';
     return EMBED_TRUE;
 }

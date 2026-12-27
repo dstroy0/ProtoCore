@@ -27,7 +27,7 @@ static const protocore_cfg_field SCHEMA[] = {
     {"port", PROTOCORE_CFG_U32},
     {"name", PROTOCORE_CFG_STR},
 };
-static const embed_word N = sizeof(SCHEMA) / sizeof(SCHEMA[0]);
+static const embed_word N = EMBED_SIZEOF(SCHEMA) / EMBED_SIZEOF(SCHEMA[0]);
 
 void setUp(void)
 {
@@ -44,7 +44,7 @@ static const char *get_str(const char *key)
     static char buf[64];
     ConfigStoreV.get_str_args.key = key;
     ConfigStoreV.get_str_args.out = buf;
-    ConfigStoreV.get_str_args.out_cap = sizeof(buf);
+    ConfigStoreV.get_str_args.out_cap = EMBED_SIZEOF(buf);
     ConfigStoreV.get_str_args.def = "";
     ConfigStore.get_str(protocore_config_store_span());
     return buf;
@@ -69,7 +69,7 @@ void test_export_writes_one_key_value_line_per_field(void)
     ConfigIoV.export_args.fields = SCHEMA;
     ConfigIoV.export_args.n = N;
     ConfigIoV.export_args.out = buf;
-    ConfigIoV.export_args.cap = sizeof(buf);
+    ConfigIoV.export_args.cap = EMBED_SIZEOF(buf);
     ConfigIo.export_lines(config_io_work);
     int n = ConfigIoV.n;
     TEST_ASSERT_EQUAL_STRING("ssid=myssid\nport=8080\nname=node1\n", buf);
@@ -85,7 +85,7 @@ void test_export_carries_every_field_even_when_unset(void)
     ConfigIoV.export_args.fields = SCHEMA;
     ConfigIoV.export_args.n = N;
     ConfigIoV.export_args.out = buf;
-    ConfigIoV.export_args.cap = sizeof(buf);
+    ConfigIoV.export_args.cap = EMBED_SIZEOF(buf);
     ConfigIo.export_lines(config_io_work);
     int n = ConfigIoV.n;
     TEST_ASSERT_EQUAL_STRING("ssid=\nport=0\nname=\n", buf);
@@ -112,7 +112,7 @@ void test_export_import_round_trip(void)
     ConfigIoV.export_args.fields = SCHEMA;
     ConfigIoV.export_args.n = N;
     ConfigIoV.export_args.out = blob;
-    ConfigIoV.export_args.cap = sizeof(blob);
+    ConfigIoV.export_args.cap = EMBED_SIZEOF(blob);
     ConfigIo.export_lines(config_io_work);
     int n = ConfigIoV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -158,7 +158,7 @@ void test_import_is_idempotent(void)
     ConfigIoV.export_args.fields = SCHEMA;
     ConfigIoV.export_args.n = N;
     ConfigIoV.export_args.out = first;
-    ConfigIoV.export_args.cap = sizeof(first);
+    ConfigIoV.export_args.cap = EMBED_SIZEOF(first);
     ConfigIo.export_lines(config_io_work);
     (void)ConfigIoV.n;
 
@@ -182,7 +182,7 @@ void test_import_is_idempotent(void)
     ConfigIoV.export_args.fields = SCHEMA;
     ConfigIoV.export_args.n = N;
     ConfigIoV.export_args.out = second;
-    ConfigIoV.export_args.cap = sizeof(second);
+    ConfigIoV.export_args.cap = EMBED_SIZEOF(second);
     ConfigIo.export_lines(config_io_work);
     (void)ConfigIoV.n;
     TEST_ASSERT_EQUAL_STRING(first, second);
@@ -333,7 +333,7 @@ void test_export_fails_closed_on_a_short_buffer(void)
     ConfigIoV.export_args.fields = SCHEMA;
     ConfigIoV.export_args.n = N;
     ConfigIoV.export_args.out = buf;
-    ConfigIoV.export_args.cap = sizeof(buf);
+    ConfigIoV.export_args.cap = EMBED_SIZEOF(buf);
     ConfigIo.export_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(0, ConfigIoV.n);
     TEST_ASSERT_EQUAL_STRING("", buf);
@@ -344,7 +344,7 @@ void test_export_fails_closed_on_a_short_buffer(void)
     ConfigIoV.export_args.fields = SCHEMA;
     ConfigIoV.export_args.n = N;
     ConfigIoV.export_args.out = whole;
-    ConfigIoV.export_args.cap = sizeof(whole);
+    ConfigIoV.export_args.cap = EMBED_SIZEOF(whole);
     ConfigIo.export_lines(config_io_work);
     int n = ConfigIoV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -377,14 +377,14 @@ void test_missing_arguments_are_refused(void)
     ConfigIoV.export_args.fields = one;
     ConfigIoV.export_args.n = 1;
     ConfigIoV.export_args.out = EMBED_NULL;
-    ConfigIoV.export_args.cap = sizeof(out);
+    ConfigIoV.export_args.cap = EMBED_SIZEOF(out);
     ConfigIo.export_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(0, ConfigIoV.n);
     ConfigIoV.export_args.ns = "t";
     ConfigIoV.export_args.fields = EMBED_NULL;
     ConfigIoV.export_args.n = 1;
     ConfigIoV.export_args.out = out;
-    ConfigIoV.export_args.cap = sizeof(out);
+    ConfigIoV.export_args.cap = EMBED_SIZEOF(out);
     ConfigIo.export_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(0, ConfigIoV.n);
     ConfigIoV.import_args.ns = "t";
@@ -417,7 +417,7 @@ void test_missing_arguments_are_refused(void)
     ConfigIoV.export_args.fields = one;
     ConfigIoV.export_args.n = 1;
     ConfigIoV.export_args.out = out;
-    ConfigIoV.export_args.cap = sizeof(out);
+    ConfigIoV.export_args.cap = EMBED_SIZEOF(out);
     ConfigIo.export_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(0, ConfigIoV.n);
     ConfigIoV.import_args.ns = "";

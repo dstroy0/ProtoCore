@@ -73,7 +73,7 @@ static SshKexEphemeral ephemeral(SshKexAlg alg, const embed_u8 *priv)
 void test_x25519_shared_secret_is_the_rfc_7748_k(void)
 {
     const SshKexEphemeral e = ephemeral(SSH_KEX_CURVE25519, X25519_A);
-    TEST_ASSERT_TRUE(ssh_kex_shared_secret(&e, X25519_KB, sizeof(X25519_KB), s_k));
+    TEST_ASSERT_TRUE(ssh_kex_shared_secret(&e, X25519_KB, EMBED_SIZEOF(X25519_KB), s_k));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(X25519_K, s_k + 224, 32);
     TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, 224);
 }
@@ -84,7 +84,7 @@ void test_x25519_refuses_a_low_order_point_and_a_wrong_length(void)
 {
     static const embed_u8 ZERO[32] = {0};
     const SshKexEphemeral e = ephemeral(SSH_KEX_CURVE25519, X25519_A);
-    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, ZERO, sizeof(ZERO), s_k));
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, ZERO, EMBED_SIZEOF(ZERO), s_k));
     TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, 256);
     TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, X25519_KB, 31u, s_k));
 }
@@ -93,7 +93,7 @@ void test_x25519_refuses_a_low_order_point_and_a_wrong_length(void)
 void test_p256_shared_secret_is_the_rfc_5903_girx(void)
 {
     const SshKexEphemeral e = ephemeral(SSH_KEX_ECDH_NISTP256, P256_I);
-    TEST_ASSERT_TRUE(ssh_kex_shared_secret(&e, P256_GR, sizeof(P256_GR), s_k));
+    TEST_ASSERT_TRUE(ssh_kex_shared_secret(&e, P256_GR, EMBED_SIZEOF(P256_GR), s_k));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(P256_GIRX, s_k + 224, 32);
 }
 
@@ -102,9 +102,9 @@ void test_p256_shared_secret_is_the_rfc_5903_girx(void)
 void test_p256_refuses_a_point_off_the_curve_and_a_wrong_length(void)
 {
     const SshKexEphemeral e = ephemeral(SSH_KEX_ECDH_NISTP256, P256_I);
-    embed_u8 *const off_curve = copy_of(P256_GR, sizeof(P256_GR));
+    embed_u8 *const off_curve = copy_of(P256_GR, EMBED_SIZEOF(P256_GR));
     off_curve[64] ^= 0x01u;
-    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, off_curve, sizeof(P256_GR), s_k));
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, off_curve, EMBED_SIZEOF(P256_GR), s_k));
     TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, 256);
     TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, P256_GR, 64u, s_k));
 }
@@ -118,29 +118,29 @@ void test_group14_shared_secret_and_its_range(void)
     static const embed_u8 F_TWO[1] = {2u};
     static const embed_u8 F_ONE[1] = {1u};
     const SshKexEphemeral e = ephemeral(SSH_KEX_DH_GROUP14, X_TWO);
-    TEST_ASSERT_TRUE(ssh_kex_shared_secret(&e, F_TWO, sizeof(F_TWO), s_k));
+    TEST_ASSERT_TRUE(ssh_kex_shared_secret(&e, F_TWO, EMBED_SIZEOF(F_TWO), s_k));
     TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, 255);
     TEST_ASSERT_EQUAL_HEX8(4u, s_k[255]);
-    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, F_ONE, sizeof(F_ONE), s_k));
-    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, F_LONG, sizeof(F_LONG), s_k));
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, F_ONE, EMBED_SIZEOF(F_ONE), s_k));
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, F_LONG, EMBED_SIZEOF(F_LONG), s_k));
 }
 
 // A EMBED_NULL ephemeral, a EMBED_NULL peer value and a method that this build leaves out each give no K.
 void test_shared_secret_refuses_null_and_an_unknown_method(void)
 {
     const SshKexEphemeral e = ephemeral(SSH_KEX_CURVE25519, X25519_A);
-    TEST_ASSERT_FALSE(ssh_kex_shared_secret(EMBED_NULL, X25519_KB, sizeof(X25519_KB), s_k));
-    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, EMBED_NULL, sizeof(X25519_KB), s_k));
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(EMBED_NULL, X25519_KB, EMBED_SIZEOF(X25519_KB), s_k));
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, EMBED_NULL, EMBED_SIZEOF(X25519_KB), s_k));
     const SshKexEphemeral unknown = ephemeral((SshKexAlg)0x7F, X25519_A);
-    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&unknown, X25519_KB, sizeof(X25519_KB), s_k));
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&unknown, X25519_KB, EMBED_SIZEOF(X25519_KB), s_k));
 }
 
 // The three blobs of the RFCs are valid. Each change below breaks one field of one blob.
 void test_each_rfc_blob_is_valid(void)
 {
-    TEST_ASSERT_TRUE(ssh_pubkey_blob_valid(ED25519_BLOB, sizeof(ED25519_BLOB)));
-    TEST_ASSERT_TRUE(ssh_pubkey_blob_valid(ECDSA_BLOB, sizeof(ECDSA_BLOB)));
-    TEST_ASSERT_TRUE(ssh_pubkey_blob_valid(RSA_BLOB, sizeof(RSA_BLOB)));
+    TEST_ASSERT_TRUE(ssh_pubkey_blob_valid(ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB)));
+    TEST_ASSERT_TRUE(ssh_pubkey_blob_valid(ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB)));
+    TEST_ASSERT_TRUE(ssh_pubkey_blob_valid(RSA_BLOB, EMBED_SIZEOF(RSA_BLOB)));
 }
 
 // RFC 8709 sec 4: the key of an ssh-ed25519 blob is 32 octets. RFC 5656 sec 3.1: an ecdsa-sha2-nistp256 blob names the
@@ -148,26 +148,26 @@ void test_each_rfc_blob_is_valid(void)
 // e and n. Each blob that breaks one of these rules, or that ends early, is not valid.
 void test_each_broken_blob_is_not_valid(void)
 {
-    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(ED25519_BLOB, sizeof(ED25519_BLOB) - 1u));
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB) - 1u));
     TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(ED25519_BLOB, 10u));
 
-    embed_u8 *blob = copy_of(ECDSA_BLOB, sizeof(ECDSA_BLOB));
+    embed_u8 *blob = copy_of(ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB));
     blob[4 + 19 + 4 + 7] = '4'; // nistp254
-    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, sizeof(ECDSA_BLOB)));
-    blob = copy_of(ECDSA_BLOB, sizeof(ECDSA_BLOB));
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, EMBED_SIZEOF(ECDSA_BLOB)));
+    blob = copy_of(ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB));
     blob[4 + 19 + 4 + 8 + 4] = 0x02u; // a compressed point
-    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, sizeof(ECDSA_BLOB)));
-    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(ECDSA_BLOB, sizeof(ECDSA_BLOB) - 1u));
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, EMBED_SIZEOF(ECDSA_BLOB)));
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB) - 1u));
     TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(ECDSA_BLOB, 4u + 19u + 4u + 8u));
     TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(ECDSA_BLOB, 4u + 19u + 2u));
-    blob = copy_of(ECDSA_BLOB, sizeof(ECDSA_BLOB));
+    blob = copy_of(ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB));
     blob[4 + 19 + 3] = 9u; // a curve name of 9 octets
-    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, sizeof(ECDSA_BLOB)));
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, EMBED_SIZEOF(ECDSA_BLOB)));
 
-    blob = copy_of(RSA_BLOB, sizeof(RSA_BLOB));
+    blob = copy_of(RSA_BLOB, EMBED_SIZEOF(RSA_BLOB));
     blob[4 + 4] = 'x'; // ssh-xsa
-    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, sizeof(RSA_BLOB)));
-    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(RSA_BLOB, sizeof(RSA_BLOB) - 1u));
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, EMBED_SIZEOF(RSA_BLOB)));
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(RSA_BLOB, EMBED_SIZEOF(RSA_BLOB) - 1u));
     TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(RSA_BLOB, 4u + 7u + 2u));
     TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(RSA_BLOB, 2u));
 }
@@ -176,13 +176,13 @@ void test_each_broken_blob_is_not_valid(void)
 // blob (RFC 8332 sec 3).
 void test_each_algorithm_name_takes_its_own_blob(void)
 {
-    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("ssh-ed25519", ED25519_BLOB, sizeof(ED25519_BLOB)));
-    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("ecdsa-sha2-nistp256", ECDSA_BLOB, sizeof(ECDSA_BLOB)));
-    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("rsa-sha2-256", RSA_BLOB, sizeof(RSA_BLOB)));
-    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("rsa-sha2-512", RSA_BLOB, sizeof(RSA_BLOB)));
-    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", RSA_BLOB, sizeof(RSA_BLOB)));
-    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-dss", RSA_BLOB, sizeof(RSA_BLOB)));
-    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported(EMBED_NULL, RSA_BLOB, sizeof(RSA_BLOB)));
+    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("ssh-ed25519", ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB)));
+    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("ecdsa-sha2-nistp256", ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB)));
+    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("rsa-sha2-256", RSA_BLOB, EMBED_SIZEOF(RSA_BLOB)));
+    TEST_ASSERT_TRUE(ssh_pubkey_algo_supported("rsa-sha2-512", RSA_BLOB, EMBED_SIZEOF(RSA_BLOB)));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", RSA_BLOB, EMBED_SIZEOF(RSA_BLOB)));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-dss", RSA_BLOB, EMBED_SIZEOF(RSA_BLOB)));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported(EMBED_NULL, RSA_BLOB, EMBED_SIZEOF(RSA_BLOB)));
     TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", ED25519_BLOB, 3u));
 }
 
@@ -190,40 +190,40 @@ void test_each_algorithm_name_takes_its_own_blob(void)
 // the hash of an RSA signature.
 void test_each_rfc_signature_verifies(void)
 {
-    TEST_ASSERT_TRUE(ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, sizeof(ED25519_BLOB), ED25519_SIG,
-                                       sizeof(ED25519_SIG), ED25519_MSG, sizeof(ED25519_MSG)));
-    TEST_ASSERT_TRUE(ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, sizeof(ECDSA_BLOB), ECDSA_SIG,
-                                       sizeof(ECDSA_SIG), ECDSA_MSG, sizeof(ECDSA_MSG)));
-    TEST_ASSERT_TRUE(ssh_pubkey_verify(0, "rsa-sha2-256", RSA_BLOB, sizeof(RSA_BLOB), RSA_SIG_SHA256,
-                                       sizeof(RSA_SIG_SHA256), RSA_MSG, sizeof(RSA_MSG)));
-    TEST_ASSERT_TRUE(ssh_pubkey_verify(0, "rsa-sha2-512", RSA_BLOB, sizeof(RSA_BLOB), RSA_SIG_SHA512,
-                                       sizeof(RSA_SIG_SHA512), RSA_MSG, sizeof(RSA_MSG)));
+    TEST_ASSERT_TRUE(ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB), ED25519_SIG,
+                                       EMBED_SIZEOF(ED25519_SIG), ED25519_MSG, EMBED_SIZEOF(ED25519_MSG)));
+    TEST_ASSERT_TRUE(ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB), ECDSA_SIG,
+                                       EMBED_SIZEOF(ECDSA_SIG), ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)));
+    TEST_ASSERT_TRUE(ssh_pubkey_verify(0, "rsa-sha2-256", RSA_BLOB, EMBED_SIZEOF(RSA_BLOB), RSA_SIG_SHA256,
+                                       EMBED_SIZEOF(RSA_SIG_SHA256), RSA_MSG, EMBED_SIZEOF(RSA_MSG)));
+    TEST_ASSERT_TRUE(ssh_pubkey_verify(0, "rsa-sha2-512", RSA_BLOB, EMBED_SIZEOF(RSA_BLOB), RSA_SIG_SHA512,
+                                       EMBED_SIZEOF(RSA_SIG_SHA512), RSA_MSG, EMBED_SIZEOF(RSA_MSG)));
 }
 
 // Each of these fails: a signature with one changed bit, a signature under the other hash, and a signature of the
 // wrong length or form. A broken blob and a connection past the pool fail too.
 void test_each_changed_signature_fails(void)
 {
-    embed_u8 *sig = copy_of(ED25519_SIG, sizeof(ED25519_SIG));
+    embed_u8 *sig = copy_of(ED25519_SIG, EMBED_SIZEOF(ED25519_SIG));
     sig[0] ^= 0x01u;
-    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, sizeof(ED25519_BLOB), sig, sizeof(ED25519_SIG),
-                                        ED25519_MSG, sizeof(ED25519_MSG)));
-    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, sizeof(ED25519_BLOB), ED25519_SIG, 63u,
-                                        ED25519_MSG, sizeof(ED25519_MSG)));
+    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB), sig,
+                                        EMBED_SIZEOF(ED25519_SIG), ED25519_MSG, EMBED_SIZEOF(ED25519_MSG)));
+    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB), ED25519_SIG, 63u,
+                                        ED25519_MSG, EMBED_SIZEOF(ED25519_MSG)));
 
-    sig = copy_of(ECDSA_SIG, sizeof(ECDSA_SIG));
-    sig[sizeof(ECDSA_SIG) - 1u] ^= 0x01u;
-    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, sizeof(ECDSA_BLOB), sig,
-                                        sizeof(ECDSA_SIG), ECDSA_MSG, sizeof(ECDSA_MSG)));
-    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, sizeof(ECDSA_BLOB), ECDSA_SIG, 30u,
-                                        ECDSA_MSG, sizeof(ECDSA_MSG)));
+    sig = copy_of(ECDSA_SIG, EMBED_SIZEOF(ECDSA_SIG));
+    sig[EMBED_SIZEOF(ECDSA_SIG) - 1u] ^= 0x01u;
+    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB), sig,
+                                        EMBED_SIZEOF(ECDSA_SIG), ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)));
+    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB), ECDSA_SIG, 30u,
+                                        ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)));
 
-    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "rsa-sha2-256", RSA_BLOB, sizeof(RSA_BLOB), RSA_SIG_SHA512,
-                                        sizeof(RSA_SIG_SHA512), RSA_MSG, sizeof(RSA_MSG)));
-    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "rsa-sha2-256", RSA_BLOB, sizeof(RSA_BLOB) - 1u, RSA_SIG_SHA256,
-                                        sizeof(RSA_SIG_SHA256), RSA_MSG, sizeof(RSA_MSG)));
-    TEST_ASSERT_FALSE(ssh_pubkey_verify(MAX_SSH_CONNS, "rsa-sha2-256", RSA_BLOB, sizeof(RSA_BLOB), RSA_SIG_SHA256,
-                                        sizeof(RSA_SIG_SHA256), RSA_MSG, sizeof(RSA_MSG)));
+    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "rsa-sha2-256", RSA_BLOB, EMBED_SIZEOF(RSA_BLOB), RSA_SIG_SHA512,
+                                        EMBED_SIZEOF(RSA_SIG_SHA512), RSA_MSG, EMBED_SIZEOF(RSA_MSG)));
+    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "rsa-sha2-256", RSA_BLOB, EMBED_SIZEOF(RSA_BLOB) - 1u, RSA_SIG_SHA256,
+                                        EMBED_SIZEOF(RSA_SIG_SHA256), RSA_MSG, EMBED_SIZEOF(RSA_MSG)));
+    TEST_ASSERT_FALSE(ssh_pubkey_verify(MAX_SSH_CONNS, "rsa-sha2-256", RSA_BLOB, EMBED_SIZEOF(RSA_BLOB), RSA_SIG_SHA256,
+                                        EMBED_SIZEOF(RSA_SIG_SHA256), RSA_MSG, EMBED_SIZEOF(RSA_MSG)));
 }
 
 // RFC 4253 sec 8: the client verifies the signature of the server over H with the host key K_S. The signature is
@@ -231,18 +231,19 @@ void test_each_changed_signature_fails(void)
 void test_each_host_key_signature_verifies(void)
 {
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_ED25519;
-    embed_word n = signature_of("ssh-ed25519", ED25519_SIG, sizeof(ED25519_SIG));
-    TEST_ASSERT_TRUE(
-        ssh_hostkey_verify(0, ED25519_BLOB, sizeof(ED25519_BLOB), s_sig, n, ED25519_MSG, sizeof(ED25519_MSG)));
+    embed_word n = signature_of("ssh-ed25519", ED25519_SIG, EMBED_SIZEOF(ED25519_SIG));
+    TEST_ASSERT_TRUE(ssh_hostkey_verify(0, ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB), s_sig, n, ED25519_MSG,
+                                        EMBED_SIZEOF(ED25519_MSG)));
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_ECDSA_NISTP256;
-    n = signature_of("ecdsa-sha2-nistp256", ECDSA_SIG, sizeof(ECDSA_SIG));
-    TEST_ASSERT_TRUE(ssh_hostkey_verify(0, ECDSA_BLOB, sizeof(ECDSA_BLOB), s_sig, n, ECDSA_MSG, sizeof(ECDSA_MSG)));
+    n = signature_of("ecdsa-sha2-nistp256", ECDSA_SIG, EMBED_SIZEOF(ECDSA_SIG));
+    TEST_ASSERT_TRUE(
+        ssh_hostkey_verify(0, ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB), s_sig, n, ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)));
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_RSA_SHA256;
-    n = signature_of("rsa-sha2-256", RSA_SIG_SHA256, sizeof(RSA_SIG_SHA256));
-    TEST_ASSERT_TRUE(ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, n, RSA_MSG, sizeof(RSA_MSG)));
+    n = signature_of("rsa-sha2-256", RSA_SIG_SHA256, EMBED_SIZEOF(RSA_SIG_SHA256));
+    TEST_ASSERT_TRUE(ssh_hostkey_verify(0, RSA_BLOB, EMBED_SIZEOF(RSA_BLOB), s_sig, n, RSA_MSG, EMBED_SIZEOF(RSA_MSG)));
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_RSA_SHA512;
-    n = signature_of("rsa-sha2-512", RSA_SIG_SHA512, sizeof(RSA_SIG_SHA512));
-    TEST_ASSERT_TRUE(ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, n, RSA_MSG, sizeof(RSA_MSG)));
+    n = signature_of("rsa-sha2-512", RSA_SIG_SHA512, EMBED_SIZEOF(RSA_SIG_SHA512));
+    TEST_ASSERT_TRUE(ssh_hostkey_verify(0, RSA_BLOB, EMBED_SIZEOF(RSA_BLOB), s_sig, n, RSA_MSG, EMBED_SIZEOF(RSA_MSG)));
 }
 
 // Each of these fails: a host key signature under the other hash, a key of the wrong type, and a signature with no raw
@@ -250,30 +251,36 @@ void test_each_host_key_signature_verifies(void)
 void test_each_wrong_host_key_signature_fails(void)
 {
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_RSA_SHA256;
-    embed_word n = signature_of("rsa-sha2-256", RSA_SIG_SHA512, sizeof(RSA_SIG_SHA512));
-    TEST_ASSERT_FALSE(ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, n, RSA_MSG, sizeof(RSA_MSG)));
-    TEST_ASSERT_FALSE(ssh_hostkey_verify(0, ED25519_BLOB, sizeof(ED25519_BLOB), s_sig, n, RSA_MSG, sizeof(RSA_MSG)));
-    TEST_ASSERT_FALSE(ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, 4u + 12u, RSA_MSG, sizeof(RSA_MSG)));
+    embed_word n = signature_of("rsa-sha2-256", RSA_SIG_SHA512, EMBED_SIZEOF(RSA_SIG_SHA512));
     TEST_ASSERT_FALSE(
-        ssh_hostkey_verify(MAX_SSH_CONNS, RSA_BLOB, sizeof(RSA_BLOB), s_sig, n, RSA_MSG, sizeof(RSA_MSG)));
+        ssh_hostkey_verify(0, RSA_BLOB, EMBED_SIZEOF(RSA_BLOB), s_sig, n, RSA_MSG, EMBED_SIZEOF(RSA_MSG)));
+    TEST_ASSERT_FALSE(
+        ssh_hostkey_verify(0, ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB), s_sig, n, RSA_MSG, EMBED_SIZEOF(RSA_MSG)));
+    TEST_ASSERT_FALSE(
+        ssh_hostkey_verify(0, RSA_BLOB, EMBED_SIZEOF(RSA_BLOB), s_sig, 4u + 12u, RSA_MSG, EMBED_SIZEOF(RSA_MSG)));
+    TEST_ASSERT_FALSE(
+        ssh_hostkey_verify(MAX_SSH_CONNS, RSA_BLOB, EMBED_SIZEOF(RSA_BLOB), s_sig, n, RSA_MSG, EMBED_SIZEOF(RSA_MSG)));
 
     // A host key blob of the wrong type, or one too short for its name, fails under the Ed25519 and ECDSA checks.
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_ED25519;
-    n = signature_of("ssh-ed25519", ED25519_SIG, sizeof(ED25519_SIG));
-    TEST_ASSERT_FALSE(ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, n, ED25519_MSG, sizeof(ED25519_MSG)));
-    TEST_ASSERT_FALSE(ssh_hostkey_verify(0, ED25519_BLOB, 2u, s_sig, n, ED25519_MSG, sizeof(ED25519_MSG)));
+    n = signature_of("ssh-ed25519", ED25519_SIG, EMBED_SIZEOF(ED25519_SIG));
+    TEST_ASSERT_FALSE(
+        ssh_hostkey_verify(0, RSA_BLOB, EMBED_SIZEOF(RSA_BLOB), s_sig, n, ED25519_MSG, EMBED_SIZEOF(ED25519_MSG)));
+    TEST_ASSERT_FALSE(ssh_hostkey_verify(0, ED25519_BLOB, 2u, s_sig, n, ED25519_MSG, EMBED_SIZEOF(ED25519_MSG)));
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_ECDSA_NISTP256;
-    n = signature_of("ecdsa-sha2-nistp256", ECDSA_SIG, sizeof(ECDSA_SIG));
-    TEST_ASSERT_FALSE(ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, n, ECDSA_MSG, sizeof(ECDSA_MSG)));
-    TEST_ASSERT_FALSE(ssh_hostkey_verify(0, ECDSA_BLOB, 2u, s_sig, n, ECDSA_MSG, sizeof(ECDSA_MSG)));
+    n = signature_of("ecdsa-sha2-nistp256", ECDSA_SIG, EMBED_SIZEOF(ECDSA_SIG));
+    TEST_ASSERT_FALSE(
+        ssh_hostkey_verify(0, RSA_BLOB, EMBED_SIZEOF(RSA_BLOB), s_sig, n, ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)));
+    TEST_ASSERT_FALSE(ssh_hostkey_verify(0, ECDSA_BLOB, 2u, s_sig, n, ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)));
 
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_ED25519;
     n = signature_of("ssh-ed25519", ED25519_SIG, 63u);
-    TEST_ASSERT_FALSE(
-        ssh_hostkey_verify(0, ED25519_BLOB, sizeof(ED25519_BLOB), s_sig, n, ED25519_MSG, sizeof(ED25519_MSG)));
+    TEST_ASSERT_FALSE(ssh_hostkey_verify(0, ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB), s_sig, n, ED25519_MSG,
+                                         EMBED_SIZEOF(ED25519_MSG)));
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_ECDSA_NISTP256;
     n = signature_of("ecdsa-sha2-nistp256", ECDSA_SIG, 30u);
-    TEST_ASSERT_FALSE(ssh_hostkey_verify(0, ECDSA_BLOB, sizeof(ECDSA_BLOB), s_sig, n, ECDSA_MSG, sizeof(ECDSA_MSG)));
+    TEST_ASSERT_FALSE(
+        ssh_hostkey_verify(0, ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB), s_sig, n, ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)));
 }
 
 // The largest single cell that the plaintext cellblock can still give, found by a bisection. Each cell of the
@@ -304,13 +311,14 @@ void test_a_full_pool_fails_each_check_closed(void)
 {
     void *const hog = protocore_plain_guard()->temporary_buf_alloc(plain_room(), protocore_plain_owner());
     TEST_ASSERT_NOT_NULL(hog);
-    const embed_bool valid = ssh_pubkey_blob_valid(ED25519_BLOB, sizeof(ED25519_BLOB));
-    const embed_bool verified = ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, sizeof(ED25519_BLOB), ED25519_SIG,
-                                                  sizeof(ED25519_SIG), ED25519_MSG, sizeof(ED25519_MSG));
+    const embed_bool valid = ssh_pubkey_blob_valid(ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB));
+    const embed_bool verified =
+        ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB), ED25519_SIG,
+                          EMBED_SIZEOF(ED25519_SIG), ED25519_MSG, EMBED_SIZEOF(ED25519_MSG));
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_ED25519;
-    const embed_word n = signature_of("ssh-ed25519", ED25519_SIG, sizeof(ED25519_SIG));
-    const embed_bool host =
-        ssh_hostkey_verify(0, ED25519_BLOB, sizeof(ED25519_BLOB), s_sig, n, ED25519_MSG, sizeof(ED25519_MSG));
+    const embed_word n = signature_of("ssh-ed25519", ED25519_SIG, EMBED_SIZEOF(ED25519_SIG));
+    const embed_bool host = ssh_hostkey_verify(0, ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB), s_sig, n, ED25519_MSG,
+                                               EMBED_SIZEOF(ED25519_MSG));
     protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
     TEST_ASSERT_FALSE(valid);
     TEST_ASSERT_FALSE(verified);
@@ -337,35 +345,35 @@ static embed_bool host_key_verifies(SshHostkeyAlg alg, const embed_u8 *ks, embed
 // is not the key of the negotiated algorithm.
 void test_a_host_key_blob_with_one_wrong_field_fails(void)
 {
-    embed_u8 *blob = copy_of(ED25519_BLOB, sizeof(ED25519_BLOB));
+    embed_u8 *blob = copy_of(ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB));
     blob[4 + 10] ^= 0x01u;
-    TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ED25519, blob, sizeof(ED25519_BLOB), ED25519_SIG,
-                                        sizeof(ED25519_SIG), ED25519_MSG, sizeof(ED25519_MSG)));
-    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", blob, sizeof(ED25519_BLOB)));
-    blob = copy_of(ED25519_BLOB, sizeof(ED25519_BLOB));
+    TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ED25519, blob, EMBED_SIZEOF(ED25519_BLOB), ED25519_SIG,
+                                        EMBED_SIZEOF(ED25519_SIG), ED25519_MSG, EMBED_SIZEOF(ED25519_MSG)));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", blob, EMBED_SIZEOF(ED25519_BLOB)));
+    blob = copy_of(ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB));
     blob[ED25519_KEY_LEN_AT + 3u] = 31u;
-    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, sizeof(ED25519_BLOB)));
-    blob = copy_of(ED25519_BLOB, sizeof(ED25519_BLOB));
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, EMBED_SIZEOF(ED25519_BLOB)));
+    blob = copy_of(ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB));
     blob[3] = 10u;
-    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", blob, sizeof(ED25519_BLOB)));
+    TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", blob, EMBED_SIZEOF(ED25519_BLOB)));
     TEST_ASSERT_FALSE(ssh_pubkey_algo_supported("ssh-ed25519", ED25519_BLOB, 4u + 10u));
 
-    blob = copy_of(ECDSA_BLOB, sizeof(ECDSA_BLOB));
+    blob = copy_of(ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB));
     blob[4 + 18] ^= 0x01u;
-    TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, blob, sizeof(ECDSA_BLOB), ECDSA_SIG,
-                                        sizeof(ECDSA_SIG), ECDSA_MSG, sizeof(ECDSA_MSG)));
-    blob = copy_of(ECDSA_BLOB, sizeof(ECDSA_BLOB));
+    TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, blob, EMBED_SIZEOF(ECDSA_BLOB), ECDSA_SIG,
+                                        EMBED_SIZEOF(ECDSA_SIG), ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)));
+    blob = copy_of(ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB));
     blob[ECDSA_POINT_LEN_AT + 3u] = 64u;
-    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, sizeof(ECDSA_BLOB)));
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, EMBED_SIZEOF(ECDSA_BLOB)));
 
-    blob = copy_of(RSA_BLOB, sizeof(RSA_BLOB));
+    blob = copy_of(RSA_BLOB, EMBED_SIZEOF(RSA_BLOB));
     blob[RSA_E_LEN_AT + 4u] = 1u;
     blob[RSA_E_LEN_AT + 3u] = 7u; // e runs into the length of n, and it is longer than four octets
-    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, sizeof(RSA_BLOB)));
-    blob = copy_of(RSA_BLOB, sizeof(RSA_BLOB));
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, EMBED_SIZEOF(RSA_BLOB)));
+    blob = copy_of(RSA_BLOB, EMBED_SIZEOF(RSA_BLOB));
     TEST_ASSERT_EQUAL_HEX8(0u, blob[RSA_N_AT]);
     blob[RSA_N_AT] = 1u; // n is longer than 2048 bits
-    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, sizeof(RSA_BLOB)));
+    TEST_ASSERT_FALSE(ssh_pubkey_blob_valid(blob, EMBED_SIZEOF(RSA_BLOB)));
 }
 
 // RFC 5656 sec 3.1.2: the raw signature is mpint(r) || mpint(s). Each is at most 32 octets apart from its sign octet.
@@ -374,22 +382,22 @@ void test_an_ecdsa_signature_with_a_bad_mpint_fails(void)
     static const embed_word LONG_AT[2] = {4u, ECDSA_S_AT + 4u};
     for (embed_word k = 0u; k < 2u; k++)
     {
-        embed_u8 *const sig = copy_of(ECDSA_SIG, sizeof(ECDSA_SIG));
+        embed_u8 *const sig = copy_of(ECDSA_SIG, EMBED_SIZEOF(ECDSA_SIG));
         TEST_ASSERT_EQUAL_HEX8(0u, sig[LONG_AT[k]]);
         sig[LONG_AT[k]] = 1u;
-        TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, ECDSA_BLOB, sizeof(ECDSA_BLOB), sig,
-                                            sizeof(ECDSA_SIG), ECDSA_MSG, sizeof(ECDSA_MSG)));
-        TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, sizeof(ECDSA_BLOB), sig,
-                                            sizeof(ECDSA_SIG), ECDSA_MSG, sizeof(ECDSA_MSG)));
+        TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB), sig,
+                                            EMBED_SIZEOF(ECDSA_SIG), ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)));
+        TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB), sig,
+                                            EMBED_SIZEOF(ECDSA_SIG), ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)));
     }
-    TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, ECDSA_BLOB, sizeof(ECDSA_BLOB), ECDSA_SIG,
-                                        ECDSA_S_AT, ECDSA_MSG, sizeof(ECDSA_MSG)));
-    embed_u8 *const changed = copy_of(ECDSA_SIG, sizeof(ECDSA_SIG));
-    changed[sizeof(ECDSA_SIG) - 1u] ^= 0x01u;
-    TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, ECDSA_BLOB, sizeof(ECDSA_BLOB), changed,
-                                        sizeof(ECDSA_SIG), ECDSA_MSG, sizeof(ECDSA_MSG)));
-    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, 10u, ED25519_SIG, sizeof(ED25519_SIG),
-                                        ED25519_MSG, sizeof(ED25519_MSG)));
+    TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB), ECDSA_SIG,
+                                        ECDSA_S_AT, ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)));
+    embed_u8 *const changed = copy_of(ECDSA_SIG, EMBED_SIZEOF(ECDSA_SIG));
+    changed[EMBED_SIZEOF(ECDSA_SIG) - 1u] ^= 0x01u;
+    TEST_ASSERT_FALSE(host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB), changed,
+                                        EMBED_SIZEOF(ECDSA_SIG), ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)));
+    TEST_ASSERT_FALSE(ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, 10u, ED25519_SIG, EMBED_SIZEOF(ED25519_SIG),
+                                        ED25519_MSG, EMBED_SIZEOF(ED25519_MSG)));
 }
 
 // RFC 4253 sec 6.6: the signature starts with the name of its algorithm. One that ends in front of it fails, and so
@@ -397,11 +405,11 @@ void test_an_ecdsa_signature_with_a_bad_mpint_fails(void)
 void test_a_host_key_signature_with_no_name_fails(void)
 {
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_ED25519;
-    (void)signature_of("ssh-ed25519", ED25519_SIG, sizeof(ED25519_SIG));
-    TEST_ASSERT_FALSE(
-        ssh_hostkey_verify(0, ED25519_BLOB, sizeof(ED25519_BLOB), s_sig, 2u, ED25519_MSG, sizeof(ED25519_MSG)));
-    TEST_ASSERT_FALSE(host_key_verifies((SshHostkeyAlg)0x7F, ED25519_BLOB, sizeof(ED25519_BLOB), ED25519_SIG,
-                                        sizeof(ED25519_SIG), ED25519_MSG, sizeof(ED25519_MSG)));
+    (void)signature_of("ssh-ed25519", ED25519_SIG, EMBED_SIZEOF(ED25519_SIG));
+    TEST_ASSERT_FALSE(ssh_hostkey_verify(0, ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB), s_sig, 2u, ED25519_MSG,
+                                         EMBED_SIZEOF(ED25519_MSG)));
+    TEST_ASSERT_FALSE(host_key_verifies((SshHostkeyAlg)0x7F, ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB), ED25519_SIG,
+                                        EMBED_SIZEOF(ED25519_SIG), ED25519_MSG, EMBED_SIZEOF(ED25519_MSG)));
 }
 
 // With room for some of its cells only, each check fails closed. With room for all of them, each one passes. Thus a
@@ -414,13 +422,13 @@ void test_a_pool_with_room_for_some_cells_fails_each_check_closed(void)
     {
         void *const hog = protocore_plain_guard()->temporary_buf_alloc(room - free_octets, protocore_plain_owner());
         const embed_bool now[4] = {
-            ssh_pubkey_blob_valid(ECDSA_BLOB, sizeof(ECDSA_BLOB)),
-            ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, sizeof(ECDSA_BLOB), ECDSA_SIG, sizeof(ECDSA_SIG),
-                              ECDSA_MSG, sizeof(ECDSA_MSG)),
-            ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, sizeof(ED25519_BLOB), ED25519_SIG, sizeof(ED25519_SIG),
-                              ED25519_MSG, sizeof(ED25519_MSG)),
-            host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, ECDSA_BLOB, sizeof(ECDSA_BLOB), ECDSA_SIG, sizeof(ECDSA_SIG),
-                              ECDSA_MSG, sizeof(ECDSA_MSG)),
+            ssh_pubkey_blob_valid(ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB)),
+            ssh_pubkey_verify(0, "ecdsa-sha2-nistp256", ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB), ECDSA_SIG,
+                              EMBED_SIZEOF(ECDSA_SIG), ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)),
+            ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, EMBED_SIZEOF(ED25519_BLOB), ED25519_SIG,
+                              EMBED_SIZEOF(ED25519_SIG), ED25519_MSG, EMBED_SIZEOF(ED25519_MSG)),
+            host_key_verifies(SSH_HOSTKEY_ECDSA_NISTP256, ECDSA_BLOB, EMBED_SIZEOF(ECDSA_BLOB), ECDSA_SIG,
+                              EMBED_SIZEOF(ECDSA_SIG), ECDSA_MSG, EMBED_SIZEOF(ECDSA_MSG)),
         };
         protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
         TEST_ASSERT_NOT_NULL(hog);
@@ -499,7 +507,7 @@ void test_s9_a_re_key_sends_a_kexinit_and_a_new_ephemeral(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = before, .src = ssh_sess[0].ecdh_pk, .bytes = 32u);
     SshTransportV.slot = 0;
     SshTransportV.out_args.out = out;
-    SshTransportV.out_args.cap = sizeof(out);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(out);
     SshTransport.begin_rekey(protocore_ssh_transport_span());
     TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
     TEST_ASSERT_TRUE(SshTransportV.out_args.out_len > 17u);
@@ -516,12 +524,12 @@ void test_s9_a_re_key_that_cannot_build_its_kexinit_fails(void)
     run_to_open();
     SshTransportV.slot = MAX_SSH_CONNS;
     SshTransportV.out_args.out = out;
-    SshTransportV.out_args.cap = sizeof(out);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(out);
     SshTransport.begin_rekey(protocore_ssh_transport_span());
     TEST_ASSERT_EQUAL_INT(-1, SshTransportV.i32);
     SshTransportV.slot = 0;
     SshTransportV.out_args.out = out;
-    SshTransportV.out_args.cap = sizeof(out);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(out);
     SshTransport.begin_rekey(protocore_ssh_transport_span());
     TEST_ASSERT_EQUAL_INT(-1, SshTransportV.i32);
     TEST_ASSERT_FALSE(ssh_sess[0].kex_active);

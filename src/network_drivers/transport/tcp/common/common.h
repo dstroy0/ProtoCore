@@ -155,8 +155,8 @@ typedef struct
 #if PROTOCORE_WORKER_COUNT == 1
     // One worker owns every connection. Thus the own queue of the listener is the only path of an event. With more than
     // one worker, an event goes to the queue of the owner of its connection, and no event comes to this one.
-    protocore_platform_queue_ctrl _queue_struct;               ///< Static queue descriptor.
-    embed_u8 _queue_storage[EVT_QUEUE_DEPTH * sizeof(TcpEvt)]; ///< Queue storage.
+    protocore_platform_queue_ctrl _queue_struct;                     ///< Static queue descriptor.
+    embed_u8 _queue_storage[EVT_QUEUE_DEPTH * EMBED_SIZEOF(TcpEvt)]; ///< Queue storage.
     protocore_platform_queue queue; ///< Handle returned by protocore_platform_queue_create().
 #endif
     embed_bool active; ///< True after listener_add(), false after listener_stop().

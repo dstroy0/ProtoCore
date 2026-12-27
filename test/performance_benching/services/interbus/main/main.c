@@ -32,14 +32,14 @@ void dbench_run(void)
     // 0x2222, 0x3333, ...), just widened to a fuller ring so the FCS covers a representative payload.
     static const embed_u16 words[16] = {0x1111, 0x2222, 0x3333, 0x4444, 0x5555, 0x6666, 0x7777, 0x8888,
                                         0x9999, 0xAAAA, 0xBBBB, 0xCCCC, 0xDDDD, 0xEEEE, 0xF0F0, 0x0F0F};
-    static const embed_word word_count = sizeof(words) / sizeof(words[0]);
+    static const embed_word word_count = EMBED_SIZEOF(words) / EMBED_SIZEOF(words[0]);
 
     // Pre-build a valid frame once so parse() and fcs() bench against a real, spec-conformant frame.
     static embed_u8 frame[2 + 16 * 2 + 2]; // loopback(2) + words(32) + FCS(2) = 36 bytes
     InterbusV.build_args.words = words;
     InterbusV.build_args.word_count = word_count;
     InterbusV.build_args.out = frame;
-    InterbusV.build_args.cap = sizeof(frame);
+    InterbusV.build_args.cap = EMBED_SIZEOF(frame);
     Interbus.build(interbus_work);
     embed_word frame_len = InterbusV.n;
 
@@ -56,7 +56,7 @@ void dbench_run(void)
         InterbusV.build_args.words = words;
         InterbusV.build_args.word_count = word_count;
         InterbusV.build_args.out = buf;
-        InterbusV.build_args.cap = sizeof(buf);
+        InterbusV.build_args.cap = EMBED_SIZEOF(buf);
         DBENCH_OP("Interbus.build x16w", 20000, sink += (Interbus.build(interbus_work), InterbusV.n));
 
         // Disassemble + validate a received frame (loopback + FCS check, then split into words).

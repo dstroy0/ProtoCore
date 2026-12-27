@@ -18,7 +18,7 @@ already uses it. The API and the pattern with no heap are the same.
 ```cpp
 embed_u8 buf[64];
 mmgr_span w;
-const SpatiumCfg w_args = {.buf =  buf, .cap = sizeof(buf)};
+const SpatiumCfg w_args = {.buf =  buf, .cap = EMBED_SIZEOF(buf)};
 w = spat.from(&w_args);
 MsgPack.put_map(&w, 3);
 MsgPack.put_str(&w, "heap"); MsgPack.put_uint(&w, ESP.getFreeHeap());
@@ -161,13 +161,13 @@ static void on_decode(embed_u8 id, HttpReq *req)
             break;
         }
         // The key has a length and no terminator. Thus it goes in as a counted run.
-        o = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = sizeof(out), .at = o, .text = key,
+        o = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = EMBED_SIZEOF(out), .at = o, .text = key,
                        .text_len = klen);
-        o = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = sizeof(out), .at = o, .ch = '=');
-        o = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = sizeof(out), .at = o, .sval = val);
-        o = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = sizeof(out), .at = o, .ch = '\n');
+        o = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = EMBED_SIZEOF(out), .at = o, .ch = '=');
+        o = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = EMBED_SIZEOF(out), .at = o, .sval = val);
+        o = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = EMBED_SIZEOF(out), .at = o, .ch = '\n');
     }
-    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = sizeof(out), .at = o);
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = EMBED_SIZEOF(out), .at = o);
     if (r.err)
     {
         send_text(id, 400, "text/plain", "malformed MessagePack");
@@ -194,7 +194,7 @@ void setup()
     on_http("/telemetry.msgpack", HTTP_GET, [](embed_u8 id, HttpReq *) {
         static MpCtx ctx; // static: must outlive send_chunked
         mmgr_span w;
-        const SpatiumCfg w_args = {.buf = ctx.buf, .cap = sizeof(ctx.buf)};
+        const SpatiumCfg w_args = {.buf = ctx.buf, .cap = EMBED_SIZEOF(ctx.buf)};
         w = spat.from(&w_args);
         MsgPack.put_map(&w, 3);
         MsgPack.put_str(&w, "heap");

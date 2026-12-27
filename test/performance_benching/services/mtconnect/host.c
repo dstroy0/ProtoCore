@@ -27,7 +27,7 @@ int main(void)
         200000,
         {
             protocore_mtc_streams s;
-            protocore_mtc_streams_begin(&s, buf, sizeof(buf), 1500, 20, "cnc1");
+            protocore_mtc_streams_begin(&s, buf, EMBED_SIZEOF(buf), 1500, 20, "cnc1");
             for (int i = 0; i < 20; i++)
             {
                 protocore_mtc_streams_add(&s, PROTOCORE_MTC_SAMPLE, "Position", "xpos", (embed_u64)i,

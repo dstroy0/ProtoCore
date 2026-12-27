@@ -160,7 +160,7 @@ void test_the_second_past_max_age_is_never_fresh(void)
 {
     static const embed_u32 MAX_AGE[] = {1u, 2u, 60u, 600u, 86400u, 2147483648u, 4294967294u};
 
-    for (embed_word i = 0; i < sizeof(MAX_AGE) / sizeof(MAX_AGE[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(MAX_AGE) / EMBED_SIZEOF(MAX_AGE[0]); i++)
     {
         const embed_u32 m = MAX_AGE[i];
         HttpDeliveryV.swr_args.age_s = m - 1u;
@@ -253,7 +253,7 @@ void test_rfc5861_example_cache_control_value(void)
     HttpDeliveryV.cache_control_args.max_age_s = 600;
     HttpDeliveryV.cache_control_args.swr_s = 30;
     HttpDeliveryV.cache_control_args.out = out;
-    HttpDeliveryV.cache_control_args.cap = sizeof(out);
+    HttpDeliveryV.cache_control_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.cache_control(http_delivery_work);
     embed_word n = HttpDeliveryV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -274,7 +274,7 @@ void test_cache_control_directive_forms(void)
     HttpDeliveryV.cache_control_args.max_age_s = 3600;
     HttpDeliveryV.cache_control_args.swr_s = 0;
     HttpDeliveryV.cache_control_args.out = out;
-    HttpDeliveryV.cache_control_args.cap = sizeof(out);
+    HttpDeliveryV.cache_control_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.cache_control(http_delivery_work);
     TEST_ASSERT_TRUE(HttpDeliveryV.n > 0);
     TEST_ASSERT_EQUAL_STRING("public, max-age=3600", out);
@@ -285,7 +285,7 @@ void test_cache_control_directive_forms(void)
     HttpDeliveryV.cache_control_args.max_age_s = 0;
     HttpDeliveryV.cache_control_args.swr_s = 0;
     HttpDeliveryV.cache_control_args.out = out;
-    HttpDeliveryV.cache_control_args.cap = sizeof(out);
+    HttpDeliveryV.cache_control_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.cache_control(http_delivery_work);
     TEST_ASSERT_TRUE(HttpDeliveryV.n > 0);
     TEST_ASSERT_EQUAL_STRING("public, max-age=0", out);
@@ -293,7 +293,7 @@ void test_cache_control_directive_forms(void)
     HttpDeliveryV.cache_control_args.max_age_s = 4294967295u;
     HttpDeliveryV.cache_control_args.swr_s = 4294967295u;
     HttpDeliveryV.cache_control_args.out = out;
-    HttpDeliveryV.cache_control_args.cap = sizeof(out);
+    HttpDeliveryV.cache_control_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.cache_control(http_delivery_work);
     TEST_ASSERT_TRUE(HttpDeliveryV.n > 0);
     TEST_ASSERT_EQUAL_STRING("public, max-age=4294967295, stale-while-revalidate=4294967295", out);
@@ -311,7 +311,7 @@ void test_cache_control_needs_room_for_the_terminator(void)
     HttpDeliveryV.cache_control_args.max_age_s = 600;
     HttpDeliveryV.cache_control_args.swr_s = 30;
     HttpDeliveryV.cache_control_args.out = out;
-    HttpDeliveryV.cache_control_args.cap = sizeof(out);
+    HttpDeliveryV.cache_control_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.cache_control(http_delivery_work);
     embed_word need = HttpDeliveryV.n;
     TEST_ASSERT_EQUAL_UINT(46u, need);
@@ -320,14 +320,14 @@ void test_cache_control_needs_room_for_the_terminator(void)
     HttpDeliveryV.cache_control_args.max_age_s = 600;
     HttpDeliveryV.cache_control_args.swr_s = 30;
     HttpDeliveryV.cache_control_args.out = exact;
-    HttpDeliveryV.cache_control_args.cap = sizeof(exact);
+    HttpDeliveryV.cache_control_args.cap = EMBED_SIZEOF(exact);
     HttpDelivery.cache_control(http_delivery_work);
     TEST_ASSERT_EQUAL_UINT(need, HttpDeliveryV.n);
     TEST_ASSERT_EQUAL_STRING(out, exact);
     HttpDeliveryV.cache_control_args.max_age_s = 600;
     HttpDeliveryV.cache_control_args.swr_s = 30;
     HttpDeliveryV.cache_control_args.out = tight;
-    HttpDeliveryV.cache_control_args.cap = sizeof(tight);
+    HttpDeliveryV.cache_control_args.cap = EMBED_SIZEOF(tight);
     HttpDelivery.cache_control(http_delivery_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpDeliveryV.n);
     HttpDeliveryV.cache_control_args.max_age_s = 600;
@@ -339,7 +339,7 @@ void test_cache_control_needs_room_for_the_terminator(void)
     HttpDeliveryV.cache_control_args.max_age_s = 600;
     HttpDeliveryV.cache_control_args.swr_s = 30;
     HttpDeliveryV.cache_control_args.out = EMBED_NULL;
-    HttpDeliveryV.cache_control_args.cap = sizeof(out);
+    HttpDeliveryV.cache_control_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.cache_control(http_delivery_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpDeliveryV.n);
 }
@@ -356,7 +356,7 @@ void test_manifest_documented_shape(void)
     HttpDeliveryV.sw_manifest_args.n = 3;
     HttpDeliveryV.sw_manifest_args.version = "v1.2.3";
     HttpDeliveryV.sw_manifest_args.out = out;
-    HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
+    HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.sw_manifest(http_delivery_work);
     embed_word n = HttpDeliveryV.n;
     TEST_ASSERT_EQUAL_STRING("{\"version\":\"v1.2.3\",\"precache\":[\"/\",\"/app.js\",\"/app.css\"]}", out);
@@ -366,7 +366,7 @@ void test_manifest_documented_shape(void)
     HttpDeliveryV.sw_manifest_args.n = 0;
     HttpDeliveryV.sw_manifest_args.version = "v1";
     HttpDeliveryV.sw_manifest_args.out = out;
-    HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
+    HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.sw_manifest(http_delivery_work);
     TEST_ASSERT_TRUE(HttpDeliveryV.n > 0);
     TEST_ASSERT_EQUAL_STRING("{\"version\":\"v1\",\"precache\":[]}", out);
@@ -395,7 +395,7 @@ void test_manifest_leaves_no_raw_control_character(void)
     HttpDeliveryV.sw_manifest_args.n = 1;
     HttpDeliveryV.sw_manifest_args.version = ctrl;
     HttpDeliveryV.sw_manifest_args.out = out;
-    HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
+    HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.sw_manifest(http_delivery_work);
     embed_word n = HttpDeliveryV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -418,7 +418,7 @@ void test_manifest_escapes_a_character_with_no_short_form(void)
     HttpDeliveryV.sw_manifest_args.n = 1;
     HttpDeliveryV.sw_manifest_args.version = "v1";
     HttpDeliveryV.sw_manifest_args.out = out;
-    HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
+    HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.sw_manifest(http_delivery_work);
     TEST_ASSERT_TRUE(HttpDeliveryV.n > 0);
     TEST_ASSERT_EQUAL_STRING("{\"version\":\"v1\",\"precache\":[\"/\\u0007\"]}", out);
@@ -436,7 +436,7 @@ void test_manifest_escapes_quote_solidus_and_control(void)
     HttpDeliveryV.sw_manifest_args.n = 3;
     HttpDeliveryV.sw_manifest_args.version = "v\n1";
     HttpDeliveryV.sw_manifest_args.out = out;
-    HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
+    HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.sw_manifest(http_delivery_work);
     TEST_ASSERT_TRUE(HttpDeliveryV.n > 0);
     TEST_ASSERT_EQUAL_STRING("{\"version\":\"v\\n1\",\"precache\":[\"/a\\\"b\",\"/c\\\\d\",\"/e\\tf\"]}", out);
@@ -459,7 +459,7 @@ void test_full_precache_list_fits_the_configured_buffer(void)
     HttpDeliveryV.sw_manifest_args.n = PROTOCORE_DELIVERY_PRECACHE_MAX;
     HttpDeliveryV.sw_manifest_args.version = "v1";
     HttpDeliveryV.sw_manifest_args.out = out;
-    HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
+    HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.sw_manifest(http_delivery_work);
     embed_word n = HttpDeliveryV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -477,12 +477,12 @@ void test_manifest_refuses_rather_than_truncating(void)
     char big[PROTOCORE_DELIVERY_MANIFEST_BUF];
     char exact[PROTOCORE_DELIVERY_MANIFEST_BUF];
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)('Z'), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)('Z'), .bytes = (EMBED_SIZEOF(out)));
     HttpDeliveryV.sw_manifest_args.paths = PATHS;
     HttpDeliveryV.sw_manifest_args.n = 3;
     HttpDeliveryV.sw_manifest_args.version = "v1";
     HttpDeliveryV.sw_manifest_args.out = out;
-    HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
+    HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.sw_manifest(http_delivery_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpDeliveryV.n);
 
@@ -490,7 +490,7 @@ void test_manifest_refuses_rather_than_truncating(void)
     HttpDeliveryV.sw_manifest_args.n = 3;
     HttpDeliveryV.sw_manifest_args.version = "v1";
     HttpDeliveryV.sw_manifest_args.out = big;
-    HttpDeliveryV.sw_manifest_args.cap = sizeof(big);
+    HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(big);
     HttpDelivery.sw_manifest(http_delivery_work);
     embed_word need = HttpDeliveryV.n;
     TEST_ASSERT_TRUE(need > 0);
@@ -523,7 +523,7 @@ void test_manifest_refuses_bad_arguments(void)
     HttpDeliveryV.sw_manifest_args.n = 1;
     HttpDeliveryV.sw_manifest_args.version = "v1";
     HttpDeliveryV.sw_manifest_args.out = EMBED_NULL;
-    HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
+    HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.sw_manifest(http_delivery_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpDeliveryV.n);
     HttpDeliveryV.sw_manifest_args.paths = PATHS;
@@ -537,7 +537,7 @@ void test_manifest_refuses_bad_arguments(void)
     HttpDeliveryV.sw_manifest_args.n = 1;
     HttpDeliveryV.sw_manifest_args.version = "v1";
     HttpDeliveryV.sw_manifest_args.out = out;
-    HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
+    HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.sw_manifest(http_delivery_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpDeliveryV.n);
 
@@ -545,7 +545,7 @@ void test_manifest_refuses_bad_arguments(void)
     HttpDeliveryV.sw_manifest_args.n = 1;
     HttpDeliveryV.sw_manifest_args.version = EMBED_NULL;
     HttpDeliveryV.sw_manifest_args.out = out;
-    HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
+    HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(out);
     HttpDelivery.sw_manifest(http_delivery_work);
     TEST_ASSERT_TRUE(HttpDeliveryV.n > 0);
     TEST_ASSERT_EQUAL_STRING("{\"version\":\"\",\"precache\":[\"/a\"]}", out);

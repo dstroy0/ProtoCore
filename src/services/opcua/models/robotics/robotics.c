@@ -92,7 +92,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define ROBOTICS_OFF_CTX 0u
-EMBED_STATIC_ASSERT(ROBOTICS_OFF_CTX + sizeof(RoboticsCtx) <= PROTOCORE_ROBOTICS_BORROW,
+EMBED_STATIC_ASSERT(ROBOTICS_OFF_CTX + EMBED_SIZEOF(RoboticsCtx) <= PROTOCORE_ROBOTICS_BORROW,
                     "PROTOCORE_ROBOTICS_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -101,7 +101,7 @@ EMBED_STATIC_ASSERT(ROBOTICS_OFF_CTX + sizeof(RoboticsCtx) <= PROTOCORE_ROBOTICS
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    ROBOTICS_OFF_CTX % _Alignof(RoboticsCtx) == 0,
+    ROBOTICS_OFF_CTX % EMBED_ALIGNOF(RoboticsCtx) == 0,
     "ROBOTICS_OFF_CTX is not a multiple of alignof(RoboticsCtx) - ROBOTICS_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 

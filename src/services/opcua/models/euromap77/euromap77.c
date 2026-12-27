@@ -89,7 +89,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define EUROMAP77_OFF_CTX 0u
-EMBED_STATIC_ASSERT(EUROMAP77_OFF_CTX + sizeof(EuroMap77Ctx) <= PROTOCORE_EUROMAP77_BORROW,
+EMBED_STATIC_ASSERT(EUROMAP77_OFF_CTX + EMBED_SIZEOF(EuroMap77Ctx) <= PROTOCORE_EUROMAP77_BORROW,
                     "PROTOCORE_EUROMAP77_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -98,7 +98,7 @@ EMBED_STATIC_ASSERT(EUROMAP77_OFF_CTX + sizeof(EuroMap77Ctx) <= PROTOCORE_EUROMA
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    EUROMAP77_OFF_CTX % _Alignof(EuroMap77Ctx) == 0,
+    EUROMAP77_OFF_CTX % EMBED_ALIGNOF(EuroMap77Ctx) == 0,
     "EUROMAP77_OFF_CTX is not a multiple of alignof(EuroMap77Ctx) - EUROMAP77_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 

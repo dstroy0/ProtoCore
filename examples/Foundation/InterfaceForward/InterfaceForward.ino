@@ -81,7 +81,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *)
     pq_item it = {};
     it.msg.src = IF_A;
     it.msg.len = ev->bytes;
-    embed_u16 n = (ev->bytes < sizeof(it.msg.bytes)) ? ev->bytes : sizeof(it.msg.bytes);
+    embed_u16 n = (ev->bytes < EMBED_SIZEOF(it.msg.bytes)) ? ev->bytes : EMBED_SIZEOF(it.msg.bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (it.msg.bytes), .src = (ev->data), .bytes = (n));
     PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_FORWARD;
     PreemptQueueV.post_args.item = &it;
@@ -147,7 +147,7 @@ void loop()
     {
         frame[0] = 0xFF;
     }
-    const PraetTransferCfg frame_out = {IF_A, frame, sizeof(frame)};
+    const PraetTransferCfg frame_out = {IF_A, frame, EMBED_SIZEOF(frame)};
     praet.tx_submit(&frame_out);
     static const PraetCfg poll_all = {0u, 0u, false, nullptr};
     praet.poll(&poll_all);

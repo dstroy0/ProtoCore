@@ -15,7 +15,7 @@ void app_main(void);
 void app_main(void)
 {
     unsigned long n = 0;
-    for (embed_word i = 0; i + MMGR_SWAR_BYTES <= sizeof(buf); i += MMGR_SWAR_BYTES)
+    for (embed_word i = 0; i + MMGR_SWAR_BYTES <= EMBED_SIZEOF(buf); i += MMGR_SWAR_BYTES)
     {
         embed_word w = swar.load_al(buf + i);
         embed_word m = swar.ge(w, 'a') & swar.le(w, 'z');

@@ -28,7 +28,7 @@ static embed_u8 g_work[PROTOCORE_XMSS_BORROW] __attribute__((aligned(8)));
 static embed_u8 g_sig[16384];
 static embed_u8 g_pub[128];
 
-#define CASES(table_) (sizeof(table_) / sizeof((table_)[0]))
+#define CASES(table_) (EMBED_SIZEOF(table_) / EMBED_SIZEOF((table_)[0]))
 
 static embed_bool verify(const XmssKatCase *kat, const embed_u8 *pub, embed_word pub_len, const embed_u8 *msg,
                          embed_word msg_len, const embed_u8 *sig, embed_word sig_len)
@@ -44,8 +44,8 @@ static embed_bool verify_case(const XmssKatCase *kat)
 
 static void copy_case(const XmssKatCase *kat)
 {
-    TEST_ASSERT_TRUE(kat->sig_len <= sizeof(g_sig));
-    TEST_ASSERT_TRUE(kat->pub_len <= sizeof(g_pub));
+    TEST_ASSERT_TRUE(kat->sig_len <= EMBED_SIZEOF(g_sig));
+    TEST_ASSERT_TRUE(kat->pub_len <= EMBED_SIZEOF(g_pub));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sig, .src = kat->sig, .bytes = kat->sig_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_pub, .src = kat->pub, .bytes = kat->pub_len);
 }
@@ -109,7 +109,7 @@ void test_a_changed_signature_bit_fails(void)
         const embed_word idx_len = index_len(kat);
         const embed_word wots = (2u * n + 3u) * n;
         const embed_word offsets[] = {idx_len - 1u, idx_len, idx_len + n, idx_len + n + wots, kat->sig_len - 1u};
-        for (embed_word at = 0u; at < sizeof(offsets) / sizeof(offsets[0]); at++)
+        for (embed_word at = 0u; at < EMBED_SIZEOF(offsets) / EMBED_SIZEOF(offsets[0]); at++)
         {
             copy_case(kat);
             g_sig[offsets[at]] ^= 0x01u;
@@ -126,7 +126,7 @@ void test_a_changed_message_or_key_fails(void)
     {
         const XmssKatCase *const kat = &REF_XMSS_CASES[row];
         embed_u8 msg[64];
-        TEST_ASSERT_TRUE(kat->msg_len <= sizeof(msg));
+        TEST_ASSERT_TRUE(kat->msg_len <= EMBED_SIZEOF(msg));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg, .src = kat->msg, .bytes = kat->msg_len);
         msg[0] ^= 0x80u;
         TEST_ASSERT_FALSE_MESSAGE(verify(kat, kat->pub, kat->pub_len, msg, kat->msg_len, kat->sig, kat->sig_len),
@@ -173,13 +173,13 @@ void test_an_unapproved_oid_fails(void)
     static const embed_u32 XMSSMT_OIDS[] = {0u, 9u, 0x11u, 0x19u, 0x20u, 0x39u, 0xFFFFFFFFu};
     const XmssKatCase *const xmss = &REF_XMSS_CASES[1];
     const XmssKatCase *const xmssmt = &REF_XMSS_CASES[2];
-    for (embed_word at = 0u; at < sizeof(XMSS_OIDS) / sizeof(XMSS_OIDS[0]); at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(XMSS_OIDS) / EMBED_SIZEOF(XMSS_OIDS[0]); at++)
     {
         copy_case(xmss);
         EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = g_pub, .val = XMSS_OIDS[at], .width = MMGR_ENDIAN_32);
         TEST_ASSERT_FALSE(verify(xmss, g_pub, xmss->pub_len, xmss->msg, xmss->msg_len, xmss->sig, xmss->sig_len));
     }
-    for (embed_word at = 0u; at < sizeof(XMSSMT_OIDS) / sizeof(XMSSMT_OIDS[0]); at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(XMSSMT_OIDS) / EMBED_SIZEOF(XMSSMT_OIDS[0]); at++)
     {
         copy_case(xmssmt);
         EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = g_pub, .val = XMSSMT_OIDS[at], .width = MMGR_ENDIAN_32);
@@ -211,10 +211,10 @@ void test_sign_refuses_without_a_module(void)
     const XmssKatCase *const kat = &REF_XMSS_CASES[1];
     embed_word len = 1u;
     embed_bool multi = EMBED_TRUE;
-    TEST_ASSERT_FALSE(Xmss.public_key(0u, g_pub, sizeof(g_pub), &len, &multi));
+    TEST_ASSERT_FALSE(Xmss.public_key(0u, g_pub, EMBED_SIZEOF(g_pub), &len, &multi));
     TEST_ASSERT_EQUAL_size_t(0u, len);
     len = 1u;
-    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &len));
+    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &len));
     TEST_ASSERT_EQUAL_size_t(0u, len);
     TEST_ASSERT_TRUE(Xmss.remaining(0u) == 0u);
 }

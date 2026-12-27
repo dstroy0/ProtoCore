@@ -44,7 +44,7 @@ void test_e120_table_6_6_checksum_example(void)
     static const embed_u8 PD[1] = {0x04};
 
     RdmPacket p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     p.dest_uid = 0x123456789ABCULL;
     p.src_uid = 0xCBA987654321ULL;
     p.tn = 0x00u;
@@ -56,7 +56,7 @@ void test_e120_table_6_6_checksum_example(void)
 
     embed_u8 buf[32];
     DmxV.rdm_build_args.buf = buf;
-    DmxV.rdm_build_args.cap = sizeof(buf);
+    DmxV.rdm_build_args.cap = EMBED_SIZEOF(buf);
     DmxV.rdm_build_args.p = &p;
     DmxV.rdm_build_args.pdata = PD;
     DmxV.rdm_build_args.pdl = 1u;
@@ -75,7 +75,7 @@ void test_e120_table_6_6_checksum_example(void)
     RdmPacket g;
     embed_word consumed = 0u;
     DmxV.rdm_parse_args.buf = WANT;
-    DmxV.rdm_parse_args.len = sizeof(WANT);
+    DmxV.rdm_parse_args.len = EMBED_SIZEOF(WANT);
     DmxV.rdm_parse_args.out = &g;
     DmxV.rdm_parse_args.consumed = &consumed;
     Dmx.rdm_parse(dmx_work);
@@ -130,13 +130,13 @@ void test_e120_message_length_points_at_the_checksum_high_slot(void)
     for (embed_u8 pdl = 0u; pdl <= 8u; pdl++)
     {
         RdmPacket p;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
         p.cc = RDM_CC_SET;
         p.pid = RDM_PID_DMX_START_ADDRESS;
 
         embed_u8 buf[64];
         DmxV.rdm_build_args.buf = buf;
-        DmxV.rdm_build_args.cap = sizeof(buf);
+        DmxV.rdm_build_args.cap = EMBED_SIZEOF(buf);
         DmxV.rdm_build_args.p = &p;
         DmxV.rdm_build_args.pdata = pdl ? PD : EMBED_NULL;
         DmxV.rdm_build_args.pdl = pdl;
@@ -191,7 +191,7 @@ void test_e120_uid_is_manufacturer_above_device(void)
     TEST_ASSERT_EQUAL_HEX64(0x7A70FFFFFFFFULL, DmxV.uid); // ALL_DEVICES_ID for 0x7A70
 
     RdmPacket p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     DmxV.rdm_uid_args.manufacturer = 0x1234u;
     DmxV.rdm_uid_args.device = 0x56789ABCu;
     Dmx.rdm_uid(dmx_work);
@@ -204,7 +204,7 @@ void test_e120_uid_is_manufacturer_above_device(void)
     p.pid = RDM_PID_DEVICE_INFO;
     embed_u8 buf[32];
     DmxV.rdm_build_args.buf = buf;
-    DmxV.rdm_build_args.cap = sizeof(buf);
+    DmxV.rdm_build_args.cap = EMBED_SIZEOF(buf);
     DmxV.rdm_build_args.p = &p;
     DmxV.rdm_build_args.pdata = EMBED_NULL;
     DmxV.rdm_build_args.pdl = 0u;
@@ -235,7 +235,7 @@ void test_e120_table_7_1_discovery_response_encoding(void)
     embed_u8 buf[32];
     // Table 7-1 shows the full seven preamble octets; 7.5 allows 0 to 7.
     DmxV.rdm_build_disc_response_args.buf = buf;
-    DmxV.rdm_build_disc_response_args.cap = sizeof(buf);
+    DmxV.rdm_build_disc_response_args.cap = EMBED_SIZEOF(buf);
     DmxV.rdm_build_disc_response_args.uid = uid;
     DmxV.rdm_build_disc_response_args.preamble_len = 7u;
     Dmx.rdm_build_disc_response(dmx_work);
@@ -259,7 +259,7 @@ void test_e120_table_7_1_discovery_response_encoding(void)
     for (embed_u8 pre = 0u; pre <= 7u; pre++)
     {
         DmxV.rdm_build_disc_response_args.buf = buf;
-        DmxV.rdm_build_disc_response_args.cap = sizeof(buf);
+        DmxV.rdm_build_disc_response_args.cap = EMBED_SIZEOF(buf);
         DmxV.rdm_build_disc_response_args.uid = uid;
         DmxV.rdm_build_disc_response_args.preamble_len = pre;
         Dmx.rdm_build_disc_response(dmx_work);
@@ -279,7 +279,7 @@ void test_e120_table_7_2_discovery_response_decoding(void)
                                       0xFE, 0x57, 0xFA, 0x7D, 0xBA, 0xDF, 0xBE, 0xFD, 0xAA, 0x5D, 0xEE, 0x75};
     embed_u64 uid = 0u;
     DmxV.rdm_decode_disc_response_args.buf = RESP;
-    DmxV.rdm_decode_disc_response_args.len = sizeof(RESP);
+    DmxV.rdm_decode_disc_response_args.len = EMBED_SIZEOF(RESP);
     DmxV.rdm_decode_disc_response_args.uid = &uid;
     Dmx.rdm_decode_disc_response(dmx_work);
     TEST_ASSERT_TRUE(DmxV.ok);
@@ -290,7 +290,7 @@ void test_e120_table_7_2_discovery_response_decoding(void)
     {
         uid = 0u;
         DmxV.rdm_decode_disc_response_args.buf = RESP + drop;
-        DmxV.rdm_decode_disc_response_args.len = sizeof(RESP) - drop;
+        DmxV.rdm_decode_disc_response_args.len = EMBED_SIZEOF(RESP) - drop;
         DmxV.rdm_decode_disc_response_args.uid = &uid;
         Dmx.rdm_decode_disc_response(dmx_work);
         TEST_ASSERT_TRUE(DmxV.ok);
@@ -302,12 +302,12 @@ void test_e120_table_7_2_discovery_response_decoding(void)
     static const embed_u8 EIGHT[9] = {0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xAA};
     static const embed_u8 PREAMBLE_ONLY[3] = {0xFE, 0xFE, 0xFE};
     DmxV.rdm_decode_disc_response_args.buf = EIGHT;
-    DmxV.rdm_decode_disc_response_args.len = sizeof(EIGHT);
+    DmxV.rdm_decode_disc_response_args.len = EMBED_SIZEOF(EIGHT);
     DmxV.rdm_decode_disc_response_args.uid = &uid;
     Dmx.rdm_decode_disc_response(dmx_work);
     TEST_ASSERT_FALSE(DmxV.ok);
     DmxV.rdm_decode_disc_response_args.buf = PREAMBLE_ONLY;
-    DmxV.rdm_decode_disc_response_args.len = sizeof(PREAMBLE_ONLY);
+    DmxV.rdm_decode_disc_response_args.len = EMBED_SIZEOF(PREAMBLE_ONLY);
     DmxV.rdm_decode_disc_response_args.uid = &uid;
     Dmx.rdm_decode_disc_response(dmx_work);
     TEST_ASSERT_FALSE(DmxV.ok);
@@ -316,10 +316,10 @@ void test_e120_table_7_2_discovery_response_decoding(void)
     for (embed_word i = 8u; i < 20u; i++)
     {
         embed_u8 bad[24];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RESP), .bytes = (sizeof(RESP)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RESP), .bytes = (EMBED_SIZEOF(RESP)));
         bad[i] ^= 0x10u;
         DmxV.rdm_decode_disc_response_args.buf = bad;
-        DmxV.rdm_decode_disc_response_args.len = sizeof(bad);
+        DmxV.rdm_decode_disc_response_args.len = EMBED_SIZEOF(bad);
         DmxV.rdm_decode_disc_response_args.uid = &uid;
         Dmx.rdm_decode_disc_response(dmx_work);
         TEST_ASSERT_FALSE_MESSAGE(DmxV.ok, "corrupt EUID accepted");
@@ -328,7 +328,7 @@ void test_e120_table_7_2_discovery_response_decoding(void)
     // Without the 0xAA separator there is no response, and 16 encoded octets must be present.
     static const embed_u8 NOSEP[8] = {0xFE, 0xFE, 0xFE, 0x00, 0x00, 0x00, 0x00, 0x00};
     DmxV.rdm_decode_disc_response_args.buf = NOSEP;
-    DmxV.rdm_decode_disc_response_args.len = sizeof(NOSEP);
+    DmxV.rdm_decode_disc_response_args.len = EMBED_SIZEOF(NOSEP);
     DmxV.rdm_decode_disc_response_args.uid = &uid;
     Dmx.rdm_decode_disc_response(dmx_work);
     TEST_ASSERT_FALSE(DmxV.ok);
@@ -338,12 +338,12 @@ void test_e120_table_7_2_discovery_response_decoding(void)
     Dmx.rdm_decode_disc_response(dmx_work);
     TEST_ASSERT_FALSE(DmxV.ok);
     DmxV.rdm_decode_disc_response_args.buf = EMBED_NULL;
-    DmxV.rdm_decode_disc_response_args.len = sizeof(RESP);
+    DmxV.rdm_decode_disc_response_args.len = EMBED_SIZEOF(RESP);
     DmxV.rdm_decode_disc_response_args.uid = &uid;
     Dmx.rdm_decode_disc_response(dmx_work);
     TEST_ASSERT_FALSE(DmxV.ok);
     DmxV.rdm_decode_disc_response_args.buf = RESP;
-    DmxV.rdm_decode_disc_response_args.len = sizeof(RESP);
+    DmxV.rdm_decode_disc_response_args.len = EMBED_SIZEOF(RESP);
     DmxV.rdm_decode_disc_response_args.uid = EMBED_NULL;
     Dmx.rdm_decode_disc_response(dmx_work);
     TEST_ASSERT_FALSE(DmxV.ok);
@@ -355,12 +355,12 @@ void test_discovery_response_round_trips(void)
     static const embed_u64 UID[] = {
         0x000000000000ULL, 0xFFFFFFFFFFFFULL, 0x123456789ABCULL, 0x7A70000000AAULL, 0x010204081020ULL,
     };
-    for (embed_word i = 0; i < sizeof(UID) / sizeof(UID[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(UID) / EMBED_SIZEOF(UID[0]); i++)
     {
         embed_u8 buf[32];
         embed_u64 back = 0u;
         DmxV.rdm_build_disc_response_args.buf = buf;
-        DmxV.rdm_build_disc_response_args.cap = sizeof(buf);
+        DmxV.rdm_build_disc_response_args.cap = EMBED_SIZEOF(buf);
         DmxV.rdm_build_disc_response_args.uid = UID[i];
         DmxV.rdm_build_disc_response_args.preamble_len = (embed_u8)(i % 8u);
         Dmx.rdm_build_disc_response(dmx_work);
@@ -381,19 +381,19 @@ void test_discovery_response_builder_guards(void)
 {
     embed_u8 buf[32];
     DmxV.rdm_build_disc_response_args.buf = buf;
-    DmxV.rdm_build_disc_response_args.cap = sizeof(buf);
+    DmxV.rdm_build_disc_response_args.cap = EMBED_SIZEOF(buf);
     DmxV.rdm_build_disc_response_args.uid = 1ULL;
     DmxV.rdm_build_disc_response_args.preamble_len = 8u;
     Dmx.rdm_build_disc_response(dmx_work);
     TEST_ASSERT_EQUAL_size_t(0u, DmxV.n);
     DmxV.rdm_build_disc_response_args.buf = buf;
-    DmxV.rdm_build_disc_response_args.cap = sizeof(buf);
+    DmxV.rdm_build_disc_response_args.cap = EMBED_SIZEOF(buf);
     DmxV.rdm_build_disc_response_args.uid = 1ULL;
     DmxV.rdm_build_disc_response_args.preamble_len = 255u;
     Dmx.rdm_build_disc_response(dmx_work);
     TEST_ASSERT_EQUAL_size_t(0u, DmxV.n);
     DmxV.rdm_build_disc_response_args.buf = EMBED_NULL;
-    DmxV.rdm_build_disc_response_args.cap = sizeof(buf);
+    DmxV.rdm_build_disc_response_args.cap = EMBED_SIZEOF(buf);
     DmxV.rdm_build_disc_response_args.uid = 1ULL;
     DmxV.rdm_build_disc_response_args.preamble_len = 7u;
     Dmx.rdm_build_disc_response(dmx_work);
@@ -445,14 +445,14 @@ void test_e120_device_info_block(void)
                                       0x02};                  // sensor count
     embed_u8 pd[24];
     DmxV.rdm_build_device_info_args.pdata = pd;
-    DmxV.rdm_build_device_info_args.cap = sizeof(pd);
+    DmxV.rdm_build_device_info_args.cap = EMBED_SIZEOF(pd);
     DmxV.rdm_build_device_info_args.info = &in;
     Dmx.rdm_build_device_info(dmx_work);
     TEST_ASSERT_EQUAL_size_t(19u, DmxV.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, pd, 19u);
 
     RdmDeviceInfo out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     DmxV.rdm_parse_device_info_args.pdata = WANT;
     DmxV.rdm_parse_device_info_args.pdl = 19u;
     DmxV.rdm_parse_device_info_args.out = &out;
@@ -473,7 +473,7 @@ void test_e120_device_info_block(void)
     // 10.6.3: 0xFFFF is the start address of a device that uses no DMX512 data octets.
     in.dmx_start_address = 0xFFFFu;
     DmxV.rdm_build_device_info_args.pdata = pd;
-    DmxV.rdm_build_device_info_args.cap = sizeof(pd);
+    DmxV.rdm_build_device_info_args.cap = EMBED_SIZEOF(pd);
     DmxV.rdm_build_device_info_args.info = &in;
     Dmx.rdm_build_device_info(dmx_work);
     TEST_ASSERT_EQUAL_size_t(19u, DmxV.n);
@@ -487,12 +487,12 @@ void test_e120_device_info_block(void)
     Dmx.rdm_build_device_info(dmx_work);
     TEST_ASSERT_EQUAL_size_t(0u, DmxV.n);
     DmxV.rdm_build_device_info_args.pdata = EMBED_NULL;
-    DmxV.rdm_build_device_info_args.cap = sizeof(pd);
+    DmxV.rdm_build_device_info_args.cap = EMBED_SIZEOF(pd);
     DmxV.rdm_build_device_info_args.info = &in;
     Dmx.rdm_build_device_info(dmx_work);
     TEST_ASSERT_EQUAL_size_t(0u, DmxV.n);
     DmxV.rdm_build_device_info_args.pdata = pd;
-    DmxV.rdm_build_device_info_args.cap = sizeof(pd);
+    DmxV.rdm_build_device_info_args.cap = EMBED_SIZEOF(pd);
     DmxV.rdm_build_device_info_args.info = EMBED_NULL;
     Dmx.rdm_build_device_info(dmx_work);
     TEST_ASSERT_EQUAL_size_t(0u, DmxV.n);
@@ -518,7 +518,7 @@ void test_e120_device_info_block(void)
 void test_device_info_rides_a_get_response_packet(void)
 {
     RdmDeviceInfo in;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&in), .val = (embed_u8)(0), .bytes = (sizeof(in)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&in), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(in)));
     in.proto_major = 1u;
     in.device_model_id = 0xBEEFu;
     in.dmx_footprint = 512u;
@@ -528,13 +528,13 @@ void test_device_info_rides_a_get_response_packet(void)
 
     embed_u8 pd[19];
     DmxV.rdm_build_device_info_args.pdata = pd;
-    DmxV.rdm_build_device_info_args.cap = sizeof(pd);
+    DmxV.rdm_build_device_info_args.cap = EMBED_SIZEOF(pd);
     DmxV.rdm_build_device_info_args.info = &in;
     Dmx.rdm_build_device_info(dmx_work);
     TEST_ASSERT_EQUAL_size_t(19u, DmxV.n);
 
     RdmPacket p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     DmxV.rdm_uid_args.manufacturer = 0x7A70u;
     DmxV.rdm_uid_args.device = 0x000000AAu;
     Dmx.rdm_uid(dmx_work);
@@ -549,7 +549,7 @@ void test_device_info_rides_a_get_response_packet(void)
 
     embed_u8 buf[64];
     DmxV.rdm_build_args.buf = buf;
-    DmxV.rdm_build_args.cap = sizeof(buf);
+    DmxV.rdm_build_args.cap = EMBED_SIZEOF(buf);
     DmxV.rdm_build_args.p = &p;
     DmxV.rdm_build_args.pdata = pd;
     DmxV.rdm_build_args.pdl = 19u;
@@ -582,12 +582,12 @@ void test_device_info_rides_a_get_response_packet(void)
 void test_e120_parse_discards_malformed_packets(void)
 {
     RdmPacket p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     p.cc = RDM_CC_GET;
     p.pid = RDM_PID_IDENTIFY_DEVICE;
     embed_u8 good[64];
     DmxV.rdm_build_args.buf = good;
-    DmxV.rdm_build_args.cap = sizeof(good);
+    DmxV.rdm_build_args.cap = EMBED_SIZEOF(good);
     DmxV.rdm_build_args.p = &p;
     DmxV.rdm_build_args.pdata = EMBED_NULL;
     DmxV.rdm_build_args.pdl = 0u;
@@ -691,28 +691,28 @@ void test_e120_parse_discards_malformed_packets(void)
 void test_rdm_build_guards(void)
 {
     RdmPacket p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     p.cc = RDM_CC_GET;
     p.pid = RDM_PID_DEVICE_INFO;
     embed_u8 buf[64];
     static const embed_u8 PD[2] = {1, 2};
 
     DmxV.rdm_build_args.buf = EMBED_NULL;
-    DmxV.rdm_build_args.cap = sizeof(buf);
+    DmxV.rdm_build_args.cap = EMBED_SIZEOF(buf);
     DmxV.rdm_build_args.p = &p;
     DmxV.rdm_build_args.pdata = EMBED_NULL;
     DmxV.rdm_build_args.pdl = 0u;
     Dmx.rdm_build(dmx_work);
     TEST_ASSERT_EQUAL_size_t(0u, DmxV.n);
     DmxV.rdm_build_args.buf = buf;
-    DmxV.rdm_build_args.cap = sizeof(buf);
+    DmxV.rdm_build_args.cap = EMBED_SIZEOF(buf);
     DmxV.rdm_build_args.p = EMBED_NULL;
     DmxV.rdm_build_args.pdata = EMBED_NULL;
     DmxV.rdm_build_args.pdl = 0u;
     Dmx.rdm_build(dmx_work);
     TEST_ASSERT_EQUAL_size_t(0u, DmxV.n);
     DmxV.rdm_build_args.buf = buf;
-    DmxV.rdm_build_args.cap = sizeof(buf);
+    DmxV.rdm_build_args.cap = EMBED_SIZEOF(buf);
     DmxV.rdm_build_args.p = &p;
     DmxV.rdm_build_args.pdata = EMBED_NULL;
     DmxV.rdm_build_args.pdl = 2u;
@@ -748,7 +748,7 @@ void test_e111_slot_array(void)
     static const embed_u8 CH[4] = {10u, 20u, 30u, 255u};
     embed_u8 buf[8];
     DmxV.build_args.buf = buf;
-    DmxV.build_args.cap = sizeof(buf);
+    DmxV.build_args.cap = EMBED_SIZEOF(buf);
     DmxV.build_args.start_code = DMX_SC_DIMMER;
     DmxV.build_args.channels = CH;
     DmxV.build_args.n = 4u;
@@ -786,7 +786,7 @@ void test_e111_slot_array(void)
 
     // A start code other than 0x00 goes through unchanged: RDM uses the same wire as SC 0xCC.
     DmxV.build_args.buf = buf;
-    DmxV.build_args.cap = sizeof(buf);
+    DmxV.build_args.cap = EMBED_SIZEOF(buf);
     DmxV.build_args.start_code = RDM_SC;
     DmxV.build_args.channels = CH;
     DmxV.build_args.n = 4u;
@@ -805,7 +805,7 @@ void test_e111_universe_is_512_slots(void)
         src[i] = (embed_u8)(i & 0xFFu);
     }
     DmxV.build_args.buf = buf;
-    DmxV.build_args.cap = sizeof(buf);
+    DmxV.build_args.cap = EMBED_SIZEOF(buf);
     DmxV.build_args.start_code = DMX_SC_DIMMER;
     DmxV.build_args.channels = src;
     DmxV.build_args.n = DMX_MAX_CHANNELS;
@@ -829,7 +829,7 @@ void test_e111_universe_is_512_slots(void)
     TEST_ASSERT_EQUAL_UINT8(0u, DmxV.u8);
 
     DmxV.build_args.buf = buf;
-    DmxV.build_args.cap = sizeof(buf);
+    DmxV.build_args.cap = EMBED_SIZEOF(buf);
     DmxV.build_args.start_code = DMX_SC_DIMMER;
     DmxV.build_args.channels = src;
     DmxV.build_args.n = DMX_MAX_CHANNELS + 1u;
@@ -842,7 +842,7 @@ void test_dmx_build_guards(void)
     static const embed_u8 CH[4] = {1u, 2u, 3u, 4u};
     embed_u8 buf[8];
     DmxV.build_args.buf = EMBED_NULL;
-    DmxV.build_args.cap = sizeof(buf);
+    DmxV.build_args.cap = EMBED_SIZEOF(buf);
     DmxV.build_args.start_code = DMX_SC_DIMMER;
     DmxV.build_args.channels = CH;
     DmxV.build_args.n = 4u;
@@ -856,7 +856,7 @@ void test_dmx_build_guards(void)
     Dmx.build(dmx_work);
     TEST_ASSERT_EQUAL_size_t(0u, DmxV.n); // needs 5
     DmxV.build_args.buf = buf;
-    DmxV.build_args.cap = sizeof(buf);
+    DmxV.build_args.cap = EMBED_SIZEOF(buf);
     DmxV.build_args.start_code = DMX_SC_DIMMER;
     DmxV.build_args.channels = EMBED_NULL;
     DmxV.build_args.n = 4u;
@@ -865,7 +865,7 @@ void test_dmx_build_guards(void)
 
     // A packet with no data octets is legal: the start code alone.
     DmxV.build_args.buf = buf;
-    DmxV.build_args.cap = sizeof(buf);
+    DmxV.build_args.cap = EMBED_SIZEOF(buf);
     DmxV.build_args.start_code = DMX_SC_DIMMER;
     DmxV.build_args.channels = EMBED_NULL;
     DmxV.build_args.n = 0u;

@@ -101,7 +101,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define VL53L0X_OFF_CTX 0u
-EMBED_STATIC_ASSERT(VL53L0X_OFF_CTX + sizeof(Vl53l0xCtx) <= PROTOCORE_I2C_DEVICE_BORROW,
+EMBED_STATIC_ASSERT(VL53L0X_OFF_CTX + EMBED_SIZEOF(Vl53l0xCtx) <= PROTOCORE_I2C_DEVICE_BORROW,
                     "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -110,7 +110,7 @@ EMBED_STATIC_ASSERT(VL53L0X_OFF_CTX + sizeof(Vl53l0xCtx) <= PROTOCORE_I2C_DEVICE
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    VL53L0X_OFF_CTX % _Alignof(Vl53l0xCtx) == 0,
+    VL53L0X_OFF_CTX % EMBED_ALIGNOF(Vl53l0xCtx) == 0,
     "VL53L0X_OFF_CTX is not a multiple of alignof(Vl53l0xCtx) - VL53L0X_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -132,7 +132,7 @@ static embed_bool w8(embed_u8 *work, embed_u8 reg, embed_u8 val)
 {
     VL53L0X_CTX(work)->frame[0] = reg;
     VL53L0X_CTX(work)->frame[1] = val;
-    return protocore_i2c_write(dev_addr(work), VL53L0X_CTX(work)->frame, sizeof(VL53L0X_CTX(work)->frame));
+    return protocore_i2c_write(dev_addr(work), VL53L0X_CTX(work)->frame, EMBED_SIZEOF(VL53L0X_CTX(work)->frame));
 }
 
 static embed_bool r8(embed_u8 *work, embed_u8 reg, embed_u8 *val)
@@ -185,7 +185,7 @@ void protocore_vl53l0x_read_mm(embed_u8 *work)
         return;
     }
     if (!rn(work, VL53L0X_REG_RESULT_RANGE_STATUS, VL53L0X_CTX(work)->result,
-            (embed_u8)sizeof(VL53L0X_CTX(work)->result)))
+            (embed_u8)EMBED_SIZEOF(VL53L0X_CTX(work)->result)))
     {
         Vl53l0xV.ok = EMBED_FALSE;
         return;

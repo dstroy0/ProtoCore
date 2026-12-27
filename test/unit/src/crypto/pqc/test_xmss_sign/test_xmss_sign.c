@@ -31,7 +31,7 @@ static embed_u8 g_work[PROTOCORE_XMSS_BORROW] __attribute__((aligned(8)));
 static embed_u8 g_sig[16384];
 static embed_u8 g_pub[128];
 
-#define CASES(table_) (sizeof(table_) / sizeof((table_)[0]))
+#define CASES(table_) (EMBED_SIZEOF(table_) / EMBED_SIZEOF((table_)[0]))
 
 // The reference seed is 0, 1, 2, ... of 3n octets. The reference index is 2^(h - 1) + 5.
 static embed_u8 g_seed[96];
@@ -56,7 +56,7 @@ static embed_u32 case_height(const XmssKatCase *kat)
 
 static void load_case(embed_u32 key, const XmssKatCase *kat, embed_u64 index)
 {
-    for (embed_u32 at = 0u; at < sizeof(g_seed); at++)
+    for (embed_u32 at = 0u; at < EMBED_SIZEOF(g_seed); at++)
     {
         g_seed[at] = (embed_u8)at;
     }
@@ -85,13 +85,13 @@ void test_signatures_equal_the_reference(void)
 
         embed_word pub_len = 0u;
         embed_bool multi = EMBED_FALSE;
-        TEST_ASSERT_TRUE_MESSAGE(Xmss.public_key(0u, g_pub, sizeof(g_pub), &pub_len, &multi), kat->name);
+        TEST_ASSERT_TRUE_MESSAGE(Xmss.public_key(0u, g_pub, EMBED_SIZEOF(g_pub), &pub_len, &multi), kat->name);
         TEST_ASSERT_EQUAL_MESSAGE(kat->multi, multi, kat->name);
         TEST_ASSERT_EQUAL_size_t_MESSAGE(kat->pub_len, pub_len, kat->name);
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(kat->pub, g_pub, kat->pub_len, kat->name);
 
         embed_word sig_len = 0u;
-        TEST_ASSERT_TRUE_MESSAGE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &sig_len),
+        TEST_ASSERT_TRUE_MESSAGE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &sig_len),
                                  kat->name);
         TEST_ASSERT_EQUAL_size_t_MESSAGE(kat->sig_len, sig_len, kat->name);
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(kat->sig, g_sig, kat->sig_len, kat->name);
@@ -110,15 +110,15 @@ void test_each_signature_spends_one_index(void)
     static embed_u8 first[16384];
     embed_word first_len = 0u;
     embed_word sig_len = 0u;
-    TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, first, sizeof(first), &first_len));
-    TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &sig_len));
+    TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, first, EMBED_SIZEOF(first), &first_len));
+    TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &sig_len));
     TEST_ASSERT_TRUE(Xmss.remaining(0u) == before - 2u);
     TEST_ASSERT_EQUAL_size_t(first_len, sig_len);
     TEST_ASSERT_NOT_EQUAL(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = g_sig, .bytes = sig_len));
 
     embed_word pub_len = 0u;
     embed_bool multi = EMBED_FALSE;
-    TEST_ASSERT_TRUE(Xmss.public_key(0u, g_pub, sizeof(g_pub), &pub_len, &multi));
+    TEST_ASSERT_TRUE(Xmss.public_key(0u, g_pub, EMBED_SIZEOF(g_pub), &pub_len, &multi));
     TEST_ASSERT_TRUE(Xmss.xmssmt_verify(g_work, g_pub, pub_len, kat->msg, kat->msg_len, first, first_len));
     TEST_ASSERT_TRUE(Xmss.xmssmt_verify(g_work, g_pub, pub_len, kat->msg, kat->msg_len, g_sig, sig_len));
     // The index of a signature is its first idx_len octets: 0, then 1.
@@ -135,9 +135,9 @@ void test_an_exhausted_key_refuses(void)
     TEST_ASSERT_TRUE(Xmss.remaining(0u) == 1u);
 
     embed_word sig_len = 0u;
-    TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &sig_len));
+    TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &sig_len));
     TEST_ASSERT_TRUE(Xmss.remaining(0u) == 0u);
-    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &sig_len));
+    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &sig_len));
     TEST_ASSERT_EQUAL_size_t(0u, sig_len);
     TEST_ASSERT_TRUE(protocore_host_xmss_index(0u) == last + 1u);
 }
@@ -151,14 +151,14 @@ void test_a_faulty_signature_is_wiped(void)
     protocore_host_xmss_fault_next(0u);
 
     embed_word sig_len = 1u;
-    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &sig_len));
+    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &sig_len));
     TEST_ASSERT_EQUAL_size_t(0u, sig_len);
     TEST_ASSERT_EQUAL_size_t(kat->sig_len,
                              EMBED_CALL(memor.run, MemoriaCfg, .src = g_sig, .val = 0, .bytes = kat->sig_len));
     TEST_ASSERT_TRUE(protocore_host_xmss_index(0u) == 8u);
 
     // The next signature has no fault, and the call gives it out.
-    TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &sig_len));
+    TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &sig_len));
     TEST_ASSERT_EQUAL_size_t(kat->sig_len, sig_len);
 }
 
@@ -169,11 +169,12 @@ void test_an_unknown_key_or_short_buffer_refuses(void)
     const XmssKatCase *const kat = small_case();
     embed_word len = 1u;
     embed_bool multi = EMBED_TRUE;
-    TEST_ASSERT_FALSE(Xmss.public_key(1u, g_pub, sizeof(g_pub), &len, &multi));
-    TEST_ASSERT_FALSE(Xmss.sign(g_work, 1u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &len));
+    TEST_ASSERT_FALSE(Xmss.public_key(1u, g_pub, EMBED_SIZEOF(g_pub), &len, &multi));
+    TEST_ASSERT_FALSE(Xmss.sign(g_work, 1u, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &len));
     TEST_ASSERT_EQUAL_size_t(0u, len);
     TEST_ASSERT_TRUE(Xmss.remaining(1u) == 0u);
-    TEST_ASSERT_FALSE(Xmss.sign(g_work, PROTOCORE_HOST_XMSS_SLOTS, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &len));
+    TEST_ASSERT_FALSE(
+        Xmss.sign(g_work, PROTOCORE_HOST_XMSS_SLOTS, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &len));
 
     load_case(1u, kat, 3u);
     TEST_ASSERT_FALSE(Xmss.sign(g_work, 1u, kat->msg, kat->msg_len, g_sig, kat->sig_len - 1u, &len));
@@ -188,15 +189,15 @@ void test_missing_pointers_fail(void)
     load_case(0u, kat, 0u);
     embed_word len = 0u;
     embed_bool multi = EMBED_FALSE;
-    TEST_ASSERT_FALSE(Xmss.sign(EMBED_NULL, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), &len));
-    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, EMBED_NULL, kat->msg_len, g_sig, sizeof(g_sig), &len));
-    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, EMBED_NULL, sizeof(g_sig), &len));
-    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, sizeof(g_sig), EMBED_NULL));
-    TEST_ASSERT_FALSE(Xmss.public_key(0u, EMBED_NULL, sizeof(g_pub), &len, &multi));
-    TEST_ASSERT_FALSE(Xmss.public_key(0u, g_pub, sizeof(g_pub), EMBED_NULL, &multi));
-    TEST_ASSERT_FALSE(Xmss.public_key(0u, g_pub, sizeof(g_pub), &len, EMBED_NULL));
+    TEST_ASSERT_FALSE(Xmss.sign(EMBED_NULL, 0u, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &len));
+    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, EMBED_NULL, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &len));
+    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, EMBED_NULL, EMBED_SIZEOF(g_sig), &len));
+    TEST_ASSERT_FALSE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), EMBED_NULL));
+    TEST_ASSERT_FALSE(Xmss.public_key(0u, EMBED_NULL, EMBED_SIZEOF(g_pub), &len, &multi));
+    TEST_ASSERT_FALSE(Xmss.public_key(0u, g_pub, EMBED_SIZEOF(g_pub), EMBED_NULL, &multi));
+    TEST_ASSERT_FALSE(Xmss.public_key(0u, g_pub, EMBED_SIZEOF(g_pub), &len, EMBED_NULL));
     TEST_ASSERT_TRUE(protocore_host_xmss_index(0u) == 0u);
 
     // An empty message is a message.
-    TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, EMBED_NULL, 0u, g_sig, sizeof(g_sig), &len));
+    TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, EMBED_NULL, 0u, g_sig, EMBED_SIZEOF(g_sig), &len));
 }

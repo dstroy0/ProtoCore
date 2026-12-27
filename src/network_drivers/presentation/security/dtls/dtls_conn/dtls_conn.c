@@ -163,7 +163,7 @@ static embed_bool flight_add(const embed_u8 *work, DtlsConn *c, embed_u16 epoch,
         }
         embed_word dtls_handshake_n =
             DtlsHandshake.frag_build(work, msg_type, msg_seq, body_len, off, tls_msg + 4 + off, take,
-                                     c->flight_buf + c->flight_len, sizeof(c->flight_buf) - c->flight_len);
+                                     c->flight_buf + c->flight_len, EMBED_SIZEOF(c->flight_buf) - c->flight_len);
         const embed_word flen = dtls_handshake_n;
         if (!flen)
         {
@@ -251,7 +251,7 @@ static int send_hello_retry(const embed_u8 *work, DtlsConn *c, const Tls13Client
     c->transcript = c->hash_work;
     transcript_start(c, c->transcript); // restart: message_hash(Hash(CH1)) replaces ClientHello1
     Tls13MsgV.build_message_hash_args.out = c->msgbuf;
-    Tls13MsgV.build_message_hash_args.cap = sizeof(c->msgbuf);
+    Tls13MsgV.build_message_hash_args.cap = EMBED_SIZEOF(c->msgbuf);
     Tls13MsgV.build_message_hash_args.ch1_hash = ch1_hash;
     Tls13Msg.build_message_hash(work);
     embed_word n = Tls13MsgV.n;
@@ -264,8 +264,9 @@ static int send_hello_retry(const embed_u8 *work, DtlsConn *c, const Tls13Client
     // Stateless cookie with an empty payload: this connection keeps its own transcript across the
     // retry. Thus the cookie only has to prove return-routability and bind the client address.
     embed_u8 cookie[PROTOCORE_DTLS_COOKIE_MAX];
-    embed_word dtls_handshake_n = DtlsHandshake.cookie_make(work, c->mac_work, c->cfg.cookie_key, Clock.ms, EMBED_NULL,
-                                                            0, c->peer_addr, c->peer_addr_len, cookie, sizeof(cookie));
+    embed_word dtls_handshake_n =
+        DtlsHandshake.cookie_make(work, c->mac_work, c->cfg.cookie_key, Clock.ms, EMBED_NULL, 0, c->peer_addr,
+                                  c->peer_addr_len, cookie, EMBED_SIZEOF(cookie));
     embed_word clen = dtls_handshake_n;
     if (!clen)
     {
@@ -273,7 +274,7 @@ static int send_hello_retry(const embed_u8 *work, DtlsConn *c, const Tls13Client
     }
 
     Tls13MsgV.build_hello_retry_request_args.out = c->msgbuf;
-    Tls13MsgV.build_hello_retry_request_args.cap = sizeof(c->msgbuf);
+    Tls13MsgV.build_hello_retry_request_args.cap = EMBED_SIZEOF(c->msgbuf);
     Tls13MsgV.build_hello_retry_request_args.session_id = ch->session_id;
     Tls13MsgV.build_hello_retry_request_args.session_id_len = ch->session_id_len;
     Tls13MsgV.build_hello_retry_request_args.selected_group = TLS_GROUP_X25519;
@@ -314,7 +315,7 @@ static embed_bool protocore_dtls_hrr_cookie_ok(const embed_u8 *work, DtlsConn *c
     embed_word plen = 0;
     embed_bool dtls_handshake_ok = DtlsHandshake.cookie_verify(
         work, c->mac_work, c->cfg.cookie_key, Clock.ms, DTLS_HRR_COOKIE_MAX_AGE_MS, c->peer_addr, c->peer_addr_len,
-        ch->cookie, ch->cookie_len, payload, sizeof(payload), &plen);
+        ch->cookie, ch->cookie_len, payload, EMBED_SIZEOF(payload), &plen);
     return dtls_handshake_ok;
 }
 
@@ -403,7 +404,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     embed_u8 server_share[32];
     const embed_bool agreed = x25519.shared(c->sign_work, c->cfg.ephemeral_priv, ch.client_x25519, ecdhe);
     // The region lives as long as the connection. Thus the terms of the private key go out here.
-    mmgr_buf_zero(c->sign_work, sizeof c->sign_work);
+    mmgr_buf_zero(c->sign_work, EMBED_SIZEOF(c->sign_work));
     if (!agreed)
     {
         // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the peer's key share was a
@@ -411,7 +412,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
         return fail(c, ALERT_ILLEGAL_PARAMETER);
     }
     x25519.public_key(c->sign_work, c->cfg.ephemeral_priv, server_share);
-    mmgr_buf_zero(c->sign_work, sizeof c->sign_work);
+    mmgr_buf_zero(c->sign_work, EMBED_SIZEOF(c->sign_work));
 
     transcript_add(c, c->transcript, msg, msg_len); // transcript: ClientHello (CH2 when an HRR preceded it)
 
@@ -419,7 +420,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
 
     // ServerHello (epoch 0, plaintext).
     Tls13MsgV.build_server_hello_args.out = c->msgbuf;
-    Tls13MsgV.build_server_hello_args.cap = sizeof(c->msgbuf);
+    Tls13MsgV.build_server_hello_args.cap = EMBED_SIZEOF(c->msgbuf);
     Tls13MsgV.build_server_hello_args.random = c->cfg.server_random;
     Tls13MsgV.build_server_hello_args.session_id = ch.session_id;
     Tls13MsgV.build_server_hello_args.session_id_len = ch.session_id_len;
@@ -457,7 +458,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     Tls13KsV.step.ch_sh_hash = hash;
     Tls13KsV.step.ecdhe_len = 32;
     Tls13Ks.handshake(work);
-    mmgr_buf_zero(ecdhe, sizeof(ecdhe)); // every epoch-2 and epoch-3 key derives from these 32 bytes
+    mmgr_buf_zero(ecdhe, EMBED_SIZEOF(ecdhe)); // every epoch-2 and epoch-3 key derives from these 32 bytes
     DtlsRecord.keys_derive(work, &c->ep2_srv, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_SERVER_HS);
     DtlsRecord.keys_derive(work, &c->ep2_cli, DTLS_CIPHER_AES_128_GCM_SHA256, 2, c->ks.s + TLS13_KS_CLIENT_HS);
     c->ep2_ready = EMBED_TRUE;
@@ -479,7 +480,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
 
     // EncryptedExtensions.
     Tls13MsgV.build_encrypted_extensions_empty_args.out = c->msgbuf;
-    Tls13MsgV.build_encrypted_extensions_empty_args.cap = sizeof(c->msgbuf);
+    Tls13MsgV.build_encrypted_extensions_empty_args.cap = EMBED_SIZEOF(c->msgbuf);
     Tls13MsgV.build_encrypted_extensions_empty_args.rpk_server_cert = rpk;
     Tls13MsgV.build_encrypted_extensions_empty_args.alpn = EMBED_NULL;
     Tls13Msg.build_encrypted_extensions_empty(work);
@@ -496,15 +497,15 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     {
         embed_u8 ed_pub[IDEMIP_ED25519_KEY_LEN];
         ed25519.public_key(c->sign_work, c->cfg.ed25519_seed, ed_pub);
-        mmgr_buf_zero(c->sign_work, sizeof c->sign_work);
-        embed_word tls13_rpk_n = Tls13Rpk.build_certificate(work, c->msgbuf, sizeof(c->msgbuf), ed_pub);
+        mmgr_buf_zero(c->sign_work, EMBED_SIZEOF(c->sign_work));
+        embed_word tls13_rpk_n = Tls13Rpk.build_certificate(work, c->msgbuf, EMBED_SIZEOF(c->msgbuf), ed_pub);
         n = tls13_rpk_n;
     }
     else
 #endif
     {
         Tls13MsgV.build_certificate_args.out = c->msgbuf;
-        Tls13MsgV.build_certificate_args.cap = sizeof(c->msgbuf);
+        Tls13MsgV.build_certificate_args.cap = EMBED_SIZEOF(c->msgbuf);
         Tls13MsgV.build_certificate_args.cert_der = c->cfg.cert_der;
         Tls13MsgV.build_certificate_args.cert_len = c->cfg.cert_len;
         Tls13Msg.build_certificate(work);
@@ -524,7 +525,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     snapshot(c, c->transcript, hash);
     Tls13MsgV.build_cert_verify_args.sign_work = c->sign_work;
     Tls13MsgV.build_cert_verify_args.out = c->msgbuf;
-    Tls13MsgV.build_cert_verify_args.cap = sizeof(c->msgbuf);
+    Tls13MsgV.build_cert_verify_args.cap = EMBED_SIZEOF(c->msgbuf);
     Tls13MsgV.build_cert_verify_args.transcript_hash = hash;
     Tls13MsgV.build_cert_verify_args.hash_len = c->ks.len;
     Tls13MsgV.build_cert_verify_args.seed = c->cfg.ed25519_seed;
@@ -549,7 +550,7 @@ static int handle_client_hello(const embed_u8 *work, DtlsConn *c, const embed_u8
     Tls13KsV.finished_args.out = verify;
     Tls13Ks.finished_mac(work);
     Tls13MsgV.build_finished_args.out = c->msgbuf;
-    Tls13MsgV.build_finished_args.cap = sizeof(c->msgbuf);
+    Tls13MsgV.build_finished_args.cap = EMBED_SIZEOF(c->msgbuf);
     Tls13MsgV.build_finished_args.verify_data = verify;
     Tls13MsgV.build_finished_args.verify_len = c->ks.len;
     Tls13Msg.build_finished(work);
@@ -727,7 +728,7 @@ static DtlsRecStep process_ciphertext_record(const embed_u8 *work, DtlsConn *c, 
     DtlsCiphertext info;
     embed_u64 next = c->replay_ep2.seeded ? c->replay_ep2.highest + 1 : 0;
     embed_bool dtls_record_ok =
-        DtlsRecord.unprotect(work, &c->ep2_cli, next, dgram + *off, rlen, inner, sizeof(inner), &info,
+        DtlsRecord.unprotect(work, &c->ep2_cli, next, dgram + *off, rlen, inner, EMBED_SIZEOF(inner), &info,
                              c->cid_negotiated ? c->local_cid : EMBED_NULL, c->cid_negotiated ? c->local_cid_len : 0);
     if (!dtls_record_ok)
     {
@@ -796,7 +797,7 @@ static void maybe_send_completion_ack(const embed_u8 *work, DtlsConn *c, embed_u
     }
     DtlsRecordNumber rn = {2, c->rx_ep2_seq};
     embed_u8 ack_body[2 + 16];
-    embed_word dtls_handshake_n = DtlsHandshake.ack_build(work, &rn, 1, ack_body, sizeof(ack_body));
+    embed_word dtls_handshake_n = DtlsHandshake.ack_build(work, &rn, 1, ack_body, EMBED_SIZEOF(ack_body));
     embed_word bl = dtls_handshake_n;
     embed_word dtls_record_n = DtlsRecord.protect(
         work, &c->ep3_srv, c->tx_seq_ep3++, PROTOCORE_DTLS_CT_ACK, ack_body, bl, out + *out_len, out_cap - *out_len,
@@ -822,7 +823,7 @@ void protocore_dtls_server_init(const embed_u8 *work)
     const embed_u8 *peer_addr = DtlsServerV.init_args.peer_addr;
     embed_word peer_addr_len = DtlsServerV.init_args.peer_addr_len;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = c, .bytes = sizeof(*c), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = c, .bytes = EMBED_SIZEOF(*c), .val = 0);
     c->cfg = *cfg;
     c->state = DTLS_CONN_STATE_START;
     // sec 4.3: the path's datagram size bounds every fragment this connection emits. A caller that

@@ -288,7 +288,7 @@ static const char kArrayStop[] = "\"[]";
 static embed_word skip_ws(const char *s, embed_word len, embed_word i)
 {
     return i + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s + i, .cap = len - i, .other = kJsonWs,
-                          .other_cap = sizeof(kJsonWs));
+                          .other_cap = EMBED_SIZEOF(kJsonWs));
 }
 
 // Scan a JSON string at s[i]=='"'. Give the index past the closing quote, or 0 on an unterminated string. An escape
@@ -299,7 +299,7 @@ static embed_word scan_string(const char *s, embed_word len, embed_word i)
     while (i < len)
     {
         i += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s + i, .cap = len - i, .other = kStringStop,
-                        .other_cap = sizeof(kStringStop));
+                        .other_cap = EMBED_SIZEOF(kStringStop));
         if (i >= len)
         {
             return 0;
@@ -328,7 +328,7 @@ static embed_word scan_container(const char *s, embed_word len, embed_word i)
     while (i < len)
     {
         i += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s + i, .cap = len - i, .other = stops,
-                        .other_cap = sizeof(kObjectStop));
+                        .other_cap = EMBED_SIZEOF(kObjectStop));
         if (i >= len)
         {
             return 0;
@@ -365,7 +365,7 @@ static embed_word scan_value(const char *s, embed_word len, embed_word i)
     }
     // A bare token: a number, true, false or null.
     const embed_word token = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s + i, .cap = len - i,
-                                        .other = kTokenEnd, .other_cap = sizeof(kTokenEnd));
+                                        .other = kTokenEnd, .other_cap = EMBED_SIZEOF(kTokenEnd));
     return token ? i + token : 0;
 }
 
@@ -430,7 +430,7 @@ void protocore_wamp_get_id(const embed_u8 *work)
     }
     // An element has one octet or more, because scan_value gives an index past its start or fails.
     const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = WampV.text, .cap = WampV.n,
-                                         .other = "0123456789", .other_cap = sizeof("0123456789"));
+                                         .other = "0123456789", .other_cap = EMBED_SIZEOF("0123456789"));
     if (digits != WampV.n)
     {
         WampV.ok = EMBED_FALSE;

@@ -56,10 +56,10 @@ void dbench_run(void)
     {
         DBENCH_BANNER("totp");
         volatile embed_u32 sink = 0;
-        DBENCH_OP("Totp.hotp (HMAC-SHA1)", 20000, sink += hotp_of(SECRET, sizeof(SECRET), 1234ull, 6));
-        DBENCH_OP("Totp.totp (RFC 6238)", 20000, sink += totp_of(SECRET, sizeof(SECRET), 1234567890ull, 30, 8));
+        DBENCH_OP("Totp.hotp (HMAC-SHA1)", 20000, sink += hotp_of(SECRET, EMBED_SIZEOF(SECRET), 1234ull, 6));
+        DBENCH_OP("Totp.totp (RFC 6238)", 20000, sink += totp_of(SECRET, EMBED_SIZEOF(SECRET), 1234567890ull, 30, 8));
         static embed_u8 dec[20];
-        DBENCH_OP("Totp.base32_decode", 100000, sink += (embed_u32)base32_of(B32, dec, sizeof(dec)));
+        DBENCH_OP("Totp.base32_decode", 100000, sink += (embed_u32)base32_of(B32, dec, EMBED_SIZEOF(dec)));
         (void)sink;
         DBENCH_DONE();
     }

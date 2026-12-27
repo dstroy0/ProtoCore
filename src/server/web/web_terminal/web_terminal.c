@@ -43,7 +43,7 @@ typedef struct
 // covers them before anything runs.
 #define WEB_TERMINAL_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    WEB_TERMINAL_OFF_CTX + sizeof(WebTerminalCtx) <= PROTOCORE_WEB_TERMINAL_BORROW,
+    WEB_TERMINAL_OFF_CTX + EMBED_SIZEOF(WebTerminalCtx) <= PROTOCORE_WEB_TERMINAL_BORROW,
     "PROTOCORE_WEB_TERMINAL_BORROW is short of the module context - raise it in protocore_config.h, which\n"
     " sums it into its arena");
 
@@ -52,7 +52,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    WEB_TERMINAL_OFF_CTX % _Alignof(WebTerminalCtx) == 0,
+    WEB_TERMINAL_OFF_CTX % EMBED_ALIGNOF(WebTerminalCtx) == 0,
     "WEB_TERMINAL_OFF_CTX is not a multiple of alignof(WebTerminalCtx) - WEB_TERMINAL_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -156,7 +156,7 @@ void protocore_web_terminal_begin(embed_u8 *work)
         path = "/terminal";
     }
     char *const sb_ws_path_buf = WEB_TERMINAL_CTX(work)->ws_path;
-    const embed_word sb_ws_path_cap = sizeof(WEB_TERMINAL_CTX(work)->ws_path);
+    const embed_word sb_ws_path_cap = EMBED_SIZEOF(WEB_TERMINAL_CTX(work)->ws_path);
     embed_word sb_ws_path = 0;
     sb_ws_path = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_ws_path_buf, .cap = sb_ws_path_cap,
                             .at = sb_ws_path, .text = path);

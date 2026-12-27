@@ -43,7 +43,7 @@ static char g_val[64];
 // Read @p key out of @p body and return the decoded value. Thus each case reads as one assertion.
 static const char *field(const char *body, const char *key)
 {
-    embed_bool prov_ok = Prov.form_field(protocore_provisioning_service_span(), body, key, g_val, sizeof(g_val));
+    embed_bool prov_ok = Prov.form_field(protocore_provisioning_service_span(), body, key, g_val, EMBED_SIZEOF(g_val));
     TEST_ASSERT_TRUE_MESSAGE(prov_ok, key);
     return g_val;
 }
@@ -100,10 +100,11 @@ void test_pairs_are_separated_by_ampersand(void)
 void test_an_empty_value_is_still_a_present_field(void)
 {
     char v[8];
-    embed_bool prov_ok = Prov.form_field(protocore_provisioning_service_span(), "ssid=&psk=x", "ssid", v, sizeof(v));
+    embed_bool prov_ok =
+        Prov.form_field(protocore_provisioning_service_span(), "ssid=&psk=x", "ssid", v, EMBED_SIZEOF(v));
     TEST_ASSERT_TRUE(prov_ok);
     TEST_ASSERT_EQUAL_STRING("", v);
-    embed_bool prov_ok2 = Prov.form_field(protocore_provisioning_service_span(), "ssid=x", "psk", v, sizeof(v));
+    embed_bool prov_ok2 = Prov.form_field(protocore_provisioning_service_span(), "ssid=x", "psk", v, EMBED_SIZEOF(v));
     TEST_ASSERT_FALSE(prov_ok2);
     TEST_ASSERT_EQUAL_STRING("", v);
 }
@@ -132,14 +133,15 @@ void test_an_incomplete_triplet_is_not_decoded(void)
 void test_the_value_is_bounded_and_terminated(void)
 {
     char v[4];
-    embed_bool prov_ok = Prov.form_field(protocore_provisioning_service_span(), "ssid=abcdef", "ssid", v, sizeof(v));
+    embed_bool prov_ok =
+        Prov.form_field(protocore_provisioning_service_span(), "ssid=abcdef", "ssid", v, EMBED_SIZEOF(v));
     TEST_ASSERT_TRUE(prov_ok);
     TEST_ASSERT_EQUAL_STRING("abc", v);
     TEST_ASSERT_EQUAL_size_t(3u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX));
 
     char one[1];
     embed_bool prov_ok2 =
-        Prov.form_field(protocore_provisioning_service_span(), "ssid=abcdef", "ssid", one, sizeof(one));
+        Prov.form_field(protocore_provisioning_service_span(), "ssid=abcdef", "ssid", one, EMBED_SIZEOF(one));
     TEST_ASSERT_TRUE(prov_ok2);
     TEST_ASSERT_EQUAL_STRING("", one);
 }
@@ -148,13 +150,14 @@ void test_null_arguments_and_zero_capacity_are_refused(void)
 {
     char v[8];
     v[0] = 'x';
-    embed_bool prov_ok = Prov.form_field(protocore_provisioning_service_span(), EMBED_NULL, "ssid", v, sizeof(v));
+    embed_bool prov_ok = Prov.form_field(protocore_provisioning_service_span(), EMBED_NULL, "ssid", v, EMBED_SIZEOF(v));
     TEST_ASSERT_FALSE(prov_ok);
     TEST_ASSERT_EQUAL_STRING("", v);
-    embed_bool prov_ok2 = Prov.form_field(protocore_provisioning_service_span(), "ssid=x", EMBED_NULL, v, sizeof(v));
+    embed_bool prov_ok2 =
+        Prov.form_field(protocore_provisioning_service_span(), "ssid=x", EMBED_NULL, v, EMBED_SIZEOF(v));
     TEST_ASSERT_FALSE(prov_ok2);
     embed_bool prov_ok3 =
-        Prov.form_field(protocore_provisioning_service_span(), "ssid=x", "ssid", EMBED_NULL, sizeof(v));
+        Prov.form_field(protocore_provisioning_service_span(), "ssid=x", "ssid", EMBED_NULL, EMBED_SIZEOF(v));
     TEST_ASSERT_FALSE(prov_ok3);
     v[0] = 'x';
     embed_bool prov_ok4 = Prov.form_field(protocore_provisioning_service_span(), "ssid=x", "ssid", v, 0);
@@ -169,7 +172,8 @@ void test_an_empty_credential_store_reports_nothing(void)
     Prov.clear(protocore_provisioning_service_span());
     char ssid[8] = "x";
     char psk[8] = "y";
-    embed_bool prov_ok = Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), psk, sizeof(psk));
+    embed_bool prov_ok =
+        Prov.load(protocore_provisioning_service_span(), ssid, EMBED_SIZEOF(ssid), psk, EMBED_SIZEOF(psk));
     TEST_ASSERT_FALSE(prov_ok);
     TEST_ASSERT_EQUAL_STRING("", ssid);
     TEST_ASSERT_EQUAL_STRING("", psk);
@@ -208,19 +212,21 @@ void test_saved_credentials_load_back(void)
 
     char ssid[33] = {0};
     char psk[64] = {0};
-    embed_bool prov_ok = Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), psk, sizeof(psk));
+    embed_bool prov_ok =
+        Prov.load(protocore_provisioning_service_span(), ssid, EMBED_SIZEOF(ssid), psk, EMBED_SIZEOF(psk));
     TEST_ASSERT_TRUE(prov_ok);
     TEST_ASSERT_EQUAL_STRING("some-network", ssid);
     TEST_ASSERT_EQUAL_STRING("a secret", psk);
 
     // A caller that gives no passphrase place still gets the SSID.
     char ssid_only[33] = {0};
-    TEST_ASSERT_TRUE(Prov.load(protocore_provisioning_service_span(), ssid_only, sizeof(ssid_only), EMBED_NULL, 0));
+    TEST_ASSERT_TRUE(
+        Prov.load(protocore_provisioning_service_span(), ssid_only, EMBED_SIZEOF(ssid_only), EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_STRING("some-network", ssid_only);
 
     // A passphrase place of capacity 0 stays as it is.
     char no_room[4] = "y";
-    TEST_ASSERT_TRUE(Prov.load(protocore_provisioning_service_span(), ssid_only, sizeof(ssid_only), no_room, 0));
+    TEST_ASSERT_TRUE(Prov.load(protocore_provisioning_service_span(), ssid_only, EMBED_SIZEOF(ssid_only), no_room, 0));
     TEST_ASSERT_EQUAL_STRING("y", no_room);
 }
 
@@ -233,7 +239,8 @@ void test_an_ssid_without_a_passphrase_still_loads(void)
 
     char ssid[33] = {0};
     char psk[64] = "leftover";
-    embed_bool prov_ok = Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), psk, sizeof(psk));
+    embed_bool prov_ok =
+        Prov.load(protocore_provisioning_service_span(), ssid, EMBED_SIZEOF(ssid), psk, EMBED_SIZEOF(psk));
     TEST_ASSERT_TRUE(prov_ok);
     TEST_ASSERT_EQUAL_STRING("open-ap", ssid);
     TEST_ASSERT_EQUAL_STRING("", psk);
@@ -245,11 +252,11 @@ void test_clear_takes_the_credentials_away(void)
 {
     TEST_ASSERT_TRUE(protocore_nvs_put_str(PROTOCORE_PROV_NVS_NAMESPACE, PROTOCORE_PROV_KEY_SSID, "some-network"));
     char ssid[33] = {0};
-    embed_bool prov_ok = Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), EMBED_NULL, 0);
+    embed_bool prov_ok = Prov.load(protocore_provisioning_service_span(), ssid, EMBED_SIZEOF(ssid), EMBED_NULL, 0);
     TEST_ASSERT_TRUE(prov_ok);
 
     Prov.clear(protocore_provisioning_service_span());
-    embed_bool prov_ok2 = Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), EMBED_NULL, 0);
+    embed_bool prov_ok2 = Prov.load(protocore_provisioning_service_span(), ssid, EMBED_SIZEOF(ssid), EMBED_NULL, 0);
     TEST_ASSERT_FALSE(prov_ok2);
     TEST_ASSERT_EQUAL_STRING("", ssid);
 }
@@ -283,7 +290,7 @@ void test_begin_binds_the_catch_all_dns_on_port_53(void)
 static embed_word dns_query(embed_u8 *buf, embed_u16 id, const char *name, embed_bool rd)
 {
     static const embed_u8 HEAD[12] = {0, 0, 0, 0, 0x00, 0x01, 0, 0, 0, 0, 0, 0};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = HEAD, .bytes = sizeof(HEAD));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = HEAD, .bytes = EMBED_SIZEOF(HEAD));
     buf[0] = (embed_u8)(id >> 8);
     buf[1] = (embed_u8)id;
     if (rd)
@@ -312,8 +319,8 @@ static embed_word dns_query(embed_u8 *buf, embed_u16 id, const char *name, embed
     }
     buf[n++] = 0x00;
     static const embed_u8 TYPE_CLASS[4] = {0x00, 0x01, 0x00, 0x01};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = TYPE_CLASS, .bytes = sizeof(TYPE_CLASS));
-    return n + sizeof(TYPE_CLASS);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = TYPE_CLASS, .bytes = EMBED_SIZEOF(TYPE_CLASS));
+    return n + EMBED_SIZEOF(TYPE_CLASS);
 }
 
 // The datagrams that the stack sent in reply to one query to port 53.
@@ -354,9 +361,9 @@ void test_the_catch_all_dns_answers_every_name_with_the_softap_address(void)
     TEST_ASSERT_EQUAL_HEX8(0x81, d->data[2]); // QR, opcode 0, RD
     TEST_ASSERT_EQUAL_HEX8(0x80, d->data[3]); // RA, RCODE 0
     static const embed_u8 COUNTS[8] = {0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(COUNTS, d->data + 4, sizeof(COUNTS));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(COUNTS, d->data + 4, EMBED_SIZEOF(COUNTS));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(q + 12, d->data + 12, qn - 12u);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(ANSWER, d->data + qn, sizeof(ANSWER));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(ANSWER, d->data + qn, EMBED_SIZEOF(ANSWER));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ap, d->data + qn + 12u, 4u);
 
     // RFC 1035 sec 4.1.1: the response copies RD. A query without it gets a reply without it.
@@ -399,24 +406,24 @@ void test_a_query_the_portal_cannot_answer_gets_no_reply(void)
 
     // A question of five labels of 55 octets has 285 octets. With the answer, the reply would pass 300 octets.
     static char long_name[5u * 56u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_name, .val = (embed_u8)'a', .bytes = sizeof(long_name) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_name, .val = (embed_u8)'a', .bytes = EMBED_SIZEOF(long_name) - 1u);
     for (embed_word i = 1u; i < 5u; i++)
     {
         long_name[i * 56u - 1u] = '.';
     }
-    long_name[sizeof(long_name) - 1u] = '\0';
+    long_name[EMBED_SIZEOF(long_name) - 1u] = '\0';
     const embed_word long_n = dns_query(q, 1u, long_name, EMBED_TRUE);
     TEST_ASSERT_EQUAL_size_t(297u, long_n);
     TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, long_n));
 
     // Four labels of 63 octets fit, and get the reply.
     static char fit_name[4u * 64u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = fit_name, .val = (embed_u8)'b', .bytes = sizeof(fit_name) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = fit_name, .val = (embed_u8)'b', .bytes = EMBED_SIZEOF(fit_name) - 1u);
     for (embed_word i = 1u; i < 4u; i++)
     {
         fit_name[i * 64u - 1u] = '.';
     }
-    fit_name[sizeof(fit_name) - 1u] = '\0';
+    fit_name[EMBED_SIZEOF(fit_name) - 1u] = '\0';
     TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, dns_query(q, 1u, fit_name, EMBED_TRUE)));
 }
 
@@ -474,7 +481,8 @@ void test_save_stores_the_credentials_and_restarts(void)
 
     char ssid[33] = {0};
     char psk[64] = {0};
-    TEST_ASSERT_TRUE(Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), psk, sizeof(psk)));
+    TEST_ASSERT_TRUE(
+        Prov.load(protocore_provisioning_service_span(), ssid, EMBED_SIZEOF(ssid), psk, EMBED_SIZEOF(psk)));
     TEST_ASSERT_EQUAL_STRING("Home Net", ssid);
     TEST_ASSERT_EQUAL_STRING("p@ss w0r", psk);
 }
@@ -494,5 +502,5 @@ void test_save_without_an_ssid_is_refused(void)
     TEST_ASSERT_NOT_NULL(found(r, "400"));
     TEST_ASSERT_EQUAL_UINT32(restarts, protocore_host_restart_count());
     char ssid[33] = {0};
-    TEST_ASSERT_FALSE(Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), EMBED_NULL, 0));
+    TEST_ASSERT_FALSE(Prov.load(protocore_provisioning_service_span(), ssid, EMBED_SIZEOF(ssid), EMBED_NULL, 0));
 }

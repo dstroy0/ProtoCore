@@ -97,7 +97,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define NTP_SERVER_OFF_CTX 0u
-EMBED_STATIC_ASSERT(NTP_SERVER_OFF_CTX + sizeof(NtpServerCtx) <= PROTOCORE_NTP_SERVER_BORROW,
+EMBED_STATIC_ASSERT(NTP_SERVER_OFF_CTX + EMBED_SIZEOF(NtpServerCtx) <= PROTOCORE_NTP_SERVER_BORROW,
                     "PROTOCORE_NTP_SERVER_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -106,7 +106,7 @@ EMBED_STATIC_ASSERT(NTP_SERVER_OFF_CTX + sizeof(NtpServerCtx) <= PROTOCORE_NTP_S
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    NTP_SERVER_OFF_CTX % _Alignof(NtpServerCtx) == 0,
+    NTP_SERVER_OFF_CTX % EMBED_ALIGNOF(NtpServerCtx) == 0,
     "NTP_SERVER_OFF_CTX is not a multiple of alignof(NtpServerCtx) - NTP_SERVER_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -170,7 +170,7 @@ static void protocore_ntp_server_udp_handler(const embed_u8 *data, embed_word le
     NtpServerV.build_response_args.protocore_ntp_secs = unix_secs + PROTOCORE_NTP_UNIX_OFFSET;
     NtpServerV.build_response_args.protocore_ntp_frac = frac;
     NtpServerV.build_response_args.out = resp;
-    NtpServerV.build_response_args.out_cap = sizeof(resp);
+    NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(resp);
     NtpServer.build_response(work);
     const embed_word n = NtpServerV.n;
     if (n)

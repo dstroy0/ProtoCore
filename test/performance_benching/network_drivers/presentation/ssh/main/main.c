@@ -16,7 +16,7 @@ EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 g_work[1024]; // the working set of ea
 void dbench_run(void)
 {
     static embed_u8 buf[1024];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xA5), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xA5), .bytes = (EMBED_SIZEOF(buf)));
     static const embed_u8 KEY[IDEMIP_CHACHA20_KEY_LEN] = {0};
     static const embed_u8 NONCE[IDEMIP_CHACHA20_NONCE64_LEN] = {0};
     for (;;)
@@ -25,12 +25,12 @@ void dbench_run(void)
         volatile embed_u32 sink = 0;
         DBENCH_BULK("sha256 (1 KiB)", 2000, 1024, {
             sha256.begin(g_work);
-            sha256.take(g_work, buf, sizeof(buf));
+            sha256.take(g_work, buf, EMBED_SIZEOF(buf));
             sink += sha256.finish(g_work)[0];
         });
-        (void)chacha20.key(g_work, KEY, NONCE, sizeof(NONCE));
+        (void)chacha20.key(g_work, KEY, NONCE, EMBED_SIZEOF(NONCE));
         DBENCH_BULK("chacha20 (1 KiB)", 1000, 1024, {
-            (void)chacha20.crypt(g_work, 1u, buf, buf, sizeof(buf));
+            (void)chacha20.crypt(g_work, 1u, buf, buf, EMBED_SIZEOF(buf));
             sink += buf[0];
         });
         (void)sink;

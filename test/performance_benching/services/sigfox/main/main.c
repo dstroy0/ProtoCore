@@ -21,7 +21,7 @@ void dbench_run(void)
         volatile embed_word sink = 0;
         static char out[64];
         DBENCH_OP("protocore_sigfox_build_uplink (12B)", 200000,
-                  sink += Sigfox.build_uplink(sigfox_work, payload, sizeof(payload), out, sizeof(out)));
+                  sink += Sigfox.build_uplink(sigfox_work, payload, EMBED_SIZEOF(payload), out, EMBED_SIZEOF(out)));
         (void)sink;
         DBENCH_DONE();
     }

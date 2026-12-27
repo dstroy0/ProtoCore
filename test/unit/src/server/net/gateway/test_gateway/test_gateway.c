@@ -229,7 +229,7 @@ void test_topic_of_a_zeroed_context_takes_the_default_prefix()
     m.port_id = 2;
     m.src_addr = 0x42;
     char buf[32];
-    TEST_ASSERT_EQUAL_UINT16(7, Gateway.topic(zeroed, &m, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_UINT16(7, Gateway.topic(zeroed, &m, buf, EMBED_SIZEOF(buf)));
     TEST_ASSERT_EQUAL_STRING("gw/2/66", buf);
 }
 
@@ -239,25 +239,25 @@ void test_topic_format()
     m.port_id = 2;
     m.src_addr = 0x42;
     char buf[32];
-    embed_u16 gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, sizeof(buf));
+    embed_u16 gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, EMBED_SIZEOF(buf));
     embed_u16 n = gateway_n;
     TEST_ASSERT_EQUAL_STRING("gw/2/66", buf);
     TEST_ASSERT_EQUAL_UINT16(7, n);
 
     Gateway.set_topic_prefix(protocore_gateway_span(), "lora");
-    gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, sizeof(buf));
+    gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, EMBED_SIZEOF(buf));
     n = gateway_n;
     TEST_ASSERT_EQUAL_STRING("lora/2/66", buf);
 
     Gateway.set_topic_prefix(protocore_gateway_span(), EMBED_NULL);
-    gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, sizeof(buf));
+    gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, EMBED_SIZEOF(buf));
     n = gateway_n;
     TEST_ASSERT_EQUAL_STRING("gw/2/66", buf);
 
     char tiny[4];
-    gateway_n = Gateway.topic(protocore_gateway_span(), &m, tiny, sizeof(tiny));
+    gateway_n = Gateway.topic(protocore_gateway_span(), &m, tiny, EMBED_SIZEOF(tiny));
     TEST_ASSERT_EQUAL_UINT16(0, gateway_n);
-    gateway_n = Gateway.topic(protocore_gateway_span(), &m, EMBED_NULL, sizeof(buf));
+    gateway_n = Gateway.topic(protocore_gateway_span(), &m, EMBED_NULL, EMBED_SIZEOF(buf));
     TEST_ASSERT_EQUAL_UINT16(0, gateway_n);
 }
 
@@ -293,9 +293,9 @@ void test_topic_zero_and_overflow_steps()
     protocore_gateway_msg m = {0};
     m.port_id = 0;
     m.src_addr = 0;
-    embed_u16 gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, sizeof(buf));
+    embed_u16 gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_TRUE(gateway_n > 0);
-    gateway_n = Gateway.topic(protocore_gateway_span(), EMBED_NULL, buf, sizeof(buf));
+    gateway_n = Gateway.topic(protocore_gateway_span(), EMBED_NULL, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_EQUAL_UINT16(0, gateway_n);
     gateway_n = Gateway.topic(protocore_gateway_span(), &m, buf, 0);
     TEST_ASSERT_EQUAL_UINT16(0, gateway_n);

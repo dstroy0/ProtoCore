@@ -28,7 +28,7 @@ typedef struct
 
 static void mock_init(Mock *m)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (embed_u8)(0), .bytes = (sizeof *m));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*m)));
     m->upgrade_ok = EMBED_TRUE;
 }
 
@@ -110,7 +110,7 @@ static const char *const HAPPY[] = {"220 mail.example.net ESMTP\r\n",
                                     "354 End data with <CR><LF>.<CR><LF>\r\n",
                                     "250 2.0.0 Ok: queued\r\n",
                                     "221 2.0.0 Bye\r\n"};
-#define HAPPY_N (sizeof HAPPY / sizeof HAPPY[0])
+#define HAPPY_N (EMBED_SIZEOF(HAPPY) / EMBED_SIZEOF(HAPPY[0]))
 
 static void mock_happy(Mock *m)
 {
@@ -243,7 +243,7 @@ void test_auth_login(void)
                                     "250 queued\r\n",   "221 Bye\r\n"};
     Mock m;
     mock_init(&m);
-    mock_replies(&m, r, sizeof r / sizeof r[0]);
+    mock_replies(&m, r, EMBED_SIZEOF(r) / EMBED_SIZEOF(r[0]));
     SmtpConfig c = base_cfg();
     c.user = "user";
     c.pass = "pass";
@@ -260,7 +260,7 @@ void test_auth_rejected(void)
                                     "535 5.7.8 auth failed\r\n"};
     Mock m;
     mock_init(&m);
-    mock_replies(&m, r, sizeof r / sizeof r[0]);
+    mock_replies(&m, r, EMBED_SIZEOF(r) / EMBED_SIZEOF(r[0]));
     SmtpConfig c = base_cfg();
     c.user = "user";
     c.pass = "wrong";
@@ -284,7 +284,7 @@ void test_rcpt_rejected(void)
     static const char *const r[] = {"220 ESMTP\r\n", "250 OK\r\n", "250 Ok\r\n", "550 5.1.1 no such user\r\n"};
     Mock m;
     mock_init(&m);
-    mock_replies(&m, r, sizeof r / sizeof r[0]);
+    mock_replies(&m, r, EMBED_SIZEOF(r) / EMBED_SIZEOF(r[0]));
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
     TEST_ASSERT_EQUAL_INT(SMTP_ERR_PROTOCOL, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
@@ -295,7 +295,7 @@ void test_data_refused(void)
     static const char *const r[] = {"220 ESMTP\r\n", "250 OK\r\n", "250 Ok\r\n", "250 Ok\r\n", "451 try later\r\n"};
     Mock m;
     mock_init(&m);
-    mock_replies(&m, r, sizeof r / sizeof r[0]);
+    mock_replies(&m, r, EMBED_SIZEOF(r) / EMBED_SIZEOF(r[0]));
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
     TEST_ASSERT_EQUAL_INT(SMTP_ERR_PROTOCOL, smtp_run(&c, &msg, mock_send, mock_recv, EMBED_NULL, &m));
@@ -363,7 +363,8 @@ static SmtpResult dialogue(const char *const *replies, embed_word n, SmtpConfig 
 }
 
 #define DIALOGUE(cfg, msg, ...)                                                                                        \
-    dialogue((const char *[]){__VA_ARGS__}, sizeof((const char *[]){__VA_ARGS__}) / sizeof(const char *), (cfg), (msg))
+    dialogue((const char *[]){__VA_ARGS__}, EMBED_SIZEOF((const char *[]){__VA_ARGS__}) / EMBED_SIZEOF(const char *),  \
+             (cfg), (msg))
 
 void test_reply_buffer_overflow(void)
 {
@@ -398,7 +399,7 @@ void test_body_send_fails(void)
     static const char *const r[] = {"220 ESMTP\r\n", "250 OK\r\n", "250 Ok\r\n", "250 Ok\r\n", "354 go\r\n"};
     Mock m;
     mock_init(&m);
-    mock_replies(&m, r, sizeof r / sizeof r[0]);
+    mock_replies(&m, r, EMBED_SIZEOF(r) / EMBED_SIZEOF(r[0]));
     m.fail_send_prefix = "From:";
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
@@ -409,8 +410,8 @@ void test_auth_secret_too_long(void)
 {
     SmtpConfig c = base_cfg();
     static char longuser[401];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longuser), .val = (embed_u8)('u'), .bytes = (sizeof longuser - 1));
-    longuser[sizeof longuser - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (longuser), .val = (embed_u8)('u'), .bytes = (EMBED_SIZEOF(longuser) - 1));
+    longuser[EMBED_SIZEOF(longuser) - 1] = '\0';
     c.user = longuser;
     c.pass = "pw";
     TEST_ASSERT_EQUAL_INT(SMTP_ERR_OVERFLOW, DIALOGUE(c, base_msg(), "220 ESMTP\r\n", "250 OK\r\n", "334 x\r\n"));
@@ -452,8 +453,8 @@ void test_protocol_error_at_each_step(void)
 void test_command_line_overflows(void)
 {
     static char big[301];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('z'), .bytes = (sizeof big - 1));
-    big[sizeof big - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('z'), .bytes = (EMBED_SIZEOF(big) - 1));
+    big[EMBED_SIZEOF(big) - 1] = '\0';
 
     SmtpConfig ch = base_cfg();
     ch.helo = big;
@@ -471,8 +472,8 @@ void test_command_line_overflows(void)
 void test_message_header_overflow(void)
 {
     static char bigsub[2101];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bigsub), .val = (embed_u8)('S'), .bytes = (sizeof bigsub - 1));
-    bigsub[sizeof bigsub - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bigsub), .val = (embed_u8)('S'), .bytes = (EMBED_SIZEOF(bigsub) - 1));
+    bigsub[EMBED_SIZEOF(bigsub) - 1] = '\0';
     SmtpMessage msg = base_msg();
     msg.subject = bigsub;
     TEST_ASSERT_EQUAL_INT(SMTP_ERR_OVERFLOW, DIALOGUE(base_cfg(), msg, "220 x\r\n", "250 OK\r\n", "250 Ok\r\n",
@@ -498,16 +499,16 @@ void test_build_message_boundary_overflows(void)
     embed_bool saw_overflow = EMBED_FALSE;
     for (embed_word L = 1850; L <= 2060; L++)
     {
-        for (unsigned s = 0; s < sizeof suffixes / sizeof suffixes[0]; s++)
+        for (unsigned s = 0; s < EMBED_SIZEOF(suffixes) / EMBED_SIZEOF(suffixes[0]); s++)
         {
             embed_word sl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (suffixes[s]), .cap = MMGR_CARCER_MAX);
-            TEST_ASSERT_TRUE(L + sl < sizeof body);
+            TEST_ASSERT_TRUE(L + sl < EMBED_SIZEOF(body));
             EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (embed_u8)('x'), .bytes = (L));
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (body + L), .src = (suffixes[s]), .bytes = (sl));
             body[L + sl] = '\0';
             SmtpMessage msg = base_msg();
             msg.body = body;
-            SmtpResult r = dialogue(to_data, sizeof to_data / sizeof to_data[0], base_cfg(), msg);
+            SmtpResult r = dialogue(to_data, EMBED_SIZEOF(to_data) / EMBED_SIZEOF(to_data[0]), base_cfg(), msg);
             TEST_ASSERT_NOT_EQUAL(SMTP_OK, r);
             if (r == SMTP_ERR_OVERFLOW)
             {
@@ -538,7 +539,7 @@ static const char *const STARTTLS_SCRIPT[] = {"220 mail.example.net ESMTP\r\n",
 static void starttls_mock(Mock *m)
 {
     mock_init(m);
-    mock_replies(m, STARTTLS_SCRIPT, sizeof STARTTLS_SCRIPT / sizeof STARTTLS_SCRIPT[0]);
+    mock_replies(m, STARTTLS_SCRIPT, EMBED_SIZEOF(STARTTLS_SCRIPT) / EMBED_SIZEOF(STARTTLS_SCRIPT[0]));
 }
 
 void test_starttls_upgrades_and_reissues_ehlo(void)
@@ -575,7 +576,7 @@ void test_starttls_not_advertised_fails_before_auth(void)
                                     "221 2.0.0 Bye\r\n"};
     Mock m;
     mock_init(&m);
-    mock_replies(&m, r, sizeof r / sizeof r[0]);
+    mock_replies(&m, r, EMBED_SIZEOF(r) / EMBED_SIZEOF(r[0]));
     SmtpConfig c = base_cfg();
     c.port = 587;
     c.security = SMTP_STARTTLS;
@@ -596,7 +597,7 @@ void test_starttls_partial_keyword_is_not_a_match(void)
                                     "250-mail.example.net\r\n250-STARTTLSX\r\n250 OK\r\n", "221 2.0.0 Bye\r\n"};
     Mock m;
     mock_init(&m);
-    mock_replies(&m, r, sizeof r / sizeof r[0]);
+    mock_replies(&m, r, EMBED_SIZEOF(r) / EMBED_SIZEOF(r[0]));
     SmtpConfig c = base_cfg();
     c.port = 587;
     c.security = SMTP_STARTTLS;
@@ -667,7 +668,7 @@ void test_plain_ignores_an_advertised_starttls(void)
                                     "221 2.0.0 Bye\r\n"};
     Mock m;
     mock_init(&m);
-    mock_replies(&m, r, sizeof r / sizeof r[0]);
+    mock_replies(&m, r, EMBED_SIZEOF(r) / EMBED_SIZEOF(r[0]));
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();
     TEST_ASSERT_EQUAL_INT(SMTP_OK, smtp_run(&c, &msg, mock_send, mock_recv, mock_starttls, &m));
@@ -680,16 +681,17 @@ void test_reply_parser_skips_malformed_lines(void)
     static const char *const junk[] = {
         "ab\r\n", "+ab\r\n", "Zab\r\n", "2 b\r\n", "2Zb\r\n", "22 \r\n", "22Z\r\n", "22\rx\r\n",
     };
-    for (unsigned i = 0; i < sizeof junk / sizeof junk[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(junk) / EMBED_SIZEOF(junk[0]); i++)
     {
         static char greeting[64];
-        ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(greeting), .cap = (embed_word)(sizeof greeting),
-            .spec = (const mmgr_field[]){MMGR_STR,
-                                         {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("220 mail.example.net ESMTP\r\n") - 1u),
-                                          "220 mail.example.net ESMTP\r\n"},
-                                         MMGR_END},
-            .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(junk[i]))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(greeting),
+                         .cap = (embed_word)(EMBED_SIZEOF(greeting)),
+                         .spec = (const mmgr_field[]){MMGR_STR,
+                                                      {MMGR_FK_LIT, 0u,
+                                                       (embed_u16)(EMBED_SIZEOF("220 mail.example.net ESMTP\r\n") - 1u),
+                                                       "220 mail.example.net ESMTP\r\n"},
+                                                      MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(junk[i]))}, .nvals = 1u));
         Mock m;
         mock_happy(&m);
         m.replies[0] = greeting;
@@ -717,7 +719,7 @@ void test_ehlo_capability_scan_edges(void)
         "250-STARTTLS FOO\r\n250 OK\r\n",
         "250-8BITMIME\r\n250-STARTTLS\r\n250 OK\r\n",
     };
-    for (unsigned i = 0; i < sizeof ehlo_replies / sizeof ehlo_replies[0]; i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(ehlo_replies) / EMBED_SIZEOF(ehlo_replies[0]); i++)
     {
         Mock m;
         starttls_mock(&m);
@@ -757,7 +759,7 @@ void test_null_password_sends_empty_secret(void)
                                     "250 queued\r\n", "221 Bye\r\n"};
     Mock m;
     mock_init(&m);
-    mock_replies(&m, r, sizeof r / sizeof r[0]);
+    mock_replies(&m, r, EMBED_SIZEOF(r) / EMBED_SIZEOF(r[0]));
     SmtpConfig c = base_cfg();
     c.user = "user";
     c.pass = EMBED_NULL;
@@ -825,7 +827,7 @@ void test_command_helper_send_failure(void)
     static const char *const r[] = {"220 ESMTP\r\n", "250 OK\r\n"};
     Mock m;
     mock_init(&m);
-    mock_replies(&m, r, sizeof r / sizeof r[0]);
+    mock_replies(&m, r, EMBED_SIZEOF(r) / EMBED_SIZEOF(r[0]));
     m.fail_send_prefix = "MAIL FROM";
     SmtpConfig c = base_cfg();
     SmtpMessage msg = base_msg();

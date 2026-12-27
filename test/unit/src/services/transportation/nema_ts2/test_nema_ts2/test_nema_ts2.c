@@ -52,8 +52,9 @@ void test_x25_check_value_frames_the_fcs(void)
     static const embed_u8 WANT[11] = {'1', '2', '3', '4', '5', '6', '7', '8', '9', 0x6E, 0x90};
     embed_u8 out[16];
 
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), protocore_nema_ts2_build('1', '2', '3', DATA, sizeof(DATA), out, sizeof(out)));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT),
+                           protocore_nema_ts2_build('1', '2', '3', DATA, EMBED_SIZEOF(DATA), out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
 
     // and the helper on its own reports the same published check value
     TEST_ASSERT_EQUAL_HEX16(0x906Eu, protocore_nema_ts2_crc(WANT, 9));
@@ -65,8 +66,8 @@ void test_hdlc_good_fcs_residue(void)
 {
     static const embed_u8 DATA[4] = {0x01, 0x02, 0x03, 0x04};
     embed_u8 out[16];
-    embed_word n =
-        protocore_nema_ts2_build(0x0A, 0x11, NEMA_TS2_FT_CMD_LOADSWITCH, DATA, sizeof(DATA), out, sizeof(out));
+    embed_word n = protocore_nema_ts2_build(0x0A, 0x11, NEMA_TS2_FT_CMD_LOADSWITCH, DATA, EMBED_SIZEOF(DATA), out,
+                                            EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT(9u, n);
     TEST_ASSERT_EQUAL_HEX16(0x0F47u, (embed_u16)x25_of(out, n));
 
@@ -86,20 +87,21 @@ void test_build_parse_round_trip(void)
     embed_u8 out[32];
     NemaTs2Frame f;
 
-    embed_word n = protocore_nema_ts2_build(0x03, 0x13, NEMA_TS2_FT_DETECTOR, DATA, sizeof(DATA), out, sizeof(out));
-    TEST_ASSERT_EQUAL_UINT(3u + sizeof(DATA) + 2u, n);
+    embed_word n =
+        protocore_nema_ts2_build(0x03, 0x13, NEMA_TS2_FT_DETECTOR, DATA, EMBED_SIZEOF(DATA), out, EMBED_SIZEOF(out));
+    TEST_ASSERT_EQUAL_UINT(3u + EMBED_SIZEOF(DATA) + 2u, n);
     TEST_ASSERT_EQUAL_HEX8(0x03, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x13, out[1]);
     TEST_ASSERT_EQUAL_HEX8(NEMA_TS2_FT_DETECTOR, out[2]);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, out + 3, sizeof(DATA));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, out + 3, EMBED_SIZEOF(DATA));
 
     TEST_ASSERT_TRUE(protocore_nema_ts2_parse(out, n, &f));
     TEST_ASSERT_EQUAL_HEX8(0x03, f.address);
     TEST_ASSERT_EQUAL_HEX8(0x13, f.control);
     TEST_ASSERT_EQUAL_HEX8(NEMA_TS2_FT_DETECTOR, f.frame_type);
-    TEST_ASSERT_EQUAL_UINT(sizeof(DATA), f.data_len);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(DATA), f.data_len);
     TEST_ASSERT_EQUAL_PTR(out + 3, f.data); // aliases the input, never copied
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, f.data, sizeof(DATA));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, f.data, EMBED_SIZEOF(DATA));
 }
 
 // A CRC-16 detects every single-bit error, which is the whole reason the cabinet bus carries one.
@@ -110,7 +112,8 @@ void test_parse_refuses_any_single_bit_error(void)
     embed_u8 bad[16];
     NemaTs2Frame f;
 
-    embed_word n = protocore_nema_ts2_build(0x01, 0x02, NEMA_TS2_FT_CMD_MMU, DATA, sizeof(DATA), good, sizeof(good));
+    embed_word n =
+        protocore_nema_ts2_build(0x01, 0x02, NEMA_TS2_FT_CMD_MMU, DATA, EMBED_SIZEOF(DATA), good, EMBED_SIZEOF(good));
     TEST_ASSERT_EQUAL_UINT(10u, n);
 
     for (embed_word i = 0; i < n; i++)
@@ -129,7 +132,7 @@ void test_parse_refuses_short_frames(void)
 {
     embed_u8 out[16];
     NemaTs2Frame f;
-    embed_word n = protocore_nema_ts2_build(0x01, 0x02, NEMA_TS2_FT_CMD_MMU, EMBED_NULL, 0, out, sizeof(out));
+    embed_word n = protocore_nema_ts2_build(0x01, 0x02, NEMA_TS2_FT_CMD_MMU, EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT(5u, n);
 
     for (embed_word shorter = 0; shorter < 5; shorter++)
@@ -145,7 +148,7 @@ void test_zero_length_data_frame(void)
 {
     embed_u8 out[16];
     NemaTs2Frame f;
-    embed_word n = protocore_nema_ts2_build(0x02, 0x33, NEMA_TS2_FT_CMD_MMU, EMBED_NULL, 0, out, sizeof(out));
+    embed_word n = protocore_nema_ts2_build(0x02, 0x33, NEMA_TS2_FT_CMD_MMU, EMBED_NULL, 0, out, EMBED_SIZEOF(out));
 
     TEST_ASSERT_EQUAL_UINT(5u, n);
     TEST_ASSERT_TRUE(protocore_nema_ts2_parse(out, n, &f));
@@ -163,11 +166,11 @@ void test_build_bounds(void)
     static const embed_u8 DATA[4] = {1, 2, 3, 4};
     embed_u8 out[16];
 
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_nema_ts2_build(0, 0, 0, DATA, sizeof(DATA), out, 8)); // needs 9
-    TEST_ASSERT_EQUAL_UINT(9u, protocore_nema_ts2_build(0, 0, 0, DATA, sizeof(DATA), out, 9));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_nema_ts2_build(0, 0, 0, DATA, sizeof(DATA), EMBED_NULL, 16));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_nema_ts2_build(0, 0, 0, EMBED_NULL, 4, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(5u, protocore_nema_ts2_build(0, 0, 0, EMBED_NULL, 0, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_nema_ts2_build(0, 0, 0, DATA, EMBED_SIZEOF(DATA), out, 8)); // needs 9
+    TEST_ASSERT_EQUAL_UINT(9u, protocore_nema_ts2_build(0, 0, 0, DATA, EMBED_SIZEOF(DATA), out, 9));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_nema_ts2_build(0, 0, 0, DATA, EMBED_SIZEOF(DATA), EMBED_NULL, 16));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_nema_ts2_build(0, 0, 0, EMBED_NULL, 4, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT(5u, protocore_nema_ts2_build(0, 0, 0, EMBED_NULL, 0, out, EMBED_SIZEOF(out)));
 }
 
 // An empty span folds nothing into the register. Thus the FCS is the init through the output stage:

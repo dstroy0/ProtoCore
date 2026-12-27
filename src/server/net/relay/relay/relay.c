@@ -106,7 +106,7 @@ void protocore_relay_init(const embed_u8 *work)
     {
         return;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = r, .val = 0, .bytes = sizeof(*r));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = r, .val = 0, .bytes = EMBED_SIZEOF(*r));
     r->a = *client;
     r->b = *origin;
 }

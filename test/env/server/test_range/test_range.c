@@ -92,19 +92,20 @@ static void request(const char *range_hdr)
     if (range_hdr)
     {
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET /data HTTP/1.1\r\nRange: ") - 1u),
-                                          "GET /data HTTP/1.1\r\nRange: "},
-                                         MMGR_STR,
-                                         {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
-                                         MMGR_END},
+            numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
+            .spec =
+                (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("GET /data HTTP/1.1\r\nRange: ") - 1u),
+                                      "GET /data HTTP/1.1\r\nRange: "},
+                                     MMGR_STR,
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                     MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(range_hdr))}, .nvals = 1u));
     }
     else
     {
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET /data HTTP/1.1\r\n\r\n") - 1u),
+            numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("GET /data HTTP/1.1\r\n\r\n") - 1u),
                                           "GET /data HTTP/1.1\r\n\r\n"},
                                          MMGR_END},
             .vals = EMBED_NULL, .nvals = 0u));

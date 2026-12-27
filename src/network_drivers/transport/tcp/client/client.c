@@ -90,7 +90,7 @@ static void cc_pump(embed_u8 *work);
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define TCP_CLIENT_OFF_CTX 0u
-EMBED_STATIC_ASSERT(TCP_CLIENT_OFF_CTX + sizeof(struct TcpClientStorage) <= PROTOCORE_TCP_CLIENT_BORROW,
+EMBED_STATIC_ASSERT(TCP_CLIENT_OFF_CTX + EMBED_SIZEOF(struct TcpClientStorage) <= PROTOCORE_TCP_CLIENT_BORROW,
                     "PROTOCORE_TCP_CLIENT_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -331,7 +331,7 @@ void protocore_tcp_client_open(embed_u8 *work)
     // The connect goes out here, in the opening call.
     const embed_u32 ip = TcpClientV.dial.ipv4;
     CcConnCall k;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = sizeof(k));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = EMBED_SIZEOF(k));
     k.c = c;
     protocore_net_ip4_set(&k.addr, (embed_u8)(ip >> 24), (embed_u8)(ip >> 16), (embed_u8)(ip >> 8), (embed_u8)ip);
     k.port = TcpClientV.dial.port;
@@ -399,7 +399,7 @@ void protocore_tcp_client_send(embed_u8 *work)
         return;
     }
     CcSendCall k;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = sizeof(k));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = EMBED_SIZEOF(k));
     k.c = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid];
     k.data = TcpClientV.io.data;
     k.len = (embed_u16)(TcpClientV.io.len > 0xFFFF ? 0xFFFF : TcpClientV.io.len);
@@ -460,7 +460,7 @@ void protocore_tcp_client_read(embed_u8 *work)
     {
         // Ack-on-consume: reopen the receive window by exactly what we just drained.
         CcRecvedCall k;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = sizeof(k));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = EMBED_SIZEOF(k));
         k.c = TCP_CLIENT_CTX(work)->conn;
         k.len = (embed_u16)TcpClientV.n;
         protocore_net_call_marshal(cc_do_recved, &k.base);
@@ -476,7 +476,7 @@ void protocore_tcp_client_close(embed_u8 *work)
         return;
     }
     CcSendCall k;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = sizeof(k));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = EMBED_SIZEOF(k));
     k.c = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid];
     protocore_net_call_marshal(cc_do_close, &k.base);
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg,

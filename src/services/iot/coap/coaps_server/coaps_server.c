@@ -129,7 +129,7 @@ struct CoapsServerStorage
 // covers them before anything runs.
 #define COAPS_SERVER_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    COAPS_SERVER_OFF_CTX + sizeof(struct CoapsServerStorage) <= PROTOCORE_COAPS_SERVER_BORROW,
+    COAPS_SERVER_OFF_CTX + EMBED_SIZEOF(struct CoapsServerStorage) <= PROTOCORE_COAPS_SERVER_BORROW,
     "PROTOCORE_COAPS_SERVER_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -187,7 +187,7 @@ static embed_bool ring_push(embed_u8 *work, const embed_u8 *dg, embed_word len, 
     CoapsIngest *e = &COAPS_SERVER_CTX(work)->ring[head];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->data, .src = dg, .bytes = len);
     e->len = (embed_u16)len;
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->ip, .src = ip, .cap = sizeof(e->ip));
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->ip, .src = ip, .cap = EMBED_SIZEOF(e->ip));
     e->port = port;
     EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &COAPS_SERVER_CTX(work)->ring_head,
                .value = next); // published only once the entry is whole
@@ -221,7 +221,7 @@ static CoapsSlot *slot_by_peer(embed_u8 *work, const char *ip, embed_u16 port)
     {
         CoapsSlot *s = &COAPS_SERVER_CTX(work)->pool[i];
         if (s->used && s->peer_port == port &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s->peer_ip, .other = ip, .cap = sizeof(s->peer_ip),
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s->peer_ip, .other = ip, .cap = EMBED_SIZEOF(s->peer_ip),
                        .ci = EMBED_FALSE))
         {
             return s;
@@ -263,7 +263,7 @@ static CoapsSlot *alloc_slot(embed_u8 *work)
         if (!COAPS_SERVER_CTX(work)->pool[i].used)
         {
             CoapsSlot *s = &COAPS_SERVER_CTX(work)->pool[i];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof(*s));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = EMBED_SIZEOF(*s));
             s->used = EMBED_TRUE;
             return s;
         }
@@ -282,8 +282,8 @@ static CoapsSlot *open_conn(embed_u8 *work, const char *ip, embed_u16 port)
     {
         return EMBED_NULL;
     }
-    COAPS_SERVER_CTX(work)->rng(s->eph, sizeof(s->eph));     // the X25519 ephemeral private key
-    COAPS_SERVER_CTX(work)->rng(s->srand, sizeof(s->srand)); // the ServerHello random
+    COAPS_SERVER_CTX(work)->rng(s->eph, EMBED_SIZEOF(s->eph));     // the X25519 ephemeral private key
+    COAPS_SERVER_CTX(work)->rng(s->srand, EMBED_SIZEOF(s->srand)); // the ServerHello random
     s->cfg.cert_der = COAPS_SERVER_CTX(work)->cert_der;
     s->cfg.cert_len = COAPS_SERVER_CTX(work)->cert_len;
     s->cfg.ed25519_seed = COAPS_SERVER_CTX(work)->ed25519_seed;
@@ -295,7 +295,7 @@ static CoapsSlot *open_conn(embed_u8 *work, const char *ip, embed_u16 port)
     DtlsServerV.init_args.peer_addr = paddr;
     DtlsServerV.init_args.peer_addr_len = paddr_len;
     DtlsServer.init(work);
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s->peer_ip, .src = ip, .cap = sizeof(s->peer_ip));
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s->peer_ip, .src = ip, .cap = EMBED_SIZEOF(s->peer_ip));
     s->peer_port = port;
     return s;
 }
@@ -350,9 +350,10 @@ static void route_datagram(embed_u8 *work, const CoapsIngest *ig, embed_u32 now,
     // A valid record from a new address moves where the replies go.
     if (cid_rec &&
         (s->peer_port != ig->port || !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s->peer_ip, .other = ig->ip,
-                                                 .cap = sizeof(s->peer_ip), .ci = EMBED_FALSE)))
+                                                 .cap = EMBED_SIZEOF(s->peer_ip), .ci = EMBED_FALSE)))
     {
-        (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s->peer_ip, .src = ig->ip, .cap = sizeof(s->peer_ip));
+        (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s->peer_ip, .src = ig->ip,
+                         .cap = EMBED_SIZEOF(s->peer_ip));
         s->peer_port = ig->port;
     }
     s->last_ms = now;
@@ -418,7 +419,7 @@ static void udp_ingest_cb(const embed_u8 *data, embed_word len, const struct pro
     embed_u16 port = 0;
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.peer_args.ip_out = ip;
-    UdpListenerV.peer_args.ip_cap = sizeof(ip);
+    UdpListenerV.peer_args.ip_cap = EMBED_SIZEOF(ip);
     UdpListenerV.peer_args.port_out = &port;
     UdpListener.peer_addr(protocore_udp_listener_span());
     (void)ring_push(protocore_coaps_server_span(), data, len, ip, port);
@@ -440,9 +441,9 @@ void protocore_coaps_server_begin(embed_u8 *work)
     COAPS_SERVER_CTX(work)->cert_der = CoapsServerV.identity.cert_der;
     COAPS_SERVER_CTX(work)->cert_len = CoapsServerV.identity.cert_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = COAPS_SERVER_CTX(work)->ed25519_seed,
-               .src = CoapsServerV.identity.ed25519_seed, .bytes = sizeof(COAPS_SERVER_CTX(work)->ed25519_seed));
+               .src = CoapsServerV.identity.ed25519_seed, .bytes = EMBED_SIZEOF(COAPS_SERVER_CTX(work)->ed25519_seed));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = COAPS_SERVER_CTX(work)->cookie_key,
-               .src = CoapsServerV.identity.cookie_key, .bytes = sizeof(COAPS_SERVER_CTX(work)->cookie_key));
+               .src = CoapsServerV.identity.cookie_key, .bytes = EMBED_SIZEOF(COAPS_SERVER_CTX(work)->cookie_key));
     COAPS_SERVER_CTX(work)->rng = CoapsServerV.identity.rng;
     COAPS_SERVER_CTX(work)->port = CoapsServerV.bind.port ? CoapsServerV.bind.port : PROTOCORE_COAPS_PORT;
     for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
@@ -479,12 +480,12 @@ void protocore_coaps_server_poll(embed_u8 *work)
     CoapsIngest ig;
     while (ring_pop(work, &ig))
     {
-        route_datagram(work, &ig, now, out, sizeof(out));
+        route_datagram(work, &ig, now, out, EMBED_SIZEOF(out));
     }
 
     for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
-        service_slot(work, &COAPS_SERVER_CTX(work)->pool[i], now, out, sizeof(out));
+        service_slot(work, &COAPS_SERVER_CTX(work)->pool[i], now, out, EMBED_SIZEOF(out));
     }
     CoapsServerV.ok = EMBED_TRUE;
 }

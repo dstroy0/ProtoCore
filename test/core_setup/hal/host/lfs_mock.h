@@ -149,7 +149,7 @@ static inline void lfsm_format(void)
     g_lfsm.prog_fail_in = 0;
     g_lfsm.read_budget = (embed_word)-1;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_lfsm.cfg), .val = (embed_u8)(0), .bytes = (sizeof(g_lfsm.cfg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_lfsm.cfg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_lfsm.cfg)));
     g_lfsm.cfg.read = lfsm_bd_read;
     g_lfsm.cfg.prog = lfsm_bd_prog;
     g_lfsm.cfg.erase = lfsm_bd_erase;
@@ -166,7 +166,7 @@ static inline void lfsm_format(void)
     g_lfsm.cfg.lookahead_buffer = g_lfsm.lbuf;
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_lfsm.storage), .val = (embed_u8)(0xFF),
-               .bytes = (sizeof(g_lfsm.storage)));
+               .bytes = (EMBED_SIZEOF(g_lfsm.storage)));
     if (lfs_format(&g_lfsm.lfs, &g_lfsm.cfg) == 0 && lfs_mount(&g_lfsm.lfs, &g_lfsm.cfg) == 0)
     {
         g_lfsm.mounted = EMBED_TRUE;
@@ -183,7 +183,7 @@ static inline void lfsm_mkdir_parents(const char *path)
 {
     char buf[LFS_NAME_MAX * 2];
     embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX);
-    if (n >= sizeof(buf))
+    if (n >= EMBED_SIZEOF(buf))
     {
         return;
     }
@@ -227,7 +227,7 @@ static inline embed_bool lfsm_write_text(const char *path, const char *text)
 /** @brief Set a file's modification time. */
 static inline embed_bool lfsm_set_mtime(const char *path, embed_u32 secs)
 {
-    return lfs_setattr(&g_lfsm.lfs, path, LFSM_ATTR_MTIME, &secs, sizeof secs) == 0 ? EMBED_TRUE : EMBED_FALSE;
+    return lfs_setattr(&g_lfsm.lfs, path, LFSM_ATTR_MTIME, &secs, EMBED_SIZEOF(secs)) == 0 ? EMBED_TRUE : EMBED_FALSE;
 }
 
 /** @brief Write a whole file and date it in one call. */
@@ -313,14 +313,14 @@ static inline void lfsm_release_handles(void)
 static inline void lfsm_fill_volume_leaving(int spare)
 {
     static embed_u8 chunk[LFSM_BLOCK_SIZE];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (embed_u8)('F'), .bytes = (sizeof(chunk)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (embed_u8)('F'), .bytes = (EMBED_SIZEOF(chunk)));
     lfs_file_t f;
     if (lfs_file_open(&g_lfsm.lfs, &f, "/.fill", LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC) < 0)
     {
         return;
     }
     lfs_ssize_t written = 0;
-    while (lfs_file_write(&g_lfsm.lfs, &f, chunk, sizeof(chunk)) == (lfs_ssize_t)sizeof(chunk))
+    while (lfs_file_write(&g_lfsm.lfs, &f, chunk, EMBED_SIZEOF(chunk)) == (lfs_ssize_t)EMBED_SIZEOF(chunk))
     {
         written++;
         if (lfs_file_sync(&g_lfsm.lfs, &f) < 0)
@@ -354,7 +354,7 @@ static inline void lfsm_fill_volume_leaving(int spare)
             {
                 digits[d++] = (char)('0' + (val % 10));
                 val /= 10;
-            } while (val > 0 && d < (int)sizeof(digits));
+            } while (val > 0 && d < (int)EMBED_SIZEOF(digits));
             while (d > 0)
             {
                 probe[len++] = digits[--d];
@@ -499,7 +499,9 @@ static inline embed_bool lfsm_stat(const char *path, protocore_mnt_stat *out)
     out->size = (info.type == LFS_TYPE_DIR) ? 0u : info.size;
     embed_u32 secs = 0; // absent attribute reads back as no clock, which is 0
     out->mtime =
-        (lfs_getattr(&g_lfsm.lfs, path, LFSM_ATTR_MTIME, &secs, sizeof secs) == (lfs_ssize_t)sizeof secs) ? secs : 0;
+        (lfs_getattr(&g_lfsm.lfs, path, LFSM_ATTR_MTIME, &secs, EMBED_SIZEOF(secs)) == (lfs_ssize_t)EMBED_SIZEOF(secs))
+            ? secs
+            : 0;
     return EMBED_TRUE;
 }
 

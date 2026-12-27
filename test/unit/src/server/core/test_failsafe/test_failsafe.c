@@ -61,7 +61,7 @@ static const char *report(embed_u32 now)
 {
     FailsafeV.args.now = now;
     FailsafeV.out_args.out = g_json;
-    FailsafeV.out_args.cap = sizeof(g_json);
+    FailsafeV.out_args.cap = EMBED_SIZEOF(g_json);
     Failsafe.json(protocore_failsafe_span());
     return g_json;
 }
@@ -235,12 +235,12 @@ void test_the_report_stays_inside_its_buffer(void)
         (void)add("a name long enough to overrun a small destination", 100u, 0u);
     }
     char small[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('x'), .bytes = (sizeof(small)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('x'), .bytes = (EMBED_SIZEOF(small)));
     FailsafeV.args.now = 500u;
     FailsafeV.out_args.out = small;
-    FailsafeV.out_args.cap = sizeof(small);
+    FailsafeV.out_args.cap = EMBED_SIZEOF(small);
     Failsafe.json(protocore_failsafe_span());
-    TEST_ASSERT_LESS_THAN_size_t(sizeof(small),
+    TEST_ASSERT_LESS_THAN_size_t(EMBED_SIZEOF(small),
                                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX),
                           FailsafeV.n);
@@ -253,7 +253,7 @@ void test_the_report_refuses_null_and_zero_capacity(void)
     buf[0] = 'x';
     FailsafeV.args.now = 0u;
     FailsafeV.out_args.out = EMBED_NULL;
-    FailsafeV.out_args.cap = sizeof(buf);
+    FailsafeV.out_args.cap = EMBED_SIZEOF(buf);
     Failsafe.json(protocore_failsafe_span());
     TEST_ASSERT_EQUAL_INT(0, FailsafeV.n);
 

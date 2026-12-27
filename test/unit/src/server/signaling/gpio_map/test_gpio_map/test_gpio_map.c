@@ -454,7 +454,7 @@ static int jv_has_string(const char *beg, const char *fin, const char *want)
                 return 0;
             }
             char buf[64];
-            jv_unescape(p, e, buf, sizeof(buf));
+            jv_unescape(p, e, buf, EMBED_SIZEOF(buf));
             if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (buf), .other = (want), .cap = MMGR_CARCER_MAX,
                              .ci = EMBED_FALSE)) == 0)
             {
@@ -476,7 +476,7 @@ static char g_out[512];
 
 static const char *render(const protocore_gpio_pin *pins, embed_u8 count, embed_u32 cap)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)('#'), .bytes = (sizeof(g_out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)('#'), .bytes = (EMBED_SIZEOF(g_out)));
     GpioMapV.args.pins = pins;
     GpioMapV.args.count = count;
     GpioMapV.out_args.out = g_out;
@@ -560,11 +560,11 @@ void test_the_grammar_checker_rejects_malformed_texts(void)
         "{} {}",       // RFC 8259 sec 2: JSON-text is one value.
         "",            //
     };
-    for (embed_word i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(GOOD) / EMBED_SIZEOF(GOOD[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(jv_text(GOOD[i]), GOOD[i]);
     }
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(jv_text(BAD[i]), BAD[i]);
     }
@@ -576,7 +576,7 @@ void test_the_report_is_a_json_text(void)
 {
     for (embed_u8 n = 0; n <= 3u; n++)
     {
-        TEST_ASSERT_TRUE_MESSAGE(jv_text(render(TABLE, n, (embed_u32)sizeof(g_out))), "not a JSON text");
+        TEST_ASSERT_TRUE_MESSAGE(jv_text(render(TABLE, n, (embed_u32)EMBED_SIZEOF(g_out))), "not a JSON text");
     }
 }
 
@@ -584,7 +584,7 @@ void test_the_report_is_a_json_text(void)
 // a duplicated one, or a table in a different order fails here.
 void test_every_pin_is_one_element_in_table_order(void)
 {
-    const char *s = render(TABLE, 3, (embed_u32)sizeof(g_out));
+    const char *s = render(TABLE, 3, (embed_u32)EMBED_SIZEOF(g_out));
     const char *beg[8];
     const char *fin[8];
     TEST_ASSERT_EQUAL_INT(3, jv_elements(s, beg, fin, 8));
@@ -599,7 +599,7 @@ void test_every_pin_is_one_element_in_table_order(void)
 // No pins is an empty array, and not an absent one. The panel gets a document in both cases.
 void test_an_empty_table_is_an_empty_array(void)
 {
-    const char *s = render(TABLE, 0, (embed_u32)sizeof(g_out));
+    const char *s = render(TABLE, 0, (embed_u32)EMBED_SIZEOF(g_out));
     const char *beg[1];
     const char *fin[1];
     TEST_ASSERT_TRUE(jv_text(s));
@@ -614,7 +614,7 @@ void test_a_shorter_table_is_the_same_document_with_fewer_elements(void)
 {
     for (embed_u8 n = 0; n <= 3u; n++)
     {
-        const char *s = render(TABLE, n, (embed_u32)sizeof(g_out));
+        const char *s = render(TABLE, n, (embed_u32)EMBED_SIZEOF(g_out));
         const char *beg[8];
         const char *fin[8];
         TEST_ASSERT_TRUE_MESSAGE(jv_text(s), "not a JSON text");
@@ -633,10 +633,10 @@ void test_a_label_cannot_escape_its_string(void)
         "line\nfeed\ttab",
         "}],\"pins\":[",
     };
-    for (embed_word i = 0; i < sizeof(LABEL) / sizeof(LABEL[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(LABEL) / EMBED_SIZEOF(LABEL[0]); i++)
     {
         protocore_gpio_pin pins[1] = {{9, LABEL[i], PROTOCORE_GPIO_DIR_IN, 0}};
-        const char *s = render(pins, 1, (embed_u32)sizeof(g_out));
+        const char *s = render(pins, 1, (embed_u32)EMBED_SIZEOF(g_out));
         TEST_ASSERT_TRUE_MESSAGE(jv_text(s), "not a JSON text");
 
         const char *beg[2];
@@ -658,17 +658,17 @@ void test_the_reported_level_is_a_flag(void)
     const char *beg[2];
     const char *fin[2];
 
-    const char *s = render(pins, 1, (embed_u32)sizeof(g_out));
+    const char *s = render(pins, 1, (embed_u32)EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_INT(1, jv_elements(s, beg, fin, 2));
     TEST_ASSERT_TRUE(jv_has_number(beg[0], fin[0], 0u));
 
     pins[0].level = 1;
-    s = render(pins, 1, (embed_u32)sizeof(g_out));
+    s = render(pins, 1, (embed_u32)EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_INT(1, jv_elements(s, beg, fin, 2));
     TEST_ASSERT_TRUE(jv_has_number(beg[0], fin[0], 1u));
 
     pins[0].level = 200;
-    s = render(pins, 1, (embed_u32)sizeof(g_out));
+    s = render(pins, 1, (embed_u32)EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_INT(1, jv_elements(s, beg, fin, 2));
     TEST_ASSERT_TRUE(jv_has_number(beg[0], fin[0], 1u));
     TEST_ASSERT_FALSE(jv_has_number(beg[0], fin[0], 200u));
@@ -716,7 +716,7 @@ void test_an_undeclared_direction_is_not_named_as_an_output(void)
 void test_the_smallest_buffer_that_holds_the_report(void)
 {
     const embed_i32 need = (embed_i32)EMBED_CALL(
-        cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (embed_u32)sizeof(g_out))), .cap = MMGR_CARCER_MAX);
+        cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (embed_u32)EMBED_SIZEOF(g_out))), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(need > 0);
 
     const char *s = render(TABLE, 3, (embed_u32)need + 1u);
@@ -731,7 +731,7 @@ void test_the_smallest_buffer_that_holds_the_report(void)
 void test_a_report_that_does_not_fit_is_reported_as_such(void)
 {
     const embed_i32 need = (embed_i32)EMBED_CALL(
-        cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (embed_u32)sizeof(g_out))), .cap = MMGR_CARCER_MAX);
+        cellul.len, CatenaFinitaCfg, .src = (render(TABLE, 3, (embed_u32)EMBED_SIZEOF(g_out))), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(need > 0);
 
     for (embed_u32 cap = 1; cap <= (embed_u32)need; cap++)
@@ -747,7 +747,7 @@ void test_the_serializer_refuses_missing_arguments(void)
     GpioMapV.args.pins = TABLE;
     GpioMapV.args.count = 3;
     GpioMapV.out_args.out = EMBED_NULL;
-    GpioMapV.out_args.cap = (embed_u32)sizeof(g_out);
+    GpioMapV.out_args.cap = (embed_u32)EMBED_SIZEOF(g_out);
     GpioMap.json(gpio_map_work);
     TEST_ASSERT_TRUE(GpioMapV.n <= 0);
 
@@ -759,7 +759,7 @@ void test_the_serializer_refuses_missing_arguments(void)
     TEST_ASSERT_EQUAL_CHAR('x', g_out[0]);
 
     GpioMapV.args.pins = EMBED_NULL;
-    GpioMapV.out_args.cap = (embed_u32)sizeof(g_out);
+    GpioMapV.out_args.cap = (embed_u32)EMBED_SIZEOF(g_out);
     GpioMap.json(gpio_map_work);
     TEST_ASSERT_TRUE(GpioMapV.n <= 0);
     TEST_ASSERT_EQUAL_STRING("", g_out);
@@ -827,7 +827,7 @@ void test_a_pin_the_field_cannot_hold_is_not_delivered_as_another_pin(void)
         "pin=514&level=1",
         "pin=4294967298&level=1",
     };
-    for (embed_word i = 0; i < sizeof(BODY) / sizeof(BODY[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BODY) / EMBED_SIZEOF(BODY[0]); i++)
     {
         embed_u8 pin = 0xAA;
         embed_u8 level = 0xAA;
@@ -873,7 +873,7 @@ void test_an_incomplete_set_request_is_refused(void)
         "pin2&level=1",
         "level=1&pin", // A name at the end of the body, with no room for its '='.
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             parse_set(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &pin,

@@ -211,16 +211,16 @@ struct WorkerStorage
     protocore_platform_queue dq[PROTOCORE_WORKER_COUNT];             ///< the deferred-callback queue handles
     protocore_platform_queue_ctrl dq_struct[PROTOCORE_WORKER_COUNT]; ///< their descriptors
     embed_u8 dq_storage[PROTOCORE_WORKER_COUNT]
-                       [PROTOCORE_DEFER_QUEUE_DEPTH * sizeof(DeferCmd)]; ///< their backing store
-    protocore_worker_pump_fn pump;                                       ///< what each worker runs every iteration
-    embed_atomic_u32 run; ///< cleared from another task to stop the loops
+                       [PROTOCORE_DEFER_QUEUE_DEPTH * EMBED_SIZEOF(DeferCmd)]; ///< their backing store
+    protocore_worker_pump_fn pump; ///< what each worker runs every iteration
+    embed_atomic_u32 run;          ///< cleared from another task to stop the loops
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define WORKER_OFF_CTX 0u
-EMBED_STATIC_ASSERT(WORKER_OFF_CTX + sizeof(struct WorkerStorage) <= PROTOCORE_WORKER_BORROW,
+EMBED_STATIC_ASSERT(WORKER_OFF_CTX + EMBED_SIZEOF(struct WorkerStorage) <= PROTOCORE_WORKER_BORROW,
                     "PROTOCORE_WORKER_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -265,7 +265,7 @@ embed_u8 *protocore_worker_span(void)
 // latched in the notify count. Thus the wait returns at once - no lost wake.
 static void worker_task(void *arg)
 {
-    int id = (int)(intptr_t)arg;
+    int id = (int)(embed_address)arg;
     protocore_worker_set_self(id);
     while (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                       .word = &WORKER_CTX(protocore_worker_span())->run))
@@ -293,7 +293,7 @@ void protocore_workers_start(embed_u8 *work)
         if (!WORKER_CTX(work)->dq[i])
         {
             WORKER_CTX(work)->dq[i] =
-                protocore_platform_queue_create(PROTOCORE_DEFER_QUEUE_DEPTH, sizeof(DeferCmd),
+                protocore_platform_queue_create(PROTOCORE_DEFER_QUEUE_DEPTH, EMBED_SIZEOF(DeferCmd),
                                                 WORKER_CTX(work)->dq_storage[i], &WORKER_CTX(work)->dq_struct[i]);
         }
     }
@@ -306,7 +306,7 @@ void protocore_workers_start(embed_u8 *work)
         int core = (PROTOCORE_WORKER_CORE + i) % PROTOCORE_PLATFORM_CORES;
         started =
             (embed_bool)(protocore_platform_task_start(worker_task, "protocore_worker", PROTOCORE_WORKER_TASK_STACK,
-                                                       (void *)(intptr_t)i, PROTOCORE_WORKER_TASK_PRIORITY,
+                                                       (void *)(embed_address)i, PROTOCORE_WORKER_TASK_PRIORITY,
                                                        &WORKER_CTX(work)->tasks[i], core) == PROTOCORE_PLATFORM_PASS);
         i++;
     }

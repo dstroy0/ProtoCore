@@ -130,7 +130,8 @@ struct AuthStorage
 // calls and the hash scratch does not. Thus they are two regions of one span, and not two borrows. The span is the
 // worst case over everything that an entry here reaches, taken once.
 #define AUTH_OFF_TABLE 0u
-#define AUTH_OFF_SHA (AUTH_OFF_TABLE + ((sizeof(struct AuthStorage) + IDEMIP_ALIGN - 1u) / IDEMIP_ALIGN * IDEMIP_ALIGN))
+#define AUTH_OFF_SHA                                                                                                   \
+    (AUTH_OFF_TABLE + ((EMBED_SIZEOF(struct AuthStorage) + IDEMIP_ALIGN - 1u) / IDEMIP_ALIGN * IDEMIP_ALIGN))
 EMBED_STATIC_ASSERT(AUTH_OFF_SHA + IDEMIP_SHA256_STREAM_BYTES <= PROTOCORE_HTTP_AUTH_BORROW,
                     "PROTOCORE_HTTP_AUTH_BORROW must cover the credential table and the digest behind it: raise"
                     " it in protocore_config.h, which sums it into its arena");
@@ -230,8 +231,8 @@ void protocore_auth_rekey(embed_u8 *work)
     embed_u32 t = (embed_u32)Clock.ms;
     EMBED_CALL(proxim.put32, ProximusCfg, .dst = seed + 16, .val = c);
     EMBED_CALL(proxim.put32, ProximusCfg, .dst = seed + 20, .val = t);
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = a->digest_secret, .at = sha256_of(work, seed, sizeof(seed)),
-               .size = sizeof(a->digest_secret)); // first 128 bits
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = a->digest_secret, .at = sha256_of(work, seed, EMBED_SIZEOF(seed)),
+               .size = EMBED_SIZEOF(a->digest_secret)); // first 128 bits
 }
 
 // Stateless Digest nonce (RFC 7616 3.3): "<issue_ms_hex>.<mac_hex>", where the MAC is SHA-256(secret || issue_ms)
@@ -244,7 +245,7 @@ static embed_u32 digest_nonce_mac(embed_u8 *work, const embed_u8 *secret, embed_
     EMBED_CALL(proxim.read, ProximusCfg, .dst = material, .at = secret, .size = 16);
     EMBED_CALL(proxim.put32, ProximusCfg, .dst = material + 16,
                .val = issue); // endian-symmetric: minted and verified the same way
-    HexV.io.in = sha256_of(work, material, sizeof(material));
+    HexV.io.in = sha256_of(work, material, EMBED_SIZEOF(material));
     HexV.io.n = 16;
     HexV.io.out = mac_hex;
     HexV.args.upper = EMBED_FALSE;
@@ -339,24 +340,24 @@ void protocore_auth_challenge(embed_u8 *work)
     {
         char nonce[48];
         AuthV.nonce_args.out = nonce;
-        AuthV.nonce_args.cap = sizeof(nonce);
+        AuthV.nonce_args.cap = EMBED_SIZEOF(nonce);
         protocore_auth_mint_nonce(work); // a fresh, timestamped nonce per challenge
         embed_word sb_challenge = 0;
-        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
+        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                                   .at = sb_challenge, .text = "WWW-Authenticate: Digest realm=\"");
-        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
+        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                                   .at = sb_challenge, .text = c->realm);
-        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
+        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                                   .at = sb_challenge, .text = "\", qop=\"auth\", algorithm=SHA-256, nonce=\"");
-        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
+        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                                   .at = sb_challenge, .text = nonce);
-        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
+        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                                   .at = sb_challenge, .text = "\"");
-        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
+        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                                   .at = sb_challenge, .text = stale ? ", stale=true" : "");
-        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
+        sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                                   .at = sb_challenge, .text = "\r\n");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = challenge, .cap = sizeof(challenge),
+        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                        .at = sb_challenge) == 0)
         {
             challenge[0] = '\0';
@@ -365,13 +366,13 @@ void protocore_auth_challenge(embed_u8 *work)
     else
     {
         embed_word sb_challenge2 = 0;
-        sb_challenge2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
+        sb_challenge2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                                    .at = sb_challenge2, .text = "WWW-Authenticate: Basic realm=\"");
-        sb_challenge2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
+        sb_challenge2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                                    .at = sb_challenge2, .text = c->realm);
-        sb_challenge2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
+        sb_challenge2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                                    .at = sb_challenge2, .text = "\"\r\n");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = challenge, .cap = sizeof(challenge),
+        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = challenge, .cap = EMBED_SIZEOF(challenge),
                        .at = sb_challenge2) == 0)
         {
             challenge[0] = '\0';
@@ -384,24 +385,24 @@ void protocore_auth_challenge(embed_u8 *work)
     static const char body[] = "Unauthorized";
     char header[RESP_HDR_BUF_SIZE];
     embed_word sb_header = 0;
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "HTTP/1.1 401 Unauthorized\r\n");
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = challenge);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "Content-Type: text/plain\r\nContent-Length: ");
-    sb_header = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .sval = (embed_i64)((int)(sizeof(body) - 1)));
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "\r\n");
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = protocore_resp_cors_enabled() ? protocore_resp_cors_header() : "");
-    sb_header =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header, .text = cl);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "\r\n");
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = "HTTP/1.1 401 Unauthorized\r\n");
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = challenge);
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = "Content-Type: text/plain\r\nContent-Length: ");
+    sb_header = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .sval = (embed_i64)((int)(EMBED_SIZEOF(body) - 1)));
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = "\r\n");
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = protocore_resp_cors_enabled() ? protocore_resp_cors_header() : "");
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = cl);
+    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header),
+                           .at = sb_header, .text = "\r\n");
     int hlen =
-        (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header);
+        (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = EMBED_SIZEOF(header), .at = sb_header);
     if (hlen == 0)
     {
         protocore_resp_head_refuse(slot_id);
@@ -415,10 +416,11 @@ void protocore_auth_challenge(embed_u8 *work)
     embed_bool sent = protocore_resp_head(slot_id, header, (embed_word)hlen, head_only);
     if (sent && !head_only)
     {
-        sent = protocore_resp_body(slot_id, body, sizeof(body) - 1u, EMBED_TRUE);
+        sent = protocore_resp_body(slot_id, body, EMBED_SIZEOF(body) - 1u, EMBED_TRUE);
     }
 
-    protocore_resp_end(slot_id, 401, (int)(sizeof(body) - 1), (embed_bool)(keep && sent), /*pre_flushed=*/EMBED_TRUE);
+    protocore_resp_end(slot_id, 401, (int)(EMBED_SIZEOF(body) - 1), (embed_bool)(keep && sent),
+                       /*pre_flushed=*/EMBED_TRUE);
 }
 
 static embed_bool check_basic(embed_u8 slot_id, HttpReq *req, const AuthCred *c)
@@ -427,7 +429,7 @@ static embed_bool check_basic(embed_u8 slot_id, HttpReq *req, const AuthCred *c)
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Authorization");
     const char *auth_hdr = http_parser_text;
     if (!auth_hdr || !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = auth_hdr, .other = "Basic ",
-                                 .cap = sizeof("Basic "), .ci = EMBED_FALSE))
+                                 .cap = EMBED_SIZEOF("Basic "), .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
     }
@@ -437,7 +439,7 @@ static embed_bool check_basic(embed_u8 slot_id, HttpReq *req, const AuthCred *c)
     // decode, and does not overrun.
     Base64V.decode_args.src = auth_hdr + 6;
     Base64V.decode_args.dst = decoded;
-    Base64V.decode_args.dst_cap = sizeof(decoded) - 1;
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(decoded) - 1;
     Base64.decode(protocore_http_auth_span());
     embed_word n = Base64V.n;
     if (n == 0)
@@ -474,7 +476,7 @@ static embed_bool check_digest(embed_u8 *work, embed_u8 slot_id, HttpReq *req, c
     // Use the full-length Authorization capture. MAX_VAL_LEN caps the scratch header value, which is far shorter than a
     // Digest header.
     const char *hdr = req->authorization;
-    if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = hdr, .other = "Digest ", .cap = sizeof("Digest "),
+    if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = hdr, .other = "Digest ", .cap = EMBED_SIZEOF("Digest "),
                     .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
@@ -490,17 +492,18 @@ static embed_bool check_digest(embed_u8 *work, embed_u8 slot_id, HttpReq *req, c
     char cnonce[64];
     char response[80];
 
-    if (!digest_field(d, dcap, "username", username, sizeof(username)) ||
-        !digest_field(d, dcap, "nonce", nonce, sizeof(nonce)) || !digest_field(d, dcap, "uri", uri, sizeof(uri)) ||
-        !digest_field(d, dcap, "qop", qop, sizeof(qop)) || !digest_field(d, dcap, "nc", nc, sizeof(nc)) ||
-        !digest_field(d, dcap, "cnonce", cnonce, sizeof(cnonce)) ||
-        !digest_field(d, dcap, "response", response, sizeof(response)))
+    if (!digest_field(d, dcap, "username", username, EMBED_SIZEOF(username)) ||
+        !digest_field(d, dcap, "nonce", nonce, EMBED_SIZEOF(nonce)) ||
+        !digest_field(d, dcap, "uri", uri, EMBED_SIZEOF(uri)) ||
+        !digest_field(d, dcap, "qop", qop, EMBED_SIZEOF(qop)) || !digest_field(d, dcap, "nc", nc, EMBED_SIZEOF(nc)) ||
+        !digest_field(d, dcap, "cnonce", cnonce, EMBED_SIZEOF(cnonce)) ||
+        !digest_field(d, dcap, "response", response, EMBED_SIZEOF(response)))
     {
         return EMBED_FALSE;
     }
 
     // Identity + challenge binding must match before any hashing.
-    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = username, .other = c->user, .cap = sizeof(username),
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = username, .other = c->user, .cap = EMBED_SIZEOF(username),
                     .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
@@ -514,7 +517,8 @@ static embed_bool check_digest(embed_u8 *work, embed_u8 slot_id, HttpReq *req, c
     {
         return EMBED_FALSE;
     }
-    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qop, .other = "auth", .cap = sizeof("auth"), .ci = EMBED_FALSE))
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = qop, .other = "auth", .cap = EMBED_SIZEOF("auth"),
+                    .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
     }
@@ -526,13 +530,14 @@ static embed_bool check_digest(embed_u8 *work, embed_u8 slot_id, HttpReq *req, c
     if (req->query[0])
     {
         embed_word sb_target = 0;
-        sb_target = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = sizeof(target), .at = sb_target,
-                               .text = req->path);
-        sb_target = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = sizeof(target), .at = sb_target,
-                               .text = "?");
-        sb_target = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = sizeof(target), .at = sb_target,
-                               .text = req->query);
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = target, .cap = sizeof(target), .at = sb_target) == 0)
+        sb_target = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = EMBED_SIZEOF(target),
+                               .at = sb_target, .text = req->path);
+        sb_target = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = EMBED_SIZEOF(target),
+                               .at = sb_target, .text = "?");
+        sb_target = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = EMBED_SIZEOF(target),
+                               .at = sb_target, .text = req->query);
+        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = target, .cap = EMBED_SIZEOF(target),
+                       .at = sb_target) == 0)
         {
             target[0] = '\0';
         }
@@ -540,14 +545,16 @@ static embed_bool check_digest(embed_u8 *work, embed_u8 slot_id, HttpReq *req, c
     else
     {
         embed_word sb_target2 = 0;
-        sb_target2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = sizeof(target),
+        sb_target2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = EMBED_SIZEOF(target),
                                 .at = sb_target2, .text = req->path);
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = target, .cap = sizeof(target), .at = sb_target2) == 0)
+        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = target, .cap = EMBED_SIZEOF(target),
+                       .at = sb_target2) == 0)
         {
             target[0] = '\0';
         }
     }
-    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = uri, .other = target, .cap = sizeof(uri), .ci = EMBED_FALSE))
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = uri, .other = target, .cap = EMBED_SIZEOF(uri),
+                    .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
     }
@@ -558,58 +565,61 @@ static embed_bool check_digest(embed_u8 *work, embed_u8 slot_id, HttpReq *req, c
     char expected[65];
 
     embed_word sb_tmp = 0;
+    sb_tmp = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = EMBED_SIZEOF(tmp), .at = sb_tmp,
+                        .text = c->user);
     sb_tmp =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = sizeof(tmp), .at = sb_tmp, .text = c->user);
-    sb_tmp = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = sizeof(tmp), .at = sb_tmp, .text = ":");
+        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = EMBED_SIZEOF(tmp), .at = sb_tmp, .text = ":");
+    sb_tmp = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = EMBED_SIZEOF(tmp), .at = sb_tmp,
+                        .text = c->realm);
     sb_tmp =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = sizeof(tmp), .at = sb_tmp, .text = c->realm);
-    sb_tmp = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = sizeof(tmp), .at = sb_tmp, .text = ":");
-    sb_tmp =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = sizeof(tmp), .at = sb_tmp, .text = c->pass);
-    int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp, .cap = sizeof(tmp), .at = sb_tmp);
+        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = EMBED_SIZEOF(tmp), .at = sb_tmp, .text = ":");
+    sb_tmp = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = EMBED_SIZEOF(tmp), .at = sb_tmp,
+                        .text = c->pass);
+    int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp, .cap = EMBED_SIZEOF(tmp), .at = sb_tmp);
     sha256_hex(work, (const embed_u8 *)tmp, (embed_word)n, ha1);
 
-    char tmp2[sizeof(uri) + 16];
+    char tmp2[EMBED_SIZEOF(uri) + 16];
     embed_word sb_tmp2 = 0;
-    sb_tmp2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp2, .cap = sizeof(tmp2), .at = sb_tmp2,
+    sb_tmp2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp2, .cap = EMBED_SIZEOF(tmp2), .at = sb_tmp2,
                          .text = req->method);
-    sb_tmp2 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp2, .cap = sizeof(tmp2), .at = sb_tmp2, .text = ":");
-    sb_tmp2 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp2, .cap = sizeof(tmp2), .at = sb_tmp2, .text = uri);
-    n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp2, .cap = sizeof(tmp2), .at = sb_tmp2);
+    sb_tmp2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp2, .cap = EMBED_SIZEOF(tmp2), .at = sb_tmp2,
+                         .text = ":");
+    sb_tmp2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp2, .cap = EMBED_SIZEOF(tmp2), .at = sb_tmp2,
+                         .text = uri);
+    n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp2, .cap = EMBED_SIZEOF(tmp2), .at = sb_tmp2);
     sha256_hex(work, (const embed_u8 *)tmp2, (embed_word)n, ha2);
 
     char tmp3[65 + 48 + 16 + 64 + 8 + 65 + 8];
     embed_word sb_tmp3 = 0;
+    sb_tmp3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = EMBED_SIZEOF(tmp3), .at = sb_tmp3,
+                         .text = ha1);
+    sb_tmp3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = EMBED_SIZEOF(tmp3), .at = sb_tmp3,
+                         .text = ":");
+    sb_tmp3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = EMBED_SIZEOF(tmp3), .at = sb_tmp3,
+                         .text = nonce);
+    sb_tmp3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = EMBED_SIZEOF(tmp3), .at = sb_tmp3,
+                         .text = ":");
     sb_tmp3 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = ha1);
-    sb_tmp3 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = ":");
-    sb_tmp3 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = nonce);
-    sb_tmp3 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = ":");
-    sb_tmp3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = nc);
-    sb_tmp3 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = ":");
-    sb_tmp3 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = cnonce);
-    sb_tmp3 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = ":");
-    sb_tmp3 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = qop);
-    sb_tmp3 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = ":");
-    sb_tmp3 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = ha2);
-    n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3);
+        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = EMBED_SIZEOF(tmp3), .at = sb_tmp3, .text = nc);
+    sb_tmp3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = EMBED_SIZEOF(tmp3), .at = sb_tmp3,
+                         .text = ":");
+    sb_tmp3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = EMBED_SIZEOF(tmp3), .at = sb_tmp3,
+                         .text = cnonce);
+    sb_tmp3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = EMBED_SIZEOF(tmp3), .at = sb_tmp3,
+                         .text = ":");
+    sb_tmp3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = EMBED_SIZEOF(tmp3), .at = sb_tmp3,
+                         .text = qop);
+    sb_tmp3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = EMBED_SIZEOF(tmp3), .at = sb_tmp3,
+                         .text = ":");
+    sb_tmp3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = EMBED_SIZEOF(tmp3), .at = sb_tmp3,
+                         .text = ha2);
+    n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp3, .cap = EMBED_SIZEOF(tmp3), .at = sb_tmp3);
     sha256_hex(work, (const embed_u8 *)tmp3, (embed_word)n, expected);
 
     // RFC 7616 sec 3.4.1: the response is the digest in lower-case hexadecimal. It is an authentication tag. Thus the
     // compare reads each character, and its time does not show the first one that differs.
-    const embed_word tag_len = sizeof(expected) - 1u;
-    if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = response, .cap = sizeof(response)) != tag_len ||
+    const embed_word tag_len = EMBED_SIZEOF(expected) - 1u;
+    if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = response, .cap = EMBED_SIZEOF(response)) != tag_len ||
         !span.eq((const embed_u8 *)expected, (const embed_u8 *)response, tag_len)) // the octets of the texts
     {
         return EMBED_FALSE; // wrong credentials - leave *stale untouched (no transparent retry)

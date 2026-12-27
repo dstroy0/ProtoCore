@@ -22,7 +22,7 @@ static embed_u8 g_out[1024];
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (sizeof(g_out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_out)));
 }
 
 void tearDown(void)
@@ -35,10 +35,10 @@ static void expect_inflates_to(const embed_u8 *src, embed_word src_len, const ch
     InflateV.raw_args.src = src;
     InflateV.raw_args.src_len = src_len;
     InflateV.raw_args.dst = g_out;
-    InflateV.raw_args.dst_cap = sizeof(g_out);
+    InflateV.raw_args.dst_cap = EMBED_SIZEOF(g_out);
     InflateV.raw_args.out_len = &out_len;
     InflateV.raw_args.scratch = g_scratch;
-    InflateV.raw_args.scratch_len = sizeof(g_scratch);
+    InflateV.raw_args.scratch_len = EMBED_SIZEOF(g_scratch);
     Inflate.raw(inflate_work);
     TEST_ASSERT_EQUAL_INT(INFLATE_OK, InflateV.value);
     TEST_ASSERT_EQUAL_size_t(exp_len, out_len);
@@ -54,10 +54,10 @@ static void expect_malformed(const embed_u8 *src, embed_word src_len)
     InflateV.raw_args.src = src;
     InflateV.raw_args.src_len = src_len;
     InflateV.raw_args.dst = g_out;
-    InflateV.raw_args.dst_cap = sizeof(g_out);
+    InflateV.raw_args.dst_cap = EMBED_SIZEOF(g_out);
     InflateV.raw_args.out_len = &out_len;
     InflateV.raw_args.scratch = g_scratch;
-    InflateV.raw_args.scratch_len = sizeof(g_scratch);
+    InflateV.raw_args.scratch_len = EMBED_SIZEOF(g_scratch);
     Inflate.raw(inflate_work);
     TEST_ASSERT_EQUAL_INT(INFLATE_ERR_MALFORMED, InflateV.value);
 }
@@ -86,22 +86,22 @@ static void expect_malformed(const embed_u8 *src, embed_word src_len)
 void test_rfc1951_hand_built_blocks(void)
 {
     static const embed_u8 STORED_HI[] = {0x01, 0x02, 0x00, 0xfd, 0xff, 0x48, 0x69};
-    expect_inflates_to(STORED_HI, sizeof(STORED_HI), "Hi", 2);
+    expect_inflates_to(STORED_HI, EMBED_SIZEOF(STORED_HI), "Hi", 2);
 
     static const embed_u8 FIXED_A[] = {0x73, 0x04, 0x00};
-    expect_inflates_to(FIXED_A, sizeof(FIXED_A), "A", 1);
+    expect_inflates_to(FIXED_A, EMBED_SIZEOF(FIXED_A), "A", 1);
 
     // "AB": 'B' is 66. Thus its code is 00110000 + 66 = 01110010 in bits 11..18.
     //   bits  8..15 = 0,0,1,0,1,1,1,0 -> 0x74
     //   bits 16..23 = 0,1,0,0,0,0,0,0 -> 0x02
     static const embed_u8 FIXED_AB[] = {0x73, 0x74, 0x02, 0x00};
-    expect_inflates_to(FIXED_AB, sizeof(FIXED_AB), "AB", 2);
+    expect_inflates_to(FIXED_AB, EMBED_SIZEOF(FIXED_AB), "AB", 2);
 
     static const embed_u8 FIXED_BACKREF[] = {0x73, 0x04, 0x02, 0x00};
-    expect_inflates_to(FIXED_BACKREF, sizeof(FIXED_BACKREF), "AAAA", 4);
+    expect_inflates_to(FIXED_BACKREF, EMBED_SIZEOF(FIXED_BACKREF), "AAAA", 4);
 
     static const embed_u8 EMPTY[] = {0x03, 0x00};
-    expect_inflates_to(EMPTY, sizeof(EMPTY), EMBED_NULL, 0);
+    expect_inflates_to(EMPTY, EMBED_SIZEOF(EMPTY), EMBED_NULL, 0);
 }
 
 // RFC 7692 sec 7.2.2: a permessage-deflate payload has no final block, and the receiver adds 00 00 ff ff to it. The
@@ -118,13 +118,13 @@ void test_permessage_deflate_payload_with_the_marker(void)
     static const embed_u8 PAYLOAD[] = {0xf2, 0xc8, 0x04, 0x00};
     embed_u8 buf[16];
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (PAYLOAD), .bytes = (sizeof(PAYLOAD)));
-    buf[sizeof(PAYLOAD) + 0] = 0x00;
-    buf[sizeof(PAYLOAD) + 1] = 0x00;
-    buf[sizeof(PAYLOAD) + 2] = 0xff;
-    buf[sizeof(PAYLOAD) + 3] = 0xff;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (PAYLOAD), .bytes = (EMBED_SIZEOF(PAYLOAD)));
+    buf[EMBED_SIZEOF(PAYLOAD) + 0] = 0x00;
+    buf[EMBED_SIZEOF(PAYLOAD) + 1] = 0x00;
+    buf[EMBED_SIZEOF(PAYLOAD) + 2] = 0xff;
+    buf[EMBED_SIZEOF(PAYLOAD) + 3] = 0xff;
 
-    expect_inflates_to(buf, sizeof(PAYLOAD) + 4, "Hi", 2);
+    expect_inflates_to(buf, EMBED_SIZEOF(PAYLOAD) + 4, "Hi", 2);
 }
 
 // The text that the reference encoder got for the dynamic Huffman block below.
@@ -145,29 +145,29 @@ void test_dynamic_huffman_block(void)
 {
     // sec 3.2.3: BTYPE = 10 is the dynamic form.
     TEST_ASSERT_EQUAL_HEX8(0x04, DYN_BLOCK[0] & 0x06u);
-    expect_inflates_to(DYN_BLOCK, sizeof(DYN_BLOCK), DYN_TEXT, sizeof(DYN_TEXT) - 1);
+    expect_inflates_to(DYN_BLOCK, EMBED_SIZEOF(DYN_BLOCK), DYN_TEXT, EMBED_SIZEOF(DYN_TEXT) - 1);
 }
 
 // sec 3.2.3 reserves BTYPE 11. Thus a block with that type is an error.
 void test_reserved_block_type_is_refused(void)
 {
     static const embed_u8 RESERVED[] = {0x06}; // BFINAL=0, BTYPE=11
-    expect_malformed(RESERVED, sizeof(RESERVED));
+    expect_malformed(RESERVED, EMBED_SIZEOF(RESERVED));
 }
 
 // sec 3.2.4: NLEN is the ones complement of LEN. The decoder copies no octet of a stored block where they disagree.
 void test_stored_block_nlen_must_be_the_complement(void)
 {
     static const embed_u8 BAD_NLEN[] = {0x01, 0x02, 0x00, 0xfd, 0xfe, 0x48, 0x69};
-    expect_malformed(BAD_NLEN, sizeof(BAD_NLEN));
+    expect_malformed(BAD_NLEN, EMBED_SIZEOF(BAD_NLEN));
 
     // A stored block whose LEN claims more octets than the input holds.
     static const embed_u8 SHORT_STORED[] = {0x01, 0x0a, 0x00, 0xf5, 0xff, 0x41};
-    expect_malformed(SHORT_STORED, sizeof(SHORT_STORED));
+    expect_malformed(SHORT_STORED, EMBED_SIZEOF(SHORT_STORED));
 
     // A stored block that ends before its own LEN/NLEN.
     static const embed_u8 NO_LEN[] = {0x01};
-    expect_malformed(NO_LEN, sizeof(NO_LEN));
+    expect_malformed(NO_LEN, EMBED_SIZEOF(NO_LEN));
 }
 
 // sec 3.2.6: "Literal/length values 286-287 will never actually occur in the compressed data". The same is true for
@@ -178,13 +178,13 @@ void test_symbols_that_never_occur_are_refused(void)
     //   bits 0..7 = 1,1,0,1,1,0,0,0 -> 0x1b
     //   bits 8..10 = 1,1,0          -> 0x03
     static const embed_u8 LITLEN_286[] = {0x1b, 0x03};
-    expect_malformed(LITLEN_286, sizeof(LITLEN_286));
+    expect_malformed(LITLEN_286, EMBED_SIZEOF(LITLEN_286));
 
     // Length code 257 (the 7-bit 0000001) then distance code 30 (the 5-bit 11110).
     //   bits 0..7  = 1,1,0,0,0,0,0,0 -> 0x03
     //   bits 8..15 = 0,1,1,1,1,1,0,0 -> 0x3e
     static const embed_u8 DIST_30[] = {0x03, 0x3e};
-    expect_malformed(DIST_30, sizeof(DIST_30));
+    expect_malformed(DIST_30, EMBED_SIZEOF(DIST_30));
 }
 
 // sec 3.2.5: the output is the window of a distance. Thus a reference to a place before its start is an error.
@@ -194,7 +194,7 @@ void test_distance_before_the_start_of_output_is_refused(void)
     //   bits 0..7  = 1,1,0,0,0,0,0,0 -> 0x03
     //   bits 8..15 = 0,1,0,0,0,0,1,0 -> 0x42
     static const embed_u8 TOO_FAR[] = {0x03, 0x42};
-    expect_malformed(TOO_FAR, sizeof(TOO_FAR));
+    expect_malformed(TOO_FAR, EMBED_SIZEOF(TOO_FAR));
 }
 
 // A final block with no end-of-block symbol is an incomplete stream.
@@ -202,11 +202,11 @@ void test_truncated_stream_is_refused(void)
 {
     static const embed_u8 FIXED_BACKREF[] = {0x73, 0x04, 0x02, 0x00};
     expect_malformed(FIXED_BACKREF, 2);
-    expect_malformed(DYN_BLOCK, sizeof(DYN_BLOCK) / 2);
+    expect_malformed(DYN_BLOCK, EMBED_SIZEOF(DYN_BLOCK) / 2);
 
     // A dynamic block header cut off inside its HLIT/HDIST/HCLEN counts.
     static const embed_u8 DYN_HDR[] = {0x05};
-    expect_malformed(DYN_HDR, sizeof(DYN_HDR));
+    expect_malformed(DYN_HDR, EMBED_SIZEOF(DYN_HDR));
 }
 
 // The output buffer is the window. The decoder gives an error for a message that is larger than the buffer.
@@ -216,12 +216,12 @@ void test_output_overflow_fails_closed(void)
     embed_u8 tiny[2];
     embed_word out_len = 0;
     InflateV.raw_args.src = FIXED_BACKREF;
-    InflateV.raw_args.src_len = sizeof(FIXED_BACKREF);
+    InflateV.raw_args.src_len = EMBED_SIZEOF(FIXED_BACKREF);
     InflateV.raw_args.dst = tiny;
-    InflateV.raw_args.dst_cap = sizeof(tiny);
+    InflateV.raw_args.dst_cap = EMBED_SIZEOF(tiny);
     InflateV.raw_args.out_len = &out_len;
     InflateV.raw_args.scratch = g_scratch;
-    InflateV.raw_args.scratch_len = sizeof(g_scratch);
+    InflateV.raw_args.scratch_len = EMBED_SIZEOF(g_scratch);
     Inflate.raw(inflate_work);
     TEST_ASSERT_EQUAL_INT(INFLATE_ERR_OVERFLOW, InflateV.value);
 
@@ -229,12 +229,12 @@ void test_output_overflow_fails_closed(void)
     static const embed_u8 STORED_HI[] = {0x01, 0x02, 0x00, 0xfd, 0xff, 0x48, 0x69};
     embed_u8 one[1];
     InflateV.raw_args.src = STORED_HI;
-    InflateV.raw_args.src_len = sizeof(STORED_HI);
+    InflateV.raw_args.src_len = EMBED_SIZEOF(STORED_HI);
     InflateV.raw_args.dst = one;
-    InflateV.raw_args.dst_cap = sizeof(one);
+    InflateV.raw_args.dst_cap = EMBED_SIZEOF(one);
     InflateV.raw_args.out_len = &out_len;
     InflateV.raw_args.scratch = g_scratch;
-    InflateV.raw_args.scratch_len = sizeof(g_scratch);
+    InflateV.raw_args.scratch_len = EMBED_SIZEOF(g_scratch);
     Inflate.raw(inflate_work);
     TEST_ASSERT_EQUAL_INT(INFLATE_ERR_OVERFLOW, InflateV.value);
 }
@@ -246,12 +246,12 @@ void test_scratch_too_small_fails_closed(void)
     embed_u8 small[INFLATE_SCRATCH_SIZE - 1];
     embed_word out_len = 0;
     InflateV.raw_args.src = FIXED_A;
-    InflateV.raw_args.src_len = sizeof(FIXED_A);
+    InflateV.raw_args.src_len = EMBED_SIZEOF(FIXED_A);
     InflateV.raw_args.dst = g_out;
-    InflateV.raw_args.dst_cap = sizeof(g_out);
+    InflateV.raw_args.dst_cap = EMBED_SIZEOF(g_out);
     InflateV.raw_args.out_len = &out_len;
     InflateV.raw_args.scratch = small;
-    InflateV.raw_args.scratch_len = sizeof(small);
+    InflateV.raw_args.scratch_len = EMBED_SIZEOF(small);
     Inflate.raw(inflate_work);
     TEST_ASSERT_EQUAL_INT(INFLATE_ERR_SCRATCH, InflateV.value);
 }
@@ -262,7 +262,7 @@ void test_two_blocks_concatenate(void)
 {
     // Non-final stored "Hi" (BFINAL=0 so the first octet is 0x00), then the final fixed "A".
     static const embed_u8 TWO[] = {0x00, 0x02, 0x00, 0xfd, 0xff, 0x48, 0x69, 0x73, 0x04, 0x00};
-    expect_inflates_to(TWO, sizeof(TWO), "HiA", 3);
+    expect_inflates_to(TWO, EMBED_SIZEOF(TWO), "HiA", 3);
 }
 
 /** @brief The longest stream that a case builds, in octets. */
@@ -310,7 +310,7 @@ static void put_code(unsigned code, unsigned count)
 // Starts a stream with the header of its one block. RFC 1951 sec 3.2.3: BFINAL is 1.
 static void stream_begin(unsigned type)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stream, .bytes = sizeof(s_stream), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stream, .bytes = EMBED_SIZEOF(s_stream), .val = 0u);
     s_stream_bits = 0u;
     put_field(1u, 1u);
     put_field(type, 2u);
@@ -531,12 +531,12 @@ void test_a_literal_past_the_output_is_refused(void)
     static const embed_u8 fixed_ab[] = {0x73, 0x74, 0x02, 0x00};
     embed_word out_len = 0u;
     InflateV.raw_args.src = fixed_ab;
-    InflateV.raw_args.src_len = sizeof(fixed_ab);
+    InflateV.raw_args.src_len = EMBED_SIZEOF(fixed_ab);
     InflateV.raw_args.dst = g_out;
     InflateV.raw_args.dst_cap = 1u;
     InflateV.raw_args.out_len = &out_len;
     InflateV.raw_args.scratch = g_scratch;
-    InflateV.raw_args.scratch_len = sizeof(g_scratch);
+    InflateV.raw_args.scratch_len = EMBED_SIZEOF(g_scratch);
     Inflate.raw(inflate_work);
     TEST_ASSERT_EQUAL_INT(INFLATE_ERR_OVERFLOW, InflateV.value);
     TEST_ASSERT_EQUAL_HEX8('A', g_out[0]);

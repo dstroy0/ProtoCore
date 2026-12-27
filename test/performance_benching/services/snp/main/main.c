@@ -17,9 +17,9 @@ void dbench_run(void)
     static embed_u8 frame[64];
     SnpV.build_args.control = 0x03;
     SnpV.build_args.data = data;
-    SnpV.build_args.data_len = sizeof(data);
+    SnpV.build_args.data_len = EMBED_SIZEOF(data);
     SnpV.build_args.out = frame;
-    SnpV.build_args.cap = sizeof(frame);
+    SnpV.build_args.cap = EMBED_SIZEOF(frame);
     Snp.build(snp_work);
     embed_word flen = SnpV.n;
 
@@ -28,14 +28,14 @@ void dbench_run(void)
         DBENCH_BANNER("snp");
         volatile embed_word sink = 0;
         SnpV.bcc_args.bytes = data;
-        SnpV.bcc_args.len = sizeof(data);
-        DBENCH_BULK("Snp.bcc", 200000, sizeof(data), sink += (Snp.bcc(snp_work), SnpV.value));
+        SnpV.bcc_args.len = EMBED_SIZEOF(data);
+        DBENCH_BULK("Snp.bcc", 200000, EMBED_SIZEOF(data), sink += (Snp.bcc(snp_work), SnpV.value));
         static embed_u8 out[64];
         SnpV.build_args.control = 0x03;
         SnpV.build_args.data = data;
-        SnpV.build_args.data_len = sizeof(data);
+        SnpV.build_args.data_len = EMBED_SIZEOF(data);
         SnpV.build_args.out = out;
-        SnpV.build_args.cap = sizeof(out);
+        SnpV.build_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Snp.build", 200000, sink += (Snp.build(snp_work), SnpV.n));
         SnpFrame sf;
         SnpV.parse_args.frame = frame;

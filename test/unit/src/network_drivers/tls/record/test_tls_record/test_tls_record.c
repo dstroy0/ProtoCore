@@ -24,8 +24,8 @@ static embed_u8 g_out[512];
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_keys), .val = (embed_u8)(0), .bytes = (sizeof(g_keys)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0xAA), .bytes = (sizeof(g_out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_keys), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_keys)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(g_out)));
 }
 void tearDown(void)
 {
@@ -131,29 +131,30 @@ void test_rfc8448_protected_records(void)
     // Record 0 under the client handshake key: the Finished message.
     derive(C_HS_SECRET);
     TEST_ASSERT_TRUE(g_keys.ready);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(C_HS_IV, g_keys.iv, sizeof(C_HS_IV));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(C_HS_IV, g_keys.iv, EMBED_SIZEOF(C_HS_IV));
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
 
-    embed_word n = protect(PROTOCORE_TLS_CT_HANDSHAKE, CLIENT_FINISHED, sizeof(CLIENT_FINISHED), sizeof(g_out));
-    TEST_ASSERT_EQUAL_UINT(sizeof(CLIENT_FINISHED_RECORD), n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(CLIENT_FINISHED_RECORD, g_out, sizeof(CLIENT_FINISHED_RECORD));
+    embed_word n =
+        protect(PROTOCORE_TLS_CT_HANDSHAKE, CLIENT_FINISHED, EMBED_SIZEOF(CLIENT_FINISHED), EMBED_SIZEOF(g_out));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(CLIENT_FINISHED_RECORD), n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(CLIENT_FINISHED_RECORD, g_out, EMBED_SIZEOF(CLIENT_FINISHED_RECORD));
     TEST_ASSERT_EQUAL_UINT64(1u, g_keys.seq);
 
     // Record 0 under the client application key: 50 octets of application data.
     derive(C_AP_SECRET);
     TEST_ASSERT_TRUE(g_keys.ready);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(C_AP_IV, g_keys.iv, sizeof(C_AP_IV));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(C_AP_IV, g_keys.iv, EMBED_SIZEOF(C_AP_IV));
 
-    n = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
-    TEST_ASSERT_EQUAL_UINT(sizeof(APP_RECORD), n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(APP_RECORD, g_out, sizeof(APP_RECORD));
+    n = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(g_out));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(APP_RECORD), n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(APP_RECORD, g_out, EMBED_SIZEOF(APP_RECORD));
 
     // Record 1 under the same key: close_notify. RFC 8446 sec 5.3 never sends the sequence number. Thus this only
     // matches if the counter advanced into the nonce.
     TEST_ASSERT_EQUAL_UINT64(1u, g_keys.seq);
-    n = protect(PROTOCORE_TLS_CT_ALERT, ALERT_PAYLOAD, sizeof(ALERT_PAYLOAD), sizeof(g_out));
-    TEST_ASSERT_EQUAL_UINT(sizeof(ALERT_RECORD), n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(ALERT_RECORD, g_out, sizeof(ALERT_RECORD));
+    n = protect(PROTOCORE_TLS_CT_ALERT, ALERT_PAYLOAD, EMBED_SIZEOF(ALERT_PAYLOAD), EMBED_SIZEOF(g_out));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(ALERT_RECORD), n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(ALERT_RECORD, g_out, EMBED_SIZEOF(ALERT_RECORD));
     TEST_ASSERT_EQUAL_UINT64(2u, g_keys.seq);
 }
 
@@ -165,27 +166,28 @@ void test_rfc8448_records_open_again(void)
     TlsCiphertext info;
 
     derive(C_HS_SECRET);
-    TEST_ASSERT_TRUE(unprotect(CLIENT_FINISHED_RECORD, sizeof(CLIENT_FINISHED_RECORD), pt, sizeof(pt), &info));
+    TEST_ASSERT_TRUE(
+        unprotect(CLIENT_FINISHED_RECORD, EMBED_SIZEOF(CLIENT_FINISHED_RECORD), pt, EMBED_SIZEOF(pt), &info));
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_HANDSHAKE, info.content_type);
-    TEST_ASSERT_EQUAL_UINT(sizeof(CLIENT_FINISHED), info.pt_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(CLIENT_FINISHED, pt, sizeof(CLIENT_FINISHED));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(CLIENT_FINISHED), info.pt_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(CLIENT_FINISHED, pt, EMBED_SIZEOF(CLIENT_FINISHED));
     TEST_ASSERT_EQUAL_UINT64(1u, g_keys.seq);
 
     derive(C_AP_SECRET);
-    TEST_ASSERT_TRUE(unprotect(APP_RECORD, sizeof(APP_RECORD), pt, sizeof(pt), &info));
+    TEST_ASSERT_TRUE(unprotect(APP_RECORD, EMBED_SIZEOF(APP_RECORD), pt, EMBED_SIZEOF(pt), &info));
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_APPLICATION_DATA, info.content_type);
-    TEST_ASSERT_EQUAL_UINT(sizeof(APP_PAYLOAD), info.pt_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(APP_PAYLOAD, pt, sizeof(APP_PAYLOAD));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(APP_PAYLOAD), info.pt_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(APP_PAYLOAD, pt, EMBED_SIZEOF(APP_PAYLOAD));
 
-    TEST_ASSERT_TRUE(unprotect(ALERT_RECORD, sizeof(ALERT_RECORD), pt, sizeof(pt), &info));
+    TEST_ASSERT_TRUE(unprotect(ALERT_RECORD, EMBED_SIZEOF(ALERT_RECORD), pt, EMBED_SIZEOF(pt), &info));
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_ALERT, info.content_type);
-    TEST_ASSERT_EQUAL_UINT(sizeof(ALERT_PAYLOAD), info.pt_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(ALERT_PAYLOAD, pt, sizeof(ALERT_PAYLOAD));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(ALERT_PAYLOAD), info.pt_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(ALERT_PAYLOAD, pt, EMBED_SIZEOF(ALERT_PAYLOAD));
     TEST_ASSERT_EQUAL_UINT64(2u, g_keys.seq);
 
     // A second open of the same record uses a different sequence number. Thus it no longer verifies. That makes the
     // counter part of the authentication, and not bookkeeping.
-    TEST_ASSERT_FALSE(unprotect(ALERT_RECORD, sizeof(ALERT_RECORD), pt, sizeof(pt), &info));
+    TEST_ASSERT_FALSE(unprotect(ALERT_RECORD, EMBED_SIZEOF(ALERT_RECORD), pt, EMBED_SIZEOF(pt), &info));
     TEST_ASSERT_EQUAL_UINT64(2u, g_keys.seq); // a failed open does not advance the count
 }
 
@@ -195,21 +197,21 @@ void test_openssl_record_at_sequence_five(void)
 {
     derive(KAT_SECRET);
     TEST_ASSERT_TRUE(g_keys.ready);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_IV, g_keys.iv, sizeof(KAT_IV));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_IV, g_keys.iv, EMBED_SIZEOF(KAT_IV));
 
     g_keys.seq = KAT_SEQ;
-    const embed_word n = protect(KAT_CT, KAT_PLAINTEXT, sizeof(KAT_PLAINTEXT), sizeof(g_out));
-    TEST_ASSERT_EQUAL_UINT(sizeof(KAT_WIRE), n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_WIRE, g_out, sizeof(KAT_WIRE));
+    const embed_word n = protect(KAT_CT, KAT_PLAINTEXT, EMBED_SIZEOF(KAT_PLAINTEXT), EMBED_SIZEOF(g_out));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(KAT_WIRE), n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_WIRE, g_out, EMBED_SIZEOF(KAT_WIRE));
 
     embed_u8 pt[64];
     TlsCiphertext info;
     derive(KAT_SECRET);
     g_keys.seq = KAT_SEQ;
-    TEST_ASSERT_TRUE(unprotect(KAT_WIRE, sizeof(KAT_WIRE), pt, sizeof(pt), &info));
+    TEST_ASSERT_TRUE(unprotect(KAT_WIRE, EMBED_SIZEOF(KAT_WIRE), pt, EMBED_SIZEOF(pt), &info));
     TEST_ASSERT_EQUAL_UINT8(KAT_CT, info.content_type);
-    TEST_ASSERT_EQUAL_UINT(sizeof(KAT_PLAINTEXT), info.pt_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_PLAINTEXT, pt, sizeof(KAT_PLAINTEXT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(KAT_PLAINTEXT), info.pt_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_PLAINTEXT, pt, EMBED_SIZEOF(KAT_PLAINTEXT));
     TEST_ASSERT_EQUAL_UINT64(KAT_SEQ + 1u, g_keys.seq);
 }
 
@@ -220,21 +222,21 @@ void test_rfc8446_5_1_plaintext_record(void)
 {
     TlsRecordV.content_type = PROTOCORE_TLS_CT_HANDSHAKE;
     TlsRecordV.plain.fragment = SH_RECORD + PROTOCORE_TLS_PLAINTEXT_HDR_LEN;
-    TlsRecordV.plain.frag_len = sizeof(SH_RECORD) - PROTOCORE_TLS_PLAINTEXT_HDR_LEN;
+    TlsRecordV.plain.frag_len = EMBED_SIZEOF(SH_RECORD) - PROTOCORE_TLS_PLAINTEXT_HDR_LEN;
     TlsRecordV.out_args.out = g_out;
-    TlsRecordV.out_args.out_cap = sizeof(g_out);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(g_out);
     TlsRecord.plaintext_build(EMBED_NULL);
 
-    TEST_ASSERT_EQUAL_UINT(sizeof(SH_RECORD), TlsRecordV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(SH_RECORD, g_out, sizeof(SH_RECORD));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(SH_RECORD), TlsRecordV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(SH_RECORD, g_out, EMBED_SIZEOF(SH_RECORD));
 
     TlsPlaintext view;
     TlsRecordV.sealed.rec = SH_RECORD;
-    TlsRecordV.sealed.rec_len = sizeof(SH_RECORD);
+    TlsRecordV.sealed.rec_len = EMBED_SIZEOF(SH_RECORD);
     TlsRecordV.plain.view = &view;
     TlsRecord.plaintext_parse(EMBED_NULL);
 
-    TEST_ASSERT_EQUAL_UINT(sizeof(SH_RECORD), TlsRecordV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(SH_RECORD), TlsRecordV.n);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_HANDSHAKE, view.content_type);
     TEST_ASSERT_EQUAL_UINT(90u, view.frag_len);
     TEST_ASSERT_EQUAL_HEX8(0x02, view.fragment[0]); // the ServerHello handshake type
@@ -247,9 +249,9 @@ void test_plaintext_parse_waits_for_the_whole_record(void)
     TlsPlaintext view;
     TlsRecordV.plain.view = &view;
     TlsRecordV.out_args.out = g_out;
-    TlsRecordV.out_args.out_cap = sizeof(g_out);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(g_out);
 
-    for (embed_word take = 0; take < sizeof(SH_RECORD); take++)
+    for (embed_word take = 0; take < EMBED_SIZEOF(SH_RECORD); take++)
     {
         TlsRecordV.sealed.rec = SH_RECORD;
         TlsRecordV.sealed.rec_len = take;
@@ -258,13 +260,13 @@ void test_plaintext_parse_waits_for_the_whole_record(void)
     }
 
     // Extra bytes after the record belong to the next one: the parse reports only its own length.
-    embed_u8 stream[sizeof(SH_RECORD) + 8];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stream), .src = (SH_RECORD), .bytes = (sizeof(SH_RECORD)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (stream + sizeof(SH_RECORD)), .val = (embed_u8)(0x16), .bytes = (8));
+    embed_u8 stream[EMBED_SIZEOF(SH_RECORD) + 8];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stream), .src = (SH_RECORD), .bytes = (EMBED_SIZEOF(SH_RECORD)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (stream + EMBED_SIZEOF(SH_RECORD)), .val = (embed_u8)(0x16), .bytes = (8));
     TlsRecordV.sealed.rec = stream;
-    TlsRecordV.sealed.rec_len = sizeof(stream);
+    TlsRecordV.sealed.rec_len = EMBED_SIZEOF(stream);
     TlsRecord.plaintext_parse(EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT(sizeof(SH_RECORD), TlsRecordV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(SH_RECORD), TlsRecordV.n);
 }
 
 // Sec 5.1: implementations MUST NOT send zero-length fragments of Handshake types. A zero-length plaintext record is
@@ -275,7 +277,7 @@ void test_plaintext_build_bounds(void)
     TlsRecordV.plain.fragment = EMBED_NULL;
     TlsRecordV.plain.frag_len = 0;
     TlsRecordV.out_args.out = g_out;
-    TlsRecordV.out_args.out_cap = sizeof(g_out);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(g_out);
     TlsRecord.plaintext_build(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT((embed_word)PROTOCORE_TLS_PLAINTEXT_HDR_LEN, TlsRecordV.n);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_TLS_CT_APPLICATION_DATA, g_out[0]);
@@ -286,18 +288,18 @@ void test_plaintext_build_bounds(void)
 
     // A destination one octet short writes nothing.
     TlsRecordV.plain.fragment = APP_PAYLOAD;
-    TlsRecordV.plain.frag_len = sizeof(APP_PAYLOAD);
-    TlsRecordV.out_args.out_cap = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + sizeof(APP_PAYLOAD) - 1;
+    TlsRecordV.plain.frag_len = EMBED_SIZEOF(APP_PAYLOAD);
+    TlsRecordV.out_args.out_cap = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + EMBED_SIZEOF(APP_PAYLOAD) - 1;
     TlsRecord.plaintext_build(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(0u, TlsRecordV.n);
 
-    TlsRecordV.out_args.out_cap = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + sizeof(APP_PAYLOAD);
+    TlsRecordV.out_args.out_cap = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + EMBED_SIZEOF(APP_PAYLOAD);
     TlsRecord.plaintext_build(EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT(PROTOCORE_TLS_PLAINTEXT_HDR_LEN + sizeof(APP_PAYLOAD), TlsRecordV.n);
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_TLS_PLAINTEXT_HDR_LEN + EMBED_SIZEOF(APP_PAYLOAD), TlsRecordV.n);
 
     // sec 5.1: "The length MUST NOT exceed 2^14 bytes."
     TlsRecordV.plain.frag_len = PROTOCORE_TLS_MAX_PLAINTEXT + 1;
-    TlsRecordV.out_args.out_cap = sizeof(g_out);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(g_out);
     TlsRecord.plaintext_build(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT(0u, TlsRecordV.n);
 }
@@ -311,8 +313,8 @@ void test_rfc8446_5_2_outer_type_is_always_application_data(void)
 
     for (embed_u8 type = PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC; type <= PROTOCORE_TLS_CT_APPLICATION_DATA; type++)
     {
-        embed_word n = protect(type, MSG, sizeof(MSG), sizeof(g_out));
-        TEST_ASSERT_EQUAL_UINT(PROTOCORE_TLS_PLAINTEXT_HDR_LEN + sizeof(MSG) + 1 + PROTOCORE_TLS_TAG_LEN, n);
+        embed_word n = protect(type, MSG, EMBED_SIZEOF(MSG), EMBED_SIZEOF(g_out));
+        TEST_ASSERT_EQUAL_UINT(PROTOCORE_TLS_PLAINTEXT_HDR_LEN + EMBED_SIZEOF(MSG) + 1 + PROTOCORE_TLS_TAG_LEN, n);
         TEST_ASSERT_EQUAL_HEX8(PROTOCORE_TLS_CT_APPLICATION_DATA, g_out[0]);
         TEST_ASSERT_EQUAL_HEX8(0x03, g_out[1]);
         TEST_ASSERT_EQUAL_HEX8(0x03, g_out[2]);
@@ -320,7 +322,7 @@ void test_rfc8446_5_2_outer_type_is_always_application_data(void)
         // The sealed body reveals nothing of the real type in the clear.
         TEST_ASSERT_NOT_EQUAL(0,
                               ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_out + PROTOCORE_TLS_PLAINTEXT_HDR_LEN),
-                                               .other = (MSG), .bytes = (sizeof(MSG)))));
+                                               .other = (MSG), .bytes = (EMBED_SIZEOF(MSG)))));
     }
 }
 
@@ -332,7 +334,7 @@ void test_rfc8446_5_2_padding_is_stripped(void)
     // application_data || 0x00. A peer that pads by one sends the same octets.
     static const embed_u8 INNER[4] = {'a', 'b', 'c', PROTOCORE_TLS_CT_APPLICATION_DATA};
     derive(C_AP_SECRET);
-    embed_word n = protect(0x00, INNER, sizeof(INNER), sizeof(g_out));
+    embed_word n = protect(0x00, INNER, EMBED_SIZEOF(INNER), EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(n > 0);
 
     embed_u8 rec[128];
@@ -341,7 +343,7 @@ void test_rfc8446_5_2_padding_is_stripped(void)
     embed_u8 pt[128];
     TlsCiphertext info;
     derive(C_AP_SECRET); // fresh keys: the peer opens this as its record 0
-    TEST_ASSERT_TRUE(unprotect(rec, n, pt, sizeof(pt), &info));
+    TEST_ASSERT_TRUE(unprotect(rec, n, pt, EMBED_SIZEOF(pt), &info));
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_APPLICATION_DATA, info.content_type);
     TEST_ASSERT_EQUAL_UINT(3u, info.pt_len);
     TEST_ASSERT_EQUAL_UINT8_ARRAY("abc", pt, 3);
@@ -353,12 +355,12 @@ void test_rfc8446_5_2_padding_is_stripped(void)
 void test_rfc8446_5_4_zero_length_inner_content(void)
 {
     derive(C_AP_SECRET);
-    TEST_ASSERT_EQUAL_UINT(0u, protect(PROTOCORE_TLS_CT_HANDSHAKE, EMBED_NULL, 0, sizeof(g_out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protect(PROTOCORE_TLS_CT_ALERT, EMBED_NULL, 0, sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protect(PROTOCORE_TLS_CT_HANDSHAKE, EMBED_NULL, 0, EMBED_SIZEOF(g_out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protect(PROTOCORE_TLS_CT_ALERT, EMBED_NULL, 0, EMBED_SIZEOF(g_out)));
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq); // a refused record does not consume a sequence number
 
     // application_data may be zero length: that is how a sender pads the stream.
-    embed_word n = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, EMBED_NULL, 0, sizeof(g_out));
+    embed_word n = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, EMBED_NULL, 0, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_TLS_PLAINTEXT_HDR_LEN + 1 + PROTOCORE_TLS_TAG_LEN, n);
 
     embed_u8 rec[64];
@@ -366,7 +368,7 @@ void test_rfc8446_5_4_zero_length_inner_content(void)
     embed_u8 pt[64];
     TlsCiphertext info;
     derive(C_AP_SECRET);
-    TEST_ASSERT_TRUE(unprotect(rec, n, pt, sizeof(pt), &info));
+    TEST_ASSERT_TRUE(unprotect(rec, n, pt, EMBED_SIZEOF(pt), &info));
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_APPLICATION_DATA, info.content_type);
     TEST_ASSERT_EQUAL_UINT(0u, info.pt_len);
 
@@ -374,11 +376,11 @@ void test_rfc8446_5_4_zero_length_inner_content(void)
     // produces exactly that record, and the open of it must fail.
     static const embed_u8 ZERO = 0x00;
     derive(C_AP_SECRET);
-    n = protect(0x00, &ZERO, 1, sizeof(g_out));
+    n = protect(0x00, &ZERO, 1, EMBED_SIZEOF(g_out));
     TEST_ASSERT_TRUE(n > 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (g_out), .bytes = (n));
     derive(C_AP_SECRET);
-    TEST_ASSERT_FALSE(unprotect(rec, n, pt, sizeof(pt), &info));
+    TEST_ASSERT_FALSE(unprotect(rec, n, pt, EMBED_SIZEOF(pt), &info));
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
 }
 
@@ -387,16 +389,17 @@ void test_rfc8446_5_4_zero_length_inner_content(void)
 // could burn a counter with garbage would put the connection out of step.
 void test_a_tampered_record_is_refused(void)
 {
-    embed_u8 rec[sizeof(APP_RECORD)];
+    embed_u8 rec[EMBED_SIZEOF(APP_RECORD)];
     embed_u8 pt[128];
     TlsCiphertext info;
 
-    for (embed_word i = 0; i < sizeof(APP_RECORD); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(APP_RECORD); i++)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (APP_RECORD), .bytes = (sizeof(rec)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (APP_RECORD), .bytes = (EMBED_SIZEOF(rec)));
         rec[i] ^= 0x01;
         derive(C_AP_SECRET);
-        TEST_ASSERT_FALSE_MESSAGE(unprotect(rec, sizeof(rec), pt, sizeof(pt), &info), "a flipped bit must not verify");
+        TEST_ASSERT_FALSE_MESSAGE(unprotect(rec, EMBED_SIZEOF(rec), pt, EMBED_SIZEOF(pt), &info),
+                                  "a flipped bit must not verify");
         TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
     }
 }
@@ -410,25 +413,25 @@ void test_malformed_ciphertext_is_refused(void)
     derive(C_AP_SECRET);
 
     // Fewer bytes than the header.
-    TEST_ASSERT_FALSE(unprotect(APP_RECORD, PROTOCORE_TLS_PLAINTEXT_HDR_LEN - 1, pt, sizeof(pt), &info));
+    TEST_ASSERT_FALSE(unprotect(APP_RECORD, PROTOCORE_TLS_PLAINTEXT_HDR_LEN - 1, pt, EMBED_SIZEOF(pt), &info));
     // The declared body runs past what arrived.
-    TEST_ASSERT_FALSE(unprotect(APP_RECORD, sizeof(APP_RECORD) - 1, pt, sizeof(pt), &info));
+    TEST_ASSERT_FALSE(unprotect(APP_RECORD, EMBED_SIZEOF(APP_RECORD) - 1, pt, EMBED_SIZEOF(pt), &info));
 
     // A body of exactly the tag length carries no inner plaintext.
     static const embed_u8 TAG_ONLY[PROTOCORE_TLS_PLAINTEXT_HDR_LEN + PROTOCORE_TLS_TAG_LEN] = {
         0x17, 0x03, 0x03, 0x00, PROTOCORE_TLS_TAG_LEN,
     };
-    TEST_ASSERT_FALSE(unprotect(TAG_ONLY, sizeof(TAG_ONLY), pt, sizeof(pt), &info));
+    TEST_ASSERT_FALSE(unprotect(TAG_ONLY, EMBED_SIZEOF(TAG_ONLY), pt, EMBED_SIZEOF(pt), &info));
 
     // A destination too small for the recovered plaintext.
-    TEST_ASSERT_FALSE(unprotect(APP_RECORD, sizeof(APP_RECORD), pt, 4, &info));
+    TEST_ASSERT_FALSE(unprotect(APP_RECORD, EMBED_SIZEOF(APP_RECORD), pt, 4, &info));
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
 
     // A destination too small for the sealed record.
-    TEST_ASSERT_EQUAL_UINT(
-        0u, protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(APP_RECORD) - 1));
-    TEST_ASSERT_EQUAL_UINT(sizeof(APP_RECORD), protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD,
-                                                       sizeof(APP_PAYLOAD), sizeof(APP_RECORD)));
+    TEST_ASSERT_EQUAL_UINT(0u, protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD),
+                                       EMBED_SIZEOF(APP_RECORD) - 1));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(APP_RECORD), protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD,
+                                                             EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(APP_RECORD)));
 }
 
 // An unkeyed direction protects and unprotects nothing. The record layer fails closed. It does not send a record in the
@@ -437,29 +440,29 @@ void test_unkeyed_direction_fails_closed(void)
 {
     embed_u8 pt[128];
     TlsCiphertext info;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_keys), .val = (embed_u8)(0), .bytes = (sizeof(g_keys)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_keys), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_keys)));
     TEST_ASSERT_FALSE(g_keys.ready);
 
-    TEST_ASSERT_EQUAL_UINT(0u,
-                           protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out)));
-    TEST_ASSERT_FALSE(unprotect(APP_RECORD, sizeof(APP_RECORD), pt, sizeof(pt), &info));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(g_out)));
+    TEST_ASSERT_FALSE(unprotect(APP_RECORD, EMBED_SIZEOF(APP_RECORD), pt, EMBED_SIZEOF(pt), &info));
 
     // A wipe of a keyed direction returns it to that state, and resets the counter (sec 5.3).
     derive(C_AP_SECRET);
     TEST_ASSERT_TRUE(g_keys.ready);
-    (void)protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
+    (void)protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_UINT64(1u, g_keys.seq);
 
     TlsRecordV.key.keys = &g_keys;
     TlsRecord.keys_wipe(EMBED_NULL);
     TEST_ASSERT_FALSE(g_keys.ready);
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
-    for (embed_word i = 0; i < sizeof(g_keys.iv); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(g_keys.iv); i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x00, g_keys.iv[i]);
     }
-    TEST_ASSERT_EQUAL_UINT(0u,
-                           protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(g_out)));
 }
 
 // Sec 5.3: each sequence number goes to zero at the start of a connection, and at each key change. Thus a rederive
@@ -467,17 +470,19 @@ void test_unkeyed_direction_fails_closed(void)
 void test_rederiving_restarts_the_sequence(void)
 {
     derive(C_AP_SECRET);
-    embed_word first = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
-    embed_u8 saved[sizeof(APP_RECORD)];
+    embed_word first =
+        protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(g_out));
+    embed_u8 saved[EMBED_SIZEOF(APP_RECORD)];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (saved), .src = (g_out), .bytes = (first));
 
-    (void)protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
+    (void)protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(g_out));
     TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (saved), .other = (g_out),
                                               .bytes = (first)))); // record 1 differs: the nonce moved
 
     derive(C_AP_SECRET);
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
-    embed_word again = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
+    embed_word again =
+        protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_UINT(first, again);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(saved, g_out, first);
 }
@@ -504,7 +509,7 @@ void test_sha384_suite_expands_the_published_iv(void)
 {
     derive384(AP_SECRET_384);
     TEST_ASSERT_TRUE(g_keys.ready);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(AP_IV_384, g_keys.iv, sizeof(AP_IV_384));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(AP_IV_384, g_keys.iv, EMBED_SIZEOF(AP_IV_384));
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
 }
 
@@ -512,8 +517,9 @@ void test_sha384_suite_expands_the_published_iv(void)
 void test_sha384_suite_round_trips_a_record(void)
 {
     derive384(AP_SECRET_384);
-    embed_word n = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
-    TEST_ASSERT_TRUE(n > sizeof(APP_PAYLOAD));
+    embed_word n =
+        protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(g_out));
+    TEST_ASSERT_TRUE(n > EMBED_SIZEOF(APP_PAYLOAD));
 
     embed_u8 sealed[512];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (sealed), .src = (g_out), .bytes = (n));
@@ -521,10 +527,10 @@ void test_sha384_suite_round_trips_a_record(void)
     embed_u8 opened[512];
     TlsCiphertext info;
     derive384(AP_SECRET_384); // a fresh generation: the reader's sequence starts at zero too
-    TEST_ASSERT_TRUE(unprotect(sealed, n, opened, sizeof(opened), &info));
+    TEST_ASSERT_TRUE(unprotect(sealed, n, opened, EMBED_SIZEOF(opened), &info));
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_APPLICATION_DATA, info.content_type);
-    TEST_ASSERT_EQUAL_UINT(sizeof(APP_PAYLOAD), info.pt_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(APP_PAYLOAD, opened, sizeof(APP_PAYLOAD));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(APP_PAYLOAD), info.pt_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(APP_PAYLOAD, opened, EMBED_SIZEOF(APP_PAYLOAD));
 }
 
 // The two suites are different keys over different AEADs. Thus a record sealed under one must not open
@@ -532,12 +538,14 @@ void test_sha384_suite_round_trips_a_record(void)
 void test_the_two_suites_do_not_open_each_other(void)
 {
     derive384(AP_SECRET_384);
-    embed_word n384 = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
+    embed_word n384 =
+        protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(g_out));
     embed_u8 sealed384[512];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (sealed384), .src = (g_out), .bytes = (n384));
 
     derive(C_AP_SECRET);
-    embed_word n256 = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
+    embed_word n256 =
+        protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(g_out));
     embed_u8 sealed256[512];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (sealed256), .src = (g_out), .bytes = (n256));
 
@@ -545,10 +553,10 @@ void test_the_two_suites_do_not_open_each_other(void)
     TlsCiphertext info;
 
     derive(C_AP_SECRET);
-    TEST_ASSERT_FALSE(unprotect(sealed384, n384, opened, sizeof(opened), &info));
+    TEST_ASSERT_FALSE(unprotect(sealed384, n384, opened, EMBED_SIZEOF(opened), &info));
 
     derive384(AP_SECRET_384);
-    TEST_ASSERT_FALSE(unprotect(sealed256, n256, opened, sizeof(opened), &info));
+    TEST_ASSERT_FALSE(unprotect(sealed256, n256, opened, EMBED_SIZEOF(opened), &info));
 
     // And the two seals of the same plaintext are not the same bytes.
     TEST_ASSERT_TRUE(n384 != n256 || ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sealed384), .other = (sealed256),
@@ -562,6 +570,6 @@ void test_sha384_suite_fails_closed_when_unkeyed(void)
     TlsRecordV.key.keys = &g_keys;
     TlsRecord.keys_wipe(EMBED_NULL);
     TEST_ASSERT_FALSE(g_keys.ready);
-    TEST_ASSERT_EQUAL_UINT(0u,
-                           protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out)));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, EMBED_SIZEOF(APP_PAYLOAD), EMBED_SIZEOF(g_out)));
 }

@@ -87,12 +87,12 @@ static void pin_of_the_host_key(void)
     static const embed_u8 KEY_LEN[4] = {0, 0, 0, 32};
     embed_u8 *const blob = s_host_blob;
     EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 work[IDEMIP_ED25519_WORK_BYTES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blob, .src = NAME, .bytes = sizeof(NAME));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blob + 15u, .src = KEY_LEN, .bytes = sizeof(KEY_LEN));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blob, .src = NAME, .bytes = EMBED_SIZEOF(NAME));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blob + 15u, .src = KEY_LEN, .bytes = EMBED_SIZEOF(KEY_LEN));
     ed25519.public_key(work, HOST_SEED, blob + 19u);
     ed25519.public_key(work, LOGIN_SEED, s_login_pub);
     sha256.begin(work);
-    sha256.take(work, blob, sizeof(s_host_blob));
+    sha256.take(work, blob, EMBED_SIZEOF(s_host_blob));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_pin, .src = sha256.finish(work), .bytes = IDEMIP_SHA256_LEN);
 }
 
@@ -292,9 +292,9 @@ static void test_the_tunnel_opens_with_group14(void)
 static void hide_curve25519(embed_u8 *text, embed_word len)
 {
     static const char NAME[] = "curve25519";
-    for (embed_word at = 0u; at + sizeof(NAME) - 1u <= len; at++)
+    for (embed_word at = 0u; at + EMBED_SIZEOF(NAME) - 1u <= len; at++)
     {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + at, .other = NAME, .bytes = sizeof(NAME) - 1u) == 0)
+        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + at, .other = NAME, .bytes = EMBED_SIZEOF(NAME) - 1u) == 0)
         {
             text[at] = (embed_u8)'x';
         }
@@ -306,7 +306,7 @@ static void forward_without_curve25519(int conn)
 {
     embed_word len = 0u;
     const embed_u8 *const sent = protocore_net_host_sent(&len);
-    TEST_ASSERT_LESS_OR_EQUAL_size_t(sizeof(s_copy), len);
+    TEST_ASSERT_LESS_OR_EQUAL_size_t(EMBED_SIZEOF(s_copy), len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_copy, .src = sent, .bytes = len);
     tcp_capture_reset();
     hide_curve25519(s_copy, len);
@@ -340,7 +340,7 @@ static void test_the_tunnel_opens_with_ecdh_nistp256(void)
 static void test_another_host_key_stops_the_client(void)
 {
     embed_u8 other[32];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = other, .src = s_pin, .bytes = sizeof(other));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = other, .src = s_pin, .bytes = EMBED_SIZEOF(other));
     other[31] ^= 1u;
     start(other);
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, relay_to_the_end());
@@ -370,7 +370,8 @@ static void test_a_message_behind_a_disconnect_is_not_handled(void)
         relay_pass();
     }
     TEST_ASSERT_EQUAL_INT(SSH_PHASE_DH_INIT, ssh_sess[CLIENT_SLOT].phase);
-    TEST_ASSERT_EQUAL_size_t(sizeof(PACKETS), host_peer_send(host_peer_conn_to(RELAY_PORT), PACKETS, sizeof(PACKETS)));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(PACKETS),
+                             host_peer_send(host_peer_conn_to(RELAY_PORT), PACKETS, EMBED_SIZEOF(PACKETS)));
     host_peer_pump();
     protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
     SshClient.poll(protocore_ssh_client_span());
@@ -460,15 +461,15 @@ static void send_logins(unsigned count)
                                     0,
                                     32};
     static embed_u8 s_burst[1024];
-    embed_u8 request[sizeof(HEAD) + 32u];
+    embed_u8 request[EMBED_SIZEOF(HEAD) + 32u];
     embed_word at = 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request, .src = HEAD, .bytes = sizeof(HEAD));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request + sizeof(HEAD), .src = s_login_pub, .bytes = 32u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request, .src = HEAD, .bytes = EMBED_SIZEOF(HEAD));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request + EMBED_SIZEOF(HEAD), .src = s_login_pub, .bytes = 32u);
     for (unsigned k = 0u; k < count; k++)
     {
         embed_word len = 0u;
-        TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(CLIENT_SLOT, request, sizeof(request), s_burst + at, &len,
-                                              sizeof(s_burst) - at, &ssh_sess[CLIENT_SLOT].out));
+        TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(CLIENT_SLOT, request, EMBED_SIZEOF(request), s_burst + at, &len,
+                                              EMBED_SIZEOF(s_burst) - at, &ssh_sess[CLIENT_SLOT].out));
         at += len;
     }
     TEST_ASSERT_EQUAL_size_t(at, host_peer_send(s_to_server, s_burst, at));
@@ -514,7 +515,7 @@ static void test_a_changed_encrypted_packet_closes_the_connection(void)
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, relay_to_the_end());
     static const embed_u8 IGNORE[5] = {SSH_MSG_IGNORE, 0, 0, 0, 0};
     SshClient.msg.payload = IGNORE;
-    SshClient.msg.len = sizeof(IGNORE);
+    SshClient.msg.len = EMBED_SIZEOF(IGNORE);
     SshClient.send(protocore_ssh_client_span());
     TEST_ASSERT_TRUE(SshClient.ok);
     host_peer_pump();
@@ -573,7 +574,7 @@ static void test_a_disconnect_message_ends_the_client(void)
 {
     static const embed_u8 BYE[13] = {SSH_MSG_DISCONNECT, 0, 0, 0, SSH_DISCONNECT_BY_APPLICATION};
     open_the_tunnel();
-    server_sends(BYE, sizeof(BYE));
+    server_sends(BYE, EMBED_SIZEOF(BYE));
     relay_pass();
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
 }
@@ -583,7 +584,7 @@ static void test_a_banner_changes_nothing(void)
 {
     static const embed_u8 BANNER[11] = {SSH_MSG_USERAUTH_BANNER, 0, 0, 0, 2, 'h', 'i', 0, 0, 0, 0};
     open_the_tunnel();
-    server_sends(BANNER, sizeof(BANNER));
+    server_sends(BANNER, EMBED_SIZEOF(BANNER));
     relay_pass();
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
 }
@@ -594,7 +595,7 @@ static void test_a_changed_packet_of_the_server_ends_the_client(void)
     static const embed_u8 IGNORE[5] = {SSH_MSG_IGNORE, 0, 0, 0, 0};
     open_the_tunnel();
     s_damage_server_at = s_server_octets + 8u;
-    server_sends(IGNORE, sizeof(IGNORE));
+    server_sends(IGNORE, EMBED_SIZEOF(IGNORE));
     relay_pass();
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
 }
@@ -604,7 +605,8 @@ static void test_an_old_protocol_version_ends_the_client(void)
 {
     static const char OLD[] = "SSH-1.5-old\r\n";
     start(s_pin);
-    TEST_ASSERT_EQUAL_size_t(sizeof(OLD) - 1u, host_peer_send(host_peer_conn_to(RELAY_PORT), OLD, sizeof(OLD) - 1u));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(OLD) - 1u,
+                             host_peer_send(host_peer_conn_to(RELAY_PORT), OLD, EMBED_SIZEOF(OLD) - 1u));
     SshClient.poll(protocore_ssh_client_span());
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
 }
@@ -646,7 +648,7 @@ static protocore_ssh_client_state run_with(const char *user, const char *bind_ad
 // A user name that does not fit the login request ends the client. The request does not go out with a part of the name.
 static void test_a_user_name_past_the_request_ends_the_client(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long_text, .val = 'd', .bytes = sizeof(s_long_text) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long_text, .val = 'd', .bytes = EMBED_SIZEOF(s_long_text) - 1u);
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, run_with(s_long_text, ""));
     TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].authed);
 }
@@ -654,7 +656,7 @@ static void test_a_user_name_past_the_request_ends_the_client(void)
 // A bind address that does not fit the forward request ends the client.
 static void test_a_bind_address_past_the_request_ends_the_client(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long_text, .val = 'd', .bytes = sizeof(s_long_text) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long_text, .val = 'd', .bytes = EMBED_SIZEOF(s_long_text) - 1u);
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, run_with("device", s_long_text));
 }
 
@@ -737,7 +739,7 @@ static void test_a_forwarded_open_with_no_local_service_is_refused(void)
     open_the_tunnel();
     const embed_u32 before = ssh_pkt[CLIENT_SLOT].seq_no_send;
     // Explicit cast reads the message as octets
-    server_sends((const embed_u8 *)OPEN, sizeof(OPEN) - 1u);
+    server_sends((const embed_u8 *)OPEN, EMBED_SIZEOF(OPEN) - 1u);
     relay_pass();
     relay_pass();
     TEST_ASSERT_EQUAL_UINT32(before + 1u, ssh_pkt[CLIENT_SLOT].seq_no_send);
@@ -804,7 +806,7 @@ static void test_a_message_in_a_key_exchange_waits_for_its_end(void)
     TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, forwarded_channels(), "the message of the key exchange is lost");
 
     ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_TRUE;
-    server_sends(SHORT_OPEN, sizeof(SHORT_OPEN));
+    server_sends(SHORT_OPEN, EMBED_SIZEOF(SHORT_OPEN));
     relay_pass();
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
     ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_FALSE;
@@ -871,7 +873,7 @@ static void test_an_old_protocol_version_of_the_client_ends_the_connection(void)
     TEST_ASSERT_NOT_EQUAL_INT(-1, s_to_server);
     server_pass();
     TEST_ASSERT_EQUAL_UINT8(1u, free_ssh_entry());
-    TEST_ASSERT_EQUAL_size_t(sizeof(OLD) - 1u, host_peer_send(s_to_server, OLD, sizeof(OLD) - 1u));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(OLD) - 1u, host_peer_send(s_to_server, OLD, EMBED_SIZEOF(OLD) - 1u));
     host_peer_pump();
     server_pass();
     TEST_ASSERT_TRUE(host_peer_fin_seen(s_to_server));
@@ -928,7 +930,7 @@ static void test_an_invalid_held_message_gives_the_ssh_entry_back(void)
     SshConnectionV.chan.slot = SERVER_SLOT;
     SshConnectionV.msg_type = SSH_MSG_CHANNEL_OPEN;
     SshConnectionV.chan.payload = SHORT_OPEN;
-    SshConnectionV.chan.len = sizeof(SHORT_OPEN);
+    SshConnectionV.chan.len = EMBED_SIZEOF(SHORT_OPEN);
     SshConnection.dispatch(protocore_ssh_connection_span());
     TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
     ssh_sess[SERVER_SLOT].kexinit_sent = EMBED_FALSE;
@@ -967,7 +969,9 @@ static void test_the_client_serves_no_request_of_a_server_role(void)
     {
         const char *message;
         embed_word len;
-    } REQUESTS[] = {{SESSION, sizeof(SESSION) - 1u}, {DIRECT, sizeof(DIRECT) - 1u}, {FORWARD, sizeof(FORWARD) - 1u}};
+    } REQUESTS[] = {{SESSION, EMBED_SIZEOF(SESSION) - 1u},
+                    {DIRECT, EMBED_SIZEOF(DIRECT) - 1u},
+                    {FORWARD, EMBED_SIZEOF(FORWARD) - 1u}};
     open_the_tunnel();
     const unsigned channels = client_channels();
     const embed_u32 sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
@@ -994,10 +998,10 @@ static void test_a_control_message_draws_no_answer(void)
     open_the_tunnel();
     const embed_u32 sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
     const embed_u32 taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
-    server_sends(IGNORE, sizeof(IGNORE));
-    server_sends(DEBUG, sizeof(DEBUG));
-    server_sends(UNIMPLEMENTED, sizeof(UNIMPLEMENTED));
-    server_sends(EXT_INFO, sizeof(EXT_INFO));
+    server_sends(IGNORE, EMBED_SIZEOF(IGNORE));
+    server_sends(DEBUG, EMBED_SIZEOF(DEBUG));
+    server_sends(UNIMPLEMENTED, EMBED_SIZEOF(UNIMPLEMENTED));
+    server_sends(EXT_INFO, EMBED_SIZEOF(EXT_INFO));
     relay_pass();
     TEST_ASSERT_EQUAL_UINT32(taken + 4u, ssh_pkt[CLIENT_SLOT].seq_no_recv);
     TEST_ASSERT_EQUAL_UINT32(sent, ssh_pkt[CLIENT_SLOT].seq_no_send);
@@ -1022,7 +1026,7 @@ static void an_unknown_message_after(embed_u8 after)
     static const embed_u8 UNKNOWN[1] = {192u};
     start(s_pin);
     relay_to_phase(after);
-    server_sends(UNKNOWN, sizeof(UNKNOWN));
+    server_sends(UNKNOWN, EMBED_SIZEOF(UNKNOWN));
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, relay_to_the_end());
 }
 
@@ -1038,7 +1042,7 @@ static void test_an_unknown_message_gets_one_answer_in_each_phase(void)
 #endif
     open_the_tunnel();
     const embed_u32 sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
-    for (embed_word k = 0u; k < sizeof(AFTER); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(AFTER); k++)
     {
         tearDown();
         setUp();
@@ -1056,7 +1060,7 @@ static const embed_u8 PLAIN_IGNORE[16] = {[3] = 12u, [4] = 10u, [5] = SSH_MSG_IG
 static void test_an_unknown_message_before_the_keys_gets_one_answer(void)
 {
     static const embed_u8 PHASES[2] = {SSH_PHASE_KEXINIT, SSH_PHASE_DH_INIT};
-    for (embed_word k = 0u; k < sizeof(PHASES); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(PHASES); k++)
     {
         tearDown();
         setUp();
@@ -1064,8 +1068,9 @@ static void test_an_unknown_message_before_the_keys_gets_one_answer(void)
         relay_to_phase(PHASES[k]);
         ssh_sess[CLIENT_SLOT].strict_kex = EMBED_FALSE;
         const embed_u32 sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
-        TEST_ASSERT_EQUAL_size_t(sizeof(PLAIN_UNKNOWN),
-                                 host_peer_send(host_peer_conn_to(RELAY_PORT), PLAIN_UNKNOWN, sizeof(PLAIN_UNKNOWN)));
+        TEST_ASSERT_EQUAL_size_t(
+            EMBED_SIZEOF(PLAIN_UNKNOWN),
+            host_peer_send(host_peer_conn_to(RELAY_PORT), PLAIN_UNKNOWN, EMBED_SIZEOF(PLAIN_UNKNOWN)));
         host_peer_pump();
         protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
         SshClient.poll(protocore_ssh_client_span());
@@ -1096,7 +1101,8 @@ static void test_a_packet_in_the_first_exchange_ends_the_connection(void)
             to = host_peer_conn_to(RELAY_PORT);
             slot = CLIENT_SLOT;
         }
-        TEST_ASSERT_EQUAL_size_t(sizeof(PLAIN_IGNORE), host_peer_send(to, PACKETS[k % 2u], sizeof(PLAIN_IGNORE)));
+        TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(PLAIN_IGNORE),
+                                 host_peer_send(to, PACKETS[k % 2u], EMBED_SIZEOF(PLAIN_IGNORE)));
         host_peer_pump();
         for (unsigned pass = 0u; pass < 8u; pass++)
         {
@@ -1115,7 +1121,7 @@ static void test_a_global_request_before_the_forward_answer(void)
     static const embed_u8 REQUEST[7] = {SSH_MSG_GLOBAL_REQUEST, 0, 0, 0, 1, 'x', 0};
     start(s_pin);
     relay_to_phase(SSH_PHASE_AUTH);
-    server_sends(REQUEST, sizeof(REQUEST));
+    server_sends(REQUEST, EMBED_SIZEOF(REQUEST));
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, relay_to_the_end());
 }
 
@@ -1125,7 +1131,7 @@ static void test_a_refused_forward_ends_the_client(void)
     static const embed_u8 REFUSED[1] = {SSH_MSG_REQUEST_FAILURE};
     start(s_pin);
     relay_to_phase(SSH_PHASE_AUTH);
-    server_sends(REFUSED, sizeof(REFUSED));
+    server_sends(REFUSED, EMBED_SIZEOF(REFUSED));
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, relay_to_the_end());
 }
 
@@ -1134,7 +1140,7 @@ static void test_an_answer_with_no_request_changes_nothing(void)
 {
     static const embed_u8 ANSWERS[2] = {SSH_MSG_REQUEST_SUCCESS, SSH_MSG_REQUEST_FAILURE};
     open_the_tunnel();
-    for (embed_word k = 0u; k < sizeof(ANSWERS); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(ANSWERS); k++)
     {
         server_sends(&ANSWERS[k], 1u);
         relay_pass();
@@ -1154,7 +1160,7 @@ static void test_a_message_that_does_not_go_ends_the_client(void)
     } STEPS[] = {{SSH_PHASE_IDENT, SSH_SEQ_CLOSE_THRESHOLD},   {SSH_PHASE_KEXINIT, SSH_SEQ_CLOSE_THRESHOLD},
                  {SSH_PHASE_DH_INIT, SSH_SEQ_CLOSE_THRESHOLD}, {SSH_PHASE_DH_INIT, SSH_SEQ_CLOSE_THRESHOLD - 1u},
                  {SSH_PHASE_SERVICE, SSH_SEQ_CLOSE_THRESHOLD}, {SSH_PHASE_AUTH, SSH_SEQ_CLOSE_THRESHOLD}};
-    for (embed_word k = 0u; k < sizeof(STEPS) / sizeof(STEPS[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(STEPS) / EMBED_SIZEOF(STEPS[0]); k++)
     {
         tearDown();
         setUp();
@@ -1172,7 +1178,7 @@ static void test_a_failed_re_exchange_ends_the_client(void)
 {
     static const embed_u8 SHORT[1] = {SSH_MSG_KEXINIT};
     open_the_tunnel();
-    server_sends(SHORT, sizeof(SHORT));
+    server_sends(SHORT, EMBED_SIZEOF(SHORT));
     relay_pass();
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
 
@@ -1180,7 +1186,7 @@ static void test_a_failed_re_exchange_ends_the_client(void)
     setUp();
     open_the_tunnel();
     ssh_pkt[CLIENT_SLOT].seq_no_send = SSH_SEQ_CLOSE_THRESHOLD;
-    server_sends(SHORT, sizeof(SHORT));
+    server_sends(SHORT, EMBED_SIZEOF(SHORT));
     relay_pass();
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
 }
@@ -1192,7 +1198,7 @@ static void test_the_last_octets_go_before_the_end(void)
     open_the_tunnel();
     const embed_u32 taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
     const int conn = host_peer_conn_to(RELAY_PORT);
-    server_sends(IGNORE, sizeof(IGNORE));
+    server_sends(IGNORE, EMBED_SIZEOF(IGNORE));
     server_pass();
     forward_capture(conn, &s_server_octets, 0u);
     host_peer_close(conn);
@@ -1209,7 +1215,7 @@ static void test_the_last_octets_go_before_the_end(void)
 static void nothing_stays_in(embed_u8 slot)
 {
     TEST_ASSERT_EACH_EQUAL_HEX8(0, Ssh.conn_slot(protocore_ssh_span(), slot), SSH_SLOT_BORROW);
-    TEST_ASSERT_EACH_EQUAL_HEX8(0, &ssh_sess[slot], sizeof(SshSession));
+    TEST_ASSERT_EACH_EQUAL_HEX8(0, &ssh_sess[slot], EMBED_SIZEOF(SshSession));
     TEST_ASSERT_EQUAL_size_t(0, ssh_pkt[slot].rx_len);
 }
 
@@ -1230,7 +1236,7 @@ static void test_the_end_of_a_connection_leaves_no_octet_of_it(void)
     setUp();
     static const embed_u8 GOODBYE[13] = {SSH_MSG_DISCONNECT, 0, 0, 0, 11};
     open_the_tunnel();
-    server_sends(GOODBYE, sizeof(GOODBYE));
+    server_sends(GOODBYE, EMBED_SIZEOF(GOODBYE));
     relay_pass();
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
     nothing_stays_in(CLIENT_SLOT);
@@ -1333,7 +1339,7 @@ static void test_a_forwarded_open_with_no_free_connection_is_refused(void)
     tcp_capture_reset();
     const embed_u32 sent = ssh_pkt[CLIENT_SLOT].seq_no_send;
     // Explicit cast reads the message as octets
-    server_sends((const embed_u8 *)OPEN, sizeof(OPEN) - 1u);
+    server_sends((const embed_u8 *)OPEN, EMBED_SIZEOF(OPEN) - 1u);
     relay_pass();
     const unsigned channels = forwarded_channels();
     for (embed_word k = 0u; k < count; k++)
@@ -1353,11 +1359,12 @@ static void test_an_empty_exchange_value_ends_the_client(void)
 {
     // packet_length 76, padding_length 11, the message number and the length of the host key. After the key, the
     // lengths of the exchange value and of the signature are zero (RFC 4253 sec 6).
-    embed_u8 packet[80] = {[3] = 76u, [4] = 11u, [5] = SSH_MSG_KEXDH_REPLY, [9] = sizeof(s_host_blob)};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = packet + 10u, .src = s_host_blob, .bytes = sizeof(s_host_blob));
+    embed_u8 packet[80] = {[3] = 76u, [4] = 11u, [5] = SSH_MSG_KEXDH_REPLY, [9] = EMBED_SIZEOF(s_host_blob)};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = packet + 10u, .src = s_host_blob, .bytes = EMBED_SIZEOF(s_host_blob));
     start(s_pin);
     relay_to_phase(SSH_PHASE_DH_INIT);
-    TEST_ASSERT_EQUAL_size_t(sizeof(packet), host_peer_send(host_peer_conn_to(RELAY_PORT), packet, sizeof(packet)));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(packet),
+                             host_peer_send(host_peer_conn_to(RELAY_PORT), packet, EMBED_SIZEOF(packet)));
     host_peer_pump();
     protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
     SshClient.poll(protocore_ssh_client_span());
@@ -1382,7 +1389,7 @@ static void test_a_full_pool_ends_the_key_exchange(void)
     for (embed_word size = SSH_PKT_BUF_SIZE; size >= 16u; size /= 2u)
     {
         void *cell = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
-        while (cell != EMBED_NULL && held < sizeof(s_hog) / sizeof(s_hog[0]) - 1u)
+        while (cell != EMBED_NULL && held < EMBED_SIZEOF(s_hog) / EMBED_SIZEOF(s_hog[0]) - 1u)
         {
             s_hog[held] = cell;
             held++;
@@ -1448,7 +1455,7 @@ static void keys_change_from(embed_u8 starter)
     TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[SERVER_SLOT].seq_no_recv);
 
     const embed_u32 taken = ssh_pkt[CLIENT_SLOT].seq_no_recv;
-    server_sends(IGNORE, sizeof(IGNORE));
+    server_sends(IGNORE, EMBED_SIZEOF(IGNORE));
     relay_pass();
     TEST_ASSERT_EQUAL_UINT32(taken + 1u, ssh_pkt[CLIENT_SLOT].seq_no_recv);
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
@@ -1498,7 +1505,7 @@ static void test_the_server_answers_a_request_in_flight_after_the_exchange(void)
     for (unsigned k = 0u; k < ASKED; k++)
     {
         // Explicit cast reads the message as octets
-        client_sends((const embed_u8 *)ASK, sizeof(ASK) - 1u);
+        client_sends((const embed_u8 *)ASK, EMBED_SIZEOF(ASK) - 1u);
     }
     host_peer_pump();
     forward_capture(s_to_server, &s_client_octets, 0u);
@@ -1521,7 +1528,7 @@ static void test_a_request_past_the_room_of_an_exchange_gets_a_failure(void)
     open_the_tunnel();
     server_starts_an_exchange();
     tcp_capture_reset();
-    client_sends(s_ask, sizeof(s_ask));
+    client_sends(s_ask, EMBED_SIZEOF(s_ask));
     client_sends(s_ask, 7u);
     host_peer_pump();
     forward_capture(s_to_server, &s_client_octets, 0u);

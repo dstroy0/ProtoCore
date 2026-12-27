@@ -154,7 +154,7 @@ void loop()
 
     char line[100];
     static embed_word len = 0;
-    if (read_nmea_line(line, sizeof(line), &len))
+    if (read_nmea_line(line, EMBED_SIZEOF(line), &len))
     {
         Nmea0183 m;
         if (protocore_nmea0183_parse(line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX), &m) && m.type[0] == 'G' && m.type[1] == 'G' && m.type[2] == 'A')
@@ -184,7 +184,7 @@ void loop()
     {
         s_last_bcast_ms = millis();
         embed_u8 frame[32];
-        embed_word n = protocore_rtcm3_build_1005(frame, sizeof(frame), STATION_ID, protocore_gnss_ecef_m_to_01mm(s_base_ecef.x),
+        embed_word n = protocore_rtcm3_build_1005(frame, EMBED_SIZEOF(frame), STATION_ID, protocore_gnss_ecef_m_to_01mm(s_base_ecef.x),
                                        protocore_gnss_ecef_m_to_01mm(s_base_ecef.y), protocore_gnss_ecef_m_to_01mm(s_base_ecef.z));
         int sent = protocore_ntrip_caster_broadcast(MOUNTPOINT, frame, n);
         if (sent > 0)
@@ -229,7 +229,7 @@ static void connect_ntrip()
     // NTRIP 1.0 request. (A caster that speaks 2.0 answers HTTP/1.1 200; we accept either.)
     char req[96];
     int rn =
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET /") - 1u), "GET /"}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n") - 1u), " HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MOUNTPOINT))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("GET /") - 1u), "GET /"}, MMGR_STR, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n") - 1u), " HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MOUNTPOINT))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)), .spec = spec, .vals = values, .nvals = 1u); }());
     if (rn > 0)
     {
         TcpClientV.cid = s_client;
@@ -265,7 +265,7 @@ void setup()
 // Feed one RTCM byte into the sync/parse buffer; decode any complete 1005 frames.
 static void protocore_rtcm_push(embed_u8 b)
 {
-    if (s_rtcm_len < sizeof(s_rtcm))
+    if (s_rtcm_len < EMBED_SIZEOF(s_rtcm))
     {
         s_rtcm[s_rtcm_len++] = b;
     }

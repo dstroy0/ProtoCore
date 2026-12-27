@@ -34,7 +34,7 @@ void dbench_run(void)
         DBENCH_BANNER("statsd");
         volatile embed_word sink = 0;
         static char out[256];
-        DBENCH_OP("Statsd.format (counter+tags)", 200000, sink += statsd_counter_line(out, sizeof(out)));
+        DBENCH_OP("Statsd.format (counter+tags)", 200000, sink += statsd_counter_line(out, EMBED_SIZEOF(out)));
         (void)sink;
         DBENCH_DONE();
     }

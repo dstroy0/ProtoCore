@@ -114,7 +114,7 @@ static embed_bool parse_hextet(const char *s, embed_word len, embed_u16 *out)
 static void assemble_v6(const embed_u16 *head, int nhead, const embed_u16 *tail, int ntail, embed_u8 out[16])
 {
     embed_u16 g[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g, .val = 0, .bytes = sizeof(g));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g, .val = 0, .bytes = EMBED_SIZEOF(g));
     for (int k = 0; k < nhead; k++)
     {
         g[k] = head[k];
@@ -483,7 +483,7 @@ void protocore_ip_format(const embed_u8 *work)
     if (protocore_ip_is_v4_mapped(ip))
     {
         char tail[16];
-        embed_word tn = format_v4(ip->bytes + 12, tail, sizeof(tail));
+        embed_word tn = format_v4(ip->bytes + 12, tail, EMBED_SIZEOF(tail));
         if (7 + tn + 1 > cap)
         {
             IpV.n = 0;
@@ -601,7 +601,7 @@ void protocore_ip_equal(const embed_u8 *work)
 protocore_ip protocore_ip_from_v4_octets(embed_u8 a, embed_u8 b, embed_u8 c, embed_u8 d)
 {
     protocore_ip ip;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ip, .val = 0, .bytes = sizeof(ip));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &ip, .val = 0, .bytes = EMBED_SIZEOF(ip));
     ip.family = PROTOCORE_IP_V4;
     ip.bytes[0] = a;
     ip.bytes[1] = b;

@@ -23,7 +23,7 @@ typedef struct
 // covers them before anything runs.
 #define IFACE_BRIDGE_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    IFACE_BRIDGE_OFF_CTX + sizeof(BridgeCtx) <= PROTOCORE_IFACE_BRIDGE_BORROW,
+    IFACE_BRIDGE_OFF_CTX + EMBED_SIZEOF(BridgeCtx) <= PROTOCORE_IFACE_BRIDGE_BORROW,
     "PROTOCORE_IFACE_BRIDGE_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -32,7 +32,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    IFACE_BRIDGE_OFF_CTX % _Alignof(BridgeCtx) == 0,
+    IFACE_BRIDGE_OFF_CTX % EMBED_ALIGNOF(BridgeCtx) == 0,
     "IFACE_BRIDGE_OFF_CTX is not a multiple of alignof(BridgeCtx) - IFACE_BRIDGE_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -126,7 +126,7 @@ void protocore_iface_bridge_map(embed_u8 *work)
         return;
     }
     BridgeRule r;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &r, .val = 0, .bytes = sizeof(r));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &r, .val = 0, .bytes = EMBED_SIZEOF(r));
     r.listen_ip.family = PROTOCORE_IP_NONE; // "any interface" unless a valid address is given
     if (ip && ip[0])
     {

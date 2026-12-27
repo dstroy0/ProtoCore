@@ -41,7 +41,7 @@ void partition_route_handler(embed_u8 slot_id, HttpReq *req)
     PartitionMonitorV.json_args.parts = parts;
     PartitionMonitorV.json_args.count = n;
     PartitionMonitorV.json_args.out = buf;
-    PartitionMonitorV.json_args.cap = sizeof(buf);
+    PartitionMonitorV.json_args.cap = EMBED_SIZEOF(buf);
     PartitionMonitor.json(partition_monitor_work);
     // No instance test: a handler only runs because begin() registered its route.
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, buf);

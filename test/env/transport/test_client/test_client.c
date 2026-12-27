@@ -215,18 +215,18 @@ void test_received_bytes_buffer_and_drain()
     protocore_pcb *p = dialed(80);
     TEST_ASSERT_NOT_NULL(p);
     char body[] = "HTTP/1.1 200 OK";
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_host_deliver(p, body, (embed_u16)(sizeof(body) - 1)));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_host_deliver(p, body, (embed_u16)(EMBED_SIZEOF(body) - 1)));
     TcpClientV.cid = cid;
     TcpClient.available(protocore_tcp_client_span());
-    TEST_ASSERT_EQUAL_size_t(sizeof(body) - 1, TcpClientV.n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(body) - 1, TcpClientV.n);
 
     embed_u8 buf[32];
     TcpClientV.cid = cid;
     TcpClientV.io.buf = buf;
-    TcpClientV.io.cap = sizeof(buf);
+    TcpClientV.io.cap = EMBED_SIZEOF(buf);
     TcpClient.read(protocore_tcp_client_span());
     embed_word got = TcpClientV.n;
-    TEST_ASSERT_EQUAL_size_t(sizeof(body) - 1, got);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(body) - 1, got);
     TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (body), .other = (buf), .bytes = (got))));
     TcpClientV.cid = cid;
     TcpClient.available(protocore_tcp_client_span());
@@ -279,7 +279,7 @@ void test_guards_reject_ids_outside_the_pool()
     embed_u8 buf[8];
     TcpClientV.cid = -1;
     TcpClientV.io.buf = buf;
-    TcpClientV.io.cap = sizeof(buf);
+    TcpClientV.io.cap = EMBED_SIZEOF(buf);
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_size_t(0, TcpClientV.n);
     TcpClientV.cid = 0;

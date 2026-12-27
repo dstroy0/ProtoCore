@@ -33,11 +33,11 @@ void dbench_run(void)
         {"phase.2.green", EMBED_TRUE, 0},  // output
         {"phase.2.red", EMBED_TRUE, 1},    // output
     };
-    AtcFieldIo io = {pts, sizeof(pts) / sizeof(pts[0])};
+    AtcFieldIo io = {pts, EMBED_SIZEOF(pts) / EMBED_SIZEOF(pts[0])};
 
     static char buf[256];
     // Prime once so we know the serialized length to report bulk throughput against.
-    embed_word snap_len = protocore_atc_snapshot_json(&io, buf, sizeof(buf));
+    embed_word snap_len = protocore_atc_snapshot_json(&io, buf, EMBED_SIZEOF(buf));
     if (snap_len == 0)
     {
         snap_len = 1; // guard against div-by-zero in DBENCH_BULK if the table/buffer ever mismatch
@@ -51,7 +51,7 @@ void dbench_run(void)
         volatile embed_u8 sink8 = 0;
 
         DBENCH_BULK("protocore_atc_snapshot_json", 20000, snap_len,
-                    sinkz += protocore_atc_snapshot_json(&io, buf, sizeof(buf)));
+                    sinkz += protocore_atc_snapshot_json(&io, buf, EMBED_SIZEOF(buf)));
         DBENCH_OP("protocore_atc_set_output", 100000, sinkb |= protocore_atc_set_output(&io, "phase.1.green", 1));
         DBENCH_OP("protocore_atc_get", 100000, sink8 += protocore_atc_get(&io, "det.1", EMBED_NULL));
 

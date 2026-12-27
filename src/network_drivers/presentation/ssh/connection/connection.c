@@ -111,7 +111,7 @@ struct SshConnectionStorage
 // covers them before anything runs.
 #define SSH_CONNECTION_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    SSH_CONNECTION_OFF_CTX + sizeof(struct SshConnectionStorage) <= PROTOCORE_SSH_CONNECTION_BORROW,
+    SSH_CONNECTION_OFF_CTX + EMBED_SIZEOF(struct SshConnectionStorage) <= PROTOCORE_SSH_CONNECTION_BORROW,
     "PROTOCORE_SSH_CONNECTION_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -605,7 +605,7 @@ void protocore_ssh_connection_channel_init(const embed_u8 *work)
         return;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ssh_chan[i], .val = 0,
-               .bytes = sizeof(ssh_chan[i])); // reset every channel for this connection
+               .bytes = EMBED_SIZEOF(ssh_chan[i])); // reset every channel for this connection
 }
 
 // ---------------------------------------------------------------------------
@@ -692,7 +692,7 @@ static SshChannel *chan_take(embed_u8 i, int slot)
     tunnel_drop(i, (embed_u32)slot); // Explicit cast widens a channel index, which is at or above 0
 #endif
     SshChannel *c = &ssh_chan[i][slot];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = c, .val = 0, .bytes = sizeof(*c));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = c, .val = 0, .bytes = EMBED_SIZEOF(*c));
     c->local_id = (embed_u32)slot;
     return c;
 }
@@ -1285,7 +1285,7 @@ void protocore_ssh_connection_pty_req_parse(const embed_u8 *work)
         SshConnectionV.ok = EMBED_FALSE;
         return;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
 
     const embed_u8 *term = EMBED_NULL;
     embed_u32 term_len = 0;
@@ -1297,9 +1297,9 @@ void protocore_ssh_connection_pty_req_parse(const embed_u8 *work)
     // TERM is an environment variable value. The codec drops the part past what this build carries, and does not refuse
     // it, because the value is only for information.
     embed_u32 n = term_len;
-    if (n > sizeof(out->term) - 1u)
+    if (n > EMBED_SIZEOF(out->term) - 1u)
     {
-        n = (embed_u32)(sizeof(out->term) - 1u);
+        n = (embed_u32)(EMBED_SIZEOF(out->term) - 1u);
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->term, .src = term, .bytes = n);
     out->term[n] = '\0';
@@ -1333,7 +1333,7 @@ void protocore_ssh_connection_window_change_parse(const embed_u8 *work)
         SshConnectionV.ok = EMBED_FALSE;
         return;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     SshConnectionV.ok = read_dimensions(p, len, &off, out);
     return;
 }
@@ -1907,7 +1907,7 @@ void protocore_ssh_connection_channel_send_eof(const embed_u8 *work)
     SshConnectionV.chan.slot = i;
     SshConnectionV.chan.channel = channel;
     SshConnectionV.chan.out = msg;
-    SshConnectionV.chan.cap = sizeof(msg);
+    SshConnectionV.chan.cap = EMBED_SIZEOF(msg);
     protocore_ssh_connection_channel_build_eof(work);
     SshConnectionV.chan.out = EMBED_NULL;
     n = SshConnectionV.chan.out_len;
@@ -1939,7 +1939,7 @@ void protocore_ssh_connection_channel_send_close(const embed_u8 *work)
     SshConnectionV.chan.slot = i;
     SshConnectionV.chan.channel = channel;
     SshConnectionV.chan.out = msg;
-    SshConnectionV.chan.cap = sizeof(msg);
+    SshConnectionV.chan.cap = EMBED_SIZEOF(msg);
     protocore_ssh_connection_channel_build_close(work);
     SshConnectionV.chan.out = EMBED_NULL;
     n = SshConnectionV.chan.out_len;
@@ -2272,9 +2272,9 @@ static void rbridge_pump_to_client(const SshRFwdBridge *br)
         ConnPoolV.slot = br->conn_slot;
         ConnPool.available(protocore_conn_pool_span());
         embed_word avail = ConnPoolV.n;
-        if (avail > sizeof(buf))
+        if (avail > EMBED_SIZEOF(buf))
         {
-            avail = sizeof(buf);
+            avail = EMBED_SIZEOF(buf);
         }
         SshConnectionV.flow.f = &c->flow;
         // Explicit cast narrows the count, which the bound of buf holds within 32 bits
@@ -2393,7 +2393,7 @@ static embed_bool rbind_listen(SshRFwdBind *bind, embed_u16 port)
     const protocore_ip *addr = EMBED_NULL;
     embed_u8 count = 1u;
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bind->bind_addr, .other = "localhost",
-                   .cap = sizeof(bind->bind_addr), .ci = EMBED_FALSE))
+                   .cap = EMBED_SIZEOF(bind->bind_addr), .ci = EMBED_FALSE))
     {
         addr = loopback;
         count = 2u;
@@ -2487,7 +2487,7 @@ static int on_rforward_open(embed_u8 ssh_slot, const char *addr, embed_word addr
 static int on_rforward_cancel(embed_u8 ssh_slot, const char *addr, embed_word addr_len, embed_u16 bind_port)
 {
     SshRFwdBind *const bind = rbind_find(ssh_slot, bind_port);
-    if (bind == EMBED_NULL || addr_len >= sizeof(bind->bind_addr) || bind->bind_addr[addr_len] != '\0' ||
+    if (bind == EMBED_NULL || addr_len >= EMBED_SIZEOF(bind->bind_addr) || bind->bind_addr[addr_len] != '\0' ||
         EMBED_CALL(memor.cmp, MemoriaCfg, .src = addr, .other = bind->bind_addr, .bytes = addr_len) != 0)
     {
         return -1;

@@ -33,12 +33,12 @@ void dbench_run(void)
 
     // Pre-build a method frame once so the parsers have a real, known-good frame to chew on.
     AmqpV.out.buf = method_buf;
-    AmqpV.out.cap = sizeof(method_buf);
+    AmqpV.out.cap = EMBED_SIZEOF(method_buf);
     AmqpV.frame.channel = 1;
     AmqpV.method.class_id = 10;
     AmqpV.method.method_id = 10;
     AmqpV.method.args = method_args;
-    AmqpV.method.args_len = sizeof(method_args);
+    AmqpV.method.args_len = EMBED_SIZEOF(method_args);
     Amqp.build_method(amqp_work);
     embed_word method_len = AmqpV.n;
 
@@ -48,20 +48,20 @@ void dbench_run(void)
         volatile embed_word sink = 0;
 
         AmqpV.out.buf = hdr_buf;
-        AmqpV.out.cap = sizeof(hdr_buf);
+        AmqpV.out.cap = EMBED_SIZEOF(hdr_buf);
         DBENCH_OP("Amqp.protocol_header", 200000, Amqp.protocol_header(amqp_work); sink += AmqpV.n);
 
         AmqpV.out.buf = method_buf;
-        AmqpV.out.cap = sizeof(method_buf);
+        AmqpV.out.cap = EMBED_SIZEOF(method_buf);
         AmqpV.frame.channel = 1;
         AmqpV.method.class_id = 10;
         AmqpV.method.method_id = 10;
         AmqpV.method.args = method_args;
-        AmqpV.method.args_len = sizeof(method_args);
+        AmqpV.method.args_len = EMBED_SIZEOF(method_args);
         DBENCH_OP("Amqp.build_method", 100000, Amqp.build_method(amqp_work); sink += AmqpV.n);
 
         AmqpV.out.buf = heartbeat_buf;
-        AmqpV.out.cap = sizeof(heartbeat_buf);
+        AmqpV.out.cap = EMBED_SIZEOF(heartbeat_buf);
         DBENCH_OP("Amqp.build_heartbeat", 200000, Amqp.build_heartbeat(amqp_work); sink += AmqpV.n);
 
         AmqpV.in.buf = method_buf;

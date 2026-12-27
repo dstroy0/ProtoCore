@@ -52,7 +52,7 @@ struct ConnPoolStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define CONN_POOL_OFF_CTX 0u
-EMBED_STATIC_ASSERT(CONN_POOL_OFF_CTX + sizeof(struct ConnPoolStorage) <= PROTOCORE_CONN_POOL_BORROW,
+EMBED_STATIC_ASSERT(CONN_POOL_OFF_CTX + EMBED_SIZEOF(struct ConnPoolStorage) <= PROTOCORE_CONN_POOL_BORROW,
                     "PROTOCORE_CONN_POOL_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -691,14 +691,14 @@ void protocore_conn_pool_init(embed_u8 *work)
 {
     CONN_POOL_CTX(work)->conn_timeout_ms = ConnPoolV.life.conn_timeout_ms;
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &protocore_conn_slots, .buf = s_conn_slots_bytes,
-                     .capacity = sizeof(s_conn_slots_bytes), .segment_count = 1u);
+                     .capacity = EMBED_SIZEOF(s_conn_slots_bytes), .segment_count = 1u);
     // This runs before a listener accepts. Thus the non-atomic write over the atomic members races nothing. It zeroes
     // each entry in place, because a compound literal puts a whole connection, with its ring, on the stack.
     for (int i = 0; i < MAX_CONNS; i++)
     {
         // The serial goes on. A body or a fetch of a connection before the stop can still hold the last one.
         const embed_u32 serial = conn_pool[i].serial;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &conn_pool[i], .val = 0, .bytes = sizeof(conn_pool[i]));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &conn_pool[i], .val = 0, .bytes = EMBED_SIZEOF(conn_pool[i]));
         conn_pool[i].serial = serial;
         conn_pool[i].id = (embed_u8)i;
         protocore_conn_set_state((embed_u8)i, CONN_FREE);

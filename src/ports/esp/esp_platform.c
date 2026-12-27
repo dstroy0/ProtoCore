@@ -31,11 +31,11 @@
 extern embed_u8 protocore_dram2_first[];
 extern embed_u8 protocore_dram2_last[];
 // Explicit casts carry each bound as the signed word of the vendor table. Each address is below 0x40000000
-SOC_RESERVE_MEMORY_REGION((intptr_t)protocore_dram2_first, (intptr_t)protocore_dram2_last, protocore_dram2)
+SOC_RESERVE_MEMORY_REGION((embed_address)protocore_dram2_first, (embed_address)protocore_dram2_last, protocore_dram2)
 #if PROTOCORE_HAS_DRAM3
 extern embed_u8 protocore_dram3_first[];
 extern embed_u8 protocore_dram3_last[];
-SOC_RESERVE_MEMORY_REGION((intptr_t)protocore_dram3_first, (intptr_t)protocore_dram3_last, protocore_dram3)
+SOC_RESERVE_MEMORY_REGION((embed_address)protocore_dram3_first, (embed_address)protocore_dram3_last, protocore_dram3)
 #endif
 
 static embed_bool s_dram2_started;
@@ -158,7 +158,7 @@ embed_word protocore_platform_heap_max_alloc(void)
 embed_word protocore_platform_stack_free(void)
 {
     // Explicit casts take the count of words and the size of one word into the word, which holds each whole
-    return (embed_word)uxTaskGetStackHighWaterMark(EMBED_NULL) * (embed_word)sizeof(StackType_t);
+    return (embed_word)uxTaskGetStackHighWaterMark(EMBED_NULL) * (embed_word)EMBED_SIZEOF(StackType_t);
 }
 #endif // PROTOCORE_HAS_VENDOR_HEAP_INFO
 
@@ -320,7 +320,7 @@ embed_u8 protocore_platform_partition_walk(protocore_platform_partition *out, em
         const esp_partition_t *p = esp_partition_get(it);
         protocore_platform_partition *d = &out[n++];
         embed_word i = 0;
-        while (i + 1 < sizeof(d->label) && p->label[i])
+        while (i + 1 < EMBED_SIZEOF(d->label) && p->label[i])
         {
             d->label[i] = p->label[i];
             i++;
@@ -345,8 +345,8 @@ embed_u8 protocore_platform_partition_walk(protocore_platform_partition *out, em
 // Thus every reader converts here once.
 static int crashdump_locate(const esp_partition_t **part_out, embed_u32 *base_out, embed_u32 *size_out)
 {
-    size_t addr = 0;
-    size_t size = 0;
+    embed_size addr = 0;
+    embed_size size = 0;
     if (esp_core_dump_image_get(&addr, &size) != ESP_OK || size == 0)
     {
         return 0;
@@ -396,7 +396,7 @@ int protocore_platform_crashdump_summary(protocore_crash_summary *out)
 {
 #if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH && CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF
     esp_core_dump_summary_t s;
-    for (embed_u32 z = 0; z < sizeof(s); z++)
+    for (embed_u32 z = 0; z < EMBED_SIZEOF(s); z++)
     {
         ((embed_u8 *)&s)[z] = 0;
     }

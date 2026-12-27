@@ -85,7 +85,7 @@ void test_idn_symbolic_names(void)
         {EMBED_TRUE, 0, 100, 0x8064},  {EMBED_FALSE, 1, 100, 0x1064}, {EMBED_FALSE, 7, 4095, 0x7FFF},
         {EMBED_TRUE, 7, 4095, 0xFFFF}, {EMBED_TRUE, 0, 0, 0x8000},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         SercosV.idn_args.is_product = CASES[i].product;
         SercosV.idn_args.param_set = CASES[i].set;
@@ -246,7 +246,7 @@ static embed_word header_length(void)
     SercosV.build_args.data = EMBED_NULL;
     SercosV.build_args.data_len = 0;
     SercosV.build_args.out = out;
-    SercosV.build_args.cap = sizeof(out);
+    SercosV.build_args.cap = EMBED_SIZEOF(out);
     Sercos.build(sercos_work);
     return SercosV.n;
 }
@@ -258,14 +258,14 @@ void test_a_telegram_is_a_fixed_header_plus_its_payload(void)
 
     static const embed_u8 TYPES[2] = {SERCOS_TEL_MDT, SERCOS_TEL_AT};
     embed_u8 pdo[32];
-    for (embed_word i = 0; i < sizeof(pdo); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(pdo); i++)
     {
         pdo[i] = (embed_u8)(i * 11 + 5);
     }
 
     for (embed_word t = 0; t < 2; t++)
     {
-        for (embed_word len = 0; len <= sizeof(pdo); len++)
+        for (embed_word len = 0; len <= EMBED_SIZEOF(pdo); len++)
         {
             embed_u8 out[64];
             SercosV.build_args.type = TYPES[t];
@@ -274,7 +274,7 @@ void test_a_telegram_is_a_fixed_header_plus_its_payload(void)
             SercosV.build_args.data = len ? pdo : EMBED_NULL;
             SercosV.build_args.data_len = len;
             SercosV.build_args.out = out;
-            SercosV.build_args.cap = sizeof(out);
+            SercosV.build_args.cap = EMBED_SIZEOF(out);
             Sercos.build(sercos_work);
             const embed_word n = SercosV.n;
             TEST_ASSERT_EQUAL_UINT(hdr + len, n);
@@ -298,14 +298,14 @@ void test_telegram_round_trip(void)
     const embed_word hdr = header_length();
     static const embed_u8 TYPES[2] = {SERCOS_TEL_MDT, SERCOS_TEL_AT};
     embed_u8 pdo[32];
-    for (embed_word i = 0; i < sizeof(pdo); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(pdo); i++)
     {
         pdo[i] = (embed_u8)(i * 11 + 5);
     }
 
     for (embed_word t = 0; t < 2; t++)
     {
-        for (embed_word len = 0; len <= sizeof(pdo); len++)
+        for (embed_word len = 0; len <= EMBED_SIZEOF(pdo); len++)
         {
             embed_u8 out[64];
             SercosV.build_args.type = TYPES[t];
@@ -314,7 +314,7 @@ void test_telegram_round_trip(void)
             SercosV.build_args.data = len ? pdo : EMBED_NULL;
             SercosV.build_args.data_len = len;
             SercosV.build_args.out = out;
-            SercosV.build_args.cap = sizeof(out);
+            SercosV.build_args.cap = EMBED_SIZEOF(out);
             Sercos.build(sercos_work);
             const embed_word n = SercosV.n;
 
@@ -355,7 +355,7 @@ void test_the_two_telegram_types_are_distinct(void)
     SercosV.build_args.data = EMBED_NULL;
     SercosV.build_args.data_len = 0;
     SercosV.build_args.out = mdt;
-    SercosV.build_args.cap = sizeof(mdt);
+    SercosV.build_args.cap = EMBED_SIZEOF(mdt);
     Sercos.build(sercos_work);
     const embed_word n = SercosV.n;
     SercosV.build_args.type = SERCOS_TEL_AT;
@@ -364,7 +364,7 @@ void test_the_two_telegram_types_are_distinct(void)
     SercosV.build_args.data = EMBED_NULL;
     SercosV.build_args.data_len = 0;
     SercosV.build_args.out = at;
-    SercosV.build_args.cap = sizeof(at);
+    SercosV.build_args.cap = EMBED_SIZEOF(at);
     Sercos.build(sercos_work);
     TEST_ASSERT_EQUAL_UINT(n, SercosV.n);
     TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (mdt), .other = (at), .bytes = (n))) != 0);
@@ -398,7 +398,7 @@ void test_cycle_count_carries_every_sixteen_bit_value(void)
         SercosV.build_args.data = EMBED_NULL;
         SercosV.build_args.data_len = 0;
         SercosV.build_args.out = out;
-        SercosV.build_args.cap = sizeof(out);
+        SercosV.build_args.cap = EMBED_SIZEOF(out);
         Sercos.build(sercos_work);
         const embed_word n = SercosV.n;
         SercosV.parse_args.frame = out;
@@ -423,7 +423,7 @@ void test_phase_octet_carries_every_value(void)
         SercosV.build_args.data = EMBED_NULL;
         SercosV.build_args.data_len = 0;
         SercosV.build_args.out = out;
-        SercosV.build_args.cap = sizeof(out);
+        SercosV.build_args.cap = EMBED_SIZEOF(out);
         Sercos.build(sercos_work);
         const embed_word n = SercosV.n;
         SercosV.parse_args.frame = out;
@@ -453,11 +453,11 @@ void test_only_the_two_defined_types_are_accepted(void)
         SercosV.build_args.data = EMBED_NULL;
         SercosV.build_args.data_len = 0;
         SercosV.build_args.out = out;
-        SercosV.build_args.cap = sizeof(out);
+        SercosV.build_args.cap = EMBED_SIZEOF(out);
         Sercos.build(sercos_work);
         const embed_word n = SercosV.n;
         embed_u8 frame[8];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (embed_u8)(0), .bytes = (sizeof(frame)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(frame)));
         frame[0] = (embed_u8)t;
 
         if (defined)
@@ -491,7 +491,7 @@ void test_bounds_refusals(void)
     static const embed_u8 PDO[4] = {1, 2, 3, 4};
 
     embed_u8 frame[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (embed_u8)(0), .bytes = (sizeof(frame)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(frame)));
     frame[0] = SERCOS_TEL_MDT;
     frame[1] = 0x02;
     for (embed_word n = 0; n < hdr; n++)
@@ -518,13 +518,13 @@ void test_bounds_refusals(void)
     Sercos.parse(sercos_work);
     TEST_ASSERT_FALSE(SercosV.ok);
 
-    for (embed_word cap = 0; cap < hdr + sizeof(PDO); cap++)
+    for (embed_word cap = 0; cap < hdr + EMBED_SIZEOF(PDO); cap++)
     {
         SercosV.build_args.type = SERCOS_TEL_MDT;
         SercosV.build_args.phase = 0;
         SercosV.build_args.cycle = 0;
         SercosV.build_args.data = PDO;
-        SercosV.build_args.data_len = sizeof(PDO);
+        SercosV.build_args.data_len = EMBED_SIZEOF(PDO);
         SercosV.build_args.out = out;
         SercosV.build_args.cap = cap;
         Sercos.build(sercos_work);
@@ -534,18 +534,18 @@ void test_bounds_refusals(void)
     SercosV.build_args.phase = 0;
     SercosV.build_args.cycle = 0;
     SercosV.build_args.data = PDO;
-    SercosV.build_args.data_len = sizeof(PDO);
+    SercosV.build_args.data_len = EMBED_SIZEOF(PDO);
     SercosV.build_args.out = out;
-    SercosV.build_args.cap = hdr + sizeof(PDO);
+    SercosV.build_args.cap = hdr + EMBED_SIZEOF(PDO);
     Sercos.build(sercos_work);
-    TEST_ASSERT_EQUAL_UINT(hdr + sizeof(PDO), SercosV.n);
+    TEST_ASSERT_EQUAL_UINT(hdr + EMBED_SIZEOF(PDO), SercosV.n);
     SercosV.build_args.type = SERCOS_TEL_MDT;
     SercosV.build_args.phase = 0;
     SercosV.build_args.cycle = 0;
     SercosV.build_args.data = EMBED_NULL;
     SercosV.build_args.data_len = 4;
     SercosV.build_args.out = out;
-    SercosV.build_args.cap = sizeof(out);
+    SercosV.build_args.cap = EMBED_SIZEOF(out);
     Sercos.build(sercos_work);
     TEST_ASSERT_EQUAL_UINT(0u, SercosV.n);
     SercosV.build_args.type = SERCOS_TEL_MDT;
@@ -554,7 +554,7 @@ void test_bounds_refusals(void)
     SercosV.build_args.data = EMBED_NULL;
     SercosV.build_args.data_len = 0;
     SercosV.build_args.out = EMBED_NULL;
-    SercosV.build_args.cap = sizeof(out);
+    SercosV.build_args.cap = EMBED_SIZEOF(out);
     Sercos.build(sercos_work);
     TEST_ASSERT_EQUAL_UINT(0u, SercosV.n);
 }
@@ -583,9 +583,9 @@ void test_mdt_at_exchange(void)
     SercosV.build_args.phase = 4;
     SercosV.build_args.cycle = 1;
     SercosV.build_args.data = SETPOINT;
-    SercosV.build_args.data_len = sizeof(SETPOINT);
+    SercosV.build_args.data_len = EMBED_SIZEOF(SETPOINT);
     SercosV.build_args.out = buf;
-    SercosV.build_args.cap = sizeof(buf);
+    SercosV.build_args.cap = EMBED_SIZEOF(buf);
     Sercos.build(sercos_work);
     embed_word n = SercosV.n;
     SercosV.parse_args.frame = buf;
@@ -596,17 +596,17 @@ void test_mdt_at_exchange(void)
     TEST_ASSERT_EQUAL_HEX8(SERCOS_TEL_MDT, s.type);
     TEST_ASSERT_EQUAL_HEX8(4, s.phase);
     TEST_ASSERT_EQUAL_HEX16(1, s.cycle);
-    TEST_ASSERT_EQUAL_UINT(sizeof(SETPOINT), s.data_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(SETPOINT, s.data, sizeof(SETPOINT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(SETPOINT), s.data_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(SETPOINT, s.data, EMBED_SIZEOF(SETPOINT));
 
     static const embed_u8 FEEDBACK[4] = {0x0F, 0x27, 0x00, 0x00};
     SercosV.build_args.type = SERCOS_TEL_AT;
     SercosV.build_args.phase = 4;
     SercosV.build_args.cycle = 1;
     SercosV.build_args.data = FEEDBACK;
-    SercosV.build_args.data_len = sizeof(FEEDBACK);
+    SercosV.build_args.data_len = EMBED_SIZEOF(FEEDBACK);
     SercosV.build_args.out = buf;
-    SercosV.build_args.cap = sizeof(buf);
+    SercosV.build_args.cap = EMBED_SIZEOF(buf);
     Sercos.build(sercos_work);
     n = SercosV.n;
     SercosV.parse_args.frame = buf;
@@ -616,6 +616,6 @@ void test_mdt_at_exchange(void)
     TEST_ASSERT_TRUE(SercosV.ok);
     TEST_ASSERT_EQUAL_HEX8(SERCOS_TEL_AT, s.type);
     TEST_ASSERT_EQUAL_HEX16(1, s.cycle);
-    TEST_ASSERT_EQUAL_UINT(sizeof(FEEDBACK), s.data_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(FEEDBACK, s.data, sizeof(FEEDBACK));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(FEEDBACK), s.data_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(FEEDBACK, s.data, EMBED_SIZEOF(FEEDBACK));
 }

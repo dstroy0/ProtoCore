@@ -59,12 +59,12 @@ static embed_u32 le32(const embed_u8 *p)
 void test_msnlmp_challenge_message(void)
 {
     NtlmChallenge c;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (embed_u8)(0), .bytes = (sizeof(c)));
-    embed_bool ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, CHALLENGE, sizeof(CHALLENGE), &c);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(c)));
+    embed_bool ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, CHALLENGE, EMBED_SIZEOF(CHALLENGE), &c);
     TEST_ASSERT_TRUE(ntlmssp_ok);
 
     static const embed_u8 WANT_CHALLENGE[8] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_CHALLENGE, c.server_challenge, sizeof(WANT_CHALLENGE));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_CHALLENGE, c.server_challenge, EMBED_SIZEOF(WANT_CHALLENGE));
     TEST_ASSERT_EQUAL_HEX32(0xe28a8233u, c.flags);
     TEST_ASSERT_EQUAL_UINT16(36, c.target_info_len);
     TEST_ASSERT_EQUAL_PTR(CHALLENGE + 68, c.target_info);
@@ -74,7 +74,7 @@ void test_msnlmp_challenge_message(void)
     static const embed_u8 WANT_TI[36] = {0x02, 0x00, 0x0c, 0x00, 0x44, 0x00, 0x6f, 0x00, 0x6d, 0x00, 0x61, 0x00,
                                          0x69, 0x00, 0x6e, 0x00, 0x01, 0x00, 0x0c, 0x00, 0x53, 0x00, 0x65, 0x00,
                                          0x72, 0x00, 0x76, 0x00, 0x65, 0x00, 0x72, 0x00, 0x00, 0x00, 0x00, 0x00};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_TI, c.target_info, sizeof(WANT_TI));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_TI, c.target_info, EMBED_SIZEOF(WANT_TI));
 }
 
 // MS-NLMP 2.2.1.1: the NEGOTIATE_MESSAGE is Signature(8), MessageType(4) = 1, NegotiateFlags(4),
@@ -84,8 +84,8 @@ void test_msnlmp_challenge_message(void)
 void test_negotiate_message_layout(void)
 {
     embed_u8 buf[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(buf)));
-    embed_word ntlmssp_n = Ntlmssp.build_negotiate(ntlmssp_work, buf, sizeof(buf), NTLMSSP_CLIENT_DEFAULT_FLAGS);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(buf)));
+    embed_word ntlmssp_n = Ntlmssp.build_negotiate(ntlmssp_work, buf, EMBED_SIZEOF(buf), NTLMSSP_CLIENT_DEFAULT_FLAGS);
     embed_word n = ntlmssp_n;
     TEST_ASSERT_EQUAL_size_t(32, n);
 
@@ -176,8 +176,8 @@ void test_msnlmp_authenticate_message(void)
 
     embed_u8 buf[512];
     embed_word ntlmssp_n =
-        Ntlmssp.build_authenticate(ntlmssp_work, buf, sizeof(buf), LM_RESP, sizeof(LM_RESP), NT_RESP, sizeof(NT_RESP),
-                                   "Domain", "User", "COMPUTER", 0xe2888235u, EMBED_FALSE);
+        Ntlmssp.build_authenticate(ntlmssp_work, buf, EMBED_SIZEOF(buf), LM_RESP, EMBED_SIZEOF(LM_RESP), NT_RESP,
+                                   EMBED_SIZEOF(NT_RESP), "Domain", "User", "COMPUTER", 0xe2888235u, EMBED_FALSE);
     embed_word n = ntlmssp_n;
     // 64 fixed + 24 LM + 84 NT + 12 "Domain" + 8 "User" + 16 "COMPUTER" = 208, no key exchange.
     TEST_ASSERT_EQUAL_size_t(208, n);
@@ -186,11 +186,11 @@ void test_msnlmp_authenticate_message(void)
     TEST_ASSERT_EQUAL_UINT32(3, le32(buf + 8));
     TEST_ASSERT_EQUAL_HEX32(0xe2888235u, le32(buf + 60));
 
-    assert_field(buf, n, 12, LM_RESP, sizeof(LM_RESP));
-    assert_field(buf, n, 20, NT_RESP, sizeof(NT_RESP));
-    assert_field(buf, n, 28, DOMAIN_U16, sizeof(DOMAIN_U16));
-    assert_field(buf, n, 36, USER_U16, sizeof(USER_U16));
-    assert_field(buf, n, 44, COMPUTER_U16, sizeof(COMPUTER_U16));
+    assert_field(buf, n, 12, LM_RESP, EMBED_SIZEOF(LM_RESP));
+    assert_field(buf, n, 20, NT_RESP, EMBED_SIZEOF(NT_RESP));
+    assert_field(buf, n, 28, DOMAIN_U16, EMBED_SIZEOF(DOMAIN_U16));
+    assert_field(buf, n, 36, USER_U16, EMBED_SIZEOF(USER_U16));
+    assert_field(buf, n, 44, COMPUTER_U16, EMBED_SIZEOF(COMPUTER_U16));
     assert_field(buf, n, 52, EMBED_NULL, 0); // EncryptedRandomSessionKey: none negotiated
 
     // Every payload lands past the fixed part and inside the message.
@@ -210,16 +210,16 @@ void test_authenticate_with_mic_reserves_version_and_mic(void)
 {
     static const embed_u8 NT_RESP[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     embed_u8 buf[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(buf)));
     embed_word ntlmssp_n =
-        Ntlmssp.build_authenticate(ntlmssp_work, buf, sizeof(buf), EMBED_NULL, 0, NT_RESP, sizeof(NT_RESP), "D", "U",
-                                   EMBED_NULL, NTLMSSP_CLIENT_DEFAULT_FLAGS, EMBED_TRUE);
+        Ntlmssp.build_authenticate(ntlmssp_work, buf, EMBED_SIZEOF(buf), EMBED_NULL, 0, NT_RESP, EMBED_SIZEOF(NT_RESP),
+                                   "D", "U", EMBED_NULL, NTLMSSP_CLIENT_DEFAULT_FLAGS, EMBED_TRUE);
     embed_word n = ntlmssp_n;
     // 88 fixed + 0 LM + 8 NT + 2 "D" + 2 "U" + 0 workstation = 100
     TEST_ASSERT_EQUAL_size_t(100, n);
 
     // Every payload now starts past the 88-octet fixed part.
-    assert_field(buf, n, 20, NT_RESP, sizeof(NT_RESP));
+    assert_field(buf, n, 20, NT_RESP, EMBED_SIZEOF(NT_RESP));
     for (embed_word at = 12; at <= 52; at += 8)
     {
         TEST_ASSERT_TRUE(le32(buf + at + 4) >= 88);
@@ -236,11 +236,12 @@ void test_authenticate_with_mic_reserves_version_and_mic(void)
     TEST_ASSERT_TRUE((le32(buf + 60) & NTLMSSP_NEGOTIATE_VERSION) != 0);
 
     // Without a MIC the fixed part is 64, and it holds neither field.
-    ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, sizeof(buf), EMBED_NULL, 0, NT_RESP, sizeof(NT_RESP), "D",
-                                           "U", EMBED_NULL, NTLMSSP_CLIENT_DEFAULT_FLAGS, EMBED_FALSE);
+    ntlmssp_n =
+        Ntlmssp.build_authenticate(ntlmssp_work, buf, EMBED_SIZEOF(buf), EMBED_NULL, 0, NT_RESP, EMBED_SIZEOF(NT_RESP),
+                                   "D", "U", EMBED_NULL, NTLMSSP_CLIENT_DEFAULT_FLAGS, EMBED_FALSE);
     n = ntlmssp_n;
     TEST_ASSERT_EQUAL_size_t(76, n); // 64 + 8 + 2 + 2
-    assert_field(buf, n, 20, NT_RESP, sizeof(NT_RESP));
+    assert_field(buf, n, 20, NT_RESP, EMBED_SIZEOF(NT_RESP));
     for (embed_word at = 12; at <= 52; at += 8)
     {
         TEST_ASSERT_TRUE(le32(buf + at + 4) >= 64);
@@ -259,18 +260,19 @@ void test_the_names_go_out_as_characters(void)
     static const char *const NAMES[3] = {"\xF0\x9F\x8E\x89", "J\xC3\xBC", "\xE2\x82\xAC"};
     embed_u8 buf[256];
     const embed_word length =
-        Ntlmssp.build_authenticate(ntlmssp_work, buf, sizeof(buf), EMBED_NULL, 0, NT_RESP, sizeof(NT_RESP), NAMES[0],
-                                   NAMES[1], NAMES[2], NTLMSSP_CLIENT_DEFAULT_FLAGS, EMBED_FALSE);
+        Ntlmssp.build_authenticate(ntlmssp_work, buf, EMBED_SIZEOF(buf), EMBED_NULL, 0, NT_RESP, EMBED_SIZEOF(NT_RESP),
+                                   NAMES[0], NAMES[1], NAMES[2], NTLMSSP_CLIENT_DEFAULT_FLAGS, EMBED_FALSE);
     TEST_ASSERT_EQUAL_size_t(64u + 8u + 4u + 4u + 2u, length);
-    assert_field(buf, length, 28, DOMAIN_UNITS, sizeof(DOMAIN_UNITS));
-    assert_field(buf, length, 36, USER_UNITS, sizeof(USER_UNITS));
-    assert_field(buf, length, 44, STATION_UNITS, sizeof(STATION_UNITS));
+    assert_field(buf, length, 28, DOMAIN_UNITS, EMBED_SIZEOF(DOMAIN_UNITS));
+    assert_field(buf, length, 36, USER_UNITS, EMBED_SIZEOF(USER_UNITS));
+    assert_field(buf, length, 44, STATION_UNITS, EMBED_SIZEOF(STATION_UNITS));
     for (embed_word bad = 0u; bad < 3u; bad++)
     {
         TEST_ASSERT_EQUAL_size_t(
-            0u, Ntlmssp.build_authenticate(ntlmssp_work, buf, sizeof(buf), EMBED_NULL, 0, NT_RESP, sizeof(NT_RESP),
-                                           bad == 0u ? "\xFC" : NAMES[0], bad == 1u ? "\xFC" : NAMES[1],
-                                           bad == 2u ? "\xFC" : NAMES[2], NTLMSSP_CLIENT_DEFAULT_FLAGS, EMBED_FALSE));
+            0u, Ntlmssp.build_authenticate(ntlmssp_work, buf, EMBED_SIZEOF(buf), EMBED_NULL, 0, NT_RESP,
+                                           EMBED_SIZEOF(NT_RESP), bad == 0u ? "\xFC" : NAMES[0],
+                                           bad == 1u ? "\xFC" : NAMES[1], bad == 2u ? "\xFC" : NAMES[2],
+                                           NTLMSSP_CLIENT_DEFAULT_FLAGS, EMBED_FALSE));
     }
 }
 
@@ -280,16 +282,16 @@ void test_the_names_go_out_as_characters(void)
 void test_challenge_parse_fails_closed(void)
 {
     NtlmChallenge c;
-    embed_u8 bad[sizeof(CHALLENGE)];
+    embed_u8 bad[EMBED_SIZEOF(CHALLENGE)];
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (CHALLENGE), .bytes = (sizeof(bad)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (CHALLENGE), .bytes = (EMBED_SIZEOF(bad)));
     bad[0] = 'X'; // signature
-    embed_bool ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, bad, sizeof(bad), &c);
+    embed_bool ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, bad, EMBED_SIZEOF(bad), &c);
     TEST_ASSERT_FALSE(ntlmssp_ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (CHALLENGE), .bytes = (sizeof(bad)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (CHALLENGE), .bytes = (EMBED_SIZEOF(bad)));
     bad[8] = 3; // MessageType 3 is an AUTHENTICATE, not a CHALLENGE
-    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, bad, sizeof(bad), &c);
+    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, bad, EMBED_SIZEOF(bad), &c);
     TEST_ASSERT_FALSE(ntlmssp_ok);
 
     // Shorter than the fixed fields through TargetInfoFields (48 octets), and short of what the
@@ -298,28 +300,28 @@ void test_challenge_parse_fails_closed(void)
     TEST_ASSERT_FALSE(ntlmssp_ok);
     ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, CHALLENGE, 48, &c);
     TEST_ASSERT_FALSE(ntlmssp_ok);
-    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, CHALLENGE, sizeof(CHALLENGE) - 1, &c);
+    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, CHALLENGE, EMBED_SIZEOF(CHALLENGE) - 1, &c);
     TEST_ASSERT_FALSE(ntlmssp_ok);
-    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, CHALLENGE, sizeof(CHALLENGE), &c);
+    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, CHALLENGE, EMBED_SIZEOF(CHALLENGE), &c);
     TEST_ASSERT_TRUE(ntlmssp_ok);
 
     // A target-info offset past the end of the message.
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (CHALLENGE), .bytes = (sizeof(bad)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (CHALLENGE), .bytes = (EMBED_SIZEOF(bad)));
     bad[44] = 0xFF;
     bad[45] = 0xFF;
-    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, bad, sizeof(bad), &c);
+    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, bad, EMBED_SIZEOF(bad), &c);
     TEST_ASSERT_FALSE(ntlmssp_ok);
 
     // A target-info length that runs past the end.
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (CHALLENGE), .bytes = (sizeof(bad)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (CHALLENGE), .bytes = (EMBED_SIZEOF(bad)));
     bad[40] = 0xFF;
     bad[41] = 0x00;
-    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, bad, sizeof(bad), &c);
+    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, bad, EMBED_SIZEOF(bad), &c);
     TEST_ASSERT_FALSE(ntlmssp_ok);
 
-    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, EMBED_NULL, sizeof(CHALLENGE), &c);
+    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, EMBED_NULL, EMBED_SIZEOF(CHALLENGE), &c);
     TEST_ASSERT_FALSE(ntlmssp_ok);
-    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, CHALLENGE, sizeof(CHALLENGE), EMBED_NULL);
+    ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, CHALLENGE, EMBED_SIZEOF(CHALLENGE), EMBED_NULL);
     TEST_ASSERT_FALSE(ntlmssp_ok);
 }
 
@@ -328,7 +330,7 @@ void test_challenge_parse_fails_closed(void)
 void test_challenge_without_target_info(void)
 {
     embed_u8 msg[56];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (sizeof(msg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(msg)));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg), .src = ("NTLMSSP\0"), .bytes = (8));
     msg[8] = 2;
     msg[24] = 0xDE;
@@ -337,7 +339,7 @@ void test_challenge_without_target_info(void)
     NtlmChallenge c;
     c.target_info = CHALLENGE;
     c.target_info_len = 99;
-    embed_bool ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, msg, sizeof(msg), &c);
+    embed_bool ntlmssp_ok = Ntlmssp.parse_challenge(ntlmssp_work, msg, EMBED_SIZEOF(msg), &c);
     TEST_ASSERT_TRUE(ntlmssp_ok);
     TEST_ASSERT_NULL(c.target_info);
     TEST_ASSERT_EQUAL_UINT16(0, c.target_info_len);
@@ -352,22 +354,22 @@ void test_authenticate_fails_closed(void)
     static const embed_u8 NT_RESP[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     embed_u8 buf[256];
     // 64 + 8 + 2 + 2 = 76 with no MIC.
-    embed_word ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, 75, EMBED_NULL, 0, NT_RESP, sizeof(NT_RESP),
-                                                      "D", "U", EMBED_NULL, 0, EMBED_FALSE);
+    embed_word ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, 75, EMBED_NULL, 0, NT_RESP,
+                                                      EMBED_SIZEOF(NT_RESP), "D", "U", EMBED_NULL, 0, EMBED_FALSE);
     TEST_ASSERT_EQUAL_size_t(0, ntlmssp_n);
-    ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, 76, EMBED_NULL, 0, NT_RESP, sizeof(NT_RESP), "D", "U",
-                                           EMBED_NULL, 0, EMBED_FALSE);
-    TEST_ASSERT_EQUAL_size_t(76, ntlmssp_n);
-    ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, EMBED_NULL, 256, EMBED_NULL, 0, NT_RESP, sizeof(NT_RESP), "D",
+    ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, 76, EMBED_NULL, 0, NT_RESP, EMBED_SIZEOF(NT_RESP), "D",
                                            "U", EMBED_NULL, 0, EMBED_FALSE);
+    TEST_ASSERT_EQUAL_size_t(76, ntlmssp_n);
+    ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, EMBED_NULL, 256, EMBED_NULL, 0, NT_RESP, EMBED_SIZEOF(NT_RESP),
+                                           "D", "U", EMBED_NULL, 0, EMBED_FALSE);
     TEST_ASSERT_EQUAL_size_t(0, ntlmssp_n);
     // A response length without a response is a refusal. The message then holds no octets that the call did not
     // write.
-    ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, sizeof(buf), EMBED_NULL, 4, NT_RESP, sizeof(NT_RESP), "D",
-                                           "U", EMBED_NULL, 0, EMBED_FALSE);
+    ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, EMBED_SIZEOF(buf), EMBED_NULL, 4, NT_RESP,
+                                           EMBED_SIZEOF(NT_RESP), "D", "U", EMBED_NULL, 0, EMBED_FALSE);
     TEST_ASSERT_EQUAL_size_t(0, ntlmssp_n);
-    ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, sizeof(buf), EMBED_NULL, 0, EMBED_NULL, sizeof(NT_RESP),
-                                           "D", "U", EMBED_NULL, 0, EMBED_FALSE);
+    ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, EMBED_SIZEOF(buf), EMBED_NULL, 0, EMBED_NULL,
+                                           EMBED_SIZEOF(NT_RESP), "D", "U", EMBED_NULL, 0, EMBED_FALSE);
     TEST_ASSERT_EQUAL_size_t(0, ntlmssp_n);
 
     // With a MIC the fixed part alone is 88. Thus anything under that cannot hold the message.
@@ -384,8 +386,8 @@ void test_authenticate_fails_closed(void)
 void test_absent_identity_fields(void)
 {
     embed_u8 buf[256];
-    embed_word ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, sizeof(buf), EMBED_NULL, 0, EMBED_NULL, 0,
-                                                      EMBED_NULL, EMBED_NULL, EMBED_NULL, 0, EMBED_FALSE);
+    embed_word ntlmssp_n = Ntlmssp.build_authenticate(ntlmssp_work, buf, EMBED_SIZEOF(buf), EMBED_NULL, 0, EMBED_NULL,
+                                                      0, EMBED_NULL, EMBED_NULL, EMBED_NULL, 0, EMBED_FALSE);
     embed_word n = ntlmssp_n;
     TEST_ASSERT_EQUAL_size_t(64, n);
     for (embed_word at = 12; at <= 52; at += 8)
@@ -401,11 +403,11 @@ void test_absent_identity_fields(void)
 void test_an_offset_near_two_to_the_32_is_refused(void)
 {
     NtlmChallenge challenge;
-    embed_u8 bad[sizeof(CHALLENGE)];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = CHALLENGE, .bytes = sizeof(bad));
+    embed_u8 bad[EMBED_SIZEOF(CHALLENGE)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = CHALLENGE, .bytes = EMBED_SIZEOF(bad));
     bad[44] = 0xFCu;
     bad[45] = 0xFFu;
     bad[46] = 0xFFu;
     bad[47] = 0xFFu;
-    TEST_ASSERT_FALSE(Ntlmssp.parse_challenge(ntlmssp_work, bad, sizeof(bad), &challenge));
+    TEST_ASSERT_FALSE(Ntlmssp.parse_challenge(ntlmssp_work, bad, EMBED_SIZEOF(bad), &challenge));
 }

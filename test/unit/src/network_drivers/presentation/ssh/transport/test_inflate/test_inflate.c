@@ -67,11 +67,11 @@ static void test_sec6_2_one_packet_round_trips(void)
 {
     const embed_u8 msg[] = "SSH_MSG_CHANNEL_DATA and a little payload behind it";
     embed_u8 comp[1024], back[1024];
-    const embed_word cn = compress_one(msg, sizeof(msg) - 1, comp, sizeof(comp));
-    const embed_word bn = expand_one(comp, cn, back, sizeof(back));
+    const embed_word cn = compress_one(msg, EMBED_SIZEOF(msg) - 1, comp, EMBED_SIZEOF(comp));
+    const embed_word bn = expand_one(comp, cn, back, EMBED_SIZEOF(back));
 
-    TEST_ASSERT_EQUAL_size_t(sizeof(msg) - 1, bn);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(msg, back, sizeof(msg) - 1);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(msg) - 1, bn);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(msg, back, EMBED_SIZEOF(msg) - 1);
 }
 
 // The decompressor takes each packet on its own, in order, against the running stream.
@@ -88,8 +88,8 @@ static void test_sec6_2_successive_packets_round_trip_in_order(void)
             len++;
         }
         embed_u8 comp[1024], back[1024];
-        const embed_word cn = compress_one(src, len, comp, sizeof(comp));
-        const embed_word bn = expand_one(comp, cn, back, sizeof(back));
+        const embed_word cn = compress_one(src, len, comp, EMBED_SIZEOF(comp));
+        const embed_word bn = expand_one(comp, cn, back, EMBED_SIZEOF(back));
         TEST_ASSERT_EQUAL_size_t(len, bn);
         TEST_ASSERT_EQUAL_HEX8_ARRAY(src, back, len);
     }
@@ -100,13 +100,13 @@ static void test_sec6_2_successive_packets_round_trip_in_order(void)
 static void test_sec6_2_decompressor_history_resolves_back_references(void)
 {
     static const embed_u8 msg[] = "a string long enough to be worth a back reference, twice over now";
-    const embed_word len = sizeof(msg) - 1;
+    const embed_word len = EMBED_SIZEOF(msg) - 1;
 
     embed_u8 c1[1024], c2[1024], b1[1024], b2[1024];
-    const embed_word n1 = compress_one(msg, len, c1, sizeof(c1));
-    const embed_word n2 = compress_one(msg, len, c2, sizeof(c2));
-    const embed_word r1 = expand_one(c1, n1, b1, sizeof(b1));
-    const embed_word r2 = expand_one(c2, n2, b2, sizeof(b2));
+    const embed_word n1 = compress_one(msg, len, c1, EMBED_SIZEOF(c1));
+    const embed_word n2 = compress_one(msg, len, c2, EMBED_SIZEOF(c2));
+    const embed_word r1 = expand_one(c1, n1, b1, EMBED_SIZEOF(b1));
+    const embed_word r2 = expand_one(c2, n2, b2, EMBED_SIZEOF(b2));
 
     TEST_ASSERT_EQUAL_size_t(len, r1);
     TEST_ASSERT_EQUAL_size_t(len, r2);
@@ -119,10 +119,10 @@ static void test_sec6_2_decompressor_history_resolves_back_references(void)
 static void test_sec6_2_re_initialization_starts_a_fresh_stream(void)
 {
     const embed_u8 msg[] = "payload that will be sent either side of a key exchange";
-    const embed_word len = sizeof(msg) - 1;
+    const embed_word len = EMBED_SIZEOF(msg) - 1;
     embed_u8 comp[1024], back[1024];
 
-    (void)compress_one(msg, len, comp, sizeof(comp));
+    (void)compress_one(msg, len, comp, EMBED_SIZEOF(comp));
 
     // Both ends re-initialize, as a key exchange makes them.
     Zlib.init(zlib_work, &s_def, s_work, s_head, s_prev, s_ll_code, s_ll_len, s_d_code, s_d_len);
@@ -130,12 +130,12 @@ static void test_sec6_2_re_initialization_starts_a_fresh_stream(void)
     SshInflaterV.init_args.window = s_window;
     SshInflater.init(inflate_work);
 
-    const embed_word cn = compress_one(msg, len, comp, sizeof(comp));
+    const embed_word cn = compress_one(msg, len, comp, EMBED_SIZEOF(comp));
     TEST_ASSERT_EQUAL_UINT8(8u, comp[0] & 0x0Fu); // the RFC 1950 header opens the new stream
     const embed_u16 hdr = (embed_u16)(((embed_u16)comp[0] << 8) | comp[1]);
     TEST_ASSERT_EQUAL_UINT16(0u, (embed_u16)(hdr % 31u));
 
-    const embed_word bn = expand_one(comp, cn, back, sizeof(back));
+    const embed_word bn = expand_one(comp, cn, back, EMBED_SIZEOF(back));
     TEST_ASSERT_EQUAL_size_t(len, bn);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(msg, back, len);
 }
@@ -144,8 +144,8 @@ static void test_sec6_2_re_initialization_starts_a_fresh_stream(void)
 static void test_empty_payload_round_trips(void)
 {
     embed_u8 comp[64], back[64];
-    const embed_word cn = compress_one((const embed_u8 *)"", 0, comp, sizeof(comp));
-    const embed_word bn = expand_one(comp, cn, back, sizeof(back));
+    const embed_word cn = compress_one((const embed_u8 *)"", 0, comp, EMBED_SIZEOF(comp));
+    const embed_word bn = expand_one(comp, cn, back, EMBED_SIZEOF(back));
     TEST_ASSERT_EQUAL_size_t(0u, bn);
 }
 
@@ -153,30 +153,30 @@ static void test_empty_payload_round_trips(void)
 static void test_incompressible_payload_round_trips(void)
 {
     embed_u8 src[256];
-    for (embed_word k = 0; k < sizeof(src); k++)
+    for (embed_word k = 0; k < EMBED_SIZEOF(src); k++)
     {
         src[k] = (embed_u8)((k * 37u + 11u) & 0xFFu); // no repeats to match
     }
     embed_u8 comp[2048], back[2048];
-    const embed_word cn = compress_one(src, sizeof(src), comp, sizeof(comp));
-    const embed_word bn = expand_one(comp, cn, back, sizeof(back));
-    TEST_ASSERT_EQUAL_size_t(sizeof(src), bn);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(src, back, sizeof(src));
+    const embed_word cn = compress_one(src, EMBED_SIZEOF(src), comp, EMBED_SIZEOF(comp));
+    const embed_word bn = expand_one(comp, cn, back, EMBED_SIZEOF(back));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(src), bn);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(src, back, EMBED_SIZEOF(src));
 }
 
 // Every byte value has to survive. The NUL that a string-shaped test would stop at is one of them.
 static void test_all_byte_values_round_trip(void)
 {
     embed_u8 src[256];
-    for (embed_word k = 0; k < sizeof(src); k++)
+    for (embed_word k = 0; k < EMBED_SIZEOF(src); k++)
     {
         src[k] = (embed_u8)k;
     }
     embed_u8 comp[2048], back[2048];
-    const embed_word cn = compress_one(src, sizeof(src), comp, sizeof(comp));
-    const embed_word bn = expand_one(comp, cn, back, sizeof(back));
-    TEST_ASSERT_EQUAL_size_t(sizeof(src), bn);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(src, back, sizeof(src));
+    const embed_word cn = compress_one(src, EMBED_SIZEOF(src), comp, EMBED_SIZEOF(comp));
+    const embed_word bn = expand_one(comp, cn, back, EMBED_SIZEOF(back));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(src), bn);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(src, back, EMBED_SIZEOF(src));
 }
 
 // The decompressor refuses bytes that are not a zlib stream, and decodes none of them into the
@@ -184,7 +184,7 @@ static void test_all_byte_values_round_trip(void)
 static void test_garbage_input_is_refused(void)
 {
     embed_u8 junk[32];
-    for (embed_word k = 0; k < sizeof(junk); k++)
+    for (embed_word k = 0; k < EMBED_SIZEOF(junk); k++)
     {
         junk[k] = (embed_u8)(0xA5u ^ k);
     }
@@ -192,9 +192,9 @@ static void test_garbage_input_is_refused(void)
     embed_word out = 0;
     SshInflaterV.packet_args.z = &s_inf;
     SshInflaterV.packet_args.src = junk;
-    SshInflaterV.packet_args.src_len = sizeof(junk);
+    SshInflaterV.packet_args.src_len = EMBED_SIZEOF(junk);
     SshInflaterV.packet_args.dst = back;
-    SshInflaterV.packet_args.dst_cap = sizeof(back);
+    SshInflaterV.packet_args.dst_cap = EMBED_SIZEOF(back);
     SshInflaterV.packet_args.out_len = &out;
     SshInflater.packet(inflate_work);
     TEST_ASSERT_NOT_EQUAL(0, SshInflaterV.n);
@@ -208,7 +208,7 @@ static embed_word s_out_len;
 
 static void stream_begin(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stream, .val = 0, .bytes = sizeof(s_stream));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_stream, .val = 0, .bytes = EMBED_SIZEOF(s_stream));
     s_stream[0] = 0x78u;
     s_stream[1] = 0x9Cu;
     s_bits = 16u;
@@ -295,7 +295,7 @@ static void put_dynamic_header(embed_u32 nlen, embed_u32 ndist)
     put_bits(nlen - 257u, 5);
     put_bits(ndist - 1u, 5);
     put_bits(14u, 4);
-    for (embed_word k = 0u; k < sizeof(ORDER); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(ORDER); k++)
     {
         put_bits(CL_LENGTH[ORDER[k]], 3);
     }
@@ -346,7 +346,7 @@ static int inflate_stream(embed_word cap)
 static int inflate_padded(void)
 {
     s_bits += 24u;
-    return inflate_stream(sizeof(s_out));
+    return inflate_stream(EMBED_SIZEOF(s_out));
 }
 
 // RFC 1950 sec 2.2: the decompressor refuses a header with a bad check and a header with a preset dictionary. It
@@ -355,13 +355,13 @@ static void test_each_bad_header_and_call_is_refused(void)
 {
     static const embed_u8 BAD_CHECK[3] = {0x78u, 0x9Du, 0x03u};
     static const embed_u8 DICTIONARY[3] = {0x78u, 0xBBu, 0x03u};
-    TEST_ASSERT_NOT_EQUAL(0, inflate_bytes(BAD_CHECK, sizeof(BAD_CHECK), sizeof(s_out)));
+    TEST_ASSERT_NOT_EQUAL(0, inflate_bytes(BAD_CHECK, EMBED_SIZEOF(BAD_CHECK), EMBED_SIZEOF(s_out)));
     SshInflater.init(inflate_work);
-    TEST_ASSERT_NOT_EQUAL(0, inflate_bytes(DICTIONARY, sizeof(DICTIONARY), sizeof(s_out)));
+    TEST_ASSERT_NOT_EQUAL(0, inflate_bytes(DICTIONARY, EMBED_SIZEOF(DICTIONARY), EMBED_SIZEOF(s_out)));
 
     SshInflater.init(inflate_work);
-    TEST_ASSERT_EQUAL_INT(0, inflate_bytes(EMBED_NULL, 0u, sizeof(s_out)));
-    TEST_ASSERT_NOT_EQUAL(0, inflate_bytes(EMBED_NULL, 1u, sizeof(s_out)));
+    TEST_ASSERT_EQUAL_INT(0, inflate_bytes(EMBED_NULL, 0u, EMBED_SIZEOF(s_out)));
+    TEST_ASSERT_NOT_EQUAL(0, inflate_bytes(EMBED_NULL, 1u, EMBED_SIZEOF(s_out)));
     SshInflaterV.packet_args.z = EMBED_NULL;
     SshInflaterV.packet_args.src_len = 0u;
     SshInflater.packet(inflate_work);
@@ -379,9 +379,9 @@ static void test_sec6_2_a_split_header_waits_for_the_next_packet(void)
     put_block_header(1u);
     put_fixed('a');
     put_fixed(256u);
-    TEST_ASSERT_EQUAL_INT(0, inflate_bytes(s_stream, 1u, sizeof(s_out)));
+    TEST_ASSERT_EQUAL_INT(0, inflate_bytes(s_stream, 1u, EMBED_SIZEOF(s_out)));
     TEST_ASSERT_EQUAL_UINT(0u, s_out_len);
-    TEST_ASSERT_EQUAL_INT(0, inflate_bytes(s_stream + 1, (s_bits + 7u) / 8u - 1u, sizeof(s_out)));
+    TEST_ASSERT_EQUAL_INT(0, inflate_bytes(s_stream + 1, (s_bits + 7u) / 8u - 1u, EMBED_SIZEOF(s_out)));
     TEST_ASSERT_EQUAL_UINT(1u, s_out_len);
     TEST_ASSERT_EQUAL_UINT8('a', s_out[0]);
 }
@@ -527,20 +527,20 @@ static void test_sec6_2_a_block_that_stops_inside_a_field_waits(void)
     void (*const prefix[])(void) = {prefix_block_header, prefix_dynamic_header, prefix_code_length_code,
                                     prefix_code_lengths, prefix_repeat,         prefix_length_extra,
                                     prefix_distance,     prefix_distance_extra};
-    for (embed_word k = 0u; k < sizeof(prefix) / sizeof(prefix[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(prefix) / EMBED_SIZEOF(prefix[0]); k++)
     {
         SshInflater.init(inflate_work);
         stream_ending_after(prefix[k]);
-        TEST_ASSERT_EQUAL_INT(0, inflate_stream(sizeof(s_out)));
+        TEST_ASSERT_EQUAL_INT(0, inflate_stream(EMBED_SIZEOF(s_out)));
         TEST_ASSERT_EQUAL_UINT8(200u, s_out[0]);
     }
 
     static const embed_u8 SHORT_FIELD[5] = {0x78u, 0x9Cu, 0x01u, 0x0Au, 0x00u};
     SshInflater.init(inflate_work);
-    TEST_ASSERT_EQUAL_INT(0, inflate_bytes(SHORT_FIELD, sizeof(SHORT_FIELD), sizeof(s_out)));
+    TEST_ASSERT_EQUAL_INT(0, inflate_bytes(SHORT_FIELD, EMBED_SIZEOF(SHORT_FIELD), EMBED_SIZEOF(s_out)));
     static const embed_u8 SHORT_BODY[10] = {0x78u, 0x9Cu, 0x01u, 0x0Au, 0x00u, 0xF5u, 0xFFu, 1u, 2u, 3u};
     SshInflater.init(inflate_work);
-    TEST_ASSERT_EQUAL_INT(0, inflate_bytes(SHORT_BODY, sizeof(SHORT_BODY), sizeof(s_out)));
+    TEST_ASSERT_EQUAL_INT(0, inflate_bytes(SHORT_BODY, EMBED_SIZEOF(SHORT_BODY), EMBED_SIZEOF(s_out)));
     TEST_ASSERT_EQUAL_UINT(0u, s_out_len);
 }
 
@@ -553,7 +553,7 @@ static void test_sec6_2_a_block_past_the_carry_is_refused(void)
     put_bits(100u, 16);
     put_bits(0xFF9Bu, 16);
     s_bits += 80u * 8u;
-    TEST_ASSERT_NOT_EQUAL(0, inflate_stream(sizeof(s_out)));
+    TEST_ASSERT_NOT_EQUAL(0, inflate_stream(EMBED_SIZEOF(s_out)));
 }
 
 // RFC 1951 sec 3.2.7: a dynamic block decodes with a run of code 16 after a length. Its code lengths give 'a' to 'd'
@@ -573,7 +573,7 @@ static void test_rfc1951_a_dynamic_block_repeats_a_length(void)
     put_code(4u, 3);
     put_code(7u, 3);
     put_code(0u, 2);
-    TEST_ASSERT_EQUAL_INT(0, inflate_stream(sizeof(s_out)));
+    TEST_ASSERT_EQUAL_INT(0, inflate_stream(EMBED_SIZEOF(s_out)));
     TEST_ASSERT_EQUAL_UINT(2u, s_out_len);
     TEST_ASSERT_EQUAL_UINT8('a', s_out[0]);
     TEST_ASSERT_EQUAL_UINT8('d', s_out[1]);
@@ -712,7 +712,7 @@ static void test_rfc1951_each_bad_dynamic_block_is_refused(void)
         dynamic_literals_incomplete,        dynamic_distances_over_full,     dynamic_distances_incomplete,
         dynamic_literal_of_no_code,         dynamic_distance_of_no_code,
     };
-    for (embed_word k = 0u; k < sizeof(block) / sizeof(block[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(block) / EMBED_SIZEOF(block[0]); k++)
     {
         SshInflater.init(inflate_work);
         stream_begin();
@@ -732,10 +732,10 @@ static void test_sec6_2_the_history_stops_at_the_window(void)
     packet[4] = 0x03u;
     packet[5] = 0x17u;
     packet[6] = 0xFCu;
-    TEST_ASSERT_EQUAL_INT(0, inflate_bytes(packet, sizeof(packet), sizeof(s_out)));
+    TEST_ASSERT_EQUAL_INT(0, inflate_bytes(packet, EMBED_SIZEOF(packet), EMBED_SIZEOF(s_out)));
     for (embed_u32 k = 1u; k * 1000u <= SSH_INFLATE_WINDOW; k++)
     {
-        TEST_ASSERT_EQUAL_INT(0, inflate_bytes(packet + 2, sizeof(packet) - 2u, sizeof(s_out)));
+        TEST_ASSERT_EQUAL_INT(0, inflate_bytes(packet + 2, EMBED_SIZEOF(packet) - 2u, EMBED_SIZEOF(s_out)));
         TEST_ASSERT_EQUAL_UINT(1000u, s_out_len);
     }
     TEST_ASSERT_EQUAL_UINT32(SSH_INFLATE_WINDOW, s_inf.whist);

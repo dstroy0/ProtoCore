@@ -45,17 +45,17 @@ void dbench_run(void)
     // 32-byte "random" for a Unique Identifier EF (RFC 8915 sec 5.3 requires >= 32 bytes). The exact
     // byte fill matches test/test_nts/test_nts.cpp (0xAB) so this is known-good, spec-conformant data.
     static embed_u8 uid[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (uid), .val = (embed_u8)(0xAB), .bytes = (sizeof(uid)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (uid), .val = (embed_u8)(0xAB), .bytes = (EMBED_SIZEOF(uid)));
     // A representative NTS cookie blob (server-opaque; length is what drives the padding math).
     static embed_u8 cookie[64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cookie), .val = (embed_u8)(0x5A), .bytes = (sizeof(cookie)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cookie), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(cookie)));
     // A 2-byte AEAD-algorithm body, as carried by one critical NTS-KE record.
     static const embed_u8 aead_body[2] = {0x00, 0x0F}; // AES-SIV-CMAC-256 = 15
 
     // Pre-build the standard 16-byte NTS-KE request once; the parse bench walks this known-good stream.
     static embed_u8 req[32];
     NtsV.ke_request_args.out = req;
-    NtsV.ke_request_args.cap = sizeof(req);
+    NtsV.ke_request_args.cap = EMBED_SIZEOF(req);
     Nts.ke_request(nts_work);
     embed_word req_len = NtsV.n;
 
@@ -68,14 +68,14 @@ void dbench_run(void)
         volatile embed_u32 rec_count = 0;
 
         NtsV.ke_request_args.out = out;
-        NtsV.ke_request_args.cap = sizeof(out);
+        NtsV.ke_request_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Nts.ke_request", 100000, (Nts.ke_request(nts_work), sink += NtsV.n));
         NtsV.ke_record_args.critical = EMBED_TRUE;
         NtsV.ke_record_args.type = NTS_KE_AEAD_ALGORITHM;
         NtsV.ke_record_args.body = aead_body;
-        NtsV.ke_record_args.body_len = sizeof(aead_body);
+        NtsV.ke_record_args.body_len = EMBED_SIZEOF(aead_body);
         NtsV.ke_record_args.out = out;
-        NtsV.ke_record_args.cap = sizeof(out);
+        NtsV.ke_record_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Nts.ke_record aead", 100000, (Nts.ke_record(nts_work), sink += NtsV.n));
         NtsV.ke_parse_args.buf = req;
         NtsV.ke_parse_args.len = req_len;
@@ -83,14 +83,14 @@ void dbench_run(void)
         NtsV.ke_parse_args.arg = (void *)&rec_count;
         DBENCH_OP("Nts.ke_parse request", 100000, (Nts.ke_parse(nts_work), sink += NtsV.ok));
         NtsV.ef_unique_id_args.nonce = uid;
-        NtsV.ef_unique_id_args.nonce_len = sizeof(uid);
+        NtsV.ef_unique_id_args.nonce_len = EMBED_SIZEOF(uid);
         NtsV.ef_unique_id_args.out = out;
-        NtsV.ef_unique_id_args.cap = sizeof(out);
+        NtsV.ef_unique_id_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Nts.ef_unique_id 32B", 100000, (Nts.ef_unique_id(nts_work), sink += NtsV.n));
         NtsV.ef_cookie_args.cookie = cookie;
-        NtsV.ef_cookie_args.cookie_len = sizeof(cookie);
+        NtsV.ef_cookie_args.cookie_len = EMBED_SIZEOF(cookie);
         NtsV.ef_cookie_args.out = out;
-        NtsV.ef_cookie_args.cap = sizeof(out);
+        NtsV.ef_cookie_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Nts.ef_cookie 64B", 100000, (Nts.ef_cookie(nts_work), sink += NtsV.n));
 
         (void)sink;

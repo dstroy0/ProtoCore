@@ -26,7 +26,7 @@ void dbench_run(void)
         char line[64];
         DBENCH_OP("web terminal line (frame build)", 200000, {
             sink += (embed_u32)EMBED_CALL(
-                numer.build, NumerosCfg, .out = line, .cap = sizeof(line), .spec = BENCH_LINE,
+                numer.build, NumerosCfg, .out = line, .cap = EMBED_SIZEOF(line), .spec = BENCH_LINE,
                 .vals = (const mmgr_fval[]){MMGR_VU32(214u), MMGR_VU32(48u), MMGR_VU32(131072u)}, .nvals = 3);
         });
         DBENCH_OP("protocore_web_terminal_client_count", 200000,

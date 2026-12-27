@@ -45,16 +45,16 @@ void test_iec104_i_format_field_layout(void)
 {
     static const embed_u8 ASDU[3] = {0x01, 0x02, 0x03};
     embed_u8 buf[64];
-    embed_word n = protocore_iec104_build_i(buf, sizeof(buf), 1u, 2u, ASDU, sizeof(ASDU));
+    embed_word n = protocore_iec104_build_i(buf, EMBED_SIZEOF(buf), 1u, 2u, ASDU, EMBED_SIZEOF(ASDU));
 
-    TEST_ASSERT_EQUAL_UINT(IEC104_APCI_LEN + sizeof(ASDU), n);
+    TEST_ASSERT_EQUAL_UINT(IEC104_APCI_LEN + EMBED_SIZEOF(ASDU), n);
     TEST_ASSERT_EQUAL_HEX8(IEC_START_104, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(4u + 3u, buf[1]);
     TEST_ASSERT_EQUAL_HEX8(0x02u, buf[2]); // N(S) 1 shifted left one, bit 1 clear
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]);
     TEST_ASSERT_EQUAL_HEX8(0x04u, buf[4]); // N(R) 2 shifted left one
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[5]);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(ASDU, buf + 6, sizeof(ASDU));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(ASDU, buf + 6, EMBED_SIZEOF(ASDU));
 }
 
 // Both sequence numbers are 15 bits: 0 .. 32767. Octet 1 holds the low 7 in its top 7 bits, octet 2
@@ -62,13 +62,13 @@ void test_iec104_i_format_field_layout(void)
 void test_iec104_sequence_numbers_span_fifteen_bits(void)
 {
     static const embed_u16 SEQS[] = {0u, 1u, 127u, 128u, 0x1234u, 32766u, 32767u};
-    for (embed_word i = 0; i < sizeof(SEQS) / sizeof(SEQS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(SEQS) / EMBED_SIZEOF(SEQS[0]); i++)
     {
         embed_u8 buf[16];
         Iec104Apci a;
         embed_word consumed = 0;
         embed_u16 s = SEQS[i];
-        embed_word n = protocore_iec104_build_i(buf, sizeof(buf), s, (embed_u16)(32767u - s), EMBED_NULL, 0);
+        embed_word n = protocore_iec104_build_i(buf, EMBED_SIZEOF(buf), s, (embed_u16)(32767u - s), EMBED_NULL, 0);
 
         TEST_ASSERT_EQUAL_HEX8((embed_u8)((s << 1) & 0xFEu), buf[2]);
         TEST_ASSERT_EQUAL_HEX8((embed_u8)(s >> 7), buf[3]);
@@ -82,7 +82,7 @@ void test_iec104_sequence_numbers_span_fifteen_bits(void)
     }
     // The specific octet pair that the comment above gives.
     embed_u8 buf[16];
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec104_build_i(buf, sizeof(buf), 0x1234u, 0u, EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec104_build_i(buf, EMBED_SIZEOF(buf), 0x1234u, 0u, EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_HEX8(0x68u, buf[2]);
     TEST_ASSERT_EQUAL_HEX8(0x24u, buf[3]);
 }
@@ -93,7 +93,7 @@ void test_iec104_s_format(void)
 {
     embed_u8 buf[16];
     Iec104Apci a;
-    TEST_ASSERT_EQUAL_UINT(IEC104_APCI_LEN, protocore_iec104_build_s(buf, sizeof(buf), 9u));
+    TEST_ASSERT_EQUAL_UINT(IEC104_APCI_LEN, protocore_iec104_build_s(buf, EMBED_SIZEOF(buf), 9u));
     TEST_ASSERT_EQUAL_HEX8(IEC_START_104, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(4u, buf[1]);
     TEST_ASSERT_EQUAL_HEX8(0x01u, buf[2]);
@@ -112,12 +112,12 @@ void test_iec104_u_format_commands(void)
 {
     static const embed_u8 CMDS[] = {IEC104_STARTDT_ACT, IEC104_STARTDT_CON, IEC104_STOPDT_ACT,
                                     IEC104_STOPDT_CON,  IEC104_TESTFR_ACT,  IEC104_TESTFR_CON};
-    for (embed_word i = 0; i < sizeof(CMDS) / sizeof(CMDS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CMDS) / EMBED_SIZEOF(CMDS[0]); i++)
     {
         embed_u8 buf[16];
         Iec104Apci a;
         TEST_ASSERT_EQUAL_HEX8(0x03u, (embed_u8)(CMDS[i] & 0x03u)); // the U-format marker bits
-        TEST_ASSERT_EQUAL_UINT(IEC104_APCI_LEN, protocore_iec104_build_u(buf, sizeof(buf), CMDS[i]));
+        TEST_ASSERT_EQUAL_UINT(IEC104_APCI_LEN, protocore_iec104_build_u(buf, EMBED_SIZEOF(buf), CMDS[i]));
         TEST_ASSERT_EQUAL_HEX8(4u, buf[1]);
         TEST_ASSERT_EQUAL_HEX8(CMDS[i], buf[2]);
         TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]);
@@ -137,11 +137,11 @@ void test_iec104_parse_rejects_malformed_apdus(void)
     static const embed_u8 ASDU[3] = {1, 2, 3};
     embed_u8 buf[32];
     Iec104Apci a;
-    embed_word n = protocore_iec104_build_i(buf, sizeof(buf), 1u, 1u, ASDU, sizeof(ASDU));
+    embed_word n = protocore_iec104_build_i(buf, EMBED_SIZEOF(buf), 1u, 1u, ASDU, EMBED_SIZEOF(ASDU));
 
     TEST_ASSERT_TRUE(protocore_iec104_parse(buf, n, &a, EMBED_NULL));
-    TEST_ASSERT_EQUAL_UINT(sizeof(ASDU), a.asdu_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(ASDU, a.asdu, sizeof(ASDU));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(ASDU), a.asdu_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(ASDU, a.asdu, EMBED_SIZEOF(ASDU));
 
     TEST_ASSERT_FALSE(protocore_iec104_parse(buf, n - 1u, &a, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_iec104_parse(buf, 1u, &a, EMBED_NULL));
@@ -162,14 +162,14 @@ void test_iec104_build_refuses_oversized_or_unbuffered_apdus(void)
 {
     embed_u8 big[250];
     embed_u8 buf[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x5A), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(big)));
 
-    TEST_ASSERT_EQUAL_UINT(255u, protocore_iec104_build_i(buf, sizeof(buf), 0u, 0u, big, 249u));
+    TEST_ASSERT_EQUAL_UINT(255u, protocore_iec104_build_i(buf, EMBED_SIZEOF(buf), 0u, 0u, big, 249u));
     TEST_ASSERT_EQUAL_HEX8(253u, buf[1]);
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec104_build_i(buf, sizeof(buf), 0u, 0u, big, 250u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec104_build_i(buf, EMBED_SIZEOF(buf), 0u, 0u, big, 250u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iec104_build_i(buf, 8u, 0u, 0u, big, 4u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec104_build_i(EMBED_NULL, sizeof(buf), 0u, 0u, EMBED_NULL, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec104_build_i(buf, sizeof(buf), 0u, 0u, EMBED_NULL, 4u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec104_build_i(EMBED_NULL, EMBED_SIZEOF(buf), 0u, 0u, EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec104_build_i(buf, EMBED_SIZEOF(buf), 0u, 0u, EMBED_NULL, 4u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iec104_build_s(buf, IEC104_APCI_LEN - 1u, 0u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iec104_build_u(buf, IEC104_APCI_LEN - 1u, IEC104_STARTDT_ACT));
 }
@@ -195,7 +195,7 @@ void test_asdu_header_field_layout(void)
     h.orig_addr = 0x11u;
     h.common_addr = 0x1234u;
 
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_asdu_build_header(buf, sizeof(buf), &h));
+    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_asdu_build_header(buf, EMBED_SIZEOF(buf), &h));
     TEST_ASSERT_EQUAL_HEX8(13u, buf[0]);   // M_ME_NC_1
     TEST_ASSERT_EQUAL_HEX8(0x83u, buf[1]); // SQ set | count 3
     TEST_ASSERT_EQUAL_HEX8(0x47u, buf[2]); // P/N set | cause 7
@@ -220,13 +220,13 @@ void test_asdu_header_field_layout(void)
     h.sq = EMBED_FALSE;
     h.count = 127u;
     h.cot = IEC_COT_SPONTANEOUS;
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_asdu_build_header(buf, sizeof(buf), &h));
+    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_asdu_build_header(buf, EMBED_SIZEOF(buf), &h));
     TEST_ASSERT_EQUAL_HEX8(0x7Fu, buf[1]);
     TEST_ASSERT_EQUAL_HEX8(0x83u, buf[2]);
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_asdu_build_header(buf, 5u, &h));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_asdu_build_header(EMBED_NULL, sizeof(buf), &h));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_asdu_build_header(buf, sizeof(buf), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_asdu_build_header(EMBED_NULL, EMBED_SIZEOF(buf), &h));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_asdu_build_header(buf, EMBED_SIZEOF(buf), EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_iec_asdu_parse_header(buf, 5u, &got, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_iec_asdu_parse_header(EMBED_NULL, 6u, &got, EMBED_NULL));
 }
@@ -235,20 +235,20 @@ void test_asdu_header_field_layout(void)
 void test_information_object_address_is_three_octets_little_endian(void)
 {
     embed_u8 buf[8];
-    TEST_ASSERT_EQUAL_UINT(3u, protocore_iec_put_ioa(buf, sizeof(buf), 0x123456u));
+    TEST_ASSERT_EQUAL_UINT(3u, protocore_iec_put_ioa(buf, EMBED_SIZEOF(buf), 0x123456u));
     TEST_ASSERT_EQUAL_HEX8(0x56u, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x34u, buf[1]);
     TEST_ASSERT_EQUAL_HEX8(0x12u, buf[2]);
     TEST_ASSERT_EQUAL_HEX32(0x123456u, protocore_iec_get_ioa(buf));
 
-    TEST_ASSERT_EQUAL_UINT(3u, protocore_iec_put_ioa(buf, sizeof(buf), 0xFFFFFFu));
+    TEST_ASSERT_EQUAL_UINT(3u, protocore_iec_put_ioa(buf, EMBED_SIZEOF(buf), 0xFFFFFFu));
     TEST_ASSERT_EQUAL_HEX32(0xFFFFFFu, protocore_iec_get_ioa(buf));
     // The field has three octets. Thus the higher bits do not go into the buffer.
-    TEST_ASSERT_EQUAL_UINT(3u, protocore_iec_put_ioa(buf, sizeof(buf), 0xAB123456u));
+    TEST_ASSERT_EQUAL_UINT(3u, protocore_iec_put_ioa(buf, EMBED_SIZEOF(buf), 0xAB123456u));
     TEST_ASSERT_EQUAL_HEX32(0x123456u, protocore_iec_get_ioa(buf));
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_put_ioa(buf, 2u, 1u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_put_ioa(EMBED_NULL, sizeof(buf), 1u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_put_ioa(EMBED_NULL, EMBED_SIZEOF(buf), 1u));
 }
 
 // --- typed information objects --------------------------------------------------------------------
@@ -261,8 +261,8 @@ void test_single_point_object(void)
     embed_bool on = EMBED_FALSE;
     embed_u8 q = 0;
 
-    TEST_ASSERT_EQUAL_UINT(4u,
-                           protocore_iec_io_build_sp(buf, sizeof(buf), 100u, EMBED_TRUE, IEC_QUAL_NT | IEC_QUAL_IV));
+    TEST_ASSERT_EQUAL_UINT(
+        4u, protocore_iec_io_build_sp(buf, EMBED_SIZEOF(buf), 100u, EMBED_TRUE, IEC_QUAL_NT | IEC_QUAL_IV));
     TEST_ASSERT_EQUAL_HEX8(0x64u, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0xC1u, buf[3]); // NT | IV | SPI
     TEST_ASSERT_TRUE(protocore_iec_io_parse_sp(buf, 4u, &ioa, &on, &q));
@@ -270,7 +270,7 @@ void test_single_point_object(void)
     TEST_ASSERT_TRUE(on);
     TEST_ASSERT_EQUAL_HEX8(IEC_QUAL_NT | IEC_QUAL_IV, q);
 
-    TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_sp(buf, sizeof(buf), 1u, EMBED_FALSE, 0u));
+    TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_sp(buf, EMBED_SIZEOF(buf), 1u, EMBED_FALSE, 0u));
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]);
     TEST_ASSERT_TRUE(protocore_iec_io_parse_sp(buf, 4u, EMBED_NULL, &on, EMBED_NULL));
     TEST_ASSERT_FALSE(on);
@@ -284,13 +284,13 @@ void test_single_point_object(void)
 void test_double_point_object(void)
 {
     static const embed_u8 DPI[] = {IEC_DP_INDETERMINATE, IEC_DP_OFF, IEC_DP_ON, IEC_DP_INDETERMINATE_3};
-    for (embed_word i = 0; i < sizeof(DPI) / sizeof(DPI[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(DPI) / EMBED_SIZEOF(DPI[0]); i++)
     {
         embed_u8 buf[8];
         embed_u32 ioa = 0;
         embed_u8 got = 0xFF;
         embed_u8 q = 0;
-        TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_dp(buf, sizeof(buf), 7u, DPI[i], IEC_QUAL_BL));
+        TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_dp(buf, EMBED_SIZEOF(buf), 7u, DPI[i], IEC_QUAL_BL));
         TEST_ASSERT_EQUAL_HEX8((embed_u8)(IEC_QUAL_BL | DPI[i]), buf[3]);
         TEST_ASSERT_TRUE(protocore_iec_io_parse_dp(buf, 4u, &ioa, &got, &q));
         TEST_ASSERT_EQUAL_UINT32(7u, ioa);
@@ -312,7 +312,7 @@ void test_short_float_measured_value(void)
     float v = 0.0f;
     embed_u8 qds = 0;
 
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec_io_build_float(buf, sizeof(buf), 0x010203u, 1.0f, IEC_QUAL_OV));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec_io_build_float(buf, EMBED_SIZEOF(buf), 0x010203u, 1.0f, IEC_QUAL_OV));
     TEST_ASSERT_EQUAL_HEX8(0x03u, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x02u, buf[1]);
     TEST_ASSERT_EQUAL_HEX8(0x01u, buf[2]);
@@ -328,7 +328,7 @@ void test_short_float_measured_value(void)
     TEST_ASSERT_EQUAL_HEX8(IEC_QUAL_OV, qds);
 
     // -2.0 is sign 1, biased exponent 128 (0x80), zero significand: 1 10000000 0000... = 0xC0000000.
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec_io_build_float(buf, sizeof(buf), 0u, -2.0f, 0u));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec_io_build_float(buf, EMBED_SIZEOF(buf), 0u, -2.0f, 0u));
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[4]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[5]);
@@ -352,13 +352,14 @@ void test_scaled_measured_value(void)
         {0, 0x00, 0x00},   {1, 0x01, 0x00},     {-1, 0xFF, 0xFF},
         {256, 0x00, 0x01}, {32767, 0xFF, 0x7F}, {-32768, 0x00, 0x80},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         embed_u8 buf[8];
         embed_u32 ioa = 0;
         embed_i16 v = 0;
         embed_u8 qds = 0;
-        TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_scaled(buf, sizeof(buf), 5u, CASES[i].value, IEC_QUAL_SB));
+        TEST_ASSERT_EQUAL_UINT(6u,
+                               protocore_iec_io_build_scaled(buf, EMBED_SIZEOF(buf), 5u, CASES[i].value, IEC_QUAL_SB));
         TEST_ASSERT_EQUAL_HEX8(CASES[i].lo, buf[3]);
         TEST_ASSERT_EQUAL_HEX8(CASES[i].hi, buf[4]);
         TEST_ASSERT_EQUAL_HEX8(IEC_QUAL_SB, buf[5]);
@@ -381,29 +382,29 @@ void test_normalized_measured_value(void)
     embed_u8 buf[8];
     float v = 0.0f;
 
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, sizeof(buf), 1u, 0.5f, 0u));
+    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, 0.5f, 0u));
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]); // 0.5 * 32768 = 16384 = 0x4000
     TEST_ASSERT_EQUAL_HEX8(0x40u, buf[4]);
     TEST_ASSERT_TRUE(protocore_iec_io_parse_normalized(buf, 6u, EMBED_NULL, &v, EMBED_NULL));
     TEST_ASSERT_EQUAL_FLOAT(0.5f, v);
 
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, sizeof(buf), 1u, -1.0f, 0u));
+    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, -1.0f, 0u));
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]); // -1 * 32768 = -32768 = 0x8000
     TEST_ASSERT_EQUAL_HEX8(0x80u, buf[4]);
     TEST_ASSERT_TRUE(protocore_iec_io_parse_normalized(buf, 6u, EMBED_NULL, &v, EMBED_NULL));
     TEST_ASSERT_EQUAL_FLOAT(-1.0f, v);
 
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, sizeof(buf), 1u, 1.0f, 0u));
+    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, 1.0f, 0u));
     TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[3]); // saturated to 32767 = 0x7FFF
     TEST_ASSERT_EQUAL_HEX8(0x7Fu, buf[4]);
     TEST_ASSERT_TRUE(protocore_iec_io_parse_normalized(buf, 6u, EMBED_NULL, &v, EMBED_NULL));
     TEST_ASSERT_EQUAL_FLOAT(32767.0f / 32768.0f, v);
 
     // Values beyond the interval clamp to the field and not wrapping through it.
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, sizeof(buf), 1u, -4.0f, 0u));
+    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, -4.0f, 0u));
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]);
     TEST_ASSERT_EQUAL_HEX8(0x80u, buf[4]);
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, sizeof(buf), 1u, 4.0f, 0u));
+    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, 4.0f, 0u));
     TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[3]);
     TEST_ASSERT_EQUAL_HEX8(0x7Fu, buf[4]);
 
@@ -421,7 +422,7 @@ void test_integrated_totals_counter(void)
     embed_u8 seq = 0;
     embed_u8 notation = (embed_u8)(IEC_BCR_CY | IEC_BCR_IV | 5u);
 
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec_io_build_counter(buf, sizeof(buf), 9u, 1000, notation));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec_io_build_counter(buf, EMBED_SIZEOF(buf), 9u, 1000, notation));
     TEST_ASSERT_EQUAL_HEX8(0xE8u, buf[3]); // 1000 = 0x000003E8
     TEST_ASSERT_EQUAL_HEX8(0x03u, buf[4]);
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[5]);
@@ -437,7 +438,7 @@ void test_integrated_totals_counter(void)
     TEST_ASSERT_TRUE((seq & IEC_BCR_IV) != 0);
     TEST_ASSERT_TRUE((seq & IEC_BCR_CA) == 0);
 
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec_io_build_counter(buf, sizeof(buf), 0u, -1, 0u));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec_io_build_counter(buf, EMBED_SIZEOF(buf), 0u, -1, 0u));
     TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[3]); // two's complement -1
     TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[6]);
     TEST_ASSERT_TRUE(protocore_iec_io_parse_counter(buf, 8u, EMBED_NULL, &v, EMBED_NULL));
@@ -456,20 +457,20 @@ void test_single_command_object(void)
     embed_bool on = EMBED_FALSE;
     embed_bool sel = EMBED_FALSE;
 
-    TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_sc(buf, sizeof(buf), 3u, EMBED_TRUE, EMBED_TRUE));
+    TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_sc(buf, EMBED_SIZEOF(buf), 3u, EMBED_TRUE, EMBED_TRUE));
     TEST_ASSERT_EQUAL_HEX8(0x81u, buf[3]);
     TEST_ASSERT_TRUE(protocore_iec_io_parse_sc(buf, 4u, &ioa, &on, &sel));
     TEST_ASSERT_EQUAL_UINT32(3u, ioa);
     TEST_ASSERT_TRUE(on);
     TEST_ASSERT_TRUE(sel);
 
-    TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_sc(buf, sizeof(buf), 3u, EMBED_TRUE, EMBED_FALSE));
+    TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_sc(buf, EMBED_SIZEOF(buf), 3u, EMBED_TRUE, EMBED_FALSE));
     TEST_ASSERT_EQUAL_HEX8(0x01u, buf[3]);
     TEST_ASSERT_TRUE(protocore_iec_io_parse_sc(buf, 4u, EMBED_NULL, &on, &sel));
     TEST_ASSERT_TRUE(on);
     TEST_ASSERT_FALSE(sel);
 
-    TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_sc(buf, sizeof(buf), 3u, EMBED_FALSE, EMBED_FALSE));
+    TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_sc(buf, EMBED_SIZEOF(buf), 3u, EMBED_FALSE, EMBED_FALSE));
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[3]);
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_io_build_sc(buf, 3u, 0u, EMBED_TRUE, EMBED_FALSE));
@@ -486,7 +487,7 @@ void test_double_command_object(void)
     embed_u8 qu = 0;
     embed_bool sel = EMBED_FALSE;
 
-    TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_dc(buf, sizeof(buf), 11u, IEC_DP_ON, 3u, EMBED_TRUE));
+    TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_dc(buf, EMBED_SIZEOF(buf), 11u, IEC_DP_ON, 3u, EMBED_TRUE));
     TEST_ASSERT_EQUAL_HEX8(0x8Eu, buf[3]); // S/E | (3 << 2) | 2
     TEST_ASSERT_TRUE(protocore_iec_io_parse_dc(buf, 4u, &ioa, &dcs, &qu, &sel));
     TEST_ASSERT_EQUAL_UINT32(11u, ioa);
@@ -495,7 +496,7 @@ void test_double_command_object(void)
     TEST_ASSERT_TRUE(sel);
 
     // The qualifier has five bits. Thus its largest value fills bits 3-7, and S/E stays 0.
-    TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_dc(buf, sizeof(buf), 0u, IEC_DP_OFF, 31u, EMBED_FALSE));
+    TEST_ASSERT_EQUAL_UINT(4u, protocore_iec_io_build_dc(buf, EMBED_SIZEOF(buf), 0u, IEC_DP_OFF, 31u, EMBED_FALSE));
     TEST_ASSERT_EQUAL_HEX8(0x7Du, buf[3]);
     TEST_ASSERT_TRUE(protocore_iec_io_parse_dc(buf, 4u, EMBED_NULL, &dcs, &qu, &sel));
     TEST_ASSERT_EQUAL_UINT8(IEC_DP_OFF, dcs);
@@ -516,7 +517,7 @@ void test_ft12_fixed_length_frame(void)
     Iec101Frame f;
     embed_word consumed = 0;
 
-    TEST_ASSERT_EQUAL_UINT(5u, protocore_iec101_build_fixed(buf, sizeof(buf), 0x49u, 0x01u));
+    TEST_ASSERT_EQUAL_UINT(5u, protocore_iec101_build_fixed(buf, EMBED_SIZEOF(buf), 0x49u, 0x01u));
     TEST_ASSERT_EQUAL_HEX8(IEC_START_FIXED, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x49u, buf[1]);
     TEST_ASSERT_EQUAL_HEX8(0x01u, buf[2]);
@@ -531,12 +532,12 @@ void test_ft12_fixed_length_frame(void)
     TEST_ASSERT_EQUAL_UINT(5u, consumed);
 
     // The sum wraps at 256. Only that wrap lets large fields give the check octet.
-    TEST_ASSERT_EQUAL_UINT(5u, protocore_iec101_build_fixed(buf, sizeof(buf), 0xFFu, 0x02u));
+    TEST_ASSERT_EQUAL_UINT(5u, protocore_iec101_build_fixed(buf, EMBED_SIZEOF(buf), 0xFFu, 0x02u));
     TEST_ASSERT_EQUAL_HEX8(0x01u, buf[3]);
     TEST_ASSERT_TRUE(protocore_iec101_parse(buf, 5u, &f, EMBED_NULL));
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_fixed(buf, 4u, 0u, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_fixed(EMBED_NULL, sizeof(buf), 0u, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_fixed(EMBED_NULL, EMBED_SIZEOF(buf), 0u, 0u));
 }
 
 // The frame of variable length is 68 L L 68 C A <ASDU> CS 16. L counts the octets of the control, the address and the
@@ -548,15 +549,15 @@ void test_ft12_variable_length_frame(void)
     Iec101Frame f;
     embed_word consumed = 0;
 
-    embed_word n = protocore_iec101_build_variable(buf, sizeof(buf), 0x73u, 0x01u, ASDU, sizeof(ASDU));
-    TEST_ASSERT_EQUAL_UINT(6u + 2u + sizeof(ASDU), n);
+    embed_word n = protocore_iec101_build_variable(buf, EMBED_SIZEOF(buf), 0x73u, 0x01u, ASDU, EMBED_SIZEOF(ASDU));
+    TEST_ASSERT_EQUAL_UINT(6u + 2u + EMBED_SIZEOF(ASDU), n);
     TEST_ASSERT_EQUAL_HEX8(IEC_START_104, buf[0]); // the variable frame shares the 0x68 start octet
     TEST_ASSERT_EQUAL_HEX8(8u, buf[1]);            // L = 2 + 6
     TEST_ASSERT_EQUAL_HEX8(8u, buf[2]);            // repeated. Thus a corrupted length is detectable
     TEST_ASSERT_EQUAL_HEX8(IEC_START_104, buf[3]);
     TEST_ASSERT_EQUAL_HEX8(0x73u, buf[4]);
     TEST_ASSERT_EQUAL_HEX8(0x01u, buf[5]);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(ASDU, buf + 6, sizeof(ASDU));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(ASDU, buf + 6, EMBED_SIZEOF(ASDU));
     TEST_ASSERT_EQUAL_HEX8(sum8(buf + 4, 8u), buf[12]);
     TEST_ASSERT_EQUAL_HEX8(IEC_STOP, buf[13]);
 
@@ -564,12 +565,12 @@ void test_ft12_variable_length_frame(void)
     TEST_ASSERT_FALSE(f.fixed);
     TEST_ASSERT_EQUAL_HEX8(0x73u, f.control);
     TEST_ASSERT_EQUAL_HEX8(0x01u, f.addr);
-    TEST_ASSERT_EQUAL_UINT8(sizeof(ASDU), f.asdu_len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(ASDU, f.asdu, sizeof(ASDU));
+    TEST_ASSERT_EQUAL_UINT8(EMBED_SIZEOF(ASDU), f.asdu_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(ASDU, f.asdu, EMBED_SIZEOF(ASDU));
     TEST_ASSERT_EQUAL_UINT(n, consumed);
 
     // A variable frame with an empty ASDU is legal. L is 2, and the parse gives no ASDU.
-    n = protocore_iec101_build_variable(buf, sizeof(buf), 0x53u, 0x02u, EMBED_NULL, 0u);
+    n = protocore_iec101_build_variable(buf, EMBED_SIZEOF(buf), 0x53u, 0x02u, EMBED_NULL, 0u);
     TEST_ASSERT_EQUAL_UINT(8u, n);
     TEST_ASSERT_EQUAL_HEX8(2u, buf[1]);
     TEST_ASSERT_TRUE(protocore_iec101_parse(buf, n, &f, EMBED_NULL));
@@ -584,7 +585,7 @@ void test_ft12_parse_rejects_corrupted_frames(void)
     static const embed_u8 ASDU[4] = {1, 2, 3, 4};
     embed_u8 buf[32];
     Iec101Frame f;
-    embed_word n = protocore_iec101_build_variable(buf, sizeof(buf), 0x73u, 0x01u, ASDU, sizeof(ASDU));
+    embed_word n = protocore_iec101_build_variable(buf, EMBED_SIZEOF(buf), 0x73u, 0x01u, ASDU, EMBED_SIZEOF(ASDU));
     TEST_ASSERT_TRUE(protocore_iec101_parse(buf, n, &f, EMBED_NULL));
 
     embed_u8 saved = buf[2];
@@ -613,7 +614,7 @@ void test_ft12_parse_rejects_corrupted_frames(void)
     TEST_ASSERT_FALSE(protocore_iec101_parse(buf, n, EMBED_NULL, EMBED_NULL));
 
     // The parse also refuses a frame of fixed length with a wrong check octet or stop octet.
-    TEST_ASSERT_EQUAL_UINT(5u, protocore_iec101_build_fixed(buf, sizeof(buf), 0x49u, 0x01u));
+    TEST_ASSERT_EQUAL_UINT(5u, protocore_iec101_build_fixed(buf, EMBED_SIZEOF(buf), 0x49u, 0x01u));
     buf[3] = 0x00u;
     TEST_ASSERT_FALSE(protocore_iec101_parse(buf, 5u, &f, EMBED_NULL));
     buf[3] = 0x4Au;
@@ -630,15 +631,15 @@ void test_ft12_build_refuses_oversized_or_unbuffered_frames(void)
 {
     embed_u8 big[254];
     embed_u8 buf[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x5A), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(big)));
 
-    TEST_ASSERT_EQUAL_UINT(261u, protocore_iec101_build_variable(buf, sizeof(buf), 0u, 0u, big, 253u));
+    TEST_ASSERT_EQUAL_UINT(261u, protocore_iec101_build_variable(buf, EMBED_SIZEOF(buf), 0u, 0u, big, 253u));
     TEST_ASSERT_EQUAL_HEX8(255u, buf[1]);
     TEST_ASSERT_EQUAL_UINT(12u, protocore_iec101_build_variable(buf, 12u, 0u, 0u, big, 4u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(buf, 11u, 0u, 0u, big, 4u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(buf, sizeof(buf), 0u, 0u, big, 254u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(EMBED_NULL, sizeof(buf), 0u, 0u, EMBED_NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(buf, sizeof(buf), 0u, 0u, EMBED_NULL, 4u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(buf, EMBED_SIZEOF(buf), 0u, 0u, big, 254u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(EMBED_NULL, EMBED_SIZEOF(buf), 0u, 0u, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(buf, EMBED_SIZEOF(buf), 0u, 0u, EMBED_NULL, 4u));
 }
 
 // --- the bounds of each builder and each parser ---------------------------------------------------
@@ -687,11 +688,11 @@ void test_each_builder_needs_its_whole_object(void)
     embed_u8 buf[8];
     for (embed_word which = 0u; which < BUILDERS; which++)
     {
-        TEST_ASSERT_EQUAL_UINT(0u, build_one(which, EMBED_NULL, sizeof(buf)));
+        TEST_ASSERT_EQUAL_UINT(0u, build_one(which, EMBED_NULL, EMBED_SIZEOF(buf)));
         TEST_ASSERT_EQUAL_UINT(0u, build_one(which, buf, BUILT[which] - 1u));
         TEST_ASSERT_EQUAL_UINT(BUILT[which], build_one(which, buf, BUILT[which]));
     }
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_asdu_build_header(buf, sizeof(buf), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_asdu_build_header(buf, EMBED_SIZEOF(buf), EMBED_NULL));
 }
 
 // The kinds of object parser, with the octets that each one needs in PARSED.
@@ -728,7 +729,7 @@ void test_each_parser_needs_its_whole_object(void)
     static const embed_u8 OBJECT[8] = {0};
     for (embed_word which = 0u; which < PARSERS; which++)
     {
-        TEST_ASSERT_FALSE(parse_one(which, EMBED_NULL, sizeof(OBJECT)));
+        TEST_ASSERT_FALSE(parse_one(which, EMBED_NULL, EMBED_SIZEOF(OBJECT)));
         TEST_ASSERT_FALSE(parse_one(which, OBJECT, PARSED[which] - 1u));
         TEST_ASSERT_TRUE(parse_one(which, OBJECT, PARSED[which]));
     }
@@ -744,25 +745,25 @@ void test_the_frame_parsers_refuse_an_absent_operand(void)
     Iec104Apci apci;
     IecAsduHeader header;
     Iec101Frame frame;
-    TEST_ASSERT_TRUE(protocore_iec104_parse(U_FRAME, sizeof(U_FRAME), &apci, EMBED_NULL));
-    TEST_ASSERT_FALSE(protocore_iec104_parse(EMBED_NULL, sizeof(U_FRAME), &apci, EMBED_NULL));
-    TEST_ASSERT_FALSE(protocore_iec104_parse(U_FRAME, sizeof(U_FRAME), EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_TRUE(protocore_iec104_parse(U_FRAME, EMBED_SIZEOF(U_FRAME), &apci, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_iec104_parse(EMBED_NULL, EMBED_SIZEOF(U_FRAME), &apci, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_iec104_parse(U_FRAME, EMBED_SIZEOF(U_FRAME), EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_iec104_parse(U_FRAME, 1u, &apci, EMBED_NULL));
 
-    TEST_ASSERT_TRUE(protocore_iec_asdu_parse_header(HEADER, sizeof(HEADER), &header, EMBED_NULL));
-    TEST_ASSERT_FALSE(protocore_iec_asdu_parse_header(EMBED_NULL, sizeof(HEADER), &header, EMBED_NULL));
-    TEST_ASSERT_FALSE(protocore_iec_asdu_parse_header(HEADER, sizeof(HEADER), EMBED_NULL, EMBED_NULL));
-    TEST_ASSERT_FALSE(protocore_iec_asdu_parse_header(HEADER, sizeof(HEADER) - 1u, &header, EMBED_NULL));
+    TEST_ASSERT_TRUE(protocore_iec_asdu_parse_header(HEADER, EMBED_SIZEOF(HEADER), &header, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_iec_asdu_parse_header(EMBED_NULL, EMBED_SIZEOF(HEADER), &header, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_iec_asdu_parse_header(HEADER, EMBED_SIZEOF(HEADER), EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_iec_asdu_parse_header(HEADER, EMBED_SIZEOF(HEADER) - 1u, &header, EMBED_NULL));
 
-    TEST_ASSERT_TRUE(protocore_iec101_parse(FIXED, sizeof(FIXED), &frame, EMBED_NULL));
-    TEST_ASSERT_TRUE(protocore_iec101_parse(VARIABLE, sizeof(VARIABLE), &frame, EMBED_NULL));
+    TEST_ASSERT_TRUE(protocore_iec101_parse(FIXED, EMBED_SIZEOF(FIXED), &frame, EMBED_NULL));
+    TEST_ASSERT_TRUE(protocore_iec101_parse(VARIABLE, EMBED_SIZEOF(VARIABLE), &frame, EMBED_NULL));
     TEST_ASSERT_NULL(frame.asdu);
-    TEST_ASSERT_FALSE(protocore_iec101_parse(EMBED_NULL, sizeof(FIXED), &frame, EMBED_NULL));
-    TEST_ASSERT_FALSE(protocore_iec101_parse(FIXED, sizeof(FIXED), EMBED_NULL, EMBED_NULL));
-    for (embed_word len = 0u; len < sizeof(VARIABLE); len++)
+    TEST_ASSERT_FALSE(protocore_iec101_parse(EMBED_NULL, EMBED_SIZEOF(FIXED), &frame, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_iec101_parse(FIXED, EMBED_SIZEOF(FIXED), EMBED_NULL, EMBED_NULL));
+    for (embed_word len = 0u; len < EMBED_SIZEOF(VARIABLE); len++)
     {
         TEST_ASSERT_FALSE(protocore_iec101_parse(VARIABLE, len, &frame, EMBED_NULL));
-        TEST_ASSERT_TRUE(len >= sizeof(FIXED) || !protocore_iec101_parse(FIXED, len, &frame, EMBED_NULL));
+        TEST_ASSERT_TRUE(len >= EMBED_SIZEOF(FIXED) || !protocore_iec101_parse(FIXED, len, &frame, EMBED_NULL));
     }
 }
 
@@ -771,25 +772,25 @@ void test_ft12_each_wrong_octet_is_refused(void)
 {
     static const embed_u8 VARIABLE[9] = {IEC_START_104, 3u, 3u, IEC_START_104, 0x73u, 1u, 0x05u, 0x79u, IEC_STOP};
     static const embed_u8 FIXED[5] = {IEC_START_FIXED, 0x49u, 1u, 0x4Au, IEC_STOP};
-    embed_u8 bad[sizeof(VARIABLE)];
+    embed_u8 bad[EMBED_SIZEOF(VARIABLE)];
     Iec101Frame frame;
-    TEST_ASSERT_TRUE(protocore_iec101_parse(VARIABLE, sizeof(VARIABLE), &frame, EMBED_NULL));
+    TEST_ASSERT_TRUE(protocore_iec101_parse(VARIABLE, EMBED_SIZEOF(VARIABLE), &frame, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT(1u, frame.asdu_len);
-    for (embed_word at = 0u; at < sizeof(VARIABLE); at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(VARIABLE); at++)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = VARIABLE, .bytes = sizeof(VARIABLE));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = VARIABLE, .bytes = EMBED_SIZEOF(VARIABLE));
         bad[at] = (embed_u8)(bad[at] ^ 1u);
-        TEST_ASSERT_FALSE(protocore_iec101_parse(bad, sizeof(bad), &frame, EMBED_NULL));
+        TEST_ASSERT_FALSE(protocore_iec101_parse(bad, EMBED_SIZEOF(bad), &frame, EMBED_NULL));
     }
-    for (embed_word at = 0u; at < sizeof(FIXED); at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(FIXED); at++)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = FIXED, .bytes = sizeof(FIXED));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = FIXED, .bytes = EMBED_SIZEOF(FIXED));
         bad[at] = (embed_u8)(bad[at] ^ 1u);
-        TEST_ASSERT_FALSE(protocore_iec101_parse(bad, sizeof(FIXED), &frame, EMBED_NULL));
+        TEST_ASSERT_FALSE(protocore_iec101_parse(bad, EMBED_SIZEOF(FIXED), &frame, EMBED_NULL));
     }
     // A length of 1 has no room for the control and the address.
     static const embed_u8 SHORT_LEN[7] = {IEC_START_104, 1u, 1u, IEC_START_104, 0x73u, 0x73u, IEC_STOP};
-    TEST_ASSERT_FALSE(protocore_iec101_parse(SHORT_LEN, sizeof(SHORT_LEN), &frame, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_iec101_parse(SHORT_LEN, EMBED_SIZEOF(SHORT_LEN), &frame, EMBED_NULL));
 }
 
 // A value past the range of the field takes the end of the range, also where the product passes 32 bits. A NaN has no
@@ -801,14 +802,14 @@ void test_a_normalized_value_is_clamped(void)
     embed_u8 buf[6];
     for (embed_word k = 0u; k < 4u; k++)
     {
-        TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, sizeof(buf), 1u, VALUE[k], 0u));
+        TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, VALUE[k], 0u));
         TEST_ASSERT_EQUAL_HEX16(WIRE[k], (embed_u16)(buf[3] | (buf[4] << 8)));
     }
     embed_u32 ioa = 0u;
     float value = 0.0f;
     embed_u8 quality = 0u;
-    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, sizeof(buf), 0x010203u, -2.0f, 0x80u));
-    TEST_ASSERT_TRUE(protocore_iec_io_parse_normalized(buf, sizeof(buf), &ioa, &value, &quality));
+    TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 0x010203u, -2.0f, 0x80u));
+    TEST_ASSERT_TRUE(protocore_iec_io_parse_normalized(buf, EMBED_SIZEOF(buf), &ioa, &value, &quality));
     TEST_ASSERT_EQUAL_HEX32(0x010203u, ioa);
     TEST_ASSERT_TRUE(value == -1.0f);
     TEST_ASSERT_EQUAL_HEX8(0x80u, quality);
@@ -816,14 +817,15 @@ void test_a_normalized_value_is_clamped(void)
     float nan = 1e30f;
     nan = nan * nan;
     nan = nan - nan; // infinity less infinity
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_io_build_normalized(buf, sizeof(buf), 1u, nan, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec_io_build_normalized(buf, EMBED_SIZEOF(buf), 1u, nan, 0u));
 }
 
 // The variable frame builder takes an ASDU of no octets, and refuses a length with no octets behind it.
 void test_ft12_builder_operands(void)
 {
     embed_u8 buf[8];
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec101_build_variable(buf, sizeof(buf), 0x73u, 1u, EMBED_NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(buf, sizeof(buf), 0x73u, 1u, EMBED_NULL, 1u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(EMBED_NULL, sizeof(buf), 0x73u, 1u, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_iec101_build_variable(buf, EMBED_SIZEOF(buf), 0x73u, 1u, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_iec101_build_variable(buf, EMBED_SIZEOF(buf), 0x73u, 1u, EMBED_NULL, 1u));
+    TEST_ASSERT_EQUAL_UINT(0u,
+                           protocore_iec101_build_variable(EMBED_NULL, EMBED_SIZEOF(buf), 0x73u, 1u, EMBED_NULL, 0u));
 }

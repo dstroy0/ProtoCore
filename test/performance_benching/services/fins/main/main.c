@@ -49,12 +49,12 @@ void dbench_run(void)
     // (same bytes as test_build_command_bytes / test_parse_command in test/test_fins).
     embed_u8 parse_src[32];
     FinsV.build_command_args.buf = parse_src;
-    FinsV.build_command_args.cap = sizeof(parse_src);
+    FinsV.build_command_args.cap = EMBED_SIZEOF(parse_src);
     FinsV.build_command_args.h = &h;
     FinsV.build_command_args.mrc = 0x01;
     FinsV.build_command_args.src = 0x01;
     FinsV.build_command_args.params = params;
-    FinsV.build_command_args.params_len = sizeof(params);
+    FinsV.build_command_args.params_len = EMBED_SIZEOF(params);
     Fins.build_command(fins_work);
     embed_word parse_src_len = FinsV.n;
 
@@ -74,15 +74,15 @@ void dbench_run(void)
         FinsResponse resp_out;
 
         FinsV.build_command_args.buf = cmd_buf;
-        FinsV.build_command_args.cap = sizeof(cmd_buf);
+        FinsV.build_command_args.cap = EMBED_SIZEOF(cmd_buf);
         FinsV.build_command_args.h = &h;
         FinsV.build_command_args.mrc = 0x05;
         FinsV.build_command_args.src = 0x01;
         FinsV.build_command_args.params = params;
-        FinsV.build_command_args.params_len = sizeof(params);
+        FinsV.build_command_args.params_len = EMBED_SIZEOF(params);
         DBENCH_OP("Fins.build_command", 50000, sink += (Fins.build_command(fins_work), FinsV.n));
         FinsV.build_memory_area_read_args.buf = mar_buf;
-        FinsV.build_memory_area_read_args.cap = sizeof(mar_buf);
+        FinsV.build_memory_area_read_args.cap = EMBED_SIZEOF(mar_buf);
         FinsV.build_memory_area_read_args.h = &h;
         FinsV.build_memory_area_read_args.area = 0xB0;
         FinsV.build_memory_area_read_args.address = 100;
@@ -94,7 +94,7 @@ void dbench_run(void)
         FinsV.parse_command_args.out = &cmd_out;
         DBENCH_OP("Fins.parse_command", 50000, sink += (Fins.parse_command(fins_work), FinsV.ok) ? 1 : 0);
         FinsV.parse_response_args.buf = resp_ok;
-        FinsV.parse_response_args.len = sizeof(resp_ok);
+        FinsV.parse_response_args.len = EMBED_SIZEOF(resp_ok);
         FinsV.parse_response_args.out = &resp_out;
         DBENCH_OP("Fins.parse_response", 50000, sink += (Fins.parse_response(fins_work), FinsV.ok) ? 1 : 0);
         (void)sink;

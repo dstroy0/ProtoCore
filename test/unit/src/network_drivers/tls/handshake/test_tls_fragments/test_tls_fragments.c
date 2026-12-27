@@ -74,7 +74,7 @@ static int record_give(TlsConn *end, const embed_u8 *record, embed_word length)
     TlsConnectionV.conn = end;
     TlsConnectionV.io.rx_len = length;
     TlsConnectionV.out_args.out = (end == &g_client) ? g_client_out : g_server_out;
-    TlsConnectionV.out_args.out_cap = sizeof(g_client_out);
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(g_client_out);
     TlsConnection.process(EMBED_NULL);
     return TlsConnectionV.i32;
 }
@@ -87,7 +87,7 @@ static int plain_give(TlsConn *end, embed_u8 type, const embed_u8 *fragment, emb
     TlsRecordV.plain.fragment = fragment;
     TlsRecordV.plain.frag_len = length;
     TlsRecordV.out_args.out = record;
-    TlsRecordV.out_args.out_cap = sizeof(record);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(record);
     TlsRecord.plaintext_build(EMBED_NULL);
     TEST_ASSERT_NOT_EQUAL(0u, TlsRecordV.n);
     return record_give(end, record, TlsRecordV.n);
@@ -102,7 +102,7 @@ static int sealed_give(embed_u8 type, const embed_u8 *content, embed_word length
     TlsRecordV.sealed.pt = content;
     TlsRecordV.sealed.pt_len = length;
     TlsRecordV.out_args.out = record;
-    TlsRecordV.out_args.out_cap = sizeof(record);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(record);
     TlsRecord.protect(EMBED_NULL);
     TEST_ASSERT_NOT_EQUAL(0u, TlsRecordV.n);
     return record_give(&g_client, record, TlsRecordV.n);
@@ -120,7 +120,7 @@ static void ends_begin(void)
     end_init(&g_server, TLS_ROLE_SERVER, &g_server_config);
     TlsConnectionV.conn = &g_client;
     TlsConnectionV.out_args.out = g_client_out;
-    TlsConnectionV.out_args.out_cap = sizeof(g_client_out);
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(g_client_out);
     TlsConnection.start(EMBED_NULL);
     TEST_ASSERT_GREATER_THAN_size_t(5u, TlsConnectionV.n);
     g_hello_length = TlsConnectionV.n - 5u;
@@ -156,7 +156,7 @@ static void flight_open(void)
         TlsRecordV.sealed.rec_len = length;
         TlsRecordV.sealed.info = &info;
         TlsRecordV.out_args.out = g_flight + g_flight_length;
-        TlsRecordV.out_args.out_cap = sizeof(g_flight) - g_flight_length;
+        TlsRecordV.out_args.out_cap = EMBED_SIZEOF(g_flight) - g_flight_length;
         TlsRecord.unprotect(EMBED_NULL);
         TEST_ASSERT_TRUE(TlsRecordV.ok);
         g_finished_at = g_flight_length;
@@ -184,8 +184,8 @@ void setUp(void)
         g_server_scalar[k] = (embed_u8)(0x71u + k);
         g_random[k] = (embed_u8)(0xA0u + k);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_client_config, .val = 0, .bytes = sizeof(g_client_config));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_server_config, .val = 0, .bytes = sizeof(g_server_config));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_client_config, .val = 0, .bytes = EMBED_SIZEOF(g_client_config));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_server_config, .val = 0, .bytes = EMBED_SIZEOF(g_server_config));
     g_client_config.ephemeral_priv = g_client_scalar;
     g_client_config.random = g_random;
     g_client_config.peer_pub = SERVER_PUB;
@@ -285,7 +285,7 @@ void test_rfc8446_s5_1_a_record_of_another_type_inside_a_message_is_refused(void
     // The client waits for the rest of the ServerHello
     ends_begin();
     static const embed_u8 PART[6] = {TLS_HS_SERVER_HELLO, 0x00, 0x00, 0x40, 0x03, 0x03};
-    TEST_ASSERT_EQUAL_INT(0, plain_give(&g_client, PROTOCORE_TLS_CT_HANDSHAKE, PART, sizeof(PART)));
+    TEST_ASSERT_EQUAL_INT(0, plain_give(&g_client, PROTOCORE_TLS_CT_HANDSHAKE, PART, EMBED_SIZEOF(PART)));
     TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u));
     TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));
 
@@ -334,7 +334,7 @@ void test_rfc8446_s5_1_an_empty_handshake_record_is_refused(void)
 {
     static const embed_u8 EMPTY[5] = {PROTOCORE_TLS_CT_HANDSHAKE, 0x03, 0x03, 0x00, 0x00};
     ends_begin();
-    TEST_ASSERT_EQUAL_INT(-1, record_give(&g_server, EMPTY, sizeof(EMPTY)));
+    TEST_ASSERT_EQUAL_INT(-1, record_give(&g_server, EMPTY, EMBED_SIZEOF(EMPTY)));
     TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_server));
 }
 
@@ -343,12 +343,13 @@ void test_a_message_past_the_room_of_this_end_is_refused_at_its_header(void)
 {
     static const embed_u8 LARGE[4] = {TLS_HS_CLIENT_HELLO, 0x00, 0xFF, 0xFF};
     ends_begin();
-    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, LARGE, sizeof(LARGE)));
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, LARGE, EMBED_SIZEOF(LARGE)));
     TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_INTERNAL_ERROR, alert_of(&g_server));
 
     static const embed_u8 LARGE_CERTIFICATE[4] = {TLS_HS_CERTIFICATE, 0x00, 0xFF, 0xFF};
     flight_open();
-    TEST_ASSERT_EQUAL_INT(-1, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, LARGE_CERTIFICATE, sizeof(LARGE_CERTIFICATE)));
+    TEST_ASSERT_EQUAL_INT(-1,
+                          sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, LARGE_CERTIFICATE, EMBED_SIZEOF(LARGE_CERTIFICATE)));
     TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_INTERNAL_ERROR, alert_of(&g_client));
 }
 
@@ -393,16 +394,16 @@ void test_rfc8446_s6_an_alert_in_the_handshake(void)
     static const embed_u8 CANCELED[2] = {1u, TLS_ALERT_USER_CANCELED};
     static const embed_u8 CLOSE[2] = {1u, TLS_ALERT_CLOSE_NOTIFY};
     flight_open();
-    TEST_ASSERT_EQUAL_INT(-1, sealed_give(PROTOCORE_TLS_CT_ALERT, FATAL, sizeof(FATAL)));
+    TEST_ASSERT_EQUAL_INT(-1, sealed_give(PROTOCORE_TLS_CT_ALERT, FATAL, EMBED_SIZEOF(FATAL)));
     TEST_ASSERT_EQUAL_UINT8(0u, alert_of(&g_client));
     TEST_ASSERT_FALSE(established(&g_client));
 
     flight_open();
-    TEST_ASSERT_EQUAL_INT(0, sealed_give(PROTOCORE_TLS_CT_ALERT, CANCELED, sizeof(CANCELED)));
+    TEST_ASSERT_EQUAL_INT(0, sealed_give(PROTOCORE_TLS_CT_ALERT, CANCELED, EMBED_SIZEOF(CANCELED)));
     both_ends_complete(sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, g_flight_length));
 
     ends_begin();
-    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_client, PROTOCORE_TLS_CT_ALERT, CLOSE, sizeof(CLOSE)));
+    TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_client, PROTOCORE_TLS_CT_ALERT, CLOSE, EMBED_SIZEOF(CLOSE)));
     TEST_ASSERT_EQUAL_UINT8(0u, alert_of(&g_client));
 }
 
@@ -416,9 +417,9 @@ void test_the_credential_that_the_configuration_names(void)
     both_ends_complete(sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, g_flight_length));
 
     g_client_config.ca_der = ANCHOR;
-    g_client_config.ca_len = sizeof(ANCHOR);
+    g_client_config.ca_len = EMBED_SIZEOF(ANCHOR);
     g_server_config.cert_der = ANCHOR;
-    g_server_config.cert_len = sizeof(ANCHOR);
+    g_server_config.cert_len = EMBED_SIZEOF(ANCHOR);
     flight_open();
     TEST_ASSERT_EQUAL_INT(-1, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, g_flight_length));
     TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_INTERNAL_ERROR, alert_of(&g_client));
@@ -438,21 +439,21 @@ void test_a_record_opens_with_no_place_for_its_length(void)
         TlsRecordV.key.keys = &g_server.ap_tx;
         TlsRecordV.content_type = (k == 0u) ? PROTOCORE_TLS_CT_ALERT : PROTOCORE_TLS_CT_APPLICATION_DATA;
         TlsRecordV.sealed.pt = (k == 0u) ? CANCELED : DATA;
-        TlsRecordV.sealed.pt_len = (k == 0u) ? sizeof(CANCELED) : sizeof(DATA);
+        TlsRecordV.sealed.pt_len = (k == 0u) ? EMBED_SIZEOF(CANCELED) : EMBED_SIZEOF(DATA);
         TlsRecordV.out_args.out = record;
-        TlsRecordV.out_args.out_cap = sizeof(record);
+        TlsRecordV.out_args.out_cap = EMBED_SIZEOF(record);
         TlsRecord.protect(EMBED_NULL);
         TEST_ASSERT_NOT_EQUAL(0u, TlsRecordV.n);
         TlsConnectionV.conn = &g_client;
         TlsConnectionV.io.rec = record;
         TlsConnectionV.io.rec_len = TlsRecordV.n;
         TlsConnectionV.out_args.out = plain;
-        TlsConnectionV.out_args.out_cap = sizeof(plain);
+        TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(plain);
         TlsConnectionV.out_args.out_len = EMBED_NULL;
         TlsConnection.open_app(EMBED_NULL);
         TEST_ASSERT_TRUE(TlsConnectionV.ok);
     }
-    TEST_ASSERT_EQUAL_MEMORY(DATA, plain, sizeof(DATA));
+    TEST_ASSERT_EQUAL_MEMORY(DATA, plain, EMBED_SIZEOF(DATA));
 }
 
 // Each connection takes its bytes from the persistent end of the secure pool one time. With no bytes left, the init
@@ -468,7 +469,7 @@ void test_z_a_full_pool_starts_no_connection(void)
         TlsConnectionV.init_args.cfg = &g_server_config;
         TlsConnection.init(EMBED_NULL);
         started++;
-    } while (TlsConnectionV.ok && started < sizeof(more) / sizeof(more[0]));
+    } while (TlsConnectionV.ok && started < EMBED_SIZEOF(more) / EMBED_SIZEOF(more[0]));
     TEST_ASSERT_FALSE_MESSAGE(TlsConnectionV.ok, "the pool did not end");
     TEST_ASSERT_NULL(more[started - 1u].tx);
 }

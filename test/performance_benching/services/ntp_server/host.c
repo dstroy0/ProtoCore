@@ -30,7 +30,7 @@ int main(void)
 {
     // A well-formed client request: LI 0, VN 4, mode 3 (client); a transmit timestamp in bytes 40..47.
     embed_u8 req[PROTOCORE_NTP_PACKET_LEN];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (req), .val = (embed_u8)(0), .bytes = (sizeof(req)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (req), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(req)));
     req[0] = 0x23; // 00 100 011
     for (int i = 40; i < 48; i++)
     {
@@ -45,13 +45,13 @@ int main(void)
         volatile embed_word sink = 0;
         double ns = 0.0;
         NtpServerV.build_response_args.req = req;
-        NtpServerV.build_response_args.req_len = sizeof(req);
+        NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
         NtpServerV.build_response_args.stratum = 2;
         NtpServerV.build_response_args.refid = PROTOCORE_NTP_REFID_LOCL;
         NtpServerV.build_response_args.protocore_ntp_secs = 0xE9A1B2C3u;
         NtpServerV.build_response_args.protocore_ntp_frac = 0x80000000u;
         NtpServerV.build_response_args.out = out;
-        NtpServerV.build_response_args.out_cap = sizeof(out);
+        NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
         NtpServer.build_response(protocore_ntp_server_span());
         HBENCH_NS(5000000, sink += NtpServerV.n, ns);
         hbench_row("ntp", "build_response (48-octet)", ns,

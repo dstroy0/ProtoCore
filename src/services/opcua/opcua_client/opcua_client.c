@@ -20,7 +20,7 @@ EMBED_BEGIN_DECLS
 
 void protocore_opcua_client_init(OpcUaClient *c)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = c, .val = 0, .bytes = sizeof(*c));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = c, .val = 0, .bytes = EMBED_SIZEOF(*c));
 }
 
 // ---------------------------------------------------------------------------
@@ -107,7 +107,7 @@ embed_word protocore_opcua_client_open(OpcUaClient *c, embed_u8 *out, embed_word
     protocore_ua_w_u8(&w, 'F');
     protocore_ua_w_u32(&w, 0); // size placeholder
     protocore_ua_w_u32(&w, 0); // SecureChannelId (0 = request a new channel)
-    protocore_ua_w_string(&w, OPCUA_POLICY_NONE_URI, (embed_i32)(sizeof(OPCUA_POLICY_NONE_URI) - 1));
+    protocore_ua_w_string(&w, OPCUA_POLICY_NONE_URI, (embed_i32)(EMBED_SIZEOF(OPCUA_POLICY_NONE_URI) - 1));
     protocore_ua_w_string(&w, EMBED_NULL, -1); // SenderCertificate
     protocore_ua_w_string(&w, EMBED_NULL, -1); // ReceiverCertificateThumbprint
     protocore_ua_w_u32(&w, ++c->seq);          // SequenceNumber
@@ -493,7 +493,7 @@ embed_i32 protocore_opcua_client_on_read(const embed_u8 *msg, embed_word len, Op
     {
         embed_u8 encoding_mask = protocore_ua_r_u8(&r);
         OpcUaVariant v;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &v, .val = 0, .bytes = sizeof(v));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &v, .val = 0, .bytes = EMBED_SIZEOF(v));
         embed_u32 st = OPCUA_STATUS_GOOD;
         if (encoding_mask & 0x01) // Value (Variant) present
         {
@@ -570,7 +570,7 @@ embed_i32 protocore_opcua_client_on_browse(const embed_u8 *msg, embed_word len, 
         for (embed_i32 j = 0; j < nrefs; j++)
         {
             OpcUaClientRef ref;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &ref, .val = 0, .bytes = sizeof(ref));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &ref, .val = 0, .bytes = EMBED_SIZEOF(ref));
             UaNodeId rt;
             protocore_ua_r_nodeid(&r, &rt);
             ref.ref_type_id = rt.id;
@@ -581,7 +581,7 @@ embed_i32 protocore_opcua_client_on_browse(const embed_u8 *msg, embed_word len, 
             ref.target_id = tgt.id;
             (void)protocore_ua_r_u16(&r); // BrowseName.NamespaceIndex
             embed_i32 bnl = 0;
-            protocore_ua_r_string(&r, ref.browse_name, sizeof(ref.browse_name), &bnl);
+            protocore_ua_r_string(&r, ref.browse_name, EMBED_SIZEOF(ref.browse_name), &bnl);
             embed_u8 m = protocore_ua_r_u8(&r); // DisplayName LocalizedText mask
             if (m & 0x01)
             {

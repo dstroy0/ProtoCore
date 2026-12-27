@@ -57,19 +57,19 @@ static embed_bool verify(const char *jws, const embed_u8 *key, embed_word key_le
 // The RFC's token under the RFC's key. Nothing else in this file proves the MAC.
 void test_rfc7515_a1_example(void)
 {
-    TEST_ASSERT_TRUE(verify(RFC7515_A1, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)));
+    TEST_ASSERT_TRUE(verify(RFC7515_A1, RFC7515_A1_KEY, EMBED_SIZEOF(RFC7515_A1_KEY)));
 }
 
 // A different key, or a truncated one, computes a different MAC over the same signing input.
 void test_wrong_key_is_refused(void)
 {
-    embed_u8 bad[sizeof(RFC7515_A1_KEY)];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RFC7515_A1_KEY), .bytes = (sizeof(bad)));
+    embed_u8 bad[EMBED_SIZEOF(RFC7515_A1_KEY)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RFC7515_A1_KEY), .bytes = (EMBED_SIZEOF(bad)));
     bad[0] = (embed_u8)(bad[0] ^ 0x01);
-    TEST_ASSERT_FALSE(verify(RFC7515_A1, bad, sizeof(bad)));
+    TEST_ASSERT_FALSE(verify(RFC7515_A1, bad, EMBED_SIZEOF(bad)));
 
-    TEST_ASSERT_FALSE(verify(RFC7515_A1, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY) - 1));
-    TEST_ASSERT_FALSE(verify(RFC7515_A1, EMBED_NULL, sizeof(RFC7515_A1_KEY)));
+    TEST_ASSERT_FALSE(verify(RFC7515_A1, RFC7515_A1_KEY, EMBED_SIZEOF(RFC7515_A1_KEY) - 1));
+    TEST_ASSERT_FALSE(verify(RFC7515_A1, EMBED_NULL, EMBED_SIZEOF(RFC7515_A1_KEY)));
 }
 
 // RFC 7515 sec 5.2: the signature is over the JWS Signing Input. Thus the verifier must refuse a token with one other
@@ -86,7 +86,7 @@ void test_any_altered_character_is_refused(void)
         char bad[256];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RFC7515_A1), .bytes = (n + 1));
         bad[i] = (bad[i] == 'A') ? 'B' : 'A';
-        TEST_ASSERT_FALSE_MESSAGE(verify(bad, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)), bad);
+        TEST_ASSERT_FALSE_MESSAGE(verify(bad, RFC7515_A1_KEY, EMBED_SIZEOF(RFC7515_A1_KEY)), bad);
     }
 }
 
@@ -103,16 +103,16 @@ void test_alg_must_name_hs256(void)
     };
     const char *rest = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A1),
                                                           .cap = MMGR_CARCER_MAX, .byte = (embed_u8)('.')));
-    for (embed_word i = 0; i < sizeof(HEADERS) / sizeof(HEADERS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(HEADERS) / EMBED_SIZEOF(HEADERS[0]); i++)
     {
         char token[256];
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (token), .src = (HEADERS[i]), .cap = MMGR_CARCER_MAX);
         EMBED_CALL(cellul.copy, CatenaFinitaCfg,
-                   .dst = (token) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)),
+                   .dst = (token) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = EMBED_SIZEOF(token)),
                    .src = (rest),
-                   .cap =
-                       sizeof(token) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = sizeof(token)));
-        TEST_ASSERT_FALSE_MESSAGE(verify(token, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)), HEADERS[i]);
+                   .cap = EMBED_SIZEOF(token) -
+                          EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = EMBED_SIZEOF(token)));
+        TEST_ASSERT_FALSE_MESSAGE(verify(token, RFC7515_A1_KEY, EMBED_SIZEOF(RFC7515_A1_KEY)), HEADERS[i]);
     }
 }
 
@@ -126,26 +126,27 @@ void test_malformed_serializations_are_refused(void)
         "eyJ0eXAiOiJKV1QiLA0KICJhbGciOiJIUzI1NiJ9",                    // one segment
         "eyJ0eXAiOiJKV1QiLA0KICJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJqb2UifQ", // two segments
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
-        TEST_ASSERT_FALSE_MESSAGE(verify(BAD[i], RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(verify(BAD[i], RFC7515_A1_KEY, EMBED_SIZEOF(RFC7515_A1_KEY)), BAD[i]);
     }
 
     // A fourth segment is the JWE serialization, and not a JWS serialization.
     char four[256];
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (four), .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg,
-               .dst = (four) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (four), .cap = sizeof(four)),
+               .dst = (four) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (four), .cap = EMBED_SIZEOF(four)),
                .src = (".AAAA"),
-               .cap = sizeof(four) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (four), .cap = sizeof(four)));
-    TEST_ASSERT_FALSE(verify(four, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)));
+               .cap = EMBED_SIZEOF(four) -
+                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (four), .cap = EMBED_SIZEOF(four)));
+    TEST_ASSERT_FALSE(verify(four, RFC7515_A1_KEY, EMBED_SIZEOF(RFC7515_A1_KEY)));
 
     // A signature segment that is not the 43 characters an unpadded base64url 256-bit MAC takes.
     char short_sig[256];
     const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (short_sig), .src = (RFC7515_A1), .bytes = (n));
     short_sig[n - 1] = '\0';
-    TEST_ASSERT_FALSE(verify(short_sig, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)));
+    TEST_ASSERT_FALSE(verify(short_sig, RFC7515_A1_KEY, EMBED_SIZEOF(RFC7515_A1_KEY)));
 
     TEST_ASSERT_FALSE(verify(RFC7515_A1, RFC7515_A1_KEY, 0));
     JwtV.token.jws = EMBED_NULL;
@@ -159,18 +160,18 @@ void test_malformed_serializations_are_refused(void)
 void test_bearer_credentials(void)
 {
     static const char *const SCHEMES[] = {"Bearer ", "bearer ", "BEARER ", "BeArEr ", "Bearer    "};
-    for (embed_word i = 0; i < sizeof(SCHEMES) / sizeof(SCHEMES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(SCHEMES) / EMBED_SIZEOF(SCHEMES[0]); i++)
     {
         char field[256];
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (field), .src = (SCHEMES[i]), .cap = MMGR_CARCER_MAX);
         EMBED_CALL(cellul.copy, CatenaFinitaCfg,
-                   .dst = (field) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)),
+                   .dst = (field) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = EMBED_SIZEOF(field)),
                    .src = (RFC7515_A1),
-                   .cap =
-                       sizeof(field) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)));
+                   .cap = EMBED_SIZEOF(field) -
+                          EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = EMBED_SIZEOF(field)));
         JwtV.token.credentials = field;
         JwtV.key.secret = RFC7515_A1_KEY;
-        JwtV.key.secret_len = sizeof(RFC7515_A1_KEY);
+        JwtV.key.secret_len = EMBED_SIZEOF(RFC7515_A1_KEY);
         Jwt.verify_bearer(jwt_work);
         TEST_ASSERT_TRUE_MESSAGE(JwtV.ok, SCHEMES[i]);
         // The handle has the address of the token.
@@ -178,11 +179,11 @@ void test_bearer_credentials(void)
     }
 
     static const char *const NOT_BEARER[] = {"Basic czZCaGRSa3F0Mw==", "Bearer", "Token abc", "", "Bear "};
-    for (embed_word i = 0; i < sizeof(NOT_BEARER) / sizeof(NOT_BEARER[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(NOT_BEARER) / EMBED_SIZEOF(NOT_BEARER[0]); i++)
     {
         JwtV.token.credentials = NOT_BEARER[i];
         JwtV.key.secret = RFC7515_A1_KEY;
-        JwtV.key.secret_len = sizeof(RFC7515_A1_KEY);
+        JwtV.key.secret_len = EMBED_SIZEOF(RFC7515_A1_KEY);
         Jwt.verify_bearer(jwt_work);
         TEST_ASSERT_FALSE_MESSAGE(JwtV.ok, NOT_BEARER[i]);
     }
@@ -207,7 +208,7 @@ void test_rfc7515_a1_claims(void)
     char out[64];
     JwtV.claim.name = "iss";
     JwtV.claim.out = out;
-    JwtV.claim.out_cap = sizeof(out);
+    JwtV.claim.out_cap = EMBED_SIZEOF(out);
     Jwt.claim_str(jwt_work);
     TEST_ASSERT_TRUE(JwtV.ok);
     TEST_ASSERT_EQUAL_STRING("joe", out);
@@ -218,7 +219,7 @@ void test_rfc7515_a1_claims(void)
     TEST_ASSERT_FALSE(JwtV.ok);
     JwtV.claim.name = "sub";
     JwtV.claim.out = out;
-    JwtV.claim.out_cap = sizeof(out);
+    JwtV.claim.out_cap = EMBED_SIZEOF(out);
     Jwt.claim_str(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
     TEST_ASSERT_EQUAL_STRING("", out);
@@ -226,7 +227,7 @@ void test_rfc7515_a1_claims(void)
     // A claim whose value is not a string does not read as one.
     JwtV.claim.name = "exp";
     JwtV.claim.out = out;
-    JwtV.claim.out_cap = sizeof(out);
+    JwtV.claim.out_cap = EMBED_SIZEOF(out);
     Jwt.claim_str(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
 }
@@ -286,7 +287,7 @@ void test_verify_mac_at_needs_both(void)
     JwtV.token.jws = RFC7515_A1;
     JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
     JwtV.key.secret = RFC7515_A1_KEY;
-    JwtV.key.secret_len = sizeof(RFC7515_A1_KEY);
+    JwtV.key.secret_len = EMBED_SIZEOF(RFC7515_A1_KEY);
     JwtV.time.leeway_s = 0;
 
     JwtV.time.now = 1300819379L; // one second before exp
@@ -300,9 +301,10 @@ void test_verify_mac_at_needs_both(void)
     char field[256];
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (field), .src = ("Bearer "), .cap = MMGR_CARCER_MAX);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg,
-               .dst = (field) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)),
+               .dst = (field) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = EMBED_SIZEOF(field)),
                .src = (RFC7515_A1),
-               .cap = sizeof(field) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = sizeof(field)));
+               .cap = EMBED_SIZEOF(field) -
+                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (field), .cap = EMBED_SIZEOF(field)));
     JwtV.token.credentials = field;
     JwtV.time.now = 1300819379L;
     Jwt.verify_bearer_at(jwt_work);
@@ -321,7 +323,7 @@ void test_claim_str_escapes_and_bounds(void)
     JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TIMED), .cap = MMGR_CARCER_MAX);
     JwtV.claim.name = "role";
     JwtV.claim.out = out;
-    JwtV.claim.out_cap = sizeof(out);
+    JwtV.claim.out_cap = EMBED_SIZEOF(out);
     Jwt.claim_str(jwt_work);
     TEST_ASSERT_TRUE(JwtV.ok);
     TEST_ASSERT_EQUAL_STRING("a\"b", out);
@@ -335,13 +337,13 @@ void test_claim_str_escapes_and_bounds(void)
     char small[4];
     JwtV.claim.name = "sub";
     JwtV.claim.out = small;
-    JwtV.claim.out_cap = sizeof(small);
+    JwtV.claim.out_cap = EMBED_SIZEOF(small);
     Jwt.claim_str(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
     TEST_ASSERT_EQUAL_STRING("", small);
 
     JwtV.claim.out = EMBED_NULL;
-    JwtV.claim.out_cap = sizeof(out);
+    JwtV.claim.out_cap = EMBED_SIZEOF(out);
     Jwt.claim_str(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
 
@@ -375,7 +377,7 @@ void test_scope_matches_whole_tokens(void)
         {"", "read", EMBED_FALSE},
         {"read", "", EMBED_FALSE},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         JwtV.scope.claim = CASES[i].claim;
         JwtV.scope.required = CASES[i].required;
@@ -401,7 +403,7 @@ void test_scope_claim_then_check(void)
     JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TIMED), .cap = MMGR_CARCER_MAX);
     JwtV.claim.name = "scope";
     JwtV.claim.out = scope;
-    JwtV.claim.out_cap = sizeof(scope);
+    JwtV.claim.out_cap = EMBED_SIZEOF(scope);
     Jwt.claim_str(jwt_work);
     TEST_ASSERT_TRUE(JwtV.ok);
     TEST_ASSERT_EQUAL_STRING("read write admin", scope);
@@ -470,7 +472,7 @@ void test_a_claim_is_a_member_of_the_outer_object(void)
     char role[16];
     JwtV.claim.name = "role";
     JwtV.claim.out = role;
-    JwtV.claim.out_cap = sizeof(role);
+    JwtV.claim.out_cap = EMBED_SIZEOF(role);
     Jwt.claim_str(jwt_work);
     TEST_ASSERT_TRUE(JwtV.ok);
     TEST_ASSERT_EQUAL_STRING("user", role);
@@ -491,7 +493,7 @@ void test_a_date_that_does_not_read_fails_closed(void)
     static const char *const REFUSED[] = {
         "{\"exp\":\"2000\"}", "{\"exp\":null}", "{\"exp\":-1}", "{\"exp\":0}", "{\"nbf\":\"1\"}", "[1]", "{\"sub\":\"a",
     };
-    for (embed_word i = 0u; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(REFUSED) / EMBED_SIZEOF(REFUSED[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(window(REFUSED[i], 1000L), REFUSED[i]);
     }
@@ -521,14 +523,14 @@ void test_a_claim_of_a_bad_token_is_absent(void)
 {
     static const char *const BAD[] = {EMBED_NULL, "abc", "a.b", "a.b.c.d", "a.*.c", "a..c"};
     char out[8];
-    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0u; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         JwtV.token.jws = BAD[i];
         JwtV.token.jws_len =
             BAD[i] != EMBED_NULL ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[i], .cap = MMGR_CARCER_MAX) : 0u;
         JwtV.claim.name = "sub";
         JwtV.claim.out = out;
-        JwtV.claim.out_cap = sizeof(out);
+        JwtV.claim.out_cap = EMBED_SIZEOF(out);
         out[0] = 'x';
         Jwt.claim_str(jwt_work);
         TEST_ASSERT_FALSE(JwtV.ok);
@@ -558,8 +560,8 @@ void test_each_header_that_is_not_hs256_is_refused(void)
         "[]",
     };
     JwtV.key.secret = RFC7515_A1_KEY;
-    JwtV.key.secret_len = sizeof(RFC7515_A1_KEY);
-    for (embed_word i = 0u; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
+    JwtV.key.secret_len = EMBED_SIZEOF(RFC7515_A1_KEY);
+    for (embed_word i = 0u; i < EMBED_SIZEOF(REFUSED) / EMBED_SIZEOF(REFUSED[0]); i++)
     {
         token_of(REFUSED[i], "{}");
         Jwt.verify_mac(jwt_work);
@@ -612,7 +614,7 @@ void test_a_full_pool_refuses_the_token(void)
         pool_room(secure->temporary_buf_alloc, secure->buf_release, secure->buf_available, protocore_secure_owner()),
         protocore_secure_owner());
     TEST_ASSERT_NOT_NULL(hog);
-    const embed_bool no_mac = verify(RFC7515_A1, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY));
+    const embed_bool no_mac = verify(RFC7515_A1, RFC7515_A1_KEY, EMBED_SIZEOF(RFC7515_A1_KEY));
     secure->buf_release(hog, protocore_secure_owner());
     TEST_ASSERT_FALSE(no_mac);
 
@@ -621,12 +623,12 @@ void test_a_full_pool_refuses_the_token(void)
         pool_room(plain->temporary_buf_alloc, plain->buf_release, plain->buf_available, protocore_plain_owner()),
         protocore_plain_owner());
     TEST_ASSERT_NOT_NULL(hog);
-    const embed_bool no_header = verify(RFC7515_A1, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY));
+    const embed_bool no_header = verify(RFC7515_A1, RFC7515_A1_KEY, EMBED_SIZEOF(RFC7515_A1_KEY));
     const embed_bool no_claims = time_valid(1000L, 0);
     plain->buf_release(hog, protocore_plain_owner());
     TEST_ASSERT_FALSE(no_header);
     TEST_ASSERT_FALSE(no_claims);
-    TEST_ASSERT_TRUE(verify(RFC7515_A1, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)));
+    TEST_ASSERT_TRUE(verify(RFC7515_A1, RFC7515_A1_KEY, EMBED_SIZEOF(RFC7515_A1_KEY)));
 }
 
 // A required scope has no space in it, and a list can end in a space.

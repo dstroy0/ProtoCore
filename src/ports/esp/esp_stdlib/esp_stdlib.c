@@ -26,7 +26,7 @@ static void sort_exchange(embed_u8 *left, embed_u8 *right, embed_word size)
     while (at < size)
     {
         const embed_word rest = size - at;
-        const embed_word part = rest < sizeof(embed_u32) ? rest : sizeof(embed_u32);
+        const embed_word part = rest < EMBED_SIZEOF(embed_u32) ? rest : EMBED_SIZEOF(embed_u32);
         embed_u32 left_word = 0u;
         embed_u32 right_word = 0u;
 

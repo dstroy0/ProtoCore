@@ -28,10 +28,11 @@ void dbench_run(void)
         embed_u64 size;
         char name[64];
         DBENCH_OP("protocore_scp_parse_cline", 200000,
-                  sink += Scp.parse_cline(scp_work, cline, sizeof(cline) - 1, &mode, &size, name, sizeof(name)));
+                  sink +=
+                  Scp.parse_cline(scp_work, cline, EMBED_SIZEOF(cline) - 1, &mode, &size, name, EMBED_SIZEOF(name)));
         static char out[64];
         DBENCH_OP("protocore_scp_build_cline", 200000,
-                  sink += Scp.build_cline(scp_work, 0644, 262144, "firmware.bin", out, sizeof(out)));
+                  sink += Scp.build_cline(scp_work, 0644, 262144, "firmware.bin", out, EMBED_SIZEOF(out)));
         (void)sink;
         DBENCH_DONE();
     }

@@ -27,27 +27,27 @@ void dbench_run(void)
 
     // Small envelope, mirrors test_espnow.cpp's roundtrip fixture.
     static const embed_u8 payload_small[] = {1, 2, 3, 4, 5};
-    static embed_u8 frame_small[PROTOCORE_ESPNOW_HDR + sizeof(payload_small)];
+    static embed_u8 frame_small[PROTOCORE_ESPNOW_HDR + EMBED_SIZEOF(payload_small)];
     EspnowV.encode_args.type = 42;
     EspnowV.encode_args.payload = payload_small;
-    EspnowV.encode_args.len = sizeof(payload_small);
+    EspnowV.encode_args.len = EMBED_SIZEOF(payload_small);
     EspnowV.encode_args.out = frame_small;
-    EspnowV.encode_args.cap = sizeof(frame_small);
+    EspnowV.encode_args.cap = EMBED_SIZEOF(frame_small);
     Espnow.encode(protocore_espnow_span());
     embed_word n_small = EspnowV.n;
 
     // Max-size envelope (radio MTU minus header) for the bulk/throughput numbers.
     static embed_u8 payload_max[PROTOCORE_ESPNOW_MAX_PAYLOAD];
-    for (embed_word i = 0; i < sizeof(payload_max); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(payload_max); i++)
     {
         payload_max[i] = (embed_u8)i;
     }
     static embed_u8 frame_max[PROTOCORE_ESPNOW_HDR + PROTOCORE_ESPNOW_MAX_PAYLOAD];
     EspnowV.encode_args.type = 7;
     EspnowV.encode_args.payload = payload_max;
-    EspnowV.encode_args.len = sizeof(payload_max);
+    EspnowV.encode_args.len = EMBED_SIZEOF(payload_max);
     EspnowV.encode_args.out = frame_max;
-    EspnowV.encode_args.cap = sizeof(frame_max);
+    EspnowV.encode_args.cap = EMBED_SIZEOF(frame_max);
     Espnow.encode(protocore_espnow_span());
     embed_word n_max = EspnowV.n;
 
@@ -68,9 +68,9 @@ void dbench_run(void)
 
         EspnowV.encode_args.type = 42;
         EspnowV.encode_args.payload = payload_small;
-        EspnowV.encode_args.len = sizeof(payload_small);
+        EspnowV.encode_args.len = EMBED_SIZEOF(payload_small);
         EspnowV.encode_args.out = frame_small;
-        EspnowV.encode_args.cap = sizeof(frame_small);
+        EspnowV.encode_args.cap = EMBED_SIZEOF(frame_small);
         DBENCH_OP("Espnow.encode", 100000, (Espnow.encode(protocore_espnow_span()), sink += EspnowV.n));
         EspnowV.decode_args.buf = frame_small;
         EspnowV.decode_args.len = n_small;
@@ -80,9 +80,9 @@ void dbench_run(void)
         DBENCH_OP("Espnow.decode", 100000, (Espnow.decode(protocore_espnow_span()), bsink = EspnowV.ok));
         EspnowV.encode_args.type = 7;
         EspnowV.encode_args.payload = payload_max;
-        EspnowV.encode_args.len = sizeof(payload_max);
+        EspnowV.encode_args.len = EMBED_SIZEOF(payload_max);
         EspnowV.encode_args.out = frame_max;
-        EspnowV.encode_args.cap = sizeof(frame_max);
+        EspnowV.encode_args.cap = EMBED_SIZEOF(frame_max);
         DBENCH_BULK("Espnow.encode max", 20000, PROTOCORE_ESPNOW_MAX_PAYLOAD,
                     (Espnow.encode(protocore_espnow_span()), sink += EspnowV.n));
         EspnowV.decode_args.buf = frame_max;

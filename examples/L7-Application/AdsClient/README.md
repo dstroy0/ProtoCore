@@ -13,7 +13,7 @@ library, `TcpClient`), and runs a small sequence against a real router:
 
 ```cpp
 AdsV.build_read_state_args.buf = c_req;
-AdsV.build_read_state_args.cap = sizeof(c_req);
+AdsV.build_read_state_args.cap = EMBED_SIZEOF(c_req);
 AdsV.build_read_state_args.r = &r;
 Ads.build_read_state(ads_work);
 
@@ -34,7 +34,7 @@ release the handle, `Write` it back to `0xF006`:
 
 ```cpp
 AdsV.build_read_write_args.buf = c_req;
-AdsV.build_read_write_args.cap = sizeof(c_req);
+AdsV.build_read_write_args.cap = EMBED_SIZEOF(c_req);
 AdsV.build_read_write_args.r = &r;
 AdsV.build_read_write_args.index_group = ADS_IGRP_SYM_HND_BY_NAME;
 AdsV.build_read_write_args.index_offset = 0;
@@ -44,7 +44,7 @@ AdsV.build_read_write_args.write_len = (embed_u32)EMBED_CALL(cellul.len, CatenaF
 Ads.build_read_write(ads_work);
 
 AdsV.build_read_args.buf = c_req;
-AdsV.build_read_args.cap = sizeof(c_req);
+AdsV.build_read_args.cap = EMBED_SIZEOF(c_req);
 AdsV.build_read_args.r = &r;
 AdsV.build_read_args.index_group = ADS_IGRP_SYM_VAL_BY_HANDLE;
 AdsV.build_read_args.index_offset = handle;

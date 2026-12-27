@@ -218,7 +218,7 @@ def longest(nodes, edges, entries, cost, names, turns):
 
 LOOP = re.compile(r"\b(for|while|do)\b")
 NAME = r"[A-Za-z_][\w.>\[\]-]*"
-CONSTANT = re.compile(r"^[\s()]*(?:sizeof\b.*|[A-Z0-9_xXuUlL()\s*/+-]+)$")
+CONSTANT = re.compile(r"^[\s()]*(?:(?:EMBED_SIZEOF|EMBED_ALIGNOF|sizeof)\b.*|[A-Z0-9_xXuUlL()\s*/+-]+)$")
 
 
 def spread(text, mark):
@@ -1001,7 +1001,9 @@ def class_of(register, name, ceiling):
     said = re.sub(r"^\w+=(?!=)", "", ceiling)
     if re.search(r"(?<![\w.>])[A-Z][A-Z0-9_]+\b", said):
         return "define"
-    if re.fullmatch(r"[\s()\d*/+xXuUlL-]+|sizeof\((?:size_t|embed_word|embed_address)\)", said):
+    if re.fullmatch(
+        r"[\s()\d*/+xXuUlL-]+|(?:EMBED_SIZEOF|sizeof)\((?:size_t|embed_size|embed_word|embed_address)\)", said
+    ):
         return "constant"
     return register["class"].get(name.rpartition(":")[0])
 

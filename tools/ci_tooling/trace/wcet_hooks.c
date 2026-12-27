@@ -259,8 +259,8 @@ static HOOKS_QUIET __attribute__((constructor)) void hooks_begin(int count, char
         protocore_linux_close(file);
         return;
     }
-    if (hooks_read(file, &s_head, sizeof(s_head)) && s_head.count <= HOOKS_CALLS &&
-        hooks_read(file, s_rows, (embed_word)s_head.count * sizeof(s_rows[0])))
+    if (hooks_read(file, &s_head, EMBED_SIZEOF(s_head)) && s_head.count <= HOOKS_CALLS &&
+        hooks_read(file, s_rows, (embed_word)s_head.count * EMBED_SIZEOF(s_rows[0])))
     {
         s_before = s_head.count;
     }
@@ -283,8 +283,8 @@ static HOOKS_QUIET __attribute__((destructor)) void hooks_end(void)
     }
     s_head.count = s_head.count > HOOKS_CALLS ? HOOKS_CALLS : s_head.count;
     const int sheet = protocore_linux_open("wcet.sheet", O_WRONLY | O_CREAT | O_TRUNC, 0600);
-    hooks_write(sheet, &s_head, sizeof(s_head));
-    hooks_write(sheet, s_rows, (embed_word)s_head.count * sizeof(s_rows[0]));
+    hooks_write(sheet, &s_head, EMBED_SIZEOF(s_head));
+    hooks_write(sheet, s_rows, (embed_word)s_head.count * EMBED_SIZEOF(s_rows[0]));
     protocore_linux_close(sheet);
     embed_u32 top = 0u;
     for (embed_u64 at = 0u; at < s_head.count; at++)
@@ -297,12 +297,12 @@ static HOOKS_QUIET __attribute__((destructor)) void hooks_end(void)
         }
     }
     const int most = protocore_linux_open("wcet.most", O_WRONLY | O_CREAT | O_TRUNC, 0600);
-    hooks_write(most, &s_head, sizeof(s_head));
+    hooks_write(most, &s_head, EMBED_SIZEOF(s_head));
     for (embed_u32 at = 0u; at <= top; at++)
     {
         if (s_most[at].place != 0u)
         {
-            hooks_write(most, &s_most[at], sizeof(s_most[at]));
+            hooks_write(most, &s_most[at], EMBED_SIZEOF(s_most[at]));
         }
     }
     protocore_linux_close(most);

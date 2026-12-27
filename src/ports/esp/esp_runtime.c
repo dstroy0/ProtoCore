@@ -102,15 +102,15 @@ int protocore_esp_close(int file)
 }
 
 /** @brief read: reads from a descriptor. */
-ssize_t protocore_esp_read(int file, void *bytes, size_t size) PROTOCORE_ESP_VENDOR_NAME("read");
-ssize_t protocore_esp_read(int file, void *bytes, size_t size)
+int protocore_esp_read(int file, void *bytes, embed_size size) PROTOCORE_ESP_VENDOR_NAME("read");
+int protocore_esp_read(int file, void *bytes, embed_size size)
 {
     return esp_vfs_read(__getreent(), file, bytes, size);
 }
 
 /** @brief write: writes to a descriptor. */
-ssize_t protocore_esp_write(int file, const void *bytes, size_t size) PROTOCORE_ESP_VENDOR_NAME("write");
-ssize_t protocore_esp_write(int file, const void *bytes, size_t size)
+int protocore_esp_write(int file, const void *bytes, embed_size size) PROTOCORE_ESP_VENDOR_NAME("write");
+int protocore_esp_write(int file, const void *bytes, embed_size size)
 {
     return esp_vfs_write(__getreent(), file, bytes, size);
 }
@@ -262,8 +262,8 @@ static void *runtime_block(embed_word size)
 }
 
 /** @brief operator new. */
-void *protocore_esp_new(size_t size) PROTOCORE_ESP_VENDOR_NAME("_Znwj");
-void *protocore_esp_new(size_t size)
+void *protocore_esp_new(embed_size size) PROTOCORE_ESP_VENDOR_NAME("_Znwj");
+void *protocore_esp_new(embed_size size)
 {
     void *const block = runtime_block(size);
 
@@ -275,23 +275,24 @@ void *protocore_esp_new(size_t size)
 }
 
 /** @brief operator new[]. */
-void *protocore_esp_new_array(size_t size) PROTOCORE_ESP_VENDOR_NAME("_Znaj");
-void *protocore_esp_new_array(size_t size)
+void *protocore_esp_new_array(embed_size size) PROTOCORE_ESP_VENDOR_NAME("_Znaj");
+void *protocore_esp_new_array(embed_size size)
 {
     return protocore_esp_new(size);
 }
 
 /** @brief operator new with nothrow. */
-void *protocore_esp_new_or_null(size_t size, const void *tag) PROTOCORE_ESP_VENDOR_NAME("_ZnwjRKSt9nothrow_t");
-void *protocore_esp_new_or_null(size_t size, const void *tag)
+void *protocore_esp_new_or_null(embed_size size, const void *tag) PROTOCORE_ESP_VENDOR_NAME("_ZnwjRKSt9nothrow_t");
+void *protocore_esp_new_or_null(embed_size size, const void *tag)
 {
     (void)tag;
     return runtime_block(size);
 }
 
 /** @brief operator new[] with nothrow. */
-void *protocore_esp_new_array_or_null(size_t size, const void *tag) PROTOCORE_ESP_VENDOR_NAME("_ZnajRKSt9nothrow_t");
-void *protocore_esp_new_array_or_null(size_t size, const void *tag)
+void *protocore_esp_new_array_or_null(embed_size size, const void *tag)
+    PROTOCORE_ESP_VENDOR_NAME("_ZnajRKSt9nothrow_t");
+void *protocore_esp_new_array_or_null(embed_size size, const void *tag)
 {
     (void)tag;
     return runtime_block(size);
@@ -312,16 +313,16 @@ void protocore_esp_delete_array(void *block)
 }
 
 /** @brief operator delete with the size of the block. */
-void protocore_esp_delete_sized(void *block, size_t size) PROTOCORE_ESP_VENDOR_NAME("_ZdlPvj");
-void protocore_esp_delete_sized(void *block, size_t size)
+void protocore_esp_delete_sized(void *block, embed_size size) PROTOCORE_ESP_VENDOR_NAME("_ZdlPvj");
+void protocore_esp_delete_sized(void *block, embed_size size)
 {
     (void)size;
     heap_caps_free(block);
 }
 
 /** @brief operator delete[] with the size of the block. */
-void protocore_esp_delete_array_sized(void *block, size_t size) PROTOCORE_ESP_VENDOR_NAME("_ZdaPvj");
-void protocore_esp_delete_array_sized(void *block, size_t size)
+void protocore_esp_delete_array_sized(void *block, embed_size size) PROTOCORE_ESP_VENDOR_NAME("_ZdaPvj");
+void protocore_esp_delete_array_sized(void *block, embed_size size)
 {
     (void)size;
     heap_caps_free(block);
@@ -357,8 +358,9 @@ embed_bool protocore_esp_shared_tag(const void *type)
 }
 
 /** @brief qsort. The heap of the vendor sorts its memory regions with it at the start. */
-void protocore_esp_qsort(void *base, size_t count, size_t size, EspOrder order) PROTOCORE_ESP_VENDOR_NAME("qsort");
-void protocore_esp_qsort(void *base, size_t count, size_t size, EspOrder order)
+void protocore_esp_qsort(void *base, embed_size count, embed_size size, EspOrder order)
+    PROTOCORE_ESP_VENDOR_NAME("qsort");
+void protocore_esp_qsort(void *base, embed_size count, embed_size size, EspOrder order)
 {
     protocore_esp_sort(base, count, size, order);
 }

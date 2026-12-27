@@ -69,9 +69,9 @@ void protocore_esp_dump_hash_begin(void *context)
 }
 
 /** @brief esp_core_dump_checksum_update: takes the next part of the dump. */
-void protocore_esp_dump_hash_take(void *context, const void *part, size_t size)
+void protocore_esp_dump_hash_take(void *context, const void *part, embed_size size)
     PROTOCORE_ESP_VENDOR_NAME("esp_core_dump_checksum_update");
-void protocore_esp_dump_hash_take(void *context, const void *part, size_t size)
+void protocore_esp_dump_hash_take(void *context, const void *part, embed_size size)
 {
     if (context != EMBED_NULL && part != EMBED_NULL)
     {

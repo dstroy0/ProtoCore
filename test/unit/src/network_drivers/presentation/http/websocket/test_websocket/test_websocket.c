@@ -201,7 +201,7 @@ void test_base64_decode_one_byte()
     embed_u8 dst[4] = {0};
     Base64V.decode_args.src = "TQ==";
     Base64V.decode_args.dst = dst;
-    Base64V.decode_args.dst_cap = sizeof(dst);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst);
     Base64.decode(base64_work);
     embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL(1, (int)n);
@@ -213,7 +213,7 @@ void test_base64_decode_two_bytes()
     embed_u8 dst[4] = {0};
     Base64V.decode_args.src = "TWE=";
     Base64V.decode_args.dst = dst;
-    Base64V.decode_args.dst_cap = sizeof(dst);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst);
     Base64.decode(base64_work);
     embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL(2, (int)n);
@@ -226,7 +226,7 @@ void test_base64_decode_three_bytes()
     embed_u8 dst[4] = {0};
     Base64V.decode_args.src = "TWFu";
     Base64V.decode_args.dst = dst;
-    Base64V.decode_args.dst_cap = sizeof(dst);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst);
     Base64.decode(base64_work);
     embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL(3, (int)n);
@@ -240,7 +240,7 @@ void test_base64_decode_ws_accept_key()
     embed_u8 dst[IDEMIP_SHA1_LEN + 4] = {0};
     Base64V.decode_args.src = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=";
     Base64V.decode_args.dst = dst;
-    Base64V.decode_args.dst_cap = sizeof(dst);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst);
     Base64.decode(base64_work);
     embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL(IDEMIP_SHA1_LEN, (int)n);
@@ -255,16 +255,16 @@ void test_base64_round_trip()
     char encoded[24] = {0};
     embed_u8 decoded[16] = {0};
     Base64V.encode_args.src = src;
-    Base64V.encode_args.src_len = sizeof(src);
+    Base64V.encode_args.src_len = EMBED_SIZEOF(src);
     Base64V.encode_args.dst = encoded;
     Base64.encode(base64_work);
     Base64V.decode_args.src = encoded;
     Base64V.decode_args.dst = decoded;
-    Base64V.decode_args.dst_cap = sizeof(decoded);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(decoded);
     Base64.decode(base64_work);
     embed_word n = Base64V.n;
-    TEST_ASSERT_EQUAL((int)sizeof(src), (int)n);
-    TEST_ASSERT_EQUAL_MEMORY(src, decoded, sizeof(src));
+    TEST_ASSERT_EQUAL((int)EMBED_SIZEOF(src), (int)n);
+    TEST_ASSERT_EQUAL_MEMORY(src, decoded, EMBED_SIZEOF(src));
 }
 
 void test_base64_decode_rejects_misplaced_padding()
@@ -272,38 +272,38 @@ void test_base64_decode_rejects_misplaced_padding()
     embed_u8 dst[8] = {0};
     Base64V.decode_args.src = "A=BC";
     Base64V.decode_args.dst = dst;
-    Base64V.decode_args.dst_cap = sizeof(dst);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL(0, (int)Base64V.n);
     Base64V.decode_args.src = "AB=C";
     Base64V.decode_args.dst = dst;
-    Base64V.decode_args.dst_cap = sizeof(dst);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL(0, (int)Base64V.n);
     Base64V.decode_args.src = "=BCD";
     Base64V.decode_args.dst = dst;
-    Base64V.decode_args.dst_cap = sizeof(dst);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL(0, (int)Base64V.n);
     Base64V.decode_args.src = "TWE=TWFu";
     Base64V.decode_args.dst = dst;
-    Base64V.decode_args.dst_cap = sizeof(dst);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL(0, (int)Base64V.n);
     Base64V.decode_args.src = "TWF";
     Base64V.decode_args.dst = dst;
-    Base64V.decode_args.dst_cap = sizeof(dst);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL(0, (int)Base64V.n);
 
     Base64V.decode_args.src = "TQ==";
     Base64V.decode_args.dst = dst;
-    Base64V.decode_args.dst_cap = sizeof(dst);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL(1, (int)Base64V.n);
     Base64V.decode_args.src = "TWE=";
     Base64V.decode_args.dst = dst;
-    Base64V.decode_args.dst_cap = sizeof(dst);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL(2, (int)Base64V.n);
 }
@@ -314,7 +314,7 @@ void test_base64_decode_respects_capacity()
     embed_u8 dst[2] = {0};
     Base64V.decode_args.src = "TWFu";
     Base64V.decode_args.dst = dst;
-    Base64V.decode_args.dst_cap = sizeof(dst);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst);
     Base64.decode(base64_work);
     embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL(0, (int)n);
@@ -322,7 +322,7 @@ void test_base64_decode_respects_capacity()
     embed_u8 dst3[3] = {0};
     Base64V.decode_args.src = "TWFu";
     Base64V.decode_args.dst = dst3;
-    Base64V.decode_args.dst_cap = sizeof(dst3);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(dst3);
     Base64.decode(base64_work);
     TEST_ASSERT_EQUAL(3, (int)Base64V.n);
 }
@@ -751,7 +751,7 @@ void test_ws_parse_64bit_length_closes_too_big()
     WsConn *ws = WsV.found;
 
     embed_u8 frame[10] = {0x81, 0xFF, 0, 0, 0, 0, 0, 0, 0, 1};
-    push_bytes(0, frame, sizeof(frame));
+    push_bytes(0, frame, EMBED_SIZEOF(frame));
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
@@ -767,7 +767,7 @@ void test_ws_parse_oversized_16bit_length_closes_too_big()
     WsConn *ws = WsV.found;
     embed_u16 big_len = (embed_u16)WS_FRAME_SIZE + 1;
     embed_u8 frame[4] = {0x81, 0xFE, (embed_u8)(big_len >> 8), (embed_u8)(big_len)};
-    push_bytes(0, frame, sizeof(frame));
+    push_bytes(0, frame, EMBED_SIZEOF(frame));
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
@@ -780,7 +780,7 @@ void test_ws_fragment_start_waits_for_continuation()
     WsConn *ws = WsV.found;
 
     embed_u8 frame[8] = {0x01, 0x82, 0, 0, 0, 0, 'H', 'i'};
-    push_bytes(0, frame, sizeof(frame));
+    push_bytes(0, frame, EMBED_SIZEOF(frame));
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
     TEST_ASSERT_NOT_EQUAL(WS_FRAME_READY, ws->parse_state);
@@ -873,7 +873,7 @@ void test_ws_continuation_without_start_rejected()
     WsConn *ws = WsV.found;
 
     embed_u8 frame[8] = {0x80, 0x82, 0, 0, 0, 0, 'H', 'i'};
-    push_bytes(0, frame, sizeof(frame));
+    push_bytes(0, frame, EMBED_SIZEOF(frame));
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
@@ -904,7 +904,7 @@ void test_ws_parse_ping_auto_pong_resets_frame()
     WsConn *ws = WsV.found;
 
     embed_u8 frame[10] = {0x89, 0x84, 0, 0, 0, 0, 'p', 'i', 'n', 'g'};
-    push_bytes(0, frame, sizeof(frame));
+    push_bytes(0, frame, EMBED_SIZEOF(frame));
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
 
@@ -918,7 +918,7 @@ void test_ws_parse_pong_silently_ignored()
     WsConn *ws = WsV.found;
 
     embed_u8 frame[8] = {0x8A, 0x82, 0, 0, 0, 0, 0, 0};
-    push_bytes(0, frame, sizeof(frame));
+    push_bytes(0, frame, EMBED_SIZEOF(frame));
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
     TEST_ASSERT_EQUAL(WS_HEADER1, ws->parse_state);
@@ -931,7 +931,7 @@ void test_ws_parse_close_marks_ws_closed()
     WsConn *ws = WsV.found;
 
     embed_u8 frame[8] = {0x88, 0x82, 0, 0, 0, 0, 0x03, 0xE8};
-    push_bytes(0, frame, sizeof(frame));
+    push_bytes(0, frame, EMBED_SIZEOF(frame));
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
     TEST_ASSERT_EQUAL(WS_CLOSED, ws->parse_state);
@@ -980,7 +980,7 @@ void test_ws_close_answer_has_the_code_of_the_body(void)
         {{0x13, 0x88}, 2u, 1002u},                // 5000
         {{0x03, 0xE8, 0xC3, 0x28}, 4u, 1007u},    // a reason that is not UTF-8
     };
-    for (embed_word index = 0u; index < sizeof(CASES) / sizeof(CASES[0]); index++)
+    for (embed_word index = 0u; index < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); index++)
     {
         Ws.init(protocore_ws_span());
         WsV.slot = 0;
@@ -1029,7 +1029,7 @@ void test_ws_parse_stops_after_close()
     embed_u8 next[8];
     embed_word nlen = build_frame(next, WS_OP_TEXT, EMBED_TRUE, p, 1, EMBED_TRUE);
 
-    push_bytes(0, close_frame, sizeof(close_frame));
+    push_bytes(0, close_frame, EMBED_SIZEOF(close_frame));
     push_bytes(0, next, nlen);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -1085,12 +1085,12 @@ void test_ws_payload_ctl_buf_capacity_guard_direct()
     ws->opcode = WS_OP_PING;
     ws->parse_state = WS_PAYLOAD;
     ws->payload_len = 200;
-    ws->payload_idx = sizeof(ws->ctl_buf) - 1;
+    ws->payload_idx = EMBED_SIZEOF(ws->ctl_buf) - 1;
     WsV.conn = ws;
     WsV.byte = 'X';
     Ws.feed_byte(protocore_ws_span());
-    TEST_ASSERT_EQUAL(sizeof(ws->ctl_buf), (embed_word)ws->payload_idx);
-    TEST_ASSERT_EQUAL('\0', (char)ws->ctl_buf[sizeof(ws->ctl_buf) - 1]);
+    TEST_ASSERT_EQUAL(EMBED_SIZEOF(ws->ctl_buf), (embed_word)ws->payload_idx);
+    TEST_ASSERT_EQUAL('\0', (char)ws->ctl_buf[EMBED_SIZEOF(ws->ctl_buf) - 1]);
 }
 
 void test_ws_payload_data_buf_capacity_guard_direct()
@@ -1118,7 +1118,7 @@ void test_ws_parse_mask_applied_correctly()
     WsConn *ws = WsV.found;
 
     embed_u8 frame[8] = {0x81, 0x81, 0x37, 0xFA, 0x21, 0x3D, 0x7F};
-    push_bytes(0, frame, sizeof(frame));
+    push_bytes(0, frame, EMBED_SIZEOF(frame));
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
     TEST_ASSERT_EQUAL(WS_FRAME_READY, ws->parse_state);
@@ -1148,12 +1148,12 @@ void test_ws_text_valid_utf8_accepted()
     WsConn *ws = WsV.found;
     const embed_u8 ok[] = {'h', 0xC3, 0xA9, 'l', 'l', 'o'};
     embed_u8 frame[16];
-    embed_word n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, ok, (embed_u16)sizeof(ok), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, ok, (embed_u16)EMBED_SIZEOF(ok), EMBED_TRUE);
     push_bytes(0, frame, n);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
     TEST_ASSERT_EQUAL(WS_FRAME_READY, ws->parse_state);
-    TEST_ASSERT_EQUAL((int)sizeof(ok), (int)ws->payload_len);
+    TEST_ASSERT_EQUAL((int)EMBED_SIZEOF(ok), (int)ws->payload_len);
 }
 
 void test_ws_binary_arbitrary_bytes_accepted()
@@ -1163,7 +1163,7 @@ void test_ws_binary_arbitrary_bytes_accepted()
     WsConn *ws = WsV.found;
     const embed_u8 bin[] = {0xFF, 0xFE, 0x00, 0xC3, 0x28};
     embed_u8 frame[16];
-    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, bin, (embed_u16)sizeof(bin), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, bin, (embed_u16)EMBED_SIZEOF(bin), EMBED_TRUE);
     push_bytes(0, frame, n);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -1317,7 +1317,7 @@ void test_ws_permessage_deflate_inbound()
     ws->pmd = EMBED_TRUE;
 
     embed_u8 frame[64];
-    embed_word n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, comp, (embed_u16)sizeof(comp), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, comp, (embed_u16)EMBED_SIZEOF(comp), EMBED_TRUE);
     frame[0] |= 0x40;
 
     push_bytes(0, frame, n);
@@ -1380,7 +1380,7 @@ void test_ws_permessage_deflate_outbound()
     TEST_ASSERT_EQUAL_size_t(hdr + plen, sent_len);
 
     embed_u8 comp[256];
-    TEST_ASSERT_TRUE(plen + 4 <= sizeof(comp));
+    TEST_ASSERT_TRUE(plen + 4 <= EMBED_SIZEOF(comp));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (comp), .src = (sent + hdr), .bytes = (plen));
     comp[plen] = 0x00;
     comp[plen + 1] = 0x00;
@@ -1393,10 +1393,10 @@ void test_ws_permessage_deflate_outbound()
     InflateV.raw_args.src = comp;
     InflateV.raw_args.src_len = plen + 4;
     InflateV.raw_args.dst = out;
-    InflateV.raw_args.dst_cap = sizeof(out);
+    InflateV.raw_args.dst_cap = EMBED_SIZEOF(out);
     InflateV.raw_args.out_len = &out_len;
     InflateV.raw_args.scratch = scr;
-    InflateV.raw_args.scratch_len = sizeof(scr);
+    InflateV.raw_args.scratch_len = EMBED_SIZEOF(scr);
     Inflate.raw(inflate_work);
     int rc = (int)InflateV.value;
     TEST_ASSERT_EQUAL_INT(INFLATE_OK, rc);
@@ -1446,7 +1446,7 @@ void test_ws_deflate_inflate_error_closes()
     TEST_ASSERT_NOT_NULL(ws);
     ws->pmd = EMBED_TRUE;
     embed_u8 frame[32];
-    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, garbage, (embed_u16)sizeof(garbage), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, garbage, (embed_u16)EMBED_SIZEOF(garbage), EMBED_TRUE);
     frame[0] |= 0x40;
     push_bytes(0, frame, n);
     WsV.conn = ws;
@@ -1464,7 +1464,7 @@ void test_ws_permessage_deflate_inflate_overflow_closes()
     ws->pmd = EMBED_TRUE;
 
     embed_u8 frame[32];
-    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, comp, (embed_u16)sizeof(comp), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, comp, (embed_u16)EMBED_SIZEOF(comp), EMBED_TRUE);
     frame[0] |= 0x40;
     push_bytes(0, frame, n);
     WsV.conn = ws;
@@ -1485,7 +1485,7 @@ void test_ws_permessage_deflate_scratch_exhausted_closes()
     TEST_ASSERT_NOT_NULL(hog);
 
     embed_u8 frame[32];
-    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, comp, (embed_u16)sizeof(comp), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, comp, (embed_u16)EMBED_SIZEOF(comp), EMBED_TRUE);
     frame[0] |= 0x40;
     push_bytes(0, frame, n);
     WsV.conn = ws;
@@ -1511,7 +1511,7 @@ static void feed_compressed_with_arena_leaving(embed_word leave)
     TEST_ASSERT_NOT_NULL(hog);
 
     embed_u8 frame[32];
-    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, comp, (embed_u16)sizeof(comp), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, comp, (embed_u16)EMBED_SIZEOF(comp), EMBED_TRUE);
     frame[0] |= 0x40;
     push_bytes(0, frame, n);
     WsV.conn = ws;
@@ -1565,7 +1565,7 @@ void test_ws_outbound_binary_and_scratch_starved()
     WsV.conn = ws;
     WsV.frame.opcode = WS_OP_BINARY;
     WsV.frame.payload = bin;
-    WsV.frame.len = sizeof(bin);
+    WsV.frame.len = EMBED_SIZEOF(bin);
     Ws.send_frame(protocore_ws_span());
     TEST_ASSERT_TRUE(WsV.ok);
     const embed_u8 *s = (const embed_u8 *)tcp_captured();
@@ -1578,7 +1578,7 @@ void test_ws_outbound_binary_and_scratch_starved()
     WsV.conn = ws;
     WsV.frame.opcode = WS_OP_BINARY;
     WsV.frame.payload = bin;
-    WsV.frame.len = sizeof(bin);
+    WsV.frame.len = EMBED_SIZEOF(bin);
     Ws.send_frame(protocore_ws_span());
     TEST_ASSERT_TRUE(WsV.ok);
     s = (const embed_u8 *)tcp_captured();
@@ -1593,7 +1593,7 @@ void test_ws_outbound_binary_and_scratch_starved()
     WsV.conn = ws;
     WsV.frame.opcode = WS_OP_BINARY;
     WsV.frame.payload = bin;
-    WsV.frame.len = sizeof(bin);
+    WsV.frame.len = EMBED_SIZEOF(bin);
     Ws.send_frame(protocore_ws_span());
     TEST_ASSERT_TRUE(WsV.ok);
     s = (const embed_u8 *)tcp_captured();
@@ -1682,7 +1682,7 @@ void test_ws_outbound_fragmentation()
     WsV.conn = ws;
     WsV.frame.opcode = WS_OP_BINARY;
     WsV.frame.payload = msg;
-    WsV.frame.len = sizeof(msg);
+    WsV.frame.len = EMBED_SIZEOF(msg);
     Ws.send_frame(protocore_ws_span());
     TEST_ASSERT_TRUE(WsV.ok);
     tcp_capture_disable();
@@ -1707,7 +1707,7 @@ void test_ws_outbound_fragmentation()
     WsV.conn = ws;
     WsV.frame.opcode = WS_OP_BINARY;
     WsV.frame.payload = msg;
-    WsV.frame.len = sizeof(msg);
+    WsV.frame.len = EMBED_SIZEOF(msg);
     Ws.send_frame(protocore_ws_span());
     TEST_ASSERT_TRUE(WsV.ok);
     tcp_capture_disable();
@@ -1860,7 +1860,7 @@ void test_ws_send_frame_fits_within_frag_size_single_frame()
     WsV.conn = ws;
     WsV.frame.opcode = WS_OP_BINARY;
     WsV.frame.payload = msg;
-    WsV.frame.len = sizeof(msg);
+    WsV.frame.len = EMBED_SIZEOF(msg);
     Ws.send_frame(protocore_ws_span());
     TEST_ASSERT_TRUE(WsV.ok);
     const embed_u8 *s = (const embed_u8 *)tcp_captured();
@@ -1886,7 +1886,7 @@ void test_ws_send_frame_fragmentation_mid_send_failure()
     WsV.conn = ws;
     WsV.frame.opcode = WS_OP_BINARY;
     WsV.frame.payload = msg;
-    WsV.frame.len = sizeof(msg);
+    WsV.frame.len = EMBED_SIZEOF(msg);
     Ws.send_frame(protocore_ws_span());
     TEST_ASSERT_FALSE(WsV.ok);
     tcp_capture_disable();
@@ -1917,7 +1917,7 @@ void test_ws_ping_flush_skipped_when_conn_inactive()
     embed_u8 frame[6] = {0x89, 0x80, 0, 0, 0, 0};
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state,
                .value = CONN_CLOSING);
-    for (embed_word i = 0; i < sizeof(frame); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(frame); i++)
     {
         WsV.conn = ws;
         WsV.byte = frame[i];

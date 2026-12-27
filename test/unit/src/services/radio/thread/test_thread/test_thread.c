@@ -31,7 +31,7 @@ static const embed_u8 CHECK9[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
 // CRC-16/X-25, the HDLC FCS: catalog check value 0x906E over "123456789".
 void test_x25_catalog_check_value(void)
 {
-    embed_u16 thread_value = Thread.spinel_fcs(thread_work, CHECK9, sizeof(CHECK9));
+    embed_u16 thread_value = Thread.spinel_fcs(thread_work, CHECK9, EMBED_SIZEOF(CHECK9));
     TEST_ASSERT_EQUAL_HEX16(0x906Eu, thread_value);
 }
 
@@ -67,7 +67,7 @@ void test_rfc1662_escape_table(void)
     static const embed_u8 RESERVED[4] = {0x7E, 0x7D, 0x11, 0x13};
     static const embed_u8 WANT[8] = {0x7D, 0x5E, 0x7D, 0x5D, 0x7D, 0x31, 0x7D, 0x33};
     embed_u8 out[32];
-    embed_u16 thread_value = Thread.spinel_frame_encode(thread_work, RESERVED, 4, out, sizeof(out));
+    embed_u16 thread_value = Thread.spinel_frame_encode(thread_work, RESERVED, 4, out, EMBED_SIZEOF(out));
     const embed_u16 n = thread_value;
     TEST_ASSERT_TRUE(n > 8);
     TEST_ASSERT_EQUAL_MEMORY(WANT, out, 8);
@@ -83,16 +83,17 @@ void test_frame_round_trip(void)
 {
     static const embed_u8 PAYLOAD[9] = {0x81, 0x06, 0x01, 0x7E, 0x7D, 0x11, 0x13, 0x00, 0xAA};
     embed_u8 frame[64];
-    embed_u16 thread_value = Thread.spinel_frame_encode(thread_work, PAYLOAD, sizeof(PAYLOAD), frame, sizeof(frame));
+    embed_u16 thread_value =
+        Thread.spinel_frame_encode(thread_work, PAYLOAD, EMBED_SIZEOF(PAYLOAD), frame, EMBED_SIZEOF(frame));
     const embed_u16 n = thread_value;
     TEST_ASSERT_TRUE(n > 0);
 
     embed_u8 back[64];
     embed_u16 back_len = 0;
-    int thread_n = Thread.spinel_frame_decode(thread_work, frame, n, back, sizeof(back), &back_len);
+    int thread_n = Thread.spinel_frame_decode(thread_work, frame, n, back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT((int)n, thread_n);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(PAYLOAD), back_len);
-    TEST_ASSERT_EQUAL_MEMORY(PAYLOAD, back, sizeof(PAYLOAD));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(PAYLOAD), back_len);
+    TEST_ASSERT_EQUAL_MEMORY(PAYLOAD, back, EMBED_SIZEOF(PAYLOAD));
 }
 
 // One flipped bit anywhere in the frame body must fail the FCS.
@@ -100,7 +101,8 @@ void test_decode_rejects_a_corrupted_frame(void)
 {
     static const embed_u8 PAYLOAD[5] = {0x80, 0x02, 0x02, 0x01, 0x02};
     embed_u8 frame[32];
-    embed_u16 thread_value = Thread.spinel_frame_encode(thread_work, PAYLOAD, sizeof(PAYLOAD), frame, sizeof(frame));
+    embed_u16 thread_value =
+        Thread.spinel_frame_encode(thread_work, PAYLOAD, EMBED_SIZEOF(PAYLOAD), frame, EMBED_SIZEOF(frame));
     const embed_u16 n = thread_value;
     TEST_ASSERT_TRUE(n > 0);
 
@@ -115,7 +117,7 @@ void test_decode_rejects_a_corrupted_frame(void)
         {
             continue; // a flip that lands on a delimiter changes the framing, not the FCS
         }
-        int thread_n = Thread.spinel_frame_decode(thread_work, bad, n, back, sizeof(back), &back_len);
+        int thread_n = Thread.spinel_frame_decode(thread_work, bad, n, back, EMBED_SIZEOF(back), &back_len);
         TEST_ASSERT_EQUAL_INT(-1, thread_n);
     }
 }
@@ -127,22 +129,25 @@ void test_decode_framing_faults(void)
     embed_u16 back_len = 0;
 
     static const embed_u8 NO_FLAG[4] = {0x01, 0x02, 0x03, 0x04};
-    int thread_n = Thread.spinel_frame_decode(thread_work, NO_FLAG, sizeof(NO_FLAG), back, sizeof(back), &back_len);
+    int thread_n =
+        Thread.spinel_frame_decode(thread_work, NO_FLAG, EMBED_SIZEOF(NO_FLAG), back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT(0, thread_n);
 
     static const embed_u8 DANGLING[3] = {0x01, HDLC_ESCAPE, HDLC_FLAG};
-    int thread_n2 = Thread.spinel_frame_decode(thread_work, DANGLING, sizeof(DANGLING), back, sizeof(back), &back_len);
+    int thread_n2 =
+        Thread.spinel_frame_decode(thread_work, DANGLING, EMBED_SIZEOF(DANGLING), back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT(-1, thread_n2);
 
     static const embed_u8 TOO_SHORT[2] = {0x01, HDLC_FLAG}; // one byte cannot hold a two-byte FCS
-    int thread_n3 =
-        Thread.spinel_frame_decode(thread_work, TOO_SHORT, sizeof(TOO_SHORT), back, sizeof(back), &back_len);
+    int thread_n3 = Thread.spinel_frame_decode(thread_work, TOO_SHORT, EMBED_SIZEOF(TOO_SHORT), back,
+                                               EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT(-1, thread_n3);
 
     // The decode refuses a payload that does not fit the caller's buffer, and does not cut it to fit.
     static const embed_u8 PAYLOAD[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     embed_u8 frame[32];
-    embed_u16 thread_value = Thread.spinel_frame_encode(thread_work, PAYLOAD, sizeof(PAYLOAD), frame, sizeof(frame));
+    embed_u16 thread_value =
+        Thread.spinel_frame_encode(thread_work, PAYLOAD, EMBED_SIZEOF(PAYLOAD), frame, EMBED_SIZEOF(frame));
     const embed_u16 n = thread_value;
     int thread_n4 = Thread.spinel_frame_decode(thread_work, frame, n, back, 4, &back_len);
     TEST_ASSERT_EQUAL_INT(-1, thread_n4);
@@ -152,20 +157,21 @@ void test_decode_framing_faults(void)
 void test_encode_bounds(void)
 {
     embed_u8 big[PROTOCORE_THREAD_MAX_DATA + 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x41), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x41), .bytes = (EMBED_SIZEOF(big)));
     embed_u8 out[PROTOCORE_THREAD_MAX_DATA * 2 + 8];
-    embed_u16 thread_value = Thread.spinel_frame_encode(thread_work, big, sizeof(big), out, sizeof(out));
+    embed_u16 thread_value = Thread.spinel_frame_encode(thread_work, big, EMBED_SIZEOF(big), out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, thread_value);
 
     // The encode writes the full frame or no frame: one octet short of the exact length writes nothing.
     static const embed_u8 SMALL[4] = {1, 2, 3, 4};
-    embed_u16 thread_value2 = Thread.spinel_frame_encode(thread_work, SMALL, sizeof(SMALL), out, sizeof(out));
+    embed_u16 thread_value2 =
+        Thread.spinel_frame_encode(thread_work, SMALL, EMBED_SIZEOF(SMALL), out, EMBED_SIZEOF(out));
     const embed_u16 exact = thread_value2;
     TEST_ASSERT_TRUE(exact >= 7); // 4 payload + FCS(2) + flag, more if the FCS needs stuffing
     embed_u16 thread_value3 =
-        Thread.spinel_frame_encode(thread_work, SMALL, sizeof(SMALL), out, (embed_u16)(exact - 1));
+        Thread.spinel_frame_encode(thread_work, SMALL, EMBED_SIZEOF(SMALL), out, (embed_u16)(exact - 1));
     TEST_ASSERT_EQUAL_UINT16(0, thread_value3);
-    embed_u16 thread_value4 = Thread.spinel_frame_encode(thread_work, SMALL, sizeof(SMALL), out, exact);
+    embed_u16 thread_value4 = Thread.spinel_frame_encode(thread_work, SMALL, EMBED_SIZEOF(SMALL), out, exact);
     TEST_ASSERT_EQUAL_UINT16(exact, thread_value4);
 }
 
@@ -198,10 +204,10 @@ void test_spinel_packed_uint_vectors(void)
         {16385u, 3, {0x81, 0x80, 0x01}},
         {0xFFFFFFFFu, 5, {0xFF, 0xFF, 0xFF, 0xFF, 0x0F}},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         embed_u8 out[5];
-        embed_u8 thread_u8 = Thread.spinel_pack_uint(thread_work, CASES[i].value, out, sizeof(out));
+        embed_u8 thread_u8 = Thread.spinel_pack_uint(thread_work, CASES[i].value, out, EMBED_SIZEOF(out));
         TEST_ASSERT_EQUAL_UINT8(CASES[i].len, thread_u8);
         TEST_ASSERT_EQUAL_HEX8_ARRAY(CASES[i].bytes, out, CASES[i].len);
 
@@ -217,16 +223,16 @@ void test_spinel_packed_uint_faults(void)
 {
     static const embed_u8 TRUNCATED[2] = {0x80, 0x80}; // both continue, none terminates
     embed_u32 v = 0;
-    int thread_n = Thread.spinel_unpack_uint(thread_work, TRUNCATED, sizeof(TRUNCATED), &v);
+    int thread_n = Thread.spinel_unpack_uint(thread_work, TRUNCATED, EMBED_SIZEOF(TRUNCATED), &v);
     TEST_ASSERT_EQUAL_INT(0, thread_n);
 
     static const embed_u8 OVERFLOWS[6] = {0x80, 0x80, 0x80, 0x80, 0x80, 0x01};
-    int thread_n2 = Thread.spinel_unpack_uint(thread_work, OVERFLOWS, sizeof(OVERFLOWS), &v);
+    int thread_n2 = Thread.spinel_unpack_uint(thread_work, OVERFLOWS, EMBED_SIZEOF(OVERFLOWS), &v);
     TEST_ASSERT_EQUAL_INT(-1, thread_n2);
 
     // A four-byte buffer cannot hold the five-byte encoding of a 32-bit value.
     embed_u8 out[4];
-    embed_u8 thread_u8 = Thread.spinel_pack_uint(thread_work, 0xFFFFFFFFu, out, sizeof(out));
+    embed_u8 thread_u8 = Thread.spinel_pack_uint(thread_work, 0xFFFFFFFFu, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT8(0, thread_u8);
 }
 
@@ -257,7 +263,7 @@ void test_spinel_command_build_and_parse(void)
     embed_u8 out[16];
     embed_u16 thread_value =
         Thread.spinel_command_build(thread_work, protocore_spinel_header(0, 1), SPINEL_CMD_PROP_VALUE_GET,
-                                    SPINEL_PROP_PROTOCOL_VERSION, EMBED_NULL, 0, out, sizeof(out));
+                                    SPINEL_PROP_PROTOCOL_VERSION, EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     const embed_u16 n = thread_value;
     TEST_ASSERT_EQUAL_UINT16(3, n);
     TEST_ASSERT_EQUAL_MEMORY(WANT, out, 3);
@@ -278,7 +284,7 @@ void test_spinel_command_build_and_parse(void)
     // uint16 0x1234 little-endian.
     embed_u16 thread_value2 =
         Thread.spinel_command_build(thread_work, 0x82, SPINEL_CMD_PROP_VALUE_SET, SPINEL_PROP_MAC_15_4_PANID,
-                                    (const embed_u8 *)"\x34\x12", 2, out, sizeof(out));
+                                    (const embed_u8 *)"\x34\x12", 2, out, EMBED_SIZEOF(out));
     const embed_u16 m = thread_value2;
     TEST_ASSERT_EQUAL_UINT16(5, m); // header + cmd(1) + prop(1) + value(2)
     int thread_n2 = Thread.spinel_command_parse(thread_work, out, m, &header, &cmd, &prop, &value, &value_len);
@@ -290,7 +296,7 @@ void test_spinel_command_build_and_parse(void)
     // A property id past 127 needs two packed octets. Thus the value offset moves out by one: 0x100
     // is 0b1_0000000, low seven bits 0 with the continuation bit, then 1 -> 80 02.
     embed_u16 thread_value3 = Thread.spinel_command_build(thread_work, 0x83, SPINEL_CMD_PROP_VALUE_IS, 0x100u,
-                                                          (const embed_u8 *)"\xAA", 1, out, sizeof(out));
+                                                          (const embed_u8 *)"\xAA", 1, out, EMBED_SIZEOF(out));
     const embed_u16 k = thread_value3;
     TEST_ASSERT_EQUAL_UINT16(5, k); // header + cmd(1) + prop(2) + value(1)
     TEST_ASSERT_EQUAL_HEX8(0x80, out[2]);
@@ -308,18 +314,18 @@ void test_spinel_command_through_hdlc(void)
     embed_u8 cmdbuf[32];
     embed_u16 thread_value =
         Thread.spinel_command_build(thread_work, protocore_spinel_header(0, 3), SPINEL_CMD_PROP_VALUE_SET,
-                                    SPINEL_PROP_PHY_CHAN, (const embed_u8 *)"\x0B", 1, cmdbuf, sizeof(cmdbuf));
+                                    SPINEL_PROP_PHY_CHAN, (const embed_u8 *)"\x0B", 1, cmdbuf, EMBED_SIZEOF(cmdbuf));
     const embed_u16 clen = thread_value;
     TEST_ASSERT_EQUAL_UINT16(4, clen);
 
     embed_u8 frame[64];
-    embed_u16 thread_value2 = Thread.spinel_frame_encode(thread_work, cmdbuf, clen, frame, sizeof(frame));
+    embed_u16 thread_value2 = Thread.spinel_frame_encode(thread_work, cmdbuf, clen, frame, EMBED_SIZEOF(frame));
     const embed_u16 flen = thread_value2;
     TEST_ASSERT_TRUE(flen > 0);
 
     embed_u8 payload[64];
     embed_u16 plen = 0;
-    int thread_n = Thread.spinel_frame_decode(thread_work, frame, flen, payload, sizeof(payload), &plen);
+    int thread_n = Thread.spinel_frame_decode(thread_work, frame, flen, payload, EMBED_SIZEOF(payload), &plen);
     TEST_ASSERT_EQUAL_INT((int)flen, thread_n);
 
     embed_u32 cmd = 0;
@@ -340,7 +346,7 @@ void test_spinel_value_wire_layout(void)
 {
     embed_u8 buf[64];
     SpinelWriter w;
-    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    Thread.spinel_writer_init(thread_work, &w, buf, EMBED_SIZEOF(buf));
     Thread.spinel_put_u16(thread_work, &w, 0x1234);
     Thread.spinel_put_u32(thread_work, &w, 0x89ABCDEFu);
     Thread.spinel_put_i8(thread_work, &w, -1);
@@ -382,14 +388,14 @@ void test_spinel_value_round_trip(void)
 
     embed_u8 buf[96];
     SpinelWriter w;
-    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    Thread.spinel_writer_init(thread_work, &w, buf, EMBED_SIZEOF(buf));
     Thread.spinel_put_bool(thread_work, &w, EMBED_TRUE);
     Thread.spinel_put_uint(thread_work, &w, 1337u);
     Thread.spinel_put_eui64(thread_work, &w, EUI);
     Thread.spinel_put_ipv6(thread_work, &w, LL);
     Thread.spinel_put_utf8(thread_work, &w, "OPENTHREAD");
-    Thread.spinel_put_data_wlen(thread_work, &w, RAW, sizeof(RAW));
-    Thread.spinel_put_data(thread_work, &w, RAW, sizeof(RAW));
+    Thread.spinel_put_data_wlen(thread_work, &w, RAW, EMBED_SIZEOF(RAW));
+    Thread.spinel_put_data(thread_work, &w, RAW, EMBED_SIZEOF(RAW));
     embed_u16 thread_value = Thread.spinel_writer_len(thread_work, &w);
     const embed_u16 n = thread_value;
     TEST_ASSERT_TRUE(n > 0);
@@ -427,10 +433,10 @@ void test_spinel_value_round_trip(void)
     TEST_ASSERT_EQUAL_MEMORY(LL, ip6, 16);
     TEST_ASSERT_EQUAL_UINT16(10, slen);
     TEST_ASSERT_EQUAL_MEMORY("OPENTHREAD", s, 10);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(RAW), d1len);
-    TEST_ASSERT_EQUAL_MEMORY(RAW, d1, sizeof(RAW));
-    TEST_ASSERT_EQUAL_UINT16(sizeof(RAW), d2len);
-    TEST_ASSERT_EQUAL_MEMORY(RAW, d2, sizeof(RAW));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(RAW), d1len);
+    TEST_ASSERT_EQUAL_MEMORY(RAW, d1, EMBED_SIZEOF(RAW));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(RAW), d2len);
+    TEST_ASSERT_EQUAL_MEMORY(RAW, d2, EMBED_SIZEOF(RAW));
     embed_bool thread_ok8 = Thread.spinel_reader_ok(thread_work, &r);
     TEST_ASSERT_TRUE(thread_ok8);
 }
@@ -441,7 +447,7 @@ void test_spinel_cursor_bounds_latch(void)
 {
     static const embed_u8 VALUE[3] = {0x01, 0x02, 0x03};
     SpinelReader r;
-    Thread.spinel_reader_init(thread_work, &r, VALUE, sizeof(VALUE));
+    Thread.spinel_reader_init(thread_work, &r, VALUE, EMBED_SIZEOF(VALUE));
     embed_u32 u32 = 0;
     embed_bool thread_ok = Thread.spinel_get_u32(thread_work, &r, &u32);
     TEST_ASSERT_FALSE(thread_ok); // 4 bytes wanted, 3 present
@@ -465,7 +471,7 @@ void test_spinel_cursor_bounds_latch(void)
 
     embed_u8 small[3];
     SpinelWriter w;
-    Thread.spinel_writer_init(thread_work, &w, small, sizeof(small));
+    Thread.spinel_writer_init(thread_work, &w, small, EMBED_SIZEOF(small));
     embed_bool thread_ok7 = Thread.spinel_put_u16(thread_work, &w, 0xBEEF);
     TEST_ASSERT_TRUE(thread_ok7);
     embed_bool thread_ok8 = Thread.spinel_put_u32(thread_work, &w, 0);
@@ -531,22 +537,22 @@ void test_spinel_status_names(void)
 void test_spinel_last_status_decode(void)
 {
     embed_u8 value[5];
-    embed_u8 thread_u8 = Thread.spinel_pack_uint(thread_work, SPINEL_STATUS_RESET_POWER_ON, value, sizeof(value));
+    embed_u8 thread_u8 = Thread.spinel_pack_uint(thread_work, SPINEL_STATUS_RESET_POWER_ON, value, EMBED_SIZEOF(value));
     const embed_u8 vlen = thread_u8;
     TEST_ASSERT_EQUAL_UINT8(1, vlen); // 112 < 128. Thus one byte
 
     embed_u8 cmdbuf[16];
     embed_u16 thread_value =
         Thread.spinel_command_build(thread_work, protocore_spinel_header(0, 0), SPINEL_CMD_PROP_VALUE_IS,
-                                    SPINEL_PROP_LAST_STATUS, value, vlen, cmdbuf, sizeof(cmdbuf));
+                                    SPINEL_PROP_LAST_STATUS, value, vlen, cmdbuf, EMBED_SIZEOF(cmdbuf));
     const embed_u16 clen = thread_value;
     embed_u8 frame[32];
-    embed_u16 thread_value2 = Thread.spinel_frame_encode(thread_work, cmdbuf, clen, frame, sizeof(frame));
+    embed_u16 thread_value2 = Thread.spinel_frame_encode(thread_work, cmdbuf, clen, frame, EMBED_SIZEOF(frame));
     const embed_u16 flen = thread_value2;
 
     embed_u8 payload[32];
     embed_u16 plen = 0;
-    int thread_n = Thread.spinel_frame_decode(thread_work, frame, flen, payload, sizeof(payload), &plen);
+    int thread_n = Thread.spinel_frame_decode(thread_work, frame, flen, payload, EMBED_SIZEOF(payload), &plen);
     TEST_ASSERT_EQUAL_INT((int)flen, thread_n);
 
     embed_u32 cmd = 0;
@@ -576,13 +582,14 @@ void test_null_arguments_are_refused(void)
     TEST_ASSERT_EQUAL_UINT8(0, thread_u8);
     int thread_n = Thread.spinel_unpack_uint(thread_work, EMBED_NULL, 4, EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(0, thread_n);
-    embed_u16 thread_value = Thread.spinel_frame_encode(thread_work, EMBED_NULL, 4, out, sizeof(out));
+    embed_u16 thread_value = Thread.spinel_frame_encode(thread_work, EMBED_NULL, 4, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, thread_value);
-    embed_u16 thread_value2 = Thread.spinel_frame_encode(thread_work, out, 4, EMBED_NULL, sizeof(out));
+    embed_u16 thread_value2 = Thread.spinel_frame_encode(thread_work, out, 4, EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, thread_value2);
-    int thread_n2 = Thread.spinel_frame_decode(thread_work, EMBED_NULL, 4, out, sizeof(out), EMBED_NULL);
+    int thread_n2 = Thread.spinel_frame_decode(thread_work, EMBED_NULL, 4, out, EMBED_SIZEOF(out), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(0, thread_n2);
-    embed_u16 thread_value3 = Thread.spinel_command_build(thread_work, 0x80, 1, 1, EMBED_NULL, 3, out, sizeof(out));
+    embed_u16 thread_value3 =
+        Thread.spinel_command_build(thread_work, 0x80, 1, 1, EMBED_NULL, 3, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, thread_value3);
     int thread_n3 = Thread.spinel_command_parse(thread_work, EMBED_NULL, 4, EMBED_NULL, EMBED_NULL, EMBED_NULL,
                                                 EMBED_NULL, EMBED_NULL);
@@ -623,10 +630,10 @@ void test_command_parse_refuses_a_truncated_integer(void)
 {
     static const embed_u8 NO_CMD[2] = {0x81, 0x80};
     static const embed_u8 NO_PROP[3] = {0x81, SPINEL_CMD_PROP_VALUE_GET, 0x80};
-    TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_command_parse(thread_work, NO_CMD, sizeof(NO_CMD), EMBED_NULL, EMBED_NULL,
-                                                          EMBED_NULL, EMBED_NULL, EMBED_NULL));
-    TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_command_parse(thread_work, NO_PROP, sizeof(NO_PROP), EMBED_NULL, EMBED_NULL,
-                                                          EMBED_NULL, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_command_parse(thread_work, NO_CMD, EMBED_SIZEOF(NO_CMD), EMBED_NULL,
+                                                          EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_command_parse(thread_work, NO_PROP, EMBED_SIZEOF(NO_PROP), EMBED_NULL,
+                                                          EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL));
 }
 
 // Each reader gives false on a value too short for it and latches the error. A EMBED_NULL out reads the field and keeps
@@ -680,7 +687,7 @@ void test_variable_readers_refuse_a_latched_or_short_value(void)
     embed_u16 n = 0;
 
     TEST_ASSERT_FALSE(Thread.spinel_get_uint(thread_work, EMBED_NULL, &v));
-    Thread.spinel_reader_init(thread_work, &r, TRUNCATED, sizeof(TRUNCATED));
+    Thread.spinel_reader_init(thread_work, &r, TRUNCATED, EMBED_SIZEOF(TRUNCATED));
     TEST_ASSERT_FALSE(Thread.spinel_get_uint(thread_work, &r, &v));
     TEST_ASSERT_FALSE(Thread.spinel_reader_ok(thread_work, &r));
     TEST_ASSERT_FALSE(Thread.spinel_get_uint(thread_work, &r, &v));
@@ -694,14 +701,14 @@ void test_variable_readers_refuse_a_latched_or_short_value(void)
 
     // The length of a data field says 4 octets, and 1 follows it.
     static const embed_u8 SHORT_DATA[3] = {0x04, 0x00, 0xAA};
-    Thread.spinel_reader_init(thread_work, &r, SHORT_DATA, sizeof(SHORT_DATA));
+    Thread.spinel_reader_init(thread_work, &r, SHORT_DATA, EMBED_SIZEOF(SHORT_DATA));
     TEST_ASSERT_FALSE(Thread.spinel_get_data_wlen(thread_work, &r, &d, &n));
     Thread.spinel_reader_init(thread_work, &r, SHORT_DATA, 1);
     TEST_ASSERT_FALSE(Thread.spinel_get_data_wlen(thread_work, &r, &d, &n));
 
     // Each variable reader takes its field with EMBED_NULL outs.
     static const embed_u8 FIELDS[8] = {0x81, 0x01, 'h', 'i', 0x00, 0x01, 0x00, 0x55};
-    Thread.spinel_reader_init(thread_work, &r, FIELDS, sizeof(FIELDS));
+    Thread.spinel_reader_init(thread_work, &r, FIELDS, EMBED_SIZEOF(FIELDS));
     TEST_ASSERT_TRUE(Thread.spinel_get_uint(thread_work, &r, EMBED_NULL));
     TEST_ASSERT_TRUE(Thread.spinel_get_utf8(thread_work, &r, EMBED_NULL, EMBED_NULL));
     TEST_ASSERT_TRUE(Thread.spinel_get_data_wlen(thread_work, &r, EMBED_NULL, EMBED_NULL));
@@ -715,7 +722,7 @@ void test_spinel_i32_wire_layout(void)
     static const embed_u8 WANT[4] = {0xFE, 0xFF, 0xFF, 0xFF};
     embed_u8 buf[4];
     SpinelWriter w;
-    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    Thread.spinel_writer_init(thread_work, &w, buf, EMBED_SIZEOF(buf));
     Thread.spinel_put_i32(thread_work, &w, -2);
     TEST_ASSERT_EQUAL_UINT16(4, Thread.spinel_writer_len(thread_work, &w));
     TEST_ASSERT_EQUAL_MEMORY(WANT, buf, 4);
@@ -735,7 +742,7 @@ void test_each_writer_refuses_no_room(void)
     embed_u8 buf[4];
     SpinelWriter w;
 
-    Thread.spinel_writer_init(thread_work, EMBED_NULL, buf, sizeof(buf));
+    Thread.spinel_writer_init(thread_work, EMBED_NULL, buf, EMBED_SIZEOF(buf));
     Thread.spinel_writer_init(thread_work, &w, EMBED_NULL, 4);
     TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_writer_len(thread_work, &w));
     TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_writer_len(thread_work, EMBED_NULL));
@@ -750,17 +757,17 @@ void test_each_writer_refuses_no_room(void)
     TEST_ASSERT_FALSE(Thread.spinel_put_uint(thread_work, &w, 128u));
     TEST_ASSERT_FALSE(Thread.spinel_put_uint(thread_work, &w, 1u));
     TEST_ASSERT_FALSE(Thread.spinel_put_uint(thread_work, EMBED_NULL, 1u));
-    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    Thread.spinel_writer_init(thread_work, &w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_FALSE(Thread.spinel_put_eui64(thread_work, &w, EUI));
-    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    Thread.spinel_writer_init(thread_work, &w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_FALSE(Thread.spinel_put_ipv6(thread_work, &w, IP6));
-    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    Thread.spinel_writer_init(thread_work, &w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_FALSE(Thread.spinel_put_utf8(thread_work, &w, "abcd"));
-    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    Thread.spinel_writer_init(thread_work, &w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_FALSE(Thread.spinel_put_data(thread_work, &w, IP6, 5));
     Thread.spinel_writer_init(thread_work, &w, buf, 1);
     TEST_ASSERT_FALSE(Thread.spinel_put_data_wlen(thread_work, &w, IP6, 1));
-    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    Thread.spinel_writer_init(thread_work, &w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_FALSE(Thread.spinel_put_data_wlen(thread_work, &w, IP6, 3));
 
     // A EMBED_NULL source latches the error, also on a EMBED_NULL writer.
@@ -771,7 +778,7 @@ void test_each_writer_refuses_no_room(void)
     const embed_u8 *const nothing[4] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     for (embed_word i = 0; i < 4; i++)
     {
-        Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+        Thread.spinel_writer_init(thread_work, &w, buf, EMBED_SIZEOF(buf));
         embed_bool written = EMBED_TRUE;
         if (i == 0)
         {
@@ -794,7 +801,7 @@ void test_each_writer_refuses_no_room(void)
     }
 
     // A data field with its length gives true when it fits, and an empty data field writes nothing.
-    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    Thread.spinel_writer_init(thread_work, &w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_TRUE(Thread.spinel_put_data_wlen(thread_work, &w, IP6, 2));
     TEST_ASSERT_TRUE(Thread.spinel_put_data(thread_work, &w, EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_UINT16(4, Thread.spinel_writer_len(thread_work, &w));
@@ -842,12 +849,12 @@ void test_each_property_names_itself(void)
         {SPINEL_PROP_STREAM_RAW, "STREAM_RAW"},
         {SPINEL_PROP_STREAM_NET, "STREAM_NET"},
     };
-    for (embed_word i = 0; i < sizeof(PROPS) / sizeof(PROPS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(PROPS) / EMBED_SIZEOF(PROPS[0]); i++)
     {
         TEST_ASSERT_EQUAL_STRING(PROPS[i].name, Thread.spinel_prop_name(thread_work, PROPS[i].id));
     }
     static const embed_u32 GAPS[6] = {7u, 0x24u, 0x33u, 0x47u, 0x62u, 0x73u};
-    for (embed_word i = 0; i < sizeof(GAPS) / sizeof(GAPS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(GAPS) / EMBED_SIZEOF(GAPS[0]); i++)
     {
         TEST_ASSERT_NULL(Thread.spinel_prop_lookup(thread_work, GAPS[i]));
     }
@@ -892,14 +899,14 @@ void test_decode_drops_a_frame_past_its_bound(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = raw, .val = 0x41u, .bytes = PROTOCORE_THREAD_MAX_DATA + 3u);
     raw[PROTOCORE_THREAD_MAX_DATA + 3] = HDLC_FLAG;
     TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_frame_decode(thread_work, raw, PROTOCORE_THREAD_MAX_DATA + 4u, back,
-                                                         sizeof(back), &back_len));
+                                                         EMBED_SIZEOF(back), &back_len));
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = raw, .val = 0x41u, .bytes = PROTOCORE_THREAD_MAX_DATA + 2u);
     raw[PROTOCORE_THREAD_MAX_DATA + 2] = HDLC_ESCAPE;
     raw[PROTOCORE_THREAD_MAX_DATA + 3] = 0x5E;
     raw[PROTOCORE_THREAD_MAX_DATA + 4] = HDLC_FLAG;
     TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_frame_decode(thread_work, raw, PROTOCORE_THREAD_MAX_DATA + 5u, back,
-                                                         sizeof(back), &back_len));
+                                                         EMBED_SIZEOF(back), &back_len));
 }
 
 // The largest single cell that the plaintext cellblock can still give, found by a bisection. Each cell of the
@@ -931,27 +938,29 @@ void test_decode_with_a_full_pool_drops_the_frame(void)
 {
     static const embed_u8 PAYLOAD[3] = {0x81, SPINEL_CMD_PROP_VALUE_GET, SPINEL_PROP_LAST_STATUS};
     embed_u8 frame[16];
-    const embed_u16 n = Thread.spinel_frame_encode(thread_work, PAYLOAD, sizeof(PAYLOAD), frame, sizeof(frame));
+    const embed_u16 n =
+        Thread.spinel_frame_encode(thread_work, PAYLOAD, EMBED_SIZEOF(PAYLOAD), frame, EMBED_SIZEOF(frame));
     TEST_ASSERT_TRUE(n > 0);
 
     embed_u8 back[16];
     embed_u16 back_len = 0xFFFFu;
     void *const hog = protocore_plain_guard()->temporary_buf_alloc(plain_room(), protocore_plain_owner());
     TEST_ASSERT_NOT_NULL(hog);
-    TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_frame_decode(thread_work, frame, n, back, sizeof(back), &back_len));
+    TEST_ASSERT_EQUAL_INT(-1, Thread.spinel_frame_decode(thread_work, frame, n, back, EMBED_SIZEOF(back), &back_len));
     TEST_ASSERT_EQUAL_UINT16(0xFFFFu, back_len);
     protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
 
-    TEST_ASSERT_EQUAL_INT((int)n, Thread.spinel_frame_decode(thread_work, frame, n, back, sizeof(back), &back_len));
-    TEST_ASSERT_EQUAL_UINT16(sizeof(PAYLOAD), back_len);
-    TEST_ASSERT_EQUAL_MEMORY(PAYLOAD, back, sizeof(PAYLOAD));
+    TEST_ASSERT_EQUAL_INT((int)n,
+                          Thread.spinel_frame_decode(thread_work, frame, n, back, EMBED_SIZEOF(back), &back_len));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(PAYLOAD), back_len);
+    TEST_ASSERT_EQUAL_MEMORY(PAYLOAD, back, EMBED_SIZEOF(PAYLOAD));
 }
 
 // A command of more than 256 octets parses: each packed integer reads from a window of at most 255 octets.
 void test_command_parse_reads_a_long_value(void)
 {
     static embed_u8 command[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = command, .val = 0x5Au, .bytes = sizeof(command));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = command, .val = 0x5Au, .bytes = EMBED_SIZEOF(command));
     command[0] = 0x81;
     command[1] = SPINEL_CMD_PROP_VALUE_IS;
     command[2] = SPINEL_PROP_STREAM_RAW;
@@ -959,10 +968,10 @@ void test_command_parse_reads_a_long_value(void)
     embed_u32 prop = 0;
     const embed_u8 *value = EMBED_NULL;
     embed_u16 value_len = 0;
-    TEST_ASSERT_EQUAL_INT(3, Thread.spinel_command_parse(thread_work, command, sizeof(command), EMBED_NULL, &cmd, &prop,
-                                                         &value, &value_len));
+    TEST_ASSERT_EQUAL_INT(3, Thread.spinel_command_parse(thread_work, command, EMBED_SIZEOF(command), EMBED_NULL, &cmd,
+                                                         &prop, &value, &value_len));
     TEST_ASSERT_EQUAL_UINT32(SPINEL_PROP_STREAM_RAW, prop);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(command) - 3u, value_len);
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(command) - 3u, value_len);
 
     embed_u8 u8 = 0;
     SpinelReader r;
@@ -979,7 +988,7 @@ void test_put_utf8_refuses_a_text_past_a_value(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = (embed_u8)'a', .bytes = 0xFFFFu);
     text[0xFFFF] = '\0';
     SpinelWriter w;
-    Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
+    Thread.spinel_writer_init(thread_work, &w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_FALSE(Thread.spinel_put_utf8(thread_work, &w, text));
     TEST_ASSERT_EQUAL_UINT16(0, Thread.spinel_writer_len(thread_work, &w));
 }

@@ -59,7 +59,7 @@ struct UdpTelemetryStorage
 // covers them before anything runs.
 #define UDP_TELEMETRY_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    UDP_TELEMETRY_OFF_CTX + sizeof(struct UdpTelemetryStorage) <= PROTOCORE_UDP_TELEMETRY_BORROW,
+    UDP_TELEMETRY_OFF_CTX + EMBED_SIZEOF(struct UdpTelemetryStorage) <= PROTOCORE_UDP_TELEMETRY_BORROW,
     "PROTOCORE_UDP_TELEMETRY_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -220,10 +220,10 @@ void protocore_udp_telemetry_field_int(embed_u8 *work)
 {
     char num[24];
     embed_word b = 0;
-    b = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = num, .cap = sizeof(num), .at = b,
+    b = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = num, .cap = EMBED_SIZEOF(num), .at = b,
                    .sval = UdpTelemetryV.fields.i64);
-    b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = num, .cap = sizeof(num), .at = b, .text = "i");
-    num_finish(num, sizeof(num), b);
+    b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = num, .cap = EMBED_SIZEOF(num), .at = b, .text = "i");
+    num_finish(num, EMBED_SIZEOF(num), b);
     line_sep(work);
     line_append(work, UdpTelemetryV.fields.key ? UdpTelemetryV.fields.key : "");
     line_append(work, "=");
@@ -236,10 +236,10 @@ void protocore_udp_telemetry_field_uint(embed_u8 *work)
 {
     char num[24];
     embed_word b = 0;
-    b = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = num, .cap = sizeof(num), .at = b,
+    b = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = num, .cap = EMBED_SIZEOF(num), .at = b,
                    .val = UdpTelemetryV.fields.u64);
-    b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = num, .cap = sizeof(num), .at = b, .text = "u");
-    num_finish(num, sizeof(num), b);
+    b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = num, .cap = EMBED_SIZEOF(num), .at = b, .text = "u");
+    num_finish(num, EMBED_SIZEOF(num), b);
     line_sep(work);
     line_append(work, UdpTelemetryV.fields.key ? UdpTelemetryV.fields.key : "");
     line_append(work, "=");
@@ -252,9 +252,9 @@ void protocore_udp_telemetry_field_float(embed_u8 *work)
 {
     char num[32];
     embed_word b = 0;
-    b = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = num, .cap = sizeof(num), .at = b,
+    b = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = num, .cap = EMBED_SIZEOF(num), .at = b,
                    .real = (double)UdpTelemetryV.fields.f32, .decimals = (unsigned)UdpTelemetryV.fields.decimals);
-    num_finish(num, sizeof(num), b);
+    num_finish(num, EMBED_SIZEOF(num), b);
     line_sep(work);
     line_append(work, UdpTelemetryV.fields.key ? UdpTelemetryV.fields.key : "");
     line_append(work, "=");
@@ -275,10 +275,10 @@ void protocore_udp_telemetry_timestamp(embed_u8 *work)
     {
         char num[24];
         embed_word b = 0;
-        b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = num, .cap = sizeof(num), .at = b, .text = " ");
-        b = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = num, .cap = sizeof(num), .at = b,
+        b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = num, .cap = EMBED_SIZEOF(num), .at = b, .text = " ");
+        b = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = num, .cap = EMBED_SIZEOF(num), .at = b,
                        .sval = UdpTelemetryV.time.unix_ns);
-        num_finish(num, sizeof(num), b);
+        num_finish(num, EMBED_SIZEOF(num), b);
         line_append(work, num);
     }
     line_result(work);

@@ -77,7 +77,7 @@ embed_i64 protocore_gnss_ecef_m_to_01mm(double metres)
 
 void protocore_gnss_survey_reset(GnssSurvey *s)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof(*s));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = EMBED_SIZEOF(*s));
 }
 
 void protocore_gnss_survey_add_ecef(GnssSurvey *s, const GnssEcef *e)

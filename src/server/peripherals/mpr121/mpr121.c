@@ -126,14 +126,14 @@ void protocore_mpr121_build_init(const embed_u8 *work)
         0x33, 0x00, 0x34, 0x00, // NHDT, NCLT
         0x35, 0x00,             // FDLT
     };
-    embed_word need = sizeof(fixed) + (embed_word)n * 4 + 8;
+    embed_word need = EMBED_SIZEOF(fixed) + (embed_word)n * 4 + 8;
     if (cap < need)
     {
         Mpr121V.n = 0;
         return;
     }
-    embed_word i = sizeof(fixed);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = fixed, .bytes = sizeof(fixed));
+    embed_word i = EMBED_SIZEOF(fixed);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = fixed, .bytes = EMBED_SIZEOF(fixed));
     for (embed_u8 e = 0; e < n; e++)
     {
         buf[i++] = (embed_u8)(0x41 + 2 * e); // touch threshold reg
@@ -171,7 +171,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define MPR121_OFF_CTX 0u
-EMBED_STATIC_ASSERT(MPR121_OFF_CTX + sizeof(Mpr121Ctx) <= PROTOCORE_MPR121_BORROW,
+EMBED_STATIC_ASSERT(MPR121_OFF_CTX + EMBED_SIZEOF(Mpr121Ctx) <= PROTOCORE_MPR121_BORROW,
                     "PROTOCORE_MPR121_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -179,7 +179,7 @@ EMBED_STATIC_ASSERT(MPR121_OFF_CTX + sizeof(Mpr121Ctx) <= PROTOCORE_MPR121_BORRO
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(MPR121_OFF_CTX % _Alignof(Mpr121Ctx) == 0,
+EMBED_STATIC_ASSERT(MPR121_OFF_CTX % EMBED_ALIGNOF(Mpr121Ctx) == 0,
                     "MPR121_OFF_CTX is not a multiple of alignof(Mpr121Ctx) - MPR121_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -201,7 +201,7 @@ static embed_bool wr(embed_u8 *work, embed_u8 reg, embed_u8 val)
 {
     MPR121_CTX(work)->frame[0] = reg;
     MPR121_CTX(work)->frame[1] = val;
-    return protocore_i2c_write(dev_addr(work), MPR121_CTX(work)->frame, sizeof(MPR121_CTX(work)->frame));
+    return protocore_i2c_write(dev_addr(work), MPR121_CTX(work)->frame, EMBED_SIZEOF(MPR121_CTX(work)->frame));
 }
 
 static embed_bool rd(embed_u8 *work, embed_u8 reg, embed_u8 *out, embed_u8 n)
@@ -216,7 +216,7 @@ void protocore_mpr121_begin(embed_u8 *work)
     MPR121_CTX(work)->addr = addr ? addr : (embed_u8)PROTOCORE_MPR121_I2C_ADDR;
     protocore_i2c_begin();
     Mpr121V.build_init_args.buf = MPR121_CTX(work)->init;
-    Mpr121V.build_init_args.cap = sizeof(MPR121_CTX(work)->init);
+    Mpr121V.build_init_args.cap = EMBED_SIZEOF(MPR121_CTX(work)->init);
     Mpr121V.build_init_args.n_electrodes = MPR121_ELECTRODES;
     Mpr121V.build_init_args.touch_thr = PROTOCORE_MPR121_TOUCH_THRESHOLD;
     Mpr121V.build_init_args.release_thr = PROTOCORE_MPR121_RELEASE_THRESHOLD;

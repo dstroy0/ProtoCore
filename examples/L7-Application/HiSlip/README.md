@@ -18,7 +18,7 @@ MessageParameter + 64-bit PayloadLength, all big-endian) optionally followed by 
 
 ```cpp
 // Initialize the session (sync channel): offer v1.1, a vendor id, sub-address "hislip0"
-embed_word n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_1, 0x4457, "hislip0");
+embed_word n = protocore_hislip_build_initialize(buf, EMBED_SIZEOF(buf), PROTOCORE_HISLIP_VERSION_1_1, 0x4457, "hislip0");
 // ...write, read the reply, parse it...
 HislipInitializeResponse ir;
 protocore_hislip_parse_initialize_response(resp, PROTOCORE_HISLIP_HEADER_LEN, &ir);   // ir.session_id
@@ -28,9 +28,9 @@ The second channel binds to the same session, then SCPI flows as Data / DataEND 
 keyed by a MessageID:
 
 ```cpp
-protocore_hislip_build_async_initialize(buf, sizeof(buf), ir.session_id);        // bind async channel
+protocore_hislip_build_async_initialize(buf, EMBED_SIZEOF(buf), ir.session_id);        // bind async channel
 embed_u32 id = PROTOCORE_HISLIP_MESSAGE_ID_INIT;                                  // 0xFFFFFF00
-protocore_hislip_build_data(buf, sizeof(buf), /*is_end=*/true, 0, id, (const embed_u8 *)"*IDN?\n", 6);
+protocore_hislip_build_data(buf, EMBED_SIZEOF(buf), /*is_end=*/true, 0, id, (const embed_u8 *)"*IDN?\n", 6);
 id = protocore_hislip_next_message_id(id);                                       // += 2
 ```
 

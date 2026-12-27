@@ -44,7 +44,7 @@ static void uint16_add(embed_word value)
 {
     // Explicit casts take the value one octet at a time
     const embed_u8 octets[2] = {(embed_u8)(value >> 8u), (embed_u8)value};
-    octets_add(octets, sizeof(octets));
+    octets_add(octets, EMBED_SIZEOF(octets));
 }
 
 // The header of a handshake message with a body of @p length octets.
@@ -52,7 +52,7 @@ static void header_add(embed_u8 type, embed_word length)
 {
     g_length = 0u;
     const embed_u8 octets[2] = {type, 0u};
-    octets_add(octets, sizeof(octets));
+    octets_add(octets, EMBED_SIZEOF(octets));
     uint16_add(length);
 }
 
@@ -82,12 +82,13 @@ static embed_bool client_with(const embed_u8 *block, embed_word length, embed_bo
     static const embed_u8 RANDOM[32] = {0x11};
     static const embed_u8 SUITE_AND_COMPRESSION[] = {0x00, 0x02, 0x13, 0x01, 0x01, 0x00};
     const embed_u8 none = 0u;
-    header_add(TLS_HS_CLIENT_HELLO, 2u + 32u + 1u + (dtls ? 1u : 0u) + sizeof(SUITE_AND_COMPRESSION) + 2u + length);
+    header_add(TLS_HS_CLIENT_HELLO,
+               2u + 32u + 1u + (dtls ? 1u : 0u) + EMBED_SIZEOF(SUITE_AND_COMPRESSION) + 2u + length);
     uint16_add(dtls ? 0xFEFDu : 0x0303u);
-    octets_add(RANDOM, sizeof(RANDOM));
+    octets_add(RANDOM, EMBED_SIZEOF(RANDOM));
     octets_add(&none, 1u);
     octets_add(&none, dtls ? 1u : 0u); // the legacy_cookie of RFC 9147 sec 5.3
-    octets_add(SUITE_AND_COMPRESSION, sizeof(SUITE_AND_COMPRESSION));
+    octets_add(SUITE_AND_COMPRESSION, EMBED_SIZEOF(SUITE_AND_COMPRESSION));
     uint16_add(length);
     octets_add(block, length);
     return client_parses(g_length, dtls);
@@ -101,10 +102,10 @@ static embed_bool server_with(embed_bool retry, const embed_u8 *block, embed_wor
     static const embed_u8 RANDOM[32] = {0x22};
     static const embed_u8 SESSION_SUITE_AND_COMPRESSION[] = {0x00, 0x13, 0x01, 0x00};
     static const embed_u8 MORE[4] = {0u};
-    header_add(TLS_HS_SERVER_HELLO, 2u + 32u + sizeof(SESSION_SUITE_AND_COMPRESSION) + 2u + length + more);
+    header_add(TLS_HS_SERVER_HELLO, 2u + 32u + EMBED_SIZEOF(SESSION_SUITE_AND_COMPRESSION) + 2u + length + more);
     uint16_add(0x0303u);
     octets_add(retry ? protocore_tls13_hrr_random : RANDOM, 32u);
-    octets_add(SESSION_SUITE_AND_COMPRESSION, sizeof(SESSION_SUITE_AND_COMPRESSION));
+    octets_add(SESSION_SUITE_AND_COMPRESSION, EMBED_SIZEOF(SESSION_SUITE_AND_COMPRESSION));
     uint16_add(length);
     octets_add(block, length);
     octets_add(MORE, more);
@@ -121,11 +122,11 @@ void test_rfc8446_s4_2_a_client_extension_that_comes_twice_is_refused(void)
                                         0x00, 0x2B, 0x00, 0x03, 0x02, 0x03, 0x04};
     static const embed_u8 STATUS[] = {0x00, 0x05, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00};
     static const embed_u8 TWO_TYPES[] = {0x00, 0x05, 0x00, 0x00, 0xFF, 0x01, 0x00, 0x01, 0x00};
-    TEST_ASSERT_TRUE(client_with(VERSIONS, sizeof(VERSIONS) / 2u, EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(VERSIONS, EMBED_SIZEOF(VERSIONS) / 2u, EMBED_FALSE));
     TEST_ASSERT_TRUE(g_client.offers_tls13);
-    TEST_ASSERT_FALSE(client_with(VERSIONS, sizeof(VERSIONS), EMBED_FALSE));
-    TEST_ASSERT_FALSE(client_with(STATUS, sizeof(STATUS), EMBED_FALSE));
-    TEST_ASSERT_TRUE(client_with(TWO_TYPES, sizeof(TWO_TYPES), EMBED_FALSE));
+    TEST_ASSERT_FALSE(client_with(VERSIONS, EMBED_SIZEOF(VERSIONS), EMBED_FALSE));
+    TEST_ASSERT_FALSE(client_with(STATUS, EMBED_SIZEOF(STATUS), EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(TWO_TYPES, EMBED_SIZEOF(TWO_TYPES), EMBED_FALSE));
 }
 
 void test_a_client_list_that_does_not_hold_together_offers_nothing(void)
@@ -136,17 +137,17 @@ void test_a_client_list_that_does_not_hold_together_offers_nothing(void)
     static const embed_u8 MODES_PAST[] = {0x00, 0x2D, 0x00, 0x02, 0x02, 0x01};
     static const embed_u8 MODES_OTHER[] = {0x00, 0x2D, 0x00, 0x02, 0x01, 0x00};
     static const embed_u8 MODES[] = {0x00, 0x2D, 0x00, 0x03, 0x02, 0x00, 0x01};
-    TEST_ASSERT_TRUE(client_with(ODD, sizeof(ODD), EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(ODD, EMBED_SIZEOF(ODD), EMBED_FALSE));
     TEST_ASSERT_FALSE(g_client.offers_x25519);
-    TEST_ASSERT_TRUE(client_with(PAST, sizeof(PAST), EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(PAST, EMBED_SIZEOF(PAST), EMBED_FALSE));
     TEST_ASSERT_FALSE(g_client.offers_x25519);
-    TEST_ASSERT_TRUE(client_with(MODES_NONE, sizeof(MODES_NONE), EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(MODES_NONE, EMBED_SIZEOF(MODES_NONE), EMBED_FALSE));
     TEST_ASSERT_FALSE(g_client.offers_psk_dhe_ke);
-    TEST_ASSERT_TRUE(client_with(MODES_PAST, sizeof(MODES_PAST), EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(MODES_PAST, EMBED_SIZEOF(MODES_PAST), EMBED_FALSE));
     TEST_ASSERT_FALSE(g_client.offers_psk_dhe_ke);
-    TEST_ASSERT_TRUE(client_with(MODES_OTHER, sizeof(MODES_OTHER), EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(MODES_OTHER, EMBED_SIZEOF(MODES_OTHER), EMBED_FALSE));
     TEST_ASSERT_FALSE(g_client.offers_psk_dhe_ke);
-    TEST_ASSERT_TRUE(client_with(MODES, sizeof(MODES), EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(MODES, EMBED_SIZEOF(MODES), EMBED_FALSE));
     TEST_ASSERT_TRUE(g_client.offers_psk_dhe_ke);
 }
 
@@ -157,14 +158,14 @@ void test_a_client_name_and_certificate_type_of_another_kind(void)
     static const embed_u8 HOST[] = {0x00, 0x00, 0x00, 0x06, 0x00, 0x04, 0x00, 0x00, 0x01, 'a'};
     static const embed_u8 TYPES[] = {0x00, 0x14, 0x00, 0x04, 0x03, 0x01, 0x00, 0x02};
     static const embed_u8 OTHER_TYPE[] = {0x00, 0x14, 0x00, 0x02, 0x01, 0x01};
-    TEST_ASSERT_TRUE(client_with(OTHER_NAME, sizeof(OTHER_NAME), EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(OTHER_NAME, EMBED_SIZEOF(OTHER_NAME), EMBED_FALSE));
     TEST_ASSERT_NULL(g_client.sni);
-    TEST_ASSERT_TRUE(client_with(HOST, sizeof(HOST), EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(HOST, EMBED_SIZEOF(HOST), EMBED_FALSE));
     TEST_ASSERT_EQUAL_size_t(1u, g_client.sni_len);
-    TEST_ASSERT_TRUE(client_with(TYPES, sizeof(TYPES), EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(TYPES, EMBED_SIZEOF(TYPES), EMBED_FALSE));
     TEST_ASSERT_TRUE(g_client.offers_x509_server_cert);
     TEST_ASSERT_TRUE(g_client.offers_rpk_server_cert);
-    TEST_ASSERT_TRUE(client_with(OTHER_TYPE, sizeof(OTHER_TYPE), EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(OTHER_TYPE, EMBED_SIZEOF(OTHER_TYPE), EMBED_FALSE));
     TEST_ASSERT_TRUE(g_client.has_server_cert_type);
     TEST_ASSERT_FALSE(g_client.offers_x509_server_cert);
     TEST_ASSERT_FALSE(g_client.offers_rpk_server_cert);
@@ -186,7 +187,7 @@ void test_a_client_hybrid_share_has_its_whole_length(void)
         }
         block[8] = (embed_u8)(share >> 8u);
         block[9] = (embed_u8)share;
-        TEST_ASSERT_TRUE(client_with(block, sizeof(block) - less, EMBED_FALSE));
+        TEST_ASSERT_TRUE(client_with(block, EMBED_SIZEOF(block) - less, EMBED_FALSE));
         TEST_ASSERT_EQUAL(less == 0u, g_client.has_hybrid_share);
         TEST_ASSERT_FALSE(g_client.has_key_share);
     }
@@ -196,7 +197,7 @@ void test_a_client_hybrid_share_has_its_whole_length(void)
 void test_a_client_hello_that_ends_early_is_refused(void)
 {
     static const embed_u8 VERSIONS[] = {0x00, 0x2B, 0x00, 0x03, 0x02, 0xFE, 0xFC};
-    TEST_ASSERT_TRUE(client_with(VERSIONS, sizeof(VERSIONS), EMBED_TRUE));
+    TEST_ASSERT_TRUE(client_with(VERSIONS, EMBED_SIZEOF(VERSIONS), EMBED_TRUE));
     TEST_ASSERT_TRUE(g_client.offers_tls13);
     TEST_ASSERT_FALSE(client_parses(0u, EMBED_TRUE));
     TEST_ASSERT_FALSE(client_parses(2u, EMBED_TRUE));
@@ -242,7 +243,7 @@ void test_rfc8446_s4_2_a_server_sends_only_the_extensions_of_its_message(void)
         {7u, {0x00, 0x2B, 0x00, 0x02, 0x03, 0x04, 0x00}, EMBED_FALSE, EMBED_FALSE, "one octet behind the last one"},
         {9u, {0x00, 0x2B, 0x00, 0x02, 0x03, 0x04, 0x00, 0x33, 0x00}, EMBED_FALSE, EMBED_FALSE, "a cut header"},
     };
-    for (embed_word k = 0u; k < sizeof(CASES) / sizeof(CASES[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); k++)
     {
         TEST_ASSERT_EQUAL_MESSAGE(CASES[k].in_hello, server_with(EMBED_FALSE, CASES[k].octets, CASES[k].length, 0u),
                                   CASES[k].what);
@@ -256,17 +257,17 @@ void test_a_server_version_of_another_form_selects_nothing(void)
 {
     static const embed_u8 THREE[] = {0x00, 0x2B, 0x00, 0x03, 0x03, 0x04, 0x00};
     static const embed_u8 OLD[] = {0x00, 0x2B, 0x00, 0x02, 0x03, 0x03};
-    TEST_ASSERT_TRUE(server_with(EMBED_FALSE, THREE, sizeof(THREE), 0u));
+    TEST_ASSERT_TRUE(server_with(EMBED_FALSE, THREE, EMBED_SIZEOF(THREE), 0u));
     TEST_ASSERT_FALSE(g_server.selected_tls13);
-    TEST_ASSERT_TRUE(server_with(EMBED_FALSE, OLD, sizeof(OLD), 0u));
+    TEST_ASSERT_TRUE(server_with(EMBED_FALSE, OLD, EMBED_SIZEOF(OLD), 0u));
     TEST_ASSERT_FALSE(g_server.selected_tls13);
 }
 
 void test_a_server_hello_ends_with_its_extensions(void)
 {
     static const embed_u8 VERSION[] = {0x00, 0x2B, 0x00, 0x02, 0x03, 0x04};
-    TEST_ASSERT_FALSE(server_with(EMBED_FALSE, VERSION, sizeof(VERSION), 1u));
-    TEST_ASSERT_TRUE(server_with(EMBED_FALSE, VERSION, sizeof(VERSION), 0u));
+    TEST_ASSERT_FALSE(server_with(EMBED_FALSE, VERSION, EMBED_SIZEOF(VERSION), 1u));
+    TEST_ASSERT_TRUE(server_with(EMBED_FALSE, VERSION, EMBED_SIZEOF(VERSION), 0u));
     TEST_ASSERT_FALSE(server_parses(0u, EMBED_FALSE));
     TEST_ASSERT_FALSE(server_parses(2u, EMBED_FALSE));
     g_message[38] = 33u; // a session ID past the 32 octets of sec 4.1.3
@@ -284,17 +285,17 @@ void test_a_dtls_server_hello_reads_back(void)
 {
     static const embed_u8 OCTETS[32] = {0x33};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &Tls13MsgV.build_server_hello_args, .val = 0,
-               .bytes = sizeof(Tls13MsgV.build_server_hello_args));
+               .bytes = EMBED_SIZEOF(Tls13MsgV.build_server_hello_args));
     Tls13MsgV.build_server_hello_args.out = g_message;
     Tls13MsgV.build_server_hello_args.random = OCTETS;
     Tls13MsgV.build_server_hello_args.share = OCTETS;
-    Tls13MsgV.build_server_hello_args.share_len = sizeof(OCTETS);
+    Tls13MsgV.build_server_hello_args.share_len = EMBED_SIZEOF(OCTETS);
     Tls13MsgV.build_server_hello_args.group = TLS_GROUP_X25519;
     Tls13MsgV.build_server_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
     Tls13MsgV.build_server_hello_args.dtls = EMBED_TRUE;
     Tls13MsgV.build_server_hello_args.conn_id = OCTETS;
     Tls13MsgV.build_server_hello_args.conn_id_len = 3u;
-    Tls13MsgV.build_server_hello_args.cap = sizeof(g_message);
+    Tls13MsgV.build_server_hello_args.cap = EMBED_SIZEOF(g_message);
     Tls13Msg.build_server_hello(tls13_msg_work);
     const embed_word length = Tls13MsgV.n;
     TEST_ASSERT_TRUE(server_parses(length, EMBED_TRUE));
@@ -335,11 +336,11 @@ void test_a_certificate_message_that_ends_early_is_refused(void)
     static const embed_u8 CUT_LIST[] = {0x00, 0x00, 0x00};
     static const embed_u8 NO_EXTENSIONS[] = {0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x01, 0xAA, 0x00};
     static const embed_u8 LONG_EXTENSIONS[] = {0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x01, 0xAA, 0x00, 0x01};
-    TEST_ASSERT_TRUE(certificate_parses(GOOD, sizeof(GOOD)));
-    TEST_ASSERT_FALSE(certificate_parses(LONG_LIST, sizeof(LONG_LIST)));
-    TEST_ASSERT_FALSE(certificate_parses(CUT_LIST, sizeof(CUT_LIST)));
-    TEST_ASSERT_FALSE(certificate_parses(NO_EXTENSIONS, sizeof(NO_EXTENSIONS)));
-    TEST_ASSERT_FALSE(certificate_parses(LONG_EXTENSIONS, sizeof(LONG_EXTENSIONS)));
+    TEST_ASSERT_TRUE(certificate_parses(GOOD, EMBED_SIZEOF(GOOD)));
+    TEST_ASSERT_FALSE(certificate_parses(LONG_LIST, EMBED_SIZEOF(LONG_LIST)));
+    TEST_ASSERT_FALSE(certificate_parses(CUT_LIST, EMBED_SIZEOF(CUT_LIST)));
+    TEST_ASSERT_FALSE(certificate_parses(NO_EXTENSIONS, EMBED_SIZEOF(NO_EXTENSIONS)));
+    TEST_ASSERT_FALSE(certificate_parses(LONG_EXTENSIONS, EMBED_SIZEOF(LONG_EXTENSIONS)));
 }
 
 // sec 4.4.3 and sec 4.4.4: each body ends at the end of its last field.
@@ -356,7 +357,7 @@ void test_a_signature_or_finished_of_another_length_is_refused(void)
     Tls13MsgV.parse_finished_args.msg = g_message;
     Tls13MsgV.parse_finished_args.vd = &found;
     Tls13MsgV.parse_finished_args.verify_len = 5u;
-    for (embed_word length = 0u; length <= sizeof(SIGNED); length++)
+    for (embed_word length = 0u; length <= EMBED_SIZEOF(SIGNED); length++)
     {
         header_add(TLS_HS_CERTIFICATE_VERIFY, length);
         octets_add(SIGNED, length);
@@ -376,15 +377,15 @@ void test_encrypted_extensions_have_the_raw_key_type(void)
     static const embed_u8 PARAMETERS[] = {0x01, 0x02};
     static const embed_u8 SELECTED[] = {0x00, 0x14, 0x00, 0x01, 0x02};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &Tls13MsgV.build_encrypted_extensions_args, .val = 0,
-               .bytes = sizeof(Tls13MsgV.build_encrypted_extensions_args));
+               .bytes = EMBED_SIZEOF(Tls13MsgV.build_encrypted_extensions_args));
     Tls13MsgV.build_encrypted_extensions_args.out = g_message;
-    Tls13MsgV.build_encrypted_extensions_args.cap = sizeof(g_message);
+    Tls13MsgV.build_encrypted_extensions_args.cap = EMBED_SIZEOF(g_message);
     Tls13MsgV.build_encrypted_extensions_args.quic_tp = PARAMETERS;
-    Tls13MsgV.build_encrypted_extensions_args.quic_tp_len = sizeof(PARAMETERS);
+    Tls13MsgV.build_encrypted_extensions_args.quic_tp_len = EMBED_SIZEOF(PARAMETERS);
     Tls13MsgV.build_encrypted_extensions_args.rpk_server_cert = EMBED_TRUE;
     Tls13Msg.build_encrypted_extensions(tls13_msg_work);
-    TEST_ASSERT_TRUE(Tls13MsgV.n > sizeof(SELECTED));
-    TEST_ASSERT_EQUAL_MEMORY(SELECTED, g_message + Tls13MsgV.n - sizeof(SELECTED), sizeof(SELECTED));
+    TEST_ASSERT_TRUE(Tls13MsgV.n > EMBED_SIZEOF(SELECTED));
+    TEST_ASSERT_EQUAL_MEMORY(SELECTED, g_message + Tls13MsgV.n - EMBED_SIZEOF(SELECTED), EMBED_SIZEOF(SELECTED));
 }
 
 // The signed content has room for the longest hash of the schedule. A longer one gives no content and no signature.
@@ -393,17 +394,17 @@ void test_a_hash_that_is_too_long_signs_nothing(void)
     static const embed_u8 HASH[PROTOCORE_TLS13_SECRET_MAX + 1u] = {0u};
     static embed_u8 sign_work[IDEMIP_ED25519_WORK_BYTES] __attribute__((aligned(16)));
     Tls13MsgV.cert_verify_content_args.out = g_message;
-    Tls13MsgV.cert_verify_content_args.cap = sizeof(g_message);
+    Tls13MsgV.cert_verify_content_args.cap = EMBED_SIZEOF(g_message);
     Tls13MsgV.cert_verify_content_args.transcript_hash = HASH;
-    Tls13MsgV.cert_verify_content_args.hash_len = sizeof(HASH);
+    Tls13MsgV.cert_verify_content_args.hash_len = EMBED_SIZEOF(HASH);
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_FALSE;
     Tls13Msg.cert_verify_content(tls13_msg_work);
     TEST_ASSERT_EQUAL_size_t(0u, Tls13MsgV.n);
     Tls13MsgV.build_cert_verify_args.sign_work = sign_work;
     Tls13MsgV.build_cert_verify_args.out = g_message;
-    Tls13MsgV.build_cert_verify_args.cap = sizeof(g_message);
+    Tls13MsgV.build_cert_verify_args.cap = EMBED_SIZEOF(g_message);
     Tls13MsgV.build_cert_verify_args.transcript_hash = HASH;
-    Tls13MsgV.build_cert_verify_args.hash_len = sizeof(HASH);
+    Tls13MsgV.build_cert_verify_args.hash_len = EMBED_SIZEOF(HASH);
     Tls13MsgV.build_cert_verify_args.seed = HASH;
     Tls13Msg.build_cert_verify(tls13_msg_work);
     TEST_ASSERT_EQUAL_size_t(0u, Tls13MsgV.n);
@@ -440,9 +441,9 @@ void test_encrypted_extensions_that_end_early_are_refused(void)
         const embed_u8 *block;
         embed_word length;
         embed_bool whole;
-    } ROWS[3] = {{ALPN, sizeof(ALPN), EMBED_TRUE},
-                 {RAW_KEY, sizeof(RAW_KEY), EMBED_TRUE},
-                 {UNKNOWN, sizeof(UNKNOWN), EMBED_FALSE}};
+    } ROWS[3] = {{ALPN, EMBED_SIZEOF(ALPN), EMBED_TRUE},
+                 {RAW_KEY, EMBED_SIZEOF(RAW_KEY), EMBED_TRUE},
+                 {UNKNOWN, EMBED_SIZEOF(UNKNOWN), EMBED_FALSE}};
     for (embed_word row = 0u; row < 3u; row++)
     {
         for (embed_word length = 1u; length < ROWS[row].length; length++)
@@ -500,7 +501,7 @@ void test_a_ticket_offer_whose_identity_ends_early_is_refused(void)
 void test_a_share_of_another_group_gives_no_key(void)
 {
     static const embed_u8 SHARE[] = {0x00, 0x33, 0x00, 0x08, 0x00, 0x06, 0x00, 0x17, 0x00, 0x02, 0xAA, 0xBB};
-    TEST_ASSERT_TRUE(client_with(SHARE, sizeof(SHARE), EMBED_FALSE));
+    TEST_ASSERT_TRUE(client_with(SHARE, EMBED_SIZEOF(SHARE), EMBED_FALSE));
     TEST_ASSERT_FALSE(g_client.has_key_share);
     TEST_ASSERT_FALSE(g_client.has_hybrid_share);
 }
@@ -511,7 +512,7 @@ void test_a_new_session_ticket_that_ends_early_is_refused(void)
     static const embed_u8 BODY[] = {0x00, 0x00, 0x0E, 0x10, 0x11, 0x22, 0x33, 0x44,
                                     0x01, 0x00, 0x00, 0x02, 0xAB, 0xCD, 0x00, 0x00};
     static Tls13NewSessionTicket found;
-    for (embed_word length = 0u; length <= sizeof(BODY); length++)
+    for (embed_word length = 0u; length <= EMBED_SIZEOF(BODY); length++)
     {
         header_add(PROTOCORE_TLS_HS_NEW_TICKET, length);
         octets_add(BODY, length);
@@ -519,7 +520,7 @@ void test_a_new_session_ticket_that_ends_early_is_refused(void)
         Tls13MsgV.parse_new_session_ticket_args.len = g_length;
         Tls13MsgV.parse_new_session_ticket_args.out = &found;
         Tls13Msg.parse_new_session_ticket(tls13_msg_work);
-        TEST_ASSERT_EQUAL(length == sizeof(BODY), Tls13MsgV.ok);
+        TEST_ASSERT_EQUAL(length == EMBED_SIZEOF(BODY), Tls13MsgV.ok);
     }
     TEST_ASSERT_EQUAL_size_t(2u, found.ticket_length);
 }
@@ -529,7 +530,7 @@ static embed_word client_builds(embed_word cap, embed_word cookie_length)
 {
     static const embed_u8 OCTETS[64] = {0x5Au};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &Tls13MsgV.build_client_hello_args, .val = 0,
-               .bytes = sizeof(Tls13MsgV.build_client_hello_args));
+               .bytes = EMBED_SIZEOF(Tls13MsgV.build_client_hello_args));
     Tls13MsgV.build_client_hello_args.out = g_message;
     Tls13MsgV.build_client_hello_args.cap = cap;
     Tls13MsgV.build_client_hello_args.random = OCTETS;
@@ -555,7 +556,7 @@ static embed_word client_builds(embed_word cap, embed_word cookie_length)
 // of no octets is no cookie, and the hello has no extension for it.
 void test_a_client_hello_past_its_buffer_is_not_built(void)
 {
-    const embed_word whole = client_builds(sizeof(g_message), 16u);
+    const embed_word whole = client_builds(EMBED_SIZEOF(g_message), 16u);
     TEST_ASSERT_NOT_EQUAL(0u, whole);
     TEST_ASSERT_TRUE(client_parses(whole, EMBED_FALSE));
     for (embed_word cap = 0u; cap < whole; cap++)
@@ -566,5 +567,5 @@ void test_a_client_hello_past_its_buffer_is_not_built(void)
     }
     TEST_ASSERT_EQUAL_size_t(whole, client_builds(whole, 16u));
     // The extension of the cookie has 6 octets around it
-    TEST_ASSERT_EQUAL_size_t(whole - 22u, client_builds(sizeof(g_message), 0u));
+    TEST_ASSERT_EQUAL_size_t(whole - 22u, client_builds(EMBED_SIZEOF(g_message), 0u));
 }

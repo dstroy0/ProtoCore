@@ -48,7 +48,7 @@ void dbench_run(void)
         DBENCH_OP("Pca9685.us_to_count 1500us", 200000, (Pca9685.us_to_count(w), sink16 += Pca9685V.count));
         // 5-byte channel PWM write: [reg, ON_L, ON_H, OFF_L, OFF_H], counts 12-bit little-endian.
         Pca9685V.set_pwm_bytes_args.buf = buf;
-        Pca9685V.set_pwm_bytes_args.cap = sizeof(buf);
+        Pca9685V.set_pwm_bytes_args.cap = EMBED_SIZEOF(buf);
         Pca9685V.set_pwm_bytes_args.channel = 0;
         Pca9685V.set_pwm_bytes_args.on = 0;
         Pca9685V.set_pwm_bytes_args.off = 307;

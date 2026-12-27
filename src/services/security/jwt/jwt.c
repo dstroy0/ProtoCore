@@ -34,7 +34,7 @@ EMBED_BEGIN_DECLS
 #define JWT_JOSE_HDR_CAP 96u
 
 // The octets of the value of `alg` that the verifier reads: HS256 and the NUL. A longer value does not fit.
-#define JWT_ALG_CAP sizeof("HS256")
+#define JWT_ALG_CAP EMBED_SIZEOF("HS256")
 
 // The octets of the working set of one MAC: the borrow of HMAC, the MAC, and its base64url text.
 #define JWT_MAC_WORK (IDEMIP_SHA256_STREAM_BYTES + JWT_SIG_B64_CAP)
@@ -140,7 +140,7 @@ static embed_bool alg_is_hs256(const embed_u8 *work, const char *header, embed_w
     JsonV.get_str_args = (JsonGetStrArgs){.json = cell, .key = "alg", .out = alg, .out_cap = JWT_ALG_CAP};
     Json.get_str(work);
     embed_bool same = JsonV.ok && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = alg, .cap = JWT_ALG_CAP,
-                                             .other = "HS256", .other_cap = sizeof("HS256"), .ci = EMBED_FALSE);
+                                             .other = "HS256", .other_cap = EMBED_SIZEOF("HS256"), .ci = EMBED_FALSE);
     JsonV.lacks_args = (JsonLacksArgs){.json = cell, .key = "crit"};
     Json.lacks(work);
     same = same && JsonV.ok;
@@ -153,17 +153,17 @@ static embed_bool alg_is_hs256(const embed_u8 *work, const char *header, embed_w
 // read past the end of the value.
 static const char *bearer_token(const char *credentials)
 {
-    if (!credentials ||
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = credentials, .cap = sizeof("Bearer ")) < sizeof("Bearer ") - 1u)
+    if (!credentials || EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = credentials, .cap = EMBED_SIZEOF("Bearer ")) <
+                            EMBED_SIZEOF("Bearer ") - 1u)
     {
         return EMBED_NULL;
     }
-    if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = credentials, .other = "Bearer ", .cap = sizeof("Bearer "),
-                    .ci = EMBED_TRUE))
+    if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = credentials, .other = "Bearer ",
+                    .cap = EMBED_SIZEOF("Bearer "), .ci = EMBED_TRUE))
     {
         return EMBED_NULL;
     }
-    const char *const tok = credentials + sizeof("Bearer ") - 1u;
+    const char *const tok = credentials + EMBED_SIZEOF("Bearer ") - 1u;
     return tok + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = tok, .cap = PROTOCORE_JWT_MAX_LEN, .other = " ");
 }
 

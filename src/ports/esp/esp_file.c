@@ -231,7 +231,7 @@ embed_word protocore_esp_stream_write(void *stream, const char *bytes, embed_wor
     file->pushed = 0;
     while (written < size)
     {
-        const ssize_t took = esp_vfs_write(__getreent(), file->number, bytes + written, size - written);
+        const int took = esp_vfs_write(__getreent(), file->number, bytes + written, size - written);
         if (took <= 0)
         {
             file_flag(file, ESP_FILE_FAULT);
@@ -261,7 +261,7 @@ static embed_word file_read(EspFile *file, embed_u8 *bytes, embed_word size)
     }
     while (taken < size)
     {
-        const ssize_t got = esp_vfs_read(__getreent(), file->number, bytes + taken, size - taken);
+        const int got = esp_vfs_read(__getreent(), file->number, bytes + taken, size - taken);
         if (got <= 0)
         {
             file_flag(file, (got == 0) ? ESP_FILE_END : ESP_FILE_FAULT);
@@ -274,17 +274,18 @@ static embed_word file_read(EspFile *file, embed_u8 *bytes, embed_word size)
 }
 
 /** @brief fread: reads count elements of size bytes. The answer is the count of whole elements. */
-size_t protocore_esp_fread(void *elements, size_t size, size_t count, void *stream) PROTOCORE_ESP_VENDOR_NAME("fread");
-size_t protocore_esp_fread(void *elements, size_t size, size_t count, void *stream)
+embed_size protocore_esp_fread(void *elements, embed_size size, embed_size count, void *stream)
+    PROTOCORE_ESP_VENDOR_NAME("fread");
+embed_size protocore_esp_fread(void *elements, embed_size size, embed_size count, void *stream)
 {
     // The product of the size and the count of elements that exist in memory does not wrap
     return (size == 0u) ? 0u : (file_read((EspFile *)stream, (embed_u8 *)elements, size * count) / size);
 }
 
 /** @brief fwrite: writes count elements of size bytes. The answer is the count of whole elements. */
-size_t protocore_esp_fwrite(const void *elements, size_t size, size_t count, void *stream)
+embed_size protocore_esp_fwrite(const void *elements, embed_size size, embed_size count, void *stream)
     PROTOCORE_ESP_VENDOR_NAME("fwrite");
-size_t protocore_esp_fwrite(const void *elements, size_t size, size_t count, void *stream)
+embed_size protocore_esp_fwrite(const void *elements, embed_size size, embed_size count, void *stream)
 {
     // The product of the size and the count of elements that exist in memory does not wrap
     return (size == 0u) ? 0u : (protocore_esp_stream_write(stream, (const char *)elements, size * count) / size);
@@ -563,8 +564,8 @@ int protocore_esp_fileno(void *stream)
 }
 
 /** @brief setvbuf: a stream takes no buffer, and the file system has its own. */
-int protocore_esp_setvbuf(void *stream, char *buffer, int mode, size_t size) PROTOCORE_ESP_VENDOR_NAME("setvbuf");
-int protocore_esp_setvbuf(void *stream, char *buffer, int mode, size_t size)
+int protocore_esp_setvbuf(void *stream, char *buffer, int mode, embed_size size) PROTOCORE_ESP_VENDOR_NAME("setvbuf");
+int protocore_esp_setvbuf(void *stream, char *buffer, int mode, embed_size size)
 {
     (void)stream;
     (void)buffer;

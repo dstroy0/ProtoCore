@@ -39,7 +39,7 @@ void test_packet_length_excludes_the_length_field(void)
     embed_u8 out[32];
     SftpV.build_version_args.version = PROTOCORE_SFTP_VERSION;
     SftpV.build_version_args.out = out;
-    SftpV.build_version_args.cap = sizeof(out);
+    SftpV.build_version_args.cap = EMBED_SIZEOF(out);
     Sftp.build_version(sftp_work);
     embed_word n = SftpV.n;
     TEST_ASSERT_EQUAL_size_t(9, n);
@@ -49,7 +49,7 @@ void test_packet_length_excludes_the_length_field(void)
         0x02,                   // SSH_FXP_VERSION
         0x00, 0x00, 0x00, 0x03  // version 3
     };
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
 
     // Stated the other way: the length field is always the total minus the four it sits in.
     SftpReader r;
@@ -132,12 +132,12 @@ void test_status_response_layout(void)
     SftpV.build_status_args.code = PROTOCORE_SSH_FX_NO_SUCH_FILE;
     SftpV.build_status_args.msg = "no";
     SftpV.build_status_args.out = out;
-    SftpV.build_status_args.cap = sizeof(out);
+    SftpV.build_status_args.cap = EMBED_SIZEOF(out);
     Sftp.build_status(sftp_work);
     embed_word n = SftpV.n;
     static const embed_u8 WANT[23] = {0x00, 0x00, 0x00, 0x13, 0x65, 0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00,
                                       0x02, 0x00, 0x00, 0x00, 0x02, 0x6E, 0x6F, 0x00, 0x00, 0x00, 0x00};
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, n);
 
     // A null message is still a present, zero-length string: the language tag must follow it.
@@ -145,12 +145,12 @@ void test_status_response_layout(void)
     SftpV.build_status_args.code = PROTOCORE_SSH_FX_OK;
     SftpV.build_status_args.msg = EMBED_NULL;
     SftpV.build_status_args.out = out;
-    SftpV.build_status_args.cap = sizeof(out);
+    SftpV.build_status_args.cap = EMBED_SIZEOF(out);
     Sftp.build_status(sftp_work);
     n = SftpV.n;
     static const embed_u8 WANT_EMPTY[21] = {0x00, 0x00, 0x00, 0x11, 0x65, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
                                             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT_EMPTY), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT_EMPTY), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_EMPTY, out, n);
 }
 
@@ -163,26 +163,26 @@ void test_handle_and_data_responses(void)
     static const embed_u8 HANDLE[4] = {0x00, 0x01, 0x00, 0x02};
     SftpV.build_handle_args.id = 0x11223344u;
     SftpV.build_handle_args.handle = HANDLE;
-    SftpV.build_handle_args.hlen = sizeof(HANDLE);
+    SftpV.build_handle_args.hlen = EMBED_SIZEOF(HANDLE);
     SftpV.build_handle_args.out = out;
-    SftpV.build_handle_args.cap = sizeof(out);
+    SftpV.build_handle_args.cap = EMBED_SIZEOF(out);
     Sftp.build_handle(sftp_work);
     embed_word n = SftpV.n;
     static const embed_u8 WANT_H[17] = {0x00, 0x00, 0x00, 0x0D, 0x66, 0x11, 0x22, 0x33, 0x44,
                                         0x00, 0x00, 0x00, 0x04, 0x00, 0x01, 0x00, 0x02};
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT_H), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT_H), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_H, out, n);
 
     SftpV.build_data_args.id = 2;
     SftpV.build_data_args.data = "abc";
     SftpV.build_data_args.dlen = 3;
     SftpV.build_data_args.out = out;
-    SftpV.build_data_args.cap = sizeof(out);
+    SftpV.build_data_args.cap = EMBED_SIZEOF(out);
     Sftp.build_data(sftp_work);
     n = SftpV.n;
     static const embed_u8 WANT_D[16] = {0x00, 0x00, 0x00, 0x0C, 0x67, 0x00, 0x00, 0x00,
                                         0x02, 0x00, 0x00, 0x00, 0x03, 0x61, 0x62, 0x63};
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT_D), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT_D), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_D, out, n);
 
     // A zero-length DATA string is the legal way to say "nothing read", not an omitted field.
@@ -190,7 +190,7 @@ void test_handle_and_data_responses(void)
     SftpV.build_data_args.data = "";
     SftpV.build_data_args.dlen = 0;
     SftpV.build_data_args.out = out;
-    SftpV.build_data_args.cap = sizeof(out);
+    SftpV.build_data_args.cap = EMBED_SIZEOF(out);
     Sftp.build_data(sftp_work);
     n = SftpV.n;
     TEST_ASSERT_EQUAL_size_t(13, n); // 4 length + 1 type + 4 id + 4 string count
@@ -202,7 +202,7 @@ void test_handle_and_data_responses(void)
 void test_attrs_field_order_and_presence(void)
 {
     SftpAttrs a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(a)));
     a.flags = PROTOCORE_SSH_FILEXFER_ATTR_SIZE | PROTOCORE_SSH_FILEXFER_ATTR_PERMS;
     a.size = 0x0102030405060708ULL;
     a.permissions = 0100644u; // S_IFREG | rw-r--r--, which is 33188 = 0x81A4
@@ -211,7 +211,7 @@ void test_attrs_field_order_and_presence(void)
     SftpV.build_attrs_args.id = 3;
     SftpV.build_attrs_args.a = &a;
     SftpV.build_attrs_args.out = out;
-    SftpV.build_attrs_args.cap = sizeof(out);
+    SftpV.build_attrs_args.cap = EMBED_SIZEOF(out);
     Sftp.build_attrs(sftp_work);
     embed_word n = SftpV.n;
     static const embed_u8 WANT[25] = {
@@ -222,17 +222,17 @@ void test_attrs_field_order_and_presence(void)
         0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, // size
         0x00, 0x00, 0x81, 0xA4                          // permissions
     };
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, n);
 
     // With no flags set the blob is the flag word alone.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(a)));
     a.size = 999;
     a.permissions = 0777;
     SftpV.build_attrs_args.id = 0;
     SftpV.build_attrs_args.a = &a;
     SftpV.build_attrs_args.out = out;
-    SftpV.build_attrs_args.cap = sizeof(out);
+    SftpV.build_attrs_args.cap = EMBED_SIZEOF(out);
     Sftp.build_attrs(sftp_work);
     n = SftpV.n;
     TEST_ASSERT_EQUAL_size_t(13, n); // 4 length + 1 type + 4 id + 4 flags
@@ -251,10 +251,10 @@ void test_attrs_round_trip(void)
         PROTOCORE_SSH_FILEXFER_ATTR_SIZE | PROTOCORE_SSH_FILEXFER_ATTR_UIDGID | PROTOCORE_SSH_FILEXFER_ATTR_PERMS |
             PROTOCORE_SSH_FILEXFER_ATTR_ACMODTIME,
     };
-    for (embed_word i = 0; i < sizeof(FLAGS) / sizeof(FLAGS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(FLAGS) / EMBED_SIZEOF(FLAGS[0]); i++)
     {
         SftpAttrs a;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(a)));
         a.flags = FLAGS[i];
         a.size = 0xDEADBEEFCAFEBABEULL;
         a.permissions = 0100755u;
@@ -265,7 +265,7 @@ void test_attrs_round_trip(void)
         SftpWriter w;
         SftpV.wr_init_args.w = &w;
         SftpV.wr_init_args.out = buf;
-        SftpV.wr_init_args.cap = sizeof(buf);
+        SftpV.wr_init_args.cap = EMBED_SIZEOF(buf);
         Sftp.wr_init(sftp_work);
         SftpV.wr_attrs_args.w = &w;
         SftpV.wr_attrs_args.a = &a;
@@ -310,7 +310,7 @@ void test_attrs_skips_extended_fields(void)
     SftpReader r;
     SftpV.rd_init_args.r = &r;
     SftpV.rd_init_args.payload = BLOB;
-    SftpV.rd_init_args.len = sizeof(BLOB);
+    SftpV.rd_init_args.len = EMBED_SIZEOF(BLOB);
     Sftp.rd_init(sftp_work);
     SftpAttrs a;
     SftpV.rd_attrs_args.r = &r;
@@ -334,7 +334,7 @@ void test_attrs_skips_extended_fields(void)
 void test_name_response_layout(void)
 {
     SftpAttrs a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(a)));
     a.flags = PROTOCORE_SSH_FILEXFER_ATTR_PERMS;
     a.permissions = 0040755u; // S_IFDIR | rwxr-xr-x
 
@@ -344,7 +344,7 @@ void test_name_response_layout(void)
     SftpV.build_name1_args.longname = "drwxr-xr-x 1 0 0 0 Jan 1 1970 /";
     SftpV.build_name1_args.a = &a;
     SftpV.build_name1_args.out = out;
-    SftpV.build_name1_args.cap = sizeof(out);
+    SftpV.build_name1_args.cap = EMBED_SIZEOF(out);
     Sftp.build_name1(sftp_work);
     embed_word n = SftpV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -421,32 +421,32 @@ void test_frame_length(void)
     Sftp.frame_len(sftp_work);
     TEST_ASSERT_EQUAL_size_t(9, SftpV.n); // the prefix alone is enough
     SftpV.frame_len_args.buf = P;
-    SftpV.frame_len_args.have = sizeof(P);
+    SftpV.frame_len_args.have = EMBED_SIZEOF(P);
     SftpV.frame_len_args.max = 4096;
     Sftp.frame_len(sftp_work);
     TEST_ASSERT_EQUAL_size_t(9, SftpV.n);
     SftpV.frame_len_args.buf = P;
-    SftpV.frame_len_args.have = sizeof(P);
+    SftpV.frame_len_args.have = EMBED_SIZEOF(P);
     SftpV.frame_len_args.max = 9;
     Sftp.frame_len(sftp_work);
     TEST_ASSERT_EQUAL_size_t(9, SftpV.n); // exactly the limit
 
     SftpV.frame_len_args.buf = P;
-    SftpV.frame_len_args.have = sizeof(P);
+    SftpV.frame_len_args.have = EMBED_SIZEOF(P);
     SftpV.frame_len_args.max = 8;
     Sftp.frame_len(sftp_work);
     TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n); // one short
 
     static const embed_u8 ZERO[4] = {0x00, 0x00, 0x00, 0x00};
     SftpV.frame_len_args.buf = ZERO;
-    SftpV.frame_len_args.have = sizeof(ZERO);
+    SftpV.frame_len_args.have = EMBED_SIZEOF(ZERO);
     SftpV.frame_len_args.max = 4096;
     Sftp.frame_len(sftp_work);
     TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n);
 
     static const embed_u8 OVERSIZE[4] = {0xFF, 0xFF, 0xFF, 0xFF};
     SftpV.frame_len_args.buf = OVERSIZE;
-    SftpV.frame_len_args.have = sizeof(OVERSIZE);
+    SftpV.frame_len_args.have = EMBED_SIZEOF(OVERSIZE);
     SftpV.frame_len_args.max = 34000;
     Sftp.frame_len(sftp_work);
     TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n);
@@ -460,7 +460,7 @@ void test_reader_stays_failed_after_a_short_read(void)
     SftpReader r;
     SftpV.rd_init_args.r = &r;
     SftpV.rd_init_args.payload = BUF;
-    SftpV.rd_init_args.len = sizeof(BUF);
+    SftpV.rd_init_args.len = EMBED_SIZEOF(BUF);
     Sftp.rd_init(sftp_work);
     SftpV.rd_u8_args.r = &r;
     Sftp.rd_u8(sftp_work);
@@ -482,7 +482,7 @@ void test_reader_stays_failed_after_a_short_read(void)
     static const embed_u8 SEVEN[7] = {1, 2, 3, 4, 5, 6, 7};
     SftpV.rd_init_args.r = &r;
     SftpV.rd_init_args.payload = SEVEN;
-    SftpV.rd_init_args.len = sizeof(SEVEN);
+    SftpV.rd_init_args.len = EMBED_SIZEOF(SEVEN);
     Sftp.rd_init(sftp_work);
     SftpV.rd_u64_args.r = &r;
     Sftp.rd_u64(sftp_work);
@@ -498,7 +498,7 @@ void test_reader_refuses_a_string_longer_than_the_payload(void)
     SftpReader r;
     SftpV.rd_init_args.r = &r;
     SftpV.rd_init_args.payload = BAD;
-    SftpV.rd_init_args.len = sizeof(BAD);
+    SftpV.rd_init_args.len = EMBED_SIZEOF(BAD);
     Sftp.rd_init(sftp_work);
     const embed_u8 *s = (const embed_u8 *)BAD;
     embed_u32 sl = 0xFFFFFFFFu;
@@ -513,7 +513,7 @@ void test_reader_refuses_a_string_longer_than_the_payload(void)
     static const embed_u8 EMPTY[6] = {0x00, 0x00, 0x00, 0x00, 0xC0, 0xDE};
     SftpV.rd_init_args.r = &r;
     SftpV.rd_init_args.payload = EMPTY;
-    SftpV.rd_init_args.len = sizeof(EMPTY);
+    SftpV.rd_init_args.len = EMBED_SIZEOF(EMPTY);
     Sftp.rd_init(sftp_work);
     SftpV.rd_string_args.r = &r;
     SftpV.rd_string_args.out = &s;
@@ -529,7 +529,7 @@ void test_reader_refuses_a_string_longer_than_the_payload(void)
     static const embed_u8 SHORT_ATTRS[6] = {0x00, 0x00, 0x00, 0x01, 0x00, 0x00}; // SIZE set, 2 of 8 octets
     SftpV.rd_init_args.r = &r;
     SftpV.rd_init_args.payload = SHORT_ATTRS;
-    SftpV.rd_init_args.len = sizeof(SHORT_ATTRS);
+    SftpV.rd_init_args.len = EMBED_SIZEOF(SHORT_ATTRS);
     Sftp.rd_init(sftp_work);
     SftpAttrs a;
     SftpV.rd_attrs_args.r = &r;
@@ -546,7 +546,7 @@ void test_writer_overflow_is_final(void)
     SftpWriter w;
     SftpV.wr_init_args.w = &w;
     SftpV.wr_init_args.out = small;
-    SftpV.wr_init_args.cap = sizeof(small);
+    SftpV.wr_init_args.cap = EMBED_SIZEOF(small);
     Sftp.wr_init(sftp_work);
     SftpV.wr_u8_args.w = &w;
     SftpV.wr_u8_args.v = PROTOCORE_SSH_FXP_DATA;
@@ -570,7 +570,7 @@ void test_writer_overflow_is_final(void)
     embed_u8 tiny[3];
     SftpV.wr_init_args.w = &w;
     SftpV.wr_init_args.out = tiny;
-    SftpV.wr_init_args.cap = sizeof(tiny);
+    SftpV.wr_init_args.cap = EMBED_SIZEOF(tiny);
     Sftp.wr_init(sftp_work);
     TEST_ASSERT_TRUE(w.ovf);
     SftpV.wr_finish_args.w = &w;
@@ -613,7 +613,7 @@ void test_patch_u32_backfills_a_reserved_count(void)
     SftpWriter w;
     SftpV.wr_init_args.w = &w;
     SftpV.wr_init_args.out = buf;
-    SftpV.wr_init_args.cap = sizeof(buf);
+    SftpV.wr_init_args.cap = EMBED_SIZEOF(buf);
     Sftp.wr_init(sftp_work);
     SftpV.wr_u8_args.w = &w;
     SftpV.wr_u8_args.v = PROTOCORE_SSH_FXP_NAME;
@@ -667,11 +667,11 @@ void test_patch_u32_backfills_a_reserved_count(void)
 
     // A patch aimed past the buffer writes nothing.
     embed_u8 guard[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (guard), .val = (embed_u8)(0x5A), .bytes = (sizeof(guard)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (guard), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(guard)));
     SftpWriter g;
     SftpV.wr_init_args.w = &g;
     SftpV.wr_init_args.out = guard;
-    SftpV.wr_init_args.cap = sizeof(guard);
+    SftpV.wr_init_args.cap = EMBED_SIZEOF(guard);
     Sftp.wr_init(sftp_work);
     SftpV.wr_patch_u32_args.w = &g;
     SftpV.wr_patch_u32_args.at = 5;
@@ -704,7 +704,7 @@ void test_longname_permission_column(void)
         {EMBED_FALSE, 0400, "-r--------"}, {EMBED_FALSE, 0001, "---------x"}, {EMBED_TRUE, 0755, "drwxr-xr-x"},
         {EMBED_TRUE, 0000, "d---------"},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         char out[128];
         SftpV.format_longname_args.is_dir = CASES[i].dir;
@@ -713,7 +713,7 @@ void test_longname_permission_column(void)
         SftpV.format_longname_args.mtime = 0;
         SftpV.format_longname_args.name = "f";
         SftpV.format_longname_args.out = out;
-        SftpV.format_longname_args.cap = sizeof(out);
+        SftpV.format_longname_args.cap = EMBED_SIZEOF(out);
         Sftp.format_longname(sftp_work);
         embed_word n = SftpV.n;
         TEST_ASSERT_TRUE(n > 10);
@@ -734,7 +734,7 @@ void test_longname_ignores_the_file_type_bits(void)
     SftpV.format_longname_args.mtime = 0;
     SftpV.format_longname_args.name = "f";
     SftpV.format_longname_args.out = reg;
-    SftpV.format_longname_args.cap = sizeof(reg);
+    SftpV.format_longname_args.cap = EMBED_SIZEOF(reg);
     Sftp.format_longname(sftp_work);
     SftpV.format_longname_args.is_dir = EMBED_TRUE;
     SftpV.format_longname_args.perms = PROTOCORE_SFTP_S_IFDIR | 0755u;
@@ -742,7 +742,7 @@ void test_longname_ignores_the_file_type_bits(void)
     SftpV.format_longname_args.mtime = 0;
     SftpV.format_longname_args.name = "d";
     SftpV.format_longname_args.out = dir;
-    SftpV.format_longname_args.cap = sizeof(dir);
+    SftpV.format_longname_args.cap = EMBED_SIZEOF(dir);
     Sftp.format_longname(sftp_work);
     TEST_ASSERT_EQUAL_STRING_LEN("-rw-r--r--", reg, 10);
     TEST_ASSERT_EQUAL_STRING_LEN("drwxr-xr-x", dir, 10);
@@ -762,7 +762,7 @@ void test_longname_carries_the_size_and_ends_with_the_name(void)
     SftpV.format_longname_args.mtime = 0;
     SftpV.format_longname_args.name = "t-filexfer";
     SftpV.format_longname_args.out = out;
-    SftpV.format_longname_args.cap = sizeof(out);
+    SftpV.format_longname_args.cap = EMBED_SIZEOF(out);
     Sftp.format_longname(sftp_work);
     embed_word n = SftpV.n;
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
@@ -781,17 +781,17 @@ void test_longname_carries_the_size_and_ends_with_the_name(void)
 void test_longname_clips_to_the_buffer(void)
 {
     char out[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0x7F), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0x7F), .bytes = (EMBED_SIZEOF(out)));
     SftpV.format_longname_args.is_dir = EMBED_FALSE;
     SftpV.format_longname_args.perms = 0644;
     SftpV.format_longname_args.size = 1234;
     SftpV.format_longname_args.mtime = 0;
     SftpV.format_longname_args.name = "a-long-file-name";
     SftpV.format_longname_args.out = out;
-    SftpV.format_longname_args.cap = sizeof(out);
+    SftpV.format_longname_args.cap = EMBED_SIZEOF(out);
     Sftp.format_longname(sftp_work);
     embed_word n = SftpV.n;
-    TEST_ASSERT_TRUE(n < sizeof(out));
+    TEST_ASSERT_TRUE(n < EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_STRING_LEN("-rw-r--", out, n < 7 ? n : 7);
 }
@@ -803,7 +803,7 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     SftpReader r;
     SftpV.rd_init_args.r = &r;
     SftpV.rd_init_args.payload = WRAPS;
-    SftpV.rd_init_args.len = sizeof(WRAPS);
+    SftpV.rd_init_args.len = EMBED_SIZEOF(WRAPS);
     Sftp.rd_init(sftp_work);
     const embed_u8 *text = EMBED_NULL;
     embed_u32 text_len = 0u;
@@ -815,7 +815,7 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     TEST_ASSERT_NULL(text);
 
     SftpV.frame_len_args.buf = WRAPS;
-    SftpV.frame_len_args.have = sizeof(WRAPS);
+    SftpV.frame_len_args.have = EMBED_SIZEOF(WRAPS);
     SftpV.frame_len_args.max = 4096u;
     Sftp.frame_len(sftp_work);
     TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n);

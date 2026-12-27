@@ -26,7 +26,7 @@ void dbench_run(void)
             SftpReader r;
             SftpV.rd_init_args.r = &r;
             SftpV.rd_init_args.payload = payload;
-            SftpV.rd_init_args.len = sizeof(payload);
+            SftpV.rd_init_args.len = EMBED_SIZEOF(payload);
             Sftp.rd_init(sftp_work);
             SftpV.rd_u32_args.r = &r;
             Sftp.rd_u32(sftp_work);
@@ -44,7 +44,7 @@ void dbench_run(void)
             SftpWriter w;
             SftpV.wr_init_args.w = &w;
             SftpV.wr_init_args.out = out;
-            SftpV.wr_init_args.cap = sizeof(out);
+            SftpV.wr_init_args.cap = EMBED_SIZEOF(out);
             Sftp.wr_init(sftp_work);
             SftpV.wr_u32_args.w = &w;
             SftpV.wr_u32_args.v = 42;

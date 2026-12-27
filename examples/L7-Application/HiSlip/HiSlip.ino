@@ -64,7 +64,7 @@ static bool hislip_recv(int cid, HislipHeader *h)
         return false;
     }
     embed_word total = PROTOCORE_HISLIP_HEADER_LEN + (embed_word)h->payload_len;
-    if (total > sizeof(c_resp))
+    if (total > EMBED_SIZEOF(c_resp))
     {
         return false;
     }
@@ -106,7 +106,7 @@ static void run_session(const char *host)
     }
 
     // 1) Initialize on the sync channel (offer v1.1, vendor "DW", sub-address "hislip0").
-    embed_word n = protocore_hislip_build_initialize(c_buf, sizeof(c_buf), PROTOCORE_HISLIP_VERSION_1_1, 0x4457, "hislip0");
+    embed_word n = protocore_hislip_build_initialize(c_buf, EMBED_SIZEOF(c_buf), PROTOCORE_HISLIP_VERSION_1_1, 0x4457, "hislip0");
     TcpClientV.cid = sync_cid;
     TcpClientV.io.data = c_buf;
     TcpClientV.io.len = n;
@@ -139,7 +139,7 @@ static void run_session(const char *host)
     int async_cid = DialV.i32;
     if (async_cid >= 0)
     {
-        n = protocore_hislip_build_async_initialize(c_buf, sizeof(c_buf), ir.session_id);
+        n = protocore_hislip_build_async_initialize(c_buf, EMBED_SIZEOF(c_buf), ir.session_id);
         TcpClientV.cid = async_cid;
         TcpClientV.io.data = c_buf;
         TcpClientV.io.len = n;
@@ -149,7 +149,7 @@ static void run_session(const char *host)
 
     // 3) Send "*IDN?" as a DataEND on the sync channel, read the identity back.
     embed_u32 msg_id = PROTOCORE_HISLIP_MESSAGE_ID_INIT;
-    n = protocore_hislip_build_data(c_buf, sizeof(c_buf), true, 0, msg_id, (const embed_u8 *)"*IDN?\n", 6);
+    n = protocore_hislip_build_data(c_buf, EMBED_SIZEOF(c_buf), true, 0, msg_id, (const embed_u8 *)"*IDN?\n", 6);
     TcpClientV.cid = sync_cid;
     TcpClientV.io.data = c_buf;
     TcpClientV.io.len = n;

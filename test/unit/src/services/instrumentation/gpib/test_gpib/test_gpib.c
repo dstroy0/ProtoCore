@@ -37,9 +37,9 @@ void test_prologix_published_escape_example(void)
     static const embed_u8 SRC[] = {0, 1, 2, 13, 3, 10, 4, 27, 5, 43, 6};
     static const embed_u8 WANT[] = {0, 1, 2, 27, 13, 3, 27, 10, 4, 27, 27, 5, 27, 43, 6, '\n'};
     embed_u8 buf[32];
-    embed_word n = protocore_gpib_build_data(buf, sizeof(buf), SRC, sizeof(SRC));
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    embed_word n = protocore_gpib_build_data(buf, EMBED_SIZEOF(buf), SRC, EMBED_SIZEOF(SRC));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 }
 
 // Exactly the four octets the manual names are escaped and nothing else: every other value in
@@ -50,7 +50,7 @@ void test_only_the_four_named_octets_are_escaped(void)
     {
         embed_u8 src = (embed_u8)v;
         embed_u8 buf[8];
-        embed_word n = protocore_gpib_build_data(buf, sizeof(buf), &src, 1);
+        embed_word n = protocore_gpib_build_data(buf, EMBED_SIZEOF(buf), &src, 1);
         embed_bool named = (v == 13 || v == 10 || v == 27 || v == 43);
         TEST_ASSERT_EQUAL_UINT(named ? 3u : 2u, n);
         if (named)
@@ -70,7 +70,7 @@ void test_only_the_four_named_octets_are_escaped(void)
 void test_empty_payload_is_a_bare_terminator(void)
 {
     embed_u8 buf[4];
-    TEST_ASSERT_EQUAL_UINT(1u, protocore_gpib_build_data(buf, sizeof(buf), EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(1u, protocore_gpib_build_data(buf, EMBED_SIZEOF(buf), EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_HEX8('\n', buf[0]);
 }
 
@@ -80,19 +80,19 @@ void test_empty_payload_is_a_bare_terminator(void)
 void test_addr_command_matches_the_manual(void)
 {
     char buf[32];
-    TEST_ASSERT_EQUAL_UINT(9u, protocore_gpib_addr(buf, sizeof(buf), 5, -1));
+    TEST_ASSERT_EQUAL_UINT(9u, protocore_gpib_addr(buf, EMBED_SIZEOF(buf), 5, -1));
     TEST_ASSERT_EQUAL_STRING("++addr 5\n", buf);
 
-    TEST_ASSERT_EQUAL_UINT(12u, protocore_gpib_addr(buf, sizeof(buf), 9, 96));
+    TEST_ASSERT_EQUAL_UINT(12u, protocore_gpib_addr(buf, EMBED_SIZEOF(buf), 9, 96));
     TEST_ASSERT_EQUAL_STRING("++addr 9 96\n", buf);
 
     // the ends of the primary range are addressable, one past it is not
-    TEST_ASSERT_TRUE(protocore_gpib_addr(buf, sizeof(buf), 0, -1) > 0);
+    TEST_ASSERT_TRUE(protocore_gpib_addr(buf, EMBED_SIZEOF(buf), 0, -1) > 0);
     TEST_ASSERT_EQUAL_STRING("++addr 0\n", buf);
-    TEST_ASSERT_TRUE(protocore_gpib_addr(buf, sizeof(buf), 30, -1) > 0);
+    TEST_ASSERT_TRUE(protocore_gpib_addr(buf, EMBED_SIZEOF(buf), 30, -1) > 0);
     TEST_ASSERT_EQUAL_STRING("++addr 30\n", buf);
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_addr(buf, sizeof(buf), 31, -1));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_addr(buf, sizeof(buf), 255, -1));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_addr(buf, EMBED_SIZEOF(buf), 31, -1));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_addr(buf, EMBED_SIZEOF(buf), 255, -1));
 }
 
 // The manual: "SYNTAX: ++read [eoi|<char>] where <char> is a decimal value less than 256".
@@ -100,17 +100,17 @@ void test_addr_command_matches_the_manual(void)
 void test_read_command_matches_the_manual(void)
 {
     char buf[32];
-    TEST_ASSERT_EQUAL_UINT(7u, protocore_gpib_read(buf, sizeof(buf), UNTIL_TIMEOUT, 0));
+    TEST_ASSERT_EQUAL_UINT(7u, protocore_gpib_read(buf, EMBED_SIZEOF(buf), UNTIL_TIMEOUT, 0));
     TEST_ASSERT_EQUAL_STRING("++read\n", buf);
 
-    TEST_ASSERT_EQUAL_UINT(11u, protocore_gpib_read(buf, sizeof(buf), UNTIL_EOI, 0));
+    TEST_ASSERT_EQUAL_UINT(11u, protocore_gpib_read(buf, EMBED_SIZEOF(buf), UNTIL_EOI, 0));
     TEST_ASSERT_EQUAL_STRING("++read eoi\n", buf);
 
-    TEST_ASSERT_EQUAL_UINT(10u, protocore_gpib_read(buf, sizeof(buf), UNTIL_CHAR, 10));
+    TEST_ASSERT_EQUAL_UINT(10u, protocore_gpib_read(buf, EMBED_SIZEOF(buf), UNTIL_CHAR, 10));
     TEST_ASSERT_EQUAL_STRING("++read 10\n", buf);
 
     // the <char> field is decimal. Thus 255 renders as three digits and not as an octet
-    TEST_ASSERT_TRUE(protocore_gpib_read(buf, sizeof(buf), UNTIL_CHAR, 255) > 0);
+    TEST_ASSERT_TRUE(protocore_gpib_read(buf, EMBED_SIZEOF(buf), UNTIL_CHAR, 255) > 0);
     TEST_ASSERT_EQUAL_STRING("++read 255\n", buf);
 }
 
@@ -119,17 +119,17 @@ void test_read_command_matches_the_manual(void)
 void test_spoll_command_matches_the_manual(void)
 {
     char buf[32];
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_gpib_spoll(buf, sizeof(buf), -1, -1));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_gpib_spoll(buf, EMBED_SIZEOF(buf), -1, -1));
     TEST_ASSERT_EQUAL_STRING("++spoll\n", buf);
 
-    TEST_ASSERT_EQUAL_UINT(10u, protocore_gpib_spoll(buf, sizeof(buf), 5, -1));
+    TEST_ASSERT_EQUAL_UINT(10u, protocore_gpib_spoll(buf, EMBED_SIZEOF(buf), 5, -1));
     TEST_ASSERT_EQUAL_STRING("++spoll 5\n", buf);
 
-    TEST_ASSERT_EQUAL_UINT(13u, protocore_gpib_spoll(buf, sizeof(buf), 9, 96));
+    TEST_ASSERT_EQUAL_UINT(13u, protocore_gpib_spoll(buf, EMBED_SIZEOF(buf), 9, 96));
     TEST_ASSERT_EQUAL_STRING("++spoll 9 96\n", buf);
 
     // a secondary without a primary is not a form the syntax allows. Thus it is dropped
-    TEST_ASSERT_TRUE(protocore_gpib_spoll(buf, sizeof(buf), -1, 96) > 0);
+    TEST_ASSERT_TRUE(protocore_gpib_spoll(buf, EMBED_SIZEOF(buf), -1, 96) > 0);
     TEST_ASSERT_EQUAL_STRING("++spoll\n", buf);
 }
 
@@ -143,13 +143,13 @@ void test_eos_command_matches_the_manual(void)
     TEST_ASSERT_EQUAL_INT(2, GPIB_EOS_LF);
     TEST_ASSERT_EQUAL_INT(3, GPIB_EOS_PROTOCORE_NONE);
 
-    TEST_ASSERT_EQUAL_UINT(8u, protocore_gpib_eos(buf, sizeof(buf), GPIB_EOS_CRLF));
+    TEST_ASSERT_EQUAL_UINT(8u, protocore_gpib_eos(buf, EMBED_SIZEOF(buf), GPIB_EOS_CRLF));
     TEST_ASSERT_EQUAL_STRING("++eos 0\n", buf);
-    TEST_ASSERT_TRUE(protocore_gpib_eos(buf, sizeof(buf), GPIB_EOS_CR) > 0);
+    TEST_ASSERT_TRUE(protocore_gpib_eos(buf, EMBED_SIZEOF(buf), GPIB_EOS_CR) > 0);
     TEST_ASSERT_EQUAL_STRING("++eos 1\n", buf);
-    TEST_ASSERT_TRUE(protocore_gpib_eos(buf, sizeof(buf), GPIB_EOS_LF) > 0);
+    TEST_ASSERT_TRUE(protocore_gpib_eos(buf, EMBED_SIZEOF(buf), GPIB_EOS_LF) > 0);
     TEST_ASSERT_EQUAL_STRING("++eos 2\n", buf);
-    TEST_ASSERT_TRUE(protocore_gpib_eos(buf, sizeof(buf), GPIB_EOS_PROTOCORE_NONE) > 0);
+    TEST_ASSERT_TRUE(protocore_gpib_eos(buf, EMBED_SIZEOF(buf), GPIB_EOS_PROTOCORE_NONE) > 0);
     TEST_ASSERT_EQUAL_STRING("++eos 3\n", buf);
 }
 
@@ -158,11 +158,11 @@ void test_eos_command_matches_the_manual(void)
 void test_generic_command_form(void)
 {
     static const char *const CMDS[] = {"mode 1", "eoi 1", "clr", "trg", "ver", "read_tmo_ms 500", "auto 0"};
-    for (embed_word i = 0; i < sizeof(CMDS) / sizeof(CMDS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CMDS) / EMBED_SIZEOF(CMDS[0]); i++)
     {
         char buf[64];
         char want[64];
-        embed_word n = protocore_gpib_command(buf, sizeof(buf), CMDS[i]);
+        embed_word n = protocore_gpib_command(buf, EMBED_SIZEOF(buf), CMDS[i]);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want), .src = ("++"), .bytes = (2));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want + 2), .src = (CMDS[i]),
                    .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CMDS[i]), .cap = MMGR_CARCER_MAX)));
@@ -190,7 +190,7 @@ void test_command_versus_data_classification(void)
     // a '+' the codec escaped is preceded by ESC. Thus the line no longer starts with "++"
     static const embed_u8 PLUS[] = {'+', '+'};
     embed_u8 line[8];
-    embed_word n = protocore_gpib_build_data(line, sizeof(line), PLUS, sizeof(PLUS));
+    embed_word n = protocore_gpib_build_data(line, EMBED_SIZEOF(line), PLUS, EMBED_SIZEOF(PLUS));
     TEST_ASSERT_FALSE(protocore_gpib_is_command((const char *)line, n));
 }
 
@@ -209,7 +209,7 @@ void test_decimal_response_parsing(void)
     TEST_ASSERT_EQUAL_UINT32(255u, v);
 
     static const char *const BAD[] = {"", "   ", "\r\n", "12a", "a12", "1 2", "-1", "+1", "0x40"};
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             protocore_gpib_parse_decimal(
@@ -245,7 +245,7 @@ void test_addr_response_parsing(void)
         "5 x\r\n",   // secondary not decimal
         "x\r\n",     "", "  \r\n", "5 96 97\r\n",
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             protocore_gpib_parse_addr(
@@ -262,10 +262,10 @@ void test_version_response_parsing(void)
     static const char RESP[] = "Prologix GPIB-ETHERNET Controller version 1.6.6\r\n";
     const char *ver = EMBED_NULL;
     embed_word vlen = 0;
-    TEST_ASSERT_TRUE(protocore_gpib_parse_version(RESP, sizeof(RESP) - 1, &ver, &vlen));
+    TEST_ASSERT_TRUE(protocore_gpib_parse_version(RESP, EMBED_SIZEOF(RESP) - 1, &ver, &vlen));
     TEST_ASSERT_EQUAL_UINT(5u, vlen);
     TEST_ASSERT_EQUAL_MEMORY("1.6.6", ver, 5);
-    TEST_ASSERT_TRUE(ver >= RESP && ver < RESP + sizeof(RESP)); // points into the caller's buffer
+    TEST_ASSERT_TRUE(ver >= RESP && ver < RESP + EMBED_SIZEOF(RESP)); // points into the caller's buffer
 
     static const char *const BAD[] = {
         "Prologix GPIB-USB Controller\r\n", // no "version " key
@@ -273,7 +273,7 @@ void test_version_response_parsing(void)
         "version \r\n",
         "vers",
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             protocore_gpib_parse_version(
@@ -324,15 +324,15 @@ void test_data_builder_reserves_the_terminator(void)
 {
     static const embed_u8 SRC[] = {'A', 'B', 'C'};
     embed_u8 buf[8];
-    TEST_ASSERT_EQUAL_UINT(4u, protocore_gpib_build_data(buf, 4, SRC, sizeof(SRC)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 3, SRC, sizeof(SRC)));
+    TEST_ASSERT_EQUAL_UINT(4u, protocore_gpib_build_data(buf, 4, SRC, EMBED_SIZEOF(SRC)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 3, SRC, EMBED_SIZEOF(SRC)));
 
     // an escaped octet needs two. Thus the same payload length needs more room
     static const embed_u8 ESCAPED[] = {'A', 13, 'C'};
-    TEST_ASSERT_EQUAL_UINT(5u, protocore_gpib_build_data(buf, 5, ESCAPED, sizeof(ESCAPED)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 4, ESCAPED, sizeof(ESCAPED)));
+    TEST_ASSERT_EQUAL_UINT(5u, protocore_gpib_build_data(buf, 5, ESCAPED, EMBED_SIZEOF(ESCAPED)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 4, ESCAPED, EMBED_SIZEOF(ESCAPED)));
 
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(EMBED_NULL, 8, SRC, sizeof(SRC)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 0, SRC, sizeof(SRC)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(EMBED_NULL, 8, SRC, EMBED_SIZEOF(SRC)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 0, SRC, EMBED_SIZEOF(SRC)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_gpib_build_data(buf, 8, EMBED_NULL, 3));
 }

@@ -51,9 +51,9 @@ static void capture(embed_u8 level, const char *line)
     if (line)
     {
         embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX);
-        if (n >= sizeof(g_sink_line))
+        if (n >= EMBED_SIZEOF(g_sink_line))
         {
-            n = sizeof(g_sink_line) - 1;
+            n = EMBED_SIZEOF(g_sink_line) - 1;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_sink_line), .src = (line), .bytes = (n));
         g_sink_line[n] = '\0';
@@ -258,8 +258,8 @@ void test_mismatched_values_yield_an_empty_line(void)
 void test_a_line_that_does_not_fit_is_emitted_empty(void)
 {
     static char big[PROTOCORE_LOG_LINE_LEN * 2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('x'), .bytes = (sizeof(big) - 1));
-    big[sizeof(big) - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('x'), .bytes = (EMBED_SIZEOF(big) - 1));
+    big[EMBED_SIZEOF(big) - 1] = '\0';
 
     const mmgr_fval v[] = {MMGR_VSTR(big)};
     PROTOCORE_LOGI(IFACE, v, 1);

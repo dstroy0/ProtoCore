@@ -120,7 +120,7 @@ static const char ALG_COMP_ZLIB[] = "none";
 // ---------------------------------------------------------------------------
 
 // One name in a comma-separated list: its text plus the separator that may precede it.
-#define SSH_ADV(name) (sizeof(name)) // sizeof includes the NUL, which pays for the comma
+#define SSH_ADV(name) (EMBED_SIZEOF(name)) // sizeof includes the NUL, which pays for the comma
 
 // kex_algorithms: every method this build advertises, plus the indicators of the role.
 #if PROTOCORE_ENABLE_PQC_KEX
@@ -143,8 +143,8 @@ static const char ALG_COMP_ZLIB[] = "none";
 
 // The payload: msg + cookie + ten name-lists each with its uint32 + the guess flag + the reserved uint32.
 #define SSH_KEXINIT_S_WORST                                                                                            \
-    (1u + 16u + (4u + SSH_KEXLIST_MAX) + (4u + SSH_HKLIST_MAX) + (2u * (4u + sizeof(ALG_CIPHER_LIST))) +               \
-     (2u * (4u + sizeof(ALG_MAC_LIST))) + (2u * (4u + sizeof(ALG_COMP_ZLIB))) + (2u * 4u) + 1u + 4u)
+    (1u + 16u + (4u + SSH_KEXLIST_MAX) + (4u + SSH_HKLIST_MAX) + (2u * (4u + EMBED_SIZEOF(ALG_CIPHER_LIST))) +         \
+     (2u * (4u + EMBED_SIZEOF(ALG_MAC_LIST))) + (2u * (4u + EMBED_SIZEOF(ALG_COMP_ZLIB))) + (2u * 4u) + 1u + 4u)
 
 EMBED_STATIC_ASSERT(PROTOCORE_SSH_KEXINIT_S_MAX >= SSH_KEXINIT_S_WORST,
                     "PROTOCORE_SSH_KEXINIT_S_MAX must cover every name this build advertises: raise it in transport.h");
@@ -179,7 +179,7 @@ struct SshTransportStorage
 // covers them before anything runs.
 #define SSH_TRANSPORT_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    SSH_TRANSPORT_OFF_CTX + sizeof(struct SshTransportStorage) <= PROTOCORE_SSH_TRANSPORT_BORROW,
+    SSH_TRANSPORT_OFF_CTX + EMBED_SIZEOF(struct SshTransportStorage) <= PROTOCORE_SSH_TRANSPORT_BORROW,
     "PROTOCORE_SSH_TRANSPORT_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -431,7 +431,8 @@ static void build_kex_list(char *out, embed_word cap, embed_bool as_client)
     char ext_info[PROTOCORE_SSH_INDICATORS_MAX];
     ext_info[0] = ',';
     const char *extension_text = Extension.indicators(protocore_ssh_transport_span(), as_client);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = ext_info + 1, .src = extension_text, .cap = sizeof(ext_info) - 1);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = ext_info + 1, .src = extension_text,
+               .cap = EMBED_SIZEOF(ext_info) - 1);
     embed_word n = 0;
     // Post-quantum hybrids advertised first: a PQC-capable peer (OpenSSH 9.9+, which also lists them first) negotiates
     // one over classical X25519, closing the harvest-now-decrypt-later gap. Each has its own gate. Thus a build with a
@@ -444,7 +445,7 @@ static void build_kex_list(char *out, embed_word cap, embed_bool as_client)
     sb_mlkem = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_mlkem_out, .cap = sb_mlkem_cap, .at = sb_mlkem,
                           .text = KEX_MLKEM768);
     sb_mlkem = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = sb_mlkem_out, .cap = sb_mlkem_cap, .at = sb_mlkem,
-                          .text = ",", .text_len = sizeof(",") - 1u);
+                          .text = ",", .text_len = EMBED_SIZEOF(",") - 1u);
     n += EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_mlkem_out, .cap = sb_mlkem_cap, .at = sb_mlkem);
 #endif
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
@@ -454,7 +455,7 @@ static void build_kex_list(char *out, embed_word cap, embed_bool as_client)
     sb_sntrup = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_sntrup_out, .cap = sb_sntrup_cap,
                            .at = sb_sntrup, .text = KEX_SNTRUP761);
     sb_sntrup = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = sb_sntrup_out, .cap = sb_sntrup_cap,
-                           .at = sb_sntrup, .text = ",", .text_len = sizeof(",") - 1u);
+                           .at = sb_sntrup, .text = ",", .text_len = EMBED_SIZEOF(",") - 1u);
     n += EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_sntrup_out, .cap = sb_sntrup_cap, .at = sb_sntrup);
 #endif
 #if PROTOCORE_SSH_KEX_HYBRID_ONLY
@@ -585,7 +586,7 @@ typedef struct
     embed_u8 count;
 } AlgList;
 
-#define ALG_LIST(table_) ((AlgList){(table_), (embed_u8)(sizeof(table_) / sizeof((table_)[0]))})
+#define ALG_LIST(table_) ((AlgList){(table_), (embed_u8)(EMBED_SIZEOF(table_) / EMBED_SIZEOF((table_)[0]))})
 
 // The kex_algorithms and the server_host_key_algorithms, each in its two orders. The hybrids are first in both.
 static const AlgCand KEX_CANDS[] = {
@@ -839,7 +840,7 @@ void ssh_transport_init(embed_u8 i)
 
     // The session's buffers, at their offsets in the connection's storage.
     SshSession *s = &ssh_sess[i];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof(*s));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = EMBED_SIZEOF(*s));
     s->v_c = (char *)(base + SSH_OFF_V_C);
     s->v_s = (char *)(base + SSH_OFF_V_S);
     s->ident_buf = base + SSH_OFF_IDENT;
@@ -894,13 +895,13 @@ void protocore_ssh_transport_send_ident(const embed_u8 *work)
 
     // Which string is ours, and which of the two H terms holds it.
     const char *ours = SSH_SERVER_VERSION;
-    embed_word vlen = sizeof(SSH_SERVER_VERSION) - 1;
+    embed_word vlen = EMBED_SIZEOF(SSH_SERVER_VERSION) - 1;
     char *kept = s->v_s;
     embed_u16 *kept_len = &s->v_s_len;
     if (ssh_pkt[i].is_client)
     {
         ours = SSH_CLIENT_VERSION;
-        vlen = sizeof(SSH_CLIENT_VERSION) - 1;
+        vlen = EMBED_SIZEOF(SSH_CLIENT_VERSION) - 1;
         kept = s->v_c;
         kept_len = &s->v_c_len;
     }
@@ -1065,16 +1066,17 @@ void protocore_ssh_transport_kexinit_build(const embed_u8 *work)
 
     embed_u8 cookie[16];
     RngV.fill_args.out = cookie;
-    RngV.fill_args.len = sizeof(cookie);
+    RngV.fill_args.len = EMBED_SIZEOF(cookie);
     Rng.fill(protocore_rng_span());
-    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = (const embed_u8 *)cookie, .bytes = sizeof(cookie));
+    EMBED_CALL(byteio.raw, OctetusCfg, .write_span = &w, .src = (const embed_u8 *)cookie,
+               .bytes = EMBED_SIZEOF(cookie));
 
     char kexlist[SSH_KEXLIST_BUF];
     // All four host-key algs = "ssh-ed25519,ecdsa-sha2-nistp256,rsa-sha2-512,rsa-sha2-256" is 57 chars + NUL. A smaller
     // buffer drops rsa-sha2-256 with no message, when all three key types are in use.
     char hklist[SSH_HKLIST_BUF];
-    build_kex_list(kexlist, sizeof(kexlist), as_client);
-    build_hostkey_list(hklist, sizeof(hklist), as_client);
+    build_kex_list(kexlist, EMBED_SIZEOF(kexlist), as_client);
+    build_hostkey_list(hklist, EMBED_SIZEOF(hklist), as_client);
     // The ten name-lists of RFC 4253 sec 7.1, in order:
     // - `kex_algorithms`, in preference order, + ext-info-s.
     // - `server_host_key_algorithms`, only for the keys that this end holds.
@@ -1183,7 +1185,7 @@ static void kexinit_begin(embed_u8 i, embed_word len)
 {
     SshSession *const s = &ssh_sess[i];
     const embed_bool as_client = ssh_pkt[i].is_client;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s->kexinit, .val = 0, .bytes = sizeof(s->kexinit));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s->kexinit, .val = 0, .bytes = EMBED_SIZEOF(s->kexinit));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s->kexinit.pick, .val = KEXINIT_NO_PICK,
                .bytes = PROTOCORE_SSH_KEXINIT_PICKS);
     s->kexinit.left = KEXINIT_HEAD_LEN;
@@ -1654,8 +1656,8 @@ static int parse_ecdh_init_p256(const embed_u8 *payload, embed_word len, embed_u
     return 0;
 }
 
-EMBED_STATIC_ASSERT(SSH_RSA_PUBKEY_BLOB_MAX >=
-                        4u + sizeof(HOSTKEY_ECDSA) + 4u + sizeof("nistp256") + 4u + IDEMIP_ECDSA_P256_PUBLIC_LEN,
+EMBED_STATIC_ASSERT(SSH_RSA_PUBKEY_BLOB_MAX >= 4u + EMBED_SIZEOF(HOSTKEY_ECDSA) + 4u + EMBED_SIZEOF("nistp256") + 4u +
+                                                   IDEMIP_ECDSA_P256_PUBLIC_LEN,
                     "the RSA blob must be the longest one, because the buffer of K_S has its size");
 
 // Encode the server host-key blob K_S for the negotiated host-key algorithm.
@@ -1670,7 +1672,7 @@ static int encode_hostkey(embed_u8 i, embed_u8 *ks, embed_word *ks_len, embed_wo
     if (ssh_sess[i].hostkey_alg == SSH_HOSTKEY_ED25519)
     {
         mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = ks, .cap = cap);
-        protocore_ssh_wr_str(&w, (const embed_u8 *)HOSTKEY_ED, sizeof(HOSTKEY_ED) - 1);
+        protocore_ssh_wr_str(&w, (const embed_u8 *)HOSTKEY_ED, EMBED_SIZEOF(HOSTKEY_ED) - 1);
         protocore_ssh_wr_str(&w, SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->ed_pub, 32);
         *ks_len = w.pos;
         return 0;
@@ -1678,7 +1680,7 @@ static int encode_hostkey(embed_u8 i, embed_u8 *ks, embed_word *ks_len, embed_wo
     if (ssh_sess[i].hostkey_alg == SSH_HOSTKEY_ECDSA_NISTP256)
     {
         mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = ks, .cap = cap);
-        protocore_ssh_wr_str(&w, (const embed_u8 *)HOSTKEY_ECDSA, sizeof(HOSTKEY_ECDSA) - 1);
+        protocore_ssh_wr_str(&w, (const embed_u8 *)HOSTKEY_ECDSA, EMBED_SIZEOF(HOSTKEY_ECDSA) - 1);
         protocore_ssh_wr_str(&w, (const embed_u8 *)"nistp256", 8); // RFC 5656 curve identifier
         protocore_ssh_wr_str(&w, SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->ecdsa_pub,
                              IDEMIP_ECDSA_P256_PUBLIC_LEN);
@@ -1888,8 +1890,8 @@ static int hybrid_mlkem_x25519(embed_u8 i, const embed_u8 *payload, embed_word l
     protocore_ssh_work_end(cell);
     if (!sealed || !ssh_x25519_shared(ssh_sess[i].ecdh_sk, qc, k_cl))
     {
-        mmgr_buf_zero(k_pq, sizeof(k_pq));
-        mmgr_buf_zero(k_cl, sizeof(k_cl));
+        mmgr_buf_zero(k_pq, EMBED_SIZEOF(k_pq));
+        mmgr_buf_zero(k_cl, EMBED_SIZEOF(k_cl));
         return -1;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_reply + IDEMIP_ML_KEM_CIPHER_LEN, .src = ssh_sess[i].ecdh_pk,
@@ -1937,8 +1939,8 @@ static int hybrid_sntrup761_x25519(embed_u8 i, const embed_u8 *payload, embed_wo
     protocore_ssh_work_end(cell);
     if (!sealed || !ssh_x25519_shared(ssh_sess[i].ecdh_sk, qc, k_cl))
     {
-        mmgr_buf_zero(k_pq, sizeof(k_pq));
-        mmgr_buf_zero(k_cl, sizeof(k_cl));
+        mmgr_buf_zero(k_pq, EMBED_SIZEOF(k_pq));
+        mmgr_buf_zero(k_cl, EMBED_SIZEOF(k_cl));
         return -1;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_reply + IDEMIP_SNTRUP761_CIPHER_LEN, .src = ssh_sess[i].ecdh_pk,
@@ -1977,7 +1979,7 @@ void protocore_ssh_transport_kexdh_reply(const embed_u8 *work)
     //    32-byte string for the hybrid. The buffer k_be holds K right-aligned. Thus hash_mpint / the KDF strip it to
     //    its minimal form.
     embed_u8 k_be[256];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = k_be, .val = 0, .bytes = sizeof(k_be));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = k_be, .val = 0, .bytes = EMBED_SIZEOF(k_be));
     embed_u8 cpub[256];
     embed_u8 spub[256]; // client / server public value (right-aligned) for DH / curve25519
     const embed_u8 *cpub_p = cpub;
@@ -2004,7 +2006,7 @@ void protocore_ssh_transport_kexdh_reply(const embed_u8 *work)
         }
         if (!ssh_x25519_shared(s->ecdh_sk, qc, kk))
         {
-            mmgr_buf_zero(kk, sizeof(kk));
+            mmgr_buf_zero(kk, EMBED_SIZEOF(kk));
             SshTransportV.i32 = -1;
             return;
         }
@@ -2014,7 +2016,7 @@ void protocore_ssh_transport_kexdh_reply(const embed_u8 *work)
         cpub_len = 32;
         spub_len = 32;
         pub_is_string = EMBED_TRUE;
-        mmgr_buf_zero(kk, sizeof(kk));
+        mmgr_buf_zero(kk, EMBED_SIZEOF(kk));
     }
 #if PROTOCORE_ENABLE_PQC_KEX
     else if (s->kex_alg == SSH_KEX_MLKEM768_X25519)
@@ -2083,7 +2085,7 @@ void protocore_ssh_transport_kexdh_reply(const embed_u8 *work)
         cpub_len = IDEMIP_ECDSA_P256_PUBLIC_LEN;
         spub_len = IDEMIP_ECDSA_P256_PUBLIC_LEN;
         pub_is_string = EMBED_TRUE;
-        mmgr_buf_zero(kk, sizeof(kk));
+        mmgr_buf_zero(kk, EMBED_SIZEOF(kk));
     }
     else
     {
@@ -2094,7 +2096,7 @@ void protocore_ssh_transport_kexdh_reply(const embed_u8 *work)
             SshTransportV.i32 = -1;
             return;
         }
-        if (!ssh_group14_shared(ssh_dh[i].y, IDEMIP_DH_GROUP14_LEN, e_be, sizeof(e_be), k_be))
+        if (!ssh_group14_shared(ssh_dh[i].y, IDEMIP_DH_GROUP14_LEN, e_be, EMBED_SIZEOF(e_be), k_be))
         {
             SshTransportV.i32 = -1;
             return;
@@ -2106,9 +2108,9 @@ void protocore_ssh_transport_kexdh_reply(const embed_u8 *work)
     // 2. Host-key blob K_S (per negotiated host-key algorithm).
     embed_u8 ks[SSH_RSA_PUBKEY_BLOB_MAX];
     embed_word ks_len = 0;
-    if (encode_hostkey(i, ks, &ks_len, sizeof(ks)) != 0)
+    if (encode_hostkey(i, ks, &ks_len, EMBED_SIZEOF(ks)) != 0)
     {
-        mmgr_buf_zero(k_be, sizeof(k_be));
+        mmgr_buf_zero(k_be, EMBED_SIZEOF(k_be));
         SshTransportV.i32 = -1;
         return;
     }
@@ -2137,7 +2139,7 @@ void protocore_ssh_transport_kexdh_reply(const embed_u8 *work)
     const char *sig_name = EMBED_NULL;
     if (sign_hash(i, H, h_len, sig, &sig_len, &sig_name) != 0)
     {
-        mmgr_buf_zero(k_be, sizeof(k_be));
+        mmgr_buf_zero(k_be, EMBED_SIZEOF(k_be));
         SshTransportV.i32 = -1;
         return;
     }
@@ -2145,7 +2147,7 @@ void protocore_ssh_transport_kexdh_reply(const embed_u8 *work)
     // 5. Assemble the reply, then derive the six session keys (id fixed at first KEX's H).
     if (build_kex_reply(i, ks, ks_len, spub_p, spub_len, sig_name, sig, sig_len, reply_out, reply_len, cap) != 0)
     {
-        mmgr_buf_zero(k_be, sizeof(k_be));
+        mmgr_buf_zero(k_be, EMBED_SIZEOF(k_be));
         SshTransportV.i32 = -1;
         return;
     }
@@ -2158,7 +2160,7 @@ void protocore_ssh_transport_kexdh_reply(const embed_u8 *work)
                                  .k_is_string = k_is_string,
                                  .is512 = is512};
     ssh_kex_install_keys(i, &kdf_in);
-    mmgr_buf_zero(k_be, sizeof(k_be));
+    mmgr_buf_zero(k_be, EMBED_SIZEOF(k_be));
 
     PhaseMachineV.kex_done_args.i = i;
     PhaseMachine.kex_done(work);
@@ -2446,7 +2448,7 @@ void ssh_pkt_init(embed_u8 i)
     embed_u8 *kexw = s->crypto_work;
     embed_u8 *rx = s->rx_buf;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0,
-               .bytes = sizeof(*s)); // is_client defaults false = server role
+               .bytes = EMBED_SIZEOF(*s)); // is_client defaults false = server role
     s->tx_wire = wire;
     s->mac_work = macw;
     s->cipher_work = ciphw;
@@ -2465,7 +2467,7 @@ void ssh_conn_wipe(embed_u8 i)
     Comp.reset(protocore_ssh_comp_span(), i);
 #endif
     mmgr_buf_zero(Ssh.conn_slot(protocore_ssh_span(), i), SSH_SLOT_BORROW);
-    mmgr_buf_zero(&ssh_sess[i], sizeof(SshSession));
+    mmgr_buf_zero(&ssh_sess[i], EMBED_SIZEOF(SshSession));
     ssh_pkt_init(i);
 }
 
@@ -2796,7 +2798,7 @@ int ssh_pkt_send_at(embed_u8 i, embed_u8 *out, embed_word payload_len, embed_wor
         compute_mac_mode(send_mac_mode, s->mac_work, km_send_mac(km, cli), s->seq_no_send, out, 4 + pkt_len, mac);
         ssh_ctr_crypt(s->cipher_work, km_send_aes_key(km, cli), km_send_aes_iv(km, cli), out, 4 + pkt_len);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 4 + pkt_len, .src = mac, .bytes = tag_len);
-        mmgr_buf_zero(mac, sizeof(mac));
+        mmgr_buf_zero(mac, EMBED_SIZEOF(mac));
     }
 
     *out_len = wire_len;
@@ -2959,8 +2961,8 @@ embed_bool protocore_ssh_short_form(embed_u8 *out, const embed_u8 *msg, embed_wo
         *out_len = 17u;
         return EMBED_TRUE;
     case SSH_MSG_USERAUTH_REQUEST:
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = NO_LOGIN, .bytes = sizeof(NO_LOGIN));
-        *out_len = sizeof(NO_LOGIN);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = NO_LOGIN, .bytes = EMBED_SIZEOF(NO_LOGIN));
+        *out_len = EMBED_SIZEOF(NO_LOGIN);
         return EMBED_TRUE;
     case SSH_MSG_SERVICE_REQUEST:
     case SSH_MSG_USERAUTH_INFO_RESPONSE:
@@ -3460,10 +3462,10 @@ static int ssh_recv_ctr_etm(embed_u8 i, SshPacketState *s, SshKeyMat *km, ssh_ms
                      expected_mac);
     if (!span.eq(expected_mac, s->rx_buf + 4 + pkt_len, mac_tag))
     {
-        mmgr_buf_zero(expected_mac, sizeof(expected_mac));
+        mmgr_buf_zero(expected_mac, EMBED_SIZEOF(expected_mac));
         return ssh_recv_refuse(s); // caller must close connection
     }
-    mmgr_buf_zero(expected_mac, sizeof(expected_mac));
+    mmgr_buf_zero(expected_mac, EMBED_SIZEOF(expected_mac));
 
     // MAC verified -> decrypt in place (advances c2s_ctx by exactly pkt_len/16 blocks). The MAC covered length ||
     // ciphertext. Thus nothing needs the ciphertext now, and the step unwraps the packet in its place.
@@ -3527,10 +3529,10 @@ static int ssh_recv_ctr_emac(embed_u8 i, SshPacketState *s, SshKeyMat *km, ssh_m
     if (!span.eq(expected_mac, rx_mac, mac_tag))
     {
         // MAC failure: zero everything and disconnect.
-        mmgr_buf_zero(expected_mac, sizeof(expected_mac));
+        mmgr_buf_zero(expected_mac, EMBED_SIZEOF(expected_mac));
         return ssh_recv_refuse(s); // caller must close connection
     }
-    mmgr_buf_zero(expected_mac, sizeof(expected_mac));
+    mmgr_buf_zero(expected_mac, EMBED_SIZEOF(expected_mac));
 
     return ssh_recv_finish(i, s, pkt_len, wire_need, handler);
 }
@@ -3981,7 +3983,8 @@ int ssh_pkt_build_disconnect(embed_u32 reason_code, const char *desc, embed_word
 // The texts of the two DISCONNECT messages of the dispatch.
 static const char KEX_FAILED_TEXT[] = "key exchange failed";
 static const char SERVICE_TEXT[] = "service not available";
-EMBED_STATIC_ASSERT(SSH_PKT_BUF_SIZE >= 13u + sizeof(KEX_FAILED_TEXT) && SSH_PKT_BUF_SIZE >= 13u + sizeof(SERVICE_TEXT),
+EMBED_STATIC_ASSERT(SSH_PKT_BUF_SIZE >= 13u + EMBED_SIZEOF(KEX_FAILED_TEXT) &&
+                        SSH_PKT_BUF_SIZE >= 13u + EMBED_SIZEOF(SERVICE_TEXT),
                     "the reply buffer must hold each DISCONNECT of the dispatch: raise SSH_PKT_BUF_SIZE");
 
 // Sends SSH_MSG_DISCONNECT with @p reason and @p text to the peer of connection @p i, and builds it in @p reply. The
@@ -4041,7 +4044,8 @@ int ssh_transport_dispatch(embed_u8 i, embed_u8 msg_type, const embed_u8 *payloa
         {
             // sec 7.1: with no common algorithm, both sides must disconnect. Sec 11.1 gives the reason to the peer.
             // RFC 4250 sec 4.2.2 numbers it SSH_DISCONNECT_KEY_EXCHANGE_FAILED.
-            disconnect_send(i, SSH_DISCONNECT_KEY_EXCHANGE_FAILED, KEX_FAILED_TEXT, sizeof(KEX_FAILED_TEXT) - 1, reply);
+            disconnect_send(i, SSH_DISCONNECT_KEY_EXCHANGE_FAILED, KEX_FAILED_TEXT, EMBED_SIZEOF(KEX_FAILED_TEXT) - 1,
+                            reply);
             protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             return -1;
         }
@@ -4165,7 +4169,8 @@ int ssh_transport_dispatch(embed_u8 i, embed_u8 msg_type, const embed_u8 *payloa
         // SSH_MSG_DISCONNECT message and MUST disconnect."
         if (ssh_transport_service_request(payload, len, reply.buf, &n, reply.cap) != 0)
         {
-            disconnect_send(i, SSH_DISCONNECT_SERVICE_NOT_AVAILABLE, SERVICE_TEXT, sizeof(SERVICE_TEXT) - 1, reply);
+            disconnect_send(i, SSH_DISCONNECT_SERVICE_NOT_AVAILABLE, SERVICE_TEXT, EMBED_SIZEOF(SERVICE_TEXT) - 1,
+                            reply);
             protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             return -1;
         }
@@ -4205,11 +4210,11 @@ int ssh_transport_service_request(const embed_u8 *payload, embed_word len, embed
 
     embed_word off = 1;
     char svc[32];
-    if (!read_string(payload, len, &off, svc, sizeof(svc)))
+    if (!read_string(payload, len, &off, svc, EMBED_SIZEOF(svc)))
     {
         return -1;
     }
-    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = svc, .other = "ssh-userauth", .cap = sizeof(svc),
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = svc, .other = "ssh-userauth", .cap = EMBED_SIZEOF(svc),
                     .ci = EMBED_FALSE))
     {
         return -1;
@@ -4217,7 +4222,7 @@ int ssh_transport_service_request(const embed_u8 *payload, embed_word len, embed
 
     // SERVICE_ACCEPT: byte(6) || string("ssh-userauth")
     static const char name[] = "ssh-userauth";
-    embed_u32 nl = (embed_u32)(sizeof(name) - 1);
+    embed_u32 nl = (embed_u32)(EMBED_SIZEOF(name) - 1);
     if (cap < 1 + 4 + nl)
     {
         return -1;
@@ -4300,8 +4305,8 @@ embed_bool ssh_kex_shared_secret(const SshKexEphemeral *e, const embed_u8 *peer_
         protocore_ssh_work_end(cell);
         if (!opened || !ssh_x25519_shared(e->priv, peer_pub + IDEMIP_ML_KEM_CIPHER_LEN, k_cl))
         {
-            mmgr_buf_zero(k_pq, sizeof(k_pq));
-            mmgr_buf_zero(k_cl, sizeof(k_cl));
+            mmgr_buf_zero(k_pq, EMBED_SIZEOF(k_pq));
+            mmgr_buf_zero(k_cl, EMBED_SIZEOF(k_cl));
             return EMBED_FALSE;
         }
         return ssh_mlkem_join(k_pq, k_cl, k_be + (256 - 32));
@@ -4323,8 +4328,8 @@ embed_bool ssh_kex_shared_secret(const SshKexEphemeral *e, const embed_u8 *peer_
         protocore_ssh_work_end(cell);
         if (!opened || !ssh_x25519_shared(e->priv, peer_pub + IDEMIP_SNTRUP761_CIPHER_LEN, k_cl))
         {
-            mmgr_buf_zero(k_pq, sizeof(k_pq));
-            mmgr_buf_zero(k_cl, sizeof(k_cl));
+            mmgr_buf_zero(k_pq, EMBED_SIZEOF(k_pq));
+            mmgr_buf_zero(k_cl, EMBED_SIZEOF(k_cl));
             return EMBED_FALSE;
         }
         return ssh_sntrup_join(k_pq, k_cl, k_be + (256 - 64));

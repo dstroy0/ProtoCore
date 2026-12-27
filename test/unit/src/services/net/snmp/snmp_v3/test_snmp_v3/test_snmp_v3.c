@@ -349,7 +349,7 @@ void test_localize_key_sha256_vector()
                                  0x79, 0x69, 0xaf, 0xe3, 0x90, 0x37, 0x34, 0x07, 0xd6, 0x52, 0x9a,
                                  0x98, 0x08, 0x41, 0x8a, 0xef, 0x8e, 0xb0, 0xbf, 0x45, 0x86};
     embed_u8 key[SNMP_USM_KEY_LEN];
-    snmp_localize_key(tw, "maplesyrup", engine, sizeof(engine), key);
+    snmp_localize_key(tw, "maplesyrup", engine, EMBED_SIZEOF(engine), key);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, key, 32);
 }
 
@@ -359,12 +359,12 @@ void test_localize_key_empty_password()
     const embed_u8 zero[SNMP_USM_KEY_LEN] = {0};
     embed_u8 key[SNMP_USM_KEY_LEN];
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (embed_u8)(0xAA), .bytes = (sizeof(key)));
-    snmp_localize_key(tw, "", engine, sizeof(engine), key);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(key)));
+    snmp_localize_key(tw, "", engine, EMBED_SIZEOF(engine), key);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(zero, key, SNMP_USM_KEY_LEN);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (embed_u8)(0xBB), .bytes = (sizeof(key)));
-    snmp_localize_key(tw, EMBED_NULL, engine, sizeof(engine), key);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .val = (embed_u8)(0xBB), .bytes = (EMBED_SIZEOF(key)));
+    snmp_localize_key(tw, EMBED_NULL, engine, EMBED_SIZEOF(engine), key);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(zero, key, SNMP_USM_KEY_LEN);
 }
 
@@ -428,7 +428,7 @@ static embed_word build_get(embed_u8 *out, embed_word cap, embed_bool auth, embe
 
     embed_u8 pdu[256];
     BerEnc pe;
-    ber_enc_init(&pe, pdu, sizeof(pdu));
+    ber_enc_init(&pe, pdu, EMBED_SIZEOF(pdu));
     embed_word pp = ber_seq_begin(&pe, (embed_u8)SNMP_TAG_SNMP_PDU_GET);
     SnmpBerV.enc = &pe;
     SnmpBerV.tlv.ival = req_id;
@@ -449,7 +449,7 @@ static embed_word build_get(embed_u8 *out, embed_word cap, embed_bool auth, embe
 
     embed_u8 scoped[320];
     BerEnc se;
-    ber_enc_init(&se, scoped, sizeof(scoped));
+    ber_enc_init(&se, scoped, EMBED_SIZEOF(scoped));
     embed_word ss = ber_seq_begin(&se, (embed_u8)SNMP_TAG_BER_SEQUENCE);
     ber_put_octet_string(&se, (embed_u8)SNMP_TAG_BER_OCTET_STRING, eid, eid_len);
     ber_put_octet_string(&se, (embed_u8)SNMP_TAG_BER_OCTET_STRING, EMBED_NULL, 0);
@@ -472,7 +472,7 @@ static embed_word build_get(embed_u8 *out, embed_word cap, embed_bool auth, embe
 
     embed_u8 secp[128];
     BerEnc se2;
-    ber_enc_init(&se2, secp, sizeof(secp));
+    ber_enc_init(&se2, secp, EMBED_SIZEOF(secp));
     embed_word s2 = ber_seq_begin(&se2, (embed_u8)SNMP_TAG_BER_SEQUENCE);
     ber_put_octet_string(&se2, (embed_u8)SNMP_TAG_BER_OCTET_STRING, eid, eid_len);
     SnmpBerV.enc = &se2;
@@ -548,7 +548,7 @@ static embed_word build_get(embed_u8 *out, embed_word cap, embed_bool auth, embe
 
 static embed_bool parse_v3(const embed_u8 *buf, embed_word len, const embed_u8 *privkey, V3View *v)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (v), .val = (embed_u8)(0), .bytes = (sizeof(*v)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (v), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*v)));
     BerDec d;
     ber_dec_init(&d, buf, len);
     embed_u8 tag;
@@ -601,7 +601,7 @@ static embed_bool parse_v3(const embed_u8 *buf, embed_word len, const embed_u8 *
         return EMBED_FALSE;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (v->engine_id), .src = (sd.buf + sd.pos),
-               .bytes = (eidl < sizeof(v->engine_id) ? eidl : sizeof(v->engine_id)));
+               .bytes = (eidl < EMBED_SIZEOF(v->engine_id) ? eidl : EMBED_SIZEOF(v->engine_id)));
     v->engine_id_len = eidl;
     sd.pos += eidl;
     if (!ber_read_integer(&sd, &v->boots) || !ber_read_integer(&sd, &v->time))
@@ -700,7 +700,7 @@ static embed_bool parse_v3(const embed_u8 *buf, embed_word len, const embed_u8 *
         }
         if (v->val_tag == (embed_u8)SNMP_TAG_BER_OCTET_STRING)
         {
-            embed_word c = vl < sizeof(v->str) - 1 ? vl : sizeof(v->str) - 1;
+            embed_word c = vl < EMBED_SIZEOF(v->str) - 1 ? vl : EMBED_SIZEOF(v->str) - 1;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (v->str), .src = (cd.buf + cd.pos), .bytes = (c));
             v->str[c] = '\0';
             v->str_len = vl;
@@ -713,9 +713,9 @@ static void discover(V3View *v)
 {
     embed_u8 req[256], resp[512];
     embed_u32 empty_oid[] = {1, 3, 6, 1, 2, 1, 1, 1, 0};
-    embed_word rl = build_get(req, sizeof(req), EMBED_FALSE, EMBED_FALSE, EMBED_NULL, 0, 0, 0, "", EMBED_NULL,
+    embed_word rl = build_get(req, EMBED_SIZEOF(req), EMBED_FALSE, EMBED_FALSE, EMBED_NULL, 0, 0, 0, "", EMBED_NULL,
                               EMBED_NULL, 100, 1, empty_oid, 9);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_TRUE(parse_v3(resp, n, EMBED_NULL, v));
 }
@@ -740,9 +740,9 @@ void test_authnopriv_get()
     snmp_localize_key(tw, "authpass12", disc.engine_id, disc.engine_id_len, authkey);
 
     embed_u8 req[300], resp[512];
-    embed_word rl = build_get(req, sizeof(req), EMBED_TRUE, EMBED_FALSE, disc.engine_id, disc.engine_id_len, disc.boots,
-                              disc.time, "myuser", authkey, EMBED_NULL, 200, 42, OID_SYSDESCR, 9);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_get(req, EMBED_SIZEOF(req), EMBED_TRUE, EMBED_FALSE, disc.engine_id, disc.engine_id_len,
+                              disc.boots, disc.time, "myuser", authkey, EMBED_NULL, 200, 42, OID_SYSDESCR, 9);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
 
     V3View v;
@@ -764,9 +764,9 @@ void test_authpriv_get()
     snmp_localize_key(tw, "privpass12", disc.engine_id, disc.engine_id_len, privkey);
 
     embed_u8 req[300], resp[512];
-    embed_word rl = build_get(req, sizeof(req), EMBED_TRUE, EMBED_TRUE, disc.engine_id, disc.engine_id_len, disc.boots,
-                              disc.time, "myuser", authkey, privkey, 201, 77, OID_SYSDESCR, 9);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_get(req, EMBED_SIZEOF(req), EMBED_TRUE, EMBED_TRUE, disc.engine_id, disc.engine_id_len,
+                              disc.boots, disc.time, "myuser", authkey, privkey, 201, 77, OID_SYSDESCR, 9);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
 
     V3View v;
@@ -785,9 +785,9 @@ void test_wrong_auth_password_reports_wrong_digest()
     snmp_localize_key(tw, "wrongpass99", disc.engine_id, disc.engine_id_len, badkey);
 
     embed_u8 req[300], resp[512];
-    embed_word rl = build_get(req, sizeof(req), EMBED_TRUE, EMBED_FALSE, disc.engine_id, disc.engine_id_len, disc.boots,
-                              disc.time, "myuser", badkey, EMBED_NULL, 202, 5, OID_SYSDESCR, 9);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_get(req, EMBED_SIZEOF(req), EMBED_TRUE, EMBED_FALSE, disc.engine_id, disc.engine_id_len,
+                              disc.boots, disc.time, "myuser", badkey, EMBED_NULL, 202, 5, OID_SYSDESCR, 9);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
 
     V3View v;
@@ -805,9 +805,9 @@ void test_unknown_user_reports()
     snmp_localize_key(tw, "authpass12", disc.engine_id, disc.engine_id_len, authkey);
 
     embed_u8 req[300], resp[512];
-    embed_word rl = build_get(req, sizeof(req), EMBED_TRUE, EMBED_FALSE, disc.engine_id, disc.engine_id_len, disc.boots,
-                              disc.time, "nobody", authkey, EMBED_NULL, 203, 9, OID_SYSDESCR, 9);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_get(req, EMBED_SIZEOF(req), EMBED_TRUE, EMBED_FALSE, disc.engine_id, disc.engine_id_len,
+                              disc.boots, disc.time, "nobody", authkey, EMBED_NULL, 203, 9, OID_SYSDESCR, 9);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
 
     V3View v;
@@ -824,9 +824,9 @@ void test_not_in_time_window_reports()
     snmp_localize_key(tw, "authpass12", disc.engine_id, disc.engine_id_len, authkey);
 
     embed_u8 req[300], resp[512];
-    embed_word rl = build_get(req, sizeof(req), EMBED_TRUE, EMBED_FALSE, disc.engine_id, disc.engine_id_len, disc.boots,
-                              disc.time + 100000, "myuser", authkey, EMBED_NULL, 204, 11, OID_SYSDESCR, 9);
-    embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_get(req, EMBED_SIZEOF(req), EMBED_TRUE, EMBED_FALSE, disc.engine_id, disc.engine_id_len,
+                              disc.boots, disc.time + 100000, "myuser", authkey, EMBED_NULL, 204, 11, OID_SYSDESCR, 9);
+    embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
 
     V3View v;
@@ -906,19 +906,19 @@ void test_v3_message_structure_rejections()
     V3View v;
     discover(&v);
     embed_u8 req[300], resp[512];
-    embed_word full = build_get(req, sizeof(req), EMBED_FALSE, EMBED_FALSE, v.engine_id, v.engine_id_len, v.boots,
+    embed_word full = build_get(req, EMBED_SIZEOF(req), EMBED_FALSE, EMBED_FALSE, v.engine_id, v.engine_id_len, v.boots,
                                 v.time, "myuser", EMBED_NULL, EMBED_NULL, 300, 7, OID_SYSDESCR, 9);
     TEST_ASSERT_TRUE(full > 0);
-    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, full, resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, full, resp, EMBED_SIZEOF(resp)));
     for (embed_word L = 0; L < full; L++)
     {
-        TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, L, resp, sizeof(resp)));
+        TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, L, resp, EMBED_SIZEOF(resp)));
     }
 
     embed_u8 pk[SNMP_USM_KEY_LEN] = {0};
-    embed_word pl = build_get(req, sizeof(req), EMBED_FALSE, EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots, v.time,
-                              "myuser", EMBED_NULL, pk, 300, 8, OID_SYSDESCR, 9);
-    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, pl, resp, sizeof(resp)));
+    embed_word pl = build_get(req, EMBED_SIZEOF(req), EMBED_FALSE, EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots,
+                              v.time, "myuser", EMBED_NULL, pk, 300, 8, OID_SYSDESCR, 9);
+    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, pl, resp, EMBED_SIZEOF(resp)));
 }
 
 void test_v3_init_and_boots_accessors()
@@ -926,7 +926,7 @@ void test_v3_init_and_boots_accessors()
     V3View v;
     discover(&v);
     embed_u8 custom[8] = {0x80, 0, 0, 0, 1, 2, 3, 4};
-    snmp_v3_init(custom, sizeof(custom));
+    snmp_v3_init(custom, EMBED_SIZEOF(custom));
     snmp_v3_init(v.engine_id, v.engine_id_len);
     snmp_v3_set_user("myuser", "authpass12", "privpass12");
 
@@ -946,12 +946,12 @@ void test_v3_discovery_variants()
     embed_u8 privkey[SNMP_USM_KEY_LEN] = {0};
 
     embed_u8 req[300], resp[512];
-    embed_word rl = build_get(req, sizeof(req), EMBED_TRUE, EMBED_TRUE, wrong_eid, sizeof(wrong_eid), v.boots, v.time,
-                              "myuser", authkey, privkey, 300, 9, OID_SYSDESCR, 9);
-    TEST_ASSERT_TRUE(snmp_v3_process(req, rl, resp, sizeof(resp)) > 0);
+    embed_word rl = build_get(req, EMBED_SIZEOF(req), EMBED_TRUE, EMBED_TRUE, wrong_eid, EMBED_SIZEOF(wrong_eid),
+                              v.boots, v.time, "myuser", authkey, privkey, 300, 9, OID_SYSDESCR, 9);
+    TEST_ASSERT_TRUE(snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp)) > 0);
 
-    rl = build_get(req, sizeof(req), EMBED_FALSE, EMBED_FALSE, wrong_eid, sizeof(wrong_eid), 0, 0, "", EMBED_NULL,
-                   EMBED_NULL, 300, 10, OID_SYSDESCR, 9);
+    rl = build_get(req, EMBED_SIZEOF(req), EMBED_FALSE, EMBED_FALSE, wrong_eid, EMBED_SIZEOF(wrong_eid), 0, 0, "",
+                   EMBED_NULL, EMBED_NULL, 300, 10, OID_SYSDESCR, 9);
     TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, rl, resp, 20));
 }
 
@@ -965,9 +965,9 @@ void test_v3_priv_not_configured()
     embed_u8 privkey[SNMP_USM_KEY_LEN] = {0};
 
     embed_u8 req[300], resp[512];
-    embed_word rl = build_get(req, sizeof(req), EMBED_TRUE, EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots, v.time,
-                              "myuser", authkey, privkey, 300, 11, OID_SYSDESCR, 9);
-    embed_word n = snmp_v3_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_get(req, EMBED_SIZEOF(req), EMBED_TRUE, EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots,
+                              v.time, "myuser", authkey, privkey, 300, 11, OID_SYSDESCR, 9);
+    embed_word n = snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
     V3View r;
     TEST_ASSERT_TRUE(parse_v3(resp, n, EMBED_NULL, &r));
@@ -996,7 +996,7 @@ static embed_word build_v3_raw_scoped(embed_u8 *out, embed_word cap, embed_bool 
     embed_u8 salt[SNMP_V3_PRIV_PARAM_LEN] = {0, 0, 0, 0, 0, 0, 0, 7};
     embed_u8 secp[128];
     BerEnc se2;
-    ber_enc_init(&se2, secp, sizeof(secp));
+    ber_enc_init(&se2, secp, EMBED_SIZEOF(secp));
     embed_word s2 = ber_seq_begin(&se2, (embed_u8)SNMP_TAG_BER_SEQUENCE);
     ber_put_octet_string(&se2, (embed_u8)SNMP_TAG_BER_OCTET_STRING, eid, eid_len);
     SnmpBerV.enc = &se2;
@@ -1071,7 +1071,7 @@ void test_v3_field_tag_corruption(void)
     V3View v;
     discover(&v);
     embed_u8 req[300], resp[512];
-    embed_word full = build_get(req, sizeof(req), EMBED_FALSE, EMBED_FALSE, v.engine_id, v.engine_id_len, v.boots,
+    embed_word full = build_get(req, EMBED_SIZEOF(req), EMBED_FALSE, EMBED_FALSE, v.engine_id, v.engine_id_len, v.boots,
                                 v.time, "myuser", EMBED_NULL, EMBED_NULL, 300, 7, OID_SYSDESCR, 9);
     TEST_ASSERT_TRUE(full > 0);
 
@@ -1123,12 +1123,12 @@ void test_v3_field_tag_corruption(void)
         {secmodel_tag + 2, 0x04}, {secp_tag, 0xFF},    {sseq_tag, 0xFF},  {eid_tag, 0xFF},   {boots_tag, 0xFF},
         {uname_tag, 0xFF},        {aparm_tag, 0xFF},   {pparm_tag, 0xFF},
     };
-    for (embed_word i = 0; i < sizeof(muts) / sizeof(muts[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(muts) / EMBED_SIZEOF(muts[0]); i++)
     {
         embed_u8 bad[300];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (req), .bytes = (full));
         bad[muts[i].off] = muts[i].val;
-        TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(bad, full, resp, sizeof(resp)));
+        TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(bad, full, resp, EMBED_SIZEOF(resp)));
     }
 }
 
@@ -1146,14 +1146,15 @@ void test_v3_scoped_parse_rejections(void)
     const embed_u8 no_pdu[] = {0x30, 0x06, 0x04, 0x01, 0x00, 0x04, 0x01, 0x00};
     const embed_u8 empty_pdu[] = {0x30, 0x08, 0x04, 0x01, 0x00, 0x04, 0x01, 0x00, 0xA0, 0x00};
     const embed_u8 *scopeds[] = {not_seq, bad_eid, bad_ctx, no_pdu, empty_pdu};
-    const embed_word lens[] = {sizeof(not_seq), sizeof(bad_eid), sizeof(bad_ctx), sizeof(no_pdu), sizeof(empty_pdu)};
-    for (embed_word i = 0; i < sizeof(scopeds) / sizeof(scopeds[0]); i++)
+    const embed_word lens[] = {EMBED_SIZEOF(not_seq), EMBED_SIZEOF(bad_eid), EMBED_SIZEOF(bad_ctx),
+                               EMBED_SIZEOF(no_pdu), EMBED_SIZEOF(empty_pdu)};
+    for (embed_word i = 0; i < EMBED_SIZEOF(scopeds) / EMBED_SIZEOF(scopeds[0]); i++)
     {
-        embed_word rl = build_v3_raw_scoped(req, sizeof(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots, v.time,
-                                            "myuser", authkey, 400 + (long)i, scopeds[i], lens[i], EMBED_FALSE,
+        embed_word rl = build_v3_raw_scoped(req, EMBED_SIZEOF(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots,
+                                            v.time, "myuser", authkey, 400 + (long)i, scopeds[i], lens[i], EMBED_FALSE,
                                             SNMP_V3_AUTH_PARAM_LEN, SNMP_V3_PRIV_PARAM_LEN);
         TEST_ASSERT_TRUE(rl > 0);
-        TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, rl, resp, sizeof(resp)));
+        TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp)));
     }
 }
 
@@ -1167,15 +1168,15 @@ void test_v3_discovery_malformed_scoped(void)
     const embed_u8 not_seq[] = {0x04, 0x01, 0x00};
     const embed_u8 non_int_rid[] = {0x30, 0x0B, 0x04, 0x01, 0x00, 0x04, 0x01, 0x00, 0xA0, 0x03, 0x04, 0x01, 0x00};
     const embed_u8 *scopeds[] = {not_seq, non_int_rid};
-    const embed_word lens[] = {sizeof(not_seq), sizeof(non_int_rid)};
+    const embed_word lens[] = {EMBED_SIZEOF(not_seq), EMBED_SIZEOF(non_int_rid)};
     for (embed_word i = 0; i < 2; i++)
     {
-        embed_word rl = build_v3_raw_scoped(req, sizeof(req), EMBED_FALSE, wrong_eid, sizeof(wrong_eid), v.boots,
-                                            v.time, "", EMBED_NULL, 410 + (long)i, scopeds[i], lens[i], EMBED_FALSE,
-                                            SNMP_V3_AUTH_PARAM_LEN, SNMP_V3_PRIV_PARAM_LEN);
+        embed_word rl = build_v3_raw_scoped(req, EMBED_SIZEOF(req), EMBED_FALSE, wrong_eid, EMBED_SIZEOF(wrong_eid),
+                                            v.boots, v.time, "", EMBED_NULL, 410 + (long)i, scopeds[i], lens[i],
+                                            EMBED_FALSE, SNMP_V3_AUTH_PARAM_LEN, SNMP_V3_PRIV_PARAM_LEN);
         TEST_ASSERT_TRUE(rl > 0);
 
-        TEST_ASSERT_TRUE(snmp_v3_process(req, rl, resp, sizeof(resp)) > 0);
+        TEST_ASSERT_TRUE(snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp)) > 0);
     }
 }
 
@@ -1188,11 +1189,11 @@ void test_v3_auth_edge_rejections(void)
     embed_u8 req[320], resp[512];
 
     const embed_u8 any_scoped[] = {0x30, 0x02, 0x04, 0x00};
-    embed_word rl =
-        build_v3_raw_scoped(req, sizeof(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots, v.time, "myuser",
-                            authkey, 420, any_scoped, sizeof(any_scoped), EMBED_FALSE, 16, SNMP_V3_PRIV_PARAM_LEN);
+    embed_word rl = build_v3_raw_scoped(req, EMBED_SIZEOF(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots,
+                                        v.time, "myuser", authkey, 420, any_scoped, EMBED_SIZEOF(any_scoped),
+                                        EMBED_FALSE, 16, SNMP_V3_PRIV_PARAM_LEN);
     TEST_ASSERT_TRUE(rl > 0);
-    embed_word n = snmp_v3_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
     V3View r;
     TEST_ASSERT_TRUE(parse_v3(resp, n, EMBED_NULL, &r));
@@ -1200,11 +1201,11 @@ void test_v3_auth_edge_rejections(void)
     TEST_ASSERT_EQUAL_UINT32(5u, r.oid[9]);
 
     const embed_u8 not_octet[] = {0x02, 0x01, 0x00};
-    rl = build_v3_raw_scoped(req, sizeof(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots, v.time, "myuser",
-                             authkey, 421, not_octet, sizeof(not_octet), EMBED_TRUE, SNMP_V3_AUTH_PARAM_LEN,
-                             SNMP_V3_PRIV_PARAM_LEN);
+    rl = build_v3_raw_scoped(req, EMBED_SIZEOF(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots, v.time,
+                             "myuser", authkey, 421, not_octet, EMBED_SIZEOF(not_octet), EMBED_TRUE,
+                             SNMP_V3_AUTH_PARAM_LEN, SNMP_V3_PRIV_PARAM_LEN);
     TEST_ASSERT_TRUE(rl > 0);
-    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, rl, resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp)));
 }
 
 void test_v3_notify_overflow_guards()
@@ -1213,7 +1214,7 @@ void test_v3_notify_overflow_guards()
     embed_u32 trap_oid[] = {1, 3, 6, 1, 4, 1, 49374, 0, 1};
     embed_u32 vb_oid[] = {1, 3, 6, 1, 4, 1, 49374, 5, 0};
     static embed_u8 big[1600];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x41), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x41), .bytes = (EMBED_SIZEOF(big)));
 
     SnmpVarbind vb;
     vb.oid = vb_oid;
@@ -1247,7 +1248,7 @@ static embed_bool big_getter(SnmpValue *out)
 
 void test_v3_response_scopedpdu_overflow()
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_big), .val = (embed_u8)(0x42), .bytes = (sizeof(g_big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_big), .val = (embed_u8)(0x42), .bytes = (EMBED_SIZEOF(g_big)));
     static const embed_u32 big_oid[] = {1, 3, 6, 1, 4, 1, 49374, 7, 0};
     TEST_ASSERT_TRUE(snmp_add_dynamic(big_oid, 9, (embed_u8)SNMP_TAG_BER_OCTET_STRING, big_getter));
 
@@ -1261,10 +1262,10 @@ void test_v3_response_scopedpdu_overflow()
     for (embed_word vlen = 1400; vlen <= 1472; vlen++)
     {
         g_big_len = vlen;
-        embed_word rl = build_get(req, sizeof(req), EMBED_TRUE, EMBED_FALSE, disc.engine_id, disc.engine_id_len,
+        embed_word rl = build_get(req, EMBED_SIZEOF(req), EMBED_TRUE, EMBED_FALSE, disc.engine_id, disc.engine_id_len,
                                   disc.boots, disc.time, "myuser", authkey, EMBED_NULL, 500, 88, big_oid, 9);
         TEST_ASSERT_TRUE(rl > 0);
-        embed_word n = snmp_process(req, rl, resp, sizeof(resp));
+        embed_word n = snmp_process(req, rl, resp, EMBED_SIZEOF(resp));
         if (n == 0)
         {
             saw_overflow = EMBED_TRUE;
@@ -1345,7 +1346,7 @@ void test_v3_truncated_fields_fail_closed()
     for (int stop = 0; stop <= 4; stop++)
     {
         BerEnc e;
-        ber_enc_init(&e, req, sizeof(req));
+        ber_enc_init(&e, req, EMBED_SIZEOF(req));
         embed_word msg = ber_seq_begin(&e, (embed_u8)SNMP_TAG_BER_SEQUENCE);
         SnmpBerV.enc = &e;
         SnmpBerV.tlv.ival = (int)SNMP_V3;
@@ -1377,21 +1378,21 @@ void test_v3_truncated_fields_fail_closed()
         }
         ber_seq_end(&e, msg);
         TEST_ASSERT_TRUE(e.ok);
-        TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, e.len, resp, sizeof(resp)));
+        TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, e.len, resp, EMBED_SIZEOF(resp)));
     }
 
     const embed_u8 tail[] = {0x30, 0x02, 0x04, 0x00};
-    embed_word fl = build_v3_frame(req, sizeof(req), 510, 0x04, EMBED_NULL, 0, tail, sizeof(tail));
+    embed_word fl = build_v3_frame(req, EMBED_SIZEOF(req), 510, 0x04, EMBED_NULL, 0, tail, EMBED_SIZEOF(tail));
     TEST_ASSERT_TRUE(fl > 0);
-    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, fl, resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, fl, resp, EMBED_SIZEOF(resp)));
     for (unsigned nf = 0; nf <= 5; nf++)
     {
         embed_u8 sec[64];
-        embed_word sl = build_secparams_prefix(sec, sizeof(sec), nf);
+        embed_word sl = build_secparams_prefix(sec, EMBED_SIZEOF(sec), nf);
         TEST_ASSERT_TRUE(sl > 0);
-        embed_word n = build_v3_frame(req, sizeof(req), 520 + (long)nf, 0x04, sec, sl, tail, sizeof(tail));
+        embed_word n = build_v3_frame(req, EMBED_SIZEOF(req), 520 + (long)nf, 0x04, sec, sl, tail, EMBED_SIZEOF(tail));
         TEST_ASSERT_TRUE(n > 0);
-        TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, n, resp, sizeof(resp)));
+        TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, n, resp, EMBED_SIZEOF(resp)));
     }
 }
 
@@ -1399,11 +1400,11 @@ void test_v3_outer_tag_and_empty_flags()
 {
     embed_u8 resp[512];
     const embed_u8 not_seq[] = {0x04, 0x02, 0x00, 0x00};
-    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(not_seq, sizeof(not_seq), resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(not_seq, EMBED_SIZEOF(not_seq), resp, EMBED_SIZEOF(resp)));
 
     embed_u8 req[320];
     BerEnc e;
-    ber_enc_init(&e, req, sizeof(req));
+    ber_enc_init(&e, req, EMBED_SIZEOF(req));
     embed_word msg = ber_seq_begin(&e, (embed_u8)SNMP_TAG_BER_SEQUENCE);
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = (int)SNMP_V3;
@@ -1423,7 +1424,7 @@ void test_v3_outer_tag_and_empty_flags()
     ber_put_octet_string(&e, (embed_u8)SNMP_TAG_BER_OCTET_STRING, EMBED_NULL, 0);
     ber_seq_end(&e, msg);
     TEST_ASSERT_TRUE(e.ok);
-    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, e.len, resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, e.len, resp, EMBED_SIZEOF(resp)));
 }
 
 void test_v3_scoped_truncated_headers()
@@ -1438,14 +1439,14 @@ void test_v3_scoped_truncated_headers()
     const embed_u8 empty_seq[] = {0x30, 0x00};
     const embed_u8 eid_only[] = {0x30, 0x02, 0x04, 0x00};
     const embed_u8 *scopeds[] = {no_len, empty_seq, eid_only};
-    const embed_word lens[] = {sizeof(no_len), sizeof(empty_seq), sizeof(eid_only)};
+    const embed_word lens[] = {EMBED_SIZEOF(no_len), EMBED_SIZEOF(empty_seq), EMBED_SIZEOF(eid_only)};
     for (unsigned i = 0; i < 3; i++)
     {
-        embed_word rl = build_v3_raw_scoped(req, sizeof(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots, v.time,
-                                            "myuser", authkey, 540 + (long)i, scopeds[i], lens[i], EMBED_FALSE,
+        embed_word rl = build_v3_raw_scoped(req, EMBED_SIZEOF(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots,
+                                            v.time, "myuser", authkey, 540 + (long)i, scopeds[i], lens[i], EMBED_FALSE,
                                             SNMP_V3_AUTH_PARAM_LEN, SNMP_V3_PRIV_PARAM_LEN);
         TEST_ASSERT_TRUE(rl > 0);
-        TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, rl, resp, sizeof(resp)));
+        TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp)));
     }
 }
 
@@ -1454,14 +1455,14 @@ void test_v3_same_length_wrong_engine_id()
     V3View v;
     discover(&v);
     embed_u8 wrong[SNMP_V3_ENGINEID_MAX];
-    TEST_ASSERT_TRUE(v.engine_id_len <= sizeof(wrong));
+    TEST_ASSERT_TRUE(v.engine_id_len <= EMBED_SIZEOF(wrong));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (wrong), .src = (v.engine_id), .bytes = (v.engine_id_len));
     wrong[v.engine_id_len - 1] ^= 0xFF;
 
     embed_u8 req[320], resp[512];
-    embed_word rl = build_get(req, sizeof(req), EMBED_FALSE, EMBED_FALSE, wrong, v.engine_id_len, 0, 0, "", EMBED_NULL,
-                              EMBED_NULL, 550, 1, OID_SYSDESCR, 9);
-    embed_word n = snmp_v3_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_get(req, EMBED_SIZEOF(req), EMBED_FALSE, EMBED_FALSE, wrong, v.engine_id_len, 0, 0, "",
+                              EMBED_NULL, EMBED_NULL, 550, 1, OID_SYSDESCR, 9);
+    embed_word n = snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
     V3View r;
     TEST_ASSERT_TRUE(parse_v3(resp, n, EMBED_NULL, &r));
@@ -1491,10 +1492,11 @@ void test_v3_unknown_user_variants()
     for (unsigned i = 0; i < 3; i++)
     {
         snmp_v3_set_user(cases[i].cfg_user, cases[i].cfg_auth, "");
-        embed_word rl = build_get(req, sizeof(req), EMBED_TRUE, EMBED_FALSE, v.engine_id, v.engine_id_len, v.boots,
-                                  v.time, cases[i].req_user, authkey, EMBED_NULL, 560 + (long)i, 3, OID_SYSDESCR, 9);
+        embed_word rl =
+            build_get(req, EMBED_SIZEOF(req), EMBED_TRUE, EMBED_FALSE, v.engine_id, v.engine_id_len, v.boots, v.time,
+                      cases[i].req_user, authkey, EMBED_NULL, 560 + (long)i, 3, OID_SYSDESCR, 9);
         TEST_ASSERT_TRUE(rl > 0);
-        embed_word n = snmp_v3_process(req, rl, resp, sizeof(resp));
+        embed_word n = snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp));
         TEST_ASSERT_TRUE(n > 0);
         TEST_ASSERT_TRUE(parse_v3(resp, n, EMBED_NULL, &r));
         TEST_ASSERT_EQUAL_HEX8((embed_u8)SNMP_TAG_SNMP_PDU_REPORT, r.pdu_tag);
@@ -1510,15 +1512,15 @@ void test_v3_oversized_message_is_wrong_digest()
     snmp_localize_key(tw, "authpass12", v.engine_id, v.engine_id_len, authkey);
 
     static embed_u8 scoped[SNMP_MSG_BUF_SIZE + 64];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (scoped), .val = (embed_u8)(0x00), .bytes = (sizeof(scoped)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (scoped), .val = (embed_u8)(0x00), .bytes = (EMBED_SIZEOF(scoped)));
     scoped[0] = 0x30;
     static embed_u8 req[SNMP_MSG_BUF_SIZE + 256];
     embed_u8 resp[512];
-    embed_word rl = build_v3_raw_scoped(req, sizeof(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots, v.time,
-                                        "myuser", authkey, 570, scoped, sizeof(scoped), EMBED_FALSE,
+    embed_word rl = build_v3_raw_scoped(req, EMBED_SIZEOF(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots,
+                                        v.time, "myuser", authkey, 570, scoped, EMBED_SIZEOF(scoped), EMBED_FALSE,
                                         SNMP_V3_AUTH_PARAM_LEN, SNMP_V3_PRIV_PARAM_LEN);
     TEST_ASSERT_TRUE(rl > SNMP_MSG_BUF_SIZE);
-    embed_word n = snmp_v3_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
     V3View r;
     TEST_ASSERT_TRUE(parse_v3(resp, n, EMBED_NULL, &r));
@@ -1534,9 +1536,9 @@ void test_v3_boots_mismatch_not_in_time()
     snmp_localize_key(tw, "authpass12", v.engine_id, v.engine_id_len, authkey);
 
     embed_u8 req[320], resp[512];
-    embed_word rl = build_get(req, sizeof(req), EMBED_TRUE, EMBED_FALSE, v.engine_id, v.engine_id_len, v.boots + 7,
-                              v.time, "myuser", authkey, EMBED_NULL, 580, 4, OID_SYSDESCR, 9);
-    embed_word n = snmp_v3_process(req, rl, resp, sizeof(resp));
+    embed_word rl = build_get(req, EMBED_SIZEOF(req), EMBED_TRUE, EMBED_FALSE, v.engine_id, v.engine_id_len,
+                              v.boots + 7, v.time, "myuser", authkey, EMBED_NULL, 580, 4, OID_SYSDESCR, 9);
+    embed_word n = snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
     V3View r;
     TEST_ASSERT_TRUE(parse_v3(resp, n, EMBED_NULL, &r));
@@ -1555,10 +1557,10 @@ void test_v3_privacy_parameter_edges()
 
     const embed_u8 any[] = {0x04, 0x02, 0x00, 0x00};
     embed_word rl =
-        build_v3_raw_scoped(req, sizeof(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots, v.time, "myuser",
-                            authkey, 590, any, sizeof(any), EMBED_TRUE, SNMP_V3_AUTH_PARAM_LEN, 4);
+        build_v3_raw_scoped(req, EMBED_SIZEOF(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots, v.time, "myuser",
+                            authkey, 590, any, EMBED_SIZEOF(any), EMBED_TRUE, SNMP_V3_AUTH_PARAM_LEN, 4);
     TEST_ASSERT_TRUE(rl > 0);
-    embed_word n = snmp_v3_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
     V3View r;
     TEST_ASSERT_TRUE(parse_v3(resp, n, EMBED_NULL, &r));
@@ -1566,11 +1568,11 @@ void test_v3_privacy_parameter_edges()
     TEST_ASSERT_EQUAL_UINT32(6u, r.oid[9]);
 
     const embed_u8 stub[] = {0x04};
-    rl = build_v3_raw_scoped(req, sizeof(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots, v.time, "myuser",
-                             authkey, 591, stub, sizeof(stub), EMBED_TRUE, SNMP_V3_AUTH_PARAM_LEN,
+    rl = build_v3_raw_scoped(req, EMBED_SIZEOF(req), EMBED_TRUE, v.engine_id, v.engine_id_len, v.boots, v.time,
+                             "myuser", authkey, 591, stub, EMBED_SIZEOF(stub), EMBED_TRUE, SNMP_V3_AUTH_PARAM_LEN,
                              SNMP_V3_PRIV_PARAM_LEN);
     TEST_ASSERT_TRUE(rl > 0);
-    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, rl, resp, sizeof(resp)));
+    TEST_ASSERT_EQUAL_UINT(0, snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp)));
 }
 
 void test_v3_init_length_guards_and_null_user()
@@ -1579,15 +1581,15 @@ void test_v3_init_length_guards_and_null_user()
     discover(&before);
 
     embed_u8 tooshort[4] = {0x80, 0x00, 0x00, 0x01};
-    snmp_v3_init(tooshort, sizeof(tooshort));
+    snmp_v3_init(tooshort, EMBED_SIZEOF(tooshort));
     V3View after;
     discover(&after);
     TEST_ASSERT_EQUAL_UINT(before.engine_id_len, after.engine_id_len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(before.engine_id, after.engine_id, before.engine_id_len);
 
     embed_u8 toolong[SNMP_V3_ENGINEID_MAX + 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (toolong), .val = (embed_u8)(0xA5), .bytes = (sizeof(toolong)));
-    snmp_v3_init(toolong, sizeof(toolong));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (toolong), .val = (embed_u8)(0xA5), .bytes = (EMBED_SIZEOF(toolong)));
+    snmp_v3_init(toolong, EMBED_SIZEOF(toolong));
     discover(&after);
     TEST_ASSERT_EQUAL_UINT(before.engine_id_len, after.engine_id_len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(before.engine_id, after.engine_id, before.engine_id_len);
@@ -1596,9 +1598,9 @@ void test_v3_init_length_guards_and_null_user()
     embed_u8 authkey[SNMP_USM_KEY_LEN];
     snmp_localize_key(tw, "authpass12", after.engine_id, after.engine_id_len, authkey);
     embed_u8 req[320], resp[512];
-    embed_word rl = build_get(req, sizeof(req), EMBED_TRUE, EMBED_FALSE, after.engine_id, after.engine_id_len,
+    embed_word rl = build_get(req, EMBED_SIZEOF(req), EMBED_TRUE, EMBED_FALSE, after.engine_id, after.engine_id_len,
                               after.boots, after.time, "myuser", authkey, EMBED_NULL, 600, 5, OID_SYSDESCR, 9);
-    embed_word n = snmp_v3_process(req, rl, resp, sizeof(resp));
+    embed_word n = snmp_v3_process(req, rl, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_TRUE(n > 0);
     V3View r;
     TEST_ASSERT_TRUE(parse_v3(resp, n, EMBED_NULL, &r));

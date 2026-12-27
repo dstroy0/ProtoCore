@@ -28,8 +28,8 @@ void dbench_run(void)
     // (test_command_round_trip): idcode 0x1234, soc 0x5F5E1100, fracsec 0x00ABCDEF,
     // cmd C37118_CMD_SEND_CFG2 -> an 18-octet frame.
     static embed_u8 cmd_buf[32];
-    embed_word cmd_len =
-        protocore_c37118_build_command(cmd_buf, sizeof(cmd_buf), 0x1234, 0x5F5E1100, 0x00ABCDEF, C37118_CMD_SEND_CFG2);
+    embed_word cmd_len = protocore_c37118_build_command(cmd_buf, EMBED_SIZEOF(cmd_buf), 0x1234, 0x5F5E1100, 0x00ABCDEF,
+                                                        C37118_CMD_SEND_CFG2);
 
     // Data frame payload (STAT + a 4-byte value), straight out of test_data_frame_payload().
     static const embed_u8 data_payload[] = {0x00, 0x00, 0x12, 0x34, 0x56, 0x78};
@@ -51,13 +51,13 @@ void dbench_run(void)
                     sink16 += protocore_c37118_crc(cmd_buf, cmd_len - 2));
 
         DBENCH_OP("protocore_c37118_build_command", 50000,
-                  sinksz += protocore_c37118_build_command(cmd_buf, sizeof(cmd_buf), 0x1234, 0x5F5E1100, 0x00ABCDEF,
-                                                           C37118_CMD_SEND_CFG2));
+                  sinksz += protocore_c37118_build_command(cmd_buf, EMBED_SIZEOF(cmd_buf), 0x1234, 0x5F5E1100,
+                                                           0x00ABCDEF, C37118_CMD_SEND_CFG2));
 
         DBENCH_OP("protocore_c37118_build_frame (data)", 50000,
                   sinksz +=
-                  protocore_c37118_build_frame(data_buf, sizeof(data_buf), C37118_TYPE_DATA, C37118_VERSION_2011, 60,
-                                               100, 200, data_payload, sizeof(data_payload)));
+                  protocore_c37118_build_frame(data_buf, EMBED_SIZEOF(data_buf), C37118_TYPE_DATA, C37118_VERSION_2011,
+                                               60, 100, 200, data_payload, EMBED_SIZEOF(data_payload)));
 
         DBENCH_OP("protocore_c37118_parse_frame (cmd)", 50000,
                   sinkb = protocore_c37118_parse_frame(cmd_buf, cmd_len, &parsed_cmd));

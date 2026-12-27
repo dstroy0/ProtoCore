@@ -37,7 +37,7 @@ void test_bare_t_ok_is_eight_octets(void)
     static const embed_u8 WIRE[] = {0x00, 0x00, 0x00, 0x00, 'T', '_', 'O', 'K'};
     Lsv2Telegram t;
     embed_word consumed = 0;
-    TEST_ASSERT_TRUE(protocore_lsv2_parse(WIRE, sizeof(WIRE), &t, &consumed));
+    TEST_ASSERT_TRUE(protocore_lsv2_parse(WIRE, EMBED_SIZEOF(WIRE), &t, &consumed));
     assert_mnemonic(&t, PROTOCORE_LSV2_RSP_OK);
     TEST_ASSERT_EQUAL_size_t(0u, t.payload_len);
     TEST_ASSERT_NULL(t.payload);
@@ -45,9 +45,9 @@ void test_bare_t_ok_is_eight_octets(void)
     TEST_ASSERT_TRUE(protocore_lsv2_is_ok(&t));
 
     embed_u8 buf[16];
-    TEST_ASSERT_EQUAL_size_t(sizeof(WIRE),
-                             protocore_lsv2_build(buf, sizeof(buf), PROTOCORE_LSV2_RSP_OK, EMBED_NULL, 0));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WIRE, buf, sizeof(WIRE));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WIRE),
+                             protocore_lsv2_build(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_RSP_OK, EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WIRE, buf, EMBED_SIZEOF(WIRE));
 }
 
 // The 4-octet prefix is the payload length alone, big-endian. Thus the telegram is 8 + payload_len.
@@ -55,18 +55,19 @@ void test_length_prefix_counts_only_the_payload(void)
 {
     static const embed_u8 PAYLOAD[] = {0xDE, 0xAD, 0xBE};
     embed_u8 buf[32];
-    embed_word n = protocore_lsv2_build(buf, sizeof(buf), PROTOCORE_LSV2_CMD_STATUS, PAYLOAD, sizeof(PAYLOAD));
-    TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN + sizeof(PAYLOAD), n);
+    embed_word n =
+        protocore_lsv2_build(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_CMD_STATUS, PAYLOAD, EMBED_SIZEOF(PAYLOAD));
+    TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN + EMBED_SIZEOF(PAYLOAD), n);
 
     static const embed_u8 WANT[] = {0x00, 0x00, 0x00, 0x03, 'R', '_', 'S', 'T', 0xDE, 0xAD, 0xBE};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 
     Lsv2Telegram t;
     embed_word consumed = 0;
     TEST_ASSERT_TRUE(protocore_lsv2_parse(buf, n, &t, &consumed));
     assert_mnemonic(&t, PROTOCORE_LSV2_CMD_STATUS);
-    TEST_ASSERT_EQUAL_size_t(sizeof(PAYLOAD), t.payload_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, t.payload, sizeof(PAYLOAD));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(PAYLOAD), t.payload_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, t.payload, EMBED_SIZEOF(PAYLOAD));
     TEST_ASSERT_EQUAL_size_t(n, consumed);
 }
 
@@ -74,10 +75,10 @@ void test_length_prefix_counts_only_the_payload(void)
 void test_login_payload_is_a_nul_terminated_group(void)
 {
     embed_u8 buf[32];
-    embed_word n = protocore_lsv2_build_login(buf, sizeof(buf), PROTOCORE_LSV2_LOGIN_INSPECT, EMBED_NULL);
+    embed_word n = protocore_lsv2_build_login(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_LOGIN_INSPECT, EMBED_NULL);
     static const embed_u8 WANT[] = {0x00, 0x00, 0x00, 0x08, 'A', '_', 'L', 'G',
                                     'I',  'N',  'S',  'P',  'E', 'C', 'T', 0x00};
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, n);
 }
 
@@ -85,11 +86,11 @@ void test_login_payload_is_a_nul_terminated_group(void)
 void test_login_appends_the_password_as_a_second_string(void)
 {
     embed_u8 buf[64];
-    embed_word n = protocore_lsv2_build_login(buf, sizeof(buf), PROTOCORE_LSV2_LOGIN_PLCDEBUG, "807667");
+    embed_word n = protocore_lsv2_build_login(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_LOGIN_PLCDEBUG, "807667");
     // payload = 9 ("PLCDEBUG" + NUL) + 7 ("807667" + NUL) = 16 = 0x10
     static const embed_u8 WANT[] = {0x00, 0x00, 0x00, 0x10, 'A',  '_', 'L', 'G', 'P', 'L', 'C', 'D',
                                     'E',  'B',  'U',  'G',  0x00, '8', '0', '7', '6', '6', '7', 0x00};
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, n);
 }
 
@@ -98,26 +99,27 @@ void test_logout_with_and_without_a_group(void)
 {
     embed_u8 buf[32];
     static const embed_u8 BARE[] = {0x00, 0x00, 0x00, 0x00, 'A', '_', 'L', 'O'};
-    TEST_ASSERT_EQUAL_size_t(sizeof(BARE), protocore_lsv2_build_logout(buf, sizeof(buf), EMBED_NULL));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(BARE, buf, sizeof(BARE));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(BARE), protocore_lsv2_build_logout(buf, EMBED_SIZEOF(buf), EMBED_NULL));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(BARE, buf, EMBED_SIZEOF(BARE));
 
     // an empty string is the same as none
-    TEST_ASSERT_EQUAL_size_t(sizeof(BARE), protocore_lsv2_build_logout(buf, sizeof(buf), ""));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(BARE, buf, sizeof(BARE));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(BARE), protocore_lsv2_build_logout(buf, EMBED_SIZEOF(buf), ""));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(BARE, buf, EMBED_SIZEOF(BARE));
 
     static const embed_u8 WITH[] = {0x00, 0x00, 0x00, 0x05, 'A', '_', 'L', 'O', 'F', 'I', 'L', 'E', 0x00};
-    TEST_ASSERT_EQUAL_size_t(sizeof(WITH), protocore_lsv2_build_logout(buf, sizeof(buf), PROTOCORE_LSV2_LOGIN_FILE));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WITH, buf, sizeof(WITH));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WITH),
+                             protocore_lsv2_build_logout(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_LOGIN_FILE));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WITH, buf, EMBED_SIZEOF(WITH));
 }
 
 // A file command is its mnemonic plus the NUL-terminated name.
 void test_filename_command_frames_the_name(void)
 {
     embed_u8 buf[64];
-    embed_word n = protocore_lsv2_build_filename(buf, sizeof(buf), PROTOCORE_LSV2_CMD_FILE_LOAD, "TNC:\\test.H");
+    embed_word n = protocore_lsv2_build_filename(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_CMD_FILE_LOAD, "TNC:\\test.H");
     static const embed_u8 WANT[] = {0x00, 0x00, 0x00, 0x0C, 'R', '_', 'F', 'L', 'T', 'N',
                                     'C',  ':',  '\\', 't',  'e', 's', 't', '.', 'H', 0x00};
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, n);
 }
 
@@ -126,18 +128,18 @@ void test_run_info_selector_is_big_endian(void)
 {
     embed_u8 buf[32];
     TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN + 2,
-                             protocore_lsv2_build_run_info(buf, sizeof(buf), LSV2_RI_EXEC_STATE));
+                             protocore_lsv2_build_run_info(buf, EMBED_SIZEOF(buf), LSV2_RI_EXEC_STATE));
     static const embed_u8 WANT23[] = {0x00, 0x00, 0x00, 0x02, 'R', '_', 'R', 'I', 0x00, 0x17};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT23, buf, sizeof(WANT23));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT23, buf, EMBED_SIZEOF(WANT23));
 
     TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN + 2,
-                             protocore_lsv2_build_run_info(buf, sizeof(buf), LSV2_RI_PGM_STATE));
+                             protocore_lsv2_build_run_info(buf, EMBED_SIZEOF(buf), LSV2_RI_PGM_STATE));
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[8]);
     TEST_ASSERT_EQUAL_HEX8(0x1A, buf[9]);
 
     // a selector above 255 puts its high octet first
     TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN + 2,
-                             protocore_lsv2_build_run_info(buf, sizeof(buf), 0x1234));
+                             protocore_lsv2_build_run_info(buf, EMBED_SIZEOF(buf), 0x1234));
     TEST_ASSERT_EQUAL_HEX8(0x12, buf[8]);
     TEST_ASSERT_EQUAL_HEX8(0x34, buf[9]);
 }
@@ -146,8 +148,9 @@ void test_run_info_selector_is_big_endian(void)
 void test_stream_reframes_on_the_consumed_count(void)
 {
     embed_u8 wire[64];
-    embed_word first = protocore_lsv2_build_run_info(wire, sizeof(wire), LSV2_RI_OVERRIDE);
-    embed_word second = protocore_lsv2_build(wire + first, sizeof(wire) - first, PROTOCORE_LSV2_RSP_OK, EMBED_NULL, 0);
+    embed_word first = protocore_lsv2_build_run_info(wire, EMBED_SIZEOF(wire), LSV2_RI_OVERRIDE);
+    embed_word second =
+        protocore_lsv2_build(wire + first, EMBED_SIZEOF(wire) - first, PROTOCORE_LSV2_RSP_OK, EMBED_NULL, 0);
     embed_word total = first + second;
 
     Lsv2Telegram t;
@@ -168,7 +171,7 @@ void test_stream_reframes_on_the_consumed_count(void)
 void test_incomplete_telegram_is_refused(void)
 {
     embed_u8 buf[32];
-    embed_word n = protocore_lsv2_build_run_info(buf, sizeof(buf), LSV2_RI_SELECTED_PGM);
+    embed_word n = protocore_lsv2_build_run_info(buf, EMBED_SIZEOF(buf), LSV2_RI_SELECTED_PGM);
     Lsv2Telegram t;
     embed_word consumed = 12345;
 
@@ -189,7 +192,7 @@ void test_error_payload_is_class_then_code(void)
     embed_u8 cls = 0;
     embed_u8 code = 0;
 
-    embed_word n = protocore_lsv2_build(buf, sizeof(buf), PROTOCORE_LSV2_RSP_ERROR, ERR, sizeof(ERR));
+    embed_word n = protocore_lsv2_build(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_RSP_ERROR, ERR, EMBED_SIZEOF(ERR));
     TEST_ASSERT_TRUE(protocore_lsv2_parse(buf, n, &t, EMBED_NULL));
     TEST_ASSERT_TRUE(protocore_lsv2_is_error(&t));
     TEST_ASSERT_FALSE(protocore_lsv2_is_ok(&t));
@@ -198,13 +201,13 @@ void test_error_payload_is_class_then_code(void)
     TEST_ASSERT_EQUAL_HEX8(0x0B, code);
 
     // the transfer error is the same shape
-    n = protocore_lsv2_build(buf, sizeof(buf), PROTOCORE_LSV2_RSP_XFER_ERR, ERR, sizeof(ERR));
+    n = protocore_lsv2_build(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_RSP_XFER_ERR, ERR, EMBED_SIZEOF(ERR));
     TEST_ASSERT_TRUE(protocore_lsv2_parse(buf, n, &t, EMBED_NULL));
     TEST_ASSERT_TRUE(protocore_lsv2_is_error(&t));
     TEST_ASSERT_TRUE(protocore_lsv2_error(&t, &cls, &code));
 
     // a payload of any other length is not a decodable error
-    n = protocore_lsv2_build(buf, sizeof(buf), PROTOCORE_LSV2_RSP_ERROR, ERR, 1);
+    n = protocore_lsv2_build(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_RSP_ERROR, ERR, 1);
     TEST_ASSERT_TRUE(protocore_lsv2_parse(buf, n, &t, EMBED_NULL));
     TEST_ASSERT_TRUE(protocore_lsv2_is_error(&t));
     TEST_ASSERT_FALSE(protocore_lsv2_error(&t, &cls, &code));
@@ -217,7 +220,7 @@ void test_response_mnemonics_are_discriminated(void)
     Lsv2Telegram t;
 
     TEST_ASSERT_TRUE(protocore_lsv2_parse(
-        buf, protocore_lsv2_build(buf, sizeof(buf), PROTOCORE_LSV2_RSP_OK, EMBED_NULL, 0), &t, EMBED_NULL));
+        buf, protocore_lsv2_build(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_RSP_OK, EMBED_NULL, 0), &t, EMBED_NULL));
     TEST_ASSERT_TRUE(protocore_lsv2_is_ok(&t));
     TEST_ASSERT_FALSE(protocore_lsv2_is_error(&t));
     TEST_ASSERT_TRUE(protocore_lsv2_is(&t, PROTOCORE_LSV2_RSP_OK));
@@ -225,7 +228,8 @@ void test_response_mnemonics_are_discriminated(void)
 
     static const embed_u8 DATA[] = {0x01};
     TEST_ASSERT_TRUE(protocore_lsv2_parse(
-        buf, protocore_lsv2_build(buf, sizeof(buf), PROTOCORE_LSV2_RSP_RUN_INFO, DATA, sizeof(DATA)), &t, EMBED_NULL));
+        buf, protocore_lsv2_build(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_RSP_RUN_INFO, DATA, EMBED_SIZEOF(DATA)), &t,
+        EMBED_NULL));
     TEST_ASSERT_FALSE(protocore_lsv2_is_ok(&t));
     TEST_ASSERT_FALSE(protocore_lsv2_is_error(&t));
     TEST_ASSERT_TRUE(protocore_lsv2_is(&t, PROTOCORE_LSV2_RSP_RUN_INFO));
@@ -236,21 +240,22 @@ void test_builders_refuse_a_short_buffer(void)
 {
     embed_u8 buf[32];
     static const embed_u8 PAYLOAD[] = {1, 2, 3, 4};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0x5A), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(buf)));
 
     TEST_ASSERT_EQUAL_size_t(
         0u, protocore_lsv2_build(buf, PROTOCORE_LSV2_HEADER_LEN - 1, PROTOCORE_LSV2_RSP_OK, EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, PROTOCORE_LSV2_HEADER_LEN + 3, PROTOCORE_LSV2_CMD_STATUS,
-                                                      PAYLOAD, sizeof(PAYLOAD)));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(EMBED_NULL, sizeof(buf), PROTOCORE_LSV2_RSP_OK, EMBED_NULL, 0));
+                                                      PAYLOAD, EMBED_SIZEOF(PAYLOAD)));
+    TEST_ASSERT_EQUAL_size_t(0u,
+                             protocore_lsv2_build(EMBED_NULL, EMBED_SIZEOF(buf), PROTOCORE_LSV2_RSP_OK, EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_size_t(
-        0u, protocore_lsv2_build(buf, sizeof(buf), PROTOCORE_LSV2_RSP_OK, EMBED_NULL, 1)); // no payload
+        0u, protocore_lsv2_build(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_RSP_OK, EMBED_NULL, 1)); // no payload
     TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_run_info(buf, PROTOCORE_LSV2_HEADER_LEN + 1, LSV2_RI_OVERRIDE));
     // "INSPECT" needs 8 payload octets; 7 available past the header
     TEST_ASSERT_EQUAL_size_t(
         0u, protocore_lsv2_build_login(buf, PROTOCORE_LSV2_HEADER_LEN + 7, PROTOCORE_LSV2_LOGIN_INSPECT, EMBED_NULL));
-    TEST_ASSERT_EQUAL_size_t(0u,
-                             protocore_lsv2_build_filename(buf, sizeof(buf), PROTOCORE_LSV2_CMD_FILE_LOAD, EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t(
+        0u, protocore_lsv2_build_filename(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_CMD_FILE_LOAD, EMBED_NULL));
     TEST_ASSERT_EQUAL_HEX8(0x5A, buf[0]); // header never written on refusal
 }
 
@@ -260,7 +265,7 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     static const embed_u8 WIRE[12] = {0xFF, 0xFF, 0xFF, 0xFC, 'T', '_', 'O', 'K', 0x01, 0x02, 0x03, 0x04};
     Lsv2Telegram t;
     embed_word consumed = 12345u;
-    TEST_ASSERT_FALSE(protocore_lsv2_parse(WIRE, sizeof(WIRE), &t, &consumed));
+    TEST_ASSERT_FALSE(protocore_lsv2_parse(WIRE, EMBED_SIZEOF(WIRE), &t, &consumed));
     TEST_ASSERT_EQUAL_size_t(12345u, consumed);
 }
 
@@ -268,9 +273,9 @@ void test_a_length_near_two_to_the_32_is_refused(void)
 void test_each_short_capacity_is_refused(void)
 {
     embed_u8 buf[32];
-    const embed_word LOGIN = PROTOCORE_LSV2_HEADER_LEN + sizeof("INSPECT") + sizeof("pw");
-    const embed_word LOGOUT = PROTOCORE_LSV2_HEADER_LEN + sizeof("INSPECT");
-    const embed_word NAME = PROTOCORE_LSV2_HEADER_LEN + sizeof("A.H");
+    const embed_word LOGIN = PROTOCORE_LSV2_HEADER_LEN + EMBED_SIZEOF("INSPECT") + EMBED_SIZEOF("pw");
+    const embed_word LOGOUT = PROTOCORE_LSV2_HEADER_LEN + EMBED_SIZEOF("INSPECT");
+    const embed_word NAME = PROTOCORE_LSV2_HEADER_LEN + EMBED_SIZEOF("A.H");
     for (embed_word cap = 0u; cap <= LOGIN; cap++)
     {
         TEST_ASSERT_EQUAL_size_t(cap < LOGIN ? 0u : LOGIN, protocore_lsv2_build_login(buf, cap, "INSPECT", "pw"));
@@ -285,22 +290,24 @@ void test_absent_arguments_are_refused(void)
     static const embed_u8 PAYLOAD[2] = {1, 2};
     embed_u8 buf[32];
     Lsv2Telegram t;
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(EMBED_NULL, sizeof(buf), "T_OK", EMBED_NULL, 0u));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, sizeof(buf), EMBED_NULL, EMBED_NULL, 0u));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, sizeof(buf), "T_OK", EMBED_NULL, 1u));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(EMBED_NULL, EMBED_SIZEOF(buf), "T_OK", EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, EMBED_SIZEOF(buf), EMBED_NULL, EMBED_NULL, 0u));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, EMBED_SIZEOF(buf), "T_OK", EMBED_NULL, 1u));
     TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, PROTOCORE_WORD_MAX, "T_OK", PAYLOAD, PROTOCORE_WORD_MAX));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_login(EMBED_NULL, sizeof(buf), "INSPECT", EMBED_NULL));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_login(buf, sizeof(buf), EMBED_NULL, EMBED_NULL));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_logout(EMBED_NULL, sizeof(buf), EMBED_NULL));
-    TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN, protocore_lsv2_build_logout(buf, sizeof(buf), ""));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(EMBED_NULL, sizeof(buf), "R_FL", "A.H"));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(buf, sizeof(buf), EMBED_NULL, "A.H"));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(buf, sizeof(buf), "R_FL", EMBED_NULL));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_run_info(EMBED_NULL, sizeof(buf), 1u));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_login(EMBED_NULL, EMBED_SIZEOF(buf), "INSPECT", EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_login(buf, EMBED_SIZEOF(buf), EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_logout(EMBED_NULL, EMBED_SIZEOF(buf), EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN,
+                             protocore_lsv2_build_logout(buf, EMBED_SIZEOF(buf), ""));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(EMBED_NULL, EMBED_SIZEOF(buf), "R_FL", "A.H"));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(buf, EMBED_SIZEOF(buf), EMBED_NULL, "A.H"));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(buf, EMBED_SIZEOF(buf), "R_FL", EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_run_info(EMBED_NULL, EMBED_SIZEOF(buf), 1u));
 
-    TEST_ASSERT_FALSE(protocore_lsv2_parse(PAYLOAD, sizeof(PAYLOAD), EMBED_NULL, EMBED_NULL));
-    TEST_ASSERT_FALSE(protocore_lsv2_parse(EMBED_NULL, sizeof(buf), &t, EMBED_NULL));
-    TEST_ASSERT_EQUAL_size_t(8u, protocore_lsv2_build(buf, sizeof(buf), PROTOCORE_LSV2_RSP_ERROR, EMBED_NULL, 0u));
+    TEST_ASSERT_FALSE(protocore_lsv2_parse(PAYLOAD, EMBED_SIZEOF(PAYLOAD), EMBED_NULL, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_lsv2_parse(EMBED_NULL, EMBED_SIZEOF(buf), &t, EMBED_NULL));
+    TEST_ASSERT_EQUAL_size_t(8u,
+                             protocore_lsv2_build(buf, EMBED_SIZEOF(buf), PROTOCORE_LSV2_RSP_ERROR, EMBED_NULL, 0u));
     TEST_ASSERT_TRUE(protocore_lsv2_parse(buf, 8u, &t, EMBED_NULL)); // the consumed count is an optional output
     TEST_ASSERT_FALSE(protocore_lsv2_is(EMBED_NULL, "T_OK"));
     TEST_ASSERT_FALSE(protocore_lsv2_is(&t, EMBED_NULL));
@@ -311,7 +318,7 @@ void test_error_outputs_are_optional(void)
 {
     static const embed_u8 ERROR_PAYLOAD[2] = {3, 9};
     embed_u8 value = 0u;
-    Lsv2Telegram t = {.payload = ERROR_PAYLOAD, .payload_len = sizeof(ERROR_PAYLOAD)};
+    Lsv2Telegram t = {.payload = ERROR_PAYLOAD, .payload_len = EMBED_SIZEOF(ERROR_PAYLOAD)};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = t.mnemonic, .src = PROTOCORE_LSV2_RSP_ERROR,
                .bytes = PROTOCORE_LSV2_MNEMONIC_LEN);
     TEST_ASSERT_TRUE(protocore_lsv2_error(&t, &value, EMBED_NULL));

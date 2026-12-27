@@ -30,7 +30,7 @@ static embed_word utf8_take(const embed_u8 *octets, embed_word room, embed_u32 *
         *point = lead;
         return 1u;
     }
-    for (embed_word form = 0u; form < sizeof(LEADS) / sizeof(LEADS[0]); form++)
+    for (embed_word form = 0u; form < EMBED_SIZEOF(LEADS) / EMBED_SIZEOF(LEADS[0]); form++)
     {
         if ((lead & LEADS[form].lead_mask) != LEADS[form].mark)
         {
@@ -83,7 +83,7 @@ static embed_u32 utf8_upper(embed_u32 point)
     {
         return 0x178u;
     }
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
         if (point >= ROWS[row].first && point <= ROWS[row].last && (point - ROWS[row].first) % ROWS[row].step == 0u)
         {

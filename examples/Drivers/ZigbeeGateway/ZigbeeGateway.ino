@@ -34,7 +34,7 @@ static embed_u16 g_len = 0;
 static bool northbound_publish(const protocore_gateway_msg *m, void *)
 {
     char topic[48];
-    Gateway.topic(protocore_gateway_span(), m, topic, sizeof(topic));
+    Gateway.topic(protocore_gateway_span(), m, topic, EMBED_SIZEOF(topic));
     Serial.printf("PUBLISH %s  (%u bytes)\n", topic, m->len);
     return true;
 }
@@ -60,14 +60,14 @@ void setup()
     Gateway.set_topic_prefix(protocore_gateway_span(), "zigbee");
 
     embed_u8 rst[8];
-    embed_u16 n = Zigbee.ash_frame_encode(zigbee_work, ASH_RST, nullptr, 0, rst, sizeof(rst)); // reset the NCP
+    embed_u16 n = Zigbee.ash_frame_encode(zigbee_work, ASH_RST, nullptr, 0, rst, EMBED_SIZEOF(rst)); // reset the NCP
     Serial2.write(rst, n);
     Serial.println("Zigbee gateway: EZSP/ASH -> codec -> publish (zigbee/0/<node>)");
 }
 
 void loop()
 {
-    while (Serial2.available() && g_len < sizeof(g_buf))
+    while (Serial2.available() && g_len < EMBED_SIZEOF(g_buf))
     {
         g_buf[g_len++] = (embed_u8)Serial2.read();
     }
@@ -80,7 +80,7 @@ void loop()
         }
         embed_u8 control = 0, payload[PROTOCORE_ZIGBEE_MAX_DATA];
         embed_u16 plen = 0;
-        int n = Zigbee.ash_frame_decode(zigbee_work, g_buf, g_len, &control, payload, sizeof(payload), &plen);
+        int n = Zigbee.ash_frame_decode(zigbee_work, g_buf, g_len, &control, payload, EMBED_SIZEOF(payload), &plen);
         if (n == 0)
         {
             break; // need more

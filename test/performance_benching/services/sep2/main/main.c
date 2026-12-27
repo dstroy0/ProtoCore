@@ -17,11 +17,12 @@ void dbench_run(void)
         volatile embed_word sink = 0;
         static char out[512];
         DBENCH_OP("protocore_sep2_device_capability", 200000,
-                  sink += protocore_sep2_device_capability(300, "/edev", "/derp", out, sizeof(out)));
+                  sink += protocore_sep2_device_capability(300, "/edev", "/derp", out, EMBED_SIZEOF(out)));
         DBENCH_OP("protocore_sep2_end_device", 200000,
-                  sink += protocore_sep2_end_device(0x0123456789ABull, "3E4F...LFDI", "/edev/1", out, sizeof(out)));
+                  sink +=
+                  protocore_sep2_end_device(0x0123456789ABull, "3E4F...LFDI", "/edev/1", out, EMBED_SIZEOF(out)));
         DBENCH_OP("protocore_sep2_der_control", 200000,
-                  sink += protocore_sep2_der_control("D7A1B2C3", 1720700000u, 3600u, -1500, out, sizeof(out)));
+                  sink += protocore_sep2_der_control("D7A1B2C3", 1720700000u, 3600u, -1500, out, EMBED_SIZEOF(out)));
         (void)sink;
         DBENCH_DONE();
     }

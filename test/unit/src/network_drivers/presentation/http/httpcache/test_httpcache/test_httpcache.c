@@ -35,7 +35,7 @@ static const char *build(const protocore_cache_control *cc)
 {
     g_buf[0] = 0;
     HttpcacheV.control_build_args.buf = g_buf;
-    HttpcacheV.control_build_args.cap = sizeof(g_buf);
+    HttpcacheV.control_build_args.cap = EMBED_SIZEOF(g_buf);
     HttpcacheV.control_build_args.cc = cc;
     Httpcache.control_build(httpcache_work);
     (void)HttpcacheV.n;
@@ -132,7 +132,7 @@ void test_rfc9111_4_2_1_first_match(void)
 void test_init_is_an_empty_directive_set(void)
 {
     protocore_cache_control cc;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cc), .val = (embed_u8)(0x5A), .bytes = (sizeof(cc)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cc), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(cc)));
     HttpcacheV.control_init_args.cc = &cc;
     Httpcache.control_init(httpcache_work);
 
@@ -155,7 +155,7 @@ void test_init_is_an_empty_directive_set(void)
 
     // Nothing set means nothing to send: 0 and not an empty header value.
     HttpcacheV.control_build_args.buf = g_buf;
-    HttpcacheV.control_build_args.cap = sizeof(g_buf);
+    HttpcacheV.control_build_args.cap = EMBED_SIZEOF(g_buf);
     HttpcacheV.control_build_args.cc = &cc;
     Httpcache.control_build(httpcache_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpcacheV.n);
@@ -237,7 +237,7 @@ void test_build_reports_its_own_length(void)
     cc.cc_immutable = EMBED_TRUE;
 
     HttpcacheV.control_build_args.buf = g_buf;
-    HttpcacheV.control_build_args.cap = sizeof(g_buf);
+    HttpcacheV.control_build_args.cap = EMBED_SIZEOF(g_buf);
     HttpcacheV.control_build_args.cc = &cc;
     Httpcache.control_build(httpcache_work);
     embed_word n = HttpcacheV.n;
@@ -254,7 +254,7 @@ void test_parse_is_tolerant_as_sec_5_2_requires(void)
     protocore_cache_control cc;
     static const char MIXED[] = "PUBLIC,  Max-Age=\"600\" , IMMUTABLE";
     HttpcacheV.control_parse_args.s = MIXED;
-    HttpcacheV.control_parse_args.len = sizeof(MIXED) - 1;
+    HttpcacheV.control_parse_args.len = EMBED_SIZEOF(MIXED) - 1;
     HttpcacheV.control_parse_args.cc = &cc;
     Httpcache.control_parse(httpcache_work);
     TEST_ASSERT_TRUE(HttpcacheV.ok);
@@ -265,7 +265,7 @@ void test_parse_is_tolerant_as_sec_5_2_requires(void)
     // sec 5.2.3: a cache ignores a directive that it does not understand, and does not report an error.
     static const char UNKNOWN[] = "surrogate-control=foo, max-age=42, x-nonsense";
     HttpcacheV.control_parse_args.s = UNKNOWN;
-    HttpcacheV.control_parse_args.len = sizeof(UNKNOWN) - 1;
+    HttpcacheV.control_parse_args.len = EMBED_SIZEOF(UNKNOWN) - 1;
     HttpcacheV.control_parse_args.cc = &cc;
     Httpcache.control_parse(httpcache_work);
     TEST_ASSERT_TRUE(HttpcacheV.ok);
@@ -275,7 +275,7 @@ void test_parse_is_tolerant_as_sec_5_2_requires(void)
     // Nothing known at all: false, and the set stays at its defaults.
     static const char NONE[] = "x-nonsense, another-thing=1";
     HttpcacheV.control_parse_args.s = NONE;
-    HttpcacheV.control_parse_args.len = sizeof(NONE) - 1;
+    HttpcacheV.control_parse_args.len = EMBED_SIZEOF(NONE) - 1;
     HttpcacheV.control_parse_args.cc = &cc;
     Httpcache.control_parse(httpcache_work);
     TEST_ASSERT_FALSE(HttpcacheV.ok);
@@ -298,7 +298,7 @@ void test_parse_separates_bare_max_stale_from_valued(void)
 
     static const char BARE[] = "max-stale";
     HttpcacheV.control_parse_args.s = BARE;
-    HttpcacheV.control_parse_args.len = sizeof(BARE) - 1;
+    HttpcacheV.control_parse_args.len = EMBED_SIZEOF(BARE) - 1;
     HttpcacheV.control_parse_args.cc = &cc;
     Httpcache.control_parse(httpcache_work);
     TEST_ASSERT_TRUE(HttpcacheV.ok);
@@ -306,7 +306,7 @@ void test_parse_separates_bare_max_stale_from_valued(void)
 
     static const char VALUED[] = "max-stale=10";
     HttpcacheV.control_parse_args.s = VALUED;
-    HttpcacheV.control_parse_args.len = sizeof(VALUED) - 1;
+    HttpcacheV.control_parse_args.len = EMBED_SIZEOF(VALUED) - 1;
     HttpcacheV.control_parse_args.cc = &cc;
     Httpcache.control_parse(httpcache_work);
     TEST_ASSERT_TRUE(HttpcacheV.ok);
@@ -314,7 +314,7 @@ void test_parse_separates_bare_max_stale_from_valued(void)
 
     static const char OTHER[] = "min-fresh=5";
     HttpcacheV.control_parse_args.s = OTHER;
-    HttpcacheV.control_parse_args.len = sizeof(OTHER) - 1;
+    HttpcacheV.control_parse_args.len = EMBED_SIZEOF(OTHER) - 1;
     HttpcacheV.control_parse_args.cc = &cc;
     Httpcache.control_parse(httpcache_work);
     TEST_ASSERT_TRUE(HttpcacheV.ok);
@@ -331,7 +331,7 @@ void test_delta_seconds_saturates_rather_than_wrapping(void)
 
     static const char OVERSIZE[] = "max-age=99999999999999999999";
     HttpcacheV.control_parse_args.s = OVERSIZE;
-    HttpcacheV.control_parse_args.len = sizeof(OVERSIZE) - 1;
+    HttpcacheV.control_parse_args.len = EMBED_SIZEOF(OVERSIZE) - 1;
     HttpcacheV.control_parse_args.cc = &cc;
     Httpcache.control_parse(httpcache_work);
     TEST_ASSERT_TRUE(HttpcacheV.ok);
@@ -340,7 +340,7 @@ void test_delta_seconds_saturates_rather_than_wrapping(void)
     // The value 2^31-1 itself survives unchanged. Thus the clamp does not eat a legal value.
     static const char TOP[] = "max-age=2147483647";
     HttpcacheV.control_parse_args.s = TOP;
-    HttpcacheV.control_parse_args.len = sizeof(TOP) - 1;
+    HttpcacheV.control_parse_args.len = EMBED_SIZEOF(TOP) - 1;
     HttpcacheV.control_parse_args.cc = &cc;
     Httpcache.control_parse(httpcache_work);
     TEST_ASSERT_TRUE(HttpcacheV.ok);
@@ -349,7 +349,7 @@ void test_delta_seconds_saturates_rather_than_wrapping(void)
     // 2^31 itself is one past what the field holds and saturates to the same ceiling.
     static const char OVER[] = "max-age=2147483648";
     HttpcacheV.control_parse_args.s = OVER;
-    HttpcacheV.control_parse_args.len = sizeof(OVER) - 1;
+    HttpcacheV.control_parse_args.len = EMBED_SIZEOF(OVER) - 1;
     HttpcacheV.control_parse_args.cc = &cc;
     Httpcache.control_parse(httpcache_work);
     TEST_ASSERT_TRUE(HttpcacheV.ok);
@@ -358,7 +358,7 @@ void test_delta_seconds_saturates_rather_than_wrapping(void)
     // "max-age" with no digits carries no delta-seconds at all.
     static const char NODIGITS[] = "max-age=";
     HttpcacheV.control_parse_args.s = NODIGITS;
-    HttpcacheV.control_parse_args.len = sizeof(NODIGITS) - 1;
+    HttpcacheV.control_parse_args.len = EMBED_SIZEOF(NODIGITS) - 1;
     HttpcacheV.control_parse_args.cc = &cc;
     Httpcache.control_parse(httpcache_work);
     TEST_ASSERT_TRUE(HttpcacheV.ok);
@@ -383,7 +383,7 @@ void test_build_parse_round_trip(void)
     out.stale_if_error = 120;
 
     HttpcacheV.control_build_args.buf = g_buf;
-    HttpcacheV.control_build_args.cap = sizeof(g_buf);
+    HttpcacheV.control_build_args.cap = EMBED_SIZEOF(g_buf);
     HttpcacheV.control_build_args.cc = &out;
     Httpcache.control_build(httpcache_work);
     embed_word n = HttpcacheV.n;
@@ -478,7 +478,7 @@ void test_build_refuses_a_short_buffer(void)
     char small[8];
     small[0] = 'x';
     HttpcacheV.control_build_args.buf = small;
-    HttpcacheV.control_build_args.cap = sizeof(small);
+    HttpcacheV.control_build_args.cap = EMBED_SIZEOF(small);
     HttpcacheV.control_build_args.cc = &cc;
     Httpcache.control_build(httpcache_work);
     TEST_ASSERT_EQUAL_UINT(0u, HttpcacheV.n);

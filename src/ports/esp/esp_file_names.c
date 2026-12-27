@@ -38,9 +38,9 @@ static void file_zone(EspZone *zone)
     {
         for (char *const *entry = protocore_esp_file_environment; *entry != EMBED_NULL && text == EMBED_NULL; entry++)
         {
-            if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = *entry, .cap = sizeof "TZ=", .other = "TZ="))
+            if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = *entry, .cap = EMBED_SIZEOF("TZ="), .other = "TZ="))
             {
-                text = *entry + sizeof "TZ=" - 1u;
+                text = *entry + EMBED_SIZEOF("TZ=") - 1u;
             }
         }
     }
@@ -155,18 +155,18 @@ char *protocore_esp_text_copy(const char *text)
 #define ESP_ERROR_TEXT_MAX 18u
 
 /** @brief strerror_r: the text of @p error_number in @p out, as "error 5". A short @p out gets a part of it. */
-char *protocore_esp_error_text(int error_number, char *out, size_t size) PROTOCORE_ESP_VENDOR_NAME("strerror_r");
-char *protocore_esp_error_text(int error_number, char *out, size_t size)
+char *protocore_esp_error_text(int error_number, char *out, embed_size size) PROTOCORE_ESP_VENDOR_NAME("strerror_r");
+char *protocore_esp_error_text(int error_number, char *out, embed_size size)
 {
     char text[ESP_ERROR_TEXT_MAX] = "error ";
     const embed_bool negative = (embed_bool)(error_number < 0);
     // Explicit cast gives the 32 bits of the number, and the subtraction gives its magnitude
     const embed_u32 bits = (embed_u32)error_number;
 
-    (void)protocore_esp_digits(negative ? 0u - bits : bits, negative, text + sizeof "error " - 1u, 10);
+    (void)protocore_esp_digits(negative ? 0u - bits : bits, negative, text + EMBED_SIZEOF("error ") - 1u, 10);
     if (size != 0u)
     {
-        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof text);
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = EMBED_SIZEOF(text));
         const embed_word part = length < size ? length : size - 1u;
 
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = text, .bytes = part);
@@ -181,7 +181,7 @@ char *protocore_esp_error_name(int error_number)
 {
     static char s_text[ESP_ERROR_TEXT_MAX];
 
-    return protocore_esp_error_text(error_number, s_text, sizeof s_text);
+    return protocore_esp_error_text(error_number, s_text, EMBED_SIZEOF(s_text));
 }
 
 #endif // PROTOCORE_VENDOR_ESP

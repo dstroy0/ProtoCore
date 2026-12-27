@@ -186,17 +186,17 @@ void test_type0_read_checksum(void)
     TEST_ASSERT_EQUAL_HEX8(0x00u, msg[1]);
 
     IolinkV.checksum6_args.msg = msg;
-    IolinkV.checksum6_args.len = sizeof(msg);
+    IolinkV.checksum6_args.len = EMBED_SIZEOF(msg);
     Iolink.checksum6(iolink_work);
     TEST_ASSERT_EQUAL_HEX8(0x21u, IolinkV.value);
     IolinkV.finalize_args.msg = msg;
-    IolinkV.finalize_args.len = sizeof(msg);
+    IolinkV.finalize_args.len = EMBED_SIZEOF(msg);
     IolinkV.finalize_args.check_idx = 1;
     Iolink.finalize(iolink_work);
     TEST_ASSERT_EQUAL_HEX8(0x21u, IolinkV.value);
     TEST_ASSERT_EQUAL_HEX8(0x21u, msg[1]);
     IolinkV.verify_args.msg = msg;
-    IolinkV.verify_args.len = sizeof(msg);
+    IolinkV.verify_args.len = EMBED_SIZEOF(msg);
     IolinkV.verify_args.check_idx = 1;
     Iolink.verify(iolink_work);
     TEST_ASSERT_TRUE(IolinkV.ok);
@@ -226,12 +226,12 @@ void test_type0_write_checksum(void)
     TEST_ASSERT_EQUAL_HEX8(0x65u, msg[0]);
 
     IolinkV.finalize_args.msg = msg;
-    IolinkV.finalize_args.len = sizeof(msg);
+    IolinkV.finalize_args.len = EMBED_SIZEOF(msg);
     IolinkV.finalize_args.check_idx = 1;
     Iolink.finalize(iolink_work);
     TEST_ASSERT_EQUAL_HEX8(0x45u, IolinkV.value);
     IolinkV.verify_args.msg = msg;
-    IolinkV.verify_args.len = sizeof(msg);
+    IolinkV.verify_args.len = EMBED_SIZEOF(msg);
     IolinkV.verify_args.check_idx = 1;
     Iolink.verify(iolink_work);
     TEST_ASSERT_TRUE(IolinkV.ok);
@@ -260,12 +260,12 @@ void test_device_reply_checksum(void)
     TEST_ASSERT_EQUAL_HEX8(0x80u, msg[1]);
 
     IolinkV.finalize_args.msg = msg;
-    IolinkV.finalize_args.len = sizeof(msg);
+    IolinkV.finalize_args.len = EMBED_SIZEOF(msg);
     IolinkV.finalize_args.check_idx = 1;
     Iolink.finalize(iolink_work);
     TEST_ASSERT_EQUAL_HEX8(0x8Au, IolinkV.value);
     IolinkV.verify_args.msg = msg;
-    IolinkV.verify_args.len = sizeof(msg);
+    IolinkV.verify_args.len = EMBED_SIZEOF(msg);
     IolinkV.verify_args.check_idx = 1;
     Iolink.verify(iolink_work);
     TEST_ASSERT_TRUE(IolinkV.ok);
@@ -282,7 +282,7 @@ void test_finalize_then_verify(void)
     {
         for (embed_word idx = 0; idx < len; idx++)
         {
-            for (embed_word h = 0; h < sizeof(HIGH) / sizeof(HIGH[0]); h++)
+            for (embed_word h = 0; h < EMBED_SIZEOF(HIGH) / EMBED_SIZEOF(HIGH[0]); h++)
             {
                 embed_u8 msg[6];
                 for (embed_word i = 0; i < len; i++)
@@ -325,25 +325,25 @@ void test_single_bit_corruption_is_refused(void)
     good[3] = 0x34;
     good[4] = 0x56;
     IolinkV.finalize_args.msg = good;
-    IolinkV.finalize_args.len = sizeof(good);
+    IolinkV.finalize_args.len = EMBED_SIZEOF(good);
     IolinkV.finalize_args.check_idx = 1;
     Iolink.finalize(iolink_work);
     (void)IolinkV.value;
     IolinkV.verify_args.msg = good;
-    IolinkV.verify_args.len = sizeof(good);
+    IolinkV.verify_args.len = EMBED_SIZEOF(good);
     IolinkV.verify_args.check_idx = 1;
     Iolink.verify(iolink_work);
     TEST_ASSERT_TRUE(IolinkV.ok);
 
-    for (embed_word i = 0; i < sizeof(good); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(good); i++)
     {
         for (int bit = 0; bit < 8; bit++)
         {
             embed_u8 bad[5];
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (EMBED_SIZEOF(good)));
             bad[i] ^= (embed_u8)(1u << bit);
             IolinkV.verify_args.msg = bad;
-            IolinkV.verify_args.len = sizeof(bad);
+            IolinkV.verify_args.len = EMBED_SIZEOF(bad);
             IolinkV.verify_args.check_idx = 1;
             Iolink.verify(iolink_work);
             TEST_ASSERT_FALSE(IolinkV.ok);

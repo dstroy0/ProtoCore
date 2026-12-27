@@ -56,14 +56,14 @@ static int build_payload(const char *v1, const char *v2, const char *v3, char *o
 // as segments, in that order, under an https scheme (RFC 9110 sec 4.2.2).
 void test_target_uri_carries_event_then_key_as_segments(void)
 {
-    const int n = build_url("button_pressed", "abc123", g_out, sizeof(g_out));
+    const int n = build_url("button_pressed", "abc123", g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("https://maker.ifttt.com/trigger/button_pressed/with/key/abc123", g_out);
     TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_INT(0, (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (g_out), .other = ("https://"),
                                          .cap = (8), .ci = EMBED_FALSE) < (embed_word)(8)));
 
     // A swap of the two values swaps only the two segments: neither is baked in.
-    (void)build_url("abc123", "button_pressed", g_out, sizeof(g_out));
+    (void)build_url("abc123", "button_pressed", g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("https://maker.ifttt.com/trigger/abc123/with/key/button_pressed", g_out);
 }
 
@@ -71,7 +71,7 @@ void test_target_uri_carries_event_then_key_as_segments(void)
 // member is a string, a name-separator, then a value.
 void test_rfc8259_object_grammar(void)
 {
-    (void)build_payload("a", "b", "c", g_out, sizeof(g_out));
+    (void)build_payload("a", "b", "c", g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"a\",\"value2\":\"b\",\"value3\":\"c\"}", g_out);
 }
 
@@ -79,19 +79,19 @@ void test_rfc8259_object_grammar(void)
 // are present and an object with none is the empty object.
 void test_absent_values_omit_their_member(void)
 {
-    (void)build_payload("only1", EMBED_NULL, EMBED_NULL, g_out, sizeof(g_out));
+    (void)build_payload("only1", EMBED_NULL, EMBED_NULL, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"only1\"}", g_out);
 
-    (void)build_payload(EMBED_NULL, "mid", EMBED_NULL, g_out, sizeof(g_out));
+    (void)build_payload(EMBED_NULL, "mid", EMBED_NULL, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value2\":\"mid\"}", g_out);
 
-    (void)build_payload(EMBED_NULL, EMBED_NULL, "last", g_out, sizeof(g_out));
+    (void)build_payload(EMBED_NULL, EMBED_NULL, "last", g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value3\":\"last\"}", g_out);
 
-    (void)build_payload("a", EMBED_NULL, "c", g_out, sizeof(g_out));
+    (void)build_payload("a", EMBED_NULL, "c", g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"a\",\"value3\":\"c\"}", g_out);
 
-    (void)build_payload(EMBED_NULL, EMBED_NULL, EMBED_NULL, g_out, sizeof(g_out));
+    (void)build_payload(EMBED_NULL, EMBED_NULL, EMBED_NULL, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{}", g_out);
 }
 
@@ -99,15 +99,15 @@ void test_absent_values_omit_their_member(void)
 // characters that MUST be escaped: quotation mark, reverse solidus, and the control characters".
 void test_rfc8259_escapes_quote_and_reverse_solidus(void)
 {
-    (void)build_payload("he said \"hi\"", "a\\b", EMBED_NULL, g_out, sizeof(g_out));
+    (void)build_payload("he said \"hi\"", "a\\b", EMBED_NULL, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"he said \\\"hi\\\"\",\"value2\":\"a\\\\b\"}", g_out);
 
     // A lone reverse solidus at the end of a value still doubles: the escape is per octet.
-    (void)build_payload("trail\\", EMBED_NULL, EMBED_NULL, g_out, sizeof(g_out));
+    (void)build_payload("trail\\", EMBED_NULL, EMBED_NULL, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"trail\\\\\"}", g_out);
 
     // The reported count is the octets written, which the escapes make longer than the input.
-    const int n = build_payload("\"", EMBED_NULL, EMBED_NULL, g_out, sizeof(g_out));
+    const int n = build_payload("\"", EMBED_NULL, EMBED_NULL, g_out, EMBED_SIZEOF(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"value1\":\"\\\"\"}", g_out);
     TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 }
@@ -118,18 +118,18 @@ void test_overflow_writes_nothing(void)
 {
     char small[8];
     small[0] = 'x';
-    TEST_ASSERT_EQUAL_INT(0, build_url("event", "key", small, sizeof(small)));
+    TEST_ASSERT_EQUAL_INT(0, build_url("event", "key", small, EMBED_SIZEOF(small)));
     TEST_ASSERT_EQUAL_STRING("", small);
 
     small[0] = 'x';
-    TEST_ASSERT_EQUAL_INT(0, build_payload("aaaa", "bbbb", "cccc", small, sizeof(small)));
+    TEST_ASSERT_EQUAL_INT(0, build_payload("aaaa", "bbbb", "cccc", small, EMBED_SIZEOF(small)));
     TEST_ASSERT_EQUAL_STRING("", small);
 
     // An escape that would land one octet past the end fails the same way, mid-value.
     char sixteen[16];
-    TEST_ASSERT_EQUAL_INT(0, build_payload("aaaaaaaaaa", EMBED_NULL, EMBED_NULL, sixteen, sizeof(sixteen)));
+    TEST_ASSERT_EQUAL_INT(0, build_payload("aaaaaaaaaa", EMBED_NULL, EMBED_NULL, sixteen, EMBED_SIZEOF(sixteen)));
     TEST_ASSERT_EQUAL_STRING("", sixteen);
-    TEST_ASSERT_EQUAL_INT(0, build_payload("aaa\"", EMBED_NULL, EMBED_NULL, sixteen, sizeof(sixteen)));
+    TEST_ASSERT_EQUAL_INT(0, build_payload("aaa\"", EMBED_NULL, EMBED_NULL, sixteen, EMBED_SIZEOF(sixteen)));
     TEST_ASSERT_EQUAL_STRING("", sixteen);
 }
 
@@ -150,7 +150,7 @@ void test_every_field_fails_closed(void)
 {
     char buf[16];
     static const embed_word CAPS[] = {2, 11, 13, 14};
-    for (embed_word i = 0; i < sizeof(CAPS) / sizeof(CAPS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CAPS) / EMBED_SIZEOF(CAPS[0]); i++)
     {
         buf[0] = 'x';
         TEST_ASSERT_EQUAL_INT(0, build_payload("y", EMBED_NULL, EMBED_NULL, buf, CAPS[i]));
@@ -169,10 +169,10 @@ void test_builder_argument_guards(void)
 {
     char buf[64];
     buf[0] = 'x';
-    TEST_ASSERT_EQUAL_INT(0, build_url(EMBED_NULL, "k", buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(0, build_url(EMBED_NULL, "k", buf, EMBED_SIZEOF(buf)));
     TEST_ASSERT_EQUAL_STRING("", buf);
     buf[0] = 'x';
-    TEST_ASSERT_EQUAL_INT(0, build_url("e", EMBED_NULL, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(0, build_url("e", EMBED_NULL, buf, EMBED_SIZEOF(buf)));
     TEST_ASSERT_EQUAL_STRING("", buf);
     TEST_ASSERT_EQUAL_INT(0, build_url("e", "k", EMBED_NULL, 64));
     TEST_ASSERT_EQUAL_INT(0, build_url("e", "k", buf, 0));

@@ -175,11 +175,11 @@ static void replay_cb(embed_u64 seq, embed_u64 data_off, const embed_u8 *payload
 
 embed_bool protocore_dbm_open(struct protocore_dbm *db, WalStore *wal)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = db, .val = 0, .bytes = sizeof(*db));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = db, .val = 0, .bytes = EMBED_SIZEOF(*db));
     db->wal = wal;
     ReplayCtx rc = {db, EMBED_FALSE};
     embed_u8 scratch[WAL_RECORD_HEADER + DBM_HDR + PROTOCORE_DBM_KEY_MAX + PROTOCORE_DBM_VAL_MAX];
-    protocore_wal_store_scan(wal, replay_cb, &rc, scratch, sizeof(scratch));
+    protocore_wal_store_scan(wal, replay_cb, &rc, scratch, EMBED_SIZEOF(scratch));
     return !rc.overflow;
 }
 

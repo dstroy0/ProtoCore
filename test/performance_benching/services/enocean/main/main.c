@@ -34,8 +34,8 @@ void dbench_run(void)
     static embed_u8 build_out[64];
     static embed_u8 telegram[64];
 
-    embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, data, sizeof(data), opt, sizeof(opt),
-                                               telegram, sizeof(telegram));
+    embed_u16 enocean_u16 = Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, data, EMBED_SIZEOF(data), opt,
+                                               EMBED_SIZEOF(opt), telegram, EMBED_SIZEOF(telegram));
     embed_u16 tg_len = enocean_u16;
 
     for (;;)
@@ -45,8 +45,8 @@ void dbench_run(void)
         protocore_esp3_packet pkt = {};
 
         DBENCH_OP("protocore_esp3_build", 20000,
-                  sink += Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, data, sizeof(data), opt, sizeof(opt),
-                                             build_out, sizeof(build_out)));
+                  sink += Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, data, EMBED_SIZEOF(data), opt,
+                                             EMBED_SIZEOF(opt), build_out, EMBED_SIZEOF(build_out)));
         DBENCH_OP("protocore_esp3_parse", 20000,
                   sink += (embed_word)Enocean.esp3_parse(enocean_work, telegram, tg_len, &pkt));
         DBENCH_BULK("protocore_esp3_crc8", 20000, tg_len, sink += Enocean.esp3_crc8(enocean_work, telegram, tg_len));

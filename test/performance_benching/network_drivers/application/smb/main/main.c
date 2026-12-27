@@ -46,12 +46,12 @@ void dbench_run(void)
         embed_u8 skey[16];
         DBENCH_OP("protocore_ntlm_v2_response", 50000,
                   sink += Ntlm.v2_response(ntlm_work, owf, server_chal, client_chal, timestamp, target_info,
-                                           sizeof(target_info), resp, sizeof(resp), skey));
+                                           EMBED_SIZEOF(target_info), resp, EMBED_SIZEOF(resp), skey));
         static embed_u8 buf[256];
         DBENCH_OP("protocore_ntlmssp_build_negotiate", 200000,
-                  sink += Ntlmssp.build_negotiate(ntlmssp_work, buf, sizeof(buf), 0xE2088297u));
+                  sink += Ntlmssp.build_negotiate(ntlmssp_work, buf, EMBED_SIZEOF(buf), 0xE2088297u));
         DBENCH_OP("protocore_smb2_build_close", 200000,
-                  sink += Smb2.build_close(smb2_work, buf, sizeof(buf), 5, 0x1122334455667788ull, 0x99, file_id));
+                  sink += Smb2.build_close(smb2_work, buf, EMBED_SIZEOF(buf), 5, 0x1122334455667788ull, 0x99, file_id));
         (void)sink;
         DBENCH_DONE();
     }

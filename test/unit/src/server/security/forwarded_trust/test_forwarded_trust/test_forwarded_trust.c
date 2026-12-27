@@ -167,7 +167,7 @@ void test_malformed_cidr_text_is_refused(void)
         "0000:0000:0000:0000:0000:0000:255.255.255.2550/1",    // an address past PROTOCORE_IP_STR_MAX - 1
         "0000:0000:0000:0000:0000:0000:255.255.255.255/00001", // a whole text past its read bound
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         ForwardedTrustV.add_cidr_args.cidr = BAD[i];
         ForwardedTrust.add_cidr(protocore_forwarded_trust_span());
@@ -283,7 +283,7 @@ void test_an_untrusted_peer_can_never_forge_a_client_address(void)
         "::1",            //
         "2001:db8::dead", //
     };
-    for (embed_word i = 0; i < sizeof(CLAIMS) / sizeof(CLAIMS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CLAIMS) / EMBED_SIZEOF(CLAIMS[0]); i++)
     {
         protocore_ip out;
         ForwardedTrustV.effective_ip_args.peer = &attacker;
@@ -342,7 +342,7 @@ void test_a_trusted_upstream_with_no_usable_client_falls_back(void)
         "1.2.3",            // truncated dotted quad
         "203.0.113.9:8080", // an address with a port is not an address
     };
-    for (embed_word i = 0; i < sizeof(UNUSABLE) / sizeof(UNUSABLE[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(UNUSABLE) / EMBED_SIZEOF(UNUSABLE[0]); i++)
     {
         protocore_ip out;
         const char *what = UNUSABLE[i] ? UNUSABLE[i] : "(null)";

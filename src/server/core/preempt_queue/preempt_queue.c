@@ -55,7 +55,7 @@ struct PreemptQueueStorage
 // covers them before anything runs.
 #define PREEMPT_QUEUE_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    PREEMPT_QUEUE_OFF_CTX + sizeof(struct PreemptQueueStorage) <= PROTOCORE_PREEMPT_QUEUE_BORROW,
+    PREEMPT_QUEUE_OFF_CTX + EMBED_SIZEOF(struct PreemptQueueStorage) <= PROTOCORE_PREEMPT_QUEUE_BORROW,
     "PROTOCORE_PREEMPT_QUEUE_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 

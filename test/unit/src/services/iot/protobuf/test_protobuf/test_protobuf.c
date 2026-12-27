@@ -63,34 +63,34 @@ void test_encoding_document_worked_examples(void)
 {
     // "Message Structure": `message Test1 { optional int32 a = 1; }` with a = 150 is `08 96 01`.
     static const embed_u8 TEST1[3] = {0x08, 0x96, 0x01};
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.tag.field_number = 1;
     ProtobufV.value.u64 = 150;
     Protobuf.write_uint64(protocore_protobuf_span());
     TEST_ASSERT_TRUE(ProtobufV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(TEST1), writer_finish(0));
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(TEST1, g_buf, sizeof(TEST1));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(TEST1), writer_finish(0));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(TEST1, g_buf, EMBED_SIZEOF(TEST1));
 
-    reader_open(0, TEST1, sizeof(TEST1), 0);
+    reader_open(0, TEST1, EMBED_SIZEOF(TEST1), 0);
     TEST_ASSERT_TRUE(read_record(0));
     TEST_ASSERT_EQUAL_UINT32(1u, ProtobufV.record.field_number);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PROTOBUF_WT_VARINT, ProtobufV.record.wire_type);
     TEST_ASSERT_EQUAL_UINT64(150u, ProtobufV.record.value);
-    TEST_ASSERT_EQUAL_UINT(sizeof(TEST1), ProtobufV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(TEST1), ProtobufV.n);
     TEST_ASSERT_FALSE(read_record(0)); // the cursor is at the end
 
     // "Length-Delimited Records": `message Test2 { optional string b = 2; }` with b = "testing" is
     // `12 07 74 65 73 74 69 6e 67`.
     static const embed_u8 TEST2[9] = {0x12, 0x07, 0x74, 0x65, 0x73, 0x74, 0x69, 0x6e, 0x67};
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.tag.field_number = 2;
     ProtobufV.value.text = "testing";
     Protobuf.write_string(protocore_protobuf_span());
     TEST_ASSERT_TRUE(ProtobufV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(TEST2), writer_finish(0));
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(TEST2, g_buf, sizeof(TEST2));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(TEST2), writer_finish(0));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(TEST2, g_buf, EMBED_SIZEOF(TEST2));
 
-    reader_open(0, TEST2, sizeof(TEST2), 0);
+    reader_open(0, TEST2, EMBED_SIZEOF(TEST2), 0);
     TEST_ASSERT_TRUE(read_record(0));
     TEST_ASSERT_EQUAL_UINT32(2u, ProtobufV.record.field_number);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PROTOBUF_WT_LEN, ProtobufV.record.wire_type);
@@ -102,7 +102,7 @@ void test_encoding_document_worked_examples(void)
     // "Embedded Messages": `message Test3 { optional Test1 c = 3; }` with c.a = 150 is `1a 03 08 96 01`. The case
     // encodes the inner message into its own row, and adds it as a LEN payload.
     static const embed_u8 TEST3[5] = {0x1a, 0x03, 0x08, 0x96, 0x01};
-    writer_open(1, g_inner, sizeof(g_inner));
+    writer_open(1, g_inner, EMBED_SIZEOF(g_inner));
     ProtobufV.slot = 1;
     ProtobufV.tag.field_number = 1;
     ProtobufV.value.u64 = 150;
@@ -110,18 +110,18 @@ void test_encoding_document_worked_examples(void)
     const embed_word inner_len = writer_finish(1);
     TEST_ASSERT_EQUAL_UINT(3u, inner_len);
 
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.slot = 0;
     ProtobufV.tag.field_number = 3;
     ProtobufV.value.data = g_inner;
     ProtobufV.value.len = inner_len;
     Protobuf.write_bytes(protocore_protobuf_span());
     TEST_ASSERT_TRUE(ProtobufV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(TEST3), writer_finish(0));
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(TEST3, g_buf, sizeof(TEST3));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(TEST3), writer_finish(0));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(TEST3, g_buf, EMBED_SIZEOF(TEST3));
 
     // Reading it back nests two decoder rows: the outer LEN payload is the inner message.
-    reader_open(0, TEST3, sizeof(TEST3), 0);
+    reader_open(0, TEST3, EMBED_SIZEOF(TEST3), 0);
     TEST_ASSERT_TRUE(read_record(0));
     TEST_ASSERT_EQUAL_UINT32(3u, ProtobufV.record.field_number);
     TEST_ASSERT_EQUAL_UINT(3u, ProtobufV.record.len);
@@ -152,9 +152,9 @@ void test_base_128_varint(void)
         {16384u, 3, {0x80, 0x80, 0x01}}, // the first three-octet value
         {0xFFFFFFFFFFFFFFFFull, 10, {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01}}, // ten octets
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
-        writer_open(0, g_buf, sizeof(g_buf));
+        writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
         ProtobufV.value.u64 = CASES[i].v;
         Protobuf.write_varint(protocore_protobuf_span());
         TEST_ASSERT_TRUE(ProtobufV.ok);
@@ -197,9 +197,9 @@ void test_tag_formula_and_wire_type_ids(void)
         {15, PROTOCORE_PROTOBUF_WT_VARINT, 1, {0x78}},      // the widest one-octet tag
         {16, PROTOCORE_PROTOBUF_WT_VARINT, 2, {0x80, 0x01}} // (16 << 3) = 128. Thus two octets
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
-        writer_open(0, g_buf, sizeof(g_buf));
+        writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
         ProtobufV.tag.field_number = CASES[i].field;
         ProtobufV.tag.wire_type = CASES[i].wt;
         Protobuf.write_tag(protocore_protobuf_span());
@@ -227,15 +227,15 @@ void test_zigzag_table(void)
         {9223372036854775807ll, 0xFFFFFFFFFFFFFFFFull - 1u},
         {(-9223372036854775807ll - 1), 0xFFFFFFFFFFFFFFFFull},
     };
-    for (embed_word i = 0; i < sizeof(TABLE) / sizeof(TABLE[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(TABLE) / EMBED_SIZEOF(TABLE[0]); i++)
     {
         // The encoder writes the ZigZag varint behind a tag; the bare varint is what the table names.
-        writer_open(0, g_buf, sizeof(g_buf));
+        writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
         ProtobufV.value.u64 = TABLE[i].encoded;
         Protobuf.write_varint(protocore_protobuf_span());
         const embed_word bare = writer_finish(0);
 
-        writer_open(0, g_inner, sizeof(g_inner));
+        writer_open(0, g_inner, EMBED_SIZEOF(g_inner));
         ProtobufV.tag.field_number = 1;
         ProtobufV.value.i64 = TABLE[i].signed_value;
         Protobuf.write_sint64(protocore_protobuf_span());
@@ -259,7 +259,7 @@ void test_zigzag_table(void)
     } static const TABLE32[] = {
         {0, 0u}, {-1, 1u}, {1, 2u}, {-2, 3u}, {2147483647, 4294967294u}, {-2147483647 - 1, 4294967295u},
     };
-    for (embed_word i = 0; i < sizeof(TABLE32) / sizeof(TABLE32[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(TABLE32) / EMBED_SIZEOF(TABLE32[0]); i++)
     {
         ProtobufV.value.u32 = TABLE32[i].encoded;
         Protobuf.zigzag32(protocore_protobuf_span());
@@ -272,7 +272,7 @@ void test_zigzag_table(void)
 // always sets the top bit. So it takes the full ten octets. This is the difference from sint64.
 void test_int64_is_two_s_complement_and_sint64_is_zigzag(void)
 {
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.tag.field_number = 1;
     ProtobufV.value.i64 = -1;
     Protobuf.write_int64(protocore_protobuf_span());
@@ -283,7 +283,7 @@ void test_int64_is_two_s_complement_and_sint64_is_zigzag(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(MINUS_ONE, g_buf + 1, 10);
 
     // The same -1 as sint64 is the ZigZag 1. Thus two octets whole.
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.value.i64 = -1;
     Protobuf.write_sint64(protocore_protobuf_span());
     TEST_ASSERT_EQUAL_UINT(2u, writer_finish(0));
@@ -294,7 +294,7 @@ void test_int64_is_two_s_complement_and_sint64_is_zigzag(void)
 // "bool" is a VARINT of 0 or 1; I32 and I64 payloads are little-endian fixed-width.
 void test_fixed_width_and_bool_payloads(void)
 {
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.tag.field_number = 1;
     ProtobufV.value.flag = EMBED_TRUE;
     Protobuf.write_bool(protocore_protobuf_span());
@@ -305,7 +305,7 @@ void test_fixed_width_and_bool_payloads(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(BOOLS, g_buf, 4);
 
     // fixed32 of 0x01020304 is `0d 04 03 02 01`: tag (1<<3)|5, then four little-endian octets.
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.value.u32 = 0x01020304u;
     Protobuf.write_fixed32(protocore_protobuf_span());
     TEST_ASSERT_EQUAL_UINT(5u, writer_finish(0));
@@ -317,7 +317,7 @@ void test_fixed_width_and_bool_payloads(void)
     TEST_ASSERT_EQUAL_UINT64(0x01020304u, ProtobufV.record.value);
 
     // fixed64 of 0x0102030405060708 is `09` then eight little-endian octets.
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.value.u64 = 0x0102030405060708ull;
     Protobuf.write_fixed64(protocore_protobuf_span());
     TEST_ASSERT_EQUAL_UINT(9u, writer_finish(0));
@@ -333,7 +333,7 @@ void test_fixed_width_and_bool_payloads(void)
 // 1.0f is sign 0, exponent 127 = 0x7F, mantissa 0. Thus 0x3F800000; 1.0 is 0x3FF0000000000000.
 void test_float_and_double_bit_patterns(void)
 {
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.tag.field_number = 1;
     ProtobufV.value.f32 = 1.0f;
     Protobuf.write_float(protocore_protobuf_span());
@@ -341,7 +341,7 @@ void test_float_and_double_bit_patterns(void)
     static const embed_u8 ONE_F[5] = {0x0d, 0x00, 0x00, 0x80, 0x3F};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(ONE_F, g_buf, 5);
 
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.value.f64 = 1.0;
     Protobuf.write_double(protocore_protobuf_span());
     TEST_ASSERT_EQUAL_UINT(9u, writer_finish(0));
@@ -354,7 +354,7 @@ void test_float_and_double_bit_patterns(void)
     TEST_ASSERT_TRUE(ProtobufV.ok);
     embed_u32 f32_bits = 0;
     const float got_f = ProtobufV.f32;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&f32_bits), .src = (&got_f), .bytes = (sizeof(f32_bits)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&f32_bits), .src = (&got_f), .bytes = (EMBED_SIZEOF(f32_bits)));
     TEST_ASSERT_EQUAL_HEX32(0x3F800000u, f32_bits);
 
     ProtobufV.value.u64 = 0x3FF0000000000000ull;
@@ -362,7 +362,7 @@ void test_float_and_double_bit_patterns(void)
     TEST_ASSERT_TRUE(ProtobufV.ok);
     embed_u64 f64_bits = 0;
     const double got_d = ProtobufV.f64;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&f64_bits), .src = (&got_d), .bytes = (sizeof(f64_bits)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&f64_bits), .src = (&got_d), .bytes = (EMBED_SIZEOF(f64_bits)));
     TEST_ASSERT_EQUAL_HEX64(0x3FF0000000000000ull, f64_bits);
 }
 
@@ -378,7 +378,7 @@ void test_packed_repeated_field(void)
     //   270   = 14 + 2*128           -> 0x8E 0x02
     //   86942 = 30 + 39*128 + 5*16384 -> 0x9E 0xA7 0x05
     // ```
-    writer_open(1, g_inner, sizeof(g_inner));
+    writer_open(1, g_inner, EMBED_SIZEOF(g_inner));
     ProtobufV.slot = 1;
     ProtobufV.value.u64 = 3;
     Protobuf.write_varint(protocore_protobuf_span());
@@ -391,7 +391,7 @@ void test_packed_repeated_field(void)
     static const embed_u8 ELEMENTS[6] = {0x03, 0x8E, 0x02, 0x9E, 0xA7, 0x05};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(ELEMENTS, g_inner, 6);
 
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.slot = 0;
     ProtobufV.tag.field_number = 4;
     ProtobufV.value.data = g_inner;
@@ -402,7 +402,7 @@ void test_packed_repeated_field(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(PACKED, g_buf, 8);
 
     // The unpack walks the LEN payload as bare varints on a second decoder row.
-    reader_open(0, PACKED, sizeof(PACKED), 0);
+    reader_open(0, PACKED, EMBED_SIZEOF(PACKED), 0);
     TEST_ASSERT_TRUE(read_record(0));
     TEST_ASSERT_EQUAL_UINT32(4u, ProtobufV.record.field_number);
     TEST_ASSERT_EQUAL_UINT(6u, ProtobufV.record.len);
@@ -422,10 +422,10 @@ void test_packed_repeated_field(void)
 void test_group_and_unassigned_wire_types_are_refused(void)
 {
     static const embed_u8 WT[] = {PROTOCORE_PROTOBUF_WT_SGROUP, PROTOCORE_PROTOBUF_WT_EGROUP, 6, 7};
-    for (embed_word i = 0; i < sizeof(WT) / sizeof(WT[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(WT) / EMBED_SIZEOF(WT[0]); i++)
     {
         const embed_u8 rec[3] = {(embed_u8)((1u << 3) | WT[i]), 0x00, 0x00};
-        reader_open(0, rec, sizeof(rec), 0);
+        reader_open(0, rec, EMBED_SIZEOF(rec), 0);
         TEST_ASSERT_FALSE(read_record(0));
     }
 }
@@ -435,27 +435,27 @@ void test_truncated_records_are_refused(void)
 {
     // A LEN record that claims five octets, with three behind it.
     static const embed_u8 SHORT_LEN[5] = {0x12, 0x05, 'a', 'b', 'c'};
-    reader_open(0, SHORT_LEN, sizeof(SHORT_LEN), 0);
+    reader_open(0, SHORT_LEN, EMBED_SIZEOF(SHORT_LEN), 0);
     TEST_ASSERT_FALSE(read_record(0));
 
     // An I64 record with four octets behind it.
     static const embed_u8 SHORT_I64[5] = {0x09, 0x01, 0x02, 0x03, 0x04};
-    reader_open(0, SHORT_I64, sizeof(SHORT_I64), 0);
+    reader_open(0, SHORT_I64, EMBED_SIZEOF(SHORT_I64), 0);
     TEST_ASSERT_FALSE(read_record(0));
 
     // An I32 record with three.
     static const embed_u8 SHORT_I32[4] = {0x0d, 0x01, 0x02, 0x03};
-    reader_open(0, SHORT_I32, sizeof(SHORT_I32), 0);
+    reader_open(0, SHORT_I32, EMBED_SIZEOF(SHORT_I32), 0);
     TEST_ASSERT_FALSE(read_record(0));
 
     // A varint whose continuation bit is 1 on the last buffered octet.
     static const embed_u8 OPEN_VARINT[3] = {0x08, 0x96, 0x80};
-    reader_open(0, OPEN_VARINT, sizeof(OPEN_VARINT), 0);
+    reader_open(0, OPEN_VARINT, EMBED_SIZEOF(OPEN_VARINT), 0);
     TEST_ASSERT_FALSE(read_record(0));
 
     // A varint that runs past the ten-octet maximum.
     static const embed_u8 ELEVEN[11] = {0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01};
-    reader_open(0, ELEVEN, sizeof(ELEVEN), 0);
+    reader_open(0, ELEVEN, EMBED_SIZEOF(ELEVEN), 0);
     ProtobufV.slot = 0;
     Protobuf.read_varint(protocore_protobuf_span());
     TEST_ASSERT_FALSE(ProtobufV.ok);
@@ -471,7 +471,7 @@ void test_truncated_records_are_refused(void)
 void test_writer_fails_closed(void)
 {
     embed_u8 small[4];
-    writer_open(0, small, sizeof(small));
+    writer_open(0, small, EMBED_SIZEOF(small));
     TEST_ASSERT_TRUE(ProtobufV.ok);
     ProtobufV.tag.field_number = 1;
     ProtobufV.value.u64 = 150;
@@ -490,12 +490,12 @@ void test_writer_fails_closed(void)
     TEST_ASSERT_EQUAL_UINT(0u, writer_finish(0));
 
     // A LEN record with a length but no octets behind it, and a string with no text.
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.value.data = EMBED_NULL;
     ProtobufV.value.len = 4;
     Protobuf.write_bytes(protocore_protobuf_span());
     TEST_ASSERT_FALSE(ProtobufV.ok);
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.value.text = EMBED_NULL;
     Protobuf.write_string(protocore_protobuf_span());
     TEST_ASSERT_FALSE(ProtobufV.ok);
@@ -504,7 +504,7 @@ void test_writer_fails_closed(void)
     // An entry index past the pool touches nothing.
     ProtobufV.slot = PROTOCORE_PROTOBUF_SLOTS;
     ProtobufV.writer.buf = g_buf;
-    ProtobufV.writer.cap = sizeof(g_buf);
+    ProtobufV.writer.cap = EMBED_SIZEOF(g_buf);
     Protobuf.writer_open(protocore_protobuf_span());
     TEST_ASSERT_FALSE(ProtobufV.ok);
     Protobuf.reader_open(protocore_protobuf_span());
@@ -515,7 +515,7 @@ void test_writer_fails_closed(void)
 // A message of several records walks record by record. Each record leaves the cursor where the next begins.
 void test_a_message_walks_record_by_record(void)
 {
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.tag.field_number = 1;
     ProtobufV.value.u64 = 150;
     Protobuf.write_uint64(protocore_protobuf_span());
@@ -602,7 +602,7 @@ void test_each_record_needs_its_whole_length(void)
     Protobuf.write_bytes(protocore_protobuf_span());
     TEST_ASSERT_TRUE(ProtobufV.ok);
     TEST_ASSERT_EQUAL_UINT(2u, writer_finish(0));
-    writer_open(0, g_buf, sizeof(g_buf));
+    writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
     ProtobufV.value.len = PROTOCORE_WORD_MAX - 4u;
     Protobuf.write_bytes(protocore_protobuf_span());
     TEST_ASSERT_FALSE(ProtobufV.ok);
@@ -615,7 +615,7 @@ void test_a_field_number_out_of_its_range_is_refused(void)
     one_of_each_value();
     for (embed_word k = 0u; k < 4u; k++)
     {
-        writer_open(0, g_buf, sizeof(g_buf));
+        writer_open(0, g_buf, EMBED_SIZEOF(g_buf));
         ProtobufV.tag.field_number = NUMBER[k];
         Protobuf.write_uint64(protocore_protobuf_span());
         TEST_ASSERT_EQUAL(k < 2u, ProtobufV.ok);
@@ -628,9 +628,9 @@ void test_a_field_number_out_of_its_range_is_refused(void)
     }
     static const embed_u8 ZERO[2] = {0x00, 0x01};
     static const embed_u8 PAST[6] = {0x80, 0x80, 0x80, 0x80, 0x10, 0x01}; // the tag is 2 to the 32
-    reader_open(0, ZERO, sizeof(ZERO), 0u);
+    reader_open(0, ZERO, EMBED_SIZEOF(ZERO), 0u);
     TEST_ASSERT_FALSE(read_record(0));
-    reader_open(0, PAST, sizeof(PAST), 0u);
+    reader_open(0, PAST, EMBED_SIZEOF(PAST), 0u);
     TEST_ASSERT_FALSE(read_record(0));
 }
 
@@ -640,13 +640,13 @@ void test_a_record_that_ends_early_is_refused(void)
     static const embed_u8 TAG[1] = {0x88};
     static const embed_u8 VARINT[1] = {0x08};
     static const embed_u8 LENGTH[2] = {0x12, 0x80};
-    reader_open(0, TAG, sizeof(TAG), 0u);
+    reader_open(0, TAG, EMBED_SIZEOF(TAG), 0u);
     TEST_ASSERT_FALSE(read_record(0));
-    reader_open(0, VARINT, sizeof(VARINT), 0u);
+    reader_open(0, VARINT, EMBED_SIZEOF(VARINT), 0u);
     TEST_ASSERT_FALSE(read_record(0));
-    reader_open(0, LENGTH, sizeof(LENGTH), 0u);
+    reader_open(0, LENGTH, EMBED_SIZEOF(LENGTH), 0u);
     TEST_ASSERT_FALSE(read_record(0));
-    reader_open(0, VARINT, sizeof(VARINT), 5u); // the cursor stops at the end
+    reader_open(0, VARINT, EMBED_SIZEOF(VARINT), 5u); // the cursor stops at the end
     TEST_ASSERT_EQUAL_UINT(1u, ProtobufV.n);
     TEST_ASSERT_FALSE(read_record(0));
     reader_open(0, EMBED_NULL, 4u, 0u); // a source with no octets

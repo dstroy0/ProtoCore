@@ -54,9 +54,9 @@ struct TraceCaptureStorage
 #define TRACE_CAPTURE_OFF_CTX 0u
 // The two rings have the size of PROTOCORE_TC_MAX_WINDOW_SAMPLES. Thus the span takes the size of the context.
 #ifndef PROTOCORE_TRACE_CAPTURE_BORROW
-#define PROTOCORE_TRACE_CAPTURE_BORROW (TRACE_CAPTURE_OFF_CTX + sizeof(struct TraceCaptureStorage))
+#define PROTOCORE_TRACE_CAPTURE_BORROW (TRACE_CAPTURE_OFF_CTX + EMBED_SIZEOF(struct TraceCaptureStorage))
 #endif
-EMBED_STATIC_ASSERT(TRACE_CAPTURE_OFF_CTX + sizeof(struct TraceCaptureStorage) <= PROTOCORE_TRACE_CAPTURE_BORROW,
+EMBED_STATIC_ASSERT(TRACE_CAPTURE_OFF_CTX + EMBED_SIZEOF(struct TraceCaptureStorage) <= PROTOCORE_TRACE_CAPTURE_BORROW,
                     "PROTOCORE_TRACE_CAPTURE_BORROW of this build is short of the module context");
 
 // The region, at its offset in the caller's borrow.
@@ -124,7 +124,7 @@ void protocore_trace_capture_begin(embed_u8 *work)
     }
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TRACE_CAPTURE_CTX(work), .val = 0,
-               .bytes = sizeof(*TRACE_CAPTURE_CTX(work)));
+               .bytes = EMBED_SIZEOF(*TRACE_CAPTURE_CTX(work)));
     TRACE_CAPTURE_CTX(work)->sink = cfg->sink;
     TRACE_CAPTURE_CTX(work)->ctx = cfg->ctx;
     TRACE_CAPTURE_CTX(work)->pretrigger_samples = cfg->pretrigger_samples;

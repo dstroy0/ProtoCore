@@ -178,18 +178,18 @@ embed_bool protocore_nvs_put_str(const char *ns, const char *key, const char *va
 embed_u32 protocore_nvs_get_u32(const char *ns, const char *key, embed_u32 def)
 {
     const HostNvsEntry *e = lookup(ns, key);
-    if (!e || e->len != sizeof(embed_u32))
+    if (!e || e->len != EMBED_SIZEOF(embed_u32))
     {
         return def;
     }
     embed_u32 v = 0;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&v), .src = (e->val), .bytes = (sizeof(v)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&v), .src = (e->val), .bytes = (EMBED_SIZEOF(v)));
     return v;
 }
 
 embed_bool protocore_nvs_put_u32(const char *ns, const char *key, embed_u32 val)
 {
-    return store(ns, key, &val, sizeof(val));
+    return store(ns, key, &val, EMBED_SIZEOF(val));
 }
 
 embed_bool protocore_nvs_erase(const char *ns, const char *key)

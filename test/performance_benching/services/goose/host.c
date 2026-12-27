@@ -40,15 +40,15 @@ int main(void)
     g.nds_com = EMBED_FALSE;
     g.num_entries = 2;
     g.all_data = all_data;
-    g.all_data_len = sizeof(all_data);
+    g.all_data_len = EMBED_SIZEOF(all_data);
 
     embed_u8 pdu[256];
-    embed_word pdu_len = protocore_goose_pdu(&g, pdu, sizeof(pdu));
+    embed_word pdu_len = protocore_goose_pdu(&g, pdu, EMBED_SIZEOF(pdu));
 
     const embed_u8 dst[6] = {0x01, 0x0c, 0xcd, 0x01, 0x00, 0x01}; // IEC 61850 GOOSE multicast
     const embed_u8 src[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01};
     embed_u8 frame[300];
-    embed_word frame_len = protocore_goose_frame(dst, src, 0x0001, &g, frame, sizeof(frame));
+    embed_word frame_len = protocore_goose_frame(dst, src, 0x0001, &g, frame, EMBED_SIZEOF(frame));
 
     hbench_header();
 
@@ -57,7 +57,7 @@ int main(void)
         embed_u8 buf[256];
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(5000000, sink += protocore_goose_pdu(&g, buf, sizeof(buf)), ns);
+        HBENCH_NS(5000000, sink += protocore_goose_pdu(&g, buf, EMBED_SIZEOF(buf)), ns);
         hbench_row("goose", "goose_pdu (build)", ns, (double)pdu_len);
         (void)sink;
     }
@@ -67,7 +67,7 @@ int main(void)
         embed_u8 buf[300];
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(5000000, sink += protocore_goose_frame(dst, src, 0x0001, &g, buf, sizeof(buf)), ns);
+        HBENCH_NS(5000000, sink += protocore_goose_frame(dst, src, 0x0001, &g, buf, EMBED_SIZEOF(buf)), ns);
         hbench_row("goose", "goose_frame (build)", ns, (double)frame_len);
         (void)sink;
     }

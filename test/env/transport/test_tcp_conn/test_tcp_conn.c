@@ -61,7 +61,7 @@ static void test_stream_is_delivered_in_order(void)
     feed(0, (const embed_u8 *)"stream", 6);
 
     embed_u8 got[8] = {0};
-    embed_word n = protocore_conn_read(0, got, sizeof(got));
+    embed_word n = protocore_conn_read(0, got, EMBED_SIZEOF(got));
 
     TEST_ASSERT_EQUAL_UINT32(6u, (embed_u32)n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY("stream", got, 6);
@@ -74,13 +74,13 @@ static void test_short_read_leaves_the_remainder_queued(void)
     feed(0, (const embed_u8 *)"abcdefgh", 8);
 
     embed_u8 got[3] = {0};
-    embed_word n = protocore_conn_read(0, got, sizeof(got));
+    embed_word n = protocore_conn_read(0, got, EMBED_SIZEOF(got));
     TEST_ASSERT_EQUAL_UINT32(3u, (embed_u32)n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY("abc", got, 3);
     TEST_ASSERT_EQUAL_UINT32(5u, (embed_u32)protocore_conn_available(0));
 
     embed_u8 rest[8] = {0};
-    n = protocore_conn_read(0, rest, sizeof(rest));
+    n = protocore_conn_read(0, rest, EMBED_SIZEOF(rest));
     TEST_ASSERT_EQUAL_UINT32(5u, (embed_u32)n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY("defgh", rest, 5);
 }
@@ -90,7 +90,7 @@ static void test_read_of_an_empty_buffer_yields_nothing(void)
     reset_slot(0);
     embed_u8 got[4] = {0xEE, 0xEE, 0xEE, 0xEE};
 
-    TEST_ASSERT_EQUAL_UINT32(0u, (embed_u32)protocore_conn_read(0, got, sizeof(got)));
+    TEST_ASSERT_EQUAL_UINT32(0u, (embed_u32)protocore_conn_read(0, got, EMBED_SIZEOF(got)));
     TEST_ASSERT_EQUAL_UINT8(0xEEu, got[0]);
 }
 
@@ -118,7 +118,7 @@ static void test_peek_does_not_consume(void)
     TEST_ASSERT_EQUAL_UINT32(10u, (embed_u32)protocore_conn_available(0));
 
     embed_u8 all[16] = {0};
-    TEST_ASSERT_EQUAL_UINT32(10u, (embed_u32)protocore_conn_read(0, all, sizeof(all)));
+    TEST_ASSERT_EQUAL_UINT32(10u, (embed_u32)protocore_conn_read(0, all, EMBED_SIZEOF(all)));
     TEST_ASSERT_EQUAL_UINT8_ARRAY("HEADERBODY", all, 10);
 }
 
@@ -141,7 +141,7 @@ static void test_stream_wraps_around_the_ring(void)
 
     TEST_ASSERT_EQUAL_UINT32(8u, (embed_u32)protocore_conn_available(0));
     embed_u8 got[8] = {0};
-    TEST_ASSERT_EQUAL_UINT32(8u, (embed_u32)protocore_conn_read(0, got, sizeof(got)));
+    TEST_ASSERT_EQUAL_UINT32(8u, (embed_u32)protocore_conn_read(0, got, EMBED_SIZEOF(got)));
     TEST_ASSERT_EQUAL_UINT8_ARRAY("WRAPPED!", got, 8);
 }
 
@@ -169,7 +169,7 @@ static void test_receive_buffer_holds_its_capacity_less_one(void)
     TEST_ASSERT_EQUAL_UINT32((embed_u32)(RX_BUF_SIZE - 1u), (embed_u32)protocore_conn_available(0));
 
     embed_u8 out[RX_BUF_SIZE];
-    TEST_ASSERT_EQUAL_UINT32((embed_u32)(RX_BUF_SIZE - 1u), (embed_u32)protocore_conn_read(0, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT32((embed_u32)(RX_BUF_SIZE - 1u), (embed_u32)protocore_conn_read(0, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(big, out, RX_BUF_SIZE - 1u);
 }
 
@@ -196,13 +196,13 @@ static void test_peek_then_consume_drops_exactly_what_was_peeked(void)
 
     TEST_ASSERT_EQUAL_UINT32(4u, (embed_u32)protocore_conn_available(0));
     embed_u8 body[4] = {0};
-    TEST_ASSERT_EQUAL_UINT32(4u, (embed_u32)protocore_conn_read(0, body, sizeof(body)));
+    TEST_ASSERT_EQUAL_UINT32(4u, (embed_u32)protocore_conn_read(0, body, EMBED_SIZEOF(body)));
     TEST_ASSERT_EQUAL_UINT8_ARRAY("BODY", body, 4);
 }
 
 static void test_slot_states_are_distinct_and_one_byte(void)
 {
-    TEST_ASSERT_EQUAL_UINT32(1u, (embed_u32)sizeof(ConnState));
+    TEST_ASSERT_EQUAL_UINT32(1u, (embed_u32)EMBED_SIZEOF(ConnState));
     TEST_ASSERT_NOT_EQUAL(CONN_FREE, CONN_ACTIVE);
     TEST_ASSERT_NOT_EQUAL(CONN_ACTIVE, CONN_CLOSING);
     TEST_ASSERT_NOT_EQUAL(CONN_FREE, CONN_CLOSING);
@@ -244,7 +244,7 @@ static void test_a_detached_slot_is_never_sendable(void)
 
 static void test_transition_reasons_stay_one_byte(void)
 {
-    TEST_ASSERT_EQUAL_UINT32(1u, (embed_u32)sizeof(protocore_conn_reason));
+    TEST_ASSERT_EQUAL_UINT32(1u, (embed_u32)EMBED_SIZEOF(protocore_conn_reason));
 }
 
 static void test_graceful_close_and_error_are_distinct_reasons(void)

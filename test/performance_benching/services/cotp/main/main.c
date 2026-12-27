@@ -32,9 +32,9 @@ void dbench_run(void)
     static const embed_u8 dt_data[] = {0x41, 0x42, 0x43}; // "ABC"
     static embed_u8 dt_buf[16];
     CotpV.build_dt_args.buf = dt_buf;
-    CotpV.build_dt_args.cap = sizeof(dt_buf);
+    CotpV.build_dt_args.cap = EMBED_SIZEOF(dt_buf);
     CotpV.build_dt_args.data = dt_data;
-    CotpV.build_dt_args.data_len = sizeof(dt_data);
+    CotpV.build_dt_args.data_len = EMBED_SIZEOF(dt_data);
     CotpV.build_dt_args.eot = EMBED_TRUE;
     Cotp.build_dt(cotp_work);
     embed_word dt_len = CotpV.n;
@@ -53,15 +53,15 @@ void dbench_run(void)
         volatile embed_word sink = 0;
 
         CotpV.tpkt_build_args.buf = tpkt_buf;
-        CotpV.tpkt_build_args.cap = sizeof(tpkt_buf);
+        CotpV.tpkt_build_args.cap = EMBED_SIZEOF(tpkt_buf);
         CotpV.tpkt_build_args.payload = tpkt_payload;
-        CotpV.tpkt_build_args.payload_len = sizeof(tpkt_payload);
+        CotpV.tpkt_build_args.payload_len = EMBED_SIZEOF(tpkt_payload);
         DBENCH_OP("Cotp.tpkt_build", 100000, sink += (Cotp.tpkt_build(cotp_work), CotpV.n));
 
         {
             const embed_u8 *payload;
             embed_word payload_len, consumed;
-            const embed_word tpkt_len = TPKT_HEADER_SIZE + sizeof(tpkt_payload); // 4 + 3 = 7
+            const embed_word tpkt_len = TPKT_HEADER_SIZE + EMBED_SIZEOF(tpkt_payload); // 4 + 3 = 7
             CotpV.tpkt_parse_args.buf = tpkt_buf;
             CotpV.tpkt_parse_args.len = tpkt_len;
             CotpV.tpkt_parse_args.payload = &payload;
@@ -71,14 +71,14 @@ void dbench_run(void)
         }
 
         CotpV.build_dt_args.buf = dt_buf;
-        CotpV.build_dt_args.cap = sizeof(dt_buf);
+        CotpV.build_dt_args.cap = EMBED_SIZEOF(dt_buf);
         CotpV.build_dt_args.data = dt_data;
-        CotpV.build_dt_args.data_len = sizeof(dt_data);
+        CotpV.build_dt_args.data_len = EMBED_SIZEOF(dt_data);
         CotpV.build_dt_args.eot = EMBED_TRUE;
         DBENCH_OP("Cotp.build_dt", 100000, sink += (Cotp.build_dt(cotp_work), CotpV.n));
 
         CotpV.build_cr_args.buf = cr_buf;
-        CotpV.build_cr_args.cap = sizeof(cr_buf);
+        CotpV.build_cr_args.cap = EMBED_SIZEOF(cr_buf);
         CotpV.build_cr_args.src_ref = 0x0001;
         CotpV.build_cr_args.tpdu_size_code = 0x0A;
         CotpV.build_cr_args.extra_params = EMBED_NULL;
@@ -86,11 +86,11 @@ void dbench_run(void)
         DBENCH_OP("Cotp.build_cr", 100000, sink += (Cotp.build_cr(cotp_work), CotpV.n));
 
         CotpV.build_cr_args.buf = cr_tsap_buf;
-        CotpV.build_cr_args.cap = sizeof(cr_tsap_buf);
+        CotpV.build_cr_args.cap = EMBED_SIZEOF(cr_tsap_buf);
         CotpV.build_cr_args.src_ref = 0x0002;
         CotpV.build_cr_args.tpdu_size_code = 0x0A;
         CotpV.build_cr_args.extra_params = tsaps;
-        CotpV.build_cr_args.extra_len = sizeof(tsaps);
+        CotpV.build_cr_args.extra_len = EMBED_SIZEOF(tsaps);
         DBENCH_OP("Cotp.build_cr+tsaps", 100000, sink += (Cotp.build_cr(cotp_work), CotpV.n));
 
         {

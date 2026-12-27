@@ -30,7 +30,7 @@ static const protocore_widget WIDGETS[] = {
     {PROTOCORE_WIDGET_GAUGE, "Temperature", "temp", -40.0f, 125.0f, "C"},
     {PROTOCORE_WIDGET_VALUE, "Uptime", "up", 0.0f, 0.0f, ""},
 };
-static const embed_word NW = sizeof(WIDGETS) / sizeof(WIDGETS[0]);
+static const embed_word NW = EMBED_SIZEOF(WIDGETS) / EMBED_SIZEOF(WIDGETS[0]);
 
 static char g_key[32];
 static float g_value;
@@ -38,8 +38,8 @@ static int g_calls;
 
 static void on_control(const char *key, float value)
 {
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_key), .src = (key), .cap = (sizeof(g_key)));
-    g_key[sizeof(g_key) - 1] = '\0';
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_key), .src = (key), .cap = (EMBED_SIZEOF(g_key)));
+    g_key[EMBED_SIZEOF(g_key) - 1] = '\0';
     g_value = value;
     g_calls++;
 }
@@ -63,7 +63,7 @@ static const char *layout(void)
 {
     static char buf[2048];
     DashboardV.layout_json_args.out = buf;
-    DashboardV.layout_json_args.cap = (embed_u32)sizeof(buf);
+    DashboardV.layout_json_args.cap = (embed_u32)EMBED_SIZEOF(buf);
     Dashboard.layout_json(protocore_dashboard_span());
     return buf;
 }
@@ -72,7 +72,7 @@ static const char *values(void)
 {
     static char buf[2048];
     DashboardV.values_json_args.out = buf;
-    DashboardV.values_json_args.cap = (embed_u32)sizeof(buf);
+    DashboardV.values_json_args.cap = (embed_u32)EMBED_SIZEOF(buf);
     Dashboard.values_json(protocore_dashboard_span());
     return buf;
 }
@@ -91,7 +91,7 @@ void test_layout_is_an_rfc8259_array_of_objects(void)
 
     char buf[512];
     DashboardV.layout_json_args.out = buf;
-    DashboardV.layout_json_args.cap = (embed_u32)sizeof(buf);
+    DashboardV.layout_json_args.cap = (embed_u32)EMBED_SIZEOF(buf);
     Dashboard.layout_json(protocore_dashboard_span());
     embed_i32 n = DashboardV.value;
     TEST_ASSERT_EQUAL_INT32((embed_i32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX),
@@ -176,10 +176,10 @@ void test_every_widget_style_has_a_name(void)
                                         "\"type\":\"value\",\"label\":\"i\""};
 
     DashboardV.configure_args.widgets = ALL;
-    DashboardV.configure_args.count = (embed_u8)(sizeof(ALL) / sizeof(ALL[0]));
+    DashboardV.configure_args.count = (embed_u8)(EMBED_SIZEOF(ALL) / EMBED_SIZEOF(ALL[0]));
     Dashboard.configure(protocore_dashboard_span());
     const char *doc = layout();
-    for (embed_word i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(NAMES) / EMBED_SIZEOF(NAMES[0]); i++)
     {
         TEST_ASSERT_NOT_NULL_MESSAGE(
             ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
@@ -244,7 +244,7 @@ void test_a_control_message_yields_its_key_and_value(void)
 
     DashboardV.parse_control_args.msg = "{\"k\":\"temp\",\"v\":42.5}";
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
@@ -254,7 +254,7 @@ void test_a_control_message_yields_its_key_and_value(void)
     // A key that begins with the letters that the parser searches for does not match them.
     DashboardV.parse_control_args.msg = "{\"k\":\"volts\",\"v\":-3.25}";
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
@@ -264,7 +264,7 @@ void test_a_control_message_yields_its_key_and_value(void)
     // The parser skips whitespace around the separators.
     DashboardV.parse_control_args.msg = "{\"k\" : \"led\", \"v\" : 1}";
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
@@ -274,7 +274,7 @@ void test_a_control_message_yields_its_key_and_value(void)
     // The two members may arrive in either order.
     DashboardV.parse_control_args.msg = "{\"v\":7,\"k\":\"led\"}";
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_TRUE(DashboardV.ok);
@@ -291,37 +291,37 @@ void test_a_malformed_control_message_is_refused(void)
 
     DashboardV.parse_control_args.msg = "{\"k\":\"led\"}";
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
     DashboardV.parse_control_args.msg = "{\"v\":1}";
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
     DashboardV.parse_control_args.msg = "{\"k\":\"led\",\"v\":}";
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
     DashboardV.parse_control_args.msg = "{\"k\":\"led\",\"v\":abc}";
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
     DashboardV.parse_control_args.msg = "{\"k\":led,\"v\":1}";
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
     DashboardV.parse_control_args.msg = "";
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
@@ -330,7 +330,7 @@ void test_a_malformed_control_message_is_refused(void)
     char small[4];
     DashboardV.parse_control_args.msg = "{\"k\":\"toolong\",\"v\":1}";
     DashboardV.parse_control_args.key_out = small;
-    DashboardV.parse_control_args.key_cap = sizeof(small);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(small);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
@@ -338,13 +338,13 @@ void test_a_malformed_control_message_is_refused(void)
 
     DashboardV.parse_control_args.msg = EMBED_NULL;
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
     DashboardV.parse_control_args.msg = "{\"k\":\"led\",\"v\":1}";
     DashboardV.parse_control_args.key_out = EMBED_NULL;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
@@ -356,7 +356,7 @@ void test_a_malformed_control_message_is_refused(void)
     TEST_ASSERT_FALSE(DashboardV.ok);
     DashboardV.parse_control_args.msg = "{\"k\":\"led\",\"v\":1}";
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = EMBED_NULL;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
@@ -393,7 +393,7 @@ void test_a_table_past_the_widget_limit_is_clamped(void)
 {
     static protocore_widget many[PROTOCORE_DASHBOARD_MAX_WIDGETS + 4];
     static char keys[PROTOCORE_DASHBOARD_MAX_WIDGETS + 4][4];
-    for (embed_word i = 0; i < sizeof(many) / sizeof(many[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(many) / EMBED_SIZEOF(many[0]); i++)
     {
         keys[i][0] = 'k';
         keys[i][1] = (char)('a' + (i % 26));
@@ -406,7 +406,7 @@ void test_a_table_past_the_widget_limit_is_clamped(void)
         many[i].unit = "";
     }
     DashboardV.configure_args.widgets = many;
-    DashboardV.configure_args.count = (embed_u8)(sizeof(many) / sizeof(many[0]));
+    DashboardV.configure_args.count = (embed_u8)(EMBED_SIZEOF(many) / EMBED_SIZEOF(many[0]));
     Dashboard.configure(protocore_dashboard_span());
 
     // One member per widget means one colon per widget. Thus counting them counts the widgets.
@@ -425,11 +425,11 @@ void test_serializing_with_nothing_to_serialize_is_refused(void)
 {
     char out[128];
     DashboardV.layout_json_args.out = EMBED_NULL;
-    DashboardV.layout_json_args.cap = sizeof(out);
+    DashboardV.layout_json_args.cap = EMBED_SIZEOF(out);
     Dashboard.layout_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
     DashboardV.values_json_args.out = EMBED_NULL;
-    DashboardV.values_json_args.cap = sizeof(out);
+    DashboardV.values_json_args.cap = EMBED_SIZEOF(out);
     Dashboard.values_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
 
@@ -448,12 +448,12 @@ void test_serializing_with_nothing_to_serialize_is_refused(void)
     DashboardV.configure_args.count = 2;
     Dashboard.configure(protocore_dashboard_span());
     DashboardV.layout_json_args.out = out;
-    DashboardV.layout_json_args.cap = sizeof(out);
+    DashboardV.layout_json_args.cap = EMBED_SIZEOF(out);
     Dashboard.layout_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
     TEST_ASSERT_EQUAL_STRING("", out);
     DashboardV.values_json_args.out = out;
-    DashboardV.values_json_args.cap = sizeof(out);
+    DashboardV.values_json_args.cap = EMBED_SIZEOF(out);
     Dashboard.values_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
     TEST_ASSERT_EQUAL_STRING("", out);
@@ -470,7 +470,7 @@ void test_a_short_buffer_fails_closed(void)
 {
     char full[512];
     DashboardV.layout_json_args.out = full;
-    DashboardV.layout_json_args.cap = (embed_u32)sizeof(full);
+    DashboardV.layout_json_args.cap = (embed_u32)EMBED_SIZEOF(full);
     Dashboard.layout_json(protocore_dashboard_span());
     embed_i32 n = DashboardV.value;
     TEST_ASSERT_TRUE(n > 0);
@@ -490,12 +490,12 @@ void test_a_short_buffer_fails_closed(void)
     // Room for the opening bracket but not the first widget. Thus the failure lands mid-document.
     char tiny[4];
     DashboardV.layout_json_args.out = tiny;
-    DashboardV.layout_json_args.cap = sizeof(tiny);
+    DashboardV.layout_json_args.cap = EMBED_SIZEOF(tiny);
     Dashboard.layout_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
     TEST_ASSERT_EQUAL_STRING("", tiny);
     DashboardV.values_json_args.out = tiny;
-    DashboardV.values_json_args.cap = sizeof(tiny);
+    DashboardV.values_json_args.cap = EMBED_SIZEOF(tiny);
     Dashboard.values_json(protocore_dashboard_span());
     TEST_ASSERT_EQUAL_INT32(0, DashboardV.value);
     TEST_ASSERT_EQUAL_STRING("", tiny);
@@ -512,7 +512,7 @@ void test_a_short_buffer_fails_closed(void)
 
     // The values document one octet short: each pair fits, and the closing brace does not.
     DashboardV.values_json_args.out = full;
-    DashboardV.values_json_args.cap = (embed_u32)sizeof(full);
+    DashboardV.values_json_args.cap = (embed_u32)EMBED_SIZEOF(full);
     Dashboard.values_json(protocore_dashboard_span());
     n = DashboardV.value;
     TEST_ASSERT_TRUE(n > 0);
@@ -530,7 +530,7 @@ void test_a_member_name_with_no_separator_is_refused(void)
     float v = 0.0f;
     DashboardV.parse_control_args.msg = "{\"k\" \"fan\",\"v\":1}";
     DashboardV.parse_control_args.key_out = key;
-    DashboardV.parse_control_args.key_cap = sizeof(key);
+    DashboardV.parse_control_args.key_cap = EMBED_SIZEOF(key);
     DashboardV.parse_control_args.value_out = &v;
     Dashboard.parse_control(protocore_dashboard_span());
     TEST_ASSERT_FALSE(DashboardV.ok);
@@ -606,7 +606,7 @@ static embed_word masked_text_frame(const char *text, embed_u8 *frame)
     const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = 125u);
     frame[0] = 0x81u;
     frame[1] = (embed_u8)(0x80u | n);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame + 2), .src = (MASK), .bytes = (sizeof(MASK)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame + 2), .src = (MASK), .bytes = (EMBED_SIZEOF(MASK)));
     for (embed_word i = 0; i < n; i++)
     {
         frame[6 + i] = (embed_u8)((embed_u8)text[i] ^ MASK[i % 4u]);
@@ -619,8 +619,8 @@ void test_the_frame_helper_gives_the_rfc6455_example(void)
 {
     static const embed_u8 HELLO[] = {0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58};
     embed_u8 frame[16];
-    TEST_ASSERT_EQUAL_UINT(sizeof(HELLO), masked_text_frame("Hello", frame));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(HELLO, frame, sizeof(HELLO));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(HELLO), masked_text_frame("Hello", frame));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(HELLO, frame, EMBED_SIZEOF(HELLO));
 }
 
 // With no path, begin() serves the page at /dashboard and the layout at /dashboard/layout. The layout is the RFC 8259
@@ -685,7 +685,7 @@ void test_a_control_frame_reaches_the_callback(void)
 
     // RFC 6455 sec 5.5.1: a masked Close frame with no body ends the connection, and the close callback runs.
     static const embed_u8 CLOSE[] = {0x88, 0x80, 0x37, 0xfa, 0x21, 0x3d};
-    push_bytes(0, CLOSE, sizeof(CLOSE));
+    push_bytes(0, CLOSE, EMBED_SIZEOF(CLOSE));
     handle();
     WsV.slot = 0;
     Ws.find(protocore_ws_span());
@@ -727,9 +727,9 @@ void test_a_base_path_too_long_registers_nothing(void)
 {
     server_reset();
     char path[MAX_PATH_LEN];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (path), .val = (embed_u8)('p'), .bytes = (sizeof(path) - 1u));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (path), .val = (embed_u8)('p'), .bytes = (EMBED_SIZEOF(path) - 1u));
     path[0] = '/';
-    path[sizeof(path) - 1u] = '\0';
+    path[EMBED_SIZEOF(path) - 1u] = '\0';
     const embed_u8 before = HttpRoutes.count(protocore_http_route_span());
     begin_at(path);
     TEST_ASSERT_EQUAL_UINT8(before, HttpRoutes.count(protocore_http_route_span()));
@@ -868,9 +868,9 @@ void test_a_control_message_is_a_json_object(void)
     };
     char key[16];
     float value = 0.0f;
-    for (embed_word i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(GOOD) / EMBED_SIZEOF(GOOD[0]); i++)
     {
-        TEST_ASSERT_TRUE_MESSAGE(control(GOOD[i].msg, key, sizeof(key), &value), GOOD[i].msg);
+        TEST_ASSERT_TRUE_MESSAGE(control(GOOD[i].msg, key, EMBED_SIZEOF(key), &value), GOOD[i].msg);
         TEST_ASSERT_EQUAL_STRING(GOOD[i].key, key);
         TEST_ASSERT_EQUAL_FLOAT(GOOD[i].value, value);
     }
@@ -879,10 +879,10 @@ void test_a_control_message_is_a_json_object(void)
         "{\"k\":\"led\",\"v\":5abc}",  "{\"k\":\"led\",\"v\":1e39}", "{\"k\":\"led\",\"v\":-1e39}",
         "{\"k\":\"led\",\"v\":\"5\"}", "{\"k\":\"led\",\"v\":nan}",  "{\"x\":{\"k\":\"led\",\"v\":1}}",
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         value = 7.0f;
-        TEST_ASSERT_FALSE_MESSAGE(control(BAD[i], key, sizeof(key), &value), BAD[i]);
+        TEST_ASSERT_FALSE_MESSAGE(control(BAD[i], key, EMBED_SIZEOF(key), &value), BAD[i]);
         TEST_ASSERT_EQUAL_STRING("", key);
         TEST_ASSERT_EQUAL_FLOAT(7.0f, value);
     }

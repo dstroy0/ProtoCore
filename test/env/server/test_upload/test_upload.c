@@ -55,20 +55,20 @@ void test_upload_streams_body_to_file()
     UploadService.begin(protocore_upload_service_span(), "/upload", "/dest.bin");
 
     char body[200];
-    for (int i = 0; i < (int)sizeof(body); i++)
+    for (int i = 0; i < (int)EMBED_SIZEOF(body); i++)
     {
         body[i] = (char)('A' + (i % 26));
     }
-    embed_word blen = sizeof(body);
+    embed_word blen = EMBED_SIZEOF(body);
 
     char req[400];
     int hn = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                      (embed_u16)(sizeof("POST /upload HTTP/1.1\r\nContent-Length: ") - 1u),
+                                      (embed_u16)(EMBED_SIZEOF("POST /upload HTTP/1.1\r\nContent-Length: ") - 1u),
                                       "POST /upload HTTP/1.1\r\nContent-Length: "},
                                      MMGR_U64,
-                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
                                      MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VU64((embed_u64)((unsigned)blen))}, .nvals = 1u));
     push_bytes(0, req, (embed_word)hn);
@@ -87,11 +87,11 @@ void test_upload_streams_body_to_file()
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
                                            .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
     char expect[24];
-    ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(expect), .cap = (embed_word)(sizeof(expect)),
-        .spec =
-            (const mmgr_field[]){MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" bytes") - 1u), " bytes"}, MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VU64((embed_u64)((unsigned)blen))}, .nvals = 1u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(expect), .cap = (embed_word)(EMBED_SIZEOF(expect)),
+                     .spec = (const mmgr_field[]){MMGR_U64,
+                                                  {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" bytes") - 1u), " bytes"},
+                                                  MMGR_END},
+                     .vals = (const mmgr_fval[]){MMGR_VU64((embed_u64)((unsigned)blen))}, .nvals = 1u));
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
                                            .other = (expect), .other_cap = MMGR_CARCER_MAX)));
@@ -103,12 +103,13 @@ void test_small_body_single_chunk()
     const char *body = "tiny";
     char req[128];
     int hn = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                      (embed_u16)(sizeof("POST /upload HTTP/1.1\r\nContent-Length: 4\r\n\r\n") - 1u),
-                                      "POST /upload HTTP/1.1\r\nContent-Length: 4\r\n\r\n"},
-                                     MMGR_STR,
-                                     MMGR_END},
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
+        .spec =
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                  (embed_u16)(EMBED_SIZEOF("POST /upload HTTP/1.1\r\nContent-Length: 4\r\n\r\n") - 1u),
+                                  "POST /upload HTTP/1.1\r\nContent-Length: 4\r\n\r\n"},
+                                 MMGR_STR,
+                                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(body))}, .nvals = 1u));
     push_bytes(0, req, (embed_word)hn);
     HttpConnV.slot = 0;
@@ -126,11 +127,12 @@ void test_empty_body_not_streamed()
     UploadService.begin(protocore_upload_service_span(), "/upload", "/dest.bin");
     char req[128];
     int hn = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                      (embed_u16)(sizeof("POST /upload HTTP/1.1\r\nContent-Length: 0\r\n\r\n") - 1u),
-                                      "POST /upload HTTP/1.1\r\nContent-Length: 0\r\n\r\n"},
-                                     MMGR_END},
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
+        .spec =
+            (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                  (embed_u16)(EMBED_SIZEOF("POST /upload HTTP/1.1\r\nContent-Length: 0\r\n\r\n") - 1u),
+                                  "POST /upload HTTP/1.1\r\nContent-Length: 0\r\n\r\n"},
+                                 MMGR_END},
         .vals = EMBED_NULL, .nvals = 0u));
     push_bytes(0, req, (embed_word)hn);
     HttpConnV.slot = 0;
@@ -148,11 +150,13 @@ void test_non_post_body_rejected_by_begin()
     UploadService.begin(protocore_upload_service_span(), "/upload", "/dest.bin");
     char req[128];
     int hn = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                      (embed_u16)(sizeof("PUT /upload HTTP/1.1\r\nContent-Length: 4\r\n\r\ndata") - 1u),
-                                      "PUT /upload HTTP/1.1\r\nContent-Length: 4\r\n\r\ndata"},
-                                     MMGR_END},
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
+        .spec =
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u,
+                 (embed_u16)(EMBED_SIZEOF("PUT /upload HTTP/1.1\r\nContent-Length: 4\r\n\r\ndata") - 1u),
+                 "PUT /upload HTTP/1.1\r\nContent-Length: 4\r\n\r\ndata"},
+                MMGR_END},
         .vals = EMBED_NULL, .nvals = 0u));
     push_bytes(0, req, (embed_word)hn);
     HttpConnV.slot = 0;
@@ -166,9 +170,10 @@ void test_wrong_path_rejected_by_begin()
     UploadService.begin(protocore_upload_service_span(), "/upload", "/dest.bin");
     char req[128];
     int hn = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                      (embed_u16)(sizeof("POST /nope HTTP/1.1\r\nContent-Length: 4\r\n\r\ndata") - 1u),
+                                      (embed_u16)(EMBED_SIZEOF("POST /nope HTTP/1.1\r\nContent-Length: 4\r\n\r\ndata") -
+                                                  1u),
                                       "POST /nope HTTP/1.1\r\nContent-Length: 4\r\n\r\ndata"},
                                      MMGR_END},
         .vals = EMBED_NULL, .nvals = 0u));
@@ -185,12 +190,13 @@ void test_open_failure_replies_500()
     mock_mnt_fail_open("/dest.bin");
     char req[128];
     int hn = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
         .spec =
-            (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                  (embed_u16)(sizeof("POST /upload HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello") - 1u),
-                                  "POST /upload HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello"},
-                                 MMGR_END},
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u,
+                 (embed_u16)(EMBED_SIZEOF("POST /upload HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello") - 1u),
+                 "POST /upload HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello"},
+                MMGR_END},
         .vals = EMBED_NULL, .nvals = 0u));
     push_bytes(0, req, (embed_word)hn);
     HttpConnV.slot = 0;
@@ -211,12 +217,13 @@ void test_null_dest_replies_500()
     UploadService.begin(protocore_upload_service_span(), "/upload", EMBED_NULL);
     char req[128];
     int hn = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
         .spec =
-            (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                  (embed_u16)(sizeof("POST /upload HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello") - 1u),
-                                  "POST /upload HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello"},
-                                 MMGR_END},
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u,
+                 (embed_u16)(EMBED_SIZEOF("POST /upload HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello") - 1u),
+                 "POST /upload HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello"},
+                MMGR_END},
         .vals = EMBED_NULL, .nvals = 0u));
     push_bytes(0, req, (embed_word)hn);
     HttpConnV.slot = 0;
@@ -234,20 +241,21 @@ void test_write_failure_replies_500()
     mock_mnt_write_fill(8192 - 32);
 
     char body[128];
-    for (int i = 0; i < (int)sizeof(body); i++)
+    for (int i = 0; i < (int)EMBED_SIZEOF(body); i++)
     {
         body[i] = (char)('A' + (i % 26));
     }
     char req[128];
     int hn = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                      (embed_u16)(sizeof("POST /upload HTTP/1.1\r\nContent-Length: 128\r\n\r\n") - 1u),
+                                      (embed_u16)(EMBED_SIZEOF("POST /upload HTTP/1.1\r\nContent-Length: 128\r\n\r\n") -
+                                                  1u),
                                       "POST /upload HTTP/1.1\r\nContent-Length: 128\r\n\r\n"},
                                      MMGR_END},
         .vals = EMBED_NULL, .nvals = 0u));
     push_bytes(0, req, (embed_word)hn);
-    push_bytes(0, body, sizeof(body));
+    push_bytes(0, body, EMBED_SIZEOF(body));
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
     handle();

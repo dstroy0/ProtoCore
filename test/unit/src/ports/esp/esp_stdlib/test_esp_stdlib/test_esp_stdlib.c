@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 // The sort, the integer text and the floor of the ESP port, against the functions of the C library.
@@ -56,7 +56,7 @@ void test_the_sort_gives_the_result_of_qsort(void)
 void test_the_sort_writes_nothing_past_the_elements(void)
 {
     s_size = 3u;
-    memset(s_ours, 0xEE, sizeof s_ours);
+    memset(s_ours, 0xEE, EMBED_SIZEOF(s_ours));
     memcpy(s_ours, "cccbbbaaa", 9u);
     protocore_esp_sort(s_ours, 3u, s_size, order);
     TEST_ASSERT_EQUAL_INT(0, memcmp(s_ours, "aaabbbccc", 9u));
@@ -70,15 +70,15 @@ void test_the_digits_are_those_of_printf(void)
     char ours[34];
     char library[34];
 
-    for (size_t k = 0u; k < sizeof VALUES / sizeof VALUES[0]; k++)
+    for (size_t k = 0u; k < EMBED_SIZEOF(VALUES) / EMBED_SIZEOF(VALUES[0]); k++)
     {
-        snprintf(library, sizeof library, "%lu", (unsigned long)VALUES[k]);
+        snprintf(library, EMBED_SIZEOF(library), "%lu", (unsigned long)VALUES[k]);
         TEST_ASSERT_EQUAL_STRING(library, protocore_esp_digits(VALUES[k], EMBED_FALSE, ours, 10));
-        snprintf(library, sizeof library, "-%lu", (unsigned long)VALUES[k]);
+        snprintf(library, EMBED_SIZEOF(library), "-%lu", (unsigned long)VALUES[k]);
         TEST_ASSERT_EQUAL_STRING(library, protocore_esp_digits(VALUES[k], EMBED_TRUE, ours, 10));
-        snprintf(library, sizeof library, "%lx", (unsigned long)VALUES[k]);
+        snprintf(library, EMBED_SIZEOF(library), "%lx", (unsigned long)VALUES[k]);
         TEST_ASSERT_EQUAL_STRING(library, protocore_esp_digits(VALUES[k], EMBED_FALSE, ours, 16));
-        snprintf(library, sizeof library, "%lo", (unsigned long)VALUES[k]);
+        snprintf(library, EMBED_SIZEOF(library), "%lo", (unsigned long)VALUES[k]);
         TEST_ASSERT_EQUAL_STRING(library, protocore_esp_digits(VALUES[k], EMBED_FALSE, ours, 8));
     }
     TEST_ASSERT_EQUAL_STRING("11111111111111111111111111111111",
@@ -102,11 +102,11 @@ void test_the_floor_is_that_of_the_math_library(void)
         1e10,   -1e10,  0.1,   -0.1,     1e15,     -1e15, 4503599627370495.5, -4503599627370495.5,
         4.6e15, -1e300, 1e300, INFINITY, -INFINITY};
 
-    for (size_t k = 0u; k < sizeof VALUES / sizeof VALUES[0]; k++)
+    for (size_t k = 0u; k < EMBED_SIZEOF(VALUES) / EMBED_SIZEOF(VALUES[0]); k++)
     {
         const double ours = protocore_esp_floor(VALUES[k]);
         const double library = floor(VALUES[k]);
-        TEST_ASSERT_EQUAL_INT(0, memcmp(&ours, &library, sizeof ours)); // the sign of a zero counts too
+        TEST_ASSERT_EQUAL_INT(0, memcmp(&ours, &library, EMBED_SIZEOF(ours))); // the sign of a zero counts too
     }
     TEST_ASSERT_TRUE(isnan(protocore_esp_floor(NAN)));
 }

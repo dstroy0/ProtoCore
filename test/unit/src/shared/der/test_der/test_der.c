@@ -41,7 +41,7 @@ static embed_bool read_at(const embed_u8 *buf, embed_word len, embed_word pos)
 void test_a_short_form_value_reports_its_content_and_successor(void)
 {
     const embed_u8 v[] = {0x02, 0x01, 0x2A, 0xFF}; // INTEGER 42, then a byte that is not part of it
-    TEST_ASSERT_TRUE(read_at(v, sizeof(v), 0));
+    TEST_ASSERT_TRUE(read_at(v, EMBED_SIZEOF(v), 0));
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DER_INTEGER, DerV.tlv.tag);
     TEST_ASSERT_EQUAL_UINT(1, DerV.tlv.len);
     TEST_ASSERT_EQUAL_HEX8(0x2A, DerV.tlv.content[0]);
@@ -52,11 +52,11 @@ void test_a_short_form_value_reports_its_content_and_successor(void)
 void test_a_long_form_length_is_read(void)
 {
     embed_u8 v[4 + 200];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (v), .val = (embed_u8)(0), .bytes = (sizeof(v)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (v), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(v)));
     v[0] = PROTOCORE_DER_OCTET_STRING;
     v[1] = 0x81; // long form, one length octet
     v[2] = 200;
-    TEST_ASSERT_TRUE(read_at(v, sizeof(v), 0));
+    TEST_ASSERT_TRUE(read_at(v, EMBED_SIZEOF(v), 0));
     TEST_ASSERT_EQUAL_UINT(200, DerV.tlv.len);
     TEST_ASSERT_EQUAL_UINT(203, DerV.tlv.next);
 }
@@ -66,14 +66,14 @@ void test_a_long_form_length_is_read(void)
 void test_a_long_form_that_fits_the_short_one_is_refused(void)
 {
     const embed_u8 v[] = {0x02, 0x81, 0x01, 0x2A};
-    TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
+    TEST_ASSERT_FALSE(read_at(v, EMBED_SIZEOF(v), 0));
 }
 
 // The same clause: a long form padded with a leading zero octet.
 void test_a_long_form_with_a_leading_zero_is_refused(void)
 {
     const embed_u8 v[] = {0x04, 0x82, 0x00, 0x80};
-    TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
+    TEST_ASSERT_FALSE(read_at(v, EMBED_SIZEOF(v), 0));
 }
 
 // X.690 sec 8.1.3.6: the indefinite form is BER, and sec 10.1 forbids it in DER. To accept it, the reader would scan
@@ -81,7 +81,7 @@ void test_a_long_form_with_a_leading_zero_is_refused(void)
 void test_an_indefinite_length_is_refused(void)
 {
     const embed_u8 v[] = {0x30, 0x80, 0x02, 0x01, 0x2A, 0x00, 0x00};
-    TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
+    TEST_ASSERT_FALSE(read_at(v, EMBED_SIZEOF(v), 0));
 }
 
 // The reader refuses a length that runs past the buffer, and does not clamp it. If not, the content would be whatever
@@ -89,7 +89,7 @@ void test_an_indefinite_length_is_refused(void)
 void test_a_length_past_the_buffer_is_refused(void)
 {
     const embed_u8 v[] = {0x04, 0x10, 0x01, 0x02};
-    TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
+    TEST_ASSERT_FALSE(read_at(v, EMBED_SIZEOF(v), 0));
 }
 
 // The sum of position and length must not wrap. On a 64-bit host, a run of length octets can give a number that wraps
@@ -97,7 +97,7 @@ void test_a_length_past_the_buffer_is_refused(void)
 void test_a_length_that_would_wrap_is_refused(void)
 {
     const embed_u8 v[] = {0x04, 0x88, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-    TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
+    TEST_ASSERT_FALSE(read_at(v, EMBED_SIZEOF(v), 0));
 }
 
 // X.690 sec 8.1.2.4: tag number 31 introduces the multi-octet form. No X.509 field that this profile reads uses one.
@@ -105,14 +105,14 @@ void test_a_length_that_would_wrap_is_refused(void)
 void test_a_multi_octet_tag_is_refused(void)
 {
     const embed_u8 v[] = {0x1F, 0x81, 0x00, 0x01, 0x00};
-    TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0));
+    TEST_ASSERT_FALSE(read_at(v, EMBED_SIZEOF(v), 0));
 }
 
 void test_an_empty_or_truncated_buffer_is_refused(void)
 {
     const embed_u8 v[] = {0x02};
     TEST_ASSERT_FALSE(read_at(v, 0, 0));
-    TEST_ASSERT_FALSE(read_at(v, sizeof(v), 0)); // an identifier with no length octet
+    TEST_ASSERT_FALSE(read_at(v, EMBED_SIZEOF(v), 0)); // an identifier with no length octet
     TEST_ASSERT_FALSE(read_at(EMBED_NULL, 4, 0));
 }
 
@@ -131,7 +131,7 @@ void test_entering_a_sequence_lands_on_its_first_field(void)
         0x03, 0x01, 0x00,             // The signatureValue BIT STRING, empty.
     };
     DerV.read_args.buf = cert;
-    DerV.read_args.len = sizeof(cert);
+    DerV.read_args.len = EMBED_SIZEOF(cert);
     DerV.read_args.pos = 0;
     Der.enter(EMBED_NULL);
     TEST_ASSERT_TRUE(DerV.ok);
@@ -139,7 +139,7 @@ void test_entering_a_sequence_lands_on_its_first_field(void)
     TEST_ASSERT_EQUAL_UINT(3, DerV.tlv.len);
 
     // The field after it.
-    TEST_ASSERT_TRUE(read_at(cert, sizeof(cert), DerV.tlv.next));
+    TEST_ASSERT_TRUE(read_at(cert, EMBED_SIZEOF(cert), DerV.tlv.next));
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DER_INTEGER, DerV.tlv.tag);
     TEST_ASSERT_EQUAL_HEX8(0x07, DerV.tlv.content[0]);
 }
@@ -150,7 +150,7 @@ void test_entering_a_primitive_is_refused(void)
 {
     const embed_u8 v[] = {0x02, 0x03, 0x30, 0x01, 0x00};
     DerV.read_args.buf = v;
-    DerV.read_args.len = sizeof(v);
+    DerV.read_args.len = EMBED_SIZEOF(v);
     DerV.read_args.pos = 0;
     Der.enter(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
@@ -160,7 +160,7 @@ void test_entering_an_empty_sequence_is_refused(void)
 {
     const embed_u8 v[] = {0x30, 0x00};
     DerV.read_args.buf = v;
-    DerV.read_args.len = sizeof(v);
+    DerV.read_args.len = EMBED_SIZEOF(v);
     DerV.read_args.pos = 0;
     Der.enter(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
@@ -171,7 +171,7 @@ void test_entering_an_empty_sequence_is_refused(void)
 void test_a_context_tag_is_entered_like_any_constructed_value(void)
 {
     const embed_u8 v[] = {0xA0, 0x03, 0x02, 0x01, 0x02}; // [0] EXPLICIT { INTEGER 2 } - version v3
-    TEST_ASSERT_TRUE(read_at(v, sizeof(v), 0));
+    TEST_ASSERT_TRUE(read_at(v, EMBED_SIZEOF(v), 0));
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DER_CONTEXT_CONSTRUCTED(0), DerV.tlv.tag);
 
     DerV.read_args.pos = 0;
@@ -197,15 +197,15 @@ static embed_bool uint_at(const embed_u8 *buf, embed_word len)
 void test_an_integer_reports_its_value(void)
 {
     const embed_u8 zero[] = {0x02, 0x01, 0x00};
-    TEST_ASSERT_TRUE(uint_at(zero, sizeof(zero)));
+    TEST_ASSERT_TRUE(uint_at(zero, EMBED_SIZEOF(zero)));
     TEST_ASSERT_EQUAL_UINT64(0, DerV.u64);
 
     const embed_u8 v3[] = {0x02, 0x01, 0x02};
-    TEST_ASSERT_TRUE(uint_at(v3, sizeof(v3)));
+    TEST_ASSERT_TRUE(uint_at(v3, EMBED_SIZEOF(v3)));
     TEST_ASSERT_EQUAL_UINT64(2, DerV.u64);
 
     const embed_u8 big[] = {0x02, 0x03, 0x01, 0x00, 0x01}; // 65537, the usual RSA exponent
-    TEST_ASSERT_TRUE(uint_at(big, sizeof(big)));
+    TEST_ASSERT_TRUE(uint_at(big, EMBED_SIZEOF(big)));
     TEST_ASSERT_EQUAL_UINT64(65537, DerV.u64);
 }
 
@@ -213,7 +213,7 @@ void test_an_integer_reports_its_value(void)
 void test_a_leading_zero_is_read_when_the_value_needs_it(void)
 {
     const embed_u8 v[] = {0x02, 0x02, 0x00, 0x80};
-    TEST_ASSERT_TRUE(uint_at(v, sizeof(v)));
+    TEST_ASSERT_TRUE(uint_at(v, EMBED_SIZEOF(v)));
     TEST_ASSERT_EQUAL_UINT64(0x80, DerV.u64);
 }
 
@@ -221,7 +221,7 @@ void test_a_leading_zero_is_read_when_the_value_needs_it(void)
 void test_a_redundant_leading_zero_is_refused(void)
 {
     const embed_u8 v[] = {0x02, 0x02, 0x00, 0x7F};
-    TEST_ASSERT_FALSE(uint_at(v, sizeof(v)));
+    TEST_ASSERT_FALSE(uint_at(v, EMBED_SIZEOF(v)));
 }
 
 // sec 8.3.3: the encoding is two's complement. Thus a set high bit is a negative number. No X.509
@@ -229,7 +229,7 @@ void test_a_redundant_leading_zero_is_refused(void)
 void test_a_negative_integer_is_refused(void)
 {
     const embed_u8 v[] = {0x02, 0x01, 0xFF};
-    TEST_ASSERT_FALSE(uint_at(v, sizeof(v)));
+    TEST_ASSERT_FALSE(uint_at(v, EMBED_SIZEOF(v)));
 }
 
 // A serial number is up to 20 octets (RFC 5280 sec 4.1.2.2), which does not fit the value that this call reports. Thus
@@ -237,13 +237,13 @@ void test_a_negative_integer_is_refused(void)
 void test_an_integer_wider_than_the_value_is_refused(void)
 {
     const embed_u8 v[] = {0x02, 0x09, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
-    TEST_ASSERT_FALSE(uint_at(v, sizeof(v)));
+    TEST_ASSERT_FALSE(uint_at(v, EMBED_SIZEOF(v)));
 }
 
 void test_an_empty_integer_is_refused(void)
 {
     const embed_u8 v[] = {0x02, 0x00};
-    TEST_ASSERT_FALSE(uint_at(v, sizeof(v)));
+    TEST_ASSERT_FALSE(uint_at(v, EMBED_SIZEOF(v)));
 }
 
 // ---------------------------------------------------------------------------
@@ -256,7 +256,7 @@ void test_a_bit_string_yields_its_octets_past_the_unused_count(void)
 {
     const embed_u8 v[] = {0x03, 0x04, 0x00, 0xDE, 0xAD, 0xBE};
     DerV.read_args.buf = v;
-    DerV.read_args.len = sizeof(v);
+    DerV.read_args.len = EMBED_SIZEOF(v);
     DerV.read_args.pos = 0;
     Der.bitstring(EMBED_NULL);
     TEST_ASSERT_TRUE(DerV.ok);
@@ -271,7 +271,7 @@ void test_a_bit_string_with_unused_bits_is_refused(void)
 {
     const embed_u8 v[] = {0x03, 0x03, 0x04, 0xDE, 0xA0};
     DerV.read_args.buf = v;
-    DerV.read_args.len = sizeof(v);
+    DerV.read_args.len = EMBED_SIZEOF(v);
     DerV.read_args.pos = 0;
     Der.bitstring(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
@@ -281,7 +281,7 @@ void test_an_empty_bit_string_is_refused(void)
 {
     const embed_u8 v[] = {0x03, 0x00};
     DerV.read_args.buf = v;
-    DerV.read_args.len = sizeof(v);
+    DerV.read_args.len = EMBED_SIZEOF(v);
     DerV.read_args.pos = 0;
     Der.bitstring(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
@@ -300,16 +300,16 @@ void test_an_oid_matches_only_itself(void)
 {
     const embed_u8 v[] = {0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01};
     DerV.read_args.buf = v;
-    DerV.read_args.len = sizeof(v);
+    DerV.read_args.len = EMBED_SIZEOF(v);
     DerV.read_args.pos = 0;
     DerV.oid_args.oid = OID_EC_PUBKEY;
-    DerV.oid_args.oid_len = sizeof(OID_EC_PUBKEY);
+    DerV.oid_args.oid_len = EMBED_SIZEOF(OID_EC_PUBKEY);
     Der.oid_eq(EMBED_NULL);
     TEST_ASSERT_TRUE(DerV.ok);
 
     DerV.read_args.pos = 0;
     DerV.oid_args.oid = OID_ED25519;
-    DerV.oid_args.oid_len = sizeof(OID_ED25519);
+    DerV.oid_args.oid_len = EMBED_SIZEOF(OID_ED25519);
     Der.oid_eq(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
 }
@@ -319,10 +319,10 @@ void test_an_oid_prefix_is_not_a_match(void)
 {
     const embed_u8 v[] = {0x06, 0x03, 0x2A, 0x86, 0x48}; // the first three octets of id-ecPublicKey
     DerV.read_args.buf = v;
-    DerV.read_args.len = sizeof(v);
+    DerV.read_args.len = EMBED_SIZEOF(v);
     DerV.read_args.pos = 0;
     DerV.oid_args.oid = OID_EC_PUBKEY;
-    DerV.oid_args.oid_len = sizeof(OID_EC_PUBKEY);
+    DerV.oid_args.oid_len = EMBED_SIZEOF(OID_EC_PUBKEY);
     Der.oid_eq(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
 }
@@ -331,10 +331,10 @@ void test_a_value_that_is_not_an_oid_does_not_match_one(void)
 {
     const embed_u8 v[] = {0x04, 0x03, 0x2B, 0x65, 0x70}; // the Ed25519 octets, tagged OCTET STRING
     DerV.read_args.buf = v;
-    DerV.read_args.len = sizeof(v);
+    DerV.read_args.len = EMBED_SIZEOF(v);
     DerV.read_args.pos = 0;
     DerV.oid_args.oid = OID_ED25519;
-    DerV.oid_args.oid_len = sizeof(OID_ED25519);
+    DerV.oid_args.oid_len = EMBED_SIZEOF(OID_ED25519);
     Der.oid_eq(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);
 }
@@ -356,7 +356,7 @@ static embed_bool time_at(const embed_u8 *buf, embed_word len)
 void test_a_utc_time_below_the_pivot_is_this_century(void)
 {
     const embed_u8 v[] = {0x17, 0x0D, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', 'Z'};
-    TEST_ASSERT_TRUE(time_at(v, sizeof(v)));
+    TEST_ASSERT_TRUE(time_at(v, EMBED_SIZEOF(v)));
     TEST_ASSERT_EQUAL_UINT64(1787011200ULL, DerV.u64); // 2026-08-18T00:00:00Z
 }
 
@@ -365,7 +365,7 @@ void test_a_utc_time_below_the_pivot_is_this_century(void)
 void test_a_utc_time_at_or_above_the_pivot_is_last_century(void)
 {
     const embed_u8 v[] = {0x17, 0x0D, '9', '8', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
-    TEST_ASSERT_TRUE(time_at(v, sizeof(v)));
+    TEST_ASSERT_TRUE(time_at(v, EMBED_SIZEOF(v)));
     TEST_ASSERT_EQUAL_UINT64(883612800ULL, DerV.u64); // 1998-01-01T00:00:00Z
 
     // At the pivot itself: 50 is 1950, which is before the epoch of the seconds that this call reports. Thus the call
@@ -373,14 +373,14 @@ void test_a_utc_time_at_or_above_the_pivot_is_last_century(void)
     // requires GeneralizedTime for 2050 and later, and the next case tests that path. A real certificate's dates are
     // well inside the representable range: 1998 above is one.
     const embed_u8 pivot[] = {0x17, 0x0D, '5', '0', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
-    TEST_ASSERT_FALSE(time_at(pivot, sizeof(pivot)));
+    TEST_ASSERT_FALSE(time_at(pivot, EMBED_SIZEOF(pivot)));
 }
 
 // sec 4.1.2.5.2: YYYYMMDDHHMMSSZ. RFC 5280 requires GeneralizedTime for 2050 and later.
 void test_a_generalized_time_carries_its_whole_year(void)
 {
     const embed_u8 v[] = {0x18, 0x0F, '2', '0', '5', '0', '0', '1', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
-    TEST_ASSERT_TRUE(time_at(v, sizeof(v)));
+    TEST_ASSERT_TRUE(time_at(v, EMBED_SIZEOF(v)));
     TEST_ASSERT_EQUAL_UINT64(2524608000ULL, DerV.u64); // 2050-01-01T00:00:00Z
 }
 
@@ -388,7 +388,7 @@ void test_a_generalized_time_carries_its_whole_year(void)
 void test_a_leap_day_is_counted(void)
 {
     const embed_u8 v[] = {0x17, 0x0D, '0', '0', '0', '2', '2', '9', '0', '0', '0', '0', '0', '0', 'Z'};
-    TEST_ASSERT_TRUE(time_at(v, sizeof(v)));
+    TEST_ASSERT_TRUE(time_at(v, EMBED_SIZEOF(v)));
     TEST_ASSERT_EQUAL_UINT64(951782400ULL, DerV.u64); // 2000-02-29T00:00:00Z
 }
 
@@ -397,31 +397,31 @@ void test_a_leap_day_is_counted(void)
 void test_a_time_missing_its_seconds_or_zone_is_refused(void)
 {
     const embed_u8 no_z[] = {0x17, 0x0D, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', '+'};
-    TEST_ASSERT_FALSE(time_at(no_z, sizeof(no_z)));
+    TEST_ASSERT_FALSE(time_at(no_z, EMBED_SIZEOF(no_z)));
 
     const embed_u8 no_secs[] = {0x17, 0x0B, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', 'Z'};
-    TEST_ASSERT_FALSE(time_at(no_secs, sizeof(no_secs)));
+    TEST_ASSERT_FALSE(time_at(no_secs, EMBED_SIZEOF(no_secs)));
 }
 
 void test_a_time_with_a_non_digit_or_an_impossible_field_is_refused(void)
 {
     const embed_u8 letter[] = {0x17, 0x0D, '2', 'X', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', 'Z'};
-    TEST_ASSERT_FALSE(time_at(letter, sizeof(letter)));
+    TEST_ASSERT_FALSE(time_at(letter, EMBED_SIZEOF(letter)));
 
     const embed_u8 month13[] = {0x17, 0x0D, '2', '6', '1', '3', '0', '1', '0', '0', '0', '0', '0', '0', 'Z'};
-    TEST_ASSERT_FALSE(time_at(month13, sizeof(month13)));
+    TEST_ASSERT_FALSE(time_at(month13, EMBED_SIZEOF(month13)));
 
     const embed_u8 hour24[] = {0x17, 0x0D, '2', '6', '0', '8', '1', '8', '2', '4', '0', '0', '0', '0', 'Z'};
-    TEST_ASSERT_FALSE(time_at(hour24, sizeof(hour24)));
+    TEST_ASSERT_FALSE(time_at(hour24, EMBED_SIZEOF(hour24)));
 
     const embed_u8 day0[] = {0x17, 0x0D, '2', '6', '0', '8', '0', '0', '0', '0', '0', '0', '0', '0', 'Z'};
-    TEST_ASSERT_FALSE(time_at(day0, sizeof(day0)));
+    TEST_ASSERT_FALSE(time_at(day0, EMBED_SIZEOF(day0)));
 }
 
 void test_a_value_that_is_not_a_time_is_refused(void)
 {
     const embed_u8 v[] = {0x04, 0x0D, '2', '6', '0', '8', '1', '8', '0', '0', '0', '0', '0', '0', 'Z'};
-    TEST_ASSERT_FALSE(time_at(v, sizeof(v)));
+    TEST_ASSERT_FALSE(time_at(v, EMBED_SIZEOF(v)));
 }
 
 // RFC 5280 sec 4.1.2.5: a time is a date of the calendar. A day past the end of its month names no instant.
@@ -439,7 +439,7 @@ void test_a_time_with_one_field_out_of_range_is_refused(void)
         "19691231235959Z",
     };
     embed_u8 value[17] = {0x17u, 0x0Du};
-    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value + 2u, .src = BAD[k], .bytes = 13u);
         TEST_ASSERT_FALSE_MESSAGE(time_at(value, 15u), BAD[k]);
@@ -447,7 +447,7 @@ void test_a_time_with_one_field_out_of_range_is_refused(void)
     value[0] = 0x18u;
     TEST_ASSERT_FALSE(time_at(value, 15u)); // a GeneralizedTime with the length of a UTCTime
     value[1] = 0x0Fu;
-    for (embed_word k = 0u; k < sizeof(LONG_FORM) / sizeof(LONG_FORM[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(LONG_FORM) / EMBED_SIZEOF(LONG_FORM[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value + 2u, .src = LONG_FORM[k], .bytes = 15u);
         TEST_ASSERT_FALSE_MESSAGE(time_at(value, 17u), LONG_FORM[k]);
@@ -470,10 +470,10 @@ void test_a_time_at_each_edge_of_the_calendar_is_read(void)
         {"20161231235960Z", 1483228799ULL}, {"20000301000000Z", 951868800ULL},
     };
     embed_u8 value[17] = {0x18u, 0x0Fu};
-    for (embed_word k = 0u; k < sizeof(GOOD) / sizeof(GOOD[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(GOOD) / EMBED_SIZEOF(GOOD[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value + 2u, .src = GOOD[k].text, .bytes = 15u);
-        TEST_ASSERT_TRUE_MESSAGE(time_at(value, sizeof(value)), GOOD[k].text);
+        TEST_ASSERT_TRUE_MESSAGE(time_at(value, EMBED_SIZEOF(value)), GOOD[k].text);
         TEST_ASSERT_EQUAL_UINT64_MESSAGE(GOOD[k].want, DerV.u64, GOOD[k].text);
     }
 }
@@ -487,24 +487,24 @@ void test_each_entry_refuses_a_value_that_is_cut(void)
     // An INTEGER of nine octets, with no zero ahead of them
     static const embed_u8 WIDE[] = {0x02, 0x09, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09};
     void (*const entry[])(const embed_u8 *work) = {Der.read, Der.enter, Der.uint, Der.bitstring, Der.oid_eq, Der.time};
-    for (embed_word k = 0u; k < sizeof(entry) / sizeof(entry[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(entry) / EMBED_SIZEOF(entry[0]); k++)
     {
         DerV.read_args.buf = CUT;
-        DerV.read_args.len = sizeof(CUT);
+        DerV.read_args.len = EMBED_SIZEOF(CUT);
         DerV.read_args.pos = 0u;
         entry[k](EMBED_NULL);
         TEST_ASSERT_FALSE(DerV.ok);
         if (k > 0u)
         {
             DerV.read_args.buf = OTHER;
-            DerV.read_args.len = sizeof(OTHER);
+            DerV.read_args.len = EMBED_SIZEOF(OTHER);
             entry[k](EMBED_NULL);
             TEST_ASSERT_FALSE(DerV.ok);
         }
     }
-    TEST_ASSERT_FALSE(uint_at(WIDE, sizeof(WIDE)));
+    TEST_ASSERT_FALSE(uint_at(WIDE, EMBED_SIZEOF(WIDE)));
     DerV.read_args.buf = OID;
-    DerV.read_args.len = sizeof(OID);
+    DerV.read_args.len = EMBED_SIZEOF(OID);
     DerV.oid_args.oid = EMBED_NULL;
     Der.oid_eq(EMBED_NULL);
     TEST_ASSERT_FALSE(DerV.ok);

@@ -27,11 +27,11 @@ void test_sunspec_identifier_is_the_ascii_marker(void)
 {
     static const embed_u8 MARKER[4] = {(embed_u8)'S', (embed_u8)'u', (embed_u8)'n', (embed_u8)'S'};
     TEST_ASSERT_EQUAL_HEX32(0x53756E53u, SUNSPEC_MARKER);
-    TEST_ASSERT_TRUE(protocore_sunspec_check_marker(MARKER, sizeof(MARKER)));
+    TEST_ASSERT_TRUE(protocore_sunspec_check_marker(MARKER, EMBED_SIZEOF(MARKER)));
 
     // "Suns" differs from "SunS" in one bit of one octet and is not the identifier.
     static const embed_u8 NEAR[4] = {(embed_u8)'S', (embed_u8)'u', (embed_u8)'n', (embed_u8)'s'};
-    TEST_ASSERT_FALSE(protocore_sunspec_check_marker(NEAR, sizeof(NEAR)));
+    TEST_ASSERT_FALSE(protocore_sunspec_check_marker(NEAR, EMBED_SIZEOF(NEAR)));
 
     // The marker is two registers. Thus three octets cannot carry it.
     TEST_ASSERT_FALSE(protocore_sunspec_check_marker(MARKER, 3));
@@ -43,12 +43,12 @@ void test_begin_positions_past_the_two_marker_registers(void)
 {
     static const embed_u8 MAP[6] = {'S', 'u', 'n', 'S', 0x00, 0x01};
     embed_word off = 0xDEAD;
-    TEST_ASSERT_TRUE(protocore_sunspec_begin(MAP, sizeof(MAP), &off));
+    TEST_ASSERT_TRUE(protocore_sunspec_begin(MAP, EMBED_SIZEOF(MAP), &off));
     TEST_ASSERT_EQUAL_size_t(4u, off);
 
     static const embed_u8 NOT_A_MAP[6] = {'X', 'X', 'X', 'X', 0x00, 0x01};
-    TEST_ASSERT_FALSE(protocore_sunspec_begin(NOT_A_MAP, sizeof(NOT_A_MAP), &off));
-    TEST_ASSERT_FALSE(protocore_sunspec_begin(MAP, sizeof(MAP), EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_sunspec_begin(NOT_A_MAP, EMBED_SIZEOF(NOT_A_MAP), &off));
+    TEST_ASSERT_FALSE(protocore_sunspec_begin(MAP, EMBED_SIZEOF(MAP), EMBED_NULL));
 }
 
 // A hand-laid map with the published layout: marker, common model (ID 1) with a two-register body,
@@ -71,23 +71,23 @@ void test_walks_the_model_chain_to_the_end_model(void)
 {
     embed_word off = 0;
     SunSpecModel m;
-    TEST_ASSERT_TRUE(protocore_sunspec_begin(MAP, sizeof(MAP), &off));
+    TEST_ASSERT_TRUE(protocore_sunspec_begin(MAP, EMBED_SIZEOF(MAP), &off));
 
-    TEST_ASSERT_TRUE(protocore_sunspec_next_model(MAP, sizeof(MAP), &off, &m));
+    TEST_ASSERT_TRUE(protocore_sunspec_next_model(MAP, EMBED_SIZEOF(MAP), &off, &m));
     TEST_ASSERT_EQUAL_UINT16(SUNSPEC_COMMON_MODEL, m.id);
     TEST_ASSERT_EQUAL_UINT16(2u, m.length);
     TEST_ASSERT_EQUAL_size_t(4u, m.body_len); // length * 2 octets
     TEST_ASSERT_EQUAL_PTR(MAP + 8, m.body);   // 4 marker + 4 header
     TEST_ASSERT_EQUAL_size_t(12u, off);       // models are contiguous: next header follows the body
 
-    TEST_ASSERT_TRUE(protocore_sunspec_next_model(MAP, sizeof(MAP), &off, &m));
+    TEST_ASSERT_TRUE(protocore_sunspec_next_model(MAP, EMBED_SIZEOF(MAP), &off, &m));
     TEST_ASSERT_EQUAL_UINT16(103u, m.id);
     TEST_ASSERT_EQUAL_UINT16(1u, m.length);
     TEST_ASSERT_EQUAL_size_t(2u, m.body_len);
     TEST_ASSERT_EQUAL_size_t(18u, off);
 
     // 0xFFFF terminates the chain; the cursor is left on the end model and not advanced past it.
-    TEST_ASSERT_FALSE(protocore_sunspec_next_model(MAP, sizeof(MAP), &off, &m));
+    TEST_ASSERT_FALSE(protocore_sunspec_next_model(MAP, EMBED_SIZEOF(MAP), &off, &m));
     TEST_ASSERT_EQUAL_size_t(18u, off);
     TEST_ASSERT_EQUAL_HEX16(SUNSPEC_END_MODEL, 0xFFFFu);
 }
@@ -101,14 +101,14 @@ void test_truncated_body_is_refused(void)
     };
     embed_word off = 0;
     SunSpecModel m;
-    TEST_ASSERT_TRUE(protocore_sunspec_begin(SHORT, sizeof(SHORT), &off));
-    TEST_ASSERT_FALSE(protocore_sunspec_next_model(SHORT, sizeof(SHORT), &off, &m));
+    TEST_ASSERT_TRUE(protocore_sunspec_begin(SHORT, EMBED_SIZEOF(SHORT), &off));
+    TEST_ASSERT_FALSE(protocore_sunspec_next_model(SHORT, EMBED_SIZEOF(SHORT), &off, &m));
 
     // A header cut in half is refused too.
     static const embed_u8 STUB[] = {'S', 'u', 'n', 'S', 0x00, 0x01, 0x00};
     off = 0;
-    TEST_ASSERT_TRUE(protocore_sunspec_begin(STUB, sizeof(STUB), &off));
-    TEST_ASSERT_FALSE(protocore_sunspec_next_model(STUB, sizeof(STUB), &off, &m));
+    TEST_ASSERT_TRUE(protocore_sunspec_begin(STUB, EMBED_SIZEOF(STUB), &off));
+    TEST_ASSERT_FALSE(protocore_sunspec_next_model(STUB, EMBED_SIZEOF(STUB), &off, &m));
 }
 
 // Points are big-endian registers addressed by register index. Thus point n starts at octet 2n.
@@ -138,22 +138,22 @@ void test_string_point_stops_at_the_nul_padding(void)
 {
     static const embed_u8 BODY[8] = {'A', 'C', 'M', 'E', 0x00, 0x00, 0x00, 0x00};
     char out[16];
-    TEST_ASSERT_TRUE(protocore_sunspec_string(BODY, 0, 4, out, sizeof(out)));
+    TEST_ASSERT_TRUE(protocore_sunspec_string(BODY, 0, 4, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("ACME", out);
 
     // A field with no padding: all 4 octets are content.
     static const embed_u8 FULL[4] = {'A', 'B', 'C', 'D'};
-    TEST_ASSERT_TRUE(protocore_sunspec_string(FULL, 0, 2, out, sizeof(out)));
+    TEST_ASSERT_TRUE(protocore_sunspec_string(FULL, 0, 2, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING("ABCD", out);
 
     // A destination shorter than the field truncates and still terminates.
     char small[3];
-    TEST_ASSERT_TRUE(protocore_sunspec_string(FULL, 0, 2, small, sizeof(small)));
+    TEST_ASSERT_TRUE(protocore_sunspec_string(FULL, 0, 2, small, EMBED_SIZEOF(small)));
     TEST_ASSERT_EQUAL_STRING("AB", small);
 
     TEST_ASSERT_FALSE(protocore_sunspec_string(FULL, 0, 2, out, 0));
-    TEST_ASSERT_FALSE(protocore_sunspec_string(EMBED_NULL, 0, 2, out, sizeof(out)));
-    TEST_ASSERT_FALSE(protocore_sunspec_string(FULL, 0, 2, EMBED_NULL, sizeof(out)));
+    TEST_ASSERT_FALSE(protocore_sunspec_string(EMBED_NULL, 0, 2, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_FALSE(protocore_sunspec_string(FULL, 0, 2, EMBED_NULL, EMBED_SIZEOF(out)));
 }
 
 // What the writer emits, the walker must read back as the same chain: identifier, two models with
@@ -163,7 +163,7 @@ void test_writer_and_walker_round_trip(void)
 {
     embed_u8 buf[64];
     SunSpecWriter w;
-    protocore_sunspec_writer_init(&w, buf, sizeof(buf));
+    protocore_sunspec_writer_init(&w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_TRUE(protocore_sunspec_write_marker(&w));
     TEST_ASSERT_TRUE(protocore_sunspec_write_model_header(&w, SUNSPEC_COMMON_MODEL, 5));
     TEST_ASSERT_TRUE(protocore_sunspec_write_string(&w, "ACME", 2)); // 2 registers, NUL-padded
@@ -187,7 +187,7 @@ void test_writer_and_walker_round_trip(void)
     TEST_ASSERT_EQUAL_UINT16(5u, m.length);
 
     char name[8];
-    TEST_ASSERT_TRUE(protocore_sunspec_string(m.body, 0, 2, name, sizeof(name)));
+    TEST_ASSERT_TRUE(protocore_sunspec_string(m.body, 0, 2, name, EMBED_SIZEOF(name)));
     TEST_ASSERT_EQUAL_STRING("ACME", name);
     TEST_ASSERT_EQUAL_INT16(-3, protocore_sunspec_i16(m.body, 2));
     TEST_ASSERT_EQUAL_HEX32(0x000186A0u, protocore_sunspec_u32(m.body, 3));
@@ -200,7 +200,7 @@ void test_end_model_is_two_registers(void)
 {
     embed_u8 buf[8];
     SunSpecWriter w;
-    protocore_sunspec_writer_init(&w, buf, sizeof(buf));
+    protocore_sunspec_writer_init(&w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_TRUE(protocore_sunspec_write_end_model(&w));
     TEST_ASSERT_EQUAL_size_t(4u, protocore_sunspec_writer_finish(&w));
     TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[0]);
@@ -214,13 +214,13 @@ void test_write_string_is_clamped_to_the_field(void)
 {
     embed_u8 buf[8];
     SunSpecWriter w;
-    protocore_sunspec_writer_init(&w, buf, sizeof(buf));
+    protocore_sunspec_writer_init(&w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_TRUE(protocore_sunspec_write_string(&w, "ABCDEFGH", 2)); // field is 4 octets
     TEST_ASSERT_EQUAL_size_t(4u, protocore_sunspec_writer_finish(&w));
     TEST_ASSERT_EQUAL_UINT8((embed_u8)'A', buf[0]);
     TEST_ASSERT_EQUAL_UINT8((embed_u8)'D', buf[3]);
 
-    protocore_sunspec_writer_init(&w, buf, sizeof(buf));
+    protocore_sunspec_writer_init(&w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_FALSE(protocore_sunspec_write_string(&w, EMBED_NULL, 2));
 }
 
@@ -230,14 +230,14 @@ void test_overflow_latches_and_finish_reports_zero(void)
 {
     embed_u8 buf[5];
     SunSpecWriter w;
-    protocore_sunspec_writer_init(&w, buf, sizeof(buf));
+    protocore_sunspec_writer_init(&w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_TRUE(protocore_sunspec_write_marker(&w)); // 4 of 5 octets
     TEST_ASSERT_FALSE(protocore_sunspec_write_u16(&w, 1));
     TEST_ASSERT_FALSE(protocore_sunspec_write_u16(&w, 1)); // still refused after the latch
     TEST_ASSERT_EQUAL_size_t(0u, protocore_sunspec_writer_finish(&w));
 
     // A string that does not fit latches the same way.
-    protocore_sunspec_writer_init(&w, buf, sizeof(buf));
+    protocore_sunspec_writer_init(&w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_FALSE(protocore_sunspec_write_string(&w, "ABCDEF", 3)); // 6 > 5
     TEST_ASSERT_EQUAL_size_t(0u, protocore_sunspec_writer_finish(&w));
 }
@@ -247,7 +247,7 @@ void test_signed_points_round_trip_at_the_extremes(void)
 {
     embed_u8 buf[16];
     SunSpecWriter w;
-    protocore_sunspec_writer_init(&w, buf, sizeof(buf));
+    protocore_sunspec_writer_init(&w, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_TRUE(protocore_sunspec_write_i16(&w, -32768));
     TEST_ASSERT_TRUE(protocore_sunspec_write_i16(&w, 32767));
     TEST_ASSERT_TRUE(protocore_sunspec_write_i32(&w, -2147483647 - 1));
@@ -269,16 +269,16 @@ void test_next_model_guards(void)
     embed_word off = 4;
     SunSpecModel m;
     TEST_ASSERT_FALSE(protocore_sunspec_next_model(EMBED_NULL, 8, &off, &m));
-    TEST_ASSERT_FALSE(protocore_sunspec_next_model(MAP, sizeof(MAP), EMBED_NULL, &m));
-    TEST_ASSERT_FALSE(protocore_sunspec_next_model(MAP, sizeof(MAP), &off, EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_sunspec_next_model(MAP, EMBED_SIZEOF(MAP), EMBED_NULL, &m));
+    TEST_ASSERT_FALSE(protocore_sunspec_next_model(MAP, EMBED_SIZEOF(MAP), &off, EMBED_NULL));
 
     // A model may legally declare length 0: header only, empty body, cursor advances by 4.
     static const embed_u8 EMPTY[] = {'S', 'u', 'n', 'S', 0x00, 0x0C, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00};
     off = 0;
-    TEST_ASSERT_TRUE(protocore_sunspec_begin(EMPTY, sizeof(EMPTY), &off));
-    TEST_ASSERT_TRUE(protocore_sunspec_next_model(EMPTY, sizeof(EMPTY), &off, &m));
+    TEST_ASSERT_TRUE(protocore_sunspec_begin(EMPTY, EMBED_SIZEOF(EMPTY), &off));
+    TEST_ASSERT_TRUE(protocore_sunspec_next_model(EMPTY, EMBED_SIZEOF(EMPTY), &off, &m));
     TEST_ASSERT_EQUAL_UINT16(12u, m.id);
     TEST_ASSERT_EQUAL_size_t(0u, m.body_len);
     TEST_ASSERT_EQUAL_size_t(8u, off);
-    TEST_ASSERT_FALSE(protocore_sunspec_next_model(EMPTY, sizeof(EMPTY), &off, &m));
+    TEST_ASSERT_FALSE(protocore_sunspec_next_model(EMPTY, EMBED_SIZEOF(EMPTY), &off, &m));
 }

@@ -26,7 +26,7 @@ static embed_u32 crc_one(const protocore_crc_params *p, const embed_u8 *d, embed
 void dbench_run(void)
 {
     static embed_u8 buf[1024];
-    for (embed_word i = 0; i < sizeof(buf); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(buf); i++)
     {
         buf[i] = (embed_u8)(i * 31 + 7);
     }

@@ -263,9 +263,9 @@ void test_parse_refuses_a_short_frame(void)
 void test_pcap_global_header_declares_ieee80211(void)
 {
     embed_u8 out[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(out)));
     PcapV.args.out = out;
-    PcapV.args.cap = sizeof(out);
+    PcapV.args.cap = EMBED_SIZEOF(out);
     PcapV.args.linktype = PROTOCORE_DLT_IEEE802_11;
     Pcap.global_header(pcap_work);
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_PCAP_GLOBAL_HDR_LEN, PcapV.n);
@@ -278,7 +278,7 @@ void test_pcap_global_header_declares_ieee80211(void)
         0xff, 0xff, 0x00, 0x00, // snaplen 65535
         105,  0x00, 0x00, 0x00, // network: LINKTYPE_IEEE802_11
     };
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
     TEST_ASSERT_EQUAL_INT(105, PROTOCORE_DLT_IEEE802_11);
 }
 
@@ -287,9 +287,9 @@ void test_pcap_global_header_declares_ieee80211(void)
 void test_pcap_record_header(void)
 {
     embed_u8 out[24];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(out)));
     PcapV.args.out = out;
-    PcapV.args.cap = sizeof(out);
+    PcapV.args.cap = EMBED_SIZEOF(out);
     PcapV.rec.ts_sec = 0x01020304u;
     PcapV.rec.ts_usec = 999999u; // the largest microsecond offset within a second, 0x000F423F
     PcapV.rec.caplen = 60;
@@ -303,7 +303,7 @@ void test_pcap_record_header(void)
         0x3c, 0x00, 0x00, 0x00, // caplen 60
         0xdc, 0x05, 0x00, 0x00, // origlen 1500
     };
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
 }
 
 // Neither header is written into a region too small to hold it, and neither is written through a
@@ -318,7 +318,7 @@ void test_pcap_headers_fail_closed(void)
     TEST_ASSERT_EQUAL_size_t(0, PcapV.n);
 
     PcapV.args.out = EMBED_NULL;
-    PcapV.args.cap = sizeof(out);
+    PcapV.args.cap = EMBED_SIZEOF(out);
     Pcap.global_header(pcap_work);
     TEST_ASSERT_EQUAL_size_t(0, PcapV.n);
 
@@ -361,19 +361,19 @@ void test_capture_delivers_frames_through_the_radio(void)
     embed_bool promisc_ok = Promisc.begin(protocore_promisc_span(), 6, capture_sink);
     TEST_ASSERT_TRUE(promisc_ok);
 
-    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(beacon, (embed_u16)sizeof(beacon), -42, 6));
+    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(beacon, (embed_u16)EMBED_SIZEOF(beacon), -42, 6));
     TEST_ASSERT_EQUAL_UINT(1, g_seen_count);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(beacon), g_seen_len);
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(beacon), g_seen_len);
     TEST_ASSERT_EQUAL_INT8(-42, g_seen_rssi);
     TEST_ASSERT_EQUAL_UINT8(6, g_seen_channel);
 
     // A retune is what the next frame arrives on; 0 means "whatever the radio is tuned to".
     Promisc.set_channel(protocore_promisc_span(), 11);
-    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(beacon, (embed_u16)sizeof(beacon), -55, 0));
+    TEST_ASSERT_TRUE(protocore_phy_mock_deliver(beacon, (embed_u16)EMBED_SIZEOF(beacon), -55, 0));
     TEST_ASSERT_EQUAL_UINT(2, g_seen_count);
     TEST_ASSERT_EQUAL_UINT8(11, g_seen_channel);
 
     Promisc.end(protocore_promisc_span());
-    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(beacon, (embed_u16)sizeof(beacon), -55, 11));
+    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(beacon, (embed_u16)EMBED_SIZEOF(beacon), -55, 11));
     TEST_ASSERT_EQUAL_UINT(2, g_seen_count); // nothing was delivered after the stop
 }

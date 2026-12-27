@@ -65,7 +65,7 @@ static embed_word scpi_exchange(int cid, const char *cmd, embed_word cmd_len)
     }
     embed_word got = 0;
     unsigned long deadline = millis() + 3000;
-    while (got < sizeof(c_resp) - 1 && millis() < deadline)
+    while (got < EMBED_SIZEOF(c_resp) - 1 && millis() < deadline)
     {
         TcpClientV.cid = cid;
         TcpClient.available(protocore_tcp_client_span());
@@ -120,7 +120,7 @@ static void run_session(const char *host)
     embed_word n;
 
     // 1) *IDN? - identify the instrument (4 comma-separated fields).
-    n = protocore_scpi_build(c_cmd, sizeof(c_cmd), protocore_scpi_common(SCPI_IDN_Q), nullptr, 0);
+    n = protocore_scpi_build(c_cmd, EMBED_SIZEOF(c_cmd), protocore_scpi_common(SCPI_IDN_Q), nullptr, 0);
     if (scpi_exchange(cid, c_cmd, n))
     {
         Serial.printf("[scpi] *IDN? -> %s\n", c_resp);
@@ -131,14 +131,14 @@ static void run_session(const char *host)
     }
 
     // 2) *CLS - clear status byte + error queue (no response).
-    n = protocore_scpi_build(c_cmd, sizeof(c_cmd), protocore_scpi_common(SCPI_CLS), nullptr, 0);
+    n = protocore_scpi_build(c_cmd, EMBED_SIZEOF(c_cmd), protocore_scpi_common(SCPI_CLS), nullptr, 0);
     TcpClientV.cid = cid;
     TcpClientV.io.data = c_cmd;
     TcpClientV.io.len = n;
     TcpClient.send(protocore_tcp_client_span());
 
     // 3) MEAS:VOLT:DC? - take a DC voltage reading and parse it as a number.
-    n = protocore_scpi_build(c_cmd, sizeof(c_cmd), "MEASure:VOLTage:DC?", nullptr, 0);
+    n = protocore_scpi_build(c_cmd, EMBED_SIZEOF(c_cmd), "MEASure:VOLTage:DC?", nullptr, 0);
     if (scpi_exchange(cid, c_cmd, n))
     {
         double volts = 0.0;
@@ -153,7 +153,7 @@ static void run_session(const char *host)
     }
 
     // 4) SYST:ERR? - read one entry off the instrument's error/event queue.
-    n = protocore_scpi_build(c_cmd, sizeof(c_cmd), "SYSTem:ERRor?", nullptr, 0);
+    n = protocore_scpi_build(c_cmd, EMBED_SIZEOF(c_cmd), "SYSTem:ERRor?", nullptr, 0);
     if (scpi_exchange(cid, c_cmd, n))
     {
         Serial.printf("[scpi] SYST:ERR? -> %s\n", c_resp);

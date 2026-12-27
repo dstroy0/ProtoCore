@@ -55,7 +55,7 @@ static embed_u8 g_tx_id = 0;
 static bool northbound_publish(const protocore_gateway_msg *m, void *)
 {
     char topic[48];
-    Gateway.topic(protocore_gateway_span(), m, topic, sizeof(topic));
+    Gateway.topic(protocore_gateway_span(), m, topic, EMBED_SIZEOF(topic));
     Serial.printf("PUBLISH %s  (%u bytes, rssi %d)\n", topic, m->len, m->rssi);
     return true;
 }
@@ -65,7 +65,7 @@ static bool radio_tx(embed_u8, embed_u16 dst, const embed_u8 *payload, embed_u16
 {
     protocore_lora_header h = {(embed_u8)dst, NODE_SELF, g_tx_id++, 0x00};
     embed_u8 frame[PROTOCORE_LORA_MAX_PAYLOAD + 4];
-    embed_u16 n = Lora.frame_build(lora_work, &h, payload, len, frame, sizeof(frame));
+    embed_u16 n = Lora.frame_build(lora_work, &h, payload, len, frame, EMBED_SIZEOF(frame));
     if (n == 0 || !Lora.send(lora_work, &g_bus, frame, (embed_u8)n))
     {
         return false;
@@ -127,7 +127,7 @@ void loop()
     // Poll for a received frame; a production build waits on the DIO0 interrupt instead.
     embed_u8 buf[PROTOCORE_LORA_MAX_PAYLOAD + 4];
     embed_i16 rssi = 0;
-    int n = Lora.recv(lora_work, &g_bus, buf, sizeof(buf), &rssi);
+    int n = Lora.recv(lora_work, &g_bus, buf, EMBED_SIZEOF(buf), &rssi);
     if (n > 0)
     {
         protocore_lora_header h = {};

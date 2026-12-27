@@ -48,8 +48,8 @@ void dbench_run(void)
         DBENCH_BANNER("redis_resp");
         volatile embed_word sink = 0;
         static char cmd[64];
-        DBENCH_OP("Resp.encode_command (3 args)", 200000, sink += resp_encode(cmd, sizeof(cmd), argv, 3));
-        const embed_word rlen = sizeof(reply) - 1;
+        DBENCH_OP("Resp.encode_command (3 args)", 200000, sink += resp_encode(cmd, EMBED_SIZEOF(cmd), argv, 3));
+        const embed_word rlen = EMBED_SIZEOF(reply) - 1;
         DBENCH_OP("Resp.parse_reply (walk array)", 200000, {
             embed_word off = 0;
             embed_word used = 0;

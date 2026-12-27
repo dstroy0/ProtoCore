@@ -83,11 +83,11 @@ void dbench_run(void)
         // Full candidate ordering: stable insertion-sort by preference + RFC 8305 family interleave.
         // Restore the scrambled order first so every iteration times the real reorder, not the fast path.
         DBENCH_OP("HappyEyeballs.order x3 (sort+ilv)", 50000,
-                  (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work3), .src = (tmpl3), .bytes = (sizeof(tmpl3))),
+                  (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work3), .src = (tmpl3), .bytes = (EMBED_SIZEOF(tmpl3))),
                    HappyEyeballsV.order_args.list = work3, HappyEyeballsV.order_args.n = 3, HappyEyeballs.order(he),
                    sink8 += work3[1].bytes[0]));
         DBENCH_OP("HappyEyeballs.order x5 (sort+ilv)", 50000,
-                  (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work5), .src = (tmpl5), .bytes = (sizeof(tmpl5))),
+                  (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work5), .src = (tmpl5), .bytes = (EMBED_SIZEOF(tmpl5))),
                    HappyEyeballsV.order_args.list = work5, HappyEyeballsV.order_args.n = 5, HappyEyeballs.order(he),
                    sink8 += work5[1].bytes[0]));
         // Connection Attempt Delay gate (wrap-safe modular compare).

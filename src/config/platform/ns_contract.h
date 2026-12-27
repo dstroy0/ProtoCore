@@ -72,7 +72,7 @@
 
 /** @brief Size of a function pointer. Not void *, because that size is wrong where code and data
  *         pointers differ in width. */
-#define PROTOCORE_FP_SIZE (sizeof(void (*)(void)))
+#define PROTOCORE_FP_SIZE (EMBED_SIZEOF(void (*)(void)))
 
 /** @brief Assert that one member is at one dispatch position. */
 #define PROTOCORE_NS_SLOT(T, member, slot)                                                                             \
@@ -491,7 +491,7 @@
  */
 #define PROTOCORE_NS_LAYOUT(T, ...)                                                                                    \
     PROTOCORE_CAT(PROTOCORE_NS_L, PROTOCORE_NARG(__VA_ARGS__))(T, __VA_ARGS__)                                         \
-        EMBED_STATIC_ASSERT(sizeof(T) == (embed_word)PROTOCORE_NARG(__VA_ARGS__) * PROTOCORE_FP_SIZE,                  \
+        EMBED_STATIC_ASSERT(EMBED_SIZEOF(T) == (embed_word)PROTOCORE_NARG(__VA_ARGS__) * PROTOCORE_FP_SIZE,            \
                             #T " has a member that is not in its dispatch list, or is padded")
 
 /**

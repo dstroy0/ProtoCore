@@ -42,7 +42,7 @@ int main(void)
     ProfinetV.dcp_block_args.value = (const embed_u8 *)name;
     ProfinetV.dcp_block_args.value_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
     ProfinetV.dcp_block_args.out = blocks;
-    ProfinetV.dcp_block_args.cap = sizeof(blocks);
+    ProfinetV.dcp_block_args.cap = EMBED_SIZEOF(blocks);
     Profinet.dcp_block(profinet_work);
     embed_word blen = ProfinetV.n;
     embed_u8 hdr[16];
@@ -53,7 +53,7 @@ int main(void)
     ProfinetV.dcp_header_args.response_delay = 0;
     ProfinetV.dcp_header_args.data_length = (embed_u16)blen;
     ProfinetV.dcp_header_args.out = hdr;
-    ProfinetV.dcp_header_args.cap = sizeof(hdr);
+    ProfinetV.dcp_header_args.cap = EMBED_SIZEOF(hdr);
     Profinet.dcp_header(profinet_work);
     embed_word hlen = ProfinetV.n;
 
@@ -71,7 +71,7 @@ int main(void)
         ProfinetV.dcp_header_args.response_delay = 0;
         ProfinetV.dcp_header_args.data_length = (embed_u16)blen;
         ProfinetV.dcp_header_args.out = buf;
-        ProfinetV.dcp_header_args.cap = sizeof(buf);
+        ProfinetV.dcp_header_args.cap = EMBED_SIZEOF(buf);
         Profinet.dcp_header(profinet_work);
         HBENCH_NS(5000000, sink += ProfinetV.n, ns);
         hbench_row("profinet", "dcp_header (build)", ns, (double)hlen);

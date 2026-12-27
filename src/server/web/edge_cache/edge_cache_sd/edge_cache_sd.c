@@ -136,14 +136,14 @@ void protocore_edge_cache_sd_deserialize(const embed_u8 *work)
     embed_word pos = 1;
     e->status = get_u16(buf + pos);
     pos += 2;
-    if (!get_str(buf, len, &pos, e->key, sizeof(e->key)) ||
-        !get_str(buf, len, &pos, e->content_type, sizeof(e->content_type)) ||
-        !get_str(buf, len, &pos, e->etag, sizeof(e->etag)) ||
-        !get_str(buf, len, &pos, e->last_modified, sizeof(e->last_modified)) ||
-        !get_str(buf, len, &pos, e->content_encoding, sizeof(e->content_encoding)) ||
-        !get_str(buf, len, &pos, e->vary_names, sizeof(e->vary_names)) ||
-        !get_str(buf, len, &pos, e->vary_vals, sizeof(e->vary_vals)) ||
-        !get_str(buf, len, &pos, e->cache_control, sizeof(e->cache_control)))
+    if (!get_str(buf, len, &pos, e->key, EMBED_SIZEOF(e->key)) ||
+        !get_str(buf, len, &pos, e->content_type, EMBED_SIZEOF(e->content_type)) ||
+        !get_str(buf, len, &pos, e->etag, EMBED_SIZEOF(e->etag)) ||
+        !get_str(buf, len, &pos, e->last_modified, EMBED_SIZEOF(e->last_modified)) ||
+        !get_str(buf, len, &pos, e->content_encoding, EMBED_SIZEOF(e->content_encoding)) ||
+        !get_str(buf, len, &pos, e->vary_names, EMBED_SIZEOF(e->vary_names)) ||
+        !get_str(buf, len, &pos, e->vary_vals, EMBED_SIZEOF(e->vary_vals)) ||
+        !get_str(buf, len, &pos, e->cache_control, EMBED_SIZEOF(e->cache_control)))
     {
         EdgeCacheSdV.ok = EMBED_FALSE;
         return;
@@ -166,7 +166,8 @@ void protocore_edge_cache_sd_deserialize(const embed_u8 *work)
     // does not fit in it.
     EdgeCacheV.key_digest_args.digest_work = entry_buf;
     EdgeCacheV.key_digest_args.canon = e->key;
-    EdgeCacheV.key_digest_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = e->key, .cap = sizeof(e->key));
+    EdgeCacheV.key_digest_args.len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = e->key, .cap = EMBED_SIZEOF(e->key));
     EdgeCacheV.key_digest_args.digest = e->digest;
     EdgeCache.key_digest(work);
     EdgeCacheSdV.ok = EMBED_TRUE;
@@ -233,7 +234,7 @@ static embed_bool collect_cb(const char *key, embed_u16 key_len, void *vctx)
         return EMBED_TRUE;
     }
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    if (!peek_canon(c->scratch, (embed_word)n, canon, sizeof(canon)))
+    if (!peek_canon(c->scratch, (embed_word)n, canon, EMBED_SIZEOF(canon)))
     {
         return EMBED_TRUE; // not an edge value - do not touch it
     }
@@ -384,7 +385,7 @@ void protocore_edge_cache_sd_purge_all(const embed_u8 *work)
     // purge_all reads each value into a scratch buffer. It deletes the value only when it is an edge serialization.
     // Thus a shared dbm is safe.
     embed_u8 scratch[PROTOCORE_EDGE_SD_VALUE_MAX];
-    EdgeCacheSdV.count = purge_matching(db, EMBED_NULL, scratch, sizeof(scratch));
+    EdgeCacheSdV.count = purge_matching(db, EMBED_NULL, scratch, EMBED_SIZEOF(scratch));
 }
 
 #endif // PROTOCORE_ENABLE_DBM

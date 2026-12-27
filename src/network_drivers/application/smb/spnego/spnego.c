@@ -107,13 +107,13 @@ embed_word protocore_spnego_wrap_negotiate(const embed_u8 *work, const embed_u8 
     {
         return 0;
     }
-    embed_word octet = tlv_size(protocore_ntlm_len); // OCTET STRING(mechToken)
-    embed_word mt = tlv_size(octet);                 // [2] mechToken
-    embed_word seqof = tlv_size(sizeof(NTLM_OID));   // SEQUENCE OF { NTLM OID }
-    embed_word mtypes = tlv_size(seqof);             // [0] mechTypes
-    embed_word seq = tlv_size(mtypes + mt);          // SEQUENCE (NegTokenInit)
-    embed_word nti = tlv_size(seq);                  // [0] negTokenInit
-    embed_word ictbody = sizeof(SPNEGO_OID) + nti;
+    embed_word octet = tlv_size(protocore_ntlm_len);     // OCTET STRING(mechToken)
+    embed_word mt = tlv_size(octet);                     // [2] mechToken
+    embed_word seqof = tlv_size(EMBED_SIZEOF(NTLM_OID)); // SEQUENCE OF { NTLM OID }
+    embed_word mtypes = tlv_size(seqof);                 // [0] mechTypes
+    embed_word seq = tlv_size(mtypes + mt);              // SEQUENCE (NegTokenInit)
+    embed_word nti = tlv_size(seq);                      // [0] negTokenInit
+    embed_word ictbody = EMBED_SIZEOF(SPNEGO_OID) + nti;
     embed_word total = tlv_size(ictbody); // [APPLICATION 0] InitialContextToken
     if (!out || total > cap)
     {
@@ -122,14 +122,14 @@ embed_word protocore_spnego_wrap_negotiate(const embed_u8 *work, const embed_u8 
 
     embed_word p = 0;
     wr_tag_len(out, &p, 0x60, ictbody);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + p, .src = SPNEGO_OID, .bytes = sizeof(SPNEGO_OID));
-    p += sizeof(SPNEGO_OID);
-    wr_tag_len(out, &p, 0xa0, seq);              // [0] negTokenInit
-    wr_tag_len(out, &p, 0x30, mtypes + mt);      // SEQUENCE
-    wr_tag_len(out, &p, 0xa0, seqof);            // [0] mechTypes
-    wr_tag_len(out, &p, 0x30, sizeof(NTLM_OID)); // SEQUENCE OF
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + p, .src = NTLM_OID, .bytes = sizeof(NTLM_OID));
-    p += sizeof(NTLM_OID);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + p, .src = SPNEGO_OID, .bytes = EMBED_SIZEOF(SPNEGO_OID));
+    p += EMBED_SIZEOF(SPNEGO_OID);
+    wr_tag_len(out, &p, 0xa0, seq);                    // [0] negTokenInit
+    wr_tag_len(out, &p, 0x30, mtypes + mt);            // SEQUENCE
+    wr_tag_len(out, &p, 0xa0, seqof);                  // [0] mechTypes
+    wr_tag_len(out, &p, 0x30, EMBED_SIZEOF(NTLM_OID)); // SEQUENCE OF
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + p, .src = NTLM_OID, .bytes = EMBED_SIZEOF(NTLM_OID));
+    p += EMBED_SIZEOF(NTLM_OID);
     wr_tag_len(out, &p, 0xa2, octet); // [2] mechToken
     wr_tag_len(out, &p, 0x04, protocore_ntlm_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + p, .src = ntlm, .bytes = protocore_ntlm_len);

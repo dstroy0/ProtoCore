@@ -56,12 +56,12 @@ int main(void)
     char frame[384];
     const char *const bk[] = {"destination", "content-length"};
     const char *const bv[] = {"/topic/pc", "20"};
-    embed_word flen = stomp_send_frame(frame, sizeof(frame), bk, bv, body, blen);
+    embed_word flen = stomp_send_frame(frame, EMBED_SIZEOF(frame), bk, bv, body, blen);
 
     // A representative inbound MESSAGE frame (what a subscriber receives). Ends at the NUL.
     const char msg[] = "MESSAGE\ndestination:/topic/pc\nmessage-id:007\nsubscription:0\n"
                        "content-length:20\n\nhello-from-pc-rig";
-    const embed_word mlen = sizeof(msg); // include the NUL that ends the STOMP body
+    const embed_word mlen = EMBED_SIZEOF(msg); // include the NUL that ends the STOMP body
 
     hbench_header();
 
@@ -69,7 +69,7 @@ int main(void)
     {
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(2000000, sink += stomp_send_frame(frame, sizeof(frame), bk, bv, body, blen), ns);
+        HBENCH_NS(2000000, sink += stomp_send_frame(frame, EMBED_SIZEOF(frame), bk, bv, body, blen), ns);
         hbench_row("stomp", "build SEND frame", ns, (double)flen);
         (void)sink;
     }

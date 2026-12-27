@@ -37,7 +37,7 @@ void setUp(void)
     close_all();
     host_peer_begin();
     mock_abort_call_reset();
-    for (embed_word i = 0; i < sizeof(g_payload); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(g_payload); i++)
     {
         g_payload[i] = (embed_u8)(i & 0xFF);
     }
@@ -76,7 +76,7 @@ static protocore_pcb *wired_pcb(embed_u16 port)
 static protocore_net_err deliver(protocore_pcb *pcb, embed_word off, embed_u16 len)
 {
     protocore_pbuf p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     p.payload = &g_payload[off];
     p.len = len;
     p.tot_len = len;
@@ -186,7 +186,7 @@ void test_opened_stays_true_after_the_peer_closes(void)
     TEST_ASSERT_TRUE(TcpClientV.ok);
     TcpClient.close(protocore_tcp_client_span());
     const int none[] = {cid, -1, PROTOCORE_CLIENT_CONNS};
-    for (embed_word k = 0u; k < sizeof(none) / sizeof(none[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(none) / EMBED_SIZEOF(none[0]); k++)
     {
         TcpClientV.cid = none[k];
         TcpClient.opened(protocore_tcp_client_span());
@@ -249,7 +249,7 @@ void test_an_unknown_connection_id_is_inert(void)
 {
     const int bad[] = {-1, -99, PROTOCORE_CLIENT_CONNS, PROTOCORE_CLIENT_CONNS + 5};
     embed_u8 buf[8];
-    for (embed_word i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(bad) / EMBED_SIZEOF(bad[0]); i++)
     {
         TcpClientV.cid = bad[i];
         TcpClient.is_closed(protocore_tcp_client_span());
@@ -267,7 +267,7 @@ void test_an_unknown_connection_id_is_inert(void)
         TEST_ASSERT_EQUAL_UINT(0, TcpClientV.n);
         TcpClientV.cid = bad[i];
         TcpClientV.io.buf = buf;
-        TcpClientV.io.cap = sizeof(buf);
+        TcpClientV.io.cap = EMBED_SIZEOF(buf);
         TcpClient.read(protocore_tcp_client_span());
         TEST_ASSERT_EQUAL_UINT(0, TcpClientV.n);
         TcpClientV.cid = bad[i];
@@ -356,7 +356,7 @@ void test_delivered_bytes_are_readable_in_order(void)
     embed_u8 got[128];
     TcpClientV.cid = cid;
     TcpClientV.io.buf = got;
-    TcpClientV.io.cap = sizeof(got);
+    TcpClientV.io.cap = EMBED_SIZEOF(got);
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(128, TcpClientV.n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, got, 128);
@@ -391,7 +391,7 @@ void test_the_window_reopens_by_exactly_what_was_read(void)
     embed_u8 got[70];
     TcpClientV.cid = cid;
     TcpClientV.io.buf = got;
-    TcpClientV.io.cap = sizeof(got);
+    TcpClientV.io.cap = EMBED_SIZEOF(got);
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(70, TcpClientV.n);
     TEST_ASSERT_EQUAL_UINT32(open_wnd - 512u, host_peer_window(conn));
@@ -405,7 +405,7 @@ void test_the_window_reopens_by_exactly_what_was_read(void)
     {
         TcpClientV.cid = cid;
         TcpClientV.io.buf = got;
-        TcpClientV.io.cap = sizeof(got);
+        TcpClientV.io.cap = EMBED_SIZEOF(got);
         TcpClient.read(protocore_tcp_client_span());
         if (TcpClientV.n == 0)
         {
@@ -426,12 +426,12 @@ void test_an_empty_read_reopens_no_window(void)
     embed_u8 got[32];
     TcpClientV.cid = cid;
     TcpClientV.io.buf = got;
-    TcpClientV.io.cap = sizeof(got);
+    TcpClientV.io.cap = EMBED_SIZEOF(got);
     TcpClient.read(protocore_tcp_client_span());
     const embed_u32 drained_wnd = host_peer_window(conn);
     TcpClientV.cid = cid;
     TcpClientV.io.buf = got;
-    TcpClientV.io.cap = sizeof(got);
+    TcpClientV.io.cap = EMBED_SIZEOF(got);
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(0, TcpClientV.n);
     TEST_ASSERT_EQUAL_UINT32(drained_wnd, host_peer_window(conn));
@@ -448,10 +448,10 @@ void test_a_segment_that_will_not_fit_is_refused_whole(void)
 
     // Fill the ring to one byte short of its usable capacity.
     embed_word filled = 0;
-    while (filled + sizeof(g_payload) <= PROTOCORE_CLIENT_RX_BUF - 1)
+    while (filled + EMBED_SIZEOF(g_payload) <= PROTOCORE_CLIENT_RX_BUF - 1)
     {
-        TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, deliver(pcb, 0, (embed_u16)sizeof(g_payload)));
-        filled += sizeof(g_payload);
+        TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, deliver(pcb, 0, (embed_u16)EMBED_SIZEOF(g_payload)));
+        filled += EMBED_SIZEOF(g_payload);
     }
     embed_word room = (PROTOCORE_CLIENT_RX_BUF - 1) - filled;
     TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_MEM, deliver(pcb, 0, (embed_u16)(room + 1)));
@@ -469,8 +469,8 @@ void test_a_multi_buffer_segment_is_reassembled_in_order(void)
     TEST_ASSERT_NOT_NULL(pcb);
 
     protocore_pbuf head, tail;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&head), .val = (embed_u8)(0), .bytes = (sizeof(head)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tail), .val = (embed_u8)(0), .bytes = (sizeof(tail)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&head), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(head)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tail), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(tail)));
     head.payload = &g_payload[0];
     head.len = 30;
     head.tot_len = 90;
@@ -484,7 +484,7 @@ void test_a_multi_buffer_segment_is_reassembled_in_order(void)
     embed_u8 got[90];
     TcpClientV.cid = cid;
     TcpClientV.io.buf = got;
-    TcpClientV.io.cap = sizeof(got);
+    TcpClientV.io.cap = EMBED_SIZEOF(got);
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(90, TcpClientV.n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, got, 90);
@@ -500,7 +500,7 @@ void test_a_short_read_leaves_the_remainder_queued(void)
     embed_u8 got[40];
     TcpClientV.cid = cid;
     TcpClientV.io.buf = got;
-    TcpClientV.io.cap = sizeof(got);
+    TcpClientV.io.cap = EMBED_SIZEOF(got);
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(40, TcpClientV.n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, got, 40);
@@ -510,7 +510,7 @@ void test_a_short_read_leaves_the_remainder_queued(void)
 
     TcpClientV.cid = cid;
     TcpClientV.io.buf = got;
-    TcpClientV.io.cap = sizeof(got);
+    TcpClientV.io.cap = EMBED_SIZEOF(got);
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(40, TcpClientV.n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(&g_payload[40], got, 40);

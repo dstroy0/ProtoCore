@@ -22,7 +22,7 @@ static HttpHeadCursor g_cursor;
 
 static void head_set(const char *text)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_cursor, .val = 0u, .bytes = sizeof(g_cursor));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_cursor, .val = 0u, .bytes = EMBED_SIZEOF(g_cursor));
     g_cursor.text = text;
     g_cursor.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 1024u);
 }
@@ -91,8 +91,8 @@ void test_a_name_has_a_bound(void)
 {
     static char text[256];
     static const char STATUS[] = "HTTP/1.1 200 OK\r\n";
-    const embed_word at = sizeof(STATUS) - 1u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = 0u, .bytes = sizeof(text));
+    const embed_word at = EMBED_SIZEOF(STATUS) - 1u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = 0u, .bytes = EMBED_SIZEOF(text));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = STATUS, .bytes = at);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = text + at, .val = (embed_u8)'n', .bytes = PROTOCORE_HTTP_HEAD_NAME_MAX);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text + at + PROTOCORE_HTTP_HEAD_NAME_MAX, .src = ":v\r\n\r\n",

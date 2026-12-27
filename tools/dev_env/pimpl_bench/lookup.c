@@ -54,7 +54,7 @@ static embed_word row_ns(char *out, embed_word cap, embed_word at, double ns)
 static void row(int live, const char *kind, double scan, double mask, double plain)
 {
     char line[PROTOCORE_CONSOLE_LINE_MAX];
-    const embed_word cap = sizeof(line);
+    const embed_word cap = EMBED_SIZEOF(line);
     embed_word at = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = line, .cap = cap, .sval = live);
     at = protocore_console_pad(line, cap, 0u, at, 6u);
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = cap, .at = at, .text = " ");
@@ -120,7 +120,7 @@ __attribute__((noinline)) static int mask_lookup_plain(const void *pcb, embed_u3
 static void occupy(int live)
 {
     embed_u32 f = slot_all(SLOTS);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pool), .val = (embed_u8)(0), .bytes = (sizeof(pool)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pool), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(pool)));
     for (int i = 0; i < live; i++)
     {
         pool[i].pcb = (void *)(embed_address)(0x1000 + i);
@@ -175,14 +175,14 @@ int main(void)
 {
     const int levels[] = {SLOTS, SLOTS / 2, 1};
     protocore_console_put(PROTOCORE_CONSOLE_OUT,
-                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("slots=") - 1u), "slots="},
+                          (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("slots=") - 1u), "slots="},
                                                MMGR_I64,
-                                               {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\n") - 1u), "\n"},
+                                               {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\n") - 1u), "\n"},
                                                MMGR_END},
                           (const mmgr_fval[]){MMGR_VI64((embed_i64)(SLOTS))}, 1u);
     static const char head[] = "live   case  | scan ns    mask ns    mask-noat  | winner\n";
-    protocore_console_write(PROTOCORE_CONSOLE_OUT, head, sizeof(head) - 1u);
-    for (unsigned L = 0; L < sizeof(levels) / sizeof(levels[0]); L++)
+    protocore_console_write(PROTOCORE_CONSOLE_OUT, head, EMBED_SIZEOF(head) - 1u);
+    for (unsigned L = 0; L < EMBED_SIZEOF(levels) / EMBED_SIZEOF(levels[0]); L++)
     {
         int live = levels[L] > 0 ? levels[L] : 1;
         occupy(live);

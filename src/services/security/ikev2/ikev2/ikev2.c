@@ -106,7 +106,7 @@ static embed_word ike_hdr_build(embed_u8 *buf, embed_word cap, const IkeHeader *
 
 static embed_bool ike_hdr_parse(const embed_u8 *buf, embed_word len, IkeHeader *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     if (!buf || len < PROTOCORE_IKE_HDR_LEN)
     {
         return EMBED_FALSE;
@@ -733,7 +733,7 @@ void protocore_ike_skf_parse(const embed_u8 *work)
     embed_word body_len = IkeV.wire.len;
     embed_word iv_len = IkeV.sk.iv_len;
     embed_word icv_len = IkeV.sk.icv_len;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.sk_ref, .val = 0, .bytes = sizeof(IkeV.sk_ref));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.sk_ref, .val = 0, .bytes = EMBED_SIZEOF(IkeV.sk_ref));
     IkeV.ok = EMBED_FALSE;
     if (!body || body_len < 4 + iv_len + icv_len)
     {
@@ -769,7 +769,7 @@ void protocore_ike_frag_reasm_init(const embed_u8 *work)
     }
     r->total = 0;
     r->count = 0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = r->present, .val = 0, .bytes = sizeof(r->present));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = r->present, .val = 0, .bytes = EMBED_SIZEOF(r->present));
     r->pool = IkeV.out.buf;
     r->pool_cap = IkeV.out.cap;
     r->pool_used = 0;
@@ -914,7 +914,7 @@ void protocore_ike_cookie_verify(const embed_u8 *work)
     embed_u8 expect[PROTOCORE_IKE_COOKIE_LEN];
     if (ike_cookie_compute(IkeV.work, cookie[0], IkeV.notify.secret, IkeV.notify.secret_len, IkeV.notify.ni,
                            IkeV.notify.ni_len, IkeV.notify.ipi, IkeV.notify.ipi_len, IkeV.notify.spii, expect,
-                           sizeof(expect)) != PROTOCORE_IKE_COOKIE_LEN)
+                           EMBED_SIZEOF(expect)) != PROTOCORE_IKE_COOKIE_LEN)
     {
         return;
     }
@@ -941,7 +941,7 @@ void protocore_ike_cookie_notify_build(const embed_u8 *work)
 
 static embed_bool ike_ke_parse(const embed_u8 *body, embed_word body_len, IkeKeRef *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     if (!body || body_len < 4) // Diffie-Hellman Group Num and RESERVED
     {
         return EMBED_FALSE;
@@ -964,7 +964,7 @@ void protocore_ike_id_parse(const embed_u8 *work)
     (void)work;
     const embed_u8 *body = IkeV.wire.msg;
     embed_word body_len = IkeV.wire.len;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.id_ref, .val = 0, .bytes = sizeof(IkeV.id_ref));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.id_ref, .val = 0, .bytes = EMBED_SIZEOF(IkeV.id_ref));
     IkeV.id_ref.id_type = IKE_ID_RESERVED;
     IkeV.ok = EMBED_FALSE;
     if (!body || body_len < 4)
@@ -980,7 +980,7 @@ void protocore_ike_id_parse(const embed_u8 *work)
 // Auth Method then three RESERVED octets precede Authentication Data (sec 3.8).
 static embed_bool ike_auth_parse(const embed_u8 *body, embed_word body_len, IkeAuthRef *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     out->auth_method = IKE_AUTH_RESERVED;
     if (!body || body_len < 4)
     {
@@ -1004,7 +1004,7 @@ void protocore_ike_notify_parse(const embed_u8 *work)
     (void)work;
     const embed_u8 *body = IkeV.wire.msg;
     embed_word body_len = IkeV.wire.len;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.notify_ref, .val = 0, .bytes = sizeof(IkeV.notify_ref));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.notify_ref, .val = 0, .bytes = EMBED_SIZEOF(IkeV.notify_ref));
     IkeV.ok = EMBED_FALSE;
     if (!body || body_len < 4)
     {
@@ -1030,7 +1030,7 @@ void protocore_ike_delete_parse(const embed_u8 *work)
     (void)work;
     const embed_u8 *body = IkeV.wire.msg;
     embed_word body_len = IkeV.wire.len;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.delete_ref, .val = 0, .bytes = sizeof(IkeV.delete_ref));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.delete_ref, .val = 0, .bytes = EMBED_SIZEOF(IkeV.delete_ref));
     IkeV.ok = EMBED_FALSE;
     if (!body || body_len < 4)
     {
@@ -1057,7 +1057,7 @@ void protocore_ike_sk_parse(const embed_u8 *work)
     embed_word body_len = IkeV.wire.len;
     embed_word iv_len = IkeV.sk.iv_len;
     embed_word icv_len = IkeV.sk.icv_len;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.sk_ref, .val = 0, .bytes = sizeof(IkeV.sk_ref));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.sk_ref, .val = 0, .bytes = EMBED_SIZEOF(IkeV.sk_ref));
     IkeV.ok = EMBED_FALSE;
     if (!body || body_len < iv_len + icv_len)
     {
@@ -1077,7 +1077,7 @@ void protocore_ike_sk_parse(const embed_u8 *work)
 // Proposal Length bounds the substructure and must cover its header and SPI.
 static embed_bool ike_sa_first_proposal(const embed_u8 *body, embed_word body_len, IkeProposalRef *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     if (!body || body_len < 8)
     {
         return EMBED_FALSE;
@@ -1188,7 +1188,7 @@ void protocore_ike_ts_get(const embed_u8 *work)
     embed_word body_len = IkeV.wire.len;
     embed_u8 index = IkeV.ts.index;
     IkeTrafficSelector *out = &IkeV.sel;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     IkeV.ok = EMBED_FALSE;
     if (!body || body_len < 4)
     {
@@ -1236,7 +1236,7 @@ void protocore_ike_cp_parse(const embed_u8 *work)
     (void)work;
     const embed_u8 *body = IkeV.wire.msg;
     embed_word body_len = IkeV.wire.len;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.cp_ref, .val = 0, .bytes = sizeof(IkeV.cp_ref));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.cp_ref, .val = 0, .bytes = EMBED_SIZEOF(IkeV.cp_ref));
     IkeV.cp_ref.cfg_type = IKE_CFG_REQUEST;
     IkeV.ok = EMBED_FALSE;
     if (!body || body_len < 4)
@@ -1758,15 +1758,15 @@ static void ike_auth_psk(embed_u8 *work, const embed_u8 *psk, embed_word psk_len
     embed_u8 keypad[PROTOCORE_IKE_AUTH_LEN];
     static const char pad[] = PROTOCORE_IKE_PSK_PAD; // 17 characters: the MAC does not take the NUL
     sha256.hmac_begin(work, psk, psk_len);
-    sha256.take(work, (const embed_u8 *)pad, sizeof(pad) - 1);
+    sha256.take(work, (const embed_u8 *)pad, EMBED_SIZEOF(pad) - 1);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = keypad, .at = sha256.hmac_finish(work),
                .size = (embed_word)IDEMIP_SHA256_LEN);
 
     // Streamed. Thus RealMessage is never copied again.
-    sha256.hmac_begin(work, keypad, sizeof(keypad));
+    sha256.hmac_begin(work, keypad, EMBED_SIZEOF(keypad));
     sha256.take(work, real_msg, real_len);
     sha256.take(work, peer_nonce, nonce_len);
-    sha256.take(work, macid, sizeof(macid));
+    sha256.take(work, macid, EMBED_SIZEOF(macid));
     EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha256.hmac_finish(work),
                .size = (embed_word)IDEMIP_SHA256_LEN);
 }
@@ -1980,7 +1980,7 @@ void protocore_ike_sa_init_build(const embed_u8 *work)
 // A Length that lies about the message fails closed.
 static embed_bool ike_sa_init_parse(const embed_u8 *msg, embed_word len, IkeSaInitMsg *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
 
     IkeHeader h;
     if (!ike_hdr_parse(msg, len, &h))
@@ -2118,7 +2118,7 @@ void protocore_ike_auth_msg_build(const embed_u8 *work)
 static embed_bool ike_auth_msg_open(embed_u8 *msg, embed_word len, const embed_u8 *key, const embed_u8 *salt,
                                     IkeInnerRef *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     if (!msg || !key || !salt)
     {
         return EMBED_FALSE;
@@ -2194,7 +2194,7 @@ static embed_bool ike_sa_keys_from_init(IkeSa *sa, const embed_u8 *our_dh_priv, 
 
     embed_u8 shared[PROTOCORE_IKE_X25519_LEN]; // group 31 yields a 32-octet secret
     embed_word sh =
-        ike_dh_compute(sa->suite.dh, our_dh_priv, our_dh_priv_len, peer_ke, peer_ke_len, shared, sizeof(shared));
+        ike_dh_compute(sa->suite.dh, our_dh_priv, our_dh_priv_len, peer_ke, peer_ke_len, shared, EMBED_SIZEOF(shared));
     if (sh == 0)
     {
         return EMBED_FALSE;
@@ -2237,7 +2237,7 @@ void protocore_ike_initiator_start(const embed_u8 *work)
         return;
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = hs, .val = 0, .bytes = sizeof(*hs));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = hs, .val = 0, .bytes = EMBED_SIZEOF(*hs));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hs->sa.init_spi, .src = our_spi, .bytes = PROTOCORE_IKE_SPI_LEN);
     hs->sa.is_initiator = EMBED_TRUE;
     hs->sa.suite = *suite;
@@ -2376,7 +2376,7 @@ void protocore_ike_initiator_build_auth_psk(const embed_u8 *work)
     }
 
     embed_u8 inner[PROTOCORE_IKE_MSG_MAX];
-    embed_word idn = ike_id_build(inner, sizeof(inner), IKE_PL_AUTH, IkeV.id.id_type, idi_data, idi_len);
+    embed_word idn = ike_id_build(inner, EMBED_SIZEOF(inner), IKE_PL_AUTH, IkeV.id.id_type, idi_data, idi_len);
     if (idn == 0)
     {
         return;
@@ -2387,7 +2387,8 @@ void protocore_ike_initiator_build_auth_psk(const embed_u8 *work)
     embed_u8 auth[PROTOCORE_IKE_AUTH_LEN];
     ike_auth_psk(hs->sa.work, psk, IkeV.auth.psk_len, hs->init_msg, hs->init_msg_len, hs->peer_nonce,
                  hs->peer_nonce_len, hs->sa.keys.sk_pi, hs->sa.keys.sk_p_len, idi_body, idi_body_len, auth);
-    embed_word an = ike_auth_build(inner + idn, sizeof(inner) - idn, IKE_PL_NONE, IKE_AUTH_PSK, auth, sizeof(auth));
+    embed_word an =
+        ike_auth_build(inner + idn, EMBED_SIZEOF(inner) - idn, IKE_PL_NONE, IKE_AUTH_PSK, auth, EMBED_SIZEOF(auth));
     if (an == 0)
     {
         return;
@@ -2493,7 +2494,7 @@ void protocore_ike_responder_on_sa_init(const embed_u8 *work)
         return;
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = hs, .val = 0, .bytes = sizeof(*hs));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = hs, .val = 0, .bytes = EMBED_SIZEOF(*hs));
     hs->sa.is_initiator = EMBED_FALSE;
     hs->sa.suite = *suite;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hs->sa.init_spi, .src = m.init_spi,
@@ -2583,7 +2584,7 @@ void protocore_ike_responder_on_auth_psk(const embed_u8 *work)
 
     // Ours covers RealMessage2 | NonceIData | prf(SK_pr, RestOfRespIDPayload).
     embed_u8 rinner[PROTOCORE_IKE_MSG_MAX];
-    embed_word ridn = ike_id_build(rinner, sizeof(rinner), IKE_PL_AUTH, IkeV.id.id_type, idr_data, idr_len);
+    embed_word ridn = ike_id_build(rinner, EMBED_SIZEOF(rinner), IKE_PL_AUTH, IkeV.id.id_type, idr_data, idr_len);
     if (ridn == 0)
     {
         hs->state = IKE_ST_FAILED;
@@ -2593,8 +2594,8 @@ void protocore_ike_responder_on_auth_psk(const embed_u8 *work)
     ike_auth_psk(hs->sa.work, psk, psk_len, hs->resp_msg, hs->resp_msg_len, hs->peer_nonce, hs->peer_nonce_len,
                  hs->sa.keys.sk_pr, hs->sa.keys.sk_p_len, rinner + PROTOCORE_IKE_PAYLOAD_HDR_LEN,
                  ridn - PROTOCORE_IKE_PAYLOAD_HDR_LEN, rauth);
-    embed_word ran =
-        ike_auth_build(rinner + ridn, sizeof(rinner) - ridn, IKE_PL_NONE, IKE_AUTH_PSK, rauth, sizeof(rauth));
+    embed_word ran = ike_auth_build(rinner + ridn, EMBED_SIZEOF(rinner) - ridn, IKE_PL_NONE, IKE_AUTH_PSK, rauth,
+                                    EMBED_SIZEOF(rauth));
     if (ran == 0)
     {
         hs->state = IKE_ST_FAILED;

@@ -42,7 +42,7 @@ static const char *at(const protocore_ip *list, embed_word i)
     static char buf[PROTOCORE_IP_STR_MAX];
     IpV.args.ip = &list[i];
     IpV.args.buf = buf;
-    IpV.args.cap = sizeof(buf);
+    IpV.args.cap = EMBED_SIZEOF(buf);
     Ip.format(ip_work);
     return buf;
 }
@@ -177,7 +177,7 @@ void test_preference_follows_the_scope_ladder(void)
 
     // An address that names nothing has no preference at all.
     protocore_ip none;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (embed_u8)(0), .bytes = (sizeof(none)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(none)));
     none.family = PROTOCORE_IP_NONE;
     HappyEyeballsV.pref_args.ip = &none;
     HappyEyeballs.pref(protocore_happy_eyeballs_span());
@@ -364,13 +364,13 @@ void test_short_and_null_lists_are_left_alone(void)
     HappyEyeballsV.order_args.n = 1;
     HappyEyeballs.order(protocore_happy_eyeballs_span());
     TEST_ASSERT_EQUAL_INT(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (sizeof(one)))));
+        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (EMBED_SIZEOF(one)))));
 
     HappyEyeballsV.order_args.list = &one;
     HappyEyeballsV.order_args.n = 0;
     HappyEyeballs.order(protocore_happy_eyeballs_span());
     TEST_ASSERT_EQUAL_INT(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (sizeof(one)))));
+        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&saved), .other = (&one), .bytes = (EMBED_SIZEOF(one)))));
 
     HappyEyeballsV.order_args.list = EMBED_NULL;
     HappyEyeballsV.order_args.n = 4;

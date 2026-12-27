@@ -118,7 +118,7 @@ void test_published_identifiers(void)
     J1939V.build_tp_dt_args.da = J1939_ADDR_GLOBAL;
     J1939V.build_tp_dt_args.seq = 1;
     J1939V.build_tp_dt_args.chunk = CHUNK;
-    J1939V.build_tp_dt_args.chunk_len = sizeof(CHUNK);
+    J1939V.build_tp_dt_args.chunk_len = EMBED_SIZEOF(CHUNK);
     J1939.build_tp_dt(protocore_j1939_span());
     TEST_ASSERT_TRUE(J1939V.ok);
     TEST_ASSERT_EQUAL_HEX32(0x1CEBFF00u, f.id);
@@ -334,7 +334,7 @@ void test_name_bit_layout(void)
     J1939.build_address_claim(protocore_j1939_span());
     TEST_ASSERT_TRUE(J1939V.ok);
     static const embed_u8 LE[8] = {0xEF, 0xCD, 0xAB, 0x89, 0x67, 0x45, 0x23, 0x01};
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(LE, f.data, sizeof(LE));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(LE, f.data, EMBED_SIZEOF(LE));
 }
 
 // A single-frame message carries up to 8 octets, and J1939 pads the unused ones with 0xFF, the
@@ -418,7 +418,7 @@ void test_bam_announce(void)
         0xFF,             // reserved
         0xCA, 0xFE, 0x00, // PGN 0x00FECA, little-endian
     };
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, f.data, sizeof(WANT));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, f.data, EMBED_SIZEOF(WANT));
 
     // BAM is for messages the single frame cannot carry: 9 octets up to the reassembly limit.
     J1939V.build_bam_cm_args.out = &f;
@@ -467,21 +467,21 @@ void test_transport_protocol_reassembly(void)
     J1939V.build_bam_cm_args.out = &f;
     J1939V.build_bam_cm_args.sa = 0x20;
     J1939V.build_bam_cm_args.pgn = J1939_PGN_DM1;
-    J1939V.build_bam_cm_args.total_size = (embed_u16)sizeof(MSG);
+    J1939V.build_bam_cm_args.total_size = (embed_u16)EMBED_SIZEOF(MSG);
     J1939.build_bam_cm(protocore_j1939_span());
     TEST_ASSERT_TRUE(J1939V.ok);
     J1939V.tp_feed_args.rx = &rx;
     J1939V.tp_feed_args.f = &f;
     J1939.tp_feed(protocore_j1939_span());
     TEST_ASSERT_EQUAL_INT(J1939_TP_STARTED, J1939V.tp);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(MSG), rx.total_size);
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(MSG), rx.total_size);
     TEST_ASSERT_EQUAL_HEX32(J1939_PGN_DM1, rx.pgn);
     TEST_ASSERT_EQUAL_HEX8(0x20u, rx.sa);
 
     embed_word sent = 0;
-    for (embed_u8 seq = 1; sent < sizeof(MSG); seq++)
+    for (embed_u8 seq = 1; sent < EMBED_SIZEOF(MSG); seq++)
     {
-        embed_u8 chunk = (embed_u8)((sizeof(MSG) - sent) < 7 ? (sizeof(MSG) - sent) : 7);
+        embed_u8 chunk = (embed_u8)((EMBED_SIZEOF(MSG) - sent) < 7 ? (EMBED_SIZEOF(MSG) - sent) : 7);
         J1939V.build_tp_dt_args.out = &f;
         J1939V.build_tp_dt_args.sa = 0x20;
         J1939V.build_tp_dt_args.da = J1939_ADDR_GLOBAL;
@@ -497,10 +497,10 @@ void test_transport_protocol_reassembly(void)
         J1939V.tp_feed_args.f = &f;
         J1939.tp_feed(protocore_j1939_span());
         J1939TpResult r = J1939V.tp;
-        TEST_ASSERT_EQUAL_INT(sent < sizeof(MSG) ? J1939_TP_PROGRESS : J1939_TP_COMPLETE, r);
+        TEST_ASSERT_EQUAL_INT(sent < EMBED_SIZEOF(MSG) ? J1939_TP_PROGRESS : J1939_TP_COMPLETE, r);
     }
-    TEST_ASSERT_EQUAL_UINT16(sizeof(MSG), rx.received);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(MSG, rx.buf, sizeof(MSG));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(MSG), rx.received);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(MSG, rx.buf, EMBED_SIZEOF(MSG));
 }
 
 // An out-of-sequence packet aborts the session and not writing into the wrong offset, and a
@@ -665,7 +665,7 @@ void test_decode_eec1(void)
     pdu2(&f, J1939_PGN_EEC1, DATA);
 
     J1939Eec1 e;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e), .val = (embed_u8)(0), .bytes = (sizeof(e)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&e), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(e)));
     J1939V.decode_eec1_args.f = &f;
     J1939V.decode_eec1_args.out = &e;
     J1939.decode_eec1(protocore_j1939_span());
@@ -678,7 +678,7 @@ void test_decode_eec1(void)
 
     // A 1-octet SPN is valid to 0xFA and a 2-octet one to 0xFAFF; above that is not available.
     embed_u8 na[8];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (na), .src = (DATA), .bytes = (sizeof(na)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (na), .src = (DATA), .bytes = (EMBED_SIZEOF(na)));
     na[1] = 0xFB;
     na[2] = 0xFF;
     na[3] = 0x00;
@@ -718,7 +718,7 @@ void test_decode_et1(void)
     pdu2(&f, J1939_PGN_ET1, DATA);
 
     J1939Et1 t;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (sizeof(t)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(t)));
     J1939V.decode_et1_args.f = &f;
     J1939V.decode_et1_args.out = &t;
     J1939.decode_et1(protocore_j1939_span());
@@ -740,7 +740,7 @@ void test_decode_ccvs(void)
     pdu2(&f, J1939_PGN_CCVS, DATA);
 
     J1939Ccvs c;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (embed_u8)(0), .bytes = (sizeof(c)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(c)));
     J1939V.decode_ccvs_args.f = &f;
     J1939V.decode_ccvs_args.out = &c;
     J1939.decode_ccvs(protocore_j1939_span());
@@ -760,7 +760,7 @@ void test_decode_vd(void)
     pdu2(&f, J1939_PGN_VD, DATA);
 
     J1939Vd v;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (embed_u8)(0), .bytes = (sizeof(v)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(v)));
     J1939V.decode_vd_args.f = &f;
     J1939V.decode_vd_args.out = &v;
     J1939.decode_vd(protocore_j1939_span());
@@ -791,7 +791,7 @@ void test_decode_lfe_amb_ic1(void)
     static const embed_u8 LFE[8] = {0xE8, 0x03, 0x00, 0x02, 0x00, 0x02, 0x7D, 0xFF};
     pdu2(&f, J1939_PGN_LFE, LFE);
     J1939Lfe l;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&l), .val = (embed_u8)(0), .bytes = (sizeof(l)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&l), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(l)));
     J1939V.decode_lfe_args.f = &f;
     J1939V.decode_lfe_args.out = &l;
     J1939.decode_lfe(protocore_j1939_span());
@@ -806,7 +806,7 @@ void test_decode_lfe_amb_ic1(void)
     static const embed_u8 AMB[8] = {0xC8, 0xA0, 0x24, 0xA0, 0x24, 0x41, 0xA0, 0x24};
     pdu2(&f, J1939_PGN_AMB, AMB);
     J1939Amb a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (sizeof(a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(a)));
     J1939V.decode_amb_args.f = &f;
     J1939V.decode_amb_args.out = &a;
     J1939.decode_amb(protocore_j1939_span());
@@ -822,7 +822,7 @@ void test_decode_lfe_amb_ic1(void)
     static const embed_u8 IC1[8] = {0xC8, 0x64, 0x3C, 0x64, 0x14, 0xA0, 0x24, 0xC8};
     pdu2(&f, J1939_PGN_IC1, IC1);
     J1939Ic1 i;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&i), .val = (embed_u8)(0), .bytes = (sizeof(i)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&i), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(i)));
     J1939V.decode_ic1_args.f = &f;
     J1939V.decode_ic1_args.out = &i;
     J1939.decode_ic1(protocore_j1939_span());
@@ -858,10 +858,10 @@ void test_decode_dm1(void)
     };
     J1939Dm1 d;
     J1939Dtc dtc[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&d), .val = (embed_u8)(0), .bytes = (sizeof(d)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (dtc), .val = (embed_u8)(0), .bytes = (sizeof(dtc)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&d), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(d)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (dtc), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(dtc)));
     J1939V.decode_dm1_args.body = BODY;
-    J1939V.decode_dm1_args.len = sizeof(BODY);
+    J1939V.decode_dm1_args.len = EMBED_SIZEOF(BODY);
     J1939V.decode_dm1_args.out = &d;
     J1939V.decode_dm1_args.out_dtcs = dtc;
     J1939V.decode_dm1_args.max = 4;
@@ -887,7 +887,7 @@ void test_decode_dm1(void)
     // The all-zero DTC is the "no active fault" placeholder and is not reported as a fault.
     static const embed_u8 NONE[6] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
     J1939V.decode_dm1_args.body = NONE;
-    J1939V.decode_dm1_args.len = sizeof(NONE);
+    J1939V.decode_dm1_args.len = EMBED_SIZEOF(NONE);
     J1939V.decode_dm1_args.out = &d;
     J1939V.decode_dm1_args.out_dtcs = dtc;
     J1939V.decode_dm1_args.max = 4;
@@ -928,7 +928,7 @@ void test_decode_dm1(void)
 
     // A caller array smaller than the DTC list stops at its capacity and not overrunning.
     J1939V.decode_dm1_args.body = BODY;
-    J1939V.decode_dm1_args.len = sizeof(BODY);
+    J1939V.decode_dm1_args.len = EMBED_SIZEOF(BODY);
     J1939V.decode_dm1_args.out = &d;
     J1939V.decode_dm1_args.out_dtcs = dtc;
     J1939V.decode_dm1_args.max = 1;
@@ -955,7 +955,7 @@ void test_the_builders_refuse_a_bad_operand(void)
         {.out = &frame, .priority = 8u, .pgn = J1939_PGN_EEC1, .data = DATA, .len = 8u},
         {.out = &frame, .priority = 6u, .pgn = 0x40000u, .data = DATA, .len = 8u},
     };
-    for (embed_word k = 0u; k < sizeof(messages) / sizeof(messages[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(messages) / EMBED_SIZEOF(messages[0]); k++)
     {
         J1939V.build_message_args = messages[k];
         J1939.build_message(protocore_j1939_span());
@@ -979,7 +979,7 @@ void test_the_builders_refuse_a_bad_operand(void)
         {.out = &frame, .pgn = J1939_PGN_DM1, .total_size = PROTOCORE_J1939_TP_MAX + 1u},
         {.out = &frame, .pgn = 0x40000u, .total_size = 9u},
     };
-    for (embed_word k = 0u; k < sizeof(announces) / sizeof(announces[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(announces) / EMBED_SIZEOF(announces[0]); k++)
     {
         J1939V.build_bam_cm_args = announces[k];
         J1939.build_bam_cm(protocore_j1939_span());
@@ -993,7 +993,7 @@ void test_the_builders_refuse_a_bad_operand(void)
         {.out = &frame, .seq = 1u, .chunk = DATA, .chunk_len = 8u},
         {.out = &frame, .seq = 1u, .chunk = EMBED_NULL, .chunk_len = 7u},
     };
-    for (embed_word k = 0u; k < sizeof(packets) / sizeof(packets[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(packets) / EMBED_SIZEOF(packets[0]); k++)
     {
         J1939V.build_tp_dt_args = packets[k];
         J1939.build_tp_dt(protocore_j1939_span());
@@ -1080,7 +1080,7 @@ void test_the_decoders_refuse_a_frame_that_is_not_theirs(void)
     } values;
     static const embed_u32 PGNS[] = {J1939_PGN_EEC1, J1939_PGN_ET1, J1939_PGN_LFE, J1939_PGN_AMB,
                                      J1939_PGN_IC1,  J1939_PGN_VD,  J1939_PGN_CCVS};
-    for (embed_word k = 0u; k < sizeof(PGNS) / sizeof(PGNS[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(PGNS) / EMBED_SIZEOF(PGNS[0]); k++)
     {
         CanFrame whole;
         CanFrame part;
@@ -1098,7 +1098,7 @@ void test_the_decoders_refuse_a_frame_that_is_not_theirs(void)
             {&whole, &values, EMBED_TRUE}, {EMBED_NULL, &values, EMBED_FALSE}, {&whole, EMBED_NULL, EMBED_FALSE},
             {&part, &values, EMBED_FALSE}, {&other, &values, EMBED_FALSE},
         };
-        for (embed_word c = 0u; c < sizeof(calls) / sizeof(calls[0]); c++)
+        for (embed_word c = 0u; c < EMBED_SIZEOF(calls) / EMBED_SIZEOF(calls[0]); c++)
         {
             J1939V.decode_eec1_args = (J1939DecodeEec1Args){calls[c].frame, calls[c].out};
             J1939V.decode_et1_args = (J1939DecodeEt1Args){calls[c].frame, calls[c].out};
@@ -1122,7 +1122,7 @@ void test_dm1_counts_the_codes_with_no_table(void)
     static const embed_u8 BODY[14] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 3u, 0u, 5u, 0u, 0u, 0u};
     J1939Dm1 dm1;
     J1939V.decode_dm1_args =
-        (J1939DecodeDm1Args){.body = BODY, .len = sizeof(BODY), .out = &dm1, .out_dtcs = EMBED_NULL, .max = 4u};
+        (J1939DecodeDm1Args){.body = BODY, .len = EMBED_SIZEOF(BODY), .out = &dm1, .out_dtcs = EMBED_NULL, .max = 4u};
     J1939.decode_dm1(protocore_j1939_span());
     TEST_ASSERT_TRUE(J1939V.ok);
     // The first block is the placeholder, the second has FMI 3, and the third has SPN 5

@@ -41,7 +41,7 @@ __attribute__((constructor)) static void coverage_dump_install(void)
         embed_u64 mask;
     } action = {coverage_dump_stop, COVERAGE_HAS_RESTORER, coverage_dump_stop, 0u};
     // Explicit casts give each operand the width of a register
-    const long mask_size = (long)sizeof(action.mask);
+    const long mask_size = (long)EMBED_SIZEOF(action.mask);
     (void)protocore_linux_call(__NR_rt_sigaction, COVERAGE_SIGNAL_TERM, (long)&action, 0, mask_size);
     (void)protocore_linux_call(__NR_rt_sigaction, COVERAGE_SIGNAL_INT, (long)&action, 0, mask_size);
 }

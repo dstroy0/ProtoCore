@@ -304,7 +304,7 @@ void protocore_resp_parse_reply(const embed_u8 *work)
     const embed_word header_from = 1;
     const char *const crlf =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (const char *)buf + header_from, .cap = len - header_from,
-                   .other = "\r\n", .other_cap = sizeof("\r\n"), .other_len = sizeof("\r\n") - 1u);
+                   .other = "\r\n", .other_cap = EMBED_SIZEOF("\r\n"), .other_len = EMBED_SIZEOF("\r\n") - 1u);
     if (crlf == EMBED_NULL)
     {
         return; // the header line is not fully buffered

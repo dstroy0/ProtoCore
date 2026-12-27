@@ -50,8 +50,8 @@ void dbench_run(void)
         volatile embed_word sink = 0;
         static char jbuf[512];
         static embed_u8 cbuf[512];
-        DBENCH_OP("Senml.json_build (3 recs)", 200000, sink += senml_json(jbuf, sizeof(jbuf), recs, 3));
-        DBENCH_OP("Senml.binary_build CBOR (3 recs)", 200000, sink += senml_cbor(cbuf, sizeof(cbuf), recs, 3));
+        DBENCH_OP("Senml.json_build (3 recs)", 200000, sink += senml_json(jbuf, EMBED_SIZEOF(jbuf), recs, 3));
+        DBENCH_OP("Senml.binary_build CBOR (3 recs)", 200000, sink += senml_cbor(cbuf, EMBED_SIZEOF(cbuf), recs, 3));
         (void)sink;
         DBENCH_DONE();
     }

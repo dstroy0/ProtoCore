@@ -41,12 +41,12 @@ void dbench_run(void)
     // Wrap the record body in a real RSP_UD long frame once; parse benches this exact buffer.
     static embed_u8 frame[64];
     MbusV.build_long_args.buf = frame;
-    MbusV.build_long_args.cap = sizeof(frame);
+    MbusV.build_long_args.cap = EMBED_SIZEOF(frame);
     MbusV.build_long_args.c = MBUS_C_RSP_UD;
     MbusV.build_long_args.a = 0x01;
     MbusV.build_long_args.ci = MBUS_CI_RSP_VARIABLE;
     MbusV.build_long_args.data = record_body;
-    MbusV.build_long_args.data_len = (embed_u8)sizeof(record_body);
+    MbusV.build_long_args.data_len = (embed_u8)EMBED_SIZEOF(record_body);
     Mbus.build_long(mbus_work);
     embed_word frame_len = MbusV.n;
     static embed_u8 out[16];
@@ -60,18 +60,18 @@ void dbench_run(void)
 
         // Short-frame builder (SND_NKE link reset): start/CS/stop over just C + A.
         MbusV.build_snd_nke_args.buf = out;
-        MbusV.build_snd_nke_args.cap = sizeof(out);
+        MbusV.build_snd_nke_args.cap = EMBED_SIZEOF(out);
         MbusV.build_snd_nke_args.a = 0x05;
         DBENCH_OP("Mbus.build_snd_nke", 100000, sink += (Mbus.build_snd_nke(mbus_work), MbusV.n));
 
         // Long-frame builder: framing + 8-bit sum checksum over the 23-octet record body.
         MbusV.build_long_args.buf = frame;
-        MbusV.build_long_args.cap = sizeof(frame);
+        MbusV.build_long_args.cap = EMBED_SIZEOF(frame);
         MbusV.build_long_args.c = MBUS_C_RSP_UD;
         MbusV.build_long_args.a = 0x01;
         MbusV.build_long_args.ci = MBUS_CI_RSP_VARIABLE;
         MbusV.build_long_args.data = record_body;
-        MbusV.build_long_args.data_len = (embed_u8)sizeof(record_body);
+        MbusV.build_long_args.data_len = (embed_u8)EMBED_SIZEOF(record_body);
         DBENCH_OP("Mbus.build_long", 50000, sink += (Mbus.build_long(mbus_work), MbusV.n));
 
         // Parser: validates start/stop, doubled length, and re-sums the checksum. Bulk => MB/s too.
@@ -87,7 +87,7 @@ void dbench_run(void)
                 embed_word p = 0;
                 MbusRecord r;
                 MbusV.record_next_args.body = record_body;
-                MbusV.record_next_args.len = sizeof(record_body);
+                MbusV.record_next_args.len = EMBED_SIZEOF(record_body);
                 MbusV.record_next_args.pos = &p;
                 MbusV.record_next_args.out = &r;
                 while ((Mbus.record_next(mbus_work), MbusV.ok))

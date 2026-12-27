@@ -31,54 +31,61 @@ WebDavMethod protocore_webdav_method(const embed_u8 *work, const char *m)
     {
         return DAV_M_UNSUPPORTED;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "OPTIONS", .cap = sizeof("OPTIONS"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "OPTIONS", .cap = EMBED_SIZEOF("OPTIONS"),
                    .ci = EMBED_FALSE))
     {
         return DAV_M_OPTIONS;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "GET", .cap = sizeof("GET"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "GET", .cap = EMBED_SIZEOF("GET"), .ci = EMBED_FALSE))
     {
         return DAV_M_GET;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "HEAD", .cap = sizeof("HEAD"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "HEAD", .cap = EMBED_SIZEOF("HEAD"),
+                   .ci = EMBED_FALSE))
     {
         return DAV_M_HEAD;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "PUT", .cap = sizeof("PUT"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "PUT", .cap = EMBED_SIZEOF("PUT"), .ci = EMBED_FALSE))
     {
         return DAV_M_PUT;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "DELETE", .cap = sizeof("DELETE"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "DELETE", .cap = EMBED_SIZEOF("DELETE"),
+                   .ci = EMBED_FALSE))
     {
         return DAV_M_DELETE;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "PROPFIND", .cap = sizeof("PROPFIND"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "PROPFIND", .cap = EMBED_SIZEOF("PROPFIND"),
                    .ci = EMBED_FALSE))
     {
         return DAV_M_PROPFIND;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "PROPPATCH", .cap = sizeof("PROPPATCH"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "PROPPATCH", .cap = EMBED_SIZEOF("PROPPATCH"),
                    .ci = EMBED_FALSE))
     {
         return DAV_M_PROPPATCH;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "MKCOL", .cap = sizeof("MKCOL"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "MKCOL", .cap = EMBED_SIZEOF("MKCOL"),
+                   .ci = EMBED_FALSE))
     {
         return DAV_M_MKCOL;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "COPY", .cap = sizeof("COPY"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "COPY", .cap = EMBED_SIZEOF("COPY"),
+                   .ci = EMBED_FALSE))
     {
         return DAV_M_COPY;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "MOVE", .cap = sizeof("MOVE"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "MOVE", .cap = EMBED_SIZEOF("MOVE"),
+                   .ci = EMBED_FALSE))
     {
         return DAV_M_MOVE;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "LOCK", .cap = sizeof("LOCK"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "LOCK", .cap = EMBED_SIZEOF("LOCK"),
+                   .ci = EMBED_FALSE))
     {
         return DAV_M_LOCK;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "UNLOCK", .cap = sizeof("UNLOCK"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = m, .other = "UNLOCK", .cap = EMBED_SIZEOF("UNLOCK"),
+                   .ci = EMBED_FALSE))
     {
         return DAV_M_UNLOCK;
     }
@@ -93,15 +100,17 @@ int protocore_webdav_depth(const embed_u8 *work, const char *depth_hdr, int dflt
     {
         return dflt;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = depth_hdr, .other = "0", .cap = sizeof("0"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = depth_hdr, .other = "0", .cap = EMBED_SIZEOF("0"),
+                   .ci = EMBED_FALSE))
     {
         return 0;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = depth_hdr, .other = "1", .cap = sizeof("1"), .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = depth_hdr, .other = "1", .cap = EMBED_SIZEOF("1"),
+                   .ci = EMBED_FALSE))
     {
         return 1;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = depth_hdr, .other = "infinity", .cap = sizeof("infinity"),
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = depth_hdr, .other = "infinity", .cap = EMBED_SIZEOF("infinity"),
                    .ci = EMBED_FALSE))
     {
         return PROTOCORE_DAV_DEPTH_INFINITY;
@@ -178,7 +187,7 @@ static void doc_escaped(DavDoc *doc, const char *part)
     while (rest > 0u)
     {
         const embed_word run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = part, .cap = rest,
-                                          .other = DAV_XML_MARKS, .other_cap = sizeof(DAV_XML_MARKS));
+                                          .other = DAV_XML_MARKS, .other_cap = EMBED_SIZEOF(DAV_XML_MARKS));
         doc_put(doc, part, run);
         part += run;
         rest -= run;
@@ -276,7 +285,7 @@ embed_word protocore_webdav_ms_entry(const embed_u8 *work, char *buf, embed_word
                                      const char *content_type)
 {
     (void)work;
-    const embed_word end_len = sizeof(DAV_MS_END) - 1u;
+    const embed_word end_len = EMBED_SIZEOF(DAV_MS_END) - 1u;
     DavDoc doc = {buf, cap > end_len ? cap - end_len : 0u, len, EMBED_TRUE};
 
     doc_text(&doc, "  <D:response>\n    <D:href>");
@@ -321,7 +330,7 @@ static embed_bool prop_tag_echo(const char *body, embed_word start, embed_word e
 {
     const embed_word open_end = self_closed ? end - 1 : end;
     const embed_word trail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = &body[start], .cap = open_end - start,
-                                        .other = " \t\r\n", .other_cap = sizeof(" \t\r\n"), .ci = EMBED_FALSE);
+                                        .other = " \t\r\n", .other_cap = EMBED_SIZEOF(" \t\r\n"), .ci = EMBED_FALSE);
     const embed_word tl = open_end - start - trail;
     if (tl == 0 || EMBED_CALL(memor.chr, MemoriaCfg, .src = &body[start], .bytes = tl, .val = '<') != EMBED_NULL)
     {
@@ -343,7 +352,7 @@ static embed_word prop_value_skip(const char *body, embed_word body_len, embed_w
     }
     const embed_word from = end + 1;
     const char *close = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = body + from, .cap = body_len - from,
-                                   .other = "</", .other_cap = sizeof("</"), .ci = EMBED_FALSE);
+                                   .other = "</", .other_cap = EMBED_SIZEOF("</"), .ci = EMBED_FALSE);
     const char *gt = close ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = close,
                                                       .bytes = body_len - (embed_word)(close - body), .val = '>')
                            : EMBED_NULL;
@@ -400,7 +409,7 @@ embed_word protocore_webdav_proppatch_ms(const embed_u8 *work, char *buf, embed_
         // The name ends at white space, at the '/' of a tag that closes itself, or at the '>'.
         const embed_word name_end =
             start + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = body + start, .cap = end - start,
-                               .other = " \t\r\n/", .other_cap = sizeof(" \t\r\n/"));
+                               .other = " \t\r\n/", .other_cap = EMBED_SIZEOF(" \t\r\n/"));
         // The local name comes after the last ':' of the qualified name.
         const char *colon = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = body + start, .cap = name_end - start,
                                        .byte = (embed_u8)':');
@@ -489,7 +498,7 @@ static embed_bool dav_path_holds(const char *parent, embed_word parent_len, cons
 
 static embed_word dav_lock_len(const DavLock *l)
 {
-    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->path, .cap = sizeof(l->path));
+    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->path, .cap = EMBED_SIZEOF(l->path));
 }
 
 // True when the scope of lock @p l covers the path of @p n characters at @p path. The scope of a lock with Depth
@@ -513,7 +522,7 @@ static embed_bool dav_lock_presented(const DavLock *l, const char *if_header)
     {
         return EMBED_FALSE;
     }
-    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->token, .cap = sizeof(l->token));
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->token, .cap = EMBED_SIZEOF(l->token));
     const char *const at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = if_header, .cap = PROTOCORE_WORD_MAX,
                                       .other = l->token, .other_cap = len + 1u, .ci = EMBED_FALSE);
     return (embed_bool)(at != EMBED_NULL && at != if_header && at[-1] == '<' && at[len] == '>');
@@ -571,7 +580,7 @@ const DavLock *protocore_webdav_lock_acquire(const embed_u8 *work, DavLockTable 
         return EMBED_NULL;
     }
     char np[PROTOCORE_DAV_LOCK_PATH_MAX];
-    if (!dav_lock_norm(np, sizeof(np), path))
+    if (!dav_lock_norm(np, EMBED_SIZEOF(np), path))
     {
         return EMBED_NULL;
     }
@@ -602,8 +611,8 @@ const DavLock *protocore_webdav_lock_acquire(const embed_u8 *work, DavLockTable 
             continue;
         }
         // The two tests above hold the path and the token to these sizes.
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = l->path, .src = np, .cap = sizeof(l->path));
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = l->token, .src = token, .cap = sizeof(l->token));
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = l->path, .src = np, .cap = EMBED_SIZEOF(l->path));
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = l->token, .src = token, .cap = EMBED_SIZEOF(l->token));
         l->exclusive = exclusive;
         l->depth_infinity = depth_infinity;
         l->expiry_s = expiry_s;
@@ -649,7 +658,7 @@ const DavLock *protocore_webdav_lock_refresh(const embed_u8 *work, DavLockTable 
     {
         DavLock *l = &t->locks[i];
         if (l->active && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = l->token, .other = token,
-                                    .cap = sizeof(l->token), .ci = EMBED_FALSE))
+                                    .cap = EMBED_SIZEOF(l->token), .ci = EMBED_FALSE))
         {
             l->expiry_s = new_expiry_s;
             return l;
@@ -691,7 +700,7 @@ const DavLock *protocore_webdav_lock_of(const embed_u8 *work, const DavLockTable
     {
         const DavLock *const l = &t->locks[i];
         if (dav_lock_here(t, l) && dav_lock_covers(l, path, n) &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = l->token, .other = token, .cap = sizeof(l->token),
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = l->token, .other = token, .cap = EMBED_SIZEOF(l->token),
                        .ci = EMBED_FALSE))
         {
             return l;
@@ -729,7 +738,7 @@ embed_bool protocore_webdav_lock_release(const embed_u8 *work, DavLockTable *t, 
     for (embed_word i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
         if (t->locks[i].active && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = t->locks[i].token, .other = token,
-                                             .cap = sizeof(t->locks[i].token), .ci = EMBED_FALSE))
+                                             .cap = EMBED_SIZEOF(t->locks[i].token), .ci = EMBED_FALSE))
         {
             t->locks[i].active = EMBED_FALSE;
             return EMBED_TRUE;
@@ -794,19 +803,19 @@ embed_bool protocore_webdav_if_token(const embed_u8 *work, const char *if_header
     // search below.
     const embed_word if_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = if_header, .cap = PROTOCORE_WORD_MAX);
     const char *lp = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = if_header, .cap = if_len, .other = "(",
-                                .other_cap = sizeof("("), .ci = EMBED_FALSE);
+                                .other_cap = EMBED_SIZEOF("("), .ci = EMBED_FALSE);
     if (!lp)
     {
         return EMBED_FALSE;
     }
     const char *lt = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = lp, .cap = if_len - (embed_word)(lp - if_header),
-                                .other = "<", .other_cap = sizeof("<"), .ci = EMBED_FALSE);
+                                .other = "<", .other_cap = EMBED_SIZEOF("<"), .ci = EMBED_FALSE);
     if (!lt)
     {
         return EMBED_FALSE;
     }
     const char *gt = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = lt, .cap = if_len - (embed_word)(lt - if_header),
-                                .other = ">", .other_cap = sizeof(">"), .ci = EMBED_FALSE);
+                                .other = ">", .other_cap = EMBED_SIZEOF(">"), .ci = EMBED_FALSE);
     if (!gt)
     {
         return EMBED_FALSE;

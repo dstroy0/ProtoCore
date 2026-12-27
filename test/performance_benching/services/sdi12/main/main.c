@@ -31,7 +31,7 @@ void dbench_run(void)
         // Every entry call stays inside DBENCH_OP so the timed loop measures the codec, not the
         // read that follows it. The args do not vary across iterations. Thus they are staged once.
         Sdi12V.build_measure_args.buf = buf;
-        Sdi12V.build_measure_args.cap = sizeof(buf);
+        Sdi12V.build_measure_args.cap = EMBED_SIZEOF(buf);
         Sdi12V.build_measure_args.addr = '3';
         Sdi12V.build_measure_args.with_crc = EMBED_TRUE;
         DBENCH_OP("Sdi12.build_measure (CRC)", 200000, (Sdi12.build_measure(sdi12_work), sink += Sdi12V.n));
@@ -39,7 +39,7 @@ void dbench_run(void)
         embed_u16 ready;
         embed_u8 nval;
         Sdi12V.parse_measure_args.resp = measure_resp;
-        Sdi12V.parse_measure_args.len = sizeof(measure_resp) - 1;
+        Sdi12V.parse_measure_args.len = EMBED_SIZEOF(measure_resp) - 1;
         Sdi12V.parse_measure_args.addr = &addr;
         Sdi12V.parse_measure_args.ready_sec = &ready;
         Sdi12V.parse_measure_args.num_values = &nval;
@@ -47,7 +47,7 @@ void dbench_run(void)
         float vals[8];
         embed_word n;
         Sdi12V.parse_values_args.resp = values_resp;
-        Sdi12V.parse_values_args.len = sizeof(values_resp) - 1;
+        Sdi12V.parse_values_args.len = EMBED_SIZEOF(values_resp) - 1;
         Sdi12V.parse_values_args.out = vals;
         Sdi12V.parse_values_args.max = 8;
         Sdi12V.parse_values_args.n = &n;

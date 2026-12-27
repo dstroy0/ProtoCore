@@ -103,7 +103,7 @@ static embed_bool octet_is(const char *p, const char *e, char octet)
 static const char *space_skip(const char *p, const char *e)
 {
     return p + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = (embed_word)(e - p), .other = kJsonSpace,
-                          .other_cap = sizeof(kJsonSpace));
+                          .other_cap = EMBED_SIZEOF(kJsonSpace));
 }
 
 // Find the end of the JSON string whose text starts at @p p, inside [p, e). Give the closing quotation mark, or
@@ -115,7 +115,7 @@ static const char *string_end(const char *p, const char *e)
     for (;;)
     {
         q += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (embed_word)(e - q),
-                        .other = kJsonStringStop, .other_cap = sizeof(kJsonStringStop));
+                        .other = kJsonStringStop, .other_cap = EMBED_SIZEOF(kJsonStringStop));
         if (octet_is(q, e, '"'))
         {
             return q;
@@ -138,7 +138,7 @@ static const char *value_end(const char *p, const char *e)
         if (depth != 0u)
         {
             p += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (embed_word)(e - p),
-                            .other = kJsonNestStop, .other_cap = sizeof(kJsonNestStop));
+                            .other = kJsonNestStop, .other_cap = EMBED_SIZEOF(kJsonNestStop));
         }
         if (octet_is(p, e, '"'))
         {
@@ -166,7 +166,7 @@ static const char *value_end(const char *p, const char *e)
         else
         {
             const embed_word scalar = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (embed_word)(e - p),
-                                                 .other = kJsonScalarEnd, .other_cap = sizeof(kJsonScalarEnd));
+                                                 .other = kJsonScalarEnd, .other_cap = EMBED_SIZEOF(kJsonScalarEnd));
             return scalar != 0u ? p + scalar : EMBED_NULL;
         }
     } while (depth != 0u);
@@ -248,7 +248,7 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
         for (;;)
         {
             q += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (embed_word)(e - q),
-                            .other = kJsonArrayStop, .other_cap = sizeof(kJsonArrayStop));
+                            .other = kJsonArrayStop, .other_cap = EMBED_SIZEOF(kJsonArrayStop));
             if (q >= e || *q == '\0')
             {
                 return EMBED_FALSE;
@@ -276,7 +276,7 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
             q++;
         }
         const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = q, .cap = (embed_word)(e - q),
-                                             .other = kDigits, .other_cap = sizeof(kDigits));
+                                             .other = kDigits, .other_cap = EMBED_SIZEOF(kDigits));
         if (digits == 0u)
         {
             return EMBED_FALSE; // a '-' alone is no number
@@ -298,7 +298,7 @@ static embed_bool hex4(const char *p, embed_u32 *out)
     for (embed_word k = 0u; k < 4u; k++)
     {
         const char *const at = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = kHexDigits,
-                                                        .bytes = sizeof(kHexDigits) - 1u, .val = (embed_u8)p[k]);
+                                                        .bytes = EMBED_SIZEOF(kHexDigits) - 1u, .val = (embed_u8)p[k]);
         if (!at)
         {
             return EMBED_FALSE;
@@ -322,8 +322,9 @@ static embed_word json_escape(const char *p, embed_word left, embed_u32 *cp)
 {
     if (p[1] != 'u')
     {
-        const char *const at = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = kJsonEscapeName,
-                                                        .bytes = sizeof(kJsonEscapeName) - 1u, .val = (embed_u8)p[1]);
+        const char *const at =
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = kJsonEscapeName,
+                                     .bytes = EMBED_SIZEOF(kJsonEscapeName) - 1u, .val = (embed_u8)p[1]);
         if (!at)
         {
             return 0u;
@@ -392,7 +393,7 @@ static embed_bool json_unescape(const char *v, embed_word vl, char *out, embed_w
     for (;;)
     {
         const embed_word run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = v + i, .cap = vl - i,
-                                          .other = kJsonStringRaw, .other_cap = sizeof(kJsonStringRaw));
+                                          .other = kJsonStringRaw, .other_cap = EMBED_SIZEOF(kJsonStringRaw));
         if (o + run >= cap)
         {
             return EMBED_FALSE;
@@ -634,7 +635,7 @@ static embed_bool parse_rsa_jwk(const embed_u8 *work, const char *s, const char 
     embed_u8 *const n_octets = cell + OIDC_JWK_B64_LEN;
     embed_u8 *const e_octets = n_octets + OIDC_JWK_N_LEN;
     if (!jwk_uint(work, s, e, "n", cell, n_octets, OIDC_JWK_N_LEN, key->n, PROTOCORE_OIDC_RSA_BYTES) ||
-        !jwk_uint(work, s, e, "e", cell, e_octets, OIDC_JWK_E_LEN, key->e, sizeof(key->e)))
+        !jwk_uint(work, s, e, "e", cell, e_octets, OIDC_JWK_E_LEN, key->e, EMBED_SIZEOF(key->e)))
     {
         return EMBED_FALSE;
     }
@@ -673,7 +674,7 @@ void protocore_oidc_token_kid(const embed_u8 *work)
     if (hn != 0u)
     {
         hdr[hn] = '\0';
-        OidcV.ok = get_str((const char *)hdr, (const char *)hdr + hn, "kid", OidcV.text, sizeof(OidcV.text));
+        OidcV.ok = get_str((const char *)hdr, (const char *)hdr + hn, "kid", OidcV.text, EMBED_SIZEOF(OidcV.text));
     }
     protocore_plain_guard()->buf_release(hdr, protocore_plain_owner());
 }
@@ -762,8 +763,10 @@ static embed_bool signature_holds(const OidcCompact *parts, const protocore_oidc
     {
         return EMBED_FALSE;
     }
-    const RsaKey rsa_key = {
-        .modulus = key->n, .modulus_len = sizeof(key->n), .exponent = key->e, .exponent_len = sizeof(key->e)};
+    const RsaKey rsa_key = {.modulus = key->n,
+                            .modulus_len = EMBED_SIZEOF(key->n),
+                            .exponent = key->e,
+                            .exponent_len = EMBED_SIZEOF(key->e)};
     // Explicit casts: the text of the token is octets, and its end comes after its start.
     const RsaMessage message = {.text = (const embed_u8 *)parts->header,
                                 .len = (embed_word)(parts->payload + parts->payload_len - parts->header),
@@ -858,8 +861,8 @@ static protocore_oidc_result verify_parts(const embed_u8 *work, const OidcCompac
     }
 
     OidcV.claims.exp = exp;
-    get_str(ps, pe, "sub", OidcV.claims.sub, sizeof(OidcV.claims.sub));
-    get_str(ps, pe, "email", OidcV.claims.email, sizeof(OidcV.claims.email));
+    get_str(ps, pe, "sub", OidcV.claims.sub, EMBED_SIZEOF(OidcV.claims.sub));
+    get_str(ps, pe, "email", OidcV.claims.email, EMBED_SIZEOF(OidcV.claims.email));
     get_int64(ps, pe, "iat", &OidcV.claims.iat);
     return PROTOCORE_OIDC_OK;
 }

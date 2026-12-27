@@ -32,15 +32,15 @@ void dbench_run(void)
     // An app-layer fragment, small enough to fit one 16-octet data block (from test_dnp3.cpp).
     static const embed_u8 user_small[] = {0xC0, 0x01, 0x3C, 0x02, 0x06};
 
-    for (embed_word i = 0; i < sizeof(s_user_large); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(s_user_large); i++)
     {
         s_user_large[i] = (embed_u8)(i + 1);
     }
 
-    s_frame_small_len = protocore_dnp3_build_frame(s_frame_small, sizeof(s_frame_small), 0x44, 0x1234, 0x0A0B,
-                                                   user_small, sizeof(user_small));
-    s_frame_large_len = protocore_dnp3_build_frame(s_frame_large, sizeof(s_frame_large), 0x44, 0x1234, 0x0A0B,
-                                                   s_user_large, sizeof(s_user_large));
+    s_frame_small_len = protocore_dnp3_build_frame(s_frame_small, EMBED_SIZEOF(s_frame_small), 0x44, 0x1234, 0x0A0B,
+                                                   user_small, EMBED_SIZEOF(user_small));
+    s_frame_large_len = protocore_dnp3_build_frame(s_frame_large, EMBED_SIZEOF(s_frame_large), 0x44, 0x1234, 0x0A0B,
+                                                   s_user_large, EMBED_SIZEOF(s_user_large));
 
     static embed_u8 out_small[64];
     static embed_u8 out_large[DNP3_MAX_USER_DATA];
@@ -55,20 +55,20 @@ void dbench_run(void)
         Dnp3Frame f;
         embed_word user_len;
 
-        DBENCH_BULK("protocore_dnp3_crc (250B)", 2000, sizeof(s_user_large),
-                    sink16 += protocore_dnp3_crc(s_user_large, sizeof(s_user_large)));
+        DBENCH_BULK("protocore_dnp3_crc (250B)", 2000, EMBED_SIZEOF(s_user_large),
+                    sink16 += protocore_dnp3_crc(s_user_large, EMBED_SIZEOF(s_user_large)));
         DBENCH_OP("protocore_dnp3_build_frame (5B)", 20000,
-                  sink += protocore_dnp3_build_frame(build_scratch_small, sizeof(build_scratch_small), 0x44, 0x1234,
-                                                     0x0A0B, user_small, sizeof(user_small)));
+                  sink += protocore_dnp3_build_frame(build_scratch_small, EMBED_SIZEOF(build_scratch_small), 0x44,
+                                                     0x1234, 0x0A0B, user_small, EMBED_SIZEOF(user_small)));
         DBENCH_OP("protocore_dnp3_build_frame (250B)", 2000,
-                  sink += protocore_dnp3_build_frame(build_scratch_large, sizeof(build_scratch_large), 0x44, 0x1234,
-                                                     0x0A0B, s_user_large, sizeof(s_user_large)));
+                  sink += protocore_dnp3_build_frame(build_scratch_large, EMBED_SIZEOF(build_scratch_large), 0x44,
+                                                     0x1234, 0x0A0B, s_user_large, EMBED_SIZEOF(s_user_large)));
         DBENCH_OP("protocore_dnp3_parse_frame (5B)", 20000,
-                  sink += protocore_dnp3_parse_frame(s_frame_small, s_frame_small_len, &f, out_small, sizeof(out_small),
-                                                     &user_len));
+                  sink += protocore_dnp3_parse_frame(s_frame_small, s_frame_small_len, &f, out_small,
+                                                     EMBED_SIZEOF(out_small), &user_len));
         DBENCH_OP("protocore_dnp3_parse_frame (250B)", 2000,
-                  sink += protocore_dnp3_parse_frame(s_frame_large, s_frame_large_len, &f, out_large, sizeof(out_large),
-                                                     &user_len));
+                  sink += protocore_dnp3_parse_frame(s_frame_large, s_frame_large_len, &f, out_large,
+                                                     EMBED_SIZEOF(out_large), &user_len));
         (void)sink16;
         (void)sink;
         DBENCH_DONE();

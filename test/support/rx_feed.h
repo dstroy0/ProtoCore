@@ -23,7 +23,7 @@ static inline void rx_reset(TcpConn *c)
 // address. Thus a ring of all zero bytes is one nothing has laid.
 static inline void rx_ensure(TcpConn *c)
 {
-    for (embed_word i = 0; i < sizeof(c->rx.opaque); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(c->rx.opaque); i++)
     {
         if (c->rx.opaque[i] != 0u)
         {

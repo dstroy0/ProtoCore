@@ -28,7 +28,7 @@ void tearDown(void)
 void test_crc_ccitt_published_check_value(void)
 {
     static const embed_u8 CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
-    TEST_ASSERT_EQUAL_HEX16(0x29B1u, protocore_c37118_crc(CHECK, sizeof(CHECK)));
+    TEST_ASSERT_EQUAL_HEX16(0x29B1u, protocore_c37118_crc(CHECK, EMBED_SIZEOF(CHECK)));
     // init 0xFFFF. Thus the CRC of the empty message is the initial register, and not 0.
     TEST_ASSERT_EQUAL_HEX16(0xFFFFu, protocore_c37118_crc(CHECK, 0));
 }
@@ -39,7 +39,7 @@ void test_command_frame_field_layout(void)
 {
     embed_u8 buf[64];
     embed_word n =
-        protocore_c37118_build_command(buf, sizeof(buf), 0x0007u, 0x11223344u, 0x00A0B0C0u, C37118_CMD_DATA_ON);
+        protocore_c37118_build_command(buf, EMBED_SIZEOF(buf), 0x0007u, 0x11223344u, 0x00A0B0C0u, C37118_CMD_DATA_ON);
 
     TEST_ASSERT_EQUAL_UINT(18u, n); // C37118_MIN_FRAME (16) + the 2-octet command word
     TEST_ASSERT_EQUAL_HEX8(0xAAu, buf[0]);
@@ -72,13 +72,13 @@ void test_frame_round_trip(void)
                                      C37118_TYPE_CFG2, C37118_TYPE_CMD,    C37118_TYPE_CFG3};
     static const embed_u8 PAYLOAD[5] = {0xDE, 0xAD, 0xBE, 0xEF, 0x01};
 
-    for (embed_word i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(TYPES) / EMBED_SIZEOF(TYPES[0]); i++)
     {
         embed_u8 buf[64];
         C37118Frame f;
-        embed_word n = protocore_c37118_build_frame(buf, sizeof(buf), TYPES[i], C37118_VERSION_2011, 0xBEEFu,
-                                                    0x5F5E1000u, 0x00FFFFFFu, PAYLOAD, sizeof(PAYLOAD));
-        TEST_ASSERT_EQUAL_UINT(16u + sizeof(PAYLOAD), n);
+        embed_word n = protocore_c37118_build_frame(buf, EMBED_SIZEOF(buf), TYPES[i], C37118_VERSION_2011, 0xBEEFu,
+                                                    0x5F5E1000u, 0x00FFFFFFu, PAYLOAD, EMBED_SIZEOF(PAYLOAD));
+        TEST_ASSERT_EQUAL_UINT(16u + EMBED_SIZEOF(PAYLOAD), n);
         TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
         TEST_ASSERT_EQUAL_UINT8(TYPES[i], f.type);
         TEST_ASSERT_EQUAL_UINT8(C37118_VERSION_2011, f.version);
@@ -86,15 +86,15 @@ void test_frame_round_trip(void)
         TEST_ASSERT_EQUAL_HEX16(0xBEEFu, f.idcode);
         TEST_ASSERT_EQUAL_HEX32(0x5F5E1000u, f.soc);
         TEST_ASSERT_EQUAL_HEX32(0x00FFFFFFu, f.fracsec);
-        TEST_ASSERT_EQUAL_UINT(sizeof(PAYLOAD), f.data_len);
-        TEST_ASSERT_EQUAL_UINT8_ARRAY(PAYLOAD, f.data, sizeof(PAYLOAD));
+        TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(PAYLOAD), f.data_len);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(PAYLOAD, f.data, EMBED_SIZEOF(PAYLOAD));
     }
 
     // The version nibble goes through independently of the type field.
     embed_u8 buf[32];
     C37118Frame f;
-    embed_word n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2005, 1u, 0u, 0u,
-                                                EMBED_NULL, 0);
+    embed_word n = protocore_c37118_build_frame(buf, EMBED_SIZEOF(buf), C37118_TYPE_DATA, C37118_VERSION_2005, 1u, 0u,
+                                                0u, EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_UINT(16u, n);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_EQUAL_UINT8(C37118_VERSION_2005, f.version);
@@ -106,12 +106,12 @@ void test_command_word_round_trip(void)
 {
     static const embed_u16 CMDS[] = {C37118_CMD_DATA_OFF,  C37118_CMD_DATA_ON,   C37118_CMD_SEND_HDR,
                                      C37118_CMD_SEND_CFG1, C37118_CMD_SEND_CFG2, C37118_CMD_SEND_CFG3};
-    for (embed_word i = 0; i < sizeof(CMDS) / sizeof(CMDS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CMDS) / EMBED_SIZEOF(CMDS[0]); i++)
     {
         embed_u8 buf[32];
         C37118Frame f;
         embed_u16 got = 0;
-        embed_word n = protocore_c37118_build_command(buf, sizeof(buf), 42u, 0u, 0u, CMDS[i]);
+        embed_word n = protocore_c37118_build_command(buf, EMBED_SIZEOF(buf), 42u, 0u, 0u, CMDS[i]);
         TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
         TEST_ASSERT_EQUAL_UINT8(C37118_TYPE_CMD, f.type);
         TEST_ASSERT_TRUE(protocore_c37118_parse_command(&f, &got));
@@ -121,8 +121,8 @@ void test_command_word_round_trip(void)
     embed_u8 data[32];
     C37118Frame df;
     embed_u16 cmd = 0;
-    embed_word n = protocore_c37118_build_frame(data, sizeof(data), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u,
-                                                (const embed_u8 *)"\x00\x02", 2);
+    embed_word n = protocore_c37118_build_frame(data, EMBED_SIZEOF(data), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u,
+                                                0u, (const embed_u8 *)"\x00\x02", 2);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(data, n, &df));
     TEST_ASSERT_FALSE(protocore_c37118_parse_command(&df, &cmd));
 }
@@ -132,7 +132,7 @@ void test_parse_rejects_a_corrupted_frame(void)
 {
     embed_u8 buf[32];
     C37118Frame f;
-    embed_word n = protocore_c37118_build_command(buf, sizeof(buf), 7u, 0x11223344u, 0u, C37118_CMD_DATA_ON);
+    embed_word n = protocore_c37118_build_command(buf, EMBED_SIZEOF(buf), 7u, 0x11223344u, 0u, C37118_CMD_DATA_ON);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
 
     for (embed_word i = 0; i < n; i++)
@@ -156,7 +156,7 @@ void test_parse_rejects_malformed_framing(void)
 {
     embed_u8 buf[32];
     C37118Frame f;
-    embed_word n = protocore_c37118_build_command(buf, sizeof(buf), 7u, 0u, 0u, C37118_CMD_DATA_ON);
+    embed_word n = protocore_c37118_build_command(buf, EMBED_SIZEOF(buf), 7u, 0u, 0u, C37118_CMD_DATA_ON);
 
     TEST_ASSERT_FALSE(protocore_c37118_parse_frame(buf, n - 1, &f)); // not fully buffered
     TEST_ASSERT_FALSE(protocore_c37118_parse_frame(buf, C37118_MIN_FRAME - 1, &f));
@@ -183,11 +183,11 @@ void test_build_refuses_an_undersized_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(buf, C37118_MIN_FRAME - 1, C37118_TYPE_DATA,
                                                             C37118_VERSION_2011, 1u, 0u, 0u, EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_command(buf, 17u, 1u, 0u, 0u, C37118_CMD_DATA_ON));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(EMBED_NULL, sizeof(buf), C37118_TYPE_DATA,
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(EMBED_NULL, EMBED_SIZEOF(buf), C37118_TYPE_DATA,
                                                             C37118_VERSION_2011, 1u, 0u, 0u, EMBED_NULL, 0));
     // A payload length needs a payload pointer.
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2011, 1u,
-                                                            0u, 0u, EMBED_NULL, 4));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(buf, EMBED_SIZEOF(buf), C37118_TYPE_DATA,
+                                                            C37118_VERSION_2011, 1u, 0u, 0u, EMBED_NULL, 4));
     TEST_ASSERT_EQUAL_UINT(18u, protocore_c37118_build_command(buf, 18u, 1u, 0u, 0u, C37118_CMD_DATA_ON));
 }
 
@@ -209,13 +209,13 @@ void test_parse_command_needs_a_whole_command_frame(void)
     embed_u16 cmd = 0xEEEEu;
     TEST_ASSERT_FALSE(protocore_c37118_parse_command(EMBED_NULL, &cmd));
 
-    embed_word n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_CMD, C37118_VERSION_2011, 1u, 0u, 0u,
-                                                (const embed_u8 *)"\x00", 1);
+    embed_word n = protocore_c37118_build_frame(buf, EMBED_SIZEOF(buf), C37118_TYPE_CMD, C37118_VERSION_2011, 1u, 0u,
+                                                0u, (const embed_u8 *)"\x00", 1);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_FALSE(protocore_c37118_parse_command(&f, &cmd));
     TEST_ASSERT_EQUAL_HEX16(0xEEEEu, cmd);
 
-    n = protocore_c37118_build_command(buf, sizeof(buf), 1u, 0u, 0u, C37118_CMD_DATA_ON);
+    n = protocore_c37118_build_command(buf, EMBED_SIZEOF(buf), 1u, 0u, 0u, C37118_CMD_DATA_ON);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_TRUE(protocore_c37118_parse_command(&f, EMBED_NULL));
 }
@@ -230,8 +230,8 @@ static void decode_stat(embed_u16 stat, C37118Stat *out)
     C37118Frame f;
     payload[0] = (embed_u8)(stat >> 8);
     payload[1] = (embed_u8)stat;
-    embed_word n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u,
-                                                payload, sizeof(payload));
+    embed_word n = protocore_c37118_build_frame(buf, EMBED_SIZEOF(buf), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u,
+                                                0u, payload, EMBED_SIZEOF(payload));
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_TRUE(protocore_c37118_decode_stat(&f, out));
     TEST_ASSERT_EQUAL_HEX16(stat, out->raw);
@@ -339,12 +339,12 @@ void test_stat_is_refused_outside_a_data_frame(void)
     C37118Frame f;
     C37118Stat s;
 
-    embed_word n = protocore_c37118_build_command(buf, sizeof(buf), 1u, 0u, 0u, C37118_CMD_DATA_ON);
+    embed_word n = protocore_c37118_build_command(buf, EMBED_SIZEOF(buf), 1u, 0u, 0u, C37118_CMD_DATA_ON);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_FALSE(protocore_c37118_decode_stat(&f, &s));
 
     static const embed_u8 ONE[1] = {0x55};
-    n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u, ONE, 1);
+    n = protocore_c37118_build_frame(buf, EMBED_SIZEOF(buf), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u, ONE, 1);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_FALSE(protocore_c37118_decode_stat(&f, &s)); // a 1-octet payload is not a STAT word
     TEST_ASSERT_FALSE(protocore_c37118_decode_stat(EMBED_NULL, &s));

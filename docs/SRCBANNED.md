@@ -29,4 +29,4 @@ The numbers do not change, and source comments cite them. Rule #12 includes #16,
 | 23  | `?:`                                                                                                                                                                               |
 | 24  | `memcpy` `memmove` `memcmp` `memchr` `memset`                                                                                                                                      |
 | 25  | each standard header (`<stdint.h>`, `<string.h>`, `<cstdint>`), in the whole repository; only a test oracle can have one                                                           |
-| 26  | `std::` `size_t` `uint8_t` `NULL` `offsetof` `UINT32_MAX` and each like name, in the whole repository; use embedded_types                                                          |
+| 26  | `std::` `sizeof` `alignof` `size_t` `uint8_t` `NULL` `offsetof` `UINT32_MAX` and each like name, in the whole repository; use embedded_types                                       |

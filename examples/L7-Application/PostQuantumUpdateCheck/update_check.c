@@ -117,13 +117,14 @@ static embed_bool update_check_hss_verify(embed_u8 *work, const embed_u8 *key, e
 // POST /update/hss: the body under the HSS key of RFC 8554 Test Case 1.
 static void update_check_hss(embed_u8 slot, HttpReq *request)
 {
-    update_check_answer(slot, request, UPDATE_CHECK_HSS_KEY, sizeof(UPDATE_CHECK_HSS_KEY), update_check_hss_verify);
+    update_check_answer(slot, request, UPDATE_CHECK_HSS_KEY, EMBED_SIZEOF(UPDATE_CHECK_HSS_KEY),
+                        update_check_hss_verify);
 }
 
 // POST /update/xmss: the body under the XMSS-SHA2_10_256 key of the KAT files.
 static void update_check_xmss(embed_u8 slot, HttpReq *request)
 {
-    update_check_answer(slot, request, UPDATE_CHECK_XMSS_KEY, sizeof(UPDATE_CHECK_XMSS_KEY), Xmss.xmss_verify);
+    update_check_answer(slot, request, UPDATE_CHECK_XMSS_KEY, EMBED_SIZEOF(UPDATE_CHECK_XMSS_KEY), Xmss.xmss_verify);
 }
 
 void update_check_begin(void)

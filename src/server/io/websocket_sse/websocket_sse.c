@@ -63,15 +63,15 @@ static embed_bool ws_accept_key(const embed_u8 *work, const char *client_key, ch
     embed_u8 raw[24];
     Base64V.decode_args.src = client_key;
     Base64V.decode_args.dst = raw;
-    Base64V.decode_args.dst_cap = sizeof(raw);
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(raw);
     Base64.decode(work);
     if (Base64V.n != 16)
     {
         out[0] = '\0';
         return EMBED_FALSE;
     }
-    embed_word magic_len = sizeof(WS_MAGIC) - 1;
-    char concat[WS_MAX_KEY_LEN + sizeof(WS_MAGIC)];
+    embed_word magic_len = EMBED_SIZEOF(WS_MAGIC) - 1;
+    char concat[WS_MAX_KEY_LEN + EMBED_SIZEOF(WS_MAGIC)];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat, .src = client_key, .bytes = key_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat + key_len, .src = WS_MAGIC, .bytes = magic_len);
 
@@ -115,7 +115,7 @@ void ws_send_version_required(embed_u8 slot_id)
                                "Content-Length: 0\r\n"
                                "Connection: close\r\n\r\n";
 
-    protocore_resp_close(slot_id, protocore_resp_head(slot_id, resp, sizeof(resp) - 1u, EMBED_TRUE));
+    protocore_resp_close(slot_id, protocore_resp_head(slot_id, resp, EMBED_SIZEOF(resp) - 1u, EMBED_TRUE));
 }
 
 #if PROTOCORE_ENABLE_WS_DEFLATE
@@ -144,10 +144,10 @@ static embed_bool has_deflate_offer(const char *offers)
         const embed_word name =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = offer, .cap = length, .other = " \t;", .other_cap = 4u);
         const embed_bool cut = (embed_bool)(at + length >= MAX_VAL_LEN - 1u);
-        if (!cut && name == sizeof(NAME) - 1u &&
+        if (!cut && name == EMBED_SIZEOF(NAME) - 1u &&
             EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = offer, .other = NAME, .cap = name) >= name &&
             !EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = offer, .cap = length, .other = WINDOW,
-                        .other_cap = sizeof(WINDOW)))
+                        .other_cap = EMBED_SIZEOF(WINDOW)))
         {
             return EMBED_TRUE;
         }
@@ -207,28 +207,31 @@ int ws_do_upgrade(const embed_u8 *work, embed_u8 slot_id, const HttpReq *req, em
 #if PROTOCORE_ENABLE_WS_DEFLATE
     embed_word sb_hdr = 0;
     sb_hdr = EMBED_CALL(
-        verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr,
+        verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = EMBED_SIZEOF(hdr), .at = sb_hdr,
         .text =
             "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ");
-    sb_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr, .text = accept);
-    sb_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr, .text = "\r\n");
-    sb_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr,
+    sb_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = EMBED_SIZEOF(hdr), .at = sb_hdr,
+                        .text = accept);
+    sb_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = EMBED_SIZEOF(hdr), .at = sb_hdr,
+                        .text = "\r\n");
+    sb_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = EMBED_SIZEOF(hdr), .at = sb_hdr,
                         .text = pmd ? "Sec-WebSocket-Extensions: permessage-deflate; client_no_context_takeover; "
                                       "server_no_context_takeover\r\n"
                                     : "");
-    sb_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr, .text = "\r\n");
-    hlen = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr);
+    sb_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = EMBED_SIZEOF(hdr), .at = sb_hdr,
+                        .text = "\r\n");
+    hlen = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = hdr, .cap = EMBED_SIZEOF(hdr), .at = sb_hdr);
 #else
     embed_word sb_hdr2 = 0;
     sb_hdr2 = EMBED_CALL(
-        verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr2,
+        verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = EMBED_SIZEOF(hdr), .at = sb_hdr2,
         .text =
             "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ");
-    sb_hdr2 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr2, .text = accept);
-    sb_hdr2 =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr2, .text = "\r\n\r\n");
-    hlen = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr2);
+    sb_hdr2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = EMBED_SIZEOF(hdr), .at = sb_hdr2,
+                         .text = accept);
+    sb_hdr2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = EMBED_SIZEOF(hdr), .at = sb_hdr2,
+                         .text = "\r\n\r\n");
+    hlen = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = hdr, .cap = EMBED_SIZEOF(hdr), .at = sb_hdr2);
 #endif
 
     ConnPoolV.slot = slot_id;
@@ -288,7 +291,7 @@ embed_bool protocore_sse_do_upgrade(const embed_u8 *work, embed_u8 slot_id, cons
 
     ConnPoolV.slot = slot_id;
     ConnPoolV.io.data = SSE_HDR;
-    ConnPoolV.io.len = (embed_u16)(sizeof(SSE_HDR) - 1);
+    ConnPoolV.io.len = (embed_u16)(EMBED_SIZEOF(SSE_HDR) - 1);
     ConnPool.send(protocore_conn_pool_span());
     ConnPoolV.slot = slot_id;
     ConnPool.flush(protocore_conn_pool_span());

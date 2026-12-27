@@ -77,7 +77,9 @@ EMBED_BEGIN_DECLS
 #define MQ_HEADER_MAX (1 + MQ_REMLEN_OCTETS_MAX) // byte 1, and the longest `Remaining Length`
 
 static const mmgr_field MQ_LOG_CONNACK[] = {
-    {MMGR_FK_LIT, 0, sizeof("[mqtt] CONNACK return code=") - 1, "[mqtt] CONNACK return code="}, MMGR_I64, MMGR_END};
+    {MMGR_FK_LIT, 0, EMBED_SIZEOF("[mqtt] CONNACK return code=") - 1, "[mqtt] CONNACK return code="},
+    MMGR_I64,
+    MMGR_END};
 
 // ---------------------------------------------------------------------------
 // Typedefs
@@ -171,7 +173,7 @@ struct MqttStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define MQTT_OFF_CTX 0u
-EMBED_STATIC_ASSERT(MQTT_OFF_CTX + sizeof(struct MqttStorage) <= PROTOCORE_MQTT_BORROW,
+EMBED_STATIC_ASSERT(MQTT_OFF_CTX + EMBED_SIZEOF(struct MqttStorage) <= PROTOCORE_MQTT_BORROW,
                     "PROTOCORE_MQTT_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -910,7 +912,7 @@ static void inflight_end(struct MqttStorage *ctx, embed_word index)
     store_cut(ctx, index);
     ctx->inflight_count--;
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &ctx->inflight[index], .src = &ctx->inflight[index + 1u],
-               .bytes = (ctx->inflight_count - index) * sizeof(ctx->inflight[0]));
+               .bytes = (ctx->inflight_count - index) * EMBED_SIZEOF(ctx->inflight[0]));
 }
 
 // Queue the packet that entry @p index has to send. False when the queue has no room for it.
@@ -988,7 +990,7 @@ static embed_word rx_id_find(const struct MqttStorage *ctx, embed_u16 packet_id)
 static embed_bool publish_taken(struct MqttStorage *ctx)
 {
     MqttV.message.topic_out = ctx->topic;
-    MqttV.message.topic_cap = sizeof(ctx->topic);
+    MqttV.message.topic_cap = EMBED_SIZEOF(ctx->topic);
     protocore_mqtt_parse_publish(EMBED_NULL); // the codec reads no borrow
     if (!MqttV.ok)
     {
@@ -1028,7 +1030,7 @@ static void session_begin(struct MqttStorage *ctx)
 {
     if (!MqttV.session_present)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = ctx->rx_packet_id, .val = 0, .bytes = sizeof(ctx->rx_packet_id));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = ctx->rx_packet_id, .val = 0, .bytes = EMBED_SIZEOF(ctx->rx_packet_id));
     }
     // The CONNECT had the password. Thus the free part of the queue goes back to zero.
     const embed_word room = queue_room(ctx);

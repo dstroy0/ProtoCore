@@ -60,9 +60,9 @@ void test_the_span_carves_the_two_exchange_buffers(void)
     embed_u8 *work = protocore_oauth2_span();
     TEST_ASSERT_NOT_NULL(work);
     TEST_ASSERT_EQUAL_PTR(work, (embed_u8 *)OAUTH2_CTX(work));
-    TEST_ASSERT_EQUAL_size_t(PROTOCORE_OAUTH2_BODY_BUF, sizeof(OAUTH2_CTX(work)->body));
-    TEST_ASSERT_EQUAL_size_t(PROTOCORE_OAUTH2_RESP_BUF, sizeof(OAUTH2_CTX(work)->resp));
-    TEST_ASSERT_TRUE(sizeof(struct Oauth2Storage) <= PROTOCORE_OAUTH2_BORROW);
+    TEST_ASSERT_EQUAL_size_t(PROTOCORE_OAUTH2_BODY_BUF, EMBED_SIZEOF(OAUTH2_CTX(work)->body));
+    TEST_ASSERT_EQUAL_size_t(PROTOCORE_OAUTH2_RESP_BUF, EMBED_SIZEOF(OAUTH2_CTX(work)->resp));
+    TEST_ASSERT_TRUE(EMBED_SIZEOF(struct Oauth2Storage) <= PROTOCORE_OAUTH2_BORROW);
 }
 
 // Taken once: a second call answers with the same bytes and not taking the borrow again.

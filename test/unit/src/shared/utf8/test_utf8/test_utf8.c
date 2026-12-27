@@ -100,7 +100,7 @@ void test_stray_and_truncated_sequences_are_refused(void)
 void test_mixed_text_is_accepted(void)
 {
     static const char S[] = "ok \xC2\xA3 \xE2\x82\xAC \xF0\x9F\x92\xA9 end";
-    TEST_ASSERT_TRUE(ok_of(S, sizeof(S) - 1));
+    TEST_ASSERT_TRUE(ok_of(S, EMBED_SIZEOF(S) - 1));
 }
 
 // The length of the caller bounds the read. Thus the call reads no octet behind it.
@@ -146,13 +146,13 @@ void test_utf16le_has_one_unit_or_a_pair(void)
                 {"\xF0\x90\x80\x80", 4u, {0x00u, 0xD8u, 0x00u, 0xDCu}},
                 {"\xF0\x92\x8D\x85", 4u, {0x08u, 0xD8u, 0x45u, 0xDFu}},
                 {"\xF4\x8F\xBF\xBF", 4u, {0xFFu, 0xDBu, 0xFFu, 0xDFu}}};
-    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(ROWS) / EMBED_SIZEOF(ROWS[0]); row++)
     {
         embed_u8 out[8] = {0u};
-        utf16_of(ROWS[row].text, out, sizeof(out), EMBED_FALSE);
+        utf16_of(ROWS[row].text, out, EMBED_SIZEOF(out), EMBED_FALSE);
         TEST_ASSERT_TRUE(Utf8V.ok);
         TEST_ASSERT_EQUAL_size_t(ROWS[row].length, Utf8V.n);
-        TEST_ASSERT_EQUAL_HEX8_ARRAY(ROWS[row].units, out, sizeof(out));
+        TEST_ASSERT_EQUAL_HEX8_ARRAY(ROWS[row].units, out, EMBED_SIZEOF(out));
         // With no place for the result, the call gives the same length
         utf16_of(ROWS[row].text, EMBED_NULL, 0u, EMBED_FALSE);
         TEST_ASSERT_TRUE(Utf8V.ok);
@@ -168,9 +168,9 @@ void test_utf16le_gives_the_whole_text_or_none(void)
 {
     static const char *const BAD[] = {"\xFC", "a\x80", "\xC0\xAF", "\xED\xA0\x80", "\xF4\x90\x80\x80", "\xE2\x82"};
     embed_u8 out[6];
-    for (embed_word row = 0u; row < sizeof(BAD) / sizeof(BAD[0]); row++)
+    for (embed_word row = 0u; row < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); row++)
     {
-        utf16_of(BAD[row], out, sizeof(out), EMBED_FALSE);
+        utf16_of(BAD[row], out, EMBED_SIZEOF(out), EMBED_FALSE);
         TEST_ASSERT_FALSE(Utf8V.ok);
         TEST_ASSERT_EQUAL_size_t(0u, Utf8V.n);
     }
@@ -193,9 +193,9 @@ void test_utf16le_gives_capital_letters(void)
                                "\xC3\xBC\xC3\xBF\xC5\x82\xCF\x89\xD1\x91"
                                "\xC3\x9F\xC3\xB7\xC5\x89"
                                "\xC5\x81\xC3\x9C";
-    embed_u8 out[sizeof(WANT)];
-    utf16_of(TEXT, out, sizeof(out), EMBED_TRUE);
+    embed_u8 out[EMBED_SIZEOF(WANT)];
+    utf16_of(TEXT, out, EMBED_SIZEOF(out), EMBED_TRUE);
     TEST_ASSERT_TRUE(Utf8V.ok);
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), Utf8V.n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), Utf8V.n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
 }

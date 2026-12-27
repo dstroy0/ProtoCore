@@ -43,15 +43,15 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
 
         DBENCH_OP("protocore_ocit_build SET u32", 200000,
-                  sinkn += protocore_ocit_build(OCIT_MSG_SET, 0x0102, 0x0003, OCIT_TYPE_UINT32, val32, sizeof(val32),
-                                                out, sizeof(out)));
+                  sinkn += protocore_ocit_build(OCIT_MSG_SET, 0x0102, 0x0003, OCIT_TYPE_UINT32, val32,
+                                                EMBED_SIZEOF(val32), out, EMBED_SIZEOF(out)));
         DBENCH_OP("protocore_ocit_set_u16", 200000,
-                  sinkn += protocore_ocit_set_u16(0x00A0, 0x0005, 0xBEEF, out, sizeof(out)));
+                  sinkn += protocore_ocit_set_u16(0x00A0, 0x0005, 0xBEEF, out, EMBED_SIZEOF(out)));
 
         OcitMsg m;
-        DBENCH_OP("protocore_ocit_parse", 200000, sinkb ^= protocore_ocit_parse(wire, sizeof(wire), &m));
+        DBENCH_OP("protocore_ocit_parse", 200000, sinkb ^= protocore_ocit_parse(wire, EMBED_SIZEOF(wire), &m));
         // Parse once so the accessor bench reads a valid message.
-        protocore_ocit_parse(wire, sizeof(wire), &m);
+        protocore_ocit_parse(wire, EMBED_SIZEOF(wire), &m);
         // Re-tag the parsed message as UINT16 so the accessor returns the value (wire is UINT32).
         m.data_type = OCIT_TYPE_UINT16;
         DBENCH_OP("protocore_ocit_value_u16", 200000, sink16 += protocore_ocit_value_u16(&m));

@@ -121,7 +121,7 @@ static embed_u8 g_conn[PROTOCORE_H2_CONN_BORROW];
 static H2Callbacks mk_cb(Cap *c)
 {
     H2Callbacks cb;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cb), .val = (embed_u8)(0), .bytes = (sizeof cb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cb)));
     cb.write = cap_write;
     cb.on_header = cap_hdr;
     cb.on_headers_end = cap_hend;
@@ -195,7 +195,7 @@ static void in_preface(void)
     embed_u8 sf[9];
     in_reset();
     in_add(H2_PREFACE, H2_PREFACE_LEN);
-    in_add(sf, (H2FrameV.build_settings_args.buf = sf, H2FrameV.build_settings_args.cap = sizeof sf,
+    in_add(sf, (H2FrameV.build_settings_args.buf = sf, H2FrameV.build_settings_args.cap = EMBED_SIZEOF(sf),
                 H2FrameV.build_settings_args.ids = EMBED_NULL, H2FrameV.build_settings_args.vals = EMBED_NULL,
                 H2FrameV.build_settings_args.n = 0, H2Frame.build_settings(EMBED_NULL), H2FrameV.n));
 }
@@ -203,7 +203,7 @@ static void in_preface(void)
 void test_init_and_request(void)
 {
     static Cap cap;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cap), .val = (embed_u8)(0), .bytes = (sizeof cap));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cap), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cap)));
     H2Callbacks cb = mk_cb(&cap);
     (H2ConnV.init_args.cb = &cb, H2Conn.init(g_conn));
     int acks = 0;
@@ -212,12 +212,12 @@ void test_init_and_request(void)
 
     in_preface();
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     embed_u8 hf[160];
-    in_add(hf,
-           (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf, H2FrameV.headers_args.stream_id = 1,
-            H2FrameV.headers_args.block = block, H2FrameV.headers_args.block_len = blen,
-            H2FrameV.headers_args.end_stream = EMBED_TRUE, H2Frame.build_headers(EMBED_NULL), H2FrameV.n));
+    in_add(hf, (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
+                H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
+                H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_TRUE,
+                H2Frame.build_headers(EMBED_NULL), H2FrameV.n));
 
     cap.out_len = 0;
     TEST_ASSERT_TRUE(
@@ -277,17 +277,17 @@ static embed_bool rh_emit(void *ctx, const char *n, embed_word nl, const char *v
 void test_respond_roundtrip(void)
 {
     static Cap cap;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cap), .val = (embed_u8)(0), .bytes = (sizeof cap));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cap), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cap)));
     H2Callbacks cb = mk_cb(&cap);
     (H2ConnV.init_args.cb = &cb, H2Conn.init(g_conn));
     in_preface();
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     embed_u8 hf[160];
-    in_add(hf,
-           (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf, H2FrameV.headers_args.stream_id = 1,
-            H2FrameV.headers_args.block = block, H2FrameV.headers_args.block_len = blen,
-            H2FrameV.headers_args.end_stream = EMBED_TRUE, H2Frame.build_headers(EMBED_NULL), H2FrameV.n));
+    in_add(hf, (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
+                H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
+                H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_TRUE,
+                H2Frame.build_headers(EMBED_NULL), H2FrameV.n));
     TEST_ASSERT_TRUE(
         (H2ConnV.recv_args.data = g_in, H2ConnV.recv_args.len = g_in_len, H2Conn.recv(g_conn), H2ConnV.ok));
 
@@ -300,7 +300,7 @@ void test_respond_roundtrip(void)
     embed_u8 dt[PROTOCORE_HPACK_BORROW];
     (HpackV.init_args.max_bytes = 4096, Hpack.dyn_init(dt));
     static FieldList rh;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rh), .val = (embed_u8)(0), .bytes = (sizeof rh));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rh), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(rh)));
     char data[BODY_MAX];
     embed_word data_len = 0;
     data[0] = 0;
@@ -316,7 +316,7 @@ void test_respond_roundtrip(void)
         {
             char scratch[256];
             (HpackV.decode_args.block = pl, HpackV.decode_args.len = h.length, HpackV.decode_args.scratch = scratch,
-             HpackV.decode_args.scratch_cap = sizeof scratch, HpackV.decode_args.emit = rh_emit,
+             HpackV.decode_args.scratch_cap = EMBED_SIZEOF(scratch), HpackV.decode_args.emit = rh_emit,
              HpackV.decode_args.ctx = &rh, Hpack.decode(dt), HpackV.ok);
         }
         else if (h.type == H2_DATA && h.stream_id == 1)
@@ -343,7 +343,7 @@ void test_respond_roundtrip(void)
 void test_ping_and_split_recv(void)
 {
     static Cap cap;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cap), .val = (embed_u8)(0), .bytes = (sizeof cap));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cap), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cap)));
     H2Callbacks cb = mk_cb(&cap);
     (H2ConnV.init_args.cb = &cb, H2Conn.init(g_conn));
 
@@ -352,14 +352,14 @@ void test_ping_and_split_recv(void)
     const embed_u8 op[8] = {9, 8, 7, 6, 5, 4, 3, 2};
     embed_u8 ping[9 + 8];
     H2FrameV.write_args.buf = ping;
-    H2FrameV.write_args.cap = sizeof ping;
+    H2FrameV.write_args.cap = EMBED_SIZEOF(ping);
     H2FrameV.write_args.length = 8;
     H2FrameV.write_args.type = H2_PING;
     H2FrameV.write_args.flags = 0;
     H2FrameV.write_args.stream_id = 0;
     H2Frame.write_header(EMBED_NULL);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (ping + 9), .src = (op), .bytes = (8));
-    in_add(ping, sizeof ping);
+    in_add(ping, EMBED_SIZEOF(ping));
 
     cap.out_len = 0;
     for (embed_word k = 0; k < g_in_len; k++)
@@ -392,17 +392,17 @@ void test_ping_and_split_recv(void)
 void test_bad_preface(void)
 {
     static Cap cap;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cap), .val = (embed_u8)(0), .bytes = (sizeof cap));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cap), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cap)));
     H2Callbacks cb = mk_cb(&cap);
     (H2ConnV.init_args.cb = &cb, H2Conn.init(g_conn));
     const embed_u8 junk[] = {'G', 'E', 'T', ' ', '/', ' ', 'H'};
     TEST_ASSERT_FALSE(
-        (H2ConnV.recv_args.data = junk, H2ConnV.recv_args.len = sizeof junk, H2Conn.recv(g_conn), H2ConnV.ok));
+        (H2ConnV.recv_args.data = junk, H2ConnV.recv_args.len = EMBED_SIZEOF(junk), H2Conn.recv(g_conn), H2ConnV.ok));
 }
 
 static void establish(embed_u8 *c, Cap *cap)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cap), .val = (embed_u8)(0), .bytes = (sizeof *cap));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (cap), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*cap)));
     H2Callbacks cb = mk_cb(cap);
     (H2ConnV.init_args.cb = &cb, H2Conn.init(c));
     in_preface();
@@ -432,11 +432,11 @@ static embed_bool feed_frame(embed_u8 *c, embed_u8 type, embed_u8 flags, embed_u
 static void open_stream(embed_u8 *c, embed_u32 id)
 {
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     embed_u8 hf[160];
     TEST_ASSERT_TRUE((H2ConnV.recv_args.data = hf,
                       H2ConnV.recv_args.len =
-                          (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+                          (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
                            H2FrameV.headers_args.stream_id = id, H2FrameV.headers_args.block = block,
                            H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_FALSE,
                            H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
@@ -450,7 +450,7 @@ void test_h2_headers_padded_priority(void)
     static Cap cap;
     establish(g_conn, &cap);
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     embed_word n = 0;
     g_pl[n++] = 3;
     for (int i = 0; i < 5; i++)
@@ -474,7 +474,7 @@ void test_h2_headers_pad_overflow(void)
     static Cap cap;
     establish(g_conn, &cap);
     embed_u8 pl[4] = {200, 1, 2, 3};
-    TEST_ASSERT_FALSE(feed_frame(g_conn, H2_HEADERS, H2_FLAG_PADDED | H2_FLAG_END_HEADERS, 1, pl, sizeof pl));
+    TEST_ASSERT_FALSE(feed_frame(g_conn, H2_HEADERS, H2_FLAG_PADDED | H2_FLAG_END_HEADERS, 1, pl, EMBED_SIZEOF(pl)));
 }
 
 void test_h2_stream_id_must_increase(void)
@@ -482,18 +482,18 @@ void test_h2_stream_id_must_increase(void)
     static Cap cap;
     establish(g_conn, &cap);
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     embed_u8 hf[160];
     TEST_ASSERT_TRUE(
         (H2ConnV.recv_args.data = hf,
-         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
                                   H2FrameV.headers_args.stream_id = 3, H2FrameV.headers_args.block = block,
                                   H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_TRUE,
                                   H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
          H2Conn.recv(g_conn), H2ConnV.ok));
     TEST_ASSERT_FALSE(
         (H2ConnV.recv_args.data = hf,
-         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
                                   H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
                                   H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_TRUE,
                                   H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
@@ -511,13 +511,14 @@ void test_h2_headers_rfc7541_c31_block(void)
     establish(g_conn, &cap);
 
     embed_u8 hf[64];
-    TEST_ASSERT_TRUE((
-        H2ConnV.recv_args.data = hf,
-        H2ConnV.recv_args.len =
-            (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf, H2FrameV.headers_args.stream_id = 1,
-             H2FrameV.headers_args.block = RFC7541_C31, H2FrameV.headers_args.block_len = sizeof RFC7541_C31,
-             H2FrameV.headers_args.end_stream = EMBED_TRUE, H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
-        H2Conn.recv(g_conn), H2ConnV.ok));
+    TEST_ASSERT_TRUE(
+        (H2ConnV.recv_args.data = hf,
+         H2ConnV.recv_args.len =
+             (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
+              H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = RFC7541_C31,
+              H2FrameV.headers_args.block_len = EMBED_SIZEOF(RFC7541_C31),
+              H2FrameV.headers_args.end_stream = EMBED_TRUE, H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
+         H2Conn.recv(g_conn), H2ConnV.ok));
 
     TEST_ASSERT_EQUAL_INT(4, (int)cap.req_headers.n);
     TEST_ASSERT_EQUAL_STRING(":method", cap.req_headers.f[0].name);
@@ -541,13 +542,13 @@ void test_h2_trailers_on_open_stream(void)
 
     embed_u8 block[128];
     embed_word blen =
-        (HpackV.encode_args.out = block, HpackV.encode_args.cap = sizeof block, HpackV.encode_args.name = "x-checksum",
-         HpackV.encode_args.name_len = 10, HpackV.encode_args.value = "abcd", HpackV.encode_args.value_len = 4,
-         Hpack.encode_header(EMBED_NULL), HpackV.n);
+        (HpackV.encode_args.out = block, HpackV.encode_args.cap = EMBED_SIZEOF(block),
+         HpackV.encode_args.name = "x-checksum", HpackV.encode_args.name_len = 10, HpackV.encode_args.value = "abcd",
+         HpackV.encode_args.value_len = 4, Hpack.encode_header(EMBED_NULL), HpackV.n);
     embed_u8 hf[160];
     TEST_ASSERT_TRUE(
         (H2ConnV.recv_args.data = hf,
-         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
                                   H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
                                   H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_TRUE,
                                   H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
@@ -590,13 +591,13 @@ void test_h2_trailers_without_end_stream_reset_the_stream(void)
 
     embed_u8 block[128];
     embed_word blen =
-        (HpackV.encode_args.out = block, HpackV.encode_args.cap = sizeof block, HpackV.encode_args.name = "x-checksum",
-         HpackV.encode_args.name_len = 10, HpackV.encode_args.value = "abcd", HpackV.encode_args.value_len = 4,
-         Hpack.encode_header(EMBED_NULL), HpackV.n);
+        (HpackV.encode_args.out = block, HpackV.encode_args.cap = EMBED_SIZEOF(block),
+         HpackV.encode_args.name = "x-checksum", HpackV.encode_args.name_len = 10, HpackV.encode_args.value = "abcd",
+         HpackV.encode_args.value_len = 4, Hpack.encode_header(EMBED_NULL), HpackV.n);
     embed_u8 hf[160];
     TEST_ASSERT_TRUE((H2ConnV.recv_args.data = hf,
                       H2ConnV.recv_args.len =
-                          (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+                          (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
                            H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
                            H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_FALSE,
                            H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
@@ -612,13 +613,13 @@ void test_h2_trailers_reject_pseudo_headers(void)
 
     embed_u8 block[128];
     embed_word blen =
-        (HpackV.encode_args.out = block, HpackV.encode_args.cap = sizeof block, HpackV.encode_args.name = ":method",
-         HpackV.encode_args.name_len = 7, HpackV.encode_args.value = "POST", HpackV.encode_args.value_len = 4,
-         Hpack.encode_header(EMBED_NULL), HpackV.n);
+        (HpackV.encode_args.out = block, HpackV.encode_args.cap = EMBED_SIZEOF(block),
+         HpackV.encode_args.name = ":method", HpackV.encode_args.name_len = 7, HpackV.encode_args.value = "POST",
+         HpackV.encode_args.value_len = 4, Hpack.encode_header(EMBED_NULL), HpackV.n);
     embed_u8 hf[160];
     TEST_ASSERT_TRUE(
         (H2ConnV.recv_args.data = hf,
-         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
                                   H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
                                   H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_TRUE,
                                   H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
@@ -631,18 +632,18 @@ void test_h2_headers_on_ended_stream_is_a_connection_error(void)
     static Cap cap;
     establish(g_conn, &cap);
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     embed_u8 hf[160];
     TEST_ASSERT_TRUE(
         (H2ConnV.recv_args.data = hf,
-         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
                                   H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
                                   H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_TRUE,
                                   H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
          H2Conn.recv(g_conn), H2ConnV.ok));
     TEST_ASSERT_FALSE(
         (H2ConnV.recv_args.data = hf,
-         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
                                   H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
                                   H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_TRUE,
                                   H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
@@ -654,11 +655,11 @@ void test_h2_headers_bad_stream_id(void)
     static Cap cap;
     establish(g_conn, &cap);
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     embed_u8 hf[160];
     TEST_ASSERT_FALSE(
         (H2ConnV.recv_args.data = hf,
-         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
                                   H2FrameV.headers_args.stream_id = 2, H2FrameV.headers_args.block = block,
                                   H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_TRUE,
                                   H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
@@ -702,7 +703,7 @@ static void fill_stream_table(Cap *cap)
     {
         open_stream(g_conn, 1u + 2u * i);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cap, .val = 0u, .bytes = sizeof *cap);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cap, .val = 0u, .bytes = EMBED_SIZEOF(*cap));
 }
 
 // RFC 9113 sec 5.1.2: a stream past the advertised limit gets RST_STREAM with REFUSED_STREAM on its own id. Sec 4.3:
@@ -713,8 +714,8 @@ void test_h2_stream_table_full_refuses_the_stream(void)
     static Cap cap;
     fill_stream_table(&cap);
     const embed_u32 used = hpack_used();
-    TEST_ASSERT_TRUE(
-        feed_frame(g_conn, H2_HEADERS, H2_FLAG_END_HEADERS, H2_FIRST_REFUSED_STREAM, RFC7541_C31, sizeof RFC7541_C31));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, H2_FLAG_END_HEADERS, H2_FIRST_REFUSED_STREAM, RFC7541_C31,
+                                EMBED_SIZEOF(RFC7541_C31)));
 
     embed_u32 stream_id = 0u;
     embed_u32 error = 0u;
@@ -733,10 +734,10 @@ void test_h2_refused_stream_block_spans_a_continuation(void)
     static Cap cap;
     fill_stream_table(&cap);
     const embed_u32 used = hpack_used();
-    const embed_word half = sizeof RFC7541_C31 / 2u;
+    const embed_word half = EMBED_SIZEOF(RFC7541_C31) / 2u;
     TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, 0u, H2_FIRST_REFUSED_STREAM, RFC7541_C31, half));
     TEST_ASSERT_TRUE(feed_frame(g_conn, H2_CONTINUATION, H2_FLAG_END_HEADERS, H2_FIRST_REFUSED_STREAM,
-                                RFC7541_C31 + half, sizeof RFC7541_C31 - half));
+                                RFC7541_C31 + half, EMBED_SIZEOF(RFC7541_C31) - half));
 
     embed_u32 stream_id = 0u;
     embed_u32 error = 0u;
@@ -771,8 +772,8 @@ void test_h2_data_on_a_reset_stream_is_ignored(void)
 {
     static Cap cap;
     fill_stream_table(&cap);
-    TEST_ASSERT_TRUE(
-        feed_frame(g_conn, H2_HEADERS, H2_FLAG_END_HEADERS, H2_FIRST_REFUSED_STREAM, RFC7541_C31, sizeof RFC7541_C31));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, H2_FLAG_END_HEADERS, H2_FIRST_REFUSED_STREAM, RFC7541_C31,
+                                EMBED_SIZEOF(RFC7541_C31)));
     cap.out_len = 0u;
     TEST_ASSERT_TRUE(feed_frame(g_conn, H2_DATA, 0u, H2_FIRST_REFUSED_STREAM, (const embed_u8 *)"hello", 5u));
     TEST_ASSERT_EQUAL_INT(1, count_frames(cap.out, cap.out_len, H2_WINDOW_UPDATE, EMBED_NULL));
@@ -795,7 +796,7 @@ void test_h2_continuation(void)
     static Cap cap;
     establish(g_conn, &cap);
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     embed_word half = blen / 2;
     TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, 0, 1, block, half));
     TEST_ASSERT_TRUE(feed_frame(g_conn, H2_CONTINUATION, H2_FLAG_END_HEADERS, 1, block + half, blen - half));
@@ -805,7 +806,7 @@ void test_h2_continuation(void)
 void test_h2_continuation_guards(void)
 {
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     {
         static Cap cap;
         establish(g_conn, &cap);
@@ -838,7 +839,7 @@ void test_h2_data(void)
     const embed_u8 padded[5] = {2, 'x', 'y', 0, 0};
     cap.body_len = 0;
     cap.body[0] = 0;
-    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_DATA, H2_FLAG_PADDED, 3, padded, sizeof padded));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_DATA, H2_FLAG_PADDED, 3, padded, EMBED_SIZEOF(padded)));
     TEST_ASSERT_EQUAL_STRING("xy", cap.body);
 
     static Cap cap2;
@@ -889,7 +890,7 @@ void test_h2_goaway_then_ignore(void)
     TEST_ASSERT_TRUE(feed_frame(g_conn, H2_GOAWAY, 0, 0, ga, 8));
     const embed_u8 junk[9] = {0};
     TEST_ASSERT_TRUE(
-        (H2ConnV.recv_args.data = junk, H2ConnV.recv_args.len = sizeof junk, H2Conn.recv(g_conn), H2ConnV.ok));
+        (H2ConnV.recv_args.data = junk, H2ConnV.recv_args.len = EMBED_SIZEOF(junk), H2Conn.recv(g_conn), H2ConnV.ok));
 }
 
 void test_h2_settings_ack_and_bad(void)
@@ -916,7 +917,7 @@ void test_h2_frame_too_big(void)
     static Cap cap;
     establish(g_conn, &cap);
     embed_u8 hh[9];
-    (H2FrameV.write_args.buf = hh, H2FrameV.write_args.cap = sizeof hh,
+    (H2FrameV.write_args.buf = hh, H2FrameV.write_args.cap = EMBED_SIZEOF(hh),
      H2FrameV.write_args.length = PROTOCORE_H2_MAX_FRAME + 1, H2FrameV.write_args.type = H2_DATA,
      H2FrameV.write_args.flags = 0, H2FrameV.write_args.stream_id = 1, H2Frame.write_header(EMBED_NULL), H2FrameV.n);
     TEST_ASSERT_FALSE((H2ConnV.recv_args.data = hh, H2ConnV.recv_args.len = 9, H2Conn.recv(g_conn), H2ConnV.ok));
@@ -953,8 +954,8 @@ void test_h2_more_guards(void)
     embed_u8 bad_hpack[4] = {0xFF, 0xFF, 0xFF, 0xFF};
     TEST_ASSERT_FALSE(fresh_feed(H2_HEADERS, H2_FLAG_END_HEADERS, 1, bad_hpack, 4));
     static embed_u8 huge[PROTOCORE_H2_HDR_BLOCK + 16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (huge), .val = (embed_u8)(0), .bytes = (sizeof huge));
-    TEST_ASSERT_FALSE(fresh_feed(H2_HEADERS, 0, 1, huge, sizeof huge));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (huge), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(huge)));
+    TEST_ASSERT_FALSE(fresh_feed(H2_HEADERS, 0, 1, huge, EMBED_SIZEOF(huge)));
     TEST_ASSERT_FALSE(fresh_feed(H2_DATA, H2_FLAG_PADDED, 1, EMBED_NULL, 0));
     embed_u8 dpad[2] = {5, 1};
     TEST_ASSERT_FALSE(fresh_feed(H2_DATA, H2_FLAG_PADDED, 1, dpad, 2));
@@ -965,7 +966,7 @@ void test_h2_more_guards(void)
 void test_h2_continuation_more(void)
 {
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     {
         static Cap cap;
         establish(g_conn, &cap);
@@ -979,11 +980,11 @@ void test_h2_continuation_more(void)
         static Cap cap;
         establish(g_conn, &cap);
         static embed_u8 frag[PROTOCORE_H2_HDR_BLOCK - 8];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (frag), .val = (embed_u8)(0), .bytes = (sizeof frag));
-        TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, 0, 1, frag, sizeof frag));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (frag), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(frag)));
+        TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, 0, 1, frag, EMBED_SIZEOF(frag)));
         embed_u8 more[64];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (more), .val = (embed_u8)(0), .bytes = (sizeof more));
-        TEST_ASSERT_FALSE(feed_frame(g_conn, H2_CONTINUATION, 0, 1, more, sizeof more));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (more), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(more)));
+        TEST_ASSERT_FALSE(feed_frame(g_conn, H2_CONTINUATION, 0, 1, more, EMBED_SIZEOF(more)));
     }
 }
 
@@ -994,27 +995,27 @@ void test_h2_respond_content_type_too_big(void)
     open_stream(g_conn, 1);
     static const char LINE[] = "HTTP/1.1 200 OK\r\nx-large: ";
     static char big_ct[2u * PROTOCORE_H2_HDR_BLOCK];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = big_ct, .val = (embed_u8)'&', .bytes = sizeof(big_ct) - 1u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = big_ct, .src = LINE, .bytes = sizeof(LINE) - 1u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = big_ct + sizeof(big_ct) - 5u, .src = "\r\n\r\n", .bytes = 4u);
-    big_ct[sizeof(big_ct) - 1u] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = big_ct, .val = (embed_u8)'&', .bytes = EMBED_SIZEOF(big_ct) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = big_ct, .src = LINE, .bytes = EMBED_SIZEOF(LINE) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = big_ct + EMBED_SIZEOF(big_ct) - 5u, .src = "\r\n\r\n", .bytes = 4u);
+    big_ct[EMBED_SIZEOF(big_ct) - 1u] = '\0';
     TEST_ASSERT_FALSE(respond(1, big_ct, "x", 1));
 }
 
 void test_h2_null_callbacks(void)
 {
     H2Callbacks cb;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cb), .val = (embed_u8)(0), .bytes = (sizeof cb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cb)));
     (H2ConnV.init_args.cb = &cb, H2Conn.init(g_conn));
 
     in_preface();
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     embed_u8 hf[160];
-    in_add(hf,
-           (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf, H2FrameV.headers_args.stream_id = 1,
-            H2FrameV.headers_args.block = block, H2FrameV.headers_args.block_len = blen,
-            H2FrameV.headers_args.end_stream = EMBED_FALSE, H2Frame.build_headers(EMBED_NULL), H2FrameV.n));
+    in_add(hf, (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
+                H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
+                H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_FALSE,
+                H2Frame.build_headers(EMBED_NULL), H2FrameV.n));
     TEST_ASSERT_TRUE(
         (H2ConnV.recv_args.data = g_in, H2ConnV.recv_args.len = g_in_len, H2Conn.recv(g_conn), H2ConnV.ok));
 
@@ -1029,11 +1030,11 @@ void test_h2_headers_stream_zero(void)
     static Cap cap;
     establish(g_conn, &cap);
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     embed_u8 hf[160];
     TEST_ASSERT_FALSE(
         (H2ConnV.recv_args.data = hf,
-         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
                                   H2FrameV.headers_args.stream_id = 0, H2FrameV.headers_args.block = block,
                                   H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_TRUE,
                                   H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
@@ -1100,15 +1101,15 @@ void test_h2_frame_size_and_stream_id_rules(void)
 static void open_stream_with_content_length(embed_u8 *c, embed_u32 id, const char *cl)
 {
     embed_u8 block[192];
-    embed_word bo = build_request(block, sizeof block);
-    bo += (HpackV.encode_args.out = block + bo, HpackV.encode_args.cap = sizeof block - bo,
+    embed_word bo = build_request(block, EMBED_SIZEOF(block));
+    bo += (HpackV.encode_args.out = block + bo, HpackV.encode_args.cap = EMBED_SIZEOF(block) - bo,
            HpackV.encode_args.name = "content-length", HpackV.encode_args.name_len = 14, HpackV.encode_args.value = cl,
            HpackV.encode_args.value_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cl), .cap = MMGR_CARCER_MAX),
            Hpack.encode_header(EMBED_NULL), HpackV.n);
     embed_u8 hf[224];
     TEST_ASSERT_TRUE(
         (H2ConnV.recv_args.data = hf,
-         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
                                   H2FrameV.headers_args.stream_id = id, H2FrameV.headers_args.block = block,
                                   H2FrameV.headers_args.block_len = bo, H2FrameV.headers_args.end_stream = EMBED_FALSE,
                                   H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
@@ -1143,14 +1144,14 @@ void test_h2_content_length_must_match_the_data(void)
     establish(g_conn, &cap);
     cap.out_len = 0;
     embed_u8 block[192];
-    embed_word bo = build_request(block, sizeof block);
-    bo += (HpackV.encode_args.out = block + bo, HpackV.encode_args.cap = sizeof block - bo,
+    embed_word bo = build_request(block, EMBED_SIZEOF(block));
+    bo += (HpackV.encode_args.out = block + bo, HpackV.encode_args.cap = EMBED_SIZEOF(block) - bo,
            HpackV.encode_args.name = "content-length", HpackV.encode_args.name_len = 14, HpackV.encode_args.value = "4",
            HpackV.encode_args.value_len = 1, Hpack.encode_header(EMBED_NULL), HpackV.n);
     embed_u8 hf[224];
     TEST_ASSERT_TRUE(
         (H2ConnV.recv_args.data = hf,
-         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf,
+         H2ConnV.recv_args.len = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
                                   H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
                                   H2FrameV.headers_args.block_len = bo, H2FrameV.headers_args.end_stream = EMBED_TRUE,
                                   H2Frame.build_headers(EMBED_NULL), H2FrameV.n),
@@ -1171,12 +1172,12 @@ void test_h2_continuation_flood_is_bounded(void)
     establish(g_conn, &cap);
 
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     embed_u8 hf[160];
-    embed_word hn =
-        (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = sizeof hf, H2FrameV.headers_args.stream_id = 1,
-         H2FrameV.headers_args.block = block, H2FrameV.headers_args.block_len = blen,
-         H2FrameV.headers_args.end_stream = EMBED_FALSE, H2Frame.build_headers(EMBED_NULL), H2FrameV.n);
+    embed_word hn = (H2FrameV.headers_args.buf = hf, H2FrameV.headers_args.cap = EMBED_SIZEOF(hf),
+                     H2FrameV.headers_args.stream_id = 1, H2FrameV.headers_args.block = block,
+                     H2FrameV.headers_args.block_len = blen, H2FrameV.headers_args.end_stream = EMBED_FALSE,
+                     H2Frame.build_headers(EMBED_NULL), H2FrameV.n);
     hf[4] &= (embed_u8)~H2_FLAG_END_HEADERS;
     TEST_ASSERT_TRUE((H2ConnV.recv_args.data = hf, H2ConnV.recv_args.len = hn, H2Conn.recv(g_conn), H2ConnV.ok));
 
@@ -1257,7 +1258,7 @@ void test_h2_continuation_after_stream_freed(void)
     static Cap cap;
     establish(g_conn, &cap);
     embed_u8 block[128];
-    embed_word blen = build_request(block, sizeof block);
+    embed_word blen = build_request(block, EMBED_SIZEOF(block));
     embed_word half = blen / 2;
     TEST_ASSERT_TRUE(feed_frame(g_conn, H2_HEADERS, 0, 1, block, half));
     TEST_ASSERT_TRUE(respond(1, HEAD_PLAIN, "x", 1));
@@ -1295,7 +1296,7 @@ static void response_fields(const Cap *cap, FieldList *fields)
     HpackV.decode_args.block = cap->out + H2_FRAME_HEADER_LEN;
     HpackV.decode_args.len = H2FrameV.header.length;
     HpackV.decode_args.scratch = scratch;
-    HpackV.decode_args.scratch_cap = sizeof(scratch);
+    HpackV.decode_args.scratch_cap = EMBED_SIZEOF(scratch);
     HpackV.decode_args.emit = rh_emit;
     HpackV.decode_args.ctx = fields;
     Hpack.decode(table);
@@ -1384,19 +1385,19 @@ void test_rfc9113_s6_9_2_settings_move_the_open_windows(void)
     static Cap cap;
     establish(g_conn, &cap);
     open_stream(g_conn, 1);
-    TEST_ASSERT_TRUE(respond_data(1, DATA, sizeof(DATA), EMBED_FALSE));
-    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_SETTINGS, 0, 0, SMALL, sizeof(SMALL)));
+    TEST_ASSERT_TRUE(respond_data(1, DATA, EMBED_SIZEOF(DATA), EMBED_FALSE));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_SETTINGS, 0, 0, SMALL, EMBED_SIZEOF(SMALL)));
     TEST_ASSERT_EQUAL_INT32(-3, H2_CONN_CTX(g_conn)->streams[0].send_window);
     TEST_ASSERT_EQUAL_size_t(0u, respond_room(1));
-    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_SETTINGS, 0, 0, LARGEST, sizeof(LARGEST)));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_SETTINGS, 0, 0, LARGEST, EMBED_SIZEOF(LARGEST)));
     TEST_ASSERT_EQUAL_INT32(2147483647 - 8, H2_CONN_CTX(g_conn)->streams[0].send_window);
     // The client gives nine octets more in window updates. The window then has its bound, and one more octet.
-    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_SETTINGS, 0, 0, SMALL, sizeof(SMALL)));
+    TEST_ASSERT_TRUE(feed_frame(g_conn, H2_SETTINGS, 0, 0, SMALL, EMBED_SIZEOF(SMALL)));
     for (int count = 0; count < 9; count++)
     {
-        TEST_ASSERT_TRUE(feed_frame(g_conn, H2_WINDOW_UPDATE, 0, 1, ONE, sizeof(ONE)));
+        TEST_ASSERT_TRUE(feed_frame(g_conn, H2_WINDOW_UPDATE, 0, 1, ONE, EMBED_SIZEOF(ONE)));
     }
-    TEST_ASSERT_FALSE(feed_frame(g_conn, H2_SETTINGS, 0, 0, LARGEST, sizeof(LARGEST)));
+    TEST_ASSERT_FALSE(feed_frame(g_conn, H2_SETTINGS, 0, 0, LARGEST, EMBED_SIZEOF(LARGEST)));
 }
 
 // A large body goes out in frames of one region each, and only the last one has END_STREAM.
@@ -1407,11 +1408,11 @@ void test_h2_a_large_body_goes_out_in_more_frames(void)
     establish(g_conn, &cap);
     open_stream(g_conn, 1);
     cap.out_len = 0;
-    TEST_ASSERT_TRUE(respond_data(1, body, sizeof(body), EMBED_TRUE));
+    TEST_ASSERT_TRUE(respond_data(1, body, EMBED_SIZEOF(body), EMBED_TRUE));
     TEST_ASSERT_EQUAL_INT(2, count_frames(cap.out, cap.out_len, H2_DATA, EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT8(0u, cap.out[4]);
     TEST_ASSERT_BITS_HIGH(H2_FLAG_END_STREAM, cap.out[PROTOCORE_H2_HDR_BLOCK + 4u]);
-    TEST_ASSERT_EQUAL_size_t(sizeof(body) + 2u * H2_FRAME_HEADER_LEN, cap.out_len);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(body) + 2u * H2_FRAME_HEADER_LEN, cap.out_len);
 }
 
 // A response that cannot go on ends its stream with a code, and the application learns of the reset.

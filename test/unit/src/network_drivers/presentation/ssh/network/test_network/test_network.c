@@ -237,8 +237,8 @@ void test_no_payload_region_without_a_stream(void)
 void test_no_write_without_a_stream(void)
 {
     const embed_u8 msg[] = {1, 2, 3, 4, 5};
-    TEST_ASSERT_EQUAL_INT(-1, net_write_msg(0, msg, sizeof(msg)));
-    TEST_ASSERT_EQUAL_INT(-1, net_write_msg_at(0, sizeof(msg)));
+    TEST_ASSERT_EQUAL_INT(-1, net_write_msg(0, msg, EMBED_SIZEOF(msg)));
+    TEST_ASSERT_EQUAL_INT(-1, net_write_msg_at(0, EMBED_SIZEOF(msg)));
 }
 
 void test_no_write_past_the_pool(void)
@@ -246,8 +246,8 @@ void test_no_write_past_the_pool(void)
     const embed_u8 msg[] = {1, 2, 3, 4, 5};
     embed_word cap = 0;
     TEST_ASSERT_NULL(net_payload_region(MAX_SSH_CONNS, &cap));
-    TEST_ASSERT_EQUAL_INT(-1, net_write_msg(MAX_SSH_CONNS, msg, sizeof(msg)));
-    TEST_ASSERT_EQUAL_INT(-1, net_write_msg_at(MAX_SSH_CONNS, sizeof(msg)));
+    TEST_ASSERT_EQUAL_INT(-1, net_write_msg(MAX_SSH_CONNS, msg, EMBED_SIZEOF(msg)));
+    TEST_ASSERT_EQUAL_INT(-1, net_write_msg_at(MAX_SSH_CONNS, EMBED_SIZEOF(msg)));
 }
 
 // ---------------------------------------------------------------------------
@@ -298,7 +298,7 @@ static void channel_has_no_socket(embed_u8 ssh_slot, embed_u32 channel)
     SshNetworkV.ssh_slot = ssh_slot;
     SshNetworkV.stream.channel = channel;
     SshNetworkV.msg.payload = OCTETS;
-    SshNetworkV.msg.len = sizeof(OCTETS);
+    SshNetworkV.msg.len = EMBED_SIZEOF(OCTETS);
     SshNetwork.chan_write(protocore_ssh_network_span());
     TEST_ASSERT_EQUAL_INT_MESSAGE(-1, SshNetworkV.i32, "a write with no socket succeeded");
     SshNetworkV.n = 9u;
@@ -306,7 +306,7 @@ static void channel_has_no_socket(embed_u8 ssh_slot, embed_u32 channel)
     TEST_ASSERT_EQUAL_size_t(0u, SshNetworkV.n);
     TEST_ASSERT_FALSE(SshNetworkV.ok);
     SshNetworkV.read_args.out = into;
-    SshNetworkV.read_args.cap = sizeof(into);
+    SshNetworkV.read_args.cap = EMBED_SIZEOF(into);
     SshNetworkV.n = 9u;
     SshNetwork.chan_read(protocore_ssh_network_span());
     TEST_ASSERT_EQUAL_size_t(0u, SshNetworkV.n);
@@ -344,7 +344,7 @@ void test_a_channel_takes_only_a_valid_socket(void)
         embed_u32 channel;
         int cid;
     } REFUSED[] = {{MAX_SSH_CONNS, 0u, 0}, {0u, PROTOCORE_SSH_MAX_CHANNELS, 0}, {0u, 0u, -1}};
-    for (embed_word k = 0u; k < sizeof(REFUSED) / sizeof(REFUSED[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(REFUSED) / EMBED_SIZEOF(REFUSED[0]); k++)
     {
         SshNetworkV.ssh_slot = REFUSED[k].ssh_slot;
         SshNetworkV.stream.channel = REFUSED[k].channel;
@@ -439,17 +439,17 @@ static void a_full_socket_keeps_the_packet(int conn)
     static const embed_u8 FIRST[] = {SSH_MSG_IGNORE, 'f', 'i', 'r', 's', 't'};
     static const embed_u8 AFTER[] = {SSH_MSG_IGNORE, 'a', 'f', 't', 'e', 'r'};
     embed_word cap = 0u;
-    TEST_ASSERT_EQUAL_INT(0, net_write_msg(0, FIRST, sizeof(FIRST)));
+    TEST_ASSERT_EQUAL_INT(0, net_write_msg(0, FIRST, EMBED_SIZEOF(FIRST)));
     TEST_ASSERT_TRUE_MESSAGE(ssh_pkt[0].tx_ready, "the packet is lost");
     const embed_u32 seq = ssh_pkt[0].seq_no_send;
-    TEST_ASSERT_EQUAL_INT(-1, net_write_msg(0, AFTER, sizeof(AFTER)));
+    TEST_ASSERT_EQUAL_INT(-1, net_write_msg(0, AFTER, EMBED_SIZEOF(AFTER)));
     TEST_ASSERT_NULL(net_payload_region(0, &cap));
     TEST_ASSERT_TRUE(wire_is_busy(0));
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(seq, ssh_pkt[0].seq_no_send, "a refused message took a sequence number");
 
     host_peer_hold(conn, EMBED_FALSE);
     host_peer_pump();
-    TEST_ASSERT_EQUAL_INT(0, net_write_msg(0, AFTER, sizeof(AFTER)));
+    TEST_ASSERT_EQUAL_INT(0, net_write_msg(0, AFTER, EMBED_SIZEOF(AFTER)));
     TEST_ASSERT_FALSE(wire_is_busy(0));
     host_peer_pump();
     embed_word len = 0u;
@@ -476,7 +476,7 @@ void test_the_drain_sends_a_packet_in_parts(void)
     static const embed_u8 PARTS[] = {SSH_MSG_IGNORE, 'p', 'a', 'r', 't', 's'};
     const int conn = stream_open();
     TEST_ASSERT_TRUE(host_peer_room(stream_pcb(), 4u));
-    TEST_ASSERT_EQUAL_INT(0, net_write_msg(0, PARTS, sizeof(PARTS)));
+    TEST_ASSERT_EQUAL_INT(0, net_write_msg(0, PARTS, EMBED_SIZEOF(PARTS)));
     SshNetworkV.conn_slot = 0;
     SshNetworkV.ssh_slot = 0;
     SshNetwork.tx_drain(protocore_ssh_network_span());
@@ -501,7 +501,7 @@ void test_a_message_past_the_wire_is_not_sent(void)
     large[0] = SSH_MSG_IGNORE;
     (void)stream_open();
     const embed_u32 seq = ssh_pkt[0].seq_no_send;
-    TEST_ASSERT_EQUAL_INT(-1, net_write_msg(0, large, sizeof(large)));
+    TEST_ASSERT_EQUAL_INT(-1, net_write_msg(0, large, EMBED_SIZEOF(large)));
     TEST_ASSERT_EQUAL_INT(-1, net_write_msg_at(0, SSH_WIRE_CAP));
     TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);
     TEST_ASSERT_FALSE_MESSAGE(wire_is_busy(MAX_SSH_CONNS), "an entry with no stream is busy");
@@ -516,10 +516,10 @@ void test_a_direct_write_sends_the_packet_that_waits_in_the_wire_first(void)
     static const embed_u8 queued[] = {SSH_MSG_IGNORE, 'w', 'a', 'i', 't', 's'};
     SshNetworkV.ssh_slot = 0;
     SshNetworkV.msg.payload = queued;
-    SshNetworkV.msg.len = sizeof(queued);
+    SshNetworkV.msg.len = EMBED_SIZEOF(queued);
     SshNetwork.emit(protocore_ssh_network_span());
     static const embed_u8 direct[] = {SSH_MSG_IGNORE, 'd', 'i', 'r', 'e', 'c', 't'};
-    TEST_ASSERT_EQUAL_INT(0, net_write_msg(0, direct, sizeof(direct)));
+    TEST_ASSERT_EQUAL_INT(0, net_write_msg(0, direct, EMBED_SIZEOF(direct)));
     SshNetworkV.conn_slot = 0;
     SshNetworkV.ssh_slot = 0;
     SshNetwork.tx_drain(protocore_ssh_network_span());

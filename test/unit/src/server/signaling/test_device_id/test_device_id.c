@@ -52,7 +52,7 @@ static const char HEX[] = "0123456789abcdef";
 static void uuid5(const embed_u8 ns[16], const char *name, embed_word name_len, char out[PROTOCORE_UUID_STR_LEN])
 {
     embed_u8 in[16 + 64];
-    TEST_ASSERT_TRUE(name_len <= sizeof(in) - 16u);
+    TEST_ASSERT_TRUE(name_len <= EMBED_SIZEOF(in) - 16u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in), .src = (ns), .bytes = (16));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in + 16), .src = (name), .bytes = (name_len));
 
@@ -110,8 +110,8 @@ void test_rfc9562_published_uuidv5_vector(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in), .src = (NS_DNS), .bytes = (16));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in + 16), .src = ("www.example.com"), .bytes = (15));
     embed_u8 got[IDEMIP_SHA1_LEN];
-    sha1_of(in, sizeof(in), got);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_SHA1, got, sizeof(WANT_SHA1));
+    sha1_of(in, EMBED_SIZEOF(in), got);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_SHA1, got, EMBED_SIZEOF(WANT_SHA1));
 
     char out[PROTOCORE_UUID_STR_LEN];
     uuid5(NS_DNS, "www.example.com", 15, out);
@@ -213,7 +213,7 @@ void test_every_mac_octet_changes_the_uuid(void)
     for (int i = 0; i < 6; i++)
     {
         embed_u8 mac[6];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BASE), .bytes = (sizeof(mac)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (mac), .src = (BASE), .bytes = (EMBED_SIZEOF(mac)));
         mac[i] ^= 0x01u;
         char out[PROTOCORE_UUID_STR_LEN];
         uuid_of(mac, out);
@@ -224,7 +224,7 @@ void test_every_mac_octet_changes_the_uuid(void)
 
     // and a single nibble is enough. Thus the hex name is not being truncated
     embed_u8 nib[6];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nib), .src = (BASE), .bytes = (sizeof(nib)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nib), .src = (BASE), .bytes = (EMBED_SIZEOF(nib)));
     nib[5] ^= 0xF0u;
     char out[PROTOCORE_UUID_STR_LEN];
     uuid_of(nib, out);

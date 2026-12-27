@@ -68,14 +68,14 @@ void test_published_error_frame(void)
                                 "Did not contain a destination header, which is REQUIRED\n"
                                 "for message propagation.\n";
     // sizeof counts the NUL at the end, and that NUL is the EMBED_NULL octet of the frame (sec 9).
-    TEST_ASSERT_TRUE(parse(FRAME, sizeof(FRAME)));
+    TEST_ASSERT_TRUE(parse(FRAME, EMBED_SIZEOF(FRAME)));
     TEST_ASSERT_EQUAL_UINT(5u, g_frame.command_len);
     TEST_ASSERT_EQUAL_MEMORY("ERROR", g_frame.command, 5);
     TEST_ASSERT_EQUAL_UINT(4u, g_frame.header_count);
     TEST_ASSERT_EQUAL_UINT(170u, g_frame.body_len);
     TEST_ASSERT_EQUAL_MEMORY("The message:", g_frame.body, 12);
     TEST_ASSERT_EQUAL_MEMORY("for message propagation.\n", g_frame.body + 170 - 25, 25);
-    TEST_ASSERT_EQUAL_UINT(sizeof(FRAME), StompV.consumed);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(FRAME), StompV.consumed);
 
     embed_word n = 0;
     const char *v = header("content-length", &n);
@@ -93,7 +93,7 @@ void test_published_send_frame(void)
                                 "receipt:message-12345\n"
                                 "\n"
                                 "hello queue a";
-    TEST_ASSERT_TRUE(parse(FRAME, sizeof(FRAME)));
+    TEST_ASSERT_TRUE(parse(FRAME, EMBED_SIZEOF(FRAME)));
     TEST_ASSERT_EQUAL_MEMORY("SEND", g_frame.command, 4);
     TEST_ASSERT_EQUAL_UINT(4u, g_frame.command_len);
     TEST_ASSERT_EQUAL_UINT(2u, g_frame.header_count);
@@ -117,7 +117,7 @@ void test_repeated_header_first_entry_wins(void)
                                 "foo:World\n"
                                 "foo:Hello\n"
                                 "\n";
-    TEST_ASSERT_TRUE(parse(FRAME, sizeof(FRAME)));
+    TEST_ASSERT_TRUE(parse(FRAME, EMBED_SIZEOF(FRAME)));
     TEST_ASSERT_EQUAL_UINT(2u, g_frame.header_count);
     TEST_ASSERT_EQUAL_UINT(0u, g_frame.body_len);
 
@@ -134,7 +134,7 @@ void test_published_connect_frame(void)
                                 "accept-version:1.2\n"
                                 "host:stomp.github.org\n"
                                 "\n";
-    TEST_ASSERT_TRUE(parse(FRAME, sizeof(FRAME)));
+    TEST_ASSERT_TRUE(parse(FRAME, EMBED_SIZEOF(FRAME)));
     TEST_ASSERT_EQUAL_MEMORY("CONNECT", g_frame.command, 7);
     TEST_ASSERT_EQUAL_UINT(2u, g_frame.header_count);
     TEST_ASSERT_EQUAL_UINT(0u, g_frame.body_len);
@@ -157,7 +157,7 @@ void test_build_emits_the_published_send_frame(void)
     static const char *const VALUES[] = {"/queue/a", "message-12345"};
 
     StompV.buf.out = g_out;
-    StompV.buf.cap = sizeof(g_out);
+    StompV.buf.cap = EMBED_SIZEOF(g_out);
     StompV.build_args.command = "SEND";
     StompV.build_args.header_names = NAMES;
     StompV.build_args.header_values = VALUES;
@@ -167,8 +167,8 @@ void test_build_emits_the_published_send_frame(void)
     Stomp.build(stomp_work);
 
     TEST_ASSERT_TRUE(StompV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), StompV.n); // the count has the EMBED_NULL octet
-    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), StompV.n); // the count has the EMBED_NULL octet
+    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, EMBED_SIZEOF(WANT));
 }
 
 // A built frame with no headers and no body is `command LF LF EMBED_NULL`.
@@ -176,7 +176,7 @@ void test_build_minimal_frame(void)
 {
     static const char WANT[] = "DISCONNECT\n\n";
     StompV.buf.out = g_out;
-    StompV.buf.cap = sizeof(g_out);
+    StompV.buf.cap = EMBED_SIZEOF(g_out);
     StompV.build_args.command = "DISCONNECT";
     StompV.build_args.header_names = EMBED_NULL;
     StompV.build_args.header_values = EMBED_NULL;
@@ -186,8 +186,8 @@ void test_build_minimal_frame(void)
     Stomp.build(stomp_work);
 
     TEST_ASSERT_TRUE(StompV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), StompV.n);
-    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), StompV.n);
+    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, EMBED_SIZEOF(WANT));
 }
 
 // Sec 4.1 Value Encoding: "\r" is CR, "\n" is LF, "\c" is colon and "\\" is backslash. A build writes these escapes
@@ -201,7 +201,7 @@ void test_build_escapes_a_header(void)
     static const char *const VALUES[] = {"x\ny"};
 
     StompV.buf.out = g_out;
-    StompV.buf.cap = sizeof(g_out);
+    StompV.buf.cap = EMBED_SIZEOF(g_out);
     StompV.build_args.command = "SEND";
     StompV.build_args.header_names = NAMES;
     StompV.build_args.header_values = VALUES;
@@ -211,8 +211,8 @@ void test_build_escapes_a_header(void)
     Stomp.build(stomp_work);
 
     TEST_ASSERT_TRUE(StompV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), StompV.n);
-    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), StompV.n);
+    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, EMBED_SIZEOF(WANT));
 }
 
 // Build a frame of @p command with one header entry into the first @p cap octets of g_out.
@@ -239,27 +239,27 @@ void test_a_connect_frame_has_no_escapes(void)
 {
     static const char CONNECT[] = "CONNECT\nhost:a:b\\c\n\nhi";
     static const char CONNECTED[] = "CONNECTED\nhost:a:b\\c\n\nhi";
-    TEST_ASSERT_TRUE(build_one("CONNECT", "host", "a:b\\c", sizeof(g_out)));
-    TEST_ASSERT_EQUAL_MEMORY(CONNECT, g_out, sizeof(CONNECT));
-    TEST_ASSERT_TRUE(build_one("CONNECTED", "host", "a:b\\c", sizeof(g_out)));
-    TEST_ASSERT_EQUAL_MEMORY(CONNECTED, g_out, sizeof(CONNECTED));
-    TEST_ASSERT_FALSE(build_one("CONNECT", "host", "a\nlogin:x", sizeof(g_out)));
-    TEST_ASSERT_FALSE(build_one("CONNECT", "ho:st", "a", sizeof(g_out)));
+    TEST_ASSERT_TRUE(build_one("CONNECT", "host", "a:b\\c", EMBED_SIZEOF(g_out)));
+    TEST_ASSERT_EQUAL_MEMORY(CONNECT, g_out, EMBED_SIZEOF(CONNECT));
+    TEST_ASSERT_TRUE(build_one("CONNECTED", "host", "a:b\\c", EMBED_SIZEOF(g_out)));
+    TEST_ASSERT_EQUAL_MEMORY(CONNECTED, g_out, EMBED_SIZEOF(CONNECTED));
+    TEST_ASSERT_FALSE(build_one("CONNECT", "host", "a\nlogin:x", EMBED_SIZEOF(g_out)));
+    TEST_ASSERT_FALSE(build_one("CONNECT", "ho:st", "a", EMBED_SIZEOF(g_out)));
 }
 
 // A command with an EOL, or with no octet, is another frame for the peer.
 void test_build_refuses_a_command_that_is_no_line(void)
 {
-    TEST_ASSERT_FALSE(build_one("", "a", "b", sizeof(g_out)));
-    TEST_ASSERT_FALSE(build_one("SEND\nx", "a", "b", sizeof(g_out)));
+    TEST_ASSERT_FALSE(build_one("", "a", "b", EMBED_SIZEOF(g_out)));
+    TEST_ASSERT_FALSE(build_one("SEND\nx", "a", "b", EMBED_SIZEOF(g_out)));
 }
 
 // Sec 4.1: a CR and a backslash have an escape each, as an LF and a colon do.
 void test_build_escapes_a_cr_and_a_backslash(void)
 {
     static const char WANT[] = "SEND\na\\\\b:c\\rd\n\nhi";
-    TEST_ASSERT_TRUE(build_one("SEND", "a\\b", "c\rd", sizeof(g_out)));
-    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_TRUE(build_one("SEND", "a\\b", "c\rd", EMBED_SIZEOF(g_out)));
+    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, EMBED_SIZEOF(WANT));
 }
 
 // Each buffer shorter than the frame gets a refusal, and the exact one takes the frame.
@@ -267,24 +267,24 @@ void test_build_at_each_length_of_the_buffer(void)
 {
     static const char ESCAPED[] = "SEND\na\\cb:x\\ny\n\nhi";
     static const char RAW[] = "CONNECT\nhost:a\n\nhi";
-    for (embed_word cap = 1u; cap < sizeof(ESCAPED); cap++)
+    for (embed_word cap = 1u; cap < EMBED_SIZEOF(ESCAPED); cap++)
     {
         TEST_ASSERT_FALSE(build_one("SEND", "a:b", "x\ny", cap));
     }
-    TEST_ASSERT_TRUE(build_one("SEND", "a:b", "x\ny", sizeof(ESCAPED)));
-    TEST_ASSERT_EQUAL_MEMORY(ESCAPED, g_out, sizeof(ESCAPED));
-    for (embed_word cap = 1u; cap < sizeof(RAW); cap++)
+    TEST_ASSERT_TRUE(build_one("SEND", "a:b", "x\ny", EMBED_SIZEOF(ESCAPED)));
+    TEST_ASSERT_EQUAL_MEMORY(ESCAPED, g_out, EMBED_SIZEOF(ESCAPED));
+    for (embed_word cap = 1u; cap < EMBED_SIZEOF(RAW); cap++)
     {
         TEST_ASSERT_FALSE(build_one("CONNECT", "host", "a", cap));
     }
-    TEST_ASSERT_TRUE(build_one("CONNECT", "host", "a", sizeof(RAW)));
+    TEST_ASSERT_TRUE(build_one("CONNECT", "host", "a", EMBED_SIZEOF(RAW)));
 }
 
 // Sec 4.3.1 applies to each frame. A content-length behind the last entry that the frame keeps also sizes the body.
 void test_a_content_length_past_the_kept_headers_sizes_the_body(void)
 {
     static const char TAIL[] = "content-length:3\n\na\0b";
-    char frame[5u + 4u * PROTOCORE_STOMP_MAX_HEADERS + sizeof(TAIL)];
+    char frame[5u + 4u * PROTOCORE_STOMP_MAX_HEADERS + EMBED_SIZEOF(TAIL)];
     embed_word at = 5u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame, .src = "SEND\n", .bytes = 5u);
     for (embed_u32 k = 0u; k < PROTOCORE_STOMP_MAX_HEADERS; k++)
@@ -292,11 +292,11 @@ void test_a_content_length_past_the_kept_headers_sizes_the_body(void)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame + at, .src = "a:b\n", .bytes = 4u);
         at += 4u;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame + at, .src = TAIL, .bytes = sizeof(TAIL));
-    TEST_ASSERT_TRUE(parse(frame, sizeof(frame)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame + at, .src = TAIL, .bytes = EMBED_SIZEOF(TAIL));
+    TEST_ASSERT_TRUE(parse(frame, EMBED_SIZEOF(frame)));
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_STOMP_MAX_HEADERS, g_frame.header_count);
     TEST_ASSERT_EQUAL_UINT(3u, g_frame.body_len);
-    TEST_ASSERT_EQUAL_UINT(sizeof(frame), StompV.consumed);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(frame), StompV.consumed);
 }
 
 // A count that is empty, that has another octet than a digit, or that passes an embed_word, fails the frame. A count
@@ -306,7 +306,7 @@ void test_a_content_length_that_is_no_count(void)
     static const char *const BAD[] = {
         "SEND\ncontent-length:\n\n", "SEND\ncontent-length:1/\n\na", "SEND\ncontent-length:1;\n\na",
         "SEND\ncontent-length:99999999999999999999999\n\na", "SEND\ncontent-length:9\n\na"};
-    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); k++)
     {
         const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[k], .cap = MMGR_CARCER_MAX);
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[k], len + 1u), BAD[k]);
@@ -335,7 +335,7 @@ void test_unescape_stops_at_the_end_of_the_buffer(void)
 void test_a_missing_operand_is_a_refusal(void)
 {
     StompV.buf.out = g_out;
-    StompV.buf.cap = sizeof(g_out);
+    StompV.buf.cap = EMBED_SIZEOF(g_out);
     StompV.buf.in = EMBED_NULL;
     StompV.buf.len = 0u;
     Stomp.unescape(stomp_work);
@@ -357,10 +357,10 @@ void test_a_missing_operand_is_a_refusal(void)
     embed_word len = 0u;
     TEST_ASSERT_NULL(header(EMBED_NULL, &len));
 
-    TEST_ASSERT_FALSE(build_one("SEND", EMBED_NULL, "b", sizeof(g_out)));
-    TEST_ASSERT_FALSE(build_one("SEND", "a", EMBED_NULL, sizeof(g_out)));
+    TEST_ASSERT_FALSE(build_one("SEND", EMBED_NULL, "b", EMBED_SIZEOF(g_out)));
+    TEST_ASSERT_FALSE(build_one("SEND", "a", EMBED_NULL, EMBED_SIZEOF(g_out)));
     TEST_ASSERT_FALSE(build_one("SEND", "a", "b", 0u));
-    StompV.buf.cap = sizeof(g_out);
+    StompV.buf.cap = EMBED_SIZEOF(g_out);
     StompV.build_args.header_names = (const char *const[]){"a"};
     StompV.build_args.header_values = EMBED_NULL;
     Stomp.build(stomp_work);
@@ -378,14 +378,14 @@ void test_unescape_the_four_transformations(void)
     static const char WANT[] = {'\r', '\n', ':', '\\'};
 
     StompV.buf.in = IN;
-    StompV.buf.len = sizeof(IN) - 1;
+    StompV.buf.len = EMBED_SIZEOF(IN) - 1;
     StompV.buf.out = g_out;
-    StompV.buf.cap = sizeof(g_out);
+    StompV.buf.cap = EMBED_SIZEOF(g_out);
     Stomp.unescape(stomp_work);
 
     TEST_ASSERT_TRUE(StompV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), StompV.n);
-    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), StompV.n);
+    TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, EMBED_SIZEOF(WANT));
 }
 
 // Sec 4.1: "Undefined escape sequences such as \t ... MUST be treated as a fatal protocol error."
@@ -394,18 +394,18 @@ void test_unescape_rejects_an_undefined_escape(void)
 {
     static const char BAD[] = "a\\tb";
     StompV.buf.in = BAD;
-    StompV.buf.len = sizeof(BAD) - 1;
+    StompV.buf.len = EMBED_SIZEOF(BAD) - 1;
     StompV.buf.out = g_out;
-    StompV.buf.cap = sizeof(g_out);
+    StompV.buf.cap = EMBED_SIZEOF(g_out);
     Stomp.unescape(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, StompV.n);
 
     static const char TRAILING[] = "ab\\";
     StompV.buf.in = TRAILING;
-    StompV.buf.len = sizeof(TRAILING) - 1;
+    StompV.buf.len = EMBED_SIZEOF(TRAILING) - 1;
     StompV.buf.out = g_out;
-    StompV.buf.cap = sizeof(g_out);
+    StompV.buf.cap = EMBED_SIZEOF(g_out);
     Stomp.unescape(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
 }
@@ -418,7 +418,7 @@ void test_eol_accepts_an_optional_cr(void)
                                 "destination:/queue/a\r\n"
                                 "\r\n"
                                 "hi";
-    TEST_ASSERT_TRUE(parse(FRAME, sizeof(FRAME)));
+    TEST_ASSERT_TRUE(parse(FRAME, EMBED_SIZEOF(FRAME)));
     TEST_ASSERT_EQUAL_UINT(4u, g_frame.command_len);
     TEST_ASSERT_EQUAL_MEMORY("SEND", g_frame.command, 4);
     TEST_ASSERT_EQUAL_UINT(1u, g_frame.header_count);
@@ -434,11 +434,11 @@ void test_leading_eols_are_consumed(void)
     static const char FRAME[] = "\n\r\n"
                                 "SEND\n"
                                 "\n";
-    TEST_ASSERT_TRUE(parse(FRAME, sizeof(FRAME)));
+    TEST_ASSERT_TRUE(parse(FRAME, EMBED_SIZEOF(FRAME)));
     TEST_ASSERT_EQUAL_UINT(4u, g_frame.command_len);
     TEST_ASSERT_EQUAL_MEMORY("SEND", g_frame.command, 4);
     TEST_ASSERT_EQUAL_UINT(0u, g_frame.body_len);
-    TEST_ASSERT_EQUAL_UINT(sizeof(FRAME), StompV.consumed);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(FRAME), StompV.consumed);
 }
 
 // Sec 4.3.1: with a content-length, the body can have EMBED_NULL octets. Here it has three octets, and the middle one
@@ -449,10 +449,10 @@ void test_content_length_reads_null_octets(void)
                                 "content-length:3\n"
                                 "\n"
                                 "a\0b";
-    TEST_ASSERT_TRUE(parse(FRAME, sizeof(FRAME)));
+    TEST_ASSERT_TRUE(parse(FRAME, EMBED_SIZEOF(FRAME)));
     TEST_ASSERT_EQUAL_UINT(3u, g_frame.body_len);
     TEST_ASSERT_EQUAL_MEMORY("a\0b", g_frame.body, 3);
-    TEST_ASSERT_EQUAL_UINT(sizeof(FRAME), StompV.consumed);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(FRAME), StompV.consumed);
 }
 
 // A content-length that does not lead to the EMBED_NULL octet of the frame describes another frame. Thus the parse
@@ -463,23 +463,23 @@ void test_content_length_must_land_on_the_null(void)
                                 "content-length:2\n"
                                 "\n"
                                 "abc";
-    TEST_ASSERT_FALSE(parse(FRAME, sizeof(FRAME)));
+    TEST_ASSERT_FALSE(parse(FRAME, EMBED_SIZEOF(FRAME)));
 
     static const char BAD_DIGITS[] = "SEND\n"
                                      "content-length:x\n"
                                      "\n";
-    TEST_ASSERT_FALSE(parse(BAD_DIGITS, sizeof(BAD_DIGITS)));
+    TEST_ASSERT_FALSE(parse(BAD_DIGITS, EMBED_SIZEOF(BAD_DIGITS)));
 }
 
 // The EMBED_NULL octet is not here yet. Thus no frame is complete, and the parse consumes no octet.
 void test_incomplete_frame_is_refused(void)
 {
     static const char PARTIAL[] = "SEND\ndestination:/queue/a\n\nhello";
-    TEST_ASSERT_FALSE(parse(PARTIAL, sizeof(PARTIAL) - 1)); // the terminator withheld
+    TEST_ASSERT_FALSE(parse(PARTIAL, EMBED_SIZEOF(PARTIAL) - 1)); // the terminator withheld
     TEST_ASSERT_EQUAL_UINT(0u, StompV.consumed);
 
     static const char NO_HEADER_EOL[] = "SEND\ndestination";
-    TEST_ASSERT_FALSE(parse(NO_HEADER_EOL, sizeof(NO_HEADER_EOL) - 1));
+    TEST_ASSERT_FALSE(parse(NO_HEADER_EOL, EMBED_SIZEOF(NO_HEADER_EOL) - 1));
 
     TEST_ASSERT_FALSE(parse("", 0));
 }
@@ -491,7 +491,7 @@ void test_header_without_a_colon_is_refused(void)
     static const char FRAME[] = "SEND\n"
                                 "destination\n"
                                 "\n";
-    TEST_ASSERT_FALSE(parse(FRAME, sizeof(FRAME)));
+    TEST_ASSERT_FALSE(parse(FRAME, EMBED_SIZEOF(FRAME)));
 }
 
 // Sec 5.4: a sender with nothing to send "MUST send an end-of-line (EOL)". Such octets are a heart-beat, and the parse
@@ -499,7 +499,7 @@ void test_header_without_a_colon_is_refused(void)
 void test_only_eols_is_not_a_frame(void)
 {
     static const char BEAT[] = "\n\r\n\n";
-    TEST_ASSERT_FALSE(parse(BEAT, sizeof(BEAT) - 1));
+    TEST_ASSERT_FALSE(parse(BEAT, EMBED_SIZEOF(BEAT) - 1));
     TEST_ASSERT_EQUAL_UINT(0u, StompV.consumed);
 }
 
@@ -509,7 +509,7 @@ void test_header_lookup_misses(void)
     static const char FRAME[] = "SEND\n"
                                 "destination:/queue/a\n"
                                 "\n";
-    TEST_ASSERT_TRUE(parse(FRAME, sizeof(FRAME)));
+    TEST_ASSERT_TRUE(parse(FRAME, EMBED_SIZEOF(FRAME)));
     embed_word n = 1;
     TEST_ASSERT_NULL(header("receipt", &n));
     TEST_ASSERT_EQUAL_UINT(0u, n);
@@ -526,7 +526,7 @@ void test_build_refuses_a_short_buffer(void)
     char small[16];
 
     StompV.buf.out = small;
-    StompV.buf.cap = sizeof(small);
+    StompV.buf.cap = EMBED_SIZEOF(small);
     StompV.build_args.command = "SEND";
     StompV.build_args.header_names = NAMES;
     StompV.build_args.header_values = VALUES;
@@ -543,7 +543,7 @@ void test_build_refuses_a_short_buffer(void)
 void test_build_refuses_missing_arguments(void)
 {
     StompV.buf.out = g_out;
-    StompV.buf.cap = sizeof(g_out);
+    StompV.buf.cap = EMBED_SIZEOF(g_out);
     StompV.build_args.command = EMBED_NULL;
     StompV.build_args.header_count = 0;
     StompV.build_args.body = EMBED_NULL;
@@ -571,10 +571,10 @@ void test_parse_slices_the_source(void)
                                 "destination:/queue/a\n"
                                 "\n"
                                 "hi";
-    TEST_ASSERT_TRUE(parse(FRAME, sizeof(FRAME)));
-    TEST_ASSERT_TRUE(g_frame.command >= FRAME && g_frame.command < FRAME + sizeof(FRAME));
-    TEST_ASSERT_TRUE(g_frame.headers[0].name >= FRAME && g_frame.headers[0].name < FRAME + sizeof(FRAME));
-    TEST_ASSERT_TRUE(g_frame.body >= FRAME && g_frame.body < FRAME + sizeof(FRAME));
+    TEST_ASSERT_TRUE(parse(FRAME, EMBED_SIZEOF(FRAME)));
+    TEST_ASSERT_TRUE(g_frame.command >= FRAME && g_frame.command < FRAME + EMBED_SIZEOF(FRAME));
+    TEST_ASSERT_TRUE(g_frame.headers[0].name >= FRAME && g_frame.headers[0].name < FRAME + EMBED_SIZEOF(FRAME));
+    TEST_ASSERT_TRUE(g_frame.body >= FRAME && g_frame.body < FRAME + EMBED_SIZEOF(FRAME));
 }
 
 // The parse of a built frame gives the same command, entries and body, where no value has an octet with an escape.
@@ -584,7 +584,7 @@ void test_build_parse_round_trip(void)
     static const char *const VALUES[] = {"0", "/queue/foo", "client"};
 
     StompV.buf.out = g_out;
-    StompV.buf.cap = sizeof(g_out);
+    StompV.buf.cap = EMBED_SIZEOF(g_out);
     StompV.build_args.command = "SUBSCRIBE";
     StompV.build_args.header_names = NAMES;
     StompV.build_args.header_values = VALUES;

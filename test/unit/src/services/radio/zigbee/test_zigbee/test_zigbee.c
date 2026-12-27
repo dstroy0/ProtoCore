@@ -29,7 +29,7 @@ static const embed_u8 CHECK9[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
 // CRC-16/IBM-3740 (poly 0x1021, init 0xFFFF, unreflected, no final XOR): check value 0x29B1.
 void test_crc16_catalog_check_value(void)
 {
-    embed_u16 zigbee_value = Zigbee.ash_crc16(zigbee_work, CHECK9, sizeof(CHECK9));
+    embed_u16 zigbee_value = Zigbee.ash_crc16(zigbee_work, CHECK9, EMBED_SIZEOF(CHECK9));
     TEST_ASSERT_EQUAL_HEX16(0x29B1u, zigbee_value);
 }
 
@@ -58,7 +58,7 @@ void test_ug101_rst_frame(void)
     TEST_ASSERT_EQUAL_HEX16(0x38BCu, zigbee_value);
 
     embed_u8 out[16];
-    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, ASH_RST, EMBED_NULL, 0, out, sizeof(out));
+    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, ASH_RST, EMBED_NULL, 0, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(4, zigbee_value);
     TEST_ASSERT_EQUAL_MEMORY(WANT, out, 4);
 }
@@ -80,13 +80,13 @@ static void stuff(embed_u8 *out, embed_u16 *p, embed_u8 b)
 void test_crc_covers_control_then_payload_msb_first(void)
 {
     static const embed_u8 JOINED[4] = {0x42, 0x01, 0x02, 0x03};
-    embed_u16 zigbee_value = Zigbee.ash_crc16(zigbee_work, JOINED, sizeof(JOINED));
+    embed_u16 zigbee_value = Zigbee.ash_crc16(zigbee_work, JOINED, EMBED_SIZEOF(JOINED));
     const embed_u16 crc = zigbee_value;
     TEST_ASSERT_TRUE((embed_u8)(crc >> 8) != (embed_u8)(crc & 0xFF)); // the swap has to be observable
 
     embed_u8 good[32];
     embed_u16 g = 0;
-    for (embed_word i = 0; i < sizeof(JOINED); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(JOINED); i++)
     {
         stuff(good, &g, JOINED[i]);
     }
@@ -97,7 +97,7 @@ void test_crc_covers_control_then_payload_msb_first(void)
     embed_u8 control = 0;
     embed_u8 back[32];
     embed_u16 back_len = 0;
-    int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, good, g, &control, back, sizeof(back), &back_len);
+    int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, good, g, &control, back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT((int)g, zigbee_n);
     TEST_ASSERT_EQUAL_HEX8(0x42, control);
     TEST_ASSERT_EQUAL_UINT16(3, back_len);
@@ -105,19 +105,19 @@ void test_crc_covers_control_then_payload_msb_first(void)
 
     embed_u8 swapped[32];
     embed_u16 s = 0;
-    for (embed_word i = 0; i < sizeof(JOINED); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(JOINED); i++)
     {
         stuff(swapped, &s, JOINED[i]);
     }
     stuff(swapped, &s, (embed_u8)(crc & 0xFF));
     stuff(swapped, &s, (embed_u8)(crc >> 8));
     swapped[s++] = ASH_FLAG;
-    zigbee_n = Zigbee.ash_frame_decode(zigbee_work, swapped, s, &control, back, sizeof(back), &back_len);
+    zigbee_n = Zigbee.ash_frame_decode(zigbee_work, swapped, s, &control, back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT(-1, zigbee_n);
 
     // And the encoder lays out the same octets the hand-built frame does.
     embed_u8 out[32];
-    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x42, JOINED + 1, 3, out, sizeof(out));
+    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x42, JOINED + 1, 3, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(g, zigbee_value);
     TEST_ASSERT_EQUAL_MEMORY(good, out, g);
 }
@@ -133,7 +133,8 @@ void test_reserved_octets_are_escaped(void)
     static const embed_u8 WANT[12] = {0x7D, 0x5E, 0x7D, 0x5D, 0x7D, 0x31, 0x7D, 0x33, 0x7D, 0x38, 0x7D, 0x3A};
 
     embed_u8 out[48];
-    embed_u16 zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, RESERVED, sizeof(RESERVED), out, sizeof(out));
+    embed_u16 zigbee_value =
+        Zigbee.ash_frame_encode(zigbee_work, 0x00, RESERVED, EMBED_SIZEOF(RESERVED), out, EMBED_SIZEOF(out));
     const embed_u16 n = zigbee_value;
     TEST_ASSERT_TRUE(n > 13);
     TEST_ASSERT_EQUAL_HEX8(0x00, out[0]); // the control byte, not reserved
@@ -150,32 +151,34 @@ void test_frame_round_trip(void)
 {
     static const embed_u8 PAYLOAD[8] = {0x7E, 0x00, 0x7D, 0x11, 0x13, 0x18, 0x1A, 0xFF};
     embed_u8 frame[64];
-    embed_u16 zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x25, PAYLOAD, sizeof(PAYLOAD), frame, sizeof(frame));
+    embed_u16 zigbee_value =
+        Zigbee.ash_frame_encode(zigbee_work, 0x25, PAYLOAD, EMBED_SIZEOF(PAYLOAD), frame, EMBED_SIZEOF(frame));
     const embed_u16 n = zigbee_value;
     TEST_ASSERT_TRUE(n > 0);
 
     embed_u8 control = 0;
     embed_u8 back[64];
     embed_u16 back_len = 0;
-    int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, frame, n, &control, back, sizeof(back), &back_len);
+    int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, frame, n, &control, back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT((int)n, zigbee_n);
     TEST_ASSERT_EQUAL_HEX8(0x25, control);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(PAYLOAD), back_len);
-    TEST_ASSERT_EQUAL_MEMORY(PAYLOAD, back, sizeof(PAYLOAD));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(PAYLOAD), back_len);
+    TEST_ASSERT_EQUAL_MEMORY(PAYLOAD, back, EMBED_SIZEOF(PAYLOAD));
 }
 
 // A zero-length payload is a whole frame: control + CRC + flag, and it decodes back to zero bytes.
 void test_empty_payload_round_trip(void)
 {
     embed_u8 frame[16];
-    embed_u16 zigbee_value = Zigbee.ash_frame_encode(zigbee_work, ASH_RSTACK, EMBED_NULL, 0, frame, sizeof(frame));
+    embed_u16 zigbee_value =
+        Zigbee.ash_frame_encode(zigbee_work, ASH_RSTACK, EMBED_NULL, 0, frame, EMBED_SIZEOF(frame));
     const embed_u16 n = zigbee_value;
     TEST_ASSERT_EQUAL_UINT16(4, n);
 
     embed_u8 control = 0;
     embed_u8 back[16];
     embed_u16 back_len = 0xFFFF;
-    int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, frame, n, &control, back, sizeof(back), &back_len);
+    int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, frame, n, &control, back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT(4, zigbee_n);
     TEST_ASSERT_EQUAL_HEX8(ASH_RSTACK, control);
     TEST_ASSERT_EQUAL_UINT16(0, back_len);
@@ -186,7 +189,8 @@ void test_decode_rejects_a_corrupted_frame(void)
 {
     static const embed_u8 PAYLOAD[5] = {0x00, 0x01, 0x02, 0x03, 0x04};
     embed_u8 frame[32];
-    embed_u16 zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x35, PAYLOAD, sizeof(PAYLOAD), frame, sizeof(frame));
+    embed_u16 zigbee_value =
+        Zigbee.ash_frame_encode(zigbee_work, 0x35, PAYLOAD, EMBED_SIZEOF(PAYLOAD), frame, EMBED_SIZEOF(frame));
     const embed_u16 n = zigbee_value;
     TEST_ASSERT_TRUE(n > 0);
 
@@ -202,7 +206,7 @@ void test_decode_rejects_a_corrupted_frame(void)
         {
             continue; // a flip onto a delimiter changes the framing, not the CRC
         }
-        int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, bad, n, &control, back, sizeof(back), &back_len);
+        int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, bad, n, &control, back, EMBED_SIZEOF(back), &back_len);
         TEST_ASSERT_EQUAL_INT(-1, zigbee_n);
     }
 }
@@ -215,21 +219,21 @@ void test_decode_framing_faults(void)
     embed_u16 back_len = 0;
 
     static const embed_u8 NO_FLAG[4] = {0xC0, 0x38, 0xBC, 0x00};
-    int zigbee_n =
-        Zigbee.ash_frame_decode(zigbee_work, NO_FLAG, sizeof(NO_FLAG), &control, back, sizeof(back), &back_len);
+    int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, NO_FLAG, EMBED_SIZEOF(NO_FLAG), &control, back,
+                                           EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT(0, zigbee_n);
-    zigbee_n = Zigbee.ash_frame_decode(zigbee_work, NO_FLAG, 0, &control, back, sizeof(back), &back_len);
+    zigbee_n = Zigbee.ash_frame_decode(zigbee_work, NO_FLAG, 0, &control, back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT(0, zigbee_n);
 
     static const embed_u8 DANGLING[3] = {0xC0, ASH_ESCAPE, ASH_FLAG};
-    zigbee_n =
-        Zigbee.ash_frame_decode(zigbee_work, DANGLING, sizeof(DANGLING), &control, back, sizeof(back), &back_len);
+    zigbee_n = Zigbee.ash_frame_decode(zigbee_work, DANGLING, EMBED_SIZEOF(DANGLING), &control, back,
+                                       EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT(-1, zigbee_n);
 
     // Two octets cannot hold a control byte plus a two-octet CRC.
     static const embed_u8 TOO_SHORT[3] = {0xC0, 0x38, ASH_FLAG};
-    zigbee_n =
-        Zigbee.ash_frame_decode(zigbee_work, TOO_SHORT, sizeof(TOO_SHORT), &control, back, sizeof(back), &back_len);
+    zigbee_n = Zigbee.ash_frame_decode(zigbee_work, TOO_SHORT, EMBED_SIZEOF(TOO_SHORT), &control, back,
+                                       EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT(-1, zigbee_n);
 }
 
@@ -238,13 +242,14 @@ void test_decode_refuses_a_short_payload_buffer(void)
 {
     static const embed_u8 PAYLOAD[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     embed_u8 frame[32];
-    embed_u16 zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x01, PAYLOAD, sizeof(PAYLOAD), frame, sizeof(frame));
+    embed_u16 zigbee_value =
+        Zigbee.ash_frame_encode(zigbee_work, 0x01, PAYLOAD, EMBED_SIZEOF(PAYLOAD), frame, EMBED_SIZEOF(frame));
     const embed_u16 n = zigbee_value;
 
     embed_u8 control = 0;
     embed_u8 small[4];
     embed_u16 back_len = 0;
-    int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, frame, n, &control, small, sizeof(small), &back_len);
+    int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, frame, n, &control, small, EMBED_SIZEOF(small), &back_len);
     TEST_ASSERT_EQUAL_INT(-1, zigbee_n);
 }
 
@@ -254,26 +259,27 @@ void test_decode_consumes_one_frame_from_a_stream(void)
     static const embed_u8 A[2] = {0xAA, 0xBB};
     static const embed_u8 B[3] = {0x01, 0x02, 0x03};
     embed_u8 stream[64];
-    embed_u16 zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x10, A, sizeof(A), stream, sizeof(stream));
+    embed_u16 zigbee_value =
+        Zigbee.ash_frame_encode(zigbee_work, 0x10, A, EMBED_SIZEOF(A), stream, EMBED_SIZEOF(stream));
     const embed_u16 na = zigbee_value;
-    zigbee_value =
-        Zigbee.ash_frame_encode(zigbee_work, 0x20, B, sizeof(B), stream + na, (embed_u16)(sizeof(stream) - na));
+    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x20, B, EMBED_SIZEOF(B), stream + na,
+                                           (embed_u16)(EMBED_SIZEOF(stream) - na));
     const embed_u16 nb = zigbee_value;
     TEST_ASSERT_TRUE(na > 0 && nb > 0);
 
     embed_u8 control = 0;
     embed_u8 back[32];
     embed_u16 back_len = 0;
-    int zigbee_n =
-        Zigbee.ash_frame_decode(zigbee_work, stream, (embed_u16)(na + nb), &control, back, sizeof(back), &back_len);
+    int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, stream, (embed_u16)(na + nb), &control, back,
+                                           EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT((int)na, zigbee_n);
     TEST_ASSERT_EQUAL_HEX8(0x10, control);
-    TEST_ASSERT_EQUAL_MEMORY(A, back, sizeof(A));
+    TEST_ASSERT_EQUAL_MEMORY(A, back, EMBED_SIZEOF(A));
 
-    zigbee_n = Zigbee.ash_frame_decode(zigbee_work, stream + na, nb, &control, back, sizeof(back), &back_len);
+    zigbee_n = Zigbee.ash_frame_decode(zigbee_work, stream + na, nb, &control, back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT((int)nb, zigbee_n);
     TEST_ASSERT_EQUAL_HEX8(0x20, control);
-    TEST_ASSERT_EQUAL_MEMORY(B, back, sizeof(B));
+    TEST_ASSERT_EQUAL_MEMORY(B, back, EMBED_SIZEOF(B));
 }
 
 // Encode refuses a payload past the configured maximum, a null payload with a length, and a buffer
@@ -281,22 +287,22 @@ void test_decode_consumes_one_frame_from_a_stream(void)
 void test_encode_bounds(void)
 {
     embed_u8 big[PROTOCORE_ZIGBEE_MAX_DATA + 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x41), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x41), .bytes = (EMBED_SIZEOF(big)));
     embed_u8 out[PROTOCORE_ZIGBEE_MAX_DATA * 2 + 8];
-    embed_u16 zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, big, sizeof(big), out, sizeof(out));
+    embed_u16 zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, big, EMBED_SIZEOF(big), out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, zigbee_value);
-    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, EMBED_NULL, 4, out, sizeof(out));
+    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, EMBED_NULL, 4, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, zigbee_value);
-    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, big, 4, EMBED_NULL, sizeof(out));
+    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, big, 4, EMBED_NULL, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT16(0, zigbee_value);
 
     static const embed_u8 SMALL[4] = {1, 2, 3, 4};
-    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, SMALL, sizeof(SMALL), out, sizeof(out));
+    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, SMALL, EMBED_SIZEOF(SMALL), out, EMBED_SIZEOF(out));
     const embed_u16 exact = zigbee_value;
     TEST_ASSERT_TRUE(exact >= 8); // control + 4 payload + CRC(2) + flag
-    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, SMALL, sizeof(SMALL), out, (embed_u16)(exact - 1));
+    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, SMALL, EMBED_SIZEOF(SMALL), out, (embed_u16)(exact - 1));
     TEST_ASSERT_EQUAL_UINT16(0, zigbee_value);
-    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, SMALL, sizeof(SMALL), out, exact);
+    zigbee_value = Zigbee.ash_frame_encode(zigbee_work, 0x00, SMALL, EMBED_SIZEOF(SMALL), out, exact);
     TEST_ASSERT_EQUAL_UINT16(exact, zigbee_value);
 }
 
@@ -305,6 +311,6 @@ void test_decode_null_input(void)
 {
     embed_u8 back[8];
     embed_u16 back_len = 0;
-    int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, EMBED_NULL, 8, EMBED_NULL, back, sizeof(back), &back_len);
+    int zigbee_n = Zigbee.ash_frame_decode(zigbee_work, EMBED_NULL, 8, EMBED_NULL, back, EMBED_SIZEOF(back), &back_len);
     TEST_ASSERT_EQUAL_INT(0, zigbee_n);
 }

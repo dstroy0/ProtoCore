@@ -33,17 +33,17 @@ static void copy_param(const HttpReq *req, const char *key, char *out, embed_wor
 static void h_one(embed_u8 slot, HttpReq *req)
 {
     g_called = EMBED_TRUE;
-    copy_param(req, "id", g_a, sizeof(g_a), &g_found_a);
+    copy_param(req, "id", g_a, EMBED_SIZEOF(g_a), &g_found_a);
     char dummy[8];
-    copy_param(req, "nope", dummy, sizeof(dummy), &g_found_missing);
+    copy_param(req, "nope", dummy, EMBED_SIZEOF(dummy), &g_found_missing);
     send_text(slot, 200, "text/plain", "ok");
 }
 
 static void h_two(embed_u8 slot, HttpReq *req)
 {
     g_called = EMBED_TRUE;
-    copy_param(req, "uid", g_a, sizeof(g_a), &g_found_a);
-    copy_param(req, "pid", g_b, sizeof(g_b), &g_found_b);
+    copy_param(req, "uid", g_a, EMBED_SIZEOF(g_a), &g_found_a);
+    copy_param(req, "pid", g_b, EMBED_SIZEOF(g_b), &g_found_b);
     send_text(slot, 200, "text/plain", "ok");
 }
 

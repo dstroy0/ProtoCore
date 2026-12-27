@@ -138,7 +138,7 @@ static void scan_headers(const char *buf, const char *end, NtripRequest *out)
 
 embed_bool protocore_ntrip_request_parse(const char *buf, embed_word len, NtripRequest *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     out->version = NTRIP_V1;
 
     // Find the end of the request header block (blank line): CRLFCRLF, or bare LFLF as a fallback.
@@ -182,9 +182,9 @@ embed_bool protocore_ntrip_request_parse(const char *buf, embed_word len, NtripR
             mp++;
             mlen--;
         }
-        if (mlen >= sizeof(out->mountpoint))
+        if (mlen >= EMBED_SIZEOF(out->mountpoint))
         {
-            mlen = sizeof(out->mountpoint) - 1;
+            mlen = EMBED_SIZEOF(out->mountpoint) - 1;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->mountpoint, .src = mp, .bytes = mlen);
         out->mountpoint[mlen] = '\0';
@@ -273,8 +273,8 @@ embed_word protocore_ntrip_build_str_record(char *out, embed_word cap, const Ntr
     }
     char lat[16];
     char lon[16];
-    fmt_deg2(lat, sizeof(lat), m->lat_deg);
-    fmt_deg2(lon, sizeof(lon), m->lon_deg);
+    fmt_deg2(lat, EMBED_SIZEOF(lat), m->lat_deg);
+    fmt_deg2(lon, EMBED_SIZEOF(lon), m->lon_deg);
     const char *ident = m->identifier ? m->identifier : "";
     const char *fmtd = m->format_details ? m->format_details : "1005(1)";
     const char *nav = m->nav_system ? m->nav_system : "GPS";
@@ -323,14 +323,14 @@ embed_word protocore_ntrip_build_sourcetable(char *out, embed_word cap, NtripVer
     char rec[192];
     for (embed_word i = 0; i < mount_count; i++)
     {
-        embed_word rn = protocore_ntrip_build_str_record(rec, sizeof(rec), &mounts[i]);
+        embed_word rn = protocore_ntrip_build_str_record(rec, EMBED_SIZEOF(rec), &mounts[i]);
         if (rn == 0)
         {
             return 0;
         }
         body_len += rn + 2; // + CRLF
     }
-    body_len += sizeof(ENDLINE) - 1;
+    body_len += EMBED_SIZEOF(ENDLINE) - 1;
 
     // Pass 2: header with the computed length, then the records, then ENDSOURCETABLE.
     int hn;
@@ -376,12 +376,12 @@ embed_word protocore_ntrip_build_sourcetable(char *out, embed_word cap, NtripVer
         out[pos++] = '\r';
         out[pos++] = '\n';
     }
-    if (pos + (sizeof(ENDLINE) - 1) >= cap)
+    if (pos + (EMBED_SIZEOF(ENDLINE) - 1) >= cap)
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + pos, .src = ENDLINE, .bytes = sizeof(ENDLINE) - 1);
-    pos += sizeof(ENDLINE) - 1;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + pos, .src = ENDLINE, .bytes = EMBED_SIZEOF(ENDLINE) - 1);
+    pos += EMBED_SIZEOF(ENDLINE) - 1;
     out[pos] = '\0';
     return pos;
 }

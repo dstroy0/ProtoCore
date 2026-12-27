@@ -38,7 +38,7 @@ void protocore_rng_fill(embed_u8 *work)
     RngV.ok = (embed_bool)!s_broken;
 }
 
-embed_bool protocore_rng_octets(embed_u8 *out, size_t len)
+embed_bool protocore_rng_octets(embed_u8 *out, embed_size len)
 {
     RngV.fill_args.out = out;
     RngV.fill_args.len = len;
@@ -88,10 +88,10 @@ static embed_word client_kexinit(void)
                  {"none", 4u},
                  {"", 0u},
                  {"", 0u}};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_message, .val = 0, .bytes = sizeof(s_message));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_message, .val = 0, .bytes = EMBED_SIZEOF(s_message));
     s_message[0] = SSH_MSG_KEXINIT;
     embed_word at = 17u; // the message number and the cookie
-    for (embed_word k = 0u; k < sizeof(LISTS) / sizeof(LISTS[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(LISTS) / EMBED_SIZEOF(LISTS[0]); k++)
     {
         s_message[at + 3u] = LISTS[k].len;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_message + at + 4u, .src = LISTS[k].names, .bytes = LISTS[k].len);
@@ -121,7 +121,7 @@ void test_a_source_of_zeros_gives_no_p256_key(void)
 void test_a_broken_source_gives_no_key(void)
 {
     static const SshKexAlg METHODS[] = {SSH_KEX_CURVE25519, SSH_KEX_ECDH_NISTP256, SSH_KEX_DH_GROUP14};
-    for (embed_word at = 0u; at < sizeof(METHODS) / sizeof(METHODS[0]); at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(METHODS) / EMBED_SIZEOF(METHODS[0]); at++)
     {
         ssh_sess[SLOT].kex_alg = METHODS[at];
         s_broken = EMBED_FALSE;
@@ -162,7 +162,7 @@ void test_a_re_exchange_with_no_key_does_not_start(void)
     s_fault = EMBED_TRUE;
     SshTransportV.slot = SLOT;
     SshTransportV.out_args.out = s_reply;
-    SshTransportV.out_args.cap = sizeof(s_reply);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(s_reply);
     SshTransport.begin_rekey(protocore_ssh_transport_span());
     TEST_ASSERT_EQUAL_INT(-1, SshTransportV.i32);
     ssh_pkt[SLOT].seq_no_send = SSH_REKEY_PACKET_THRESHOLD;
@@ -182,7 +182,7 @@ void test_a_full_pool_starts_no_re_exchange(void)
     ssh_sess[SLOT].phase = SSH_PHASE_OPEN;
     ssh_sess[SLOT].kex_active = EMBED_FALSE; // the first exchange is complete
     ssh_pkt[SLOT].seq_no_send = SSH_REKEY_PACKET_THRESHOLD;
-    while (held < sizeof(s_hog) / sizeof(s_hog[0]))
+    while (held < EMBED_SIZEOF(s_hog) / EMBED_SIZEOF(s_hog[0]))
     {
         void *const cell = protocore_secure_guard()->temporary_buf_alloc(SSH_PKT_BUF_SIZE, protocore_secure_owner());
         if (cell == EMBED_NULL)

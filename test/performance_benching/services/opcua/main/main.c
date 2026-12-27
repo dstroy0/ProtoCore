@@ -144,25 +144,25 @@ void dbench_run(void)
 {
     // ---- Inputs, assembled once from the known-good test encoders. ----
     static embed_u8 hel[128];
-    const embed_word hel_n = build_hello(hel, sizeof(hel), 65535, 65535, 0);
+    const embed_word hel_n = build_hello(hel, EMBED_SIZEOF(hel), 65535, 65535, 0);
     OpcUaHello hello;
     protocore_opcua_parse_hello(hel, hel_n, &hello); // seed a Hello for the ACK builder
 
     static embed_u8 opn[256];
-    const embed_word opn_n = build_open(opn, sizeof(opn), 0, 1, 7, 42, 1, 600000);
+    const embed_word opn_n = build_open(opn, EMBED_SIZEOF(opn), 0, 1, 7, 42, 1, 600000);
     OpcUaOpenChannel oc;
     protocore_opcua_parse_open(opn, opn_n, &oc); // seed an OpenChannel request for the OPN response builder
 
     static const embed_u32 read_ids[2] = {1001, 1002};
     static embed_u8 rdreq[256];
-    const embed_word rd_n = build_read(rdreq, sizeof(rdreq), 7, 5, 200, 60, read_ids, 2);
+    const embed_word rd_n = build_read(rdreq, EMBED_SIZEOF(rdreq), 7, 5, 200, 60, read_ids, 2);
     static OpcUaReadRequest rr;
     protocore_opcua_parse_read(rdreq, rd_n, &rr); // seed a parsed ReadRequest for the ReadResponse builder
 
     // Two DataValues: a Good Int32 and a BadNodeIdUnknown null (mirrors test_build_read_response).
     static OpcUaVariant vals[2];
     static embed_u32 sts[2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (vals), .val = (embed_u8)(0), .bytes = (sizeof(vals)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (vals), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(vals)));
     vals[0].type = OPCUA_VAR_INT32;
     vals[0].i32 = 4242;
     sts[0] = OPCUA_STATUS_GOOD;
@@ -181,13 +181,15 @@ void dbench_run(void)
         volatile embed_word sink = 0;
 
         DBENCH_OP("protocore_opcua_parse_hello", 50000, sink += protocore_opcua_parse_hello(hel, hel_n, &hello));
-        DBENCH_OP("protocore_opcua_build_ack", 50000, sink += protocore_opcua_build_ack(&hello, ack, sizeof(ack)));
+        DBENCH_OP("protocore_opcua_build_ack", 50000,
+                  sink += protocore_opcua_build_ack(&hello, ack, EMBED_SIZEOF(ack)));
         DBENCH_OP("protocore_opcua_parse_open", 30000, sink += protocore_opcua_parse_open(opn, opn_n, &oc));
         DBENCH_OP("protocore_opcua_build_open_response", 30000,
-                  sink += protocore_opcua_build_open_response(&oc, 55, 99, 1, now, 600000, opnresp, sizeof(opnresp)));
+                  sink +=
+                  protocore_opcua_build_open_response(&oc, 55, 99, 1, now, 600000, opnresp, EMBED_SIZEOF(opnresp)));
         DBENCH_OP("protocore_opcua_parse_read", 30000, sink += protocore_opcua_parse_read(rdreq, rd_n, &rr));
         DBENCH_OP("protocore_opcua_build_read_response", 30000,
-                  sink += protocore_opcua_build_read_response(&rr, vals, sts, 9, now, rdresp, sizeof(rdresp)));
+                  sink += protocore_opcua_build_read_response(&rr, vals, sts, 9, now, rdresp, EMBED_SIZEOF(rdresp)));
 
         (void)sink;
         DBENCH_DONE();

@@ -34,7 +34,7 @@ static char g_out[512];
 void setUp(void)
 {
     HttpParser.reset(protocore_http_parser_span(), &g_req);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (sizeof(g_out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_out)));
     CloudEventsV.attr.id = EMBED_NULL;
     CloudEventsV.attr.source = EMBED_NULL;
     CloudEventsV.attr.type = EMBED_NULL;
@@ -43,7 +43,7 @@ void setUp(void)
     CloudEventsV.data.json = EMBED_NULL;
     CloudEventsV.data.str = EMBED_NULL;
     CloudEventsV.envelope.out = g_out;
-    CloudEventsV.envelope.cap = sizeof(g_out);
+    CloudEventsV.envelope.cap = EMBED_SIZEOF(g_out);
     CloudEventsV.msg.req = EMBED_NULL;
 }
 void tearDown(void)
@@ -139,7 +139,7 @@ void test_binary_mode_requires_id_source_and_type(void)
         "POST /x HTTP/1.1\r\nHost: h\r\nce-id: A234\r\nce-source: /mycontext\r\n\r\n",
         "POST /x HTTP/1.1\r\nHost: h\r\n\r\n",
     };
-    for (embed_word i = 0; i < sizeof(MISSING) / sizeof(MISSING[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(MISSING) / EMBED_SIZEOF(MISSING[0]); i++)
     {
         HttpParser.reset(protocore_http_parser_span(), &g_req);
         feed(MISSING[i]);
@@ -350,7 +350,7 @@ void test_structured_mode_refuses_a_short_buffer(void)
     TEST_ASSERT_FALSE(CloudEventsV.ok);
 
     CloudEventsV.envelope.out = EMBED_NULL;
-    CloudEventsV.envelope.cap = sizeof(g_out);
+    CloudEventsV.envelope.cap = EMBED_SIZEOF(g_out);
     CloudEvents.build_structured(cloudevents_work);
     TEST_ASSERT_FALSE(CloudEventsV.ok);
 }

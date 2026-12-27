@@ -45,7 +45,7 @@ void setUp(void)
     advance_to(0);
     queue_stage_reset();
     mock_abort_call_reset();
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_newpcb), .val = (embed_u8)(0), .bytes = (sizeof(g_newpcb)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_newpcb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_newpcb)));
     protocore_ap_ip = 0;
     ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
     ConnPool.init(protocore_conn_pool_span());
@@ -85,7 +85,7 @@ static int drain_events(embed_u8 idx, TcpEvt *out, int cap)
 static protocore_ip v4(embed_u8 a, embed_u8 b, embed_u8 c, embed_u8 d)
 {
     protocore_ip ip;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ip), .val = (embed_u8)(0), .bytes = (sizeof(ip)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ip), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(ip)));
     ip.family = PROTOCORE_IP_V4;
     ip.bytes[0] = a;
     ip.bytes[1] = b;
@@ -157,7 +157,7 @@ void test_accept_posts_a_connect_event(void)
 void test_successive_accepts_take_distinct_slots(void)
 {
     protocore_pcb second;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&second), .val = (embed_u8)(0), .bytes = (sizeof(second)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&second), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(second)));
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &g_newpcb));
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &second));
 
@@ -237,7 +237,7 @@ void test_each_listener_stamps_its_own_protocol(void)
     TcpListenerV.bind.tls = EMBED_FALSE;
     TcpListener.add(protocore_tcp_listener_span());
     protocore_pcb second;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&second), .val = (embed_u8)(0), .bytes = (sizeof(second)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&second), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(second)));
 
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(0, &g_newpcb));
     TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, accept_on(1, &second));
@@ -394,7 +394,7 @@ void test_an_address_family_does_not_share_a_bucket(void)
 {
     protocore_ip v4a = v4(0, 0, 0, 1);
     protocore_ip v6a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v6a), .val = (embed_u8)(0), .bytes = (sizeof(v6a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v6a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(v6a)));
     v6a.family = PROTOCORE_IP_V6;
     v6a.bytes[15] = 1; // ::1, the same last octet as the v4 address
 
@@ -420,7 +420,7 @@ void test_an_address_family_does_not_share_a_bucket(void)
 void test_an_unspecified_address_defers_to_the_global_throttle(void)
 {
     protocore_ip none;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (embed_u8)(0), .bytes = (sizeof(none)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(none)));
     none.family = PROTOCORE_IP_NONE;
     for (int i = 0; i < PROTOCORE_PER_IP_THROTTLE_MAX + 4; i++)
     {
@@ -552,7 +552,7 @@ void test_a_rule_never_matches_across_families(void)
     TEST_ASSERT_TRUE(TcpListenerV.ok); // "everything", in v4
 
     protocore_ip v6a;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v6a), .val = (embed_u8)(0), .bytes = (sizeof(v6a)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v6a), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(v6a)));
     v6a.family = PROTOCORE_IP_V6;
     v6a.bytes[15] = 1;
     TcpListenerV.gate.addr = &v6a;
@@ -655,7 +655,7 @@ void test_malformed_rules_are_rejected(void)
     TEST_ASSERT_FALSE(TcpListenerV.ok);
 
     protocore_ip none;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (embed_u8)(0), .bytes = (sizeof(none)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&none), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(none)));
     none.family = PROTOCORE_IP_NONE;
     TcpListenerV.gate.addr = &none;
     TcpListenerV.gate.prefix_len = 0;

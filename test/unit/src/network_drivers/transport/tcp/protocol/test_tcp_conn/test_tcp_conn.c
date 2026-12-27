@@ -64,7 +64,7 @@ void setUp(void)
     TcpListenerV.bind.proto = PROTO_HTTP;
     TcpListenerV.bind.tls = EMBED_FALSE;
     TcpListener.add(protocore_tcp_listener_span());
-    for (embed_word i = 0; i < sizeof(g_payload); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(g_payload); i++)
     {
         g_payload[i] = (embed_u8)(i & 0xFF);
     }
@@ -158,7 +158,7 @@ static void send_from_peer(int conn, embed_word off, embed_word len)
 static protocore_net_err deliver(embed_u8 slot, embed_word off, embed_u16 len)
 {
     protocore_pbuf p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     p.payload = &g_payload[off];
     p.len = len;
     p.tot_len = len;
@@ -235,7 +235,7 @@ void test_ack_with_nothing_consumed_issues_no_window_update(void)
     embed_u8 buf[550];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
-    ConnPoolV.io.cap = sizeof(buf);
+    ConnPoolV.io.cap = EMBED_SIZEOF(buf);
     ConnPool.read(protocore_conn_pool_span());
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
@@ -261,7 +261,7 @@ void test_reopened_window_never_exceeds_bytes_consumed(void)
     embed_u32 delivered_total = 0;
     embed_u8 buf[1024];
 
-    for (embed_word r = 0; r < sizeof(arrive) / sizeof(arrive[0]); r++)
+    for (embed_word r = 0; r < EMBED_SIZEOF(arrive) / EMBED_SIZEOF(arrive[0]); r++)
     {
         if (arrive[r] <= host_peer_window(conn))
         {
@@ -302,7 +302,7 @@ void test_ack_at_maximum_occupancy_reports_the_whole_ring(void)
     embed_u8 buf[RX_BUF_SIZE];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
-    ConnPoolV.io.cap = sizeof(buf);
+    ConnPoolV.io.cap = EMBED_SIZEOF(buf);
     ConnPool.read(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT(RING_USABLE, ConnPoolV.n);
     ConnPoolV.slot = 0;
@@ -335,7 +335,7 @@ void test_ack_is_correct_across_the_ring_wrap(void)
     TEST_ASSERT_EQUAL_UINT(600, ConnPoolV.n);
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
-    ConnPoolV.io.cap = sizeof(buf);
+    ConnPoolV.io.cap = EMBED_SIZEOF(buf);
     ConnPool.read(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT(600, ConnPoolV.n);
     ConnPoolV.slot = 0;
@@ -401,7 +401,7 @@ void test_ack_consumed_is_inert_off_the_active_state(void)
     embed_u8 buf[600];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
-    ConnPoolV.io.cap = sizeof(buf);
+    ConnPoolV.io.cap = EMBED_SIZEOF(buf);
     ConnPool.read(protocore_conn_pool_span());
 
     ConnPoolV.slot = 0;
@@ -428,7 +428,7 @@ void test_ack_consumed_rejects_an_out_of_range_slot(void)
     embed_u8 buf[600];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
-    ConnPoolV.io.cap = sizeof(buf);
+    ConnPoolV.io.cap = EMBED_SIZEOF(buf);
     ConnPool.read(protocore_conn_pool_span());
     ConnPoolV.slot = MAX_CONNS;
     ConnPool.ack_consumed(protocore_conn_pool_span());
@@ -1416,7 +1416,7 @@ void test_peek_reads_without_consuming(void)
     ConnPoolV.slot = 0;
     ConnPoolV.io.off = 4;
     ConnPoolV.io.buf = look;
-    ConnPoolV.io.count = sizeof(look);
+    ConnPoolV.io.count = EMBED_SIZEOF(look);
     ConnPool.peek(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT8_ARRAY(&g_payload[4], look, 8);
     ConnPoolV.slot = 0;
@@ -1451,8 +1451,8 @@ void test_a_multi_buffer_segment_is_reassembled_in_order(void)
 {
     (void)arm_slot(0);
     protocore_pbuf head, tail;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&head), .val = (embed_u8)(0), .bytes = (sizeof(head)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tail), .val = (embed_u8)(0), .bytes = (sizeof(tail)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&head), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(head)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&tail), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(tail)));
     head.payload = &g_payload[0];
     head.len = 40;
     head.tot_len = 100;
@@ -1469,7 +1469,7 @@ void test_a_multi_buffer_segment_is_reassembled_in_order(void)
     embed_u8 got[100];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = got;
-    ConnPoolV.io.cap = sizeof(got);
+    ConnPoolV.io.cap = EMBED_SIZEOF(got);
     ConnPool.read(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT(100, ConnPoolV.n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, got, 100);

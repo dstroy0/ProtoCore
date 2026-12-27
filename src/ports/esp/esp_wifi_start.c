@@ -79,7 +79,7 @@ typedef struct
     int group_cipher;            ///< a wifi_cipher_type_t
     int method;                  ///< the bits of the methods
     int capabilities;            ///< the RSN capabilities
-    size_t pmkid_count;          ///< the key identifiers: none
+    embed_size pmkid_count;      ///< the key identifiers: none
     const embed_u8 *pmkid;       ///< EMBED_NULL
     int management_group_cipher; ///< a wifi_cipher_type_t: none
     embed_u8 extension;          ///< the capabilities of the RSN extension element: none
@@ -118,19 +118,20 @@ typedef struct
     embed_u8 zeros[8];                                               ///< the packet number of a new pairwise key
 } EspWifiKeys;
 
-_Static_assert(sizeof(EspWifiKeys) <= PROTOCORE_WIFI_KEYS_BORROW, "PROTOCORE_WIFI_KEYS_BORROW is short of the keys");
+_Static_assert(EMBED_SIZEOF(EspWifiKeys) <= PROTOCORE_WIFI_KEYS_BORROW,
+               "PROTOCORE_WIFI_KEYS_BORROW is short of the keys");
 
 extern int esp_wifi_beacon_read(void *radio, void *frame, EspWifiBeacon *beacon, int channel,
                                 int strength) __asm__("__real_ieee80211_parse_beacon");
 extern int esp_wifi_join_begin(void *bssid) __asm__("esp_wifi_sta_connect_internal");
 extern int esp_wifi_steps_register(const EspWifiStep *steps) __asm__("esp_wifi_register_wpa_cb_internal");
-extern int esp_wifi_sent_register(void (*sent)(embed_u8 *frame, size_t len, embed_bool failure)) __asm__(
+extern int esp_wifi_sent_register(void (*sent)(embed_u8 *frame, embed_size len, embed_bool failure)) __asm__(
     "esp_wifi_register_eapol_txdonecb_internal");
 extern embed_u8 esp_wifi_mode_get(void) __asm__("esp_wifi_sta_get_prof_authmode_internal");
 extern int esp_wifi_element_set(embed_u8 place, embed_u8 *element, embed_u16 len,
                                 embed_u8 flag) __asm__("esp_wifi_set_appie_internal");
 extern int esp_wifi_key_put(int algorithm, embed_u8 *point, int index, int sends, embed_u8 *sequence,
-                            size_t sequence_len, embed_u8 *key, size_t key_len,
+                            embed_size sequence_len, embed_u8 *key, embed_size key_len,
                             int flags) __asm__("esp_wifi_set_sta_key_internal");
 extern embed_bool esp_wifi_link_ready(void) __asm__("esp_wifi_auth_done_internal");
 extern void esp_wifi_leave(embed_u8 reason) __asm__("esp_wifi_deauthenticate_internal");
@@ -151,7 +152,7 @@ embed_bool protocore_esp_wifi_key_set(const char *name, const char *password)
     }
     if (s_keys == EMBED_NULL)
     {
-        s_keys = (EspWifiKeys *)protocore_secure_guard()->persistent_buf_alloc(sizeof(EspWifiKeys),
+        s_keys = (EspWifiKeys *)protocore_secure_guard()->persistent_buf_alloc(EMBED_SIZEOF(EspWifiKeys),
                                                                                protocore_secure_owner());
     }
     if (s_keys == EMBED_NULL)
@@ -159,7 +160,7 @@ embed_bool protocore_esp_wifi_key_set(const char *name, const char *password)
         printf("ProtoCore: the secure pool has no room for the Wi-Fi keys.\n");
         return EMBED_FALSE;
     }
-    mmgr_buf_zero(s_keys, sizeof *s_keys);
+    mmgr_buf_zero(s_keys, EMBED_SIZEOF(*s_keys));
     const embed_word name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = ESP_WIFI_NAME_MAX);
     // Explicit cast keeps the octets of the name
     if (!Rsn.password(&s_keys->link, password, (const embed_u8 *)name, name_len, s_keys->pmk))
@@ -208,7 +209,7 @@ static EspWifiPoint *wifi_point_claim(void)
 }
 
 // Takes a beacon or a probe response, from its fixed fields.
-static int wifi_step_beacon(embed_u8 type, embed_u8 *frame, size_t len, embed_u8 *sender, embed_i8 strength,
+static int wifi_step_beacon(embed_u8 type, embed_u8 *frame, embed_size len, embed_u8 *sender, embed_i8 strength,
                             embed_u8 channel, embed_u64 time)
 {
     (void)type;
@@ -324,8 +325,8 @@ static void wifi_keys_put(RsnAction action)
 
     if ((action & RSN_SET_PAIRWISE) != 0u)
     {
-        mmgr_buf_zero(s_keys->zeros, sizeof s_keys->zeros);
-        (void)esp_wifi_key_put(ESP_WIFI_ALGORITHM_CCMP, link->point, 0, 1, s_keys->zeros, sizeof s_keys->zeros,
+        mmgr_buf_zero(s_keys->zeros, EMBED_SIZEOF(s_keys->zeros));
+        (void)esp_wifi_key_put(ESP_WIFI_ALGORITHM_CCMP, link->point, 0, 1, s_keys->zeros, EMBED_SIZEOF(s_keys->zeros),
                                link->pairwise.frames, PROTOCORE_RSN_KEY_LEN, ESP_WIFI_KEY_PAIRWISE);
     }
     if ((action & RSN_SET_GROUP) != 0u)
@@ -340,7 +341,7 @@ static void wifi_keys_put(RsnAction action)
 }
 
 // The radio sent an EAPOL frame, or it could not.
-static void wifi_frame_sent(embed_u8 *frame, size_t len, embed_bool failure)
+static void wifi_frame_sent(embed_u8 *frame, embed_size len, embed_bool failure)
 {
     (void)frame;
     (void)len;
@@ -407,11 +408,11 @@ static embed_bool wifi_step_in_exchange(void)
 }
 
 // Reads the RSN element of an access point for the radio library. -1 for another element, or for one with a fault.
-static int wifi_step_offer(const embed_u8 *element, size_t len, EspWifiOffer *out)
+static int wifi_step_offer(const embed_u8 *element, embed_size len, EspWifiOffer *out)
 {
     RsnOffer offer;
 
-    mmgr_buf_zero(out, sizeof *out);
+    mmgr_buf_zero(out, EMBED_SIZEOF(*out));
     if (!Rsn.offer(element, len, &offer))
     {
         return -1;
@@ -486,11 +487,11 @@ int protocore_esp_wifi_steps_end(void)
 
 /** @brief The table that the default settings of the driver name. It has no function. */
 const wpa_crypto_funcs_t protocore_esp_wifi_no_crypto PROTOCORE_ESP_VENDOR_DATA("g_wifi_default_wpa_crypto_funcs") = {
-    .size = sizeof(wpa_crypto_funcs_t), .version = ESP_WIFI_CRYPTO_VERSION};
+    .size = EMBED_SIZEOF(wpa_crypto_funcs_t), .version = ESP_WIFI_CRYPTO_VERSION};
 
 /** @brief os_get_random: fills bytes from the random number generator of the die. */
-int protocore_esp_wifi_random_fill(embed_u8 *bytes, size_t size) PROTOCORE_ESP_VENDOR_NAME("os_get_random");
-int protocore_esp_wifi_random_fill(embed_u8 *bytes, size_t size)
+int protocore_esp_wifi_random_fill(embed_u8 *bytes, embed_size size) PROTOCORE_ESP_VENDOR_NAME("os_get_random");
+int protocore_esp_wifi_random_fill(embed_u8 *bytes, embed_size size)
 {
     esp_fill_random(bytes, size);
     return 0;
@@ -510,7 +511,7 @@ typedef struct
     long microseconds; ///< the rest
 } EspWifiTime;
 
-_Static_assert(sizeof(EspWifiTime) == 16u, "struct os_time of the vendor has a time_t of 64 bits and a long");
+_Static_assert(EMBED_SIZEOF(EspWifiTime) == 16u, "struct os_time of the vendor has a time_t of 64 bits and a long");
 
 /** @brief os_get_time: the time since the start of the die. */
 int protocore_esp_wifi_time(EspWifiTime *now) PROTOCORE_ESP_VENDOR_NAME("os_get_time");
@@ -538,9 +539,9 @@ static int wifi_hex_value(char digit)
 }
 
 /** @brief hexstr2bin: reads size bytes from their hexadecimal digits. The answer is 0, or -1 for a bad digit. */
-int protocore_esp_wifi_hex_read(const char *digits, embed_u8 *bytes, size_t size)
+int protocore_esp_wifi_hex_read(const char *digits, embed_u8 *bytes, embed_size size)
     PROTOCORE_ESP_VENDOR_NAME("hexstr2bin");
-int protocore_esp_wifi_hex_read(const char *digits, embed_u8 *bytes, size_t size)
+int protocore_esp_wifi_hex_read(const char *digits, embed_u8 *bytes, embed_size size)
 {
     for (embed_word index = 0u; index < size; index++)
     {
@@ -587,9 +588,9 @@ void *protocore_esp_image_sha256_begin(void)
 }
 
 /** @brief bootloader_sha256_data. */
-void protocore_esp_image_sha256_take(void *work, const void *bytes, size_t size)
+void protocore_esp_image_sha256_take(void *work, const void *bytes, embed_size size)
     PROTOCORE_ESP_VENDOR_NAME("bootloader_sha256_data");
-void protocore_esp_image_sha256_take(void *work, const void *bytes, size_t size)
+void protocore_esp_image_sha256_take(void *work, const void *bytes, embed_size size)
 {
     sha256.take((embed_u8 *)work, (const embed_u8 *)bytes, size);
 }
@@ -625,9 +626,9 @@ void *protocore_esp_image_sha512_begin(void)
 }
 
 /** @brief bootloader_sha512_data. */
-void protocore_esp_image_sha512_take(void *work, const void *bytes, size_t size)
+void protocore_esp_image_sha512_take(void *work, const void *bytes, embed_size size)
     PROTOCORE_ESP_VENDOR_NAME("bootloader_sha512_data");
-void protocore_esp_image_sha512_take(void *work, const void *bytes, size_t size)
+void protocore_esp_image_sha512_take(void *work, const void *bytes, embed_size size)
 {
     sha512.take((embed_u8 *)work, (const embed_u8 *)bytes, size);
 }

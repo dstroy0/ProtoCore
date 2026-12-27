@@ -49,7 +49,7 @@ void dbench_run(void)
     RtpsV.hdr.guid_prefix = GUID;
     RtpsV.hdr.vendor_id = VENDOR;
     RtpsV.out.buf = msg;
-    RtpsV.out.cap = sizeof(msg);
+    RtpsV.out.cap = EMBED_SIZEOF(msg);
     Rtps.header(dds_work);
     embed_word msg_len = RtpsV.n;
 
@@ -59,7 +59,7 @@ void dbench_run(void)
     RtpsV.sub.contents = ts_body;
     RtpsV.sub.contents_len = 8;
     RtpsV.out.buf = msg + msg_len;
-    RtpsV.out.cap = sizeof(msg) - msg_len;
+    RtpsV.out.cap = EMBED_SIZEOF(msg) - msg_len;
     Rtps.submessage(dds_work);
     msg_len += RtpsV.n;
 
@@ -69,7 +69,7 @@ void dbench_run(void)
     RtpsV.sub.contents = data_body;
     RtpsV.sub.contents_len = 4;
     RtpsV.out.buf = msg + msg_len;
-    RtpsV.out.cap = sizeof(msg) - msg_len;
+    RtpsV.out.cap = EMBED_SIZEOF(msg) - msg_len;
     Rtps.submessage(dds_work);
     msg_len += RtpsV.n;
 
@@ -81,15 +81,15 @@ void dbench_run(void)
         RtpsV.hdr.guid_prefix = GUID;
         RtpsV.hdr.vendor_id = VENDOR;
         RtpsV.out.buf = hdr_out;
-        RtpsV.out.cap = sizeof(hdr_out);
+        RtpsV.out.cap = EMBED_SIZEOF(hdr_out);
         DBENCH_OP("Rtps.header", 100000, Rtps.header(dds_work); sink += RtpsV.n);
 
         RtpsV.sub.submessage_id = RTPS_SM_INFO_TS;
         RtpsV.sub.flags = RTPS_FLAG_ENDIAN;
         RtpsV.sub.contents = sm_body;
-        RtpsV.sub.contents_len = sizeof(sm_body);
+        RtpsV.sub.contents_len = EMBED_SIZEOF(sm_body);
         RtpsV.out.buf = sm_out;
-        RtpsV.out.cap = sizeof(sm_out);
+        RtpsV.out.cap = EMBED_SIZEOF(sm_out);
         DBENCH_OP("Rtps.submessage LE", 100000, Rtps.submessage(dds_work); sink += RtpsV.n);
 
         RtpsV.sub.submessage_id = RTPS_SM_DATA;

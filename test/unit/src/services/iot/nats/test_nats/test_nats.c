@@ -31,9 +31,9 @@ static char g_out[256];
 
 static void bind_out(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (sizeof(g_out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_out)));
     NatsV.out.buf = g_out;
-    NatsV.out.cap = sizeof(g_out);
+    NatsV.out.cap = EMBED_SIZEOF(g_out);
 }
 
 // Compare the built operation against the reference's example, the reported length included.
@@ -102,9 +102,9 @@ void test_published_hpub_examples(void)
     static const char H1[] = "NATS/1.0\r\nBar: Baz\r\n\r\n";
     static const char H2[] = "NATS/1.0\r\nBREAKFAST: donut\r\nLUNCH: burger\r\n\r\n";
     // "NATS/1.0" 8 + CRLF 2 + "Bar: Baz" 8 + CRLF 2 + CRLF 2 = 22, the count the example prints.
-    TEST_ASSERT_EQUAL_UINT(22u, sizeof(H1) - 1);
+    TEST_ASSERT_EQUAL_UINT(22u, EMBED_SIZEOF(H1) - 1);
     // 8 + 2 + "BREAKFAST: donut" 16 + 2 + "LUNCH: burger" 13 + 2 + 2 = 45.
-    TEST_ASSERT_EQUAL_UINT(45u, sizeof(H2) - 1);
+    TEST_ASSERT_EQUAL_UINT(45u, EMBED_SIZEOF(H2) - 1);
 
     bind_out();
     NatsV.publish.subject = "FOO";
@@ -112,7 +112,7 @@ void test_published_hpub_examples(void)
     NatsV.publish.payload = (const embed_u8 *)"Hello NATS!";
     NatsV.publish.payload_len = 11;
     NatsV.headers.block = H1;
-    NatsV.headers.bytes = sizeof(H1) - 1;
+    NatsV.headers.bytes = EMBED_SIZEOF(H1) - 1;
     Nats.hpub(nats_work);
     expect("HPUB FOO 22 33\r\nNATS/1.0\r\nBar: Baz\r\n\r\nHello NATS!\r\n");
 
@@ -122,7 +122,7 @@ void test_published_hpub_examples(void)
     NatsV.publish.payload = (const embed_u8 *)"Knock Knock";
     NatsV.publish.payload_len = 11;
     NatsV.headers.block = H2;
-    NatsV.headers.bytes = sizeof(H2) - 1;
+    NatsV.headers.bytes = EMBED_SIZEOF(H2) - 1;
     Nats.hpub(nats_work);
     expect("HPUB FRONT.DOOR JOKE.22 45 56\r\nNATS/1.0\r\nBREAKFAST: donut\r\nLUNCH: burger\r\n\r\nKnock Knock\r\n");
 
@@ -133,7 +133,7 @@ void test_published_hpub_examples(void)
     NatsV.publish.payload = EMBED_NULL;
     NatsV.publish.payload_len = 0;
     NatsV.headers.block = H1;
-    NatsV.headers.bytes = sizeof(H1) - 1;
+    NatsV.headers.bytes = EMBED_SIZEOF(H1) - 1;
     Nats.hpub(nats_work);
     expect("HPUB NOTIFY 22 22\r\nNATS/1.0\r\nBar: Baz\r\n\r\n\r\n");
 }
@@ -201,7 +201,7 @@ void test_ping_pong_and_connect(void)
 void test_published_msg_examples(void)
 {
     static const char WIRE[] = "MSG FOO.BAR 9 11\r\nHello World\r\n";
-    TEST_ASSERT_TRUE(parse(WIRE, sizeof(WIRE) - 1));
+    TEST_ASSERT_TRUE(parse(WIRE, EMBED_SIZEOF(WIRE) - 1));
     TEST_ASSERT_EQUAL_INT(NATS_OP_MSG, NatsV.msg.op);
     TEST_ASSERT_EQUAL_UINT(7u, NatsV.msg.subject_len);
     TEST_ASSERT_EQUAL_MEMORY("FOO.BAR", NatsV.msg.subject, 7);
@@ -213,16 +213,16 @@ void test_published_msg_examples(void)
     TEST_ASSERT_EQUAL_MEMORY("Hello World", NatsV.msg.payload, 11);
     TEST_ASSERT_NULL(NatsV.msg.headers);
     TEST_ASSERT_EQUAL_UINT(0u, NatsV.msg.header_bytes);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WIRE) - 1, NatsV.consumed);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WIRE) - 1, NatsV.consumed);
 
     static const char WITH_REPLY[] = "MSG FOO.BAR 9 GREETING.34 11\r\nHello World\r\n";
-    TEST_ASSERT_TRUE(parse(WITH_REPLY, sizeof(WITH_REPLY) - 1));
+    TEST_ASSERT_TRUE(parse(WITH_REPLY, EMBED_SIZEOF(WITH_REPLY) - 1));
     TEST_ASSERT_EQUAL_INT(NATS_OP_MSG, NatsV.msg.op);
     TEST_ASSERT_EQUAL_UINT(11u, NatsV.msg.reply_to_len);
     TEST_ASSERT_EQUAL_MEMORY("GREETING.34", NatsV.msg.reply_to, 11);
     TEST_ASSERT_EQUAL_UINT(11u, NatsV.msg.payload_len);
     TEST_ASSERT_EQUAL_MEMORY("Hello World", NatsV.msg.payload, 11);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WITH_REPLY) - 1, NatsV.consumed);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WITH_REPLY) - 1, NatsV.consumed);
 }
 
 // NATS Protocol, HMSG: `HMSG <subject> <sid> [reply-to] <#header bytes> <#total bytes><CRLF>
@@ -236,7 +236,7 @@ void test_published_msg_examples(void)
 void test_published_hmsg_example(void)
 {
     static const char WIRE[] = "HMSG FOO.BAR 9 BAZ.69 34 45\r\nNATS/1.0\r\nFoodGroup: vegetable\r\n\r\nHello World\r\n";
-    TEST_ASSERT_TRUE(parse(WIRE, sizeof(WIRE) - 1));
+    TEST_ASSERT_TRUE(parse(WIRE, EMBED_SIZEOF(WIRE) - 1));
     TEST_ASSERT_EQUAL_INT(NATS_OP_MSG, NatsV.msg.op);
     TEST_ASSERT_EQUAL_MEMORY("FOO.BAR", NatsV.msg.subject, 7);
     TEST_ASSERT_EQUAL_MEMORY("9", NatsV.msg.sid, 1);
@@ -246,11 +246,11 @@ void test_published_hmsg_example(void)
     TEST_ASSERT_EQUAL_MEMORY("NATS/1.0\r\nFoodGroup: vegetable\r\n\r\n", NatsV.msg.headers, 34);
     TEST_ASSERT_EQUAL_UINT(11u, NatsV.msg.payload_len);
     TEST_ASSERT_EQUAL_MEMORY("Hello World", NatsV.msg.payload, 11);
-    TEST_ASSERT_EQUAL_UINT(sizeof(WIRE) - 1, NatsV.consumed);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WIRE) - 1, NatsV.consumed);
 
     // The same message with the optional reply-to left off.
     static const char NO_REPLY[] = "HMSG FOO.BAR 9 34 45\r\nNATS/1.0\r\nFoodGroup: vegetable\r\n\r\nHello World\r\n";
-    TEST_ASSERT_TRUE(parse(NO_REPLY, sizeof(NO_REPLY) - 1));
+    TEST_ASSERT_TRUE(parse(NO_REPLY, EMBED_SIZEOF(NO_REPLY) - 1));
     TEST_ASSERT_NULL(NatsV.msg.reply_to);
     TEST_ASSERT_EQUAL_UINT(34u, NatsV.msg.header_bytes);
     TEST_ASSERT_EQUAL_UINT(11u, NatsV.msg.payload_len);
@@ -272,14 +272,14 @@ void test_control_line_only_operations(void)
 
     // -ERR <error message>: the reference's own answer to an operation the server does not know.
     static const char ERR[] = "-ERR 'Unknown Protocol Operation'\r\n";
-    TEST_ASSERT_TRUE(parse(ERR, sizeof(ERR) - 1));
+    TEST_ASSERT_TRUE(parse(ERR, EMBED_SIZEOF(ERR) - 1));
     TEST_ASSERT_EQUAL_INT(NATS_OP_ERR, NatsV.msg.op);
     TEST_ASSERT_EQUAL_UINT(28u, NatsV.msg.arg_len);
     TEST_ASSERT_EQUAL_MEMORY("'Unknown Protocol Operation'", NatsV.msg.arg, 28);
 
     // INFO {"option_name":option_value,...}
     static const char INFO[] = "INFO {\"server_id\":\"x\",\"version\":\"2.9.0\"}\r\n";
-    TEST_ASSERT_TRUE(parse(INFO, sizeof(INFO) - 1));
+    TEST_ASSERT_TRUE(parse(INFO, EMBED_SIZEOF(INFO) - 1));
     TEST_ASSERT_EQUAL_INT(NATS_OP_INFO, NatsV.msg.op);
     TEST_ASSERT_EQUAL_UINT(35u, NatsV.msg.arg_len);
     TEST_ASSERT_EQUAL_MEMORY("{\"server_id\":\"x\",\"version\":\"2.9.0\"}", NatsV.msg.arg, 35);
@@ -296,7 +296,7 @@ void test_control_line_only_operations(void)
 void test_repeated_whitespace_is_one_delimiter(void)
 {
     static const char TABS[] = "MSG\tFOO.BAR \t 9   11\r\nHello World\r\n";
-    TEST_ASSERT_TRUE(parse(TABS, sizeof(TABS) - 1));
+    TEST_ASSERT_TRUE(parse(TABS, EMBED_SIZEOF(TABS) - 1));
     TEST_ASSERT_EQUAL_INT(NATS_OP_MSG, NatsV.msg.op);
     TEST_ASSERT_EQUAL_UINT(7u, NatsV.msg.subject_len);
     TEST_ASSERT_EQUAL_MEMORY("FOO.BAR", NatsV.msg.subject, 7);
@@ -310,7 +310,7 @@ void test_repeated_whitespace_is_one_delimiter(void)
 void test_parse_waits_for_the_whole_operation(void)
 {
     static const char WIRE[] = "MSG FOO.BAR 9 11\r\nHello World\r\n";
-    const embed_word total = sizeof(WIRE) - 1;
+    const embed_word total = EMBED_SIZEOF(WIRE) - 1;
     for (embed_word have = 0; have < total; have++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse(WIRE, have), WIRE);
@@ -322,15 +322,15 @@ void test_parse_waits_for_the_whole_operation(void)
     // A stream of two operations walks one at a time by the octets each reports.
     static const char TWO[] = "PING\r\nMSG a 1 2\r\nhi\r\n";
     embed_word off = 0;
-    TEST_ASSERT_TRUE(parse(TWO + off, sizeof(TWO) - 1 - off));
+    TEST_ASSERT_TRUE(parse(TWO + off, EMBED_SIZEOF(TWO) - 1 - off));
     TEST_ASSERT_EQUAL_INT(NATS_OP_PING, NatsV.msg.op);
     off += NatsV.consumed;
-    TEST_ASSERT_TRUE(parse(TWO + off, sizeof(TWO) - 1 - off));
+    TEST_ASSERT_TRUE(parse(TWO + off, EMBED_SIZEOF(TWO) - 1 - off));
     TEST_ASSERT_EQUAL_INT(NATS_OP_MSG, NatsV.msg.op);
     TEST_ASSERT_EQUAL_UINT(2u, NatsV.msg.payload_len);
     TEST_ASSERT_EQUAL_MEMORY("hi", NatsV.msg.payload, 2);
     off += NatsV.consumed;
-    TEST_ASSERT_EQUAL_UINT(sizeof(TWO) - 1, off);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(TWO) - 1, off);
 
     TEST_ASSERT_FALSE(parse(EMBED_NULL, 8));
 }
@@ -347,7 +347,7 @@ void test_malformed_control_lines_are_refused(void)
         "HMSG FOO.BAR 9 45 34\r\nxx\r\n",    // #header bytes above #total bytes
         "MSG FOO.BAR 9 99\r\nshort\r\n",     // #bytes past what is buffered
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             parse(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX)), BAD[i]);
@@ -360,7 +360,7 @@ void test_builders_fail_closed(void)
 {
     char small[8];
     NatsV.out.buf = small;
-    NatsV.out.cap = sizeof(small);
+    NatsV.out.cap = EMBED_SIZEOF(small);
     NatsV.publish.subject = "FOO";
     NatsV.publish.reply_to = EMBED_NULL;
     NatsV.publish.payload = (const embed_u8 *)"Hello NATS!";
@@ -419,33 +419,33 @@ void test_byte_counts_render_and_read_as_decimal(void)
 {
     static embed_u8 payload[1234];
     static char wire[2048];
-    for (embed_word i = 0; i < sizeof(payload); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(payload); i++)
     {
         payload[i] = (embed_u8)('a' + (i % 26));
     }
 
     NatsV.out.buf = wire;
-    NatsV.out.cap = sizeof(wire);
+    NatsV.out.cap = EMBED_SIZEOF(wire);
     NatsV.publish.subject = "FOO";
     NatsV.publish.reply_to = EMBED_NULL;
     NatsV.publish.payload = payload;
-    NatsV.publish.payload_len = sizeof(payload);
+    NatsV.publish.payload_len = EMBED_SIZEOF(payload);
     Nats.pub(nats_work);
     TEST_ASSERT_TRUE(NatsV.ok);
     // "PUB FOO 1234\r\n" has 14 octets in front of the payload, and the CR LF after it has 2.
     TEST_ASSERT_EQUAL_UINT(14u + 1234u + 2u, NatsV.n);
     TEST_ASSERT_EQUAL_MEMORY("PUB FOO 1234\r\n", wire, 14);
-    TEST_ASSERT_EQUAL_MEMORY(payload, wire + 14, sizeof(payload));
-    TEST_ASSERT_EQUAL_MEMORY("\r\n", wire + 14 + sizeof(payload), 2);
+    TEST_ASSERT_EQUAL_MEMORY(payload, wire + 14, EMBED_SIZEOF(payload));
+    TEST_ASSERT_EQUAL_MEMORY("\r\n", wire + 14 + EMBED_SIZEOF(payload), 2);
 
     // The parse of a MSG gives the same count.
     static char msg[2048];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg), .src = ("MSG FOO 9 1234\r\n"), .bytes = (16));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg + 16), .src = (payload), .bytes = (sizeof(payload)));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg + 16 + sizeof(payload)), .src = ("\r\n"), .bytes = (2));
-    TEST_ASSERT_TRUE(parse(msg, 16 + sizeof(payload) + 2));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg + 16), .src = (payload), .bytes = (EMBED_SIZEOF(payload)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg + 16 + EMBED_SIZEOF(payload)), .src = ("\r\n"), .bytes = (2));
+    TEST_ASSERT_TRUE(parse(msg, 16 + EMBED_SIZEOF(payload) + 2));
     TEST_ASSERT_EQUAL_UINT(1234u, NatsV.msg.payload_len);
-    TEST_ASSERT_EQUAL_MEMORY(payload, NatsV.msg.payload, sizeof(payload));
+    TEST_ASSERT_EQUAL_MEMORY(payload, NatsV.msg.payload, EMBED_SIZEOF(payload));
     TEST_ASSERT_EQUAL_UINT(16u + 1234u + 2u, NatsV.consumed);
 }
 
@@ -454,9 +454,9 @@ void test_an_operation_name_has_no_case(void)
 {
     static const char MSG[] = "msg a 1 2\r\nhi\r\n";
     static const char PING[] = "Ping\r\n";
-    TEST_ASSERT_TRUE(parse(MSG, sizeof(MSG) - 1));
+    TEST_ASSERT_TRUE(parse(MSG, EMBED_SIZEOF(MSG) - 1));
     TEST_ASSERT_EQUAL_INT(NATS_OP_MSG, NatsV.msg.op);
-    TEST_ASSERT_TRUE(parse(PING, sizeof(PING) - 1));
+    TEST_ASSERT_TRUE(parse(PING, EMBED_SIZEOF(PING) - 1));
     TEST_ASSERT_EQUAL_INT(NATS_OP_PING, NatsV.msg.op);
     // A name that only starts as an operation is another name.
     TEST_ASSERT_TRUE(parse("PINGS\r\n", 7u));
@@ -486,7 +486,7 @@ void test_a_count_that_does_not_agree_is_refused(void)
         "HMSG a 1 r 0 2 9\r\nhi\r\n",
         "MSG \r\n",
     };
-    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             parse(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX)), BAD[i]);
@@ -547,12 +547,12 @@ void test_builders_refuse_a_field_that_breaks_the_line(void)
     static const char *const BAD[] = {"", "a b", "a\tb", "a\rb", "a\nb", "a 0\r\n\r\nPUB x"};
     for (embed_word which = 0u; which < BUILDERS; which++)
     {
-        for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+        for (embed_word i = 0; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
         {
-            TEST_ASSERT_FALSE_MESSAGE(build_one(which, BAD[i], sizeof(g_out)), BAD[i]);
+            TEST_ASSERT_FALSE_MESSAGE(build_one(which, BAD[i], EMBED_SIZEOF(g_out)), BAD[i]);
             TEST_ASSERT_EQUAL_UINT(0u, NatsV.n);
         }
-        TEST_ASSERT_TRUE(build_one(which, "ok", sizeof(g_out)));
+        TEST_ASSERT_TRUE(build_one(which, "ok", EMBED_SIZEOF(g_out)));
         const embed_word need = NatsV.n;
         for (embed_word cap = 0u; cap <= need; cap++)
         {
@@ -572,18 +572,18 @@ void test_builders_refuse_each_absent_operand(void)
     {
         // The optional fields of a PUB, an HPUB and a SUB can be absent.
         const embed_bool optional = which == 1u || which == 3u || which == 5u;
-        TEST_ASSERT_EQUAL(optional, build_one(which, EMBED_NULL, sizeof(g_out)));
+        TEST_ASSERT_EQUAL(optional, build_one(which, EMBED_NULL, EMBED_SIZEOF(g_out)));
     }
     void (*const EACH[])(const embed_u8 *) = {Nats.connect, Nats.pub,  Nats.hpub, Nats.sub,
                                               Nats.unsub,   Nats.ping, Nats.pong};
-    for (embed_word i = 0; i < sizeof(EACH) / sizeof(EACH[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(EACH) / EMBED_SIZEOF(EACH[0]); i++)
     {
-        TEST_ASSERT_TRUE(build_one(0u, "ok", sizeof(g_out)));
+        TEST_ASSERT_TRUE(build_one(0u, "ok", EMBED_SIZEOF(g_out)));
         NatsV.out.buf = EMBED_NULL;
         EACH[i](nats_work);
         TEST_ASSERT_FALSE(NatsV.ok);
     }
-    TEST_ASSERT_TRUE(build_one(2u, "ok", sizeof(g_out)));
+    TEST_ASSERT_TRUE(build_one(2u, "ok", EMBED_SIZEOF(g_out)));
     NatsV.publish.payload = EMBED_NULL;
     Nats.hpub(nats_work);
     TEST_ASSERT_FALSE(NatsV.ok);

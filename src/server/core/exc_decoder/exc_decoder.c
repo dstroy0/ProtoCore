@@ -148,14 +148,14 @@ static void parse_cause(const char *text, ExcInfo *out)
 {
     const char *c = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text,
                                .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 0xFFFF) + 1u,
-                               .other = "panic'ed (", .other_cap = sizeof("panic'ed ("), .ci = EMBED_FALSE);
+                               .other = "panic'ed (", .other_cap = EMBED_SIZEOF("panic'ed ("), .ci = EMBED_FALSE);
     if (!c)
     {
         return;
     }
     c += 10;
     embed_word i = 0;
-    while (i < sizeof(out->cause) - 1 && c[i] && c[i] != ')') // range check first (short-circuits the read)
+    while (i < EMBED_SIZEOF(out->cause) - 1 && c[i] && c[i] != ')') // range check first (short-circuits the read)
     {
         out->cause[i] = c[i];
         i++;
@@ -168,7 +168,7 @@ static void parse_core(const char *text, ExcInfo *out)
 {
     const char *co = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text,
                                 .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 0xFFFF) + 1u,
-                                .other = "Core ", .other_cap = sizeof("Core "), .ci = EMBED_FALSE);
+                                .other = "Core ", .other_cap = EMBED_SIZEOF("Core "), .ci = EMBED_FALSE);
     if (!co)
     {
         return;
@@ -185,14 +185,14 @@ static void parse_excvaddr(const char *text, ExcInfo *out)
 {
     const char *e = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text,
                                .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 0xFFFF) + 1u,
-                               .other = "EXCVADDR", .other_cap = sizeof("EXCVADDR"), .ci = EMBED_FALSE);
+                               .other = "EXCVADDR", .other_cap = EMBED_SIZEOF("EXCVADDR"), .ci = EMBED_FALSE);
     if (!e)
     {
         return;
     }
     const char *colon = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = e,
                                    .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = e, .cap = 0xFFFF) + 1u,
-                                   .other = ":", .other_cap = sizeof(":"), .ci = EMBED_FALSE);
+                                   .other = ":", .other_cap = EMBED_SIZEOF(":"), .ci = EMBED_FALSE);
     if (!colon)
     {
         return;
@@ -213,14 +213,14 @@ static void parse_pc(const char *text, ExcInfo *out)
             ? text
             : EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text,
                          .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 0xFFFF) + 1u,
-                         .other = "\nPC", .other_cap = sizeof("\nPC"), .ci = EMBED_FALSE);
+                         .other = "\nPC", .other_cap = EMBED_SIZEOF("\nPC"), .ci = EMBED_FALSE);
     if (!pcl)
     {
         return;
     }
     const char *colon = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = pcl,
                                    .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = pcl, .cap = 0xFFFF) + 1u,
-                                   .other = ":", .other_cap = sizeof(":"), .ci = EMBED_FALSE);
+                                   .other = ":", .other_cap = EMBED_SIZEOF(":"), .ci = EMBED_FALSE);
     if (!colon)
     {
         return;
@@ -237,7 +237,7 @@ static void parse_backtrace(const char *text, ExcInfo *out)
 {
     const char *bt = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text,
                                 .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 0xFFFF) + 1u,
-                                .other = "Backtrace:", .other_cap = sizeof("Backtrace:"), .ci = EMBED_FALSE);
+                                .other = "Backtrace:", .other_cap = EMBED_SIZEOF("Backtrace:"), .ci = EMBED_FALSE);
     if (!bt)
     {
         return;

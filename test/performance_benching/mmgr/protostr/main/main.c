@@ -17,7 +17,7 @@
 
 #define HAY_LEN 32768u
 #define MARK "X-Marker-Here"
-#define MARK_LEN (sizeof(MARK) - 1u)
+#define MARK_LEN (EMBED_SIZEOF(MARK) - 1u)
 #define HEAD_AT 96u
 #define TAIL_AT (HAY_LEN - 128u)
 
@@ -26,7 +26,7 @@ static char hay[HAY_LEN + 1u];
 static void fill_hay(void)
 {
     static const char unit[] = "Host: gateway.local\r\nUser-Agent: protocore/1.0\r\nAccept: application/json\r\n";
-    const embed_word u = sizeof(unit) - 1u;
+    const embed_word u = EMBED_SIZEOF(unit) - 1u;
     for (embed_word i = 0; i < HAY_LEN; i++)
     {
         hay[i] = unit[i % u];
@@ -52,42 +52,44 @@ void dbench_run(void)
         // the lower lane settles it. ':' recurs every few bytes, '~' never occurs.
         DBENCH_OP("find 1B hit head", 2000,
                   sink += (embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN,
-                                                    .other = ":", .other_cap = sizeof(":"), .ci = EMBED_FALSE));
+                                                    .other = ":", .other_cap = EMBED_SIZEOF(":"), .ci = EMBED_FALSE));
         DBENCH_OP("find 1B miss 32K", 2000,
                   sink += (embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN,
-                                                    .other = "~", .other_cap = sizeof("~"), .ci = EMBED_FALSE));
+                                                    .other = "~", .other_cap = EMBED_SIZEOF("~"), .ci = EMBED_FALSE));
 
         // Two and three bytes: one chain of shifted masks decides every start in the word, at a cost
         // per word that does not depend on what the haystack holds. "zqx" never occurs. Thus the miss
         // times that chain with no candidate ever reaching a verify.
         DBENCH_OP("find 2B hit head", 2000,
-                  sink += (embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN,
-                                                    .other = "\r\n", .other_cap = sizeof("\r\n"), .ci = EMBED_FALSE));
+                  sink +=
+                  (embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN, .other = "\r\n",
+                                            .other_cap = EMBED_SIZEOF("\r\n"), .ci = EMBED_FALSE));
         DBENCH_OP("find 2B miss 32K", 2000,
                   sink += (embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN,
-                                                    .other = "zq", .other_cap = sizeof("zq"), .ci = EMBED_FALSE));
+                                                    .other = "zq", .other_cap = EMBED_SIZEOF("zq"), .ci = EMBED_FALSE));
         DBENCH_OP("find 3B miss 32K", 2000,
-                  sink += (embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN,
-                                                    .other = "zqx", .other_cap = sizeof("zqx"), .ci = EMBED_FALSE));
+                  sink +=
+                  (embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN, .other = "zqx",
+                                            .other_cap = EMBED_SIZEOF("zqx"), .ci = EMBED_FALSE));
 
         // Past three: the anchor mask, then a candidate walked out of it per set lane.
         DBENCH_OP("find 13B hit head", 2000,
                   sink += (embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN,
-                                                    .other = MARK, .other_cap = sizeof(MARK), .ci = EMBED_FALSE));
+                                                    .other = MARK, .other_cap = EMBED_SIZEOF(MARK), .ci = EMBED_FALSE));
         DBENCH_OP("find 13B miss 32K", 2000,
                   sink += (embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN,
-                                                    .other = "X-Marker-Herz", .other_cap = sizeof("X-Marker-Herz"),
-                                                    .ci = EMBED_FALSE));
+                                                    .other = "X-Marker-Herz",
+                                                    .other_cap = EMBED_SIZEOF("X-Marker-Herz"), .ci = EMBED_FALSE));
 
         // Case folding runs the same walk on a folded syndrome.
         DBENCH_OP("find 13B hit head ci", 2000,
                   sink += (embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN,
-                                                    .other = "x-marker-here", .other_cap = sizeof("x-marker-here"),
-                                                    .ci = EMBED_TRUE));
+                                                    .other = "x-marker-here",
+                                                    .other_cap = EMBED_SIZEOF("x-marker-here"), .ci = EMBED_TRUE));
         DBENCH_OP("find 13B miss 32K ci", 2000,
                   sink += (embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN,
-                                                    .other = "x-marker-herz", .other_cap = sizeof("x-marker-herz"),
-                                                    .ci = EMBED_TRUE));
+                                                    .other = "x-marker-herz",
+                                                    .other_cap = EMBED_SIZEOF("x-marker-herz"), .ci = EMBED_TRUE));
 
         // What walking the same 32 KB costs with no matching to do, as the floor the scans sit above.
         DBENCH_OP("len 32K", 2000, sink += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hay, .cap = HAY_LEN + 1u));

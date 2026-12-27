@@ -181,7 +181,7 @@ void test_config_sequence_register_order_and_addresses(void)
 {
     embed_u8 buf[FDC2214_CONFIG_MAX];
     Fdc2214V.build_config_args.buf = buf;
-    Fdc2214V.build_config_args.cap = sizeof(buf);
+    Fdc2214V.build_config_args.cap = EMBED_SIZEOF(buf);
     Fdc2214V.build_config_args.rcount = 0x0480u;
     Fdc2214V.build_config_args.settlecount = 0x000Au;
     Fdc2214.build_config(protocore_fdc2214_span());
@@ -214,7 +214,7 @@ void test_config_sequence_register_order_and_addresses(void)
     // A different pair moves only those four octets.
     embed_u8 other[FDC2214_CONFIG_MAX];
     Fdc2214V.build_config_args.buf = other;
-    Fdc2214V.build_config_args.cap = sizeof(other);
+    Fdc2214V.build_config_args.cap = EMBED_SIZEOF(other);
     Fdc2214V.build_config_args.rcount = 0xBEEFu;
     Fdc2214V.build_config_args.settlecount = 0xCAFEu;
     Fdc2214.build_config(protocore_fdc2214_span());
@@ -261,7 +261,7 @@ void test_config_builder_fails_closed(void)
 {
     embed_u8 buf[FDC2214_CONFIG_MAX];
     Fdc2214V.build_config_args.buf = EMBED_NULL;
-    Fdc2214V.build_config_args.cap = sizeof(buf);
+    Fdc2214V.build_config_args.cap = EMBED_SIZEOF(buf);
     Fdc2214V.build_config_args.rcount = 0x0480u;
     Fdc2214V.build_config_args.settlecount = 0x000Au;
     Fdc2214.build_config(protocore_fdc2214_span());

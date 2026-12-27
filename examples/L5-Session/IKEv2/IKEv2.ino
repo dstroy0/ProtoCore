@@ -45,7 +45,7 @@ static embed_u8 msg[512];
 // KE + Nonce. The KE data and nonce are placeholders (the DH math is a later tier).
 static embed_word build_sa_init(embed_u8 *buf, embed_word cap)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&IkeV.hdr), .bytes = (sizeof(IkeV.hdr)), .val = (embed_u8)(0));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&IkeV.hdr), .bytes = (EMBED_SIZEOF(IkeV.hdr)), .val = (embed_u8)(0));
     for (int i = 0; i < 8; i++)
     {
         IkeV.hdr.init_spi[i] = (embed_u8)(0xA0 + i); // a fixed demo SPI (a real one is random)
@@ -81,8 +81,8 @@ static embed_word build_sa_init(embed_u8 *buf, embed_word cap)
 
     // placeholder DH public value + nonce (a real client fills these from the crypto tier)
     embed_u8 ke_data[32], nonce[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ke_data), .bytes = (sizeof(ke_data)), .val = (embed_u8)(0xAB));
-    for (embed_word i = 0; i < sizeof(nonce); i++)
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (ke_data), .bytes = (EMBED_SIZEOF(ke_data)), .val = (embed_u8)(0xAB));
+    for (embed_word i = 0; i < EMBED_SIZEOF(nonce); i++)
     {
         nonce[i] = (embed_u8)(0x5A ^ i);
     }
@@ -91,14 +91,14 @@ static embed_word build_sa_init(embed_u8 *buf, embed_word cap)
     IkeV.pl.next_payload = IKE_PL_NONCE;
     IkeV.ke.dh_group = IKE_DH_MODP2048;
     IkeV.pl.data = ke_data;
-    IkeV.pl.data_len = sizeof(ke_data);
+    IkeV.pl.data_len = EMBED_SIZEOF(ke_data);
     Ike.ke_build(ike_work);
     off += IkeV.n;
     IkeV.out.buf = buf + off;
     IkeV.out.cap = cap - off;
     IkeV.pl.next_payload = IKE_PL_NONE;
     IkeV.pl.data = nonce;
-    IkeV.pl.data_len = sizeof(nonce);
+    IkeV.pl.data_len = EMBED_SIZEOF(nonce);
     Ike.nonce_build(ike_work);
     off += IkeV.n;
 
@@ -194,7 +194,7 @@ static void on_ike_reply(const embed_u8 *data, embed_word len, const struct prot
 
 static void run_once()
 {
-    embed_word n = build_sa_init(msg, sizeof(msg));
+    embed_word n = build_sa_init(msg, EMBED_SIZEOF(msg));
     Serial.printf("[ike] built IKE_SA_INIT, %u bytes:\n", (unsigned)n);
     hexdump(msg, n);
     parse_and_print(msg, n, "self");

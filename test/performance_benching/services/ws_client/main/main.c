@@ -19,11 +19,11 @@ void dbench_run(void)
                                          'l', 'i', 'e', 'n', 't', '!', '!', '!', '!', '!'};
     static embed_u8 frame[64];
     WsClientV.buf.out = frame;
-    WsClientV.buf.cap = sizeof(frame);
+    WsClientV.buf.cap = EMBED_SIZEOF(frame);
     WsClientV.frame.opcode = WSC_OP_TEXT;
     WsClientV.frame.fin = EMBED_TRUE;
     WsClientV.frame.payload = payload;
-    WsClientV.frame.payload_len = sizeof(payload);
+    WsClientV.frame.payload_len = EMBED_SIZEOF(payload);
     WsClientV.frame.masking_key = mask;
     WsClient.build_frame(ws_client_work);
     const embed_word flen = WsClientV.n;
@@ -41,14 +41,14 @@ void dbench_run(void)
         WsClientV.handshake.key = "dGhlIHNhbXBsZSBub25jZQ==";
         WsClientV.handshake.subprotocol = EMBED_NULL;
         WsClientV.handshake.accept = acc;
-        WsClientV.handshake.accept_cap = sizeof(acc);
+        WsClientV.handshake.accept_cap = EMBED_SIZEOF(acc);
         WsClientV.buf.out = (embed_u8 *)out;
-        WsClientV.buf.cap = sizeof(out);
+        WsClientV.buf.cap = EMBED_SIZEOF(out);
         DBENCH_OP("WsClient.build_opening_handshake", 200000,
                   (WsClient.build_opening_handshake(ws_client_work), sink += WsClientV.n));
         DBENCH_OP("WsClient.accept_for_key", 200000, (WsClient.accept_for_key(ws_client_work), sink += acc[0]));
         WsClientV.frame.payload = payload;
-        WsClientV.frame.payload_len = sizeof(payload);
+        WsClientV.frame.payload_len = EMBED_SIZEOF(payload);
         DBENCH_OP("WsClient.build_frame (masked)", 200000, (WsClient.build_frame(ws_client_work), sink += WsClientV.n));
         WsClientV.buf.in = frame;
         WsClientV.buf.avail = flen;

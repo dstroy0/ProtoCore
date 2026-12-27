@@ -49,7 +49,7 @@ static embed_bool ota_check_auth(HttpReq *req)
     embed_u8 decoded[MAX_AUTH_LEN * 2 + 2];
     Base64V.decode_args.src = h + 6;
     Base64V.decode_args.dst = decoded;
-    Base64V.decode_args.dst_cap = sizeof(decoded) - 1;
+    Base64V.decode_args.dst_cap = EMBED_SIZEOF(decoded) - 1;
     Base64.decode(base64_work);
     embed_word n = Base64V.n;
     if (n == 0)
@@ -66,16 +66,16 @@ static embed_bool ota_check_auth(HttpReq *req)
     }
     embed_word ulen = (embed_word)(colon - (const char *)decoded);
     const char *pass = colon + 1;
-    return (ulen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_ota.user, .cap = sizeof(s_ota.user))) &&
+    return (ulen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_ota.user, .cap = EMBED_SIZEOF(s_ota.user))) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = decoded, .other = s_ota.user, .bytes = ulen) == 0) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = pass, .other = s_ota.pass, .cap = sizeof(s_ota.pass),
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = pass, .other = s_ota.pass, .cap = EMBED_SIZEOF(s_ota.pass),
                       .ci = EMBED_FALSE);
 }
 
 /// @brief Stream-begin hook: accept POST @p s_ota.path, and open an image write if authorized.
 static embed_bool ota_stream_begin(HttpReq *req)
 {
-    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "POST", .cap = sizeof("POST"),
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "POST", .cap = EMBED_SIZEOF("POST"),
                     .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
@@ -154,10 +154,12 @@ void protocore_ota_service_begin(embed_u8 *work)
     const char *pass = OtaServiceV.args.pass;
 
     s_ota.path = path;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_ota.user, .src = user ? user : "", .cap = sizeof(s_ota.user));
-    s_ota.user[sizeof(s_ota.user) - 1] = '\0';
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_ota.pass, .src = pass ? pass : "", .cap = sizeof(s_ota.pass));
-    s_ota.pass[sizeof(s_ota.pass) - 1] = '\0';
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_ota.user, .src = user ? user : "",
+               .cap = EMBED_SIZEOF(s_ota.user));
+    s_ota.user[EMBED_SIZEOF(s_ota.user) - 1] = '\0';
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_ota.pass, .src = pass ? pass : "",
+               .cap = EMBED_SIZEOF(s_ota.pass));
+    s_ota.pass[EMBED_SIZEOF(s_ota.pass) - 1] = '\0';
 
     HttpParser.set_stream_hooks(protocore_http_parser_span(), ota_stream_begin, ota_stream_data, EMBED_NULL);
     on_http(path, HTTP_POST, ota_handle);

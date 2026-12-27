@@ -74,7 +74,7 @@ static embed_bool take_body(embed_u8 slot, const void *octets, embed_word len, e
     }
     g_taken.parts++;
     TEST_ASSERT_LESS_OR_EQUAL_size_t(g_taken.room, len);
-    TEST_ASSERT_LESS_OR_EQUAL_size_t(sizeof(g_taken.body) - g_taken.body_len, len);
+    TEST_ASSERT_LESS_OR_EQUAL_size_t(EMBED_SIZEOF(g_taken.body) - g_taken.body_len, len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_taken.body + g_taken.body_len, .src = octets, .bytes = len);
     g_taken.body_len += len;
     g_taken.last = last;
@@ -119,10 +119,10 @@ void setUp(void)
         http_resp_sink[slot] = EMBED_NULL;
     }
     tcp_capture_reset();
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_taken, .val = 0u, .bytes = sizeof(g_taken));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_taken, .val = 0u, .bytes = EMBED_SIZEOF(g_taken));
     g_taken.room = 4096u;
     g_taken.parts_taken = 1000u;
-    for (embed_word at = 0u; at < sizeof(g_body); at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(g_body); at++)
     {
         g_body[at] = (embed_u8)('a' + at % 26u); // explicit cast: a letter of the pattern
     }
@@ -150,7 +150,7 @@ static void request_set(const char *text)
 
 static embed_bool head_has(const char *text)
 {
-    return (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = g_taken.head, .cap = sizeof(g_taken.head),
+    return (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = g_taken.head, .cap = EMBED_SIZEOF(g_taken.head),
                                    .other = text, .other_cap = 128u, .ci = EMBED_FALSE) != EMBED_NULL);
 }
 
@@ -215,11 +215,12 @@ void test_a_head_alone_ends_the_answer(void)
 void test_a_body_past_the_room_goes_out_later(void)
 {
     static embed_u8 own[BODY_MAX];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = own, .src = g_body, .bytes = sizeof(own));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = own, .src = g_body, .bytes = EMBED_SIZEOF(own));
     request_set("GET / HTTP/1.1\r\n\r\n");
     g_taken.room = 1000u;
     send_bin(0, 200, "text/plain", own, 5000u);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = own, .val = 0u, .bytes = sizeof(own)); // the caller uses its buffer again
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = own, .val = 0u,
+               .bytes = EMBED_SIZEOF(own)); // the caller uses its buffer again
     TEST_ASSERT_TRUE(protocore_http_answer_held(0));
     TEST_ASSERT_FALSE(g_taken.last);
     TEST_ASSERT_EQUAL_UINT(0u, g_taken.ends);
@@ -303,7 +304,7 @@ void test_a_body_with_no_memory_is_an_error(void)
     embed_u8 *cells[64];
     embed_word count = 0u;
     embed_word size = 65536u;
-    while (size >= 64u && count < sizeof(cells) / sizeof(cells[0]))
+    while (size >= 64u && count < EMBED_SIZEOF(cells) / EMBED_SIZEOF(cells[0]))
     {
         cells[count] = (embed_u8 *)protocore_plain_guard()->persistent_buf_alloc(size, protocore_plain_owner());
         if (cells[count] == EMBED_NULL)
@@ -392,8 +393,8 @@ void test_a_template_goes_to_a_sink(void)
     TEST_ASSERT_EQUAL_MEMORY("a value b {{y", g_taken.body, 13u);
     g_taken.body_len = 0u;
     send_template(0, 200, "text/plain", LONG, value_long);
-    TEST_ASSERT_EQUAL_size_t(sizeof(LONG) - 1u, g_taken.body_len);
-    TEST_ASSERT_EQUAL_MEMORY(LONG, g_taken.body, sizeof(LONG) - 1u);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(LONG) - 1u, g_taken.body_len);
+    TEST_ASSERT_EQUAL_MEMORY(LONG, g_taken.body, EMBED_SIZEOF(LONG) - 1u);
     g_taken.body_len = 0u;
     send_template(0, 200, "text/plain", "", value_long);
     TEST_ASSERT_EQUAL_size_t(0u, g_taken.body_len);
@@ -422,7 +423,7 @@ void test_an_http11_body_past_the_send_storage_is_whole(void)
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
     TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 1200u));
-    send_bin(0, 200, "text/plain", g_body, sizeof(g_body));
+    send_bin(0, 200, "text/plain", g_body, EMBED_SIZEOF(g_body));
     TEST_ASSERT_TRUE(protocore_resp_holds_slot(0));
     host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
     for (unsigned turn = 0u; turn < 256u && protocore_resp_holds_slot(0); turn++)
@@ -432,7 +433,7 @@ void test_an_http11_body_past_the_send_storage_is_whole(void)
     }
     host_peer_pump();
     TEST_ASSERT_FALSE(protocore_resp_holds_slot(0));
-    TEST_ASSERT_EQUAL_INT((int)sizeof(g_body), g_logged);
+    TEST_ASSERT_EQUAL_INT((int)EMBED_SIZEOF(g_body), g_logged);
     text = (const embed_u8 *)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
                                         .cap = PROTOCORE_NET_HOST_TXCAP, .other = "\r\n\r\n", .other_cap = 5u,
                                         .ci = EMBED_FALSE);

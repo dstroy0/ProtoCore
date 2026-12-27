@@ -166,7 +166,7 @@ typedef struct
 PROTOCORE_POOL_STORAGE(
     mdns_service_text_cells,
     (PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_LABEL_MAX) + PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX) +
-     PROTOCORE_CELLBLOCK_BYTES(sizeof(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES) +
+     PROTOCORE_CELLBLOCK_BYTES(EMBED_SIZEOF(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES) +
      PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_TXT_MAX) + PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_MDNS_TX_MAX) +
      PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX + 8) + PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX) +
      PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX) + PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_DNS_NAME_MAX)));
@@ -194,7 +194,7 @@ typedef struct
 // covers them before anything runs.
 #define MDNS_SERVICE_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    MDNS_SERVICE_OFF_CTX + sizeof(MdnsCtx) <= PROTOCORE_MDNS_SERVICE_BORROW,
+    MDNS_SERVICE_OFF_CTX + EMBED_SIZEOF(MdnsCtx) <= PROTOCORE_MDNS_SERVICE_BORROW,
     "PROTOCORE_MDNS_SERVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -203,7 +203,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    MDNS_SERVICE_OFF_CTX % _Alignof(MdnsCtx) == 0,
+    MDNS_SERVICE_OFF_CTX % EMBED_ALIGNOF(MdnsCtx) == 0,
     "MDNS_SERVICE_OFF_CTX is not a multiple of alignof(MdnsCtx) - MDNS_SERVICE_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -232,11 +232,11 @@ static void mdns_mem_bind(embed_u8 *work)
                    .buf = (embed_u8 *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
                                                                     PROTOCORE_DNS_NAME_MAX),
                    .cap = PROTOCORE_DNS_NAME_MAX);
-    MDNS_SERVICE_CTX(work)->svc =
-        EMBED_CALL(spat.from, SpatiumCfg,
-                   .buf = (embed_u8 *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
-                                                                    sizeof(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES),
-                   .cap = sizeof(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES);
+    MDNS_SERVICE_CTX(work)->svc = EMBED_CALL(
+        spat.from, SpatiumCfg,
+        .buf = (embed_u8 *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
+                                                         EMBED_SIZEOF(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES),
+        .cap = EMBED_SIZEOF(MdnsSvc) * PROTOCORE_MDNS_MAX_SERVICES);
     MDNS_SERVICE_CTX(work)->txt =
         EMBED_CALL(spat.from, SpatiumCfg,
                    .buf = (embed_u8 *)protocore_secure_persist_from(&mdns_service_text_site.mdns_service_text_cells,
@@ -280,7 +280,7 @@ static char *mdns_str(mmgr_span s)
     return (char *)s.buf;
 }
 
-EMBED_STATIC_ASSERT(3u * PROTOCORE_MDNS_LABEL_MAX + sizeof(PROTOCORE_MDNS_DOMAIN) <= PROTOCORE_DNS_NAME_MAX,
+EMBED_STATIC_ASSERT(3u * PROTOCORE_MDNS_LABEL_MAX + EMBED_SIZEOF(PROTOCORE_MDNS_DOMAIN) <= PROTOCORE_DNS_NAME_MAX,
                     "PROTOCORE_DNS_NAME_MAX is short of <host>.<type>.<proto>.local - raise it, or lower"
                     " PROTOCORE_MDNS_LABEL_MAX");
 

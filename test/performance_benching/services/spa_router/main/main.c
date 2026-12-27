@@ -37,7 +37,7 @@ void dbench_run(void)
             {
                 SpaRouterV.ui_stream_next_args.s = &s;
                 SpaRouterV.ui_stream_next_args.out = out;
-                SpaRouterV.ui_stream_next_args.cap = sizeof(out);
+                SpaRouterV.ui_stream_next_args.cap = EMBED_SIZEOF(out);
                 SpaRouter.ui_stream_next(spa_router_work);
                 sink += SpaRouterV.n;
             }

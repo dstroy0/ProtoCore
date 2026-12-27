@@ -104,14 +104,14 @@ void protocore_config_io_export(const embed_u8 *work)
             ConfigStoreV.get_u32_args.def = 0;
             ConfigStore.get_u32(protocore_config_store_span());
             // Fails closed to an empty string on its own. Thus there is no failure arm to write here.
-            EMBED_CALL(numer.build, NumerosCfg, .out = val, .cap = sizeof(val), .spec = CFG_U32,
+            EMBED_CALL(numer.build, NumerosCfg, .out = val, .cap = EMBED_SIZEOF(val), .spec = CFG_U32,
                        .vals = (const mmgr_fval[]){MMGR_VU32((embed_u32)ConfigStoreV.ms)}, .nvals = 1);
         }
         else
         {
             ConfigStoreV.get_str_args.key = fields[i].key;
             ConfigStoreV.get_str_args.out = val;
-            ConfigStoreV.get_str_args.out_cap = sizeof(val);
+            ConfigStoreV.get_str_args.out_cap = EMBED_SIZEOF(val);
             ConfigStoreV.get_str_args.def = "";
             ConfigStore.get_str(protocore_config_store_span());
         }

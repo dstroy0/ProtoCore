@@ -411,13 +411,14 @@ void test_body_over_buf_size_is_413()
 
     char req[RX_BUF_SIZE];
     int big = BODY_BUF_SIZE + 10;
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                                   (embed_u16)(sizeof("POST /big HTTP/1.1\r\nContent-Length: ") - 1u),
-                                                   "POST /big HTTP/1.1\r\nContent-Length: "},
-                                                  MMGR_I64,
-                                                  {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
-                                                  MMGR_END},
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
+                     .spec =
+                         (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                               (embed_u16)(EMBED_SIZEOF("POST /big HTTP/1.1\r\nContent-Length: ") - 1u),
+                                               "POST /big HTTP/1.1\r\nContent-Length: "},
+                                              MMGR_I64,
+                                              {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                              MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(big))}, .nvals = 1u));
     push(0, req);
     HttpConnV.slot = 0;
@@ -443,9 +444,10 @@ void test_overflow_path_sets_414()
     }
     req[MAX_PATH_LEN + 10] = '\0';
     EMBED_CALL(cellul.copy, CatenaFinitaCfg,
-               .dst = (req) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req), .cap = sizeof(req)),
+               .dst = (req) + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req), .cap = EMBED_SIZEOF(req)),
                .src = (" HTTP/1.1\r\n\r\n"),
-               .cap = sizeof(req) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req), .cap = sizeof(req)));
+               .cap =
+                   EMBED_SIZEOF(req) - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (req), .cap = EMBED_SIZEOF(req)));
     push(0, req);
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
@@ -498,7 +500,8 @@ void test_request_longer_than_one_piece_leaves_the_next_request()
 {
     static const char NEXT[] = "GET /next HTTP/1.1\r\n\r\n";
     push(0, "GET /long HTTP/1.1\r\n");
-    for (embed_word sent = 0; sent <= PROTOCORE_HTTP_RX_CHUNK; sent += sizeof("Cookie: 0123456789abcdef\r\n") - 1u)
+    for (embed_word sent = 0; sent <= PROTOCORE_HTTP_RX_CHUNK;
+         sent += EMBED_SIZEOF("Cookie: 0123456789abcdef\r\n") - 1u)
     {
         push(0, "Cookie: 0123456789abcdef\r\n");
     }
@@ -508,10 +511,10 @@ void test_request_longer_than_one_piece_leaves_the_next_request()
     HttpConn.parse(protocore_http_conn_span());
     TEST_ASSERT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
     TEST_ASSERT_EQUAL_STRING("/long", http_pool[0].path);
-    TEST_ASSERT_EQUAL(sizeof(NEXT) - 1u, ring_bytes(0));
+    TEST_ASSERT_EQUAL(EMBED_SIZEOF(NEXT) - 1u, ring_bytes(0));
 
     HttpConn.parse(protocore_http_conn_span());
-    TEST_ASSERT_EQUAL(sizeof(NEXT) - 1u, ring_bytes(0));
+    TEST_ASSERT_EQUAL(EMBED_SIZEOF(NEXT) - 1u, ring_bytes(0));
 
     HttpConn.reset(protocore_http_conn_span());
     HttpConn.parse(protocore_http_conn_span());
@@ -651,14 +654,15 @@ void stress_path_at_exact_limit_no_error()
 void stress_body_exactly_buf_size_all_stored()
 {
     char hdr[128];
-    ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("POST /b HTTP/1.1\r\nContent-Length: ") - 1u),
-                                      "POST /b HTTP/1.1\r\nContent-Length: "},
-                                     MMGR_I64,
-                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
-                                     MMGR_END},
-        .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(BODY_BUF_SIZE))}, .nvals = 1u));
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(EMBED_SIZEOF(hdr)),
+                     .spec =
+                         (const mmgr_field[]){{MMGR_FK_LIT, 0u,
+                                               (embed_u16)(EMBED_SIZEOF("POST /b HTTP/1.1\r\nContent-Length: ") - 1u),
+                                               "POST /b HTTP/1.1\r\nContent-Length: "},
+                                              MMGR_I64,
+                                              {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
+                                              MMGR_END},
+                     .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(BODY_BUF_SIZE))}, .nvals = 1u));
     push(0, hdr);
     TcpConn *s = &conn_pool[0];
     for (int i = 0; i < BODY_BUF_SIZE; i++)

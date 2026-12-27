@@ -66,7 +66,7 @@ void protocore_coaps_process(const embed_u8 *work)
         DtlsServerV.open_app_args.rec = dgram;
         DtlsServerV.open_app_args.rec_len = len;
         DtlsServerV.open_app_args.out = req;
-        DtlsServerV.open_app_args.out_cap = sizeof(req);
+        DtlsServerV.open_app_args.out_cap = EMBED_SIZEOF(req);
         DtlsServerV.open_app_args.out_len = &req_len;
         DtlsServer.open_app(work);
         if (!DtlsServerV.ok)
@@ -77,7 +77,7 @@ void protocore_coaps_process(const embed_u8 *work)
         CoapV.msg.req = req;
         CoapV.msg.req_len = req_len;
         CoapV.msg.resp = resp;
-        CoapV.msg.resp_cap = sizeof(resp);
+        CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
         Coap.process(protocore_coap_span());
         if (CoapV.n == 0)
         {

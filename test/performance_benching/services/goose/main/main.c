@@ -41,7 +41,7 @@ void dbench_run(void)
     g.nds_com = EMBED_FALSE;
     g.num_entries = 2;
     g.all_data = all_data;
-    g.all_data_len = sizeof(all_data);
+    g.all_data_len = EMBED_SIZEOF(all_data);
 
     // IEC 61850 GOOSE multicast dst / an arbitrary IED src for the frame wrap.
     static const embed_u8 dst[6] = {0x01, 0x0c, 0xcd, 0x01, 0x00, 0x01};
@@ -49,22 +49,23 @@ void dbench_run(void)
 
     static embed_u8 pdu[256];
     static embed_u8 frame[300];
-    embed_word pdu_len = protocore_goose_pdu(&g, pdu, sizeof(pdu));
-    embed_word frame_len = protocore_goose_frame(dst, src, 0x0001, &g, frame, sizeof(frame));
+    embed_word pdu_len = protocore_goose_pdu(&g, pdu, EMBED_SIZEOF(pdu));
+    embed_word frame_len = protocore_goose_frame(dst, src, 0x0001, &g, frame, EMBED_SIZEOF(frame));
 
     for (;;)
     {
         DBENCH_BANNER("goose");
         volatile embed_word sink = 0;
         // protocore_goose_pdu: BER-encode the IECGoosePdu (11 control fields + the allData blob) - the publish core.
-        DBENCH_OP("protocore_goose_pdu build", 50000, sink += protocore_goose_pdu(&g, pdu, sizeof(pdu)));
+        DBENCH_OP("protocore_goose_pdu build", 50000, sink += protocore_goose_pdu(&g, pdu, EMBED_SIZEOF(pdu)));
         // Same, reported as throughput over the produced PDU bytes (encode MB/s).
-        DBENCH_BULK("protocore_goose_pdu bulk", 50000, pdu_len, sink += protocore_goose_pdu(&g, pdu, sizeof(pdu)));
+        DBENCH_BULK("protocore_goose_pdu bulk", 50000, pdu_len,
+                    sink += protocore_goose_pdu(&g, pdu, EMBED_SIZEOF(pdu)));
         // protocore_goose_frame: wrap the PDU in the Ethernet + 8-octet GOOSE header (the full L2 datagram).
         DBENCH_OP("protocore_goose_frame build", 50000,
-                  sink += protocore_goose_frame(dst, src, 0x0001, &g, frame, sizeof(frame)));
+                  sink += protocore_goose_frame(dst, src, 0x0001, &g, frame, EMBED_SIZEOF(frame)));
         DBENCH_BULK("protocore_goose_frame bulk", 50000, frame_len,
-                    sink += protocore_goose_frame(dst, src, 0x0001, &g, frame, sizeof(frame)));
+                    sink += protocore_goose_frame(dst, src, 0x0001, &g, frame, EMBED_SIZEOF(frame)));
         (void)sink;
         DBENCH_DONE();
     }

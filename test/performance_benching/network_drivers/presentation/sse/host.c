@@ -43,8 +43,9 @@ int main(void)
         volatile int sink = 0;
         double ns = 0.0;
         HBENCH_NS(2000000,
-                  sink += protocore_sse_format(buf, sizeof(buf), "sensor=21.4C rh=48%", EMBED_NULL, EMBED_NULL), ns);
-        int bytes = protocore_sse_format(buf, sizeof(buf), "sensor=21.4C rh=48%", EMBED_NULL, EMBED_NULL);
+                  sink += protocore_sse_format(buf, EMBED_SIZEOF(buf), "sensor=21.4C rh=48%", EMBED_NULL, EMBED_NULL),
+                  ns);
+        int bytes = protocore_sse_format(buf, EMBED_SIZEOF(buf), "sensor=21.4C rh=48%", EMBED_NULL, EMBED_NULL);
         hbench_row("sse", "format data-only", ns, (double)bytes);
         (void)sink;
     }
@@ -53,9 +54,10 @@ int main(void)
     {
         volatile int sink = 0;
         double ns = 0.0;
-        HBENCH_NS(2000000, sink += protocore_sse_format(buf, sizeof(buf), "sensor=21.4C rh=48%", "telemetry", "12345"),
+        HBENCH_NS(2000000,
+                  sink += protocore_sse_format(buf, EMBED_SIZEOF(buf), "sensor=21.4C rh=48%", "telemetry", "12345"),
                   ns);
-        int bytes = protocore_sse_format(buf, sizeof(buf), "sensor=21.4C rh=48%", "telemetry", "12345");
+        int bytes = protocore_sse_format(buf, EMBED_SIZEOF(buf), "sensor=21.4C rh=48%", "telemetry", "12345");
         hbench_row("sse", "format event+id+data", ns, (double)bytes);
         (void)sink;
     }

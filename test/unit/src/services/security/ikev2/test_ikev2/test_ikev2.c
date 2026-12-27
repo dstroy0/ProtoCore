@@ -67,7 +67,7 @@ void test_rfc7296_ike_header_layout(void)
     IkeV.hdr.message_id = 0;
     IkeV.hdr.length = 0x0000012Cu; // 300
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     Ike.hdr_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(28, IkeV.n);
 
@@ -82,9 +82,9 @@ void test_rfc7296_ike_header_layout(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_out, 28);
 
     // The same octets read back give the same header.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&IkeV.hdr), .val = (embed_u8)(0), .bytes = (sizeof(IkeV.hdr)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&IkeV.hdr), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(IkeV.hdr)));
     IkeV.wire.msg = WANT;
-    IkeV.wire.len = sizeof(WANT);
+    IkeV.wire.len = EMBED_SIZEOF(WANT);
     Ike.hdr_parse(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SPI_I, IkeV.hdr.init_spi, 8);
@@ -111,7 +111,7 @@ void test_length_is_patched_in_place(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (embed_u8)(0), .bytes = (32));
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.msg.length = 0xDEADBEEFu;
     Ike.set_length(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
@@ -126,7 +126,7 @@ void test_length_is_patched_in_place(void)
     Ike.set_length(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
     IkeV.out.buf = EMBED_NULL;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     Ike.set_length(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
 }
@@ -140,11 +140,11 @@ void test_rfc7296_generic_payload_header(void)
 
     static const embed_u8 BODY[6] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF};
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_NONCE;
     IkeV.pl.critical = EMBED_FALSE;
     IkeV.pl.data = BODY;
-    IkeV.pl.data_len = sizeof(BODY);
+    IkeV.pl.data_len = EMBED_SIZEOF(BODY);
     Ike.payload_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(10, IkeV.n); // 4 + 6
     TEST_ASSERT_EQUAL_HEX8(40, g_out[0]); // Nonce
@@ -167,11 +167,11 @@ void test_rfc7296_generic_payload_header(void)
 
     // Nowhere to write, or a body that does not fit, produces nothing.
     IkeV.pl.data = BODY;
-    IkeV.pl.data_len = sizeof(BODY);
+    IkeV.pl.data_len = EMBED_SIZEOF(BODY);
     IkeV.out.cap = 9;
     Ike.payload_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(0, IkeV.n);
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.out.buf = EMBED_NULL;
     Ike.payload_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(0, IkeV.n);
@@ -196,7 +196,7 @@ void test_payload_chain_is_walked_forward(void)
     IkeV.walk.chain = &it;
     IkeV.walk.first_type = IKE_PL_NONCE;
     IkeV.wire.msg = AREA;
-    IkeV.wire.len = sizeof(AREA);
+    IkeV.wire.len = EMBED_SIZEOF(AREA);
     Ike.payload_iter_init(ikev2_work);
 
     Ike.payload_next(ikev2_work);
@@ -232,21 +232,21 @@ void test_payload_chain_rejects_bad_lengths(void)
     IkeV.walk.chain = &it;
     IkeV.walk.first_type = IKE_PL_NONCE;
     IkeV.wire.msg = TOO_SHORT;
-    IkeV.wire.len = sizeof(TOO_SHORT);
+    IkeV.wire.len = EMBED_SIZEOF(TOO_SHORT);
     Ike.payload_iter_init(ikev2_work);
     Ike.payload_next(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
 
     static const embed_u8 PAST_END[4] = {0, 0x00, 0x00, 0x40}; // Payload Length 64, area is 4
     IkeV.wire.msg = PAST_END;
-    IkeV.wire.len = sizeof(PAST_END);
+    IkeV.wire.len = EMBED_SIZEOF(PAST_END);
     Ike.payload_iter_init(ikev2_work);
     Ike.payload_next(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
 
     static const embed_u8 TRUNCATED[3] = {0, 0x00, 0x00}; // not even a generic header
     IkeV.wire.msg = TRUNCATED;
-    IkeV.wire.len = sizeof(TRUNCATED);
+    IkeV.wire.len = EMBED_SIZEOF(TRUNCATED);
     Ike.payload_iter_init(ikev2_work);
     Ike.payload_next(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -254,7 +254,7 @@ void test_payload_chain_rejects_bad_lengths(void)
     // A first type of none says the chain is empty before it starts.
     IkeV.walk.first_type = IKE_PL_NONE;
     IkeV.wire.msg = TOO_SHORT;
-    IkeV.wire.len = sizeof(TOO_SHORT);
+    IkeV.wire.len = EMBED_SIZEOF(TOO_SHORT);
     Ike.payload_iter_init(ikev2_work);
     Ike.payload_next(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -272,7 +272,7 @@ void test_rfc7296_sa_proposal_transform_tree(void)
         {IKE_TRANSFORM_DH, IKE_DH_CURVE25519, -1},
     };
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_KE;
     IkeV.prop.proposal_num = 1;
     IkeV.prop.protocol_id = IKE_PROTO_IKE;
@@ -341,7 +341,7 @@ void test_sa_proposal_with_an_spi(void)
     static const embed_u8 ESP_SPI[4] = {0xC0, 0xFF, 0xEE, 0x01};
     static const IkeTransform ONE[1] = {{IKE_TRANSFORM_ENCR, IKE_ENCR_AES_GCM_16, 128}};
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_NONE;
     IkeV.prop.proposal_num = 1;
     IkeV.prop.protocol_id = IKE_PROTO_ESP;
@@ -380,10 +380,10 @@ void test_rfc7296_ke_payload(void)
                                          0xdc, 0xb4, 0x3e, 0xf7, 0x5a, 0x0d, 0xbf, 0x3a, 0x0d, 0x26, 0x38,
                                          0x1a, 0xf4, 0xeb, 0xa4, 0xa9, 0x8e, 0xaa, 0x9b, 0x4e, 0x6a};
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_NONCE;
     IkeV.pl.data = KE_DATA;
-    IkeV.pl.data_len = sizeof(KE_DATA);
+    IkeV.pl.data_len = EMBED_SIZEOF(KE_DATA);
     IkeV.ke.dh_group = IKE_DH_CURVE25519;
     Ike.ke_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(4 + 4 + 32, IkeV.n);
@@ -407,7 +407,7 @@ void test_rfc7296_ke_payload(void)
     // A body with no room for the Group Num and RESERVED is not a KE payload.
     static const embed_u8 SHORT[3] = {0, 31, 0};
     IkeV.wire.msg = SHORT;
-    IkeV.wire.len = sizeof(SHORT);
+    IkeV.wire.len = EMBED_SIZEOF(SHORT);
     Ike.ke_parse(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
 }
@@ -419,10 +419,10 @@ void test_rfc7296_nonce_id_and_auth_payloads(void)
     static const embed_u8 NONCE[16] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
                                        0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10};
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_NONE;
     IkeV.pl.data = NONCE;
-    IkeV.pl.data_len = sizeof(NONCE);
+    IkeV.pl.data_len = EMBED_SIZEOF(NONCE);
     Ike.nonce_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(20, IkeV.n);
     TEST_ASSERT_EQUAL_HEX8(0x14, g_out[3]);
@@ -432,7 +432,7 @@ void test_rfc7296_nonce_id_and_auth_payloads(void)
     static const char EMAIL[] = "ike@example.com";
     IkeV.pl.next_payload = IKE_PL_AUTH;
     IkeV.pl.data = (const embed_u8 *)EMAIL;
-    IkeV.pl.data_len = sizeof(EMAIL) - 1;
+    IkeV.pl.data_len = EMBED_SIZEOF(EMAIL) - 1;
     IkeV.id.id_type = IKE_ID_RFC822_ADDR;
     Ike.id_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(4 + 4 + 15, IkeV.n);
@@ -456,7 +456,7 @@ void test_rfc7296_nonce_id_and_auth_payloads(void)
     static const embed_u8 AUTH_DATA[PROTOCORE_IKE_AUTH_LEN] = {0xFF};
     IkeV.pl.next_payload = IKE_PL_NONE;
     IkeV.pl.data = AUTH_DATA;
-    IkeV.pl.data_len = sizeof(AUTH_DATA);
+    IkeV.pl.data_len = EMBED_SIZEOF(AUTH_DATA);
     IkeV.auth.auth_method = IKE_AUTH_PSK;
     Ike.auth_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(4 + 4 + 32, IkeV.n);
@@ -473,7 +473,7 @@ void test_rfc7296_nonce_id_and_auth_payloads(void)
     // A body with no room for the type octet and its RESERVED is neither an ID nor an AUTH payload.
     static const embed_u8 SHORT[3] = {1, 0, 0};
     IkeV.wire.msg = SHORT;
-    IkeV.wire.len = sizeof(SHORT);
+    IkeV.wire.len = EMBED_SIZEOF(SHORT);
     Ike.id_parse(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
     TEST_ASSERT_EQUAL_INT(IKE_ID_RESERVED, IkeV.id_ref.id_type);
@@ -493,10 +493,10 @@ void test_rfc7296_notify_payload(void)
     static const embed_u8 ESP_SPI[4] = {0xC0, 0xFF, 0xEE, 0x02};
     static const embed_u8 DATA[3] = {0xAA, 0xBB, 0xCC};
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_NONE;
     IkeV.pl.data = DATA;
-    IkeV.pl.data_len = sizeof(DATA);
+    IkeV.pl.data_len = EMBED_SIZEOF(DATA);
     IkeV.prop.protocol_id = IKE_PROTO_ESP;
     IkeV.prop.spi = ESP_SPI;
     IkeV.prop.spi_size = 4;
@@ -540,7 +540,7 @@ void test_rfc7296_notify_payload(void)
     // An SPI Size the body cannot hold is malformed.
     static const embed_u8 LIES[4] = {0x01, 0x08, 0x40, 0x06}; // SPI Size 8, body is 4
     IkeV.wire.msg = LIES;
-    IkeV.wire.len = sizeof(LIES);
+    IkeV.wire.len = EMBED_SIZEOF(LIES);
     Ike.notify_parse(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
 }
@@ -550,7 +550,7 @@ void test_rfc7296_delete_payload(void)
 {
     static const embed_u8 SPIS[8] = {0xC0, 0xFF, 0xEE, 0x01, 0xC0, 0xFF, 0xEE, 0x02};
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_NONE;
     IkeV.pl.data = SPIS;
     IkeV.prop.protocol_id = IKE_PROTO_ESP;
@@ -589,7 +589,7 @@ void test_rfc7296_delete_payload(void)
     // A count the body cannot hold is malformed.
     static const embed_u8 LIES[4] = {0x03, 0x04, 0x00, 0x09}; // 9 SPIs of 4 octets, body is 4
     IkeV.wire.msg = LIES;
-    IkeV.wire.len = sizeof(LIES);
+    IkeV.wire.len = EMBED_SIZEOF(LIES);
     Ike.delete_parse(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
 }
@@ -609,7 +609,7 @@ void test_rfc7296_traffic_selectors(void)
         {IKE_TS_IPV6_ADDR_RANGE, 0, 443, 443, LO6, HI6, 16}, // any protocol, one port
     };
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_NONE;
     IkeV.ts.sels = SELS;
     IkeV.ts.num = 2;
@@ -662,7 +662,7 @@ void test_rfc7296_traffic_selectors(void)
     // 8-octet head has to be even.
     static const embed_u8 ODD[13] = {1, 0, 0, 0, 7, 0, 0, 0x09, 0, 0, 0, 0, 0};
     IkeV.wire.msg = ODD;
-    IkeV.wire.len = sizeof(ODD);
+    IkeV.wire.len = EMBED_SIZEOF(ODD);
     IkeV.ts.index = 0;
     Ike.ts_get(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -681,7 +681,7 @@ void test_rfc7296_configuration_payload(void)
         {PROTOCORE_IKE_CFG_INTERNAL_IP4_NETMASK, EMBED_NULL, 0}, // a request asks with an empty value
     };
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_NONE;
     IkeV.cp.cfg_type = IKE_CFG_REPLY;
     IkeV.cp.attrs = ATTRS;
@@ -730,7 +730,7 @@ void test_rfc7296_configuration_payload(void)
     // A Length that runs past the attribute area is malformed.
     static const embed_u8 LIES[6] = {0x00, 0x01, 0x00, 0x40, 0x00, 0x00};
     IkeV.wire.msg = LIES;
-    IkeV.wire.len = sizeof(LIES);
+    IkeV.wire.len = EMBED_SIZEOF(LIES);
     Ike.cp_attr_iter_init(ikev2_work);
     Ike.cp_attr_next(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -751,14 +751,14 @@ void test_rfc5282_sk_payload_envelope(void)
     static const embed_u8 ICV[16] = {0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7,
                                      0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF};
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_IDI; // the Encrypted payload's Next Payload names the inner chain
     IkeV.sk.iv = IV;
-    IkeV.sk.iv_len = sizeof(IV);
+    IkeV.sk.iv_len = EMBED_SIZEOF(IV);
     IkeV.sk.ct = CT;
-    IkeV.sk.ct_len = sizeof(CT);
+    IkeV.sk.ct_len = EMBED_SIZEOF(CT);
     IkeV.sk.icv = ICV;
-    IkeV.sk.icv_len = sizeof(ICV);
+    IkeV.sk.icv_len = EMBED_SIZEOF(ICV);
     Ike.sk_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(4 + 8 + 10 + 16, IkeV.n);
     TEST_ASSERT_EQUAL_HEX8(35, g_out[0]);   // next = IDi
@@ -820,7 +820,7 @@ void test_rfc7748_curve25519_key_exchange(void)
     IkeV.ke.our_priv = A_PRIV;
     IkeV.ke.our_priv_len = 32;
     IkeV.out.buf = pub;
-    IkeV.out.cap = sizeof(pub);
+    IkeV.out.cap = EMBED_SIZEOF(pub);
     Ike.dh_public(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(32, IkeV.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(A_PUB, pub, 32);
@@ -833,7 +833,7 @@ void test_rfc7748_curve25519_key_exchange(void)
     // Both sides reach the same g^ir from their own private and the peer's Key Exchange Data.
     embed_u8 secret[32];
     IkeV.out.buf = secret;
-    IkeV.out.cap = sizeof(secret);
+    IkeV.out.cap = EMBED_SIZEOF(secret);
     IkeV.ke.our_priv = A_PRIV;
     IkeV.ke.our_priv_len = 32;
     IkeV.ke.peer_pub = B_PUB;
@@ -842,7 +842,7 @@ void test_rfc7748_curve25519_key_exchange(void)
     TEST_ASSERT_EQUAL_size_t(32, IkeV.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(K, secret, 32);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (secret), .val = (embed_u8)(0), .bytes = (sizeof(secret)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (secret), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(secret)));
     IkeV.ke.our_priv = B_PRIV;
     IkeV.ke.peer_pub = A_PUB;
     Ike.dh_compute(ikev2_work);
@@ -858,7 +858,7 @@ void test_dh_refuses_other_groups_and_lengths(void)
     static const embed_u8 PUB[32] = {9};
     embed_u8 out[32];
     IkeV.out.buf = out;
-    IkeV.out.cap = sizeof(out);
+    IkeV.out.cap = EMBED_SIZEOF(out);
     IkeV.ke.our_priv = PRIV;
     IkeV.ke.our_priv_len = 32;
     IkeV.ke.peer_pub = PUB;
@@ -893,7 +893,7 @@ void test_dh_refuses_other_groups_and_lengths(void)
     Ike.dh_compute(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(0, IkeV.n);
 
-    IkeV.out.cap = sizeof(out);
+    IkeV.out.cap = EMBED_SIZEOF(out);
     IkeV.ke.our_priv = EMBED_NULL;
     Ike.dh_public(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(0, IkeV.n);
@@ -977,17 +977,17 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     embed_u8 long_out[100];
     IkeV.work = g_work;
     IkeV.keymat.prf_key = KEY;
-    IkeV.keymat.prf_key_len = sizeof(KEY);
+    IkeV.keymat.prf_key_len = EMBED_SIZEOF(KEY);
     IkeV.keymat.seed = SEED;
-    IkeV.keymat.seed_len = sizeof(SEED);
+    IkeV.keymat.seed_len = EMBED_SIZEOF(SEED);
 
     IkeV.out.buf = short_out;
-    IkeV.out.cap = sizeof(short_out);
+    IkeV.out.cap = EMBED_SIZEOF(short_out);
     Ike.prf_plus(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
 
     IkeV.out.buf = long_out;
-    IkeV.out.cap = sizeof(long_out);
+    IkeV.out.cap = EMBED_SIZEOF(long_out);
     Ike.prf_plus(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(short_out, long_out, 32); // T1 is the same block either way
@@ -1001,7 +1001,7 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     // A different key or a different seed is a different stream.
     embed_u8 other[32];
     IkeV.out.buf = other;
-    IkeV.out.cap = sizeof(other);
+    IkeV.out.cap = EMBED_SIZEOF(other);
     static const embed_u8 SEED2[8] = {'H', 'i', ' ', 'T', 'h', 'e', 'r', 'f'};
     IkeV.keymat.seed = SEED2;
     Ike.prf_plus(ikev2_work);
@@ -1023,7 +1023,7 @@ void test_rfc7296_prf_plus_is_one_stream(void)
     Ike.prf_plus(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
     IkeV.out.buf = EMBED_NULL;
-    IkeV.out.cap = sizeof(other);
+    IkeV.out.cap = EMBED_SIZEOF(other);
     Ike.prf_plus(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
     IkeV.out.buf = other;
@@ -1052,20 +1052,20 @@ void test_rfc7296_stateless_cookie(void)
     IkeV.work = g_work;
     IkeV.notify.version = 7;
     IkeV.notify.secret = SECRET;
-    IkeV.notify.secret_len = sizeof(SECRET);
+    IkeV.notify.secret_len = EMBED_SIZEOF(SECRET);
     IkeV.notify.ni = NI;
-    IkeV.notify.ni_len = sizeof(NI);
+    IkeV.notify.ni_len = EMBED_SIZEOF(NI);
     IkeV.notify.ipi = IPI;
-    IkeV.notify.ipi_len = sizeof(IPI);
+    IkeV.notify.ipi_len = EMBED_SIZEOF(IPI);
     IkeV.notify.spii = SPI_I;
     IkeV.out.buf = cookie;
-    IkeV.out.cap = sizeof(cookie);
+    IkeV.out.cap = EMBED_SIZEOF(cookie);
     Ike.cookie_compute(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(33, IkeV.n);
     TEST_ASSERT_EQUAL_HEX8(7, cookie[0]); // VersionIDofSecret is first. Thus the responder can change the secret
 
     IkeV.notify.cookie = cookie;
-    IkeV.notify.cookie_len = sizeof(cookie);
+    IkeV.notify.cookie_len = EMBED_SIZEOF(cookie);
     Ike.cookie_verify(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
 
@@ -1087,10 +1087,10 @@ void test_rfc7296_stateless_cookie(void)
     // takes it from the cookie itself. Thus a change to it changes the secret that the caller looks up. It does not
     // change the result of the hash compare.
     embed_u8 reversioned[PROTOCORE_IKE_COOKIE_LEN];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (reversioned), .src = (cookie), .bytes = (sizeof(reversioned)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (reversioned), .src = (cookie), .bytes = (EMBED_SIZEOF(reversioned)));
     reversioned[0] = (embed_u8)(reversioned[0] ^ 0x01);
     IkeV.notify.cookie = reversioned;
-    IkeV.notify.cookie_len = sizeof(reversioned);
+    IkeV.notify.cookie_len = EMBED_SIZEOF(reversioned);
     Ike.cookie_verify(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
     TEST_ASSERT_EQUAL_HEX8(6, reversioned[0]); // the same secret, tagged as a different version
@@ -1099,10 +1099,10 @@ void test_rfc7296_stateless_cookie(void)
     for (embed_word i = 1; i < PROTOCORE_IKE_COOKIE_LEN; i++)
     {
         embed_u8 bad[PROTOCORE_IKE_COOKIE_LEN];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (cookie), .bytes = (sizeof(bad)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (cookie), .bytes = (EMBED_SIZEOF(bad)));
         bad[i] = (embed_u8)(bad[i] ^ 0x01);
         IkeV.notify.cookie = bad;
-        IkeV.notify.cookie_len = sizeof(bad);
+        IkeV.notify.cookie_len = EMBED_SIZEOF(bad);
         Ike.cookie_verify(ikev2_work);
         TEST_ASSERT_FALSE(IkeV.ok);
     }
@@ -1113,15 +1113,15 @@ void test_rfc7296_stateless_cookie(void)
     Ike.cookie_verify(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
     IkeV.notify.cookie = EMBED_NULL;
-    IkeV.notify.cookie_len = sizeof(cookie);
+    IkeV.notify.cookie_len = EMBED_SIZEOF(cookie);
     Ike.cookie_verify(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
 
     // The COOKIE goes back as a Notify with Protocol ID and SPI Size zero (sec 2.6, sec 3.10).
     IkeV.notify.cookie = cookie;
-    IkeV.notify.cookie_len = sizeof(cookie);
+    IkeV.notify.cookie_len = EMBED_SIZEOF(cookie);
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_NONE;
     Ike.cookie_notify_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(4 + 4 + 33, IkeV.n);
@@ -1207,11 +1207,11 @@ static void ex_initiator_start(void)
     IkeV.sess.hs = &ex_init;
     IkeV.sess.our_spi = SPI_I;
     IkeV.sess.our_nonce = EX_NI;
-    IkeV.sess.our_nonce_len = sizeof(EX_NI);
+    IkeV.sess.our_nonce_len = EMBED_SIZEOF(EX_NI);
     IkeV.ke.our_priv = X_A_PRIV;
     IkeV.ke.our_pub = X_A_PUB;
     IkeV.out.buf = ex_msg1;
-    IkeV.out.cap = sizeof(ex_msg1);
+    IkeV.out.cap = EMBED_SIZEOF(ex_msg1);
     Ike.initiator_start(ikev2_work);
     ex_len1 = IkeV.n;
 }
@@ -1225,11 +1225,11 @@ static void ex_responder_on_sa_init(const embed_u8 *req, embed_word len)
     IkeV.wire.len = len;
     IkeV.sess.our_spi = EX_SPI_R;
     IkeV.sess.our_nonce = EX_NR;
-    IkeV.sess.our_nonce_len = sizeof(EX_NR);
+    IkeV.sess.our_nonce_len = EMBED_SIZEOF(EX_NR);
     IkeV.ke.our_priv = X_B_PRIV;
     IkeV.ke.our_pub = X_B_PUB;
     IkeV.out.buf = ex_msg2;
-    IkeV.out.cap = sizeof(ex_msg2);
+    IkeV.out.cap = EMBED_SIZEOF(ex_msg2);
     Ike.responder_on_sa_init(ikev2_work);
     ex_len2 = IkeV.n;
 }
@@ -1250,12 +1250,12 @@ static void ex_initiator_auth(const embed_u8 *psk, embed_word psk_len)
     ex_common();
     IkeV.sess.hs = &ex_init;
     IkeV.pl.data = EX_IDI;
-    IkeV.pl.data_len = sizeof(EX_IDI) - 1u;
+    IkeV.pl.data_len = EMBED_SIZEOF(EX_IDI) - 1u;
     IkeV.auth.psk = psk;
     IkeV.auth.psk_len = psk_len;
     IkeV.sk.iv = EX_IV_I;
     IkeV.out.buf = ex_msg3;
-    IkeV.out.cap = sizeof(ex_msg3);
+    IkeV.out.cap = EMBED_SIZEOF(ex_msg3);
     Ike.initiator_build_auth_psk(ikev2_work);
     ex_len3 = IkeV.n;
 }
@@ -1268,12 +1268,12 @@ static void ex_responder_on_auth(const embed_u8 *req, embed_word len, const embe
     IkeV.wire.msg = req;
     IkeV.wire.len = len;
     IkeV.pl.data = EX_IDR;
-    IkeV.pl.data_len = sizeof(EX_IDR) - 1u;
+    IkeV.pl.data_len = EMBED_SIZEOF(EX_IDR) - 1u;
     IkeV.auth.psk = psk;
     IkeV.auth.psk_len = psk_len;
     IkeV.sk.iv = EX_IV_R;
     IkeV.out.buf = ex_msg4;
-    IkeV.out.cap = sizeof(ex_msg4);
+    IkeV.out.cap = EMBED_SIZEOF(ex_msg4);
     Ike.responder_on_auth_psk(ikev2_work);
     ex_len4 = IkeV.n;
 }
@@ -1313,8 +1313,8 @@ static void ex_prf_plus(const embed_u8 *key, embed_word key_len, const embed_u8 
         embed_word at = 0u;
         if (n > 1u)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block, .src = t, .bytes = sizeof(t));
-            at = sizeof(t);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block, .src = t, .bytes = EMBED_SIZEOF(t));
+            at = EMBED_SIZEOF(t);
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block + at, .src = seed, .bytes = seed_len);
         at += seed_len;
@@ -1325,9 +1325,9 @@ static void ex_prf_plus(const embed_u8 *key, embed_word key_len, const embed_u8 
         EMBED_CALL(proxim.read, ProximusCfg, .dst = t, .at = sha256.hmac_finish(g_work),
                    .size = (embed_word)IDEMIP_SHA256_LEN);
         embed_word take = out_len - done;
-        if (take > sizeof(t))
+        if (take > EMBED_SIZEOF(t))
         {
-            take = sizeof(t);
+            take = EMBED_SIZEOF(t);
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + done, .src = t, .bytes = take);
         done += take;
@@ -1344,15 +1344,15 @@ static void ex_expected_stream(embed_u8 *stream)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonces, .src = EX_NI, .bytes = 32u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonces + 32, .src = EX_NR, .bytes = 32u);
     embed_u8 skeyseed[IDEMIP_SHA256_LEN];
-    sha256.hmac_begin(g_work, nonces, sizeof(nonces));
-    sha256.take(g_work, X_K, sizeof(X_K));
+    sha256.hmac_begin(g_work, nonces, EMBED_SIZEOF(nonces));
+    sha256.take(g_work, X_K, EMBED_SIZEOF(X_K));
     EMBED_CALL(proxim.read, ProximusCfg, .dst = skeyseed, .at = sha256.hmac_finish(g_work),
                .size = (embed_word)IDEMIP_SHA256_LEN);
     embed_u8 seed[80];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed, .src = nonces, .bytes = 64u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 64, .src = SPI_I, .bytes = 8u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 72, .src = EX_SPI_R, .bytes = 8u);
-    ex_prf_plus(skeyseed, sizeof(skeyseed), seed, sizeof(seed), stream, EX_STREAM_LEN);
+    ex_prf_plus(skeyseed, EMBED_SIZEOF(skeyseed), seed, EMBED_SIZEOF(seed), stream, EX_STREAM_LEN);
 }
 
 // RFC 7296 sec 2.15: AUTH = prf( prf(Shared Secret, "Key Pad for IKEv2"), <SignedOctets>), where SignedOctets =
@@ -1362,8 +1362,8 @@ static void ex_expected_auth(const embed_u8 *real, embed_word real_len, const em
 {
     static const embed_u8 pad[] = "Key Pad for IKEv2";
     embed_u8 keypad[IDEMIP_SHA256_LEN];
-    sha256.hmac_begin(g_work, EX_PSK, sizeof(EX_PSK) - 1u);
-    sha256.take(g_work, pad, sizeof(pad) - 1u);
+    sha256.hmac_begin(g_work, EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
+    sha256.take(g_work, pad, EMBED_SIZEOF(pad) - 1u);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = keypad, .at = sha256.hmac_finish(g_work),
                .size = (embed_word)IDEMIP_SHA256_LEN);
     embed_u8 macid[IDEMIP_SHA256_LEN];
@@ -1374,8 +1374,9 @@ static void ex_expected_auth(const embed_u8 *real, embed_word real_len, const em
     static embed_u8 signed_octets[PROTOCORE_IKE_MSG_MAX + 64u];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets, .src = real, .bytes = real_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets + real_len, .src = nonce, .bytes = 32u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets + real_len + 32u, .src = macid, .bytes = sizeof(macid));
-    sha256.hmac_begin(g_work, keypad, sizeof(keypad));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets + real_len + 32u, .src = macid,
+               .bytes = EMBED_SIZEOF(macid));
+    sha256.hmac_begin(g_work, keypad, EMBED_SIZEOF(keypad));
     sha256.take(g_work, signed_octets, real_len + 64u);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = auth, .at = sha256.hmac_finish(g_work),
                .size = (embed_word)IDEMIP_SHA256_LEN);
@@ -1426,7 +1427,7 @@ void test_rfc7296_sa_init_derives_the_keys_of_sec_2_14_on_both_ends(void)
 void test_rfc7296_ike_auth_with_a_shared_key_establishes_both_ends(void)
 {
     ex_sa_init();
-    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    ex_initiator_auth(EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
     TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len3);
     TEST_ASSERT_EQUAL_INT(IKE_ST_AUTH_SENT, ex_init.state);
     // Sec 3.1: IKE_AUTH is Exchange Type 35, and its first pair has Message ID 1.
@@ -1446,21 +1447,21 @@ void test_rfc7296_ike_auth_with_a_shared_key_establishes_both_ends(void)
     TEST_ASSERT_TRUE(IkeV.ok);
     TEST_ASSERT_EQUAL_INT(IKE_PL_IDI, IkeV.opened.first_inner_type);
     const embed_u8 *const inner = IkeV.opened.inner;
-    const embed_word idi_len = 4u + 4u + (sizeof(EX_IDI) - 1u);
+    const embed_word idi_len = 4u + 4u + (EMBED_SIZEOF(EX_IDI) - 1u);
     TEST_ASSERT_EQUAL_size_t(idi_len + 4u + 4u + 32u, IkeV.opened.inner_len);
     TEST_ASSERT_EQUAL_HEX8(IKE_ID_FQDN, inner[4]);
-    TEST_ASSERT_EQUAL_MEMORY(EX_IDI, inner + 8, sizeof(EX_IDI) - 1u);
+    TEST_ASSERT_EQUAL_MEMORY(EX_IDI, inner + 8, EMBED_SIZEOF(EX_IDI) - 1u);
     TEST_ASSERT_EQUAL_HEX8(IKE_AUTH_PSK, inner[idi_len + 4]);
     embed_u8 auth[32];
     ex_expected_auth(ex_msg1, ex_len1, EX_NR, stream + 104, inner + 4, idi_len - 4u, auth);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(auth, inner + idi_len + 8, 32);
 
-    ex_responder_on_auth(ex_msg3, ex_len3, EX_PSK, sizeof(EX_PSK) - 1u);
+    ex_responder_on_auth(ex_msg3, ex_len3, EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
     TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len4);
     TEST_ASSERT_EQUAL_INT(IKE_ST_ESTABLISHED, ex_resp.state);
     TEST_ASSERT_EQUAL_HEX8(0x20, ex_msg4[19] & 0x20);
 
-    TEST_ASSERT_TRUE(ex_initiator_on_auth(ex_msg4, ex_len4, EX_PSK, sizeof(EX_PSK) - 1u));
+    TEST_ASSERT_TRUE(ex_initiator_on_auth(ex_msg4, ex_len4, EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u));
     TEST_ASSERT_EQUAL_INT(IKE_ST_ESTABLISHED, ex_init.state);
 }
 
@@ -1470,8 +1471,8 @@ void test_rfc7296_ike_auth_under_a_different_key_fails_at_the_responder(void)
 {
     static const embed_u8 other[] = "not the shared key";
     ex_sa_init();
-    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
-    ex_responder_on_auth(ex_msg3, ex_len3, other, sizeof(other) - 1u);
+    ex_initiator_auth(EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
+    ex_responder_on_auth(ex_msg3, ex_len3, other, EMBED_SIZEOF(other) - 1u);
     TEST_ASSERT_EQUAL_size_t(0u, ex_len4);
     TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_resp.state);
 }
@@ -1481,9 +1482,9 @@ void test_rfc7296_ike_auth_under_a_different_key_fails_at_the_initiator(void)
 {
     static const embed_u8 other[] = "not the shared key";
     ex_sa_init();
-    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
-    ex_responder_on_auth(ex_msg3, ex_len3, EX_PSK, sizeof(EX_PSK) - 1u);
-    TEST_ASSERT_FALSE(ex_initiator_on_auth(ex_msg4, ex_len4, other, sizeof(other) - 1u));
+    ex_initiator_auth(EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
+    ex_responder_on_auth(ex_msg3, ex_len3, EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
+    TEST_ASSERT_FALSE(ex_initiator_on_auth(ex_msg4, ex_len4, other, EMBED_SIZEOF(other) - 1u));
     TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_init.state);
 }
 
@@ -1492,7 +1493,7 @@ void test_rfc7296_ike_auth_under_a_different_key_fails_at_the_initiator(void)
 void test_rfc5282_a_changed_bit_in_ike_auth_fails_the_responder(void)
 {
     ex_sa_init();
-    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    ex_initiator_auth(EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
     static const embed_word at[4] = {20u, 32u, 40u, 0u};
     static embed_u8 bad[PROTOCORE_IKE_MSG_MAX];
     for (embed_word i = 0u; i < 4u; i++)
@@ -1501,7 +1502,7 @@ void test_rfc5282_a_changed_bit_in_ike_auth_fails_the_responder(void)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = ex_msg3, .bytes = ex_len3);
         bad[where] = (embed_u8)(bad[where] ^ 0x01u);
         ex_resp.state = IKE_ST_SA_INIT_DONE;
-        ex_responder_on_auth(bad, ex_len3, EX_PSK, sizeof(EX_PSK) - 1u);
+        ex_responder_on_auth(bad, ex_len3, EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
         TEST_ASSERT_EQUAL_size_t(0u, ex_len4);
         TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_resp.state);
     }
@@ -1528,7 +1529,7 @@ void test_rfc7296_sa_init_refuses_a_wrong_spi_or_direction(void)
 void test_rfc7296_a_step_out_of_order_does_nothing(void)
 {
     ex_initiator_start();
-    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    ex_initiator_auth(EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
     TEST_ASSERT_EQUAL_size_t(0u, ex_len3);
     TEST_ASSERT_EQUAL_INT(IKE_ST_SA_INIT_SENT, ex_init.state);
 
@@ -1565,18 +1566,18 @@ void test_rfc7296_child_sa_keymat_is_prf_plus_of_sk_d(void)
     IkeV.keymat.nr = EX_NR;
     IkeV.keymat.nr_len = 32u;
     IkeV.out.buf = keymat;
-    IkeV.out.cap = sizeof(keymat);
+    IkeV.out.cap = EMBED_SIZEOF(keymat);
     Ike.child_keymat(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
-    ex_prf_plus(sk_d, 32u, seed + 32, 64u, expect, sizeof(expect));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, keymat, sizeof(keymat));
+    ex_prf_plus(sk_d, 32u, seed + 32, 64u, expect, EMBED_SIZEOF(expect));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, keymat, EMBED_SIZEOF(keymat));
 
     IkeV.keymat.dh_secret = X_K;
     IkeV.keymat.dh_len = 32u;
     Ike.child_keymat(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
-    ex_prf_plus(sk_d, 32u, seed, sizeof(seed), expect, sizeof(expect));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, keymat, sizeof(keymat));
+    ex_prf_plus(sk_d, 32u, seed, EMBED_SIZEOF(seed), expect, EMBED_SIZEOF(expect));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, keymat, EMBED_SIZEOF(keymat));
 
     // No SK_d, no room, and a nonce longer than sec 3.9 allows are each refused.
     IkeV.keymat.sk_d = EMBED_NULL;
@@ -1586,7 +1587,7 @@ void test_rfc7296_child_sa_keymat_is_prf_plus_of_sk_d(void)
     IkeV.out.cap = 0u;
     Ike.child_keymat(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
-    IkeV.out.cap = sizeof(keymat);
+    IkeV.out.cap = EMBED_SIZEOF(keymat);
     IkeV.keymat.ni_len = PROTOCORE_IKE_NONCE_MAX + 1u;
     Ike.child_keymat(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -1626,7 +1627,7 @@ void test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 64, .src = EX_NR, .bytes = 32u);
     embed_u8 skeyseed[32];
     sha256.hmac_begin(g_work, old_sk_d, 32u);
-    sha256.take(g_work, seed, sizeof(seed));
+    sha256.take(g_work, seed, EMBED_SIZEOF(seed));
     EMBED_CALL(proxim.read, ProximusCfg, .dst = skeyseed, .at = sha256.hmac_finish(g_work),
                .size = (embed_word)IDEMIP_SHA256_LEN);
     embed_u8 s[80];
@@ -1635,7 +1636,7 @@ void test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 64, .src = NEW_SPI_I, .bytes = 8u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 72, .src = NEW_SPI_R, .bytes = 8u);
     static embed_u8 stream[EX_STREAM_LEN];
-    ex_prf_plus(skeyseed, sizeof(skeyseed), s, sizeof(s), stream, EX_STREAM_LEN);
+    ex_prf_plus(skeyseed, EMBED_SIZEOF(skeyseed), s, EMBED_SIZEOF(s), stream, EX_STREAM_LEN);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(stream, keys.sk_d, 32);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 32, keys.sk_ei, 36);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 68, keys.sk_er, 36);
@@ -1673,16 +1674,16 @@ void test_rfc7383_encrypted_fragment_payload_layout(void)
     static const embed_u8 ICV[16] = {0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7,
                                      0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE, 0xCF};
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_IDI;
     IkeV.frag.frag_num = 2u;
     IkeV.frag.total = 3u;
     IkeV.sk.iv = IV;
-    IkeV.sk.iv_len = sizeof(IV);
+    IkeV.sk.iv_len = EMBED_SIZEOF(IV);
     IkeV.sk.ct = CT;
-    IkeV.sk.ct_len = sizeof(CT);
+    IkeV.sk.ct_len = EMBED_SIZEOF(CT);
     IkeV.sk.icv = ICV;
-    IkeV.sk.icv_len = sizeof(ICV);
+    IkeV.sk.icv_len = EMBED_SIZEOF(ICV);
     Ike.skf_build(ikev2_work);
     const embed_word want = 4u + 4u + 8u + 5u + 16u;
     TEST_ASSERT_EQUAL_size_t(want, IkeV.n);
@@ -1716,13 +1717,13 @@ void test_rfc7383_fragment_counters_are_checked(void)
     static const embed_u8 IV[8] = {0};
     static const embed_u8 ICV[16] = {0};
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.sk.iv = IV;
-    IkeV.sk.iv_len = sizeof(IV);
+    IkeV.sk.iv_len = EMBED_SIZEOF(IV);
     IkeV.sk.ct = EMBED_NULL;
     IkeV.sk.ct_len = 0u;
     IkeV.sk.icv = ICV;
-    IkeV.sk.icv_len = sizeof(ICV);
+    IkeV.sk.icv_len = EMBED_SIZEOF(ICV);
     static const embed_u16 bad[3][2] = {{0u, 3u}, {1u, 0u}, {4u, 3u}};
     for (embed_word i = 0u; i < 3u; i++)
     {
@@ -1734,7 +1735,7 @@ void test_rfc7383_fragment_counters_are_checked(void)
 
     embed_u8 body[4u + 8u + 16u] = {0};
     IkeV.wire.msg = body;
-    IkeV.wire.len = sizeof(body);
+    IkeV.wire.len = EMBED_SIZEOF(body);
     for (embed_word i = 0u; i < 3u; i++)
     {
         body[0] = (embed_u8)(bad[i][0] >> 8);
@@ -1746,10 +1747,10 @@ void test_rfc7383_fragment_counters_are_checked(void)
     }
     body[1] = 1u;
     body[3] = 1u;
-    IkeV.wire.len = sizeof(body) - 1u;
+    IkeV.wire.len = EMBED_SIZEOF(body) - 1u;
     Ike.skf_parse(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
-    IkeV.wire.len = sizeof(body);
+    IkeV.wire.len = EMBED_SIZEOF(body);
     Ike.skf_parse(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
 }
@@ -1762,7 +1763,7 @@ void test_rfc7383_fragments_reassemble_in_number_order(void)
     static embed_u8 pool[64];
     IkeV.frag.reasm = &reasm;
     IkeV.out.buf = pool;
-    IkeV.out.cap = sizeof(pool);
+    IkeV.out.cap = EMBED_SIZEOF(pool);
     Ike.frag_reasm_init(ikev2_work);
 
     static const char *const part[3] = {"one-", "two-", "three"};
@@ -1795,7 +1796,7 @@ void test_rfc7383_fragments_reassemble_in_number_order(void)
 
     embed_u8 whole[32];
     IkeV.out.buf = whole;
-    IkeV.out.cap = sizeof(whole);
+    IkeV.out.cap = EMBED_SIZEOF(whole);
     Ike.frag_reasm_assemble(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(13u, IkeV.n);
     TEST_ASSERT_EQUAL_MEMORY("one-two-three", whole, 13u);
@@ -1814,7 +1815,7 @@ void test_rfc7383_reassembly_refuses_what_it_cannot_hold(void)
     static embed_u8 pool[8];
     IkeV.frag.reasm = &reasm;
     IkeV.out.buf = pool;
-    IkeV.out.cap = sizeof(pool);
+    IkeV.out.cap = EMBED_SIZEOF(pool);
     Ike.frag_reasm_init(ikev2_work);
 
     IkeV.frag.frag_num = 1u;
@@ -1829,7 +1830,7 @@ void test_rfc7383_reassembly_refuses_what_it_cannot_hold(void)
     TEST_ASSERT_TRUE(IkeV.ok);
     embed_u8 whole[16];
     IkeV.out.buf = whole;
-    IkeV.out.cap = sizeof(whole);
+    IkeV.out.cap = EMBED_SIZEOF(whole);
     Ike.frag_reasm_assemble(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
 
@@ -1904,22 +1905,22 @@ static const embed_u8 SIG_P256[64] = {0xA7, 0x08, 0x5D, 0x40, 0x66, 0x61, 0x61, 
                                       0x11, 0x00, 0x85, 0xF2, 0x44, 0x0D, 0x5B, 0x48, 0xCE, 0x3C, 0xBD, 0xD1, 0x89,
                                       0x4F, 0xAA, 0xBB, 0xDD, 0x20, 0x35, 0x0A, 0xDE, 0xF4, 0xD1, 0xE0, 0x72};
 
-static embed_u8 sig_scratch[sizeof(SIG_REAL) + sizeof(SIG_NONCE) + PROTOCORE_IKE_AUTH_LEN];
+static embed_u8 sig_scratch[EMBED_SIZEOF(SIG_REAL) + EMBED_SIZEOF(SIG_NONCE) + PROTOCORE_IKE_AUTH_LEN];
 
 // The operands of SignedOctets, with the signature @p sig of @p sig_len octets to judge.
 static void sig_inputs(const embed_u8 *sig, embed_word sig_len)
 {
     IkeV.work = g_work;
     IkeV.auth.real_msg = SIG_REAL;
-    IkeV.auth.real_len = sizeof(SIG_REAL);
+    IkeV.auth.real_len = EMBED_SIZEOF(SIG_REAL);
     IkeV.auth.peer_nonce = SIG_NONCE;
-    IkeV.auth.peer_nonce_len = sizeof(SIG_NONCE);
+    IkeV.auth.peer_nonce_len = EMBED_SIZEOF(SIG_NONCE);
     IkeV.auth.sk_p = SIG_SK_P;
-    IkeV.auth.sk_p_len = sizeof(SIG_SK_P);
+    IkeV.auth.sk_p_len = EMBED_SIZEOF(SIG_SK_P);
     IkeV.id.id_body = SIG_ID_BODY;
-    IkeV.id.id_body_len = sizeof(SIG_ID_BODY);
+    IkeV.id.id_body_len = EMBED_SIZEOF(SIG_ID_BODY);
     IkeV.auth.scratch = sig_scratch;
-    IkeV.auth.scratch_cap = sizeof(sig_scratch);
+    IkeV.auth.scratch_cap = EMBED_SIZEOF(sig_scratch);
     IkeV.auth.sig = sig;
     IkeV.auth.sig_len = sig_len;
 }
@@ -1928,27 +1929,27 @@ static void sig_inputs(const embed_u8 *sig, embed_word sig_len)
 // OpenSSL verifies. A changed bit in the signature or in the nonce does not.
 void test_rfc7296_rsa_auth_verifies_an_openssl_signature(void)
 {
-    sig_inputs(SIG_RSA, sizeof(SIG_RSA));
+    sig_inputs(SIG_RSA, EMBED_SIZEOF(SIG_RSA));
     IkeV.auth.rsa_n = SIG_RSA_N;
     IkeV.auth.rsa_e = SIG_RSA_E;
     Ike.auth_verify_rsa_sha256(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
 
-    static embed_u8 bad[sizeof(SIG_RSA)];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = SIG_RSA, .bytes = sizeof(bad));
+    static embed_u8 bad[EMBED_SIZEOF(SIG_RSA)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = SIG_RSA, .bytes = EMBED_SIZEOF(bad));
     bad[100] = (embed_u8)(bad[100] ^ 0x01u);
-    sig_inputs(bad, sizeof(bad));
+    sig_inputs(bad, EMBED_SIZEOF(bad));
     Ike.auth_verify_rsa_sha256(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
 
-    static const embed_u8 other_nonce[sizeof(SIG_NONCE)] = {0x91};
-    sig_inputs(SIG_RSA, sizeof(SIG_RSA));
+    static const embed_u8 other_nonce[EMBED_SIZEOF(SIG_NONCE)] = {0x91};
+    sig_inputs(SIG_RSA, EMBED_SIZEOF(SIG_RSA));
     IkeV.auth.peer_nonce = other_nonce;
     Ike.auth_verify_rsa_sha256(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
 
     // No key, no signature, and a scratch region too short for SignedOctets are each refused.
-    sig_inputs(SIG_RSA, sizeof(SIG_RSA));
+    sig_inputs(SIG_RSA, EMBED_SIZEOF(SIG_RSA));
     IkeV.auth.rsa_n = EMBED_NULL;
     Ike.auth_verify_rsa_sha256(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -1956,8 +1957,8 @@ void test_rfc7296_rsa_auth_verifies_an_openssl_signature(void)
     IkeV.auth.sig = EMBED_NULL;
     Ike.auth_verify_rsa_sha256(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
-    sig_inputs(SIG_RSA, sizeof(SIG_RSA));
-    IkeV.auth.scratch_cap = sizeof(sig_scratch) - 1u;
+    sig_inputs(SIG_RSA, EMBED_SIZEOF(SIG_RSA));
+    IkeV.auth.scratch_cap = EMBED_SIZEOF(sig_scratch) - 1u;
     Ike.auth_verify_rsa_sha256(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
 }
@@ -1966,23 +1967,23 @@ void test_rfc7296_rsa_auth_verifies_an_openssl_signature(void)
 // in it does not.
 void test_rfc7427_ecdsa_p256_auth_verifies_an_openssl_signature(void)
 {
-    sig_inputs(SIG_P256, sizeof(SIG_P256));
+    sig_inputs(SIG_P256, EMBED_SIZEOF(SIG_P256));
     IkeV.auth.pub = SIG_P256_PUB;
     Ike.auth_verify_ecdsa_p256(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
 
-    static embed_u8 bad[sizeof(SIG_P256)];
-    for (embed_word at = 0u; at < sizeof(bad); at += 63u)
+    static embed_u8 bad[EMBED_SIZEOF(SIG_P256)];
+    for (embed_word at = 0u; at < EMBED_SIZEOF(bad); at += 63u)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = SIG_P256, .bytes = sizeof(bad));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = SIG_P256, .bytes = EMBED_SIZEOF(bad));
         bad[at] = (embed_u8)(bad[at] ^ 0x01u);
-        sig_inputs(bad, sizeof(bad));
+        sig_inputs(bad, EMBED_SIZEOF(bad));
         IkeV.auth.pub = SIG_P256_PUB;
         Ike.auth_verify_ecdsa_p256(ikev2_work);
         TEST_ASSERT_FALSE(IkeV.ok);
     }
 
-    sig_inputs(SIG_P256, sizeof(SIG_P256));
+    sig_inputs(SIG_P256, EMBED_SIZEOF(SIG_P256));
     IkeV.auth.pub = EMBED_NULL;
     Ike.auth_verify_ecdsa_p256(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -1996,16 +1997,16 @@ void test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies(void)
     sig_inputs(EMBED_NULL, 0u);
     IkeV.auth.priv = SIG_P256_PRIV;
     IkeV.out.buf = sig;
-    IkeV.out.cap = sizeof(sig);
+    IkeV.out.cap = EMBED_SIZEOF(sig);
     Ike.auth_sign_ecdsa_p256(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
 
-    sig_inputs(sig, sizeof(sig));
+    sig_inputs(sig, EMBED_SIZEOF(sig));
     IkeV.auth.pub = SIG_P256_PUB;
     Ike.auth_verify_ecdsa_p256(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
 
-    static const embed_u8 other_sk_p[sizeof(SIG_SK_P)] = {0x51};
+    static const embed_u8 other_sk_p[EMBED_SIZEOF(SIG_SK_P)] = {0x51};
     IkeV.auth.sk_p = other_sk_p;
     Ike.auth_verify_ecdsa_p256(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -2014,10 +2015,10 @@ void test_rfc7427_ecdsa_p256_auth_signs_what_the_key_verifies(void)
     sig_inputs(EMBED_NULL, 0u);
     IkeV.auth.priv = SIG_P256_PRIV;
     IkeV.out.buf = sig;
-    IkeV.out.cap = sizeof(sig) - 1u;
+    IkeV.out.cap = EMBED_SIZEOF(sig) - 1u;
     Ike.auth_sign_ecdsa_p256(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
-    IkeV.out.cap = sizeof(sig);
+    IkeV.out.cap = EMBED_SIZEOF(sig);
     IkeV.auth.priv = EMBED_NULL;
     Ike.auth_sign_ecdsa_p256(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -2029,10 +2030,10 @@ void test_rfc7296_certificate_payload_layout(void)
 {
     static const embed_u8 DER[6] = {0x30, 0x04, 0x02, 0x02, 0x01, 0x00};
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.next_payload = IKE_PL_AUTH;
     IkeV.pl.data = DER;
-    IkeV.pl.data_len = sizeof(DER);
+    IkeV.pl.data_len = EMBED_SIZEOF(DER);
     IkeV.id.cert_encoding = 4u;
     Ike.cert_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(4u + 1u + 6u, IkeV.n);
@@ -2044,7 +2045,7 @@ void test_rfc7296_certificate_payload_layout(void)
     IkeV.out.cap = 10u;
     Ike.cert_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.pl.data = EMBED_NULL;
     Ike.cert_build(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(0u, IkeV.n);
@@ -2054,9 +2055,9 @@ void test_rfc7296_certificate_payload_layout(void)
 static void ex_establish(void)
 {
     ex_sa_init();
-    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
-    ex_responder_on_auth(ex_msg3, ex_len3, EX_PSK, sizeof(EX_PSK) - 1u);
-    TEST_ASSERT_TRUE(ex_initiator_on_auth(ex_msg4, ex_len4, EX_PSK, sizeof(EX_PSK) - 1u));
+    ex_initiator_auth(EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
+    ex_responder_on_auth(ex_msg3, ex_len3, EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
+    TEST_ASSERT_TRUE(ex_initiator_on_auth(ex_msg4, ex_len4, EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u));
     TEST_ASSERT_EQUAL_INT(IKE_ST_ESTABLISHED, ex_resp.state);
     TEST_ASSERT_EQUAL_INT(IKE_ST_ESTABLISHED, ex_init.state);
 }
@@ -2107,7 +2108,7 @@ void test_rfc7296_s1_4_an_empty_informational_crosses_the_sa_both_ways(void)
     ex_establish();
     static embed_u8 req[PROTOCORE_IKE_MSG_MAX];
     const embed_word rn = ex_sk_build(&ex_init.sa, IKE_INFORMATIONAL, EMBED_FALSE, 2u, IKE_PL_NONE, EMBED_NULL, 0u,
-                                      EX_IV_I, req, sizeof(req));
+                                      EX_IV_I, req, EMBED_SIZEOF(req));
     TEST_ASSERT_NOT_EQUAL_size_t(0u, rn);
     TEST_ASSERT_EQUAL_HEX8(37, req[18]);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_IKE_FLAG_INITIATOR, req[19]);
@@ -2117,7 +2118,7 @@ void test_rfc7296_s1_4_an_empty_informational_crosses_the_sa_both_ways(void)
 
     static embed_u8 resp[PROTOCORE_IKE_MSG_MAX];
     const embed_word sn = ex_sk_build(&ex_resp.sa, IKE_INFORMATIONAL, EMBED_TRUE, 2u, IKE_PL_NONE, EMBED_NULL, 0u,
-                                      EX_IV_R, resp, sizeof(resp));
+                                      EX_IV_R, resp, EMBED_SIZEOF(resp));
     TEST_ASSERT_NOT_EQUAL_size_t(0u, sn);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_IKE_FLAG_RESPONSE, resp[19]);
     TEST_ASSERT_TRUE(ex_sk_open(&ex_init.sa, resp, sn));
@@ -2135,7 +2136,7 @@ void test_rfc7296_s1_3_create_child_sa_carries_its_chain_and_fails_closed(void)
                                           0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC, 0xAD, 0xAE, 0xAF};
     static embed_u8 req[PROTOCORE_IKE_MSG_MAX];
     const embed_word rn = ex_sk_build(&ex_init.sa, IKE_CREATE_CHILD_SA, EMBED_FALSE, 3u, IKE_PL_NONCE, NONCE_PL,
-                                      sizeof(NONCE_PL), EX_IV_I, req, sizeof(req));
+                                      EMBED_SIZEOF(NONCE_PL), EX_IV_I, req, EMBED_SIZEOF(req));
     TEST_ASSERT_NOT_EQUAL_size_t(0u, rn);
     TEST_ASSERT_EQUAL_HEX8(36, req[18]);
     TEST_ASSERT_EQUAL_HEX8(3, req[23]);
@@ -2147,13 +2148,13 @@ void test_rfc7296_s1_3_create_child_sa_carries_its_chain_and_fails_closed(void)
     TEST_ASSERT_FALSE(ex_sk_open(&ex_resp.sa, copy, rn));
     TEST_ASSERT_TRUE(ex_sk_open(&ex_resp.sa, req, rn));
     TEST_ASSERT_EQUAL_INT(IKE_PL_NONCE, IkeV.opened.first_inner_type);
-    TEST_ASSERT_EQUAL_size_t(sizeof(NONCE_PL), IkeV.opened.inner_len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(NONCE_PL, IkeV.opened.inner, sizeof(NONCE_PL));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(NONCE_PL), IkeV.opened.inner_len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(NONCE_PL, IkeV.opened.inner, EMBED_SIZEOF(NONCE_PL));
 
     TEST_ASSERT_EQUAL_size_t(0u, ex_sk_build(EMBED_NULL, IKE_CREATE_CHILD_SA, EMBED_FALSE, 4u, IKE_PL_NONE, EMBED_NULL,
-                                             0u, EX_IV_I, req, sizeof(req)));
+                                             0u, EX_IV_I, req, EMBED_SIZEOF(req)));
     TEST_ASSERT_EQUAL_size_t(0u, ex_sk_build(&ex_init.sa, IKE_INFORMATIONAL, EMBED_FALSE, 4u, IKE_PL_NONE, EMBED_NULL,
-                                             0u, EMBED_NULL, req, sizeof(req)));
+                                             0u, EMBED_NULL, req, EMBED_SIZEOF(req)));
     TEST_ASSERT_FALSE(ex_sk_open(EMBED_NULL, req, rn));
 }
 
@@ -2180,9 +2181,9 @@ static embed_bool gcm_seal(const embed_u8 *key, embed_u8 *out)
     IkeV.sk.salt = GCM_SALT;
     IkeV.sk.iv = GCM_IV;
     IkeV.sk.aad = GCM_AAD;
-    IkeV.sk.aad_len = sizeof(GCM_AAD);
+    IkeV.sk.aad_len = EMBED_SIZEOF(GCM_AAD);
     IkeV.sk.pt = GCM_PT;
-    IkeV.sk.pt_len = sizeof(GCM_PT);
+    IkeV.sk.pt_len = EMBED_SIZEOF(GCM_PT);
     IkeV.out.buf = out;
     Ike.sk_aead_seal(ikev2_work);
     return IkeV.ok;
@@ -2195,10 +2196,10 @@ static embed_bool gcm_open(const embed_u8 *ct_tag, embed_u8 *out)
     IkeV.sk.salt = GCM_SALT;
     IkeV.sk.iv = GCM_IV;
     IkeV.sk.aad = GCM_AAD;
-    IkeV.sk.aad_len = sizeof(GCM_AAD);
+    IkeV.sk.aad_len = EMBED_SIZEOF(GCM_AAD);
     IkeV.sk.ct = ct_tag;
-    IkeV.sk.ct_len = sizeof(GCM_PT);
-    IkeV.sk.icv = ct_tag + sizeof(GCM_PT);
+    IkeV.sk.ct_len = EMBED_SIZEOF(GCM_PT);
+    IkeV.sk.icv = ct_tag + EMBED_SIZEOF(GCM_PT);
     IkeV.out.buf = out;
     Ike.sk_aead_open(ikev2_work);
     return IkeV.ok;
@@ -2208,15 +2209,15 @@ static embed_bool gcm_open(const embed_u8 *ct_tag, embed_u8 *out)
 // the plaintext. A changed octet of the tag fails the open. A seal with no key fails.
 void test_rfc5282_seal_and_open_give_the_nist_vector(void)
 {
-    embed_u8 out[sizeof(GCM_CT_TAG)];
+    embed_u8 out[EMBED_SIZEOF(GCM_CT_TAG)];
     TEST_ASSERT_TRUE(gcm_seal(GCM_KEY, out));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(GCM_CT_TAG, out, sizeof(GCM_CT_TAG));
-    embed_u8 pt[sizeof(GCM_PT)];
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(GCM_CT_TAG, out, EMBED_SIZEOF(GCM_CT_TAG));
+    embed_u8 pt[EMBED_SIZEOF(GCM_PT)];
     TEST_ASSERT_TRUE(gcm_open(GCM_CT_TAG, pt));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(GCM_PT, pt, sizeof(GCM_PT));
-    embed_u8 bad[sizeof(GCM_CT_TAG)];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = GCM_CT_TAG, .bytes = sizeof(bad));
-    bad[sizeof(bad) - 1u] ^= 0x80u;
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(GCM_PT, pt, EMBED_SIZEOF(GCM_PT));
+    embed_u8 bad[EMBED_SIZEOF(GCM_CT_TAG)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = GCM_CT_TAG, .bytes = EMBED_SIZEOF(bad));
+    bad[EMBED_SIZEOF(bad) - 1u] ^= 0x80u;
     TEST_ASSERT_FALSE(gcm_open(bad, pt));
     TEST_ASSERT_FALSE(gcm_seal(EMBED_NULL, out));
 }
@@ -2259,7 +2260,7 @@ void test_rfc7296_s3_14_the_open_refuses_each_bad_encrypted_payload(void)
     IkeV.sk.salt = GCM_SALT;
     IkeV.sk.iv = GCM_IV;
     IkeV.out.buf = msg;
-    IkeV.out.cap = sizeof(msg);
+    IkeV.out.cap = EMBED_SIZEOF(msg);
     Ike.auth_msg_build(ikev2_work);
     const embed_word n = IkeV.n;
     TEST_ASSERT_EQUAL_size_t(SK_CT_AT + 1u + PROTOCORE_IKE_AEAD_ICV_LEN, n);
@@ -2299,7 +2300,7 @@ void test_rfc7296_s3_14_the_open_refuses_each_bad_encrypted_payload(void)
     IkeV.sk.aad = bad;
     IkeV.sk.aad_len = SK_IV_AT;
     IkeV.sk.pt = PAD_FIVE;
-    IkeV.sk.pt_len = sizeof(PAD_FIVE);
+    IkeV.sk.pt_len = EMBED_SIZEOF(PAD_FIVE);
     IkeV.out.buf = bad + SK_CT_AT;
     Ike.sk_aead_seal(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
@@ -2333,8 +2334,8 @@ static embed_word secure_room(void)
 void test_rfc5282_a_full_secure_pool_fails_the_aead_closed(void)
 {
     ex_establish();
-    embed_u8 out[sizeof(GCM_CT_TAG)];
-    embed_u8 pt[sizeof(GCM_PT)];
+    embed_u8 out[EMBED_SIZEOF(GCM_CT_TAG)];
+    embed_u8 pt[EMBED_SIZEOF(GCM_PT)];
     static embed_u8 msg[PROTOCORE_IKE_MSG_MAX];
     static const embed_u8 NONCE_PL[8] = {0, 0, 0, 8, 0x5A, 0x5A, 0x5A, 0x5A};
     const embed_word room = secure_room();
@@ -2344,22 +2345,22 @@ void test_rfc5282_a_full_secure_pool_fails_the_aead_closed(void)
     const embed_bool sealed = gcm_seal(GCM_KEY, out);
     const embed_bool opened = gcm_open(GCM_CT_TAG, pt);
     const embed_word built = ex_sk_build(&ex_init.sa, IKE_INFORMATIONAL, EMBED_FALSE, 2u, IKE_PL_NONCE, NONCE_PL,
-                                         sizeof(NONCE_PL), EX_IV_I, msg, sizeof(msg));
+                                         EMBED_SIZEOF(NONCE_PL), EX_IV_I, msg, EMBED_SIZEOF(msg));
     protocore_secure_guard()->buf_release(hog, protocore_secure_owner());
     TEST_ASSERT_FALSE(sealed);
     TEST_ASSERT_FALSE(opened);
     TEST_ASSERT_EQUAL_size_t(0u, built);
-    TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(msg),
-                                     EMBED_CALL(memor.run, MemoriaCfg, .src = msg, .bytes = sizeof(msg), .val = 0),
-                                     "the inner payloads stayed in the buffer of a failed build");
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(
+        EMBED_SIZEOF(msg), EMBED_CALL(memor.run, MemoriaCfg, .src = msg, .bytes = EMBED_SIZEOF(msg), .val = 0),
+        "the inner payloads stayed in the buffer of a failed build");
 }
 
 // Clear every operand, then point the output at g_out.
 static void operands_clear(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV, .val = 0, .bytes = sizeof(IkeV));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV, .val = 0, .bytes = EMBED_SIZEOF(IkeV));
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
 }
 
 // A length past the field of 16 bits. A build that reads it refuses before it copies a byte.
@@ -2461,7 +2462,7 @@ void test_rfc7296_typed_builds_refuse_what_they_cannot_write(void)
     void (*const builds[])(const embed_u8 *) = {Ike.ke_build,   Ike.nonce_build, Ike.id_build,
                                                 Ike.auth_build, Ike.cert_build,  Ike.notify_build};
     static const embed_word EMPTY[] = {8u, 4u, 8u, 8u, 5u, 8u};
-    for (embed_word k = 0u; k < sizeof(builds) / sizeof(builds[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(builds) / EMBED_SIZEOF(builds[0]); k++)
     {
         operands_clear();
         IkeV.out.buf = EMBED_NULL;
@@ -2475,7 +2476,7 @@ void test_rfc7296_typed_builds_refuse_what_they_cannot_write(void)
         IkeV.pl.data_len = 4u;
         IkeV.out.cap = 4u;
         assert_builds_nothing(builds[k]);
-        IkeV.out.cap = sizeof(g_out);
+        IkeV.out.cap = EMBED_SIZEOF(g_out);
         IkeV.pl.data_len = 0u;
         builds[k](ikev2_work);
         TEST_ASSERT_EQUAL_size_t(EMPTY[k], IkeV.n);
@@ -2523,7 +2524,7 @@ void test_rfc7296_ts_build_refuses_a_bad_selector(void)
     assert_builds_nothing(Ike.ts_build);
     IkeV.out.cap = 8u + 15u;
     assert_builds_nothing(Ike.ts_build);
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     sel.addr_len = 5u;
     assert_builds_nothing(Ike.ts_build);
     sel.addr_len = 4u;
@@ -2581,7 +2582,7 @@ void test_rfc7296_sk_builds_refuse_what_they_cannot_write(void)
         IkeV.sk.icv = g_out;
         IkeV.out.cap = 16u;
         assert_builds_nothing(builds[k]);
-        IkeV.out.cap = sizeof(g_out);
+        IkeV.out.cap = EMBED_SIZEOF(g_out);
         IkeV.sk.iv_len = 0u;
         IkeV.sk.ct_len = 0u;
         IkeV.sk.icv_len = 0u;
@@ -2620,7 +2621,7 @@ void test_rfc7383_reassembly_refuses_a_missing_pool_or_counter(void)
     Ike.frag_reasm_add(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
     IkeV.out.buf = pool;
-    IkeV.out.cap = sizeof(pool);
+    IkeV.out.cap = EMBED_SIZEOF(pool);
     Ike.frag_reasm_init(ikev2_work);
     IkeV.frag.chunk_len = 4u;
     Ike.frag_reasm_add(ikev2_work);
@@ -2654,7 +2655,7 @@ void test_rfc7383_reassembly_refuses_a_missing_pool_or_counter(void)
     IkeV.out.buf = EMBED_NULL;
     assert_builds_nothing(Ike.frag_reasm_assemble);
     IkeV.out.buf = g_out;
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     Ike.frag_reasm_assemble(ikev2_work);
     TEST_ASSERT_EQUAL_size_t(4u, IkeV.n);
     IkeV.frag.reasm = EMBED_NULL;
@@ -2680,7 +2681,7 @@ void test_rfc7296_parses_refuse_a_missing_or_short_body(void)
                                               Ike.notify_parse, Ike.delete_parse, Ike.cp_parse,
                                               Ike.skf_parse,    Ike.sk_parse,     Ike.ts_get};
     static const embed_u8 BODY[8] = {0};
-    for (embed_word k = 0u; k < sizeof(each) / sizeof(each[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(each) / EMBED_SIZEOF(each[0]); k++)
     {
         operands_clear();
         IkeV.sk.icv_len = 16u;
@@ -2708,15 +2709,15 @@ void test_rfc7296_parses_read_the_spi_and_the_envelope(void)
     static const embed_u8 DELETE[4] = {3u, 4u, 0u, 0u};
     static const embed_u8 SK[6] = {1u, 2u, 3u, 4u, 5u, 6u};
     operands_clear();
-    TEST_ASSERT_FALSE(parses(Ike.notify_parse, NOTIFY, sizeof(NOTIFY)));
-    TEST_ASSERT_TRUE(parses(Ike.delete_parse, DELETE, sizeof(DELETE)));
+    TEST_ASSERT_FALSE(parses(Ike.notify_parse, NOTIFY, EMBED_SIZEOF(NOTIFY)));
+    TEST_ASSERT_TRUE(parses(Ike.delete_parse, DELETE, EMBED_SIZEOF(DELETE)));
     TEST_ASSERT_NULL(IkeV.delete_ref.spis);
     static const embed_u8 DELETE_LONG[4] = {3u, 4u, 0u, 2u};
-    TEST_ASSERT_FALSE(parses(Ike.delete_parse, DELETE_LONG, sizeof(DELETE_LONG)));
-    TEST_ASSERT_TRUE(parses(Ike.sk_parse, SK, sizeof(SK)));
+    TEST_ASSERT_FALSE(parses(Ike.delete_parse, DELETE_LONG, EMBED_SIZEOF(DELETE_LONG)));
+    TEST_ASSERT_TRUE(parses(Ike.sk_parse, SK, EMBED_SIZEOF(SK)));
     TEST_ASSERT_NULL(IkeV.sk_ref.iv);
     TEST_ASSERT_NULL(IkeV.sk_ref.icv);
-    TEST_ASSERT_EQUAL_size_t(sizeof(SK), IkeV.sk_ref.ct_len);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(SK), IkeV.sk_ref.ct_len);
 }
 
 // Sec 3.3.1: the parse refuses a proposal whose length is under 8, past the body, or short of its SPI.
@@ -2724,12 +2725,12 @@ void test_rfc7296_a_bad_proposal_length_is_refused(void)
 {
     embed_u8 prop[12] = {0u, 0u, 0u, 7u, 1u, 1u, 0u, 0u, 0u, 0u, 0u, 0u};
     operands_clear();
-    TEST_ASSERT_FALSE(parses(Ike.sa_first_proposal, prop, sizeof(prop)));
+    TEST_ASSERT_FALSE(parses(Ike.sa_first_proposal, prop, EMBED_SIZEOF(prop)));
     prop[3] = 13u;
-    TEST_ASSERT_FALSE(parses(Ike.sa_first_proposal, prop, sizeof(prop)));
+    TEST_ASSERT_FALSE(parses(Ike.sa_first_proposal, prop, EMBED_SIZEOF(prop)));
     prop[3] = 12u;
     prop[6] = 8u;
-    TEST_ASSERT_FALSE(parses(Ike.sa_first_proposal, prop, sizeof(prop)));
+    TEST_ASSERT_FALSE(parses(Ike.sa_first_proposal, prop, EMBED_SIZEOF(prop)));
 }
 
 // Sec 3.3.2: the transform walk with no iterator, or with no proposal, reads nothing. A transform length under 8 or
@@ -2750,10 +2751,10 @@ void test_rfc7296_transform_walk_refuses_a_bad_transform(void)
     IkeV.ok = EMBED_TRUE;
     Ike.transform_next(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &prop, .val = 0, .bytes = sizeof(prop));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &prop, .val = 0, .bytes = EMBED_SIZEOF(prop));
     IkeV.walk.proposal = &prop;
     prop.transforms = bad;
-    prop.transforms_len = sizeof(bad);
+    prop.transforms_len = EMBED_SIZEOF(bad);
     Ike.transform_iter_init(ikev2_work);
     Ike.transform_next(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
@@ -2762,7 +2763,7 @@ void test_rfc7296_transform_walk_refuses_a_bad_transform(void)
     Ike.transform_next(ikev2_work);
     TEST_ASSERT_FALSE(IkeV.ok);
     prop.transforms = TLV;
-    prop.transforms_len = sizeof(TLV);
+    prop.transforms_len = EMBED_SIZEOF(TLV);
     Ike.transform_iter_init(ikev2_work);
     Ike.transform_next(ikev2_work);
     TEST_ASSERT_TRUE(IkeV.ok);
@@ -2776,16 +2777,16 @@ void test_rfc7296_ts_get_refuses_a_bad_selector(void)
     embed_u8 ts[20] = {1u, 0u, 0u, 0u, 7u, 0u, 0u, 16u, 0u, 0u, 0u, 0u, 10u, 0u, 0u, 0u, 10u, 0u, 0u, 9u};
     operands_clear();
     IkeV.ts.index = 1u;
-    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, sizeof(ts)));
+    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, EMBED_SIZEOF(ts)));
     IkeV.ts.index = 0u;
-    TEST_ASSERT_TRUE(parses(Ike.ts_get, ts, sizeof(ts)));
+    TEST_ASSERT_TRUE(parses(Ike.ts_get, ts, EMBED_SIZEOF(ts)));
     TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, 11u));
     ts[7] = 7u;
-    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, sizeof(ts)));
+    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, EMBED_SIZEOF(ts)));
     ts[7] = 17u;
-    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, sizeof(ts)));
+    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, EMBED_SIZEOF(ts)));
     ts[7] = 15u;
-    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, sizeof(ts)));
+    TEST_ASSERT_FALSE(parses(Ike.ts_get, ts, EMBED_SIZEOF(ts)));
 }
 
 // Sec 3.15.1: the attribute walk with no iterator, or with no area, reads nothing.
@@ -2818,7 +2819,7 @@ void test_rfc7296_cookie_refuses_what_it_cannot_hash(void)
     IkeV.out.buf = g_out;
     IkeV.out.cap = PROTOCORE_IKE_COOKIE_LEN - 1u;
     assert_builds_nothing(Ike.cookie_compute);
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.notify.spii = EMBED_NULL;
     assert_builds_nothing(Ike.cookie_compute);
     IkeV.notify.spii = SPI_I;
@@ -2861,7 +2862,7 @@ static void keymat_example(void)
     s_lens = (IkeKeyLengths){.sk_d = 32u, .sk_a = 0u, .sk_e = 36u, .sk_p = 32u};
     IkeV.work = g_work;
     IkeV.keymat.sk_d = old_sk_d;
-    IkeV.keymat.sk_d_len = sizeof(old_sk_d);
+    IkeV.keymat.sk_d_len = EMBED_SIZEOF(old_sk_d);
     IkeV.keymat.dh_secret = X_K;
     IkeV.keymat.dh_len = 32u;
     IkeV.keymat.ni = EX_NI;
@@ -2892,11 +2893,11 @@ void test_rfc7296_derive_keys_takes_skeyseed_from_the_nonces(void)
                .size = (embed_word)IDEMIP_SHA256_LEN);
     embed_u8 sk_d[32];
     IkeV.keymat.prf_key = skeyseed;
-    IkeV.keymat.prf_key_len = sizeof(skeyseed);
+    IkeV.keymat.prf_key_len = EMBED_SIZEOF(skeyseed);
     IkeV.keymat.seed = s;
-    IkeV.keymat.seed_len = sizeof(s);
+    IkeV.keymat.seed_len = EMBED_SIZEOF(s);
     IkeV.out.buf = sk_d;
-    IkeV.out.cap = sizeof(sk_d);
+    IkeV.out.cap = EMBED_SIZEOF(sk_d);
     TEST_ASSERT_TRUE(step_ok(Ike.prf_plus));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(sk_d, s_keys.sk_d, 32u);
     TEST_ASSERT_EQUAL_size_t(36u, s_keys.sk_e_len);
@@ -2910,7 +2911,7 @@ void test_rfc7296_derive_keys_refuses_a_bad_input(void)
                                    (const void **)&IkeV.keymat.nr,        (const void **)&IkeV.keymat.spi_i,
                                    (const void **)&IkeV.keymat.spi_r,     (const void **)&IkeV.keymat.lens,
                                    (const void **)&IkeV.keymat.keys};
-    for (embed_word k = 0u; k < sizeof(inputs) / sizeof(inputs[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]); k++)
     {
         keymat_example();
         *inputs[k] = EMBED_NULL;
@@ -2952,7 +2953,7 @@ void test_rfc7296_prf_plus_refuses_a_bad_input(void)
         IkeV.keymat.seed = (k == 1u) ? EMBED_NULL : EX_NI;
         IkeV.keymat.seed_len = 32u;
         IkeV.out.buf = (k == 2u) ? EMBED_NULL : out;
-        IkeV.out.cap = (k == 3u) ? 0u : ((k == 4u) ? sizeof(out) : 32u);
+        IkeV.out.cap = (k == 3u) ? 0u : ((k == 4u) ? EMBED_SIZEOF(out) : 32u);
         TEST_ASSERT_FALSE(step_ok(Ike.prf_plus));
     }
 }
@@ -2965,7 +2966,7 @@ void test_rfc7296_rekey_refuses_a_bad_input(void)
                                    (const void **)&IkeV.keymat.ni,    (const void **)&IkeV.keymat.nr,
                                    (const void **)&IkeV.keymat.spi_i, (const void **)&IkeV.keymat.spi_r,
                                    (const void **)&IkeV.keymat.lens,  (const void **)&IkeV.keymat.keys};
-    for (embed_word k = 0u; k < sizeof(inputs) / sizeof(inputs[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]); k++)
     {
         keymat_example();
         *inputs[k] = EMBED_NULL;
@@ -2991,7 +2992,7 @@ void test_rfc7296_child_keymat_refuses_a_bad_input(void)
     {
         keymat_example();
         IkeV.out.buf = keymat;
-        IkeV.out.cap = sizeof(keymat);
+        IkeV.out.cap = EMBED_SIZEOF(keymat);
         IkeV.keymat.ni = (k == 0u) ? EMBED_NULL : EX_NI;
         IkeV.keymat.nr = (k == 1u) ? EMBED_NULL : EX_NR;
         IkeV.out.buf = (k == 2u) ? EMBED_NULL : keymat;
@@ -3001,7 +3002,7 @@ void test_rfc7296_child_keymat_refuses_a_bad_input(void)
     }
     keymat_example();
     IkeV.out.buf = keymat;
-    IkeV.out.cap = sizeof(keymat);
+    IkeV.out.cap = EMBED_SIZEOF(keymat);
     IkeV.keymat.dh_len = 0u;
     TEST_ASSERT_TRUE(step_ok(Ike.child_keymat));
     IkeV.keymat.suite = EMBED_NULL;
@@ -3021,7 +3022,7 @@ static void auth_example(embed_u8 *scratch, embed_word cap)
     operands_clear();
     IkeV.work = g_work;
     IkeV.auth.psk = EX_PSK;
-    IkeV.auth.psk_len = sizeof(EX_PSK) - 1u;
+    IkeV.auth.psk_len = EMBED_SIZEOF(EX_PSK) - 1u;
     IkeV.auth.real_msg = EX_NI;
     IkeV.auth.real_len = 32u;
     IkeV.auth.peer_nonce = EX_NR;
@@ -3031,7 +3032,7 @@ static void auth_example(embed_u8 *scratch, embed_word cap)
     IkeV.auth.scratch = scratch;
     IkeV.auth.scratch_cap = cap;
     IkeV.id.id_body = ID;
-    IkeV.id.id_body_len = sizeof(ID);
+    IkeV.id.id_body_len = EMBED_SIZEOF(ID);
 }
 
 // Sec 2.15: the shared key AUTH and the signed octets refuse each EMBED_NULL input. The AUTH needs 32 octets of room,
@@ -3043,19 +3044,19 @@ void test_rfc7296_auth_inputs_are_each_required(void)
                                    (const void **)&IkeV.auth.peer_nonce, (const void **)&IkeV.auth.sk_p,
                                    (const void **)&IkeV.id.id_body,      (const void **)&IkeV.out.buf,
                                    (const void **)&IkeV.auth.scratch};
-    for (embed_word k = 0u; k < sizeof(inputs) / sizeof(inputs[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]); k++)
     {
-        auth_example(scratch, sizeof(scratch));
+        auth_example(scratch, EMBED_SIZEOF(scratch));
         *inputs[k] = EMBED_NULL;
         TEST_ASSERT_EQUAL(k == 6u, step_ok(Ike.auth_psk));
         IkeV.n = 1u;
         Ike.signed_octets(ikev2_work);
-        TEST_ASSERT_EQUAL_size_t((k == 0u || k == 5u) ? sizeof(scratch) : 0u, IkeV.n);
+        TEST_ASSERT_EQUAL_size_t((k == 0u || k == 5u) ? EMBED_SIZEOF(scratch) : 0u, IkeV.n);
     }
-    auth_example(scratch, sizeof(scratch));
+    auth_example(scratch, EMBED_SIZEOF(scratch));
     IkeV.out.cap = PROTOCORE_IKE_AUTH_LEN - 1u;
     TEST_ASSERT_FALSE(step_ok(Ike.auth_psk));
-    IkeV.auth.scratch_cap = sizeof(scratch) - 1u;
+    IkeV.auth.scratch_cap = EMBED_SIZEOF(scratch) - 1u;
     assert_builds_nothing(Ike.signed_octets);
 }
 
@@ -3065,13 +3066,13 @@ void test_rfc7427_signature_steps_refuse_a_bad_input(void)
 {
     static embed_u8 scratch[96];
     static embed_u8 key[64] = {1u};
-    auth_example(scratch, sizeof(scratch));
+    auth_example(scratch, EMBED_SIZEOF(scratch));
     IkeV.out.buf = EMBED_NULL;
     TEST_ASSERT_FALSE(step_ok(Ike.auth_sign_ecdsa_p256));
     IkeV.out.buf = g_out;
     IkeV.out.cap = PROTOCORE_IKE_ECDSA_P256_SIG_LEN - 1u;
     TEST_ASSERT_FALSE(step_ok(Ike.auth_sign_ecdsa_p256));
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     TEST_ASSERT_FALSE(step_ok(Ike.auth_sign_ecdsa_p256));
     IkeV.auth.priv = key;
     IkeV.auth.scratch_cap = 1u;
@@ -3104,7 +3105,7 @@ void test_rfc7296_dh_steps_refuse_a_bad_input(void)
         IkeV.ke.peer_pub = (k == 1u) ? EMBED_NULL : X_B_PUB;
         IkeV.ke.peer_pub_len = (k == 4u) ? 31u : 32u;
         IkeV.out.buf = (k == 2u) ? EMBED_NULL : shared;
-        IkeV.out.cap = (k == 4u) ? 31u : sizeof(shared);
+        IkeV.out.cap = (k == 4u) ? 31u : EMBED_SIZEOF(shared);
         assert_builds_nothing(Ike.dh_compute);
         if (k != 1u && k != 4u)
         {
@@ -3120,7 +3121,7 @@ void test_rfc7296_dh_steps_refuse_a_bad_input(void)
     IkeV.out.buf = shared;
     IkeV.out.cap = 31u;
     assert_builds_nothing(Ike.dh_public);
-    IkeV.out.cap = sizeof(shared);
+    IkeV.out.cap = EMBED_SIZEOF(shared);
     void *const hog = protocore_secure_guard()->temporary_buf_alloc(secure_room(), protocore_secure_owner());
     TEST_ASSERT_NOT_NULL(hog);
     IkeV.n = 1u;
@@ -3143,7 +3144,7 @@ void test_rfc5282_aead_steps_refuse_a_bad_input(void)
                                    (const void **)&IkeV.sk.iv,  (const void **)&IkeV.out.buf,
                                    (const void **)&IkeV.sk.pt,  (const void **)&IkeV.sk.aad,
                                    (const void **)&IkeV.sk.icv, (const void **)&IkeV.sk.ct};
-    for (embed_word k = 0u; k < sizeof(inputs) / sizeof(inputs[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]); k++)
     {
         operands_clear();
         IkeV.sk.key = key;
@@ -3180,9 +3181,9 @@ static void sa_init_example(void)
     IkeV.prop.num_transforms = 3u;
     IkeV.ke.dh_group = IKE_DH_CURVE25519;
     IkeV.ke.our_pub = X_A_PUB;
-    IkeV.ke.our_pub_len = sizeof(X_A_PUB);
+    IkeV.ke.our_pub_len = EMBED_SIZEOF(X_A_PUB);
     IkeV.sess.our_nonce = EX_NI;
-    IkeV.sess.our_nonce_len = sizeof(EX_NI);
+    IkeV.sess.our_nonce_len = EMBED_SIZEOF(EX_NI);
 }
 
 // Sec 1.2: the SA_INIT build writes HDR, SAi1, KEi and Ni, and the parse reads them back. The build refuses a
@@ -3194,14 +3195,14 @@ void test_rfc7296_sa_init_build_and_parse(void)
     const embed_word whole = IkeV.n;
     TEST_ASSERT_TRUE(whole > PROTOCORE_IKE_HDR_LEN);
     TEST_ASSERT_TRUE(parses(Ike.sa_init_parse, g_out, whole));
-    TEST_ASSERT_EQUAL_size_t(sizeof(EX_NI), IkeV.sa_init.nonce_len);
-    TEST_ASSERT_EQUAL_size_t(sizeof(X_A_PUB), IkeV.sa_init.ke_len);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(EX_NI), IkeV.sa_init.nonce_len);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(X_A_PUB), IkeV.sa_init.ke_len);
     TEST_ASSERT_FALSE(IkeV.sa_init.is_response);
 
     const void **const inputs[] = {(const void **)&IkeV.out.buf,      (const void **)&IkeV.msg.init_spi,
                                    (const void **)&IkeV.msg.resp_spi, (const void **)&IkeV.prop.transforms,
                                    (const void **)&IkeV.ke.our_pub,   (const void **)&IkeV.sess.our_nonce};
-    for (embed_word k = 0u; k < sizeof(inputs) / sizeof(inputs[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]); k++)
     {
         sa_init_example();
         *inputs[k] = EMBED_NULL;
@@ -3210,8 +3211,8 @@ void test_rfc7296_sa_init_build_and_parse(void)
     sa_init_example();
     IkeV.prop.num_transforms = 0u;
     assert_builds_nothing(Ike.sa_init_build);
-    const embed_word caps[] = {PROTOCORE_IKE_HDR_LEN - 1u, PROTOCORE_IKE_HDR_LEN + 4u, whole - 4u - sizeof(EX_NI) - 1u,
-                               whole - 1u};
+    const embed_word caps[] = {PROTOCORE_IKE_HDR_LEN - 1u, PROTOCORE_IKE_HDR_LEN + 4u,
+                               whole - 4u - EMBED_SIZEOF(EX_NI) - 1u, whole - 1u};
     for (embed_word k = 0u; k < 4u; k++)
     {
         sa_init_example();
@@ -3247,10 +3248,10 @@ void test_rfc7296_sa_init_parse_refuses_a_bad_message(void)
     g_out[nonce_at] = IKE_PL_SA;
     const embed_word chain = whole - PROTOCORE_IKE_HDR_LEN;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_out + whole, .src = g_out + PROTOCORE_IKE_HDR_LEN, .bytes = chain);
-    g_out[whole + chain - 4u - sizeof(EX_NI)] = IKE_PL_NOTIFY;
+    g_out[whole + chain - 4u - EMBED_SIZEOF(EX_NI)] = IKE_PL_NOTIFY;
     const embed_u8 notify[8] = {IKE_PL_NONE, 0u, 0u, 8u, 0u, 0u, 0u, 0u};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_out + whole + chain, .src = notify, .bytes = sizeof(notify));
-    const embed_word longer = whole + chain + sizeof(notify);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_out + whole + chain, .src = notify, .bytes = EMBED_SIZEOF(notify));
+    const embed_word longer = whole + chain + EMBED_SIZEOF(notify);
     g_out[26] = (embed_u8)(longer >> 8);
     g_out[27] = (embed_u8)longer;
     TEST_ASSERT_TRUE(parses(Ike.sa_init_parse, g_out, longer));
@@ -3258,10 +3259,11 @@ void test_rfc7296_sa_init_parse_refuses_a_bad_message(void)
 
     // A message of the header and a Notify alone has none of the three.
     g_out[16] = IKE_PL_NOTIFY;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_out + PROTOCORE_IKE_HDR_LEN, .src = notify, .bytes = sizeof(notify));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_out + PROTOCORE_IKE_HDR_LEN, .src = notify,
+               .bytes = EMBED_SIZEOF(notify));
     g_out[26] = 0u;
-    g_out[27] = (embed_u8)(PROTOCORE_IKE_HDR_LEN + sizeof(notify));
-    TEST_ASSERT_FALSE(parses(Ike.sa_init_parse, g_out, PROTOCORE_IKE_HDR_LEN + sizeof(notify)));
+    g_out[27] = (embed_u8)(PROTOCORE_IKE_HDR_LEN + EMBED_SIZEOF(notify));
+    TEST_ASSERT_FALSE(parses(Ike.sa_init_parse, g_out, PROTOCORE_IKE_HDR_LEN + EMBED_SIZEOF(notify)));
 }
 
 // Fifty ENCR transforms with a Key Length each. An SA payload of them passes the 640 octets of a stored message.
@@ -3295,11 +3297,11 @@ void test_rfc7296_sealed_message_refuses_a_bad_input(void)
                                    (const void **)&IkeV.msg.resp_spi, (const void **)&IkeV.sk.key,
                                    (const void **)&IkeV.sk.salt,      (const void **)&IkeV.sk.iv,
                                    (const void **)&IkeV.msg.inner};
-    for (embed_word k = 0u; k < sizeof(inputs) / sizeof(inputs[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]); k++)
     {
         operands_clear();
         IkeV.out.buf = msg;
-        IkeV.out.cap = sizeof(msg);
+        IkeV.out.cap = EMBED_SIZEOF(msg);
         IkeV.msg.init_spi = SPI_I;
         IkeV.msg.resp_spi = EX_SPI_R;
         IkeV.msg.inner = EX_NI;
@@ -3321,7 +3323,7 @@ void test_rfc7296_sealed_message_refuses_a_bad_input(void)
     IkeV.sess.sa = EMBED_NULL;
     assert_builds_nothing(Ike.informational_build);
     IkeSa sa;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sa, .val = 0, .bytes = sizeof(sa));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &sa, .val = 0, .bytes = EMBED_SIZEOF(sa));
     IkeV.sess.sa = &sa;
     IkeV.sk.iv = EMBED_NULL;
     assert_builds_nothing(Ike.informational_build);
@@ -3331,7 +3333,7 @@ void test_rfc7296_sealed_message_refuses_a_bad_input(void)
     for (embed_word k = 0u; k < 3u; k++)
     {
         IkeV.sk.msg = (k == 0u) ? EMBED_NULL : msg;
-        IkeV.sk.msg_len = sizeof(msg);
+        IkeV.sk.msg_len = EMBED_SIZEOF(msg);
         IkeV.sk.key = (k == 1u) ? EMBED_NULL : key;
         IkeV.sk.salt = (k == 2u) ? EMBED_NULL : key;
         TEST_ASSERT_FALSE(step_ok(Ike.auth_msg_open));
@@ -3349,7 +3351,7 @@ void test_rfc7296_sa_keys_from_init_refuse_a_bad_input(void)
     for (embed_word k = 0u; k < 7u; k++)
     {
         operands_clear();
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &sa, .val = 0, .bytes = sizeof(sa));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &sa, .val = 0, .bytes = EMBED_SIZEOF(sa));
         sa.suite = EX_SUITE;
         IkeV.sess.sa = &sa;
         IkeV.ke.our_priv = X_A_PRIV;
@@ -3380,18 +3382,18 @@ void test_rfc7296_initiator_start_refuses_a_bad_input(void)
                                    (const void **)&IkeV.ke.our_priv,    (const void **)&IkeV.ke.our_pub,
                                    (const void **)&IkeV.sess.our_nonce, (const void **)&IkeV.keymat.suite,
                                    (const void **)&IkeV.prop.transforms};
-    for (embed_word k = 0u; k < sizeof(inputs) / sizeof(inputs[0]) + 3u; k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]) + 3u; k++)
     {
         operands_clear();
         ex_initiator_start();
         TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len1);
-        if (k < sizeof(inputs) / sizeof(inputs[0]))
+        if (k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]))
         {
             *inputs[k] = EMBED_NULL;
         }
         else
         {
-            const embed_word past = k - sizeof(inputs) / sizeof(inputs[0]);
+            const embed_word past = k - EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]);
             IkeV.prop.num_transforms = (past == 0u) ? 0u : 3u;
             IkeV.sess.our_nonce_len = (past == 1u) ? 0u : ((past == 2u) ? PROTOCORE_IKE_NONCE_MAX + 1u : 32u);
         }
@@ -3403,7 +3405,7 @@ void test_rfc7296_initiator_start_refuses_a_bad_input(void)
     assert_builds_nothing(Ike.initiator_start);
     TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_init.state);
     wide_transforms();
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.out.buf = g_out;
     IkeV.prop.transforms = s_wide;
     IkeV.prop.num_transforms = 50u;
@@ -3466,7 +3468,7 @@ void test_rfc7296_initiator_refuses_a_bad_sa_init_response(void)
         {EMBED_TRUE, SPI_I, IKE_DH_CURVE25519, 32u, 32u, 640u},   {EMBED_TRUE, SPI_I, IKE_DH_CURVE25519, 31u, 32u, 0u},
     };
     static embed_u8 resp[PROTOCORE_IKE_MSG_MAX + 1u];
-    for (embed_word k = 0u; k < sizeof(cases) / sizeof(cases[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(cases) / EMBED_SIZEOF(cases[0]); k++)
     {
         embed_word len =
             sa_init_response(cases[k].response, cases[k].init_spi, cases[k].group, cases[k].ke_len, cases[k].nonce_len);
@@ -3497,18 +3499,18 @@ void test_rfc7296_responder_refuses_a_bad_sa_init_request(void)
                                    (const void **)&IkeV.keymat.suite, (const void **)&IkeV.prop.transforms};
     operands_clear();
     ex_initiator_start();
-    for (embed_word k = 0u; k < sizeof(inputs) / sizeof(inputs[0]) + 4u; k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]) + 4u; k++)
     {
         operands_clear();
         ex_responder_on_sa_init(ex_msg1, ex_len1);
         TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len2);
-        if (k < sizeof(inputs) / sizeof(inputs[0]))
+        if (k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]))
         {
             *inputs[k] = EMBED_NULL;
         }
         else
         {
-            const embed_word past = k - sizeof(inputs) / sizeof(inputs[0]);
+            const embed_word past = k - EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]);
             IkeV.prop.num_transforms = (past == 0u) ? 0u : 3u;
             IkeV.sess.our_nonce_len = (past == 1u) ? 0u : ((past == 2u) ? PROTOCORE_IKE_NONCE_MAX + 1u : 32u);
             IkeV.wire.len = (past == 3u) ? PROTOCORE_IKE_MSG_MAX + 1u : ex_len1;
@@ -3527,7 +3529,7 @@ void test_rfc7296_responder_refuses_a_bad_sa_init_request(void)
                    {EMBED_FALSE, IKE_DH_CURVE25519, 32u, 0u},
                    {EMBED_FALSE, IKE_DH_CURVE25519, 32u, 257u}};
     static embed_u8 req[PROTOCORE_IKE_MSG_MAX];
-    for (embed_word k = 0u; k < sizeof(ignored) / sizeof(ignored[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(ignored) / EMBED_SIZEOF(ignored[0]); k++)
     {
         const embed_word len =
             sa_init_response(ignored[k].response, SPI_I, ignored[k].group, ignored[k].ke_len, ignored[k].nonce_len);
@@ -3553,7 +3555,7 @@ void test_rfc7296_responder_refuses_a_bad_sa_init_request(void)
     IkeV.wire.len = ex_len1;
     IkeV.sess.our_spi = EX_SPI_R;
     IkeV.sess.our_nonce = EX_NR;
-    IkeV.sess.our_nonce_len = sizeof(EX_NR);
+    IkeV.sess.our_nonce_len = EMBED_SIZEOF(EX_NR);
     IkeV.ke.our_priv = X_B_PRIV;
     IkeV.ke.our_pub = X_B_PUB;
     IkeV.out.buf = g_out;
@@ -3561,7 +3563,7 @@ void test_rfc7296_responder_refuses_a_bad_sa_init_request(void)
     assert_builds_nothing(Ike.responder_on_sa_init);
     TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_resp.state);
     wide_transforms();
-    IkeV.out.cap = sizeof(g_out);
+    IkeV.out.cap = EMBED_SIZEOF(g_out);
     IkeV.prop.transforms = s_wide;
     IkeV.prop.num_transforms = 50u;
     assert_builds_nothing(Ike.responder_on_sa_init);
@@ -3578,28 +3580,28 @@ void test_rfc7296_initiator_auth_refuses_a_bad_input(void)
                                    (const void **)&IkeV.out.buf};
     operands_clear();
     ex_sa_init();
-    for (embed_word k = 0u; k < sizeof(inputs) / sizeof(inputs[0]) + 3u; k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]) + 3u; k++)
     {
         operands_clear();
-        ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+        ex_initiator_auth(EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
         TEST_ASSERT_NOT_EQUAL_size_t(0u, ex_len3);
         ex_init.state = IKE_ST_SA_INIT_DONE;
-        if (k < sizeof(inputs) / sizeof(inputs[0]))
+        if (k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]))
         {
             *inputs[k] = EMBED_NULL;
         }
         else
         {
-            const embed_word past = k - sizeof(inputs) / sizeof(inputs[0]);
+            const embed_word past = k - EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]);
             IkeV.pl.data = long_id;
-            IkeV.pl.data_len = (past == 0u) ? sizeof(long_id) : ((past == 1u) ? 600u : 8u);
-            IkeV.out.cap = (past == 2u) ? 16u : sizeof(ex_msg3);
+            IkeV.pl.data_len = (past == 0u) ? EMBED_SIZEOF(long_id) : ((past == 1u) ? 600u : 8u);
+            IkeV.out.cap = (past == 2u) ? 16u : EMBED_SIZEOF(ex_msg3);
         }
         assert_builds_nothing(Ike.initiator_build_auth_psk);
     }
     ex_init.state = IKE_ST_INIT;
     operands_clear();
-    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+    ex_initiator_auth(EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
     TEST_ASSERT_EQUAL_size_t(0u, ex_len3);
 }
 
@@ -3608,7 +3610,7 @@ static embed_word sealed_request(const embed_u8 *inner, embed_word inner_len, em
 {
     operands_clear();
     IkeV.out.buf = ex_msg3;
-    IkeV.out.cap = sizeof(ex_msg3);
+    IkeV.out.cap = EMBED_SIZEOF(ex_msg3);
     IkeV.msg.init_spi = ex_init.sa.init_spi;
     IkeV.msg.resp_spi = ex_init.sa.resp_spi;
     IkeV.msg.message_id = 1u;
@@ -3644,25 +3646,25 @@ void test_rfc7296_responder_refuses_a_bad_id_or_auth(void)
         {IKE_PL_IDI, IKE_PL_AUTH, psk_auth, 2u, EMBED_FALSE},   {IKE_PL_IDI, IKE_PL_AUTH, rsa_auth, 36u, EMBED_FALSE},
         {IKE_PL_IDI, IKE_PL_AUTH, psk_auth, 35u, EMBED_FALSE},  {IKE_PL_IDI, IKE_PL_AUTH, psk_auth, 36u, EMBED_TRUE},
     };
-    for (embed_word k = 0u; k < sizeof(cases) / sizeof(cases[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(cases) / EMBED_SIZEOF(cases[0]); k++)
     {
         operands_clear();
         ex_sa_init();
         embed_word n = 0u;
         if (cases[k].first == IKE_PL_AUTH)
         {
-            n += put_payload(inner, IKE_PL_NONE, psk_auth, sizeof(psk_auth));
+            n += put_payload(inner, IKE_PL_NONE, psk_auth, EMBED_SIZEOF(psk_auth));
         }
         else if (cases[k].twice)
         {
-            n += put_payload(inner, IKE_PL_IDI, ID, sizeof(ID));
-            n += put_payload(inner + n, IKE_PL_AUTH, ID, sizeof(ID));
+            n += put_payload(inner, IKE_PL_IDI, ID, EMBED_SIZEOF(ID));
+            n += put_payload(inner + n, IKE_PL_AUTH, ID, EMBED_SIZEOF(ID));
             n += put_payload(inner + n, IKE_PL_AUTH, cases[k].body, cases[k].body_len);
             n += put_payload(inner + n, IKE_PL_NONE, cases[k].body, cases[k].body_len);
         }
         else
         {
-            n += put_payload(inner, cases[k].second, ID, sizeof(ID));
+            n += put_payload(inner, cases[k].second, ID, EMBED_SIZEOF(ID));
             if (cases[k].second == IKE_PL_AUTH)
             {
                 n += put_payload(inner + n, IKE_PL_NONE, cases[k].body, cases[k].body_len);
@@ -3670,7 +3672,7 @@ void test_rfc7296_responder_refuses_a_bad_id_or_auth(void)
         }
         const embed_word len = sealed_request(inner, n, cases[k].first);
         operands_clear();
-        ex_responder_on_auth(ex_msg3, len, EX_PSK, sizeof(EX_PSK) - 1u);
+        ex_responder_on_auth(ex_msg3, len, EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
         TEST_ASSERT_EQUAL_size_t(0u, ex_len4);
         TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_resp.state);
     }
@@ -3685,31 +3687,31 @@ void test_rfc7296_responder_auth_refuses_a_bad_input(void)
     const void **const inputs[] = {(const void **)&IkeV.sess.hs,  (const void **)&IkeV.wire.msg,
                                    (const void **)&IkeV.auth.psk, (const void **)&IkeV.pl.data,
                                    (const void **)&IkeV.sk.iv,    (const void **)&IkeV.out.buf};
-    for (embed_word k = 0u; k < sizeof(inputs) / sizeof(inputs[0]) + 8u; k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]) + 8u; k++)
     {
         operands_clear();
         ex_sa_init();
-        ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+        ex_initiator_auth(EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
         ex_common();
         IkeV.sess.hs = &ex_resp;
         IkeV.wire.msg = ex_msg3;
         IkeV.wire.len = ex_len3;
         IkeV.pl.data = EX_IDR;
-        IkeV.pl.data_len = sizeof(EX_IDR) - 1u;
+        IkeV.pl.data_len = EMBED_SIZEOF(EX_IDR) - 1u;
         IkeV.auth.psk = EX_PSK;
-        IkeV.auth.psk_len = sizeof(EX_PSK) - 1u;
+        IkeV.auth.psk_len = EMBED_SIZEOF(EX_PSK) - 1u;
         IkeV.sk.iv = EX_IV_R;
         IkeV.out.buf = ex_msg4;
-        IkeV.out.cap = sizeof(ex_msg4);
+        IkeV.out.cap = EMBED_SIZEOF(ex_msg4);
         embed_bool fails = EMBED_TRUE;
-        if (k < sizeof(inputs) / sizeof(inputs[0]))
+        if (k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]))
         {
             *inputs[k] = EMBED_NULL;
             fails = EMBED_FALSE;
         }
         else
         {
-            const embed_word past = k - sizeof(inputs) / sizeof(inputs[0]);
+            const embed_word past = k - EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]);
             if (past == 0u)
             {
                 ex_resp.state = IKE_ST_INIT;
@@ -3727,8 +3729,8 @@ void test_rfc7296_responder_auth_refuses_a_bad_input(void)
                 IkeV.wire.len = PROTOCORE_IKE_HDR_LEN;
             }
             IkeV.pl.data = (past == 5u || past == 6u) ? long_id : EX_IDR;
-            IkeV.pl.data_len = (past == 5u) ? sizeof(long_id) : ((past == 6u) ? 600u : sizeof(EX_IDR) - 1u);
-            IkeV.out.cap = (past == 7u) ? 16u : sizeof(ex_msg4);
+            IkeV.pl.data_len = (past == 5u) ? EMBED_SIZEOF(long_id) : ((past == 6u) ? 600u : EMBED_SIZEOF(EX_IDR) - 1u);
+            IkeV.out.cap = (past == 7u) ? 16u : EMBED_SIZEOF(ex_msg4);
         }
         const IkeState before = ex_resp.state;
         assert_builds_nothing(Ike.responder_on_auth_psk);
@@ -3742,26 +3744,26 @@ void test_rfc7296_initiator_refuses_a_bad_auth_response(void)
 {
     const void **const inputs[] = {(const void **)&IkeV.sess.hs, (const void **)&IkeV.wire.msg,
                                    (const void **)&IkeV.auth.psk};
-    for (embed_word k = 0u; k < sizeof(inputs) / sizeof(inputs[0]) + 4u; k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]) + 4u; k++)
     {
         operands_clear();
         ex_sa_init();
-        ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
+        ex_initiator_auth(EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
         ex_common();
         IkeV.sess.hs = &ex_init;
         IkeV.wire.msg = ex_msg3;
         IkeV.wire.len = ex_len3;
         IkeV.auth.psk = EX_PSK;
-        IkeV.auth.psk_len = sizeof(EX_PSK) - 1u;
+        IkeV.auth.psk_len = EMBED_SIZEOF(EX_PSK) - 1u;
         embed_bool fails = EMBED_TRUE;
-        if (k < sizeof(inputs) / sizeof(inputs[0]))
+        if (k < EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]))
         {
             *inputs[k] = EMBED_NULL;
             fails = EMBED_FALSE;
         }
         else
         {
-            const embed_word past = k - sizeof(inputs) / sizeof(inputs[0]);
+            const embed_word past = k - EMBED_SIZEOF(inputs) / EMBED_SIZEOF(inputs[0]);
             if (past == 0u)
             {
                 ex_init.state = IKE_ST_SA_INIT_DONE;
@@ -3782,11 +3784,11 @@ void test_rfc7296_initiator_refuses_a_response_without_auth(void)
     static embed_u8 inner[8];
     operands_clear();
     ex_sa_init();
-    ex_initiator_auth(EX_PSK, sizeof(EX_PSK) - 1u);
-    const embed_word n = put_payload(inner, IKE_PL_NONE, ID, sizeof(ID));
+    ex_initiator_auth(EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u);
+    const embed_word n = put_payload(inner, IKE_PL_NONE, ID, EMBED_SIZEOF(ID));
     operands_clear();
     IkeV.out.buf = ex_msg4;
-    IkeV.out.cap = sizeof(ex_msg4);
+    IkeV.out.cap = EMBED_SIZEOF(ex_msg4);
     IkeV.msg.init_spi = ex_init.sa.init_spi;
     IkeV.msg.resp_spi = ex_init.sa.resp_spi;
     IkeV.msg.message_id = 1u;
@@ -3798,7 +3800,7 @@ void test_rfc7296_initiator_refuses_a_response_without_auth(void)
     IkeV.sk.salt = ex_init.sa.keys.sk_er + PROTOCORE_IKE_AEAD_KEY_LEN;
     IkeV.sk.iv = EX_IV_R;
     Ike.auth_msg_build(ikev2_work);
-    TEST_ASSERT_FALSE(ex_initiator_on_auth(ex_msg4, IkeV.n, EX_PSK, sizeof(EX_PSK) - 1u));
+    TEST_ASSERT_FALSE(ex_initiator_on_auth(ex_msg4, IkeV.n, EX_PSK, EMBED_SIZEOF(EX_PSK) - 1u));
     TEST_ASSERT_EQUAL_INT(IKE_ST_FAILED, ex_init.state);
 }
 

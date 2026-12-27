@@ -101,18 +101,18 @@ static void test_sec6_2_each_key_exchange_reinitializes_the_context(void)
     new_keys(0);
 
     static const embed_u8 msg[] = "a payload long enough to be worth a back reference, twice over";
-    const embed_word len = sizeof(msg) - 1;
+    const embed_word len = EMBED_SIZEOF(msg) - 1;
     embed_u8 a[2048], b[2048], c[2048];
     embed_word na = 0, nb = 0, nc = 0;
 
-    int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, a, sizeof(a), &na);
+    int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, a, EMBED_SIZEOF(a), &na);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
-    comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, b, sizeof(b), &nb);
+    comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, b, EMBED_SIZEOF(b), &nb);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
     TEST_ASSERT_LESS_THAN_size_t(na, nb); // the second was matched out of the window
 
     new_keys(0); // a re-exchange completes
-    comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, c, sizeof(c), &nc);
+    comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, c, EMBED_SIZEOF(c), &nc);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
 
     // The window went with the old context. Thus this costs what the first one did, not what the
@@ -154,14 +154,14 @@ static void test_auth_success_does_not_disturb_plain_zlib(void)
     new_keys(0);
 
     static const embed_u8 msg[] = "a payload long enough to be worth a back reference, twice over";
-    const embed_word len = sizeof(msg) - 1;
+    const embed_word len = EMBED_SIZEOF(msg) - 1;
     embed_u8 a[2048], b[2048];
     embed_word na = 0, nb = 0;
-    int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, a, sizeof(a), &na);
+    int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, a, EMBED_SIZEOF(a), &na);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
 
     Comp.on_auth_success(protocore_ssh_comp_span(), 0);
-    comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, b, sizeof(b), &nb);
+    comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, b, EMBED_SIZEOF(b), &nb);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
     TEST_ASSERT_LESS_THAN_size_t(na, nb); // the window survived. Thus this is still the cheap copy
 }
@@ -174,14 +174,14 @@ static void test_delayed_start_is_idempotent(void)
     Comp.on_auth_success(protocore_ssh_comp_span(), 0);
 
     static const embed_u8 msg[] = "a payload long enough to be worth a back reference, twice over";
-    const embed_word len = sizeof(msg) - 1;
+    const embed_word len = EMBED_SIZEOF(msg) - 1;
     embed_u8 a[2048], b[2048];
     embed_word na = 0, nb = 0;
-    int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, a, sizeof(a), &na);
+    int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, a, EMBED_SIZEOF(a), &na);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
 
     Comp.on_auth_success(protocore_ssh_comp_span(), 0); // again
-    comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, b, sizeof(b), &nb);
+    comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, b, EMBED_SIZEOF(b), &nb);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
     TEST_ASSERT_LESS_THAN_size_t(na, nb); // the stream continued and not restarting
 }
@@ -208,14 +208,14 @@ static void test_delayed_starts_over_at_a_key_re_exchange(void)
     Comp.on_auth_success(protocore_ssh_comp_span(), 0);
 
     static const embed_u8 msg[] = "a payload long enough to be worth a back reference, twice over";
-    const embed_word len = sizeof(msg) - 1;
+    const embed_word len = EMBED_SIZEOF(msg) - 1;
     embed_u8 out[2048];
     embed_word first = 0, second = 0, third = 0;
-    TEST_ASSERT_EQUAL_INT(0, Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, sizeof(out), &first));
-    TEST_ASSERT_EQUAL_INT(0, Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, sizeof(out), &second));
+    TEST_ASSERT_EQUAL_INT(0, Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, EMBED_SIZEOF(out), &first));
+    TEST_ASSERT_EQUAL_INT(0, Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, EMBED_SIZEOF(out), &second));
     TEST_ASSERT_LESS_THAN_size_t(first, second);
     new_keys(0);
-    TEST_ASSERT_EQUAL_INT(0, Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, sizeof(out), &third));
+    TEST_ASSERT_EQUAL_INT(0, Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, EMBED_SIZEOF(out), &third));
     TEST_ASSERT_EQUAL_size_t(first, third);
 }
 
@@ -242,13 +242,13 @@ static void test_a_key_re_exchange_can_end_the_compression(void)
 static void test_inactive_direction_refuses_rather_than_transforming(void)
 {
     static const embed_u8 msg[] = "uncompressed payload";
-    const embed_word len = sizeof(msg) - 1;
+    const embed_word len = EMBED_SIZEOF(msg) - 1;
     embed_u8 out[256];
     embed_word n = 0;
 
     embed_bool comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_FALSE(comp_ok);
-    int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, sizeof(out), &n);
+    int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, EMBED_SIZEOF(out), &n);
     TEST_ASSERT_EQUAL_INT(-1, comp_n);
     comp_ok = Comp.c2s_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_FALSE(comp_ok);
@@ -261,7 +261,7 @@ static void test_inactive_direction_refuses_rather_than_transforming(void)
 static void test_active_direction_transforms_the_payload(void)
 {
     embed_u8 src[512];
-    for (embed_word k = 0; k < sizeof(src); k++)
+    for (embed_word k = 0; k < EMBED_SIZEOF(src); k++)
     {
         src[k] = (embed_u8)('A' + (k % 4u));
     }
@@ -270,9 +270,9 @@ static void test_active_direction_transforms_the_payload(void)
 
     embed_u8 out[2048];
     embed_word n = 0;
-    int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, src, sizeof(src), out, sizeof(out), &n);
+    int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, src, EMBED_SIZEOF(src), out, EMBED_SIZEOF(out), &n);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
-    TEST_ASSERT_LESS_THAN_size_t(sizeof(src), n);
+    TEST_ASSERT_LESS_THAN_size_t(EMBED_SIZEOF(src), n);
 }
 
 // ---------------------------------------------------------------------------
@@ -335,8 +335,9 @@ static void test_slot_past_the_pool_is_inert(void)
     embed_u8 out[64];
     embed_u8 *text = EMBED_NULL;
     embed_word len = 0u;
-    TEST_ASSERT_EQUAL_INT(-1, Comp.s2c(protocore_ssh_comp_span(), bad, in, sizeof(in), out, sizeof(out), &len));
-    TEST_ASSERT_EQUAL_INT(-1, Comp.c2s(protocore_ssh_comp_span(), bad, in, sizeof(in), &text, &len));
+    TEST_ASSERT_EQUAL_INT(-1,
+                          Comp.s2c(protocore_ssh_comp_span(), bad, in, EMBED_SIZEOF(in), out, EMBED_SIZEOF(out), &len));
+    TEST_ASSERT_EQUAL_INT(-1, Comp.c2s(protocore_ssh_comp_span(), bad, in, EMBED_SIZEOF(in), &text, &len));
 }
 
 // A second report of the login does not start a stream of the client over.

@@ -40,9 +40,9 @@ void dbench_run(void)
     HartV.build_args.addr_len = 1;
     HartV.build_args.command = 0x2A;
     HartV.build_args.data = parse_data;
-    HartV.build_args.data_len = sizeof(parse_data);
+    HartV.build_args.data_len = EMBED_SIZEOF(parse_data);
     HartV.build_args.out = parse_frame;
-    HartV.build_args.cap = sizeof(parse_frame);
+    HartV.build_args.cap = EMBED_SIZEOF(parse_frame);
     Hart.build(hart_work);
     embed_word parse_len = HartV.n;
 
@@ -63,7 +63,7 @@ void dbench_run(void)
         HartV.build_args.data = EMBED_NULL;
         HartV.build_args.data_len = 0;
         HartV.build_args.out = out;
-        HartV.build_args.cap = sizeof(out);
+        HartV.build_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Hart.build short cmd0", 100000, sink += (Hart.build(hart_work), HartV.n));
 
         // Build a long-address (5-byte) command 3 frame.
@@ -74,7 +74,7 @@ void dbench_run(void)
         HartV.build_args.data = EMBED_NULL;
         HartV.build_args.data_len = 0;
         HartV.build_args.out = out;
-        HartV.build_args.cap = sizeof(out);
+        HartV.build_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Hart.build long addr", 100000, sink += (Hart.build(hart_work), HartV.n));
 
         // Parse + checksum-verify a known-good short-address frame with data.
@@ -96,7 +96,7 @@ void dbench_run(void)
         HartV.ip_build_header_args.seq = 0x1234;
         HartV.ip_build_header_args.total_len = 13;
         HartV.ip_build_header_args.out = out;
-        HartV.ip_build_header_args.cap = sizeof(out);
+        HartV.ip_build_header_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Hart.ip_build_header", 200000, sink += (Hart.ip_build_header(hart_work), HartV.n));
 
         (void)sink;

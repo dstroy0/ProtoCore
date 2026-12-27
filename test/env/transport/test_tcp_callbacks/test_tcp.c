@@ -55,10 +55,10 @@ void test_delivery_through_the_wired_callback_fills_the_ring()
     protocore_pcb *peer = accept_one();
 
     char seg[] = "GET / HTTP/1.1\r\n";
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_host_deliver(peer, seg, (embed_u16)(sizeof(seg) - 1)));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_host_deliver(peer, seg, (embed_u16)(EMBED_SIZEOF(seg) - 1)));
 
-    TEST_ASSERT_EQUAL_UINT32(sizeof(seg) - 1, (embed_u32)rx_used(&conn_pool[0]));
-    TEST_ASSERT_EQUAL_MEMORY(seg, conn_pool[0].rx_buffer, sizeof(seg) - 1);
+    TEST_ASSERT_EQUAL_UINT32(EMBED_SIZEOF(seg) - 1, (embed_u32)rx_used(&conn_pool[0]));
+    TEST_ASSERT_EQUAL_MEMORY(seg, conn_pool[0].rx_buffer, EMBED_SIZEOF(seg) - 1);
 }
 
 void test_peer_fin_through_the_wired_callback_closes_the_slot()

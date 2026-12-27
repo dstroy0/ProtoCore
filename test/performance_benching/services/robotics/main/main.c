@@ -15,7 +15,7 @@ static RoboticsMotionDeviceSystem g_mds;
 
 void dbench_run(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mds), .val = (embed_u8)(0), .bytes = (sizeof(g_mds)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mds), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_mds)));
     g_mds.name = "Robot-1";
     g_mds.device.manufacturer = "Acme Robotics";
     g_mds.device.model = "AR-6";

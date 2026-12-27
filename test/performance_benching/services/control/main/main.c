@@ -106,7 +106,7 @@ void dbench_run(void)
         });
         DBENCH_OP("Control.pid_log_header", 100000, {
             ControlV.pid_log_header_args.buf = logbuf;
-            ControlV.pid_log_header_args.cap = sizeof(logbuf);
+            ControlV.pid_log_header_args.cap = EMBED_SIZEOF(logbuf);
             ControlV.pid_log_header_args.p = &p;
             ControlV.pid_log_header_args.dt = 0.01f;
             Control.pid_log_header(control_work);
@@ -114,7 +114,7 @@ void dbench_run(void)
         });
         DBENCH_OP("Control.pid_log_record", 100000, {
             ControlV.pid_log_record_args.buf = logbuf;
-            ControlV.pid_log_record_args.cap = sizeof(logbuf);
+            ControlV.pid_log_record_args.cap = EMBED_SIZEOF(logbuf);
             ControlV.pid_log_record_args.setpoint = 3.0f;
             ControlV.pid_log_record_args.measurement = 0.5f;
             ControlV.pid_log_record_args.output = out4[0];

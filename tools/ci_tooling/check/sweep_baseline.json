@@ -118,7 +118,6 @@
  "src/network_drivers/presentation/ssh/client/client.c|19|out#2",
  "src/network_drivers/presentation/ssh/client/client.c|19|out#3",
  "src/network_drivers/presentation/ssh/client/client.c|19|out#4",
- "src/network_drivers/presentation/ssh/client/client.c|19|out#5",
  "src/network_drivers/presentation/ssh/client/client.c|19|pkblob#1",
  "src/network_drivers/presentation/ssh/client/client.c|19|pub#1",
  "src/network_drivers/presentation/ssh/client/client.c|19|sig#1",

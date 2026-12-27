@@ -59,7 +59,8 @@ void test_rfc9001_published_headers(void)
     // length bits, which sec 17.2 defines as length - 1. Thus 4 octets - the RFC says as much.
     embed_bool quic_packet_ok = QuicPacket.is_long_header(quic_packet_work, A2_CLIENT_INITIAL[0]);
     TEST_ASSERT_TRUE(quic_packet_ok);
-    quic_packet_ok = QuicPacket.parse_long_header(quic_packet_work, A2_CLIENT_INITIAL, sizeof(A2_CLIENT_INITIAL), &h);
+    quic_packet_ok =
+        QuicPacket.parse_long_header(quic_packet_work, A2_CLIENT_INITIAL, EMBED_SIZEOF(A2_CLIENT_INITIAL), &h);
     TEST_ASSERT_TRUE(quic_packet_ok);
     TEST_ASSERT_EQUAL_HEX8(0xc3, h.first);
     TEST_ASSERT_EQUAL_HEX8(QUIC_LP_INITIAL, h.type);
@@ -71,7 +72,8 @@ void test_rfc9001_published_headers(void)
     TEST_ASSERT_EQUAL_UINT8(4, (h.first & 0x03) + 1);
 
     // A.3 server Initial: no DCID, an 8-octet SCID, and 0b01 giving a 2-octet packet number
-    quic_packet_ok = QuicPacket.parse_long_header(quic_packet_work, A3_SERVER_INITIAL, sizeof(A3_SERVER_INITIAL), &h);
+    quic_packet_ok =
+        QuicPacket.parse_long_header(quic_packet_work, A3_SERVER_INITIAL, EMBED_SIZEOF(A3_SERVER_INITIAL), &h);
     TEST_ASSERT_TRUE(quic_packet_ok);
     TEST_ASSERT_EQUAL_HEX8(0xc1, h.first);
     TEST_ASSERT_EQUAL_HEX8(QUIC_LP_INITIAL, h.type);
@@ -82,7 +84,7 @@ void test_rfc9001_published_headers(void)
     TEST_ASSERT_EQUAL_UINT8(2, (h.first & 0x03) + 1);
 
     // A.4 Retry: 0xff carries long packet type 0b11, which Table 5 assigns to Retry
-    quic_packet_ok = QuicPacket.parse_long_header(quic_packet_work, A4_RETRY, sizeof(A4_RETRY), &h);
+    quic_packet_ok = QuicPacket.parse_long_header(quic_packet_work, A4_RETRY, EMBED_SIZEOF(A4_RETRY), &h);
     TEST_ASSERT_TRUE(quic_packet_ok);
     TEST_ASSERT_EQUAL_HEX8(QUIC_LP_RETRY, h.type);
     TEST_ASSERT_EQUAL_HEX32(QUIC_VERSION_1, h.version);
@@ -97,12 +99,12 @@ void test_build_reproduces_the_published_headers(void)
     static const embed_u8 A2_DCID[8] = {0x83, 0x94, 0xc8, 0xf0, 0x3e, 0x51, 0x57, 0x08};
     static const embed_u8 A3_SCID[8] = {0xf0, 0x67, 0xa5, 0x50, 0x2a, 0x42, 0x62, 0xb5};
 
-    embed_word quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), QUIC_LP_INITIAL,
-                                                            QUIC_VERSION_1, A2_DCID, 8, NONE, 0, 4);
+    embed_word quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, EMBED_SIZEOF(g_out),
+                                                            QUIC_LP_INITIAL, QUIC_VERSION_1, A2_DCID, 8, NONE, 0, 4);
     TEST_ASSERT_EQUAL_UINT(15u, quic_packet_n);
     TEST_ASSERT_EQUAL_MEMORY(A2_CLIENT_INITIAL, g_out, 15);
 
-    quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), QUIC_LP_INITIAL,
+    quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, EMBED_SIZEOF(g_out), QUIC_LP_INITIAL,
                                                  QUIC_VERSION_1, NONE, 0, A3_SCID, 8, 2);
     TEST_ASSERT_EQUAL_UINT(15u, quic_packet_n);
     TEST_ASSERT_EQUAL_MEMORY(A3_SERVER_INITIAL, g_out, 15);
@@ -122,7 +124,7 @@ void test_rfc9000_long_packet_types(void)
     for (embed_word i = 0; i < 4; i++)
     {
         QuicLongHeader h;
-        embed_word quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), TYPES[i],
+        embed_word quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, EMBED_SIZEOF(g_out), TYPES[i],
                                                                 QUIC_VERSION_1, NONE, 0, NONE, 0, 1);
         embed_word n = quic_packet_n;
         TEST_ASSERT_EQUAL_UINT(7u, n);
@@ -139,21 +141,21 @@ void test_rfc9000_long_packet_types(void)
 void test_rfc9000_fixed_bit_is_required(void)
 {
     QuicLongHeader h;
-    embed_u8 buf[sizeof(A2_CLIENT_INITIAL)];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (A2_CLIENT_INITIAL), .bytes = (sizeof(buf)));
+    embed_u8 buf[EMBED_SIZEOF(A2_CLIENT_INITIAL)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (A2_CLIENT_INITIAL), .bytes = (EMBED_SIZEOF(buf)));
     buf[0] &= (embed_u8)~0x40;
-    embed_bool quic_packet_ok = QuicPacket.parse_long_header(quic_packet_work, buf, sizeof(buf), &h);
+    embed_bool quic_packet_ok = QuicPacket.parse_long_header(quic_packet_work, buf, EMBED_SIZEOF(buf), &h);
     TEST_ASSERT_FALSE(quic_packet_ok);
 
     QuicShortHeader s;
     embed_u8 sh[2] = {0x42, 0x00};
-    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, sh, sizeof(sh), 0, &s);
+    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, sh, EMBED_SIZEOF(sh), 0, &s);
     TEST_ASSERT_TRUE(quic_packet_ok);
     sh[0] = 0x02; // Fixed Bit clear
-    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, sh, sizeof(sh), 0, &s);
+    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, sh, EMBED_SIZEOF(sh), 0, &s);
     TEST_ASSERT_FALSE(quic_packet_ok);
     sh[0] = 0xC2; // long form. Thus not a short header at all
-    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, sh, sizeof(sh), 0, &s);
+    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, sh, EMBED_SIZEOF(sh), 0, &s);
     TEST_ASSERT_FALSE(quic_packet_ok);
 }
 
@@ -167,7 +169,7 @@ void test_rfc9001_short_header(void)
     QuicShortHeader s;
     embed_bool quic_packet_ok = QuicPacket.is_long_header(quic_packet_work, A5[0]);
     TEST_ASSERT_FALSE(quic_packet_ok);
-    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, A5, sizeof(A5), 0, &s);
+    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, A5, EMBED_SIZEOF(A5), 0, &s);
     TEST_ASSERT_TRUE(quic_packet_ok);
     TEST_ASSERT_EQUAL_HEX8(0x42, s.first);
     TEST_ASSERT_EQUAL_UINT8(0, s.spin);
@@ -178,7 +180,7 @@ void test_rfc9001_short_header(void)
 
     // the spin and key-phase bits, each read off its own mask (0x20 and 0x04)
     static const embed_u8 SPUN[6] = {0x64, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE};
-    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, SPUN, sizeof(SPUN), 4, &s);
+    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, SPUN, EMBED_SIZEOF(SPUN), 4, &s);
     TEST_ASSERT_TRUE(quic_packet_ok);
     TEST_ASSERT_EQUAL_UINT8(1, s.spin);
     TEST_ASSERT_EQUAL_UINT8(1, s.key_phase);
@@ -198,8 +200,8 @@ void test_rfc9000_version_negotiation(void)
     static const embed_u32 VERSIONS[2] = {QUIC_VERSION_1, 0x1a2a3a4au};
     static const embed_u8 WANT[19] = {0xc0, 0x00, 0x00, 0x00, 0x00, 0x02, 0xf0, 0x67, 0x02, 0x83,
                                       0x94, 0x00, 0x00, 0x00, 0x01, 0x1a, 0x2a, 0x3a, 0x4a};
-    embed_word quic_packet_n =
-        QuicPacket.build_version_negotiation(quic_packet_work, g_out, sizeof(g_out), DCID, 2, SCID, 2, VERSIONS, 2);
+    embed_word quic_packet_n = QuicPacket.build_version_negotiation(quic_packet_work, g_out, EMBED_SIZEOF(g_out), DCID,
+                                                                    2, SCID, 2, VERSIONS, 2);
     embed_word n = quic_packet_n;
     TEST_ASSERT_EQUAL_UINT(19u, n);
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 19);
@@ -231,11 +233,11 @@ void test_rfc9000_a2_packet_number_length(void)
 
     // A.2's encode step is "truncate to the num_bytes least significant bytes", big-endian
     embed_word quic_packet_n =
-        QuicPacket.pn_encode(quic_packet_work, g_out, sizeof(g_out), 0xac5c02u, (embed_i64)0xabe8b3);
+        QuicPacket.pn_encode(quic_packet_work, g_out, EMBED_SIZEOF(g_out), 0xac5c02u, (embed_i64)0xabe8b3);
     TEST_ASSERT_EQUAL_UINT(2u, quic_packet_n);
     TEST_ASSERT_EQUAL_HEX8(0x5c, g_out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x02, g_out[1]);
-    quic_packet_n = QuicPacket.pn_encode(quic_packet_work, g_out, sizeof(g_out), 0xace8feu, (embed_i64)0xabe8b3);
+    quic_packet_n = QuicPacket.pn_encode(quic_packet_work, g_out, EMBED_SIZEOF(g_out), 0xace8feu, (embed_i64)0xabe8b3);
     TEST_ASSERT_EQUAL_UINT(3u, quic_packet_n);
     TEST_ASSERT_EQUAL_HEX8(0xac, g_out[0]);
     TEST_ASSERT_EQUAL_HEX8(0xe8, g_out[1]);
@@ -285,19 +287,19 @@ void test_connection_id_bounds(void)
 {
     QuicLongHeader h;
     embed_u8 big[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0xAA), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(big)));
     TEST_ASSERT_EQUAL_UINT(20u, (unsigned)QUIC_MAX_CID_LEN);
-    embed_word quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), QUIC_LP_INITIAL,
-                                                            QUIC_VERSION_1, big, 21, NONE, 0, 1);
+    embed_word quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, EMBED_SIZEOF(g_out),
+                                                            QUIC_LP_INITIAL, QUIC_VERSION_1, big, 21, NONE, 0, 1);
     TEST_ASSERT_EQUAL_UINT(0u, quic_packet_n);
-    quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), QUIC_LP_INITIAL,
+    quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, EMBED_SIZEOF(g_out), QUIC_LP_INITIAL,
                                                  QUIC_VERSION_1, NONE, 0, big, 21, 1);
     TEST_ASSERT_EQUAL_UINT(0u, quic_packet_n);
     // pn_len is 1..4 (sec 17.2: the field holds length - 1 in two bits)
-    quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), QUIC_LP_INITIAL,
+    quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, EMBED_SIZEOF(g_out), QUIC_LP_INITIAL,
                                                  QUIC_VERSION_1, NONE, 0, NONE, 0, 0);
     TEST_ASSERT_EQUAL_UINT(0u, quic_packet_n);
-    quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), QUIC_LP_INITIAL,
+    quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, EMBED_SIZEOF(g_out), QUIC_LP_INITIAL,
                                                  QUIC_VERSION_1, NONE, 0, NONE, 0, 5);
     TEST_ASSERT_EQUAL_UINT(0u, quic_packet_n);
     quic_packet_n =
@@ -306,11 +308,11 @@ void test_connection_id_bounds(void)
 
     static const embed_u8 OVERLONG_DCID[7] = {0xC0, 0x00, 0x00, 0x00, 0x01, 21, 0x00};
     embed_bool quic_packet_ok =
-        QuicPacket.parse_long_header(quic_packet_work, OVERLONG_DCID, sizeof(OVERLONG_DCID), &h);
+        QuicPacket.parse_long_header(quic_packet_work, OVERLONG_DCID, EMBED_SIZEOF(OVERLONG_DCID), &h);
     TEST_ASSERT_FALSE(quic_packet_ok);
 
-    quic_packet_n =
-        QuicPacket.build_version_negotiation(quic_packet_work, g_out, sizeof(g_out), big, 21, NONE, 0, EMBED_NULL, 0);
+    quic_packet_n = QuicPacket.build_version_negotiation(quic_packet_work, g_out, EMBED_SIZEOF(g_out), big, 21, NONE, 0,
+                                                         EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_UINT(0u, quic_packet_n);
     quic_packet_n = QuicPacket.build_version_negotiation(quic_packet_work, g_out, 6, NONE, 0, NONE, 0, EMBED_NULL, 0);
     TEST_ASSERT_EQUAL_UINT(0u, quic_packet_n);
@@ -329,8 +331,8 @@ void test_truncated_headers_are_refused(void)
     TEST_ASSERT_FALSE(quic_packet_ok); // no room for the SCID length
 
     static const embed_u8 SHORT_ONE[3] = {0x42, 0x11, 0x22};
-    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, SHORT_ONE, sizeof(SHORT_ONE), 4, &s);
+    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, SHORT_ONE, EMBED_SIZEOF(SHORT_ONE), 4, &s);
     TEST_ASSERT_FALSE(quic_packet_ok);
-    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, SHORT_ONE, sizeof(SHORT_ONE), 21, &s);
+    quic_packet_ok = QuicPacket.parse_short_header(quic_packet_work, SHORT_ONE, EMBED_SIZEOF(SHORT_ONE), 21, &s);
     TEST_ASSERT_FALSE(quic_packet_ok);
 }

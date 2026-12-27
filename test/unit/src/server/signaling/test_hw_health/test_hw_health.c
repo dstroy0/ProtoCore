@@ -138,14 +138,14 @@ void test_rail_json_is_an_rfc8259_object(void)
     (void)rail_sample(&m, 2800);
 
     char buf[96];
-    embed_word n = rail_json(&m, buf, sizeof(buf));
+    embed_word n = rail_json(&m, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_EQUAL_STRING("{\"nominal_mv\":3300,\"min_mv\":2800,\"sag\":2,\"brownout\":1}", buf);
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
 
     // A monitor that has seen nothing reports zero as "0", not "" and not "00".
     HwRailMonitor fresh;
     rail_init(&fresh, 3300, 3100, 2900);
-    (void)rail_json(&fresh, buf, sizeof(buf));
+    (void)rail_json(&fresh, buf, EMBED_SIZEOF(buf));
     TEST_ASSERT_EQUAL_STRING("{\"nominal_mv\":3300,\"min_mv\":3300,\"sag\":0,\"brownout\":0}", buf);
 }
 
@@ -157,10 +157,10 @@ void test_rail_json_fails_closed_on_a_short_buffer(void)
     rail_init(&m, 3300, 3100, 2900);
 
     char tiny[8];
-    TEST_ASSERT_EQUAL_size_t(0u, rail_json(&m, tiny, sizeof(tiny)));
+    TEST_ASSERT_EQUAL_size_t(0u, rail_json(&m, tiny, EMBED_SIZEOF(tiny)));
     TEST_ASSERT_EQUAL_size_t(0u, rail_json(&m, tiny, 0));
-    TEST_ASSERT_EQUAL_size_t(0u, rail_json(&m, EMBED_NULL, sizeof(tiny)));
-    TEST_ASSERT_EQUAL_size_t(0u, rail_json(EMBED_NULL, tiny, sizeof(tiny)));
+    TEST_ASSERT_EQUAL_size_t(0u, rail_json(&m, EMBED_NULL, EMBED_SIZEOF(tiny)));
+    TEST_ASSERT_EQUAL_size_t(0u, rail_json(EMBED_NULL, tiny, EMBED_SIZEOF(tiny)));
 }
 
 // fail_trip is the run length that halves the clock. Thus the first fail_trip-1 failures leave it

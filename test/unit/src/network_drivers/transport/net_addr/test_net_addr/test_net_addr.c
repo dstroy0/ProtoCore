@@ -18,8 +18,8 @@ static protocore_ip g_lib;
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_stack), .val = (embed_u8)(0), .bytes = (sizeof(g_stack)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_lib), .val = (embed_u8)(0), .bytes = (sizeof(g_lib)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_stack), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_stack)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_lib), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_lib)));
     NetAddr.ok = EMBED_FALSE;
 }
 
@@ -100,7 +100,7 @@ void test_a_null_destination_reads_nothing(void)
 void test_v4_writes_into_the_stack_address(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_stack), .val = (embed_u8)(0xEE),
-               .bytes = (sizeof(g_stack))); // something to overwrite
+               .bytes = (EMBED_SIZEOF(g_stack))); // something to overwrite
     g_lib = protocore_ip_from_v4_octets(198, 51, 100, 7);
 
     TEST_ASSERT_TRUE(protocore_net_addr_from_ip(&g_lib, &g_stack));

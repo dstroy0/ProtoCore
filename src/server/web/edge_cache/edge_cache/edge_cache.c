@@ -254,7 +254,7 @@ void protocore_edge_cache_response_control(const embed_u8 *work)
         (char *)protocore_plain_guard()->temporary_buf_alloc(EDGE_CONTROL_LIST_CAP, protocore_plain_owner());
     if (list == EMBED_NULL)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = cc, .val = 0u, .bytes = sizeof(*cc));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = cc, .val = 0u, .bytes = EMBED_SIZEOF(*cc));
         cc->no_store = EMBED_TRUE;
         EdgeCacheV.ok = EMBED_TRUE;
         return;
@@ -289,7 +289,7 @@ void protocore_edge_cache_response_expires(const embed_u8 *work)
     const char *const end = at + EdgeCacheV.response_expires_args.len;
     const char *value = EMBED_NULL;
     embed_word value_len = 0u;
-    if (!field_line_next(&at, end, NAME, sizeof(NAME) - 1u, &value, &value_len))
+    if (!field_line_next(&at, end, NAME, EMBED_SIZEOF(NAME) - 1u, &value, &value_len))
     {
         EdgeCacheV.epoch = -1;
         return;
@@ -454,7 +454,7 @@ static embed_bool vary_emit_one(const char **pp, const char *end, EdgeHdrLookup 
     }
     // A name past the bound gives no key. A cut name could equal the cut of another name.
     char name[48];
-    if (nl >= sizeof(name))
+    if (nl >= EMBED_SIZEOF(name))
     {
         return EMBED_FALSE;
     }
@@ -601,7 +601,7 @@ void protocore_edge_cache_store_init(const embed_u8 *work)
     (void)work;
     EdgeCacheStore *s = EdgeCacheV.store_init_args.s;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof(*s));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = EMBED_SIZEOF(*s));
     s->lru_head = PROTOCORE_EDGE_LRU_NONE;
     s->lru_tail = PROTOCORE_EDGE_LRU_NONE;
     for (embed_u16 i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
@@ -618,10 +618,11 @@ void protocore_edge_cache_store_alloc(const embed_u8 *work)
     const char *canon = EdgeCacheV.store_alloc_args.canon;
     const char *vary_key = EdgeCacheV.store_alloc_args.vary_key;
 
-    embed_word klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = canon, .cap = sizeof(s->entries[0].key));
+    embed_word klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = canon, .cap = EMBED_SIZEOF(s->entries[0].key));
     const char *const vary = vary_key ? vary_key : "";
-    const embed_word vl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vary, .cap = sizeof(s->entries[0].vary_vals));
-    if (klen >= sizeof(s->entries[0].key) || vl >= sizeof(s->entries[0].vary_vals))
+    const embed_word vl =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vary, .cap = EMBED_SIZEOF(s->entries[0].vary_vals));
+    if (klen >= EMBED_SIZEOF(s->entries[0].key) || vl >= EMBED_SIZEOF(s->entries[0].vary_vals))
     {
         EdgeCacheV.entry = EMBED_NULL;
         return; // a part of a key also names other requests, thus the store refuses it
@@ -657,7 +658,7 @@ void protocore_edge_cache_store_alloc(const embed_u8 *work)
         s->stats.evictions++;
     }
     EdgeEntry *e = &s->entries[slot];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = e, .val = 0, .bytes = sizeof(*e));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = e, .val = 0, .bytes = EMBED_SIZEOF(*e));
     e->lru.prev = PROTOCORE_EDGE_LRU_NONE;
     e->lru.next = PROTOCORE_EDGE_LRU_NONE;
     e->used = EMBED_TRUE;
@@ -690,9 +691,9 @@ void protocore_edge_cache_store_lookup(const embed_u8 *work)
     {
         EdgeEntry *e = &s->entries[i];
         if (e->used &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = canon, .other = e->key, .cap = sizeof(e->key),
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = canon, .other = e->key, .cap = EMBED_SIZEOF(e->key),
                        .ci = EMBED_FALSE) &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = vk, .other = e->vary_vals, .cap = sizeof(e->vary_vals),
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = vk, .other = e->vary_vals, .cap = EMBED_SIZEOF(e->vary_vals),
                        .ci = EMBED_FALSE))
         {
             lru_unlink(s, i);
@@ -717,8 +718,8 @@ void protocore_edge_cache_store_find(const embed_u8 *work)
     for (embed_u16 i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         EdgeEntry *e = &s->entries[i];
-        if (!e->used || !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = canon, .other = e->key, .cap = sizeof(e->key),
-                                    .ci = EMBED_FALSE))
+        if (!e->used || !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = canon, .other = e->key,
+                                    .cap = EMBED_SIZEOF(e->key), .ci = EMBED_FALSE))
         {
             continue;
         }
@@ -728,13 +729,13 @@ void protocore_edge_cache_store_find(const embed_u8 *work)
         EdgeCacheV.vary_serialize_args.lookup = lookup;
         EdgeCacheV.vary_serialize_args.ctx = ctx;
         EdgeCacheV.vary_serialize_args.out = cur;
-        EdgeCacheV.vary_serialize_args.out_cap = sizeof(cur);
+        EdgeCacheV.vary_serialize_args.out_cap = EMBED_SIZEOF(cur);
         protocore_edge_cache_vary_serialize(work);
         if (!EdgeCacheV.ok)
         {
             continue;
         }
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = cur, .other = e->vary_vals, .cap = sizeof(cur),
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = cur, .other = e->vary_vals, .cap = EMBED_SIZEOF(cur),
                        .ci = EMBED_FALSE))
         {
             lru_unlink(s, i);
@@ -882,7 +883,7 @@ void protocore_edge_cache_store_purge(const embed_u8 *work)
     for (embed_u16 i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         if (s->entries[i].used && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = canon, .other = s->entries[i].key,
-                                             .cap = sizeof(s->entries[i].key), .ci = EMBED_FALSE))
+                                             .cap = EMBED_SIZEOF(s->entries[i].key), .ci = EMBED_FALSE))
         {
             store_free(s, i);
             s->stats.purges++;
@@ -898,7 +899,7 @@ void protocore_edge_cache_store_purge_prefix(const embed_u8 *work)
     EdgeCacheStore *s = EdgeCacheV.store_purge_prefix_args.s;
     const char *prefix = EdgeCacheV.store_purge_prefix_args.prefix;
 
-    embed_word plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = sizeof(s->entries[0].key));
+    embed_word plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = EMBED_SIZEOF(s->entries[0].key));
     embed_u32 n = 0;
     for (embed_u16 i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
@@ -943,8 +944,8 @@ void protocore_edge_cache_is_storeable(const embed_u8 *work)
     const char *vary_header = EdgeCacheV.is_storeable_args.vary_header;
     embed_word body_len = EdgeCacheV.is_storeable_args.body_len;
 
-    if (!method ||
-        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = method, .other = "GET", .cap = sizeof("GET"), .ci = EMBED_FALSE))
+    if (!method || !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = method, .other = "GET", .cap = EMBED_SIZEOF("GET"),
+                               .ci = EMBED_FALSE))
     {
         EdgeCacheV.ok = EMBED_FALSE;
         return;
@@ -1059,12 +1060,12 @@ void protocore_edge_cache_apply_304(const embed_u8 *work)
     EdgeCacheV.header_value_args.len = hdr_len;
     EdgeCacheV.header_value_args.name = "Date";
     EdgeCacheV.header_value_args.out = v;
-    EdgeCacheV.header_value_args.out_cap = sizeof(v);
+    EdgeCacheV.header_value_args.out_cap = EMBED_SIZEOF(v);
     protocore_edge_cache_header_value(work);
     if (EdgeCacheV.ok)
     {
         HttpDateV.parse_args.text = v;
-        HttpDateV.parse_args.text_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
+        HttpDateV.parse_args.text_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = EMBED_SIZEOF(v));
         HttpDate.parse(work);
         date = HttpDateV.epoch;
     }
@@ -1078,12 +1079,12 @@ void protocore_edge_cache_apply_304(const embed_u8 *work)
     EdgeCacheV.header_value_args.len = hdr_len;
     EdgeCacheV.header_value_args.name = "Age";
     EdgeCacheV.header_value_args.out = v;
-    EdgeCacheV.header_value_args.out_cap = sizeof(v);
+    EdgeCacheV.header_value_args.out_cap = EMBED_SIZEOF(v);
     protocore_edge_cache_header_value(work);
     if (EdgeCacheV.ok)
     {
         EdgeCacheV.age_seconds_args.s = v;
-        EdgeCacheV.age_seconds_args.cap = sizeof(v);
+        EdgeCacheV.age_seconds_args.cap = EMBED_SIZEOF(v);
         protocore_edge_cache_age_seconds(work);
         if (EdgeCacheV.ok)
         {
@@ -1097,12 +1098,12 @@ void protocore_edge_cache_apply_304(const embed_u8 *work)
     EdgeCacheV.header_value_args.len = hdr_len;
     EdgeCacheV.header_value_args.name = "ETag";
     EdgeCacheV.header_value_args.out = v;
-    EdgeCacheV.header_value_args.out_cap = sizeof(v);
+    EdgeCacheV.header_value_args.out_cap = EMBED_SIZEOF(v);
     protocore_edge_cache_header_value(work);
     if (EdgeCacheV.ok)
     {
-        embed_word vlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
-        if (vlen < sizeof(e->etag))
+        embed_word vlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = EMBED_SIZEOF(v));
+        if (vlen < EMBED_SIZEOF(e->etag))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->etag, .src = v, .bytes = vlen + 1);
         }
@@ -1112,16 +1113,16 @@ void protocore_edge_cache_apply_304(const embed_u8 *work)
     EdgeCacheV.header_value_args.len = hdr_len;
     EdgeCacheV.header_value_args.name = "Last-Modified";
     EdgeCacheV.header_value_args.out = v;
-    EdgeCacheV.header_value_args.out_cap = sizeof(v);
+    EdgeCacheV.header_value_args.out_cap = EMBED_SIZEOF(v);
     protocore_edge_cache_header_value(work);
     if (EdgeCacheV.ok)
     {
-        embed_word vlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
+        embed_word vlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = EMBED_SIZEOF(v));
         HttpDateV.parse_args.text = v;
         HttpDateV.parse_args.text_len = vlen;
         HttpDate.parse(work);
         last_mod = HttpDateV.epoch;
-        if (vlen < sizeof(e->last_modified))
+        if (vlen < EMBED_SIZEOF(e->last_modified))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->last_modified, .src = v, .bytes = vlen + 1);
         }
@@ -1130,7 +1131,7 @@ void protocore_edge_cache_apply_304(const embed_u8 *work)
     {
         HttpDateV.parse_args.text = e->last_modified;
         HttpDateV.parse_args.text_len =
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = e->last_modified, .cap = sizeof(e->last_modified));
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = e->last_modified, .cap = EMBED_SIZEOF(e->last_modified));
         HttpDate.parse(work);
         last_mod = HttpDateV.epoch;
     }
@@ -1153,13 +1154,13 @@ void protocore_edge_cache_apply_304(const embed_u8 *work)
         EdgeCacheV.header_list_args.len = hdr_len;
         EdgeCacheV.header_list_args.name = "Cache-Control";
         EdgeCacheV.header_list_args.out = e->cache_control;
-        EdgeCacheV.header_list_args.out_cap = sizeof(e->cache_control);
+        EdgeCacheV.header_list_args.out_cap = EMBED_SIZEOF(e->cache_control);
         protocore_edge_cache_header_list(work);
         if (EdgeCacheV.too_long)
         {
             // The client must not miss a directive. This one stands for each limit.
             EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->cache_control, .src = "no-store",
-                       .cap = sizeof(e->cache_control));
+                       .cap = EMBED_SIZEOF(e->cache_control));
         }
     }
     else

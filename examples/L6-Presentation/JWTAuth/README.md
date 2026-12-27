@@ -42,7 +42,7 @@ JwtV.token.jws = tok;
 JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tok), .cap = MMGR_CARCER_MAX);
 JwtV.claim.name = "role";
 JwtV.claim.out = role;
-JwtV.claim.out_cap = sizeof(role);
+JwtV.claim.out_cap = EMBED_SIZEOF(role);
 Jwt.claim_str(jwt_work);
 if (!JwtV.ok || (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (role), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) != 0)
 {
@@ -146,7 +146,7 @@ static void protected_handler(embed_u8 id, HttpReq *req)
     JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tok), .cap = MMGR_CARCER_MAX);
     JwtV.claim.name = "role";
     JwtV.claim.out = role;
-    JwtV.claim.out_cap = sizeof(role);
+    JwtV.claim.out_cap = EMBED_SIZEOF(role);
     Jwt.claim_str(jwt_work);
     if (!JwtV.ok || (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (role), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) != 0)
     {

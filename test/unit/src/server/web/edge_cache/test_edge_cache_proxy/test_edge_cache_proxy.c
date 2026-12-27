@@ -105,11 +105,11 @@ void test_the_map_table_is_bounded(void)
 void test_an_overlong_prefix_is_refused(void)
 {
     char huge[256];
-    for (embed_u32 i = 0; i < sizeof(huge) - 1u; i++)
+    for (embed_u32 i = 0; i < EMBED_SIZEOF(huge) - 1u; i++)
     {
         huge[i] = 'x';
     }
-    huge[sizeof(huge) - 1u] = '\0';
+    huge[EMBED_SIZEOF(huge) - 1u] = '\0';
     embed_bool edge_proxy_ok = EdgeProxy.map(protocore_edge_cache_proxy_span(), huge, "http://origin.local");
     TEST_ASSERT_FALSE(edge_proxy_ok);
 }
@@ -307,7 +307,7 @@ void test_rfc9111_a_directive_forbids_a_stale_answer(void)
     client_gets(REQUEST_FR, EMBED_NULL);
     TEST_ASSERT_TRUE(client_got("X-Cache: STALE"));
     EdgeProxy.reset(protocore_edge_cache_proxy_span());
-    for (embed_word k = 0u; k < sizeof(FORBID) / sizeof(FORBID[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(FORBID) / EMBED_SIZEOF(FORBID[0]); k++)
     {
         origin_begin();
         client_gets(REQUEST_FR, FORBID[k]);
@@ -356,7 +356,7 @@ void test_an_entry_in_validation_keeps_its_answer(void)
         connection_open(1u);
         const int client = host_peer_conn_of(conn_pool[1].pcb);
         protocore_net_host_arm_reply(ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nother",
-                                     sizeof(ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nother") - 1u);
+                                     EMBED_SIZEOF(ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nother") - 1u);
         push_str(1u, request);
         server_passes();
         TEST_ASSERT_TRUE(client_got("other"));
@@ -365,7 +365,7 @@ void test_an_entry_in_validation_keeps_its_answer(void)
     }
     static const char VALID[] = "HTTP/1.1 304 Not Modified\r\nCache-Control: max-age=600\r\nETag: \"a\"\r\n\r\n";
     tcp_capture_reset();
-    TEST_ASSERT_EQUAL_size_t(sizeof(VALID) - 1u, host_peer_send(origin, VALID, sizeof(VALID) - 1u));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(VALID) - 1u, host_peer_send(origin, VALID, EMBED_SIZEOF(VALID) - 1u));
     host_peer_close(origin);
     server_passes();
     TEST_ASSERT_FALSE_MESSAGE(client_got("other"), "the client got the answer of another path");
@@ -440,7 +440,7 @@ void test_a_new_connection_gets_no_rest_of_an_old_body(void)
     on_http("/endless", HTTP_GET, send_endless);
     const int client = listener_client();
     host_peer_hold(client, EMBED_TRUE);
-    TEST_ASSERT_EQUAL_size_t(sizeof(REQUEST) - 1u, host_peer_send(client, REQUEST, sizeof(REQUEST) - 1u));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(REQUEST) - 1u, host_peer_send(client, REQUEST, EMBED_SIZEOF(REQUEST) - 1u));
     listener_passes();
     TEST_ASSERT_TRUE_MESSAGE(protocore_resp_holds_slot(0u), "the body did not wait for the window");
     (void)entry_goes_to_a_new_client(client);
@@ -456,12 +456,13 @@ void test_a_new_connection_gets_no_answer_of_an_old_fetch(void)
     host_peer_syn_answer(8080u, HOST_PEER_SYN_ACCEPT);
     protocore_net_host_reply_reset();
     const int client = listener_client();
-    TEST_ASSERT_EQUAL_size_t(sizeof(REQUEST_FR) - 1u, host_peer_send(client, REQUEST_FR, sizeof(REQUEST_FR) - 1u));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(REQUEST_FR) - 1u,
+                             host_peer_send(client, REQUEST_FR, EMBED_SIZEOF(REQUEST_FR) - 1u));
     listener_passes();
     const int origin = host_peer_conn_to(8080u);
     TEST_ASSERT_TRUE_MESSAGE(origin >= 0, "the fetch did not go to the origin");
     (void)entry_goes_to_a_new_client(client);
-    (void)host_peer_send(origin, ANSWER, sizeof(ANSWER) - 1u);
+    (void)host_peer_send(origin, ANSWER, EMBED_SIZEOF(ANSWER) - 1u);
     host_peer_close(origin);
     listener_passes();
     TEST_ASSERT_FALSE_MESSAGE(client_got("first"), "the new client got the answer of the old one");
@@ -495,7 +496,7 @@ void test_rfc9111_the_client_gets_the_cache_directives(void)
                                          "Content-Type: text/plain\r\n"};
     for (embed_u32 round = 0u; round < 2u; round++)
     {
-        for (embed_word k = 0u; k < sizeof(FIELDS) / sizeof(FIELDS[0]); k++)
+        for (embed_word k = 0u; k < EMBED_SIZEOF(FIELDS) / EMBED_SIZEOF(FIELDS[0]); k++)
         {
             TEST_ASSERT_TRUE_MESSAGE(client_got(FIELDS[k]), FIELDS[k]);
         }
@@ -567,7 +568,7 @@ void test_a_field_past_the_entry_keeps_the_answer_out(void)
         "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nCache-Control: max-age=600\r\nContent-Type: text/" X40 X40
         "\r\n\r\nfirst",
         ANSWER_HEAD "Cache-Control: max-age=600\r\nContent-Encoding: " X40 "\r\n\r\nfirst"};
-    for (embed_word k = 0u; k < sizeof(LONG) / sizeof(LONG[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(LONG) / EMBED_SIZEOF(LONG[0]); k++)
     {
         origin_begin();
         client_gets(REQUEST_FR, LONG[k]);
@@ -586,11 +587,11 @@ void test_a_body_past_the_entry_is_a_502(void)
 {
     static char answer[PROTOCORE_EDGE_FETCH_BUF];
     static const char HEAD[] = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n";
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = 'b', .bytes = sizeof(answer));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
-    EMBED_STATIC_ASSERT(sizeof(HEAD) + PROTOCORE_EDGE_BODY_MAX + 1u < PROTOCORE_EDGE_FETCH_BUF,
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = 'b', .bytes = EMBED_SIZEOF(answer));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = EMBED_SIZEOF(HEAD) - 1u);
+    EMBED_STATIC_ASSERT(EMBED_SIZEOF(HEAD) + PROTOCORE_EDGE_BODY_MAX + 1u < PROTOCORE_EDGE_FETCH_BUF,
                         "the fetch must hold the body");
-    answer[sizeof(HEAD) - 1u + PROTOCORE_EDGE_BODY_MAX + 1u] = '\0';
+    answer[EMBED_SIZEOF(HEAD) - 1u + PROTOCORE_EDGE_BODY_MAX + 1u] = '\0';
     origin_begin();
     client_gets(REQUEST_FR, answer);
     TEST_ASSERT_TRUE(client_got("HTTP/1.1 502 "));
@@ -636,7 +637,7 @@ void test_the_cache_leaves_other_requests_alone(void)
         "GET /cdn/" X40 "?" X40 X40 " HTTP/1.1\r\nHost: h\r\n\r\n",
     };
     origin_begin();
-    for (embed_word k = 0u; k < sizeof(OTHER) / sizeof(OTHER[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(OTHER) / EMBED_SIZEOF(OTHER[0]); k++)
     {
         client_gets(OTHER[k], ANSWER_HEAD "\r\nfirst");
         TEST_ASSERT_FALSE_MESSAGE(client_got("first"), OTHER[k]);
@@ -732,8 +733,8 @@ void test_an_answer_past_the_fetch_buffer_is_a_502(void)
 {
     static char answer[PROTOCORE_EDGE_FETCH_BUF + 200u];
     static const char HEAD[] = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n";
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = 'b', .bytes = sizeof(answer) - 1u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = 'b', .bytes = EMBED_SIZEOF(answer) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = EMBED_SIZEOF(HEAD) - 1u);
     origin_begin();
     client_gets(REQUEST_FR, answer);
     TEST_ASSERT_TRUE(client_got("HTTP/1.1 502 "));
@@ -760,14 +761,15 @@ void test_a_key_or_a_directive_past_the_entry_is_not_stored(void)
 void test_an_answer_with_no_entry_is_a_502(void)
 {
     static const char HEAD[] = "HTTP/1.1 200 OK\r\nCache-Control: max-age=600\r\nConnection: close\r\n\r\n";
-    static char answer[sizeof(HEAD) + 1500u];
+    static char answer[EMBED_SIZEOF(HEAD) + 1500u];
     char request[] = "GET /cdn/0 HTTP/1.1\r\nHost: h\r\n\r\n";
     EMBED_STATIC_ASSERT(PROTOCORE_EDGE_CACHE_SLOTS < MAX_CONNS, "each entry needs a client, and one more asks");
     origin_begin();
     for (embed_u8 k = 0u; k < PROTOCORE_EDGE_CACHE_SLOTS; k++)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = (embed_u8)('0' + k), .bytes = sizeof(answer) - 1u);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = (embed_u8)('0' + k),
+                   .bytes = EMBED_SIZEOF(answer) - 1u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = EMBED_SIZEOF(HEAD) - 1u);
         request[9] = (char)('0' + k); // Explicit cast: a digit
         client_gets(request, answer);
         TEST_ASSERT_TRUE(client_got("X-Cache: MISS"));
@@ -811,9 +813,9 @@ void test_an_answer_with_no_entry_is_a_502(void)
 void test_a_reset_with_a_body_in_flight(void)
 {
     static const char HEAD[] = "HTTP/1.1 200 OK\r\nCache-Control: max-age=600\r\nConnection: close\r\n\r\n";
-    static char answer[sizeof(HEAD) + 1500u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = 'z', .bytes = sizeof(answer) - 1u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
+    static char answer[EMBED_SIZEOF(HEAD) + 1500u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = 'z', .bytes = EMBED_SIZEOF(answer) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = EMBED_SIZEOF(HEAD) - 1u);
     origin_begin();
     client_gets(REQUEST_FR, answer);
     connection_open(1u);
@@ -830,7 +832,7 @@ void test_a_reset_with_a_body_in_flight(void)
     TEST_ASSERT_FALSE(protocore_resp_holds_slot(1u));
     // The filler of the peer can stand before the answer. Thus the case reads the capture by its length.
     static const char LAST_CHUNK[] = "\r\n0\r\n\r\n";
-    const embed_word end_len = sizeof(LAST_CHUNK) - 1u;
+    const embed_word end_len = EMBED_SIZEOF(LAST_CHUNK) - 1u;
     embed_word len = 0u;
     embed_word body_octets = 0u;
     const embed_u8 *const sent = protocore_net_host_sent(&len);
@@ -839,7 +841,7 @@ void test_a_reset_with_a_body_in_flight(void)
     {
         body_octets += sent[at] == (embed_u8)'z' ? 1u : 0u; // Explicit cast: one octet of the body
     }
-    TEST_ASSERT_EQUAL_size_t(sizeof(answer) - sizeof(HEAD), body_octets);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(answer) - EMBED_SIZEOF(HEAD), body_octets);
     TEST_ASSERT_EQUAL_MEMORY(LAST_CHUNK, sent + len - end_len, end_len);
     origin_begin();
     client_gets(REQUEST_FR, answer);
@@ -862,7 +864,7 @@ void test_a_fetch_that_cannot_start_goes_to_the_routes(void)
         open = (embed_bool)(DialV.i32 >= 0);
         if (open)
         {
-            TEST_ASSERT_TRUE(count < sizeof(dialed) / sizeof(dialed[0]));
+            TEST_ASSERT_TRUE(count < EMBED_SIZEOF(dialed) / EMBED_SIZEOF(dialed[0]));
             dialed[count] = DialV.i32;
             count++;
         }

@@ -73,7 +73,7 @@ static const OpcUaSketchVariable VARIABLES[] = {
     {20u, "BoolValue"},   {21u, "Int32Value"}, {22u, "UInt32Value"}, {23u, "Int64Value"},
     {24u, "UInt64Value"}, {25u, "FloatValue"}, {26u, "DoubleValue"}, {27u, "StringValue"},
 };
-static const embed_u32 VARIABLE_COUNT = sizeof(VARIABLES) / sizeof(VARIABLES[0]);
+static const embed_u32 VARIABLE_COUNT = EMBED_SIZEOF(VARIABLES) / EMBED_SIZEOF(VARIABLES[0]);
 
 // The type of each typed variable, by id - OPCUA_TYPED_FIRST.
 static const OpcUaVariantType TYPED[OPCUA_TYPED_COUNT] = {

@@ -42,7 +42,7 @@ struct SyslogStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SYSLOG_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SYSLOG_OFF_CTX + sizeof(struct SyslogStorage) <= PROTOCORE_SYSLOG_BORROW,
+EMBED_STATIC_ASSERT(SYSLOG_OFF_CTX + EMBED_SIZEOF(struct SyslogStorage) <= PROTOCORE_SYSLOG_BORROW,
                     "PROTOCORE_SYSLOG_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -110,8 +110,8 @@ void protocore_syslog_init(embed_u8 *work)
     Ip.parse(work);
     SYSLOG_CTX(work)->ready = IpV.ok;
     SYSLOG_CTX(work)->port = SyslogV.collector.port;
-    copy_field(SYSLOG_CTX(work)->hostname, sizeof(SYSLOG_CTX(work)->hostname), SyslogV.header.hostname);
-    copy_field(SYSLOG_CTX(work)->app_name, sizeof(SYSLOG_CTX(work)->app_name), SyslogV.header.app_name);
+    copy_field(SYSLOG_CTX(work)->hostname, EMBED_SIZEOF(SYSLOG_CTX(work)->hostname), SyslogV.header.hostname);
+    copy_field(SYSLOG_CTX(work)->app_name, EMBED_SIZEOF(SYSLOG_CTX(work)->app_name), SyslogV.header.app_name);
     SYSLOG_CTX(work)->facility = SyslogV.header.facility;
     SyslogV.ok = SYSLOG_CTX(work)->ready;
 }
@@ -183,7 +183,7 @@ void protocore_syslog_log(embed_u8 *work)
     SyslogV.header.app_name = SYSLOG_CTX(work)->app_name;
     SyslogV.header.facility = SYSLOG_CTX(work)->facility;
     SyslogV.line.out = SYSLOG_CTX(work)->buf;
-    SyslogV.line.cap = sizeof(SYSLOG_CTX(work)->buf);
+    SyslogV.line.cap = EMBED_SIZEOF(SYSLOG_CTX(work)->buf);
     protocore_syslog_format(work);
     if (SyslogV.n == 0)
     {

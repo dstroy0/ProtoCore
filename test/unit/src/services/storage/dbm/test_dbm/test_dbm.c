@@ -82,7 +82,7 @@ static void fresh_sized(embed_u64 bytes)
 }
 static void fresh(void)
 {
-    fresh_sized(sizeof(g_disk));
+    fresh_sized(EMBED_SIZEOF(g_disk));
 }
 
 static embed_bool reboot(void)
@@ -107,7 +107,7 @@ static embed_bool get_eq(const char *k, const char *expect)
     embed_u8 buf[PROTOCORE_DBM_VAL_MAX];
     long n = protocore_dbm_get(&g_db, k,
                                (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX),
-                               buf, sizeof(buf));
+                               buf, EMBED_SIZEOF(buf));
     if (n < 0)
     {
         return EMBED_FALSE;
@@ -130,7 +130,7 @@ void test_put_get_overwrite(void)
     TEST_ASSERT_EQUAL_UINT32(2, protocore_dbm_count(&g_db));
 
     embed_u8 b[8];
-    TEST_ASSERT_EQUAL_INT(-1, protocore_dbm_get(&g_db, "missing", 7, b, sizeof(b)));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_dbm_get(&g_db, "missing", 7, b, EMBED_SIZEOF(b)));
 }
 
 void test_delete_and_contains(void)
@@ -198,15 +198,16 @@ void test_many_keys_and_collisions(void)
     char k[16], v[16];
     for (int i = 0; i < N; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("key") - 1u), "key"},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(EMBED_SIZEOF(k)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("key") - 1u), "key"},
                                                       {MMGR_FK_DEC, 4u, 0u, EMBED_NULL},
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
-        ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(v), .cap = (embed_word)(sizeof(v)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("val") - 1u), "val"}, MMGR_I64, MMGR_END},
-            .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i * 7))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(v), .cap = (embed_word)(EMBED_SIZEOF(v)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("val") - 1u), "val"},
+                                                      MMGR_I64,
+                                                      MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i * 7))}, .nvals = 1u));
         TEST_ASSERT_TRUE(put_s(k, v));
     }
     TEST_ASSERT_EQUAL_UINT32((embed_u32)N, protocore_dbm_count(&g_db));
@@ -214,15 +215,16 @@ void test_many_keys_and_collisions(void)
     TEST_ASSERT_TRUE(reboot());
     for (int i = 0; i < N; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("key") - 1u), "key"},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(EMBED_SIZEOF(k)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("key") - 1u), "key"},
                                                       {MMGR_FK_DEC, 4u, 0u, EMBED_NULL},
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
-        ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(v), .cap = (embed_word)(sizeof(v)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("val") - 1u), "val"}, MMGR_I64, MMGR_END},
-            .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i * 7))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(v), .cap = (embed_word)(EMBED_SIZEOF(v)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("val") - 1u), "val"},
+                                                      MMGR_I64,
+                                                      MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i * 7))}, .nvals = 1u));
         TEST_ASSERT_TRUE(get_eq(k, v));
     }
     TEST_ASSERT_EQUAL_UINT32((embed_u32)N, protocore_dbm_count(&g_db));
@@ -235,8 +237,8 @@ void test_index_full_fails_closed(void)
 
     for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("s") - 1u), "s"},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(EMBED_SIZEOF(k)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("s") - 1u), "s"},
                                                       {MMGR_FK_DEC, 5u, 0u, EMBED_NULL},
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
@@ -254,16 +256,16 @@ void test_bounds_and_empty_value(void)
 {
     fresh();
     char bigk[PROTOCORE_DBM_KEY_MAX + 2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bigk), .val = (embed_u8)('k'), .bytes = (sizeof(bigk)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bigk), .val = (embed_u8)('k'), .bytes = (EMBED_SIZEOF(bigk)));
     TEST_ASSERT_FALSE(protocore_dbm_put(&g_db, bigk, PROTOCORE_DBM_KEY_MAX + 1, (const embed_u8 *)"v", 1));
 
     embed_u8 bigv[PROTOCORE_DBM_VAL_MAX + 1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bigv), .val = (embed_u8)(0xAB), .bytes = (sizeof(bigv)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (bigv), .val = (embed_u8)(0xAB), .bytes = (EMBED_SIZEOF(bigv)));
     TEST_ASSERT_FALSE(protocore_dbm_put(&g_db, "k", 1, bigv, PROTOCORE_DBM_VAL_MAX + 1));
 
     TEST_ASSERT_TRUE(protocore_dbm_put(&g_db, "empty", 5, EMBED_NULL, 0));
     embed_u8 b[4];
-    TEST_ASSERT_EQUAL_INT(0, protocore_dbm_get(&g_db, "empty", 5, b, sizeof(b)));
+    TEST_ASSERT_EQUAL_INT(0, protocore_dbm_get(&g_db, "empty", 5, b, EMBED_SIZEOF(b)));
     TEST_ASSERT_TRUE(protocore_dbm_contains(&g_db, "empty", 5));
 }
 
@@ -279,11 +281,11 @@ void test_max_value_roundtrip(void)
     TEST_ASSERT_TRUE(protocore_dbm_sync(&g_db));
     TEST_ASSERT_TRUE(reboot());
     embed_u8 out[PROTOCORE_DBM_VAL_MAX];
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_DBM_VAL_MAX, protocore_dbm_get(&g_db, "big", 3, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DBM_VAL_MAX, protocore_dbm_get(&g_db, "big", 3, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(val, out, PROTOCORE_DBM_VAL_MAX);
 
     embed_u8 small[4];
-    TEST_ASSERT_EQUAL_INT(-1, protocore_dbm_get(&g_db, "big", 3, small, sizeof(small)));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_dbm_get(&g_db, "big", 3, small, EMBED_SIZEOF(small)));
 }
 
 static embed_u8 g_disk2[64 * 1024];
@@ -310,12 +312,13 @@ void test_compact_reclaims_space(void)
     for (int i = 0; i < 30; i++)
     {
         char v[32];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(v), .cap = (embed_word)(sizeof(v)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("k1-value-revision-") - 1u),
-                                                       "k1-value-revision-"},
-                                                      MMGR_I64,
-                                                      MMGR_END},
-                         .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)(v), .cap = (embed_word)(EMBED_SIZEOF(v)),
+            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("k1-value-revision-") - 1u),
+                                          "k1-value-revision-"},
+                                         MMGR_I64,
+                                         MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         TEST_ASSERT_TRUE(put_s("k1", v));
     }
     TEST_ASSERT_TRUE(protocore_dbm_del(&g_db, "k3", 2));
@@ -325,7 +328,7 @@ void test_compact_reclaims_space(void)
     embed_u64 live = protocore_dbm_live_bytes(&g_db);
     TEST_ASSERT_TRUE(live < used_before);
 
-    WalStore *dst = fresh_dest(sizeof(g_disk2));
+    WalStore *dst = fresh_dest(EMBED_SIZEOF(g_disk2));
     TEST_ASSERT_TRUE(protocore_dbm_compact(&g_db, dst));
 
     TEST_ASSERT_EQUAL_UINT32(3, protocore_dbm_count(&g_db));
@@ -346,17 +349,18 @@ void test_compact_dest_too_small_fails_closed(void)
 {
     fresh();
     char big[200];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('Z'), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('Z'), .bytes = (EMBED_SIZEOF(big)));
     for (int i = 0; i < 4; i++)
     {
         char k[8];
-        ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("key") - 1u), "key"}, MMGR_I64, MMGR_END},
-            .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(EMBED_SIZEOF(k)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("key") - 1u), "key"},
+                                                      MMGR_I64,
+                                                      MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         TEST_ASSERT_TRUE(protocore_dbm_put(
             &g_db, k, (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX),
-            (const embed_u8 *)big, sizeof(big)));
+            (const embed_u8 *)big, EMBED_SIZEOF(big)));
     }
     TEST_ASSERT_EQUAL_UINT32(4, protocore_dbm_count(&g_db));
 
@@ -365,7 +369,7 @@ void test_compact_dest_too_small_fails_closed(void)
 
     TEST_ASSERT_EQUAL_UINT32(4, protocore_dbm_count(&g_db));
     embed_u8 out[256];
-    TEST_ASSERT_EQUAL_INT(200, protocore_dbm_get(&g_db, "key0", 4, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(200, protocore_dbm_get(&g_db, "key0", 4, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(big, out, 200);
 }
 
@@ -376,7 +380,7 @@ void test_compact_source_read_failure(void)
     put_s("a", "one");
     put_s("b", "two");
     put_s("a", "one-updated");
-    WalStore *dst = fresh_dest(sizeof(g_disk2));
+    WalStore *dst = fresh_dest(EMBED_SIZEOF(g_disk2));
 
     g_fail_read = EMBED_TRUE;
     TEST_ASSERT_FALSE(protocore_dbm_compact(&g_db, dst));
@@ -393,7 +397,7 @@ void test_compact_checkpoint_failure(void)
     fresh();
     put_s("x", "10");
     put_s("y", "20");
-    WalStore *dst = fresh_dest(sizeof(g_disk2));
+    WalStore *dst = fresh_dest(EMBED_SIZEOF(g_disk2));
 
     g_fail_sync = EMBED_TRUE;
     TEST_ASSERT_FALSE(protocore_dbm_compact(&g_db, dst));
@@ -403,7 +407,7 @@ void test_compact_checkpoint_failure(void)
     TEST_ASSERT_TRUE(get_eq("x", "10"));
     TEST_ASSERT_TRUE(get_eq("y", "20"));
 
-    WalStore *dst2 = fresh_dest(sizeof(g_disk2));
+    WalStore *dst2 = fresh_dest(EMBED_SIZEOF(g_disk2));
     TEST_ASSERT_TRUE(protocore_dbm_compact(&g_db, dst2));
     TEST_ASSERT_TRUE(get_eq("x", "10"));
     TEST_ASSERT_TRUE(get_eq("y", "20"));
@@ -435,7 +439,7 @@ void test_replay_skips_malformed_records(void)
     TEST_ASSERT_TRUE(put_s("good", "yes"));
 
     embed_u8 stub[3] = {0, 0, 0};
-    TEST_ASSERT_TRUE(protocore_wal_store_append(&g_wal, stub, sizeof(stub)));
+    TEST_ASSERT_TRUE(protocore_wal_store_append(&g_wal, stub, EMBED_SIZEOF(stub)));
     TEST_ASSERT_TRUE(raw_append(0, 0, 0, EMBED_NULL, 0));
     TEST_ASSERT_TRUE(raw_append(0, PROTOCORE_DBM_KEY_MAX + 1, 0, EMBED_NULL, 0));
     TEST_ASSERT_TRUE(raw_append(0, 4, 100, "abcd", 4));
@@ -457,8 +461,8 @@ void test_reopen_rejects_a_log_with_more_keys_than_slots(void)
     char k[16];
     for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("s") - 1u), "s"},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(EMBED_SIZEOF(k)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("s") - 1u), "s"},
                                                       {MMGR_FK_DEC, 5u, 0u, EMBED_NULL},
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
@@ -479,8 +483,8 @@ void test_probe_walks_a_saturated_table_for_an_absent_key(void)
     char k[16];
     for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("s") - 1u), "s"},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(EMBED_SIZEOF(k)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("s") - 1u), "s"},
                                                       {MMGR_FK_DEC, 5u, 0u, EMBED_NULL},
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
@@ -488,7 +492,7 @@ void test_probe_walks_a_saturated_table_for_an_absent_key(void)
     }
     TEST_ASSERT_FALSE(protocore_dbm_contains(&g_db, "absent", 6));
     embed_u8 b[8];
-    TEST_ASSERT_EQUAL_INT(-1, protocore_dbm_get(&g_db, "absent", 6, b, sizeof(b)));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_dbm_get(&g_db, "absent", 6, b, EMBED_SIZEOF(b)));
     TEST_ASSERT_TRUE(get_eq("s00000", "x"));
 }
 
@@ -499,8 +503,8 @@ void test_insert_reuses_a_tombstone_in_a_saturated_table(void)
     char k[16];
     for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("s") - 1u), "s"},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(EMBED_SIZEOF(k)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("s") - 1u), "s"},
                                                       {MMGR_FK_DEC, 5u, 0u, EMBED_NULL},
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
@@ -508,8 +512,8 @@ void test_insert_reuses_a_tombstone_in_a_saturated_table(void)
     }
     for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("s") - 1u), "s"},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(EMBED_SIZEOF(k)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("s") - 1u), "s"},
                                                       {MMGR_FK_DEC, 5u, 0u, EMBED_NULL},
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
@@ -579,19 +583,19 @@ void test_put_fails_closed_when_the_log_is_full(void)
 
     fresh_sized(1024);
     embed_u8 val[200];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (val), .val = (embed_u8)('V'), .bytes = (sizeof(val)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (val), .val = (embed_u8)('V'), .bytes = (EMBED_SIZEOF(val)));
     char k[8];
     int stored = 0;
     for (int i = 0; i < 32; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("k") - 1u), "k"},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(EMBED_SIZEOF(k)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("k") - 1u), "k"},
                                                       {MMGR_FK_DEC, 2u, 0u, EMBED_NULL},
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(i))}, .nvals = 1u));
         if (!protocore_dbm_put(&g_db, k,
                                (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX),
-                               val, sizeof(val)))
+                               val, EMBED_SIZEOF(val)))
         {
             break;
         }
@@ -601,16 +605,16 @@ void test_put_fails_closed_when_the_log_is_full(void)
     TEST_ASSERT_TRUE(stored < 32);
     TEST_ASSERT_EQUAL_UINT32((embed_u32)stored, protocore_dbm_count(&g_db));
 
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("k") - 1u), "k"},
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(EMBED_SIZEOF(k)),
+                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("k") - 1u), "k"},
                                                   {MMGR_FK_DEC, 2u, 0u, EMBED_NULL},
                                                   MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VDEC((embed_u32)(stored))}, .nvals = 1u));
     TEST_ASSERT_FALSE(protocore_dbm_contains(
         &g_db, k, (embed_u16)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX)));
     embed_u8 out[256];
-    TEST_ASSERT_EQUAL_INT((long)sizeof(val), protocore_dbm_get(&g_db, "k00", 3, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(val, out, sizeof(val));
+    TEST_ASSERT_EQUAL_INT((long)EMBED_SIZEOF(val), protocore_dbm_get(&g_db, "k00", 3, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(val, out, EMBED_SIZEOF(val));
 }
 
 void test_get_fails_when_the_value_cannot_be_read_back(void)
@@ -620,7 +624,7 @@ void test_get_fails_when_the_value_cannot_be_read_back(void)
     TEST_ASSERT_TRUE(put_s("v", "payload"));
     embed_u8 out[16];
     g_fail_read = EMBED_TRUE;
-    TEST_ASSERT_EQUAL_INT(-1, protocore_dbm_get(&g_db, "v", 1, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_dbm_get(&g_db, "v", 1, out, EMBED_SIZEOF(out)));
     g_fail_read = EMBED_FALSE;
     TEST_ASSERT_TRUE(get_eq("v", "payload"));
 }
@@ -666,12 +670,12 @@ void test_compact_carries_empty_values(void)
     TEST_ASSERT_TRUE(put_s("a", "1"));
     TEST_ASSERT_TRUE(protocore_dbm_put(&g_db, "empty", 5, EMBED_NULL, 0));
 
-    WalStore *dst = fresh_dest(sizeof(g_disk2));
+    WalStore *dst = fresh_dest(EMBED_SIZEOF(g_disk2));
     TEST_ASSERT_TRUE(protocore_dbm_compact(&g_db, dst));
     TEST_ASSERT_EQUAL_UINT32(2, protocore_dbm_count(&g_db));
     TEST_ASSERT_TRUE(get_eq("a", "1"));
     embed_u8 b[4];
-    TEST_ASSERT_EQUAL_INT(0, protocore_dbm_get(&g_db, "empty", 5, b, sizeof(b)));
+    TEST_ASSERT_EQUAL_INT(0, protocore_dbm_get(&g_db, "empty", 5, b, EMBED_SIZEOF(b)));
     TEST_ASSERT_TRUE(protocore_dbm_contains(&g_db, "empty", 5));
 }
 

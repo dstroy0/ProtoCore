@@ -399,7 +399,7 @@ static const ScpiStdMsg SCPI_STD[] = {
 
 const char *protocore_scpi_std_error(embed_i16 number)
 {
-    for (embed_word i = 0; i < sizeof(SCPI_STD) / sizeof(SCPI_STD[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(SCPI_STD) / EMBED_SIZEOF(SCPI_STD[0]); i++)
     {
         if (SCPI_STD[i].number == number)
         {
@@ -415,7 +415,7 @@ void protocore_scpi_status_init(ScpiStatus *s)
     {
         return;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof(*s));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = EMBED_SIZEOF(*s));
 }
 
 void protocore_scpi_event(ScpiStatus *s, embed_u8 esr_bits)

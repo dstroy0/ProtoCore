@@ -2510,7 +2510,7 @@ The compile time configuration gives each byte of memory that the library uses:
 | `http_pool[CONN_POOL_SLOTS]` - HTTP request structs                            | BSS                            |
 | `ws_pool[MAX_WS_CONNS]` - WebSocket connection state                           | BSS                            |
 | `protocore_sse_pool[MAX_SSE_CONNS]` - SSE connection state                     | BSS                            |
-| `_queue_storage[EVT_QUEUE_DEPTH * sizeof(TcpEvt)]` - event queue backing store | BSS                            |
+| `_queue_storage[EVT_QUEUE_DEPTH * EMBED_SIZEOF(TcpEvt)]` - event queue backing store | BSS                            |
 | `_queue_struct` - `protocore_platform_queue_ctrl`                              | BSS                            |
 | HttpRoute table `HttpRouteCtx.entry[MAX_ROUTES]`                               | mmgr `secure` (persistent end) |
 

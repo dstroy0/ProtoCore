@@ -55,7 +55,7 @@ static embed_bool stage_send(embed_u8 iface, const embed_u8 *d, embed_u16 len, v
     (void)iface;
     (void)ctx;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_stage), .src = (d),
-               .bytes = ((len > sizeof(g_stage)) ? sizeof(g_stage) : len));
+               .bytes = ((len > EMBED_SIZEOF(g_stage)) ? EMBED_SIZEOF(g_stage) : len));
     return EMBED_TRUE;
 }
 
@@ -135,7 +135,7 @@ void dbench_run(void)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame1500), .src = (frame64),
                .bytes = (14)); // L2 header, then a deterministic payload
-    for (embed_word i = 14; i < sizeof(frame1500); i++)
+    for (embed_word i = 14; i < EMBED_SIZEOF(frame1500); i++)
     {
         frame1500[i] = (embed_u8)(i * 31u);
     }
@@ -152,12 +152,12 @@ void dbench_run(void)
         add_ifaces(3, sink_send);
         allow(1, 2);
         allow(1, 3);
-        DBENCH_OP("fwd ingress allow fanout x2", 20000, sink += ingress(frame64, sizeof(frame64)));
+        DBENCH_OP("fwd ingress allow fanout x2", 20000, sink += ingress(frame64, EMBED_SIZEOF(frame64)));
 
         // 2) Default-deny: interfaces registered but no rule matches - pure rule-resolution cost.
         Forward.reset(protocore_forward_span());
         add_ifaces(3, sink_send);
-        DBENCH_OP("fwd ingress default-deny", 50000, sink += ingress(frame64, sizeof(frame64)));
+        DBENCH_OP("fwd ingress default-deny", 50000, sink += ingress(frame64, EMBED_SIZEOF(frame64)));
 
         // 3) Ingress ACL: deny by EtherType at offset 12 (masked byte-pattern match), frame dropped
         //    before any forwarding rule runs.
@@ -168,7 +168,7 @@ void dbench_run(void)
         ForwardV.src_if = 1;
         ForwardV.acl.action = PROTOCORE_FWD_DENY;
         Forward.acl_add(protocore_forward_span());
-        DBENCH_OP("fwd ingress acl deny", 50000, sink += ingress(frame64, sizeof(frame64)));
+        DBENCH_OP("fwd ingress acl deny", 50000, sink += ingress(frame64, EMBED_SIZEOF(frame64)));
 
         // 4) Policy route: the same pattern primitive binds IPv4 traffic to egress if 3, taking
         //    precedence over the 1->2 fan-out rule.
@@ -180,7 +180,7 @@ void dbench_run(void)
         ForwardV.route.egress_if = 3;
         ForwardV.route.rate_cap_per_sec = 0;
         Forward.route_add(protocore_forward_span());
-        DBENCH_OP("fwd ingress policy-routed", 20000, sink += ingress(frame64, sizeof(frame64)));
+        DBENCH_OP("fwd ingress policy-routed", 20000, sink += ingress(frame64, EMBED_SIZEOF(frame64)));
 
 #if PROTOCORE_FWD_INSPECT
         // 5) Inspection hook installed: ACL -> inspector (passes this frame) -> forward.
@@ -190,7 +190,7 @@ void dbench_run(void)
         ForwardV.inspect.fn = inspect_ethertype;
         ForwardV.inspect.ctx = EMBED_NULL;
         Forward.set_inspector(protocore_forward_span());
-        DBENCH_OP("fwd ingress + inspector", 20000, sink += ingress(frame64, sizeof(frame64)));
+        DBENCH_OP("fwd ingress + inspector", 20000, sink += ingress(frame64, EMBED_SIZEOF(frame64)));
 #endif
 
         // 6) MTU-sized frame across the plane with a staging egress - decision + one frame copy,
@@ -198,8 +198,8 @@ void dbench_run(void)
         Forward.reset(protocore_forward_span());
         add_ifaces(2, stage_send);
         allow(1, 2);
-        DBENCH_BULK("fwd ingress 1500B -> egress", 5000, sizeof(frame1500),
-                    sink += ingress(frame1500, (embed_u16)sizeof(frame1500)));
+        DBENCH_BULK("fwd ingress 1500B -> egress", 5000, EMBED_SIZEOF(frame1500),
+                    sink += ingress(frame1500, (embed_u16)EMBED_SIZEOF(frame1500)));
 
         (void)sink;
         (void)g_egress_bytes;

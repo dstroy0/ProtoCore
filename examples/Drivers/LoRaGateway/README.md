@@ -40,7 +40,7 @@ if (!Lora.init(lora_work, &g_bus, &cfg))
 
 Lora.set_rx(lora_work, &g_bus);
 
-int n = Lora.recv(lora_work, &g_bus, buf, sizeof(buf), &rssi);
+int n = Lora.recv(lora_work, &g_bus, buf, EMBED_SIZEOF(buf), &rssi);
 if (n > 0)
 {
     protocore_lora_header h = {};

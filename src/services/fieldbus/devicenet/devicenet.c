@@ -178,7 +178,7 @@ void protocore_devicenet_build_explicit(const embed_u8 *work)
     out->extended = EMBED_FALSE;
     out->rtr = EMBED_FALSE;
     out->dlc = (embed_u8)(1 + body_len);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out->data, .val = 0, .bytes = sizeof(out->data));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out->data, .val = 0, .bytes = EMBED_SIZEOF(out->data));
     DevicenetV.msg_header_args.frag = EMBED_FALSE;
     DevicenetV.msg_header_args.xid = EMBED_FALSE;
     DevicenetV.msg_header_args.mac_id = mac_id;
@@ -226,7 +226,7 @@ void protocore_devicenet_build_fragment(const embed_u8 *work)
     out->extended = EMBED_FALSE;
     out->rtr = EMBED_FALSE;
     out->dlc = (embed_u8)(2 + data_len);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out->data, .val = 0, .bytes = sizeof(out->data));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out->data, .val = 0, .bytes = EMBED_SIZEOF(out->data));
     DevicenetV.msg_header_args.frag = EMBED_TRUE;
     DevicenetV.msg_header_args.xid = xid;
     DevicenetV.msg_header_args.mac_id = mac_id;
@@ -250,7 +250,7 @@ void protocore_devicenet_frag_reset(const embed_u8 *work)
 
     if (rx)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = rx, .val = 0, .bytes = sizeof(*rx));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = rx, .val = 0, .bytes = EMBED_SIZEOF(*rx));
     }
 }
 

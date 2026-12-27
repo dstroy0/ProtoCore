@@ -36,23 +36,23 @@ void test_envelope_field_layout(void)
     embed_u8 out[16];
     EspnowV.encode_args.type = 0x42;
     EspnowV.encode_args.payload = PAYLOAD;
-    EspnowV.encode_args.len = sizeof(PAYLOAD);
+    EspnowV.encode_args.len = EMBED_SIZEOF(PAYLOAD);
     EspnowV.encode_args.out = out;
-    EspnowV.encode_args.cap = sizeof(out);
+    EspnowV.encode_args.cap = EMBED_SIZEOF(out);
     Espnow.encode(protocore_espnow_span());
     const embed_word n = EspnowV.n;
-    TEST_ASSERT_EQUAL_size_t(PROTOCORE_ESPNOW_HDR + sizeof(PAYLOAD), n);
+    TEST_ASSERT_EQUAL_size_t(PROTOCORE_ESPNOW_HDR + EMBED_SIZEOF(PAYLOAD), n);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_ESPNOW_MAGIC, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x42, out[1]);
-    TEST_ASSERT_EQUAL_HEX8(sizeof(PAYLOAD), out[2]);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, out + PROTOCORE_ESPNOW_HDR, sizeof(PAYLOAD));
+    TEST_ASSERT_EQUAL_HEX8(EMBED_SIZEOF(PAYLOAD), out[2]);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, out + PROTOCORE_ESPNOW_HDR, EMBED_SIZEOF(PAYLOAD));
 
     // A message with no payload is the header alone.
     EspnowV.encode_args.type = 0x01;
     EspnowV.encode_args.payload = EMBED_NULL;
     EspnowV.encode_args.len = 0;
     EspnowV.encode_args.out = out;
-    EspnowV.encode_args.cap = sizeof(out);
+    EspnowV.encode_args.cap = EMBED_SIZEOF(out);
     Espnow.encode(protocore_espnow_span());
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_ESPNOW_HDR, EspnowV.n);
     TEST_ASSERT_EQUAL_HEX8(0x00, out[2]);
@@ -64,13 +64,13 @@ void test_encode_decode_round_trip(void)
 {
     static const embed_u8 PAYLOAD[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     embed_u8 wire[32];
-    for (embed_word len = 0; len <= sizeof(PAYLOAD); len++)
+    for (embed_word len = 0; len <= EMBED_SIZEOF(PAYLOAD); len++)
     {
         EspnowV.encode_args.type = 0x7F;
         EspnowV.encode_args.payload = PAYLOAD;
         EspnowV.encode_args.len = len;
         EspnowV.encode_args.out = wire;
-        EspnowV.encode_args.cap = sizeof(wire);
+        EspnowV.encode_args.cap = EMBED_SIZEOF(wire);
         Espnow.encode(protocore_espnow_span());
         const embed_word n = EspnowV.n;
         TEST_ASSERT_EQUAL_size_t(PROTOCORE_ESPNOW_HDR + len, n);
@@ -103,9 +103,9 @@ void test_decode_requires_the_declared_length_exactly(void)
     embed_u8 wire[16];
     EspnowV.encode_args.type = 0x10;
     EspnowV.encode_args.payload = PAYLOAD;
-    EspnowV.encode_args.len = sizeof(PAYLOAD);
+    EspnowV.encode_args.len = EMBED_SIZEOF(PAYLOAD);
     EspnowV.encode_args.out = wire;
-    EspnowV.encode_args.cap = sizeof(wire);
+    EspnowV.encode_args.cap = EMBED_SIZEOF(wire);
     Espnow.encode(protocore_espnow_span());
     const embed_word n = EspnowV.n;
 
@@ -161,9 +161,9 @@ void test_decode_requires_the_magic_octet(void)
     embed_u8 wire[16];
     EspnowV.encode_args.type = 0x01;
     EspnowV.encode_args.payload = PAYLOAD;
-    EspnowV.encode_args.len = sizeof(PAYLOAD);
+    EspnowV.encode_args.len = EMBED_SIZEOF(PAYLOAD);
     EspnowV.encode_args.out = wire;
-    EspnowV.encode_args.cap = sizeof(wire);
+    EspnowV.encode_args.cap = EMBED_SIZEOF(wire);
     Espnow.encode(protocore_espnow_span());
     const embed_word n = EspnowV.n;
 
@@ -199,7 +199,7 @@ void test_decode_fails_closed(void)
     const embed_u8 *payload;
     embed_word plen;
     EspnowV.decode_args.buf = SHORT;
-    EspnowV.decode_args.len = sizeof(SHORT);
+    EspnowV.decode_args.len = EMBED_SIZEOF(SHORT);
     EspnowV.decode_args.type = &type;
     EspnowV.decode_args.payload = &payload;
     EspnowV.decode_args.plen = &plen;
@@ -216,7 +216,7 @@ void test_decode_fails_closed(void)
     // Every output is optional: a caller that wants only the verdict passes none of them.
     static const embed_u8 OK3[3] = {PROTOCORE_ESPNOW_MAGIC, 0x05, 0x00};
     EspnowV.decode_args.buf = OK3;
-    EspnowV.decode_args.len = sizeof(OK3);
+    EspnowV.decode_args.len = EMBED_SIZEOF(OK3);
     EspnowV.decode_args.type = EMBED_NULL;
     EspnowV.decode_args.payload = EMBED_NULL;
     EspnowV.decode_args.plen = EMBED_NULL;
@@ -233,12 +233,12 @@ void test_payload_cap_is_the_radio_limit_less_the_header(void)
     TEST_ASSERT_EQUAL_INT(3, PROTOCORE_ESPNOW_HDR);
     TEST_ASSERT_EQUAL_INT(250 - PROTOCORE_ESPNOW_HDR, PROTOCORE_ESPNOW_MAX_PAYLOAD);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_max), .val = (embed_u8)(0x5A), .bytes = (sizeof(g_max)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_max), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(g_max)));
     EspnowV.encode_args.type = 0x01;
     EspnowV.encode_args.payload = g_max;
     EspnowV.encode_args.len = PROTOCORE_ESPNOW_MAX_PAYLOAD;
     EspnowV.encode_args.out = g_frame;
-    EspnowV.encode_args.cap = sizeof(g_frame);
+    EspnowV.encode_args.cap = EMBED_SIZEOF(g_frame);
     Espnow.encode(protocore_espnow_span());
     const embed_word n = EspnowV.n;
     TEST_ASSERT_EQUAL_size_t(250, n);
@@ -249,7 +249,7 @@ void test_payload_cap_is_the_radio_limit_less_the_header(void)
     EspnowV.encode_args.payload = g_max;
     EspnowV.encode_args.len = PROTOCORE_ESPNOW_MAX_PAYLOAD + 1;
     EspnowV.encode_args.out = g_frame;
-    EspnowV.encode_args.cap = sizeof(g_frame);
+    EspnowV.encode_args.cap = EMBED_SIZEOF(g_frame);
     Espnow.encode(protocore_espnow_span());
     TEST_ASSERT_EQUAL_size_t(0, EspnowV.n);
 }
@@ -264,7 +264,7 @@ void test_encode_fails_closed(void)
     EspnowV.encode_args.payload = PAYLOAD;
     EspnowV.encode_args.len = 4;
     EspnowV.encode_args.out = EMBED_NULL;
-    EspnowV.encode_args.cap = sizeof(out);
+    EspnowV.encode_args.cap = EMBED_SIZEOF(out);
     Espnow.encode(protocore_espnow_span());
     TEST_ASSERT_EQUAL_size_t(0, EspnowV.n);
     EspnowV.encode_args.type = 0x01;
@@ -415,12 +415,12 @@ void test_radio_binding_reports_no_radio(void)
     EspnowV.send_args.mac = MAC;
     EspnowV.send_args.type = 0x01;
     EspnowV.send_args.payload = PAYLOAD;
-    EspnowV.send_args.len = sizeof(PAYLOAD);
+    EspnowV.send_args.len = EMBED_SIZEOF(PAYLOAD);
     Espnow.send(protocore_espnow_span());
     TEST_ASSERT_FALSE(EspnowV.ok);
     EspnowV.broadcast_args.type = 0x01;
     EspnowV.broadcast_args.payload = PAYLOAD;
-    EspnowV.broadcast_args.len = sizeof(PAYLOAD);
+    EspnowV.broadcast_args.len = EMBED_SIZEOF(PAYLOAD);
     Espnow.broadcast(protocore_espnow_span());
     TEST_ASSERT_FALSE(EspnowV.ok);
 

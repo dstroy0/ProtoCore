@@ -75,29 +75,29 @@ static void sign_and_check(embed_u8 set)
     TEST_ASSERT_TRUE(Tpm.startup(work));
     embed_u32 key = 0u;
     embed_word got = 0u;
-    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, set, &key, s_pk, sizeof(s_pk), &got));
+    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, set, &key, s_pk, EMBED_SIZEOF(s_pk), &got));
     TEST_ASSERT_EQUAL_size_t(pk_len, got);
     embed_word again = 0u;
-    TEST_ASSERT_TRUE(Tpm.mldsa_public(work, key, set, s_pk_again, sizeof(s_pk_again), &again));
+    TEST_ASSERT_TRUE(Tpm.mldsa_public(work, key, set, s_pk_again, EMBED_SIZEOF(s_pk_again), &again));
     TEST_ASSERT_EQUAL_size_t(pk_len, again);
     TEST_ASSERT_EQUAL_MEMORY(s_pk, s_pk_again, pk_len);
 
     embed_u32 sequence = 0u;
-    TEST_ASSERT_TRUE(Tpm.sign_begin(work, key, s_context, sizeof(s_context), &sequence));
+    TEST_ASSERT_TRUE(Tpm.sign_begin(work, key, s_context, EMBED_SIZEOF(s_context), &sequence));
     TEST_ASSERT_TRUE(Tpm.sign_feed(work, sequence, s_message, 1u));
     TEST_ASSERT_TRUE(Tpm.sign_feed(work, sequence, s_message + 1u, 1500u));
     TEST_ASSERT_TRUE(Tpm.sign_feed(work, sequence, s_message + 1501u, TEST_TPM_MESSAGE_BYTES - 1501u));
     embed_word sig_got = 0u;
-    TEST_ASSERT_TRUE(Tpm.mldsa_sign_end(work, sequence, key, set, s_sig, sizeof(s_sig), &sig_got));
+    TEST_ASSERT_TRUE(Tpm.mldsa_sign_end(work, sequence, key, set, s_sig, EMBED_SIZEOF(s_sig), &sig_got));
     TEST_ASSERT_EQUAL_size_t(sig_len, sig_got);
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_TPM_RC_SUCCESS, Tpm.response_code(work));
 
     // The key of the model is the private key of the same seed. Thus the library makes the expected signature from
     // that seed, and the public key must match too.
     const MlDsaMessage whole = {.octets = s_message,
-                                .len = sizeof(s_message),
+                                .len = EMBED_SIZEOF(s_message),
                                 .context = s_context,
-                                .context_len = sizeof(s_context),
+                                .context_len = EMBED_SIZEOF(s_context),
                                 .form = IDEMIP_ML_DSA_PURE};
     TEST_ASSERT_TRUE(ml_dsa.verify(s_work, set, s_pk, pk_len, &whole, s_sig, sig_got));
     const protocore_tpm_dev_object *const object = &s_part.objects[key - PROTOCORE_TPM_DEV_OBJECT_BASE];
@@ -152,12 +152,13 @@ void test_the_same_template_gives_the_same_key(void)
     TEST_ASSERT_TRUE(Tpm.startup(work));
     embed_u32 key = 0u;
     embed_word len = 0u;
-    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, EMBED_SIZEOF(s_pk), &len));
     protocore_tpm_dev_power_cycle(&s_part);
     TEST_ASSERT_TRUE(Tpm.begin(work, &s_spi));
     TEST_ASSERT_TRUE(Tpm.startup(work));
     embed_word again = 0u;
-    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk_again, sizeof(s_pk_again), &again));
+    TEST_ASSERT_TRUE(
+        Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk_again, EMBED_SIZEOF(s_pk_again), &again));
     TEST_ASSERT_EQUAL_size_t(len, again);
     TEST_ASSERT_EQUAL_MEMORY(s_pk, s_pk_again, len);
 }
@@ -171,7 +172,7 @@ void test_startup_and_a_command_before_it(void)
     TEST_ASSERT_TRUE(Tpm.begin(work, &s_i2c));
     embed_u32 key = 0u;
     embed_word len = 0u;
-    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, EMBED_SIZEOF(s_pk), &len));
     TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_RC_INITIALIZE, Tpm.response_code(work));
     TEST_ASSERT_TRUE(Tpm.startup(work));
     TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_RC_SUCCESS, Tpm.response_code(work));
@@ -191,14 +192,14 @@ void test_a_sequence_ends_only_with_its_own_key(void)
     embed_u32 first = 0u;
     embed_u32 second = 0u;
     embed_word len = 0u;
-    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &first, s_pk, sizeof(s_pk), &len));
-    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &second, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &first, s_pk, EMBED_SIZEOF(s_pk), &len));
+    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &second, s_pk, EMBED_SIZEOF(s_pk), &len));
     embed_u32 sequence = 0u;
     TEST_ASSERT_TRUE(Tpm.sign_begin(work, first, EMBED_NULL, 0u, &sequence));
     TEST_ASSERT_TRUE(Tpm.sign_feed(work, sequence, s_message, 10u));
     embed_word sig_len = 0u;
     TEST_ASSERT_FALSE(
-        Tpm.mldsa_sign_end(work, sequence, second, PROTOCORE_TPM_MLDSA_44, s_sig, sizeof(s_sig), &sig_len));
+        Tpm.mldsa_sign_end(work, sequence, second, PROTOCORE_TPM_MLDSA_44, s_sig, EMBED_SIZEOF(s_sig), &sig_len));
     TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_DEV_RC_SIGN_CONTEXT_KEY, Tpm.response_code(work));
     TEST_ASSERT_TRUE(Tpm.flush(work, sequence));
     TEST_ASSERT_FALSE(Tpm.flush(work, sequence));
@@ -217,10 +218,10 @@ void test_a_refusal_gives_its_code(void)
     embed_word len = 0u;
     s_part.refuse_code = PROTOCORE_TPM_DEV_CC_CREATE_PRIMARY;
     s_part.refuse_rc = PROTOCORE_TPM_DEV_RC_OBJECT_MEMORY;
-    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, EMBED_SIZEOF(s_pk), &len));
     TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_DEV_RC_OBJECT_MEMORY, Tpm.response_code(work));
     s_part.refuse_code = 0u;
-    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, EMBED_SIZEOF(s_pk), &len));
     assert_clean_bus();
 }
 
@@ -236,10 +237,10 @@ void test_a_bus_fault_in_a_command(void)
     embed_u32 key = 0u;
     embed_word len = 0u;
     protocore_bus_host_fail_next(1u);
-    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, EMBED_SIZEOF(s_pk), &len));
     TEST_ASSERT_EQUAL_HEX32(PROTOCORE_TPM_RC_NONE, Tpm.response_code(work));
     TEST_ASSERT_EQUAL_UINT32(commands, s_part.commands);
-    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, EMBED_SIZEOF(s_pk), &len));
     TEST_ASSERT_EQUAL_UINT32(commands + 1u, s_part.commands);
     assert_clean_bus();
 }
@@ -263,9 +264,9 @@ void test_bad_arguments_move_nothing(void)
     embed_u32 sequence = 0u;
     embed_u32 key = 0u;
     embed_word len = 0u;
-    TEST_ASSERT_FALSE(Tpm.sign_begin(work, 0x80000000u, long_context, sizeof(long_context), &sequence));
+    TEST_ASSERT_FALSE(Tpm.sign_begin(work, 0x80000000u, long_context, EMBED_SIZEOF(long_context), &sequence));
     TEST_ASSERT_FALSE(Tpm.sign_feed(work, 0x80000100u, EMBED_NULL, 4u));
-    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, 3u, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, 3u, &key, s_pk, EMBED_SIZEOF(s_pk), &len));
     const TpmLink bad = {.bus = 2u};
     TEST_ASSERT_FALSE(Tpm.begin(work, &bad));
     TEST_ASSERT_EQUAL_UINT32(before, protocore_bus_host_count());
@@ -282,8 +283,8 @@ void test_a_public_key_too_long_for_the_buffer(void)
     embed_word len = 0u;
     TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_65, &key, s_pk, 100u, &len));
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TPM_DEV_IDLE, s_part.state);
-    TEST_ASSERT_TRUE(Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_65, s_pk, sizeof(s_pk), &len));
-    TEST_ASSERT_FALSE(Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_TRUE(Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_65, s_pk, EMBED_SIZEOF(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk, EMBED_SIZEOF(s_pk), &len));
     assert_clean_bus();
 }
 
@@ -308,17 +309,17 @@ static embed_u32 run_the_flow(const TpmLink *link)
         return passed;
     }
     passed++;
-    if (!Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len))
+    if (!Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, EMBED_SIZEOF(s_pk), &len))
     {
         return passed;
     }
     passed++;
-    if (!Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk_again, sizeof(s_pk_again), &len))
+    if (!Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk_again, EMBED_SIZEOF(s_pk_again), &len))
     {
         return passed;
     }
     passed++;
-    if (!Tpm.sign_begin(work, key, s_context, sizeof(s_context), &sequence))
+    if (!Tpm.sign_begin(work, key, s_context, EMBED_SIZEOF(s_context), &sequence))
     {
         return passed;
     }
@@ -328,7 +329,7 @@ static embed_u32 run_the_flow(const TpmLink *link)
         return passed;
     }
     passed++;
-    if (!Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, s_sig, sizeof(s_sig), &len))
+    if (!Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, s_sig, EMBED_SIZEOF(s_sig), &len))
     {
         return passed;
     }
@@ -395,7 +396,7 @@ void test_a_part_that_hangs_times_out(void)
 
     const embed_u32 hidden[] = {PROTOCORE_TPM_DEV_STS_COMMAND_READY, PROTOCORE_TPM_DEV_STS_DATA_AVAIL,
                                 PROTOCORE_TPM_DEV_STS_VALID};
-    for (embed_u32 i = 0u; i < sizeof(hidden) / sizeof(hidden[0]); i++)
+    for (embed_u32 i = 0u; i < EMBED_SIZEOF(hidden) / EMBED_SIZEOF(hidden[0]); i++)
     {
         s_part.sts_hidden = hidden[i];
         TEST_ASSERT_FALSE(Tpm.startup(work));
@@ -408,7 +409,7 @@ void test_a_part_that_hangs_times_out(void)
     // A part of a message of 200 bytes is longer than one block. A part that does not set Expect after the first
     // block takes no more of the command.
     embed_u32 sequence = 0u;
-    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, EMBED_SIZEOF(s_pk), &len));
     TEST_ASSERT_TRUE(Tpm.sign_begin(work, key, EMBED_NULL, 0u, &sequence));
     s_part.sts_hidden = PROTOCORE_TPM_DEV_STS_EXPECT;
     TEST_ASSERT_FALSE(Tpm.sign_feed(work, sequence, s_message, 200u));
@@ -416,9 +417,9 @@ void test_a_part_that_hangs_times_out(void)
 
     // A burstCount of 0 is a part that never takes a byte.
     s_part.burst = 0u;
-    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, EMBED_SIZEOF(s_pk), &len));
     s_part.burst = 64u;
-    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, EMBED_SIZEOF(s_pk), &len));
 }
 
 // A part that gives bytes past the size in the header keeps dataAvail set. The driver must not end the command
@@ -460,7 +461,7 @@ static const TestTpmCorruption s_corruptions[] = {
 void test_a_changed_response_byte_fails_the_call(void)
 {
     embed_u8 *const work = protocore_tpm_span();
-    for (embed_u32 i = 0u; i < sizeof(s_corruptions) / sizeof(s_corruptions[0]); i++)
+    for (embed_u32 i = 0u; i < EMBED_SIZEOF(s_corruptions) / EMBED_SIZEOF(s_corruptions[0]); i++)
     {
         const TestTpmCorruption *const corruption = &s_corruptions[i];
         TEST_ASSERT_TRUE(protocore_tpm_dev_place_spi(&s_part, TEST_TPM_SPI_HOST, TEST_TPM_CS_PIN));
@@ -471,7 +472,7 @@ void test_a_changed_response_byte_fails_the_call(void)
         if (corruption->command != 0u)
         {
             TEST_ASSERT_TRUE(Tpm.startup(work));
-            TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len));
+            TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, EMBED_SIZEOF(s_pk), &len));
         }
         if (corruption->command == 3u)
         {
@@ -490,11 +491,11 @@ void test_a_changed_response_byte_fails_the_call(void)
         }
         else if (corruption->command == 2u)
         {
-            ok = Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk, sizeof(s_pk), &len);
+            ok = Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk, EMBED_SIZEOF(s_pk), &len);
         }
         else
         {
-            ok = Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, s_sig, sizeof(s_sig), &len);
+            ok = Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, s_sig, EMBED_SIZEOF(s_sig), &len);
         }
         TEST_ASSERT_FALSE_MESSAGE(ok, corruption->wrong);
     }
@@ -555,7 +556,7 @@ void test_a_refused_part_of_a_message(void)
     embed_u32 key = 0u;
     embed_u32 sequence = 0u;
     embed_word len = 0u;
-    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), &len));
+    TEST_ASSERT_TRUE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, EMBED_SIZEOF(s_pk), &len));
     TEST_ASSERT_TRUE(Tpm.sign_begin(work, key, EMBED_NULL, 0u, &sequence));
     const embed_u32 commands = s_part.commands;
     TEST_ASSERT_TRUE(Tpm.sign_feed(work, sequence, EMBED_NULL, 0u));
@@ -582,17 +583,18 @@ void test_each_entry_refuses_a_missing_argument(void)
     embed_word len = 0u;
     TEST_ASSERT_FALSE(Tpm.begin(EMBED_NULL, &s_spi));
     TEST_ASSERT_FALSE(Tpm.begin(work, EMBED_NULL));
-    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, EMBED_NULL, s_pk, sizeof(s_pk), &len));
-    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, EMBED_NULL, sizeof(s_pk), &len));
-    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, sizeof(s_pk), EMBED_NULL));
-    TEST_ASSERT_FALSE(Tpm.mldsa_public(work, key, 3u, s_pk, sizeof(s_pk), &len));
-    TEST_ASSERT_FALSE(Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, EMBED_NULL, sizeof(s_pk), &len));
-    TEST_ASSERT_FALSE(Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk, sizeof(s_pk), EMBED_NULL));
+    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, EMBED_NULL, s_pk, EMBED_SIZEOF(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, EMBED_NULL, EMBED_SIZEOF(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_primary(work, PROTOCORE_TPM_MLDSA_44, &key, s_pk, EMBED_SIZEOF(s_pk), EMBED_NULL));
+    TEST_ASSERT_FALSE(Tpm.mldsa_public(work, key, 3u, s_pk, EMBED_SIZEOF(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, EMBED_NULL, EMBED_SIZEOF(s_pk), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_public(work, key, PROTOCORE_TPM_MLDSA_44, s_pk, EMBED_SIZEOF(s_pk), EMBED_NULL));
     TEST_ASSERT_FALSE(Tpm.sign_begin(work, key, EMBED_NULL, 0u, EMBED_NULL));
     TEST_ASSERT_FALSE(Tpm.sign_begin(work, key, EMBED_NULL, 3u, &sequence));
-    TEST_ASSERT_FALSE(Tpm.mldsa_sign_end(work, sequence, key, 3u, s_sig, sizeof(s_sig), &len));
-    TEST_ASSERT_FALSE(Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, EMBED_NULL, sizeof(s_sig), &len));
+    TEST_ASSERT_FALSE(Tpm.mldsa_sign_end(work, sequence, key, 3u, s_sig, EMBED_SIZEOF(s_sig), &len));
     TEST_ASSERT_FALSE(
-        Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, s_sig, sizeof(s_sig), EMBED_NULL));
+        Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, EMBED_NULL, EMBED_SIZEOF(s_sig), &len));
+    TEST_ASSERT_FALSE(
+        Tpm.mldsa_sign_end(work, sequence, key, PROTOCORE_TPM_MLDSA_44, s_sig, EMBED_SIZEOF(s_sig), EMBED_NULL));
     TEST_ASSERT_EQUAL_UINT32(before, protocore_bus_host_count());
 }

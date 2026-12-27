@@ -93,7 +93,7 @@ static void coaps_rng(embed_u8 *out, embed_word len)
 static void coap_info(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
-    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)millis())), MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (embed_word)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u); }());
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned long)millis())), MMGR_VU64((embed_u64)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (embed_word)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u); }());
     if (n < 0)
     {
         n = 0;
@@ -125,7 +125,7 @@ static void coap_hello(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
     static const char msg[] = "hello from a deterministic CoAPs server";
-    embed_word n = sizeof(msg) - 1;
+    embed_word n = EMBED_SIZEOF(msg) - 1;
     if (n > resp->payload_cap)
     {
         n = resp->payload_cap;
@@ -169,10 +169,10 @@ void setup()
     Coap.add_resource(protocore_coap_span());
 
     CoapsServerV.identity.cert_der = COAPS_CERT_DER;
-    CoapsServerV.identity.cert_len = sizeof(COAPS_CERT_DER);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (COAPS_ED25519_SEED), .bytes = (sizeof CoapsServerV.identity.ed25519_seed));
+    CoapsServerV.identity.cert_len = EMBED_SIZEOF(COAPS_CERT_DER);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (COAPS_ED25519_SEED), .bytes = (EMBED_SIZEOF(CoapsServerV.identity.ed25519_seed)));
     // A fresh HelloRetryRequest cookie secret per boot.
-    esp_fill_random(CoapsServerV.identity.cookie_key, sizeof CoapsServerV.identity.cookie_key);
+    esp_fill_random(CoapsServerV.identity.cookie_key, EMBED_SIZEOF(CoapsServerV.identity.cookie_key));
     CoapsServerV.identity.rng = coaps_rng;
     CoapsServerV.bind.port = PROTOCORE_COAPS_PORT;
     CoapsServer.begin(protocore_coaps_server_span());

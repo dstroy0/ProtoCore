@@ -57,7 +57,7 @@ struct StatsdStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define STATSD_OFF_CTX 0u
-EMBED_STATIC_ASSERT(STATSD_OFF_CTX + sizeof(struct StatsdStorage) <= PROTOCORE_STATSD_BORROW,
+EMBED_STATIC_ASSERT(STATSD_OFF_CTX + EMBED_SIZEOF(struct StatsdStorage) <= PROTOCORE_STATSD_BORROW,
                     "PROTOCORE_STATSD_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -189,7 +189,7 @@ void protocore_statsd_init(embed_u8 *work)
     if (StatsdV.tags.global && StatsdV.tags.global[0])
     {
         (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = STATSD_CTX(work)->tags, .src = StatsdV.tags.global,
-                         .cap = sizeof(STATSD_CTX(work)->tags));
+                         .cap = EMBED_SIZEOF(STATSD_CTX(work)->tags));
     }
     else
     {
@@ -280,7 +280,7 @@ static void statsd_emit(embed_u8 *work)
     }
     StatsdV.tags.metric = STATSD_CTX(work)->tags[0] ? STATSD_CTX(work)->tags : EMBED_NULL;
     StatsdV.line.out = STATSD_CTX(work)->buf;
-    StatsdV.line.cap = sizeof(STATSD_CTX(work)->buf);
+    StatsdV.line.cap = EMBED_SIZEOF(STATSD_CTX(work)->buf);
     protocore_statsd_format(work);
     if (StatsdV.n == 0)
     {

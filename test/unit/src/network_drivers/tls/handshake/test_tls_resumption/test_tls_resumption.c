@@ -79,9 +79,9 @@ static void ticket_key_init(embed_u8 *context, const embed_u8 *key)
 void setUp(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_server_config), .val = (embed_u8)(0),
-               .bytes = (sizeof(g_server_config)));
+               .bytes = (EMBED_SIZEOF(g_server_config)));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_client_config), .val = (embed_u8)(0),
-               .bytes = (sizeof(g_client_config)));
+               .bytes = (EMBED_SIZEOF(g_client_config)));
     ticket_key_init(g_ticket_key_one, TICKET_KEY_ONE);
     ticket_key_init(g_ticket_key_two, TICKET_KEY_TWO);
 
@@ -178,7 +178,7 @@ static embed_word client_hello_write(void)
 {
     TlsConnectionV.conn = &g_client_conn;
     TlsConnectionV.out_args.out = g_client_out;
-    TlsConnectionV.out_args.out_cap = sizeof(g_client_out);
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(g_client_out);
     TlsConnection.start(EMBED_NULL);
     const embed_word hello_length = TlsConnectionV.n;
     TEST_ASSERT_NOT_EQUAL_MESSAGE(0u, hello_length, "the client wrote no ClientHello");
@@ -189,14 +189,15 @@ static embed_word client_hello_write(void)
 // sends after it. The result is the length of the ticket record.
 static embed_word handshake_run(embed_word hello_length)
 {
-    const int flight = records_feed(&g_server_conn, g_client_out, hello_length, g_server_out, sizeof(g_server_out));
+    const int flight =
+        records_feed(&g_server_conn, g_client_out, hello_length, g_server_out, EMBED_SIZEOF(g_server_out));
     TEST_ASSERT_GREATER_THAN_MESSAGE(0, flight, "the server wrote no flight");
     const int finished =
-        records_feed(&g_client_conn, g_server_out, (embed_word)flight, g_client_out, sizeof(g_client_out));
+        records_feed(&g_client_conn, g_server_out, (embed_word)flight, g_client_out, EMBED_SIZEOF(g_client_out));
     TEST_ASSERT_GREATER_THAN_MESSAGE(0, finished, "the client wrote no Finished");
     TEST_ASSERT_TRUE_MESSAGE(established(&g_client_conn), "the client did not complete");
     const int ticket =
-        records_feed(&g_server_conn, g_client_out, (embed_word)finished, g_server_out, sizeof(g_server_out));
+        records_feed(&g_server_conn, g_client_out, (embed_word)finished, g_server_out, EMBED_SIZEOF(g_server_out));
     TEST_ASSERT_TRUE_MESSAGE(established(&g_server_conn), "the server did not complete");
     TEST_ASSERT_EQUAL_UINT8(0u, alert_of(&g_server_conn));
     TEST_ASSERT_GREATER_OR_EQUAL(0, ticket);
@@ -212,7 +213,7 @@ static embed_word client_open(const embed_u8 *record, embed_word length)
     TlsConnectionV.io.rec = record;
     TlsConnectionV.io.rec_len = length;
     TlsConnectionV.out_args.out = plain;
-    TlsConnectionV.out_args.out_cap = sizeof(plain);
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(plain);
     TlsConnectionV.out_args.out_len = &plain_length;
     TlsConnection.open_app(EMBED_NULL);
     TEST_ASSERT_TRUE_MESSAGE(TlsConnectionV.ok, "the client refused a record of the server");
@@ -229,9 +230,9 @@ static void application_data_check(void)
 
     TlsConnectionV.conn = &g_client_conn;
     TlsConnectionV.io.data = PING;
-    TlsConnectionV.io.len = sizeof(PING);
+    TlsConnectionV.io.len = EMBED_SIZEOF(PING);
     TlsConnectionV.out_args.out = record;
-    TlsConnectionV.out_args.out_cap = sizeof(record);
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(record);
     TlsConnection.seal_app(EMBED_NULL);
     const embed_word sealed = TlsConnectionV.n;
     TEST_ASSERT_NOT_EQUAL(0u, sealed);
@@ -239,29 +240,29 @@ static void application_data_check(void)
     TlsConnectionV.io.rec = record;
     TlsConnectionV.io.rec_len = sealed;
     TlsConnectionV.out_args.out = plain;
-    TlsConnectionV.out_args.out_cap = sizeof(plain);
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(plain);
     TlsConnectionV.out_args.out_len = &plain_length;
     TlsConnection.open_app(EMBED_NULL);
     TEST_ASSERT_TRUE(TlsConnectionV.ok);
-    TEST_ASSERT_EQUAL_UINT(sizeof(PING), plain_length);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(PING, plain, sizeof(PING));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(PING), plain_length);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(PING, plain, EMBED_SIZEOF(PING));
 
     TlsConnectionV.conn = &g_server_conn;
     TlsConnectionV.io.data = PING;
-    TlsConnectionV.io.len = sizeof(PING);
+    TlsConnectionV.io.len = EMBED_SIZEOF(PING);
     TlsConnectionV.out_args.out = record;
-    TlsConnectionV.out_args.out_cap = sizeof(record);
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(record);
     TlsConnection.seal_app(EMBED_NULL);
     const embed_word sealed_back = TlsConnectionV.n;
     TEST_ASSERT_NOT_EQUAL(0u, sealed_back);
-    TEST_ASSERT_EQUAL_UINT(sizeof(PING), client_open(record, sealed_back));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(PING), client_open(record, sealed_back));
 }
 
 // A full handshake, and the ticket that it gives the client in g_ticket.
 static void first_ticket_get(void)
 {
     g_client_config.ticket_store = &g_ticket;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_ticket), .val = (embed_u8)(0), .bytes = (sizeof(g_ticket)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_ticket), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_ticket)));
     ends_init();
     const embed_word ticket_length = handshake_run(client_hello_write());
     TEST_ASSERT_GREATER_THAN_MESSAGE(0u, ticket_length, "the server sent no NewSessionTicket");
@@ -297,7 +298,8 @@ void test_a_ticket_resumes_the_session(void)
     g_client_config.now_seconds = ISSUE_SECONDS + 10u;
     g_client_config.resume_ticket = &g_ticket;
     g_client_config.ticket_store = &g_next_ticket;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_next_ticket), .val = (embed_u8)(0), .bytes = (sizeof(g_next_ticket)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_next_ticket), .val = (embed_u8)(0),
+               .bytes = (EMBED_SIZEOF(g_next_ticket)));
     ends_init();
     const embed_word ticket_length = handshake_run(client_hello_write());
     TEST_ASSERT_TRUE_MESSAGE(g_server_conn.psk_resumed, "the server did not accept the ticket");
@@ -321,8 +323,8 @@ void test_a_binder_that_does_not_verify_is_decrypt_error(void)
     ends_init();
     const embed_word hello_length = client_hello_write();
     g_client_out[hello_length - 1u] ^= 0x01u;
-    TEST_ASSERT_EQUAL_INT(-1,
-                          records_feed(&g_server_conn, g_client_out, hello_length, g_server_out, sizeof(g_server_out)));
+    TEST_ASSERT_EQUAL_INT(
+        -1, records_feed(&g_server_conn, g_client_out, hello_length, g_server_out, EMBED_SIZEOF(g_server_out)));
     TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, alert_of(&g_server_conn));
 }
 
@@ -381,11 +383,12 @@ void test_rfc8448_resumption_key_schedule(void)
     static embed_u8 schedule_bytes[PROTOCORE_TLS13_KS_BORROW] __attribute__((aligned(8)));
     static Tls13KeySchedule schedule;
     static const embed_u8 TICKET_NONCE[2] = {0x00u, 0x00u};
-    const embed_word nonce_length = sizeof(TICKET_NONCE);
+    const embed_word nonce_length = EMBED_SIZEOF(TICKET_NONCE);
     embed_u8 psk[32];
     embed_u8 binder_key[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (schedule_bytes), .val = (embed_u8)(0), .bytes = (sizeof(schedule_bytes)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&schedule), .val = (embed_u8)(0), .bytes = (sizeof(schedule)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (schedule_bytes), .val = (embed_u8)(0),
+               .bytes = (EMBED_SIZEOF(schedule_bytes)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&schedule), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(schedule)));
 
     // The early step with no PSK binds the schedule, and the derivations then run under it.
     Tls13KsV.bind.kdf = &TLS13_KDF;
@@ -402,7 +405,7 @@ void test_rfc8448_resumption_key_schedule(void)
     Tls13KsV.derive_args.p_context_length = &nonce_length;
     Tls13KsV.derive_args.out = psk;
     Tls13Ks.derive_secret(EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMPTION_PSK, psk, sizeof(psk));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMPTION_PSK, psk, EMBED_SIZEOF(psk));
     TEST_ASSERT_NULL_MESSAGE(Tls13KsV.derive_args.p_context_length, "the derive kept the context length");
 
     Tls13KsV.bind.ks = &schedule;
@@ -418,7 +421,7 @@ void test_rfc8448_resumption_key_schedule(void)
     Tls13KsV.derive_args.transcript_hash = schedule.s + TLS13_KS_EMPTY_HASH;
     Tls13KsV.derive_args.out = binder_key;
     Tls13Ks.derive_secret(EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER_KEY, binder_key, sizeof(binder_key));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER_KEY, binder_key, EMBED_SIZEOF(binder_key));
 }
 
 // The ClientHello of RFC 8448 sec 4 offers a PSK. The parser finds its binders list at octet 477, as
@@ -432,11 +435,12 @@ void test_rfc8448_resumed_client_hello_binder(void)
     static Tls13ClientHello hello;
     embed_u8 prefix_hash[32];
     embed_u8 binder[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (schedule_bytes), .val = (embed_u8)(0), .bytes = (sizeof(schedule_bytes)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&schedule), .val = (embed_u8)(0), .bytes = (sizeof(schedule)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (schedule_bytes), .val = (embed_u8)(0),
+               .bytes = (EMBED_SIZEOF(schedule_bytes)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&schedule), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(schedule)));
 
     Tls13MsgV.parse_client_hello_args.msg = RFC8448_RESUMED_CLIENT_HELLO;
-    Tls13MsgV.parse_client_hello_args.len = sizeof(RFC8448_RESUMED_CLIENT_HELLO);
+    Tls13MsgV.parse_client_hello_args.len = EMBED_SIZEOF(RFC8448_RESUMED_CLIENT_HELLO);
     Tls13MsgV.parse_client_hello_args.out = &hello;
     Tls13MsgV.parse_client_hello_args.dtls = EMBED_FALSE;
     Tls13Msg.parse_client_hello(EMBED_NULL);
@@ -453,7 +457,7 @@ void test_rfc8448_resumed_client_hello_binder(void)
     sha256.take(hash_work, RFC8448_RESUMED_CLIENT_HELLO, hello.psk_binders_offset);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = prefix_hash, .at = sha256.finish(hash_work),
                .size = (embed_word)IDEMIP_SHA256_LEN);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER_HASH, prefix_hash, sizeof(prefix_hash));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER_HASH, prefix_hash, EMBED_SIZEOF(prefix_hash));
 
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &schedule;
@@ -465,7 +469,7 @@ void test_rfc8448_resumed_client_hello_binder(void)
     Tls13KsV.finished_args.transcript_hash = prefix_hash;
     Tls13KsV.finished_args.out = binder;
     Tls13Ks.finished_mac(EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER, binder, sizeof(binder));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER, binder, EMBED_SIZEOF(binder));
 }
 
 // The server side of RFC 8448 sec 4, as far as the trace fixes it for a server with no early data. The
@@ -484,12 +488,13 @@ void test_rfc8448_resumed_server_hello_and_secrets(void)
     static Tls13KeySchedule schedule;
     embed_u8 server_hello[96];
     embed_u8 ch_sh_hash[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (schedule_bytes), .val = (embed_u8)(0), .bytes = (sizeof(schedule_bytes)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&schedule), .val = (embed_u8)(0), .bytes = (sizeof(schedule)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (schedule_bytes), .val = (embed_u8)(0),
+               .bytes = (EMBED_SIZEOF(schedule_bytes)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&schedule), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(schedule)));
 
     // ServerHello offsets: random at 6, the X25519 key_exchange at 58 (after pre_shared_key and the key_share head).
     Tls13MsgV.build_server_hello_args.out = server_hello;
-    Tls13MsgV.build_server_hello_args.cap = sizeof(server_hello);
+    Tls13MsgV.build_server_hello_args.cap = EMBED_SIZEOF(server_hello);
     Tls13MsgV.build_server_hello_args.random = RFC8448_RESUMED_SERVER_HELLO + 6;
     Tls13MsgV.build_server_hello_args.session_id = EMBED_NULL;
     Tls13MsgV.build_server_hello_args.session_id_len = 0u;
@@ -503,8 +508,8 @@ void test_rfc8448_resumed_server_hello_and_secrets(void)
     Tls13MsgV.build_server_hello_args.psk_selected = EMBED_TRUE;
     Tls13MsgV.build_server_hello_args.psk_selected_identity = 0u;
     Tls13Msg.build_server_hello(EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT(sizeof(RFC8448_RESUMED_SERVER_HELLO), Tls13MsgV.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_SERVER_HELLO, server_hello, sizeof(server_hello));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(RFC8448_RESUMED_SERVER_HELLO), Tls13MsgV.n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_SERVER_HELLO, server_hello, EMBED_SIZEOF(server_hello));
 
     // Sec 4.2.11: the PSK of the ticket keys the early secret.
     Tls13KsV.bind.kdf = &TLS13_KDF;
@@ -519,18 +524,18 @@ void test_rfc8448_resumed_server_hello_and_secrets(void)
     Tls13KsV.bind.ks = &schedule;
     Tls13Ks.transcript_init(transcript_bytes);
     Tls13KsV.transcript_args.data = RFC8448_RESUMED_CLIENT_HELLO;
-    Tls13KsV.transcript_args.len = sizeof(RFC8448_RESUMED_CLIENT_HELLO);
+    Tls13KsV.transcript_args.len = EMBED_SIZEOF(RFC8448_RESUMED_CLIENT_HELLO);
     Tls13Ks.transcript_update(transcript_bytes);
     Tls13KsV.transcript_args.data = server_hello;
-    Tls13KsV.transcript_args.len = sizeof(server_hello);
+    Tls13KsV.transcript_args.len = EMBED_SIZEOF(server_hello);
     Tls13Ks.transcript_update(transcript_bytes);
     Tls13KsV.transcript_args.out = ch_sh_hash;
     Tls13Ks.transcript_peek(transcript_bytes);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_CH_SH_HASH, ch_sh_hash, sizeof(ch_sh_hash));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_CH_SH_HASH, ch_sh_hash, EMBED_SIZEOF(ch_sh_hash));
 
     Tls13KsV.bind.ks = &schedule;
     Tls13KsV.step.ecdhe = RFC8448_RESUMED_ECDHE;
-    Tls13KsV.step.ecdhe_len = sizeof(RFC8448_RESUMED_ECDHE);
+    Tls13KsV.step.ecdhe_len = EMBED_SIZEOF(RFC8448_RESUMED_ECDHE);
     Tls13KsV.step.ch_sh_hash = ch_sh_hash;
     Tls13Ks.handshake(EMBED_NULL);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_RESUMED_HANDSHAKE_SECRET, schedule.s + TLS13_KS_HANDSHAKE, 32u);
@@ -593,7 +598,7 @@ static embed_word extensions_at(const embed_u8 *record, embed_bool from_client)
 static embed_word extension_at(const embed_u8 *record, embed_bool from_client, embed_word type)
 {
     embed_word at = extensions_at(record, from_client);
-    const embed_word end = record_length(record, sizeof(g_client_out));
+    const embed_word end = record_length(record, EMBED_SIZEOF(g_client_out));
     while (at + 4u <= end && uint16_at(record + at) != type)
     {
         at += 4u + uint16_at(record + at + 2u);
@@ -615,7 +620,7 @@ static embed_word offer_the_ticket(void)
 
 static int server_reads_hello(embed_word hello_length)
 {
-    return records_feed(&g_server_conn, g_client_out, hello_length, g_server_out, sizeof(g_server_out));
+    return records_feed(&g_server_conn, g_client_out, hello_length, g_server_out, EMBED_SIZEOF(g_server_out));
 }
 
 // RFC 8446 sec 4.2.11 and sec 4.6.1: a client offers no ticket with no octets, none of another suite, and none past its
@@ -739,7 +744,7 @@ void test_rfc8446_s4_2_11_a_malformed_offer_is_a_decode_error(void)
     static const PskEdit EDITS[] = {psk_identities_past_the_end, psk_empty_identity,       psk_identity_past_the_end,
                                     psk_identity_past_its_list,  psk_binders_past_the_end, psk_short_binder,
                                     psk_binder_past_the_end,     psk_second_identity};
-    for (embed_word k = 0u; k < sizeof(EDITS) / sizeof(EDITS[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(EDITS) / EMBED_SIZEOF(EDITS[0]); k++)
     {
         const embed_word hello_length = offer_the_ticket();
         EDITS[k](g_client_out + extension_at(g_client_out, EMBED_TRUE, EXTENSION_PRE_SHARED_KEY),
@@ -777,8 +782,8 @@ void test_rfc8446_s4_2_11_a_selection_outside_the_offer_is_refused(void)
         {
             g_client_conn.psk_offered = EMBED_FALSE;
         }
-        TEST_ASSERT_EQUAL_INT(
-            -1, records_feed(&g_client_conn, g_server_out, (embed_word)flight, g_client_out, sizeof(g_client_out)));
+        TEST_ASSERT_EQUAL_INT(-1, records_feed(&g_client_conn, g_server_out, (embed_word)flight, g_client_out,
+                                               EMBED_SIZEOF(g_client_out)));
         TEST_ASSERT_EQUAL_UINT8(ALERT_ILLEGAL_PARAMETER, alert_of(&g_client_conn));
     }
 }
@@ -800,7 +805,7 @@ static void resumed_client_reads_full_flight(embed_word from)
             g_client_conn.psk_resumed = EMBED_TRUE;
             g_client_conn.flight_last = TLS_HS_ENCRYPTED_EXTENSIONS;
         }
-        result = records_feed(&g_client_conn, g_server_out + at, length, g_client_out, sizeof(g_client_out));
+        result = records_feed(&g_client_conn, g_server_out + at, length, g_client_out, EMBED_SIZEOF(g_client_out));
         at += length;
     }
     TEST_ASSERT_EQUAL_INT(-1, result);
@@ -833,7 +838,7 @@ static embed_bool client_reads_message(const embed_u8 *message, embed_word lengt
     TlsRecordV.sealed.pt = message;
     TlsRecordV.sealed.pt_len = length;
     TlsRecordV.out_args.out = record;
-    TlsRecordV.out_args.out_cap = sizeof(record);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(record);
     TlsRecord.protect(EMBED_NULL);
     const embed_word sealed = TlsRecordV.n;
     TEST_ASSERT_NOT_EQUAL(0u, sealed);
@@ -842,7 +847,7 @@ static embed_bool client_reads_message(const embed_u8 *message, embed_word lengt
     TlsConnectionV.io.rec = record;
     TlsConnectionV.io.rec_len = sealed;
     TlsConnectionV.out_args.out = plain;
-    TlsConnectionV.out_args.out_cap = sizeof(plain);
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(plain);
     TlsConnectionV.out_args.out_len = &plain_length;
     TlsConnection.open_app(EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(0u, plain_length);
@@ -878,11 +883,11 @@ void test_rfc8446_s4_6_1_the_client_keeps_only_a_good_ticket(void)
     first_ticket_get();
     const TlsTicket kept = g_ticket;
     TEST_ASSERT_TRUE(client_reads_message(message, new_ticket_write(message, 0u, 32u)));
-    TEST_ASSERT_EQUAL_MEMORY(&kept, &g_ticket, sizeof(kept));
+    TEST_ASSERT_EQUAL_MEMORY(&kept, &g_ticket, EMBED_SIZEOF(kept));
     TEST_ASSERT_TRUE(client_reads_message(message, new_ticket_write(message, 60u, PROTOCORE_TLS_TICKET_MAX + 1u)));
-    TEST_ASSERT_EQUAL_MEMORY(&kept, &g_ticket, sizeof(kept));
+    TEST_ASSERT_EQUAL_MEMORY(&kept, &g_ticket, EMBED_SIZEOF(kept));
     TEST_ASSERT_FALSE(client_reads_message(message, new_ticket_write(message, 60u, 0u)));
-    TEST_ASSERT_EQUAL_MEMORY(&kept, &g_ticket, sizeof(kept));
+    TEST_ASSERT_EQUAL_MEMORY(&kept, &g_ticket, EMBED_SIZEOF(kept));
     TEST_ASSERT_TRUE(client_reads_message(message, new_ticket_write(message, 0xFFFFFFFFu, 32u)));
     TEST_ASSERT_EQUAL_UINT32(604800u, g_ticket.lifetime_seconds);
     TEST_ASSERT_EQUAL_size_t(32u, g_ticket.ticket_length);
@@ -893,7 +898,7 @@ void test_a_store_after_the_handshake_gets_no_ticket(void)
 {
     ends_init();
     const embed_word ticket_length = handshake_run(client_hello_write());
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_ticket, .val = 0, .bytes = sizeof(g_ticket));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_ticket, .val = 0, .bytes = EMBED_SIZEOF(g_ticket));
     g_client_config.ticket_store = &g_ticket;
     TEST_ASSERT_EQUAL_UINT(0u, client_open(g_server_out, ticket_length));
     TEST_ASSERT_EQUAL_size_t(0u, g_ticket.ticket_length);
@@ -976,7 +981,7 @@ void test_a_server_with_no_ticket_key(void)
     TEST_ASSERT_EQUAL_size_t(0u, handshake_run(client_hello_write()));
 
     g_client_config.ca_der = ANCHOR;
-    g_client_config.ca_len = sizeof(ANCHOR);
+    g_client_config.ca_len = EMBED_SIZEOF(ANCHOR);
     ends_init();
     TEST_ASSERT_EQUAL_INT(-1, server_reads_hello(client_hello_write()));
     TEST_ASSERT_EQUAL_UINT8(43u, alert_of(&g_server_conn));

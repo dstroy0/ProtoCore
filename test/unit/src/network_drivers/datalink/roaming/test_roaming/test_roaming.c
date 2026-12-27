@@ -105,7 +105,7 @@ void test_a_neighbor_report_yields_bssid_and_channel(void)
     n += put_neighbor_report(elems + n, AP_B, 36);
 
     protocore_roam_neighbor out[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     parse_nr(elems, n, out, 4);
 
     TEST_ASSERT_EQUAL_UINT8(2, RoamV.n);
@@ -133,7 +133,7 @@ void test_other_element_ids_are_stepped_over(void)
     n += put_neighbor_report(elems + n, AP_B, 149);
 
     protocore_roam_neighbor out[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     parse_nr(elems, n, out, 4);
 
     TEST_ASSERT_EQUAL_UINT8(2, RoamV.n);
@@ -152,7 +152,7 @@ void test_a_truncated_or_short_element_yields_no_candidate(void)
 
     embed_word n = put_neighbor_report(elems, AP_A, 6);
     n += put_neighbor_report(elems + n, AP_B, 36);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     parse_nr(elems, n - 1, out, 4); // one octet short of the second element
     TEST_ASSERT_EQUAL_UINT8(1, RoamV.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(AP_A, out[0].bssid, 6);
@@ -163,12 +163,12 @@ void test_a_truncated_or_short_element_yields_no_candidate(void)
     elems[1] = 12;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&elems[2]), .src = (AP_A), .bytes = (6));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&elems[8]), .val = (embed_u8)(0), .bytes = (6));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     parse_nr(elems, 14, out, 4);
     TEST_ASSERT_EQUAL_UINT8(0, RoamV.n);
 
     // An element header with nothing behind it, and an empty list.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     parse_nr(elems, 1, out, 4);
     TEST_ASSERT_EQUAL_UINT8(0, RoamV.n);
     parse_nr(elems, 0, out, 4);
@@ -186,7 +186,7 @@ void test_the_decode_stops_at_the_output_bound(void)
     n += put_neighbor_report(elems + n, SERVING, 11);
 
     protocore_roam_neighbor out[3];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     parse_nr(elems, n, out, 1);
     TEST_ASSERT_EQUAL_UINT8(1, RoamV.n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(AP_A, out[0].bssid, 6);
@@ -273,9 +273,9 @@ void test_a_btm_request_carries_its_preferred_candidate_past_the_optional_fields
         }
         if (combo & 2u)
         {
-            frame[n++] = (embed_u8)(sizeof URL - 1);
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&frame[n]), .src = (URL), .bytes = (sizeof URL - 1));
-            n += sizeof URL - 1;
+            frame[n++] = (embed_u8)(EMBED_SIZEOF(URL) - 1);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&frame[n]), .src = (URL), .bytes = (EMBED_SIZEOF(URL) - 1));
+            n += EMBED_SIZEOF(URL) - 1;
         }
         n += put_neighbor_report(frame + n, AP_B, 44);
         n += put_neighbor_report(frame + n, AP_A, 6); // a lower-preference entry behind it
@@ -301,7 +301,7 @@ void test_a_btm_request_carries_its_preferred_candidate_past_the_optional_fields
 void test_disassociation_imminent_overrides_the_signal(void)
 {
     protocore_roam_neighbor nb[2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (sizeof nb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(nb)));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (AP_A), .bytes = (6));
     nb[0].channel = 6;
     nb[0].rssi_dbm = -80;
@@ -310,7 +310,7 @@ void test_disassociation_imminent_overrides_the_signal(void)
     nb[1].rssi_dbm = -60;
 
     protocore_roam_btm req;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (sizeof req));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(req)));
     req.present = EMBED_TRUE;
     req.disassoc_imminent = EMBED_TRUE;
     req.has_preferred = EMBED_TRUE;
@@ -342,12 +342,12 @@ void test_disassociation_imminent_overrides_the_signal(void)
 void test_a_suggested_candidate_is_taken_only_when_it_is_no_weaker(void)
 {
     protocore_roam_neighbor nb[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (sizeof nb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(nb)));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (AP_A), .bytes = (6));
     nb[0].channel = 6;
 
     protocore_roam_btm req;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (sizeof req));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&req), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(req)));
     req.present = EMBED_TRUE;
     req.has_preferred = EMBED_TRUE;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (req.preferred_bssid), .src = (AP_A), .bytes = (6));
@@ -376,7 +376,7 @@ void test_the_signal_transition_needs_the_threshold_and_the_margin(void)
 {
     static const protocore_roam_policy POLICY = {-70, 8};
     protocore_roam_neighbor nb[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (sizeof nb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(nb)));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (AP_A), .bytes = (6));
     nb[0].channel = 36;
 
@@ -405,7 +405,7 @@ void test_the_signal_transition_needs_the_threshold_and_the_margin(void)
 void test_a_null_policy_takes_the_built_in_thresholds(void)
 {
     protocore_roam_neighbor nb[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (sizeof nb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(nb)));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (AP_A), .bytes = (6));
     nb[0].channel = 1;
 
@@ -428,7 +428,7 @@ void test_a_null_policy_takes_the_built_in_thresholds(void)
 void test_the_serving_bss_is_never_the_target(void)
 {
     protocore_roam_neighbor nb[2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (sizeof nb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(nb)));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (SERVING),
                .bytes = (6)); // the strongest entry is the one we are on
     nb[0].channel = 1;
@@ -453,7 +453,7 @@ void test_no_serving_bssid_stays_and_clears_the_verdict(void)
 {
     static const embed_u8 ZERO[6] = {0, 0, 0, 0, 0, 0};
     protocore_roam_neighbor nb[1];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (sizeof nb));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (nb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(nb)));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (nb[0].bssid), .src = (AP_A), .bytes = (6));
     nb[0].channel = 6;
     nb[0].rssi_dbm = -40;

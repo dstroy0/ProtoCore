@@ -31,7 +31,7 @@ void test_request_document(void)
     static const char WANT[] = "<?xml version=\"1.0\"?><UTMCRequest><object id=\"D1234\"/></UTMCRequest>";
     char out[256];
 
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1u, protocore_utmc_request("D1234", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT) - 1u, protocore_utmc_request("D1234", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING(WANT, out);
 }
 
@@ -42,8 +42,9 @@ void test_response_document(void)
                                "timestamp=\"2026-08-13T12:00:00Z\"/></UTMCResponse>";
     char out[256];
 
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1u, protocore_utmc_response("SG7", "3", UTMC_QUALITY_GOOD,
-                                                                      "2026-08-13T12:00:00Z", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(
+        EMBED_SIZEOF(WANT) - 1u,
+        protocore_utmc_response("SG7", "3", UTMC_QUALITY_GOOD, "2026-08-13T12:00:00Z", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING(WANT, out);
 }
 
@@ -55,14 +56,14 @@ void test_attribute_values_use_the_xml_predefined_entities(void)
                                "id=\"a&amp;b&lt;c&gt;d&quot;e'f\"/></UTMCRequest>";
     char out[256];
 
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1u, protocore_utmc_request("a&b<c>d\"e'f", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT) - 1u, protocore_utmc_request("a&b<c>d\"e'f", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING(WANT, out);
 
     // the value and timestamp attributes go through the same escaper
     static const char WANT_R[] = "<?xml version=\"1.0\"?><UTMCResponse><object id=\"x\" value=\"1 &lt; 2\" "
                                  "quality=\"1\" timestamp=\"a&amp;b\"/></UTMCResponse>";
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT_R) - 1u,
-                           protocore_utmc_response("x", "1 < 2", UTMC_QUALITY_SUSPECT, "a&b", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT_R) - 1u,
+                           protocore_utmc_response("x", "1 < 2", UTMC_QUALITY_SUSPECT, "a&b", out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING(WANT_R, out);
 }
 
@@ -75,7 +76,7 @@ void test_quality_flag_renders_as_a_decimal(void)
 
     for (embed_word i = 0; i < 3; i++)
     {
-        TEST_ASSERT_TRUE(protocore_utmc_response("o", "v", Q[i], "t", out, sizeof(out)) > 0);
+        TEST_ASSERT_TRUE(protocore_utmc_response("o", "v", Q[i], "t", out, EMBED_SIZEOF(out)) > 0);
         TEST_ASSERT_NOT_NULL_MESSAGE(
             ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
                                                .other = (WANT[i]), .other_cap = MMGR_CARCER_MAX)),
@@ -94,10 +95,10 @@ void test_request_round_trip(void)
 
     for (embed_word i = 0; i < 4; i++)
     {
-        embed_word n = protocore_utmc_request(IDS[i], doc, sizeof(doc));
+        embed_word n = protocore_utmc_request(IDS[i], doc, EMBED_SIZEOF(doc));
         TEST_ASSERT_TRUE(n > 0);
         TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (IDS[i]), .cap = MMGR_CARCER_MAX),
-                               protocore_utmc_parse_request(doc, n, id, sizeof(id)));
+                               protocore_utmc_parse_request(doc, n, id, EMBED_SIZEOF(id)));
         TEST_ASSERT_EQUAL_STRING(IDS[i], id);
     }
 }
@@ -109,7 +110,7 @@ void test_parse_returns_the_raw_attribute_text(void)
     static const char DOC[] = "<?xml version=\"1.0\"?><UTMCRequest><object id=\"a&amp;b\"/></UTMCRequest>";
     char id[64];
 
-    TEST_ASSERT_EQUAL_UINT(7u, protocore_utmc_parse_request(DOC, sizeof(DOC) - 1u, id, sizeof(id)));
+    TEST_ASSERT_EQUAL_UINT(7u, protocore_utmc_parse_request(DOC, EMBED_SIZEOF(DOC) - 1u, id, EMBED_SIZEOF(id)));
     TEST_ASSERT_EQUAL_STRING("a&amp;b", id);
 }
 
@@ -120,7 +121,7 @@ void test_parse_accepts_an_empty_id(void)
     char id[64];
 
     id[0] = 'x';
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(DOC, sizeof(DOC) - 1u, id, sizeof(id)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(DOC, EMBED_SIZEOF(DOC) - 1u, id, EMBED_SIZEOF(id)));
     TEST_ASSERT_EQUAL_CHAR('\0', id[0]);
 }
 
@@ -131,14 +132,16 @@ void test_parse_refuses_malformed_documents(void)
     char id[64];
 
     static const char NO_ID[] = "<UTMCRequest><object/></UTMCRequest>";
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(NO_ID, sizeof(NO_ID) - 1u, id, sizeof(id)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(NO_ID, EMBED_SIZEOF(NO_ID) - 1u, id, EMBED_SIZEOF(id)));
 
     static const char UNTERMINATED[] = "<UTMCRequest><object id=\"D1234";
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(UNTERMINATED, sizeof(UNTERMINATED) - 1u, id, sizeof(id)));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, protocore_utmc_parse_request(UNTERMINATED, EMBED_SIZEOF(UNTERMINATED) - 1u, id, EMBED_SIZEOF(id)));
 
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(EMBED_NULL, 10, id, sizeof(id)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(NO_ID, sizeof(NO_ID) - 1u, EMBED_NULL, sizeof(id)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(NO_ID, sizeof(NO_ID) - 1u, id, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(EMBED_NULL, 10, id, EMBED_SIZEOF(id)));
+    TEST_ASSERT_EQUAL_UINT(0u,
+                           protocore_utmc_parse_request(NO_ID, EMBED_SIZEOF(NO_ID) - 1u, EMBED_NULL, EMBED_SIZEOF(id)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(NO_ID, EMBED_SIZEOF(NO_ID) - 1u, id, 0));
 }
 
 // The parse refuses an id longer than the buffer of the caller, and copies none of it. Half an object
@@ -148,9 +151,9 @@ void test_parse_refuses_an_oversized_id(void)
     static const char DOC[] = "<UTMCRequest><object id=\"D1234\"/></UTMCRequest>";
     char id[6]; // holds "D1234" plus the NUL, exactly
 
-    TEST_ASSERT_EQUAL_UINT(5u, protocore_utmc_parse_request(DOC, sizeof(DOC) - 1u, id, sizeof(id)));
+    TEST_ASSERT_EQUAL_UINT(5u, protocore_utmc_parse_request(DOC, EMBED_SIZEOF(DOC) - 1u, id, EMBED_SIZEOF(id)));
     TEST_ASSERT_EQUAL_STRING("D1234", id);
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(DOC, sizeof(DOC) - 1u, id, 5u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_parse_request(DOC, EMBED_SIZEOF(DOC) - 1u, id, 5u));
 }
 
 // A document that does not fit reports 0 and not a truncated one, and the boundary is exact: the
@@ -158,16 +161,17 @@ void test_parse_refuses_an_oversized_id(void)
 void test_build_overflow_is_refused_whole(void)
 {
     static const char WANT[] = "<?xml version=\"1.0\"?><UTMCRequest><object id=\"D1\"/></UTMCRequest>";
-    const embed_word need = sizeof(WANT) - 1u;
+    const embed_word need = EMBED_SIZEOF(WANT) - 1u;
     char out[256];
 
     TEST_ASSERT_EQUAL_UINT(need, protocore_utmc_request("D1", out, need + 1u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_request("D1", out, need));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_request("D1", out, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_request("D1", EMBED_NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_request("D1", EMBED_NULL, EMBED_SIZEOF(out)));
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", out, 16));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", EMBED_NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u,
+                           protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", EMBED_NULL, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_utmc_response("o", "v", UTMC_QUALITY_GOOD, "t", out, 0));
 }
 
@@ -177,6 +181,6 @@ void test_null_text_renders_empty(void)
     static const char WANT[] = "<?xml version=\"1.0\"?><UTMCRequest><object id=\"\"/></UTMCRequest>";
     char out[256];
 
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1u, protocore_utmc_request(EMBED_NULL, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT) - 1u, protocore_utmc_request(EMBED_NULL, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_STRING(WANT, out);
 }

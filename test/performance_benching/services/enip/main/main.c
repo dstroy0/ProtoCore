@@ -35,12 +35,12 @@ void dbench_run(void)
 
     // Pre-build a SendRRData block once so parse/extract bench a real, valid wire capture.
     EnipV.build_send_rr_data_args.buf = rr_buf;
-    EnipV.build_send_rr_data_args.cap = sizeof(rr_buf);
+    EnipV.build_send_rr_data_args.cap = EMBED_SIZEOF(rr_buf);
     EnipV.build_send_rr_data_args.session_handle = 0x12345678;
     EnipV.build_send_rr_data_args.sender_context = sender_context;
     EnipV.build_send_rr_data_args.timeout = 5;
     EnipV.build_send_rr_data_args.cip = cip;
-    EnipV.build_send_rr_data_args.cip_len = sizeof(cip);
+    EnipV.build_send_rr_data_args.cip_len = EMBED_SIZEOF(cip);
     Enip.build_send_rr_data(enip_work);
     embed_word rr_len = EnipV.n;
 
@@ -50,17 +50,17 @@ void dbench_run(void)
         volatile embed_word sink = 0;
 
         EnipV.build_register_session_args.buf = reg_buf;
-        EnipV.build_register_session_args.cap = sizeof(reg_buf);
+        EnipV.build_register_session_args.cap = EMBED_SIZEOF(reg_buf);
         EnipV.build_register_session_args.sender_context = sender_context;
         DBENCH_OP("Enip.build_register_session", 100000, sink += (Enip.build_register_session(enip_work), EnipV.n));
 
         EnipV.build_send_rr_data_args.buf = rr_buf;
-        EnipV.build_send_rr_data_args.cap = sizeof(rr_buf);
+        EnipV.build_send_rr_data_args.cap = EMBED_SIZEOF(rr_buf);
         EnipV.build_send_rr_data_args.session_handle = 0x12345678;
         EnipV.build_send_rr_data_args.sender_context = sender_context;
         EnipV.build_send_rr_data_args.timeout = 5;
         EnipV.build_send_rr_data_args.cip = cip;
-        EnipV.build_send_rr_data_args.cip_len = sizeof(cip);
+        EnipV.build_send_rr_data_args.cip_len = EMBED_SIZEOF(cip);
         DBENCH_OP("Enip.build_send_rr_data", 50000, sink += (Enip.build_send_rr_data(enip_work), EnipV.n));
 
         DBENCH_OP("Enip.parse", 100000, {

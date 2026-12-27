@@ -55,7 +55,7 @@ struct HttpConnStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define HTTP_CONN_OFF_CTX 0u
-EMBED_STATIC_ASSERT(HTTP_CONN_OFF_CTX + sizeof(struct HttpConnStorage) <= PROTOCORE_HTTP_CONN_BORROW,
+EMBED_STATIC_ASSERT(HTTP_CONN_OFF_CTX + EMBED_SIZEOF(struct HttpConnStorage) <= PROTOCORE_HTTP_CONN_BORROW,
                     "PROTOCORE_HTTP_CONN_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -183,7 +183,8 @@ void protocore_http_conn_parse(embed_u8 *work)
     embed_word left = ConnPoolV.n;
     while (left > 0u && !parse_ended(req))
     {
-        const embed_word have = left < sizeof(HTTP_CONN_CTX(work)->rx) ? left : sizeof(HTTP_CONN_CTX(work)->rx);
+        const embed_word have =
+            left < EMBED_SIZEOF(HTTP_CONN_CTX(work)->rx) ? left : EMBED_SIZEOF(HTTP_CONN_CTX(work)->rx);
         ConnPoolV.slot = slot;
         ConnPoolV.io.buf = HTTP_CONN_CTX(work)->rx;
         ConnPoolV.io.off = 0;
@@ -253,8 +254,8 @@ static void tls_data(embed_u8 slot)
     {
         http_h2_checked[slot] = 1;
         const char *alpn = protocore_tls_alpn(slot);
-        if (alpn &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = alpn, .other = "h2", .cap = sizeof("h2"), .ci = EMBED_FALSE))
+        if (alpn && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = alpn, .other = "h2", .cap = EMBED_SIZEOF("h2"),
+                               .ci = EMBED_FALSE))
         {
             http_h2[slot] = 1;
             http_resp_sink[slot] = &protocore_h2_resp_sink; // the h2 engine frames each response
@@ -287,7 +288,7 @@ static void tls_data(embed_u8 slot)
 
     embed_u8 buf[256];
     int n;
-    while ((n = protocore_tls_read(slot, buf, sizeof(buf))) > 0)
+    while ((n = protocore_tls_read(slot, buf, EMBED_SIZEOF(buf))) > 0)
     {
         HttpReq *req = &http_pool[slot];
         for (int i = 0; i < n; i++)

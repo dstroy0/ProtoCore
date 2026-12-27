@@ -42,8 +42,8 @@ static OpcUaReference g_ref[REF_MAX];
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mt), .val = (embed_u8)(0), .bytes = (sizeof(g_mt)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ref), .val = (embed_u8)(0), .bytes = (sizeof(g_ref)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_mt), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_mt)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_ref), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_ref)));
     g_mt.name = "VMC-1";
     g_mt.ident.manufacturer = "Acme";
     g_mt.ident.model = "VMC-500";
@@ -128,7 +128,7 @@ static void assert_f64(double want, double got)
 static OpcUaVariant read_ok(embed_u32 id)
 {
     OpcUaVariant v;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (embed_u8)(0), .bytes = (sizeof(v)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&v), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(v)));
     TEST_ASSERT_TRUE(umati_read(model_ns(), id, OPCUA_ATTR_VALUE, &v));
     return v;
 }
@@ -365,7 +365,7 @@ void test_browse_respects_the_reference_cap(void)
     browse_first(0, 85, g_ref, REF_MAX);
     embed_u32 root = g_ref[0].target_id;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_ref, .val = 0, .bytes = sizeof(g_ref));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_ref, .val = 0, .bytes = EMBED_SIZEOF(g_ref));
     const OpcUaBrowseWindow front = {g_ref, 0u, 2u};
     TEST_ASSERT_EQUAL_INT32(4, umati_browse(model_ns(), root, &front));
     TEST_ASSERT_EQUAL_STRING("Identification", g_ref[0].browse_name);
@@ -377,7 +377,7 @@ void test_browse_respects_the_reference_cap(void)
     TEST_ASSERT_EQUAL_STRING("Production", g_ref[0].browse_name);
     TEST_ASSERT_EQUAL_STRING("Notification", g_ref[1].browse_name);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_ref, .val = 0, .bytes = sizeof(g_ref));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_ref, .val = 0, .bytes = EMBED_SIZEOF(g_ref));
     const OpcUaBrowseWindow empty = {g_ref, 0u, 0u};
     TEST_ASSERT_EQUAL_INT32(4, umati_browse(model_ns(), root, &empty));
     TEST_ASSERT_NULL(g_ref[0].browse_name);
@@ -401,7 +401,7 @@ void test_every_reference_resolves(void)
         embed_i32 n = browse_first(model_ns(), id, g_ref, REF_MAX);
         TEST_ASSERT_TRUE(n > 0);
         OpcUaReference kids[REF_MAX];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (kids), .src = (g_ref), .bytes = (sizeof(kids)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (kids), .src = (g_ref), .bytes = (EMBED_SIZEOF(kids)));
         for (embed_i32 i = 0; i < n; i++)
         {
             if (kids[i].node_class == OPCUA_NODECLASS_VARIABLE)

@@ -56,7 +56,7 @@ static embed_word build_ipfix_message(embed_u8 *buf, embed_word cap)
         return 0;
     }
     FlowExportV.data.record = rec;
-    FlowExportV.data.len = sizeof(rec);
+    FlowExportV.data.len = EMBED_SIZEOF(rec);
     FlowExport.data_record(work);
     if (!FlowExportV.ok)
     {
@@ -97,7 +97,7 @@ static embed_word build_v9_message(embed_u8 *buf, embed_word cap)
         return 0;
     }
     FlowExportV.data.record = rec;
-    FlowExportV.data.len = sizeof(rec);
+    FlowExportV.data.len = EMBED_SIZEOF(rec);
     FlowExport.data_record(work);
     if (!FlowExportV.ok)
     {
@@ -152,15 +152,15 @@ void dbench_run(void)
         FlowExportV.v5.header = &h;
         FlowExportV.v5.record = &r;
         FlowExportV.out.buf = hdr_buf;
-        FlowExportV.out.cap = sizeof(hdr_buf);
+        FlowExportV.out.cap = EMBED_SIZEOF(hdr_buf);
         DBENCH_BULK("FlowExport.v5_header", 20000, FLOW_V5_HEADER_SIZE,
                     (FlowExport.v5_header(protocore_flow_export_span()), sink += FlowExportV.n));
         FlowExportV.out.buf = rec_buf;
-        FlowExportV.out.cap = sizeof(rec_buf);
+        FlowExportV.out.cap = EMBED_SIZEOF(rec_buf);
         DBENCH_BULK("FlowExport.v5_record", 20000, FLOW_V5_RECORD_SIZE,
                     (FlowExport.v5_record(protocore_flow_export_span()), sink += FlowExportV.n));
-        DBENCH_OP("flow_ipfix_build_message", 20000, sink += build_ipfix_message(ipfix_buf, sizeof(ipfix_buf)));
-        DBENCH_OP("flow_v9_build_message", 20000, sink += build_v9_message(v9_buf, sizeof(v9_buf)));
+        DBENCH_OP("flow_ipfix_build_message", 20000, sink += build_ipfix_message(ipfix_buf, EMBED_SIZEOF(ipfix_buf)));
+        DBENCH_OP("flow_v9_build_message", 20000, sink += build_v9_message(v9_buf, EMBED_SIZEOF(v9_buf)));
         (void)sink;
         DBENCH_DONE();
     }

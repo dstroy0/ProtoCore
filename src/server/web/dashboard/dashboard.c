@@ -52,7 +52,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define DASHBOARD_OFF_CTX 0u
-EMBED_STATIC_ASSERT(DASHBOARD_OFF_CTX + sizeof(DashboardCtx) <= PROTOCORE_DASHBOARD_BORROW,
+EMBED_STATIC_ASSERT(DASHBOARD_OFF_CTX + EMBED_SIZEOF(DashboardCtx) <= PROTOCORE_DASHBOARD_BORROW,
                     "PROTOCORE_DASHBOARD_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -61,7 +61,7 @@ EMBED_STATIC_ASSERT(DASHBOARD_OFF_CTX + sizeof(DashboardCtx) <= PROTOCORE_DASHBO
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    DASHBOARD_OFF_CTX % _Alignof(DashboardCtx) == 0,
+    DASHBOARD_OFF_CTX % EMBED_ALIGNOF(DashboardCtx) == 0,
     "DASHBOARD_OFF_CTX is not a multiple of alignof(DashboardCtx) - DASHBOARD_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -138,7 +138,7 @@ void protocore_dashboard_configure(embed_u8 *work)
     }
     // The IEEE 754 encoding of +0.0 has all bits zero. Thus a zero fill sets each reading to 0.0f.
     EMBED_CALL(memor.set, MemoriaCfg, .dst = DASHBOARD_CTX(work)->values, .val = 0u,
-               .bytes = sizeof(DASHBOARD_CTX(work)->values));
+               .bytes = EMBED_SIZEOF(DASHBOARD_CTX(work)->values));
 }
 
 void protocore_dashboard_set(embed_u8 *work)

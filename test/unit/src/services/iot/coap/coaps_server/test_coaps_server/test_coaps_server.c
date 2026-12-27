@@ -86,13 +86,13 @@ static embed_bool take_out_for(const char *ip, embed_u16 port, OutDg *dst)
     // The count runs the stack and the peer, and the peer takes each datagram that the server sent.
     (void)protocore_net_host_udp_count();
     protocore_net_ip want;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&want), .val = (embed_u8)(0), .bytes = (sizeof want));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&want), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(want)));
     protocore_net_ip_parse(ip, &want);
     for (embed_word i = 0; i < protocore_net_host_dgram_n; i++)
     {
         const protocore_net_host_dgram *d = &protocore_net_host_dgrams[i];
         if (d->dst_port != port || ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d->addr), .other = (want.bytes),
-                                                    .bytes = (sizeof d->addr))) != 0)
+                                                    .bytes = (EMBED_SIZEOF(d->addr)))) != 0)
         {
             continue;
         }
@@ -100,7 +100,7 @@ static embed_bool take_out_for(const char *ip, embed_u16 port, OutDg *dst)
         dst->len = d->len;
         dst->port = port;
         embed_word k = 0;
-        while (ip[k] && k < sizeof dst->ip - 1)
+        while (ip[k] && k < EMBED_SIZEOF(dst->ip) - 1)
         {
             dst->ip[k] = ip[k];
             k++;
@@ -145,7 +145,7 @@ static void out_reset()
 }
 static void out_sink(void *, const embed_u8 *dg, embed_word len, const char *ip, embed_u16 port)
 {
-    if (g_out_n >= (int)(sizeof g_out / sizeof g_out[0]) || len > sizeof g_out[0].buf)
+    if (g_out_n >= (int)(EMBED_SIZEOF(g_out) / EMBED_SIZEOF(g_out[0])) || len > EMBED_SIZEOF(g_out[0].buf))
     {
         return;
     }
@@ -153,7 +153,7 @@ static void out_sink(void *, const embed_u8 *dg, embed_word len, const char *ip,
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (o->buf), .src = (dg), .bytes = (len));
     o->len = len;
     embed_word k = 0;
-    while (ip[k] && k < sizeof o->ip - 1)
+    while (ip[k] && k < EMBED_SIZEOF(o->ip) - 1)
     {
         o->ip[k] = ip[k];
         k++;
@@ -217,7 +217,7 @@ void setUp()
 
     ed25519.public_key(tw, SERVER_ED_SEED, g_server_cert);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (embed_u8)(0),
-               .bytes = (sizeof CoapsServerV.identity));
+               .bytes = (EMBED_SIZEOF(CoapsServerV.identity)));
     CoapsServerV.identity.cert_der = g_server_cert;
     CoapsServerV.identity.cert_len = 32;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (SERVER_ED_SEED),
@@ -426,12 +426,13 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
     sha256.begin(tr);
     sha256.take(tr, ch, ch_len);
     embed_u8 ch_frag[300];
-    embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0,
-                                                           ch + 4, (embed_u32)(ch_len - 4), ch_frag, sizeof(ch_frag));
+    embed_word dtls_handshake_n =
+        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
+                                 (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
     embed_word ch_fl = dtls_handshake_n;
     embed_u8 ch_rec[320];
     embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                          ch_fl, ch_rec, sizeof(ch_rec));
+                                                          ch_fl, ch_rec, EMBED_SIZEOF(ch_rec));
     embed_word ch_rl = dtls_record_n;
     TEST_ASSERT_TRUE(ingest_dgram(ch_rec, ch_rl, ip, port));
     pump();
@@ -492,7 +493,7 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
         embed_u8 inner[512];
         DtlsCiphertext info;
         embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &srv_read, exp_seq, flight + off, crl, inner,
-                                                         sizeof(inner), &info, client_cid, client_cid_len);
+                                                         EMBED_SIZEOF(inner), &info, client_cid, client_cid_len);
         TEST_ASSERT_TRUE(dtls_record_ok);
         exp_seq = info.seq + 1;
         off += crl;
@@ -515,7 +516,7 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
     Tls13Ks.finished_mac(EMBED_NULL);
     embed_u8 cfin[64];
     Tls13MsgV.build_finished_args.out = cfin;
-    Tls13MsgV.build_finished_args.cap = sizeof(cfin);
+    Tls13MsgV.build_finished_args.cap = EMBED_SIZEOF(cfin);
     Tls13MsgV.build_finished_args.verify_data = cfin_verify;
     Tls13MsgV.build_finished_args.verify_len = 32;
     Tls13Msg.build_finished(tls13_msg_work);
@@ -524,11 +525,11 @@ static void client_handshake(const char *ip, embed_u16 port, DtlsRecordKeys *cli
     DtlsRecord.keys_derive(dtls_record_work, &cli_write, DTLS_CIPHER_AES_128_GCM_SHA256, 2, cks.s + TLS13_KS_CLIENT_HS);
     embed_u8 cfin_frag[80];
     dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, cfin[0], 1, (embed_u32)(cfin_len - 4), 0, cfin + 4,
-                                                (embed_u32)(cfin_len - 4), cfin_frag, sizeof(cfin_frag));
+                                                (embed_u32)(cfin_len - 4), cfin_frag, EMBED_SIZEOF(cfin_frag));
     embed_word cff = dtls_handshake_n;
     embed_u8 cfin_rec[128];
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &cli_write, 0, PROTOCORE_DTLS_CT_HANDSHAKE, cfin_frag, cff,
-                                       cfin_rec, sizeof(cfin_rec), scid_len ? scid : EMBED_NULL, scid_len);
+                                       cfin_rec, EMBED_SIZEOF(cfin_rec), scid_len ? scid : EMBED_NULL, scid_len);
     embed_word cfr = dtls_record_n;
     TEST_ASSERT_TRUE(ingest_dgram(cfin_rec, cfr, ip, port));
     pump();
@@ -547,7 +548,7 @@ static embed_word client_get_temp(DtlsRecordKeys *w, embed_u64 cseq, embed_u8 *o
 {
     const embed_u8 coap_get[] = {0x40, 0x01, 0x12, 0x34, 0xB4, 't', 'e', 'm', 'p'};
     embed_word dtls_record_n = DtlsRecord.protect(dtls_record_work, w, cseq, PROTOCORE_DTLS_CT_APPLICATION_DATA,
-                                                  coap_get, sizeof(coap_get), out, cap, cid, cid_len);
+                                                  coap_get, EMBED_SIZEOF(coap_get), out, cap, cid, cid_len);
     return dtls_record_n;
 }
 
@@ -556,7 +557,7 @@ static void assert_coap_205(DtlsRecordKeys *r, const OutDg *dg, const embed_u8 *
     embed_u8 coap_resp[256];
     DtlsCiphertext info;
     embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, r, 1, dg->buf, dg->len, coap_resp,
-                                                     sizeof(coap_resp), &info, cid, cid_len);
+                                                     EMBED_SIZEOF(coap_resp), &info, cid, cid_len);
     TEST_ASSERT_TRUE(dtls_record_ok);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_APPLICATION_DATA, info.content_type);
     TEST_ASSERT_TRUE(info.pt_len >= 6);
@@ -575,7 +576,7 @@ static void test_server_single_peer(void)
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
 
     embed_u8 rec[128];
-    embed_word n = client_get_temp(&w, 0, rec, sizeof(rec), EMBED_NULL, 0);
+    embed_word n = client_get_temp(&w, 0, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
     TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.0.5", 40001));
     pump();
 
@@ -593,8 +594,8 @@ static void test_two_peers_routing(void)
     TEST_ASSERT_EQUAL_UINT8(2, CoapsServerV.u8);
 
     embed_u8 recA[128], recB[128];
-    embed_word nA = client_get_temp(&wA, 0, recA, sizeof(recA), EMBED_NULL, 0);
-    embed_word nB = client_get_temp(&wB, 0, recB, sizeof(recB), EMBED_NULL, 0);
+    embed_word nA = client_get_temp(&wA, 0, recA, EMBED_SIZEOF(recA), EMBED_NULL, 0);
+    embed_word nB = client_get_temp(&wB, 0, recB, EMBED_SIZEOF(recB), EMBED_NULL, 0);
     TEST_ASSERT_TRUE(ingest_dgram(recB, nB, "10.0.0.6", 40002));
     TEST_ASSERT_TRUE(ingest_dgram(recA, nA, "10.0.0.5", 40001));
     pump();
@@ -626,12 +627,13 @@ static void test_pto_retransmit_driven_by_poll(void)
     embed_u8 ch[256];
     embed_word ch_len = build_client_hello(ch, client_pub, EMBED_NULL, 0);
     embed_u8 ch_frag[300];
-    embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0,
-                                                           ch + 4, (embed_u32)(ch_len - 4), ch_frag, sizeof(ch_frag));
+    embed_word dtls_handshake_n =
+        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
+                                 (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
     embed_word ch_fl = dtls_handshake_n;
     embed_u8 ch_rec[320];
     embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                          ch_fl, ch_rec, sizeof(ch_rec));
+                                                          ch_fl, ch_rec, EMBED_SIZEOF(ch_rec));
     embed_word ch_rl = dtls_record_n;
     TEST_ASSERT_TRUE(ingest_dgram(ch_rec, ch_rl, "10.0.0.7", 40003));
     pump();
@@ -659,13 +661,13 @@ static void test_cid_address_migration(void)
     embed_u8 scid[PROTOCORE_DTLS_CID_MAX];
     embed_word scid_len = 0;
     DtlsRecordKeys w, r;
-    client_handshake("10.0.0.5", 40001, &w, &r, client_cid, sizeof(client_cid), scid, &scid_len);
+    client_handshake("10.0.0.5", 40001, &w, &r, client_cid, EMBED_SIZEOF(client_cid), scid, &scid_len);
     TEST_ASSERT_TRUE(scid_len > 0);
     CoapsServer.active_conns(protocore_coaps_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
 
     embed_u8 rec[128];
-    embed_word n = client_get_temp(&w, 0, rec, sizeof(rec), scid, scid_len);
+    embed_word n = client_get_temp(&w, 0, rec, EMBED_SIZEOF(rec), scid, scid_len);
     TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.9.9.9", 55555));
     pump();
 
@@ -673,7 +675,7 @@ static void test_cid_address_migration(void)
     TEST_ASSERT_TRUE(take_out_for("10.9.9.9", 55555, &dg));
     OutDg stale;
     TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &stale));
-    assert_coap_205(&r, &dg, client_cid, sizeof(client_cid));
+    assert_coap_205(&r, &dg, client_cid, EMBED_SIZEOF(client_cid));
     CoapsServer.active_conns(protocore_coaps_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
 }
@@ -691,12 +693,13 @@ static void ingest_client_hello(const char *ip, embed_u16 port, embed_bool share
         ch[ch_len - 35u] = 0x0A;
     }
     embed_u8 ch_frag[300];
-    embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0,
-                                                           ch + 4, (embed_u32)(ch_len - 4), ch_frag, sizeof(ch_frag));
+    embed_word dtls_handshake_n =
+        DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (embed_u32)(ch_len - 4), 0, ch + 4,
+                                 (embed_u32)(ch_len - 4), ch_frag, EMBED_SIZEOF(ch_frag));
     embed_word ch_fl = dtls_handshake_n;
     embed_u8 ch_rec[320];
     embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                          ch_fl, ch_rec, sizeof(ch_rec));
+                                                          ch_fl, ch_rec, EMBED_SIZEOF(ch_rec));
     embed_word ch_rl = dtls_record_n;
     TEST_ASSERT_TRUE(ingest_dgram(ch_rec, ch_rl, ip, port));
 }
@@ -710,12 +713,13 @@ static void ingest_bad_client_hello(const char *ip, embed_u16 port)
 {
     embed_u8 garbage[8] = {0};
     embed_u8 frag[64];
-    embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, 0x01, 0, (embed_u32)sizeof(garbage), 0,
-                                                           garbage, (embed_u32)sizeof(garbage), frag, sizeof(frag));
+    embed_word dtls_handshake_n =
+        DtlsHandshake.frag_build(dtls_handshake_work, 0x01, 0, (embed_u32)EMBED_SIZEOF(garbage), 0, garbage,
+                                 (embed_u32)EMBED_SIZEOF(garbage), frag, EMBED_SIZEOF(frag));
     embed_word fl = dtls_handshake_n;
     embed_u8 rec[128];
-    embed_word dtls_record_n =
-        DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, frag, fl, rec, sizeof(rec));
+    embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, frag, fl,
+                                                          rec, EMBED_SIZEOF(rec));
     embed_word rl = dtls_record_n;
     ingest_dgram(rec, rl, ip, port);
 }
@@ -723,7 +727,7 @@ static void ingest_bad_client_hello(const char *ip, embed_u16 port)
 static void ingest_noop(const char *ip, embed_u16 port)
 {
     embed_u8 junk[1] = {0x16};
-    ingest_dgram(junk, sizeof(junk), ip, port);
+    ingest_dgram(junk, EMBED_SIZEOF(junk), ip, port);
 }
 
 static void test_begin_rejects_invalid_cfg(void)
@@ -731,12 +735,12 @@ static void test_begin_rejects_invalid_cfg(void)
     CoapsServerV.bind.port = PROTOCORE_COAPS_PORT;
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (embed_u8)(0),
-               .bytes = (sizeof CoapsServerV.identity));
+               .bytes = (EMBED_SIZEOF(CoapsServerV.identity)));
     CoapsServer.begin(protocore_coaps_server_span());
     TEST_ASSERT_FALSE(CoapsServerV.ok);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (embed_u8)(0),
-               .bytes = (sizeof CoapsServerV.identity));
+               .bytes = (EMBED_SIZEOF(CoapsServerV.identity)));
     CoapsServerV.identity.cert_der = g_server_cert;
     CoapsServerV.identity.cert_len = 32;
     CoapsServerV.identity.rng = EMBED_NULL;
@@ -744,7 +748,7 @@ static void test_begin_rejects_invalid_cfg(void)
     TEST_ASSERT_FALSE(CoapsServerV.ok);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (embed_u8)(0),
-               .bytes = (sizeof CoapsServerV.identity));
+               .bytes = (EMBED_SIZEOF(CoapsServerV.identity)));
     CoapsServerV.identity.rng = test_rng;
     CoapsServerV.identity.cert_der = EMBED_NULL;
     CoapsServerV.identity.cert_len = 32;
@@ -752,7 +756,7 @@ static void test_begin_rejects_invalid_cfg(void)
     TEST_ASSERT_FALSE(CoapsServerV.ok);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (embed_u8)(0),
-               .bytes = (sizeof CoapsServerV.identity));
+               .bytes = (EMBED_SIZEOF(CoapsServerV.identity)));
     CoapsServerV.identity.rng = test_rng;
     CoapsServerV.identity.cert_der = g_server_cert;
     CoapsServerV.identity.cert_len = 0;
@@ -760,7 +764,7 @@ static void test_begin_rejects_invalid_cfg(void)
     TEST_ASSERT_FALSE(CoapsServerV.ok);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (embed_u8)(0),
-               .bytes = (sizeof CoapsServerV.identity));
+               .bytes = (EMBED_SIZEOF(CoapsServerV.identity)));
     CoapsServerV.identity.cert_der = g_server_cert;
     CoapsServerV.identity.cert_len = 32;
     CoapsServerV.identity.rng = test_rng;
@@ -806,8 +810,8 @@ static void test_ingest_rejects_bad_len(void)
     embed_u8 d[8] = {0};
     TEST_ASSERT_FALSE(ingest_dgram(d, 0, "10.0.0.5", 1));
     static embed_u8 big[2000];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0), .bytes = (sizeof big));
-    TEST_ASSERT_FALSE(ingest_dgram(big, sizeof big, "10.0.0.5", 1));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(big)));
+    TEST_ASSERT_FALSE(ingest_dgram(big, EMBED_SIZEOF(big), "10.0.0.5", 1));
 }
 
 static void test_ingest_ring_full(void)
@@ -816,7 +820,7 @@ static void test_ingest_ring_full(void)
     int pushed = 0;
     for (int i = 0; i < PROTOCORE_COAPS_INGEST_RING + 3; i++)
     {
-        ingest_dgram(d, sizeof d, "10.0.0.5", 1);
+        ingest_dgram(d, EMBED_SIZEOF(d), "10.0.0.5", 1);
         if (CoapsServerV.ok)
         {
             pushed++;
@@ -830,8 +834,8 @@ static void test_ingest_ring_full(void)
 static void test_ingest_addr_copy_edges(void)
 {
     embed_u8 d[8] = {0x16, 0, 0, 0, 0, 0, 0, 0};
-    TEST_ASSERT_FALSE(ingest_dgram(d, sizeof d, EMBED_NULL, 1));
-    TEST_ASSERT_TRUE(ingest_dgram(d, sizeof d, "111.111.111.111.111.111", 2));
+    TEST_ASSERT_FALSE(ingest_dgram(d, EMBED_SIZEOF(d), EMBED_NULL, 1));
+    TEST_ASSERT_TRUE(ingest_dgram(d, EMBED_SIZEOF(d), "111.111.111.111.111.111", 2));
 }
 
 // The value of extension @p type in a ServerHello, and its length in @p len_out. EMBED_NULL where it is absent.
@@ -882,12 +886,12 @@ static void test_a_cookie_names_the_address_of_its_client(void)
         TEST_ASSERT_NOT_NULL(cookie);
         TEST_ASSERT_TRUE(DtlsHandshake.cookie_verify(dtls_handshake_work, tw, SERVER_COOKIE_KEY, Clock.ms, 1000u,
                                                      ADDRESSES[k], LENGTHS[k], cookie + 2u, len - 2u, payload,
-                                                     sizeof(payload), &payload_len));
+                                                     EMBED_SIZEOF(payload), &payload_len));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = other, .src = ADDRESSES[k], .bytes = LENGTHS[k]);
         other[LENGTHS[k] - 3u] ^= 1u; // the last octet of the address
         TEST_ASSERT_FALSE(DtlsHandshake.cookie_verify(dtls_handshake_work, tw, SERVER_COOKIE_KEY, Clock.ms, 1000u,
                                                       other, LENGTHS[k], cookie + 2u, len - 2u, payload,
-                                                      sizeof(payload), &payload_len));
+                                                      EMBED_SIZEOF(payload), &payload_len));
     }
 }
 
@@ -895,7 +899,7 @@ static void test_a_cookie_names_the_address_of_its_client(void)
 static void test_a_server_with_no_sink(void)
 {
     static const embed_u8 RECORD[1] = {0x16};
-    TEST_ASSERT_FALSE(ingest_dgram(EMBED_NULL, sizeof(RECORD), "10.0.0.5", 1u));
+    TEST_ASSERT_FALSE(ingest_dgram(EMBED_NULL, EMBED_SIZEOF(RECORD), "10.0.0.5", 1u));
     CoapsServerV.sink.fn = EMBED_NULL;
     CoapsServer.set_out_sink(protocore_coaps_server_span());
     ingest_real_client_hello("10.0.0.5", 40001u);
@@ -911,7 +915,7 @@ static void test_malformed_peer_addr(void)
     const char *bad[] = {
         "999.0.0.1", "10..0.1", "10.0.x.1", "1.2.3", "0001.0.0.1",
     };
-    for (unsigned i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(bad) / EMBED_SIZEOF(bad[0]); i++)
     {
         ingest_bad_client_hello(bad[i], (embed_u16)(50000 + i));
         pump();
@@ -984,7 +988,7 @@ static void test_unknown_cid_dropped(void)
     embed_u8 scid[PROTOCORE_DTLS_CID_MAX];
     embed_word scid_len = 0;
     DtlsRecordKeys w, r;
-    client_handshake("10.0.0.5", 40001, &w, &r, client_cid, sizeof(client_cid), scid, &scid_len);
+    client_handshake("10.0.0.5", 40001, &w, &r, client_cid, EMBED_SIZEOF(client_cid), scid, &scid_len);
     TEST_ASSERT_TRUE(scid_len > 0);
     CoapsServer.active_conns(protocore_coaps_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
@@ -993,7 +997,7 @@ static void test_unknown_cid_dropped(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (unknown), .src = (scid), .bytes = (scid_len));
     unknown[0] = (embed_u8)(unknown[0] ^ 0xFF);
     embed_u8 rec[128];
-    embed_word n = client_get_temp(&w, 0, rec, sizeof(rec), unknown, scid_len);
+    embed_word n = client_get_temp(&w, 0, rec, EMBED_SIZEOF(rec), unknown, scid_len);
     TEST_ASSERT_TRUE(n > 0);
 
     out_reset();
@@ -1030,8 +1034,8 @@ static void test_slot_lookup_same_port_different_ip(void)
     TEST_ASSERT_EQUAL_UINT8(2, CoapsServerV.u8);
 
     embed_u8 recA[128], recB[128];
-    embed_word nA = client_get_temp(&wA, 0, recA, sizeof(recA), EMBED_NULL, 0);
-    embed_word nB = client_get_temp(&wB, 0, recB, sizeof(recB), EMBED_NULL, 0);
+    embed_word nA = client_get_temp(&wA, 0, recA, EMBED_SIZEOF(recA), EMBED_NULL, 0);
+    embed_word nB = client_get_temp(&wB, 0, recB, EMBED_SIZEOF(recB), EMBED_NULL, 0);
     TEST_ASSERT_TRUE(ingest_dgram(recA, nA, "10.0.2.5", 41000));
     TEST_ASSERT_TRUE(ingest_dgram(recB, nB, "10.0.2.6", 41000));
     pump();
@@ -1053,22 +1057,22 @@ static void test_slot_by_cid_skips_and_bounds(void)
     embed_u8 scid[PROTOCORE_DTLS_CID_MAX];
     embed_word scid_len = 0;
     DtlsRecordKeys w, r;
-    client_handshake("10.0.3.2", 42002, &w, &r, client_cid, sizeof(client_cid), scid, &scid_len);
+    client_handshake("10.0.3.2", 42002, &w, &r, client_cid, EMBED_SIZEOF(client_cid), scid, &scid_len);
     TEST_ASSERT_TRUE(scid_len > 0);
     CoapsServer.active_conns(protocore_coaps_server_span());
     TEST_ASSERT_EQUAL_UINT8(2, CoapsServerV.u8);
 
     embed_u8 rec[128];
-    embed_word n = client_get_temp(&w, 0, rec, sizeof(rec), scid, scid_len);
+    embed_word n = client_get_temp(&w, 0, rec, EMBED_SIZEOF(rec), scid, scid_len);
     TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.3.2", 42002));
     pump();
     OutDg dg;
     TEST_ASSERT_TRUE(take_out_for("10.0.3.2", 42002, &dg));
-    assert_coap_205(&r, &dg, client_cid, sizeof(client_cid));
+    assert_coap_205(&r, &dg, client_cid, EMBED_SIZEOF(client_cid));
 
     embed_u8 tiny[1] = {0x30};
     out_reset();
-    TEST_ASSERT_TRUE(ingest_dgram(tiny, sizeof(tiny), "10.9.9.8", 60000));
+    TEST_ASSERT_TRUE(ingest_dgram(tiny, EMBED_SIZEOF(tiny), "10.9.9.8", 60000));
     pump();
     OutDg none;
     TEST_ASSERT_FALSE(take_out_for("10.9.9.8", 60000, &none));
@@ -1082,16 +1086,16 @@ static void test_cid_no_migration_when_address_unchanged(void)
     embed_u8 scid[PROTOCORE_DTLS_CID_MAX];
     embed_word scid_len = 0;
     DtlsRecordKeys w, r;
-    client_handshake("10.0.4.1", 43001, &w, &r, client_cid, sizeof(client_cid), scid, &scid_len);
+    client_handshake("10.0.4.1", 43001, &w, &r, client_cid, EMBED_SIZEOF(client_cid), scid, &scid_len);
     TEST_ASSERT_TRUE(scid_len > 0);
 
     embed_u8 rec1[128];
-    embed_word n1 = client_get_temp(&w, 0, rec1, sizeof(rec1), scid, scid_len);
+    embed_word n1 = client_get_temp(&w, 0, rec1, EMBED_SIZEOF(rec1), scid, scid_len);
     TEST_ASSERT_TRUE(ingest_dgram(rec1, n1, "10.0.4.1", 43001));
     pump();
     OutDg dg1;
     TEST_ASSERT_TRUE(take_out_for("10.0.4.1", 43001, &dg1));
-    assert_coap_205(&r, &dg1, client_cid, sizeof(client_cid));
+    assert_coap_205(&r, &dg1, client_cid, EMBED_SIZEOF(client_cid));
     CoapsServer.active_conns(protocore_coaps_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
 }
@@ -1102,11 +1106,11 @@ static void test_cid_migration_same_port_different_ip(void)
     embed_u8 scid[PROTOCORE_DTLS_CID_MAX];
     embed_word scid_len = 0;
     DtlsRecordKeys w, r;
-    client_handshake("10.0.5.1", 44001, &w, &r, client_cid, sizeof(client_cid), scid, &scid_len);
+    client_handshake("10.0.5.1", 44001, &w, &r, client_cid, EMBED_SIZEOF(client_cid), scid, &scid_len);
     TEST_ASSERT_TRUE(scid_len > 0);
 
     embed_u8 rec[128];
-    embed_word n = client_get_temp(&w, 0, rec, sizeof(rec), scid, scid_len);
+    embed_word n = client_get_temp(&w, 0, rec, EMBED_SIZEOF(rec), scid, scid_len);
     TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.5.2", 44001));
     pump();
 
@@ -1114,7 +1118,7 @@ static void test_cid_migration_same_port_different_ip(void)
     TEST_ASSERT_TRUE(take_out_for("10.0.5.2", 44001, &dg));
     OutDg stale;
     TEST_ASSERT_FALSE(take_out_for("10.0.5.1", 44001, &stale));
-    assert_coap_205(&r, &dg, client_cid, sizeof(client_cid));
+    assert_coap_205(&r, &dg, client_cid, EMBED_SIZEOF(client_cid));
     CoapsServer.active_conns(protocore_coaps_server_span());
     TEST_ASSERT_EQUAL_UINT8(1, CoapsServerV.u8);
 }

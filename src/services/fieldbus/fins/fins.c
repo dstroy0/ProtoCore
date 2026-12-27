@@ -108,7 +108,7 @@ void protocore_fins_build_memory_area_read(const embed_u8 *work)
     FinsV.build_command_args.mrc = FINS_MRC_MEMORY_AREA;
     FinsV.build_command_args.src = FINS_SRC_MEMORY_AREA_READ;
     FinsV.build_command_args.params = params;
-    FinsV.build_command_args.params_len = sizeof(params);
+    FinsV.build_command_args.params_len = EMBED_SIZEOF(params);
     protocore_fins_build_command(work);
     FinsV.build_command_args.params = EMBED_NULL;
 }
@@ -144,7 +144,7 @@ void protocore_fins_build_memory_area_write(const embed_u8 *work)
     FinsV.build_command_args.mrc = FINS_MRC_MEMORY_AREA;
     FinsV.build_command_args.src = FINS_SRC_MEMORY_AREA_WRITE;
     FinsV.build_command_args.params = prefix;
-    FinsV.build_command_args.params_len = sizeof(prefix);
+    FinsV.build_command_args.params_len = EMBED_SIZEOF(prefix);
     protocore_fins_build_command(work);
     FinsV.build_command_args.params = EMBED_NULL;
     embed_word n = FinsV.n;
@@ -182,7 +182,7 @@ void protocore_fins_build_run(const embed_u8 *work)
     FinsV.build_command_args.mrc = FINS_MRC_OPERATING_MODE;
     FinsV.build_command_args.src = FINS_SRC_RUN;
     FinsV.build_command_args.params = params;
-    FinsV.build_command_args.params_len = sizeof(params);
+    FinsV.build_command_args.params_len = EMBED_SIZEOF(params);
     protocore_fins_build_command(work);
     FinsV.build_command_args.params = EMBED_NULL;
 }

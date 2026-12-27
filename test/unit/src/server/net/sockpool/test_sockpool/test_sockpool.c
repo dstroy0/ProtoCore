@@ -113,7 +113,7 @@ void test_saturated_pool_evicts_in_last_used_order(void)
     };
     // Every step leaves exactly one oldest entry. Thus the expectation never needs a tie-break rule.
 
-    for (embed_word s = 0; s < sizeof(STEP) / sizeof(STEP[0]); s++)
+    for (embed_word s = 0; s < EMBED_SIZEOF(STEP) / EMBED_SIZEOF(STEP[0]); s++)
     {
         if (STEP[s].touch_idx < POOL_N)
         {

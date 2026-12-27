@@ -97,10 +97,10 @@ static embed_bool put_raw(char *buf, embed_word cap, embed_word *pos, const char
 // Sec 4.1: the frames CONNECT and CONNECTED have no escapes, because a STOMP 1.0 peer does not know them.
 static embed_bool has_escapes(const char *command)
 {
-    return (embed_bool)(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command, .cap = sizeof("CONNECT"),
-                                    .other = "CONNECT", .other_cap = sizeof("CONNECT")) &&
-                        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command, .cap = sizeof("CONNECTED"),
-                                    .other = "CONNECTED", .other_cap = sizeof("CONNECTED")));
+    return (embed_bool)(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command, .cap = EMBED_SIZEOF("CONNECT"),
+                                    .other = "CONNECT", .other_cap = EMBED_SIZEOF("CONNECT")) &&
+                        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command, .cap = EMBED_SIZEOF("CONNECTED"),
+                                    .other = "CONNECTED", .other_cap = EMBED_SIZEOF("CONNECTED")));
 }
 
 // Read an unsigned base-10 count from [s, s+len). False on empty, on a non-digit, and for a count that can pass

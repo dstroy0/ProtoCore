@@ -351,8 +351,8 @@ struct IdemipNetStorage
      NET_UNIT_CELL(IDEMIP_DAD_BORROW) + NET_UNIT_CELL(IDEMIP_SLAAC_BORROW) + NET_UNIT_CELL(IDEMIP_LOOPIF_BORROW) +     \
      NET_UNIT_CELL(IDEMIP_IP4_IDENT_BORROW) + NET_UNIT_CELL(IDEMIP_IP6_SELECT_BORROW) +                                \
      NET_UNIT_CELL(IDEMIP_RDNSS_BORROW) + NET_UNIT_CELL(IDEMIP_NDP_BORROW) + NET_IID_CELL + NET_DNS_CELL)
-#define NET_CTX_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(sizeof(struct IdemipNetStorage))
-#define NET_SEND_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(sizeof(NetSend) * IDEMIP_TCP_PCBS)
+#define NET_CTX_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(EMBED_SIZEOF(struct IdemipNetStorage))
+#define NET_SEND_CELLS_BYTES PROTOCORE_CELLBLOCK_BYTES(EMBED_SIZEOF(NetSend) * IDEMIP_TCP_PCBS)
 // The frame storage of interface 0, apart from each borrow: each pool starts on a cache line (dma.h).
 #define NET_RX_FRAMES_BYTES (IDEMIP_RX_DESCRIPTORS * IDEMIP_DMA_BUF_STRIDE)
 #define NET_TX_FRAMES_BYTES (IDEMIP_TX_DESCRIPTORS * IDEMIP_DMA_BUF_STRIDE)
@@ -1521,7 +1521,7 @@ static void net_dhcp_receive(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *
     }
     // RFC 3442: the routes of option 121 of each DHCPACK replace the routes of the last one. A renewal that changes
     // them builds the route table of the address in use again.
-    const embed_word route_bytes = (embed_word)io->route_count * sizeof(Dhcp4Route);
+    const embed_word route_bytes = (embed_word)io->route_count * EMBED_SIZEOF(Dhcp4Route);
     const embed_bool same_routes = (embed_bool)(io->route_count == n->dhcp_route_count &&
                                                 EMBED_CALL(memor.cmp, MemoriaCfg, .src = io->routes,
                                                            .other = n->dhcp_routes, .bytes = route_bytes) == 0);
@@ -1555,7 +1555,7 @@ static void net_dhcp_send(struct IdemipNetStorage *n)
 {
     Dhcp4Io *const io = IDEMIP_DHCP4_IO(n->u.dhcp4[0]);
     io->build_args.out = n->dhcp_msg;
-    io->build_args.cap = sizeof(n->dhcp_msg);
+    io->build_args.cap = EMBED_SIZEOF(n->dhcp_msg);
     Dhcp4.build(n->u.dhcp4[0]);
     if (io->status == IDEMIP_OK && io->len != 0u)
     {
@@ -2022,7 +2022,7 @@ static embed_bool net6_udp_send(struct IdemipNetStorage *n, const embed_u8 *boun
 static void net_dhcp6_send(struct IdemipNetStorage *n)
 {
     Dhcp6Io *const io = IDEMIP_DHCP6_IO(n->u.dhcp6[0]);
-    io->build_args = (Dhcp6BuildArgs){.out = n->dhcp_msg, .cap = sizeof(n->dhcp_msg)};
+    io->build_args = (Dhcp6BuildArgs){.out = n->dhcp_msg, .cap = EMBED_SIZEOF(n->dhcp_msg)};
     Dhcp6.build(n->u.dhcp6[0]);
     if (io->status != IDEMIP_OK || io->len == 0u)
     {
@@ -2445,7 +2445,7 @@ static embed_bool net_dns_send(struct IdemipNetStorage *n, embed_u8 query)
     DnsIo *const io = IDEMIP_DNS_IO(n->u.dns);
     io->now_ms = n->now_ms;
     io->build_args = (DnsBuildArgs){.out = n->dhcp_msg,
-                                    .cap = sizeof(n->dhcp_msg),
+                                    .cap = EMBED_SIZEOF(n->dhcp_msg),
                                     .src = source.family != PROTOCORE_IP_NONE ? source.bytes : EMBED_NULL,
                                     .query = query};
     Dns.build(n->u.dns);
@@ -2915,13 +2915,13 @@ static embed_bool net_units_up(struct IdemipNetStorage *n)
     }
 #endif
     embed_u8 secret[IDEMIP_TCP_ISN_SECRET_BYTES];
-    protocore_platform_rand_fill(secret, sizeof(secret));
+    protocore_platform_rand_fill(secret, EMBED_SIZEOF(secret));
     TcpIsnIo *const isn = IDEMIP_TCP_ISN_IO(n->u.tcp_isn);
     isn->seed_args.key = secret;
     isn->seed_args.key_len = IDEMIP_TCP_ISN_SECRET_BYTES;
     isn->seed_args.base = 0u;
     TcpIsn.seed(n->u.tcp_isn);
-    mmgr_buf_zero(secret, sizeof(secret));
+    mmgr_buf_zero(secret, EMBED_SIZEOF(secret));
     return isn->status == IDEMIP_OK && net_ip4_ident_begin(n->u.ip4_ident) && net_ip6_ident_begin(n->u.ip6_ident) &&
            net_bind_output(&n->u) && net_bind_shared(&n->u) && net_bind_link(&n->u, n->driver) &&
            net_bind_loopback(&n->u);
@@ -2945,9 +2945,9 @@ embed_bool protocore_net_start(void)
     }
     protocore_dram2_start();
     struct IdemipNetStorage *const n = (struct IdemipNetStorage *)protocore_plain_persist_from(
-        &net_ctx_site.net_ctx_cells, sizeof(struct IdemipNetStorage));
+        &net_ctx_site.net_ctx_cells, EMBED_SIZEOF(struct IdemipNetStorage));
     NetSend *const send =
-        (NetSend *)protocore_plain_persist_from(&net_send_site.net_send_cells, sizeof(NetSend) * IDEMIP_TCP_PCBS);
+        (NetSend *)protocore_plain_persist_from(&net_send_site.net_send_cells, EMBED_SIZEOF(NetSend) * IDEMIP_TCP_PCBS);
     const IdemIpPhyDriver *const driver = protocore_net_link_driver();
     if (n == EMBED_NULL || send == EMBED_NULL || driver == EMBED_NULL || !net_take_all(&n->u))
     {

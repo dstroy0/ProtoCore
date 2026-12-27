@@ -32,7 +32,7 @@ struct HttpRouteCtx
 // pointer plus a compile-time offset. Thus the assert below proves the span covers it before anything
 // runs.
 #define ROUTE_OFF_CTX 0u
-EMBED_STATIC_ASSERT(ROUTE_OFF_CTX + sizeof(struct HttpRouteCtx) <= PROTOCORE_HTTP_ROUTE_BORROW,
+EMBED_STATIC_ASSERT(ROUTE_OFF_CTX + EMBED_SIZEOF(struct HttpRouteCtx) <= PROTOCORE_HTTP_ROUTE_BORROW,
                     "PROTOCORE_HTTP_ROUTE_BORROW is short of the route table - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -80,7 +80,7 @@ HttpRoute *protocore_http_routes_add(embed_u8 *work)
     // leaves the rest. Thus an entry carrying a previous tenant's handler or backend pointer would
     // dispatch to it. There is no release path - routes are registered at setup and live forever -
     // so hand-out is the only moment this can be done.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = r, .val = 0, .bytes = sizeof(*r));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = r, .val = 0, .bytes = EMBED_SIZEOF(*r));
     return r;
 }
 

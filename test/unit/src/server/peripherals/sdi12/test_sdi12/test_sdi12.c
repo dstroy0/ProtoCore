@@ -75,7 +75,7 @@ void test_crc16_arc_check_value(void)
 {
     static const embed_u8 CHECK[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     Sdi12V.crc16_args.data = CHECK;
-    Sdi12V.crc16_args.len = sizeof(CHECK);
+    Sdi12V.crc16_args.len = EMBED_SIZEOF(CHECK);
     Sdi12.crc16(sdi12_work);
     TEST_ASSERT_EQUAL_HEX16(0xBB3D, Sdi12V.crc);
     TEST_ASSERT_EQUAL_HEX16(0xA001, SDI12_CRC_POLY);
@@ -162,58 +162,58 @@ void test_spec_command_set(void)
     char buf[16];
 
     Sdi12V.build_ack_args.buf = buf;
-    Sdi12V.build_ack_args.cap = sizeof(buf);
+    Sdi12V.build_ack_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_ack_args.addr = '0';
     Sdi12.build_ack(sdi12_work);
     TEST_ASSERT_EQUAL_size_t(2, Sdi12V.n);
     TEST_ASSERT_EQUAL_STRING("0!", buf); // section 4.4.1.1 example
     Sdi12V.build_ack_args.buf = buf;
-    Sdi12V.build_ack_args.cap = sizeof(buf);
+    Sdi12V.build_ack_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_ack_args.addr = '1';
     Sdi12.build_ack(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("1!", buf);
 
     Sdi12V.build_identify_args.buf = buf;
-    Sdi12V.build_identify_args.cap = sizeof(buf);
+    Sdi12V.build_identify_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_identify_args.addr = '0';
     Sdi12.build_identify(sdi12_work);
     TEST_ASSERT_EQUAL_size_t(3, Sdi12V.n);
     TEST_ASSERT_EQUAL_STRING("0I!", buf);
 
     Sdi12V.build_measure_args.buf = buf;
-    Sdi12V.build_measure_args.cap = sizeof(buf);
+    Sdi12V.build_measure_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_measure_args.addr = '0';
     Sdi12V.build_measure_args.with_crc = EMBED_FALSE;
     Sdi12.build_measure(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("0M!", buf);
     Sdi12V.build_measure_args.buf = buf;
-    Sdi12V.build_measure_args.cap = sizeof(buf);
+    Sdi12V.build_measure_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_measure_args.addr = '0';
     Sdi12V.build_measure_args.with_crc = EMBED_TRUE;
     Sdi12.build_measure(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("0MC!", buf); // section 4.4.12: the letter with a C appended
 
     Sdi12V.build_concurrent_args.buf = buf;
-    Sdi12V.build_concurrent_args.cap = sizeof(buf);
+    Sdi12V.build_concurrent_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_concurrent_args.addr = '1';
     Sdi12V.build_concurrent_args.with_crc = EMBED_FALSE;
     Sdi12.build_concurrent(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("1C!", buf);
     Sdi12V.build_concurrent_args.buf = buf;
-    Sdi12V.build_concurrent_args.cap = sizeof(buf);
+    Sdi12V.build_concurrent_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_concurrent_args.addr = '1';
     Sdi12V.build_concurrent_args.with_crc = EMBED_TRUE;
     Sdi12.build_concurrent(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("1CC!", buf);
 
     Sdi12V.build_verify_args.buf = buf;
-    Sdi12V.build_verify_args.cap = sizeof(buf);
+    Sdi12V.build_verify_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_verify_args.addr = '7';
     Sdi12.build_verify(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("7V!", buf);
 
     Sdi12V.build_change_address_args.buf = buf;
-    Sdi12V.build_change_address_args.cap = sizeof(buf);
+    Sdi12V.build_change_address_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_change_address_args.addr = '0';
     Sdi12V.build_change_address_args.new_addr = '5';
     Sdi12.build_change_address(sdi12_work);
@@ -221,7 +221,7 @@ void test_spec_command_set(void)
 
     // section 4.4.3: '?' is the wild card address used with the acknowledge active command
     Sdi12V.build_query_address_args.buf = buf;
-    Sdi12V.build_query_address_args.cap = sizeof(buf);
+    Sdi12V.build_query_address_args.cap = EMBED_SIZEOF(buf);
     Sdi12.build_query_address(sdi12_work);
     TEST_ASSERT_EQUAL_size_t(2, Sdi12V.n);
     TEST_ASSERT_EQUAL_STRING("?!", buf);
@@ -237,7 +237,7 @@ void test_spec_indexed_commands(void)
     {
         char want[5] = {'0', 'D', (char)('0' + d), '!', '\0'};
         Sdi12V.build_data_args.buf = buf;
-        Sdi12V.build_data_args.cap = sizeof(buf);
+        Sdi12V.build_data_args.cap = EMBED_SIZEOF(buf);
         Sdi12V.build_data_args.addr = '0';
         Sdi12V.build_data_args.d_index = d;
         Sdi12.build_data(sdi12_work);
@@ -246,28 +246,28 @@ void test_spec_indexed_commands(void)
     }
     // section 4.4.8: the send data commands stop at D9
     Sdi12V.build_data_args.buf = buf;
-    Sdi12V.build_data_args.cap = sizeof(buf);
+    Sdi12V.build_data_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_data_args.addr = '0';
     Sdi12V.build_data_args.d_index = 10;
     Sdi12.build_data(sdi12_work);
     TEST_ASSERT_EQUAL_size_t(0, Sdi12V.n);
 
     Sdi12V.build_measure_additional_args.buf = buf;
-    Sdi12V.build_measure_additional_args.cap = sizeof(buf);
+    Sdi12V.build_measure_additional_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_measure_additional_args.addr = '0';
     Sdi12V.build_measure_additional_args.m_index = 1;
     Sdi12V.build_measure_additional_args.with_crc = EMBED_FALSE;
     Sdi12.build_measure_additional(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("0M1!", buf);
     Sdi12V.build_measure_additional_args.buf = buf;
-    Sdi12V.build_measure_additional_args.cap = sizeof(buf);
+    Sdi12V.build_measure_additional_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_measure_additional_args.addr = '3';
     Sdi12V.build_measure_additional_args.m_index = 9;
     Sdi12V.build_measure_additional_args.with_crc = EMBED_FALSE;
     Sdi12.build_measure_additional(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("3M9!", buf);
     Sdi12V.build_measure_additional_args.buf = buf;
-    Sdi12V.build_measure_additional_args.cap = sizeof(buf);
+    Sdi12V.build_measure_additional_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_measure_additional_args.addr = '1';
     Sdi12V.build_measure_additional_args.m_index = 2;
     Sdi12V.build_measure_additional_args.with_crc = EMBED_TRUE;
@@ -275,14 +275,14 @@ void test_spec_indexed_commands(void)
     TEST_ASSERT_EQUAL_STRING("1MC2!", buf);
 
     Sdi12V.build_concurrent_additional_args.buf = buf;
-    Sdi12V.build_concurrent_additional_args.cap = sizeof(buf);
+    Sdi12V.build_concurrent_additional_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_concurrent_additional_args.addr = '0';
     Sdi12V.build_concurrent_additional_args.c_index = 1;
     Sdi12V.build_concurrent_additional_args.with_crc = EMBED_FALSE;
     Sdi12.build_concurrent_additional(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("0C1!", buf);
     Sdi12V.build_concurrent_additional_args.buf = buf;
-    Sdi12V.build_concurrent_additional_args.cap = sizeof(buf);
+    Sdi12V.build_concurrent_additional_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_concurrent_additional_args.addr = '2';
     Sdi12V.build_concurrent_additional_args.c_index = 4;
     Sdi12V.build_concurrent_additional_args.with_crc = EMBED_TRUE;
@@ -290,21 +290,21 @@ void test_spec_indexed_commands(void)
     TEST_ASSERT_EQUAL_STRING("2CC4!", buf);
 
     Sdi12V.build_continuous_args.buf = buf;
-    Sdi12V.build_continuous_args.cap = sizeof(buf);
+    Sdi12V.build_continuous_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_continuous_args.addr = '0';
     Sdi12V.build_continuous_args.r_index = 0;
     Sdi12V.build_continuous_args.with_crc = EMBED_FALSE;
     Sdi12.build_continuous(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("0R0!", buf);
     Sdi12V.build_continuous_args.buf = buf;
-    Sdi12V.build_continuous_args.cap = sizeof(buf);
+    Sdi12V.build_continuous_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_continuous_args.addr = '2';
     Sdi12V.build_continuous_args.r_index = 5;
     Sdi12V.build_continuous_args.with_crc = EMBED_FALSE;
     Sdi12.build_continuous(sdi12_work);
     TEST_ASSERT_EQUAL_STRING("2R5!", buf);
     Sdi12V.build_continuous_args.buf = buf;
-    Sdi12V.build_continuous_args.cap = sizeof(buf);
+    Sdi12V.build_continuous_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_continuous_args.addr = '1';
     Sdi12V.build_continuous_args.r_index = 3;
     Sdi12V.build_continuous_args.with_crc = EMBED_TRUE;
@@ -313,35 +313,35 @@ void test_spec_indexed_commands(void)
 
     // Table 5 gives M and C indices 1..9 (index 0 is the base aM! / aC!) and R indices 0..9.
     Sdi12V.build_measure_additional_args.buf = buf;
-    Sdi12V.build_measure_additional_args.cap = sizeof(buf);
+    Sdi12V.build_measure_additional_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_measure_additional_args.addr = '0';
     Sdi12V.build_measure_additional_args.m_index = 0;
     Sdi12V.build_measure_additional_args.with_crc = EMBED_FALSE;
     Sdi12.build_measure_additional(sdi12_work);
     TEST_ASSERT_EQUAL_size_t(0, Sdi12V.n);
     Sdi12V.build_measure_additional_args.buf = buf;
-    Sdi12V.build_measure_additional_args.cap = sizeof(buf);
+    Sdi12V.build_measure_additional_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_measure_additional_args.addr = '0';
     Sdi12V.build_measure_additional_args.m_index = 10;
     Sdi12V.build_measure_additional_args.with_crc = EMBED_FALSE;
     Sdi12.build_measure_additional(sdi12_work);
     TEST_ASSERT_EQUAL_size_t(0, Sdi12V.n);
     Sdi12V.build_concurrent_additional_args.buf = buf;
-    Sdi12V.build_concurrent_additional_args.cap = sizeof(buf);
+    Sdi12V.build_concurrent_additional_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_concurrent_additional_args.addr = '0';
     Sdi12V.build_concurrent_additional_args.c_index = 0;
     Sdi12V.build_concurrent_additional_args.with_crc = EMBED_FALSE;
     Sdi12.build_concurrent_additional(sdi12_work);
     TEST_ASSERT_EQUAL_size_t(0, Sdi12V.n);
     Sdi12V.build_concurrent_additional_args.buf = buf;
-    Sdi12V.build_concurrent_additional_args.cap = sizeof(buf);
+    Sdi12V.build_concurrent_additional_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_concurrent_additional_args.addr = '0';
     Sdi12V.build_concurrent_additional_args.c_index = 10;
     Sdi12V.build_concurrent_additional_args.with_crc = EMBED_FALSE;
     Sdi12.build_concurrent_additional(sdi12_work);
     TEST_ASSERT_EQUAL_size_t(0, Sdi12V.n);
     Sdi12V.build_continuous_args.buf = buf;
-    Sdi12V.build_continuous_args.cap = sizeof(buf);
+    Sdi12V.build_continuous_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_continuous_args.addr = '0';
     Sdi12V.build_continuous_args.r_index = 10;
     Sdi12V.build_continuous_args.with_crc = EMBED_FALSE;
@@ -682,13 +682,13 @@ void test_build_refuses_a_short_buffer(void)
     char buf[16];
     buf[0] = 'x';
     Sdi12V.build_args.buf = EMBED_NULL;
-    Sdi12V.build_args.cap = sizeof(buf);
+    Sdi12V.build_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_args.addr = '0';
     Sdi12V.build_args.body = "M";
     Sdi12.build(sdi12_work);
     TEST_ASSERT_EQUAL_size_t(0, Sdi12V.n);
     Sdi12V.build_args.buf = buf;
-    Sdi12V.build_args.cap = sizeof(buf);
+    Sdi12V.build_args.cap = EMBED_SIZEOF(buf);
     Sdi12V.build_args.addr = '0';
     Sdi12V.build_args.body = EMBED_NULL;
     Sdi12.build(sdi12_work);

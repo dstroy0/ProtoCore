@@ -86,11 +86,11 @@ void setUp(void)
     g_calls = 0u;
     g_body_length = 0u;
     g_reply_length = 0u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_alert, .val = 0xFF, .bytes = sizeof(g_alert));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_alert, .val = 0xFF, .bytes = EMBED_SIZEOF(g_alert));
     on_http("/hello", HTTP_GET, hello_handler);
     on_http("/hello", HTTP_POST, hello_handler);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_messages, .val = 0u, .bytes = sizeof(g_messages));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_closes, .val = 0u, .bytes = sizeof(g_closes));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_messages, .val = 0u, .bytes = EMBED_SIZEOF(g_messages));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_closes, .val = 0u, .bytes = EMBED_SIZEOF(g_closes));
     on_ws("/first", EMBED_NULL, first_message, first_close);
     on_ws("/second", EMBED_NULL, second_message, second_close);
 }
@@ -132,17 +132,17 @@ static void client_reads(void)
         TlsRecordV.sealed.rec_len = record;
         TlsRecordV.sealed.info = &info;
         TlsRecordV.out_args.out = opened;
-        TlsRecordV.out_args.out_cap = sizeof(opened);
+        TlsRecordV.out_args.out_cap = EMBED_SIZEOF(opened);
         TlsRecord.unprotect(EMBED_NULL);
         TEST_ASSERT_TRUE_MESSAGE(TlsRecordV.ok, "a record of the server did not open");
         if (info.content_type == PROTOCORE_TLS_CT_ALERT)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_alert, .src = opened, .bytes = sizeof(g_alert));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_alert, .src = opened, .bytes = EMBED_SIZEOF(g_alert));
         }
         else
         {
             TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_APPLICATION_DATA, info.content_type);
-            TEST_ASSERT_LESS_THAN_size_t(sizeof(g_reply) - g_reply_length, info.pt_len);
+            TEST_ASSERT_LESS_THAN_size_t(EMBED_SIZEOF(g_reply) - g_reply_length, info.pt_len);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_reply + g_reply_length, .src = opened, .bytes = info.pt_len);
             g_reply_length += info.pt_len;
         }
@@ -154,8 +154,8 @@ static void client_reads(void)
 
 static embed_bool reply_has(const char *text)
 {
-    return (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = g_reply, .cap = sizeof(g_reply), .other = text,
-                                   .other_cap = 64u) != EMBED_NULL);
+    return (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = g_reply, .cap = EMBED_SIZEOF(g_reply),
+                                   .other = text, .other_cap = 64u) != EMBED_NULL);
 }
 
 // The client connects and completes the handshake.
@@ -164,9 +164,9 @@ static void client_connects(void)
     g_connection = host_peer_connect(HTTPS_PORT);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, g_connection);
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_scalar, .val = 0x33u, .bytes = sizeof(g_scalar));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_random, .val = 0x5Au, .bytes = sizeof(g_random));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_client_config, .val = 0u, .bytes = sizeof(g_client_config));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_scalar, .val = 0x33u, .bytes = EMBED_SIZEOF(g_scalar));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_random, .val = 0x5Au, .bytes = EMBED_SIZEOF(g_random));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_client_config, .val = 0u, .bytes = EMBED_SIZEOF(g_client_config));
     g_client_config.ephemeral_priv = g_scalar;
     g_client_config.random = g_random;
     g_client_config.peer_pub = SERVER_PUB;
@@ -177,7 +177,7 @@ static void client_connects(void)
     TlsConnection.init(EMBED_NULL);
     TEST_ASSERT_TRUE(TlsConnectionV.ok);
     TlsConnectionV.out_args.out = g_out;
-    TlsConnectionV.out_args.out_cap = sizeof(g_out);
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(g_out);
     TlsConnection.start(EMBED_NULL);
     const embed_word hello = TlsConnectionV.n;
     TEST_ASSERT_GREATER_THAN_size_t(0u, hello);
@@ -196,7 +196,7 @@ static void client_connects(void)
         TlsConnectionV.conn = &g_client;
         TlsConnectionV.io.rx_len = record;
         TlsConnectionV.out_args.out = g_out;
-        TlsConnectionV.out_args.out_cap = sizeof(g_out);
+        TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(g_out);
         TlsConnection.process(EMBED_NULL);
         TEST_ASSERT_GREATER_OR_EQUAL_INT(0, TlsConnectionV.i32);
         finished = (embed_word)TlsConnectionV.i32;
@@ -225,7 +225,7 @@ static void client_sends(embed_u8 type, const void *octets, embed_word length)
     TlsRecordV.sealed.pt = (const embed_u8 *)octets;
     TlsRecordV.sealed.pt_len = length;
     TlsRecordV.out_args.out = g_out;
-    TlsRecordV.out_args.out_cap = sizeof(g_out);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(g_out);
     TlsRecord.protect(EMBED_NULL);
     TEST_ASSERT_GREATER_THAN_size_t(0u, TlsRecordV.n);
     TEST_ASSERT_EQUAL_size_t(TlsRecordV.n, host_peer_send(g_connection, g_out, TlsRecordV.n));
@@ -255,8 +255,8 @@ static const char LARGE_REQUEST[] =
 void test_a_request_in_one_large_record_gets_its_answer(void)
 {
     https_connects();
-    TEST_ASSERT_GREATER_THAN_size_t(500u, sizeof(LARGE_REQUEST));
-    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, sizeof(LARGE_REQUEST) - 1u);
+    TEST_ASSERT_GREATER_THAN_size_t(500u, EMBED_SIZEOF(LARGE_REQUEST));
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, EMBED_SIZEOF(LARGE_REQUEST) - 1u);
     pass();
     client_reads();
     TEST_ASSERT_EQUAL_UINT(1u, g_calls);
@@ -265,7 +265,7 @@ void test_a_request_in_one_large_record_gets_its_answer(void)
 
     // The connection stays, and a second request on it gets its answer too
     g_reply_length = 0u;
-    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, sizeof(LARGE_REQUEST) - 1u);
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, EMBED_SIZEOF(LARGE_REQUEST) - 1u);
     pass();
     client_reads();
     TEST_ASSERT_EQUAL_UINT(2u, g_calls);
@@ -279,7 +279,7 @@ void test_a_connection_at_a_clock_of_zero_gets_its_answer(void)
     set_millis(0u);
     Clock.millis(Clock.internal);
     https_connects();
-    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, sizeof(LARGE_REQUEST) - 1u);
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, EMBED_SIZEOF(LARGE_REQUEST) - 1u);
     pass();
     client_reads();
     TEST_ASSERT_EQUAL_UINT(1u, g_calls);
@@ -290,16 +290,16 @@ void test_a_post_with_its_body_in_another_record_gets_its_answer(void)
 {
     static const char HEAD[] = "POST /hello HTTP/1.1\r\nHost: example.com\r\nContent-Length: 300\r\n\r\n";
     static char body[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = body, .val = 'b', .bytes = sizeof(body));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = body, .val = 'b', .bytes = EMBED_SIZEOF(body));
     https_connects();
     client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, HEAD, text_length(HEAD));
     pass();
     TEST_ASSERT_EQUAL_UINT(0u, g_calls);
-    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, body, sizeof(body));
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, body, EMBED_SIZEOF(body));
     pass();
     client_reads();
     TEST_ASSERT_EQUAL_UINT(1u, g_calls);
-    TEST_ASSERT_EQUAL_size_t(sizeof(body), g_body_length);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(body), g_body_length);
     TEST_ASSERT_TRUE(reply_has("HTTP/1.1 200"));
 }
 
@@ -329,20 +329,20 @@ void test_a_refused_upload_of_many_records_gets_its_answer(void)
     static const char HEAD[] = "POST /hello HTTP/1.1\r\nHost: example.com\r\nContent-Length: 50000\r\n\r\n";
     static embed_u8 text[PROTOCORE_TLS_MAX_PLAINTEXT];
     static embed_u8 record[PROTOCORE_TLS_MAX_PLAINTEXT + 22u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = 'b', .bytes = sizeof(text));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = 'b', .bytes = EMBED_SIZEOF(text));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = HEAD, .bytes = EMBED_SIZEOF(HEAD) - 1u);
     https_connects();
     for (embed_word count = 0u; count < 3u; count++)
     {
         TlsRecordV.key.keys = &g_client.ap_tx;
         TlsRecordV.content_type = PROTOCORE_TLS_CT_APPLICATION_DATA;
         TlsRecordV.sealed.pt = text;
-        TlsRecordV.sealed.pt_len = sizeof(text);
+        TlsRecordV.sealed.pt_len = EMBED_SIZEOF(text);
         TlsRecordV.out_args.out = record;
-        TlsRecordV.out_args.out_cap = sizeof(record);
+        TlsRecordV.out_args.out_cap = EMBED_SIZEOF(record);
         TlsRecord.protect(EMBED_NULL);
-        TEST_ASSERT_EQUAL_size_t(sizeof(record), TlsRecordV.n);
-        client_streams(record, sizeof(record));
+        TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(record), TlsRecordV.n);
+        client_streams(record, EMBED_SIZEOF(record));
     }
     client_reads();
     TEST_ASSERT_EQUAL_UINT(0u, g_calls);
@@ -395,7 +395,7 @@ void test_a_restart_leaves_nothing_of_the_old_connection(void)
     TlsConnection.release(EMBED_NULL);
     pass();
     client_connects();
-    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, sizeof(LARGE_REQUEST) - 1u);
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, EMBED_SIZEOF(LARGE_REQUEST) - 1u);
     pass();
     client_reads();
     TEST_ASSERT_EQUAL_UINT(1u, g_calls);
@@ -407,8 +407,8 @@ void test_a_close_notify_behind_the_request_still_draws_the_answer(void)
 {
     static const embed_u8 CLOSE_NOTIFY[2] = {1u, 0u};
     https_connects();
-    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, sizeof(LARGE_REQUEST) - 1u);
-    client_sends(PROTOCORE_TLS_CT_ALERT, CLOSE_NOTIFY, sizeof(CLOSE_NOTIFY));
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, EMBED_SIZEOF(LARGE_REQUEST) - 1u);
+    client_sends(PROTOCORE_TLS_CT_ALERT, CLOSE_NOTIFY, EMBED_SIZEOF(CLOSE_NOTIFY));
     pass();
     client_reads();
     TEST_ASSERT_EQUAL_UINT(1u, g_calls);
@@ -421,7 +421,7 @@ void test_a_forged_record_ends_with_the_alert_and_a_fin(void)
 {
     static const embed_u8 FORGED[26] = {0x17, 0x03, 0x03, 0x00, 0x15};
     https_connects();
-    TEST_ASSERT_EQUAL_size_t(sizeof(FORGED), host_peer_send(g_connection, FORGED, sizeof(FORGED)));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(FORGED), host_peer_send(g_connection, FORGED, EMBED_SIZEOF(FORGED)));
     pass();
     client_reads();
     TEST_ASSERT_EQUAL_UINT8(2u, g_alert[0]);
@@ -440,12 +440,12 @@ void test_a_failed_handshake_ends_with_the_alert_and_a_fin(void)
     g_connection = host_peer_connect(HTTPS_PORT);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, g_connection);
     tcp_capture_reset();
-    TEST_ASSERT_EQUAL_size_t(sizeof(EARLY), host_peer_send(g_connection, EARLY, sizeof(EARLY)));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(EARLY), host_peer_send(g_connection, EARLY, EMBED_SIZEOF(EARLY)));
     pass();
     embed_word length = 0u;
     const embed_u8 *const sent = protocore_net_host_sent(&length);
-    TEST_ASSERT_EQUAL_size_t(sizeof(FATAL), length);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(FATAL, sent, sizeof(FATAL));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(FATAL), length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(FATAL, sent, EMBED_SIZEOF(FATAL));
     TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
 }
 
@@ -456,7 +456,7 @@ static void wss_connects(const char *request_line)
                                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
     https_connects();
     client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, request_line, text_length(request_line));
-    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, REST, sizeof(REST) - 1u);
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, REST, EMBED_SIZEOF(REST) - 1u);
     pass();
     client_reads();
     TEST_ASSERT_TRUE(reply_has("101 Switching Protocols"));
@@ -503,9 +503,9 @@ void test_a_wss_record_with_two_messages_gets_two_answers(void)
     TEST_ASSERT_EQUAL_UINT(2u, g_messages[0]);
     static const embed_u8 LONG_HEAD[4] = {0x81u, 126u, 0x01u, 0x2Cu};
     static const embed_u8 SHORT_REPLY[4] = {0x81u, 2u, 'b', 'b'};
-    TEST_ASSERT_EQUAL_size_t(sizeof(LONG_HEAD) + 300u + sizeof(SHORT_REPLY), g_reply_length);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(LONG_HEAD, g_reply, sizeof(LONG_HEAD));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(SHORT_REPLY, g_reply + sizeof(LONG_HEAD) + 300u, sizeof(SHORT_REPLY));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(LONG_HEAD) + 300u + EMBED_SIZEOF(SHORT_REPLY), g_reply_length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(LONG_HEAD, g_reply, EMBED_SIZEOF(LONG_HEAD));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(SHORT_REPLY, g_reply + EMBED_SIZEOF(LONG_HEAD) + 300u, EMBED_SIZEOF(SHORT_REPLY));
     TEST_ASSERT_FALSE(host_peer_fin_seen(g_connection));
 }
 
@@ -522,14 +522,15 @@ void test_a_plain_listener_of_a_tls_build_reads_plain_octets(void)
     pass();
     g_connection = host_peer_connect(HTTP_PORT);
     TEST_ASSERT_GREATER_OR_EQUAL_INT(0, g_connection);
-    TEST_ASSERT_EQUAL_size_t(sizeof(TWO_REQUESTS) - 1u,
-                             host_peer_send(g_connection, TWO_REQUESTS, sizeof(TWO_REQUESTS) - 1u));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(TWO_REQUESTS) - 1u,
+                             host_peer_send(g_connection, TWO_REQUESTS, EMBED_SIZEOF(TWO_REQUESTS) - 1u));
     pass();
     pass();
     TEST_ASSERT_EQUAL_UINT(2u, g_calls);
 
     static embed_u8 frame[16];
-    TEST_ASSERT_EQUAL_size_t(sizeof(UPGRADE) - 1u, host_peer_send(g_connection, UPGRADE, sizeof(UPGRADE) - 1u));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(UPGRADE) - 1u,
+                             host_peer_send(g_connection, UPGRADE, EMBED_SIZEOF(UPGRADE) - 1u));
     pass();
     const embed_word length = client_frame(frame, WS_TEXT, 'a', 2u);
     TEST_ASSERT_EQUAL_size_t(length, host_peer_send(g_connection, frame, length));
@@ -553,8 +554,8 @@ void test_a_wss_message_goes_to_the_handler_of_its_route(void)
     TEST_ASSERT_EQUAL_UINT(1u, g_messages[1]);
     TEST_ASSERT_EQUAL_UINT(0u, g_closes[0]);
     TEST_ASSERT_EQUAL_UINT(1u, g_closes[1]);
-    TEST_ASSERT_EQUAL_size_t(sizeof(CLOSED), g_reply_length);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(CLOSED, g_reply, sizeof(CLOSED));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(CLOSED), g_reply_length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(CLOSED, g_reply, EMBED_SIZEOF(CLOSED));
     TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
 }
 
@@ -568,8 +569,8 @@ void test_a_wss_close_frame_ends_with_a_close_notify_and_a_fin(void)
     client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, frame, client_frame(frame, WS_CLOSE, 0, 0u));
     pass();
     client_reads();
-    TEST_ASSERT_EQUAL_size_t(sizeof(CLOSED), g_reply_length);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(CLOSED, g_reply, sizeof(CLOSED));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(CLOSED), g_reply_length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(CLOSED, g_reply, EMBED_SIZEOF(CLOSED));
     TEST_ASSERT_EQUAL_UINT8(1u, g_alert[0]);
     TEST_ASSERT_EQUAL_UINT8(0u, g_alert[1]);
     TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
@@ -587,8 +588,8 @@ void test_a_wss_frame_with_no_mask_ends_the_connection(void)
     client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, frames, 4u + client_frame(frames + 4u, WS_TEXT, 'b', 2u));
     pass();
     client_reads();
-    TEST_ASSERT_EQUAL_size_t(sizeof(REFUSED), g_reply_length);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(REFUSED, g_reply, sizeof(REFUSED));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(REFUSED), g_reply_length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(REFUSED, g_reply, EMBED_SIZEOF(REFUSED));
     TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
     TEST_ASSERT_EQUAL_UINT(0u, g_messages[0]);
     TEST_ASSERT_EQUAL_UINT(1u, g_closes[0]);
@@ -599,7 +600,7 @@ void test_a_forged_record_runs_the_close_handler_of_the_websocket(void)
 {
     static const embed_u8 FORGED[26] = {0x17, 0x03, 0x03, 0x00, 0x15};
     wss_connects("GET /first HTTP/1.1\r\n");
-    TEST_ASSERT_EQUAL_size_t(sizeof(FORGED), host_peer_send(g_connection, FORGED, sizeof(FORGED)));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(FORGED), host_peer_send(g_connection, FORGED, EMBED_SIZEOF(FORGED)));
     pass();
     client_reads();
     TEST_ASSERT_EQUAL_UINT8(20u, g_alert[1]);

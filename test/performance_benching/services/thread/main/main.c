@@ -19,19 +19,19 @@ void dbench_run(void)
     {
         DBENCH_BANNER("thread");
         volatile embed_u32 sink = 0;
-        DBENCH_BULK("protocore_spinel_fcs (8B)", 200000, sizeof(val),
-                    sink += Thread.spinel_fcs(thread_work, val, sizeof(val)));
+        DBENCH_BULK("protocore_spinel_fcs (8B)", 200000, EMBED_SIZEOF(val),
+                    sink += Thread.spinel_fcs(thread_work, val, EMBED_SIZEOF(val)));
         static embed_u8 pk[8];
         DBENCH_OP("protocore_spinel_pack_uint", 200000,
-                  sink += Thread.spinel_pack_uint(thread_work, 0x1234u, pk, sizeof(pk)));
+                  sink += Thread.spinel_pack_uint(thread_work, 0x1234u, pk, EMBED_SIZEOF(pk)));
         embed_u32 uv;
         DBENCH_OP("protocore_spinel_unpack_uint", 200000,
-                  sink += Thread.spinel_unpack_uint(thread_work, pk, sizeof(pk), &uv));
+                  sink += Thread.spinel_unpack_uint(thread_work, pk, EMBED_SIZEOF(pk), &uv));
         static embed_u8 out[64];
         DBENCH_OP("protocore_spinel_command_build", 200000,
                   sink +=
                   Thread.spinel_command_build(thread_work, 0x81, 0x02 /*PROP_VALUE_SET*/, 0x24 /*PROP_MAC_15_4_PANID*/,
-                                              val, sizeof(val), out, sizeof(out)));
+                                              val, EMBED_SIZEOF(val), out, EMBED_SIZEOF(out)));
         (void)sink;
         DBENCH_DONE();
     }

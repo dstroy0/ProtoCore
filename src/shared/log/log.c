@@ -55,7 +55,7 @@ struct LogStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define LOG_OFF_CTX 0u
-EMBED_STATIC_ASSERT(LOG_OFF_CTX + sizeof(struct LogStorage) <= PROTOCORE_LOG_BORROW,
+EMBED_STATIC_ASSERT(LOG_OFF_CTX + EMBED_SIZEOF(struct LogStorage) <= PROTOCORE_LOG_BORROW,
                     "PROTOCORE_LOG_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -85,8 +85,8 @@ void protocore_log_emit(const embed_u8 *work)
     // states its literals' lengths and bounds its string fields. Thus whether a message fits is
     // settled when the frame is declared. Nothing here decides it from the data.
     char line[PROTOCORE_LOG_LINE_LEN];
-    (void)EMBED_CALL(numer.build, NumerosCfg, .out = line, .cap = sizeof(line), .spec = spec, .vals = LogV.frame.v,
-                     .nvals = LogV.frame.nv);
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = line, .cap = EMBED_SIZEOF(line), .spec = spec,
+                     .vals = LogV.frame.v, .nvals = LogV.frame.nv);
 
 #if PROTOCORE_ENABLE_LOGBUF
     LogbufV.line.level = level;

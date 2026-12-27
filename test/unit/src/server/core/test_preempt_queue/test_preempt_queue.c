@@ -41,7 +41,7 @@ typedef struct
     embed_u8 dir;                          // the event's direction
     embed_u8 data[PROTOCORE_DMA_BUF_SIZE]; // RX: the completed buffer's bytes; TX: zero
 } PqItem;
-_Static_assert(sizeof(PqItem) == PROTOCORE_PQ_ITEM_SIZE, "a lane item carries one DMA completion whole");
+_Static_assert(EMBED_SIZEOF(PqItem) == PROTOCORE_PQ_ITEM_SIZE, "a lane item carries one DMA completion whole");
 
 #define SEEN_MAX 64
 
@@ -55,7 +55,7 @@ static void on_user(const void *item, void *ctx)
     (void)ctx;
     if (g_user_n < SEEN_MAX)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&g_user[g_user_n++]), .src = (item), .bytes = (sizeof(PqItem)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&g_user[g_user_n++]), .src = (item), .bytes = (EMBED_SIZEOF(PqItem)));
     }
 }
 
@@ -64,7 +64,7 @@ static void on_dma(const void *item, void *ctx)
     (void)ctx;
     if (g_dma_n < SEEN_MAX)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&g_dma[g_dma_n++]), .src = (item), .bytes = (sizeof(PqItem)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&g_dma[g_dma_n++]), .src = (item), .bytes = (EMBED_SIZEOF(PqItem)));
     }
 }
 
@@ -142,7 +142,7 @@ static void pump(const char *lane_task)
 static PqItem item_u32(embed_u32 v)
 {
     PqItem it;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&it), .val = (embed_u8)(0), .bytes = (sizeof(it)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&it), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(it)));
     it.v = v;
     return it;
 }
@@ -164,7 +164,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *ctx)
 {
     (void)ctx;
     PqItem it;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&it), .val = (embed_u8)(0), .bytes = (sizeof(it)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&it), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(it)));
     it.v = ev->sequence;
     it.len = ev->bytes;
     it.channel = ev->channel;
@@ -172,9 +172,9 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *ctx)
     if (ev->direction == PROTOCORE_DMA_RX && ev->data != EMBED_NULL)
     {
         embed_u16 n = ev->bytes;
-        if (n > (embed_u16)sizeof(it.data))
+        if (n > (embed_u16)EMBED_SIZEOF(it.data))
         {
-            n = (embed_u16)sizeof(it.data);
+            n = (embed_u16)EMBED_SIZEOF(it.data);
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (it.data), .src = (ev->data), .bytes = (n));
     }
@@ -191,7 +191,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *ctx)
 static void open_dma_lane(embed_u8 ch, embed_bool loopback)
 {
     protocore_pq_config lane;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&lane), .val = (embed_u8)(0), .bytes = (sizeof(lane)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&lane), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(lane)));
     lane.handler = on_dma;
     TEST_ASSERT_TRUE(lane_start(PROTOCORE_PQ_LANE_DMA, &lane));
 
@@ -214,7 +214,7 @@ void setUp(void)
     protocore_dma_host_reset();
 
     protocore_pq_config cfg;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (embed_u8)(0), .bytes = (sizeof(cfg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cfg)));
     cfg.handler = on_user;
     cfg.priority = 5;
     cfg.core = 1;
@@ -318,7 +318,7 @@ void test_a_drained_lane_is_reusable(void)
 void test_lanes_are_isolated(void)
 {
     protocore_pq_config dma;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&dma), .val = (embed_u8)(0), .bytes = (sizeof(dma)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&dma), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(dma)));
     dma.handler = on_dma;
     TEST_ASSERT_TRUE(lane_start(PROTOCORE_PQ_LANE_DMA, &dma));
 
@@ -355,12 +355,12 @@ void test_start_requires_a_handler_and_is_idempotent(void)
     TEST_ASSERT_FALSE(protocore_pq_start(EMBED_NULL));
 
     protocore_pq_config no_handler;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&no_handler), .val = (embed_u8)(0), .bytes = (sizeof(no_handler)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&no_handler), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(no_handler)));
     TEST_ASSERT_FALSE(protocore_pq_start(&no_handler));
     TEST_ASSERT_FALSE(protocore_pq_running());
 
     protocore_pq_config ok;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ok), .val = (embed_u8)(0), .bytes = (sizeof(ok)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ok), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(ok)));
     ok.handler = on_user;
     TEST_ASSERT_TRUE(protocore_pq_start(&ok));
     TEST_ASSERT_TRUE(protocore_pq_running());
@@ -372,7 +372,7 @@ void test_start_requires_a_handler_and_is_idempotent(void)
 void test_stop_is_per_lane(void)
 {
     protocore_pq_config dma;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&dma), .val = (embed_u8)(0), .bytes = (sizeof(dma)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&dma), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(dma)));
     dma.handler = on_dma;
     TEST_ASSERT_TRUE(lane_start(PROTOCORE_PQ_LANE_DMA, &dma));
     TEST_ASSERT_TRUE(lane_running(PROTOCORE_PQ_LANE_DMA));
@@ -403,7 +403,7 @@ void test_a_lane_out_of_range_and_a_null_item_fail_closed(void)
 {
     const protocore_pq_lane bad = (protocore_pq_lane)PROTOCORE_PQ_LANE_COUNT;
     protocore_pq_config cfg;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (embed_u8)(0), .bytes = (sizeof(cfg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(cfg)));
     cfg.handler = on_dma;
     PqItem v = item_u32(1);
 
@@ -426,7 +426,7 @@ void test_a_dma_completion_is_processed_off_the_interrupt(void)
 {
     open_dma_lane(0, EMBED_FALSE);
     const embed_u8 rx[4] = {0xDE, 0xAD, 0xBE, 0xEF};
-    TEST_ASSERT_TRUE(protocore_dma_host_feed(0, rx, (embed_u16)sizeof(rx)));
+    TEST_ASSERT_TRUE(protocore_dma_host_feed(0, rx, (embed_u16)EMBED_SIZEOF(rx)));
 
     EMBED_CALL(praet.poll, PraetCfg, .channel = 0u); // the transfer completes and the callback posts, in ISR context
     TEST_ASSERT_EQUAL_size_t(1u, g_isr_posted);
@@ -436,8 +436,8 @@ void test_a_dma_completion_is_processed_off_the_interrupt(void)
     TEST_ASSERT_EQUAL_size_t(1u, g_dma_n);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DMA_RX, g_dma[0].dir);
     TEST_ASSERT_EQUAL_UINT8(0, g_dma[0].channel);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(rx), g_dma[0].len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(rx, g_dma[0].data, sizeof(rx));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(rx), g_dma[0].len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(rx, g_dma[0].data, EMBED_SIZEOF(rx));
     TEST_ASSERT_EQUAL_size_t(0u, g_user_n); // and the user lane never saw it
 }
 
@@ -447,11 +447,11 @@ void test_ping_pong_completions_reach_the_lane_in_order(void)
 {
     open_dma_lane(1, EMBED_FALSE);
     embed_u8 rx[PROTOCORE_DMA_BUF_SIZE * 2];
-    for (embed_word i = 0; i < sizeof(rx); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(rx); i++)
     {
         rx[i] = (embed_u8)(0x10 + i);
     }
-    TEST_ASSERT_TRUE(protocore_dma_host_feed(1, rx, (embed_u16)sizeof(rx)));
+    TEST_ASSERT_TRUE(protocore_dma_host_feed(1, rx, (embed_u16)EMBED_SIZEOF(rx)));
     EMBED_CALL(praet.poll, PraetCfg, .channel = 0u);
     EMBED_CALL(praet.poll, PraetCfg, .channel = 0u);
     TEST_ASSERT_EQUAL_size_t(2u, g_isr_posted);
@@ -471,17 +471,17 @@ void test_a_tx_completion_carries_no_bytes(void)
     open_dma_lane(0, EMBED_FALSE);
     const embed_u8 tx[3] = {1, 2, 3};
     TEST_ASSERT_TRUE(
-        EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = 0, .buf = tx, .bytes = (embed_u16)sizeof(tx)));
+        EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = 0, .buf = tx, .bytes = (embed_u16)EMBED_SIZEOF(tx)));
     EMBED_CALL(praet.poll, PraetCfg, .channel = 0u);
     pump("protocore_pq_dma");
     TEST_ASSERT_EQUAL_size_t(1u, g_dma_n);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DMA_TX, g_dma[0].dir);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(tx), g_dma[0].len);
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(tx), g_dma[0].len);
 
     embed_u8 back[PROTOCORE_DMA_BUF_SIZE];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (back), .val = (embed_u8)(0), .bytes = (sizeof(back)));
-    TEST_ASSERT_EQUAL_UINT16(sizeof(tx), protocore_dma_host_capture(0, back, (embed_u16)sizeof(back)));
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(tx, back, sizeof(tx));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (back), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(back)));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(tx), protocore_dma_host_capture(0, back, (embed_u16)EMBED_SIZEOF(back)));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(tx, back, EMBED_SIZEOF(tx));
 }
 
 // A loopback channel's egress arrives as its own ingress. Thus one submit puts two completions on the
@@ -491,14 +491,14 @@ void test_loopback_round_trips_through_the_lane(void)
     open_dma_lane(1, EMBED_TRUE);
     const embed_u8 tx[4] = {0xA0, 0xA1, 0xA2, 0xA3};
     TEST_ASSERT_TRUE(
-        EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = 1, .buf = tx, .bytes = (embed_u16)sizeof(tx)));
+        EMBED_CALL(praet.tx_submit, PraetTransferCfg, .channel = 1, .buf = tx, .bytes = (embed_u16)EMBED_SIZEOF(tx)));
     EMBED_CALL(praet.poll, PraetCfg, .channel = 0u);
     pump("protocore_pq_dma");
     TEST_ASSERT_EQUAL_size_t(2u, g_dma_n);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DMA_TX, g_dma[0].dir);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DMA_RX, g_dma[1].dir);
-    TEST_ASSERT_EQUAL_UINT16(sizeof(tx), g_dma[1].len);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(tx, g_dma[1].data, sizeof(tx));
+    TEST_ASSERT_EQUAL_UINT16(EMBED_SIZEOF(tx), g_dma[1].len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(tx, g_dma[1].data, EMBED_SIZEOF(tx));
 }
 
 // A completion past the lane's depth has nowhere to go, and the callback is in an interrupt. Thus its
@@ -507,10 +507,10 @@ void test_a_full_lane_drops_the_completion_in_the_isr(void)
 {
     open_dma_lane(0, EMBED_FALSE);
     embed_u8 rx[PROTOCORE_DMA_BUF_SIZE];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rx), .val = (embed_u8)(0x5A), .bytes = (sizeof(rx)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (rx), .val = (embed_u8)(0x5A), .bytes = (EMBED_SIZEOF(rx)));
     for (embed_u32 i = 0; i < PROTOCORE_PQ_DEPTH + 1u; i++)
     {
-        TEST_ASSERT_TRUE(protocore_dma_host_feed(0, rx, (embed_u16)sizeof(rx)));
+        TEST_ASSERT_TRUE(protocore_dma_host_feed(0, rx, (embed_u16)EMBED_SIZEOF(rx)));
         EMBED_CALL(praet.poll, PraetCfg, .channel = 0u);
     }
     TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, g_isr_posted);

@@ -175,9 +175,9 @@ static embed_word build_arp(embed_u8 *out, embed_word cap, embed_u16 msg, embed_
                             embed_i64 y, embed_i64 z, embed_bool with_h, embed_u16 h)
 {
     embed_u8 payload[21];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = payload, .val = 0, .bytes = sizeof payload);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = payload, .val = 0, .bytes = EMBED_SIZEOF(payload));
     RtcmBitWriter w;
-    protocore_rtcm_bw_init(&w, payload, sizeof payload);
+    protocore_rtcm_bw_init(&w, payload, EMBED_SIZEOF(payload));
     protocore_rtcm_bw_u(&w, msg, 12);                // DF002 message number
     protocore_rtcm_bw_u(&w, station_id & 0xFFF, 12); // DF003 reference station id
     protocore_rtcm_bw_u(&w, 0, 6);                   // DF021 ITRF realization year (unspecified)

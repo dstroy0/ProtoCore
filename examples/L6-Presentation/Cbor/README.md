@@ -16,7 +16,7 @@ give the map size, then write the key/value pairs. `w.overflow` reports overflow
 ```cpp
 embed_u8 buf[64];
 mmgr_span w;
-const SpatiumCfg w_args = {.buf =  buf, .cap = sizeof(buf)};
+const SpatiumCfg w_args = {.buf =  buf, .cap = EMBED_SIZEOF(buf)};
 w = spat.from(&w_args);
 Cbor.put_map(&w, 3);                    // a 3-entry map
 Cbor.put_str(&w, "heap"); Cbor.put_uint(&w, ESP.getFreeHeap());
@@ -137,7 +137,7 @@ void setup()
     on_http("/telemetry.cbor", HTTP_GET, [](embed_u8 id, HttpReq *) {
         static CborCtx ctx; // static: must outlive send_chunked
         mmgr_span w;
-        const SpatiumCfg w_args = {.buf = ctx.buf, .cap = sizeof(ctx.buf)};
+        const SpatiumCfg w_args = {.buf = ctx.buf, .cap = EMBED_SIZEOF(ctx.buf)};
         w = spat.from(&w_args);
         Cbor.put_map(&w, 3);
         Cbor.put_str(&w, "heap");

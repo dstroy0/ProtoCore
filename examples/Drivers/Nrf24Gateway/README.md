@@ -37,7 +37,7 @@ if (!Nrf24.init(nrf24_work, &g_bus, &cfg))
 
 Nrf24.set_rx(nrf24_work, &g_bus);
 
-int n = Nrf24.recv(nrf24_work, &g_bus, buf, sizeof(buf), &pipe);
+int n = Nrf24.recv(nrf24_work, &g_bus, buf, EMBED_SIZEOF(buf), &pipe);
 if (n > 0)
 {
     Gateway.uplink(protocore_gateway_span(), RADIO_PORT, pipe, buf, (embed_u16)n, 0); // pipe = source address

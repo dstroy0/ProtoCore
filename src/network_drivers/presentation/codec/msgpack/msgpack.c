@@ -164,7 +164,7 @@ static void protocore_msgpack_null(mmgr_span *w)
 static void protocore_msgpack_float(mmgr_span *w, float f)
 {
     embed_u32 bits;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &f, .bytes = sizeof(bits));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &f, .bytes = EMBED_SIZEOF(bits));
     put(w, 0xca); // float32
     put_be(w, bits, 4);
 }
@@ -172,7 +172,7 @@ static void protocore_msgpack_float(mmgr_span *w, float f)
 static void protocore_msgpack_double(mmgr_span *w, double d)
 {
     embed_u64 bits;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &d, .bytes = sizeof(bits));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &d, .bytes = EMBED_SIZEOF(bits));
     put(w, 0xcb); // float64
     put_be(w, bits, 8);
 }
@@ -493,7 +493,7 @@ static embed_bool protocore_msgpack_read_float(mmgr_cspan *r, float *out)
             return EMBED_FALSE;
         }
         embed_u32 bits = (embed_u32)v;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = &bits, .bytes = sizeof(*out));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = &bits, .bytes = EMBED_SIZEOF(*out));
         return EMBED_TRUE;
     }
     if (b == 0xcb) // float64 -> narrow to float
@@ -503,7 +503,7 @@ static embed_bool protocore_msgpack_read_float(mmgr_cspan *r, float *out)
             return EMBED_FALSE;
         }
         double d;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &d, .src = &v, .bytes = sizeof(d));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &d, .src = &v, .bytes = EMBED_SIZEOF(d));
         *out = (float)d;
         return EMBED_TRUE;
     }

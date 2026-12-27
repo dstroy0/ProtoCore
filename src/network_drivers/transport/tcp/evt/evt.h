@@ -56,7 +56,7 @@ EMBED_ENUM_BYTE(ConnState,
                 CONN_CLOSING ///< Transmit-drain dwell: the entry stays until the peer ACKs the sent data. No FIN
                              ///< goes out yet. The FIN goes out when the entry becomes free.
 );
-EMBED_STATIC_ASSERT(sizeof(ConnState) == 1,
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(ConnState) == 1,
                     "ConnState must stay one byte (EMBED_ENUM_BYTE); TcpConn and conn_pool[] size themselves on it");
 
 /**
@@ -73,7 +73,7 @@ EMBED_ENUM_BYTE(EvtType,
                 EVT_ERROR       ///< The stack reported an error (the stack can free the control block first).
 );
 EMBED_STATIC_ASSERT(
-    sizeof(EvtType) == 1,
+    EMBED_SIZEOF(EvtType) == 1,
     "EvtType must stay one byte (EMBED_ENUM_BYTE); every listener's queue storage sizes itself on TcpEvt");
 
 /**
@@ -106,7 +106,8 @@ EMBED_ENUM_BYTE(protocore_conn_reason,
                 PROTOCORE_CONN_R_BACKPRESSURE, ///< RX segment refused (ring full); no state change.
                 PROTOCORE_CONN_R_DEFER_DROP    ///< Event queue full; the event did not go in (no state change).
 );
-EMBED_STATIC_ASSERT(sizeof(protocore_conn_reason) == 1, "protocore_conn_reason must stay one byte (EMBED_ENUM_BYTE)");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(protocore_conn_reason) == 1,
+                    "protocore_conn_reason must stay one byte (EMBED_ENUM_BYTE)");
 
 /** @brief Snapshot of the transport's lifetime counters (plus a live gauge). */
 typedef struct protocore_conn_counters

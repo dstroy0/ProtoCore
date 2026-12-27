@@ -47,7 +47,7 @@ int protocore_log_discard_args(const mmgr_field *spec, const mmgr_fval *v, embed
 #define PROTOCORE_LOG_DISCARD(spec, v, nv)                                                                             \
     do                                                                                                                 \
     {                                                                                                                  \
-        (void)sizeof(protocore_log_discard_args((spec), (v), (nv)));                                                   \
+        (void)EMBED_SIZEOF(protocore_log_discard_args((spec), (v), (nv)));                                             \
     } while (0)
 
 /** @brief One line to emit: its level, and the spec that shapes it. */

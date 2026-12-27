@@ -152,7 +152,7 @@ void test_no_sensor_never_engages_a_throttle(void)
 void test_the_load_picks_the_rail(void)
 {
     static const embed_u8 BUSY[] = {0u, 1u, 40u, 99u, 100u};
-    for (embed_word b = 0; b < sizeof(BUSY) / sizeof(BUSY[0]); b++)
+    for (embed_word b = 0; b < EMBED_SIZEOF(BUSY) / EMBED_SIZEOF(BUSY[0]); b++)
     {
         PowerCfg cfg = CFG;
         cfg.busy_pct = BUSY[b];
@@ -249,7 +249,7 @@ void test_a_null_config_decides_nothing(void)
 void test_the_defaults_carry_each_build_flag(void)
 {
     PowerCfg cfg;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (embed_u8)(0xA5), .bytes = (sizeof(cfg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (embed_u8)(0xA5), .bytes = (EMBED_SIZEOF(cfg)));
     PowerV.cfg_out = &cfg;
     Power.defaults(protocore_power_mgmt_span());
 
@@ -272,7 +272,7 @@ void test_defaults_refuse_a_null_destination(void)
     PowerV.cfg_out = EMBED_NULL;
     Power.defaults(protocore_power_mgmt_span());
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (embed_u8)(0xA5), .bytes = (sizeof(cfg)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (embed_u8)(0xA5), .bytes = (EMBED_SIZEOF(cfg)));
     PowerV.cfg_out = &cfg;
     Power.defaults(protocore_power_mgmt_span());
     TEST_ASSERT_EQUAL_UINT16(PROTOCORE_POWER_MHZ_MAX, cfg.mhz_max);
@@ -428,7 +428,7 @@ static int parse_literal(const char *s, int i, const char *lit)
 static int keep(const char *s, int from, int to)
 {
     const int n = to - from;
-    if (g_ntok < MAX_TOK && n < (int)sizeof(g_tok[0]))
+    if (g_ntok < MAX_TOK && n < (int)EMBED_SIZEOF(g_tok[0]))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_tok[g_ntok]), .src = (s + from), .bytes = ((embed_word)n));
         g_tok[g_ntok][n] = '\0';
@@ -609,7 +609,7 @@ static int has_literal(const char *lit)
 void test_every_report_is_a_json_text(void)
 {
     static const embed_i16 TEMP[] = {(-32767 - 1), (embed_i16)((-32767 - 1) + 1), -100, -40, -1, 0, 1, 25, 85, 32767};
-    for (embed_word t = 0; t < sizeof(TEMP) / sizeof(TEMP[0]); t++)
+    for (embed_word t = 0; t < EMBED_SIZEOF(TEMP) / EMBED_SIZEOF(TEMP[0]); t++)
     {
         for (int thr = 0; thr < 2; thr++)
         {
@@ -619,7 +619,7 @@ void test_every_report_is_a_json_text(void)
                 p.cpu_mhz = (thr || rec) ? CFG.mhz_min : CFG.mhz_max;
                 p.throttled = thr ? EMBED_TRUE : EMBED_FALSE;
                 p.recovering = rec ? EMBED_TRUE : EMBED_FALSE;
-                TEST_ASSERT_TRUE_MESSAGE(json_ok(report(&p, TEMP[t], sizeof(g_json))), g_json);
+                TEST_ASSERT_TRUE_MESSAGE(json_ok(report(&p, TEMP[t], EMBED_SIZEOF(g_json))), g_json);
                 TEST_ASSERT_EQUAL_UINT(
                     (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_json), .cap = MMGR_CARCER_MAX),
                     (unsigned)PowerV.n);
@@ -636,13 +636,13 @@ void test_the_flags_use_the_literal_names_the_rfc_publishes(void)
     p.cpu_mhz = CFG.mhz_min;
     p.throttled = EMBED_TRUE;
     p.recovering = EMBED_FALSE;
-    TEST_ASSERT_TRUE(json_ok(report(&p, 85, sizeof(g_json))));
+    TEST_ASSERT_TRUE(json_ok(report(&p, 85, EMBED_SIZEOF(g_json))));
     TEST_ASSERT_TRUE(has_literal("true"));
     TEST_ASSERT_TRUE(has_literal("false"));
 
     p.throttled = EMBED_FALSE;
     p.recovering = EMBED_TRUE;
-    TEST_ASSERT_TRUE(json_ok(report(&p, 85, sizeof(g_json))));
+    TEST_ASSERT_TRUE(json_ok(report(&p, 85, EMBED_SIZEOF(g_json))));
     TEST_ASSERT_TRUE(has_literal("true"));
     TEST_ASSERT_TRUE(has_literal("false"));
 }
@@ -652,13 +652,13 @@ void test_the_flags_use_the_literal_names_the_rfc_publishes(void)
 void test_a_reading_survives_the_report(void)
 {
     static const embed_i16 TEMP[] = {(embed_i16)((-32767 - 1) + 1), -1000, -100, -40, -1, 0, 1, 25, 85, 1000, 32767};
-    for (embed_word t = 0; t < sizeof(TEMP) / sizeof(TEMP[0]); t++)
+    for (embed_word t = 0; t < EMBED_SIZEOF(TEMP) / EMBED_SIZEOF(TEMP[0]); t++)
     {
         PowerPlan p;
         p.cpu_mhz = CFG.mhz_max;
         p.throttled = EMBED_FALSE;
         p.recovering = EMBED_FALSE;
-        TEST_ASSERT_TRUE(json_ok(report(&p, TEMP[t], sizeof(g_json))));
+        TEST_ASSERT_TRUE(json_ok(report(&p, TEMP[t], EMBED_SIZEOF(g_json))));
         TEST_ASSERT_TRUE_MESSAGE(has_number((long)TEMP[t]), g_json);
     }
 }
@@ -667,13 +667,13 @@ void test_a_reading_survives_the_report(void)
 void test_the_clock_survives_the_report(void)
 {
     static const embed_u16 MHZ[] = {0u, 1u, 80u, 240u, 65535u};
-    for (embed_word m = 0; m < sizeof(MHZ) / sizeof(MHZ[0]); m++)
+    for (embed_word m = 0; m < EMBED_SIZEOF(MHZ) / EMBED_SIZEOF(MHZ[0]); m++)
     {
         PowerPlan p;
         p.cpu_mhz = MHZ[m];
         p.throttled = EMBED_FALSE;
         p.recovering = EMBED_FALSE;
-        TEST_ASSERT_TRUE(json_ok(report(&p, 25, sizeof(g_json))));
+        TEST_ASSERT_TRUE(json_ok(report(&p, 25, EMBED_SIZEOF(g_json))));
         TEST_ASSERT_TRUE_MESSAGE(has_number((long)MHZ[m]), g_json);
     }
 }
@@ -687,11 +687,11 @@ void test_the_sentinel_is_never_reported_as_a_reading(void)
     p.cpu_mhz = CFG.mhz_max;
     p.throttled = EMBED_FALSE;
     p.recovering = EMBED_FALSE;
-    TEST_ASSERT_TRUE(json_ok(report(&p, (-32767 - 1), sizeof(g_json))));
+    TEST_ASSERT_TRUE(json_ok(report(&p, (-32767 - 1), EMBED_SIZEOF(g_json))));
     TEST_ASSERT_TRUE(has_literal("null"));
     TEST_ASSERT_FALSE(has_number(-32768L));
 
-    TEST_ASSERT_TRUE(json_ok(report(&p, (embed_i16)((-32767 - 1) + 1), sizeof(g_json))));
+    TEST_ASSERT_TRUE(json_ok(report(&p, (embed_i16)((-32767 - 1) + 1), EMBED_SIZEOF(g_json))));
     TEST_ASSERT_FALSE(has_literal("null"));
     TEST_ASSERT_TRUE(has_number(-32767L));
 }
@@ -704,7 +704,7 @@ void test_a_short_buffer_yields_nothing_not_a_prefix(void)
     p.cpu_mhz = CFG.mhz_min;
     p.throttled = EMBED_TRUE;
     p.recovering = EMBED_TRUE;
-    (void)report(&p, -40, sizeof(g_json));
+    (void)report(&p, -40, EMBED_SIZEOF(g_json));
     const embed_word full = PowerV.n;
     TEST_ASSERT_TRUE(full > 0u);
 
@@ -731,7 +731,7 @@ void test_the_report_refuses_what_it_cannot_write(void)
     PowerV.out_args.plan = EMBED_NULL;
     PowerV.out_args.temp_c = 25;
     PowerV.out_args.out = g_json;
-    PowerV.out_args.cap = sizeof(g_json);
+    PowerV.out_args.cap = EMBED_SIZEOF(g_json);
     Power.json(protocore_power_mgmt_span());
     TEST_ASSERT_EQUAL_UINT(0u, (unsigned)PowerV.n);
 

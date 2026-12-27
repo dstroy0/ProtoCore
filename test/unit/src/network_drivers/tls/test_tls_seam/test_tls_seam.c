@@ -58,7 +58,7 @@ static protocore_pcb g_pcb;
 
 void setUp(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_pcb), .val = (embed_u8)(0), .bytes = (sizeof(g_pcb)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_pcb), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_pcb)));
     ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
     ConnPool.init(protocore_conn_pool_span());
     protocore_net_host_reset();
@@ -115,29 +115,32 @@ void test_a_credential_of_the_wrong_shape_is_refused(void)
 // OpenSSL made, with its seed. The install takes it, and each connection then presents that DER.
 void test_an_x509_certificate_of_the_seed_is_installed(void)
 {
-    TEST_ASSERT_TRUE(protocore_tls_global_init(X509_ED25519_DER, sizeof(X509_ED25519_DER), X509_ED25519_LEAF_SEED, 32));
+    TEST_ASSERT_TRUE(
+        protocore_tls_global_init(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER), X509_ED25519_LEAF_SEED, 32));
     TEST_ASSERT_TRUE(protocore_tls_ready());
     arm_slot(0);
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
     const TlsConn *const connection = protocore_tls_conn_at(0);
     TEST_ASSERT_EQUAL_PTR(X509_ED25519_DER, connection->cfg->cert_der);
-    TEST_ASSERT_EQUAL_UINT(sizeof(X509_ED25519_DER), connection->cfg->cert_len);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(X509_ED25519_DER), connection->cfg->cert_len);
 }
 
 // The CertificateVerify proves the key of the certificate (RFC 8446 sec 4.4.3). Thus the install refuses a certificate
 // for another key. It also refuses a key that is not Ed25519, and a DER that does not parse.
 void test_a_certificate_that_the_seed_cannot_sign_for_is_refused(void)
 {
-    TEST_ASSERT_FALSE(protocore_tls_global_init(X509_ED25519_DER, sizeof(X509_ED25519_DER), SERVER_ED_SEED, 32));
-    TEST_ASSERT_FALSE(protocore_tls_global_init(X509_P256_DER, sizeof(X509_P256_DER), X509_ED25519_LEAF_SEED, 32));
+    TEST_ASSERT_FALSE(protocore_tls_global_init(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER), SERVER_ED_SEED, 32));
     TEST_ASSERT_FALSE(
-        protocore_tls_global_init(X509_ED25519_DER, sizeof(X509_ED25519_DER) - 1u, X509_ED25519_LEAF_SEED, 32));
+        protocore_tls_global_init(X509_P256_DER, EMBED_SIZEOF(X509_P256_DER), X509_ED25519_LEAF_SEED, 32));
+    TEST_ASSERT_FALSE(
+        protocore_tls_global_init(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER) - 1u, X509_ED25519_LEAF_SEED, 32));
 }
 
 // The install of a raw public key after a certificate presents no certificate.
 void test_a_raw_key_after_a_certificate_presents_no_certificate(void)
 {
-    TEST_ASSERT_TRUE(protocore_tls_global_init(X509_ED25519_DER, sizeof(X509_ED25519_DER), X509_ED25519_LEAF_SEED, 32));
+    TEST_ASSERT_TRUE(
+        protocore_tls_global_init(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER), X509_ED25519_LEAF_SEED, 32));
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
     arm_slot(0);
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
@@ -179,7 +182,7 @@ void test_the_first_pump_begins_the_connection(void)
     TEST_ASSERT_NOT_NULL(pcb);
     arm_slot(0);
     conn_pool[0].pcb = pcb;
-    push(0, CLIENT_HELLO_RECORD, sizeof(CLIENT_HELLO_RECORD));
+    push(0, CLIENT_HELLO_RECORD, EMBED_SIZEOF(CLIENT_HELLO_RECORD));
     tcp_capture_reset();
 
     TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
@@ -215,7 +218,7 @@ static embed_word client_takes(const embed_u8 *flight, embed_word flight_len, em
         TlsConnectionV.conn = &g_client;
         TlsConnectionV.io.rx_len = whole;
         TlsConnectionV.out_args.out = g_client_out + at + written;
-        TlsConnectionV.out_args.out_cap = sizeof(g_client_out) - at - written;
+        TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(g_client_out) - at - written;
         TlsConnection.process(EMBED_NULL);
         TEST_ASSERT_TRUE_MESSAGE(TlsConnectionV.i32 >= 0, "the client refused a record of the server");
         written += (embed_word)TlsConnectionV.i32;
@@ -234,9 +237,10 @@ static embed_word client_finished_make(void)
     arm_slot(0);
     conn_pool[0].pcb = pcb;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_client_ephemeral, .val = 0x33u, .bytes = sizeof(g_client_ephemeral));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_client_random, .val = 0x5Au, .bytes = sizeof(g_client_random));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_client_cfg, .val = 0u, .bytes = sizeof(g_client_cfg));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_client_ephemeral, .val = 0x33u,
+               .bytes = EMBED_SIZEOF(g_client_ephemeral));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_client_random, .val = 0x5Au, .bytes = EMBED_SIZEOF(g_client_random));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_client_cfg, .val = 0u, .bytes = EMBED_SIZEOF(g_client_cfg));
     g_client_cfg.ephemeral_priv = g_client_ephemeral;
     g_client_cfg.random = g_client_random;
     g_client_cfg.peer_pub = SERVER_ED_PUB;
@@ -248,7 +252,7 @@ static embed_word client_finished_make(void)
     TEST_ASSERT_TRUE(TlsConnectionV.ok);
     TlsConnectionV.conn = &g_client;
     TlsConnectionV.out_args.out = g_client_out;
-    TlsConnectionV.out_args.out_cap = sizeof(g_client_out);
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(g_client_out);
     TlsConnection.start(EMBED_NULL);
     const embed_word hello_len = TlsConnectionV.n;
     TEST_ASSERT_TRUE(hello_len > 0u);
@@ -271,7 +275,7 @@ static embed_word client_seals(embed_word at, const embed_u8 *data, embed_word l
     TlsConnectionV.io.data = data;
     TlsConnectionV.io.len = len;
     TlsConnectionV.out_args.out = g_client_out + at;
-    TlsConnectionV.out_args.out_cap = sizeof(g_client_out) - at;
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(g_client_out) - at;
     TlsConnection.seal_app(EMBED_NULL);
     TEST_ASSERT_TRUE(TlsConnectionV.n > 0u);
     return TlsConnectionV.n;
@@ -288,17 +292,17 @@ void test_a_record_larger_than_the_buffer_comes_in_parts(void)
     TEST_ASSERT_EQUAL_INT(1, protocore_tls_handshake(0));
 
     static embed_u8 request[900];
-    for (embed_word k = 0u; k < sizeof(request); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(request); k++)
     {
         request[k] = (embed_u8)(k * 7u); // the cast keeps the low octet
     }
-    push(0, g_client_out, client_seals(0u, request, sizeof(request)));
+    push(0, g_client_out, client_seals(0u, request, EMBED_SIZEOF(request)));
     static const int PARTS[5] = {256, 256, 256, 132, 0};
     embed_u8 got[256];
     embed_word at = 0u;
     for (embed_word k = 0u; k < 5u; k++)
     {
-        const int n = protocore_tls_read(0, got, sizeof(got));
+        const int n = protocore_tls_read(0, got, EMBED_SIZEOF(got));
         TEST_ASSERT_EQUAL_INT(PARTS[k], n);
         if (n > 0)
         {
@@ -310,9 +314,9 @@ void test_a_record_larger_than_the_buffer_comes_in_parts(void)
     const embed_word empty_len = client_seals(0u, request, 0u);
     const embed_word next_len = client_seals(empty_len, request, 20u);
     push(0, g_client_out, empty_len + next_len);
-    TEST_ASSERT_EQUAL_INT(20, protocore_tls_read(0, got, sizeof(got)));
+    TEST_ASSERT_EQUAL_INT(20, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
     TEST_ASSERT_EQUAL_MEMORY(request, got, 20u);
-    TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, got, sizeof(got)));
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
 
     TlsConnectionV.conn = &g_client;
     TlsConnection.release(EMBED_NULL);
@@ -333,37 +337,37 @@ void test_the_largest_record_of_a_client_opens(void)
     push(0, g_client_out, finished_len);
     TEST_ASSERT_EQUAL_INT(1, protocore_tls_handshake(0));
 
-    for (embed_word k = 0u; k < sizeof(data); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(data); k++)
     {
         data[k] = (embed_u8)(k * 13u + (k >> 8)); // the cast keeps the low octet
     }
     TlsConnectionV.conn = &g_client;
     TlsConnectionV.io.data = data;
-    TlsConnectionV.io.len = sizeof(data);
+    TlsConnectionV.io.len = EMBED_SIZEOF(data);
     TlsConnectionV.out_args.out = record;
-    TlsConnectionV.out_args.out_cap = sizeof(record);
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(record);
     TlsConnection.seal_app(EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT(sizeof(record), TlsConnectionV.n);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(record), TlsConnectionV.n);
 
     embed_u8 got[256];
     embed_word taken = 0u;
-    for (embed_word at = 0u; at < sizeof(record); at += 512u)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(record); at += 512u)
     {
-        push(0, record + at, sizeof(record) - at < 512u ? sizeof(record) - at : 512u);
-        int n = protocore_tls_read(0, got, sizeof(got));
+        push(0, record + at, EMBED_SIZEOF(record) - at < 512u ? EMBED_SIZEOF(record) - at : 512u);
+        int n = protocore_tls_read(0, got, EMBED_SIZEOF(got));
         TEST_ASSERT_TRUE_MESSAGE(n >= 0, "the server refused a legal record");
         while (n > 0)
         {
             TEST_ASSERT_EQUAL_MEMORY(data + taken, got, (embed_word)n);
             taken += (embed_word)n;
-            n = protocore_tls_read(0, got, sizeof(got));
+            n = protocore_tls_read(0, got, EMBED_SIZEOF(got));
         }
     }
-    TEST_ASSERT_EQUAL_UINT(sizeof(data), taken);
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(data), taken);
 
     static const embed_u8 LONGER[5] = {0x17, 0x03, 0x03, 0x40, 0x12}; // 2^14 + 18
-    push(0, LONGER, sizeof(LONGER));
-    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, sizeof(got)));
+    push(0, LONGER, EMBED_SIZEOF(LONGER));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
     TEST_ASSERT_EQUAL_UINT8(22u, protocore_tls_conn_at(0)->alert);
 
     TlsConnectionV.conn = &g_client;
@@ -381,13 +385,13 @@ void test_the_finished_and_the_first_request_arrive_together(void)
 #if PROTOCORE_ENABLE_TLS_CLIENT
     const embed_word finished_len = client_finished_make();
     static const embed_u8 REQUEST[] = "GET / HTTP/1.1\r\n\r\n";
-    const embed_word request_len = client_seals(finished_len, REQUEST, sizeof(REQUEST) - 1u);
+    const embed_word request_len = client_seals(finished_len, REQUEST, EMBED_SIZEOF(REQUEST) - 1u);
 
     push(0, g_client_out, finished_len + request_len);
     TEST_ASSERT_EQUAL_INT(1, protocore_tls_handshake(0));
     embed_u8 got[64];
-    TEST_ASSERT_EQUAL_INT((int)(sizeof(REQUEST) - 1u), protocore_tls_read(0, got, sizeof(got)));
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(REQUEST, got, sizeof(REQUEST) - 1u);
+    TEST_ASSERT_EQUAL_INT((int)(EMBED_SIZEOF(REQUEST) - 1u), protocore_tls_read(0, got, EMBED_SIZEOF(got)));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(REQUEST, got, EMBED_SIZEOF(REQUEST) - 1u);
 
     TlsConnectionV.conn = &g_client;
     TlsConnection.release(EMBED_NULL);
@@ -406,7 +410,7 @@ void test_the_end_seals_a_close_notify_under_the_write_keys(void)
     TEST_ASSERT_NOT_NULL(pcb);
     arm_slot(0);
     conn_pool[0].pcb = pcb;
-    push(0, CLIENT_HELLO_RECORD, sizeof(CLIENT_HELLO_RECORD));
+    push(0, CLIENT_HELLO_RECORD, EMBED_SIZEOF(CLIENT_HELLO_RECORD));
     TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
     tcp_capture_reset();
 
@@ -415,8 +419,8 @@ void test_the_end_seals_a_close_notify_under_the_write_keys(void)
     static const embed_u8 SEALED_HEADER[5] = {0x17u, 0x03u, 0x03u, 0x00u, 0x13u}; // 2 + 1 + 16 octets of body
     embed_word sent_length = 0u;
     const embed_u8 *const sent = protocore_net_host_sent(&sent_length);
-    TEST_ASSERT_EQUAL_UINT(sizeof(SEALED_HEADER) + 0x13u, sent_length);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(SEALED_HEADER, sent, sizeof(SEALED_HEADER));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(SEALED_HEADER) + 0x13u, sent_length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(SEALED_HEADER, sent, EMBED_SIZEOF(SEALED_HEADER));
 }
 
 // A connection that has no write keys yet sends the close_notify in a TLSPlaintext record (RFC 8446 sec 5.1, sec 6.1).
@@ -435,8 +439,8 @@ void test_the_end_of_a_connection_with_no_keys_sends_a_plain_close_notify(void)
     static const embed_u8 PLAIN_CLOSE_NOTIFY[7] = {0x15u, 0x03u, 0x03u, 0x00u, 0x02u, 0x01u, 0x00u};
     embed_word sent_length = 0u;
     const embed_u8 *const sent = protocore_net_host_sent(&sent_length);
-    TEST_ASSERT_EQUAL_UINT(sizeof(PLAIN_CLOSE_NOTIFY), sent_length);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(PLAIN_CLOSE_NOTIFY, sent, sizeof(PLAIN_CLOSE_NOTIFY));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(PLAIN_CLOSE_NOTIFY), sent_length);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PLAIN_CLOSE_NOTIFY, sent, EMBED_SIZEOF(PLAIN_CLOSE_NOTIFY));
 }
 
 // The call refuses a connection index outside the pool, and does not index it.
@@ -447,7 +451,7 @@ void test_a_slot_outside_the_pool_is_refused(void)
     TEST_ASSERT_NULL(protocore_tls_conn_at(MAX_CONNS));
 
     embed_u8 buf[4];
-    TEST_ASSERT_TRUE(protocore_tls_read(MAX_CONNS, buf, sizeof(buf)) < 0);
+    TEST_ASSERT_TRUE(protocore_tls_read(MAX_CONNS, buf, EMBED_SIZEOF(buf)) < 0);
     TEST_ASSERT_TRUE(protocore_tls_write(MAX_CONNS, "x", 1) < 0);
 }
 
@@ -468,7 +472,7 @@ void test_a_record_comes_in_parts_of_any_size(void)
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
     const TlsConn *const connection = protocore_tls_conn_at(0);
 
-    for (embed_word at = 0u; at < sizeof(CLIENT_HELLO_RECORD) - 1u; at++)
+    for (embed_word at = 0u; at < EMBED_SIZEOF(CLIENT_HELLO_RECORD) - 1u; at++)
     {
         push(0, CLIENT_HELLO_RECORD + at, 1u);
         TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
@@ -477,7 +481,7 @@ void test_a_record_comes_in_parts_of_any_size(void)
         ConnPool.available(protocore_conn_pool_span());
         TEST_ASSERT_EQUAL_UINT(0, ConnPoolV.n);
     }
-    push(0, CLIENT_HELLO_RECORD + sizeof(CLIENT_HELLO_RECORD) - 1u, 1u);
+    push(0, CLIENT_HELLO_RECORD + EMBED_SIZEOF(CLIENT_HELLO_RECORD) - 1u, 1u);
     TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
     TEST_ASSERT_NOT_EQUAL(TLS_CONN_START, connection->state);
     TEST_ASSERT_NOT_EQUAL(TLS_CONN_FAILED, connection->state);
@@ -497,11 +501,12 @@ void test_a_client_hello_of_a_browser_draws_a_server_hello(void)
 
     // An extension of type 0xFA00 (RFC 8701) with 1400 octets goes behind the last extension of the ClientHello.
     const embed_word added = 1404u;
-    const embed_word length = sizeof(CLIENT_HELLO_RECORD) + added;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record, .src = CLIENT_HELLO_RECORD, .bytes = sizeof(CLIENT_HELLO_RECORD));
-    record[sizeof(CLIENT_HELLO_RECORD)] = 0xFAu;
-    record[sizeof(CLIENT_HELLO_RECORD) + 2u] = 0x05u;
-    record[sizeof(CLIENT_HELLO_RECORD) + 3u] = 0x78u;
+    const embed_word length = EMBED_SIZEOF(CLIENT_HELLO_RECORD) + added;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record, .src = CLIENT_HELLO_RECORD,
+               .bytes = EMBED_SIZEOF(CLIENT_HELLO_RECORD));
+    record[EMBED_SIZEOF(CLIENT_HELLO_RECORD)] = 0xFAu;
+    record[EMBED_SIZEOF(CLIENT_HELLO_RECORD) + 2u] = 0x05u;
+    record[EMBED_SIZEOF(CLIENT_HELLO_RECORD) + 3u] = 0x78u;
     // The lengths of the record, of the message, and of the extensions
     static const embed_word LENGTH_AT[3] = {3u, 7u, 50u};
     static const embed_word BEHIND[3] = {5u, 9u, 52u};
@@ -529,12 +534,12 @@ void test_a_record_past_the_receive_region_is_a_record_overflow(void)
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
 
     const embed_u8 hdr[5] = {0x16, 0x03, 0x01, 0x40, 0x01}; // 2^14 + 1
-    push(0, hdr, sizeof(hdr));
+    push(0, hdr, EMBED_SIZEOF(hdr));
 
     TEST_ASSERT_EQUAL_INT(-1, protocore_tls_handshake(0));
     TEST_ASSERT_EQUAL_UINT8(22u, protocore_tls_conn_at(0)->alert);
     embed_u8 octets[8];
-    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, octets, sizeof(octets)));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, octets, EMBED_SIZEOF(octets)));
 }
 
 // ---------------------------------------------------------------------------
@@ -552,7 +557,7 @@ void test_a_malformed_record_fails_the_connection(void)
 
     // A complete handshake record whose body is not a ClientHello.
     const embed_u8 rec[9] = {0x16, 0x03, 0x01, 0x00, 0x04, 0xFF, 0x00, 0x00, 0x00};
-    push(0, rec, sizeof(rec));
+    push(0, rec, EMBED_SIZEOF(rec));
 
     TEST_ASSERT_TRUE(protocore_tls_handshake(0) < 0);
     TEST_ASSERT_FALSE(protocore_tls_established(0));
@@ -588,7 +593,7 @@ void test_a_read_with_nothing_buffered_reports_nothing(void)
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
 
     embed_u8 buf[32];
-    TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, buf, EMBED_SIZEOF(buf)));
 }
 
 // ---------------------------------------------------------------------------
@@ -619,21 +624,21 @@ void test_free_wipes_the_key_generations(void)
 
     TlsConn *c = protocore_tls_conn_at(0);
     TEST_ASSERT_NOT_NULL(c);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c->ap_tx), .val = (embed_u8)(0xAB), .bytes = (sizeof(c->ap_tx)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c->hs_rx), .val = (embed_u8)(0xAB), .bytes = (sizeof(c->hs_rx)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c->ap_tx), .val = (embed_u8)(0xAB), .bytes = (EMBED_SIZEOF(c->ap_tx)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&c->hs_rx), .val = (embed_u8)(0xAB), .bytes = (EMBED_SIZEOF(c->hs_rx)));
 
     protocore_tls_conn_free(0);
 
     // What this layer can see: the write IV and the record nonce are zero, the generation is not ready, and the
     // sequence number starts again. The AEAD schedule inside gcm[] is the own contract of aes128gcm, because
     // Aes128GcmWork is private to that file. Thus its suite asserts it, and this suite does not.
-    TEST_ASSERT_EQUAL_UINT8(0, any_set(c->ap_tx.iv, sizeof(c->ap_tx.iv)));
-    TEST_ASSERT_EQUAL_UINT8(0, any_set(c->ap_tx.nonce, sizeof(c->ap_tx.nonce)));
+    TEST_ASSERT_EQUAL_UINT8(0, any_set(c->ap_tx.iv, EMBED_SIZEOF(c->ap_tx.iv)));
+    TEST_ASSERT_EQUAL_UINT8(0, any_set(c->ap_tx.nonce, EMBED_SIZEOF(c->ap_tx.nonce)));
     TEST_ASSERT_FALSE(c->ap_tx.ready);
     TEST_ASSERT_EQUAL_UINT64(0, c->ap_tx.seq);
 
     // Every direction, and not only one: a connection installs four generations.
-    TEST_ASSERT_EQUAL_UINT8(0, any_set(c->hs_rx.iv, sizeof(c->hs_rx.iv)));
+    TEST_ASSERT_EQUAL_UINT8(0, any_set(c->hs_rx.iv, EMBED_SIZEOF(c->hs_rx.iv)));
     TEST_ASSERT_FALSE(c->hs_rx.ready);
 
     TEST_ASSERT_FALSE(protocore_tls_established(0));
@@ -654,7 +659,7 @@ void test_a_free_gives_the_connection_borrow_back(void)
         TEST_ASSERT_NOT_NULL(pcb);
         arm_slot(0);
         conn_pool[0].pcb = pcb;
-        push(0, CLIENT_HELLO_RECORD, sizeof(CLIENT_HELLO_RECORD));
+        push(0, CLIENT_HELLO_RECORD, EMBED_SIZEOF(CLIENT_HELLO_RECORD));
         TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
         TEST_ASSERT_NOT_NULL(protocore_tls_conn_at(0)->tx);
         protocore_tls_conn_free(0);
@@ -698,7 +703,7 @@ static void client_sends(embed_u8 type, const embed_u8 *body, embed_word len)
     TlsRecordV.sealed.pt = body;
     TlsRecordV.sealed.pt_len = len;
     TlsRecordV.out_args.out = g_client_out;
-    TlsRecordV.out_args.out_cap = sizeof(g_client_out);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(g_client_out);
     TlsRecord.protect(EMBED_NULL);
     TEST_ASSERT_TRUE(TlsRecordV.n > 0u);
     push(0, g_client_out, TlsRecordV.n);
@@ -717,7 +722,7 @@ static void server_sent_alert(embed_u8 level, embed_u8 description)
     TlsRecordV.sealed.rec_len = len;
     TlsRecordV.sealed.info = &info;
     TlsRecordV.out_args.out = opened;
-    TlsRecordV.out_args.out_cap = sizeof(opened);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(opened);
     TlsRecord.unprotect(EMBED_NULL);
     TEST_ASSERT_TRUE(TlsRecordV.ok);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_ALERT, info.content_type);
@@ -741,7 +746,7 @@ void test_rfc8446_s6_2_a_failed_handshake_ends_with_a_fatal_alert(void)
     arm_slot(0);
     conn_pool[0].pcb = pcb;
     static const embed_u8 EARLY[6] = {0x17, 0x03, 0x03, 0x00, 0x01, 0xAA}; // application data ahead of the hello
-    push(0, EARLY, sizeof(EARLY));
+    push(0, EARLY, EMBED_SIZEOF(EARLY));
     TEST_ASSERT_EQUAL_INT(-1, protocore_tls_handshake(0));
     tcp_capture_reset();
 
@@ -750,8 +755,8 @@ void test_rfc8446_s6_2_a_failed_handshake_ends_with_a_fatal_alert(void)
     static const embed_u8 FATAL[7] = {0x15u, 0x03u, 0x03u, 0x00u, 0x02u, 0x02u, 10u}; // fatal, unexpected_message
     embed_word len = 0u;
     const embed_u8 *const sent = protocore_net_host_sent(&len);
-    TEST_ASSERT_EQUAL_UINT(sizeof(FATAL), len);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(FATAL, sent, sizeof(FATAL));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(FATAL), len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(FATAL, sent, EMBED_SIZEOF(FATAL));
 }
 
 // Sec 6.2: an end that gets a fatal alert closes, and sends no alert of its own.
@@ -763,7 +768,7 @@ void test_rfc8446_s6_2_a_fatal_alert_of_the_client_draws_no_alert(void)
     arm_slot(0);
     conn_pool[0].pcb = pcb;
     static const embed_u8 FATAL[7] = {0x15u, 0x03u, 0x03u, 0x00u, 0x02u, 0x02u, 40u};
-    push(0, FATAL, sizeof(FATAL));
+    push(0, FATAL, EMBED_SIZEOF(FATAL));
     TEST_ASSERT_EQUAL_INT(-1, protocore_tls_handshake(0));
     tcp_capture_reset();
     protocore_tls_conn_end(0);
@@ -774,9 +779,9 @@ void test_rfc8446_s6_2_a_fatal_alert_of_the_client_draws_no_alert(void)
 #if PROTOCORE_ENABLE_TLS_CLIENT
     static const embed_u8 BAD_RECORD_MAC[2] = {2u, 20u};
     both_ends_up();
-    client_sends(PROTOCORE_TLS_CT_ALERT, BAD_RECORD_MAC, sizeof(BAD_RECORD_MAC));
+    client_sends(PROTOCORE_TLS_CT_ALERT, BAD_RECORD_MAC, EMBED_SIZEOF(BAD_RECORD_MAC));
     embed_u8 got[16];
-    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, sizeof(got)));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
     protocore_tls_conn_end(0);
     (void)protocore_net_host_sent(&len);
     TEST_ASSERT_EQUAL_UINT(0u, len);
@@ -792,24 +797,24 @@ void test_rfc8446_s5_2_a_bad_application_record_ends_with_its_alert(void)
     embed_u8 got[16];
     both_ends_up();
     static const embed_u8 FORGED[26] = {0x17, 0x03, 0x03, 0x00, 0x15};
-    push(0, FORGED, sizeof(FORGED));
-    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, sizeof(got)));
+    push(0, FORGED, EMBED_SIZEOF(FORGED));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
     protocore_tls_conn_end(0);
     server_sent_alert(2u, 20u);
     client_gone();
 
     static const embed_u8 MESSAGE[4] = {TLS_HS_FINISHED, 0u, 0u, 0u};
     both_ends_up();
-    client_sends(PROTOCORE_TLS_CT_HANDSHAKE, MESSAGE, sizeof(MESSAGE));
-    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, sizeof(got)));
+    client_sends(PROTOCORE_TLS_CT_HANDSHAKE, MESSAGE, EMBED_SIZEOF(MESSAGE));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
     protocore_tls_conn_end(0);
     server_sent_alert(2u, 10u);
     client_gone();
 
     static const embed_u8 HALF[1] = {1u};
     both_ends_up();
-    client_sends(PROTOCORE_TLS_CT_ALERT, HALF, sizeof(HALF));
-    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, sizeof(got)));
+    client_sends(PROTOCORE_TLS_CT_ALERT, HALF, EMBED_SIZEOF(HALF));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
     protocore_tls_conn_end(0);
     server_sent_alert(2u, 50u);
     client_gone();
@@ -828,15 +833,15 @@ void test_rfc8446_s6_1_a_close_notify_leaves_the_write_side_open(void)
     static const embed_u8 DATA[3] = {'a', 'b', 'c'};
     embed_u8 got[16];
     both_ends_up();
-    client_sends(PROTOCORE_TLS_CT_ALERT, USER_CANCELED, sizeof(USER_CANCELED));
-    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, DATA, sizeof(DATA));
-    TEST_ASSERT_EQUAL_INT(3, protocore_tls_read(0, got, sizeof(got)));
-    client_sends(PROTOCORE_TLS_CT_ALERT, CLOSE_NOTIFY, sizeof(CLOSE_NOTIFY));
-    TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, got, sizeof(got)));
-    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, DATA, sizeof(DATA));
-    TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, got, sizeof(got)));
+    client_sends(PROTOCORE_TLS_CT_ALERT, USER_CANCELED, EMBED_SIZEOF(USER_CANCELED));
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, DATA, EMBED_SIZEOF(DATA));
+    TEST_ASSERT_EQUAL_INT(3, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
+    client_sends(PROTOCORE_TLS_CT_ALERT, CLOSE_NOTIFY, EMBED_SIZEOF(CLOSE_NOTIFY));
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, DATA, EMBED_SIZEOF(DATA));
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
 
-    TEST_ASSERT_EQUAL_INT(3, protocore_tls_write(0, DATA, sizeof(DATA)));
+    TEST_ASSERT_EQUAL_INT(3, protocore_tls_write(0, DATA, EMBED_SIZEOF(DATA)));
     embed_word len = 0u;
     const embed_u8 *const sent = protocore_net_host_sent(&len);
     TlsCiphertext info;
@@ -845,7 +850,7 @@ void test_rfc8446_s6_1_a_close_notify_leaves_the_write_side_open(void)
     TlsRecordV.sealed.rec_len = len;
     TlsRecordV.sealed.info = &info;
     TlsRecordV.out_args.out = got;
-    TlsRecordV.out_args.out_cap = sizeof(got);
+    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(got);
     TlsRecord.unprotect(EMBED_NULL);
     TEST_ASSERT_TRUE(TlsRecordV.ok);
     TEST_ASSERT_EQUAL_UINT(3u, info.pt_len);
@@ -892,15 +897,15 @@ void test_rfc8446_s5_1_a_large_send_goes_out_in_more_records(void)
 {
 #if PROTOCORE_ENABLE_TLS_CLIENT
     static embed_u8 text[2u * PROTOCORE_TLS_SEAM_OUT_CAP];
-    static embed_u8 got[sizeof(text) + 64u];
-    for (embed_word index = 0; index < sizeof(text); index++)
+    static embed_u8 got[EMBED_SIZEOF(text) + 64u];
+    for (embed_word index = 0; index < EMBED_SIZEOF(text); index++)
     {
         text[index] = (embed_u8)(index * 7u); // explicit cast: a pattern of octets
     }
     both_ends_up();
-    TEST_ASSERT_EQUAL_INT((int)sizeof(text), protocore_tls_write(0, text, sizeof(text)));
-    TEST_ASSERT_EQUAL_UINT(sizeof(text), client_opens(got, sizeof(got)));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(text, got, sizeof(text));
+    TEST_ASSERT_EQUAL_INT((int)EMBED_SIZEOF(text), protocore_tls_write(0, text, EMBED_SIZEOF(text)));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(text), client_opens(got, EMBED_SIZEOF(got)));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(text, got, EMBED_SIZEOF(text));
     TEST_ASSERT_EQUAL_INT(0, protocore_tls_write(0, text, 0u));
     TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, text, (embed_word)0xFFFFu + 1u));
     client_gone();
@@ -917,15 +922,15 @@ void test_rfc8446_s5_3_a_send_with_no_room_takes_no_record_number(void)
     static const embed_u8 DATA[8] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
     embed_u8 got[32];
     both_ends_up();
-    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, sizeof(DATA) + 21u));
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, EMBED_SIZEOF(DATA) + 21u));
     embed_word len = 0u;
     tcp_capture_reset();
-    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, DATA, sizeof(DATA)));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, DATA, EMBED_SIZEOF(DATA)));
     (void)protocore_net_host_sent(&len);
     TEST_ASSERT_EQUAL_UINT(0u, len);
-    TEST_ASSERT_EQUAL_INT((int)sizeof(DATA) - 1, protocore_tls_write(0, DATA, sizeof(DATA) - 1u));
-    TEST_ASSERT_EQUAL_UINT(sizeof(DATA) - 1u, client_opens(got, sizeof(got)));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, got, sizeof(DATA) - 1u);
+    TEST_ASSERT_EQUAL_INT((int)EMBED_SIZEOF(DATA) - 1, protocore_tls_write(0, DATA, EMBED_SIZEOF(DATA) - 1u));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(DATA) - 1u, client_opens(got, EMBED_SIZEOF(got)));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, got, EMBED_SIZEOF(DATA) - 1u);
     client_gone();
 #else
     TEST_IGNORE_MESSAGE("the build has no TLS client");

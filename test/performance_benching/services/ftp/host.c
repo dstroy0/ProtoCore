@@ -26,15 +26,15 @@ int main(void)
 {
     // A multiline FEAT reply (RFC 959 4.2): 211- head, continuation lines, 211<SP>End terminator.
     const char feat[] = "211-Features:\r\n PASV\r\n SIZE\r\n MDTM\r\n211 End\r\n";
-    const embed_word featlen = sizeof(feat) - 1;
+    const embed_word featlen = EMBED_SIZEOF(feat) - 1;
 
     // A 227 passive-mode reply with the (h1,h2,h3,h4,p1,p2) data address.
     const char pasv[] = "227 Entering Passive Mode (192,168,1,223,201,54).\r\n";
-    const embed_word pasvlen = sizeof(pasv) - 1;
+    const embed_word pasvlen = EMBED_SIZEOF(pasv) - 1;
 
     char cmd[128];
     FtpV.build_command_args.buf = cmd;
-    FtpV.build_command_args.cap = sizeof(cmd);
+    FtpV.build_command_args.cap = EMBED_SIZEOF(cmd);
     FtpV.build_command_args.verb = "STOR";
     FtpV.build_command_args.arg = "protocore_rig.txt";
     Ftp.build_command(ftp_work);
@@ -47,7 +47,7 @@ int main(void)
         volatile embed_word sink = 0;
         double ns = 0.0;
         FtpV.build_command_args.buf = cmd;
-        FtpV.build_command_args.cap = sizeof(cmd);
+        FtpV.build_command_args.cap = EMBED_SIZEOF(cmd);
         FtpV.build_command_args.verb = "STOR";
         FtpV.build_command_args.arg = "protocore_rig.txt";
         Ftp.build_command(ftp_work);

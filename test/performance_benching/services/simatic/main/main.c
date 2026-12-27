@@ -17,9 +17,9 @@ void dbench_run(void)
                                       0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B};
     static embed_u8 block[80];
     SimaticV.build_block_3964r_args.buf = block;
-    SimaticV.build_block_3964r_args.cap = sizeof(block);
+    SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(block);
     SimaticV.build_block_3964r_args.data = data;
-    SimaticV.build_block_3964r_args.len = sizeof(data);
+    SimaticV.build_block_3964r_args.len = EMBED_SIZEOF(data);
     SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
     Simatic.build_block_3964r(protocore_simatic_span());
     embed_word blen = SimaticV.n;
@@ -29,14 +29,14 @@ void dbench_run(void)
         DBENCH_BANNER("simatic");
         volatile embed_word sink = 0;
         SimaticV.bcc_3964r_args.data = data;
-        SimaticV.bcc_3964r_args.len = sizeof(data);
-        DBENCH_BULK("Simatic.bcc_3964r", 200000, sizeof(data),
+        SimaticV.bcc_3964r_args.len = EMBED_SIZEOF(data);
+        DBENCH_BULK("Simatic.bcc_3964r", 200000, EMBED_SIZEOF(data),
                     sink += (Simatic.bcc_3964r(protocore_simatic_span()), SimaticV.value));
         static embed_u8 out[80];
         SimaticV.build_block_3964r_args.buf = out;
-        SimaticV.build_block_3964r_args.cap = sizeof(out);
+        SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(out);
         SimaticV.build_block_3964r_args.data = data;
-        SimaticV.build_block_3964r_args.len = sizeof(data);
+        SimaticV.build_block_3964r_args.len = EMBED_SIZEOF(data);
         SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
         DBENCH_OP("Simatic.build_block_3964r (BCC)", 200000,
                   sink += (Simatic.build_block_3964r(protocore_simatic_span()), SimaticV.n));
@@ -47,7 +47,7 @@ void dbench_run(void)
             SimaticV.parse_block_3964r_args.len = blen;
             SimaticV.parse_block_3964r_args.with_bcc = EMBED_TRUE;
             SimaticV.parse_block_3964r_args.out = p;
-            SimaticV.parse_block_3964r_args.out_cap = sizeof(p);
+            SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(p);
             SimaticV.parse_block_3964r_args.out_len = &plen;
             Simatic.parse_block_3964r(protocore_simatic_span());
             sink += SimaticV.ok ? plen : 0;

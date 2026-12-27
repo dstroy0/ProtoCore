@@ -20,7 +20,7 @@ void dbench_run(void)
     static const embed_u8 DST[6] = {0x01, 0x80, 0xC2, 0x00, 0x00, 0x0E};
     static const embed_u8 SRC[6] = {0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x01};
     static embed_u8 payload[64];
-    for (int i = 0; i < (int)sizeof(payload); i++)
+    for (int i = 0; i < (int)EMBED_SIZEOF(payload); i++)
     {
         payload[i] = (embed_u8)(i * 7 + 1);
     }
@@ -29,9 +29,9 @@ void dbench_run(void)
     Rawl2V.build_args.src = SRC;
     Rawl2V.build_args.ethertype = 0x88B8;
     Rawl2V.build_args.payload = payload;
-    Rawl2V.build_args.payload_len = sizeof(payload);
+    Rawl2V.build_args.payload_len = EMBED_SIZEOF(payload);
     Rawl2V.build_args.out = frame;
-    Rawl2V.build_args.cap = sizeof(frame);
+    Rawl2V.build_args.cap = EMBED_SIZEOF(frame);
     Rawl2.build(rawl2_work);
     embed_word flen = Rawl2V.n;
     Rawl2V.build_vlan_args.dst = DST;
@@ -41,9 +41,9 @@ void dbench_run(void)
     Rawl2V.build_vlan_args.vid = 100;
     Rawl2V.build_vlan_args.ethertype = 0x0800;
     Rawl2V.build_vlan_args.payload = payload;
-    Rawl2V.build_vlan_args.payload_len = sizeof(payload);
+    Rawl2V.build_vlan_args.payload_len = EMBED_SIZEOF(payload);
     Rawl2V.build_vlan_args.out = vframe;
-    Rawl2V.build_vlan_args.cap = sizeof(vframe);
+    Rawl2V.build_vlan_args.cap = EMBED_SIZEOF(vframe);
     Rawl2.build_vlan(rawl2_work);
 
     for (;;)
@@ -55,9 +55,9 @@ void dbench_run(void)
         Rawl2V.build_args.src = SRC;
         Rawl2V.build_args.ethertype = 0x88B8;
         Rawl2V.build_args.payload = payload;
-        Rawl2V.build_args.payload_len = sizeof(payload);
+        Rawl2V.build_args.payload_len = EMBED_SIZEOF(payload);
         Rawl2V.build_args.out = out;
-        Rawl2V.build_args.cap = sizeof(out);
+        Rawl2V.build_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Rawl2.build (64B payload)", 200000, sink += (Rawl2.build(rawl2_work), Rawl2V.n));
         Rawl2V.build_vlan_args.dst = DST;
         Rawl2V.build_vlan_args.src = SRC;
@@ -66,9 +66,9 @@ void dbench_run(void)
         Rawl2V.build_vlan_args.vid = 100;
         Rawl2V.build_vlan_args.ethertype = 0x0800;
         Rawl2V.build_vlan_args.payload = payload;
-        Rawl2V.build_vlan_args.payload_len = sizeof(payload);
+        Rawl2V.build_vlan_args.payload_len = EMBED_SIZEOF(payload);
         Rawl2V.build_vlan_args.out = out;
-        Rawl2V.build_vlan_args.cap = sizeof(out);
+        Rawl2V.build_vlan_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Rawl2.build_vlan (64B)", 200000, sink += (Rawl2.build_vlan(rawl2_work), Rawl2V.n));
         EthFrame ef;
         Rawl2V.parse_args.frame = frame;

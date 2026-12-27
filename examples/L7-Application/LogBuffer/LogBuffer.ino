@@ -55,7 +55,7 @@ void setup()
     on_http("/logs", HTTP_GET, [](embed_u8 id, HttpReq *) {
         char buf[PROTOCORE_LOG_LINES * PROTOCORE_LOG_LINE_LEN];
         LogbufV.read.out = buf;
-        LogbufV.read.cap = sizeof(buf);
+        LogbufV.read.cap = EMBED_SIZEOF(buf);
         Logbuf.dump(protocore_logbuf_span());
         send_text(id, 200, "text/plain", buf);
     });
@@ -70,7 +70,7 @@ void loop()
         last = millis();
         char msg[64];
         embed_u32 heap = ESP.getFreeHeap();
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("heap=") - 1u), "heap="}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" uptime=") - 1u), " uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("s") - 1u), "s"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)heap)), MMGR_VU64((embed_u64)(millis() / 1000))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("heap=") - 1u), "heap="}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" uptime=") - 1u), " uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("s") - 1u), "s"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((embed_u64)((unsigned)heap)), MMGR_VU64((embed_u64)(millis() / 1000))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(EMBED_SIZEOF(msg)), .spec = spec, .vals = values, .nvals = 2u); }());
         LogbufV.line.level = heap < 20000 ? PROTOCORE_LOG_WARN : PROTOCORE_LOG_INFO;
         LogbufV.line.msg = msg;
         Logbuf.put(protocore_logbuf_span());

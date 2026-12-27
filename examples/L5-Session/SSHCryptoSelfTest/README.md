@@ -130,7 +130,7 @@ void setup()
     // --- HMAC-SHA-256 RFC 4231 test case 1 ---
     {
         embed_u8 key[20];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .bytes = (sizeof(key)), .val = (embed_u8)(0x0b));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (key), .bytes = (EMBED_SIZEOF(key)), .val = (embed_u8)(0x0b));
         static const embed_u8 want[32] = {0xb0, 0x34, 0x4c, 0x61, 0xd8, 0xdb, 0x38, 0x53, 0x5c, 0xa8, 0xaf,
                                          0xce, 0xaf, 0x0b, 0xf1, 0x2b, 0x88, 0x1d, 0xc2, 0x00, 0xc9, 0x83,
                                          0x3d, 0xa7, 0x26, 0xe9, 0x37, 0x6c, 0x2e, 0x32, 0xcf, 0xf7};
@@ -141,7 +141,7 @@ void setup()
         }
         else
         {
-            sha256.hmac_begin(work, key, sizeof(key));
+            sha256.hmac_begin(work, key, EMBED_SIZEOF(key));
             sha256.take(work, (const embed_u8 *)"Hi There", 8);
             report("hmac-sha256 rfc4231", eq(sha256.hmac_finish(work), want, 32), all_ok);
             guard->buf_release(work, protocore_secure_owner());
@@ -160,7 +160,7 @@ void setup()
         static const embed_u8 want[16] = {0x60, 0x1e, 0xc3, 0x13, 0x77, 0x57, 0x89, 0xa5,
                                          0xb7, 0xa7, 0xf5, 0x04, 0xbb, 0xf3, 0xd2, 0x28};
         embed_u8 counter[16]; // stateless API advances the counter in place. Thus copy the IV out of const storage
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (counter), .src = (iv), .bytes = (sizeof(counter)));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (counter), .src = (iv), .bytes = (EMBED_SIZEOF(counter)));
         embed_u8 out[16];
         // Key schedule and keystream ride the wiped crypto scratch; no cipher state persists on the stack.
         embed_u8 *work = (embed_u8 *)guard->temporary_buf_alloc(IDEMIP_AES_CTR_WORK_BYTES, protocore_secure_owner());
@@ -171,7 +171,7 @@ void setup()
         else
         {
             // The counter is the whole block of 16 octets (RFC 4344 sec 4).
-            const bool made = aes_ctr.key(work, key, sizeof(key)) && aes_ctr.crypt(work, counter, 16u, pt, out, sizeof(out));
+            const bool made = aes_ctr.key(work, key, EMBED_SIZEOF(key)) && aes_ctr.crypt(work, counter, 16u, pt, out, EMBED_SIZEOF(out));
             report("aes256-ctr nist", made && eq(out, want, 16), all_ok);
             guard->buf_release(work, protocore_secure_owner());
         }

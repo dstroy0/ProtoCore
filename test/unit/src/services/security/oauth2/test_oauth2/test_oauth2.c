@@ -42,7 +42,7 @@ static char g_body[512];
 static embed_i32 build_code(const char *code, const char *redirect_uri, const char *client_id, const char *secret,
                             const char *verifier, embed_word cap)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_body), .val = (embed_u8)(0), .bytes = (sizeof(g_body)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_body), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_body)));
     Oauth2V.code_grant.code = code;
     Oauth2V.code_grant.redirect_uri = redirect_uri;
     Oauth2V.code_grant.code_verifier = verifier;
@@ -63,9 +63,9 @@ void test_rfc6749_413_request_body(void)
                                "&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcb"
                                "&client_id=s6BhdRkqt3";
     const embed_i32 n = build_code("SplxlOBeZQQYbYS6WxSbIA", "https://client.example.com/cb", "s6BhdRkqt3", EMBED_NULL,
-                                   EMBED_NULL, sizeof(g_body));
+                                   EMBED_NULL, EMBED_SIZEOF(g_body));
     TEST_ASSERT_EQUAL_STRING(WANT, g_body);
-    TEST_ASSERT_EQUAL_INT32((embed_i32)(sizeof(WANT) - 1), n);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)(EMBED_SIZEOF(WANT) - 1), n);
 }
 
 // RFC 6749 sec 2.3.1 lets a confidential client present its password in the request body; the same
@@ -78,9 +78,9 @@ void test_client_secret_is_appended_when_set(void)
                                "&client_id=s6BhdRkqt3"
                                "&client_secret=gX1fBat3bV";
     const embed_i32 n = build_code("SplxlOBeZQQYbYS6WxSbIA", "https://client.example.com/cb", "s6BhdRkqt3",
-                                   "gX1fBat3bV", EMBED_NULL, sizeof(g_body));
+                                   "gX1fBat3bV", EMBED_NULL, EMBED_SIZEOF(g_body));
     TEST_ASSERT_EQUAL_STRING(WANT, g_body);
-    TEST_ASSERT_EQUAL_INT32((embed_i32)(sizeof(WANT) - 1), n);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)(EMBED_SIZEOF(WANT) - 1), n);
 }
 
 // RFC 7636 sec 4.5: a public client sends the PKCE code_verifier to the token endpoint instead. Its
@@ -94,7 +94,7 @@ void test_pkce_code_verifier_is_appended_when_set(void)
                                "&client_id=s6BhdRkqt3"
                                "&code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
     (void)build_code("SplxlOBeZQQYbYS6WxSbIA", "https://client.example.com/cb", "s6BhdRkqt3", EMBED_NULL, VERIFIER,
-                     sizeof(g_body));
+                     EMBED_SIZEOF(g_body));
     TEST_ASSERT_EQUAL_STRING(WANT, g_body);
 }
 
@@ -103,19 +103,19 @@ void test_pkce_code_verifier_is_appended_when_set(void)
 void test_rfc3986_percent_encoding(void)
 {
     (void)build_code("ABCXYZabcxyz0189-._~", "https://client.example.com/cb", "id", EMBED_NULL, EMBED_NULL,
-                     sizeof(g_body));
+                     EMBED_SIZEOF(g_body));
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX, .other = ("&code=ABCXYZabcxyz0189-._~"),
         .other_cap = MMGR_CARCER_MAX))); // the unreserved set passes through
 
     // Space 0x20, "/" 0x2F, ":" 0x3A, "&" 0x26, "=" 0x3D, "+" 0x2B, "%" 0x25, and DEL 0x7F.
-    (void)build_code("a b/c:d&e=f+g%h\x7f", "https://x/cb", "id", EMBED_NULL, EMBED_NULL, sizeof(g_body));
+    (void)build_code("a b/c:d&e=f+g%h\x7f", "https://x/cb", "id", EMBED_NULL, EMBED_NULL, EMBED_SIZEOF(g_body));
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX,
         .other = ("&code=a%20b%2Fc%3Ad%26e%3Df%2Bg%25h%7F"), .other_cap = MMGR_CARCER_MAX)));
 
     // A non-ASCII octet is encoded as itself, not folded: U+00E9 in UTF-8 is C3 A9.
-    (void)build_code("caf\xc3\xa9", "https://x/cb", "id", EMBED_NULL, EMBED_NULL, sizeof(g_body));
+    (void)build_code("caf\xc3\xa9", "https://x/cb", "id", EMBED_NULL, EMBED_NULL, EMBED_SIZEOF(g_body));
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX,
                                            .other = ("&code=caf%C3%A9"), .other_cap = MMGR_CARCER_MAX)));
@@ -128,15 +128,15 @@ void test_rfc6749_sec6_refresh_body(void)
                                "&refresh_token=tGzv3JOkF0XG5Qx2TlKWIA"
                                "&client_id=s6BhdRkqt3"
                                "&client_secret=gX1fBat3bV";
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_body), .val = (embed_u8)(0), .bytes = (sizeof(g_body)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_body), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g_body)));
     Oauth2V.refresh_grant.refresh_token = "tGzv3JOkF0XG5Qx2TlKWIA";
     Oauth2V.client.client_id = "s6BhdRkqt3";
     Oauth2V.client.client_secret = "gX1fBat3bV";
     Oauth2V.request.out = g_body;
-    Oauth2V.request.cap = sizeof(g_body);
+    Oauth2V.request.cap = EMBED_SIZEOF(g_body);
     Oauth2.build_refresh_request(oauth2_work());
     TEST_ASSERT_EQUAL_STRING(WANT, g_body);
-    TEST_ASSERT_EQUAL_INT32((embed_i32)(sizeof(WANT) - 1), Oauth2V.i32);
+    TEST_ASSERT_EQUAL_INT32((embed_i32)(EMBED_SIZEOF(WANT) - 1), Oauth2V.i32);
 
     // A public client sends no secret.
     Oauth2V.client.client_secret = EMBED_NULL;
@@ -148,9 +148,11 @@ void test_rfc6749_sec6_refresh_body(void)
 // A required parameter that is absent, a null buffer or a zero capacity produces no body at all.
 void test_build_refuses_incomplete_requests(void)
 {
-    TEST_ASSERT_EQUAL_INT32(0, build_code(EMBED_NULL, "https://x/cb", "id", EMBED_NULL, EMBED_NULL, sizeof(g_body)));
-    TEST_ASSERT_EQUAL_INT32(0, build_code("c", EMBED_NULL, "id", EMBED_NULL, EMBED_NULL, sizeof(g_body)));
-    TEST_ASSERT_EQUAL_INT32(0, build_code("c", "https://x/cb", EMBED_NULL, EMBED_NULL, EMBED_NULL, sizeof(g_body)));
+    TEST_ASSERT_EQUAL_INT32(0,
+                            build_code(EMBED_NULL, "https://x/cb", "id", EMBED_NULL, EMBED_NULL, EMBED_SIZEOF(g_body)));
+    TEST_ASSERT_EQUAL_INT32(0, build_code("c", EMBED_NULL, "id", EMBED_NULL, EMBED_NULL, EMBED_SIZEOF(g_body)));
+    TEST_ASSERT_EQUAL_INT32(0,
+                            build_code("c", "https://x/cb", EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_SIZEOF(g_body)));
     TEST_ASSERT_EQUAL_INT32(0, build_code("c", "https://x/cb", "id", EMBED_NULL, EMBED_NULL, 0));
 
     Oauth2V.code_grant.code = "c";
@@ -159,7 +161,7 @@ void test_build_refuses_incomplete_requests(void)
     Oauth2V.client.client_id = "id";
     Oauth2V.client.client_secret = EMBED_NULL;
     Oauth2V.request.out = EMBED_NULL;
-    Oauth2V.request.cap = sizeof(g_body);
+    Oauth2V.request.cap = EMBED_SIZEOF(g_body);
     Oauth2.build_code_request(oauth2_work());
     TEST_ASSERT_EQUAL_INT32(0, Oauth2V.i32);
 
@@ -174,7 +176,7 @@ void test_build_refuses_incomplete_requests(void)
 void test_build_refuses_a_short_buffer(void)
 {
     const embed_i32 exact = build_code("SplxlOBeZQQYbYS6WxSbIA", "https://client.example.com/cb", "s6BhdRkqt3",
-                                       EMBED_NULL, EMBED_NULL, sizeof(g_body));
+                                       EMBED_NULL, EMBED_NULL, EMBED_SIZEOF(g_body));
     TEST_ASSERT_TRUE(exact > 0);
     for (embed_word cap = 1; cap <= (embed_word)exact; cap++)
     {
@@ -236,10 +238,10 @@ void test_rfc6749_52_error_object_is_not_a_success(void)
         "{\"error\":\"unsupported_grant_type\"}",
         "{\"error\":\"invalid_scope\"}",
     };
-    for (embed_word i = 0; i < sizeof(ERRORS) / sizeof(ERRORS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(ERRORS) / EMBED_SIZEOF(ERRORS[0]); i++)
     {
         Oauth2Tokens t;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0xAA), .bytes = (sizeof(t)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(t)));
         Oauth2V.response.json = ERRORS[i];
         Oauth2V.response.tokens = &t;
         Oauth2.parse_token_response(oauth2_work());
@@ -275,7 +277,7 @@ void test_parse_null_arguments(void)
 void test_code_exchange_then_refresh(void)
 {
     (void)build_code("SplxlOBeZQQYbYS6WxSbIA", "https://client.example.com/cb", "s6BhdRkqt3", "gX1fBat3bV", EMBED_NULL,
-                     sizeof(g_body));
+                     EMBED_SIZEOF(g_body));
     TEST_ASSERT_NOT_NULL(
         ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX,
                                            .other = ("grant_type=authorization_code"), .other_cap = MMGR_CARCER_MAX)));
@@ -290,7 +292,7 @@ void test_code_exchange_then_refresh(void)
 
     Oauth2V.refresh_grant.refresh_token = t.refresh_token;
     Oauth2V.request.out = g_body;
-    Oauth2V.request.cap = sizeof(g_body);
+    Oauth2V.request.cap = EMBED_SIZEOF(g_body);
     Oauth2.build_refresh_request(oauth2_work());
     TEST_ASSERT_EQUAL_STRING("grant_type=refresh_token&refresh_token=tGzv3JOkF0XG5Qx2TlKWIA"
                              "&client_id=s6BhdRkqt3&client_secret=gX1fBat3bV",

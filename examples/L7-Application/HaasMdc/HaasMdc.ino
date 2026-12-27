@@ -78,7 +78,7 @@ static bool poll(int cid, embed_word n, HaasMdcResp *r, const char *label)
     TcpClientV.io.len = n;
     TcpClient.send(protocore_tcp_client_span());
     char frame[192];
-    embed_word fl = read_frame(cid, frame, sizeof(frame));
+    embed_word fl = read_frame(cid, frame, EMBED_SIZEOF(frame));
     if (!protocore_haas_mdc_parse(frame, fl, r))
     {
         Serial.printf("[haas] %s: no response\n", label);
@@ -95,7 +95,7 @@ static bool poll(int cid, embed_word n, HaasMdcResp *r, const char *label)
 static void query_value(int cid, embed_u16 q, const char *label)
 {
     HaasMdcResp r;
-    if (!poll(cid, protocore_haas_mdc_build_q(c_cmd, sizeof(c_cmd), q), &r, label))
+    if (!poll(cid, protocore_haas_mdc_build_q(c_cmd, EMBED_SIZEOF(c_cmd), q), &r, label))
     {
         return;
     }
@@ -134,7 +134,7 @@ static void run_session(const char *host)
 
     // Q500: program + run status + parts counter (two-branch response).
     HaasMdcResp r;
-    if (poll(cid, protocore_haas_mdc_build_q(c_cmd, sizeof(c_cmd), HAAS_Q_PROGRAM_STATUS), &r, "status"))
+    if (poll(cid, protocore_haas_mdc_build_q(c_cmd, EMBED_SIZEOF(c_cmd), HAAS_Q_PROGRAM_STATUS), &r, "status"))
     {
         HaasMdcStatus s;
         if (protocore_haas_mdc_parse_status(&r, &s))
@@ -152,7 +152,7 @@ static void run_session(const char *host)
     }
 
     // Q600: read macro variable #100.
-    if (poll(cid, protocore_haas_mdc_build_var(c_cmd, sizeof(c_cmd), 100), &r, "macro"))
+    if (poll(cid, protocore_haas_mdc_build_var(c_cmd, EMBED_SIZEOF(c_cmd), 100), &r, "macro"))
     {
         embed_u32 var = 0;
         const char *val = nullptr;

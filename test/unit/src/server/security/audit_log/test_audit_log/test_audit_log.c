@@ -337,8 +337,8 @@ void test_the_oldest_retained_record_is_still_anchored(void)
 void test_a_long_message_is_truncated(void)
 {
     char big[PROTOCORE_AUDIT_MSG_LEN * 2];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('A'), .bytes = (sizeof(big) - 1));
-    big[sizeof(big) - 1] = '\0';
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)('A'), .bytes = (EMBED_SIZEOF(big) - 1));
+    big[EMBED_SIZEOF(big) - 1] = '\0';
 
     AuditLogV.append_args.category = PROTOCORE_AUDIT_SYSTEM;
     AuditLogV.append_args.msg = big;
@@ -418,7 +418,8 @@ static void capture(const protocore_audit_entry *e)
 void test_the_sink_receives_the_complete_record(void)
 {
     g_sink_calls = 0;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_sink_last), .val = (embed_u8)(0), .bytes = (sizeof(g_sink_last)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_sink_last), .val = (embed_u8)(0),
+               .bytes = (EMBED_SIZEOF(g_sink_last)));
     AuditLogV.set_sink_args.sink = capture;
     AuditLog.set_sink(protocore_audit_log_span());
 
@@ -486,12 +487,12 @@ void test_format_renders_one_record(void)
     AuditLog.at(protocore_audit_log_span());
     AuditLogV.format_args.entry = AuditLogV.ptr;
     AuditLogV.format_args.out = out;
-    AuditLogV.format_args.cap = sizeof(out);
+    AuditLogV.format_args.cap = EMBED_SIZEOF(out);
     AuditLog.format(protocore_audit_log_span());
     int n = AuditLogV.n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_INT(n, (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
-    TEST_ASSERT_EQUAL_STRING_LEN(HEAD, out, sizeof(HEAD) - 1);
+    TEST_ASSERT_EQUAL_STRING_LEN(HEAD, out, EMBED_SIZEOF(HEAD) - 1);
     TEST_ASSERT_EQUAL_CHAR('}', out[n - 1]);
     TEST_ASSERT_EQUAL_CHAR('"', out[n - 2]);
 
@@ -523,7 +524,7 @@ void test_format_escapes_the_message(void)
     AuditLog.at(protocore_audit_log_span());
     AuditLogV.format_args.entry = AuditLogV.ptr;
     AuditLogV.format_args.out = out;
-    AuditLogV.format_args.cap = sizeof(out);
+    AuditLogV.format_args.cap = EMBED_SIZEOF(out);
     AuditLog.format(protocore_audit_log_span());
     TEST_ASSERT_TRUE(AuditLogV.n > 0);
     TEST_ASSERT_NOT_NULL(
@@ -563,7 +564,7 @@ void test_format_fails_closed_at_every_short_capacity(void)
     AuditLog.at(protocore_audit_log_span());
     AuditLogV.format_args.entry = AuditLogV.ptr;
     AuditLogV.format_args.out = full;
-    AuditLogV.format_args.cap = sizeof(full);
+    AuditLogV.format_args.cap = EMBED_SIZEOF(full);
     AuditLog.format(protocore_audit_log_span());
     int need = AuditLogV.n;
     TEST_ASSERT_TRUE(need > 0);
@@ -571,7 +572,7 @@ void test_format_fails_closed_at_every_short_capacity(void)
     char small[512];
     for (int cap = 0; cap <= need; cap++)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('#'), .bytes = (sizeof(small)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (embed_u8)('#'), .bytes = (EMBED_SIZEOF(small)));
         AuditLogV.at_args.i = 0;
         AuditLog.at(protocore_audit_log_span());
         AuditLogV.format_args.entry = AuditLogV.ptr;
@@ -591,14 +592,14 @@ void test_format_fails_closed_at_every_short_capacity(void)
 
     AuditLogV.format_args.entry = EMBED_NULL;
     AuditLogV.format_args.out = full;
-    AuditLogV.format_args.cap = sizeof(full);
+    AuditLogV.format_args.cap = EMBED_SIZEOF(full);
     AuditLog.format(protocore_audit_log_span());
     TEST_ASSERT_EQUAL_INT(0, AuditLogV.n);
     AuditLogV.at_args.i = 0;
     AuditLog.at(protocore_audit_log_span());
     AuditLogV.format_args.entry = AuditLogV.ptr;
     AuditLogV.format_args.out = EMBED_NULL;
-    AuditLogV.format_args.cap = sizeof(full);
+    AuditLogV.format_args.cap = EMBED_SIZEOF(full);
     AuditLog.format(protocore_audit_log_span());
     TEST_ASSERT_EQUAL_INT(0, AuditLogV.n);
 }
@@ -618,12 +619,12 @@ void test_dump_reports_integrity(void)
 
     char out[2048];
     AuditLogV.dump_json_args.out = out;
-    AuditLogV.dump_json_args.cap = sizeof(out);
+    AuditLogV.dump_json_args.cap = EMBED_SIZEOF(out);
     AuditLog.dump_json(protocore_audit_log_span());
     int n = AuditLogV.n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_INT(n, (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
-    TEST_ASSERT_EQUAL_STRING_LEN(HEAD, out, sizeof(HEAD) - 1);
+    TEST_ASSERT_EQUAL_STRING_LEN(HEAD, out, EMBED_SIZEOF(HEAD) - 1);
     TEST_ASSERT_EQUAL_CHAR('}', out[n - 1]);
     TEST_ASSERT_EQUAL_CHAR(']', out[n - 2]);
     TEST_ASSERT_NULL(
@@ -632,7 +633,7 @@ void test_dump_reports_integrity(void)
 
     mutable_at(1)->msg[0] = 'Z';
     AuditLogV.dump_json_args.out = out;
-    AuditLogV.dump_json_args.cap = sizeof(out);
+    AuditLogV.dump_json_args.cap = EMBED_SIZEOF(out);
     AuditLog.dump_json(protocore_audit_log_span());
     n = AuditLogV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -657,7 +658,7 @@ void test_dump_fails_closed_at_every_short_capacity(void)
     }
     char full[2048];
     AuditLogV.dump_json_args.out = full;
-    AuditLogV.dump_json_args.cap = sizeof(full);
+    AuditLogV.dump_json_args.cap = EMBED_SIZEOF(full);
     AuditLog.dump_json(protocore_audit_log_span());
     int need = AuditLogV.n;
     TEST_ASSERT_TRUE(need > 0);
@@ -675,7 +676,7 @@ void test_dump_fails_closed_at_every_short_capacity(void)
     AuditLog.dump_json(protocore_audit_log_span());
     TEST_ASSERT_EQUAL_INT(need, AuditLogV.n);
     AuditLogV.dump_json_args.out = EMBED_NULL;
-    AuditLogV.dump_json_args.cap = sizeof(full);
+    AuditLogV.dump_json_args.cap = EMBED_SIZEOF(full);
     AuditLog.dump_json(protocore_audit_log_span());
     TEST_ASSERT_EQUAL_INT(0, AuditLogV.n);
 }
@@ -685,7 +686,7 @@ void test_dump_of_an_empty_log(void)
 {
     char out[256];
     AuditLogV.dump_json_args.out = out;
-    AuditLogV.dump_json_args.cap = sizeof(out);
+    AuditLogV.dump_json_args.cap = EMBED_SIZEOF(out);
     AuditLog.dump_json(protocore_audit_log_span());
     int n = AuditLogV.n;
     TEST_ASSERT_TRUE(n > 0);

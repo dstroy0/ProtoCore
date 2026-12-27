@@ -19,9 +19,9 @@ void dbench_run(void)
     SercosV.build_args.phase = 4;
     SercosV.build_args.cycle = 1000;
     SercosV.build_args.data = data;
-    SercosV.build_args.data_len = sizeof(data);
+    SercosV.build_args.data_len = EMBED_SIZEOF(data);
     SercosV.build_args.out = frame;
-    SercosV.build_args.cap = sizeof(frame);
+    SercosV.build_args.cap = EMBED_SIZEOF(frame);
     Sercos.build(sercos_work);
     embed_word flen = SercosV.n;
 
@@ -49,9 +49,9 @@ void dbench_run(void)
         SercosV.build_args.phase = 4;
         SercosV.build_args.cycle = 1000;
         SercosV.build_args.data = data;
-        SercosV.build_args.data_len = sizeof(data);
+        SercosV.build_args.data_len = EMBED_SIZEOF(data);
         SercosV.build_args.out = out;
-        SercosV.build_args.cap = sizeof(out);
+        SercosV.build_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Sercos.build", 200000, sink += (Sercos.build(sercos_work), SercosV.n));
         SercosTelegram tg;
         SercosV.parse_args.frame = frame;

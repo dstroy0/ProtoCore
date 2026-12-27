@@ -64,7 +64,7 @@ typedef struct
 // covers them before anything runs.
 #define FILE_SERVING_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    FILE_SERVING_OFF_CTX + sizeof(FileCtx) <= PROTOCORE_FILE_SERVING_BORROW,
+    FILE_SERVING_OFF_CTX + EMBED_SIZEOF(FileCtx) <= PROTOCORE_FILE_SERVING_BORROW,
     "PROTOCORE_FILE_SERVING_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -73,7 +73,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    FILE_SERVING_OFF_CTX % _Alignof(FileCtx) == 0,
+    FILE_SERVING_OFF_CTX % EMBED_ALIGNOF(FileCtx) == 0,
     "FILE_SERVING_OFF_CTX is not a multiple of alignof(FileCtx) - FILE_SERVING_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -164,7 +164,7 @@ typedef struct
     char date[PROTOCORE_HTTP_DATE_MAX]; ///< its time of change
     char lines[RESP_HDR_BUF_SIZE];      ///< the head of the answer
 } FileTexts;
-EMBED_STATIC_ASSERT(MAX_PATH_LEN + sizeof(FileTexts) + (2u * PROTOCORE_CELL_COST) <= PROTOCORE_PLAIN_WORK_FILE,
+EMBED_STATIC_ASSERT(MAX_PATH_LEN + EMBED_SIZEOF(FileTexts) + (2u * PROTOCORE_CELL_COST) <= PROTOCORE_PLAIN_WORK_FILE,
                     "PROTOCORE_PLAIN_WORK_FILE must cover the path and the texts of an answer");
 
 // The entries that this file calls before their definitions.
@@ -254,7 +254,7 @@ static embed_bool inm_matches(const char *inm, const char *etag)
             const char *end =
                 EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tag + 1,
                            .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tag + 1, .cap = MAX_VAL_LEN) + 1u,
-                           .other = "\"", .other_cap = sizeof("\""), .ci = EMBED_FALSE);
+                           .other = "\"", .other_cap = EMBED_SIZEOF("\""), .ci = EMBED_FALSE);
             if (end && (embed_word)(end - tag + 1) == etlen &&
                 EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = tag, .other = etag, .cap = etlen, .ci = EMBED_FALSE) ==
                     etlen)
@@ -265,7 +265,7 @@ static embed_bool inm_matches(const char *inm, const char *etag)
         const char *comma =
             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p,
                        .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = MAX_VAL_LEN) + 1u, .other = ",",
-                       .other_cap = sizeof(","), .ci = EMBED_FALSE);
+                       .other_cap = EMBED_SIZEOF(","), .ci = EMBED_FALSE);
         if (!comma)
         {
             break;
@@ -462,7 +462,7 @@ static void file_answer(embed_u8 *work, FileTexts *texts)
 
     FileServingV.http_rfc1123_args.epoch = st.mtime;
     FileServingV.http_rfc1123_args.out = texts->date;
-    FileServingV.http_rfc1123_args.cap = sizeof(texts->date);
+    FileServingV.http_rfc1123_args.cap = EMBED_SIZEOF(texts->date);
     protocore_file_serving_http_rfc1123(work);
     head.date = texts->date;
 
@@ -539,7 +539,7 @@ void protocore_file_serving_serve_file_internal(embed_u8 *work)
 {
     // Explicit cast gives the cell its type. The pool aligns each cell for every type.
     FileTexts *const texts =
-        (FileTexts *)protocore_plain_guard()->temporary_buf_alloc(sizeof(FileTexts), protocore_plain_owner());
+        (FileTexts *)protocore_plain_guard()->temporary_buf_alloc(EMBED_SIZEOF(FileTexts), protocore_plain_owner());
     if (texts == EMBED_NULL)
     {
         send_text(FileServingV.serve_file_internal_args.slot_id, 503, PROTOCORE_MIME_TEXT_PLAIN, "Service Unavailable");
@@ -579,7 +579,7 @@ void protocore_file_serving_file_send_pump(const embed_u8 *work)
             protocore_resp_push(slot_id); // send out the queued bytes; continue on a later loop
             return;
         }
-        embed_word want = s->remaining < sizeof(chunk) ? s->remaining : sizeof(chunk);
+        embed_word want = s->remaining < EMBED_SIZEOF(chunk) ? s->remaining : EMBED_SIZEOF(chunk);
         if (want > avail)
         {
             want = avail;
@@ -667,14 +667,14 @@ void protocore_file_serving_serve_static(const embed_u8 *work)
     char pat[MAX_PATH_LEN];
     embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = url_prefix, .cap = MAX_PATH_LEN);
     embed_word sb_pat = 0;
-    sb_pat =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = pat, .cap = sizeof(pat), .at = sb_pat, .text = url_prefix);
+    sb_pat = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = pat, .cap = EMBED_SIZEOF(pat), .at = sb_pat,
+                        .text = url_prefix);
     if (n == 0 || url_prefix[n - 1] != '*')
     {
-        sb_pat = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = pat, .cap = sizeof(pat), .at = sb_pat,
+        sb_pat = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = pat, .cap = EMBED_SIZEOF(pat), .at = sb_pat,
                             .text = "*"); // not already a wildcard: append one
     }
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = pat, .cap = sizeof(pat), .at = sb_pat) == 0)
+    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = pat, .cap = EMBED_SIZEOF(pat), .at = sb_pat) == 0)
     {
         return; // prefix + wildcard does not fit: register nothing
     }
@@ -693,7 +693,7 @@ void protocore_file_serving_serve_static(const embed_u8 *work)
 static embed_bool weight_is_zero(const char *item, embed_word item_len)
 {
     const char *const weight = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = item, .cap = item_len,
-                                          .other = "q=", .other_cap = sizeof("q="), .ci = EMBED_TRUE);
+                                          .other = "q=", .other_cap = EMBED_SIZEOF("q="), .ci = EMBED_TRUE);
     if (weight == EMBED_NULL)
     {
         return EMBED_FALSE;
@@ -781,7 +781,7 @@ static void serve_static_plain(embed_u8 *work, char *plain)
 
     // Reject path traversal before the first filesystem call.
     if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN, .other = "..",
-                   .other_cap = sizeof(".."), .ci = EMBED_FALSE))
+                   .other_cap = EMBED_SIZEOF(".."), .ci = EMBED_FALSE))
     {
         send_text(slot_id, 404, PROTOCORE_MIME_TEXT_PLAIN, "Not Found");
         return;
@@ -807,18 +807,18 @@ static void serve_static_plain(embed_u8 *work, char *plain)
     // serve a file that the caller never asked for is worse than a 404.
     char fs_path[256];
     embed_word sb_path = 0;
-    sb_path = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = fs_path, .cap = sizeof(fs_path), .at = sb_path,
+    sb_path = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = fs_path, .cap = EMBED_SIZEOF(fs_path), .at = sb_path,
                          .text = root);
-    sb_path = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = fs_path, .cap = sizeof(fs_path), .at = sb_path,
+    sb_path = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = fs_path, .cap = EMBED_SIZEOF(fs_path), .at = sb_path,
                          .text = sep);
-    sb_path = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = fs_path, .cap = sizeof(fs_path), .at = sb_path,
+    sb_path = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = fs_path, .cap = EMBED_SIZEOF(fs_path), .at = sb_path,
                          .text = sub);
     if (dir)
     {
-        sb_path = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = fs_path, .cap = sizeof(fs_path), .at = sb_path,
-                             .text = "index.html", .text_len = sizeof("index.html") - 1u);
+        sb_path = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = fs_path, .cap = EMBED_SIZEOF(fs_path),
+                             .at = sb_path, .text = "index.html", .text_len = EMBED_SIZEOF("index.html") - 1u);
     }
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = fs_path, .cap = sizeof(fs_path), .at = sb_path) == 0)
+    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = fs_path, .cap = EMBED_SIZEOF(fs_path), .at = sb_path) == 0)
     {
         send_text(slot_id, 404, PROTOCORE_MIME_TEXT_PLAIN, "Not Found");
         return;
@@ -841,15 +841,16 @@ static void serve_static_plain(embed_u8 *work, char *plain)
     FileServingV.serve_file_internal_args.negotiated = EMBED_TRUE;
 
     // The store can have <path>.gz, the file in the gzip coding. The Content-Type stays that of the file itself.
-    char gz[sizeof(fs_path) + sizeof(".gz") - 1u];
+    char gz[EMBED_SIZEOF(fs_path) + EMBED_SIZEOF(".gz") - 1u];
     if (gzip_accepted(HttpParser.get_header(protocore_http_parser_span(), req, "Accept-Encoding")))
     {
         // The bound of gz is the bound of fs_path and the suffix. Thus each path fits.
         embed_word sb_gz = 0;
-        sb_gz =
-            EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz, .text = fs_path);
-        sb_gz = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz, .text = ".gz");
-        (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz);
+        sb_gz = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = EMBED_SIZEOF(gz), .at = sb_gz,
+                           .text = fs_path);
+        sb_gz = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = EMBED_SIZEOF(gz), .at = sb_gz,
+                           .text = ".gz");
+        (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = gz, .cap = EMBED_SIZEOF(gz), .at = sb_gz);
         Fs.path.root = file_root(work, FileServingV.serve_file_internal_args.file_sys);
         Fs.path.dir = gz;
         Fs.path.name = "";

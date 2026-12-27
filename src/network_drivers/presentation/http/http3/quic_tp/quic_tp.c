@@ -22,7 +22,7 @@ void protocore_quic_tp_defaults(const embed_u8 *work, QuicTransportParams *tp)
 {
     (void)work;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = tp, .val = 0, .bytes = sizeof(*tp));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = tp, .val = 0, .bytes = EMBED_SIZEOF(*tp));
     tp->max_udp_payload_size = 65527;
     tp->ack_delay_exponent = 3;
     tp->max_ack_delay = 25;

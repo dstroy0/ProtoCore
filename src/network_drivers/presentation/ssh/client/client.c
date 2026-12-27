@@ -114,7 +114,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_CLIENT_OFF_CTX 0u
-EMBED_STATIC_ASSERT(SSH_CLIENT_OFF_CTX + sizeof(SshClientStorage) <= PROTOCORE_SSH_CLIENT_BORROW,
+EMBED_STATIC_ASSERT(SSH_CLIENT_OFF_CTX + EMBED_SIZEOF(SshClientStorage) <= PROTOCORE_SSH_CLIENT_BORROW,
                     "PROTOCORE_SSH_CLIENT_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -123,7 +123,7 @@ EMBED_STATIC_ASSERT(SSH_CLIENT_OFF_CTX + sizeof(SshClientStorage) <= PROTOCORE_S
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    SSH_CLIENT_OFF_CTX % _Alignof(SshClientStorage) == 0,
+    SSH_CLIENT_OFF_CTX % EMBED_ALIGNOF(SshClientStorage) == 0,
     "SSH_CLIENT_OFF_CTX is not a multiple of alignof(SshClientStorage) - SSH_CLIENT_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -182,7 +182,7 @@ static void cli_wipe(void);
 static embed_bool send_service_request(void)
 {
     embed_u8 out[1 + 4 + 12];
-    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = sizeof(out));
+    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = EMBED_SIZEOF(out));
     EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = SSH_MSG_SERVICE_REQUEST);
     protocore_ssh_wr_cstr(&w, "ssh-userauth"); // 12 characters, which the size above counts
     SshClient.msg.payload = out;
@@ -298,7 +298,7 @@ static embed_bool handle_kexdh_reply(const embed_u8 *p, embed_word len)
 
     if (!ssh_hostkey_verify(SSH_CLI_SLOT, ks, ks_len, sig, sig_len, H, h_len))
     {
-        mmgr_buf_zero(k_be, sizeof(k_be));
+        mmgr_buf_zero(k_be, EMBED_SIZEOF(k_be));
         cli_fail("relay signature verification failed");
         return EMBED_FALSE;
     }
@@ -323,10 +323,12 @@ static embed_bool handle_kexdh_reply(const embed_u8 *p, embed_word len)
                                  .k_is_string = k_is_string,
                                  .is512 = is512};
     ssh_kex_install_keys(SSH_CLI_SLOT, &kdf_in);
-    mmgr_buf_zero(k_be, sizeof(k_be));
-    mmgr_buf_zero(SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv, sizeof(((SshClientStorage *)0)->kex_priv));
+    mmgr_buf_zero(k_be, EMBED_SIZEOF(k_be));
+    mmgr_buf_zero(SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv,
+                  EMBED_SIZEOF(((SshClientStorage *)0)->kex_priv));
 #if PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761
-    mmgr_buf_zero((embed_u8 *)&SSH_CLIENT_CTX(protocore_ssh_client_span())->hyb, sizeof(((SshClientStorage *)0)->hyb));
+    mmgr_buf_zero((embed_u8 *)&SSH_CLIENT_CTX(protocore_ssh_client_span())->hyb,
+                  EMBED_SIZEOF(((SshClientStorage *)0)->hyb));
 #endif
 
     embed_u8 nk = SSH_MSG_NEWKEYS;
@@ -536,8 +538,9 @@ static embed_bool handle_server_kexinit(const embed_u8 *p, embed_word len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hs->cpub, .src = client->qc, .bytes = client->qc_len);
     hs->cpub_len = (embed_u16)client->qc_len; // Explicit cast narrows the length, which is 256 at most
 
-    embed_u8 out[1 + 4 + 1 + sizeof(client->qc)]; // the longest value is an mpint of 256 octets with its sign octet
-    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = sizeof(out));
+    embed_u8
+        out[1 + 4 + 1 + EMBED_SIZEOF(client->qc)]; // the longest value is an mpint of 256 octets with its sign octet
+    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = EMBED_SIZEOF(out));
     EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = SSH_MSG_KEXDH_INIT);
     if (client->kex == SSH_KEX_DH_GROUP14)
     {
@@ -651,7 +654,7 @@ SshClientNs SshClient = {.send = cli_send,
 static embed_bool send_tcpip_forward(void)
 {
     embed_u8 out[128];
-    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = sizeof(out));
+    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = EMBED_SIZEOF(out));
     EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = SSH_MSG_GLOBAL_REQUEST);
     protocore_ssh_wr_cstr(&w, "tcpip-forward");
     EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = 1); // want reply
@@ -687,7 +690,7 @@ static embed_bool send_userauth_publickey(void)
 
     // The device's public-key blob: string("ssh-ed25519") || string(pub32).
     embed_u8 pkblob[4 + 11 + 4 + 32];
-    mmgr_span pw = EMBED_CALL(spat.from, SpatiumCfg, .buf = pkblob, .cap = sizeof(pkblob));
+    mmgr_span pw = EMBED_CALL(spat.from, SpatiumCfg, .buf = pkblob, .cap = EMBED_SIZEOF(pkblob));
     protocore_ssh_wr_cstr(&pw, NAME_ED25519);
     protocore_ssh_wr_str(&pw, pub, 32); // the size above counts the name and the key
 
@@ -697,7 +700,7 @@ static embed_bool send_userauth_publickey(void)
     embed_word sid_len = 0;
     const embed_u8 *sid = ssh_session_id(SSH_CLI_SLOT, &sid_len); // the phase SERVICE comes only after an exchange
     embed_u8 signed_data[SSH_CLI_REQUEST_MAX + 4 + SSH_KEXHASH_MAX_LEN];
-    mmgr_span sd = EMBED_CALL(spat.from, SpatiumCfg, .buf = signed_data, .cap = sizeof(signed_data));
+    mmgr_span sd = EMBED_CALL(spat.from, SpatiumCfg, .buf = signed_data, .cap = EMBED_SIZEOF(signed_data));
     SshAuthV.out_args.w = &sd;
     SshAuthV.userauth.sid = sid;
     SshAuthV.userauth.sid_len = sid_len;
@@ -723,14 +726,14 @@ static embed_bool send_userauth_publickey(void)
 
     // Signature blob: string("ssh-ed25519") || string(sig64).
     embed_u8 sigblob[4 + 11 + 4 + 64];
-    mmgr_span sg = EMBED_CALL(spat.from, SpatiumCfg, .buf = sigblob, .cap = sizeof(sigblob));
+    mmgr_span sg = EMBED_CALL(spat.from, SpatiumCfg, .buf = sigblob, .cap = EMBED_SIZEOF(sigblob));
     protocore_ssh_wr_cstr(&sg, NAME_ED25519);
     protocore_ssh_wr_str(&sg, sig, 64); // the size above counts the name and the signature
 
     // The full USERAUTH_REQUEST is the signed prefix (minus the session_id) plus the signature. The prefix fits,
     // because the signed data above has the same bound for it.
-    embed_u8 out[SSH_CLI_REQUEST_MAX + 4 + sizeof(sigblob)];
-    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = sizeof(out));
+    embed_u8 out[SSH_CLI_REQUEST_MAX + 4 + EMBED_SIZEOF(sigblob)];
+    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = out, .cap = EMBED_SIZEOF(out));
     SshAuthV.out_args.w = &w;
     SshAuthV.userauth.sid = EMBED_NULL;
     SshAuthV.userauth.sid_len = 0;
@@ -948,7 +951,8 @@ static void cli_msg_handler(embed_u8 slot, embed_u8 type, const embed_u8 *payloa
     {
         embed_u8 out[SSH_UNIMPLEMENTED_LEN];
         embed_word n = 0;
-        (void)ssh_pkt_unimplemented(SSH_CLI_SLOT, out, &n, sizeof(out)); // it refuses only a buffer that is too small
+        (void)ssh_pkt_unimplemented(SSH_CLI_SLOT, out, &n,
+                                    EMBED_SIZEOF(out)); // it refuses only a buffer that is too small
         SshClient.msg.payload = out;
         SshClient.msg.len = n;
         cli_send(protocore_ssh_client_span());
@@ -1021,7 +1025,7 @@ static void protocore_ssh_client_begin(const embed_u8 *work)
     embed_word n = 0;
     SshTransportV.slot = SSH_CLI_SLOT;
     SshTransportV.out_args.out = banner;
-    SshTransportV.out_args.cap = sizeof(banner);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(banner);
     SshTransport.send_ident(protocore_ssh_transport_span());
     n = SshTransportV.out_args.out_len;
     const int ident = SshTransportV.i32;
@@ -1068,7 +1072,7 @@ static void cli_pass(const embed_u8 *work)
     embed_u8 buf[1024];
     TcpClientV.cid = SSH_CLIENT_CTX(protocore_ssh_client_span())->cid;
     TcpClientV.io.buf = buf;
-    TcpClientV.io.cap = sizeof(buf);
+    TcpClientV.io.cap = EMBED_SIZEOF(buf);
     TcpClient.read(protocore_tcp_client_span());
     embed_word got = TcpClientV.n;
     if (got)
@@ -1184,7 +1188,7 @@ static void cli_fail(const char *why)
 // here for the life of one connection.
 static void cli_wipe(void)
 {
-    mmgr_buf_zero(protocore_ssh_client_span(), sizeof(SshClientStorage));
+    mmgr_buf_zero(protocore_ssh_client_span(), EMBED_SIZEOF(SshClientStorage));
 }
 
 EMBED_END_DECLS

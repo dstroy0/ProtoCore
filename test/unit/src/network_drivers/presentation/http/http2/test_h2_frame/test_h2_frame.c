@@ -44,14 +44,14 @@ void test_rfc9113_preface_octets(void)
 void test_rfc9113_frame_header_layout(void)
 {
     static const embed_u8 WANT[9] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09};
-    TEST_ASSERT_EQUAL_UINT(9u, (H2FrameV.write_args.buf = g_out, H2FrameV.write_args.cap = sizeof(g_out),
+    TEST_ASSERT_EQUAL_UINT(9u, (H2FrameV.write_args.buf = g_out, H2FrameV.write_args.cap = EMBED_SIZEOF(g_out),
                                 H2FrameV.write_args.length = 0x010203u, H2FrameV.write_args.type = 0x04,
                                 H2FrameV.write_args.flags = 0x05, H2FrameV.write_args.stream_id = 0x06070809u,
                                 H2Frame.write_header(EMBED_NULL), H2FrameV.n));
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 9);
 
     H2FrameHeader h;
-    TEST_ASSERT_TRUE((H2FrameV.parse_args.buf = WANT, H2FrameV.parse_args.len = sizeof(WANT),
+    TEST_ASSERT_TRUE((H2FrameV.parse_args.buf = WANT, H2FrameV.parse_args.len = EMBED_SIZEOF(WANT),
                       H2Frame.parse_header(EMBED_NULL), *(&h) = H2FrameV.header, H2FrameV.ok));
     TEST_ASSERT_EQUAL_HEX32(0x010203u, h.length);
     TEST_ASSERT_EQUAL_HEX8(0x04, h.type);
@@ -65,11 +65,11 @@ void test_rfc9113_reserved_bit(void)
 {
     static const embed_u8 WITH_R[9] = {0, 0, 0, H2_DATA, 0, 0x80, 0x00, 0x00, 0x01};
     H2FrameHeader h;
-    TEST_ASSERT_TRUE((H2FrameV.parse_args.buf = WITH_R, H2FrameV.parse_args.len = sizeof(WITH_R),
+    TEST_ASSERT_TRUE((H2FrameV.parse_args.buf = WITH_R, H2FrameV.parse_args.len = EMBED_SIZEOF(WITH_R),
                       H2Frame.parse_header(EMBED_NULL), *(&h) = H2FrameV.header, H2FrameV.ok));
     TEST_ASSERT_EQUAL_HEX32(1u, h.stream_id);
 
-    TEST_ASSERT_EQUAL_UINT(9u, (H2FrameV.write_args.buf = g_out, H2FrameV.write_args.cap = sizeof(g_out),
+    TEST_ASSERT_EQUAL_UINT(9u, (H2FrameV.write_args.buf = g_out, H2FrameV.write_args.cap = EMBED_SIZEOF(g_out),
                                 H2FrameV.write_args.length = 0, H2FrameV.write_args.type = H2_DATA,
                                 H2FrameV.write_args.flags = 0, H2FrameV.write_args.stream_id = 0x80000001u,
                                 H2Frame.write_header(EMBED_NULL), H2FrameV.n));
@@ -81,14 +81,14 @@ void test_rfc9113_reserved_bit(void)
 // representation. A destination shorter than the fixed header holds none of it.
 void test_rfc9113_length_is_24_bits(void)
 {
-    TEST_ASSERT_EQUAL_UINT(9u, (H2FrameV.write_args.buf = g_out, H2FrameV.write_args.cap = sizeof(g_out),
+    TEST_ASSERT_EQUAL_UINT(9u, (H2FrameV.write_args.buf = g_out, H2FrameV.write_args.cap = EMBED_SIZEOF(g_out),
                                 H2FrameV.write_args.length = 0xFFFFFFu, H2FrameV.write_args.type = H2_DATA,
                                 H2FrameV.write_args.flags = 0, H2FrameV.write_args.stream_id = 1,
                                 H2Frame.write_header(EMBED_NULL), H2FrameV.n));
     TEST_ASSERT_EQUAL_HEX8(0xFF, g_out[0]);
     TEST_ASSERT_EQUAL_HEX8(0xFF, g_out[1]);
     TEST_ASSERT_EQUAL_HEX8(0xFF, g_out[2]);
-    TEST_ASSERT_EQUAL_UINT(0u, (H2FrameV.write_args.buf = g_out, H2FrameV.write_args.cap = sizeof(g_out),
+    TEST_ASSERT_EQUAL_UINT(0u, (H2FrameV.write_args.buf = g_out, H2FrameV.write_args.cap = EMBED_SIZEOF(g_out),
                                 H2FrameV.write_args.length = 0x1000000u, H2FrameV.write_args.type = H2_DATA,
                                 H2FrameV.write_args.flags = 0, H2FrameV.write_args.stream_id = 1,
                                 H2Frame.write_header(EMBED_NULL), H2FrameV.n));
@@ -125,12 +125,12 @@ void test_rfc9113_settings_payload_shape(void)
     (H2FrameV.settings_args.s = &s, H2Frame.settings_defaults(EMBED_NULL));
 
     static const embed_u8 ODD[5] = {0, 1, 0, 0, 0};
-    TEST_ASSERT_FALSE((H2FrameV.settings_args.payload = ODD, H2FrameV.settings_args.len = sizeof(ODD),
+    TEST_ASSERT_FALSE((H2FrameV.settings_args.payload = ODD, H2FrameV.settings_args.len = EMBED_SIZEOF(ODD),
                        H2FrameV.settings_args.s = &s, H2Frame.parse_settings(EMBED_NULL), H2FrameV.ok));
 
     // id 0x1 = 8192, then an unknown id 0xabcd
     static const embed_u8 PAY[12] = {0x00, 0x01, 0x00, 0x00, 0x20, 0x00, 0xab, 0xcd, 0xde, 0xad, 0xbe, 0xef};
-    TEST_ASSERT_TRUE((H2FrameV.settings_args.payload = PAY, H2FrameV.settings_args.len = sizeof(PAY),
+    TEST_ASSERT_TRUE((H2FrameV.settings_args.payload = PAY, H2FrameV.settings_args.len = EMBED_SIZEOF(PAY),
                       H2FrameV.settings_args.s = &s, H2Frame.parse_settings(EMBED_NULL), H2FrameV.ok));
     TEST_ASSERT_EQUAL_UINT32(8192u, s.header_table_size);
     TEST_ASSERT_EQUAL_UINT32(1u, s.enable_push); // untouched by the unknown entry
@@ -167,7 +167,7 @@ void test_rfc9113_settings_bounds(void)
         {H2_SETTINGS_MAX_FRAME_SIZE, 16777215u, EMBED_TRUE},
         {H2_SETTINGS_MAX_FRAME_SIZE, 16777216u, EMBED_FALSE},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         embed_u8 pay[6];
         H2Settings s;
@@ -179,7 +179,7 @@ void test_rfc9113_settings_bounds(void)
         pay[4] = (embed_u8)(CASES[i].val >> 8);
         pay[5] = (embed_u8)CASES[i].val;
         TEST_ASSERT_EQUAL_INT(CASES[i].want,
-                              (H2FrameV.settings_args.payload = pay, H2FrameV.settings_args.len = sizeof(pay),
+                              (H2FrameV.settings_args.payload = pay, H2FrameV.settings_args.len = EMBED_SIZEOF(pay),
                                H2FrameV.settings_args.s = &s, H2Frame.parse_settings(EMBED_NULL), H2FrameV.ok));
     }
 }
@@ -190,7 +190,7 @@ void test_rfc9113_settings_round_trip(void)
     static const embed_u16 IDS[3] = {H2_SETTINGS_MAX_CONCURRENT_STREAMS, H2_SETTINGS_INITIAL_WINDOW_SIZE,
                                      H2_SETTINGS_MAX_FRAME_SIZE};
     static const embed_u32 VALS[3] = {100u, 1048576u, 16384u};
-    embed_word n = (H2FrameV.build_settings_args.buf = g_out, H2FrameV.build_settings_args.cap = sizeof(g_out),
+    embed_word n = (H2FrameV.build_settings_args.buf = g_out, H2FrameV.build_settings_args.cap = EMBED_SIZEOF(g_out),
                     H2FrameV.build_settings_args.ids = IDS, H2FrameV.build_settings_args.vals = VALS,
                     H2FrameV.build_settings_args.n = 3, H2Frame.build_settings(EMBED_NULL), H2FrameV.n);
     TEST_ASSERT_EQUAL_UINT(9u + 18u, n);
@@ -216,7 +216,7 @@ void test_rfc9113_settings_round_trip(void)
 void test_rfc9113_settings_ack_bytes(void)
 {
     static const embed_u8 WANT[9] = {0x00, 0x00, 0x00, 0x04, 0x01, 0x00, 0x00, 0x00, 0x00};
-    TEST_ASSERT_EQUAL_UINT(9u, (H2FrameV.ack_args.buf = g_out, H2FrameV.ack_args.cap = sizeof(g_out),
+    TEST_ASSERT_EQUAL_UINT(9u, (H2FrameV.ack_args.buf = g_out, H2FrameV.ack_args.cap = EMBED_SIZEOF(g_out),
                                 H2Frame.build_settings_ack(EMBED_NULL), H2FrameV.n));
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 9);
 }
@@ -226,7 +226,7 @@ void test_rfc9113_settings_ack_bytes(void)
 void test_rfc9113_window_update_bytes(void)
 {
     static const embed_u8 WANT[13] = {0x00, 0x00, 0x04, 0x08, 0x00, 0x00, 0x00, 0x00, 0x01, 0x7F, 0xFF, 0xFF, 0xFF};
-    TEST_ASSERT_EQUAL_UINT(13u, (H2FrameV.window_args.buf = g_out, H2FrameV.window_args.cap = sizeof(g_out),
+    TEST_ASSERT_EQUAL_UINT(13u, (H2FrameV.window_args.buf = g_out, H2FrameV.window_args.cap = EMBED_SIZEOF(g_out),
                                  H2FrameV.window_args.stream_id = 1u, H2FrameV.window_args.increment = 0xFFFFFFFFu,
                                  H2Frame.build_window_update(EMBED_NULL), H2FrameV.n));
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 13);
@@ -237,7 +237,7 @@ void test_rfc9113_window_update_bytes(void)
 void test_rfc9113_rst_stream_bytes(void)
 {
     static const embed_u8 WANT[13] = {0x00, 0x00, 0x04, 0x03, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x08};
-    TEST_ASSERT_EQUAL_UINT(13u, (H2FrameV.rst_args.buf = g_out, H2FrameV.rst_args.cap = sizeof(g_out),
+    TEST_ASSERT_EQUAL_UINT(13u, (H2FrameV.rst_args.buf = g_out, H2FrameV.rst_args.cap = EMBED_SIZEOF(g_out),
                                  H2FrameV.rst_args.stream_id = 3u, H2FrameV.rst_args.error = H2_CANCEL,
                                  H2Frame.build_rst_stream(EMBED_NULL), H2FrameV.n));
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 13);
@@ -250,7 +250,7 @@ void test_rfc9113_goaway_bytes(void)
 {
     static const embed_u8 WANT[17] = {0x00, 0x00, 0x08, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00,
                                       0x00, 0x00, 0x00, 0x0F, 0x00, 0x00, 0x00, 0x0B};
-    TEST_ASSERT_EQUAL_UINT(17u, (H2FrameV.goaway_args.buf = g_out, H2FrameV.goaway_args.cap = sizeof(g_out),
+    TEST_ASSERT_EQUAL_UINT(17u, (H2FrameV.goaway_args.buf = g_out, H2FrameV.goaway_args.cap = EMBED_SIZEOF(g_out),
                                  H2FrameV.goaway_args.last_stream_id = 0x8000000Fu,
                                  H2FrameV.goaway_args.error = H2_ENHANCE_YOUR_CALM, H2Frame.build_goaway(EMBED_NULL),
                                  H2FrameV.n));
@@ -263,7 +263,7 @@ void test_rfc9113_ping_ack_echoes_the_payload(void)
 {
     static const embed_u8 OPAQUE[8] = {0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02, 0x03, 0x04};
     static const embed_u8 WANT[9] = {0x00, 0x00, 0x08, 0x06, 0x01, 0x00, 0x00, 0x00, 0x00};
-    TEST_ASSERT_EQUAL_UINT(17u, (H2FrameV.ping_args.buf = g_out, H2FrameV.ping_args.cap = sizeof(g_out),
+    TEST_ASSERT_EQUAL_UINT(17u, (H2FrameV.ping_args.buf = g_out, H2FrameV.ping_args.cap = EMBED_SIZEOF(g_out),
                                  H2FrameV.ping_args.opaque = OPAQUE, H2Frame.build_ping_ack(EMBED_NULL), H2FrameV.n));
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 9);
     TEST_ASSERT_EQUAL_MEMORY(OPAQUE, g_out + 9, 8);
@@ -276,10 +276,10 @@ void test_rfc9113_headers_and_data(void)
     static const embed_u8 BLOCK[3] = {0x88, 0x0F, 0x0D};
     H2FrameHeader h;
 
-    embed_word n = (H2FrameV.headers_args.buf = g_out, H2FrameV.headers_args.cap = sizeof(g_out),
+    embed_word n = (H2FrameV.headers_args.buf = g_out, H2FrameV.headers_args.cap = EMBED_SIZEOF(g_out),
                     H2FrameV.headers_args.stream_id = 5u, H2FrameV.headers_args.block = BLOCK,
-                    H2FrameV.headers_args.block_len = sizeof(BLOCK), H2FrameV.headers_args.end_stream = EMBED_FALSE,
-                    H2Frame.build_headers(EMBED_NULL), H2FrameV.n);
+                    H2FrameV.headers_args.block_len = EMBED_SIZEOF(BLOCK),
+                    H2FrameV.headers_args.end_stream = EMBED_FALSE, H2Frame.build_headers(EMBED_NULL), H2FrameV.n);
     TEST_ASSERT_EQUAL_UINT(12u, n);
     TEST_ASSERT_TRUE((H2FrameV.parse_args.buf = g_out, H2FrameV.parse_args.len = n, H2Frame.parse_header(EMBED_NULL),
                       *(&h) = H2FrameV.header, H2FrameV.ok));
@@ -289,17 +289,18 @@ void test_rfc9113_headers_and_data(void)
     TEST_ASSERT_EQUAL_UINT32(3u, h.length);
     TEST_ASSERT_EQUAL_MEMORY(BLOCK, g_out + 9, 3);
 
-    n = (H2FrameV.headers_args.buf = g_out, H2FrameV.headers_args.cap = sizeof(g_out),
+    n = (H2FrameV.headers_args.buf = g_out, H2FrameV.headers_args.cap = EMBED_SIZEOF(g_out),
          H2FrameV.headers_args.stream_id = 5u, H2FrameV.headers_args.block = BLOCK,
-         H2FrameV.headers_args.block_len = sizeof(BLOCK), H2FrameV.headers_args.end_stream = EMBED_TRUE,
+         H2FrameV.headers_args.block_len = EMBED_SIZEOF(BLOCK), H2FrameV.headers_args.end_stream = EMBED_TRUE,
          H2Frame.build_headers(EMBED_NULL), H2FrameV.n);
     TEST_ASSERT_TRUE((H2FrameV.parse_args.buf = g_out, H2FrameV.parse_args.len = n, H2Frame.parse_header(EMBED_NULL),
                       *(&h) = H2FrameV.header, H2FrameV.ok));
     TEST_ASSERT_EQUAL_HEX8(H2_FLAG_END_HEADERS | H2_FLAG_END_STREAM, h.flags);
 
-    n = (H2FrameV.data_args.buf = g_out, H2FrameV.data_args.cap = sizeof(g_out), H2FrameV.data_args.stream_id = 7u,
-         H2FrameV.data_args.data = (const embed_u8 *)"hi", H2FrameV.data_args.data_len = 2,
-         H2FrameV.data_args.end_stream = EMBED_TRUE, H2Frame.build_data(EMBED_NULL), H2FrameV.n);
+    n = (H2FrameV.data_args.buf = g_out, H2FrameV.data_args.cap = EMBED_SIZEOF(g_out),
+         H2FrameV.data_args.stream_id = 7u, H2FrameV.data_args.data = (const embed_u8 *)"hi",
+         H2FrameV.data_args.data_len = 2, H2FrameV.data_args.end_stream = EMBED_TRUE, H2Frame.build_data(EMBED_NULL),
+         H2FrameV.n);
     TEST_ASSERT_EQUAL_UINT(11u, n);
     TEST_ASSERT_TRUE((H2FrameV.parse_args.buf = g_out, H2FrameV.parse_args.len = n, H2Frame.parse_header(EMBED_NULL),
                       *(&h) = H2FrameV.header, H2FrameV.ok));
@@ -309,8 +310,8 @@ void test_rfc9113_headers_and_data(void)
     TEST_ASSERT_EQUAL_MEMORY("hi", g_out + 9, 2);
 
     // an empty DATA frame is only a header
-    n = (H2FrameV.data_args.buf = g_out, H2FrameV.data_args.cap = sizeof(g_out), H2FrameV.data_args.stream_id = 7u,
-         H2FrameV.data_args.data = EMBED_NULL, H2FrameV.data_args.data_len = 0,
+    n = (H2FrameV.data_args.buf = g_out, H2FrameV.data_args.cap = EMBED_SIZEOF(g_out),
+         H2FrameV.data_args.stream_id = 7u, H2FrameV.data_args.data = EMBED_NULL, H2FrameV.data_args.data_len = 0,
          H2FrameV.data_args.end_stream = EMBED_TRUE, H2Frame.build_data(EMBED_NULL), H2FrameV.n);
     TEST_ASSERT_EQUAL_UINT(9u, n);
 }

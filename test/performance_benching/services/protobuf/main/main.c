@@ -123,7 +123,7 @@ void dbench_run(void)
     static const embed_u8 varint300[] = {0xAC, 0x02};
 
     // Warm build once so DBENCH_BULK can report ns/byte + MB/s against the real encoded length.
-    const embed_word enc_len = pb_encode_sample(enc, sizeof(enc));
+    const embed_word enc_len = pb_encode_sample(enc, EMBED_SIZEOF(enc));
 
     for (;;)
     {
@@ -131,12 +131,12 @@ void dbench_run(void)
         volatile embed_u64 sink = 0;
 
         // Encode the whole 5-field message (writer: tag + varint + ZigZag + fixed32 + fixed64 + LEN).
-        DBENCH_BULK("Protobuf encode 5-field msg", 50000, enc_len, sink += pb_encode_sample(enc, sizeof(enc)));
+        DBENCH_BULK("Protobuf encode 5-field msg", 50000, enc_len, sink += pb_encode_sample(enc, EMBED_SIZEOF(enc)));
         // Cursor-parse the whole message back out (reader).
         DBENCH_BULK("Protobuf.read_record 5-field msg", 50000, enc_len, sink += pb_decode_all(enc, enc_len));
         // Cheap primitives on their own.
-        DBENCH_OP("Protobuf.write_varint", 200000, sink += pb_write_one_varint(vbuf, sizeof(vbuf), 300));
-        DBENCH_OP("Protobuf.read_varint", 200000, sink += pb_read_one_varint(varint300, sizeof(varint300)));
+        DBENCH_OP("Protobuf.write_varint", 200000, sink += pb_write_one_varint(vbuf, EMBED_SIZEOF(vbuf), 300));
+        DBENCH_OP("Protobuf.read_varint", 200000, sink += pb_read_one_varint(varint300, EMBED_SIZEOF(varint300)));
         DBENCH_OP("Protobuf.zigzag64", 200000, sink += (embed_u64)pb_zigzag64((embed_u64)sink | 1));
 
         (void)sink;

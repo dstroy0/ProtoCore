@@ -49,7 +49,7 @@ static void power_handler(embed_u8 slot_id, HttpReq *req)
     PowerV.out_args.plan = &g_plan;
     PowerV.out_args.temp_c = g_temp;
     PowerV.out_args.out = json;
-    PowerV.out_args.cap = sizeof(json);
+    PowerV.out_args.cap = EMBED_SIZEOF(json);
     Power.json(protocore_power_mgmt_span());
     if (PowerV.n == 0)
     {

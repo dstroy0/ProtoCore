@@ -49,9 +49,9 @@ void test_read_request_ber_nesting(void)
         0x1A, 0x01, 0x41, //
     };
     embed_u8 out[64];
-    embed_word n = protocore_mms_read_request(1u, "A", out, sizeof(out));
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, sizeof(WANT));
+    embed_word n = protocore_mms_read_request(1u, "A", out, EMBED_SIZEOF(out));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
 }
 
 // A Read response with one Data value that is already BER, invokeID 1:
@@ -69,12 +69,12 @@ void test_read_response_ber_nesting(void)
         0xA1, 0x0A, 0x02, 0x01, 0x01, 0xA4, 0x05, 0xA1, 0x03, 0x85, 0x01, 0x01,
     };
     embed_u8 out[64];
-    embed_word n = protocore_mms_read_response(1u, DATA, sizeof(DATA), out, sizeof(out));
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, sizeof(WANT));
+    embed_word n = protocore_mms_read_response(1u, DATA, EMBED_SIZEOF(DATA), out, EMBED_SIZEOF(out));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), n);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));
 
     // An empty AccessResult still produces a well-formed response, two octets shorter.
-    n = protocore_mms_read_response(1u, EMBED_NULL, 0u, out, sizeof(out));
+    n = protocore_mms_read_response(1u, EMBED_NULL, 0u, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT(9u, n);
     TEST_ASSERT_EQUAL_HEX8(0xA1u, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x07u, out[1]);
@@ -100,10 +100,10 @@ void test_invoke_id_integer_is_minimal_and_positive(void)
         {0xFFFFu, 3, {0x00, 0xFF, 0xFF, 0, 0}},
         {0xFFFFFFFFu, 5, {0x00, 0xFF, 0xFF, 0xFF, 0xFF}}, // the widest Unsigned32
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         embed_u8 out[64];
-        embed_word n = protocore_mms_read_request(CASES[i].id, "A", out, sizeof(out));
+        embed_word n = protocore_mms_read_request(CASES[i].id, "A", out, EMBED_SIZEOF(out));
         TEST_ASSERT_EQUAL_UINT(17u + CASES[i].len, n); // the "A" request less its 1-octet invokeID
         TEST_ASSERT_EQUAL_HEX8(0x02u, out[2]);
         TEST_ASSERT_EQUAL_HEX8((embed_u8)CASES[i].len, out[3]);
@@ -129,7 +129,7 @@ void test_long_form_length_boundary(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (name), .val = (embed_u8)('x'), .bytes = (128));
     name[128] = '\0';
 
-    embed_word n = protocore_mms_read_request(1u, name, out, sizeof(out));
+    embed_word n = protocore_mms_read_request(1u, name, out, EMBED_SIZEOF(out));
     TEST_ASSERT_EQUAL_UINT(152u, n);
     TEST_ASSERT_EQUAL_HEX8(0xA0u, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x81u, out[1]);
@@ -148,7 +148,7 @@ void test_long_form_length_boundary(void)
     char over[130];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (over), .val = (embed_u8)('x'), .bytes = (129));
     over[129] = '\0';
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, over, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, over, out, EMBED_SIZEOF(out)));
 }
 
 // The parse hands back the PDU tag, the invokeID, and a borrowed slice of the confirmedService body.
@@ -157,7 +157,7 @@ void test_parse_reports_the_pdu_header_and_borrows_the_service_body(void)
     embed_u8 out[64];
     MmsPdu p;
 
-    embed_word n = protocore_mms_read_request(7u, "LD0/GGIO1$ST$Ind1$stVal", out, sizeof(out));
+    embed_word n = protocore_mms_read_request(7u, "LD0/GGIO1$ST$Ind1$stVal", out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(n > 0u);
     TEST_ASSERT_TRUE(protocore_mms_parse(out, n, &p));
     TEST_ASSERT_EQUAL_HEX8(MMS_PDU_CONFIRMED_REQUEST, p.pdu_tag);
@@ -168,7 +168,7 @@ void test_parse_reports_the_pdu_header_and_borrows_the_service_body(void)
     TEST_ASSERT_EQUAL_UINT(n - (embed_word)(p.service_body - out), p.service_len);
 
     static const embed_u8 DATA[3] = {0x85, 0x01, 0x01};
-    n = protocore_mms_read_response(7u, DATA, sizeof(DATA), out, sizeof(out));
+    n = protocore_mms_read_response(7u, DATA, EMBED_SIZEOF(DATA), out, EMBED_SIZEOF(out));
     TEST_ASSERT_TRUE(protocore_mms_parse(out, n, &p));
     TEST_ASSERT_EQUAL_HEX8(MMS_PDU_CONFIRMED_RESPONSE, p.pdu_tag);
     TEST_ASSERT_EQUAL_UINT32(7u, p.invoke_id);
@@ -182,7 +182,7 @@ void test_parse_of_a_pdu_with_no_service_element(void)
 {
     static const embed_u8 BARE[5] = {0xA0, 0x03, 0x02, 0x01, 0x2A};
     MmsPdu p;
-    TEST_ASSERT_TRUE(protocore_mms_parse(BARE, sizeof(BARE), &p));
+    TEST_ASSERT_TRUE(protocore_mms_parse(BARE, EMBED_SIZEOF(BARE), &p));
     TEST_ASSERT_EQUAL_HEX8(MMS_PDU_CONFIRMED_REQUEST, p.pdu_tag);
     TEST_ASSERT_EQUAL_UINT32(42u, p.invoke_id);
     TEST_ASSERT_EQUAL_HEX8(0u, p.service_tag);
@@ -191,7 +191,7 @@ void test_parse_of_a_pdu_with_no_service_element(void)
 
     // The confirmed-error PDU is the third top-level tag the parse accepts.
     static const embed_u8 ERR[5] = {0xA2, 0x03, 0x02, 0x01, 0x09};
-    TEST_ASSERT_TRUE(protocore_mms_parse(ERR, sizeof(ERR), &p));
+    TEST_ASSERT_TRUE(protocore_mms_parse(ERR, EMBED_SIZEOF(ERR), &p));
     TEST_ASSERT_EQUAL_HEX8(MMS_PDU_CONFIRMED_ERROR, p.pdu_tag);
     TEST_ASSERT_EQUAL_UINT32(9u, p.invoke_id);
 }
@@ -210,17 +210,17 @@ void test_parse_rejects_malformed_pdus(void)
     static const embed_u8 ID_TRUNCATED[4] = {0xA0, 0x03, 0x02, 0x04};
     static const embed_u8 SERVICE_TOO_LONG[7] = {0xA0, 0x05, 0x02, 0x01, 0x01, 0xA4, 0x7F};
 
-    TEST_ASSERT_FALSE(protocore_mms_parse(NOT_CONFIRMED, sizeof(NOT_CONFIRMED), &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(OUTER_TOO_LONG, sizeof(OUTER_TOO_LONG), &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(NO_INVOKE_ID, sizeof(NO_INVOKE_ID), &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(ID_TOO_WIDE, sizeof(ID_TOO_WIDE), &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(ID_NOT_UNSIGNED32, sizeof(ID_NOT_UNSIGNED32), &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(ID_EMPTY, sizeof(ID_EMPTY), &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(ID_TRUNCATED, sizeof(ID_TRUNCATED), &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(SERVICE_TOO_LONG, sizeof(SERVICE_TOO_LONG), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(NOT_CONFIRMED, EMBED_SIZEOF(NOT_CONFIRMED), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(OUTER_TOO_LONG, EMBED_SIZEOF(OUTER_TOO_LONG), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(NO_INVOKE_ID, EMBED_SIZEOF(NO_INVOKE_ID), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(ID_TOO_WIDE, EMBED_SIZEOF(ID_TOO_WIDE), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(ID_NOT_UNSIGNED32, EMBED_SIZEOF(ID_NOT_UNSIGNED32), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(ID_EMPTY, EMBED_SIZEOF(ID_EMPTY), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(ID_TRUNCATED, EMBED_SIZEOF(ID_TRUNCATED), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(SERVICE_TOO_LONG, EMBED_SIZEOF(SERVICE_TOO_LONG), &p));
     TEST_ASSERT_FALSE(protocore_mms_parse(NOT_CONFIRMED, 1u, &p));
     TEST_ASSERT_FALSE(protocore_mms_parse(EMBED_NULL, 5u, &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(NOT_CONFIRMED, sizeof(NOT_CONFIRMED), EMBED_NULL));
+    TEST_ASSERT_FALSE(protocore_mms_parse(NOT_CONFIRMED, EMBED_SIZEOF(NOT_CONFIRMED), EMBED_NULL));
 }
 
 // A buffer that cannot hold the PDU writes nothing and reports 0, at both ends.
@@ -231,13 +231,14 @@ void test_build_refuses_bad_arguments_and_undersized_buffers(void)
 
     TEST_ASSERT_EQUAL_UINT(18u, protocore_mms_read_request(1u, "A", out, 18u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, "A", out, 17u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, "A", EMBED_NULL, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, EMBED_NULL, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, "A", EMBED_NULL, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_request(1u, EMBED_NULL, out, EMBED_SIZEOF(out)));
 
-    TEST_ASSERT_EQUAL_UINT(12u, protocore_mms_read_response(1u, DATA, sizeof(DATA), out, 12u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, DATA, sizeof(DATA), out, 11u));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, DATA, sizeof(DATA), EMBED_NULL, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, EMBED_NULL, 4u, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(12u, protocore_mms_read_response(1u, DATA, EMBED_SIZEOF(DATA), out, 12u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, DATA, EMBED_SIZEOF(DATA), out, 11u));
+    TEST_ASSERT_EQUAL_UINT(0u,
+                           protocore_mms_read_response(1u, DATA, EMBED_SIZEOF(DATA), EMBED_NULL, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, EMBED_NULL, 4u, out, EMBED_SIZEOF(out)));
 }
 
 // X.690 sec 8.1.3.5: contents of 256 octets and more take a length field of three octets. A response carries Data of
@@ -248,14 +249,14 @@ void test_a_response_with_each_length_form(void)
     static embed_u8 out[0x10010];
     static const embed_word SIZES[] = {0u, 1u, 0x7Fu, 0x80u, 0xFFu, 0x100u, 1000u, 65520u};
     MmsPdu p;
-    for (embed_word i = 0; i < sizeof(data); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(data); i++)
     {
         data[i] = (embed_u8)i;
     }
-    for (embed_word k = 0; k < sizeof(SIZES) / sizeof(SIZES[0]); k++)
+    for (embed_word k = 0; k < EMBED_SIZEOF(SIZES) / EMBED_SIZEOF(SIZES[0]); k++)
     {
         const embed_word size = SIZES[k];
-        const embed_word n = protocore_mms_read_response(0xFFFFFFFFu, data, size, out, sizeof(out));
+        const embed_word n = protocore_mms_read_response(0xFFFFFFFFu, data, size, out, EMBED_SIZEOF(out));
         TEST_ASSERT_TRUE(n > size);
         TEST_ASSERT_TRUE(protocore_mms_parse(out, n, &p));
         TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, p.invoke_id);
@@ -269,8 +270,8 @@ void test_a_response_with_each_length_form(void)
         // One octet less in the buffer gives no PDU.
         TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(0xFFFFFFFFu, data, size, out, n - 1u));
     }
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, data, 65521u, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, data, PROTOCORE_WORD_MAX, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, data, 65521u, out, EMBED_SIZEOF(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, data, PROTOCORE_WORD_MAX, out, EMBED_SIZEOF(out)));
 }
 
 // The octets behind a PDU belong to another message. An element that needs them is wrong.
@@ -281,10 +282,10 @@ void test_an_element_past_the_end_of_its_pdu_is_refused(void)
     static const embed_u8 SERVICE_HEAD[7] = {0xA0, 0x04, 0x02, 0x01, 0x01, 0xA4, 0x00};
     static const embed_u8 INVOKE_ID[5] = {0xA0, 0x02, 0x02, 0x01, 0x01};
     static const embed_u8 INVOKE_HEAD[5] = {0xA0, 0x01, 0x02, 0x01, 0x01};
-    TEST_ASSERT_FALSE(protocore_mms_parse(SERVICE, sizeof(SERVICE), &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(SERVICE_HEAD, sizeof(SERVICE_HEAD), &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(INVOKE_ID, sizeof(INVOKE_ID), &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(INVOKE_HEAD, sizeof(INVOKE_HEAD), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(SERVICE, EMBED_SIZEOF(SERVICE), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(SERVICE_HEAD, EMBED_SIZEOF(SERVICE_HEAD), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(INVOKE_ID, EMBED_SIZEOF(INVOKE_ID), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(INVOKE_HEAD, EMBED_SIZEOF(INVOKE_HEAD), &p));
 }
 
 // A definite length has one or two octets here. The indefinite form, a form of three octets and a cut form are wrong.
@@ -294,9 +295,9 @@ void test_a_length_form_that_the_codec_does_not_take(void)
     static const embed_u8 INDEFINITE[5] = {0xA0, 0x80, 0x02, 0x01, 0x01};
     static const embed_u8 THREE[8] = {0xA0, 0x83, 0x00, 0x00, 0x03, 0x02, 0x01, 0x01};
     static const embed_u8 TWO[7] = {0xA0, 0x82, 0x00, 0x03, 0x02, 0x01, 0x01};
-    TEST_ASSERT_FALSE(protocore_mms_parse(INDEFINITE, sizeof(INDEFINITE), &p));
-    TEST_ASSERT_FALSE(protocore_mms_parse(THREE, sizeof(THREE), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(INDEFINITE, EMBED_SIZEOF(INDEFINITE), &p));
+    TEST_ASSERT_FALSE(protocore_mms_parse(THREE, EMBED_SIZEOF(THREE), &p));
     TEST_ASSERT_FALSE(protocore_mms_parse(TWO, 3u, &p));
-    TEST_ASSERT_TRUE(protocore_mms_parse(TWO, sizeof(TWO), &p));
+    TEST_ASSERT_TRUE(protocore_mms_parse(TWO, EMBED_SIZEOF(TWO), &p));
     TEST_ASSERT_EQUAL_UINT32(1u, p.invoke_id);
 }

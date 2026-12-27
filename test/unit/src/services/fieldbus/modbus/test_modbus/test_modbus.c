@@ -46,7 +46,7 @@ static embed_word run_pdu(const embed_u8 *pdu, embed_word pdu_len, const embed_u
     ModbusV.process_adu_args.req = adu;
     ModbusV.process_adu_args.req_len = 7 + pdu_len;
     ModbusV.process_adu_args.resp = g_resp;
-    ModbusV.process_adu_args.protocore_resp_cap = sizeof(g_resp);
+    ModbusV.process_adu_args.protocore_resp_cap = EMBED_SIZEOF(g_resp);
     Modbus.process_adu(protocore_modbus_span());
     embed_word n = ModbusV.n;
     if (n == 0)
@@ -100,16 +100,16 @@ void test_map_published_pdu_examples(void)
     load_coils(0x0013, 0x0013, COILS_1);
     static const embed_u8 REQ_1[5] = {0x01, 0x00, 0x13, 0x00, 0x13};
     static const embed_u8 RSP_1[5] = {0x01, 0x03, 0xCD, 0x6B, 0x05};
-    TEST_ASSERT_EQUAL_UINT(sizeof(RSP_1), run_pdu(REQ_1, sizeof(REQ_1), &rsp));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_1, rsp, sizeof(RSP_1));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(RSP_1), run_pdu(REQ_1, EMBED_SIZEOF(REQ_1), &rsp));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_1, rsp, EMBED_SIZEOF(RSP_1));
 
     // section 6.2, "read discrete inputs 197-218": start 00C4h, quantity 0016h, answer AC DB 35.
     static const embed_u8 INPUTS_2[3] = {0xAC, 0xDB, 0x35};
     load_discrete(0x00C4, 0x0016, INPUTS_2);
     static const embed_u8 REQ_2[5] = {0x02, 0x00, 0xC4, 0x00, 0x16};
     static const embed_u8 RSP_2[5] = {0x02, 0x03, 0xAC, 0xDB, 0x35};
-    TEST_ASSERT_EQUAL_UINT(sizeof(RSP_2), run_pdu(REQ_2, sizeof(REQ_2), &rsp));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_2, rsp, sizeof(RSP_2));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(RSP_2), run_pdu(REQ_2, EMBED_SIZEOF(REQ_2), &rsp));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_2, rsp, EMBED_SIZEOF(RSP_2));
 
     // section 6.3, "read registers 108-110": 022Bh (555), 0000h (0), 0064h (100).
     ModbusV.set_holding_reg_args.addr = 0x006B;
@@ -123,8 +123,8 @@ void test_map_published_pdu_examples(void)
     Modbus.set_holding_reg(protocore_modbus_span());
     static const embed_u8 REQ_3[5] = {0x03, 0x00, 0x6B, 0x00, 0x03};
     static const embed_u8 RSP_3[8] = {0x03, 0x06, 0x02, 0x2B, 0x00, 0x00, 0x00, 0x64};
-    TEST_ASSERT_EQUAL_UINT(sizeof(RSP_3), run_pdu(REQ_3, sizeof(REQ_3), &rsp));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_3, rsp, sizeof(RSP_3));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(RSP_3), run_pdu(REQ_3, EMBED_SIZEOF(REQ_3), &rsp));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_3, rsp, EMBED_SIZEOF(RSP_3));
 
     // section 6.4, "read input register 9": contents 000Ah (10 decimal).
     ModbusV.set_input_reg_args.addr = 0x0008;
@@ -132,21 +132,21 @@ void test_map_published_pdu_examples(void)
     Modbus.set_input_reg(protocore_modbus_span());
     static const embed_u8 REQ_4[5] = {0x04, 0x00, 0x08, 0x00, 0x01};
     static const embed_u8 RSP_4[4] = {0x04, 0x02, 0x00, 0x0A};
-    TEST_ASSERT_EQUAL_UINT(sizeof(RSP_4), run_pdu(REQ_4, sizeof(REQ_4), &rsp));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_4, rsp, sizeof(RSP_4));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(RSP_4), run_pdu(REQ_4, EMBED_SIZEOF(REQ_4), &rsp));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_4, rsp, EMBED_SIZEOF(RSP_4));
 
     // section 6.5, "write Coil 173 ON": the normal response echoes the request.
     static const embed_u8 REQ_5[5] = {0x05, 0x00, 0xAC, 0xFF, 0x00};
-    TEST_ASSERT_EQUAL_UINT(sizeof(REQ_5), run_pdu(REQ_5, sizeof(REQ_5), &rsp));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(REQ_5, rsp, sizeof(REQ_5));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(REQ_5), run_pdu(REQ_5, EMBED_SIZEOF(REQ_5), &rsp));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(REQ_5, rsp, EMBED_SIZEOF(REQ_5));
     ModbusV.get_coil_args.addr = 0x00AC;
     Modbus.get_coil(protocore_modbus_span());
     TEST_ASSERT_TRUE(ModbusV.ok);
 
     // section 6.6, "write register 2 to 0003h": the normal response echoes the request.
     static const embed_u8 REQ_6[5] = {0x06, 0x00, 0x01, 0x00, 0x03};
-    TEST_ASSERT_EQUAL_UINT(sizeof(REQ_6), run_pdu(REQ_6, sizeof(REQ_6), &rsp));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(REQ_6, rsp, sizeof(REQ_6));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(REQ_6), run_pdu(REQ_6, EMBED_SIZEOF(REQ_6), &rsp));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(REQ_6, rsp, EMBED_SIZEOF(REQ_6));
     ModbusV.get_holding_reg_args.addr = 0x0001;
     Modbus.get_holding_reg(protocore_modbus_span());
     TEST_ASSERT_EQUAL_HEX16(0x0003, ModbusV.value);
@@ -155,8 +155,8 @@ void test_map_published_pdu_examples(void)
     // `Starting Address` and quantity.
     static const embed_u8 REQ_15[8] = {0x0F, 0x00, 0x13, 0x00, 0x0A, 0x02, 0xCD, 0x01};
     static const embed_u8 RSP_15[5] = {0x0F, 0x00, 0x13, 0x00, 0x0A};
-    TEST_ASSERT_EQUAL_UINT(sizeof(RSP_15), run_pdu(REQ_15, sizeof(REQ_15), &rsp));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_15, rsp, sizeof(RSP_15));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(RSP_15), run_pdu(REQ_15, EMBED_SIZEOF(REQ_15), &rsp));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_15, rsp, EMBED_SIZEOF(RSP_15));
     // the spec's own bit table for this example reads
     //   Bit:     1 1 0 0 1 1 0 1   0 0 0 0 0 0 0 1
     //   Output: 27 26 25 24 23 22 21 20   -  -  -  -  -  - 29 28
@@ -172,8 +172,8 @@ void test_map_published_pdu_examples(void)
     // Section 6.12: write two registers, from register 2, to 000A and 0102 hex.
     static const embed_u8 REQ_16[10] = {0x10, 0x00, 0x01, 0x00, 0x02, 0x04, 0x00, 0x0A, 0x01, 0x02};
     static const embed_u8 RSP_16[5] = {0x10, 0x00, 0x01, 0x00, 0x02};
-    TEST_ASSERT_EQUAL_UINT(sizeof(RSP_16), run_pdu(REQ_16, sizeof(REQ_16), &rsp));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_16, rsp, sizeof(RSP_16));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(RSP_16), run_pdu(REQ_16, EMBED_SIZEOF(REQ_16), &rsp));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_16, rsp, EMBED_SIZEOF(RSP_16));
     ModbusV.get_holding_reg_args.addr = 0x0001;
     Modbus.get_holding_reg(protocore_modbus_span());
     TEST_ASSERT_EQUAL_HEX16(0x000A, ModbusV.value);
@@ -185,8 +185,8 @@ void test_map_published_pdu_examples(void)
     // server answers function code 81h with exception code 02 (ILLEGAL DATA ADDRESS).
     static const embed_u8 REQ_EX[5] = {0x01, 0x04, 0xA1, 0x00, 0x01};
     static const embed_u8 RSP_EX[2] = {0x81, 0x02};
-    TEST_ASSERT_EQUAL_UINT(sizeof(RSP_EX), run_pdu(REQ_EX, sizeof(REQ_EX), &rsp));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_EX, rsp, sizeof(RSP_EX));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(RSP_EX), run_pdu(REQ_EX, EMBED_SIZEOF(REQ_EX), &rsp));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_EX, rsp, EMBED_SIZEOF(RSP_EX));
 }
 
 // Modbus Application Protocol V1.1b3 section 7: "the server sets the MSB of the function code to 1
@@ -195,10 +195,10 @@ void test_unsupported_function_returns_illegal_function(void)
 {
     const embed_u8 *rsp = EMBED_NULL;
     static const embed_u8 UNSUPPORTED[6] = {0x07, 0x08, 0x0B, 0x0C, 0x11, 0x14};
-    for (embed_word i = 0; i < sizeof(UNSUPPORTED); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(UNSUPPORTED); i++)
     {
         embed_u8 pdu[5] = {UNSUPPORTED[i], 0x00, 0x00, 0x00, 0x01};
-        TEST_ASSERT_EQUAL_UINT(2u, run_pdu(pdu, sizeof(pdu), &rsp));
+        TEST_ASSERT_EQUAL_UINT(2u, run_pdu(pdu, EMBED_SIZEOF(pdu), &rsp));
         TEST_ASSERT_EQUAL_HEX8((embed_u8)(UNSUPPORTED[i] + 0x80), rsp[0]);
         TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_FUNCTION, rsp[1]);
     }
@@ -221,26 +221,26 @@ void test_quantity_bounds(void)
         {MODBUS_FC_READ_HOLDING_REGS, 125, 126, PROTOCORE_MODBUS_HOLDING_REGS},
         {MODBUS_FC_READ_INPUT_REGS, 125, 126, PROTOCORE_MODBUS_INPUT_REGS},
     };
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
         embed_u8 pdu[5] = {CASES[i].fc, 0x00, 0x00, 0x00, 0x00};
         embed_bool is_bit = (CASES[i].fc == MODBUS_FC_READ_COILS || CASES[i].fc == MODBUS_FC_READ_DISCRETE_INPUTS);
 
         pdu[3] = 0x00; // a quantity of zero is below the 0001h floor
         pdu[4] = 0x00;
-        TEST_ASSERT_EQUAL_UINT(2u, run_pdu(pdu, sizeof(pdu), &rsp));
+        TEST_ASSERT_EQUAL_UINT(2u, run_pdu(pdu, EMBED_SIZEOF(pdu), &rsp));
         TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
 
         pdu[3] = (embed_u8)(CASES[i].hi_bad >> 8);
         pdu[4] = (embed_u8)CASES[i].hi_bad;
-        TEST_ASSERT_EQUAL_UINT(2u, run_pdu(pdu, sizeof(pdu), &rsp));
+        TEST_ASSERT_EQUAL_UINT(2u, run_pdu(pdu, EMBED_SIZEOF(pdu), &rsp));
         TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
 
         // the top of the spec's range is never a data-value problem. It either reads, or it runs
         // off the end of this build's data model and is a data-address problem instead
         pdu[3] = (embed_u8)(CASES[i].hi_ok >> 8);
         pdu[4] = (embed_u8)CASES[i].hi_ok;
-        embed_word n = run_pdu(pdu, sizeof(pdu), &rsp);
+        embed_word n = run_pdu(pdu, EMBED_SIZEOF(pdu), &rsp);
         if (CASES[i].hi_ok > CASES[i].limit)
         {
             TEST_ASSERT_EQUAL_UINT(2u, n);
@@ -264,11 +264,11 @@ void test_address_plus_quantity_boundary(void)
     embed_u16 last = PROTOCORE_MODBUS_HOLDING_REGS - 1;
 
     embed_u8 ok[5] = {MODBUS_FC_READ_HOLDING_REGS, (embed_u8)(last >> 8), (embed_u8)last, 0x00, 0x01};
-    TEST_ASSERT_EQUAL_UINT(4u, run_pdu(ok, sizeof(ok), &rsp));
+    TEST_ASSERT_EQUAL_UINT(4u, run_pdu(ok, EMBED_SIZEOF(ok), &rsp));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_READ_HOLDING_REGS, rsp[0]);
 
     embed_u8 over[5] = {MODBUS_FC_READ_HOLDING_REGS, (embed_u8)(last >> 8), (embed_u8)last, 0x00, 0x02};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(over, sizeof(over), &rsp));
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(over, EMBED_SIZEOF(over), &rsp));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
 }
 
@@ -282,13 +282,13 @@ void test_write_single_coil_value_is_ff00_or_0000(void)
     Modbus.set_coil(protocore_modbus_span());
 
     static const embed_u8 OFF[5] = {0x05, 0x00, 0x05, 0x00, 0x00};
-    TEST_ASSERT_EQUAL_UINT(5u, run_pdu(OFF, sizeof(OFF), &rsp));
+    TEST_ASSERT_EQUAL_UINT(5u, run_pdu(OFF, EMBED_SIZEOF(OFF), &rsp));
     ModbusV.get_coil_args.addr = 5;
     Modbus.get_coil(protocore_modbus_span());
     TEST_ASSERT_FALSE(ModbusV.ok);
 
     static const embed_u8 ILLEGAL[5] = {0x05, 0x00, 0x05, 0x00, 0x01};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(ILLEGAL, sizeof(ILLEGAL), &rsp));
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(ILLEGAL, EMBED_SIZEOF(ILLEGAL), &rsp));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
     ModbusV.get_coil_args.addr = 5;
     Modbus.get_coil(protocore_modbus_span());
@@ -302,16 +302,16 @@ void test_write_multiple_byte_count_must_match_quantity(void)
     const embed_u8 *rsp = EMBED_NULL;
 
     static const embed_u8 COIL_BC_WRONG[8] = {0x0F, 0x00, 0x00, 0x00, 0x0A, 0x03, 0xCD, 0x01};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(COIL_BC_WRONG, sizeof(COIL_BC_WRONG), &rsp));
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(COIL_BC_WRONG, EMBED_SIZEOF(COIL_BC_WRONG), &rsp));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
 
     static const embed_u8 REG_BC_WRONG[10] = {0x10, 0x00, 0x00, 0x00, 0x02, 0x02, 0x00, 0x0A, 0x01, 0x02};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(REG_BC_WRONG, sizeof(REG_BC_WRONG), &rsp));
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(REG_BC_WRONG, EMBED_SIZEOF(REG_BC_WRONG), &rsp));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
 
     // and the declared byte count must actually be present in the PDU
     static const embed_u8 REG_SHORT[8] = {0x10, 0x00, 0x00, 0x00, 0x02, 0x04, 0x00, 0x0A};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(REG_SHORT, sizeof(REG_SHORT), &rsp));
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(REG_SHORT, EMBED_SIZEOF(REG_SHORT), &rsp));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
 }
 
@@ -322,11 +322,11 @@ void test_write_multiple_quantity_limits(void)
     const embed_u8 *rsp = EMBED_NULL;
 
     embed_u8 coils[6 + 247] = {0x0F, 0x00, 0x00, 0x07, 0xB1, 0xF7};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(coils, sizeof(coils), &rsp)); // 1969 coils
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(coils, EMBED_SIZEOF(coils), &rsp)); // 1969 coils
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
 
     embed_u8 regs[6 + 248] = {0x10, 0x00, 0x00, 0x00, 0x7C, 0xF8};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(regs, sizeof(regs), &rsp)); // 124 registers
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(regs, EMBED_SIZEOF(regs), &rsp)); // 124 registers
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
 }
 
@@ -345,8 +345,8 @@ void test_mask_write_register(void)
     ModbusV.set_holding_reg_args.value = 0x0012;
     Modbus.set_holding_reg(protocore_modbus_span());
     static const embed_u8 REQ[7] = {0x16, 0x00, 0x04, 0x00, 0xF2, 0x00, 0x25};
-    TEST_ASSERT_EQUAL_UINT(sizeof(REQ), run_pdu(REQ, sizeof(REQ), &rsp));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(REQ, rsp, sizeof(REQ));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(REQ), run_pdu(REQ, EMBED_SIZEOF(REQ), &rsp));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(REQ, rsp, EMBED_SIZEOF(REQ));
     ModbusV.get_holding_reg_args.addr = 4;
     Modbus.get_holding_reg(protocore_modbus_span());
     TEST_ASSERT_EQUAL_HEX16(0x0017, ModbusV.value);
@@ -369,8 +369,8 @@ void test_read_write_multiple_registers(void)
                                      0x03, 0x06, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF};
     static const embed_u8 RSP[14] = {0x17, 0x0C, 0x00, 0xFE, 0x0A, 0xCD, 0x00,
                                      0x01, 0x00, 0x03, 0x00, 0x0D, 0x00, 0xFF};
-    TEST_ASSERT_EQUAL_UINT(sizeof(RSP), run_pdu(REQ, sizeof(REQ), &rsp));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP, rsp, sizeof(RSP));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(RSP), run_pdu(REQ, EMBED_SIZEOF(REQ), &rsp));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP, rsp, EMBED_SIZEOF(RSP));
     for (embed_u16 i = 0; i < 3; i++)
     {
         ModbusV.get_holding_reg_args.addr = (embed_u16)(0x000E + i);
@@ -388,8 +388,8 @@ void test_read_write_multiple_registers(void)
     static const embed_u8 OVERLAP[14] = {0x17, 0x00, 0x14, 0x00, 0x02, 0x00, 0x14,
                                          0x00, 0x02, 0x04, 0x00, 0xAA, 0x00, 0xBB};
     static const embed_u8 WANT[6] = {0x17, 0x04, 0x00, 0xAA, 0x00, 0xBB};
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), run_pdu(OVERLAP, sizeof(OVERLAP), &rsp));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, rsp, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), run_pdu(OVERLAP, EMBED_SIZEOF(OVERLAP), &rsp));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, rsp, EMBED_SIZEOF(WANT));
 }
 
 // Modbus Messaging on TCP/IP V1.0b section 3.1.3: the value 0 identifies the MODBUS protocol. The Length field is a
@@ -402,35 +402,35 @@ void test_mbap_header_validation(void)
     ModbusV.process_adu_args.req = adu;
     ModbusV.process_adu_args.req_len = 12;
     ModbusV.process_adu_args.resp = out;
-    ModbusV.process_adu_args.protocore_resp_cap = sizeof(out);
+    ModbusV.process_adu_args.protocore_resp_cap = EMBED_SIZEOF(out);
     Modbus.process_adu(protocore_modbus_span());
     TEST_ASSERT_EQUAL_UINT(11u, ModbusV.n); // MBAP + 4
 
     embed_u8 bad[16];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (adu), .bytes = (sizeof(adu)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (adu), .bytes = (EMBED_SIZEOF(adu)));
     bad[3] = 0x01; // Protocol Identifier is not 0
     ModbusV.process_adu_args.req = bad;
     ModbusV.process_adu_args.req_len = 12;
     ModbusV.process_adu_args.resp = out;
-    ModbusV.process_adu_args.protocore_resp_cap = sizeof(out);
+    ModbusV.process_adu_args.protocore_resp_cap = EMBED_SIZEOF(out);
     Modbus.process_adu(protocore_modbus_span());
     TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (adu), .bytes = (sizeof(adu)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (adu), .bytes = (EMBED_SIZEOF(adu)));
     bad[5] = 0x20; // Length claims more octets than the frame carries
     ModbusV.process_adu_args.req = bad;
     ModbusV.process_adu_args.req_len = 12;
     ModbusV.process_adu_args.resp = out;
-    ModbusV.process_adu_args.protocore_resp_cap = sizeof(out);
+    ModbusV.process_adu_args.protocore_resp_cap = EMBED_SIZEOF(out);
     Modbus.process_adu(protocore_modbus_span());
     TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (adu), .bytes = (sizeof(adu)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (adu), .bytes = (EMBED_SIZEOF(adu)));
     bad[5] = 0x01; // Length below the unit id + one function code octet
     ModbusV.process_adu_args.req = bad;
     ModbusV.process_adu_args.req_len = 12;
     ModbusV.process_adu_args.resp = out;
-    ModbusV.process_adu_args.protocore_resp_cap = sizeof(out);
+    ModbusV.process_adu_args.protocore_resp_cap = EMBED_SIZEOF(out);
     Modbus.process_adu(protocore_modbus_span());
     TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
 
@@ -440,7 +440,7 @@ void test_mbap_header_validation(void)
         ModbusV.process_adu_args.req = adu;
         ModbusV.process_adu_args.req_len = n;
         ModbusV.process_adu_args.resp = out;
-        ModbusV.process_adu_args.protocore_resp_cap = sizeof(out);
+        ModbusV.process_adu_args.protocore_resp_cap = EMBED_SIZEOF(out);
         Modbus.process_adu(protocore_modbus_span());
         TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
     }
@@ -468,13 +468,13 @@ void test_write_callback_reports_each_write(void)
     g_cb_hits = 0;
 
     static const embed_u8 COIL[5] = {0x05, 0x00, 0x09, 0xFF, 0x00};
-    TEST_ASSERT_EQUAL_UINT(5u, run_pdu(COIL, sizeof(COIL), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(5u, run_pdu(COIL, EMBED_SIZEOF(COIL), EMBED_NULL));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_WRITE_SINGLE_COIL, g_cb_fc);
     TEST_ASSERT_EQUAL_UINT16(9, g_cb_start);
     TEST_ASSERT_EQUAL_UINT16(1, g_cb_count);
 
     static const embed_u8 REGS[10] = {0x10, 0x00, 0x02, 0x00, 0x02, 0x04, 0x00, 0x01, 0x00, 0x02};
-    TEST_ASSERT_EQUAL_UINT(5u, run_pdu(REGS, sizeof(REGS), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(5u, run_pdu(REGS, EMBED_SIZEOF(REGS), EMBED_NULL));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_WRITE_MULTIPLE_REGS, g_cb_fc);
     TEST_ASSERT_EQUAL_UINT16(2, g_cb_start);
     TEST_ASSERT_EQUAL_UINT16(2, g_cb_count);
@@ -482,9 +482,9 @@ void test_write_callback_reports_each_write(void)
 
     // a read fires nothing, and a rejected write fires nothing
     static const embed_u8 READ[5] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    TEST_ASSERT_EQUAL_UINT(4u, run_pdu(READ, sizeof(READ), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(4u, run_pdu(READ, EMBED_SIZEOF(READ), EMBED_NULL));
     static const embed_u8 REJECT[5] = {0x05, 0x00, 0x09, 0x00, 0x01};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(REJECT, sizeof(REJECT), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(REJECT, EMBED_SIZEOF(REJECT), EMBED_NULL));
     TEST_ASSERT_EQUAL_INT(2, g_cb_hits);
 
     ModbusV.on_write_args.cb = EMBED_NULL;
@@ -572,9 +572,9 @@ void test_rtu_frame_round_trip(void)
 
     embed_u8 resp[MODBUS_ADU_MAX];
     ModbusV.rtu_process_adu_args.req = req;
-    ModbusV.rtu_process_adu_args.req_len = sizeof(req);
+    ModbusV.rtu_process_adu_args.req_len = EMBED_SIZEOF(req);
     ModbusV.rtu_process_adu_args.resp = resp;
-    ModbusV.rtu_process_adu_args.protocore_resp_cap = sizeof(resp);
+    ModbusV.rtu_process_adu_args.protocore_resp_cap = EMBED_SIZEOF(resp);
     ModbusV.rtu_process_adu_args.my_addr = 0x11;
     Modbus.rtu_process_adu(protocore_modbus_span());
     embed_word n = ModbusV.n;
@@ -600,9 +600,9 @@ void test_rtu_crc_address_and_broadcast(void)
     bad[6] = (embed_u8)((crc & 0xFF) ^ 0x01); // one bit wrong
     bad[7] = (embed_u8)(crc >> 8);
     ModbusV.rtu_process_adu_args.req = bad;
-    ModbusV.rtu_process_adu_args.req_len = sizeof(bad);
+    ModbusV.rtu_process_adu_args.req_len = EMBED_SIZEOF(bad);
     ModbusV.rtu_process_adu_args.resp = resp;
-    ModbusV.rtu_process_adu_args.protocore_resp_cap = sizeof(resp);
+    ModbusV.rtu_process_adu_args.protocore_resp_cap = EMBED_SIZEOF(resp);
     ModbusV.rtu_process_adu_args.my_addr = 0x11;
     Modbus.rtu_process_adu(protocore_modbus_span());
     TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
@@ -612,9 +612,9 @@ void test_rtu_crc_address_and_broadcast(void)
     other[6] = (embed_u8)(crc & 0xFF);
     other[7] = (embed_u8)(crc >> 8);
     ModbusV.rtu_process_adu_args.req = other;
-    ModbusV.rtu_process_adu_args.req_len = sizeof(other);
+    ModbusV.rtu_process_adu_args.req_len = EMBED_SIZEOF(other);
     ModbusV.rtu_process_adu_args.resp = resp;
-    ModbusV.rtu_process_adu_args.protocore_resp_cap = sizeof(resp);
+    ModbusV.rtu_process_adu_args.protocore_resp_cap = EMBED_SIZEOF(resp);
     ModbusV.rtu_process_adu_args.my_addr = 0x11;
     Modbus.rtu_process_adu(protocore_modbus_span());
     TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
@@ -624,9 +624,9 @@ void test_rtu_crc_address_and_broadcast(void)
     bcast[6] = (embed_u8)(crc & 0xFF);
     bcast[7] = (embed_u8)(crc >> 8);
     ModbusV.rtu_process_adu_args.req = bcast;
-    ModbusV.rtu_process_adu_args.req_len = sizeof(bcast);
+    ModbusV.rtu_process_adu_args.req_len = EMBED_SIZEOF(bcast);
     ModbusV.rtu_process_adu_args.resp = resp;
-    ModbusV.rtu_process_adu_args.protocore_resp_cap = sizeof(resp);
+    ModbusV.rtu_process_adu_args.protocore_resp_cap = EMBED_SIZEOF(resp);
     ModbusV.rtu_process_adu_args.my_addr = 0x11;
     Modbus.rtu_process_adu(protocore_modbus_span());
     TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
@@ -648,12 +648,12 @@ void test_rtu_refuses_a_short_frame_or_a_short_buffer(void)
     ModbusV.rtu_process_adu_args.req = req;
     ModbusV.rtu_process_adu_args.req_len = 3u;
     ModbusV.rtu_process_adu_args.resp = resp;
-    ModbusV.rtu_process_adu_args.protocore_resp_cap = sizeof(resp);
+    ModbusV.rtu_process_adu_args.protocore_resp_cap = EMBED_SIZEOF(resp);
     ModbusV.rtu_process_adu_args.my_addr = 0x11;
     Modbus.rtu_process_adu(protocore_modbus_span());
     TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
 
-    ModbusV.rtu_process_adu_args.req_len = sizeof(req);
+    ModbusV.rtu_process_adu_args.req_len = EMBED_SIZEOF(req);
     ModbusV.rtu_process_adu_args.protocore_resp_cap = 3u;
     Modbus.rtu_process_adu(protocore_modbus_span());
     TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
@@ -690,9 +690,9 @@ void test_a_short_pdu_is_an_illegal_data_value(void)
     };
     static embed_u8 pdu[16];
     const embed_u8 *rsp = EMBED_NULL;
-    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = pdu, .val = 0, .bytes = sizeof(pdu));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = pdu, .val = 0, .bytes = EMBED_SIZEOF(pdu));
         pdu[0] = CASES[i].fc;
         TEST_ASSERT_EQUAL_UINT(2u, run_pdu(pdu, (embed_word)CASES[i].min_len - 1u, &rsp));
         TEST_ASSERT_EQUAL_HEX8((embed_u8)(CASES[i].fc | 0x80u), rsp[0]);
@@ -706,12 +706,12 @@ void test_a_single_write_past_the_table_is_an_illegal_address(void)
     const embed_u8 *rsp = EMBED_NULL;
     const embed_u8 COIL[5] = {MODBUS_FC_WRITE_SINGLE_COIL, (embed_u8)(PROTOCORE_MODBUS_COILS >> 8),
                               (embed_u8)PROTOCORE_MODBUS_COILS, 0xFF, 0x00};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(COIL, sizeof(COIL), &rsp));
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(COIL, EMBED_SIZEOF(COIL), &rsp));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
 
     const embed_u8 REG[5] = {MODBUS_FC_WRITE_SINGLE_REG, (embed_u8)(PROTOCORE_MODBUS_HOLDING_REGS >> 8),
                              (embed_u8)PROTOCORE_MODBUS_HOLDING_REGS, 0x12, 0x34};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(REG, sizeof(REG), &rsp));
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(REG, EMBED_SIZEOF(REG), &rsp));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
 
     const embed_u8 MASK[7] = {MODBUS_FC_MASK_WRITE_REG,
@@ -721,7 +721,7 @@ void test_a_single_write_past_the_table_is_an_illegal_address(void)
                               0xF2,
                               0x00,
                               0x25};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(MASK, sizeof(MASK), &rsp));
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(MASK, EMBED_SIZEOF(MASK), &rsp));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
 }
 
@@ -733,7 +733,7 @@ void test_a_multiple_write_past_the_table_is_an_illegal_address(void)
     const embed_u16 last_coil = (embed_u16)(PROTOCORE_MODBUS_COILS - 1u);
     const embed_u8 COILS[7] = {
         MODBUS_FC_WRITE_MULTIPLE_COILS, (embed_u8)(last_coil >> 8), (embed_u8)last_coil, 0x00, 0x02, 0x01, 0x03};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(COILS, sizeof(COILS), &rsp));
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(COILS, EMBED_SIZEOF(COILS), &rsp));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
 
     const embed_u16 last_reg = (embed_u16)(PROTOCORE_MODBUS_HOLDING_REGS - 1u);
@@ -747,18 +747,18 @@ void test_a_multiple_write_past_the_table_is_an_illegal_address(void)
                                0x01,
                                0x00,
                                0x02};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(REGS, sizeof(REGS), &rsp));
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(REGS, EMBED_SIZEOF(REGS), &rsp));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
 
     embed_u8 rw[12] = {
         MODBUS_FC_READ_WRITE_MULTIPLE_REGS, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x03, 0x00, 0x01};
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(rw, sizeof(rw), &rsp)); // a write count of 3 for one register
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(rw, EMBED_SIZEOF(rw), &rsp)); // a write count of 3 for one register
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
 
     rw[9] = 0x02;
     rw[5] = (embed_u8)(PROTOCORE_MODBUS_HOLDING_REGS >> 8); // the write span starts past the table
     rw[6] = (embed_u8)PROTOCORE_MODBUS_HOLDING_REGS;
-    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(rw, sizeof(rw), &rsp));
+    TEST_ASSERT_EQUAL_UINT(2u, run_pdu(rw, EMBED_SIZEOF(rw), &rsp));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);
 }
 
@@ -788,19 +788,19 @@ void test_write_callback_reports_the_other_writes(void)
     g_cb_hits = 0;
 
     static const embed_u8 REG[5] = {0x06, 0x00, 0x07, 0x12, 0x34};
-    TEST_ASSERT_EQUAL_UINT(5u, run_pdu(REG, sizeof(REG), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(5u, run_pdu(REG, EMBED_SIZEOF(REG), EMBED_NULL));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_WRITE_SINGLE_REG, g_cb_fc);
     TEST_ASSERT_EQUAL_UINT16(7, g_cb_start);
     TEST_ASSERT_EQUAL_UINT16(1, g_cb_count);
 
     static const embed_u8 COILS[8] = {0x0F, 0x00, 0x10, 0x00, 0x0A, 0x02, 0xCD, 0x01};
-    TEST_ASSERT_EQUAL_UINT(5u, run_pdu(COILS, sizeof(COILS), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(5u, run_pdu(COILS, EMBED_SIZEOF(COILS), EMBED_NULL));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_WRITE_MULTIPLE_COILS, g_cb_fc);
     TEST_ASSERT_EQUAL_UINT16(16, g_cb_start);
     TEST_ASSERT_EQUAL_UINT16(10, g_cb_count);
 
     static const embed_u8 MASK[7] = {0x16, 0x00, 0x04, 0x00, 0xF2, 0x00, 0x25};
-    TEST_ASSERT_EQUAL_UINT(7u, run_pdu(MASK, sizeof(MASK), EMBED_NULL));
+    TEST_ASSERT_EQUAL_UINT(7u, run_pdu(MASK, EMBED_SIZEOF(MASK), EMBED_NULL));
     TEST_ASSERT_EQUAL_HEX8(MODBUS_FC_MASK_WRITE_REG, g_cb_fc);
     TEST_ASSERT_EQUAL_UINT16(4, g_cb_start);
     TEST_ASSERT_EQUAL_UINT16(1, g_cb_count);
@@ -854,41 +854,41 @@ void test_a_response_that_does_not_fit_changes_no_state(void)
     // 1 byte for the PDU holds not even an exception. The byte past the buffer stays as it was.
     static const embed_u8 BAD_FC[1] = {0x63};
     g_resp[8] = 0xA5;
-    TEST_ASSERT_EQUAL_UINT(0u, run_cap(BAD_FC, sizeof(BAD_FC), 8u));
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(BAD_FC, EMBED_SIZEOF(BAD_FC), 8u));
     TEST_ASSERT_EQUAL_HEX8(0xA5, g_resp[8]);
-    TEST_ASSERT_EQUAL_UINT(9u, run_cap(BAD_FC, sizeof(BAD_FC), 9u)); // 2 bytes hold the exception
+    TEST_ASSERT_EQUAL_UINT(9u, run_cap(BAD_FC, EMBED_SIZEOF(BAD_FC), 9u)); // 2 bytes hold the exception
 
     static const embed_u8 READ_COIL[5] = {0x01, 0x00, 0x00, 0x00, 0x01};
-    TEST_ASSERT_EQUAL_UINT(0u, run_cap(READ_COIL, sizeof(READ_COIL), 9u));
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(READ_COIL, EMBED_SIZEOF(READ_COIL), 9u));
     static const embed_u8 READ_REG[5] = {0x03, 0x00, 0x00, 0x00, 0x01};
-    TEST_ASSERT_EQUAL_UINT(0u, run_cap(READ_REG, sizeof(READ_REG), 10u));
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(READ_REG, EMBED_SIZEOF(READ_REG), 10u));
 
     static const embed_u8 COIL[5] = {0x05, 0x00, 0x03, 0xFF, 0x00};
-    TEST_ASSERT_EQUAL_UINT(0u, run_cap(COIL, sizeof(COIL), 11u));
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(COIL, EMBED_SIZEOF(COIL), 11u));
     ModbusV.get_coil_args.addr = 3;
     Modbus.get_coil(protocore_modbus_span());
     TEST_ASSERT_FALSE(ModbusV.ok);
 
     static const embed_u8 REG[5] = {0x06, 0x00, 0x05, 0x12, 0x34};
-    TEST_ASSERT_EQUAL_UINT(0u, run_cap(REG, sizeof(REG), 11u));
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(REG, EMBED_SIZEOF(REG), 11u));
     TEST_ASSERT_EQUAL_HEX16(0x0000, holding_at(5));
 
     static const embed_u8 COILS[7] = {0x0F, 0x00, 0x00, 0x00, 0x08, 0x01, 0xFF};
-    TEST_ASSERT_EQUAL_UINT(0u, run_cap(COILS, sizeof(COILS), 11u));
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(COILS, EMBED_SIZEOF(COILS), 11u));
     ModbusV.get_coil_args.addr = 0;
     Modbus.get_coil(protocore_modbus_span());
     TEST_ASSERT_FALSE(ModbusV.ok);
 
     static const embed_u8 REGS[8] = {0x10, 0x00, 0x06, 0x00, 0x01, 0x02, 0xBE, 0xEF};
-    TEST_ASSERT_EQUAL_UINT(0u, run_cap(REGS, sizeof(REGS), 11u));
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(REGS, EMBED_SIZEOF(REGS), 11u));
     TEST_ASSERT_EQUAL_HEX16(0x0000, holding_at(6));
 
     static const embed_u8 MASK[7] = {0x16, 0x00, 0x08, 0x00, 0x00, 0xFF, 0xFF};
-    TEST_ASSERT_EQUAL_UINT(0u, run_cap(MASK, sizeof(MASK), 13u));
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(MASK, EMBED_SIZEOF(MASK), 13u));
     TEST_ASSERT_EQUAL_HEX16(0x0000, holding_at(8));
 
     static const embed_u8 RW[12] = {0x17, 0x00, 0x00, 0x00, 0x02, 0x00, 0x09, 0x00, 0x01, 0x02, 0x55, 0xAA};
-    TEST_ASSERT_EQUAL_UINT(0u, run_cap(RW, sizeof(RW), 12u));
+    TEST_ASSERT_EQUAL_UINT(0u, run_cap(RW, EMBED_SIZEOF(RW), 12u));
     TEST_ASSERT_EQUAL_HEX16(0x0000, holding_at(9));
 
     TEST_ASSERT_EQUAL_INT(0, g_cb_hits);
@@ -947,8 +947,8 @@ static embed_word wire_read_reg(embed_word at, embed_u16 tid, embed_u16 addr)
 {
     const embed_u8 adu[12] = {(embed_u8)(tid >> 8),  (embed_u8)tid,  0x00, 0x00, 0x00, 0x06, 0x01, 0x03,
                               (embed_u8)(addr >> 8), (embed_u8)addr, 0x00, 0x01};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &g_wire[at], .src = adu, .bytes = sizeof(adu));
-    return at + sizeof(adu);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &g_wire[at], .src = adu, .bytes = EMBED_SIZEOF(adu));
+    return at + EMBED_SIZEOF(adu);
 }
 
 // Two requests in one segment get two responses, in order, each with its transaction id.
@@ -969,8 +969,8 @@ void test_modbus_tcp_answers_each_request_of_a_segment(void)
 
     static const embed_u8 WANT[22] = {0x01, 0x01, 0x00, 0x00, 0x00, 0x05, 0x01, 0x03, 0x02, 0x12, 0x34,
                                       0x02, 0x02, 0x00, 0x00, 0x00, 0x05, 0x01, 0x03, 0x02, 0xAB, 0xCD};
-    TEST_ASSERT_EQUAL_size_t(sizeof(WANT), tcp_captured_len());
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, protocore_net_host_tx, sizeof(WANT));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(WANT), tcp_captured_len());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, protocore_net_host_tx, EMBED_SIZEOF(WANT));
     tcp_end();
 }
 
@@ -999,7 +999,7 @@ void test_modbus_tcp_closes_a_connection_that_is_not_modbus(void)
 {
     const int conn = tcp_begin();
     static const embed_u8 NOT_MODBUS[8] = {0x00, 0x01, 0x00, 0x07, 0x00, 0x02, 0x01, 0x03};
-    TEST_ASSERT_EQUAL_size_t(sizeof(NOT_MODBUS), host_peer_send(conn, NOT_MODBUS, sizeof(NOT_MODBUS)));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(NOT_MODBUS), host_peer_send(conn, NOT_MODBUS, EMBED_SIZEOF(NOT_MODBUS)));
     tcp_data();
     TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
     TEST_ASSERT_TRUE(host_peer_fin_seen(conn));

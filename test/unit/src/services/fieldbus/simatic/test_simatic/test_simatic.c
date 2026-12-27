@@ -30,7 +30,7 @@ static int g_rx_calls;
 static void cap_tx(void *user, embed_u8 b)
 {
     (void)user;
-    if (g_tx_n < sizeof(g_tx))
+    if (g_tx_n < EMBED_SIZEOF(g_tx))
     {
         g_tx[g_tx_n++] = b;
     }
@@ -40,7 +40,7 @@ static void cap_rx(void *user, const embed_u8 *d, embed_word n)
 {
     (void)user;
     g_rx_calls++;
-    g_rx_n = n < sizeof(g_rx) ? n : sizeof(g_rx);
+    g_rx_n = n < EMBED_SIZEOF(g_rx) ? n : EMBED_SIZEOF(g_rx);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_rx), .src = (d), .bytes = (g_rx_n));
 }
 
@@ -77,18 +77,18 @@ void test_bcc_covers_stuffed_data_and_terminator(void)
     embed_u8 buf[16];
 
     SimaticV.build_block_3964r_args.buf = buf;
-    SimaticV.build_block_3964r_args.cap = sizeof(buf);
+    SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(buf);
     SimaticV.build_block_3964r_args.data = DATA;
-    SimaticV.build_block_3964r_args.len = sizeof(DATA);
+    SimaticV.build_block_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
     Simatic.build_block_3964r(protocore_simatic_span());
     embed_word n = SimaticV.n;
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 
     // the same value reached through the exported checksum over the checked range
     SimaticV.bcc_3964r_args.data = WANT;
-    SimaticV.bcc_3964r_args.len = sizeof(WANT) - 1;
+    SimaticV.bcc_3964r_args.len = EMBED_SIZEOF(WANT) - 1;
     Simatic.bcc_3964r(protocore_simatic_span());
     TEST_ASSERT_EQUAL_HEX8(0x10, SimaticV.value);
 }
@@ -99,7 +99,7 @@ void test_doubled_dle_is_checksum_neutral(void)
 {
     static const embed_u8 PAIR[] = {SIMATIC_DLE, SIMATIC_DLE};
     SimaticV.bcc_3964r_args.data = PAIR;
-    SimaticV.bcc_3964r_args.len = sizeof(PAIR);
+    SimaticV.bcc_3964r_args.len = EMBED_SIZEOF(PAIR);
     Simatic.bcc_3964r(protocore_simatic_span());
     TEST_ASSERT_EQUAL_HEX8(0x00, SimaticV.value);
     SimaticV.bcc_3964r_args.data = PAIR;
@@ -115,14 +115,14 @@ void test_block_without_bcc_ends_at_dle_etx(void)
     static const embed_u8 WANT[] = {0x41, 0x42, SIMATIC_DLE, SIMATIC_ETX};
     embed_u8 buf[16];
     SimaticV.build_block_3964r_args.buf = buf;
-    SimaticV.build_block_3964r_args.cap = sizeof(buf);
+    SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(buf);
     SimaticV.build_block_3964r_args.data = DATA;
-    SimaticV.build_block_3964r_args.len = sizeof(DATA);
+    SimaticV.build_block_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.build_block_3964r_args.with_bcc = EMBED_FALSE;
     Simatic.build_block_3964r(protocore_simatic_span());
     embed_word n = SimaticV.n;
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, EMBED_SIZEOF(WANT));
 }
 
 // Stuffing gives transparency. Any payload, even one that is entirely control bytes, survives build then parse
@@ -134,7 +134,7 @@ void test_block_round_trip_is_transparent(void)
         {SIMATIC_DLE, SIMATIC_DLE, SIMATIC_DLE, SIMATIC_DLE, SIMATIC_DLE, SIMATIC_DLE},
         {SIMATIC_STX, SIMATIC_ETX, SIMATIC_NAK, SIMATIC_DLE, SIMATIC_ETX, 0xFF},
     };
-    for (embed_word i = 0; i < sizeof(PAYLOADS) / sizeof(PAYLOADS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(PAYLOADS) / EMBED_SIZEOF(PAYLOADS[0]); i++)
     {
         for (int r = 0; r < 2; r++)
         {
@@ -143,7 +143,7 @@ void test_block_round_trip_is_transparent(void)
             embed_u8 out[16];
             embed_word olen = 0;
             SimaticV.build_block_3964r_args.buf = blk;
-            SimaticV.build_block_3964r_args.cap = sizeof(blk);
+            SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(blk);
             SimaticV.build_block_3964r_args.data = PAYLOADS[i];
             SimaticV.build_block_3964r_args.len = 6;
             SimaticV.build_block_3964r_args.with_bcc = with_bcc;
@@ -154,7 +154,7 @@ void test_block_round_trip_is_transparent(void)
             SimaticV.parse_block_3964r_args.len = n;
             SimaticV.parse_block_3964r_args.with_bcc = with_bcc;
             SimaticV.parse_block_3964r_args.out = out;
-            SimaticV.parse_block_3964r_args.out_cap = sizeof(out);
+            SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(out);
             SimaticV.parse_block_3964r_args.out_len = &olen;
             Simatic.parse_block_3964r(protocore_simatic_span());
             TEST_ASSERT_TRUE(SimaticV.ok);
@@ -170,18 +170,18 @@ void test_single_bit_flip_changes_the_bcc(void)
 {
     static const embed_u8 BASE[] = {0x41, 0x10, 0x10, 0x42, SIMATIC_DLE, SIMATIC_ETX};
     SimaticV.bcc_3964r_args.data = BASE;
-    SimaticV.bcc_3964r_args.len = sizeof(BASE);
+    SimaticV.bcc_3964r_args.len = EMBED_SIZEOF(BASE);
     Simatic.bcc_3964r(protocore_simatic_span());
     embed_u8 good = SimaticV.value;
-    for (embed_word i = 0; i < sizeof(BASE); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(BASE); i++)
     {
         for (int bit = 0; bit < 8; bit++)
         {
-            embed_u8 copy[sizeof(BASE)];
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (copy), .src = (BASE), .bytes = (sizeof(BASE)));
+            embed_u8 copy[EMBED_SIZEOF(BASE)];
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (copy), .src = (BASE), .bytes = (EMBED_SIZEOF(BASE)));
             copy[i] ^= (embed_u8)(1u << bit);
             SimaticV.bcc_3964r_args.data = copy;
-            SimaticV.bcc_3964r_args.len = sizeof(copy);
+            SimaticV.bcc_3964r_args.len = EMBED_SIZEOF(copy);
             Simatic.bcc_3964r(protocore_simatic_span());
             TEST_ASSERT_NOT_EQUAL(good, SimaticV.value);
         }
@@ -196,9 +196,9 @@ void test_parse_refuses_a_wrong_bcc(void)
     embed_u8 out[16];
     embed_word olen = 0;
     SimaticV.build_block_3964r_args.buf = blk;
-    SimaticV.build_block_3964r_args.cap = sizeof(blk);
+    SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(blk);
     SimaticV.build_block_3964r_args.data = DATA;
-    SimaticV.build_block_3964r_args.len = sizeof(DATA);
+    SimaticV.build_block_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
     Simatic.build_block_3964r(protocore_simatic_span());
     embed_word n = SimaticV.n;
@@ -206,7 +206,7 @@ void test_parse_refuses_a_wrong_bcc(void)
     SimaticV.parse_block_3964r_args.len = n;
     SimaticV.parse_block_3964r_args.with_bcc = EMBED_TRUE;
     SimaticV.parse_block_3964r_args.out = out;
-    SimaticV.parse_block_3964r_args.out_cap = sizeof(out);
+    SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(out);
     SimaticV.parse_block_3964r_args.out_len = &olen;
     Simatic.parse_block_3964r(protocore_simatic_span());
     TEST_ASSERT_TRUE(SimaticV.ok);
@@ -215,7 +215,7 @@ void test_parse_refuses_a_wrong_bcc(void)
     SimaticV.parse_block_3964r_args.len = n;
     SimaticV.parse_block_3964r_args.with_bcc = EMBED_TRUE;
     SimaticV.parse_block_3964r_args.out = out;
-    SimaticV.parse_block_3964r_args.out_cap = sizeof(out);
+    SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(out);
     SimaticV.parse_block_3964r_args.out_len = &olen;
     Simatic.parse_block_3964r(protocore_simatic_span());
     TEST_ASSERT_FALSE(SimaticV.ok);
@@ -230,40 +230,40 @@ void test_parse_refuses_bad_framing(void)
 
     static const embed_u8 DANGLING[] = {0x41, SIMATIC_DLE};
     SimaticV.parse_block_3964r_args.buf = DANGLING;
-    SimaticV.parse_block_3964r_args.len = sizeof(DANGLING);
+    SimaticV.parse_block_3964r_args.len = EMBED_SIZEOF(DANGLING);
     SimaticV.parse_block_3964r_args.with_bcc = EMBED_FALSE;
     SimaticV.parse_block_3964r_args.out = out;
-    SimaticV.parse_block_3964r_args.out_cap = sizeof(out);
+    SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(out);
     SimaticV.parse_block_3964r_args.out_len = &olen;
     Simatic.parse_block_3964r(protocore_simatic_span());
     TEST_ASSERT_FALSE(SimaticV.ok);
 
     static const embed_u8 ILLEGAL[] = {0x41, SIMATIC_DLE, SIMATIC_STX, SIMATIC_DLE, SIMATIC_ETX};
     SimaticV.parse_block_3964r_args.buf = ILLEGAL;
-    SimaticV.parse_block_3964r_args.len = sizeof(ILLEGAL);
+    SimaticV.parse_block_3964r_args.len = EMBED_SIZEOF(ILLEGAL);
     SimaticV.parse_block_3964r_args.with_bcc = EMBED_FALSE;
     SimaticV.parse_block_3964r_args.out = out;
-    SimaticV.parse_block_3964r_args.out_cap = sizeof(out);
+    SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(out);
     SimaticV.parse_block_3964r_args.out_len = &olen;
     Simatic.parse_block_3964r(protocore_simatic_span());
     TEST_ASSERT_FALSE(SimaticV.ok);
 
     static const embed_u8 NO_END[] = {0x41, 0x42, 0x43};
     SimaticV.parse_block_3964r_args.buf = NO_END;
-    SimaticV.parse_block_3964r_args.len = sizeof(NO_END);
+    SimaticV.parse_block_3964r_args.len = EMBED_SIZEOF(NO_END);
     SimaticV.parse_block_3964r_args.with_bcc = EMBED_FALSE;
     SimaticV.parse_block_3964r_args.out = out;
-    SimaticV.parse_block_3964r_args.out_cap = sizeof(out);
+    SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(out);
     SimaticV.parse_block_3964r_args.out_len = &olen;
     Simatic.parse_block_3964r(protocore_simatic_span());
     TEST_ASSERT_FALSE(SimaticV.ok);
 
     static const embed_u8 NO_BCC[] = {0x41, SIMATIC_DLE, SIMATIC_ETX};
     SimaticV.parse_block_3964r_args.buf = NO_BCC;
-    SimaticV.parse_block_3964r_args.len = sizeof(NO_BCC);
+    SimaticV.parse_block_3964r_args.len = EMBED_SIZEOF(NO_BCC);
     SimaticV.parse_block_3964r_args.with_bcc = EMBED_TRUE;
     SimaticV.parse_block_3964r_args.out = out;
-    SimaticV.parse_block_3964r_args.out_cap = sizeof(out);
+    SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(out);
     SimaticV.parse_block_3964r_args.out_len = &olen;
     Simatic.parse_block_3964r(protocore_simatic_span());
     TEST_ASSERT_FALSE(SimaticV.ok);
@@ -276,9 +276,9 @@ void test_bounds_are_refusals_not_truncations(void)
     static const embed_u8 DATA[] = {0x41, 0x42, 0x43, 0x44};
     embed_u8 blk[16];
     SimaticV.build_block_3964r_args.buf = blk;
-    SimaticV.build_block_3964r_args.cap = sizeof(blk);
+    SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(blk);
     SimaticV.build_block_3964r_args.data = DATA;
-    SimaticV.build_block_3964r_args.len = sizeof(DATA);
+    SimaticV.build_block_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
     Simatic.build_block_3964r(protocore_simatic_span());
     embed_word n = SimaticV.n;
@@ -289,7 +289,7 @@ void test_bounds_are_refusals_not_truncations(void)
     SimaticV.parse_block_3964r_args.len = n;
     SimaticV.parse_block_3964r_args.with_bcc = EMBED_TRUE;
     SimaticV.parse_block_3964r_args.out = small;
-    SimaticV.parse_block_3964r_args.out_cap = sizeof(small);
+    SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(small);
     SimaticV.parse_block_3964r_args.out_len = &olen;
     Simatic.parse_block_3964r(protocore_simatic_span());
     TEST_ASSERT_FALSE(SimaticV.ok);
@@ -297,16 +297,16 @@ void test_bounds_are_refusals_not_truncations(void)
     // exactly the room the block needs, then one byte short of it
     embed_u8 tight[7];
     SimaticV.build_block_3964r_args.buf = tight;
-    SimaticV.build_block_3964r_args.cap = sizeof(tight);
+    SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(tight);
     SimaticV.build_block_3964r_args.data = DATA;
-    SimaticV.build_block_3964r_args.len = sizeof(DATA);
+    SimaticV.build_block_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
     Simatic.build_block_3964r(protocore_simatic_span());
     TEST_ASSERT_EQUAL_UINT(7u, SimaticV.n);
     SimaticV.build_block_3964r_args.buf = tight;
     SimaticV.build_block_3964r_args.cap = 6;
     SimaticV.build_block_3964r_args.data = DATA;
-    SimaticV.build_block_3964r_args.len = sizeof(DATA);
+    SimaticV.build_block_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
     Simatic.build_block_3964r(protocore_simatic_span());
     TEST_ASSERT_EQUAL_UINT(0u, SimaticV.n);
@@ -314,12 +314,12 @@ void test_bounds_are_refusals_not_truncations(void)
     SimaticV.build_block_3964r_args.buf = EMBED_NULL;
     SimaticV.build_block_3964r_args.cap = 16;
     SimaticV.build_block_3964r_args.data = DATA;
-    SimaticV.build_block_3964r_args.len = sizeof(DATA);
+    SimaticV.build_block_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
     Simatic.build_block_3964r(protocore_simatic_span());
     TEST_ASSERT_EQUAL_UINT(0u, SimaticV.n);
     SimaticV.build_block_3964r_args.buf = blk;
-    SimaticV.build_block_3964r_args.cap = sizeof(blk);
+    SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(blk);
     SimaticV.build_block_3964r_args.data = EMBED_NULL;
     SimaticV.build_block_3964r_args.len = 4;
     SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
@@ -329,7 +329,7 @@ void test_bounds_are_refusals_not_truncations(void)
     SimaticV.parse_block_3964r_args.len = 4;
     SimaticV.parse_block_3964r_args.with_bcc = EMBED_TRUE;
     SimaticV.parse_block_3964r_args.out = small;
-    SimaticV.parse_block_3964r_args.out_cap = sizeof(small);
+    SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(small);
     SimaticV.parse_block_3964r_args.out_len = &olen;
     Simatic.parse_block_3964r(protocore_simatic_span());
     TEST_ASSERT_FALSE(SimaticV.ok);
@@ -345,7 +345,7 @@ void test_bounds_are_refusals_not_truncations(void)
     SimaticV.parse_block_3964r_args.len = n;
     SimaticV.parse_block_3964r_args.with_bcc = EMBED_TRUE;
     SimaticV.parse_block_3964r_args.out = small;
-    SimaticV.parse_block_3964r_args.out_cap = sizeof(small);
+    SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(small);
     SimaticV.parse_block_3964r_args.out_len = EMBED_NULL;
     Simatic.parse_block_3964r(protocore_simatic_span());
     TEST_ASSERT_FALSE(SimaticV.ok);
@@ -371,7 +371,7 @@ void test_send_handshake_order(void)
 
     SimaticV.send_3964r_args.ctx = &ctx;
     SimaticV.send_3964r_args.data = DATA;
-    SimaticV.send_3964r_args.len = sizeof(DATA);
+    SimaticV.send_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.send_3964r_args.now_ms = 0;
     Simatic.send_3964r(protocore_simatic_span());
     TEST_ASSERT_TRUE(SimaticV.ok);
@@ -386,8 +386,8 @@ void test_send_handshake_order(void)
     SimaticV.rx_byte_3964r_args.now_ms = 1;
     Simatic.rx_byte_3964r(protocore_simatic_span()); // connect acknowledged
     static const embed_u8 WANT[] = {SIMATIC_STX, 0x41, 0x42, SIMATIC_DLE, SIMATIC_ETX, 0x41 ^ 0x42 ^ 0x10 ^ 0x03};
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), g_tx_n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_tx, sizeof(WANT));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), g_tx_n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_tx, EMBED_SIZEOF(WANT));
 
     SimaticV.rx_byte_3964r_args.ctx = &ctx;
     SimaticV.rx_byte_3964r_args.b = SIMATIC_DLE;
@@ -414,9 +414,9 @@ void test_receive_acks_and_delivers(void)
     Simatic.init_3964r(protocore_simatic_span());
 
     SimaticV.build_block_3964r_args.buf = blk;
-    SimaticV.build_block_3964r_args.cap = sizeof(blk);
+    SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(blk);
     SimaticV.build_block_3964r_args.data = DATA;
-    SimaticV.build_block_3964r_args.len = sizeof(DATA);
+    SimaticV.build_block_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
     Simatic.build_block_3964r(protocore_simatic_span());
     embed_word n = SimaticV.n;
@@ -437,8 +437,8 @@ void test_receive_acks_and_delivers(void)
     TEST_ASSERT_EQUAL_UINT(2u, g_tx_n);
     TEST_ASSERT_EQUAL_HEX8(SIMATIC_DLE, g_tx[1]); // block acknowledged
     TEST_ASSERT_EQUAL_INT(1, g_rx_calls);
-    TEST_ASSERT_EQUAL_UINT(sizeof(DATA), g_rx_n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, g_rx, sizeof(DATA));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(DATA), g_rx_n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, g_rx, EMBED_SIZEOF(DATA));
     SimaticV.idle_3964r_args.ctx = &ctx;
     Simatic.idle_3964r(protocore_simatic_span());
     TEST_ASSERT_TRUE(SimaticV.ok);
@@ -459,9 +459,9 @@ void test_receive_naks_a_bad_bcc(void)
     Simatic.init_3964r(protocore_simatic_span());
 
     SimaticV.build_block_3964r_args.buf = blk;
-    SimaticV.build_block_3964r_args.cap = sizeof(blk);
+    SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(blk);
     SimaticV.build_block_3964r_args.data = DATA;
-    SimaticV.build_block_3964r_args.len = sizeof(DATA);
+    SimaticV.build_block_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
     Simatic.build_block_3964r(protocore_simatic_span());
     embed_word n = SimaticV.n;
@@ -500,7 +500,7 @@ void test_priority_arbitration_on_an_stx_collision(void)
     Simatic.init_3964r(protocore_simatic_span());
     SimaticV.send_3964r_args.ctx = &low;
     SimaticV.send_3964r_args.data = DATA;
-    SimaticV.send_3964r_args.len = sizeof(DATA);
+    SimaticV.send_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.send_3964r_args.now_ms = 0;
     Simatic.send_3964r(protocore_simatic_span());
     TEST_ASSERT_TRUE(SimaticV.ok);
@@ -522,7 +522,7 @@ void test_priority_arbitration_on_an_stx_collision(void)
     Simatic.init_3964r(protocore_simatic_span());
     SimaticV.send_3964r_args.ctx = &high;
     SimaticV.send_3964r_args.data = DATA;
-    SimaticV.send_3964r_args.len = sizeof(DATA);
+    SimaticV.send_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.send_3964r_args.now_ms = 0;
     Simatic.send_3964r(protocore_simatic_span());
     TEST_ASSERT_TRUE(SimaticV.ok);
@@ -548,7 +548,7 @@ void test_block_nak_retries_are_bounded(void)
     Simatic.init_3964r(protocore_simatic_span());
     SimaticV.send_3964r_args.ctx = &ctx;
     SimaticV.send_3964r_args.data = DATA;
-    SimaticV.send_3964r_args.len = sizeof(DATA);
+    SimaticV.send_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.send_3964r_args.now_ms = 0;
     Simatic.send_3964r(protocore_simatic_span());
     TEST_ASSERT_TRUE(SimaticV.ok);
@@ -598,7 +598,7 @@ void test_qvz_timeout_retries_then_gives_up(void)
     Simatic.init_3964r(protocore_simatic_span());
     SimaticV.send_3964r_args.ctx = &ctx;
     SimaticV.send_3964r_args.data = DATA;
-    SimaticV.send_3964r_args.len = sizeof(DATA);
+    SimaticV.send_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.send_3964r_args.now_ms = 0;
     Simatic.send_3964r(protocore_simatic_span());
     TEST_ASSERT_TRUE(SimaticV.ok);
@@ -663,7 +663,7 @@ void test_send_refuses_when_busy_or_unframeable(void)
     Simatic3964Ctx ctx;
     static const embed_u8 DATA[] = {0x41};
     embed_u8 big[PROTOCORE_SIMATIC_BLOCK_MAX];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x41), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0x41), .bytes = (EMBED_SIZEOF(big)));
 
     SimaticV.init_3964r_args.ctx = &ctx;
     SimaticV.init_3964r_args.high_priority = EMBED_TRUE;
@@ -674,13 +674,13 @@ void test_send_refuses_when_busy_or_unframeable(void)
     Simatic.init_3964r(protocore_simatic_span());
     SimaticV.send_3964r_args.ctx = &ctx;
     SimaticV.send_3964r_args.data = DATA;
-    SimaticV.send_3964r_args.len = sizeof(DATA);
+    SimaticV.send_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.send_3964r_args.now_ms = 0;
     Simatic.send_3964r(protocore_simatic_span());
     TEST_ASSERT_TRUE(SimaticV.ok);
     SimaticV.send_3964r_args.ctx = &ctx;
     SimaticV.send_3964r_args.data = DATA;
-    SimaticV.send_3964r_args.len = sizeof(DATA);
+    SimaticV.send_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.send_3964r_args.now_ms = 0;
     Simatic.send_3964r(protocore_simatic_span());
     TEST_ASSERT_FALSE(SimaticV.ok);
@@ -694,7 +694,7 @@ void test_send_refuses_when_busy_or_unframeable(void)
     Simatic.init_3964r(protocore_simatic_span());
     SimaticV.send_3964r_args.ctx = &ctx;
     SimaticV.send_3964r_args.data = big;
-    SimaticV.send_3964r_args.len = sizeof(big);
+    SimaticV.send_3964r_args.len = EMBED_SIZEOF(big);
     SimaticV.send_3964r_args.now_ms = 0;
     Simatic.send_3964r(protocore_simatic_span());
     TEST_ASSERT_FALSE(SimaticV.ok); // no room for DLE ETX BCC
@@ -717,7 +717,7 @@ void test_init_is_idle_and_null_callbacks_are_safe(void)
     TEST_ASSERT_TRUE(SimaticV.ok);
     SimaticV.send_3964r_args.ctx = &ctx;
     SimaticV.send_3964r_args.data = DATA;
-    SimaticV.send_3964r_args.len = sizeof(DATA);
+    SimaticV.send_3964r_args.len = EMBED_SIZEOF(DATA);
     SimaticV.send_3964r_args.now_ms = 0;
     Simatic.send_3964r(protocore_simatic_span());
     TEST_ASSERT_TRUE(SimaticV.ok);
@@ -769,7 +769,7 @@ void test_rk512_words_are_big_endian(void)
     static const embed_u16 WORDS[] = {0x1234, 0xABCD};
     embed_u8 buf[32];
     SimaticV.build_send_rk512_args.buf = buf;
-    SimaticV.build_send_rk512_args.cap = sizeof(buf);
+    SimaticV.build_send_rk512_args.cap = EMBED_SIZEOF(buf);
     SimaticV.build_send_rk512_args.area = RK512_AREA_DB;
     SimaticV.build_send_rk512_args.dbnr = 10;
     SimaticV.build_send_rk512_args.addr = 0x0102;
@@ -796,10 +796,10 @@ void test_rk512_header_round_trip(void)
                                       RK512_AREA_AB, RK512_AREA_PB, RK512_AREA_ZB, RK512_AREA_TB};
     embed_u8 buf[32];
     Rk512Header h;
-    for (embed_word i = 0; i < sizeof(AREAS) / sizeof(AREAS[0]); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(AREAS) / EMBED_SIZEOF(AREAS[0]); i++)
     {
         SimaticV.build_fetch_rk512_args.buf = buf;
-        SimaticV.build_fetch_rk512_args.cap = sizeof(buf);
+        SimaticV.build_fetch_rk512_args.cap = EMBED_SIZEOF(buf);
         SimaticV.build_fetch_rk512_args.area = AREAS[i];
         SimaticV.build_fetch_rk512_args.dbnr = (embed_u8)i;
         SimaticV.build_fetch_rk512_args.addr = 0xBEEF;
@@ -821,7 +821,7 @@ void test_rk512_header_round_trip(void)
 
     static const embed_u16 W[] = {0x0001};
     SimaticV.build_send_rk512_args.buf = buf;
-    SimaticV.build_send_rk512_args.cap = sizeof(buf);
+    SimaticV.build_send_rk512_args.cap = EMBED_SIZEOF(buf);
     SimaticV.build_send_rk512_args.area = RK512_AREA_MB;
     SimaticV.build_send_rk512_args.dbnr = 3;
     SimaticV.build_send_rk512_args.addr = 7;
@@ -847,7 +847,7 @@ void test_rk512_reaction_carries_status_and_data(void)
     embed_word dlen = 99;
 
     SimaticV.build_reaction_rk512_args.buf = buf;
-    SimaticV.build_reaction_rk512_args.cap = sizeof(buf);
+    SimaticV.build_reaction_rk512_args.cap = EMBED_SIZEOF(buf);
     SimaticV.build_reaction_rk512_args.status = 0;
     Simatic.build_reaction_rk512(protocore_simatic_span());
     TEST_ASSERT_EQUAL_UINT(3u, SimaticV.n);
@@ -864,7 +864,7 @@ void test_rk512_reaction_carries_status_and_data(void)
 
     // a non-zero status is a big-endian word like every other
     SimaticV.build_reaction_rk512_args.buf = buf;
-    SimaticV.build_reaction_rk512_args.cap = sizeof(buf);
+    SimaticV.build_reaction_rk512_args.cap = EMBED_SIZEOF(buf);
     SimaticV.build_reaction_rk512_args.status = 0x1234;
     Simatic.build_reaction_rk512(protocore_simatic_span());
     TEST_ASSERT_EQUAL_UINT(3u, SimaticV.n);
@@ -896,7 +896,7 @@ void test_rk512_parsers_fail_closed(void)
     embed_u16 status = 0;
 
     SimaticV.build_fetch_rk512_args.buf = buf;
-    SimaticV.build_fetch_rk512_args.cap = sizeof(buf);
+    SimaticV.build_fetch_rk512_args.cap = EMBED_SIZEOF(buf);
     SimaticV.build_fetch_rk512_args.area = RK512_AREA_DB;
     SimaticV.build_fetch_rk512_args.dbnr = 1;
     SimaticV.build_fetch_rk512_args.addr = 0;
@@ -945,7 +945,7 @@ void test_rk512_parsers_fail_closed(void)
     TEST_ASSERT_FALSE(SimaticV.ok);
 
     SimaticV.build_reaction_rk512_args.buf = buf;
-    SimaticV.build_reaction_rk512_args.cap = sizeof(buf);
+    SimaticV.build_reaction_rk512_args.cap = EMBED_SIZEOF(buf);
     SimaticV.build_reaction_rk512_args.status = 0;
     Simatic.build_reaction_rk512(protocore_simatic_span());
     SimaticV.parse_reaction_rk512_args.buf = buf;
@@ -1060,7 +1060,7 @@ void test_rk512_telegram_survives_3964r_framing(void)
     embed_word olen = 0;
 
     SimaticV.build_send_rk512_args.buf = tel;
-    SimaticV.build_send_rk512_args.cap = sizeof(tel);
+    SimaticV.build_send_rk512_args.cap = EMBED_SIZEOF(tel);
     SimaticV.build_send_rk512_args.area = RK512_AREA_DB;
     SimaticV.build_send_rk512_args.dbnr = 5;
     SimaticV.build_send_rk512_args.addr = 0x0010;
@@ -1070,7 +1070,7 @@ void test_rk512_telegram_survives_3964r_framing(void)
     embed_word tn = SimaticV.n;
     TEST_ASSERT_EQUAL_UINT(12u, tn);
     SimaticV.build_block_3964r_args.buf = blk;
-    SimaticV.build_block_3964r_args.cap = sizeof(blk);
+    SimaticV.build_block_3964r_args.cap = EMBED_SIZEOF(blk);
     SimaticV.build_block_3964r_args.data = tel;
     SimaticV.build_block_3964r_args.len = tn;
     SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
@@ -1081,7 +1081,7 @@ void test_rk512_telegram_survives_3964r_framing(void)
     SimaticV.parse_block_3964r_args.len = bn;
     SimaticV.parse_block_3964r_args.with_bcc = EMBED_TRUE;
     SimaticV.parse_block_3964r_args.out = out;
-    SimaticV.parse_block_3964r_args.out_cap = sizeof(out);
+    SimaticV.parse_block_3964r_args.out_cap = EMBED_SIZEOF(out);
     SimaticV.parse_block_3964r_args.out_len = &olen;
     Simatic.parse_block_3964r(protocore_simatic_span());
     TEST_ASSERT_TRUE(SimaticV.ok);
@@ -1152,20 +1152,20 @@ void test_the_station_that_yields_sends_its_block_after_the_receive(void)
                                     0x41u,       SIMATIC_DLE, SIMATIC_ETX};
     static const embed_u8 ACK[] = {SIMATIC_DLE};
     link_begin(EMBED_FALSE, EMBED_FALSE);
-    TEST_ASSERT_TRUE(link_send(OWN, sizeof(OWN)));
-    link_take(PARTNER, sizeof(PARTNER));
+    TEST_ASSERT_TRUE(link_send(OWN, EMBED_SIZEOF(OWN)));
+    link_take(PARTNER, EMBED_SIZEOF(PARTNER));
     TEST_ASSERT_EQUAL_INT(1, g_rx_calls);
     TEST_ASSERT_EQUAL_HEX8(0x42u, g_rx[0]);
     TEST_ASSERT_FALSE(link_idle());
-    link_take(ACK, sizeof(ACK));
-    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), g_tx_n);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_tx, sizeof(WANT));
-    link_take(ACK, sizeof(ACK));
+    link_take(ACK, EMBED_SIZEOF(ACK));
+    TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), g_tx_n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_tx, EMBED_SIZEOF(WANT));
+    link_take(ACK, EMBED_SIZEOF(ACK));
     TEST_ASSERT_TRUE(link_idle());
 
     // The partner stops in the middle of its block. The own block then starts with its STX.
     setUp();
-    TEST_ASSERT_TRUE(link_send(OWN, sizeof(OWN)));
+    TEST_ASSERT_TRUE(link_send(OWN, EMBED_SIZEOF(OWN)));
     link_take(PARTNER, 2u);
     link_tick(PROTOCORE_SIMATIC_ZVZ_MS);
     TEST_ASSERT_EQUAL_UINT(4u, g_tx_n);
@@ -1182,16 +1182,16 @@ void test_each_short_buffer_gives_no_block(void)
     for (int with_bcc = 0; with_bcc < 2; with_bcc++)
     {
         const embed_word need = with_bcc != 0 ? 7u : 6u;
-        for (embed_word cap = 0u; cap <= sizeof(buf); cap++)
+        for (embed_word cap = 0u; cap <= EMBED_SIZEOF(buf); cap++)
         {
             SimaticV.build_block_3964r_args = (SimaticBuildBlock3964rArgs){
-                .buf = buf, .cap = cap, .data = DATA, .len = sizeof(DATA), .with_bcc = with_bcc != 0};
+                .buf = buf, .cap = cap, .data = DATA, .len = EMBED_SIZEOF(DATA), .with_bcc = with_bcc != 0};
             Simatic.build_block_3964r(protocore_simatic_span());
             TEST_ASSERT_EQUAL_UINT(cap < need ? 0u : need, SimaticV.n);
         }
     }
     // A block with no payload is DLE ETX alone.
-    SimaticV.build_block_3964r_args = (SimaticBuildBlock3964rArgs){.buf = buf, .cap = sizeof(buf)};
+    SimaticV.build_block_3964r_args = (SimaticBuildBlock3964rArgs){.buf = buf, .cap = EMBED_SIZEOF(buf)};
     Simatic.build_block_3964r(protocore_simatic_span());
     TEST_ASSERT_EQUAL_UINT(2u, SimaticV.n);
 }
@@ -1202,10 +1202,10 @@ void test_a_doubled_dle_past_the_output_is_refused(void)
     static const embed_u8 BLOCK[] = {SIMATIC_DLE, SIMATIC_DLE, SIMATIC_DLE, SIMATIC_ETX};
     embed_u8 out[1];
     embed_word olen = 0u;
-    for (embed_word cap = 0u; cap <= sizeof(out); cap++)
+    for (embed_word cap = 0u; cap <= EMBED_SIZEOF(out); cap++)
     {
         SimaticV.parse_block_3964r_args = (SimaticParseBlock3964rArgs){
-            .buf = BLOCK, .len = sizeof(BLOCK), .out = out, .out_cap = cap, .out_len = &olen};
+            .buf = BLOCK, .len = EMBED_SIZEOF(BLOCK), .out = out, .out_cap = cap, .out_len = &olen};
         Simatic.parse_block_3964r(protocore_simatic_span());
         TEST_ASSERT_EQUAL(cap == 1u, SimaticV.ok);
     }
@@ -1218,13 +1218,13 @@ void test_a_block_with_no_bcc_ends_at_etx(void)
 {
     static const embed_u8 PARTNER[] = {SIMATIC_STX, 0x42u, SIMATIC_DLE, SIMATIC_DLE, SIMATIC_DLE, SIMATIC_ETX};
     link_begin(EMBED_TRUE, EMBED_FALSE);
-    link_take(PARTNER, sizeof(PARTNER));
+    link_take(PARTNER, EMBED_SIZEOF(PARTNER));
     TEST_ASSERT_EQUAL_INT(1, g_rx_calls);
     TEST_ASSERT_EQUAL_UINT(2u, g_rx_n);
     TEST_ASSERT_TRUE(link_idle());
 
     s_link.rx = EMBED_NULL;
-    link_take(PARTNER, sizeof(PARTNER));
+    link_take(PARTNER, EMBED_SIZEOF(PARTNER));
     TEST_ASSERT_EQUAL_INT(1, g_rx_calls);
     TEST_ASSERT_EQUAL_UINT(4u, g_tx_n);
     TEST_ASSERT_EQUAL_HEX8(SIMATIC_DLE, g_tx[3]);
@@ -1237,18 +1237,18 @@ void test_a_receive_with_an_error_gets_a_nak(void)
     static const embed_u8 START[] = {SIMATIC_STX};
     static const embed_u8 TEXT[] = {0x55u};
     link_begin(EMBED_TRUE, EMBED_TRUE);
-    link_take(WRONG, sizeof(WRONG));
+    link_take(WRONG, EMBED_SIZEOF(WRONG));
     TEST_ASSERT_EQUAL_UINT(2u, g_tx_n);
     TEST_ASSERT_EQUAL_HEX8(SIMATIC_NAK, g_tx[1]);
     TEST_ASSERT_TRUE(link_idle());
 
-    link_take(START, sizeof(START));
+    link_take(START, EMBED_SIZEOF(START));
     for (embed_word i = 0u; i < PROTOCORE_SIMATIC_BLOCK_MAX; i++)
     {
-        link_take(TEXT, sizeof(TEXT));
+        link_take(TEXT, EMBED_SIZEOF(TEXT));
     }
     TEST_ASSERT_EQUAL_UINT(3u, g_tx_n);
-    link_take(TEXT, sizeof(TEXT));
+    link_take(TEXT, EMBED_SIZEOF(TEXT));
     TEST_ASSERT_EQUAL_UINT(4u, g_tx_n);
     TEST_ASSERT_EQUAL_HEX8(SIMATIC_NAK, g_tx[3]);
     TEST_ASSERT_TRUE(link_idle());
@@ -1262,16 +1262,16 @@ void test_an_octet_out_of_place_has_no_effect(void)
     static const embed_u8 TEXT[] = {0x55u};
     static const embed_u8 ACK[] = {SIMATIC_DLE};
     link_begin(EMBED_TRUE, EMBED_FALSE);
-    link_take(TEXT, sizeof(TEXT));
+    link_take(TEXT, EMBED_SIZEOF(TEXT));
     TEST_ASSERT_TRUE(link_idle());
-    TEST_ASSERT_TRUE(link_send(TEXT, sizeof(TEXT)));
-    link_take(TEXT, sizeof(TEXT));
+    TEST_ASSERT_TRUE(link_send(TEXT, EMBED_SIZEOF(TEXT)));
+    link_take(TEXT, EMBED_SIZEOF(TEXT));
     TEST_ASSERT_EQUAL_UINT(1u, g_tx_n);
-    link_take(ACK, sizeof(ACK));
+    link_take(ACK, EMBED_SIZEOF(ACK));
     TEST_ASSERT_EQUAL_UINT(4u, g_tx_n);
-    link_take(TEXT, sizeof(TEXT));
+    link_take(TEXT, EMBED_SIZEOF(TEXT));
     TEST_ASSERT_FALSE(link_idle());
-    link_take(ACK, sizeof(ACK));
+    link_take(ACK, EMBED_SIZEOF(ACK));
     TEST_ASSERT_TRUE(link_idle());
 }
 
@@ -1282,21 +1282,21 @@ void test_a_partner_that_never_agrees_ends_the_job(void)
     static const embed_u8 ACK[] = {SIMATIC_DLE};
     static const embed_u8 NAK[] = {SIMATIC_NAK};
     link_begin(EMBED_TRUE, EMBED_FALSE);
-    TEST_ASSERT_TRUE(link_send(TEXT, sizeof(TEXT)));
+    TEST_ASSERT_TRUE(link_send(TEXT, EMBED_SIZEOF(TEXT)));
     for (int i = 0; i < SIMATIC_MAX_CONN_RETRY; i++)
     {
         TEST_ASSERT_FALSE(link_idle());
-        link_take(NAK, sizeof(NAK));
+        link_take(NAK, EMBED_SIZEOF(NAK));
     }
     TEST_ASSERT_TRUE(link_idle());
     TEST_ASSERT_EQUAL_UINT((embed_word)SIMATIC_MAX_CONN_RETRY, g_tx_n);
 
-    TEST_ASSERT_TRUE(link_send(TEXT, sizeof(TEXT)));
+    TEST_ASSERT_TRUE(link_send(TEXT, EMBED_SIZEOF(TEXT)));
     embed_u32 now_ms = 0u;
     for (int i = 0; i < SIMATIC_MAX_BLOCK_RETRY; i++)
     {
         TEST_ASSERT_FALSE(link_idle());
-        link_take(ACK, sizeof(ACK));
+        link_take(ACK, EMBED_SIZEOF(ACK));
         now_ms += PROTOCORE_SIMATIC_QVZ_MS;
         link_tick(now_ms);
     }
@@ -1311,7 +1311,7 @@ void test_rk512_absent_operands(void)
     embed_u8 buf[8];
     embed_u16 status = 0u;
     SimaticV.build_send_rk512_args =
-        (SimaticBuildSendRk512Args){.buf = buf, .cap = sizeof(buf), .area = RK512_AREA_DB, .dbnr = 1u};
+        (SimaticBuildSendRk512Args){.buf = buf, .cap = EMBED_SIZEOF(buf), .area = RK512_AREA_DB, .dbnr = 1u};
     Simatic.build_send_rk512(protocore_simatic_span());
     TEST_ASSERT_EQUAL_UINT(8u, SimaticV.n);
     SimaticV.build_send_rk512_args.wcount = 1u;
@@ -1322,7 +1322,7 @@ void test_rk512_absent_operands(void)
     TEST_ASSERT_EQUAL_UINT(0u, SimaticV.n);
 
     SimaticV.parse_reaction_rk512_args =
-        (SimaticParseReactionRk512Args){.buf = REACTION, .len = sizeof(REACTION), .status = &status};
+        (SimaticParseReactionRk512Args){.buf = REACTION, .len = EMBED_SIZEOF(REACTION), .status = &status};
     Simatic.parse_reaction_rk512(protocore_simatic_span());
     TEST_ASSERT_TRUE(SimaticV.ok);
     TEST_ASSERT_EQUAL_HEX16(0x0102u, status);
@@ -1330,7 +1330,7 @@ void test_rk512_absent_operands(void)
     Simatic.parse_reaction_rk512(protocore_simatic_span());
     TEST_ASSERT_FALSE(SimaticV.ok);
     SimaticV.parse_reaction_rk512_args =
-        (SimaticParseReactionRk512Args){.buf = EMBED_NULL, .len = sizeof(REACTION), .status = &status};
+        (SimaticParseReactionRk512Args){.buf = EMBED_NULL, .len = EMBED_SIZEOF(REACTION), .status = &status};
     Simatic.parse_reaction_rk512(protocore_simatic_span());
     TEST_ASSERT_FALSE(SimaticV.ok);
 }

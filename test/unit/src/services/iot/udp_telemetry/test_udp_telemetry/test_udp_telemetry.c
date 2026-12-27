@@ -79,7 +79,7 @@ static void stamp(embed_i64 unix_ns)
 void test_published_point(void)
 {
     static const char WANT[] = "weather,location=us-midwest temperature=82 1465839830100400200";
-    open_line("weather", sizeof(g_line));
+    open_line("weather", EMBED_SIZEOF(g_line));
     tag("location", "us-midwest");
     field_float("temperature", 82.0f, 0);
     stamp(1465839830100400200LL);
@@ -98,7 +98,7 @@ void test_published_point(void)
 void test_published_tag_escaping(void)
 {
     static const char WANT[] = "myMeasurement,tag\\ Key1=tag\\ Value1,tag\\ Key2=tag\\ Value2 fieldKey=100";
-    open_line("myMeasurement", sizeof(g_line));
+    open_line("myMeasurement", EMBED_SIZEOF(g_line));
     tag("tag Key1", "tag Value1");
     tag("tag Key2", "tag Value2");
     field_float("fieldKey", 100.0f, 0);
@@ -111,7 +111,7 @@ void test_published_tag_escaping(void)
 void test_tag_escapes_comma_and_equals(void)
 {
     static const char WANT[] = "m,a\\,b\\=c=x\\,y\\=z fieldKey=1i";
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     tag("a,b=c", "x,y=z");
     field_int("fieldKey", 1);
     TEST_ASSERT_TRUE(UdpTelemetryV.ok);
@@ -123,23 +123,23 @@ void test_tag_escapes_comma_and_equals(void)
 // -9223372036854775808i and 9223372036854775807i.
 void test_published_integer_fields(void)
 {
-    open_line("myMeasurement", sizeof(g_line));
+    open_line("myMeasurement", EMBED_SIZEOF(g_line));
     field_int("fieldKey", 1);
     TEST_ASSERT_EQUAL_STRING("myMeasurement fieldKey=1i", g_line);
 
-    open_line("myMeasurement", sizeof(g_line));
+    open_line("myMeasurement", EMBED_SIZEOF(g_line));
     field_int("fieldKey", 12485903);
     TEST_ASSERT_EQUAL_STRING("myMeasurement fieldKey=12485903i", g_line);
 
-    open_line("myMeasurement", sizeof(g_line));
+    open_line("myMeasurement", EMBED_SIZEOF(g_line));
     field_int("fieldKey", -12485903);
     TEST_ASSERT_EQUAL_STRING("myMeasurement fieldKey=-12485903i", g_line);
 
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     field_int("v", (embed_i64)-9223372036854775807LL - 1);
     TEST_ASSERT_EQUAL_STRING("m v=-9223372036854775808i", g_line);
 
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     field_int("v", 9223372036854775807LL);
     TEST_ASSERT_EQUAL_STRING("m v=9223372036854775807i", g_line);
 }
@@ -148,19 +148,19 @@ void test_published_integer_fields(void)
 // myMeasurement fieldKey=1u and fieldKey=12485903u, bounded by 0u and 18446744073709551615u.
 void test_published_unsigned_fields(void)
 {
-    open_line("myMeasurement", sizeof(g_line));
+    open_line("myMeasurement", EMBED_SIZEOF(g_line));
     field_uint("fieldKey", 1u);
     TEST_ASSERT_EQUAL_STRING("myMeasurement fieldKey=1u", g_line);
 
-    open_line("myMeasurement", sizeof(g_line));
+    open_line("myMeasurement", EMBED_SIZEOF(g_line));
     field_uint("fieldKey", 12485903u);
     TEST_ASSERT_EQUAL_STRING("myMeasurement fieldKey=12485903u", g_line);
 
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     field_uint("v", 0u);
     TEST_ASSERT_EQUAL_STRING("m v=0u", g_line);
 
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     field_uint("v", 18446744073709551615ull);
     TEST_ASSERT_EQUAL_STRING("m v=18446744073709551615u", g_line);
 }
@@ -169,11 +169,11 @@ void test_published_unsigned_fields(void)
 // myMeasurement fieldKey=1.0. The decimals argument fixes how many digits follow the point.
 void test_published_float_field(void)
 {
-    open_line("myMeasurement", sizeof(g_line));
+    open_line("myMeasurement", EMBED_SIZEOF(g_line));
     field_float("fieldKey", 1.0f, 1);
     TEST_ASSERT_EQUAL_STRING("myMeasurement fieldKey=1.0", g_line);
 
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     field_float("v", -1.5f, 3);
     TEST_ASSERT_EQUAL_STRING("m v=-1.500", g_line);
 }
@@ -184,7 +184,7 @@ void test_published_float_field(void)
 void test_field_set_separators(void)
 {
     static const char WANT[] = "m,t=v a=1i,b=2u,c=3.5 7";
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     tag("t", "v");
     field_int("a", 1);
     field_uint("b", 2u);
@@ -209,7 +209,7 @@ void test_field_set_separators(void)
 // measurement with tags, is not a point yet.
 void test_a_point_needs_a_field(void)
 {
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     TEST_ASSERT_FALSE(UdpTelemetryV.ok);
     TEST_ASSERT_FALSE(UdpTelemetryV.overflow);
 
@@ -224,7 +224,7 @@ void test_a_point_needs_a_field(void)
 // appended after a field would read as part of the field set. The line is failed instead.
 void test_tag_after_a_field_is_refused(void)
 {
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     field_int("a", 1);
     TEST_ASSERT_TRUE(UdpTelemetryV.ok);
 
@@ -237,7 +237,7 @@ void test_tag_after_a_field_is_refused(void)
 // The timestamp trails the field set. Thus a line with no field has no point to stamp.
 void test_timestamp_before_any_field_is_refused(void)
 {
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     tag("t", "v");
     stamp(1);
     TEST_ASSERT_FALSE(UdpTelemetryV.ok);
@@ -270,7 +270,7 @@ void test_measurement_reopens_the_line(void)
     field_int("k", 1);
     TEST_ASSERT_TRUE(UdpTelemetryV.overflow);
 
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     TEST_ASSERT_FALSE(UdpTelemetryV.overflow);
     field_int("a", 1);
     TEST_ASSERT_TRUE(UdpTelemetryV.ok);
@@ -280,7 +280,7 @@ void test_measurement_reopens_the_line(void)
 // n counts the octets the line holds, the NUL excluded, and the buffer is terminated at that index.
 void test_length_excludes_the_terminator(void)
 {
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     field_int("a", 1);
     TEST_ASSERT_EQUAL_UINT(6u, UdpTelemetryV.n); // "m a=1i"
     TEST_ASSERT_EQUAL_CHAR('\0', g_line[UdpTelemetryV.n]);
@@ -303,7 +303,7 @@ void test_null_buffer_is_refused(void)
 // A EMBED_NULL measurement opens the line with nothing. Thus the point starts at its field set.
 void test_null_measurement_opens_an_empty_line(void)
 {
-    open_line(EMBED_NULL, sizeof(g_line));
+    open_line(EMBED_NULL, EMBED_SIZEOF(g_line));
     field_int("a", 1);
     TEST_ASSERT_TRUE(UdpTelemetryV.ok);
     TEST_ASSERT_EQUAL_STRING(" a=1i", g_line);
@@ -319,7 +319,7 @@ void test_send_refuses_without_a_network_stack(void)
     UdpTelemetry.begin(protocore_udp_telemetry_span());
     TEST_ASSERT_FALSE(UdpTelemetryV.ok);
 
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     field_int("a", 1);
     TEST_ASSERT_TRUE(UdpTelemetryV.ok); // the line itself is a complete point
 
@@ -335,7 +335,7 @@ void test_send_refuses_without_a_network_stack(void)
 // A line that is not a point sends nothing, whether or not a stack is underneath.
 void test_write_refuses_an_incomplete_line(void)
 {
-    open_line("m", sizeof(g_line));
+    open_line("m", EMBED_SIZEOF(g_line));
     UdpTelemetry.write(protocore_udp_telemetry_span()); // no field set
     TEST_ASSERT_FALSE(UdpTelemetryV.ok);
 }

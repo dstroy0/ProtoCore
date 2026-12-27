@@ -40,7 +40,8 @@ int protocore_http_range_http_parse_byte_range(embed_u8 *work, const char *hdr, 
     {
         p++;
     }
-    if (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p, .cap = MAX_VAL_LEN, .other = ",", .other_cap = sizeof(","),
+    if (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p, .cap = MAX_VAL_LEN, .other = ",",
+                   .other_cap = EMBED_SIZEOF(","),
                    .ci = EMBED_FALSE)) // multi-range not supported -> fall back to full 200
     {
         return 0;

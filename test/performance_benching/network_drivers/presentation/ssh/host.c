@@ -17,9 +17,11 @@
 #include "host_bench.h"
 
 EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 g_work[2048]; // the working set of each call, one at a time
-EMBED_STATIC_ASSERT(IDEMIP_ED25519_WORK_BYTES <= sizeof(g_work), "the working set must hold an Ed25519 signature");
-EMBED_STATIC_ASSERT(IDEMIP_X25519_WORK_BYTES <= sizeof(g_work), "the working set must hold an X25519 ladder");
-EMBED_STATIC_ASSERT(IDEMIP_CHACHA20_POLY1305_SSH_WORK_BYTES <= sizeof(g_work), "the working set must hold a packet");
+EMBED_STATIC_ASSERT(IDEMIP_ED25519_WORK_BYTES <= EMBED_SIZEOF(g_work),
+                    "the working set must hold an Ed25519 signature");
+EMBED_STATIC_ASSERT(IDEMIP_X25519_WORK_BYTES <= EMBED_SIZEOF(g_work), "the working set must hold an X25519 ladder");
+EMBED_STATIC_ASSERT(IDEMIP_CHACHA20_POLY1305_SSH_WORK_BYTES <= EMBED_SIZEOF(g_work),
+                    "the working set must hold a packet");
 
 int main(void)
 {
@@ -41,7 +43,7 @@ int main(void)
     x25519.public_key(g_work, PEER_SCALAR, peer);
     HBENCH_NS(2000, (void)x25519.shared(g_work, SCALAR, peer, secret), nanos);
     hbench_row("ssh", "x25519 shared (KEX secret)", nanos, 0);
-    HBENCH_NS(2000, ed25519.sign(g_work, SEED, HASH, sizeof(HASH), sig), nanos);
+    HBENCH_NS(2000, ed25519.sign(g_work, SEED, HASH, EMBED_SIZEOF(HASH), sig), nanos);
     hbench_row("ssh", "ed25519 sign (host key)", nanos, 0);
     HBENCH_NS(20000, chacha20_poly1305_ssh.seal(g_work, KEY, 7u, packet, packet, 1024u), nanos);
     hbench_row("ssh", "chacha20-poly1305 seal (1 KB)", nanos, 1024.0);

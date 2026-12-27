@@ -531,7 +531,7 @@ static void live_frames(unsigned count)
 {
     for (unsigned i = 0; i < count; i++)
     {
-        TEST_ASSERT_TRUE(protocore_phy_mock_deliver(LIVE_FRAME, (embed_u16)sizeof(LIVE_FRAME), -60, 0));
+        TEST_ASSERT_TRUE(protocore_phy_mock_deliver(LIVE_FRAME, (embed_u16)EMBED_SIZEOF(LIVE_FRAME), -60, 0));
     }
 }
 
@@ -657,7 +657,7 @@ void test_end_stops_the_capture_and_the_schedule(void)
     live_clock(0u);
     TEST_ASSERT_TRUE(live_begin(&cfg));
     MdnsAdaptive.end(protocore_mdns_adaptive_span());
-    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(LIVE_FRAME, (embed_u16)sizeof(LIVE_FRAME), -60, 0));
+    TEST_ASSERT_FALSE(protocore_phy_mock_deliver(LIVE_FRAME, (embed_u16)EMBED_SIZEOF(LIVE_FRAME), -60, 0));
 
     live_tick(LIVE_FLOOR_MS * 2u);
     TEST_ASSERT_EQUAL_UINT32(0u, live_announces());

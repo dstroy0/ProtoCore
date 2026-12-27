@@ -47,11 +47,11 @@ int main(void)
 {
     const char *const args[] = {"SET", "pc:sensor:temp", "21.4"};
     char cmd[128];
-    embed_word clen = resp_encode(cmd, sizeof(cmd), args, 3);
+    embed_word clen = resp_encode(cmd, EMBED_SIZEOF(cmd), args, 3);
 
     // A representative RESP2 array reply (what a HGETALL / MGET returns).
     const embed_u8 reply[] = "*3\r\n$5\r\nhello\r\n:12345\r\n$-1\r\n";
-    const embed_word rlen = sizeof(reply) - 1;
+    const embed_word rlen = EMBED_SIZEOF(reply) - 1;
 
     hbench_header();
 
@@ -59,7 +59,7 @@ int main(void)
     {
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(2000000, sink += resp_encode(cmd, sizeof(cmd), args, 3), ns);
+        HBENCH_NS(2000000, sink += resp_encode(cmd, EMBED_SIZEOF(cmd), args, 3), ns);
         hbench_row("redis-resp", "encode SET command", ns, (double)clen);
         (void)sink;
     }

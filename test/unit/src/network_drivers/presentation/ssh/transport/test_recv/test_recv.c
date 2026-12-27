@@ -58,7 +58,7 @@ static void on_message(embed_u8 conn, embed_u8 type, const embed_u8 *payload, em
     {
         TEST_ASSERT_EQUAL_MEMORY(s_expect, payload, len);
     }
-    if (len <= sizeof(s_seen))
+    if (len <= EMBED_SIZEOF(s_seen))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_seen, .src = payload, .bytes = len);
     }
@@ -69,8 +69,8 @@ void setUp(void)
     s_seen_count = 0u;
     s_seen_len = 0u;
     s_digest = EMBED_NULL;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_K, .val = 0x5A, .bytes = sizeof(s_K));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_H, .val = 0xA5, .bytes = sizeof(s_H));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_K, .val = 0x5A, .bytes = EMBED_SIZEOF(s_K));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_H, .val = 0xA5, .bytes = EMBED_SIZEOF(s_H));
 }
 
 void tearDown(void)
@@ -97,8 +97,8 @@ static void keys_for(embed_u8 cipher, embed_u8 mac)
                              .K_be = s_K,
                              .H = s_H,
                              .session_id = s_H,
-                             .h_len = sizeof(s_H),
-                             .sid_len = sizeof(s_H),
+                             .h_len = EMBED_SIZEOF(s_H),
+                             .sid_len = EMBED_SIZEOF(s_H),
                              .k_is_string = EMBED_FALSE,
                              .is512 = EMBED_FALSE};
     ssh_kex_install_keys(SERVER, &in);
@@ -127,7 +127,8 @@ static embed_word frame_ignore(void)
 {
     const SshDir dir = server_out();
     embed_word len = 0u;
-    TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(SERVER, IGNORE, sizeof(IGNORE), s_wire, &len, sizeof(s_wire), &dir));
+    TEST_ASSERT_EQUAL_INT(0,
+                          ssh_pkt_send(SERVER, IGNORE, EMBED_SIZEOF(IGNORE), s_wire, &len, EMBED_SIZEOF(s_wire), &dir));
     return len;
 }
 
@@ -153,7 +154,7 @@ static const RecvMode MODES[] = {
     {SSH_CIPHER_AES256CTR, SSH_MAC_HMAC_SHA256, "aes256-ctr, hmac-sha2-256"},
     {SSH_CIPHER_AES256CTR, SSH_MAC_HMAC_SHA512, "aes256-ctr, hmac-sha2-512"},
 };
-#define MODE_COUNT (sizeof(MODES) / sizeof(MODES[0]))
+#define MODE_COUNT (EMBED_SIZEOF(MODES) / EMBED_SIZEOF(MODES[0]))
 
 // Sec 6: the client reads the payload that the server framed, in each mode. Two packets in one read give two messages.
 void test_s6_each_mode_carries_the_payload(void)
@@ -164,17 +165,18 @@ void test_s6_each_mode_carries_the_payload(void)
         const embed_word first = frame_ignore();
         const SshDir dir = server_out();
         embed_word second = 0u;
-        TEST_ASSERT_EQUAL_INT_MESSAGE(
-            0, ssh_pkt_send(SERVER, IGNORE, sizeof(IGNORE), s_wire + first, &second, sizeof(s_wire) - first, &dir),
-            MODES[k].name);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0,
+                                      ssh_pkt_send(SERVER, IGNORE, EMBED_SIZEOF(IGNORE), s_wire + first, &second,
+                                                   EMBED_SIZEOF(s_wire) - first, &dir),
+                                      MODES[k].name);
         // The frame holds no plaintext: the payload is not at its offset of an unencrypted packet (sec 6).
         TEST_ASSERT_NOT_EQUAL_INT_MESSAGE(
-            0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_wire + 5, .other = IGNORE, .bytes = sizeof(IGNORE)),
+            0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_wire + 5, .other = IGNORE, .bytes = EMBED_SIZEOF(IGNORE)),
             MODES[k].name);
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads(s_wire, first + second), MODES[k].name);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u, s_seen_count, MODES[k].name);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(IGNORE), s_seen_len, MODES[k].name);
-        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(IGNORE, s_seen, sizeof(IGNORE), MODES[k].name);
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(EMBED_SIZEOF(IGNORE), s_seen_len, MODES[k].name);
+        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(IGNORE, s_seen, EMBED_SIZEOF(IGNORE), MODES[k].name);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u, ssh_pkt[CLIENT].seq_no_recv, MODES[k].name);
         s_seen_count = 0u;
     }
@@ -218,7 +220,7 @@ void test_s6_1_a_length_past_the_region_ends_the_connection(void)
     for (embed_word k = 1u; k < 4u; k++)
     {
         keys_for(MODES[k].cipher, MODES[k].mac);
-        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, client_reads(TOO_LONG, sizeof(TOO_LONG)), MODES[k].name);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, client_reads(TOO_LONG, EMBED_SIZEOF(TOO_LONG)), MODES[k].name);
         TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, ssh_pkt[CLIENT].rx_len, MODES[k].name);
     }
 }
@@ -230,8 +232,8 @@ void test_rfc5647_s7_2_a_length_off_the_block_ends_the_connection(void)
     static const embed_u8 OFF_BLOCK[] = {0x00, 0x00, 0x00, 0x14};
     static const embed_u8 EMPTY[] = {0x00, 0x00, 0x00, 0x00};
     keys_for(SSH_CIPHER_AES256GCM, SSH_MAC_HMAC_SHA256);
-    TEST_ASSERT_EQUAL_INT(-1, client_reads(OFF_BLOCK, sizeof(OFF_BLOCK)));
-    TEST_ASSERT_EQUAL_INT(-1, client_reads(EMPTY, sizeof(EMPTY)));
+    TEST_ASSERT_EQUAL_INT(-1, client_reads(OFF_BLOCK, EMBED_SIZEOF(OFF_BLOCK)));
+    TEST_ASSERT_EQUAL_INT(-1, client_reads(EMPTY, EMBED_SIZEOF(EMPTY)));
 }
 
 // Sec 6.4: the sequence number must not wrap. The aes256-gcm tag does not cover it (RFC 5647 sec 7.1). Thus a packet
@@ -256,7 +258,8 @@ void test_s6_4_the_server_frames_no_packet_at_the_close_limit(void)
     TEST_ASSERT_EQUAL_UINT32(1u, s_seen_count);
     const SshDir dir = server_out();
     embed_word refused = 0u;
-    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_send(SERVER, IGNORE, sizeof(IGNORE), s_wire, &refused, sizeof(s_wire), &dir));
+    TEST_ASSERT_EQUAL_INT(
+        -1, ssh_pkt_send(SERVER, IGNORE, EMBED_SIZEOF(IGNORE), s_wire, &refused, EMBED_SIZEOF(s_wire), &dir));
 }
 
 // A sequence number that differs from the one of the server fails the MAC of each aes256-ctr mode (sec 6.4). Under
@@ -303,7 +306,7 @@ void test_s6_a_bad_length_ends_the_connection_at_once(void)
     static const embed_u32 BAD[] = {0u, 0xFFFFFFFCu, 0xFFFFFFFFu, PROTOCORE_SSH_PACKET_LIMIT};
     for (embed_word k = 0u; k < MODE_COUNT; k++)
     {
-        for (embed_word b = 0u; b < sizeof(BAD) / sizeof(BAD[0]); b++)
+        for (embed_word b = 0u; b < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); b++)
         {
             keys_for(MODES[k].cipher, MODES[k].mac);
             const embed_word len = frame_ignore();
@@ -313,7 +316,7 @@ void test_s6_a_bad_length_ends_the_connection_at_once(void)
             const embed_u32 framed = (embed_u32)(len - 4u - tag_of(&MODES[k]));
             embed_u8 change[4];
             put_u32(change, in_the_clear ? BAD[b] : (framed ^ BAD[b]));
-            for (embed_word o = 0u; o < sizeof(change); o++)
+            for (embed_word o = 0u; o < EMBED_SIZEOF(change); o++)
             {
                 s_wire[o] = in_the_clear ? change[o] : (embed_u8)(s_wire[o] ^ change[o]);
             }
@@ -334,13 +337,13 @@ static void mac_of(const RecvMode *mode, const embed_u8 *key, embed_u32 seq, con
     if (ssh_mac_len(mode->mac) == 64u)
     {
         sha512.hmac_begin(work, key, 64u);
-        sha512.take(work, number, sizeof(number));
+        sha512.take(work, number, EMBED_SIZEOF(number));
         sha512.take(work, data, len);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = sha512.hmac_finish(work), .bytes = IDEMIP_SHA512_LEN);
         return;
     }
     sha256.hmac_begin(work, key, 32u);
-    sha256.take(work, number, sizeof(number));
+    sha256.take(work, number, EMBED_SIZEOF(number));
     sha256.take(work, data, len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = sha256.hmac_finish(work), .bytes = IDEMIP_SHA256_LEN);
 }
@@ -354,10 +357,10 @@ static embed_word seal(const RecvMode *mode, embed_u8 pad_len, embed_u32 seq)
     const embed_bool etm = ssh_mac_is_etm(mode->mac);
     // Encrypt-and-MAC counts the length field in the cipher blocks, and each other mode does not (sec 6)
     const embed_u32 packet_len = (mode->cipher == SSH_CIPHER_AES256CTR && !etm) ? 28u : 32u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_wire, .val = 0, .bytes = sizeof(s_wire));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_wire, .val = 0, .bytes = EMBED_SIZEOF(s_wire));
     put_u32(s_wire, packet_len);
     s_wire[4] = pad_len;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_wire + 5, .src = IGNORE, .bytes = sizeof(IGNORE));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_wire + 5, .src = IGNORE, .bytes = EMBED_SIZEOF(IGNORE));
     if (mode->cipher == SSH_CIPHER_CHACHA20POLY1305)
     {
         chacha20_poly1305_ssh.seal(work, km->chacha_key_s2c, seq, s_wire, s_wire, 4u + packet_len);
@@ -407,7 +410,7 @@ void test_s6_a_bad_frame_under_a_good_tag_ends_the_connection(void)
         keys_for(MODES[k].cipher, MODES[k].mac);
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads(s_wire, seal(&MODES[k], 19u, 0u)), MODES[k].name);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);
-        for (embed_word b = 0u; b < sizeof(bad); b++)
+        for (embed_word b = 0u; b < EMBED_SIZEOF(bad); b++)
         {
             keys_for(MODES[k].cipher, MODES[k].mac);
             TEST_ASSERT_EQUAL_INT_MESSAGE(-1, client_reads(s_wire, seal(&MODES[k], bad[b], 0u)), MODES[k].name);
@@ -440,7 +443,7 @@ static embed_word pool_fill(void)
     embed_word held = 0u;
     for (embed_word size = SSH_PKT_BUF_SIZE; size >= 16u; size /= 2u)
     {
-        while (held < sizeof(s_hog) / sizeof(s_hog[0]))
+        while (held < EMBED_SIZEOF(s_hog) / EMBED_SIZEOF(s_hog[0]))
         {
             void *const cell = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
             if (cell == EMBED_NULL)
@@ -469,20 +472,20 @@ static void pool_empty(embed_word held)
 void test_no_mode_writes_over_the_messages_that_wait(void)
 {
     static embed_u8 s_expected[PROTOCORE_SSH_HELD_CAP];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_expected, .val = 0xC3, .bytes = sizeof(s_expected));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_expected, .val = 0xC3, .bytes = EMBED_SIZEOF(s_expected));
     for (embed_word k = 0u; k < MODE_COUNT; k++)
     {
         keys_for(MODES[k].cipher, MODES[k].mac);
         for (embed_u8 slot = 0u; slot < 2u; slot++)
         {
             embed_u8 *const waits = Ssh.conn_slot(protocore_ssh_span(), slot) + PROTOCORE_SSH_OFF_HELD;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = waits, .src = s_expected, .bytes = sizeof(s_expected));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = waits, .src = s_expected, .bytes = EMBED_SIZEOF(s_expected));
         }
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads(s_wire, frame_ignore()), MODES[k].name);
         for (embed_u8 slot = 0u; slot < 2u; slot++)
         {
             const embed_u8 *const waits = Ssh.conn_slot(protocore_ssh_span(), slot) + PROTOCORE_SSH_OFF_HELD;
-            TEST_ASSERT_EQUAL_MEMORY_MESSAGE(s_expected, waits, sizeof(s_expected), MODES[k].name);
+            TEST_ASSERT_EQUAL_MEMORY_MESSAGE(s_expected, waits, EMBED_SIZEOF(s_expected), MODES[k].name);
         }
     }
 }
@@ -497,16 +500,16 @@ void test_s6_each_payload_length_arrives_in_both_directions(void)
         keys_for(MODES[k].cipher, MODES[k].mac);
         const SshDir server = server_out();
         const SshDir client = client_in();
-        for (embed_word n = 1u; n <= sizeof(payload); n++)
+        for (embed_word n = 1u; n <= EMBED_SIZEOF(payload); n++)
         {
             embed_word len = 0u;
             s_seen_count = 0u;
-            TEST_ASSERT_EQUAL_INT_MESSAGE(0, ssh_pkt_send(SERVER, payload, n, s_wire, &len, sizeof(s_wire), &server),
-                                          MODES[k].name);
+            TEST_ASSERT_EQUAL_INT_MESSAGE(
+                0, ssh_pkt_send(SERVER, payload, n, s_wire, &len, EMBED_SIZEOF(s_wire), &server), MODES[k].name);
             TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads(s_wire, len), MODES[k].name);
             TEST_ASSERT_EQUAL_size_t_MESSAGE(n, s_seen_len, MODES[k].name);
-            TEST_ASSERT_EQUAL_INT_MESSAGE(0, ssh_pkt_send(CLIENT, payload, n, s_wire, &len, sizeof(s_wire), &client),
-                                          MODES[k].name);
+            TEST_ASSERT_EQUAL_INT_MESSAGE(
+                0, ssh_pkt_send(CLIENT, payload, n, s_wire, &len, EMBED_SIZEOF(s_wire), &client), MODES[k].name);
             TEST_ASSERT_EQUAL_INT_MESSAGE(0, ssh_pkt_recv(SERVER, s_wire, len, on_message, &server), MODES[k].name);
             TEST_ASSERT_EQUAL_size_t_MESSAGE(n, s_seen_len, MODES[k].name);
             TEST_ASSERT_EQUAL_MEMORY_MESSAGE(payload, s_seen, n, MODES[k].name);
@@ -541,12 +544,13 @@ void test_s6_a_packet_that_does_not_fit_is_not_sent(void)
         keys_for(MODES[k].cipher, MODES[k].mac);
         const SshDir dir = server_out();
         embed_word len = 0u;
-        TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(SERVER, IGNORE, sizeof(IGNORE), s_wire, &len, sizeof(s_wire), &dir));
+        TEST_ASSERT_EQUAL_INT(
+            0, ssh_pkt_send(SERVER, IGNORE, EMBED_SIZEOF(IGNORE), s_wire, &len, EMBED_SIZEOF(s_wire), &dir));
         const embed_u32 next = ssh_pkt[SERVER].seq_no_send;
         embed_word none = 0u;
-        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, ssh_pkt_send(SERVER, IGNORE, sizeof(IGNORE), s_wire, &none, len - 1u, &dir),
-                                      MODES[k].name);
-        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, ssh_pkt_send(SERVER, IGNORE, 0u, s_wire, &none, sizeof(s_wire), &dir),
+        TEST_ASSERT_EQUAL_INT_MESSAGE(
+            -1, ssh_pkt_send(SERVER, IGNORE, EMBED_SIZEOF(IGNORE), s_wire, &none, len - 1u, &dir), MODES[k].name);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(-1, ssh_pkt_send(SERVER, IGNORE, 0u, s_wire, &none, EMBED_SIZEOF(s_wire), &dir),
                                       MODES[k].name);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(next, ssh_pkt[SERVER].seq_no_send, MODES[k].name);
         TEST_ASSERT_EQUAL_size_t(0u, none);
@@ -591,14 +595,14 @@ static embed_u8 s_frame[SSH_RFC_MAX_PACKET];
 // message.
 static embed_word long_seen(embed_word short_len)
 {
-    return PROTOCORE_SSH_LONG_PACKETS ? short_len : sizeof(s_long);
+    return PROTOCORE_SSH_LONG_PACKETS ? short_len : EMBED_SIZEOF(s_long);
 }
 
 // The server frames s_long in s_frame with message number @p type, and gives the length of the frame.
 static embed_word frame_long(const RecvMode *mode, embed_u8 type)
 {
     keys_for(mode->cipher, mode->mac);
-    for (embed_word n = 0u; n < sizeof(s_long); n++)
+    for (embed_word n = 0u; n < EMBED_SIZEOF(s_long); n++)
     {
         s_long[n] = (embed_u8)(n * 7u);
     }
@@ -606,8 +610,8 @@ static embed_word frame_long(const RecvMode *mode, embed_u8 type)
     const SshDir dir = server_out();
     embed_word len = 0u;
     s_seen_count = 0u;
-    TEST_ASSERT_EQUAL_INT_MESSAGE(0, ssh_pkt_send(SERVER, s_long, sizeof(s_long), s_frame, &len, sizeof(s_frame), &dir),
-                                  mode->name);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(
+        0, ssh_pkt_send(SERVER, s_long, EMBED_SIZEOF(s_long), s_frame, &len, EMBED_SIZEOF(s_frame), &dir), mode->name);
     return len;
 }
 
@@ -627,10 +631,10 @@ static int client_reads_long(embed_word len, embed_word step)
 // less". The packet arrives in parts of each size, in each mode, and the packet after it arrives too.
 void test_s6_1_a_payload_of_32768_octets_arrives_in_each_mode(void)
 {
-    static const embed_word STEPS[] = {1u, 63u, 1460u, sizeof(s_frame)};
+    static const embed_word STEPS[] = {1u, 63u, 1460u, EMBED_SIZEOF(s_frame)};
     for (embed_word k = 0u; k < MODE_COUNT; k++)
     {
-        for (embed_word s = 0u; s < sizeof(STEPS) / sizeof(STEPS[0]); s++)
+        for (embed_word s = 0u; s < EMBED_SIZEOF(STEPS) / EMBED_SIZEOF(STEPS[0]); s++)
         {
             const embed_word len = frame_long(&MODES[k], SSH_MSG_IGNORE);
             s_expect = s_long;
@@ -648,7 +652,7 @@ void test_s6_1_a_payload_of_32768_octets_arrives_in_each_mode(void)
 // A long packet and the packet after it can arrive in one read.
 void test_a_packet_behind_a_long_one_arrives_with_it(void)
 {
-    static embed_u8 s_two[sizeof(s_frame) + SSH_WIRE_CAP];
+    static embed_u8 s_two[EMBED_SIZEOF(s_frame) + SSH_WIRE_CAP];
     for (embed_word k = 0u; k < MODE_COUNT; k++)
     {
         const embed_word first = frame_long(&MODES[k], SSH_MSG_IGNORE);
@@ -657,7 +661,7 @@ void test_a_packet_behind_a_long_one_arrives_with_it(void)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_two + first, .src = s_wire, .bytes = second);
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads(s_two, first + second), MODES[k].name);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u, s_seen_count, MODES[k].name);
-        TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(IGNORE), s_seen_len, MODES[k].name);
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(EMBED_SIZEOF(IGNORE), s_seen_len, MODES[k].name);
     }
 }
 
@@ -669,7 +673,7 @@ void test_s6_4_a_changed_long_packet_gives_no_message(void)
         const embed_word whole = frame_long(&MODES[k], SSH_MSG_IGNORE);
         const embed_word tag = whole - tag_of(&MODES[k]);
         const embed_word places[] = {5u, 300u, tag / 2u, tag - 1u, tag, whole - 1u};
-        for (embed_word p = 0u; p < sizeof(places) / sizeof(places[0]); p++)
+        for (embed_word p = 0u; p < EMBED_SIZEOF(places) / EMBED_SIZEOF(places[0]); p++)
         {
             const embed_word len = frame_long(&MODES[k], SSH_MSG_IGNORE);
             s_frame[places[p]] ^= 0x10u;
@@ -704,20 +708,21 @@ void test_s6_1_a_packet_of_35000_octets_arrives(void)
 {
     static const SshDir plain = {EMBED_FALSE, 0};
     static const embed_u8 PADDING[] = {255u, 4u, 3u};
-    for (embed_word p = 0u; p < sizeof(PADDING); p++)
+    for (embed_word p = 0u; p < EMBED_SIZEOF(PADDING); p++)
     {
         ssh_transport_init(CLIENT);
         ssh_pkt_init(CLIENT);
         s_seen_count = 0u;
-        put_u32(s_frame, (embed_u32)sizeof(s_frame) - 4u);
+        put_u32(s_frame, (embed_u32)EMBED_SIZEOF(s_frame) - 4u);
         s_frame[4] = PADDING[p];
         s_frame[5] = SSH_MSG_IGNORE;
         const embed_bool good = (embed_bool)(PADDING[p] >= 4u);
-        TEST_ASSERT_EQUAL_INT(good ? 0 : -1, ssh_pkt_recv(CLIENT, s_frame, sizeof(s_frame), on_message, &plain));
+        TEST_ASSERT_EQUAL_INT(good ? 0 : -1, ssh_pkt_recv(CLIENT, s_frame, EMBED_SIZEOF(s_frame), on_message, &plain));
         TEST_ASSERT_EQUAL_UINT32(good ? 1u : 0u, s_seen_count);
         if (good)
         {
-            TEST_ASSERT_EQUAL_size_t(PROTOCORE_SSH_LONG_PACKETS ? 1u : sizeof(s_frame) - 5u - PADDING[p], s_seen_len);
+            TEST_ASSERT_EQUAL_size_t(PROTOCORE_SSH_LONG_PACKETS ? 1u : EMBED_SIZEOF(s_frame) - 5u - PADDING[p],
+                                     s_seen_len);
         }
     }
 }
@@ -732,7 +737,7 @@ static void kexinit_long(embed_word total)
     static embed_u8 s_kexinit[PROTOCORE_SSH_KEXINIT_S_MAX];
     SshTransportV.slot = CLIENT;
     SshTransportV.out_args.out = s_kexinit;
-    SshTransportV.out_args.cap = sizeof(s_kexinit);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(s_kexinit);
     SshTransport.kexinit_build(protocore_ssh_transport_span());
     TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
     const embed_word whole = SshTransportV.out_args.out_len;
@@ -774,7 +779,7 @@ void test_s7_1_a_long_kexinit_passes_in_parts(void)
     for (embed_word k = 0u; k < MODE_COUNT; k++)
     {
         keys_for(MODES[k].cipher, MODES[k].mac);
-        kexinit_long(sizeof(s_long));
+        kexinit_long(EMBED_SIZEOF(s_long));
         server_takes_kexinit(s_long, whole);
         const SshSession expected = ssh_sess[SERVER];
 
@@ -784,7 +789,8 @@ void test_s7_1_a_long_kexinit_passes_in_parts(void)
         embed_word len = 0u;
         s_seen_count = 0u;
         s_digest = parts;
-        TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(CLIENT, s_long, sizeof(s_long), s_frame, &len, sizeof(s_frame), &client));
+        TEST_ASSERT_EQUAL_INT(
+            0, ssh_pkt_send(CLIENT, s_long, EMBED_SIZEOF(s_long), s_frame, &len, EMBED_SIZEOF(s_frame), &client));
         for (embed_word at = 0u; at < len; at += 777u)
         {
             const embed_word part = len - at < 777u ? len - at : 777u;
@@ -794,7 +800,7 @@ void test_s7_1_a_long_kexinit_passes_in_parts(void)
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(SSH_MSG_KEXINIT, s_seen_type, MODES[k].name);
         s_digest = EMBED_NULL;
-        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(whole, parts, sizeof(whole), MODES[k].name);
+        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(whole, parts, EMBED_SIZEOF(whole), MODES[k].name);
         TEST_ASSERT_EQUAL_INT(expected.kex_alg, ssh_sess[SERVER].kex_alg);
         TEST_ASSERT_EQUAL_INT(expected.hostkey_alg, ssh_sess[SERVER].hostkey_alg);
         TEST_ASSERT_EQUAL_UINT8(expected.cipher_alg_c2s, ssh_sess[SERVER].cipher_alg_c2s);
@@ -818,7 +824,8 @@ void test_s7_1_a_long_kexinit_can_end_at_each_place_of_a_part(void)
         const SshDir server = server_out();
         embed_word len = 0u;
         s_seen_count = 0u;
-        TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(CLIENT, s_long, s_kexinit_len, s_frame, &len, sizeof(s_frame), &client));
+        TEST_ASSERT_EQUAL_INT(
+            0, ssh_pkt_send(CLIENT, s_long, s_kexinit_len, s_frame, &len, EMBED_SIZEOF(s_frame), &client));
         s_digest = digest;
         for (embed_word at = 0u; at < len; at += 64u)
         {
@@ -912,19 +919,20 @@ static void client_answers(embed_u8 conn, embed_u8 type, const embed_u8 *payload
 // fails.
 void test_s8_a_client_answers_a_long_kexinit_with_the_one_of_its_digest(void)
 {
-    static const embed_word ROOM[] = {sizeof(s_answer), 10u};
+    static const embed_word ROOM[] = {EMBED_SIZEOF(s_answer), 10u};
     embed_u8 parts[32];
     embed_u8 whole[32];
     for (embed_word k = 0u; k < 2u; k++)
     {
         keys_for(SSH_CIPHER_AES256GCM, SSH_MAC_HMAC_SHA256);
-        kexinit_long(sizeof(s_long));
+        kexinit_long(EMBED_SIZEOF(s_long));
         ssh_sess[CLIENT].kexinit_sent = EMBED_FALSE;
         ssh_sess[CLIENT].phase = SSH_PHASE_OPEN;
         const SshDir server = server_out();
         const SshDir client = client_in();
         embed_word len = 0u;
-        TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(SERVER, s_long, sizeof(s_long), s_frame, &len, sizeof(s_frame), &server));
+        TEST_ASSERT_EQUAL_INT(
+            0, ssh_pkt_send(SERVER, s_long, EMBED_SIZEOF(s_long), s_frame, &len, EMBED_SIZEOF(s_frame), &server));
         s_answer_cap = ROOM[k];
         s_seen_count = 0u;
         TEST_ASSERT_EQUAL_INT(0, ssh_pkt_recv(CLIENT, s_frame, len, client_answers, &client));
@@ -943,12 +951,12 @@ void test_s8_a_client_answers_a_long_kexinit_with_the_one_of_its_digest(void)
         ssh_sess[CLIENT].kexinit_sent = EMBED_TRUE;
         SshTransportV.slot = CLIENT;
         SshTransportV.pkt.payload = s_long;
-        SshTransportV.pkt.len = sizeof(s_long);
+        SshTransportV.pkt.len = EMBED_SIZEOF(s_long);
         SshTransport.kexinit_parse(protocore_ssh_transport_span());
         TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
         SshKexHashV.final_args.out = whole;
         SshKexHash.final(ssh_sess[CLIENT].kex_hash);
-        TEST_ASSERT_EQUAL_MEMORY(whole, parts, sizeof(whole));
+        TEST_ASSERT_EQUAL_MEMORY(whole, parts, EMBED_SIZEOF(whole));
     }
 }
 
@@ -956,7 +964,7 @@ void test_s8_a_client_answers_a_long_kexinit_with_the_one_of_its_digest(void)
 void test_a_long_request_with_a_long_name_ends_the_connection(void)
 {
     const embed_word len = frame_long(&MODES[0], SSH_MSG_CHANNEL_REQUEST);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_LONG_PACKETS ? -1 : 0, client_reads_long(len, sizeof(s_frame)));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_LONG_PACKETS ? -1 : 0, client_reads_long(len, EMBED_SIZEOF(s_frame)));
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_LONG_PACKETS ? 0u : 1u, s_seen_count);
 }
 

@@ -68,23 +68,24 @@ int main(void)
     static const embed_u32 OID_SYSTEM[] = {1, 3, 6, 1, 2, 1, 1};         // system group (GetNext walk root)
 
     embed_u8 reqget[128], reqnext[128], resp[512];
-    embed_word nget = build_req(reqget, sizeof(reqget), (embed_u8)SNMP_TAG_SNMP_PDU_GET, 0x0102, 0, 0, OID_SYSDESCR, 9);
+    embed_word nget =
+        build_req(reqget, EMBED_SIZEOF(reqget), (embed_u8)SNMP_TAG_SNMP_PDU_GET, 0x0102, 0, 0, OID_SYSDESCR, 9);
     embed_word nnext =
-        build_req(reqnext, sizeof(reqnext), (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT, 0x0103, 0, 0, OID_SYSTEM, 7);
+        build_req(reqnext, EMBED_SIZEOF(reqnext), (embed_u8)SNMP_TAG_SNMP_PDU_GETNEXT, 0x0103, 0, 0, OID_SYSTEM, 7);
 
     hbench_header();
 
     {
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(500000, sink += protocore_snmp_agent_process(reqget, nget, resp, sizeof(resp)), ns);
+        HBENCH_NS(500000, sink += protocore_snmp_agent_process(reqget, nget, resp, EMBED_SIZEOF(resp)), ns);
         hbench_row("snmp", "process GET sysDescr.0", ns, (double)nget);
         (void)sink;
     }
     {
         volatile embed_word sink = 0;
         double ns = 0.0;
-        HBENCH_NS(500000, sink += protocore_snmp_agent_process(reqnext, nnext, resp, sizeof(resp)), ns);
+        HBENCH_NS(500000, sink += protocore_snmp_agent_process(reqnext, nnext, resp, EMBED_SIZEOF(resp)), ns);
         hbench_row("snmp", "process GETNEXT (walk)", ns, (double)nnext);
         (void)sink;
     }

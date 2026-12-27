@@ -511,9 +511,9 @@ void test_log_header_layout(void)
     Control.pid_set_output_limits(control_work);
 
     embed_u8 buf[PID_LOG_HEADER_LEN + 4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(buf)));
     ControlV.pid_log_header_args.buf = buf;
-    ControlV.pid_log_header_args.cap = sizeof(buf);
+    ControlV.pid_log_header_args.cap = EMBED_SIZEOF(buf);
     ControlV.pid_log_header_args.p = &p;
     ControlV.pid_log_header_args.dt = 0.5f;
     Control.pid_log_header(control_work);
@@ -542,7 +542,7 @@ void test_log_header_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0x3F, buf[11]);
 
     // A buffer one octet short of the fixed width writes nothing.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(buf)));
     ControlV.pid_log_header_args.buf = buf;
     ControlV.pid_log_header_args.cap = PID_LOG_HEADER_LEN - 1;
     ControlV.pid_log_header_args.p = &p;
@@ -551,13 +551,13 @@ void test_log_header_layout(void)
     TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)ControlV.n);
     TEST_ASSERT_EQUAL_UINT8(0xAA, buf[0]);
     ControlV.pid_log_header_args.buf = EMBED_NULL;
-    ControlV.pid_log_header_args.cap = sizeof(buf);
+    ControlV.pid_log_header_args.cap = EMBED_SIZEOF(buf);
     ControlV.pid_log_header_args.p = &p;
     ControlV.pid_log_header_args.dt = 0.5f;
     Control.pid_log_header(control_work);
     TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)ControlV.n);
     ControlV.pid_log_header_args.buf = buf;
-    ControlV.pid_log_header_args.cap = sizeof(buf);
+    ControlV.pid_log_header_args.cap = EMBED_SIZEOF(buf);
     ControlV.pid_log_header_args.p = EMBED_NULL;
     ControlV.pid_log_header_args.dt = 0.5f;
     Control.pid_log_header(control_work);
@@ -569,9 +569,9 @@ void test_log_header_layout(void)
 void test_log_record_layout(void)
 {
     embed_u8 buf[PID_LOG_RECORD_LEN + 4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(buf)));
     ControlV.pid_log_record_args.buf = buf;
-    ControlV.pid_log_record_args.cap = sizeof(buf);
+    ControlV.pid_log_record_args.cap = EMBED_SIZEOF(buf);
     ControlV.pid_log_record_args.setpoint = 4.0f;
     ControlV.pid_log_record_args.measurement = -1.5f;
     ControlV.pid_log_record_args.output = 2.25f;
@@ -587,7 +587,7 @@ void test_log_record_layout(void)
     TEST_ASSERT_EQUAL_UINT8(0xAA, buf[16]);
 
     ControlV.pid_log_record_args.buf = buf;
-    ControlV.pid_log_record_args.cap = sizeof(buf);
+    ControlV.pid_log_record_args.cap = EMBED_SIZEOF(buf);
     ControlV.pid_log_record_args.setpoint = 4.0f;
     ControlV.pid_log_record_args.measurement = -1.5f;
     ControlV.pid_log_record_args.output = 2.25f;
@@ -596,7 +596,7 @@ void test_log_record_layout(void)
     TEST_ASSERT_EQUAL_UINT32(PID_LOG_RECORD_LEN, (embed_u32)ControlV.n);
     TEST_ASSERT_EQUAL_HEX32(0u, u32le(buf + 12));
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)(0xAA), .bytes = (EMBED_SIZEOF(buf)));
     ControlV.pid_log_record_args.buf = buf;
     ControlV.pid_log_record_args.cap = PID_LOG_RECORD_LEN - 1;
     ControlV.pid_log_record_args.setpoint = 0.0f;
@@ -607,7 +607,7 @@ void test_log_record_layout(void)
     TEST_ASSERT_EQUAL_UINT32(0, (embed_u32)ControlV.n);
     TEST_ASSERT_EQUAL_UINT8(0xAA, buf[0]);
     ControlV.pid_log_record_args.buf = EMBED_NULL;
-    ControlV.pid_log_record_args.cap = sizeof(buf);
+    ControlV.pid_log_record_args.cap = EMBED_SIZEOF(buf);
     ControlV.pid_log_record_args.setpoint = 0.0f;
     ControlV.pid_log_record_args.measurement = 0.0f;
     ControlV.pid_log_record_args.output = 0.0f;

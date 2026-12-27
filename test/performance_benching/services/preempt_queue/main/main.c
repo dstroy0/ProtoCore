@@ -34,7 +34,7 @@ static void pq_drain_handler(const void *item, void *ctx)
 {
     (void)ctx;
     embed_u32 v;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&v), .src = (item), .bytes = (sizeof(v)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (&v), .src = (item), .bytes = (EMBED_SIZEOF(v)));
     g_drained += v;
 }
 

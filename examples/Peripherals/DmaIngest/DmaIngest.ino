@@ -74,7 +74,7 @@ static void on_dma_complete(const mmgr_praet_event *ev, void *)
     item.msg.len = ev->bytes;
     item.msg.seq = ev->sequence;
     item.msg.channel = ev->channel;
-    embed_u16 n = (ev->bytes < sizeof(item.msg.bytes)) ? ev->bytes : sizeof(item.msg.bytes);
+    embed_u16 n = (ev->bytes < EMBED_SIZEOF(item.msg.bytes)) ? ev->bytes : EMBED_SIZEOF(item.msg.bytes);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (item.msg.bytes), .src = (ev->data), .bytes = (n));
     PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
     PreemptQueueV.post_args.item = &item;
@@ -121,7 +121,7 @@ void loop()
     // Submit one frame per second for egress DMA. On silicon the DMA-complete ISR fires
     // on its own; with the simulator we step the engine with praet.poll.
     embed_u8 frame[4] = {0xDE, 0xAD, g_seq, (embed_u8)(0xB0 + g_seq)};
-    const PraetTransferCfg frame_out = {0u, frame, sizeof(frame)};
+    const PraetTransferCfg frame_out = {0u, frame, EMBED_SIZEOF(frame)};
     if (praet.tx_submit(&frame_out))
     {
         g_seq++;

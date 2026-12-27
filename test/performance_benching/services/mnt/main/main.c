@@ -37,14 +37,14 @@ void dbench_run(void)
         Fs.path.dir = "";
         Fs.path.name = "cfg.bin";
         Fs.io.wbuf = data;
-        Fs.io.n = sizeof(data);
+        Fs.io.n = EMBED_SIZEOF(data);
         Fs.write_file(protocore_filesystem_span());
         volatile long sink = 0;
         DBENCH_OP("Fs.write_file (256B)", 50000, Fs.write_file(protocore_filesystem_span()); sink += Fs.ok ? 1 : 0);
 
         static embed_u8 rd[256];
         Fs.io.buf = rd;
-        Fs.io.n = sizeof(rd);
+        Fs.io.n = EMBED_SIZEOF(rd);
         DBENCH_OP("Fs.read_file (256B)", 50000, Fs.read_file(protocore_filesystem_span()); sink += Fs.len);
 
         DBENCH_OP("Fs.exists", 200000, Fs.exists(protocore_filesystem_span()); sink += Fs.ok ? 1 : 0);

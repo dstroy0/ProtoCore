@@ -83,9 +83,9 @@ void test_each_entry_refuses_a_connection_past_the_pool(void)
     ssh_pkt_set_client(past);
     ssh_session_id_latch(past, s_message, 32u);
     SshTransportV.pkt.payload = s_message;
-    SshTransportV.pkt.len = sizeof(s_message);
+    SshTransportV.pkt.len = EMBED_SIZEOF(s_message);
     SshTransportV.out_args.out = s_reply;
-    SshTransportV.out_args.cap = sizeof(s_reply);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(s_reply);
     TEST_ASSERT_EQUAL_INT(-1, entry_gives(SshTransport.send_ident, past));
     TEST_ASSERT_EQUAL_INT(-1, entry_gives(SshTransport.kexinit_build, past));
     TEST_ASSERT_EQUAL_INT(-1, entry_gives(SshTransport.kexinit_parse, past));
@@ -95,9 +95,9 @@ void test_each_entry_refuses_a_connection_past_the_pool(void)
     TEST_ASSERT_EQUAL_INT(-1, entry_gives(SshTransport.newkeys_complete, past));
     (void)entry_gives(SshTransport.newkeys_sent, past);
     TEST_ASSERT_EQUAL_INT(-1, ssh_dh_generate(past));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_emit(past, ignore, sizeof(ignore), &plain));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_recv(past, ignore, sizeof(ignore), count_message, &plain));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_dispatch(past, SSH_MSG_IGNORE, ignore, sizeof(ignore)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_emit(past, ignore, EMBED_SIZEOF(ignore), &plain));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_recv(past, ignore, EMBED_SIZEOF(ignore), count_message, &plain));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_dispatch(past, SSH_MSG_IGNORE, ignore, EMBED_SIZEOF(ignore)));
     TEST_ASSERT_EQUAL_UINT(0u, s_handled);
 }
 
@@ -106,10 +106,10 @@ void test_each_entry_refuses_a_connection_past_the_pool(void)
 void test_a_kexinit_that_ends_early_is_refused_at_each_length(void)
 {
     SshTransportV.out_args.out = s_message;
-    SshTransportV.out_args.cap = sizeof(s_message);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(s_message);
     TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexinit_build, CLIENT_SLOT));
     const embed_word whole = SshTransportV.out_args.out_len;
-    TEST_ASSERT_TRUE(whole > 17u && whole <= sizeof(s_message));
+    TEST_ASSERT_TRUE(whole > 17u && whole <= EMBED_SIZEOF(s_message));
     SshTransportV.pkt.payload = s_message;
     for (embed_word len = 0u; len < whole; len++)
     {
@@ -128,11 +128,11 @@ void test_a_kexinit_of_32768_octets_is_accepted(void)
 {
     static embed_u8 s_long[SSH_RFC_MAX_PAYLOAD];
     SshTransportV.out_args.out = s_message;
-    SshTransportV.out_args.cap = sizeof(s_message);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(s_message);
     TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexinit_build, CLIENT_SLOT));
     const embed_word whole = SshTransportV.out_args.out_len;
     const embed_word names = ((embed_word)s_message[19] << 8) | s_message[20];
-    const embed_word more = sizeof(s_long) - whole;
+    const embed_word more = EMBED_SIZEOF(s_long) - whole;
     const embed_word head = 21u + names;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_long, .src = s_message, .bytes = head);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long + head, .val = 'x', .bytes = more);
@@ -142,7 +142,7 @@ void test_a_kexinit_of_32768_octets_is_accepted(void)
     s_long[19] = (embed_u8)((names + more) >> 8);
     s_long[20] = (embed_u8)(names + more);
     SshTransportV.pkt.payload = s_long;
-    SshTransportV.pkt.len = sizeof(s_long);
+    SshTransportV.pkt.len = EMBED_SIZEOF(s_long);
     TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexinit_parse, SERVER_SLOT));
 }
 
@@ -165,7 +165,7 @@ static int kexdh_gives(SshKexAlg method, const embed_u8 *public_value, embed_wor
     SshTransportV.pkt.payload = s_message;
     SshTransportV.pkt.len = KEXDH_INIT_HEAD + public_len - cut;
     SshTransportV.out_args.out = s_reply;
-    SshTransportV.out_args.cap = sizeof(s_reply);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(s_reply);
     return entry_gives(SshTransport.kexdh_reply, SERVER_SLOT);
 }
 
@@ -185,10 +185,10 @@ static int kexdh_head_gives(SshKexAlg method, embed_u8 type, embed_word len)
 void test_each_method_refuses_a_message_that_is_no_kexdh_init(void)
 {
     static const SshKexAlg methods[] = {SSH_KEX_DH_GROUP14, SSH_KEX_CURVE25519, SSH_KEX_ECDH_NISTP256};
-    for (embed_word k = 0u; k < sizeof(methods) / sizeof(methods[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(methods) / EMBED_SIZEOF(methods[0]); k++)
     {
         TEST_ASSERT_EQUAL_INT(-1, kexdh_head_gives(methods[k], SSH_MSG_KEXDH_INIT, KEXDH_INIT_HEAD - 1u));
-        TEST_ASSERT_EQUAL_INT(-1, kexdh_head_gives(methods[k], SSH_MSG_KEXINIT, sizeof(s_message)));
+        TEST_ASSERT_EQUAL_INT(-1, kexdh_head_gives(methods[k], SSH_MSG_KEXINIT, EMBED_SIZEOF(s_message)));
     }
 }
 
@@ -201,7 +201,8 @@ void test_group14_refuses_a_bad_public_value(void)
     s_value[0] = 0u;
     TEST_ASSERT_EQUAL_INT(-1, kexdh_gives(SSH_KEX_DH_GROUP14, s_value, 1u, 1u, 0u));
     s_value[0] = 0x7Fu;
-    TEST_ASSERT_EQUAL_INT(-1, kexdh_gives(SSH_KEX_DH_GROUP14, s_value, sizeof(s_value), sizeof(s_value), 0u));
+    TEST_ASSERT_EQUAL_INT(-1,
+                          kexdh_gives(SSH_KEX_DH_GROUP14, s_value, EMBED_SIZEOF(s_value), EMBED_SIZEOF(s_value), 0u));
     TEST_ASSERT_EQUAL_INT(-1, kexdh_gives(SSH_KEX_DH_GROUP14, s_value, 32u, 32u, 1u));
     TEST_ASSERT_EQUAL_INT(-1, kexdh_gives(SSH_KEX_DH_GROUP14, s_value, 32u, 0xFFFFFFFFu, 0u));
     s_value[0] = 0u;
@@ -252,8 +253,8 @@ void test_a_key_exchange_holds_back_each_other_message(void)
             type <= 49u && type != SSH_MSG_SERVICE_REQUEST && type != SSH_MSG_SERVICE_ACCEPT && type != SSH_MSG_KEXINIT;
         const embed_u8 payload[2] = {type, 0u};
         embed_word wire_len = 0u;
-        TEST_ASSERT_EQUAL_INT(allowed ? 0 : -1, ssh_pkt_send(SERVER_SLOT, payload, sizeof(payload), s_reply, &wire_len,
-                                                             sizeof(s_reply), &plain));
+        TEST_ASSERT_EQUAL_INT(allowed ? 0 : -1, ssh_pkt_send(SERVER_SLOT, payload, EMBED_SIZEOF(payload), s_reply,
+                                                             &wire_len, EMBED_SIZEOF(s_reply), &plain));
     }
     const embed_u8 number_zero[1] = {0u};
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_emit(SERVER_SLOT, number_zero, 1u, &plain));
@@ -275,7 +276,7 @@ static int plain_packet_gives(embed_u32 packet_len, embed_u8 pad_len)
     wire[5] = SSH_MSG_IGNORE;
     ssh_pkt_init(SERVER_SLOT);
     s_handled = 0u;
-    return ssh_pkt_recv(SERVER_SLOT, wire, sizeof(wire), count_message, &plain);
+    return ssh_pkt_recv(SERVER_SLOT, wire, EMBED_SIZEOF(wire), count_message, &plain);
 }
 
 // RFC 4253 sec 6: at least four octets of padding, and a payload between the padding length and the padding. A payload
@@ -299,8 +300,8 @@ void test_a_connection_ends_before_its_sequence_number_wraps(void)
     const SshDir plain = {EMBED_FALSE, 0};
     const embed_u8 wire[16] = {0u, 0u, 0u, 12u, 6u, SSH_MSG_IGNORE};
     ssh_pkt[SERVER_SLOT].seq_no_recv = SSH_SEQ_CLOSE_THRESHOLD - 1u;
-    TEST_ASSERT_EQUAL_INT(0, ssh_pkt_recv(SERVER_SLOT, wire, sizeof(wire), count_message, &plain));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_recv(SERVER_SLOT, wire, sizeof(wire), count_message, &plain));
+    TEST_ASSERT_EQUAL_INT(0, ssh_pkt_recv(SERVER_SLOT, wire, EMBED_SIZEOF(wire), count_message, &plain));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_recv(SERVER_SLOT, wire, EMBED_SIZEOF(wire), count_message, &plain));
     TEST_ASSERT_EQUAL_UINT(1u, s_handled);
 }
 
@@ -322,16 +323,17 @@ void test_a_bad_service_request_is_refused(void)
         SSH_MSG_SERVICE_REQUEST, 0u, 0u, 0u, 12u, 's', 's', 'h', '-', 'u', 's', 'e', 'r', 'a', 'u', 't', 'h'};
     static const embed_u8 other[] = {SSH_MSG_SERVICE_REQUEST, 0u, 0u, 0u, 3u, 'f', 't', 'p'};
     embed_word reply_len = 0u;
-    TEST_ASSERT_EQUAL_INT(0, ssh_transport_service_request(good, sizeof(good), s_reply, &reply_len, sizeof(s_reply)));
-    TEST_ASSERT_EQUAL_HEX8(SSH_MSG_SERVICE_ACCEPT, s_reply[0]);
-    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_service_request(good, 0u, s_reply, &reply_len, sizeof(s_reply)));
     TEST_ASSERT_EQUAL_INT(
-        -1, ssh_transport_service_request(good + 1, sizeof(good) - 1u, s_reply, &reply_len, sizeof(s_reply)));
-    TEST_ASSERT_EQUAL_INT(-1,
-                          ssh_transport_service_request(good, sizeof(good) - 1u, s_reply, &reply_len, sizeof(s_reply)));
-    TEST_ASSERT_EQUAL_INT(-1,
-                          ssh_transport_service_request(other, sizeof(other), s_reply, &reply_len, sizeof(s_reply)));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_service_request(good, sizeof(good), s_reply, &reply_len, 16u));
+        0, ssh_transport_service_request(good, EMBED_SIZEOF(good), s_reply, &reply_len, EMBED_SIZEOF(s_reply)));
+    TEST_ASSERT_EQUAL_HEX8(SSH_MSG_SERVICE_ACCEPT, s_reply[0]);
+    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_service_request(good, 0u, s_reply, &reply_len, EMBED_SIZEOF(s_reply)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_service_request(good + 1, EMBED_SIZEOF(good) - 1u, s_reply, &reply_len,
+                                                            EMBED_SIZEOF(s_reply)));
+    TEST_ASSERT_EQUAL_INT(
+        -1, ssh_transport_service_request(good, EMBED_SIZEOF(good) - 1u, s_reply, &reply_len, EMBED_SIZEOF(s_reply)));
+    TEST_ASSERT_EQUAL_INT(
+        -1, ssh_transport_service_request(other, EMBED_SIZEOF(other), s_reply, &reply_len, EMBED_SIZEOF(s_reply)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_service_request(good, EMBED_SIZEOF(good), s_reply, &reply_len, 16u));
 }
 
 // The result of the identification step of end @p slot for the @p len octets at @p text, at the start of a connection.
@@ -345,7 +347,7 @@ static int ident_gives(embed_u8 slot, const char *text, embed_word len)
     return entry_gives(SshTransport.recv_ident, slot);
 }
 
-#define IDENT_GIVES(slot_, text_) ident_gives((slot_), (text_), sizeof(text_) - 1u)
+#define IDENT_GIVES(slot_, text_) ident_gives((slot_), (text_), EMBED_SIZEOF(text_) - 1u)
 
 // RFC 4253 sec 4.2: the string is "SSH-protoversion-softwareversion", and the protoversion is 2.0. Sec 5.1 lets a
 // server give 1.99. A client sends no other line before its string, and a server can.
@@ -369,13 +371,13 @@ void test_the_version_step_takes_one_string(void)
 {
     static const embed_u8 line[] = {'S', 'S', 'H', '-', '2', '.', '0', '-', 'x', '\n', 0u};
     embed_word off = 0u;
-    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_version_exchange_recv(MAX_SSH_CONNS, line, sizeof(line), &off));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_version_exchange_recv(MAX_SSH_CONNS, line, EMBED_SIZEOF(line), &off));
     ssh_sess[SERVER_SLOT].phase = SSH_PHASE_IDENT;
     TEST_ASSERT_EQUAL_INT(0, ssh_transport_version_exchange_recv(SERVER_SLOT, line, 4u, &off));
-    TEST_ASSERT_EQUAL_INT(1, ssh_transport_version_exchange_recv(SERVER_SLOT, line + 4, sizeof(line) - 4u, &off));
+    TEST_ASSERT_EQUAL_INT(1, ssh_transport_version_exchange_recv(SERVER_SLOT, line + 4, EMBED_SIZEOF(line) - 4u, &off));
     TEST_ASSERT_EQUAL_size_t(6u, off);
     off = 0u;
-    TEST_ASSERT_EQUAL_INT(1, ssh_transport_version_exchange_recv(SERVER_SLOT, line, sizeof(line), &off));
+    TEST_ASSERT_EQUAL_INT(1, ssh_transport_version_exchange_recv(SERVER_SLOT, line, EMBED_SIZEOF(line), &off));
     TEST_ASSERT_EQUAL_size_t(0u, off);
 }
 
@@ -388,7 +390,7 @@ void test_an_output_that_is_too_small_is_refused(void)
         SshTransportV.out_args.cap = 8u;
         TEST_ASSERT_EQUAL_INT(-1, entry_gives(SshTransport.send_ident, slot));
         TEST_ASSERT_EQUAL_INT(-1, entry_gives(SshTransport.kexinit_build, slot));
-        SshTransportV.out_args.cap = sizeof(s_reply);
+        SshTransportV.out_args.cap = EMBED_SIZEOF(s_reply);
         TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.send_ident, slot));
         TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexinit_build, slot));
     }
@@ -399,7 +401,7 @@ void test_an_output_that_is_too_small_is_refused(void)
 void test_a_client_refuses_a_list_with_no_common_name(void)
 {
     SshTransportV.out_args.out = s_message;
-    SshTransportV.out_args.cap = sizeof(s_message);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(s_message);
     TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexinit_build, SERVER_SLOT));
     SshTransportV.pkt.payload = s_message;
     SshTransportV.pkt.len = SshTransportV.out_args.out_len;
@@ -431,11 +433,11 @@ void test_a_zero_mpint_hashes_as_an_empty_string(void)
     SshTransportV.kexhash.pub_is_string = EMBED_FALSE;
     SshTransportV.kexhash.k_is_string = EMBED_FALSE;
     SshTransportV.kexhash.cpub = zeros;
-    SshTransportV.kexhash.cpub_len = sizeof(zeros);
+    SshTransportV.kexhash.cpub_len = EMBED_SIZEOF(zeros);
     SshTransportV.kexhash.spub = zeros;
     SshTransportV.kexhash.spub_len = 1u;
     SshTransportV.kexhash.k_be = zeros;
-    SshTransportV.kexhash.k_len = sizeof(zeros);
+    SshTransportV.kexhash.k_len = EMBED_SIZEOF(zeros);
     SshTransportV.kexhash.ks = zeros;
     SshTransportV.kexhash.ks_len = 0u;
     // The digest starts with the KEXINIT of the peer. Here it starts with V_C, V_S and I_C of no octets
@@ -446,15 +448,15 @@ void test_a_zero_mpint_hashes_as_an_empty_string(void)
     SshKexHashV.update_args.len = 12u;
     SshKexHash.update(digest);
     TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.exchange_hash, SERVER_SLOT));
-    TEST_ASSERT_EQUAL_size_t(sizeof(expected), SshTransportV.kexhash.hash_len);
-    TEST_ASSERT_EQUAL_MEMORY(expected, SshTransportV.kexhash.hash, sizeof(expected));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(expected), SshTransportV.kexhash.hash_len);
+    TEST_ASSERT_EQUAL_MEMORY(expected, SshTransportV.kexhash.hash, EMBED_SIZEOF(expected));
 }
 
 // The state of the server in front of its KEXDH reply for method @p method and host key @p hostkey.
 static void kexdh_ready(SshKexAlg method, SshHostkeyAlg hostkey)
 {
     static const embed_u8 base[32] = {9u};
-    TEST_ASSERT_EQUAL_INT(0, kexdh_gives(SSH_KEX_CURVE25519, base, sizeof(base), sizeof(base), 0u));
+    TEST_ASSERT_EQUAL_INT(0, kexdh_gives(SSH_KEX_CURVE25519, base, EMBED_SIZEOF(base), EMBED_SIZEOF(base), 0u));
     end_begins(SERVER_SLOT);
     ssh_sess[SERVER_SLOT].kex_alg = method;
     ssh_sess[SERVER_SLOT].hostkey_alg = hostkey;
@@ -472,7 +474,7 @@ void test_a_reply_that_the_server_cannot_make_fails_the_exchange(void)
     SshTransportV.out_args.cap = 64u;
     TEST_ASSERT_EQUAL_INT(-1, entry_gives(SshTransport.kexdh_reply, SERVER_SLOT));
     TEST_ASSERT_FALSE(ssh_keys[SERVER_SLOT][0].active || ssh_keys[SERVER_SLOT][1].active);
-    SshTransportV.out_args.cap = sizeof(s_reply);
+    SshTransportV.out_args.cap = EMBED_SIZEOF(s_reply);
     TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexdh_reply, SERVER_SLOT));
 }
 
@@ -500,7 +502,7 @@ void test_the_old_keys_go_after_both_newkeys(void)
 {
     static const embed_u8 ciphers[] = {SSH_CIPHER_AES256GCM, SSH_CIPHER_AES256GCM, SSH_CIPHER_CHACHA20POLY1305,
                                        SSH_CIPHER_AES256CTR};
-    for (embed_word k = 0u; k < sizeof(ciphers); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(ciphers); k++)
     {
         const embed_u8 before = ssh_sess[SERVER_SLOT].out.epoch;
         keys_install(ciphers[k]);
@@ -537,7 +539,7 @@ void test_a_full_wire_refuses_a_packet(void)
     const SshDir plain = {EMBED_FALSE, 0};
     s_payload[0] = SSH_MSG_IGNORE;
     unsigned sent = 0u;
-    while (sent < 100u && ssh_pkt_emit(SERVER_SLOT, s_payload, sizeof(s_payload), &plain) == 0)
+    while (sent < 100u && ssh_pkt_emit(SERVER_SLOT, s_payload, EMBED_SIZEOF(s_payload), &plain) == 0)
     {
         sent++;
     }
@@ -556,15 +558,15 @@ void test_the_session_identifier_latches_one_time(void)
     ssh_session_id_latch(SERVER_SLOT, first, 0u);
     ssh_session_id_latch(SERVER_SLOT, first, SSH_KEXHASH_MAX_LEN + 1u);
     TEST_ASSERT_NULL(ssh_session_id(SERVER_SLOT, &len));
-    ssh_session_id_latch(SERVER_SLOT, first, sizeof(first));
-    ssh_session_id_latch(SERVER_SLOT, second, sizeof(second));
-    TEST_ASSERT_EQUAL_MEMORY(first, ssh_session_id(SERVER_SLOT, &len), sizeof(first));
-    TEST_ASSERT_EQUAL_size_t(sizeof(first), len);
+    ssh_session_id_latch(SERVER_SLOT, first, EMBED_SIZEOF(first));
+    ssh_session_id_latch(SERVER_SLOT, second, EMBED_SIZEOF(second));
+    TEST_ASSERT_EQUAL_MEMORY(first, ssh_session_id(SERVER_SLOT, &len), EMBED_SIZEOF(first));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(first), len);
     TEST_ASSERT_NULL(ssh_session_id(SERVER_SLOT, EMBED_NULL));
     TEST_ASSERT_NULL(ssh_session_id(MAX_SSH_CONNS, &len));
 
     ssh_sess[SERVER_SLOT] = (SshSession){0}; // a connection with no storage
-    ssh_session_id_latch(SERVER_SLOT, first, sizeof(first));
+    ssh_session_id_latch(SERVER_SLOT, first, EMBED_SIZEOF(first));
     TEST_ASSERT_NULL(ssh_session_id(SERVER_SLOT, &len));
 }
 
@@ -572,14 +574,14 @@ void test_the_session_identifier_latches_one_time(void)
 void test_a_message_with_no_output_fails(void)
 {
     embed_word len = 0u;
-    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(MAX_SSH_CONNS, s_reply, &len, sizeof(s_reply)));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(SERVER_SLOT, EMBED_NULL, &len, sizeof(s_reply)));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(SERVER_SLOT, s_reply, EMBED_NULL, sizeof(s_reply)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(MAX_SSH_CONNS, s_reply, &len, EMBED_SIZEOF(s_reply)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(SERVER_SLOT, EMBED_NULL, &len, EMBED_SIZEOF(s_reply)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(SERVER_SLOT, s_reply, EMBED_NULL, EMBED_SIZEOF(s_reply)));
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(SERVER_SLOT, s_reply, &len, SSH_UNIMPLEMENTED_LEN - 1u));
     TEST_ASSERT_EQUAL_INT(0, ssh_pkt_unimplemented(SERVER_SLOT, s_reply, &len, SSH_UNIMPLEMENTED_LEN));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_build_disconnect(2u, "bye", 3u, EMBED_NULL, &len, sizeof(s_reply)));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_build_disconnect(2u, "bye", 3u, s_reply, EMBED_NULL, sizeof(s_reply)));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_build_disconnect(2u, EMBED_NULL, 3u, s_reply, &len, sizeof(s_reply)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_build_disconnect(2u, "bye", 3u, EMBED_NULL, &len, EMBED_SIZEOF(s_reply)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_build_disconnect(2u, "bye", 3u, s_reply, EMBED_NULL, EMBED_SIZEOF(s_reply)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_build_disconnect(2u, EMBED_NULL, 3u, s_reply, &len, EMBED_SIZEOF(s_reply)));
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_build_disconnect(2u, "bye", 3u, s_reply, &len, 15u));
     TEST_ASSERT_EQUAL_INT(0, ssh_pkt_build_disconnect(2u, "bye", 3u, s_reply, &len, 16u));
 }
@@ -591,11 +593,13 @@ void test_a_message_out_of_its_phase_is_refused(void)
     static const embed_u8 bad_service[] = {SSH_MSG_SERVICE_REQUEST, 0u, 0u, 0u, 3u, 'f', 't', 'p'};
     static const embed_u8 init[] = {SSH_MSG_KEXDH_INIT, 0u, 0u, 0u, 0u};
     static const embed_u8 newkeys[] = {SSH_MSG_NEWKEYS};
-    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_dispatch(SERVER_SLOT, init[0], init, sizeof(init)));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_dispatch(SERVER_SLOT, newkeys[0], newkeys, sizeof(newkeys)));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_dispatch(SERVER_SLOT, bad_service[0], bad_service, sizeof(bad_service)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_dispatch(SERVER_SLOT, init[0], init, EMBED_SIZEOF(init)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_dispatch(SERVER_SLOT, newkeys[0], newkeys, EMBED_SIZEOF(newkeys)));
+    TEST_ASSERT_EQUAL_INT(-1,
+                          ssh_transport_dispatch(SERVER_SLOT, bad_service[0], bad_service, EMBED_SIZEOF(bad_service)));
     ssh_sess[SERVER_SLOT].phase = SSH_PHASE_SERVICE;
-    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_dispatch(SERVER_SLOT, bad_service[0], bad_service, sizeof(bad_service)));
+    TEST_ASSERT_EQUAL_INT(-1,
+                          ssh_transport_dispatch(SERVER_SLOT, bad_service[0], bad_service, EMBED_SIZEOF(bad_service)));
     TEST_ASSERT_EQUAL_INT(SSH_PHASE_SERVICE, ssh_sess[SERVER_SLOT].phase);
 }
 
@@ -606,8 +610,8 @@ void test_a_wrong_guess_costs_one_packet(void)
     ssh_sess[SERVER_SLOT].kex_alg = SSH_KEX_CURVE25519;
     ssh_sess[SERVER_SLOT].phase = SSH_PHASE_DH_INIT;
     ssh_sess[SERVER_SLOT].drop_guessed_kex_pkt = EMBED_TRUE;
-    TEST_ASSERT_EQUAL_INT(0, ssh_transport_dispatch(SERVER_SLOT, init[0], init, sizeof(init)));
-    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_dispatch(SERVER_SLOT, init[0], init, sizeof(init)));
+    TEST_ASSERT_EQUAL_INT(0, ssh_transport_dispatch(SERVER_SLOT, init[0], init, EMBED_SIZEOF(init)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_dispatch(SERVER_SLOT, init[0], init, EMBED_SIZEOF(init)));
 }
 
 // Cells that hold the whole plaintext cellblock.
@@ -619,7 +623,7 @@ static embed_word pool_fill(void)
     embed_word held = 0u;
     for (embed_word size = SSH_PKT_BUF_SIZE; size >= 16u; size /= 2u)
     {
-        while (held < sizeof(s_hog) / sizeof(s_hog[0]))
+        while (held < EMBED_SIZEOF(s_hog) / EMBED_SIZEOF(s_hog[0]))
         {
             void *const cell = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
             if (cell == EMBED_NULL)
@@ -647,25 +651,25 @@ static void pool_empty(embed_word held)
 void test_a_full_pool_fails_the_dispatch(void)
 {
     static const embed_u8 ignore[] = {SSH_MSG_IGNORE, 0u, 0u, 0u, 0u};
-    TEST_ASSERT_EQUAL_INT(0, ssh_transport_dispatch(SERVER_SLOT, ignore[0], ignore, sizeof(ignore)));
+    TEST_ASSERT_EQUAL_INT(0, ssh_transport_dispatch(SERVER_SLOT, ignore[0], ignore, EMBED_SIZEOF(ignore)));
     const embed_word held = pool_fill();
-    const int refused = ssh_transport_dispatch(SERVER_SLOT, ignore[0], ignore, sizeof(ignore));
+    const int refused = ssh_transport_dispatch(SERVER_SLOT, ignore[0], ignore, EMBED_SIZEOF(ignore));
     pool_empty(held);
     TEST_ASSERT_EQUAL_INT(-1, refused);
-    TEST_ASSERT_EQUAL_INT(0, ssh_transport_dispatch(SERVER_SLOT, ignore[0], ignore, sizeof(ignore)));
+    TEST_ASSERT_EQUAL_INT(0, ssh_transport_dispatch(SERVER_SLOT, ignore[0], ignore, EMBED_SIZEOF(ignore)));
 }
 
 // A string of the peer that is longer than sec 4.2 permits (255 octets with its CR LF) ends the connection.
 void test_an_identification_string_that_is_too_long_is_refused(void)
 {
     static char s_line[SSH_VERSION_CONTENT_MAX + 2u];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_line, .val = 'x', .bytes = sizeof(s_line));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_line, .val = 'x', .bytes = EMBED_SIZEOF(s_line));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_line, .src = "SSH-2.0-", .bytes = 8u);
     s_line[SSH_VERSION_CONTENT_MAX] = '\n';
     TEST_ASSERT_EQUAL_INT(1, ident_gives(SERVER_SLOT, s_line, SSH_VERSION_CONTENT_MAX + 1u));
     s_line[SSH_VERSION_CONTENT_MAX] = 'x';
     s_line[SSH_VERSION_CONTENT_MAX + 1u] = '\n';
-    TEST_ASSERT_EQUAL_INT(-1, ident_gives(SERVER_SLOT, s_line, sizeof(s_line)));
+    TEST_ASSERT_EQUAL_INT(-1, ident_gives(SERVER_SLOT, s_line, EMBED_SIZEOF(s_line)));
 }
 
 // Sec 11.1: a DISCONNECT of the peer ends the connection. A key set for a connection past the pool goes nowhere.
@@ -673,7 +677,7 @@ void test_a_disconnect_ends_the_connection(void)
 {
     static const embed_u8 bye[] = {SSH_MSG_DISCONNECT, 0u, 0u, 0u, 11u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     static const SshKdfInputs none = {0};
-    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_dispatch(SERVER_SLOT, bye[0], bye, sizeof(bye)));
+    TEST_ASSERT_EQUAL_INT(-1, ssh_transport_dispatch(SERVER_SLOT, bye[0], bye, EMBED_SIZEOF(bye)));
     ssh_kex_install_keys(MAX_SSH_CONNS, &none);
 }
 
@@ -682,13 +686,13 @@ static int server_reads(const embed_u8 *payload, embed_word len)
 {
     static embed_u8 s_packet[32];
     const SshDir plain = {EMBED_FALSE, 0};
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_packet, .val = 0, .bytes = sizeof(s_packet));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_packet, .val = 0, .bytes = EMBED_SIZEOF(s_packet));
     s_packet[3] = 28u;
     // Explicit cast narrows the padding, which is 27 octets or fewer
     s_packet[4] = (embed_u8)(27u - len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_packet + 5, .src = payload, .bytes = len);
     s_handled = 0u;
-    return ssh_pkt_recv(SERVER_SLOT, s_packet, sizeof(s_packet), count_message, &plain);
+    return ssh_pkt_recv(SERVER_SLOT, s_packet, EMBED_SIZEOF(s_packet), count_message, &plain);
 }
 
 // RFC 4253 sec 6.2 and RFC 1950: the payload is one part of a zlib stream. A part with no message is not an error. A
@@ -702,19 +706,19 @@ void test_a_bad_compressed_payload_ends_the_connection(void)
     static const embed_u8 bad[] = {0x78u, 0x9Cu, 0x07u, 0x00u}; // block type 3 does not exist
     Comp.set_c2s(protocore_ssh_comp_span(), SERVER_SLOT, SSH_COMP_ZLIB);
     Comp.newkeys_received(protocore_ssh_comp_span(), SERVER_SLOT);
-    TEST_ASSERT_EQUAL_INT(0, server_reads(flush, sizeof(flush)));
+    TEST_ASSERT_EQUAL_INT(0, server_reads(flush, EMBED_SIZEOF(flush)));
     TEST_ASSERT_EQUAL_UINT(0u, s_handled);
     Comp.newkeys_received(protocore_ssh_comp_span(), SERVER_SLOT);
-    TEST_ASSERT_EQUAL_INT(0, server_reads(good, sizeof(good)));
+    TEST_ASSERT_EQUAL_INT(0, server_reads(good, EMBED_SIZEOF(good)));
     TEST_ASSERT_EQUAL_UINT(1u, s_handled);
     Comp.newkeys_received(protocore_ssh_comp_span(), SERVER_SLOT);
-    TEST_ASSERT_EQUAL_INT(-1, server_reads(bad, sizeof(bad)));
+    TEST_ASSERT_EQUAL_INT(-1, server_reads(bad, EMBED_SIZEOF(bad)));
 
     end_begins(SERVER_SLOT);
     Comp.set_c2s(protocore_ssh_comp_span(), SERVER_SLOT, SSH_COMP_ZLIB);
     Comp.newkeys_received(protocore_ssh_comp_span(), SERVER_SLOT);
     const embed_word held = pool_fill();
-    const int taken = server_reads(good, sizeof(good));
+    const int taken = server_reads(good, EMBED_SIZEOF(good));
     pool_empty(held);
     TEST_ASSERT_EQUAL_INT(0, taken);
     TEST_ASSERT_EQUAL_UINT(1u, s_handled);
@@ -727,7 +731,7 @@ static int server_reads_stored(embed_word len)
     static embed_u8 s_packet[SSH_RFC_MAX_PACKET];
     const SshDir plain = {EMBED_FALSE, 0};
     const embed_word payload = 7u + len + 5u;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_packet, .val = 0, .bytes = sizeof(s_packet));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_packet, .val = 0, .bytes = EMBED_SIZEOF(s_packet));
     write_u32_be(s_packet, (embed_u32)(1u + payload + 8u));
     s_packet[4] = 8u;
     s_packet[5] = 0x78u;
@@ -766,13 +770,14 @@ void test_a_compressed_payload_with_no_room_is_not_sent(void)
     Comp.newkeys_sent(protocore_ssh_comp_span(), SERVER_SLOT);
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_send(SERVER_SLOT, payload, 1u, s_reply, &len, SSH_WIRE_PAYLOAD_OFF + 1u, &plain));
     const embed_word held = pool_fill();
-    const int refused = ssh_pkt_send(SERVER_SLOT, payload, sizeof(payload), s_reply, &len, sizeof(s_reply), &plain);
+    const int refused =
+        ssh_pkt_send(SERVER_SLOT, payload, EMBED_SIZEOF(payload), s_reply, &len, EMBED_SIZEOF(s_reply), &plain);
     pool_empty(held);
     TEST_ASSERT_EQUAL_INT(-1, refused);
     TEST_ASSERT_EQUAL_UINT32(0u, ssh_pkt[SERVER_SLOT].seq_no_send);
     Comp.newkeys_sent(protocore_ssh_comp_span(), SERVER_SLOT);
-    TEST_ASSERT_EQUAL_INT(0,
-                          ssh_pkt_send(SERVER_SLOT, payload, sizeof(payload), s_reply, &len, sizeof(s_reply), &plain));
+    TEST_ASSERT_EQUAL_INT(
+        0, ssh_pkt_send(SERVER_SLOT, payload, EMBED_SIZEOF(payload), s_reply, &len, EMBED_SIZEOF(s_reply), &plain));
 }
 
 // FIPS 186-5 sec 6.4.1: a P-256 private key is in [1, n-1]. A key of zero installs no host key. The server cannot sign
@@ -801,7 +806,7 @@ void test_an_exchange_can_start_again_with_mixed_ciphers(void)
     static const embed_u8 secret[256] = {[255] = 7u};
     static const embed_u8 hash[32] = {3u};
     const SshKdfInputs in = {.K_be = secret, .H = hash, .session_id = hash, .h_len = 32u, .sid_len = 32u};
-    for (embed_word k = 0u; k < 2u * (sizeof(pairs) / sizeof(pairs[0])); k++)
+    for (embed_word k = 0u; k < 2u * (EMBED_SIZEOF(pairs) / EMBED_SIZEOF(pairs[0])); k++)
     {
         const embed_u8 *const pair = pairs[k / 2u];
         ssh_sess[SERVER_SLOT].cipher_alg_c2s = pair[0];
@@ -812,7 +817,7 @@ void test_an_exchange_can_start_again_with_mixed_ciphers(void)
         TEST_ASSERT_EQUAL_UINT8(pair[0], keys->cipher_mode_c2s);
         TEST_ASSERT_EQUAL_UINT8(pair[1], keys->cipher_mode_s2c);
     }
-    for (embed_word k = 0u; k < sizeof(pairs) / sizeof(pairs[0]); k++)
+    for (embed_word k = 0u; k < EMBED_SIZEOF(pairs) / EMBED_SIZEOF(pairs[0]); k++)
     {
         ssh_sess[SERVER_SLOT].cipher_alg_c2s = pairs[k][0];
         ssh_sess[SERVER_SLOT].cipher_alg_s2c = pairs[k][1];
@@ -830,7 +835,7 @@ void test_ext_info_goes_out_one_time(void)
     keys_install(SSH_CIPHER_CHACHA20POLY1305);
     ssh_sess[SERVER_SLOT].phase = SSH_PHASE_NEWKEYS;
     (void)entry_gives(SshTransport.newkeys_sent, SERVER_SLOT);
-    TEST_ASSERT_EQUAL_INT(0, ssh_transport_dispatch(SERVER_SLOT, newkeys[0], newkeys, sizeof(newkeys)));
+    TEST_ASSERT_EQUAL_INT(0, ssh_transport_dispatch(SERVER_SLOT, newkeys[0], newkeys, EMBED_SIZEOF(newkeys)));
     TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].ext_info_sent);
     for (unsigned exchange = 0u; exchange < 2u; exchange++)
     {
@@ -839,7 +844,7 @@ void test_ext_info_goes_out_one_time(void)
         ssh_sess[SERVER_SLOT].phase = SSH_PHASE_NEWKEYS;
         (void)entry_gives(SshTransport.newkeys_sent, SERVER_SLOT);
         const embed_u32 sent = ssh_pkt[SERVER_SLOT].seq_no_send;
-        TEST_ASSERT_EQUAL_INT(0, ssh_transport_dispatch(SERVER_SLOT, newkeys[0], newkeys, sizeof(newkeys)));
+        TEST_ASSERT_EQUAL_INT(0, ssh_transport_dispatch(SERVER_SLOT, newkeys[0], newkeys, EMBED_SIZEOF(newkeys)));
         TEST_ASSERT_TRUE(ssh_sess[SERVER_SLOT].ext_info_sent);
         if (exchange != 0u)
         {
@@ -885,7 +890,7 @@ void test_an_rsa_host_key_signs_with_each_hash(void)
     const embed_u8 *ks = EMBED_NULL;
     embed_word ks_len = 0u;
     TEST_ASSERT_TRUE(protocore_nvs_put_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, SSH_RSA_PKCS1_DER,
-                                            sizeof(SSH_RSA_PKCS1_DER)));
+                                            EMBED_SIZEOF(SSH_RSA_PKCS1_DER)));
     SshRsa.load_pubkey(protocore_ssh_rsa_span());
     TEST_ASSERT_EQUAL_INT(0, SshRsaV.n);
     const embed_bool sha256 = reply_verifies(SSH_HOSTKEY_RSA_SHA256, &ks, &ks_len);
@@ -895,7 +900,7 @@ void test_an_rsa_host_key_signs_with_each_hash(void)
     TEST_ASSERT_FALSE(ssh_host_pubkey.loaded);
     TEST_ASSERT_TRUE(sha256);
     TEST_ASSERT_TRUE(sha512);
-    TEST_ASSERT_EQUAL_size_t(sizeof(SSH_RSA_BLOB), ks_len);
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(SSH_RSA_BLOB), ks_len);
     TEST_ASSERT_EQUAL_MEMORY(SSH_RSA_BLOB, ks, ks_len);
 }
 
@@ -963,7 +968,7 @@ void test_a_p256_exchange_with_no_private_key_fails(void)
     ssh_pkt_slot_storage(&ssh_pkt[SERVER_SLOT]);
     EMBED_ALIGN(IDEMIP_ALIGN) static embed_u8 key_work[IDEMIP_ECDSA_P256_WORK_BYTES];
     TEST_ASSERT_TRUE(ecdsa_p256.public_key(key_work, one, point));
-    TEST_ASSERT_EQUAL_INT(0, kexdh_gives(SSH_KEX_ECDH_NISTP256, point, sizeof(point), sizeof(point), 0u));
+    TEST_ASSERT_EQUAL_INT(0, kexdh_gives(SSH_KEX_ECDH_NISTP256, point, EMBED_SIZEOF(point), EMBED_SIZEOF(point), 0u));
     end_begins(SERVER_SLOT);
     ssh_sess[SERVER_SLOT].kex_alg = SSH_KEX_ECDH_NISTP256;
     ssh_sess[SERVER_SLOT].hostkey_alg = SSH_HOSTKEY_ED25519;
@@ -981,8 +986,8 @@ typedef struct
     embed_word want_len;
 } ShortForm;
 
-#define SHORT_FORM(head_, want_) {(head_), sizeof(head_), (want_), sizeof(want_)}
-#define NO_SHORT_FORM(head_) {(head_), sizeof(head_), EMBED_NULL, 0u}
+#define SHORT_FORM(head_, want_) {(head_), EMBED_SIZEOF(head_), (want_), EMBED_SIZEOF(want_)}
+#define NO_SHORT_FORM(head_) {(head_), EMBED_SIZEOF(head_), EMBED_NULL, 0u}
 
 // A long message keeps the fields that its answer needs: the channel, the want_reply flag, the window. Each name in it
 // becomes empty, and no request has an empty name.
@@ -1043,7 +1048,7 @@ void test_a_long_message_has_a_short_form(void)
         NO_SHORT_FORM(DATA),
         NO_SHORT_FORM(KEXDH),
     };
-    for (embed_word f = 0u; f < sizeof(FORMS) / sizeof(FORMS[0]); f++)
+    for (embed_word f = 0u; f < EMBED_SIZEOF(FORMS) / EMBED_SIZEOF(FORMS[0]); f++)
     {
         embed_word len = 0u;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_message, .src = FORMS[f].head, .bytes = FORMS[f].head_len);

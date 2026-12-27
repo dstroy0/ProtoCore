@@ -56,7 +56,7 @@ void dbench_run(void)
             HttpDeliveryV.cache_control_args.max_age_s = 60;
             HttpDeliveryV.cache_control_args.swr_s = 30;
             HttpDeliveryV.cache_control_args.out = cc;
-            HttpDeliveryV.cache_control_args.cap = sizeof(cc);
+            HttpDeliveryV.cache_control_args.cap = EMBED_SIZEOF(cc);
             HttpDelivery.cache_control(http_delivery_work);
             sinkn += HttpDeliveryV.n;
         });
@@ -66,7 +66,7 @@ void dbench_run(void)
             HttpDeliveryV.sw_manifest_args.n = 3;
             HttpDeliveryV.sw_manifest_args.version = "v42";
             HttpDeliveryV.sw_manifest_args.out = mf;
-            HttpDeliveryV.sw_manifest_args.cap = sizeof(mf);
+            HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(mf);
             HttpDelivery.sw_manifest(http_delivery_work);
             sinkn += HttpDeliveryV.n;
         });

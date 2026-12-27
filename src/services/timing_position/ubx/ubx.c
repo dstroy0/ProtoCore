@@ -264,7 +264,7 @@ embed_bool protocore_ubx_parse_nav_timeutc(const protocore_ubx *m, protocore_ubx
 embed_word protocore_ubx_build_cfg_msg(embed_u8 *buf, embed_word cap, embed_u8 cls, embed_u8 id, embed_u8 rate)
 {
     const embed_u8 pl[3] = {cls, id, rate}; // msgClass, msgID, rate (on the current port)
-    return protocore_ubx_build(buf, cap, PROTOCORE_UBX_CLASS_CFG, PROTOCORE_UBX_CFG_MSG, pl, sizeof(pl));
+    return protocore_ubx_build(buf, cap, PROTOCORE_UBX_CLASS_CFG, PROTOCORE_UBX_CFG_MSG, pl, EMBED_SIZEOF(pl));
 }
 
 embed_word protocore_ubx_build_cfg_rate(embed_u8 *buf, embed_word cap, embed_u16 meas_rate_ms, embed_u16 nav_rate,
@@ -274,7 +274,7 @@ embed_word protocore_ubx_build_cfg_rate(embed_u8 *buf, embed_word cap, embed_u16
     const embed_u8 pl[6] = {(embed_u8)meas_rate_ms, (embed_u8)(meas_rate_ms >> 8),
                             (embed_u8)nav_rate,     (embed_u8)(nav_rate >> 8),
                             (embed_u8)time_ref,     (embed_u8)(time_ref >> 8)};
-    return protocore_ubx_build(buf, cap, PROTOCORE_UBX_CLASS_CFG, PROTOCORE_UBX_CFG_RATE, pl, sizeof(pl));
+    return protocore_ubx_build(buf, cap, PROTOCORE_UBX_CLASS_CFG, PROTOCORE_UBX_CFG_RATE, pl, EMBED_SIZEOF(pl));
 }
 
 // -- streaming demultiplexer --
@@ -297,7 +297,7 @@ void protocore_ubx_stream_init(protocore_ubx_stream *st)
 {
     if (st)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = st, .val = 0, .bytes = sizeof(*st)); // state = S_SYNC1
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = st, .val = 0, .bytes = EMBED_SIZEOF(*st)); // state = S_SYNC1
     }
 }
 

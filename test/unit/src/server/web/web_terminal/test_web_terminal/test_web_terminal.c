@@ -18,7 +18,7 @@ static embed_u8 g_cmd_client;
 
 static void on_cmd(const char *line, embed_u8 client_id)
 {
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(g_cmd), .cap = (embed_word)(sizeof(g_cmd)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(g_cmd), .cap = (embed_word)(EMBED_SIZEOF(g_cmd)),
                      .spec = (const mmgr_field[]){MMGR_STR, MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(line))}, .nvals = 1u));
     g_cmd_client = client_id;
@@ -188,7 +188,7 @@ void test_printf_broadcast()
     tcp_capture_reset();
     static const mmgr_field COUNT[] = {{MMGR_FK_LIT, 0, 6, "count="}, MMGR_U32, MMGR_END};
     char out[32];
-    EMBED_CALL(numer.build, NumerosCfg, .out = out, .cap = sizeof(out), .spec = COUNT,
+    EMBED_CALL(numer.build, NumerosCfg, .out = out, .cap = EMBED_SIZEOF(out), .spec = COUNT,
                .vals = (const mmgr_fval[]){MMGR_VU32(7u)}, .nvals = 1);
     WebTerminalV.print_args.s = out;
     WebTerminal.print(protocore_web_terminal_span());
@@ -228,10 +228,10 @@ static const char *get_path(embed_u8 slot, const char *path)
 {
     char req[128];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET ") - 1u), "GET "},
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(EMBED_SIZEOF(req)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("GET ") - 1u), "GET "},
                                      MMGR_STR,
-                                     {MMGR_FK_LIT, 0u, (embed_u16)(sizeof(" HTTP/1.1\r\nHost: x\r\n\r\n") - 1u),
+                                     {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF(" HTTP/1.1\r\nHost: x\r\n\r\n") - 1u),
                                       " HTTP/1.1\r\nHost: x\r\n\r\n"},
                                      MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path))}, .nvals = 1u));
@@ -253,7 +253,7 @@ void test_api_inert_before_begin()
     WebTerminal.println(protocore_web_terminal_span());
     static const mmgr_field EARLY[] = {{MMGR_FK_LIT, 0, 6, "early "}, MMGR_U32, MMGR_END};
     char out[32];
-    EMBED_CALL(numer.build, NumerosCfg, .out = out, .cap = sizeof(out), .spec = EARLY,
+    EMBED_CALL(numer.build, NumerosCfg, .out = out, .cap = EMBED_SIZEOF(out), .spec = EARLY,
                .vals = (const mmgr_fval[]){MMGR_VU32(1u)}, .nvals = 1);
     WebTerminalV.print_args.s = out;
     WebTerminal.print(protocore_web_terminal_span());

@@ -69,7 +69,7 @@ static embed_bool subscribe(const char *filter, embed_u8 qos)
 static void on_message(const char *topic, const embed_u8 *payload, embed_word length)
 {
     g_messages++;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_topic, .src = topic, .bytes = sizeof(g_topic));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_topic, .src = topic, .bytes = EMBED_SIZEOF(g_topic));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_payload, .src = payload, .bytes = length);
     g_payload_len = length;
     if (g_action == SINK_DISCONNECT)
@@ -124,7 +124,7 @@ void setUp(void)
     g_action = SINK_COUNT;
     g_messages = 0u;
     g_conn = -1;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_big, .val = (embed_u8)'b', .bytes = sizeof(g_big));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_big, .val = (embed_u8)'b', .bytes = EMBED_SIZEOF(g_big));
     server_set();
     MqttV.delivery.on_message = on_message;
     Mqtt.on_message(work());
@@ -146,7 +146,7 @@ static void server_sends(const void *octets, embed_word length)
     do                                                                                                                 \
     {                                                                                                                  \
         static const embed_u8 octets_[] = {__VA_ARGS__};                                                               \
-        server_sends(octets_, sizeof(octets_));                                                                        \
+        server_sends(octets_, EMBED_SIZEOF(octets_));                                                                  \
     } while (0)
 
 // The octets of the Client since the last look are exactly these.
@@ -154,8 +154,8 @@ static void server_sends(const void *octets, embed_word length)
     do                                                                                                                 \
     {                                                                                                                  \
         static const embed_u8 octets_[] = {__VA_ARGS__};                                                               \
-        TEST_ASSERT_EQUAL_size_t(sizeof(octets_), tcp_captured_len());                                                 \
-        TEST_ASSERT_EQUAL_UINT8_ARRAY(octets_, tcp_captured(), sizeof(octets_));                                       \
+        TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(octets_), tcp_captured_len());                                           \
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(octets_, tcp_captured(), EMBED_SIZEOF(octets_));                                 \
         tcp_capture_reset();                                                                                           \
     } while (0)
 
@@ -197,15 +197,15 @@ static embed_u16 id_at(embed_word at)
 static void server_acks(embed_u8 byte1, embed_u16 packet_id)
 {
     const embed_u8 ack[4] = {byte1, 0x02, (embed_u8)(packet_id >> 8), (embed_u8)packet_id};
-    server_sends(ack, sizeof(ack));
+    server_sends(ack, EMBED_SIZEOF(ack));
 }
 
 // The Client sent this acknowledgement, and no other octet.
 static void wire_is_ack(embed_u8 byte1, embed_u16 packet_id)
 {
     const embed_u8 ack[4] = {byte1, 0x02, (embed_u8)(packet_id >> 8), (embed_u8)packet_id};
-    TEST_ASSERT_EQUAL_size_t(sizeof(ack), tcp_captured_len());
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(ack, tcp_captured(), sizeof(ack));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(ack), tcp_captured_len());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(ack, tcp_captured(), EMBED_SIZEOF(ack));
     tcp_capture_reset();
 }
 
@@ -261,7 +261,7 @@ void test_an_answer_that_is_not_an_accepted_connack_closes(void)
         {{0xD0, 0x00}, 2u},             // PINGRESP
         {{0xFF, 0x00}, 2u},             // no type
     };
-    for (embed_word index = 0; index < sizeof(CASES) / sizeof(CASES[0]); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); index++)
     {
         server_set();
         connect_sent();
@@ -365,8 +365,8 @@ void test_a_qos_0_message_goes_out_once(void)
     steps();
     WIRE_IS(0x30, 0x07, 0x00, 0x03, 'a', '/', 'b', 'h', 'i');
     TEST_ASSERT_FALSE(publish("a/+", "hi", 2u, 0));
-    TEST_ASSERT_FALSE(publish("a", g_big, sizeof(g_big), 0));
-    TEST_ASSERT_FALSE(publish("a", g_big, sizeof(g_big), 1));
+    TEST_ASSERT_FALSE(publish("a", g_big, EMBED_SIZEOF(g_big), 0));
+    TEST_ASSERT_FALSE(publish("a", g_big, EMBED_SIZEOF(g_big), 1));
     TEST_ASSERT_FALSE(publish("a", "x", 1u, 3));
     steps();
     WIRE_IS_EMPTY();
@@ -557,7 +557,7 @@ void test_a_packet_in_parts_survives_a_publish(void)
 {
     static const embed_u8 PACKET[] = {0x32, 0x09, 0x00, 0x03, 'a', '/', 'b', 0x00, 0x07, 'h', 'i'};
     session_up();
-    for (embed_word index = 0; index < sizeof(PACKET); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(PACKET); index++)
     {
         TEST_ASSERT_EQUAL_UINT(0u, g_messages);
         TEST_ASSERT_TRUE(publish("out", "x", 1u, 0));
@@ -566,7 +566,7 @@ void test_a_packet_in_parts_survives_a_publish(void)
     TEST_ASSERT_EQUAL_UINT(1u, g_messages);
     TEST_ASSERT_EQUAL_STRING("a/b", g_topic);
     TEST_ASSERT_EQUAL_UINT8_ARRAY("hi", g_payload, 2u);
-    TEST_ASSERT_EQUAL_size_t(8u * sizeof(PACKET) + 4u, tcp_captured_len());
+    TEST_ASSERT_EQUAL_size_t(8u * EMBED_SIZEOF(PACKET) + 4u, tcp_captured_len());
 }
 
 // Sec 4.8: a protocol error ends the connection. The first rows have a type or flags that Table 2.1 and Table 2.2 do
@@ -599,7 +599,7 @@ void test_a_packet_that_breaks_a_rule_closes(void)
         {{0x30, 0xFF, 0xFF, 0xFF, 0xFF}, 5u},
         {{0x30, 0x80, 0x80, 0x01}, 4u},
     };
-    for (embed_word index = 0; index < sizeof(CASES) / sizeof(CASES[0]); index++)
+    for (embed_word index = 0; index < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); index++)
     {
         server_set();
         session_up();
@@ -616,7 +616,7 @@ void test_too_many_qos_2_messages_close(void)
     for (embed_u16 packet_id = 1u; packet_id <= PROTOCORE_MQTT_RX_QOS2_SLOTS; packet_id++)
     {
         const embed_u8 message[7] = {0x34, 0x05, 0x00, 0x01, 'q', 0x00, (embed_u8)packet_id};
-        server_sends(message, sizeof(message));
+        server_sends(message, EMBED_SIZEOF(message));
     }
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_MQTT_RX_QOS2_SLOTS, g_messages);
     TEST_ASSERT_TRUE(connected());
@@ -632,7 +632,7 @@ void test_the_subscription_answers_leave_the_session_up(void)
     steps();
     const embed_u16 packet_id = id_at(2u);
     const embed_u8 suback[5] = {0x90, 0x03, (embed_u8)(packet_id >> 8), (embed_u8)packet_id, 0x01};
-    server_sends(suback, sizeof(suback));
+    server_sends(suback, EMBED_SIZEOF(suback));
     TEST_ASSERT_TRUE(connected());
     TEST_ASSERT_FALSE(subscribe("a/b", 3));
     MqttV.filter.topic_filter = "a/b";
@@ -916,8 +916,8 @@ void test_a_kept_session_sends_its_messages_again(void)
         (embed_u8)(second >> 8),
         (embed_u8)second,
     };
-    TEST_ASSERT_EQUAL_size_t(sizeof(want), tcp_captured_len());
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(want, tcp_captured(), sizeof(want));
+    TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(want), tcp_captured_len());
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(want, tcp_captured(), EMBED_SIZEOF(want));
     tcp_capture_reset();
     // The Server sends its message again. The sink got it on the first connection.
     SERVER_SENDS(0x3C, 0x05, 0x00, 0x01, 'q', 0x00, 0x05);
@@ -965,9 +965,9 @@ void test_a_full_queue_holds_the_packets_of_the_server_back(void)
     session_up();
     host_peer_stall(g_conn, EMBED_TRUE);
     (void)queue_fill();
-    const embed_word count = 2u * PROTOCORE_MQTT_BUF_SIZE / sizeof(MESSAGE);
-    const embed_word octets = count * sizeof(MESSAGE);
-    embed_word sent = messages_send(MESSAGE, sizeof(MESSAGE), 0u, octets);
+    const embed_word count = 2u * PROTOCORE_MQTT_BUF_SIZE / EMBED_SIZEOF(MESSAGE);
+    const embed_word octets = count * EMBED_SIZEOF(MESSAGE);
+    embed_word sent = messages_send(MESSAGE, EMBED_SIZEOF(MESSAGE), 0u, octets);
     steps();
     steps();
     TEST_ASSERT_TRUE(connected());
@@ -976,7 +976,7 @@ void test_a_full_queue_holds_the_packets_of_the_server_back(void)
     host_peer_stall(g_conn, EMBED_FALSE);
     for (int step = 0; step < 100; step++)
     {
-        sent = messages_send(MESSAGE, sizeof(MESSAGE), sent, octets);
+        sent = messages_send(MESSAGE, EMBED_SIZEOF(MESSAGE), sent, octets);
         steps();
     }
     TEST_ASSERT_EQUAL_size_t(octets, sent);
@@ -1000,7 +1000,7 @@ void test_a_queue_with_no_room_for_a_ping_ends_the_session(void)
         }
         for (int count = 0; count < 8; count++)
         {
-            TEST_ASSERT_EQUAL_size_t(sizeof(MESSAGE), host_peer_send(g_conn, MESSAGE, sizeof(MESSAGE)));
+            TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(MESSAGE), host_peer_send(g_conn, MESSAGE, EMBED_SIZEOF(MESSAGE)));
         }
         Mqtt.loop(work());
         for (int interval = 0; interval < 2; interval++)

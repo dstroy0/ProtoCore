@@ -69,7 +69,7 @@ void protocore_wifi_sniffer_parse(const embed_u8 *work)
         return;
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
 
     embed_u8 fc0 = frame[0];
     embed_u8 fc1 = frame[1];
@@ -104,7 +104,7 @@ void protocore_wifi_sniffer_stats_reset(const embed_u8 *work)
 
     if (s)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof(*s));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = EMBED_SIZEOF(*s));
     }
 }
 
@@ -241,7 +241,7 @@ void protocore_wifi_sniffer_survey_reset(const embed_u8 *work)
     {
         return;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = sizeof(*s));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s, .val = 0, .bytes = EMBED_SIZEOF(*s));
     s->first = clamp_channel(first);
     s->count = count;
     if (count > PROTOCORE_WIFI_SNIFFER_MAX_CHANNELS)
@@ -367,7 +367,7 @@ typedef struct
 // covers them before anything runs.
 #define WIFI_SNIFFER_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    WIFI_SNIFFER_OFF_CTX + sizeof(WifiSnifferCtx) <= PROTOCORE_WIFI_SNIFFER_BORROW,
+    WIFI_SNIFFER_OFF_CTX + EMBED_SIZEOF(WifiSnifferCtx) <= PROTOCORE_WIFI_SNIFFER_BORROW,
     "PROTOCORE_WIFI_SNIFFER_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -376,7 +376,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    WIFI_SNIFFER_OFF_CTX % _Alignof(WifiSnifferCtx) == 0,
+    WIFI_SNIFFER_OFF_CTX % EMBED_ALIGNOF(WifiSnifferCtx) == 0,
     "WIFI_SNIFFER_OFF_CTX is not a multiple of alignof(WifiSnifferCtx) - WIFI_SNIFFER_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 

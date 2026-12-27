@@ -72,7 +72,7 @@ void setup()
     on_http("/telemetry.cbor", HTTP_GET, [](embed_u8 id, HttpReq *) {
         static CborCtx ctx; // static: must outlive send_chunked
         mmgr_span w;
-        const SpatiumCfg w_args = {.buf = ctx.buf, .cap = sizeof(ctx.buf)};
+        const SpatiumCfg w_args = {.buf = ctx.buf, .cap = EMBED_SIZEOF(ctx.buf)};
         w = spat.from(&w_args);
         Cbor.put_map(&w, 3);
         Cbor.put_str(&w, "heap");

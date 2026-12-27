@@ -65,7 +65,7 @@ static embed_u32 finish(const protocore_crc_params *p, embed_u32 crc)
 
 static embed_u32 check_of(const protocore_crc_params *p)
 {
-    return compute(p, CHECK_INPUT, sizeof(CHECK_INPUT));
+    return compute(p, CHECK_INPUT, EMBED_SIZEOF(CHECK_INPUT));
 }
 
 // The catalogue check value for each preset. A parameter typo cannot survive this.
@@ -103,17 +103,17 @@ void test_streaming_matches_the_one_shot(void)
     const protocore_crc_params *p = &PROTOCORE_CRC32_ISO_HDLC;
     const embed_u32 want = check_of(p);
 
-    for (embed_word split = 0; split <= sizeof(CHECK_INPUT); split++)
+    for (embed_word split = 0; split <= EMBED_SIZEOF(CHECK_INPUT); split++)
     {
         embed_u32 c = begin(p);
         c = update(p, c, CHECK_INPUT, split);
-        c = update(p, c, CHECK_INPUT + split, sizeof(CHECK_INPUT) - split);
+        c = update(p, c, CHECK_INPUT + split, EMBED_SIZEOF(CHECK_INPUT) - split);
         TEST_ASSERT_EQUAL_HEX32(want, finish(p, c));
     }
 
     // octet-at-a-time is the same thing taken to the limit
     embed_u32 c = begin(p);
-    for (embed_word i = 0; i < sizeof(CHECK_INPUT); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(CHECK_INPUT); i++)
     {
         c = update(p, c, CHECK_INPUT + i, 1);
     }
@@ -125,7 +125,7 @@ void test_streaming_matches_the_one_shot(void)
 void test_the_intermediate_register_is_not_the_crc(void)
 {
     const protocore_crc_params *p = &PROTOCORE_CRC32_ISO_HDLC;
-    embed_u32 raw = update(p, begin(p), CHECK_INPUT, sizeof(CHECK_INPUT));
+    embed_u32 raw = update(p, begin(p), CHECK_INPUT, EMBED_SIZEOF(CHECK_INPUT));
     TEST_ASSERT_NOT_EQUAL(raw, finish(p, raw));
     TEST_ASSERT_EQUAL_HEX32(check_of(p), finish(p, raw));
 }
@@ -135,15 +135,15 @@ void test_single_bit_flip_changes_the_crc(void)
 {
     const protocore_crc_params *p = &PROTOCORE_CRC16_MODBUS;
     embed_u8 buf[9];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (CHECK_INPUT), .bytes = (sizeof(buf)));
-    const embed_u32 base = compute(p, buf, sizeof(buf));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (CHECK_INPUT), .bytes = (EMBED_SIZEOF(buf)));
+    const embed_u32 base = compute(p, buf, EMBED_SIZEOF(buf));
 
-    for (embed_word byte = 0; byte < sizeof(buf); byte++)
+    for (embed_word byte = 0; byte < EMBED_SIZEOF(buf); byte++)
     {
         for (int bit = 0; bit < 8; bit++)
         {
             buf[byte] ^= (embed_u8)(1u << bit);
-            TEST_ASSERT_NOT_EQUAL(base, compute(p, buf, sizeof(buf)));
+            TEST_ASSERT_NOT_EQUAL(base, compute(p, buf, EMBED_SIZEOF(buf)));
             buf[byte] ^= (embed_u8)(1u << bit); // restore
         }
     }
@@ -331,7 +331,7 @@ void test_engine_matches_the_hand_rolled_implementations(void)
     // A spread of lengths, including the empty and single-octet degenerate cases, over a buffer with both high-bit-set
     // and zero octets. Thus a sign or shift mistake cannot hide.
     embed_u8 buf[64];
-    for (embed_word i = 0; i < sizeof(buf); i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(buf); i++)
     {
         buf[i] = (embed_u8)(i * 37u + (i << 3));
     }
@@ -339,7 +339,7 @@ void test_engine_matches_the_hand_rolled_implementations(void)
     buf[6] = 0xFF;
     buf[7] = 0x80;
 
-    for (embed_word n = 0; n <= sizeof(buf); n++)
+    for (embed_word n = 0; n <= EMBED_SIZEOF(buf); n++)
     {
         TEST_ASSERT_EQUAL_HEX16(ref_x25(buf, n), compute(&PROTOCORE_CRC16_X25, buf, n));
         TEST_ASSERT_EQUAL_HEX16(ref_ccitt_false(buf, n), compute(&PROTOCORE_CRC16_IBM_3740, buf, n));
@@ -357,7 +357,7 @@ void test_null_guards(void)
 {
     TEST_ASSERT_EQUAL_HEX32(0u, begin(EMBED_NULL));
     TEST_ASSERT_EQUAL_HEX32(0u, finish(EMBED_NULL, 0x1234u));
-    TEST_ASSERT_EQUAL_HEX32(0u, compute(EMBED_NULL, CHECK_INPUT, sizeof(CHECK_INPUT)));
+    TEST_ASSERT_EQUAL_HEX32(0u, compute(EMBED_NULL, CHECK_INPUT, EMBED_SIZEOF(CHECK_INPUT)));
 
     const protocore_crc_params *p = &PROTOCORE_CRC32_ISO_HDLC;
     const embed_u32 start = begin(p);

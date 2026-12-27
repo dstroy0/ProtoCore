@@ -67,19 +67,19 @@ void on_command(const char *line, embed_u8 client_id)
     if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("heap"), .ci = EMBED_FALSE)) == 0)
     {
         const mmgr_fval reply_heap_vals[] = {MMGR_VU32((embed_u32)ESP.getFreeHeap())};
-        const NumerosCfg reply_heap_build = {out, sizeof(out), 0u, REPLY_HEAP, reply_heap_vals, 1u};
+        const NumerosCfg reply_heap_build = {out, EMBED_SIZEOF(out), 0u, REPLY_HEAP, reply_heap_vals, 1u};
         numer.build(&reply_heap_build);
     }
     else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("uptime"), .ci = EMBED_FALSE)) == 0)
     {
         const mmgr_fval reply_uptime_vals[] = {MMGR_VU32((embed_u32)millis())};
-        const NumerosCfg reply_uptime_build = {out, sizeof(out), 0u, REPLY_UPTIME, reply_uptime_vals, 1u};
+        const NumerosCfg reply_uptime_build = {out, EMBED_SIZEOF(out), 0u, REPLY_UPTIME, reply_uptime_vals, 1u};
         numer.build(&reply_uptime_build);
     }
     else
     {
         const mmgr_fval reply_echo_vals[] = {MMGR_VSTR(line)};
-        const NumerosCfg reply_echo_build = {out, sizeof(out), 0u, REPLY_ECHO, reply_echo_vals, 1u};
+        const NumerosCfg reply_echo_build = {out, EMBED_SIZEOF(out), 0u, REPLY_ECHO, reply_echo_vals, 1u};
         numer.build(&reply_echo_build);
     }
     WebTerminalV.print_args.s = out;
@@ -131,7 +131,7 @@ void loop()
         {
             char out[96];
             const mmgr_fval heartbeat_vals[] = {MMGR_VU32((embed_u32)millis()), MMGR_VU32((embed_u32)ESP.getFreeHeap())};
-            const NumerosCfg heartbeat_build = {out, sizeof(out), 0u, HEARTBEAT, heartbeat_vals, 2u};
+            const NumerosCfg heartbeat_build = {out, EMBED_SIZEOF(out), 0u, HEARTBEAT, heartbeat_vals, 2u};
             numer.build(&heartbeat_build);
             WebTerminalV.print_args.s = out;
             WebTerminal.print(protocore_web_terminal_span());

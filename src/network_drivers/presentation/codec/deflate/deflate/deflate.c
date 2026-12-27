@@ -47,7 +47,7 @@ typedef struct
     embed_u16 d_code[30];                // fixed distance Huffman codes (bit-reversed)
     embed_u8 d_len[30];                  // their lengths in bits (all 5)
 } Tables;
-EMBED_STATIC_ASSERT(sizeof(Tables) <= DEFLATE_SCRATCH_SIZE, "bump DEFLATE_SCRATCH_SIZE");
+EMBED_STATIC_ASSERT(EMBED_SIZEOF(Tables) <= DEFLATE_SCRATCH_SIZE, "bump DEFLATE_SCRATCH_SIZE");
 
 // 3-byte rolling hash into a PROTOCORE_HASH_SIZE bucket.
 static inline int hash3(const embed_u8 *p)

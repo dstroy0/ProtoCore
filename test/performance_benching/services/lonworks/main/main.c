@@ -45,14 +45,14 @@ void dbench_run(void)
         LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
         LonworksV.build_nv_args.selector = 0x1234;
         LonworksV.build_nv_args.value = nv_value;
-        LonworksV.build_nv_args.value_len = sizeof(nv_value);
+        LonworksV.build_nv_args.value_len = EMBED_SIZEOF(nv_value);
         LonworksV.build_nv_args.out = out;
-        LonworksV.build_nv_args.cap = sizeof(out);
+        LonworksV.build_nv_args.cap = EMBED_SIZEOF(out);
         DBENCH_OP("Lonworks.build_nv (upd+2B)", 100000, sink += (Lonworks.build_nv(lonworks_work), LonworksV.n));
 
         LonNv nv;
         LonworksV.parse_nv_args.pdu = nv_pdu;
-        LonworksV.parse_nv_args.len = sizeof(nv_pdu);
+        LonworksV.parse_nv_args.len = EMBED_SIZEOF(nv_pdu);
         LonworksV.parse_nv_args.out = &nv;
         DBENCH_OP("Lonworks.parse_nv", 200000, sink += (Lonworks.parse_nv(lonworks_work), LonworksV.ok) ? 1u : 0u);
 

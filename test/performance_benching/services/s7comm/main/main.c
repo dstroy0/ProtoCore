@@ -26,7 +26,7 @@ void dbench_run(void)
     };
     static embed_u8 req[256];
     S7commV.build_read_request_args.buf = req;
-    S7commV.build_read_request_args.cap = sizeof(req);
+    S7commV.build_read_request_args.cap = EMBED_SIZEOF(req);
     S7commV.build_read_request_args.pdu_ref = 0x0002;
     S7commV.build_read_request_args.items = items;
     S7commV.build_read_request_args.n = 3;
@@ -39,14 +39,14 @@ void dbench_run(void)
         volatile embed_word sink = 0;
         static embed_u8 buf[256];
         S7commV.build_setup_args.buf = buf;
-        S7commV.build_setup_args.cap = sizeof(buf);
+        S7commV.build_setup_args.cap = EMBED_SIZEOF(buf);
         S7commV.build_setup_args.pdu_ref = 0x0001;
         S7commV.build_setup_args.max_amq_calling = 1;
         S7commV.build_setup_args.max_amq_called = 1;
         S7commV.build_setup_args.pdu_size = 480;
         DBENCH_OP("S7comm.build_setup", 200000, sink += (S7comm.build_setup(s7comm_work), S7commV.n));
         S7commV.build_read_request_args.buf = buf;
-        S7commV.build_read_request_args.cap = sizeof(buf);
+        S7commV.build_read_request_args.cap = EMBED_SIZEOF(buf);
         S7commV.build_read_request_args.pdu_ref = 0x0002;
         S7commV.build_read_request_args.items = items;
         S7commV.build_read_request_args.n = 3;

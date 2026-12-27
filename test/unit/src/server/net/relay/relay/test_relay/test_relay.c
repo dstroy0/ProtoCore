@@ -56,9 +56,9 @@ static int msock_send(void *c, const embed_u8 *buf, embed_word len)
     {
         n = s->send_cap;
     }
-    if (s->out_len + n > sizeof(s->out))
+    if (s->out_len + n > EMBED_SIZEOF(s->out))
     {
-        n = sizeof(s->out) - s->out_len;
+        n = EMBED_SIZEOF(s->out) - s->out_len;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->out + s->out_len), .src = (buf), .bytes = (n));
     s->out_len += n;
@@ -72,7 +72,7 @@ static void msock_shutdown(void *c)
 
 static void sock_init(MockSock *s, const void *in, embed_word in_len, embed_bool eof)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (s), .val = (embed_u8)(0), .bytes = (sizeof(*s)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (s), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*s)));
     if (in_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s->in), .src = (in), .bytes = (in_len));
@@ -135,7 +135,7 @@ void test_backpressure()
         data[i] = (embed_u8)(i * 37 + 11);
     }
     MockSock a, b;
-    sock_init(&a, data, sizeof(data), EMBED_TRUE);
+    sock_init(&a, data, EMBED_SIZEOF(data), EMBED_TRUE);
     sock_init(&b, EMBED_NULL, 0, EMBED_TRUE);
     b.send_cap = 7;
     protocore_relay_end ea = end_of(&a), eb = end_of(&b);
@@ -159,7 +159,7 @@ void test_half_close_shutdown()
     }
     MockSock a, b;
     sock_init(&a, "req", 3, EMBED_TRUE);
-    sock_init(&b, resp, sizeof(resp), EMBED_TRUE);
+    sock_init(&b, resp, EMBED_SIZEOF(resp), EMBED_TRUE);
     a.send_cap = 64;
     protocore_relay_end ea = end_of(&a), eb = end_of(&b);
     protocore_relay r;
@@ -297,7 +297,7 @@ void test_flush_send_error()
         data[i] = (embed_u8)(i + 1);
     }
     MockSock a, b;
-    sock_init(&a, data, sizeof(data), EMBED_TRUE);
+    sock_init(&a, data, EMBED_SIZEOF(data), EMBED_TRUE);
     sock_init(&b, EMBED_NULL, 0, EMBED_TRUE);
     b.send_cap = 10;
     protocore_relay_end ea = end_of(&a), eb = end_of(&b);
@@ -395,7 +395,7 @@ void test_note_eof_with_backlog_pending()
         data[i] = (embed_u8)(i + 100);
     }
     MockSock a, b;
-    sock_init(&a, data, sizeof(data), EMBED_FALSE);
+    sock_init(&a, data, EMBED_SIZEOF(data), EMBED_FALSE);
     sock_init(&b, EMBED_NULL, 0, EMBED_TRUE);
     b.send_cap = 5;
     protocore_relay_end ea = end_of(&a), eb = end_of(&b);

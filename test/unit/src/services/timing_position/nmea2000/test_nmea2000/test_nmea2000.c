@@ -84,7 +84,7 @@ void test_fastpacket_split_and_reassemble(void)
         for (embed_u8 i = 0; i < frames; i++)
         {
             CanFrame f;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f)));
             TEST_ASSERT_TRUE(
                 protocore_n2k_fastpacket_build_frame(&f, seq, i, 3, N2K_PGN_ENGINE_DYNAMIC, 0x11, 0xFF, body, total));
             TEST_ASSERT_TRUE(f.extended); // a 29-bit J1939 identifier
@@ -120,16 +120,16 @@ void test_fastpacket_split_and_reassemble(void)
 void test_fastpacket_rejects_out_of_order_and_foreign_frames(void)
 {
     embed_u8 body[20];
-    for (unsigned i = 0; i < sizeof(body); i++)
+    for (unsigned i = 0; i < EMBED_SIZEOF(body); i++)
     {
         body[i] = (embed_u8)i;
     }
     CanFrame f0;
     CanFrame f1;
     CanFrame f2;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f0), .val = (embed_u8)(0), .bytes = (sizeof(f0)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f1), .val = (embed_u8)(0), .bytes = (sizeof(f1)));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f2), .val = (embed_u8)(0), .bytes = (sizeof(f2)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f0), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f0)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f1), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f1)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f2), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f2)));
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f0, 2, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, body, 20));
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f1, 2, 1, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, body, 20));
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f2, 2, 2, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, body, 20));
@@ -142,7 +142,7 @@ void test_fastpacket_rejects_out_of_order_and_foreign_frames(void)
 
     // A continuation with a different sequence counter belongs to another message.
     CanFrame other;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&other), .val = (embed_u8)(0), .bytes = (sizeof(other)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&other), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(other)));
     TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&other, 5, 1, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, body, 20));
     protocore_n2k_fastpacket_reset(&rx);
     TEST_ASSERT_EQUAL_INT(N2K_FP_STARTED, (int)protocore_n2k_fastpacket_feed(&rx, &f0));
@@ -167,7 +167,7 @@ void test_fastpacket_bounds(void)
 {
     embed_u8 body[8] = {0};
     CanFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f)));
     TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 0, 2, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, body, 8));
     TEST_ASSERT_FALSE(
         protocore_n2k_fastpacket_build_frame(EMBED_NULL, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, body, 8));
@@ -175,9 +175,9 @@ void test_fastpacket_bounds(void)
         protocore_n2k_fastpacket_build_frame(&f, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, EMBED_NULL, 8));
 
     embed_u8 big[PROTOCORE_N2K_FP_MAX + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0), .bytes = (sizeof(big)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(big)));
     TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, big,
-                                                           (embed_u16)sizeof(big)));
+                                                           (embed_u16)EMBED_SIZEOF(big)));
 
     N2kFastPacketRx rx;
     protocore_n2k_fastpacket_reset(&rx);
@@ -191,7 +191,7 @@ void test_single_frame_message(void)
 {
     static const embed_u8 DATA[8] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
     CanFrame f;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f)));
     TEST_ASSERT_TRUE(protocore_n2k_build_single(&f, 2, N2K_PGN_POSITION_RAPID, 0x23, 0xFF, DATA, 8));
     TEST_ASSERT_TRUE(f.extended);
     TEST_ASSERT_EQUAL_UINT8(8, f.dlc);
@@ -222,7 +222,7 @@ void test_position_rapid_update(void)
     p[7] = (embed_u8)((lon_raw >> 24) & 0xFF);
 
     N2kPositionRapid pos;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, sizeof(p), &pos));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, EMBED_SIZEOF(p), &pos));
     TEST_ASSERT_TRUE(pos.valid);
     TEST_ASSERT_TRUE(dabs(pos.lat_deg - 44.0690060) < 1e-7);
     TEST_ASSERT_TRUE(dabs(pos.lon_deg - (-121.3143268)) < 1e-7);
@@ -232,16 +232,16 @@ void test_position_rapid_update(void)
     p[1] = 0xFF;
     p[2] = 0xFF;
     p[3] = 0x7F;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, sizeof(p), &pos));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, EMBED_SIZEOF(p), &pos));
     TEST_ASSERT_FALSE(pos.valid);
 
     // A longitude that is not available makes the position not valid also.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = p, .val = 0u, .bytes = sizeof(p));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = p, .val = 0u, .bytes = EMBED_SIZEOF(p));
     p[4] = 0xFF;
     p[5] = 0xFF;
     p[6] = 0xFF;
     p[7] = 0x7F;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, sizeof(p), &pos));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, EMBED_SIZEOF(p), &pos));
     TEST_ASSERT_FALSE(pos.valid);
 
     // Fewer than eight octets is not a position.
@@ -253,7 +253,7 @@ void test_position_rapid_update(void)
 void test_cog_sog_rapid_update(void)
 {
     embed_u8 p[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     p[0] = 0x2A;                     // SID
     p[1] = N2K_COG_REF_TRUE;         // reference in the low two bits
     p[2] = (embed_u8)(31416 & 0xFF); // 3.1416 rad
@@ -262,7 +262,7 @@ void test_cog_sog_rapid_update(void)
     p[5] = (embed_u8)(550 >> 8);
 
     N2kCogSogRapid c;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_cog_sog_rapid(p, sizeof(p), &c));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_cog_sog_rapid(p, EMBED_SIZEOF(p), &c));
     TEST_ASSERT_EQUAL_UINT8(0x2A, c.sid);
     TEST_ASSERT_EQUAL_UINT8(N2K_COG_REF_TRUE, c.cog_ref);
     TEST_ASSERT_TRUE(c.cog_valid);
@@ -274,7 +274,7 @@ void test_cog_sog_rapid_update(void)
     p[3] = 0xFF;
     p[4] = 0xFF;
     p[5] = 0xFF;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_cog_sog_rapid(p, sizeof(p), &c));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_cog_sog_rapid(p, EMBED_SIZEOF(p), &c));
     TEST_ASSERT_FALSE(c.cog_valid);
     TEST_ASSERT_FALSE(c.sog_valid);
     TEST_ASSERT_FALSE(protocore_n2k_decode_cog_sog_rapid(p, 5, &c));
@@ -285,7 +285,7 @@ void test_cog_sog_rapid_update(void)
 void test_engine_rapid_update(void)
 {
     embed_u8 p[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (EMBED_SIZEOF(p)));
     p[0] = 1;                       // instance
     p[1] = (embed_u8)(7200 & 0xFF); // 1800 rpm at 0.25 rpm/bit
     p[2] = (embed_u8)(7200 >> 8);
@@ -294,7 +294,7 @@ void test_engine_rapid_update(void)
     p[5] = (embed_u8)(embed_i8)(-25); // tilt/trim
 
     N2kEngineRapid e;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_engine_rapid(p, sizeof(p), &e));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_engine_rapid(p, EMBED_SIZEOF(p), &e));
     TEST_ASSERT_EQUAL_UINT8(1, e.instance);
     TEST_ASSERT_TRUE(e.speed_valid);
     near_f(1800.0f, e.speed_rpm, 1e-3f);
@@ -305,7 +305,7 @@ void test_engine_rapid_update(void)
 
     p[1] = 0xFF;
     p[2] = 0xFF;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_engine_rapid(p, sizeof(p), &e));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_engine_rapid(p, EMBED_SIZEOF(p), &e));
     TEST_ASSERT_FALSE(e.speed_valid);
     TEST_ASSERT_FALSE(protocore_n2k_decode_engine_rapid(p, 5, &e));
 }
@@ -315,7 +315,7 @@ void test_engine_rapid_update(void)
 void test_wind_data(void)
 {
     embed_u8 p[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (EMBED_SIZEOF(p)));
     p[0] = 7;
     p[1] = (embed_u8)(1234 & 0xFF); // 12.34 m/s
     p[2] = (embed_u8)(1234 >> 8);
@@ -324,7 +324,7 @@ void test_wind_data(void)
     p[5] = N2K_WIND_REF_APPARENT;
 
     N2kWindData w;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_wind_data(p, sizeof(p), &w));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_wind_data(p, EMBED_SIZEOF(p), &w));
     TEST_ASSERT_EQUAL_UINT8(7, w.sid);
     TEST_ASSERT_TRUE(w.speed_valid);
     near_f(12.34f, w.speed_mps, 1e-4f);
@@ -334,7 +334,7 @@ void test_wind_data(void)
 
     p[1] = 0xFF;
     p[2] = 0xFF;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_wind_data(p, sizeof(p), &w));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_wind_data(p, EMBED_SIZEOF(p), &w));
     TEST_ASSERT_FALSE(w.speed_valid);
     TEST_ASSERT_FALSE(protocore_n2k_decode_wind_data(p, 5, &w));
 }
@@ -344,7 +344,7 @@ void test_wind_data(void)
 void test_water_depth(void)
 {
     embed_u8 p[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (EMBED_SIZEOF(p)));
     p[0] = 3;
     const embed_u32 depth_raw = 1234; // 12.34 m
     p[1] = (embed_u8)(depth_raw & 0xFF);
@@ -356,7 +356,7 @@ void test_water_depth(void)
     p[6] = (embed_u8)(((embed_u16)offset_raw >> 8) & 0xFF);
 
     N2kWaterDepth d;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_water_depth(p, sizeof(p), &d));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_water_depth(p, EMBED_SIZEOF(p), &d));
     TEST_ASSERT_EQUAL_UINT8(3, d.sid);
     TEST_ASSERT_TRUE(d.depth_valid);
     near_f(12.34f, d.depth_m, 1e-3f);
@@ -365,14 +365,14 @@ void test_water_depth(void)
     TEST_ASSERT_TRUE(d.offset_valid);
     p[5] = 0xFF;
     p[6] = 0x7F;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_water_depth(p, sizeof(p), &d));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_water_depth(p, EMBED_SIZEOF(p), &d));
     TEST_ASSERT_FALSE(d.offset_valid);
 
     p[1] = 0xFF;
     p[2] = 0xFF;
     p[3] = 0xFF;
     p[4] = 0xFF;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_water_depth(p, sizeof(p), &d));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_water_depth(p, EMBED_SIZEOF(p), &d));
     TEST_ASSERT_FALSE(d.depth_valid);
     TEST_ASSERT_FALSE(protocore_n2k_decode_water_depth(p, 6, &d));
 }
@@ -382,7 +382,7 @@ void test_water_depth(void)
 void test_vessel_heading(void)
 {
     embed_u8 p[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (EMBED_SIZEOF(p)));
     p[0] = 9;
     p[1] = (embed_u8)(17453 & 0xFF); // 1.7453 rad, about 100 degrees
     p[2] = (embed_u8)(17453 >> 8);
@@ -393,7 +393,7 @@ void test_vessel_heading(void)
     p[7] = N2K_HEADING_REF_MAGNETIC;
 
     N2kVesselHeading h;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_vessel_heading(p, sizeof(p), &h));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_vessel_heading(p, EMBED_SIZEOF(p), &h));
     TEST_ASSERT_EQUAL_UINT8(9, h.sid);
     TEST_ASSERT_TRUE(h.heading_valid);
     near_f(1.7453f, h.heading_rad, 1e-4f);
@@ -402,17 +402,17 @@ void test_vessel_heading(void)
     TEST_ASSERT_TRUE(h.variation_valid);
     p[3] = 0xFF;
     p[4] = 0x7F;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_vessel_heading(p, sizeof(p), &h));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_vessel_heading(p, EMBED_SIZEOF(p), &h));
     TEST_ASSERT_FALSE(h.deviation_valid);
     TEST_ASSERT_TRUE(h.variation_valid);
     p[5] = 0xFF;
     p[6] = 0x7F;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_vessel_heading(p, sizeof(p), &h));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_vessel_heading(p, EMBED_SIZEOF(p), &h));
     TEST_ASSERT_FALSE(h.variation_valid);
 
     p[1] = 0xFF;
     p[2] = 0xFF;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_vessel_heading(p, sizeof(p), &h));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_vessel_heading(p, EMBED_SIZEOF(p), &h));
     TEST_ASSERT_FALSE(h.heading_valid);
     TEST_ASSERT_FALSE(protocore_n2k_decode_vessel_heading(p, 7, &h));
 }
@@ -422,7 +422,7 @@ void test_vessel_heading(void)
 void test_temperature_converts_kelvin_to_celsius(void)
 {
     embed_u8 p[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0xFF), .bytes = (EMBED_SIZEOF(p)));
     p[0] = 1;
     p[1] = 2;
     p[2] = N2K_TEMP_SRC_SEA;
@@ -432,7 +432,7 @@ void test_temperature_converts_kelvin_to_celsius(void)
     p[6] = (embed_u8)(30315 >> 8);
 
     N2kTemperature t;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_temperature(p, sizeof(p), &t));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_temperature(p, EMBED_SIZEOF(p), &t));
     TEST_ASSERT_EQUAL_UINT8(1, t.sid);
     TEST_ASSERT_EQUAL_UINT8(2, t.instance);
     TEST_ASSERT_EQUAL_UINT8(N2K_TEMP_SRC_SEA, t.source);
@@ -443,7 +443,7 @@ void test_temperature_converts_kelvin_to_celsius(void)
 
     p[3] = 0xFF;
     p[4] = 0xFF;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_temperature(p, sizeof(p), &t));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_temperature(p, EMBED_SIZEOF(p), &t));
     TEST_ASSERT_FALSE(t.actual_valid);
     TEST_ASSERT_FALSE(protocore_n2k_decode_temperature(p, 6, &t));
 }
@@ -465,7 +465,7 @@ void test_attitude_angles_are_signed(void)
     p[6] = (embed_u8)(((embed_u16)roll >> 8) & 0xFF);
 
     N2kAttitude a;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_attitude(p, sizeof(p), &a));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_attitude(p, EMBED_SIZEOF(p), &a));
     TEST_ASSERT_EQUAL_UINT8(4, a.sid);
     TEST_ASSERT_TRUE(a.yaw_valid);
     near_f(1.5708f, a.yaw_rad, 1e-4f);
@@ -494,7 +494,7 @@ void test_battery_status(void)
     p[7] = 6;
 
     N2kBatteryStatus b;
-    TEST_ASSERT_TRUE(protocore_n2k_decode_battery_status(p, sizeof(p), &b));
+    TEST_ASSERT_TRUE(protocore_n2k_decode_battery_status(p, EMBED_SIZEOF(p), &b));
     TEST_ASSERT_EQUAL_UINT8(0, b.instance);
     TEST_ASSERT_TRUE(b.voltage_valid);
     near_f(12.64f, b.voltage_v, 1e-3f);
@@ -511,13 +511,13 @@ void test_battery_status(void)
 void test_engine_dynamic_rides_the_fast_packet(void)
 {
     embed_u8 body[26];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (embed_u8)(0xFF), .bytes = (sizeof(body)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (embed_u8)(0xFF), .bytes = (EMBED_SIZEOF(body)));
     body[0] = 0;                       // instance
     body[1] = (embed_u8)(4500 & 0xFF); // oil pressure 450000 Pa at 100 Pa/bit
     body[2] = (embed_u8)(4500 >> 8);
 
     // 26 octets is 6 + 7 + 7 + 6. Thus four frames.
-    TEST_ASSERT_EQUAL_UINT8(4, protocore_n2k_fastpacket_num_frames((embed_u16)sizeof(body)));
+    TEST_ASSERT_EQUAL_UINT8(4, protocore_n2k_fastpacket_num_frames((embed_u16)EMBED_SIZEOF(body)));
 
     N2kFastPacketRx rx;
     protocore_n2k_fastpacket_reset(&rx);
@@ -525,13 +525,13 @@ void test_engine_dynamic_rides_the_fast_packet(void)
     for (embed_u8 i = 0; i < 4; i++)
     {
         CanFrame f;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (sizeof(f)));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = (&f), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(f)));
         TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f, 1, i, 2, N2K_PGN_ENGINE_DYNAMIC, 0x0A, 0xFF, body,
-                                                              (embed_u16)sizeof(body)));
+                                                              (embed_u16)EMBED_SIZEOF(body)));
         last = protocore_n2k_fastpacket_feed(&rx, &f);
     }
     TEST_ASSERT_EQUAL_INT(N2K_FP_COMPLETE, (int)last);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(body, rx.buf, sizeof(body));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(body, rx.buf, EMBED_SIZEOF(body));
 
     N2kEngineDynamic e;
     TEST_ASSERT_TRUE(protocore_n2k_decode_engine_dynamic(rx.buf, rx.total_len, &e));
@@ -547,7 +547,7 @@ void test_engine_dynamic_rides_the_fast_packet(void)
 void test_short_payloads_are_refused(void)
 {
     embed_u8 p[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     N2kPositionRapid pos;
     N2kCogSogRapid cog;
     N2kEngineRapid eng;
@@ -577,7 +577,7 @@ void test_short_payloads_are_refused(void)
     TEST_ASSERT_FALSE(protocore_n2k_decode_actual_pressure(p, 0, &pr));
 
     // At their documented minimum lengths they all succeed.
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
     TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, 8, &pos));
     TEST_ASSERT_TRUE(protocore_n2k_decode_cog_sog_rapid(p, 6, &cog));
     TEST_ASSERT_TRUE(protocore_n2k_decode_engine_rapid(p, 6, &eng));

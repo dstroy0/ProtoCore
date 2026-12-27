@@ -49,7 +49,7 @@ static void sw_manifest_handler(embed_u8 slot_id, HttpReq *req)
     HttpDeliveryV.sw_manifest_args.n = s_delr.n;
     HttpDeliveryV.sw_manifest_args.version = s_delr.version;
     HttpDeliveryV.sw_manifest_args.out = buf;
-    HttpDeliveryV.sw_manifest_args.cap = sizeof(buf);
+    HttpDeliveryV.sw_manifest_args.cap = EMBED_SIZEOF(buf);
     HttpDelivery.sw_manifest(http_delivery_work);
     if (HttpDeliveryV.n == 0)
     {

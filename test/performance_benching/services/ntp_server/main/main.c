@@ -45,11 +45,11 @@ void dbench_run(void)
         // The operands do not vary across iterations. Thus they are staged once above each macro;
         // only the call itself is inside the timed loop.
         NtpServerV.build_response_args.req = req;
-        NtpServerV.build_response_args.req_len = sizeof(req);
+        NtpServerV.build_response_args.req_len = EMBED_SIZEOF(req);
         NtpServerV.build_response_args.protocore_ntp_secs = secs;
         NtpServerV.build_response_args.protocore_ntp_frac = frac;
         NtpServerV.build_response_args.out = out;
-        NtpServerV.build_response_args.out_cap = sizeof(out);
+        NtpServerV.build_response_args.out_cap = EMBED_SIZEOF(out);
 
         // Full server reply build: stratum 3 relay advertising the local clock (LOCL).
         NtpServerV.build_response_args.stratum = 3;

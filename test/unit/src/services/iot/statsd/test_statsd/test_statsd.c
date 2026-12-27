@@ -22,9 +22,9 @@ static const char *captured(void)
     static char buf[512];
     const embed_u8 *p = udp_cap();
     embed_word n = p ? udp_cap_len() : 0;
-    if (n >= sizeof(buf))
+    if (n >= EMBED_SIZEOF(buf))
     {
-        n = sizeof(buf) - 1;
+        n = EMBED_SIZEOF(buf) - 1;
     }
     if (n)
     {
@@ -46,7 +46,7 @@ void test_format_types()
 {
     char out[64];
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "api.hits";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -56,7 +56,7 @@ void test_format_types()
     TEST_ASSERT_TRUE(StatsdV.n);
     TEST_ASSERT_EQUAL_STRING("api.hits:1|c", out);
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "temp";
     StatsdV.value.text = "42";
     StatsdV.metric.type = STATSD_GAUGE;
@@ -65,7 +65,7 @@ void test_format_types()
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("temp:42|g", out);
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "req.latency";
     StatsdV.value.text = "120";
     StatsdV.metric.type = STATSD_TIMING;
@@ -74,7 +74,7 @@ void test_format_types()
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("req.latency:120|ms", out);
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "users";
     StatsdV.value.text = "u42";
     StatsdV.metric.type = STATSD_SET;
@@ -88,7 +88,7 @@ void test_format_sample_rate()
 {
     char out[64];
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -97,7 +97,7 @@ void test_format_sample_rate()
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c|@0.1", out);
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -106,7 +106,7 @@ void test_format_sample_rate()
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c|@0.5", out);
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -115,7 +115,7 @@ void test_format_sample_rate()
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c|@0.01", out);
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -129,7 +129,7 @@ void test_format_tags_and_both()
 {
     char out[80];
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -138,7 +138,7 @@ void test_format_tags_and_both()
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c|#env:prod,host:a", out);
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -152,7 +152,7 @@ void test_format_guards()
 {
     char out[64];
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = (StatsdType)'z';
@@ -161,7 +161,7 @@ void test_format_guards()
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_UINT(0, StatsdV.n);
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = EMBED_NULL;
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -170,7 +170,7 @@ void test_format_guards()
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_UINT(0, StatsdV.n);
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -179,7 +179,7 @@ void test_format_guards()
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_UINT(0, StatsdV.n);
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "x";
     StatsdV.value.text = EMBED_NULL;
     StatsdV.metric.type = STATSD_COUNTER;
@@ -308,7 +308,7 @@ void test_rate_clamp_and_stage_overflow()
     char out[64];
 
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "m";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -317,7 +317,7 @@ void test_rate_clamp_and_stage_overflow()
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_TRUE(StatsdV.n > 0);
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "m";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -368,7 +368,7 @@ void test_format_guard_null_out_and_zero_cap()
 {
     char out[64];
     StatsdV.line.out = EMBED_NULL;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "a";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -450,7 +450,7 @@ void test_format_rate_zero_and_empty_tags()
 {
     char out[64];
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -459,7 +459,7 @@ void test_format_rate_zero_and_empty_tags()
     Statsd.format(protocore_statsd_span());
     TEST_ASSERT_EQUAL_STRING("x:1|c", out);
     StatsdV.line.out = out;
-    StatsdV.line.cap = sizeof(out);
+    StatsdV.line.cap = EMBED_SIZEOF(out);
     StatsdV.metric.name = "x";
     StatsdV.value.text = "1";
     StatsdV.metric.type = STATSD_COUNTER;
@@ -493,11 +493,11 @@ void test_emit_overlong_name_is_noop()
     StatsdV.tags.global = EMBED_NULL;
     Statsd.init(protocore_statsd_span());
     char longname[300];
-    for (embed_word i = 0; i < sizeof(longname) - 1; i++)
+    for (embed_word i = 0; i < EMBED_SIZEOF(longname) - 1; i++)
     {
         longname[i] = 'a';
     }
-    longname[sizeof(longname) - 1] = '\0';
+    longname[EMBED_SIZEOF(longname) - 1] = '\0';
     protocore_net_host_udp_reset();
     StatsdV.metric.name = longname;
     StatsdV.value.i64 = 1;

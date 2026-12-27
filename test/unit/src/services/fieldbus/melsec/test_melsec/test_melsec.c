@@ -57,7 +57,7 @@ void test_mitsubishi_batch_read_example(void)
 {
     embed_u8 buf[64];
     MelsecV.build_read_args.buf = buf;
-    MelsecV.build_read_args.cap = sizeof(buf);
+    MelsecV.build_read_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_read_args.device_code = MELSEC_DEV_M;
     MelsecV.build_read_args.head_device = 100;
     MelsecV.build_read_args.points = 2;
@@ -69,7 +69,7 @@ void test_mitsubishi_batch_read_example(void)
 
     MelsecResponse r;
     MelsecV.parse_response_args.buf = MITSUBISHI_RES;
-    MelsecV.parse_response_args.len = sizeof(MITSUBISHI_RES);
+    MelsecV.parse_response_args.len = EMBED_SIZEOF(MITSUBISHI_RES);
     MelsecV.parse_response_args.out = &r;
     Melsec.parse_response(melsec_work);
     TEST_ASSERT_TRUE(MelsecV.ok);
@@ -90,7 +90,7 @@ void test_head_device_and_device_code_layout(void)
 {
     embed_u8 buf[64];
     MelsecV.build_read_args.buf = buf;
-    MelsecV.build_read_args.cap = sizeof(buf);
+    MelsecV.build_read_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_read_args.device_code = MELSEC_DEV_D;
     MelsecV.build_read_args.head_device = 350;
     MelsecV.build_read_args.points = 2;
@@ -102,7 +102,7 @@ void test_head_device_and_device_code_layout(void)
 
     // the head device number field is 24 bits wide. Thus its top octet carries bits 16..23
     MelsecV.build_read_args.buf = buf;
-    MelsecV.build_read_args.cap = sizeof(buf);
+    MelsecV.build_read_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_read_args.device_code = MELSEC_DEV_D;
     MelsecV.build_read_args.head_device = 0xFFFFFFu;
     MelsecV.build_read_args.points = 1;
@@ -114,7 +114,7 @@ void test_head_device_and_device_code_layout(void)
     TEST_ASSERT_EQUAL_HEX8(0xFF, buf[17]);
     // a bit above bit 23 belongs to no field, and the build drops it
     MelsecV.build_read_args.buf = buf;
-    MelsecV.build_read_args.cap = sizeof(buf);
+    MelsecV.build_read_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_read_args.device_code = MELSEC_DEV_D;
     MelsecV.build_read_args.head_device = 0x01000064u;
     MelsecV.build_read_args.points = 1;
@@ -147,7 +147,7 @@ void test_device_code_list(void)
     {
         static const embed_u8 CODES[4] = {MELSEC_DEV_D, MELSEC_DEV_M, MELSEC_DEV_X, MELSEC_DEV_CN};
         MelsecV.build_read_args.buf = buf;
-        MelsecV.build_read_args.cap = sizeof(buf);
+        MelsecV.build_read_args.cap = EMBED_SIZEOF(buf);
         MelsecV.build_read_args.device_code = CODES[i];
         MelsecV.build_read_args.head_device = 0;
         MelsecV.build_read_args.points = 1;
@@ -170,7 +170,7 @@ void test_request_data_length_counts_from_the_monitoring_timer(void)
 {
     embed_u8 buf[64];
     MelsecV.build_read_args.buf = buf;
-    MelsecV.build_read_args.cap = sizeof(buf);
+    MelsecV.build_read_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_read_args.device_code = MELSEC_DEV_D;
     MelsecV.build_read_args.head_device = 0;
     MelsecV.build_read_args.points = 1;
@@ -189,28 +189,28 @@ void test_batch_write_command_and_length(void)
     static const embed_u8 DATA[4] = {0x34, 0x12, 0x02, 0x00};
     embed_u8 buf[64];
     MelsecV.build_write_args.buf = buf;
-    MelsecV.build_write_args.cap = sizeof(buf);
+    MelsecV.build_write_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_write_args.device_code = MELSEC_DEV_D;
     MelsecV.build_write_args.head_device = 100;
     MelsecV.build_write_args.points = 2;
     MelsecV.build_write_args.monitoring_timer = 0x0010;
     MelsecV.build_write_args.data = DATA;
-    MelsecV.build_write_args.data_len = sizeof(DATA);
+    MelsecV.build_write_args.data_len = EMBED_SIZEOF(DATA);
     Melsec.build_write(melsec_work);
     embed_word n = MelsecV.n;
-    TEST_ASSERT_EQUAL_UINT(MELSEC_3E_READ_REQ_LEN + sizeof(DATA), n);
+    TEST_ASSERT_EQUAL_UINT(MELSEC_3E_READ_REQ_LEN + EMBED_SIZEOF(DATA), n);
 
-    TEST_ASSERT_EQUAL_UINT16(MELSEC_3E_READ_REQ_DATA_LEN + sizeof(DATA), (embed_u16)(buf[7] | (buf[8] << 8)));
+    TEST_ASSERT_EQUAL_UINT16(MELSEC_3E_READ_REQ_DATA_LEN + EMBED_SIZEOF(DATA), (embed_u16)(buf[7] | (buf[8] << 8)));
     TEST_ASSERT_EQUAL_HEX8(0x01, buf[11]); // command 1401h, little-endian
     TEST_ASSERT_EQUAL_HEX8(0x14, buf[12]);
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[13]); // subcommand 0000h (word units)
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[14]);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, buf + MELSEC_3E_READ_REQ_LEN, sizeof(DATA));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, buf + MELSEC_3E_READ_REQ_LEN, EMBED_SIZEOF(DATA));
 
     // the routing prefix and device tail are the same fields the read writes
     embed_u8 rd[64];
     MelsecV.build_read_args.buf = rd;
-    MelsecV.build_read_args.cap = sizeof(rd);
+    MelsecV.build_read_args.cap = EMBED_SIZEOF(rd);
     MelsecV.build_read_args.device_code = MELSEC_DEV_D;
     MelsecV.build_read_args.head_device = 100;
     MelsecV.build_read_args.points = 2;
@@ -227,7 +227,7 @@ void test_write_with_no_data(void)
 {
     embed_u8 buf[64];
     MelsecV.build_write_args.buf = buf;
-    MelsecV.build_write_args.cap = sizeof(buf);
+    MelsecV.build_write_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_write_args.device_code = MELSEC_DEV_D;
     MelsecV.build_write_args.head_device = 0;
     MelsecV.build_write_args.points = 0;
@@ -246,7 +246,7 @@ void test_monitoring_timer_is_little_endian(void)
 {
     embed_u8 buf[64];
     MelsecV.build_read_args.buf = buf;
-    MelsecV.build_read_args.cap = sizeof(buf);
+    MelsecV.build_read_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_read_args.device_code = MELSEC_DEV_D;
     MelsecV.build_read_args.head_device = 0;
     MelsecV.build_read_args.points = 1;
@@ -257,7 +257,7 @@ void test_monitoring_timer_is_little_endian(void)
     TEST_ASSERT_EQUAL_HEX8(0x12, buf[10]);
 
     MelsecV.build_read_args.buf = buf;
-    MelsecV.build_read_args.cap = sizeof(buf);
+    MelsecV.build_read_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_read_args.device_code = MELSEC_DEV_D;
     MelsecV.build_read_args.head_device = 0;
     MelsecV.build_read_args.points = 1;
@@ -271,21 +271,21 @@ void test_monitoring_timer_is_little_endian(void)
 // A response whose subheader is not D0 00 is not a 3E response.
 void test_response_subheader_is_checked(void)
 {
-    embed_u8 bad[sizeof(MITSUBISHI_RES)];
+    embed_u8 bad[EMBED_SIZEOF(MITSUBISHI_RES)];
     MelsecResponse r;
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MITSUBISHI_RES), .bytes = (sizeof(bad)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MITSUBISHI_RES), .bytes = (EMBED_SIZEOF(bad)));
     bad[0] = 0x50; // the request subheader, echoed back by mistake
     MelsecV.parse_response_args.buf = bad;
-    MelsecV.parse_response_args.len = sizeof(bad);
+    MelsecV.parse_response_args.len = EMBED_SIZEOF(bad);
     MelsecV.parse_response_args.out = &r;
     Melsec.parse_response(melsec_work);
     TEST_ASSERT_FALSE(MelsecV.ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MITSUBISHI_RES), .bytes = (sizeof(bad)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MITSUBISHI_RES), .bytes = (EMBED_SIZEOF(bad)));
     bad[1] = 0x01;
     MelsecV.parse_response_args.buf = bad;
-    MelsecV.parse_response_args.len = sizeof(bad);
+    MelsecV.parse_response_args.len = EMBED_SIZEOF(bad);
     MelsecV.parse_response_args.out = &r;
     Melsec.parse_response(melsec_work);
     TEST_ASSERT_FALSE(MelsecV.ok);
@@ -301,7 +301,7 @@ void test_error_end_code_response(void)
     };
     MelsecResponse r;
     MelsecV.parse_response_args.buf = ERR;
-    MelsecV.parse_response_args.len = sizeof(ERR);
+    MelsecV.parse_response_args.len = EMBED_SIZEOF(ERR);
     MelsecV.parse_response_args.out = &r;
     Melsec.parse_response(melsec_work);
     TEST_ASSERT_TRUE(MelsecV.ok);
@@ -313,22 +313,22 @@ void test_error_end_code_response(void)
 // more octets than the frame carries.
 void test_response_length_field_is_validated(void)
 {
-    embed_u8 bad[sizeof(MITSUBISHI_RES)];
+    embed_u8 bad[EMBED_SIZEOF(MITSUBISHI_RES)];
     MelsecResponse r;
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MITSUBISHI_RES), .bytes = (sizeof(bad)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MITSUBISHI_RES), .bytes = (EMBED_SIZEOF(bad)));
     bad[MELSEC_3E_RES_LEN_OFFSET] = 0x01; // shorter than the end code itself
     bad[MELSEC_3E_RES_LEN_OFFSET + 1] = 0x00;
     MelsecV.parse_response_args.buf = bad;
-    MelsecV.parse_response_args.len = sizeof(bad);
+    MelsecV.parse_response_args.len = EMBED_SIZEOF(bad);
     MelsecV.parse_response_args.out = &r;
     Melsec.parse_response(melsec_work);
     TEST_ASSERT_FALSE(MelsecV.ok);
 
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MITSUBISHI_RES), .bytes = (sizeof(bad)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (MITSUBISHI_RES), .bytes = (EMBED_SIZEOF(bad)));
     bad[MELSEC_3E_RES_LEN_OFFSET] = 0x40; // claims 64 octets the frame does not hold
     MelsecV.parse_response_args.buf = bad;
-    MelsecV.parse_response_args.len = sizeof(bad);
+    MelsecV.parse_response_args.len = EMBED_SIZEOF(bad);
     MelsecV.parse_response_args.out = &r;
     Melsec.parse_response(melsec_work);
     TEST_ASSERT_FALSE(MelsecV.ok);
@@ -363,7 +363,7 @@ void test_builders_refuse_bad_arguments(void)
         TEST_ASSERT_EQUAL_UINT(0u, MelsecV.n);
     }
     MelsecV.build_read_args.buf = EMBED_NULL;
-    MelsecV.build_read_args.cap = sizeof(buf);
+    MelsecV.build_read_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_read_args.device_code = MELSEC_DEV_D;
     MelsecV.build_read_args.head_device = 0;
     MelsecV.build_read_args.points = 1;
@@ -378,11 +378,11 @@ void test_builders_refuse_bad_arguments(void)
     MelsecV.build_write_args.points = 2;
     MelsecV.build_write_args.monitoring_timer = 0;
     MelsecV.build_write_args.data = DATA;
-    MelsecV.build_write_args.data_len = sizeof(DATA);
+    MelsecV.build_write_args.data_len = EMBED_SIZEOF(DATA);
     Melsec.build_write(melsec_work);
     TEST_ASSERT_EQUAL_UINT(0u, MelsecV.n);
     MelsecV.build_write_args.buf = buf;
-    MelsecV.build_write_args.cap = sizeof(buf);
+    MelsecV.build_write_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_write_args.device_code = MELSEC_DEV_D;
     MelsecV.build_write_args.head_device = 0;
     MelsecV.build_write_args.points = 2;
@@ -393,18 +393,18 @@ void test_builders_refuse_bad_arguments(void)
     TEST_ASSERT_EQUAL_UINT(0u, MelsecV.n);
     // A write with no buffer is a refusal.
     MelsecV.build_write_args.buf = EMBED_NULL;
-    MelsecV.build_write_args.cap = sizeof(buf);
+    MelsecV.build_write_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_write_args.device_code = MELSEC_DEV_D;
     MelsecV.build_write_args.head_device = 0;
     MelsecV.build_write_args.points = 2;
     MelsecV.build_write_args.monitoring_timer = 0;
     MelsecV.build_write_args.data = DATA;
-    MelsecV.build_write_args.data_len = sizeof(DATA);
+    MelsecV.build_write_args.data_len = EMBED_SIZEOF(DATA);
     Melsec.build_write(melsec_work);
     TEST_ASSERT_EQUAL_UINT(0u, MelsecV.n);
     // the request-length field is 16 bits. Thus the write data cannot exceed 0xFFFF minus the fixed 12
     MelsecV.build_write_args.buf = buf;
-    MelsecV.build_write_args.cap = sizeof(buf);
+    MelsecV.build_write_args.cap = EMBED_SIZEOF(buf);
     MelsecV.build_write_args.device_code = MELSEC_DEV_D;
     MelsecV.build_write_args.head_device = 0;
     MelsecV.build_write_args.points = 2;
@@ -416,12 +416,12 @@ void test_builders_refuse_bad_arguments(void)
 
     MelsecResponse r;
     MelsecV.parse_response_args.buf = EMBED_NULL;
-    MelsecV.parse_response_args.len = sizeof(MITSUBISHI_RES);
+    MelsecV.parse_response_args.len = EMBED_SIZEOF(MITSUBISHI_RES);
     MelsecV.parse_response_args.out = &r;
     Melsec.parse_response(melsec_work);
     TEST_ASSERT_FALSE(MelsecV.ok);
     MelsecV.parse_response_args.buf = MITSUBISHI_RES;
-    MelsecV.parse_response_args.len = sizeof(MITSUBISHI_RES);
+    MelsecV.parse_response_args.len = EMBED_SIZEOF(MITSUBISHI_RES);
     MelsecV.parse_response_args.out = EMBED_NULL;
     Melsec.parse_response(melsec_work);
     TEST_ASSERT_FALSE(MelsecV.ok);

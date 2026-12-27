@@ -33,7 +33,7 @@ static const protocore_cfg_field SCHEMA[] = {
     {"port", PROTOCORE_CFG_U32},
     {"name", PROTOCORE_CFG_STR},
 };
-static const embed_word N_FIELDS = sizeof(SCHEMA) / sizeof(SCHEMA[0]);
+static const embed_word N_FIELDS = EMBED_SIZEOF(SCHEMA) / EMBED_SIZEOF(SCHEMA[0]);
 
 // Known-good round-trip blob (test_round_trip in test_config_io.cpp), reused so import parses real,
 // spec-conformant "key=value" lines and not invented data.
@@ -70,14 +70,14 @@ void dbench_run(void)
         ConfigIoV.export_args.fields = SCHEMA;
         ConfigIoV.export_args.n = N_FIELDS;
         ConfigIoV.export_args.out = buf;
-        ConfigIoV.export_args.cap = sizeof(buf);
+        ConfigIoV.export_args.cap = EMBED_SIZEOF(buf);
         DBENCH_OP("ConfigIo.export_lines", 50, (ConfigIo.export_lines(config_io_work), sink += ConfigIoV.n));
         // Reopens NVS + 3 writes per call (real flash commits); smaller N than export.
         ConfigIoV.import_args.ns = "bench";
         ConfigIoV.import_args.fields = SCHEMA;
         ConfigIoV.import_args.n = N_FIELDS;
         ConfigIoV.import_args.text = IMPORT_BLOB;
-        ConfigIoV.import_args.len = sizeof(IMPORT_BLOB) - 1;
+        ConfigIoV.import_args.len = EMBED_SIZEOF(IMPORT_BLOB) - 1;
         DBENCH_OP("ConfigIo.import_lines", 20, (ConfigIo.import_lines(config_io_work), sink += ConfigIoV.n));
         (void)sink;
         DBENCH_DONE();

@@ -66,12 +66,12 @@ protocore_sigfox_result protocore_sigfox_parse_response(const embed_u8 *work, co
     {
         return SIGFOX_PENDING;
     }
-    if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = buf, .cap = len, .other = "ERROR", .other_cap = sizeof("ERROR"),
-                   .ci = EMBED_FALSE))
+    if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = buf, .cap = len, .other = "ERROR",
+                   .other_cap = EMBED_SIZEOF("ERROR"), .ci = EMBED_FALSE))
     {
         return SIGFOX_ERROR;
     }
-    if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = buf, .cap = len, .other = "OK", .other_cap = sizeof("OK"),
+    if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = buf, .cap = len, .other = "OK", .other_cap = EMBED_SIZEOF("OK"),
                    .ci = EMBED_FALSE))
     {
         return SIGFOX_OK;

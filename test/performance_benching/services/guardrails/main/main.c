@@ -54,7 +54,7 @@ void dbench_run(void)
         // JSON serializer - one snprintf of four uint32s; still cheap, moderate N.
         GuardrailsV.health = &clear;
         GuardrailsV.out.out = json;
-        GuardrailsV.out.cap = sizeof(json);
+        GuardrailsV.out.cap = EMBED_SIZEOF(json);
         DBENCH_OP("Guardrails.json", 50000, Guardrails.json(protocore_guardrails_span()); sinki += GuardrailsV.n);
 
         (void)sink8;

@@ -234,8 +234,8 @@ void test_emit_literal_puts_the_code_on_the_wire(void)
     build_fixed(ll_code, ll_len, d_code, d_len);
 
     embed_u8 out[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
-    mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
+    mmgr_bitor w = {out, EMBED_SIZEOF(out), 0, 0, 0, EMBED_FALSE};
 
     emit_literal(&w, ll_code, ll_len, 'A');
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
@@ -258,8 +258,8 @@ void test_emit_match_selects_the_code_for_the_span(void)
     build_fixed(ll_code, ll_len, d_code, d_len);
 
     embed_u8 out[4];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
-    mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
+    mmgr_bitor w = {out, EMBED_SIZEOF(out), 0, 0, 0, EMBED_FALSE};
 
     emit_match(&w, ll_code, ll_len, d_code, d_len, 3, 1);
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
@@ -282,8 +282,8 @@ void test_emit_match_uses_the_single_length_code_for_258(void)
     build_fixed(ll_code, ll_len, d_code, d_len);
 
     embed_u8 out[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
-    mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
+    mmgr_bitor w = {out, EMBED_SIZEOF(out), 0, 0, 0, EMBED_FALSE};
 
     emit_match(&w, ll_code, ll_len, d_code, d_len, 258, 1);
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
@@ -314,8 +314,8 @@ void test_emit_match_writes_the_offset_in_the_extra_bits(void)
     build_fixed(ll_code, ll_len, d_code, d_len);
 
     embed_u8 out[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
-    mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
+    mmgr_bitor w = {out, EMBED_SIZEOF(out), 0, 0, 0, EMBED_FALSE};
 
     emit_match(&w, ll_code, ll_len, d_code, d_len, 12, 5);
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
@@ -336,8 +336,8 @@ void test_emit_match_at_the_largest_distance_uses_the_last_code(void)
     build_fixed(ll_code, ll_len, d_code, d_len);
 
     embed_u8 out[8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
-    mmgr_bitor w = {out, sizeof(out), 0, 0, 0, EMBED_FALSE};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
+    mmgr_bitor w = {out, EMBED_SIZEOF(out), 0, 0, 0, EMBED_FALSE};
 
     emit_match(&w, ll_code, ll_len, d_code, d_len, 3, 32768);
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);

@@ -27,11 +27,11 @@ void dbench_run(void)
     // Known-good, spec-conformant vectors straight out of test/test_hostlink/test_hostlink.cpp.
     // Body "@00RD00000010" has FCS 0x57; the DM-read frame is "@00RD0000001057*\r" (17 chars).
     static const char body[] = "@00RD00000010";
-    const embed_word body_len = sizeof(body) - 1; // exclude the NUL
+    const embed_word body_len = EMBED_SIZEOF(body) - 1; // exclude the NUL
 
     static char frame[32];
     HostlinkV.build_args.buf = frame;
-    HostlinkV.build_args.cap = sizeof(frame);
+    HostlinkV.build_args.cap = EMBED_SIZEOF(frame);
     HostlinkV.build_args.node = 0;
     HostlinkV.build_args.header_code = "RD";
     HostlinkV.build_args.text = "00000010";
@@ -53,7 +53,7 @@ void dbench_run(void)
 
         // Build a full DM-read command frame (@UU + header + text + FCS + *CR).
         HostlinkV.build_args.buf = outbuf;
-        HostlinkV.build_args.cap = sizeof(outbuf);
+        HostlinkV.build_args.cap = EMBED_SIZEOF(outbuf);
         HostlinkV.build_args.node = 0;
         HostlinkV.build_args.header_code = "RD";
         HostlinkV.build_args.text = "00000010";

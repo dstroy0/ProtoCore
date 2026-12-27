@@ -27,11 +27,12 @@
 static embed_word frame_snprintf(embed_u8 *framed, embed_u8 *body, embed_word n)
 {
     char sz[8];
-    int sn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(sz), .cap = (embed_word)(sizeof(sz)),
-                              .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, EMBED_NULL},
-                                                           {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n") - 1u), "\r\n"},
-                                                           MMGR_END},
-                              .vals = (const mmgr_fval[]){MMGR_VHEX((embed_u64)((unsigned)n))}, .nvals = 1u));
+    int sn =
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(sz), .cap = (embed_word)(EMBED_SIZEOF(sz)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, EMBED_NULL},
+                                                      {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n") - 1u), "\r\n"},
+                                                      MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VHEX((embed_u64)((unsigned)n))}, .nvals = 1u));
     embed_u8 *start = body - sn;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (start), .src = (sz), .bytes = ((embed_word)sn));
     body[n] = '\r';

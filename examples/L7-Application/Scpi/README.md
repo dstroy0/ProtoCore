@@ -18,11 +18,11 @@ newline terminator, and `protocore_scpi_common` renders the 13 mandatory IEEE 48
 commands:
 
 ```cpp
-embed_word n = protocore_scpi_build(cmd, sizeof(cmd),
+embed_word n = protocore_scpi_build(cmd, EMBED_SIZEOF(cmd),
                           protocore_scpi_common(ScpiCommon::SCPI_IDN_Q), nullptr, 0); // "*IDN?\n"
-n = protocore_scpi_build(cmd, sizeof(cmd), "MEASure:VOLTage:DC?", nullptr, 0);        // "MEASure:VOLTage:DC?\n"
+n = protocore_scpi_build(cmd, EMBED_SIZEOF(cmd), "MEASure:VOLTage:DC?", nullptr, 0);        // "MEASure:VOLTage:DC?\n"
 const char *args[] = {"1.5"};
-n = protocore_scpi_build(cmd, sizeof(cmd), "SOURce:VOLTage", args, 1);                // "SOURce:VOLTage 1.5\n"
+n = protocore_scpi_build(cmd, EMBED_SIZEOF(cmd), "SOURce:VOLTage", args, 1);                // "SOURce:VOLTage 1.5\n"
 ```
 
 The parse of each reply uses no standard library: `protocore_scpi_parse_number` (NR1/NR2/NR3),

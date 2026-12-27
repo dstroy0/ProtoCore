@@ -539,7 +539,7 @@ void protocore_tls13_msg_parse_client_hello(const embed_u8 *work)
     Tls13ClientHello *out = Tls13MsgV.parse_client_hello_args.out;
     embed_bool dtls = Tls13MsgV.parse_client_hello_args.dtls;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = EMBED_SIZEOF(*out), .val = 0);
 
     Reader r = {msg, len, 0};
     embed_u8 type = 0;
@@ -1010,7 +1010,7 @@ void protocore_tls13_msg_parse_encrypted_extensions(const embed_u8 *work)
 {
     (void)work;
     Tls13EncryptedExtensions *const out = Tls13MsgV.parse_encrypted_extensions_args.out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = EMBED_SIZEOF(*out), .val = 0);
     Tls13MsgV.alert = TLS_ALERT_DECODE_ERROR;
     Tls13MsgV.ok = EMBED_FALSE;
 
@@ -1074,7 +1074,7 @@ void protocore_tls13_msg_parse_server_hello(const embed_u8 *work)
     Tls13ServerHello *out = Tls13MsgV.parse_server_hello_args.out;
     embed_bool dtls = Tls13MsgV.parse_server_hello_args.dtls;
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = EMBED_SIZEOF(*out), .val = 0);
 
     Reader r = {msg, len, 0};
     embed_u8 type = 0;
@@ -1442,7 +1442,7 @@ void protocore_tls13_msg_cert_verify_content(const embed_u8 *work)
     static const char SRV[] = "TLS 1.3, server CertificateVerify";
     static const char CLI[] = "TLS 1.3, client CertificateVerify";
     const char *ctx = is_server ? SRV : CLI;
-    embed_word ctx_len = is_server ? sizeof(SRV) - 1 : sizeof(CLI) - 1;
+    embed_word ctx_len = is_server ? EMBED_SIZEOF(SRV) - 1 : EMBED_SIZEOF(CLI) - 1;
     if (hash_len > PROTOCORE_TLS13_SECRET_MAX)
     {
         Tls13MsgV.n = 0;
@@ -1472,7 +1472,7 @@ void protocore_tls13_msg_build_cert_verify(const embed_u8 *work)
 
     embed_u8 content[64 + 33 + 1 + PROTOCORE_TLS13_SECRET_MAX];
     Tls13MsgV.cert_verify_content_args.out = content;
-    Tls13MsgV.cert_verify_content_args.cap = sizeof(content);
+    Tls13MsgV.cert_verify_content_args.cap = EMBED_SIZEOF(content);
     Tls13MsgV.cert_verify_content_args.transcript_hash = transcript_hash;
     Tls13MsgV.cert_verify_content_args.hash_len = hash_len;
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;

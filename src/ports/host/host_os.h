@@ -7,7 +7,7 @@
  *
  * A host program takes no C library call. Each call here goes to the OS. On Windows that is kernel32, on Linux the
  * kernel through linux_call.h, and on macOS libSystem. The program builds its text with MMgr
- * first, and then writes the octets. A file is a handle: an intptr_t that is -1 where the open failed.
+ * first, and then writes the octets. A file is a handle: an embed_i64 that is -1 where the open failed.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -72,31 +72,31 @@ extern "C"
     }
 
     /** @brief Open the file at @p path in @p mode, a PROTOCORE_FILE_* value. Returns the handle, or -1. */
-    static inline intptr_t protocore_platform_file_open(const char *path, embed_u8 mode)
+    static inline embed_i64 protocore_platform_file_open(const char *path, embed_u8 mode)
     {
 #if defined(_WIN32)
         HANDLE const h = (mode == PROTOCORE_FILE_WRITE) ? CreateFileA(path, GENERIC_WRITE, 0u, EMBED_NULL,
                                                                       CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, EMBED_NULL)
                                                         : CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, EMBED_NULL,
                                                                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, EMBED_NULL);
-        return (h == INVALID_HANDLE_VALUE) ? (intptr_t)-1 : (intptr_t)h;
+        return (h == INVALID_HANDLE_VALUE) ? (embed_i64)-1 : (embed_i64)(embed_address)h;
 #elif defined(__APPLE__)
-    return (intptr_t)((mode == PROTOCORE_FILE_WRITE) ? open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)
-                                                     : open(path, O_RDONLY));
+    return (embed_i64)((mode == PROTOCORE_FILE_WRITE) ? open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)
+                                                      : open(path, O_RDONLY));
 #else
     const int file = (mode == PROTOCORE_FILE_WRITE) ? protocore_linux_open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)
                                                     : protocore_linux_open(path, O_RDONLY, 0);
-    return file < 0 ? -1 : (intptr_t)file;
+    return file < 0 ? -1 : (embed_i64)file;
 #endif
     }
 
     /** @brief Read at most @p len octets of the file @p handle into @p buf. Returns the octets read, 0 at the end, or
      * -1. */
-    static inline embed_i32 protocore_platform_file_read(intptr_t handle, void *buf, embed_u32 len)
+    static inline embed_i32 protocore_platform_file_read(embed_i64 handle, void *buf, embed_u32 len)
     {
 #if defined(_WIN32)
         DWORD done = 0u;
-        return ReadFile((HANDLE)handle, buf, len, &done, EMBED_NULL) ? (embed_i32)done : -1;
+        return ReadFile((HANDLE)(embed_address)handle, buf, len, &done, EMBED_NULL) ? (embed_i32)done : -1;
 #elif defined(__APPLE__)
     return (embed_i32)read((int)handle, buf, len);
 #else
@@ -107,11 +107,11 @@ extern "C"
     }
 
     /** @brief Write @p len octets of @p buf to the file @p handle. Returns the octets written, or -1. */
-    static inline embed_i32 protocore_platform_file_write(intptr_t handle, const void *buf, embed_u32 len)
+    static inline embed_i32 protocore_platform_file_write(embed_i64 handle, const void *buf, embed_u32 len)
     {
 #if defined(_WIN32)
         DWORD done = 0u;
-        return WriteFile((HANDLE)handle, buf, len, &done, EMBED_NULL) ? (embed_i32)done : -1;
+        return WriteFile((HANDLE)(embed_address)handle, buf, len, &done, EMBED_NULL) ? (embed_i32)done : -1;
 #elif defined(__APPLE__)
     return (embed_i32)write((int)handle, buf, len);
 #else
@@ -122,11 +122,11 @@ extern "C"
     }
 
     /** @brief The octets of the file @p handle, or -1. The read position does not move. */
-    static inline embed_i64 protocore_platform_file_size(intptr_t handle)
+    static inline embed_i64 protocore_platform_file_size(embed_i64 handle)
     {
 #if defined(_WIN32)
         DWORD high = 0u;
-        const DWORD low = GetFileSize((HANDLE)handle, &high);
+        const DWORD low = GetFileSize((HANDLE)(embed_address)handle, &high);
         return (low == INVALID_FILE_SIZE && GetLastError() != NO_ERROR) ? -1
                                                                         : (embed_i64)(((embed_u64)high << 32) | low);
 #elif defined(__APPLE__)
@@ -144,10 +144,10 @@ extern "C"
     }
 
     /** @brief Close the file @p handle. */
-    static inline void protocore_platform_file_close(intptr_t handle)
+    static inline void protocore_platform_file_close(embed_i64 handle)
     {
 #if defined(_WIN32)
-        (void)CloseHandle((HANDLE)handle);
+        (void)CloseHandle((HANDLE)(embed_address)handle);
 #elif defined(__APPLE__)
     (void)close((int)handle);
 #else
@@ -183,7 +183,7 @@ extern "C"
     embed_word used = 0u;
     for (;;)
     {
-        const long got = protocore_linux_read(fd, block + used, sizeof(block) - 1u - used);
+        const long got = protocore_linux_read(fd, block + used, EMBED_SIZEOF(block) - 1u - used);
         if (got <= 0)
         {
             break;

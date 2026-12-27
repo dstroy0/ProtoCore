@@ -33,8 +33,8 @@ static protocore_partition_info part(const char *label, embed_u8 type, embed_u8 
                                      embed_bool running)
 {
     protocore_partition_info p;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (sizeof(p)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (p.label), .src = (label), .cap = (sizeof(p.label)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(p)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (p.label), .src = (label), .cap = (EMBED_SIZEOF(p.label)));
     p.type = type;
     p.subtype = subtype;
     p.address = addr;
@@ -152,7 +152,7 @@ void test_report_is_an_rfc8259_document(void)
     PartitionMonitorV.json_args.parts = parts;
     PartitionMonitorV.json_args.count = 2;
     PartitionMonitorV.json_args.out = out;
-    PartitionMonitorV.json_args.cap = sizeof(out);
+    PartitionMonitorV.json_args.cap = EMBED_SIZEOF(out);
     PartitionMonitor.json(partition_monitor_work);
     embed_i32 n = PartitionMonitorV.n;
     TEST_ASSERT_EQUAL_STRING("{\"partitions\":["
@@ -177,7 +177,7 @@ void test_an_empty_table_is_still_an_array(void)
     PartitionMonitorV.json_args.parts = parts;
     PartitionMonitorV.json_args.count = 0;
     PartitionMonitorV.json_args.out = out;
-    PartitionMonitorV.json_args.cap = sizeof(out);
+    PartitionMonitorV.json_args.cap = EMBED_SIZEOF(out);
     PartitionMonitor.json(partition_monitor_work);
     embed_i32 n = PartitionMonitorV.n;
     TEST_ASSERT_EQUAL_STRING("{\"partitions\":[]}", out);
@@ -196,7 +196,7 @@ void test_numbers_span_the_whole_32_bit_range(void)
     PartitionMonitorV.json_args.parts = parts;
     PartitionMonitorV.json_args.count = 1;
     PartitionMonitorV.json_args.out = out;
-    PartitionMonitorV.json_args.cap = sizeof(out);
+    PartitionMonitorV.json_args.cap = EMBED_SIZEOF(out);
     PartitionMonitor.json(partition_monitor_work);
     (void)PartitionMonitorV.n;
     TEST_ASSERT_EQUAL_STRING("{\"partitions\":["
@@ -217,7 +217,7 @@ void test_a_label_is_escaped_per_rfc8259_section_7(void)
     PartitionMonitorV.json_args.parts = parts;
     PartitionMonitorV.json_args.count = 1;
     PartitionMonitorV.json_args.out = out;
-    PartitionMonitorV.json_args.cap = sizeof(out);
+    PartitionMonitorV.json_args.cap = EMBED_SIZEOF(out);
     PartitionMonitor.json(partition_monitor_work);
     (void)PartitionMonitorV.n;
     TEST_ASSERT_NOT_NULL(
@@ -237,7 +237,7 @@ void test_a_short_buffer_fails_closed(void)
     PartitionMonitorV.json_args.parts = parts;
     PartitionMonitorV.json_args.count = 2;
     PartitionMonitorV.json_args.out = full;
-    PartitionMonitorV.json_args.cap = sizeof(full);
+    PartitionMonitorV.json_args.cap = EMBED_SIZEOF(full);
     PartitionMonitor.json(partition_monitor_work);
     embed_i32 n = PartitionMonitorV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -256,7 +256,7 @@ void test_a_short_buffer_fails_closed(void)
     PartitionMonitorV.json_args.parts = parts;
     PartitionMonitorV.json_args.count = 2;
     PartitionMonitorV.json_args.out = tiny;
-    PartitionMonitorV.json_args.cap = sizeof(tiny);
+    PartitionMonitorV.json_args.cap = EMBED_SIZEOF(tiny);
     PartitionMonitor.json(partition_monitor_work);
     TEST_ASSERT_EQUAL_INT32(0, PartitionMonitorV.n);
     TEST_ASSERT_EQUAL_STRING("", tiny);
@@ -272,13 +272,13 @@ void test_missing_arguments_are_refused(void)
     PartitionMonitorV.json_args.parts = parts;
     PartitionMonitorV.json_args.count = 1;
     PartitionMonitorV.json_args.out = EMBED_NULL;
-    PartitionMonitorV.json_args.cap = sizeof(out);
+    PartitionMonitorV.json_args.cap = EMBED_SIZEOF(out);
     PartitionMonitor.json(partition_monitor_work);
     TEST_ASSERT_EQUAL_INT32(0, PartitionMonitorV.n);
     PartitionMonitorV.json_args.parts = EMBED_NULL;
     PartitionMonitorV.json_args.count = 1;
     PartitionMonitorV.json_args.out = out;
-    PartitionMonitorV.json_args.cap = sizeof(out);
+    PartitionMonitorV.json_args.cap = EMBED_SIZEOF(out);
     PartitionMonitor.json(partition_monitor_work);
     TEST_ASSERT_EQUAL_INT32(0, PartitionMonitorV.n);
     TEST_ASSERT_EQUAL_STRING("", out);

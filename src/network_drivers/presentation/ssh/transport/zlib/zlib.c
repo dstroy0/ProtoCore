@@ -193,7 +193,7 @@ int protocore_zlib_packet(const embed_u8 *work, SshDeflate *z, const embed_u8 *s
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0, .bit_count = 2); // BTYPE=00 (stored)
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
     static const embed_u8 sync_marker[4] = {0x00u, 0x00u, 0xffu, 0xffu};
-    for (embed_word marker_byte = 0u; marker_byte < sizeof(sync_marker); marker_byte++)
+    for (embed_word marker_byte = 0u; marker_byte < EMBED_SIZEOF(sync_marker); marker_byte++)
     {
         EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = sync_marker[marker_byte], .bit_count = 8u);
     }

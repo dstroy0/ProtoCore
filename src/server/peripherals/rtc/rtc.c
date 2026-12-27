@@ -166,7 +166,7 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define RTC_OFF_CTX 0u
-EMBED_STATIC_ASSERT(RTC_OFF_CTX + sizeof(RtcCtx) <= PROTOCORE_I2C_DEVICE_BORROW,
+EMBED_STATIC_ASSERT(RTC_OFF_CTX + EMBED_SIZEOF(RtcCtx) <= PROTOCORE_I2C_DEVICE_BORROW,
                     "PROTOCORE_I2C_DEVICE_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -174,7 +174,7 @@ EMBED_STATIC_ASSERT(RTC_OFF_CTX + sizeof(RtcCtx) <= PROTOCORE_I2C_DEVICE_BORROW,
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-EMBED_STATIC_ASSERT(RTC_OFF_CTX % _Alignof(RtcCtx) == 0,
+EMBED_STATIC_ASSERT(RTC_OFF_CTX % EMBED_ALIGNOF(RtcCtx) == 0,
                     "RTC_OFF_CTX is not a multiple of alignof(RtcCtx) - RTC_CTX() would return a misaligned "
                     "pointer; pad the region ahead of it");
 
@@ -209,7 +209,7 @@ embed_bool protocore_rtc_set_epoch(embed_u8 *work, embed_u32 epoch)
 
     RTC_CTX(work)->frame[0] = 0x00; // point at register 0, then the seven registers follow it
     Rtc.epoch_to_regs(work, epoch, &RTC_CTX(work)->frame[1]);
-    return protocore_i2c_write(PROTOCORE_RTC_I2C_ADDR, RTC_CTX(work)->frame, sizeof(RTC_CTX(work)->frame));
+    return protocore_i2c_write(PROTOCORE_RTC_I2C_ADDR, RTC_CTX(work)->frame, EMBED_SIZEOF(RTC_CTX(work)->frame));
 }
 
 embed_u32 protocore_rtc_time_source(void)

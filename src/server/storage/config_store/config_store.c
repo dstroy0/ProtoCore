@@ -34,7 +34,7 @@ typedef struct
 // covers them before anything runs.
 #define CONFIG_STORE_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    CONFIG_STORE_OFF_CTX + sizeof(ConfigStoreCtx) <= PROTOCORE_CONFIG_STORE_BORROW,
+    CONFIG_STORE_OFF_CTX + EMBED_SIZEOF(ConfigStoreCtx) <= PROTOCORE_CONFIG_STORE_BORROW,
     "PROTOCORE_CONFIG_STORE_BORROW is short of the module context - raise it in protocore_config.h, which\n"
     " sums it into its arena");
 
@@ -43,7 +43,7 @@ EMBED_STATIC_ASSERT(
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
 EMBED_STATIC_ASSERT(
-    CONFIG_STORE_OFF_CTX % _Alignof(ConfigStoreCtx) == 0,
+    CONFIG_STORE_OFF_CTX % EMBED_ALIGNOF(ConfigStoreCtx) == 0,
     "CONFIG_STORE_OFF_CTX is not a multiple of alignof(ConfigStoreCtx) - CONFIG_STORE_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
 
@@ -91,7 +91,7 @@ void protocore_config_store_begin(embed_u8 *work)
         return;
     }
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = CONFIG_STORE_CTX(work)->ns, .src = ns,
-               .cap = sizeof(CONFIG_STORE_CTX(work)->ns));
+               .cap = EMBED_SIZEOF(CONFIG_STORE_CTX(work)->ns));
     CONFIG_STORE_CTX(work)->ns[PROTOCORE_CONFIG_KEY_MAX - 1] = '\0';
     ConfigStoreV.ok = EMBED_TRUE;
     return;

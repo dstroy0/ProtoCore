@@ -33,7 +33,7 @@ void handle_info(embed_u8 slot_id, HttpReq *req)
     protocore_json_writer w;
     JsonV.init_args.w = &w;
     JsonV.init_args.buf = buf;
-    JsonV.init_args.cap = sizeof(buf);
+    JsonV.init_args.cap = EMBED_SIZEOF(buf);
     Json.init(json_work);
     JsonV.begin_object_args.w = &w;
     Json.begin_object(json_work);
@@ -84,7 +84,7 @@ void handle_echo(embed_u8 slot_id, HttpReq *req)
     JsonV.get_str_args.json = (const char *)req->body;
     JsonV.get_str_args.key = "name";
     JsonV.get_str_args.out = name;
-    JsonV.get_str_args.out_cap = sizeof(name);
+    JsonV.get_str_args.out_cap = EMBED_SIZEOF(name);
     Json.get_str(json_work);
     const bool have_name = JsonV.ok;
     JsonV.get_int_args.json = (const char *)req->body;
@@ -100,7 +100,7 @@ void handle_echo(embed_u8 slot_id, HttpReq *req)
     protocore_json_writer w;
     JsonV.init_args.w = &w;
     JsonV.init_args.buf = buf;
-    JsonV.init_args.cap = sizeof(buf);
+    JsonV.init_args.cap = EMBED_SIZEOF(buf);
     Json.init(json_work);
     JsonV.begin_object_args.w = &w;
     Json.begin_object(json_work);

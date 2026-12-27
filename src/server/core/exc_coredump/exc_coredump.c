@@ -66,18 +66,18 @@ void protocore_exc_summary(const embed_u8 *work)
         return;
     }
     protocore_crash_summary s;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s, .val = 0, .bytes = sizeof(s));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s, .val = 0, .bytes = EMBED_SIZEOF(s));
     if (!protocore_platform_crashdump_summary(&s))
     {
         return;
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = EMBED_SIZEOF(*out));
     out->core = -1; // the summary does not name the core; the raw image does
     out->pc = s.pc;
     // The crashing task name is the most useful short label the summary carries. Thus it fills the
     // slot the console decoder puts the panic cause in.
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = out->cause, .src = s.task, .cap = sizeof(out->cause));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = out->cause, .src = s.task, .cap = EMBED_SIZEOF(out->cause));
 
     out->excvaddr = s.fault_addr;
     out->has_excvaddr = s.has_fault_addr != 0;
@@ -147,7 +147,7 @@ void protocore_exc_save(const embed_u8 *work)
     while (off < size)
     {
         // Explicit cast narrows the chunk size, which PROTOCORE_EXC_COREDUMP_CHUNK holds within 32 bits
-        embed_u32 n = (embed_u32)sizeof(s_exc_coredump.chunk);
+        embed_u32 n = (embed_u32)EMBED_SIZEOF(s_exc_coredump.chunk);
         if (size - off < n)
         {
             n = size - off;

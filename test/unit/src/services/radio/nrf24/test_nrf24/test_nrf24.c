@@ -93,7 +93,7 @@ static nrf_config default_cfg()
 
 void setUp()
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g), .val = (embed_u8)(0), .bytes = (sizeof(g)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(g)));
     g.present = EMBED_TRUE;
 }
 void tearDown()
@@ -169,7 +169,7 @@ void test_recv_reads_payload_and_pipe()
     }
     g.reg[0x07] = 0x40 | (2 << 1);
     embed_u8 buf[16], pipe = 0xFF;
-    int nrf24_n = Nrf24.recv(nrf24_work, &g_bus, buf, sizeof(buf), &pipe);
+    int nrf24_n = Nrf24.recv(nrf24_work, &g_bus, buf, EMBED_SIZEOF(buf), &pipe);
     int n = nrf24_n;
     TEST_ASSERT_EQUAL_INT(8, n);
     TEST_ASSERT_EQUAL_UINT8(2, pipe);
@@ -180,7 +180,7 @@ void test_recv_reads_payload_and_pipe()
 void test_recv_no_packet()
 {
     embed_u8 buf[16];
-    int nrf24_n = Nrf24.recv(nrf24_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
+    int nrf24_n = Nrf24.recv(nrf24_work, &g_bus, buf, EMBED_SIZEOF(buf), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, nrf24_n);
 }
 
@@ -188,7 +188,7 @@ void test_recv_fifo_empty_pipe()
 {
     g.reg[0x07] = 0x40 | (7 << 1);
     embed_u8 buf[16];
-    int nrf24_n = Nrf24.recv(nrf24_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
+    int nrf24_n = Nrf24.recv(nrf24_work, &g_bus, buf, EMBED_SIZEOF(buf), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, nrf24_n);
     TEST_ASSERT_EQUAL_HEX8(0x00, g.reg[0x07] & 0x40);
 }
@@ -201,7 +201,7 @@ void test_recv_truncates_to_cap()
     }
     g.reg[0x07] = 0x40;
     embed_u8 buf[4], pipe = 0xFF;
-    int nrf24_n = Nrf24.recv(nrf24_work, &g_bus, buf, sizeof(buf), &pipe);
+    int nrf24_n = Nrf24.recv(nrf24_work, &g_bus, buf, EMBED_SIZEOF(buf), &pipe);
     int n = nrf24_n;
     TEST_ASSERT_EQUAL_INT(4, n);
     TEST_ASSERT_EQUAL_UINT8(0, pipe);
@@ -268,9 +268,9 @@ void test_set_rx_null_bus_is_noop()
 void test_recv_rejects_null_args()
 {
     embed_u8 buf[16];
-    int nrf24_n = Nrf24.recv(nrf24_work, EMBED_NULL, buf, sizeof(buf), EMBED_NULL);
+    int nrf24_n = Nrf24.recv(nrf24_work, EMBED_NULL, buf, EMBED_SIZEOF(buf), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, nrf24_n);
-    nrf24_n = Nrf24.recv(nrf24_work, &g_bus, EMBED_NULL, sizeof(buf), EMBED_NULL);
+    nrf24_n = Nrf24.recv(nrf24_work, &g_bus, EMBED_NULL, EMBED_SIZEOF(buf), EMBED_NULL);
     TEST_ASSERT_EQUAL_INT(-1, nrf24_n);
 }
 
@@ -282,7 +282,7 @@ void test_recv_with_null_pipe_out_ok()
     }
     g.reg[0x07] = 0x40 | (3 << 1);
     embed_u8 buf[16];
-    int nrf24_n = Nrf24.recv(nrf24_work, &g_bus, buf, sizeof(buf), EMBED_NULL);
+    int nrf24_n = Nrf24.recv(nrf24_work, &g_bus, buf, EMBED_SIZEOF(buf), EMBED_NULL);
     int n = nrf24_n;
     TEST_ASSERT_EQUAL_INT(8, n);
     TEST_ASSERT_EQUAL_MEMORY(g.rx_payload, buf, 8);

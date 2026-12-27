@@ -43,7 +43,7 @@ struct DnsServerStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define DNS_SERVER_OFF_CTX 0u
-EMBED_STATIC_ASSERT(DNS_SERVER_OFF_CTX + sizeof(struct DnsServerStorage) <= PROTOCORE_DNS_SERVER_BORROW,
+EMBED_STATIC_ASSERT(DNS_SERVER_OFF_CTX + EMBED_SIZEOF(struct DnsServerStorage) <= PROTOCORE_DNS_SERVER_BORROW,
                     "PROTOCORE_DNS_SERVER_BORROW is short of the module context - raise it in protocore_config.h, which"
                     " sums it into its arena");
 
@@ -174,7 +174,7 @@ void protocore_dns_server_build_response(const embed_u8 *work)
     char name[PROTOCORE_DNS_NAME_MAX];
     embed_u16 qtype = 0;
     embed_word qend = 0;
-    if (!parse_question(query, qlen, name, sizeof(name), &qtype, &qend))
+    if (!parse_question(query, qlen, name, EMBED_SIZEOF(name), &qtype, &qend))
     {
         return; // malformed question - drop it and not echo garbage back
     }
@@ -284,7 +284,7 @@ static void dns_udp_handler(const embed_u8 *data, embed_word len, const struct p
     DnsServerV.msg.query = data;
     DnsServerV.msg.qlen = len;
     DnsServerV.msg.out = DNS_SERVER_CTX(work)->tx;
-    DnsServerV.msg.out_cap = sizeof(DNS_SERVER_CTX(work)->tx);
+    DnsServerV.msg.out_cap = EMBED_SIZEOF(DNS_SERVER_CTX(work)->tx);
     DnsServerV.ans.ttl = PROTOCORE_DNS_SERVER_TTL;
     DnsServerV.ans.resolve = protocore_dns_server_resolve;
     protocore_dns_server_build_response(work);

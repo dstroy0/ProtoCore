@@ -48,16 +48,17 @@ static HttpReq *build_multipart_req(embed_u8 slot, const char *boundary, const c
 
     char hdr[512];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
+        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(EMBED_SIZEOF(hdr)),
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (embed_u16)(sizeof("POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=") - 1u),
+                 (embed_u16)(EMBED_SIZEOF("POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=") -
+                             1u),
                  "POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary="},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "},
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "},
                 MMGR_U64,
-                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(boundary)), MMGR_VU64((embed_u64)((unsigned)blen))},
         .nvals = 2u));
@@ -76,16 +77,17 @@ static HttpReq *build_multipart_req_bin(embed_u8 slot, const char *boundary, con
     reset_slot(slot);
     char hdr[256];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
+        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(EMBED_SIZEOF(hdr)),
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
-                 (embed_u16)(sizeof("POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=") - 1u),
+                 (embed_u16)(EMBED_SIZEOF("POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=") -
+                             1u),
                  "POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary="},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "},
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\nContent-Length: ") - 1u), "\r\nContent-Length: "},
                 MMGR_U64,
-                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n\r\n") - 1u), "\r\n\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(boundary)), MMGR_VU64((embed_u64)((unsigned)blen))},
         .nvals = 2u));
@@ -156,7 +158,7 @@ void test_body_missing_delimiter_returns_false()
 {
     char buf[256];
     const char *body = "this has no multipart delimiters at all";
-    HttpReq *req = build_multipart_req(0, "BOUND", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "BOUND", body, buf, EMBED_SIZEOF(buf));
 
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
@@ -172,7 +174,7 @@ void test_single_text_field_parsed()
                        "value1\r\n"
                        "--BOUND--\r\n";
 
-    HttpReq *req = build_multipart_req(0, "BOUND", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "BOUND", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
@@ -196,7 +198,7 @@ void test_two_text_fields_parsed()
                        "alice@example.com\r\n"
                        "--BOUND--\r\n";
 
-    HttpReq *req = build_multipart_req(0, "BOUND", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "BOUND", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
@@ -226,7 +228,7 @@ void test_three_text_fields_parsed()
                        "CCC\r\n"
                        "--B--\r\n";
 
-    HttpReq *req = build_multipart_req(0, "B", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "B", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
@@ -246,7 +248,7 @@ void test_file_upload_part()
                        "file contents here\r\n"
                        "--BOUND--\r\n";
 
-    HttpReq *req = build_multipart_req(0, "BOUND", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "BOUND", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
@@ -276,7 +278,7 @@ void test_file_upload_with_text_field()
                        "JPEG_DATA\r\n"
                        "--B--\r\n";
 
-    HttpReq *req = build_multipart_req(0, "B", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "B", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
@@ -301,7 +303,7 @@ void test_get_field_found()
                        "abc123\r\n"
                        "--B--\r\n";
 
-    HttpReq *req = build_multipart_req(0, "B", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "B", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     Multipart.parse(multipart_work, req, &mp);
 
@@ -320,7 +322,7 @@ void test_get_field_not_found_returns_null()
                        "val\r\n"
                        "--B--\r\n";
 
-    HttpReq *req = build_multipart_req(0, "B", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "B", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     Multipart.parse(multipart_work, req, &mp);
 
@@ -341,7 +343,7 @@ void test_get_field_multiple_fields()
                        "two\r\n"
                        "--B--\r\n";
 
-    HttpReq *req = build_multipart_req(0, "B", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "B", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     Multipart.parse(multipart_work, req, &mp);
 
@@ -359,17 +361,18 @@ void test_data_len_is_correct()
     const char *data_str = "exact length";
     char body[256];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
+        numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(EMBED_SIZEOF(body)),
         .spec =
-            (const mmgr_field[]){{MMGR_FK_LIT, 0u,
-                                  (embed_u16)(sizeof("--B\r\nContent-Disposition: form-data; name=\"d\"\r\n\r\n") - 1u),
-                                  "--B\r\nContent-Disposition: form-data; name=\"d\"\r\n\r\n"},
-                                 MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n--B--\r\n") - 1u), "\r\n--B--\r\n"},
-                                 MMGR_END},
+            (const mmgr_field[]){
+                {MMGR_FK_LIT, 0u,
+                 (embed_u16)(EMBED_SIZEOF("--B\r\nContent-Disposition: form-data; name=\"d\"\r\n\r\n") - 1u),
+                 "--B\r\nContent-Disposition: form-data; name=\"d\"\r\n\r\n"},
+                MMGR_STR,
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n--B--\r\n") - 1u), "\r\n--B--\r\n"},
+                MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(data_str))}, .nvals = 1u));
 
-    HttpReq *req = build_multipart_req(0, "B", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "B", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
@@ -385,22 +388,23 @@ void test_max_parts_captured()
     for (int i = 0; i <= MAX_MULTIPART_PARTS; i++)
     {
         static const mmgr_field part[] = {
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("--BND\r\nContent-Disposition: form-data; name=\"f") - 1u),
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("--BND\r\nContent-Disposition: form-data; name=\"f") - 1u),
              "--BND\r\nContent-Disposition: form-data; name=\"f"},
             MMGR_I64,
-            {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"\r\n\r\nv") - 1u), "\"\r\n\r\nv"},
+            {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\"\r\n\r\nv") - 1u), "\"\r\n\r\nv"},
             MMGR_I64,
             {MMGR_FK_LIT, 0u, 2u, "\r\n"},
             MMGR_END};
-        p += EMBED_CALL(numer.build, NumerosCfg, .out = p, .cap = sizeof(body) - (embed_word)(p - body), .spec = part,
-                        .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)i), MMGR_VI64((embed_i64)i)}, .nvals = 2u);
+        p += EMBED_CALL(numer.build, NumerosCfg, .out = p, .cap = EMBED_SIZEOF(body) - (embed_word)(p - body),
+                        .spec = part, .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)i), MMGR_VI64((embed_i64)i)},
+                        .nvals = 2u);
     }
-    p += EMBED_CALL(numer.build, NumerosCfg, .out = p, .cap = sizeof(body) - (embed_word)(p - body),
+    p += EMBED_CALL(numer.build, NumerosCfg, .out = p, .cap = EMBED_SIZEOF(body) - (embed_word)(p - body),
                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, 9u, "--BND--\r\n"}, MMGR_END}, .vals = EMBED_NULL,
                     .nvals = 0u);
 
     char buf[2048];
-    HttpReq *req = build_multipart_req(0, "BND", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "BND", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
@@ -416,7 +420,7 @@ void test_empty_field_value()
                        "\r\n"
                        "--B--\r\n";
 
-    HttpReq *req = build_multipart_req(0, "B", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "B", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
@@ -433,7 +437,7 @@ void test_part_without_filename_has_null_filename()
                        "data\r\n"
                        "--B--\r\n";
 
-    HttpReq *req = build_multipart_req(0, "B", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "B", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_NULL(mp.parts[0].filename);
@@ -448,7 +452,7 @@ void test_part_without_content_type_has_null_type()
                        "data\r\n"
                        "--B--\r\n";
 
-    HttpReq *req = build_multipart_req(0, "B", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "B", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_NULL(mp.parts[0].type);
@@ -461,25 +465,26 @@ void test_long_boundary_string()
     char body[512];
     char delim[24];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(delim), .cap = (embed_word)(sizeof(delim)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("--") - 1u), "--"}, MMGR_STR, MMGR_END},
+        numer.build, NumerosCfg, .out = (char *)(delim), .cap = (embed_word)(EMBED_SIZEOF(delim)),
+        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("--") - 1u), "--"}, MMGR_STR, MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(boundary))}, .nvals = 1u));
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
+        numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(EMBED_SIZEOF(body)),
         .spec =
             (const mmgr_field[]){
                 MMGR_STR,
                 {MMGR_FK_LIT, 0u,
-                 (embed_u16)(sizeof("\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\nlong_boundary_test\r\n") -
+                 (embed_u16)(EMBED_SIZEOF(
+                                 "\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\nlong_boundary_test\r\n") -
                              1u),
                  "\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\nlong_boundary_test\r\n"},
                 MMGR_STR,
-                {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("--\r\n") - 1u), "--\r\n"},
+                {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("--\r\n") - 1u), "--\r\n"},
                 MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(delim)), MMGR_VSTR((const char *)(delim))}, .nvals = 2u));
 
     char buf[512];
-    HttpReq *req = build_multipart_req(0, boundary, body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, boundary, body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
@@ -492,25 +497,27 @@ void stress_parse_100_requests()
     {
         embed_u8 slot = (embed_u8)(i % MAX_CONNS);
         char val[16];
-        ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(val), .cap = (embed_word)(sizeof(val)),
-            .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("val") - 1u), "val"}, MMGR_I64, MMGR_END},
-            .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(val), .cap = (embed_word)(EMBED_SIZEOF(val)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("val") - 1u), "val"},
+                                                      MMGR_I64,
+                                                      MMGR_END},
+                         .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
 
         char body[256];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
-                         .spec =
-                             (const mmgr_field[]){
-                                 {MMGR_FK_LIT, 0u,
-                                  (embed_u16)(sizeof("--B\r\nContent-Disposition: form-data; name=\"k\"\r\n\r\n") - 1u),
-                                  "--B\r\nContent-Disposition: form-data; name=\"k\"\r\n\r\n"},
-                                 MMGR_STR,
-                                 {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\r\n--B--\r\n") - 1u), "\r\n--B--\r\n"},
-                                 MMGR_END},
-                         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(val))}, .nvals = 1u));
+        ((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(EMBED_SIZEOF(body)),
+            .spec =
+                (const mmgr_field[]){
+                    {MMGR_FK_LIT, 0u,
+                     (embed_u16)(EMBED_SIZEOF("--B\r\nContent-Disposition: form-data; name=\"k\"\r\n\r\n") - 1u),
+                     "--B\r\nContent-Disposition: form-data; name=\"k\"\r\n\r\n"},
+                    MMGR_STR,
+                    {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\r\n--B--\r\n") - 1u), "\r\n--B--\r\n"},
+                    MMGR_END},
+            .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(val))}, .nvals = 1u));
 
         char buf[256];
-        HttpReq *req = build_multipart_req(slot, "B", body, buf, sizeof(buf));
+        HttpReq *req = build_multipart_req(slot, "B", body, buf, EMBED_SIZEOF(buf));
         MultipartBody mp;
         embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
         TEST_ASSERT_TRUE_MESSAGE(multipart_ok, "parse failed");
@@ -527,7 +534,7 @@ void stress_get_field_100_lookups()
                        "found_it\r\n"
                        "--B--\r\n";
 
-    HttpReq *req = build_multipart_req(0, "B", body, buf, sizeof(buf));
+    HttpReq *req = build_multipart_req(0, "B", body, buf, EMBED_SIZEOF(buf));
     MultipartBody mp;
     Multipart.parse(multipart_work, req, &mp);
 
@@ -545,7 +552,7 @@ void stress_get_field_100_lookups()
 void test_binary_part_not_truncated()
 {
     const unsigned char payload[] = {0x89, 0x50, 0x4E, 0x47, 0x00, 0x1A, '-', '-', 'B', 'N', 'D', 0x00, 0xFF, 0x42};
-    const embed_word plen = sizeof(payload);
+    const embed_word plen = EMBED_SIZEOF(payload);
 
     char body[256];
     embed_word n = 0;
@@ -577,7 +584,7 @@ void test_quoted_boundary()
 {
     char bb[256];
     const char *body = "--BND\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\nval\r\n--BND--\r\n";
-    HttpReq *req = build_multipart_req(0, "\"BND\"", body, bb, sizeof(bb));
+    HttpReq *req = build_multipart_req(0, "\"BND\"", body, bb, EMBED_SIZEOF(bb));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
@@ -588,7 +595,7 @@ void test_quoted_boundary()
 void test_empty_boundary_returns_false()
 {
     char bb[128];
-    HttpReq *req = build_multipart_req(0, "\"\"", "--\r\n\r\n", bb, sizeof(bb));
+    HttpReq *req = build_multipart_req(0, "\"\"", "--\r\n\r\n", bb, EMBED_SIZEOF(bb));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_FALSE(multipart_ok);
@@ -600,14 +607,14 @@ void test_malformed_disposition_values()
     MultipartBody mp;
 
     const char *b1 = "--BND\r\nContent-Disposition: form-data; name=nq\r\n\r\nx\r\n--BND--\r\n";
-    HttpReq *r1 = build_multipart_req(0, "BND", b1, bb, sizeof(bb));
+    HttpReq *r1 = build_multipart_req(0, "BND", b1, bb, EMBED_SIZEOF(bb));
     embed_bool multipart_ok = Multipart.parse(multipart_work, r1, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
     TEST_ASSERT_EQUAL_INT(1, mp.part_count);
     TEST_ASSERT_NULL(mp.parts[0].name);
 
     const char *b2 = "--BND\r\nContent-Disposition: form-data; name=\"unclosed\r\n\r\nx\r\n--BND--\r\n";
-    HttpReq *r2 = build_multipart_req(0, "BND", b2, bb, sizeof(bb));
+    HttpReq *r2 = build_multipart_req(0, "BND", b2, bb, EMBED_SIZEOF(bb));
     multipart_ok = Multipart.parse(multipart_work, r2, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
     TEST_ASSERT_NULL(mp.parts[0].name);
@@ -616,7 +623,7 @@ void test_malformed_disposition_values()
 void test_body_shorter_than_delimiter()
 {
     char bb[64];
-    HttpReq *req = build_multipart_req(0, "BND", "--B", bb, sizeof(bb));
+    HttpReq *req = build_multipart_req(0, "BND", "--B", bb, EMBED_SIZEOF(bb));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_FALSE(multipart_ok);
@@ -626,11 +633,12 @@ void test_truncated_part_fails_closed()
 {
     char bb[256];
     MultipartBody mp;
-    HttpReq *r1 = build_multipart_req(0, "BND", "--BND\r\nContent-Disposition: form-data; name=\"f\"", bb, sizeof(bb));
+    HttpReq *r1 =
+        build_multipart_req(0, "BND", "--BND\r\nContent-Disposition: form-data; name=\"f\"", bb, EMBED_SIZEOF(bb));
     embed_bool multipart_ok = Multipart.parse(multipart_work, r1, &mp);
     TEST_ASSERT_FALSE(multipart_ok);
     HttpReq *r2 = build_multipart_req(
-        0, "BND", "--BND\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\ndata-no-end", bb, sizeof(bb));
+        0, "BND", "--BND\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\ndata-no-end", bb, EMBED_SIZEOF(bb));
     multipart_ok = Multipart.parse(multipart_work, r2, &mp);
     TEST_ASSERT_FALSE(multipart_ok);
 }
@@ -640,13 +648,13 @@ void test_boundary_stops_at_semicolon_or_space()
     char bb[512];
     MultipartBody mp;
     const char *b1 = "--BND\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\nv1\r\n--BND--\r\n";
-    HttpReq *r1 = build_multipart_req(0, "BND;charset=utf-8", b1, bb, sizeof(bb));
+    HttpReq *r1 = build_multipart_req(0, "BND;charset=utf-8", b1, bb, EMBED_SIZEOF(bb));
     embed_bool multipart_ok = Multipart.parse(multipart_work, r1, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
     TEST_ASSERT_EQUAL_STRING("v1", mp.parts[0].data);
 
     const char *b2 = "--BND\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\nv2\r\n--BND--\r\n";
-    HttpReq *r2 = build_multipart_req(0, "BND extra", b2, bb, sizeof(bb));
+    HttpReq *r2 = build_multipart_req(0, "BND extra", b2, bb, EMBED_SIZEOF(bb));
     multipart_ok = Multipart.parse(multipart_work, r2, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
     TEST_ASSERT_EQUAL_STRING("v2", mp.parts[0].data);
@@ -655,7 +663,7 @@ void test_boundary_stops_at_semicolon_or_space()
 void test_empty_multipart_body_has_no_parts()
 {
     char bb[64];
-    HttpReq *req = build_multipart_req(0, "BND", "--BND--\r\n", bb, sizeof(bb));
+    HttpReq *req = build_multipart_req(0, "BND", "--BND--\r\n", bb, EMBED_SIZEOF(bb));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_FALSE(multipart_ok);
@@ -665,7 +673,7 @@ void test_empty_multipart_body_has_no_parts()
 void test_lone_cr_after_delimiter_fails_closed()
 {
     char bb[64];
-    HttpReq *req = build_multipart_req(0, "BND", "--BND\rzzz", bb, sizeof(bb));
+    HttpReq *req = build_multipart_req(0, "BND", "--BND\rzzz", bb, EMBED_SIZEOF(bb));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_FALSE(multipart_ok);
@@ -675,7 +683,7 @@ void test_unrecognized_header_line_yields_null_name()
 {
     char bb[128];
     const char *body = "--BND\r\n-X\r\n\r\ndata\r\n--BND--\r\n";
-    HttpReq *req = build_multipart_req(0, "BND", body, bb, sizeof(bb));
+    HttpReq *req = build_multipart_req(0, "BND", body, bb, EMBED_SIZEOF(bb));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_TRUE(multipart_ok);
@@ -690,7 +698,7 @@ void test_part_data_ends_exactly_at_buffer_end()
 {
     char bb[128];
     HttpReq *req = build_multipart_req(
-        0, "BND", "--BND\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\ndata\r\n--BND", bb, sizeof(bb));
+        0, "BND", "--BND\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\ndata\r\n--BND", bb, EMBED_SIZEOF(bb));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_FALSE(multipart_ok);
@@ -699,7 +707,7 @@ void test_part_data_ends_exactly_at_buffer_end()
 void test_delimiter_with_nothing_after_it()
 {
     char bb[32];
-    HttpReq *req = build_multipart_req(0, "BND", "--BND", bb, sizeof(bb));
+    HttpReq *req = build_multipart_req(0, "BND", "--BND", bb, EMBED_SIZEOF(bb));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_FALSE(multipart_ok);
@@ -709,7 +717,7 @@ void test_lone_cr_after_data_delimiter_fails_closed()
 {
     char bb[128];
     const char *body = "--BND\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\ndata\r\n--BND\rZ";
-    HttpReq *req = build_multipart_req(0, "BND", body, bb, sizeof(bb));
+    HttpReq *req = build_multipart_req(0, "BND", body, bb, EMBED_SIZEOF(bb));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_FALSE(multipart_ok);
@@ -719,7 +727,7 @@ void test_content_disposition_no_space_after_colon()
 {
     char bb[256];
     const char *body = "--BND\r\nContent-Disposition:form-data; name=\"f\"\r\n\r\nval\r\n--BND--\r\n";
-    HttpReq *req = build_multipart_req(0, "BND", body, bb, sizeof(bb));
+    HttpReq *req = build_multipart_req(0, "BND", body, bb, EMBED_SIZEOF(bb));
     MultipartBody mp;
     embed_bool multipart_ok = Multipart.parse(multipart_work, req, &mp);
     TEST_ASSERT_TRUE(multipart_ok);

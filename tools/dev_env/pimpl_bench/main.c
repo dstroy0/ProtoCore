@@ -14,8 +14,8 @@ int main(int argc, char **argv)
     {
         src[i] = (embed_u8)(i ^ argc);
     }
-    rt_produce(0, src, sizeof(src));
-    pub_produce(0, src, sizeof(src));
+    rt_produce(0, src, EMBED_SIZEOF(src));
+    pub_produce(0, src, EMBED_SIZEOF(src));
 
     embed_word a = hot_opq(0, 256);
     embed_word b = hot_pub(0, 256);

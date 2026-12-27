@@ -46,7 +46,7 @@ struct SnmpNotifyStorage
 // covers them before anything runs.
 #define SNMP_NOTIFY_OFF_CTX 0u
 EMBED_STATIC_ASSERT(
-    SNMP_NOTIFY_OFF_CTX + sizeof(struct SnmpNotifyStorage) <= PROTOCORE_SNMP_NOTIFY_BORROW,
+    SNMP_NOTIFY_OFF_CTX + EMBED_SIZEOF(struct SnmpNotifyStorage) <= PROTOCORE_SNMP_NOTIFY_BORROW,
     "PROTOCORE_SNMP_NOTIFY_BORROW is short of the module context - raise it in protocore_config.h, which"
     " sums it into its arena");
 
@@ -140,7 +140,7 @@ static void append_pdu(const embed_u8 *work, BerEnc *e)
     SnmpBer.seq_begin(work);
     const embed_word t0 = SnmpBerV.tlv.token;
     SnmpBerV.tlv.arcs = OID_SYSUPTIME_0;
-    SnmpBerV.tlv.arc_count = sizeof(OID_SYSUPTIME_0) / sizeof(embed_u32);
+    SnmpBerV.tlv.arc_count = EMBED_SIZEOF(OID_SYSUPTIME_0) / EMBED_SIZEOF(embed_u32);
     SnmpBer.put_oid(work);
     SnmpBerV.tlv.tag = (embed_u8)SNMP_TAG_SNMP_TIMETICKS;
     SnmpBerV.tlv.uval = SnmpNotifyV.pdu.uptime_ticks;
@@ -153,7 +153,7 @@ static void append_pdu(const embed_u8 *work, BerEnc *e)
     SnmpBer.seq_begin(work);
     const embed_word t1 = SnmpBerV.tlv.token;
     SnmpBerV.tlv.arcs = OID_SNMPTRAPOID_0;
-    SnmpBerV.tlv.arc_count = sizeof(OID_SNMPTRAPOID_0) / sizeof(embed_u32);
+    SnmpBerV.tlv.arc_count = EMBED_SIZEOF(OID_SNMPTRAPOID_0) / EMBED_SIZEOF(embed_u32);
     SnmpBer.put_oid(work);
     SnmpBerV.tlv.arcs = SnmpNotifyV.pdu.trap_oid;
     SnmpBerV.tlv.arc_count = SnmpNotifyV.pdu.trap_oid_len;
@@ -262,7 +262,7 @@ void protocore_snmp_notify_build_v2c(const embed_u8 *work)
 static void send_built(embed_u8 *work)
 {
     SnmpNotifyV.buf.out = SNMP_NOTIFY_CTX(work)->tx;
-    SnmpNotifyV.buf.cap = sizeof(SNMP_NOTIFY_CTX(work)->tx);
+    SnmpNotifyV.buf.cap = EMBED_SIZEOF(SNMP_NOTIFY_CTX(work)->tx);
     protocore_snmp_notify_build_v2c(work);
     const embed_word n = SnmpNotifyV.n;
     if (n == 0)

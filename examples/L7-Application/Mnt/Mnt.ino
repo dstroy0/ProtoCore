@@ -100,7 +100,7 @@ void setup()
         Fs.path.dir = "";
         Fs.path.name = name;
         Fs.io.buf = buf;
-        Fs.io.n = sizeof(buf) - 1;
+        Fs.io.n = EMBED_SIZEOF(buf) - 1;
         Fs.read_file(protocore_filesystem_span());
         long n = Fs.len;
         if (n < 0)
@@ -124,7 +124,7 @@ void setup()
             n = Fs.len;
         }
         char b[24];
-        ([&]() -> int { static const mmgr_field spec[] = {MMGR_I64, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((embed_i64)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {MMGR_I64, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((embed_i64)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(EMBED_SIZEOF(b)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "text/plain", b);
     });
 

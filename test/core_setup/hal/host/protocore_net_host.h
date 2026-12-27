@@ -1156,7 +1156,7 @@ static inline int protocore_platform_host_tasks_run_all(void)
 /** @brief Forget every started task. Thus one case does not inherit another's. */
 static inline void protocore_platform_host_tasks_reset(void)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_tasks), .bytes = (sizeof(g_protocore_tasks)),
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_protocore_tasks), .bytes = (EMBED_SIZEOF(g_protocore_tasks)),
                .val = (embed_u8)(0));
     protocore_platform_task_start_fail_once = 0;
 }

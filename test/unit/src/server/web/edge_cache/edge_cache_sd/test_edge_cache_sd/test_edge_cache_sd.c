@@ -86,7 +86,7 @@ static void fresh_sized(embed_u64 bytes)
 }
 static void fresh(void)
 {
-    fresh_sized(sizeof(g_disk));
+    fresh_sized(EMBED_SIZEOF(g_disk));
 }
 static embed_bool reboot(void)
 {
@@ -101,17 +101,18 @@ static embed_bool reboot(void)
 static void mkcanon(char *out, embed_word cap, const char *path)
 {
     ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (embed_word)(cap),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("GET\nexample.com\n") - 1u),
-                                                   "GET\nexample.com\n"},
-                                                  MMGR_STR,
-                                                  MMGR_END},
+                     .spec =
+                         (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("GET\nexample.com\n") - 1u),
+                                               "GET\nexample.com\n"},
+                                              MMGR_STR,
+                                              MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(path))}, .nvals = 1u));
 }
 
 static void fill_entry(EdgeEntry *e, const char *canon, const char *etag, const embed_u8 *body, embed_u16 body_len)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (e), .val = (embed_u8)(0), .bytes = (sizeof(*e)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->key), .src = (canon), .cap = (sizeof(e->key)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (e), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(*e)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->key), .src = (canon), .cap = (EMBED_SIZEOF(e->key)));
     EdgeCacheV.key_digest_args.digest_work = tw;
     EdgeCacheV.key_digest_args.canon = e->key;
     EdgeCacheV.key_digest_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (e->key), .cap = MMGR_CARCER_MAX);
@@ -119,8 +120,8 @@ static void fill_entry(EdgeEntry *e, const char *canon, const char *etag, const 
     EdgeCache.key_digest(edge_cache_work);
     e->status = 200;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->content_type), .src = ("text/plain"),
-               .cap = (sizeof(e->content_type)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->etag), .src = (etag), .cap = (sizeof(e->etag)));
+               .cap = (EMBED_SIZEOF(e->content_type)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->etag), .src = (etag), .cap = (EMBED_SIZEOF(e->etag)));
     if (body && body_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e->body), .src = (body), .bytes = (body_len));
@@ -136,10 +137,10 @@ static embed_bool digest_eq(const embed_u8 a[32], const embed_u8 b[32])
 void test_serialize_roundtrip_all_fields(void)
 {
     EdgeEntry in;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&in), .val = (embed_u8)(0), .bytes = (sizeof(in)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&in), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(in)));
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/img.png?w=64");
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.key), .src = (canon), .cap = (sizeof(in.key)));
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/img.png?w=64");
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.key), .src = (canon), .cap = (EMBED_SIZEOF(in.key)));
     EdgeCacheV.key_digest_args.digest_work = tw;
     EdgeCacheV.key_digest_args.canon = in.key;
     EdgeCacheV.key_digest_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (in.key), .cap = MMGR_CARCER_MAX);
@@ -147,35 +148,35 @@ void test_serialize_roundtrip_all_fields(void)
     EdgeCache.key_digest(edge_cache_work);
     in.status = 200;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_type), .src = ("image/png"),
-               .cap = (sizeof(in.content_type)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.etag), .src = ("\"v1-abc\""), .cap = (sizeof(in.etag)));
+               .cap = (EMBED_SIZEOF(in.content_type)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.etag), .src = ("\"v1-abc\""), .cap = (EMBED_SIZEOF(in.etag)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 01 Jan 2025 00:00:00 GMT"),
-               .cap = (sizeof(in.last_modified)));
+               .cap = (EMBED_SIZEOF(in.last_modified)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_encoding), .src = ("gzip"),
-               .cap = (sizeof(in.content_encoding)));
+               .cap = (EMBED_SIZEOF(in.content_encoding)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_names), .src = ("Accept-Encoding"),
-               .cap = (sizeof(in.vary_names)));
+               .cap = (EMBED_SIZEOF(in.vary_names)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals), .src = ("Accept-Encoding\x1egzip\x1f"),
-               .cap = (sizeof(in.vary_vals)));
+               .cap = (EMBED_SIZEOF(in.vary_vals)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = in.cache_control, .src = "public, max-age=600",
-               .cap = sizeof(in.cache_control));
+               .cap = EMBED_SIZEOF(in.cache_control));
     embed_u8 body[300];
     for (int i = 0; i < 300; i++)
     {
         body[i] = (embed_u8)(i * 7 + 3);
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in.body), .src = (body), .bytes = (sizeof(body)));
-    in.body_len = sizeof(body);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in.body), .src = (body), .bytes = (EMBED_SIZEOF(body)));
+    in.body_len = EMBED_SIZEOF(body);
 
     EdgeCacheSdV.serialize_args.e = &in;
     EdgeCacheSdV.serialize_args.out = g_scratch;
-    EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
+    EdgeCacheSdV.serialize_args.cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
     embed_word n = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     EdgeEntry out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0xEE), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0xEE), .bytes = (EMBED_SIZEOF(out)));
     EdgeCacheSdV.deserialize_args.entry_buf = tw;
     EdgeCacheSdV.deserialize_args.buf = g_scratch;
     EdgeCacheSdV.deserialize_args.len = n;
@@ -205,7 +206,7 @@ void test_a_text_past_its_field_is_a_refusal(void)
     static const EdgeEntry EMPTY;
     EdgeCacheSdV.serialize_args.e = &EMPTY;
     EdgeCacheSdV.serialize_args.out = record;
-    EdgeCacheSdV.serialize_args.cap = sizeof(record);
+    EdgeCacheSdV.serialize_args.cap = EMBED_SIZEOF(record);
     EdgeCacheSd.serialize(edge_cache_sd_work);
     TEST_ASSERT_TRUE(EdgeCacheSdV.n > 0u);
     // The length of the key, in the two octets behind the version and the status, in either order of the octets
@@ -215,7 +216,7 @@ void test_a_text_past_its_field_is_a_refusal(void)
     {
         EdgeCacheSdV.deserialize_args.entry_buf = tw;
         EdgeCacheSdV.deserialize_args.buf = record;
-        EdgeCacheSdV.deserialize_args.len = sizeof(record);
+        EdgeCacheSdV.deserialize_args.len = EMBED_SIZEOF(record);
         EdgeCacheSdV.deserialize_args.e = &entry;
         EdgeCacheSd.deserialize(edge_cache_sd_work);
         TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
@@ -234,12 +235,12 @@ void test_serialize_max_body(void)
         body[i] = (embed_u8)(i * 131 + 17);
     }
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/big.bin");
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/big.bin");
     fill_entry(&in, canon, "\"big\"", body, PROTOCORE_EDGE_BODY_MAX);
 
     EdgeCacheSdV.serialize_args.e = &in;
     EdgeCacheSdV.serialize_args.out = g_scratch;
-    EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
+    EdgeCacheSdV.serialize_args.cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
     embed_word n = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -258,14 +259,14 @@ void test_serialize_too_small_scratch_fails(void)
 {
     EdgeEntry in;
     embed_u8 body[300];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (embed_u8)('x'), .bytes = (sizeof(body)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (embed_u8)('x'), .bytes = (EMBED_SIZEOF(body)));
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/x");
-    fill_entry(&in, canon, "\"e\"", body, sizeof(body));
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/x");
+    fill_entry(&in, canon, "\"e\"", body, EMBED_SIZEOF(body));
     embed_u8 tiny[16];
     EdgeCacheSdV.serialize_args.e = &in;
     EdgeCacheSdV.serialize_args.out = tiny;
-    EdgeCacheSdV.serialize_args.cap = sizeof(tiny);
+    EdgeCacheSdV.serialize_args.cap = EMBED_SIZEOF(tiny);
     EdgeCacheSd.serialize(edge_cache_sd_work);
     TEST_ASSERT_EQUAL_UINT(0, EdgeCacheSdV.n);
 }
@@ -274,11 +275,11 @@ void test_deserialize_corrupt_fails_closed(void)
 {
     EdgeEntry in;
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/y");
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/y");
     fill_entry(&in, canon, "\"e\"", (const embed_u8 *)"hello", 5);
     EdgeCacheSdV.serialize_args.e = &in;
     EdgeCacheSdV.serialize_args.out = g_scratch;
-    EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
+    EdgeCacheSdV.serialize_args.cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
     embed_word n = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(n > 0);
@@ -312,23 +313,23 @@ void test_put_get_roundtrip(void)
     fresh();
     EdgeEntry in;
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/a.txt");
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/a.txt");
     fill_entry(&in, canon, "\"a1\"", (const embed_u8 *)"payload-A", 9);
     EdgeCacheSdV.put_args.db = &g_db;
     EdgeCacheSdV.put_args.e = &in;
     EdgeCacheSdV.put_args.scratch = g_scratch;
-    EdgeCacheSdV.put_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.put_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.put(edge_cache_sd_work);
     TEST_ASSERT_TRUE(EdgeCacheSdV.ok);
 
     EdgeEntry out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     EdgeCacheSdV.get_args.entry_buf = tw;
     EdgeCacheSdV.get_args.db = &g_db;
     EdgeCacheSdV.get_args.digest = in.digest;
     EdgeCacheSdV.get_args.e = &out;
     EdgeCacheSdV.get_args.scratch = g_scratch;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     TEST_ASSERT_TRUE(EdgeCacheSdV.ok);
     TEST_ASSERT_EQUAL_STRING(canon, out.key);
@@ -338,14 +339,14 @@ void test_put_get_roundtrip(void)
 
     EdgeEntry in2;
     char c2[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(c2, sizeof(c2), "/cdn/never");
+    mkcanon(c2, EMBED_SIZEOF(c2), "/cdn/never");
     fill_entry(&in2, c2, "\"n\"", (const embed_u8 *)"x", 1);
     EdgeCacheSdV.get_args.entry_buf = tw;
     EdgeCacheSdV.get_args.db = &g_db;
     EdgeCacheSdV.get_args.digest = in2.digest;
     EdgeCacheSdV.get_args.e = &out;
     EdgeCacheSdV.get_args.scratch = g_scratch;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
 }
@@ -355,13 +356,13 @@ void test_no_validator_not_spilled(void)
     fresh();
     EdgeEntry in;
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/novalidator");
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/novalidator");
     fill_entry(&in, canon, "", (const embed_u8 *)"body", 4);
     in.last_modified[0] = '\0';
     EdgeCacheSdV.put_args.db = &g_db;
     EdgeCacheSdV.put_args.e = &in;
     EdgeCacheSdV.put_args.scratch = g_scratch;
-    EdgeCacheSdV.put_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.put_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.put(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
 
@@ -371,7 +372,7 @@ void test_no_validator_not_spilled(void)
     EdgeCacheSdV.get_args.digest = in.digest;
     EdgeCacheSdV.get_args.e = &out;
     EdgeCacheSdV.get_args.scratch = g_scratch;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
 }
@@ -382,20 +383,20 @@ void test_oversize_body_stays_l1_only(void)
 
     EdgeEntry in;
     embed_u8 body[PROTOCORE_EDGE_BODY_MAX];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (embed_u8)('Z'), .bytes = (sizeof(body)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (embed_u8)('Z'), .bytes = (EMBED_SIZEOF(body)));
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/toobig");
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/toobig");
     fill_entry(&in, canon, "\"big\"", body, PROTOCORE_EDGE_BODY_MAX);
     EdgeCacheSdV.serialize_args.e = &in;
     EdgeCacheSdV.serialize_args.out = g_scratch;
-    EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
+    EdgeCacheSdV.serialize_args.cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
     embed_word serialized = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(serialized > PROTOCORE_DBM_VAL_MAX);
     EdgeCacheSdV.put_args.db = &g_db;
     EdgeCacheSdV.put_args.e = &in;
     EdgeCacheSdV.put_args.scratch = g_scratch;
-    EdgeCacheSdV.put_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.put_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.put(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
 }
@@ -407,7 +408,7 @@ static void spill_cb(void *ctx, const EdgeEntry *v)
     EdgeCacheSdV.put_args.db = (struct protocore_dbm *)ctx;
     EdgeCacheSdV.put_args.e = v;
     EdgeCacheSdV.put_args.scratch = g_scratch;
-    EdgeCacheSdV.put_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.put_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.put(edge_cache_sd_work);
     if (EdgeCacheSdV.ok)
     {
@@ -418,7 +419,7 @@ static void spill_cb(void *ctx, const EdgeEntry *v)
 static EdgeEntry *store_mk(EdgeCacheStore *s, const char *path, const char *etag, const char *body)
 {
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), path);
+    mkcanon(canon, EMBED_SIZEOF(canon), path);
     EdgeCacheV.store_alloc_args.s = s;
     EdgeCacheV.store_alloc_args.canon = canon;
     EdgeCacheV.store_alloc_args.vary_key = "";
@@ -427,8 +428,8 @@ static EdgeEntry *store_mk(EdgeCacheStore *s, const char *path, const char *etag
     TEST_ASSERT_NOT_NULL(e);
     e->status = 200;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->content_type), .src = ("text/plain"),
-               .cap = (sizeof(e->content_type)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->etag), .src = (etag), .cap = (sizeof(e->etag)));
+               .cap = (EMBED_SIZEOF(e->content_type)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->etag), .src = (etag), .cap = (EMBED_SIZEOF(e->etag)));
     embed_word bl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e->body), .src = (body), .bytes = (bl));
     e->body_len = (embed_u16)bl;
@@ -446,7 +447,7 @@ void test_spill_on_evict_and_promote(void)
     store.evict_ctx = &g_db;
 
     char first_canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(first_canon, sizeof(first_canon), "/cdn/e0");
+    mkcanon(first_canon, EMBED_SIZEOF(first_canon), "/cdn/e0");
     embed_u8 first_digest[32];
     EdgeCacheV.key_digest_args.digest_work = tw;
     EdgeCacheV.key_digest_args.canon = first_canon;
@@ -458,16 +459,17 @@ void test_spill_on_evict_and_promote(void)
     for (int i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         char path[24];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (embed_word)(sizeof(path)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("/cdn/e") - 1u), "/cdn/e"},
-                                                      MMGR_I64,
-                                                      MMGR_END},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (embed_word)(EMBED_SIZEOF(path)),
+                         .spec =
+                             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("/cdn/e") - 1u), "/cdn/e"},
+                                                  MMGR_I64,
+                                                  MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         char et[16];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(et), .cap = (embed_word)(sizeof(et)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"e") - 1u), "\"e"},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(et), .cap = (embed_word)(EMBED_SIZEOF(et)),
+                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\"e") - 1u), "\"e"},
                                                       MMGR_I64,
-                                                      {MMGR_FK_LIT, 0u, (embed_u16)(sizeof("\"") - 1u), "\""},
+                                                      {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("\"") - 1u), "\""},
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         store_mk(&store, path, et, "body");
@@ -482,14 +484,14 @@ void test_spill_on_evict_and_promote(void)
     EdgeCacheSdV.get_args.digest = first_digest;
     EdgeCacheSdV.get_args.e = &out;
     EdgeCacheSdV.get_args.scratch = g_scratch;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     TEST_ASSERT_TRUE(EdgeCacheSdV.ok);
     TEST_ASSERT_EQUAL_STRING(first_canon, out.key);
     TEST_ASSERT_EQUAL_STRING("\"e0\"", out.etag);
 
     char last_canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(last_canon, sizeof(last_canon), "/cdn/eN");
+    mkcanon(last_canon, EMBED_SIZEOF(last_canon), "/cdn/eN");
     embed_u8 last_digest[32];
     EdgeCacheV.key_digest_args.digest_work = tw;
     EdgeCacheV.key_digest_args.canon = last_canon;
@@ -502,7 +504,7 @@ void test_spill_on_evict_and_promote(void)
     EdgeCacheSdV.get_args.digest = last_digest;
     EdgeCacheSdV.get_args.e = &out;
     EdgeCacheSdV.get_args.scratch = g_scratch;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
 }
@@ -536,14 +538,14 @@ void test_survives_reboot(void)
     fresh();
     EdgeEntry in;
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/persist");
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/persist");
     fill_entry(&in, canon, "\"p9\"", (const embed_u8 *)"survive-me", 10);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 01 Jan 2025 00:00:00 GMT"),
-               .cap = (sizeof(in.last_modified)));
+               .cap = (EMBED_SIZEOF(in.last_modified)));
     EdgeCacheSdV.put_args.db = &g_db;
     EdgeCacheSdV.put_args.e = &in;
     EdgeCacheSdV.put_args.scratch = g_scratch;
-    EdgeCacheSdV.put_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.put_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.put(edge_cache_sd_work);
     TEST_ASSERT_TRUE(EdgeCacheSdV.ok);
     TEST_ASSERT_TRUE(protocore_dbm_sync(&g_db));
@@ -555,7 +557,7 @@ void test_survives_reboot(void)
     EdgeCacheSdV.get_args.digest = in.digest;
     EdgeCacheSdV.get_args.e = &out;
     EdgeCacheSdV.get_args.scratch = g_scratch;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     TEST_ASSERT_TRUE(EdgeCacheSdV.ok);
     TEST_ASSERT_EQUAL_STRING(canon, out.key);
@@ -570,12 +572,12 @@ void test_del(void)
     fresh();
     EdgeEntry in;
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/del");
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/del");
     fill_entry(&in, canon, "\"d\"", (const embed_u8 *)"gone", 4);
     EdgeCacheSdV.put_args.db = &g_db;
     EdgeCacheSdV.put_args.e = &in;
     EdgeCacheSdV.put_args.scratch = g_scratch;
-    EdgeCacheSdV.put_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.put_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.put(edge_cache_sd_work);
     TEST_ASSERT_TRUE(EdgeCacheSdV.ok);
     EdgeCacheSdV.del_args.db = &g_db;
@@ -588,7 +590,7 @@ void test_del(void)
     EdgeCacheSdV.get_args.digest = in.digest;
     EdgeCacheSdV.get_args.e = &out;
     EdgeCacheSdV.get_args.scratch = g_scratch;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
     EdgeCacheSdV.del_args.db = &g_db;
@@ -601,12 +603,12 @@ static void put_path(const char *path)
 {
     EdgeEntry in;
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), path);
+    mkcanon(canon, EMBED_SIZEOF(canon), path);
     fill_entry(&in, canon, "\"v\"", (const embed_u8 *)"x", 1);
     EdgeCacheSdV.put_args.db = &g_db;
     EdgeCacheSdV.put_args.e = &in;
     EdgeCacheSdV.put_args.scratch = g_scratch;
-    EdgeCacheSdV.put_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.put_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.put(edge_cache_sd_work);
     TEST_ASSERT_TRUE(EdgeCacheSdV.ok);
 }
@@ -614,14 +616,14 @@ static embed_bool has_path(const char *path)
 {
     EdgeEntry in, out;
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), path);
+    mkcanon(canon, EMBED_SIZEOF(canon), path);
     fill_entry(&in, canon, "\"v\"", (const embed_u8 *)"x", 1);
     EdgeCacheSdV.get_args.entry_buf = tw;
     EdgeCacheSdV.get_args.db = &g_db;
     EdgeCacheSdV.get_args.digest = in.digest;
     EdgeCacheSdV.get_args.e = &out;
     EdgeCacheSdV.get_args.scratch = g_scratch;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     return EdgeCacheSdV.ok;
 }
@@ -635,7 +637,7 @@ void test_purge_prefix(void)
     EdgeCacheSdV.purge_prefix_args.db = &g_db;
     EdgeCacheSdV.purge_prefix_args.path_prefix = "/cdn/";
     EdgeCacheSdV.purge_prefix_args.scratch = g_scratch;
-    EdgeCacheSdV.purge_prefix_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.purge_prefix_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.purge_prefix(edge_cache_sd_work);
     TEST_ASSERT_EQUAL_UINT32(2, EdgeCacheSdV.count);
     TEST_ASSERT_FALSE(has_path("/cdn/a"));
@@ -651,10 +653,11 @@ void test_purge_prefix_multipass(void)
     char path[24];
     for (int i = 0; i < N; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (embed_word)(sizeof(path)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("/cdn/p") - 1u), "/cdn/p"},
-                                                      MMGR_I64,
-                                                      MMGR_END},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (embed_word)(EMBED_SIZEOF(path)),
+                         .spec =
+                             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("/cdn/p") - 1u), "/cdn/p"},
+                                                  MMGR_I64,
+                                                  MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         put_path(path);
     }
@@ -662,15 +665,16 @@ void test_purge_prefix_multipass(void)
     EdgeCacheSdV.purge_prefix_args.db = &g_db;
     EdgeCacheSdV.purge_prefix_args.path_prefix = "/cdn/";
     EdgeCacheSdV.purge_prefix_args.scratch = g_scratch;
-    EdgeCacheSdV.purge_prefix_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.purge_prefix_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.purge_prefix(edge_cache_sd_work);
     TEST_ASSERT_EQUAL_UINT32((embed_u32)N, EdgeCacheSdV.count);
     for (int i = 0; i < N; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (embed_word)(sizeof(path)),
-                         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(sizeof("/cdn/p") - 1u), "/cdn/p"},
-                                                      MMGR_I64,
-                                                      MMGR_END},
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (embed_word)(EMBED_SIZEOF(path)),
+                         .spec =
+                             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("/cdn/p") - 1u), "/cdn/p"},
+                                                  MMGR_I64,
+                                                  MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)(i))}, .nvals = 1u));
         TEST_ASSERT_FALSE(has_path(path));
     }
@@ -684,14 +688,14 @@ void test_purge_ends_when_the_disk_refuses_each_delete(void)
     char path[] = "/cdn/pa";
     for (char last = 'a'; last < 'm'; last++)
     {
-        path[sizeof(path) - 2u] = last;
+        path[EMBED_SIZEOF(path) - 2u] = last;
         put_path(path);
     }
     g_refuses = EMBED_TRUE;
     EdgeCacheSdV.purge_prefix_args.db = &g_db;
     EdgeCacheSdV.purge_prefix_args.path_prefix = "/cdn/";
     EdgeCacheSdV.purge_prefix_args.scratch = g_scratch;
-    EdgeCacheSdV.purge_prefix_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.purge_prefix_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.purge_prefix(edge_cache_sd_work);
     g_refuses = EMBED_FALSE;
     TEST_ASSERT_EQUAL_UINT32(0, EdgeCacheSdV.count);
@@ -716,10 +720,12 @@ void test_shared_dbm_foreign_value_untouched(void)
     fresh();
 
     embed_u8 foreign_key[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (foreign_key), .val = (embed_u8)(0xA5), .bytes = (sizeof(foreign_key)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (foreign_key), .val = (embed_u8)(0xA5),
+               .bytes = (EMBED_SIZEOF(foreign_key)));
     embed_u8 foreign_val[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (foreign_val), .val = (embed_u8)(0xFF), .bytes = (sizeof(foreign_val)));
-    TEST_ASSERT_TRUE(protocore_dbm_put(&g_db, (const char *)foreign_key, 32, foreign_val, sizeof(foreign_val)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (foreign_val), .val = (embed_u8)(0xFF),
+               .bytes = (EMBED_SIZEOF(foreign_val)));
+    TEST_ASSERT_TRUE(protocore_dbm_put(&g_db, (const char *)foreign_key, 32, foreign_val, EMBED_SIZEOF(foreign_val)));
     put_path("/cdn/mine");
 
     EdgeCacheSdV.purge_all_args.db = &g_db;
@@ -727,7 +733,7 @@ void test_shared_dbm_foreign_value_untouched(void)
     TEST_ASSERT_EQUAL_UINT32(1, EdgeCacheSdV.count);
     TEST_ASSERT_FALSE(has_path("/cdn/mine"));
     embed_u8 out[16];
-    TEST_ASSERT_EQUAL_INT(16, protocore_dbm_get(&g_db, (const char *)foreign_key, 32, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(16, protocore_dbm_get(&g_db, (const char *)foreign_key, 32, out, EMBED_SIZEOF(out)));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(foreign_val, out, 16);
 }
 
@@ -735,27 +741,27 @@ void test_serialize_null_guards_and_every_overflow_point(void)
 {
     EdgeEntry in;
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/caps");
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/caps");
     fill_entry(&in, canon, "\"c\"", (const embed_u8 *)"hello", 5);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 01 Jan 2025 00:00:00 GMT"),
-               .cap = (sizeof(in.last_modified)));
+               .cap = (EMBED_SIZEOF(in.last_modified)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_encoding), .src = ("gzip"),
-               .cap = (sizeof(in.content_encoding)));
+               .cap = (EMBED_SIZEOF(in.content_encoding)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_names), .src = ("Accept-Encoding"),
-               .cap = (sizeof(in.vary_names)));
+               .cap = (EMBED_SIZEOF(in.vary_names)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals),
                .src = ("accept-encoding\x1e"
                        "gzip\x1f"),
-               .cap = (sizeof(in.vary_vals)));
+               .cap = (EMBED_SIZEOF(in.vary_vals)));
 
     EdgeCacheSdV.serialize_args.e = EMBED_NULL;
     EdgeCacheSdV.serialize_args.out = g_scratch;
-    EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
+    EdgeCacheSdV.serialize_args.cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
     TEST_ASSERT_EQUAL_UINT(0, EdgeCacheSdV.n);
     EdgeCacheSdV.serialize_args.e = &in;
     EdgeCacheSdV.serialize_args.out = EMBED_NULL;
-    EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
+    EdgeCacheSdV.serialize_args.cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
     TEST_ASSERT_EQUAL_UINT(0, EdgeCacheSdV.n);
     EdgeCacheSdV.serialize_args.e = &in;
@@ -766,7 +772,7 @@ void test_serialize_null_guards_and_every_overflow_point(void)
 
     EdgeCacheSdV.serialize_args.e = &in;
     EdgeCacheSdV.serialize_args.out = g_scratch;
-    EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
+    EdgeCacheSdV.serialize_args.cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
     embed_word n = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(n > 3);
@@ -790,27 +796,27 @@ void test_deserialize_null_guards_and_every_truncation(void)
 {
     EdgeEntry in;
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/trunc");
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/trunc");
     fill_entry(&in, canon, "\"t\"", (const embed_u8 *)"body-bytes", 10);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.last_modified), .src = ("Wed, 01 Jan 2025 00:00:00 GMT"),
-               .cap = (sizeof(in.last_modified)));
+               .cap = (EMBED_SIZEOF(in.last_modified)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.content_encoding), .src = ("br"),
-               .cap = (sizeof(in.content_encoding)));
+               .cap = (EMBED_SIZEOF(in.content_encoding)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_names), .src = ("Accept-Encoding"),
-               .cap = (sizeof(in.vary_names)));
+               .cap = (EMBED_SIZEOF(in.vary_names)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals),
                .src = ("accept-encoding\x1e"
                        "br\x1f"),
-               .cap = (sizeof(in.vary_vals)));
+               .cap = (EMBED_SIZEOF(in.vary_vals)));
     EdgeCacheSdV.serialize_args.e = &in;
     EdgeCacheSdV.serialize_args.out = g_scratch;
-    EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
+    EdgeCacheSdV.serialize_args.cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
     embed_word n = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     EdgeEntry out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     EdgeCacheSdV.deserialize_args.entry_buf = tw;
     EdgeCacheSdV.deserialize_args.buf = EMBED_NULL;
     EdgeCacheSdV.deserialize_args.len = n;
@@ -846,17 +852,17 @@ void test_deserialize_rejects_field_longer_than_its_slot(void)
 {
 
     embed_u8 buf[512];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)('k'), .bytes = (sizeof(buf)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (embed_u8)('k'), .bytes = (EMBED_SIZEOF(buf)));
     buf[0] = 1;
     buf[1] = 200;
     buf[2] = 0;
     buf[3] = (embed_u8)(PROTOCORE_EDGE_KEY_MAX & 0xFF);
     buf[4] = (embed_u8)(PROTOCORE_EDGE_KEY_MAX >> 8);
     EdgeEntry out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     EdgeCacheSdV.deserialize_args.entry_buf = tw;
     EdgeCacheSdV.deserialize_args.buf = buf;
-    EdgeCacheSdV.deserialize_args.len = sizeof(buf);
+    EdgeCacheSdV.deserialize_args.len = EMBED_SIZEOF(buf);
     EdgeCacheSdV.deserialize_args.e = &out;
     EdgeCacheSd.deserialize(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
@@ -866,11 +872,11 @@ void test_deserialize_rejects_oversize_body_length(void)
 {
     EdgeEntry in;
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/blen");
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/blen");
     fill_entry(&in, canon, "\"b\"", (const embed_u8 *)"z", 1);
     EdgeCacheSdV.serialize_args.e = &in;
     EdgeCacheSdV.serialize_args.out = g_scratch;
-    EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
+    EdgeCacheSdV.serialize_args.cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
     embed_word n = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(n > 3);
@@ -878,7 +884,7 @@ void test_deserialize_rejects_oversize_body_length(void)
     g_scratch[n - 3] = 0xFF;
     g_scratch[n - 2] = 0xFF;
     EdgeEntry out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     EdgeCacheSdV.deserialize_args.entry_buf = tw;
     EdgeCacheSdV.deserialize_args.buf = g_scratch;
     EdgeCacheSdV.deserialize_args.len = n;
@@ -892,27 +898,27 @@ void test_dbm_api_null_guards(void)
     fresh();
     EdgeEntry in;
     EdgeEntry out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     char canon[PROTOCORE_EDGE_KEY_MAX];
-    mkcanon(canon, sizeof(canon), "/cdn/guards");
+    mkcanon(canon, EMBED_SIZEOF(canon), "/cdn/guards");
     fill_entry(&in, canon, "\"g\"", (const embed_u8 *)"v", 1);
 
     EdgeCacheSdV.put_args.db = EMBED_NULL;
     EdgeCacheSdV.put_args.e = &in;
     EdgeCacheSdV.put_args.scratch = g_scratch;
-    EdgeCacheSdV.put_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.put_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.put(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
     EdgeCacheSdV.put_args.db = &g_db;
     EdgeCacheSdV.put_args.e = EMBED_NULL;
     EdgeCacheSdV.put_args.scratch = g_scratch;
-    EdgeCacheSdV.put_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.put_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.put(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
     EdgeCacheSdV.put_args.db = &g_db;
     EdgeCacheSdV.put_args.e = &in;
     EdgeCacheSdV.put_args.scratch = EMBED_NULL;
-    EdgeCacheSdV.put_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.put_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.put(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
     EdgeCacheSdV.put_args.db = &g_db;
@@ -927,7 +933,7 @@ void test_dbm_api_null_guards(void)
     EdgeCacheSdV.get_args.digest = in.digest;
     EdgeCacheSdV.get_args.e = &out;
     EdgeCacheSdV.get_args.scratch = g_scratch;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
     EdgeCacheSdV.get_args.entry_buf = tw;
@@ -935,7 +941,7 @@ void test_dbm_api_null_guards(void)
     EdgeCacheSdV.get_args.digest = EMBED_NULL;
     EdgeCacheSdV.get_args.e = &out;
     EdgeCacheSdV.get_args.scratch = g_scratch;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
     EdgeCacheSdV.get_args.entry_buf = tw;
@@ -943,7 +949,7 @@ void test_dbm_api_null_guards(void)
     EdgeCacheSdV.get_args.digest = in.digest;
     EdgeCacheSdV.get_args.e = EMBED_NULL;
     EdgeCacheSdV.get_args.scratch = g_scratch;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
     EdgeCacheSdV.get_args.entry_buf = tw;
@@ -951,7 +957,7 @@ void test_dbm_api_null_guards(void)
     EdgeCacheSdV.get_args.digest = in.digest;
     EdgeCacheSdV.get_args.e = &out;
     EdgeCacheSdV.get_args.scratch = EMBED_NULL;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
 
@@ -967,19 +973,19 @@ void test_dbm_api_null_guards(void)
     EdgeCacheSdV.purge_prefix_args.db = EMBED_NULL;
     EdgeCacheSdV.purge_prefix_args.path_prefix = "/cdn/";
     EdgeCacheSdV.purge_prefix_args.scratch = g_scratch;
-    EdgeCacheSdV.purge_prefix_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.purge_prefix_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.purge_prefix(edge_cache_sd_work);
     TEST_ASSERT_EQUAL_UINT32(0, EdgeCacheSdV.count);
     EdgeCacheSdV.purge_prefix_args.db = &g_db;
     EdgeCacheSdV.purge_prefix_args.path_prefix = EMBED_NULL;
     EdgeCacheSdV.purge_prefix_args.scratch = g_scratch;
-    EdgeCacheSdV.purge_prefix_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.purge_prefix_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.purge_prefix(edge_cache_sd_work);
     TEST_ASSERT_EQUAL_UINT32(0, EdgeCacheSdV.count);
     EdgeCacheSdV.purge_prefix_args.db = &g_db;
     EdgeCacheSdV.purge_prefix_args.path_prefix = "/cdn/";
     EdgeCacheSdV.purge_prefix_args.scratch = EMBED_NULL;
-    EdgeCacheSdV.purge_prefix_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.purge_prefix_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.purge_prefix(edge_cache_sd_work);
     TEST_ASSERT_EQUAL_UINT32(0, EdgeCacheSdV.count);
     EdgeCacheSdV.purge_all_args.db = EMBED_NULL;
@@ -994,13 +1000,13 @@ void test_purge_skips_foreign_and_unreadable_records(void)
     TEST_ASSERT_TRUE(protocore_dbm_put(&g_db, "short-key", 9, (const embed_u8 *)"x", 1));
 
     embed_u8 empty_key[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (empty_key), .val = (embed_u8)(0x11), .bytes = (sizeof(empty_key)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (empty_key), .val = (embed_u8)(0x11), .bytes = (EMBED_SIZEOF(empty_key)));
     TEST_ASSERT_TRUE(protocore_dbm_put(&g_db, (const char *)empty_key, 32, EMBED_NULL, 0));
 
     embed_u8 stub_key[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (stub_key), .val = (embed_u8)(0x22), .bytes = (sizeof(stub_key)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (stub_key), .val = (embed_u8)(0x22), .bytes = (EMBED_SIZEOF(stub_key)));
     embed_u8 stub[2] = {1, 0};
-    TEST_ASSERT_TRUE(protocore_dbm_put(&g_db, (const char *)stub_key, 32, stub, sizeof(stub)));
+    TEST_ASSERT_TRUE(protocore_dbm_put(&g_db, (const char *)stub_key, 32, stub, EMBED_SIZEOF(stub)));
 
     put_path("/cdn/real");
     EdgeCacheSdV.purge_all_args.db = &g_db;
@@ -1008,9 +1014,9 @@ void test_purge_skips_foreign_and_unreadable_records(void)
     TEST_ASSERT_EQUAL_UINT32(1, EdgeCacheSdV.count);
 
     embed_u8 v[8];
-    TEST_ASSERT_EQUAL_INT(1, protocore_dbm_get(&g_db, "short-key", 9, v, sizeof(v)));
-    TEST_ASSERT_EQUAL_INT(0, protocore_dbm_get(&g_db, (const char *)empty_key, 32, v, sizeof(v)));
-    TEST_ASSERT_EQUAL_INT(2, protocore_dbm_get(&g_db, (const char *)stub_key, 32, v, sizeof(v)));
+    TEST_ASSERT_EQUAL_INT(1, protocore_dbm_get(&g_db, "short-key", 9, v, EMBED_SIZEOF(v)));
+    TEST_ASSERT_EQUAL_INT(0, protocore_dbm_get(&g_db, (const char *)empty_key, 32, v, EMBED_SIZEOF(v)));
+    TEST_ASSERT_EQUAL_INT(2, protocore_dbm_get(&g_db, (const char *)stub_key, 32, v, EMBED_SIZEOF(v)));
 }
 
 void test_purge_prefix_skips_key_without_a_path(void)
@@ -1018,21 +1024,22 @@ void test_purge_prefix_skips_key_without_a_path(void)
     fresh();
 
     EdgeEntry odd;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&odd), .val = (embed_u8)(0), .bytes = (sizeof(odd)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (odd.key), .src = ("malformed-key"), .cap = (sizeof(odd.key)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&odd), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(odd)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (odd.key), .src = ("malformed-key"),
+               .cap = (EMBED_SIZEOF(odd.key)));
     EdgeCacheV.key_digest_args.digest_work = tw;
     EdgeCacheV.key_digest_args.canon = odd.key;
     EdgeCacheV.key_digest_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (odd.key), .cap = MMGR_CARCER_MAX);
     EdgeCacheV.key_digest_args.digest = odd.digest;
     EdgeCache.key_digest(edge_cache_work);
     odd.status = 200;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (odd.etag), .src = ("\"o\""), .cap = (sizeof(odd.etag)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (odd.etag), .src = ("\"o\""), .cap = (EMBED_SIZEOF(odd.etag)));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (odd.body), .src = ("x"), .bytes = (1));
     odd.body_len = 1;
     EdgeCacheSdV.put_args.db = &g_db;
     EdgeCacheSdV.put_args.e = &odd;
     EdgeCacheSdV.put_args.scratch = g_scratch;
-    EdgeCacheSdV.put_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.put_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.put(edge_cache_sd_work);
     TEST_ASSERT_TRUE(EdgeCacheSdV.ok);
     put_path("/cdn/keepme");
@@ -1040,17 +1047,17 @@ void test_purge_prefix_skips_key_without_a_path(void)
     EdgeCacheSdV.purge_prefix_args.db = &g_db;
     EdgeCacheSdV.purge_prefix_args.path_prefix = "malformed";
     EdgeCacheSdV.purge_prefix_args.scratch = g_scratch;
-    EdgeCacheSdV.purge_prefix_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.purge_prefix_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.purge_prefix(edge_cache_sd_work);
     TEST_ASSERT_EQUAL_UINT32(0, EdgeCacheSdV.count);
     EdgeEntry out;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (sizeof(out)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&out), .val = (embed_u8)(0), .bytes = (EMBED_SIZEOF(out)));
     EdgeCacheSdV.get_args.entry_buf = tw;
     EdgeCacheSdV.get_args.db = &g_db;
     EdgeCacheSdV.get_args.digest = odd.digest;
     EdgeCacheSdV.get_args.e = &out;
     EdgeCacheSdV.get_args.scratch = g_scratch;
-    EdgeCacheSdV.get_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSdV.get_args.scratch_cap = EMBED_SIZEOF(g_scratch);
     EdgeCacheSd.get(edge_cache_sd_work);
     TEST_ASSERT_TRUE(EdgeCacheSdV.ok);
     TEST_ASSERT_TRUE(has_path("/cdn/keepme"));
@@ -1075,7 +1082,7 @@ void test_purge_counts_only_the_deletes_that_were_logged(void)
     const embed_u64 leave = 2 * TOMB - 1;
 
     embed_u8 pad[PROTOCORE_DBM_VAL_MAX];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pad), .val = (embed_u8)('P'), .bytes = (sizeof(pad)));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (pad), .val = (embed_u8)('P'), .bytes = (EMBED_SIZEOF(pad)));
     embed_u64 room = protocore_wal_store_capacity(&g_wal) - protocore_wal_store_used(&g_wal);
     TEST_ASSERT_TRUE(room > leave + PAD_REC_HDR);
     for (int i = 0; room > leave; i++)
@@ -1084,7 +1091,7 @@ void test_purge_counts_only_the_deletes_that_were_logged(void)
         embed_u64 want = room - leave - PAD_REC_HDR;
         embed_u32 vlen = want > (embed_u64)PROTOCORE_DBM_VAL_MAX ? (embed_u32)PROTOCORE_DBM_VAL_MAX : (embed_u32)want;
         char key[8];
-        (void)EMBED_CALL(numer.build, NumerosCfg, .out = key, .cap = sizeof(key),
+        (void)EMBED_CALL(numer.build, NumerosCfg, .out = key, .cap = EMBED_SIZEOF(key),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, 3u, "pad"}, MMGR_I64, MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VI64((embed_i64)i)}, .nvals = 1u);
         TEST_ASSERT_EQUAL_UINT(4, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (key), .cap = MMGR_CARCER_MAX));

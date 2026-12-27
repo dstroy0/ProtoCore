@@ -352,7 +352,7 @@ int protocore_platform_i2c_write(embed_u8 bus, embed_u16 addr, const embed_u8 *b
     {
         return 0;
     }
-    i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, sizeof(b->link));
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, EMBED_SIZEOF(b->link));
     if (cmd == EMBED_NULL)
     {
         return 0;
@@ -389,7 +389,7 @@ int protocore_platform_i2c_read(embed_u8 bus, embed_u16 addr, embed_u8 *buf, emb
     {
         return 0;
     }
-    i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, sizeof(b->link));
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, EMBED_SIZEOF(b->link));
     if (cmd == EMBED_NULL)
     {
         return 0;
@@ -439,7 +439,7 @@ int protocore_platform_i2c_write_read(embed_u8 bus, embed_u16 addr, const embed_
     }
     // One transaction with a repeated start between the write and the read. A register read has this shape: address the
     // register, then turn the bus around and keep it.
-    i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, sizeof(b->link));
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, EMBED_SIZEOF(b->link));
     if (cmd == EMBED_NULL)
     {
         return 0;
@@ -488,7 +488,7 @@ int protocore_platform_i2c_probe(embed_u8 bus, embed_u16 addr, embed_u32 ms)
     {
         return 0;
     }
-    i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, sizeof(b->link));
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create_static(b->link, EMBED_SIZEOF(b->link));
     if (cmd == EMBED_NULL)
     {
         return 0;
