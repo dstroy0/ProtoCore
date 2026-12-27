@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-27 02:24:17
+**Generated:** 2026-12-27 03:20:32
 **Command:** `harness.py run` over 417 native envs
-**Result:** ✅ 8733 passed, 0 failed - 705s
+**Result:** ✅ 8738 passed, 0 failed - 545s
 
 ---
 
@@ -436,15 +436,15 @@
 | test_webdav                | native_webdav_wire              |    25 |   ✅   |        - |
 | test_webdav_handler        | native_webdav_handler           |    67 |   ✅   |        - |
 | test_webhook               | native_webhook_json             |    11 |   ✅   |        - |
-| test_websocket             | native_websocket                |    84 |   ✅   |        - |
+| test_websocket             | native_websocket                |    85 |   ✅   |        - |
 | test_wifi_sniffer          | native_radio_wifi_sniffer       |    18 |   ✅   |        - |
 | test_wifi_sniffer          | native_wifi_sniffer_promisc     |    18 |   ✅   |        - |
 | test_wisun                 | native_radio_wisun              |    14 |   ✅   |        - |
 | test_workers               | native_workers                  |    10 |   ✅   |        - |
 | test_workers               | native_workers_stack            |    10 |   ✅   |        - |
-| test_ws_client             | native_ws_client_rfc6455        |    19 |   ✅   |        - |
-| test_ws_client_session     | native_ws_client_session        |    20 |   ✅   |        - |
-| test_websocket             | native_ws_deflate               |    96 |   ✅   |        - |
+| test_ws_client             | native_ws_client_rfc6455        |    21 |   ✅   |        - |
+| test_ws_client_session     | native_ws_client_session        |    21 |   ✅   |        - |
+| test_websocket             | native_ws_deflate               |    97 |   ✅   |        - |
 | test_xmpp                  | native_xmpp                     |    18 |   ✅   |        - |
 | test_zigbee                | native_radio_zigbee             |    12 |   ✅   |        - |
 | test_zwave                 | native_radio_zwave              |    11 |   ✅   |        - |
@@ -14172,7 +14172,7 @@
 
 ---
 
-## test_websocket - native_websocket - ✅ 84 passed
+## test_websocket - native_websocket - ✅ 85 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -14238,31 +14238,32 @@
 |  57 | `test_ws_parse_ping_auto_pong_resets_frame`             |   ✅   |                                                                                                              |
 |  58 | `test_ws_parse_pong_silently_ignored`                   |   ✅   |                                                                                                              |
 |  59 | `test_ws_parse_close_marks_ws_closed`                   |   ✅   |                                                                                                              |
-|  60 | `test_ws_parse_stops_at_frame_ready`                    |   ✅   |                                                                                                              |
-|  61 | `test_ws_parse_stops_after_close`                       |   ✅   |                                                                                                              |
-|  62 | `test_ws_reset_frame_clears_fields`                     |   ✅   |                                                                                                              |
-|  63 | `test_ws_feed_byte_unknown_parse_state_is_nop`          |   ✅   |                                                                                                              |
-|  64 | `test_ws_payload_ctl_buf_capacity_guard_direct`         |   ✅   |                                                                                                              |
-|  65 | `test_ws_payload_data_buf_capacity_guard_direct`        |   ✅   |                                                                                                              |
-|  66 | `test_ws_parse_mask_applied_correctly`                  |   ✅   |                                                                                                              |
-|  67 | `test_ws_text_invalid_utf8_rejected`                    |   ✅   |                                                                                                              |
-|  68 | `test_ws_text_valid_utf8_accepted`                      |   ✅   |                                                                                                              |
-|  69 | `test_ws_binary_arbitrary_bytes_accepted`               |   ✅   |                                                                                                              |
-|  70 | `test_ws_outbound_fragmentation`                        |   ✅   |                                                                                                              |
-|  71 | `stress_ws_parse_reset_100_cycles`                      |   ✅   |                                                                                                              |
-|  72 | `stress_ws_alloc_free_pool_cycle`                       |   ✅   |                                                                                                              |
-|  73 | `stress_ws_parse_incremental_byte_by_byte`              |   ✅   |                                                                                                              |
-|  74 | `stress_ws_parse_max_payload`                           |   ✅   |                                                                                                              |
-|  75 | `stress_ws_parse_two_consecutive_frames`                |   ✅   |                                                                                                              |
-|  76 | `test_ws_send_frame_paths_and_parse_guard`              |   ✅   |                                                                                                              |
-|  77 | `test_ws_send_frame_header_write_failure`               |   ✅   | The peer holds its ACKs back, and the stack has no room left: the header does not fit.                       |
-|  78 | `test_ws_send_frame_payload_write_failure`              |   ✅   | The peer holds its ACKs back, and the stack has room for the 2-octet header alone: the payload does not fit. |
-|  79 | `test_ws_send_frame_zero_length_payload`                |   ✅   |                                                                                                              |
-|  80 | `test_ws_send_frame_null_payload_with_nonzero_length`   |   ✅   |                                                                                                              |
-|  81 | `test_ws_send_frame_fits_within_frag_size_single_frame` |   ✅   |                                                                                                              |
-|  82 | `test_ws_send_frame_fragmentation_mid_send_failure`     |   ✅   | The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets.  |
-|  83 | `test_ws_close_when_conn_inactive_skips_flush`          |   ✅   |                                                                                                              |
-|  84 | `test_ws_ping_flush_skipped_when_conn_inactive`         |   ✅   |                                                                                                              |
+|  60 | `test_ws_close_answer_has_the_code_of_the_body`         |   ✅   |                                                                                                              |
+|  61 | `test_ws_parse_stops_at_frame_ready`                    |   ✅   |                                                                                                              |
+|  62 | `test_ws_parse_stops_after_close`                       |   ✅   |                                                                                                              |
+|  63 | `test_ws_reset_frame_clears_fields`                     |   ✅   |                                                                                                              |
+|  64 | `test_ws_feed_byte_unknown_parse_state_is_nop`          |   ✅   |                                                                                                              |
+|  65 | `test_ws_payload_ctl_buf_capacity_guard_direct`         |   ✅   |                                                                                                              |
+|  66 | `test_ws_payload_data_buf_capacity_guard_direct`        |   ✅   |                                                                                                              |
+|  67 | `test_ws_parse_mask_applied_correctly`                  |   ✅   |                                                                                                              |
+|  68 | `test_ws_text_invalid_utf8_rejected`                    |   ✅   |                                                                                                              |
+|  69 | `test_ws_text_valid_utf8_accepted`                      |   ✅   |                                                                                                              |
+|  70 | `test_ws_binary_arbitrary_bytes_accepted`               |   ✅   |                                                                                                              |
+|  71 | `test_ws_outbound_fragmentation`                        |   ✅   |                                                                                                              |
+|  72 | `stress_ws_parse_reset_100_cycles`                      |   ✅   |                                                                                                              |
+|  73 | `stress_ws_alloc_free_pool_cycle`                       |   ✅   |                                                                                                              |
+|  74 | `stress_ws_parse_incremental_byte_by_byte`              |   ✅   |                                                                                                              |
+|  75 | `stress_ws_parse_max_payload`                           |   ✅   |                                                                                                              |
+|  76 | `stress_ws_parse_two_consecutive_frames`                |   ✅   |                                                                                                              |
+|  77 | `test_ws_send_frame_paths_and_parse_guard`              |   ✅   |                                                                                                              |
+|  78 | `test_ws_send_frame_header_write_failure`               |   ✅   | The peer holds its ACKs back, and the stack has no room left: the header does not fit.                       |
+|  79 | `test_ws_send_frame_payload_write_failure`              |   ✅   | The peer holds its ACKs back, and the stack has room for the 2-octet header alone: the payload does not fit. |
+|  80 | `test_ws_send_frame_zero_length_payload`                |   ✅   |                                                                                                              |
+|  81 | `test_ws_send_frame_null_payload_with_nonzero_length`   |   ✅   |                                                                                                              |
+|  82 | `test_ws_send_frame_fits_within_frag_size_single_frame` |   ✅   |                                                                                                              |
+|  83 | `test_ws_send_frame_fragmentation_mid_send_failure`     |   ✅   | The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets.  |
+|  84 | `test_ws_close_when_conn_inactive_skips_flush`          |   ✅   |                                                                                                              |
+|  85 | `test_ws_ping_flush_skipped_when_conn_inactive`         |   ✅   |                                                                                                              |
 
 </details>
 
@@ -14398,70 +14399,73 @@
 
 ---
 
-## test_ws_client - native_ws_client_rfc6455 - ✅ 19 passed
+## test_ws_client - native_ws_client_rfc6455 - ✅ 21 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                             | Status | Description                                                                                                        |
-| --: | :----------------------------------------------- | :----: | :----------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_rfc6455_accept_for_the_published_key`      |   ✅   | 28 base64 characters: SHA-1 is 20 octets and RFC 4648 sec 4 encodes 20 octets as 28, the last two of them padding. |
-|   2 | `test_rfc6455_opening_handshake_fields`          |   ✅   | The empty line is the last thing in the request.                                                                   |
-|   3 | `test_subprotocol_is_offered_only_when_named`    |   ✅   |                                                                                                                    |
-|   4 | `test_rfc6455_server_handshake_is_verified`      |   ✅   | One character different: same length.                                                                              |
-|   5 | `test_rfc6455_masked_text_frame`                 |   ✅   |                                                                                                                    |
-|   6 | `test_rfc6455_parse_unmasked_text_frame`         |   ✅   |                                                                                                                    |
-|   7 | `test_rfc6455_fragmented_message`                |   ✅   |                                                                                                                    |
-|   8 | `test_rfc6455_control_frames`                    |   ✅   | This end builds the masked Pong that the RFC pairs with it for opcode 0xA.                                         |
-|   9 | `test_rfc6455_payload_length_forms`              |   ✅   | 125 octets: the last length that fits the 7-bit field.                                                             |
-|  10 | `test_rfc6455_256_octet_frame`                   |   ✅   | The RFC's own unmasked form parses to the same 256 octets, four into the frame.                                    |
-|  11 | `test_rfc6455_64kib_frame`                       |   ✅   | Read back the server's unmasked form of the same message.                                                          |
-|  12 | `test_parse_refuses_an_incomplete_frame`         |   ✅   |                                                                                                                    |
-|  13 | `test_parse_refuses_an_oversized_payload_length` |   ✅   |                                                                                                                    |
-|  14 | `test_parse_stays_aligned_past_a_masking_key`    |   ✅   |                                                                                                                    |
-|  15 | `test_build_frame_fails_closed`                  |   ✅   | Exactly enough room is enough: 2 header octets, the key, and the data.                                             |
-|  16 | `test_accept_for_key_fails_closed`               |   ✅   |                                                                                                                    |
-|  17 | `test_build_handshake_fails_closed`              |   ✅   |                                                                                                                    |
-|  18 | `test_check_server_handshake_fails_closed`       |   ✅   |                                                                                                                    |
-|  19 | `test_transport_reports_no_connection`           |   ✅   |                                                                                                                    |
+|   # | Test                                                         | Status | Description                                                                                                        |
+| --: | :----------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_rfc6455_accept_for_the_published_key`                  |   ✅   | 28 base64 characters: SHA-1 is 20 octets and RFC 4648 sec 4 encodes 20 octets as 28, the last two of them padding. |
+|   2 | `test_rfc6455_opening_handshake_fields`                      |   ✅   | The empty line is the last thing in the request.                                                                   |
+|   3 | `test_subprotocol_is_offered_only_when_named`                |   ✅   |                                                                                                                    |
+|   4 | `test_rfc6455_server_handshake_is_verified`                  |   ✅   | One character different: same length.                                                                              |
+|   5 | `test_rfc6455_masked_text_frame`                             |   ✅   |                                                                                                                    |
+|   6 | `test_rfc6455_parse_unmasked_text_frame`                     |   ✅   |                                                                                                                    |
+|   7 | `test_rfc6455_fragmented_message`                            |   ✅   |                                                                                                                    |
+|   8 | `test_rfc6455_control_frames`                                |   ✅   | This end builds the masked Pong that the RFC pairs with it for opcode 0xA.                                         |
+|   9 | `test_rfc6455_payload_length_forms`                          |   ✅   | 125 octets: the last length that fits the 7-bit field.                                                             |
+|  10 | `test_rfc6455_256_octet_frame`                               |   ✅   | The RFC's own unmasked form parses to the same 256 octets, four into the frame.                                    |
+|  11 | `test_rfc6455_64kib_frame`                                   |   ✅   | Read back the server's unmasked form of the same message.                                                          |
+|  12 | `test_parse_refuses_an_incomplete_frame`                     |   ✅   |                                                                                                                    |
+|  13 | `test_parse_refuses_an_oversized_payload_length`             |   ✅   |                                                                                                                    |
+|  14 | `test_parse_stays_aligned_past_a_masking_key`                |   ✅   |                                                                                                                    |
+|  15 | `test_build_frame_fails_closed`                              |   ✅   | Exactly enough room is enough: 2 header octets, the key, and the data.                                             |
+|  16 | `test_accept_for_key_fails_closed`                           |   ✅   |                                                                                                                    |
+|  17 | `test_build_handshake_fails_closed`                          |   ✅   |                                                                                                                    |
+|  18 | `test_a_request_with_a_bad_part_is_not_built`                |   ✅   |                                                                                                                    |
+|  19 | `test_a_list_of_subprotocols_that_breaks_a_rule_is_not_sent` |   ✅   |                                                                                                                    |
+|  20 | `test_check_server_handshake_fails_closed`                   |   ✅   |                                                                                                                    |
+|  21 | `test_transport_reports_no_connection`                       |   ✅   |                                                                                                                    |
 
 </details>
 
 ---
 
-## test_ws_client_session - native_ws_client_session - ✅ 20 passed
+## test_ws_client_session - native_ws_client_session - ✅ 21 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                | Status | Description                                               |
-| --: | :------------------------------------------------------------------ | :----: | :-------------------------------------------------------- |
-|   1 | `test_the_request_and_the_answer_open_the_connection`               |   ✅   |                                                           |
-|   2 | `test_an_answer_that_breaks_a_rule_opens_nothing`                   |   ✅   |                                                           |
-|   3 | `test_a_subprotocol_that_the_client_offered`                        |   ✅   |                                                           |
-|   4 | `test_a_server_that_does_not_answer`                                |   ✅   |                                                           |
-|   5 | `test_a_connect_with_a_part_that_is_absent`                         |   ✅   |                                                           |
-|   6 | `test_a_text_and_a_binary_message_come_to_the_sink`                 |   ✅   |                                                           |
-|   7 | `test_a_ping_between_two_fragments`                                 |   ✅   |                                                           |
-|   8 | `test_the_client_sends_each_message_with_a_mask`                    |   ✅   |                                                           |
-|   9 | `test_a_masked_frame_ends_the_connection`                           |   ✅   |                                                           |
-|  10 | `test_a_reserved_bit_ends_the_connection`                           |   ✅   |                                                           |
-|  11 | `test_an_unknown_opcode_ends_the_connection`                        |   ✅   |                                                           |
-|  12 | `test_a_control_frame_that_is_long_or_in_parts_ends_the_connection` |   ✅   |                                                           |
-|  13 | `test_fragments_out_of_their_order_end_the_connection`              |   ✅   |                                                           |
-|  14 | `test_a_text_that_is_not_utf8_ends_the_connection`                  |   ✅   | The sequence of one character can be in two fragments.    |
-|  15 | `test_a_message_past_the_buffer_ends_the_connection`                |   ✅   | Two fragments that each fit, and a message that does not. |
-|  16 | `test_a_close_frame_gets_its_code_back`                             |   ✅   |                                                           |
-|  17 | `test_a_close_frame_with_a_body_that_breaks_a_rule`                 |   ✅   |                                                           |
-|  18 | `test_no_frame_counts_behind_the_end`                               |   ✅   |                                                           |
-|  19 | `test_a_message_before_the_end_of_the_transport`                    |   ✅   |                                                           |
-|  20 | `test_the_client_closes`                                            |   ✅   |                                                           |
+|   # | Test                                                                | Status | Description                                                |
+| --: | :------------------------------------------------------------------ | :----: | :--------------------------------------------------------- |
+|   1 | `test_the_request_and_the_answer_open_the_connection`               |   ✅   |                                                            |
+|   2 | `test_an_answer_that_breaks_a_rule_opens_nothing`                   |   ✅   |                                                            |
+|   3 | `test_a_subprotocol_that_the_client_offered`                        |   ✅   |                                                            |
+|   4 | `test_a_server_that_does_not_answer`                                |   ✅   |                                                            |
+|   5 | `test_a_connect_with_a_part_that_is_absent`                         |   ✅   |                                                            |
+|   6 | `test_a_text_and_a_binary_message_come_to_the_sink`                 |   ✅   |                                                            |
+|   7 | `test_a_ping_between_two_fragments`                                 |   ✅   |                                                            |
+|   8 | `test_the_client_sends_each_message_with_a_mask`                    |   ✅   |                                                            |
+|   9 | `test_a_masked_frame_ends_the_connection`                           |   ✅   |                                                            |
+|  10 | `test_a_reserved_bit_ends_the_connection`                           |   ✅   |                                                            |
+|  11 | `test_an_unknown_opcode_ends_the_connection`                        |   ✅   |                                                            |
+|  12 | `test_a_control_frame_that_is_long_or_in_parts_ends_the_connection` |   ✅   |                                                            |
+|  13 | `test_fragments_out_of_their_order_end_the_connection`              |   ✅   |                                                            |
+|  14 | `test_a_text_that_is_not_utf8_ends_the_connection`                  |   ✅   | The sequence of one character can be in two fragments.     |
+|  15 | `test_a_message_past_the_buffer_ends_the_connection`                |   ✅   | Two fragments that each fit, and a message that does not.  |
+|  16 | `test_a_close_frame_gets_its_code_back`                             |   ✅   |                                                            |
+|  17 | `test_a_close_frame_with_a_body_that_breaks_a_rule`                 |   ✅   |                                                            |
+|  18 | `test_no_frame_counts_behind_the_end`                               |   ✅   |                                                            |
+|  19 | `test_a_message_before_the_end_of_the_transport`                    |   ✅   |                                                            |
+|  20 | `test_a_second_connect_ends_the_first_connection`                   |   ✅   | A request that cannot go leaves the open connection alone. |
+|  21 | `test_the_client_closes`                                            |   ✅   |                                                            |
 
 </details>
 
 ---
 
-## test_websocket - native_ws_deflate - ✅ 96 passed
+## test_websocket - native_ws_deflate - ✅ 97 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -14527,43 +14531,44 @@
 |  57 | `test_ws_parse_ping_auto_pong_resets_frame`             |   ✅   |                                                                                                              |
 |  58 | `test_ws_parse_pong_silently_ignored`                   |   ✅   |                                                                                                              |
 |  59 | `test_ws_parse_close_marks_ws_closed`                   |   ✅   |                                                                                                              |
-|  60 | `test_ws_parse_stops_at_frame_ready`                    |   ✅   |                                                                                                              |
-|  61 | `test_ws_parse_stops_after_close`                       |   ✅   |                                                                                                              |
-|  62 | `test_ws_reset_frame_clears_fields`                     |   ✅   |                                                                                                              |
-|  63 | `test_ws_feed_byte_unknown_parse_state_is_nop`          |   ✅   |                                                                                                              |
-|  64 | `test_ws_payload_ctl_buf_capacity_guard_direct`         |   ✅   |                                                                                                              |
-|  65 | `test_ws_payload_data_buf_capacity_guard_direct`        |   ✅   |                                                                                                              |
-|  66 | `test_ws_parse_mask_applied_correctly`                  |   ✅   |                                                                                                              |
-|  67 | `test_ws_text_invalid_utf8_rejected`                    |   ✅   |                                                                                                              |
-|  68 | `test_ws_text_valid_utf8_accepted`                      |   ✅   |                                                                                                              |
-|  69 | `test_ws_binary_arbitrary_bytes_accepted`               |   ✅   |                                                                                                              |
-|  70 | `test_ws_permessage_deflate_inbound`                    |   ✅   |                                                                                                              |
-|  71 | `test_ws_rsv1_without_negotiation_closes`               |   ✅   |                                                                                                              |
-|  72 | `test_ws_permessage_deflate_outbound`                   |   ✅   |                                                                                                              |
-|  73 | `test_ws_deflate_inflate_error_closes`                  |   ✅   |                                                                                                              |
-|  74 | `test_ws_outbound_incompressible_not_flagged`           |   ✅   |                                                                                                              |
-|  75 | `test_ws_permessage_deflate_inflate_overflow_closes`    |   ✅   |                                                                                                              |
-|  76 | `test_ws_permessage_deflate_scratch_exhausted_closes`   |   ✅   |                                                                                                              |
-|  77 | `test_ws_permessage_deflate_partial_scratch_failures`   |   ✅   |                                                                                                              |
-|  78 | `test_ws_pmd_negotiated_uncompressed_frame_accepted`    |   ✅   |                                                                                                              |
-|  79 | `test_ws_outbound_binary_and_scratch_starved`           |   ✅   |                                                                                                              |
-|  80 | `test_ws_outbound_pmd_zero_len_and_control`             |   ✅   |                                                                                                              |
-|  81 | `test_ws_pmd_continuation_with_rsv1_rejected`           |   ✅   |                                                                                                              |
-|  82 | `test_ws_outbound_fragmentation`                        |   ✅   |                                                                                                              |
-|  83 | `stress_ws_parse_reset_100_cycles`                      |   ✅   |                                                                                                              |
-|  84 | `stress_ws_alloc_free_pool_cycle`                       |   ✅   |                                                                                                              |
-|  85 | `stress_ws_parse_incremental_byte_by_byte`              |   ✅   |                                                                                                              |
-|  86 | `stress_ws_parse_max_payload`                           |   ✅   |                                                                                                              |
-|  87 | `stress_ws_parse_two_consecutive_frames`                |   ✅   |                                                                                                              |
-|  88 | `test_ws_send_frame_paths_and_parse_guard`              |   ✅   |                                                                                                              |
-|  89 | `test_ws_send_frame_header_write_failure`               |   ✅   | The peer holds its ACKs back, and the stack has no room left: the header does not fit.                       |
-|  90 | `test_ws_send_frame_payload_write_failure`              |   ✅   | The peer holds its ACKs back, and the stack has room for the 2-octet header alone: the payload does not fit. |
-|  91 | `test_ws_send_frame_zero_length_payload`                |   ✅   |                                                                                                              |
-|  92 | `test_ws_send_frame_null_payload_with_nonzero_length`   |   ✅   |                                                                                                              |
-|  93 | `test_ws_send_frame_fits_within_frag_size_single_frame` |   ✅   |                                                                                                              |
-|  94 | `test_ws_send_frame_fragmentation_mid_send_failure`     |   ✅   | The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets.  |
-|  95 | `test_ws_close_when_conn_inactive_skips_flush`          |   ✅   |                                                                                                              |
-|  96 | `test_ws_ping_flush_skipped_when_conn_inactive`         |   ✅   |                                                                                                              |
+|  60 | `test_ws_close_answer_has_the_code_of_the_body`         |   ✅   |                                                                                                              |
+|  61 | `test_ws_parse_stops_at_frame_ready`                    |   ✅   |                                                                                                              |
+|  62 | `test_ws_parse_stops_after_close`                       |   ✅   |                                                                                                              |
+|  63 | `test_ws_reset_frame_clears_fields`                     |   ✅   |                                                                                                              |
+|  64 | `test_ws_feed_byte_unknown_parse_state_is_nop`          |   ✅   |                                                                                                              |
+|  65 | `test_ws_payload_ctl_buf_capacity_guard_direct`         |   ✅   |                                                                                                              |
+|  66 | `test_ws_payload_data_buf_capacity_guard_direct`        |   ✅   |                                                                                                              |
+|  67 | `test_ws_parse_mask_applied_correctly`                  |   ✅   |                                                                                                              |
+|  68 | `test_ws_text_invalid_utf8_rejected`                    |   ✅   |                                                                                                              |
+|  69 | `test_ws_text_valid_utf8_accepted`                      |   ✅   |                                                                                                              |
+|  70 | `test_ws_binary_arbitrary_bytes_accepted`               |   ✅   |                                                                                                              |
+|  71 | `test_ws_permessage_deflate_inbound`                    |   ✅   |                                                                                                              |
+|  72 | `test_ws_rsv1_without_negotiation_closes`               |   ✅   |                                                                                                              |
+|  73 | `test_ws_permessage_deflate_outbound`                   |   ✅   |                                                                                                              |
+|  74 | `test_ws_deflate_inflate_error_closes`                  |   ✅   |                                                                                                              |
+|  75 | `test_ws_outbound_incompressible_not_flagged`           |   ✅   |                                                                                                              |
+|  76 | `test_ws_permessage_deflate_inflate_overflow_closes`    |   ✅   |                                                                                                              |
+|  77 | `test_ws_permessage_deflate_scratch_exhausted_closes`   |   ✅   |                                                                                                              |
+|  78 | `test_ws_permessage_deflate_partial_scratch_failures`   |   ✅   |                                                                                                              |
+|  79 | `test_ws_pmd_negotiated_uncompressed_frame_accepted`    |   ✅   |                                                                                                              |
+|  80 | `test_ws_outbound_binary_and_scratch_starved`           |   ✅   |                                                                                                              |
+|  81 | `test_ws_outbound_pmd_zero_len_and_control`             |   ✅   |                                                                                                              |
+|  82 | `test_ws_pmd_continuation_with_rsv1_rejected`           |   ✅   |                                                                                                              |
+|  83 | `test_ws_outbound_fragmentation`                        |   ✅   |                                                                                                              |
+|  84 | `stress_ws_parse_reset_100_cycles`                      |   ✅   |                                                                                                              |
+|  85 | `stress_ws_alloc_free_pool_cycle`                       |   ✅   |                                                                                                              |
+|  86 | `stress_ws_parse_incremental_byte_by_byte`              |   ✅   |                                                                                                              |
+|  87 | `stress_ws_parse_max_payload`                           |   ✅   |                                                                                                              |
+|  88 | `stress_ws_parse_two_consecutive_frames`                |   ✅   |                                                                                                              |
+|  89 | `test_ws_send_frame_paths_and_parse_guard`              |   ✅   |                                                                                                              |
+|  90 | `test_ws_send_frame_header_write_failure`               |   ✅   | The peer holds its ACKs back, and the stack has no room left: the header does not fit.                       |
+|  91 | `test_ws_send_frame_payload_write_failure`              |   ✅   | The peer holds its ACKs back, and the stack has room for the 2-octet header alone: the payload does not fit. |
+|  92 | `test_ws_send_frame_zero_length_payload`                |   ✅   |                                                                                                              |
+|  93 | `test_ws_send_frame_null_payload_with_nonzero_length`   |   ✅   |                                                                                                              |
+|  94 | `test_ws_send_frame_fits_within_frag_size_single_frame` |   ✅   |                                                                                                              |
+|  95 | `test_ws_send_frame_fragmentation_mid_send_failure`     |   ✅   | The peer holds its ACKs back, and the stack has room for the first fragment alone, its header and 4 octets.  |
+|  96 | `test_ws_close_when_conn_inactive_skips_flush`          |   ✅   |                                                                                                              |
+|  97 | `test_ws_ping_flush_skipped_when_conn_inactive`         |   ✅   |                                                                                                              |
 
 </details>
 
