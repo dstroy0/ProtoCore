@@ -11,6 +11,7 @@ add_compile_definitions(
     PROTOCORE_ENABLE_WAL=1
     PROTOCORE_ENABLE_DBM=1
     PROTOCORE_ENABLE_DOCSTORE=1
+    PROTOCORE_ENABLE_JSON=1
 )
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../common/bench_project.cmake")

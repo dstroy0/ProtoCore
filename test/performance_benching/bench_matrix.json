@@ -1159,7 +1159,8 @@
       "flags": [
         "-DPROTOCORE_ENABLE_WAL=1",
         "-DPROTOCORE_ENABLE_DBM=1",
-        "-DPROTOCORE_ENABLE_DOCSTORE=1"
+        "-DPROTOCORE_ENABLE_DOCSTORE=1",
+        "-DPROTOCORE_ENABLE_JSON=1"
       ],
       "src": [
         "src/mmgr/endian/endian.c",

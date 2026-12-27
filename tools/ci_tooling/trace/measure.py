@@ -54,9 +54,10 @@ def prepare(out):
     return '-DCMAKE_C_FLAGS="%s" -DCMAKE_EXE_LINKER_FLAGS="%s"' % (quiet, target)
 
 
-def names_of(program):
+def names_of(program, tool="nm"):
     """({place: name}, the place where the program starts) of the functions of a program."""
-    listing = subprocess.run(["nm", program], stdout=subprocess.PIPE, check=True).stdout.decode("utf-8", "replace")
+    listing = subprocess.run([tool, program], stdout=subprocess.PIPE, check=True).stdout.decode("utf-8", "replace")
+    listing = "\n".join(listing.splitlines())
     rows = re.findall(r"^([0-9a-f]+) (\w) (\S+)$", listing, re.M)
     start = next((int(at, 16) for at, _, name in rows if name == "__executable_start"), 0)
     return {int(at, 16) - start: re.sub(r"\..*$", "", name) for at, kind, name in rows if kind in "tT"}

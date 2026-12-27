@@ -87,7 +87,7 @@ class Measure(unittest.TestCase):
 
         def run(words, cwd=None, **_):
             if words[0] == "nm":
-                return types.SimpleNamespace(stdout=NAMES.encode())
+                return types.SimpleNamespace(stdout=NAMES.replace("\n", "\r\n").encode())
             with open(os.path.join(cwd, "wcet.sheet"), "rb") as sheet:
                 depth = measure.HEAD.unpack(sheet.read())[3]
             most = measure.HEAD.pack(0, 0, 100, depth) if depth else whole
@@ -133,8 +133,8 @@ class Measure(unittest.TestCase):
             code, text = self.run_it("build", WORK + "/programs.txt", "--write")
         self.assertEqual(0, code)
         self.assertIn("1 of 2 entries have a time", text)
-        self.assertIn("src/a.c:run\tno loop\t4\t4\t9 us in two.test_b\n", self.read("wcet.tsv"))
-        self.assertIn("src/a.c:gone\tno loop\t4\t4\tnone\n", self.read("wcet.tsv"))
+        self.assertIn("src/a.c:run\tno loop\t4\t4\t9 us in two.test_b\tnone\n", self.read("wcet.tsv"))
+        self.assertIn("src/a.c:gone\tno loop\t4\t4\tnone\tnone\n", self.read("wcet.tsv"))
         self.assertEqual({"run": "9 us in two.test_b"}, wcet.times_of(self.read("wcet.tsv")))
         self.assertEqual(self.read("wcet.tsv"), wcet.with_times(self.read("wcet.tsv"), {"run": "9 us in two.test_b"}))
 

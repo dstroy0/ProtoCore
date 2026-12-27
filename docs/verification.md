@@ -38,6 +38,7 @@ A check that cannot fail proves nothing. Thus each tool shows that it finds a de
 | The worst case          | `wcet --prove` compiles functions whose formula a person can count, a loop with no limit, and one that calls itself |
 | The ceilings            | `turns --prove` makes one ceiling too small, and a test must stop at it                                             |
 | The measured time       | `test_measure.py` measures a program that sleeps for a known time                                                   |
+| The time on a board     | `test_board.py` reads the lines of a board that stops in one bench, and it must name that bench                     |
 | The C library           | `tools/ci_tooling/check/test_check_libc.py` gives it an image with one member of the library                        |
 
 ## What is open

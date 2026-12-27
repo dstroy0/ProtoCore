@@ -31,6 +31,12 @@
 # practice and keeps a feature build from missing an include path.
 option(PROTOCORE_WITH_ARDUINO "Build against arduino-esp32 (Arduino-as-component). OFF = plain ESP-IDF." ON)
 
+# ESP-IDF reads this file one time in a process of its own, to get the REQUIRES. That process does not see the cache of
+# the project, and it does see the environment. Thus a project sets PROTOCORE_WITH_ARDUINO there too.
+if(DEFINED ENV{PROTOCORE_WITH_ARDUINO})
+    set(PROTOCORE_WITH_ARDUINO "$ENV{PROTOCORE_WITH_ARDUINO}")
+endif()
+
 # Every feature source under src/ is compiled; the ones whose PROTOCORE_ENABLE_* flag is off strip
 # to an empty translation unit via their guard - the same whole-library-compiles model the
 # Arduino build uses (esp32dev builds with no extra -D flags, only protocore_config.h defaults).

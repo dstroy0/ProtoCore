@@ -328,6 +328,7 @@
     "DTIM",
     "DTLS",
     "dvcm",
+    "DWORST",
     "dynconfig",
     "eaws",
     "ebdefea",

@@ -12,9 +12,11 @@ set(EXTRA_COMPONENT_DIRS "${PROTOCORE_ROOT}")
 
 # Plain ESP-IDF: the library's CMakeLists leaves arduino-esp32 out of its REQUIRES under this.
 set(PROTOCORE_WITH_ARDUINO OFF CACHE BOOL "" FORCE)
+set(ENV{PROTOCORE_WITH_ARDUINO} OFF)
 
-# Build only what a bench reaches. The library's registry manifest declares arduino-esp32
-# unconditionally. Thus naming the component set here keeps that whole dependency tree out.
+# Build only what a bench reaches. The manifest of the library names arduino-esp32 for each project. Thus the component
+# manager is off, and it does not download that dependency tree.
+set(ENV{IDF_COMPONENT_MANAGER} 0)
 set(COMPONENTS main "${PROTOCORE_NAME}")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)

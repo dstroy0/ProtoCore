@@ -1075,26 +1075,36 @@ def table_text(rows):
     return "\n".join(lines) + "\n"
 
 
-TIMES = "worst time seen"
+# The columns of the measured times: measure.py writes the first, and board.py the second. docs/wcet.md names the machines.
+TIMES, BOARD_TIMES = "worst time seen", "worst time on an ESP32-S3"
 
 
-def times_of(table):
-    """{function: time} of the last column of a table. measure.py writes that column, on the machine that docs/wcet.md names."""
-    lines = table.split("\n")
-    if not lines[0].endswith("\t" + TIMES):
+def times_of(table, column=TIMES):
+    """{function: time} of one column of measured times."""
+    rows = [line.split("\t") for line in table.split("\n") if line]
+    if not rows or column not in rows[0]:
         return {}
-    rows = [line.split("\t") for line in lines[1:] if line]
-    return {row[0].rpartition(":")[2]: row[-1] for row in rows if row[-1] != "none"}
+    at = rows[0].index(column)
+    return {row[0].rpartition(":")[2]: row[at] for row in rows[1:] if row[at] != "none"}
 
 
-def with_times(table, times):
-    """The table with these times as its last column."""
+def with_times(table, times, column=TIMES):
+    """The table with these times in this column. The other column of times stays."""
+    every = {one: times_of(table, one) for one in (TIMES, BOARD_TIMES)}
+    every[column] = times
     lines = table.rstrip("\n").split("\n")
-    if lines[0].endswith("\t" + TIMES):
-        lines = [line.rpartition("\t")[0] for line in lines]
-    out = [lines[0] + "\t" + TIMES]
-    out += ["%s\t%s" % (line, times.get(line.split("\t")[0].rpartition(":")[2], "none")) for line in lines[1:]]
+    count = sum(cell not in every for cell in lines[0].split("\t"))
+    out = ["\t".join(lines[0].split("\t")[:count] + list(every))]
+    for line in lines[1:]:
+        cells = line.split("\t")[:count]
+        name = cells[0].rpartition(":")[2]
+        out.append("\t".join(cells + [found.get(name, "none") for found in every.values()]))
     return "\n".join(out) + "\n"
+
+
+def with_times_of(table, before):
+    """The table with each time of the table before it."""
+    return with_times(with_times(table, times_of(before)), times_of(before, BOARD_TIMES), BOARD_TIMES)
 
 
 def region_text(rows, values, reasons, loops):
@@ -1159,7 +1169,7 @@ def problems_of(rows, values, sources, table, loops):
                 out.append("[%s] %s is not in the source, and its line must go" % (part, name))
             elif stated[name] is not None and part == "loop":
                 out.append("[loop] %s states its ceiling %s, and its line must go" % (name, stated[name]))
-    if with_times(table_text(rows), times_of(table)) != table:
+    if with_times_of(table_text(rows), table) != table:
         out.append("docs/wcet.tsv is not the table of this program: run --write")
     return out
 
@@ -1205,7 +1215,7 @@ def main(argv):
     if args.write:
         values["open"] = {row.entry: "" for row in open_rows}
         page = with_region(matrix.rfc.read(PAGE), region_text(rows, values, reasons, loops))
-        table = with_times(table_text(rows), times_of(matrix.rfc.read(TABLE) if os.path.isfile(TABLE) else ""))
+        table = with_times_of(table_text(rows), matrix.rfc.read(TABLE) if os.path.isfile(TABLE) else "")
         for path, text in ((REGISTER, register_text(values, reasons, head)), (TABLE, table), (PAGE, page)):
             with open(path, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(text)

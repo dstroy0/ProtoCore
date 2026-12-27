@@ -39,6 +39,7 @@ jobs:
           python3 tools/ci_tooling/trace/test_wcet.py
           python3 tools/ci_tooling/trace/test_turns.py
           python3 tools/ci_tooling/trace/test_measure.py
+          python3 tools/ci_tooling/trace/test_board.py
 
       - name: Check that each quotation has the words of its document
         run: python3 -m tools.ci_tooling.trace.quotes
