@@ -13,11 +13,13 @@ authors:
     family-names: Quigg
     email: dquigg123@gmail.com
     alias: dstroy0
+    orcid: "https://orcid.org/0009-0009-8668-2308"
 repository-code: "https://github.com/dstroy0/ProtoCore"
 url: "https://dstroy0.github.io/ProtoCore/"
+license: AGPL-3.0-or-later
 license-url: "https://github.com/dstroy0/ProtoCore#licensing--commercial-use"
 version: 2.0.5
-date-released: "2026-08-08"
+date-released: "2026-12-27"
 keywords:
   - esp32
   - http

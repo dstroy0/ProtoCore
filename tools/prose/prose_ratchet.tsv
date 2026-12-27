@@ -24,7 +24,7 @@ examples/Foundation/Expert/README.md	3
 examples/L4-Transport/DiffServ/README.md	3
 examples/L4-Transport/PerIpThrottle/README.md	2
 examples/L5-Session/SSH/README.md	3
-examples/L5-Session/SSHReverseTunnel/README.md	14
+examples/L5-Session/SSHReverseTunnel/README.md	13
 examples/L6-Presentation/BasicAuth/README.md	5
 examples/L6-Presentation/DigestAuth/README.md	1
 examples/L6-Presentation/ServerSentEvents/README.md	1
