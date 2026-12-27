@@ -6,17 +6,24 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`87c02d5`](https://github.com/dstroy0/ProtoCore/commit/87c02d5a66714f86f7bfbae5ccc5befecd294b5e))
+- update CHANGELOG.md [skip ci] ([`d94d1b7`](https://github.com/dstroy0/ProtoCore/commit/d94d1b7b946e45f2d7a9b3f8e7bab8f368012145))
 - update test report + coverage [skip ci] ([`cda5455`](https://github.com/dstroy0/ProtoCore/commit/cda54551dbf052a68492899717b03ddbaea23c99))
 - update CHANGELOG.md [skip ci] ([`a995848`](https://github.com/dstroy0/ProtoCore/commit/a995848d8ba8b9ccfcc58f3873f7f4c2b15a3920))
 
 ### Changes
 
+- The WCET table has the formulas of the code with the new types. ([`1682bea`](https://github.com/dstroy0/ProtoCore/commit/1682bea8ce5638b21a0c1f9661da265df3fb1f29))
+- MMgr takes each length as an embed_word, and the SSH code and the ESP32 port give it that type. ([`b1b7cc8`](https://github.com/dstroy0/ProtoCore/commit/b1b7cc88c3788a68095eba5a8ce25e5c7e8615c9))
+- Each type, each limit and each null comes from embedded_types, and CI refuses a new name of the C library. ([`58cc556`](https://github.com/dstroy0/ProtoCore/commit/58cc556eca71082c60df36289d5076cfd4258892))
+- Each length and each offset is an embed_word, and size_t stays only where the vendor or a dependency gives the type. ([`aae12ff`](https://github.com/dstroy0/ProtoCore/commit/aae12ff0d7e901004952aa6b0a5455f4df54ad38))
 - Each dependency has its place beside src/, and MMgr, embedded_types and idemIP are at the head of main. ([`df891e7`](https://github.com/dstroy0/ProtoCore/commit/df891e7229243223b54234c8ac91310547c8e192))
 - CI refuses each new size_t and each new std name, and embed_index is the type of a length. ([`99cec63`](https://github.com/dstroy0/ProtoCore/commit/99cec636af182d304915c490b8ab883c207a3557))
 - Thirty more rules of RFC 6455 name their code and their tests, and two cases prove a new key and a new mask. ([`fbad20b`](https://github.com/dstroy0/ProtoCore/commit/fbad20bdeecaed9cf0a07ab1b69968577d182353))
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`cd5f9cf`](https://github.com/dstroy0/ProtoCore/commit/cd5f9cfb274abb34e2b428195f19a6971bec8d84))
 - update the ESP32 build footprint table [skip ci] ([`d6f63f7`](https://github.com/dstroy0/ProtoCore/commit/d6f63f70409c35ab00a1623f86ddd4cf5a51954a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e21c6ae`](https://github.com/dstroy0/ProtoCore/commit/e21c6ae31294f1ba9e65878f0692780acfdba898))
 
