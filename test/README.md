@@ -753,7 +753,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7163 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7168 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -12755,7 +12755,7 @@ A full directory of all **7163 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dispatch (20 tests)</b></summary>
+<summary><b>test_dispatch (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_method_mismatch_returns_405</b></summary>
@@ -12901,6 +12901,14 @@ A full directory of all **7163 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_NOT_EQUAL_UINT8(PROTOCORE_WS_NONE, WsV.u8);`
       * `Assert not null (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured()`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_compression_offer_that_the_server_can_obey</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (upgrade_takes(TAKEN[index]), TAKEN[index])`
+      * `Assert false message (upgrade_takes(LEFT[index]), LEFT[index])`
   </details>
 
   <details style="margin-left: 20px;">
@@ -80126,7 +80134,7 @@ A full directory of all **7163 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_websocket (96 tests)</b></summary>
+<summary><b>test_websocket (97 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sha1_empty_string</b></summary>
@@ -80585,6 +80593,13 @@ A full directory of all **7163 test cases**, in **379** test suite directories. 
 
   <details style="margin-left: 20px;">
     <summary><b>test_ws_parse_close_marks_ws_closed</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (WS_CLOSED, ws->parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_ws_close_answer_has_the_code_of_the_body</b></summary>
 
     * **Assertions**:
       * `Assert equal (WS_CLOSED, ws->parse_state)`
@@ -81568,7 +81583,7 @@ A full directory of all **7163 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ws_client (19 tests)</b></summary>
+<summary><b>test_ws_client (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc6455_accept_for_the_published_key</b> &mdash; <i>28 base64 characters: SHA-1 is 20 octets and RFC 4648 sec 4 encodes 20 octets as 28, the last two of them padding.</i></summary>
@@ -81780,6 +81795,23 @@ A full directory of all **7163 test cases**, in **379** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_a_request_with_a_bad_part_is_not_built</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), HOSTS[index], "/", "k", NULL));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), "h", PATHS[index], "k", NULL));`
+      * `Assert true (build_handshake(out, sizeof(out), "[2001:db8::1]", "/a%23b?c=d&e", "k", NULL) != 0u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_list_of_subprotocols_that_breaks_a_rule_is_not_sent</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), "h", "/", "k", LISTS[index]));`
+      * `Assert true (build_handshake(out, sizeof(out), "h", "/", "k", "chat , mqtt,v12.stomp") != 0u)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_check_server_handshake_fails_closed</b></summary>
 
     * **Assertions**:
@@ -81804,7 +81836,7 @@ A full directory of all **7163 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ws_client_session (20 tests)</b></summary>
+<summary><b>test_ws_client_session (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_request_and_the_answer_open_the_connection</b></summary>
@@ -81977,6 +82009,18 @@ A full directory of all **7163 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(sizeof(LAST), host_peer_send(g_conn, LAST, sizeof(LAST)));`
       * `Assert equal uint (1u, g_messages)`
       * `Assert false (steps())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_second_connect_ends_the_first_connection</b> &mdash; <i>A request that cannot go leaves the open connection alone.</i></summary>
+
+    * **Objective**: A request that cannot go leaves the open connection alone.
+    * **Assertions**:
+      * `Assert true (connects())`
+      * `TEST_ASSERT_EQUAL_HEX8(0x88, ((const uint8_t *)tcp_captured())[0]);`
+      * `Assert true (host_peer_fin_seen(first) || host_peer_conn_to(SERVER_PORT) < 0)`
+      * `Assert false (WsClientV.ok)`
+      * `Assert true (WsClientV.ok)`
   </details>
 
   <details style="margin-left: 20px;">
