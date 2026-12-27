@@ -2,6 +2,16 @@
 
 This file records each important change to ProtoCore.
 
+## [Unreleased]
+
+### CI / Build
+
+- update CHANGELOG.md [skip ci] ([`a9344aa`](https://github.com/dstroy0/ProtoCore/commit/a9344aa5add46269384a43cb2cb16dc5e01216d3))
+
+### Changes
+
+- Each sketch sets its number of TCP connections, and no feature is on that the build does not select. ([`7d68199`](https://github.com/dstroy0/ProtoCore/commit/7d68199aa06c3996b22914d4a77d87fa017d234f))
+
 ## [2.0.4] - 2026-12-26
 
 <details>
