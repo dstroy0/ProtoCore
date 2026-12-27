@@ -424,7 +424,7 @@
     "example": "L7-Application/EspNow",
     "flags": "-DPROTOCORE_ENABLE_ESPNOW=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 611680,
+    "flash_bytes": 611740,
     "flash_capacity": 1310720,
     "ram_bytes": 46592,
     "ram_capacity": 327680
@@ -774,7 +774,7 @@
     "example": "L7-Application/MqttClient",
     "flags": "-DPROTOCORE_ENABLE_MQTT=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 815120,
+    "flash_bytes": 815136,
     "flash_capacity": 1310720,
     "ram_bytes": 85600,
     "ram_capacity": 327680
@@ -1358,7 +1358,7 @@
     "example": "L7-Application/Dashboard",
     "flags": "-DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_SSE=1 -DPROTOCORE_ENABLE_DASHBOARD=1 -DPROTOCORE_ENABLE_WEB_ASSETS=1 -DPROTOCORE_ENABLE_JSON=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 856790,
+    "flash_bytes": 856774,
     "flash_capacity": 1310720,
     "ram_bytes": 81924,
     "ram_capacity": 327680

@@ -2337,7 +2337,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `BUS_CAPTURE+UDP+FORWARD+ETHERNET` | `Peripherals/CanCapture` | 579,744 | 55,092 |
 | `WIFI_SNIFFER+PROMISC` | `Peripherals/WifiSniffer` | 599,104 | 47,320 |
 | `ETHERNET` | `Peripherals/Ethernet` | 604,612 | 71,044 |
-| `ESPNOW` | `L7-Application/EspNow` | 611,680 | 46,592 |
+| `ESPNOW` | `L7-Application/EspNow` | 611,740 | 46,592 |
 | `PROMISC+UDP+FORWARD+ETHERNET` | `Peripherals/WifiCapture` | 774,968 | 62,488 |
 | `STATSD+UDP` | `L7-Application/StatsdMetrics` | 785,384 | 59,528 |
 | `SNMP+SNMP_TRAP+UDP` | `L7-Application/SnmpTrap` | 786,100 | 60,776 |
@@ -2357,7 +2357,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `SMTP+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/SmtpAlert` | 804,312 | 85,096 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+ADS` | `L7-Application/AdsClient` | 804,648 | 82,064 |
 | `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/HttpClient` | 806,572 | 85,032 |
-| `MQTT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MqttClient` | 815,120 | 85,600 |
+| `MQTT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MqttClient` | 815,136 | 85,600 |
 | `IKEV2` | `L5-Session/IKEv2` | 816,812 | 81,224 |
 | `ACCEPT_THROTTLE` | `L4-Transport/AcceptThrottle` | 817,720 | 76,520 |
 | `core/Basic` | `Foundation/Basic` | 817,732 | 76,520 |
@@ -2445,7 +2445,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `OPCUA+UMATI` | `L7-Application/Umati` | 848,696 | 95,832 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+NTRIP_CASTER+NMEA0183` | `L7-Application/NtripCaster` | 848,828 | 86,824 |
 | `OPCUA+ROBOTICS` | `L7-Application/Robotics` | 848,892 | 96,096 |
-| `WEBSOCKET+SSE+DASHBOARD+WEB_ASSETS+JSON` | `L7-Application/Dashboard` | 856,790 | 81,924 |
+| `WEBSOCKET+SSE+DASHBOARD+WEB_ASSETS+JSON` | `L7-Application/Dashboard` | 856,774 | 81,924 |
 | `TPM` | `L7-Application/TpmSigner` | 857,016 | 93,620 |
 | `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 857,652 | 82,540 |
 | `COAP+DTLS+UDP` | `L7-Application/CoapSecure` | 858,976 | 120,504 |
