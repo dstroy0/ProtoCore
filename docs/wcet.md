@@ -123,14 +123,18 @@ A measured time is no bound. A test with other data can take longer.
 
 ## The measured time on a board
 
-The column `worst time on an ESP32-S3` has the longest time that an op of a bench saw, and the name of that bench. The clock is
+The column `worst time on an ESP32-S3` has the longest time that a bench or a unit test saw, and the name of that bench or suite. The clock is
 the cycle counter of the processor. The program is `test/performance_benching/worst`, and `tools/ci_tooling/trace/board.py` reads
 the lines that it writes:
 
-1. The program runs each op of each bench one time for each call depth. One run measures the functions of one depth.
+1. The program runs each op of each bench and each unit test one time for each call depth. One run measures the functions of one
+   depth.
 2. Each measured call starts with an empty cache. Thus each line of its code and of its constants comes from the flash.
 3. No interrupt comes into a measured call, and one core runs. The time of an interrupt and of the other core is not in the number.
-4. The time of an entry is the most of its calls, over each bench.
+4. The time of an entry is the most of its calls, over each bench and each suite. One run measures 1000 calls at most.
+5. The board starts again before each bench and each suite. A test that stops the board does not run again, and the suite goes on
+   without it.
+6. At its start the board measures a wait of 24,000 cycles. The tool refuses each time of a board that gives a wrong number for it.
 
 | What             | On this table                                                                                                   |
 | ---------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -139,19 +143,20 @@ the lines that it writes:
 | In the time      | The functions that the entry calls, and the functions of the bench that the entry calls                         |
 | Also in the time | A count at each function inside, of some tens of cycles. Thus a time can be too long, and it is never too short |
 
-An entry that no bench calls has the word `none`. A bench has small inputs, and the ceiling of each loop tells how the time grows with
+An entry that nothing calls has the word `none`. A suite that needs a part of the host does not run on the board. A bench has small inputs, and the ceiling of each loop tells how the time grows with
 a larger input.
 
 To measure again, connect an ESP32-S3 with a flash of 16 MB:
 
 ```sh
-python -m tools.ci_tooling.trace.board --sheet build/worst/sheet core_crc core_numparse
+python -m tools.ci_tooling.trace.board --suites
+python -m tools.ci_tooling.trace.board --sheet build/worst/sheet core_crc native_crc
 idf.py -C test/performance_benching/worst -B build/worst/image -DWORST_SHEET=build/worst/sheet build flash monitor
 python -m tools.ci_tooling.trace.board --nm xtensa-esp32s3-elf-nm build/worst/image/bench_worst.elf LOG --write
 ```
 
-The sheet has the name of each bench of one image, and one image does not have the memory for all of them. Give the program and the log of
-each image to the last command.
+The first command lists each suite that a board can run. The sheet has the names for one image, and one
+image does not have the memory for all of them. Give the program and the log of each image to the last command.
 
 ## The load of the processor
 

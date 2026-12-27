@@ -14,3 +14,6 @@ CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 # A measured call has no interrupt in it. The two limits let a call of some seconds end.
 CONFIG_ESP_INT_WDT_TIMEOUT_MS=10000
 CONFIG_ESP_TASK_WDT_EN=n
+# The unit tests compare numbers of 64 bits.
+CONFIG_UNITY_ENABLE_64BIT=y
+CONFIG_UNITY_ENABLE_DOUBLE=y

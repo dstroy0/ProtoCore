@@ -19,19 +19,34 @@
 
 #include "device_bench.h"
 #include "worst_list.h" // the benches of this image
+#include "worst_suite.h"
 
 #include "esp32s3/rom/cache.h" // the calls that empty the cache
 #include "esp_attr.h"
 #include "esp_cpu.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+
+#include <unity.h> // the test framework: a test that stops comes back to the runner
 
 /** @brief The most functions that one bench can run. A bench with more of them says so. */
 #define WORST_ROWS 1024u
-/** @brief The mark of a count that lived through a start of the board. */
-#define WORST_MARK 0x57435354u
+/** @brief The mark of a count that lived through a start of the board. Another image has another mark. */
+#define WORST_MARK (0x57435354u ^ WORST_SHEET)
 /** @brief The cycles of the wait that proves the measurement: 100 microseconds. */
 #define WORST_PROOF 24000u
 /** @brief The stack of the task that runs the benches, in octets. */
-#define WORST_STACK 24576u
+#define WORST_STACK 32768u
+/** @brief The tests of one suite that can stop the board. The program goes on with the next suite after that. */
+#define WORST_SKIPS 12u
+/** @brief The most octets of the text of a check that fails, its terminator included. */
+#define WORST_TEXT 200u
+/** @brief The number of a test when no test runs. */
+#define WORST_NO_TEST 0xFFFFFFFFu
+/** @brief The most calls that one run measures. An empty cache makes each of them slow. */
+#define WORST_CALLS 1000u
+/** @brief The most time of all runs of one test, in microseconds. */
+#define WORST_TEST_US 20000000
 
 /** @brief One function: its address, and the cycles of its longest call. */
 typedef struct
@@ -40,6 +55,8 @@ typedef struct
     uint32_t cycles;
 } WorstRow;
 
+extern uint8_t _worst_shared_start[]; ///< the linker gives it: the memory that the arrays of all suites share
+extern uint8_t _worst_shared_end[];
 static WorstRow s_rows[WORST_ROWS];
 static uint32_t s_count;
 static uint32_t s_lost;   ///< the functions that found no free row
@@ -49,9 +66,16 @@ static uint32_t s_seen;   ///< the calls of that depth
 static uint32_t s_began;
 static uint32_t s_state; ///< the interrupts before the call
 static volatile embed_bool s_on;
+static embed_bool s_open; ///< a measured call did not end yet
+static uint32_t s_test;   ///< the number of the next test of the suite
+static uint32_t s_failed; ///< the tests that did not pass
 
 static RTC_NOINIT_ATTR uint32_t s_mark;
-static RTC_NOINIT_ATTR uint32_t s_bench; ///< the bench that runs now
+static RTC_NOINIT_ATTR uint32_t s_bench;   ///< the bench that runs now
+static RTC_NOINIT_ATTR uint32_t s_running; ///< the test that runs now
+static RTC_NOINIT_ATTR uint32_t s_skips;
+static RTC_NOINIT_ATTR uint32_t s_planned;           ///< not 0: the program made the last start of the board
+static RTC_NOINIT_ATTR uint32_t s_skip[WORST_SKIPS]; ///< the tests of this suite that stopped the board
 
 void __cyg_profile_func_enter(void *place, void *from);
 void __cyg_profile_func_exit(void *place, void *from);
@@ -87,8 +111,9 @@ IRAM_ATTR void __cyg_profile_func_enter(void *place, void *from)
     }
     const uint32_t depth = s_depth;
     s_depth = depth + 1u;
-    if (depth == s_wanted)
+    if (depth == s_wanted && s_seen < WORST_CALLS)
     {
+        s_open = EMBED_TRUE;
         s_state = portSET_INTERRUPT_MASK_FROM_ISR();
         Cache_Invalidate_DCache_All();
         Cache_Invalidate_ICache_All();
@@ -105,9 +130,10 @@ IRAM_ATTR void __cyg_profile_func_exit(void *place, void *from)
         return;
     }
     s_depth--;
-    if (s_depth == s_wanted)
+    if (s_depth == s_wanted && s_open)
     {
         portCLEAR_INTERRUPT_MASK_FROM_ISR(s_state);
+        s_open = EMBED_FALSE;
         s_seen++;
         // Explicit cast takes the address of a function, which has 32 bits on this processor
         worst_keep((uint32_t)place, now - s_began);
@@ -125,6 +151,12 @@ void worst_begin(uint32_t depth)
 embed_bool worst_end(void)
 {
     s_on = EMBED_FALSE;
+    if (s_open)
+    {
+        // A test that jumps out of a measured call leaves its interrupts off.
+        portCLEAR_INTERRUPT_MASK_FROM_ISR(s_state);
+        s_open = EMBED_FALSE;
+    }
     return (embed_bool)(s_seen != 0u);
 }
 
@@ -141,6 +173,69 @@ static void worst_say(const char *word, uint32_t first, uint32_t second)
                                                {MMGR_FK_LIT, 0u, 1u, "\n"},
                                                MMGR_END},
                           (const mmgr_fval[]){MMGR_VSTR(word), MMGR_VU32(first), MMGR_VU32(second)}, 3u);
+}
+
+// The text of the first check that fails in a test. The test framework writes it one octet at a time.
+static char s_text[WORST_TEXT];
+static uint32_t s_text_len;
+void __wrap_unity_putc(int octet);
+void __wrap_unity_putc(int octet)
+{
+    if (s_text_len < WORST_TEXT - 1u && octet != '\n')
+    {
+        // Explicit cast narrows an octet of the text to a character
+        s_text[s_text_len] = (char)octet;
+        s_text_len++;
+    }
+}
+
+void worst_test(WorstStep test, WorstStep before, WorstStep after)
+{
+    const uint32_t number = s_test;
+    s_test = number + 1u;
+    for (uint32_t at = 0u; at < s_skips; at++)
+    {
+        if (s_skip[at] == number)
+        {
+            return;
+        }
+    }
+    s_running = number;
+    const int64_t began = esp_timer_get_time();
+    embed_bool more = EMBED_TRUE;
+    uint32_t failed = WORST_NO_TEST; // the depth of the first run that did not pass
+    Unity.CurrentTestFailed = 0u;
+    s_text_len = 0u;
+    for (uint32_t depth = 0u; more && esp_timer_get_time() - began < WORST_TEST_US; depth++)
+    {
+        worst_begin(depth);
+        if (TEST_PROTECT())
+        {
+            before();
+            test();
+        }
+        if (TEST_PROTECT())
+        {
+            after();
+        }
+        more = worst_end();
+        if (Unity.CurrentTestFailed != 0u && failed == WORST_NO_TEST)
+        {
+            failed = depth;
+            s_text[s_text_len] = '\0';
+        }
+        // The idle task runs here.
+        vTaskDelay(1u);
+    }
+    if (failed != WORST_NO_TEST)
+    {
+        s_failed++;
+        worst_say("failed", number, failed);
+        protocore_console_put(PROTOCORE_CONSOLE_OUT,
+                              (const mmgr_field[]){MMGR_STR, {MMGR_FK_LIT, 0u, 1u, "\n"}, MMGR_END},
+                              (const mmgr_fval[]){MMGR_VSTR(s_text)}, 1u);
+    }
+    s_running = WORST_NO_TEST;
 }
 
 // Measures a wait of a known length, as if it is a function of the library. board.py compares the two numbers.
@@ -164,10 +259,16 @@ static void worst_task(void *arg)
 {
     (void)arg;
     worst_prove();
-    for (; s_bench < WORST_BENCHES; s_bench++)
+    if (s_bench < WORST_BENCHES)
     {
         s_count = 0u;
         s_lost = 0u;
+        // Explicit cast takes the distance of two places of one memory, and the second is behind the first
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = _worst_shared_start, .val = 0,
+                   .bytes = (size_t)(_worst_shared_end - _worst_shared_start));
+        s_test = 0u;
+        s_failed = 0u;
+        s_running = WORST_NO_TEST;
         worst_say(worst_list[s_bench].name, s_bench, WORST_BENCHES);
         vTaskDelay(20u);
         worst_list[s_bench].run();
@@ -178,8 +279,14 @@ static void worst_task(void *arg)
             // The port of the console sends a small number of lines in one tick.
             vTaskDelay(1u);
         }
+        worst_say("tests", s_test, s_failed);
         worst_say("end", s_count, s_lost);
         vTaskDelay(20u);
+        // Each bench starts with the pools of a board that just started, as each test program of the host does.
+        s_bench++;
+        s_skips = 0u;
+        s_planned = 1u;
+        esp_restart();
     }
     s_mark = 0u;
     for (;;)
@@ -192,16 +299,33 @@ static void worst_task(void *arg)
 void app_main(void);
 void app_main(void)
 {
-    vTaskDelay(2500u);
-    if (s_mark == WORST_MARK)
+    if (s_mark == WORST_MARK && s_planned != 0u)
     {
-        worst_say("stopped", s_bench, 0u);
-        s_bench++;
+        vTaskDelay(200u);
+    }
+    else if (s_mark == WORST_MARK)
+    {
+        vTaskDelay(1000u);
+        worst_say("stopped", s_bench, s_running);
+        if (s_running == WORST_NO_TEST || s_skips >= WORST_SKIPS)
+        {
+            s_bench++;
+            s_skips = 0u;
+        }
+        else
+        {
+            // The suite starts again without the test that stopped the board.
+            s_skip[s_skips] = s_running;
+            s_skips++;
+        }
     }
     else
     {
+        vTaskDelay(2500u);
         s_mark = WORST_MARK;
         s_bench = 0u;
+        s_skips = 0u;
     }
+    s_planned = 0u;
     xTaskCreatePinnedToCore(worst_task, "worst", WORST_STACK, NULL, 24, NULL, 0);
 }
