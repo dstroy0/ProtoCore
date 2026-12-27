@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`8b3c632`](https://github.com/dstroy0/ProtoCore/commit/8b3c6323f7abfaa30f1287b036581c0e0b92c6b0))
 - update CHANGELOG.md [skip ci] ([`36810b3`](https://github.com/dstroy0/ProtoCore/commit/36810b33a4edd955ccdda72efbf66b591a4d540c))
 - update test report + coverage [skip ci] ([`63bdc88`](https://github.com/dstroy0/ProtoCore/commit/63bdc887aa66997267e11a9dce28f02be4bd2cd8))
 - update CHANGELOG.md [skip ci] ([`09cb4cc`](https://github.com/dstroy0/ProtoCore/commit/09cb4ccdd88d5ebda70a23ce7d1ffa43889e5515))
@@ -28,6 +29,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- HTTP/3 builds with the post-quantum key exchange, and the document store says which features it needs. ([`a1ddb57`](https://github.com/dstroy0/ProtoCore/commit/a1ddb57d221e0afe40aecc65959cdf85ad2aa60f))
 - Each entry that a bench calls has its worst time on an ESP32-S3 in the WCET table. ([`fd4bfc8`](https://github.com/dstroy0/ProtoCore/commit/fd4bfc8f5da22999c3662ba683e201932a5fc8c2))
 - SSH builds with the upload, WebSocket has its server and its client in one sketch, and two features take the memory that they need. ([`f661236`](https://github.com/dstroy0/ProtoCore/commit/f661236d091337220dfd19cc28ca6cf47f35f36b))
 - The ESP32 build starts again when a package host does not answer. ([`9cc762e`](https://github.com/dstroy0/ProtoCore/commit/9cc762e3a232387e3f4c93b69a7b37c947d30d6d))
@@ -54,6 +56,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`ca42bdc`](https://github.com/dstroy0/ProtoCore/commit/ca42bdc41d446c883d09c96679836fdc64a7c5e2))
 - update the ESP32 build footprint table [skip ci] ([`aa5c95f`](https://github.com/dstroy0/ProtoCore/commit/aa5c95f0a53cf5a3f7b1d376fc583b606e049473))
 - update the ESP32 build footprint table [skip ci] ([`93e65b0`](https://github.com/dstroy0/ProtoCore/commit/93e65b0cb8031aa9ec9cf4b7d10c8778f0d01bd2))
 - update the ESP32 build footprint table [skip ci] ([`53fd847`](https://github.com/dstroy0/ProtoCore/commit/53fd8477c7a5dca6020ae5fe98ba5e4a5267ebbe))
