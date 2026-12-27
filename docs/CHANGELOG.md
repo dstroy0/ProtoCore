@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`0079149`](https://github.com/dstroy0/ProtoCore/commit/0079149712d8b07f659ed2be0771a7ce567cc0e5))
 - update CHANGELOG.md [skip ci] ([`757a293`](https://github.com/dstroy0/ProtoCore/commit/757a2930ca03a80b0b5f6b1e97bfc7208212bc38))
 - update CHANGELOG.md [skip ci] ([`1995451`](https://github.com/dstroy0/ProtoCore/commit/1995451663293dce5becf15a50b8462d9c81663c))
 - update test report + coverage [skip ci] ([`a73b594`](https://github.com/dstroy0/ProtoCore/commit/a73b594580d82bcb3f3e10ddc30076aecd1039a5))
@@ -17,6 +18,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The Windows driver builds on embedded_types 5.0, and the check of the samples and of the WCET table agree with the tree. ([`b5d36b0`](https://github.com/dstroy0/ProtoCore/commit/b5d36b07fb1b21ea9119a7e397386eb5d85b31ca))
 - The WCET table has the formulas of the code on MMgr 4.0 and embedded_types 5.0. ([`7731470`](https://github.com/dstroy0/ProtoCore/commit/7731470129fa2e67094e94a1121fa96f02423a90))
 - Each length that idemIP takes is an embed_word, and it runs on MMgr 4.0 and embedded_types 5.0. ([`9a52b20`](https://github.com/dstroy0/ProtoCore/commit/9a52b2074ad6dd028138da91ada9764a4bb81f58))
 - The comments and the documents show EMBED_SIZEOF in their code. ([`807f588`](https://github.com/dstroy0/ProtoCore/commit/807f588e4fa9b61faf0ceb5c6f9a61b4ba04aa3b))
