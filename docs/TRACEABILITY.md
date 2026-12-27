@@ -69,9 +69,29 @@ reader of the commit sees.
 `python -m tools.ci_tooling.trace.matrix` shows the count of each document.
 `python -m tools.ci_tooling.trace.matrix --open 6455` shows each open clause of one document, with its text.
 
+## From the source to the machine code
+
+The matrix shows that the source obeys a rule. The program is what a compiler made of that source. Thus
+`tools/ci_tooling/trace/machine.py` compares the two. CI runs it with GCC, GCC 14 and Clang.
+
+| Part             | What it compares                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `objects`        | Clang makes the IR of each source, and an object from the IR. Each function must have the instructions of the direct compile |
+| `objects`        | Each instruction of each compiler must go back to a line of the source                                                       |
+| `objects`        | Each rule with code must have instructions in each build                                                                     |
+| `behavior`       | Each test program must print the same text in the build of GCC and in the build of Clang. It runs each night                 |
+| `prove`          | It puts a defect of each kind into a copy of a source. A part must name each one                                             |
+| `prove-behavior` | It makes one test fail in the build of Clang alone. `behavior` must name it                                                  |
+
+The CI run has the artifact `clauses-in-machine-code`. It has one file for each function with a rule: the words of the rule, the IR,
+and the instructions of each compiler.
+
 ## What the matrix does not show
 
 - A link says that the code and the test name the rule. A person must judge that the test is sufficient for it.
 - A standard that is no RFC and no NIST document has no clause here. The tree does not have the text of OPC UA, Modbus or
   IEEE 802.11.
 - A document with no text in the tree is under `[document]`, with that reason.
+- The machine code here is of a 64-bit host. The machine code of the ESP32 boards has no such comparison yet.
+- The images of the boards have optimization at the link. The objects that `objects` compares do not have it.
+- No tool here makes a linked function empty to see that its test fails, as `tracemutate.py` of idemIP does.
