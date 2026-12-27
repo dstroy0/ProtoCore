@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_HTTP_PARSER_H
@@ -135,9 +135,9 @@ PROTOCORE_NS_LAYOUT(HttpParserNs, set_stream_hooks, reset, feed, get_header, get
 void protocore_http_parser_set_stream_hooks(uint8_t *work, HttpStreamBeginCb begin, HttpStreamDataCb data,
                                             HttpStreamAbortCb abort);
 /**
- * @brief Reset.
+ * @brief Makes a request ready for its first byte, and stops a streamed body that is not complete.
  * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
- * @param req Req
+ * @param req Request. Each byte of it is zero before its first reset, because the call reads its state.
  */
 void protocore_http_parser_reset(const uint8_t *work, HttpReq *req);
 /**

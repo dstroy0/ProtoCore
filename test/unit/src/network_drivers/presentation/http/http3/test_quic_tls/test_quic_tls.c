@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 server handshake state machine QUIC runs
@@ -292,6 +292,14 @@ static size_t feed_client_hello(const ChOpts *o)
     return feed_built();
 }
 
+// Gives the ClientHello of @p o to the server, which takes each octet of it. The build sets the length. Thus the check
+// reads it after the call, because C gives the arguments of one call no order.
+static void feed_whole_client_hello(const ChOpts *o)
+{
+    const size_t took = feed_client_hello(o);
+    TEST_ASSERT_EQUAL_UINT(g_ch_len, took);
+}
+
 // The length of the handshake message at @p p (4-octet header + 24-bit body length).
 static size_t msg_len(const uint8_t *p)
 {
@@ -303,7 +311,7 @@ static size_t msg_len(const uint8_t *p)
 // ServerHello at the Initial encryption level and the rest at Handshake.
 void test_rfc8446_server_flight_order(void)
 {
-    TEST_ASSERT_EQUAL_UINT(g_ch_len, feed_client_hello(&CH_FULL));
+    feed_whole_client_hello(&CH_FULL);
     TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
 
     size_t n = 0;
@@ -372,7 +380,7 @@ void test_rfc8446_server_flight_order(void)
 
 void test_rfc8446_server_hello_fields(void)
 {
-    TEST_ASSERT_EQUAL_UINT(g_ch_len, feed_client_hello(&CH_FULL));
+    feed_whole_client_hello(&CH_FULL);
     size_t n = 0;
     QuicTlsServerV.flight_args.qt = &g_qt;
     QuicTlsServerV.flight_args.level = QUIC_ENC_INITIAL;
@@ -414,7 +422,7 @@ void test_handshake_interop_round_trip(void)
     uint8_t *tr;
     uint8_t hash[32];
 
-    TEST_ASSERT_EQUAL_UINT(g_ch_len, feed_client_hello(&CH_FULL));
+    feed_whole_client_hello(&CH_FULL);
     TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
 
     size_t sh_len = 0;
@@ -554,7 +562,7 @@ void test_handshake_interop_round_trip(void)
 // The client's transport parameters ride in the RFC 9001 sec 8.2 extension and reach the caller.
 void test_rfc9001_peer_transport_parameters(void)
 {
-    TEST_ASSERT_EQUAL_UINT(g_ch_len, feed_client_hello(&CH_FULL));
+    feed_whole_client_hello(&CH_FULL);
     QuicTlsServerV.peer_params_args.qt = &g_qt;
     QuicTlsServer.peer_params(quic_tls_work);
     const QuicTransportParams *p = QuicTlsServerV.peer;
@@ -666,7 +674,7 @@ void test_message_at_the_wrong_level_or_state(void)
     TEST_ASSERT_EQUAL_INT(QTLS_FAILED, g_qt.state);
     TEST_ASSERT_EQUAL_UINT8(10, g_qt.alert); // unexpected_message
 
-    TEST_ASSERT_EQUAL_UINT(g_ch_len, feed_client_hello(&CH_FULL));
+    feed_whole_client_hello(&CH_FULL);
     QuicTlsServerV.recv_crypto_args.qt = &g_qt;
     QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_INITIAL;
     QuicTlsServerV.recv_crypto_args.data = g_ch;
@@ -771,7 +779,7 @@ void test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends(void)
     ChOpts o = CH_FULL;
     o.pqc_group = EMBED_TRUE;
     o.pqc_share = EMBED_TRUE;
-    TEST_ASSERT_EQUAL_UINT(g_ch_len, feed_client_hello(&o));
+    feed_whole_client_hello(&o);
     TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
     size_t sh_len = 0u;
     const uint8_t *sh = server_flight(QUIC_ENC_INITIAL, &sh_len);
@@ -801,7 +809,7 @@ void test_pqc_the_hybrid_takes_its_own_x25519_key(void)
     o.pqc_group = EMBED_TRUE;
     o.pqc_share = EMBED_TRUE;
     o.x25519_other = EMBED_TRUE;
-    TEST_ASSERT_EQUAL_UINT(g_ch_len, feed_client_hello(&o));
+    feed_whole_client_hello(&o);
     TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
     size_t sh_len = 0u;
     const uint8_t *sh = server_flight(QUIC_ENC_INITIAL, &sh_len);

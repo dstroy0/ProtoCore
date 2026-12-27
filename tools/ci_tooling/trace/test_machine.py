@@ -181,6 +181,11 @@ class TheBehavior(Machine):
     def test_a_difference_shows_both_lines(self):
         self.assertEqual(["p: the two builds differ\n    b\n    c"], self.builds(done(0, "a\nb\n"), done(0, "a\nc\n")))
 
+    def test_the_line_number_of_the_log_of_a_dependency_does_not_count(self):
+        log = "/x/.pio/libdeps/host/littlefs/src/lfs.c:%d:error: No more free space 0xbb\n"
+        self.assertEqual([], self.builds(done(0, log % 702), done(0, log % 704)))
+        self.assertEqual(1, len(self.builds(done(0, "src/a.c:702:x\n"), done(0, "src/a.c:704:x\n"))))
+
     def test_a_failure_in_both(self):
         self.assertEqual(["p: exit 1 in the two builds"], self.builds(done(1), done(1)))
 

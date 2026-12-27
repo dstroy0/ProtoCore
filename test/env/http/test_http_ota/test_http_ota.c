@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -53,7 +53,7 @@ void tearDown()
 void test_large_body_streams_to_completion()
 {
     HttpParser.set_stream_hooks(protocore_http_parser_span(), begin_cb, data_cb, NULL);
-    HttpReq r;
+    HttpReq r = {0};
     r.slot_id = 0;
     HttpParser.reset(protocore_http_parser_span(), &r);
 
@@ -87,7 +87,7 @@ void test_large_body_streams_to_completion()
 void test_partial_tail_chunk_is_flushed()
 {
     HttpParser.set_stream_hooks(protocore_http_parser_span(), begin_cb, data_cb, NULL);
-    HttpReq r;
+    HttpReq r = {0};
     r.slot_id = 0;
     HttpParser.reset(protocore_http_parser_span(), &r);
 
@@ -116,7 +116,7 @@ void test_partial_tail_chunk_is_flushed()
 void test_stream_begin_without_data_sink_tolerates_null()
 {
     HttpParser.set_stream_hooks(protocore_http_parser_span(), begin_cb, NULL, NULL);
-    HttpReq r;
+    HttpReq r = {0};
     r.slot_id = 0;
     HttpParser.reset(protocore_http_parser_span(), &r);
 
@@ -144,7 +144,7 @@ void test_stream_begin_without_data_sink_tolerates_null()
 
 void test_no_hooks_large_body_is_413()
 {
-    HttpReq r;
+    HttpReq r = {0};
     r.slot_id = 0;
     HttpParser.reset(protocore_http_parser_span(), &r);
     feed(&r, "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: 4096\r\n\r\n");
@@ -154,7 +154,7 @@ void test_no_hooks_large_body_is_413()
 void test_nonmatching_path_not_streamed()
 {
     HttpParser.set_stream_hooks(protocore_http_parser_span(), begin_cb, data_cb, NULL);
-    HttpReq r;
+    HttpReq r = {0};
     r.slot_id = 0;
     HttpParser.reset(protocore_http_parser_span(), &r);
     feed(&r, "POST /other HTTP/1.1\r\nHost: x\r\nContent-Length: 4096\r\n\r\n");
@@ -181,7 +181,7 @@ void test_xff_bracketed_ipv6_overflow()
         .vals = NULL, .nvals = 0u));
     req[off] = '\0';
 
-    HttpReq r;
+    HttpReq r = {0};
     r.slot_id = 0;
     HttpParser.reset(protocore_http_parser_span(), &r);
     feed(&r, req);
@@ -190,7 +190,7 @@ void test_xff_bracketed_ipv6_overflow()
     embed_bool http_parser_ok = HttpParser.forwarded_client(protocore_http_parser_span(), &r, ip, sizeof(ip), NULL);
     TEST_ASSERT_FALSE(http_parser_ok);
 
-    HttpReq r2;
+    HttpReq r2 = {0};
     r2.slot_id = 0;
     HttpParser.reset(protocore_http_parser_span(), &r2);
     feed(&r2, "GET / HTTP/1.1\r\nX-Forwarded-For: [2001:db8::1]\r\n\r\n");

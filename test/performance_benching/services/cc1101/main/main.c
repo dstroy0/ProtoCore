@@ -25,9 +25,9 @@ static uint8_t cc1101_work[16]; // the borrow an entry takes; Cc1101 never reads
 // Canned-response SPI stub (same shape as test/test_cc1101's mock_spi): returns just enough fixed
 // data for init to detect the chip and recv to find one waiting packet. Never a real bus transaction
 // - this rig has no CC1101 module attached. Thus every other address is a plain no-op.
-uint8_t g_rxfifo[6] = {3, 0x11, 0x22, 0x33, 0x50, 0x80}; // len=3, payload, RSSI raw, LQI (test data)
+static uint8_t g_rxfifo[6] = {3, 0x11, 0x22, 0x33, 0x50, 0x80}; // len=3, payload, RSSI raw, LQI (test data)
 
-void bench_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
+static void bench_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
 {
     uint8_t hdr = tx[0];
     uint8_t addr = (uint8_t)(hdr & 0x3F);
@@ -52,10 +52,10 @@ void bench_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
     // no-ops: the real bus is never touched, only the caller's framing/parsing cycles are measured.
 }
 
-protocore_cc1101_bus g_bus = {bench_spi, NULL};
+static protocore_cc1101_bus g_bus = {bench_spi, NULL};
 
 // A minimal SmartRF-style register table (test/test_cc1101's default_cfg() literal).
-const protocore_cc1101_reg REGS[] = {{0x00, 0x29}, {0x08, 0x05}};
+static const protocore_cc1101_reg REGS[] = {{0x00, 0x29}, {0x08, 0x05}};
 
 void dbench_run(void)
 {

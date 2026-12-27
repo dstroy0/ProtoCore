@@ -212,8 +212,12 @@ def programs(build):
     return [name for name in names if os.path.isfile(os.path.join(folder, name)) and "." not in name]
 
 
+# A call of a log can take two lines. GCC gives it the number of the first line, and Clang the number of the last line.
+LOG_LINE = re.compile(r"(\.pio/libdeps/\S+?\.c):\d+:")
+
+
 def text_of(build, name):
-    """What a test program prints, with no address and no time in it."""
+    """What a test program prints. A line of the log of a dependency has no line number."""
     path = os.path.join(build, "env", name)
     if not os.path.isfile(path):
         return ["exit: the build does not have it"]
@@ -222,7 +226,7 @@ def text_of(build, name):
                               stderr=subprocess.STDOUT, timeout=LIMIT_S, check=False)  # fmt: skip
     except subprocess.TimeoutExpired:
         return ["exit: it runs for more than %d s" % LIMIT_S]
-    said = done.stdout.decode("utf-8", "replace").splitlines()
+    said = LOG_LINE.sub(r"\1:", done.stdout.decode("utf-8", "replace")).splitlines()
     return said + ["exit %d" % done.returncode]
 
 

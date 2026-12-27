@@ -33,7 +33,7 @@ static uint8_t nrf24_work[16]; // the borrow an entry takes; Nrf24 never reads i
 #define kStatus ((uint8_t)(0x40 | (2 << 1) | 0x20)) // RX_DR | pipe 2 | TX_DS = 0x64
 #define kChannel ((uint8_t)76)                      // test/test_nrf24 default_cfg() channel
 
-void bench_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
+static void bench_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
 {
     uint8_t c = tx[0];
     rx[0] = kStatus; // STATUS is shifted out on the command byte
@@ -56,14 +56,14 @@ void bench_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
     // real bus is never touched, only the caller's framing/parsing cycles are measured.
 }
 
-void bench_ce(embed_bool, void *)
+static void bench_ce(embed_bool, void *)
 {
     // CE keying is a GPIO toggle on real hardware; a no-op here (no radio attached).
 }
 
-nrf_bus g_bus = {bench_spi, bench_ce, NULL};
+static nrf_bus g_bus = {bench_spi, bench_ce, NULL};
 
-const uint8_t ADDR[5] = {0xE7, 0xE7, 0xE7, 0xE7, 0xE7}; // test/test_nrf24 ADDR literal
+static const uint8_t ADDR[5] = {0xE7, 0xE7, 0xE7, 0xE7, 0xE7}; // test/test_nrf24 ADDR literal
 
 void dbench_run(void)
 {
