@@ -69,8 +69,9 @@ $sources = @(
     "$repo\deps\MMgr\src\verbum_scrutor\verbum_scrutor.c"
 )
 # C4324 reports the padding of a structure to its alignment. The turnstiles give each lane a cache line of its own,
-# and that padding is their layout. Thus /wd4324 stays.
-& $cl /nologo /c /kernel /std:c11 /W4 /WX /wd4324 /O2 /GS /Gy /Zi /Zc:wchar_t "/Fd$out\pctap.pdb" "/Fo$out\\" `
+# and that padding is their layout. Thus /wd4324 stays. C4310 reports a cast that cuts a constant. An assert of
+# embedded_types casts 0x100 to an octet, and thus proves its width. Thus /wd4310 stays.
+& $cl /nologo /c /kernel /std:c11 /W4 /WX /wd4324 /wd4310 /O2 /GS /Gy /Zi /Zc:wchar_t "/Fd$out\pctap.pdb" "/Fo$out\\" `
     $define $include $sources
 if ($LASTEXITCODE -ne 0) { throw "cl failed: $LASTEXITCODE" }
 

@@ -464,7 +464,6 @@ src/network_drivers/application/smb/smb_client/smb_client.c:find_av_timestamp pa
 src/network_drivers/application/smb/smb_client/smb_client.c:protocore_smb_client_smb_read packet
 src/network_drivers/application/smb/smb_client/smb_client.c:protocore_smb_client_smb_write caller
 src/network_drivers/application/smb/smb_client/smb_client.c:read_exact packet
-src/network_drivers/application/smb/smb_client/smb_client.c:smb_texts_ok table
 src/network_drivers/application/smb/spnego/spnego.c:der_read packet
 src/network_drivers/application/smb/spnego/spnego.c:protocore_spnego_parse_response packet
 src/network_drivers/application/webdav/webdav.c:doc_escaped caller
@@ -638,7 +637,6 @@ src/server/core/worker/worker.c:protocore_worker_is_bound rows
 src/server/core/worker/worker.c:protocore_worker_self rows
 src/server/core/worker/worker.c:protocore_worker_set_self rows
 src/server/io/middleware/middleware.c:run_middleware rows
-src/server/io/response/response.c:mime_type table
 src/server/io/response/response.c:tmpl_render caller
 src/server/io/webdav_handler/webdav_handler.c:dav_stream_put_begin config
 src/server/io/webdav_handler/webdav_handler.c:protocore_dav_try_serve_dav config
@@ -650,7 +648,6 @@ src/server/net/sockpool/sockpool.c:protocore_sockpool_init config
 src/server/peripherals/dmx/dmx.c:protocore_dmx_rdm_build_disc_response caller
 src/server/peripherals/dmx/dmx.c:protocore_dmx_rdm_checksum caller
 src/server/peripherals/fdc2214/fdc2214.c:protocore_fdc2214_begin table
-src/server/peripherals/fdc2214/fdc2214.c:protocore_fdc2214_build_config table
 src/server/peripherals/hmmd/hmmd.c:hmmd_cmd_build caller
 src/server/peripherals/hmmd/hmmd.c:hmmd_poll packet
 src/server/peripherals/ld2410/ld2410.c:ld2410_poll packet
