@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The machine code of the library, from the source through the IR to the instructions, for each compiler.
 
-The reader of the IR and of the disassembly is that of idemIP, in include/idemIP/test/verify/verify.py. This file gives
+The reader of the IR and of the disassembly is that of idemIP, in deps/idemIP/test/verify/verify.py. This file gives
 it the objects of this tree. A source of src/ has one object for each compiler here, with the command of the host build
 that turns the most features on.
 

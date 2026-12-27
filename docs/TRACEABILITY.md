@@ -6,7 +6,7 @@
 The matrix goes in two directions. Each rule of a document goes to its code and to its test. Each test goes back to the
 rule that it is for, or it is in a list of the tests that name no rule.
 
-The tools are those of idemIP, in `include/idemIP/tools/dev_env`. The files in `tools/ci_tooling/trace` set them for this
+The tools are those of idemIP, in `deps/idemIP/tools/dev_env`. The files in `tools/ci_tooling/trace` set them for this
 tree. idemIP has a matrix of its own for TCP, IP and the cryptography.
 
 ## A clause

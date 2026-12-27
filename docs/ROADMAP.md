@@ -122,7 +122,7 @@ Wanted, with no defined scope yet.
           and what must run before it.
     - [ ] Resolve the indirect calls through `g_phyFuns` and `g_osi_funcs_p`, and thus the function tables
           are a closed list.
-    - [ ] Then the stack, **idemIP**, in `include/idemIP`, with its own name. The name is the contract:
+    - [ ] Then the stack, **idemIP**, in `deps/idemIP`, with its own name. The name is the contract:
           *idem*, the same each time. The run time of an operation is a number that the build gives, and
           not a distribution that a later measurement finds. Fixed pools and no allocation after `begin()`
           are the memory half, and they are already the law here. The time half is the new part.

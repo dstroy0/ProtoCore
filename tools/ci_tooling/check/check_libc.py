@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Fail if an image has code or data of the C library in it, or if a host object calls that library.
 
@@ -134,7 +134,11 @@ def commands_of(listing):
     chosen = {}
     for line in listing.splitlines():
         found = re.search(r" -c (\S*/src/\S+\.c)$", line)
-        if found and not re.search(r"/(include|test|\.pio)/", found[1]) and len(line) > len(chosen.get(found[1], "")):
+        if (
+            found
+            and not re.search(r"/(deps|include|test|\.pio)/", found[1])
+            and len(line) > len(chosen.get(found[1], ""))
+        ):
             chosen[found[1]] = line
     return chosen
 

@@ -12,11 +12,11 @@ evidence for each entry below.
 
 Search these with `grep` before you go to the network. They are plain text, and you can search them.
 
-| what               | where                                       | holds                                                                     |
-| ------------------ | ------------------------------------------- | ------------------------------------------------------------------------- |
-| RFC text           | `docs/learn/rfc/text/rfcNNNN.txt`           | the RFCs that `src/` cites. A text that is not here is in the next folder |
-| RFC text of idemIP | `include/idemIP/docs/learn/RFC/rfcNNNN.txt` | the RFCs of the network stack and of the crypto                           |
-| Part datasheets    | `docs/learn/datasheets/<part>.txt`          | register maps, field widths, LSB weights, conversion formulas             |
+| what               | where                                    | holds                                                                     |
+| ------------------ | ---------------------------------------- | ------------------------------------------------------------------------- |
+| RFC text           | `docs/learn/rfc/text/rfcNNNN.txt`        | the RFCs that `src/` cites. A text that is not here is in the next folder |
+| RFC text of idemIP | `deps/idemIP/docs/learn/RFC/rfcNNNN.txt` | the RFCs of the network stack and of the crypto                           |
+| Part datasheets    | `docs/learn/datasheets/<part>.txt`       | register maps, field widths, LSB weights, conversion formulas             |
 
 `docs/learn/datasheets/README.md` indexes each part, says what the suite needs it for, and links the
 vendor page. A part marked NOT CACHED there is one the vendor would not serve to a script. Get it

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The Arduino shims of MMgr, embedded_types and idemIP.
 
@@ -11,7 +11,7 @@ link. Thus ProtoCore gives Arduino each dependency through files in its own src/
   a source shim    under src/ports/arduino/, one for each source of cmake/ProtoCoreDeps.cmake. It includes the real
                    source. The other builds compile those sources from the list, and they do not compile this tree.
 
-Each shim finds the dependency in include/ of this repository, where the submodules are. Where they are not, it finds
+Each shim finds the dependency in deps/ of this repository, where the submodules are. Where they are not, it finds
 the dependency beside this library, where the Arduino Library Manager installs each library of `depends=`.
 
     gen_arduino_shims.py           writes the shims. It removes each shim that has no dependency file.
@@ -29,7 +29,7 @@ if ROOT not in sys.path:
 
 from tools.ci_tooling.ports import MARKER, PORTS  # noqa: E402
 
-DEPS = os.path.join(ROOT, "include")
+DEPS = os.path.join(ROOT, "deps")
 DEPS_CMAKE = os.path.join(ROOT, "cmake", "ProtoCoreDeps.cmake")
 SOURCES = PORTS + "arduino/"
 
@@ -63,7 +63,7 @@ def version():
 
 
 def headers(library, folder):
-    """Each header under include/<library>/<folder>/, as a path relative to that folder, in sorted order."""
+    """Each header under deps/<library>/<folder>/, as a path relative to that folder, in sorted order."""
     base = os.path.join(DEPS, library, folder)
     found = []
     for dirpath, dirnames, filenames in os.walk(base):
@@ -77,7 +77,7 @@ def headers(library, folder):
 def text(shim, target, kind):
     """The text of the shim at the repo path @p shim, which includes the dependency file @p target."""
     up = "../" * shim.count("/")
-    inside = up + "include/" + target
+    inside = up + "deps/" + target
     beside = up + "../" + target
     return (
         "// ProtoCore v%s - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>\n"

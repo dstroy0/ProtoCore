@@ -1304,7 +1304,7 @@
 "native_range",
 "native_webdav_handler"
 ],
-"include/MMgr/include/mmgr.h": [
+"deps/MMgr/include/mmgr.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -1730,7 +1730,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/MMgr/src/ascii_persona_bitorum/ascii_persona_bitorum.h": [
+"deps/MMgr/src/ascii_persona_bitorum/ascii_persona_bitorum.h": [
 "native_edge_cache",
 "native_edge_cache_core",
 "native_edge_cache_proxy",
@@ -1742,7 +1742,7 @@
 "native_oauth2_transport",
 "native_pentest"
 ],
-"include/MMgr/src/bitorum_introitus_exitus/bitorum_introitus_exitus.h": [
+"deps/MMgr/src/bitorum_introitus_exitus/bitorum_introitus_exitus.h": [
 "native_codec_deflate",
 "native_codec_inflate",
 "native_codec_rfc1951",
@@ -1752,7 +1752,7 @@
 "native_ssh_zlib",
 "native_ws_deflate"
 ],
-"include/MMgr/src/cellularum_laboro/cellularum_laboro.h": [
+"deps/MMgr/src/cellularum_laboro/cellularum_laboro.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -2178,7 +2178,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/MMgr/src/config/mmgr_config.h": [
+"deps/MMgr/src/config/mmgr_config.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -2604,7 +2604,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/MMgr/src/endian/endian.h": [
+"deps/MMgr/src/endian/endian.h": [
 "native_accept_gate",
 "native_ads",
 "native_ads1115",
@@ -2810,7 +2810,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/MMgr/src/locus_carcerum/locus_carcerum.h": [
+"deps/MMgr/src/locus_carcerum/locus_carcerum.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -3236,7 +3236,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/MMgr/src/memoria_anularis/memoria_anularis.h": [
+"deps/MMgr/src/memoria_anularis/memoria_anularis.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -3340,7 +3340,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/MMgr/src/memoria_operor/memoria_operor.h": [
+"deps/MMgr/src/memoria_operor/memoria_operor.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -3766,10 +3766,10 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/MMgr/src/memoriam_praetereo/memoriam_praetereo.c": [
+"deps/MMgr/src/memoriam_praetereo/memoriam_praetereo.c": [
 "native_preempt_queue"
 ],
-"include/MMgr/src/memoriam_praetereo/memoriam_praetereo.h": [
+"deps/MMgr/src/memoriam_praetereo/memoriam_praetereo.h": [
 "native_application",
 "native_auth",
 "native_chunked",
@@ -3800,25 +3800,25 @@
 "native_web_terminal",
 "native_webdav_handler"
 ],
-"include/MMgr/src/memoriam_praetereo/praet_descriptor.h": [
+"deps/MMgr/src/memoriam_praetereo/praet_descriptor.h": [
 "native_preempt_queue"
 ],
-"include/MMgr/src/memoriam_praetereo/praet_iudex.h": [
+"deps/MMgr/src/memoriam_praetereo/praet_iudex.h": [
 "native_preempt_queue"
 ],
-"include/MMgr/src/memoriam_praetereo/praet_ordo.h": [
+"deps/MMgr/src/memoriam_praetereo/praet_ordo.h": [
 "native_preempt_queue"
 ],
-"include/MMgr/src/memoriam_praetereo/praet_praefinitum.h": [
+"deps/MMgr/src/memoriam_praetereo/praet_praefinitum.h": [
 "native_preempt_queue"
 ],
-"include/MMgr/src/memoriam_praetereo/praet_procurator.h": [
+"deps/MMgr/src/memoriam_praetereo/praet_procurator.h": [
 "native_preempt_queue"
 ],
-"include/MMgr/src/memoriam_praetereo/praet_tabula_vexillorum.h": [
+"deps/MMgr/src/memoriam_praetereo/praet_tabula_vexillorum.h": [
 "native_preempt_queue"
 ],
-"include/MMgr/src/numeros_scribo/numeros_scribo.h": [
+"deps/MMgr/src/numeros_scribo/numeros_scribo.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -3905,7 +3905,7 @@
 "native_ws_client_rfc6455",
 "native_ws_deflate"
 ],
-"include/MMgr/src/octetus_introitus_exitus/octetus_introitus_exitus.h": [
+"deps/MMgr/src/octetus_introitus_exitus/octetus_introitus_exitus.h": [
 "native_client",
 "native_coap",
 "native_coap_observe",
@@ -3955,7 +3955,7 @@
 "native_udp",
 "native_udp_transport"
 ],
-"include/MMgr/src/proximus_operor/proximus_operor.h": [
+"deps/MMgr/src/proximus_operor/proximus_operor.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -4381,7 +4381,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/MMgr/src/spatium/spatium.h": [
+"deps/MMgr/src/spatium/spatium.h": [
 "native_application",
 "native_audit_log",
 "native_auth",
@@ -4481,7 +4481,7 @@
 "native_ws_deflate",
 "native_x509_verify"
 ],
-"include/MMgr/src/verba_scribo/verba_scribo.h": [
+"deps/MMgr/src/verba_scribo/verba_scribo.h": [
 "native_accept_gate",
 "native_application",
 "native_atc",
@@ -4605,7 +4605,7 @@
 "native_ws_client_rfc6455",
 "native_ws_deflate"
 ],
-"include/MMgr/src/verbum_scrutor/verbum_scrutor.h": [
+"deps/MMgr/src/verbum_scrutor/verbum_scrutor.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -5031,7 +5031,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/embedded_types/include/embed_atomic.h": [
+"deps/embedded_types/include/embed_atomic.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -5457,10 +5457,10 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/embedded_types/include/embed_clock.h": [
+"deps/embedded_types/include/embed_clock.h": [
 "native_preempt_queue"
 ],
-"include/embedded_types/include/embed_compiler_directives.h": [
+"deps/embedded_types/include/embed_compiler_directives.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -5886,7 +5886,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/embedded_types/include/embed_dispatch_layout.h": [
+"deps/embedded_types/include/embed_dispatch_layout.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -6312,7 +6312,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/embedded_types/include/embed_lane.h": [
+"deps/embedded_types/include/embed_lane.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -6738,7 +6738,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/embedded_types/include/embed_ticket_ring.h": [
+"deps/embedded_types/include/embed_ticket_ring.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -6838,7 +6838,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/embedded_types/include/embed_turnstile.h": [
+"deps/embedded_types/include/embed_turnstile.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -7264,7 +7264,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/embedded_types/include/embed_types.h": [
+"deps/embedded_types/include/embed_types.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -7690,7 +7690,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/idemIP/src/acd/acd.h": [
+"deps/idemIP/src/acd/acd.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -7790,7 +7790,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/arp/arp.h": [
+"deps/idemIP/src/arp/arp.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -7890,7 +7890,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/arp/arp_defines.h": [
+"deps/idemIP/src/arp/arp_defines.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -7990,7 +7990,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/arp/arp_table.h": [
+"deps/idemIP/src/arp/arp_table.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -8090,7 +8090,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/autoip/autoip.h": [
+"deps/idemIP/src/autoip/autoip.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -8190,7 +8190,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/checksum.h": [
+"deps/idemIP/src/checksum.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -8290,7 +8290,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/clock.h": [
+"deps/idemIP/src/clock.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -8390,7 +8390,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/common.h": [
+"deps/idemIP/src/common.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -8490,7 +8490,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/common_defines.h": [
+"deps/idemIP/src/common_defines.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -8916,7 +8916,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/idemIP/src/core/dispatch.h": [
+"deps/idemIP/src/core/dispatch.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -9016,7 +9016,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/core/stats.h": [
+"deps/idemIP/src/core/stats.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -9116,7 +9116,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/core/tick.h": [
+"deps/idemIP/src/core/tick.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -9216,7 +9216,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/core/timeouts.h": [
+"deps/idemIP/src/core/timeouts.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -9316,7 +9316,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/dhcp/dhcp4.h": [
+"deps/idemIP/src/dhcp/dhcp4.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -9416,7 +9416,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/dhcp/dhcp6.h": [
+"deps/idemIP/src/dhcp/dhcp6.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -9516,7 +9516,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/dns/dns.h": [
+"deps/idemIP/src/dns/dns.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -9616,7 +9616,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/endian.h": [
+"deps/idemIP/src/endian.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -9716,7 +9716,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ethernet/ethernet.h": [
+"deps/idemIP/src/ethernet/ethernet.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -9816,7 +9816,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ethernet/ethernet_defines.h": [
+"deps/idemIP/src/ethernet/ethernet_defines.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -10242,7 +10242,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/idemIP/src/ethernet/ethip6.h": [
+"deps/idemIP/src/ethernet/ethip6.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -10342,7 +10342,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ethernet/mii.h": [
+"deps/idemIP/src/ethernet/mii.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -10442,7 +10442,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ethernet/phy.h": [
+"deps/idemIP/src/ethernet/phy.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -10542,7 +10542,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ethernet/vlan.h": [
+"deps/idemIP/src/ethernet/vlan.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -10642,7 +10642,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ethernet/vlan_defines.h": [
+"deps/idemIP/src/ethernet/vlan_defines.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -10742,7 +10742,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/icmp/icmp.h": [
+"deps/idemIP/src/icmp/icmp.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -10842,7 +10842,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/icmp/icmp6_in.h": [
+"deps/idemIP/src/icmp/icmp6_in.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -10942,7 +10942,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/icmp/icmp_defines.h": [
+"deps/idemIP/src/icmp/icmp_defines.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -11042,7 +11042,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/icmp/icmp_in.h": [
+"deps/idemIP/src/icmp/icmp_in.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -11142,7 +11142,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/icmp/icmpv6.h": [
+"deps/idemIP/src/icmp/icmpv6.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -11242,7 +11242,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/icmp/icmpv6_defines.h": [
+"deps/idemIP/src/icmp/icmpv6_defines.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -11342,7 +11342,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/idemip.h": [
+"deps/idemIP/src/idemip.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -11442,7 +11442,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/idemip_config.h": [
+"deps/idemIP/src/idemip_config.h": [
 "native_accept_gate",
 "native_ad9238",
 "native_ads",
@@ -11868,7 +11868,7 @@
 "native_xmss_sign",
 "native_xmss_vectors"
 ],
-"include/idemIP/src/idemip_owners.h": [
+"deps/idemIP/src/idemip_owners.h": [
 "native_accept_gate",
 "native_ads1115",
 "native_aesgcm_kat",
@@ -12111,7 +12111,7 @@
 "native_wycheproof_kat_hw",
 "native_x509_verify"
 ],
-"include/idemIP/src/igmp/igmp.h": [
+"deps/idemIP/src/igmp/igmp.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -12211,7 +12211,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/flow6.h": [
+"deps/idemIP/src/ip/flow6.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -12311,7 +12311,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ip4_addr.h": [
+"deps/idemIP/src/ip/ip4_addr.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -12411,7 +12411,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ip4_forward.h": [
+"deps/idemIP/src/ip/ip4_forward.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -12511,7 +12511,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ip4_frag.h": [
+"deps/idemIP/src/ip/ip4_frag.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -12611,7 +12611,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ip4_reass.h": [
+"deps/idemIP/src/ip/ip4_reass.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -12711,7 +12711,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ip4_route.h": [
+"deps/idemIP/src/ip/ip4_route.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -12811,7 +12811,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ip6_addr.h": [
+"deps/idemIP/src/ip/ip6_addr.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -12911,7 +12911,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ip6_forward.h": [
+"deps/idemIP/src/ip/ip6_forward.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -13011,7 +13011,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ip6_frag.h": [
+"deps/idemIP/src/ip/ip6_frag.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -13111,7 +13111,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ip6_reass.h": [
+"deps/idemIP/src/ip/ip6_reass.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -13211,7 +13211,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ip6_select.h": [
+"deps/idemIP/src/ip/ip6_select.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -13311,7 +13311,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ipv4.h": [
+"deps/idemIP/src/ip/ipv4.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -13411,7 +13411,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ipv4_defines.h": [
+"deps/idemIP/src/ip/ipv4_defines.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -13511,7 +13511,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ipv6.h": [
+"deps/idemIP/src/ip/ipv6.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -13611,7 +13611,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/ipv6_defines.h": [
+"deps/idemIP/src/ip/ipv6_defines.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -13711,7 +13711,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ip/pseudo.h": [
+"deps/idemIP/src/ip/pseudo.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -13811,7 +13811,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/mld/mld6.h": [
+"deps/idemIP/src/mld/mld6.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -13911,7 +13911,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/ms.h": [
+"deps/idemIP/src/ms.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -14011,7 +14011,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/nd/dad.h": [
+"deps/idemIP/src/nd/dad.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -14111,7 +14111,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/nd/iid.h": [
+"deps/idemIP/src/nd/iid.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -14211,7 +14211,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/nd/nd6.h": [
+"deps/idemIP/src/nd/nd6.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -14311,7 +14311,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/nd/rdnss.h": [
+"deps/idemIP/src/nd/rdnss.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -14411,7 +14411,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/nd/slaac.h": [
+"deps/idemIP/src/nd/slaac.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -14511,7 +14511,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/netif/dma.h": [
+"deps/idemIP/src/netif/dma.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -14611,7 +14611,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/netif/loopif.h": [
+"deps/idemIP/src/netif/loopif.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -14711,7 +14711,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/netif/netif.h": [
+"deps/idemIP/src/netif/netif.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -14811,7 +14811,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/pmtu/pmtu4.h": [
+"deps/idemIP/src/pmtu/pmtu4.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -14911,7 +14911,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/pmtu/pmtu6.h": [
+"deps/idemIP/src/pmtu/pmtu6.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -15011,7 +15011,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/raw/raw_pcb.h": [
+"deps/idemIP/src/raw/raw_pcb.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -15111,7 +15111,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/sha256.h": [
+"deps/idemIP/src/sha256.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -15211,7 +15211,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/tcp/tcp.h": [
+"deps/idemIP/src/tcp/tcp.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -15311,7 +15311,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/tcp/tcp_defines.h": [
+"deps/idemIP/src/tcp/tcp_defines.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -15411,7 +15411,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/tcp/tcp_in.h": [
+"deps/idemIP/src/tcp/tcp_in.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -15511,7 +15511,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/tcp/tcp_isn.h": [
+"deps/idemIP/src/tcp/tcp_isn.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -15611,7 +15611,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/tcp/tcp_out.h": [
+"deps/idemIP/src/tcp/tcp_out.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -15711,7 +15711,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/tcp/tcp_pcb.h": [
+"deps/idemIP/src/tcp/tcp_pcb.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -15811,7 +15811,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/time_determinism.h": [
+"deps/idemIP/src/time_determinism.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -15911,7 +15911,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/udp/udp.h": [
+"deps/idemIP/src/udp/udp.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -16011,7 +16011,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/udp/udp_defines.h": [
+"deps/idemIP/src/udp/udp_defines.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -16111,7 +16111,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/udp/udp_pcb.h": [
+"deps/idemIP/src/udp/udp_pcb.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",
@@ -16211,7 +16211,7 @@
 "native_workers_stack",
 "native_ws_deflate"
 ],
-"include/idemIP/src/udp/udplite.h": [
+"deps/idemIP/src/udp/udplite.h": [
 "native_accept_gate",
 "native_application",
 "native_auth",

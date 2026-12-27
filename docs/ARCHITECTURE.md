@@ -25,7 +25,7 @@ src/network_drivers/
   application/  routes, handlers, serve_file / send_chunked pumps,
                 WebDAV
 src/services/         mqtt, modbus, opcua, snmp, coap, ... (protocol features)
-include/MMgr/   the memory manager: the two pools every borrow comes from
+deps/MMgr/   the memory manager: the two pools every borrow comes from
                 (plaintext, secure), the arena mechanism under both, the byte
                 region that carries its own bound (span), and every operation
                 that moves a byte (memor, cellul, scrut, endian, anularis, verba,
@@ -282,7 +282,7 @@ close / **poll**), and the response encode goes through `http_resp_sink`. The wo
 loop names no protocol and has no special case. HTTP plugs in the same way as SSH, Telnet,
 Modbus or OPC UA. The one exception is item 5: TLS is an inline transform for HTTP only.
 
-## mmgr - the memory manager (`include/MMgr/`)
+## mmgr - the memory manager (`deps/MMgr/`)
 
 One module owns each byte that the library gives out, and each operation that moves a byte.
 No code under `src/` has working storage of its own. A caller takes bytes from a pool. Only
@@ -495,7 +495,7 @@ ports/                         # the accelerator HAL - it is ONLY a HAL, partiti
   stm/ { stm_crypto_engines.c }  # STM32 PKA / CRYP / HASH, direct-register
   rp/  { ... }                   # RP2350 SHA-256 block, and idemIP in software for the rest
   ti/  { ... }
-include/idemIP/                # the crypto: vendor-AGNOSTIC, portable algorithms in software. A port gives it a
+deps/idemIP/                # the crypto: vendor-AGNOSTIC, portable algorithms in software. A port gives it a
                                # table of functions for each block that the die has (IDEMIP_*_ENGINE)
 src/network_drivers/physical/
   physical.h                 # common PHY/link API

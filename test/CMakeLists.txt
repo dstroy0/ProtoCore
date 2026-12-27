@@ -7549,7 +7549,7 @@ protocore_env(native_powerlink
 protocore_env(native_preempt_queue
   SUITE unit/src/server/core/test_preempt_queue
   SOURCES
-    "${PROTOCORE_ROOT}/include/MMgr/src/memoriam_praetereo/memoriam_praetereo.c"
+    "${PROTOCORE_ROOT}/deps/MMgr/src/memoriam_praetereo/memoriam_praetereo.c"
     "${PROTOCORE_ROOT}/src/server/core/preempt_queue/preempt_queue.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"

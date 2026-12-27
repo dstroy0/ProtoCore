@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Measures how long each entry of the library takes in the tests, by the monotonic clock of the host.
 
@@ -46,7 +46,7 @@ def prepare(out):
     os.makedirs(out, exist_ok=True)
     # The name has the content in it. A build thus links its programs again when the hooks change.
     target = os.path.join(out, "wcet_hooks_%08x.o" % zlib.crc32(matrix.rfc.read(HOOKS).encode()))
-    folders = ("src", "include/embedded_types/include")
+    folders = ("src", "deps/embedded_types/include")
     words = ["-I%s" % os.path.join(matrix.ROOT, *folder.split("/")) for folder in folders]
     subprocess.run(["gcc", "-O2", *words, "-c", HOOKS, "-o", target], check=True)
     # The functions of the dependencies and of the test framework have no hook. Their time is in the entry that calls them.

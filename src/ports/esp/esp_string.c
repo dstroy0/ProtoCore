@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,9 +44,9 @@ void *protocore_esp_octets_copy(void *dest, const void *source, size_t bytes) __
 
 // The shim defines memcpy. The macro gives that definition the name above.
 #define memcpy protocore_esp_octets_copy
-// MMgr is a submodule under include/, or a library beside this one.
-#if __has_include("../../../include/MMgr/src/config/mmgr_string_shim.c")
-#include "../../../include/MMgr/src/config/mmgr_string_shim.c"
+// MMgr is a submodule under deps/, or a library beside this one.
+#if __has_include("../../../deps/MMgr/src/config/mmgr_string_shim.c")
+#include "../../../deps/MMgr/src/config/mmgr_string_shim.c"
 #else
 #include "../../../../MMgr/src/config/mmgr_string_shim.c"
 #endif

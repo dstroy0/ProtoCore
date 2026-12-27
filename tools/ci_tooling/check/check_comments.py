@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The comment law, mechanically.
 
@@ -92,7 +92,7 @@ EXEMPT_LINE = re.compile(
 )
 
 # The trees that a comment of src/ can name a file of.
-NAMED_TREES = ("src", "include", "test", "examples", "tools", "cmake", "docs")
+NAMED_TREES = ("src", "deps", "include", "test", "examples", "tools", "cmake", "docs")
 
 # The files of a vendor that a comment of src/ names. No tree here has them.
 VENDOR_FILES = frozenset(("i2c_master.h", "sdkconfig.h", "windows.h"))

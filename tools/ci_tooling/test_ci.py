@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for ci.py, the one entry point of each CI operation.
@@ -195,7 +195,7 @@ class TheFileLists(unittest.TestCase):
                 "notes.txt",
                 ".hidden/e.c",
                 "managed_components/f.c",
-                "include/MMgr/g.c",
+                "deps/MMgr/g.c",
                 "include/own.h",
             ):
                 put(os.path.join(where, rel))

@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true # include/idemIP has the tools and a part of the documents
+          submodules: true # deps/idemIP has the tools and a part of the documents
 
       - uses: actions/setup-python@v7
         with:

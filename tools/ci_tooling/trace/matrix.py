@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The traceability matrix of ProtoCore: each clause of an RFC to its code and its test, and each test to its clause.
 
-The tools are those of idemIP, in include/idemIP/tools/dev_env, and this file sets them for this tree. The rules
+The tools are those of idemIP, in deps/idemIP/tools/dev_env, and this file sets them for this tree. The rules
 of a clause and of a link are in docs/TRACEABILITY.md. The decisions are in tools/ci_tooling/trace/register.txt.
 
   - The code is src/, without src/ports/arduino, which holds only forwards to other files.
@@ -28,7 +28,7 @@ import re
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
-IDEMIP = os.path.join(ROOT, "include", "idemIP")
+IDEMIP = os.path.join(ROOT, "deps", "idemIP")
 sys.path.insert(0, os.path.join(IDEMIP, "tools", "dev_env"))
 
 try:
@@ -36,11 +36,11 @@ try:
     import tracedoc
     import tracematrix
 except ImportError as absent:
-    raise SystemExit("trace: include/idemIP is empty. Run: git submodule update --init") from absent
+    raise SystemExit("trace: deps/idemIP is empty. Run: git submodule update --init") from absent
 
 REGISTER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "register.txt")
-RFC_TEXTS = (("docs", "learn", "rfc", "text"), ("include", "idemIP", "docs", "learn", "RFC"))
-NIST_TEXTS = ("include", "idemIP", "docs", "learn", "NIST")
+RFC_TEXTS = (("docs", "learn", "rfc", "text"), ("deps", "idemIP", "docs", "learn", "RFC"))
+NIST_TEXTS = ("deps", "idemIP", "docs", "learn", "NIST")
 SOURCES = ("src", "test/unit", "test/env")
 FORWARDS = "src/ports/arduino"
 RFC_NAME = re.compile(r"^rfc0*(\d+)\.txt$")

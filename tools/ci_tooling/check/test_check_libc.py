@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for check_libc.
 
@@ -176,7 +176,7 @@ class TheObjectsOfAHostBuild(unittest.TestCase):
         self.assertIn("/r/src/a.c does not compile", err)
 
     def test_a_build_with_no_source_fails(self):
-        for path in ("/r/include/idemIP/src/a.c", "/r/.pio/libdeps/host/Unity/src/unity.c"):
+        for path in ("/r/deps/idemIP/src/a.c", "/r/.pio/libdeps/host/Unity/src/unity.c"):
             self.listing = BASE + path + "\n"
             self.assertEqual(said(["--objects", WORK])[0], 1)
         self.listing = None

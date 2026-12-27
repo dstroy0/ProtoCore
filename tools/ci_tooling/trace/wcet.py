@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The worst case of the time of each entry of the library, as a formula, from its machine code.
 
@@ -55,9 +55,9 @@ CLASSES = ("define", "constant", "clock", "table", "packet", "config", "caller",
 # The table has the counts of one compiler. Another version gives other counts.
 COMPILER = "gcc-13"
 # The code that gets a formula. MMgr and idemIP stand in a formula by the name of the function.
-OURS = ("src/", "include/arith/")
+OURS = ("src/", "deps/arith/")
 BOARD = "test/core_setup/"
-PLACES = ("src/", "include/", BOARD)
+PLACES = ("src/", "deps/", BOARD)
 # With these the code of a function stays in one piece, and a switch is a line of compares. Each loop of the source is a
 # loop of the program. Without them a loop of a few turns becomes a line of code, and its ceiling goes from the formula.
 # Each function stays a function. Thus the board functions of the host, which are inline, are a call and not library code.

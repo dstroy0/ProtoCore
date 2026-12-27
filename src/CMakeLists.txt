@@ -1,4 +1,4 @@
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # The directories below. A new module is a new directory and a line here - nothing central holds a
@@ -22,11 +22,11 @@ target_include_directories(pc_config INTERFACE
   "${PROTOCORE_ROOT}/src"
   "${PROTOCORE_ROOT}")
 
-# MMgr, embedded_types and idemIP are dependencies, and their submodules are include/MMgr, include/embedded_types and
-# include/idemIP. The file cmake/ProtoCoreDeps.cmake gives their include directories and the sources that ProtoCore
+# MMgr, embedded_types and idemIP are dependencies, and their submodules are deps/MMgr, deps/embedded_types and
+# deps/idemIP. The file cmake/ProtoCoreDeps.cmake gives their include directories and the sources that ProtoCore
 # builds.
 include(ProtoCoreDeps)
-set(PROTOCORE_DEPS_DIR "${PROTOCORE_ROOT}/include" CACHE PATH "The directory of MMgr, embedded_types and idemIP")
+set(PROTOCORE_DEPS_DIR "${PROTOCORE_ROOT}/deps" CACHE PATH "The directory of MMgr, embedded_types and idemIP")
 foreach(_pc_dep MMgr embedded_types idemIP)
   if(NOT EXISTS "${PROTOCORE_DEPS_DIR}/${_pc_dep}/library.json")
     message(FATAL_ERROR "ProtoCore needs ${_pc_dep} at ${PROTOCORE_DEPS_DIR}/${_pc_dep}: git submodule update --init")

@@ -12,6 +12,7 @@ on:
     branches: [main, master]
     paths:
       - "src/**"
+      - "deps/**"
       - "include/**"
       - "library.json"
       - "examples/**"
@@ -22,6 +23,7 @@ on:
     branches: [main, master]
     paths:
       - "src/**"
+      - "deps/**"
       - "include/**"
       - "library.json"
       - "examples/**"

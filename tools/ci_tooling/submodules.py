@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The submodules of this tree, from .gitmodules.
 
-MMgr, embedded_types and idemIP are submodules under include/. Each project has its own rules for its text, its
+MMgr, embedded_types and idemIP are submodules under deps/. Each project has its own rules for its text, its
 version and its tests. A check of ProtoCore reads only the files of ProtoCore, and it skips each path here.
 """
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The version a source file was last edited against, carried on its copyright line.
 
@@ -18,7 +18,7 @@ first or second line:
 Inserting before `Copyright` keeps whatever comment syntax the file already opened with. Thus C,
 Python, shell, markdown, linker scripts and assembly all take the same edit with no per-type table.
 
-Scope is scripts and source under src/, test/, include/ and tools/. Build output, __pycache__
+Scope is scripts and source under src/, test/, include/, deps/ and tools/. Build output, __pycache__
 and the submodules MMgr, embedded_types and idemIP are not source. Generated files carry a stamp emitted by their
 generator. Thus this tool skips them and not writing a stamp the next regeneration would drop.
 
@@ -46,7 +46,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 CFG = os.path.join(ROOT, ".bumpversion.cfg")
 
-SCOPE_DIRS = ("src", "test", "include", "tools")
+SCOPE_DIRS = ("src", "test", "include", "deps", "tools")
 SKIP_DIRS = {
     ".git",
     ".pio",
@@ -68,8 +68,8 @@ SKIP_EXTS = {".pyc", ".pyo", ".merged", ".bin", ".elf", ".o", ".a"}
 # The files of arith are those of orior, with no change.
 SKIP_FILES = {
     "tools/prose/ste_check.py",
-    "include/arith/src/arith/arith.c",
-    "include/arith/src/arith/arith.h",
+    "deps/arith/src/arith/arith.c",
+    "deps/arith/src/arith/arith.h",
 }
 OWNER = "Copyright (C) 2026 Douglas Quigg"
 COPYRIGHT = OWNER + " (dstroy0) <dquigg123@gmail.com>"

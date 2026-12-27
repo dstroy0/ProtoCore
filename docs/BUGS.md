@@ -2006,7 +2006,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **Root cause:** the change from `.cpp` to `.c` gave the files new names and did not change the text.
   `check_comments.py` already owns the class of a sentence about code that no longer exists. But it
   matches on the words, and not on whether a path in a comment resolves.
-- **Fix:** each comment of `src/` names a file of the repository, or of a library in `include/`. The guard `comment_files` of CI
+- **Fix:** each comment of `src/` names a file of the repository, or of a library in `deps/`. The guard `comment_files` of CI
   runs `check_comments.py --files`. It compares each file name in a comment with the files of the tree. The case
   `test_a_comment_names_a_file_of_the_tree` covers the rule.
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for gen_arduino_shims.
 
 Usage: python tools/ci_tooling/generate/test_gen_arduino_shims.py
 
 Each test points the tool at a tree under build/test_gen_arduino_shims/. The tree holds a library.properties, a
-cmake/ProtoCoreDeps.cmake and the three dependencies under include/.
+cmake/ProtoCoreDeps.cmake and the three dependencies under deps/.
 """
 
 import contextlib
@@ -45,16 +45,16 @@ def tree(name):
     shutil.rmtree(root, ignore_errors=True)
     put(os.path.join(root, "library.properties"), "name=ProtoCore\nversion=9.8.7\n")
     put(os.path.join(root, "cmake", "ProtoCoreDeps.cmake"), DEPS_CMAKE)
-    put(os.path.join(root, "include", "embedded_types", "include", "embed_types.h"), "")
-    put(os.path.join(root, "include", "MMgr", "include", "mmgr.h"), "")
-    put(os.path.join(root, "include", "MMgr", "src", "clz", "clz.h"), "")
-    put(os.path.join(root, "include", "MMgr", "src", "clz", "clz.c"), "")
-    put(os.path.join(root, "include", "idemIP", "src", "ip", "ipv4.h"), "")
-    put(os.path.join(root, "include", "idemIP", "src", "ip", "ipv4.c"), "")
+    put(os.path.join(root, "deps", "embedded_types", "include", "embed_types.h"), "")
+    put(os.path.join(root, "deps", "MMgr", "include", "mmgr.h"), "")
+    put(os.path.join(root, "deps", "MMgr", "src", "clz", "clz.h"), "")
+    put(os.path.join(root, "deps", "MMgr", "src", "clz", "clz.c"), "")
+    put(os.path.join(root, "deps", "idemIP", "src", "ip", "ipv4.h"), "")
+    put(os.path.join(root, "deps", "idemIP", "src", "ip", "ipv4.c"), "")
     put(os.path.join(root, "src", "protocore.h"), "")
     old = (gas.ROOT, gas.DEPS, gas.DEPS_CMAKE)
     gas.ROOT = root
-    gas.DEPS = os.path.join(root, "include")
+    gas.DEPS = os.path.join(root, "deps")
     gas.DEPS_CMAKE = os.path.join(root, "cmake", "ProtoCoreDeps.cmake")
     try:
         yield root
@@ -89,7 +89,7 @@ class TheShims(unittest.TestCase):
     def test_a_shim_finds_the_submodule_first_and_the_library_beside_it_second(self):
         with tree("paths"):
             text = gas.shims()["src/src/ip/ipv4.h"]
-            self.assertIn('#if __has_include("../../../include/idemIP/src/ip/ipv4.h")', text)
+            self.assertIn('#if __has_include("../../../deps/idemIP/src/ip/ipv4.h")', text)
             self.assertIn('#include "../../../../idemIP/src/ip/ipv4.h"', text)
             self.assertIn("ProtoCore v9.8.7", text)
             self.assertIn(gas.MARKER, text)

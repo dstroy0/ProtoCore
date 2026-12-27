@@ -184,7 +184,7 @@ Set `SSID` / `PASSWORD`, flash, and open Serial at 115200 for the IP. Full walkt
 
 <!-- END GENERATED QUICK START -->
 
-MMgr, embedded_types and idemIP are in `include/MMgr`, `include/embedded_types` and `include/idemIP`.
+MMgr, embedded_types and idemIP are in `deps/MMgr`, `deps/embedded_types` and `deps/idemIP`.
 Clone with `git clone --recurse-submodules`, or run `git submodule update --init` in a clone.
 
 ## 📚 Documentation

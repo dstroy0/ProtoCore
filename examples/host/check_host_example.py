@@ -528,7 +528,7 @@ def check_tpm_signer():
 
 # The published vectors of PostQuantumUpdateCheck: the C headers of the unit tests of LMS in idemIP and of XMSS here.
 ROOT = Path(__file__).resolve().parents[2]
-LMS_VECTORS = ROOT / "include" / "idemIP" / "test" / "unit" / "crypto" / "test_lms" / "lms_cases.h"
+LMS_VECTORS = ROOT / "deps" / "idemIP" / "test" / "unit" / "crypto" / "test_lms" / "lms_cases.h"
 XMSS_VECTORS = ROOT / "test" / "unit" / "src" / "crypto" / "pqc" / "test_xmss_vectors" / "xmss_kat.h"
 
 

@@ -517,8 +517,8 @@ class TheSrcBanned(unittest.TestCase):
         counts = self.where / "size_counts.json"
         one = "tools/size.c"
         write(str(self.where / one), "/* size_t */\nstatic size_t n;\nembed_index k;\nssize_t m; // std::x\n")
-        write(str(self.where / "include" / "dep.h"), "size_t n;\n")
-        self.assertEqual({one: [2, 4]}, src_banned.size_lines([one, "include/dep.h", "tools/gone.c"]))
+        write(str(self.where / "deps" / "dep.h"), "size_t n;\n")
+        self.assertEqual({one: [2, 4]}, src_banned.size_lines([one, "deps/dep.h", "tools/gone.c"]))
         self.assertEqual([(one, 4, 26)], [hit[:3] for hit in src_banned.scan_sizes([one])])
         counts.write_text('{"tools/size.c": 2}', encoding="utf-8")
         self.assertEqual([], src_banned.scan_sizes([one]))

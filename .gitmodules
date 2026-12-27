@@ -1,9 +1,9 @@
 [submodule "include/MMgr"]
-	path = include/MMgr
+	path = deps/MMgr
 	url = https://github.com/dstroy0/MMgr.git
 [submodule "include/embedded_types"]
-	path = include/embedded_types
+	path = deps/embedded_types
 	url = https://github.com/dstroy0/embedded_types.git
 [submodule "include/idemIP"]
-	path = include/idemIP
+	path = deps/idemIP
 	url = https://github.com/dstroy0/idemIP.git

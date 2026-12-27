@@ -17,6 +17,7 @@ on:
     branches: [main, master]
     paths:
       - "src/**"
+      - "deps/**"
       - "include/**"
       - "examples/esp-idf/**"
       - "CMakeLists.txt"
@@ -28,6 +29,7 @@ on:
     branches: [main, master]
     paths:
       - "src/**"
+      - "deps/**"
       - "include/**"
       - "examples/esp-idf/**"
       - "CMakeLists.txt"
@@ -54,7 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true # include/MMgr, include/embedded_types and include/idemIP, which this tree tracks as commits and not as files
+          submodules: true # deps/MMgr, deps/embedded_types and deps/idemIP, which this tree tracks as commits and not as files
 
       # arduino-esp32 is fetched from the ESP Component Registry on first build (minutes), and
       # lands in the example's own managed_components/. Keyed on the manifest, which is what

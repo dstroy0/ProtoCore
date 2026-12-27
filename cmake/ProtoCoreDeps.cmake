@@ -160,12 +160,12 @@ set(PROTOCORE_IDEMIP_SOURCES
   "ip/pseudo_v4.c"
   "ip/pseudo_v6.c")
 
-# The library arith of orior, with no change. orior is no package. Thus the files are in include/arith.
+# The library arith of orior, with no change. orior is no package. Thus the files are in deps/arith.
 set(PROTOCORE_ARITH_SOURCES
   "arith/arith.c"
 )
 
-# The include directories of the dependencies, under include/. idemIP includes its own headers as "src/...". Thus
+# The include directories of the dependencies, under deps/. idemIP includes its own headers as "src/...". Thus
 # its root is an include directory.
 set(PROTOCORE_DEP_INCLUDE_DIRS
   "embedded_types/include"

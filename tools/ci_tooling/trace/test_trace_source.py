@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for matrix.py and quotes.py. Each one puts a small tree under build/, and a defect must have its name in the
 output.
@@ -62,10 +62,10 @@ class SmallTree(unittest.TestCase):
     def setUp(self):
         shutil.rmtree(WORK, ignore_errors=True)
         put("docs/learn/rfc/text/rfc700.txt", RULE)
-        put("include/idemIP/docs/learn/RFC/rfc700.txt", RULE)
-        put("include/idemIP/docs/learn/RFC/README.md", "no text")
-        put("include/idemIP/docs/learn/NIST/fips198-1.txt", "FIPS 1\n")
-        put("include/idemIP/docs/learn/NIST/README.md", "no text")
+        put("deps/idemIP/docs/learn/RFC/rfc700.txt", RULE)
+        put("deps/idemIP/docs/learn/RFC/README.md", "no text")
+        put("deps/idemIP/docs/learn/NIST/fips198-1.txt", "FIPS 1\n")
+        put("deps/idemIP/docs/learn/NIST/README.md", "no text")
         put("src/frame.c", CODE)
         put("src/ports/arduino/frame.c", CODE)
         put("test/unit/src/test_frame/test_frame.c", CASE)

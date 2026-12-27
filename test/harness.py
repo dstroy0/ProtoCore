@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """
 harness.py - the single entry point for the native test matrix.
@@ -977,7 +977,7 @@ def classify(changed, envs, graph, total_testable, base=None, head=None):
             return "FULL"
         if f in IGNORE_EXACT or f.startswith(IGNORE_PREFIX):
             continue
-        if f.startswith(("src/", "include/")):
+        if f.startswith(("src/", "include/", "deps/")):
             # The compiler dep graph maps a source OR header to exactly the envs whose include closure has it. Thus a
             # feature header selects only the envs of its feature, and not FULL.
             if f in graph:
@@ -1154,8 +1154,8 @@ def _flag_split(flags):
     return incs, defs
 
 
-# MMgr, embedded_types and idemIP, the submodules under include/. src/CMakeLists.txt reads the same directory.
-DEPS = "include"
+# MMgr, embedded_types and idemIP, the submodules under deps/. src/CMakeLists.txt reads the same directory.
+DEPS = "deps"
 # cmake/ProtoCoreDeps.cmake lists the sources and the include directories of the submodules for every build.
 DEPS_CMAKE = os.path.join(ROOT, "cmake", "ProtoCoreDeps.cmake")
 

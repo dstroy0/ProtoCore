@@ -18,7 +18,7 @@ Three subcommands, used by .github/workflows/esp32-build.yml:
 
       Each other changed path of the library is code that all examples share. That is `src/`
       (protocore, shared primitives, network drivers, a top-level
-      `services/*.h`, `src/ports/`) and `include/`. For such a path the command gives
+      `services/*.h`, `src/ports/`), `include/` and `deps/`. For such a path the command gives
       the FULL matrix, the safe default. Empty stdin gives FULL too. Thus a
       workflow_dispatch, a schedule and a first push each rebuild all examples.
 
@@ -156,7 +156,7 @@ def affected_items(items, changed, base=None, head=None):
             continue
         elif f.startswith("src/services/") and f.count("/") >= 3:
             features.add(f.split("/")[2])
-        elif f.startswith(("src/", "include/")):
+        elif f.startswith(("src/", "include/", "deps/")):
             # Shared library source gives FULL. CMakeLists.txt takes each file of src/.
             return items
         elif f == "tools/ci_tooling/generate/example_footprints.py" or (

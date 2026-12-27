@@ -12,6 +12,7 @@ on:
     branches: [main, master]
     paths:
       - "src/**"
+      - "deps/**"
       - "include/**"
       - "library.properties"
       - "examples/**"
@@ -20,6 +21,7 @@ on:
     branches: [main, master]
     paths:
       - "src/**"
+      - "deps/**"
       - "include/**"
       - "library.properties"
       - "examples/**"
@@ -84,7 +86,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true # include/MMgr, include/embedded_types and include/idemIP, which this tree tracks as commits and not as files
+          submodules: true # deps/MMgr, deps/embedded_types and deps/idemIP, which this tree tracks as commits and not as files
       - uses: arduino/setup-arduino-cli@v2
       # Restore-only: the build job wraps the toolchain in place for ccache, so it must never
       # save ~/.arduino15 back (a wrapped/half-wrapped tree in the cache is what broke every
@@ -109,7 +111,7 @@ jobs:
       # xtensa default and the link fails with "libstdc++.a compiled for a big endian system and
       # target is little endian". Each example does a full compile.
       # MMgr, embedded_types and idemIP are dependencies, as library.properties states. Arduino reaches them through the
-      # shims of src/, which find the submodules under include/.
+      # shims of src/, which find the submodules under deps/.
       # Each example compiles against the checkout, as Library Manager installs it from a tag.
       - name: Point at the library
         run: echo "PROTOCORE_LIB=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
