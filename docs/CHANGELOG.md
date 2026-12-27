@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`757a293`](https://github.com/dstroy0/ProtoCore/commit/757a2930ca03a80b0b5f6b1e97bfc7208212bc38))
 - update CHANGELOG.md [skip ci] ([`1995451`](https://github.com/dstroy0/ProtoCore/commit/1995451663293dce5becf15a50b8462d9c81663c))
 - update test report + coverage [skip ci] ([`a73b594`](https://github.com/dstroy0/ProtoCore/commit/a73b594580d82bcb3f3e10ddc30076aecd1039a5))
 - update CHANGELOG.md [skip ci] ([`066e9a6`](https://github.com/dstroy0/ProtoCore/commit/066e9a6206a3a69873c8be5813625cbb37e395d9))
@@ -16,6 +17,11 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The WCET table has the formulas of the code on MMgr 4.0 and embedded_types 5.0. ([`7731470`](https://github.com/dstroy0/ProtoCore/commit/7731470129fa2e67094e94a1121fa96f02423a90))
+- Each length that idemIP takes is an embed_word, and it runs on MMgr 4.0 and embedded_types 5.0. ([`9a52b20`](https://github.com/dstroy0/ProtoCore/commit/9a52b2074ad6dd028138da91ada9764a4bb81f58))
+- The comments and the documents show EMBED_SIZEOF in their code. ([`807f588`](https://github.com/dstroy0/ProtoCore/commit/807f588e4fa9b61faf0ceb5c6f9a61b4ba04aa3b))
+- A compound literal has its brackets in EMBED_SIZEOF, and MMgr is at its release 4.0.0. ([`9876cc3`](https://github.com/dstroy0/ProtoCore/commit/9876cc3381301068953775d19388d60c28a69114))
+- Each size comes from EMBED_SIZEOF, and embedded_types is at its release 5.0.0. ([`378a069`](https://github.com/dstroy0/ProtoCore/commit/378a069db9edec2ad0ab5f6d5699de35efce6f68))
 - Each sample in the README of an example is code of its sketch, and CI refuses a call that the library does not have. ([`c524645`](https://github.com/dstroy0/ProtoCore/commit/c52464574578847e698ea587593c2864e5061543))
 - The record of the author has an ORCID iD, and the data of the release has its license and its date. ([`290925e`](https://github.com/dstroy0/ProtoCore/commit/290925e3231e912da3d2e15e691c6179143f3f8a))
 - The check of an update image builds for Arduino, and the tools read the new type names. ([`8789402`](https://github.com/dstroy0/ProtoCore/commit/8789402a4c144d825f113ba59630f57db50e5aeb))
