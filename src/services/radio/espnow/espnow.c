@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -281,8 +281,20 @@ static void on_recv(const uint8_t *mac, const uint8_t *data, int len)
     }
 }
 
+// Each call of ESP-NOW reads the table of the Wi-Fi driver, and it stops the chip when no driver runs. With a driver
+// and no esp_now_init, the call itself gives an error.
+static embed_bool radio_runs(void)
+{
+    wifi_mode_t mode = WIFI_MODE_NULL;
+    return (embed_bool)(esp_wifi_get_mode(&mode) == ESP_OK);
+}
+
 static embed_bool radio_add_peer(const uint8_t mac[6], uint8_t channel)
 {
+    if (!radio_runs())
+    {
+        return EMBED_FALSE;
+    }
     esp_now_peer_info_t p;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &p, .val = 0, .bytes = sizeof(p));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = p.peer_addr, .src = mac, .bytes = 6);
@@ -302,7 +314,7 @@ void protocore_espnow_begin(uint8_t *work)
 
     ESPNOW_CTX(work)->channel = channel;
     ESPNOW_CTX(work)->recv = cb;
-    if (esp_now_init() != ESP_OK)
+    if (!radio_runs() || esp_now_init() != ESP_OK)
     {
         EspnowV.ok = EMBED_FALSE;
         return;
@@ -341,7 +353,7 @@ void protocore_espnow_send(const uint8_t *work)
     EspnowV.encode_args.cap = sizeof(frame);
     protocore_espnow_encode(work);
     size_t n = EspnowV.n;
-    if (n == 0)
+    if (n == 0 || !radio_runs())
     {
         EspnowV.ok = EMBED_FALSE;
         return;
