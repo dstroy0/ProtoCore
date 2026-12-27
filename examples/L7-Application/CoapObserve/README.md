@@ -17,8 +17,12 @@ each other CoAP handler. The library holds the list of observers, and you call `
 when the representation changes. That makes it observable:
 
 ```cpp
-protocore_coap_server_add_resource("/count", CoapMethodMask::COAP_ALLOW_GET, h_count);
-protocore_coap_server_begin(5683);
+CoapV.resource.path = "/count";
+CoapV.resource.methods = COAP_ALLOW_GET;
+CoapV.resource.handler = h_count;
+Coap.add_resource(protocore_coap_span());
+CoapV.bind.port = 5683;
+Coap.begin(protocore_coap_span());
 ```
 
 ```cpp

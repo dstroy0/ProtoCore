@@ -12,12 +12,21 @@ as an RFC 7231 date string. That is the same format that the HTTP `Date`/`Last-M
 **Start the client, then format on demand.**
 
 ```cpp
-protocore_ntp_begin("UTC0"); // POSIX TZ string; set your zone for local time
+NtpServiceV.begin_args.tz = "UTC0"; // POSIX TZ string; set your zone for local time
+NtpServiceV.begin_args.server1 = EMBED_NULL;
+NtpServiceV.begin_args.server2 = EMBED_NULL;
+NtpService.begin(protocore_ntp_service_span());
 ```
 
 ```cpp
-char date[40];
-if (protocore_ntp_http_date(date, sizeof(date)) == 0) {  // 0 = not synced yet
+char date[PROTOCORE_HTTP_DATE_MAX];
+NtpService.epoch(protocore_ntp_service_span());
+HttpDateV.args.epoch = NtpServiceV.value;
+HttpDateV.args.out = date;
+HttpDateV.args.out_cap = sizeof(date);
+HttpDate.format(http_date_work);
+if (HttpDateV.n == 0)
+{
     send_text(slot_id, 503, "text/plain", "Time not synced yet");
     return;
 }

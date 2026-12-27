@@ -12,13 +12,28 @@ a base32 shared secret, and calculates the current code. It verifies a submitted
 **Decode the secret once, then compute / verify against the clock:**
 
 ```cpp
-int n = protocore_base32_decode(SECRET_B32, g_secret, sizeof(g_secret)); // base32 -> bytes
+TotpV.secret.b32 = SECRET_B32;
+TotpV.secret.out = g_secret;
+TotpV.secret.cap = sizeof(g_secret);
+Totp.base32_decode(totp_work);
+int n = TotpV.i32;
 g_secret_len = (n > 0) ? (embed_word)n : 0;
 ```
 
 ```cpp
-embed_u32 code = protocore_totp(g_secret, g_secret_len, now_unix(), 30, 6);          // 30s step, 6 digits
-bool ok = protocore_totp_verify(g_secret, g_secret_len, now_unix(), code, 30, 6, 1); // +/-1 step tolerance
+TotpV.k = g_secret;
+TotpV.keylen = g_secret_len;
+TotpV.digit = 6;
+TotpV.step.unix_time = now_unix();
+TotpV.step.t0 = 0;
+TotpV.step.x = 30;
+Totp.totp(totp_work);
+embed_u32 code = TotpV.u32;
+
+TotpV.check.otp = code;
+TotpV.check.drift = 1;
+Totp.verify(totp_work);
+bool ok = TotpV.ok;
 ```
 
 The last argument to `protocore_totp_verify` is the allowed step skew, which absorbs

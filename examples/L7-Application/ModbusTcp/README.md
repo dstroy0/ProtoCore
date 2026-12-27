@@ -12,12 +12,17 @@ HTTP, bound to its own port on the same server.
 **A second protocol listener on its own port:**
 
 ```cpp
-protocore_modbus_server_init();
-protocore_modbus_set_holding_reg(0, 0x1234);  // client-writable registers
-protocore_modbus_set_input_reg(0, 0);         // application-published (read-only to client)
-protocore_modbus_on_write(on_write);
+Modbus.server_init(protocore_modbus_span());
+ModbusV.set_holding_reg_args.addr = 0;
+ModbusV.set_holding_reg_args.value = 0x1234;
+Modbus.set_holding_reg(protocore_modbus_span()); // client-writable registers
+ModbusV.set_input_reg_args.addr = 0;
+ModbusV.set_input_reg_args.value = 0;
+Modbus.set_input_reg(protocore_modbus_span());        // application-published (read-only to client)
+ModbusV.on_write_args.cb = on_write;
+Modbus.on_write(protocore_modbus_span());
 
-listen(502, PROTO_MODBUS);   // bind a Modbus listener
+listen(502, PROTO_MODBUS);
 proto_begin(EMBED_NULL);
 ```
 

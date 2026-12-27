@@ -15,11 +15,17 @@ snapshot as JSON at `/health`.
 **Install a breach callback, then check periodically:**
 
 ```cpp
-protocore_guardrails_begin(on_breach);
+GuardrailsV.cb = on_breach;
+Guardrails.begin(protocore_guardrails_span());
 
-void loop() {
-    if (/* once a second */)
-        protocore_guardrails_check(); // fires on_breach() if any floor is crossed
+void loop()
+{
+    static embed_u32 last = 0;
+    if (millis() - last >= 1000)
+    {
+        last = millis();
+        Guardrails.check(protocore_guardrails_span()); // fires on_breach() if any floor is crossed
+    }
 }
 ```
 

@@ -25,15 +25,32 @@ The `services/radio/lora` module has two layers, and only the first is for speci
   (`to` / `from` / `id` / `flags`) that sits on top of the LoRa PHY, which has no header.
 
 ```cpp
-protocore_lora_config cfg = {}; cfg.freq_hz = 915000000; cfg.spreading = 7; cfg.bandwidth = 7;
-cfg.coding_rate = 1; cfg.sync_word = 0x12; cfg.tx_power = 17;
-protocore_lora_init(&bus, &cfg);           // verifies the chip id, applies the config
-protocore_lora_set_rx(&bus);               // listen
+protocore_lora_config cfg = {};
+cfg.freq_hz = 915000000UL; // 868100000 in EU868
+cfg.spreading = 7;
+cfg.bandwidth = 7; // 125 kHz
+cfg.coding_rate = 1;
+cfg.sync_word = 0x12; // private network
+cfg.tx_power = 17;
+if (!Lora.init(lora_work, &g_bus, &cfg))
+{
+    Serial.println("no SX127x found on SPI - check wiring");
+    return;
+}
 
-int n = protocore_lora_recv(&bus, buf, sizeof(buf), &rssi);   // -> a frame, or -1
-protocore_lora_header h; const embed_u8 *payload; embed_u16 plen;
-protocore_lora_frame_parse(buf, n, &h, &payload, &plen);
-protocore_gateway_uplink(0, h.from, payload, plen, rssi);      // bridge northbound
+Lora.set_rx(lora_work, &g_bus);
+
+int n = Lora.recv(lora_work, &g_bus, buf, sizeof(buf), &rssi);
+if (n > 0)
+{
+    protocore_lora_header h = {};
+    const embed_u8 *payload = nullptr;
+    embed_u16 plen = 0;
+    if (Lora.frame_parse(lora_work, buf, (embed_u16)n, &h, &payload, &plen))
+    {
+        Gateway.uplink(protocore_gateway_span(), RADIO_PORT, h.from, payload, plen, rssi); // bridge northbound
+    }
+}
 ```
 
 A **downlink** (a command from the network side) is the mirror: `protocore_lora_frame_build()` then

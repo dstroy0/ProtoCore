@@ -19,19 +19,36 @@ goes inside as a **SEND** (write words) / **FETCH** (read words) telegram with a
 telegram has the address of a DB / flag / I-O area, with big-endian words. A reaction telegram answers it.
 
 ```cpp
-// 3964R block framing (pure)
-embed_word n = protocore_3964r_build_block(buf, sizeof(buf), data, len, /*with_bcc=*/true);
-protocore_3964r_parse_block(buf, n, true, out, sizeof(out), &olen);   // un-stuff + verify BCC
+SimaticV.init_3964r_args.ctx = &sta_a;
+SimaticV.init_3964r_args.high_priority = /*high_priority=*/true;
+SimaticV.init_3964r_args.with_bcc = /*with_bcc=*/true;
+SimaticV.init_3964r_args.tx = a_tx;
+SimaticV.init_3964r_args.rx = a_on_rx;
+SimaticV.init_3964r_args.user = nullptr;
+Simatic.init_3964r(protocore_simatic_span());
 
-// the interactive link state machine (drives STX/DLE + retries via a tx sink)
-protocore_3964r_init(&ctx, /*high_priority=*/true, /*with_bcc=*/true, tx_sink, on_rx, user);
-protocore_3964r_send(&ctx, telegram, tn, protocore_millis());
-protocore_3964r_rx_byte(&ctx, incoming, protocore_millis());   // feed UART bytes
-protocore_3964r_tick(&ctx, protocore_millis());                // drive QVZ/ZVZ timeouts
+SimaticV.build_fetch_rk512_args.buf = fetch;
+SimaticV.build_fetch_rk512_args.cap = sizeof(fetch);
+SimaticV.build_fetch_rk512_args.area = RK512_AREA_DB;
+SimaticV.build_fetch_rk512_args.dbnr = 5;
+SimaticV.build_fetch_rk512_args.addr = 0x0000;
+SimaticV.build_fetch_rk512_args.wcount = 2;
+Simatic.build_fetch_rk512(protocore_simatic_span());
+embed_word fn = SimaticV.n;
+SimaticV.send_3964r_args.ctx = &sta_a;
+SimaticV.send_3964r_args.data = fetch;
+SimaticV.send_3964r_args.len = fn;
+SimaticV.send_3964r_args.now_ms = now;
+Simatic.send_3964r(protocore_simatic_span());
 
-// RK512 telegrams (big-endian words)
-protocore_rk512_build_fetch(t, sizeof(t), Rk512Area::DB, 5, 0x0000, 2);  // read DB5.DBW0, 2 words
-protocore_rk512_build_send(t, sizeof(t), Rk512Area::MB, 0, 0x0010, words, 4);
+SimaticV.rx_byte_3964r_args.ctx = &sta_a;
+SimaticV.rx_byte_3964r_args.b = b;
+SimaticV.rx_byte_3964r_args.now_ms = now;
+Simatic.rx_byte_3964r(protocore_simatic_span());
+
+SimaticV.tick_3964r_args.ctx = &sta_a;
+SimaticV.tick_3964r_args.now_ms = now;
+Simatic.tick_3964r(protocore_simatic_span());
 ```
 
 ## Run it (no second device needed)

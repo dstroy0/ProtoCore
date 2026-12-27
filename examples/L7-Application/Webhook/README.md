@@ -13,8 +13,16 @@ outbound HTTP client ([HttpClient](../HttpClient)), with a helper for the
 
 ```cpp
 char body[128];
-protocore_webhook_ifttt_payload("boot", "esp32", nullptr, body, sizeof(body)); // {"value1":...,"value2":...}
-int status = protocore_webhook_post(WEBHOOK_URL, body);                // returns the HTTP status
+WebhookV.ifttt.value1 = "boot";
+WebhookV.ifttt.value2 = "esp32";
+WebhookV.ifttt.value3 = nullptr;
+WebhookV.build.out = body;
+WebhookV.build.cap = sizeof(body);
+Webhook.ifttt_payload(webhook_work);
+WebhookV.request.target_uri = WEBHOOK_URL;
+WebhookV.request.content = body;
+Webhook.post(webhook_work);
+int status = WebhookV.i32;
 ```
 
 `protocore_webhook_ifttt_payload()` formats the three IFTTT values into JSON;

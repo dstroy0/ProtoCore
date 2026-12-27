@@ -16,11 +16,21 @@ holding registers that it found, as JSON.
 
 ```cpp
 embed_u8 req[16], resp[MODBUS_ADU_MAX];
-embed_word rn = protocore_modbus_build_read(ModbusFunction::MODBUS_FC_READ_HOLDING_REGS, 1, 1, 0, 3, req, sizeof(req)); // unit 1, regs 0..2
-embed_word pn = protocore_modbus_process_adu(req, rn, resp, sizeof(resp));   // self-scan via the local slave
+embed_word rn =
+    ModbusMaster.build_read(modbus_master_work, (embed_u8)MODBUS_FC_READ_HOLDING_REGS, 1, 1, 0, 3, req, sizeof(req));
+ModbusV.process_adu_args.req = req;
+ModbusV.process_adu_args.req_len = rn;
+ModbusV.process_adu_args.resp = resp;
+ModbusV.process_adu_args.protocore_resp_cap = sizeof(resp);
+Modbus.process_adu(protocore_modbus_span());
+embed_word pn = ModbusV.n;
 embed_u16 regs[3];
 embed_u8 ex = 0;
-int n = protocore_modbus_parse_response(resp, pn, regs, 3, &ex);         // n>0 -> regs filled; else ex = exception
+int n = -1;
+if (ModbusMaster.response_matches(modbus_master_work, req, resp, pn)) // the answer to this request
+{
+    n = ModbusMaster.parse_response(modbus_master_work, resp, pn, regs, 3, &ex);
+}
 ```
 
 `protocore_modbus_build_read(fc, tid, unit, start, count, ...)` writes a read request.

@@ -11,8 +11,15 @@ once each second as a heartbeat, and once for each HTTP request through the acce
 **Initialize the sink, then log by severity.**
 
 ```cpp
-protocore_syslog_init(SYSLOG_SERVER, SYSLOG_PORT, "esp32-pc", "pc", SyslogFacility::SYSLOG_FAC_LOCAL0);
-protocore_syslog_log(SyslogSeverity::SYSLOG_NOTICE, "device booted");
+SyslogV.collector.addr = SYSLOG_SERVER;
+SyslogV.collector.port = SYSLOG_PORT;
+SyslogV.header.hostname = "esp32-pc";
+SyslogV.header.app_name = "pc";
+SyslogV.header.facility = SYSLOG_FAC_LOCAL0;
+Syslog.init(protocore_syslog_span());
+SyslogV.record.severity = SYSLOG_NOTICE;
+SyslogV.record.msg = "device booted";
+Syslog.log(protocore_syslog_span());
 ```
 
 `protocore_syslog_init(host, port, hostname, app_name, facility)` sets the UDP
@@ -23,12 +30,18 @@ datagram, with a severity of `SYSLOG_ERR` / `SYSLOG_WARNING` / `SYSLOG_INFO` / `
 server calls for each response. Thus you can map the HTTP status to a syslog severity:
 
 ```cpp
-static void access_log(const char *method, const char *path, int status, int len) {
+static void access_log(const char *method, const char *path, int status, int len)
+{
     char line[96];
-    snprintf(line, sizeof(line), "%s %s -> %d (%d bytes)", method, path, status, len);
-    protocore_syslog_log(status >= 500 ? SyslogSeverity::SYSLOG_ERR : status >= 400 ? SyslogSeverity::SYSLOG_WARNING : SyslogSeverity::SYSLOG_INFO, line);
+    // numer.build writes the text here.
+    SyslogV.record.severity = status >= 500   ? SYSLOG_ERR
+                  : status >= 400 ? SYSLOG_WARNING
+                                  : SYSLOG_INFO;
+    SyslogV.record.msg = line;
+    Syslog.log(protocore_syslog_span());
 }
-on_request_log(access_log);
+
+on_request_log(access_log); // every response is logged to syslog
 ```
 
 Point `SYSLOG_SERVER` at your collector. Port 514 is the IANA syslog port. For a test, use a

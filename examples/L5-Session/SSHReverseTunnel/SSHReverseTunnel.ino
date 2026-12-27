@@ -88,15 +88,15 @@ static void tunnel_task(void *)
     cfg.user = RELAY_USER;
     cfg.auth_seed = AUTH_SEED;
     cfg.host_pin = HOST_PIN;
-    cfg.bind_addr = "";   // relay binds the forward on localhost (GatewayPorts no)
-    cfg.bind_port = 8022; // relay listens here; connections tunnel back to us
+    cfg.bind_addr = "";   // the server binds the forward on localhost (GatewayPorts no)
+    cfg.bind_port = 8022; // the server listens here; connections tunnel back to us
     cfg.local_port = 80;  // bridged to our own web server
     SshClient.cfg = &cfg;
     SshClient.begin(protocore_ssh_client_span());
     for (;;)
     {
         SshClient.poll(protocore_ssh_client_span());
-        // Reconnect with a backoff if the relay drops us or the pin/auth fails.
+        // Reconnect with a backoff if the server drops us or the pin/auth fails.
         SshAppClient.state_get(ssh_app_client_work);
         if (SshAppClientV.state == PROTOCORE_SSH_CLIENT_FAILED)
         {

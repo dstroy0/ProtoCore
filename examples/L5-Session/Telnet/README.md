@@ -28,11 +28,38 @@ Reply with `protocore_telnet_print` / `protocore_telnet_println` /
 and an echo fallback:
 
 ```cpp
-void on_command(const char *line, embed_u8 conn_id) {
-    if (strcmp(line, "heap") == 0)
-        protocore_telnet_frame(REPLY_HEAP, (embed_u32)ESP.getFreeHeap());
+void on_command(const char *line, embed_u8 conn_id)
+{
+    (void)conn_id;
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("help"), .ci = EMBED_FALSE)) == 0)
+    {
+        TelnetV.out.text = "commands: help, heap, uptime, <echo>";
+        Telnet.println(protocore_telnet_span());
+    }
+    else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("heap"), .ci = EMBED_FALSE)) == 0)
+    {
+        const mmgr_fval heap[] = {MMGR_VU32((embed_u32)ESP.getFreeHeap())};
+        TelnetV.out.spec = REPLY_HEAP;
+        TelnetV.out.val = heap;
+        TelnetV.out.nv = 1;
+        Telnet.frame(protocore_telnet_span());
+    }
+    else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX, .other = ("uptime"), .ci = EMBED_FALSE)) == 0)
+    {
+        const mmgr_fval uptime[] = {MMGR_VU32((embed_u32)millis())};
+        TelnetV.out.spec = REPLY_UPTIME;
+        TelnetV.out.val = uptime;
+        TelnetV.out.nv = 1;
+        Telnet.frame(protocore_telnet_span());
+    }
     else if (line[0])
-        protocore_telnet_frame(REPLY_ECHO, line);
+    {
+        const mmgr_fval echo[] = {MMGR_VSTR(line)};
+        TelnetV.out.spec = REPLY_ECHO;
+        TelnetV.out.val = echo;
+        TelnetV.out.nv = 1;
+        Telnet.frame(protocore_telnet_span());
+    }
 }
 ```
 

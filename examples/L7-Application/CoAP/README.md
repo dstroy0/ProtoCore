@@ -13,12 +13,22 @@ is static.
 handler:
 
 ```cpp
-protocore_coap_server_reset();
-protocore_coap_server_add_resource("/info", CoapMethodMask::COAP_ALLOW_GET, coap_info);
-protocore_coap_server_add_resource("/led", CoapMethodMask::COAP_ALLOW_GET | CoapMethodMask::COAP_ALLOW_PUT,
-                         coap_led);
-protocore_coap_server_add_resource("/hello", CoapMethodMask::COAP_ALLOW_GET, coap_hello);
-protocore_coap_server_begin(5683);
+Coap.reset(protocore_coap_span());
+
+CoapV.resource.path = "/info";
+CoapV.resource.methods = COAP_ALLOW_GET;
+CoapV.resource.handler = coap_info;
+Coap.add_resource(protocore_coap_span());
+CoapV.resource.path = "/led";
+CoapV.resource.methods = COAP_ALLOW_GET | COAP_ALLOW_PUT;
+CoapV.resource.handler = coap_led;
+Coap.add_resource(protocore_coap_span());
+CoapV.resource.path = "/hello";
+CoapV.resource.methods = COAP_ALLOW_GET;
+CoapV.resource.handler = coap_hello;
+Coap.add_resource(protocore_coap_span());
+CoapV.bind.port = 5683;
+Coap.begin(protocore_coap_span());
 ```
 
 **The handler shape.** A handler fills a `CoapResponse` from the `CoapRequest`:

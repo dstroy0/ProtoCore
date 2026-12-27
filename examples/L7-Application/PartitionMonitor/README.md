@@ -13,7 +13,8 @@ special hardware.
 **One call mounts the endpoint:**
 
 ```cpp
-protocore_partition_monitor_begin(server, "/partitions");
+PartitionMonitorV.begin_args.path = "/partitions";
+PartitionMonitor.begin(partition_monitor_work);
 ```
 
 The handler reads the partition table from the ESP-IDF API, and writes it directly into the response (no

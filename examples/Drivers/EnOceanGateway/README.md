@@ -24,12 +24,10 @@ The codec collects the byte stream, and finds one telegram at a time. It verifie
 finds the frame start again after bad bytes:
 
 ```cpp
-protocore_esp3_packet pkt;
-int n = protocore_esp3_parse(buf, len, &pkt);   // >0 = a telegram, 0 = need more, -1 = drop a byte
-if (n > 0 && pkt.type == protocore_esp3_type::ESP3_RADIO_ERP1) {
-    const embed_u8 *sender = pkt.data + pkt.data_len - 5;  // 4-byte id + status
-    protocore_gateway_uplink(0, (sender[2] << 8) | sender[3], pkt.data, pkt.data_len - 5, 0);
-}
+protocore_esp3_packet pkt = {};
+int n = Enocean.esp3_parse(enocean_work, g_buf, g_len, &pkt);
+
+Gateway.uplink(protocore_gateway_span(), RADIO_PORT, src, pkt.data, (embed_u16)(pkt.data_len - 5), 0);
 ```
 
 `protocore_esp3_build()` puts a telegram together in the same way (to send a common command, or a

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The check of the citations of the docs: it fails when a doc cites a thing that the tree does not have.
 
@@ -10,6 +10,9 @@ A doc can go out of date with no failure. This check reads the citations that a 
   3. a ``protocore_*`` function that no code of the tree holds
   4. a ``src/`` path in the text, outside a link, that does not exist
   5. a ``native_*`` test env that test/test_matrix.json does not hold
+  6. a call in a code sample to a ``protocore_*`` function that the tree does not have
+  7. a call in a code sample with a count of arguments that no declaration of the function has
+  8. a copy of a sketch, with its ``@file`` line, that is not the same as the sketch
 
 The check does not read three kinds of text. Doxygen resolves an ``@ref`` target against its source, and not against
 the files. A C++ lambda ``[](args)`` has the shape of a markdown link. A URL points outside the tree.
@@ -46,6 +49,44 @@ ENV = re.compile(r"`(native_[a-z0-9_]+)`")
 # give many findings, and these findings would hide the signal of the gate. --strict reads them.
 FUNC_NO_PARENS = re.compile(r"`(protocore_[a-z0-9_]+)`")
 FUNC_BARE = re.compile(r"(?<![`\w])(protocore_[a-z0-9_]+)\(\)")
+
+# SAMPLE finds a code sample in C or C++, and CALL finds the start of a call in it. SKETCH_COPY finds the name of a
+# sketch in its copy. NO_CODE finds a comment or a string, which holds no call.
+SAMPLE = re.compile(r"^```(?:c|cpp|ino|arduino)\n(.*?)^```", re.S | re.M)
+CALL = re.compile(r"\b(protocore_[a-z0-9_]+)\s*\(")
+SKETCH_COPY = re.compile(r"@file (\S+\.ino)")
+NO_CODE = re.compile(r"/\*.*?\*/|//[^\n]*|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.S)
+
+
+def calls(code):
+    """The name and the count of arguments of each call to a protocore_* function in code.
+
+    A call that shows ``...`` for its arguments has no count, and its count is None.
+    """
+    code = NO_CODE.sub(lambda hit: " " if hit.group(0).startswith("/") else "0", code)
+    found = []
+    for m in CALL.finditer(code):
+        depth, commas, at = 1, 0, m.end()
+        while at < len(code) and depth:
+            char = code[at]
+            depth += (char in "([{") - (char in ")]}")
+            commas += char == "," and depth == 1
+            at += 1
+        inside = code[m.end() : at - 1].strip()
+        if depth or "..." in inside:
+            count = None
+        else:
+            count = commas + 1 if inside not in ("", "void") else 0
+        found.append((m.group(1), count))
+    return found
+
+
+def declared_counts(code):
+    """For each protocore_* function or macro that a header declares: each count of arguments that it can have."""
+    counts = {}
+    for name, count in calls(code):
+        counts.setdefault(name, set()).add(count)
+    return counts
 
 
 def sh(*a):
@@ -100,6 +141,9 @@ def main() -> int:
     known_flags = set(re.findall(r"\b(PROTOCORE_[A-Z0-9_]+)\b", src_blob))
     known_funcs = set(re.findall(r"\b(protocore_[a-z0-9_]+)\s*\(", src_blob))
 
+    headers = "".join(read(f) for f in sh("git", "ls-files", "src/*.h").split())
+    counts = declared_counts(headers)
+
     # The checks of names and envs read only the docs of the library as it is. Three other kinds of doc can name a
     # thing that the tree does not have, and these names are not findings:
     #
@@ -141,6 +185,15 @@ def main() -> int:
             for m in FUNC.finditer(text):
                 if m.group(1) not in known_funcs:
                     bad.append((f, "unknown function", m.group(1)))
+            for m in SAMPLE.finditer(text):
+                for name, count in calls(m.group(1)):
+                    if name not in known_funcs:
+                        bad.append((f, "unknown function in a sample", name))
+                    elif count is not None and name in counts and not counts[name] & {count, None}:
+                        bad.append((f, "wrong count of arguments in a sample", name))
+                copy = SKETCH_COPY.search(m.group(1))
+                if copy and m.group(1).rstrip() != read(os.path.join(d, copy.group(1)).replace("\\", "/")).rstrip():
+                    bad.append((f, "copy of a sketch is not the sketch", copy.group(1)))
             if strict:
                 # A finding of --strict has its own kind. Thus the report shows what the default scan does not read.
                 seen = {m.group(1) for m in FUNC.finditer(text)}

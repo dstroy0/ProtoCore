@@ -15,16 +15,22 @@ log makes it, before the RAM ring can remove it.
 **Reset the chain, register a sink, add events.**
 
 ```cpp
-protocore_audit_reset();
-protocore_audit_set_sink(audit_sink);                 // durable forwarding, runs per record
-protocore_audit_append(protocore_audit_cat::PROTOCORE_AUDIT_SYSTEM, "boot");
+AuditLog.reset(protocore_audit_log_span());
+AuditLogV.set_sink_args.sink = audit_sink;
+AuditLog.set_sink(protocore_audit_log_span());
+AuditLogV.append_args.category = PROTOCORE_AUDIT_SYSTEM;
+AuditLogV.append_args.msg = "boot";
+AuditLog.append(protocore_audit_log_span());
 ```
 
 Each event goes in with a category and a message. The library calculates the chain hash:
 
 ```cpp
-bool ok = pass && strcmp(pass, "secret") == 0;
-protocore_audit_append(ok ? protocore_audit_cat::PROTOCORE_AUDIT_AUTH : protocore_audit_cat::PROTOCORE_AUDIT_AUTH_FAIL, msg);
+bool ok = pass && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (pass), .cap = MMGR_CARCER_MAX, .other = ("secret"), .ci = EMBED_FALSE)) == 0;
+// numer.build writes the text here.
+AuditLogV.append_args.category = ok ? PROTOCORE_AUDIT_AUTH : PROTOCORE_AUDIT_AUTH_FAIL;
+AuditLogV.append_args.msg = msg;
+AuditLog.append(protocore_audit_log_span());
 ```
 
 **The sink makes it durable.** It runs once for each record, when the log adds it. It receives the full

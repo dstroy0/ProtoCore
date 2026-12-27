@@ -24,10 +24,24 @@ protocore_fs_begin("/");                   // what every name below is resolved 
 **The file operations are the same for each backend:**
 
 ```cpp
-protocore_fs_write_file(name, data, strlen(data)); // create / overwrite
-long n = protocore_fs_read_file(name, buf, cap);   // n < 0 if absent
-long sz = protocore_fs_size(name);                 // -1 if absent
-protocore_fs_remove(name);
+Fs.path.root = s_root;
+Fs.path.dir = "";
+Fs.path.name = name;
+Fs.io.wbuf = data;
+Fs.io.n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (data), .cap = MMGR_CARCER_MAX);
+Fs.write_file(protocore_filesystem_span());
+bool ok = Fs.ok;
+
+Fs.io.buf = buf;
+Fs.io.n = sizeof(buf) - 1;
+Fs.read_file(protocore_filesystem_span());
+long n = Fs.len;
+
+Fs.size(protocore_filesystem_span());
+n = Fs.len;
+
+Fs.remove(protocore_filesystem_span());
+ok = Fs.ok;
 ```
 
 **Look at what each handler does not do: it never builds a path.** It gives the `?name=` of the client

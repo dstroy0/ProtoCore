@@ -12,14 +12,46 @@ query. Thus the same endpoint serves a minimal phone client and a large dashboar
 paths (`net.rssi`); arguments are visible to the resolver for that field:
 
 ```cpp
-static bool resolver(const char *path, const protocore_gql_args *args, protocore_gql_value *out) {
-    if (!strcmp(path, "heap"))     { out->type = protocore_gql_type::PROTOCORE_GQL_INT; out->i = ESP.getFreeHeap(); return true; }
-    if (!strcmp(path, "net.rssi")) { out->type = protocore_gql_type::PROTOCORE_GQL_INT; out->i = protocore_physical_rssi();   return true; }
-    if (!strcmp(path, "greet")) {
-        const char *who = "?";
-        protocore_gql_arg_str(args, "name", &who);   // read the field's argument
-        static char b[64]; snprintf(b, sizeof(b), "hi %s", who);
-        out->type = protocore_gql_type::PROTOCORE_GQL_STR; out->s = b; return true;
+static bool resolver(const char *path, const protocore_gql_args *args, protocore_gql_value *out)
+{
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("heap"), .ci = EMBED_FALSE)))
+    {
+        out->type = protocore_gql_type::PROTOCORE_GQL_INT;
+        out->i = ESP.getFreeHeap();
+        return true;
+    }
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("uptime"), .ci = EMBED_FALSE)))
+    {
+        out->type = protocore_gql_type::PROTOCORE_GQL_INT;
+        out->i = millis() / 1000;
+        return true;
+    }
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("net.rssi"), .ci = EMBED_FALSE)))
+    {
+        out->type = protocore_gql_type::PROTOCORE_GQL_INT;
+        out->i = protocore_physical_rssi();
+        return true;
+    }
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("net.ip"), .ci = EMBED_FALSE)))
+    {
+        static char ip[20];
+        Physical.egress_ip(protocore_physical_span()); // octet n of the egress IPv4 is PhysicalV.ip[n]
+        // numer.build writes the text here.
+        out->type = protocore_gql_type::PROTOCORE_GQL_STR;
+        out->s = ip;
+        return true;
+    }
+    if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX, .other = ("greet"), .ci = EMBED_FALSE)))
+    {
+        GraphQLV.argument.values = args;
+        GraphQLV.argument.name = "name";
+        GraphQL.arg_str(protocore_graphql_span());
+        const char *who = GraphQLV.ok ? GraphQLV.text : "?";
+        static char b[64];
+        // numer.build writes the text here.
+        out->type = protocore_gql_type::PROTOCORE_GQL_STR;
+        out->s = b;
+        return true;
     }
     return false; // -> null
 }
@@ -32,7 +64,15 @@ each child in turn. A resolver that returns false gives `null`.
 envelope:
 
 ```cpp
-protocore_gql_result rc = protocore_graphql_execute(req->body, req->body_len, resolver, body, sizeof(body));
+GraphQLV.request.document = (const char *)req->body;
+GraphQLV.request.len = req->body_len;
+GraphQLV.request.resolver = resolver;
+GraphQLV.response.out = body;
+GraphQLV.response.cap = sizeof(body);
+GraphQL.execute(protocore_graphql_span());
+protocore_gql_result rc = GraphQLV.result;
+// The engine writes {"data":...} on success or {"errors":...} on a parse
+// error; 200 with the GraphQL error envelope is the conventional reply.
 send_text(id, rc == protocore_gql_result::PROTOCORE_GQL_OK ? 200 : 400, "application/json", body);
 ```
 

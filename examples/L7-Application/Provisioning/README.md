@@ -15,16 +15,33 @@ Preferences (NVS).
 **The boot decision: load credentials, else open the portal.**
 
 ```cpp
-char ssid[33], psk[64];
-if (protocore_provisioning_load(ssid, sizeof(ssid), psk, sizeof(psk))) {
+char ssid[33];
+char psk[64];
+if (Prov.load(protocore_provisioning_service_span(), ssid, sizeof(ssid), psk, sizeof(psk)))
+{
+    // Credentials present: connect as a normal station.
     PhysicalV.wifi.ssid = ssid;
     PhysicalV.wifi.password = psk;
-    Physical.wifi_init(protocore_physical_span());          // we have creds -> normal station
+    Physical.wifi_init(protocore_physical_span());
+    Serial.print("Connecting to ");
+    Serial.println(ssid);
+    while (!protocore_physical_wifi_up())
+    {
+        delay(250);
+    }
+    Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
+    Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
+
     on_http("/", HTTP_GET, handle_root);
     begin_http(80, EMBED_NULL);
-} else {
+    Serial.println("Station mode; serving on port 80");
+}
+else
+{
+    // No credentials: bring up the captive portal.
     begin_http(80, EMBED_NULL);
-    protocore_provisioning_begin(server, "PC-Setup"); // no creds -> captive portal
+    Prov.begin(protocore_provisioning_service_span(), "PC-Setup");
+    Serial.println("Provisioning: join WiFi 'PC-Setup' and open any page");
 }
 ```
 

@@ -13,10 +13,15 @@ valid token, `401` otherwise.
 **Verify the token, then trust its claims:**
 
 ```cpp
-protocore_oidc_claims claims;
-int rc = protocore_oidc_verify(token, strlen(token), JWKS, ISSUER, AUDIENCE, now, &claims);
-if (rc != protocore_oidc_result::PROTOCORE_OIDC_OK) { /* 401 */ }
-// claims.sub / claims.email are now trusted
+OidcV.token = token;
+OidcV.token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = MMGR_CARCER_MAX);
+OidcV.key.jwks = JWKS;
+OidcV.expect.iss = ISSUER;
+OidcV.expect.aud = AUDIENCE;
+OidcV.expect.now_unix = now;
+Oidc.verify(oidc_work);
+protocore_oidc_result rc = OidcV.result;
+const protocore_oidc_claims &claims = OidcV.claims;
 ```
 
 **The full Authorization header lives in `req->authorization`.** An ID token is longer

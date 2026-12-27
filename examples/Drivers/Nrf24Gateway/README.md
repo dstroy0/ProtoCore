@@ -24,13 +24,24 @@ gives to `protocore_gateway_uplink()`. Each payload has a **static width** (`PRO
 default 32), and the code fills a short send with zero bytes.
 
 ```cpp
-nrf_config cfg = {}; cfg.address = addr5; cfg.channel = 76; cfg.data_rate = 0; cfg.tx_power = 3;
-protocore_nrf24_init(&bus, &cfg);
-protocore_nrf24_set_rx(&bus);
+nrf_config cfg = {};
+cfg.address = ADDRESS;
+cfg.channel = 76;
+cfg.data_rate = 0; // 1 Mbps
+cfg.tx_power = 3;  // 0 dBm
+if (!Nrf24.init(nrf24_work, &g_bus, &cfg))
+{
+    Serial.println("no nRF24L01+ found on SPI - check wiring");
+    return;
+}
 
-embed_u8 buf[PROTOCORE_NRF24_PAYLOAD]; embed_u8 pipe;
-int n = protocore_nrf24_recv(&bus, buf, sizeof(buf), &pipe);   // -> a frame, or -1
-protocore_gateway_uplink(0, pipe, buf, n, 0);                   // pipe = source address
+Nrf24.set_rx(nrf24_work, &g_bus);
+
+int n = Nrf24.recv(nrf24_work, &g_bus, buf, sizeof(buf), &pipe);
+if (n > 0)
+{
+    Gateway.uplink(protocore_gateway_span(), RADIO_PORT, pipe, buf, (embed_u16)n, 0); // pipe = source address
+}
 ```
 
 ## Wiring (ESP32 <-> nRF24L01+)

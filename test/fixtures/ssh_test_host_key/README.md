@@ -39,7 +39,7 @@ the parse of the library gave. A test suite stores a key in exactly the same way
 
 ```c
 protocore_nvs_put_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, PROTOCORE_SSH_BASELINE_KEY_DER, PROTOCORE_SSH_BASELINE_KEY_DER_LEN);
-protocore_ssh_rsa_load_pubkey();
+SshRsa.load_pubkey(protocore_ssh_rsa_span());
 ```
 
 `test/run_tests.sh` makes the file again before the run. A hook before the build of each environment

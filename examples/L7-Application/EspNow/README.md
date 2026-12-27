@@ -12,7 +12,9 @@ Each message carries a 1-byte type, and thus a receiver can separate the message
 **Bring the radio up (but not associated), then begin:**
 
 ```cpp
-protocore_espnow_begin(CHANNEL, on_espnow);
+EspnowV.begin_args.channel = CHANNEL;
+EspnowV.begin_args.cb = on_espnow;
+Espnow.begin(protocore_espnow_span());
 ```
 
 **Receive callback gets the sender MAC, a type byte, and the payload:**
@@ -27,7 +29,11 @@ static void on_espnow(const embed_u8 mac[6], embed_u8 type, const embed_u8 *payl
 **Broadcast with a type tag:**
 
 ```cpp
-protocore_espnow_broadcast(MSG_COUNTER, (const embed_u8 *)msg, len);
+EspnowV.broadcast_args.type = MSG_COUNTER;
+EspnowV.broadcast_args.payload = (const embed_u8 *)msg;
+EspnowV.broadcast_args.len = (embed_word)len;
+Espnow.broadcast(protocore_espnow_span());
+bool ok = EspnowV.ok;
 ```
 
 This sketch has no web server, and it is only radio. To connect ESP-NOW to the web stack, call the

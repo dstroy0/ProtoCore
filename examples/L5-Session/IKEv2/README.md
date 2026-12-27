@@ -25,17 +25,79 @@ An IKEv2 message is a fixed header, then a chain of payloads. Each payload point
 4-byte generic header (next payload + critical bit + length):
 
 ```cpp
-IkeHeader h = { .next_payload = IkePayloadType::IKE_PL_SA, .version = PROTOCORE_IKE_VERSION, .exchange = IkeExchange::IKE_SA_INIT, ... };
-embed_word off  = protocore_ike_hdr_build(buf, cap, &h);
-IkeTransform tr[] = { {IkeTransformType::IKE_TRANSFORM_ENCR, IKE_ENCR_AES_CBC, 256}, {IkeTransformType::IKE_TRANSFORM_DH, IKE_DH_MODP2048, -1}, ... };
-off += protocore_ike_sa_build(buf + off, cap - off, IkePayloadType::IKE_PL_KE, 1, IkeProtocol::IKE_PROTO_IKE, nullptr, 0, tr, 4);
-off += protocore_ike_ke_build(buf + off, cap - off, IkePayloadType::IKE_PL_NONCE, IKE_DH_MODP2048, ke_pub, ke_len);
-off += protocore_ike_nonce_build(buf + off, cap - off, IkePayloadType::IKE_PL_NONE, nonce, nonce_len);
-protocore_ike_set_length(buf, cap, off);   // backfill the whole-message length
+IkeV.hdr.next_payload = IKE_PL_SA;
+IkeV.hdr.version = PROTOCORE_IKE_VERSION;
+IkeV.hdr.exchange = IKE_SA_INIT;
+IkeV.hdr.flags = PROTOCORE_IKE_FLAG_INITIATOR;
+IkeV.hdr.message_id = 0;
+IkeV.hdr.length = 0; // patched below
+IkeV.out.buf = buf;
+IkeV.out.cap = cap;
+Ike.hdr_build(ike_work);
+embed_word off = IkeV.n;
 
-// walk any incoming message
-IkePayloadIter it;  protocore_ike_payload_iter_init(&it, h.next_payload, buf + PROTOCORE_IKE_HDR_LEN, off - PROTOCORE_IKE_HDR_LEN);
-IkePayload pl;  while (protocore_ike_payload_next(&it, &pl)) { /* pl.type, pl.body, pl.body_len */ }
+static const IkeTransform tr[4] = {
+    {IKE_TRANSFORM_ENCR, IKE_ENCR_AES_CBC, 256},
+    {IKE_TRANSFORM_PRF, IKE_PRF_HMAC_SHA2_256, -1},
+    {IKE_TRANSFORM_INTEG, IKE_INTEG_HMAC_SHA2_256_128, -1},
+    {IKE_TRANSFORM_DH, IKE_DH_MODP2048, -1},
+};
+IkeV.out.buf = buf + off;
+IkeV.out.cap = cap - off;
+IkeV.pl.next_payload = IKE_PL_KE;
+IkeV.prop.proposal_num = 1;
+IkeV.prop.protocol_id = IKE_PROTO_IKE;
+IkeV.prop.spi = nullptr;
+IkeV.prop.spi_size = 0;
+IkeV.prop.transforms = tr;
+IkeV.prop.num_transforms = 4;
+Ike.sa_build(ike_work);
+off += IkeV.n;
+
+// placeholder DH public value + nonce (a real client fills these from the crypto tier)
+embed_u8 ke_data[32], nonce[16];
+EMBED_CALL(memor.set, MemoriaCfg, .dst = (ke_data), .bytes = (sizeof(ke_data)), .val = (embed_u8)(0xAB));
+for (embed_word i = 0; i < sizeof(nonce); i++)
+{
+    nonce[i] = (embed_u8)(0x5A ^ i);
+}
+IkeV.out.buf = buf + off;
+IkeV.out.cap = cap - off;
+IkeV.pl.next_payload = IKE_PL_NONCE;
+IkeV.ke.dh_group = IKE_DH_MODP2048;
+IkeV.pl.data = ke_data;
+IkeV.pl.data_len = sizeof(ke_data);
+Ike.ke_build(ike_work);
+off += IkeV.n;
+IkeV.out.buf = buf + off;
+IkeV.out.cap = cap - off;
+IkeV.pl.next_payload = IKE_PL_NONE;
+IkeV.pl.data = nonce;
+IkeV.pl.data_len = sizeof(nonce);
+Ike.nonce_build(ike_work);
+off += IkeV.n;
+
+IkeV.out.buf = buf;
+IkeV.out.cap = cap;
+IkeV.msg.length = (embed_u32)off;
+Ike.set_length(ike_work);
+
+IkeV.walk.chain = &it;
+IkeV.walk.first_type = (IkePayloadType)h.next_payload;
+IkeV.wire.msg = buf + PROTOCORE_IKE_HDR_LEN;
+IkeV.wire.len = len - PROTOCORE_IKE_HDR_LEN;
+Ike.payload_iter_init(ike_work);
+
+for (;;)
+{
+    IkeV.walk.chain = &it;
+    Ike.payload_next(ike_work);
+    if (!IkeV.ok)
+    {
+        break;
+    }
+    const IkePayload pl = IkeV.payload;
+}
 ```
 
 The sketch builds an IKE_SA_INIT, writes it in hexadecimal, and reads its own payload chain. If you set

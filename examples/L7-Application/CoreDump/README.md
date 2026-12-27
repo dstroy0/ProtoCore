@@ -34,7 +34,12 @@ a time. The FTP upload code gets a source callback that calls it:
 ```cpp
 static embed_word coredump_source(void *ctx, embed_word offset, embed_u8 *buf, embed_word cap)
 {
-    return protocore_exc_coredump_read(offset, buf, cap) ? cap : 0;
+    (void)ctx;
+    ExcV.dump.offset = offset;
+    ExcV.dump.buf = buf;
+    ExcV.dump.len = cap;
+    Exc.read(exc_work);
+    return ExcV.ok ? cap : 0;
 }
 ```
 

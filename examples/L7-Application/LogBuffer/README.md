@@ -14,8 +14,12 @@ application could send an SNMP trap ([SnmpTrap](../SnmpTrap)) or a webhook ([Web
 **Set a severity trap, then log by level:**
 
 ```cpp
-protocore_log_set_trap(PROTOCORE_LOG_WARN, on_trap); // trap on WARN and ERROR
-protocore_log(PROTOCORE_LOG_INFO, "boot complete");
+LogbufV.trap.threshold = PROTOCORE_LOG_WARN;
+LogbufV.trap.cb = on_trap;
+Logbuf.set_trap(protocore_logbuf_span()); // trap on WARN and ERROR
+LogbufV.line.level = PROTOCORE_LOG_INFO;
+LogbufV.line.msg = "boot complete";
+Logbuf.put(protocore_logbuf_span());
 ```
 
 The trap runs only for lines at or above the threshold. Thus the critical lines go out, and the routine
@@ -31,8 +35,9 @@ static void on_trap(embed_u8 level, const char *line) {
 array that the caller owns, with the size `PROTOCORE_LOG_LINES * PROTOCORE_LOG_LINE_LEN`:
 
 ```cpp
-char buf[PROTOCORE_LOG_LINES * PROTOCORE_LOG_LINE_LEN];
-protocore_log_dump(buf, sizeof(buf));
+LogbufV.read.out = buf;
+LogbufV.read.cap = sizeof(buf);
+Logbuf.dump(protocore_logbuf_span());
 send_text(id, 200, "text/plain", buf);
 ```
 

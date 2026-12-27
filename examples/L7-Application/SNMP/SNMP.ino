@@ -115,9 +115,15 @@ void setup()
 #if PROTOCORE_ENABLE_SNMP_V3
     // SNMPv3 USM: a single authPriv user (HMAC-SHA-256 + AES-128). For a unique
     // engine ID, derive it from the chip MAC; persist/increment engineBoots in NVS.
-    protocore_snmp_v3_init(nullptr, 0);
-    protocore_snmp_v3_set_boots(1);
-    protocore_snmp_v3_set_user("pc", "authpass12", "privpass12");
+    SnmpV3V.engine.engine_id = EMBED_NULL;
+    SnmpV3V.engine.engine_id_len = 0;
+    SnmpV3.init(protocore_snmp_v3_span());
+    SnmpV3V.engine.boots = 1;
+    SnmpV3.set_boots(protocore_snmp_v3_span());
+    SnmpV3V.user.user = "pc";
+    SnmpV3V.user.auth_pass = "authpass12";
+    SnmpV3V.user.priv_pass = "privpass12";
+    SnmpV3.set_user(protocore_snmp_v3_span());
     Serial.println("SNMPv3 user 'pc' enabled (authPriv: SHA-256 / AES-128)");
 #endif
 

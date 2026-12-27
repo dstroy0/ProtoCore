@@ -20,12 +20,49 @@ The only code for this hardware is the I2C carry of the frame bytes. The PN532 p
 build a command, verify the 6-byte ACK, parse the response - is `services/pn532`:
 
 ```cpp
-embed_u8 frame[32];
-embed_u16 n = protocore_pn532_build_frame(PN532_TFI_HOST, cmd, cmd_len, frame, sizeof(frame));
-// ... write frame over I2C, read back ...
-if (protocore_pn532_is_ack(ack, 6)) { /* command accepted */ }
-embed_u8 tfi; const embed_u8 *pd; embed_u8 pdlen;
-if (protocore_pn532_parse_frame(resp, r, &tfi, &pd, &pdlen) > 0) { /* pd = response PData */ }
+static int protocore_pn532_command(const embed_u8 *cmd, embed_u8 cmd_len, embed_u8 *resp, embed_u8 protocore_resp_cap,
+                            const embed_u8 **pdata, embed_u8 *pdata_len)
+{
+    embed_u8 frame[16 + 8];
+    Pn532V.build_frame_args.tfi = PN532_TFI_HOST;
+    Pn532V.build_frame_args.data = cmd;
+    Pn532V.build_frame_args.len = cmd_len;
+    Pn532V.build_frame_args.out = frame;
+    Pn532V.build_frame_args.cap = sizeof(frame);
+    Pn532.build_frame(pn532_work);
+    embed_u16 n = Pn532V.len;
+    if (n == 0 || !protocore_pn532_write(frame, (embed_u8)n))
+    {
+        return -1;
+    }
+    delay(2);
+    embed_u8 ack[8];
+    if (protocore_pn532_read(ack, 6) < 6)
+    {
+        return -1;
+    }
+    Pn532V.is_ack_args.raw = ack;
+    Pn532V.is_ack_args.len = 6;
+    Pn532.is_ack(pn532_work);
+    if (!Pn532V.ok)
+    {
+        return -1;
+    }
+    delay(5);
+    int r = protocore_pn532_read(resp, protocore_resp_cap);
+    if (r <= 0)
+    {
+        return -1;
+    }
+    embed_u8 tfi = 0;
+    Pn532V.parse_frame_args.raw = resp;
+    Pn532V.parse_frame_args.len = (embed_u16)r;
+    Pn532V.parse_frame_args.tfi = &tfi;
+    Pn532V.parse_frame_args.pdata = pdata;
+    Pn532V.parse_frame_args.pdata_len = pdata_len;
+    Pn532.parse_frame(pn532_work);
+    return Pn532V.n > 0 ? 0 : -1;
+}
 ```
 
 Each frame is `00 00 FF | LEN | LCS | TFI | PData | DCS | 00`, with a length checksum and a data

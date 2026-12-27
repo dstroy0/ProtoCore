@@ -31,8 +31,10 @@ and `protocore_scpi_parse_block` (the arbitrary block `#<n><len><data>` of a wav
 
 ```cpp
 double volts = 0.0;
-if (protocore_scpi_parse_number(resp, strlen(resp), &volts))
-    Serial.printf("DC voltage = %.6f V\n", volts);
+if (protocore_scpi_parse_number(c_resp, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (c_resp), .cap = MMGR_CARCER_MAX), &volts))
+{
+    Serial.printf("[scpi] DC voltage = %.6f V\n", volts);
+}
 ```
 
 The codec is symmetric, and it also has the **instrument** side. That side has the IEEE 488.2 status model

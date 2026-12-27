@@ -23,9 +23,19 @@ hold its supply must not get a higher clock only because it is busy. A hot board
 The throttle flag of the previous tick goes back into the next call:
 
 ```cpp
-PowerPlan p = protocore_power_plan(&cfg, load_pct, temp_c, brownout, now, g_plan.throttled);
-protocore_power_apply(&p);
-g_plan = p;                       // <- this is what gives the thermal decision its hysteresis
+Power.brownout(protocore_power_mgmt_span());
+PowerV.plan_args.brownout_boot = PowerV.ok;
+PowerV.plan_args.cfg = &g_cfg;
+PowerV.plan_args.load_pct = sample_load_pct();
+PowerV.plan_args.temp_c = g_temp;
+PowerV.plan_args.since_boot_ms = now;
+PowerV.plan_args.was_throttled = g_plan.throttled;
+Power.decide(protocore_power_mgmt_span());
+PowerPlan p = PowerV.plan;
+PowerV.out_args.plan = &p;
+Power.apply(protocore_power_mgmt_span());
+
+g_plan = p;
 ```
 
 Give `false` there, and you get a governor with one threshold, which oscillates.

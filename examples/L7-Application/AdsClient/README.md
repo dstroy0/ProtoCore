@@ -12,13 +12,20 @@ make complete frames for the wire (AMS/TCP header + 32-octet AMS header + the co
 library, `TcpClient`), and runs a small sequence against a real router:
 
 ```cpp
-AdsRequest r = next_request();                 // target/source AMSNetId + invoke id
-embed_word n = protocore_ads_build_read_state(c_req, sizeof(c_req), &r);
-// ...write c_req, read the AMS/TCP-framed reply into c_resp...
-AdsAmsHeader h;
-AdsReadStateResult st;
-protocore_ads_parse_ams_header(c_resp, n, &h);
-protocore_ads_parse_read_state(h.data, h.data_len, &st); // st.protocore_ads_state == 5 -> RUN
+AdsV.build_read_state_args.buf = c_req;
+AdsV.build_read_state_args.cap = sizeof(c_req);
+AdsV.build_read_state_args.r = &r;
+Ads.build_read_state(ads_work);
+
+AdsV.parse_ams_header_args.buf = c_resp;
+AdsV.parse_ams_header_args.len = n;
+AdsV.parse_ams_header_args.out = &h;
+Ads.parse_ams_header(ads_work);
+
+AdsV.parse_read_state_args.data = h.data;
+AdsV.parse_read_state_args.data_len = h.data_len;
+AdsV.parse_read_state_args.out = &st;
+Ads.parse_read_state(ads_work);
 ```
 
 **Read a symbol by its name** in the usual two ADS steps. First, `ReadWrite` the symbol name to index group
@@ -26,9 +33,23 @@ protocore_ads_parse_read_state(h.data, h.data_len, &st); // st.protocore_ads_sta
 release the handle, `Write` it back to `0xF006`:
 
 ```cpp
-protocore_ads_build_read_write(c_req, sizeof(c_req), &r, ADS_IGRP_SYM_HND_BY_NAME,
-                     0, 4, (const embed_u8 *)"MAIN.nCounter", 13); // name -> handle
-protocore_ads_build_read(c_req, sizeof(c_req), &r, ADS_IGRP_SYM_VAL_BY_HANDLE, handle, 4);
+AdsV.build_read_write_args.buf = c_req;
+AdsV.build_read_write_args.cap = sizeof(c_req);
+AdsV.build_read_write_args.r = &r;
+AdsV.build_read_write_args.index_group = ADS_IGRP_SYM_HND_BY_NAME;
+AdsV.build_read_write_args.index_offset = 0;
+AdsV.build_read_write_args.read_len = 4;
+AdsV.build_read_write_args.write_data = (const embed_u8 *)SYMBOL;
+AdsV.build_read_write_args.write_len = (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SYMBOL), .cap = MMGR_CARCER_MAX);
+Ads.build_read_write(ads_work);
+
+AdsV.build_read_args.buf = c_req;
+AdsV.build_read_args.cap = sizeof(c_req);
+AdsV.build_read_args.r = &r;
+AdsV.build_read_args.index_group = ADS_IGRP_SYM_VAL_BY_HANDLE;
+AdsV.build_read_args.index_offset = handle;
+AdsV.build_read_args.read_len = 4;
+Ads.build_read(ads_work);
 ```
 
 The codec also covers `ReadDeviceInfo`, `Write`, `WriteControl`, and the device

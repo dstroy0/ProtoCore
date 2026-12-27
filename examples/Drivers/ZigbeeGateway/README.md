@@ -21,10 +21,9 @@ ASH puts each frame in the form `[control | payload | CRC16]`. It does the stuff
 bytes, and ends with a Flag `0x7E`. `services/radio/zigbee` does the frame format:
 
 ```cpp
-embed_u8 control, payload[128]; embed_u16 plen;
-int n = protocore_ash_frame_decode(buf, len, &control, payload, sizeof(payload), &plen);
-if (n > 0 && (control & 0x80) == 0 /* HislipMsg::DATA frame */)
-    protocore_gateway_uplink(0, node, payload, plen, 0);
+int n = Zigbee.ash_frame_decode(zigbee_work, g_buf, g_len, &control, payload, sizeof(payload), &plen);
+
+Gateway.uplink(protocore_gateway_span(), RADIO_PORT, node, payload, plen, 0);
 ```
 
 `protocore_ash_frame_encode()` builds a frame the same way (this sketch sends an ASH `RST` at boot).

@@ -15,19 +15,29 @@ and this secure front-end both dispatch against the same table. Here we bind onl
 the secure one:
 
 ```cpp
-protocore_coap_server_reset();
-protocore_coap_server_add_resource("/info", CoapMethodMask::COAP_ALLOW_GET, coap_info);
-protocore_coap_server_add_resource("/led",  CoapMethodMask::COAP_ALLOW_GET | CoapMethodMask::COAP_ALLOW_PUT, coap_led);
-protocore_coap_server_add_resource("/hello", CoapMethodMask::COAP_ALLOW_GET, coap_hello);
+Coap.reset(protocore_coap_span());
 
-CoapsServerConfig cfg;
-memset(&cfg, 0, sizeof cfg);
-cfg.cert_der = COAPS_CERT_DER;              // Ed25519 leaf certificate (DER)
-cfg.cert_len = sizeof(COAPS_CERT_DER);
-memcpy(cfg.ed25519_seed, COAPS_ED25519_SEED, 32);
-esp_fill_random(cfg.cookie_key, 32);        // per-boot HelloRetryRequest cookie secret
-cfg.rng = coaps_rng;                        // hardware CSPRNG (esp_fill_random)
-protocore_coaps_server_begin(PROTOCORE_COAPS_PORT, &cfg); // UDP 5684
+CoapV.resource.path = "/info";
+CoapV.resource.methods = COAP_ALLOW_GET;
+CoapV.resource.handler = coap_info;
+Coap.add_resource(protocore_coap_span());
+CoapV.resource.path = "/led";
+CoapV.resource.methods = COAP_ALLOW_GET | COAP_ALLOW_PUT;
+CoapV.resource.handler = coap_led;
+Coap.add_resource(protocore_coap_span());
+CoapV.resource.path = "/hello";
+CoapV.resource.methods = COAP_ALLOW_GET;
+CoapV.resource.handler = coap_hello;
+Coap.add_resource(protocore_coap_span());
+
+CoapsServerV.identity.cert_der = COAPS_CERT_DER;
+CoapsServerV.identity.cert_len = sizeof(COAPS_CERT_DER);
+EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (CoapsServerV.identity.ed25519_seed), .src = (COAPS_ED25519_SEED), .bytes = (sizeof CoapsServerV.identity.ed25519_seed));
+// A fresh HelloRetryRequest cookie secret per boot.
+esp_fill_random(CoapsServerV.identity.cookie_key, sizeof CoapsServerV.identity.cookie_key);
+CoapsServerV.identity.rng = coaps_rng;
+CoapsServerV.bind.port = PROTOCORE_COAPS_PORT;
+CoapsServer.begin(protocore_coaps_server_span());
 ```
 
 **One poll drives everything.** `coaps_server` owns a small pool of DTLS
@@ -39,9 +49,10 @@ sends a lost handshake flight again (RFC 9147 §5.8).
 It also removes idle connections:
 
 ```cpp
-void loop() {
-    protocore_coaps_server_poll(); // DTLS handshakes + retransmission + idle reaping
-    handle();     // the TCP server (CoAPs runs off UDP callbacks + this poll)
+void loop()
+{
+    CoapsServer.poll(protocore_coaps_server_span()); // drive DTLS handshakes, the retransmission timer, and idle-connection reaping
+    handle();        // the TCP server (CoAPs itself runs off UDP callbacks + this poll)
 }
 ```
 

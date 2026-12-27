@@ -12,7 +12,9 @@ see the packets.
 **Set the destination once:**
 
 ```cpp
-protocore_udp_telemetry_begin(COLLECTOR_IP, COLLECTOR_PORT);
+UdpTelemetryV.collector.addr = COLLECTOR_IP;
+UdpTelemetryV.collector.port = COLLECTOR_PORT;
+UdpTelemetry.begin(protocore_udp_telemetry_span());
 ```
 
 **Build a line into a buffer that the caller owns, then send it.** `protocore_line_*` adds typed fields.
@@ -21,12 +23,21 @@ The `i` at the end of an integer, which InfluxDB uses, comes from the `_int`/`_u
 
 ```cpp
 char buf[PROTOCORE_UDP_TELEMETRY_BUF];
-protocore_line line;
-protocore_line_init(&line, buf, sizeof(buf), "esp32");        // measurement name
-protocore_line_add_uint(&line, "heap", ESP.getFreeHeap());
-protocore_line_add_int(&line, "rssi", protocore_physical_rssi());
-protocore_line_add_float(&line, "temp", temperatureRead(), 1); // 1 decimal place
-protocore_udp_telemetry_cast(&line);                           // -> "esp32 heap=...i,rssi=...i,temp=..."
+UdpTelemetryV.line.buf = buf;
+UdpTelemetryV.line.cap = sizeof(buf);
+UdpTelemetryV.line.measurement = "esp32";
+UdpTelemetry.measurement(protocore_udp_telemetry_span());
+UdpTelemetryV.fields.key = "heap";
+UdpTelemetryV.fields.u64 = ESP.getFreeHeap();
+UdpTelemetry.field_uint(protocore_udp_telemetry_span());
+UdpTelemetryV.fields.key = "rssi";
+UdpTelemetryV.fields.i64 = protocore_physical_rssi();
+UdpTelemetry.field_int(protocore_udp_telemetry_span());
+UdpTelemetryV.fields.key = "temp";
+UdpTelemetryV.fields.f32 = temperatureRead();
+UdpTelemetryV.fields.decimals = 1;
+UdpTelemetry.field_float(protocore_udp_telemetry_span());
+UdpTelemetry.write(protocore_udp_telemetry_span());
 ```
 
 There is no server here - the device is purely a telemetry source - so `loop()`

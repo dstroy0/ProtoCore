@@ -21,10 +21,9 @@ HDLC-lite puts an **FCS** (CRC-16/X-25) on each spinel frame. It does the stuffi
 and ends with a Flag `0x7E`. `services/radio/thread` does the frame format:
 
 ```cpp
-embed_u8 payload[256]; embed_u16 plen;
-int n = protocore_spinel_frame_decode(buf, len, payload, sizeof(payload), &plen);  // >0 / need-more / -1
-if (n > 0)
-    protocore_gateway_uplink(0, tid, payload, plen, 0);
+int n = Thread.spinel_frame_decode(thread_work, g_buf, g_len, payload, sizeof(payload), &plen);
+
+Gateway.uplink(protocore_gateway_span(), RADIO_PORT, tid, payload, plen, 0);
 ```
 
 `Thread.spinel_frame_encode()` builds a frame in the same way (this sketch sends a spinel RESET at boot).
@@ -40,13 +39,18 @@ semantics**. Thus the sketch reads what each frame means, and not only its bytes
 the property. A typed cursor reads the value by the data type of the property:
 
 ```cpp
-embed_u8 hdr; embed_u32 cmd, prop; const embed_u8 *val; embed_u16 vlen;
-protocore_thread_spinel_command_parse(payload, plen, &hdr, &cmd, &prop, &val, &vlen);
-if (cmd == SpinelCmd::SPINEL_CMD_PROP_VALUE_IS && prop == SpinelProp::SPINEL_PROP_NCP_VERSION) {
-    SpinelReader r; protocore_spinel_reader_init(&r, val, vlen);
-    const char *s; embed_u16 slen;
-    if (protocore_spinel_get_utf8(&r, &s, &slen))       // "OPENTHREAD/... ; ESP32C6; ..."
-        Serial.printf("%s = %.*s\n", protocore_spinel_prop_name(prop), (int)slen, s);
+if (Thread.spinel_command_parse(thread_work, payload, plen, &header, &cmd, &prop, &val, &vlen) < 0)
+{
+    return;
+}
+
+SpinelReader r;
+Thread.spinel_reader_init(thread_work, &r, val, vlen);
+const char *name = Thread.spinel_prop_name(thread_work, prop);
+
+if (Thread.spinel_get_utf8(thread_work, &r, &s, &slen))
+{
+    Serial.printf("  %s = %.*s\n", name, (int)slen, s);
 }
 ```
 

@@ -14,9 +14,11 @@ The connect callback runs for each new subscriber, and there `protocore_sse_send
 client:
 
 ```cpp
-void protocore_sse_connect(embed_u8 protocore_sse_id) {
-    protocore_sse_send(protocore_sse_id, "subscribed", "tick");   // (data, event-name) to this subscriber
+void protocore_sse_connect(embed_u8 protocore_sse_id)
+{
+    protocore_sse_send(protocore_sse_id, "subscribed", "tick", EMBED_NULL);
 }
+
 on_sse("/events", protocore_sse_connect);
 ```
 
@@ -24,8 +26,9 @@ on_sse("/events", protocore_sse_connect);
 sends to every subscriber of that endpoint - here a counter every second:
 
 ```cpp
-char buf[24]; snprintf(buf, sizeof(buf), "%lu", n++);
-protocore_sse_broadcast("/events", buf, "tick");
+char buf[24];
+// numer.build writes the text here.
+protocore_sse_broadcast("/events", buf, "tick", EMBED_NULL);
 ```
 
 The third argument names the event. Thus the browser listens with

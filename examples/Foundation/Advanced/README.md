@@ -39,7 +39,7 @@ The handler reads the id from the path after the known prefix (`"/api/sensors/"`
 is why each handler tests `strlen(req->path) <= 13` before it reads the id:
 
 ```cpp
-int id = atoi(req->path + 13);   // /api/sensors/2  ->  2
+int id = ((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (req->path + 13)));
 ```
 
 **Request checks before a change.** Each write operation checks an `Authorization` header against an
@@ -59,8 +59,19 @@ failure. Do not return `200` with an error string.
 with no allocation and no parser object:
 
 ```cpp
-const char *ptr = strstr(json, "\"temp\":");   // locate the key
-out_val = (float)atof(ptr + strlen("\"temp\":"));
+const char *ptr = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX, .other = (key_pattern), .other_cap = MMGR_CARCER_MAX));
+if (!ptr)
+{
+    return false;
+}
+
+ptr += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (key_pattern), .cap = MMGR_CARCER_MAX);
+while (*ptr == ' ' || *ptr == '\t')
+{
+    ptr++;
+}
+
+out_val = EMBED_CALL(cellul.to_float, TransfiguroCfg, .src = ptr);
 ```
 
 These scan functions, written by hand, make the example complete without other parts. For a real parse,

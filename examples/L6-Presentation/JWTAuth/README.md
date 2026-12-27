@@ -15,7 +15,12 @@ a shared secret for a small device.
 holds the whole authorization header when `PROTOCORE_ENABLE_JWT` is on:
 
 ```cpp
-if (!protocore_jwt_bearer_valid(req->authorization, (const embed_u8 *)JWT_SECRET, strlen(JWT_SECRET))) {
+JwtV.token.credentials = req->authorization;
+JwtV.key.secret = (const embed_u8 *)JWT_SECRET;
+JwtV.key.secret_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (JWT_SECRET), .cap = MMGR_CARCER_MAX);
+Jwt.verify_bearer(jwt_work);
+if (!JwtV.ok)
+{
     proto_add_response_header(id, "WWW-Authenticate", "Bearer");
     send_text(id, 401, "text/plain", "invalid or missing token");
     return;
@@ -27,10 +32,20 @@ the `"Bearer "` scheme to get the bare token, then read a claim with
 `protocore_jwt_claim_str()`. Here the route needs `role == admin` (else `403`):
 
 ```cpp
-const char *tok = req->authorization + 7;        // skip "Bearer "
-while (*tok == ' ') tok++;
+const char *tok = req->authorization + 7;
+while (*tok == ' ')
+{
+    tok++;
+}
 char role[16];
-if (!protocore_jwt_claim_str(tok, strlen(tok), "role", role, sizeof(role)) || strcmp(role, "admin") != 0) {
+JwtV.token.jws = tok;
+JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (tok), .cap = MMGR_CARCER_MAX);
+JwtV.claim.name = "role";
+JwtV.claim.out = role;
+JwtV.claim.out_cap = sizeof(role);
+Jwt.claim_str(jwt_work);
+if (!JwtV.ok || (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (role), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) != 0)
+{
     send_text(id, 403, "text/plain", "forbidden: admin role required");
     return;
 }

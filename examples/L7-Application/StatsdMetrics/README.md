@@ -55,12 +55,28 @@ ignores it, and Datadog/Telegraf use it.
 The API is one call for each metric. Put these calls where the event that you want to count occurs:
 
 ```cpp
-protocore_statsd_count("orders.placed", 1);          // a counter (how often)
-protocore_statsd_gauge("tank.level_pct", level);     // a gauge (the current value)
-protocore_statsd_gauge_delta("connections", +1);     // nudge a gauge up or down
-protocore_statsd_timing("sensor.read_ms", elapsed);  // how long something took
-protocore_statsd_set("unique.users", clientId);      // count distinct values
-protocore_statsd_count_sampled("chatty.event", 1, 0.1f); // only sending 1-in-10? tell the server so
+embed_u8 *const work = protocore_statsd_span();
+
+StatsdV.metric.name = "orders.placed"; // a counter (how often)
+StatsdV.metric.rate = 1.0f;            // 0.1f tells the server that you send 1 in 10
+StatsdV.value.i64 = 1;
+Statsd.count(work);
+
+StatsdV.metric.name = "tank.level_pct"; // a gauge (the current value)
+StatsdV.value.i64 = level;
+Statsd.gauge(work);
+
+StatsdV.metric.name = "connections"; // nudge a gauge up or down
+StatsdV.value.i64 = 1;
+Statsd.gauge_delta(work);
+
+StatsdV.metric.name = "sensor.read_ms"; // how long something took
+StatsdV.value.ms = elapsed;
+Statsd.timing(work);
+
+StatsdV.metric.name = "unique.users"; // count distinct values
+StatsdV.value.member = client_id;
+Statsd.set(work);
 ```
 
 ## Troubleshooting

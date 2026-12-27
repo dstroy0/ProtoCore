@@ -21,10 +21,15 @@ FAULTED --probe interval, remount ok---->  READY
 The contract for each caller is two lines:
 
 ```cpp
-if (!protocore_hotswap_ready())        // the gate: refuse rather than write into a stale mount
+Hotswap.ready(protocore_hotswap_span());
+if (!HotswapV.ok)
+{
+    send_text(slot_id, 503, PROTOCORE_MIME_TEXT_PLAIN, "storage not ready\n");
     return;
-bool ok = do_the_filesystem_call();
-protocore_hotswap_io(ok);              // report it either way
+}
+
+HotswapV.io_args.ok = ok;
+Hotswap.io(protocore_hotswap_span());
 ```
 
 ## Why a run of errors, not one

@@ -31,11 +31,23 @@ Three pieces snap together, each already its own feature:
 Register interfaces (each with an egress send callback), then add `src -> dst` rules:
 
 ```cpp
-protocore_forward_add_if(IF_B, protocore_if_kind::PROTOCORE_IF_WIFI_STA, if_b_send, nullptr);
-protocore_forward_add_rule(IF_A, IF_B, protocore_fwd_action::PROTOCORE_FWD_ALLOW, 0); // 0 = no rate cap
+PhysicalV.iface.id = IF_B;
+PhysicalV.iface.kind = PROTOCORE_IF_WIFI_STA;
+PhysicalV.iface.send = if_b_send;
+PhysicalV.iface.ctx = nullptr;
+Physical.iface_add(protocore_physical_span());
 
-// when a frame arrives on interface A:
-protocore_forward_ingress(IF_A, bytes, len); // -> forwards to every allowed destination
+ForwardV.src_if = IF_A;
+ForwardV.rule.dst_if = IF_B;
+ForwardV.rule.action = PROTOCORE_FWD_ALLOW;
+ForwardV.rule.rate_cap_per_sec = 0;
+Forward.add_rule(protocore_forward_span());
+
+// For each frame that arrives on interface A:
+ForwardV.src_if = m->src;
+ForwardV.frame.data = m->bytes;
+ForwardV.frame.len = m->len;
+Forward.ingress(protocore_forward_span());
 ```
 
 - **Deny by default**: a `(src, dst)` pair forwards only with an ALLOW rule and no DENY (a DENY always
@@ -55,13 +67,17 @@ checks the entries in the order that you add them, and **the first match wins**.
 entry gets the ACL default. That default is to permit, and thus the ACL is off until you use it:
 
 ```cpp
-// drop frames whose first byte is 0xFF, on interface A, before forwarding:
-embed_u8 pat[1] = {0xFF}, mask[1] = {0xFF};
-protocore_forward_acl_add(IF_A, /*offset*/ 0, pat, mask, /*patlen*/ 1, protocore_fwd_action::PROTOCORE_FWD_DENY);
+embed_u8 bad_pat[1] = {0xFF}, bad_mask[1] = {0xFF};
+ForwardV.src_if = IF_A;
+ForwardV.match.offset = 0;
+ForwardV.match.pattern = bad_pat;
+ForwardV.match.pattern_mask = bad_mask;
+ForwardV.match.patlen = 1;
+ForwardV.acl.action = PROTOCORE_FWD_DENY;
+Forward.acl_add(protocore_forward_span());
 
-// allowlist instead (only explicitly permitted frames pass):
-protocore_forward_acl_set_default(protocore_fwd_action::PROTOCORE_FWD_DENY);
-protocore_forward_acl_add(IF_A, 0, allowed_hdr, hdr_mask, 2, protocore_fwd_action::PROTOCORE_FWD_ALLOW);
+ForwardV.acl.action = PROTOCORE_FWD_DENY;
+Forward.acl_set_default(protocore_forward_span()); // an allowlist: only the frames of an ALLOW entry pass
 ```
 
 This sketch drops every 5th frame (a `0xFF` marker) at the ACL; `acl_denied` goes up in

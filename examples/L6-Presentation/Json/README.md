@@ -14,24 +14,72 @@ and the writer does not cut the output with no signal:
 
 ```cpp
 char buf[160];
-JsonWriter w(buf, sizeof(buf));
-w.begin_object();
-w.kv_str("lib", "ProtoCore");
-w.kv_uint("uptime_ms", (unsigned long)millis());
-w.key("features"); w.begin_array(); w.str("json"); w.str("chunked"); w.end_array();
-w.end_object();
-if (w.ok()) send_text(slot_id, 200, "application/json", w.c_str());
-else        send_text(slot_id, 500, "text/plain", "json buffer overflow");
+protocore_json_writer w;
+JsonV.init_args.w = &w;
+JsonV.init_args.buf = buf;
+JsonV.init_args.cap = sizeof(buf);
+Json.init(json_work);
+JsonV.begin_object_args.w = &w;
+Json.begin_object(json_work);
+JsonV.kv_str_args.w = &w;
+JsonV.kv_str_args.k = "lib";
+JsonV.kv_str_args.v = "ProtoCore";
+Json.kv_str(json_work);
+JsonV.kv_uint_args.w = &w;
+JsonV.kv_uint_args.k = "uptime_ms";
+JsonV.kv_uint_args.v = (unsigned long)millis();
+Json.kv_uint(json_work);
+JsonV.kv_uint_args.k = "free_heap";
+JsonV.kv_uint_args.v = (unsigned long)ESP.getFreeHeap();
+Json.kv_uint(json_work);
+JsonV.key_args.w = &w;
+JsonV.key_args.k = "features";
+Json.key(json_work);
+JsonV.begin_array_args.w = &w;
+Json.begin_array(json_work);
+static const char *const FEATURES[] = {"json", "chunked", "middleware"};
+JsonV.put_str_args.w = &w;
+for (const char *feature : FEATURES)
+{
+    JsonV.put_str_args.v = feature;
+    Json.put_str(json_work);
+}
+JsonV.end_array_args.w = &w;
+Json.end_array(json_work);
+JsonV.end_object_args.w = &w;
+Json.end_object(json_work);
+
+if (protocore_json_ok(&w))
+{
+    send_text(slot_id, 200, "application/json", protocore_json_c_str(&w));
+}
+else
+{
+    send_text(slot_id, 500, "text/plain", "json buffer overflow");
+}
 ```
 
 **Read in place.** The `json_get_*` reader functions scan the body for a top level key, and take out the
 value. They do not copy the whole document, or make a parse tree in memory. Each returns if it found the key:
 
 ```cpp
-char name[32]; long age = 0; bool admin = false;
-bool have_name = json_get_str((const char *)req->body, "name", name, sizeof(name));
-json_get_int((const char *)req->body, "age", &age);
-json_get_bool((const char *)req->body, "admin", &admin);
+char name[32];
+long age = 0;
+embed_bool admin = false;
+JsonV.get_str_args.json = (const char *)req->body;
+JsonV.get_str_args.key = "name";
+JsonV.get_str_args.out = name;
+JsonV.get_str_args.out_cap = sizeof(name);
+Json.get_str(json_work);
+const bool have_name = JsonV.ok;
+JsonV.get_int_args.json = (const char *)req->body;
+JsonV.get_int_args.key = "age";
+JsonV.get_int_args.out = &age;
+Json.get_int(json_work);
+JsonV.get_bool_args.json = (const char *)req->body;
+JsonV.get_bool_args.key = "admin";
+JsonV.get_bool_args.out = &admin;
+Json.get_bool(json_work);
 ```
 
 This is the correct tool for JSON bodies. The scan functions written by hand in

@@ -24,8 +24,20 @@ static const protocore_cfg_field SCHEMA[] = {
 back:
 
 ```cpp
-protocore_config_export("app", SCHEMA, SCHEMA_N, buf, sizeof(buf));            // GET -> key=value lines
-int n = protocore_config_import("app", SCHEMA, SCHEMA_N, req->body, req->body_len); // POST -> n fields restored
+ConfigIoV.export_args.ns = "app";
+ConfigIoV.export_args.fields = SCHEMA;
+ConfigIoV.export_args.n = SCHEMA_N;
+ConfigIoV.export_args.out = buf;
+ConfigIoV.export_args.cap = sizeof(buf);
+ConfigIo.export_lines(config_io_work);
+
+ConfigIoV.import_args.ns = "app";
+ConfigIoV.import_args.fields = SCHEMA;
+ConfigIoV.import_args.n = SCHEMA_N;
+ConfigIoV.import_args.text = (const char *)req->body;
+ConfigIoV.import_args.len = req->body_len;
+ConfigIo.import_lines(config_io_work);
+int n = ConfigIoV.n;
 ```
 
 The two sides share the schema. Thus the import rejects an unknown key, or a key with the wrong type, and

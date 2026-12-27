@@ -13,19 +13,34 @@ manages ping/pong and close.
 **Register the receive callback, then connect:**
 
 ```cpp
-ws_client_on_message(on_message);
-if (ws_client_connect(HOST, PORT, PATH))
-    Serial.println("WebSocket connected");
+WsClientV.msg.on_message = on_message;
+WsClient.on_message(protocore_ws_client_span());
+
+WsClientV.handshake.host = HOST;
+WsClientV.handshake.port = PORT;
+WsClientV.handshake.resource_name = PATH;
+WsClient.connect(protocore_ws_client_span());
 ```
 
 **Pump and send each loop.** `ws_client_loop()` services the connection (ping/pong,
 close, inbound frames); `ws_client_send_text()` sends:
 
 ```cpp
-void loop() {
-    ws_client_loop();
-    if (ws_client_connected() && /* once a second */)
-        ws_client_send_text(msg);
+void loop()
+{
+    WsClient.loop(protocore_ws_client_span());
+
+    static embed_u32 last = 0;
+    static embed_u32 n = 0;
+    WsClient.connected(protocore_ws_client_span());
+    if (WsClientV.ok && millis() - last >= 1000)
+    {
+        last = millis();
+        char msg[48];
+        // numer.build writes the text here.
+        WsClientV.msg.text = msg;
+        WsClient.send_text(protocore_ws_client_span());
+    }
 }
 ```
 

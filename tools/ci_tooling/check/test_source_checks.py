@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for check_null_ctx, check_comments, check_examples and check_docs.
 
@@ -321,6 +321,34 @@ class TheDocsCheck(unittest.TestCase):
         self.assertIn("      [unknown function (strict)] protocore_strict_b", err)
         self.assertNotIn("(strict)] protocore_ok", err)
         self.assertNotIn("more, --all", err)
+
+    def test_the_calls_of_a_sample(self):
+        self.assertEqual(
+            [("protocore_a", 2), ("protocore_b", 1), ("protocore_c", 0), ("protocore_d", None), ("protocore_e", None)],
+            cd.calls(
+                'protocore_a(f(1, 2), "x, (y"); // protocore_no(1)\n/* protocore_no() */ protocore_b(protocore_c());\n'
+                "protocore_d(...); protocore_e(1,"
+            ),
+        )
+        self.assertEqual({"protocore_a": {0, 2}}, cd.declared_counts("int protocore_a(void);\nprotocore_a(b, c)"))
+
+    def test_the_samples(self):
+        sample = "```cpp\nprotocore_ok(1);\nprotocore_ok();\nprotocore_old(1);\n```\n"
+        copies = "```cpp\n/** @file A.ino */\nint a;\n```\n```c\n/** @file A.ino */\nint b;\n```\n"
+        for name, text in (("a.md", sample + copies), ("A.ino", "/** @file A.ino */\nint a;\n")):
+            with open(os.path.join(self.root, "docs", name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        self.mds[:] = ["docs/a.md"]
+        with argv():
+            code, _, err = said(cd.main)
+        self.assertEqual(1, code)
+        for row in (
+            "      [copy of a sketch is not the sketch] A.ino",
+            "      [unknown function in a sample] protocore_old",
+            "      [wrong count of arguments in a sample] protocore_ok",
+            "3 distinct stale citation(s) in 1 file(s), 3 occurrence(s).",
+        ):
+            self.assertIn(row, err)
 
     def test_a_clean_tree_and_the_helpers(self):
         self.mds[:] = []

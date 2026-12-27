@@ -34,13 +34,14 @@ install the **uplink** - the northbound publish:
 
 ```cpp
 protocore_gateway_port_config p = {};
-p.port_id = 0; p.kind = protocore_gateway_kind::PROTOCORE_GW_LORA; p.tx = radio_tx; // tx = the radio's send()
-protocore_gateway_add_port(&p);
-protocore_gateway_set_uplink_cb(northbound_publish, nullptr);       // e.g. mqtt.publish(...)
-protocore_gateway_set_topic_prefix("lora");
+p.port_id = RADIO_PORT;
+p.kind = protocore_gateway_kind::PROTOCORE_GW_LORA;
+p.tx = radio_tx;
+Gateway.add_port(protocore_gateway_span(), &p);
+Gateway.set_uplink_cb(protocore_gateway_span(), northbound_publish, nullptr);
+Gateway.set_topic_prefix(protocore_gateway_span(), "lora");
 
-// a frame arrived from node 0x42 on port 0:
-protocore_gateway_uplink(0, 0x42, payload, len, rssi);           // -> publishes lora/0/66
+Gateway.uplink(protocore_gateway_span(), f->port, addr, f->bytes + 2, (embed_u16)(f->len - 2), /*rssi*/ -60);
 ```
 
 - **Envelope**: each uplink builds a `protocore_gateway_msg` with the source address, port, RSSI,

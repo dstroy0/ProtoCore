@@ -27,23 +27,42 @@ static const protocore_widget WIDGETS[] = {
 the browser moves a control:
 
 ```cpp
-static void on_control(const char *key, float value) {
-    if (strcmp(key, "led") == 0)    digitalWrite(LED_PIN, value >= 0.5f ? HIGH : LOW);
-    else if (strcmp(key, "bright") == 0) analogWrite(LED_PIN, (int)value);
+static void on_control(const char *key, float value)
+{
+    Serial.printf("control %s = %.1f\n", key, (double)value);
+    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (key), .cap = MMGR_CARCER_MAX, .other = ("led"), .ci = EMBED_FALSE)) == 0)
+    {
+        digitalWrite(LED_PIN, value >= 0.5f ? HIGH : LOW);
+    }
+    else if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (key), .cap = MMGR_CARCER_MAX, .other = ("bright"), .ci = EMBED_FALSE)) == 0)
+    {
+        analogWrite(LED_PIN, (int)value);
+    }
+    // "ident" is momentary - just log it above.
 }
 
-protocore_dashboard_on_control(on_control);
-protocore_dashboard_begin(server, "/dashboard", WIDGETS, sizeof(WIDGETS) / sizeof(WIDGETS[0]));
+DashboardV.on_control_args.cb = on_control;
+Dashboard.on_control(protocore_dashboard_span());
+DashboardV.begin_args.path = "/dashboard";
+DashboardV.begin_args.widgets = WIDGETS;
+DashboardV.begin_args.count = sizeof(WIDGETS) / sizeof(WIDGETS[0]);
+Dashboard.begin(protocore_dashboard_span());
 ```
 
 Then push a frame at an interval. `set()` puts a value in the frame by its key, and `publish()` sends the
 frame to each connected browser over SSE:
 
 ```cpp
-protocore_dashboard_set("heap", (float)ESP.getFreeHeap());
-protocore_dashboard_set("uptime", (float)(now / 1000));
-protocore_dashboard_set("rssi", (float)protocore_physical_rssi());
-protocore_dashboard_publish();
+DashboardV.set_args.key = "heap";
+DashboardV.set_args.value = (float)ESP.getFreeHeap();
+Dashboard.set(protocore_dashboard_span());
+DashboardV.set_args.key = "uptime";
+DashboardV.set_args.value = (float)(now / 1000);
+Dashboard.set(protocore_dashboard_span());
+DashboardV.set_args.key = "rssi";
+DashboardV.set_args.value = (float)protocore_physical_rssi();
+Dashboard.set(protocore_dashboard_span());
+Dashboard.publish(protocore_dashboard_span());
 ```
 
 ## Build and run
@@ -91,6 +110,7 @@ The complete sketch ([`Dashboard.ino`](Dashboard.ino)), the same as the file:
 #define PROTOCORE_ENABLE_JSON 1
 #define PROTOCORE_ENABLE_SSE 1
 #define PROTOCORE_ENABLE_WEBSOCKET 1
+#define PROTOCORE_ENABLE_WEB_ASSETS 1
 
 #include "protocore.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -100,7 +120,6 @@ The complete sketch ([`Dashboard.ino`](Dashboard.ino)), the same as the file:
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
-
 
 static const int LED_PIN = 2; // onboard LED on many ESP32 dev boards
 

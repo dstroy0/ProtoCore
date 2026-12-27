@@ -13,15 +13,31 @@ epoch, and the source that gave it. It uses the SNTP client from [SNTP](../SNTP)
 **A source is a function that returns epoch seconds, or 0 if it has no time.**
 
 ```cpp
-static embed_u32 src_ntp() { return protocore_ntp_synced() ? (embed_u32)protocore_ntp_epoch() : 0; }
-static embed_u32 src_rtc() { return RTC_BASE + (embed_u32)(millis() / 1000); }
+static embed_u32 src_ntp()
+{
+    NtpService.synced(protocore_ntp_service_span());
+    if (!NtpServiceV.ok)
+    {
+        return 0;
+    }
+    NtpService.epoch(protocore_ntp_service_span());
+    return (embed_u32)NtpServiceV.value;
+}
+
+static embed_u32 src_rtc()
+{
+    return RTC_BASE + (embed_u32)(millis() / 1000);
+}
 ```
 
 **Register by priority, and the lowest value wins.** When NTP returns 0 (no sync yet), the library uses
 the RTC. After the NTP sync, NTP becomes the source by itself, and the caller sees no difference:
 
 ```cpp
-protocore_ntp_begin();                        // start SNTP
+NtpServiceV.begin_args.tz = EMBED_NULL;        // start SNTP (GMT, pool.ntp.org)
+NtpServiceV.begin_args.server1 = EMBED_NULL;
+NtpServiceV.begin_args.server2 = EMBED_NULL;
+NtpService.begin(protocore_ntp_service_span());
 protocore_time_source_add("ntp", 0, src_ntp); // preferred
 protocore_time_source_add("rtc", 1, src_rtc); // fallback
 ```

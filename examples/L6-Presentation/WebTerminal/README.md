@@ -15,8 +15,10 @@ by itself, and thus it works with no change when TLS is on.
 serves the page and the WebSocket; `..._on_command` registers your handler:
 
 ```cpp
-protocore_web_terminal_begin(server, "/terminal");
-protocore_web_terminal_on_command(on_command);
+WebTerminalV.begin_args.path = "/terminal";
+WebTerminal.begin(protocore_web_terminal_span());
+WebTerminalV.on_command_args.cb = on_command;
+WebTerminal.on_command(protocore_web_terminal_span());
 ```
 
 **Browser to device.** The command callback receives a typed line; respond with
@@ -38,10 +40,15 @@ void on_command(const char *line, embed_u8 client_id) {
 `protocore_web_terminal_client_count()`, and thus you format only when a page is open:
 
 ```cpp
-if (protocore_web_terminal_client_count() > 0) {
+WebTerminal.client_count(protocore_web_terminal_span());
+if (WebTerminalV.value > 0)
+{
     char out[96];
-    frame.build(out, sizeof(out), HEARTBEAT, (embed_u32)millis(), (embed_u32)ESP.getFreeHeap());
-    protocore_web_terminal_print(out);
+    const mmgr_fval heartbeat_vals[] = {MMGR_VU32((embed_u32)millis()), MMGR_VU32((embed_u32)ESP.getFreeHeap())};
+    const NumerosCfg heartbeat_build = {out, sizeof(out), 0u, HEARTBEAT, heartbeat_vals, 2u};
+    numer.build(&heartbeat_build);
+    WebTerminalV.print_args.s = out;
+    WebTerminal.print(protocore_web_terminal_span());
 }
 ```
 

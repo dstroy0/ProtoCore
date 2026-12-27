@@ -12,11 +12,18 @@ go into a fixed static buffer (no heap).
 **One blocking call, with the result in a static structure:**
 
 ```cpp
-HttpClientResult r;
-int status = http_get(URL, &r);   // < 0 on transport error
-if (status >= 0) {
-    Serial.printf("HTTP %d, %u body bytes:\n", r.status, (unsigned)r.body_len);
-    Serial.write(r.body, r.body_len);
+HttpClientV.target.url = URL;
+HttpClient.get(protocore_http_client_span());
+const embed_i32 status = HttpClientV.status;
+if (status < 0)
+{
+    Serial.printf("request failed (error %ld)\n", (long)status);
+}
+else
+{
+    Serial.printf("HTTP %ld, %u body bytes:\n", (long)status, (unsigned)HttpClientV.body_len);
+    Serial.write(HttpClientV.body, HttpClientV.body_len);
+    Serial.println();
 }
 ```
 

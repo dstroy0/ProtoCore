@@ -20,15 +20,25 @@ itself can always preempt the "process now" work of the user. That input is a DM
 frame or a device event. And neither of them stops the network tasks.
 
 ```cpp
-// internal lane (priority 0 -> the lane default, above the user lane):
-protocore_pq_config dma = {}; dma.handler = on_critical; dma.core = 1;
-protocore_pq_start_lane(protocore_pq_lane::PROTOCORE_PQ_LANE_DMA, &dma);
-protocore_pq_post_lane(protocore_pq_lane::PROTOCORE_PQ_LANE_DMA, &item, 0);
+protocore_pq_config dma = {};
+dma.handler = on_critical;
+dma.core = 1;
+PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
+PreemptQueueV.cfg = &dma;
+PreemptQueue.start(protocore_preempt_queue_span());
 
-// user lane - the no-arg API is unchanged (it drives PROTOCORE_PQ_LANE_USER):
-protocore_pq_config user = {}; user.handler = on_background; user.priority = 5;
+// User lane via the no-arg API (unchanged from PreemptQueue).
+protocore_pq_config user = {};
+user.handler = on_background;
+user.priority = 5; // stays below the internal lanes
+user.core = 1;
 protocore_pq_start(&user);
-protocore_pq_post(&item, 0);
+
+PreemptQueueV.queue_lane = protocore_pq_lane::PROTOCORE_PQ_LANE_DMA;
+PreemptQueueV.post_args.item = &it;
+PreemptQueueV.post_args.timeout_ticks = 0;
+PreemptQueue.post(protocore_preempt_queue_span()); // critical -> internal lane
+protocore_pq_post(&it, 0);                                  // background -> user lane
 ```
 
 `PreemptQueue.priority()` returns the default priority of a lane, and thus you can confirm the order. Each

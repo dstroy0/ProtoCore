@@ -11,7 +11,10 @@ has to fit in RAM. Then the device starts again with the new firmware.
 **One call wires authenticated streaming OTA:**
 
 ```cpp
-protocore_ota_begin(server, "/update", "admin", "s3cret"); // POST body -> Update, then reboot
+OtaServiceV.args.path = "/update";
+OtaServiceV.args.user = "admin";
+OtaServiceV.args.pass = "s3cret";
+OtaService.begin(ota_service_work);
 ```
 
 The body goes into flash part by part as it arrives. The server accepts only requests with the configured

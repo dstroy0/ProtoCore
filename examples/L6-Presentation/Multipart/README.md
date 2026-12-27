@@ -9,16 +9,17 @@ splits the body in the buffer into parts. `protocore_multipart_get_field()` retu
 server gives a test form at `/`.
 
 **A parse in place, with a bound.** The whole body must fit in `BODY_BUF_SIZE`, because there is no
-stream. Thus this is for small form fields and very small files. The parser fills a `Multipart` structure
+stream. Thus this is for small form fields and very small files. The parser fills a `MultipartBody` structure
 that points into the current body buffer, and does not copy it:
 
 ```cpp
-Multipart mp;
-if (!protocore_multipart_parse(req, &mp)) {            // false if not multipart, or too big for BODY_BUF_SIZE
+MultipartBody mp;
+if (!Multipart.parse(multipart_work, req, &mp))
+{
     send_text(id, 400, "text/plain", "expected multipart/form-data (and within BODY_BUF_SIZE)");
     return;
 }
-const char *name = protocore_multipart_get_field(&mp, "name");   // a named text part, or nullptr
+const char *name = Multipart.get_field(multipart_work, &mp, "name");
 ```
 
 `mp.part_count` tells you how many parts the parser found. For a large upload that streams directly to a

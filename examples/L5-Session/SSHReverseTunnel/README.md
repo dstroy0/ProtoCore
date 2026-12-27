@@ -27,18 +27,34 @@ Arduino `loop()` task is **not sufficient**. Create a dedicated task, and drive 
 `SshClient.poll()` from it. A build guard enforces the matching minimum stack of the worker:
 
 ```cpp
-static void tunnel_task(void *) {
+static void tunnel_task(void *)
+{
     protocore_ssh_client_cfg cfg = {};
-    cfg.ipv4 = relay_ipv4(); cfg.port = 22; cfg.user = RELAY_USER; // the name, resolved to its address
-    cfg.auth_seed = AUTH_SEED;   // the device's ed25519 seed
-    cfg.host_pin  = HOST_PIN;    // SHA-256 of the relay's host-key blob (pinned)
-    cfg.bind_port = 8022;        // relay listens here
-    cfg.local_port = 80;         // tunneled to our web server
-    protocore_ssh_tunnel_begin(&cfg);
-    for (;;) { protocore_ssh_tunnel_poll(); delay(5); }
+    cfg.ipv4 = relay_ipv4();
+    cfg.port = 22;
+    cfg.user = RELAY_USER;
+    cfg.auth_seed = AUTH_SEED;
+    cfg.host_pin = HOST_PIN;
+    cfg.bind_addr = "";   // the server binds the forward on localhost (GatewayPorts no)
+    cfg.bind_port = 8022; // the server listens here; connections tunnel back to us
+    cfg.local_port = 80;  // bridged to our own web server
+    SshClient.cfg = &cfg;
+    SshClient.begin(protocore_ssh_client_span());
+    for (;;)
+    {
+        SshClient.poll(protocore_ssh_client_span());
+        // Reconnect with a backoff if the server drops us or the pin/auth fails.
+        SshAppClient.state_get(ssh_app_client_work);
+        if (SshAppClientV.state == PROTOCORE_SSH_CLIENT_FAILED)
+        {
+            delay(5000);
+            cfg.ipv4 = relay_ipv4(); // the address of the relay can change while it is down
+            SshClient.cfg = &cfg;
+            SshClient.begin(protocore_ssh_client_span());
+        }
+        delay(5);
+    }
 }
-// 20 KB stack covers the hybrid KEX; begin() and poll() must share this task.
-xTaskCreatePinnedToCore(tunnel_task, "protocore_ssh_tun", 20480, nullptr, 5, nullptr, 0);
 ```
 
 ## The relay's host key is pinned

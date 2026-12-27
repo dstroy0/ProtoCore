@@ -158,14 +158,14 @@ static embed_u32 protocore_opcua_write(embed_u16 ns, embed_u32 id, embed_u32 att
         // Uptime, FreeHeap and Temperature are read-only. Each other id names no variable.
         return (id >= 1 && id <= 3) ? OPCUA_STATUS_BAD_NOT_WRITABLE : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
     }
-    OpcUaVariant *held = &typed[id - OPCUA_TYPED_FIRST];
-    if (value->type != held->type)
+    OpcUaVariant *stored = &typed[id - OPCUA_TYPED_FIRST];
+    if (value->type != stored->type)
     {
         return PROTOCORE_UA_BAD_TYPE_MISMATCH;
     }
     if (value->type != OPCUA_VAR_STRING)
     {
-        *held = *value;
+        *stored = *value;
         return OPCUA_STATUS_GOOD;
     }
     // The decoded String points into the receive buffer. Thus the sketch keeps a copy of its own.
@@ -177,8 +177,8 @@ static embed_u32 protocore_opcua_write(embed_u16 ns, embed_u32 id, embed_u32 att
     const embed_word len = (value->str_len > 0) ? (embed_word)value->str_len : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = value->str, .bytes = len);
     text[len] = '\0';
-    held->str = text;
-    held->str_len = value->str_len;
+    stored->str = text;
+    stored->str_len = value->str_len;
     return OPCUA_STATUS_GOOD;
 }
 

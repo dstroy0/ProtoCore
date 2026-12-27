@@ -148,27 +148,33 @@ static embed_u32 srv_write(embed_u16 ns, embed_u32 id, embed_u32 attr, const Opc
     return (ns == 1 && id == 3) ? OPCUA_STATUS_BAD_NOT_WRITABLE : OPCUA_STATUS_BAD_NODE_ID_UNKNOWN;
 }
 
-static embed_i32 srv_browse(embed_u16 ns, embed_u32 id, OpcUaReference *out, embed_u32 max)
+// Browse resolver: the Objects folder (ns=0;i=85) organizes the two variables. The server asks for one window of the
+// list at a time, and the resolver fills the entries of that window.
+static embed_i32 srv_browse(embed_u16 ns, embed_u32 id, const OpcUaBrowseWindow *window)
 {
     if (ns != 0 || id != 85)
     {
         return -1;
     }
     static const char *names[2] = {"Uptime", "Temperature"};
-    embed_i32 n = 0;
-    for (embed_u32 i = 0; i < 2 && (embed_u32)n < max; i++, n++)
+    for (embed_u32 i = 0; i < 2; i++)
     {
-        out[n].ref_type_id = OPCUA_REFTYPE_ORGANIZES;
-        out[n].is_forward = true;
-        out[n].target_ns = 1;
-        out[n].target_id = i + 1;
-        out[n].browse_name_ns = 1;
-        out[n].browse_name = names[i];
-        out[n].display_name = names[i];
-        out[n].node_class = OPCUA_NODECLASS_VARIABLE;
-        out[n].type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
+        OpcUaReference *out = protocore_opcua_browse_entry(window, i);
+        if (!out)
+        {
+            continue;
+        }
+        out->ref_type_id = OPCUA_REFTYPE_ORGANIZES;
+        out->is_forward = true;
+        out->target_ns = 1;
+        out->target_id = i + 1;
+        out->browse_name_ns = 1;
+        out->browse_name = names[i];
+        out->display_name = names[i];
+        out->node_class = OPCUA_NODECLASS_VARIABLE;
+        out->type_def_id = OPCUA_TYPEDEF_BASE_DATA_VARIABLE;
     }
-    return n;
+    return 2;
 }
 
 // --- client side: send one framed message, read one framed reply over protocore_client ---

@@ -17,13 +17,17 @@ server. Mark a pin `PROTOCORE_GPIO_OUT`, and then the panel can drive it:
 
 ```cpp
 static protocore_gpio_pin gpio_pins[] = {
-    {2,  "Onboard LED", protocore_gpio_dir::PROTOCORE_GPIO_OUT,       0},
-    {0,  "BOOT button", protocore_gpio_dir::PROTOCORE_GPIO_IN_PULLUP, 0},
-    {4,  "Relay",       protocore_gpio_dir::PROTOCORE_GPIO_OUT,       0},
-    {34, "ADC sense",   protocore_gpio_dir::PROTOCORE_GPIO_IN,        0},
+    {2, "Onboard LED", PROTOCORE_GPIO_DIR_OUT, 0},
+    {0, "BOOT button", PROTOCORE_GPIO_DIR_IN_PULLUP, 0},
+    {4, "Relay", PROTOCORE_GPIO_DIR_OUT, 0},
+    {34, "ADC sense", PROTOCORE_GPIO_DIR_IN, 0},
 };
+static const embed_u8 gpio_count = sizeof(gpio_pins) / sizeof(gpio_pins[0]);
 
-protocore_gpio_map_begin(server, "/gpio", gpio_pins, gpio_count); // applies pinMode, adds GET+POST /gpio
+GpioMapV.args.path = "/gpio";
+GpioMapV.args.pins_rw = gpio_pins;
+GpioMapV.args.count = gpio_count;
+GpioMap.begin(gpio_map_work);
 ```
 
 `protocore_gpio_map_begin()` applies `pinMode` for each entry, and registers both the JSON read route and

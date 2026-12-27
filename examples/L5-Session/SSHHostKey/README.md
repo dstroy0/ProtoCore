@@ -58,7 +58,7 @@ Preferences p; p.begin("ssh_host_key", false);
 p.putBytes("priv_der", HOST_KEY_DER, HOST_KEY_DER_LEN);
 p.end();
 // every boot after that:
-protocore_ssh_rsa_load_pubkey();           // loads only the public half
+SshRsa.load_pubkey(protocore_ssh_rsa_span());           // loads only the public half
 ```
 
 Thus the key is not in the firmware image, and you can change it with no new build. You can change it

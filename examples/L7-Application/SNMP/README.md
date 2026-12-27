@@ -15,12 +15,29 @@ drives it, and each buffer is static.
 through a read function, or one that you can write through a write function. Then start the agent:
 
 ```cpp
-protocore_snmp_agent_init("public");              // read-only community
-protocore_snmp_agent_set_rw_community("private"); // authorizes Set
-protocore_snmp_agent_set_system("...desc...", "admin@example.com", "esp32-pc", "lab bench");
-protocore_snmp_agent_add_dynamic(OID_FREE_HEAP, 9, SnmpTag::SNMP_GAUGE32, get_free_heap); // computed each Get
-protocore_snmp_agent_add_integer(OID_LED, 9, 0, set_led);                        // writable
-protocore_snmp_agent_begin_udp(161);
+SnmpAgentV.community.ro = "public"; // read-only community
+SnmpAgent.init(protocore_snmp_agent_span());
+SnmpAgentV.community.rw = "private"; // read-write community (authorizes Set)
+SnmpAgent.set_rw_community(protocore_snmp_agent_span());
+SnmpAgentV.system.descr = "ProtoCore SNMP agent";
+SnmpAgentV.system.contact = "admin@example.com";
+SnmpAgentV.system.name = "esp32-pc";
+SnmpAgentV.system.location = "lab bench";
+SnmpAgentV.system.services = 72;
+SnmpAgent.set_system(protocore_snmp_agent_span());
+SnmpAgentV.object.oid = OID_FREE_HEAP;
+SnmpAgentV.object.oid_len = 9;
+SnmpAgentV.object.type = (embed_u8)SNMP_TAG_SNMP_GAUGE32;
+SnmpAgentV.object.getter = get_free_heap;
+SnmpAgent.add_dynamic(protocore_snmp_agent_span());
+SnmpAgentV.object.oid = OID_LED; // writable
+SnmpAgentV.object.oid_len = 9;
+SnmpAgentV.object.ival = 0;
+SnmpAgentV.object.setter = set_led;
+SnmpAgent.add_integer(protocore_snmp_agent_span());
+
+SnmpAgentV.port = 161;
+SnmpAgent.listen(protocore_snmp_agent_span());
 ```
 
 **Dynamic objects and objects that you can write.** A dynamic read function fills an `SnmpValue` on each
@@ -36,8 +53,8 @@ bool set_led(const SnmpValue *in) {
 ```
 
 **Optional SNMPv3 (USM).** `-DPROTOCORE_ENABLE_SNMP_V3=1` gives an `authPriv` user (HMAC-SHA-256 auth +
-AES-128 privacy): `protocore_snmp_v3_init` / `protocore_snmp_v3_set_boots` /
-`protocore_snmp_v3_set_user`. For an outbound trap notification, see
+AES-128 privacy): `SnmpV3.init` / `SnmpV3.set_boots` /
+`SnmpV3.set_user`. For an outbound trap notification, see
 [SnmpTrap](../SnmpTrap).
 
 ## Build and run
@@ -176,9 +193,15 @@ void setup()
 #if PROTOCORE_ENABLE_SNMP_V3
     // SNMPv3 USM: a single authPriv user (HMAC-SHA-256 + AES-128). For a unique
     // engine ID, derive it from the chip MAC; persist/increment engineBoots in NVS.
-    protocore_snmp_v3_init(nullptr, 0);
-    protocore_snmp_v3_set_boots(1);
-    protocore_snmp_v3_set_user("pc", "authpass12", "privpass12");
+    SnmpV3V.engine.engine_id = EMBED_NULL;
+    SnmpV3V.engine.engine_id_len = 0;
+    SnmpV3.init(protocore_snmp_v3_span());
+    SnmpV3V.engine.boots = 1;
+    SnmpV3.set_boots(protocore_snmp_v3_span());
+    SnmpV3V.user.user = "pc";
+    SnmpV3V.user.auth_pass = "authpass12";
+    SnmpV3V.user.priv_pass = "privpass12";
+    SnmpV3.set_user(protocore_snmp_v3_span());
     Serial.println("SNMPv3 user 'pc' enabled (authPriv: SHA-256 / AES-128)");
 #endif
 
