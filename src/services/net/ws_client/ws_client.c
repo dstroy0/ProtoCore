@@ -17,6 +17,7 @@
 #if PROTOCORE_ENABLE_WS_CLIENT
 
 #include "cellularum_laboro/cellularum_laboro.h"              // cellul.len / cellul.starts
+#include "config/mmgr_config.h"                               // MMGR_CARCER_MAX: the read bound of a set of octets
 #include "crypto/rng/rng.h"                                   // Rng: the key and the Masking-key
 #include "memoria_operor/memoria_operor.h"                    // memor.cpy / memor.cmp / memor.chr
 #include "network_drivers/presentation/codec/base64/base64.h" // Base64.encode (RFC 4648)
