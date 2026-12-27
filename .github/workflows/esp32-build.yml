@@ -102,13 +102,27 @@ jobs:
             \( -name '*.c' -o -name '*.cpp' -o -name '*.h' \) ! -name build_opt.h | sort)
           # lib_deps installs ProtoCore in .pio/libdeps/, beside MMgr, embedded_types and idemIP, as it does for a
           # user. The shims of src/ find each dependency there.
-          pio ci --board="$EX_BOARD" --keep-build-dir --build-dir="$RUNNER_TEMP/image" \
-            --project-option="framework=arduino" \
-            --project-option="extra_scripts=post:$GITHUB_WORKSPACE/tools/ci_tooling/build/pio_link_each_time.py" \
-            --project-option="platform=https://github.com/pioarduino/platform-espressif32.git" \
-            --project-option="lib_deps=file://$GITHUB_WORKSPACE" \
-            --project-option="build_flags=$EX_FLAGS" \
-            "$EX_INO" "${EX_SOURCES[@]}" 2>&1 | tee build.log
+          build() {
+            rm -rf "$RUNNER_TEMP/image"
+            pio ci --board="$EX_BOARD" --keep-build-dir --build-dir="$RUNNER_TEMP/image" \
+              --project-option="framework=arduino" \
+              --project-option="extra_scripts=post:$GITHUB_WORKSPACE/tools/ci_tooling/build/pio_link_each_time.py" \
+              --project-option="platform=https://github.com/pioarduino/platform-espressif32.git" \
+              --project-option="lib_deps=file://$GITHUB_WORKSPACE" \
+              --project-option="build_flags=$EX_FLAGS" \
+              "$EX_INO" "${EX_SOURCES[@]}" 2>&1 | tee build.log
+          }
+          # A host that does not answer stops the installation of a package. The step then starts again, two times at
+          # most. An error of the compiler or of the linker does not start it again.
+          for wait in 20 60 0; do
+            if build; then
+              break
+            fi
+            if [ "$wait" = 0 ] || ! grep -qE 'VCSBaseException|HTTPClientError|Could not connect|Failed to connect' build.log; then
+              exit 1
+            fi
+            sleep "$wait"
+          done
           mkdir -p frag
           python -m tools.ci_tooling.generate.example_footprints fragment build.log frag/footprint.json
       - name: Refuse the C library in the image
