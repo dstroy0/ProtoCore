@@ -54457,7 +54457,6 @@ A full directory of all **7171 test cases**, in **379** test suite directories. 
 
     * **Objective**: sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256
     * **Assertions**:
-      * `Assert equal uint (g_ch_len, feed_client_hello(&CH_FULL))`
       * `Assert equal int (QTLS_WAIT_FINISHED, g_qt.state)`
       * `Assert true (n > 4)`
       * `TEST_ASSERT_EQUAL_HEX8(TLS_HS_SERVER_HELLO, initial[0]);`
@@ -54479,7 +54478,6 @@ A full directory of all **7171 test cases**, in **379** test suite directories. 
 
     * **Objective**: the share is the public half of the configured ephemeral private key
     * **Assertions**:
-      * `Assert equal uint (g_ch_len, feed_client_hello(&CH_FULL))`
       * `Assert equal uint (90u, n)`
       * `TEST_ASSERT_EQUAL_HEX8(0x03, sh[4]); // legacy_version 0x0303`
       * `TEST_ASSERT_EQUAL_HEX8(0x03, sh[5]);`
@@ -54498,7 +54496,6 @@ A full directory of all **7171 test cases**, in **379** test suite directories. 
 
     * **Objective**: the client's (EC)DHE secret, from its own private key and the server's share
     * **Assertions**:
-      * `Assert equal uint (g_ch_len, feed_client_hello(&CH_FULL))`
       * `Assert equal int (QTLS_WAIT_FINISHED, g_qt.state)`
       * `Assert true (Tls13KsV.ok)`
       * `Assert equal memory (QuicTlsServerV.pkt_keys->iv, mine.iv, 12)`
@@ -54520,7 +54517,6 @@ A full directory of all **7171 test cases**, in **379** test suite directories. 
 
     * **Objective**: RFC 9000 sec 18.2 defaults for what the client did not send
     * **Assertions**:
-      * `Assert equal uint (g_ch_len, feed_client_hello(&CH_FULL))`
       * `Assert not null (p)`
       * `TEST_ASSERT_EQUAL_UINT64(1048576u, p->initial_max_data);`
       * `TEST_ASSERT_EQUAL_UINT64(8u, p->initial_max_streams_bidi);`
@@ -54563,7 +54559,6 @@ A full directory of all **7171 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert equal int (QTLS_FAILED, g_qt.state)`
       * `TEST_ASSERT_EQUAL_UINT8(10, g_qt.alert); // unexpected_message`
-      * `Assert equal uint (g_ch_len, feed_client_hello(&CH_FULL))`
       * `Assert equal int (QTLS_FAILED, g_qt.state)`
       * `TEST_ASSERT_EQUAL_UINT8(10, g_qt.alert);`
   </details>
@@ -54583,7 +54578,6 @@ A full directory of all **7171 test cases**, in **379** test suite directories. 
     <summary><b>test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends</b></summary>
 
     * **Assertions**:
-      * `Assert equal uint (g_ch_len, feed_client_hello(&o))`
       * `Assert equal int (QTLS_WAIT_FINISHED, g_qt.state)`
       * `Assert false (parsed.is_hrr)`
   </details>
@@ -54592,7 +54586,6 @@ A full directory of all **7171 test cases**, in **379** test suite directories. 
     <summary><b>test_pqc_the_hybrid_takes_its_own_x25519_key</b></summary>
 
     * **Assertions**:
-      * `Assert equal uint (g_ch_len, feed_client_hello(&o))`
       * `Assert equal int (QTLS_WAIT_FINISHED, g_qt.state)`
       * `Assert false (parsed.is_hrr)`
   </details>
