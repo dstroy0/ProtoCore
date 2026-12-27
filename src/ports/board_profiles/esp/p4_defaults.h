@@ -74,11 +74,30 @@
 #ifndef PROTOCORE_AES_RST_BIT
 #define PROTOCORE_AES_RST_BIT (1u << 16) // REG_RST_EN_AES
 #endif
-#ifndef PROTOCORE_SHA_HOLD_REG
-#define PROTOCORE_SHA_HOLD_REG 0x500E60C8u
+// The resets of the blocks that keep SHA and AES in reset too. esp_crypto_reset.h has which block keeps which one.
+#ifndef PROTOCORE_DS_RST_REG
+#define PROTOCORE_DS_RST_REG 0x500E60C8u // HP_SYS_CLKRST_HP_RST_EN2_REG
 #endif
-#ifndef PROTOCORE_SHA_HOLD_CLEAR
-#define PROTOCORE_SHA_HOLD_CLEAR 0u
+#ifndef PROTOCORE_DS_RST_BIT
+#define PROTOCORE_DS_RST_BIT (1u << 17) // REG_RST_EN_DS
+#endif
+#ifndef PROTOCORE_HMAC_RST_REG
+#define PROTOCORE_HMAC_RST_REG 0x500E60C8u // HP_SYS_CLKRST_HP_RST_EN2_REG
+#endif
+#ifndef PROTOCORE_HMAC_RST_BIT
+#define PROTOCORE_HMAC_RST_BIT (1u << 19) // REG_RST_EN_HMAC
+#endif
+#ifndef PROTOCORE_ECDSA_RST_REG
+#define PROTOCORE_ECDSA_RST_REG 0x500E60C8u // HP_SYS_CLKRST_HP_RST_EN2_REG
+#endif
+#ifndef PROTOCORE_ECDSA_RST_BIT
+#define PROTOCORE_ECDSA_RST_BIT (1u << 20) // REG_RST_EN_ECDSA
+#endif
+#ifndef PROTOCORE_CRYPTO_RST_REG
+#define PROTOCORE_CRYPTO_RST_REG 0x500E60C8u // HP_SYS_CLKRST_HP_RST_EN2_REG
+#endif
+#ifndef PROTOCORE_CRYPTO_RST_BIT
+#define PROTOCORE_CRYPTO_RST_BIT (1u << 14) // REG_RST_EN_CRYPTO
 #endif
 
 // --- Sizing (largest no-PSRAM bump: 768 KB L2MEM + fast dual core) ---

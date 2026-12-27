@@ -2935,6 +2935,21 @@ protocore_env(native_enocean_esp3
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The start of the SHA and AES accelerators of an ESP die (ports/esp) over a model of the registers.
+protocore_env(native_esp_crypto_reset
+  SUITE unit/ports/esp/test_crypto_reset
+  SOURCES
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # The order of the argument words of a format call on a 32-bit ESP die.
 protocore_env(native_esp_format_words
   SUITE unit/src/ports/esp/esp_format_words/test_esp_format_words

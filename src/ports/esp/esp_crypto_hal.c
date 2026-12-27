@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,16 +22,22 @@
 #include "esp_crypto_lock.h"         // the lock that the crypto library of the vendor takes
 #include "esp_private/periph_ctrl.h" // the lock of the clock and reset registers
 
-// Is the accelerator already clocked (and, where applicable, powered)? Reads clock-domain registers only,
-// which are always accessible even when the RSA block itself is unclocked.
+// Does the accelerator run? It does when its clock is on, no reset has it, and its memory has power where the die has a
+// switch for that. The sibling blocks also keep it in reset. The registers are of the clock domain, and a read of them
+// always works.
 static embed_bool rsa_is_up(void)
 {
-    const embed_bool clocked = (PROTOCORE_RSA_RD(PROTOCORE_RSA_CLK_REG) & PROTOCORE_RSA_CLK_BIT) != 0u;
+    embed_bool runs = (PROTOCORE_RSA_RD(PROTOCORE_RSA_CLK_REG) & PROTOCORE_RSA_CLK_BIT) != 0u;
+    runs = runs && (PROTOCORE_RSA_RD(PROTOCORE_RSA_RST_REG) & PROTOCORE_RSA_RST_BIT) == 0u;
+    runs = runs && (PROTOCORE_RSA_RD(PROTOCORE_RSA_HOLD_REG) & PROTOCORE_RSA_HOLD_CLEAR) == 0u;
+#ifdef PROTOCORE_RSA_HOLD2_REG
+    runs = runs && (PROTOCORE_RSA_RD(PROTOCORE_RSA_HOLD2_REG) & PROTOCORE_RSA_HOLD2_CLEAR) == 0u;
+#endif
 #if PROTOCORE_RSA_HAS_PD
     const embed_bool powered = (PROTOCORE_RSA_RD(PROTOCORE_RSA_PD_REG) & PROTOCORE_RSA_PD_DOWN_BIT) == 0u;
-    return clocked && powered;
+    return runs && powered;
 #else
-    return clocked;
+    return runs;
 #endif
 }
 

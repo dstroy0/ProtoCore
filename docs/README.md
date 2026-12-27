@@ -979,6 +979,7 @@ src/
 │   │   ├── esp_crypto_engines.c
 │   │   ├── esp_crypto_hal.c
 │   │   ├── esp_crypto_hal.h
+│   │   ├── esp_crypto_reset.h
 │   │   ├── esp_dump_hash.c
 │   │   ├── esp_file.c
 │   │   ├── esp_file.h

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -73,11 +73,18 @@
 #ifndef PROTOCORE_AES_RST_BIT
 #define PROTOCORE_AES_RST_BIT (1u << 1) // SYSTEM_CRYPTO_AES_RST
 #endif
-#ifndef PROTOCORE_SHA_HOLD_REG
-#define PROTOCORE_SHA_HOLD_REG 0x600C0024u // SYSTEM_PERIP_RST_EN1_REG (same reg)
+// The resets of the blocks that keep SHA and AES in reset too. esp_crypto_reset.h has which block keeps which one.
+#ifndef PROTOCORE_DS_RST_REG
+#define PROTOCORE_DS_RST_REG 0x600C0024u // SYSTEM_PERIP_RST_EN1_REG
 #endif
-#ifndef PROTOCORE_SHA_HOLD_CLEAR
-#define PROTOCORE_SHA_HOLD_CLEAR ((1u << 4) | (1u << 5)) // SYSTEM_CRYPTO_DS_RST | SYSTEM_CRYPTO_HMAC_RST
+#ifndef PROTOCORE_DS_RST_BIT
+#define PROTOCORE_DS_RST_BIT (1u << 4) // SYSTEM_CRYPTO_DS_RST
+#endif
+#ifndef PROTOCORE_HMAC_RST_REG
+#define PROTOCORE_HMAC_RST_REG 0x600C0024u // SYSTEM_PERIP_RST_EN1_REG
+#endif
+#ifndef PROTOCORE_HMAC_RST_BIT
+#define PROTOCORE_HMAC_RST_BIT (1u << 5) // SYSTEM_CRYPTO_HMAC_RST
 #endif
 
 // --- Vector unit ---

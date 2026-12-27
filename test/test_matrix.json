@@ -7036,6 +7036,16 @@
         "pre:test/ensure_test_keys.py"
       ]
     },
+    "native_esp_crypto_reset": {
+      "desc": "The start of the SHA and AES accelerators of an ESP die (ports/esp) over a model of the registers.\nA software restart can leave a reset over a block that has its clock, and that block gives zeros.",
+      "src": [
+        "-<*>",
+        "+<ports/portable/portable_platform.c>"
+      ],
+      "tests": [
+        "unit/ports/esp/test_crypto_reset"
+      ]
+    },
     "native_protocore_header": {
       "desc": "protocore.h with features that share a name or a buffer.\nThe SSH server is with the upload of a file. The server of WebSocket is with its client. The trace capture has its default window.",
       "flags": [

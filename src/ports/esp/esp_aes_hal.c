@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,18 +19,23 @@
 
 #if IDEMIP_AES_ENGINE
 
+#include "ports/esp/esp_crypto_reset.h" // the resets of the sibling blocks
+
 #include "esp_crypto_lock.h"         // the lock that the crypto library of the vendor takes
 #include "esp_private/periph_ctrl.h" // the lock of the clock and reset registers
 #include "esp_system.h"              // esp_system_abort
 
-// Is the accelerator already clocked? Reads clock-domain registers only, which are always accessible
-// even when the AES block itself is unclocked.
+// Does the accelerator run? It does when its clock is on and no reset has it. The registers are of the clock domain,
+// and a read of them always works.
 static embed_bool aes_is_up(void)
 {
-    return (PROTOCORE_HW_RD(PROTOCORE_AES_CLK_REG) & PROTOCORE_AES_CLK_BIT) != 0u;
+    const embed_bool clocked = (PROTOCORE_HW_RD(PROTOCORE_AES_CLK_REG) & PROTOCORE_AES_CLK_BIT) != 0u;
+    const embed_bool in_reset = (PROTOCORE_HW_RD(PROTOCORE_AES_RST_REG) & PROTOCORE_AES_RST_BIT) != 0u;
+    return (embed_bool)(clocked && !in_reset && !protocore_hw_aes_on_hold());
 }
 
-// Start the block: its clock, then a pulse of its reset.
+// Start the block: its clock, then a pulse of its reset. It also ends the resets of the sibling blocks that keep it in
+// reset.
 // The caller has the lock of periph_rcc_enter, because these registers have bits of other blocks.
 static void aes_bring_up(void)
 {
@@ -44,6 +49,8 @@ static void aes_bring_up(void)
     v = PROTOCORE_HW_RD(PROTOCORE_AES_RST_REG);
     v &= ~PROTOCORE_AES_RST_BIT; // deassert AES reset
     PROTOCORE_HW_WR(PROTOCORE_AES_RST_REG, v);
+
+    protocore_hw_aes_end_hold();
 }
 
 void protocore_aes_hw_acquire(void)

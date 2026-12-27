@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,8 +38,7 @@
 #endif
 
 // --- SHA accelerator register map --- This file names the die. Thus this file gives the values, and the driver reads
-// only these names. Clock and reset share one PCR register, and no other bit holds SHA. Thus the hold-clear mask is
-// empty.
+// only these names. Clock and reset share one PCR register.
 #ifndef PROTOCORE_SHA_BASE
 #define PROTOCORE_SHA_BASE 0x60089000u
 #endif
@@ -73,11 +72,18 @@
 #ifndef PROTOCORE_AES_RST_BIT
 #define PROTOCORE_AES_RST_BIT (1u << 1) // PCR_AES_RST_EN
 #endif
-#ifndef PROTOCORE_SHA_HOLD_REG
-#define PROTOCORE_SHA_HOLD_REG 0x600960CCu
+// The resets of the blocks that keep SHA and AES in reset too. esp_crypto_reset.h has which block keeps which one.
+#ifndef PROTOCORE_DS_RST_REG
+#define PROTOCORE_DS_RST_REG 0x600960E0u // PCR_DS_CONF_REG
 #endif
-#ifndef PROTOCORE_SHA_HOLD_CLEAR
-#define PROTOCORE_SHA_HOLD_CLEAR 0u
+#ifndef PROTOCORE_DS_RST_BIT
+#define PROTOCORE_DS_RST_BIT (1u << 1) // PCR_DS_RST_EN
+#endif
+#ifndef PROTOCORE_HMAC_RST_REG
+#define PROTOCORE_HMAC_RST_REG 0x600960E4u // PCR_HMAC_CONF_REG
+#endif
+#ifndef PROTOCORE_HMAC_RST_BIT
+#define PROTOCORE_HMAC_RST_BIT (1u << 1) // PCR_HMAC_RST_EN
 #endif
 
 #include "medium_sram_sizing.h"

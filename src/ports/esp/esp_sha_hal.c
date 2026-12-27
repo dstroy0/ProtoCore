@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,19 +19,24 @@
 
 #if IDEMIP_SHA_ENGINE
 
+#include "ports/esp/esp_crypto_reset.h" // the resets of the sibling blocks
+
 #include "esp_crypto_lock.h"         // the lock that the crypto library of the vendor takes
 #include "esp_private/periph_ctrl.h" // the lock of the clock and reset registers
 #include "esp_system.h"              // esp_system_abort
 
-// Is the accelerator already clocked? Reads clock-domain registers only, which are always accessible
-// even when the SHA block itself is unclocked.
+// Does the accelerator run? It does when its clock is on and no reset has it. A sibling block can also keep it in
+// reset. A software restart leaves the clock on and those siblings in reset, and SHA then gives zeros for each digest.
+// Thus the clock alone is no answer. The registers are of the clock domain, and a read of them always works.
 static embed_bool sha_is_up(void)
 {
-    return (PROTOCORE_HW_RD(PROTOCORE_SHA_CLK_REG) & PROTOCORE_SHA_CLK_BIT) != 0u;
+    const embed_bool clocked = (PROTOCORE_HW_RD(PROTOCORE_SHA_CLK_REG) & PROTOCORE_SHA_CLK_BIT) != 0u;
+    const embed_bool in_reset = (PROTOCORE_HW_RD(PROTOCORE_SHA_RST_REG) & PROTOCORE_SHA_RST_BIT) != 0u;
+    return (embed_bool)(clocked && !in_reset && !protocore_hw_sha_on_hold());
 }
 
-// Start the block: its clock, then a pulse of its reset. It also ends the reset of the DS and HMAC
-// blocks, because each of them keeps the SHA block in reset.
+// Start the block: its clock, then a pulse of its reset. It also ends the resets of the
+// sibling blocks that keep it in reset.
 // The caller has the lock of periph_rcc_enter, because these registers have bits of other blocks.
 static void sha_bring_up(void)
 {
@@ -46,11 +51,7 @@ static void sha_bring_up(void)
     v &= ~PROTOCORE_SHA_RST_BIT; // deassert SHA reset
     PROTOCORE_HW_WR(PROTOCORE_SHA_RST_REG, v);
 
-#if PROTOCORE_SHA_HOLD_CLEAR
-    v = PROTOCORE_HW_RD(PROTOCORE_SHA_HOLD_REG);
-    v &= ~(uint32_t)PROTOCORE_SHA_HOLD_CLEAR; // release the sibling resets (DS / HMAC) that would hold SHA in reset
-    PROTOCORE_HW_WR(PROTOCORE_SHA_HOLD_REG, v);
-#endif
+    protocore_hw_sha_end_hold();
 }
 
 void protocore_sha_hw_acquire(void)
