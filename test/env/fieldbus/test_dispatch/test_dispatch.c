@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -6,6 +6,7 @@
 #include "network_drivers/transport/tcp/common/common.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore.h"
+#include "verba_scribo/verba_scribo.h"
 
 #include "rx_feed.h"
 #include <unity.h>
@@ -385,6 +386,67 @@ void test_a_websocket_route_with_no_handler_set_is_not_found(void)
                                     .other_cap = MMGR_CARCER_MAX));
 }
 
+#if PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_WS_DEFLATE
+
+static embed_bool upgrade_takes(const char *offer)
+{
+    static char request[384];
+    size_t at = 0u;
+    static const char HEAD[] = "GET /wsd HTTP/1.1\r\nHost: h\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                               "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                               "Sec-WebSocket-Extensions: ";
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = request, .cap = sizeof(request), .at = at, .text = HEAD);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = request, .cap = sizeof(request), .at = at, .text = offer);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = request, .cap = sizeof(request), .at = at,
+                    .text = "\r\n\r\n");
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = request, .cap = sizeof(request), .at = at);
+    Ws.init(protocore_ws_span());
+    on_ws("/wsd", NULL, ws_message, NULL);
+    tcp_capture_reset();
+    feed_and_handle(0, request);
+    TEST_ASSERT_NOT_NULL_MESSAGE(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
+                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = "101 Switching Protocols",
+                                            .other_cap = MMGR_CARCER_MAX),
+                                 offer);
+    const embed_bool taken =
+        (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = "permessage-deflate", .other_cap = MMGR_CARCER_MAX) != NULL);
+    Ws.init(protocore_ws_span());
+    return taken;
+}
+
+// RFC 6455 sec 9: "A server MUST NOT respond with any extension not requested by the client."
+//
+// RFC 7692 sec 7.1.2.1: a server that takes an offer with server_max_window_bits answers with that parameter. This
+// server has one size of window. Thus it does not take such an offer. It does not
+// take an offer whose end the parser cut.
+void test_a_compression_offer_that_the_server_can_obey(void)
+{
+    set_millis(1);
+    static const char *const TAKEN[] = {
+        "permessage-deflate",
+        "permessage-deflate; client_max_window_bits",
+        "a, permessage-deflate ;client_max_window_bits",
+    };
+    static const char *const LEFT[] = {
+        "x-permessage-deflate",
+        "permessage-deflate-frame",
+        "foo; mode=permessage-deflate",
+        "permessage-deflate; server_max_window_bits=10",
+        "permessage-deflate; client_no_context_takeover; server_max_window_bits=10",
+    };
+    for (size_t index = 0u; index < sizeof(TAKEN) / sizeof(TAKEN[0]); index++)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(upgrade_takes(TAKEN[index]), TAKEN[index]);
+    }
+    for (size_t index = 0u; index < sizeof(LEFT) / sizeof(LEFT[0]); index++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(upgrade_takes(LEFT[index]), LEFT[index]);
+    }
+}
+
+#endif
+
 #if PROTOCORE_ENABLE_CSRF
 
 static embed_bool answer_has(const char *text)
@@ -463,6 +525,9 @@ int main()
 #endif
     RUN_TEST(test_an_allow_list_with_no_room_keeps_its_text);
     RUN_TEST(test_a_websocket_route_with_no_handler_set_is_not_found);
+#if PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_WS_DEFLATE
+    RUN_TEST(test_a_compression_offer_that_the_server_can_obey);
+#endif
 #if PROTOCORE_ENABLE_CSRF
     RUN_TEST(test_the_csrf_endpoint_gives_a_token);
     RUN_TEST(test_the_csrf_endpoint_with_no_secret_answers_500);

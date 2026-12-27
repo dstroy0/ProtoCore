@@ -264,6 +264,7 @@ src/ports/idemip/idemip_net.c:net_udp_act 64fb8b5e11c0 178b29eba065
 src/ports/idemip/idemip_net.c:net_udp_send 550acd7bf4d7 178b29eba065
 src/ports/idemip/idemip_net.c:protocore_net_connect 309a39af8891 178b29eba065
 src/ports/idemip/idemip_net.c:protocore_net_pass 95eadad510a4 178b29eba065
+src/server/io/websocket_sse/websocket_sse.c:has_deflate_offer 777beb9bc8b7 8eee10987b48
 src/services/iot/coap/coap/coap.c:accept_check aa1d28bd7aa3 -
 src/services/iot/coap/coap/coap.c:append_opt 42cb59a3e004 -
 src/services/iot/coap/coap/coap.c:client_ip 56570b6f2ebe -
@@ -12093,7 +12094,6 @@ RFC6455-7.4.1-MUST-1 c8ea50db
 RFC6455-7.4.1-MUST-2 34a426d5
 RFC6455-7.4.1-SHOULD-1 4a0032d7
 RFC6455-7.4.1-MUST-3 b4cff377
-RFC6455-9-MUST-1 0e2b88db
 RFC6455-9-MUST-2 4d8d05a9
 RFC6455-9.1-MUST-1 c60eaf44
 RFC6455-9.1-MUST-2 57fddd6d

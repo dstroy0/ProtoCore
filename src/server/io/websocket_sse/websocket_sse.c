@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -116,6 +116,45 @@ void ws_send_version_required(uint8_t slot_id)
     protocore_resp_close(slot_id, protocore_resp_head(slot_id, resp, sizeof(resp) - 1u, EMBED_TRUE));
 }
 
+#if PROTOCORE_ENABLE_WS_DEFLATE
+// Whether the list of the client has an offer of permessage-deflate that this server can obey. The list has commas
+// between the offers, and an offer has a semicolon before each parameter (RFC 6455 sec 9.1).
+//
+// RFC 6455 sec 9: "A server MUST NOT respond with any extension not requested by the client."
+//
+// RFC 7692 sec 7.1.2.1: a server that takes an offer with server_max_window_bits answers with that parameter, and it
+// keeps its window in that size. The compressor here has one size of window. Thus the server does not take such an
+// offer. The parser cuts a value at MAX_VAL_LEN. The last offer of a full value can thus have a parameter that is not
+// here, and the server does not take it.
+static embed_bool has_deflate_offer(const char *offers)
+{
+    static const char NAME[] = "permessage-deflate";
+    static const char WINDOW[] = "server_max_window_bits";
+    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = offers, .cap = MAX_VAL_LEN);
+    size_t at = 0u;
+    while (at < whole)
+    {
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = offers + at, .cap = whole - at, .other = " \t,",
+                         .other_cap = 4u);
+        const char *const offer = offers + at;
+        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = offer, .cap = whole - at,
+                                         .other = ",", .other_cap = 2u);
+        const size_t name =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = offer, .cap = length, .other = " \t;", .other_cap = 4u);
+        const embed_bool cut = (embed_bool)(at + length >= MAX_VAL_LEN - 1u);
+        if (!cut && name == sizeof(NAME) - 1u &&
+            EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = offer, .other = NAME, .cap = name) >= name &&
+            !EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = offer, .cap = length, .other = WINDOW,
+                        .other_cap = sizeof(WINDOW)))
+        {
+            return EMBED_TRUE;
+        }
+        at += length + 1u;
+    }
+    return EMBED_FALSE;
+}
+#endif
+
 /**
  * @brief Send the HTTP 101 Switching Protocols answer, and give the connection to the frame parser.
  */
@@ -148,9 +187,7 @@ int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint
     const char *http_parser_text2 =
         HttpParser.get_header(protocore_http_parser_span(), req, "Sec-WebSocket-Extensions");
     const char *ws_ext = http_parser_text2;
-    embed_bool pmd = ws_ext && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = ws_ext, .cap = MAX_VAL_LEN,
-                                          .other = "permessage-deflate", .other_cap = sizeof("permessage-deflate"),
-                                          .ci = EMBED_FALSE);
+    const embed_bool pmd = (embed_bool)(ws_ext && has_deflate_offer(ws_ext));
     WsV.pmd = pmd;
 #endif
     // The channel is the session layer's. It takes the number, and binds it to this connection. It comes before the
