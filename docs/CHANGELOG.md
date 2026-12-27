@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`5eaef72`](https://github.com/dstroy0/ProtoCore/commit/5eaef72c78ff19747eb8e734a4297de1fe6af39c))
 - update CHANGELOG.md [skip ci] ([`5c565b5`](https://github.com/dstroy0/ProtoCore/commit/5c565b56839eb7f216c18fc42b59014b161e443b))
 - update CHANGELOG.md [skip ci] ([`cd8577c`](https://github.com/dstroy0/ProtoCore/commit/cd8577c2c2fee67a1696e2be8b5fbfd6e8fa4e8a))
 - update CHANGELOG.md [skip ci] ([`fec3cae`](https://github.com/dstroy0/ProtoCore/commit/fec3caecc7d6dbe9687c9542f419dbe29070fd93))
@@ -24,6 +25,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The classes of the loops are of the files in the tree. ([`90f2714`](https://github.com/dstroy0/ProtoCore/commit/90f271455cd958496434687a189ce87a16323df2))
 - Each loop that no macro bounds has a class that says what bounds it. ([`3c999b9`](https://github.com/dstroy0/ProtoCore/commit/3c999b94a985a55059f5a441befa5de6152ab84a))
 - Each entry that a test calls has its longest measured time in the table. ([`b98519a`](https://github.com/dstroy0/ProtoCore/commit/b98519a55cd7d02c66a40c03f5bf0f13255ce6ef))
 - The WebSocket client includes the header of MMgr that has the bound of its texts. ([`9cb3635`](https://github.com/dstroy0/ProtoCore/commit/9cb3635ba5e10f56cf6ff5e8239309beec9c8548))
@@ -45,6 +47,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`53fd847`](https://github.com/dstroy0/ProtoCore/commit/53fd8477c7a5dca6020ae5fe98ba5e4a5267ebbe))
 - update the ESP32 build footprint table [skip ci] ([`8cba905`](https://github.com/dstroy0/ProtoCore/commit/8cba9059cd7a4f1630301d478119e267bbafa595))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`04c4ed2`](https://github.com/dstroy0/ProtoCore/commit/04c4ed2b039c66dca1caf07244773cf65770bbe4))
 - update the ESP32 build footprint table [skip ci] ([`0aa4643`](https://github.com/dstroy0/ProtoCore/commit/0aa4643706a326f62f09a363880e08d7a2877aaf))
