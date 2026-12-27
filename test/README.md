@@ -34794,7 +34794,7 @@ A full directory of all **7137 test cases**, in **377** test suite directories. 
 
     * **Objective**: now <= 0 states there is no wall clock.
     * **Assertions**:
-      * `Assert true (time_valid(1500000000L, 0));  // inside [nbf, exp)`
+      * `Assert true (time_valid(1500000000L, 0))`
       * `Assert true (time_valid(1000000000L, 0))`
       * `Assert false (time_valid(999999999L, 0))`
       * `Assert true (time_valid(999999999L, 1))`
