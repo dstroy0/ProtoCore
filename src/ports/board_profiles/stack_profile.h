@@ -33,9 +33,9 @@
  * there. No die has a number of its own.
  *
  * Each count below that grows with the connections comes from this number, and idemIP and ProtoCore both read it here.
- * The receive buffers are more than the frames that the stack can hold back. Those are the IPv4 and IPv6 fragments, one
- * segment out of order for each connection, and the frames that wait on ARP. Two fragments hold a packet of 1500
- * octets, which a node must accept (RFC 8200 sec 4.5).
+ * The receive buffers are two more than the frames that the stack can hold back. Those are the IPv4 and IPv6
+ * fragments, and one segment out of order for each connection. Of the two, the application reads one and the engine
+ * fills one. Two fragments hold a packet of 1500 octets, which a node must accept (RFC 8200 sec 4.5).
  */
 #if defined(CONFIG_IDF_TARGET)
 #ifndef MAX_CONNS
@@ -82,8 +82,10 @@
 #ifndef IDEMIP_TCP_OOSEQ_SEGS
 #define IDEMIP_TCP_OOSEQ_SEGS 1u
 #endif
+
+// The adapter queues no frame behind an ARP REQUEST. Thus the table of those frames has no row.
 #ifndef IDEMIP_ARP_PENDING
-#define IDEMIP_ARP_PENDING 1u
+#define IDEMIP_ARP_PENDING 0u
 #endif
 
 // The adapter copies a frame that waits on ND into a buffer of its own.

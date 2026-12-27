@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -109,7 +109,7 @@ typedef struct TcpConn
 // timer, because a pool index is not a socket, and has no quiet period to wait out.
 
 _Static_assert(MAX_CONNS <= MMGR_RING_LOCULI,
-               "every connection slot is a loculus; raise MMGR_RING_LOCULI (and MMGR_RING_WORDS) with MAX_CONNS");
+               "every connection slot is a loculus; raise MMGR_RING_LOCULI with MAX_CONNS");
 
 /**
  * @brief Access-point IPv4 address (network byte order), for the STA/AP interface tag.

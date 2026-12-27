@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,8 +15,8 @@
  * replaces a value here.
  *
  * The receive buffers of each interface are PROTOCORE_RX_BUFFERS, from src/ports/board_profiles/stack_profile.h,
- * the part of the board profile that idemIP reads. The pin budget below keeps IDEMIP_MAX_PINNED_FRAMES under
- * that count, as idemip_config.h asserts. The budget is 8 IPv4 fragments, 4 IPv6 fragments, and 2 segments
+ * the part of the board profile that idemIP reads. The pin budget below keeps IDEMIP_MAX_PINNED_FRAMES two
+ * under that count, as idemip_config.h asserts. The budget is 8 IPv4 fragments, 4 IPv6 fragments, and 2 segments
  * out of order on each of the 5 TCP connections. With the 4 frames that wait on ARP and the 4 that wait on
  * ND, the budget is 30.
  *

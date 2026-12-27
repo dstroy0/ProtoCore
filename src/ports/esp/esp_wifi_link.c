@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -32,7 +32,7 @@
 EMBED_BEGIN_DECLS
 
 _Static_assert(IDEMIP_RX_DESCRIPTORS <= MMGR_RING_LOCULI,
-               "each receive buffer is a loculus; raise MMGR_RING_LOCULI (and MMGR_RING_WORDS) with the buffers");
+               "each receive buffer is a loculus; raise MMGR_RING_LOCULI with the buffers");
 _Static_assert(IDEMIP_RX_DESCRIPTORS <= 256u, "the byte stream carries the number of a receive buffer in one octet");
 
 // The receive ring: its loculi are the receive buffers, and its byte stream holds the number of each filled buffer.

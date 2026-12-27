@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -390,9 +390,9 @@
 // Scales with the listener count and the ring. No key material. Thus the plaintext end.
 //
 // Proved against sizeof(struct UdpListenerStorage) by a static_assert in udp/server/server.c. One ring of MMgr:
-// MMGR_RING_WORDS machine words. The header mmgr_settings.h gives that count to MMgr and to this header. The
+// MMGR_RING_WORDS machine words. MMgr takes that count from MMGR_RING_LOCULI of mmgr_settings.h. The
 // static_assert behind each borrow that uses it proves it against the size of the ring type.
-#include "mmgr_settings.h" // MMGR_RING_WORDS: the size of one ring of MMgr.
+#include "memoria_anularis/memoria_anularis.h" // MMGR_RING_WORDS: the size of one ring of MMgr.
 #define PROTOCORE_RING_STORAGE_BYTES ((size_t)MMGR_RING_WORDS * sizeof(size_t))
 
 #ifndef PROTOCORE_UDP_LISTENER_BORROW
