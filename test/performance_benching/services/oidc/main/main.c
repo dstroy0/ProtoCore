@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OIDC RS256 ID-token verifier (services/security/oidc): the pure
@@ -54,16 +54,24 @@ static const char *ISS = "https://issuer.example";
 static const char *AUD = "client-123";
 static const uint32_t NOW = 1700000100; // after iat(1700000000), before exp(4102444800)
 
+static uint8_t oidc_work[16]; // the borrow an entry takes; Oidc never reads it
+
 void dbench_run(void)
 {
     // Pre-resolve the signing key once so pc_oidc_verify_with_key benches the crypto path in
     // isolation (the JWKS scan/decode is timed separately by pc_oidc_jwks_find below).
-    protocore_oidc_key key;
-    key.loaded = EMBED_FALSE;
-    embed_bool key_ok = pc_oidc_jwks_find(K_JWKS, "test-key-1", &key);
+    OidcV.key.rsa.loaded = EMBED_FALSE;
+    OidcV.key.jwks = K_JWKS;
+    OidcV.key.kid = "test-key-1";
+    Oidc.jwks_find(oidc_work);
+    const embed_bool key_ok = OidcV.ok;
 
     const size_t tok_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (K_TOK_VALID), .cap = MMGR_CARCER_MAX);
-    char kid[PROTOCORE_OIDC_KID_LEN];
+    OidcV.token = K_TOK_VALID;
+    OidcV.token_len = tok_len;
+    OidcV.expect.iss = ISS;
+    OidcV.expect.aud = AUD;
+    OidcV.expect.now_unix = NOW;
 
     for (;;)
     {
@@ -81,14 +89,12 @@ void dbench_run(void)
         volatile int sink = 0;
 
         // Cheap parse ops (no crypto): large N.
-        DBENCH_OP("pc_oidc_token_kid", 20000, sink += (int)pc_oidc_token_kid(K_TOK_VALID, tok_len, kid, sizeof(kid)));
-        DBENCH_OP("pc_oidc_jwks_find", 5000, sink += (int)pc_oidc_jwks_find(K_JWKS, "test-key-1", &key));
+        DBENCH_OP("Oidc.token_kid", 20000, (Oidc.token_kid(oidc_work), sink += (int)OidcV.ok));
+        DBENCH_OP("Oidc.jwks_find", 5000, (Oidc.jwks_find(oidc_work), sink += (int)OidcV.ok));
 
         // Crypto-bearing verify ops: real RSA-2048 public-key modexp -> small N (cf. ssh_rsa verify).
-        DBENCH_OP("pc_oidc_verify_with_key", 64,
-                  sink += (int)pc_oidc_verify_with_key(K_TOK_VALID, tok_len, &key, ISS, AUD, NOW, NULL));
-        DBENCH_OP("pc_oidc_verify (end-to-end)", 64,
-                  sink += (int)pc_oidc_verify(K_TOK_VALID, tok_len, K_JWKS, ISS, AUD, NOW, NULL));
+        DBENCH_OP("Oidc.verify_with_key", 64, (Oidc.verify_with_key(oidc_work), sink += (int)OidcV.result));
+        DBENCH_OP("Oidc.verify (end-to-end)", 64, (Oidc.verify(oidc_work), sink += (int)OidcV.result));
 
         (void)sink;
         DBENCH_DONE();

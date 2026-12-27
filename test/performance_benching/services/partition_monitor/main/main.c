@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the flash partition-map monitor (server/storage/partition_monitor):
@@ -50,10 +50,14 @@ void dbench_run(void)
         volatile uint32_t sink = 0;
         volatile int jsink = 0;
 
-        DBENCH_OP("protocore_partition_kind app (ota)", 200000,
-                  sink += (uint32_t)protocore_partition_kind(app_type, app_sub)[0]);
-        DBENCH_OP("protocore_partition_kind data (littlefs)", 200000,
-                  sink += (uint32_t)protocore_partition_kind(dat_type, dat_sub)[0]);
+        PartitionMonitorV.kind_args.type = app_type;
+        PartitionMonitorV.kind_args.subtype = app_sub;
+        DBENCH_OP("PartitionMonitor.kind app (ota)", 200000,
+                  (PartitionMonitor.kind(partition_monitor_work), sink += (uint32_t)PartitionMonitorV.text[0]));
+        PartitionMonitorV.kind_args.type = dat_type;
+        PartitionMonitorV.kind_args.subtype = dat_sub;
+        DBENCH_OP("PartitionMonitor.kind data (littlefs)", 200000,
+                  (PartitionMonitor.kind(partition_monitor_work), sink += (uint32_t)PartitionMonitorV.text[0]));
 
         // Serializer throughput: report MB/s over the JSON produced for the full 7-entry table.
         PartitionMonitorV.json_args.parts = table;

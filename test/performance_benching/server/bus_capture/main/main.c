@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CAN listen-only capture framing (server/signaling/bus_capture):
@@ -70,8 +70,12 @@ void dbench_run(void)
         BusCaptureV.can_to_socketcan_args.cap = sizeof(out);
         DBENCH_BULK("can_to_socketcan std8", 100000, PROTOCORE_SOCKETCAN_FRAME_LEN,
                     (BusCapture.can_to_socketcan(protocore_bus_capture_span()), sink += BusCaptureV.n));
-        DBENCH_OP("can_to_socketcan ext2", 100000, sink += can_to_socketcan(&ext2, out, sizeof(out)));
-        DBENCH_OP("can_to_socketcan rtr4", 100000, sink += can_to_socketcan(&rtr4, out, sizeof(out)));
+        BusCaptureV.can_to_socketcan_args.f = &ext2;
+        DBENCH_OP("can_to_socketcan ext2", 100000,
+                  (BusCapture.can_to_socketcan(protocore_bus_capture_span()), sink += BusCaptureV.n));
+        BusCaptureV.can_to_socketcan_args.f = &rtr4;
+        DBENCH_OP("can_to_socketcan rtr4", 100000,
+                  (BusCapture.can_to_socketcan(protocore_bus_capture_span()), sink += BusCaptureV.n));
         PcapV.args.out = pcap_hdr;
         PcapV.args.cap = sizeof(pcap_hdr);
         PcapV.args.linktype = PROTOCORE_DLT_CAN_SOCKETCAN;

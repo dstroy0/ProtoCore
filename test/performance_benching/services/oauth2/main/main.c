@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OAuth2 token-endpoint client core (services/security/oauth2):
@@ -24,6 +24,8 @@
 #include "device_bench.h"
 #include "services/security/oauth2/oauth2.h"
 
+static uint8_t oauth2_work[16]; // the borrow an entry takes; Oauth2 never reads it
+
 void dbench_run(void)
 {
     // Realistic authorization_code parameters (redirect_uri needs percent-encoding of ':' and '/',
@@ -40,7 +42,7 @@ void dbench_run(void)
                                "\"refresh_token\":\"RT456\",\"id_token\":\"eyJ.x.y\"}";
 
     static char body[512];
-    static pc_o_auth2_tokens tok;
+    static Oauth2Tokens tok;
 
     for (;;)
     {
@@ -49,18 +51,29 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
 
         // Confidential client: build authorization_code form body (percent-encodes redirect_uri + secret).
-        DBENCH_OP("pc_oauth2_build_code_request", 100000,
-                  sinki +=
-                  pc_oauth2_build_code_request(kCode, kRedirect, kClientId, kSecret, NULL, body, sizeof(body)));
+        Oauth2V.client.client_id = kClientId;
+        Oauth2V.client.client_secret = kSecret;
+        Oauth2V.code_grant.code = kCode;
+        Oauth2V.code_grant.redirect_uri = kRedirect;
+        Oauth2V.code_grant.code_verifier = NULL;
+        Oauth2V.request.out = body;
+        Oauth2V.request.cap = sizeof(body);
+        DBENCH_OP("Oauth2.build_code_request", 100000, (Oauth2.build_code_request(oauth2_work), sinki += Oauth2V.i32));
         // Public client with PKCE: no secret, appends &code_verifier.
-        DBENCH_OP("pc_oauth2_build_code_pkce", 100000,
-                  sinki +=
-                  pc_oauth2_build_code_request(kCode, kRedirect, kClientId, NULL, kVerifier, body, sizeof(body)));
+        Oauth2V.client.client_secret = NULL;
+        Oauth2V.code_grant.code_verifier = kVerifier;
+        DBENCH_OP("Oauth2.build_code_request PKCE", 100000,
+                  (Oauth2.build_code_request(oauth2_work), sinki += Oauth2V.i32));
         // refresh_token grant form body.
-        DBENCH_OP("pc_oauth2_build_refresh_request", 100000,
-                  sinki += pc_oauth2_build_refresh_request(kRefresh, kClientId, kSecret, body, sizeof(body)));
+        Oauth2V.client.client_secret = kSecret;
+        Oauth2V.refresh_grant.refresh_token = kRefresh;
+        DBENCH_OP("Oauth2.build_refresh_request", 100000,
+                  (Oauth2.build_refresh_request(oauth2_work), sinki += Oauth2V.i32));
         // Parse the JSON token response (reuses the zero-heap JSON reader).
-        DBENCH_OP("pc_oauth2_parse_token_response", 50000, sinkb ^= pc_oauth2_parse_token_response(kJson, &tok));
+        Oauth2V.response.json = kJson;
+        Oauth2V.response.tokens = &tok;
+        DBENCH_OP("Oauth2.parse_token_response", 50000,
+                  (Oauth2.parse_token_response(oauth2_work), sinkb ^= Oauth2V.ok));
 
         (void)sinki;
         (void)sinkb;

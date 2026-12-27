@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the per-IP brute-force auth lockout (server/security/auth_lockout):
@@ -40,30 +40,35 @@ void dbench_run(void)
         // Re-arm: reset the whole table, then drive `attacker` past PROTOCORE_AUTH_LOCKOUT_THRESHOLD so
         // the steady-state benches below sit in the locked (post-threshold, exponential-backoff)
         // code path - the state an active brute-force source occupies for the rest of its window.
-        auth_lockout_reset();
+        AuthLockout.reset(protocore_auth_lockout_span());
+        AuthLockoutV.args.ip = &attacker;
+        AuthLockoutV.args.now_ms = 0;
         for (int i = 0; i < PROTOCORE_AUTH_LOCKOUT_THRESHOLD; i++)
         {
-            auth_lockout_fail(&attacker, 0);
+            AuthLockout.fail(protocore_auth_lockout_span());
         }
 
         DBENCH_BANNER("auth_lockout");
 
         // Hot path 1: recording a failure from an address already past the threshold (the common
         // case while an attacker's lockout window is active and it keeps retrying).
-        DBENCH_OP("auth_lockout_fail (locked)", 50000, auth_lockout_fail(&attacker, 0));
+        DBENCH_OP("auth_lockout_fail (locked)", 50000, AuthLockout.fail(protocore_auth_lockout_span()));
 
         volatile uint32_t sink = 0;
         // Hot path 2: the per-request lockout check for a locked address (bucket found, still
         // inside its window).
-        DBENCH_OP("auth_lockout_remaining_ms (hit)", 200000, sink += auth_lockout_remaining_ms(&attacker, 0));
+        DBENCH_OP("auth_lockout_remaining_ms (hit)", 200000,
+                  (AuthLockout.remaining(protocore_auth_lockout_span()), sink += AuthLockoutV.ms));
+        AuthLockoutV.args.ip = &stranger;
         // Hot path 3: the per-request lockout check for an address with no bucket at all - the
         // common case for ordinary (non-attacking) traffic, and the full 16-slot scan's worst case.
-        DBENCH_OP("auth_lockout_remaining_ms (miss)", 200000, sink += auth_lockout_remaining_ms(&stranger, 0));
+        DBENCH_OP("auth_lockout_remaining_ms (miss)", 200000,
+                  (AuthLockout.remaining(protocore_auth_lockout_span()), sink += AuthLockoutV.ms));
         (void)sink;
 
         // Full-table reset cost (16 slots) - bounds the fixed per-slot clear cost independent of
         // whatever state the table was in.
-        DBENCH_OP("auth_lockout_reset (16 slots)", 100000, auth_lockout_reset());
+        DBENCH_OP("auth_lockout_reset (16 slots)", 100000, AuthLockout.reset(protocore_auth_lockout_span()));
 
         DBENCH_DONE();
     }

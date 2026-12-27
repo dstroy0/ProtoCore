@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the outbound HTTP client's pure core (services/net/http_client):
@@ -39,6 +39,8 @@ static const char RESP_CL[] = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCo
 static const char RESP_CHUNKED[] =
     "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n";
 
+static uint8_t http_client_work[16]; // the borrow an entry takes; HttpClient never reads it
+
 void dbench_run(void)
 {
     // Scratch buffers.
@@ -63,28 +65,48 @@ void dbench_run(void)
         size_t body_off, body_len;
 
         // 1) URL parse: http:// with an explicit path.
+        HttpClientV.target.host = host;
+        HttpClientV.target.host_cap = sizeof(host);
+        HttpClientV.target.path = path;
+        HttpClientV.target.path_cap = sizeof(path);
+        HttpClientV.target.url = URL_HTTP;
         DBENCH_OP("parse_url http+path", 100000,
-                  sinkb += http_client_parse_url(URL_HTTP, &is_https, host, sizeof(host), &port, path, sizeof(path)));
+                  (HttpClient.parse_target_uri(http_client_work), sinkb += HttpClientV.ok));
         // 2) URL parse: https:// with a non-default port, default path.
+        HttpClientV.target.url = URL_HTTPS;
         DBENCH_OP("parse_url https+port", 100000,
-                  sinkb += http_client_parse_url(URL_HTTPS, &is_https, host, sizeof(host), &port, path, sizeof(path)));
+                  (HttpClient.parse_target_uri(http_client_work), sinkb += HttpClientV.ok));
         // 3) Request build: GET, no body.
-        DBENCH_OP("build_request GET", 50000,
-                  sinkn +=
-                  http_client_build_request("GET", "example.com", 80, "/path", NULL, NULL, 0, reqbuf, sizeof(reqbuf)));
+        HttpClientV.target.url = "http://example.com/path";
+        HttpClient.parse_target_uri(http_client_work);
+        HttpClientV.request.method = "GET";
+        HttpClientV.request.content_type = NULL;
+        HttpClientV.request.body = NULL;
+        HttpClientV.request.body_len = 0;
+        HttpClientV.request.out = reqbuf;
+        HttpClientV.request.cap = sizeof(reqbuf);
+        DBENCH_OP("build_request GET", 50000, (HttpClient.build_request(http_client_work), sinkn += HttpClientV.n));
         // 4) Request build: POST with a JSON body + non-default port (Host carries the port).
+        HttpClientV.target.url = "http://host:8080/ingest";
+        HttpClient.parse_target_uri(http_client_work);
+        HttpClientV.request.method = "POST";
+        HttpClientV.request.content_type = "application/json";
+        HttpClientV.request.body = (const uint8_t *)POST_BODY;
+        HttpClientV.request.body_len = sizeof(POST_BODY) - 1;
         DBENCH_OP("build_request POST+body", 50000,
-                  sinkn +=
-                  http_client_build_request("POST", "host", 8080, "/ingest", "application/json",
-                                            (const uint8_t *)POST_BODY, sizeof(POST_BODY) - 1, reqbuf, sizeof(reqbuf)));
+                  (HttpClient.build_request(http_client_work), sinkn += HttpClientV.n));
         // 5) Response parse: Content-Length framed (buffer is not mutated -> reuse directly).
+        HttpClientV.message.buf = (uint8_t *)clbuf;
+        HttpClientV.message.len = cl_len;
         DBENCH_OP("parse_response ContentLength", 100000,
-                  sinks += http_client_parse_response(clbuf, cl_len, &body_off, &body_len));
+                  (HttpClient.parse_response(http_client_work), sinks += HttpClientV.status));
+        HttpClientV.message.buf = (uint8_t *)chkbuf;
+        HttpClientV.message.len = chk_len;
         // 6) Response parse: chunked transfer-decode. The decode rewrites the body in place. Thus a
         //    fresh copy is staged each iteration. The small memcpy is part of the measured op.
         DBENCH_OP("parse_response chunked(+copy)", 50000,
                   (EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (chkbuf), .src = (RESP_CHUNKED), .bytes = (chk_len)),
-                   sinks += http_client_parse_response(chkbuf, chk_len, &body_off, &body_len)));
+                   HttpClient.parse_response(http_client_work), sinks += HttpClientV.status));
 
         (void)sinkb;
         (void)sinkn;

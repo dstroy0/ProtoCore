@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for services/i2c - EXCEPT there is nothing pure to benchmark here,
@@ -34,7 +34,7 @@ void dbench_run(void)
     // Reference the real production symbol so it is compiled/linked, but NEVER call it: invoking
     // protocore_i2c_begin() would drive a live I2C bus bring-up (Wire.begin()), which this rig has no
     // peripherals for and which is out of scope for a pure microbench.
-    void (*volatile fn)() = &protocore_i2c_begin;
+    embed_bool (*volatile fn)(void) = &protocore_i2c_begin;
     (void)fn;
 
     for (;;)

@@ -1,8 +1,8 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the EnOcean ESP3 serial codec (services/radio/enocean):
-// protocore_esp3_build() assembles a telegram (header + data + optional data + two CRC-8s),
+// Enocean.esp3_build(enocean_work, ) assembles a telegram (header + data + optional data + two CRC-8s),
 // protocore_esp3_parse() frames one back out of a byte stream, and protocore_esp3_crc8() is the CRC-8
 // (poly 0x07) both of those lean on. All three are pure (no UART, no radio) - this rig has no
 // EnOcean TCM/USB gateway attached. Thus the transport side (reading bytes off a real serial
@@ -45,10 +45,11 @@ void dbench_run(void)
         protocore_esp3_packet pkt = {};
 
         DBENCH_OP("protocore_esp3_build", 20000,
-                  sink += protocore_esp3_build(ESP3_RADIO_ERP1, data, sizeof(data), opt, sizeof(opt), build_out,
-                                               sizeof(build_out)));
-        DBENCH_OP("protocore_esp3_parse", 20000, sink += (size_t)protocore_esp3_parse(telegram, tg_len, &pkt));
-        DBENCH_BULK("protocore_esp3_crc8", 20000, tg_len, sink += protocore_esp3_crc8(telegram, tg_len));
+                  sink += Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, data, sizeof(data), opt, sizeof(opt),
+                                             build_out, sizeof(build_out)));
+        DBENCH_OP("protocore_esp3_parse", 20000,
+                  sink += (size_t)Enocean.esp3_parse(enocean_work, telegram, tg_len, &pkt));
+        DBENCH_BULK("protocore_esp3_crc8", 20000, tg_len, sink += Enocean.esp3_crc8(enocean_work, telegram, tg_len));
 
         (void)sink;
         DBENCH_DONE();

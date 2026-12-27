@@ -9,6 +9,7 @@ cmake_minimum_required(VERSION 3.16)
 # translation unit. Must precede project().
 add_compile_definitions(
     PROTOCORE_ENABLE_SENML=1
+    PROTOCORE_ENABLE_CBOR=1
 )
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../common/bench_project.cmake")

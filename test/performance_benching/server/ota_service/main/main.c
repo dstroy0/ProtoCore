@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for server/update/ota_service - EXCEPT there is nothing pure to
@@ -41,7 +41,7 @@ void dbench_run(void)
     // OtaService.begin would mutate the live server's route table + parser stream hooks and wire up
     // the ESP32 `Update` flash path - side-effectful setup, not a pure microbench, and out of scope
     // for this peripheral-less rig.
-    void (*volatile fn)(struct OtaServiceInternal *) = OtaService.begin;
+    void (*volatile fn)(uint8_t *) = OtaService.begin;
     (void)fn;
 
     for (;;)

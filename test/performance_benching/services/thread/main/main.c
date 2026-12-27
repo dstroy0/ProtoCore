@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OpenThread Spinel codec (services/radio/thread): the Spinel FCS
@@ -19,15 +19,19 @@ void dbench_run(void)
     {
         DBENCH_BANNER("thread");
         volatile uint32_t sink = 0;
-        DBENCH_BULK("protocore_spinel_fcs (8B)", 200000, sizeof(val), sink += protocore_spinel_fcs(val, sizeof(val)));
+        DBENCH_BULK("protocore_spinel_fcs (8B)", 200000, sizeof(val),
+                    sink += Thread.spinel_fcs(thread_work, val, sizeof(val)));
         static uint8_t pk[8];
-        DBENCH_OP("protocore_spinel_pack_uint", 200000, sink += protocore_spinel_pack_uint(0x1234u, pk, sizeof(pk)));
+        DBENCH_OP("protocore_spinel_pack_uint", 200000,
+                  sink += Thread.spinel_pack_uint(thread_work, 0x1234u, pk, sizeof(pk)));
         uint32_t uv;
-        DBENCH_OP("protocore_spinel_unpack_uint", 200000, sink += protocore_spinel_unpack_uint(pk, sizeof(pk), &uv));
+        DBENCH_OP("protocore_spinel_unpack_uint", 200000,
+                  sink += Thread.spinel_unpack_uint(thread_work, pk, sizeof(pk), &uv));
         static uint8_t out[64];
         DBENCH_OP("protocore_spinel_command_build", 200000,
-                  sink += protocore_spinel_command_build(0x81, 0x02 /*PROP_VALUE_SET*/, 0x24 /*PROP_MAC_15_4_PANID*/,
-                                                         val, sizeof(val), out, sizeof(out)));
+                  sink +=
+                  Thread.spinel_command_build(thread_work, 0x81, 0x02 /*PROP_VALUE_SET*/, 0x24 /*PROP_MAC_15_4_PANID*/,
+                                              val, sizeof(val), out, sizeof(out)));
         (void)sink;
         DBENCH_DONE();
     }

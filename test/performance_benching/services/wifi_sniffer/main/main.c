@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Wi-Fi sniffer core (services/radio/wifi_sniffer): the 802.11
@@ -29,18 +29,22 @@ void dbench_run(void)
         WifiStats st;
         WifiSnifferV.stats_reset_args.s = &st;
         WifiSniffer.stats_reset(protocore_wifi_sniffer_span());
-        DBENCH_OP("protocore_wifi_parse", 200000, sink += protocore_wifi_parse(frame, sizeof(frame), &wf));
         WifiSnifferV.parse_args.frame = frame;
         WifiSnifferV.parse_args.len = sizeof(frame);
         WifiSnifferV.parse_args.out = &wf;
-        WifiSniffer.parse(protocore_wifi_sniffer_span());
+        DBENCH_OP("WifiSniffer.parse", 200000,
+                  (WifiSniffer.parse(protocore_wifi_sniffer_span()), sink += WifiSnifferV.ok));
         DBENCH_OP("protocore_wifi_stats_add", 200000, {
             WifiSnifferV.stats_add_args.s = &st;
             WifiSnifferV.stats_add_args.f = &wf;
             WifiSniffer.stats_add(protocore_wifi_sniffer_span());
             sink += 1;
         });
-        DBENCH_OP("protocore_wifi_should_roam", 200000, sink += protocore_wifi_should_roam(-72, -58, 8));
+        WifiSnifferV.should_roam_args.cur_rssi = -72;
+        WifiSnifferV.should_roam_args.cand_rssi = -58;
+        WifiSnifferV.should_roam_args.hysteresis_db = 8;
+        DBENCH_OP("WifiSniffer.should_roam", 200000,
+                  (WifiSniffer.should_roam(protocore_wifi_sniffer_span()), sink += WifiSnifferV.ok));
         (void)sink;
         DBENCH_DONE();
     }

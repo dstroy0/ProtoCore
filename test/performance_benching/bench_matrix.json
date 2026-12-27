@@ -2068,7 +2068,8 @@
         "-DPROTOCORE_ENABLE_MDNS=1",
         "-DPROTOCORE_ENABLE_PROMISC=1",
         "-DPROTOCORE_ENABLE_RADIO_POWER=1",
-        "-DPROTOCORE_PHYSICAL_HAS_BACKEND=1"
+        "-DPROTOCORE_PHYSICAL_HAS_BACKEND=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "src/mmgr/arena/arena.c",
@@ -2942,7 +2943,8 @@
       "desc": "On-device CCOUNT microbenchmark for the SenML codec (services/iot/senml): building a SenML-JSON pack\nand a SenML-CBOR pack from a record array. Pure; no transport.",
       "path": "services/senml",
       "flags": [
-        "-DPROTOCORE_ENABLE_SENML=1"
+        "-DPROTOCORE_ENABLE_SENML=1",
+        "-DPROTOCORE_ENABLE_CBOR=1"
       ],
       "src": [
         "src/mmgr/bytes/bytes.c",

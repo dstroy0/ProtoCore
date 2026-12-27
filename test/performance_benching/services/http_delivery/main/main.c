@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HTTP delivery cores (services/file_transfer/http_delivery): the three
@@ -48,7 +48,7 @@ void dbench_run(void)
             HttpDeliveryV.swr_args.age_s = 75;
             HttpDeliveryV.swr_args.max_age_s = 60;
             HttpDeliveryV.swr_args.swr_s = 30;
-            HttpDelivery.swr(delivery_work);
+            HttpDelivery.swr(http_delivery_work);
             sinkv += (int)HttpDeliveryV.value;
         });
         // Cache-Control builder: hand-rolled decimal format of two windows into a small buffer.
@@ -57,7 +57,7 @@ void dbench_run(void)
             HttpDeliveryV.cache_control_args.swr_s = 30;
             HttpDeliveryV.cache_control_args.out = cc;
             HttpDeliveryV.cache_control_args.cap = sizeof(cc);
-            HttpDelivery.cache_control(delivery_work);
+            HttpDelivery.cache_control(http_delivery_work);
             sinkn += HttpDeliveryV.n;
         });
         // SW precache manifest: JSON-escaped serialization of the versioned path list (per /precache.json request).
@@ -67,7 +67,7 @@ void dbench_run(void)
             HttpDeliveryV.sw_manifest_args.version = "v42";
             HttpDeliveryV.sw_manifest_args.out = mf;
             HttpDeliveryV.sw_manifest_args.cap = sizeof(mf);
-            HttpDelivery.sw_manifest(delivery_work);
+            HttpDelivery.sw_manifest(http_delivery_work);
             sinkn += HttpDeliveryV.n;
         });
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the DeviceNet link-adaptation codec (services/fieldbus/devicenet):
@@ -92,10 +92,8 @@ void dbench_run(void)
         DevicenetV.frag_feed_args.body = f2;
         DevicenetV.frag_feed_args.body_len = sizeof(f2);
         DBENCH_BULK("Devicenet.frag_feed (3-frame reasm)", 50000, 14,
-                    ((Devicenet.frag_reset(devicenet_work), DevicenetV.ok),
-                     (Devicenet.frag_feed(devicenet_work), DevicenetV.frag),
-                     (Devicenet.frag_feed(devicenet_work), DevicenetV.frag),
-                     (Devicenet.frag_feed(devicenet_work), DevicenetV.frag)));
+                    (Devicenet.frag_reset(devicenet_work), Devicenet.frag_feed(devicenet_work),
+                     Devicenet.frag_feed(devicenet_work), Devicenet.frag_feed(devicenet_work)));
 
         (void)sinkb;
         (void)sink8;

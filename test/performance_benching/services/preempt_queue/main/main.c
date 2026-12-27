@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the preempting work queue (services/system/preempt_queue), the v5
@@ -38,6 +38,8 @@ static void pq_drain_handler(const void *item, void *ctx)
     g_drained += v;
 }
 
+static uint8_t preempt_queue_work[16]; // the borrow of an entry that has no state
+
 void dbench_run(void)
 {
     // Start the USER lane: creates its fixed-capacity queue and a dedicated draining task pinned to
@@ -66,7 +68,10 @@ void dbench_run(void)
         // ISR-style post: xQueueSendToBackFromISR + a (no-op cross-core) yield request.
         DBENCH_OP("protocore_pq_post_from_isr", 20000, sink += protocore_pq_post_from_isr(&item) ? 1u : 0u);
         // Pure scheduler math: the per-lane default priority switch (no queue touched).
-        DBENCH_OP("protocore_pq_lane_priority", 200000, psink += PreemptQueue.priority(PROTOCORE_PQ_LANE_DMA));
+        PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_DMA;
+        DBENCH_OP("PreemptQueue.priority", 200000,
+                  (PreemptQueue.priority(preempt_queue_work), psink += PreemptQueueV.u8));
+        PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_USER;
 
         (void)sink;
         (void)psink;

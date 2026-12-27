@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the LonWorks / LON-IP network-variable codec
@@ -58,7 +58,7 @@ void dbench_run(void)
 
         LonworksV.snvt_temp_encode_args.celsius = 25.0;
         LonworksV.snvt_temp_encode_args.out = out;
-        DBENCH_OP("Lonworks.snvt_temp_encode", 100000, (Lonworks.snvt_temp_encode(lonworks_work), LonworksV.ok));
+        DBENCH_OP("Lonworks.snvt_temp_encode", 100000, Lonworks.snvt_temp_encode(lonworks_work));
         LonworksV.snvt_temp_decode_args.in = snvt_temp_val;
         DBENCH_OP("Lonworks.snvt_temp_decode", 200000,
                   sinkd += (Lonworks.snvt_temp_decode(lonworks_work), LonworksV.value));
@@ -66,15 +66,14 @@ void dbench_run(void)
         LonworksV.snvt_switch_encode_args.percent = 50.0;
         LonworksV.snvt_switch_encode_args.state = 1;
         LonworksV.snvt_switch_encode_args.out = out;
-        DBENCH_OP("Lonworks.snvt_switch_encode", 100000, (Lonworks.snvt_switch_encode(lonworks_work), LonworksV.ok));
+        DBENCH_OP("Lonworks.snvt_switch_encode", 100000, Lonworks.snvt_switch_encode(lonworks_work));
         {
             double pct = 0;
             uint8_t st = 0;
             LonworksV.snvt_switch_decode_args.in = snvt_switch_val;
             LonworksV.snvt_switch_decode_args.percent = &pct;
             LonworksV.snvt_switch_decode_args.state = &st;
-            DBENCH_OP("Lonworks.snvt_switch_decode", 200000,
-                      (Lonworks.snvt_switch_decode(lonworks_work), LonworksV.ok));
+            DBENCH_OP("Lonworks.snvt_switch_decode", 200000, Lonworks.snvt_switch_decode(lonworks_work));
             sinkd += pct + st;
         }
 

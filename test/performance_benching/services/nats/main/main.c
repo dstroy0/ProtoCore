@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the NATS client protocol codec (services/iot/nats): the
@@ -20,6 +20,8 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/iot/nats/nats.h"
+
+static uint8_t nats_work[16]; // the borrow an entry takes; Nats never reads it
 
 void dbench_run(void)
 {
@@ -43,17 +45,30 @@ void dbench_run(void)
         size_t consumed;
 
         // --- builders ---
-        DBENCH_OP("pc_nats_build_pub", 50000,
-                  sink += pc_nats_build_pub(out, sizeof(out), "foo", NULL, payload, sizeof(payload)));
-        DBENCH_OP("pc_nats_build_sub", 50000, sink += pc_nats_build_sub(out, sizeof(out), "foo", "workers", "9"));
-        DBENCH_OP("pc_nats_build_connect", 50000,
-                  sink += pc_nats_build_connect(out, sizeof(out), "{\"verbose\":false}"));
+        NatsV.out.buf = (char *)out;
+        NatsV.out.cap = sizeof(out);
+        NatsV.publish.subject = "foo";
+        NatsV.publish.reply_to = NULL;
+        NatsV.publish.payload = payload;
+        NatsV.publish.payload_len = sizeof(payload);
+        DBENCH_OP("Nats.pub", 50000, (Nats.pub(nats_work), sink += NatsV.n));
+        NatsV.subscription.subject = "foo";
+        NatsV.subscription.queue_group = "workers";
+        NatsV.subscription.sid = "9";
+        DBENCH_OP("Nats.sub", 50000, (Nats.sub(nats_work), sink += NatsV.n));
+        NatsV.client.options = "{\"verbose\":false}";
+        DBENCH_OP("Nats.connect", 50000, (Nats.connect(nats_work), sink += NatsV.n));
 
         // --- parser ---
-        DBENCH_OP("pc_nats_parse MSG", 50000, sink += pc_nats_parse(msg_raw, sizeof(msg_raw) - 1, &m, &consumed));
-        DBENCH_OP("pc_nats_parse MSG+reply", 50000,
-                  sink += pc_nats_parse(msg_reply_raw, sizeof(msg_reply_raw) - 1, &m, &consumed));
-        DBENCH_OP("pc_nats_parse INFO", 50000, sink += pc_nats_parse(info_raw, sizeof(info_raw) - 1, &m, &consumed));
+        NatsV.in.buf = (const char *)msg_raw;
+        NatsV.in.len = sizeof(msg_raw) - 1;
+        DBENCH_OP("Nats.parse MSG", 50000, (Nats.parse(nats_work), sink += NatsV.consumed));
+        NatsV.in.buf = (const char *)msg_reply_raw;
+        NatsV.in.len = sizeof(msg_reply_raw) - 1;
+        DBENCH_OP("Nats.parse MSG+reply", 50000, (Nats.parse(nats_work), sink += NatsV.consumed));
+        NatsV.in.buf = (const char *)info_raw;
+        NatsV.in.len = sizeof(info_raw) - 1;
+        DBENCH_OP("Nats.parse INFO", 50000, (Nats.parse(nats_work), sink += NatsV.consumed));
 
         (void)sink;
         DBENCH_DONE();

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SPA router core (server/web/spa_router): the path
@@ -23,7 +23,8 @@ void dbench_run(void)
     {
         DBENCH_BANNER("spa_router");
         volatile size_t sink = 0;
-        DBENCH_OP("protocore_spa_has_extension", 200000, sink += protocore_spa_has_extension("/app/users/42"));
+        SpaRouterV.has_extension_args.path = "/app/users/42";
+        DBENCH_OP("SpaRouter.has_extension", 200000, (SpaRouter.has_extension(spa_router_work), sink += SpaRouterV.ok));
         static char out[128];
         DBENCH_OP("protocore_ui_stream (3 fragments)", 100000, {
             protocore_ui_stream s;
@@ -32,7 +33,7 @@ void dbench_run(void)
             SpaRouterV.ui_stream_begin_args.count = 3;
             SpaRouterV.ui_stream_begin_args.ctx = NULL;
             SpaRouter.ui_stream_begin(spa_router_work);
-            while (!protocore_ui_stream_done(&s))
+            while (!s.done)
             {
                 SpaRouterV.ui_stream_next_args.s = &s;
                 SpaRouterV.ui_stream_next_args.out = out;

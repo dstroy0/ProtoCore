@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Zigbee ASH codec (services/radio/zigbee): the ASH CRC-16 and
@@ -23,10 +23,10 @@ void dbench_run(void)
         DBENCH_BANNER("zigbee");
         volatile uint32_t sink = 0;
         DBENCH_BULK("protocore_ash_crc16 (16B)", 200000, sizeof(payload),
-                    sink += protocore_ash_crc16(payload, sizeof(payload)));
+                    sink += Zigbee.ash_crc16(zigbee_work, payload, sizeof(payload)));
         static uint8_t out[64];
         DBENCH_OP("protocore_ash_frame_encode", 200000,
-                  sink += protocore_ash_frame_encode(0x25, payload, sizeof(payload), out, sizeof(out)));
+                  sink += Zigbee.ash_frame_encode(zigbee_work, 0x25, payload, sizeof(payload), out, sizeof(out)));
         DBENCH_OP("protocore_ash_frame_decode", 200000, {
             uint8_t ctl;
             uint8_t pay[64];

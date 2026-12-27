@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the RTC codec (server/peripherals/rtc): the pure BCD-register <-> Unix
@@ -24,7 +24,7 @@ void dbench_run(void)
         DBENCH_BANNER("rtc");
         volatile uint32_t sink = 0;
         uint32_t epoch = 0;
-        DBENCH_OP("protocore_rtc_regs_to_epoch", 200000, sink += protocore_rtc_regs_to_epoch(regs, &epoch));
+        DBENCH_OP("protocore_rtc_regs_to_epoch", 200000, sink += Rtc.regs_to_epoch(protocore_rtc_span(), regs, &epoch));
         uint8_t out[RTC_REG_COUNT];
         DBENCH_OP("protocore_rtc_epoch_to_regs", 200000, {
             Rtc.epoch_to_regs(protocore_rtc_span(), 1751632496u, out);
