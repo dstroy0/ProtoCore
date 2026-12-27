@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Shared host microbench macros for performance_benching/<layer>/<feature>/host.c. Times an
@@ -38,19 +38,19 @@ static inline void hbench_header(void)
 }
 
 // One text cell of @p width octets, with its spaces on the right.
-static inline size_t hbench_text(char *out, size_t cap, size_t at, const char *text, size_t width)
+static inline embed_word hbench_text(char *out, embed_word cap, embed_word at, const char *text, embed_word width)
 {
-    const size_t start = at;
+    const embed_word start = at;
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = text);
     return protocore_console_pad(out, cap, start, at, width);
 }
 
 // One number cell of @p width octets, with one decimal and its spaces on the left.
-static inline size_t hbench_number(char *out, size_t cap, size_t at, double value, size_t width)
+static inline embed_word hbench_number(char *out, embed_word cap, embed_word at, double value, embed_word width)
 {
     char digits[48];
-    const size_t n = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = digits, .cap = sizeof(digits),
-                                .real = value, .decimals = 1u);
+    const embed_word n = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = digits, .cap = sizeof(digits),
+                                    .real = value, .decimals = 1u);
     at = protocore_console_pad(out, cap, at, at, (n < width) ? width - n : 0u);
     return EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = digits,
                       .text_len = n);
@@ -61,7 +61,7 @@ static inline void hbench_row(const char *feature, const char *op, double ns_per
 {
     double mbps = bytes_per_op > 0 ? (bytes_per_op / (ns_per_op * 1e-9)) / 1e6 : 0.0;
     char line[PROTOCORE_CONSOLE_LINE_MAX];
-    size_t at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof(line), .text = "| ");
+    embed_word at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof(line), .text = "| ");
     at = hbench_text(line, sizeof(line), at, feature, 12u);
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof(line), .at = at, .text = " | ");
     at = hbench_text(line, sizeof(line), at, op, 24u);

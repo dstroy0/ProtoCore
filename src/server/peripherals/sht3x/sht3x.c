@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -60,7 +60,7 @@ void protocore_sht3x_crc8(const uint8_t *work)
 {
     (void)work;
     const uint8_t *data = Sht3xV.crc8_args.data;
-    size_t len = Sht3xV.crc8_args.len;
+    embed_word len = Sht3xV.crc8_args.len;
 
     // The Sensirion CRC-8 is the cataloge's CRC-8/NRSC-5 (poly 0x31, init 0xFF, no reflection, no final XOR).
     CrcV.args.params = &PROTOCORE_CRC8_NRSC5;

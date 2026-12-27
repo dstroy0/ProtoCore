@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -111,7 +111,7 @@ typedef struct
     const char *path;                 ///< the Uri-Path segments rejoined, leading '/' included
     const char *query;                ///< the Uri-Query segments rejoined by '&', or "" when absent
     const uint8_t *payload;           ///< the request payload, NULL when payload_len is 0
-    size_t payload_len;               ///< its length in bytes
+    embed_word payload_len;           ///< its length in bytes
     CoapContentFormat content_format; ///< the request's Content-Format, or COAP_CF_NONE
     CoapContentFormat accept;         ///< the one format that the client takes (Accept), or COAP_CF_NONE
 } CoapRequest;
@@ -127,8 +127,8 @@ typedef struct
     uint8_t code;                     ///< the Response Code byte, a ::CoapResponseCode
     CoapContentFormat content_format; ///< what the body is, or COAP_CF_NONE
     uint8_t *payload;                 ///< where the handler writes the body
-    size_t payload_cap;               ///< how much room that has
-    size_t payload_len;               ///< how much it wrote
+    embed_word payload_cap;           ///< how much room that has
+    embed_word payload_len;           ///< how much it wrote
 } CoapResponse;
 
 /** @brief Resource handler: read @p req, fill @p resp. */
@@ -145,10 +145,10 @@ typedef struct
 /** @brief RFC 7252 sec 3: one request datagram in, one response datagram out. */
 typedef struct
 {
-    const uint8_t *req; ///< the request datagram's octets
-    size_t req_len;     ///< how many
-    uint8_t *resp;      ///< the place of the response datagram
-    size_t resp_cap;    ///< how much room that has
+    const uint8_t *req;  ///< the request datagram's octets
+    embed_word req_len;  ///< how many
+    uint8_t *resp;       ///< the place of the response datagram
+    embed_word resp_cap; ///< how much room that has
 } CoapMessageArgs;
 
 /** @brief RFC 7641: the Observe option a response carries, and the resource a notification renders. */
@@ -166,7 +166,7 @@ typedef struct
     embed_bool secure;   ///< the message came over DTLS
     uint16_t mid;        ///< the Message ID that endpoint sent
     const uint8_t *resp; ///< the response a store caches for it
-    size_t resp_len;     ///< how many octets that is
+    embed_word resp_len; ///< how many octets that is
 } CoapExchangeArgs;
 
 /** @brief The UDP endpoint the server receives on (RFC 7252 sec 12.6: port 5683, service "coap"). */
@@ -227,7 +227,7 @@ typedef struct
     CoapExchangeArgs exchange; ///< the client and the Message ID
     CoapBindArgs bind;         ///< the operand of begin
     embed_bool ok;
-    size_t n;
+    embed_word n;
     const uint8_t *bytes;
 #if PROTOCORE_COAP_DEDUP_ENTRIES > 0
 #endif

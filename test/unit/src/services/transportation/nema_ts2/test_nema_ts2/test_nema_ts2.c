@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NEMA TS 2 traffic-cabinet SDLC frame codec
@@ -34,7 +34,7 @@ void tearDown(void)
 {
 }
 
-static uint32_t x25_of(const uint8_t *d, size_t n)
+static uint32_t x25_of(const uint8_t *d, embed_word n)
 {
     CrcV.args.params = &PROTOCORE_CRC16_X25;
     CrcV.args.data = d;
@@ -65,7 +65,8 @@ void test_hdlc_good_fcs_residue(void)
 {
     static const uint8_t DATA[4] = {0x01, 0x02, 0x03, 0x04};
     uint8_t out[16];
-    size_t n = protocore_nema_ts2_build(0x0A, 0x11, NEMA_TS2_FT_CMD_LOADSWITCH, DATA, sizeof(DATA), out, sizeof(out));
+    embed_word n =
+        protocore_nema_ts2_build(0x0A, 0x11, NEMA_TS2_FT_CMD_LOADSWITCH, DATA, sizeof(DATA), out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(9u, n);
     TEST_ASSERT_EQUAL_HEX16(0x0F47u, (uint16_t)x25_of(out, n));
 
@@ -85,7 +86,7 @@ void test_build_parse_round_trip(void)
     uint8_t out[32];
     NemaTs2Frame f;
 
-    size_t n = protocore_nema_ts2_build(0x03, 0x13, NEMA_TS2_FT_DETECTOR, DATA, sizeof(DATA), out, sizeof(out));
+    embed_word n = protocore_nema_ts2_build(0x03, 0x13, NEMA_TS2_FT_DETECTOR, DATA, sizeof(DATA), out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(3u + sizeof(DATA) + 2u, n);
     TEST_ASSERT_EQUAL_HEX8(0x03, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x13, out[1]);
@@ -109,10 +110,10 @@ void test_parse_refuses_any_single_bit_error(void)
     uint8_t bad[16];
     NemaTs2Frame f;
 
-    size_t n = protocore_nema_ts2_build(0x01, 0x02, NEMA_TS2_FT_CMD_MMU, DATA, sizeof(DATA), good, sizeof(good));
+    embed_word n = protocore_nema_ts2_build(0x01, 0x02, NEMA_TS2_FT_CMD_MMU, DATA, sizeof(DATA), good, sizeof(good));
     TEST_ASSERT_EQUAL_UINT(10u, n);
 
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         for (int bit = 0; bit < 8; bit++)
         {
@@ -128,10 +129,10 @@ void test_parse_refuses_short_frames(void)
 {
     uint8_t out[16];
     NemaTs2Frame f;
-    size_t n = protocore_nema_ts2_build(0x01, 0x02, NEMA_TS2_FT_CMD_MMU, NULL, 0, out, sizeof(out));
+    embed_word n = protocore_nema_ts2_build(0x01, 0x02, NEMA_TS2_FT_CMD_MMU, NULL, 0, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(5u, n);
 
-    for (size_t shorter = 0; shorter < 5; shorter++)
+    for (embed_word shorter = 0; shorter < 5; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_nema_ts2_parse(out, shorter, &f));
     }
@@ -144,7 +145,7 @@ void test_zero_length_data_frame(void)
 {
     uint8_t out[16];
     NemaTs2Frame f;
-    size_t n = protocore_nema_ts2_build(0x02, 0x33, NEMA_TS2_FT_CMD_MMU, NULL, 0, out, sizeof(out));
+    embed_word n = protocore_nema_ts2_build(0x02, 0x33, NEMA_TS2_FT_CMD_MMU, NULL, 0, out, sizeof(out));
 
     TEST_ASSERT_EQUAL_UINT(5u, n);
     TEST_ASSERT_TRUE(protocore_nema_ts2_parse(out, n, &f));

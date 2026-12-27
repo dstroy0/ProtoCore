@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -18,21 +18,21 @@ void tearDown()
 typedef struct
 {
     uint8_t in[4096];
-    size_t in_len, in_pos;
+    embed_word in_len, in_pos;
     embed_bool in_eof;
     uint8_t out[4096];
-    size_t out_len;
-    size_t send_cap;
+    embed_word out_len;
+    embed_word send_cap;
     embed_bool fail_send;
     embed_bool shutdown_called;
 } MockSock;
 
-static int msock_recv(void *c, uint8_t *buf, size_t cap)
+static int msock_recv(void *c, uint8_t *buf, embed_word cap)
 {
     MockSock *s = (MockSock *)c;
     if (s->in_pos < s->in_len)
     {
-        size_t n = s->in_len - s->in_pos;
+        embed_word n = s->in_len - s->in_pos;
         if (n > cap)
         {
             n = cap;
@@ -44,14 +44,14 @@ static int msock_recv(void *c, uint8_t *buf, size_t cap)
     return s->in_eof ? -1 : 0;
 }
 
-static int msock_send(void *c, const uint8_t *buf, size_t len)
+static int msock_send(void *c, const uint8_t *buf, embed_word len)
 {
     MockSock *s = (MockSock *)c;
     if (s->fail_send)
     {
         return -1;
     }
-    size_t n = len;
+    embed_word n = len;
     if (s->send_cap && n > s->send_cap)
     {
         n = s->send_cap;
@@ -70,7 +70,7 @@ static void msock_shutdown(void *c)
     ((MockSock *)c)->shutdown_called = EMBED_TRUE;
 }
 
-static void sock_init(MockSock *s, const void *in, size_t in_len, embed_bool eof)
+static void sock_init(MockSock *s, const void *in, embed_word in_len, embed_bool eof)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (s), .val = (uint8_t)(0), .bytes = (sizeof(*s)));
     if (in_len)

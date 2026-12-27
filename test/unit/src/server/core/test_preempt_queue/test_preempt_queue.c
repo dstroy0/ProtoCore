@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the preempting work queues (server/core/preempt_queue.h) and the DMA ingest that
@@ -46,9 +46,9 @@ _Static_assert(sizeof(PqItem) == PROTOCORE_PQ_ITEM_SIZE, "a lane item carries on
 #define SEEN_MAX 64
 
 static PqItem g_user[SEEN_MAX];
-static size_t g_user_n;
+static embed_word g_user_n;
 static PqItem g_dma[SEEN_MAX];
-static size_t g_dma_n;
+static embed_word g_dma_n;
 
 static void on_user(const void *item, void *ctx)
 {
@@ -111,7 +111,7 @@ static embed_bool lane_running(protocore_pq_lane lane)
     return PreemptQueueV.ok;
 }
 
-static size_t lane_high_water(protocore_pq_lane lane)
+static embed_word lane_high_water(protocore_pq_lane lane)
 {
     PreemptQueueV.queue_lane = lane;
     PreemptQueue.high_water(protocore_preempt_queue_span());
@@ -155,8 +155,8 @@ static embed_bool post_user(uint32_t v)
 
 // --- the DMA channel that feeds the DMA lane ---------------------------------------------------
 
-static size_t g_isr_posted;
-static size_t g_isr_dropped;
+static embed_word g_isr_posted;
+static embed_word g_isr_dropped;
 
 // Where the ISR runs on silicon: copy the completed bytes out of the ping-pong buffer and hand them
 // to the DMA lane. Thus the work happens in the lane's task instead of in the interrupt.
@@ -273,7 +273,7 @@ void test_a_full_lane_refuses_rather_than_blocks(void)
     TEST_ASSERT_FALSE(protocore_pq_post_from_isr(&u));
 
     pump("test_pq");
-    TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_PQ_DEPTH, g_user_n);
+    TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, g_user_n);
     for (uint32_t i = 0; i < PROTOCORE_PQ_DEPTH; i++)
     {
         TEST_ASSERT_EQUAL_UINT32(i, g_user[i].v);
@@ -300,7 +300,7 @@ void test_a_drained_lane_is_reusable(void)
         TEST_ASSERT_TRUE(post_user(i));
     }
     pump("test_pq");
-    TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_PQ_DEPTH, g_user_n);
+    TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, g_user_n);
     g_user_n = 0;
     pump("test_pq"); // nothing queued: no handler call
     TEST_ASSERT_EQUAL_size_t(0u, g_user_n);
@@ -309,7 +309,7 @@ void test_a_drained_lane_is_reusable(void)
         TEST_ASSERT_TRUE(post_user(100u + i));
     }
     pump("test_pq");
-    TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_PQ_DEPTH, g_user_n);
+    TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, g_user_n);
     TEST_ASSERT_EQUAL_UINT32(100u, g_user[0].v);
 }
 
@@ -447,7 +447,7 @@ void test_ping_pong_completions_reach_the_lane_in_order(void)
 {
     open_dma_lane(1, EMBED_FALSE);
     uint8_t rx[PROTOCORE_DMA_BUF_SIZE * 2];
-    for (size_t i = 0; i < sizeof(rx); i++)
+    for (embed_word i = 0; i < sizeof(rx); i++)
     {
         rx[i] = (uint8_t)(0x10 + i);
     }
@@ -513,10 +513,10 @@ void test_a_full_lane_drops_the_completion_in_the_isr(void)
         TEST_ASSERT_TRUE(protocore_dma_host_feed(0, rx, (uint16_t)sizeof(rx)));
         EMBED_CALL(praet.poll, PraetCfg, .channel = 0u);
     }
-    TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_PQ_DEPTH, g_isr_posted);
+    TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, g_isr_posted);
     TEST_ASSERT_EQUAL_size_t(1u, g_isr_dropped);
 
     pump("protocore_pq_dma");
-    TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_PQ_DEPTH, g_dma_n);
-    TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_PQ_DEPTH, lane_high_water(PROTOCORE_PQ_LANE_DMA));
+    TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, g_dma_n);
+    TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, lane_high_water(PROTOCORE_PQ_LANE_DMA));
 }

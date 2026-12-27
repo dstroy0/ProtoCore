@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -50,23 +50,23 @@ EMBED_ENUM_BYTE(Df1Check,
 typedef struct
 {
     const uint8_t *data;
-    size_t len;
+    embed_word len;
 } Df1BccArgs;
 
 /** @brief What crc takes: data, len. */
 typedef struct
 {
     const uint8_t *data;
-    size_t len;
+    embed_word len;
 } Df1CrcArgs;
 
 /** @brief What build_frame takes: buf, cap, data, data_len, check. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
     Df1Check check; ///< DF1_CHECK_BCC (1 octet) or DF1_CHECK_CRC (2 octets, low byte first; CRC over the data + ETX)
 } Df1BuildFrameArgs;
 
@@ -74,11 +74,11 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     Df1Check check;
-    uint8_t *out;    ///< receives the de-stuffed application data
-    size_t out_cap;  ///< capacity of out
-    size_t *out_len; ///< receives the application-data length
+    uint8_t *out;        ///< receives the de-stuffed application data
+    embed_word out_cap;  ///< capacity of out
+    embed_word *out_len; ///< receives the application-data length
 } Df1ParseFrameArgs;
 
 /**
@@ -132,7 +132,7 @@ typedef struct
     embed_bool ok;
     uint8_t value;
     uint16_t u16;
-    size_t n;
+    embed_word n;
 } Df1Vars;
 
 /** @brief The operands and the outcome. */

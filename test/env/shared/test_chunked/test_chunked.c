@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -27,7 +27,7 @@ static void log_cb(const char *method, const char *path, int status, int body_le
 
 static int g_step;
 
-static size_t src_hello(uint8_t *buf, size_t cap, void *ctx)
+static embed_word src_hello(uint8_t *buf, embed_word cap, void *ctx)
 {
     (void)cap;
     (void)ctx;
@@ -38,7 +38,7 @@ static size_t src_hello(uint8_t *buf, size_t cap, void *ctx)
     }
     return 0;
 }
-static size_t src_multi(uint8_t *buf, size_t cap, void *ctx)
+static embed_word src_multi(uint8_t *buf, embed_word cap, void *ctx)
 {
     (void)cap;
     (void)ctx;
@@ -56,19 +56,19 @@ static size_t src_multi(uint8_t *buf, size_t cap, void *ctx)
     }
     return 0;
 }
-static size_t src_printf(uint8_t *buf, size_t cap, void *ctx)
+static embed_word src_printf(uint8_t *buf, embed_word cap, void *ctx)
 {
     (void)ctx;
     if (g_step++ == 0)
     {
-        return (size_t)((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (size_t)(cap),
+        return (embed_word)((int)EMBED_CALL(
+            numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap),
             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("x=") - 1u), "x="}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(42))}, .nvals = 1u));
     }
     return 0;
 }
-static size_t src_ok(uint8_t *buf, size_t cap, void *ctx)
+static embed_word src_ok(uint8_t *buf, embed_word cap, void *ctx)
 {
     (void)cap;
     (void)ctx;
@@ -79,14 +79,14 @@ static size_t src_ok(uint8_t *buf, size_t cap, void *ctx)
     }
     return 0;
 }
-static size_t src_empty(uint8_t *buf, size_t cap, void *ctx)
+static embed_word src_empty(uint8_t *buf, embed_word cap, void *ctx)
 {
     (void)buf;
     (void)cap;
     (void)ctx;
     return 0;
 }
-static size_t src_two5(uint8_t *buf, size_t cap, void *ctx)
+static embed_word src_two5(uint8_t *buf, embed_word cap, void *ctx)
 {
     (void)cap;
     (void)ctx;
@@ -106,20 +106,20 @@ static size_t src_two5(uint8_t *buf, size_t cap, void *ctx)
 }
 
 static const int BIG_TOTAL = 16000;
-static size_t src_big(uint8_t *buf, size_t cap, void *ctx)
+static embed_word src_big(uint8_t *buf, embed_word cap, void *ctx)
 {
     (void)ctx;
-    size_t produced = (size_t)g_step;
-    if (produced >= (size_t)BIG_TOTAL)
+    embed_word produced = (embed_word)g_step;
+    if (produced >= (embed_word)BIG_TOTAL)
     {
         return 0;
     }
-    size_t n = (size_t)BIG_TOTAL - produced;
+    embed_word n = (embed_word)BIG_TOTAL - produced;
     if (n > cap)
     {
         n = cap;
     }
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         buf[i] = (uint8_t)('A' + ((produced + i) % 26));
     }
@@ -127,7 +127,7 @@ static size_t src_big(uint8_t *buf, size_t cap, void *ctx)
     return n;
 }
 
-static size_t src_overreport(uint8_t *buf, size_t cap, void *ctx)
+static embed_word src_overreport(uint8_t *buf, embed_word cap, void *ctx)
 {
     (void)ctx;
     if (g_step++ == 0)
@@ -239,14 +239,14 @@ void test_headers_announce_chunked_no_content_length()
     feed_and_handle(0, "GET /c HTTP/1.1\r\n\r\n");
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("Transfer-Encoding: chunked\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("Transfer-Encoding: chunked\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("Content-Length"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("Content-Length"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_single_chunk_framing()
@@ -256,8 +256,8 @@ void test_single_chunk_framing()
     const char *r = tcp_captured();
 
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("5\r\nhello\r\n0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("5\r\nhello\r\n0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_multiple_chunks_in_order()
@@ -265,9 +265,9 @@ void test_multiple_chunks_in_order()
     on_http("/c", HTTP_GET, h_multi);
     feed_and_handle(0, "GET /c HTTP/1.1\r\n\r\n");
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("2\r\nab\r\n4\r\ncdef\r\n0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+        .other = ("2\r\nab\r\n4\r\ncdef\r\n0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_printf_chunk()
@@ -276,8 +276,8 @@ void test_printf_chunk()
     feed_and_handle(0, "GET /c HTTP/1.1\r\n\r\n");
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("4\r\nx=42\r\n0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("4\r\nx=42\r\n0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_single_piece_then_terminator()
@@ -287,8 +287,8 @@ void test_single_piece_then_terminator()
     const char *r = tcp_captured();
 
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("2\r\nok\r\n0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("2\r\nok\r\n0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_empty_body_is_just_terminator()
@@ -297,8 +297,8 @@ void test_empty_body_is_just_terminator()
     feed_and_handle(0, "GET /c HTTP/1.1\r\n\r\n");
     const char *r = tcp_captured();
     const char *body =
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(body);
 
     TEST_ASSERT_EQUAL_STRING("\r\n\r\n0\r\n\r\n", body);
@@ -313,8 +313,8 @@ void test_large_chunked_body_not_truncated()
     const char *r = tcp_captured();
 
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_INT(200, g_log_status);
     TEST_ASSERT_EQUAL_INT(BIG_TOTAL, g_log_len);
 }
@@ -325,14 +325,14 @@ void test_head_sends_headers_only()
     feed_and_handle(0, "HEAD /c HTTP/1.1\r\n\r\n");
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("Transfer-Encoding: chunked\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("Transfer-Encoding: chunked\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("hello"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("hello"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_custom_header_injected_into_chunked()
@@ -341,11 +341,11 @@ void test_custom_header_injected_into_chunked()
     feed_and_handle(0, "GET /c HTTP/1.1\r\n\r\n");
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("X-Stream: 1\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("X-Stream: 1\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("5\r\nhello\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("5\r\nhello\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_log_hook_reports_total_body_length()
@@ -363,18 +363,18 @@ void test_http10_falls_back_to_close_delimited()
     feed_and_handle(0, "GET /c HTTP/1.0\r\n\r\n");
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("Transfer-Encoding"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("Transfer-Encoding"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("Connection: close\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("Connection: close\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     const char *body =
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(body);
     TEST_ASSERT_EQUAL_STRING("\r\n\r\nabcdef", body);
 }
@@ -385,9 +385,9 @@ void test_http10_large_body_not_truncated()
     on_http("/c", HTTP_GET, h_big);
     feed_and_handle(0, "GET /c HTTP/1.0\r\n\r\n");
     serve_until_done(0);
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                                 .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Transfer-Encoding"),
-                                                 .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                        .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Transfer-Encoding"),
+                                                        .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_INT(200, g_log_status);
     TEST_ASSERT_EQUAL_INT(BIG_TOTAL, g_log_len);
 }
@@ -397,9 +397,9 @@ void test_chunked_backpressure_resumes_across_polls()
     on_http("/c", HTTP_GET, h_two5);
     // The head of this response, measured on one whole exchange of it.
     feed_and_handle(0, "GET /c HTTP/1.1\r\n\r\n");
-    const char *const head_end = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                                             .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n\r\n"),
-                                                             .other_cap = MMGR_CARCER_MAX));
+    const char *const head_end = ((char *)(embed_address)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("\r\n\r\n"),
+        .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(head_end);
     const uint16_t head_len = (uint16_t)(head_end + 4 - tcp_captured());
     tcp_capture_reset();
@@ -419,22 +419,22 @@ void test_chunked_backpressure_resumes_across_polls()
     h_two5(0, &http_pool[0]);
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("Transfer-Encoding: chunked\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("Transfer-Encoding: chunked\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("hello"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("hello"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     // The peer acknowledges each octet, and the storage takes the chunks.
     host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
     handle();
     r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("5\r\nhello\r\n5\r\nworld\r\n0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+        .other = ("5\r\nhello\r\n5\r\nworld\r\n0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_chunked_source_overreport_clamped()
@@ -445,17 +445,17 @@ void test_chunked_source_overreport_clamped()
     const char *r = tcp_captured();
 
     char expect_sz[16];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(expect_sz), .cap = (size_t)(sizeof(expect_sz)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(expect_sz), .cap = (embed_word)(sizeof(expect_sz)),
                      .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, NULL},
                                                   {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"},
                                                   MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)((unsigned)CHUNK_BUF_SIZE))}, .nvals = 1u));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = (expect_sz), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = (expect_sz), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("0\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_INT(CHUNK_BUF_SIZE, g_log_len);
 }
 
@@ -465,20 +465,20 @@ void test_hex_u32_size_line()
     HexV.args.v = 0;
     HexV.io.out = out;
     Hex.u32(hex_work);
-    TEST_ASSERT_EQUAL_size_t(1, (size_t)HexV.u8);
+    TEST_ASSERT_EQUAL_size_t(1, (embed_word)HexV.u8);
     TEST_ASSERT_EQUAL_HEX8('0', out[0]);
 
     const uint32_t vals[] = {1, 0xF, 0x10, 0x5A0, 0xFFFF, 0x12345, 0xFFFFFFFFu};
-    for (size_t i = 0; i < sizeof(vals) / sizeof(vals[0]); i++)
+    for (embed_word i = 0; i < sizeof(vals) / sizeof(vals[0]); i++)
     {
         char ref[16];
-        int rn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ref), .cap = (size_t)(sizeof(ref)),
+        int rn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ref), .cap = (embed_word)(sizeof(ref)),
                                   .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, NULL}, MMGR_END},
                                   .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)((unsigned)vals[i]))}, .nvals = 1u));
         HexV.args.v = vals[i];
         HexV.io.out = out;
         Hex.u32(hex_work);
-        TEST_ASSERT_EQUAL_size_t((size_t)rn, (size_t)HexV.u8);
-        TEST_ASSERT_EQUAL_MEMORY(ref, out, (size_t)HexV.u8);
+        TEST_ASSERT_EQUAL_size_t((embed_word)rn, (embed_word)HexV.u8);
+        TEST_ASSERT_EQUAL_MEMORY(ref, out, (embed_word)HexV.u8);
     }
 }

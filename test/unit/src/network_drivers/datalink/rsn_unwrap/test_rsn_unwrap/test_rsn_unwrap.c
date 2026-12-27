@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 // The AES key unwrap with a key of 128 bits, against the vector of RFC 3394 sec 4.1.
@@ -20,7 +20,7 @@ static uint8_t s_out[24];
 
 void setUp(void)
 {
-    for (size_t at = 0u; at < sizeof WRAPPED; at++)
+    for (embed_word at = 0u; at < sizeof WRAPPED; at++)
     {
         s_wrapped[at] = WRAPPED[at];
     }
@@ -41,7 +41,7 @@ void test_a_changed_octet_is_a_refusal_with_no_output(void)
 {
     static const uint8_t zeros[16] = {0u};
 
-    for (size_t at = 0u; at < sizeof WRAPPED; at++)
+    for (embed_word at = 0u; at < sizeof WRAPPED; at++)
     {
         s_wrapped[at] ^= 0x80u;
         TEST_ASSERT_FALSE(protocore_rsn_unwrap(&s_work, KEY, s_wrapped, sizeof WRAPPED, s_out));
@@ -63,7 +63,7 @@ void test_the_working_set_holds_no_key_after_the_call(void)
     const uint8_t *const octets = (const uint8_t *)&s_work;
 
     TEST_ASSERT_TRUE(protocore_rsn_unwrap(&s_work, KEY, WRAPPED, sizeof WRAPPED, s_out));
-    for (size_t at = 0u; at < sizeof s_work; at++)
+    for (embed_word at = 0u; at < sizeof s_work; at++)
     {
         TEST_ASSERT_EQUAL_HEX8(0u, octets[at]);
     }

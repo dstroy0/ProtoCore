@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the GraphQL executor (services/iot/graphql/graphql.h).
@@ -44,7 +44,7 @@ static embed_bool arg_int(const struct protocore_gql_args *args, const char *nam
 // ResolveFieldValue (spec sec 6.4.2) for the Examples this suite executes.
 static embed_bool resolver(const char *path, const struct protocore_gql_args *args, protocore_gql_value *out)
 {
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX);
     if (n < sizeof(g_last_path))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_last_path), .src = (path), .bytes = (n + 1));
@@ -244,7 +244,7 @@ void test_query_shorthand_matches_the_long_form(void)
         "query { user(id: 4) { name } }",
         "query GetUser { user(id: 4) { name } }",
     };
-    for (size_t i = 0; i < sizeof(SPELLING) / sizeof(SPELLING[0]); i++)
+    for (embed_word i = 0; i < sizeof(SPELLING) / sizeof(SPELLING[0]); i++)
     {
         TEST_ASSERT_EQUAL_STRING_MESSAGE("{\"data\":{\"user\":{\"name\":\"Mark Zuckerberg\"}}}", run(SPELLING[i]),
                                          SPELLING[i]);
@@ -440,7 +440,7 @@ void test_string_values_that_do_not_parse_are_request_errors(void)
         "{ probe(label: \"open) }",      "{ probe(label: \"\"\"block\"\"\") }",
         "{ probe(label: \"\\",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_NULL_MESSAGE(label_of(BAD[i]), BAD[i]);
         TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, BAD[i]);
@@ -461,22 +461,22 @@ void test_request_error_carries_errors_and_no_data(void)
         "{ a } trailing", // Junk past the end of the operation.
         "notquery { a }", // Sec 2.3: the server executes only the query OperationType.
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         const char *got = run(BAD[i]);
         TEST_ASSERT_FALSE_MESSAGE(GraphQLV.ok, BAD[i]);
         TEST_ASSERT_NOT_EQUAL_MESSAGE(PROTOCORE_GQL_OK, GraphQLV.result, BAD[i]);
         TEST_ASSERT_NULL_MESSAGE(
-            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
-                                        .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)),
+            ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
+                                               .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)),
             BAD[i]);
         TEST_ASSERT_NOT_NULL_MESSAGE(
-            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
-                                        .other = ("\"errors\""), .other_cap = MMGR_CARCER_MAX)),
+            ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
+                                               .other = ("\"errors\""), .other_cap = MMGR_CARCER_MAX)),
             BAD[i]);
         TEST_ASSERT_NOT_NULL_MESSAGE(
-            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
-                                        .other = ("\"message\""), .other_cap = MMGR_CARCER_MAX)),
+            ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
+                                               .other = ("\"message\""), .other_cap = MMGR_CARCER_MAX)),
             BAD[i]);
     }
 }
@@ -495,14 +495,14 @@ void test_out_of_scope_grammar_is_a_request_error(void)
         "{ f(list: [1, 2]) }",                                            // sec 2.9.7 list values
         "{ f(obj: {a: 1}) }",                                             // sec 2.9.8 input objects
     };
-    for (size_t i = 0; i < sizeof(OUT) / sizeof(OUT[0]); i++)
+    for (embed_word i = 0; i < sizeof(OUT) / sizeof(OUT[0]); i++)
     {
         const char *got = run(OUT[i]);
         TEST_ASSERT_FALSE_MESSAGE(GraphQLV.ok, OUT[i]);
         TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_GQL_ERR_PARSE, GraphQLV.result, OUT[i]);
         TEST_ASSERT_NULL_MESSAGE(
-            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
-                                        .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)),
+            ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (got), .cap = MMGR_CARCER_MAX,
+                                               .other = ("\"data\""), .other_cap = MMGR_CARCER_MAX)),
             OUT[i]);
     }
 }
@@ -530,7 +530,7 @@ void test_bounds_are_request_errors(void)
 {
     // PROTOCORE_GQL_MAX_DEPTH levels of nested sets parse; one more does not. The root set is level 1.
     char deep[256];
-    size_t n = 0;
+    embed_word n = 0;
     for (int d = 0; d < PROTOCORE_GQL_MAX_DEPTH; d++)
     {
         deep[n++] = '{';
@@ -651,12 +651,12 @@ static embed_bool probe_run(const char *doc)
 
 // The document that a case builds, and the count of its octets.
 static char g_doc[640];
-static size_t g_doc_n;
+static embed_word g_doc_n;
 
 // Append @p text to g_doc.
 static void doc_put(const char *text)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(g_doc_n + n < sizeof(g_doc));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_doc + g_doc_n), .src = (text), .bytes = (n));
     g_doc_n += n;
@@ -664,7 +664,7 @@ static void doc_put(const char *text)
 }
 
 // Append @p count copies of @p fill to g_doc.
-static void doc_fill(char fill, size_t count)
+static void doc_fill(char fill, embed_word count)
 {
     TEST_ASSERT_TRUE(g_doc_n + count < sizeof(g_doc));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_doc + g_doc_n), .val = (uint8_t)(fill), .bytes = (count));
@@ -697,7 +697,7 @@ void test_number_values_follow_sec_2_9_1_and_2_9_2(void)
         "{ probe(count: 1E+2) }",    "{ probe(count: 6.0221413e23) }", "{ probe(count: 6.123456789e-1) }",
         "{ probe(count: -1.5e-3) }", "{ probe(count: 1e4000) }",       "{ probe(count: 1e-4000) }",
     };
-    for (size_t i = 0; i < sizeof(FLOATS) / sizeof(FLOATS[0]); i++)
+    for (embed_word i = 0; i < sizeof(FLOATS) / sizeof(FLOATS[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(probe_run(FLOATS[i]), FLOATS[i]);
         TEST_ASSERT_FALSE_MESSAGE(g_probe.int_ok, FLOATS[i]);
@@ -774,8 +774,8 @@ void test_the_string_pool_bound_is_a_request_error(void)
                            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_probe.s), .cap = MMGR_CARCER_MAX));
 
     static const char *const TAILS[] = {"x", "\\n", "\\u00e9"};
-    static const size_t FILL[] = {PROTOCORE_GQL_STRBUF - 1, PROTOCORE_GQL_STRBUF - 1, PROTOCORE_GQL_STRBUF - 2};
-    for (size_t i = 0; i < sizeof(TAILS) / sizeof(TAILS[0]); i++)
+    static const embed_word FILL[] = {PROTOCORE_GQL_STRBUF - 1, PROTOCORE_GQL_STRBUF - 1, PROTOCORE_GQL_STRBUF - 2};
+    for (embed_word i = 0; i < sizeof(TAILS) / sizeof(TAILS[0]); i++)
     {
         doc_start("{ probe(label: \"");
         doc_fill('x', FILL[i]);
@@ -799,10 +799,10 @@ void test_control_characters_leave_as_json_escapes(void)
 // '.' of its last field. The second document reaches it with the first octet of the Name of that field.
 void test_a_path_past_its_bound_is_an_overflow(void)
 {
-    const size_t name = PROTOCORE_GQL_NAME_MAX - 1;
-    const size_t third = PROTOCORE_GQL_PATH_MAX - 2 - (name + 1 + name + 1);
+    const embed_word name = PROTOCORE_GQL_NAME_MAX - 1;
+    const embed_word third = PROTOCORE_GQL_PATH_MAX - 2 - (name + 1 + name + 1);
     TEST_ASSERT_TRUE(third + 1 <= name);
-    for (size_t extra = 1; extra <= 2; extra++)
+    for (embed_word extra = 1; extra <= 2; extra++)
     {
         doc_start("{ ");
         doc_fill('a', name);

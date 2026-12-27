@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the base64 codec (network_drivers/presentation/codec/base64/base64.h).
@@ -43,7 +43,7 @@ static void expect_decode(const char *in, const char *want)
     Base64V.decode_args.dst = out;
     Base64V.decode_args.dst_cap = sizeof(out);
     Base64.decode(base64_work);
-    size_t n = Base64V.n;
+    embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)want, out, n);
 }
@@ -95,7 +95,7 @@ void test_rfc4648_alphabets_are_the_two_tables(void)
     Base64V.url_encode_args.src_len = sizeof(INPUT);
     Base64V.url_encode_args.dst = url_enc;
     Base64.url_encode(base64_work);
-    size_t n = Base64V.n;
+    embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL_size_t(4, n);
     TEST_ASSERT_EQUAL_STRING("_-__", url_enc);
 
@@ -218,7 +218,7 @@ void test_url_decode_refuses_padding(void)
 {
     uint8_t out[8];
     static const char *const REFUSED[] = {"Zm9v=", "Zm8=", "Zg==", "=", "Zm9v=Zm9", "Z", "Zm9vZ"};
-    for (size_t k = 0u; k < sizeof(REFUSED) / sizeof(REFUSED[0]); k++)
+    for (embed_word k = 0u; k < sizeof(REFUSED) / sizeof(REFUSED[0]); k++)
     {
         Base64V.url_decode_args.src = REFUSED[k];
         Base64V.url_decode_args.src_len =
@@ -302,10 +302,10 @@ void test_url_decode_refuses_a_short_destination(void)
 void test_round_trip_is_the_identity(void)
 {
     uint32_t s = 0x12345678u; // fixed LCG seed: the same corpus on every run and every platform
-    for (size_t len = 0; len <= 96; len++)
+    for (embed_word len = 0; len <= 96; len++)
     {
         uint8_t in[96];
-        for (size_t i = 0; i < len; i++)
+        for (embed_word i = 0; i < len; i++)
         {
             s = (s * 1664525u) + 1013904223u;
             in[i] = (uint8_t)(s >> 24);
@@ -331,7 +331,7 @@ void test_round_trip_is_the_identity(void)
         Base64V.url_encode_args.src_len = len;
         Base64V.url_encode_args.dst = uenc;
         Base64.url_encode(base64_work);
-        size_t ulen = Base64V.n;
+        embed_word ulen = Base64V.n;
         uint8_t udec[96];
         Base64V.url_decode_args.src = uenc;
         Base64V.url_decode_args.src_len = ulen;

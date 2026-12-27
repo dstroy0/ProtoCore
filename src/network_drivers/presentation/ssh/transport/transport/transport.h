@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -174,7 +174,7 @@ embed_bool ssh_kex_prefer_rsa(void);
  * @param i    SSH connection index.
  * @param len  Set to the identifier's length: 32 for the SHA-256 methods, 64 for the SHA-512 one.
  */
-const uint8_t *ssh_session_id(uint8_t i, size_t *len);
+const uint8_t *ssh_session_id(uint8_t i, embed_word *len);
 
 /**
  * @brief Latch the hash of the first exchange as the session identifier of connection @p i (RFC 4253 sec 7.2).
@@ -183,7 +183,7 @@ const uint8_t *ssh_session_id(uint8_t i, size_t *len);
  * half of sec 8, and give it here. This step ignores the second and later exchanges. Thus the identifier never moves
  * under a service that bound to it.
  */
-void ssh_session_id_latch(uint8_t i, const uint8_t *h, size_t h_len);
+void ssh_session_id_latch(uint8_t i, const uint8_t *h, embed_word h_len);
 
 /** @brief True when @p a hashes with SHA-512 and not SHA-256 (RFC 8268, RFC 8731). */
 embed_bool ssh_kex_is_sha512(SshKexAlg a);
@@ -200,24 +200,24 @@ embed_bool ssh_kex_is_sha512(SshKexAlg a);
  * @param h_len   its length
  * @return true when the signature checks out under the blob's own algorithm.
  */
-embed_bool ssh_hostkey_verify(uint8_t i, const uint8_t *ks, size_t ks_len, const uint8_t *sig, size_t sig_len,
-                              const uint8_t *h, size_t h_len);
+embed_bool ssh_hostkey_verify(uint8_t i, const uint8_t *ks, embed_word ks_len, const uint8_t *sig, embed_word sig_len,
+                              const uint8_t *h, embed_word h_len);
 
 /** @brief RFC 4253 sec 6 binary packet: the bytes a receive consumes, and the body it carries. */
 typedef struct
 {
     const uint8_t *data;    ///< bytes a receive consumes
     const uint8_t *payload; ///< a KEXINIT or KEXDH payload
-    size_t len;             ///< how many
-    size_t consumed;        ///< bytes a receive took from data
+    embed_word len;         ///< how many
+    embed_word consumed;    ///< bytes a receive took from data
 } SshPacketArgs;
 
 /** @brief Where a build or a send writes, and what it wrote. */
 typedef struct
 {
-    uint8_t *out;   ///< where a build or a send writes
-    size_t out_len; ///< what it wrote
-    size_t cap;     ///< how much room it has
+    uint8_t *out;       ///< where a build or a send writes
+    embed_word out_len; ///< what it wrote
+    embed_word cap;     ///< how much room it has
 } SshTransportOut;
 
 /** @brief RFC 4253 sec 8: every term that the exchange hash H covers, and the place that gets H. */
@@ -225,16 +225,16 @@ typedef struct
 {
     embed_bool pub_is_string;          ///< the peer public value is a string, not an mpint
     const uint8_t *cpub;               ///< the client public value
-    size_t cpub_len;                   ///< its length
+    embed_word cpub_len;               ///< its length
     const uint8_t *spub;               ///< the server public value
-    size_t spub_len;                   ///< its length
+    embed_word spub_len;               ///< its length
     const uint8_t *k_be;               ///< the shared secret, big-endian
-    size_t k_len;                      ///< its length
+    embed_word k_len;                  ///< its length
     const uint8_t *ks;                 ///< the host key blob
-    size_t ks_len;                     ///< its length
+    embed_word ks_len;                 ///< its length
     embed_bool k_is_string;            ///< that secret is a string, not an mpint
     uint8_t hash[SSH_KEXHASH_MAX_LEN]; ///< where the exchange hash H lands
-    size_t hash_len;                   ///< its length: 32 for the SHA-256 methods, 64 for the SHA-512 one
+    embed_word hash_len;               ///< its length: 32 for the SHA-256 methods, 64 for the SHA-512 one
 } SshKexHashArgs;
 
 /** @brief RFC 4253 sec 9 key re-exchange: what passed since the last one, against its budget. */
@@ -402,7 +402,7 @@ embed_bool protocore_ssh_hostkey_ecdsa_available(void);
  * @return EMBED_FALSE for a message with no refusal: data past the window, or a part of a key exchange. The connection
  *         must then end.
  */
-embed_bool protocore_ssh_short_form(uint8_t *out, const uint8_t *msg, size_t have, size_t *out_len);
+embed_bool protocore_ssh_short_form(uint8_t *out, const uint8_t *msg, embed_word have, embed_word *out_len);
 
 /** @brief Reader shorthand: SSH_TRANSPORT->kexinit_parse(...). */
 #define SSH_TRANSPORT (&SshTransport)
@@ -441,8 +441,8 @@ typedef struct
     const uint8_t *K_be;       ///< Shared secret K, big-endian, 256 bytes.
     const uint8_t *H;          ///< Current exchange hash.
     const uint8_t *session_id; ///< H of the first KEX; equals H until the first re-key.
-    size_t h_len;              ///< Length of H.
-    size_t sid_len;            ///< Length of session_id.
+    embed_word h_len;          ///< Length of H.
+    embed_word sid_len;        ///< Length of session_id.
     embed_bool k_is_string;    ///< Encode K as a plain SSH string (hybrid KEX), not an mpint.
     embed_bool is512;          ///< Hash with SHA-512 instead of SHA-256.
 } SshKdfInputs;
@@ -466,7 +466,7 @@ typedef struct
     uint32_t left;    ///< Octets of the encrypted part that did not pass yet.
     uint32_t at;      ///< Octets of the plaintext after the length field that passed.
     uint32_t payload; ///< The length of the payload.
-    size_t head;      ///< Octets of the plaintext at the start of rx_buf.
+    embed_word head;  ///< Octets of the plaintext at the start of rx_buf.
 } SshLongPacket;
 #endif
 
@@ -491,8 +491,8 @@ typedef struct
 
     // Receive reassembly: this end can receive partial packets across TCP segments. The buffer rx_buf is all of the
     // data packet region of the span of the connection, at its own named offset.
-    uint8_t *rx_buf; ///< SSH_RX_ASM_CAP bytes at SSH_OFF_RX_ASM. Null until claimed.
-    size_t rx_len;   ///< Bytes currently in rx_buf.
+    uint8_t *rx_buf;   ///< SSH_RX_ASM_CAP bytes at SSH_OFF_RX_ASM. Null until claimed.
+    embed_word rx_len; ///< Bytes currently in rx_buf.
 #if PROTOCORE_SSH_LONG_PACKETS
     SshLongPacket lp; ///< The packet that passes in parts.
 #endif
@@ -506,8 +506,8 @@ typedef struct
     // cannot hold it in all cases, because mark/release is a bump discipline. Thus the release of one connection takes
     // back the borrow of another connection.
     uint8_t *tx_wire;    ///< The wire buffer of this connection. Null until the first packet.
-    size_t tx_len;       ///< Bytes of the framed packet.
-    size_t tx_off;       ///< Bytes already put on the wire.
+    embed_word tx_len;   ///< Bytes of the framed packet.
+    embed_word tx_off;   ///< Bytes already put on the wire.
     embed_bool tx_ready; ///< A packet has its frame, and waits for a worker.
 
     // The packet MAC and the key exchange work out of these, and they come from the same one borrow as tx_wire. They
@@ -570,7 +570,8 @@ void ssh_pkt_set_client(uint8_t i);
  *
  * @return 0 on success, -1 on overflow or sequence-number exhaustion.
  */
-int ssh_pkt_send_at(uint8_t i, uint8_t *wire, size_t payload_len, size_t *out_len, size_t wire_cap, const SshDir *dir);
+int ssh_pkt_send_at(uint8_t i, uint8_t *wire, embed_word payload_len, embed_word *out_len, embed_word wire_cap,
+                    const SshDir *dir);
 
 /**
  * @brief Frame @p payload of connection @p i into the secure pool, and raise the flag that a worker drains.
@@ -582,7 +583,7 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *wire, size_t payload_len, size_t *out_le
  *
  * @return 0 on success. -1 if a packet already waits, the pool has no space, or the frame step fails.
  */
-int ssh_pkt_emit(uint8_t i, const uint8_t *payload, size_t len, const SshDir *dir);
+int ssh_pkt_emit(uint8_t i, const uint8_t *payload, embed_word len, const SshDir *dir);
 
 /**
  * @brief Build and send one SSH binary packet.
@@ -605,8 +606,8 @@ int ssh_pkt_emit(uint8_t i, const uint8_t *payload, size_t len, const SshDir *di
  * @param dir         the state of the send direction: whether its cipher and MAC are active, and its key epoch.
  * @return 0 on success, -1 on overflow or sequence-number exhaustion.
  */
-int ssh_pkt_send(uint8_t i, const uint8_t *payload, size_t payload_len, uint8_t *out, size_t *out_len, size_t out_cap,
-                 const SshDir *dir);
+int ssh_pkt_send(uint8_t i, const uint8_t *payload, embed_word payload_len, uint8_t *out, embed_word *out_len,
+                 embed_word out_cap, const SshDir *dir);
 
 /**
  * @brief Callback invoked once per complete, verified inbound SSH message.
@@ -616,7 +617,7 @@ int ssh_pkt_send(uint8_t i, const uint8_t *payload, size_t payload_len, uint8_t 
  * @param payload      Decrypted message payload (includes @p msg_type at [0]).
  * @param payload_len  Length of @p payload.
  */
-typedef void (*ssh_msg_handler_t)(uint8_t conn_index, uint8_t msg_type, const uint8_t *payload, size_t payload_len);
+typedef void (*ssh_msg_handler_t)(uint8_t conn_index, uint8_t msg_type, const uint8_t *payload, embed_word payload_len);
 
 /**
  * @brief Receive and process one or more SSH binary packets from @p data.
@@ -636,17 +637,17 @@ typedef void (*ssh_msg_handler_t)(uint8_t conn_index, uint8_t msg_type, const ui
  * @return 0 on success, -1 on MAC failure or sequence-number exhaustion
  *         (caller must close the TCP connection).
  */
-int ssh_pkt_recv(uint8_t i, const uint8_t *data, size_t len, ssh_msg_handler_t handler, const SshDir *dir);
+int ssh_pkt_recv(uint8_t i, const uint8_t *data, embed_word len, ssh_msg_handler_t handler, const SshDir *dir);
 
 /** @brief The bytes that the receive buffer of connection @p i, which is in the pool, takes now. */
-size_t ssh_pkt_room(uint8_t i);
+embed_word ssh_pkt_room(uint8_t i);
 
 /**
  * @brief Append @p len bytes to the receive buffer of connection @p i, and process none of them.
  *
  * @return True on success. False when the buffer has less room, and it then keeps none of them.
  */
-embed_bool ssh_pkt_append(uint8_t i, const uint8_t *data, size_t len);
+embed_bool ssh_pkt_append(uint8_t i, const uint8_t *data, embed_word len);
 
 /**
  * @brief Process the first complete packet of the receive buffer, as ::ssh_pkt_recv does it.
@@ -670,7 +671,7 @@ int ssh_pkt_next(uint8_t i, ssh_msg_handler_t handler, const SshDir *dir);
  * @param dir          the state of the send direction: whether its cipher and MAC are active, and its key epoch.
  * @return 0 on success, -1 on error.
  */
-int ssh_pkt_disconnect(uint8_t i, uint32_t reason_code, uint8_t *out, size_t *out_len, size_t out_cap,
+int ssh_pkt_disconnect(uint8_t i, uint32_t reason_code, uint8_t *out, embed_word *out_len, embed_word out_cap,
                        const SshDir *dir);
 
 // ---------------------------------------------------------------------------
@@ -693,7 +694,7 @@ int ssh_pkt_disconnect(uint8_t i, uint32_t reason_code, uint8_t *out, size_t *ou
  * @param out_cap  Capacity of @p out.
  * @return 0 on success, -1 on a bad connection index or a buffer that is too small.
  */
-int ssh_pkt_unimplemented(uint8_t i, uint8_t *out, size_t *out_len, size_t out_cap);
+int ssh_pkt_unimplemented(uint8_t i, uint8_t *out, embed_word *out_len, embed_word out_cap);
 
 // ---------------------------------------------------------------------------
 // RFC 4253 sec 7.2 - key material
@@ -847,7 +848,7 @@ int ssh_dh_generate(uint8_t i);
  * @param out      the destination of the derived key.
  * @param out_len  Bytes wanted, clamped to SSH_KDF_MAX.
  */
-void ssh_kdf_derive(const SshKdfInputs *in, char label, uint8_t *out, size_t out_len);
+void ssh_kdf_derive(const SshKdfInputs *in, char label, uint8_t *out, embed_word out_len);
 
 void ssh_kex_install_keys(uint8_t i, const SshKdfInputs *in);
 
@@ -932,11 +933,11 @@ void ssh_conn_wipe(uint8_t i);
  * @param cap          Capacity of @p out.
  * @return 0 on success, -1 when @p cap cannot hold the whole message.
  */
-int ssh_pkt_build_disconnect(uint32_t reason_code, const char *desc, size_t desc_len, uint8_t *out, size_t *out_len,
-                             size_t cap);
+int ssh_pkt_build_disconnect(uint32_t reason_code, const char *desc, embed_word desc_len, uint8_t *out,
+                             embed_word *out_len, embed_word cap);
 
 /** @brief Dispatch one decrypted message; 50 and above go up to the authentication protocol. */
-int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, size_t len);
+int ssh_transport_dispatch(uint8_t i, uint8_t msg_type, const uint8_t *payload, embed_word len);
 
 /** @brief Send a new KEXINIT for connection @p i, when it uses all of its volume or time budget. */
 void ssh_transport_key_re_exchange(uint8_t i);
@@ -946,14 +947,15 @@ void ssh_transport_key_re_exchange(uint8_t i);
  * @return 0 and writes SERVICE_ACCEPT to @p out, or -1 if the service is not "ssh-userauth" or the
  *         message is malformed.
  */
-int ssh_transport_service_request(const uint8_t *payload, size_t len, uint8_t *out, size_t *out_len, size_t cap);
+int ssh_transport_service_request(const uint8_t *payload, embed_word len, uint8_t *out, embed_word *out_len,
+                                  embed_word cap);
 
 /**
  * @brief Take the peer identification string off @p buf (RFC 4253 sec 4.2).
  * @return 1 when the string is whole and the phase moves forward. 0 while the step needs more bytes, and -1 on a string
  *         that the section does not admit. The step leaves @p off at the first binary packet byte.
  */
-int ssh_transport_version_exchange_recv(uint8_t i, const uint8_t *buf, size_t n, size_t *off);
+int ssh_transport_version_exchange_recv(uint8_t i, const uint8_t *buf, embed_word n, embed_word *off);
 
 // ---------------------------------------------------------------------------
 // Public key algorithms (RFC 4253 sec 6.6)
@@ -1000,7 +1002,7 @@ embed_bool ssh_kex_shared_secret(const SshKexEphemeral *e, const uint8_t *peer_p
  * @brief Take @p size bytes of the secure pool for one operation with a key: an exchange, a signature or its check.
  * @return the bytes, or NULL when the pool is full. protocore_ssh_work_end() gives them back.
  */
-uint8_t *protocore_ssh_work_take(size_t size);
+uint8_t *protocore_ssh_work_take(embed_word size);
 /** @brief Zero the bytes of protocore_ssh_work_take(), and give them back. */
 void protocore_ssh_work_end(uint8_t *work);
 
@@ -1022,7 +1024,7 @@ embed_bool ssh_pubkey_algo_supported(const char *pk_algo, const uint8_t *blob, u
  * crypto_work. The key type comes from the blob; @p pk_algo steers the RSA signature hash (RFC 8332).
  */
 embed_bool ssh_pubkey_verify(uint8_t i, const char *pk_algo, const uint8_t *blob, uint32_t blob_len, const uint8_t *sig,
-                             uint32_t sig_len, const uint8_t *signed_data, size_t signed_len);
+                             uint32_t sig_len, const uint8_t *signed_data, embed_word signed_len);
 
 EMBED_END_DECLS
 

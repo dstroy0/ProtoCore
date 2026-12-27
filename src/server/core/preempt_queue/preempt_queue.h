@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -129,7 +129,7 @@ typedef struct
     const protocore_pq_config *cfg;
     PqPostArgs post_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint8_t u8;
 } PreemptQueueVars;
 
@@ -245,7 +245,7 @@ EMBED_INLINE embed_bool protocore_pq_running(void)
     return PreemptQueueV.ok;
 }
 /** @brief Peak items ever queued on the USER lane. */
-EMBED_INLINE size_t protocore_pq_high_water(void)
+EMBED_INLINE embed_word protocore_pq_high_water(void)
 {
     PreemptQueueV.queue_lane = PROTOCORE_PQ_LANE_USER;
     PreemptQueue.high_water(protocore_preempt_queue_span());

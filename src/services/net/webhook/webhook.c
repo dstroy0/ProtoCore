@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,9 +38,9 @@ EMBED_BEGIN_DECLS
 
 // Append the NUL-terminated s at *pos, terminator included in the bound. Leaves the region
 // untouched and reports false when the whole string would not fit.
-static embed_bool json_append(char *out, size_t cap, size_t *pos, const char *s)
+static embed_bool json_append(char *out, embed_word cap, embed_word *pos, const char *s)
 {
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap + 1);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap + 1);
     if (*pos + n >= cap)
     {
         return EMBED_FALSE;
@@ -53,7 +53,7 @@ static embed_bool json_append(char *out, size_t cap, size_t *pos, const char *s)
 
 // Append s as the body of a JSON string. Put a reverse solidus before each quotation mark and each
 // reverse solidus (RFC 8259 sec 7). Copy each other octet as it is.
-static embed_bool json_append_escaped(char *out, size_t cap, size_t *pos, const char *s)
+static embed_bool json_append_escaped(char *out, embed_word cap, embed_word *pos, const char *s)
 {
     for (; *s; s++)
     {
@@ -86,7 +86,7 @@ void protocore_webhook_ifttt_url(const uint8_t *work)
 {
     (void)work;
     char *out = WebhookV.build.out;
-    const size_t cap = WebhookV.build.cap;
+    const embed_word cap = WebhookV.build.cap;
     const char *event = WebhookV.ifttt.event;
     const char *key = WebhookV.ifttt.key;
 
@@ -99,7 +99,7 @@ void protocore_webhook_ifttt_url(const uint8_t *work)
         }
         return;
     }
-    size_t sb_uri = 0;
+    embed_word sb_uri = 0;
     sb_uri = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_uri,
                         .text = PROTOCORE_IFTTT_MAKER_ROOT);
     sb_uri = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_uri, .text = event);
@@ -124,7 +124,7 @@ void protocore_webhook_ifttt_payload(const uint8_t *work)
 {
     (void)work;
     char *out = WebhookV.build.out;
-    const size_t cap = WebhookV.build.cap;
+    const embed_word cap = WebhookV.build.cap;
     const char *const names[3] = {"value1", "value2", "value3"};
     const char *const vals[3] = {WebhookV.ifttt.value1, WebhookV.ifttt.value2, WebhookV.ifttt.value3};
 
@@ -134,7 +134,7 @@ void protocore_webhook_ifttt_payload(const uint8_t *work)
         return;
     }
     out[0] = '\0';
-    size_t pos = 0;
+    embed_word pos = 0;
     embed_bool ok = json_append(out, cap, &pos, "{");
     embed_bool first = EMBED_TRUE;
     for (int i = 0; i < 3; i++)

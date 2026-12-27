@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for a connection that a SYN opens from TIME-WAIT, in the idemIP adapter (src/ports/idemip/idemip_net.c).
@@ -28,7 +28,7 @@ static protocore_pcb *s_listener;
 static protocore_pcb *s_accepted; ///< the block of the last connection
 static unsigned s_accepts;        ///< the connections since the start of the case
 static unsigned s_errors;         ///< the error callbacks since the start of the case
-static size_t s_received;         ///< the octets of text since the start of the case
+static embed_word s_received;     ///< the octets of text since the start of the case
 
 static void on_err(void *arg, protocore_net_err err)
 {
@@ -92,7 +92,7 @@ static void close_from_stack(void)
 // The text of the peer on @p conn reaches the callback of the last block, and the text of the stack reaches the peer.
 static void both_ways(int conn)
 {
-    const size_t len = sizeof(s_text) - 1u;
+    const embed_word len = sizeof(s_text) - 1u;
     s_received = 0u;
     TEST_ASSERT_EQUAL_UINT(len, host_peer_send(conn, s_text, len));
     TEST_ASSERT_EQUAL_UINT(len, s_received);

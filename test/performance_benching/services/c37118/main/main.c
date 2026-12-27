@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the IEEE C37.118.2 synchrophasor frame codec
@@ -28,7 +28,7 @@ void dbench_run(void)
     // (test_command_round_trip): idcode 0x1234, soc 0x5F5E1100, fracsec 0x00ABCDEF,
     // cmd C37118_CMD_SEND_CFG2 -> an 18-octet frame.
     static uint8_t cmd_buf[32];
-    size_t cmd_len =
+    embed_word cmd_len =
         protocore_c37118_build_command(cmd_buf, sizeof(cmd_buf), 0x1234, 0x5F5E1100, 0x00ABCDEF, C37118_CMD_SEND_CFG2);
 
     // Data frame payload (STAT + a 4-byte value), straight out of test_data_frame_payload().
@@ -44,10 +44,10 @@ void dbench_run(void)
         DBENCH_BANNER("c37118");
 
         volatile uint16_t sink16 = 0;
-        volatile size_t sinksz = 0;
+        volatile embed_word sinksz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
-        DBENCH_BULK("protocore_c37118_crc", 100000, (size_t)(cmd_len - 2),
+        DBENCH_BULK("protocore_c37118_crc", 100000, (embed_word)(cmd_len - 2),
                     sink16 += protocore_c37118_crc(cmd_buf, cmd_len - 2));
 
         DBENCH_OP("protocore_c37118_build_command", 50000,

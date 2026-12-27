@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HAProxy PROXY protocol codec (network_drivers/transport/proxy_protocol):
@@ -38,7 +38,7 @@ void dbench_run(void)
     static uint8_t v2buf[32];
     static uint8_t parsebuf[64];
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
 
     // Pre-build a canonical v1 text header and a v2 binary header once. Thus the parse benches
     // time only the parser (not the builder that produced their input).
@@ -51,7 +51,7 @@ void dbench_run(void)
     ProxyProtocolV.v1_build_args.src_port = 12345;
     ProxyProtocolV.v1_build_args.dst_port = 80;
     ProxyProtocol.v1_build(proxy_protocol_work);
-    size_t v1len = ProxyProtocolV.n;
+    embed_word v1len = ProxyProtocolV.n;
     ProxyProtocolV.v2_build_args.buf = v2hdr;
     ProxyProtocolV.v2_build_args.cap = sizeof(v2hdr);
     ProxyProtocolV.v2_build_args.src_addr = SRC;
@@ -59,12 +59,12 @@ void dbench_run(void)
     ProxyProtocolV.v2_build_args.src_port = 12345;
     ProxyProtocolV.v2_build_args.dst_port = 80;
     ProxyProtocol.v2_build(proxy_protocol_work);
-    size_t v2len = ProxyProtocolV.n;
+    embed_word v2len = ProxyProtocolV.n;
 
     for (;;)
     {
         DBENCH_BANNER("proxy_protocol");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
 
         // v1 (text) build: dotted-quad snprintf formatting - the more expensive builder. Staged
         // inside the argument: DBENCH_OP re-evaluates it. Thus the operands belong in the timed

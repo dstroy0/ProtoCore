@@ -77,7 +77,7 @@
 #define SSH_HOST_ECDSA_DRAWS 4u
 
 static uint8_t ssh_host_pins[SSH_HOST_PINS][SSH_HOST_PIN_BYTES]; // The pins, in ascending order.
-static size_t ssh_host_pin_count;                                // The count of pins in ssh_host_pins.
+static embed_word ssh_host_pin_count;                            // The count of pins in ssh_host_pins.
 EMBED_ALIGN(IDEMIP_ALIGN)
 static uint8_t ssh_host_sha_work[IDEMIP_SHA256_STREAM_BYTES]; // The region of the digest of a key blob.
 static uint8_t ssh_host_borrow[16]; // The borrow that an entry of Hex takes. The entry does not read it.
@@ -88,7 +88,7 @@ static uint8_t ssh_host_rsa_der[SSH_RSA_KEY_DER_MAX + 1u];
 // Writes @p text to the output of the program.
 static void ssh_host_say(const char *text)
 {
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
     (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
 }
@@ -124,7 +124,7 @@ static embed_bool ssh_host_read_pins(const char *text)
     {
         return EMBED_TRUE;
     }
-    const size_t len =
+    const embed_word len =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = SSH_HOST_PINS * SSH_HOST_PIN_DIGITS + 1u);
     if ((len % SSH_HOST_PIN_DIGITS) != 0u || len > SSH_HOST_PINS * SSH_HOST_PIN_DIGITS)
     {
@@ -140,8 +140,8 @@ static embed_bool ssh_host_read_pins(const char *text)
     {
         return EMBED_FALSE;
     }
-    const size_t count = len / SSH_HOST_PIN_DIGITS;
-    for (size_t k = 1u; k < count; k++)
+    const embed_word count = len / SSH_HOST_PIN_DIGITS;
+    for (embed_word k = 1u; k < count; k++)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = ssh_host_pins[k - 1u], .other = ssh_host_pins[k],
                        .bytes = SSH_HOST_PIN_BYTES) >= 0)
@@ -155,7 +155,7 @@ static embed_bool ssh_host_read_pins(const char *text)
 
 // The publickey check of the example: admin, with a key blob whose SHA-256 is a pin. The pins ascend. Thus the check
 // is a binary search.
-static embed_bool ssh_host_publickey(const char *user, const uint8_t *blob, size_t blob_len)
+static embed_bool ssh_host_publickey(const char *user, const uint8_t *blob, embed_word blob_len)
 {
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = user, .cap = MMGR_CARCER_MAX, .other = "admin",
                     .ci = EMBED_FALSE))
@@ -165,11 +165,11 @@ static embed_bool ssh_host_publickey(const char *user, const uint8_t *blob, size
     sha256.begin(ssh_host_sha_work);
     sha256.take(ssh_host_sha_work, blob, blob_len);
     const uint8_t *const digest = sha256.finish(ssh_host_sha_work);
-    size_t low = 0u;
-    size_t high = ssh_host_pin_count;
+    embed_word low = 0u;
+    embed_word high = ssh_host_pin_count;
     while (low < high)
     {
-        const size_t middle = low + (high - low) / 2u;
+        const embed_word middle = low + (high - low) / 2u;
         const int order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = digest, .other = ssh_host_pins[middle],
                                      .bytes = SSH_HOST_PIN_BYTES);
         if (order == 0)
@@ -198,7 +198,7 @@ static embed_bool ssh_host_forward_policy(const char *host, uint16_t port)
 }
 
 // Sends each byte that the client puts on a channel back on the same channel (RFC 4254 sec 5.2).
-static void ssh_host_echo(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+static void ssh_host_echo(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.channel = channel;
@@ -238,13 +238,13 @@ static embed_bool ssh_host_rsa_key(const char *path)
     {
         return EMBED_FALSE;
     }
-    size_t len = 0u;
+    embed_word len = 0u;
     int32_t got = 1;
     while (got > 0 && len < sizeof(ssh_host_rsa_der))
     {
         // Explicit cast narrows the room, which the buffer above holds far below 4 GiB
         got = protocore_platform_file_read(file, ssh_host_rsa_der + len, (uint32_t)(sizeof(ssh_host_rsa_der) - len));
-        len += got > 0 ? (size_t)got : 0u;
+        len += got > 0 ? (embed_word)got : 0u;
     }
     protocore_platform_file_close(file);
     embed_bool stored = EMBED_FALSE;

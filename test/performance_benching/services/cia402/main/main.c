@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CiA 402 / IEC 61800-7-201 drive profile
@@ -59,7 +59,7 @@ void dbench_run(void)
 
         volatile uint8_t sink8 = 0;
         volatile uint16_t sink16 = 0;
-        volatile size_t sinksz = 0;
+        volatile embed_word sinksz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
         CanFrame f = {0};
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/transport/tcp/evt.h - the event type and record that every
@@ -10,8 +10,8 @@
 // big enough for the depth it claims.
 //
 // This file does not assert the header's own note that a record is "small enough (<=12 bytes on 32-bit)". It is a
-// statement about a 32-bit target. On this host size_t is eight bytes. Thus the record is larger, and the claim says
-// nothing checkable. The invariant below holds on every target. The reserved storage has to hold EVT_QUEUE_DEPTH
+// statement about a 32-bit target. On this host embed_word is eight bytes. Thus the record is larger, and the claim
+// says nothing checkable. The invariant below holds on every target. The reserved storage has to hold EVT_QUEUE_DEPTH
 // records of the record size on that target.
 
 #include "memoria_operor/memoria_operor.h"
@@ -182,7 +182,7 @@ void test_every_event_kind_survives_the_queue(void)
     const EvtType kinds[] = {EVT_CONNECT, EVT_DATA, EVT_DISCONNECT, EVT_ERROR};
     for (int i = 0; i < 4; i++)
     {
-        TcpEvt sent = {kinds[i], (uint8_t)i, (size_t)i * 100};
+        TcpEvt sent = {kinds[i], (uint8_t)i, (embed_word)i * 100};
         TEST_ASSERT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_send(g_queue, &sent, 0));
 
         TcpEvt got;
@@ -190,7 +190,7 @@ void test_every_event_kind_survives_the_queue(void)
         TEST_ASSERT_EQUAL(PROTOCORE_PLATFORM_OK, protocore_platform_queue_recv(g_queue, &got, 0));
         TEST_ASSERT_EQUAL(kinds[i], got.type);
         TEST_ASSERT_EQUAL_UINT8((uint8_t)i, got.slot_id);
-        TEST_ASSERT_EQUAL_UINT((size_t)i * 100, got.data_len);
+        TEST_ASSERT_EQUAL_UINT((embed_word)i * 100, got.data_len);
     }
 }
 

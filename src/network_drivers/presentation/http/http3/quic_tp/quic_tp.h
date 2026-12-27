@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_QUIC_TP_H
@@ -85,8 +85,8 @@ typedef struct
 typedef struct
 {
     void (*defaults)(const uint8_t *, QuicTransportParams *);
-    size_t (*encode)(const uint8_t *, const QuicTransportParams *, uint8_t *, size_t);
-    embed_bool (*parse)(const uint8_t *, const uint8_t *, size_t, QuicTransportParams *);
+    embed_word (*encode)(const uint8_t *, const QuicTransportParams *, uint8_t *, embed_word);
+    embed_bool (*parse)(const uint8_t *, const uint8_t *, embed_word, QuicTransportParams *);
 } QuicTpNs;
 PROTOCORE_NS_LAYOUT(QuicTpNs, defaults, encode, parse);
 
@@ -102,9 +102,9 @@ void protocore_quic_tp_defaults(const uint8_t *work, QuicTransportParams *tp);
  * @param tp Tp
  * @param out Out
  * @param cap Cap
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_quic_tp_encode(const uint8_t *work, const QuicTransportParams *tp, uint8_t *out, size_t cap);
+embed_word protocore_quic_tp_encode(const uint8_t *work, const QuicTransportParams *tp, uint8_t *out, embed_word cap);
 /**
  * @brief Parse a peer's transport parameters (starting from the spec defaults).
  * @param work PROTOCORE_QUIC_TP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -113,7 +113,7 @@ size_t protocore_quic_tp_encode(const uint8_t *work, const QuicTransportParams *
  * @param tp Tp
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_quic_tp_parse(const uint8_t *work, const uint8_t *buf, size_t len, QuicTransportParams *tp);
+embed_bool protocore_quic_tp_parse(const uint8_t *work, const uint8_t *buf, embed_word len, QuicTransportParams *tp);
 
 /** @brief Module namespace. */
 PROTOCORE_NS QuicTpNs QuicTp PROTOCORE_UNUSED = {

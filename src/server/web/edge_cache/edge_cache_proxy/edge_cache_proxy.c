@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -76,7 +76,7 @@ typedef struct
     EdgeMeshFetch mf;
     uint8_t peer_idx;                          // the sibling of the current query
     uint8_t mreq[PROTOCORE_EDGE_MESH_REQ_MAX]; // the mesh request, built once (reused across peers)
-    size_t mreq_len;
+    embed_word mreq_len;
 #endif
 } EdgeFetchSlot;
 
@@ -214,7 +214,7 @@ static embed_bool t_connected(void *c, int cid)
     TcpClient.connected(protocore_tcp_client_span());
     return TcpClientV.ok;
 }
-static embed_bool t_send(void *c, int cid, const void *d, size_t l)
+static embed_bool t_send(void *c, int cid, const void *d, embed_word l)
 {
     (void)c;
     TcpClientV.cid = cid;
@@ -223,7 +223,7 @@ static embed_bool t_send(void *c, int cid, const void *d, size_t l)
     TcpClient.send(protocore_tcp_client_span());
     return TcpClientV.ok;
 }
-static size_t t_read(void *c, int cid, uint8_t *b, size_t cap)
+static embed_word t_read(void *c, int cid, uint8_t *b, embed_word cap)
 {
     (void)c;
     TcpClientV.cid = cid;
@@ -307,14 +307,14 @@ static embed_bool entry_in_use(const EdgeEntry *e)
 
 // The ChunkSource: page the cached body to the client. On completion (or exhaustion) release a
 // transient passthrough entry (key ""). A dropped connection leaves the transient LRU-reclaimable.
-static size_t edge_chunk_source(uint8_t *buf, size_t cap, void *ctx)
+static embed_word edge_chunk_source(uint8_t *buf, embed_word cap, void *ctx)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
     uint8_t *work = protocore_edge_cache_proxy_span();
 
     EdgeServeCursor *c = (EdgeServeCursor *)ctx;
-    size_t remaining = c->end - c->off;
+    embed_word remaining = c->end - c->off;
     if (remaining == 0)
     {
         c->active = EMBED_FALSE;
@@ -327,7 +327,7 @@ static size_t edge_chunk_source(uint8_t *buf, size_t cap, void *ctx)
         c->entry = NULL;
         return 0;
     }
-    size_t n = remaining < cap ? remaining : cap;
+    embed_word n = remaining < cap ? remaining : cap;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = c->entry->body + c->off, .bytes = n);
     c->off += n;
     return n;
@@ -354,14 +354,14 @@ static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, c
     const char *const range = HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot], "Range");
     if (range != NULL)
     {
-        size_t rs = 0;
-        size_t re = 0;
+        embed_word rs = 0;
+        embed_word re = 0;
         int http_range_n = HttpRange.http_parse_byte_range(work, range, e->body_len, &rs, &re);
         int rr = http_range_n;
         if (rr < 0) // syntactically valid but unsatisfiable -> 416, no body window served
         {
             char cr[48];
-            size_t sb_cr = 0;
+            embed_word sb_cr = 0;
             sb_cr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = cr, .cap = sizeof(cr), .at = sb_cr,
                                .text = "bytes */");
             sb_cr = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = cr, .cap = sizeof(cr), .at = sb_cr,
@@ -380,7 +380,7 @@ static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, c
             c->off = (uint32_t)rs;
             c->end = (uint32_t)re + 1;
             char cr[48];
-            size_t sb_cr2 = 0;
+            embed_word sb_cr2 = 0;
             sb_cr2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = cr, .cap = sizeof(cr), .at = sb_cr2,
                                 .text = "bytes ");
             sb_cr2 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = cr, .cap = sizeof(cr), .at = sb_cr2,
@@ -428,7 +428,7 @@ static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, c
     EdgeCacheV.current_age_args.now_ms = now;
     EdgeCache.current_age(work);
     char agebuf[12]; // current_age() holds the count to 2^31 - 1
-    size_t sb_agebuf = 0;
+    embed_word sb_agebuf = 0;
     sb_agebuf = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = agebuf, .cap = sizeof(agebuf), .at = sb_agebuf,
                            .sval = (int64_t)EdgeCacheV.secs);
     (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = agebuf, .cap = sizeof(agebuf), .at = sb_agebuf);
@@ -439,7 +439,7 @@ static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, c
 
 // Read the list field @p name of the answer of the origin into @p out. False when the field does not fit. An answer
 // with no such field gives an empty text.
-static embed_bool field_read(const uint8_t *work, const EdgeFetch *f, const char *name, char *out, size_t cap)
+static embed_bool field_read(const uint8_t *work, const EdgeFetch *f, const char *name, char *out, embed_word cap)
 {
     EdgeCacheV.header_list_args.hdrs = (const char *)f->buf;
     EdgeCacheV.header_list_args.len = f->head_len;
@@ -457,10 +457,10 @@ EMBED_STATIC_ASSERT(EXTRA_HDR_BUF_SIZE > sizeof(EDGE_NO_STORE_LINE),
 
 // Pass the field @p name of the origin on to the client, and take its octets from @p room. False when the origin sent a
 // field that does not fit the extra headers of the answer.
-static embed_bool field_pass(uint8_t *work, uint8_t slot, const EdgeFetch *f, const char *name, size_t *room)
+static embed_bool field_pass(uint8_t *work, uint8_t slot, const EdgeFetch *f, const char *name, embed_word *room)
 {
     char *const value = EDGE_CACHE_PROXY_CTX(work)->reqbuf; // no fetch reads it after its start
-    const size_t cap = sizeof(EDGE_CACHE_PROXY_CTX(work)->reqbuf);
+    const embed_word cap = sizeof(EDGE_CACHE_PROXY_CTX(work)->reqbuf);
     if (!field_read(work, f, name, value, cap))
     {
         return EMBED_FALSE;
@@ -469,8 +469,8 @@ static embed_bool field_pass(uint8_t *work, uint8_t slot, const EdgeFetch *f, co
     {
         return EMBED_TRUE;
     }
-    const size_t line = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = cap) +
-                        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = cap) + sizeof(": \r\n") - 1u;
+    const embed_word line = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = cap) +
+                            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = cap) + sizeof(": \r\n") - 1u;
     if (line > *room)
     {
         return EMBED_FALSE;
@@ -507,7 +507,7 @@ static void serve_passthrough(uint8_t *work, uint8_t slot, const EdgeFetch *f)
     }
     EDGE_CACHE_PROXY_CTX(work)->store.stats.stores--; // a transient is not a cache store
     // Without its target, a redirect goes nowhere. Without its coding, the client cannot read a body.
-    size_t room = EXTRA_HDR_BUF_SIZE - sizeof(EDGE_NO_STORE_LINE);
+    embed_word room = EXTRA_HDR_BUF_SIZE - sizeof(EDGE_NO_STORE_LINE);
     if (!field_pass(work, slot, f, "Location", &room) || !field_pass(work, slot, f, "Content-Encoding", &room))
     {
         EdgeCacheV.store_free_entry_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
@@ -548,7 +548,7 @@ static void store_response(uint8_t *work, uint8_t slot, const EdgeFetchSlot *fs,
 {
     const EdgeFetch *f = &fs->f;
     const char *head = (const char *)f->buf;
-    size_t head_len = f->head_len;
+    embed_word head_len = f->head_len;
 
     char vary_vals[PROTOCORE_EDGE_VARY_MAX];
     EdgeCacheV.vary_serialize_args.vary_header = vary_hdr[0] ? vary_hdr : NULL;
@@ -675,7 +675,7 @@ static void on_fetch_done(uint8_t *work, uint8_t slot, EdgeFetchSlot *fs, uint32
 {
     const EdgeFetch *f = &fs->f;
     const char *head = (const char *)f->buf;
-    size_t head_len = f->head_len;
+    embed_word head_len = f->head_len;
     HttpReq *req = &http_pool[slot];
 
     if (f->status == 304 && fs->reval_entry)
@@ -750,8 +750,8 @@ static embed_bool begin_origin_fetch(uint8_t *work, EdgeFetchSlot *fs, uint32_t 
         EdgeCache.build_conditional(work);
     }
     char *const sb_reqbuf_out = EDGE_CACHE_PROXY_CTX(work)->reqbuf;
-    const size_t sb_reqbuf_cap = sizeof(EDGE_CACHE_PROXY_CTX(work)->reqbuf);
-    size_t sb_reqbuf = 0;
+    const embed_word sb_reqbuf_cap = sizeof(EDGE_CACHE_PROXY_CTX(work)->reqbuf);
+    embed_word sb_reqbuf = 0;
     sb_reqbuf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_reqbuf_out, .cap = sb_reqbuf_cap,
                            .at = sb_reqbuf, .text = "GET ");
     sb_reqbuf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_reqbuf_out, .cap = sb_reqbuf_cap,
@@ -771,7 +771,7 @@ static embed_bool begin_origin_fetch(uint8_t *work, EdgeFetchSlot *fs, uint32_t 
     sb_reqbuf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_reqbuf_out, .cap = sb_reqbuf_cap,
                            .at = sb_reqbuf, .text = "\r\n");
     // The buffer has the room of each part. Thus the text always fits.
-    const size_t request_len =
+    const embed_word request_len =
         EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_reqbuf_out, .cap = sb_reqbuf_cap, .at = sb_reqbuf);
     EdgeFetcher.begin(work, &fs->f, tport, m->origin_host, m->origin_port, sb_reqbuf_out, request_len, now);
     if (fs->f.st == EDGE_FETCH_STATUS_FAILED)
@@ -812,16 +812,16 @@ static MeshPeer *mesh_peer_nth(uint8_t *work, int n)
 
 // Snapshot the request headers as `name RS value US ...`. Thus a peer can run the Vary matcher again. The code drops
 // the headers past the cap. At worst, that gives a safe mesh miss, and never wrong content.
-static void mesh_snapshot_headers(const HttpReq *req, char *out, size_t cap)
+static void mesh_snapshot_headers(const HttpReq *req, char *out, embed_word cap)
 {
-    size_t pos = 0;
+    embed_word pos = 0;
     out[0] = '\0';
     for (uint8_t i = 0; i < req->header_count; i++)
     {
         const char *k = req->headers[i].key;
         const char *v = req->headers[i].val;
-        size_t kl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = k, .cap = MAX_KEY_LEN);
-        size_t vl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = MAX_VAL_LEN);
+        embed_word kl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = k, .cap = MAX_KEY_LEN);
+        embed_word vl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = MAX_VAL_LEN);
         if (pos + kl + 1 + vl + 1 >= cap)
         {
             break;
@@ -1250,29 +1250,30 @@ static const char *mesh_hdr_lookup(void *ctx, const char *name)
     uint8_t *work = protocore_edge_cache_proxy_span();
 
     MeshLookupCtx *lc = (MeshLookupCtx *)ctx;
-    size_t nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = MAX_KEY_LEN);
+    embed_word nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = MAX_KEY_LEN);
     const char *p = lc->blob;
     while (*p)
     {
         const char *rs = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p,
-                                    .cap = sizeof(EDGE_CACHE_PROXY_CTX(work)->mesh_hdrs) - (size_t)(p - lc->blob),
+                                    .cap = sizeof(EDGE_CACHE_PROXY_CTX(work)->mesh_hdrs) - (embed_word)(p - lc->blob),
                                     .other = "\x1e", .other_cap = sizeof("\x1e"), .ci = EMBED_FALSE);
         if (!rs)
         {
             break;
         }
-        const char *us = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = rs + 1,
-                                    .cap = sizeof(EDGE_CACHE_PROXY_CTX(work)->mesh_hdrs) - (size_t)(rs + 1 - lc->blob),
-                                    .other = "\x1f", .other_cap = sizeof("\x1f"), .ci = EMBED_FALSE);
+        const char *us =
+            EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = rs + 1,
+                       .cap = sizeof(EDGE_CACHE_PROXY_CTX(work)->mesh_hdrs) - (embed_word)(rs + 1 - lc->blob),
+                       .other = "\x1f", .other_cap = sizeof("\x1f"), .ci = EMBED_FALSE);
         if (!us)
         {
             break;
         }
         // The name ends at the RS, and the RS is readable. Thus each side holds nl + 1 readable bytes.
-        if ((size_t)(rs - p) == nl && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = p, .cap = nl + 1u,
-                                                 .other = name, .other_cap = nl + 1u, .ci = EMBED_TRUE))
+        if ((embed_word)(rs - p) == nl && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = p, .cap = nl + 1u,
+                                                     .other = name, .other_cap = nl + 1u, .ci = EMBED_TRUE))
         {
-            size_t vl = (size_t)(us - (rs + 1));
+            embed_word vl = (embed_word)(us - (rs + 1));
             if (vl >= sizeof(lc->valbuf))
             {
                 vl = sizeof(lc->valbuf) - 1;
@@ -1338,7 +1339,7 @@ static void mesh_answer(uint8_t *work, MeshConn *mc, const uint8_t digest[32], c
             EdgeMeshV.serialize_entry_args.out = mc->outbuf + 6;
             EdgeMeshV.serialize_entry_args.cap = sizeof(mc->outbuf) - 6;
             EdgeMesh.serialize_entry(work);
-            size_t fn = EdgeMeshV.n;
+            embed_word fn = EdgeMeshV.n;
             if (fn > 0 && fn <= 0xFFFFu)
             {
                 mc->outbuf[0] = PROTOCORE_EDGE_MESH_MAGIC0;
@@ -1663,7 +1664,7 @@ embed_bool protocore_edge_proxy_add_peer(uint8_t *work, const char *host, uint16
     {
         return EMBED_FALSE;
     }
-    size_t hl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = PROTOCORE_MESH_HOST_MAX + 1);
+    embed_word hl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = PROTOCORE_MESH_HOST_MAX + 1);
     if (hl == 0 || hl >= PROTOCORE_MESH_HOST_MAX)
     {
         return EMBED_FALSE;

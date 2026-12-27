@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the CDN edge-cache engine (server/web/edge_cache/edge_cache.h) and the shared
@@ -82,8 +82,8 @@ void tearDown(void)
 // The section also states that the byte positions are inclusive, and that offsets start at 0.
 void test_rfc9110_published_range_examples(void)
 {
-    size_t s = 0;
-    size_t e = 0;
+    embed_word s = 0;
+    embed_word e = 0;
 
     int http_range_n = HttpRange.http_parse_byte_range(http_range_work, "bytes=0-499", 10000, &s, &e);
     TEST_ASSERT_EQUAL_INT(1, http_range_n);
@@ -125,8 +125,8 @@ void test_rfc9110_published_range_examples(void)
 // Thus bytes=-99999 of 10000 octets is 0-9999.
 void test_rfc9110_last_pos_and_suffix_clamping(void)
 {
-    size_t s = 0;
-    size_t e = 0;
+    embed_word s = 0;
+    embed_word e = 0;
 
     int http_range_n = HttpRange.http_parse_byte_range(http_range_work, "bytes=0-99999", 10000, &s, &e);
     TEST_ASSERT_EQUAL_INT(1, http_range_n);
@@ -162,8 +162,8 @@ void test_rfc9110_last_pos_and_suffix_clamping(void)
 // is satisfiable, and sec 15.5.17 puts them at 416.
 void test_rfc9110_unsatisfiable_ranges(void)
 {
-    size_t s = 0;
-    size_t e = 0;
+    embed_word s = 0;
+    embed_word e = 0;
 
     int http_range_n = HttpRange.http_parse_byte_range(http_range_work, "bytes=10000-", 10000, &s, &e);
     TEST_ASSERT_EQUAL_INT(-1, http_range_n);
@@ -179,8 +179,8 @@ void test_rfc9110_unsatisfiable_ranges(void)
 // satisfiable window (1) does not conform. The test asserts only that.
 void test_rfc9110_an_invalid_int_range_is_never_served(void)
 {
-    size_t s = 0;
-    size_t e = 0;
+    embed_word s = 0;
+    embed_word e = 0;
 
     int http_range_n = HttpRange.http_parse_byte_range(http_range_work, "bytes=500-499", 10000, &s, &e);
     TEST_ASSERT_NOT_EQUAL(1, http_range_n);
@@ -202,8 +202,8 @@ void test_rfc9110_an_invalid_int_range_is_never_served(void)
 // The second assertion FAILS: http_range.c's suffix branch returns -1 whenever size == 0.
 void test_rfc9110_zero_length_representation(void)
 {
-    size_t s = 0;
-    size_t e = 0;
+    embed_word s = 0;
+    embed_word e = 0;
 
     int http_range_n = HttpRange.http_parse_byte_range(http_range_work, "bytes=0-0", 0, &s, &e);
     TEST_ASSERT_EQUAL_INT(-1, http_range_n);
@@ -220,8 +220,8 @@ void test_rfc9110_zero_length_representation(void)
 // sec 14.1: "All range unit names are case-insensitive". Thus BYTES= is the bytes unit.
 void test_rfc9110_unusable_range_headers_fall_back_to_a_full_response(void)
 {
-    size_t s = 0;
-    size_t e = 0;
+    embed_word s = 0;
+    embed_word e = 0;
     static const char *const IGNORED[] = {
         "bytes=0-0,-1",                   // Example of sec 14.1.2: first and last bytes only.
         "bytes= 0-999, 4500-5499, -1000", // Example of sec 14.1.2: first, middle and last 1000.
@@ -232,7 +232,7 @@ void test_rfc9110_unusable_range_headers_fall_back_to_a_full_response(void)
         "bytes=0-499x", // An octet after the end, outside the grammar.
         "0-499",        // No range-unit "=" prefix.
     };
-    for (size_t i = 0; i < sizeof(IGNORED) / sizeof(IGNORED[0]); i++)
+    for (embed_word i = 0; i < sizeof(IGNORED) / sizeof(IGNORED[0]); i++)
     {
         int http_range_n = HttpRange.http_parse_byte_range(http_range_work, IGNORED[i], 10000, &s, &e);
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, http_range_n, IGNORED[i]);
@@ -248,7 +248,7 @@ void test_rfc9110_unusable_range_headers_fall_back_to_a_full_response(void)
 
 // RFC 9110 sec 14.1.2: there is no limit to the length of content. Thus recipients must expect
 // large decimal numerals, and prevent parse errors from integer conversion overflows. 23 digits
-// overflow every size_t. Thus a wrap turns a past-EOF first-pos into a small in-range one, and
+// overflow every embed_word. Thus a wrap turns a past-EOF first-pos into a small in-range one, and
 // serves the wrong bytes.
 //
 // The satisfiability bullet then decides. A first-pos that large is not
@@ -256,8 +256,8 @@ void test_rfc9110_unusable_range_headers_fall_back_to_a_full_response(void)
 // and clamps to 9999.
 void test_rfc9110_large_decimal_numerals_do_not_wrap(void)
 {
-    size_t s = 0;
-    size_t e = 0;
+    embed_word s = 0;
+    embed_word e = 0;
 
     int http_range_n =
         HttpRange.http_parse_byte_range(http_range_work, "bytes=99999999999999999999999-", 10000, &s, &e);
@@ -287,7 +287,7 @@ static const char *const HEAD = "HTTP/1.1 200 OK\r\n"
 void test_rfc9112_field_lookup_is_case_insensitive_and_ows_trimmed(void)
 {
     char out[64];
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (HEAD), .cap = MMGR_CARCER_MAX);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (HEAD), .cap = MMGR_CARCER_MAX);
 
     EdgeCacheV.header_value_args.hdrs = HEAD;
     EdgeCacheV.header_value_args.len = n;
@@ -330,7 +330,7 @@ void test_rfc9112_field_lookup_is_case_insensitive_and_ows_trimmed(void)
 void test_field_lookup_refuses_rather_than_truncates(void)
 {
     char out[64];
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (HEAD), .cap = MMGR_CARCER_MAX);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (HEAD), .cap = MMGR_CARCER_MAX);
 
     EdgeCacheV.header_value_args.hdrs = HEAD;
     EdgeCacheV.header_value_args.len = n;
@@ -609,7 +609,7 @@ void test_cache_key_is_canonical(void)
     EdgeCacheV.key_canon_args.out = a;
     EdgeCacheV.key_canon_args.out_cap = sizeof(a);
     EdgeCache.key_canon(edge_cache_work);
-    size_t n = EdgeCacheV.n;
+    embed_word n = EdgeCacheV.n;
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (a), .cap = MMGR_CARCER_MAX), n);
 
     EdgeCacheV.key_canon_args.method = "GET";
@@ -890,7 +890,7 @@ static EdgeEntry *store(const char *canon, const char *vary_key)
 }
 
 // Read the field @p name of @p hdrs into a cell of @p cap octets. NULL when the call gives no value.
-static const char *field(const char *hdrs, const char *name, size_t cap)
+static const char *field(const char *hdrs, const char *name, embed_word cap)
 {
     static char value[64];
     EdgeCacheV.header_value_args.hdrs = hdrs;
@@ -924,7 +924,7 @@ void test_rfc9112_a_field_behind_each_form_of_a_line_end(void)
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
 }
 
-static size_t key_length(const char *host, const char *query, embed_bool include_query, size_t cap)
+static embed_word key_length(const char *host, const char *query, embed_bool include_query, embed_word cap)
 {
     static char key[PROTOCORE_EDGE_KEY_MAX];
     EdgeCacheV.key_canon_args.method = "GET";
@@ -942,7 +942,7 @@ static size_t key_length(const char *host, const char *query, embed_bool include
 void test_a_key_is_whole_or_absent(void)
 {
     static const char KEY[] = "GET\nh\n/a\nq";
-    for (size_t cap = 0u; cap < sizeof(KEY); cap++)
+    for (embed_word cap = 0u; cap < sizeof(KEY); cap++)
     {
         TEST_ASSERT_EQUAL_size_t(0u, key_length("h", "q", EMBED_TRUE, cap));
     }
@@ -1011,7 +1011,7 @@ void test_rfc9111_each_directive_alone_forbids_a_stale_answer(void)
         {"HTTP/1.1 304 Not Modified\r\nCache-Control: max-age=9, proxy-revalidate\r\n\r\n", EMBED_TRUE, 9},
         {"HTTP/1.1 304 Not Modified\r\nCache-Control: s-maxage=8\r\n\r\n", EMBED_TRUE, 8},
     };
-    for (size_t k = 0u; k < sizeof(ROWS) / sizeof(ROWS[0]); k++)
+    for (embed_word k = 0u; k < sizeof(ROWS) / sizeof(ROWS[0]); k++)
     {
         EdgeCacheV.apply_304_args.e = e;
         EdgeCacheV.apply_304_args.new_hdrs = ROWS[k].answer;
@@ -1732,7 +1732,7 @@ void test_rfc9111_an_expires_that_is_no_date_is_in_the_past(void)
     EdgeCacheV.store_init_args.s = &g_store;
     EdgeCache.store_init(edge_cache_work);
     EdgeEntry *const e = store("GET\nh\n/x", "");
-    for (size_t k = 0u; k < sizeof(PAST) / sizeof(PAST[0]); k++)
+    for (embed_word k = 0u; k < sizeof(PAST) / sizeof(PAST[0]); k++)
     {
         e->lifetime_s = -1;
         apply(e, PAST[k], NOV6_1994);
@@ -1801,9 +1801,9 @@ void test_a_304_gives_only_the_validators_that_fit(void)
     static const char *const NAMES[] = {"HTTP/1.1 304 Not Modified\r\nETag: ",
                                         "HTTP/1.1 304 Not Modified\r\nLast-Modified: "};
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->etag, .src = "\"kept\"", .cap = sizeof(e->etag));
-    for (size_t k = 0u; k < 2u; k++)
+    for (embed_word k = 0u; k < 2u; k++)
     {
-        const size_t name = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = NAMES[k], .cap = 64u);
+        const embed_word name = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = NAMES[k], .cap = 64u);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = hdrs, .val = (uint8_t)'v', .bytes = name + 120u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hdrs, .src = NAMES[k], .bytes = name);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hdrs + name + 120u, .src = "\r\n\r\n", .bytes = 5u);
@@ -1817,8 +1817,8 @@ void test_a_304_gives_only_the_validators_that_fit(void)
 void test_each_text_that_does_not_fit_gives_none(void)
 {
     char out[256];
-    size_t full = 0u;
-    for (size_t cap = sizeof(out); cap > 0u; cap--)
+    embed_word full = 0u;
+    for (embed_word cap = sizeof(out); cap > 0u; cap--)
     {
         EdgeCacheV.key_canon_args.method = "GET";
         EdgeCacheV.key_canon_args.host = "Host";
@@ -1845,7 +1845,7 @@ void test_each_text_that_does_not_fit_gives_none(void)
     }
 
     static const char WANT[] = "accept-encoding\x1egzip\x1f";
-    for (size_t cap = sizeof(WANT); cap > 0u; cap--)
+    for (embed_word cap = sizeof(WANT); cap > 0u; cap--)
     {
         EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding";
         EdgeCacheV.vary_serialize_args.lookup = lookup_accept_gzip;
@@ -1874,7 +1874,7 @@ void test_each_text_that_does_not_fit_gives_none(void)
                .cap = sizeof(entry.last_modified));
     EdgeCacheV.build_conditional_args.e = &entry;
     EdgeCacheV.build_conditional_args.out = out;
-    for (size_t cap = sizeof(out); cap > 0u; cap--)
+    for (embed_word cap = sizeof(out); cap > 0u; cap--)
     {
         EdgeCacheV.build_conditional_args.cap = cap;
         EdgeCache.build_conditional(edge_cache_work);
@@ -1891,7 +1891,7 @@ void test_each_text_that_does_not_fit_gives_none(void)
 }
 
 // Read each line of the list field @p name of @p hdrs into a buffer of @p cap octets.
-static const char *list_of(const char *hdrs, const char *name, size_t cap)
+static const char *list_of(const char *hdrs, const char *name, embed_word cap)
 {
     static char out[64];
     out[0] = '\0';
@@ -1914,7 +1914,7 @@ void test_a_header_block_with_no_last_line_end(void)
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
     TEST_ASSERT_FALSE(EdgeCacheV.too_long);
     // The second line does not fit, first by its value and then by its comma
-    for (size_t cap = 1u; cap <= sizeof("a,b"); cap++)
+    for (embed_word cap = 1u; cap <= sizeof("a,b"); cap++)
     {
         (void)list_of("HTTP/1.1 200 OK\r\nVary: a\r\nVary: b\r\n\r\n", "Vary", cap);
         TEST_ASSERT_EQUAL(cap < sizeof("a,b"), EdgeCacheV.too_long);
@@ -1923,13 +1923,13 @@ void test_a_header_block_with_no_last_line_end(void)
 }
 
 // The room that the temporary end of the plaintext pool gives in one cell.
-static size_t plain_room(void)
+static embed_word plain_room(void)
 {
-    size_t lo = 0u;
-    size_t hi = protocore_plain_guard()->buf_available();
+    embed_word lo = 0u;
+    embed_word hi = protocore_plain_guard()->buf_available();
     while (lo < hi)
     {
-        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
         protocore_plain_guard()->buf_release(p, protocore_plain_owner());
         if (p != NULL)

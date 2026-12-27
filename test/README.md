@@ -926,7 +926,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: The connection past the budget reaches the accept callback, which refuses it with a reset.
     * **Assertions**:
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK))`
       * `Assert equal int (before_aborts + 1, mock_abort_call_count())`
   </details>
 
@@ -934,7 +934,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_accept_cb_ip_allowlist_allows_when_empty</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK))`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
   </details>
 
@@ -1180,7 +1180,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_ams_header_octet_layout</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN, n);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, ADS_HDR_LEN);`
       * `TEST_ASSERT_EQUAL_HEX8(0xEEu, buf[ADS_HDR_LEN]); // nothing written past the frame`
   </details>
@@ -1190,7 +1190,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: payload: IndexGroup 0xF005, IndexOffset 0x00010001, Length 4, each 32-bit little-endian
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + 12u, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 12u, n);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(LEN_LE, buf + 2, 4);`
       * `TEST_ASSERT_EQUAL_HEX8(0x02u, buf[22]); // cmd 2 = Read`
       * `TEST_ASSERT_EQUAL_HEX8(0x00u, buf[23]);`
@@ -1202,7 +1202,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_header_round_trip</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN, n);`
       * `Assert true (AdsV.ok)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(r.target.net_id, h.target.net_id, ADS_NET_ID_LEN);`
       * `TEST_ASSERT_EQUAL_UINT16(851u, h.target.port);`
@@ -1221,7 +1221,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: index group 0x4020 (%M flag memory), offset 0x20, length 3, then the data
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + 12u + 3u, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 12u + 3u, n);`
       * `Assert true (AdsV.ok)`
       * `Assert equal int (ADS_COMMAND_WRITE, h.cmd)`
       * `TEST_ASSERT_EQUAL_UINT32(15u, h.data_len); // 12 + 3`
@@ -1233,7 +1233,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_read_write_symbol_by_name</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + 16u + 8u, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 16u + 8u, n);`
       * `Assert true (AdsV.ok)`
       * `Assert equal int (ADS_COMMAND_READ_WRITE, h.cmd)`
       * `TEST_ASSERT_EQUAL_UINT32(24u, h.data_len);`
@@ -1245,7 +1245,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: AdsState 5 = Run, DeviceState 0, Length 0, all little-endian
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + 8u, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 8u, n);`
       * `Assert true (AdsV.ok)`
       * `Assert equal int (ADS_COMMAND_WRITE_CONTROL, h.cmd)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, h.data, 8);`
@@ -1257,13 +1257,13 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: 0xF005, offset 0x11, length 2, mode 4 (server on change), max delay 0, cycle time 1000000 = 0x000F4240 -> 40 42 0F 00, then 16 reserved zeros.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + 40u, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 40u, n);`
       * `Assert true (AdsV.ok)`
       * `Assert equal int (ADS_COMMAND_ADD_NOTIFICATION, h.cmd)`
       * `TEST_ASSERT_EQUAL_UINT32(40u, h.data_len);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, h.data, 40);`
       * `Assert equal int (4, ADS_TRANS_MODE_SERVER_ON_CHANGE)`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + 4u, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 4u, n);`
       * `Assert true (AdsV.ok)`
       * `Assert equal int (ADS_COMMAND_DEL_NOTIFICATION, h.cmd)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(HANDLE, h.data, 4);`
@@ -1381,7 +1381,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: Each sum of a fixed length with one of these lengths wraps to a small number.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + FIXED[k], made[k]);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + FIXED[k], made[k]);`
       * `TEST_ASSERT_EQUAL_size_t(0u, made[k]);`
       * `TEST_ASSERT_EQUAL_size_t(need, made[k]);`
       * `TEST_ASSERT_EQUAL_size_t(0u, made[k]);`
@@ -1879,12 +1879,12 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_response_headers_that_do_not_fit_are_refused</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `TEST_ASSERT_NULL(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -1914,7 +1914,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert true (hdr_end > 0)`
       * `Assert equal uint (sizeof(body), (unsigned)(out_len - hdr_end))`
@@ -1925,27 +1925,27 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_redirect_response_and_code_normalization</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_request_error_paths_te_method_ws</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_ws_sse_upgrade_failure_paths</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2278,7 +2278,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (lfsm_write_file("/www/app.js.gz", gzbody, sizeof(gzbody) - 1))`
       * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
   </details>
 
@@ -2326,11 +2326,11 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
       * `Assert not null (etp)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2339,7 +2339,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
@@ -2354,8 +2354,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
-      * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NULL(`
+      * `TEST_ASSERT_NOT_NULL((`
+      * `TEST_ASSERT_NULL((`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
   </details>
@@ -2376,8 +2376,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (lfsm_write_text_at("/www/page.html", "<html>hi</html>", 1000))`
-      * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL((`
+      * `TEST_ASSERT_NOT_NULL((`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2417,7 +2417,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_status_text_reason_phrases</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2489,13 +2489,13 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert not null (body)`
       * `Assert not null message (sp, "metric sample line has no value separator")`
-      * `Assert true message ((size_t)(sp - ln) + 1 < len, "metric sample line has an empty value")`
+      * `Assert true message ((embed_word)(sp - ln) + 1 < len, "metric sample line has an empty value")`
       * `Assert true message (samples >= 11, "expected every metric placeholder to emit a sample")`
   </details>
 
@@ -2513,8 +2513,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_response_trailer_cors_block_and_null_disable</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
-      * `Assert null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2522,8 +2522,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (lfsm_write_text("/www/c.txt", body))`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2531,7 +2531,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2551,7 +2551,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false message (handler_called, misses[i])`
-      * `Assert not null message (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `TEST_ASSERT_NOT_NULL_MESSAGE(`
       * `Assert true (handler_called)`
       * `Assert equal string ("v", g_seen_params[0].val)`
   </details>
@@ -2580,7 +2580,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert equal (PARSE_ENTITY_TOO_LARGE, http_pool[0].parse_state)`
       * `Assert false (handler_called)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2606,7 +2606,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2623,16 +2623,16 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_send_body_framing_paths</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_EQUAL_UINT(`
   </details>
@@ -2650,8 +2650,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_send_template_placeholder_edges</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2671,13 +2671,13 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert not null (head_end)`
       * `Assert false (protocore_resp_holds_slot(0))`
       * `Assert true (host_peer_room(conn_pool[0].pcb, (uint16_t)(head_len + 64u)))`
-      * `Assert not null (((char *)(size_t)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert false (protocore_resp_holds_slot(0))`
       * `Assert true (host_peer_room(conn_pool[0].pcb, head_len))`
       * `Assert true (protocore_resp_holds_slot(0))`
       * `Assert false (protocore_resp_holds_slot(0))`
-      * `TEST_ASSERT_NULL(`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2707,7 +2707,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_ws_upgrade_without_connect_handler</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert not null (WsV.found)`
   </details>
 
@@ -2748,8 +2748,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_ws_upgrade_handshake_gate</b></summary>
 
     * **Assertions**:
-      * `Assert not null message (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `TEST_ASSERT_NOT_NULL_MESSAGE(`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2789,7 +2789,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_sse_upgrade_fires_connect_handler</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert equal int (1, g_sse_connect_calls)`
       * `Assert not null (sse_find(0))`
       * `TEST_ASSERT_EQUAL_UINT8(sse_find(0)->protocore_sse_id, g_sse_connected_id);`
@@ -2877,7 +2877,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (found)`
       * `Assert true (protocore_atc_set_output(&g_io, "phase.2.green", 200))`
       * `TEST_ASSERT_EQUAL_UINT8(200u, protocore_atc_get(&g_io, "phase.2.green", &found));`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3118,13 +3118,13 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Objective**: exactly two unescaped quotes surround the message.
     * **Assertions**:
       * `Assert true (AuditLogV.n > 0)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
-      * `Assert not null (((char *)(size_t)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
+      * `TEST_ASSERT_NOT_NULL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3148,10 +3148,10 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal string len (HEAD, out, sizeof(HEAD) - 1)`
       * `Assert equal char ('}', out[n - 1])`
       * `Assert equal char (']', out[n - 2])`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
+      * `TEST_ASSERT_NULL(`
       * `Assert true (n > 0)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3189,7 +3189,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `Assert true (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert true (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3197,7 +3197,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `Assert true (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert true (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3205,7 +3205,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `Assert true (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert true (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3213,14 +3213,14 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (handler_called)`
-      * `Assert true (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert true (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_401_includes_www_authenticate_header</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3228,7 +3228,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `Assert true (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert true (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3236,7 +3236,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `Assert true (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert true (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3245,7 +3245,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (handler_called)`
       * `Assert false (handler_called)`
-      * `Assert true (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert true (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3253,7 +3253,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `Assert true (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert true (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3261,9 +3261,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NULL(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3271,9 +3271,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert false (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3281,15 +3281,15 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_unauth_challenge_cors_and_head</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NULL(`
@@ -3309,11 +3309,11 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert false (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert false (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3321,9 +3321,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert false (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3331,7 +3331,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false message (handler_called, bad_nonces[i])`
-      * `Assert not null message (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `TEST_ASSERT_NOT_NULL_MESSAGE(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3339,7 +3339,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false message (handler_called, omit[i])`
-      * `Assert not null message (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `TEST_ASSERT_NOT_NULL_MESSAGE(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3348,9 +3348,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (grab_nonce(tcp_captured(), nonce, sizeof(nonce)))`
       * `Assert false (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert true (handler_called)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -4689,7 +4689,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_build_refuses_a_frame_over_the_size_field</b></summary>
 
     * **Assertions**:
-      * `Assert equal uint (0u, protocore_c37118_build_frame(buf, (size_t)`
+      * `Assert equal uint (0u, protocore_c37118_build_frame(buf, (embed_word)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -5791,7 +5791,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_multiple_chunks_in_order</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -5865,7 +5865,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_http10_large_body_not_truncated</b></summary>
 
     * **Assertions**:
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert equal int (200, g_log_status)`
       * `Assert equal int (BIG_TOTAL, g_log_len)`
   </details>
@@ -5880,7 +5880,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NULL(`
       * `TEST_ASSERT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -5896,10 +5896,10 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_hex_u32_size_line</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t(1, (size_t)HexV.u8);`
+      * `TEST_ASSERT_EQUAL_size_t(1, (embed_word)HexV.u8);`
       * `TEST_ASSERT_EQUAL_HEX8('0', out[0]);`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)rn, (size_t)HexV.u8);`
-      * `Assert equal memory (ref, out, (size_t)HexV.u8)`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)rn, (embed_word)HexV.u8);`
+      * `Assert equal memory (ref, out, (embed_word)HexV.u8)`
   </details>
 
 </details>
@@ -6580,10 +6580,10 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (CloudEventsV.ok)`
       * `TEST_ASSERT_EQUAL_STRING("{\"specversion\":\"1.0\","`
       * `Assert true (CloudEventsV.ok)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out)`
+      * `TEST_ASSERT_NULL(`
       * `Assert true (CloudEventsV.ok)`
-      * `TEST_ASSERT_NOT_NULL(`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out)`
+      * `Assert not null (((char *)(embed_address)`
+      * `TEST_ASSERT_NULL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -10370,9 +10370,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_hkdf_expand_length_bound</b></summary>
 
     * **Assertions**:
-      * `Assert true (hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, NULL, 0, out, (size_t)255 * 32))`
+      * `Assert true (hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, NULL, 0, out, (embed_word)255 * 32))`
       * `Assert not equal (0xAA, out[0])`
-      * `Assert false (hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, NULL, 0, out, (size_t)255 * 32 + 1))`
+      * `Assert false (hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, NULL, 0, out, (embed_word)255 * 32 + 1))`
       * `TEST_ASSERT_EACH_EQUAL_HEX8(0xAA, out, sizeof(out));`
   </details>
 
@@ -10442,7 +10442,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (n < CSRF_TOKEN_BUF)`
       * `Assert not null (dot)`
       * `Assert equal uint ((unsigned)(CSRF_NONCE_BYTES * 2), (unsigned)(dot - t))`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (dot + 1)`
+      * `TEST_ASSERT_NULL(`
       * `Assert true ((t[i] >= '0' && t[i] <= '9') || (t[i] >= 'a' && t[i] <= 'f'))`
   </details>
 
@@ -10623,7 +10623,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc)`
+      * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
   </details>
 
@@ -12495,7 +12495,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert equal (1, TcpListenerV.i32)`
       * `Assert true (TcpListenerV.ok)`
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK))`
       * `TEST_ASSERT_EQUAL_UINT8(0xB8, pcb.tos);`
   </details>
 
@@ -12504,7 +12504,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert equal (1, TcpListenerV.i32)`
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK))`
       * `TEST_ASSERT_EQUAL_UINT8(0x88, pcb.tos);`
   </details>
 
@@ -12513,7 +12513,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert equal (1, TcpListenerV.i32)`
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK))`
       * `TEST_ASSERT_EQUAL_UINT8(0x77, pcb.tos);`
   </details>
 
@@ -12548,8 +12548,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (extract_nonce(tcp_captured(), nonce, sizeof(nonce)))`
       * `Assert true (g_called)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12558,7 +12558,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (extract_nonce(tcp_captured(), nonce, sizeof(nonce)))`
       * `Assert false (g_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12566,7 +12566,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (g_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12575,7 +12575,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (extract_nonce(tcp_captured(), nonce, sizeof(nonce)))`
       * `Assert false (g_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12584,7 +12584,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (extract_nonce(tcp_captured(), nonce, sizeof(nonce)))`
       * `Assert false (g_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12593,7 +12593,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (extract_nonce(tcp_captured(), nonce, sizeof(nonce)))`
       * `Assert false (g_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12601,7 +12601,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (g_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12610,7 +12610,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (extract_nonce(tcp_captured(), nonce, sizeof(nonce)))`
       * `Assert false (g_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12633,7 +12633,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert true (extract_nonce(chal, nonce2, sizeof(nonce2)))`
       * `Assert true (g_called)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12765,14 +12765,14 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_405_includes_allow_header</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12788,7 +12788,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_unknown_path_still_404_not_405</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12796,7 +12796,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12831,7 +12831,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12847,7 +12847,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (handler_called)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -12866,7 +12866,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_incomplete_request_survives_before_deadline</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_NULL(`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
       * `Assert not equal (0, (int)http_req_start_ms[0])`
   </details>
@@ -12878,14 +12878,14 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (handler_called)`
       * `Assert equal (0, (int)http_req_start_ms[0])`
-      * `TEST_ASSERT_NULL(`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_streaming_body_upload_not_reaped_past_deadline</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_NULL(`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
   </details>
 
@@ -13003,10 +13003,10 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_e120_message_length_points_at_the_checksum_high_slot</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)RDM_OVERHEAD + pdl, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)RDM_OVERHEAD + pdl, n);`
       * `TEST_ASSERT_EQUAL_UINT8((uint8_t)(24u + pdl), buf[2]);`
       * `TEST_ASSERT_EQUAL_UINT8(pdl, buf[23]);`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)buf[2] + 2u, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)buf[2] + 2u, n);`
       * `TEST_ASSERT_EQUAL_HEX8((uint8_t)(cs >> 8), buf[buf[2]]);`
       * `TEST_ASSERT_EQUAL_HEX8((uint8_t)(cs & 0xFFu), buf[buf[2] + 1u]);`
       * `Assert true (DmxV.ok)`
@@ -13037,7 +13037,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0xAAu, buf[7]);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(EUID_ECS, buf + 8, 16u);`
       * `TEST_ASSERT_EQUAL_HEX16(0x0864u, sum);`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)pre + 17u, m);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)pre + 17u, m);`
       * `TEST_ASSERT_EQUAL_HEX8(0xAAu, buf[pre]);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(EUID_ECS, buf + pre + 1u, 16u);`
   </details>
@@ -13116,7 +13116,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(19u, DmxV.n);`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)RDM_OVERHEAD + 19u, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)RDM_OVERHEAD + 19u, n);`
       * `TEST_ASSERT_EQUAL_UINT8(43u, buf[2]); // message length 24 + 19`
       * `Assert true (DmxV.ok)`
       * `TEST_ASSERT_EQUAL_HEX8(RDM_CC_GET_RESPONSE, g.cc);`
@@ -13176,7 +13176,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_e111_universe_is_512_slots</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)DMX_MAX_CHANNELS + 1u, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)DMX_MAX_CHANNELS + 1u, n);`
       * `TEST_ASSERT_EQUAL_UINT8(src[0], DmxV.u8);`
       * `TEST_ASSERT_EQUAL_UINT8(src[DMX_MAX_CHANNELS - 1u], DmxV.u8);`
       * `TEST_ASSERT_EQUAL_UINT8(0u, DmxV.u8);`
@@ -14267,7 +14267,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert not equal int (-1, conn)`
       * `TEST_ASSERT_GREATER_THAN_size_t(2u, sent);`
-      * `TEST_ASSERT_EQUAL_size_t(sent - 2u, ((size_t)asked[0] << 8) | asked[1]);`
+      * `TEST_ASSERT_EQUAL_size_t(sent - 2u, ((embed_word)asked[0] << 8) | asked[1]);`
       * `TEST_ASSERT_EQUAL_HEX16(id, ((uint16_t)asked[2] << 8) | asked[3]);`
       * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
       * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
@@ -15874,7 +15874,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0x08, g_out[0] & 0x08); // S set: 16-bit sequence number`
       * `TEST_ASSERT_EQUAL_HEX8(0x04, g_out[0] & 0x04); // L set: length present`
       * `TEST_ASSERT_EQUAL_HEX8(0x03, g_out[0] & 0x03); // E E = epoch 3 & 3`
-      * `Assert equal uint (enc_len, ((size_t)g_out[3] << 8) | g_out[4])`
+      * `Assert equal uint (enc_len, ((embed_word)g_out[3] << 8) | g_out[4])`
       * `Assert true (dtls_record_n > 0)`
       * `TEST_ASSERT_EQUAL_HEX8(0x00, g_out[0] & 0x03);`
   </details>
@@ -17917,7 +17917,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_published_registry_values</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t(24u, (size_t)EIP_HEADER_SIZE);`
+      * `TEST_ASSERT_EQUAL_size_t(24u, (embed_word)EIP_HEADER_SIZE);`
       * `TEST_ASSERT_EQUAL_HEX16(0x0004u, EIP_CMD_LIST_SERVICES);`
       * `TEST_ASSERT_EQUAL_HEX16(0x0063u, EIP_CMD_LIST_IDENTITY);`
       * `TEST_ASSERT_EQUAL_HEX16(0x0064u, EIP_CMD_LIST_INTERFACES);`
@@ -18054,11 +18054,11 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_a_payload_past_the_length_field_is_refused</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)EIP_HEADER_SIZE + 0xFFFFu, EnipV.n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)EIP_HEADER_SIZE + 0xFFFFu, EnipV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)EIP_HEADER_SIZE + 0xFFFFu, EnipV.n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)EIP_HEADER_SIZE + 0xFFFFu, EnipV.n);`
       * `TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[2]);`
       * `TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[3]);`
       * `TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);`
@@ -18930,7 +18930,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert not null message (r, STR[i].name)`
       * `Assert true message (read_value(r->target_id, &v), STR[i].name)`
       * `TEST_ASSERT_EQUAL_INT32_MESSAGE(`
-      * `Assert equal memory message (STR[i].want, v.str, (size_t)v.str_len, STR[i].name)`
+      * `Assert equal memory message (STR[i].want, v.str, (embed_word)v.str_len, STR[i].name)`
       * `Assert not null message (r, U64[i].name)`
       * `Assert true message (read_value(r->target_id, &v), U64[i].name)`
       * `TEST_ASSERT_EQUAL_UINT64_MESSAGE(U64[i].want, v.u64, U64[i].name);`
@@ -19150,7 +19150,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (decode(text))`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_EXC_MAX_FRAMES, g_info.frame_count);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_EXC_MAX_FRAMES, g_info.frame_count);`
       * `TEST_ASSERT_EQUAL_HEX32(0x400d0000u, g_info.frames[0].pc);`
       * `TEST_ASSERT_EQUAL_HEX32(0x400d0000u + PROTOCORE_EXC_MAX_FRAMES - 1u,`
   </details>
@@ -19329,10 +19329,10 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert equal int (0, extension_n)`
       * `Assert true (vlen < sizeof(buf))`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -19524,15 +19524,15 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_packet_lengths</b></summary>
 
     * **Assertions**:
-      * `Assert equal uint (8u, (size_t)PROTOCORE_J519_LEN_START)`
-      * `Assert equal uint (8u, (size_t)PROTOCORE_J519_LEN_STOP)`
-      * `Assert equal uint (8u + 4u + 2u + 4u + 2u + 8u + 36u, (size_t)PROTOCORE_J519_LEN_MOTION)`
-      * `Assert equal uint (8u + 8u, (size_t)PROTOCORE_J519_LEN_REQUEST)`
-      * `Assert equal uint (8u + 4u + 2u + 6u + 4u + 108u, (size_t)PROTOCORE_J519_LEN_STATUS)`
-      * `Assert equal uint (8u + 16u + 80u + 80u, (size_t)PROTOCORE_J519_LEN_ACK)`
-      * `Assert equal uint (64u, (size_t)PROTOCORE_J519_LEN_MOTION)`
-      * `Assert equal uint (132u, (size_t)PROTOCORE_J519_LEN_STATUS)`
-      * `Assert equal uint (184u, (size_t)PROTOCORE_J519_LEN_ACK)`
+      * `Assert equal uint (8u, (embed_word)PROTOCORE_J519_LEN_START)`
+      * `Assert equal uint (8u, (embed_word)PROTOCORE_J519_LEN_STOP)`
+      * `Assert equal uint (8u + 4u + 2u + 4u + 2u + 8u + 36u, (embed_word)PROTOCORE_J519_LEN_MOTION)`
+      * `Assert equal uint (8u + 8u, (embed_word)PROTOCORE_J519_LEN_REQUEST)`
+      * `Assert equal uint (8u + 4u + 2u + 6u + 4u + 108u, (embed_word)PROTOCORE_J519_LEN_STATUS)`
+      * `Assert equal uint (8u + 16u + 80u + 80u, (embed_word)PROTOCORE_J519_LEN_ACK)`
+      * `Assert equal uint (64u, (embed_word)PROTOCORE_J519_LEN_MOTION)`
+      * `Assert equal uint (132u, (embed_word)PROTOCORE_J519_LEN_STATUS)`
+      * `Assert equal uint (184u, (embed_word)PROTOCORE_J519_LEN_ACK)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20067,7 +20067,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (handler_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20075,14 +20075,14 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (handler_called)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_response_includes_content_type_html</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20090,29 +20090,29 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (handler_called)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_content_length_matches_file_size</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_file_body_is_sent</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_empty_file_returns_200_with_zero_length</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20120,8 +20120,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: The body is larger than the send storage of the stack, and goes out over several polls.
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert not null (body)`
       * `TEST_ASSERT_EQUAL_size_t(BIG_N, body_len);`
       * `TEST_ASSERT_EQUAL_UINT8((uint8_t)('A' + (i % 26)), (uint8_t)body[i]);`
@@ -20139,7 +20139,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_multiple_content_types</b></summary>
 
     * **Assertions**:
-      * `Assert not null message (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `TEST_ASSERT_NOT_NULL_MESSAGE(`
       * `TEST_ASSERT_NOT_NULL_MESSAGE(`
   </details>
 
@@ -20147,29 +20147,29 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_serve_static_root_join_variants</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_serve_static_empty_prefix_mount</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_serve_static_directory_and_overlong_path</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20184,33 +20184,33 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_serve_static_gzip_negotiation_misses</b></summary>
 
     * **Assertions**:
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_serve_static_head_and_cors_headers</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert true (n > 4)`
       * `Assert equal string ("\r\n\r\n", tcp_captured() + n - 4)`
-      * `Assert not null (((char *)(size_t)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_serve_static_inm_non_matching_forms</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL_MESSAGE(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20218,7 +20218,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: The body is larger than the send storage of the stack.
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert true (FileServingV.ok)`
       * `Assert false (FileServingV.ok)`
       * `TEST_ASSERT_EQUAL_size_t(sent_before_loss, tcp_captured_len());`
@@ -20228,14 +20228,14 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_inm_leading_ows_still_matches</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_inm_list_separators_reach_later_tag</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20243,7 +20243,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NULL(`
   </details>
@@ -20252,31 +20252,31 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_serve_static_overlong_prefix_registers_nothing</b></summary>
 
     * **Assertions**:
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_serve_static_param_mount_shorter_than_pattern</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_serve_static_trailing_slash_root_bare_prefix</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_serve_static_joined_path_overflow_is_404</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20284,8 +20284,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true message (handler_called, "handler not called")`
-      * `Assert not null message (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null message (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `TEST_ASSERT_NOT_NULL_MESSAGE(`
+      * `TEST_ASSERT_NOT_NULL_MESSAGE(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -20402,7 +20402,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: ICF bit 6 selects command(0) / response(1); bit 7 requests gateway use.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t(10u, (size_t)FINS_HEADER_SIZE);`
+      * `TEST_ASSERT_EQUAL_size_t(10u, (embed_word)FINS_HEADER_SIZE);`
       * `TEST_ASSERT_EQUAL_HEX8(0x80u, FINS_ICF_COMMAND);`
       * `TEST_ASSERT_EQUAL_HEX8(0xC0u, FINS_ICF_RESPONSE);`
       * `TEST_ASSERT_EQUAL_HEX8(0x40u, (uint8_t)(FINS_ICF_RESPONSE ^ FINS_ICF_COMMAND));`
@@ -20661,7 +20661,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (FlowExportV.ok)`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)FLOW_V5_HEADER_SIZE, FlowExportV.n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)FLOW_V5_HEADER_SIZE, FlowExportV.n);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_buf, sizeof(WANT));`
       * `TEST_ASSERT_EQUAL_HEX8(0xAA, g_buf[FLOW_V5_HEADER_SIZE]); // nothing past the header`
   </details>
@@ -20671,7 +20671,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (FlowExportV.ok)`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)FLOW_V5_RECORD_SIZE, FlowExportV.n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)FLOW_V5_RECORD_SIZE, FlowExportV.n);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, g_buf, sizeof(WANT));`
       * `TEST_ASSERT_EQUAL_HEX8(0xAA, g_buf[FLOW_V5_RECORD_SIZE]);`
   </details>
@@ -20707,7 +20707,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_close_request_is_byte_exact</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)FOCAS_FRAME_HDR_LEN, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)FOCAS_FRAME_HDR_LEN, n);`
       * `TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, n);`
   </details>
@@ -20716,7 +20716,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_sysinfo_request_is_byte_exact</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)FOCAS_FRAME_HDR_LEN + FOCAS_REQ_BODY_LEN, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)FOCAS_FRAME_HDR_LEN + FOCAS_REQ_BODY_LEN, n);`
       * `TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, n);`
   </details>
@@ -20748,7 +20748,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: length field = 26 + 3 = 29 = 0x001D
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)FOCAS_FRAME_HDR_LEN + FOCAS_REQ_BODY_LEN + sizeof(EXTRA), n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)FOCAS_FRAME_HDR_LEN + FOCAS_REQ_BODY_LEN + sizeof(EXTRA), n);`
       * `TEST_ASSERT_EQUAL_HEX8(0x00, buf[8]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x1D, buf[9]);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(EXTRA, buf + FOCAS_FRAME_HDR_LEN + FOCAS_REQ_BODY_LEN, sizeof(EXTRA));`
@@ -20789,7 +20789,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert false (protocore_focas_parse_frame(buf, n, &f))`
       * `Assert true (protocore_focas_parse_frame(buf, n, &f))`
-      * `Assert false (protocore_focas_parse_frame(buf, (size_t)FOCAS_FRAME_HDR_LEN - 1, &f))`
+      * `Assert false (protocore_focas_parse_frame(buf, (embed_word)FOCAS_FRAME_HDR_LEN - 1, &f))`
       * `Assert false (protocore_focas_parse_frame(buf, n, &f))`
   </details>
 
@@ -20822,7 +20822,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Objective**: an open response (0x0102) is a valid frame but not a command response
     * **Assertions**:
       * `Assert false (protocore_focas_parse_response(payload, sizeof(payload), &r))`
-      * `Assert false (protocore_focas_parse_response(payload, (size_t)FOCAS_RESP_HDR_LEN - 1, &r))`
+      * `Assert false (protocore_focas_parse_response(payload, (embed_word)FOCAS_RESP_HDR_LEN - 1, &r))`
       * `Assert true (protocore_focas_parse_frame(buf, n, &f))`
       * `Assert false (protocore_focas_parse_command_frame(buf, n, &r))`
   </details>
@@ -20902,8 +20902,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(`
-      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_focas_build_request(buf, SIZE_MAX, FOCAS_CMD_SYS_INFO, 0, 0, 0, 0, 0, EXTRA,`
-      * `TEST_ASSERT_EQUAL_size_t(`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_focas_build_request(buf, PROTOCORE_WORD_MAX, FOCAS_CMD_SYS_INFO, 0, 0, 0, 0,`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_focas_build_request(buf, PROTOCORE_WORD_MAX, FOCAS_CMD_SYS_INFO, 0, 0, 0, 0,`
   </details>
 
   <details style="margin-left: 20px;">
@@ -21728,7 +21728,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
       * `Assert equal int ((int)PROTOCORE_FTP_BUSY, (int)step())`
       * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)step())`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent())`
+      * `TEST_ASSERT_NULL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -24704,7 +24704,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (H3ConnV.ok)`
       * `Assert not null (st)`
       * `Assert true (h3_frame_ok)`
-      * `Assert equal uint (5, (size_t)fr.length)`
+      * `Assert equal uint (5, (embed_word)fr.length)`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY("hello", fp, 5);`
       * `Assert true (saw_headers)`
       * `Assert true (saw_data)`
@@ -25099,7 +25099,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal string ("/hello", g_path)`
       * `Assert true (got)`
       * `Assert equal string ("/hello", g_path)`
-      * `Assert not equal (SIZE_MAX, p2)`
+      * `Assert not equal (PROTOCORE_WORD_MAX, p2)`
       * `Assert true (n > 0)`
       * `Assert true (answered)`
       * `Assert false (QuicConnV.closed)`
@@ -25762,7 +25762,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(1u, HARTIP_ID_SESSION_CLOSE);`
       * `TEST_ASSERT_EQUAL_UINT8(2u, HARTIP_ID_KEEPALIVE);`
       * `TEST_ASSERT_EQUAL_UINT8(3u, HARTIP_ID_TOKEN_PDU);`
-      * `TEST_ASSERT_EQUAL_size_t(8u, (size_t)HARTIP_HEADER_LEN);`
+      * `TEST_ASSERT_EQUAL_size_t(8u, (embed_word)HARTIP_HEADER_LEN);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -27352,7 +27352,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (split("http://example.com/path?q=1"))`
       * `TEST_ASSERT_EQUAL_size_t(sizeof(WANT) - 1, HttpClientV.n);`
       * `Assert equal memory (WANT, g_req, HttpClientV.n)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req)`
+      * `TEST_ASSERT_NULL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -27385,7 +27385,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (split("http://example.com/raw"))`
       * `Assert true (HttpClientV.n > 0)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert equal memory (BODY, g_req + HttpClientV.n - sizeof(BODY), sizeof(BODY))`
   </details>
@@ -27920,7 +27920,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (n > 0)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert equal string ("public, max-age=600, stale-while-revalidate=30", out)`
       * `Assert equal uint (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n)`
   </details>
@@ -27931,7 +27931,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (HttpDeliveryV.n > 0)`
       * `Assert equal string ("public, max-age=3600", out)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
+      * `TEST_ASSERT_NULL(`
       * `Assert true (HttpDeliveryV.n > 0)`
       * `Assert equal string ("public, max-age=0", out)`
       * `Assert true (HttpDeliveryV.n > 0)`
@@ -35066,7 +35066,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal (1, handler_calls)`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
       * `Assert equal (2, handler_calls)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
   </details>
 
@@ -35093,7 +35093,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert equal (CONN_ACTIVE, (ConnState)`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert equal (3, handler_calls)`
   </details>
@@ -35104,7 +35104,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Objective**: The close finishes on the ACK of the last octet, which the peer sends when the wire runs.
     * **Assertions**:
       * `Assert equal (CONN_FREE, (ConnState)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
   </details>
 
@@ -35113,8 +35113,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: Entry 0 closed the connection that entry 1 shares with it.
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
   </details>
 
@@ -35122,11 +35122,11 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_conn_token_delimiter_runs_and_trailing_ows</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
   </details>
 
@@ -36210,7 +36210,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (lfsm_write_text("/src.txt", "source-bytes"))`
       * `Assert greater or equal int (0, r)`
       * `Assert greater or equal int (0, w)`
-      * `Assert equal int (n, b->write(w, buf, (size_t)n))`
+      * `Assert equal int (n, b->write(w, buf, (embed_word)n))`
       * `Assert equal int (12, b->size("/dst.txt"))`
   </details>
 
@@ -36325,7 +36325,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal int (1, LinkV.from)`
       * `Assert equal int (1, LinkV.to)`
       * `Assert equal int (1, active(&g_m))`
-      * `Assert false (set_up(&g_m, (size_t)-1, EMBED_TRUE))`
+      * `Assert false (set_up(&g_m, (embed_word)-1, EMBED_TRUE))`
       * `Assert equal int (1, active(&g_m))`
   </details>
 
@@ -36936,7 +36936,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (protocore_lsv2_parse(WIRE, sizeof(WIRE), &t, &consumed))`
       * `TEST_ASSERT_EQUAL_size_t(0u, t.payload_len);`
       * `Assert null (t.payload)`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_LSV2_HEADER_LEN, consumed);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN, consumed);`
       * `Assert true (protocore_lsv2_is_ok(&t))`
       * `TEST_ASSERT_EQUAL_size_t(sizeof(WIRE), protocore_lsv2_build(buf, sizeof(buf), PROTOCORE_LSV2_RSP_OK, NULL, 0));`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WIRE, buf, sizeof(WIRE));`
@@ -36946,7 +36946,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_length_prefix_counts_only_the_payload</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_LSV2_HEADER_LEN + sizeof(PAYLOAD), n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN + sizeof(PAYLOAD), n);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));`
       * `Assert true (protocore_lsv2_parse(buf, n, &t, &consumed))`
       * `TEST_ASSERT_EQUAL_size_t(sizeof(PAYLOAD), t.payload_len);`
@@ -36997,12 +36997,12 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: a selector above 255 puts its high octet first
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_LSV2_HEADER_LEN + 2,`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN + 2,`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT23, buf, sizeof(WANT23));`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_LSV2_HEADER_LEN + 2,`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN + 2,`
       * `TEST_ASSERT_EQUAL_HEX8(0x00, buf[8]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x1A, buf[9]);`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_LSV2_HEADER_LEN + 2,`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN + 2,`
       * `TEST_ASSERT_EQUAL_HEX8(0x12, buf[8]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x34, buf[9]);`
   </details>
@@ -37023,7 +37023,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (protocore_lsv2_parse(buf, n - 1, &t, &consumed))`
-      * `Assert false (protocore_lsv2_parse(buf, (size_t)PROTOCORE_LSV2_HEADER_LEN - 1, &t, &consumed))`
+      * `Assert false (protocore_lsv2_parse(buf, (embed_word)PROTOCORE_LSV2_HEADER_LEN - 1, &t, &consumed))`
       * `Assert false (protocore_lsv2_parse(NULL, n, &t, &consumed))`
       * `TEST_ASSERT_EQUAL_size_t(12345u, consumed); // untouched on refusal`
       * `Assert true (protocore_lsv2_parse(buf, n, &t, &consumed))`
@@ -37103,11 +37103,11 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(NULL, sizeof(buf), "T_OK", NULL, 0u));`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, sizeof(buf), NULL, NULL, 0u));`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, sizeof(buf), "T_OK", NULL, 1u));`
-      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, SIZE_MAX, "T_OK", PAYLOAD, SIZE_MAX));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, PROTOCORE_WORD_MAX, "T_OK", PAYLOAD, PROTOCORE_WORD_MAX));`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_login(NULL, sizeof(buf), "INSPECT", NULL));`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_login(buf, sizeof(buf), NULL, NULL));`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_logout(NULL, sizeof(buf), NULL));`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_LSV2_HEADER_LEN, protocore_lsv2_build_logout(buf, sizeof(buf), ""));`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_LSV2_HEADER_LEN, protocore_lsv2_build_logout(buf, sizeof(buf), ""));`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(NULL, sizeof(buf), "R_FL", "A.H"));`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(buf, sizeof(buf), NULL, "A.H"));`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(buf, sizeof(buf), "R_FL", NULL));`
@@ -38196,7 +38196,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (init_wifi_physical("net", "key"))`
       * `TEST_ASSERT_EQUAL_UINT16_MESSAGE(whole, answer_count(d), ROWS[i].name);`
-      * `TEST_ASSERT_EQUAL_size_t(12u + (size_t)whole * ROWS[i].octets, d->len);`
+      * `TEST_ASSERT_EQUAL_size_t(12u + (embed_word)whole * ROWS[i].octets, d->len);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -38420,7 +38420,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert equal int (1, g_log_count)`
       * `Assert true (g_handler_called)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r)`
+      * `TEST_ASSERT_NOT_NULL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -38429,22 +38429,22 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert equal int (1, g_log_count)`
       * `Assert false (g_handler_called)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r)`
+      * `TEST_ASSERT_NOT_NULL(`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_middleware_can_inject_response_header</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r)`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL(`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_middleware_halt_short_circuits_handler</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r)`
+      * `TEST_ASSERT_NOT_NULL(`
       * `Assert false (g_handler_called)`
   </details>
 
@@ -38467,10 +38467,10 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_rate_limit_allows_then_rejects</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r1)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r2)`
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r3)`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -38584,7 +38584,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(MMS_SERVICE_READ, p.service_tag);`
       * `Assert not null (p.service_body)`
       * `Assert true (p.service_body > out && p.service_body < out + n)`
-      * `Assert equal uint (n - (size_t)(p.service_body - out), p.service_len)`
+      * `Assert equal uint (n - (embed_word)(p.service_body - out), p.service_len)`
       * `Assert true (protocore_mms_parse(out, n, &p))`
       * `TEST_ASSERT_EQUAL_HEX8(MMS_PDU_CONFIRMED_RESPONSE, p.pdu_tag);`
       * `TEST_ASSERT_EQUAL_UINT32(7u, p.invoke_id);`
@@ -38653,7 +38653,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal memory (data, out + n - size, size)`
       * `Assert equal uint (0u, protocore_mms_read_response(0xFFFFFFFFu, data, size, out, n - 1u))`
       * `Assert equal uint (0u, protocore_mms_read_response(1u, data, 65521u, out, sizeof(out)))`
-      * `Assert equal uint (0u, protocore_mms_read_response(1u, data, SIZE_MAX, out, sizeof(out)))`
+      * `Assert equal uint (0u, protocore_mms_read_response(1u, data, PROTOCORE_WORD_MAX, out, sizeof(out)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -39293,7 +39293,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);`
       * `Assert equal uint (2u, n)`
       * `TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_ADDRESS, rsp[1]);`
-      * `Assert equal uint ((size_t)2 + bytes, n)`
+      * `Assert equal uint ((embed_word)2 + bytes, n)`
       * `TEST_ASSERT_EQUAL_HEX8(CASES[i].fc, rsp[0]);`
       * `TEST_ASSERT_EQUAL_HEX8(bytes, rsp[1]);`
   </details>
@@ -39447,7 +39447,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_a_short_pdu_is_an_illegal_data_value</b></summary>
 
     * **Assertions**:
-      * `Assert equal uint (2u, run_pdu(pdu, (size_t)CASES[i].min_len - 1u, &rsp))`
+      * `Assert equal uint (2u, run_pdu(pdu, (embed_word)CASES[i].min_len - 1u, &rsp))`
       * `TEST_ASSERT_EQUAL_HEX8((uint8_t)(CASES[i].fc | 0x80u), rsp[0]);`
       * `TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);`
   </details>
@@ -41666,8 +41666,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert not null (tag)`
       * `Assert equal string (CATEGORY[i], v)`
       * `Assert equal string ("", g_missing)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf)`
+      * `TEST_ASSERT_NULL(`
+      * `TEST_ASSERT_NULL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -43089,7 +43089,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal int (0, net_write_msg(0, direct, sizeof(direct)))`
       * `Assert true message (first >= 0, "the packet that waited in the wire never went out")`
       * `Assert true message (second > first, "the direct write went out before the packet that waited")`
-      * `Assert equal int (-1, find_octets(sent + second + 6, len - (size_t)second - 6u, "direct"))`
+      * `Assert equal int (-1, find_octets(sent + second + 6, len - (embed_word)second - 6u, "direct"))`
   </details>
 
 </details>
@@ -44354,7 +44354,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(3, le32(buf + 8));`
       * `TEST_ASSERT_EQUAL_HEX32(0xe2888235u, le32(buf + 60));`
       * `Assert true (off >= 64)`
-      * `Assert true ((size_t)off + le16(buf + at) <= n)`
+      * `Assert true ((embed_word)off + le16(buf + at) <= n)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -44890,8 +44890,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert true (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body)`
-      * `Assert true (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body)`
+      * `TEST_ASSERT_TRUE(`
+      * `TEST_ASSERT_TRUE(`
       * `TEST_ASSERT_EQUAL_MEMORY("ENDSOURCETABLE\r\n",`
       * `TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);`
       * `Assert equal memory ("HTTP/1.1 200 ", out, 13)`
@@ -45149,8 +45149,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: Space 0x20, "/" 0x2F, ":" 0x3A, "&" 0x26, "=" 0x3D, "+" 0x2B, "%" 0x25, and DEL 0x7F.
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
-      * `TEST_ASSERT_NOT_NULL((`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
   </details>
 
@@ -45314,7 +45314,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
   </details>
 
@@ -45576,7 +45576,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_accept_cb_posts_accept_transition</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK))`
       * `Assert equal (PROTOCORE_CONN_R_ACCEPT, g_reason)`
       * `TEST_ASSERT_EQUAL_UINT32(1, ConnPoolV.obs.counters.accepts);`
   </details>
@@ -45585,7 +45585,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_accept_cb_enqueue_failure_posts_defer_drop</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK))`
       * `Assert equal (PROTOCORE_CONN_R_DEFER_DROP, g_reason)`
       * `TEST_ASSERT_EQUAL_UINT32(1, ConnPoolV.obs.counters.defer_drops);`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
@@ -47679,9 +47679,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Objective**: Two interval objects are separated, never concatenated.
     * **Assertions**:
       * `Assert true (n > 0u)`
-      * `Assert not null (((char *)(size_t)`
-      * `Assert not null (((char *)(size_t)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_EQUAL_STRING("{\"objectType\":\"EVENT\",\"programID\":\"P\",\"eventName\":\"E\",\"intervals\":[]}",`
@@ -47691,10 +47691,10 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (n > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert true message ((unsigned char)g_out[i] >= 0x20u, "raw control character in JSON output")`
       * `Assert true (n > 0u)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert true (n > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
@@ -47706,7 +47706,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (protocore_openadr_report("P", "E", "R", 0.0, 4294967295u, g_out, sizeof(g_out)) > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert true (protocore_openadr_event("P", "E", &iv, 1u, g_out, sizeof(g_out)) > 0u)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert true (full > 0u)`
       * `Assert true (full + 1u > sizeof(small))`
       * `Assert equal uint (0u, protocore_openadr_event("P1", "E1", &iv, 1u, small, sizeof(small)))`
@@ -47737,10 +47737,10 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (n > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert true message ((unsigned char)g_out[i] >= 0x20u, "raw control character in JSON output")`
       * `Assert true (n > 0u)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert true (n > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
@@ -47764,7 +47764,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (protocore_openadr_report("P", "E", "R", 0.0, 4294967295u, g_out, sizeof(g_out)) > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert true (protocore_openadr_event("P", "E", &iv, 1u, g_out, sizeof(g_out)) > 0u)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -48262,7 +48262,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (g_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -48270,7 +48270,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (g_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -48278,7 +48278,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (g_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -48286,7 +48286,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (g_called)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -48294,7 +48294,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (g_called)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
 </details>
@@ -48621,15 +48621,15 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (c.target_info_len == 0 || c.target_info != NULL)`
       * `Assert true (c.target_info >= m)`
-      * `Assert true ((size_t)(c.target_info - m) + c.target_info_len <= len)`
+      * `Assert true ((embed_word)(c.target_info - m) + c.target_info_len <= len)`
       * `Assert true (c.target_info >= m)`
-      * `Assert true ((size_t)(c.target_info - m) + c.target_info_len <= len)`
+      * `Assert true ((embed_word)(c.target_info - m) + c.target_info_len <= len)`
       * `Assert true (r.sec_buf >= neg)`
-      * `Assert true ((size_t)(r.sec_buf - neg) + r.sec_buf_len <= neg_len)`
+      * `Assert true ((embed_word)(r.sec_buf - neg) + r.sec_buf_len <= neg_len)`
       * `TEST_ASSERT_EQUAL_UINT16(0, r.sec_buf_len);`
       * `Assert not null (tok)`
       * `Assert true (tok >= der)`
-      * `Assert true ((size_t)(tok - der) + tok_len <= sizeof(BASE))`
+      * `Assert true ((embed_word)(tok - der) + tok_len <= sizeof(BASE))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -48637,11 +48637,11 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (c.target_info >= buf)`
-      * `Assert true ((size_t)(c.target_info - buf) + c.target_info_len <= n)`
+      * `Assert true ((embed_word)(c.target_info - buf) + c.target_info_len <= n)`
       * `Assert true (r.sec_buf >= buf)`
-      * `Assert true ((size_t)(r.sec_buf - buf) + r.sec_buf_len <= n)`
+      * `Assert true ((embed_word)(r.sec_buf - buf) + r.sec_buf_len <= n)`
       * `Assert true (tok >= buf)`
-      * `Assert true ((size_t)(tok - buf) + tok_len <= n)`
+      * `Assert true ((embed_word)(tok - buf) + tok_len <= n)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -48650,7 +48650,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (ntlmssp_ok)`
       * `Assert true (c.target_info >= m)`
-      * `Assert true ((size_t)(c.target_info - m) + c.target_info_len <= len)`
+      * `Assert true ((embed_word)(c.target_info - m) + c.target_info_len <= len)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -48658,9 +48658,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: A SPNEGO token truncated one octet at a time.
     * **Assertions**:
-      * `Assert true ((size_t)(c.target_info - chal) + c.target_info_len <= n)`
+      * `Assert true ((embed_word)(c.target_info - chal) + c.target_info_len <= n)`
       * `Assert true (wn > 0)`
-      * `Assert true ((size_t)(tok - wrapped) + tok_len <= n)`
+      * `Assert true ((embed_word)(tok - wrapped) + tok_len <= n)`
       * `Assert true (spnego_ok)`
       * `TEST_ASSERT_EQUAL_size_t(sizeof(NTLM), tok_len);`
       * `Assert false (smb2_ok)`
@@ -48672,8 +48672,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: A chain of [1] wrappers, each claiming to hold the rest: no responseToken is ever reached.
     * **Assertions**:
-      * `Assert true ((size_t)(tok - blob) + tok_len <= depth * 2)`
-      * `Assert true ((size_t)(tok - blob) + tok_len <= 16)`
+      * `Assert true ((embed_word)(tok - blob) + tok_len <= depth * 2)`
+      * `Assert true ((embed_word)(tok - blob) + tok_len <= 16)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -48701,7 +48701,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(n, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (dst), .cap = MMGR_CARCER_MAX));`
       * `TEST_ASSERT_EQUAL_HEX8(0x5A, (uint8_t)dst[i]);`
       * `Assert true (hit >= a)`
-      * `Assert true ((size_t)(hit - a) < sizeof(a))`
+      * `Assert true ((embed_word)(hit - a) < sizeof(a))`
       * `TEST_ASSERT_EQUAL_INT(hit != NULL, EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = a, .cap = cap,`
       * `Assert true (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = "abc", .other = "abc", .cap = 8, .ci = EMBED_FALSE))`
       * `TEST_ASSERT_FALSE(`
@@ -48717,12 +48717,12 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: Random, NUL-terminated digit soup: the end pointer stays inside the string every time.
     * **Assertions**:
-      * `Assert true message (end >= s && (size_t)(end - s) <= n, s)`
-      * `Assert true message (end >= s && (size_t)(end - s) <= n, s)`
-      * `Assert true message (end >= s && (size_t)(end - s) <= n, s)`
-      * `Assert true message (end >= s && (size_t)(end - s) <= n, s)`
-      * `Assert true (end >= s && (size_t)(end - s)`
-      * `Assert true (end >= s && (size_t)(end - s)`
+      * `Assert true message (end >= s && (embed_word)(end - s) <= n, s)`
+      * `Assert true message (end >= s && (embed_word)(end - s) <= n, s)`
+      * `Assert true message (end >= s && (embed_word)(end - s) <= n, s)`
+      * `Assert true message (end >= s && (embed_word)(end - s) <= n, s)`
+      * `Assert true (end >= s && (embed_word)(end - s)`
+      * `Assert true (end >= s && (embed_word)(end - s)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -49949,7 +49949,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert false (post_user(999))`
       * `Assert false (protocore_pq_post_urgent(&u, 0))`
       * `Assert false (protocore_pq_post_from_isr(&u))`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_PQ_DEPTH, g_user_n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, g_user_n);`
       * `TEST_ASSERT_EQUAL_UINT32(i, g_user[i].v);`
   </details>
 
@@ -49970,10 +49970,10 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (post_user(i))`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_PQ_DEPTH, g_user_n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, g_user_n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, g_user_n);`
       * `Assert true (post_user(100u + i))`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_PQ_DEPTH, g_user_n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, g_user_n);`
       * `TEST_ASSERT_EQUAL_UINT32(100u, g_user[0].v);`
   </details>
 
@@ -50110,10 +50110,10 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (protocore_dma_host_feed(0, rx, (uint16_t)sizeof(rx)))`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_PQ_DEPTH, g_isr_posted);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, g_isr_posted);`
       * `TEST_ASSERT_EQUAL_size_t(1u, g_isr_dropped);`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_PQ_DEPTH, g_dma_n);`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_PQ_DEPTH, lane_high_water(PROTOCORE_PQ_LANE_DMA));`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, g_dma_n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_PQ_DEPTH, lane_high_water(PROTOCORE_PQ_LANE_DMA));`
   </details>
 
 </details>
@@ -51945,7 +51945,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: The widest value each member holds: 2^48-1 seconds and 10^9-1 nanoseconds.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t(10, (size_t)PROTOCORE_PTP_TS_LEN);`
+      * `TEST_ASSERT_EQUAL_size_t(10, (embed_word)PROTOCORE_PTP_TS_LEN);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, w, sizeof(WANT));`
       * `TEST_ASSERT_EQUAL_UINT64(0x010203040506ULL, back.seconds);`
       * `TEST_ASSERT_EQUAL_UINT32(0x0708090AU, back.nanoseconds);`
@@ -51994,7 +51994,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: 6.4.4.4: when one octet holds several fields, the bit positions in the octet stay as they are.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t(34, (size_t)PROTOCORE_PTP_HEADER_LEN);`
+      * `TEST_ASSERT_EQUAL_size_t(34, (embed_word)PROTOCORE_PTP_HEADER_LEN);`
       * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_PTP_HEADER_LEN, PtpV.n);`
       * `TEST_ASSERT_EQUAL_HEX8(0x1B, buf[0]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x02, buf[1]);`
@@ -52550,7 +52550,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (QuicConnV.established)`
       * `Assert true (g_hs_done)`
       * `Assert true (sl > 0)`
-      * `Assert not equal (SIZE_MAX, p2)`
+      * `Assert not equal (PROTOCORE_WORD_MAX, p2)`
       * `Assert true (saw_hs_done)`
       * `Assert true (QuicConnV.ok)`
       * `TEST_ASSERT_EQUAL_UINT64(0, g_stream_id);`
@@ -52558,12 +52558,12 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY("GET", g_stream_data, 3);`
       * `Assert true (g_stream_fin)`
       * `Assert true (sl > 0)`
-      * `Assert not equal (SIZE_MAX, p2)`
-      * `Assert equal uint (2, (size_t)f.stream.length)`
+      * `Assert not equal (PROTOCORE_WORD_MAX, p2)`
+      * `Assert equal uint (2, (embed_word)f.stream.length)`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY("OK", f.stream.data, 2);`
       * `Assert true (got_resp)`
       * `Assert true (sl > 0)`
-      * `Assert not equal (SIZE_MAX, p2)`
+      * `Assert not equal (PROTOCORE_WORD_MAX, p2)`
       * `Assert true (resent)`
   </details>
 
@@ -52598,7 +52598,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (sl > 0)`
       * `Assert true (cl > 0)`
-      * `Assert not equal (SIZE_MAX, cpt)`
+      * `Assert not equal (PROTOCORE_WORD_MAX, cpt)`
       * `TEST_ASSERT_EQUAL_UINT64(QUIC_ERR_FRAME_ENCODING, f.close.error_code);`
       * `Assert true (saw)`
       * `Assert true (QuicConnV.closed)`
@@ -53208,7 +53208,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (st->tx_fin)`
       * `Assert true (n > 0)`
       * `Assert true (st->tx_fin_sent)`
-      * `Assert not equal (SIZE_MAX, pt)`
+      * `Assert not equal (PROTOCORE_WORD_MAX, pt)`
       * `Assert true (got > 0)`
       * `Assert true (f.type >= QUIC_FT_STREAM)`
       * `TEST_ASSERT_EQUAL_UINT64(0, f.stream.length);`
@@ -53278,7 +53278,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (n > 0)`
       * `Assert true (QuicConnV.closed)`
       * `TEST_ASSERT_EQUAL_UINT8(QUIC_LP_INITIAL, type);`
-      * `Assert not equal (SIZE_MAX, pt)`
+      * `Assert not equal (PROTOCORE_WORD_MAX, pt)`
       * `Assert true (has_frame(plain, pt, QUIC_FT_CONNECTION_CLOSE))`
   </details>
 
@@ -53791,9 +53791,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Objective**: a flipped octet in the connection ID, in the associated data
     * **Assertions**:
       * `Assert equal uint (135u, want_len)`
-      * `Assert equal uint ((size_t)-1, quic_crypto_n)`
-      * `Assert equal uint ((size_t)-1, quic_crypto_n)`
-      * `Assert equal uint ((size_t)-1, quic_crypto_n)`
+      * `Assert equal uint ((embed_word)-1, quic_crypto_n)`
+      * `Assert equal uint ((embed_word)-1, quic_crypto_n)`
+      * `Assert equal uint ((embed_word)-1, quic_crypto_n)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -53805,7 +53805,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal uint (0u, quic_crypto_n)`
       * `Assert equal uint (0u, quic_crypto_n)`
       * `Assert equal uint (44u, quic_crypto_n)`
-      * `Assert equal uint ((size_t)-1, quic_crypto_n)`
+      * `Assert equal uint ((embed_word)-1, quic_crypto_n)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -55233,7 +55233,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_range_single_byte</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert equal uint (1, body_len())`
       * `Assert equal memory ("2", body_ptr(), 1)`
   </details>
@@ -55242,8 +55242,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_range_clamped_to_eof</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert equal uint (10, body_len())`
       * `Assert equal memory ("ABCDEFGHIJ", body_ptr(), 10)`
   </details>
@@ -55380,7 +55380,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert equal uint (0, tcp_captured_len())`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -55389,7 +55389,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
 </details>
@@ -56467,7 +56467,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert false (hit("POST", "/sensor/42"))`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -57101,86 +57101,86 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_single_custom_header_present</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_multiple_custom_headers_present</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_set_cookie_basic</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_set_cookie_with_attrs</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_custom_header_on_send_empty</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_custom_header_on_redirect</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_headers_do_not_leak_across_requests</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_clear_response_headers</b></summary>
 
     * **Assertions**:
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_oversized_header_dropped_whole</b></summary>
 
     * **Assertions**:
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_date_header_emitted_when_time_set</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_date_header_omitted_when_clockless</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -60232,11 +60232,11 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (protocore_sep2_der_control("M", 0u, 0u, 0, g_out, sizeof(g_out)) > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert true (protocore_sep2_der_control("M", 0u, 0u, 2147483647, g_out, sizeof(g_out)) > 0u)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert true (protocore_sep2_der_control("M", 0u, 0u, -2147483647 - 1, g_out, sizeof(g_out)) > 0u)`
-      * `TEST_ASSERT_NOT_NULL((`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert true (protocore_sep2_der_control("M", 4294967295u, 4294967295u, 0, g_out, sizeof(g_out)) > 0u)`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -60245,8 +60245,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Objective**: No literal '&' or '<' survives from the caller's text into the document body.
     * **Assertions**:
       * `Assert true (n > 0u)`
-      * `TEST_ASSERT_NOT_NULL((`
-      * `Assert not null (((char *)(size_t)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert true (n > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert true (n > 0u)`
@@ -60261,7 +60261,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (protocore_sep2_device_capability(60u, NULL, NULL, g_out, sizeof(g_out)) > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `TEST_ASSERT_NOT_NULL((`
       * `Assert true (protocore_sep2_end_device(1u, NULL, NULL, g_out, sizeof(g_out)) > 0u)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
@@ -61388,7 +61388,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (SimaticV.ok)`
       * `Assert equal uint (1u, g_tx_n)`
       * `Assert true (SimaticV.ok)`
-      * `Assert equal uint ((size_t)SIMATIC_MAX_CONN_RETRY, g_tx_n)`
+      * `Assert equal uint ((embed_word)SIMATIC_MAX_CONN_RETRY, g_tx_n)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -61605,7 +61605,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (link_send(TEXT, sizeof(TEXT)))`
       * `Assert false (link_idle())`
       * `Assert true (link_idle())`
-      * `Assert equal uint ((size_t)SIMATIC_MAX_CONN_RETRY, g_tx_n)`
+      * `Assert equal uint ((embed_word)SIMATIC_MAX_CONN_RETRY, g_tx_n)`
       * `Assert true (link_send(TEXT, sizeof(TEXT)))`
       * `Assert false (link_idle())`
       * `Assert true (link_idle())`
@@ -62114,8 +62114,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_each_request_build_refuses_each_bad_input</b></summary>
+    <summary><b>test_each_request_build_refuses_each_bad_input</b> &mdash; <i>The sum of the head and this length wraps to a small number</i></summary>
 
+    * **Objective**: The sum of the head and this length wraps to a small number
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_session_setup(smb2_work, NULL, cap, 1, 1, 0, TOKEN, 4));`
       * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_session_setup(smb2_work, buf, cap, 1, 1, 0, NULL, 4));`
@@ -62142,7 +62143,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_write(smb2_work, buf, cap, 1, 1, 1, NULL, TOKEN, 4, 0));`
       * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_write(smb2_work, buf, cap, 1, 1, 1, FILE_ID, NULL, 4, 0));`
       * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_write(smb2_work, buf, cap, 1, 1, 1, FILE_ID, TOKEN, 0, 0));`
-      * `TEST_ASSERT_EQUAL_size_t(0,`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_write(smb2_work, buf, cap, 1, 1, 1, FILE_ID, TOKEN, PROTOCORE_WORD_MAX, 0));`
+      * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_write(smb2_work, buf, 64u + 47u, 1, 1, 1, FILE_ID, TOKEN, 1u, 0));`
       * `TEST_ASSERT_EQUAL_size_t(0, Smb2.build_write(smb2_work, buf, 64u + 48u + 3u, 1, 1, 1, FILE_ID, TOKEN, 4, 0));`
   </details>
 
@@ -63587,7 +63589,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (SENT(m, "STARTTLS\r\n"))`
       * `Assert not null (first)`
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert true (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (m.sent)`
+      * `TEST_ASSERT_TRUE(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -65222,7 +65224,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (SockpoolV.ok)`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)i, idx);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)i, idx);`
       * `Assert false (SockpoolV.ok)`
       * `Assert true (SockpoolV.ok)`
       * `Assert false (SockpoolV.ok)`
@@ -65265,7 +65267,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_in_use_never_exceeds_the_table</b></summary>
 
     * **Assertions**:
-      * `Assert true (SockpoolV.n <= (size_t)POOL_N)`
+      * `Assert true (SockpoolV.n <= (embed_word)POOL_N)`
   </details>
 
 </details>
@@ -65878,7 +65880,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(sizeof(token), len);`
       * `Assert true (Spnego.wrap_negotiate(spnego_work, token, sizeof(token), out, sizeof(out)) > sizeof(token))`
       * `TEST_ASSERT_EQUAL_size_t(0u, Spnego.wrap_authenticate(spnego_work, token, sizeof(token) + 1u, out, sizeof(out)));`
-      * `TEST_ASSERT_EQUAL_size_t(0u, Spnego.wrap_negotiate(spnego_work, token, SIZE_MAX, out, SIZE_MAX));`
+      * `TEST_ASSERT_EQUAL_size_t(0u,`
   </details>
 
   <details style="margin-left: 20px;">
@@ -66868,7 +66870,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Objective**: Explicit cast: the distance of two cells in one image, as an address width
     * **Assertions**:
       * `Assert not equal (prev, cur)`
-      * `Assert true (high - low >= (uintptr_t)SSH_SLOT_BORROW)`
+      * `Assert true (high - low >= (embed_address)SSH_SLOT_BORROW)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -67446,9 +67448,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(9, SftpV.n); // the prefix alone is enough`
       * `TEST_ASSERT_EQUAL_size_t(9, SftpV.n);`
       * `TEST_ASSERT_EQUAL_size_t(9, SftpV.n); // exactly the limit`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n); // one short`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n); // one short`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -67535,7 +67537,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
+      * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_EQUAL_STRING(`
       * `TEST_ASSERT_EQUAL_CHAR(`
   </details>
@@ -67556,8 +67558,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert false (SftpV.ok)`
       * `Assert null (text)`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n);`
   </details>
 
 </details>
@@ -68288,7 +68290,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (SyslogV.ok)`
-      * `Assert equal uint ((size_t)(PROTOCORE_SYSLOG_FIELD_MAX - 1), hcount)`
+      * `Assert equal uint ((embed_word)(PROTOCORE_SYSLOG_FIELD_MAX - 1), hcount)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -69706,7 +69708,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal (PROTOCORE_PLATFORM_OK, protocore_platform_queue_recv(g_queue, &got, 0))`
       * `Assert equal (kinds[i], got.type)`
       * `TEST_ASSERT_EQUAL_UINT8((uint8_t)i, got.slot_id);`
-      * `Assert equal uint ((size_t)i * 100, got.data_len)`
+      * `Assert equal uint ((embed_word)i * 100, got.data_len)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -70577,7 +70579,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert equal uint (4, tcp_captured_len())`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, out, 4);`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -70608,7 +70610,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert equal int (0, g_cmd_count)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -71566,7 +71568,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: The signature covers only that content: a different transcript hash does not verify under the same signature.
     * **Assertions**:
-      * `Assert equal uint (4u + 2u + 2u + (size_t)IDEMIP_ED25519_SIG_LEN, n)`
+      * `Assert equal uint (4u + 2u + 2u + (embed_word)IDEMIP_ED25519_SIG_LEN, n)`
       * `TEST_ASSERT_EQUAL_HEX8(TLS_HS_CERTIFICATE_VERIFY, msg[0]);`
       * `TEST_ASSERT_EQUAL_UINT32((uint32_t)(n - 4), hs_len);`
       * `TEST_ASSERT_EQUAL_HEX16(TLS_SIG_ED25519, (uint16_t)((msg[4] << 8) | msg[5]));`
@@ -72297,13 +72299,13 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal uint (view.frag_len, 44u + sh_ext_len)`
       * `Assert true (ext_carries(sh_ext, sh_ext_len, 0x002b, TLS13, sizeof(TLS13)))`
       * `TEST_ASSERT_EQUAL_HEX16(0x0033, be16(sh_ext));`
-      * `Assert equal uint (36u, (size_t)be16(sh_ext + 2))`
+      * `Assert equal uint (36u, (embed_word)be16(sh_ext + 2))`
       * `TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519, be16(sh_ext + 4));`
-      * `Assert equal uint (32u, (size_t)be16(sh_ext + 6))`
+      * `Assert equal uint (32u, (embed_word)be16(sh_ext + 6))`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(SERVER_X25519_PUB, server_share, 32);`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_ECDHE, ecdhe, 32);`
       * `Assert true (Tls13KsV.ok)`
-      * `Assert true (off + whole <= (size_t)wrote)`
+      * `Assert true (off + whole <= (embed_word)wrote)`
       * `TEST_ASSERT_EQUAL_HEX8(PROTOCORE_TLS_CT_APPLICATION_DATA, g_srv_out[off]);`
       * `TEST_ASSERT_EQUAL_HEX16(0x0303, be16(g_srv_out + off + 1));`
       * `Assert true message (TlsRecordV.ok, "the client could not open a server handshake record")`
@@ -72312,12 +72314,12 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (seen < sizeof(FLIGHT))`
       * `TEST_ASSERT_EQUAL_HEX8(FLIGHT[seen], msg[0]);`
       * `TEST_ASSERT_EQUAL_UINT8(0u, msg[4]);`
-      * `Assert equal uint ((size_t)PROTOCORE_TLS13_ED25519_SPKI_LEN, be24(msg + 8))`
+      * `Assert equal uint ((embed_word)PROTOCORE_TLS13_ED25519_SPKI_LEN, be24(msg + 8))`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(SPKI_PREFIX, msg + 11, sizeof(SPKI_PREFIX));`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(SERVER_ED_PUB, peer_pub, 32);`
       * `TEST_ASSERT_EQUAL_HEX16(TLS_SIG_ED25519, be16(msg + 4));`
-      * `Assert equal uint (64u, (size_t)be16(msg + 6))`
-      * `Assert equal uint ((size_t)IDEMIP_ED25519_SIG_LEN, (size_t)be16(msg + 6))`
+      * `Assert equal uint (64u, (embed_word)be16(msg + 6))`
+      * `Assert equal uint ((embed_word)IDEMIP_ED25519_SIG_LEN, (embed_word)be16(msg + 6))`
       * `Assert equal uint (32u, body_len)`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(expect, msg + 4, 32);`
       * `Assert equal uint (sizeof(FLIGHT), seen)`
@@ -72963,7 +72965,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Objective**: message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1).
     * **Assertions**:
       * `Assert true message (hrr_wrote > 0, "the server owed a HelloRetryRequest")`
-      * `Assert equal uint ((size_t)hrr_wrote, hrr_rec_len)`
+      * `Assert equal uint ((embed_word)hrr_wrote, hrr_rec_len)`
       * `Assert true (hrr_len <= sizeof(hrr))`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(HRR_RANDOM, hrr + 6, 32);`
       * `Assert true (parsed.is_hrr)`
@@ -73247,7 +73249,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: A destination one octet short writes nothing.
     * **Assertions**:
-      * `Assert equal uint ((size_t)PROTOCORE_TLS_PLAINTEXT_HDR_LEN, TlsRecordV.n)`
+      * `Assert equal uint ((embed_word)PROTOCORE_TLS_PLAINTEXT_HDR_LEN, TlsRecordV.n)`
       * `TEST_ASSERT_EQUAL_HEX8(PROTOCORE_TLS_CT_APPLICATION_DATA, g_out[0]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x03, g_out[1]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x03, g_out[2]);`
@@ -73267,7 +73269,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(PROTOCORE_TLS_CT_APPLICATION_DATA, g_out[0]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x03, g_out[1]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x03, g_out[2]);`
-      * `Assert equal uint (n - PROTOCORE_TLS_PLAINTEXT_HDR_LEN, ((size_t)g_out[3] << 8) | g_out[4])`
+      * `Assert equal uint (n - PROTOCORE_TLS_PLAINTEXT_HDR_LEN, ((embed_word)g_out[3] << 8) | g_out[4])`
       * `TEST_ASSERT_NOT_EQUAL(0,`
   </details>
 
@@ -73708,7 +73710,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert equal int (1, protocore_tls_handshake(0))`
       * `Assert equal int (PARTS[k], n)`
-      * `Assert equal memory (request + at, got, (size_t)n)`
+      * `Assert equal memory (request + at, got, (embed_word)n)`
       * `Assert equal int (20, protocore_tls_read(0, got, sizeof(got)))`
       * `Assert equal memory (request, got, 20u)`
       * `Assert equal int (0, protocore_tls_read(0, got, sizeof(got)))`
@@ -73721,7 +73723,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal int (1, protocore_tls_handshake(0))`
       * `Assert equal uint (sizeof(record), TlsConnectionV.n)`
       * `Assert true message (n >= 0, "the server refused a legal record")`
-      * `Assert equal memory (data + taken, got, (size_t)n)`
+      * `Assert equal memory (data + taken, got, (embed_word)n)`
       * `Assert equal uint (sizeof(data), taken)`
       * `Assert equal int (-1, protocore_tls_read(0, got, sizeof(got)))`
       * `TEST_ASSERT_EQUAL_UINT8(22u, protocore_tls_conn_at(0)->alert);`
@@ -73932,7 +73934,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal uint (sizeof(text), client_opens(got, sizeof(got)))`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(text, got, sizeof(text));`
       * `Assert equal int (0, protocore_tls_write(0, text, 0u))`
-      * `Assert equal int (-1, protocore_tls_write(0, text, (size_t)UINT16_MAX + 1u))`
+      * `Assert equal int (-1, protocore_tls_write(0, text, (embed_word)UINT16_MAX + 1u))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -74066,7 +74068,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_INT32_MESSAGE(CASES[i].n, b32(CASES[i].b32, out, sizeof(out)), CASES[i].b32);`
-      * `Assert equal memory message (CASES[i].plain, out, (size_t)CASES[i].n, CASES[i].b32)`
+      * `Assert equal memory message (CASES[i].plain, out, (embed_word)CASES[i].n, CASES[i].b32)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -75055,9 +75057,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_ack_consumed_bounds_inactive_and_real_advance</b></summary>
 
     * **Assertions**:
-      * `Assert equal (5u, (size_t)conn_pool[0].rx_unacked)`
-      * `Assert equal (0u, (size_t)conn_pool[0].rx_unacked)`
-      * `Assert equal (0u, (size_t)conn_pool[0].rx_unacked)`
+      * `Assert equal (5u, (embed_word)conn_pool[0].rx_unacked)`
+      * `Assert equal (0u, (embed_word)conn_pool[0].rx_unacked)`
+      * `Assert equal (0u, (embed_word)conn_pool[0].rx_unacked)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -75241,9 +75243,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_accept_cb_rejects_error_and_null_pcb</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (PROTOCORE_NET_ERR_VAL, listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_ERR_ABRT))`
+      * `TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL,`
       * `TEST_ASSERT_EQUAL_INT32(before, ConnPoolV.i32);`
-      * `Assert equal int (PROTOCORE_NET_ERR_VAL, listener_accept_cb((void *)(uintptr_t)0, NULL, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_ERR_VAL, listener_accept_cb((void *)(embed_address)0, NULL, PROTOCORE_NET_OK))`
       * `TEST_ASSERT_EQUAL_INT32(before, ConnPoolV.i32);`
   </details>
 
@@ -75260,7 +75262,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_INT32(-1, ConnPoolV.i32);`
-      * `Assert equal int (PROTOCORE_NET_ERR_ABRT, listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ABRT, listener_accept_cb((void *)(embed_address)0, pcb, PROTOCORE_NET_OK))`
       * `Assert equal int (before_aborts + 1, mock_abort_call_count())`
   </details>
 
@@ -75268,7 +75270,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_accept_cb_claims_slot_and_wires_connection</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, pcb, PROTOCORE_NET_OK))`
       * `TEST_ASSERT_EQUAL(CONN_ACTIVE,`
       * `Assert equal ptr (pcb, c->pcb)`
       * `TEST_ASSERT_EQUAL_UINT32(9001, c->last_activity_ms);`
@@ -75286,7 +75288,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: The address of the softAP is the address of the stack, which the block of the connection carries.
     * **Assertions**:
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, pcb, PROTOCORE_NET_OK))`
       * `Assert equal int ((int)PROTOCORE_IF_WIFI_AP, (int)conn_pool[0].iface)`
   </details>
 
@@ -75294,8 +75296,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_accept_cb_second_accept_claims_a_different_slot</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, pcb1, PROTOCORE_NET_OK))`
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, pcb2, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, pcb1, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, pcb2, PROTOCORE_NET_OK))`
       * `Assert equal ptr (pcb1, conn_pool[0].pcb)`
       * `Assert equal ptr (pcb2, conn_pool[1].pcb)`
   </details>
@@ -75304,7 +75306,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_accept_cb_survives_a_failed_enqueue</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, pcb, PROTOCORE_NET_OK))`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
       * `Assert equal ptr (pcb, conn_pool[0].pcb)`
   </details>
@@ -77045,7 +77047,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert equal uint (4, mock_mnt_written())`
       * `Assert equal memory ("tiny", mock_mnt_wdata(), 4)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -77053,7 +77055,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert equal uint (0, mock_mnt_written())`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -77084,7 +77086,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert equal uint (0, mock_mnt_written())`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -77829,7 +77831,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal uint (60u, protocore_vxi11_build_create_link(buf, sizeof(buf), 1, 1, EMBED_TRUE, 0, NULL))`
       * `TEST_ASSERT_EQUAL_HEX8(1u, buf[51]); // lockDevice`
       * `Assert equal uint (64u, protocore_vxi11_build_device_write(buf, sizeof(buf), 1, 1, 0, 0, 0, NULL, 0))`
-      * `Assert equal uint (0u, protocore_vxi11_build_device_write(buf, sizeof(buf), 1, 1, 0, 0, 0, D, SIZE_MAX - 60u))`
+      * `TEST_ASSERT_EQUAL_UINT(`
       * `Assert equal uint (0u, protocore_vxi11_build_device_write(buf, 63u, 1, 1, 0, 0, 0, D, sizeof(D)))`
       * `Assert equal uint (0u, protocore_vxi11_build_device_write(buf, 0u, 1, 1, 0, 0, 0, D, sizeof(D)))`
   </details>
@@ -77851,7 +77853,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_encode_replay_roundtrip</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)(WAL_RECORD_HEADER * 3 + 5 + 13 + 1), off);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)(WAL_RECORD_HEADER * 3 + 5 + 13 + 1), off);`
       * `TEST_ASSERT_EQUAL_size_t(off, durable);`
       * `Assert equal int (3, c.n)`
       * `TEST_ASSERT_EQUAL_UINT64(10, c.seq[0]);`
@@ -77892,9 +77894,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_encode_capacity_and_empty_payload</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t((size_t)WAL_RECORD_HEADER + 3,`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)WAL_RECORD_HEADER + 3,`
       * `TEST_ASSERT_EQUAL_size_t(0, protocore_wal_record_encode(small, sizeof(small), 1, (const uint8_t *)"abcd", 4));`
-      * `TEST_ASSERT_EQUAL_size_t((size_t)WAL_RECORD_HEADER, n);`
+      * `TEST_ASSERT_EQUAL_size_t((embed_word)WAL_RECORD_HEADER, n);`
       * `TEST_ASSERT_EQUAL_size_t(n, protocore_wal_replay(log, n, collect, &c));`
       * `Assert equal int (1, c.n)`
       * `TEST_ASSERT_EQUAL_UINT64(99, c.seq[0]);`
@@ -78854,7 +78856,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert null (WsV.found)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -78862,7 +78864,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert null (WsV.found)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -78884,7 +78886,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_printf_broadcast</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -78892,7 +78894,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert equal uint (0, WebTerminalV.value)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -78907,7 +78909,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_println_appends_newline</b></summary>
 
     * **Assertions**:
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert true (n > 0)`
       * `TEST_ASSERT_EQUAL_HEX8('\n', (uint8_t)r[n - 1]);`
   </details>
@@ -78924,8 +78926,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Objective**: The reset aborted the connection that the entries share.
     * **Assertions**:
-      * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -78942,7 +78944,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal uint (1, WebTerminalV.value)`
       * `Assert not null (ws)`
       * `Assert equal uint (0, WebTerminalV.value)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
 </details>
@@ -79117,8 +79119,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert equal string ("/a b/c.txt", out)`
       * `TEST_ASSERT_EQUAL_size_t(0, webdav_n);`
       * `Assert equal string ("", out)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out)`
+      * `TEST_ASSERT_NULL(`
+      * `TEST_ASSERT_NULL(`
       * `Assert true (n < sizeof(small))`
       * `TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (small), .cap = MMGR_CARCER_MAX), n);`
       * `TEST_ASSERT_EQUAL_size_t(0, webdav_n);`
@@ -79158,19 +79160,19 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Objective**: A file entry has no collection marker; a collection has no content length.
     * **Assertions**:
       * `Assert true (len > 0)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
-      * `TEST_ASSERT_NOT_NULL(`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NULL(`
       * `TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), len);`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
       * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -79180,7 +79182,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(before, after);`
       * `TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), after);`
-      * `Assert null (((char *)(size_t)`
+      * `Assert null (((char *)(embed_address)`
       * `TEST_ASSERT_EQUAL_size_t(0, webdav_n);`
       * `TEST_ASSERT_EQUAL_size_t(0, webdav_n);`
   </details>
@@ -79192,15 +79194,15 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (n > 0)`
       * `TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);`
+      * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
+      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
+      * `TEST_ASSERT_NULL(`
+      * `TEST_ASSERT_NULL(`
+      * `TEST_ASSERT_NULL(`
+      * `TEST_ASSERT_NULL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -79209,12 +79211,12 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Objective**: An empty body still produces a well-formed document with no properties in it.
     * **Assertions**:
       * `Assert true (n > 0)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
+      * `TEST_ASSERT_NULL(`
       * `Assert true (n > 0)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
+      * `TEST_ASSERT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert true (n > 0)`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf)`
+      * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_EQUAL_size_t(0, webdav_n);`
       * `Assert equal string ("", tiny)`
   </details>
@@ -79881,12 +79883,12 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (protocore_resp_status(200))`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert true (protocore_resp_status(200))`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert true (protocore_resp_status(405))`
       * `Assert true (protocore_resp_status(200))`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -79894,7 +79896,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (protocore_resp_status(200))`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -79902,10 +79904,10 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (protocore_resp_status(200))`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert true (protocore_resp_status(405))`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert true (protocore_resp_status(204))`
       * `Assert true (protocore_resp_status(404))`
       * `Assert false (tree_has("/dav/mv"))`
@@ -79952,7 +79954,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (protocore_resp_status(200))`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert true (protocore_resp_status(405))`
   </details>
 
@@ -79986,7 +79988,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (protocore_resp_status(405))`
       * `Assert true (protocore_resp_status(200))`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -80677,7 +80679,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     <summary><b>test_ws_payload_ctl_buf_capacity_guard_direct</b></summary>
 
     * **Assertions**:
-      * `Assert equal (sizeof(ws->ctl_buf), (size_t)ws->payload_idx)`
+      * `Assert equal (sizeof(ws->ctl_buf), (embed_word)ws->payload_idx)`
       * `Assert equal ('\0', (char)ws->ctl_buf[sizeof(ws->ctl_buf) - 1])`
   </details>
 
@@ -81445,7 +81447,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(4u + 2u + 1u + 7u + 2u + 13u + 1u + 3u, whole);`
       * `TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, TOKEN, 2, PATH, PAYLOAD, 3, out, cap));`
-      * `TEST_ASSERT_EQUAL_size_t(0u,`
+      * `TEST_ASSERT_EQUAL_size_t(`
       * `TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, NULL, 0, "", NULL, 1, out, sizeof(out)));`
       * `TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, NULL, 1, "", NULL, 0, out, sizeof(out)));`
       * `TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, TOKEN, 9, "", NULL, 0, out, sizeof(out)));`
@@ -81481,7 +81483,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Objective**: Explicit cast reads the address as an integer for the test of its low bits
     * **Assertions**:
       * `Assert not null (borrow)`
-      * `Assert equal uint (0u, (uintptr_t)borrow % MMGR_CARCER_ALIGN)`
+      * `Assert equal uint (0u, (embed_address)borrow % MMGR_CARCER_ALIGN)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -81490,7 +81492,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Objective**: Explicit cast reads the address as an integer for the test of its low bits
     * **Assertions**:
       * `Assert not null (borrow)`
-      * `Assert equal uint (0u, (uintptr_t)borrow % MMGR_CARCER_ALIGN)`
+      * `Assert equal uint (0u, (embed_address)borrow % MMGR_CARCER_ALIGN)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -81500,7 +81502,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_GREATER_THAN_size_t(PROTOCORE_PLAINTEXT_SCRATCH + PROTOCORE_CELL_COST, whole);`
       * `Assert null (protocore_plain_body_alloc(most + 1u))`
-      * `Assert null (protocore_plain_body_alloc(SIZE_MAX))`
+      * `Assert null (protocore_plain_body_alloc(PROTOCORE_WORD_MAX))`
       * `TEST_ASSERT_EQUAL_size_t(whole, plain->buf_available());`
       * `Assert not null (body)`
       * `TEST_ASSERT_GREATER_OR_EQUAL_size_t(PROTOCORE_PLAINTEXT_SCRATCH, plain->buf_available());`
@@ -81594,9 +81596,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_INT32(1, TcpListenerV.i32);`
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb1, PROTOCORE_NET_OK))`
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb2, PROTOCORE_NET_OK))`
-      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb3, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb1, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb2, PROTOCORE_NET_OK))`
+      * `Assert equal int (PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb3, PROTOCORE_NET_OK))`
       * `Assert true (conn_pool[0].owner <= 1)`
       * `Assert true (conn_pool[1].owner <= 1)`
       * `Assert true (conn_pool[2].owner <= 1)`
@@ -81640,8 +81642,8 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
-      * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s)`
-      * `TEST_ASSERT_NOT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert not null (((char *)(embed_address)`
       * `Assert equal int (0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (s + n - 4), .other = ("\r\n\r\n")`
   </details>
 
@@ -81650,9 +81652,9 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (n > 0)`
-      * `Assert not null (((char *)(size_t)`
-      * `TEST_ASSERT_NULL(`
-      * `TEST_ASSERT_NULL(`
+      * `Assert not null (((char *)(embed_address)`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((const char *)buf)`
+      * `Assert null (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((const char *)buf)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -82648,7 +82650,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
       * `Assert true (XmppV.ok)`
       * `TEST_ASSERT_EQUAL_STRING("<?xml version='1.0'?><stream:stream"`
       * `Assert true (XmppV.ok)`
-      * `Assert null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf)`
+      * `TEST_ASSERT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
   </details>
 

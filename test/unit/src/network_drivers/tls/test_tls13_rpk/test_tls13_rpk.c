@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the RFC 7250 RawPublicKey credential
@@ -48,7 +48,7 @@ void test_rfc8410_ed25519_spki(void)
                                              0xBA, 0xC1, 0x67, 0xDC, 0x3B, 0x96, 0xC8, 0x50, 0x86, 0xAA, 0x30,
                                              0xB6, 0xB6, 0xCB, 0x0C, 0x5C, 0x38, 0xAD, 0x70, 0x31, 0x66, 0xE1};
     TEST_ASSERT_EQUAL_UINT(44u, (unsigned)PROTOCORE_TLS13_ED25519_SPKI_LEN);
-    size_t tls13_rpk_n = Tls13Rpk.ed25519_spki(tls13_rpk_work, g_out, sizeof(g_out), RFC8410_SPKI + 12);
+    embed_word tls13_rpk_n = Tls13Rpk.ed25519_spki(tls13_rpk_work, g_out, sizeof(g_out), RFC8410_SPKI + 12);
     TEST_ASSERT_EQUAL_UINT(44u, tls13_rpk_n);
     TEST_ASSERT_EQUAL_MEMORY(RFC8410_SPKI, g_out, 44);
 
@@ -65,12 +65,12 @@ void test_rpk_certificate_round_trip(void)
     ed25519.public_key(g_work, RFC8032_SEED, pub);
 
     uint8_t msg[128];
-    size_t tls13_rpk_n = Tls13Rpk.build_certificate(tls13_rpk_work, msg, sizeof(msg), pub);
-    size_t n = tls13_rpk_n;
+    embed_word tls13_rpk_n = Tls13Rpk.build_certificate(tls13_rpk_work, msg, sizeof(msg), pub);
+    embed_word n = tls13_rpk_n;
     TEST_ASSERT_NOT_EQUAL(0u, n);
 
     const uint8_t *cert = NULL;
-    size_t cert_len = 0;
+    embed_word cert_len = 0;
     Tls13MsgV.parse_certificate_args.msg = msg;
     Tls13MsgV.parse_certificate_args.len = n;
     Tls13MsgV.parse_certificate_args.cert = &cert;
@@ -96,11 +96,11 @@ void test_x509_certificate_is_not_read_as_a_raw_public_key(void)
     Tls13MsgV.build_certificate_args.cert_der = DER;
     Tls13MsgV.build_certificate_args.cert_len = sizeof(DER);
     Tls13Msg.build_certificate(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_NOT_EQUAL(0u, n);
 
     const uint8_t *cert = NULL;
-    size_t cert_len = 0;
+    embed_word cert_len = 0;
     Tls13MsgV.parse_certificate_args.msg = msg;
     Tls13MsgV.parse_certificate_args.len = n;
     Tls13MsgV.parse_certificate_args.cert = &cert;
@@ -121,7 +121,7 @@ void test_spki_reader_refuses_a_wrong_prefix(void)
     uint8_t spki[PROTOCORE_TLS13_ED25519_SPKI_LEN];
     uint8_t pub[32];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (pub), .val = (uint8_t)(0x5a), .bytes = (sizeof(pub)));
-    size_t tls13_rpk_n = Tls13Rpk.ed25519_spki(tls13_rpk_work, spki, sizeof(spki), pub);
+    embed_word tls13_rpk_n = Tls13Rpk.ed25519_spki(tls13_rpk_work, spki, sizeof(spki), pub);
     TEST_ASSERT_NOT_EQUAL(0u, tls13_rpk_n);
 
     const uint8_t *got = NULL;

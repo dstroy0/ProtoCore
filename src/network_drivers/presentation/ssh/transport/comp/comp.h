@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_TRANSPORT_COMP_H
@@ -36,10 +36,10 @@ typedef struct
     void (*newkeys_received)(uint8_t *, uint8_t);
     void (*on_auth_success)(uint8_t *, uint8_t);
     embed_bool (*s2c_active)(uint8_t *, uint8_t);
-    int (*s2c)(uint8_t *, uint8_t, const uint8_t *, size_t, uint8_t *, size_t, size_t *);
+    int (*s2c)(uint8_t *, uint8_t, const uint8_t *, embed_word, uint8_t *, embed_word, embed_word *);
     void (*set_c2s)(uint8_t *, uint8_t, SshCompAlg);
     embed_bool (*c2s_active)(uint8_t *, uint8_t);
-    int (*c2s)(uint8_t *, uint8_t, const uint8_t *, size_t, uint8_t **, size_t *);
+    int (*c2s)(uint8_t *, uint8_t, const uint8_t *, embed_word, uint8_t **, embed_word *);
 } CompNs;
 PROTOCORE_NS_LAYOUT(CompNs, reset, set_s2c, newkeys_sent, newkeys_received, on_auth_success, s2c_active, s2c, set_c2s,
                     c2s_active, c2s);
@@ -98,8 +98,8 @@ embed_bool protocore_comp_s2c_active(uint8_t *work, uint8_t i);
  * @param out_len Out len
  * @return The int.
  */
-int protocore_comp_s2c(uint8_t *work, uint8_t i, const uint8_t *src, size_t src_len, uint8_t *dst, size_t dst_cap,
-                       size_t *out_len);
+int protocore_comp_s2c(uint8_t *work, uint8_t i, const uint8_t *src, embed_word src_len, uint8_t *dst,
+                       embed_word dst_cap, embed_word *out_len);
 /**
  * @brief Record the client-to-server algorithm negotiated in KEXINIT .
  * @param work PROTOCORE_COMP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -124,7 +124,8 @@ embed_bool protocore_comp_c2s_active(uint8_t *work, uint8_t i);
  * @param text_len Receives its length, at most the 32768 octets of RFC 4253 sec 6.1.
  * @return 0, or -1 for a bad stream, a longer payload, or a stream that does not run.
  */
-int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, size_t src_len, uint8_t **text, size_t *text_len);
+int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, embed_word src_len, uint8_t **text,
+                       embed_word *text_len);
 
 /**
  * @brief The bytes every entry here runs out of: one compressor per SSH connection.

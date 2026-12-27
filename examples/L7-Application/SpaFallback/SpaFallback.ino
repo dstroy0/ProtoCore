@@ -73,13 +73,13 @@ static const protocore_ui_fragment HMI_FRAGMENTS[] = {
     {"controls", "<form method=\"POST\" action=\"/api/stop\"><button>STOP</button></form>", nullptr},
     {"foot", "<p><a href=\"/api/state\">raw state</a></p></body></html>", nullptr},
 };
-static const size_t HMI_FRAGMENT_COUNT = sizeof(HMI_FRAGMENTS) / sizeof(HMI_FRAGMENTS[0]);
+static const embed_word HMI_FRAGMENT_COUNT = sizeof(HMI_FRAGMENTS) / sizeof(HMI_FRAGMENTS[0]);
 
 // Stream the fallback page out in small chunks, proving the page never has to fit in one buffer.
 static void send_fallback(uint8_t slot_id)
 {
     char page[512];
-    size_t total = 0;
+    embed_word total = 0;
     protocore_ui_stream s;
     SpaRouterV.ui_stream_begin_args.s = &s;
     SpaRouterV.ui_stream_begin_args.frags = HMI_FRAGMENTS;
@@ -94,7 +94,7 @@ static void send_fallback(uint8_t slot_id)
         SpaRouterV.ui_stream_next_args.out = page + total;
         SpaRouterV.ui_stream_next_args.cap = 48 < sizeof(page) - total ? 48 : sizeof(page) - total;
         SpaRouter.ui_stream_next(spa_router_work);
-        size_t n = SpaRouterV.n;
+        embed_word n = SpaRouterV.n;
         if (n == 0)
         {
             break;
@@ -160,7 +160,7 @@ static void state_handler(uint8_t slot_id, HttpReq *req)
 {
     (void)req;
     char json[128];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"alarm\":") - 1u), "{\"alarm\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"degraded\":") - 1u), ",\"degraded\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"shell\":") - 1u), ",\"shell\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(g_hmi.alarm ? "true" : "false")), MMGR_VSTR((const char *)(g_hmi.degraded ? "true" : "false")), MMGR_VSTR((const char *)(g_hmi.shell_present ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(json), .cap = (size_t)(sizeof(json)), .spec = spec, .vals = values, .nvals = 3u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"alarm\":") - 1u), "{\"alarm\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"degraded\":") - 1u), ",\"degraded\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"shell\":") - 1u), ",\"shell\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(g_hmi.alarm ? "true" : "false")), MMGR_VSTR((const char *)(g_hmi.degraded ? "true" : "false")), MMGR_VSTR((const char *)(g_hmi.shell_present ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(json), .cap = (embed_word)(sizeof(json)), .spec = spec, .vals = values, .nvals = 3u); }());
     send_text(slot_id, 200, PROTOCORE_MIME_JSON, json);
 }
 

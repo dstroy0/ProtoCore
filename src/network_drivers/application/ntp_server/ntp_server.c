@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,13 +27,13 @@ void protocore_ntp_server_build_response(const uint8_t *work)
 {
     (void)work;
     const uint8_t *req = NtpServerV.build_response_args.req;
-    size_t req_len = NtpServerV.build_response_args.req_len;
+    embed_word req_len = NtpServerV.build_response_args.req_len;
     uint8_t stratum = NtpServerV.build_response_args.stratum;
     uint32_t refid = NtpServerV.build_response_args.refid;
     uint32_t protocore_ntp_secs = NtpServerV.build_response_args.protocore_ntp_secs;
     uint32_t protocore_ntp_frac = NtpServerV.build_response_args.protocore_ntp_frac;
     uint8_t *out = NtpServerV.build_response_args.out;
-    size_t out_cap = NtpServerV.build_response_args.out_cap;
+    embed_word out_cap = NtpServerV.build_response_args.out_cap;
 
     if (req == NULL || out == NULL || req_len < PROTOCORE_NTP_PACKET_LEN || out_cap < PROTOCORE_NTP_PACKET_LEN)
     {
@@ -144,7 +144,7 @@ uint8_t *protocore_ntp_server_span(void)
 }
 
 // UDP handler: answer each request from the current time (silent if we have none).
-static void protocore_ntp_server_udp_handler(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer,
+static void protocore_ntp_server_udp_handler(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer,
                                              void *ctx)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
@@ -171,7 +171,7 @@ static void protocore_ntp_server_udp_handler(const uint8_t *data, size_t len, co
     NtpServerV.build_response_args.out = resp;
     NtpServerV.build_response_args.out_cap = sizeof(resp);
     NtpServer.build_response(work);
-    const size_t n = NtpServerV.n;
+    const embed_word n = NtpServerV.n;
     if (n)
     {
         UdpListenerV.peer_args.peer = peer;

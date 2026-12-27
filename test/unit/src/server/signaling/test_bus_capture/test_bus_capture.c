@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the listen-only CAN capture framer (server/signaling/bus_capture.h).
@@ -233,7 +233,7 @@ void test_a_short_buffer_writes_nothing(void)
     CanFrame f = frame_of(0x123, EMBED_FALSE, EMBED_FALSE, 3);
     uint8_t out[PROTOCORE_SOCKETCAN_FRAME_LEN];
 
-    for (size_t cap = 0; cap < PROTOCORE_SOCKETCAN_FRAME_LEN; cap++)
+    for (embed_word cap = 0; cap < PROTOCORE_SOCKETCAN_FRAME_LEN; cap++)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xEE), .bytes = (sizeof(out)));
         BusCaptureV.can_to_socketcan_args.f = &f;
@@ -241,7 +241,7 @@ void test_a_short_buffer_writes_nothing(void)
         BusCaptureV.can_to_socketcan_args.cap = cap;
         BusCapture.can_to_socketcan(protocore_bus_capture_span());
         TEST_ASSERT_EQUAL_UINT(0u, BusCaptureV.n);
-        for (size_t i = 0; i < sizeof(out); i++)
+        for (embed_word i = 0; i < sizeof(out); i++)
         {
             TEST_ASSERT_EQUAL_HEX8(0xEE, out[i]);
         }

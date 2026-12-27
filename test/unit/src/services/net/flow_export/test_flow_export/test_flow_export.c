@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the flow-record Exporting Process (services/net/flow_export/flow_export.h).
@@ -53,7 +53,7 @@ static const uint8_t REC3[20] = {0xC0, 0xA8, 0x01, 0x38, 0x0A, 0x05, 0x0C, 0x41,
 
 static uint8_t g_buf[512];
 
-static void begin_v9(size_t cap)
+static void begin_v9(embed_word cap)
 {
     FlowExportV.out.buf = g_buf;
     FlowExportV.out.cap = cap;
@@ -64,7 +64,7 @@ static void begin_v9(size_t cap)
     FlowExport.v9_begin(protocore_flow_export_span());
 }
 
-static void begin_ipfix(size_t cap)
+static void begin_ipfix(embed_word cap)
 {
     FlowExportV.out.buf = g_buf;
     FlowExportV.out.cap = cap;
@@ -74,7 +74,7 @@ static void begin_ipfix(size_t cap)
     FlowExport.ipfix_begin(protocore_flow_export_span());
 }
 
-static void emit_template(uint16_t id, const FlowFieldSpecifier *fields, size_t count)
+static void emit_template(uint16_t id, const FlowFieldSpecifier *fields, embed_word count)
 {
     FlowExportV.template_id = id;
     FlowExportV.tmpl.fields = fields;
@@ -82,7 +82,7 @@ static void emit_template(uint16_t id, const FlowFieldSpecifier *fields, size_t 
     FlowExport.template_set(protocore_flow_export_span());
 }
 
-static void emit_record(const uint8_t *rec, size_t len)
+static void emit_record(const uint8_t *rec, embed_word len)
 {
     FlowExportV.data.record = rec;
     FlowExportV.data.len = len;
@@ -359,7 +359,7 @@ void test_v5_header_is_twenty_four_octets(void)
     FlowExportV.v5.header = &H;
     FlowExport.v5_header(protocore_flow_export_span());
     TEST_ASSERT_TRUE(FlowExportV.ok);
-    TEST_ASSERT_EQUAL_size_t((size_t)FLOW_V5_HEADER_SIZE, FlowExportV.n);
+    TEST_ASSERT_EQUAL_size_t((embed_word)FLOW_V5_HEADER_SIZE, FlowExportV.n);
 
     static const uint8_t WANT[FLOW_V5_HEADER_SIZE] = {0x00, 0x05,             // Version 5
                                                       0x00, 0x02,             // count
@@ -401,7 +401,7 @@ void test_v5_record_is_forty_eight_octets(void)
     FlowExportV.v5.record = &R;
     FlowExport.v5_record(protocore_flow_export_span());
     TEST_ASSERT_TRUE(FlowExportV.ok);
-    TEST_ASSERT_EQUAL_size_t((size_t)FLOW_V5_RECORD_SIZE, FlowExportV.n);
+    TEST_ASSERT_EQUAL_size_t((embed_word)FLOW_V5_RECORD_SIZE, FlowExportV.n);
 
     static const uint8_t WANT[FLOW_V5_RECORD_SIZE] = {0xC0, 0xA8, 0x01, 0x0C, // src_addr 192.168.1.12
                                                       0x0A, 0x05, 0x0C, 0xFE, // dst_addr 10.5.12.254

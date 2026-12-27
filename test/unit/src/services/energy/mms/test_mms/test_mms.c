@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IEC 61850 MMS PDU codec (services/energy/mms/mms.h).
@@ -49,7 +49,7 @@ void test_read_request_ber_nesting(void)
         0x1A, 0x01, 0x41, //
     };
     uint8_t out[64];
-    size_t n = protocore_mms_read_request(1u, "A", out, sizeof(out));
+    embed_word n = protocore_mms_read_request(1u, "A", out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, sizeof(WANT));
 }
@@ -69,7 +69,7 @@ void test_read_response_ber_nesting(void)
         0xA1, 0x0A, 0x02, 0x01, 0x01, 0xA4, 0x05, 0xA1, 0x03, 0x85, 0x01, 0x01,
     };
     uint8_t out[64];
-    size_t n = protocore_mms_read_response(1u, DATA, sizeof(DATA), out, sizeof(out));
+    embed_word n = protocore_mms_read_response(1u, DATA, sizeof(DATA), out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, sizeof(WANT));
 
@@ -89,7 +89,7 @@ void test_invoke_id_integer_is_minimal_and_positive(void)
     struct
     {
         uint32_t id;
-        size_t len;
+        embed_word len;
         uint8_t bytes[5];
     } static const CASES[] = {
         {0u, 1, {0x00, 0, 0, 0, 0}},
@@ -100,10 +100,10 @@ void test_invoke_id_integer_is_minimal_and_positive(void)
         {0xFFFFu, 3, {0x00, 0xFF, 0xFF, 0, 0}},
         {0xFFFFFFFFu, 5, {0x00, 0xFF, 0xFF, 0xFF, 0xFF}}, // the widest Unsigned32
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t out[64];
-        size_t n = protocore_mms_read_request(CASES[i].id, "A", out, sizeof(out));
+        embed_word n = protocore_mms_read_request(CASES[i].id, "A", out, sizeof(out));
         TEST_ASSERT_EQUAL_UINT(17u + CASES[i].len, n); // the "A" request less its 1-octet invokeID
         TEST_ASSERT_EQUAL_HEX8(0x02u, out[2]);
         TEST_ASSERT_EQUAL_HEX8((uint8_t)CASES[i].len, out[3]);
@@ -129,7 +129,7 @@ void test_long_form_length_boundary(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (name), .val = (uint8_t)('x'), .bytes = (128));
     name[128] = '\0';
 
-    size_t n = protocore_mms_read_request(1u, name, out, sizeof(out));
+    embed_word n = protocore_mms_read_request(1u, name, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(152u, n);
     TEST_ASSERT_EQUAL_HEX8(0xA0u, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x81u, out[1]);
@@ -157,7 +157,7 @@ void test_parse_reports_the_pdu_header_and_borrows_the_service_body(void)
     uint8_t out[64];
     MmsPdu p;
 
-    size_t n = protocore_mms_read_request(7u, "LD0/GGIO1$ST$Ind1$stVal", out, sizeof(out));
+    embed_word n = protocore_mms_read_request(7u, "LD0/GGIO1$ST$Ind1$stVal", out, sizeof(out));
     TEST_ASSERT_TRUE(n > 0u);
     TEST_ASSERT_TRUE(protocore_mms_parse(out, n, &p));
     TEST_ASSERT_EQUAL_HEX8(MMS_PDU_CONFIRMED_REQUEST, p.pdu_tag);
@@ -165,7 +165,7 @@ void test_parse_reports_the_pdu_header_and_borrows_the_service_body(void)
     TEST_ASSERT_EQUAL_HEX8(MMS_SERVICE_READ, p.service_tag);
     TEST_ASSERT_NOT_NULL(p.service_body);
     TEST_ASSERT_TRUE(p.service_body > out && p.service_body < out + n); // borrowed, not copied
-    TEST_ASSERT_EQUAL_UINT(n - (size_t)(p.service_body - out), p.service_len);
+    TEST_ASSERT_EQUAL_UINT(n - (embed_word)(p.service_body - out), p.service_len);
 
     static const uint8_t DATA[3] = {0x85, 0x01, 0x01};
     n = protocore_mms_read_response(7u, DATA, sizeof(DATA), out, sizeof(out));
@@ -246,16 +246,16 @@ void test_a_response_with_each_length_form(void)
 {
     static uint8_t data[0x10000];
     static uint8_t out[0x10010];
-    static const size_t SIZES[] = {0u, 1u, 0x7Fu, 0x80u, 0xFFu, 0x100u, 1000u, 65520u};
+    static const embed_word SIZES[] = {0u, 1u, 0x7Fu, 0x80u, 0xFFu, 0x100u, 1000u, 65520u};
     MmsPdu p;
-    for (size_t i = 0; i < sizeof(data); i++)
+    for (embed_word i = 0; i < sizeof(data); i++)
     {
         data[i] = (uint8_t)i;
     }
-    for (size_t k = 0; k < sizeof(SIZES) / sizeof(SIZES[0]); k++)
+    for (embed_word k = 0; k < sizeof(SIZES) / sizeof(SIZES[0]); k++)
     {
-        const size_t size = SIZES[k];
-        const size_t n = protocore_mms_read_response(0xFFFFFFFFu, data, size, out, sizeof(out));
+        const embed_word size = SIZES[k];
+        const embed_word n = protocore_mms_read_response(0xFFFFFFFFu, data, size, out, sizeof(out));
         TEST_ASSERT_TRUE(n > size);
         TEST_ASSERT_TRUE(protocore_mms_parse(out, n, &p));
         TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, p.invoke_id);
@@ -270,7 +270,7 @@ void test_a_response_with_each_length_form(void)
         TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(0xFFFFFFFFu, data, size, out, n - 1u));
     }
     TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, data, 65521u, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, data, SIZE_MAX, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_mms_read_response(1u, data, PROTOCORE_WORD_MAX, out, sizeof(out)));
 }
 
 // The octets behind a PDU belong to another message. An element that needs them is wrong.

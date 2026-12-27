@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -204,26 +204,26 @@ HOOKS_QUIET void __cyg_profile_func_exit(void *place, void *from)
     }
 }
 
-static HOOKS_QUIET embed_bool hooks_read(int file, void *bytes, size_t size)
+static HOOKS_QUIET embed_bool hooks_read(int file, void *bytes, embed_word size)
 {
-    size_t done = 0u;
+    embed_word done = 0u;
     long got = 1;
     while (done < size && got > 0)
     {
         got = protocore_linux_read(file, (char *)bytes + done, size - done);
-        done += got > 0 ? (size_t)got : 0u;
+        done += got > 0 ? (embed_word)got : 0u;
     }
     return (embed_bool)(done == size);
 }
 
-static HOOKS_QUIET void hooks_write(int file, const void *bytes, size_t size)
+static HOOKS_QUIET void hooks_write(int file, const void *bytes, embed_word size)
 {
-    size_t done = 0u;
+    embed_word done = 0u;
     long put = 1;
     while (done < size && put > 0)
     {
         put = protocore_linux_write(file, (const char *)bytes + done, size - done);
-        done += put > 0 ? (size_t)put : 0u;
+        done += put > 0 ? (embed_word)put : 0u;
     }
 }
 
@@ -260,7 +260,7 @@ static HOOKS_QUIET __attribute__((constructor)) void hooks_begin(int count, char
         return;
     }
     if (hooks_read(file, &s_head, sizeof(s_head)) && s_head.count <= HOOKS_CALLS &&
-        hooks_read(file, s_rows, (size_t)s_head.count * sizeof(s_rows[0])))
+        hooks_read(file, s_rows, (embed_word)s_head.count * sizeof(s_rows[0])))
     {
         s_before = s_head.count;
     }
@@ -284,7 +284,7 @@ static HOOKS_QUIET __attribute__((destructor)) void hooks_end(void)
     s_head.count = s_head.count > HOOKS_CALLS ? HOOKS_CALLS : s_head.count;
     const int sheet = protocore_linux_open("wcet.sheet", O_WRONLY | O_CREAT | O_TRUNC, 0600);
     hooks_write(sheet, &s_head, sizeof(s_head));
-    hooks_write(sheet, s_rows, (size_t)s_head.count * sizeof(s_rows[0]));
+    hooks_write(sheet, s_rows, (embed_word)s_head.count * sizeof(s_rows[0]));
     protocore_linux_close(sheet);
     uint32_t top = 0u;
     for (uint64_t at = 0u; at < s_head.count; at++)

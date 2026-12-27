@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_SPNEGO_H
@@ -38,9 +38,9 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    size_t (*wrap_negotiate)(const uint8_t *, const uint8_t *, size_t, uint8_t *, size_t);
-    embed_bool (*parse_response)(const uint8_t *, const uint8_t *, size_t, const uint8_t **, size_t *);
-    size_t (*wrap_authenticate)(const uint8_t *, const uint8_t *, size_t, uint8_t *, size_t);
+    embed_word (*wrap_negotiate)(const uint8_t *, const uint8_t *, embed_word, uint8_t *, embed_word);
+    embed_bool (*parse_response)(const uint8_t *, const uint8_t *, embed_word, const uint8_t **, embed_word *);
+    embed_word (*wrap_authenticate)(const uint8_t *, const uint8_t *, embed_word, uint8_t *, embed_word);
 } SpnegoNs;
 PROTOCORE_NS_LAYOUT(SpnegoNs, wrap_negotiate, parse_response, wrap_authenticate);
 
@@ -54,8 +54,8 @@ PROTOCORE_NS_LAYOUT(SpnegoNs, wrap_negotiate, parse_response, wrap_authenticate)
  * @param cap Cap
  * @return the token length written to @p out, or 0 on overflow.
  */
-size_t protocore_spnego_wrap_negotiate(const uint8_t *work, const uint8_t *ntlm, size_t protocore_ntlm_len,
-                                       uint8_t *out, size_t cap);
+embed_word protocore_spnego_wrap_negotiate(const uint8_t *work, const uint8_t *ntlm, embed_word protocore_ntlm_len,
+                                           uint8_t *out, embed_word cap);
 /**
  * @brief Extract the responseToken (the NTLMSSP CHALLENGE) from a server NegTokenResp.
  * @param work PROTOCORE_SPNEGO_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -65,8 +65,8 @@ size_t protocore_spnego_wrap_negotiate(const uint8_t *work, const uint8_t *ntlm,
  * @param protocore_resp_len Protocore resp len
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_spnego_parse_response(const uint8_t *work, const uint8_t *blob, size_t len,
-                                           const uint8_t **protocore_resp_token, size_t *protocore_resp_len);
+embed_bool protocore_spnego_parse_response(const uint8_t *work, const uint8_t *blob, embed_word len,
+                                           const uint8_t **protocore_resp_token, embed_word *protocore_resp_len);
 /**
  * @brief Wrap an NTLMSSP AUTHENTICATE token in a SPNEGO NegTokenResp (the second SESSION_SETUP
  *        security buffer).
@@ -77,8 +77,8 @@ embed_bool protocore_spnego_parse_response(const uint8_t *work, const uint8_t *b
  * @param cap Cap
  * @return the token length written to @p out, or 0 on overflow.
  */
-size_t protocore_spnego_wrap_authenticate(const uint8_t *work, const uint8_t *ntlm, size_t protocore_ntlm_len,
-                                          uint8_t *out, size_t cap);
+embed_word protocore_spnego_wrap_authenticate(const uint8_t *work, const uint8_t *ntlm, embed_word protocore_ntlm_len,
+                                              uint8_t *out, embed_word cap);
 
 /** @brief Module namespace. */
 PROTOCORE_NS SpnegoNs Spnego PROTOCORE_UNUSED = {.wrap_negotiate = protocore_spnego_wrap_negotiate,

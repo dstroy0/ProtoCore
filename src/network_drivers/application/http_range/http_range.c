@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -20,8 +20,8 @@
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-int protocore_http_range_http_parse_byte_range(uint8_t *work, const char *hdr, size_t size, size_t *out_start,
-                                               size_t *out_end)
+int protocore_http_range_http_parse_byte_range(uint8_t *work, const char *hdr, embed_word size, embed_word *out_start,
+                                               embed_word *out_end)
 {
     int n = 0;
     (void)work;
@@ -48,16 +48,16 @@ int protocore_http_range_http_parse_byte_range(uint8_t *work, const char *hdr, s
 
     embed_bool have_start = EMBED_FALSE;
     embed_bool have_end = EMBED_FALSE;
-    size_t start = 0;
-    size_t end = 0;
-    const size_t SZMAX = (size_t)-1;
+    embed_word start = 0;
+    embed_word end = 0;
+    const embed_word SZMAX = (embed_word)-1;
     if (*p >= '0' && *p <= '9')
     {
         have_start = EMBED_TRUE;
         while (*p >= '0' && *p <= '9')
         {
-            size_t d = (size_t)(*p++ - '0');
-            // Saturate on overflow: a start past SIZE_MAX is past EOF -> 416, never wraps.
+            embed_word d = (embed_word)(*p++ - '0');
+            // Saturate on overflow: a start past PROTOCORE_WORD_MAX is past EOF -> 416, never wraps.
             start = (start > (SZMAX - d) / 10) ? SZMAX : start * 10 + d;
         }
     }
@@ -73,7 +73,7 @@ int protocore_http_range_http_parse_byte_range(uint8_t *work, const char *hdr, s
         end = 0;
         while (*p >= '0' && *p <= '9')
         {
-            size_t d = (size_t)(*p++ - '0');
+            embed_word d = (embed_word)(*p++ - '0');
             end = (end > (SZMAX - d) / 10) ? SZMAX : end * 10 + d; // saturate -> clamps to last byte
         }
     }

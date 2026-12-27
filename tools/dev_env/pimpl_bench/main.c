@@ -4,8 +4,8 @@
 #include "pub.h"
 #include "shared/console/console.h" // protocore_console_put: the checksum line to the console
 
-size_t hot_opq(uint8_t slot, int n);
-size_t hot_pub(uint8_t slot, int n);
+embed_word hot_opq(uint8_t slot, int n);
+embed_word hot_pub(uint8_t slot, int n);
 
 int main(int argc, char **argv)
 {
@@ -17,8 +17,8 @@ int main(int argc, char **argv)
     rt_produce(0, src, sizeof(src));
     pub_produce(0, src, sizeof(src));
 
-    size_t a = hot_opq(0, 256);
-    size_t b = hot_pub(0, 256);
+    embed_word a = hot_opq(0, 256);
+    embed_word b = hot_pub(0, 256);
     protocore_console_put(
         PROTOCORE_CONSOLE_OUT,
         (const mmgr_field[]){{MMGR_FK_LIT, 0u, 4u, "opq="},

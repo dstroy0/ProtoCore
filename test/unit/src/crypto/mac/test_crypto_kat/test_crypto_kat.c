@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Data-driven external known-answer tests for the cryptography that ProtoCore calls in idemIP: HMAC-SHA256,
@@ -116,9 +116,9 @@ static uint8_t nib(char c)
     return (uint8_t)(c <= '9' ? c - '0' : ((c | 0x20) - 'a' + 10));
 }
 
-static size_t unhex(const char *h, uint8_t *out)
+static embed_word unhex(const char *h, uint8_t *out)
 {
-    size_t n = 0;
+    embed_word n = 0;
     for (; h[0] && h[1]; h += 2)
     {
         out[n++] = (uint8_t)((nib(h[0]) << 4) | nib(h[1]));
@@ -127,8 +127,8 @@ static size_t unhex(const char *h, uint8_t *out)
 }
 
 // The record of one row. The two directions have the same one.
-static AeadRecord gcm_record(const uint8_t *key, const uint8_t *iv, const uint8_t *aad, size_t alen, const uint8_t *in,
-                             size_t len, uint8_t *out)
+static AeadRecord gcm_record(const uint8_t *key, const uint8_t *iv, const uint8_t *aad, embed_word alen,
+                             const uint8_t *in, embed_word len, uint8_t *out)
 {
     const AeadRecord record = {
         .nonce = iv, .nonce_len = IDEMIP_AEAD_NONCE_LEN, .aad = aad, .aad_len = alen, .in = in, .len = len, .out = out};
@@ -137,16 +137,16 @@ static AeadRecord gcm_record(const uint8_t *key, const uint8_t *iv, const uint8_
 }
 
 // One sealed record. Thus the vector rows below read as one call each.
-static void gcm_seal(const uint8_t *key, const uint8_t *iv, const uint8_t *aad, size_t alen, const uint8_t *pt,
-                     size_t plen, uint8_t *ct_out, uint8_t *tag_out)
+static void gcm_seal(const uint8_t *key, const uint8_t *iv, const uint8_t *aad, embed_word alen, const uint8_t *pt,
+                     embed_word plen, uint8_t *ct_out, uint8_t *tag_out)
 {
     const AeadRecord record = gcm_record(key, iv, aad, alen, pt, plen, ct_out);
     TEST_ASSERT_TRUE(aes_gcm.seal(g_work, &record, tag_out));
 }
 
 // One opened record, with the verdict as the result.
-static embed_bool gcm_open(const uint8_t *key, const uint8_t *iv, const uint8_t *aad, size_t alen, const uint8_t *ct,
-                           size_t clen, const uint8_t *tag, uint8_t *out)
+static embed_bool gcm_open(const uint8_t *key, const uint8_t *iv, const uint8_t *aad, embed_word alen,
+                           const uint8_t *ct, embed_word clen, const uint8_t *tag, uint8_t *out)
 {
     const AeadRecord record = gcm_record(key, iv, aad, alen, ct, clen, out);
     return aes_gcm.open(g_work, &record, tag);
@@ -156,15 +156,15 @@ static embed_bool gcm_open(const uint8_t *key, const uint8_t *iv, const uint8_t 
 // Compute the whole MAC and compare the leading tag_bits/8 octets to the vector. A valid row must
 // match, and an invalid row must not. Thus the case catches an implementation that ignores a short
 // or bit-flipped tag.
-static void run_hmac(const KatMac *rows, size_t n, embed_bool is512)
+static void run_hmac(const KatMac *rows, embed_word n, embed_bool is512)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         const KatMac *v = &rows[i];
         uint8_t key[MAXB], msg[MAXB], want[64], got[64];
-        size_t klen = unhex(v->key, key);
-        size_t mlen = unhex(v->msg, msg);
-        size_t wlen = unhex(v->tag, want);
+        embed_word klen = unhex(v->key, key);
+        embed_word mlen = unhex(v->msg, msg);
+        embed_word wlen = unhex(v->tag, want);
         if (is512)
         {
             sha512.hmac_begin(g_work, key, klen);
@@ -179,7 +179,7 @@ static void run_hmac(const KatMac *rows, size_t n, embed_bool is512)
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = got, .src = sha256.hmac_finish(g_work),
                        .bytes = IDEMIP_SHA256_LEN);
         }
-        size_t cmp = (size_t)v->tag_bits / 8;
+        embed_word cmp = (embed_word)v->tag_bits / 8;
         embed_bool match = (wlen == cmp) &&
                            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (got), .other = (want), .bytes = (cmp))) == 0;
         if (v->valid)
@@ -210,16 +210,16 @@ void test_hmac_sha512(void)
 // does not test that.
 void test_aes128gcm(void)
 {
-    for (size_t i = 0; i < ROWS(KAT_AES128GCM); i++)
+    for (embed_word i = 0; i < ROWS(KAT_AES128GCM); i++)
     {
         const KatAead *v = &KAT_AES128GCM[i];
         uint8_t key[16], iv[12], aad[MAXB], pt[MAXB], ct[MAXB], tag[16];
         uint8_t sealed[MAXB + 16], opened[MAXB];
         unhex(v->key, key);
         unhex(v->iv, iv);
-        size_t alen = unhex(v->aad, aad);
-        size_t plen = unhex(v->msg, pt);
-        size_t clen = unhex(v->ct, ct);
+        embed_word alen = unhex(v->aad, aad);
+        embed_word plen = unhex(v->msg, pt);
+        embed_word clen = unhex(v->ct, ct);
         unhex(v->tag, tag);
 
         if (!v->valid)
@@ -260,7 +260,7 @@ void test_aes128gcm_counter_carry(void)
     static uint8_t pt[4200];
     static uint8_t sealed[4200 + 16];
     static uint8_t opened[4200];
-    for (size_t i = 0; i < sizeof(pt); i++)
+    for (embed_word i = 0; i < sizeof(pt); i++)
     {
         pt[i] = (uint8_t)(i * 131u + 7u);
     }
@@ -278,7 +278,7 @@ void test_aes128gcm_counter_carry(void)
 // row has its one right answer. That includes the non-canonical u-coordinates that Wycheproof marks.
 void test_x25519(void)
 {
-    for (size_t i = 0; i < ROWS(KAT_X25519); i++)
+    for (embed_word i = 0; i < ROWS(KAT_X25519); i++)
     {
         const KatX25519 *v = &KAT_X25519[i];
         uint8_t pub[32], priv[32], want[32], got[32];
@@ -300,13 +300,13 @@ void test_x25519(void)
 // with a signature of the wrong length reaches the same assertion as the rest.
 void test_ed25519_verify(void)
 {
-    for (size_t i = 0; i < ROWS(KAT_ED25519); i++)
+    for (embed_word i = 0; i < ROWS(KAT_ED25519); i++)
     {
         const KatEd25519 *v = &KAT_ED25519[i];
         uint8_t pub[32], msg[MAXB], sig[MAXB];
         unhex(v->pub, pub);
-        size_t mlen = unhex(v->msg, msg);
-        size_t slen = unhex(v->sig, sig);
+        embed_word mlen = unhex(v->msg, msg);
+        embed_word slen = unhex(v->sig, sig);
         embed_bool ed25519_ok = ed25519.verify(g_work, pub, msg, mlen, sig);
         embed_bool ok = (slen == IDEMIP_ED25519_SIG_LEN) && ed25519_ok;
         TEST_ASSERT_EQUAL_MESSAGE(v->valid ? EMBED_TRUE : EMBED_FALSE, ok, v->sig);
@@ -317,14 +317,14 @@ void test_ed25519_verify(void)
 // both fixed functions of the seed and the message - the SSH host-key signing path.
 void test_ed25519_sign(void)
 {
-    for (size_t i = 0; i < ROWS(KAT_ED25519_SIGN); i++)
+    for (embed_word i = 0; i < ROWS(KAT_ED25519_SIGN); i++)
     {
         const KatEd25519Sign *v = &KAT_ED25519_SIGN[i];
         uint8_t seed[32], want_pub[32], msg[MAXB], want_sig[64], got_pub[32], got_sig[64];
         unhex(v->seed, seed);
         unhex(v->pub, want_pub);
         unhex(v->sig, want_sig);
-        size_t mlen = unhex(v->msg, msg);
+        embed_word mlen = unhex(v->msg, msg);
         ed25519.public_key(g_work, seed, got_pub);
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want_pub, got_pub, 32, v->pub);
         ed25519.sign(g_work, seed, msg, mlen, got_sig);
@@ -336,12 +336,12 @@ void test_ed25519_sign(void)
 // Extract: PRK = HMAC-SHA256(salt, IKM).
 void test_hkdf_extract(void)
 {
-    for (size_t i = 0; i < ROWS(KAT_HKDF); i++)
+    for (embed_word i = 0; i < ROWS(KAT_HKDF); i++)
     {
         const KatHkdf *v = &KAT_HKDF[i];
         uint8_t salt[MAXB], ikm[MAXB], want[32], got[32];
-        size_t slen = unhex(v->salt, salt);
-        size_t ilen = unhex(v->ikm, ikm);
+        embed_word slen = unhex(v->salt, salt);
+        embed_word ilen = unhex(v->ikm, ikm);
         unhex(v->prk, want);
         TEST_ASSERT_TRUE(hkdf.extract(g_work, IDEMIP_SHA256_LEN, slen ? salt : NULL, slen, ikm, ilen, got));
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 32, v->prk);
@@ -352,13 +352,13 @@ void test_hkdf_extract(void)
 // octets, three SHA-256 blocks. Of the published vectors, only it runs the T(i) chain.
 void test_hkdf_expand(void)
 {
-    for (size_t i = 0; i < ROWS(KAT_HKDF); i++)
+    for (embed_word i = 0; i < ROWS(KAT_HKDF); i++)
     {
         const KatHkdf *v = &KAT_HKDF[i];
         uint8_t prk[32], info[MAXB], want[MAXB], got[MAXB];
         unhex(v->prk, prk);
-        size_t ilen = unhex(v->info, info);
-        size_t wlen = unhex(v->okm, want);
+        embed_word ilen = unhex(v->info, info);
+        embed_word wlen = unhex(v->okm, want);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(v->l, (uint32_t)wlen, v->okm);
         TEST_ASSERT_TRUE(hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, ilen ? info : NULL, ilen, got, wlen));
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, wlen, v->okm);
@@ -374,18 +374,18 @@ void test_hkdf_expand_length_bound(void)
     unhex(KAT_HKDF[0].prk, prk);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
-    TEST_ASSERT_TRUE(hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, NULL, 0, out, (size_t)255 * 32));
+    TEST_ASSERT_TRUE(hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, NULL, 0, out, (embed_word)255 * 32));
     TEST_ASSERT_NOT_EQUAL(0xAA, out[0]);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
-    TEST_ASSERT_FALSE(hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, NULL, 0, out, (size_t)255 * 32 + 1));
+    TEST_ASSERT_FALSE(hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, NULL, 0, out, (embed_word)255 * 32 + 1));
     TEST_ASSERT_EACH_EQUAL_HEX8(0xAA, out, sizeof(out));
 }
 
 // ---- ChaCha20 (RFC 8439 sec 2.4.2) and Poly1305 (sec 2.5.2) ---------------
 void test_chacha20_block(void)
 {
-    for (size_t i = 0; i < ROWS(KAT_CHACHA20); i++)
+    for (embed_word i = 0; i < ROWS(KAT_CHACHA20); i++)
     {
         const KatChacha *v = &KAT_CHACHA20[i];
         uint8_t key[32], nonce[12], want[64], got[64];
@@ -401,12 +401,12 @@ void test_chacha20_block(void)
 
 void test_poly1305(void)
 {
-    for (size_t i = 0; i < ROWS(KAT_POLY1305); i++)
+    for (embed_word i = 0; i < ROWS(KAT_POLY1305); i++)
     {
         const KatPoly *v = &KAT_POLY1305[i];
         uint8_t key[32], msg[MAXB], want[16];
         unhex(v->key, key);
-        size_t mlen = unhex(v->msg, msg);
+        embed_word mlen = unhex(v->msg, msg);
         unhex(v->tag, want);
         poly1305.begin(g_work, key);
         poly1305.take(g_work, msg, mlen);

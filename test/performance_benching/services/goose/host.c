@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the IEC 61850 GOOSE publisher codec. GOOSE is Generic Object Oriented Substation Event,
@@ -43,19 +43,19 @@ int main(void)
     g.all_data_len = sizeof(all_data);
 
     uint8_t pdu[256];
-    size_t pdu_len = protocore_goose_pdu(&g, pdu, sizeof(pdu));
+    embed_word pdu_len = protocore_goose_pdu(&g, pdu, sizeof(pdu));
 
     const uint8_t dst[6] = {0x01, 0x0c, 0xcd, 0x01, 0x00, 0x01}; // IEC 61850 GOOSE multicast
     const uint8_t src[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01};
     uint8_t frame[300];
-    size_t frame_len = protocore_goose_frame(dst, src, 0x0001, &g, frame, sizeof(frame));
+    embed_word frame_len = protocore_goose_frame(dst, src, 0x0001, &g, frame, sizeof(frame));
 
     hbench_header();
 
     // protocore_goose_pdu: BER-encode the IECGoosePdu (11 control fields + the allData blob) - the publish core.
     {
         uint8_t buf[256];
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(5000000, sink += protocore_goose_pdu(&g, buf, sizeof(buf)), ns);
         hbench_row("goose", "goose_pdu (build)", ns, (double)pdu_len);
@@ -65,7 +65,7 @@ int main(void)
     // protocore_goose_frame: wrap the PDU in the Ethernet header + 8-octet GOOSE header (the full L2 datagram).
     {
         uint8_t buf[300];
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(5000000, sink += protocore_goose_frame(dst, src, 0x0001, &g, buf, sizeof(buf)), ns);
         hbench_row("goose", "goose_frame (build)", ns, (double)frame_len);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests of the XMSS and XMSS^MT verifier (crypto/pqc/xmss.h) against the vectors in xmss_kat.h.
@@ -30,8 +30,8 @@ static uint8_t g_pub[128];
 
 #define CASES(table_) (sizeof(table_) / sizeof((table_)[0]))
 
-static embed_bool verify(const XmssKatCase *kat, const uint8_t *pub, size_t pub_len, const uint8_t *msg, size_t msg_len,
-                         const uint8_t *sig, size_t sig_len)
+static embed_bool verify(const XmssKatCase *kat, const uint8_t *pub, embed_word pub_len, const uint8_t *msg,
+                         embed_word msg_len, const uint8_t *sig, embed_word sig_len)
 {
     return kat->multi ? Xmss.xmssmt_verify(g_work, pub, pub_len, msg, msg_len, sig, sig_len)
                       : Xmss.xmss_verify(g_work, pub, pub_len, msg, msg_len, sig, sig_len);
@@ -53,7 +53,7 @@ static void copy_case(const XmssKatCase *kat)
 // Each KAT case against the result that its file expects: valid, or one nibble changed in the message or signature.
 void test_kat_sigver_cases(void)
 {
-    for (size_t row = 0u; row < CASES(KAT_XMSS_CASES); row++)
+    for (embed_word row = 0u; row < CASES(KAT_XMSS_CASES); row++)
     {
         const XmssKatCase *const kat = &KAT_XMSS_CASES[row];
         TEST_ASSERT_EQUAL_MESSAGE(kat->valid, verify_case(kat), kat->name);
@@ -63,7 +63,7 @@ void test_kat_sigver_cases(void)
 // Each signature of the reference verifies, XMSS and XMSS^MT, SHA2 and SHAKE256, 192 and 256 bits.
 void test_reference_signatures_verify(void)
 {
-    for (size_t row = 0u; row < CASES(REF_XMSS_CASES); row++)
+    for (embed_word row = 0u; row < CASES(REF_XMSS_CASES); row++)
     {
         const XmssKatCase *const kat = &REF_XMSS_CASES[row];
         TEST_ASSERT_TRUE_MESSAGE(verify_case(kat), kat->name);
@@ -73,7 +73,7 @@ void test_reference_signatures_verify(void)
 // The XMSS entry refuses an XMSS^MT key, and the XMSS^MT entry refuses an XMSS key. OID 1 is a set of each.
 void test_each_entry_refuses_the_other_scheme(void)
 {
-    for (size_t row = 0u; row < CASES(REF_XMSS_CASES); row++)
+    for (embed_word row = 0u; row < CASES(REF_XMSS_CASES); row++)
     {
         const XmssKatCase *const kat = &REF_XMSS_CASES[row];
         const embed_bool other =
@@ -86,7 +86,7 @@ void test_each_entry_refuses_the_other_scheme(void)
 
 // The index length of a case: 4 octets for XMSS, and ceil(h/8) for XMSS^MT. The total height h is 20, 40 or 60 by the
 // position of the OID in its group of 8 (RFC 8391 Table 3).
-static size_t index_len(const XmssKatCase *kat)
+static embed_word index_len(const XmssKatCase *kat)
 {
     if (!kat->multi)
     {
@@ -101,14 +101,14 @@ static size_t index_len(const XmssKatCase *kat)
 // first WOTS+ value, the first path value of the bottom layer and the last octet. Each change must fail.
 void test_a_changed_signature_bit_fails(void)
 {
-    for (size_t row = 0u; row < CASES(REF_XMSS_CASES); row++)
+    for (embed_word row = 0u; row < CASES(REF_XMSS_CASES); row++)
     {
         const XmssKatCase *const kat = &REF_XMSS_CASES[row];
-        const size_t n = (kat->pub_len - 4u) / 2u;
-        const size_t idx_len = index_len(kat);
-        const size_t wots = (2u * n + 3u) * n;
-        const size_t offsets[] = {idx_len - 1u, idx_len, idx_len + n, idx_len + n + wots, kat->sig_len - 1u};
-        for (size_t at = 0u; at < sizeof(offsets) / sizeof(offsets[0]); at++)
+        const embed_word n = (kat->pub_len - 4u) / 2u;
+        const embed_word idx_len = index_len(kat);
+        const embed_word wots = (2u * n + 3u) * n;
+        const embed_word offsets[] = {idx_len - 1u, idx_len, idx_len + n, idx_len + n + wots, kat->sig_len - 1u};
+        for (embed_word at = 0u; at < sizeof(offsets) / sizeof(offsets[0]); at++)
         {
             copy_case(kat);
             g_sig[offsets[at]] ^= 0x01u;
@@ -121,7 +121,7 @@ void test_a_changed_signature_bit_fails(void)
 // A changed message, a changed root and a changed SEED each fail.
 void test_a_changed_message_or_key_fails(void)
 {
-    for (size_t row = 0u; row < CASES(REF_XMSS_CASES); row++)
+    for (embed_word row = 0u; row < CASES(REF_XMSS_CASES); row++)
     {
         const XmssKatCase *const kat = &REF_XMSS_CASES[row];
         uint8_t msg[64];
@@ -147,7 +147,7 @@ void test_a_changed_message_or_key_fails(void)
 // A signature one octet short or long, and a key one octet short or long, each fail before any hash.
 void test_a_wrong_length_fails(void)
 {
-    for (size_t row = 0u; row < CASES(REF_XMSS_CASES); row++)
+    for (embed_word row = 0u; row < CASES(REF_XMSS_CASES); row++)
     {
         const XmssKatCase *const kat = &REF_XMSS_CASES[row];
         copy_case(kat);
@@ -172,13 +172,13 @@ void test_an_unapproved_oid_fails(void)
     static const uint32_t XMSSMT_OIDS[] = {0u, 9u, 0x11u, 0x19u, 0x20u, 0x39u, 0xFFFFFFFFu};
     const XmssKatCase *const xmss = &REF_XMSS_CASES[1];
     const XmssKatCase *const xmssmt = &REF_XMSS_CASES[2];
-    for (size_t at = 0u; at < sizeof(XMSS_OIDS) / sizeof(XMSS_OIDS[0]); at++)
+    for (embed_word at = 0u; at < sizeof(XMSS_OIDS) / sizeof(XMSS_OIDS[0]); at++)
     {
         copy_case(xmss);
         EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = g_pub, .val = XMSS_OIDS[at], .width = MMGR_ENDIAN_32);
         TEST_ASSERT_FALSE(verify(xmss, g_pub, xmss->pub_len, xmss->msg, xmss->msg_len, xmss->sig, xmss->sig_len));
     }
-    for (size_t at = 0u; at < sizeof(XMSSMT_OIDS) / sizeof(XMSSMT_OIDS[0]); at++)
+    for (embed_word at = 0u; at < sizeof(XMSSMT_OIDS) / sizeof(XMSSMT_OIDS[0]); at++)
     {
         copy_case(xmssmt);
         EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = g_pub, .val = XMSSMT_OIDS[at], .width = MMGR_ENDIAN_32);
@@ -208,7 +208,7 @@ void test_an_index_past_the_tree_fails(void)
 void test_sign_refuses_without_a_module(void)
 {
     const XmssKatCase *const kat = &REF_XMSS_CASES[1];
-    size_t len = 1u;
+    embed_word len = 1u;
     embed_bool multi = EMBED_TRUE;
     TEST_ASSERT_FALSE(Xmss.public_key(0u, g_pub, sizeof(g_pub), &len, &multi));
     TEST_ASSERT_EQUAL_size_t(0u, len);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,7 +26,7 @@ void protocore_melsec_build_read(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = MelsecV.build_read_args.buf;
-    size_t cap = MelsecV.build_read_args.cap;
+    embed_word cap = MelsecV.build_read_args.cap;
     uint8_t device_code = MelsecV.build_read_args.device_code;
     uint32_t head_device = MelsecV.build_read_args.head_device;
     uint16_t points = MelsecV.build_read_args.points;
@@ -37,7 +37,7 @@ void protocore_melsec_build_read(const uint8_t *work)
         MelsecV.n = 0;
         return;
     }
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = MELSEC_3E_REQ_SUBHEADER0;
     buf[p++] = MELSEC_3E_REQ_SUBHEADER1;
     buf[p++] = MELSEC_NETWORK_DEFAULT;
@@ -65,20 +65,20 @@ void protocore_melsec_build_write(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = MelsecV.build_write_args.buf;
-    size_t cap = MelsecV.build_write_args.cap;
+    embed_word cap = MelsecV.build_write_args.cap;
     uint8_t device_code = MelsecV.build_write_args.device_code;
     uint32_t head_device = MelsecV.build_write_args.head_device;
     uint16_t points = MelsecV.build_write_args.points;
     uint16_t monitoring_timer = MelsecV.build_write_args.monitoring_timer;
     const uint8_t *data = MelsecV.build_write_args.data;
-    size_t data_len = MelsecV.build_write_args.data_len;
+    embed_word data_len = MelsecV.build_write_args.data_len;
 
     if (!buf || (data_len && !data))
     {
         MelsecV.n = 0;
         return;
     }
-    if (data_len > (size_t)(0xFFFFu - MELSEC_3E_READ_REQ_DATA_LEN)) // the request-length field is 16-bit
+    if (data_len > (embed_word)(0xFFFFu - MELSEC_3E_READ_REQ_DATA_LEN)) // the request-length field is 16-bit
     {
         MelsecV.n = 0;
         return;
@@ -88,7 +88,7 @@ void protocore_melsec_build_write(const uint8_t *work)
         MelsecV.n = 0;
         return;
     }
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = MELSEC_3E_REQ_SUBHEADER0;
     buf[p++] = MELSEC_3E_REQ_SUBHEADER1;
     buf[p++] = MELSEC_NETWORK_DEFAULT;
@@ -120,7 +120,7 @@ void protocore_melsec_parse_response(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = MelsecV.parse_response_args.buf;
-    size_t len = MelsecV.parse_response_args.len;
+    embed_word len = MelsecV.parse_response_args.len;
     MelsecResponse *out = MelsecV.parse_response_args.out;
 
     // subheader(2)+net(1)+pc(1)+io(2)+multidrop(1)+length(2)+endcode(2) = MELSEC_3E_RES_MIN_LEN
@@ -142,7 +142,7 @@ void protocore_melsec_parse_response(const uint8_t *work)
         MelsecV.ok = EMBED_FALSE;
         return;
     }
-    if (MELSEC_3E_RES_DATALEN_BASE + (size_t)data_length > len)
+    if (MELSEC_3E_RES_DATALEN_BASE + (embed_word)data_length > len)
     {
         MelsecV.ok = EMBED_FALSE;
         return;
@@ -150,7 +150,7 @@ void protocore_melsec_parse_response(const uint8_t *work)
     out->end_code = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = buf + MELSEC_3E_RES_DATALEN_BASE,
                                          .width = MMGR_ENDIAN_16);
     out->data = buf + MELSEC_3E_RES_DATA_OFFSET;
-    out->data_len = (size_t)data_length - MELSEC_ENDCODE_LEN; // minus the 2-octet end code
+    out->data_len = (embed_word)data_length - MELSEC_ENDCODE_LEN; // minus the 2-octet end code
     MelsecV.ok = EMBED_TRUE;
 }
 

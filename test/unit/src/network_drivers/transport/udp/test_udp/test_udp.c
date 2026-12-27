@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/transport/udp/client/client.h"
@@ -29,7 +29,7 @@ static const protocore_ip *addr(const char *s)
 
 static int g_calls;
 static uint8_t g_buf[8][64];
-static size_t g_len[8];
+static embed_word g_len[8];
 static uint16_t g_peer_port[8];
 static char g_peer_ip[8][48];
 
@@ -46,12 +46,12 @@ void tearDown()
     host_peer_udp6_zero_cksum(EMBED_FALSE);
 }
 
-static void on_dgram(const uint8_t *d, size_t n, const struct protocore_udp_peer *peer, void *ctx)
+static void on_dgram(const uint8_t *d, embed_word n, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)ctx;
     if (g_calls < 8)
     {
-        size_t c = n < sizeof(g_buf[0]) ? n : sizeof(g_buf[0]);
+        embed_word c = n < sizeof(g_buf[0]) ? n : sizeof(g_buf[0]);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_buf[g_calls]), .src = (d), .bytes = (c));
         g_len[g_calls] = n;
         UdpListenerV.peer_args.peer = peer;
@@ -79,7 +79,7 @@ static void ensure_listening(void)
 
 static void deliver(const char *src_ip, uint16_t src_port, const uint8_t *data, uint16_t len)
 {
-    TEST_ASSERT_TRUE(protocore_net_host_udp_deliver(PORT, src_ip, src_port, (void *)(uintptr_t)data, len));
+    TEST_ASSERT_TRUE(protocore_net_host_udp_deliver(PORT, src_ip, src_port, (void *)(embed_address)data, len));
 }
 
 void test_listener_delivers_in_order_with_boundaries()
@@ -158,7 +158,7 @@ void test_listener_sends_from_a_bound_port()
     uint8_t pay[64];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (pay), .val = (uint8_t)(0xAA), .bytes = (sizeof(pay)));
 
-    for (size_t i = 1; i <= 8; i++)
+    for (embed_word i = 1; i <= 8; i++)
     {
         UdpListenerV.port = PORT;
         UdpListenerV.send_args.dst = addr("10.0.0.9");
@@ -258,7 +258,7 @@ void test_a_datagram_to_a_group_goes_out_with_a_ttl_of_one()
     TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
     static const char *const destinations[] = {"239.1.2.3", "ff0e::1:3", "10.0.0.9"};
     static const uint8_t expected_ttl[] = {1u, 1u, 255u};
-    for (size_t index = 0u; index < sizeof(expected_ttl); index++)
+    for (embed_word index = 0u; index < sizeof(expected_ttl); index++)
     {
         UdpClientV.dst = addr(destinations[index]);
         UdpClientV.dst_port = 99;
@@ -268,7 +268,7 @@ void test_a_datagram_to_a_group_goes_out_with_a_ttl_of_one()
         TEST_ASSERT_TRUE(UdpClientV.ok);
     }
     TEST_ASSERT_EQUAL_UINT(sizeof(expected_ttl), protocore_net_host_udp_count());
-    for (size_t index = 0u; index < sizeof(expected_ttl); index++)
+    for (embed_word index = 0u; index < sizeof(expected_ttl); index++)
     {
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(expected_ttl[index], protocore_net_host_udp_at(index)->ttl,
                                         destinations[index]);
@@ -280,7 +280,7 @@ void test_a_group_bind_sends_with_the_ttl_that_it_names()
 {
     TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
     static const char *const groups[] = {"224.0.0.251", "ff02::fb"};
-    for (size_t index = 0u; index < 2u; index++)
+    for (embed_word index = 0u; index < 2u; index++)
     {
         UdpListenerV.port = 5400;
         UdpListenerV.bind.handler = on_dgram;
@@ -366,7 +366,7 @@ void test_a_spent_pbuf_pool_drops_the_datagram()
 
     // Each buffer of the pool is out, and the send finds none.
     protocore_pbuf *held[PROTOCORE_NET_PBUFS];
-    for (size_t i = 0u; i < PROTOCORE_NET_PBUFS; i++)
+    for (embed_word i = 0u; i < PROTOCORE_NET_PBUFS; i++)
     {
         held[i] = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 8, PROTOCORE_NET_PBUF_RAM);
         TEST_ASSERT_NOT_NULL(held[i]);
@@ -378,7 +378,7 @@ void test_a_spent_pbuf_pool_drops_the_datagram()
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_FALSE(UdpClientV.ok);
     TEST_ASSERT_EQUAL_UINT(0, protocore_net_host_udp_sent());
-    for (size_t i = 0u; i < PROTOCORE_NET_PBUFS; i++)
+    for (embed_word i = 0u; i < PROTOCORE_NET_PBUFS; i++)
     {
         protocore_net_pbuf_free(held[i]);
     }
@@ -425,7 +425,7 @@ void test_capture_renders_a_v4_datagram()
     TEST_ASSERT_TRUE(UdpClientV.ok);
     TEST_ASSERT_EQUAL_UINT(1, protocore_net_host_udp_count());
 
-    size_t n = protocore_net_pcap_render(g_pcap, sizeof(g_pcap));
+    embed_word n = protocore_net_pcap_render(g_pcap, sizeof(g_pcap));
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_PCAP_GLOBAL_HDR_LEN + PROTOCORE_PCAP_REC_HDR_LEN + 20 + 8 + 64, n);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_DLT_RAW, g_pcap[20]);
 
@@ -457,7 +457,7 @@ void test_capture_renders_a_v6_datagram()
     UdpClient.sendto(protocore_udp_client_span());
     TEST_ASSERT_TRUE(UdpClientV.ok);
 
-    size_t n = protocore_net_pcap_render(g_pcap, sizeof(g_pcap));
+    embed_word n = protocore_net_pcap_render(g_pcap, sizeof(g_pcap));
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_PCAP_GLOBAL_HDR_LEN + PROTOCORE_PCAP_REC_HDR_LEN + 40 + 8 + 17, n);
 
     const uint8_t *ip = g_pcap + PROTOCORE_PCAP_GLOBAL_HDR_LEN + PROTOCORE_PCAP_REC_HDR_LEN;

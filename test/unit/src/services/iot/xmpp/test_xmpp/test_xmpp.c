@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the XMPP stanza codec (services/iot/xmpp/xmpp.h).
@@ -116,11 +116,12 @@ void test_stream_header(void)
     XmppV.stream.to = "im.example.com";
     Xmpp.stream_open(xmpp_work);
     TEST_ASSERT_TRUE(XmppV.ok);
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("from="), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX,
+                                           .other = ("from="), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX,
-                                    .other = (" to=\"im.example.com\""), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX,
+                                           .other = (" to=\"im.example.com\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 6120 sec 8.2.1 `<message/>` with the sec 8.1 common attributes, carrying the `<body/>` of

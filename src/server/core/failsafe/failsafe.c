@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -65,16 +65,16 @@ uint8_t *protocore_failsafe_span(void)
 }
 
 // Minimal unsigned -> decimal, no stdlib; returns chars written.
-static size_t u32_dec(uint32_t v, char *out)
+static embed_word u32_dec(uint32_t v, char *out)
 {
     char tmp[10];
-    size_t n = 0;
+    embed_word n = 0;
     do
     {
         tmp[n++] = (char)('0' + v % 10);
         v /= 10;
     } while (v);
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         out[i] = tmp[n - 1 - i];
     }
@@ -167,7 +167,7 @@ void protocore_failsafe_check(uint8_t *work)
 }
 
 // Append a literal into out[*n] below cap, and keep one octet for the NUL. A literal that does not fit stops at cap.
-static void fs_put(char *out, size_t cap, size_t *n, const char *s)
+static void fs_put(char *out, embed_word cap, embed_word *n, const char *s)
 {
     while (*s && *n + 1 < cap)
     {
@@ -175,11 +175,11 @@ static void fs_put(char *out, size_t cap, size_t *n, const char *s)
     }
 }
 // append @p v as decimal into out[*n], same bound.
-static void fs_put_u32(char *out, size_t cap, size_t *n, uint32_t v)
+static void fs_put_u32(char *out, embed_word cap, embed_word *n, uint32_t v)
 {
     char b[10];
-    size_t k = u32_dec(v, b);
-    for (size_t i = 0; i < k && *n + 1 < cap; i++)
+    embed_word k = u32_dec(v, b);
+    for (embed_word i = 0; i < k && *n + 1 < cap; i++)
     {
         out[(*n)++] = b[i];
     }
@@ -189,7 +189,7 @@ void protocore_failsafe_json(uint8_t *work)
 {
     const uint32_t now = FailsafeV.args.now;
     char *out = FailsafeV.out_args.out;
-    const size_t cap = FailsafeV.out_args.cap;
+    const embed_word cap = FailsafeV.out_args.cap;
 
     // {"lifelines":[{"name":"...","overdue":false,"age_ms":N,"deadline_ms":N},...]}
     FailsafeV.n = 0;
@@ -197,7 +197,7 @@ void protocore_failsafe_json(uint8_t *work)
     {
         return;
     }
-    size_t n = 0;
+    embed_word n = 0;
     fs_put(out, cap, &n, "{\"lifelines\":[");
     embed_bool first = EMBED_TRUE;
     for (int i = 0; i < PROTOCORE_FAILSAFE_MAX_LIFELINES; i++)

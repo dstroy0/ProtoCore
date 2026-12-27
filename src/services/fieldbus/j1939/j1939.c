@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -603,10 +603,10 @@ void protocore_j1939_decode_dm1(const uint8_t *work)
 {
     (void)work;
     const uint8_t *body = J1939V.decode_dm1_args.body;
-    size_t len = J1939V.decode_dm1_args.len;
+    embed_word len = J1939V.decode_dm1_args.len;
     J1939Dm1 *out = J1939V.decode_dm1_args.out;
     J1939Dtc *out_dtcs = J1939V.decode_dm1_args.out_dtcs;
-    size_t max = J1939V.decode_dm1_args.max;
+    embed_word max = J1939V.decode_dm1_args.max;
 
     if (!body || !out || len < 2) // the lamp-status + flash-status octets
     {
@@ -619,9 +619,9 @@ void protocore_j1939_decode_dm1(const uint8_t *work)
     out->red_stop = (uint8_t)((body[0] >> 4) & 0x03u);
     out->mil = (uint8_t)((body[0] >> 6) & 0x03u);
     // body[1] is the flash status (same 2-bit layout); not decoded here.
-    size_t ndtc = (len - 2) / 4; // whole 4-octet DTC blocks after the two status octets
+    embed_word ndtc = (len - 2) / 4; // whole 4-octet DTC blocks after the two status octets
     uint8_t stored = 0;
-    for (size_t i = 0; i < ndtc; i++)
+    for (embed_word i = 0; i < ndtc; i++)
     {
         if (stored >= max) // the output buffer is full; stop scanning further DTC blocks
         {

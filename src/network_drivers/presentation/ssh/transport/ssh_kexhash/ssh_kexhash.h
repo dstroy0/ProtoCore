@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,7 +38,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data; ///< the bytes
-    size_t len;          ///< how many
+    embed_word len;      ///< how many
 } SshKexHashUpdateArgs;
 
 /** @brief Where the digest lands. */
@@ -98,7 +98,7 @@ typedef struct
     SshKexHashUpdateArgs update_args;
     SshKexHashFinalArgs final_args;
     embed_bool ok;
-    size_t len;
+    embed_word len;
 } SshKexHashVars;
 
 /** @brief The operands and the outcome. */

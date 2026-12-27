@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,9 +28,9 @@
 #define QUIC_RESET_TOKEN_LEN 16u
 
 // Decode a varint at buf[*pos], and step *pos past it. Returns false when the buffer ends before the varint.
-static embed_bool rd(const uint8_t *work, const uint8_t *buf, size_t len, size_t *pos, uint64_t *v)
+static embed_bool rd(const uint8_t *work, const uint8_t *buf, embed_word len, embed_word *pos, uint64_t *v)
 {
-    size_t c = 0;
+    embed_word c = 0;
     embed_bool quic_varint_ok = QuicVarint.decode(work, buf + *pos, len - *pos, v, &c);
     if (!quic_varint_ok)
     {
@@ -45,11 +45,11 @@ static embed_bool rd(const uint8_t *work, const uint8_t *buf, size_t len, size_t
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-size_t protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, size_t len, QuicFrameHeader *out)
+embed_word protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, embed_word len, QuicFrameHeader *out)
 {
-    size_t n = 0;
+    embed_word n = 0;
 
-    size_t pos = 0;
+    embed_word pos = 0;
     uint64_t type = 0;
     if (!rd(work, buf, len, &pos, &type))
     {
@@ -87,8 +87,8 @@ size_t protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, size_
             }
             low = low - gap - 2u - length;
         }
-        out->ack.ranges_len = (size_t)(buf + pos - out->ack.ranges); // Explicit cast gives a distance in the buffer
-        if (type == QUIC_FT_ACK_ECN)                                 // skip the three ECN counts
+        out->ack.ranges_len = (embed_word)(buf + pos - out->ack.ranges); // Explicit cast gives a distance in the buffer
+        if (type == QUIC_FT_ACK_ECN)                                     // skip the three ECN counts
         {
             uint64_t tmp = 0;
             if (!rd(work, buf, len, &pos, &tmp) || !rd(work, buf, len, &pos, &tmp) || !rd(work, buf, len, &pos, &tmp))
@@ -230,7 +230,7 @@ size_t protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, size_
         {
             return 0;
         }
-        const size_t cidlen = buf[pos++];
+        const embed_word cidlen = buf[pos++];
         // Sec 19.15: a connection ID has 1 to 20 octets, and the second varint is not above the sequence number.
         if (cidlen == 0u || cidlen > QUIC_CID_MAX || retire > seq || pos + cidlen + QUIC_RESET_TOKEN_LEN > len)
         {
@@ -254,7 +254,7 @@ size_t protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, size_
     return n;
 }
 
-size_t protocore_quic_frame_build_padding(const uint8_t *work, uint8_t *out, size_t cap, size_t n)
+embed_word protocore_quic_frame_build_padding(const uint8_t *work, uint8_t *out, embed_word cap, embed_word n)
 {
     (void)work;
 
@@ -266,7 +266,7 @@ size_t protocore_quic_frame_build_padding(const uint8_t *work, uint8_t *out, siz
     return n;
 }
 
-size_t protocore_quic_frame_build_ping(const uint8_t *work, uint8_t *out, size_t cap)
+embed_word protocore_quic_frame_build_ping(const uint8_t *work, uint8_t *out, embed_word cap)
 {
     (void)work;
 
@@ -278,7 +278,7 @@ size_t protocore_quic_frame_build_ping(const uint8_t *work, uint8_t *out, size_t
     return 1;
 }
 
-size_t protocore_quic_frame_build_handshake_done(const uint8_t *work, uint8_t *out, size_t cap)
+embed_word protocore_quic_frame_build_handshake_done(const uint8_t *work, uint8_t *out, embed_word cap)
 {
     (void)work;
 
@@ -291,10 +291,10 @@ size_t protocore_quic_frame_build_handshake_done(const uint8_t *work, uint8_t *o
 }
 
 // Append a varint; returns false on overflow.
-static embed_bool wr(const uint8_t *work, uint8_t *out, size_t cap, size_t *pos, uint64_t v)
+static embed_bool wr(const uint8_t *work, uint8_t *out, embed_word cap, embed_word *pos, uint64_t v)
 {
-    size_t quic_varint_n = QuicVarint.encode(work, out + *pos, cap - *pos, v);
-    size_t c = quic_varint_n;
+    embed_word quic_varint_n = QuicVarint.encode(work, out + *pos, cap - *pos, v);
+    embed_word c = quic_varint_n;
     if (!c)
     {
         return EMBED_FALSE;
@@ -303,10 +303,10 @@ static embed_bool wr(const uint8_t *work, uint8_t *out, size_t cap, size_t *pos,
     return EMBED_TRUE;
 }
 
-size_t protocore_quic_frame_build_ack(const uint8_t *work, uint8_t *out, size_t cap, uint64_t largest, uint64_t delay,
-                                      uint64_t first_range)
+embed_word protocore_quic_frame_build_ack(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t largest,
+                                          uint64_t delay, uint64_t first_range)
 {
-    size_t pos = 0;
+    embed_word pos = 0;
     if (!wr(work, out, cap, &pos, QUIC_FT_ACK) || !wr(work, out, cap, &pos, largest) ||
         !wr(work, out, cap, &pos, delay) || !wr(work, out, cap, &pos, 0) /* ACK Range Count */ ||
         !wr(work, out, cap, &pos, first_range))
@@ -316,10 +316,10 @@ size_t protocore_quic_frame_build_ack(const uint8_t *work, uint8_t *out, size_t 
     return pos;
 }
 
-size_t protocore_quic_frame_build_crypto(const uint8_t *work, uint8_t *out, size_t cap, uint64_t offset,
-                                         const uint8_t *data, size_t len)
+embed_word protocore_quic_frame_build_crypto(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t offset,
+                                             const uint8_t *data, embed_word len)
 {
-    size_t pos = 0;
+    embed_word pos = 0;
     if (!wr(work, out, cap, &pos, QUIC_FT_CRYPTO) || !wr(work, out, cap, &pos, offset) ||
         !wr(work, out, cap, &pos, len))
     {
@@ -336,11 +336,11 @@ size_t protocore_quic_frame_build_crypto(const uint8_t *work, uint8_t *out, size
     return pos + len;
 }
 
-size_t protocore_quic_frame_build_stream(const uint8_t *work, uint8_t *out, size_t cap, uint64_t id, uint64_t offset,
-                                         const uint8_t *data, size_t len, embed_bool fin)
+embed_word protocore_quic_frame_build_stream(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t id,
+                                             uint64_t offset, const uint8_t *data, embed_word len, embed_bool fin)
 {
     uint64_t type = QUIC_FT_STREAM | QUIC_STREAM_LEN | (offset ? QUIC_STREAM_OFF : 0) | (fin ? QUIC_STREAM_FIN : 0);
-    size_t pos = 0;
+    embed_word pos = 0;
     if (!wr(work, out, cap, &pos, type) || !wr(work, out, cap, &pos, id))
     {
         return 0;
@@ -364,9 +364,9 @@ size_t protocore_quic_frame_build_stream(const uint8_t *work, uint8_t *out, size
     return pos + len;
 }
 
-size_t protocore_quic_frame_build_max_data(const uint8_t *work, uint8_t *out, size_t cap, uint64_t max)
+embed_word protocore_quic_frame_build_max_data(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t max)
 {
-    size_t pos = 0;
+    embed_word pos = 0;
     if (!wr(work, out, cap, &pos, QUIC_FT_MAX_DATA) || !wr(work, out, cap, &pos, max))
     {
         return 0;
@@ -374,8 +374,8 @@ size_t protocore_quic_frame_build_max_data(const uint8_t *work, uint8_t *out, si
     return pos;
 }
 
-size_t protocore_quic_frame_build_ack_ranges(const uint8_t *work, uint8_t *out, size_t cap, uint64_t largest,
-                                             uint64_t seen)
+embed_word protocore_quic_frame_build_ack_ranges(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t largest,
+                                                 uint64_t seen)
 {
     // Each run of set bits is a range, and each run of clear bits before the next one is a gap. The first pass counts
     // the ranges after the first one, because the count comes before them in the frame.
@@ -385,7 +385,7 @@ size_t protocore_quic_frame_build_ack_ranges(const uint8_t *work, uint8_t *out, 
     {
         count++;
     }
-    size_t pos = 0;
+    embed_word pos = 0;
     if (!wr(work, out, cap, &pos, QUIC_FT_ACK) || !wr(work, out, cap, &pos, largest) || !wr(work, out, cap, &pos, 0) ||
         !wr(work, out, cap, &pos, count))
     {
@@ -419,10 +419,10 @@ size_t protocore_quic_frame_build_ack_ranges(const uint8_t *work, uint8_t *out, 
     }
 }
 
-size_t protocore_quic_frame_build_max_streams(const uint8_t *work, uint8_t *out, size_t cap, embed_bool uni,
-                                              uint64_t max)
+embed_word protocore_quic_frame_build_max_streams(const uint8_t *work, uint8_t *out, embed_word cap, embed_bool uni,
+                                                  uint64_t max)
 {
-    size_t pos = 0;
+    embed_word pos = 0;
     if (!wr(work, out, cap, &pos, uni ? QUIC_FT_MAX_STREAMS_UNI : QUIC_FT_MAX_STREAMS_BIDI) ||
         !wr(work, out, cap, &pos, max))
     {
@@ -431,10 +431,10 @@ size_t protocore_quic_frame_build_max_streams(const uint8_t *work, uint8_t *out,
     return pos;
 }
 
-size_t protocore_quic_frame_build_reset_stream(const uint8_t *work, uint8_t *out, size_t cap, uint64_t id,
-                                               uint64_t error, uint64_t size)
+embed_word protocore_quic_frame_build_reset_stream(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t id,
+                                                   uint64_t error, uint64_t size)
 {
-    size_t pos = 0;
+    embed_word pos = 0;
     if (!wr(work, out, cap, &pos, QUIC_FT_RESET_STREAM) || !wr(work, out, cap, &pos, id) ||
         !wr(work, out, cap, &pos, error) || !wr(work, out, cap, &pos, size))
     {
@@ -443,10 +443,10 @@ size_t protocore_quic_frame_build_reset_stream(const uint8_t *work, uint8_t *out
     return pos;
 }
 
-size_t protocore_quic_frame_build_stop_sending(const uint8_t *work, uint8_t *out, size_t cap, uint64_t id,
-                                               uint64_t error)
+embed_word protocore_quic_frame_build_stop_sending(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t id,
+                                                   uint64_t error)
 {
-    size_t pos = 0;
+    embed_word pos = 0;
     if (!wr(work, out, cap, &pos, QUIC_FT_STOP_SENDING) || !wr(work, out, cap, &pos, id) ||
         !wr(work, out, cap, &pos, error))
     {
@@ -455,7 +455,8 @@ size_t protocore_quic_frame_build_stop_sending(const uint8_t *work, uint8_t *out
     return pos;
 }
 
-size_t protocore_quic_frame_build_path_response(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *data)
+embed_word protocore_quic_frame_build_path_response(const uint8_t *work, uint8_t *out, embed_word cap,
+                                                    const uint8_t *data)
 {
     (void)work;
     if (cap < 1u + PROTOCORE_QUIC_PATH_DATA_LEN)
@@ -467,11 +468,11 @@ size_t protocore_quic_frame_build_path_response(const uint8_t *work, uint8_t *ou
     return 1u + PROTOCORE_QUIC_PATH_DATA_LEN;
 }
 
-size_t protocore_quic_frame_build_connection_close(const uint8_t *work, uint8_t *out, size_t cap, embed_bool app,
-                                                   uint64_t error_code, uint64_t frame_type, const char *reason,
-                                                   size_t reason_len)
+embed_word protocore_quic_frame_build_connection_close(const uint8_t *work, uint8_t *out, embed_word cap,
+                                                       embed_bool app, uint64_t error_code, uint64_t frame_type,
+                                                       const char *reason, embed_word reason_len)
 {
-    size_t pos = 0;
+    embed_word pos = 0;
     // RFC 9000 sec 19.19: the application variant (0x1d) carries error codes from the application
     // protocol's own space and omits the Frame Type field entirely.
     uint64_t type = QUIC_FT_CONNECTION_CLOSE;

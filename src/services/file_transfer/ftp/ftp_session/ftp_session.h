@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -59,14 +59,14 @@ typedef struct
  *
  * @return bytes written into @p buf.
  */
-typedef size_t (*protocore_ftp_source)(void *ctx, size_t offset, uint8_t *buf, size_t cap);
+typedef embed_word (*protocore_ftp_source)(void *ctx, embed_word offset, uint8_t *buf, embed_word cap);
 
 /** @brief What store takes: target, remote_path, total, ... */
 typedef struct
 {
     const FtpTarget *target;
     const char *remote_path;
-    size_t total;
+    embed_word total;
     protocore_ftp_source src;
     void *ctx;
 } FtpSessionStoreArgs;

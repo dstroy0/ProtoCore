@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -63,7 +63,7 @@ typedef struct
 {
     const char *b32; ///< the base32 text a decode reads
     uint8_t *out;    ///< where the decoded K bytes land
-    size_t cap;      ///< how many bytes that buffer holds
+    embed_word cap;  ///< how many bytes that buffer holds
 } TotpSecretArgs;
 
 /**
@@ -108,7 +108,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *k;       ///< K: the shared secret that keys each OTP (RFC 4226 sec 5.1)
-    size_t keylen;          ///< how many bytes K holds
+    embed_word keylen;      ///< how many bytes K holds
     uint8_t digit;          ///< Digit: how many digits the OTP carries (RFC 4226 sec 5.1)
     TotpStepArgs step;      ///< the moving factor of an OTP
     TotpValidateArgs check; ///< what a validation judges, and the drift around it

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the WebDAV multi-status builder (network_drivers/application/webdav): the
@@ -22,14 +22,14 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("webdav");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         static char buf[4096];
         DBENCH_OP("protocore_webdav_ms_entry (1 file)", 100000,
                   sink += Webdav.ms_entry(webdav_work, buf, sizeof(buf), 0, "/dav/report.txt", EMBED_FALSE, 4096, mtime,
                                           "text/plain"));
         DBENCH_OP("protocore_webdav propfind (dir+2)", 100000, {
-            size_t webdav_n = Webdav.ms_begin(webdav_work, buf, sizeof(buf), 0);
-            size_t len = webdav_n;
+            embed_word webdav_n = Webdav.ms_begin(webdav_work, buf, sizeof(buf), 0);
+            embed_word len = webdav_n;
             webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/", EMBED_TRUE, 0, mtime, "");
             len = webdav_n;
             webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/sensor-log.csv", EMBED_FALSE, 12800,

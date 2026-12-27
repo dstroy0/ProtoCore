@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the NTS framing codecs (RFC 8915): the NTS-KE record builder/parser (the
@@ -21,13 +21,13 @@
 
 static uint8_t nts_work[16]; // the borrow an entry takes; Nts never reads it
 
-static void ke_count_cb(embed_bool critical, uint16_t type, const uint8_t *body, size_t body_len, void *arg)
+static void ke_count_cb(embed_bool critical, uint16_t type, const uint8_t *body, embed_word body_len, void *arg)
 {
     (void)critical;
     (void)type;
     (void)body;
     (void)body_len;
-    (*(size_t *)arg)++;
+    (*(embed_word *)arg)++;
 }
 
 int main(void)
@@ -37,7 +37,7 @@ int main(void)
     // A realistic NTS-KE server response: next-protocol NTPv4, the AES-SIV-CMAC-256 AEAD, one 32-byte cookie, and the
     // end-of-message record. The client parses this stream on every key establishment.
     uint8_t resp[512];
-    size_t rl = 0;
+    embed_word rl = 0;
     const uint8_t next_proto[2] = {0x00, NTS_NEXT_PROTO_NTPV4};
     const uint8_t aead[2] = {0x00, (uint8_t)NTS_AEAD_AES_SIV_CMAC_256};
     uint8_t cookie[32];
@@ -91,8 +91,8 @@ int main(void)
         NtsV.ke_request_args.out = out;
         NtsV.ke_request_args.cap = sizeof(out);
         Nts.ke_request(nts_work);
-        size_t req_len = NtsV.n;
-        volatile size_t sink = 0;
+        embed_word req_len = NtsV.n;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         NtsV.ke_request_args.out = out;
         NtsV.ke_request_args.cap = sizeof(out);
@@ -104,12 +104,12 @@ int main(void)
 
     // Parse the NTS-KE server response stream (walk every record to EOM). The client receive hot op.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             2000000,
             {
-                size_t n = 0;
+                embed_word n = 0;
                 NtsV.ke_parse_args.buf = resp;
                 NtsV.ke_parse_args.len = rl;
                 NtsV.ke_parse_args.cb = ke_count_cb;
@@ -132,8 +132,8 @@ int main(void)
         NtsV.ef_unique_id_args.out = out;
         NtsV.ef_unique_id_args.cap = sizeof(out);
         Nts.ef_unique_id(nts_work);
-        size_t ef_len = NtsV.n;
-        volatile size_t sink = 0;
+        embed_word ef_len = NtsV.n;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         NtsV.ef_unique_id_args.nonce = nonce;
         NtsV.ef_unique_id_args.nonce_len = sizeof(nonce);
@@ -152,8 +152,8 @@ int main(void)
         NtsV.ef_cookie_args.out = out;
         NtsV.ef_cookie_args.cap = sizeof(out);
         Nts.ef_cookie(nts_work);
-        size_t ck_len = NtsV.n;
-        volatile size_t sink = 0;
+        embed_word ck_len = NtsV.n;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         NtsV.ef_cookie_args.cookie = cookie;
         NtsV.ef_cookie_args.cookie_len = sizeof(cookie);

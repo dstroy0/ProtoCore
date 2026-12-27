@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -59,10 +59,10 @@ _Static_assert(sizeof(embed_word) == sizeof(uint32_t), "an argument word of an E
  *
  * @return output_length, or -1 where it passes INT_MAX
  */
-static int esp_format_output_count(size_t output_length)
+static int esp_format_output_count(embed_word output_length)
 {
     // Explicit cast narrows a count that this line holds at INT_MAX
-    return (output_length > (size_t)INT_MAX) ? -1 : (int)output_length;
+    return (output_length > (embed_word)INT_MAX) ? -1 : (int)output_length;
 }
 
 /**
@@ -81,8 +81,8 @@ int protocore_console_format_write(const VerbaFormaCfg *args)
     VerbaLinea line = mmgr_line_over(console_text, sizeof console_text);
 
     line.flush = esp_format_stream_flush;
-    const size_t output_length = EMBED_CALL(mmgr_line_format, VerbaFormaCfg, .line = &line,
-                                            .arguments = args->arguments, .argument_count = args->argument_count);
+    const embed_word output_length = EMBED_CALL(mmgr_line_format, VerbaFormaCfg, .line = &line,
+                                                .arguments = args->arguments, .argument_count = args->argument_count);
 
     (void)mmgr_line_flush(&line);
     return esp_format_output_count(output_length);
@@ -91,12 +91,12 @@ int protocore_console_format_write(const VerbaFormaCfg *args)
 /** @brief The format of a call, its argument words, and where the output goes. */
 typedef struct
 {
-    void *stream;            ///< the stream of the output, or NULL for the console
-    char *text;              ///< the text of the output, where the call writes one
-    size_t capacity;         ///< the bytes at text
-    const char *format;      ///< the terminated format
-    const embed_word *words; ///< PROTOCORE_ESP_CALL_WORDS words
-    size_t first_register;   ///< the register of words[0], or its word index in memory
+    void *stream;              ///< the stream of the output, or NULL for the console
+    char *text;                ///< the text of the output, where the call writes one
+    embed_word capacity;       ///< the bytes at text
+    const char *format;        ///< the terminated format
+    const embed_word *words;   ///< PROTOCORE_ESP_CALL_WORDS words
+    embed_word first_register; ///< the register of words[0], or its word index in memory
 } EspFormatCall;
 
 /**
@@ -104,7 +104,7 @@ typedef struct
  *
  * @return the bytes of the whole output
  */
-static size_t esp_format_line_write(VerbaLinea *line, const EspFormatCall *args)
+static embed_word esp_format_line_write(VerbaLinea *line, const EspFormatCall *args)
 {
     EMBED_ALIGN(8) embed_word aligned_words[PROTOCORE_ESP_ALIGNED_WORDS] = {0u};
 
@@ -126,7 +126,7 @@ static int esp_format_stream_write(const EspFormatCall *args)
 
     line.flush = esp_format_stream_flush;
     line.context = args->stream;
-    const size_t output_length = esp_format_line_write(&line, args);
+    const embed_word output_length = esp_format_line_write(&line, args);
 
     // A line with no byte left has nothing for its flush, and that is not a fault
     if (line.at != 0u && !mmgr_line_flush(&line))
@@ -144,7 +144,7 @@ static int esp_format_stream_write(const EspFormatCall *args)
 static int esp_format_text_write(const EspFormatCall *args)
 {
     VerbaLinea line = mmgr_line_over(args->text, args->capacity);
-    const size_t output_length = esp_format_line_write(&line, args);
+    const embed_word output_length = esp_format_line_write(&line, args);
 
     (void)mmgr_line_finish(&line);
     return esp_format_output_count(output_length);
@@ -169,9 +169,9 @@ static int esp_format_text_write(const EspFormatCall *args)
 
 static void esp_format_list_take(embed_word *words, ESP_FORMAT_LIST_PARAMETERS)
 {
-    size_t next_word = next_byte / sizeof(embed_word);
+    embed_word next_word = next_byte / sizeof(embed_word);
 
-    for (size_t taken = 0u; taken < PROTOCORE_ESP_CALL_WORDS; taken++)
+    for (embed_word taken = 0u; taken < PROTOCORE_ESP_CALL_WORDS; taken++)
     {
         // The words after the last register are in the stack area, from its first argument word
         next_word = (next_word == ESP_FORMAT_REGISTER_WORDS) ? ESP_FORMAT_STACK_FIRST : next_word;
@@ -187,7 +187,7 @@ static void esp_format_list_take(embed_word *words, ESP_FORMAT_LIST_PARAMETERS)
 
 /** @brief The word index of the first argument of the list in memory. Its parity is the parity of the register. */
 // Explicit cast gives the address of the word.
-#define ESP_FORMAT_LIST_FIRST ((size_t)((uintptr_t)next_words / sizeof(embed_word)))
+#define ESP_FORMAT_LIST_FIRST ((embed_word)((embed_address)next_words / sizeof(embed_word)))
 
 /** @brief Copies the words of the list to words_. */
 #define ESP_FORMAT_LIST_TAKE(words_)                                                                                   \
@@ -222,8 +222,8 @@ int protocore_esp_sprintf(char *text, const char *format, ESP_FORMAT_WORD_PARAME
 int protocore_esp_sprintf(char *text, const char *format, ESP_FORMAT_WORD_PARAMETERS)
 {
     const embed_word words[PROTOCORE_ESP_CALL_WORDS] = ESP_FORMAT_WORD_LIST;
-    return EMBED_CALL(esp_format_text_write, EspFormatCall, .text = text, .capacity = SIZE_MAX, .format = format,
-                      .words = words, .first_register = 2u);
+    return EMBED_CALL(esp_format_text_write, EspFormatCall, .text = text, .capacity = PROTOCORE_WORD_MAX,
+                      .format = format, .words = words, .first_register = 2u);
 }
 PROTOCORE_ESP_C_NAME(protocore_esp_sprintf, "sprintf");
 
@@ -269,8 +269,8 @@ int protocore_esp_vsprintf(char *text, const char *format, ESP_FORMAT_LIST_PARAM
     embed_word words[PROTOCORE_ESP_CALL_WORDS];
 
     ESP_FORMAT_LIST_TAKE(words);
-    return EMBED_CALL(esp_format_text_write, EspFormatCall, .text = text, .capacity = SIZE_MAX, .format = format,
-                      .words = words, .first_register = ESP_FORMAT_LIST_FIRST);
+    return EMBED_CALL(esp_format_text_write, EspFormatCall, .text = text, .capacity = PROTOCORE_WORD_MAX,
+                      .format = format, .words = words, .first_register = ESP_FORMAT_LIST_FIRST);
 }
 PROTOCORE_ESP_C_NAME(protocore_esp_vsprintf, "vsprintf");
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the MTConnect agent response codec (services/machine_tool/mtconnect/mtconnect.h).
@@ -104,15 +104,15 @@ static int xml_wf(const char *s)
 {
     const char *p = s;
     const char *nbeg[32];
-    size_t nlen[32];
+    embed_word nlen[32];
     int depth = 0;
     int rooted = 0;
 
     if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = ("<?xml"), .cap = (5), .ci = EMBED_FALSE) <
-         (size_t)(5)) == 0)
+         (embed_word)(5)) == 0)
     {
-        p = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
-                                        .other = ("?>"), .other_cap = MMGR_CARCER_MAX));
+        p = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
+                                               .other = ("?>"), .other_cap = MMGR_CARCER_MAX));
         if (!p)
         {
             return 0;
@@ -134,9 +134,9 @@ static int xml_wf(const char *s)
                 q++;
             }
             depth--;
-            if ((size_t)(q - b) != nlen[depth] ||
+            if ((embed_word)(q - b) != nlen[depth] ||
                 (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (b), .other = (nbeg[depth]), .cap = (nlen[depth]),
-                            .ci = EMBED_FALSE) < (size_t)(nlen[depth])) != 0)
+                            .ci = EMBED_FALSE) < (embed_word)(nlen[depth])) != 0)
             {
                 return 0;
             }
@@ -177,7 +177,7 @@ static int xml_wf(const char *s)
                         return 0;
                     }
                     nbeg[depth] = b;
-                    nlen[depth] = (size_t)(ne - b);
+                    nlen[depth] = (embed_word)(ne - b);
                     depth++;
                     rooted = 1;
                     p = q + 1;
@@ -255,11 +255,11 @@ static int xml_wf(const char *s)
 // The first start-tag named @p name, at its '<'.
 static const char *find_tag_from(const char *p, const char *name)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
     for (; *p; p++)
     {
         if (*p != '<' || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (name), .cap = (n),
-                                     .ci = EMBED_FALSE) < (size_t)(n)) != 0)
+                                     .ci = EMBED_FALSE) < (embed_word)(n)) != 0)
         {
             continue;
         }
@@ -285,7 +285,7 @@ static int count_tag(const char *doc, const char *name)
 // Whether the start-tag at @p tag carries @p attr, stepping over quoted values.
 static int attr_present(const char *tag, const char *attr)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (attr), .cap = MMGR_CARCER_MAX);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (attr), .cap = MMGR_CARCER_MAX);
     for (const char *p = tag + 1; *p && *p != '>'; p++)
     {
         if (*p == '"')
@@ -303,7 +303,7 @@ static int attr_present(const char *tag, const char *attr)
         }
         if (xml_space(*p) &&
             (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (attr), .cap = (n), .ci = EMBED_FALSE) <
-             (size_t)(n)) == 0 &&
+             (embed_word)(n)) == 0 &&
             p[1 + n] == '=')
         {
             return 1;
@@ -313,10 +313,10 @@ static int attr_present(const char *tag, const char *attr)
 }
 
 // The value of @p attr on the start-tag at @p tag, with its references decoded.
-static void attr_value(const char *tag, const char *attr, char *out, size_t cap)
+static void attr_value(const char *tag, const char *attr, char *out, embed_word cap)
 {
     out[0] = '\0';
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (attr), .cap = MMGR_CARCER_MAX);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (attr), .cap = MMGR_CARCER_MAX);
     for (const char *p = tag + 1; *p && *p != '>'; p++)
     {
         if (*p == '"')
@@ -334,47 +334,47 @@ static void attr_value(const char *tag, const char *attr, char *out, size_t cap)
         }
         if (!xml_space(*p) ||
             (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p + 1), .other = (attr), .cap = (n), .ci = EMBED_FALSE) <
-             (size_t)(n)) != 0 ||
+             (embed_word)(n)) != 0 ||
             p[1 + n] != '=' || p[2 + n] != '"')
         {
             continue;
         }
         const char *v = p + 3 + n;
-        size_t k = 0;
+        embed_word k = 0;
         while (*v && *v != '"' && k + 1 < cap)
         {
             if (*v == '&')
             {
                 if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&amp;"), .cap = (5),
-                                .ci = EMBED_FALSE) < (size_t)(5)) == 0)
+                                .ci = EMBED_FALSE) < (embed_word)(5)) == 0)
                 {
                     out[k++] = '&';
                     v += 5;
                     continue;
                 }
                 if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&lt;"), .cap = (4),
-                                .ci = EMBED_FALSE) < (size_t)(4)) == 0)
+                                .ci = EMBED_FALSE) < (embed_word)(4)) == 0)
                 {
                     out[k++] = '<';
                     v += 4;
                     continue;
                 }
                 if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&gt;"), .cap = (4),
-                                .ci = EMBED_FALSE) < (size_t)(4)) == 0)
+                                .ci = EMBED_FALSE) < (embed_word)(4)) == 0)
                 {
                     out[k++] = '>';
                     v += 4;
                     continue;
                 }
                 if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&quot;"), .cap = (6),
-                                .ci = EMBED_FALSE) < (size_t)(6)) == 0)
+                                .ci = EMBED_FALSE) < (embed_word)(6)) == 0)
                 {
                     out[k++] = '"';
                     v += 6;
                     continue;
                 }
                 if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&apos;"), .cap = (6),
-                                .ci = EMBED_FALSE) < (size_t)(6)) == 0)
+                                .ci = EMBED_FALSE) < (embed_word)(6)) == 0)
                 {
                     out[k++] = '\'';
                     v += 6;
@@ -389,7 +389,7 @@ static void attr_value(const char *tag, const char *attr, char *out, size_t cap)
 }
 
 // The character data between the start-tag named @p name and its end-tag, with references decoded.
-static void text_of(const char *doc, const char *name, char *out, size_t cap)
+static void text_of(const char *doc, const char *name, char *out, embed_word cap)
 {
     out[0] = '\0';
     const char *tag = find_tag_from(doc, name);
@@ -397,48 +397,48 @@ static void text_of(const char *doc, const char *name, char *out, size_t cap)
     {
         return;
     }
-    const char *v = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (tag), .cap = MMGR_CARCER_MAX,
-                                                .byte = (uint8_t)('>')));
+    const char *v = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (tag),
+                                                       .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('>')));
     if (!v)
     {
         return;
     }
     v++;
-    size_t k = 0;
+    embed_word k = 0;
     while (*v && *v != '<' && k + 1 < cap)
     {
         if (*v == '&')
         {
             if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&amp;"), .cap = (5),
-                            .ci = EMBED_FALSE) < (size_t)(5)) == 0)
+                            .ci = EMBED_FALSE) < (embed_word)(5)) == 0)
             {
                 out[k++] = '&';
                 v += 5;
                 continue;
             }
             if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&lt;"), .cap = (4),
-                            .ci = EMBED_FALSE) < (size_t)(4)) == 0)
+                            .ci = EMBED_FALSE) < (embed_word)(4)) == 0)
             {
                 out[k++] = '<';
                 v += 4;
                 continue;
             }
             if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&gt;"), .cap = (4),
-                            .ci = EMBED_FALSE) < (size_t)(4)) == 0)
+                            .ci = EMBED_FALSE) < (embed_word)(4)) == 0)
             {
                 out[k++] = '>';
                 v += 4;
                 continue;
             }
             if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&quot;"), .cap = (6),
-                            .ci = EMBED_FALSE) < (size_t)(6)) == 0)
+                            .ci = EMBED_FALSE) < (embed_word)(6)) == 0)
             {
                 out[k++] = '"';
                 v += 6;
                 continue;
             }
             if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (v), .other = ("&apos;"), .cap = (6),
-                            .ci = EMBED_FALSE) < (size_t)(6)) == 0)
+                            .ci = EMBED_FALSE) < (embed_word)(6)) == 0)
             {
                 out[k++] = '\'';
                 v += 6;
@@ -461,7 +461,7 @@ static void missing_reset(void)
 
 static void missing_put(const char *s)
 {
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_missing), .cap = MMGR_CARCER_MAX);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_missing), .cap = MMGR_CARCER_MAX);
     while (*s && n + 1 < sizeof(g_missing))
     {
         g_missing[n++] = *s++;
@@ -477,7 +477,8 @@ static void missing_add(const char *label, const char *attr)
     missing_put(" ");
 }
 
-static void require_attrs(const char *doc, const char *tag_name, const char *label, const char *const *attrs, size_t n)
+static void require_attrs(const char *doc, const char *tag_name, const char *label, const char *const *attrs,
+                          embed_word n)
 {
     const char *tag = find_tag_from(doc, tag_name);
     if (!tag)
@@ -485,7 +486,7 @@ static void require_attrs(const char *doc, const char *tag_name, const char *lab
         missing_add(label, "<element absent>");
         return;
     }
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         if (!attr_present(tag, attrs[i]))
         {
@@ -528,11 +529,11 @@ void test_the_xml_checker_rejects_malformed_documents(void)
         "text",           // No element.
         "",               //
     };
-    for (size_t i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
+    for (embed_word i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(xml_wf(GOOD[i]), GOOD[i]);
     }
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(xml_wf(BAD[i]), BAD[i]);
     }
@@ -541,9 +542,9 @@ void test_the_xml_checker_rejects_malformed_documents(void)
 static char g_buf[8192];
 
 // The capacity that the four builders give.
-static size_t g_cap = sizeof(g_buf);
+static embed_word g_cap = sizeof(g_buf);
 
-static size_t build_streams(void)
+static embed_word build_streams(void)
 {
     MtConnectV.doc.sender = "agent-1";
     MtConnectV.streams.component = "Device";
@@ -569,7 +570,7 @@ static size_t build_streams(void)
     return MtConnectV.n;
 }
 
-static size_t build_devices(void)
+static embed_word build_devices(void)
 {
     MtConnectV.assets.asset_buffer_size = PROTOCORE_MTC_SAMPLE_BUFFER;
     MtConnectV.assets.asset_count = 0u;
@@ -591,7 +592,7 @@ static size_t build_devices(void)
     return MtConnectV.n;
 }
 
-static size_t build_assets(void)
+static embed_word build_assets(void)
 {
     MtConnectV.doc.sender = "agent-1";
     MtConnectV.doc.out = g_buf;
@@ -624,7 +625,7 @@ static size_t build_assets(void)
     return MtConnectV.n;
 }
 
-static size_t build_error(void)
+static embed_word build_error(void)
 {
     MtConnectV.doc.sender = "agent-1";
     MtConnectV.doc.instance_id = 42;
@@ -948,7 +949,7 @@ void test_a_condition_is_one_of_the_four_published_states(void)
     static const char *const STATE[] = {"Unavailable", "Normal", "Warning", "Fault"};
     static const char *const REQ[] = {"sequence", "timestamp", "dataItemId", "type"};
 
-    for (size_t i = 0; i < sizeof(STATE) / sizeof(STATE[0]); i++)
+    for (embed_word i = 0; i < sizeof(STATE) / sizeof(STATE[0]); i++)
     {
         MtConnectV.doc.sender = "agent-1";
         MtConnectV.streams.component = "Device";
@@ -1007,7 +1008,7 @@ void test_a_condition_is_one_of_the_four_published_states(void)
     MtConnect.streams_end(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.n > 0);
     int found = 0;
-    for (size_t i = 0; i < sizeof(STATE) / sizeof(STATE[0]); i++)
+    for (embed_word i = 0; i < sizeof(STATE) / sizeof(STATE[0]); i++)
     {
         found += find_tag_from(g_buf, STATE[i]) ? 1 : 0;
     }
@@ -1074,10 +1075,12 @@ void test_a_data_item_carries_its_required_attributes_and_a_published_category(v
     }
     TEST_ASSERT_EQUAL_STRING("", g_missing);
 
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("name=\"\""), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("units=\"\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX,
+                                           .other = ("name=\"\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_buf), .cap = MMGR_CARCER_MAX,
+                                           .other = ("units=\"\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // DeviceType (Devices xsd lines 1043-1044) marks uuid and name required and ComponentType (line
@@ -1505,12 +1508,12 @@ void test_sample_query_past_the_newest_returns_no_observations(void)
 // Each capacity that is too small for a document and its NUL gives no document, for each of the four roots.
 void test_each_short_buffer_gives_no_document(void)
 {
-    size_t (*const BUILD[4])(void) = {build_streams, build_devices, build_assets, build_error};
-    for (size_t i = 0u; i < 4u; i++)
+    embed_word (*const BUILD[4])(void) = {build_streams, build_devices, build_assets, build_error};
+    for (embed_word i = 0u; i < 4u; i++)
     {
-        const size_t whole = BUILD[i]();
+        const embed_word whole = BUILD[i]();
         TEST_ASSERT_TRUE(whole > 0u);
-        size_t refused = 0u;
+        embed_word refused = 0u;
         for (g_cap = 0u; g_cap <= whole; g_cap++)
         {
             refused += (BUILD[i]() == 0u && !MtConnectV.ok) ? 1u : 0u;
@@ -1569,7 +1572,7 @@ void test_an_observation_that_does_not_fit_reports_it(void)
     MtConnectV.doc.cap = sizeof(small);
     MtConnect.streams_begin(protocore_mtconnect_span());
     TEST_ASSERT_TRUE(MtConnectV.ok);
-    size_t added = 0u;
+    embed_word added = 0u;
     while (MtConnectV.ok && added < 10u)
     {
         MtConnect.streams_add(protocore_mtconnect_span());
@@ -1592,7 +1595,7 @@ void test_the_ring_refuses_a_text_that_does_not_fit(void)
     MtConnect.ring_init(protocore_mtconnect_span());
     const char **const FIELDS[4] = {&MtConnectV.obs.type, &MtConnectV.obs.data_id, &MtConnectV.obs.timestamp,
                                     &MtConnectV.obs.value};
-    for (size_t i = 0u; i < 4u; i++)
+    for (embed_word i = 0u; i < 4u; i++)
     {
         MtConnectV.obs.type = "Position";
         MtConnectV.obs.data_id = "Xabs";

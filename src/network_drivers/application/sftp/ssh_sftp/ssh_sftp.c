@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -201,7 +201,7 @@ static void attrs_from_stat(const protocore_mnt_stat *st, SftpAttrs *a)
 
 // A refused send means that the peer left, and a peer that left sends nothing back. End the session, and write no more
 // responses into a channel that nobody reads. The asserts at the top of this file prove that each answer fits.
-static void send_resp(uint8_t *work, SftpSession *s, size_t n)
+static void send_resp(uint8_t *work, SftpSession *s, embed_word n)
 {
     SshConnectionV.chan.slot = s->slot;
     SshConnectionV.chan.channel = s->channel;
@@ -230,8 +230,8 @@ static void send_status(uint8_t *work, SftpSession *s, uint32_t id, uint32_t cod
 static void send_handle(uint8_t *work, SftpSession *s, uint32_t id, int hi)
 {
     // The serializer returns the width it wrote. That width is the length that the HANDLE string carries.
-    size_t n = EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = SSH_SFTP_CTX(work)->hb, .val = (uint32_t)hi,
-                          .width = MMGR_ENDIAN_32);
+    embed_word n = EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = SSH_SFTP_CTX(work)->hb, .val = (uint32_t)hi,
+                              .width = MMGR_ENDIAN_32);
     SftpV.build_handle_args.id = id;
     SftpV.build_handle_args.handle = SSH_SFTP_CTX(work)->hb;
     // Explicit cast narrows the width, which MMGR_ENDIAN_32 holds at four octets
@@ -242,7 +242,7 @@ static void send_handle(uint8_t *work, SftpSession *s, uint32_t id, int hi)
     send_resp(work, s, SftpV.n);
 }
 // --- write streaming ------------------------------------------------------------------------------
-static void write_stream_bytes(SftpSession *s, const uint8_t *data, size_t n)
+static void write_stream_bytes(SftpSession *s, const uint8_t *data, embed_word n)
 {
     if (n == 0)
     {
@@ -272,7 +272,7 @@ static void finish_write(uint8_t *work, SftpSession *s)
 // --- READDIR --------------------------------------------------------------------------------------
 // Serialize one directory entry (filename + longname + attrs) into the entry buffer; @return its length. The buffer has
 // room for the longest name.
-static size_t build_entry(uint8_t *work, const protocore_mnt_stat *st, const char *name, size_t name_len)
+static embed_word build_entry(uint8_t *work, const protocore_mnt_stat *st, const char *name, embed_word name_len)
 {
     SftpAttrs a = {0};
     attrs_from_stat(st, &a);
@@ -285,7 +285,7 @@ static size_t build_entry(uint8_t *work, const protocore_mnt_stat *st, const cha
     SftpV.format_longname_args.out = SSH_SFTP_CTX(work)->ln;
     SftpV.format_longname_args.cap = sizeof(SSH_SFTP_CTX(work)->ln);
     Sftp.format_longname(work);
-    size_t ln_len = SftpV.n;
+    embed_word ln_len = SftpV.n;
     SftpWriter w;
     SftpV.wr_init_args.w = &w;
     SftpV.wr_init_args.out = SSH_SFTP_CTX(work)->ent;
@@ -302,7 +302,7 @@ static size_t build_entry(uint8_t *work, const protocore_mnt_stat *st, const cha
     SftpV.wr_attrs_args.w = &w;
     SftpV.wr_attrs_args.a = &a;
     Sftp.wr_attrs(work);
-    size_t el = w.off - 4;
+    embed_word el = w.off - 4;
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = SSH_SFTP_CTX(work)->ent, .src = SSH_SFTP_CTX(work)->ent + 4,
                .bytes = el); // drop the reserved prefix so the entry bytes start at ent[0]
     return el;
@@ -328,7 +328,7 @@ static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H
     Sftp.wr_u32(work);
     SftpV.wr_pos_args.w = &w;
     Sftp.wr_pos(work);
-    size_t count_at = SftpV.n;
+    embed_word count_at = SftpV.n;
     SftpV.wr_u32_args.w = &w;
     SftpV.wr_u32_args.v = 0;
     Sftp.wr_u32(work); // count placeholder
@@ -357,9 +357,9 @@ static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H
             H->readdir_done = EMBED_TRUE;
             break;
         }
-        size_t el = build_entry(work, &st, SSH_SFTP_CTX(work)->nm,
-                                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SSH_SFTP_CTX(work)->nm,
-                                           .cap = sizeof(SSH_SFTP_CTX(work)->nm)));
+        embed_word el = build_entry(work, &st, SSH_SFTP_CTX(work)->nm,
+                                    EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SSH_SFTP_CTX(work)->nm,
+                                               .cap = sizeof(SSH_SFTP_CTX(work)->nm)));
         SftpV.wr_pos_args.w = &w;
         Sftp.wr_pos(work);
         if (SftpV.n + el > PROTOCORE_SFTP_RESP_CAP - 8) // does not fit this answer: stash it for the next READDIR
@@ -390,7 +390,7 @@ static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H
     Sftp.wr_patch_u32(work);
     SftpV.wr_finish_args.w = &w;
     Sftp.wr_finish(work);
-    size_t n = SftpV.n;
+    embed_word n = SftpV.n;
     send_resp(work, s, n);
 }
 
@@ -399,13 +399,13 @@ static void do_readdir(uint8_t *work, SftpSession *s, uint32_t id, SftpHandle *H
 // has no room for its NUL in H->req.
 static void keep_req(SftpHandle *H, const char *req)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req, .cap = sizeof(H->req) - 1u);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req, .cap = sizeof(H->req) - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = H->req, .src = req, .bytes = n);
     H->req[n] = '\0';
 }
 
 // --- one complete non-WRITE request ---------------------------------------------------------------
-static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, size_t total)
+static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, embed_word total)
 {
     SftpReader r;
     SftpV.rd_init_args.r = &r;
@@ -950,11 +950,11 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
             }
             s->writing = EMBED_TRUE;
 
-            size_t hdr = 4 + r.off; // header bytes of this packet (before the data payload)
-            size_t have = s->acc_len - hdr;
-            size_t chunk = have < datalen ? have : datalen;
+            embed_word hdr = 4 + r.off; // header bytes of this packet (before the data payload)
+            embed_word have = s->acc_len - hdr;
+            embed_word chunk = have < datalen ? have : datalen;
             write_stream_bytes(s, s->acc + hdr, chunk);
-            size_t consumed = hdr + chunk;
+            embed_word consumed = hdr + chunk;
             EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->acc, .src = s->acc + consumed,
                        .bytes = s->acc_len - consumed);
             s->acc_len -= (uint16_t)consumed;
@@ -969,13 +969,13 @@ static embed_bool process_acc(uint8_t *work, SftpSession *s)
             continue; // write finished within the accumulator; process the next packet
         }
 
-        // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+        // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
         if (plen > sizeof(s->acc) - 4u)
         {
             return EMBED_FALSE; // a non-WRITE packet larger than the buffer -> drop the channel
         }
         // Explicit cast widens the length, which the buffer bounds
-        const size_t total = (size_t)plen + 4u;
+        const embed_word total = (embed_word)plen + 4u;
         if (s->acc_len < total)
         {
             return EMBED_TRUE; // wait for the rest
@@ -1025,20 +1025,20 @@ static void protocore_sftp_on_open(uint8_t slot, uint32_t channel)
 // The bytes that the accumulator needs for its next step. A step ends at the type of a request, at the fields of a
 // WRITE, or at the end of the request. Thus it never has bytes of a second request, and one step gives one answer or
 // none.
-static size_t acc_wants(const SftpSession *s)
+static embed_word acc_wants(const SftpSession *s)
 {
-    size_t end = 5u;
+    embed_word end = 5u;
     if (s->acc_len >= end)
     {
         // Explicit cast widens the length, which process_acc holds within the buffer for each request but a WRITE
-        end = (size_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = s->acc, .width = MMGR_ENDIAN_32) + 4u;
+        end = (embed_word)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = s->acc, .width = MMGR_ENDIAN_32) + 4u;
         if (s->acc[4] == PROTOCORE_SSH_FXP_WRITE)
         {
             end = SFTP_WRITE_HEAD;
         }
         if (s->acc[4] == PROTOCORE_SSH_FXP_WRITE && s->acc_len >= SFTP_WRITE_HEAD)
         {
-            const size_t handle =
+            const embed_word handle =
                 EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = s->acc + 9, .width = MMGR_ENDIAN_32);
             end = handle < sizeof(s->acc) ? SFTP_WRITE_HEAD + handle + SFTP_WRITE_TAIL : sizeof(s->acc);
         }
@@ -1048,7 +1048,7 @@ static size_t acc_wants(const SftpSession *s)
 
 // The server answers a request in the pass that takes it. Thus it takes no byte while the wire has no room for an
 // answer. SshConnectionV.chan.taken then gives the count that it took, and the rest comes again.
-static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
@@ -1063,7 +1063,7 @@ static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t
     {
         return;
     }
-    const size_t all = len;
+    const embed_word all = len;
     while (len > 0)
     {
         SshNetworkV.ssh_slot = slot;
@@ -1076,7 +1076,7 @@ static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t
         }
         if (s->writing)
         {
-            size_t take = len < s->wr_remaining ? len : s->wr_remaining;
+            embed_word take = len < s->wr_remaining ? len : s->wr_remaining;
             write_stream_bytes(s, data, take);
             data += take;
             len -= take;
@@ -1086,7 +1086,7 @@ static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t
             }
             continue;
         }
-        size_t space = sizeof(s->acc) - s->acc_len;
+        embed_word space = sizeof(s->acc) - s->acc_len;
         if (space == 0)
         {
             SshConnectionV.chan.slot = slot;
@@ -1095,8 +1095,8 @@ static void protocore_sftp_on_data(uint8_t slot, uint32_t channel, const uint8_t
             s->active = EMBED_FALSE;
             return;
         }
-        const size_t want = acc_wants(s);
-        size_t take = want < space ? want : space;
+        const embed_word want = acc_wants(s);
+        embed_word take = want < space ? want : space;
         take = len < take ? len : take;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s->acc + s->acc_len, .src = data, .bytes = take);
         s->acc_len += (uint16_t)take;

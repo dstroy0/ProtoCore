@@ -13,7 +13,7 @@ library, `TcpClient`), and runs a small sequence against a real router:
 
 ```cpp
 AdsRequest r = next_request();                 // target/source AMSNetId + invoke id
-size_t n = protocore_ads_build_read_state(c_req, sizeof(c_req), &r);
+embed_word n = protocore_ads_build_read_state(c_req, sizeof(c_req), &r);
 // ...write c_req, read the AMS/TCP-framed reply into c_resp...
 AdsAmsHeader h;
 AdsReadStateResult st;

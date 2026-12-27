@@ -26,7 +26,7 @@
 #include "src/sha256.h"
 
 
-static bool eq(const uint8_t *a, const uint8_t *b, size_t n)
+static bool eq(const uint8_t *a, const uint8_t *b, embed_word n)
 {
     return ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (n))) == 0;
 }

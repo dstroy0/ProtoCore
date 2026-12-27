@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -45,7 +45,7 @@ EMBED_BEGIN_DECLS
  * @param cap       the capacity of @p out, in bytes.
  * @return the PDU length written, or 0 on overflow / bad args.
  */
-size_t protocore_mms_read_request(uint32_t invoke_id, const char *item_name, uint8_t *out, size_t cap);
+embed_word protocore_mms_read_request(uint32_t invoke_id, const char *item_name, uint8_t *out, embed_word cap);
 
 /**
  * @brief Build an MMS confirmed-response Read PDU carrying one pre-encoded AccessResult data value.
@@ -57,7 +57,8 @@ size_t protocore_mms_read_request(uint32_t invoke_id, const char *item_name, uin
  * @param cap       the capacity of @p out, in bytes.
  * @return the PDU length written, or 0 on overflow.
  */
-size_t protocore_mms_read_response(uint32_t invoke_id, const uint8_t *data, size_t data_len, uint8_t *out, size_t cap);
+embed_word protocore_mms_read_response(uint32_t invoke_id, const uint8_t *data, embed_word data_len, uint8_t *out,
+                                       embed_word cap);
 
 /** @brief A parsed MMS confirmed PDU (top-level). */
 typedef struct
@@ -66,11 +67,11 @@ typedef struct
     uint32_t invoke_id;          ///< the decoded invokeID.
     uint8_t service_tag;         ///< the confirmedService tag (MMS_SERVICE_READ, ...), or 0 if none.
     const uint8_t *service_body; ///< the service content (points into the input), or null.
-    size_t service_len;
+    embed_word service_len;
 } MmsPdu;
 
 /** @brief Parse an MMS confirmed PDU header (pdu tag + invokeID + service tag). @return true if well-formed. */
-embed_bool protocore_mms_parse(const uint8_t *pdu, size_t len, MmsPdu *out);
+embed_bool protocore_mms_parse(const uint8_t *pdu, embed_word len, MmsPdu *out);
 
 EMBED_END_DECLS
 

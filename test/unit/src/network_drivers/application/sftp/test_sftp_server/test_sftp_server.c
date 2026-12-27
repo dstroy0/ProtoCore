@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The SFTP server (sftp/ssh_sftp/ssh_sftp.c) on a real SSH channel. The peer of the host link opens a TCP connection.
@@ -28,11 +28,11 @@
 
 // One request, and the octets that it has.
 static uint8_t s_request[SSH_PKT_BUF_SIZE * 2u];
-static size_t s_request_len;
+static embed_word s_request_len;
 
 // The answer: the SFTP packet after its length field. The flag says that the server closed the channel.
 static uint8_t s_answer[SSH_PKT_BUF_SIZE];
-static size_t s_answer_len;
+static embed_word s_answer_len;
 static embed_bool s_closed;
 
 static uint32_t s_channel;
@@ -48,7 +48,7 @@ static void put_u32(uint32_t value)
     s_request_len += 4u;
 }
 
-static void put_octets(const void *data, size_t len)
+static void put_octets(const void *data, embed_word len)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_request + s_request_len, .src = data, .bytes = len);
     s_request_len += len;
@@ -56,7 +56,7 @@ static void put_octets(const void *data, size_t len)
 
 static void put_text(const char *text)
 {
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 1024u);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 1024u);
     // Explicit cast narrows the length, which the read bound holds at 1024
     put_u32((uint32_t)len);
     put_octets(text, len);
@@ -76,7 +76,7 @@ static void request(uint8_t type)
     put_u32(9u);
 }
 
-static int dispatch(uint8_t type, const uint8_t *payload, size_t len)
+static int dispatch(uint8_t type, const uint8_t *payload, embed_word len)
 {
     SshConnectionV.chan.slot = 0;
     SshConnectionV.msg_type = type;
@@ -92,12 +92,12 @@ static int dispatch(uint8_t type, const uint8_t *payload, size_t len)
 }
 
 // The peer sends @p len octets on the channel, in messages of @p step octets (RFC 4254 sec 5.2).
-static void channel_data(const uint8_t *data, size_t len, size_t step)
+static void channel_data(const uint8_t *data, embed_word len, embed_word step)
 {
     static uint8_t message[SSH_PKT_BUF_SIZE];
-    for (size_t at = 0u; at < len; at += step)
+    for (embed_word at = 0u; at < len; at += step)
     {
-        const size_t part = (len - at < step) ? len - at : step;
+        const embed_word part = (len - at < step) ? len - at : step;
         const uint8_t head[9] = {SSH_MSG_CHANNEL_DATA, 0u,           0u, 0u, (uint8_t)s_channel, 0u, 0u,
                                  (uint8_t)(part >> 8), (uint8_t)part};
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = head, .bytes = sizeof(head));
@@ -116,9 +116,9 @@ static uint8_t answer(void)
     {
         host_peer_pump();
     }
-    size_t len = 0u;
+    embed_word len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&len);
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at + 5u < len)
     {
         // RFC 4253 sec 6: packet_length, padding_length, then the payload
@@ -144,7 +144,7 @@ static uint8_t answer(void)
 // Fills in the length field, sends the request, and gives the type of the answer.
 static uint8_t send_request(void)
 {
-    const size_t len = s_request_len;
+    const embed_word len = s_request_len;
     s_request_len = 0u;
     // Explicit cast narrows the length of one request, which the buffer bounds
     put_u32((uint32_t)(len - 4u));
@@ -259,7 +259,7 @@ static void channel_start(void)
         PEER_CHANNEL,         0x7F, 0xFF, 0xFF, 0xFF, 0,   0,   0x80, 0};
     TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_OPEN, OPEN, sizeof(OPEN)));
     host_peer_pump();
-    size_t len = 0u;
+    embed_word len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&len);
     TEST_ASSERT_TRUE(len > 14u);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, sent[5]);
@@ -390,7 +390,7 @@ void test_s10_a_session_obeys_its_version(void)
 void test_s6_4_a_file_reads_back_as_written(void)
 {
     static uint8_t data[700];
-    for (size_t k = 0u; k < sizeof(data); k++)
+    for (embed_word k = 0u; k < sizeof(data); k++)
     {
         data[k] = (uint8_t)(k * 7u); // Explicit cast keeps the low octet of the pattern
     }
@@ -406,7 +406,7 @@ void test_s6_4_a_file_reads_back_as_written(void)
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_EOF, status_of());
 
     static const uint8_t BY_NAME[2] = {PROTOCORE_SSH_FXP_STAT, PROTOCORE_SSH_FXP_LSTAT};
-    for (size_t k = 0u; k < 3u; k++)
+    for (embed_word k = 0u; k < 3u; k++)
     {
         if (k < 2u)
         {
@@ -432,7 +432,7 @@ void test_s3_a_request_in_single_octets_gives_the_same_file(void)
     static const char TEXT[] = "one octet at a time";
     const uint32_t handle = open_file("/slow.txt", PROTOCORE_SSH_FXF_WRITE | PROTOCORE_SSH_FXF_CREAT);
     request_write(handle, 0u, TEXT, sizeof(TEXT));
-    const size_t len = s_request_len;
+    const embed_word len = s_request_len;
     s_request_len = 0u;
     // Explicit cast narrows the length of one request, which the buffer bounds
     put_u32((uint32_t)(len - 4u));
@@ -444,7 +444,7 @@ void test_s3_a_request_in_single_octets_gives_the_same_file(void)
 
     request(PROTOCORE_SSH_FXP_STAT);
     put_text("/slow.txt");
-    const size_t stat_len = s_request_len;
+    const embed_word stat_len = s_request_len;
     s_request_len = 0u;
     // Explicit cast narrows the length of one request, which the buffer bounds
     put_u32((uint32_t)(stat_len - 4u));
@@ -457,7 +457,7 @@ void test_s3_a_request_in_single_octets_gives_the_same_file(void)
 void test_s3_a_bad_packet_length_closes_the_channel(void)
 {
     static const uint32_t BAD[4] = {0u, PROTOCORE_SFTP_PKT_BUF - 3u, 0xFFFFFFFCu, 0xFFFFFFFFu};
-    for (size_t k = 0u; k < 4u; k++)
+    for (embed_word k = 0u; k < 4u; k++)
     {
         s_request_len = 0u;
         put_u32(BAD[k]);
@@ -478,11 +478,11 @@ void test_s3_a_bad_packet_length_closes_the_channel(void)
 void test_s6_4_a_write_that_does_not_fill_its_packet_closes_the_channel(void)
 {
     static const uint32_t DATA_LEN[3] = {3u, 5u, 0xFFFFFFFCu};
-    for (size_t k = 0u; k < 3u; k++)
+    for (embed_word k = 0u; k < 3u; k++)
     {
         const uint32_t handle = open_file("/w.txt", PROTOCORE_SSH_FXF_WRITE | PROTOCORE_SSH_FXF_CREAT);
         request_write(handle, 0u, "abcd", 4u);
-        const size_t len = s_request_len;
+        const embed_word len = s_request_len;
         s_request_len = len - 8u; // the data length, in front of the four octets of data
         put_u32(DATA_LEN[k]);
         s_request_len = len;
@@ -526,9 +526,9 @@ void test_s6_2_a_handle_that_is_not_open_fails(void)
 {
     static const uint8_t TYPES[3] = {PROTOCORE_SSH_FXP_CLOSE, PROTOCORE_SSH_FXP_READDIR, PROTOCORE_SSH_FXP_FSTAT};
     static const uint32_t HANDLES[4] = {0u, PROTOCORE_SFTP_MAX_HANDLES, 0x80000000u, 0xFFFFFFFFu};
-    for (size_t h = 0u; h < 4u; h++)
+    for (embed_word h = 0u; h < 4u; h++)
     {
-        for (size_t k = 0u; k < sizeof(TYPES); k++)
+        for (embed_word k = 0u; k < sizeof(TYPES); k++)
         {
             TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_FAILURE, handle_status(TYPES[k], HANDLES[h]));
         }
@@ -567,7 +567,7 @@ void test_s6_a_request_with_no_offset_is_refused(void)
     TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, handle_status(PROTOCORE_SSH_FXP_CLOSE, handle));
 
     request_write(0u, 0u, "abcd", 4u);
-    const size_t len = s_request_len;
+    const embed_word len = s_request_len;
     s_request_len = 0u;
     put_u32(5u); // the type and the id only
     channel_data(s_request, len, 1024u);
@@ -599,9 +599,9 @@ void test_s6_a_text_past_the_packet_gets_an_error(void)
         {PROTOCORE_SSH_FXP_RENAME, PROTOCORE_SSH_FX_PERMISSION_DENIED},
     };
     static const uint32_t LENGTHS[2] = {2u, 0xFFFFFFFCu};
-    for (size_t k = 0u; k < sizeof(EACH) / sizeof(EACH[0]); k++)
+    for (embed_word k = 0u; k < sizeof(EACH) / sizeof(EACH[0]); k++)
     {
-        for (size_t n = 0u; n < 2u; n++)
+        for (embed_word n = 0u; n < 2u; n++)
         {
             request(EACH[k].type);
             put_u32(LENGTHS[n]);
@@ -619,7 +619,7 @@ void test_s6_a_path_past_the_limit_is_refused(void)
                                     PROTOCORE_SSH_FXP_MKDIR,   PROTOCORE_SSH_FXP_RMDIR, PROTOCORE_SSH_FXP_RENAME};
     static char path[PROTOCORE_FILESYSTEM_PATH_MAX + 1];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = path, .val = 'p', .bytes = PROTOCORE_FILESYSTEM_PATH_MAX);
-    for (size_t k = 0u; k < sizeof(TYPES); k++)
+    for (embed_word k = 0u; k < sizeof(TYPES); k++)
     {
         request(TYPES[k]);
         put_text(path);
@@ -639,7 +639,7 @@ void test_s6_a_path_past_the_limit_is_refused(void)
 void test_s6_7_a_long_directory_comes_in_more_answers(void)
 {
     static char path[] = "/a_file_with_a_long_name_00.txt";
-    const size_t digit = sizeof(path) - 7u;
+    const embed_word digit = sizeof(path) - 7u;
     for (unsigned k = 0u; k < 18u; k++)
     {
         // Explicit casts keep one digit
@@ -669,7 +669,7 @@ void test_s6_7_a_long_directory_comes_in_more_answers(void)
 static unsigned s_entries; ///< the count of entries that the store below still gives
 
 // A store whose directory has entries with the longest name and the longest size.
-static embed_bool long_readdir(int handle, protocore_mnt_stat *out, char *name, size_t name_cap)
+static embed_bool long_readdir(int handle, protocore_mnt_stat *out, char *name, embed_word name_cap)
 {
     (void)handle;
     if (s_entries == 0u)
@@ -780,7 +780,7 @@ void test_s6_6_a_directory_and_a_file_change_and_go(void)
 void test_s6_11_no_path_goes_above_the_root(void)
 {
     static const char *const ROOTS[3] = {"", ".", "/"};
-    for (size_t k = 0u; k < 3u; k++)
+    for (embed_word k = 0u; k < 3u; k++)
     {
         request(PROTOCORE_SSH_FXP_REALPATH);
         put_text(ROOTS[k]);
@@ -815,7 +815,7 @@ void test_a_write_header_that_never_ends_closes_the_channel(void)
     request(PROTOCORE_SSH_FXP_WRITE);
     put_u32(PROTOCORE_SFTP_PKT_BUF * 2u); // the length of the handle
     channel_data(s_request, s_request_len, 1024u);
-    for (size_t sent = 0u; sent < PROTOCORE_SFTP_PKT_BUF; sent += sizeof(ZEROS))
+    for (embed_word sent = 0u; sent < PROTOCORE_SFTP_PKT_BUF; sent += sizeof(ZEROS))
     {
         channel_data(ZEROS, sizeof(ZEROS), sizeof(ZEROS));
     }
@@ -856,14 +856,14 @@ void test_data_that_no_session_takes_gets_no_answer(void)
 // The octets that the stack sent in the case below, and the start of the first packet that the suite did not read.
 #define READS 60u
 static uint8_t s_stream[READS * 1200u];
-static size_t s_stream_len;
-static size_t s_stream_at;
+static embed_word s_stream_len;
+static embed_word s_stream_at;
 
 // Take what the stack sent, and count the SFTP answers in its complete packets. A packet can end in a later turn. The
 // ids of the answers run up from @p first.
 static uint32_t answers_from(uint32_t first)
 {
-    size_t len = 0u;
+    embed_word len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&len);
     TEST_ASSERT_TRUE(s_stream_len + len <= sizeof(s_stream));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_stream + s_stream_len, .src = sent, .bytes = len);
@@ -895,11 +895,11 @@ void test_s6_1_many_reads_in_one_message_each_get_an_answer(void)
     make_file("/big.bin", data, sizeof(data));
     const uint32_t handle = open_file("/big.bin", PROTOCORE_SSH_FXF_READ);
     static uint8_t reads[READS * 32u];
-    size_t len = 0u;
+    embed_word len = 0u;
     for (uint32_t k = 0u; k < READS; k++)
     {
         request_read(handle, 0u, sizeof(data));
-        const size_t one = s_request_len;
+        const embed_word one = s_request_len;
         s_request_len = 0u;
         // Explicit cast narrows the length of one request, which the buffer bounds
         put_u32((uint32_t)(one - 4u));
@@ -936,7 +936,7 @@ void test_an_answer_that_cannot_go_out_ends_the_session(void)
 {
     request(PROTOCORE_SSH_FXP_STAT);
     put_text("/");
-    const size_t len = s_request_len;
+    const embed_word len = s_request_len;
     s_request_len = 0u;
     // Explicit cast narrows the length of one request, which the buffer bounds
     put_u32((uint32_t)(len - 4u));

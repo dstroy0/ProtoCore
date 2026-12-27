@@ -84,7 +84,7 @@ static const uint8_t COAPS_ED25519_SEED[32] = {
 static int g_led_state = 0;
 
 // The DTLS server's per-handshake randomness (X25519 ephemeral + ServerHello random): the hardware CSPRNG.
-static void coaps_rng(uint8_t *out, size_t len)
+static void coaps_rng(uint8_t *out, embed_word len)
 {
     esp_fill_random(out, len);
 }
@@ -93,12 +93,12 @@ static void coaps_rng(uint8_t *out, size_t len)
 static void coap_info(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
-    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis())), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (size_t)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u); }());
+    int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap\":") - 1u), ",\"free_heap\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)millis())), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (embed_word)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 2u); }());
     if (n < 0)
     {
         n = 0;
     }
-    resp->payload_len = (size_t)n;
+    resp->payload_len = (embed_word)n;
     resp->content_format = COAP_CF_JSON;
     resp->code = (uint8_t)COAP_RSP_CONTENT;
 }
@@ -125,7 +125,7 @@ static void coap_hello(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
     static const char msg[] = "hello from a deterministic CoAPs server";
-    size_t n = sizeof(msg) - 1;
+    embed_word n = sizeof(msg) - 1;
     if (n > resp->payload_cap)
     {
         n = resp->payload_cap;

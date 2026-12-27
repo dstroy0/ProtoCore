@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the line protocol caster (services/iot/udp_telemetry/udp_telemetry.h).
@@ -25,7 +25,7 @@ void tearDown(void)
 
 static char g_line[256];
 
-static void open_line(const char *m, size_t cap)
+static void open_line(const char *m, embed_word cap)
 {
     UdpTelemetryV.line.buf = g_line;
     UdpTelemetryV.line.cap = cap;
@@ -255,7 +255,7 @@ void test_overflow_latches(void)
     field_int("k", 1); // " k=1i" needs 5 more octets; 3 + 5 leaves no room for the NUL
     TEST_ASSERT_TRUE(UdpTelemetryV.overflow);
     TEST_ASSERT_FALSE(UdpTelemetryV.ok);
-    const size_t stuck = UdpTelemetryV.n;
+    const embed_word stuck = UdpTelemetryV.n;
 
     field_int("k2", 2);
     TEST_ASSERT_TRUE(UdpTelemetryV.overflow);

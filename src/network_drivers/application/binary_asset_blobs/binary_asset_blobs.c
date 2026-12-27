@@ -2149,7 +2149,7 @@ const protocore_theme_blob PROTOCORE_THEME_BLOBS[] = {
     {"zenburn", PROTOCORE_THEME_ZENBURN},
     {"zx-spectrum", PROTOCORE_THEME_ZX_SPECTRUM},
 };
-const size_t PROTOCORE_THEME_BLOB_COUNT = sizeof(PROTOCORE_THEME_BLOBS) / sizeof(PROTOCORE_THEME_BLOBS[0]);
+const embed_word PROTOCORE_THEME_BLOB_COUNT = sizeof(PROTOCORE_THEME_BLOBS) / sizeof(PROTOCORE_THEME_BLOBS[0]);
 
 const char *protocore_binary_asset_blobs_css(const uint8_t *work, const char *name)
 {
@@ -2161,8 +2161,8 @@ const char *protocore_binary_asset_blobs_css(const uint8_t *work, const char *na
     }
     // cellul.eq reads cap bytes of both operands. Thus the loop compares the lengths first. Two
     // strings of length n each hold n + 1 readable bytes, with the terminator.
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = THEME_NAME_CAP);
-    for (size_t i = 0; i < PROTOCORE_THEME_BLOB_COUNT; i++)
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = THEME_NAME_CAP);
+    for (embed_word i = 0; i < PROTOCORE_THEME_BLOB_COUNT; i++)
     {
         const char *have = PROTOCORE_THEME_BLOBS[i].name;
         if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = have, .cap = THEME_NAME_CAP) == n &&

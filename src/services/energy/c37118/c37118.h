@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -62,7 +62,7 @@ EMBED_BEGIN_DECLS
 #define C37118_MIN_FRAME 16 ///< header (14) + CHK (2), no payload
 
 /** @brief CRC-CCITT (0x1021, init 0xFFFF, no reflection, no final mask). */
-uint16_t protocore_c37118_crc(const uint8_t *data, size_t len);
+uint16_t protocore_c37118_crc(const uint8_t *data, embed_word len);
 
 /**
  * @brief Build a frame: SYNC + FRAMESIZE + IDCODE + SOC + FRACSEC + payload + CHK.
@@ -78,12 +78,12 @@ uint16_t protocore_c37118_crc(const uint8_t *data, size_t len);
  * @param payload_len the number of bytes in @p payload.
  * @return total octets written, or 0 on overflow / bad input.
  */
-size_t protocore_c37118_build_frame(uint8_t *buf, size_t cap, uint8_t type, uint8_t version, uint16_t idcode,
-                                    uint32_t soc, uint32_t fracsec, const uint8_t *payload, size_t payload_len);
+embed_word protocore_c37118_build_frame(uint8_t *buf, embed_word cap, uint8_t type, uint8_t version, uint16_t idcode,
+                                        uint32_t soc, uint32_t fracsec, const uint8_t *payload, embed_word payload_len);
 
 /** @brief Build a Command frame (DATA = the 16-bit command word), version 2011. */
-size_t protocore_c37118_build_command(uint8_t *buf, size_t cap, uint16_t idcode, uint32_t soc, uint32_t fracsec,
-                                      uint16_t cmd);
+embed_word protocore_c37118_build_command(uint8_t *buf, embed_word cap, uint16_t idcode, uint32_t soc, uint32_t fracsec,
+                                          uint16_t cmd);
 
 /** @brief A parsed frame; @ref data points INTO the source buffer (between FRACSEC and CHK). */
 typedef struct
@@ -95,7 +95,7 @@ typedef struct
     uint32_t soc;
     uint32_t fracsec;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 } C37118Frame;
 
 /**
@@ -103,7 +103,7 @@ typedef struct
  * @return true on a complete, CRC-valid frame; false on a bad SYNC, truncation, an
  *         out-of-range FRAMESIZE, or a CHK mismatch.
  */
-embed_bool protocore_c37118_parse_frame(const uint8_t *buf, size_t len, C37118Frame *out);
+embed_bool protocore_c37118_parse_frame(const uint8_t *buf, embed_word len, C37118Frame *out);
 
 /** @brief Read the command word from a parsed Command frame. */
 embed_bool protocore_c37118_parse_command(const C37118Frame *f, uint16_t *cmd);

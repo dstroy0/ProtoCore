@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for one mail session of the SMTP client (services/net/smtp/smtp.h) over a stack.
@@ -17,9 +17,9 @@
 
 // The answers of the server in their order, and the octets on the wire at the last one.
 static const char *const *g_answers;
-static size_t g_answer_count;
-static size_t g_next;
-static size_t g_seen;
+static embed_word g_answer_count;
+static embed_word g_next;
+static embed_word g_seen;
 
 // The server gives its first line at the open. It then gives one answer for each new line of the client.
 static void server_answers(void)

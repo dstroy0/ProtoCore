@@ -33,7 +33,7 @@ typedef struct
 /** @brief The embedded theme registry (sorted by name) and its count. */
 extern const protocore_theme_blob PROTOCORE_THEME_BLOBS[];
 
-extern const size_t PROTOCORE_THEME_BLOB_COUNT;
+extern const embed_word PROTOCORE_THEME_BLOB_COUNT;
 
 /** @brief Dispatch table. A caller reads it by offset. PROTOCORE_NS_LAYOUT below asserts its layout. */
 typedef struct

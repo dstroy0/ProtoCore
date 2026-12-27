@@ -101,8 +101,8 @@ static void write_handler(uint8_t slot_id, HttpReq *req)
     if (f)
     {
         char line[64];
-        int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("write ") - 1u), "write "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)++g_writes))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (size_t)(sizeof(line)), .spec = spec, .vals = values, .nvals = 1u); }());
-        ok = (n > 0) && (f.write((const uint8_t *)line, (size_t)n) == (size_t)n);
+        int n = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("write ") - 1u), "write "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)++g_writes))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (embed_word)(sizeof(line)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ok = (n > 0) && (f.write((const uint8_t *)line, (embed_word)n) == (embed_word)n);
         f.close();
     }
 

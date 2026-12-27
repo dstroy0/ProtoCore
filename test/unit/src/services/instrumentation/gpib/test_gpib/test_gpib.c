@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the GPIB-over-LAN controller codec (services/instrumentation/gpib/gpib.h).
@@ -37,7 +37,7 @@ void test_prologix_published_escape_example(void)
     static const uint8_t SRC[] = {0, 1, 2, 13, 3, 10, 4, 27, 5, 43, 6};
     static const uint8_t WANT[] = {0, 1, 2, 27, 13, 3, 27, 10, 4, 27, 27, 5, 27, 43, 6, '\n'};
     uint8_t buf[32];
-    size_t n = protocore_gpib_build_data(buf, sizeof(buf), SRC, sizeof(SRC));
+    embed_word n = protocore_gpib_build_data(buf, sizeof(buf), SRC, sizeof(SRC));
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
 }
@@ -50,7 +50,7 @@ void test_only_the_four_named_octets_are_escaped(void)
     {
         uint8_t src = (uint8_t)v;
         uint8_t buf[8];
-        size_t n = protocore_gpib_build_data(buf, sizeof(buf), &src, 1);
+        embed_word n = protocore_gpib_build_data(buf, sizeof(buf), &src, 1);
         embed_bool named = (v == 13 || v == 10 || v == 27 || v == 43);
         TEST_ASSERT_EQUAL_UINT(named ? 3u : 2u, n);
         if (named)
@@ -158,11 +158,11 @@ void test_eos_command_matches_the_manual(void)
 void test_generic_command_form(void)
 {
     static const char *const CMDS[] = {"mode 1", "eoi 1", "clr", "trg", "ver", "read_tmo_ms 500", "auto 0"};
-    for (size_t i = 0; i < sizeof(CMDS) / sizeof(CMDS[0]); i++)
+    for (embed_word i = 0; i < sizeof(CMDS) / sizeof(CMDS[0]); i++)
     {
         char buf[64];
         char want[64];
-        size_t n = protocore_gpib_command(buf, sizeof(buf), CMDS[i]);
+        embed_word n = protocore_gpib_command(buf, sizeof(buf), CMDS[i]);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want), .src = ("++"), .bytes = (2));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want + 2), .src = (CMDS[i]),
                    .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CMDS[i]), .cap = MMGR_CARCER_MAX)));
@@ -190,7 +190,7 @@ void test_command_versus_data_classification(void)
     // a '+' the codec escaped is preceded by ESC. Thus the line no longer starts with "++"
     static const uint8_t PLUS[] = {'+', '+'};
     uint8_t line[8];
-    size_t n = protocore_gpib_build_data(line, sizeof(line), PLUS, sizeof(PLUS));
+    embed_word n = protocore_gpib_build_data(line, sizeof(line), PLUS, sizeof(PLUS));
     TEST_ASSERT_FALSE(protocore_gpib_is_command((const char *)line, n));
 }
 
@@ -209,7 +209,7 @@ void test_decimal_response_parsing(void)
     TEST_ASSERT_EQUAL_UINT32(255u, v);
 
     static const char *const BAD[] = {"", "   ", "\r\n", "12a", "a12", "1 2", "-1", "+1", "0x40"};
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             protocore_gpib_parse_decimal(
@@ -245,7 +245,7 @@ void test_addr_response_parsing(void)
         "5 x\r\n",   // secondary not decimal
         "x\r\n",     "", "  \r\n", "5 96 97\r\n",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             protocore_gpib_parse_addr(
@@ -261,7 +261,7 @@ void test_version_response_parsing(void)
 {
     static const char RESP[] = "Prologix GPIB-ETHERNET Controller version 1.6.6\r\n";
     const char *ver = NULL;
-    size_t vlen = 0;
+    embed_word vlen = 0;
     TEST_ASSERT_TRUE(protocore_gpib_parse_version(RESP, sizeof(RESP) - 1, &ver, &vlen));
     TEST_ASSERT_EQUAL_UINT(5u, vlen);
     TEST_ASSERT_EQUAL_MEMORY("1.6.6", ver, 5);
@@ -273,7 +273,7 @@ void test_version_response_parsing(void)
         "version \r\n",
         "vers",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             protocore_gpib_parse_version(

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_QPACK_H
@@ -35,14 +35,16 @@ EMBED_BEGIN_DECLS
 // combination that does not fit fails to compile and not overrunning at run time.
 
 /** @brief Callback invoked for each decoded header; return false to abort the decode. */
-typedef embed_bool (*QpackEmitFn)(void *ctx, const char *name, size_t name_len, const char *value, size_t value_len);
+typedef embed_bool (*QpackEmitFn)(void *ctx, const char *name, embed_word name_len, const char *value,
+                                  embed_word value_len);
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    size_t (*encode_prefix)(const uint8_t *, uint8_t *, size_t);
-    size_t (*encode_header)(const uint8_t *, uint8_t *, size_t, const char *, size_t, const char *, size_t);
-    embed_bool (*decode)(const uint8_t *, const uint8_t *, size_t, char *, size_t, QpackEmitFn, void *);
+    embed_word (*encode_prefix)(const uint8_t *, uint8_t *, embed_word);
+    embed_word (*encode_header)(const uint8_t *, uint8_t *, embed_word, const char *, embed_word, const char *,
+                                embed_word);
+    embed_bool (*decode)(const uint8_t *, const uint8_t *, embed_word, char *, embed_word, QpackEmitFn, void *);
 } QpackNs;
 PROTOCORE_NS_LAYOUT(QpackNs, encode_prefix, encode_header, decode);
 
@@ -54,7 +56,7 @@ PROTOCORE_NS_LAYOUT(QpackNs, encode_prefix, encode_header, decode);
  * @param cap Cap
  * @return bytes written (2), or 0 if @p cap < 2.
  */
-size_t protocore_qpack_encode_prefix(const uint8_t *work, uint8_t *out, size_t cap);
+embed_word protocore_qpack_encode_prefix(const uint8_t *work, uint8_t *out, embed_word cap);
 /**
  * @brief Encode one header field (server side). A full static match gives an Indexed Field Line. A
  * name match gives a Literal Field Line with a (static) Name Reference. Each other field gives a
@@ -70,8 +72,8 @@ size_t protocore_qpack_encode_prefix(const uint8_t *work, uint8_t *out, size_t c
  * @return bytes written, or 0 on overflow. A complete field section is protocore_qpack_encode_prefix()
  * followed by one protocore_qpack_encode_header() per field.
  */
-size_t protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, size_t cap, const char *name, size_t name_len,
-                                     const char *value, size_t value_len);
+embed_word protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, embed_word cap, const char *name,
+                                         embed_word name_len, const char *value, embed_word value_len);
 /**
  * @brief Decode a whole QPACK field section (prefix + representations), and give out each header.
  * @param work PROTOCORE_QPACK_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -83,11 +85,12 @@ size_t protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, size_t c
  * @param ctx Ctx
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, size_t len, char *scratch,
-                                  size_t scratch_cap, QpackEmitFn emit, void *ctx);
+embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, embed_word len, char *scratch,
+                                  embed_word scratch_cap, QpackEmitFn emit, void *ctx);
 
 /** @brief Callback invoked for each decoded header; return false to abort the decode. */
-typedef embed_bool (*QpackEmitFn)(void *ctx, const char *name, size_t name_len, const char *value, size_t value_len);
+typedef embed_bool (*QpackEmitFn)(void *ctx, const char *name, embed_word name_len, const char *value,
+                                  embed_word value_len);
 
 /** @brief Module namespace. */
 PROTOCORE_NS QpackNs Qpack PROTOCORE_UNUSED = {.encode_prefix = protocore_qpack_encode_prefix,

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -60,16 +60,16 @@ void protocore_sercos_build(const uint8_t *work)
     uint8_t phase = SercosV.build_args.phase;
     uint16_t cycle = SercosV.build_args.cycle;
     const uint8_t *data = SercosV.build_args.data;
-    size_t data_len = SercosV.build_args.data_len;
+    embed_word data_len = SercosV.build_args.data_len;
     uint8_t *out = SercosV.build_args.out;
-    size_t cap = SercosV.build_args.cap;
+    embed_word cap = SercosV.build_args.cap;
 
     if (!out || (data_len && !data) || (type != SERCOS_TEL_MDT && type != SERCOS_TEL_AT))
     {
         SercosV.n = 0;
         return;
     }
-    size_t n = SERCOS_HDR_LEN + data_len;
+    embed_word n = SERCOS_HDR_LEN + data_len;
     if (n > cap)
     {
         SercosV.n = 0;
@@ -90,7 +90,7 @@ void protocore_sercos_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *frame = SercosV.parse_args.frame;
-    size_t len = SercosV.parse_args.len;
+    embed_word len = SercosV.parse_args.len;
     SercosTelegram *out = SercosV.parse_args.out;
 
     if (!frame || !out || len < SERCOS_HDR_LEN)

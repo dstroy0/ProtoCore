@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -93,7 +93,7 @@ typedef struct
     uint16_t nr;         ///< receive sequence number (I + S formats)
     uint8_t u_cmd;       ///< U-format command octet
     const uint8_t *asdu; ///< ASDU slice (I-format), or nullptr
-    size_t asdu_len;
+    embed_word asdu_len;
 } Iec104Apci;
 
 /** @brief A parsed ASDU header (the 6 octets before the information objects). */
@@ -112,28 +112,29 @@ typedef struct
 // --- IEC 60870-5-104 APCI (over TCP) ---
 
 /** @brief Build an I-format APDU carrying @p asdu (numbered with @p ns / @p nr). */
-size_t protocore_iec104_build_i(uint8_t *buf, size_t cap, uint16_t ns, uint16_t nr, const uint8_t *asdu,
-                                size_t asdu_len);
+embed_word protocore_iec104_build_i(uint8_t *buf, embed_word cap, uint16_t ns, uint16_t nr, const uint8_t *asdu,
+                                    embed_word asdu_len);
 
 /** @brief Build an S-format (supervisory) APDU acknowledging up to @p nr. */
-size_t protocore_iec104_build_s(uint8_t *buf, size_t cap, uint16_t nr);
+embed_word protocore_iec104_build_s(uint8_t *buf, embed_word cap, uint16_t nr);
 
 /** @brief Build a U-format APDU with command @p u_cmd (IEC104_STARTDT_ACT, ...). */
-size_t protocore_iec104_build_u(uint8_t *buf, size_t cap, uint8_t u_cmd);
+embed_word protocore_iec104_build_u(uint8_t *buf, embed_word cap, uint8_t u_cmd);
 
 /** @brief Parse one -104 APDU. Fills @p out and @p consumed (the whole APDU length). */
-embed_bool protocore_iec104_parse(const uint8_t *buf, size_t len, Iec104Apci *out, size_t *consumed);
+embed_bool protocore_iec104_parse(const uint8_t *buf, embed_word len, Iec104Apci *out, embed_word *consumed);
 
 // --- ASDU header + Information Object Address (shared by -101 and -104) ---
 
 /** @brief Build the 6-octet ASDU header (type id, VSQ, COT[2], common address[2]). */
-size_t protocore_iec_asdu_build_header(uint8_t *buf, size_t cap, const IecAsduHeader *h);
+embed_word protocore_iec_asdu_build_header(uint8_t *buf, embed_word cap, const IecAsduHeader *h);
 
 /** @brief Parse the 6-octet ASDU header; @p consumed is 6 on success. */
-embed_bool protocore_iec_asdu_parse_header(const uint8_t *buf, size_t len, IecAsduHeader *out, size_t *consumed);
+embed_bool protocore_iec_asdu_parse_header(const uint8_t *buf, embed_word len, IecAsduHeader *out,
+                                           embed_word *consumed);
 
 /** @brief Write a 3-octet Information Object Address (little-endian). */
-size_t protocore_iec_put_ioa(uint8_t *buf, size_t cap, uint32_t ioa);
+embed_word protocore_iec_put_ioa(uint8_t *buf, embed_word cap, uint32_t ioa);
 
 /** @brief Read a 3-octet Information Object Address (little-endian). */
 uint32_t protocore_iec_get_ioa(const uint8_t *p);
@@ -178,29 +179,31 @@ uint32_t protocore_iec_get_ioa(const uint8_t *p);
  * @param quality  the quality flags (IEC_QUAL_BL / _SB / _NT / _IV; the low bits are ignored).
  * @return 4 on success, 0 on overflow / a null buffer.
  */
-size_t protocore_iec_io_build_sp(uint8_t *buf, size_t cap, uint32_t ioa, embed_bool on, uint8_t quality);
+embed_word protocore_iec_io_build_sp(uint8_t *buf, embed_word cap, uint32_t ioa, embed_bool on, uint8_t quality);
 
 /** @brief Parse a single-point information object into its IOA, value, and quality flags. False if < 4 octets. */
-embed_bool protocore_iec_io_parse_sp(const uint8_t *buf, size_t len, uint32_t *ioa, embed_bool *on, uint8_t *quality);
+embed_bool protocore_iec_io_parse_sp(const uint8_t *buf, embed_word len, uint32_t *ioa, embed_bool *on,
+                                     uint8_t *quality);
 
 /**
  * @brief Build a short-float measured-value object (M_ME_NC_1, type 13): IOA(3) + IEEE-754 float(4, LE) + QDS(1).
  * @return 8 on success, 0 on overflow / a null buffer.
  */
-size_t protocore_iec_io_build_float(uint8_t *buf, size_t cap, uint32_t ioa, float value, uint8_t qds);
+embed_word protocore_iec_io_build_float(uint8_t *buf, embed_word cap, uint32_t ioa, float value, uint8_t qds);
 
 /** @brief Parse a short-float measured-value object into its IOA, value, and quality byte. False if < 8 octets. */
-embed_bool protocore_iec_io_parse_float(const uint8_t *buf, size_t len, uint32_t *ioa, float *value, uint8_t *qds);
+embed_bool protocore_iec_io_parse_float(const uint8_t *buf, embed_word len, uint32_t *ioa, float *value, uint8_t *qds);
 
 /**
  * @brief Build a scaled measured-value object (M_ME_NB_1, type 11): IOA(3) + SVA(2, signed 16-bit LE) + QDS(1).
  *        The scaled value is a raw signed integer the receiver rescales by its engineering range.
  * @return 6 on success, 0 on overflow / a null buffer.
  */
-size_t protocore_iec_io_build_scaled(uint8_t *buf, size_t cap, uint32_t ioa, int16_t value, uint8_t qds);
+embed_word protocore_iec_io_build_scaled(uint8_t *buf, embed_word cap, uint32_t ioa, int16_t value, uint8_t qds);
 
 /** @brief Parse a scaled measured-value object into its IOA, signed value, and quality byte. False if < 6 octets. */
-embed_bool protocore_iec_io_parse_scaled(const uint8_t *buf, size_t len, uint32_t *ioa, int16_t *value, uint8_t *qds);
+embed_bool protocore_iec_io_parse_scaled(const uint8_t *buf, embed_word len, uint32_t *ioa, int16_t *value,
+                                         uint8_t *qds);
 
 /**
  * @brief Build a normalized measured-value object (M_ME_NA_1, type 9): IOA(3) + NVA(2, signed 16-bit LE) +
@@ -208,11 +211,12 @@ embed_bool protocore_iec_io_parse_scaled(const uint8_t *buf, size_t len, uint32_
  *        signed-16-bit range) - the fixed-point companion to the scaled (raw integer) and short-float forms.
  * @return 6 on success, 0 on overflow / a null buffer.
  */
-size_t protocore_iec_io_build_normalized(uint8_t *buf, size_t cap, uint32_t ioa, float value, uint8_t qds);
+embed_word protocore_iec_io_build_normalized(uint8_t *buf, embed_word cap, uint32_t ioa, float value, uint8_t qds);
 
 /** @brief Parse a normalized measured-value object into its IOA, the fraction value (NVA / 32768), and the
  *  quality byte. False if < 6 octets. */
-embed_bool protocore_iec_io_parse_normalized(const uint8_t *buf, size_t len, uint32_t *ioa, float *value, uint8_t *qds);
+embed_bool protocore_iec_io_parse_normalized(const uint8_t *buf, embed_word len, uint32_t *ioa, float *value,
+                                             uint8_t *qds);
 
 /**
  * @brief Build an integrated-totals object (M_IT_NA_1, type 15): IOA(3) + BCR(5) = a signed 32-bit counter
@@ -221,11 +225,12 @@ embed_bool protocore_iec_io_parse_normalized(const uint8_t *buf, size_t len, uin
  *        pulse total) companion to the measured values.
  * @return 8 on success, 0 on overflow / a null buffer.
  */
-size_t protocore_iec_io_build_counter(uint8_t *buf, size_t cap, uint32_t ioa, int32_t value, uint8_t seq);
+embed_word protocore_iec_io_build_counter(uint8_t *buf, embed_word cap, uint32_t ioa, int32_t value, uint8_t seq);
 
 /** @brief Parse an integrated-totals object into its IOA, the signed counter value, and the raw sequence-notation
  *  octet (test it with IEC_BCR_SQ_MASK / _CY / _CA / _IV). False if < 8 octets. */
-embed_bool protocore_iec_io_parse_counter(const uint8_t *buf, size_t len, uint32_t *ioa, int32_t *value, uint8_t *seq);
+embed_bool protocore_iec_io_parse_counter(const uint8_t *buf, embed_word len, uint32_t *ioa, int32_t *value,
+                                          uint8_t *seq);
 
 /**
  * @brief Build a single command object (C_SC_NA_1, type 45): IOA(3) + SCO(1).
@@ -237,10 +242,11 @@ embed_bool protocore_iec_io_parse_counter(const uint8_t *buf, size_t len, uint32
  * @param select  true for a select, false for an execute (S/E bit).
  * @return 4 on success, 0 on overflow / a null buffer.
  */
-size_t protocore_iec_io_build_sc(uint8_t *buf, size_t cap, uint32_t ioa, embed_bool on, embed_bool select);
+embed_word protocore_iec_io_build_sc(uint8_t *buf, embed_word cap, uint32_t ioa, embed_bool on, embed_bool select);
 
 /** @brief Parse a single command object into its IOA, commanded state, and select/execute flag. False if < 4. */
-embed_bool protocore_iec_io_parse_sc(const uint8_t *buf, size_t len, uint32_t *ioa, embed_bool *on, embed_bool *select);
+embed_bool protocore_iec_io_parse_sc(const uint8_t *buf, embed_word len, uint32_t *ioa, embed_bool *on,
+                                     embed_bool *select);
 
 /**
  * @brief Build a double-point information object (M_DP_NA_1, type 3): IOA(3) + DIQ(1).
@@ -252,10 +258,10 @@ embed_bool protocore_iec_io_parse_sc(const uint8_t *buf, size_t len, uint32_t *i
  * @param quality  the quality flags (IEC_QUAL_BL / _SB / _NT / _IV; other bits are ignored).
  * @return 4 on success, 0 on overflow / a null buffer.
  */
-size_t protocore_iec_io_build_dp(uint8_t *buf, size_t cap, uint32_t ioa, uint8_t dpi, uint8_t quality);
+embed_word protocore_iec_io_build_dp(uint8_t *buf, embed_word cap, uint32_t ioa, uint8_t dpi, uint8_t quality);
 
 /** @brief Parse a double-point information object into its IOA, 2-bit value, and quality flags. False if < 4. */
-embed_bool protocore_iec_io_parse_dp(const uint8_t *buf, size_t len, uint32_t *ioa, uint8_t *dpi, uint8_t *quality);
+embed_bool protocore_iec_io_parse_dp(const uint8_t *buf, embed_word len, uint32_t *ioa, uint8_t *dpi, uint8_t *quality);
 
 /**
  * @brief Build a double command object (C_DC_NA_1, type 46): IOA(3) + DCO(1).
@@ -268,20 +274,21 @@ embed_bool protocore_iec_io_parse_dp(const uint8_t *buf, size_t len, uint32_t *i
  * @param select  true for a select, false for an execute (S/E bit).
  * @return 4 on success, 0 on overflow / a null buffer.
  */
-size_t protocore_iec_io_build_dc(uint8_t *buf, size_t cap, uint32_t ioa, uint8_t dcs, uint8_t qu, embed_bool select);
+embed_word protocore_iec_io_build_dc(uint8_t *buf, embed_word cap, uint32_t ioa, uint8_t dcs, uint8_t qu,
+                                     embed_bool select);
 
 /** @brief Parse a double command object into its IOA, 2-bit state, qualifier, and select/execute flag. False if < 4. */
-embed_bool protocore_iec_io_parse_dc(const uint8_t *buf, size_t len, uint32_t *ioa, uint8_t *dcs, uint8_t *qu,
+embed_bool protocore_iec_io_parse_dc(const uint8_t *buf, embed_word len, uint32_t *ioa, uint8_t *dcs, uint8_t *qu,
                                      embed_bool *select);
 
 // --- IEC 60870-5-101 FT1.2 link frames (over serial) ---
 
 /** @brief Build a fixed-length frame: 10 C A CS 16 (1-octet link address). */
-size_t protocore_iec101_build_fixed(uint8_t *buf, size_t cap, uint8_t control, uint8_t addr);
+embed_word protocore_iec101_build_fixed(uint8_t *buf, embed_word cap, uint8_t control, uint8_t addr);
 
 /** @brief Build a variable-length frame: 68 L L 68 C A `<asdu>` CS 16 (1-octet link address). */
-size_t protocore_iec101_build_variable(uint8_t *buf, size_t cap, uint8_t control, uint8_t addr, const uint8_t *asdu,
-                                       uint8_t asdu_len);
+embed_word protocore_iec101_build_variable(uint8_t *buf, embed_word cap, uint8_t control, uint8_t addr,
+                                           const uint8_t *asdu, uint8_t asdu_len);
 
 /** @brief A parsed -101 FT1.2 frame. */
 typedef struct
@@ -294,7 +301,7 @@ typedef struct
 } Iec101Frame;
 
 /** @brief Parse one -101 FT1.2 frame (validates start/stop, doubled length, sum checksum). */
-embed_bool protocore_iec101_parse(const uint8_t *buf, size_t len, Iec101Frame *out, size_t *consumed);
+embed_bool protocore_iec101_parse(const uint8_t *buf, embed_word len, Iec101Frame *out, embed_word *consumed);
 
 EMBED_END_DECLS
 

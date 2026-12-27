@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the FANUC FOCAS Ethernet codec (services/machine_tool/focas/focas.h).
@@ -32,7 +32,7 @@ void test_open_request_is_byte_exact(void)
 {
     static const uint8_t WANT[] = {0xA0, 0xA0, 0xA0, 0xA0, 0x00, 0x01, 0x01, 0x01, 0x00, 0x02, 0x00, 0x02};
     uint8_t buf[32];
-    size_t n = protocore_focas_build_open(buf, sizeof(buf));
+    embed_word n = protocore_focas_build_open(buf, sizeof(buf));
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, n);
 }
@@ -42,8 +42,8 @@ void test_close_request_is_byte_exact(void)
 {
     static const uint8_t WANT[] = {0xA0, 0xA0, 0xA0, 0xA0, 0x00, 0x01, 0x02, 0x01, 0x00, 0x00};
     uint8_t buf[32];
-    size_t n = protocore_focas_build_close(buf, sizeof(buf));
-    TEST_ASSERT_EQUAL_size_t((size_t)FOCAS_FRAME_HDR_LEN, n);
+    embed_word n = protocore_focas_build_close(buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_size_t((embed_word)FOCAS_FRAME_HDR_LEN, n);
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, n);
 }
@@ -65,8 +65,8 @@ void test_sysinfo_request_is_byte_exact(void)
         0x00, 0x00, 0x00, 0x00              // v5
     };
     uint8_t buf[64];
-    size_t n = protocore_focas_build_sysinfo(buf, sizeof(buf));
-    TEST_ASSERT_EQUAL_size_t((size_t)FOCAS_FRAME_HDR_LEN + FOCAS_REQ_BODY_LEN, n);
+    embed_word n = protocore_focas_build_sysinfo(buf, sizeof(buf));
+    TEST_ASSERT_EQUAL_size_t((embed_word)FOCAS_FRAME_HDR_LEN + FOCAS_REQ_BODY_LEN, n);
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, n);
 }
@@ -110,9 +110,9 @@ void test_extra_data_extends_the_declared_length(void)
 {
     static const uint8_t EXTRA[] = {0xAA, 0xBB, 0xCC};
     uint8_t buf[64];
-    size_t n =
+    embed_word n =
         protocore_focas_build_request(buf, sizeof(buf), FOCAS_CMD_SET_MACRO, 500, 0, 0, 0, 0, EXTRA, sizeof(EXTRA));
-    TEST_ASSERT_EQUAL_size_t((size_t)FOCAS_FRAME_HDR_LEN + FOCAS_REQ_BODY_LEN + sizeof(EXTRA), n);
+    TEST_ASSERT_EQUAL_size_t((embed_word)FOCAS_FRAME_HDR_LEN + FOCAS_REQ_BODY_LEN + sizeof(EXTRA), n);
     // length field = 26 + 3 = 29 = 0x001D
     TEST_ASSERT_EQUAL_HEX8(0x00, buf[8]);
     TEST_ASSERT_EQUAL_HEX8(0x1D, buf[9]);
@@ -157,14 +157,14 @@ void test_malformed_frames_are_refused(void)
 {
     uint8_t buf[64];
     FocasFrame f;
-    size_t n = protocore_focas_build_open(buf, sizeof(buf));
+    embed_word n = protocore_focas_build_open(buf, sizeof(buf));
 
     buf[3] = 0xA1;
     TEST_ASSERT_FALSE(protocore_focas_parse_frame(buf, n, &f));
     buf[3] = 0xA0;
     TEST_ASSERT_TRUE(protocore_focas_parse_frame(buf, n, &f));
 
-    TEST_ASSERT_FALSE(protocore_focas_parse_frame(buf, (size_t)FOCAS_FRAME_HDR_LEN - 1, &f));
+    TEST_ASSERT_FALSE(protocore_focas_parse_frame(buf, (embed_word)FOCAS_FRAME_HDR_LEN - 1, &f));
 
     // declare a 3-octet payload but hand over only the 12 octets already written
     buf[9] = 0x03;
@@ -221,11 +221,11 @@ void test_response_truncation_and_wrong_type_are_refused(void)
     payload[13] = 0x08; // claims 8 data octets, only 2 follow
     FocasResponse r;
     TEST_ASSERT_FALSE(protocore_focas_parse_response(payload, sizeof(payload), &r));
-    TEST_ASSERT_FALSE(protocore_focas_parse_response(payload, (size_t)FOCAS_RESP_HDR_LEN - 1, &r));
+    TEST_ASSERT_FALSE(protocore_focas_parse_response(payload, (embed_word)FOCAS_RESP_HDR_LEN - 1, &r));
 
     // an open response (0x0102) is a valid frame but not a command response
     uint8_t buf[64];
-    size_t n = protocore_focas_build_open(buf, sizeof(buf));
+    embed_word n = protocore_focas_build_open(buf, sizeof(buf));
     buf[6] = 0x01;
     buf[7] = 0x02;
     FocasFrame f;
@@ -311,11 +311,11 @@ void test_value8_sentinel_and_unknown_base_are_invalid(void)
 // Each request builder gives its selector and its arguments. A capacity one octet too small gives no frame.
 void test_each_request_builder(void)
 {
-    static const size_t WHOLE = FOCAS_FRAME_HDR_LEN + FOCAS_REQ_BODY_LEN;
+    static const embed_word WHOLE = FOCAS_FRAME_HDR_LEN + FOCAS_REQ_BODY_LEN;
     uint8_t buf[64];
-    for (size_t cap = WHOLE - 1u; cap <= WHOLE; cap++)
+    for (embed_word cap = WHOLE - 1u; cap <= WHOLE; cap++)
     {
-        const size_t want = cap < WHOLE ? 0u : WHOLE;
+        const embed_word want = cap < WHOLE ? 0u : WHOLE;
         TEST_ASSERT_EQUAL_size_t(want, protocore_focas_build_read_alarm(buf, cap));
         TEST_ASSERT_EQUAL_size_t(want, protocore_focas_build_read_feedrate(buf, cap));
         TEST_ASSERT_EQUAL_size_t(want, protocore_focas_build_read_spindle(buf, cap));
@@ -345,10 +345,10 @@ void test_extra_data_that_does_not_fit_is_refused(void)
     uint8_t buf[64];
     TEST_ASSERT_EQUAL_size_t(
         0u, protocore_focas_build_request(buf, sizeof(buf), FOCAS_CMD_SYS_INFO, 0, 0, 0, 0, 0, NULL, 1u));
-    TEST_ASSERT_EQUAL_size_t(0u, protocore_focas_build_request(buf, SIZE_MAX, FOCAS_CMD_SYS_INFO, 0, 0, 0, 0, 0, EXTRA,
-                                                               0xFFFFu - FOCAS_REQ_BODY_LEN + 1u));
-    TEST_ASSERT_EQUAL_size_t(
-        0u, protocore_focas_build_request(buf, SIZE_MAX, FOCAS_CMD_SYS_INFO, 0, 0, 0, 0, 0, EXTRA, SIZE_MAX));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_focas_build_request(buf, PROTOCORE_WORD_MAX, FOCAS_CMD_SYS_INFO, 0, 0, 0, 0,
+                                                               0, EXTRA, 0xFFFFu - FOCAS_REQ_BODY_LEN + 1u));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_focas_build_request(buf, PROTOCORE_WORD_MAX, FOCAS_CMD_SYS_INFO, 0, 0, 0, 0,
+                                                               0, EXTRA, PROTOCORE_WORD_MAX));
 }
 
 // Each octet of the magic counts, and an absent argument gives false.
@@ -360,9 +360,9 @@ void test_parser_refusals(void)
     FocasSysInfo info;
     FocasValue v;
     uint32_t alarm = 7u;
-    const size_t n = protocore_focas_build_close(buf, sizeof(buf));
+    const embed_word n = protocore_focas_build_close(buf, sizeof(buf));
     TEST_ASSERT_TRUE(protocore_focas_parse_frame(buf, n, &f));
-    for (size_t i = 0u; i < 4u; i++)
+    for (embed_word i = 0u; i < 4u; i++)
     {
         buf[i] ^= 0x01u;
         TEST_ASSERT_FALSE(protocore_focas_parse_frame(buf, n, &f));

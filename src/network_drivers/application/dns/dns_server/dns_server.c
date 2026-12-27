@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -35,7 +35,7 @@ struct DnsServerStorage
 {
     char names[PROTOCORE_DNS_SERVER_MAX_RECORDS][PROTOCORE_DNS_NAME_MAX];
     uint32_t ips[PROTOCORE_DNS_SERVER_MAX_RECORDS];
-    size_t count;
+    embed_word count;
     uint8_t tx[PROTOCORE_DNS_NAME_MAX + 32];
 };
 
@@ -57,8 +57,8 @@ EMBED_STATIC_ASSERT(DNS_SERVER_OFF_CTX + sizeof(struct DnsServerStorage) <= PROT
 // *qtype to QTYPE, and *qend to the offset just past QTYPE and QCLASS. Return false on a malformed
 // or over-long question. The decode of the name refuses pointers, because a question carries the
 // first name in its message. Thus it has nothing earlier to point at (sec 4.1.4).
-static embed_bool parse_question(const uint8_t *q, size_t qlen, char *name, size_t name_cap, uint16_t *qtype,
-                                 size_t *qend)
+static embed_bool parse_question(const uint8_t *q, embed_word qlen, char *name, embed_word name_cap, uint16_t *qtype,
+                                 embed_word *qend)
 {
     if (qlen < 12)
     {
@@ -75,7 +75,7 @@ static embed_bool parse_question(const uint8_t *q, size_t qlen, char *name, size
     {
         return EMBED_FALSE;
     }
-    size_t i = DnsWireV.next;
+    embed_word i = DnsWireV.next;
     if (i + 4 > qlen)
     {
         return EMBED_FALSE;
@@ -94,7 +94,7 @@ static uint32_t table_find(uint8_t *work, const char *name)
     {
         return 0;
     }
-    for (size_t i = 0; i < DNS_SERVER_CTX(work)->count; i++)
+    for (embed_word i = 0; i < DNS_SERVER_CTX(work)->count; i++)
     {
         DnsWireV.cmp.a = DNS_SERVER_CTX(work)->names[i];
         DnsWireV.cmp.b = name;
@@ -139,9 +139,9 @@ void protocore_dns_server_build_response(const uint8_t *work)
 {
     (void)work;
     const uint8_t *query = DnsServerV.msg.query;
-    const size_t qlen = DnsServerV.msg.qlen;
+    const embed_word qlen = DnsServerV.msg.qlen;
     uint8_t *out = DnsServerV.msg.out;
-    const size_t out_cap = DnsServerV.msg.out_cap;
+    const embed_word out_cap = DnsServerV.msg.out_cap;
 
     DnsServerV.n = 0;
     if (!query || !out || !DnsServerV.ans.resolve || qlen < 12)
@@ -173,7 +173,7 @@ void protocore_dns_server_build_response(const uint8_t *work)
 
     char name[PROTOCORE_DNS_NAME_MAX];
     uint16_t qtype = 0;
-    size_t qend = 0;
+    embed_word qend = 0;
     if (!parse_question(query, qlen, name, sizeof(name), &qtype, &qend))
     {
         return; // malformed question - drop it and not echo garbage back
@@ -210,7 +210,7 @@ void protocore_dns_server_build_response(const uint8_t *work)
     }
     out[6] = 0x00;
     out[7] = 0x01; // ANCOUNT = 1
-    size_t n = qend;
+    embed_word n = qend;
     out[n++] = 0xC0; // NAME: pointer to the question at offset 0x000C (RFC 1035 sec 4.1.4)
     out[n++] = 0x0C;
     out[n++] = 0x00;
@@ -241,7 +241,7 @@ void protocore_dns_server_add(uint8_t *work)
     {
         return;
     }
-    size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PROTOCORE_DNS_NAME_MAX);
+    embed_word nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PROTOCORE_DNS_NAME_MAX);
     if (nlen >= PROTOCORE_DNS_NAME_MAX)
     {
         return;
@@ -276,7 +276,7 @@ uint32_t protocore_dns_server_resolve(const char *name)
 
 // One received datagram: build the response on the stage, and give it back to the sender
 // (RFC 1035 sec 4.2.1). A build that reports 0 octets gets no answer.
-static void dns_udp_handler(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *arg)
+static void dns_udp_handler(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *arg)
 {
     (void)arg;
     uint8_t *work = protocore_dns_server_span();

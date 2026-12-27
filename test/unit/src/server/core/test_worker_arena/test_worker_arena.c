@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the two arenas of the ghost (src/server/core/worker/worker.c).
@@ -29,7 +29,7 @@ void test_a_temporary_borrow_of_the_secure_arena_is_word_aligned(void)
     void *const borrow = protocore_secure_guard()->temporary_buf_alloc(WORKER_ARENA_BORROW, protocore_secure_owner());
     TEST_ASSERT_NOT_NULL(borrow);
     // Explicit cast reads the address as an integer for the test of its low bits
-    TEST_ASSERT_EQUAL_UINT(0u, (uintptr_t)borrow % MMGR_CARCER_ALIGN);
+    TEST_ASSERT_EQUAL_UINT(0u, (embed_address)borrow % MMGR_CARCER_ALIGN);
     protocore_secure_guard()->buf_release(borrow, protocore_secure_owner());
 }
 
@@ -39,7 +39,7 @@ void test_a_temporary_borrow_of_the_plaintext_arena_is_word_aligned(void)
     void *const borrow = protocore_plain_guard()->temporary_buf_alloc(WORKER_ARENA_BORROW, protocore_plain_owner());
     TEST_ASSERT_NOT_NULL(borrow);
     // Explicit cast reads the address as an integer for the test of its low bits
-    TEST_ASSERT_EQUAL_UINT(0u, (uintptr_t)borrow % MMGR_CARCER_ALIGN);
+    TEST_ASSERT_EQUAL_UINT(0u, (embed_address)borrow % MMGR_CARCER_ALIGN);
     protocore_plain_guard()->buf_release(borrow, protocore_plain_owner());
 }
 
@@ -48,15 +48,15 @@ void test_a_temporary_borrow_of_the_plaintext_arena_is_word_aligned(void)
 void test_a_body_leaves_the_scratch_free(void)
 {
     const MinimumSecurityGuard *const plain = protocore_plain_guard();
-    const size_t whole = plain->buf_available();
+    const embed_word whole = plain->buf_available();
     TEST_ASSERT_GREATER_THAN_size_t(PROTOCORE_PLAINTEXT_SCRATCH + PROTOCORE_CELL_COST, whole);
-    const size_t most = whole - PROTOCORE_PLAINTEXT_SCRATCH - PROTOCORE_CELL_COST;
+    const embed_word most = whole - PROTOCORE_PLAINTEXT_SCRATCH - PROTOCORE_CELL_COST;
     TEST_ASSERT_NULL(protocore_plain_body_alloc(most + 1u));
-    TEST_ASSERT_NULL(protocore_plain_body_alloc(SIZE_MAX));
+    TEST_ASSERT_NULL(protocore_plain_body_alloc(PROTOCORE_WORD_MAX));
     TEST_ASSERT_EQUAL_size_t(whole, plain->buf_available());
 
     // One word less than the most, because a cell has a whole number of words
-    void *const body = protocore_plain_body_alloc(most - sizeof(size_t));
+    void *const body = protocore_plain_body_alloc(most - sizeof(embed_address));
     TEST_ASSERT_NOT_NULL(body);
     TEST_ASSERT_GREATER_OR_EQUAL_size_t(PROTOCORE_PLAINTEXT_SCRATCH, plain->buf_available());
     void *const borrow = plain->temporary_buf_alloc(PROTOCORE_PLAIN_WORK_DIAG, protocore_plain_owner());

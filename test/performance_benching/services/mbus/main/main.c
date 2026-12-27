@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the wired M-Bus / EN 13757 codec (services/fieldbus/mbus): the
@@ -48,15 +48,15 @@ void dbench_run(void)
     MbusV.build_long_args.data = record_body;
     MbusV.build_long_args.data_len = (uint8_t)sizeof(record_body);
     Mbus.build_long(mbus_work);
-    size_t frame_len = MbusV.n;
+    embed_word frame_len = MbusV.n;
     static uint8_t out[16];
 
     for (;;)
     {
         DBENCH_BANNER("mbus");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         MbusFrame f;
-        size_t consumed = 0;
+        embed_word consumed = 0;
 
         // Short-frame builder (SND_NKE link reset): start/CS/stop over just C + A.
         MbusV.build_snd_nke_args.buf = out;
@@ -84,7 +84,7 @@ void dbench_run(void)
         // Variable-data record walker: one full pass over all 4 records (DIFE/VIFE + LVAR).
         DBENCH_OP(
             "Mbus.record_walk x4", 50000, do {
-                size_t p = 0;
+                embed_word p = 0;
                 MbusRecord r;
                 MbusV.record_next_args.body = record_body;
                 MbusV.record_next_args.len = sizeof(record_body);

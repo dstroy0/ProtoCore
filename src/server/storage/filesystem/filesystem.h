@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -91,7 +91,7 @@ EMBED_BEGIN_DECLS
  * @return bytes written, or 0 on overflow. The engine already knows the length. Thus it gives the
  *         length back, and the caller does not scan for it again. */
 
-size_t protocore_fs_join(const char *root, const char *dir, const char *name, char *out, size_t cap);
+embed_word protocore_fs_join(const char *root, const char *dir, const char *name, char *out, embed_word cap);
 
 /**
  * @brief Resolve a mount @p root + a request @p dir + a leaf @p name to an on-disk path in @p out. Refuse any `..`
@@ -104,7 +104,7 @@ size_t protocore_fs_join(const char *root, const char *dir, const char *name, ch
  * @return 0 on success, -1 on a traversal attempt (`..` present), -2 if the joined path would
  *         overflow @p out.
  */
-int protocore_fs_resolve(const char *root, const char *dir, const char *name, char *out, size_t cap);
+int protocore_fs_resolve(const char *root, const char *dir, const char *name, char *out, embed_word cap);
 
 // --- status ---------------------------------------------------------------------------------
 //
@@ -153,10 +153,10 @@ typedef struct
     protocore_mnt_mode mode;  ///< how an open asks for it
     void *buf;                ///< where a read lands, or what a write sends
     const void *wbuf;         ///< the bytes a write sends, when they are const
-    size_t n;                 ///< how many
+    embed_word n;             ///< how many
     uint64_t off;             ///< where a seek moves to
     char *name_out;           ///< where a directory read writes the entry name
-    size_t name_cap;          ///< how much room that has
+    embed_word name_cap;      ///< how much room that has
     protocore_mnt_stat *stat; ///< where a stat or a directory read lands its entry
 } FsIoArgs;
 

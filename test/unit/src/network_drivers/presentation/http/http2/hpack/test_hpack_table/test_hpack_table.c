@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HPACK field codec and its dynamic table
@@ -77,12 +77,12 @@ static const uint8_t C6_3[] = {0x88, 0xc1, 0x61, 0x96, 0xd0, 0x7a, 0xbe, 0x94, 0
 
 _Alignas(8) static uint8_t g_table[PROTOCORE_HPACK_BORROW];
 static char g_scratch[256];
-static size_t g_scratch_cap;
+static embed_word g_scratch_cap;
 static char g_list[1024];
-static size_t g_list_len;
+static embed_word g_list_len;
 static embed_bool g_refuse; // the emit refuses each field
 
-static void list_put(const char *text, size_t len)
+static void list_put(const char *text, embed_word len)
 {
     TEST_ASSERT_TRUE(g_list_len + len < sizeof(g_list));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_list + g_list_len, .src = text, .bytes = len);
@@ -91,7 +91,7 @@ static void list_put(const char *text, size_t len)
 }
 
 // Each field that a decode gives, as one "name: value" line.
-static embed_bool collect(void *ctx, const char *name, size_t name_len, const char *value, size_t value_len)
+static embed_bool collect(void *ctx, const char *name, embed_word name_len, const char *value, embed_word value_len)
 {
     (void)ctx;
     if (g_refuse)
@@ -111,7 +111,7 @@ static void table_init(uint32_t max_bytes)
     Hpack.dyn_init(g_table);
 }
 
-static embed_bool decode(const uint8_t *block, size_t len)
+static embed_bool decode(const uint8_t *block, embed_word len)
 {
     g_list_len = 0u;
     g_list[0] = '\0';
@@ -140,7 +140,7 @@ static void table_is(const char *expected, uint8_t count)
     TEST_ASSERT_FALSE(decode(&past, 1u));
 }
 
-static size_t encode(uint8_t *out, size_t cap, const char *name, const char *value)
+static embed_word encode(uint8_t *out, embed_word cap, const char *name, const char *value)
 {
     HpackV.encode_args.out = out;
     HpackV.encode_args.cap = cap;
@@ -207,8 +207,8 @@ static const char REQ_T1[] = ":authority: www.example.com\n";
 static const char REQ_T2[] = "cache-control: no-cache\n:authority: www.example.com\n";
 static const char REQ_T3[] = "custom-key: custom-value\ncache-control: no-cache\n:authority: www.example.com\n";
 
-static void three_requests(const uint8_t *first, size_t first_len, const uint8_t *second, size_t second_len,
-                           const uint8_t *third, size_t third_len)
+static void three_requests(const uint8_t *first, embed_word first_len, const uint8_t *second, embed_word second_len,
+                           const uint8_t *third, embed_word third_len)
 {
     TEST_ASSERT_TRUE(decode(first, first_len));
     TEST_ASSERT_EQUAL_STRING(REQ1, g_list);
@@ -249,8 +249,8 @@ static const char RESP_T3[] = "set-cookie: foo=ASDJKHQKBZXOQWEOPIUAXQWEOIU; max-
                               "content-encoding: gzip\ndate: Mon, 21 Oct 2013 20:13:22 GMT\n";
 
 // C.5 and C.6 set the maximum size of the table to 256 octets. Each block evicts the oldest entries that do not fit.
-static void three_responses(const uint8_t *first, size_t first_len, const uint8_t *second, size_t second_len,
-                            const uint8_t *third, size_t third_len)
+static void three_responses(const uint8_t *first, embed_word first_len, const uint8_t *second, embed_word second_len,
+                            const uint8_t *third, embed_word third_len)
 {
     table_init(256u);
     TEST_ASSERT_TRUE(decode(first, first_len));
@@ -437,7 +437,7 @@ void test_the_encoder_indexes_or_writes_a_literal(void)
     TEST_ASSERT_EQUAL_size_t(1u, encode(out, sizeof(out), ":status", "200"));
     TEST_ASSERT_EQUAL_HEX8(0x88, out[0]);
 
-    size_t n = encode(out, sizeof(out), "content-type", "text/plain");
+    embed_word n = encode(out, sizeof(out), "content-type", "text/plain");
     TEST_ASSERT_TRUE(n > 2u);
     TEST_ASSERT_EQUAL_HEX8(0x0F, out[0]); // index 31 is 15 and 16 in a 4 bit prefix
     TEST_ASSERT_EQUAL_HEX8(0x10, out[1]);

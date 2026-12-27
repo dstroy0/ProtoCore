@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the EnOcean ESP3 serial codec (services/radio/enocean/enocean.h).
@@ -43,7 +43,7 @@ void test_esp3_crc8_published_table(void)
         {0x08, 0x38}, {0x0F, 0x2D}, {0x10, 0x70}, {0x14, 0x6C}, {0x20, 0xE0}, {0x40, 0xC7},
         {0x55, 0xAC}, {0x7A, 0x61}, {0x80, 0x89}, {0xF6, 0xCC}, {0xFF, 0xF3},
     };
-    for (size_t i = 0; i < sizeof(TABLE) / sizeof(TABLE[0]); i++)
+    for (embed_word i = 0; i < sizeof(TABLE) / sizeof(TABLE[0]); i++)
     {
         const uint8_t one = TABLE[i].octet;
         uint8_t enocean_value = Enocean.esp3_crc8(enocean_work, &one, 1);
@@ -140,7 +140,7 @@ void test_esp3_build_parse_round_trip(void)
     static const protocore_esp3_type TYPES[] = {ESP3_RADIO_ERP1, ESP3_RESPONSE,       ESP3_RADIO_SUB_TEL,
                                                 ESP3_EVENT,      ESP3_COMMON_COMMAND, ESP3_SMART_ACK,
                                                 ESP3_REMOTE_MAN, ESP3_RADIO_ERP2};
-    for (size_t i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
+    for (embed_word i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
     {
         uint16_t enocean_u16 = Enocean.esp3_build(enocean_work, TYPES[i], DATA, 1, NULL, 0, wire, sizeof(wire));
         const uint16_t m = enocean_u16;
@@ -287,7 +287,7 @@ void test_erp1_round_trip(void)
     static const uint8_t RORGS[] = {PROTOCORE_ERP_RORG_RPS, PROTOCORE_ERP_RORG_1BS, PROTOCORE_ERP_RORG_4BS,
                                     PROTOCORE_ERP_RORG_VLD, PROTOCORE_ERP_RORG_MSC, PROTOCORE_ERP_RORG_ADT,
                                     PROTOCORE_ERP_RORG_UTE};
-    for (size_t i = 0; i < sizeof(RORGS); i++)
+    for (embed_word i = 0; i < sizeof(RORGS); i++)
     {
         for (uint8_t plen = 0; plen <= 4; plen++)
         {

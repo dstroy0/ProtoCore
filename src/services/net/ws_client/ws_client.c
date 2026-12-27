@@ -82,7 +82,7 @@ static const mmgr_field WSC_LOG_HANDSHAKE[] = {
 
 #if PROTOCORE_HAS_NET_STACK
 
-#define WSC_RING_SIZE ((size_t)PROTOCORE_WS_CLIENT_BUF_SIZE)
+#define WSC_RING_SIZE ((embed_word)PROTOCORE_WS_CLIENT_BUF_SIZE)
 #define WSC_RING_MASK (WSC_RING_SIZE - 1u)
 
 _Static_assert((PROTOCORE_WS_CLIENT_BUF_SIZE & (PROTOCORE_WS_CLIENT_BUF_SIZE - 1)) == 0,
@@ -101,14 +101,14 @@ struct WsClientStorage
     embed_bool established;       ///< the opening handshake completed (RFC 6455 sec 4.1)
     embed_bool secure;            ///< /secure/: the frames ride a TLS session (RFC 6455 sec 3)
 
-    uint8_t rx[WSC_RING_SIZE];  ///< inbound plaintext ring, filled by the pump
-    volatile size_t rx_head;    ///< where the pump writes
-    volatile size_t rx_tail;    ///< where the frame reader reads
-    uint8_t pkt[WSC_RING_SIZE]; ///< one frame copied out of the ring to parse
-    uint8_t tx[WSC_RING_SIZE];  ///< the handshake or the frame being sent
+    uint8_t rx[WSC_RING_SIZE];   ///< inbound plaintext ring, filled by the pump
+    volatile embed_word rx_head; ///< where the pump writes
+    volatile embed_word rx_tail; ///< where the frame reader reads
+    uint8_t pkt[WSC_RING_SIZE];  ///< one frame copied out of the ring to parse
+    uint8_t tx[WSC_RING_SIZE];   ///< the handshake or the frame being sent
 
     uint8_t msg[WSC_RING_SIZE]; ///< fragments joined into one message (RFC 6455 sec 5.4)
-    size_t msg_len;             ///< how much of it is filled
+    embed_word msg_len;         ///< how much of it is filled
     uint8_t msg_op;             ///< the opcode the first fragment carried
     embed_bool fragmented;      ///< a message has its first fragment and not its last one
     embed_bool ended;           ///< a Close frame went out, and no frame of the server counts behind it
@@ -172,7 +172,7 @@ void protocore_ws_client_accept_for_key(const uint8_t *work)
 {
     (void)work;
     char *accept = WsClientV.handshake.accept;
-    const size_t cap = WsClientV.handshake.accept_cap;
+    const embed_word cap = WsClientV.handshake.accept_cap;
     const char *key = WsClientV.handshake.key;
     if (!accept || cap == 0)
     {
@@ -184,8 +184,8 @@ void protocore_ws_client_accept_for_key(const uint8_t *work)
         return;
     }
     char concat[WSC_CONCAT_CAP];
-    const size_t klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = sizeof(concat));
-    const size_t glen = sizeof(WS_ACCEPT_GUID) - 1;
+    const embed_word klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = sizeof(concat));
+    const embed_word glen = sizeof(WS_ACCEPT_GUID) - 1;
     if (klen + glen >= sizeof(concat) || cap < PROTOCORE_WS_ACCEPT_CAP)
     {
         return;
@@ -217,14 +217,15 @@ static const char WSC_PATH_SET[] = WSC_LETTERS "-._~%!$&'()*+,;=:@/?";
 static const char WSC_TOKEN_SET[] = WSC_LETTERS "!#$%&'*+-.^_`|~";
 
 // Whether a text has this set of octets alone, and one of them at least.
-static embed_bool has_only(const char *text, size_t length, const char *set)
+static embed_bool has_only(const char *text, embed_word length, const char *set)
 {
     return (embed_bool)(length != 0u && EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length,
                                                    .other = set, .other_cap = MMGR_CARCER_MAX) >= length);
 }
 
 // Whether two texts of these lengths are the same.
-static embed_bool same_text(const char *one, size_t one_length, const char *other, size_t other_length, embed_bool ci)
+static embed_bool same_text(const char *one, embed_word one_length, const char *other, embed_word other_length,
+                            embed_bool ci)
 {
     return (embed_bool)(one_length == other_length && one_length != 0u &&
                         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = one, .other = other, .cap = one_length,
@@ -232,17 +233,18 @@ static embed_bool same_text(const char *one, size_t one_length, const char *othe
 }
 
 // Whether a list with commas has this element (RFC 9110 sec 5.6.1).
-static embed_bool list_has(const char *list, size_t length, const char *element, size_t element_length, embed_bool ci)
+static embed_bool list_has(const char *list, embed_word length, const char *element, embed_word element_length,
+                           embed_bool ci)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
         at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = list + at, .cap = length - at, .other = " \t,",
                          .other_cap = 4u);
-        const size_t whole = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = list + at, .cap = length - at,
-                                        .other = ",", .other_cap = 2u);
-        const size_t tail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = list + at, .cap = whole,
-                                       .other = " \t", .other_cap = 3u);
+        const embed_word whole = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = list + at, .cap = length - at,
+                                            .other = ",", .other_cap = 2u);
+        const embed_word tail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = list + at, .cap = whole,
+                                           .other = " \t", .other_cap = 3u);
         if (same_text(list + at, whole - tail, element, element_length, ci))
         {
             return EMBED_TRUE;
@@ -255,18 +257,18 @@ static embed_bool list_has(const char *list, size_t length, const char *element,
 // Whether the subprotocols that the application offers make a good list. RFC 6455 sec 4.1: "The elements that comprise
 // this value MUST be non-empty strings with characters in the range U+0021 to U+007E not including separator characters
 // as defined in [RFC2616] and MUST all be unique strings."
-static embed_bool offer_is_good(const char *offer, size_t whole)
+static embed_bool offer_is_good(const char *offer, embed_word whole)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at <= whole)
     {
         at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = offer + at, .cap = whole - at, .other = " \t",
                          .other_cap = 3u);
-        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = offer + at, .cap = whole - at,
-                                         .other = ",", .other_cap = 2u);
-        const size_t name = length - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = offer + at, .cap = length,
-                                                .other = " \t", .other_cap = 3u);
-        const size_t behind = at + length + 1u;
+        const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = offer + at, .cap = whole - at,
+                                             .other = ",", .other_cap = 2u);
+        const embed_word name = length - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = offer + at, .cap = length,
+                                                    .other = " \t", .other_cap = 3u);
+        const embed_word behind = at + length + 1u;
         if (!has_only(offer + at, name, WSC_TOKEN_SET) ||
             (behind < whole && list_has(offer + behind, whole - behind, offer + at, name, EMBED_FALSE)))
         {
@@ -292,11 +294,11 @@ static embed_bool request_is_good(void)
     {
         return EMBED_FALSE;
     }
-    const size_t host_length =
+    const embed_word host_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = PROTOCORE_WS_CLIENT_BUF_SIZE);
-    const size_t path_length =
+    const embed_word path_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PROTOCORE_WS_CLIENT_BUF_SIZE);
-    const size_t offer_length =
+    const embed_word offer_length =
         offer ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = offer, .cap = PROTOCORE_WS_CLIENT_BUF_SIZE) : 0u;
     return (embed_bool)(has_only(host, host_length, WSC_HOST_SET) && path[0] == '/' &&
                         has_only(path, path_length, WSC_PATH_SET) &&
@@ -326,7 +328,7 @@ void protocore_ws_client_build_opening_handshake(const uint8_t *work)
 {
     (void)work;
     uint8_t *out = WsClientV.buf.out;
-    const size_t cap = WsClientV.buf.cap;
+    const embed_word cap = WsClientV.buf.cap;
     const char *host = WsClientV.handshake.host;
     const char *resource_name = WsClientV.handshake.resource_name;
     const char *key = WsClientV.handshake.key;
@@ -337,7 +339,7 @@ void protocore_ws_client_build_opening_handshake(const uint8_t *work)
         return;
     }
     char *const sb_out = (char *)out;
-    size_t sb = 0;
+    embed_word sb = 0;
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = cap, .at = sb, .text = "GET ");
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = cap, .at = sb, .text = resource_name);
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = cap, .at = sb,
@@ -362,7 +364,7 @@ void protocore_ws_client_build_opening_handshake(const uint8_t *work)
     }
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = cap, .at = sb,
                     .text = "\r\nSec-WebSocket-Version: 13\r\n\r\n");
-    const size_t n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_out, .cap = cap, .at = sb);
+    const embed_word n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_out, .cap = cap, .at = sb);
     if (EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .out = sb_out, .cap = cap, .at = sb))
     {
         WsClientV.n = n;
@@ -372,25 +374,25 @@ void protocore_ws_client_build_opening_handshake(const uint8_t *work)
 // The value of the first field line at or behind @p from with the name @p name, and its length with no space around it.
 // NULL when no line has the name. A field line is "field-name ':' OWS field-value OWS" (RFC 9112 sec 5), and the case
 // of a field name does not count (RFC 9110 sec 5.1).
-static const char *field_value(const char *from, const char *end, const char *name, size_t *length)
+static const char *field_value(const char *from, const char *end, const char *name, embed_word *length)
 {
-    const size_t name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = WSC_FIELD_NAME_CAP);
-    size_t step = 1u;
+    const embed_word name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = WSC_FIELD_NAME_CAP);
+    embed_word step = 1u;
     for (const char *line = from; line < end && step != 0u; line += step)
     {
-        const size_t left = (size_t)(end - line);
-        const size_t whole =
+        const embed_word left = (embed_word)(end - line);
+        const embed_word whole =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = left, .other = "\r\n", .other_cap = 3u);
         if (whole > name_length && line[name_length] == ':' &&
             EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .other = name, .cap = name_length + 1u,
                        .ci = EMBED_TRUE))
         {
             const char *const value = line + name_length + 1u;
-            const size_t room = whole - name_length - 1u;
-            const size_t lead =
+            const embed_word room = whole - name_length - 1u;
+            const embed_word lead =
                 EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value, .cap = room, .other = " \t", .other_cap = 3u);
-            const size_t tail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = value + lead, .cap = room - lead,
-                                           .other = " \t", .other_cap = 3u);
+            const embed_word tail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = value + lead,
+                                               .cap = room - lead, .other = " \t", .other_cap = 3u);
             *length = room - lead - tail;
             return value + lead;
         }
@@ -402,10 +404,10 @@ static const char *field_value(const char *from, const char *end, const char *na
 }
 
 // The one value of a field that stands in the answer one time at most. False when it is there two times.
-static embed_bool one_field(const char *from, const char *end, const char *name, const char **value, size_t *length)
+static embed_bool one_field(const char *from, const char *end, const char *name, const char **value, embed_word *length)
 {
     *value = field_value(from, end, name, length);
-    size_t second = 0u;
+    embed_word second = 0u;
     return (embed_bool)(*value == NULL || field_value(*value + *length, end, name, &second) == NULL);
 }
 
@@ -419,7 +421,7 @@ static embed_bool one_field(const char *from, const char *end, const char *name,
 static embed_bool server_took_the_offer(const char *from, const char *end)
 {
     const char *value = NULL;
-    size_t length = 0u;
+    embed_word length = 0u;
     if (!one_field(from, end, "Sec-WebSocket-Extensions", &value, &length) || length != 0u)
     {
         return EMBED_FALSE;
@@ -429,7 +431,7 @@ static embed_bool server_took_the_offer(const char *from, const char *end)
         return EMBED_FALSE;
     }
     const char *const offer = WsClientV.handshake.subprotocol;
-    const size_t offer_length =
+    const embed_word offer_length =
         offer ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = offer, .cap = PROTOCORE_WS_CLIENT_BUF_SIZE) : 0u;
     return (embed_bool)(value == NULL || list_has(offer, offer_length, value, length, EMBED_FALSE));
 }
@@ -448,7 +450,7 @@ void protocore_ws_client_check_server_handshake(const uint8_t *work)
 {
     (void)work;
     const char *const text = (const char *)WsClientV.buf.in;
-    const size_t whole = WsClientV.buf.avail;
+    const embed_word whole = WsClientV.buf.avail;
     const char *const accept = WsClientV.handshake.accept;
     WsClientV.ok = EMBED_FALSE;
     if (!text || whole <= WSC_STATUS_MIN || !accept ||
@@ -464,7 +466,7 @@ void protocore_ws_client_check_server_handshake(const uint8_t *work)
         return;
     }
     const char *value = NULL;
-    size_t length = 0u;
+    embed_word length = 0u;
     if (!one_field(from, end, "Upgrade", &value, &length) ||
         !same_text(value, length, "websocket", sizeof("websocket") - 1u, EMBED_TRUE))
     {
@@ -480,7 +482,8 @@ void protocore_ws_client_check_server_handshake(const uint8_t *work)
     {
         return;
     }
-    const size_t accept_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = accept, .cap = PROTOCORE_WS_ACCEPT_CAP);
+    const embed_word accept_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = accept, .cap = PROTOCORE_WS_ACCEPT_CAP);
     WsClientV.ok = (embed_bool)(one_field(from, end, "Sec-WebSocket-Accept", &value, &length) &&
                                 same_text(value, length, accept, accept_length, EMBED_FALSE));
 }
@@ -506,17 +509,17 @@ void protocore_ws_client_build_frame(const uint8_t *work)
 {
     (void)work;
     uint8_t *out = WsClientV.buf.out;
-    const size_t cap = WsClientV.buf.cap;
+    const embed_word cap = WsClientV.buf.cap;
     const uint8_t opcode = WsClientV.frame.opcode;
     const uint8_t *payload = WsClientV.frame.payload;
-    const size_t len = WsClientV.frame.payload_len;
+    const embed_word len = WsClientV.frame.payload_len;
     const uint8_t *masking_key = WsClientV.frame.masking_key;
     WsClientV.n = 0;
     if (!out || !masking_key)
     {
         return;
     }
-    size_t hdr = 2 + 4; // the two fixed octets and the Masking-key
+    embed_word hdr = 2 + 4; // the two fixed octets and the Masking-key
     if (len >= WSC_LEN16 && len < 65536)
     {
         hdr += 2;
@@ -530,7 +533,7 @@ void protocore_ws_client_build_frame(const uint8_t *work)
         return;
     }
 
-    size_t i = 0;
+    embed_word i = 0;
     out[i++] = (uint8_t)(0x80u | (opcode & 0x0Fu));
     if (len < WSC_LEN16)
     {
@@ -552,7 +555,7 @@ void protocore_ws_client_build_frame(const uint8_t *work)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + i, .src = masking_key, .bytes = 4);
     i += 4;
-    for (size_t j = 0; j < len; j++)
+    for (embed_word j = 0; j < len; j++)
     {
         out[i + j] = (uint8_t)(payload[j] ^ masking_key[j & 3]);
     }
@@ -565,7 +568,7 @@ void protocore_ws_client_parse_frame(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = WsClientV.buf.in;
-    const size_t avail = WsClientV.buf.avail;
+    const embed_word avail = WsClientV.buf.avail;
     WsClientV.ok = EMBED_FALSE;
     WsClientV.frame.consumed = 0u;
     if (!buf || avail < 2)
@@ -576,7 +579,7 @@ void protocore_ws_client_parse_frame(const uint8_t *work)
     const uint8_t b1 = buf[1];
     const embed_bool masked = (b1 & 0x80) != 0;
     uint64_t len = b1 & 0x7F;
-    size_t off = 2;
+    embed_word off = 2;
     if (len == WSC_LEN16)
     {
         if (avail < off + 2)
@@ -609,10 +612,11 @@ void protocore_ws_client_parse_frame(const uint8_t *work)
     WsClientV.frame.rsv = (uint8_t)(b0 & 0x70u);
     WsClientV.frame.masked = masked;
     WsClientV.frame.payload_off = off;
-    // A length above 32 bits does not fit a size_t of the boards, and no buffer holds it. SIZE_MAX stands for it.
+    // A length above 32 bits does not fit an embed_word of the boards, and no buffer holds it. PROTOCORE_WORD_MAX
+    // stands for it.
     const embed_bool counts = (embed_bool)(len <= UINT32_MAX - WSC_FRAME_HDR_MAX);
-    WsClientV.frame.payload_len = counts ? (size_t)len : SIZE_MAX;
-    WsClientV.frame.consumed = counts ? off + (size_t)len : SIZE_MAX;
+    WsClientV.frame.payload_len = counts ? (embed_word)len : PROTOCORE_WORD_MAX;
+    WsClientV.frame.consumed = counts ? off + (embed_word)len : PROTOCORE_WORD_MAX;
     WsClientV.ok = (embed_bool)(counts && avail >= WsClientV.frame.consumed);
 }
 
@@ -621,39 +625,39 @@ void protocore_ws_client_parse_frame(const uint8_t *work)
 // ---------------------------------------------------------------------------
 #if PROTOCORE_HAS_NET_STACK
 
-static size_t ring_avail(uint8_t *work)
+static embed_word ring_avail(uint8_t *work)
 {
     return (WS_CLIENT_CTX(work)->rx_head + WSC_RING_SIZE - WS_CLIENT_CTX(work)->rx_tail) & WSC_RING_MASK;
 }
 
-static uint8_t ring_peek(uint8_t *work, size_t i)
+static uint8_t ring_peek(uint8_t *work, embed_word i)
 {
     return WS_CLIENT_CTX(work)->rx[(WS_CLIENT_CTX(work)->rx_tail + i) & WSC_RING_MASK];
 }
 
-static void ring_advance(uint8_t *work, size_t n)
+static void ring_advance(uint8_t *work, embed_word n)
 {
     WS_CLIENT_CTX(work)->rx_tail = (WS_CLIENT_CTX(work)->rx_tail + n) & WSC_RING_MASK;
 }
 
-static void ring_copy(uint8_t *work, uint8_t *dst, size_t n)
+static void ring_copy(uint8_t *work, uint8_t *dst, embed_word n)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         dst[i] = WS_CLIENT_CTX(work)->rx[(WS_CLIENT_CTX(work)->rx_tail + i) & WSC_RING_MASK];
     }
 }
 
-static void ring_write(uint8_t *work, const uint8_t *src, size_t n)
+static void ring_write(uint8_t *work, const uint8_t *src, embed_word n)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         WS_CLIENT_CTX(work)->rx[WS_CLIENT_CTX(work)->rx_head] = src[i];
         WS_CLIENT_CTX(work)->rx_head = (WS_CLIENT_CTX(work)->rx_head + 1) & WSC_RING_MASK;
     }
 }
 
-static embed_bool ws_tx_plain(uint8_t *work, const uint8_t *data, size_t len)
+static embed_bool ws_tx_plain(uint8_t *work, const uint8_t *data, embed_word len)
 {
     TcpClientV.cid = WS_CLIENT_CTX(work)->cid;
     TcpClientV.io.data = data;
@@ -668,7 +672,7 @@ static void ws_pump_plain(uint8_t *work)
     uint8_t tmp[WSC_PUMP_CHUNK];
     for (;;)
     {
-        const size_t room = (WSC_RING_SIZE - 1) - ring_avail(work);
+        const embed_word room = (WSC_RING_SIZE - 1) - ring_avail(work);
         if (room == 0)
         {
             break;
@@ -677,7 +681,7 @@ static void ws_pump_plain(uint8_t *work)
         TcpClientV.io.buf = tmp;
         TcpClientV.io.cap = room < sizeof(tmp) ? room : sizeof(tmp);
         TcpClient.read(protocore_tcp_client_span());
-        const size_t n = TcpClientV.n;
+        const embed_word n = TcpClientV.n;
         if (n == 0)
         {
             TcpClientV.cid = WS_CLIENT_CTX(work)->cid;
@@ -698,7 +702,7 @@ static void ws_pump(uint8_t *work)
 }
 
 // Send framed octets, through the TLS session when /secure/ is set.
-static embed_bool ws_tx(uint8_t *work, const uint8_t *data, size_t len)
+static embed_bool ws_tx(uint8_t *work, const uint8_t *data, embed_word len)
 {
     return ws_tx_plain(work, data, len);
 }
@@ -717,7 +721,7 @@ static embed_bool ws_tx(uint8_t *work, const uint8_t *data, size_t len)
 // by end applications that provide data."
 //
 // RFC 6455 sec 5.3: "the masking key MUST be derived from a strong source of entropy"
-static embed_bool ws_emit_frame(uint8_t *work, uint8_t opcode, const uint8_t *payload, size_t len)
+static embed_bool ws_emit_frame(uint8_t *work, uint8_t opcode, const uint8_t *payload, embed_word len)
 {
     if (!WS_CLIENT_CTX(work)->established)
     {
@@ -734,7 +738,7 @@ static embed_bool ws_emit_frame(uint8_t *work, uint8_t opcode, const uint8_t *pa
     WsClientV.buf.out = WS_CLIENT_CTX(work)->tx;
     WsClientV.buf.cap = sizeof(WS_CLIENT_CTX(work)->tx);
     protocore_ws_client_build_frame(work);
-    const size_t n = WsClientV.n;
+    const embed_word n = WsClientV.n;
     return n != 0 && ws_tx(work, WS_CLIENT_CTX(work)->tx, n);
 }
 
@@ -754,7 +758,7 @@ static void ws_close_transport(uint8_t *work)
 }
 
 // Sends a Close frame, and takes no more frames. The caller of the loop then closes the transport.
-static void ws_end(uint8_t *work, const uint8_t *body, size_t length)
+static void ws_end(uint8_t *work, const uint8_t *body, embed_word length)
 {
     ws_emit_frame(work, (uint8_t)WSC_OP_CLOSE, body, length);
     WS_CLIENT_CTX(work)->ended = EMBED_TRUE;
@@ -777,7 +781,7 @@ static void ws_fail(uint8_t *work, uint16_t code)
     ws_end(work, body, 2u);
 }
 
-static embed_bool is_utf8(const uint8_t *work, const uint8_t *text, size_t length)
+static embed_bool is_utf8(const uint8_t *work, const uint8_t *text, embed_word length)
 {
     Utf8V.args.s = text;
     Utf8V.args.n = length;
@@ -790,7 +794,7 @@ static embed_bool is_utf8(const uint8_t *work, const uint8_t *text, size_t lengt
 // Connection_."
 //
 // RFC 6455 sec 5.6: "the whole message MUST contain valid UTF-8."
-static void ws_deliver(uint8_t *work, uint8_t opcode, const uint8_t *payload, size_t length)
+static void ws_deliver(uint8_t *work, uint8_t opcode, const uint8_t *payload, embed_word length)
 {
     if (opcode == (uint8_t)WSC_OP_TEXT && !is_utf8(work, payload, length))
     {
@@ -845,7 +849,7 @@ static uint16_t ws_header_error(uint8_t *work)
         return WSC_CLOSE_PROTOCOL;
     }
     // The ring holds one octet less than its size, and the fragments of a message go into one buffer of that size.
-    const size_t before = fragmented ? WS_CLIENT_CTX(work)->msg_len : 0u;
+    const embed_word before = fragmented ? WS_CLIENT_CTX(work)->msg_len : 0u;
     const embed_bool fits = (embed_bool)(WsClientV.frame.consumed < WSC_RING_SIZE &&
                                          before + WsClientV.frame.payload_len <= sizeof(WS_CLIENT_CTX(work)->msg));
     return fits ? 0u : WSC_CLOSE_TOO_BIG;
@@ -872,7 +876,7 @@ static embed_bool is_close_code(uint16_t code)
 //
 // RFC 6455 sec 7.4.1: "1015 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
 // endpoint."
-static void ws_take_close(uint8_t *work, const uint8_t *body, size_t length)
+static void ws_take_close(uint8_t *work, const uint8_t *body, embed_word length)
 {
     if (length == 0u)
     {
@@ -911,7 +915,7 @@ static void ws_take_close(uint8_t *work, const uint8_t *body, size_t length)
 // defined by the opcode (frame-opcode) from Section 5.2."
 //
 // RFC 6455 sec 6.2: "Subsequent data frames MUST be interpreted as belonging to a new WebSocket message."
-static void ws_handle_frame(uint8_t *work, uint8_t opcode, embed_bool fin, const uint8_t *payload, size_t length)
+static void ws_handle_frame(uint8_t *work, uint8_t opcode, embed_bool fin, const uint8_t *payload, embed_word length)
 {
     if (opcode == (uint8_t)WSC_OP_CLOSE)
     {
@@ -956,19 +960,19 @@ static void ws_process_rx(uint8_t *work)
     ws_pump(work);
     while (WS_CLIENT_CTX(work)->established && !WS_CLIENT_CTX(work)->ended)
     {
-        const size_t avail = ring_avail(work);
+        const embed_word avail = ring_avail(work);
         // A frame header is at most WSC_FRAME_HDR_MAX octets. Thus peeking that many is enough to
         // parse one; the parse is handed the ring's real count to test the frame's completeness.
         uint8_t hdr[WSC_FRAME_HDR_MAX];
-        const size_t hn = avail < sizeof(hdr) ? avail : sizeof(hdr);
-        for (size_t i = 0; i < hn; i++)
+        const embed_word hn = avail < sizeof(hdr) ? avail : sizeof(hdr);
+        for (embed_word i = 0; i < hn; i++)
         {
             hdr[i] = ring_peek(work, i);
         }
         WsClientV.buf.in = hdr;
         WsClientV.buf.avail = avail;
         protocore_ws_client_parse_frame(work);
-        const size_t consumed = WsClientV.frame.consumed;
+        const embed_word consumed = WsClientV.frame.consumed;
         if (consumed == 0u)
         {
             return; // the header has not fully arrived
@@ -985,8 +989,8 @@ static void ws_process_rx(uint8_t *work)
         }
         const uint8_t opcode = WsClientV.frame.opcode;
         const embed_bool fin = WsClientV.frame.fin;
-        const size_t off = WsClientV.frame.payload_off;
-        const size_t plen = WsClientV.frame.payload_len;
+        const embed_word off = WsClientV.frame.payload_off;
+        const embed_word plen = WsClientV.frame.payload_len;
         ring_copy(work, WS_CLIENT_CTX(work)->pkt, consumed);
         ring_advance(work, consumed);
         ws_handle_frame(work, opcode, fin, WS_CLIENT_CTX(work)->pkt + off, plen);
@@ -1120,7 +1124,7 @@ void protocore_ws_client_connect(uint8_t *work)
     WsClientV.buf.out = WS_CLIENT_CTX(work)->tx;
     WsClientV.buf.cap = sizeof(WS_CLIENT_CTX(work)->tx);
     protocore_ws_client_build_opening_handshake(work);
-    const size_t n = WsClientV.n;
+    const embed_word n = WsClientV.n;
     if (n == 0 || !ws_tx(work, WS_CLIENT_CTX(work)->tx, n))
     {
         ws_close_transport(work);
@@ -1130,7 +1134,7 @@ void protocore_ws_client_connect(uint8_t *work)
     // The server's opening handshake ends at the empty line that closes its field section
     // (RFC 9112 sec 2.1).
     uint8_t resp[WSC_RESP_CAP];
-    size_t rlen = 0;
+    embed_word rlen = 0;
     embed_bool done = EMBED_FALSE;
     while (!done && !WS_CLIENT_CTX(work)->closed && now_ms() - began < WSC_CONNECT_TIMEOUT_MS)
     {
@@ -1173,7 +1177,7 @@ void protocore_ws_client_connect(uint8_t *work)
 void protocore_ws_client_send_text(uint8_t *work)
 {
     const char *text = WsClientV.msg.text;
-    const size_t len =
+    const embed_word len =
         text ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PROTOCORE_WS_CLIENT_BUF_SIZE) : 0;
     WsClientV.ok = ws_emit_frame(work, (uint8_t)WSC_OP_TEXT, (const uint8_t *)text, len);
 }

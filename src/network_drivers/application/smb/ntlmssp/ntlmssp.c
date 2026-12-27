@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -31,7 +31,7 @@ static void wr_field(uint8_t *f, uint16_t len, uint32_t off)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-size_t protocore_ntlmssp_build_negotiate(const uint8_t *work, uint8_t *buf, size_t cap, uint32_t flags)
+embed_word protocore_ntlmssp_build_negotiate(const uint8_t *work, uint8_t *buf, embed_word cap, uint32_t flags)
 {
     (void)work;
 
@@ -50,7 +50,8 @@ size_t protocore_ntlmssp_build_negotiate(const uint8_t *work, uint8_t *buf, size
     return 32;
 }
 
-embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t *msg, size_t len, NtlmChallenge *out)
+embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t *msg, embed_word len,
+                                             NtlmChallenge *out)
 {
     (void)work;
 
@@ -73,7 +74,7 @@ embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t 
         out->target_info_len = 0;
         return EMBED_TRUE;
     }
-    // The peer gives the offset. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    // The peer gives the offset. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
     if (ti_off > len || ti_len > len - ti_off) // target info out of bounds -> fail closed
     {
         return EMBED_FALSE;
@@ -85,7 +86,7 @@ embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t 
 
 // Give the UTF-16LE form of @p text to the @p cap octets at @p out, and its length to @p length. With NULL for @p out,
 // the call counts only. EMBED_FALSE when the text is not UTF-8.
-static embed_bool put_utf16le(const uint8_t *work, const char *text, uint8_t *out, size_t cap, size_t *length)
+static embed_bool put_utf16le(const uint8_t *work, const char *text, uint8_t *out, embed_word cap, embed_word *length)
 {
     Utf8V.utf16_args.text = text;
     Utf8V.utf16_args.out = out;
@@ -96,27 +97,27 @@ static embed_bool put_utf16le(const uint8_t *work, const char *text, uint8_t *ou
     return Utf8V.ok;
 }
 
-size_t protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, size_t cap, const uint8_t *lm_resp,
-                                            size_t lm_len, const uint8_t *nt_resp, size_t nt_len, const char *domain,
-                                            const char *user, const char *workstation, uint32_t flags,
-                                            embed_bool with_mic)
+embed_word protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, embed_word cap,
+                                                const uint8_t *lm_resp, embed_word lm_len, const uint8_t *nt_resp,
+                                                embed_word nt_len, const char *domain, const char *user,
+                                                const char *workstation, uint32_t flags, embed_bool with_mic)
 {
     // With a MIC, the fixed part carries an 8-byte Version and a 16-byte MIC before the payload (MS-NLMP
     // §2.2.1.3). The flags then include NTLMSSP_NEGOTIATE_VERSION. Thus the server knows of the Version.
-    const size_t HDR = with_mic ? 88 : 64;
+    const embed_word HDR = with_mic ? 88 : 64;
     if (with_mic)
     {
         flags |= NTLMSSP_NEGOTIATE_VERSION;
     }
-    size_t dlen = 0;
-    size_t ulen = 0;
-    size_t wlen = 0;
+    embed_word dlen = 0;
+    embed_word ulen = 0;
+    embed_word wlen = 0;
     if (!put_utf16le(work, domain, NULL, 0, &dlen) || !put_utf16le(work, user, NULL, 0, &ulen) ||
         !put_utf16le(work, workstation, NULL, 0, &wlen))
     {
         return 0;
     }
-    size_t total = HDR + lm_len + nt_len + dlen + ulen + wlen; // session key empty
+    embed_word total = HDR + lm_len + nt_len + dlen + ulen + wlen; // session key empty
     // A response length without a response has no octets to copy. Thus the call refuses it, and the message
     // carries no octets that the call did not write.
     if (!buf || total > cap || (lm_len && !lm_resp) || (nt_len && !nt_resp))
@@ -140,29 +141,29 @@ size_t protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, s
     }
 
     // Lay out the payload after the fixed header, then point each field at it.
-    size_t off = HDR;
-    size_t lm_off = off;
+    embed_word off = HDR;
+    embed_word lm_off = off;
     if (lm_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + off, .src = lm_resp, .bytes = lm_len);
     }
     off += lm_len;
-    size_t nt_off = off;
+    embed_word nt_off = off;
     if (nt_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + off, .src = nt_resp, .bytes = nt_len);
     }
     off += nt_len;
-    size_t dom_off = off;
+    embed_word dom_off = off;
     (void)put_utf16le(work, domain, buf + off, dlen, &dlen); // the count above gave its length
     off += dlen;
-    size_t usr_off = off;
+    embed_word usr_off = off;
     (void)put_utf16le(work, user, buf + off, ulen, &ulen); // the count above gave its length
     off += ulen;
-    size_t wks_off = off;
+    embed_word wks_off = off;
     (void)put_utf16le(work, workstation, buf + off, wlen, &wlen); // the count above gave its length
     off += wlen;
-    size_t key_off = off; // EncryptedRandomSessionKey empty
+    embed_word key_off = off; // EncryptedRandomSessionKey empty
 
     wr_field(buf + 12, (uint16_t)lm_len, (uint32_t)lm_off); // LmChallengeResponseFields
     wr_field(buf + 20, (uint16_t)nt_len, (uint32_t)nt_off); // NtChallengeResponseFields

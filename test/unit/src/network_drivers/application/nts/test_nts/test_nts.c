@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Network Time Security wire codec (network_drivers/application/nts/nts.h).
@@ -66,7 +66,7 @@ void test_ke_length_counts_body_only_ef_counts_whole_field(void)
     NtsV.ke_record_args.out = rec;
     NtsV.ke_record_args.cap = sizeof(rec);
     Nts.ke_record(nts_work);
-    size_t rn = NtsV.n;
+    embed_word rn = NtsV.n;
     TEST_ASSERT_EQUAL_size_t(6, rn);
     TEST_ASSERT_EQUAL_UINT16(2, be16(rec + 2));
 
@@ -76,7 +76,7 @@ void test_ke_length_counts_body_only_ef_counts_whole_field(void)
     NtsV.ef_args.out = ef;
     NtsV.ef_args.cap = sizeof(ef);
     Nts.ef(nts_work);
-    size_t en = NtsV.n;
+    embed_word en = NtsV.n;
     TEST_ASSERT_EQUAL_size_t(8, en);
     TEST_ASSERT_EQUAL_UINT16(8, be16(ef + 2));
     TEST_ASSERT_EQUAL_HEX8(0x00, ef[6]);
@@ -97,7 +97,7 @@ void test_ke_record_field_layout(void)
     NtsV.ke_record_args.out = out;
     NtsV.ke_record_args.cap = sizeof(out);
     Nts.ke_record(nts_work);
-    size_t n = NtsV.n;
+    embed_word n = NtsV.n;
     static const uint8_t WANT[6] = {0x80, 0x01, 0x00, 0x02, 0x00, 0x00};
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, n);
@@ -118,7 +118,7 @@ void test_ke_record_critical_bit_is_separable_from_the_type(void)
     NtsV.ke_record_args.out = out;
     NtsV.ke_record_args.cap = sizeof(out);
     Nts.ke_record(nts_work);
-    size_t n = NtsV.n;
+    embed_word n = NtsV.n;
     TEST_ASSERT_EQUAL_size_t(4, n);
     TEST_ASSERT_EQUAL_INT(0, rec_critical(out));
     TEST_ASSERT_EQUAL_UINT16(NTS_KE_AEAD_ALGORITHM, rec_type(out));
@@ -173,7 +173,7 @@ void test_ke_request_is_the_three_records_the_rfc_requires(void)
     NtsV.ke_request_args.out = out;
     NtsV.ke_request_args.cap = sizeof(out);
     Nts.ke_request(nts_work);
-    size_t n = NtsV.n;
+    embed_word n = NtsV.n;
     static const uint8_t WANT[16] = {0x80, 0x01, 0x00, 0x02, 0x00, 0x00, 0x80, 0x04,
                                      0x00, 0x02, 0x00, 0x0F, 0x80, 0x00, 0x00, 0x00};
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
@@ -185,10 +185,10 @@ typedef struct
     int count;
     uint16_t type[8];
     embed_bool critical[8];
-    size_t body_len[8];
+    embed_word body_len[8];
 } Records;
 
-static void collect(embed_bool critical, uint16_t type, const uint8_t *body, size_t body_len, void *arg)
+static void collect(embed_bool critical, uint16_t type, const uint8_t *body, embed_word body_len, void *arg)
 {
     (void)body;
     Records *r = (Records *)arg;
@@ -209,7 +209,7 @@ void test_ke_parse_recovers_the_request_it_was_built_from(void)
     NtsV.ke_request_args.out = req;
     NtsV.ke_request_args.cap = sizeof(req);
     Nts.ke_request(nts_work);
-    size_t n = NtsV.n;
+    embed_word n = NtsV.n;
     Records r;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&r), .val = (uint8_t)(0), .bytes = (sizeof(r)));
     NtsV.ke_parse_args.buf = req;
@@ -351,7 +351,7 @@ void test_every_extension_field_is_word_aligned(void)
 {
     static const uint8_t V[64] = {0};
     uint8_t out[128];
-    for (size_t len = 0; len <= 64; len++)
+    for (embed_word len = 0; len <= 64; len++)
     {
         NtsV.ef_args.field_type = NTS_EF_COOKIE;
         NtsV.ef_args.value = len ? V : NULL;
@@ -359,7 +359,7 @@ void test_every_extension_field_is_word_aligned(void)
         NtsV.ef_args.out = out;
         NtsV.ef_args.cap = sizeof(out);
         Nts.ef(nts_work);
-        size_t n = NtsV.n;
+        embed_word n = NtsV.n;
         TEST_ASSERT_EQUAL_size_t(0, n & 3u);
         TEST_ASSERT_TRUE(n >= 4 + len);
         TEST_ASSERT_TRUE(n < 4 + len + 4);

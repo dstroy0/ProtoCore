@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the MELSEC MC binary 3E codec (services/fieldbus/melsec/melsec.h).
@@ -63,7 +63,7 @@ void test_mitsubishi_batch_read_example(void)
     MelsecV.build_read_args.points = 2;
     MelsecV.build_read_args.monitoring_timer = 0x0010;
     Melsec.build_read(melsec_work);
-    size_t n = MelsecV.n;
+    embed_word n = MelsecV.n;
     TEST_ASSERT_EQUAL_UINT(MELSEC_3E_READ_REQ_LEN, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(MITSUBISHI_REQ, buf, MELSEC_3E_READ_REQ_LEN);
 
@@ -143,7 +143,7 @@ void test_device_code_list(void)
 
     // The device code is one octet in the frame, written whatever it is.
     uint8_t buf[64];
-    for (size_t i = 0; i < 4; i++)
+    for (embed_word i = 0; i < 4; i++)
     {
         static const uint8_t CODES[4] = {MELSEC_DEV_D, MELSEC_DEV_M, MELSEC_DEV_X, MELSEC_DEV_CN};
         MelsecV.build_read_args.buf = buf;
@@ -197,7 +197,7 @@ void test_batch_write_command_and_length(void)
     MelsecV.build_write_args.data = DATA;
     MelsecV.build_write_args.data_len = sizeof(DATA);
     Melsec.build_write(melsec_work);
-    size_t n = MelsecV.n;
+    embed_word n = MelsecV.n;
     TEST_ASSERT_EQUAL_UINT(MELSEC_3E_READ_REQ_LEN + sizeof(DATA), n);
 
     TEST_ASSERT_EQUAL_UINT16(MELSEC_3E_READ_REQ_DATA_LEN + sizeof(DATA), (uint16_t)(buf[7] | (buf[8] << 8)));
@@ -235,7 +235,7 @@ void test_write_with_no_data(void)
     MelsecV.build_write_args.data = NULL;
     MelsecV.build_write_args.data_len = 0;
     Melsec.build_write(melsec_work);
-    size_t n = MelsecV.n;
+    embed_word n = MelsecV.n;
     TEST_ASSERT_EQUAL_UINT(MELSEC_3E_READ_REQ_LEN, n);
     TEST_ASSERT_EQUAL_UINT16(MELSEC_3E_READ_REQ_DATA_LEN, (uint16_t)(buf[7] | (buf[8] << 8)));
 }
@@ -334,7 +334,7 @@ void test_response_length_field_is_validated(void)
     TEST_ASSERT_FALSE(MelsecV.ok);
 
     // the parse refuses a frame shorter than subheader..end code
-    for (size_t n = 0; n < MELSEC_3E_RES_MIN_LEN; n++)
+    for (embed_word n = 0; n < MELSEC_3E_RES_MIN_LEN; n++)
     {
         MelsecV.parse_response_args.buf = MITSUBISHI_RES;
         MelsecV.parse_response_args.len = n;
@@ -351,7 +351,7 @@ void test_builders_refuse_bad_arguments(void)
     uint8_t buf[64];
     static const uint8_t DATA[4] = {1, 2, 3, 4};
 
-    for (size_t cap = 0; cap < MELSEC_3E_READ_REQ_LEN; cap++)
+    for (embed_word cap = 0; cap < MELSEC_3E_READ_REQ_LEN; cap++)
     {
         MelsecV.build_read_args.buf = buf;
         MelsecV.build_read_args.cap = cap;
@@ -410,7 +410,7 @@ void test_builders_refuse_bad_arguments(void)
     MelsecV.build_write_args.points = 2;
     MelsecV.build_write_args.monitoring_timer = 0;
     MelsecV.build_write_args.data = DATA;
-    MelsecV.build_write_args.data_len = (size_t)0xFFFFu - MELSEC_3E_READ_REQ_DATA_LEN + 1u;
+    MelsecV.build_write_args.data_len = (embed_word)0xFFFFu - MELSEC_3E_READ_REQ_DATA_LEN + 1u;
     Melsec.build_write(melsec_work);
     TEST_ASSERT_EQUAL_UINT(0u, MelsecV.n);
 

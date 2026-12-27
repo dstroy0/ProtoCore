@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,8 +27,8 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
-    size_t pos;
+    embed_word cap;
+    embed_word pos;
     embed_bool overflow;
     uint8_t scalar[8];
 } Lwm2mTlvWriteCursor;
@@ -37,8 +37,8 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
-    size_t pos;
+    embed_word len;
+    embed_word pos;
 } Lwm2mTlvReadCursor;
 
 /**
@@ -67,7 +67,7 @@ EMBED_STATIC_ASSERT(LWM2M_TLV_OFF_CTX + sizeof(struct Lwm2mTlvStorage) <= PROTOC
         default: (struct Lwm2mTlvStorage *)(void *)((w) + LWM2M_TLV_OFF_CTX))
 
 // The shortest Integer width holding v: 1, 2, 4 or 8 octets (LwM2M Core Appendix C Table C.-2).
-static size_t integer_octets(int64_t v)
+static embed_word integer_octets(int64_t v)
 {
     if (v >= -128 && v <= 127)
     {
@@ -85,9 +85,9 @@ static size_t integer_octets(int64_t v)
 }
 
 // Lay the low n octets of bits down most significant first: network byte order.
-static void store_be(uint8_t *dst, uint64_t bits, size_t n)
+static void store_be(uint8_t *dst, uint64_t bits, embed_word n)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         dst[i] = (uint8_t)(bits >> (8 * (n - 1 - i)));
     }
@@ -135,7 +135,7 @@ void protocore_lwm2m_tlv_write(uint8_t *work)
 {
     Lwm2mTlvWriteCursor *w = &LWM2M_TLV_CTX(work)->w;
     const uint8_t *value = Lwm2mTlvV.val.opaque;
-    const size_t value_len = Lwm2mTlvV.val.len;
+    const embed_word value_len = Lwm2mTlvV.val.len;
     Lwm2mTlvV.ok = EMBED_FALSE;
     if (value_len && !value)
     {
@@ -149,7 +149,7 @@ void protocore_lwm2m_tlv_write(uint8_t *work)
         type |= LWM2M_TLV_ID16_FLAG;
     }
 
-    size_t lenbytes;
+    embed_word lenbytes;
     if (value_len <= LWM2M_TLV_INLINE_LEN_MASK) // 0..7 rides in bits 2-0 (type of Length 00)
     {
         lenbytes = 0;
@@ -175,7 +175,7 @@ void protocore_lwm2m_tlv_write(uint8_t *work)
         return;
     }
 
-    size_t need = 1 + (id16 ? 2 : 1) + lenbytes + value_len;
+    embed_word need = 1 + (id16 ? 2 : 1) + lenbytes + value_len;
     if (w->overflow || w->pos + need > w->cap)
     {
         w->overflow = EMBED_TRUE;
@@ -201,7 +201,7 @@ void protocore_lwm2m_tlv_write(uint8_t *work)
 // Stage the Integer in its shortest width and emit it.
 void protocore_lwm2m_tlv_write_integer(uint8_t *work)
 {
-    const size_t n = integer_octets(Lwm2mTlvV.val.integer_value);
+    const embed_word n = integer_octets(Lwm2mTlvV.val.integer_value);
     store_be(LWM2M_TLV_CTX(work)->w.scalar, (uint64_t)Lwm2mTlvV.val.integer_value, n);
     Lwm2mTlvV.val.opaque = LWM2M_TLV_CTX(work)->w.scalar;
     Lwm2mTlvV.val.len = n;
@@ -266,14 +266,14 @@ void protocore_lwm2m_tlv_next(uint8_t *work)
 {
     const Lwm2mTlvReadCursor *r = &LWM2M_TLV_CTX(work)->r;
     const uint8_t *buf = r->buf;
-    const size_t len = r->len;
+    const embed_word len = r->len;
     Lwm2mTlvV.ok = EMBED_FALSE;
     if (!buf || r->pos >= len)
     {
         return;
     }
 
-    size_t p = r->pos;
+    embed_word p = r->pos;
     uint8_t type = buf[p++];
     embed_bool id16 = (type & LWM2M_TLV_ID16_FLAG) != 0;
     if (p + (id16 ? 2u : 1u) > len)
@@ -287,7 +287,7 @@ void protocore_lwm2m_tlv_next(uint8_t *work)
     }
 
     uint8_t lentype = (uint8_t)((type >> LWM2M_TLV_LENTYPE_SHIFT) & LWM2M_TLV_LENTYPE_MASK);
-    size_t value_len;
+    embed_word value_len;
     if (lentype == 0)
     {
         value_len = type & LWM2M_TLV_INLINE_LEN_MASK; // no Length field: bits 2-0 are the Length
@@ -322,14 +322,14 @@ void protocore_lwm2m_tlv_value_integer(const uint8_t *work)
 {
     (void)work;
     const uint8_t *value = Lwm2mTlvV.val.opaque;
-    const size_t len = Lwm2mTlvV.val.len;
+    const embed_word len = Lwm2mTlvV.val.len;
     Lwm2mTlvV.ok = EMBED_FALSE;
     if (!value || (len != 1 && len != 2 && len != 4 && len != 8))
     {
         return;
     }
     int64_t v = (value[0] & 0x80) ? -1 : 0; // sign-extend from the most significant bit
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         v = (int64_t)(((uint64_t)v << 8) | value[i]);
     }

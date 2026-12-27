@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -224,7 +224,7 @@ static void wr16(uint8_t *p, uint16_t v)
 }
 
 // Build an exception PDU (fc|0x80, code). Always 2 bytes.
-static size_t pdu_exception(ModbusFunction fc, ModbusException code, uint8_t *out)
+static embed_word pdu_exception(ModbusFunction fc, ModbusException code, uint8_t *out)
 {
     out[0] = (uint8_t)((uint8_t)fc | 0x80);
     out[1] = (uint8_t)code;
@@ -234,8 +234,8 @@ static size_t pdu_exception(ModbusFunction fc, ModbusException code, uint8_t *ou
 // Process one PDU (function code + data) against the data model. Returns the
 // response PDU length, or 0 if it cannot fit (caller treats 0 as "send nothing").
 // A request whose response does not fit in @p out_cap changes no state.
-static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, size_t pdu_len, uint8_t *out,
-                                           size_t out_cap)
+static embed_word protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, embed_word pdu_len, uint8_t *out,
+                                               embed_word out_cap)
 {
     // Both callers give at least one PDU byte. The TCP path refuses len < 2 before pdu_len = len - 1, and the RTU
     // path refuses req_len < 4 before pdu_len = req_len - 3. This guard holds the contract for each caller.
@@ -279,7 +279,7 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_ADDRESS, out);
         }
         uint8_t bytes = (uint8_t)((qty + 7) / 8);
-        if ((size_t)2 + bytes > out_cap)
+        if ((embed_word)2 + bytes > out_cap)
         {
             return 0;
         }
@@ -293,7 +293,7 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
                 out[2 + (i >> 3)] |= (uint8_t)(1u << (i & 7));
             }
         }
-        return (size_t)2 + bytes;
+        return (embed_word)2 + bytes;
     }
 
     // FC3/FC4: read up to 125 16-bit holding / input registers, big-endian.
@@ -321,7 +321,7 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_ADDRESS, out);
         }
         uint8_t bytes = (uint8_t)(qty * 2);
-        if ((size_t)2 + bytes > out_cap)
+        if ((embed_word)2 + bytes > out_cap)
         {
             return 0;
         }
@@ -331,7 +331,7 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         {
             wr16(out + 2 + i * 2, src[start + i]);
         }
-        return (size_t)2 + bytes;
+        return (embed_word)2 + bytes;
     }
 
     // FC5: write one coil (value 0xFF00 = on, 0x0000 = off); echo the request back.
@@ -397,7 +397,7 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         uint16_t start = rd16(pdu + 1);
         uint16_t qty = rd16(pdu + 3);
         uint8_t bc = pdu[5];
-        if (qty < 1 || qty > 1968 || bc != (uint8_t)((qty + 7) / 8) || pdu_len < (size_t)6 + bc)
+        if (qty < 1 || qty > 1968 || bc != (uint8_t)((qty + 7) / 8) || pdu_len < (embed_word)6 + bc)
         {
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_VALUE, out);
         }
@@ -433,7 +433,7 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         uint16_t start = rd16(pdu + 1);
         uint16_t qty = rd16(pdu + 3);
         uint8_t bc = pdu[5];
-        if (qty < 1 || qty > 123 || bc != (uint8_t)(qty * 2) || pdu_len < (size_t)6 + bc)
+        if (qty < 1 || qty > 123 || bc != (uint8_t)(qty * 2) || pdu_len < (embed_word)6 + bc)
         {
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_VALUE, out);
         }
@@ -499,7 +499,7 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         uint16_t w_qty = rd16(pdu + 7);
         uint8_t w_bc = pdu[9];
         if (r_qty < 1 || r_qty > 125 || w_qty < 1 || w_qty > 121 || w_bc != (uint8_t)(w_qty * 2) ||
-            pdu_len < (size_t)10 + w_bc)
+            pdu_len < (embed_word)10 + w_bc)
         {
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_VALUE, out);
         }
@@ -509,7 +509,7 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
             return pdu_exception(fc, MODBUS_EX_ILLEGAL_DATA_ADDRESS, out);
         }
         uint8_t r_bytes = (uint8_t)(r_qty * 2);
-        if ((size_t)2 + r_bytes > out_cap)
+        if ((embed_word)2 + r_bytes > out_cap)
         {
             return 0;
         }
@@ -527,7 +527,7 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
         {
             wr16(out + 2 + i * 2, MODBUS_CTX(work)->holding[r_start + i]);
         }
-        return (size_t)2 + r_bytes;
+        return (embed_word)2 + r_bytes;
     }
 
     // Any unsupported function code: reply with the ILLEGAL FUNCTION exception.
@@ -539,9 +539,9 @@ static size_t protocore_modbus_process_pdu(uint8_t *work, const uint8_t *pdu, si
 void protocore_modbus_process_adu(uint8_t *work)
 {
     const uint8_t *req = ModbusV.process_adu_args.req;
-    size_t req_len = ModbusV.process_adu_args.req_len;
+    embed_word req_len = ModbusV.process_adu_args.req_len;
     uint8_t *resp = ModbusV.process_adu_args.resp;
-    size_t protocore_resp_cap = ModbusV.process_adu_args.protocore_resp_cap;
+    embed_word protocore_resp_cap = ModbusV.process_adu_args.protocore_resp_cap;
 
     if (req_len < 8 || protocore_resp_cap < 8)
     {
@@ -559,16 +559,16 @@ void protocore_modbus_process_adu(uint8_t *work)
         ModbusV.n = 0; // not Modbus
         return;
     }
-    if (len < 2 || (size_t)6 + len > req_len)
+    if (len < 2 || (embed_word)6 + len > req_len)
     {
         ModbusV.n = 0; // length field disagrees with the frame
         return;
     }
 
     const uint8_t *pdu = req + 7;
-    size_t pdu_len = (size_t)len - 1; // len counts the unit id + the PDU
+    embed_word pdu_len = (embed_word)len - 1; // len counts the unit id + the PDU
 
-    size_t rlen = protocore_modbus_process_pdu(work, pdu, pdu_len, resp + 7, protocore_resp_cap - 7);
+    embed_word rlen = protocore_modbus_process_pdu(work, pdu, pdu_len, resp + 7, protocore_resp_cap - 7);
     if (rlen == 0)
     {
         ModbusV.n = 0;
@@ -584,7 +584,7 @@ void protocore_modbus_process_adu(uint8_t *work)
 
 #if PROTOCORE_ENABLE_MODBUS_RTU
 // CRC16-Modbus (init 0xFFFF, reflected poly 0xA001); transmitted low byte first.
-static uint16_t protocore_modbus_crc16(const uint8_t *data, size_t len)
+static uint16_t protocore_modbus_crc16(const uint8_t *data, embed_word len)
 {
     CrcV.args.params = &PROTOCORE_CRC16_MODBUS;
     CrcV.args.data = data;
@@ -596,9 +596,9 @@ static uint16_t protocore_modbus_crc16(const uint8_t *data, size_t len)
 void protocore_modbus_rtu_process_adu(uint8_t *work)
 {
     const uint8_t *req = ModbusV.rtu_process_adu_args.req;
-    size_t req_len = ModbusV.rtu_process_adu_args.req_len;
+    embed_word req_len = ModbusV.rtu_process_adu_args.req_len;
     uint8_t *resp = ModbusV.rtu_process_adu_args.resp;
-    size_t protocore_resp_cap = ModbusV.rtu_process_adu_args.protocore_resp_cap;
+    embed_word protocore_resp_cap = ModbusV.rtu_process_adu_args.protocore_resp_cap;
     uint8_t my_addr = ModbusV.rtu_process_adu_args.my_addr;
 
     if (req_len < 4 || protocore_resp_cap < 4) // addr(1) + min PDU(1) + CRC(2)
@@ -625,9 +625,9 @@ void protocore_modbus_rtu_process_adu(uint8_t *work)
     }
 
     const uint8_t *pdu = req + 1;
-    size_t pdu_len = req_len - 3; // strip addr + 2 CRC bytes
+    embed_word pdu_len = req_len - 3; // strip addr + 2 CRC bytes
 
-    size_t rlen =
+    embed_word rlen =
         protocore_modbus_process_pdu(work, pdu, pdu_len, resp + 1, protocore_resp_cap - 3); // leave addr + CRC room
     if (rlen == 0)
     {
@@ -655,11 +655,11 @@ void protocore_modbus_rtu_process_adu(uint8_t *work)
 #if PROTOCORE_HAS_NET_STACK
 
 // The ADU length that mbap_frame_total gives for a header that is not one of Modbus TCP.
-#define MODBUS_FRAME_BAD ((size_t)~(size_t)0u)
+#define MODBUS_FRAME_BAD ((embed_word) ~(embed_word)0u)
 
 // The length of the ADU at the front of the rx ring, from its MBAP header. It is 0 while the header and a function
 // code are not in the ring yet. It is MODBUS_FRAME_BAD when the header is not one of Modbus TCP.
-static size_t mbap_frame_total(uint8_t *work, uint8_t slot, size_t avail)
+static embed_word mbap_frame_total(uint8_t *work, uint8_t slot, embed_word avail)
 {
     if (avail < 8) // MBAP (7) + at least a function code
     {
@@ -674,7 +674,7 @@ static size_t mbap_frame_total(uint8_t *work, uint8_t slot, size_t avail)
     {
         return MODBUS_FRAME_BAD;
     }
-    return (size_t)6 + len;
+    return (embed_word)6 + len;
 }
 
 void protocore_modbus_rx(uint8_t *work)
@@ -684,8 +684,8 @@ void protocore_modbus_rx(uint8_t *work)
     // Frame complete ADUs out of the rx ring; a partial frame stays buffered.
     for (;;)
     {
-        const size_t avail = conn_io_available(slot);
-        const size_t frame_total = mbap_frame_total(work, slot, avail);
+        const embed_word avail = conn_io_available(slot);
+        const embed_word frame_total = mbap_frame_total(work, slot, avail);
         if (frame_total == MODBUS_FRAME_BAD)
         {
             conn_io_close(slot); // not a Modbus TCP frame - drop the connection
@@ -704,7 +704,7 @@ void protocore_modbus_rx(uint8_t *work)
         ModbusV.process_adu_args.resp = MODBUS_CTX(work)->resp;
         ModbusV.process_adu_args.protocore_resp_cap = sizeof(MODBUS_CTX(work)->resp);
         protocore_modbus_process_adu(work);
-        size_t rl = ModbusV.n;
+        embed_word rl = ModbusV.n;
         if (rl)
         {
             conn_io_send(slot, MODBUS_CTX(work)->resp, rl);

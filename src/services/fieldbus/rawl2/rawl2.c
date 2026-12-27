@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,16 +28,16 @@ void protocore_rawl2_build(const uint8_t *work)
     const uint8_t *src = Rawl2V.build_args.src;
     uint16_t ethertype = Rawl2V.build_args.ethertype;
     const uint8_t *payload = Rawl2V.build_args.payload;
-    size_t payload_len = Rawl2V.build_args.payload_len;
+    embed_word payload_len = Rawl2V.build_args.payload_len;
     uint8_t *out = Rawl2V.build_args.out;
-    size_t cap = Rawl2V.build_args.cap;
+    embed_word cap = Rawl2V.build_args.cap;
 
     if (!dst || !src || !out || (payload_len && !payload))
     {
         Rawl2V.n = 0;
         return;
     }
-    size_t n = ETH_HDR_LEN + payload_len;
+    embed_word n = ETH_HDR_LEN + payload_len;
     if (n > cap)
     {
         Rawl2V.n = 0;
@@ -64,16 +64,16 @@ void protocore_rawl2_build_vlan(const uint8_t *work)
     uint16_t vid = Rawl2V.build_vlan_args.vid;
     uint16_t ethertype = Rawl2V.build_vlan_args.ethertype;
     const uint8_t *payload = Rawl2V.build_vlan_args.payload;
-    size_t payload_len = Rawl2V.build_vlan_args.payload_len;
+    embed_word payload_len = Rawl2V.build_vlan_args.payload_len;
     uint8_t *out = Rawl2V.build_vlan_args.out;
-    size_t cap = Rawl2V.build_vlan_args.cap;
+    embed_word cap = Rawl2V.build_vlan_args.cap;
 
     if (!dst || !src || !out || (payload_len && !payload))
     {
         Rawl2V.n = 0;
         return;
     }
-    size_t n = ETH_VLAN_HDR_LEN + payload_len;
+    embed_word n = ETH_VLAN_HDR_LEN + payload_len;
     if (n > cap)
     {
         Rawl2V.n = 0;
@@ -99,7 +99,7 @@ void protocore_rawl2_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *frame = Rawl2V.parse_args.frame;
-    size_t len = Rawl2V.parse_args.len;
+    embed_word len = Rawl2V.parse_args.len;
     EthFrame *out = Rawl2V.parse_args.out;
 
     if (!frame || !out || len < ETH_HDR_LEN)
@@ -141,7 +141,7 @@ void protocore_rawl2_fcs(const uint8_t *work)
 {
     (void)work;
     const uint8_t *bytes = Rawl2V.fcs_args.bytes;
-    size_t len = Rawl2V.fcs_args.len;
+    embed_word len = Rawl2V.fcs_args.len;
 
     // CRC-32/ISO-HDLC (the Ethernet FCS): reflected poly 0xEDB88320, init/xorout 0xFFFFFFFF.
     CrcV.args.params = &PROTOCORE_CRC32_ISO_HDLC;

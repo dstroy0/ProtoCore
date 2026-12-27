@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -72,7 +72,7 @@ embed_bool protocore_dbm_put(struct protocore_dbm *db, const char *key, uint16_t
  * @brief Fetch @p key's value into @p buf (up to @p cap).
  * @return the value length on success, or -1 if the key is absent or the value is larger than @p cap.
  */
-long protocore_dbm_get(const struct protocore_dbm *db, const char *key, uint16_t key_len, uint8_t *buf, size_t cap);
+long protocore_dbm_get(const struct protocore_dbm *db, const char *key, uint16_t key_len, uint8_t *buf, embed_word cap);
 
 /**
  * @brief Delete @p key (appends a tombstone record and drops it from the index).

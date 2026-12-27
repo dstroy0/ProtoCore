@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // HTTPS from the wire to the route handler (RFC 8446, RFC 9112). The server runs whole: the stack, the TLS listener,
@@ -38,10 +38,10 @@ static uint8_t g_scalar[32];
 static uint8_t g_random[32];
 static uint8_t g_out[CLIENT_ROOM];
 static char g_reply[CLIENT_ROOM]; // the application data that the client opened
-static size_t g_reply_length;
+static embed_word g_reply_length;
 static int g_connection;
 static unsigned g_calls;
-static size_t g_body_length;
+static embed_word g_body_length;
 static uint8_t g_alert[2]; // the last alert that the client opened
 
 // What the handlers of the two WebSocket routes saw: index 0 for "/first" and index 1 for "/second".
@@ -110,20 +110,20 @@ static void pass(void)
     host_peer_pump();
 }
 
-static size_t record_length(const uint8_t *record)
+static embed_word record_length(const uint8_t *record)
 {
-    return 5u + (((size_t)record[3] << 8) | record[4]);
+    return 5u + (((embed_word)record[3] << 8) | record[4]);
 }
 
 // The client opens each record that the server sent since the last capture reset.
 static void client_reads(void)
 {
-    size_t length = 0u;
+    embed_word length = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&length);
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
-        const size_t record = record_length(sent + at);
+        const embed_word record = record_length(sent + at);
         TEST_ASSERT_LESS_OR_EQUAL_size_t(length, at + record);
         static uint8_t opened[CLIENT_ROOM];
         TlsCiphertext info;
@@ -179,19 +179,19 @@ static void client_connects(void)
     TlsConnectionV.out_args.out = g_out;
     TlsConnectionV.out_args.out_cap = sizeof(g_out);
     TlsConnection.start(NULL);
-    const size_t hello = TlsConnectionV.n;
+    const embed_word hello = TlsConnectionV.n;
     TEST_ASSERT_GREATER_THAN_size_t(0u, hello);
     tcp_capture_reset();
     TEST_ASSERT_EQUAL_size_t(hello, host_peer_send(g_connection, g_out, hello));
     pass();
 
-    size_t length = 0u;
+    embed_word length = 0u;
     const uint8_t *const flight = protocore_net_host_sent(&length);
     TEST_ASSERT_GREATER_THAN_size_t(0u, length);
-    size_t finished = 0u;
-    for (size_t at = 0u; at < length;)
+    embed_word finished = 0u;
+    for (embed_word at = 0u; at < length;)
     {
-        const size_t record = record_length(flight + at);
+        const embed_word record = record_length(flight + at);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_client.rx + g_client.rx_held, .src = flight + at, .bytes = record);
         TlsConnectionV.conn = &g_client;
         TlsConnectionV.io.rx_len = record;
@@ -199,7 +199,7 @@ static void client_connects(void)
         TlsConnectionV.out_args.out_cap = sizeof(g_out);
         TlsConnection.process(NULL);
         TEST_ASSERT_GREATER_OR_EQUAL_INT(0, TlsConnectionV.i32);
-        finished = (size_t)TlsConnectionV.i32;
+        finished = (embed_word)TlsConnectionV.i32;
         at += record;
     }
     TEST_ASSERT_GREATER_THAN_size_t(0u, finished);
@@ -218,7 +218,7 @@ static void https_connects(void)
 }
 
 // The client sends @p octets in one record of the inner type @p type.
-static void client_sends(uint8_t type, const void *octets, size_t length)
+static void client_sends(uint8_t type, const void *octets, embed_word length)
 {
     TlsRecordV.key.keys = &g_client.ap_tx;
     TlsRecordV.content_type = type;
@@ -231,7 +231,7 @@ static void client_sends(uint8_t type, const void *octets, size_t length)
     TEST_ASSERT_EQUAL_size_t(TlsRecordV.n, host_peer_send(g_connection, g_out, TlsRecordV.n));
 }
 
-static size_t text_length(const char *text)
+static embed_word text_length(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CLIENT_ROOM);
 }
@@ -304,14 +304,14 @@ void test_a_post_with_its_body_in_another_record_gets_its_answer(void)
 }
 
 // Sends @p length octets on the connection, in parts that the window of the server takes. The server runs between them.
-static void client_streams(const uint8_t *octets, size_t length)
+static void client_streams(const uint8_t *octets, embed_word length)
 {
-    size_t at = 0u;
-    for (size_t turn = 0u; at < length && turn < 4096u; turn++)
+    embed_word at = 0u;
+    for (embed_word turn = 0u; at < length && turn < 4096u; turn++)
     {
-        const size_t window = host_peer_window(g_connection);
-        const size_t left = length - at;
-        size_t part = window < left ? window : left;
+        const embed_word window = host_peer_window(g_connection);
+        const embed_word left = length - at;
+        embed_word part = window < left ? window : left;
         part = part < 1000u ? part : 1000u; // one segment
         if (part != 0u)
         {
@@ -332,7 +332,7 @@ void test_a_refused_upload_of_many_records_gets_its_answer(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = 'b', .bytes = sizeof(text));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
     https_connects();
-    for (size_t count = 0u; count < 3u; count++)
+    for (embed_word count = 0u; count < 3u; count++)
     {
         TlsRecordV.key.keys = &g_client.ap_tx;
         TlsRecordV.content_type = PROTOCORE_TLS_CT_APPLICATION_DATA;
@@ -442,7 +442,7 @@ void test_a_failed_handshake_ends_with_the_alert_and_a_fin(void)
     tcp_capture_reset();
     TEST_ASSERT_EQUAL_size_t(sizeof(EARLY), host_peer_send(g_connection, EARLY, sizeof(EARLY)));
     pass();
-    size_t length = 0u;
+    embed_word length = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&length);
     TEST_ASSERT_EQUAL_size_t(sizeof(FATAL), length);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(FATAL, sent, sizeof(FATAL));
@@ -466,9 +466,9 @@ static void wss_connects(const char *request_line)
 
 // Writes one frame of a client at @p out: the first octet @p head, a mask of zeros, and @p length octets of @p value.
 // RFC 6455 sec 5.3: a client masks each frame. The length of the frame.
-static size_t client_frame(uint8_t *out, uint8_t head, char value, size_t length)
+static embed_word client_frame(uint8_t *out, uint8_t head, char value, embed_word length)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     out[at++] = head;
     if (length > 125u)
     {
@@ -495,7 +495,7 @@ void test_a_wss_record_with_two_messages_gets_two_answers(void)
 {
     static uint8_t frames[400];
     wss_connects("GET /first HTTP/1.1\r\n");
-    size_t length = client_frame(frames, WS_TEXT, 'a', 300u);
+    embed_word length = client_frame(frames, WS_TEXT, 'a', 300u);
     length += client_frame(frames + length, WS_TEXT, 'b', 2u);
     client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, frames, length);
     pass();
@@ -531,7 +531,7 @@ void test_a_plain_listener_of_a_tls_build_reads_plain_octets(void)
     static uint8_t frame[16];
     TEST_ASSERT_EQUAL_size_t(sizeof(UPGRADE) - 1u, host_peer_send(g_connection, UPGRADE, sizeof(UPGRADE) - 1u));
     pass();
-    const size_t length = client_frame(frame, WS_TEXT, 'a', 2u);
+    const embed_word length = client_frame(frame, WS_TEXT, 'a', 2u);
     TEST_ASSERT_EQUAL_size_t(length, host_peer_send(g_connection, frame, length));
     pass();
     TEST_ASSERT_EQUAL_UINT(1u, g_messages[0]);
@@ -544,7 +544,7 @@ void test_a_wss_message_goes_to_the_handler_of_its_route(void)
     static uint8_t frames[32];
     static const uint8_t CLOSED[4] = {0x88u, 2u, 0x03u, 0xE8u}; // 1000, a normal closure
     wss_connects("GET /second HTTP/1.1\r\n");
-    size_t length = client_frame(frames, WS_TEXT, 'a', 2u);
+    embed_word length = client_frame(frames, WS_TEXT, 'a', 2u);
     length += client_frame(frames + length, WS_TEXT, 'b', 2u);
     client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, frames, length);
     pass();

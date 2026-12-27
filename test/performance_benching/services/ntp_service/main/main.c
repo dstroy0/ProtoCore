@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SNTP wall-clock service (network_drivers/application/ntp_service). The
@@ -46,7 +46,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("ntp_service");
-        volatile size_t sinkz = 0;
+        volatile embed_word sinkz = 0;
         volatile uint32_t sinku = 0;
         volatile int sinkb = 0;
 

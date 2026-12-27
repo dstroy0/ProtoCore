@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DMX512 + RDM codec (server/peripherals/dmx/dmx.h).
@@ -60,7 +60,7 @@ void test_e120_table_6_6_checksum_example(void)
     DmxV.rdm_build_args.pdata = PD;
     DmxV.rdm_build_args.pdl = 1u;
     Dmx.rdm_build(dmx_work);
-    size_t n = DmxV.n;
+    embed_word n = DmxV.n;
     TEST_ASSERT_EQUAL_size_t(27u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 27u);
 
@@ -72,7 +72,7 @@ void test_e120_table_6_6_checksum_example(void)
 
     // The same octets parse back to the same fields, checksum and all.
     RdmPacket g;
-    size_t consumed = 0u;
+    embed_word consumed = 0u;
     DmxV.rdm_parse_args.buf = WANT;
     DmxV.rdm_parse_args.len = sizeof(WANT);
     DmxV.rdm_parse_args.out = &g;
@@ -140,11 +140,11 @@ void test_e120_message_length_points_at_the_checksum_high_slot(void)
         DmxV.rdm_build_args.pdata = pdl ? PD : NULL;
         DmxV.rdm_build_args.pdl = pdl;
         Dmx.rdm_build(dmx_work);
-        size_t n = DmxV.n;
-        TEST_ASSERT_EQUAL_size_t((size_t)RDM_OVERHEAD + pdl, n);
+        embed_word n = DmxV.n;
+        TEST_ASSERT_EQUAL_size_t((embed_word)RDM_OVERHEAD + pdl, n);
         TEST_ASSERT_EQUAL_UINT8((uint8_t)(24u + pdl), buf[2]);
         TEST_ASSERT_EQUAL_UINT8(pdl, buf[23]);
-        TEST_ASSERT_EQUAL_size_t((size_t)buf[2] + 2u, n);
+        TEST_ASSERT_EQUAL_size_t((embed_word)buf[2] + 2u, n);
 
         DmxV.rdm_checksum_args.buf = buf;
         DmxV.rdm_checksum_args.len = buf[2];
@@ -238,9 +238,9 @@ void test_e120_table_7_1_discovery_response_encoding(void)
     DmxV.rdm_build_disc_response_args.uid = uid;
     DmxV.rdm_build_disc_response_args.preamble_len = 7u;
     Dmx.rdm_build_disc_response(dmx_work);
-    size_t n = DmxV.n;
+    embed_word n = DmxV.n;
     TEST_ASSERT_EQUAL_size_t(24u, n); // 7 preamble + separator + 12 EUID + 4 ECS
-    for (size_t i = 0; i < 7u; i++)
+    for (embed_word i = 0; i < 7u; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0xFEu, buf[i]);
     }
@@ -262,8 +262,8 @@ void test_e120_table_7_1_discovery_response_encoding(void)
         DmxV.rdm_build_disc_response_args.uid = uid;
         DmxV.rdm_build_disc_response_args.preamble_len = pre;
         Dmx.rdm_build_disc_response(dmx_work);
-        size_t m = DmxV.n;
-        TEST_ASSERT_EQUAL_size_t((size_t)pre + 17u, m);
+        embed_word m = DmxV.n;
+        TEST_ASSERT_EQUAL_size_t((embed_word)pre + 17u, m);
         TEST_ASSERT_EQUAL_HEX8(0xAAu, buf[pre]);
         TEST_ASSERT_EQUAL_HEX8_ARRAY(EUID_ECS, buf + pre + 1u, 16u);
     }
@@ -285,7 +285,7 @@ void test_e120_table_7_2_discovery_response_decoding(void)
     TEST_ASSERT_EQUAL_HEX64(0x123456789ABCULL, uid);
 
     // 7.5: "The controller shall be able to process response packets with 0-7 bytes of preamble."
-    for (size_t drop = 0u; drop <= 7u; drop++)
+    for (embed_word drop = 0u; drop <= 7u; drop++)
     {
         uid = 0u;
         DmxV.rdm_decode_disc_response_args.buf = RESP + drop;
@@ -312,7 +312,7 @@ void test_e120_table_7_2_discovery_response_decoding(void)
     TEST_ASSERT_FALSE(DmxV.ok);
 
     // A single flipped encoded octet breaks the sum. Thus the decoder discards the response.
-    for (size_t i = 8u; i < 20u; i++)
+    for (embed_word i = 8u; i < 20u; i++)
     {
         uint8_t bad[24];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RESP), .bytes = (sizeof(RESP)));
@@ -354,7 +354,7 @@ void test_discovery_response_round_trips(void)
     static const uint64_t UID[] = {
         0x000000000000ULL, 0xFFFFFFFFFFFFULL, 0x123456789ABCULL, 0x7A70000000AAULL, 0x010204081020ULL,
     };
-    for (size_t i = 0; i < sizeof(UID) / sizeof(UID[0]); i++)
+    for (embed_word i = 0; i < sizeof(UID) / sizeof(UID[0]); i++)
     {
         uint8_t buf[32];
         uint64_t back = 0u;
@@ -363,7 +363,7 @@ void test_discovery_response_round_trips(void)
         DmxV.rdm_build_disc_response_args.uid = UID[i];
         DmxV.rdm_build_disc_response_args.preamble_len = (uint8_t)(i % 8u);
         Dmx.rdm_build_disc_response(dmx_work);
-        size_t n = DmxV.n;
+        embed_word n = DmxV.n;
         TEST_ASSERT_TRUE(n > 0u);
         DmxV.rdm_decode_disc_response_args.buf = buf;
         DmxV.rdm_decode_disc_response_args.len = n;
@@ -553,8 +553,8 @@ void test_device_info_rides_a_get_response_packet(void)
     DmxV.rdm_build_args.pdata = pd;
     DmxV.rdm_build_args.pdl = 19u;
     Dmx.rdm_build(dmx_work);
-    size_t n = DmxV.n;
-    TEST_ASSERT_EQUAL_size_t((size_t)RDM_OVERHEAD + 19u, n);
+    embed_word n = DmxV.n;
+    TEST_ASSERT_EQUAL_size_t((embed_word)RDM_OVERHEAD + 19u, n);
     TEST_ASSERT_EQUAL_UINT8(43u, buf[2]); // message length 24 + 19
 
     RdmPacket g;
@@ -591,10 +591,10 @@ void test_e120_parse_discards_malformed_packets(void)
     DmxV.rdm_build_args.pdata = NULL;
     DmxV.rdm_build_args.pdl = 0u;
     Dmx.rdm_build(dmx_work);
-    size_t n = DmxV.n;
+    embed_word n = DmxV.n;
 
     RdmPacket g;
-    size_t c;
+    embed_word c;
     uint8_t bad[64];
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (n));
@@ -752,7 +752,7 @@ void test_e111_slot_array(void)
     DmxV.build_args.channels = CH;
     DmxV.build_args.n = 4u;
     Dmx.build(dmx_work);
-    size_t n = DmxV.n;
+    embed_word n = DmxV.n;
     TEST_ASSERT_EQUAL_size_t(5u, n);
     TEST_ASSERT_EQUAL_HEX8(0x00u, buf[0]);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(CH, buf + 1, 4u);
@@ -809,8 +809,8 @@ void test_e111_universe_is_512_slots(void)
     DmxV.build_args.channels = src;
     DmxV.build_args.n = DMX_MAX_CHANNELS;
     Dmx.build(dmx_work);
-    size_t n = DmxV.n;
-    TEST_ASSERT_EQUAL_size_t((size_t)DMX_MAX_CHANNELS + 1u, n);
+    embed_word n = DmxV.n;
+    TEST_ASSERT_EQUAL_size_t((embed_word)DMX_MAX_CHANNELS + 1u, n);
     DmxV.get_channel_args.buf = buf;
     DmxV.get_channel_args.len = n;
     DmxV.get_channel_args.ch = 1u;

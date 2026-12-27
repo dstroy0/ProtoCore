@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CoAP server codec (services/iot/coap):
@@ -61,14 +61,14 @@ static void h_temp(const CoapRequest *req, CoapResponse *resp)
 
 // A 150-byte representation (bigger than the 64-byte max block, SZX_MAX=2), mirroring
 // test_coap.cpp's h_big: big[i] = 'A' + (i % 26). Exercises Block2 response paging.
-static const size_t BIG_LEN = 150;
+static const embed_word BIG_LEN = 150;
 static void h_big(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
     resp->code = (uint8_t)COAP_RSP_CONTENT;
     resp->content_format = COAP_CF_TEXT;
     resp->payload_len = BIG_LEN;
-    for (size_t i = 0; i < BIG_LEN; i++)
+    for (embed_word i = 0; i < BIG_LEN; i++)
     {
         resp->payload[i] = (uint8_t)('A' + (int)(i % 26));
     }
@@ -127,7 +127,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("coap");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
 
         CoapV.msg.req = get_temp;
         CoapV.msg.req_len = sizeof(get_temp);

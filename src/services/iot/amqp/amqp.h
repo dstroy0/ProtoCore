@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -71,15 +71,15 @@ EMBED_BEGIN_DECLS
 /** @brief Where a build writes its frame. */
 typedef struct
 {
-    uint8_t *buf; ///< the buffer the octets land in
-    size_t cap;   ///< how many octets it holds
+    uint8_t *buf;   ///< the buffer the octets land in
+    embed_word cap; ///< how many octets it holds
 } AmqpOutArgs;
 
 /** @brief The octets a parse reads, one frame at their head. */
 typedef struct
 {
     const uint8_t *buf; ///< the first octet of a frame
-    size_t len;         ///< how many octets are buffered from there
+    embed_word len;     ///< how many octets are buffered from there
 } AmqpInArgs;
 
 /** @brief Sec 4.2.3: the type octet and the channel a frame header carries. */
@@ -93,14 +93,14 @@ typedef struct
 typedef struct
 {
     const uint8_t *data; ///< the payload octets; a parse points this into @ref AmqpInArgs::buf
-    size_t len;          ///< how many of them there are
+    embed_word len;      ///< how many of them there are
 } AmqpPayloadArgs;
 
 /** @brief Sec 4.2.4: a method payload, `class-id method-id *amqp-field`. */
 typedef struct
 {
     const uint8_t *args; ///< the encoded method arguments
-    size_t args_len;     ///< their octet count
+    embed_word args_len; ///< their octet count
     uint16_t class_id;   ///< the class the method belongs to
     uint16_t method_id;  ///< the method within that class
 } AmqpMethodArgs;
@@ -110,7 +110,7 @@ typedef struct
 {
     uint64_t body_size;           ///< total octets of the content body frames that follow
     const uint8_t *property_list; ///< the encoded values of the set property flags
-    size_t property_list_len;     ///< their octet count
+    embed_word property_list_len; ///< their octet count
     uint16_t class_id;            ///< matches the class-id of the method frame it follows
     uint16_t property_flags;      ///< bit 15 marks the first property, bit 0 marks a further flags field
 } AmqpContentArgs;
@@ -168,8 +168,8 @@ typedef struct
     AmqpMethodArgs method;   ///< a method payload's fields
     AmqpContentArgs content; ///< a content header payload's fields
     embed_bool ok;
-    size_t n;
-    size_t consumed;
+    embed_word n;
+    embed_word consumed;
 } AmqpVars;
 
 /** @brief The operands and the outcome. */

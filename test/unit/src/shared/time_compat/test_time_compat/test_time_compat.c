@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for reentrant broken-down UTC (shared/time_compat/time_compat.h).
@@ -115,8 +115,8 @@ static void agree_with_walk(const CalendarWalk *walk)
     const int64_t epoch = walk->day * TIME_COMPAT_TEST_DAY_S + positive_second;
     TimeCompatCivil got;
     char where[32];
-    size_t at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = where, .cap = sizeof(where), .at = 0u,
-                           .text = walk->day < 0 ? "day -" : "day ");
+    embed_word at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = where, .cap = sizeof(where), .at = 0u,
+                               .text = walk->day < 0 ? "day -" : "day ");
     // Explicit cast takes the magnitude of the day count, which the walk keeps far inside 64 bits
     at = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = where, .cap = sizeof(where), .at = at,
                     .val = (uint64_t)(walk->day < 0 ? -walk->day : walk->day));

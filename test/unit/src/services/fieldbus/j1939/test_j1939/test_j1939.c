@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SAE J1939 message codec (services/fieldbus/j1939/j1939.h).
@@ -478,7 +478,7 @@ void test_transport_protocol_reassembly(void)
     TEST_ASSERT_EQUAL_HEX32(J1939_PGN_DM1, rx.pgn);
     TEST_ASSERT_EQUAL_HEX8(0x20u, rx.sa);
 
-    size_t sent = 0;
+    embed_word sent = 0;
     for (uint8_t seq = 1; sent < sizeof(MSG); seq++)
     {
         uint8_t chunk = (uint8_t)((sizeof(MSG) - sent) < 7 ? (sizeof(MSG) - sent) : 7);
@@ -955,7 +955,7 @@ void test_the_builders_refuse_a_bad_operand(void)
         {.out = &frame, .priority = 8u, .pgn = J1939_PGN_EEC1, .data = DATA, .len = 8u},
         {.out = &frame, .priority = 6u, .pgn = 0x40000u, .data = DATA, .len = 8u},
     };
-    for (size_t k = 0u; k < sizeof(messages) / sizeof(messages[0]); k++)
+    for (embed_word k = 0u; k < sizeof(messages) / sizeof(messages[0]); k++)
     {
         J1939V.build_message_args = messages[k];
         J1939.build_message(protocore_j1939_span());
@@ -979,7 +979,7 @@ void test_the_builders_refuse_a_bad_operand(void)
         {.out = &frame, .pgn = J1939_PGN_DM1, .total_size = PROTOCORE_J1939_TP_MAX + 1u},
         {.out = &frame, .pgn = 0x40000u, .total_size = 9u},
     };
-    for (size_t k = 0u; k < sizeof(announces) / sizeof(announces[0]); k++)
+    for (embed_word k = 0u; k < sizeof(announces) / sizeof(announces[0]); k++)
     {
         J1939V.build_bam_cm_args = announces[k];
         J1939.build_bam_cm(protocore_j1939_span());
@@ -993,7 +993,7 @@ void test_the_builders_refuse_a_bad_operand(void)
         {.out = &frame, .seq = 1u, .chunk = DATA, .chunk_len = 8u},
         {.out = &frame, .seq = 1u, .chunk = NULL, .chunk_len = 7u},
     };
-    for (size_t k = 0u; k < sizeof(packets) / sizeof(packets[0]); k++)
+    for (embed_word k = 0u; k < sizeof(packets) / sizeof(packets[0]); k++)
     {
         J1939V.build_tp_dt_args = packets[k];
         J1939.build_tp_dt(protocore_j1939_span());
@@ -1080,7 +1080,7 @@ void test_the_decoders_refuse_a_frame_that_is_not_theirs(void)
     } values;
     static const uint32_t PGNS[] = {J1939_PGN_EEC1, J1939_PGN_ET1, J1939_PGN_LFE, J1939_PGN_AMB,
                                     J1939_PGN_IC1,  J1939_PGN_VD,  J1939_PGN_CCVS};
-    for (size_t k = 0u; k < sizeof(PGNS) / sizeof(PGNS[0]); k++)
+    for (embed_word k = 0u; k < sizeof(PGNS) / sizeof(PGNS[0]); k++)
     {
         CanFrame whole;
         CanFrame part;
@@ -1098,7 +1098,7 @@ void test_the_decoders_refuse_a_frame_that_is_not_theirs(void)
             {&whole, &values, EMBED_TRUE}, {NULL, &values, EMBED_FALSE},   {&whole, NULL, EMBED_FALSE},
             {&part, &values, EMBED_FALSE}, {&other, &values, EMBED_FALSE},
         };
-        for (size_t c = 0u; c < sizeof(calls) / sizeof(calls[0]); c++)
+        for (embed_word c = 0u; c < sizeof(calls) / sizeof(calls[0]); c++)
         {
             J1939V.decode_eec1_args = (J1939DecodeEec1Args){calls[c].frame, calls[c].out};
             J1939V.decode_et1_args = (J1939DecodeEt1Args){calls[c].frame, calls[c].out};

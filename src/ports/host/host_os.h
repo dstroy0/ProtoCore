@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,7 +16,7 @@
 #ifndef PROTOCORE_HOST_OS_H
 #define PROTOCORE_HOST_OS_H
 
-#include "embed_types.h" // the widths, size_t and embed_bool
+#include "embed_types.h" // the widths, embed_word and embed_bool
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul: the walk over the environment block
 
@@ -159,7 +159,7 @@ extern "C"
      *
      * @return EMBED_TRUE where the environment holds the variable and its value fits @p out
      */
-    static inline embed_bool protocore_platform_env_get(const char *name, char *out, size_t cap)
+    static inline embed_bool protocore_platform_env_get(const char *name, char *out, embed_word cap)
     {
         if (name == NULL || out == NULL || cap == 0u)
         {
@@ -179,7 +179,7 @@ extern "C"
     {
         return EMBED_FALSE;
     }
-    size_t used = 0u;
+    embed_word used = 0u;
     for (;;)
     {
         const long got = protocore_linux_read(fd, block + used, sizeof(block) - 1u - used);
@@ -187,20 +187,20 @@ extern "C"
         {
             break;
         }
-        used += (size_t)got;
+        used += (embed_word)got;
     }
     protocore_linux_close(fd);
     block[used] = '\0';
-    const size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = cap);
-    size_t at = 0u;
+    const embed_word name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = cap);
+    embed_word at = 0u;
     while (at < used)
     {
         const char *const entry = block + at;
-        const size_t entry_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = entry, .cap = used - at);
+        const embed_word entry_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = entry, .cap = used - at);
         if (entry_len > name_len && entry[name_len] == '=' &&
             EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = entry, .cap = name_len, .other = name) == name_len)
         {
-            const size_t copied =
+            const embed_word copied =
                 EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = entry + name_len + 1u, .cap = cap, .dst = out);
             return (embed_bool)(copied == entry_len - name_len - 1u);
         }

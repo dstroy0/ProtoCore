@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -53,16 +53,16 @@ static const uint32_t CRC32_TABLE[256] = {
 };
 
 // CRC-32 core with no init/final xor. Thus it composes across a header + payload in two steps.
-static uint32_t crc32_step(uint32_t crc, const uint8_t *d, size_t n)
+static uint32_t crc32_step(uint32_t crc, const uint8_t *d, embed_word n)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         crc = CRC32_TABLE[(crc ^ d[i]) & 0xFFu] ^ (crc >> 8);
     }
     return crc;
 }
 
-uint32_t protocore_wal_crc32(const uint8_t *data, size_t len)
+uint32_t protocore_wal_crc32(const uint8_t *data, embed_word len)
 {
     return crc32_step(0xFFFFFFFFu, data, len) ^ 0xFFFFFFFFu;
 }
@@ -71,7 +71,7 @@ uint32_t protocore_wal_crc32_init(void)
 {
     return 0xFFFFFFFFu;
 }
-uint32_t protocore_wal_crc32_update(uint32_t crc, const uint8_t *d, size_t n)
+uint32_t protocore_wal_crc32_update(uint32_t crc, const uint8_t *d, embed_word n)
 {
     return crc32_step(crc, d, n);
 }
@@ -80,13 +80,13 @@ uint32_t protocore_wal_crc32_final(uint32_t crc)
     return crc ^ 0xFFFFFFFFu;
 }
 
-size_t protocore_wal_record_encode(uint8_t *out, size_t cap, uint64_t seq, const uint8_t *payload, uint32_t len)
+embed_word protocore_wal_record_encode(uint8_t *out, embed_word cap, uint64_t seq, const uint8_t *payload, uint32_t len)
 {
     if (out == NULL || cap < WAL_RECORD_HEADER || len > cap - WAL_RECORD_HEADER)
     {
         return 0;
     }
-    const size_t need = (size_t)WAL_RECORD_HEADER + len;
+    const embed_word need = (embed_word)WAL_RECORD_HEADER + len;
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = out + 0, .val = WAL_MAGIC, .width = MMGR_ENDIAN_32);
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = out + 4, .val = seq, .width = MMGR_ENDIAN_64);
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = out + 12, .val = len, .width = MMGR_ENDIAN_32);
@@ -103,7 +103,7 @@ size_t protocore_wal_record_encode(uint8_t *out, size_t cap, uint64_t seq, const
 
 // Checks the record at off: its magic, its length inside the image, and its CRC. It gives the sequence number and
 // the payload length. False at the durable end of the log: the end, a truncated tail, or a torn or corrupt record.
-static embed_bool record_intact(const uint8_t *img, size_t len, size_t off, uint64_t *seq, uint32_t *plen)
+static embed_bool record_intact(const uint8_t *img, embed_word len, embed_word off, uint64_t *seq, uint32_t *plen)
 {
     const uint8_t *r = img + off;
     if ((uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r, .width = MMGR_ENDIAN_32) != WAL_MAGIC)
@@ -115,7 +115,7 @@ static embed_bool record_intact(const uint8_t *img, size_t len, size_t off, uint
     const uint32_t crc_stored =
         (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 16, .width = MMGR_ENDIAN_32);
     // The caller found the header inside the image. A sum with the length of the record can wrap in 32 bits.
-    if (*plen > len - off - (size_t)WAL_RECORD_HEADER)
+    if (*plen > len - off - (embed_word)WAL_RECORD_HEADER)
     {
         return EMBED_FALSE; // a truncated tail, from a power loss in the middle of a record
     }
@@ -124,9 +124,9 @@ static embed_bool record_intact(const uint8_t *img, size_t len, size_t off, uint
     return crc == crc_stored;
 }
 
-size_t protocore_wal_replay(const uint8_t *img, size_t len, WalRecordCb cb, void *ctx)
+embed_word protocore_wal_replay(const uint8_t *img, embed_word len, WalRecordCb cb, void *ctx)
 {
-    size_t off = 0;
+    embed_word off = 0;
     uint64_t seq = 0;
     uint32_t plen = 0;
     while (off + WAL_RECORD_HEADER <= len && record_intact(img, len, off, &seq, &plen))
@@ -135,7 +135,7 @@ size_t protocore_wal_replay(const uint8_t *img, size_t len, WalRecordCb cb, void
         {
             cb(seq, img + off + WAL_RECORD_HEADER, plen, ctx);
         }
-        off += (size_t)WAL_RECORD_HEADER + plen;
+        off += (embed_word)WAL_RECORD_HEADER + plen;
     }
     return off;
 }

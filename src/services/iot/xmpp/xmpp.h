@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -51,15 +51,15 @@ EMBED_BEGIN_DECLS
 /** @brief Where a call writes its octets. */
 typedef struct
 {
-    char *buf;  ///< the buffer the call writes into
-    size_t cap; ///< how much room it has, the NUL included
+    char *buf;      ///< the buffer the call writes into
+    embed_word cap; ///< how much room it has, the NUL included
 } XmppOutArgs;
 
 /** @brief The character data an escape reads (XML 1.0 sec 2.4). */
 typedef struct
 {
     const char *in; ///< the octets to escape
-    size_t len;     ///< how many of them
+    embed_word len; ///< how many of them
 } XmppTextArgs;
 
 /** @brief RFC 6120 sec 4.7: the addresses the initial stream header carries (sec 4.2). */
@@ -89,7 +89,7 @@ typedef struct
 typedef struct
 {
     const char *xml;  ///< the received octets
-    size_t len;       ///< how many of them
+    embed_word len;   ///< how many of them
     const char *attr; ///< the attribute name to find in the start-tag (XML 1.0 sec 3.1)
 } XmppStanzaArgs;
 
@@ -146,7 +146,7 @@ typedef struct
     XmppChildArgs child;   ///< what a stanza carries below it
     XmppStanzaArgs stanza; ///< what a read walks
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } XmppVars;
 
 /** @brief The operands and the outcome. */

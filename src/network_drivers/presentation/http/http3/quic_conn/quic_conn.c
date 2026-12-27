@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -136,7 +136,7 @@ static QuicPnContent join(QuicPnContent left, QuicPnContent right)
 // True when the table has a free entry.
 static embed_bool pn_room(const QuicPnTx *tx)
 {
-    for (size_t i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
     {
         if (!taken(&tx->sent[i]))
         {
@@ -149,7 +149,7 @@ static embed_bool pn_room(const QuicPnTx *tx)
 // Note the sent packet @p pn. The build of a packet examines pn_room first.
 static void pn_sent(QuicPnTx *tx, uint64_t pn, QuicPnContent has)
 {
-    for (size_t i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
     {
         if (!taken(&tx->sent[i]))
         {
@@ -166,7 +166,7 @@ static embed_bool in_ranges(const QuicAckFrame *ack, uint64_t pn)
     uint64_t high = ack->largest;
     uint64_t low = high - ack->first_range;
     const uint8_t *at = ack->ranges;
-    size_t left = ack->ranges_len;
+    embed_word left = ack->ranges_len;
     if (pn > high)
     {
         return EMBED_FALSE;
@@ -175,7 +175,7 @@ static embed_bool in_ranges(const QuicAckFrame *ack, uint64_t pn)
     {
         uint64_t gap = 0u;
         uint64_t length = 0u;
-        size_t used = 0u;
+        embed_word used = 0u;
         (void)QuicVarint.decode(quic_varint_work, at, left, &gap, &used);
         at += used;
         left -= used;
@@ -192,7 +192,7 @@ static embed_bool in_ranges(const QuicAckFrame *ack, uint64_t pn)
 static QuicPnVerdict pn_acked(QuicPnTx *tx, const QuicAckFrame *ack)
 {
     QuicPnVerdict verdict = {.progress = EMBED_FALSE};
-    for (size_t i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
     {
         QuicPnSent *const entry = &tx->sent[i];
         if (!taken(entry))
@@ -217,7 +217,7 @@ static QuicPnVerdict pn_acked(QuicPnTx *tx, const QuicAckFrame *ack)
 static QuicPnContent pn_waiting(const QuicPnTx *tx)
 {
     QuicPnContent all = {.streams = 0u, .control = 0u};
-    for (size_t i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
     {
         all = join(all, tx->sent[i].has);
     }
@@ -235,7 +235,7 @@ static QuicPnContent pn_lose(QuicPnTx *tx)
 // Remove the bits of @p has from every packet. A packet with no bit left is free.
 static void pn_forget(QuicPnTx *tx, QuicPnContent has)
 {
-    for (size_t i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
     {
         tx->sent[i].has.streams &= ~has.streams;
         tx->sent[i].has.control &= ~has.control;
@@ -272,8 +272,8 @@ typedef struct
     uint8_t *tx;            ///< PROTOCORE_QUIC_STREAM_TX bytes of the connection's plaintext span
     uint64_t tx_base;       ///< the stream offset of the first byte in tx; the peer has each byte before it
     uint64_t tx_high;       ///< the offset after the last byte that went out; the peer counts these against its limits
-    size_t tx_have;         ///< bytes buffered to send
-    size_t tx_sent;         ///< bytes of tx on the wire in this pass; a loss starts the pass again
+    embed_word tx_have;     ///< bytes buffered to send
+    embed_word tx_sent;     ///< bytes of tx on the wire in this pass; a loss starts the pass again
     embed_bool rx_fin;      ///< the peer ended its side, with a FIN or a RESET_STREAM
     embed_bool tx_fin;      ///< a FIN goes out after the buffered tx bytes
     embed_bool tx_fin_sent; ///< the FIN went out in this pass
@@ -302,7 +302,7 @@ typedef struct
     embed_bool discarded;        ///< this space has no keys now
     uint64_t crypto_rx_off;      ///< in-order CRYPTO bytes already delivered to the TLS handshake
     uint8_t *crypto_rx;          ///< PROTOCORE_QUIC_CRYPTO_RX bytes of the connection's plaintext span
-    size_t crypto_rx_have;       ///< contiguous CRYPTO bytes buffered at crypto_rx_off
+    embed_word crypto_rx_have;   ///< contiguous CRYPTO bytes buffered at crypto_rx_off
     uint64_t crypto_tx_off;      ///< CRYPTO flight bytes already sent from this level
 } QuicPnSpace;
 
@@ -365,11 +365,11 @@ typedef struct
 // multiply.
 #define QUIC_OFF_CTX 0u
 #define QUIC_OFF_TX 0u
-#define QUIC_OFF_CRYPTO (QUIC_OFF_TX + (size_t)PROTOCORE_QUIC_MAX_STREAMS * PROTOCORE_QUIC_STREAM_TX)
+#define QUIC_OFF_CRYPTO (QUIC_OFF_TX + (embed_word)PROTOCORE_QUIC_MAX_STREAMS * PROTOCORE_QUIC_STREAM_TX)
 EMBED_STATIC_ASSERT(sizeof(QuicConnCtx) <= PROTOCORE_QUIC_CONN_CTX_BORROW,
                     "PROTOCORE_QUIC_CONN_CTX_BORROW is short of the connection context - raise it in "
                     "protocore_config.h");
-EMBED_STATIC_ASSERT(QUIC_OFF_CRYPTO + 3u * (size_t)PROTOCORE_QUIC_CRYPTO_RX <= PROTOCORE_QUIC_CONN_BORROW,
+EMBED_STATIC_ASSERT(QUIC_OFF_CRYPTO + 3u * (embed_word)PROTOCORE_QUIC_CRYPTO_RX <= PROTOCORE_QUIC_CONN_BORROW,
                     "PROTOCORE_QUIC_CONN_BORROW is short of one outbound buffer per stream and one CRYPTO window "
                     "per packet-number space - raise it in protocore_config.h");
 
@@ -389,8 +389,8 @@ EMBED_STATIC_ASSERT(QUIC_OFF_CTX % _Alignof(QuicConnCtx) == 0,
         default: (QuicConnCtx *)(void *)((w) + QUIC_OFF_CTX))
 // QUIC_OFF_CTX is 0. Thus a callback gets back the span of its bind.
 #define QUIC_SPAN(c) _Generic((c), const uint8_t *: (const uint8_t *)(const void *)(c), default: (uint8_t *)(void *)(c))
-#define QUIC_TX(b, i) ((b) + QUIC_OFF_TX + (size_t)(i) * PROTOCORE_QUIC_STREAM_TX)
-#define QUIC_CRYPTO(b, i) ((b) + QUIC_OFF_CRYPTO + (size_t)(i) * PROTOCORE_QUIC_CRYPTO_RX)
+#define QUIC_TX(b, i) ((b) + QUIC_OFF_TX + (embed_word)(i) * PROTOCORE_QUIC_STREAM_TX)
+#define QUIC_CRYPTO(b, i) ((b) + QUIC_OFF_CRYPTO + (embed_word)(i) * PROTOCORE_QUIC_CRYPTO_RX)
 
 // The payload of a single STREAM frame cannot be larger than one datagram. Thus it can never overflow the reassembly
 // buffer of a stream, and the clamp in handle_stream carries a coverage exclusion. Both sizes are macros that a build
@@ -440,8 +440,8 @@ static QuicPacketKeys *seal_keys(QuicConnCtx *qc, int level)
 // The engine is one translation unit. Their definitions are below, in dependency order.
 static void quic_conn_close_transport(QuicConnCtx *qc, uint64_t error_code);
 static void quic_conn_close_application(QuicConnCtx *qc, uint64_t error_code);
-static size_t quic_conn_stream_put(QuicConnCtx *qc, uint64_t stream_id, const uint8_t *data, size_t len,
-                                   embed_bool fin);
+static embed_word quic_conn_stream_put(QuicConnCtx *qc, uint64_t stream_id, const uint8_t *data, embed_word len,
+                                       embed_bool fin);
 static embed_bool quic_conn_done(const QuicConnCtx *qc);
 static embed_bool quic_conn_gone(const QuicConnCtx *qc);
 static void queue_close(QuicConnCtx *qc, uint64_t error_code, uint64_t frame_type, int level, embed_bool app);
@@ -453,11 +453,11 @@ static embed_bool quic_conn_slot_storage(QuicConnCtx *qc)
     {
         return EMBED_FALSE;
     }
-    for (size_t i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
+    for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         qc->streams[i].tx = QUIC_TX(qc->b, i);
     }
-    for (size_t i = 0; i < 3; i++)
+    for (embed_word i = 0; i < 3; i++)
     {
         qc->space[i].crypto_rx = QUIC_CRYPTO(qc->b, i);
     }
@@ -473,7 +473,7 @@ static QuicStream *stream_get(QuicConnCtx *qc, uint64_t id, embed_bool create)
         return NULL; // the connection has no bytes; it holds no streams either
     }
     QuicStream *free_slot = NULL;
-    for (size_t i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
+    for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         if (qc->streams[i].id == id && qc->streams[i].id != UINT64_MAX)
         {
@@ -536,23 +536,23 @@ static void window_raise(QuicConnCtx *qc, QuicStreamWindow *w, uint64_t limit, u
 // Let the client open as many streams as the table has entries for. The entries of its control streams stay for them.
 static void grant_streams(QuicConnCtx *qc)
 {
-    size_t ours = 0u;
-    for (size_t i = 0u; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
+    embed_word ours = 0u;
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         if (qc->streams[i].id != UINT64_MAX && (qc->streams[i].id & 3u) == STREAM_SERVER_UNI)
         {
             ours++;
         }
     }
-    const size_t kept = UNI_STREAMS + ours;
-    const size_t room = kept < PROTOCORE_QUIC_MAX_STREAMS ? PROTOCORE_QUIC_MAX_STREAMS - kept : 0u;
+    const embed_word kept = UNI_STREAMS + ours;
+    const embed_word room = kept < PROTOCORE_QUIC_MAX_STREAMS ? PROTOCORE_QUIC_MAX_STREAMS - kept : 0u;
     window_raise(qc, &qc->bidi, qc->bidi.base + room, CTL_MAX_STREAMS_BIDI);
     window_raise(qc, &qc->uni, qc->uni.base + UNI_STREAMS, CTL_MAX_STREAMS_UNI);
 }
 
 // Free the entry of a stream when both sides of it ended, and the client has all that we sent (sec 3.1, 3.2). Our own
 // streams have no end. Their entry is free when the client has the data, because this server sends no more on them.
-static void settle_stream(QuicConnCtx *qc, size_t i)
+static void settle_stream(QuicConnCtx *qc, embed_word i)
 {
     QuicStream *const st = &qc->streams[i];
     const uint64_t id = st->id;
@@ -618,7 +618,7 @@ static void send_again(QuicConnCtx *qc, int level, QuicPnContent lost)
         qc->space[level].crypto_tx_off = 0u;
     }
     qc->control_due |= lost.control & ~(uint32_t)CTL_CRYPTO; // Explicit cast gives the mask the width of the member
-    for (size_t i = 0u; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
+    for (embed_word i = 0u; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         if ((lost.streams & (1u << i)) != 0u)
         {
@@ -674,7 +674,7 @@ static void quic_conn_open(const uint8_t *work, QuicConnCtx *qc, const QuicTlsCo
     {
         qc->space[i].largest_acked = -1;
     }
-    for (size_t i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
+    for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         qc->streams[i].id = UINT64_MAX;
     }
@@ -733,9 +733,9 @@ static embed_bool handle_crypto(QuicConnCtx *qc, int level, const QuicFrameHeade
     {
         return EMBED_TRUE; // the bytes came before
     }
-    size_t skip = (size_t)(want - f->crypto.offset);
+    embed_word skip = (embed_word)(want - f->crypto.offset);
     const uint8_t *nd = f->crypto.data + skip;
-    size_t nl = (size_t)(f->crypto.length - skip);
+    embed_word nl = (embed_word)(f->crypto.length - skip);
     if (nl > PROTOCORE_QUIC_CRYPTO_RX - s->crypto_rx_have)
     {
         queue_close(qc, PROTOCORE_QUIC_ERR_CRYPTO_FULL, QUIC_FT_CRYPTO, level, EMBED_FALSE); // sec 7.5
@@ -750,7 +750,7 @@ static embed_bool handle_crypto(QuicConnCtx *qc, int level, const QuicFrameHeade
     QuicTlsServerV.recv_crypto_args.data = s->crypto_rx;
     QuicTlsServerV.recv_crypto_args.len = s->crypto_rx_have;
     QuicTlsServer.recv_crypto(quic_tls_work);
-    size_t used = QuicTlsServerV.n;
+    embed_word used = QuicTlsServerV.n;
     if (used)
     {
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->crypto_rx, .src = s->crypto_rx + used,
@@ -810,7 +810,8 @@ static embed_bool handle_stream(QuicConnCtx *qc, const QuicFrameHeader *f)
     {
         return EMBED_FALSE;
     }
-    const size_t fresh = (size_t)(end - (end < st->rx_off ? end : st->rx_off)); // Explicit cast: one datagram at most
+    const embed_word fresh =
+        (embed_word)(end - (end < st->rx_off ? end : st->rx_off)); // Explicit cast: one datagram at most
     if (st->rx_fin || (fresh == 0u && !fin))
     {
         return EMBED_TRUE; // the bytes came before
@@ -826,7 +827,7 @@ static embed_bool handle_stream(QuicConnCtx *qc, const QuicFrameHeader *f)
     {
         qc->cb.on_stream_data(qc->cb.app, QUIC_SPAN(qc), st->id, data, fresh, fin);
     }
-    settle_stream(qc, (size_t)(st - qc->streams));
+    settle_stream(qc, (embed_word)(st - qc->streams));
     return EMBED_TRUE;
 }
 
@@ -867,7 +868,7 @@ static void handle_reset(QuicConnCtx *qc, const QuicStreamCtlFrame *f)
     {
         reset_stream(qc, st, f->value);
     }
-    settle_stream(qc, (size_t)(st - qc->streams));
+    settle_stream(qc, (embed_word)(st - qc->streams));
 }
 
 // STOP_SENDING and MAX_STREAM_DATA: the client speaks about data of ours.
@@ -923,7 +924,7 @@ static void handle_ack(QuicConnCtx *qc, int level, const QuicFrameHeader *f)
         qc->pto_armed = EMBED_FALSE;
     }
     send_again(qc, level, verdict.lost);
-    for (size_t i = 0u; level == QUIC_ENC_APP && i < PROTOCORE_QUIC_MAX_STREAMS; i++)
+    for (embed_word i = 0u; level == QUIC_ENC_APP && i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         settle_stream(qc, i);
     }
@@ -991,10 +992,10 @@ typedef struct
 } PacketVerdict;
 
 // Process the frames in one decrypted packet. The function stops at a fatal connection error.
-static PacketVerdict process_frames(QuicConnCtx *qc, int level, const uint8_t *p, size_t len)
+static PacketVerdict process_frames(QuicConnCtx *qc, int level, const uint8_t *p, embed_word len)
 {
     PacketVerdict verdict = {.ack_eliciting = EMBED_FALSE, .gap = EMBED_FALSE};
-    size_t off = 0;
+    embed_word off = 0;
     const embed_bool closing = qc->close_queued;
     while (off < len && (closing || !qc->close_queued))
     {
@@ -1004,7 +1005,7 @@ static PacketVerdict process_frames(QuicConnCtx *qc, int level, const uint8_t *p
             continue;
         }
         QuicFrameHeader f;
-        const size_t n = QuicFrame.parse(quic_frame_work, p + off, len - off, &f);
+        const embed_word n = QuicFrame.parse(quic_frame_work, p + off, len - off, &f);
         if (!n)
         {
             // Undecodable frame: a transport FRAME_ENCODING_ERROR (RFC 9000 sec 20.1). Report it.
@@ -1036,23 +1037,23 @@ static PacketVerdict process_frames(QuicConnCtx *qc, int level, const uint8_t *p
 }
 
 // Skip the Token field of an Initial packet (RFC 9000 sec 17.2.2), and move *off forward. False if malformed.
-static embed_bool skip_initial_token(const uint8_t *dg, size_t len, size_t *off)
+static embed_bool skip_initial_token(const uint8_t *dg, embed_word len, embed_word *off)
 {
     uint64_t tok_len = 0;
-    size_t c = 0;
+    embed_word c = 0;
     embed_bool quic_varint_ok = QuicVarint.decode(quic_varint_work, dg + *off, len - *off, &tok_len, &c);
     if (!quic_varint_ok)
     {
         return EMBED_FALSE;
     }
-    *off += c + (size_t)tok_len;
+    *off += c + (embed_word)tok_len;
     return *off <= len;
 }
 
 // Parse the header (long or short) of one packet. Fill the fields that the code needs to find and unprotect it. Returns
 // false on a malformed header, or an unsupported type/version (drop the packet).
-static embed_bool parse_packet_header(const QuicConnCtx *qc, const uint8_t *dg, size_t len, embed_bool is_long,
-                                      int *level, size_t *pn_offset, size_t *pkt_len, uint64_t *payload_length)
+static embed_bool parse_packet_header(const QuicConnCtx *qc, const uint8_t *dg, embed_word len, embed_bool is_long,
+                                      int *level, embed_word *pn_offset, embed_word *pkt_len, uint64_t *payload_length)
 {
     if (!is_long)
     {
@@ -1091,12 +1092,12 @@ static embed_bool parse_packet_header(const QuicConnCtx *qc, const uint8_t *dg, 
         return EMBED_FALSE; // 0-RTT / Retry not supported
     }
 
-    size_t off = h.hdr_len;
+    embed_word off = h.hdr_len;
     if (*level == QUIC_ENC_INITIAL && !skip_initial_token(dg, len, &off))
     {
         return EMBED_FALSE;
     }
-    size_t c = 0;
+    embed_word c = 0;
     embed_bool quic_varint_ok = QuicVarint.decode(quic_varint_work, dg + off, len - off, payload_length, &c);
     if (!quic_varint_ok)
     {
@@ -1104,20 +1105,20 @@ static embed_bool parse_packet_header(const QuicConnCtx *qc, const uint8_t *dg, 
     }
     off += c;
     *pn_offset = off;
-    *pkt_len = *pn_offset + (size_t)*payload_length;
+    *pkt_len = *pn_offset + (embed_word)*payload_length;
     return *pkt_len <= len;
 }
 
 // Decrypt and process one packet at datagram offset; returns bytes consumed (0 to stop the datagram). The packet has
 // one octet or more.
-static size_t recv_packet(QuicConnCtx *qc, const uint8_t *dg, size_t len)
+static embed_word recv_packet(QuicConnCtx *qc, const uint8_t *dg, embed_word len)
 {
     embed_bool quic_packet_ok = QuicPacket.is_long_header(quic_packet_work, dg[0]);
     embed_bool is_long = quic_packet_ok;
 
     int level = 0;
-    size_t pn_offset = 0;
-    size_t pkt_len = 0; // total on-wire bytes of this packet
+    embed_word pn_offset = 0;
+    embed_word pkt_len = 0; // total on-wire bytes of this packet
     uint64_t payload_length = 0;
     if (!parse_packet_header(qc, dg, len, is_long, &level, &pn_offset, &pkt_len, &payload_length))
     {
@@ -1146,10 +1147,11 @@ static size_t recv_packet(QuicConnCtx *qc, const uint8_t *dg, size_t len)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = work, .src = dg, .bytes = pkt_len);
     uint64_t pn = 0;
-    size_t quic_crypto_n = QuicCrypto.packet_unprotect(quic_crypto_work, work, pn_offset, (size_t)payload_length,
-                                                       qc->space[level].rx.largest, keys, is_long, plain, &pn);
-    size_t pt = quic_crypto_n;
-    if (pt == (size_t)-1)
+    embed_word quic_crypto_n =
+        QuicCrypto.packet_unprotect(quic_crypto_work, work, pn_offset, (embed_word)payload_length,
+                                    qc->space[level].rx.largest, keys, is_long, plain, &pn);
+    embed_word pt = quic_crypto_n;
+    if (pt == (embed_word)-1)
     {
         return is_long ? pkt_len : 0; // drop this packet, keep parsing later coalesced ones
     }
@@ -1192,18 +1194,18 @@ static size_t recv_packet(QuicConnCtx *qc, const uint8_t *dg, size_t len)
     return pkt_len;
 }
 
-static embed_bool quic_conn_take(QuicConnCtx *qc, const uint8_t *datagram, size_t len)
+static embed_bool quic_conn_take(QuicConnCtx *qc, const uint8_t *datagram, embed_word len)
 {
     if (qc->closed)
     {
         return EMBED_FALSE;
     }
     qc->recv_bytes += len;
-    size_t off = 0;
+    embed_word off = 0;
     embed_bool any = EMBED_FALSE;
     while (off < len)
     {
-        size_t n = recv_packet(qc, datagram + off, len - off);
+        embed_word n = recv_packet(qc, datagram + off, len - off);
         if (!n)
         {
             break;
@@ -1217,13 +1219,13 @@ static embed_bool quic_conn_take(QuicConnCtx *qc, const uint8_t *datagram, size_
 // --- Send path -------------------------------------------------------------------------------
 
 // Append the owed ACK frame for space @p s (RFC 9000 sec 13.2); returns bytes written.
-static size_t build_ack_frame(const uint8_t *work, QuicPnSpace *s, uint8_t *buf, size_t cap)
+static embed_word build_ack_frame(const uint8_t *work, QuicPnSpace *s, uint8_t *buf, embed_word cap)
 {
     if (!s->ack_eliciting_rx)
     {
         return 0;
     }
-    const size_t n = QuicFrame.build_ack_ranges(work, buf, cap, s->rx.largest, s->rx.seen);
+    const embed_word n = QuicFrame.build_ack_ranges(work, buf, cap, s->rx.largest, s->rx.seen);
     if (n)
     {
         s->ack_eliciting_rx = EMBED_FALSE;
@@ -1233,14 +1235,14 @@ static size_t build_ack_frame(const uint8_t *work, QuicPnSpace *s, uint8_t *buf,
 
 // Append the CRYPTO flight for INITIAL/HANDSHAKE (ServerHello / EE..Finished). Returns the bytes written, and notes the
 // frame in @p has.
-static size_t build_crypto_frame(const uint8_t *work, const QuicConnCtx *qc, int level, QuicPnSpace *s, uint8_t *buf,
-                                 size_t cap, QuicPnContent *has)
+static embed_word build_crypto_frame(const uint8_t *work, const QuicConnCtx *qc, int level, QuicPnSpace *s,
+                                     uint8_t *buf, embed_word cap, QuicPnContent *has)
 {
     if (level != QUIC_ENC_INITIAL && level != QUIC_ENC_HANDSHAKE)
     {
         return 0;
     }
-    size_t flen = 0;
+    embed_word flen = 0;
     QuicTlsServerV.flight_args.qt = &qc->tls;
     QuicTlsServerV.flight_args.level = level;
     QuicTlsServerV.flight_args.len = &flen;
@@ -1250,23 +1252,24 @@ static size_t build_crypto_frame(const uint8_t *work, const QuicConnCtx *qc, int
     {
         return 0; // all of the flight went out
     }
-    size_t remain = flen - (size_t)s->crypto_tx_off;
+    embed_word remain = flen - (embed_word)s->crypto_tx_off;
     // Leave room for the CRYPTO frame header (type + offset + length varints, <= 1+8+8).
-    size_t room = (cap > 20) ? (cap - 20) : 0;
-    size_t take = remain < room ? remain : room;
+    embed_word room = (cap > 20) ? (cap - 20) : 0;
+    embed_word take = remain < room ? remain : room;
     if (!take)
     {
         return 0;
     }
-    size_t quic_frame_n = QuicFrame.build_crypto(work, buf, cap, s->crypto_tx_off, flight + s->crypto_tx_off, take);
-    size_t n = quic_frame_n; // the frame fits, because the room above holds its header
+    embed_word quic_frame_n = QuicFrame.build_crypto(work, buf, cap, s->crypto_tx_off, flight + s->crypto_tx_off, take);
+    embed_word n = quic_frame_n; // the frame fits, because the room above holds its header
     s->crypto_tx_off += take;
     has->control |= CTL_CRYPTO;
     return n;
 }
 
 // Append one control frame of the connection; returns bytes written.
-static size_t build_control_frame(const uint8_t *work, const QuicConnCtx *qc, uint32_t frame, uint8_t *buf, size_t cap)
+static embed_word build_control_frame(const uint8_t *work, const QuicConnCtx *qc, uint32_t frame, uint8_t *buf,
+                                      embed_word cap)
 {
     switch (frame)
     {
@@ -1283,7 +1286,7 @@ static size_t build_control_frame(const uint8_t *work, const QuicConnCtx *qc, ui
 
 // The bytes of the stream that can go out now: the limits of the client, and the room of the packet (sec 4.1). A byte
 // that went out before does not count against the limit of the connection again.
-static size_t sendable(const QuicConnCtx *qc, const QuicStream *st, size_t room)
+static embed_word sendable(const QuicConnCtx *qc, const QuicStream *st, embed_word room)
 {
     const uint64_t next = st->tx_base + st->tx_sent;
     const uint64_t remain = st->tx_have - st->tx_sent;
@@ -1292,15 +1295,15 @@ static size_t sendable(const QuicConnCtx *qc, const QuicStream *st, size_t room)
     uint64_t take = remain < room ? remain : room;
     take = on_stream < take ? on_stream : take;
     take = on_conn < take ? on_conn : take;
-    return (size_t)take; // Explicit cast: the value is not more than room
+    return (embed_word)take; // Explicit cast: the value is not more than room
 }
 
 // Append the frames of the stream entry @p i: a RESET_STREAM, a STOP_SENDING, or data. Returns bytes written.
-static size_t build_stream_frames(const uint8_t *work, QuicConnCtx *qc, size_t i, uint8_t *buf, size_t cap,
-                                  QuicPnContent *has)
+static embed_word build_stream_frames(const uint8_t *work, QuicConnCtx *qc, embed_word i, uint8_t *buf, embed_word cap,
+                                      QuicPnContent *has)
 {
     QuicStream *const st = &qc->streams[i];
-    size_t p = 0;
+    embed_word p = 0;
     if (st->stop && !st->stop_sent && !st->rx_fin)
     {
         p = QuicFrame.build_stop_sending(work, buf, cap, st->id, st->stop_error);
@@ -1308,21 +1311,21 @@ static size_t build_stream_frames(const uint8_t *work, QuicConnCtx *qc, size_t i
     }
     if (st->tx_reset)
     {
-        const size_t n = st->tx_reset_sent ? 0u
-                                           : QuicFrame.build_reset_stream(work, buf + p, cap - p, st->id,
-                                                                          st->reset_error, st->tx_high);
+        const embed_word n = st->tx_reset_sent ? 0u
+                                               : QuicFrame.build_reset_stream(work, buf + p, cap - p, st->id,
+                                                                              st->reset_error, st->tx_high);
         st->tx_reset_sent = (embed_bool)(st->tx_reset_sent || n > 0u);
         p += n;
     }
     else
     {
         // The frame header has 24 bytes at most: the type, and three varints of the id, the offset and the length.
-        const size_t take = sendable(qc, st, cap - p > 24u ? cap - p - 24u : 0u);
+        const embed_word take = sendable(qc, st, cap - p > 24u ? cap - p - 24u : 0u);
         const embed_bool fin = (embed_bool)(st->tx_fin && !st->tx_fin_sent && st->tx_sent + take == st->tx_have);
-        const size_t n = take > 0u || fin
-                             ? QuicFrame.build_stream(work, buf + p, cap - p, st->id, st->tx_base + st->tx_sent,
-                                                      st->tx + st->tx_sent, take, fin)
-                             : 0u;
+        const embed_word n = take > 0u || fin
+                                 ? QuicFrame.build_stream(work, buf + p, cap - p, st->id, st->tx_base + st->tx_sent,
+                                                          st->tx + st->tx_sent, take, fin)
+                                 : 0u;
         if (n > 0u)
         {
             p += n;
@@ -1341,13 +1344,14 @@ static size_t build_stream_frames(const uint8_t *work, QuicConnCtx *qc, size_t i
 }
 
 // Append the control frames and the stream frames of a 1-RTT packet; returns bytes written.
-static size_t build_app_frames(const uint8_t *work, QuicConnCtx *qc, uint8_t *buf, size_t cap, QuicPnContent *has)
+static embed_word build_app_frames(const uint8_t *work, QuicConnCtx *qc, uint8_t *buf, embed_word cap,
+                                   QuicPnContent *has)
 {
-    size_t p = 0;
+    embed_word p = 0;
     for (uint32_t left = qc->control_due; left != 0u; left &= left - 1u)
     {
         const uint32_t frame = left & (~left + 1u); // the lowest set bit
-        const size_t n = build_control_frame(work, qc, frame, buf + p, cap - p);
+        const embed_word n = build_control_frame(work, qc, frame, buf + p, cap - p);
         if (n > 0u)
         {
             p += n;
@@ -1355,7 +1359,7 @@ static size_t build_app_frames(const uint8_t *work, QuicConnCtx *qc, uint8_t *bu
             has->control |= frame;
         }
     }
-    for (size_t i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
+    for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         if (qc->streams[i].id != UINT64_MAX)
         {
@@ -1367,19 +1371,19 @@ static size_t build_app_frames(const uint8_t *work, QuicConnCtx *qc, uint8_t *bu
 
 // Build the frame payload for one encryption level into buf. Returns its length (0 = nothing to send). @p has gets what
 // the peer must acknowledge, and loss recovery then keeps the packet.
-static size_t build_frames(const uint8_t *work, QuicConnCtx *qc, int level, uint8_t *buf, size_t cap,
-                           QuicPnContent *has)
+static embed_word build_frames(const uint8_t *work, QuicConnCtx *qc, int level, uint8_t *buf, embed_word cap,
+                               QuicPnContent *has)
 {
     QuicPnSpace *s = &qc->space[level];
-    size_t p = 0;
+    embed_word p = 0;
 
     // During the close, the only frame that we send is the transport CONNECTION_CLOSE (RFC 9000 sec 10.2.3). It does
     // not elicit an ACK (@p has stays zero). Thus no PTO arms for it. QuicConnNs::send calls this for a single level
     // when a close waits in the queue. Thus it goes out exactly one time.
     if (qc->close_queued && !qc->close_sent)
     {
-        size_t quic_frame_n = QuicFrame.build_connection_close(work, buf, cap, qc->close_is_app, qc->close_error,
-                                                               qc->close_frame_type, NULL, 0);
+        embed_word quic_frame_n = QuicFrame.build_connection_close(work, buf, cap, qc->close_is_app, qc->close_error,
+                                                                   qc->close_frame_type, NULL, 0);
         return quic_frame_n;
     }
 
@@ -1387,7 +1391,7 @@ static size_t build_frames(const uint8_t *work, QuicConnCtx *qc, int level, uint
     if (level == QUIC_ENC_APP && qc->path_due)
     {
         // Sec 13.3: a PATH_RESPONSE goes out one time, and the client asks again if it got lost.
-        const size_t n = QuicFrame.build_path_response(work, buf + p, cap - p, qc->path_data);
+        const embed_word n = QuicFrame.build_path_response(work, buf + p, cap - p, qc->path_data);
         qc->path_due = (embed_bool)(n == 0u);
         p += n;
     }
@@ -1410,9 +1414,9 @@ static uint8_t level_lp_type(int level)
 }
 
 // Bytes a protected packet needs on top of its payload: AEAD tag + packet number, plus the header.
-static size_t packet_overhead(const QuicConnCtx *qc, embed_bool is_long, uint8_t pn_len)
+static embed_word packet_overhead(const QuicConnCtx *qc, embed_bool is_long, uint8_t pn_len)
 {
-    size_t overhead = (size_t)IDEMIP_AEAD_TAG_LEN + pn_len;
+    embed_word overhead = (embed_word)IDEMIP_AEAD_TAG_LEN + pn_len;
     if (is_long)
     {
         // type(1) + version(4) + dcid_len(1) + dcid + scid_len(1) + scid, then the Initial token
@@ -1427,7 +1431,7 @@ static size_t packet_overhead(const QuicConnCtx *qc, embed_bool is_long, uint8_t
 }
 
 // Build one protected packet for a level into out; returns its length (0 = nothing to send).
-static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint8_t *out, size_t cap)
+static embed_word build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint8_t *out, embed_word cap)
 {
     QuicPnSpace *s = &qc->space[level];
     if (s->discarded)
@@ -1453,12 +1457,12 @@ static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint
     // That is silent data loss. The packet needs header + pn + 16-byte tag on top of the payload. Thus build_frames
     // must not get the whole PROTOCORE_QUIC_MAX_DATAGRAM scratch. If it does, a stream with ~1326+ bytes pending, or a
     // Handshake CRYPTO flight with a large certificate, gives a payload that does not fit. Bound the payload.
-    size_t overhead = packet_overhead(qc, is_long, pn_len);
+    embed_word overhead = packet_overhead(qc, is_long, pn_len);
     if (cap <= overhead)
     {
         return 0;
     }
-    size_t budget = cap - overhead;
+    embed_word budget = cap - overhead;
 
     uint8_t frames[PROTOCORE_QUIC_MAX_DATAGRAM];
     // quic_conn_build() bounds the datagram at PROTOCORE_QUIC_MAX_DATAGRAM. Thus the budget is below the size of
@@ -1469,7 +1473,7 @@ static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint
     }
     budget -= 4;
     QuicPnContent has = {.streams = 0u, .control = 0u};
-    size_t frame_len = build_frames(work, qc, level, frames, budget, &has);
+    embed_word frame_len = build_frames(work, qc, level, frames, budget, &has);
     if (frame_len == 0)
     {
         return 0;
@@ -1478,27 +1482,27 @@ static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint
     // Header protection samples 16 bytes at (packet number + 4). Thus the packet number and payload
     // together must be at least 4 bytes (RFC 9001 sec 5.4.2). Pad tiny packets (e.g. a lone
     // HANDSHAKE_DONE or ACK) with PADDING frames (zero bytes) to reach that minimum.
-    if ((size_t)pn_len + frame_len < 4)
+    if ((embed_word)pn_len + frame_len < 4)
     {
-        size_t pad = 4 - pn_len - frame_len;
+        embed_word pad = 4 - pn_len - frame_len;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = frames + frame_len, .val = 0, .bytes = pad);
         frame_len += pad;
     }
 
-    size_t p = 0;
+    embed_word p = 0;
     if (is_long)
     {
         // Invariant header fields, then the type-specific token (Initial only) + Length + PN.
-        size_t quic_packet_n = QuicPacket.build_long_header(work, out, cap, level_lp_type(level), QUIC_VERSION_1,
-                                                            qc->dcid, qc->dcid_len, qc->scid, qc->scid_len, pn_len);
+        embed_word quic_packet_n = QuicPacket.build_long_header(work, out, cap, level_lp_type(level), QUIC_VERSION_1,
+                                                                qc->dcid, qc->dcid_len, qc->scid, qc->scid_len, pn_len);
         p = quic_packet_n;
         if (level == QUIC_ENC_INITIAL)
         {
-            size_t quic_varint_n = QuicVarint.encode(work, out + p, cap - p, 0);
+            embed_word quic_varint_n = QuicVarint.encode(work, out + p, cap - p, 0);
             p += quic_varint_n; // empty token
         }
         uint64_t length = (uint64_t)pn_len + frame_len + IDEMIP_AEAD_TAG_LEN;
-        size_t quic_varint_n = QuicVarint.encode(work, out + p, cap - p, length);
+        embed_word quic_varint_n = QuicVarint.encode(work, out + p, cap - p, length);
         p += quic_varint_n;
     }
     else
@@ -1509,7 +1513,7 @@ static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint
         p = 1 + qc->dcid_len;
     }
 
-    size_t pn_offset = p;
+    embed_word pn_offset = p;
     // The budget at the start keeps the header, the packet number, the payload and the tag within cap. Thus no write
     // here passes it, and the protection of the packet has its room. Write the (unprotected) truncated packet number.
     for (uint8_t i = 0; i < pn_len; i++)
@@ -1520,8 +1524,9 @@ static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + p, .src = frames, .bytes = frame_len);
 
-    size_t quic_crypto_n = QuicCrypto.packet_protect(work, out, cap, pn_offset, pn_len, pn, frame_len, keys, is_long);
-    size_t total = quic_crypto_n;
+    embed_word quic_crypto_n =
+        QuicCrypto.packet_protect(work, out, cap, pn_offset, pn_len, pn, frame_len, keys, is_long);
+    embed_word total = quic_crypto_n;
     if ((has.streams | has.control) != 0u)
     {
         pn_sent(&s->tx, pn, has);
@@ -1544,7 +1549,7 @@ static int protocore_quic_highest_sealed_level(QuicConnCtx *qc)
     return QUIC_ENC_INITIAL;
 }
 
-static size_t quic_conn_build(const uint8_t *work, QuicConnCtx *qc, uint8_t *out, size_t cap)
+static embed_word quic_conn_build(const uint8_t *work, QuicConnCtx *qc, uint8_t *out, embed_word cap)
 {
     if (qc->closed && !qc->draining)
     {
@@ -1575,7 +1580,7 @@ static size_t quic_conn_build(const uint8_t *work, QuicConnCtx *qc, uint8_t *out
         {
             level = protocore_quic_highest_sealed_level(qc);
         }
-        size_t n = build_packet(work, qc, level, out, cap);
+        embed_word n = build_packet(work, qc, level, out, cap);
         if (n)
         {
             qc->close_sent = EMBED_TRUE;
@@ -1585,11 +1590,11 @@ static size_t quic_conn_build(const uint8_t *work, QuicConnCtx *qc, uint8_t *out
         return n;
     }
 
-    size_t dg = 0;
+    embed_word dg = 0;
     // Coalesce Initial, then Handshake, then 1-RTT into one datagram.
     for (int level = QUIC_ENC_INITIAL; level <= QUIC_ENC_APP; level++)
     {
-        size_t n = build_packet(work, qc, level, out + dg, cap - dg);
+        embed_word n = build_packet(work, qc, level, out + dg, cap - dg);
         dg += n;
     }
     // RFC 9001 sec 4.9.2: the Handshake keys have no use after the end of the handshake. The ACK of the Finished
@@ -1673,7 +1678,7 @@ static void quic_conn_timeout(QuicConnCtx *qc, uint32_t now_ms)
 
 // The bytes that the buffer of the stream takes now. With no packet of the stream in flight, the peer has each byte
 // that went out: a loss sets tx_sent back to zero. Thus those bytes leave the buffer.
-static size_t stream_room(const QuicConnCtx *qc, QuicStream *st)
+static embed_word stream_room(const QuicConnCtx *qc, QuicStream *st)
 {
     const uint32_t bit = 1u << (st - qc->streams);
     if (st->tx_sent > 0u && (pn_waiting(&qc->space[QUIC_ENC_APP].tx).streams & bit) == 0u)
@@ -1689,7 +1694,8 @@ static size_t stream_room(const QuicConnCtx *qc, QuicStream *st)
     return PROTOCORE_QUIC_STREAM_TX - st->tx_have;
 }
 
-static size_t quic_conn_stream_put(QuicConnCtx *qc, uint64_t stream_id, const uint8_t *data, size_t len, embed_bool fin)
+static embed_word quic_conn_stream_put(QuicConnCtx *qc, uint64_t stream_id, const uint8_t *data, embed_word len,
+                                       embed_bool fin)
 {
     if ((stream_id & 3u) == STREAM_CLIENT_BIDI && window_ended(&qc->bidi, stream_id >> 2))
     {
@@ -1700,8 +1706,8 @@ static size_t quic_conn_stream_put(QuicConnCtx *qc, uint64_t stream_id, const ui
     {
         return 0;
     }
-    size_t room = stream_room(qc, st);
-    size_t take = len < room ? len : room;
+    embed_word room = stream_room(qc, st);
+    embed_word take = len < room ? len : room;
     if (take > 0u) // a FIN alone has no data
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = st->tx + st->tx_have, .src = data, .bytes = take);

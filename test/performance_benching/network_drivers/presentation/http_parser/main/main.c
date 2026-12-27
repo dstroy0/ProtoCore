@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HTTP/1.1 request parser (network_drivers/presentation/
@@ -16,14 +16,14 @@ static const char *GET_REQ = "GET /api/v1/status?verbose=1 HTTP/1.1\r\n"
 void dbench_run(void)
 {
     static HttpReq req;
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GET_REQ), .cap = MMGR_CARCER_MAX);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GET_REQ), .cap = MMGR_CARCER_MAX);
     for (;;)
     {
         DBENCH_BANNER("http_parser");
         volatile int sink = 0;
         DBENCH_BULK("http_parser feed GET (6 hdrs)", 50000, n, {
             HttpParser.reset(protocore_http_parser_span(), &req);
-            for (size_t i = 0; i < n; i++)
+            for (embed_word i = 0; i < n; i++)
             {
                 HttpParser.feed(protocore_http_parser_span(), &req, (uint8_t)GET_REQ[i]);
             }

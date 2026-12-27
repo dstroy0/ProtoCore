@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,10 +19,10 @@
 
 EMBED_BEGIN_DECLS
 
-uint32_t protocore_rtcm3_crc24q(const uint8_t *data, size_t len)
+uint32_t protocore_rtcm3_crc24q(const uint8_t *data, embed_word len)
 {
     uint32_t crc = 0;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         crc ^= (uint32_t)data[i] << 16;
         for (int b = 0; b < 8; b++)
@@ -41,7 +41,7 @@ uint32_t protocore_rtcm3_crc24q(const uint8_t *data, size_t len)
 // MSB-first bit I/O.
 // ---------------------------------------------------------------------------------------------
 
-void protocore_rtcm_bw_init(RtcmBitWriter *w, uint8_t *buf, size_t cap)
+void protocore_rtcm_bw_init(RtcmBitWriter *w, uint8_t *buf, embed_word cap)
 {
     w->buf = buf;
     w->cap_bits = cap * 8;
@@ -64,7 +64,7 @@ void protocore_rtcm_bw_u(RtcmBitWriter *w, uint64_t val, uint8_t nbits)
     {
         if ((val >> i) & 1u) // buffer is pre-zeroed. Thus only set the 1 bits
         {
-            size_t bp = w->pos;
+            embed_word bp = w->pos;
             w->buf[bp >> 3] |= (uint8_t)(0x80u >> (bp & 7u));
         }
         w->pos++;
@@ -77,19 +77,19 @@ void protocore_rtcm_bw_s(RtcmBitWriter *w, int64_t val, uint8_t nbits)
     protocore_rtcm_bw_u(w, (uint64_t)val & field_mask, nbits);
 }
 
-uint64_t protocore_rtcm_br_u(const uint8_t *buf, size_t *pos, uint8_t nbits)
+uint64_t protocore_rtcm_br_u(const uint8_t *buf, embed_word *pos, uint8_t nbits)
 {
     uint64_t v = 0;
     for (uint8_t i = 0; i < nbits; i++)
     {
-        size_t bp = (*pos)++;
+        embed_word bp = (*pos)++;
         uint64_t bit = (buf[bp >> 3] >> (7u - (bp & 7u))) & 1u;
         v = (v << 1) | bit;
     }
     return v;
 }
 
-int64_t protocore_rtcm_br_s(const uint8_t *buf, size_t *pos, uint8_t nbits)
+int64_t protocore_rtcm_br_s(const uint8_t *buf, embed_word *pos, uint8_t nbits)
 {
     uint64_t v = protocore_rtcm_br_u(buf, pos, nbits);
     if (nbits < 64 && (v & (1ULL << (nbits - 1))))
@@ -103,9 +103,9 @@ int64_t protocore_rtcm_br_s(const uint8_t *buf, size_t *pos, uint8_t nbits)
 // Transport frame.
 // ---------------------------------------------------------------------------------------------
 
-size_t protocore_rtcm3_sync(const uint8_t *buf, size_t len)
+embed_word protocore_rtcm3_sync(const uint8_t *buf, embed_word len)
 {
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         if (buf[i] == RTCM3_PREAMBLE)
         {
@@ -115,20 +115,20 @@ size_t protocore_rtcm3_sync(const uint8_t *buf, size_t len)
     return len;
 }
 
-size_t protocore_rtcm3_frame_parse(const uint8_t *buf, size_t len, Rtcm3Frame *out)
+embed_word protocore_rtcm3_frame_parse(const uint8_t *buf, embed_word len, Rtcm3Frame *out)
 {
     if (len < RTCM3_HDR_LEN || buf[0] != RTCM3_PREAMBLE)
     {
         return 0; // not aligned to a preamble (caller runs protocore_rtcm3_sync first)
     }
     uint16_t payload_len = (uint16_t)(((buf[1] & 0x03u) << 8) | buf[2]);
-    size_t frame_len = (size_t)RTCM3_HDR_LEN + payload_len + RTCM3_CRC_LEN;
+    embed_word frame_len = (embed_word)RTCM3_HDR_LEN + payload_len + RTCM3_CRC_LEN;
     if (len < frame_len)
     {
         return 0; // whole frame not buffered yet
     }
     const uint8_t *payload = buf + RTCM3_HDR_LEN;
-    uint32_t crc_calc = protocore_rtcm3_crc24q(buf, (size_t)RTCM3_HDR_LEN + payload_len);
+    uint32_t crc_calc = protocore_rtcm3_crc24q(buf, (embed_word)RTCM3_HDR_LEN + payload_len);
     uint32_t crc_frame =
         ((uint32_t)payload[payload_len] << 16) | ((uint32_t)payload[payload_len + 1] << 8) | payload[payload_len + 2];
     if (out)
@@ -136,19 +136,19 @@ size_t protocore_rtcm3_frame_parse(const uint8_t *buf, size_t len, Rtcm3Frame *o
         out->payload = payload;
         out->payload_len = payload_len;
         out->crc_ok = (crc_calc == crc_frame);
-        size_t p = 0;
+        embed_word p = 0;
         out->msg_type = (payload_len >= 2) ? (uint16_t)protocore_rtcm_br_u(payload, &p, 12) : 0;
     }
     return frame_len;
 }
 
-size_t protocore_rtcm3_frame_build(uint8_t *out, size_t cap, const uint8_t *payload, uint16_t payload_len)
+embed_word protocore_rtcm3_frame_build(uint8_t *out, embed_word cap, const uint8_t *payload, uint16_t payload_len)
 {
     if (payload_len > RTCM3_MAX_PAYLOAD)
     {
         return 0;
     }
-    size_t frame_len = (size_t)RTCM3_HDR_LEN + payload_len + RTCM3_CRC_LEN;
+    embed_word frame_len = (embed_word)RTCM3_HDR_LEN + payload_len + RTCM3_CRC_LEN;
     if (!out || cap < frame_len)
     {
         return 0;
@@ -160,7 +160,7 @@ size_t protocore_rtcm3_frame_build(uint8_t *out, size_t cap, const uint8_t *payl
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + RTCM3_HDR_LEN, .src = payload, .bytes = payload_len);
     }
-    uint32_t crc = protocore_rtcm3_crc24q(out, (size_t)RTCM3_HDR_LEN + payload_len);
+    uint32_t crc = protocore_rtcm3_crc24q(out, (embed_word)RTCM3_HDR_LEN + payload_len);
     out[RTCM3_HDR_LEN + payload_len] = (uint8_t)((crc >> 16) & 0xFFu);
     out[RTCM3_HDR_LEN + payload_len + 1] = (uint8_t)((crc >> 8) & 0xFFu);
     out[RTCM3_HDR_LEN + payload_len + 2] = (uint8_t)(crc & 0xFFu);
@@ -171,8 +171,8 @@ size_t protocore_rtcm3_frame_build(uint8_t *out, size_t cap, const uint8_t *payl
 // Message 1005 / 1006 - Stationary Antenna Reference Point (fields per RTCM 10403.x).
 // ---------------------------------------------------------------------------------------------
 
-static size_t build_arp(uint8_t *out, size_t cap, uint16_t msg, uint16_t station_id, int64_t x, int64_t y, int64_t z,
-                        embed_bool with_h, uint16_t h)
+static embed_word build_arp(uint8_t *out, embed_word cap, uint16_t msg, uint16_t station_id, int64_t x, int64_t y,
+                            int64_t z, embed_bool with_h, uint16_t h)
 {
     uint8_t payload[21];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = payload, .val = 0, .bytes = sizeof payload);
@@ -206,14 +206,14 @@ static size_t build_arp(uint8_t *out, size_t cap, uint16_t msg, uint16_t station
     return protocore_rtcm3_frame_build(out, cap, payload, body_bytes);
 }
 
-size_t protocore_rtcm3_build_1005(uint8_t *out, size_t cap, uint16_t station_id, int64_t ecef_x_01mm,
-                                  int64_t ecef_y_01mm, int64_t ecef_z_01mm)
+embed_word protocore_rtcm3_build_1005(uint8_t *out, embed_word cap, uint16_t station_id, int64_t ecef_x_01mm,
+                                      int64_t ecef_y_01mm, int64_t ecef_z_01mm)
 {
     return build_arp(out, cap, 1005, station_id, ecef_x_01mm, ecef_y_01mm, ecef_z_01mm, EMBED_FALSE, 0);
 }
 
-size_t protocore_rtcm3_build_1006(uint8_t *out, size_t cap, uint16_t station_id, int64_t ecef_x_01mm,
-                                  int64_t ecef_y_01mm, int64_t ecef_z_01mm, uint16_t antenna_height_01mm)
+embed_word protocore_rtcm3_build_1006(uint8_t *out, embed_word cap, uint16_t station_id, int64_t ecef_x_01mm,
+                                      int64_t ecef_y_01mm, int64_t ecef_z_01mm, uint16_t antenna_height_01mm)
 {
     return build_arp(out, cap, 1006, station_id, ecef_x_01mm, ecef_y_01mm, ecef_z_01mm, EMBED_TRUE,
                      antenna_height_01mm);
@@ -225,7 +225,7 @@ embed_bool protocore_rtcm3_parse_1005(const uint8_t *payload, uint16_t payload_l
     {
         return EMBED_FALSE;
     }
-    size_t p = 0;
+    embed_word p = 0;
     uint16_t msg = (uint16_t)protocore_rtcm_br_u(payload, &p, 12);
     if (msg != 1005 && msg != 1006)
     {

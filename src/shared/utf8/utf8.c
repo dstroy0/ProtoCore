@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,7 +15,7 @@
 
 // Decode the code point at @p octets, which has @p room octets, into @p point. Gives the octets of its sequence, or 0
 // for octets that RFC 3629 sec 3 does not have as a sequence.
-static size_t utf8_take(const uint8_t *octets, size_t room, uint32_t *point)
+static embed_word utf8_take(const uint8_t *octets, embed_word room, uint32_t *point)
 {
     // The marks and the lowest value of a sequence with one, two and three continuation octets
     static const struct
@@ -30,20 +30,20 @@ static size_t utf8_take(const uint8_t *octets, size_t room, uint32_t *point)
         *point = lead;
         return 1u;
     }
-    for (size_t form = 0u; form < sizeof(LEADS) / sizeof(LEADS[0]); form++)
+    for (embed_word form = 0u; form < sizeof(LEADS) / sizeof(LEADS[0]); form++)
     {
         if ((lead & LEADS[form].lead_mask) != LEADS[form].mark)
         {
             continue;
         }
-        const size_t length = form + 2u;
+        const embed_word length = form + 2u;
         if (length > room)
         {
             return 0u; // the end of the run cuts the sequence
         }
         // Explicit cast takes the bits of the lead that the mark does not cover
         uint32_t value = lead & (uint8_t)~LEADS[form].lead_mask;
-        for (size_t at = 1u; at < length; at++)
+        for (embed_word at = 1u; at < length; at++)
         {
             if ((octets[at] & 0xC0u) != 0x80u)
             {
@@ -83,7 +83,7 @@ static uint32_t utf8_upper(uint32_t point)
     {
         return 0x178u;
     }
-    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
     {
         if (point >= ROWS[row].first && point <= ROWS[row].last && (point - ROWS[row].first) % ROWS[row].step == 0u)
         {
@@ -104,14 +104,14 @@ void protocore_utf8_valid(const uint8_t *work)
 {
     (void)work;
     const uint8_t *const octets = Utf8V.args.s;
-    const size_t length = Utf8V.args.n;
+    const embed_word length = Utf8V.args.n;
 
     Utf8V.ok = EMBED_FALSE;
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
         uint32_t point = 0u;
-        const size_t taken = utf8_take(octets + at, length - at, &point);
+        const embed_word taken = utf8_take(octets + at, length - at, &point);
         if (taken == 0u)
         {
             return;
@@ -131,21 +131,21 @@ void protocore_utf8_to_utf16le(const uint8_t *work)
 
     Utf8V.n = 0u;
     Utf8V.ok = EMBED_FALSE;
-    const size_t length =
+    const embed_word length =
         text != NULL ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX) : 0u;
-    size_t at = 0u;
-    size_t written = 0u;
+    embed_word at = 0u;
+    embed_word written = 0u;
     while (at < length)
     {
         uint32_t point = 0u;
-        const size_t taken = utf8_take(octets + at, length - at, &point);
+        const embed_word taken = utf8_take(octets + at, length - at, &point);
         if (taken == 0u)
         {
             return;
         }
         at += taken;
         point = Utf8V.utf16_args.upper ? utf8_upper(point) : point;
-        const size_t width = point > 0xFFFFu ? 4u : 2u;
+        const embed_word width = point > 0xFFFFu ? 4u : 2u;
         if (out != NULL && width > Utf8V.utf16_args.cap - written)
         {
             return;

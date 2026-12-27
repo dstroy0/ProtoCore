@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,15 +54,15 @@ typedef struct
 typedef struct
 {
     const uint8_t *seg0;
-    size_t n0;
+    embed_word n0;
     const uint8_t *seg1;
-    size_t n1;
-    size_t bitpos; // current bit offset into the logical stream
-    size_t nbits;  // total bits available
+    embed_word n1;
+    embed_word bitpos; // current bit offset into the logical stream
+    embed_word nbits;  // total bits available
     embed_bool underflow;
 } BitIn;
 
-static inline uint8_t logical_byte(const uint8_t *seg0, size_t n0, const uint8_t *seg1, size_t i)
+static inline uint8_t logical_byte(const uint8_t *seg0, embed_word n0, const uint8_t *seg1, embed_word i)
 {
     return i < n0 ? seg0[i] : seg1[i - n0];
 }
@@ -78,7 +78,7 @@ static int getbits(BitIn *b, int need)
             b->underflow = EMBED_TRUE;
             return v;
         }
-        size_t byte = b->bitpos >> 3;
+        embed_word byte = b->bitpos >> 3;
         int bit = (int)(b->bitpos & 7u);
         v |= ((logical_byte(b->seg0, b->n0, b->seg1, byte) >> bit) & 1) << i;
         b->bitpos++;
@@ -157,8 +157,8 @@ static int construct(Huffman *h, const short *lengths, int n)
 typedef struct
 {
     uint8_t *dst;
-    size_t cap;
-    size_t cnt;
+    embed_word cap;
+    embed_word cnt;
     SshInflate *z;
     embed_bool overflow;
 } OutCtx;
@@ -226,7 +226,7 @@ static int do_codes(BitIn *b, OutCtx *o, const Huffman *lc, const Huffman *dc)
         {
             return PROTOCORE_BLK_ERR;
         }
-        size_t dist = (size_t)(Rfc1951V.dist_base[dsym] + getbits(b, Rfc1951V.dist_extra[dsym]));
+        embed_word dist = (embed_word)(Rfc1951V.dist_base[dsym] + getbits(b, Rfc1951V.dist_extra[dsym]));
         if (b->underflow)
         {
             return PROTOCORE_BLK_NEED;
@@ -252,7 +252,7 @@ static int do_codes(BitIn *b, OutCtx *o, const Huffman *lc, const Huffman *dc)
 static int do_stored(BitIn *b, OutCtx *o)
 {
     // Discard the bits to the byte boundary. A position on a boundary stays where it is.
-    b->bitpos = (b->bitpos + 7u) & ~(size_t)7u;
+    b->bitpos = (b->bitpos + 7u) & ~(embed_word)7u;
     if (b->bitpos + 32u > b->nbits)
     {
         return PROTOCORE_BLK_NEED;
@@ -263,7 +263,7 @@ static int do_stored(BitIn *b, OutCtx *o)
     {
         return PROTOCORE_BLK_ERR;
     }
-    if (b->bitpos + (size_t)len * 8u > b->nbits)
+    if (b->bitpos + (embed_word)len * 8u > b->nbits)
     {
         return PROTOCORE_BLK_NEED;
     }
@@ -462,10 +462,10 @@ void protocore_ssh_inflate_packet(const uint8_t *work)
     (void)work;
     SshInflate *z = SshInflaterV.packet_args.z;
     const uint8_t *src = SshInflaterV.packet_args.src;
-    size_t src_len = SshInflaterV.packet_args.src_len;
+    embed_word src_len = SshInflaterV.packet_args.src_len;
     uint8_t *dst = SshInflaterV.packet_args.dst;
-    size_t dst_cap = SshInflaterV.packet_args.dst_cap;
-    size_t *out_len = SshInflaterV.packet_args.out_len;
+    embed_word dst_cap = SshInflaterV.packet_args.dst_cap;
+    embed_word *out_len = SshInflaterV.packet_args.out_len;
 
     if (!z || (src_len && !src) || !out_len)
     {
@@ -478,7 +478,7 @@ void protocore_ssh_inflate_packet(const uint8_t *work)
     b.n0 = z->carry_len;
     b.seg1 = src;
     b.n1 = src_len;
-    b.nbits = ((size_t)z->carry_len + src_len) * 8u;
+    b.nbits = ((embed_word)z->carry_len + src_len) * 8u;
     b.bitpos = z->bit_off;
     b.underflow = EMBED_FALSE;
 
@@ -499,9 +499,9 @@ void protocore_ssh_inflate_packet(const uint8_t *work)
             // Fewer than the 2 header bytes arrived; carry them whole and wait for more. Thus the carry holds 1 byte
             // at most.
             _Static_assert(SSH_INFLATE_CARRY >= 1u, "SSH_INFLATE_CARRY must hold the first header byte");
-            size_t rem = (size_t)z->carry_len + src_len;
+            embed_word rem = (embed_word)z->carry_len + src_len;
             uint8_t tmp[SSH_INFLATE_CARRY];
-            for (size_t i = 0; i < rem; i++)
+            for (embed_word i = 0; i < rem; i++)
             {
                 tmp[i] = logical_byte(z->carry, z->carry_len, src, i);
             }
@@ -533,14 +533,14 @@ void protocore_ssh_inflate_packet(const uint8_t *work)
     }
 
     Tables tbl;
-    size_t boundary = b.bitpos; // bit position of the last decoded block boundary
+    embed_word boundary = b.bitpos; // bit position of the last decoded block boundary
 
     // The loop stops when the input ends at a boundary, or when a block does not decode whole.
     int st = PROTOCORE_BLK_OK;
     while (st == PROTOCORE_BLK_OK && b.bitpos < b.nbits)
     {
-        const size_t cp_bit = b.bitpos;
-        const size_t cp_cnt = o.cnt;
+        const embed_word cp_bit = b.bitpos;
+        const embed_word cp_cnt = o.cnt;
         const uint32_t cp_wpos = z->wpos;
         const uint32_t cp_whist = z->whist;
 
@@ -566,16 +566,16 @@ void protocore_ssh_inflate_packet(const uint8_t *work)
     }
 
     // Carry the bytes from the last boundary onward (the incomplete flush block).
-    size_t bstart_byte = boundary >> 3;
-    size_t total_bytes = (size_t)z->carry_len + src_len;
-    size_t rem = total_bytes - bstart_byte;
+    embed_word bstart_byte = boundary >> 3;
+    embed_word total_bytes = (embed_word)z->carry_len + src_len;
+    embed_word rem = total_bytes - bstart_byte;
     if (rem > SSH_INFLATE_CARRY)
     {
         SshInflaterV.n = -1; // the peer did not flush at a block boundary within the tail bound
         return;
     }
     uint8_t tmp[SSH_INFLATE_CARRY];
-    for (size_t i = 0; i < rem; i++)
+    for (embed_word i = 0; i < rem; i++)
     {
         tmp[i] = logical_byte(z->carry, z->carry_len, src, bstart_byte + i);
     }

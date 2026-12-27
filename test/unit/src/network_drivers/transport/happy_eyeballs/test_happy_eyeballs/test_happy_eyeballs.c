@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Happy Eyeballs v2 destination ordering and attempt gate
@@ -37,7 +37,7 @@ static protocore_ip addr(const char *text)
 }
 
 // The canonical text of list[i]. Thus an ordering assertion reads as the addresses themselves.
-static const char *at(const protocore_ip *list, size_t i)
+static const char *at(const protocore_ip *list, embed_word i)
 {
     static char buf[PROTOCORE_IP_STR_MAX];
     IpV.args.ip = &list[i];
@@ -382,7 +382,7 @@ void test_short_and_null_lists_are_left_alone(void)
 void test_oversized_lists_are_sorted_without_interleaving(void)
 {
     protocore_ip list[PROTOCORE_HE_MAX + 1];
-    for (size_t i = 0; i < PROTOCORE_HE_MAX + 1; i++)
+    for (embed_word i = 0; i < PROTOCORE_HE_MAX + 1; i++)
     {
         // Alternate a link-local v6 and a global v4 so the sort has something to do.
         list[i] = (i % 2 == 0) ? addr("fe80::1") : addr("198.51.100.1");
@@ -392,12 +392,12 @@ void test_oversized_lists_are_sorted_without_interleaving(void)
     HappyEyeballs.order(protocore_happy_eyeballs_span());
 
     // Every global v4 comes first, then every link-local v6: sorted, not interleaved.
-    size_t half = (PROTOCORE_HE_MAX + 1) / 2;
-    for (size_t i = 0; i < half; i++)
+    embed_word half = (PROTOCORE_HE_MAX + 1) / 2;
+    for (embed_word i = 0; i < half; i++)
     {
         TEST_ASSERT_EQUAL_STRING("198.51.100.1", at(list, i));
     }
-    for (size_t i = half; i < PROTOCORE_HE_MAX + 1; i++)
+    for (embed_word i = half; i < PROTOCORE_HE_MAX + 1; i++)
     {
         TEST_ASSERT_EQUAL_STRING("fe80::1", at(list, i));
     }

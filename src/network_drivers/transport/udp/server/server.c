@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -112,13 +112,13 @@ static embed_bool addr_is_group(const protocore_ip *a)
 }
 
 /** @brief The index of the entry that `UDP_LISTENER_CTX(work)->slot` points at. */
-static size_t bind_idx(uint8_t *work)
+static embed_word bind_idx(uint8_t *work)
 {
-    return (size_t)(UDP_LISTENER_CTX(work)->slot - UDP_LISTENER_CTX(work)->bind);
+    return (embed_word)(UDP_LISTENER_CTX(work)->slot - UDP_LISTENER_CTX(work)->bind);
 }
 
 /** @brief The bound-mask bit of entry @p idx. */
-static uint32_t bind_bit(size_t idx)
+static uint32_t bind_bit(embed_word idx)
 {
     return (uint32_t)1u << idx;
 }
@@ -135,7 +135,7 @@ static uint32_t bind_all(void)
 }
 
 /** @brief True when entry @p idx has a bound port. */
-static embed_bool bind_used(uint8_t *work, size_t idx)
+static embed_bool bind_used(uint8_t *work, embed_word idx)
 {
     return (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &UDP_LISTENER_CTX(work)->bound) &
             bind_bit(idx)) != 0u;
@@ -180,7 +180,7 @@ static void find_bind(uint8_t *work)
             UDP_LISTENER_CTX(work)->slot = &UDP_LISTENER_CTX(work)->bind[i];
             return;
         }
-        m &= ~bind_bit((size_t)i);
+        m &= ~bind_bit((embed_word)i);
     }
     UDP_LISTENER_CTX(work)->slot = NULL;
 }
@@ -252,7 +252,7 @@ static void apply_dscp(const protocore_udp_pcb *pcb)
 
 // Allocate, copy, send, free. Runs in the stack's thread only.
 static embed_bool wire_send(const protocore_udp_pcb *pcb, const protocore_ip *a, uint16_t port, const uint8_t *data,
-                            size_t len)
+                            embed_word len)
 {
     protocore_net_ip dst;
     if (!protocore_net_addr_from_ip(a, &dst))
@@ -293,7 +293,7 @@ static void udp_trampoline(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *p,
     protocore_net_addr_to_ip(addr, &d.addr);
     d.port = port;
     d.len = n;
-    if ((PROTOCORE_UDP_DGRAM_HDR + (size_t)n) > EMBED_CALL(anularis.vacant, AnularisCfg, .ring = &b->ring))
+    if ((PROTOCORE_UDP_DGRAM_HDR + (embed_word)n) > EMBED_CALL(anularis.vacant, AnularisCfg, .ring = &b->ring))
     {
         protocore_net_pbuf_free(p); // ring full: drop, as UDP already allows
         return;
@@ -439,7 +439,7 @@ typedef struct
     UdpBind *b;
     const protocore_ip *dst;
     const uint8_t *data;
-    size_t len;
+    embed_word len;
     uint16_t port;
     embed_bool ok;
 } protocore_udp_send_call;
@@ -577,7 +577,7 @@ void protocore_udp_listener_poll(uint8_t *work)
     for (int i = 0; i < PROTOCORE_MAX_UDP_LISTENERS; i++)
     {
         UdpBind *b = &UDP_LISTENER_CTX(work)->bind[i];
-        if (!bind_used(work, (size_t)i))
+        if (!bind_used(work, (embed_word)i))
         {
             continue;
         }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_ESP_H
@@ -65,10 +65,10 @@ typedef struct
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    size_t (*gcm_encapsulate)(const uint8_t *, uint32_t, uint32_t, const uint8_t *, const uint8_t *, const uint8_t *,
-                              uint8_t, const uint8_t *, size_t, uint8_t *, size_t);
-    embed_bool (*gcm_decapsulate)(const uint8_t *, const uint8_t *, const uint8_t *, uint8_t *, size_t, uint32_t *,
-                                  uint32_t *, uint8_t *, const uint8_t **, size_t *);
+    embed_word (*gcm_encapsulate)(const uint8_t *, uint32_t, uint32_t, const uint8_t *, const uint8_t *,
+                                  const uint8_t *, uint8_t, const uint8_t *, embed_word, uint8_t *, embed_word);
+    embed_bool (*gcm_decapsulate)(const uint8_t *, const uint8_t *, const uint8_t *, uint8_t *, embed_word, uint32_t *,
+                                  uint32_t *, uint8_t *, const uint8_t **, embed_word *);
     void (*replay_init)(const uint8_t *, EspReplay *);
     embed_bool (*replay_check)(const uint8_t *, EspReplay *, uint32_t);
 } EspNs;
@@ -89,9 +89,10 @@ PROTOCORE_NS_LAYOUT(EspNs, gcm_encapsulate, gcm_decapsulate, replay_init, replay
  * @param out_cap Out cap
  * @return the ESP packet length written, or 0 on a bad argument / overflow.
  */
-size_t protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t seq, const uint8_t *key,
-                                     const uint8_t *salt, const uint8_t *iv, uint8_t next_header,
-                                     const uint8_t *payload, size_t payload_len, uint8_t *out, size_t out_cap);
+embed_word protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t seq, const uint8_t *key,
+                                         const uint8_t *salt, const uint8_t *iv, uint8_t next_header,
+                                         const uint8_t *payload, embed_word payload_len, uint8_t *out,
+                                         embed_word out_cap);
 /**
  * @brief Verify + decapsulate an ESP packet in place (the call decrypts the ciphertext in @p packet).
  * @param work PROTOCORE_ESP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -107,8 +108,8 @@ size_t protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key, const uint8_t *salt, uint8_t *packet,
-                                         size_t len, uint32_t *spi_out, uint32_t *seq_out, uint8_t *next_header_out,
-                                         const uint8_t **payload_out, size_t *payload_len_out);
+                                         embed_word len, uint32_t *spi_out, uint32_t *seq_out, uint8_t *next_header_out,
+                                         const uint8_t **payload_out, embed_word *payload_len_out);
 /**
  * @brief Reset an anti-replay window (no packets seen yet).
  * @param work PROTOCORE_ESP_BORROW bytes the caller took. The call does not keep it after it returns.

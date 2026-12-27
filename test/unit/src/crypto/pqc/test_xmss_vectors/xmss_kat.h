@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // XMSS and XMSS^MT known-answer vectors:
@@ -17,11 +17,11 @@
 typedef struct
 {
     const uint8_t *pub;
-    size_t pub_len;
+    embed_word pub_len;
     const uint8_t *msg;
-    size_t msg_len;
+    embed_word msg_len;
     const uint8_t *sig;
-    size_t sig_len;
+    embed_word sig_len;
     embed_bool valid;
     embed_bool multi;
     const char *name;

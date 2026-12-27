@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Siemens S7comm PDU codec (services/fieldbus/s7comm/s7comm.h).
@@ -79,7 +79,7 @@ void test_setup_communication_job(void)
     S7commV.build_setup_args.max_amq_called = 1;
     S7commV.build_setup_args.pdu_size = 480;
     S7comm.build_setup(s7comm_work);
-    size_t n = S7commV.n;
+    embed_word n = S7commV.n;
     TEST_ASSERT_EQUAL_UINT(18u, n);
     static const uint8_t WANT[18] = {
         0x32, 0x01, // protocol id, ROSCTR Job
@@ -121,7 +121,7 @@ void test_read_request_s7any_item(void)
     S7commV.build_read_request_args.items = ITEMS;
     S7commV.build_read_request_args.n = 1;
     S7comm.build_read_request(s7comm_work);
-    size_t n = S7commV.n;
+    embed_word n = S7commV.n;
     TEST_ASSERT_EQUAL_UINT(10u + 2u + 12u, n);
     static const uint8_t WANT[24] = {
         0x32, 0x01,       // protocol id, Job
@@ -165,7 +165,7 @@ void test_read_request_multiple_items(void)
     S7commV.build_read_request_args.items = ITEMS;
     S7commV.build_read_request_args.n = 3;
     S7comm.build_read_request(s7comm_work);
-    size_t n = S7commV.n;
+    embed_word n = S7commV.n;
     TEST_ASSERT_EQUAL_UINT(10u + 2u + 36u, n);
 
     S7Header h;
@@ -197,7 +197,7 @@ void test_read_response_item_length_rule(void)
 {
     // one BYTE item of four octets: length 4 * 8 = 32 bits
     static const uint8_t BITS_LEN[8] = {0xFF, 0x04, 0x00, 0x20, 0x11, 0x22, 0x33, 0x44};
-    size_t off = 0;
+    embed_word off = 0;
     S7DataItem it;
     S7commV.read_next_item_args.data = BITS_LEN;
     S7commV.read_next_item_args.data_len = sizeof(BITS_LEN);
@@ -259,7 +259,7 @@ void test_read_response_even_padding(void)
         0x00,                               // fill octet, not part of the value
         0xFF, 0x04, 0x00, 0x10, 0xBB, 0xCC, // item 2: BYTE, 16 bits = 2 octets, and the last
     };
-    size_t off = 0;
+    embed_word off = 0;
     S7DataItem it;
 
     S7commV.read_next_item_args.data = TWO_ITEMS;
@@ -326,7 +326,7 @@ void test_write_request_round_trips_the_length_rule(void)
     S7commV.build_write_request_args.items = ITEMS;
     S7commV.build_write_request_args.n = 2;
     S7comm.build_write_request(s7comm_work);
-    size_t n = S7commV.n;
+    embed_word n = S7commV.n;
     // parameter 2 + 24, data (4 + 1 + 1 pad) + (4 + 4) = 14, header 10
     TEST_ASSERT_EQUAL_UINT(10u + 26u + 14u, n);
 
@@ -348,7 +348,7 @@ void test_write_request_round_trips_the_length_rule(void)
     TEST_ASSERT_EQUAL_HEX8(S7_DTS_REAL, h.data[7]);
     TEST_ASSERT_EQUAL_UINT16(4, (uint16_t)((h.data[8] << 8) | h.data[9]));
 
-    size_t off = 0;
+    embed_word off = 0;
     S7DataItem it;
     S7commV.read_next_item_args.data = h.data;
     S7commV.read_next_item_args.data_len = h.data_len;
@@ -411,7 +411,7 @@ void test_response_header_carries_the_error_code(void)
     TEST_ASSERT_EQUAL_PTR(ACK_DATA + 14, h.data);
     TEST_ASSERT_EQUAL_HEX8(S7_FUNC_READ_VAR, h.param[0]);
 
-    size_t off = 0;
+    embed_word off = 0;
     S7DataItem it;
     S7commV.read_next_item_args.data = h.data;
     S7commV.read_next_item_args.data_len = h.data_len;
@@ -476,7 +476,7 @@ void test_header_validation(void)
     S7comm.parse_header(s7comm_work);
     TEST_ASSERT_FALSE(S7commV.ok);
 
-    for (size_t n = 0; n < 10; n++)
+    for (embed_word n = 0; n < 10; n++)
     {
         S7commV.parse_header_args.buf = buf;
         S7commV.parse_header_args.len = n;
@@ -508,7 +508,7 @@ void test_header_validation(void)
 // past it, and a section too short even for the 4-octet item header ends the walk.
 void test_read_item_refuses_an_overrun(void)
 {
-    size_t off = 0;
+    embed_word off = 0;
     S7DataItem it;
 
     static const uint8_t OVER[6] = {0xFF, 0x09, 0x00, 0x08, 0x01, 0x02}; // claims 8 bytes, carries 2
@@ -567,7 +567,7 @@ void test_builders_refuse_bad_arguments(void)
     static const uint8_t V[2] = {1, 2};
     static const S7WriteItem WRITE_ONE[1] = {{S7_AREA_DB, 1, 0, S7_TS_WORD, 1, S7_DTS_BYTE, V, 2}};
 
-    for (size_t cap = 0; cap < 18; cap++)
+    for (embed_word cap = 0; cap < 18; cap++)
     {
         S7commV.build_setup_args.buf = buf;
         S7commV.build_setup_args.cap = cap;
@@ -587,7 +587,7 @@ void test_builders_refuse_bad_arguments(void)
     S7comm.build_setup(s7comm_work);
     TEST_ASSERT_EQUAL_UINT(0u, S7commV.n);
 
-    for (size_t cap = 0; cap < 24; cap++)
+    for (embed_word cap = 0; cap < 24; cap++)
     {
         S7commV.build_read_request_args.buf = buf;
         S7commV.build_read_request_args.cap = cap;
@@ -619,7 +619,7 @@ void test_builders_refuse_bad_arguments(void)
     S7comm.build_read_request(s7comm_work);
     TEST_ASSERT_EQUAL_UINT(0u, S7commV.n);
 
-    for (size_t cap = 0; cap < 30; cap++)
+    for (embed_word cap = 0; cap < 30; cap++)
     {
         S7commV.build_write_request_args.buf = buf;
         S7commV.build_write_request_args.cap = cap;

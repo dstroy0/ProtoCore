@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -63,7 +63,8 @@ typedef struct
 typedef struct
 {
     /** @brief In-order stream bytes arrived on @p stream_id (@p fin marks the final bytes). */
-    void (*on_stream_data)(void *app, uint8_t *qc, uint64_t stream_id, const uint8_t *data, size_t len, embed_bool fin);
+    void (*on_stream_data)(void *app, uint8_t *qc, uint64_t stream_id, const uint8_t *data, embed_word len,
+                           embed_bool fin);
     /** @brief The handshake completed (client Finished verified), and the 1-RTT keys work. */
     void (*on_handshake_done)(void *app, uint8_t *qc);
     void *app; ///< opaque, passed back to the callbacks
@@ -87,14 +88,14 @@ typedef struct
 typedef struct
 {
     const uint8_t *datagram; ///< the bytes as they arrived
-    size_t len;              ///< how many
+    embed_word len;          ///< how many
 } QuicConnRecvArgs;
 
 /** @brief Where the next outbound datagram lands. */
 typedef struct
 {
-    uint8_t *out; ///< the buffer
-    size_t cap;   ///< its capacity
+    uint8_t *out;   ///< the buffer
+    embed_word cap; ///< its capacity
 } QuicConnSendArgs;
 
 /** @brief The caller's monotonic clock, read for loss recovery. */
@@ -115,7 +116,7 @@ typedef struct
 {
     uint64_t stream_id;  ///< the stream
     const uint8_t *data; ///< the bytes
-    size_t len;          ///< how many
+    embed_word len;      ///< how many
     embed_bool fin;      ///< finish the stream after these bytes
 } QuicConnStreamSendArgs;
 
@@ -225,7 +226,7 @@ typedef struct
     QuicConnOwnsArgs owns_args;
     QuicConnCloseArgs close_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     embed_bool established;
     embed_bool closed;
 } QuicConnVars;

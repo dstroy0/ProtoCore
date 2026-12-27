@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,7 +30,7 @@ EMBED_BEGIN_DECLS
  * 8 bytes is a continuation flag, and the 9th byte contributes all 8 bits.
  * @return the number of bytes consumed (1-9), or 0 if @p len is too short for a complete varint.
  */
-size_t protocore_sqlite_varint_decode(const uint8_t *buf, size_t len, uint64_t *out);
+embed_word protocore_sqlite_varint_decode(const uint8_t *buf, embed_word len, uint64_t *out);
 
 /**
  * @brief Content byte size of a record column with the given record serial type.
@@ -64,7 +64,7 @@ typedef struct
  * @return false if the magic string is wrong or the page size is not a valid power of two. It is also false if a
  * page has fewer than ::PROTOCORE_SQLITE_USABLE_MIN usable octets.
  */
-embed_bool protocore_sqlite_parse_db_header(const uint8_t *buf, size_t len, SqliteDbHeader *out);
+embed_bool protocore_sqlite_parse_db_header(const uint8_t *buf, embed_word len, SqliteDbHeader *out);
 
 /** @brief B-tree page types (the first byte of a b-tree page header). */
 // SQLite b-tree page types (the first byte of the page header). The code compares these format values.
@@ -94,7 +94,7 @@ typedef struct
  * @param out      the destination buffer.
  * header runs past @p page_len.
  */
-embed_bool protocore_sqlite_parse_btree_header(const uint8_t *page, size_t page_len, size_t offset,
+embed_bool protocore_sqlite_parse_btree_header(const uint8_t *page, embed_word page_len, embed_word offset,
                                                SqliteBtreeHeader *out);
 
 /**
@@ -102,8 +102,8 @@ embed_bool protocore_sqlite_parse_btree_header(const uint8_t *page, size_t page_
  * @return 0 if @p i is out of range, or if the pointer array runs past @p page_len. The value of
  * @p page_offset is 100 for page 1, else 0.
  */
-uint32_t protocore_sqlite_cell_pointer(const uint8_t *page, size_t page_len, const SqliteBtreeHeader *bh,
-                                       size_t page_offset, uint16_t i);
+uint32_t protocore_sqlite_cell_pointer(const uint8_t *page, embed_word page_len, const SqliteBtreeHeader *bh,
+                                       embed_word page_offset, uint16_t i);
 
 /** @brief The fewest usable octets of a page: its size less the reserved ones (fileformat2.html 1.3.4). */
 #define PROTOCORE_SQLITE_USABLE_MIN 480u
@@ -129,7 +129,7 @@ typedef struct
  * when the record is only partially present in this page.
  * @return false on a truncated/invalid cell, or a payload longer than ::PROTOCORE_SQLITE_PAYLOAD_MAX.
  */
-embed_bool protocore_sqlite_parse_table_leaf_cell(const uint8_t *page, size_t page_len, uint32_t page_size,
+embed_bool protocore_sqlite_parse_table_leaf_cell(const uint8_t *page, embed_word page_len, uint32_t page_size,
                                                   uint8_t reserved, uint32_t cell_off, SqliteTableLeafCell *out);
 
 /** @brief Cursor over the columns of a record (row payload): the header varints and the value bytes. */
@@ -267,7 +267,7 @@ embed_bool protocore_sqlite_table_cursor_next(SqliteTableCursor *c, uint64_t *ro
 // ---------------------------------------------------------------------------
 
 /** @brief Encode a SQLite varint for @p v into @p out. @return bytes written (1-9), or 0 if @p cap too small. */
-size_t protocore_sqlite_varint_encode(uint64_t v, uint8_t *out, size_t cap);
+embed_word protocore_sqlite_varint_encode(uint64_t v, uint8_t *out, embed_word cap);
 
 /** @brief Column value kind for the record writer. */
 EMBED_ENUM_BYTE(SqliteColType, SQLITE_COL_NULL, SQLITE_COL_INT, SQLITE_COL_FLOAT, SQLITE_COL_TEXT, SQLITE_COL_BLOB);

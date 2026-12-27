@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/crypto/x509/x509.h - RFC 5280 certificates, and RFC 9525 name matching.
@@ -26,7 +26,7 @@ void tearDown(void)
 {
 }
 
-static embed_bool parse(const uint8_t *der, size_t len)
+static embed_bool parse(const uint8_t *der, embed_word len)
 {
     X509V.parse_args.der = der;
     X509V.parse_args.len = len;
@@ -128,7 +128,7 @@ void test_the_leaf_issuer_is_the_ca_subject_byte_for_byte(void)
 {
     TEST_ASSERT_TRUE(parse(X509_ED25519_DER, sizeof(X509_ED25519_DER)));
     static uint8_t issuer[256];
-    const size_t issuer_len = X509V.cert.issuer.len;
+    const embed_word issuer_len = X509V.cert.issuer.len;
     TEST_ASSERT_TRUE(issuer_len <= sizeof(issuer));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (issuer), .src = (X509V.cert.issuer.p), .bytes = (issuer_len));
 
@@ -155,7 +155,7 @@ void test_nothing_and_rubbish_are_refused(void)
 // and then reported as a certificate.
 void test_a_truncated_certificate_is_refused(void)
 {
-    for (size_t cut = 1; cut < sizeof(X509_ED25519_DER); cut += 17)
+    for (embed_word cut = 1; cut < sizeof(X509_ED25519_DER); cut += 17)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse(X509_ED25519_DER, cut), "a truncated certificate parsed");
     }
@@ -167,7 +167,7 @@ void test_a_truncated_certificate_is_refused(void)
 void test_a_flipped_length_octet_does_not_run_off_the_buffer(void)
 {
     static uint8_t buf[sizeof(X509_ED25519_DER)];
-    for (size_t i = 0; i < sizeof(buf); i += 7)
+    for (embed_word i = 0; i < sizeof(buf); i += 7)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (X509_ED25519_DER), .bytes = (sizeof(buf)));
         buf[i] ^= 0x80u; // set the high bit: on a length octet this means "long form"
@@ -268,7 +268,7 @@ static embed_bool parse_parts(const X509Parts *parts)
 }
 
 // A certificate with the @p len octets at g_list as its extensions.
-static embed_bool parse_list(size_t len)
+static embed_bool parse_list(embed_word len)
 {
     X509Parts parts = x509_parts();
     parts.part[X509_PART_TAIL].p = g_tail;
@@ -277,7 +277,7 @@ static embed_bool parse_list(size_t len)
 }
 
 // A certificate with one extension.
-static embed_bool parse_extension(uint8_t leaf, embed_bool critical, const uint8_t *value, size_t len)
+static embed_bool parse_extension(uint8_t leaf, embed_bool critical, const uint8_t *value, embed_word len)
 {
     return parse_list(x509_extension(g_list, leaf, critical, value, len));
 }
@@ -285,7 +285,7 @@ static embed_bool parse_extension(uint8_t leaf, embed_bool critical, const uint8
 /** @brief One part, and whether the certificate with it parses. */
 typedef struct
 {
-    size_t part;
+    embed_word part;
     uint8_t len;
     uint8_t octets[24];
 } PartCase;
@@ -340,14 +340,14 @@ void test_a_part_that_is_malformed_is_refused(void)
         {X509_PART_SIG, 6u, {0x03, 0x02, 0x00, 0xAA, 0x05, 0x00}},
     };
     static const uint8_t CUT[] = {0x30, 0xFF};
-    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         X509Parts parts = x509_parts();
         parts.part[BAD[k].part].p = BAD[k].octets;
         parts.part[BAD[k].part].len = BAD[k].len;
         TEST_ASSERT_FALSE_MESSAGE(parse_parts(&parts), "a part of the wrong form parsed");
     }
-    for (size_t k = 0u; k < X509_PARTS; k++)
+    for (embed_word k = 0u; k < X509_PARTS; k++)
     {
         X509Parts parts = x509_parts();
         parts.part[k] = X509_BYTES(CUT);
@@ -407,10 +407,10 @@ void test_each_signature_algorithm_and_its_two_copies(void)
         {7u, {0x30, 0x05, 0x06, 0x03, 0x2B, 0x65, 0x72}, PROTOCORE_X509_SIG_UNKNOWN},
         {2u, {0x30, 0x00}, PROTOCORE_X509_SIG_UNKNOWN},
     };
-    const size_t count = sizeof(ALG) / sizeof(ALG[0]);
-    for (size_t inner = 0u; inner < count; inner++)
+    const embed_word count = sizeof(ALG) / sizeof(ALG[0]);
+    for (embed_word inner = 0u; inner < count; inner++)
     {
-        for (size_t outer = 0u; outer < count; outer++)
+        for (embed_word outer = 0u; outer < count; outer++)
         {
             X509Parts parts = x509_parts();
             parts.part[X509_PART_TBS_ALG].p = ALG[inner].octets;
@@ -420,7 +420,7 @@ void test_each_signature_algorithm_and_its_two_copies(void)
             TEST_ASSERT_EQUAL_MESSAGE(inner == outer, parse_parts(&parts), "the two algorithm fields");
         }
     }
-    for (size_t k = 0u; k < count; k++)
+    for (embed_word k = 0u; k < count; k++)
     {
         X509Parts parts = x509_parts();
         parts.part[X509_PART_TBS_ALG].p = ALG[k].octets;
@@ -448,7 +448,7 @@ void test_each_key_algorithm(void)
     };
     static const uint8_t KEY[] = {0x03, 0x02, 0x00, 0x11};
     uint8_t spki[32];
-    for (size_t k = 0u; k < sizeof(ALG) / sizeof(ALG[0]); k++)
+    for (embed_word k = 0u; k < sizeof(ALG) / sizeof(ALG[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki, .src = ALG[k].octets, .bytes = ALG[k].len);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki + ALG[k].len, .src = KEY, .bytes = sizeof(KEY));
@@ -495,9 +495,9 @@ void test_rfc5280_a_repeated_extension_is_refused(void)
     static const X509Bytes VALUE[4] = {
         {CONSTRAINTS, sizeof(CONSTRAINTS)}, {USAGE, sizeof(USAGE)}, {NAMES, sizeof(NAMES)}, {PURPOSE, sizeof(PURPOSE)}};
     static const uint8_t LEAF[4] = {LEAF_BASIC_CONSTRAINTS, LEAF_KEY_USAGE, LEAF_SUBJECT_ALT_NAME, LEAF_EXT_KEY_USAGE};
-    for (size_t k = 0u; k < 4u; k++)
+    for (embed_word k = 0u; k < 4u; k++)
     {
-        size_t used = x509_extension(g_list, LEAF[k], EMBED_TRUE, VALUE[k].p, VALUE[k].len);
+        embed_word used = x509_extension(g_list, LEAF[k], EMBED_TRUE, VALUE[k].p, VALUE[k].len);
         TEST_ASSERT_TRUE(parse_list(used));
         used += x509_extension(g_list + used, LEAF[k], EMBED_TRUE, VALUE[k].p, VALUE[k].len);
         TEST_ASSERT_FALSE(parse_list(used));
@@ -535,7 +535,7 @@ void test_an_extension_value_that_is_malformed_is_refused(void)
         {LEAF_EXT_KEY_USAGE, 4u, {0x30, 0x02, 0x06, 0xFF}},
         {LEAF_EXT_KEY_USAGE, 10u, {0x30, 0x06, 0x06, 0x04, 0x55, 0x1D, 0x25, 0x00, 0x05, 0x00}},
     };
-    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse_extension(BAD[k].leaf, EMBED_FALSE, BAD[k].octets, BAD[k].len),
                                   "a malformed extension value parsed");
@@ -556,7 +556,7 @@ void test_an_extension_that_is_malformed_is_refused(void)
         {0u, 12u, {0x30, 0x0A, 0x06, 0x03, 0x55, 0x1D, 0x0E, 0x01, 0x01, 0x01, 0x04, 0x00}},
         {0u, 11u, {0x30, 0x09, 0x06, 0x03, 0x55, 0x1D, 0x0E, 0x04, 0x00, 0x05, 0x00}},
     };
-    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_list, .src = BAD[k].octets, .bytes = BAD[k].len);
         TEST_ASSERT_FALSE_MESSAGE(parse_list(BAD[k].len), "a malformed extension parsed");
@@ -602,7 +602,7 @@ void test_each_extension_value_reads_as_it_is_written(void)
 typedef struct
 {
     const char *presented;
-    size_t len;
+    embed_word len;
     const char *host;
     embed_bool want;
 } NameCase;
@@ -629,11 +629,11 @@ void test_rfc9525_a_wildcard_is_the_whole_first_label(void)
         {"", 0u, ".", EMBED_FALSE},
         {"", 0u, "", EMBED_FALSE},
     };
-    for (size_t k = 0u; k < sizeof(CASES) / sizeof(CASES[0]); k++)
+    for (embed_word k = 0u; k < sizeof(CASES) / sizeof(CASES[0]); k++)
     {
         uint8_t names[48];
         // Explicit cast reads the text as octets
-        size_t len = x509_put(names, 0x82u, (const uint8_t *)CASES[k].presented, CASES[k].len);
+        embed_word len = x509_put(names, 0x82u, (const uint8_t *)CASES[k].presented, CASES[k].len);
         len = x509_put(names, 0x30u, names, len);
         TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, names, len));
         TEST_ASSERT_EQUAL_MESSAGE(CASES[k].want, matches(CASES[k].host), CASES[k].host);

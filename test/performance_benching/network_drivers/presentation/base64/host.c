@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the base64 codec (network_drivers/presentation/codec/base64): encode +
@@ -22,15 +22,15 @@ int main(void)
 {
     hbench_header();
 
-    const size_t N = 1024;
+    const embed_word N = 1024;
     uint8_t src[N];
-    for (size_t i = 0; i < N; i++)
+    for (embed_word i = 0; i < N; i++)
     {
         src[i] = (uint8_t)(i * 31 + 7);
     }
     char enc[((N + 2) / 3) * 4 + 1];
     uint8_t dec[N];
-    volatile size_t sink = 0;
+    volatile embed_word sink = 0;
 
     double ns_e = 0.0;
     Base64V.encode_args.src = src;

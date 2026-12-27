@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -29,9 +29,9 @@ static const mmgr_field CFG_U32[] = {MMGR_U32, MMGR_END};
 #define PROTOCORE_KEY_MAX 16  // NVS key cap (15 + null)
 
 // Look up a key in the schema; write its protocore_cfg_type to *out and return true, or return false if absent.
-static embed_bool field_type(const protocore_cfg_field *fields, size_t n, const char *key, protocore_cfg_type *out)
+static embed_bool field_type(const protocore_cfg_field *fields, embed_word n, const char *key, protocore_cfg_type *out)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         if (fields[i].key && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = fields[i].key, .other = key,
                                         .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fields[i].key,
@@ -47,12 +47,12 @@ static embed_bool field_type(const protocore_cfg_field *fields, size_t n, const 
 }
 
 // Append "<key>=<val>\n" to out at *pos, overflow-safe. Returns false on overflow.
-static embed_bool append_kv(char *out, size_t cap, size_t *pos, const char *key, const char *val)
+static embed_bool append_kv(char *out, embed_word cap, embed_word *pos, const char *key, const char *val)
 {
-    size_t kn = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = cap + 1);
-    size_t vn = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = val, .cap = cap + 1);
-    size_t need = kn + 1 + vn + 1; // key '=' val '\n'
-    if (*pos + need >= cap)        // keep room for the null terminator
+    embed_word kn = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = cap + 1);
+    embed_word vn = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = val, .cap = cap + 1);
+    embed_word need = kn + 1 + vn + 1; // key '=' val '\n'
+    if (*pos + need >= cap)            // keep room for the null terminator
     {
         return EMBED_FALSE;
     }
@@ -76,9 +76,9 @@ void protocore_config_io_export(const uint8_t *work)
     (void)work;
     const char *ns = ConfigIoV.export_args.ns;
     const protocore_cfg_field *fields = ConfigIoV.export_args.fields;
-    size_t n = ConfigIoV.export_args.n;
+    embed_word n = ConfigIoV.export_args.n;
     char *out = ConfigIoV.export_args.out;
-    size_t cap = ConfigIoV.export_args.cap;
+    embed_word cap = ConfigIoV.export_args.cap;
 
     if (!out || cap == 0)
     {
@@ -94,8 +94,8 @@ void protocore_config_io_export(const uint8_t *work)
         return;
     }
 
-    size_t pos = 0;
-    for (size_t i = 0; i < n; i++)
+    embed_word pos = 0;
+    for (embed_word i = 0; i < n; i++)
     {
         char val[PROTOCORE_VAL_MAX];
         if (fields[i].type == PROTOCORE_CFG_U32)
@@ -128,7 +128,7 @@ void protocore_config_io_export(const uint8_t *work)
 
 // Set one key=val pair against the field table. Give true only when the table has the key and its setter accepts
 // the value. The import loop calls this once per line. Thus the loop has no nested type switch.
-static embed_bool config_apply_field(const protocore_cfg_field *fields, size_t n, const char *key, const char *val)
+static embed_bool config_apply_field(const protocore_cfg_field *fields, embed_word n, const char *key, const char *val)
 {
     protocore_cfg_type t;
     if (!field_type(fields, n, key, &t))
@@ -157,9 +157,9 @@ void protocore_config_io_import(const uint8_t *work)
     (void)work;
     const char *ns = ConfigIoV.import_args.ns;
     const protocore_cfg_field *fields = ConfigIoV.import_args.fields;
-    size_t n = ConfigIoV.import_args.n;
+    embed_word n = ConfigIoV.import_args.n;
     const char *text = ConfigIoV.import_args.text;
-    size_t len = ConfigIoV.import_args.len;
+    embed_word len = ConfigIoV.import_args.len;
 
     ConfigStoreV.begin_args.ns = ns;
     ConfigStore.begin(protocore_config_store_span());
@@ -170,18 +170,18 @@ void protocore_config_io_import(const uint8_t *work)
     }
 
     int count = 0;
-    size_t i = 0;
+    embed_word i = 0;
     while (i < len)
     {
         // Find the end of this line.
-        size_t eol = i;
+        embed_word eol = i;
         while (eol < len && text[eol] != '\n')
         {
             eol++;
         }
 
         // Split the line on the first '='.
-        size_t eq = i;
+        embed_word eq = i;
         while (eq < eol && text[eq] != '=')
         {
             eq++;
@@ -192,8 +192,8 @@ void protocore_config_io_import(const uint8_t *work)
             i = eol + 1;
             continue;
         }
-        size_t klen = eq - i;
-        size_t vlen = eol - (eq + 1);
+        embed_word klen = eq - i;
+        embed_word vlen = eol - (eq + 1);
         if (klen > 0 && klen < PROTOCORE_KEY_MAX && vlen < PROTOCORE_VAL_MAX)
         {
             char key[PROTOCORE_KEY_MAX];

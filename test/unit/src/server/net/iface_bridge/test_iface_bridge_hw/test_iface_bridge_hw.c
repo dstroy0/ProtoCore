@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the interface-bridge glue (iface_bridge_hw.h). The suite tests the bind table, and a live bridge
@@ -284,7 +284,7 @@ static BridgeTarget txn_target(BridgeBus bus, uint16_t addr_cs, uint32_t rate)
 
 // Puts one frame at @p at in g_frame: the big-endian write length, the read length, then the write bytes. Gives the
 // offset after the frame.
-static size_t frame_put(size_t at, uint16_t wlen, uint16_t rlen, const uint8_t *wdata)
+static embed_word frame_put(embed_word at, uint16_t wlen, uint16_t rlen, const uint8_t *wdata)
 {
     g_frame[at] = (uint8_t)(wlen >> 8);
     g_frame[at + 1u] = (uint8_t)wlen;
@@ -297,7 +297,7 @@ static size_t frame_put(size_t at, uint16_t wlen, uint16_t rlen, const uint8_t *
     return at + 4u + wlen;
 }
 
-static void reply_is(const uint8_t *want, size_t len)
+static void reply_is(const uint8_t *want, embed_word len)
 {
     TEST_ASSERT_EQUAL_size_t(len, tcp_captured_len());
     TEST_ASSERT_EQUAL_UINT8_ARRAY(want, protocore_net_host_tx, len);
@@ -323,7 +323,7 @@ void test_an_i2c_frame_writes_then_reads_the_part(void)
     const uint8_t reg = 0x01u;
     const uint8_t answer[2] = {0xABu, 0xCDu};
     protocore_bus_host_preload(answer, 2u);
-    const size_t n = frame_put(0u, 1u, 2u, &reg);
+    const embed_word n = frame_put(0u, 1u, 2u, &reg);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
     live_tick();
 
@@ -350,7 +350,7 @@ void test_each_half_of_an_i2c_frame_is_optional(void)
     const uint8_t cmd[2] = {0x10u, 0x20u};
     const uint8_t answer = 0x5Au;
     protocore_bus_host_preload(&answer, 1u);
-    size_t n = frame_put(0u, 2u, 0u, cmd);
+    embed_word n = frame_put(0u, 2u, 0u, cmd);
     n = frame_put(n, 0u, 1u, NULL);
     n = frame_put(n, 0u, 0u, NULL);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
@@ -375,7 +375,7 @@ void test_an_spi_frame_is_a_write_then_a_read(void)
     const uint8_t opcode = 0x9Fu;
     const uint8_t answer[3] = {0xEFu, 0x40u, 0x18u};
     protocore_bus_host_preload(answer, 3u);
-    const size_t n = frame_put(0u, 1u, 3u, &opcode);
+    const embed_word n = frame_put(0u, 1u, 3u, &opcode);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
     live_tick();
 
@@ -396,7 +396,7 @@ void test_a_short_uart_reply_is_filled_with_zeros(void)
     const uint8_t cmd[2] = {0x10u, 0x11u};
     const uint8_t answer = 0x42u;
     protocore_bus_host_preload(&answer, 1u);
-    const size_t n = frame_put(0u, 2u, 3u, cmd);
+    const embed_word n = frame_put(0u, 2u, 3u, cmd);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
     live_tick();
 
@@ -416,7 +416,7 @@ void test_a_partial_frame_waits_for_its_bytes(void)
     const int client = live_open(&t);
 
     const uint8_t cmd[2] = {0x33u, 0x44u};
-    const size_t n = frame_put(0u, 2u, 0u, cmd);
+    const embed_word n = frame_put(0u, 2u, 0u, cmd);
     TEST_ASSERT_EQUAL_size_t(2u, host_peer_send(client, g_frame, 2u)); // part of the header
     live_tick();
     TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());
@@ -438,7 +438,7 @@ void test_a_frame_past_the_cap_closes_the_connection(void)
     const BridgeTarget t = txn_target(BRIDGE_BUS_I2C, I2C_PART, 0u);
     const int client = live_open(&t);
 
-    const size_t n = frame_put(0u, 0u, (uint16_t)(PROTOCORE_BRIDGE_TXN_MAX + 1u), NULL);
+    const embed_word n = frame_put(0u, 0u, (uint16_t)(PROTOCORE_BRIDGE_TXN_MAX + 1u), NULL);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
     live_tick();
     TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_count());
@@ -455,7 +455,7 @@ void test_a_bus_fault_closes_the_connection(void)
 
     const uint8_t cmd = 0x01u;
     protocore_bus_host_fail_next(1u);
-    const size_t n = frame_put(0u, 1u, 1u, &cmd);
+    const embed_word n = frame_put(0u, 1u, 1u, &cmd);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(client, g_frame, n));
     live_tick();
     TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
@@ -531,7 +531,7 @@ void test_a_closed_connection_leaves_the_rule_in_place(void)
     const uint8_t answer = 0x77u;
     protocore_bus_host_preload(&answer, 1u);
     tcp_capture_reset();
-    const size_t n = frame_put(0u, 0u, 1u, NULL);
+    const embed_word n = frame_put(0u, 0u, 1u, NULL);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(second, g_frame, n));
     live_tick();
     reply_is(&answer, 1u);

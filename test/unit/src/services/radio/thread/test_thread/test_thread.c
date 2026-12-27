@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Thread spinel / HDLC-lite framing codec (services/radio/thread/thread.h).
@@ -47,7 +47,7 @@ void test_rfc1662_good_fcs_residue(void)
         {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF},
         {0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
     };
-    for (size_t i = 0; i < 4; i++)
+    for (embed_word i = 0; i < 4; i++)
     {
         uint8_t framed[8];
         uint16_t thread_value = Thread.spinel_fcs(thread_work, PAYLOADS[i], 6);
@@ -197,7 +197,7 @@ void test_spinel_packed_uint_vectors(void)
         {16385u, 3, {0x81, 0x80, 0x01}},
         {0xFFFFFFFFu, 5, {0xFF, 0xFF, 0xFF, 0xFF, 0x0F}},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t out[5];
         uint8_t thread_u8 = Thread.spinel_pack_uint(thread_work, CASES[i].value, out, sizeof(out));
@@ -765,7 +765,7 @@ void test_each_writer_refuses_no_room(void)
     TEST_ASSERT_FALSE(Thread.spinel_put_utf8(thread_work, NULL, NULL));
     TEST_ASSERT_FALSE(Thread.spinel_put_data(thread_work, NULL, NULL, 1));
     const uint8_t *const nothing[4] = {NULL, NULL, NULL, NULL};
-    for (size_t i = 0; i < 4; i++)
+    for (embed_word i = 0; i < 4; i++)
     {
         Thread.spinel_writer_init(thread_work, &w, buf, sizeof(buf));
         embed_bool written = EMBED_TRUE;
@@ -838,12 +838,12 @@ void test_each_property_names_itself(void)
         {SPINEL_PROP_STREAM_RAW, "STREAM_RAW"},
         {SPINEL_PROP_STREAM_NET, "STREAM_NET"},
     };
-    for (size_t i = 0; i < sizeof(PROPS) / sizeof(PROPS[0]); i++)
+    for (embed_word i = 0; i < sizeof(PROPS) / sizeof(PROPS[0]); i++)
     {
         TEST_ASSERT_EQUAL_STRING(PROPS[i].name, Thread.spinel_prop_name(thread_work, PROPS[i].id));
     }
     static const uint32_t GAPS[6] = {7u, 0x24u, 0x33u, 0x47u, 0x62u, 0x73u};
-    for (size_t i = 0; i < sizeof(GAPS) / sizeof(GAPS[0]); i++)
+    for (embed_word i = 0; i < sizeof(GAPS) / sizeof(GAPS[0]); i++)
     {
         TEST_ASSERT_NULL(Thread.spinel_prop_lookup(thread_work, GAPS[i]));
     }
@@ -900,13 +900,13 @@ void test_decode_drops_a_frame_past_its_bound(void)
 
 // The largest single cell that the plaintext cellblock can still give, found by a bisection. Each cell of the
 // bisection goes back at once.
-static size_t plain_room(void)
+static embed_word plain_room(void)
 {
-    size_t lo = 0;
-    size_t hi = protocore_plain_guard()->buf_available();
+    embed_word lo = 0;
+    embed_word hi = protocore_plain_guard()->buf_available();
     while (lo < hi)
     {
-        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
         protocore_plain_guard()->buf_release(p, protocore_plain_owner());
         if (p != NULL)

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the EnOcean ESP3 serial codec (services/radio/enocean):
@@ -41,14 +41,14 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("enocean");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         protocore_esp3_packet pkt = {};
 
         DBENCH_OP("protocore_esp3_build", 20000,
                   sink += Enocean.esp3_build(enocean_work, ESP3_RADIO_ERP1, data, sizeof(data), opt, sizeof(opt),
                                              build_out, sizeof(build_out)));
         DBENCH_OP("protocore_esp3_parse", 20000,
-                  sink += (size_t)Enocean.esp3_parse(enocean_work, telegram, tg_len, &pkt));
+                  sink += (embed_word)Enocean.esp3_parse(enocean_work, telegram, tg_len, &pkt));
         DBENCH_BULK("protocore_esp3_crc8", 20000, tg_len, sink += Enocean.esp3_crc8(enocean_work, telegram, tg_len));
 
         (void)sink;

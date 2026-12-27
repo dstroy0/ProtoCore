@@ -76,7 +76,7 @@ static void IRAM_ATTR on_pps()
 }
 
 // Read Serial1 into a line buffer; return true once a full NMEA sentence (\n-terminated) is ready.
-static bool read_nmea_line(char *line, size_t cap, size_t *len)
+static bool read_nmea_line(char *line, embed_word cap, embed_word *len)
 {
     while (Serial1.available())
     {
@@ -153,7 +153,7 @@ void loop()
     handle(); // pumps rover connections + the caster
 
     char line[100];
-    static size_t len = 0;
+    static embed_word len = 0;
     if (read_nmea_line(line, sizeof(line), &len))
     {
         Nmea0183 m;
@@ -184,7 +184,7 @@ void loop()
     {
         s_last_bcast_ms = millis();
         uint8_t frame[32];
-        size_t n = protocore_rtcm3_build_1005(frame, sizeof(frame), STATION_ID, protocore_gnss_ecef_m_to_01mm(s_base_ecef.x),
+        embed_word n = protocore_rtcm3_build_1005(frame, sizeof(frame), STATION_ID, protocore_gnss_ecef_m_to_01mm(s_base_ecef.x),
                                        protocore_gnss_ecef_m_to_01mm(s_base_ecef.y), protocore_gnss_ecef_m_to_01mm(s_base_ecef.z));
         int sent = protocore_ntrip_caster_broadcast(MOUNTPOINT, frame, n);
         if (sent > 0)
@@ -202,7 +202,7 @@ static const char *BASE_IP = "192.168.1.50";
 
 int s_client = -1;
 static uint8_t s_rtcm[512]; // RTCM sync/parse buffer
-static size_t s_rtcm_len = 0;
+static embed_word s_rtcm_len = 0;
 static bool s_streaming = false;
 
 static void connect_ntrip()
@@ -229,12 +229,12 @@ static void connect_ntrip()
     // NTRIP 1.0 request. (A caster that speaks 2.0 answers HTTP/1.1 200; we accept either.)
     char req[96];
     int rn =
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /") - 1u), "GET /"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n") - 1u), " HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MOUNTPOINT))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET /") - 1u), "GET /"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n") - 1u), " HTTP/1.0\r\nUser-Agent: NTRIP PC/1.0\r\nAccept: */*\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MOUNTPOINT))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)), .spec = spec, .vals = values, .nvals = 1u); }());
     if (rn > 0)
     {
         TcpClientV.cid = s_client;
         TcpClientV.io.data = req;
-        TcpClientV.io.len = (size_t)rn;
+        TcpClientV.io.len = (embed_word)rn;
         TcpClient.send(protocore_tcp_client_span());
     }
     s_streaming = false;
@@ -272,14 +272,14 @@ static void protocore_rtcm_push(uint8_t b)
 
     for (;;)
     {
-        size_t off = protocore_rtcm3_sync(s_rtcm, s_rtcm_len); // drop bytes before the next 0xD3 preamble
+        embed_word off = protocore_rtcm3_sync(s_rtcm, s_rtcm_len); // drop bytes before the next 0xD3 preamble
         if (off > 0)
         {
             EMBED_CALL(memor.move_down, MemoriaCfg, .dst = (s_rtcm), .src = (s_rtcm + off), .bytes = (s_rtcm_len - off));
             s_rtcm_len -= off;
         }
         Rtcm3Frame f;
-        size_t used = protocore_rtcm3_frame_parse(s_rtcm, s_rtcm_len, &f);
+        embed_word used = protocore_rtcm3_frame_parse(s_rtcm, s_rtcm_len, &f);
         if (used == 0)
         {
             return; // need more bytes for a full frame

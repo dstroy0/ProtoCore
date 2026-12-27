@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the QUIC variable-length integer codec
@@ -25,13 +25,13 @@ void tearDown(void)
 }
 
 // One published pair: the length, the encoding, and the decode all have to agree.
-static void vector(uint64_t value, const uint8_t *bytes, size_t n)
+static void vector(uint64_t value, const uint8_t *bytes, embed_word n)
 {
     uint8_t out[8];
     uint64_t v = 0;
-    size_t consumed = 0;
+    embed_word consumed = 0;
 
-    size_t quic_varint_n = QuicVarint.len(quic_varint_work, value);
+    embed_word quic_varint_n = QuicVarint.len(quic_varint_work, value);
     TEST_ASSERT_EQUAL_UINT(n, quic_varint_n);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
@@ -67,7 +67,7 @@ void test_non_minimal_encoding_decodes(void)
 {
     static const uint8_t NM[2] = {0x40, 0x25};
     uint64_t v = 0;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     embed_bool quic_varint_ok = QuicVarint.decode(quic_varint_work, NM, sizeof(NM), &v, &consumed);
     TEST_ASSERT_TRUE(quic_varint_ok);
     TEST_ASSERT_EQUAL_UINT(2u, consumed);
@@ -75,7 +75,7 @@ void test_non_minimal_encoding_decodes(void)
 
     // The encoder still emits the shortest form for the same value.
     uint8_t out[8];
-    size_t quic_varint_n = QuicVarint.encode(quic_varint_work, out, sizeof(out), 37u);
+    embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, out, sizeof(out), 37u);
     TEST_ASSERT_EQUAL_UINT(1u, quic_varint_n);
     TEST_ASSERT_EQUAL_HEX8(0x25, out[0]);
 }
@@ -84,7 +84,7 @@ void test_non_minimal_encoding_decodes(void)
 // in 8. Each pair below is the last value of one row and the first of the next.
 void test_table4_length_boundaries(void)
 {
-    size_t quic_varint_n = QuicVarint.len(quic_varint_work, 0u);
+    embed_word quic_varint_n = QuicVarint.len(quic_varint_work, 0u);
     TEST_ASSERT_EQUAL_UINT(1u, quic_varint_n);
     quic_varint_n = QuicVarint.len(quic_varint_work, 63u);
     TEST_ASSERT_EQUAL_UINT(1u, quic_varint_n);
@@ -112,7 +112,7 @@ void test_boundary_encodings_carry_their_prefix(void)
 {
     uint8_t out[8];
 
-    size_t quic_varint_n = QuicVarint.encode(quic_varint_work, out, sizeof(out), 63u);
+    embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, out, sizeof(out), 63u);
     TEST_ASSERT_EQUAL_UINT(1u, quic_varint_n);
     TEST_ASSERT_EQUAL_HEX8(0x3f, out[0]); // 00 111111
 
@@ -141,7 +141,7 @@ void test_boundary_encodings_carry_their_prefix(void)
 void test_above_the_62_bit_range_is_refused(void)
 {
     uint8_t out[8];
-    size_t quic_varint_n = QuicVarint.len(quic_varint_work, QUIC_VARINT_MAX + 1u);
+    embed_word quic_varint_n = QuicVarint.len(quic_varint_work, QUIC_VARINT_MAX + 1u);
     TEST_ASSERT_EQUAL_UINT(0u, quic_varint_n);
     quic_varint_n = QuicVarint.len(quic_varint_work, 0xFFFFFFFFFFFFFFFFull);
     TEST_ASSERT_EQUAL_UINT(0u, quic_varint_n);
@@ -154,7 +154,7 @@ void test_encode_refuses_a_short_buffer(void)
 {
     uint8_t out[8];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
-    size_t quic_varint_n = QuicVarint.encode(quic_varint_work, out, 1, 16384u);
+    embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, out, 1, 16384u);
     TEST_ASSERT_EQUAL_UINT(0u, quic_varint_n);
     TEST_ASSERT_EQUAL_HEX8(0xAA, out[0]);
     quic_varint_n = QuicVarint.encode(quic_varint_work, out, 3, 16384u);
@@ -177,7 +177,7 @@ void test_decode_refuses_a_truncated_input(void)
     static const uint8_t TRUNC8[7] = {0xc2, 0x19, 0x7c, 0x5e, 0xff, 0x14, 0xe8};
     static const uint8_t TRUNC2[1] = {0x7b};
     uint64_t v = 0xDEADBEEFu;
-    size_t consumed = 99u;
+    embed_word consumed = 99u;
 
     embed_bool quic_varint_ok = QuicVarint.decode(quic_varint_work, TRUNC4, sizeof(TRUNC4), &v, &consumed);
     TEST_ASSERT_FALSE(quic_varint_ok);
@@ -206,13 +206,13 @@ void test_round_trip_over_every_length_class(void)
         QUIC_VARINT_MAX - 1u,
         QUIC_VARINT_MAX,
     };
-    for (size_t i = 0; i < sizeof(VALUES) / sizeof(VALUES[0]); i++)
+    for (embed_word i = 0; i < sizeof(VALUES) / sizeof(VALUES[0]); i++)
     {
         uint8_t buf[8];
         uint64_t v = 0;
-        size_t consumed = 0;
-        size_t quic_varint_n = QuicVarint.encode(quic_varint_work, buf, sizeof(buf), VALUES[i]);
-        size_t n = quic_varint_n;
+        embed_word consumed = 0;
+        embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, buf, sizeof(buf), VALUES[i]);
+        embed_word n = quic_varint_n;
         TEST_ASSERT_TRUE(n == 1u || n == 2u || n == 4u || n == 8u);
         embed_bool quic_varint_ok = QuicVarint.decode(quic_varint_work, buf, n, &v, &consumed);
         TEST_ASSERT_TRUE(quic_varint_ok);

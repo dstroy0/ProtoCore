@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/transport/tcp/server/server.h - bound ports, their event
@@ -69,7 +69,7 @@ void tearDown(void)
 // onto the listen pcb.
 static protocore_net_err accept_on(uint8_t idx, protocore_pcb *pcb)
 {
-    return listener_accept_cb((void *)(uintptr_t)idx, pcb, PROTOCORE_NET_OK);
+    return listener_accept_cb((void *)(embed_address)idx, pcb, PROTOCORE_NET_OK);
 }
 
 static int drain_events(uint8_t idx, TcpEvt *out, int cap)
@@ -851,7 +851,7 @@ void test_add_unwinds_when_the_control_block_pool_is_spent(void)
     TcpListenerV.idx = 1;
     TcpListener.stop(protocore_tcp_listener_span());
     protocore_pcb *taken[IDEMIP_TCP_PCBS] = {NULL};
-    size_t count = 0u;
+    embed_word count = 0u;
     protocore_pcb *pcb = protocore_net_new(PROTOCORE_NET_TYPE_V4);
     while (pcb != NULL && count < IDEMIP_TCP_PCBS)
     {
@@ -868,7 +868,7 @@ void test_add_unwinds_when_the_control_block_pool_is_spent(void)
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
     TEST_ASSERT_FALSE(listener_pool[1].active);
     TEST_ASSERT_NULL(listener_pool[1].queue);
-    for (size_t i = 0u; i < count; i++)
+    for (embed_word i = 0u; i < count; i++)
     {
         protocore_net_close(taken[i]);
     }
@@ -880,7 +880,7 @@ void test_add_unwinds_when_the_listen_call_fails(void)
     TcpListenerV.idx = 1;
     TcpListener.stop(protocore_tcp_listener_span());
     protocore_pcb *held[IDEMIP_TCP_LISTEN_PCBS] = {NULL};
-    size_t count = 0u;
+    embed_word count = 0u;
     protocore_pcb *holder = hold_port(9000u);
     while (holder != NULL && count < IDEMIP_TCP_LISTEN_PCBS)
     {
@@ -897,7 +897,7 @@ void test_add_unwinds_when_the_listen_call_fails(void)
     TcpListener.add(protocore_tcp_listener_span());
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
     TEST_ASSERT_FALSE(listener_pool[1].active);
-    for (size_t i = 0u; i < count; i++)
+    for (embed_word i = 0u; i < count; i++)
     {
         protocore_net_close(held[i]);
     }

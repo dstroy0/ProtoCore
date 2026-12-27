@@ -1003,7 +1003,7 @@ link.
 | `sigfox` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_SIGFOX` |
 | `thread` | caller-supplied link | `protocore_thread_spinel_reader_init(const uint8_t *work, SpinelReader *r, const uint8_t *value, uint16_t len)` | `PROTOCORE_ENABLE_THREAD` |
 | `wifi_sniffer` | caller-supplied link | `protocore_wifi_sniffer_scan_init(const uint8_t *work)` | `PROTOCORE_ENABLE_WIFI_SNIFFER` |
-| `wisun` | caller-supplied link | `protocore_wisun_init(const uint8_t *work, WisunFan *fan, const protocore_ip *border_router, WisunNode *storage, size_t cap)` | `PROTOCORE_ENABLE_WISUN` |
+| `wisun` | caller-supplied link | `protocore_wisun_init(const uint8_t *work, WisunFan *fan, const protocore_ip *border_router, WisunNode *storage, embed_word cap)` | `PROTOCORE_ENABLE_WISUN` |
 | `zigbee` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_ZIGBEE` |
 | `zwave` | CAN | _none (pure codec)_ | `PROTOCORE_ENABLE_ZWAVE` |
 | `rawl2` | codec only - caller owns the link | _none (pure codec)_ | `PROTOCORE_ENABLE_RAWL2` |

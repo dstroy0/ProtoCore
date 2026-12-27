@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -114,7 +114,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t start_code;
     const uint8_t *channels;
     uint16_t n;
@@ -124,7 +124,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     uint16_t ch;
 } DmxGetChannelArgs;
 
@@ -139,14 +139,14 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
 } DmxRdmChecksumArgs;
 
 /** @brief What rdm_build takes: buf, cap, p, pdata, pdl. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const RdmPacket *p;
     const uint8_t *pdata;
     uint8_t pdl;
@@ -156,16 +156,16 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     RdmPacket *out;
-    size_t *consumed;
+    embed_word *consumed;
 } DmxRdmParseArgs;
 
 /** @brief What rdm_decode_disc_response takes: buf, len, uid. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     uint64_t *uid;
 } DmxRdmDecodeDiscResponseArgs;
 
@@ -173,7 +173,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint64_t uid;
     uint8_t preamble_len;
 } DmxRdmBuildDiscResponseArgs;
@@ -182,7 +182,7 @@ typedef struct
 typedef struct
 {
     uint8_t *pdata;
-    size_t cap;
+    embed_word cap;
     const RdmDeviceInfo *info;
 } DmxRdmBuildDeviceInfoArgs;
 
@@ -278,7 +278,7 @@ typedef struct
     DmxRdmBuildDeviceInfoArgs rdm_build_device_info_args;
     DmxRdmParseDeviceInfoArgs rdm_parse_device_info_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint8_t u8;
     uint64_t uid;
     uint16_t checksum;

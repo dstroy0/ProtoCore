@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -98,15 +98,15 @@ EMBED_ENUM_BYTE(protocore_gql_result,
 typedef struct
 {
     const char *document;               ///< the ExecutableDocument source text (sec 2.2)
-    size_t len;                         ///< how many octets of it there are
+    embed_word len;                     ///< how many octets of it there are
     protocore_gql_resolver_fn resolver; ///< ResolveFieldValue (sec 6.4.2); NULL completes every leaf as null
 } GraphQLRequestArgs;
 
 /** @brief Where the response map is serialized (spec sec 7.1, in the sec 7.2.1 JSON form). */
 typedef struct
 {
-    char *out;  ///< the buffer the response is written into
-    size_t cap; ///< how much room it has, the NUL included
+    char *out;      ///< the buffer the response is written into
+    embed_word cap; ///< how much room it has, the NUL included
 } GraphQLResponseArgs;
 
 /** @brief One Argument read by name out of the values in scope (spec sec 2.6). */
@@ -161,7 +161,7 @@ typedef struct
     GraphQLResponseArgs response; ///< where its response lands
     GraphQLArgumentArgs argument; ///< what an accessor reads
     embed_bool ok;
-    size_t n;
+    embed_word n;
     protocore_gql_result result;
     long long i64;
     const char *text;

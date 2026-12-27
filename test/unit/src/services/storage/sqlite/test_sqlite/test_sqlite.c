@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SQLite3 on-disk file-format reader (services/storage/sqlite/sqlite_format.h).
@@ -52,12 +52,12 @@ void test_fileformat_magic_header_string(void)
 
 // Big-endian field readers. Thus each expectation below is the value at the offset that the published table names,
 // whatever the parser did.
-static uint16_t be16(const uint8_t *p, size_t off)
+static uint16_t be16(const uint8_t *p, embed_word off)
 {
     return (uint16_t)((p[off] << 8) | p[off + 1]);
 }
 
-static uint32_t be32(const uint8_t *p, size_t off)
+static uint32_t be32(const uint8_t *p, embed_word off)
 {
     return ((uint32_t)p[off] << 24) | ((uint32_t)p[off + 1] << 16) | ((uint32_t)p[off + 2] << 8) | (uint32_t)p[off + 3];
 }
@@ -132,7 +132,7 @@ void test_fileformat_varint_decoding(void)
     static const struct
     {
         uint8_t enc[9];
-        size_t len;
+        embed_word len;
         uint64_t value;
         const char *how;
     } CASES[] = {
@@ -175,7 +175,7 @@ void test_fileformat_varint_length_boundaries(void)
     static const struct
     {
         uint64_t value;
-        size_t len;
+        embed_word len;
     } CASES[] = {
         {0ull, 1},       {(1ull << 7) - 1, 1},       {1ull << 7, 2},  {(1ull << 14) - 1, 2},
         {1ull << 14, 3}, {(1ull << 21) - 1, 3},      {1ull << 21, 4}, {(1ull << 28) - 1, 4},
@@ -186,7 +186,7 @@ void test_fileformat_varint_length_boundaries(void)
     for (unsigned i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t enc[9];
-        size_t n = protocore_sqlite_varint_encode(CASES[i].value, enc, sizeof(enc));
+        embed_word n = protocore_sqlite_varint_encode(CASES[i].value, enc, sizeof(enc));
         TEST_ASSERT_EQUAL_UINT32((uint32_t)CASES[i].len, (uint32_t)n);
 
         uint64_t back = 0;
@@ -416,7 +416,7 @@ static embed_bool mem_read(void *ctx, uint32_t pgno, uint8_t *page, uint32_t pag
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (page), .src = (db->image + (size_t)(pgno - 1) * page_size),
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (page), .src = (db->image + (embed_word)(pgno - 1) * page_size),
                .bytes = (page_size));
     return EMBED_TRUE;
 }
@@ -938,7 +938,7 @@ void test_a_column_size_past_32_bits_is_no_value(void)
     static const uint8_t WRAPS[8] = {0x06u, 0xA0u, 0x80u, 0x80u, 0x80u, 0x09u, 'a', 'b'};   // 2^32 - 2 octets of text
     static const uint8_t NARROWS[8] = {0x06u, 0xA0u, 0x80u, 0x80u, 0x80u, 0x0Cu, 'a', 'b'}; // a blob of 2^32 octets
     static const uint8_t *const RECORDS[] = {WRAPS, NARROWS};
-    for (size_t k = 0u; k < 2u; k++)
+    for (embed_word k = 0u; k < 2u; k++)
     {
         SqliteRecordCursor c;
         uint64_t st = 0u;
@@ -1007,7 +1007,7 @@ void test_a_payload_with_a_broken_chain_is_no_row(void)
         {.payload_len = 200u, .local_off = 409u, .local_len = 100u, .has_overflow = EMBED_TRUE}, // no page number
         {.payload_len = 200u, .local_off = 200u, .local_len = 100u, .has_overflow = EMBED_TRUE}, // a chain with no page
     };
-    for (size_t k = 0u; k < sizeof(refused) / sizeof(refused[0]); k++)
+    for (embed_word k = 0u; k < sizeof(refused) / sizeof(refused[0]); k++)
     {
         TEST_ASSERT_FALSE(
             protocore_sqlite_read_payload(damaged_read, &s_db, PAGE, 0u, leaf, &refused[k], out, sizeof(out), s_work));
@@ -1129,7 +1129,7 @@ void test_the_cursor_stops_where_a_page_does_not_come_back(void)
 
     s_db.blank_at = 0u;
     static const uint8_t LAST_CHILD[2] = {0u, 9u}; // no page, and a page that the file does not have
-    for (size_t k = 0u; k < 2u; k++)
+    for (embed_word k = 0u; k < 2u; k++)
     {
         interior_page(2u, 3u, LAST_CHILD[k]);
         TEST_ASSERT_TRUE(cursor_at(&c, 2u));
@@ -1145,7 +1145,7 @@ void test_encode_record_with_a_long_header(void)
 {
     static SqliteValue cols[130];
     static uint8_t rec[200];
-    for (size_t k = 0u; k < 130u; k++)
+    for (embed_word k = 0u; k < 130u; k++)
     {
         cols[k] = (SqliteValue){.type = SQLITE_COL_NULL};
     }
@@ -1158,7 +1158,7 @@ void test_encode_record_with_a_long_header(void)
     const uint8_t *val = NULL;
     uint32_t vlen = 0u;
     TEST_ASSERT_TRUE(protocore_sqlite_record_begin(&c, rec, 133u));
-    for (size_t k = 0u; k < 130u; k++)
+    for (embed_word k = 0u; k < 130u; k++)
     {
         TEST_ASSERT_TRUE(protocore_sqlite_record_next(&c, &st, &val, &vlen));
     }
@@ -1182,7 +1182,7 @@ void test_build_table_db_bounds_each_page(void)
     static SqliteRow rows[200];
     static char sql[600];
     const SqliteValue one = {.type = SQLITE_COL_INT, .i = 1};
-    for (size_t k = 0u; k < 200u; k++)
+    for (embed_word k = 0u; k < 200u; k++)
     {
         rows[k] = (SqliteRow){.rowid = k + 1u, .cols = &one, .ncols = 1u};
     }

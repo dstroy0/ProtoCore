@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -94,7 +94,7 @@ static void pb_text(uint8_t slot, uint32_t field, const char *s)
 }
 
 // Append a LEN record carrying len octets of data under field.
-static void pb_span(uint8_t slot, uint32_t field, const uint8_t *data, size_t len)
+static void pb_span(uint8_t slot, uint32_t field, const uint8_t *data, embed_word len)
 {
     ProtobufV.slot = slot;
     ProtobufV.tag.field_number = field;
@@ -105,7 +105,7 @@ static void pb_span(uint8_t slot, uint32_t field, const uint8_t *data, size_t le
 
 // Serialize one Metric (Sparkplug 3.0.0 sec 6.4.6) into buf over the encoder row slot names,
 // returning its length or 0 on overflow. Holds no codec state. Thus it takes the row, span and Metric.
-static size_t metric_encode(uint8_t slot, uint8_t *buf, size_t cap, const SpbMetric *m)
+static embed_word metric_encode(uint8_t slot, uint8_t *buf, embed_word cap, const SpbMetric *m)
 {
     ProtobufV.slot = slot;
     ProtobufV.writer.buf = buf;
@@ -195,7 +195,7 @@ void protocore_sparkplug_build_topic(const uint8_t *work)
     SparkplugV.n = 0;
     SparkplugV.ok = EMBED_FALSE;
     char *out = SparkplugV.topic_out.out;
-    const size_t cap = SparkplugV.topic_out.cap;
+    const embed_word cap = SparkplugV.topic_out.cap;
     const char *group = SparkplugV.topic.group_id;
     const char *type = SparkplugV.topic.message_type;
     const char *node = SparkplugV.topic.edge_node_id;
@@ -204,9 +204,9 @@ void protocore_sparkplug_build_topic(const uint8_t *work)
     {
         return;
     }
-    size_t need = SPB_TOPIC_PREFIX_LEN + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = group, .cap = cap) + 1 +
-                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = type, .cap = cap) + 1 +
-                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = node, .cap = cap);
+    embed_word need = SPB_TOPIC_PREFIX_LEN + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = group, .cap = cap) + 1 +
+                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = type, .cap = cap) + 1 +
+                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = node, .cap = cap);
     if (device)
     {
         need += 1 + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = device, .cap = cap);
@@ -215,10 +215,10 @@ void protocore_sparkplug_build_topic(const uint8_t *work)
     {
         return;
     }
-    size_t p = 0;
+    embed_word p = 0;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + p, .src = SPB_TOPIC_PREFIX, .bytes = SPB_TOPIC_PREFIX_LEN);
     p += SPB_TOPIC_PREFIX_LEN;
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = group, .cap = cap);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = group, .cap = cap);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + p, .src = group, .bytes = n);
     p += n;
     out[p++] = '/';
@@ -262,7 +262,7 @@ void protocore_sparkplug_build_payload(uint8_t *work)
 {
     SparkplugV.n = 0;
     SparkplugV.ok = EMBED_FALSE;
-    const size_t count = SparkplugV.metrics.count;
+    const embed_word count = SparkplugV.metrics.count;
     if (!SparkplugV.out.buf || (count && !SparkplugV.metrics.list))
     {
         return;
@@ -272,10 +272,10 @@ void protocore_sparkplug_build_payload(uint8_t *work)
     ProtobufV.writer.cap = SparkplugV.out.cap;
     Protobuf.writer_open(protocore_protobuf_span());
     pb_varint(SPB_SLOT_MSG, SPB_PAYLOAD_TIMESTAMP, SparkplugV.payload.timestamp);
-    for (size_t i = 0; i < count; i++)
+    for (embed_word i = 0; i < count; i++)
     {
-        size_t mlen = metric_encode(SPB_SLOT_METRIC, SPARKPLUG_CTX(work)->metric, sizeof(SPARKPLUG_CTX(work)->metric),
-                                    &SparkplugV.metrics.list[i]);
+        embed_word mlen = metric_encode(SPB_SLOT_METRIC, SPARKPLUG_CTX(work)->metric,
+                                        sizeof(SPARKPLUG_CTX(work)->metric), &SparkplugV.metrics.list[i]);
         if (!mlen)
         {
             return;
@@ -300,13 +300,13 @@ void protocore_sparkplug_parse_payload(const uint8_t *work)
     {
         return;
     }
-    const size_t len = SparkplugV.source.len;
+    const embed_word len = SparkplugV.source.len;
     ProtobufV.slot = SPB_SLOT_MSG;
     ProtobufV.source.buf = SparkplugV.source.buf;
     ProtobufV.source.len = len;
     ProtobufV.source.pos = 0;
     Protobuf.reader_open(protocore_protobuf_span());
-    size_t pos = 0;
+    embed_word pos = 0;
     while (pos < len)
     {
         ProtobufV.slot = SPB_SLOT_MSG;
@@ -344,7 +344,7 @@ void protocore_sparkplug_next_metric(const uint8_t *work)
     {
         return;
     }
-    const size_t len = SparkplugV.source.len;
+    const embed_word len = SparkplugV.source.len;
     ProtobufV.slot = SPB_SLOT_MSG;
     ProtobufV.source.buf = SparkplugV.source.buf;
     ProtobufV.source.len = len;
@@ -480,13 +480,13 @@ void protocore_sparkplug_parse_metric(const uint8_t *work)
     {
         return;
     }
-    const size_t len = SparkplugV.source.len;
+    const embed_word len = SparkplugV.source.len;
     ProtobufV.slot = SPB_SLOT_MSG;
     ProtobufV.source.buf = SparkplugV.source.buf;
     ProtobufV.source.len = len;
     ProtobufV.source.pos = 0;
     Protobuf.reader_open(protocore_protobuf_span());
-    size_t pos = 0;
+    embed_word pos = 0;
     while (pos < len)
     {
         ProtobufV.slot = SPB_SLOT_MSG;

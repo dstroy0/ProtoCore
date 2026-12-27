@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -32,7 +32,7 @@ EMBED_BEGIN_DECLS
 #define MMS_DATA_MAX (0xFFFFu - 2u * 4u - 7u)
 
 // The octets of a whole BER element: its tag, its length field and its contents (X.690 sec 8.1.3).
-static size_t element_size(size_t contents)
+static embed_word element_size(embed_word contents)
 {
     if (contents < 0x80u)
     {
@@ -42,7 +42,7 @@ static size_t element_size(size_t contents)
 }
 
 // Write the tag and the length field of an element. Returns the octets that it wrote.
-static size_t put_head(uint8_t *p, uint8_t tag, size_t contents)
+static embed_word put_head(uint8_t *p, uint8_t tag, embed_word contents)
 {
     p[0] = tag;
     if (contents < 0x80u)
@@ -63,9 +63,9 @@ static size_t put_head(uint8_t *p, uint8_t tag, size_t contents)
 }
 
 // The octets of an INTEGER with the value v: the fewest that keep the sign bit clear (X.690 sec 8.3.2).
-static size_t integer_size(uint32_t v)
+static embed_word integer_size(uint32_t v)
 {
-    size_t n = 1;
+    embed_word n = 1;
     while (n < 5u && (v >> (8u * n - 1u)) != 0u)
     {
         n++;
@@ -75,17 +75,17 @@ static size_t integer_size(uint32_t v)
 
 // Write the outer head of a confirmed PDU and its invokeID, for a service element of `service` octets. Returns the
 // octets that it wrote, or 0 when the whole PDU does not fit.
-static size_t put_pdu(uint8_t *out, size_t cap, uint8_t tag, uint32_t invoke_id, size_t service)
+static embed_word put_pdu(uint8_t *out, embed_word cap, uint8_t tag, uint32_t invoke_id, embed_word service)
 {
-    const size_t id_len = integer_size(invoke_id);
-    const size_t contents = element_size(id_len) + service;
+    const embed_word id_len = integer_size(invoke_id);
+    const embed_word contents = element_size(id_len) + service;
     if (element_size(contents) > cap)
     {
         return 0;
     }
-    size_t at = put_head(out, tag, contents);
+    embed_word at = put_head(out, tag, contents);
     at += put_head(out + at, MMS_TAG_INVOKE_ID, id_len);
-    for (size_t i = id_len; i > 0u; i--)
+    for (embed_word i = id_len; i > 0u; i--)
     {
         // The fifth octet is the sign, and it is 0.
         out[at++] = (i == 5u) ? 0u : (uint8_t)(invoke_id >> (8u * (i - 1u)));
@@ -93,25 +93,25 @@ static size_t put_pdu(uint8_t *out, size_t cap, uint8_t tag, uint32_t invoke_id,
     return at;
 }
 
-size_t protocore_mms_read_request(uint32_t invoke_id, const char *item_name, uint8_t *out, size_t cap)
+embed_word protocore_mms_read_request(uint32_t invoke_id, const char *item_name, uint8_t *out, embed_word cap)
 {
     if (!out || !item_name)
     {
         return 0;
     }
-    const size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = item_name, .cap = MMS_NAME_MAX + 1);
+    const embed_word name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = item_name, .cap = MMS_NAME_MAX + 1);
     if (name_len > MMS_NAME_MAX)
     {
         return 0;
     }
     // The contents of each element, from the inside out.
-    const size_t object_name = element_size(name_len);
-    const size_t specification = element_size(object_name);
-    const size_t list = element_size(specification);
-    const size_t access = element_size(list);
-    const size_t read = element_size(access);
+    const embed_word object_name = element_size(name_len);
+    const embed_word specification = element_size(object_name);
+    const embed_word list = element_size(specification);
+    const embed_word access = element_size(list);
+    const embed_word read = element_size(access);
 
-    size_t at = put_pdu(out, cap, MMS_PDU_CONFIRMED_REQUEST, invoke_id, element_size(read));
+    embed_word at = put_pdu(out, cap, MMS_PDU_CONFIRMED_REQUEST, invoke_id, element_size(read));
     if (at == 0)
     {
         return 0;
@@ -126,14 +126,15 @@ size_t protocore_mms_read_request(uint32_t invoke_id, const char *item_name, uin
     return at + name_len;
 }
 
-size_t protocore_mms_read_response(uint32_t invoke_id, const uint8_t *data, size_t data_len, uint8_t *out, size_t cap)
+embed_word protocore_mms_read_response(uint32_t invoke_id, const uint8_t *data, embed_word data_len, uint8_t *out,
+                                       embed_word cap)
 {
     if (!out || (data_len && !data) || data_len > MMS_DATA_MAX)
     {
         return 0;
     }
-    const size_t read = element_size(data_len);
-    size_t at = put_pdu(out, cap, MMS_PDU_CONFIRMED_RESPONSE, invoke_id, element_size(read));
+    const embed_word read = element_size(data_len);
+    embed_word at = put_pdu(out, cap, MMS_PDU_CONFIRMED_RESPONSE, invoke_id, element_size(read));
     if (at == 0)
     {
         return 0;
@@ -150,22 +151,23 @@ size_t protocore_mms_read_response(uint32_t invoke_id, const uint8_t *data, size
 // Decode a BER definite length at pdu[at]. Sets *value and *hdr (octets the length field spans: 1 for
 // short form, 1+nb for long form). Returns false for an out-of-bounds field or an unsupported long form
 // (nb outside 1..2). Only short/2-byte lengths occur in the PDUs this codec accepts.
-static embed_bool protocore_ber_len(const uint8_t *pdu, size_t len, size_t at, size_t *value, size_t *hdr)
+static embed_bool protocore_ber_len(const uint8_t *pdu, embed_word len, embed_word at, embed_word *value,
+                                    embed_word *hdr)
 {
     if (at >= len)
     {
         return EMBED_FALSE;
     }
-    size_t v = pdu[at];
+    embed_word v = pdu[at];
     if (v & 0x80)
     {
-        size_t nb = v & 0x7F;
+        embed_word nb = v & 0x7F;
         if (nb == 0 || nb > 2 || at + 1 + nb > len)
         {
             return EMBED_FALSE;
         }
         v = 0;
-        for (size_t i = 0; i < nb; i++)
+        for (embed_word i = 0; i < nb; i++)
         {
             v = (v << 8) | pdu[at + 1 + i];
         }
@@ -179,7 +181,7 @@ static embed_bool protocore_ber_len(const uint8_t *pdu, size_t len, size_t at, s
     return EMBED_TRUE;
 }
 
-embed_bool protocore_mms_parse(const uint8_t *pdu, size_t len, MmsPdu *out)
+embed_bool protocore_mms_parse(const uint8_t *pdu, embed_word len, MmsPdu *out)
 {
     if (!pdu || !out || len < 2)
     {
@@ -192,9 +194,9 @@ embed_bool protocore_mms_parse(const uint8_t *pdu, size_t len, MmsPdu *out)
         return EMBED_FALSE;
     }
     // Decode the outer length.
-    size_t off = 1;
-    size_t body_len = 0;
-    size_t lhdr = 0;
+    embed_word off = 1;
+    embed_word body_len = 0;
+    embed_word lhdr = 0;
     if (!protocore_ber_len(pdu, len, off, &body_len, &lhdr))
     {
         return EMBED_FALSE;
@@ -205,7 +207,7 @@ embed_bool protocore_mms_parse(const uint8_t *pdu, size_t len, MmsPdu *out)
         return EMBED_FALSE;
     }
     // The end of the PDU. Each element inside it ends there or before, whatever the buffer has behind it.
-    const size_t end = off + body_len;
+    const embed_word end = off + body_len;
 
     // First inner element must be the invokeID INTEGER.
     if (off + 2 > end || pdu[off] != MMS_TAG_INVOKE_ID)
@@ -215,7 +217,7 @@ embed_bool protocore_mms_parse(const uint8_t *pdu, size_t len, MmsPdu *out)
     // An invokeID is an Unsigned32, and the contents of a BER INTEGER have a sign. Thus a value at or above
     // 0x80000000 carries a leading 0x00 sign octet and spans 5. X.690 sec 8.3.1 forbids an empty
     // contents field, and a 5th octet that is not that sign pad does not fit an Unsigned32.
-    size_t idlen = pdu[off + 1];
+    embed_word idlen = pdu[off + 1];
     if (idlen == 0 || idlen > 5 || off + 2 + idlen > end)
     {
         return EMBED_FALSE;
@@ -225,20 +227,20 @@ embed_bool protocore_mms_parse(const uint8_t *pdu, size_t len, MmsPdu *out)
         return EMBED_FALSE;
     }
     uint32_t id = 0;
-    for (size_t i = 0; i < idlen; i++)
+    for (embed_word i = 0; i < idlen; i++)
     {
         id = (id << 8) | pdu[off + 2 + i];
     }
     out->invoke_id = id;
-    size_t p = off + 2 + idlen;
+    embed_word p = off + 2 + idlen;
 
     // The next element is the confirmedService (A4 read, A5 write, ...). A PDU with only an invokeID has none.
     if (p < end)
     {
         out->service_tag = pdu[p];
-        size_t sp = p + 1;
-        size_t slen = 0;
-        size_t hdr = 0;
+        embed_word sp = p + 1;
+        embed_word slen = 0;
+        embed_word hdr = 0;
         if (!protocore_ber_len(pdu, end, sp, &slen, &hdr))
         {
             return EMBED_FALSE;

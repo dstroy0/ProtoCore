@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -59,7 +59,7 @@ static int64_t get_i64(const uint8_t *p)
 }
 
 // True (and stops) once buf[0..min(len,4)] diverges from the fixed request/response magic+version prefix.
-static embed_bool magic_bad(const uint8_t *buf, size_t len)
+static embed_bool magic_bad(const uint8_t *buf, embed_word len)
 {
     if (len >= 1 && buf[0] != PROTOCORE_EDGE_MESH_MAGIC0)
     {
@@ -93,7 +93,7 @@ void protocore_edge_mesh_build_request(const uint8_t *work)
     const char *canon = EdgeMeshV.build_request_args.canon;
     const char *req_hdrs = EdgeMeshV.build_request_args.req_hdrs;
     uint8_t *out = EdgeMeshV.build_request_args.out;
-    size_t cap = EdgeMeshV.build_request_args.cap;
+    embed_word cap = EdgeMeshV.build_request_args.cap;
 
     if (!digest || !canon || !out)
     {
@@ -101,8 +101,8 @@ void protocore_edge_mesh_build_request(const uint8_t *work)
         return;
     }
     const char *hdrs = req_hdrs ? req_hdrs : "";
-    size_t kl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = canon, .cap = PROTOCORE_EDGE_KEY_MAX);
-    size_t hl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hdrs, .cap = PROTOCORE_MESH_HDRS_MAX);
+    embed_word kl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = canon, .cap = PROTOCORE_EDGE_KEY_MAX);
+    embed_word hl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = hdrs, .cap = PROTOCORE_MESH_HDRS_MAX);
     // Both lengths are strnlen-capped to PROTOCORE_EDGE_KEY_MAX (128) and PROTOCORE_MESH_HDRS_MAX, neither of
     // which is within three orders of magnitude of the 16-bit wire limit. Thus neither arm can be
     // taken in any build this library is sized for. The guard is what keeps the u16 length prefixes
@@ -112,13 +112,13 @@ void protocore_edge_mesh_build_request(const uint8_t *work)
         EdgeMeshV.n = 0;
         return;
     }
-    size_t need = 2 + 1 + 1 + 32 + 2 + kl + 2 + hl;
+    embed_word need = 2 + 1 + 1 + 32 + 2 + kl + 2 + hl;
     if (need > cap)
     {
         EdgeMeshV.n = 0;
         return;
     }
-    size_t pos = 0;
+    embed_word pos = 0;
     out[pos++] = PROTOCORE_EDGE_MESH_MAGIC0;
     out[pos++] = PROTOCORE_EDGE_MESH_MAGIC1;
     out[pos++] = PROTOCORE_EDGE_MESH_VERSION;
@@ -140,12 +140,12 @@ void protocore_edge_mesh_parse_request(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = EdgeMeshV.parse_request_args.buf;
-    size_t len = EdgeMeshV.parse_request_args.len;
+    embed_word len = EdgeMeshV.parse_request_args.len;
     uint8_t *digest_out = EdgeMeshV.parse_request_args.digest_out;
     char *canon_out = EdgeMeshV.parse_request_args.canon_out;
-    size_t canon_cap = EdgeMeshV.parse_request_args.canon_cap;
+    embed_word canon_cap = EdgeMeshV.parse_request_args.canon_cap;
     char *hdrs_out = EdgeMeshV.parse_request_args.hdrs_out;
-    size_t hdrs_cap = EdgeMeshV.parse_request_args.hdrs_cap;
+    embed_word hdrs_cap = EdgeMeshV.parse_request_args.hdrs_cap;
 
     if (magic_bad(buf, len))
     {
@@ -162,13 +162,13 @@ void protocore_edge_mesh_parse_request(const uint8_t *work)
         EdgeMeshV.parse = EDGE_MESH_PARSE_MALFORMED;
         return;
     }
-    size_t pos = 4;
+    embed_word pos = 4;
     if (pos + 32 > len)
     {
         EdgeMeshV.parse = EDGE_MESH_PARSE_INCOMPLETE;
         return;
     }
-    size_t digest_off = pos;
+    embed_word digest_off = pos;
     pos += 32;
     if (pos + 2 > len)
     {
@@ -187,7 +187,7 @@ void protocore_edge_mesh_parse_request(const uint8_t *work)
         EdgeMeshV.parse = EDGE_MESH_PARSE_INCOMPLETE;
         return;
     }
-    size_t key_off = pos;
+    embed_word key_off = pos;
     pos += kl;
     if (pos + 2 > len)
     {
@@ -206,7 +206,7 @@ void protocore_edge_mesh_parse_request(const uint8_t *work)
         EdgeMeshV.parse = EDGE_MESH_PARSE_INCOMPLETE;
         return;
     }
-    size_t hdrs_off = pos;
+    embed_word hdrs_off = pos;
     if (digest_out)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digest_out, .src = buf + digest_off, .bytes = 32);
@@ -231,7 +231,7 @@ void protocore_edge_mesh_serialize_entry(const uint8_t *work)
     const EdgeEntry *e = EdgeMeshV.serialize_entry_args.e;
     long current_age = EdgeMeshV.serialize_entry_args.current_age;
     uint8_t *out = EdgeMeshV.serialize_entry_args.out;
-    size_t cap = EdgeMeshV.serialize_entry_args.cap;
+    embed_word cap = EdgeMeshV.serialize_entry_args.cap;
 
     if (!e || !out || cap < PROTOCORE_EDGE_MESH_TRAILER)
     {
@@ -251,7 +251,7 @@ void protocore_edge_mesh_serialize_entry(const uint8_t *work)
     EdgeCacheSdV.serialize_args.out = out + PROTOCORE_EDGE_MESH_TRAILER;
     EdgeCacheSdV.serialize_args.cap = cap - PROTOCORE_EDGE_MESH_TRAILER;
     EdgeCacheSd.serialize(work);
-    size_t n = EdgeCacheSdV.n;
+    embed_word n = EdgeCacheSdV.n;
     if (n == 0)
     {
         EdgeMeshV.n = 0;
@@ -265,7 +265,7 @@ void protocore_edge_mesh_deserialize_entry(const uint8_t *work)
     (void)work;
     uint8_t *entry_buf = EdgeMeshV.deserialize_entry_args.entry_buf;
     const uint8_t *buf = EdgeMeshV.deserialize_entry_args.buf;
-    size_t len = EdgeMeshV.deserialize_entry_args.len;
+    embed_word len = EdgeMeshV.deserialize_entry_args.len;
     EdgeEntry *e = EdgeMeshV.deserialize_entry_args.e;
     uint32_t now_ms = EdgeMeshV.deserialize_entry_args.now_ms;
 
@@ -305,16 +305,16 @@ void protocore_edge_mesh_build_response(const uint8_t *work)
     (void)work;
     embed_bool hit = EdgeMeshV.build_response_args.hit;
     const uint8_t *entry = EdgeMeshV.build_response_args.entry;
-    size_t entry_len = EdgeMeshV.build_response_args.entry_len;
+    embed_word entry_len = EdgeMeshV.build_response_args.entry_len;
     uint8_t *out = EdgeMeshV.build_response_args.out;
-    size_t cap = EdgeMeshV.build_response_args.cap;
+    embed_word cap = EdgeMeshV.build_response_args.cap;
 
     if (!out || cap < 4)
     {
         EdgeMeshV.n = 0;
         return;
     }
-    size_t pos = 0;
+    embed_word pos = 0;
     out[pos++] = PROTOCORE_EDGE_MESH_MAGIC0;
     out[pos++] = PROTOCORE_EDGE_MESH_MAGIC1;
     out[pos++] = PROTOCORE_EDGE_MESH_VERSION;
@@ -338,9 +338,9 @@ void protocore_edge_mesh_parse_response(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = EdgeMeshV.parse_response_args.buf;
-    size_t len = EdgeMeshV.parse_response_args.len;
-    size_t *entry_off = EdgeMeshV.parse_response_args.entry_off;
-    size_t *entry_len = EdgeMeshV.parse_response_args.entry_len;
+    embed_word len = EdgeMeshV.parse_response_args.len;
+    embed_word *entry_off = EdgeMeshV.parse_response_args.entry_off;
+    embed_word *entry_len = EdgeMeshV.parse_response_args.entry_len;
 
     if (magic_bad(buf, len))
     {
@@ -374,7 +374,7 @@ void protocore_edge_mesh_parse_response(const uint8_t *work)
         EdgeMeshV.parse = EDGE_MESH_PARSE_MALFORMED;
         return;
     }
-    if (len < (size_t)6 + el)
+    if (len < (embed_word)6 + el)
     {
         EdgeMeshV.parse = EDGE_MESH_PARSE_INCOMPLETE;
         return;
@@ -400,9 +400,9 @@ void protocore_edge_mesh_fetch_begin(const uint8_t *work)
     const char *host = EdgeMeshV.fetch_begin_args.host;
     uint16_t port = EdgeMeshV.fetch_begin_args.port;
     const uint8_t *request = EdgeMeshV.fetch_begin_args.request;
-    size_t req_len = EdgeMeshV.fetch_begin_args.req_len;
+    embed_word req_len = EdgeMeshV.fetch_begin_args.req_len;
     uint8_t *buf = EdgeMeshV.fetch_begin_args.buf;
-    size_t cap = EdgeMeshV.fetch_begin_args.cap;
+    embed_word cap = EdgeMeshV.fetch_begin_args.cap;
     uint32_t now_ms = EdgeMeshV.fetch_begin_args.now_ms;
 
     m->st = EDGE_MESH_STATUS_PENDING;
@@ -464,8 +464,8 @@ void protocore_edge_mesh_fetch_pump(const uint8_t *work)
         m->got += t->read(t->ctx, m->cid, m->buf + m->got, m->cap - m->got);
     }
 
-    size_t eoff = 0;
-    size_t elen = 0;
+    embed_word eoff = 0;
+    embed_word elen = 0;
     EdgeMeshV.parse_response_args.buf = m->buf;
     EdgeMeshV.parse_response_args.len = m->got;
     EdgeMeshV.parse_response_args.entry_off = &eoff;

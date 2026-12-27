@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -81,7 +81,7 @@ EMBED_ENUM_BYTE(MqttType,
 );
 
 /** @brief The destination of the Topic Name and Payload of an inbound PUBLISH (MQTT 3.1.1 sec 3.3). */
-typedef void (*MqttMessageCb)(const char *topic_name, const uint8_t *payload, size_t payload_len);
+typedef void (*MqttMessageCb)(const char *topic_name, const uint8_t *payload, embed_word payload_len);
 
 /** @brief MQTT 3.1.1 sec 4.2: the Network Connection this Client opens to a Server. */
 typedef struct
@@ -116,7 +116,7 @@ typedef struct
 {
     const char *topic;      ///< Will Topic (sec 3.1.3.2), or null for no Will
     const uint8_t *message; ///< Will Message (sec 3.1.3.3); may be null when @c message_len is 0
-    size_t message_len;     ///< its octet count
+    embed_word message_len; ///< its octet count
     uint8_t qos;            ///< Will QoS, 0 to 2 (sec 3.1.2.6)
     embed_bool retain;      ///< Will Retain (sec 3.1.2.7)
 } MqttWillArgs;
@@ -131,10 +131,10 @@ typedef struct
 {
     const char *topic_name; ///< Topic Name a build writes (sec 3.3.2.1); no wildcards (MQTT-3.3.2-2)
     char *topic_out;        ///< where a parse copies the Topic Name it read
-    size_t topic_cap;       ///< its room, the NUL included
-    size_t topic_len;       ///< the Topic Name octets a parse copied
+    embed_word topic_cap;   ///< its room, the NUL included
+    embed_word topic_len;   ///< the Topic Name octets a parse copied
     const uint8_t *payload; ///< Payload a build writes, or where a parse found it inside @c in (sec 3.3.3)
-    size_t payload_len;     ///< its octet count
+    embed_word payload_len; ///< its octet count
     uint8_t qos;            ///< QoS level, 0 to 2 (sec 3.3.1.2)
     embed_bool retain;      ///< RETAIN (sec 3.3.1.3)
     embed_bool dup;         ///< DUP, set on a re-delivery (sec 3.3.1.1)
@@ -166,12 +166,12 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t *out;      ///< where a build writes the whole Control Packet
-    size_t cap;        ///< its room
-    uint8_t *body;     ///< scratch the variable header and payload assemble in
-    size_t body_cap;   ///< its room
-    const uint8_t *in; ///< the octets a parse reads
-    size_t avail;      ///< how many are readable there
+    uint8_t *out;        ///< where a build writes the whole Control Packet
+    embed_word cap;      ///< its room
+    uint8_t *body;       ///< scratch the variable header and payload assemble in
+    embed_word body_cap; ///< its room
+    const uint8_t *in;   ///< the octets a parse reads
+    embed_word avail;    ///< how many are readable there
 } MqttBufArgs;
 
 /** @brief Where the Client hands an inbound Application Message on (MQTT 3.1.1 sec 3.3). */
@@ -309,7 +309,7 @@ typedef struct
     MqttBufArgs buf;           ///< the octets a codec call moves
     MqttDeliveryArgs delivery; ///< the destination of an inbound Application Message
     embed_bool ok;
-    size_t n;
+    embed_word n;
     int32_t i32;
     uint8_t u8;
     embed_bool session_present;

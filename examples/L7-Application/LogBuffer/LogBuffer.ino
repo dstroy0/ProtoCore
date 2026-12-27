@@ -70,7 +70,7 @@ void loop()
         last = millis();
         char msg[64];
         uint32_t heap = ESP.getFreeHeap();
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("heap=") - 1u), "heap="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" uptime=") - 1u), " uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)heap)), MMGR_VU64((uint64_t)(millis() / 1000))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("heap=") - 1u), "heap="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" uptime=") - 1u), " uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)heap)), MMGR_VU64((uint64_t)(millis() / 1000))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 2u); }());
         LogbufV.line.level = heap < 20000 ? PROTOCORE_LOG_WARN : PROTOCORE_LOG_INFO;
         LogbufV.line.msg = msg;
         Logbuf.put(protocore_logbuf_span());

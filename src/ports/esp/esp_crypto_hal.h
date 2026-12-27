@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -51,10 +51,10 @@
 // Raw memory-mapped register access - the only primitive; no vendor REG_* macro. The AES and SHA HALs have the same
 // pair.
 #ifndef PROTOCORE_HW_RD
-#define PROTOCORE_HW_RD(a) (*(volatile const uint32_t *)(uintptr_t)(a))
+#define PROTOCORE_HW_RD(a) (*(volatile const uint32_t *)(embed_address)(a))
 #endif
 #ifndef PROTOCORE_HW_WR
-#define PROTOCORE_HW_WR(a, v) ((*(volatile uint32_t *)(uintptr_t)(a)) = (uint32_t)(v))
+#define PROTOCORE_HW_WR(a, v) ((*(volatile uint32_t *)(embed_address)(a)) = (uint32_t)(v))
 #endif
 
 #ifdef PROTOCORE_RSA_CLASSIC

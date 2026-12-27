@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -134,14 +134,14 @@ void test_ring_empty_when_head_equals_tail()
 
 void test_ring_wrap_at_boundary()
 {
-    size_t next = (size_t)(RX_BUF_SIZE - 1 + 1) % RX_BUF_SIZE;
+    embed_word next = (embed_word)(RX_BUF_SIZE - 1 + 1) % RX_BUF_SIZE;
     TEST_ASSERT_EQUAL(0, (int)next);
 }
 
 void test_ring_full_sentinel_one_slot_reserved()
 {
-    size_t tail = 0;
-    size_t head = RX_BUF_SIZE - 1;
+    embed_word tail = 0;
+    embed_word head = RX_BUF_SIZE - 1;
     TEST_ASSERT_EQUAL(tail, (head + 1) % RX_BUF_SIZE);
 }
 
@@ -149,7 +149,7 @@ void test_ring_can_store_size_minus_one_bytes()
 {
     TcpConn s = {0};
     rx_reset(&s);
-    size_t count = 0;
+    embed_word count = 0;
     while (EMBED_TRUE)
     {
         if (rx_vacant(&s) == 0u)
@@ -299,7 +299,7 @@ void test_listener_add_bounds_and_stack_failure_paths()
 
     // The test takes each TCB of the stack. Thus the new call of the add finds none.
     protocore_pcb *taken[IDEMIP_TCP_PCBS] = {NULL};
-    size_t count = 0u;
+    embed_word count = 0u;
     protocore_pcb *pcb = protocore_net_new(PROTOCORE_NET_TYPE_V4);
     while (pcb != NULL && count < IDEMIP_TCP_PCBS)
     {
@@ -315,7 +315,7 @@ void test_listener_add_bounds_and_stack_failure_paths()
     TcpListener.add(protocore_tcp_listener_span());
 
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
-    for (size_t i = 0u; i < count; i++)
+    for (embed_word i = 0u; i < count; i++)
     {
         protocore_net_close(taken[i]);
     }
@@ -335,7 +335,7 @@ void test_listener_add_bounds_and_stack_failure_paths()
     // The test takes each listen entry of the stack. Thus the listen of the add refuses. The add gives its block back,
     // and so its TCB is free for a new block after the refusal.
     protocore_pcb *held[IDEMIP_TCP_LISTEN_PCBS] = {NULL};
-    size_t listeners = 0u;
+    embed_word listeners = 0u;
     protocore_pcb *listener = hold_port(9000u);
     while (listener != NULL && listeners < IDEMIP_TCP_LISTEN_PCBS)
     {
@@ -355,7 +355,7 @@ void test_listener_add_bounds_and_stack_failure_paths()
     protocore_pcb *const returned = protocore_net_new(PROTOCORE_NET_TYPE_V4);
     TEST_ASSERT_NOT_NULL(returned);
     protocore_net_close(returned);
-    for (size_t i = 0u; i < listeners; i++)
+    for (embed_word i = 0u; i < listeners; i++)
     {
         protocore_net_close(held[i]);
     }
@@ -1225,7 +1225,7 @@ void test_ack_consumed_bounds_inactive_and_real_advance()
     conn_pool[0].rx_unacked = 5;
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL(5u, (size_t)conn_pool[0].rx_unacked);
+    TEST_ASSERT_EQUAL(5u, (embed_word)conn_pool[0].rx_unacked);
 
     protocore_pcb *const pcb = open_block();
     conn_pool[0].pcb = pcb;
@@ -1235,10 +1235,10 @@ void test_ack_consumed_bounds_inactive_and_real_advance()
     conn_pool[0].rx_unacked = 3;
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL(0u, (size_t)conn_pool[0].rx_unacked);
+    TEST_ASSERT_EQUAL(0u, (embed_word)conn_pool[0].rx_unacked);
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL(0u, (size_t)conn_pool[0].rx_unacked);
+    TEST_ASSERT_EQUAL(0u, (embed_word)conn_pool[0].rx_unacked);
 }
 
 void test_send_flush_success_and_write_failure()
@@ -1565,7 +1565,7 @@ void test_recv_cb_refuses_a_segment_that_does_not_fit()
     ConnPoolV.st = CONN_ACTIVE;
     ConnPool.set_state(protocore_conn_pool_span());
     rx_reset(&conn_pool[0]);
-    for (size_t fill = 0; fill < RX_BUF_SIZE - 2u; fill++)
+    for (embed_word fill = 0; fill < RX_BUF_SIZE - 2u; fill++)
     {
         rx_put(&conn_pool[0], 0u);
     }
@@ -1723,12 +1723,13 @@ void test_accept_cb_rejects_error_and_null_pcb()
 
     int32_t before = ConnPoolV.i32;
 
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_ERR_ABRT));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL,
+                          listener_accept_cb((void *)(embed_address)0, pcb, PROTOCORE_NET_ERR_ABRT));
     ConnPool.alloc_free(protocore_conn_pool_span());
 
     TEST_ASSERT_EQUAL_INT32(before, ConnPoolV.i32);
 
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, listener_accept_cb((void *)(uintptr_t)0, NULL, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL, listener_accept_cb((void *)(embed_address)0, NULL, PROTOCORE_NET_OK));
     ConnPool.alloc_free(protocore_conn_pool_span());
 
     TEST_ASSERT_EQUAL_INT32(before, ConnPoolV.i32);
@@ -1739,7 +1740,7 @@ void test_accept_cb_rejects_out_of_range_listener_idx()
     protocore_pcb *const pcb = open_block();
     int before_aborts = mock_abort_call_count();
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_VAL,
-                          listener_accept_cb((void *)(uintptr_t)MAX_LISTENERS, pcb, PROTOCORE_NET_OK));
+                          listener_accept_cb((void *)(embed_address)MAX_LISTENERS, pcb, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL_INT(before_aborts, mock_abort_call_count());
 }
 
@@ -1757,7 +1758,7 @@ void test_accept_cb_rejects_when_pool_full()
 
     protocore_pcb *const pcb = open_block();
     int before_aborts = mock_abort_call_count();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT, listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT, listener_accept_cb((void *)(embed_address)0, pcb, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL_INT(before_aborts + 1, mock_abort_call_count());
 }
 
@@ -1766,7 +1767,7 @@ void test_accept_cb_claims_slot_and_wires_connection()
     protocore_pcb *const pcb = open_block();
     set_now_ms(9001);
 
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, pcb, PROTOCORE_NET_OK));
 
     TcpConn *c = &conn_pool[0];
     TEST_ASSERT_EQUAL(CONN_ACTIVE,
@@ -1789,7 +1790,7 @@ void test_accept_cb_classifies_the_ap_interface()
     protocore_pcb *const pcb = open_block();
     protocore_ap_ip = protocore_net_ip4_u32(protocore_net_ip_as_v4(&pcb->local_ip));
 
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, pcb, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_IF_WIFI_AP, (int)conn_pool[0].iface);
 
     protocore_ap_ip = 0;
@@ -1799,8 +1800,8 @@ void test_accept_cb_second_accept_claims_a_different_slot()
 {
     protocore_pcb *const pcb1 = open_block();
     protocore_pcb *const pcb2 = open_block();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, pcb1, PROTOCORE_NET_OK));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, pcb2, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, pcb1, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, pcb2, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL_PTR(pcb1, conn_pool[0].pcb);
     TEST_ASSERT_EQUAL_PTR(pcb2, conn_pool[1].pcb);
 }
@@ -1809,7 +1810,7 @@ void test_accept_cb_survives_a_failed_enqueue()
 {
     listener_pool[0].active = EMBED_FALSE;
     protocore_pcb *const pcb = open_block();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, pcb, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, pcb, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[0].state));
     TEST_ASSERT_EQUAL_PTR(pcb, conn_pool[0].pcb);

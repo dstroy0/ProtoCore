@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the RESP codec (services/iot/redis_resp/redis_resp.h).
@@ -35,7 +35,7 @@ static void assert_near(double want, double got, double eps, const char *what)
 
 static char g_out[256];
 
-static size_t encode(const char *const *argv, size_t argc, const size_t *argv_len)
+static embed_word encode(const char *const *argv, embed_word argc, const embed_word *argv_len)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_out), .val = (uint8_t)(0), .bytes = (sizeof(g_out)));
     RespV.command.argv = argv;
@@ -47,7 +47,7 @@ static size_t encode(const char *const *argv, size_t argc, const size_t *argv_le
     return RespV.n;
 }
 
-static embed_bool parse(const char *wire, size_t len)
+static embed_bool parse(const char *wire, embed_word len)
 {
     RespV.wire.buf = (const uint8_t *)wire;
     RespV.wire.len = len;
@@ -83,7 +83,7 @@ void test_binary_safe_arguments(void)
 {
     static const char BINARY[] = {'a', '\0', '\r', '\n', 'b'};
     static const char *const ARGV[3] = {"SET", "k", BINARY};
-    static const size_t LENS[3] = {3, 1, sizeof(BINARY)};
+    static const embed_word LENS[3] = {3, 1, sizeof(BINARY)};
     static const char WANT[] = "*3\r\n$3\r\nSET\r\n$1\r\nk\r\n$5\r\na\0\r\nb\r\n";
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1, encode(ARGV, 3, LENS));
     TEST_ASSERT_TRUE(RespV.ok);
@@ -139,7 +139,7 @@ void test_integers(void)
         {":9223372036854775807\r\n", INT64_MAX},
         {":-9223372036854775808\r\n", INT64_MIN},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(parse_z(CASES[i].wire), CASES[i].wire);
         TEST_ASSERT_EQUAL_INT(RESP_INTEGER, RespV.reply.type);
@@ -202,7 +202,7 @@ void test_arrays_walk_element_by_element(void)
     TEST_ASSERT_FALSE(parse_z("*-2\r\n"));
 
     static const char TWO[] = "*2\r\n$5\r\nhello\r\n$5\r\nworld\r\n";
-    size_t off = 0;
+    embed_word off = 0;
     TEST_ASSERT_TRUE(parse(TWO + off, sizeof(TWO) - 1 - off));
     TEST_ASSERT_EQUAL_INT(RESP_ARRAY, RespV.reply.type);
     TEST_ASSERT_EQUAL_INT64(2, RespV.reply.count);
@@ -356,7 +356,7 @@ void test_bulk_errors_and_verbatim_strings(void)
 void test_maps_report_two_children_per_entry(void)
 {
     static const char MAP[] = "%2\r\n+first\r\n:1\r\n+second\r\n:2\r\n";
-    size_t off = 0;
+    embed_word off = 0;
     TEST_ASSERT_TRUE(parse(MAP, sizeof(MAP) - 1));
     TEST_ASSERT_EQUAL_INT(RESP_MAP, RespV.reply.type);
     TEST_ASSERT_EQUAL_INT64(4, RespV.reply.count);
@@ -387,7 +387,7 @@ void test_maps_report_two_children_per_entry(void)
 void test_sets_and_pushes(void)
 {
     static const char SET[] = "~3\r\n+orange\r\n+apple\r\n#t\r\n";
-    size_t off = 0;
+    embed_word off = 0;
     TEST_ASSERT_TRUE(parse(SET, sizeof(SET) - 1));
     TEST_ASSERT_EQUAL_INT(RESP_SET, RespV.reply.type);
     TEST_ASSERT_EQUAL_INT64(3, RespV.reply.count);
@@ -424,7 +424,7 @@ void test_unknown_first_bytes_are_refused(void)
 {
     TEST_ASSERT_FALSE(parse_z("|1\r\n+key-popularity\r\n"));
     static const char *const BAD[] = {"?1\r\n", "@x\r\n", "1\r\n", " \r\n", "\r\n\r\n"};
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse_z(BAD[i]), BAD[i]);
         TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
@@ -436,8 +436,8 @@ void test_unknown_first_bytes_are_refused(void)
 void test_parse_waits_for_the_whole_value(void)
 {
     static const char WIRE[] = "$5\r\nhello\r\n";
-    const size_t total = sizeof(WIRE) - 1;
-    for (size_t have = 0; have < total; have++)
+    const embed_word total = sizeof(WIRE) - 1;
+    for (embed_word have = 0; have < total; have++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse(WIRE, have), WIRE);
         TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
@@ -498,12 +498,12 @@ void test_multi_argument_command(void)
     TEST_ASSERT_EQUAL_STRING(WANT, g_out);
 
     // The encoded command reads back as an Array header of five bulk strings.
-    size_t off = 0;
+    embed_word off = 0;
     TEST_ASSERT_TRUE(parse(g_out + off, sizeof(WANT) - 1 - off));
     TEST_ASSERT_EQUAL_INT(RESP_ARRAY, RespV.reply.type);
     TEST_ASSERT_EQUAL_INT64(5, RespV.reply.count);
     off += RespV.n;
-    for (size_t i = 0; i < 5; i++)
+    for (embed_word i = 0; i < 5; i++)
     {
         TEST_ASSERT_TRUE(parse(g_out + off, sizeof(WANT) - 1 - off));
         TEST_ASSERT_EQUAL_INT(RESP_BULK_STRING, RespV.reply.type);
@@ -529,7 +529,7 @@ void test_an_integer_has_a_sign_and_a_bound(void)
                                       ":-9223372036854775809\r\n",
                                       ":18446744073709551617\r\n",
                                       ":99999999999999999999999\r\n"};
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse_z(BAD[i]), BAD[i]);
         TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
@@ -550,7 +550,7 @@ void test_a_length_that_is_no_length_is_refused(void)
                                       "~-1\r\n",
                                       "%x\r\n",
                                       "%4611686018427387904\r\n"};
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse_z(BAD[i]), BAD[i]);
         TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
@@ -578,7 +578,7 @@ void test_doubles_in_each_form(void)
         {",+1.5\r\n", 1.5},    {",-1.5\r\n", -1.5},     {",25e-1\r\n", 2.5},
         {",25E+1\r\n", 250.0}, {",0e9999999\r\n", 0.0}, {",1e-9999999\r\n", 0.0},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(parse_z(CASES[i].wire), CASES[i].wire);
         TEST_ASSERT_TRUE_MESSAGE(CASES[i].value == RespV.reply.dval, CASES[i].wire);
@@ -590,15 +590,15 @@ void test_doubles_in_each_form(void)
     static const char *const BAD[] = {",\r\n",     ", 1\r\n",   ",+\r\n",    ",.\r\n",  ",abc\r\n",
                                       ",1.5x\r\n", ",1e\r\n",   ",1e+\r\n",  ",in\r\n", ",infx\r\n",
                                       ",1 2\r\n",  ",0x10\r\n", ",-nan\r\n", ",xyz\r\n"};
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse_z(BAD[i]), BAD[i]);
         TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
     }
 }
 
-// Each capacity below the size of the command and its NUL gives no command. An argument length near the end of size_t
-// must not wrap the bound.
+// Each capacity below the size of the command and its NUL gives no command. An argument length near the end of
+// embed_word must not wrap the bound.
 void test_encode_refuses_each_short_buffer(void)
 {
     static const char *const ARGV[2] = {"LLEN", "mylist"};
@@ -608,7 +608,7 @@ void test_encode_refuses_each_short_buffer(void)
     RespV.command.argv_len = NULL;
     RespV.command.argc = 2;
     RespV.out.buf = out;
-    for (size_t cap = 1u; cap <= sizeof(out); cap++)
+    for (embed_word cap = 1u; cap <= sizeof(out); cap++)
     {
         RespV.out.cap = cap;
         Resp.encode_command(redis_resp_work);
@@ -616,7 +616,7 @@ void test_encode_refuses_each_short_buffer(void)
     }
     TEST_ASSERT_EQUAL_STRING(WANT, out);
 
-    static const size_t HUGE_LEN[2] = {4u, SIZE_MAX - 1u};
+    static const embed_word HUGE_LEN[2] = {4u, PROTOCORE_WORD_MAX - 1u};
     char wide[64];
     RespV.command.argv_len = HUGE_LEN;
     RespV.out.buf = wide;

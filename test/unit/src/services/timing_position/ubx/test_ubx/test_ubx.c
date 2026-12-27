@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the u-blox UBX binary protocol codec (services/timing_position/ubx/ubx.h).
@@ -23,13 +23,13 @@ void tearDown(void)
 {
 }
 
-static void put_u16(uint8_t *p, size_t off, uint16_t v)
+static void put_u16(uint8_t *p, embed_word off, uint16_t v)
 {
     p[off] = (uint8_t)v;
     p[off + 1] = (uint8_t)(v >> 8);
 }
 
-static void put_u32(uint8_t *p, size_t off, uint32_t v)
+static void put_u32(uint8_t *p, embed_word off, uint32_t v)
 {
     p[off] = (uint8_t)v;
     p[off + 1] = (uint8_t)(v >> 8);
@@ -112,7 +112,7 @@ void test_length_field_is_little_endian(void)
     uint8_t buf[512];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0x5A), .bytes = (sizeof(payload)));
 
-    size_t n = protocore_ubx_build(buf, sizeof(buf), 0x01, 0x07, payload, (uint16_t)sizeof(payload));
+    embed_word n = protocore_ubx_build(buf, sizeof(buf), 0x01, 0x07, payload, (uint16_t)sizeof(payload));
     TEST_ASSERT_EQUAL_UINT(8u + sizeof(payload), n);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_UBX_SYNC1, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_UBX_SYNC2, buf[1]);
@@ -129,7 +129,7 @@ void test_build_parse_round_trip(void)
     uint8_t buf[32];
     protocore_ubx m;
 
-    size_t n = protocore_ubx_build(buf, sizeof(buf), 0x13, 0x40, PL, sizeof(PL));
+    embed_word n = protocore_ubx_build(buf, sizeof(buf), 0x13, 0x40, PL, sizeof(PL));
     TEST_ASSERT_EQUAL_UINT(13u, n);
     TEST_ASSERT_TRUE(protocore_ubx_parse(buf, n, &m));
     TEST_ASSERT_EQUAL_HEX8(0x13, m.cls);
@@ -147,10 +147,10 @@ void test_parse_refuses_a_corrupted_frame(void)
     uint8_t bad[12];
     protocore_ubx m;
 
-    size_t n = protocore_ubx_build(good, sizeof(good), 0x0A, 0x04, PL, sizeof(PL));
+    embed_word n = protocore_ubx_build(good, sizeof(good), 0x0A, 0x04, PL, sizeof(PL));
     TEST_ASSERT_EQUAL_UINT(sizeof(good), n);
 
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         for (int bit = 0; bit < 8; bit++)
         {
@@ -167,9 +167,9 @@ void test_parse_refuses_malformed_input(void)
     static const uint8_t PL[4] = {0x01, 0x02, 0x03, 0x04};
     uint8_t buf[12];
     protocore_ubx m;
-    size_t n = protocore_ubx_build(buf, sizeof(buf), 0x0A, 0x04, PL, sizeof(PL));
+    embed_word n = protocore_ubx_build(buf, sizeof(buf), 0x0A, 0x04, PL, sizeof(PL));
 
-    for (size_t shorter = 0; shorter < n; shorter++)
+    for (embed_word shorter = 0; shorter < n; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_ubx_parse(buf, shorter, &m));
     }
@@ -417,17 +417,17 @@ void test_stream_separates_nmea_from_ubx(void)
     protocore_ubx_stream st;
     protocore_ubx out;
     uint8_t pass = 0;
-    size_t n = protocore_ubx_build(frame, sizeof(frame), 0x01, 0x07, PL, sizeof(PL));
+    embed_word n = protocore_ubx_build(frame, sizeof(frame), 0x01, 0x07, PL, sizeof(PL));
 
     protocore_ubx_stream_init(&st);
-    for (size_t i = 0; i < sizeof(NMEA) - 1; i++)
+    for (embed_word i = 0; i < sizeof(NMEA) - 1; i++)
     {
         pass = 0;
         TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_PASSTHROUGH, protocore_ubx_stream_feed(&st, (uint8_t)NMEA[i], &out, &pass));
         TEST_ASSERT_EQUAL_HEX8((uint8_t)NMEA[i], pass);
     }
 
-    for (size_t i = 0; i + 1 < n; i++)
+    for (embed_word i = 0; i + 1 < n; i++)
     {
         TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, frame[i], &out, &pass));
     }
@@ -451,11 +451,11 @@ void test_stream_doubled_sync1_still_opens_a_frame(void)
     protocore_ubx_stream st;
     protocore_ubx out;
     uint8_t pass = 0;
-    size_t n = protocore_ubx_build(frame, sizeof(frame), 0x05, 0x01, PL, sizeof(PL));
+    embed_word n = protocore_ubx_build(frame, sizeof(frame), 0x05, 0x01, PL, sizeof(PL));
 
     protocore_ubx_stream_init(&st);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, PROTOCORE_UBX_SYNC1, &out, &pass));
-    for (size_t i = 0; i + 1 < n; i++)
+    for (embed_word i = 0; i + 1 < n; i++)
     {
         TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, frame[i], &out, &pass));
     }
@@ -471,11 +471,11 @@ void test_stream_discards_a_bad_checksum(void)
     protocore_ubx_stream st;
     protocore_ubx out;
     uint8_t pass = 0;
-    size_t n = protocore_ubx_build(frame, sizeof(frame), 0x01, 0x07, PL, sizeof(PL));
+    embed_word n = protocore_ubx_build(frame, sizeof(frame), 0x01, 0x07, PL, sizeof(PL));
     frame[n - 1] ^= 0xFF;
 
     protocore_ubx_stream_init(&st);
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, frame[i], &out, &pass));
     }
@@ -522,11 +522,11 @@ void test_stream_accepts_a_zero_length_frame(void)
     protocore_ubx_stream st;
     protocore_ubx out;
     uint8_t pass = 0;
-    size_t n = protocore_ubx_build_poll(frame, sizeof(frame), 0x0A, 0x04);
+    embed_word n = protocore_ubx_build_poll(frame, sizeof(frame), 0x0A, 0x04);
     TEST_ASSERT_EQUAL_UINT(8u, n);
 
     protocore_ubx_stream_init(&st);
-    for (size_t i = 0; i + 1 < n; i++)
+    for (embed_word i = 0; i + 1 < n; i++)
     {
         TEST_ASSERT_EQUAL_INT(PROTOCORE_UBX_NONE, protocore_ubx_stream_feed(&st, frame[i], &out, &pass));
     }
@@ -545,9 +545,9 @@ void test_each_reader_refuses_a_message_that_is_not_its_own(void)
     protocore_ubx_nav_sat_hdr hdr;
     protocore_ubx_nav_time_utc utc;
     protocore_ubx_sat sat;
-    for (size_t reader = 0u; reader < 3u; reader++)
+    for (embed_word reader = 0u; reader < 3u; reader++)
     {
-        for (size_t wrong = 0u; wrong < 6u; wrong++)
+        for (embed_word wrong = 0u; wrong < 6u; wrong++)
         {
             protocore_ubx m = {PROTOCORE_UBX_CLASS_NAV, ID[reader], (uint16_t)sizeof(pl), pl};
             m.payload = wrong == 1u ? NULL : pl;
@@ -605,9 +605,9 @@ void test_a_stream_with_absent_operands(void)
     TEST_ASSERT_EQUAL_HEX8('C', pass);
 
     TEST_ASSERT_EQUAL_UINT(sizeof(frame), protocore_ubx_build_poll(frame, sizeof(frame), 0x0A, 0x04));
-    for (size_t wrong = 0u; wrong < 3u; wrong++)
+    for (embed_word wrong = 0u; wrong < 3u; wrong++)
     {
-        for (size_t i = 0u; i < sizeof(frame); i++)
+        for (embed_word i = 0u; i < sizeof(frame); i++)
         {
             // The first pass has the right checksum. Each later pass has one octet of it wrong.
             const embed_bool flip = wrong != 0u && i == sizeof(frame) - wrong;

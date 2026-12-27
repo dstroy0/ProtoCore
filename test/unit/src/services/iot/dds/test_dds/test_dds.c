@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DDSI-RTPS Message framing codec (services/iot/dds/dds.h).
@@ -56,14 +56,14 @@ typedef struct
     uint8_t id;
     uint8_t flags;
     const uint8_t *contents;
-    size_t contents_len;
+    embed_word contents_len;
 } Seen;
 
 static Seen g_seen[8];
-static size_t g_seen_n;
+static embed_word g_seen_n;
 static void *g_seen_arg;
 
-static void on_submessage(uint8_t id, uint8_t flags, const uint8_t *contents, size_t len, void *arg)
+static void on_submessage(uint8_t id, uint8_t flags, const uint8_t *contents, embed_word len, void *arg)
 {
     g_seen_arg = arg;
     if (g_seen_n < sizeof(g_seen) / sizeof(g_seen[0]))
@@ -76,7 +76,7 @@ static void on_submessage(uint8_t id, uint8_t flags, const uint8_t *contents, si
     }
 }
 
-static size_t build_header(uint8_t *buf, size_t cap)
+static embed_word build_header(uint8_t *buf, embed_word cap)
 {
     RtpsV.hdr.guid_prefix = GUID;
     RtpsV.hdr.vendor_id = VENDOR;
@@ -86,8 +86,8 @@ static size_t build_header(uint8_t *buf, size_t cap)
     return RtpsV.n;
 }
 
-static size_t build_submessage(uint8_t *buf, size_t cap, uint8_t id, uint8_t flags, const uint8_t *contents,
-                               uint16_t len)
+static embed_word build_submessage(uint8_t *buf, embed_word cap, uint8_t id, uint8_t flags, const uint8_t *contents,
+                                   uint16_t len)
 {
     RtpsV.sub.submessage_id = id;
     RtpsV.sub.flags = flags;
@@ -99,7 +99,7 @@ static size_t build_submessage(uint8_t *buf, size_t cap, uint8_t id, uint8_t fla
     return RtpsV.n;
 }
 
-static embed_bool walk(const uint8_t *msg, size_t len)
+static embed_bool walk(const uint8_t *msg, embed_word len)
 {
     g_seen_n = 0;
     g_seen_arg = NULL;
@@ -224,7 +224,7 @@ void test_octets_to_next_header_follows_the_endianness_flag(void)
     TEST_ASSERT_EQUAL_HEX8(0x01, little[3]);
 
     uint8_t msg[4 + 0x0102 + RTPS_HEADER_LEN];
-    size_t n = build_header(msg, sizeof(msg));
+    embed_word n = build_header(msg, sizeof(msg));
     n += build_submessage(msg + n, sizeof(msg) - n, RTPS_SM_HEARTBEAT, 0x00, BODY, 0x0102);
     TEST_ASSERT_TRUE(walk(msg, n));
     TEST_ASSERT_EQUAL_UINT(0x0102u, g_seen[0].contents_len);
@@ -242,7 +242,7 @@ void test_parse_walks_every_submessage(void)
     static const uint8_t HB[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     static const uint8_t DATA[4] = {0xa0, 0xa1, 0xa2, 0xa3};
     uint8_t msg[64];
-    size_t n = build_header(msg, sizeof(msg));
+    embed_word n = build_header(msg, sizeof(msg));
     n += build_submessage(msg + n, sizeof(msg) - n, RTPS_SM_HEARTBEAT, RTPS_FLAG_ENDIAN, HB, 8);
     n += build_submessage(msg + n, sizeof(msg) - n, RTPS_SM_DATA, 0x00, DATA, 4);
     TEST_ASSERT_EQUAL_UINT(20u + 12u + 8u, n);
@@ -266,7 +266,7 @@ void test_parse_walks_every_submessage(void)
 void test_zero_octets_to_next_header_runs_to_the_end(void)
 {
     uint8_t msg[32];
-    size_t n = build_header(msg, sizeof(msg));
+    embed_word n = build_header(msg, sizeof(msg));
     msg[n + 0] = RTPS_SM_DATA;
     msg[n + 1] = 0x00;
     msg[n + 2] = 0x00;
@@ -290,10 +290,10 @@ void test_zero_octets_to_next_header_runs_to_the_end(void)
 void test_pad_and_info_ts_do_not_swallow_the_rest(void)
 {
     static const uint8_t KIND[2] = {RTPS_SM_PAD, RTPS_SM_INFO_TS};
-    for (size_t k = 0; k < 2; k++)
+    for (embed_word k = 0; k < 2; k++)
     {
         uint8_t msg[32];
-        size_t n = build_header(msg, sizeof(msg));
+        embed_word n = build_header(msg, sizeof(msg));
         msg[n + 0] = KIND[k];
         msg[n + 1] = 0x00;
         msg[n + 2] = 0x00;
@@ -321,7 +321,7 @@ void test_pad_and_info_ts_do_not_swallow_the_rest(void)
 void test_parse_refuses_a_foreign_protocol(void)
 {
     uint8_t msg[RTPS_HEADER_LEN];
-    for (size_t i = 0; i < 4; i++)
+    for (embed_word i = 0; i < 4; i++)
     {
         (void)build_header(msg, sizeof(msg));
         msg[i] = (uint8_t)(msg[i] ^ 0xFFu);
@@ -337,7 +337,7 @@ void test_parse_refuses_a_message_short_of_the_header(void)
 {
     uint8_t msg[RTPS_HEADER_LEN];
     (void)build_header(msg, sizeof(msg));
-    for (size_t len = 0; len < RTPS_HEADER_LEN; len++)
+    for (embed_word len = 0; len < RTPS_HEADER_LEN; len++)
     {
         TEST_ASSERT_FALSE(walk(msg, len));
     }
@@ -381,7 +381,7 @@ void test_any_minor_protocol_version_is_valid(void)
 void test_contents_past_the_end_are_refused(void)
 {
     uint8_t msg[32];
-    size_t n = build_header(msg, sizeof(msg));
+    embed_word n = build_header(msg, sizeof(msg));
     msg[n + 0] = RTPS_SM_GAP;
     msg[n + 1] = 0x00;
     msg[n + 2] = 0x00;
@@ -398,12 +398,12 @@ void test_contents_past_the_end_are_refused(void)
 void test_a_partial_submessage_header_invalidates_the_rest(void)
 {
     static const uint8_t BODY[2] = {0x5a, 0xa5};
-    for (size_t stub = 0; stub < 4u; stub++)
+    for (embed_word stub = 0; stub < 4u; stub++)
     {
         uint8_t msg[32];
-        size_t n = build_header(msg, sizeof(msg));
+        embed_word n = build_header(msg, sizeof(msg));
         n += build_submessage(msg + n, sizeof(msg) - n, RTPS_SM_ACKNACK, 0x00, BODY, 2);
-        for (size_t i = 0; i < stub; i++)
+        for (embed_word i = 0; i < stub; i++)
         {
             msg[n + i] = 0x00;
         }
@@ -453,10 +453,10 @@ void test_submessage_kinds_match_the_published_enum(void)
     TEST_ASSERT_EQUAL_HEX8(0x15, RTPS_SM_DATA);
     TEST_ASSERT_EQUAL_HEX8(0x16, RTPS_SM_DATA_FRAG);
 
-    for (size_t i = 0; i < sizeof(KIND); i++)
+    for (embed_word i = 0; i < sizeof(KIND); i++)
     {
         uint8_t msg[32];
-        size_t n = build_header(msg, sizeof(msg));
+        embed_word n = build_header(msg, sizeof(msg));
         n += build_submessage(msg + n, sizeof(msg) - n, KIND[i], RTPS_FLAG_ENDIAN, BODY, 3);
         TEST_ASSERT_TRUE(walk(msg, n));
         TEST_ASSERT_EQUAL_UINT(1u, g_seen_n);
@@ -495,7 +495,7 @@ void test_parse_without_a_sink_still_validates(void)
 {
     static const uint8_t BODY[2] = {0x01, 0x02};
     uint8_t msg[32];
-    size_t n = build_header(msg, sizeof(msg));
+    embed_word n = build_header(msg, sizeof(msg));
     n += build_submessage(msg + n, sizeof(msg) - n, RTPS_SM_DATA, 0x00, BODY, 2);
 
     RtpsV.msg.msg = msg;

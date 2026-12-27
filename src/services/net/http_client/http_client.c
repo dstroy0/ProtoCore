@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -175,8 +175,8 @@ void protocore_http_client_parse_target_uri(const uint8_t *work)
         return;
     }
 
-    const size_t cap = ns->target.host_cap + ns->target.path_cap + HTTP_CLIENT_PORT_DIGITS + 1u;
-    const size_t left = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = cap);
+    const embed_word cap = ns->target.host_cap + ns->target.path_cap + HTTP_CLIENT_PORT_DIGITS + 1u;
+    const embed_word left = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = cap);
     if (left == cap ||
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = left, .other = HTTP_CLIENT_URI_NEVER) != left)
     {
@@ -185,8 +185,8 @@ void protocore_http_client_parse_target_uri(const uint8_t *work)
 
     // RFC 3986 sec 3.2: the authority ends at the path, the query or the fragment. RFC 9110 sec 4.2.1 rejects an
     // empty uri-host, and sec 4.2.4 lets no sender give userinfo.
-    const size_t authority = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = left, .other = "/?#");
-    const size_t hlen = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = authority, .other = ":@");
+    const embed_word authority = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = left, .other = "/?#");
+    const embed_word hlen = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = authority, .other = ":@");
     if (hlen == 0u || hlen >= ns->target.host_cap || p[hlen] == '@')
     {
         return;
@@ -198,8 +198,9 @@ void protocore_http_client_parse_target_uri(const uint8_t *work)
     if (hlen != authority)
     {
         const char *const port = p + hlen + 1u;
-        const size_t room = authority - hlen - 1u;
-        const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = port, .cap = room, .other = "0123456789");
+        const embed_word room = authority - hlen - 1u;
+        const embed_word digits =
+            EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = port, .cap = room, .other = "0123456789");
         if (digits == 0u || digits != room || digits > HTTP_CLIENT_PORT_DIGITS)
         {
             return;
@@ -216,9 +217,9 @@ void protocore_http_client_parse_target_uri(const uint8_t *work)
     // absolute-path [ "?" query ]. An empty path sends "/" (RFC 9112 sec 3.2.1). The fragment stays with the user agent
     // (RFC 9110 sec 7.1).
     const char *const rest = p + authority;
-    const size_t plen =
+    const embed_word plen =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = rest, .cap = left - authority, .other = "#");
-    size_t lead = 0u;
+    embed_word lead = 0u;
     if (rest[0] != '/')
     {
         lead = 1u;
@@ -252,7 +253,7 @@ void protocore_http_client_build_request(const uint8_t *work)
     const embed_bool default_port =
         (ns->target.https && ns->target.port == 443) || (!ns->target.https && ns->target.port == 80);
     char hosthdr[HTTP_CLIENT_HOST_CAP + 8];
-    size_t sb_host = 0;
+    embed_word sb_host = 0;
     sb_host = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hosthdr, .cap = sizeof(hosthdr), .at = sb_host,
                          .text = ns->target.host);
     if (!default_port)
@@ -269,8 +270,8 @@ void protocore_http_client_build_request(const uint8_t *work)
 
     const embed_bool has_content = (ns->request.body != NULL) && (ns->request.body_len != 0);
     char *const sb_out_out = ns->request.out;
-    const size_t sb_out_cap = ns->request.cap;
-    size_t sb_out = 0;
+    const embed_word sb_out_cap = ns->request.cap;
+    embed_word sb_out = 0;
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out_out, .cap = sb_out_cap, .at = sb_out,
                         .text = ns->request.method);
     sb_out =
@@ -296,7 +297,7 @@ void protocore_http_client_build_request(const uint8_t *work)
     }
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out_out, .cap = sb_out_cap, .at = sb_out,
                         .text = "\r\nConnection: close\r\n\r\n");
-    size_t hlen = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_out_out, .cap = sb_out_cap, .at = sb_out);
+    embed_word hlen = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_out_out, .cap = sb_out_cap, .at = sb_out);
 
     // The builder latches ok false on the first append that would overflow cap, and reports 0 for a
     // frame that did not fit.
@@ -323,8 +324,8 @@ void protocore_http_client_build_request(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // The most hex digits of a chunk-size that the decode reads. A longer run names a chunk past each buffer, and its
-// value can wrap a size_t.
-#define HTTP_CLIENT_CHUNK_DIGITS (sizeof(size_t) * 2u - 1u)
+// value can wrap an embed_word.
+#define HTTP_CLIENT_CHUNK_DIGITS (sizeof(embed_word) * 2u - 1u)
 
 // The most digits of a Content-Length that the parse converts. A longer run is past each buffer. Thus the parse takes
 // it as the largest length, and to_ulong does not wrap it to a short one.
@@ -333,24 +334,24 @@ EMBED_STATIC_ASSERT(999999999ULL <= (unsigned long long)(embed_word)-1,
                     "HTTP_CLIENT_LENGTH_DIGITS must fit an embed_word");
 
 // The offset of the first LF in @p b[at..n), or @p n when there is none. The caller holds @p at below @p n.
-static size_t line_feed_at(const uint8_t *b, size_t n, size_t at)
+static embed_word line_feed_at(const uint8_t *b, embed_word n, embed_word at)
 {
     const uint8_t *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = b + at, .bytes = n - at, .val = '\n');
     if (!lf)
     {
         return n;
     }
-    return (size_t)(lf - b);
+    return (embed_word)(lf - b);
 }
 
 // The offset of the CR of the CRLFCRLF that ends the field section (RFC 9112 sec 2.1), or @p n when the section is not
 // whole.
-static size_t field_section_end(const uint8_t *b, size_t n)
+static embed_word field_section_end(const uint8_t *b, embed_word n)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     for (;;)
     {
-        const size_t lf = line_feed_at(b, n, at);
+        const embed_word lf = line_feed_at(b, n, at);
         if (lf + 2u >= n)
         {
             return n;
@@ -370,9 +371,9 @@ static size_t field_section_end(const uint8_t *b, size_t n)
 // must sit immediately after the name. Field names are case-insensitive (sec 5).
 static const char *field_value(const uint8_t *buf, const uint8_t *end, const char *name)
 {
-    const size_t n = (size_t)(end - buf);
-    const size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = n + 1u);
-    size_t at = 0u;
+    const embed_word n = (embed_word)(end - buf);
+    const embed_word nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = n + 1u);
+    embed_word at = 0u;
     while (at + nlen + 1u < n)
     {
         // Explicit cast reads the octets of the field section as text
@@ -381,8 +382,8 @@ static const char *field_value(const uint8_t *buf, const uint8_t *end, const cha
                 nlen &&
             line[nlen] == ':')
         {
-            const size_t ows = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + nlen + 1u,
-                                          .cap = n - at - nlen - 1u, .other = " \t");
+            const embed_word ows = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + nlen + 1u,
+                                              .cap = n - at - nlen - 1u, .other = " \t");
             return line + nlen + 1u + ows;
         }
         at = line_feed_at(buf, n, at) + 1u;
@@ -394,11 +395,11 @@ static const char *field_value(const uint8_t *buf, const uint8_t *end, const cha
 // field value to its line end, drops the OWS at its end, and tests the last coding name.
 static embed_bool chunked_is_final(const char *value, const char *end)
 {
-    const size_t line =
-        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = value, .cap = (size_t)(end - value), .other = "\r\n");
-    const size_t trail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = value, .cap = line, .other = " \t");
-    const size_t vlen = line - trail;
-    const size_t nlen = sizeof("chunked") - 1u;
+    const embed_word line =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = value, .cap = (embed_word)(end - value), .other = "\r\n");
+    const embed_word trail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = value, .cap = line, .other = " \t");
+    const embed_word vlen = line - trail;
+    const embed_word nlen = sizeof("chunked") - 1u;
     if (vlen < nlen)
     {
         return EMBED_FALSE;
@@ -414,17 +415,17 @@ static embed_bool chunked_is_final(const char *value, const char *end)
 
 // The value of the chunk-size of @p digits hex digits at @p text. The caller counts the run with cellul.span, and
 // bounds it by HTTP_CLIENT_CHUNK_DIGITS. Thus the value does not wrap.
-static size_t chunk_size_value(const uint8_t *text, size_t digits)
+static embed_word chunk_size_value(const uint8_t *text, embed_word digits)
 {
-    size_t value = 0u;
-    for (size_t i = 0u; i < digits; i++)
+    embed_word value = 0u;
+    for (embed_word i = 0u; i < digits; i++)
     {
         // Each digit is a step of the value. Thus this loop reads each byte, and makes no class test.
         const uint8_t lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = text[i]);
-        size_t nibble = (size_t)lower - (size_t)'a' + 10u;
+        embed_word nibble = (embed_word)lower - (embed_word)'a' + 10u;
         if (lower <= (uint8_t)'9')
         {
-            nibble = (size_t)lower - (size_t)'0';
+            nibble = (embed_word)lower - (embed_word)'0';
         }
         value = (value << 4) | nibble;
     }
@@ -443,12 +444,12 @@ typedef enum
 // a chunk-ext, BWS or the CR of the line follows it (sec 7.1.1). CRLF follows the chunk-data. On HTTP_CHUNK_NEXT the
 // call sets @p *in to the next chunk. A message that ends early keeps the octets that arrived, as a short
 // Content-Length body does.
-static HttpChunkStep decode_chunk(uint8_t *buf, size_t len, size_t *in, size_t *out)
+static HttpChunkStep decode_chunk(uint8_t *buf, embed_word len, embed_word *in, embed_word *out)
 {
-    const size_t at = *in;
+    const embed_word at = *in;
     // Explicit cast reads the octets of the message as the text of the chunk-size line
-    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)(buf + at), .cap = len - at,
-                                     .other = "0123456789abcdefABCDEF");
+    const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)(buf + at), .cap = len - at,
+                                         .other = "0123456789abcdefABCDEF");
     if (at + digits == len)
     {
         return HTTP_CHUNK_END; // the message ends in the chunk-size
@@ -459,21 +460,21 @@ static HttpChunkStep decode_chunk(uint8_t *buf, size_t len, size_t *in, size_t *
     {
         return HTTP_CHUNK_BAD;
     }
-    size_t chunk_size = chunk_size_value(buf + at, digits);
-    const size_t lf = line_feed_at(buf, len, at + digits);
+    embed_word chunk_size = chunk_size_value(buf + at, digits);
+    const embed_word lf = line_feed_at(buf, len, at + digits);
     if (lf == len || chunk_size == 0u)
     {
         return HTTP_CHUNK_END; // the message ends in the chunk-size line, or the line is the last-chunk
     }
-    const size_t data = lf + 1u;
+    const embed_word data = lf + 1u;
     if (chunk_size > len - data)
     {
         chunk_size = len - data;
     }
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = buf + *out, .src = buf + data, .bytes = chunk_size);
     *out += chunk_size;
-    const size_t crlf = data + chunk_size;
-    const size_t rest = len - crlf;
+    const embed_word crlf = data + chunk_size;
+    const embed_word rest = len - crlf;
     if (rest == 0u || (rest == 1u && buf[crlf] == '\r'))
     {
         return HTTP_CHUNK_END; // the message ends in the chunk-data or its CRLF
@@ -489,10 +490,10 @@ static HttpChunkStep decode_chunk(uint8_t *buf, size_t len, size_t *in, size_t *
 // RFC 9112 sec 7.1: decode the chunked coding in place from @p off, chunk after chunk, until the last-chunk. It writes
 // the decoded octet count to @p decoded. A chunk that breaks the grammar gives FALSE, and the call writes nothing to
 // @p decoded.
-static embed_bool decode_chunked(uint8_t *buf, size_t len, size_t off, size_t *decoded)
+static embed_bool decode_chunked(uint8_t *buf, embed_word len, embed_word off, embed_word *decoded)
 {
-    size_t in = off;
-    size_t out = off;
+    embed_word in = off;
+    embed_word out = off;
     HttpChunkStep step = HTTP_CHUNK_NEXT;
     while (step == HTTP_CHUNK_NEXT && in < len)
     {
@@ -507,13 +508,15 @@ static embed_bool decode_chunked(uint8_t *buf, size_t len, size_t off, size_t *d
 }
 
 // RFC 9110 sec 8.6: Content-Length = 1*DIGIT, with OWS before the CR of its line. A value that breaks this gives FALSE.
-// A run of more than HTTP_CLIENT_LENGTH_DIGITS digits gives SIZE_MAX, which the caller clamps to the octets that came.
-// The octet before @p end is the CR that ends the field section. Thus the runs of digits and OWS end before @p end.
-static embed_bool content_length_read(const char *value, const char *end, size_t *want)
+// A run of more than HTTP_CLIENT_LENGTH_DIGITS digits gives PROTOCORE_WORD_MAX, which the caller clamps to the octets
+// that came. The octet before @p end is the CR that ends the field section. Thus the runs of digits and OWS end before
+// @p end.
+static embed_bool content_length_read(const char *value, const char *end, embed_word *want)
 {
-    const size_t room = (size_t)(end - value);
-    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value, .cap = room, .other = "0123456789");
-    const size_t ows =
+    const embed_word room = (embed_word)(end - value);
+    const embed_word digits =
+        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value, .cap = room, .other = "0123456789");
+    const embed_word ows =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value + digits, .cap = room - digits, .other = " \t");
     if (digits == 0u || value[digits + ows] != '\r')
     {
@@ -521,11 +524,11 @@ static embed_bool content_length_read(const char *value, const char *end, size_t
     }
     if (digits > HTTP_CLIENT_LENGTH_DIGITS)
     {
-        *want = SIZE_MAX;
+        *want = PROTOCORE_WORD_MAX;
         return EMBED_TRUE;
     }
-    // Explicit cast puts the word, which holds a count of octets, into a size_t
-    *want = (size_t)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = value, .end = NULL);
+    // Explicit cast puts the word, which holds a count of octets, into an embed_word
+    *want = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = value, .end = NULL);
     return EMBED_TRUE;
 }
 
@@ -539,7 +542,7 @@ static embed_bool content_length_read(const char *value, const char *end, size_t
 
 // The status code of the response that starts at @p head, or HTTP_CLIENT_NO_STATUS.
 // status-line = HTTP-version SP status-code SP [ reason-phrase ], status-code = 3DIGIT (RFC 9112 sec 4).
-static int32_t status_line_code(const uint8_t *head, size_t len)
+static int32_t status_line_code(const uint8_t *head, embed_word len)
 {
     if (len < 12u || EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = "HTTP/1.", .bytes = 7) != 0)
     {
@@ -568,7 +571,7 @@ void protocore_http_client_parse_response(const uint8_t *work)
     ns->body_off = 0;
     ns->body_len = 0;
     uint8_t *buf = ns->message.buf;
-    const size_t len = ns->message.len;
+    const embed_word len = ns->message.len;
     if (!buf)
     {
         ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
@@ -578,12 +581,12 @@ void protocore_http_client_parse_response(const uint8_t *work)
     // The empty line that ends the field section (RFC 9112 sec 2.1).
     const uint8_t *head = buf;
     int32_t status = status_line_code(head, len);
-    size_t section_end = status == HTTP_CLIENT_NO_STATUS ? len : field_section_end(buf, len);
+    embed_word section_end = status == HTTP_CLIENT_NO_STATUS ? len : field_section_end(buf, len);
     // RFC 9110 sec 15.2: a server can send interim responses before the final one, and the client steps over them. A
     // 101 is the last response of HTTP on the connection (sec 15.2.2).
     while (section_end < len && status < HTTP_CLIENT_FIRST_FINAL_STATUS && status != HTTP_CLIENT_SWITCHING_PROTOCOLS)
     {
-        const size_t next = section_end + 4u;
+        const embed_word next = section_end + 4u;
         head = buf + next;
         status = status_line_code(head, len - next);
         section_end = status == HTTP_CLIENT_NO_STATUS ? len : next + field_section_end(head, len - next);
@@ -595,8 +598,8 @@ void protocore_http_client_parse_response(const uint8_t *work)
     }
     const uint8_t *const hdr_end = buf + section_end;
 
-    const size_t off = section_end + 4u;
-    const size_t avail = len - off;
+    const embed_word off = section_end + 4u;
+    const embed_word avail = len - off;
     ns->body_off = off;
     ns->status = status;
     if (status == HTTP_CLIENT_SWITCHING_PROTOCOLS || status == HTTP_CLIENT_NO_CONTENT ||
@@ -610,7 +613,7 @@ void protocore_http_client_parse_response(const uint8_t *work)
     const char *te = field_value(head, hdr_end, "Transfer-Encoding");
     if (te && chunked_is_final(te, (const char *)hdr_end))
     {
-        size_t decoded = 0u;
+        embed_word decoded = 0u;
         if (!decode_chunked(buf, len, off, &decoded))
         {
             ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
@@ -625,7 +628,7 @@ void protocore_http_client_parse_response(const uint8_t *work)
     const char *cl = field_value(head, hdr_end, "Content-Length");
     if (cl)
     {
-        size_t want = 0u;
+        embed_word want = 0u;
         if (!content_length_read(cl, (const char *)hdr_end + 1, &want))
         {
             ns->status = (int32_t)HTTP_CLIENT_ERR_RESPONSE;
@@ -717,7 +720,7 @@ static void exchange(uint8_t *work)
     ns->request.out = HTTP_CLIENT_CTX(work)->req;
     ns->request.cap = sizeof(HTTP_CLIENT_CTX(work)->req);
     protocore_http_client_build_request(work);
-    const size_t reqlen = ns->n;
+    const embed_word reqlen = ns->n;
     if (reqlen == 0)
     {
         ns->status = (int32_t)HTTP_CLIENT_ERR_URL;
@@ -782,7 +785,7 @@ static void exchange(uint8_t *work)
         pcdelay(5);
     }
 
-    size_t msg_len = 0;
+    embed_word msg_len = 0;
 
     {
         TcpClientV.cid = HTTP_CLIENT_CTX(work)->cid;
@@ -801,7 +804,7 @@ static void exchange(uint8_t *work)
             TcpClientV.io.buf = HTTP_CLIENT_CTX(work)->rx + msg_len;
             TcpClientV.io.cap = sizeof(HTTP_CLIENT_CTX(work)->rx) - msg_len;
             TcpClient.read(protocore_tcp_client_span());
-            const size_t got = TcpClientV.n;
+            const embed_word got = TcpClientV.n;
             msg_len += got;
             if (msg_len >= sizeof(HTTP_CLIENT_CTX(work)->rx))
             {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -90,7 +90,7 @@ typedef struct
 
     uint8_t kex_priv[32]; ///< our KEX private: X25519 scalar / P-256 d / DH exponent (wiped after K).
     uint8_t qc[256];      ///< our KEX public Q_C: 32 (curve/hybrid X25519) / 65 (ecdh) / 256 (DH e, big-endian).
-    size_t qc_len;
+    embed_word qc_len;
 #if PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761
     // Hybrid decapsulation key. It lasts from C_INIT (KeyGen) to S_REPLY (Decaps) across round-trips. Thus it cannot be
     // in the per-dispatch scratch arena. A session negotiates only one hybrid. Thus the dk of ML-KEM and the sk of
@@ -171,8 +171,8 @@ static embed_bool build_kexinit(void);
 static embed_bool build_kex_public(void);
 static embed_bool compute_k(const uint8_t *srv_pub, uint32_t srv_pub_len, uint8_t k_be[256]);
 static embed_bool send_service_request(void);
-static embed_bool handle_server_kexinit(const uint8_t *p, size_t len);
-static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len);
+static embed_bool handle_server_kexinit(const uint8_t *p, embed_word len);
+static embed_bool handle_kexdh_reply(const uint8_t *p, embed_word len);
 static void cli_wipe(void);
 
 // ---------------------------------------------------------------------------
@@ -221,7 +221,7 @@ static embed_bool compute_k(const uint8_t *srv_pub, uint32_t srv_pub_len, uint8_
     return ssh_kex_shared_secret(&e, srv_pub, srv_pub_len, k_be);
 }
 
-static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
+static embed_bool handle_kexdh_reply(const uint8_t *p, embed_word len)
 {
     Rd r = {p, len, 0, EMBED_TRUE};
     (void)protocore_ssh_rd_u8(&r); // the message number, which selected this function
@@ -262,7 +262,7 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
     embed_bool pub_is_string = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex != SSH_KEX_DH_GROUP14;
     embed_bool k_is_string = EMBED_FALSE;
     const uint8_t *k_hash = k_be;
-    size_t k_hash_len = 256;
+    embed_word k_hash_len = 256;
 #if PROTOCORE_ENABLE_PQC_KEX
     if (SSH_CLIENT_CTX(protocore_ssh_client_span())->kex == SSH_KEX_MLKEM768_X25519)
     {
@@ -280,7 +280,7 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
     }
 #endif
     uint8_t H[SSH_KEXHASH_MAX_LEN];
-    size_t h_len = 0;
+    embed_word h_len = 0;
     SshTransportV.slot = SSH_CLI_SLOT;
     SshTransportV.kexhash.pub_is_string = pub_is_string;
     SshTransportV.kexhash.cpub = hs->cpub;
@@ -306,7 +306,7 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
     // RFC 4253 sec 7.2: the first exchange's H becomes the session identifier, which the transport
     // owns for both roles.
     ssh_session_id_latch(SSH_CLI_SLOT, H, h_len);
-    size_t sid_len = 0;
+    embed_word sid_len = 0;
     const uint8_t *sid = ssh_session_id(SSH_CLI_SLOT, &sid_len); // the latch above gave it a value
 
     // ssh_kex_install_keys populates c2s/s2c per the RFC 4253 §7.2 letters for the negotiated
@@ -355,7 +355,7 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
 static embed_bool build_kexinit(void)
 {
     uint8_t *const out = Ssh.conn_slot(protocore_ssh_span(), SSH_CLI_SLOT) + SSH_OFF_KEXINIT;
-    size_t n = 0;
+    embed_word n = 0;
     SshTransportV.slot = SSH_CLI_SLOT;
     SshTransportV.out_args.out = out;
     SshTransportV.out_args.cap = PROTOCORE_SSH_KEXINIT_S_MAX;
@@ -464,16 +464,16 @@ static embed_bool build_kex_public(void)
 #if PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761
 // Send KEX_HYBRID_INIT (message 30): string(C_INIT), where C_INIT is the @p kem_len octets of the KEM public key at
 // @p kem_pub, and then the X25519 public key. The exchange hash takes C_INIT from cpub.
-static embed_bool send_hybrid_init(const uint8_t *kem_pub, size_t kem_len)
+static embed_bool send_hybrid_init(const uint8_t *kem_pub, embed_word kem_len)
 {
     SshSession *const hs = &ssh_sess[SSH_CLI_SLOT];
-    const size_t clen = kem_len + 32u;
+    const embed_word clen = kem_len + 32u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hs->cpub, .src = kem_pub, .bytes = kem_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hs->cpub + kem_len, .src = SSH_CLIENT_CTX(protocore_ssh_client_span())->qc,
                .bytes = 32);
     hs->cpub_len = (uint16_t)clen; // Explicit cast narrows the length, which is less than 1300
     // The message does not fit a buffer on the stack. Thus it goes into the temporary tier for this call.
-    const size_t plen = 1u + 4u + clen;
+    const embed_word plen = 1u + 4u + clen;
     uint8_t *const out = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(plen, protocore_plain_owner());
     if (out == NULL)
     {
@@ -491,7 +491,7 @@ static embed_bool send_hybrid_init(const uint8_t *kem_pub, size_t kem_len)
 #endif
 
 // Parse the server KEXINIT, negotiate every category, store I_S, and send KEXDH_INIT.
-static embed_bool handle_server_kexinit(const uint8_t *p, size_t len)
+static embed_bool handle_server_kexinit(const uint8_t *p, embed_word len)
 {
     // RFC 4253 sec 7.1 parse + negotiate, the one implementation both roles consume.
     SshTransportV.slot = SSH_CLI_SLOT;
@@ -600,7 +600,7 @@ static void cli_drain(void)
 // To refuse, the return is the negative of the sec 5.1 reason code. A port that the client did not ask for gets
 // SSH_OPEN_ADMINISTRATIVELY_PROHIBITED, as the answer of OpenSSH does. A local service that does not dial gets
 // SSH_OPEN_CONNECT_FAILED.
-static int cli_forwarded_open(uint8_t slot, uint32_t channel, const char *addr, size_t addr_len, uint16_t port)
+static int cli_forwarded_open(uint8_t slot, uint32_t channel, const char *addr, embed_word addr_len, uint16_t port)
 {
     (void)addr;
     (void)addr_len;
@@ -691,7 +691,7 @@ static embed_bool send_userauth_publickey(void)
     // Data to sign (RFC 4252 §7): string(session_id) || the userauth request up to the end of the public-key blob. The
     // "signature present" flag is 1. session_id is 32 or 64 bytes (the -sha512 KEX). Thus the buffer carries
     // SSH_KEXHASH_MAX_LEN of headroom over the 32-byte base.
-    size_t sid_len = 0;
+    embed_word sid_len = 0;
     const uint8_t *sid = ssh_session_id(SSH_CLI_SLOT, &sid_len); // the phase SERVICE comes only after an exchange
     uint8_t signed_data[SSH_CLI_REQUEST_MAX + 4 + SSH_KEXHASH_MAX_LEN];
     mmgr_span sd = EMBED_CALL(spat.from, SpatiumCfg, .buf = signed_data, .cap = sizeof(signed_data));
@@ -748,7 +748,7 @@ static embed_bool send_userauth_publickey(void)
 // Inbound message dispatch (called by ssh_pkt_recv per verified packet)
 // ---------------------------------------------------------------------------
 
-static void cli_msg_handler(uint8_t slot, uint8_t type, const uint8_t *payload, size_t len)
+static void cli_msg_handler(uint8_t slot, uint8_t type, const uint8_t *payload, embed_word len)
 {
     (void)slot;
     // One read can hold more packets after the one that ended the connection. RFC 4253 sec 11.1: an end must not accept
@@ -944,7 +944,7 @@ static void cli_msg_handler(uint8_t slot, uint8_t type, const uint8_t *payload, 
     if (!handled)
     {
         uint8_t out[SSH_UNIMPLEMENTED_LEN];
-        size_t n = 0;
+        embed_word n = 0;
         (void)ssh_pkt_unimplemented(SSH_CLI_SLOT, out, &n, sizeof(out)); // it refuses only a buffer that is too small
         SshClient.msg.payload = out;
         SshClient.msg.len = n;
@@ -1015,7 +1015,7 @@ static void protocore_ssh_client_begin(const uint8_t *work)
 
     // Send our identification string, then our KEXINIT.
     uint8_t banner[SSH_VERSION_MAX + 2];
-    size_t n = 0;
+    embed_word n = 0;
     SshTransportV.slot = SSH_CLI_SLOT;
     SshTransportV.out_args.out = banner;
     SshTransportV.out_args.cap = sizeof(banner);
@@ -1067,10 +1067,10 @@ static void cli_pass(const uint8_t *work)
     TcpClientV.io.buf = buf;
     TcpClientV.io.cap = sizeof(buf);
     TcpClient.read(protocore_tcp_client_span());
-    size_t got = TcpClientV.n;
+    embed_word got = TcpClientV.n;
     if (got)
     {
-        size_t off = 0;
+        embed_word off = 0;
         PhaseMachineV.admits_ident_args.i = SSH_CLI_SLOT;
         PhaseMachine.admits_ident(work);
         if (PhaseMachineV.ok)

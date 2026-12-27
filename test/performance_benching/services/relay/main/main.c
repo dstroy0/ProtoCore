@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the byte relay (server/net/relay): protocore_relay_step() pumps bytes
@@ -14,13 +14,13 @@
 static uint8_t relay_work[16]; // the borrow an entry takes; Relay never reads it
 
 // A mock end: recv fills the buffer (never EOF. Thus the relay keeps pumping), send is a sink.
-static int mock_recv(void *, uint8_t *buf, size_t cap)
+static int mock_recv(void *, uint8_t *buf, embed_word cap)
 {
-    size_t n = cap > 256 ? 256 : cap;
+    embed_word n = cap > 256 ? 256 : cap;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xA5), .bytes = (n));
     return (int)n;
 }
-static int mock_send(void *, const uint8_t *, size_t len)
+static int mock_send(void *, const uint8_t *, embed_word len)
 {
     return (int)len;
 }

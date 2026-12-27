@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -148,7 +148,7 @@ embed_bool protocore_net_egress_mac(uint8_t out[6]);
  * @brief Copy the associated SSID into @p out, null-terminated.
  * @return SSID length in octets, or 0 when not associated or @p cap is 0.
  */
-size_t protocore_net_ssid(char *out, size_t cap);
+embed_word protocore_net_ssid(char *out, embed_word cap);
 
 /** @brief Station channel (1..14), or 0 when not associated. */
 uint8_t protocore_net_channel(void);
@@ -266,7 +266,7 @@ typedef struct
 {
     uint8_t *mac;      ///< receives a 6-octet hardware address (RFC 826 ar$hln = 6)
     char *text;        ///< receives the SSID, null-terminated
-    size_t cap;        ///< how much room text has
+    embed_word cap;    ///< how much room text has
     protocore_ip *ip6; ///< receives the global unicast IPv6 address (RFC 4291 sec 2.5.4)
 } PhysicalReadArgs;
 
@@ -384,7 +384,7 @@ typedef struct
         uint32_t u32;
         uint8_t ip[4];
     };
-    size_t n;
+    embed_word n;
     uint8_t u8;
     int8_t i8;
     int16_t i16;

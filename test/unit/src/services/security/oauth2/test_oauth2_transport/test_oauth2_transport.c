@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the oauth2 token exchange over a transport that answers.
@@ -28,7 +28,7 @@ static char g_reply[1024];
 static void arm_reply(int status, const char *reason, const char *json)
 {
     const int n = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(g_reply), .cap = (size_t)(sizeof(g_reply)),
+        numer.build, NumerosCfg, .out = (char *)(g_reply), .cap = (embed_word)(sizeof(g_reply)),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
                                      MMGR_I64,
                                      {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "},
@@ -45,8 +45,8 @@ static void arm_reply(int status, const char *reason, const char *json)
                                                                               .src = (json), .cap = MMGR_CARCER_MAX))),
                                     MMGR_VSTR((const char *)(json))},
         .nvals = 4u));
-    TEST_ASSERT_TRUE(n > 0 && (size_t)n < sizeof(g_reply));
-    protocore_net_host_arm_reply(g_reply, (size_t)n);
+    TEST_ASSERT_TRUE(n > 0 && (embed_word)n < sizeof(g_reply));
+    protocore_net_host_arm_reply(g_reply, (embed_word)n);
 }
 
 void setUp(void)
@@ -117,17 +117,17 @@ void test_the_exchange_posts_the_sec413_body_to_the_endpoint(void)
     Oauth2.exchange_code(protocore_oauth2_span());
 
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
-                                    .other = ("POST /token HTTP/1.1\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                           .other = ("POST /token HTTP/1.1\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
-                                    .other = ("Host: 10.0.0.5:8080\r\n"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                           .other = ("Host: 10.0.0.5:8080\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
         .other = ("Content-Type: application/x-www-form-urlencoded\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
-                                    .other = (WANT), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                           .other = (WANT), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 6749 sec 6 presents the refresh token to the same endpoint.
@@ -142,10 +142,10 @@ void test_the_refresh_posts_the_sec6_body(void)
     Oauth2.refresh(protocore_oauth2_span());
 
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
-                                    .other = ("grant_type=refresh_token&refresh_token=tGzv3JOkF0XG5Qx2TlKWIA"
-                                              "&client_id=s6BhdRkqt3"),
-                                    .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                           .other = ("grant_type=refresh_token&refresh_token=tGzv3JOkF0XG5Qx2TlKWIA"
+                                                     "&client_id=s6BhdRkqt3"),
+                                           .other_cap = MMGR_CARCER_MAX)));
 }
 
 // ---------------------------------------------------------------------------

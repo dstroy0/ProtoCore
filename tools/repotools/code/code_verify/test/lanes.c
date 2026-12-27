@@ -1,4 +1,4 @@
-/* ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+/* ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
  * SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
  */
 /**
@@ -13,7 +13,7 @@
  *       could only be built inside that repository.
  */
 
-typedef __SIZE_TYPE__ size_t;
+typedef __SIZE_TYPE__ embed_word;
 typedef __UINT32_TYPE__ uint32_t;
 
 /**
@@ -26,12 +26,12 @@ typedef __UINT32_TYPE__ uint32_t;
  * @note No early exit and no branch inside the loop, which is what lets a compiler turn the body
  *       into a compare and a horizontal add instead of a scalar test per word.
  */
-size_t lanes_matching(const uint32_t *left, const uint32_t *right, size_t count)
+embed_word lanes_matching(const uint32_t *left, const uint32_t *right, embed_word count)
 {
-    size_t held = 0u;
-    for (size_t at = 0u; at < count; at++)
+    embed_word held = 0u;
+    for (embed_word at = 0u; at < count; at++)
     {
-        held += (size_t)(left[at] == right[at]);
+        held += (embed_word)(left[at] == right[at]);
     }
     return held;
 }
@@ -46,9 +46,9 @@ size_t lanes_matching(const uint32_t *left, const uint32_t *right, size_t count)
  *       usually does. That is the substitution a hand written kernel does not want and cannot see
  *       from the source, which is why `forbid` exists.
  */
-void lanes_copy(uint32_t *into, const uint32_t *from, size_t count)
+void lanes_copy(uint32_t *into, const uint32_t *from, embed_word count)
 {
-    for (size_t at = 0u; at < count; at++)
+    for (embed_word at = 0u; at < count; at++)
     {
         into[at] = from[at];
     }

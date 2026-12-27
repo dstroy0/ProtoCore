@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -67,9 +67,9 @@
 /**
  * @brief Bits in every offset, length and capacity the library declares (protocore_idx).
  *
- * Replaces `size_t`, whose width comes from the target's pointer. Thus that width differs between a device build and
- * the host test that proves it. The same source would then emit different index arithmetic in the two places where it
- * must agree. 32 addresses far more than any pool here; a target whose every buffer is under 64 KB may set 16.
+ * Replaces `embed_word`, whose width comes from the target's pointer. Thus that width differs between a device build
+ * and the host test that proves it. The same source would then emit different index arithmetic in the two places where
+ * it must agree. 32 addresses far more than any pool here; a target whose every buffer is under 64 KB may set 16.
  */
 #ifndef EMBED_INDEX_BITS
 #define EMBED_INDEX_BITS 32

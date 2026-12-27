@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // transport/inflate.c (RFC 1950, RFC 1951, RFC 4253 sec 6.2) against golden vectors from real zlib. The packets
@@ -29,7 +29,7 @@ void tearDown(void)
 }
 
 // One packet through the decompressor. The return value is the status of the entry.
-static int inflate_packet(size_t packet, size_t *out_len)
+static int inflate_packet(embed_word packet, embed_word *out_len)
 {
     SshInflaterV.packet_args.z = &s_inflate;
     SshInflaterV.packet_args.src = vec_comp[packet];
@@ -45,9 +45,9 @@ static int inflate_packet(size_t packet, size_t *out_len)
 // one resolves its back reference out of that window.
 static void test_sec6_2_each_golden_packet_inflates_to_its_plaintext(void)
 {
-    for (size_t packet = 0u; packet < SSH_INFLATE_NVEC; packet++)
+    for (embed_word packet = 0u; packet < SSH_INFLATE_NVEC; packet++)
     {
-        size_t out_len = 0u;
+        embed_word out_len = 0u;
         TEST_ASSERT_EQUAL_INT(0, inflate_packet(packet, &out_len));
         TEST_ASSERT_EQUAL_size_t(vec_plain_len[packet], out_len);
         if (out_len > 0u)
@@ -61,7 +61,7 @@ static void test_sec6_2_each_golden_packet_inflates_to_its_plaintext(void)
 // decompressor refuses it.
 static void test_sec6_2_a_later_packet_on_a_fresh_stream_is_refused(void)
 {
-    size_t out_len = 0u;
+    embed_word out_len = 0u;
     TEST_ASSERT_NOT_EQUAL(0, inflate_packet(2u, &out_len));
 }
 

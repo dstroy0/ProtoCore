@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -39,20 +39,20 @@ typedef struct Nmea0183
 } Nmea0183;
 
 /** @brief XOR checksum over @p len octets (the sentence body between `$` and `*`). */
-uint8_t protocore_nmea0183_checksum(const char *s, size_t len);
+uint8_t protocore_nmea0183_checksum(const char *s, embed_word len);
 
 /**
  * @brief Build a sentence from @p body (e.g. "GPGGA,123519,..."): writes `$<body>*HH\r\n` and
  * NUL-terminates. Returns the length (excluding the NUL) or 0 on overflow.
  */
-size_t protocore_nmea0183_build(char *buf, size_t cap, const char *body);
+embed_word protocore_nmea0183_build(char *buf, embed_word cap, const char *body);
 
 /**
  * @brief Parse a sentence: requires a leading `$`/`!`, validates the `*HH` XOR checksum, and
  * splits the comma-separated fields. Fills @p out (field 0 is the address; talker / type are
  * derived from it). Returns false on a bad frame or checksum.
  */
-embed_bool protocore_nmea0183_parse(const char *s, size_t len, Nmea0183 *out);
+embed_bool protocore_nmea0183_parse(const char *s, embed_word len, Nmea0183 *out);
 
 /** @brief Decode field @p idx as a float (false if absent / empty / non-numeric). */
 embed_bool protocore_nmea0183_field_float(const Nmea0183 *m, uint8_t idx, float *out);

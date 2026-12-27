@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the hardware-health decision cores (server/signaling/hw_health.h).
@@ -42,7 +42,7 @@ static HwRailVerdict rail_sample(HwRailMonitor *m, uint32_t mv)
     return HwHealthV.rail_verdict;
 }
 
-static size_t rail_json(const HwRailMonitor *m, char *out, size_t cap)
+static embed_word rail_json(const HwRailMonitor *m, char *out, embed_word cap)
 {
     HwHealthV.rail.m_ro = m;
     HwHealthV.out_args.out = out;
@@ -137,7 +137,7 @@ void test_rail_json_is_an_rfc8259_object(void)
     (void)rail_sample(&m, 2800);
 
     char buf[96];
-    size_t n = rail_json(&m, buf, sizeof(buf));
+    embed_word n = rail_json(&m, buf, sizeof(buf));
     TEST_ASSERT_EQUAL_STRING("{\"nominal_mv\":3300,\"min_mv\":2800,\"sag\":2,\"brownout\":1}", buf);
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
 

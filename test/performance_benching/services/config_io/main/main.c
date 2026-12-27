@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for schema-driven config export/restore (server/storage/config_io):
@@ -33,7 +33,7 @@ static const protocore_cfg_field SCHEMA[] = {
     {"port", PROTOCORE_CFG_U32},
     {"name", PROTOCORE_CFG_STR},
 };
-static const size_t N_FIELDS = sizeof(SCHEMA) / sizeof(SCHEMA[0]);
+static const embed_word N_FIELDS = sizeof(SCHEMA) / sizeof(SCHEMA[0]);
 
 // Known-good round-trip blob (test_round_trip in test_config_io.cpp), reused so import parses real,
 // spec-conformant "key=value" lines and not invented data.
@@ -62,7 +62,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("config_io");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         // The entry call stays inside DBENCH_OP so the timed loop measures the NVS round trip, not
         // the read that follows it. The args do not vary. Thus they are staged once.
         // Reopens NVS + 3 reads per call; small N bounds real flash latency, not just CPU cycles.

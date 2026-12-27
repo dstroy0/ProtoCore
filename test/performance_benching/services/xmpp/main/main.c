@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the XMPP stanza codec (services/iot/xmpp): the XML escaper and
@@ -11,7 +11,7 @@
 static uint8_t xmpp_work[16]; // the borrow an entry takes; Xmpp never reads it
 
 /** @brief Write the nine characters of the escape fixture through the predefined entities. */
-static size_t xmpp_escape(char *out, size_t cap)
+static embed_word xmpp_escape(char *out, embed_word cap)
 {
     XmppV.out.buf = out;
     XmppV.out.cap = cap;
@@ -22,7 +22,7 @@ static size_t xmpp_escape(char *out, size_t cap)
 }
 
 /** @brief Build the initial stream header into @p out; the octets written. */
-static size_t xmpp_stream_open(char *out, size_t cap)
+static embed_word xmpp_stream_open(char *out, embed_word cap)
 {
     XmppV.out.buf = out;
     XmppV.out.cap = cap;
@@ -33,7 +33,7 @@ static size_t xmpp_stream_open(char *out, size_t cap)
 }
 
 /** @brief Build a chat `<message/>` with a body into @p out; the octets written. */
-static size_t xmpp_message(char *out, size_t cap)
+static embed_word xmpp_message(char *out, embed_word cap)
 {
     XmppV.out.buf = out;
     XmppV.out.cap = cap;
@@ -46,7 +46,7 @@ static size_t xmpp_message(char *out, size_t cap)
 }
 
 /** @brief Build a get `<iq/>` carrying a ping extension into @p out; the octets written. */
-static size_t xmpp_iq(char *out, size_t cap)
+static embed_word xmpp_iq(char *out, embed_word cap)
 {
     XmppV.out.buf = out;
     XmppV.out.cap = cap;
@@ -64,7 +64,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("xmpp");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         static char out[512];
         DBENCH_OP("Xmpp.escape", 200000, sink += xmpp_escape(out, sizeof(out)));
         DBENCH_OP("Xmpp.stream_open", 200000, sink += xmpp_stream_open(out, sizeof(out)));

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,18 +30,18 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    protocore_pq_handler handler[(size_t)PROTOCORE_PQ_LANE_COUNT];
-    void *ctx[(size_t)PROTOCORE_PQ_LANE_COUNT];
-    size_t high_water[(size_t)PROTOCORE_PQ_LANE_COUNT]; // peak items queued at once (sizing aid)
+    protocore_pq_handler handler[(embed_word)PROTOCORE_PQ_LANE_COUNT];
+    void *ctx[(embed_word)PROTOCORE_PQ_LANE_COUNT];
+    embed_word high_water[(embed_word)PROTOCORE_PQ_LANE_COUNT]; // peak items queued at once (sizing aid)
 } PqCtx;
 
 typedef struct
 {
-    protocore_platform_queue_ctrl q_struct[(size_t)PROTOCORE_PQ_LANE_COUNT];
-    uint8_t q_storage[(size_t)PROTOCORE_PQ_LANE_COUNT][PROTOCORE_PQ_DEPTH * PROTOCORE_PQ_ITEM_SIZE];
-    protocore_platform_queue q[(size_t)PROTOCORE_PQ_LANE_COUNT];
-    protocore_platform_task task[(size_t)PROTOCORE_PQ_LANE_COUNT];
-    volatile embed_bool run[(size_t)PROTOCORE_PQ_LANE_COUNT];
+    protocore_platform_queue_ctrl q_struct[(embed_word)PROTOCORE_PQ_LANE_COUNT];
+    uint8_t q_storage[(embed_word)PROTOCORE_PQ_LANE_COUNT][PROTOCORE_PQ_DEPTH * PROTOCORE_PQ_ITEM_SIZE];
+    protocore_platform_queue q[(embed_word)PROTOCORE_PQ_LANE_COUNT];
+    protocore_platform_task task[(embed_word)PROTOCORE_PQ_LANE_COUNT];
+    volatile embed_bool run[(embed_word)PROTOCORE_PQ_LANE_COUNT];
 } PqQueueCtx;
 
 struct PreemptQueueStorage
@@ -82,7 +82,7 @@ LocusCarcerum(preempt_queue_span_site, MMGR_MINIMUM_SECURITY(preempt_queue_span_
 
 // The cellblock of the secure texts, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
 PROTOCORE_POOL_STORAGE(preempt_queue_text_cells,
-                       ((size_t)PROTOCORE_PQ_LANE_COUNT * PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PQ_ITEM_SIZE)));
+                       ((embed_word)PROTOCORE_PQ_LANE_COUNT * PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_PQ_ITEM_SIZE)));
 LocusCarcerum(preempt_queue_text_site, MMGR_MAXIMUM_SECURITY(preempt_queue_text_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -134,11 +134,11 @@ static uint8_t lane_priority(protocore_pq_lane queue_lane)
     }
 }
 
-static void note_depth(uint8_t *work, protocore_pq_lane queue_lane, size_t waiting)
+static void note_depth(uint8_t *work, protocore_pq_lane queue_lane, embed_word waiting)
 {
-    if (waiting > PREEMPT_QUEUE_CTX(work)->pq.high_water[(size_t)queue_lane])
+    if (waiting > PREEMPT_QUEUE_CTX(work)->pq.high_water[(embed_word)queue_lane])
     {
-        PREEMPT_QUEUE_CTX(work)->pq.high_water[(size_t)queue_lane] = waiting;
+        PREEMPT_QUEUE_CTX(work)->pq.high_water[(embed_word)queue_lane] = waiting;
     }
 }
 
@@ -147,29 +147,30 @@ static void note_depth(uint8_t *work, protocore_pq_lane queue_lane, size_t waiti
 // item in order. It blocks forever between items (zero idle wakeups).
 static void pq_task(void *arg)
 {
-    protocore_pq_lane queue_lane = (protocore_pq_lane)((uintptr_t)arg);
+    protocore_pq_lane queue_lane = (protocore_pq_lane)((embed_address)arg);
     // The entry never returns. Thus this item is permanent: it comes from the persistent end, which no
     // reset or release walks. Each lane takes its item once, and a later task of the same lane uses it again. A
     // lane that cannot get one has nowhere to receive into and stops.
-    if (s_own.item[(size_t)queue_lane] == NULL)
+    if (s_own.item[(embed_word)queue_lane] == NULL)
     {
-        s_own.item[(size_t)queue_lane] = (uint8_t *)protocore_secure_persist_from(
+        s_own.item[(embed_word)queue_lane] = (uint8_t *)protocore_secure_persist_from(
             &preempt_queue_text_site.preempt_queue_text_cells, PROTOCORE_PQ_ITEM_SIZE);
     }
-    uint8_t *const item = s_own.item[(size_t)queue_lane];
+    uint8_t *const item = s_own.item[(embed_word)queue_lane];
     if (item == NULL)
     {
         return;
     }
     for (;;)
     {
-        if (protocore_platform_queue_recv(PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->qq.q[(size_t)queue_lane],
-                                          item, PROTOCORE_PLATFORM_WAIT_FOREVER) == PROTOCORE_PLATFORM_OK &&
-            PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->pq.handler[(size_t)queue_lane])
+        if (protocore_platform_queue_recv(
+                PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->qq.q[(embed_word)queue_lane], item,
+                PROTOCORE_PLATFORM_WAIT_FOREVER) == PROTOCORE_PLATFORM_OK &&
+            PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->pq.handler[(embed_word)queue_lane])
         {
             PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())
-                ->pq.handler[(size_t)queue_lane](
-                    item, PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->pq.ctx[(size_t)queue_lane]);
+                ->pq.handler[(embed_word)queue_lane](
+                    item, PREEMPT_QUEUE_CTX(protocore_preempt_queue_span())->pq.ctx[(embed_word)queue_lane]);
         }
     }
 }
@@ -180,31 +181,32 @@ void protocore_preempt_queue_start(uint8_t *work)
     const protocore_pq_config *cfg = PreemptQueueV.cfg;
 
     PreemptQueueV.ok = EMBED_FALSE;
-    if (!lane_ok(queue_lane) || PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)queue_lane] || !cfg || !cfg->handler)
+    if (!lane_ok(queue_lane) || PREEMPT_QUEUE_CTX(work)->qq.run[(embed_word)queue_lane] || !cfg || !cfg->handler)
     {
         return;
     }
-    PREEMPT_QUEUE_CTX(work)->pq.handler[(size_t)queue_lane] = cfg->handler;
-    PREEMPT_QUEUE_CTX(work)->pq.ctx[(size_t)queue_lane] = cfg->ctx;
-    PREEMPT_QUEUE_CTX(work)->pq.high_water[(size_t)queue_lane] = 0;
-    if (!PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane])
+    PREEMPT_QUEUE_CTX(work)->pq.handler[(embed_word)queue_lane] = cfg->handler;
+    PREEMPT_QUEUE_CTX(work)->pq.ctx[(embed_word)queue_lane] = cfg->ctx;
+    PREEMPT_QUEUE_CTX(work)->pq.high_water[(embed_word)queue_lane] = 0;
+    if (!PREEMPT_QUEUE_CTX(work)->qq.q[(embed_word)queue_lane])
     {
-        PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane] = protocore_platform_queue_create(
-            PROTOCORE_PQ_DEPTH, PROTOCORE_PQ_ITEM_SIZE, PREEMPT_QUEUE_CTX(work)->qq.q_storage[(size_t)queue_lane],
-            &PREEMPT_QUEUE_CTX(work)->qq.q_struct[(size_t)queue_lane]);
+        PREEMPT_QUEUE_CTX(work)->qq.q[(embed_word)queue_lane] = protocore_platform_queue_create(
+            PROTOCORE_PQ_DEPTH, PROTOCORE_PQ_ITEM_SIZE, PREEMPT_QUEUE_CTX(work)->qq.q_storage[(embed_word)queue_lane],
+            &PREEMPT_QUEUE_CTX(work)->qq.q_struct[(embed_word)queue_lane]);
     }
-    if (!PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane])
+    if (!PREEMPT_QUEUE_CTX(work)->qq.q[(embed_word)queue_lane])
     {
         return;
     }
-    PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)queue_lane] = EMBED_TRUE;
+    PREEMPT_QUEUE_CTX(work)->qq.run[(embed_word)queue_lane] = EMBED_TRUE;
     uint8_t prio = cfg->priority ? cfg->priority : lane_priority(queue_lane);
     int core = cfg->core % PROTOCORE_PLATFORM_CORES;
-    if (protocore_platform_task_start(
-            pq_task, cfg->name ? cfg->name : lane_name(queue_lane), PROTOCORE_PQ_STACK, (void *)(uintptr_t)queue_lane,
-            prio, &PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)queue_lane], core) != PROTOCORE_PLATFORM_PASS)
+    if (protocore_platform_task_start(pq_task, cfg->name ? cfg->name : lane_name(queue_lane), PROTOCORE_PQ_STACK,
+                                      (void *)(embed_address)queue_lane, prio,
+                                      &PREEMPT_QUEUE_CTX(work)->qq.task[(embed_word)queue_lane],
+                                      core) != PROTOCORE_PLATFORM_PASS)
     {
-        PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)queue_lane] = EMBED_FALSE;
+        PREEMPT_QUEUE_CTX(work)->qq.run[(embed_word)queue_lane] = EMBED_FALSE;
         return;
     }
     PreemptQueueV.ok = EMBED_TRUE;
@@ -215,17 +217,18 @@ void protocore_preempt_queue_post(uint8_t *work)
     const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
 
     PreemptQueueV.ok = EMBED_FALSE;
-    if (!lane_ok(queue_lane) || !PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane] || !PreemptQueueV.post_args.item)
+    if (!lane_ok(queue_lane) || !PREEMPT_QUEUE_CTX(work)->qq.q[(embed_word)queue_lane] || !PreemptQueueV.post_args.item)
     {
         return;
     }
-    if (protocore_platform_queue_send(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane], PreemptQueueV.post_args.item,
-                                      (protocore_platform_ticks)PreemptQueueV.post_args.timeout_ticks) !=
-        PROTOCORE_PLATFORM_OK)
+    if (protocore_platform_queue_send(
+            PREEMPT_QUEUE_CTX(work)->qq.q[(embed_word)queue_lane], PreemptQueueV.post_args.item,
+            (protocore_platform_ticks)PreemptQueueV.post_args.timeout_ticks) != PROTOCORE_PLATFORM_OK)
     {
         return;
     }
-    note_depth(work, queue_lane, protocore_platform_queue_waiting(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane]));
+    note_depth(work, queue_lane,
+               protocore_platform_queue_waiting(PREEMPT_QUEUE_CTX(work)->qq.q[(embed_word)queue_lane]));
     PreemptQueueV.ok = EMBED_TRUE;
 }
 
@@ -234,17 +237,18 @@ void protocore_preempt_queue_post_urgent(uint8_t *work)
     const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
 
     PreemptQueueV.ok = EMBED_FALSE;
-    if (!lane_ok(queue_lane) || !PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane] || !PreemptQueueV.post_args.item)
+    if (!lane_ok(queue_lane) || !PREEMPT_QUEUE_CTX(work)->qq.q[(embed_word)queue_lane] || !PreemptQueueV.post_args.item)
     {
         return;
     }
     if (protocore_platform_queue_send_front(
-            PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane], PreemptQueueV.post_args.item,
+            PREEMPT_QUEUE_CTX(work)->qq.q[(embed_word)queue_lane], PreemptQueueV.post_args.item,
             (protocore_platform_ticks)PreemptQueueV.post_args.timeout_ticks) != PROTOCORE_PLATFORM_OK)
     {
         return;
     }
-    note_depth(work, queue_lane, protocore_platform_queue_waiting(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane]));
+    note_depth(work, queue_lane,
+               protocore_platform_queue_waiting(PREEMPT_QUEUE_CTX(work)->qq.q[(embed_word)queue_lane]));
     PreemptQueueV.ok = EMBED_TRUE;
 }
 
@@ -253,18 +257,18 @@ void protocore_preempt_queue_post_from_isr(uint8_t *work)
     const protocore_pq_lane queue_lane = PreemptQueueV.queue_lane;
 
     PreemptQueueV.ok = EMBED_FALSE;
-    if (!lane_ok(queue_lane) || !PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane] || !PreemptQueueV.post_args.item)
+    if (!lane_ok(queue_lane) || !PREEMPT_QUEUE_CTX(work)->qq.q[(embed_word)queue_lane] || !PreemptQueueV.post_args.item)
     {
         return;
     }
     protocore_platform_status woke = PROTOCORE_PLATFORM_FALSE;
-    if (protocore_platform_queue_send_isr(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane],
+    if (protocore_platform_queue_send_isr(PREEMPT_QUEUE_CTX(work)->qq.q[(embed_word)queue_lane],
                                           PreemptQueueV.post_args.item, &woke) != PROTOCORE_PLATFORM_OK)
     {
         return;
     }
     note_depth(work, queue_lane,
-               protocore_platform_queue_waiting_isr(PREEMPT_QUEUE_CTX(work)->qq.q[(size_t)queue_lane]));
+               protocore_platform_queue_waiting_isr(PREEMPT_QUEUE_CTX(work)->qq.q[(embed_word)queue_lane]));
     protocore_platform_task_yield_from_isr(woke); // switch to the processing task now if it outranks us
     PreemptQueueV.ok = EMBED_TRUE;
 }
@@ -284,25 +288,25 @@ void protocore_preempt_queue_stop(uint8_t *work)
     {
         return;
     }
-    PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)queue_lane] = EMBED_FALSE;
+    PREEMPT_QUEUE_CTX(work)->qq.run[(embed_word)queue_lane] = EMBED_FALSE;
     if (PREEMPT_QUEUE_CTX(work)
-            ->qq.task[(size_t)queue_lane]) // the task blocks on the queue forever. Thus stop it directly
+            ->qq.task[(embed_word)queue_lane]) // the task blocks on the queue forever. Thus stop it directly
     {
-        protocore_platform_task_stop(PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)queue_lane]);
-        PREEMPT_QUEUE_CTX(work)->qq.task[(size_t)queue_lane] = NULL;
+        protocore_platform_task_stop(PREEMPT_QUEUE_CTX(work)->qq.task[(embed_word)queue_lane]);
+        PREEMPT_QUEUE_CTX(work)->qq.task[(embed_word)queue_lane] = NULL;
     }
 }
 
 void protocore_preempt_queue_running(uint8_t *work)
 {
     PreemptQueueV.ok =
-        lane_ok(PreemptQueueV.queue_lane) && PREEMPT_QUEUE_CTX(work)->qq.run[(size_t)PreemptQueueV.queue_lane];
+        lane_ok(PreemptQueueV.queue_lane) && PREEMPT_QUEUE_CTX(work)->qq.run[(embed_word)PreemptQueueV.queue_lane];
 }
 
 void protocore_preempt_queue_high_water(uint8_t *work)
 {
     PreemptQueueV.n = lane_ok(PreemptQueueV.queue_lane)
-                          ? PREEMPT_QUEUE_CTX(work)->pq.high_water[(size_t)PreemptQueueV.queue_lane]
+                          ? PREEMPT_QUEUE_CTX(work)->pq.high_water[(embed_word)PreemptQueueV.queue_lane]
                           : 0;
 }
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -39,8 +39,8 @@ typedef struct
 typedef struct
 {
     const uint8_t *payload; ///< the message bytes an emit or a write carries
-    size_t len;             ///< how many
-    size_t plen;            ///< the payload length already built in the region
+    embed_word len;         ///< how many
+    embed_word plen;        ///< the payload length already built in the region
 } SshNetMsgArgs;
 
 /** @brief RFC 4254 sec 7.2: the client connection of a bridged channel. */
@@ -52,8 +52,8 @@ typedef struct
 /** @brief Where a channel read writes. */
 typedef struct
 {
-    uint8_t *out; ///< where a channel read writes
-    size_t cap;   ///< how much room it has; a region lookup reports its own here
+    uint8_t *out;   ///< where a channel read writes
+    embed_word cap; ///< how much room it has; a region lookup reports its own here
 } SshChanReadArgs;
 
 /**
@@ -125,7 +125,7 @@ typedef struct
     embed_bool ok;
     int i32;
     uint8_t u8;
-    size_t n;
+    embed_word n;
     uint8_t *region;
 #if PROTOCORE_ENABLE_TCP_CLIENT
     // A bridge from a channel to a socket of this end needs the client half of the transport. Thus

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 messages the DTLS 1.3 handshake adds to the shared message codec
@@ -84,7 +84,7 @@ void test_dtls_hello_retry_request_bytes(void)
     Tls13MsgV.build_hello_retry_request_args.cookie_len = sizeof(COOKIE);
     Tls13MsgV.build_hello_retry_request_args.dtls = EMBED_TRUE;
     Tls13Msg.build_hello_retry_request(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(66u, n);
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 66);
 }
@@ -104,7 +104,7 @@ void test_tls_hello_retry_request_codepoints(void)
     Tls13MsgV.build_hello_retry_request_args.cookie_len = 0;
     Tls13MsgV.build_hello_retry_request_args.dtls = EMBED_FALSE;
     Tls13Msg.build_hello_retry_request(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     // no cookie extension this time: 22 - 10 = 12 extension octets, and 4 more of session id
     TEST_ASSERT_EQUAL_UINT(66u - 10u + 4u, n);
     TEST_ASSERT_EQUAL_HEX8(0x03, g_out[4]); // legacy_version 0x0303
@@ -130,7 +130,7 @@ void test_rfc8446_message_hash(void)
     Tls13MsgV.build_message_hash_args.cap = sizeof(g_out);
     Tls13MsgV.build_message_hash_args.ch1_hash = ch1;
     Tls13Msg.build_message_hash(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(36u, n);
     TEST_ASSERT_EQUAL_HEX8(254, g_out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_out[1]);
@@ -150,7 +150,7 @@ void test_rfc8446_empty_encrypted_extensions(void)
     Tls13MsgV.build_encrypted_extensions_empty_args.rpk_server_cert = EMBED_FALSE;
     Tls13MsgV.build_encrypted_extensions_empty_args.alpn = NULL;
     Tls13Msg.build_encrypted_extensions_empty(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(6u, n);
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 6);
 }
@@ -166,7 +166,7 @@ void test_rfc7250_negotiated_server_certificate_type(void)
     Tls13MsgV.build_encrypted_extensions_empty_args.rpk_server_cert = EMBED_TRUE;
     Tls13MsgV.build_encrypted_extensions_empty_args.alpn = NULL;
     Tls13Msg.build_encrypted_extensions_empty(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(11u, n);
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 11);
     TEST_ASSERT_EQUAL_INT(2, TLS_CERT_TYPE_RAW_PUBLIC_KEY);
@@ -185,8 +185,8 @@ void test_rfc7250_raw_public_key_certificate(void)
     static const uint8_t RFC8410_KEY[32] = {0x19, 0xBF, 0x44, 0x09, 0x69, 0x84, 0xCD, 0xFE, 0x85, 0x41, 0xBA,
                                             0xC1, 0x67, 0xDC, 0x3B, 0x96, 0xC8, 0x50, 0x86, 0xAA, 0x30, 0xB6,
                                             0xB6, 0xCB, 0x0C, 0x5C, 0x38, 0xAD, 0x70, 0x31, 0x66, 0xE1};
-    size_t tls13_rpk_n = Tls13Rpk.build_certificate(tls13_rpk_work, g_out, sizeof(g_out), RFC8410_KEY);
-    size_t n = tls13_rpk_n;
+    embed_word tls13_rpk_n = Tls13Rpk.build_certificate(tls13_rpk_work, g_out, sizeof(g_out), RFC8410_KEY);
+    embed_word n = tls13_rpk_n;
     TEST_ASSERT_EQUAL_UINT(57u, n);
     TEST_ASSERT_EQUAL_HEX8(11, g_out[0]); // handshake type certificate
     TEST_ASSERT_EQUAL_HEX8(0x00, g_out[1]);
@@ -332,6 +332,6 @@ void test_builders_refuse_a_short_destination(void)
     Tls13MsgV.build_message_hash_args.ch1_hash = ch1;
     Tls13Msg.build_message_hash(tls13_msg_work);
     TEST_ASSERT_EQUAL_UINT(0u, Tls13MsgV.n);
-    size_t tls13_rpk_n = Tls13Rpk.build_certificate(tls13_rpk_work, g_out, 56, ch1);
+    embed_word tls13_rpk_n = Tls13Rpk.build_certificate(tls13_rpk_work, g_out, 56, ch1);
     TEST_ASSERT_EQUAL_UINT(0u, tls13_rpk_n);
 }

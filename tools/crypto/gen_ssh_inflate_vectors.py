@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Write the golden vectors of the ssh inflate_golden suite:
@@ -97,11 +97,11 @@ def render(packets):
     names = ", ".join("vec_plain_%d" % index for index in range(count))
     out.append("static const uint8_t *const vec_plain[SSH_INFLATE_NVEC] = {%s};\n" % names)
     lengths = ", ".join("%du" % len(plain) for plain in packets)
-    out.append("static const size_t vec_plain_len[SSH_INFLATE_NVEC] = {%s};\n" % lengths)
+    out.append("static const embed_word vec_plain_len[SSH_INFLATE_NVEC] = {%s};\n" % lengths)
     names = ", ".join("vec_comp_%d" % index for index in range(count))
     out.append("static const uint8_t *const vec_comp[SSH_INFLATE_NVEC] = {%s};\n" % names)
     lengths = ", ".join("%du" % len(packed) for packed in comp)
-    out.append("static const size_t vec_comp_len[SSH_INFLATE_NVEC] = {%s};\n" % lengths)
+    out.append("static const embed_word vec_comp_len[SSH_INFLATE_NVEC] = {%s};\n" % lengths)
     out.append("// clang-format on\n")
     return "".join(out)
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -58,28 +58,28 @@ typedef struct
  *         filled; false if more bytes are still needed. A completed request with @c is_get false is a
  *         malformed / unsupported request the caller should reject.
  */
-embed_bool protocore_ntrip_request_parse(const char *buf, size_t len, NtripRequest *out);
+embed_bool protocore_ntrip_request_parse(const char *buf, embed_word len, NtripRequest *out);
 
 /**
  * @brief Build the stream-accept response the caster sends before streaming RTCM to a rover.
  * @return bytes written (excluding any NUL), or 0 on overflow. V1 = "ICY 200 OK\r\n\r\n";
  *         V2 = an HTTP/1.1 200 response with Content-Type: gnss/data.
  */
-size_t protocore_ntrip_build_stream_response(char *out, size_t cap, NtripVersion version);
+embed_word protocore_ntrip_build_stream_response(char *out, embed_word cap, NtripVersion version);
 
 /**
  * @brief Build an error response for an unknown mountpoint / bad request.
  * @return bytes written, or 0 on overflow. V1 = a bare "SOURCETABLE 200 OK" fallback is NOT used here;
  *         this emits a 404-style line ("HTTP/1.1 404 Not Found" for V2, "ERROR - Bad Request" for V1).
  */
-size_t protocore_ntrip_build_error_response(char *out, size_t cap, NtripVersion version);
+embed_word protocore_ntrip_build_error_response(char *out, embed_word cap, NtripVersion version);
 
 /**
  * @brief Build an unauthorized response for a mountpoint that requires (and did not get valid) HTTP
  *        Basic credentials. V2 = "HTTP/1.1 401 Unauthorized" with a WWW-Authenticate: Basic challenge;
  *        V1 = "ERROR - Bad Password". @return bytes written, or 0 on overflow.
  */
-size_t protocore_ntrip_build_unauthorized_response(char *out, size_t cap, NtripVersion version);
+embed_word protocore_ntrip_build_unauthorized_response(char *out, embed_word cap, NtripVersion version);
 
 /** @brief One mountpoint's source-table (`STR;...`) description. Unset string fields default sensibly. */
 typedef struct
@@ -99,15 +99,15 @@ typedef struct
  * @brief Build one NTRIP source-table `STR;...` record (no trailing CRLF) for @p m into @p out.
  * @return bytes written (excluding NUL), or 0 on overflow.
  */
-size_t protocore_ntrip_build_str_record(char *out, size_t cap, const NtripMount *m);
+embed_word protocore_ntrip_build_str_record(char *out, embed_word cap, const NtripMount *m);
 
 /**
  * @brief Build a full source-table response: the status/header block, one `STR;...\r\n` per mountpoint,
  *        then `ENDSOURCETABLE\r\n`. The Content-Length (V2) / body length (V1) is computed for you.
  * @return total bytes written (excluding NUL), or 0 on overflow.
  */
-size_t protocore_ntrip_build_sourcetable(char *out, size_t cap, NtripVersion version, const NtripMount *mounts,
-                                         size_t mount_count);
+embed_word protocore_ntrip_build_sourcetable(char *out, embed_word cap, NtripVersion version, const NtripMount *mounts,
+                                             embed_word mount_count);
 
 EMBED_END_DECLS
 

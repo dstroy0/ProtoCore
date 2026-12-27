@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #include "server/security/forwarded_trust/forwarded_trust.h"
@@ -161,8 +161,8 @@ void protocore_forwarded_trust_add_cidr(uint8_t *work)
 
     // A CIDR text is an address of PROTOCORE_IP_STR_MAX - 1 characters at most, then "/" and three prefix digits at
     // most. The read bound holds that text and one more byte. Thus a longer text reaches the bound and is a refusal.
-    const size_t cidr_cap = PROTOCORE_IP_STR_MAX + 4u;
-    const size_t total = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = cidr, .cap = cidr_cap);
+    const embed_word cidr_cap = PROTOCORE_IP_STR_MAX + 4u;
+    const embed_word total = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = cidr, .cap = cidr_cap);
     if (total >= cidr_cap)
     {
         ForwardedTrustV.ok = EMBED_FALSE;
@@ -171,10 +171,11 @@ void protocore_forwarded_trust_add_cidr(uint8_t *work)
 
     // Split "address/prefix" at the slash, and copy the address half into a bounded buffer for the parser.
     const char *const slash = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = cidr, .cap = total, .byte = '/');
-    size_t addr_len = total;
+    embed_word addr_len = total;
     if (slash)
     {
-        addr_len = (size_t)(slash - cidr); // Explicit cast: slash is inside cidr, thus the difference is not negative
+        addr_len =
+            (embed_word)(slash - cidr); // Explicit cast: slash is inside cidr, thus the difference is not negative
     }
     char addr[PROTOCORE_IP_STR_MAX];
     if (addr_len >= sizeof(addr))
@@ -199,8 +200,8 @@ void protocore_forwarded_trust_add_cidr(uint8_t *work)
     {
         // The prefix is one or more decimal digits with no other byte, and its value is at most the width.
         const char *const digits = slash + 1;
-        const size_t digits_len = total - addr_len - 1u;
-        const size_t run =
+        const embed_word digits_len = total - addr_len - 1u;
+        const embed_word run =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digits, .cap = digits_len, .other = "0123456789");
         if (run == 0u || run != digits_len)
         {

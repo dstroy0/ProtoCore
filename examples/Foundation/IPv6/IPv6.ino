@@ -57,11 +57,11 @@ void handle_root(uint8_t slot_id, HttpReq *)
         IpV.args.cap = sizeof(addr);
         Ip.format(ip_work);
         Ip.classify(ip_work);
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Served over IPv6. My global address is [") - 1u), "Served over IPv6. My global address is ["}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("] (") - 1u), "] ("}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(").") - 1u), ")."}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(addr)), MMGR_VSTR((const char *)(scope_name(IpV.scope)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Served over IPv6. My global address is [") - 1u), "Served over IPv6. My global address is ["}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("] (") - 1u), "] ("}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(").") - 1u), ")."}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(addr)), MMGR_VSTR((const char *)(scope_name(IpV.scope)))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = values, .nvals = 2u); }());
     }
     else
     {
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Served over IPv4 (no global IPv6 address yet).") - 1u), "Served over IPv4 (no global IPv6 address yet)."}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)), .spec = spec, .vals = nullptr, .nvals = 0u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Served over IPv4 (no global IPv6 address yet).") - 1u), "Served over IPv4 (no global IPv6 address yet)."}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)), .spec = spec, .vals = nullptr, .nvals = 0u); }());
     }
     send_text(slot_id, 200, "text/plain", buf);
 }

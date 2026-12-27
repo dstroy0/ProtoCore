@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_QUIC_CRYPTO_H
@@ -61,13 +61,13 @@ typedef struct
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*derive_initial_secrets)(const uint8_t *, uint8_t *, const uint8_t *, size_t, QuicInitialSecrets *);
+    void (*derive_initial_secrets)(const uint8_t *, uint8_t *, const uint8_t *, embed_word, QuicInitialSecrets *);
     void (*keys_from_secret)(const uint8_t *, uint8_t *, const uint8_t *, QuicPacketKeys *);
-    size_t (*packet_protect)(const uint8_t *, uint8_t *, size_t, size_t, uint8_t, uint64_t, size_t, QuicPacketKeys *,
-                             embed_bool);
-    size_t (*packet_unprotect)(const uint8_t *, uint8_t *, size_t, size_t, uint64_t, QuicPacketKeys *, embed_bool,
-                               uint8_t *, uint64_t *);
-    void (*retry_integrity_tag)(const uint8_t *, const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *);
+    embed_word (*packet_protect)(const uint8_t *, uint8_t *, embed_word, embed_word, uint8_t, uint64_t, embed_word,
+                                 QuicPacketKeys *, embed_bool);
+    embed_word (*packet_unprotect)(const uint8_t *, uint8_t *, embed_word, embed_word, uint64_t, QuicPacketKeys *,
+                                   embed_bool, uint8_t *, uint64_t *);
+    void (*retry_integrity_tag)(const uint8_t *, const uint8_t *, embed_word, const uint8_t *, embed_word, uint8_t *);
 } QuicCryptoNs;
 PROTOCORE_NS_LAYOUT(QuicCryptoNs, derive_initial_secrets, keys_from_secret, packet_protect, packet_unprotect,
                     retry_integrity_tag);
@@ -81,7 +81,7 @@ PROTOCORE_NS_LAYOUT(QuicCryptoNs, derive_initial_secrets, keys_from_secret, pack
  * @param out Out
  */
 void protocore_quic_crypto_derive_initial_secrets(const uint8_t *work, uint8_t *keys_work, const uint8_t *dcid,
-                                                  size_t dcid_len, QuicInitialSecrets *out);
+                                                  embed_word dcid_len, QuicInitialSecrets *out);
 /**
  * @brief Expand one traffic secret into a {key, iv, hp} triple (RFC 9001 sec .
  * @param work PROTOCORE_QUIC_CRYPTO_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -102,11 +102,11 @@ void protocore_quic_crypto_keys_from_secret(const uint8_t *work, uint8_t *keys_w
  * @param payload_len Plaintext payload length in bytes
  * @param keys The {key, iv, hp} triple for this encryption level
  * @param is_long True for a long header (Initial/Handshake), false for a 1-RTT short header
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pkt, size_t cap, size_t pn_offset,
-                                            uint8_t pn_len, uint64_t full_pn, size_t payload_len, QuicPacketKeys *keys,
-                                            embed_bool is_long);
+embed_word protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pkt, embed_word cap, embed_word pn_offset,
+                                                uint8_t pn_len, uint64_t full_pn, embed_word payload_len,
+                                                QuicPacketKeys *keys, embed_bool is_long);
 /**
  * @brief Remove header protection and AEAD-open one QUIC packet in place .
  * @param work PROTOCORE_QUIC_CRYPTO_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -118,11 +118,11 @@ size_t protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pkt, s
  * @param is_long True for a long header, false for a 1-RTT short header
  * @param out Output plaintext frames (>= length - pn_len - 16 bytes); may alias pkt payload
  * @param out_pn Receives the reconstructed full packet number (may be NULL)
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt, size_t pn_offset, size_t length,
-                                              uint64_t largest_pn, QuicPacketKeys *keys, embed_bool is_long,
-                                              uint8_t *out, uint64_t *out_pn);
+embed_word protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt, embed_word pn_offset,
+                                                  embed_word length, uint64_t largest_pn, QuicPacketKeys *keys,
+                                                  embed_bool is_long, uint8_t *out, uint64_t *out_pn);
 /**
  * @brief Compute the Retry Integrity Tag (RFC 9001 sec 5.8). .
  * @param work PROTOCORE_QUIC_CRYPTO_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -132,8 +132,8 @@ size_t protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt,
  * @param retry_len Length of retry
  * @param tag Output 16-byte integrity tag 16 bytes
  */
-void protocore_quic_crypto_retry_integrity_tag(const uint8_t *work, const uint8_t *odcid, size_t odcid_len,
-                                               const uint8_t *retry, size_t retry_len, uint8_t *tag);
+void protocore_quic_crypto_retry_integrity_tag(const uint8_t *work, const uint8_t *odcid, embed_word odcid_len,
+                                               const uint8_t *retry, embed_word retry_len, uint8_t *tag);
 
 /** @brief Module namespace. */
 PROTOCORE_NS QuicCryptoNs QuicCrypto PROTOCORE_UNUSED = {

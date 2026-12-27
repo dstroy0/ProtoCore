@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -19,9 +19,9 @@ void tearDown()
 typedef struct
 {
     const uint8_t *data;
-    size_t len;
-    size_t cursor;
-    size_t throttle;
+    embed_word len;
+    embed_word cursor;
+    embed_word throttle;
     embed_bool closes;
     int open_ret;
 
@@ -38,19 +38,19 @@ static int m_open(void *c, const char *h, uint16_t p, uint32_t t)
     (void)t;
     return ((MockOrigin *)c)->open_ret;
 }
-static embed_bool m_send(void *c, int cid, const void *d, size_t l)
+static embed_bool m_send(void *c, int cid, const void *d, embed_word l)
 {
     (void)cid;
     (void)d;
     (void)l;
     return !((MockOrigin *)c)->send_fail;
 }
-static size_t m_read(void *c, int cid, uint8_t *buf, size_t cap)
+static embed_word m_read(void *c, int cid, uint8_t *buf, embed_word cap)
 {
     (void)cid;
     MockOrigin *m = (MockOrigin *)c;
-    size_t avail = m->len - m->cursor;
-    size_t n = avail < cap ? avail : cap;
+    embed_word avail = m->len - m->cursor;
+    embed_word n = avail < cap ? avail : cap;
     if (m->throttle && n > m->throttle)
     {
         n = m->throttle;
@@ -164,7 +164,7 @@ void test_fetch_oversize()
 {
     static uint8_t big[PROTOCORE_EDGE_FETCH_BUF + 1024];
     const char *head = "HTTP/1.1 200 OK\r\nContent-Length: 6000\r\n\r\n";
-    size_t hl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (head), .cap = MMGR_CARCER_MAX);
+    embed_word hl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (head), .cap = MMGR_CARCER_MAX);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (big), .src = (head), .bytes = (hl));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (big + hl), .val = (uint8_t)('x'), .bytes = (sizeof(big) - hl));
     MockOrigin m = {big, sizeof(big), 0, 0, EMBED_FALSE, 3};
@@ -228,7 +228,7 @@ void test_fetch_open_fail()
 
 void test_resp_complete_unit()
 {
-    size_t hl = 0;
+    embed_word hl = 0;
     const char *partial = "HTTP/1.1 200 OK\r\nContent-Len";
     embed_bool edge_fetcher_ok = EdgeFetcher.edge_resp_complete(
         edge_fetch_work, (const uint8_t *)partial,
@@ -270,7 +270,7 @@ void test_resp_complete_unit()
 }
 
 // Begin a fetch of @p request at time zero from the origin @p m.
-static void fetch_begin(EdgeFetch *f, const EdgeFetchTransport *t, const char *request, size_t len)
+static void fetch_begin(EdgeFetch *f, const EdgeFetchTransport *t, const char *request, embed_word len)
 {
     EdgeFetcher.begin(edge_fetch_work, f, t, "h", 80, request, len, 0u);
 }
@@ -344,9 +344,9 @@ void test_an_answer_with_no_body_ends_at_its_header_section(void)
         {"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhe", EMBED_FALSE},
         {"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r", EMBED_FALSE},
     };
-    for (size_t k = 0u; k < sizeof(ROWS) / sizeof(ROWS[0]); k++)
+    for (embed_word k = 0u; k < sizeof(ROWS) / sizeof(ROWS[0]); k++)
     {
-        size_t head_len = 0u;
+        embed_word head_len = 0u;
         const embed_bool whole = EdgeFetcher.edge_resp_complete(
             edge_fetch_work, (const uint8_t *)ROWS[k].answer,
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ROWS[k].answer, .cap = MMGR_CARCER_MAX), EMBED_FALSE,
@@ -409,7 +409,7 @@ void test_fetch_pump_after_terminal_is_inert()
     EdgeFetch f;
     EdgeFetcher.begin(edge_fetch_work, &f, &t, "h", 80, "GET / HTTP/1.1\r\n\r\n", 18, 1000);
     TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_DONE, run_fetch(&f, &t, 1000));
-    size_t got_before = f.got;
+    embed_word got_before = f.got;
     EdgeFetchStatus edge_fetcher_status = EdgeFetcher.pump(edge_fetch_work, &f, &t, 9999999);
     TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_DONE, edge_fetcher_status);
     TEST_ASSERT_EQUAL_UINT(got_before, f.got);
@@ -447,7 +447,7 @@ void test_fetch_closed_before_complete()
 
 void test_chunked_hex_sizes()
 {
-    size_t hl = 0;
+    embed_word hl = 0;
     const char *lower = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\na\r\n0123456789\r\n0\r\n\r\n";
     embed_bool edge_fetcher_ok = EdgeFetcher.edge_resp_complete(
         edge_fetch_work, (const uint8_t *)lower,
@@ -481,7 +481,7 @@ void test_chunked_hex_sizes()
 // Whether the response in @p text is whole, with the connection still open.
 static embed_bool resp_whole(const char *text)
 {
-    size_t hl = 0;
+    embed_word hl = 0;
     return EdgeFetcher.edge_resp_complete(edge_fetch_work, (const uint8_t *)text,
                                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX),
                                           EMBED_FALSE, &hl);
@@ -507,7 +507,7 @@ void test_a_length_past_the_counter_does_not_complete(void)
 
 void test_chunked_trailers()
 {
-    size_t hl = 0;
+    embed_word hl = 0;
     const char *trailers = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
                            "5\r\nhello\r\n0\r\nX-Checksum: abc\r\nX-Extra: 1\r\n\r\n";
     embed_bool edge_fetcher_ok = EdgeFetcher.edge_resp_complete(
@@ -544,7 +544,7 @@ void test_chunked_trailers()
 
 void test_head_end_near_miss_separators()
 {
-    size_t hl = 0;
+    embed_word hl = 0;
     const char *lone_cr = "HTTP/1.1 200 OK\rX: y\r\n";
     embed_bool edge_fetcher_ok = EdgeFetcher.edge_resp_complete(
         edge_fetch_work, (const uint8_t *)lone_cr,
@@ -565,7 +565,7 @@ void test_head_end_near_miss_separators()
 
 void test_unusable_framing_headers_fall_through()
 {
-    size_t hl = 0;
+    embed_word hl = 0;
 
     const char *bad_cl = "HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\nbody";
     embed_bool edge_fetcher_ok = EdgeFetcher.edge_resp_complete(
@@ -596,7 +596,7 @@ void test_unusable_framing_headers_fall_through()
 
 void test_transfer_encoding_case_and_length_bounds()
 {
-    size_t hl = 0;
+    embed_word hl = 0;
     const char *mixed = "HTTP/1.1 200 OK\r\nTransfer-Encoding: ChUnKeD\r\n\r\n0\r\n\r\n";
     embed_bool edge_fetcher_ok = EdgeFetcher.edge_resp_complete(
         edge_fetch_work, (const uint8_t *)mixed,

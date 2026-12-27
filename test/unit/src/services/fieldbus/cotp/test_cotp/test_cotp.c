@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TPKT + COTP class-0 codec (services/fieldbus/cotp/cotp.h).
@@ -62,7 +62,7 @@ void test_smallest_tpkt_is_seven_octets(void)
     CotpV.build_dt_args.data_len = 0;
     CotpV.build_dt_args.eot = EMBED_TRUE;
     Cotp.build_dt(cotp_work);
-    size_t dlen = CotpV.n;
+    embed_word dlen = CotpV.n;
     TEST_ASSERT_EQUAL_size_t(3u, dlen);
 
     uint8_t frame[16];
@@ -72,7 +72,7 @@ void test_smallest_tpkt_is_seven_octets(void)
     CotpV.tpkt_build_args.payload = dt;
     CotpV.tpkt_build_args.payload_len = dlen;
     Cotp.tpkt_build(cotp_work);
-    size_t flen = CotpV.n;
+    embed_word flen = CotpV.n;
     TEST_ASSERT_EQUAL_size_t(7u, flen);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, frame, 7);
     TEST_ASSERT_EQUAL_HEX8(0xEEu, frame[7]);
@@ -89,13 +89,13 @@ void test_tpkt_length_includes_the_header(void)
     CotpV.tpkt_build_args.payload = PAYLOAD;
     CotpV.tpkt_build_args.payload_len = sizeof(PAYLOAD);
     Cotp.tpkt_build(cotp_work);
-    size_t n = CotpV.n;
+    embed_word n = CotpV.n;
     TEST_ASSERT_EQUAL_size_t(8u, n);
     TEST_ASSERT_EQUAL_HEX8(0x00u, frame[2]);
     TEST_ASSERT_EQUAL_HEX8(0x08u, frame[3]);
 
     const uint8_t *slice = NULL;
-    size_t slice_len = 0, consumed = 0;
+    embed_word slice_len = 0, consumed = 0;
     CotpV.tpkt_parse_args.buf = frame;
     CotpV.tpkt_parse_args.len = n;
     CotpV.tpkt_parse_args.payload = &slice;
@@ -120,18 +120,18 @@ void test_consumed_advances_past_one_packet_in_a_stream(void)
     CotpV.tpkt_build_args.payload = A;
     CotpV.tpkt_build_args.payload_len = sizeof(A);
     Cotp.tpkt_build(cotp_work);
-    size_t n = CotpV.n;
+    embed_word n = CotpV.n;
     CotpV.tpkt_build_args.buf = stream + n;
     CotpV.tpkt_build_args.cap = sizeof(stream) - n;
     CotpV.tpkt_build_args.payload = B;
     CotpV.tpkt_build_args.payload_len = sizeof(B);
     Cotp.tpkt_build(cotp_work);
-    size_t m = CotpV.n;
+    embed_word m = CotpV.n;
     TEST_ASSERT_EQUAL_size_t(7u, n);
     TEST_ASSERT_EQUAL_size_t(9u, m);
 
     const uint8_t *slice;
-    size_t slice_len, consumed;
+    embed_word slice_len, consumed;
     CotpV.tpkt_parse_args.buf = stream;
     CotpV.tpkt_parse_args.len = n + m;
     CotpV.tpkt_parse_args.payload = &slice;
@@ -160,7 +160,7 @@ void test_tpkt_refusals(void)
 {
     uint8_t frame[16] = {0x03, 0x00, 0x00, 0x08, 0x02, 0xF0, 0x80, 0x32};
     const uint8_t *slice;
-    size_t slice_len, consumed;
+    embed_word slice_len, consumed;
 
     CotpV.tpkt_parse_args.buf = frame;
     CotpV.tpkt_parse_args.len = 8;
@@ -245,7 +245,7 @@ void test_data_tpdu_layout(void)
     CotpV.build_dt_args.data_len = sizeof(DATA);
     CotpV.build_dt_args.eot = EMBED_TRUE;
     Cotp.build_dt(cotp_work);
-    size_t n = CotpV.n;
+    embed_word n = CotpV.n;
     static const uint8_t WANT[7] = {0x02, 0xF0, 0x80, 0x32, 0x01, 0x00, 0x00};
     TEST_ASSERT_EQUAL_size_t(7u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 7);
@@ -313,7 +313,7 @@ void test_connection_request_layout(void)
     CotpV.build_cr_args.extra_params = NULL;
     CotpV.build_cr_args.extra_len = 0;
     Cotp.build_cr(cotp_work);
-    size_t n = CotpV.n;
+    embed_word n = CotpV.n;
     static const uint8_t WANT[10] = {0x09, 0xE0, 0x00, 0x00, 0x00, 0x01, 0x00, 0xC0, 0x01, 0x0A};
     TEST_ASSERT_EQUAL_size_t(10u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 10);
@@ -364,7 +364,7 @@ void test_connection_request_with_tsap_parameters(void)
     CotpV.build_cr_args.extra_params = TSAPS;
     CotpV.build_cr_args.extra_len = sizeof(TSAPS);
     Cotp.build_cr(cotp_work);
-    size_t n = CotpV.n;
+    embed_word n = CotpV.n;
     TEST_ASSERT_EQUAL_size_t(18u, n);
     TEST_ASSERT_EQUAL_HEX8(0x11u, cr[0]); // LI = 17
     TEST_ASSERT_EQUAL_HEX8_ARRAY(TSAPS, cr + 10, 8);
@@ -375,7 +375,7 @@ void test_connection_request_with_tsap_parameters(void)
     CotpV.tpkt_build_args.payload = cr;
     CotpV.tpkt_build_args.payload_len = n;
     Cotp.tpkt_build(cotp_work);
-    size_t flen = CotpV.n;
+    embed_word flen = CotpV.n;
     TEST_ASSERT_EQUAL_size_t(22u, flen);
     static const uint8_t WANT[22] = {0x03, 0x00, 0x00, 0x16, 0x11, 0xE0, 0x00, 0x00, 0x00, 0x01, 0x00,
                                      0xC0, 0x01, 0x0A, 0xC1, 0x02, 0x01, 0x00, 0xC2, 0x02, 0x01, 0x02};
@@ -383,7 +383,7 @@ void test_connection_request_with_tsap_parameters(void)
 
     // Parsed back out of the stream.
     const uint8_t *slice;
-    size_t slice_len, consumed;
+    embed_word slice_len, consumed;
     CotpV.tpkt_parse_args.buf = frame;
     CotpV.tpkt_parse_args.len = flen;
     CotpV.tpkt_parse_args.payload = &slice;
@@ -414,7 +414,7 @@ void test_connection_confirm_echoes_the_peer_reference(void)
     CotpV.build_cc_args.extra_params = NULL;
     CotpV.build_cc_args.extra_len = 0;
     Cotp.build_cc(cotp_work);
-    size_t n = CotpV.n;
+    embed_word n = CotpV.n;
     static const uint8_t WANT[10] = {0x09, 0xD0, 0x12, 0x34, 0xAB, 0xCD, 0x00, 0xC0, 0x01, 0x0A};
     TEST_ASSERT_EQUAL_size_t(10u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 10);
@@ -613,18 +613,18 @@ void test_stack_round_trip(void)
     CotpV.build_dt_args.data_len = sizeof(S7);
     CotpV.build_dt_args.eot = EMBED_TRUE;
     Cotp.build_dt(cotp_work);
-    size_t dlen = CotpV.n;
+    embed_word dlen = CotpV.n;
     uint8_t frame[64];
     CotpV.tpkt_build_args.buf = frame;
     CotpV.tpkt_build_args.cap = sizeof(frame);
     CotpV.tpkt_build_args.payload = dt;
     CotpV.tpkt_build_args.payload_len = dlen;
     Cotp.tpkt_build(cotp_work);
-    size_t flen = CotpV.n;
+    embed_word flen = CotpV.n;
     TEST_ASSERT_EQUAL_size_t(4u + 3u + 10u, flen);
 
     const uint8_t *slice;
-    size_t slice_len, consumed;
+    embed_word slice_len, consumed;
     CotpV.tpkt_parse_args.buf = frame;
     CotpV.tpkt_parse_args.len = flen;
     CotpV.tpkt_parse_args.payload = &slice;

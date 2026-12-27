@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // transport/extension.c (RFC 8308): the SSH_MSG_EXT_INFO message and the
@@ -28,7 +28,7 @@ static uint32_t rd32(const uint8_t *p)
 }
 
 // A length-prefixed string at @p off: hands back its body and advances past it (RFC 4251 sec 5).
-static const uint8_t *take_str(const uint8_t *p, size_t *off, uint32_t *out_len)
+static const uint8_t *take_str(const uint8_t *p, embed_word *off, uint32_t *out_len)
 {
     *out_len = rd32(p + *off);
     const uint8_t *body = p + *off + 4u;
@@ -58,7 +58,7 @@ static embed_bool body_equals(const uint8_t *body, uint32_t len, const char *s)
 void test_sec2_3_message_starts_with_ext_info_and_a_count(void)
 {
     uint8_t out[512];
-    size_t len = 0;
+    embed_word len = 0;
 
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
@@ -72,11 +72,11 @@ void test_sec2_3_message_starts_with_ext_info_and_a_count(void)
 void test_sec2_3_one_name_value_pair_spans_the_whole_message(void)
 {
     uint8_t out[512];
-    size_t len = 0;
+    embed_word len = 0;
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
-    size_t off = 5u; // past the type byte and nr-extensions
+    embed_word off = 5u; // past the type byte and nr-extensions
     uint32_t nlen = 0;
     const uint8_t *name = take_str(out, &off, &nlen);
     uint32_t vlen = 0;
@@ -94,11 +94,11 @@ void test_sec2_3_one_name_value_pair_spans_the_whole_message(void)
 void test_sec3_1_extension_name_is_server_sig_algs(void)
 {
     uint8_t out[512];
-    size_t len = 0;
+    embed_word len = 0;
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
-    size_t off = 5u;
+    embed_word off = 5u;
     uint32_t nlen = 0;
     const uint8_t *name = take_str(out, &off, &nlen);
 
@@ -111,11 +111,11 @@ void test_sec3_1_extension_name_is_server_sig_algs(void)
 void test_sec3_1_value_is_a_well_formed_name_list(void)
 {
     uint8_t out[512];
-    size_t len = 0;
+    embed_word len = 0;
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
-    size_t off = 5u;
+    embed_word off = 5u;
     uint32_t nlen = 0;
     (void)take_str(out, &off, &nlen);
     uint32_t vlen = 0;
@@ -138,12 +138,12 @@ void test_sec3_1_value_is_a_well_formed_name_list(void)
 void test_sec3_1_value_names_every_verifiable_algorithm(void)
 {
     uint8_t out[512];
-    size_t len = 0;
+    embed_word len = 0;
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
     // The value body, NUL-terminated into a scratch buffer. Thus a substring search is well defined.
-    size_t off = 5u;
+    embed_word off = 5u;
     uint32_t nlen = 0;
     (void)take_str(out, &off, &nlen);
     uint32_t vlen = 0;
@@ -156,14 +156,18 @@ void test_sec3_1_value_names_every_verifiable_algorithm(void)
     }
     buf[vlen] = 0;
 
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("ssh-ed25519"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("ecdsa-sha2-nistp256"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("rsa-sha2-256"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("rsa-sha2-512"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX,
+                                           .other = ("ssh-ed25519"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX,
+                                           .other = ("ecdsa-sha2-nistp256"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX,
+                                           .other = ("rsa-sha2-256"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX,
+                                           .other = ("rsa-sha2-512"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // The one branch in the file: preference reorders the list without changing its membership. RFC
@@ -172,8 +176,8 @@ void test_sec3_1_preference_reorders_but_keeps_the_same_members(void)
 {
     uint8_t a[512];
     uint8_t b[512];
-    size_t alen = 0;
-    size_t blen = 0;
+    embed_word alen = 0;
+    embed_word blen = 0;
 
     ssh_kex_set_prefer_rsa(EMBED_FALSE);
     int extension_n = Extension.build(extension_work, a, &alen, sizeof(a));
@@ -191,14 +195,14 @@ void test_sec3_1_preference_reorders_but_keeps_the_same_members(void)
 void test_sec3_1_rsa_preference_puts_rsa_first(void)
 {
     uint8_t out[512];
-    size_t len = 0;
+    embed_word len = 0;
 
     ssh_kex_set_prefer_rsa(EMBED_TRUE);
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
     ssh_kex_set_prefer_rsa(EMBED_FALSE);
 
-    size_t off = 5u;
+    embed_word off = 5u;
     uint32_t nlen = 0;
     (void)take_str(out, &off, &nlen);
     uint32_t vlen = 0;
@@ -210,13 +214,13 @@ void test_sec3_1_rsa_preference_puts_rsa_first(void)
 void test_sec3_1_default_preference_puts_ed25519_first(void)
 {
     uint8_t out[512];
-    size_t len = 0;
+    embed_word len = 0;
 
     ssh_kex_set_prefer_rsa(EMBED_FALSE);
     int extension_n = Extension.build(extension_work, out, &len, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
-    size_t off = 5u;
+    embed_word off = 5u;
     uint32_t nlen = 0;
     (void)take_str(out, &off, &nlen);
     uint32_t vlen = 0;
@@ -234,18 +238,18 @@ void test_sec3_1_default_preference_puts_ed25519_first(void)
 void test_undersized_buffer_is_refused(void)
 {
     uint8_t out[512];
-    size_t full = 0;
+    embed_word full = 0;
     int extension_n = Extension.build(extension_work, out, &full, sizeof(out));
     TEST_ASSERT_EQUAL_INT(0, extension_n);
 
-    for (size_t cap = 0; cap < full; cap += 8u)
+    for (embed_word cap = 0; cap < full; cap += 8u)
     {
-        size_t len = 0xFFFFu;
+        embed_word len = 0xFFFFu;
         int extension_n = Extension.build(extension_work, out, &len, cap);
         TEST_ASSERT_EQUAL_INT(-1, extension_n);
     }
     // One byte short still fails; exactly enough succeeds.
-    size_t len = 0;
+    embed_word len = 0;
     extension_n = Extension.build(extension_work, out, &len, full - 1u);
     TEST_ASSERT_EQUAL_INT(-1, extension_n);
     extension_n = Extension.build(extension_work, out, &len, full);

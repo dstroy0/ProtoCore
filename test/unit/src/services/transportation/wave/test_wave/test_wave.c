@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IEEE 1609 WAVE codec (services/transportation/wave/wave.h).
@@ -37,7 +37,7 @@ void test_psid_p_encoding_boundaries(void)
     struct
     {
         uint32_t psid;
-        size_t n;
+        embed_word n;
         uint8_t want[4];
     } static const CASES[] = {
         {0x00000000u, 1, {0x00, 0, 0, 0}},          {0x0000007Fu, 1, {0x7F, 0, 0, 0}},
@@ -46,7 +46,7 @@ void test_psid_p_encoding_boundaries(void)
         {0x00200000u, 4, {0xE0, 0x20, 0x00, 0x00}}, {0x0FFFFFFFu, 4, {0xEF, 0xFF, 0xFF, 0xFF}},
     };
 
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t out[4];
         TEST_ASSERT_EQUAL_UINT(CASES[i].n, protocore_wave_encode_psid(CASES[i].psid, out, sizeof(out)));
@@ -63,11 +63,11 @@ void test_psid_round_trip_over_every_accepted_value(void)
         0x00008002u, 0x00008003u, 0x001FFFFFu, 0x00200000u, 0x08000000u, 0x0FFFFFFFu, 0x10000000u, 0xFFFFFFFFu,
     };
 
-    for (size_t i = 0; i < sizeof(PSID) / sizeof(PSID[0]); i++)
+    for (embed_word i = 0; i < sizeof(PSID) / sizeof(PSID[0]); i++)
     {
         uint8_t buf[4];
         uint32_t got = 0xA5A5A5A5u;
-        size_t n = protocore_wave_encode_psid(PSID[i], buf, sizeof(buf));
+        embed_word n = protocore_wave_encode_psid(PSID[i], buf, sizeof(buf));
         if (n == 0)
         {
             continue; // refused as unrepresentable, which is a legal answer
@@ -133,16 +133,16 @@ void test_wsmp_round_trip(void)
     uint8_t payload[255];
     uint8_t out[300];
     WsmpFrame f;
-    for (size_t i = 0; i < sizeof(payload); i++)
+    for (embed_word i = 0; i < sizeof(payload); i++)
     {
         payload[i] = (uint8_t)(i * 7u);
     }
 
-    for (size_t p = 0; p < 4; p++)
+    for (embed_word p = 0; p < 4; p++)
     {
-        for (size_t len = 0; len <= sizeof(payload); len += 51)
+        for (embed_word len = 0; len <= sizeof(payload); len += 51)
         {
-            size_t n = protocore_wsmp_build(PSID[p], len ? payload : NULL, len, out, sizeof(out));
+            embed_word n = protocore_wsmp_build(PSID[p], len ? payload : NULL, len, out, sizeof(out));
             TEST_ASSERT_TRUE(n > 0);
             TEST_ASSERT_TRUE(protocore_wsmp_parse(out, n, &f));
             TEST_ASSERT_EQUAL_HEX32(PSID[p], f.psid);
@@ -165,7 +165,7 @@ void test_wsmp_parse_checks_the_version(void)
     static const uint8_t PL[2] = {0xAA, 0xBB};
     uint8_t out[16];
     WsmpFrame f;
-    size_t n = protocore_wsmp_build(WAVE_PSID_BSM, PL, sizeof(PL), out, sizeof(out));
+    embed_word n = protocore_wsmp_build(WAVE_PSID_BSM, PL, sizeof(PL), out, sizeof(out));
 
     TEST_ASSERT_TRUE(protocore_wsmp_parse(out, n, &f));
 
@@ -183,10 +183,10 @@ void test_wsmp_parse_refuses_truncation(void)
     static const uint8_t PL[4] = {1, 2, 3, 4};
     uint8_t out[16];
     WsmpFrame f;
-    size_t n = protocore_wsmp_build(WAVE_PSID_SPAT, PL, sizeof(PL), out, sizeof(out));
+    embed_word n = protocore_wsmp_build(WAVE_PSID_SPAT, PL, sizeof(PL), out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(9u, n); // version + 3-octet PSID + length + 4 payload
 
-    for (size_t shorter = 0; shorter < n; shorter++)
+    for (embed_word shorter = 0; shorter < n; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_wsmp_parse(out, shorter, &f));
     }
@@ -266,10 +266,10 @@ void test_wsmp_carries_a_1609dot2_envelope(void)
     uint8_t frame[32];
     WsmpFrame f;
 
-    size_t s = protocore_wave_1609dot2_wrap(WAVE_16092_SIGNED, BSM, sizeof(BSM), secured, sizeof(secured));
+    embed_word s = protocore_wave_1609dot2_wrap(WAVE_16092_SIGNED, BSM, sizeof(BSM), secured, sizeof(secured));
     TEST_ASSERT_EQUAL_UINT(6u, s);
 
-    size_t n = protocore_wsmp_build(WAVE_PSID_BSM, secured, s, frame, sizeof(frame));
+    embed_word n = protocore_wsmp_build(WAVE_PSID_BSM, secured, s, frame, sizeof(frame));
     TEST_ASSERT_EQUAL_UINT(3u + s, n);
     TEST_ASSERT_TRUE(protocore_wsmp_parse(frame, n, &f));
     TEST_ASSERT_EQUAL_HEX32(WAVE_PSID_BSM, f.psid);

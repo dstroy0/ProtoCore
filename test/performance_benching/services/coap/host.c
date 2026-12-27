@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the CoAP server codec (RFC 7252): protocore_coap_server_process() takes a full
@@ -26,7 +26,7 @@ static void h_info(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
     static const char body[] = "{\"uptime_ms\":123456,\"free_heap\":204800}";
-    size_t n = sizeof(body) - 1;
+    embed_word n = sizeof(body) - 1;
     if (n > resp->payload_cap)
     {
         n = resp->payload_cap;
@@ -59,7 +59,7 @@ int main(void)
     hbench_header();
 
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         CoapV.msg.req = get_info;
         CoapV.msg.req_len = sizeof(get_info);
@@ -71,7 +71,7 @@ int main(void)
         (void)sink;
     }
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         CoapV.msg.req = get_abc;
         CoapV.msg.req_len = sizeof(get_abc);

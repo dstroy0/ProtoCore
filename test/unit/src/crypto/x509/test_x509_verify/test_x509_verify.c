@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/crypto/x509/x509_verify.h - one link of a certification path.
@@ -33,7 +33,7 @@ void tearDown(void)
 {
 }
 
-static embed_bool load(X509Cert *out, const uint8_t *der, size_t len)
+static embed_bool load(X509Cert *out, const uint8_t *der, embed_word len)
 {
     X509V.parse_args.der = der;
     X509V.parse_args.len = len;
@@ -106,12 +106,12 @@ void test_a_flipped_signature_bit_fails_wherever_it_is(void)
     static uint8_t der[sizeof(X509_ED25519_DER)];
     TEST_ASSERT_TRUE(load(&g_ca, X509_CA_ED25519_DER, sizeof(X509_CA_ED25519_DER)));
 
-    for (size_t bit = 0; bit < 64u * 8u; bit += 37u)
+    for (embed_word bit = 0; bit < 64u * 8u; bit += 37u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (der), .src = (X509_ED25519_DER), .bytes = (sizeof(der)));
         TEST_ASSERT_TRUE(load(&g_leaf, der, sizeof(der)));
         // The signature is a view into der. Thus the flip lands in the buffer the check reads.
-        uint8_t *sig = (uint8_t *)(uintptr_t)g_leaf.sig.p;
+        uint8_t *sig = (uint8_t *)(embed_address)g_leaf.sig.p;
         sig[bit / 8u] ^= (uint8_t)(1u << (bit % 8u));
         TEST_ASSERT_EQUAL_MESSAGE(PROTOCORE_X509_ERR_BAD_SIGNATURE, link_of(&g_leaf, &g_ca, inside()),
                                   "a corrupted signature verified");
@@ -125,14 +125,14 @@ void test_a_flipped_body_bit_fails(void)
     static uint8_t der[sizeof(X509_ED25519_DER)];
     TEST_ASSERT_TRUE(load(&g_ca, X509_CA_ED25519_DER, sizeof(X509_CA_ED25519_DER)));
 
-    for (size_t off = 8; off < 64u; off += 11u)
+    for (embed_word off = 8; off < 64u; off += 11u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (der), .src = (X509_ED25519_DER), .bytes = (sizeof(der)));
         if (!load(&g_leaf, der, sizeof(der)))
         {
             continue; // the flip broke the encoding instead, which is its own refusal
         }
-        uint8_t *tbs = (uint8_t *)(uintptr_t)g_leaf.tbs.p;
+        uint8_t *tbs = (uint8_t *)(embed_address)g_leaf.tbs.p;
         tbs[off] ^= 0x01u;
         // Re-parse so the view matches the mutated bytes, then check.
         if (!load(&g_leaf, der, sizeof(der)))
@@ -363,14 +363,14 @@ void test_each_check_needs_its_operands(void)
     const X509Cert whole = {.tbs = one, .sig = one, .key = one};
     const X509Cert *const pairs[5][2] = {
         {NULL, &whole}, {&whole, NULL}, {&empty, &whole}, {&body, &whole}, {&whole, &empty}};
-    for (size_t k = 0u; k < 5u; k++)
+    for (embed_word k = 0u; k < 5u; k++)
     {
         X509VerifyV.link_args.cert = pairs[k][0];
         X509VerifyV.link_args.issuer = pairs[k][1];
         X509Verify.signature(g_work);
         TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ARGS, X509VerifyV.status);
     }
-    for (size_t k = 0u; k < 4u; k++)
+    for (embed_word k = 0u; k < 4u; k++)
     {
         const X509Cert *const signer = (k == 1u) ? &empty : &whole;
         X509VerifyV.message_args.signer = (k == 0u) ? NULL : signer;
@@ -389,7 +389,7 @@ void test_each_check_needs_its_operands(void)
 
 // The verdict on the @p sig_len octets at @p sig, in the scheme @p alg, under the key @p key.
 static protocore_x509_status judged(protocore_x509_sig_alg alg, protocore_x509_key_alg key_alg, const uint8_t *key,
-                                    size_t key_len, const uint8_t *sig, size_t sig_len)
+                                    embed_word key_len, const uint8_t *sig, embed_word sig_len)
 {
     const X509Cert signer = {.key = {key, key_len}, .key_alg = key_alg};
     X509VerifyV.message_args.signer = &signer;
@@ -422,7 +422,7 @@ void test_an_ecdsa_signature_that_is_malformed_is_refused(void)
         {37u, {0x30, 0x23, 0x02, 0x21, 0x01}},
     };
     uint8_t key[IDEMIP_ECDSA_P256_PUBLIC_LEN] = {0x04};
-    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_SIG_MALFORMED,
                           judged(PROTOCORE_X509_SIG_ECDSA_SHA256, PROTOCORE_X509_KEY_EC_P256, key, sizeof(key),
@@ -453,7 +453,7 @@ void test_an_rsa_key_or_signature_that_is_malformed_is_refused(void)
         {12u, {0x30, 0x0A, 0x02, 0x01, 0x07, 0x02, 0x05, 0x01, 0x00, 0x00, 0x00, 0x01}},
     };
     static uint8_t sig[IDEMIP_RSA_LEN_MIN];
-    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         TEST_ASSERT_EQUAL(
             PROTOCORE_X509_ERR_KEY_MALFORMED,
@@ -461,7 +461,7 @@ void test_an_rsa_key_or_signature_that_is_malformed_is_refused(void)
     }
     // A modulus that is one octet wider than the verifier takes
     static uint8_t wide[IDEMIP_RSA_LEN_MIN + 12u];
-    const size_t modulus = IDEMIP_RSA_LEN_MIN + 1u;
+    const embed_word modulus = IDEMIP_RSA_LEN_MIN + 1u;
     // Explicit casts take the two lengths one octet at a time
     const uint8_t head[9] = {0x30, 0x82, (uint8_t)((modulus + 7u) >> 8), (uint8_t)(modulus + 7u),
                              0x02, 0x82, (uint8_t)(modulus >> 8),        (uint8_t)modulus,
@@ -478,7 +478,7 @@ void test_an_rsa_key_or_signature_that_is_malformed_is_refused(void)
                                                                g_ca.key.p, g_ca.key.len, sig, sizeof(sig) - 1u));
     static const protocore_x509_sig_alg SCHEME[3] = {PROTOCORE_X509_SIG_RSA_SHA256, PROTOCORE_X509_SIG_RSA_SHA512,
                                                      PROTOCORE_X509_SIG_RSA_PSS};
-    for (size_t k = 0u; k < 3u; k++)
+    for (embed_word k = 0u; k < 3u; k++)
     {
         TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_BAD_SIGNATURE,
                           judged(SCHEME[k], PROTOCORE_X509_KEY_RSA, g_ca.key.p, g_ca.key.len, sig, sizeof(sig)));

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TI FDC2114/2214 codec (server/peripherals/fdc2214/fdc2214.h).
@@ -185,7 +185,7 @@ void test_config_sequence_register_order_and_addresses(void)
     Fdc2214V.build_config_args.rcount = 0x0480u;
     Fdc2214V.build_config_args.settlecount = 0x000Au;
     Fdc2214.build_config(protocore_fdc2214_span());
-    size_t n = Fdc2214V.n;
+    embed_word n = Fdc2214V.n;
     TEST_ASSERT_EQUAL_size_t(21u, n);
     TEST_ASSERT_EQUAL_size_t(7u * 3u, n);
 
@@ -198,7 +198,7 @@ void test_config_sequence_register_order_and_addresses(void)
         FDC2214_REG_MUX_CONFIG,
         FDC2214_REG_CONFIG,
     };
-    for (size_t i = 0; i < 7u; i++)
+    for (embed_word i = 0; i < 7u; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(WANT_REG[i], buf[i * 3u]);
     }
@@ -223,7 +223,7 @@ void test_config_sequence_register_order_and_addresses(void)
     TEST_ASSERT_EQUAL_HEX8(0xEFu, other[2]);
     TEST_ASSERT_EQUAL_HEX8(0xCAu, other[4]);
     TEST_ASSERT_EQUAL_HEX8(0xFEu, other[5]);
-    for (size_t i = 6u; i < 21u; i++)
+    for (embed_word i = 6u; i < 21u; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(buf[i], other[i]);
     }

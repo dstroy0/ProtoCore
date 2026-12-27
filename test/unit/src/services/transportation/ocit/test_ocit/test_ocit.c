@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the OCIT-Outstations message codec (services/transportation/ocit/ocit.h).
@@ -29,7 +29,8 @@ void test_message_layout_is_big_endian(void)
     static const uint8_t VAL[2] = {0xAB, 0xCD};
     uint8_t out[16];
 
-    size_t n = protocore_ocit_build(OCIT_MSG_SET, 0x1234, 0x00FF, OCIT_TYPE_UINT16, VAL, sizeof(VAL), out, sizeof(out));
+    embed_word n =
+        protocore_ocit_build(OCIT_MSG_SET, 0x1234, 0x00FF, OCIT_TYPE_UINT16, VAL, sizeof(VAL), out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(8u, n); // 6 header octets + 2 value octets
 
     TEST_ASSERT_EQUAL_HEX8(OCIT_MSG_SET, out[0]);
@@ -59,7 +60,7 @@ void test_build_parse_round_trip(void)
     uint8_t out[16];
     OcitMsg m;
 
-    size_t n =
+    embed_word n =
         protocore_ocit_build(OCIT_MSG_REPORT, 0xFFFF, 0x8001, OCIT_TYPE_UINT32, VAL, sizeof(VAL), out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(10u, n);
     TEST_ASSERT_TRUE(protocore_ocit_parse(out, n, &m));
@@ -78,7 +79,7 @@ void test_get_carries_no_value(void)
     uint8_t out[16];
     OcitMsg m;
 
-    size_t n = protocore_ocit_build(OCIT_MSG_GET, 0x0102, 0x0304, OCIT_TYPE_UINT16, NULL, 0, out, sizeof(out));
+    embed_word n = protocore_ocit_build(OCIT_MSG_GET, 0x0102, 0x0304, OCIT_TYPE_UINT16, NULL, 0, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(6u, n);
     TEST_ASSERT_TRUE(protocore_ocit_parse(out, n, &m));
     TEST_ASSERT_EQUAL_HEX8(OCIT_MSG_GET, m.msg_type);
@@ -91,9 +92,9 @@ void test_parse_refuses_a_short_message(void)
 {
     uint8_t out[16];
     OcitMsg m;
-    size_t n = protocore_ocit_build(OCIT_MSG_GET, 1, 2, OCIT_TYPE_BOOL, NULL, 0, out, sizeof(out));
+    embed_word n = protocore_ocit_build(OCIT_MSG_GET, 1, 2, OCIT_TYPE_BOOL, NULL, 0, out, sizeof(out));
 
-    for (size_t shorter = 0; shorter < 6; shorter++)
+    for (embed_word shorter = 0; shorter < 6; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_ocit_parse(out, shorter, &m));
     }
@@ -144,14 +145,14 @@ void test_octet_string_value_takes_the_remainder(void)
     uint8_t val[64];
     uint8_t out[128];
     OcitMsg m;
-    for (size_t i = 0; i < sizeof(val); i++)
+    for (embed_word i = 0; i < sizeof(val); i++)
     {
         val[i] = (uint8_t)i;
     }
 
-    for (size_t len = 0; len <= sizeof(val); len++)
+    for (embed_word len = 0; len <= sizeof(val); len++)
     {
-        size_t n =
+        embed_word n =
             protocore_ocit_build(OCIT_MSG_REPORT, 5, 6, OCIT_TYPE_OCTETS, len ? val : NULL, len, out, sizeof(out));
         TEST_ASSERT_EQUAL_UINT(6u + len, n);
         TEST_ASSERT_TRUE(protocore_ocit_parse(out, n, &m));
@@ -185,16 +186,16 @@ void test_codes_are_distinct(void)
     const uint8_t MSG[4] = {OCIT_MSG_GET, OCIT_MSG_SET, OCIT_MSG_REPORT, OCIT_MSG_ERROR};
     const uint8_t TYPE[5] = {OCIT_TYPE_BOOL, OCIT_TYPE_BYTE, OCIT_TYPE_UINT16, OCIT_TYPE_UINT32, OCIT_TYPE_OCTETS};
 
-    for (size_t a = 0; a < 4; a++)
+    for (embed_word a = 0; a < 4; a++)
     {
-        for (size_t b = a + 1; b < 4; b++)
+        for (embed_word b = a + 1; b < 4; b++)
         {
             TEST_ASSERT_NOT_EQUAL(MSG[a], MSG[b]);
         }
     }
-    for (size_t a = 0; a < 5; a++)
+    for (embed_word a = 0; a < 5; a++)
     {
-        for (size_t b = a + 1; b < 5; b++)
+        for (embed_word b = a + 1; b < 5; b++)
         {
             TEST_ASSERT_NOT_EQUAL(TYPE[a], TYPE[b]);
         }

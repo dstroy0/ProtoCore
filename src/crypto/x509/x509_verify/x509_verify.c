@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -67,7 +67,7 @@ static void verdict(protocore_x509_status st)
 //
 // The key has the two numbers where the certificate has them, each without its sign octet. The module of RSA refuses a
 // modulus of a size that it does not have, and an exponent out of its range.
-static embed_bool rsa_key_split(const uint8_t *der, size_t len, RsaKey *key)
+static embed_bool rsa_key_split(const uint8_t *der, embed_word len, RsaKey *key)
 {
     DerV.read_args.buf = der;
     DerV.read_args.len = len;
@@ -78,8 +78,8 @@ static embed_bool rsa_key_split(const uint8_t *der, size_t len, RsaKey *key)
         return EMBED_FALSE;
     }
     const uint8_t *m = DerV.tlv.content;
-    size_t mlen = DerV.tlv.len;
-    const size_t after_mod = DerV.tlv.next;
+    embed_word mlen = DerV.tlv.len;
+    const embed_word after_mod = DerV.tlv.next;
     // X.690 sec 8.3.2: the leading zero is there to keep the modulus positive, and is not part of it.
     if (mlen > 0u && m[0] == 0x00u)
     {
@@ -98,7 +98,7 @@ static embed_bool rsa_key_split(const uint8_t *der, size_t len, RsaKey *key)
         return EMBED_FALSE;
     }
     const uint8_t *e = DerV.tlv.content;
-    size_t elen = DerV.tlv.len;
+    embed_word elen = DerV.tlv.len;
     if (elen > 0u && e[0] == 0x00u)
     {
         e++;
@@ -114,7 +114,7 @@ static embed_bool rsa_key_split(const uint8_t *der, size_t len, RsaKey *key)
 
 // RFC 3279 sec 2.2.3: an ECDSA signature is SEQUENCE { r INTEGER, s INTEGER }, and the verifier
 // takes r || s as two fixed 32-octet big-endian fields. Each is left-padded into its half.
-static embed_bool ecdsa_sig_split(const uint8_t *der, size_t len, uint8_t out[IDEMIP_ECDSA_P256_SIG_LEN])
+static embed_bool ecdsa_sig_split(const uint8_t *der, embed_word len, uint8_t out[IDEMIP_ECDSA_P256_SIG_LEN])
 {
     DerV.read_args.buf = der;
     DerV.read_args.len = len;
@@ -126,7 +126,7 @@ static embed_bool ecdsa_sig_split(const uint8_t *der, size_t len, uint8_t out[ID
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = IDEMIP_ECDSA_P256_SIG_LEN);
 
-    for (size_t half = 0; half < 2u; half++)
+    for (embed_word half = 0; half < 2u; half++)
     {
         if (half == 1u)
         {
@@ -137,7 +137,7 @@ static embed_bool ecdsa_sig_split(const uint8_t *der, size_t len, uint8_t out[ID
             }
         }
         const uint8_t *v = DerV.tlv.content;
-        size_t vlen = DerV.tlv.len;
+        embed_word vlen = DerV.tlv.len;
         if (vlen > 0u && v[0] == 0x00u)
         {
             v++;
@@ -163,8 +163,8 @@ static embed_bool ecdsa_sig_split(const uint8_t *der, size_t len, uint8_t out[ID
 // One signature check: @p msg under the key a certificate carries, in @p alg. A certificate's TBS
 // under its issuer's key and a TLS CertificateVerify under a leaf's key are the same operation. Thus
 // the algorithm dispatch is written once and both entries below reach it.
-static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, const uint8_t *msg, size_t msg_len,
-                         const uint8_t *sig, size_t sig_len, uint8_t *work)
+static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, const uint8_t *msg, embed_word msg_len,
+                         const uint8_t *sig, embed_word sig_len, uint8_t *work)
 {
     switch (alg)
     {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,13 +44,13 @@ EMBED_BEGIN_DECLS
  */
 struct FlowExportStorage
 {
-    uint8_t *buf;     ///< the caller's span this message is built in
-    size_t cap;       ///< its octet capacity
-    size_t pos;       ///< octets written so far
-    size_t set_start; ///< offset of the open Set header, 0 when none is open
-    uint16_t count;   ///< RFC 3954 sec 5.1 Count: Template plus Data Records in this packet
-    uint8_t version;  ///< RFC 3954 sec 5.1 / RFC 7011 sec 3.1 Version: 9 or 10
-    embed_bool error; ///< sticky overflow flag: every put is a no-op once it is set
+    uint8_t *buf;         ///< the caller's span this message is built in
+    embed_word cap;       ///< its octet capacity
+    embed_word pos;       ///< octets written so far
+    embed_word set_start; ///< offset of the open Set header, 0 when none is open
+    uint16_t count;       ///< RFC 3954 sec 5.1 Count: Template plus Data Records in this packet
+    uint8_t version;      ///< RFC 3954 sec 5.1 / RFC 7011 sec 3.1 Version: 9 or 10
+    embed_bool error;     ///< sticky overflow flag: every put is a no-op once it is set
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -134,7 +134,7 @@ static void put_u32(uint8_t *work, uint32_t v)
 }
 
 // Append @p n octets from @p p.
-static void put_span(uint8_t *work, const uint8_t *p, size_t n)
+static void put_span(uint8_t *work, const uint8_t *p, embed_word n)
 {
     struct FlowExportStorage *m = FLOW_EXPORT_CTX(work);
     if (m->error)
@@ -151,7 +151,7 @@ static void put_span(uint8_t *work, const uint8_t *p, size_t n)
 }
 
 // Append @p n zero octets. RFC 7011 sec 3.3.1: padding octets MUST be zero.
-static void put_zero(uint8_t *work, size_t n)
+static void put_zero(uint8_t *work, embed_word n)
 {
     struct FlowExportStorage *m = FLOW_EXPORT_CTX(work);
     if (m->error)
@@ -168,7 +168,7 @@ static void put_zero(uint8_t *work, size_t n)
 }
 
 // Overwrite the two octets at @p off with @p v. Only reached with off + 2 <= pos.
-static void patch_u16(uint8_t *work, size_t off, uint16_t v)
+static void patch_u16(uint8_t *work, embed_word off, uint16_t v)
 {
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = FLOW_EXPORT_CTX(work)->buf + off, .val = v,
                .width = MMGR_ENDIAN_16);
@@ -190,7 +190,7 @@ void protocore_flow_export_v5_header(const uint8_t *work)
     {
         return;
     }
-    size_t p = 0;
+    embed_word p = 0;
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = FLOW_V5_VERSION, .width = MMGR_ENDIAN_16);
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = h->count, .width = MMGR_ENDIAN_16);
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = h->sys_uptime, .width = MMGR_ENDIAN_32);
@@ -216,7 +216,7 @@ void protocore_flow_export_v5_record(const uint8_t *work)
     {
         return;
     }
-    size_t p = 0;
+    embed_word p = 0;
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = r->src_addr, .width = MMGR_ENDIAN_32);
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = r->dst_addr, .width = MMGR_ENDIAN_32);
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = r->next_hop, .width = MMGR_ENDIAN_32);
@@ -306,7 +306,7 @@ void protocore_flow_export_template_set(uint8_t *work)
     FlowExportV.ok = EMBED_FALSE;
     struct FlowExportStorage *m = FLOW_EXPORT_CTX(work);
     const FlowFieldSpecifier *fields = FlowExportV.tmpl.fields;
-    const size_t field_count = FlowExportV.tmpl.field_count;
+    const embed_word field_count = FlowExportV.tmpl.field_count;
     if (!fields || field_count == 0)
     {
         return;
@@ -315,12 +315,12 @@ void protocore_flow_export_template_set(uint8_t *work)
     {
         protocore_flow_export_data_set_end(work);
     }
-    size_t set_off = m->pos;
+    embed_word set_off = m->pos;
     put_u16(work, (m->version == FLOW_V9_VERSION) ? FLOW_V9_TEMPLATE_FLOWSET_ID : FLOW_IPFIX_TEMPLATE_SET_ID);
     put_u16(work, 0);
     put_u16(work, FlowExportV.template_id);
     put_u16(work, (uint16_t)field_count);
-    for (size_t i = 0; i < field_count; i++)
+    for (embed_word i = 0; i < field_count; i++)
     {
         put_u16(work, fields[i].information_element_id);
         put_u16(work, fields[i].field_length);
@@ -384,7 +384,7 @@ void protocore_flow_export_data_set_end(uint8_t *work)
     }
     if (m->version == FLOW_V9_VERSION)
     {
-        size_t set_len = m->pos - m->set_start;
+        embed_word set_len = m->pos - m->set_start;
         put_zero(work, (4 - (set_len & 3)) & 3);
     }
     if (!m->error)

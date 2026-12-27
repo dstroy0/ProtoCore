@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -255,8 +255,8 @@ typedef struct
     uint8_t addr;
     uint8_t cmd;
     uint8_t *out; ///< caller-owned, cap bytes; not terminated, the length comes back in len
-    size_t cap;
-    size_t *len;
+    embed_word cap;
+    embed_word *len;
 } PmbusReadMfrStringArgs;
 
 /**

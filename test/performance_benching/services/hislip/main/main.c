@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HiSLIP (IVI-6.1) message codec (services/instrumentation/hislip): the
@@ -28,12 +28,12 @@ void dbench_run(void)
                                           0x00, 0x00, 0x00, 0x00, 0x06, '*',  'I',  'D',  'N',  '?',  '\n'};
     // A known-good Initialize message (client offers v1.0, vendor "XY"=0x5859, sub-address "hislip0").
     static uint8_t init_msg[64];
-    size_t init_len =
+    embed_word init_len =
         protocore_hislip_build_initialize(init_msg, sizeof(init_msg), PROTOCORE_HISLIP_VERSION_1_0, 0x5859, "hislip0");
 
     // A 512-byte SCPI-ish payload for the throughput (MB/s) build path.
     static uint8_t big_payload[512];
-    for (size_t i = 0; i < sizeof(big_payload); i++)
+    for (embed_word i = 0; i < sizeof(big_payload); i++)
     {
         big_payload[i] = (uint8_t)('0' + (i % 10));
     }
@@ -43,7 +43,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("hislip");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile embed_bool bsink = EMBED_FALSE;
 
         // 16-byte header build (prologue + type + control + BE param + BE length).

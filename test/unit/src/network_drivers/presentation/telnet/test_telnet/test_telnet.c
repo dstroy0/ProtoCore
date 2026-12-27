@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -84,8 +84,8 @@ void test_line_echoed_and_dispatched()
 
     const char *out = tcp_captured();
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("hello"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("hello"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_backspace_first_line()
@@ -163,11 +163,11 @@ void test_print_broadcast()
     Telnet.println(protocore_telnet_span());
     const char *out = tcp_captured();
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("hi there"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("hi there"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_unknown_slot_is_noop()
@@ -286,9 +286,9 @@ void test_output_escaping_and_printf()
     TelnetV.out.val = (const mmgr_fval[]){MMGR_VU32(7u)};
     TelnetV.out.nv = 1;
     Telnet.frame(protocore_telnet_span());
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("n=7"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("n=7"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_inactive_conn_sends_nothing()
@@ -347,9 +347,9 @@ void test_line_no_cmd_cb_is_noop()
     TelnetV.slot = (uint8_t)(0);
     Telnet.rx(protocore_telnet_span());
     TEST_ASSERT_EQUAL_INT(0, g_cmd_count);
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("> "), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("> "),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_backspace_del_and_empty_noop()
@@ -412,7 +412,7 @@ void test_a_segment_longer_than_one_piece_is_read_whole()
 {
     TelnetV.slot = 0;
     Telnet.accept(protocore_telnet_span());
-    for (size_t sent = 0; sent < 2u * PROTOCORE_TELNET_RX_CHUNK; sent += sizeof("line\n") - 1u)
+    for (embed_word sent = 0; sent < 2u * PROTOCORE_TELNET_RX_CHUNK; sent += sizeof("line\n") - 1u)
     {
         push_str(0, "line\n");
     }
@@ -485,7 +485,7 @@ void test_protocore_handler_accessor()
 
     tcp_capture_reset();
     h->on_accept(0);
-    const size_t via_handler = tcp_captured_len();
+    const embed_word via_handler = tcp_captured_len();
     TelnetV.slot = 0;
     Telnet.close(protocore_telnet_span());
 

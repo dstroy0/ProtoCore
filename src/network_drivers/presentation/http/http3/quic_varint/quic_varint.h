@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_QUIC_VARINT_H
@@ -36,9 +36,9 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    size_t (*len)(const uint8_t *, uint64_t);
-    size_t (*encode)(const uint8_t *, uint8_t *, size_t, uint64_t);
-    embed_bool (*decode)(const uint8_t *, const uint8_t *, size_t, uint64_t *, size_t *);
+    embed_word (*len)(const uint8_t *, uint64_t);
+    embed_word (*encode)(const uint8_t *, uint8_t *, embed_word, uint64_t);
+    embed_bool (*decode)(const uint8_t *, const uint8_t *, embed_word, uint64_t *, embed_word *);
 } QuicVarintNs;
 PROTOCORE_NS_LAYOUT(QuicVarintNs, len, encode, decode);
 
@@ -46,18 +46,18 @@ PROTOCORE_NS_LAYOUT(QuicVarintNs, len, encode, decode);
  * @brief Bytes value encodes to (1 / 2 / 4 / 8), or 0 if it exceeds .
  * @param work PROTOCORE_QUIC_VARINT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param value Value
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_quic_varint_len(const uint8_t *work, uint64_t value);
+embed_word protocore_quic_varint_len(const uint8_t *work, uint64_t value);
 /**
  * @brief Encode value in its shortest form. bytes written, or 0 on overflow .
  * @param work PROTOCORE_QUIC_VARINT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
  * @param value Value
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_quic_varint_encode(const uint8_t *work, uint8_t *out, size_t cap, uint64_t value);
+embed_word protocore_quic_varint_encode(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t value);
 /**
  * @brief Decode a varint at in. Sets value and consumed (1/2/4/8). false if .
  * @param work PROTOCORE_QUIC_VARINT_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -67,8 +67,8 @@ size_t protocore_quic_varint_encode(const uint8_t *work, uint8_t *out, size_t ca
  * @param consumed Consumed
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_quic_varint_decode(const uint8_t *work, const uint8_t *in, size_t len, uint64_t *value,
-                                        size_t *consumed);
+embed_bool protocore_quic_varint_decode(const uint8_t *work, const uint8_t *in, embed_word len, uint64_t *value,
+                                        embed_word *consumed);
 
 /** @brief Module namespace. */
 PROTOCORE_NS QuicVarintNs QuicVarint PROTOCORE_UNUSED = {

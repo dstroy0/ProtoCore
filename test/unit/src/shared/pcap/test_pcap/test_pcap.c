@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the libpcap savefile headers (shared/pcap/pcap.h).
@@ -88,7 +88,7 @@ void test_linktype_reaches_the_file(void)
         PROTOCORE_DLT_ETHERNET,           PROTOCORE_DLT_IEEE802_11,       PROTOCORE_DLT_CAN_SOCKETCAN,
         PROTOCORE_DLT_IEEE802_15_4_NOFCS, PROTOCORE_DLT_IEEE802_15_4_TAP, PROTOCORE_DLT_RAW,
     };
-    for (size_t i = 0; i < sizeof(DLT) / sizeof(DLT[0]); i++)
+    for (embed_word i = 0; i < sizeof(DLT) / sizeof(DLT[0]); i++)
     {
         uint8_t out[PROTOCORE_PCAP_GLOBAL_HDR_LEN];
         PcapV.args.out = out;

@@ -41,16 +41,16 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 struct MpCtx
 {
     uint8_t buf[64];
-    size_t len, off;
+    embed_word len, off;
 };
-static size_t protocore_msgpack_source(uint8_t *out, size_t cap, void *vctx)
+static embed_word protocore_msgpack_source(uint8_t *out, embed_word cap, void *vctx)
 {
     MpCtx *c = (MpCtx *)vctx;
     if (c->off >= c->len)
     {
         return 0;
     }
-    size_t n = c->len - c->off;
+    embed_word n = c->len - c->off;
     if (n > cap)
     {
         n = cap;
@@ -68,18 +68,18 @@ static void on_decode(uint8_t id, HttpReq *req)
     mmgr_cspan r;
     const SpatiumCfg r_args = {.cbuf = req->body, .cap = req->body_len};
     r = spat.cfrom(&r_args);
-    size_t count;
+    embed_word count;
     if (!MsgPack.get_map(&r, &count))
     {
         send_text(id, 400, "text/plain", "expected a MessagePack map");
         return;
     }
     char out[160];
-    size_t o = 0;
-    for (size_t i = 0; i < count && !r.err; i++)
+    embed_word o = 0;
+    for (embed_word i = 0; i < count && !r.err; i++)
     {
         const char *key;
-        size_t klen;
+        embed_word klen;
         int64_t val;
         if (!MsgPack.get_str(&r, &key, &klen) || !MsgPack.get_int(&r, &val))
         {

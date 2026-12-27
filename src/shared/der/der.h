@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -58,23 +58,23 @@ typedef struct
 {
     uint8_t tag;            ///< the identifier octet (X.690 sec 8.1.2)
     const uint8_t *content; ///< the content octets, in the caller's buffer
-    size_t len;             ///< how many
-    size_t next;            ///< the offset the following value begins at
+    embed_word len;         ///< how many
+    embed_word next;        ///< the offset the following value begins at
 } DerTlv;
 
 /** @brief The bytes a read walks, and where in them it starts. */
 typedef struct
 {
     const uint8_t *buf; ///< the encoding, the caller's
-    size_t len;         ///< how much of it there is
-    size_t pos;         ///< where this read begins
+    embed_word len;     ///< how much of it there is
+    embed_word pos;     ///< where this read begins
 } DerReadArgs;
 
 /** @brief An object identifier a comparison names, in its encoded form (X.690 sec 8.19). */
 typedef struct
 {
     const uint8_t *oid; ///< the OID's content octets, without the tag and length
-    size_t oid_len;     ///< how many
+    embed_word oid_len; ///< how many
 } DerOidArgs;
 
 /**

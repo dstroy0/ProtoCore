@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,8 +47,8 @@ typedef struct
 /** @brief The caller region a builder writes into. */
 typedef struct
 {
-    char *out;  ///< where the built octets land
-    size_t cap; ///< how much room they have, terminator included
+    char *out;      ///< where the built octets land
+    embed_word cap; ///< how much room they have, terminator included
 } WebhookBuildArgs;
 
 /** @brief The IFTTT Maker event: the two path segments its URI carries and its three values. */

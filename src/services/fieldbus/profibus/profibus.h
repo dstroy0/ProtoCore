@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -51,14 +51,14 @@ typedef struct
     uint8_t sa;
     uint8_t fc;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 } PbTelegram;
 
 /** @brief What fcs takes: bytes, len. */
 typedef struct
 {
     const uint8_t *bytes;
-    size_t len;
+    embed_word len;
 } ProfibusFcsArgs;
 
 /** @brief What build_sd1 takes: da, sa, fc, out, cap. */
@@ -68,7 +68,7 @@ typedef struct
     uint8_t sa;
     uint8_t fc;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } ProfibusBuildSd1Args;
 
 /** @brief What build_sd2 takes: da, sa, fc, data, data_len, out, cap. */
@@ -78,9 +78,9 @@ typedef struct
     uint8_t sa;
     uint8_t fc;
     const uint8_t *data; ///< the data unit
-    size_t data_len;     ///< 1..246 (the DP process data); SD1 carries a telegram with no data field
+    embed_word data_len; ///< 1..246 (the DP process data); SD1 carries a telegram with no data field
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } ProfibusBuildSd2Args;
 
 /** @brief What build_sd3 takes: da, sa, fc, data, out, cap. */
@@ -91,14 +91,14 @@ typedef struct
     uint8_t fc;
     const uint8_t *data;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } ProfibusBuildSd3Args;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     PbTelegram *out;
 } ProfibusParseArgs;
 
@@ -154,7 +154,7 @@ typedef struct
     ProfibusParseArgs parse_args;
     embed_bool ok;
     uint8_t value;
-    size_t n;
+    embed_word n;
 } ProfibusVars;
 
 /** @brief The operands and the outcome. */

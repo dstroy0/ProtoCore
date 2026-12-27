@@ -18,7 +18,7 @@ newline terminator, and `protocore_scpi_common` renders the 13 mandatory IEEE 48
 commands:
 
 ```cpp
-size_t n = protocore_scpi_build(cmd, sizeof(cmd),
+embed_word n = protocore_scpi_build(cmd, sizeof(cmd),
                           protocore_scpi_common(ScpiCommon::SCPI_IDN_Q), nullptr, 0); // "*IDN?\n"
 n = protocore_scpi_build(cmd, sizeof(cmd), "MEASure:VOLTage:DC?", nullptr, 0);        // "MEASure:VOLTage:DC?\n"
 const char *args[] = {"1.5"};

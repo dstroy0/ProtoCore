@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -43,14 +43,14 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const uint8_t *secret; ///< key bytes; NULL clears the secret
-    size_t len;            ///< how many; past 32 the key is truncated
+    embed_word len;        ///< how many; past 32 the key is truncated
 } CsrfSecretArgs;
 
 /** @brief Where a fresh token lands. */
 typedef struct
 {
-    char *out;  ///< destination, at least CSRF_TOKEN_BUF
-    size_t cap; ///< its size
+    char *out;      ///< destination, at least CSRF_TOKEN_BUF
+    embed_word cap; ///< its size
 } CsrfIssueArgs;
 
 /** @brief The token a verify checks. */
@@ -110,7 +110,7 @@ typedef struct
     CsrfIssueArgs issue_args;
     CsrfVerifyArgs verify_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     embed_bool valid;
 } CsrfVars;
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -76,7 +76,7 @@ EMBED_ENUM_BYTE(UsmStat,
 struct SnmpV3Storage
 {
     uint8_t engine_id[SNMP_V3_ENGINEID_MAX];
-    size_t engine_id_len;
+    embed_word engine_id_len;
     uint32_t boots;
 
     char user[SNMP_V3_USER_MAX];
@@ -121,7 +121,7 @@ EMBED_STATIC_ASSERT(SNMP_V3_OFF_CTX + sizeof(struct SnmpV3Storage) <= PROTOCORE_
 #define SNMP_V3_MAC(w) ((uint8_t *)(void *)SNMP_V3_CTX(w)->mac_work)
 
 // The MAC of a message, RFC 7860 sec 4.2.2. It is in the working set, and thus alive up to the next use of that.
-static const uint8_t *message_mac(uint8_t *work, const uint8_t *msg, size_t len)
+static const uint8_t *message_mac(uint8_t *work, const uint8_t *msg, embed_word len)
 {
     sha256.hmac_begin(SNMP_V3_MAC(work), SNMP_V3_CTX(work)->auth_key, SNMP_USM_KEY_LEN);
     sha256.take(SNMP_V3_MAC(work), msg, len);
@@ -186,7 +186,7 @@ static uint32_t v3_uptime_s(void)
 void protocore_snmp_v3_init(uint8_t *work)
 {
     const uint8_t *engine_id = SnmpV3V.engine.engine_id;
-    const size_t engine_id_len = SnmpV3V.engine.engine_id_len;
+    const embed_word engine_id_len = SnmpV3V.engine.engine_id_len;
     if (engine_id && engine_id_len >= 5 && engine_id_len <= SNMP_V3_ENGINEID_MAX)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = SNMP_V3_CTX(work)->engine_id, .src = engine_id,
@@ -248,8 +248,8 @@ void protocore_snmp_v3_get_boots(uint8_t *work)
 
 // Split a ScopedPDU SEQUENCE (RFC 3412 sec 6) into its contextName and the PDU TLV that follows.
 // Reads the octets it is given and no engine state.
-static embed_bool parse_scoped(const uint8_t *buf, size_t len, const uint8_t **ctxname, size_t *ctxname_len,
-                               const uint8_t **pdu, size_t *pdu_len)
+static embed_bool parse_scoped(const uint8_t *buf, embed_word len, const uint8_t **ctxname, embed_word *ctxname_len,
+                               const uint8_t **pdu, embed_word *pdu_len)
 {
     BerDec d;
     SnmpBerV.dec = &d;
@@ -277,7 +277,7 @@ static embed_bool parse_scoped(const uint8_t *buf, size_t len, const uint8_t **c
     *ctxname_len = SnmpBerV.vlen;
     d.pos += SnmpBerV.vlen;
 
-    const size_t pdu_start = d.pos;
+    const embed_word pdu_start = d.pos;
     SnmpBer.read_header(protocore_snmp_v3_span()); // the PDU header, which stays part of the TLV
     if (!SnmpBerV.ok)
     {
@@ -290,7 +290,7 @@ static embed_bool parse_scoped(const uint8_t *buf, size_t len, const uint8_t **c
 
 // The inner request-id of a plaintext ScopedPDU. Thus a Report can name the request it answers. An
 // encrypted msgData has none to read, and reports 0.
-static long inner_request_id(const uint8_t *mdata, size_t mdata_len, embed_bool priv)
+static long inner_request_id(const uint8_t *mdata, embed_word mdata_len, embed_bool priv)
 {
     if (priv)
     {
@@ -298,8 +298,8 @@ static long inner_request_id(const uint8_t *mdata, size_t mdata_len, embed_bool 
     }
     const uint8_t *ctxname;
     const uint8_t *pdu;
-    size_t ctxname_len;
-    size_t pdu_len;
+    embed_word ctxname_len;
+    embed_word pdu_len;
     if (!parse_scoped(mdata, mdata_len, &ctxname, &ctxname_len, &pdu, &pdu_len))
     {
         return 0;
@@ -324,12 +324,12 @@ static long inner_request_id(const uint8_t *mdata, size_t mdata_len, embed_bool 
 // ScopedPDU is encrypted first under the RFC 3826 sec 3.1.2.1 IV and carried as an OCTET STRING;
 // with authentication the digest is computed over the finished message with
 // msgAuthenticationParameters zeroed, then written back into that field (RFC 7860 sec 4.2.1).
-static size_t build_message(uint8_t *work, long msg_id, embed_bool auth, embed_bool priv, const uint8_t *scoped,
-                            size_t scoped_len, uint8_t *resp, size_t resp_cap)
+static embed_word build_message(uint8_t *work, long msg_id, embed_bool auth, embed_bool priv, const uint8_t *scoped,
+                                embed_word scoped_len, uint8_t *resp, embed_word resp_cap)
 {
     const uint32_t now = v3_uptime_s();
     const uint8_t *data_ptr = scoped;
-    size_t data_len = scoped_len;
+    embed_word data_len = scoped_len;
     uint8_t salt[SNMP_V3_PRIV_PARAM_LEN];
 
     if (priv)
@@ -368,7 +368,7 @@ static size_t build_message(uint8_t *work, long msg_id, embed_bool auth, embed_b
     SnmpBer.enc_init(work);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
-    const size_t ss = SnmpBerV.tlv.token;
+    const embed_word ss = SnmpBerV.tlv.token;
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
     SnmpBerV.tlv.bytes = SNMP_V3_CTX(work)->engine_id; // msgAuthoritativeEngineID
     SnmpBerV.tlv.len = SNMP_V3_CTX(work)->engine_id_len;
@@ -386,7 +386,7 @@ static size_t build_message(uint8_t *work, long msg_id, embed_bool auth, embed_b
     // after the message is finished (RFC 7860 sec 4.2.1). zeros stays in scope across the write.
     uint8_t zeros[SNMP_V3_AUTH_PARAM_LEN];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = zeros, .val = 0, .bytes = sizeof(zeros));
-    size_t auth_off = 0;
+    embed_word auth_off = 0;
     if (auth)
     {
         auth_off = se.len + 2; // the value follows a tag and a one-octet length, 24 being under 128
@@ -411,7 +411,7 @@ static size_t build_message(uint8_t *work, long msg_id, embed_bool auth, embed_b
     {
         return 0;
     }
-    const size_t sec_len = se.len;
+    const embed_word sec_len = se.len;
 
     // The message itself.
     BerEnc e;
@@ -421,12 +421,12 @@ static size_t build_message(uint8_t *work, long msg_id, embed_bool auth, embed_b
     SnmpBer.enc_init(work);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
-    const size_t msg = SnmpBerV.tlv.token;
+    const embed_word msg = SnmpBerV.tlv.token;
     SnmpBerV.tlv.ival = SNMP_V3; // msgVersion
     SnmpBer.put_integer(work);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work); // msgGlobalData
-    const size_t hdr = SnmpBerV.tlv.token;
+    const embed_word hdr = SnmpBerV.tlv.token;
     SnmpBerV.tlv.ival = msg_id; // msgID
     SnmpBer.put_integer(work);
     SnmpBerV.tlv.ival = 65507; // msgMaxSize
@@ -446,7 +446,7 @@ static size_t build_message(uint8_t *work, long msg_id, embed_bool auth, embed_b
     SnmpBerV.tlv.bytes = SNMP_V3_CTX(work)->v3_sec;
     SnmpBerV.tlv.len = sec_len;
     SnmpBer.put_octet_string(work);
-    const size_t sec_value_pos = e.len - sec_len;
+    const embed_word sec_value_pos = e.len - sec_len;
 
     // msgData: an encryptedPDU OCTET STRING, or the plaintext ScopedPDU as it stands.
     SnmpBerV.tlv.bytes = data_ptr;
@@ -466,7 +466,7 @@ static size_t build_message(uint8_t *work, long msg_id, embed_bool auth, embed_b
     {
         return 0;
     }
-    const size_t total = e.len;
+    const embed_word total = e.len;
 
     if (auth)
     {
@@ -478,8 +478,8 @@ static size_t build_message(uint8_t *work, long msg_id, embed_bool auth, embed_b
 
 // A Report PDU carrying usmStats<stat>.0 = Counter32, wrapped in a v3 message. RFC 3414 sec 4 uses
 // it for discovery and RFC 3414 sec 5 names the counters.
-static size_t build_report(uint8_t *work, long msg_id, embed_bool auth, uint32_t stat, uint32_t count, long request_id,
-                           uint8_t *resp, size_t resp_cap)
+static embed_word build_report(uint8_t *work, long msg_id, embed_bool auth, uint32_t stat, uint32_t count,
+                               long request_id, uint8_t *resp, embed_word resp_cap)
 {
     uint32_t oid[11];
     for (int i = 0; i < 9; i++)
@@ -496,7 +496,7 @@ static size_t build_report(uint8_t *work, long msg_id, embed_bool auth, uint32_t
     SnmpBer.enc_init(work);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_SNMP_PDU_REPORT;
     SnmpBer.seq_begin(work);
-    const size_t pdu = SnmpBerV.tlv.token;
+    const embed_word pdu = SnmpBerV.tlv.token;
     SnmpBerV.tlv.ival = request_id;
     SnmpBer.put_integer(work);
     SnmpBerV.tlv.ival = 0; // error-status
@@ -505,10 +505,10 @@ static size_t build_report(uint8_t *work, long msg_id, embed_bool auth, uint32_t
     SnmpBer.put_integer(work);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
-    const size_t vbl = SnmpBerV.tlv.token;
+    const embed_word vbl = SnmpBerV.tlv.token;
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
-    const size_t vb = SnmpBerV.tlv.token;
+    const embed_word vb = SnmpBerV.tlv.token;
     SnmpBerV.tlv.arcs = oid;
     SnmpBerV.tlv.arc_count = 11;
     SnmpBer.put_oid(work);
@@ -525,7 +525,7 @@ static size_t build_report(uint8_t *work, long msg_id, embed_bool auth, uint32_t
     {
         return 0;
     }
-    const size_t pdu_len = e.len;
+    const embed_word pdu_len = e.len;
 
     // ScopedPDU { contextEngineID = this engine, contextName = "", the Report PDU }.
     BerEnc sc;
@@ -535,7 +535,7 @@ static size_t build_report(uint8_t *work, long msg_id, embed_bool auth, uint32_t
     SnmpBer.enc_init(work);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
-    const size_t s = SnmpBerV.tlv.token;
+    const embed_word s = SnmpBerV.tlv.token;
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
     SnmpBerV.tlv.bytes = SNMP_V3_CTX(work)->engine_id;
     SnmpBerV.tlv.len = SNMP_V3_CTX(work)->engine_id_len;
@@ -563,9 +563,9 @@ static size_t build_report(uint8_t *work, long msg_id, embed_bool auth, uint32_t
 void protocore_snmp_v3_process(uint8_t *work)
 {
     const uint8_t *req = SnmpV3V.msg.req;
-    const size_t req_len = SnmpV3V.msg.req_len;
+    const embed_word req_len = SnmpV3V.msg.req_len;
     uint8_t *resp = SnmpV3V.msg.resp;
-    const size_t resp_cap = SnmpV3V.msg.resp_cap;
+    const embed_word resp_cap = SnmpV3V.msg.resp_cap;
     SnmpV3V.n = 0;
     SnmpV3V.ok = EMBED_FALSE;
 
@@ -628,7 +628,7 @@ void protocore_snmp_v3_process(uint8_t *work)
         return;
     }
     const uint8_t *sec = d.buf + d.pos;
-    const size_t sec_len = SnmpBerV.vlen;
+    const embed_word sec_len = SnmpBerV.vlen;
     d.pos += sec_len;
 
     BerDec sd;
@@ -647,7 +647,7 @@ void protocore_snmp_v3_process(uint8_t *work)
         return;
     }
     const uint8_t *eid = sd.buf + sd.pos;
-    const size_t eid_len = SnmpBerV.vlen;
+    const embed_word eid_len = SnmpBerV.vlen;
     sd.pos += eid_len;
     SnmpBer.read_integer(work); // msgAuthoritativeEngineBoots
     if (!SnmpBerV.ok)
@@ -667,7 +667,7 @@ void protocore_snmp_v3_process(uint8_t *work)
         return;
     }
     const uint8_t *uname = sd.buf + sd.pos;
-    const size_t uname_len = SnmpBerV.vlen;
+    const embed_word uname_len = SnmpBerV.vlen;
     sd.pos += uname_len;
     SnmpBer.read_header(work); // msgAuthenticationParameters
     if (!SnmpBerV.ok || SnmpBerV.tag != (uint8_t)SNMP_TAG_BER_OCTET_STRING)
@@ -675,8 +675,8 @@ void protocore_snmp_v3_process(uint8_t *work)
         return;
     }
     const uint8_t *aparm = sd.buf + sd.pos;
-    const size_t aparm_len = SnmpBerV.vlen;
-    const size_t aparm_off = (size_t)(aparm - req); // its offset in the message the digest covers
+    const embed_word aparm_len = SnmpBerV.vlen;
+    const embed_word aparm_off = (embed_word)(aparm - req); // its offset in the message the digest covers
     sd.pos += aparm_len;
     SnmpBer.read_header(work); // msgPrivacyParameters
     if (!SnmpBerV.ok || SnmpBerV.tag != (uint8_t)SNMP_TAG_BER_OCTET_STRING)
@@ -684,7 +684,7 @@ void protocore_snmp_v3_process(uint8_t *work)
         return;
     }
     const uint8_t *pparm = sd.buf + sd.pos;
-    const size_t pparm_len = SnmpBerV.vlen;
+    const embed_word pparm_len = SnmpBerV.vlen;
     sd.pos += pparm_len;
     if (!sd.ok)
     {
@@ -692,7 +692,7 @@ void protocore_snmp_v3_process(uint8_t *work)
     }
 
     const uint8_t *mdata = d.buf + d.pos;
-    const size_t mdata_len = req_len - d.pos;
+    const embed_word mdata_len = req_len - d.pos;
 
     // Discovery (RFC 3414 sec 4): a request naming an engine this is not is answered with a Report
     // carrying usmStatsUnknownEngineIDs and this engine's snmpEngineID, boots and time.
@@ -765,7 +765,7 @@ void protocore_snmp_v3_process(uint8_t *work)
     // Privacy: an encryptedPDU is decrypted under the IV of RFC 3826 sec 3.1.2.1, whose salt is the
     // sender's msgPrivacyParameters.
     const uint8_t *scoped;
-    size_t scoped_len;
+    embed_word scoped_len;
     if (req_priv)
     {
         if (!SNMP_V3_CTX(work)->priv_set || pparm_len != SNMP_V3_PRIV_PARAM_LEN)
@@ -786,7 +786,7 @@ void protocore_snmp_v3_process(uint8_t *work)
             return;
         }
         const uint8_t *ct = md.buf + md.pos;
-        const size_t ct_len = SnmpBerV.vlen;
+        const embed_word ct_len = SnmpBerV.vlen;
         if (ct_len > sizeof(SNMP_V3_CTX(work)->v3_a))
         {
             return;
@@ -816,8 +816,8 @@ void protocore_snmp_v3_process(uint8_t *work)
     // per-binding exceptions apply.
     const uint8_t *ctxname;
     const uint8_t *pdu;
-    size_t ctxname_len;
-    size_t pdu_len;
+    embed_word ctxname_len;
+    embed_word pdu_len;
     if (!parse_scoped(scoped, scoped_len, &ctxname, &ctxname_len, &pdu, &pdu_len))
     {
         return;
@@ -829,7 +829,7 @@ void protocore_snmp_v3_process(uint8_t *work)
     SnmpAgentV.pdu.out = SNMP_V3_CTX(work)->v3_b;
     SnmpAgentV.pdu.out_cap = sizeof(SNMP_V3_CTX(work)->v3_b);
     SnmpAgent.dispatch_pdu(protocore_snmp_agent_span());
-    const size_t rpdu = SnmpAgentV.n;
+    const embed_word rpdu = SnmpAgentV.n;
     if (rpdu == 0)
     {
         return;
@@ -843,7 +843,7 @@ void protocore_snmp_v3_process(uint8_t *work)
     SnmpBer.enc_init(work);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
-    const size_t s = SnmpBerV.tlv.token;
+    const embed_word s = SnmpBerV.tlv.token;
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
     SnmpBerV.tlv.bytes = SNMP_V3_CTX(work)->engine_id;
     SnmpBerV.tlv.len = SNMP_V3_CTX(work)->engine_id_len;
@@ -898,7 +898,7 @@ static void send_notify(uint8_t *work, uint8_t pdu_tag)
     {
         return;
     }
-    const size_t pdu_len = e.len;
+    const embed_word pdu_len = e.len;
 
     // ScopedPDU { contextEngineID = this engine, contextName = "", the notification PDU }.
     BerEnc sc;
@@ -908,7 +908,7 @@ static void send_notify(uint8_t *work, uint8_t pdu_tag)
     SnmpBer.enc_init(work);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
-    const size_t s = SnmpBerV.tlv.token;
+    const embed_word s = SnmpBerV.tlv.token;
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
     SnmpBerV.tlv.bytes = SNMP_V3_CTX(work)->engine_id;
     SnmpBerV.tlv.len = SNMP_V3_CTX(work)->engine_id_len;
@@ -926,7 +926,7 @@ static void send_notify(uint8_t *work, uint8_t pdu_tag)
         return;
     }
 
-    const size_t len =
+    const embed_word len =
         build_message(work, (long)SnmpV3V.notify.request_id, SNMP_V3_CTX(work)->auth_set, SNMP_V3_CTX(work)->priv_set,
                       SNMP_V3_CTX(work)->v3_c, sc.len, SNMP_V3_CTX(work)->v3_tx, sizeof(SNMP_V3_CTX(work)->v3_tx));
     SnmpV3V.n = len;

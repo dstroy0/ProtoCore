@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -31,12 +31,12 @@ static void rng(const uint8_t *work)
 {
     (void)work;
     uint8_t *out = H3Server.rng_args.out;
-    const size_t len = H3Server.rng_args.len;
-    size_t i = 0;
+    const embed_word len = H3Server.rng_args.len;
+    embed_word i = 0;
     while (i < len)
     {
         uint32_t r = protocore_platform_rand_u32();
-        size_t n = 4;
+        embed_word n = 4;
         if (len - i < n)
         {
             n = len - i;
@@ -51,7 +51,7 @@ static void rng(const uint8_t *work)
 // It puts a response onto the QUIC stream of the request. The entry has the ids of the connection and the stream. Thus
 // no writer of a response needs code of its own for HTTP/3.
 
-static embed_bool answer_head(uint8_t slot, const char *text, size_t len, embed_bool last)
+static embed_bool answer_head(uint8_t slot, const char *text, embed_word len, embed_bool last)
 {
     uint8_t *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
     H3ConnV.respond_args.stream_id = http_h3_stream[slot];
@@ -62,7 +62,7 @@ static embed_bool answer_head(uint8_t slot, const char *text, size_t len, embed_
     return H3ConnV.ok;
 }
 
-static embed_bool answer_room(uint8_t slot, size_t *octets)
+static embed_bool answer_room(uint8_t slot, embed_word *octets)
 {
     uint8_t *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
     H3ConnV.respond_args.stream_id = http_h3_stream[slot];
@@ -71,7 +71,7 @@ static embed_bool answer_room(uint8_t slot, size_t *octets)
     return H3ConnV.ok;
 }
 
-static embed_bool answer_body(uint8_t slot, const void *octets, size_t len, embed_bool last)
+static embed_bool answer_body(uint8_t slot, const void *octets, embed_word len, embed_bool last)
 {
     uint8_t *const h3 = protocore_quic_server_h3(http_h3_conn_id[slot]);
     H3ConnV.respond_args.stream_id = http_h3_stream[slot];
@@ -202,15 +202,15 @@ embed_bool protocore_h3_server_ready(void)
 }
 
 // The QUIC server gives these shapes. Each function puts its arguments onto the handle.
-void protocore_h3_server_rng(uint8_t *out, size_t len)
+void protocore_h3_server_rng(uint8_t *out, embed_word len)
 {
     H3Server.rng_args.out = out;
     H3Server.rng_args.len = len;
     rng(h3_server_work);
 }
 
-void protocore_h3_server_field(void *app, uint32_t conn_id, uint64_t stream_id, const char *name, size_t name_len,
-                               const char *value, size_t value_len)
+void protocore_h3_server_field(void *app, uint32_t conn_id, uint64_t stream_id, const char *name, embed_word name_len,
+                               const char *value, embed_word value_len)
 {
     (void)app; // the route table and the pools have one owner each
     H3Server.stream.conn_id = conn_id;
@@ -222,7 +222,8 @@ void protocore_h3_server_field(void *app, uint32_t conn_id, uint64_t stream_id, 
     field(h3_server_work);
 }
 
-void protocore_h3_server_request(void *app, uint32_t conn_id, uint64_t stream_id, const uint8_t *body, size_t body_len)
+void protocore_h3_server_request(void *app, uint32_t conn_id, uint64_t stream_id, const uint8_t *body,
+                                 embed_word body_len)
 {
     (void)app; // the route table and the pools have one owner each
     H3Server.stream.conn_id = conn_id;

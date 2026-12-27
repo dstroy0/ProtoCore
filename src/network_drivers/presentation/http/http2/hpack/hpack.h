@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,7 +30,8 @@
 EMBED_BEGIN_DECLS
 
 /** @brief Callback invoked for each decoded header; return false to abort the decode. */
-typedef embed_bool (*HpackEmitFn)(void *ctx, const char *name, size_t name_len, const char *value, size_t value_len);
+typedef embed_bool (*HpackEmitFn)(void *ctx, const char *name, embed_word name_len, const char *value,
+                                  embed_word value_len);
 
 /** @brief RFC 7541 sec 4.2: the size a table is initialised to. */
 typedef struct
@@ -41,23 +42,23 @@ typedef struct
 /** @brief RFC 7541 sec 3: the block a decode walks, and where each field is handed on. */
 typedef struct
 {
-    const uint8_t *block; ///< the header block
-    size_t len;           ///< how many bytes
-    char *scratch;        ///< holds one header's name+value during each emit
-    size_t scratch_cap;   ///< how much room it has
-    HpackEmitFn emit;     ///< run for each decoded field
-    void *ctx;            ///< passed to emit
+    const uint8_t *block;   ///< the header block
+    embed_word len;         ///< how many bytes
+    char *scratch;          ///< holds one header's name+value during each emit
+    embed_word scratch_cap; ///< how much room it has
+    HpackEmitFn emit;       ///< run for each decoded field
+    void *ctx;              ///< passed to emit
 } HpackDecodeArgs;
 
 /** @brief RFC 7541 sec 6: the field an encode emits. */
 typedef struct
 {
-    uint8_t *out;      ///< where the field is written
-    size_t cap;        ///< how much room it has
-    const char *name;  ///< the field name
-    size_t name_len;   ///< how many bytes
-    const char *value; ///< the field value
-    size_t value_len;  ///< how many bytes
+    uint8_t *out;         ///< where the field is written
+    embed_word cap;       ///< how much room it has
+    const char *name;     ///< the field name
+    embed_word name_len;  ///< how many bytes
+    const char *value;    ///< the field value
+    embed_word value_len; ///< how many bytes
 } HpackEncodeArgs;
 
 /**
@@ -92,7 +93,7 @@ typedef struct
     HpackDecodeArgs decode_args; ///< the members ::HpackNs::decode takes
     HpackEncodeArgs encode_args; ///< the members ::HpackNs::encode_header takes
     embed_bool ok;               ///< whether the whole block decoded cleanly
-    size_t n;                    ///< bytes an encode wrote, or 0 on overflow
+    embed_word n;                ///< bytes an encode wrote, or 0 on overflow
 } HpackVars;
 
 /** @brief The operands and the outcome. */

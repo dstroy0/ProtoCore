@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -97,7 +97,7 @@ static int on_forward_poll(uint8_t ssh_slot, uint32_t channel)
 
 // The direct-tcpip open. It checks the policy, keeps the host for the steps, and does the first step. A target that the
 // policy denies gets SSH_OPEN_ADMINISTRATIVELY_PROHIBITED (RFC 4254 sec 5.1).
-static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host, size_t host_len, uint16_t port)
+static int on_forward_open(uint8_t ssh_slot, uint32_t channel, const char *host, embed_word host_len, uint16_t port)
 {
     if (host_len == 0u || host_len >= PROTOCORE_SSH_FWD_HOST_MAX)
     {

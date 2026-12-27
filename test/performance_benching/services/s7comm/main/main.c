@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Siemens S7comm codec (services/fieldbus/s7comm): S7comm.build_setup
@@ -31,12 +31,12 @@ void dbench_run(void)
     S7commV.build_read_request_args.items = items;
     S7commV.build_read_request_args.n = 3;
     S7comm.build_read_request(s7comm_work);
-    size_t req_len = S7commV.n;
+    embed_word req_len = S7commV.n;
 
     for (;;)
     {
         DBENCH_BANNER("s7comm");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         static uint8_t buf[256];
         S7commV.build_setup_args.buf = buf;
         S7commV.build_setup_args.cap = sizeof(buf);

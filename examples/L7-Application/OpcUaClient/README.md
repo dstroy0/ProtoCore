@@ -33,9 +33,9 @@ reads the 8-byte UACP header to learn `MessageSize` and reads exactly that many
 bytes (the whole transport contract in ~20 lines):
 
 ```cpp
-static size_t exchange(int cid, size_t reqlen) {
+static embed_word exchange(int cid, embed_word reqlen) {
     if (reqlen == 0 || !Tcp.client->send(cid, c_req, reqlen)) return 0;
-    size_t got = 0; uint32_t deadline = millis() + 3000;
+    embed_word got = 0; uint32_t deadline = millis() + 3000;
     while (got < 8 && millis() < deadline) if (Tcp.client->available(cid)) got += Tcp.client->read(cid, c_resp + got, 8 - got);
     if (got < 8) return 0;
     uint32_t size = (uint32_t)c_resp[4] | ((uint32_t)c_resp[5] << 8) | ((uint32_t)c_resp[6] << 16) | ((uint32_t)c_resp[7] << 24);
@@ -175,7 +175,7 @@ static int32_t srv_browse(uint16_t ns, uint32_t id, OpcUaReference *out, uint32_
 static uint8_t c_req[512];
 static uint8_t c_resp[2048];
 
-static size_t exchange(int cid, size_t reqlen)
+static embed_word exchange(int cid, embed_word reqlen)
 {
     if (reqlen == 0)
     {
@@ -190,7 +190,7 @@ static size_t exchange(int cid, size_t reqlen)
         return 0;
     }
     // Read the 8-byte UACP header, then the rest of MessageSize.
-    size_t got = 0;
+    embed_word got = 0;
     uint32_t deadline = millis() + 3000;
     while (got < 8 && millis() < deadline)
     {
@@ -235,7 +235,7 @@ static void run_client(void)
 {
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     char host[16];
-    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(host), .cap = (size_t)(sizeof(host)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(host), .cap = (embed_word)(sizeof(host)), .spec = spec, .vals = values, .nvals = 4u); }());
     DialV.dial.host = host;
     DialV.dial.port = 4840;
     DialV.dial.timeout_ms = 8000;
@@ -257,7 +257,7 @@ static void run_client(void)
     OpcUaClient c;
     protocore_opcua_client_init(&c);
     OpcUaAckInfo ack;
-    size_t n;
+    embed_word n;
 
     n = exchange(cid, protocore_opcua_client_hello("opc.tcp://self:4840", c_req, sizeof(c_req)));
     if (!n || !protocore_opcua_client_on_ack(c_resp, n, &ack))
@@ -355,7 +355,7 @@ void setup()
     Serial.printf("\nIP: %u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
     static char url[48];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("opc.tcp://") - 1u), "opc.tcp://"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":4840") - 1u), ":4840"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(url), .cap = (size_t)(sizeof(url)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("opc.tcp://") - 1u), "opc.tcp://"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".") - 1u), "."}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":4840") - 1u), ":4840"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(PhysicalV.ip[0])), MMGR_VU64((uint64_t)(PhysicalV.ip[1])), MMGR_VU64((uint64_t)(PhysicalV.ip[2])), MMGR_VU64((uint64_t)(PhysicalV.ip[3]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(url), .cap = (embed_word)(sizeof(url)), .spec = spec, .vals = values, .nvals = 4u); }());
     protocore_opcua_set_endpoint_url(url); // advertised in GetEndpoints / CreateSession
     protocore_opcua_set_read_handler(srv_read);
     protocore_opcua_set_write_handler(srv_write);

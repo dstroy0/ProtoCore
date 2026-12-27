@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "services/fieldbus/modbus/modbus/modbus.h"
@@ -8,7 +8,7 @@
 
 static uint8_t sb_modbus_work[16]; // the borrow an entry takes; SbModbus never reads it
 
-static int loopback_txn(void *io, const uint8_t *req, size_t req_len, uint8_t *resp, size_t resp_cap)
+static int loopback_txn(void *io, const uint8_t *req, embed_word req_len, uint8_t *resp, embed_word resp_cap)
 {
     (void)io;
     ModbusV.process_adu_args.req = req;
@@ -16,11 +16,11 @@ static int loopback_txn(void *io, const uint8_t *req, size_t req_len, uint8_t *r
     ModbusV.process_adu_args.resp = resp;
     ModbusV.process_adu_args.protocore_resp_cap = resp_cap;
     Modbus.process_adu(protocore_modbus_span());
-    size_t pn = ModbusV.n;
+    embed_word pn = ModbusV.n;
     return (pn == 0) ? -1 : (int)pn;
 }
 
-static int fail_txn(void *io, const uint8_t *req, size_t req_len, uint8_t *resp, size_t resp_cap)
+static int fail_txn(void *io, const uint8_t *req, embed_word req_len, uint8_t *resp, embed_word resp_cap)
 {
     (void)io;
     (void)req;
@@ -81,7 +81,7 @@ static int32_t sb_write(const char *name, uint32_t point, int32_t value)
     return SouthboundV.i32;
 }
 
-static int32_t sb_read_block(const char *name, uint32_t first, int32_t *out, size_t n)
+static int32_t sb_read_block(const char *name, uint32_t first, int32_t *out, embed_word n)
 {
     SouthboundV.name = name;
     SouthboundV.block.first = first;
@@ -91,7 +91,7 @@ static int32_t sb_read_block(const char *name, uint32_t first, int32_t *out, siz
     return SouthboundV.i32;
 }
 
-static int32_t sb_write_block(const char *name, uint32_t first, const int32_t *in, size_t n)
+static int32_t sb_write_block(const char *name, uint32_t first, const int32_t *in, embed_word n)
 {
     SouthboundV.name = name;
     SouthboundV.block.first = first;
@@ -284,12 +284,12 @@ void test_txid_increments()
 // What the slave below changes in the reply of the loopback.
 typedef struct
 {
-    size_t at;    ///< the octet that changes
-    uint8_t bits; ///< the bits that change in it
-    int length;   ///< the length that the transport reports, or 0 for the length of the reply
+    embed_word at; ///< the octet that changes
+    uint8_t bits;  ///< the bits that change in it
+    int length;    ///< the length that the transport reports, or 0 for the length of the reply
 } ReplyFault;
 
-static int faulty_txn(void *io, const uint8_t *req, size_t req_len, uint8_t *resp, size_t resp_cap)
+static int faulty_txn(void *io, const uint8_t *req, embed_word req_len, uint8_t *resp, embed_word resp_cap)
 {
     const ReplyFault *const fault = (const ReplyFault *)io;
     const int pn = loopback_txn(NULL, req, req_len, resp, resp_cap);
@@ -306,7 +306,7 @@ void test_a_reply_to_another_request_is_refused()
         {0, 0x01, 0}, {1, 0x01, 0}, {6, 0x02, 0}, {7, 0x07, 0}, {2, 0x01, 0},
         {8, 0x02, 0}, {0, 0x00, 8}, {0, 0x00, 5}, {0, 0x00, 9}, {0, 0x00, MODBUS_ADU_MAX + 1}};
     int32_t v[2] = {-7, -7};
-    for (size_t i = 0; i < sizeof(READ_FAULTS) / sizeof(READ_FAULTS[0]); i++)
+    for (embed_word i = 0; i < sizeof(READ_FAULTS) / sizeof(READ_FAULTS[0]); i++)
     {
         Southbound.clear(protocore_southbound_span());
         sbm_init(&g_ctx, faulty_txn, (void *)&READ_FAULTS[i], MODBUS_FC_READ_HOLDING_REGS, 1);
@@ -321,7 +321,7 @@ void test_a_reply_to_another_request_is_refused()
     // A write reply repeats the address at 8 and the value, or the count, at 10.
     static const ReplyFault WRITE_FAULTS[] = {{0, 0x01, 0}, {6, 0x02, 0}, {9, 0x01, 0}, {11, 0x01, 0}, {0, 0x00, 11}};
     const int32_t in[2] = {1, 2};
-    for (size_t i = 0; i < sizeof(WRITE_FAULTS) / sizeof(WRITE_FAULTS[0]); i++)
+    for (embed_word i = 0; i < sizeof(WRITE_FAULTS) / sizeof(WRITE_FAULTS[0]); i++)
     {
         Southbound.clear(protocore_southbound_span());
         sbm_init(&g_ctx, faulty_txn, (void *)&WRITE_FAULTS[i], MODBUS_FC_READ_HOLDING_REGS, 1);

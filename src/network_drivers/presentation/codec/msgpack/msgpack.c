@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -92,7 +92,7 @@ static void protocore_msgpack_int(mmgr_span *w, int64_t v)
     }
 }
 
-static void protocore_msgpack_str_n(mmgr_span *w, const char *s, size_t len)
+static void protocore_msgpack_str_n(mmgr_span *w, const char *s, embed_word len)
 {
     if (len <= 31)
     {
@@ -118,7 +118,7 @@ static void protocore_msgpack_str_n(mmgr_span *w, const char *s, size_t len)
 
 static void protocore_msgpack_str(mmgr_span *w, const char *s)
 {
-    size_t len = 0u; // a NULL text is the empty string
+    embed_word len = 0u; // a NULL text is the empty string
     if (s)
     {
         len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = w->cap + 1);
@@ -126,7 +126,7 @@ static void protocore_msgpack_str(mmgr_span *w, const char *s)
     protocore_msgpack_str_n(w, s, len);
 }
 
-static void protocore_msgpack_bytes(mmgr_span *w, const uint8_t *data, size_t len)
+static void protocore_msgpack_bytes(mmgr_span *w, const uint8_t *data, embed_word len)
 {
     if (len <= 0xff)
     {
@@ -177,7 +177,7 @@ static void protocore_msgpack_double(mmgr_span *w, double d)
     put_be(w, bits, 8);
 }
 
-static void protocore_msgpack_array(mmgr_span *w, size_t count)
+static void protocore_msgpack_array(mmgr_span *w, embed_word count)
 {
     if (count <= 15)
     {
@@ -195,7 +195,7 @@ static void protocore_msgpack_array(mmgr_span *w, size_t count)
     }
 }
 
-static void protocore_msgpack_map(mmgr_span *w, size_t count)
+static void protocore_msgpack_map(mmgr_span *w, embed_word count)
 {
     if (count <= 15)
     {
@@ -228,7 +228,7 @@ static void protocore_msgpack_label(mmgr_span *w, const char *name, int64_t num)
 // The format byte is the framing of MessagePack. Thus this codec steps over it, and byteio.take_be reads only the
 // big-endian argument. A cursor at the end advances to len + 1, and byteio.take_be refuses it. Thus the step needs no
 // guard of its own.
-static embed_bool take_be(mmgr_cspan *r, size_t nbytes, uint64_t *out)
+static embed_bool take_be(mmgr_cspan *r, embed_word nbytes, uint64_t *out)
 {
     r->pos += 1;
     return EMBED_CALL(byteio.take_be, OctetusCfg, .read_span = r, .bytes = nbytes, .out = out);
@@ -515,7 +515,7 @@ static embed_bool protocore_msgpack_read_float(mmgr_cspan *r, float *out)
 static const uint8_t BLOB_FORMATS[2][3] = {{0xc4, 0xc5, 0xc6}, {0xd9, 0xda, 0xdb}};
 
 // Shared body for the str family (fixstr / str8/16/32) and bin family (bin8/16/32).
-static embed_bool read_blob(mmgr_cspan *r, embed_bool want_str, const uint8_t **out, size_t *len)
+static embed_bool read_blob(mmgr_cspan *r, embed_bool want_str, const uint8_t **out, embed_word *len)
 {
     if (r->err || r->pos >= r->len)
     {
@@ -523,11 +523,11 @@ static embed_bool read_blob(mmgr_cspan *r, embed_bool want_str, const uint8_t **
         return EMBED_FALSE;
     }
     uint8_t b = r->buf[r->pos];
-    size_t n;
+    embed_word n;
     uint64_t v;
     if (want_str && b >= 0xa0 && b <= 0xbf) // fixstr
     {
-        n = (size_t)(b & 0x1f);
+        n = (embed_word)(b & 0x1f);
         r->pos += 1;
     }
     else
@@ -559,9 +559,9 @@ static embed_bool read_blob(mmgr_cspan *r, embed_bool want_str, const uint8_t **
             r->err = EMBED_TRUE;
             return EMBED_FALSE;
         }
-        n = (size_t)v;
+        n = (embed_word)v;
     }
-    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
     if (n > r->len - r->pos) // payload bounds
     {
         r->err = EMBED_TRUE;
@@ -573,12 +573,12 @@ static embed_bool read_blob(mmgr_cspan *r, embed_bool want_str, const uint8_t **
     return EMBED_TRUE;
 }
 
-static embed_bool protocore_msgpack_read_str(mmgr_cspan *r, const char **out, size_t *len)
+static embed_bool protocore_msgpack_read_str(mmgr_cspan *r, const char **out, embed_word *len)
 {
     return read_blob(r, EMBED_TRUE, (const uint8_t **)out, len);
 }
 
-static embed_bool protocore_msgpack_read_bytes(mmgr_cspan *r, const uint8_t **out, size_t *len)
+static embed_bool protocore_msgpack_read_bytes(mmgr_cspan *r, const uint8_t **out, embed_word *len)
 {
     return read_blob(r, EMBED_FALSE, out, len);
 }
@@ -588,7 +588,7 @@ static embed_bool protocore_msgpack_read_bytes(mmgr_cspan *r, const uint8_t **ou
 static const uint8_t COUNT_FORMATS[2][4] = {{0x90, 0x9f, 0xdc, 0xdd}, {0x80, 0x8f, 0xde, 0xdf}};
 
 // Shared body for the array family (fixarray / array16/32) and map family.
-static embed_bool read_count(mmgr_cspan *r, embed_bool want_map, size_t *count)
+static embed_bool read_count(mmgr_cspan *r, embed_bool want_map, embed_word *count)
 {
     if (r->err || r->pos >= r->len)
     {
@@ -599,7 +599,7 @@ static embed_bool read_count(mmgr_cspan *r, embed_bool want_map, size_t *count)
     const uint8_t *const formats = COUNT_FORMATS[want_map != EMBED_FALSE];
     if (b >= formats[0] && b <= formats[1])
     {
-        *count = (size_t)(b & 0x0f);
+        *count = (embed_word)(b & 0x0f);
         r->pos += 1;
         return EMBED_TRUE;
     }
@@ -623,16 +623,16 @@ static embed_bool read_count(mmgr_cspan *r, embed_bool want_map, size_t *count)
         r->err = EMBED_TRUE;
         return EMBED_FALSE;
     }
-    *count = (size_t)v;
+    *count = (embed_word)v;
     return EMBED_TRUE;
 }
 
-static embed_bool protocore_msgpack_read_array(mmgr_cspan *r, size_t *count)
+static embed_bool protocore_msgpack_read_array(mmgr_cspan *r, embed_word *count)
 {
     return read_count(r, EMBED_FALSE, count);
 }
 
-static embed_bool protocore_msgpack_read_map(mmgr_cspan *r, size_t *count)
+static embed_bool protocore_msgpack_read_map(mmgr_cspan *r, embed_word *count)
 {
     return read_count(r, EMBED_TRUE, count);
 }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the CloudEvents envelope (services/iot/cloudevents/cloudevents.h).
@@ -139,7 +139,7 @@ void test_binary_mode_requires_id_source_and_type(void)
         "POST /x HTTP/1.1\r\nHost: h\r\nce-id: A234\r\nce-source: /mycontext\r\n\r\n",
         "POST /x HTTP/1.1\r\nHost: h\r\n\r\n",
     };
-    for (size_t i = 0; i < sizeof(MISSING) / sizeof(MISSING[0]); i++)
+    for (embed_word i = 0; i < sizeof(MISSING) / sizeof(MISSING[0]); i++)
     {
         HttpParser.reset(protocore_http_parser_span(), &g_req);
         feed(MISSING[i]);
@@ -276,19 +276,21 @@ void test_structured_mode_optional_attributes(void)
     CloudEventsV.attr.subject = "";
     CloudEvents.build_structured(cloudevents_work);
     TEST_ASSERT_TRUE(CloudEventsV.ok);
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("subject"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("subject"), .other_cap = MMGR_CARCER_MAX)));
 
     // a datacontenttype with no data at all still describes the (absent) payload
     CloudEventsV.attr.subject = NULL;
     CloudEventsV.attr.datacontenttype = "text/plain";
     CloudEvents.build_structured(cloudevents_work);
     TEST_ASSERT_TRUE(CloudEventsV.ok);
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
-                                    .other = ("\"datacontenttype\":\"text/plain\""), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("\"data\":"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+        .other = ("\"datacontenttype\":\"text/plain\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\"data\":"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // A build with a REQUIRED attribute absent or empty reports 0 and writes no object. Half an envelope
@@ -331,7 +333,7 @@ void test_structured_mode_refuses_a_short_buffer(void)
     CloudEventsV.attr.type = "com.example.someevent";
     CloudEvents.build_structured(cloudevents_work);
     TEST_ASSERT_TRUE(CloudEventsV.ok);
-    size_t need = CloudEventsV.n;
+    embed_word need = CloudEventsV.n;
 
     CloudEventsV.envelope.cap = need + 1;
     CloudEvents.build_structured(cloudevents_work);

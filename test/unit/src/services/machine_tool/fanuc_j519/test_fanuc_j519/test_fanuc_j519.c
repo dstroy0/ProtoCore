@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the FANUC Stream Motion (J519) UDP codec (services/machine_tool/fanuc_j519.h).
@@ -65,16 +65,16 @@ static uint8_t g_alt[256];
 // ```
 void test_packet_lengths(void)
 {
-    TEST_ASSERT_EQUAL_UINT(8u, (size_t)PROTOCORE_J519_LEN_START);
-    TEST_ASSERT_EQUAL_UINT(8u, (size_t)PROTOCORE_J519_LEN_STOP);
-    TEST_ASSERT_EQUAL_UINT(8u + 4u + 2u + 4u + 2u + 8u + 36u, (size_t)PROTOCORE_J519_LEN_MOTION);
-    TEST_ASSERT_EQUAL_UINT(8u + 8u, (size_t)PROTOCORE_J519_LEN_REQUEST);
-    TEST_ASSERT_EQUAL_UINT(8u + 4u + 2u + 6u + 4u + 108u, (size_t)PROTOCORE_J519_LEN_STATUS);
-    TEST_ASSERT_EQUAL_UINT(8u + 16u + 80u + 80u, (size_t)PROTOCORE_J519_LEN_ACK);
+    TEST_ASSERT_EQUAL_UINT(8u, (embed_word)PROTOCORE_J519_LEN_START);
+    TEST_ASSERT_EQUAL_UINT(8u, (embed_word)PROTOCORE_J519_LEN_STOP);
+    TEST_ASSERT_EQUAL_UINT(8u + 4u + 2u + 4u + 2u + 8u + 36u, (embed_word)PROTOCORE_J519_LEN_MOTION);
+    TEST_ASSERT_EQUAL_UINT(8u + 8u, (embed_word)PROTOCORE_J519_LEN_REQUEST);
+    TEST_ASSERT_EQUAL_UINT(8u + 4u + 2u + 6u + 4u + 108u, (embed_word)PROTOCORE_J519_LEN_STATUS);
+    TEST_ASSERT_EQUAL_UINT(8u + 16u + 80u + 80u, (embed_word)PROTOCORE_J519_LEN_ACK);
 
-    TEST_ASSERT_EQUAL_UINT(64u, (size_t)PROTOCORE_J519_LEN_MOTION);
-    TEST_ASSERT_EQUAL_UINT(132u, (size_t)PROTOCORE_J519_LEN_STATUS);
-    TEST_ASSERT_EQUAL_UINT(184u, (size_t)PROTOCORE_J519_LEN_ACK);
+    TEST_ASSERT_EQUAL_UINT(64u, (embed_word)PROTOCORE_J519_LEN_MOTION);
+    TEST_ASSERT_EQUAL_UINT(132u, (embed_word)PROTOCORE_J519_LEN_STATUS);
+    TEST_ASSERT_EQUAL_UINT(184u, (embed_word)PROTOCORE_J519_LEN_ACK);
 }
 
 // dissector:41 DEFAULT_J519_PORT = 60015. Line :46 MAX_NUM_AXES = 9 is the count that each call of

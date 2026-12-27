@@ -80,7 +80,7 @@ static const mmgr_field MODBUS_WRITE_LINE[] = {INDUSTRIAL_LIT("modbus client wri
 // Writes @p text to the output of the program.
 static void industrial_say(const char *text)
 {
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
     (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
 }
@@ -126,8 +126,8 @@ static void handle_root(uint8_t slot, HttpReq *request)
     char body[512];
     const mmgr_fval values[] = {MMGR_VU64(millis() / 1000u), MMGR_VU64(protocore_platform_heap_free()),
                                 MMGR_VU64(MB_SETPOINT_HOLD_REG), MMGR_VU64(ModbusV.value)};
-    const size_t n = EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = DASHBOARD_PAGE,
-                                .vals = values, .nvals = 4u);
+    const embed_word n = EMBED_CALL(numer.build, NumerosCfg, .out = body, .cap = sizeof(body), .spec = DASHBOARD_PAGE,
+                                    .vals = values, .nvals = 4u);
     if (n >= sizeof(body))
     {
         send_text(slot, 500, "text/plain", "render error");

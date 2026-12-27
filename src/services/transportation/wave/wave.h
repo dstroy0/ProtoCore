@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,10 +44,10 @@ EMBED_BEGIN_DECLS
  * 3 if < 0x200000, 4 up to 0x0FFFFFFF. The 4-octet form's tag takes the top four bits. Thus a PSID
  * above that has no encoding. @return octets written (1..4), or 0 if it will not fit.
  */
-size_t protocore_wave_encode_psid(uint32_t psid, uint8_t *out, size_t cap);
+embed_word protocore_wave_encode_psid(uint32_t psid, uint8_t *out, embed_word cap);
 
 /** @brief Decode a P-encoded PSID. @return octets consumed (1..4), or 0 if malformed; sets @p psid. */
-size_t protocore_wave_decode_psid(const uint8_t *in, size_t len, uint32_t *psid);
+embed_word protocore_wave_decode_psid(const uint8_t *in, embed_word len, uint32_t *psid);
 
 /**
  * @brief Build a WSMP data frame: WSMP header (version + PSID + a 1-byte length) then the payload.
@@ -58,18 +58,19 @@ size_t protocore_wave_decode_psid(const uint8_t *in, size_t len, uint32_t *psid)
  * @param cap     the capacity of @p out, in bytes.
  * @return the frame length, or 0 on overflow / bad args.
  */
-size_t protocore_wsmp_build(uint32_t psid, const uint8_t *payload, size_t payload_len, uint8_t *out, size_t cap);
+embed_word protocore_wsmp_build(uint32_t psid, const uint8_t *payload, embed_word payload_len, uint8_t *out,
+                                embed_word cap);
 
 /** @brief A parsed WSMP frame (payload points into the input). */
 typedef struct
 {
     uint32_t psid;
     const uint8_t *payload;
-    size_t payload_len;
+    embed_word payload_len;
 } WsmpFrame;
 
 /** @brief Parse a WSMP data frame. @return true if well-formed. */
-embed_bool protocore_wsmp_parse(const uint8_t *frame, size_t len, WsmpFrame *out);
+embed_bool protocore_wsmp_parse(const uint8_t *frame, embed_word len, WsmpFrame *out);
 
 /**
  * @brief Build a 1609.2 secured-message envelope header + payload: [version][contentType][payload...].
@@ -80,8 +81,8 @@ embed_bool protocore_wsmp_parse(const uint8_t *frame, size_t len, WsmpFrame *out
  * @param cap          the capacity of @p out, in bytes.
  * @return the length written (2 + payload_len), or 0 on overflow.
  */
-size_t protocore_wave_1609dot2_wrap(uint8_t content_type, const uint8_t *payload, size_t payload_len, uint8_t *out,
-                                    size_t cap);
+embed_word protocore_wave_1609dot2_wrap(uint8_t content_type, const uint8_t *payload, embed_word payload_len,
+                                        uint8_t *out, embed_word cap);
 
 EMBED_END_DECLS
 

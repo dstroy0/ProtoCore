@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -112,7 +112,7 @@ void protocore_pca9685_us_to_count(const uint8_t *work)
 void protocore_pca9685_set_pwm_bytes(const uint8_t *work)
 {
     uint8_t *buf = Pca9685V.set_pwm_bytes_args.buf;
-    size_t cap = Pca9685V.set_pwm_bytes_args.cap;
+    embed_word cap = Pca9685V.set_pwm_bytes_args.cap;
     uint8_t channel = Pca9685V.set_pwm_bytes_args.channel;
     uint16_t on = Pca9685V.set_pwm_bytes_args.on;
     uint16_t off = Pca9685V.set_pwm_bytes_args.off;

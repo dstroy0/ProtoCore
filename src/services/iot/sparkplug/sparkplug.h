@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -143,7 +143,7 @@ typedef struct
 typedef struct
 {
     const char *name; ///< name, field 1, or nullptr when the metric is addressed by alias
-    size_t name_len;
+    embed_word name_len;
     embed_bool has_alias;
     uint64_t alias; ///< alias, field 2
     embed_bool has_timestamp;
@@ -157,7 +157,7 @@ typedef struct
     double double_value;      ///< double_value, field 13
     embed_bool bool_value;    ///< boolean_value, field 14
     const char *string_value; ///< string_value bytes, field 15, un-terminated, or nullptr
-    size_t string_value_len;
+    embed_word string_value_len;
 } SpbMetricDecoded;
 
 /** @brief Sparkplug 3.0.0 sec 4.1 topic namespace elements, less the fixed namespace element. */
@@ -172,15 +172,15 @@ typedef struct
 /** @brief Where a built topic string lands. */
 typedef struct
 {
-    char *out;  ///< the buffer a topic build writes into
-    size_t cap; ///< how much room it has, the NUL included
+    char *out;      ///< the buffer a topic build writes into
+    embed_word cap; ///< how much room it has, the NUL included
 } SpbTopicOutArgs;
 
 /** @brief Where encoded Protocol Buffers octets land. */
 typedef struct
 {
-    uint8_t *buf; ///< the buffer a Payload or Metric build writes into
-    size_t cap;   ///< how many octets it holds
+    uint8_t *buf;   ///< the buffer a Payload or Metric build writes into
+    embed_word cap; ///< how many octets it holds
 } SpbOutArgs;
 
 /** @brief The Payload header fields a build stamps (Sparkplug 3.0.0 sec 6.4.5). */
@@ -194,15 +194,15 @@ typedef struct
 typedef struct
 {
     const SpbMetric *list; ///< the Metric array; a Metric build serializes list[0]
-    size_t count;          ///< how many of them a Payload build writes
+    embed_word count;      ///< how many of them a Payload build writes
 } SpbMetricsArgs;
 
 /** @brief The octets a decode reads, and the cursor an iteration carries across calls. */
 typedef struct
 {
     const uint8_t *buf; ///< the encoded Payload or Metric being read
-    size_t len;         ///< how many octets it holds
-    size_t cursor;      ///< the metrics iteration position; set 0 to start, advanced by each call
+    embed_word len;     ///< how many octets it holds
+    embed_word cursor;  ///< the metrics iteration position; set 0 to start, advanced by each call
 } SpbSourceArgs;
 
 /**
@@ -259,11 +259,11 @@ typedef struct
     SpbMetricsArgs metrics;    ///< what a build serializes
     SpbSourceArgs source;      ///< what a decode reads
     embed_bool ok;
-    size_t n;
+    embed_word n;
     SpbPayloadHeader header;
     SpbMetricDecoded metric;
     const uint8_t *metric_bytes;
-    size_t metric_len;
+    embed_word metric_len;
 } SparkplugVars;
 
 /** @brief The operands and the outcome. */

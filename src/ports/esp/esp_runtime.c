@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -61,7 +61,7 @@ void protocore_esp_state_end(struct _reent *state)
     {
         if (state->_mp->_freelist != NULL)
         {
-            for (size_t size_class = 0u; size_class < _Kmax; size_class++)
+            for (embed_word size_class = 0u; size_class < _Kmax; size_class++)
             {
                 runtime_numbers_free(state->_mp->_freelist[size_class]);
             }
@@ -247,10 +247,10 @@ void (*protocore_esp_new_handler_get(void))(void)
 }
 
 // Takes a block, and calls the handler of the program for as long as there is none and a handler exists.
-static void *runtime_block(size_t size)
+static void *runtime_block(embed_word size)
 {
     // The C++ standard asks for an address for a size of 0 too
-    const size_t asked = (size == 0u) ? 1u : size;
+    const embed_word asked = (size == 0u) ? 1u : size;
     void *block = heap_caps_malloc(asked, MALLOC_CAP_DEFAULT);
 
     while (block == NULL && s_new_handler != NULL)

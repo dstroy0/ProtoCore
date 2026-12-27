@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -46,9 +46,9 @@ typedef struct
 {
     const char *ns;
     const protocore_cfg_field *fields;
-    size_t n;
+    embed_word n;
     char *out;
-    size_t cap;
+    embed_word cap;
 } ConfigIoExportArgs;
 
 /** @brief What import takes: ns, fields, n, text, len. */
@@ -56,9 +56,9 @@ typedef struct
 {
     const char *ns;
     const protocore_cfg_field *fields;
-    size_t n;
+    embed_word n;
     const char *text;
-    size_t len;
+    embed_word len;
 } ConfigIoImportArgs;
 
 /**

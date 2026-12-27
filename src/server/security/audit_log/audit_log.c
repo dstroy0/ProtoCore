@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -95,7 +95,8 @@ static void chain_hash(uint8_t *work, const uint8_t prev[PROTOCORE_AUDIT_HASH_LE
     uint8_t mlen = (uint8_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = e->msg, .cap = PROTOCORE_AUDIT_MSG_LEN - 1);
     sha256.take(c, &mlen, 1);
     sha256.take(c, (const uint8_t *)e->msg, mlen);
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha256.finish(c), .size = (size_t)PROTOCORE_AUDIT_HASH_LEN);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha256.finish(c),
+               .size = (embed_word)PROTOCORE_AUDIT_HASH_LEN);
 }
 
 // The lowercase hex character for one nibble.
@@ -109,14 +110,14 @@ static char hex_digit(uint8_t nibble)
 
 // Append @p n JSON-escaped bytes of @p s into out[pos..cap); returns new pos, or
 // cap+1 on overflow (caller checks pos <= cap).
-static size_t json_escape(char *out, size_t pos, size_t cap, const char *s)
+static embed_word json_escape(char *out, embed_word pos, embed_word cap, const char *s)
 {
-    for (size_t i = 0; s[i]; i++)
+    for (embed_word i = 0; s[i]; i++)
     {
         unsigned char ch = (unsigned char)s[i];
         const char *esc = NULL;
         char ub[7];
-        size_t n;
+        embed_word n;
         if (ch == '"')
         {
             esc = "\\\"";
@@ -173,13 +174,13 @@ static size_t json_escape(char *out, size_t pos, size_t cap, const char *s)
     return pos;
 }
 
-static size_t hex_hash(char *out, size_t pos, size_t cap, const uint8_t *h)
+static embed_word hex_hash(char *out, embed_word pos, embed_word cap, const uint8_t *h)
 {
     if (pos + PROTOCORE_AUDIT_HASH_LEN * 2 > cap)
     {
         return cap + 1;
     }
-    for (size_t i = 0; i < PROTOCORE_AUDIT_HASH_LEN; i++)
+    for (embed_word i = 0; i < PROTOCORE_AUDIT_HASH_LEN; i++)
     {
         out[pos++] = hex_digit((uint8_t)((h[i] >> 4) & 0xF));
         out[pos++] = hex_digit((uint8_t)(h[i] & 0xF));
@@ -270,7 +271,7 @@ void protocore_audit_log_append(uint8_t *work)
     e->category = category;
     if (msg)
     {
-        size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = msg, .cap = PROTOCORE_AUDIT_MSG_LEN - 1);
+        embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = msg, .cap = PROTOCORE_AUDIT_MSG_LEN - 1);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->msg, .src = msg, .bytes = n);
         e->msg[n] = '\0';
     }
@@ -399,14 +400,14 @@ void protocore_audit_log_format(const uint8_t *work)
     AuditLogV.n = 0;
     const protocore_audit_entry *e = AuditLogV.format_args.entry;
     char *out = AuditLogV.format_args.out;
-    size_t cap = AuditLogV.format_args.cap;
+    embed_word cap = AuditLogV.format_args.cap;
 
     if (!e || !out || cap == 0)
     {
         AuditLogV.n = 0;
         return;
     }
-    size_t sb_out = 0;
+    embed_word sb_out = 0;
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "{\"seq\":");
     sb_out = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
                         .val = (uint32_t)((unsigned long)e->seq));
@@ -424,15 +425,15 @@ void protocore_audit_log_format(const uint8_t *work)
     // no wide chars) with always-valid args (protocore_audit_cat_name never returns null; the produced
     // text is bounded by PROTOCORE_AUDIT_MSG_LEN/PROTOCORE_AUDIT_HASH_LEN, both small fixed constants. Thus the
     // result can never approach INT_MAX either) - snprintf cannot signal an encoding error for it.
-    // The (size_t)head>=cap arm IS reachable and tested (test_format_fails_closed_all_stages's cap
+    // The (embed_word)head>=cap arm IS reachable and tested (test_format_fails_closed_all_stages's cap
     // sweep); gcovr has no sub-line exclusion granularity. Thus silencing the dead head<0 arm means
     // excluding the whole line's branch data.
-    if (head < 0 || (size_t)head >= cap)
+    if (head < 0 || (embed_word)head >= cap)
     {
         AuditLogV.n = 0;
         return;
     }
-    size_t pos = (size_t)head;
+    embed_word pos = (embed_word)head;
     pos = json_escape(out, pos, cap, e->msg);
     if (pos > cap)
     {
@@ -440,7 +441,7 @@ void protocore_audit_log_format(const uint8_t *work)
         return;
     }
     static const char mid[] = "\",\"hash\":\"";
-    size_t mid_len = sizeof(mid) - 1;
+    embed_word mid_len = sizeof(mid) - 1;
     if (pos + mid_len > cap)
     {
         AuditLogV.n = 0;
@@ -476,7 +477,7 @@ void protocore_audit_log_dump_json(uint8_t *work)
     (void)work;
     AuditLogV.n = 0;
     char *out = AuditLogV.dump_json_args.out;
-    size_t cap = AuditLogV.dump_json_args.cap;
+    embed_word cap = AuditLogV.dump_json_args.cap;
 
     if (!out || cap == 0)
     {
@@ -491,7 +492,7 @@ void protocore_audit_log_dump_json(uint8_t *work)
     int head;
     if (intact)
     {
-        size_t sb_out2 = 0;
+        embed_word sb_out2 = 0;
         sb_out2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out2,
                              .text = "{\"intact\":true,\"count\":");
         sb_out2 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out2,
@@ -502,7 +503,7 @@ void protocore_audit_log_dump_json(uint8_t *work)
     }
     else
     {
-        size_t sb_out3 = 0;
+        embed_word sb_out3 = 0;
         sb_out3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out3,
                              .text = "{\"intact\":false,\"first_broken\":");
         sb_out3 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out3,
@@ -518,16 +519,16 @@ void protocore_audit_log_dump_json(uint8_t *work)
     // Only head<0 is unreachable here, for the same reason as protocore_audit_format's identical guard:
     // both snprintf formats above are fixed ("%s...:[" with %u/%lu, no floating point, no wide
     // chars), the args are always valid, and the produced text is bounded by AUDIT_LOG_CTX(work)->count's small
-    // fixed max (PROTOCORE_AUDIT_LOG_ENTRIES). Thus it can never approach INT_MAX. The (size_t)head>=cap
+    // fixed max (PROTOCORE_AUDIT_LOG_ENTRIES). Thus it can never approach INT_MAX. The (embed_word)head>=cap
     // arm IS reachable and tested (test_dump_fails_closed_all_stages's cap sweep); gcovr has no
     // sub-line exclusion granularity. Thus silencing the dead head<0 arm means excluding the whole
     // line's branch data.
-    if (head < 0 || (size_t)head >= cap)
+    if (head < 0 || (embed_word)head >= cap)
     {
         AuditLogV.n = 0;
         return;
     }
-    size_t pos = (size_t)head;
+    embed_word pos = (embed_word)head;
 
     for (uint16_t i = 0; i < AUDIT_LOG_CTX(work)->count; i++)
     {
@@ -550,7 +551,7 @@ void protocore_audit_log_dump_json(uint8_t *work)
             AuditLogV.n = 0;
             return;
         }
-        pos += (size_t)n;
+        pos += (embed_word)n;
     }
     if (pos + 2 > cap)
     {

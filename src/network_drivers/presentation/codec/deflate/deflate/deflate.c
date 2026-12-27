@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -58,19 +58,20 @@ static inline int hash3(const uint8_t *p)
 // Walks the hash chain of position i, and gives the longest earlier match inside the window (RFC 1951 sec 4). The chain
 // is newest-first. Thus the walk stops at the first candidate outside the window, and on a match as long as the
 // lookahead allows. best_len stays 0 when no candidate matches.
-static void longest_match(const Tables *t, const uint8_t *src, size_t src_len, size_t i, int *best_len, int *best_dist)
+static void longest_match(const Tables *t, const uint8_t *src, embed_word src_len, embed_word i, int *best_len,
+                          int *best_dist)
 {
     uint16_t cand = t->head[hash3(src + i)];
     int chain = PROTOCORE_MAX_CHAIN;
-    size_t max_len = src_len - i;
-    if (max_len > (size_t)PROTOCORE_MAX_MATCH)
+    embed_word max_len = src_len - i;
+    if (max_len > (embed_word)PROTOCORE_MAX_MATCH)
     {
         max_len = PROTOCORE_MAX_MATCH;
     }
-    while (cand != PROTOCORE_NONE && chain > 0 && i - cand <= (size_t)PROTOCORE_WINDOW)
+    while (cand != PROTOCORE_NONE && chain > 0 && i - cand <= (embed_word)PROTOCORE_WINDOW)
     {
         chain--; // bound the hash-chain walk; decrement here, not in the && (no side effect in the condition)
-        size_t l = 0;
+        embed_word l = 0;
         while (l < max_len && src[cand + l] == src[i + l])
         {
             l++;
@@ -93,8 +94,8 @@ static void longest_match(const Tables *t, const uint8_t *src, size_t src_len, s
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, size_t src_len, uint8_t *dst,
-                                    size_t dst_cap, size_t *out_len, void *scratch, size_t scratch_len)
+DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, embed_word src_len, uint8_t *dst,
+                                    embed_word dst_cap, embed_word *out_len, void *scratch, embed_word scratch_len)
 {
     if (scratch_len < DEFLATE_SCRATCH_SIZE)
     {
@@ -119,7 +120,7 @@ DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, siz
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0, .bit_count = 1);
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 1, .bit_count = 2);
 
-    size_t i = 0;
+    embed_word i = 0;
     while (i < src_len)
     {
         int best_len = 0;
@@ -131,7 +132,7 @@ DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, siz
             longest_match(t, src, src_len, i, &best_len, &best_dist);
         }
 
-        size_t advance;
+        embed_word advance;
         if (best_len >= PROTOCORE_MIN_MATCH)
         {
             Rfc1951V.emit_match_args.w = &w;
@@ -142,7 +143,7 @@ DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, siz
             Rfc1951V.emit_match_args.len = best_len;
             Rfc1951V.emit_match_args.dist = best_dist;
             Rfc1951.emit_match(work);
-            advance = (size_t)best_len;
+            advance = (embed_word)best_len;
         }
         else
         {
@@ -158,7 +159,7 @@ DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, siz
         // later positions can reference them (only where PROTOCORE_MIN_MATCH bytes remain).
         // The byte comparison above always validates a candidate before use. Thus a
         // stale insert can only cost ratio, never correctness.
-        size_t end = i + advance;
+        embed_word end = i + advance;
         while (i < end)
         {
             if (i + PROTOCORE_MIN_MATCH <= src_len)

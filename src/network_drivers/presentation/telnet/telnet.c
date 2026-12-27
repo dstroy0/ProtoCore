@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -112,7 +112,7 @@ static void find_conn(uint8_t *work)
     }
 }
 
-static void command_send(uint8_t slot, const void *data, size_t n)
+static void command_send(uint8_t slot, const void *data, embed_word n)
 {
     ConnPoolV.slot = slot;
     ConnPool.active(protocore_conn_pool_span());
@@ -132,7 +132,7 @@ static void command_send(uint8_t slot, const void *data, size_t n)
 // (0xFF), so that the client does not read it as the start of a command (RFC 854). This sends
 // runs of other bytes directly, and "\xff\xff" for each IAC. Protocol commands (IAC WILL/DO/...)
 // use command_send directly, because their IAC is a command.
-static void data_send(uint8_t slot, const void *data, size_t n)
+static void data_send(uint8_t slot, const void *data, embed_word n)
 {
     ConnPoolV.slot = slot;
     ConnPool.active(protocore_conn_pool_span());
@@ -141,8 +141,8 @@ static void data_send(uint8_t slot, const void *data, size_t n)
         return;
     }
     const uint8_t *b = (const uint8_t *)data;
-    size_t start = 0;
-    for (size_t i = 0; i < n; i++)
+    embed_word start = 0;
+    for (embed_word i = 0; i < n; i++)
     {
         if (b[i] == 0xFF)
         {
@@ -357,7 +357,7 @@ void protocore_telnet_rx(uint8_t *work)
     const uint8_t slot = TelnetV.slot;
     Nvt *t = TELNET_CTX(work)->conn;
 
-    size_t count = sizeof(TELNET_CTX(work)->rx);
+    embed_word count = sizeof(TELNET_CTX(work)->rx);
     while (count == sizeof(TELNET_CTX(work)->rx) && t->used)
     {
         ConnPoolV.slot = slot;
@@ -365,7 +365,7 @@ void protocore_telnet_rx(uint8_t *work)
         ConnPoolV.io.cap = sizeof(TELNET_CTX(work)->rx);
         ConnPool.read(protocore_conn_pool_span());
         count = ConnPoolV.n;
-        for (size_t i = 0; i < count && t->used; i++)
+        for (embed_word i = 0; i < count && t->used; i++)
         {
             iac_octet(slot, t, TELNET_CTX(work)->rx[i]);
         }
@@ -382,7 +382,7 @@ void protocore_telnet_on_command(uint8_t *work)
 }
 
 // RFC 854: application output goes on the NVT data stream. Thus the send doubles a literal IAC.
-static void broadcast(uint8_t *work, const char *s, size_t n)
+static void broadcast(uint8_t *work, const char *s, embed_word n)
 {
     for (int i = 0; i < MAX_TELNET_CONNS; i++)
     {
@@ -416,8 +416,8 @@ void protocore_telnet_println(uint8_t *work)
 void protocore_telnet_frame(uint8_t *work)
 {
     char buf[TELNET_BUF_SIZE];
-    size_t n = EMBED_CALL(numer.build, NumerosCfg, .out = buf, .cap = sizeof(buf), .spec = TelnetV.out.spec,
-                          .vals = TelnetV.out.val, .nvals = TelnetV.out.nv);
+    embed_word n = EMBED_CALL(numer.build, NumerosCfg, .out = buf, .cap = sizeof(buf), .spec = TelnetV.out.spec,
+                              .vals = TelnetV.out.val, .nvals = TelnetV.out.nv);
     if (n > 0)
     {
         broadcast(work, buf, n);

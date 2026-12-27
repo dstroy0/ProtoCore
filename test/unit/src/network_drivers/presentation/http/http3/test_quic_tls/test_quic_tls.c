@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 server handshake state machine QUIC runs
@@ -51,7 +51,7 @@ void tearDown(void)
 static const uint8_t CERT_DER[8] = {0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02};
 
 static uint8_t g_ch[2048];
-static size_t g_ch_len;
+static embed_word g_ch_len;
 static uint8_t g_client_priv[32];
 static uint8_t g_client_pub[32];
 
@@ -63,7 +63,7 @@ static QuicTlsConfig g_cfg;
 typedef struct
 {
     uint8_t *buf;
-    size_t pos;
+    embed_word pos;
 } W;
 
 static void w8(W *w, uint8_t v)
@@ -75,7 +75,7 @@ static void w16(W *w, uint16_t v)
     w8(w, (uint8_t)(v >> 8));
     w8(w, (uint8_t)v);
 }
-static void wn(W *w, const uint8_t *b, size_t n)
+static void wn(W *w, const uint8_t *b, embed_word n)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (w->buf + w->pos), .src = (b), .bytes = (n));
     w->pos += n;
@@ -124,7 +124,7 @@ static void pqc_client_keys(void)
 static const ChOpts CH_FULL = {EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE};
 
 // RFC 8446 sec 4.1.2 ClientHello, with the extensions this server reads.
-static size_t build_client_hello(uint8_t *out, const ChOpts *o)
+static embed_word build_client_hello(uint8_t *out, const ChOpts *o)
 {
     uint8_t tp[256];
     QuicTransportParams params;
@@ -136,12 +136,12 @@ static size_t build_client_hello(uint8_t *out, const ChOpts *o)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = params.initial_scid, .src = SCID, .bytes = sizeof(SCID));
     params.initial_scid[0] ^= o->other_scid ? 1u : 0u;
     params.has_retry_scid = o->server_param;
-    size_t quic_tp_n = QuicTp.encode(quic_tp_work, &params, tp, sizeof(tp));
-    size_t tp_len = quic_tp_n;
+    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &params, tp, sizeof(tp));
+    embed_word tp_len = quic_tp_n;
 
     W w = {out, 0};
     w8(&w, TLS_HS_CLIENT_HELLO);
-    size_t hs_at = w.pos;
+    embed_word hs_at = w.pos;
     w8(&w, 0);
     w8(&w, 0);
     w8(&w, 0);
@@ -157,7 +157,7 @@ static size_t build_client_hello(uint8_t *out, const ChOpts *o)
     w8(&w, 1);                                                           // legacy_compression_methods
     w8(&w, 0);
 
-    size_t ext_at = w.pos;
+    embed_word ext_at = w.pos;
     w16(&w, 0);
 
     w16(&w, 0x002b); // supported_versions
@@ -238,10 +238,10 @@ static size_t build_client_hello(uint8_t *out, const ChOpts *o)
         wn(&w, tp, tp_len);
     }
 
-    size_t ext_len = w.pos - ext_at - 2;
+    embed_word ext_len = w.pos - ext_at - 2;
     out[ext_at] = (uint8_t)(ext_len >> 8);
     out[ext_at + 1] = (uint8_t)ext_len;
-    size_t hs_len = w.pos - hs_at - 3;
+    embed_word hs_len = w.pos - hs_at - 3;
     out[hs_at] = (uint8_t)(hs_len >> 16);
     out[hs_at + 1] = (uint8_t)(hs_len >> 8);
     out[hs_at + 2] = (uint8_t)hs_len;
@@ -275,7 +275,7 @@ static void server_start(void)
 }
 
 // Give the ClientHello in g_ch to the server.
-static size_t feed_built(void)
+static embed_word feed_built(void)
 {
     QuicTlsServerV.recv_crypto_args.qt = &g_qt;
     QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_INITIAL;
@@ -285,7 +285,7 @@ static size_t feed_built(void)
     return QuicTlsServerV.n;
 }
 
-static size_t feed_client_hello(const ChOpts *o)
+static embed_word feed_client_hello(const ChOpts *o)
 {
     server_start();
     g_ch_len = build_client_hello(g_ch, o);
@@ -296,14 +296,14 @@ static size_t feed_client_hello(const ChOpts *o)
 // reads it after the call, because C gives the arguments of one call no order.
 static void feed_whole_client_hello(const ChOpts *o)
 {
-    const size_t took = feed_client_hello(o);
+    const embed_word took = feed_client_hello(o);
     TEST_ASSERT_EQUAL_UINT(g_ch_len, took);
 }
 
 // The length of the handshake message at @p p (4-octet header + 24-bit body length).
-static size_t msg_len(const uint8_t *p)
+static embed_word msg_len(const uint8_t *p)
 {
-    return 4u + (((size_t)p[1] << 16) | ((size_t)p[2] << 8) | p[3]);
+    return 4u + (((embed_word)p[1] << 16) | ((embed_word)p[2] << 8) | p[3]);
 }
 
 // RFC 8446 sec 4.4 fixes the server's flight order after the ServerHello: EncryptedExtensions,
@@ -314,7 +314,7 @@ void test_rfc8446_server_flight_order(void)
     feed_whole_client_hello(&CH_FULL);
     TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
 
-    size_t n = 0;
+    embed_word n = 0;
     QuicTlsServerV.flight_args.qt = &g_qt;
     QuicTlsServerV.flight_args.level = QUIC_ENC_INITIAL;
     QuicTlsServerV.flight_args.len = &n;
@@ -331,8 +331,8 @@ void test_rfc8446_server_flight_order(void)
     const uint8_t *hs = QuicTlsServerV.bytes;
     static const uint8_t ORDER[4] = {TLS_HS_ENCRYPTED_EXTENSIONS, TLS_HS_CERTIFICATE, TLS_HS_CERTIFICATE_VERIFY,
                                      TLS_HS_FINISHED};
-    size_t off = 0;
-    for (size_t i = 0; i < 4; i++)
+    embed_word off = 0;
+    for (embed_word i = 0; i < 4; i++)
     {
         TEST_ASSERT_TRUE(off + 4 <= n);
         TEST_ASSERT_EQUAL_HEX8(ORDER[i], hs[off]);
@@ -381,7 +381,7 @@ void test_rfc8446_server_flight_order(void)
 void test_rfc8446_server_hello_fields(void)
 {
     feed_whole_client_hello(&CH_FULL);
-    size_t n = 0;
+    embed_word n = 0;
     QuicTlsServerV.flight_args.qt = &g_qt;
     QuicTlsServerV.flight_args.level = QUIC_ENC_INITIAL;
     QuicTlsServerV.flight_args.len = &n;
@@ -425,13 +425,13 @@ void test_handshake_interop_round_trip(void)
     feed_whole_client_hello(&CH_FULL);
     TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
 
-    size_t sh_len = 0;
+    embed_word sh_len = 0;
     QuicTlsServerV.flight_args.qt = &g_qt;
     QuicTlsServerV.flight_args.level = QUIC_ENC_INITIAL;
     QuicTlsServerV.flight_args.len = &sh_len;
     QuicTlsServer.flight(quic_tls_work);
     const uint8_t *sh = QuicTlsServerV.bytes;
-    size_t hs_len = 0;
+    embed_word hs_len = 0;
     QuicTlsServerV.flight_args.qt = &g_qt;
     QuicTlsServerV.flight_args.level = QUIC_ENC_HANDSHAKE;
     QuicTlsServerV.flight_args.len = &hs_len;
@@ -448,7 +448,7 @@ void test_handshake_interop_round_trip(void)
     sha256.begin(tr);
     sha256.take(tr, g_ch, g_ch_len);
     sha256.take(tr, sh, sh_len);
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(tr), .size = (embed_word)IDEMIP_SHA256_LEN);
 
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &ks;
@@ -477,13 +477,13 @@ void test_handshake_interop_round_trip(void)
 
     // the server's Finished, checked against a verify_data computed here over
     // Transcript-Hash(ClientHello .. CertificateVerify) - RFC 8446 sec 4.4.4
-    size_t fin_at = 0;
-    for (size_t i = 0; i < 3; i++)
+    embed_word fin_at = 0;
+    for (embed_word i = 0; i < 3; i++)
     {
         sha256.take(tr, hs + fin_at, msg_len(hs + fin_at));
         fin_at += msg_len(hs + fin_at);
     }
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(tr), .size = (embed_word)IDEMIP_SHA256_LEN);
     uint8_t verify[32];
     Tls13KsV.bind.ks = &ks;
     Tls13KsV.bind.s = ks_store;
@@ -497,7 +497,7 @@ void test_handshake_interop_round_trip(void)
 
     // Transcript-Hash(ClientHello .. server Finished) keys the application secrets
     sha256.take(tr, hs + fin_at, msg_len(hs + fin_at));
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(tr), .size = (embed_word)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &ks;
     Tls13KsV.bind.s = ks_store;
     Tls13KsV.step.ch_sfin_hash = hash;
@@ -586,7 +586,7 @@ void test_negotiation_failures(void)
     } CASES[6];
     static const char *const WHY[6] = {"no TLS 1.3",      "no AES-128-GCM-SHA256", "no ed25519",
                                        "no x25519 group", "no key_share",          "no h3 ALPN"};
-    for (size_t i = 0; i < 6; i++)
+    for (embed_word i = 0; i < 6; i++)
     {
         CASES[i].o = CH_FULL;
     }
@@ -603,12 +603,12 @@ void test_negotiation_failures(void)
     CASES[5].o.alpn_h3 = EMBED_FALSE;
     CASES[5].alert = 120; // no_application_protocol, RFC 7301 sec 3.2
 
-    for (size_t i = 0; i < 6; i++)
+    for (embed_word i = 0; i < 6; i++)
     {
         (void)feed_client_hello(&CASES[i].o);
         TEST_ASSERT_EQUAL_INT_MESSAGE(QTLS_FAILED, g_qt.state, WHY[i]);
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(CASES[i].alert, g_qt.alert, WHY[i]);
-        size_t n = 1;
+        embed_word n = 1;
         QuicTlsServerV.flight_args.qt = &g_qt;
         QuicTlsServerV.flight_args.level = QUIC_ENC_HANDSHAKE;
         QuicTlsServerV.flight_args.len = &n;
@@ -712,7 +712,7 @@ void test_malformed_client_hello(void)
 static uint8_t tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
 
 // The bytes that the server owes at @p level, and their count in @p len.
-static const uint8_t *server_flight(int level, size_t *len)
+static const uint8_t *server_flight(int level, embed_word *len)
 {
     *len = 0u;
     QuicTlsServerV.flight_args.qt = &g_qt;
@@ -723,7 +723,7 @@ static const uint8_t *server_flight(int level, size_t *len)
 }
 
 // Parse the ServerHello or HelloRetryRequest of @p len octets at @p sh into @p out.
-static void parse_server_hello(const uint8_t *sh, size_t len, Tls13ServerHello *out)
+static void parse_server_hello(const uint8_t *sh, embed_word len, Tls13ServerHello *out)
 {
     Tls13MsgV.parse_server_hello_args.msg = sh;
     Tls13MsgV.parse_server_hello_args.len = len;
@@ -781,7 +781,7 @@ void test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends(void)
     o.pqc_share = EMBED_TRUE;
     feed_whole_client_hello(&o);
     TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
-    size_t sh_len = 0u;
+    embed_word sh_len = 0u;
     const uint8_t *sh = server_flight(QUIC_ENC_INITIAL, &sh_len);
     Tls13ServerHello parsed;
     parse_server_hello(sh, sh_len, &parsed);
@@ -793,7 +793,7 @@ void test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends(void)
     sha256.take(hash_work, g_ch, g_ch_len);
     sha256.take(hash_work, sh, sh_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(hash_work),
-               .size = (size_t)IDEMIP_SHA256_LEN);
+               .size = (embed_word)IDEMIP_SHA256_LEN);
     hybrid_keys_agree(&parsed, hash);
 #else
     TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
@@ -811,7 +811,7 @@ void test_pqc_the_hybrid_takes_its_own_x25519_key(void)
     o.x25519_other = EMBED_TRUE;
     feed_whole_client_hello(&o);
     TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
-    size_t sh_len = 0u;
+    embed_word sh_len = 0u;
     const uint8_t *sh = server_flight(QUIC_ENC_INITIAL, &sh_len);
     Tls13ServerHello parsed;
     parse_server_hello(sh, sh_len, &parsed);
@@ -823,7 +823,7 @@ void test_pqc_the_hybrid_takes_its_own_x25519_key(void)
     sha256.take(hash_work, g_ch, g_ch_len);
     sha256.take(hash_work, sh, sh_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(hash_work),
-               .size = (size_t)IDEMIP_SHA256_LEN);
+               .size = (embed_word)IDEMIP_SHA256_LEN);
     hybrid_keys_agree(&parsed, hash);
 #else
     TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
@@ -841,11 +841,11 @@ void test_pqc_a_hello_retry_request_asks_for_the_hybrid_share(void)
     ChOpts o = CH_FULL;
     o.pqc_group = EMBED_TRUE;
     static uint8_t ch1[2048];
-    const size_t ch1_len = feed_client_hello(&o);
+    const embed_word ch1_len = feed_client_hello(&o);
     TEST_ASSERT_EQUAL_UINT(g_ch_len, ch1_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ch1, .src = g_ch, .bytes = ch1_len);
     TEST_ASSERT_EQUAL_INT(QTLS_START, g_qt.state);
-    size_t hrr_len = 0u;
+    embed_word hrr_len = 0u;
     const uint8_t *hrr_at = server_flight(QUIC_ENC_INITIAL, &hrr_len);
     static uint8_t hrr[512];
     TEST_ASSERT_TRUE(hrr_len > 0u && hrr_len <= sizeof(hrr));
@@ -864,12 +864,12 @@ void test_pqc_a_hello_retry_request_asks_for_the_hybrid_share(void)
     QuicTlsServer.recv_crypto(quic_tls_work);
     TEST_ASSERT_EQUAL_UINT(g_ch_len, QuicTlsServerV.n);
     TEST_ASSERT_EQUAL_INT(QTLS_WAIT_FINISHED, g_qt.state);
-    size_t stream_len = 0u;
+    embed_word stream_len = 0u;
     const uint8_t *stream = server_flight(QUIC_ENC_INITIAL, &stream_len);
     TEST_ASSERT_TRUE(stream_len > hrr_len);
     TEST_ASSERT_EQUAL_MEMORY(hrr, stream, hrr_len);
     const uint8_t *const sh = stream + hrr_len;
-    const size_t sh_len = stream_len - hrr_len;
+    const embed_word sh_len = stream_len - hrr_len;
     parse_server_hello(sh, sh_len, &parsed);
     TEST_ASSERT_FALSE(parsed.is_hrr);
 
@@ -879,7 +879,7 @@ void test_pqc_a_hello_retry_request_asks_for_the_hybrid_share(void)
     sha256.begin(hash_work);
     sha256.take(hash_work, ch1, ch1_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = mh + 4, .at = sha256.finish(hash_work),
-               .size = (size_t)IDEMIP_SHA256_LEN);
+               .size = (embed_word)IDEMIP_SHA256_LEN);
     uint8_t hash[32];
     sha256.begin(hash_work);
     sha256.take(hash_work, mh, sizeof(mh));
@@ -887,7 +887,7 @@ void test_pqc_a_hello_retry_request_asks_for_the_hybrid_share(void)
     sha256.take(hash_work, g_ch, g_ch_len);
     sha256.take(hash_work, sh, sh_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(hash_work),
-               .size = (size_t)IDEMIP_SHA256_LEN);
+               .size = (embed_word)IDEMIP_SHA256_LEN);
     hybrid_keys_agree(&parsed, hash);
 #else
     TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
@@ -921,14 +921,14 @@ void test_transport_parameters_that_do_not_decode_are_refused(void)
     static const uint8_t HEAD[2] = {TLS_EXT_QUIC_TRANSPORT_PARAMS >> 8, TLS_EXT_QUIC_TRANSPORT_PARAMS & 0xFF};
     server_start();
     g_ch_len = build_client_hello(g_ch, &CH_FULL);
-    size_t at = g_ch_len;
+    embed_word at = g_ch_len;
     do
     {
         at--; // the extension is the last one
         TEST_ASSERT_TRUE(at > 0u);
     } while (EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_ch + at, .other = HEAD, .bytes = sizeof(HEAD)) != 0);
     g_ch[at + 5] = 0x3Fu; // the length of the first parameter is past the end
-    for (size_t i = at + 6u; i < g_ch_len; i++)
+    for (embed_word i = at + 6u; i < g_ch_len; i++)
     {
         g_ch[i] = 0xFFu;
     }
@@ -943,8 +943,8 @@ void test_transport_parameters_that_do_not_decode_are_refused(void)
 // Write zero over each copy of the client's X25519 key in g_ch. The point of 32 zero octets has a small order.
 static void zero_the_x25519_key(void)
 {
-    size_t found = 0u;
-    for (size_t at = 0u; at + sizeof(g_client_pub) <= g_ch_len; at++)
+    embed_word found = 0u;
+    for (embed_word at = 0u; at + sizeof(g_client_pub) <= g_ch_len; at++)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_ch + at, .other = g_client_pub, .bytes = 32u) == 0)
         {
@@ -987,7 +987,7 @@ void test_pqc_a_wrong_hybrid_share(void)
     o.pqc_share = EMBED_TRUE;
     server_start();
     g_ch_len = build_client_hello(g_ch, &o);
-    size_t at = 0u;
+    embed_word at = 0u;
     while (EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_ch + at, .other = g_mlkem_ek, .bytes = 32u) != 0)
     {
         at++;
@@ -1012,10 +1012,10 @@ void test_a_certificate_that_does_not_fit_ends_the_handshake(void)
 {
     static uint8_t cert[PROTOCORE_H3_CRYPTO_BUF + 1];
     (void)feed_client_hello(&CH_FULL);
-    const size_t others = g_qt.flight_hs_len - sizeof(CERT_DER); // each octet of the flight that is no certificate
-    const size_t room = PROTOCORE_H3_CRYPTO_BUF - others;
-    const size_t size[5] = {room, room + 1u, room + 36u, room + 36u + 68u, sizeof(cert)};
-    for (size_t i = 0u; i < 5u; i++)
+    const embed_word others = g_qt.flight_hs_len - sizeof(CERT_DER); // each octet of the flight that is no certificate
+    const embed_word room = PROTOCORE_H3_CRYPTO_BUF - others;
+    const embed_word size[5] = {room, room + 1u, room + 36u, room + 36u + 68u, sizeof(cert)};
+    for (embed_word i = 0u; i < 5u; i++)
     {
         server_start();
         g_qt.cfg.cert_der = cert;
@@ -1041,7 +1041,7 @@ void test_a_finished_of_a_wrong_length_is_refused(void)
     static const uint8_t OTHER[5] = {TLS_HS_CERTIFICATE, 0, 0, 1, 0};
     const uint8_t *const EACH[2] = {SHORT_FINISHED, OTHER};
     static const uint8_t ALERT[2] = {50, 10}; // decode_error, unexpected_message
-    for (size_t i = 0u; i < 2u; i++)
+    for (embed_word i = 0u; i < 2u; i++)
     {
         (void)feed_client_hello(&CH_FULL);
         QuicTlsServerV.recv_crypto_args.level = QUIC_ENC_HANDSHAKE;
@@ -1063,7 +1063,7 @@ void test_a_finished_of_a_wrong_length_is_refused(void)
 // No flight has the level of the application, and no key is there before its step of the handshake.
 void test_a_level_with_no_flight_and_no_key(void)
 {
-    size_t n = 1u;
+    embed_word n = 1u;
     server_start();
     QuicTlsServerV.flight_args.qt = &g_qt;
     QuicTlsServerV.flight_args.level = QUIC_ENC_APP;
@@ -1072,7 +1072,7 @@ void test_a_level_with_no_flight_and_no_key(void)
     TEST_ASSERT_EQUAL_UINT(0u, n);
     TEST_ASSERT_NULL(QuicTlsServerV.bytes);
     static const int LEVEL[3] = {QUIC_ENC_INITIAL, QUIC_ENC_HANDSHAKE, QUIC_ENC_APP};
-    for (size_t i = 0u; i < 3u; i++)
+    for (embed_word i = 0u; i < 3u; i++)
     {
         QuicTlsServerV.keys_args.qt = &g_qt;
         QuicTlsServerV.keys_args.level = LEVEL[i];
@@ -1091,7 +1091,7 @@ void test_the_parameters_of_the_client_must_match(void)
     each[1].short_scid = EMBED_TRUE;
     each[2].other_scid = EMBED_TRUE;
     each[3].server_param = EMBED_TRUE;
-    for (size_t i = 0u; i < 4u; i++)
+    for (embed_word i = 0u; i < 4u; i++)
     {
         (void)feed_client_hello(&each[i]);
         TEST_ASSERT_EQUAL_INT(QTLS_FAILED, g_qt.state);

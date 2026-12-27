@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -110,7 +110,7 @@ int host_peer_syn_held(uint16_t port);
 void host_peer_handshake_finish(int conn);
 
 /** @brief Send @p len octets of data on connection @p conn. The octets that the window of the stack takes go out. */
-size_t host_peer_send(int conn, const void *data, size_t len);
+embed_word host_peer_send(int conn, const void *data, embed_word len);
 
 /** @brief Send a FIN on connection @p conn. */
 void host_peer_close(int conn);
@@ -213,7 +213,7 @@ void host_peer_link_set(embed_bool up);
 embed_bool host_peer_udp_bound(uint16_t port);
 
 /** @brief Send one UDP datagram from the peer, from @p src_port to @p dst_port of the stack. */
-void host_peer_udp_send(uint16_t src_port, uint16_t dst_port, const void *data, size_t len);
+void host_peer_udp_send(uint16_t src_port, uint16_t dst_port, const void *data, embed_word len);
 
 /**
  * @brief Send the UDP datagram "opts" from the peer to @p dst_port of the stack, with IPv4 options (RFC 791 sec 3.1).
@@ -298,7 +298,7 @@ typedef struct
 {
     unsigned count; ///< the messages
     uint32_t dst;   ///< the destination address
-    size_t len;     ///< the octets of the message, with its header
+    embed_word len; ///< the octets of the message, with its header
     uint8_t type;   ///< the Type (RFC 792)
     uint8_t code;   ///< the Code
     uint8_t tos;    ///< the TOS octet of the IPv4 header
@@ -337,7 +337,7 @@ typedef struct
     const uint8_t *data;           ///< the data behind the UDP header
     uint16_t len;                  ///< the octets of the data: HOST_PEER_FRAGMENTS_MAX at most
     const HostPeerFragment *parts; ///< the fragments, in the order that they go out. The offsets count the UDP header
-    size_t count;                  ///< the fragments
+    embed_word count;              ///< the fragments
     embed_bool options;            ///< a Destination Options header goes before each Fragment header (RFC 8200 sec 4.5)
 } HostPeerFragments;
 
@@ -345,7 +345,7 @@ typedef struct
 void host_peer_fragments_send(const HostPeerFragments *datagram);
 
 /** @brief Sends the stack an ICMP Echo Request of @p len octets with the TOS octet @p tos (RFC 792). */
-void host_peer_ping(uint8_t tos, size_t len);
+void host_peer_ping(uint8_t tos, embed_word len);
 
 /** @brief The ICMPv4 messages of the stack. */
 HostPeerIcmp4 host_peer_icmp4(void);
@@ -450,7 +450,7 @@ void host_peer_ra_flags_send(uint8_t flags);
  *
  * @return the octets of the option, 0 for no option 61 or for an option longer than @p cap
  */
-size_t host_peer_dhcp_client_id(uint8_t *out, size_t cap);
+embed_word host_peer_dhcp_client_id(uint8_t *out, embed_word cap);
 
 /** @brief The Router Solicitations (RFC 4861 sec 6.3.7) that the stack sent since the case began. */
 unsigned host_peer_router_solicits(void);
@@ -576,7 +576,7 @@ void host_peer_igmp_query(void);
  * @brief Send one UDP datagram from the global IPv6 address of the peer to the IPv6 address @p dst, at @p dst_port.
  *        The address @p dst is a group or a unicast address.
  */
-void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_port, const void *data, size_t len);
+void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_port, const void *data, embed_word len);
 
 /**
  * @brief Send the UDP datagram "opts" from the peer to @p dst_port of the IPv6 address @p dst, behind a Destination
@@ -626,19 +626,19 @@ typedef struct
 } protocore_net_host_dgram;
 
 extern uint8_t protocore_net_host_tx[PROTOCORE_NET_HOST_TXCAP];
-extern size_t protocore_net_host_tx_len;
+extern embed_word protocore_net_host_tx_len;
 extern protocore_net_host_dgram protocore_net_host_dgrams[PROTOCORE_NET_HOST_DGRAMS];
-extern size_t protocore_net_host_dgram_n;
-extern size_t protocore_net_host_dgram_sent;
+extern embed_word protocore_net_host_dgram_n;
+extern embed_word protocore_net_host_dgram_sent;
 
 /** @brief The TCP data that the stack sent since the last reset, with a terminator after it. */
 const char *tcp_captured(void);
-size_t tcp_captured_len(void);
+embed_word tcp_captured_len(void);
 void tcp_capture_reset(void);
 void tcp_capture_disable(void);
 
 /** @brief The TCP data that the stack sent, and its length. */
-const uint8_t *protocore_net_host_sent(size_t *len);
+const uint8_t *protocore_net_host_sent(embed_word *len);
 
 /** @brief Open a connection from the peer to the test listener of the stack. The block of the stack, or NULL. */
 protocore_pcb *host_peer_test_open(void);
@@ -657,7 +657,7 @@ protocore_pcb *protocore_net_host_pcb(void);
  * @brief Arm the response that the peer sends as a server. The first request of the stack on a connection to the peer
  *        draws the response, and a FIN after it. @p data stays the caller's [BORROWS].
  */
-void protocore_net_host_arm_reply(const void *data, size_t len);
+void protocore_net_host_arm_reply(const void *data, embed_word len);
 
 /** @brief Drop the armed response. */
 void protocore_net_host_reply_reset(void);
@@ -669,9 +669,9 @@ protocore_net_err protocore_net_host_deliver(protocore_pcb *p, const void *data,
 protocore_net_err protocore_net_host_close_peer(protocore_pcb *p);
 
 /** @brief The UDP datagrams that the stack sent. */
-size_t protocore_net_host_udp_count(void);
-size_t protocore_net_host_udp_sent(void);
-const protocore_net_host_dgram *protocore_net_host_udp_at(size_t i);
+embed_word protocore_net_host_udp_count(void);
+embed_word protocore_net_host_udp_sent(void);
+const protocore_net_host_dgram *protocore_net_host_udp_at(embed_word i);
 void protocore_net_host_udp_reset(void);
 
 /**

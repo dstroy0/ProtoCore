@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,7 +37,7 @@ static const mmgr_field CSRF_TOKEN[] = {MMGR_STR, {MMGR_FK_LIT, 0, 1, "."}, MMGR
 typedef struct
 {
     uint8_t secret[32];
-    size_t secret_len;
+    embed_word secret_len;
     uint64_t counter;
 } CsrfCtx;
 
@@ -77,7 +77,7 @@ static void hex_of(const uint8_t *in, uint32_t n, char *out)
 }
 
 // Hex of the truncated HMAC-SHA256(secret, nonce) into sig_hex (2*CSRF_SIG_BYTES + 1).
-static void sign_nonce(uint8_t *work, const uint8_t *nonce, size_t nlen, char *sig_hex)
+static void sign_nonce(uint8_t *work, const uint8_t *nonce, embed_word nlen, char *sig_hex)
 {
     const CsrfCtx *c = CSRF_CTX(work);
     sha256.hmac_begin(CSRF_MAC(work), c->secret, c->secret_len);
@@ -124,7 +124,7 @@ void protocore_csrf_set_secret(uint8_t *work)
         CsrfV.ok = EMBED_TRUE;
         return;
     }
-    const size_t len = CsrfV.secret_args.len;
+    const embed_word len = CsrfV.secret_args.len;
     c->secret_len = len > sizeof(c->secret) ? sizeof(c->secret) : len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->secret, .src = secret, .bytes = c->secret_len);
     CsrfV.ok = EMBED_TRUE;
@@ -146,7 +146,7 @@ void protocore_csrf_issue(uint8_t *work)
 
     uint8_t nonce[CSRF_NONCE_BYTES];
     uint64_t n = ++c->counter;
-    for (size_t i = 0; i < CSRF_NONCE_BYTES; i++)
+    for (embed_word i = 0; i < CSRF_NONCE_BYTES; i++)
     {
         nonce[i] = (uint8_t)(n >> (8 * i));
     }
@@ -185,7 +185,7 @@ void protocore_csrf_verify(uint8_t *work)
         return;
     }
 
-    size_t nhexlen = (size_t)(dot - token);
+    embed_word nhexlen = (embed_word)(dot - token);
     if (nhexlen != CSRF_NONCE_BYTES * 2)
     {
         return;

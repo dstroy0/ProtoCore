@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SCPI / IEEE 488.2 codec (services/instrumentation/scpi/scpi.h).
@@ -32,7 +32,7 @@ void test_scpi99_exact_short_or_long_form_only(void)
 {
     static const char *const ACCEPT[] = {"SYST:ERR?", "SYSTEM:ERROR?", "SYST:ERROR?", "SYSTEM:ERR?",
                                          "syst:err?", "SySt:ErR?"}; // sec 6.2.1: matching is case-insensitive
-    for (size_t i = 0; i < sizeof(ACCEPT) / sizeof(ACCEPT[0]); i++)
+    for (embed_word i = 0; i < sizeof(ACCEPT) / sizeof(ACCEPT[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(
             protocore_scpi_match(ACCEPT[i],
@@ -51,7 +51,7 @@ void test_scpi99_exact_short_or_long_form_only(void)
         "SYST:ERRO?",   // The second node, between its forms.
         "SYST:ERRORS?", // Past the long form of the second node.
     };
-    for (size_t i = 0; i < sizeof(REJECT) / sizeof(REJECT[0]); i++)
+    for (embed_word i = 0; i < sizeof(REJECT) / sizeof(REJECT[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             protocore_scpi_match(REJECT[i],
@@ -169,7 +169,7 @@ void test_numeric_response_forms(void)
         {"1E3", 1000.0},    {"1e3", 1000.0}, {"1.5E3", 1500.0}, {"1.5E+3", 1500.0}, {"1.5E-3", 0.0015},
         {"-2.5E2", -250.0},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         double v = 12345.0;
         TEST_ASSERT_TRUE_MESSAGE(
@@ -203,7 +203,7 @@ void test_scpi99_special_numeric_values(void)
 void test_malformed_numbers_are_refused(void)
 {
     static const char *const BAD[] = {"", "-", "+", ".", "E3", "1E", "1E+", "abc", "1.2.3", "1 2", "1V", "0x10", "--1"};
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         double v = 0.0;
         TEST_ASSERT_FALSE_MESSAGE(
@@ -220,11 +220,11 @@ void test_malformed_numbers_are_refused(void)
 void test_real_format_round_trips(void)
 {
     static const double VALUES[] = {0.0, 1.0, -1.0, 1.5, -0.001, 12345.678, 1e-6, 1e12, -3.25e-9};
-    for (size_t i = 0; i < sizeof(VALUES) / sizeof(VALUES[0]); i++)
+    for (embed_word i = 0; i < sizeof(VALUES) / sizeof(VALUES[0]); i++)
     {
         char buf[32];
         double back = 0.0;
-        size_t n = protocore_scpi_fmt_real(buf, sizeof(buf), VALUES[i]);
+        embed_word n = protocore_scpi_fmt_real(buf, sizeof(buf), VALUES[i]);
         TEST_ASSERT_TRUE(n > 0);
         TEST_ASSERT_TRUE_MESSAGE(protocore_scpi_parse_number(buf, n, &back), buf);
         double tol = (VALUES[i] < 0 ? -VALUES[i] : VALUES[i]) * 1e-6;
@@ -252,7 +252,7 @@ void test_boolean_responses(void)
     TEST_ASSERT_TRUE(b);
 
     static const char *const BAD[] = {"", "2", "01", "TRUE", "FALSE", "ONN", "O"};
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             protocore_scpi_parse_bool(
@@ -291,7 +291,7 @@ void test_string_responses(void)
         "\"HELLO'", // mismatched quote characters
         "\"",       // one octet
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_EQUAL_UINT_MESSAGE(0u,
                                        protocore_scpi_parse_string(BAD[i],
@@ -314,8 +314,8 @@ void test_ieee4882_definite_length_block(void)
 {
     static const uint8_t BLOCK[] = "#210ABCDEFGHIJ";
     const uint8_t *data = NULL;
-    size_t dlen = 0;
-    size_t consumed = 0;
+    embed_word dlen = 0;
+    embed_word consumed = 0;
     TEST_ASSERT_TRUE(protocore_scpi_parse_block(BLOCK, sizeof(BLOCK) - 1, &data, &dlen, &consumed));
     TEST_ASSERT_EQUAL_UINT(10u, dlen);
     TEST_ASSERT_EQUAL_UINT(14u, consumed); // '#' + '2' + "10" + 10 data octets
@@ -346,8 +346,8 @@ void test_ieee4882_indefinite_length_block(void)
 {
     static const uint8_t BLOCK[] = "#0ABCDE\n";
     const uint8_t *data = NULL;
-    size_t dlen = 0;
-    size_t consumed = 0;
+    embed_word dlen = 0;
+    embed_word consumed = 0;
     TEST_ASSERT_TRUE(protocore_scpi_parse_block(BLOCK, sizeof(BLOCK) - 1, &data, &dlen, &consumed));
     TEST_ASSERT_EQUAL_UINT(5u, dlen);
     TEST_ASSERT_EQUAL_UINT(8u, consumed);
@@ -362,11 +362,11 @@ void test_ieee4882_indefinite_length_block(void)
 void test_block_refuses_malformed_and_truncated(void)
 {
     const uint8_t *data = NULL;
-    size_t dlen = 0;
-    size_t consumed = 0;
+    embed_word dlen = 0;
+    embed_word consumed = 0;
 
     static const uint8_t GOOD[] = "#210ABCDEFGHIJ";
-    for (size_t shorter = 0; shorter < sizeof(GOOD) - 1; shorter++)
+    for (embed_word shorter = 0; shorter < sizeof(GOOD) - 1; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_scpi_parse_block(GOOD, shorter, &data, &dlen, &consumed));
     }
@@ -376,8 +376,8 @@ void test_block_refuses_malformed_and_truncated(void)
         (const uint8_t *)"#X10AB",         // the width digit is not a digit
         (const uint8_t *)"#2XYABCDEFGHIJ", // the length digits are not digits
     };
-    static const size_t BAD_LEN[] = {13, 6, 14};
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    static const embed_word BAD_LEN[] = {13, 6, 14};
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE(protocore_scpi_parse_block(BAD[i], BAD_LEN[i], &data, &dlen, &consumed));
     }
@@ -424,7 +424,7 @@ void test_scpi99_error_class_sets_its_esr_bit(void)
         {-299, SCPI_ESR_EXE}, {-300, SCPI_ESR_DDE}, {-350, SCPI_ESR_DDE}, {-399, SCPI_ESR_DDE},  {-400, SCPI_ESR_QYE},
         {-420, SCPI_ESR_QYE}, {-499, SCPI_ESR_QYE}, {1, SCPI_ESR_DDE},    {32767, SCPI_ESR_DDE},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         ScpiStatus s;
         protocore_scpi_status_init(&s);
@@ -629,7 +629,7 @@ void test_a_number_past_the_mantissa_and_the_exponent(void)
         {"0E99999999999", 0.0},
         {"1E-99999999999", 0.0},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         double v = 12345.0;
         TEST_ASSERT_TRUE_MESSAGE(number_of(CASES[i].s, &v), CASES[i].s);
@@ -650,7 +650,7 @@ void test_build_refuses_each_short_buffer(void)
     static const char *const HOLE[2] = {"1.5", NULL};
     static const char WANT[] = "VOLT 1.5,MAX\n";
     char buf[sizeof(WANT)];
-    for (size_t cap = 0u; cap <= sizeof(buf); cap++)
+    for (embed_word cap = 0u; cap <= sizeof(buf); cap++)
     {
         TEST_ASSERT_EQUAL_UINT(cap == sizeof(buf) ? sizeof(WANT) - 1u : 0u,
                                protocore_scpi_build(buf, cap, "VOLT", ARGS, 2u));
@@ -683,7 +683,7 @@ void test_a_text_that_is_no_boolean_is_refused(void)
 {
     static const char *const BAD[] = {"2", "x", "NO", "OF", "ONE", "ON "};
     embed_bool v = EMBED_FALSE;
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             protocore_scpi_parse_bool(
@@ -704,7 +704,7 @@ void test_scpi99_event_classes_set_their_esr_bits(void)
         {-500, SCPI_ESR_PON}, {-599, SCPI_ESR_PON}, {-600, SCPI_ESR_URQ}, {-699, SCPI_ESR_URQ}, {-700, SCPI_ESR_RQC},
         {-799, SCPI_ESR_RQC}, {-800, SCPI_ESR_OPC}, {-899, SCPI_ESR_OPC}, {-900, 0u},           {-32768, 0u},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         ScpiStatus s;
         protocore_scpi_status_init(&s);
@@ -735,7 +735,7 @@ void test_a_node_that_is_no_mnemonic_matches_nothing(void)
                                       "OUTP4294967298:STAT",
                                       "OUTP65538:STAT",
                                       "?"};
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(matches(BAD[i], "OUTPut2:STATe"), BAD[i]);
     }
@@ -756,9 +756,9 @@ void test_a_common_command_that_is_not_there(void)
 void test_an_exponent_with_another_octet_is_refused(void)
 {
     static const char *const BAD[] = {"1e5.", "1e5x", "1e+", "1e", "1e-."};
-    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[i], .cap = 16u);
+        const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[i], .cap = 16u);
         double value = 7.0;
         TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_parse_number(BAD[i], len, &value), BAD[i]);
     }
@@ -769,11 +769,11 @@ void test_a_block_with_a_wrong_second_octet_is_refused(void)
 {
     static const char *const BAD[] = {"#0", "#/1a", "#:1a", "#A1a"};
     const uint8_t *data = NULL;
-    size_t dlen = 0u;
-    size_t consumed = 0u;
-    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    embed_word dlen = 0u;
+    embed_word consumed = 0u;
+    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
-        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[i], .cap = 16u);
+        const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[i], .cap = 16u);
         TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_parse_block((const uint8_t *)BAD[i], len, &data, &dlen, &consumed),
                                   BAD[i]);
     }

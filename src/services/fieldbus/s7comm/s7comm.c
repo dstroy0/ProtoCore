@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,7 +15,7 @@
 
 EMBED_BEGIN_DECLS
 
-static size_t put16(uint8_t *p, uint16_t v)
+static embed_word put16(uint8_t *p, uint16_t v)
 {
     p[0] = (uint8_t)(v >> 8);
     p[1] = (uint8_t)v;
@@ -28,9 +28,9 @@ static uint16_t get16(const uint8_t *p)
 }
 
 // Write the 10-octet job/request header (protocol id, ROSCTR, redundancy, pdu-ref, lengths).
-static size_t write_job_header(uint8_t *buf, uint16_t pdu_ref, uint16_t param_len, uint16_t data_len)
+static embed_word write_job_header(uint8_t *buf, uint16_t pdu_ref, uint16_t param_len, uint16_t data_len)
 {
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = S7_PROTOCOL_ID;
     buf[p++] = S7_ROSCTR_JOB;
     p += put16(buf + p, 0); // redundancy id (reserved)
@@ -49,7 +49,7 @@ void protocore_s7comm_build_setup(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = S7commV.build_setup_args.buf;
-    size_t cap = S7commV.build_setup_args.cap;
+    embed_word cap = S7commV.build_setup_args.cap;
     uint16_t pdu_ref = S7commV.build_setup_args.pdu_ref;
     uint16_t max_amq_calling = S7commV.build_setup_args.max_amq_calling;
     uint16_t max_amq_called = S7commV.build_setup_args.max_amq_called;
@@ -61,13 +61,13 @@ void protocore_s7comm_build_setup(const uint8_t *work)
         return;
     }
     const uint16_t param_len = 8;
-    size_t total = 10 + param_len;
+    embed_word total = 10 + param_len;
     if (total > cap)
     {
         S7commV.n = 0;
         return;
     }
-    size_t p = write_job_header(buf, pdu_ref, param_len, 0);
+    embed_word p = write_job_header(buf, pdu_ref, param_len, 0);
     buf[p++] = S7_FUNC_SETUP_COMM;
     buf[p++] = 0x00; // reserved
     p += put16(buf + p, max_amq_calling);
@@ -80,10 +80,10 @@ void protocore_s7comm_build_read_request(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = S7commV.build_read_request_args.buf;
-    size_t cap = S7commV.build_read_request_args.cap;
+    embed_word cap = S7commV.build_read_request_args.cap;
     uint16_t pdu_ref = S7commV.build_read_request_args.pdu_ref;
     const S7ReadItem *items = S7commV.build_read_request_args.items;
-    size_t n = S7commV.build_read_request_args.n;
+    embed_word n = S7commV.build_read_request_args.n;
 
     if (!buf || !items || n == 0 || n > 0xFF)
     {
@@ -91,16 +91,16 @@ void protocore_s7comm_build_read_request(const uint8_t *work)
         return;
     }
     uint16_t param_len = (uint16_t)(2 + 12 * n); // func + count + items
-    size_t total = 10 + param_len;
+    embed_word total = 10 + param_len;
     if (total > cap)
     {
         S7commV.n = 0;
         return;
     }
-    size_t p = write_job_header(buf, pdu_ref, param_len, 0);
+    embed_word p = write_job_header(buf, pdu_ref, param_len, 0);
     buf[p++] = S7_FUNC_READ_VAR;
     buf[p++] = (uint8_t)n;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         const S7ReadItem *it = &items[i];
         buf[p++] = 0x12;            // variable specification
@@ -133,10 +133,10 @@ void protocore_s7comm_build_write_request(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = S7commV.build_write_request_args.buf;
-    size_t cap = S7commV.build_write_request_args.cap;
+    embed_word cap = S7commV.build_write_request_args.cap;
     uint16_t pdu_ref = S7commV.build_write_request_args.pdu_ref;
     const S7WriteItem *items = S7commV.build_write_request_args.items;
-    size_t n = S7commV.build_write_request_args.n;
+    embed_word n = S7commV.build_write_request_args.n;
 
     if (!buf || !items || n == 0 || n > 0xFF)
     {
@@ -145,15 +145,15 @@ void protocore_s7comm_build_write_request(const uint8_t *work)
     }
     uint16_t param_len = (uint16_t)(2 + 12 * n); // func + count + item specs (same 12-octet spec as a read)
     // Sum the data section: each item is a 4-octet data header + the value bytes, even-padded except the last.
-    size_t data_len = 0;
-    for (size_t i = 0; i < n; i++)
+    embed_word data_len = 0;
+    for (embed_word i = 0; i < n; i++)
     {
         if (items[i].data_len && !items[i].data)
         {
             S7commV.n = 0;
             return;
         }
-        size_t item_bytes = 4 + items[i].data_len;
+        embed_word item_bytes = 4 + items[i].data_len;
         if (i + 1 < n && (items[i].data_len & 1)) // pad every item but the last to an even length
         {
             item_bytes++;
@@ -165,17 +165,17 @@ void protocore_s7comm_build_write_request(const uint8_t *work)
         S7commV.n = 0;
         return;
     }
-    size_t total = 10 + param_len + data_len;
+    embed_word total = 10 + param_len + data_len;
     if (total > cap)
     {
         S7commV.n = 0;
         return;
     }
 
-    size_t p = write_job_header(buf, pdu_ref, param_len, (uint16_t)data_len);
+    embed_word p = write_job_header(buf, pdu_ref, param_len, (uint16_t)data_len);
     buf[p++] = S7_FUNC_WRITE_VAR;
     buf[p++] = (uint8_t)n;
-    for (size_t i = 0; i < n; i++) // parameter: one S7-ANY item spec per item (identical layout to a read)
+    for (embed_word i = 0; i < n; i++) // parameter: one S7-ANY item spec per item (identical layout to a read)
     {
         const S7WriteItem *it = &items[i];
         buf[p++] = 0x12;
@@ -190,7 +190,7 @@ void protocore_s7comm_build_write_request(const uint8_t *work)
         buf[p++] = (uint8_t)(addr >> 8);
         buf[p++] = (uint8_t)(addr & 0xFF);
     }
-    for (size_t i = 0; i < n; i++) // data: one data item per item
+    for (embed_word i = 0; i < n; i++) // data: one data item per item
     {
         const S7WriteItem *it = &items[i];
         buf[p++] = 0x00; // return code (reserved in a request)
@@ -213,7 +213,7 @@ void protocore_s7comm_parse_header(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = S7commV.parse_header_args.buf;
-    size_t len = S7commV.parse_header_args.len;
+    embed_word len = S7commV.parse_header_args.len;
     S7Header *out = S7commV.parse_header_args.out;
 
     if (!buf || !out || len < 10)
@@ -244,7 +244,7 @@ void protocore_s7comm_parse_header(const uint8_t *work)
         out->error_class = buf[10];
         out->error_code = buf[11];
     }
-    if (out->header_len + (size_t)out->param_len + (size_t)out->data_len > len)
+    if (out->header_len + (embed_word)out->param_len + (embed_word)out->data_len > len)
     {
         S7commV.ok = EMBED_FALSE;
         return; // not fully buffered
@@ -258,8 +258,8 @@ void protocore_s7comm_read_next_item(const uint8_t *work)
 {
     (void)work;
     const uint8_t *data = S7commV.read_next_item_args.data;
-    size_t data_len = S7commV.read_next_item_args.data_len;
-    size_t *offset = S7commV.read_next_item_args.offset;
+    embed_word data_len = S7commV.read_next_item_args.data_len;
+    embed_word *offset = S7commV.read_next_item_args.offset;
     S7DataItem *out = S7commV.read_next_item_args.out;
 
     if (!data || !offset || !out)
@@ -267,7 +267,7 @@ void protocore_s7comm_read_next_item(const uint8_t *work)
         S7commV.ok = EMBED_FALSE;
         return;
     }
-    size_t o = *offset;
+    embed_word o = *offset;
     if (o + 4 > data_len) // return code + transport size + 2-octet length
     {
         S7commV.ok = EMBED_FALSE;
@@ -278,7 +278,7 @@ void protocore_s7comm_read_next_item(const uint8_t *work)
     uint16_t raw_len = get16(data + o + 2);
 
     // The length is in bits for the bit/byte/int transport sizes, otherwise in bytes.
-    size_t bytes;
+    embed_word bytes;
     if (out->transport_size == S7_DTS_BIT || out->transport_size == S7_DTS_BYTE || out->transport_size == S7_DTS_INT)
     {
         bytes = (raw_len + 7) / 8;

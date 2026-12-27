@@ -36,7 +36,7 @@ static const protocore_cfg_field SCHEMA[] = {
     {"http_port", protocore_cfg_type::PROTOCORE_CFG_U32},
     {"location", protocore_cfg_type::PROTOCORE_CFG_STR},
 };
-static const size_t SCHEMA_N = sizeof(SCHEMA) / sizeof(SCHEMA[0]);
+static const embed_word SCHEMA_N = sizeof(SCHEMA) / sizeof(SCHEMA[0]);
 
 void setup()
 {
@@ -83,7 +83,7 @@ void setup()
         ConfigIo.import_lines(config_io_work);
         int n = ConfigIoV.n;
         char msg[48];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("imported ") - 1u), "imported "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" field(s)\n") - 1u), " field(s)\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("imported ") - 1u), "imported "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" field(s)\n") - 1u), " field(s)\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         send_text(id, 200, "text/plain", msg);
     });
     begin_http(80, NULL);

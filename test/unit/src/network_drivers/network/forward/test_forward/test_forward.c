@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -17,7 +17,7 @@ typedef struct
 {
     uint8_t buf[CAP_FRAMES][CAP_FRAME_MAX];
     uint16_t len[CAP_FRAMES];
-    size_t count;
+    embed_word count;
     embed_bool accept;
 } Cap;
 static Cap g_cap[CAP_IFACES];
@@ -25,7 +25,7 @@ static Cap g_cap[CAP_IFACES];
 static void cap_reset(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cap), .val = (uint8_t)(0), .bytes = (sizeof(g_cap)));
-    for (size_t i = 0; i < CAP_IFACES; i++)
+    for (embed_word i = 0; i < CAP_IFACES; i++)
     {
         g_cap[i].accept = EMBED_TRUE;
     }

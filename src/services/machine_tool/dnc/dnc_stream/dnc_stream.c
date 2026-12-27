@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,7 +33,7 @@ static embed_bool flow_drain(DncFlow *flow, DncRecvFn recv, void *ctx)
 }
 
 // Send @p n bytes after the XOFF check: update flow, and while paused poll recv for the XON.
-static embed_bool emit(DncFlow *flow, DncSendFn send, DncRecvFn recv, void *ctx, const uint8_t *data, size_t n)
+static embed_bool emit(DncFlow *flow, DncSendFn send, DncRecvFn recv, void *ctx, const uint8_t *data, embed_word n)
 {
     if (!flow_drain(flow, recv, ctx))
     {
@@ -71,7 +71,7 @@ static embed_bool emit_runout(DncFlow *flow, DncSendFn send, DncRecvFn recv, voi
     return EMBED_TRUE;
 }
 
-DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, size_t prog_len, DncSendFn send, DncRecvFn recv,
+DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, embed_word prog_len, DncSendFn send, DncRecvFn recv,
                            void *ctx)
 {
     if (!cfg || !send || !recv || (prog_len && !program))
@@ -93,22 +93,22 @@ DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, size_t prog_l
     // A marker is at most three bytes: '%' or EOR, then CR and LF. The assert holds buf above that. Thus
     // the encode of the marker cannot fail.
     EMBED_STATIC_ASSERT(PROTOCORE_DNC_LINE_MAX + 8u >= 3u, "the DNC line buffer must hold a program marker");
-    size_t n = protocore_dnc_encode_marker(cfg, buf, sizeof(buf));
+    embed_word n = protocore_dnc_encode_marker(cfg, buf, sizeof(buf));
     if (!emit(&flow, send, recv, ctx, buf, n))
     {
         return DNC_STREAM_ERR_IO;
     }
 
     // one block per source line
-    size_t i = 0;
+    embed_word i = 0;
     while (i < prog_len)
     {
-        size_t j = i;
+        embed_word j = i;
         while (j < prog_len && program[j] != '\n')
         {
             j++;
         }
-        size_t line_len = j - i;
+        embed_word line_len = j - i;
         if (line_len && program[i + line_len - 1] == '\r')
         {
             line_len--; // strip the CR at the end of a CRLF line

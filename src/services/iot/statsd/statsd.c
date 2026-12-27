@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -68,7 +68,7 @@ EMBED_STATIC_ASSERT(STATSD_OFF_CTX + sizeof(struct StatsdStorage) <= PROTOCORE_S
         default: (struct StatsdStorage *)(void *)((w) + STATSD_OFF_CTX))
 
 // Unsigned to decimal, most significant digit first, no terminator. Returns the digit count.
-static size_t u64_str(char *b, uint64_t v)
+static embed_word u64_str(char *b, uint64_t v)
 {
     if (v == 0)
     {
@@ -76,13 +76,13 @@ static size_t u64_str(char *b, uint64_t v)
         return 1;
     }
     char tmp[20];
-    size_t n = 0;
+    embed_word n = 0;
     while (v)
     {
         tmp[n++] = (char)('0' + v % 10);
         v /= 10;
     }
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         b[i] = tmp[n - 1 - i];
     }
@@ -90,7 +90,7 @@ static size_t u64_str(char *b, uint64_t v)
 }
 
 // Signed to decimal. The most negative value negates through -(v+1)+1, which stays in range.
-static size_t i64_str(char *b, int64_t v)
+static embed_word i64_str(char *b, int64_t v)
 {
     if (v < 0)
     {
@@ -101,7 +101,7 @@ static size_t i64_str(char *b, int64_t v)
 }
 
 // Signed to "+N" or "-N", the signed gauge value that adjusts and not assigns.
-static size_t i64_delta_str(char *b, int64_t v)
+static embed_word i64_delta_str(char *b, int64_t v)
 {
     if (v >= 0)
     {
@@ -112,7 +112,7 @@ static size_t i64_delta_str(char *b, int64_t v)
 }
 
 // A rate in (0,1) to "0.xxx", thousandths, trailing zeros dropped. 0 or >= 1 renders nothing.
-static size_t rate_str(char *b, float r)
+static embed_word rate_str(char *b, float r)
 {
     if (r >= 1.0f || r <= 0.0f)
     {
@@ -132,7 +132,7 @@ static size_t rate_str(char *b, float r)
     b[2] = (char)('0' + (m / 100) % 10);
     b[3] = (char)('0' + (m / 10) % 10);
     b[4] = (char)('0' + m % 10);
-    size_t len = 5;
+    embed_word len = 5;
     while (len > 3 && b[len - 1] == '0')
     {
         len--; // "0.100" to "0.1"
@@ -142,7 +142,7 @@ static size_t rate_str(char *b, float r)
 
 // Append len bytes at *pos while the line still leaves room for a trailing NUL. False the moment it
 // would not fit. Thus an over-long line reports 0 and not a truncated metric.
-static inline embed_bool line_append(char *out, size_t cap, size_t *pos, const char *src, size_t len)
+static inline embed_bool line_append(char *out, embed_word cap, embed_word *pos, const char *src, embed_word len)
 {
     if (*pos + len >= cap)
     {
@@ -211,7 +211,7 @@ void protocore_statsd_format(const uint8_t *work)
 {
     (void)work;
     char *out = StatsdV.line.out;
-    const size_t cap = StatsdV.line.cap;
+    const embed_word cap = StatsdV.line.cap;
     const char *name = StatsdV.metric.name;
     const char *value = StatsdV.value.text;
     const StatsdType type = StatsdV.metric.type;
@@ -230,7 +230,7 @@ void protocore_statsd_format(const uint8_t *work)
     // `<metricname>:<value>|`, then the type token: a timing writes "ms", the other three write the
     // one character their selector holds.
     const char t = (char)type;
-    size_t pos = 0;
+    embed_word pos = 0;
     if (!line_append(out, cap, &pos, name, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = cap)) ||
         !line_append(out, cap, &pos, ":", 1) ||
         !line_append(out, cap, &pos, value, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = cap)) ||
@@ -252,7 +252,7 @@ void protocore_statsd_format(const uint8_t *work)
 
     // `|@<rate>` then `|#<tags>`, each written only when it renders to something.
     char rbuf[PROTOCORE_STATSD_RATE_MAX];
-    const size_t rn = rate_str(rbuf, StatsdV.metric.rate);
+    const embed_word rn = rate_str(rbuf, StatsdV.metric.rate);
     if (rn && (!line_append(out, cap, &pos, "|@", 2) || !line_append(out, cap, &pos, rbuf, rn)))
     {
         return;

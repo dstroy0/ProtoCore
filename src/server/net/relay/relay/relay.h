@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -50,13 +50,13 @@ EMBED_ENUM_BYTE(protocore_relay_status,
  * @return bytes read (> 0), 0 if none are available now, or < 0 once the peer closed its send
  *         side (EOF) or errored.
  */
-typedef int (*protocore_relay_recv_fn)(void *ctx, uint8_t *buf, size_t cap);
+typedef int (*protocore_relay_recv_fn)(void *ctx, uint8_t *buf, embed_word cap);
 
 /**
  * @brief Write up to @p len bytes to the peer.
  * @return bytes accepted (> 0, may be < @p len under backpressure), 0 if the seam can accept none now, or < 0 on error.
  */
-typedef int (*protocore_relay_send_fn)(void *ctx, const uint8_t *buf, size_t len);
+typedef int (*protocore_relay_send_fn)(void *ctx, const uint8_t *buf, embed_word len);
 
 /** @brief Optional: signal the peer that no more data comes (a write-side half-close). */
 typedef void (*protocore_relay_shutdown_fn)(void *ctx);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,16 +22,16 @@ static const uint8_t SPNEGO_OID[] = {0x06, 0x06, 0x2b, 0x06, 0x01, 0x05, 0x05, 0
 static const uint8_t NTLM_OID[] = {0x06, 0x0a, 0x2b, 0x06, 0x01, 0x04,
                                    0x01, 0x82, 0x37, 0x02, 0x02, 0x0a}; // 1.3.6.1.4.1.311.2.2.10
 
-static size_t der_len_size(size_t n)
+static embed_word der_len_size(embed_word n)
 {
     return n < 0x80 ? 1 : n < 0x100 ? 2 : n < 0x10000 ? 3 : 4;
 }
-static size_t tlv_size(size_t clen)
+static embed_word tlv_size(embed_word clen)
 {
     return 1 + der_len_size(clen) + clen;
 }
 // Write a tag + definite-length header for @p clen bytes of content; advance *p.
-static void wr_tag_len(uint8_t *out, size_t *p, uint8_t tag, size_t clen)
+static void wr_tag_len(uint8_t *out, embed_word *p, uint8_t tag, embed_word clen)
 {
     out[(*p)++] = tag;
     if (clen < 0x80)
@@ -60,29 +60,30 @@ static void wr_tag_len(uint8_t *out, size_t *p, uint8_t tag, size_t clen)
 
 // Read one DER TLV at *pos in [buf,buf+len): set tag / content length / content offset and advance
 // *pos past the whole TLV. Definite short/long form only. Returns false on truncation / bad length.
-static embed_bool der_read(const uint8_t *buf, size_t len, size_t *pos, uint8_t *tag, size_t *clen, size_t *cstart)
+static embed_bool der_read(const uint8_t *buf, embed_word len, embed_word *pos, uint8_t *tag, embed_word *clen,
+                           embed_word *cstart)
 {
-    size_t p = *pos;
+    embed_word p = *pos;
     if (p + 2 > len)
     {
         return EMBED_FALSE;
     }
     *tag = buf[p++];
-    size_t l = buf[p++];
+    embed_word l = buf[p++];
     if (l & 0x80)
     {
-        size_t nb = l & 0x7f;
+        embed_word nb = l & 0x7f;
         if (nb == 0 || nb > 4 || p + nb > len)
         {
             return EMBED_FALSE; // indefinite / oversized length not supported
         }
         l = 0;
-        for (size_t i = 0; i < nb; i++)
+        for (embed_word i = 0; i < nb; i++)
         {
             l = (l << 8) | buf[p++];
         }
     }
-    if (l > len - p) // the server gives the length. A sum with it can wrap where size_t has 32 bits
+    if (l > len - p) // the server gives the length. A sum with it can wrap where embed_word has 32 bits
     {
         return EMBED_FALSE;
     }
@@ -97,8 +98,8 @@ static embed_bool der_read(const uint8_t *buf, size_t len, size_t *pos, uint8_t 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-size_t protocore_spnego_wrap_negotiate(const uint8_t *work, const uint8_t *ntlm, size_t protocore_ntlm_len,
-                                       uint8_t *out, size_t cap)
+embed_word protocore_spnego_wrap_negotiate(const uint8_t *work, const uint8_t *ntlm, embed_word protocore_ntlm_len,
+                                           uint8_t *out, embed_word cap)
 {
     (void)work;
 
@@ -106,20 +107,20 @@ size_t protocore_spnego_wrap_negotiate(const uint8_t *work, const uint8_t *ntlm,
     {
         return 0;
     }
-    size_t octet = tlv_size(protocore_ntlm_len); // OCTET STRING(mechToken)
-    size_t mt = tlv_size(octet);                 // [2] mechToken
-    size_t seqof = tlv_size(sizeof(NTLM_OID));   // SEQUENCE OF { NTLM OID }
-    size_t mtypes = tlv_size(seqof);             // [0] mechTypes
-    size_t seq = tlv_size(mtypes + mt);          // SEQUENCE (NegTokenInit)
-    size_t nti = tlv_size(seq);                  // [0] negTokenInit
-    size_t ictbody = sizeof(SPNEGO_OID) + nti;
-    size_t total = tlv_size(ictbody); // [APPLICATION 0] InitialContextToken
+    embed_word octet = tlv_size(protocore_ntlm_len); // OCTET STRING(mechToken)
+    embed_word mt = tlv_size(octet);                 // [2] mechToken
+    embed_word seqof = tlv_size(sizeof(NTLM_OID));   // SEQUENCE OF { NTLM OID }
+    embed_word mtypes = tlv_size(seqof);             // [0] mechTypes
+    embed_word seq = tlv_size(mtypes + mt);          // SEQUENCE (NegTokenInit)
+    embed_word nti = tlv_size(seq);                  // [0] negTokenInit
+    embed_word ictbody = sizeof(SPNEGO_OID) + nti;
+    embed_word total = tlv_size(ictbody); // [APPLICATION 0] InitialContextToken
     if (!out || total > cap)
     {
         return 0;
     }
 
-    size_t p = 0;
+    embed_word p = 0;
     wr_tag_len(out, &p, 0x60, ictbody);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + p, .src = SPNEGO_OID, .bytes = sizeof(SPNEGO_OID));
     p += sizeof(SPNEGO_OID);
@@ -136,8 +137,8 @@ size_t protocore_spnego_wrap_negotiate(const uint8_t *work, const uint8_t *ntlm,
     return p;
 }
 
-size_t protocore_spnego_wrap_authenticate(const uint8_t *work, const uint8_t *ntlm, size_t protocore_ntlm_len,
-                                          uint8_t *out, size_t cap)
+embed_word protocore_spnego_wrap_authenticate(const uint8_t *work, const uint8_t *ntlm, embed_word protocore_ntlm_len,
+                                              uint8_t *out, embed_word cap)
 {
     (void)work;
 
@@ -145,16 +146,16 @@ size_t protocore_spnego_wrap_authenticate(const uint8_t *work, const uint8_t *nt
     {
         return 0;
     }
-    size_t octet = tlv_size(protocore_ntlm_len); // OCTET STRING(responseToken)
-    size_t rt = tlv_size(octet);                 // [2] responseToken
-    size_t seq = tlv_size(rt);                   // SEQUENCE
-    size_t total = tlv_size(seq);                // [1] NegTokenResp
+    embed_word octet = tlv_size(protocore_ntlm_len); // OCTET STRING(responseToken)
+    embed_word rt = tlv_size(octet);                 // [2] responseToken
+    embed_word seq = tlv_size(rt);                   // SEQUENCE
+    embed_word total = tlv_size(seq);                // [1] NegTokenResp
     if (!out || total > cap)
     {
         return 0;
     }
 
-    size_t p = 0;
+    embed_word p = 0;
     wr_tag_len(out, &p, 0xa1, seq);   // [1] NegTokenResp
     wr_tag_len(out, &p, 0x30, rt);    // SEQUENCE
     wr_tag_len(out, &p, 0xa2, octet); // [2] responseToken
@@ -164,8 +165,8 @@ size_t protocore_spnego_wrap_authenticate(const uint8_t *work, const uint8_t *nt
     return p;
 }
 
-embed_bool protocore_spnego_parse_response(const uint8_t *work, const uint8_t *blob, size_t len,
-                                           const uint8_t **protocore_resp_token, size_t *protocore_resp_len)
+embed_bool protocore_spnego_parse_response(const uint8_t *work, const uint8_t *blob, embed_word len,
+                                           const uint8_t **protocore_resp_token, embed_word *protocore_resp_len)
 {
     (void)work;
 
@@ -173,23 +174,23 @@ embed_bool protocore_spnego_parse_response(const uint8_t *work, const uint8_t *b
     {
         return EMBED_FALSE;
     }
-    size_t pos = 0;
-    size_t cstart;
-    size_t clen;
+    embed_word pos = 0;
+    embed_word cstart;
+    embed_word clen;
     uint8_t tag;
     // [1] NegTokenResp
     if (!der_read(blob, len, &pos, &tag, &clen, &cstart) || tag != 0xa1)
     {
         return EMBED_FALSE;
     }
-    size_t neg_end = cstart + clen;
-    size_t p = cstart;
+    embed_word neg_end = cstart + clen;
+    embed_word p = cstart;
     // SEQUENCE
     if (!der_read(blob, neg_end, &p, &tag, &clen, &cstart) || tag != 0x30)
     {
         return EMBED_FALSE;
     }
-    size_t seq_end = cstart + clen;
+    embed_word seq_end = cstart + clen;
     p = cstart;
     // walk the fields for [2] responseToken
     while (p < seq_end)
@@ -200,9 +201,9 @@ embed_bool protocore_spnego_parse_response(const uint8_t *work, const uint8_t *b
         }
         if (tag == 0xa2)
         {
-            size_t q = cstart;
-            size_t cs2;
-            size_t cl2;
+            embed_word q = cstart;
+            embed_word cs2;
+            embed_word cl2;
             uint8_t t2;
             if (!der_read(blob, cstart + clen, &q, &t2, &cl2, &cs2) || t2 != 0x04)
             {

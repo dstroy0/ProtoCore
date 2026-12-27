@@ -38,12 +38,12 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 struct ByteQ
 {
     uint8_t buf[128];
-    size_t head, tail;
+    embed_word head, tail;
 };
 static ByteQ q_a2b, q_b2a;
 static void q_push(ByteQ *q, uint8_t b)
 {
-    size_t n = (q->head + 1) % sizeof(q->buf);
+    embed_word n = (q->head + 1) % sizeof(q->buf);
     if (n != q->tail)
     {
         q->buf[q->head] = b;
@@ -80,18 +80,18 @@ static volatile uint32_t g_round = 0;
 static char g_last_fetch[48] = "(none)";
 static char g_last_reaction[48] = "(none)";
 
-static void hexstr(char *out, size_t cap, const uint8_t *d, size_t n)
+static void hexstr(char *out, embed_word cap, const uint8_t *d, embed_word n)
 {
-    size_t o = 0;
-    for (size_t i = 0; i < n && o + 3 < cap; i++)
+    embed_word o = 0;
+    for (embed_word i = 0; i < n && o + 3 < cap; i++)
     {
-        o += (size_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_HEX, 2u, 0u, NULL}, MMGR_END}; const mmgr_fval values[] = {MMGR_VHEX((uint64_t)(d[i]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out + o), .cap = (size_t)(cap - o), .spec = spec, .vals = values, .nvals = 1u); }());
+        o += (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_HEX, 2u, 0u, NULL}, MMGR_END}; const mmgr_fval values[] = {MMGR_VHEX((uint64_t)(d[i]))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out + o), .cap = (embed_word)(cap - o), .spec = spec, .vals = values, .nvals = 1u); }());
     }
     out[o] = '\0';
 }
 
 // B received a telegram from A: decode the FETCH, reply with an RK512 reaction (status ok).
-static void b_on_rx(void *u, const uint8_t *d, size_t n)
+static void b_on_rx(void *u, const uint8_t *d, embed_word n)
 {
     (void)u;
     hexstr(g_last_fetch, sizeof(g_last_fetch), d, n);
@@ -107,7 +107,7 @@ static void b_on_rx(void *u, const uint8_t *d, size_t n)
         SimaticV.build_reaction_rk512_args.cap = sizeof(react);
         SimaticV.build_reaction_rk512_args.status = 0x0000;
         Simatic.build_reaction_rk512(protocore_simatic_span());
-        size_t rn = SimaticV.n; // ok
+        embed_word rn = SimaticV.n; // ok
         SimaticV.send_3964r_args.ctx = &sta_b;
         SimaticV.send_3964r_args.data = react;
         SimaticV.send_3964r_args.len = rn;
@@ -117,7 +117,7 @@ static void b_on_rx(void *u, const uint8_t *d, size_t n)
 }
 
 // A received B's reaction: record it and count the completed round.
-static void a_on_rx(void *u, const uint8_t *d, size_t n)
+static void a_on_rx(void *u, const uint8_t *d, embed_word n)
 {
     (void)u;
     hexstr(g_last_reaction, sizeof(g_last_reaction), d, n);
@@ -139,8 +139,8 @@ static void handle_status(uint8_t slot, HttpReq *req)
     (void)req;
     char body[192];
     int nn =
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"rounds\":") - 1u), "{\"rounds\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"lastFetchTelegram\":\"") - 1u), ",\"lastFetchTelegram\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"lastReactionTelegram\":\"") - 1u), "\",\"lastReactionTelegram\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)g_round)), MMGR_VSTR((const char *)(g_last_fetch)), MMGR_VSTR((const char *)(g_last_reaction))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 3u); }());
-    send_bin(slot, 200, "application/json", (const uint8_t *)body, (size_t)(nn < 0 ? 0 : nn));
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"rounds\":") - 1u), "{\"rounds\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"lastFetchTelegram\":\"") - 1u), ",\"lastFetchTelegram\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"lastReactionTelegram\":\"") - 1u), "\",\"lastReactionTelegram\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)g_round)), MMGR_VSTR((const char *)(g_last_fetch)), MMGR_VSTR((const char *)(g_last_reaction))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 3u); }());
+    send_bin(slot, 200, "application/json", (const uint8_t *)body, (embed_word)(nn < 0 ? 0 : nn));
 }
 
 void setup()
@@ -224,7 +224,7 @@ void loop()
         SimaticV.build_fetch_rk512_args.addr = 0x0000;
         SimaticV.build_fetch_rk512_args.wcount = 2;
         Simatic.build_fetch_rk512(protocore_simatic_span());
-        size_t fn = SimaticV.n;
+        embed_word fn = SimaticV.n;
         SimaticV.send_3964r_args.ctx = &sta_a;
         SimaticV.send_3964r_args.data = fetch;
         SimaticV.send_3964r_args.len = fn;

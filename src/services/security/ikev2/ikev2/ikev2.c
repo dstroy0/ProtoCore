@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -36,9 +36,10 @@ EMBED_BEGIN_DECLS
 // Octet layout of an SK-framed message (RFC 7296 sec 3.14 with RFC 5282 sec 3): [0,28) IKE header,
 // [28,32) the Encrypted payload's generic header, [32,40) IV, then Ciphertext and its 16-octet ICV.
 // The associated data is [0,32) (RFC 5282 sec 5.1).
-static const size_t IKE_SK_HDR_OFF = PROTOCORE_IKE_HDR_LEN;
-static const size_t IKE_SK_IV_OFF = PROTOCORE_IKE_HDR_LEN + PROTOCORE_IKE_PAYLOAD_HDR_LEN;
-static const size_t IKE_SK_CT_OFF = PROTOCORE_IKE_HDR_LEN + PROTOCORE_IKE_PAYLOAD_HDR_LEN + PROTOCORE_IKE_GCM_IV_LEN;
+static const embed_word IKE_SK_HDR_OFF = PROTOCORE_IKE_HDR_LEN;
+static const embed_word IKE_SK_IV_OFF = PROTOCORE_IKE_HDR_LEN + PROTOCORE_IKE_PAYLOAD_HDR_LEN;
+static const embed_word IKE_SK_CT_OFF =
+    PROTOCORE_IKE_HDR_LEN + PROTOCORE_IKE_PAYLOAD_HDR_LEN + PROTOCORE_IKE_GCM_IV_LEN;
 
 // ---------------------------------------------------------------------------
 // The handle's state
@@ -70,7 +71,7 @@ static inline uint32_t get32(const uint8_t *p)
 }
 
 // Write Next Payload, a clear C bit and RESERVED, and Payload Length; false when it does not fit.
-static embed_bool put_pl_hdr(uint8_t *buf, size_t cap, IkePayloadType next_payload, size_t total_len)
+static embed_bool put_pl_hdr(uint8_t *buf, embed_word cap, IkePayloadType next_payload, embed_word total_len)
 {
     if (total_len > 0xFFFF || cap < total_len)
     {
@@ -86,7 +87,7 @@ static embed_bool put_pl_hdr(uint8_t *buf, size_t cap, IkePayloadType next_paylo
 // IKE header (RFC 7296 sec 3.1)
 // ---------------------------------------------------------------------------
 
-static size_t ike_hdr_build(uint8_t *buf, size_t cap, const IkeHeader *h)
+static embed_word ike_hdr_build(uint8_t *buf, embed_word cap, const IkeHeader *h)
 {
     if (!buf || cap < PROTOCORE_IKE_HDR_LEN)
     {
@@ -103,7 +104,7 @@ static size_t ike_hdr_build(uint8_t *buf, size_t cap, const IkeHeader *h)
     return PROTOCORE_IKE_HDR_LEN;
 }
 
-static embed_bool ike_hdr_parse(const uint8_t *buf, size_t len, IkeHeader *out)
+static embed_bool ike_hdr_parse(const uint8_t *buf, embed_word len, IkeHeader *out)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
     if (!buf || len < PROTOCORE_IKE_HDR_LEN)
@@ -122,7 +123,7 @@ static embed_bool ike_hdr_parse(const uint8_t *buf, size_t len, IkeHeader *out)
 }
 
 // Length sits at octets 24..27 of the header.
-static embed_bool ike_set_length(uint8_t *buf, size_t buf_cap, uint32_t total_len)
+static embed_bool ike_set_length(uint8_t *buf, embed_word buf_cap, uint32_t total_len)
 {
     if (!buf || buf_cap < PROTOCORE_IKE_HDR_LEN)
     {
@@ -154,7 +155,8 @@ void protocore_ike_set_length(const uint8_t *work)
 // The payload chain (RFC 7296 sec 3.2)
 // ---------------------------------------------------------------------------
 
-static void ike_payload_iter_init(IkePayloadIter *it, IkePayloadType first_type, const uint8_t *area, size_t area_len)
+static void ike_payload_iter_init(IkePayloadIter *it, IkePayloadType first_type, const uint8_t *area,
+                                  embed_word area_len)
 {
     if (!it)
     {
@@ -194,7 +196,7 @@ static embed_bool ike_payload_next(IkePayloadIter *it, IkePayload *out)
     out->next_payload = (IkePayloadType)next;
     out->critical = critical;
     out->body = p + PROTOCORE_IKE_PAYLOAD_HDR_LEN;
-    out->body_len = (size_t)plen - PROTOCORE_IKE_PAYLOAD_HDR_LEN;
+    out->body_len = (embed_word)plen - PROTOCORE_IKE_PAYLOAD_HDR_LEN;
     it->next_type = (IkePayloadType)next;
     it->off += plen;
     return EMBED_TRUE;
@@ -217,13 +219,13 @@ void protocore_ike_payload_build(const uint8_t *work)
     (void)work;
     uint8_t *buf = IkeV.out.buf;
     const uint8_t *body = IkeV.pl.data;
-    size_t body_len = IkeV.pl.data_len;
+    embed_word body_len = IkeV.pl.data_len;
     IkeV.n = 0;
     if (!buf || (body_len && !body))
     {
         return;
     }
-    size_t total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + body_len;
+    embed_word total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + body_len;
     if (total > 0xFFFF || IkeV.out.cap < total)
     {
         return;
@@ -249,9 +251,9 @@ _Static_assert(PROTOCORE_IKE_PAYLOAD_HDR_LEN + 8u + 255u + 255u * 12u <= 0xFFFFu
 
 // SA payload with one Proposal Substructure, with Last Substruc 0. Each transform but the last has Last Substruc 3.
 // A transform that asks for a key length carries a Key Length attribute in TV form (sec 3.3.5).
-static size_t ike_sa_build(uint8_t *buf, size_t cap, IkePayloadType next_payload, uint8_t proposal_num,
-                           IkeProtocol protocol_id, const uint8_t *spi, uint8_t spi_size,
-                           const IkeTransform *transforms, uint8_t num_transforms)
+static embed_word ike_sa_build(uint8_t *buf, embed_word cap, IkePayloadType next_payload, uint8_t proposal_num,
+                               IkeProtocol protocol_id, const uint8_t *spi, uint8_t spi_size,
+                               const IkeTransform *transforms, uint8_t num_transforms)
 {
     if (!buf || !transforms || num_transforms == 0)
     {
@@ -262,18 +264,18 @@ static size_t ike_sa_build(uint8_t *buf, size_t cap, IkePayloadType next_payload
         return 0;
     }
 
-    const size_t prop_hdr = 8; // Last Substruc, RESERVED, Proposal Length, Num, Protocol, SPI Size, Num Transforms
-    size_t off = PROTOCORE_IKE_PAYLOAD_HDR_LEN + prop_hdr + spi_size;
+    const embed_word prop_hdr = 8; // Last Substruc, RESERVED, Proposal Length, Num, Protocol, SPI Size, Num Transforms
+    embed_word off = PROTOCORE_IKE_PAYLOAD_HDR_LEN + prop_hdr + spi_size;
     if (cap < off)
     {
         return 0;
     }
 
-    size_t tstart = off;
+    embed_word tstart = off;
     for (uint8_t i = 0; i < num_transforms; i++)
     {
         embed_bool has_key = transforms[i].key_length >= 0;
-        size_t tlen = 8 + (has_key ? 4 : 0);
+        embed_word tlen = 8 + (has_key ? 4 : 0);
         if (off + tlen > cap)
         {
             return 0;
@@ -292,8 +294,8 @@ static size_t ike_sa_build(uint8_t *buf, size_t cap, IkePayloadType next_payload
         off += tlen;
     }
 
-    size_t prop_len = prop_hdr + spi_size + (off - tstart);
-    size_t sa_total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + prop_len;
+    embed_word prop_len = prop_hdr + spi_size + (off - tstart);
+    embed_word sa_total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + prop_len;
 
     buf[0] = (uint8_t)next_payload;
     buf[1] = 0;
@@ -314,14 +316,14 @@ static size_t ike_sa_build(uint8_t *buf, size_t cap, IkePayloadType next_payload
 }
 
 // KE payload: Diffie-Hellman Group Num, RESERVED, then Key Exchange Data (sec 3.4).
-static size_t ike_ke_build(uint8_t *buf, size_t cap, IkePayloadType next_payload, uint16_t dh_group,
-                           const uint8_t *data, size_t data_len)
+static embed_word ike_ke_build(uint8_t *buf, embed_word cap, IkePayloadType next_payload, uint16_t dh_group,
+                               const uint8_t *data, embed_word data_len)
 {
     if (!buf || (data_len && !data))
     {
         return 0;
     }
-    size_t total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + data_len;
+    embed_word total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + data_len;
     if (!put_pl_hdr(buf, cap, next_payload, total))
     {
         return 0;
@@ -337,14 +339,14 @@ static size_t ike_ke_build(uint8_t *buf, size_t cap, IkePayloadType next_payload
 }
 
 // Nonce payload: the generic header then Nonce Data (sec 3.9).
-static size_t ike_nonce_build(uint8_t *buf, size_t cap, IkePayloadType next_payload, const uint8_t *nonce,
-                              size_t nonce_len)
+static embed_word ike_nonce_build(uint8_t *buf, embed_word cap, IkePayloadType next_payload, const uint8_t *nonce,
+                                  embed_word nonce_len)
 {
     if (!buf || (nonce_len && !nonce))
     {
         return 0;
     }
-    size_t total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + nonce_len;
+    embed_word total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + nonce_len;
     if (!put_pl_hdr(buf, cap, next_payload, total))
     {
         return 0;
@@ -357,14 +359,14 @@ static size_t ike_nonce_build(uint8_t *buf, size_t cap, IkePayloadType next_payl
 }
 
 // ID payload: ID Type, three RESERVED octets, then Identification Data (sec 3.5).
-static size_t ike_id_build(uint8_t *buf, size_t cap, IkePayloadType next_payload, IkeIdType id_type,
-                           const uint8_t *data, size_t data_len)
+static embed_word ike_id_build(uint8_t *buf, embed_word cap, IkePayloadType next_payload, IkeIdType id_type,
+                               const uint8_t *data, embed_word data_len)
 {
     if (!buf || (data_len && !data))
     {
         return 0;
     }
-    size_t total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + data_len;
+    embed_word total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + data_len;
     if (!put_pl_hdr(buf, cap, next_payload, total))
     {
         return 0;
@@ -381,14 +383,14 @@ static size_t ike_id_build(uint8_t *buf, size_t cap, IkePayloadType next_payload
 }
 
 // AUTH payload: Auth Method, three RESERVED octets, then Authentication Data (sec 3.8).
-static size_t ike_auth_build(uint8_t *buf, size_t cap, IkePayloadType next_payload, IkeAuthMethod auth_method,
-                             const uint8_t *data, size_t data_len)
+static embed_word ike_auth_build(uint8_t *buf, embed_word cap, IkePayloadType next_payload, IkeAuthMethod auth_method,
+                                 const uint8_t *data, embed_word data_len)
 {
     if (!buf || (data_len && !data))
     {
         return 0;
     }
-    size_t total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + data_len;
+    embed_word total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + data_len;
     if (!put_pl_hdr(buf, cap, next_payload, total))
     {
         return 0;
@@ -405,15 +407,15 @@ static size_t ike_auth_build(uint8_t *buf, size_t cap, IkePayloadType next_paylo
 }
 
 // Notify payload: Protocol ID, SPI Size, Notify Message Type, the SPI, then Notification Data (sec 3.10).
-static size_t ike_notify_build(uint8_t *buf, size_t cap, IkePayloadType next_payload, IkeProtocol protocol_id,
-                               const uint8_t *spi, uint8_t spi_size, uint16_t notify_type, const uint8_t *data,
-                               size_t data_len)
+static embed_word ike_notify_build(uint8_t *buf, embed_word cap, IkePayloadType next_payload, IkeProtocol protocol_id,
+                                   const uint8_t *spi, uint8_t spi_size, uint16_t notify_type, const uint8_t *data,
+                                   embed_word data_len)
 {
     if (!buf || (spi_size && !spi) || (data_len && !data))
     {
         return 0;
     }
-    size_t total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + spi_size + data_len;
+    embed_word total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + spi_size + data_len;
     if (!put_pl_hdr(buf, cap, next_payload, total))
     {
         return 0;
@@ -421,7 +423,7 @@ static size_t ike_notify_build(uint8_t *buf, size_t cap, IkePayloadType next_pay
     buf[4] = (uint8_t)protocol_id;
     buf[5] = spi_size;
     put16(buf + 6, notify_type);
-    size_t off = 8;
+    embed_word off = 8;
     if (spi_size)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + off, .src = spi, .bytes = spi_size);
@@ -475,13 +477,13 @@ void protocore_ike_cert_build(const uint8_t *work)
     (void)work;
     uint8_t *buf = IkeV.out.buf;
     const uint8_t *data = IkeV.pl.data;
-    size_t data_len = IkeV.pl.data_len;
+    embed_word data_len = IkeV.pl.data_len;
     IkeV.n = 0;
     if (!buf || (data_len && !data))
     {
         return;
     }
-    size_t total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 1 + data_len;
+    embed_word total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 1 + data_len;
     if (!put_pl_hdr(buf, IkeV.out.cap, IkeV.pl.next_payload, total))
     {
         return;
@@ -514,12 +516,12 @@ void protocore_ike_delete_build(const uint8_t *work)
     {
         return;
     }
-    size_t spis_len = (size_t)spi_size * num_spis;
+    embed_word spis_len = (embed_word)spi_size * num_spis;
     if (spis_len && !spis)
     {
         return;
     }
-    size_t total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + spis_len;
+    embed_word total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + spis_len;
     if (!put_pl_hdr(buf, IkeV.out.cap, IkeV.pl.next_payload, total))
     {
         return;
@@ -543,7 +545,7 @@ void protocore_ike_ts_build(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = IkeV.out.buf;
-    size_t cap = IkeV.out.cap;
+    embed_word cap = IkeV.out.cap;
     const IkeTrafficSelector *sels = IkeV.ts.sels;
     uint8_t num = IkeV.ts.num;
     IkeV.n = 0;
@@ -551,7 +553,7 @@ void protocore_ike_ts_build(const uint8_t *work)
     {
         return;
     }
-    size_t off = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4;
+    embed_word off = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4;
     if (cap < off)
     {
         return;
@@ -563,7 +565,7 @@ void protocore_ike_ts_build(const uint8_t *work)
         {
             return;
         }
-        size_t sel_len = 8 + 2 * s->addr_len; // TS Type, IP Protocol ID, Selector Length, ports, addresses
+        embed_word sel_len = 8 + 2 * s->addr_len; // TS Type, IP Protocol ID, Selector Length, ports, addresses
         if (off + sel_len > cap)
         {
             return;
@@ -599,7 +601,7 @@ void protocore_ike_cp_build(const uint8_t *work)
     {
         return;
     }
-    size_t attrs_len = 0;
+    embed_word attrs_len = 0;
     for (uint8_t i = 0; i < num_attrs; i++)
     {
         if (attrs[i].value_len && !attrs[i].value)
@@ -608,7 +610,7 @@ void protocore_ike_cp_build(const uint8_t *work)
         }
         attrs_len += 4 + attrs[i].value_len;
     }
-    size_t total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + attrs_len;
+    embed_word total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + attrs_len;
     if (!put_pl_hdr(buf, IkeV.out.cap, IkeV.pl.next_payload, total))
     {
         return;
@@ -617,7 +619,7 @@ void protocore_ike_cp_build(const uint8_t *work)
     buf[5] = 0;
     buf[6] = 0;
     buf[7] = 0;
-    size_t off = 8;
+    embed_word off = 8;
     for (uint8_t i = 0; i < num_attrs; i++)
     {
         put16(buf + off, (uint16_t)(attrs[i].type & 0x7FFF)); // the reserved high bit stays clear
@@ -639,22 +641,22 @@ void protocore_ike_sk_build(const uint8_t *work)
     (void)work;
     uint8_t *buf = IkeV.out.buf;
     const uint8_t *iv = IkeV.sk.iv;
-    size_t iv_len = IkeV.sk.iv_len;
+    embed_word iv_len = IkeV.sk.iv_len;
     const uint8_t *ct = IkeV.sk.ct;
-    size_t ct_len = IkeV.sk.ct_len;
+    embed_word ct_len = IkeV.sk.ct_len;
     const uint8_t *icv = IkeV.sk.icv;
-    size_t icv_len = IkeV.sk.icv_len;
+    embed_word icv_len = IkeV.sk.icv_len;
     IkeV.n = 0;
     if (!buf || (iv_len && !iv) || (ct_len && !ct) || (icv_len && !icv))
     {
         return;
     }
-    size_t total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + iv_len + ct_len + icv_len;
+    embed_word total = PROTOCORE_IKE_PAYLOAD_HDR_LEN + iv_len + ct_len + icv_len;
     if (!put_pl_hdr(buf, IkeV.out.cap, IkeV.pl.next_payload, total))
     {
         return;
     }
-    size_t off = PROTOCORE_IKE_PAYLOAD_HDR_LEN;
+    embed_word off = PROTOCORE_IKE_PAYLOAD_HDR_LEN;
     if (iv_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + off, .src = iv, .bytes = iv_len);
@@ -685,11 +687,11 @@ void protocore_ike_skf_build(const uint8_t *work)
     uint16_t frag_num = IkeV.frag.frag_num;
     uint16_t total = IkeV.frag.total;
     const uint8_t *iv = IkeV.sk.iv;
-    size_t iv_len = IkeV.sk.iv_len;
+    embed_word iv_len = IkeV.sk.iv_len;
     const uint8_t *ct = IkeV.sk.ct;
-    size_t ct_len = IkeV.sk.ct_len;
+    embed_word ct_len = IkeV.sk.ct_len;
     const uint8_t *icv = IkeV.sk.icv;
-    size_t icv_len = IkeV.sk.icv_len;
+    embed_word icv_len = IkeV.sk.icv_len;
     IkeV.n = 0;
     if (!buf || (iv_len && !iv) || (ct_len && !ct) || (icv_len && !icv))
     {
@@ -699,14 +701,14 @@ void protocore_ike_skf_build(const uint8_t *work)
     {
         return;
     }
-    size_t body = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + iv_len + ct_len + icv_len;
+    embed_word body = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4 + iv_len + ct_len + icv_len;
     if (!put_pl_hdr(buf, IkeV.out.cap, IkeV.pl.next_payload, body))
     {
         return;
     }
     put16(buf + PROTOCORE_IKE_PAYLOAD_HDR_LEN, frag_num);
     put16(buf + PROTOCORE_IKE_PAYLOAD_HDR_LEN + 2, total);
-    size_t off = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4;
+    embed_word off = PROTOCORE_IKE_PAYLOAD_HDR_LEN + 4;
     if (iv_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + off, .src = iv, .bytes = iv_len);
@@ -728,9 +730,9 @@ void protocore_ike_skf_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *body = IkeV.wire.msg;
-    size_t body_len = IkeV.wire.len;
-    size_t iv_len = IkeV.sk.iv_len;
-    size_t icv_len = IkeV.sk.icv_len;
+    embed_word body_len = IkeV.wire.len;
+    embed_word iv_len = IkeV.sk.iv_len;
+    embed_word icv_len = IkeV.sk.icv_len;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.sk_ref, .val = 0, .bytes = sizeof(IkeV.sk_ref));
     IkeV.ok = EMBED_FALSE;
     if (!body || body_len < 4 + iv_len + icv_len)
@@ -782,7 +784,7 @@ void protocore_ike_frag_reasm_add(const uint8_t *work)
     uint16_t frag_num = IkeV.frag.frag_num;
     uint16_t total = IkeV.frag.total;
     const uint8_t *chunk = IkeV.frag.chunk;
-    size_t len = IkeV.frag.chunk_len;
+    embed_word len = IkeV.frag.chunk_len;
     IkeV.ok = EMBED_FALSE;
     if (!r || !r->pool || (len && !chunk))
     {
@@ -838,7 +840,7 @@ void protocore_ike_frag_reasm_assemble(const uint8_t *work)
     {
         return;
     }
-    size_t off = 0;
+    embed_word off = 0;
     for (uint16_t i = 0; i < r->total; i++)
     {
         if (off + r->len[i] > IkeV.out.cap)
@@ -859,9 +861,9 @@ void protocore_ike_frag_reasm_assemble(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // Cookie = VersionIDofSecret | Hash(Ni | IPi | SPIi | secret), the hash SHA-256.
-static size_t ike_cookie_compute(uint8_t *work, uint8_t version, const uint8_t *secret, size_t secret_len,
-                                 const uint8_t *ni, size_t ni_len, const uint8_t *ipi, size_t ipi_len,
-                                 const uint8_t *spii, uint8_t *out, size_t out_cap)
+static embed_word ike_cookie_compute(uint8_t *work, uint8_t version, const uint8_t *secret, embed_word secret_len,
+                                     const uint8_t *ni, embed_word ni_len, const uint8_t *ipi, embed_word ipi_len,
+                                     const uint8_t *spii, uint8_t *out, embed_word out_cap)
 {
     if (!out || out_cap < PROTOCORE_IKE_COOKIE_LEN || !spii)
     {
@@ -886,7 +888,8 @@ static size_t ike_cookie_compute(uint8_t *work, uint8_t version, const uint8_t *
         sha256.take(work, secret, secret_len);
     }
     out[0] = version;
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = out + 1, .at = sha256.finish(work), .size = (size_t)IDEMIP_SHA256_LEN);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out + 1, .at = sha256.finish(work),
+               .size = (embed_word)IDEMIP_SHA256_LEN);
     return PROTOCORE_IKE_COOKIE_LEN;
 }
 
@@ -917,7 +920,7 @@ void protocore_ike_cookie_verify(const uint8_t *work)
     }
     // Compare the whole cookie without an early out.
     uint8_t diff = 0;
-    for (size_t i = 0; i < PROTOCORE_IKE_COOKIE_LEN; i++)
+    for (embed_word i = 0; i < PROTOCORE_IKE_COOKIE_LEN; i++)
     {
         diff |= (uint8_t)(expect[i] ^ cookie[i]);
     }
@@ -936,7 +939,7 @@ void protocore_ike_cookie_notify_build(const uint8_t *work)
 // Typed payload parsers (each reads a payload body off wire)
 // ---------------------------------------------------------------------------
 
-static embed_bool ike_ke_parse(const uint8_t *body, size_t body_len, IkeKeRef *out)
+static embed_bool ike_ke_parse(const uint8_t *body, embed_word body_len, IkeKeRef *out)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
     if (!body || body_len < 4) // Diffie-Hellman Group Num and RESERVED
@@ -960,7 +963,7 @@ void protocore_ike_id_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *body = IkeV.wire.msg;
-    size_t body_len = IkeV.wire.len;
+    embed_word body_len = IkeV.wire.len;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.id_ref, .val = 0, .bytes = sizeof(IkeV.id_ref));
     IkeV.id_ref.id_type = IKE_ID_RESERVED;
     IkeV.ok = EMBED_FALSE;
@@ -975,7 +978,7 @@ void protocore_ike_id_parse(const uint8_t *work)
 }
 
 // Auth Method then three RESERVED octets precede Authentication Data (sec 3.8).
-static embed_bool ike_auth_parse(const uint8_t *body, size_t body_len, IkeAuthRef *out)
+static embed_bool ike_auth_parse(const uint8_t *body, embed_word body_len, IkeAuthRef *out)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
     out->auth_method = IKE_AUTH_RESERVED;
@@ -1000,7 +1003,7 @@ void protocore_ike_notify_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *body = IkeV.wire.msg;
-    size_t body_len = IkeV.wire.len;
+    embed_word body_len = IkeV.wire.len;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.notify_ref, .val = 0, .bytes = sizeof(IkeV.notify_ref));
     IkeV.ok = EMBED_FALSE;
     if (!body || body_len < 4)
@@ -1008,7 +1011,7 @@ void protocore_ike_notify_parse(const uint8_t *work)
         return;
     }
     uint8_t ss = body[1];
-    if (body_len < (size_t)4 + ss)
+    if (body_len < (embed_word)4 + ss)
     {
         return;
     }
@@ -1026,7 +1029,7 @@ void protocore_ike_delete_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *body = IkeV.wire.msg;
-    size_t body_len = IkeV.wire.len;
+    embed_word body_len = IkeV.wire.len;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.delete_ref, .val = 0, .bytes = sizeof(IkeV.delete_ref));
     IkeV.ok = EMBED_FALSE;
     if (!body || body_len < 4)
@@ -1035,7 +1038,7 @@ void protocore_ike_delete_parse(const uint8_t *work)
     }
     uint8_t ss = body[1];
     uint16_t num = get16(body + 2);
-    if (body_len < (size_t)4 + (size_t)ss * num)
+    if (body_len < (embed_word)4 + (embed_word)ss * num)
     {
         return;
     }
@@ -1051,9 +1054,9 @@ void protocore_ike_sk_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *body = IkeV.wire.msg;
-    size_t body_len = IkeV.wire.len;
-    size_t iv_len = IkeV.sk.iv_len;
-    size_t icv_len = IkeV.sk.icv_len;
+    embed_word body_len = IkeV.wire.len;
+    embed_word iv_len = IkeV.sk.iv_len;
+    embed_word icv_len = IkeV.sk.icv_len;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.sk_ref, .val = 0, .bytes = sizeof(IkeV.sk_ref));
     IkeV.ok = EMBED_FALSE;
     if (!body || body_len < iv_len + icv_len)
@@ -1072,7 +1075,7 @@ void protocore_ike_sk_parse(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // Proposal Length bounds the substructure and must cover its header and SPI.
-static embed_bool ike_sa_first_proposal(const uint8_t *body, size_t body_len, IkeProposalRef *out)
+static embed_bool ike_sa_first_proposal(const uint8_t *body, embed_word body_len, IkeProposalRef *out)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
     if (!body || body_len < 8)
@@ -1081,7 +1084,7 @@ static embed_bool ike_sa_first_proposal(const uint8_t *body, size_t body_len, Ik
     }
     uint16_t plen = get16(body + 2);
     uint8_t ss = body[6];
-    if (plen < 8 || (size_t)plen > body_len || (size_t)8 + ss > plen)
+    if (plen < 8 || (embed_word)plen > body_len || (embed_word)8 + ss > plen)
     {
         return EMBED_FALSE;
     }
@@ -1092,7 +1095,7 @@ static embed_bool ike_sa_first_proposal(const uint8_t *body, size_t body_len, Ik
     out->num_transforms = body[7];
     out->spi = ss ? body + 8 : NULL;
     out->transforms = body + 8 + ss;
-    out->transforms_len = (size_t)plen - 8 - ss;
+    out->transforms_len = (embed_word)plen - 8 - ss;
     return EMBED_TRUE;
 }
 
@@ -1142,7 +1145,7 @@ void protocore_ike_transform_next(const uint8_t *work)
     out->type = (IkeTransformType)t[4];
     out->id = get16(t + 6);
 
-    size_t ao = 8;
+    embed_word ao = 8;
     while (ao + 4 <= tlen)
     {
         uint16_t af_type = get16(t + ao);
@@ -1158,7 +1161,7 @@ void protocore_ike_transform_next(const uint8_t *work)
         else
         {
             uint16_t alen = get16(t + ao + 2);
-            ao += (size_t)4 + alen;
+            ao += (embed_word)4 + alen;
         }
     }
     it->off += tlen;
@@ -1182,7 +1185,7 @@ void protocore_ike_ts_get(const uint8_t *work)
 {
     (void)work;
     const uint8_t *body = IkeV.wire.msg;
-    size_t body_len = IkeV.wire.len;
+    embed_word body_len = IkeV.wire.len;
     uint8_t index = IkeV.ts.index;
     IkeTrafficSelector *out = &IkeV.sel;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
@@ -1196,7 +1199,7 @@ void protocore_ike_ts_get(const uint8_t *work)
     {
         return;
     }
-    size_t off = 4;
+    embed_word off = 4;
     // The check above puts index under num. Iteration `index` either rejects a malformed selector or returns the
     // match. Thus the loop has no exit test of its own.
     for (uint8_t i = 0;; i++)
@@ -1212,7 +1215,7 @@ void protocore_ike_ts_get(const uint8_t *work)
         }
         if (i == index)
         {
-            size_t addr_len = (size_t)(sel_len - 8) / 2;
+            embed_word addr_len = (embed_word)(sel_len - 8) / 2;
             out->ts_type = (IkeTsType)body[off];
             out->ip_protocol = body[off + 1];
             out->start_port = get16(body + off + 4);
@@ -1232,7 +1235,7 @@ void protocore_ike_cp_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *body = IkeV.wire.msg;
-    size_t body_len = IkeV.wire.len;
+    embed_word body_len = IkeV.wire.len;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &IkeV.cp_ref, .val = 0, .bytes = sizeof(IkeV.cp_ref));
     IkeV.cp_ref.cfg_type = IKE_CFG_REQUEST;
     IkeV.ok = EMBED_FALSE;
@@ -1292,22 +1295,22 @@ void protocore_ike_cp_attr_next(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // prf+(K,S) = T1 | T2 | ... where T1 = prf(K, S | 0x01) and Ti = prf(K, Ti-1 | S | i).
-static embed_bool ike_prf_plus(uint8_t *work, const uint8_t *key, size_t key_len, const uint8_t *seed, size_t seed_len,
-                               uint8_t *out, size_t out_len)
+static embed_bool ike_prf_plus(uint8_t *work, const uint8_t *key, embed_word key_len, const uint8_t *seed,
+                               embed_word seed_len, uint8_t *out, embed_word out_len)
 {
     if (!key || !seed || !out || out_len == 0)
     {
         return EMBED_FALSE;
     }
     // The counter is a single octet. Thus prf+ has no definition past 255 blocks (sec 2.13).
-    if (out_len > (size_t)255 * IDEMIP_SHA256_LEN)
+    if (out_len > (embed_word)255 * IDEMIP_SHA256_LEN)
     {
         return EMBED_FALSE;
     }
 
     uint8_t t[IDEMIP_SHA256_LEN];
-    size_t t_len = 0; // T0 is empty. Thus the first block omits it
-    size_t produced = 0;
+    embed_word t_len = 0; // T0 is empty. Thus the first block omits it
+    embed_word produced = 0;
     uint8_t counter = 0;
     while (produced < out_len)
     {
@@ -1320,10 +1323,10 @@ static embed_bool ike_prf_plus(uint8_t *work, const uint8_t *key, size_t key_len
         sha256.take(work, seed, seed_len);
         sha256.take(work, &counter, 1);
         EMBED_CALL(proxim.read, ProximusCfg, .dst = t, .at = sha256.hmac_finish(work),
-                   .size = (size_t)IDEMIP_SHA256_LEN);
+                   .size = (embed_word)IDEMIP_SHA256_LEN);
         t_len = IDEMIP_SHA256_LEN;
 
-        size_t take = out_len - produced;
+        embed_word take = out_len - produced;
         if (take > IDEMIP_SHA256_LEN)
         {
             take = IDEMIP_SHA256_LEN;
@@ -1342,14 +1345,14 @@ void protocore_ike_prf_plus(const uint8_t *work)
 }
 
 // Build S = Ni | Nr | SPIi | SPIr; returns its length, or 0 on a nonce length out of range.
-static size_t build_ni_nr_spi(uint8_t *s, const uint8_t *ni, size_t ni_len, const uint8_t *nr, size_t nr_len,
-                              const uint8_t *spi_i, const uint8_t *spi_r)
+static embed_word build_ni_nr_spi(uint8_t *s, const uint8_t *ni, embed_word ni_len, const uint8_t *nr,
+                                  embed_word nr_len, const uint8_t *spi_i, const uint8_t *spi_r)
 {
     if (ni_len == 0 || ni_len > PROTOCORE_IKE_NONCE_MAX || nr_len == 0 || nr_len > PROTOCORE_IKE_NONCE_MAX)
     {
         return 0;
     }
-    size_t nlen = ni_len + nr_len;
+    embed_word nlen = ni_len + nr_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s, .src = ni, .bytes = ni_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + ni_len, .src = nr, .bytes = nr_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + nlen, .src = spi_i, .bytes = PROTOCORE_IKE_SPI_LEN);
@@ -1361,7 +1364,7 @@ static size_t build_ni_nr_spi(uint8_t *s, const uint8_t *ni, size_t ni_len, cons
 // {SK_d | SK_ai | SK_ar | SK_ei | SK_er | SK_pi | SK_pr} = prf+(SKEYSEED, S), taken in that order.
 // The initial and the rekey schedules differ only in how they compute SKEYSEED.
 static embed_bool sk_split_from_skeyseed(uint8_t *work, const uint8_t skeyseed[PROTOCORE_IKE_PRF_LEN], const uint8_t *s,
-                                         size_t s_len, const IkeKeyLengths *lens, IkeKeyMaterial *out)
+                                         embed_word s_len, const IkeKeyLengths *lens, IkeKeyMaterial *out)
 {
     // An AEAD cipher makes SK_ai and SK_ar zero octets (RFC 5282 sec 7.1); the rest are present.
     if (lens->sk_d == 0 || lens->sk_d > PROTOCORE_IKE_SK_MAX || lens->sk_a > PROTOCORE_IKE_SK_MAX || lens->sk_e == 0 ||
@@ -1369,14 +1372,14 @@ static embed_bool sk_split_from_skeyseed(uint8_t *work, const uint8_t skeyseed[P
     {
         return EMBED_FALSE;
     }
-    size_t total = lens->sk_d + 2 * lens->sk_a + 2 * lens->sk_e + 2 * lens->sk_p;
+    embed_word total = lens->sk_d + 2 * lens->sk_a + 2 * lens->sk_e + 2 * lens->sk_p;
     uint8_t ks[7 * PROTOCORE_IKE_SK_MAX];
     // The seven keys fit in 255 blocks, and each pointer here holds an address. Thus prf+ always succeeds.
     _Static_assert(7u * PROTOCORE_IKE_SK_MAX <= 255u * IDEMIP_SHA256_LEN,
                    "the seven keys of sec 2.14 pass the 255 blocks of prf+");
     (void)ike_prf_plus(work, skeyseed, PROTOCORE_IKE_PRF_LEN, s, s_len, ks, total);
 
-    size_t o = 0;
+    embed_word o = 0;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->sk_d, .src = ks + o, .bytes = lens->sk_d);
     o += lens->sk_d;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->sk_ai, .src = ks + o, .bytes = lens->sk_a);
@@ -1398,8 +1401,8 @@ static embed_bool sk_split_from_skeyseed(uint8_t *work, const uint8_t skeyseed[P
 }
 
 // SKEYSEED = prf(Ni | Nr, g^ir) (sec 2.14).
-static embed_bool ike_derive_keys(uint8_t *work, const uint8_t *dh_secret, size_t dh_len, const uint8_t *ni,
-                                  size_t ni_len, const uint8_t *nr, size_t nr_len, const uint8_t *spi_i,
+static embed_bool ike_derive_keys(uint8_t *work, const uint8_t *dh_secret, embed_word dh_len, const uint8_t *ni,
+                                  embed_word ni_len, const uint8_t *nr, embed_word nr_len, const uint8_t *spi_i,
                                   const uint8_t *spi_r, const IkeKeyLengths *lens, IkeKeyMaterial *out)
 {
     if (!dh_secret || !ni || !nr || !spi_i || !spi_r || !lens || !out)
@@ -1408,7 +1411,7 @@ static embed_bool ike_derive_keys(uint8_t *work, const uint8_t *dh_secret, size_
     }
     // The Ni | Nr prefix of S is also the SKEYSEED key. Thus one buffer serves both.
     uint8_t s[2 * PROTOCORE_IKE_NONCE_MAX + 2 * PROTOCORE_IKE_SPI_LEN];
-    size_t s_len = build_ni_nr_spi(s, ni, ni_len, nr, nr_len, spi_i, spi_r);
+    embed_word s_len = build_ni_nr_spi(s, ni, ni_len, nr, nr_len, spi_i, spi_r);
     if (s_len == 0)
     {
         return EMBED_FALSE;
@@ -1417,7 +1420,7 @@ static embed_bool ike_derive_keys(uint8_t *work, const uint8_t *dh_secret, size_
     sha256.hmac_begin(work, s, ni_len + nr_len);
     sha256.take(work, dh_secret, dh_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = skeyseed, .at = sha256.hmac_finish(work),
-               .size = (size_t)IDEMIP_SHA256_LEN);
+               .size = (embed_word)IDEMIP_SHA256_LEN);
     return sk_split_from_skeyseed(work, skeyseed, s, s_len, lens, out);
 }
 
@@ -1435,11 +1438,11 @@ void protocore_ike_rekey_derive_keys(const uint8_t *work)
     (void)work;
     const uint8_t *sk_d_old = IkeV.keymat.sk_d;
     const uint8_t *dh_secret = IkeV.keymat.dh_secret;
-    size_t dh_len = IkeV.keymat.dh_len;
+    embed_word dh_len = IkeV.keymat.dh_len;
     const uint8_t *ni = IkeV.keymat.ni;
-    size_t ni_len = IkeV.keymat.ni_len;
+    embed_word ni_len = IkeV.keymat.ni_len;
     const uint8_t *nr = IkeV.keymat.nr;
-    size_t nr_len = IkeV.keymat.nr_len;
+    embed_word nr_len = IkeV.keymat.nr_len;
     IkeV.ok = EMBED_FALSE;
     if (!sk_d_old || !dh_secret || !ni || !nr || !IkeV.keymat.spi_i || !IkeV.keymat.spi_r || !IkeV.keymat.lens ||
         !IkeV.keymat.keys)
@@ -1453,7 +1456,7 @@ void protocore_ike_rekey_derive_keys(const uint8_t *work)
     }
 
     uint8_t seed[PROTOCORE_IKE_X25519_LEN + 2 * PROTOCORE_IKE_NONCE_MAX];
-    size_t sl = dh_len;
+    embed_word sl = dh_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed, .src = dh_secret, .bytes = dh_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + sl, .src = ni, .bytes = ni_len);
     sl += ni_len;
@@ -1463,10 +1466,10 @@ void protocore_ike_rekey_derive_keys(const uint8_t *work)
     sha256.hmac_begin(IkeV.work, sk_d_old, IkeV.keymat.sk_d_len);
     sha256.take(IkeV.work, seed, sl);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = skeyseed, .at = sha256.hmac_finish(IkeV.work),
-               .size = (size_t)IDEMIP_SHA256_LEN);
+               .size = (embed_word)IDEMIP_SHA256_LEN);
 
     uint8_t s[2 * PROTOCORE_IKE_NONCE_MAX + 2 * PROTOCORE_IKE_SPI_LEN];
-    size_t s_len = build_ni_nr_spi(s, ni, ni_len, nr, nr_len, IkeV.keymat.spi_i, IkeV.keymat.spi_r);
+    embed_word s_len = build_ni_nr_spi(s, ni, ni_len, nr, nr_len, IkeV.keymat.spi_i, IkeV.keymat.spi_r);
     if (s_len == 0)
     {
         return;
@@ -1480,11 +1483,11 @@ void protocore_ike_child_keymat(const uint8_t *work)
     (void)work;
     const uint8_t *sk_d = IkeV.keymat.sk_d;
     const uint8_t *dh_secret = IkeV.keymat.dh_secret;
-    size_t dh_len = IkeV.keymat.dh_len;
+    embed_word dh_len = IkeV.keymat.dh_len;
     const uint8_t *ni = IkeV.keymat.ni;
-    size_t ni_len = IkeV.keymat.ni_len;
+    embed_word ni_len = IkeV.keymat.ni_len;
     const uint8_t *nr = IkeV.keymat.nr;
-    size_t nr_len = IkeV.keymat.nr_len;
+    embed_word nr_len = IkeV.keymat.nr_len;
     IkeV.ok = EMBED_FALSE;
     if (!sk_d || !ni || !nr || !IkeV.out.buf || IkeV.out.cap == 0)
     {
@@ -1496,7 +1499,7 @@ void protocore_ike_child_keymat(const uint8_t *work)
     }
 
     uint8_t seed[PROTOCORE_IKE_X25519_LEN + 2 * PROTOCORE_IKE_NONCE_MAX];
-    size_t o = 0;
+    embed_word o = 0;
     if (dh_secret && dh_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed, .src = dh_secret, .bytes = dh_len);
@@ -1542,7 +1545,7 @@ static embed_bool ike_suite_keylengths(const IkeSuite *suite, IkeKeyLengths *out
     {
         return EMBED_FALSE;
     }
-    size_t ek = (size_t)(suite->encr_keylen / 8);
+    embed_word ek = (embed_word)(suite->encr_keylen / 8);
     if (suite->encr == IKE_ENCR_AES_GCM_16)
     {
         ek += PROTOCORE_IKE_GCM_SALT_LEN;
@@ -1575,7 +1578,7 @@ static void ike_gcm_nonce(uint8_t nonce[IDEMIP_AEAD_NONCE_LEN], const uint8_t *s
 
 // The Ciphertext field is the ciphertext followed by the Authentication Tag (RFC 5282 sec 3.2).
 static embed_bool ike_sk_aead_seal(const uint8_t *key, const uint8_t *salt, const uint8_t *iv, const uint8_t *aad,
-                                   size_t aad_len, const uint8_t *pt, size_t pt_len, uint8_t *out)
+                                   embed_word aad_len, const uint8_t *pt, embed_word pt_len, uint8_t *out)
 {
     if (!key || !salt || !iv || !out || (pt_len && !pt) || (aad_len && !aad))
     {
@@ -1606,7 +1609,8 @@ static embed_bool ike_sk_aead_seal(const uint8_t *key, const uint8_t *salt, cons
 }
 
 static embed_bool ike_sk_aead_open(const uint8_t *key, const uint8_t *salt, const uint8_t *iv, const uint8_t *aad,
-                                   size_t aad_len, const uint8_t *ct, size_t ct_len, const uint8_t *icv, uint8_t *out)
+                                   embed_word aad_len, const uint8_t *ct, embed_word ct_len, const uint8_t *icv,
+                                   uint8_t *out)
 {
     if (!key || !salt || !iv || !icv || !out || (ct_len && !ct) || (aad_len && !aad))
     {
@@ -1703,8 +1707,8 @@ void protocore_ike_dh_public(const uint8_t *work)
 }
 
 // Group 31: g^ir is X25519(private, the peer's Key Exchange Data), used directly (RFC 8031 sec 2).
-static size_t ike_dh_compute(uint16_t group, const uint8_t *our_priv, size_t priv_len, const uint8_t *peer_pub,
-                             size_t pub_len, uint8_t *out, size_t out_cap)
+static embed_word ike_dh_compute(uint16_t group, const uint8_t *our_priv, embed_word priv_len, const uint8_t *peer_pub,
+                                 embed_word pub_len, uint8_t *out, embed_word out_cap)
 {
     if (!our_priv || !peer_pub || !out)
     {
@@ -1740,29 +1744,30 @@ void protocore_ike_dh_compute(const uint8_t *work)
 // AUTH = prf( prf(Shared Secret, "Key Pad for IKEv2"), SignedOctets ) where SignedOctets is
 // RealMessage | NonceData | MACedID and MACedID = prf(SK_p, RestOfIDPayload).
 // Each input holds an address: the public entry tests them, and the handshake passes its own buffers.
-static void ike_auth_psk(uint8_t *work, const uint8_t *psk, size_t psk_len, const uint8_t *real_msg, size_t real_len,
-                         const uint8_t *peer_nonce, size_t nonce_len, const uint8_t *sk_p, size_t sk_p_len,
-                         const uint8_t *id_body, size_t id_body_len, uint8_t *out)
+static void ike_auth_psk(uint8_t *work, const uint8_t *psk, embed_word psk_len, const uint8_t *real_msg,
+                         embed_word real_len, const uint8_t *peer_nonce, embed_word nonce_len, const uint8_t *sk_p,
+                         embed_word sk_p_len, const uint8_t *id_body, embed_word id_body_len, uint8_t *out)
 {
     uint8_t macid[PROTOCORE_IKE_AUTH_LEN];
     sha256.hmac_begin(work, sk_p, sk_p_len);
     sha256.take(work, id_body, id_body_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = macid, .at = sha256.hmac_finish(work),
-               .size = (size_t)IDEMIP_SHA256_LEN);
+               .size = (embed_word)IDEMIP_SHA256_LEN);
 
     uint8_t keypad[PROTOCORE_IKE_AUTH_LEN];
     static const char pad[] = PROTOCORE_IKE_PSK_PAD; // 17 characters: the MAC does not take the NUL
     sha256.hmac_begin(work, psk, psk_len);
     sha256.take(work, (const uint8_t *)pad, sizeof(pad) - 1);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = keypad, .at = sha256.hmac_finish(work),
-               .size = (size_t)IDEMIP_SHA256_LEN);
+               .size = (embed_word)IDEMIP_SHA256_LEN);
 
     // Streamed. Thus RealMessage is never copied again.
     sha256.hmac_begin(work, keypad, sizeof(keypad));
     sha256.take(work, real_msg, real_len);
     sha256.take(work, peer_nonce, nonce_len);
     sha256.take(work, macid, sizeof(macid));
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha256.hmac_finish(work), .size = (size_t)IDEMIP_SHA256_LEN);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha256.hmac_finish(work),
+               .size = (embed_word)IDEMIP_SHA256_LEN);
 }
 
 void protocore_ike_auth_psk(const uint8_t *work)
@@ -1779,15 +1784,16 @@ void protocore_ike_auth_psk(const uint8_t *work)
 }
 
 // SignedOctets = RealMessage | NonceData | MACedID, assembled whole because a signer hashes it whole.
-static size_t ike_signed_octets(uint8_t *work, uint8_t *scratch, size_t cap, const uint8_t *real, size_t real_len,
-                                const uint8_t *nonce, size_t nonce_len, const uint8_t *sk_p, size_t sk_p_len,
-                                const uint8_t *id_body, size_t id_body_len)
+static embed_word ike_signed_octets(uint8_t *work, uint8_t *scratch, embed_word cap, const uint8_t *real,
+                                    embed_word real_len, const uint8_t *nonce, embed_word nonce_len,
+                                    const uint8_t *sk_p, embed_word sk_p_len, const uint8_t *id_body,
+                                    embed_word id_body_len)
 {
     if (!scratch || !real || !nonce || !sk_p || !id_body)
     {
         return 0;
     }
-    size_t total = real_len + nonce_len + PROTOCORE_IKE_AUTH_LEN;
+    embed_word total = real_len + nonce_len + PROTOCORE_IKE_AUTH_LEN;
     if (total > cap)
     {
         return 0;
@@ -1797,7 +1803,7 @@ static size_t ike_signed_octets(uint8_t *work, uint8_t *scratch, size_t cap, con
     sha256.hmac_begin(work, sk_p, sk_p_len);
     sha256.take(work, id_body, id_body_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = scratch + real_len + nonce_len, .at = sha256.hmac_finish(work),
-               .size = (size_t)IDEMIP_SHA256_LEN);
+               .size = (embed_word)IDEMIP_SHA256_LEN);
     return total;
 }
 
@@ -1813,7 +1819,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_RSA_KEY_BYTES * 8u <= IDEMIP_RSA_BITS_MAX,
                     "IDEMIP_RSA_BITS_MAX must cover PROTOCORE_RSA_KEY_BYTES: raise it in idemip_capabilities.h");
 
 // The working set of one signature or of one check of a signature, from the secure pool. A full pool gives NULL.
-static uint8_t *ike_signature_cell(size_t size)
+static uint8_t *ike_signature_cell(embed_word size)
 {
     return (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(size, protocore_secure_owner());
 }
@@ -1833,9 +1839,9 @@ void protocore_ike_auth_sign_ecdsa_p256(const uint8_t *work)
     {
         return;
     }
-    size_t n = ike_signed_octets(IkeV.work, IkeV.auth.scratch, IkeV.auth.scratch_cap, IkeV.auth.real_msg,
-                                 IkeV.auth.real_len, IkeV.auth.peer_nonce, IkeV.auth.peer_nonce_len, IkeV.auth.sk_p,
-                                 IkeV.auth.sk_p_len, IkeV.id.id_body, IkeV.id.id_body_len);
+    embed_word n = ike_signed_octets(IkeV.work, IkeV.auth.scratch, IkeV.auth.scratch_cap, IkeV.auth.real_msg,
+                                     IkeV.auth.real_len, IkeV.auth.peer_nonce, IkeV.auth.peer_nonce_len, IkeV.auth.sk_p,
+                                     IkeV.auth.sk_p_len, IkeV.id.id_body, IkeV.id.id_body_len);
     if (n == 0)
     {
         return;
@@ -1857,9 +1863,9 @@ void protocore_ike_auth_verify_ecdsa_p256(const uint8_t *work)
     {
         return;
     }
-    size_t n = ike_signed_octets(IkeV.work, IkeV.auth.scratch, IkeV.auth.scratch_cap, IkeV.auth.real_msg,
-                                 IkeV.auth.real_len, IkeV.auth.peer_nonce, IkeV.auth.peer_nonce_len, IkeV.auth.sk_p,
-                                 IkeV.auth.sk_p_len, IkeV.id.id_body, IkeV.id.id_body_len);
+    embed_word n = ike_signed_octets(IkeV.work, IkeV.auth.scratch, IkeV.auth.scratch_cap, IkeV.auth.real_msg,
+                                     IkeV.auth.real_len, IkeV.auth.peer_nonce, IkeV.auth.peer_nonce_len, IkeV.auth.sk_p,
+                                     IkeV.auth.sk_p_len, IkeV.id.id_body, IkeV.id.id_body_len);
     if (n == 0)
     {
         return;
@@ -1882,9 +1888,9 @@ void protocore_ike_auth_verify_rsa_sha256(const uint8_t *work)
     {
         return;
     }
-    size_t n = ike_signed_octets(IkeV.work, IkeV.auth.scratch, IkeV.auth.scratch_cap, IkeV.auth.real_msg,
-                                 IkeV.auth.real_len, IkeV.auth.peer_nonce, IkeV.auth.peer_nonce_len, IkeV.auth.sk_p,
-                                 IkeV.auth.sk_p_len, IkeV.id.id_body, IkeV.id.id_body_len);
+    embed_word n = ike_signed_octets(IkeV.work, IkeV.auth.scratch, IkeV.auth.scratch_cap, IkeV.auth.real_msg,
+                                     IkeV.auth.real_len, IkeV.auth.peer_nonce, IkeV.auth.peer_nonce_len, IkeV.auth.sk_p,
+                                     IkeV.auth.sk_p_len, IkeV.id.id_body, IkeV.id.id_body_len);
     if (n == 0)
     {
         return;
@@ -1909,10 +1915,11 @@ void protocore_ike_auth_verify_rsa_sha256(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // HDR, SA, KE, Nonce with the chain's Next Payload fields and the header Length all set.
-static size_t ike_sa_init_build(uint8_t *buf, size_t cap, const uint8_t *init_spi, const uint8_t *resp_spi,
-                                uint32_t msg_id, embed_bool is_response, uint8_t proposal_num,
-                                const IkeTransform *transforms, uint8_t num_transforms, uint16_t dh_group,
-                                const uint8_t *ke_data, size_t ke_len, const uint8_t *nonce, size_t nonce_len)
+static embed_word ike_sa_init_build(uint8_t *buf, embed_word cap, const uint8_t *init_spi, const uint8_t *resp_spi,
+                                    uint32_t msg_id, embed_bool is_response, uint8_t proposal_num,
+                                    const IkeTransform *transforms, uint8_t num_transforms, uint16_t dh_group,
+                                    const uint8_t *ke_data, embed_word ke_len, const uint8_t *nonce,
+                                    embed_word nonce_len)
 {
     if (!buf || !init_spi || !resp_spi || !transforms || num_transforms == 0 || (ke_len && !ke_data) ||
         (nonce_len && !nonce))
@@ -1930,13 +1937,13 @@ static size_t ike_sa_init_build(uint8_t *buf, size_t cap, const uint8_t *init_sp
     h.message_id = msg_id;
     h.length = 0; // patched once the payloads are down
 
-    size_t off = ike_hdr_build(buf, cap, &h);
+    embed_word off = ike_hdr_build(buf, cap, &h);
     if (off == 0)
     {
         return 0;
     }
     // SPI Size is zero in an initial IKE SA negotiation: the SPI is in the header (sec 3.3.1).
-    size_t n =
+    embed_word n =
         ike_sa_build(buf + off, cap - off, IKE_PL_KE, proposal_num, IKE_PROTO_IKE, NULL, 0, transforms, num_transforms);
     if (n == 0)
     {
@@ -1970,7 +1977,7 @@ void protocore_ike_sa_init_build(const uint8_t *work)
 }
 
 // A Length that lies about the message fails closed.
-static embed_bool ike_sa_init_parse(const uint8_t *msg, size_t len, IkeSaInitMsg *out)
+static embed_bool ike_sa_init_parse(const uint8_t *msg, embed_word len, IkeSaInitMsg *out)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
 
@@ -2035,19 +2042,19 @@ void protocore_ike_sa_init_parse(const uint8_t *work)
 // HDR | SK{ IV | AEAD(inner | Pad Length) | ICV }. The plaintext pads to nothing. Thus the trailer is
 // the single Pad Length octet 0x00 (sec 3.14). The associated data is the header through the
 // Encrypted payload's own header (RFC 5282 sec 5.1).
-static size_t ike_sk_message_build(uint8_t *buf, size_t cap, const uint8_t *init_spi, const uint8_t *resp_spi,
-                                   uint32_t msg_id, IkeExchange exchange, uint8_t flags,
-                                   IkePayloadType first_inner_type, const uint8_t *inner, size_t inner_len,
-                                   const uint8_t *key, const uint8_t *salt, const uint8_t *iv)
+static embed_word ike_sk_message_build(uint8_t *buf, embed_word cap, const uint8_t *init_spi, const uint8_t *resp_spi,
+                                       uint32_t msg_id, IkeExchange exchange, uint8_t flags,
+                                       IkePayloadType first_inner_type, const uint8_t *inner, embed_word inner_len,
+                                       const uint8_t *key, const uint8_t *salt, const uint8_t *iv)
 {
     if (!buf || !init_spi || !resp_spi || !key || !salt || !iv || (inner_len && !inner))
     {
         return 0;
     }
 
-    size_t pt_len = inner_len + 1;
-    size_t sk_len = PROTOCORE_IKE_PAYLOAD_HDR_LEN + PROTOCORE_IKE_GCM_IV_LEN + pt_len + PROTOCORE_IKE_AEAD_ICV_LEN;
-    size_t total = PROTOCORE_IKE_HDR_LEN + sk_len;
+    embed_word pt_len = inner_len + 1;
+    embed_word sk_len = PROTOCORE_IKE_PAYLOAD_HDR_LEN + PROTOCORE_IKE_GCM_IV_LEN + pt_len + PROTOCORE_IKE_AEAD_ICV_LEN;
+    embed_word total = PROTOCORE_IKE_HDR_LEN + sk_len;
     if (total > 0xFFFF || cap < total)
     {
         return 0;
@@ -2088,10 +2095,10 @@ static size_t ike_sk_message_build(uint8_t *buf, size_t cap, const uint8_t *init
 
 // In IKE_AUTH the initiator sends the request and the responder the response. Thus the flag is exactly
 // I for a request and R for a response.
-static size_t ike_auth_msg_build(uint8_t *buf, size_t cap, const uint8_t *init_spi, const uint8_t *resp_spi,
-                                 uint32_t msg_id, embed_bool is_response, IkePayloadType first_inner_type,
-                                 const uint8_t *inner, size_t inner_len, const uint8_t *key, const uint8_t *salt,
-                                 const uint8_t *iv)
+static embed_word ike_auth_msg_build(uint8_t *buf, embed_word cap, const uint8_t *init_spi, const uint8_t *resp_spi,
+                                     uint32_t msg_id, embed_bool is_response, IkePayloadType first_inner_type,
+                                     const uint8_t *inner, embed_word inner_len, const uint8_t *key,
+                                     const uint8_t *salt, const uint8_t *iv)
 {
     uint8_t flags = is_response ? PROTOCORE_IKE_FLAG_RESPONSE : PROTOCORE_IKE_FLAG_INITIATOR;
     return ike_sk_message_build(buf, cap, init_spi, resp_spi, msg_id, IKE_AUTH, flags, first_inner_type, inner,
@@ -2107,7 +2114,8 @@ void protocore_ike_auth_msg_build(const uint8_t *work)
 }
 
 // Verify the ICV, decrypt in place, then strip Padding and Pad Length (sec 3.14).
-static embed_bool ike_auth_msg_open(uint8_t *msg, size_t len, const uint8_t *key, const uint8_t *salt, IkeInnerRef *out)
+static embed_bool ike_auth_msg_open(uint8_t *msg, embed_word len, const uint8_t *key, const uint8_t *salt,
+                                    IkeInnerRef *out)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
     if (!msg || !key || !salt)
@@ -2130,7 +2138,7 @@ static embed_bool ike_auth_msg_open(uint8_t *msg, size_t len, const uint8_t *key
     }
 
     // The Encrypted payload's own Payload Length bounds its body.
-    size_t sk_len = ((size_t)msg[IKE_SK_HDR_OFF + 2] << 8) | msg[IKE_SK_HDR_OFF + 3];
+    embed_word sk_len = ((embed_word)msg[IKE_SK_HDR_OFF + 2] << 8) | msg[IKE_SK_HDR_OFF + 3];
     if (sk_len < PROTOCORE_IKE_PAYLOAD_HDR_LEN + PROTOCORE_IKE_GCM_IV_LEN + 1 + PROTOCORE_IKE_AEAD_ICV_LEN ||
         IKE_SK_HDR_OFF + sk_len > h.length)
     {
@@ -2139,7 +2147,7 @@ static embed_bool ike_auth_msg_open(uint8_t *msg, size_t len, const uint8_t *key
 
     const uint8_t *ivp = msg + IKE_SK_IV_OFF;
     uint8_t *ct = msg + IKE_SK_CT_OFF;
-    size_t ct_len = sk_len - PROTOCORE_IKE_PAYLOAD_HDR_LEN - PROTOCORE_IKE_GCM_IV_LEN - PROTOCORE_IKE_AEAD_ICV_LEN;
+    embed_word ct_len = sk_len - PROTOCORE_IKE_PAYLOAD_HDR_LEN - PROTOCORE_IKE_GCM_IV_LEN - PROTOCORE_IKE_AEAD_ICV_LEN;
     const uint8_t *icv = ct + ct_len;
 
     if (!ike_sk_aead_open(key, salt, ivp, msg, IKE_SK_IV_OFF, ct, ct_len, icv, ct))
@@ -2148,7 +2156,7 @@ static embed_bool ike_auth_msg_open(uint8_t *msg, size_t len, const uint8_t *key
     }
 
     uint8_t pad_len = ct[ct_len - 1];
-    if ((size_t)pad_len + 1 > ct_len) // Padding plus Pad Length cannot exceed the plaintext
+    if ((embed_word)pad_len + 1 > ct_len) // Padding plus Pad Length cannot exceed the plaintext
     {
         return EMBED_FALSE;
     }
@@ -2169,9 +2177,9 @@ void protocore_ike_auth_msg_open(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // Both peers feed the schedule the same SPIs and nonces. Thus both derive the same SK_* keys.
-static embed_bool ike_sa_keys_from_init(IkeSa *sa, const uint8_t *our_dh_priv, size_t our_dh_priv_len,
-                                        const uint8_t *peer_ke, size_t peer_ke_len, const uint8_t *ni, size_t ni_len,
-                                        const uint8_t *nr, size_t nr_len)
+static embed_bool ike_sa_keys_from_init(IkeSa *sa, const uint8_t *our_dh_priv, embed_word our_dh_priv_len,
+                                        const uint8_t *peer_ke, embed_word peer_ke_len, const uint8_t *ni,
+                                        embed_word ni_len, const uint8_t *nr, embed_word nr_len)
 {
     if (!sa || !our_dh_priv || !peer_ke || !ni || !nr)
     {
@@ -2184,7 +2192,7 @@ static embed_bool ike_sa_keys_from_init(IkeSa *sa, const uint8_t *our_dh_priv, s
     }
 
     uint8_t shared[PROTOCORE_IKE_X25519_LEN]; // group 31 yields a 32-octet secret
-    size_t sh =
+    embed_word sh =
         ike_dh_compute(sa->suite.dh, our_dh_priv, our_dh_priv_len, peer_ke, peer_ke_len, shared, sizeof(shared));
     if (sh == 0)
     {
@@ -2215,7 +2223,7 @@ void protocore_ike_initiator_start(const uint8_t *work)
     const uint8_t *our_dh_priv = IkeV.ke.our_priv;
     const uint8_t *our_dh_pub = IkeV.ke.our_pub;
     const uint8_t *our_nonce = IkeV.sess.our_nonce;
-    size_t nonce_len = IkeV.sess.our_nonce_len;
+    embed_word nonce_len = IkeV.sess.our_nonce_len;
     const IkeSuite *suite = IkeV.keymat.suite;
     IkeV.n = 0;
     if (!hs || !our_spi || !our_dh_priv || !our_dh_pub || !our_nonce || !suite || !IkeV.prop.transforms ||
@@ -2237,9 +2245,9 @@ void protocore_ike_initiator_start(const uint8_t *work)
     hs->our_nonce_len = (uint16_t)nonce_len;
 
     uint8_t zero_spi[PROTOCORE_IKE_SPI_LEN] = {0};
-    size_t n = ike_sa_init_build(IkeV.out.buf, IkeV.out.cap, our_spi, zero_spi, 0, EMBED_FALSE, 1, IkeV.prop.transforms,
-                                 IkeV.prop.num_transforms, suite->dh, our_dh_pub, PROTOCORE_IKE_X25519_LEN, our_nonce,
-                                 nonce_len);
+    embed_word n = ike_sa_init_build(IkeV.out.buf, IkeV.out.cap, our_spi, zero_spi, 0, EMBED_FALSE, 1,
+                                     IkeV.prop.transforms, IkeV.prop.num_transforms, suite->dh, our_dh_pub,
+                                     PROTOCORE_IKE_X25519_LEN, our_nonce, nonce_len);
     if (n == 0 || n > PROTOCORE_IKE_MSG_MAX) // RealMessage1 has to fit the stored copy (sec 2.15)
     {
         hs->state = IKE_ST_FAILED;
@@ -2257,7 +2265,7 @@ void protocore_ike_initiator_on_sa_init(const uint8_t *work)
     (void)work;
     IkeHandshake *hs = IkeV.sess.hs;
     const uint8_t *resp = IkeV.wire.msg;
-    size_t resp_len = IkeV.wire.len;
+    embed_word resp_len = IkeV.wire.len;
     IkeV.ok = EMBED_FALSE;
     if (!hs || !resp || hs->state != IKE_ST_SA_INIT_SENT)
     {
@@ -2311,15 +2319,15 @@ void protocore_ike_initiator_on_sa_init(const uint8_t *work)
 
 // Find the ID payload that the caller names and the AUTH payload in a decrypted chain. The Auth Method must equal
 // Shared Key Message Integrity Code, with a MAC of full length (sec 2.15, sec 3.8).
-static embed_bool ike_find_id_auth(IkePayloadType first, const uint8_t *inner, size_t inner_len, IkePayloadType id_type,
-                                   const uint8_t **id_body, size_t *id_body_len, const uint8_t **authdata,
-                                   size_t *authdata_len)
+static embed_bool ike_find_id_auth(IkePayloadType first, const uint8_t *inner, embed_word inner_len,
+                                   IkePayloadType id_type, const uint8_t **id_body, embed_word *id_body_len,
+                                   const uint8_t **authdata, embed_word *authdata_len)
 {
     IkePayloadIter it;
     ike_payload_iter_init(&it, first, inner, inner_len);
     IkePayload pl;
     const uint8_t *auth_body = NULL;
-    size_t auth_body_len = 0;
+    embed_word auth_body_len = 0;
     *id_body = NULL;
     *id_body_len = 0;
     while (ike_payload_next(&it, &pl))
@@ -2353,7 +2361,7 @@ void protocore_ike_initiator_build_auth_psk(const uint8_t *work)
     (void)work;
     IkeHandshake *hs = IkeV.sess.hs;
     const uint8_t *idi_data = IkeV.pl.data;
-    size_t idi_len = IkeV.pl.data_len;
+    embed_word idi_len = IkeV.pl.data_len;
     const uint8_t *psk = IkeV.auth.psk;
     const uint8_t *iv = IkeV.sk.iv;
     IkeV.n = 0;
@@ -2367,24 +2375,24 @@ void protocore_ike_initiator_build_auth_psk(const uint8_t *work)
     }
 
     uint8_t inner[PROTOCORE_IKE_MSG_MAX];
-    size_t idn = ike_id_build(inner, sizeof(inner), IKE_PL_AUTH, IkeV.id.id_type, idi_data, idi_len);
+    embed_word idn = ike_id_build(inner, sizeof(inner), IKE_PL_AUTH, IkeV.id.id_type, idi_data, idi_len);
     if (idn == 0)
     {
         return;
     }
     // RestOfInitIDPayload is the ID payload minus its generic header (sec 2.15).
     const uint8_t *idi_body = inner + PROTOCORE_IKE_PAYLOAD_HDR_LEN;
-    size_t idi_body_len = idn - PROTOCORE_IKE_PAYLOAD_HDR_LEN;
+    embed_word idi_body_len = idn - PROTOCORE_IKE_PAYLOAD_HDR_LEN;
     uint8_t auth[PROTOCORE_IKE_AUTH_LEN];
     ike_auth_psk(hs->sa.work, psk, IkeV.auth.psk_len, hs->init_msg, hs->init_msg_len, hs->peer_nonce,
                  hs->peer_nonce_len, hs->sa.keys.sk_pi, hs->sa.keys.sk_p_len, idi_body, idi_body_len, auth);
-    size_t an = ike_auth_build(inner + idn, sizeof(inner) - idn, IKE_PL_NONE, IKE_AUTH_PSK, auth, sizeof(auth));
+    embed_word an = ike_auth_build(inner + idn, sizeof(inner) - idn, IKE_PL_NONE, IKE_AUTH_PSK, auth, sizeof(auth));
     if (an == 0)
     {
         return;
     }
 
-    size_t n =
+    embed_word n =
         ike_auth_msg_build(IkeV.out.buf, IkeV.out.cap, hs->sa.init_spi, hs->sa.resp_spi, 1, EMBED_FALSE, IKE_PL_IDI,
                            inner, idn + an, hs->sa.keys.sk_ei, hs->sa.keys.sk_ei + PROTOCORE_IKE_AEAD_KEY_LEN, iv);
     if (n == 0)
@@ -2401,7 +2409,7 @@ void protocore_ike_initiator_on_auth_psk(const uint8_t *work)
     (void)work;
     IkeHandshake *hs = IkeV.sess.hs;
     const uint8_t *resp = IkeV.wire.msg;
-    size_t resp_len = IkeV.wire.len;
+    embed_word resp_len = IkeV.wire.len;
     const uint8_t *psk = IkeV.auth.psk;
     IkeV.ok = EMBED_FALSE;
     if (!hs || !resp || !psk || hs->state != IKE_ST_AUTH_SENT)
@@ -2421,8 +2429,8 @@ void protocore_ike_initiator_on_auth_psk(const uint8_t *work)
     IkeInnerRef opened;
     const uint8_t *idr_body = NULL;
     const uint8_t *authdata = NULL;
-    size_t idr_body_len = 0;
-    size_t authdata_len = 0;
+    embed_word idr_body_len = 0;
+    embed_word authdata_len = 0;
     if (!ike_auth_msg_open(buf, resp_len, hs->sa.keys.sk_er, hs->sa.keys.sk_er + PROTOCORE_IKE_AEAD_KEY_LEN, &opened) ||
         !ike_find_id_auth(opened.first_inner_type, opened.inner, opened.inner_len, IKE_PL_IDR, &idr_body, &idr_body_len,
                           &authdata, &authdata_len))
@@ -2455,12 +2463,12 @@ void protocore_ike_responder_on_sa_init(const uint8_t *work)
     (void)work;
     IkeHandshake *hs = IkeV.sess.hs;
     const uint8_t *req = IkeV.wire.msg;
-    size_t req_len = IkeV.wire.len;
+    embed_word req_len = IkeV.wire.len;
     const uint8_t *our_spi = IkeV.sess.our_spi;
     const uint8_t *our_dh_priv = IkeV.ke.our_priv;
     const uint8_t *our_dh_pub = IkeV.ke.our_pub;
     const uint8_t *our_nonce = IkeV.sess.our_nonce;
-    size_t nonce_len = IkeV.sess.our_nonce_len;
+    embed_word nonce_len = IkeV.sess.our_nonce_len;
     const IkeSuite *suite = IkeV.keymat.suite;
     IkeV.n = 0;
     if (!hs || !req || !our_spi || !our_dh_priv || !our_dh_pub || !our_nonce || !suite || !IkeV.prop.transforms ||
@@ -2498,9 +2506,9 @@ void protocore_ike_responder_on_sa_init(const uint8_t *work)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hs->init_msg, .src = req, .bytes = req_len);
     hs->init_msg_len = (uint16_t)req_len;
 
-    size_t n = ike_sa_init_build(IkeV.out.buf, IkeV.out.cap, m.init_spi, our_spi, 0, EMBED_TRUE, 1,
-                                 IkeV.prop.transforms, IkeV.prop.num_transforms, suite->dh, our_dh_pub,
-                                 PROTOCORE_IKE_X25519_LEN, our_nonce, nonce_len);
+    embed_word n = ike_sa_init_build(IkeV.out.buf, IkeV.out.cap, m.init_spi, our_spi, 0, EMBED_TRUE, 1,
+                                     IkeV.prop.transforms, IkeV.prop.num_transforms, suite->dh, our_dh_pub,
+                                     PROTOCORE_IKE_X25519_LEN, our_nonce, nonce_len);
     if (n == 0 || n > PROTOCORE_IKE_MSG_MAX)
     {
         hs->state = IKE_ST_FAILED;
@@ -2526,11 +2534,11 @@ void protocore_ike_responder_on_auth_psk(const uint8_t *work)
     (void)work;
     IkeHandshake *hs = IkeV.sess.hs;
     const uint8_t *req = IkeV.wire.msg;
-    size_t req_len = IkeV.wire.len;
+    embed_word req_len = IkeV.wire.len;
     const uint8_t *psk = IkeV.auth.psk;
-    size_t psk_len = IkeV.auth.psk_len;
+    embed_word psk_len = IkeV.auth.psk_len;
     const uint8_t *idr_data = IkeV.pl.data;
-    size_t idr_len = IkeV.pl.data_len;
+    embed_word idr_len = IkeV.pl.data_len;
     const uint8_t *iv = IkeV.sk.iv;
     IkeV.n = 0;
     if (!hs || !req || !psk || !idr_data || !iv || !IkeV.out.buf)
@@ -2552,8 +2560,8 @@ void protocore_ike_responder_on_auth_psk(const uint8_t *work)
     IkeInnerRef opened;
     const uint8_t *idi_body = NULL;
     const uint8_t *authdata = NULL;
-    size_t idi_body_len = 0;
-    size_t authdata_len = 0;
+    embed_word idi_body_len = 0;
+    embed_word authdata_len = 0;
     if (!ike_auth_msg_open(buf, req_len, hs->sa.keys.sk_ei, hs->sa.keys.sk_ei + PROTOCORE_IKE_AEAD_KEY_LEN, &opened) ||
         !ike_find_id_auth(opened.first_inner_type, opened.inner, opened.inner_len, IKE_PL_IDI, &idi_body, &idi_body_len,
                           &authdata, &authdata_len))
@@ -2574,7 +2582,7 @@ void protocore_ike_responder_on_auth_psk(const uint8_t *work)
 
     // Ours covers RealMessage2 | NonceIData | prf(SK_pr, RestOfRespIDPayload).
     uint8_t rinner[PROTOCORE_IKE_MSG_MAX];
-    size_t ridn = ike_id_build(rinner, sizeof(rinner), IKE_PL_AUTH, IkeV.id.id_type, idr_data, idr_len);
+    embed_word ridn = ike_id_build(rinner, sizeof(rinner), IKE_PL_AUTH, IkeV.id.id_type, idr_data, idr_len);
     if (ridn == 0)
     {
         hs->state = IKE_ST_FAILED;
@@ -2584,13 +2592,14 @@ void protocore_ike_responder_on_auth_psk(const uint8_t *work)
     ike_auth_psk(hs->sa.work, psk, psk_len, hs->resp_msg, hs->resp_msg_len, hs->peer_nonce, hs->peer_nonce_len,
                  hs->sa.keys.sk_pr, hs->sa.keys.sk_p_len, rinner + PROTOCORE_IKE_PAYLOAD_HDR_LEN,
                  ridn - PROTOCORE_IKE_PAYLOAD_HDR_LEN, rauth);
-    size_t ran = ike_auth_build(rinner + ridn, sizeof(rinner) - ridn, IKE_PL_NONE, IKE_AUTH_PSK, rauth, sizeof(rauth));
+    embed_word ran =
+        ike_auth_build(rinner + ridn, sizeof(rinner) - ridn, IKE_PL_NONE, IKE_AUTH_PSK, rauth, sizeof(rauth));
     if (ran == 0)
     {
         hs->state = IKE_ST_FAILED;
         return;
     }
-    size_t n =
+    embed_word n =
         ike_auth_msg_build(IkeV.out.buf, IkeV.out.cap, hs->sa.init_spi, hs->sa.resp_spi, 1, EMBED_TRUE, IKE_PL_IDR,
                            rinner, ridn + ran, hs->sa.keys.sk_er, hs->sa.keys.sk_er + PROTOCORE_IKE_AEAD_KEY_LEN, iv);
     if (n == 0)
@@ -2608,9 +2617,9 @@ void protocore_ike_responder_on_auth_psk(const uint8_t *work)
 
 // Our egress key is SK_ei when we are the original initiator and SK_er otherwise (sec 2.14). The I
 // flag follows that role and the R flag follows the message (sec 3.1).
-static size_t ike_sk_send_build(const IkeSa *sa, embed_bool is_response, uint32_t msg_id, IkeExchange exchange,
-                                IkePayloadType first_inner_type, const uint8_t *inner, size_t inner_len,
-                                const uint8_t *iv, uint8_t *out, size_t out_cap)
+static embed_word ike_sk_send_build(const IkeSa *sa, embed_bool is_response, uint32_t msg_id, IkeExchange exchange,
+                                    IkePayloadType first_inner_type, const uint8_t *inner, embed_word inner_len,
+                                    const uint8_t *iv, uint8_t *out, embed_word out_cap)
 {
     if (!sa || !iv || !out)
     {

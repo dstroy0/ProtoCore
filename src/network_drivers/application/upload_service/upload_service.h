@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_UPLOAD_SERVICE_H
@@ -29,7 +29,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     void (*begin)(uint8_t *, const char *, const char *);
-    size_t (*last_size)(uint8_t *);
+    embed_word (*last_size)(uint8_t *);
 } UploadServiceNs;
 PROTOCORE_NS_LAYOUT(UploadServiceNs, begin, last_size);
 
@@ -43,9 +43,9 @@ void protocore_upload_service_begin(uint8_t *work, const char *path, const char 
 /**
  * @brief Bytes written by the most recent upload (for handlers / tests).
  * @param work PROTOCORE_UPLOAD_SERVICE_BORROW bytes the caller took. The call does not keep it after it returns.
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_upload_service_last_size(uint8_t *work);
+embed_word protocore_upload_service_last_size(uint8_t *work);
 
 /**
  * @brief The PROTOCORE_UPLOAD_SERVICE_BORROW bytes this module's state lives in.

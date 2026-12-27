@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,7 +16,7 @@
 EMBED_BEGIN_DECLS
 
 // dbm record payload header: op u8 | key_len u16 | val_len u32.
-static const size_t DBM_HDR = 7;
+static const embed_word DBM_HDR = 7;
 
 static void put_u16(uint8_t *p, uint16_t v)
 {
@@ -54,11 +54,11 @@ static uint64_t key_hash(const char *key, uint16_t len)
 // Find a live slot for (hash,key). Linear probe, stopping at the first empty. -1 if absent.
 static int find_live(const struct protocore_dbm *db, uint64_t hash, const char *key, uint16_t key_len)
 {
-    const size_t n = PROTOCORE_DBM_SLOTS;
-    size_t start = (size_t)(hash % n);
-    for (size_t i = 0; i < n; i++)
+    const embed_word n = PROTOCORE_DBM_SLOTS;
+    embed_word start = (embed_word)(hash % n);
+    for (embed_word i = 0; i < n; i++)
     {
-        size_t j = (start + i) % n;
+        embed_word j = (start + i) % n;
         const protocore_dbm_slot *s = &db->slots[j];
         if (s->state == 0)
         {
@@ -77,12 +77,12 @@ static int find_live(const struct protocore_dbm *db, uint64_t hash, const char *
 // Sets *is_new when the returned slot is not already this key. -1 if the table has no room for a new key.
 static int reserve(const struct protocore_dbm *db, uint64_t hash, const char *key, uint16_t key_len, embed_bool *is_new)
 {
-    const size_t n = PROTOCORE_DBM_SLOTS;
-    size_t start = (size_t)(hash % n);
+    const embed_word n = PROTOCORE_DBM_SLOTS;
+    embed_word start = (embed_word)(hash % n);
     int first_free = -1;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
-        size_t j = (start + i) % n;
+        embed_word j = (start + i) % n;
         const protocore_dbm_slot *s = &db->slots[j];
         if (s->state == 1)
         {
@@ -133,7 +133,7 @@ static void replay_cb(uint64_t seq, uint64_t data_off, const uint8_t *payload, u
     {
         return;
     }
-    // The record gives the lengths. A sum with vlen can wrap where size_t has 32 bits, and the difference cannot.
+    // The record gives the lengths. A sum with vlen can wrap where embed_word has 32 bits, and the difference cannot.
     if (klen > len - DBM_HDR || vlen > len - DBM_HDR - klen)
     {
         return; // truncated / malformed payload
@@ -226,7 +226,7 @@ embed_bool protocore_dbm_put(struct protocore_dbm *db, const char *key, uint16_t
     return EMBED_TRUE;
 }
 
-long protocore_dbm_get(const struct protocore_dbm *db, const char *key, uint16_t key_len, uint8_t *buf, size_t cap)
+long protocore_dbm_get(const struct protocore_dbm *db, const char *key, uint16_t key_len, uint8_t *buf, embed_word cap)
 {
     uint64_t h = key_hash(key, key_len);
     int slot = find_live(db, h, key, key_len);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,10 +54,10 @@ typedef struct
 {
     SshInflate *z; ///< the decompressor
     const uint8_t *src;
-    size_t src_len;
+    embed_word src_len;
     uint8_t *dst;
-    size_t dst_cap;
-    size_t *out_len; ///< set to the decompressed length on success (may be 0 if a packet carried only flush bits)
+    embed_word dst_cap;
+    embed_word *out_len; ///< set to the decompressed length on success (may be 0 if a packet carried only flush bits)
 } SshInflaterPacketArgs;
 
 /**

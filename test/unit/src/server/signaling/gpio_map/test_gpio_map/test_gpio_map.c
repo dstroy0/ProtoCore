@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the GPIO pin-mapper core (`server/signaling/gpio_map.h`).
@@ -182,9 +182,9 @@ static const char *jv_number(const char *p)
 // sec 3: the three literal names, lowercase.
 static const char *jv_lit(const char *p, const char *want)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX);
     return (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = (want), .cap = (n), .ci = EMBED_FALSE) <
-            (size_t)(n)) == 0
+            (embed_word)(n)) == 0
                ? p + n
                : NULL;
 }
@@ -388,9 +388,9 @@ static int jv_has_number(const char *beg, const char *fin, unsigned long want)
 }
 
 // The octets a sec 7 string token stands for, with every escape form decoded.
-static void jv_unescape(const char *p, const char *e, char *out, size_t cap)
+static void jv_unescape(const char *p, const char *e, char *out, embed_word cap)
 {
-    size_t n = 0;
+    embed_word n = 0;
     const char *q = p + 1;
     while (q + 1 < e && n + 1 < cap)
     {
@@ -501,7 +501,7 @@ static embed_bool is_output(const protocore_gpio_pin *pins, uint8_t count, uint8
     return GpioMapV.ok;
 }
 
-static embed_bool parse_set(const char *body, size_t len, uint8_t *pin, uint8_t *level)
+static embed_bool parse_set(const char *body, embed_word len, uint8_t *pin, uint8_t *level)
 {
     GpioMapV.parse_args.body = body;
     GpioMapV.parse_args.len = len;
@@ -560,11 +560,11 @@ void test_the_grammar_checker_rejects_malformed_texts(void)
         "{} {}",       // RFC 8259 sec 2: JSON-text is one value.
         "",            //
     };
-    for (size_t i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
+    for (embed_word i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(jv_text(GOOD[i]), GOOD[i]);
     }
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(jv_text(BAD[i]), BAD[i]);
     }
@@ -633,7 +633,7 @@ void test_a_label_cannot_escape_its_string(void)
         "line\nfeed\ttab",
         "}],\"pins\":[",
     };
-    for (size_t i = 0; i < sizeof(LABEL) / sizeof(LABEL[0]); i++)
+    for (embed_word i = 0; i < sizeof(LABEL) / sizeof(LABEL[0]); i++)
     {
         protocore_gpio_pin pins[1] = {{9, LABEL[i], PROTOCORE_GPIO_DIR_IN, 0}};
         const char *s = render(pins, 1, (uint32_t)sizeof(g_out));
@@ -827,7 +827,7 @@ void test_a_pin_the_field_cannot_hold_is_not_delivered_as_another_pin(void)
         "pin=514&level=1",
         "pin=4294967298&level=1",
     };
-    for (size_t i = 0; i < sizeof(BODY) / sizeof(BODY[0]); i++)
+    for (embed_word i = 0; i < sizeof(BODY) / sizeof(BODY[0]); i++)
     {
         uint8_t pin = 0xAA;
         uint8_t level = 0xAA;
@@ -873,7 +873,7 @@ void test_an_incomplete_set_request_is_refused(void)
         "pin2&level=1",
         "level=1&pin", // A name at the end of the body, with no room for its '='.
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             parse_set(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX), &pin,

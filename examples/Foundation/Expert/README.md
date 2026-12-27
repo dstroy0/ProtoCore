@@ -18,7 +18,7 @@ time, and the number of bytes that wait in the RX ring of each connection:
 TcpConn *conn = &conn_pool[i];
 switch (conn->state) { case ConnState::CONN_FREE: ...; case ConnState::CONN_ACTIVE: ...; case ConnState::CONN_CLOSING: ...; }
 // unread bytes = ring fill (head minus tail, wrapping at RX_BUF_SIZE)
-size_t rx_unread = (conn->rx_head >= conn->rx_tail) ? (conn->rx_head - conn->rx_tail)
+embed_word rx_unread = (conn->rx_head >= conn->rx_tail) ? (conn->rx_head - conn->rx_tail)
                                                     : (RX_BUF_SIZE - (conn->rx_tail - conn->rx_head));
 ```
 
@@ -162,7 +162,7 @@ void print_connection_pool_stats()
         ConnPoolV.slot = (uint8_t)i;
         ConnPool.active(protocore_conn_pool_span());
         const bool active = ConnPoolV.ok;
-        size_t rx_unread = 0;
+        embed_word rx_unread = 0;
         if (active)
         {
             ConnPool.available(protocore_conn_pool_span());
@@ -194,7 +194,7 @@ void handle_diagnostics(uint8_t slot_id, HttpReq *req)
     UBaseType_t stack_high_water = uxTaskGetStackHighWaterMark(NULL);
 
     char response_buf[384];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"routed_requests\":") - 1u), ",\"routed_requests\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"rate_limited_count\":") - 1u), ",\"rate_limited_count\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap_bytes\":") - 1u), ",\"free_heap_bytes\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"task_stack_headroom_words\":") - 1u), ",\"task_stack_headroom_words\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"bucket_tokens_left\":") - 1u), ",\"bucket_tokens_left\":"}, {MMGR_FK_FIX, 2u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(millis())), MMGR_VU64((uint64_t)(total_routed_requests)), MMGR_VU64((uint64_t)(total_rate_limited)), MMGR_VU64((uint64_t)(ESP.getFreeHeap())), MMGR_VU64((uint64_t)((unsigned int)stack_high_water)), MMGR_VFIX((double)(bucket_tokens))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 6u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"uptime_ms\":") - 1u), "{\"uptime_ms\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"routed_requests\":") - 1u), ",\"routed_requests\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"rate_limited_count\":") - 1u), ",\"rate_limited_count\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"free_heap_bytes\":") - 1u), ",\"free_heap_bytes\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"task_stack_headroom_words\":") - 1u), ",\"task_stack_headroom_words\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"bucket_tokens_left\":") - 1u), ",\"bucket_tokens_left\":"}, {MMGR_FK_FIX, 2u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(millis())), MMGR_VU64((uint64_t)(total_routed_requests)), MMGR_VU64((uint64_t)(total_rate_limited)), MMGR_VU64((uint64_t)(ESP.getFreeHeap())), MMGR_VU64((uint64_t)((unsigned int)stack_high_water)), MMGR_VFIX((double)(bucket_tokens))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (embed_word)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 6u); }());
 
     unsigned long duration_us = micros() - start_us;
     send_text(slot_id, 200, "application/json", response_buf);
@@ -224,7 +224,7 @@ void handle_compute(uint8_t slot_id, HttpReq *req)
     }
 
     char response_buf[64];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"result\":") - 1u), "{\"result\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(val))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"result\":") - 1u), "{\"result\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)(val))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (embed_word)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot_id, 200, "application/json", response_buf);
 
     unsigned long duration_us = micros() - start_us;
@@ -241,17 +241,17 @@ void handle_expert_not_found(uint8_t slot_id, HttpReq *req)
     total_routed_requests++;
 
     const char *accept_header = HttpParser.get_header(protocore_http_parser_span(), req, "Accept");
-    bool wants_json = (accept_header && ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (accept_header), .cap = MMGR_CARCER_MAX, .other = ("application/json"), .other_cap = MMGR_CARCER_MAX)) != nullptr);
+    bool wants_json = (accept_header && ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (accept_header), .cap = MMGR_CARCER_MAX, .other = ("application/json"), .other_cap = MMGR_CARCER_MAX)) != nullptr);
 
     char error_buf[256];
     if (wants_json)
     {
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"error\":\"not_found\",\"requested_path\":\"") - 1u), "{\"error\":\"not_found\",\"requested_path\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"uptime\":") - 1u), "\",\"uptime\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path)), MMGR_VU64((uint64_t)(millis()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(error_buf), .cap = (size_t)(sizeof(error_buf)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"error\":\"not_found\",\"requested_path\":\"") - 1u), "{\"error\":\"not_found\",\"requested_path\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"uptime\":") - 1u), "\",\"uptime\":"}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path)), MMGR_VU64((uint64_t)(millis()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(error_buf), .cap = (embed_word)(sizeof(error_buf)), .spec = spec, .vals = values, .nvals = 2u); }());
         send_text(slot_id, 404, "application/json", error_buf);
     }
     else
     {
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("--- Error 404 ---\nPath: ") - 1u), "--- Error 404 ---\nPath: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\nUptime: ") - 1u), "\nUptime: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ms\nESP32 node") - 1u), " ms\nESP32 node"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path)), MMGR_VU64((uint64_t)(millis()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(error_buf), .cap = (size_t)(sizeof(error_buf)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("--- Error 404 ---\nPath: ") - 1u), "--- Error 404 ---\nPath: "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\nUptime: ") - 1u), "\nUptime: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ms\nESP32 node") - 1u), " ms\nESP32 node"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path)), MMGR_VU64((uint64_t)(millis()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(error_buf), .cap = (embed_word)(sizeof(error_buf)), .spec = spec, .vals = values, .nvals = 2u); }());
         send_text(slot_id, 404, "text/plain", error_buf);
     }
 

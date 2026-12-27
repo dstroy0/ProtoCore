@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -68,7 +68,7 @@ EMBED_ENUM_BYTE(Simatic3964State,
 typedef void (*Simatic3964TxFn)(void *user, uint8_t byte);
 
 /** @brief Delivery of a fully received, check-valid block payload. */
-typedef void (*Simatic3964RxFn)(void *user, const uint8_t *data, size_t len);
+typedef void (*Simatic3964RxFn)(void *user, const uint8_t *data, embed_word len);
 
 /**
  * @brief The owner of a 3964R link. All the state of the link is in this one context, with the buffers of both
@@ -85,9 +85,9 @@ typedef struct
     void *user;               ///< passed to tx / rx
 
     uint8_t txbuf[PROTOCORE_SIMATIC_BLOCK_MAX]; ///< the block body that goes out, also for each retry
-    size_t txlen;
+    embed_word txlen;
     uint8_t rxbuf[PROTOCORE_SIMATIC_BLOCK_MAX]; ///< the inbound block body, with each DLE pair
-    size_t rxpos;
+    embed_word rxpos;
 
     uint8_t block_retries; ///< block resends this connection (max 6)
     uint8_t conn_retries;  ///< connection reattempts (max 6)
@@ -129,16 +129,16 @@ typedef struct
 typedef struct
 {
     const uint8_t *data;
-    size_t len;
+    embed_word len;
 } SimaticBcc3964rArgs;
 
 /** @brief What build_block_3964r takes: buf, cap, data, len, with_bcc. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const uint8_t *data;
-    size_t len;
+    embed_word len;
     embed_bool with_bcc;
 } SimaticBuildBlock3964rArgs;
 
@@ -146,11 +146,11 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     embed_bool with_bcc;
-    uint8_t *out;    ///< receives the de-stuffed payload
-    size_t out_cap;  ///< capacity of out
-    size_t *out_len; ///< receives the payload length
+    uint8_t *out;        ///< receives the de-stuffed payload
+    embed_word out_cap;  ///< capacity of out
+    embed_word *out_len; ///< receives the payload length
 } SimaticParseBlock3964rArgs;
 
 /** @brief What init_3964r takes: ctx, high_priority, with_bcc, tx, ... */
@@ -169,7 +169,7 @@ typedef struct
 {
     Simatic3964Ctx *ctx;
     const uint8_t *data;
-    size_t len;
+    embed_word len;
     uint32_t now_ms;
 } SimaticSend3964rArgs;
 
@@ -198,7 +198,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     Rk512Area area;
     uint8_t dbnr;
     uint16_t addr;
@@ -210,7 +210,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     Rk512Area area;
     uint8_t dbnr;
     uint16_t addr;
@@ -221,7 +221,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint16_t status;
 } SimaticBuildReactionRk512Args;
 
@@ -229,7 +229,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     Rk512Header *out;
 } SimaticParseHeaderRk512Args;
 
@@ -237,10 +237,10 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     uint16_t *status;
     const uint8_t **data;
-    size_t *dlen;
+    embed_word *dlen;
 } SimaticParseReactionRk512Args;
 
 /**
@@ -336,7 +336,7 @@ typedef struct
     SimaticParseReactionRk512Args parse_reaction_rk512_args;
     embed_bool ok;
     uint8_t value;
-    size_t n;
+    embed_word n;
 } SimaticVars;
 
 /** @brief The operands and the outcome. */

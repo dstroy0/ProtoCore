@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HTTP user agent (services/net/http_client/http_client.h).
@@ -68,7 +68,7 @@ static embed_bool split(const char *url)
 // decoding rewrites it in place.
 static void parse(const char *text)
 {
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(n <= sizeof(g_msg));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_msg), .src = (text), .bytes = (n));
     HttpClientV.message.buf = g_msg;
@@ -132,7 +132,7 @@ void test_target_uri_refusals(void)
         "http://h:65536/x",  // one past the 16-bit port field
         "http://h:99999/x",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(split(BAD[i]), BAD[i]);
     }
@@ -177,8 +177,9 @@ void test_get_request_message(void)
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT) - 1, HttpClientV.n);
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_req, HttpClientV.n);
     // a request with no content declares no Content-Length
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("Content-Length"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+                                           .other = ("Content-Length"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 9110 sec 7.2 with sec 4.2.1 / 4.2.2: the authority's port is in Host only when it is not the
@@ -194,27 +195,27 @@ void test_host_field_carries_only_a_non_default_port(void)
     TEST_ASSERT_TRUE(split("http://example.com:80/x"));
     HttpClient.build_request(http_client_work());
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
-                                    .other = ("Host: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+                                           .other = ("Host: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     TEST_ASSERT_TRUE(split("https://example.com:443/x"));
     HttpClient.build_request(http_client_work());
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
-                                    .other = ("Host: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+                                           .other = ("Host: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     TEST_ASSERT_TRUE(split("http://example.com:8080/x"));
     HttpClient.build_request(http_client_work());
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
-                                    .other = ("Host: example.com:8080\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+                                           .other = ("Host: example.com:8080\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     // 443 is not the default for http. Thus the Host field carries it
     TEST_ASSERT_TRUE(split("http://example.com:443/x"));
     HttpClient.build_request(http_client_work());
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
-                                    .other = ("Host: example.com:443\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+                                           .other = ("Host: example.com:443\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 9110 sec 8.3 Content-Type and sec 8.6 Content-Length accompany the enclosed content, and the
@@ -257,12 +258,12 @@ void test_post_defaults_the_content_type(void)
     HttpClient.build_request(http_client_work());
 
     TEST_ASSERT_TRUE(HttpClientV.n > 0);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
         .other = ("Content-Type: application/octet-stream\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
-                                    .other = ("Content-Length: 3\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_req), .cap = MMGR_CARCER_MAX,
+                                           .other = ("Content-Length: 3\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_MEMORY(BODY, g_req + HttpClientV.n - sizeof(BODY), sizeof(BODY));
 }
 
@@ -277,7 +278,7 @@ void test_build_refuses_a_short_buffer(void)
     HttpClientV.request.out = g_req;
     HttpClientV.request.cap = sizeof(g_req);
     HttpClient.build_request(http_client_work());
-    size_t full = HttpClientV.n;
+    embed_word full = HttpClientV.n;
     TEST_ASSERT_TRUE(full > 0);
 
     HttpClientV.request.cap = full; // one octet short of the message plus its NUL
@@ -291,7 +292,7 @@ void test_build_refuses_a_short_buffer(void)
     HttpClientV.request.body_len = 5;
     HttpClientV.request.cap = sizeof(g_req);
     HttpClient.build_request(http_client_work());
-    size_t post_full = HttpClientV.n;
+    embed_word post_full = HttpClientV.n;
     TEST_ASSERT_TRUE(post_full > 5);
 
     HttpClientV.request.cap = post_full - 1;
@@ -368,7 +369,7 @@ void test_a_101_a_204_and_a_304_have_no_body(void)
         "HTTP/1.1 304 Not Modified\r\nContent-Length: 2\r\n\r\nxx",
     };
     static const int32_t STATUSES[] = {101, 204, 304};
-    for (size_t row = 0u; row < sizeof(STATUSES) / sizeof(STATUSES[0]); row++)
+    for (embed_word row = 0u; row < sizeof(STATUSES) / sizeof(STATUSES[0]); row++)
     {
         parse(RESPONSES[row]);
         TEST_ASSERT_EQUAL_INT32(STATUSES[row], HttpClientV.status);
@@ -388,7 +389,7 @@ void test_malformed_responses_are_refused(void)
         "HTTP/1.1 600 X\r\n\r\n",      // above 599
         "HTTP/1.1 200 OK\r\nX: 1\r\n", // the field section never ends
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         parse(BAD[i]);
         TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
@@ -470,10 +471,10 @@ void test_chunked_framing_follows_rfc9112_sec_7_1(void)
         CHUNKED_HEAD "\r\nabc\r\n0\r\n\r\n",                  // The chunk-size has no digit.
         CHUNKED_HEAD "3x\r\nabc\r\n0\r\n\r\n",                // A byte that no rule allows follows it.
         CHUNKED_HEAD "3\r\nabcX\r\n0\r\n\r\n",                // No CRLF follows the chunk-data.
-        CHUNKED_HEAD "ffffffffffffffff3\r\nabc\r\n0\r\n\r\n", // A chunk-size that wraps a size_t.
+        CHUNKED_HEAD "ffffffffffffffff3\r\nabc\r\n0\r\n\r\n", // A chunk-size that wraps an embed_word.
     };
 #undef CHUNKED_HEAD
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         parse(BAD[i]);
         TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
@@ -509,7 +510,7 @@ void test_content_length_must_be_digits(void)
         "HTTP/1.1 200 OK\r\nContent-Length: 5x\r\n\r\nhello",   "HTTP/1.1 200 OK\r\nContent-Length: \r\n\r\nhello",
         "HTTP/1.1 200 OK\r\nContent-Length: 5, 5\r\n\r\nhello",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         parse(BAD[i]);
         TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);
@@ -562,7 +563,7 @@ void test_a_target_uri_cannot_split_the_request(void)
         "http://h\r\nX: 1/a",
         "http://user@h/a", // RFC 9110 sec 4.2.4: a sender gives no userinfo
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(split(BAD[i]), BAD[i]);
     }
@@ -631,7 +632,7 @@ void test_each_malformed_status_line_is_refused(void)
         "HTTP/1.1xxxxxxxxxxxx\r\n\r\n", "HTTP/1.1xxxx 200 OK\r\n\r\n", "HTTP/1.1 x00 OK\r\n\r\n",
         "HTTP/1.1 2x0 OK\r\n\r\n",      "HTTP/1.1 20x OK\r\n\r\n",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         parse(BAD[i]);
         TEST_ASSERT_EQUAL_INT32_MESSAGE((int32_t)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, BAD[i]);

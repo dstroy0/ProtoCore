@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the OPC UA Binary server codec (IEC 62541 / OPC UA Part 6). It covers the UACP
@@ -55,10 +55,10 @@ static void put_u32(uint8_t *p, uint32_t v)
 }
 
 // Build a UACP HEL message (Part 6 7.1.2): "HELF" + MessageSize + 5 sizes + EndpointUrl string.
-static size_t build_hel(uint8_t *b, const char *url)
+static embed_word build_hel(uint8_t *b, const char *url)
 {
     int ul = (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (url), .cap = MMGR_CARCER_MAX);
-    size_t total = 8 + 20 + 4 + (size_t)ul;
+    embed_word total = 8 + 20 + 4 + (embed_word)ul;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b), .src = ("HELF"), .bytes = (4));
     put_u32(b + 4, (uint32_t)total);
     put_u32(b + 8, 0);        // ProtocolVersion
@@ -67,14 +67,14 @@ static size_t build_hel(uint8_t *b, const char *url)
     put_u32(b + 20, 4 << 20); // MaxMessageSize (4 MiB)
     put_u32(b + 24, 5000);    // MaxChunkCount
     put_u32(b + 28, (uint32_t)ul);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b + 32), .src = (url), .bytes = ((size_t)ul));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b + 32), .src = (url), .bytes = ((embed_word)ul));
     return total;
 }
 
 int main(void)
 {
     uint8_t hel[128];
-    size_t heln = build_hel(hel, "opc.tcp://192.168.1.29:4840");
+    embed_word heln = build_hel(hel, "opc.tcp://192.168.1.29:4840");
     OpcUaHello hello;
     uint8_t ack[64];
 
@@ -91,10 +91,10 @@ int main(void)
     // Build ACK: negotiate the buffer sizes down to the server limit and emit the reply.
     protocore_opcua_parse_hello(hel, heln, &hello);
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(2000000, sink += protocore_opcua_build_ack(&hello, ack, sizeof(ack)), ns);
-        size_t n = protocore_opcua_build_ack(&hello, ack, sizeof(ack));
+        embed_word n = protocore_opcua_build_ack(&hello, ack, sizeof(ack));
         hbench_row("opcua", "build ACK", ns, (double)n);
         (void)sink;
     }
@@ -104,7 +104,7 @@ int main(void)
         OpcUaVariant v = {0};
         v.type = OPCUA_VAR_DOUBLE;
         v.f64 = 23.5;
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             2000000,

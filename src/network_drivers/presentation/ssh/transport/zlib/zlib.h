@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_TRANSPORT_ZLIB_H
@@ -25,7 +25,7 @@ EMBED_BEGIN_DECLS
 #define SSH_ZLIB_HASH_SIZE (1 << SSH_ZLIB_HASH_BITS)
 
 /** @brief Work buffer capacity the compressor needs: window history + one input payload. */
-#define SSH_ZLIB_WORK_SIZE ((size_t)PROTOCORE_SSH_ZLIB_WINDOW + (size_t)PROTOCORE_SSH_ZLIB_MAX_IN)
+#define SSH_ZLIB_WORK_SIZE ((embed_word)PROTOCORE_SSH_ZLIB_WINDOW + (embed_word)PROTOCORE_SSH_ZLIB_MAX_IN)
 
 /**
  * @brief Streaming server-to-client DEFLATE compressor (one per SSH connection).
@@ -44,7 +44,7 @@ typedef struct
     uint8_t *ll_len;        ///< their bit lengths, 288 entries.
     uint16_t *d_code;       ///< fixed distance Huffman codes (bit-reversed), 30 entries.
     uint8_t *d_len;         ///< their bit lengths, 30 entries.
-    size_t hist;            ///< bytes of history currently at the front of @ref work.
+    embed_word hist;        ///< bytes of history currently at the front of @ref work.
     embed_bool header_sent; ///< true after the compressor sends the leading 2-byte zlib header.
 } SshDeflate;
 
@@ -54,7 +54,7 @@ typedef struct
  * Callers size @p dst with this. Fixed-Huffman can expand incompressible data slightly; the bound
  * covers the 2-byte header, per-byte worst case, end-of-block, and the 4-byte sync marker.
  */
-static inline size_t ssh_deflate_bound(size_t src_len)
+static inline embed_word ssh_deflate_bound(embed_word src_len)
 {
     return 2 + src_len + (src_len >> 3) + 32;
 }
@@ -64,7 +64,7 @@ typedef struct
 {
     void (*init)(const uint8_t *, SshDeflate *, uint8_t *, uint16_t *, uint16_t *, uint16_t *, uint8_t *, uint16_t *,
                  uint8_t *);
-    int (*packet)(const uint8_t *, SshDeflate *, const uint8_t *, size_t, uint8_t *, size_t, size_t *);
+    int (*packet)(const uint8_t *, SshDeflate *, const uint8_t *, embed_word, uint8_t *, embed_word, embed_word *);
 } ZlibNs;
 PROTOCORE_NS_LAYOUT(ZlibNs, init, packet);
 
@@ -93,8 +93,8 @@ void protocore_zlib_init(const uint8_t *work, SshDeflate *z, uint8_t *win, uint1
  * @param out_len set to the compressed length on success
  * @return The int.
  */
-int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src, size_t src_len, uint8_t *dst,
-                          size_t dst_cap, size_t *out_len);
+int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src, embed_word src_len, uint8_t *dst,
+                          embed_word dst_cap, embed_word *out_len);
 
 /** @brief Module namespace. */
 PROTOCORE_NS ZlibNs Zlib PROTOCORE_UNUSED = {.init = protocore_zlib_init, .packet = protocore_zlib_packet};

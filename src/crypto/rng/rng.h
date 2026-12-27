@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -55,8 +55,8 @@ EMBED_BEGIN_DECLS
 /** @brief Where a draw lands. */
 typedef struct
 {
-    uint8_t *out; ///< destination
-    size_t len;   ///< how many; any length, the block counter carries across 64-byte boundaries
+    uint8_t *out;   ///< destination
+    embed_word len; ///< how many; any length, the block counter carries across 64-byte boundaries
 } RngFillArgs;
 
 /**

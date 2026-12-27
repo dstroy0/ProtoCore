@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -145,7 +145,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const protocore_ptp_header *h;
     uint16_t body_len;
 } PtpBuildHeaderArgs;
@@ -154,7 +154,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *s;
-    size_t len;
+    embed_word len;
     protocore_ptp_header *h;
 } PtpParseHeaderArgs;
 
@@ -162,7 +162,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *origin;
 } PtpBuildSyncArgs;
@@ -171,7 +171,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *origin;
 } PtpBuildDelayReqArgs;
@@ -180,7 +180,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *precise;
 } PtpBuildFollowUpArgs;
@@ -189,7 +189,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *recv;
     const uint8_t *req_clock_id;
@@ -200,7 +200,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_announce *a;
 } PtpBuildAnnounceArgs;
@@ -209,7 +209,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *origin;
 } PtpBuildPdelayReqArgs;
@@ -218,7 +218,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *recv;
     const uint8_t *req_clock_id;
@@ -229,7 +229,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const protocore_ptp_header *h;
     const protocore_ptp_timestamp *origin;
     const uint8_t *req_clock_id;
@@ -240,7 +240,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *s;
-    size_t len;
+    embed_word len;
     protocore_ptp_header *h;
     protocore_ptp_timestamp *ts;
 } PtpParseTimestampMsgArgs;
@@ -249,7 +249,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *s;
-    size_t len;
+    embed_word len;
     protocore_ptp_header *h;
     protocore_ptp_delay_resp *out;
 } PtpParseDelayRespArgs;
@@ -258,7 +258,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *s;
-    size_t len;
+    embed_word len;
     protocore_ptp_header *h;
     protocore_ptp_announce *out;
 } PtpParseAnnounceArgs;
@@ -267,7 +267,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *s;
-    size_t len;
+    embed_word len;
     protocore_ptp_header *h;
     protocore_ptp_timestamp *ts;
 } PtpParsePdelayReqArgs;
@@ -276,7 +276,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *s;
-    size_t len;
+    embed_word len;
     protocore_ptp_header *h;
     protocore_ptp_pdelay_resp *out;
 } PtpParsePdelayRespArgs;
@@ -285,7 +285,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *s;
-    size_t len;
+    embed_word len;
     protocore_ptp_header *h;
     protocore_ptp_pdelay_resp *out;
 } PtpParsePdelayRespFollowUpArgs;
@@ -445,7 +445,7 @@ typedef struct
     PtpComputeLinkDelayArgs compute_link_delay_args;
     embed_bool ok;
     int64_t value;
-    size_t n;
+    embed_word n;
 } PtpVars;
 
 /** @brief The operands and the outcome. */

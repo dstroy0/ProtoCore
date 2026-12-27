@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,7 +16,7 @@
 
 EMBED_BEGIN_DECLS
 
-static size_t put_json_str(char *out, size_t cap, size_t at, const char *s)
+static embed_word put_json_str(char *out, embed_word cap, embed_word at, const char *s)
 {
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = "\"");
     for (const char *p = s ? s : ""; *p; p++)
@@ -34,7 +34,7 @@ static size_t put_json_str(char *out, size_t cap, size_t at, const char *s)
     return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = "\"");
 }
 
-static size_t put_u8(char *out, size_t cap, size_t at, uint8_t v)
+static embed_word put_u8(char *out, embed_word cap, embed_word at, uint8_t v)
 {
     char t[4];
     int n = 0;
@@ -53,11 +53,11 @@ static size_t put_u8(char *out, size_t cap, size_t at, uint8_t v)
 }
 
 // Append the points of one direction (outputs or inputs) as a JSON array.
-static size_t put_array(char *out, size_t cap, size_t at, const AtcFieldIo *io, embed_bool outputs)
+static embed_word put_array(char *out, embed_word cap, embed_word at, const AtcFieldIo *io, embed_bool outputs)
 {
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = "[");
     embed_bool first = EMBED_TRUE;
-    for (size_t i = 0; i < io->count; i++)
+    for (embed_word i = 0; i < io->count; i++)
     {
         if (io->points[i].is_output != outputs)
         {
@@ -77,13 +77,13 @@ static size_t put_array(char *out, size_t cap, size_t at, const AtcFieldIo *io, 
     return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = "]");
 }
 
-size_t protocore_atc_snapshot_json(const AtcFieldIo *io, char *out, size_t cap)
+embed_word protocore_atc_snapshot_json(const AtcFieldIo *io, char *out, embed_word cap)
 {
     if (!io || !out || (io->count && !io->points))
     {
         return 0;
     }
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = "{\"inputs\":");
     b = put_array(out, cap, b, io, EMBED_FALSE);
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = ",\"outputs\":");
@@ -103,7 +103,7 @@ embed_bool protocore_atc_set_output(AtcFieldIo *io, const char *name, uint8_t va
     {
         return EMBED_FALSE;
     }
-    for (size_t i = 0; i < io->count; i++)
+    for (embed_word i = 0; i < io->count; i++)
     {
         if (io->points[i].is_output && io->points[i].name &&
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = io->points[i].name, .other = name, .cap = MAX_KEY_LEN,
@@ -126,7 +126,7 @@ uint8_t protocore_atc_get(const AtcFieldIo *io, const char *name, embed_bool *fo
     {
         return 0;
     }
-    for (size_t i = 0; i < io->count; i++)
+    for (embed_word i = 0; i < io->count; i++)
     {
         if (io->points[i].name && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = io->points[i].name, .other = name,
                                              .cap = MAX_KEY_LEN, .ci = EMBED_FALSE))

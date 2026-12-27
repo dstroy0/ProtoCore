@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -73,15 +73,15 @@ EMBED_ENUM_BYTE(
 /** @brief Where a writer's octets land. */
 typedef struct
 {
-    uint8_t *buf; ///< the caller buffer every entry is emitted into
-    size_t cap;   ///< how many octets it holds
+    uint8_t *buf;   ///< the caller buffer every entry is emitted into
+    embed_word cap; ///< how many octets it holds
 } Lwm2mTlvSinkArgs;
 
 /** @brief The octets a reader walks. */
 typedef struct
 {
     const uint8_t *buf; ///< the TLV array a read decodes, left where it lies
-    size_t len;         ///< how many octets of it are readable
+    embed_word len;     ///< how many octets of it are readable
 } Lwm2mTlvSourceArgs;
 
 /** @brief The Type and Identifier fields of one entry (LwM2M Core sec 7.4.5 Table 7.4.5.-1). */
@@ -95,7 +95,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *opaque;    ///< Opaque: the Value octets as they stand, and where a read points
-    size_t len;               ///< the Length field: how many octets the Value is
+    embed_word len;           ///< the Length field: how many octets the Value is
     int64_t integer_value;    ///< Integer: staged into 1, 2, 4 or 8 octets, two's complement
     double float_value;       ///< Float: staged as binary64, 8 octets
     embed_bool boolean_value; ///< Boolean: staged as one octet, 0 for False and 1 for True
@@ -149,7 +149,7 @@ typedef struct
     Lwm2mTlvHeaderArgs hdr;    ///< one entry's Type and Identifier fields
     Lwm2mTlvValueArgs val;     ///< its Value field
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } Lwm2mTlvVars;
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -31,7 +31,7 @@
 #endif
 
 // Defined below; the RFC 4252 sec 7 handler above it frames a PK_OK through this.
-static int build_pk_ok(const SshAuthReq *req, uint8_t *out, size_t *out_len, size_t cap);
+static int build_pk_ok(const SshAuthReq *req, uint8_t *out, embed_word *out_len, embed_word cap);
 
 // Defined below; the sec 5.1 reply paths above them build through these.
 void protocore_ssh_auth_build_failure(const uint8_t *work);
@@ -132,7 +132,7 @@ static embed_bool auth_failure_over_threshold(uint8_t i, mmgr_span out)
         return EMBED_FALSE;
     }
     static const char desc[] = "too many authentication failures";
-    size_t n = 0;
+    embed_word n = 0;
     // A packet buffer holds the message. A build that fails leaves the length 0, and no packet goes out for that.
     (void)ssh_pkt_build_disconnect(SSH_DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE, desc, sizeof(desc) - 1, out.buf, &n,
                                    out.cap);
@@ -170,12 +170,12 @@ void protocore_ssh_auth_write_publickey_request(const uint8_t *work)
     (void)work;
     mmgr_span *w = SshAuthV.out_args.w;
     const uint8_t *sid = SshAuthV.userauth.sid;
-    const size_t sid_len = SshAuthV.userauth.sid_len;
+    const embed_word sid_len = SshAuthV.userauth.sid_len;
     const char *user = SshAuthV.userauth.user;
     const char *service = SshAuthV.userauth.service;
     const char *pk_algo = SshAuthV.userauth.pk_algo;
     const uint8_t *pk_blob = SshAuthV.userauth.pk_blob;
-    const size_t pk_len = SshAuthV.userauth.pk_len;
+    const embed_word pk_len = SshAuthV.userauth.pk_len;
     if (sid != NULL)
     {
         protocore_ssh_wr_str(w, sid, sid_len);
@@ -271,7 +271,8 @@ void protocore_ssh_auth_set_pubkey_cb(const uint8_t *work)
 
 // Validate the offered key (a probe with no signature -> PK_OK), or verify the signature over string(session_id) ||
 // signed_prefix. A success applies to connection i.
-static int protocore_ssh_auth_handle_pubkey(uint8_t i, const SshAuthReq *req, uint8_t *out, size_t *out_len, size_t cap)
+static int protocore_ssh_auth_handle_pubkey(uint8_t i, const SshAuthReq *req, uint8_t *out, embed_word *out_len,
+                                            embed_word cap)
 {
     // sec 7: the code checks the offered algorithm name before its key. If the server does not support an algorithm, it
     // MUST reject the request. Thus an unsupported name is a FAILURE. It is never a PK_OK with a name that this end
@@ -299,7 +300,7 @@ static int protocore_ssh_auth_handle_pubkey(uint8_t i, const SshAuthReq *req, ui
     // 32 bytes (SHA-256 methods), or 64 (sntrup761x25519-sha512). With no completed KEX, there is no session id. A
     // signature over an empty one binds the signature to no session (RFC 4252 sec 7). Thus the code refuses the
     // signature, and does not verify it against that.
-    size_t sid_len = 0;
+    embed_word sid_len = 0;
     const uint8_t *sid = ssh_session_id(i, &sid_len);
     // The cell below holds SSH_PKT_BUF_SIZE octets of the request. No key that this end verifies needs more. A longer
     // request gets a USERAUTH_FAILURE.
@@ -326,7 +327,7 @@ static int protocore_ssh_auth_handle_pubkey(uint8_t i, const SshAuthReq *req, ui
         return SshAuthV.i32; // arena exhausted: fail closed
     }
     // The cell holds the largest session id and the request, by the test above.
-    size_t sd = 0;
+    embed_word sd = 0;
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = signed_data.buf + sd, .val = (uint32_t)sid_len,
                .width = MMGR_ENDIAN_32);
     sd += 4;
@@ -365,7 +366,7 @@ void protocore_ssh_auth_parse_request(const uint8_t *work)
 {
     (void)work;
     const uint8_t *payload = SshAuthV.msg.payload;
-    const size_t len = SshAuthV.msg.len;
+    const embed_word len = SshAuthV.msg.len;
     SshAuthReq *req = SshAuthV.req;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = req, .val = 0, .bytes = sizeof(*req));
     if (len < 1 || payload[0] != SSH_MSG_USERAUTH_REQUEST)
@@ -374,7 +375,7 @@ void protocore_ssh_auth_parse_request(const uint8_t *work)
         return;
     }
 
-    size_t off = 1;
+    embed_word off = 1;
     if (!read_string(payload, len, &off, req->user, sizeof(req->user)))
     {
         SshAuthV.i32 = -1;
@@ -457,7 +458,7 @@ void protocore_ssh_auth_parse_request(const uint8_t *work)
                 return;
             }
             // signature blob = string(sig-algo) || string(raw-signature)
-            size_t so = 0;
+            embed_word so = 0;
             const uint8_t *salgo;
             uint32_t salgo_len;
             if (!protocore_ssh_read_string_at(sigblob, sigblob_len, &so, &salgo, &salgo_len))
@@ -494,8 +495,8 @@ void protocore_ssh_auth_build_failure(const uint8_t *work)
 {
     (void)work;
     uint8_t *out = SshAuthV.out_args.out;
-    size_t *out_len = &SshAuthV.out_args.out_len;
-    const size_t cap = SshAuthV.out_args.cap;
+    embed_word *out_len = &SshAuthV.out_args.out_len;
+    const embed_word cap = SshAuthV.out_args.cap;
     const embed_bool partial = SshAuthV.partial;
     // SSH_MSG_USERAUTH_FAILURE || name-list(authentications) || boolean(partial)
 #if PROTOCORE_SSH_ALLOW_PASSWORD
@@ -526,8 +527,8 @@ void protocore_ssh_auth_build_success(const uint8_t *work)
 {
     (void)work;
     uint8_t *out = SshAuthV.out_args.out;
-    size_t *out_len = &SshAuthV.out_args.out_len;
-    const size_t cap = SshAuthV.out_args.cap;
+    embed_word *out_len = &SshAuthV.out_args.out_len;
+    const embed_word cap = SshAuthV.out_args.cap;
     if (cap < 1)
     {
         SshAuthV.i32 = -1;
@@ -541,14 +542,14 @@ void protocore_ssh_auth_build_success(const uint8_t *work)
 
 // SSH_MSG_USERAUTH_PK_OK || string(algo) || string(blob). It is the probe response that tells the client to send a
 // signature for this key (RFC 4252 §7).
-static int build_pk_ok(const SshAuthReq *req, uint8_t *out, size_t *out_len, size_t cap)
+static int build_pk_ok(const SshAuthReq *req, uint8_t *out, embed_word *out_len, embed_word cap)
 {
     uint32_t al = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req->pk_algo, .cap = sizeof(req->pk_algo));
-    if (cap < (size_t)1 + 4 + al + 4 + req->pk_blob_len)
+    if (cap < (embed_word)1 + 4 + al + 4 + req->pk_blob_len)
     {
         return -1;
     }
-    size_t o = 0;
+    embed_word o = 0;
     out[o++] = SSH_MSG_USERAUTH_PK_OK;
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = out + o, .val = al, .width = MMGR_ENDIAN_32);
     o += 4;
@@ -565,16 +566,16 @@ static int build_pk_ok(const SshAuthReq *req, uint8_t *out, size_t *out_len, siz
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
 // SSH_MSG_USERAUTH_INFO_REQUEST (RFC 4256 §3.2): empty name/instruction/language, one non-echoed
 // "Password: " prompt. This is the challenge-response face of password auth (a single prompt).
-static int build_info_request(uint8_t *out, size_t *out_len, size_t cap)
+static int build_info_request(uint8_t *out, embed_word *out_len, embed_word cap)
 {
     static const char prompt[] = "Password: ";
     const uint32_t pl = (uint32_t)(sizeof(prompt) - 1);
-    const size_t need = 1 + 4 + 4 + 4 + 4 + 4 + pl + 1; // msg,name,instr,lang,num-prompts,prompt,echo
+    const embed_word need = 1 + 4 + 4 + 4 + 4 + 4 + pl + 1; // msg,name,instr,lang,num-prompts,prompt,echo
     if (cap < need)
     {
         return -1;
     }
-    size_t o = 0;
+    embed_word o = 0;
     out[o++] = SSH_MSG_USERAUTH_INFO_REQUEST;
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = out + o, .val = 0, .width = MMGR_ENDIAN_32); // name = ""
     o += 4;
@@ -602,10 +603,10 @@ void protocore_ssh_auth_handle_request(const uint8_t *work)
 {
     const uint8_t i = SshAuthV.slot;
     const uint8_t *payload = SshAuthV.msg.payload;
-    const size_t len = SshAuthV.msg.len;
+    const embed_word len = SshAuthV.msg.len;
     uint8_t *out = SshAuthV.out_args.out;
-    size_t *out_len = &SshAuthV.out_args.out_len;
-    const size_t cap = SshAuthV.out_args.cap;
+    embed_word *out_len = &SshAuthV.out_args.out_len;
+    const embed_word cap = SshAuthV.out_args.cap;
     if (i >= MAX_SSH_CONNS)
     {
         SshAuthV.i32 = -1;
@@ -649,8 +650,8 @@ void protocore_ssh_auth_handle_request(const uint8_t *work)
             return;
         }
         SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].pending = EMBED_TRUE;
-        size_t ul = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req.user,
-                               .cap = sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user) - 1);
+        embed_word ul = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req.user,
+                                   .cap = sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user) - 1);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user, .src = req.user,
                    .bytes = ul);
         SSH_AUTH_CTX(protocore_ssh_auth_span())->ki[i].user[ul] = '\0';
@@ -792,10 +793,10 @@ void protocore_ssh_auth_handle_info_response(const uint8_t *work)
 {
     const uint8_t i = SshAuthV.slot;
     const uint8_t *payload = SshAuthV.msg.payload;
-    const size_t len = SshAuthV.msg.len;
+    const embed_word len = SshAuthV.msg.len;
     uint8_t *out = SshAuthV.out_args.out;
-    size_t *out_len = &SshAuthV.out_args.out_len;
-    const size_t cap = SshAuthV.out_args.cap;
+    embed_word *out_len = &SshAuthV.out_args.out_len;
+    const embed_word cap = SshAuthV.out_args.cap;
     if (i >= MAX_SSH_CONNS)
     {
         SshAuthV.i32 = -1;
@@ -816,7 +817,7 @@ void protocore_ssh_auth_handle_info_response(const uint8_t *work)
         SshAuthV.i32 = -1;
         return;
     }
-    size_t off = 1;
+    embed_word off = 1;
     if (off + 4 > len)
     {
         SshAuthV.i32 = -1;
@@ -893,7 +894,7 @@ static int32_t userauth_answer(const uint8_t *work, uint8_t i, mmgr_span reply)
     {
         protocore_ssh_auth_handle_request(work);
     }
-    const size_t n = SshAuthV.out_args.out_len;
+    const embed_word n = SshAuthV.out_args.out_len;
     if (SshAuthV.i32 != 0)
     {
         return -1;
@@ -924,7 +925,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work) // NOSONAR(c:S995): the SshAuthN
     const uint8_t i = SshAuthV.slot;
     const uint8_t msg_type = SshAuthV.msg_type;
     const uint8_t *payload = SshAuthV.msg.payload;
-    const size_t len = SshAuthV.msg.len;
+    const embed_word len = SshAuthV.msg.len;
     if (i >= MAX_SSH_CONNS)
     {
         SshAuthV.i32 = -1;
@@ -964,7 +965,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work) // NOSONAR(c:S995): the SshAuthN
         if (!PhaseMachineV.ok)
         {
             static const char desc[] = "connection protocol message before authentication";
-            size_t dn = 0;
+            embed_word dn = 0;
             // A build that fails leaves the length 0, and no packet goes out for that.
             (void)ssh_pkt_build_disconnect(SSH_DISCONNECT_PROTOCOL_ERROR, desc, sizeof(desc) - 1, reply.buf, &dn,
                                            reply.cap);
@@ -988,7 +989,7 @@ void protocore_ssh_auth_dispatch(uint8_t *work) // NOSONAR(c:S995): the SshAuthN
 
     // Anything else is a message number this end does not recognize, which RFC 4253 sec 11.4
     // answers and not treats as fatal.
-    size_t un = 0;
+    embed_word un = 0;
     (void)ssh_pkt_unimplemented(i, reply.buf, &un, reply.cap); // a build that fails leaves the length 0
     SshNetworkV.ssh_slot = i;
     SshNetworkV.msg.payload = reply.buf;

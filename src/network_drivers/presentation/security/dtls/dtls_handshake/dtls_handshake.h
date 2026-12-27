@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_DTLS_HANDSHAKE_H
@@ -85,7 +85,7 @@ typedef struct
     uint16_t msg_seq;    ///< the message sequence number this reassembler accepts
     uint32_t length;     ///< full body length (from the first non-empty fragment)
     uint8_t *buf;        ///< caller-provided body buffer (>= length bytes)
-    size_t buf_cap;      ///< capacity of @ref buf
+    embed_word buf_cap;  ///< capacity of @ref buf
     uint32_t range_lo[PROTOCORE_DTLS_HS_REASM_MAX_RANGES]; ///< received interval starts
     uint32_t range_hi[PROTOCORE_DTLS_HS_REASM_MAX_RANGES]; ///< received interval ends (exclusive)
     uint8_t range_count;                                   ///< number of active intervals
@@ -102,17 +102,17 @@ typedef struct
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    size_t (*header_parse)(const uint8_t *, const uint8_t *, size_t, DtlsHsHeader *);
-    size_t (*frag_build)(const uint8_t *, uint8_t, uint16_t, uint32_t, uint32_t, const uint8_t *, uint32_t, uint8_t *,
-                         size_t);
-    void (*reasm_init)(const uint8_t *, DtlsHsReasm *, uint16_t, uint8_t *, size_t);
+    embed_word (*header_parse)(const uint8_t *, const uint8_t *, embed_word, DtlsHsHeader *);
+    embed_word (*frag_build)(const uint8_t *, uint8_t, uint16_t, uint32_t, uint32_t, const uint8_t *, uint32_t,
+                             uint8_t *, embed_word);
+    void (*reasm_init)(const uint8_t *, DtlsHsReasm *, uint16_t, uint8_t *, embed_word);
     int (*reasm_add)(const uint8_t *, DtlsHsReasm *, const DtlsHsHeader *);
-    size_t (*ack_build)(const uint8_t *, const DtlsRecordNumber *, size_t, uint8_t *, size_t);
-    embed_bool (*ack_parse)(const uint8_t *, const uint8_t *, size_t, DtlsRecordNumber *, size_t, size_t *);
-    size_t (*cookie_make)(const uint8_t *, uint8_t *, const uint8_t *, uint64_t, const uint8_t *, size_t,
-                          const uint8_t *, size_t, uint8_t *, size_t);
+    embed_word (*ack_build)(const uint8_t *, const DtlsRecordNumber *, embed_word, uint8_t *, embed_word);
+    embed_bool (*ack_parse)(const uint8_t *, const uint8_t *, embed_word, DtlsRecordNumber *, embed_word, embed_word *);
+    embed_word (*cookie_make)(const uint8_t *, uint8_t *, const uint8_t *, uint64_t, const uint8_t *, embed_word,
+                              const uint8_t *, embed_word, uint8_t *, embed_word);
     embed_bool (*cookie_verify)(const uint8_t *, uint8_t *, const uint8_t *, uint64_t, uint64_t, const uint8_t *,
-                                size_t, const uint8_t *, size_t, uint8_t *, size_t, size_t *);
+                                embed_word, const uint8_t *, embed_word, uint8_t *, embed_word, embed_word *);
 } DtlsHandshakeNs;
 PROTOCORE_NS_LAYOUT(DtlsHandshakeNs, header_parse, frag_build, reasm_init, reasm_add, ack_build, ack_parse, cookie_make,
                     cookie_verify);
@@ -123,9 +123,10 @@ PROTOCORE_NS_LAYOUT(DtlsHandshakeNs, header_parse, frag_build, reasm_init, reasm
  * @param p P
  * @param len Len
  * @param out Out
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_dtls_handshake_header_parse(const uint8_t *work, const uint8_t *p, size_t len, DtlsHsHeader *out);
+embed_word protocore_dtls_handshake_header_parse(const uint8_t *work, const uint8_t *p, embed_word len,
+                                                 DtlsHsHeader *out);
 /**
  * @brief One handshake fragment, header and body; bytes written, or 0 on .
  * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -137,11 +138,11 @@ size_t protocore_dtls_handshake_header_parse(const uint8_t *work, const uint8_t 
  * @param frag_len Frag len
  * @param out Out
  * @param out_cap Out cap
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_dtls_handshake_frag_build(const uint8_t *work, uint8_t msg_type, uint16_t msg_seq, uint32_t full_len,
-                                           uint32_t frag_offset, const uint8_t *frag, uint32_t frag_len, uint8_t *out,
-                                           size_t out_cap);
+embed_word protocore_dtls_handshake_frag_build(const uint8_t *work, uint8_t msg_type, uint16_t msg_seq,
+                                               uint32_t full_len, uint32_t frag_offset, const uint8_t *frag,
+                                               uint32_t frag_len, uint8_t *out, embed_word out_cap);
 /**
  * @brief Bind a reassembler to a caller buffer for one message sequence .
  * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -151,7 +152,7 @@ size_t protocore_dtls_handshake_frag_build(const uint8_t *work, uint8_t msg_type
  * @param buf_cap Buf cap
  */
 void protocore_dtls_handshake_reasm_init(const uint8_t *work, DtlsHsReasm *r, uint16_t msg_seq, uint8_t *buf,
-                                         size_t buf_cap);
+                                         embed_word buf_cap);
 /**
  * @brief Add one fragment to the reassembly in progress.
  * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -167,10 +168,10 @@ int protocore_dtls_handshake_reasm_add(const uint8_t *work, DtlsHsReasm *r, cons
  * @param count Count
  * @param out Out
  * @param out_cap Out cap
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_dtls_handshake_ack_build(const uint8_t *work, const DtlsRecordNumber *nums, size_t count, uint8_t *out,
-                                          size_t out_cap);
+embed_word protocore_dtls_handshake_ack_build(const uint8_t *work, const DtlsRecordNumber *nums, embed_word count,
+                                              uint8_t *out, embed_word out_cap);
 /**
  * @brief The same body back into at most out_cap record numbers.
  * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -181,8 +182,8 @@ size_t protocore_dtls_handshake_ack_build(const uint8_t *work, const DtlsRecordN
  * @param out_count Out count
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_dtls_handshake_ack_parse(const uint8_t *work, const uint8_t *body, size_t len,
-                                              DtlsRecordNumber *out, size_t out_cap, size_t *out_count);
+embed_bool protocore_dtls_handshake_ack_parse(const uint8_t *work, const uint8_t *body, embed_word len,
+                                              DtlsRecordNumber *out, embed_word out_cap, embed_word *out_count);
 /**
  * @brief A stateless HelloRetryRequest cookie bound to the client address.
  * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -195,11 +196,13 @@ embed_bool protocore_dtls_handshake_ack_parse(const uint8_t *work, const uint8_t
  * @param addr_len Addr len
  * @param out Out
  * @param out_cap Out cap
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *mac_work, const uint8_t *protocore_hmac_key,
-                                            uint64_t timestamp, const uint8_t *payload, size_t payload_len,
-                                            const uint8_t *client_addr, size_t addr_len, uint8_t *out, size_t out_cap);
+embed_word protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *mac_work,
+                                                const uint8_t *protocore_hmac_key, uint64_t timestamp,
+                                                const uint8_t *payload, embed_word payload_len,
+                                                const uint8_t *client_addr, embed_word addr_len, uint8_t *out,
+                                                embed_word out_cap);
 /**
  * @brief The same cookie back, checking the address binding and the age .
  * @param work PROTOCORE_DTLS_HANDSHAKE_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -218,9 +221,9 @@ size_t protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *mac_wo
  */
 embed_bool protocore_dtls_handshake_cookie_verify(const uint8_t *work, uint8_t *mac_work,
                                                   const uint8_t *protocore_hmac_key, uint64_t now, uint64_t max_age,
-                                                  const uint8_t *client_addr, size_t addr_len, const uint8_t *cookie,
-                                                  size_t cookie_len, uint8_t *payload_out, size_t payload_cap,
-                                                  size_t *payload_len_out);
+                                                  const uint8_t *client_addr, embed_word addr_len,
+                                                  const uint8_t *cookie, embed_word cookie_len, uint8_t *payload_out,
+                                                  embed_word payload_cap, embed_word *payload_len_out);
 
 /** @brief Module namespace. */
 PROTOCORE_NS DtlsHandshakeNs DtlsHandshake PROTOCORE_UNUSED = {.header_parse = protocore_dtls_handshake_header_parse,

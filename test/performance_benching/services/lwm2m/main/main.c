@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OMA LwM2M TLV codec (services/iot/lwm2m): the zero-heap
@@ -23,7 +23,7 @@
 // Build a small, realistic LwM2M Device-object (Object 3) instance payload: a resource integer
 // (shortest-octet encode), a UTF-8 manufacturer string, a boolean, and an 8-octet IEEE-754 float -
 // exercising every value-helper path of the writer. Returns bytes emitted (0 on overflow).
-static size_t lwm2m_encode_instance(uint8_t *buf, size_t cap)
+static embed_word lwm2m_encode_instance(uint8_t *buf, embed_word cap)
 {
     uint8_t *const work = protocore_lwm2m_tlv_span();
     Lwm2mTlvV.sink.buf = buf;
@@ -47,7 +47,7 @@ static size_t lwm2m_encode_instance(uint8_t *buf, size_t cap)
 }
 
 // One integer resource of 4 octets, from the open to the write.
-static embed_bool lwm2m_write_one_int(uint8_t *buf, size_t cap)
+static embed_bool lwm2m_write_one_int(uint8_t *buf, embed_word cap)
 {
     uint8_t *const work = protocore_lwm2m_tlv_span();
     Lwm2mTlvV.sink.buf = buf;
@@ -61,10 +61,10 @@ static embed_bool lwm2m_write_one_int(uint8_t *buf, size_t cap)
 }
 
 // Reads each TLV of the payload, and gives their count.
-static size_t lwm2m_decode_all(const uint8_t *buf, size_t len)
+static embed_word lwm2m_decode_all(const uint8_t *buf, embed_word len)
 {
     uint8_t *const work = protocore_lwm2m_tlv_span();
-    size_t count = 0;
+    embed_word count = 0;
     Lwm2mTlvV.source.buf = buf;
     Lwm2mTlvV.source.len = len;
     Lwm2mTlv.parse(work);
@@ -81,7 +81,7 @@ void dbench_run(void)
 {
     static uint8_t buf[256];
     // The read needs an instance, and this one is of the form of the standard.
-    const size_t encoded_len = lwm2m_encode_instance(buf, sizeof(buf));
+    const embed_word encoded_len = lwm2m_encode_instance(buf, sizeof(buf));
 
     // An integer value of 4 octets: 0x12345678, big-endian.
     static const uint8_t int_val[4] = {0x12, 0x34, 0x56, 0x78};
@@ -89,7 +89,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("lwm2m");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile int64_t isink = 0;
 
         DBENCH_OP("Lwm2mTlv instance", 50000, sink += lwm2m_encode_instance(buf, sizeof(buf)));

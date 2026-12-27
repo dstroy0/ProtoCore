@@ -55,7 +55,7 @@
 // Writes @p text to the output of the program.
 static void ssh_pq_say(const char *text)
 {
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
     (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
 }
@@ -82,7 +82,7 @@ static embed_bool ssh_pq_password(const char *user, const char *password)
 }
 
 // Sends each byte that the client puts on a channel back on the same channel (RFC 4254 sec 5.2).
-static void ssh_pq_echo(uint8_t slot_id, uint32_t channel, const uint8_t *data, size_t len)
+static void ssh_pq_echo(uint8_t slot_id, uint32_t channel, const uint8_t *data, embed_word len)
 {
     SshConnectionV.chan.slot = slot_id;
     SshConnectionV.chan.channel = channel;

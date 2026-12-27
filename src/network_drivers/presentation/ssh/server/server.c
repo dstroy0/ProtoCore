@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -77,7 +77,7 @@ uint8_t *protocore_ssh_server_span(void)
 }
 
 // ssh_pkt_recv handler: dispatch one decrypted message, remember fatal results.
-static void msg_handler(uint8_t i, uint8_t msg_type, const uint8_t *payload, size_t len)
+static void msg_handler(uint8_t i, uint8_t msg_type, const uint8_t *payload, embed_word len)
 {
     // One read can hold more packets after the one that ends the connection. The server drops each of them. Thus a
     // client gets no more logins from one read than the limit of RFC 4252 sec 4 gives.
@@ -210,17 +210,17 @@ static void net_rx(uint8_t conn_slot)
         {
             continue;
         }
-        const size_t room = ssh_pkt_room(j);
+        const embed_word room = ssh_pkt_room(j);
         ConnPoolV.slot = conn_slot;
         ConnPoolV.io.buf = buf;
         ConnPoolV.io.cap = room < RX_BUF_SIZE ? room : RX_BUF_SIZE;
         ConnPool.read(protocore_conn_pool_span());
-        const size_t n = ConnPoolV.n;
+        const embed_word n = ConnPoolV.n;
         if (n == 0)
         {
             break;
         }
-        size_t off = 0;
+        embed_word off = 0;
         // A 0 needs more bytes of the identification string, and a 1 leaves the bytes of the packets after it.
         const int ident = ssh_transport_version_exchange_recv(j, buf, n, &off);
         if (ident < 0)
@@ -306,7 +306,7 @@ static void net_poll(uint8_t conn_slot)
     {
         static const char desc[] = "authentication timeout";
         uint8_t out[13 + sizeof(desc) - 1];
-        size_t n = 0;
+        embed_word n = 0;
         if (ssh_pkt_build_disconnect(SSH_DISCONNECT_BY_APPLICATION, desc, sizeof(desc) - 1, out, &n, sizeof(out)) == 0)
         {
             SshNetworkV.ssh_slot = j;

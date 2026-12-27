@@ -31,11 +31,11 @@ ctx.len = w.overflow ? 0 : w.pos;           // page these bytes out below
 one part at a time (here the whole small map in one part). It returns 0 to finish:
 
 ```cpp
-struct CborCtx { uint8_t buf[64]; size_t len, off; };
-static size_t protocore_cbor_source(uint8_t *out, size_t cap, void *vctx) {
+struct CborCtx { uint8_t buf[64]; embed_word len, off; };
+static embed_word protocore_cbor_source(uint8_t *out, embed_word cap, void *vctx) {
     CborCtx *c = (CborCtx *)vctx;
     if (c->off >= c->len) return 0;                 // done
-    size_t n = c->len - c->off; if (n > cap) n = cap;
+    embed_word n = c->len - c->off; if (n > cap) n = cap;
     memcpy(out, c->buf + c->off, n); c->off += n; return n;
 }
 ...
@@ -100,16 +100,16 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 struct CborCtx
 {
     uint8_t buf[64];
-    size_t len, off;
+    embed_word len, off;
 };
-static size_t protocore_cbor_source(uint8_t *out, size_t cap, void *vctx)
+static embed_word protocore_cbor_source(uint8_t *out, embed_word cap, void *vctx)
 {
     CborCtx *c = (CborCtx *)vctx;
     if (c->off >= c->len)
     {
         return 0;
     }
-    size_t n = c->len - c->off;
+    embed_word n = c->len - c->off;
     if (n > cap)
     {
         n = cap;

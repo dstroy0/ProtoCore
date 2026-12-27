@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the MAC-derived device UUID (server/signaling/device_id.h).
@@ -27,7 +27,7 @@ static uint8_t device_id_work[16]; // the borrow an entry takes; DeviceId never 
 EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t tw[4096]; // the borrow every namespace call in this suite runs out of
 
 // The SHA-1 digest of a whole message
-static void sha1_of(const uint8_t *msg, size_t len, uint8_t *out)
+static void sha1_of(const uint8_t *msg, embed_word len, uint8_t *out)
 {
     sha1.begin(tw);
     sha1.take(tw, msg, len);
@@ -49,7 +49,7 @@ static const char HEX[] = "0123456789abcdef";
 
 // RFC 9562 sec 5.5: hash the namespace octets followed by the name, keep the first 16 octets of the
 // digest, overwrite the version nibble with 5 and the variant bits with 0b10, then print 8-4-4-4-12.
-static void uuid5(const uint8_t ns[16], const char *name, size_t name_len, char out[PROTOCORE_UUID_STR_LEN])
+static void uuid5(const uint8_t ns[16], const char *name, embed_word name_len, char out[PROTOCORE_UUID_STR_LEN])
 {
     uint8_t in[16 + 64];
     TEST_ASSERT_TRUE(name_len <= sizeof(in) - 16u);
@@ -127,7 +127,7 @@ void test_the_uuid_is_uuidv5_of_the_mac_hex(void)
         {0xff, 0xff, 0xff, 0xff, 0xff, 0xff},
         {0xde, 0xad, 0xbe, 0xef, 0x01, 0x02},
     };
-    for (size_t i = 0; i < 4; i++)
+    for (embed_word i = 0; i < 4; i++)
     {
         char name[13];
         char want[PROTOCORE_UUID_STR_LEN];

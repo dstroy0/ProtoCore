@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -125,7 +125,7 @@ typedef struct
     const uint8_t *point;         ///< the address of the access point
     const uint8_t *nonce;         ///< PROTOCORE_RSN_NONCE_LEN random octets
     const uint8_t *point_element; ///< the RSN element of the beacon, from its element identifier
-    size_t point_element_len;     ///< its octets
+    embed_word point_element_len; ///< its octets
 } RsnBegin;
 
 /**
@@ -143,12 +143,12 @@ typedef struct
  */
 typedef struct
 {
-    embed_bool (*password)(RsnLink *link, const char *password, const uint8_t *name, size_t name_len, uint8_t *pmk);
-    embed_bool (*offer)(const uint8_t *element, size_t len, RsnOffer *offer);
-    const uint8_t *(*find)(const uint8_t *elements, size_t len, uint8_t id);
+    embed_bool (*password)(RsnLink *link, const char *password, const uint8_t *name, embed_word name_len, uint8_t *pmk);
+    embed_bool (*offer)(const uint8_t *element, embed_word len, RsnOffer *offer);
+    const uint8_t *(*find)(const uint8_t *elements, embed_word len, uint8_t id);
     void (*element)(uint8_t *element);
     embed_bool (*begin)(RsnLink *link, const RsnBegin *facts);
-    RsnAction (*take)(RsnLink *link, const uint8_t *frame, size_t len, const uint8_t *nonce);
+    RsnAction (*take)(RsnLink *link, const uint8_t *frame, embed_word len, const uint8_t *nonce);
     RsnAction (*sent)(RsnLink *link, embed_bool success);
     void (*end)(RsnLink *link);
 } RsnNs;
@@ -156,13 +156,13 @@ PROTOCORE_NS_LAYOUT(RsnNs, password, offer, find, element, begin, take, sent, en
 
 /** @name The entries the table points at.
  *  @{ */
-embed_bool protocore_rsn_password(RsnLink *link, const char *password, const uint8_t *name, size_t name_len,
+embed_bool protocore_rsn_password(RsnLink *link, const char *password, const uint8_t *name, embed_word name_len,
                                   uint8_t *pmk);
-embed_bool protocore_rsn_offer(const uint8_t *element, size_t len, RsnOffer *offer);
-const uint8_t *protocore_rsn_find(const uint8_t *elements, size_t len, uint8_t id);
+embed_bool protocore_rsn_offer(const uint8_t *element, embed_word len, RsnOffer *offer);
+const uint8_t *protocore_rsn_find(const uint8_t *elements, embed_word len, uint8_t id);
 void protocore_rsn_element(uint8_t *element);
 embed_bool protocore_rsn_begin(RsnLink *link, const RsnBegin *facts);
-RsnAction protocore_rsn_take(RsnLink *link, const uint8_t *frame, size_t len, const uint8_t *nonce);
+RsnAction protocore_rsn_take(RsnLink *link, const uint8_t *frame, embed_word len, const uint8_t *nonce);
 RsnAction protocore_rsn_sent(RsnLink *link, embed_bool success);
 void protocore_rsn_end(RsnLink *link);
 /** @} */

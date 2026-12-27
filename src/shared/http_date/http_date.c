@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -65,7 +65,7 @@ void protocore_http_date_format(const uint8_t *work)
     // ```
     //
     // Each field has one width. Thus the whole form is 29 octets, and one bound of the builder tells whether it fits.
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = out_cap, .at = b,
                    .text = PROTOCORE_HTTP_DATE_DAY[broken_down.wday], .text_len = sizeof PROTOCORE_HTTP_DATE_DAY[0]);
     b = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = out, .cap = out_cap, .at = b, .text = ", ",
@@ -113,7 +113,7 @@ typedef struct
 // Step the cursor past the bytes at its start that @p set holds.
 static void date_skip(DateCursor *c, const char *set)
 {
-    c->at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = c->at, .cap = (size_t)(c->end - c->at), .other = set);
+    c->at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = c->at, .cap = (embed_word)(c->end - c->at), .other = set);
 }
 
 // Step the cursor past one byte when that byte is @p byte. False, with no step, when it is not.
@@ -131,15 +131,15 @@ static embed_bool date_take(DateCursor *c, char byte)
 // longer than an int holds.
 static embed_bool rd_uint(DateCursor *c, int *out)
 {
-    const size_t digits =
-        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = c->at, .cap = (size_t)(c->end - c->at), .other = "0123456789");
+    const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = c->at,
+                                         .cap = (embed_word)(c->end - c->at), .other = "0123456789");
     if (digits == 0u || digits > PROTOCORE_HTTP_DATE_FIELD_DIGITS)
     {
         return EMBED_FALSE;
     }
     // Each digit is a step of the value. The text can end behind the last one, thus the count bounds the read.
     int value = 0;
-    for (size_t digit = 0u; digit < digits; digit++)
+    for (embed_word digit = 0u; digit < digits; digit++)
     {
         value = (value * 10) + (c->at[digit] - '0');
     }
@@ -230,7 +230,8 @@ static embed_bool parse_date_after_comma(DateCursor *c, int *mday, int *mon, int
 // asctime "Sun Nov  6 08:49:37 1994".
 static embed_bool parse_date_asctime(DateCursor *c, int *mday, int *mon, int *year, int *hh, int *mm, int *ss)
 {
-    c->at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = c->at, .cap = (size_t)(c->end - c->at), .other = " ");
+    c->at +=
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = c->at, .cap = (embed_word)(c->end - c->at), .other = " ");
     date_skip(c, " ");
     if (!rd_month(c, mon))
     {
@@ -261,7 +262,7 @@ void protocore_http_date_parse(const uint8_t *work)
     DateCursor c = {HttpDateV.parse_args.text, HttpDateV.parse_args.text + HttpDateV.parse_args.text_len};
     date_skip(&c, " \t");
     // Explicit cast takes a distance inside the text, which is not negative
-    const size_t len = (size_t)(c.end - c.at);
+    const embed_word len = (embed_word)(c.end - c.at);
     if (len > PROTOCORE_HTTP_DATE_TEXT_MAX)
     {
         return;

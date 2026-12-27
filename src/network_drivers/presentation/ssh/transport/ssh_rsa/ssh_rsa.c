@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -89,20 +89,20 @@ _Static_assert(PROTOCORE_RSA_KEY_BYTES + SSH_RSA_KEY_DER_MAX <= PROTOCORE_WORK_S
 
 // Step over the DER element at *off. Writes the value's offset and length, and advances *off past
 // the element. False if the header or the value runs past len.
-static embed_bool der_step(const uint8_t *der, size_t len, size_t *off, size_t *val, size_t *val_len)
+static embed_bool der_step(const uint8_t *der, embed_word len, embed_word *off, embed_word *val, embed_word *val_len)
 {
-    size_t p = *off;
+    embed_word p = *off;
     if (p + 2 > len)
     {
         return EMBED_FALSE;
     }
     p += 1; // tag
-    size_t n = der[p];
+    embed_word n = der[p];
     p += 1;
     if ((n & 0x80u) != 0)
     {
         // Long form: the low 7 bits count the length bytes that follow, big-endian.
-        size_t k = n & 0x7Fu;
+        embed_word k = n & 0x7Fu;
         if (k == 0 || k > 4 || p + k > len)
         {
             return EMBED_FALSE;
@@ -115,7 +115,7 @@ static embed_bool der_step(const uint8_t *der, size_t len, size_t *off, size_t *
             k -= 1;
         }
     }
-    // Compare with the bytes left, and not with p + n. The sum wraps where size_t is 32 bits wide,
+    // Compare with the bytes left, and not with p + n. The sum wraps where embed_word is 32 bits wide,
     // because a 4-byte length can reach the top of the range.
     if (n > len - p)
     {
@@ -128,10 +128,10 @@ static embed_bool der_step(const uint8_t *der, size_t len, size_t *off, size_t *
 }
 
 // Enter the DER element at *off: the value becomes the region, and the walk steps over the header.
-static embed_bool der_enter(const uint8_t *der, size_t len, size_t *off, size_t *end)
+static embed_bool der_enter(const uint8_t *der, embed_word len, embed_word *off, embed_word *end)
 {
-    size_t val = 0;
-    size_t val_len = 0;
+    embed_word val = 0;
+    embed_word val_len = 0;
     if (!der_step(der, len, off, &val, &val_len))
     {
         return EMBED_FALSE;
@@ -143,15 +143,15 @@ static embed_bool der_enter(const uint8_t *der, size_t len, size_t *off, size_t 
 
 // Copy the DER INTEGER at *off into a width-byte big-endian field, left-padded with zeros. The copy
 // drops a leading sign byte. A magnitude wider than the field fails.
-static embed_bool der_int(const uint8_t *der, size_t len, size_t *off, uint8_t *out, size_t width)
+static embed_bool der_int(const uint8_t *der, embed_word len, embed_word *off, uint8_t *out, embed_word width)
 {
-    size_t val = 0;
-    size_t val_len = 0;
+    embed_word val = 0;
+    embed_word val_len = 0;
     if (!der_step(der, len, off, &val, &val_len))
     {
         return EMBED_FALSE;
     }
-    const size_t zeros = EMBED_CALL(memor.run, MemoriaCfg, .src = der + val, .bytes = val_len, .val = 0u);
+    const embed_word zeros = EMBED_CALL(memor.run, MemoriaCfg, .src = der + val, .bytes = val_len, .val = 0u);
     val += zeros;
     val_len -= zeros;
     if (val_len > width)
@@ -174,12 +174,12 @@ static embed_bool der_int(const uint8_t *der, size_t len, size_t *off, uint8_t *
 // tells the two apart. A SEQUENCE is the AlgorithmIdentifier of PKCS#8. An INTEGER is the modulus
 // of PKCS#1.
 // The CRT factors after d go unread.
-static embed_bool rsa_key_parse(const uint8_t *der, size_t len, uint8_t *d)
+static embed_bool rsa_key_parse(const uint8_t *der, embed_word len, uint8_t *d)
 {
-    size_t off = 0;
-    size_t end = 0;
-    size_t skip = 0;
-    size_t skip_len = 0;
+    embed_word off = 0;
+    embed_word end = 0;
+    embed_word skip = 0;
+    embed_word skip_len = 0;
     if (!der_enter(der, len, &off, &end))
     {
         return EMBED_FALSE;
@@ -239,7 +239,7 @@ void protocore_ssh_rsa_load_pubkey(uint8_t *work)
         SshRsaV.n = -1;
         return;
     }
-    const size_t der_len =
+    const embed_word der_len =
         protocore_nvs_get_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, der.buf, der.cap);
     if (der_len != 0 && rsa_key_parse(der.buf, der_len, SSH_RSA_CTX(work)->d.buf))
     {
@@ -258,8 +258,8 @@ void protocore_ssh_rsa_load_pubkey(uint8_t *work)
 void protocore_ssh_rsa_sign(uint8_t *work)
 {
     const uint8_t *msg = SshRsaV.sign_args.msg;
-    size_t msg_len = SshRsaV.sign_args.msg_len;
-    size_t hash = SshRsaV.sign_args.hash;
+    embed_word msg_len = SshRsaV.sign_args.msg_len;
+    embed_word hash = SshRsaV.sign_args.hash;
     uint8_t *sig = SshRsaV.sign_args.sig;
 
     // Use the key that the startup parsed. Load it here if the sketch did not. The load sits inside
@@ -310,11 +310,11 @@ static uint8_t *put_u32(uint8_t *p, uint32_t v)
 }
 
 // Write an SSH mpint (4-byte length + optional 0x00 prefix + data). data is big-endian, data_len bytes.
-static uint8_t *put_mpint(uint8_t *p, const uint8_t *data, size_t data_len)
+static uint8_t *put_mpint(uint8_t *p, const uint8_t *data, embed_word data_len)
 {
-    const size_t off = EMBED_CALL(memor.run, MemoriaCfg, .src = data, .bytes = data_len, .val = 0u);
+    const embed_word off = EMBED_CALL(memor.run, MemoriaCfg, .src = data, .bytes = data_len, .val = 0u);
     const uint8_t *src = data + off;
-    size_t src_len = data_len - off;
+    embed_word src_len = data_len - off;
     embed_bool need_pad = (src_len > 0) && (src[0] & 0x80u);
     uint32_t mpint_len = (uint32_t)src_len + (need_pad ? 1u : 0u);
     p = put_u32(p, mpint_len);
@@ -330,8 +330,8 @@ void protocore_ssh_rsa_encode_pubkey(const uint8_t *work)
 {
     (void)work;
     uint8_t *out = SshRsaV.encode_pubkey_args.out;
-    size_t *out_len = SshRsaV.encode_pubkey_args.out_len;
-    size_t out_cap = SshRsaV.encode_pubkey_args.out_cap;
+    embed_word *out_len = SshRsaV.encode_pubkey_args.out_len;
+    embed_word out_cap = SshRsaV.encode_pubkey_args.out_cap;
 
     if (!ssh_host_pubkey.loaded)
     {
@@ -345,7 +345,7 @@ void protocore_ssh_rsa_encode_pubkey(const uint8_t *work)
     }
 
     const char *alg = SSH_RSA_PUBKEY_ALG; // "ssh-rsa" (RFC 8332 §3)
-    size_t alg_len = SSH_RSA_PUBKEY_ALG_LEN;
+    embed_word alg_len = SSH_RSA_PUBKEY_ALG_LEN;
 
     uint8_t *p = out;
     p = put_u32(p, (uint32_t)alg_len);
@@ -354,7 +354,7 @@ void protocore_ssh_rsa_encode_pubkey(const uint8_t *work)
     p = put_mpint(p, ssh_host_pubkey.e_bytes, sizeof(ssh_host_pubkey.e_bytes));
     p = put_mpint(p, ssh_host_pubkey.n, PROTOCORE_RSA_KEY_BYTES);
 
-    *out_len = (size_t)(p - out);
+    *out_len = (embed_word)(p - out);
     SshRsaV.n = 0;
 }
 /** @brief The operands and the outcome. */

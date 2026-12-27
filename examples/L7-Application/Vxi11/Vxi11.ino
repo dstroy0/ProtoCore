@@ -41,7 +41,7 @@ static uint8_t c_resp[512];
 
 // Write one record-marked RPC call, read one single-fragment RPC reply (the bytes after the record
 // mark) into c_resp. Returns the reply length, or 0 on timeout / overflow.
-static size_t rpc_call(int cid, size_t req_len)
+static embed_word rpc_call(int cid, embed_word req_len)
 {
     if (req_len == 0)
     {
@@ -56,7 +56,7 @@ static size_t rpc_call(int cid, size_t req_len)
         return 0;
     }
     uint8_t rm[4];
-    size_t got = 0;
+    embed_word got = 0;
     unsigned long deadline = millis() + 3000;
     while (got < 4 && millis() < deadline)
     {
@@ -115,7 +115,7 @@ static void run_session(const char *host)
         Serial.println("[vxi11] portmap connect failed");
         return;
     }
-    size_t n =
+    embed_word n =
         protocore_vxi11_build_getport(c_req, sizeof(c_req), 1, PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS, PROTOCORE_RPC_PROTO_TCP);
     uint32_t core_port = 0;
     if (!protocore_vxi11_parse_getport_resp(c_resp, rpc_call(pmap_cid, n), &core_port) || core_port == 0)

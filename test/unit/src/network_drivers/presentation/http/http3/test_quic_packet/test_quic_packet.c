@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for QUIC packet headers and packet-number coding
@@ -97,8 +97,8 @@ void test_build_reproduces_the_published_headers(void)
     static const uint8_t A2_DCID[8] = {0x83, 0x94, 0xc8, 0xf0, 0x3e, 0x51, 0x57, 0x08};
     static const uint8_t A3_SCID[8] = {0xf0, 0x67, 0xa5, 0x50, 0x2a, 0x42, 0x62, 0xb5};
 
-    size_t quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), QUIC_LP_INITIAL,
-                                                        QUIC_VERSION_1, A2_DCID, 8, NONE, 0, 4);
+    embed_word quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), QUIC_LP_INITIAL,
+                                                            QUIC_VERSION_1, A2_DCID, 8, NONE, 0, 4);
     TEST_ASSERT_EQUAL_UINT(15u, quic_packet_n);
     TEST_ASSERT_EQUAL_MEMORY(A2_CLIENT_INITIAL, g_out, 15);
 
@@ -119,12 +119,12 @@ void test_rfc9000_long_packet_types(void)
     TEST_ASSERT_EQUAL_HEX8(0x03, QUIC_LP_RETRY);
     TEST_ASSERT_EQUAL_HEX32(0x00000001u, QUIC_VERSION_1);
 
-    for (size_t i = 0; i < 4; i++)
+    for (embed_word i = 0; i < 4; i++)
     {
         QuicLongHeader h;
-        size_t quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), TYPES[i],
-                                                            QUIC_VERSION_1, NONE, 0, NONE, 0, 1);
-        size_t n = quic_packet_n;
+        embed_word quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), TYPES[i],
+                                                                QUIC_VERSION_1, NONE, 0, NONE, 0, 1);
+        embed_word n = quic_packet_n;
         TEST_ASSERT_EQUAL_UINT(7u, n);
         TEST_ASSERT_EQUAL_HEX8((uint8_t)(0xC0 | (TYPES[i] << 4)), g_out[0]);
         embed_bool quic_packet_ok = QuicPacket.parse_long_header(quic_packet_work, g_out, n, &h);
@@ -198,9 +198,9 @@ void test_rfc9000_version_negotiation(void)
     static const uint32_t VERSIONS[2] = {QUIC_VERSION_1, 0x1a2a3a4au};
     static const uint8_t WANT[19] = {0xc0, 0x00, 0x00, 0x00, 0x00, 0x02, 0xf0, 0x67, 0x02, 0x83,
                                      0x94, 0x00, 0x00, 0x00, 0x01, 0x1a, 0x2a, 0x3a, 0x4a};
-    size_t quic_packet_n =
+    embed_word quic_packet_n =
         QuicPacket.build_version_negotiation(quic_packet_work, g_out, sizeof(g_out), DCID, 2, SCID, 2, VERSIONS, 2);
-    size_t n = quic_packet_n;
+    embed_word n = quic_packet_n;
     TEST_ASSERT_EQUAL_UINT(19u, n);
     TEST_ASSERT_EQUAL_MEMORY(WANT, g_out, 19);
 
@@ -230,7 +230,8 @@ void test_rfc9000_a2_packet_number_length(void)
     TEST_ASSERT_EQUAL_UINT8(3, quic_packet_u8);
 
     // A.2's encode step is "truncate to the num_bytes least significant bytes", big-endian
-    size_t quic_packet_n = QuicPacket.pn_encode(quic_packet_work, g_out, sizeof(g_out), 0xac5c02u, (int64_t)0xabe8b3);
+    embed_word quic_packet_n =
+        QuicPacket.pn_encode(quic_packet_work, g_out, sizeof(g_out), 0xac5c02u, (int64_t)0xabe8b3);
     TEST_ASSERT_EQUAL_UINT(2u, quic_packet_n);
     TEST_ASSERT_EQUAL_HEX8(0x5c, g_out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x02, g_out[1]);
@@ -286,8 +287,8 @@ void test_connection_id_bounds(void)
     uint8_t big[32];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (big), .val = (uint8_t)(0xAA), .bytes = (sizeof(big)));
     TEST_ASSERT_EQUAL_UINT(20u, (unsigned)QUIC_MAX_CID_LEN);
-    size_t quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), QUIC_LP_INITIAL,
-                                                        QUIC_VERSION_1, big, 21, NONE, 0, 1);
+    embed_word quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), QUIC_LP_INITIAL,
+                                                            QUIC_VERSION_1, big, 21, NONE, 0, 1);
     TEST_ASSERT_EQUAL_UINT(0u, quic_packet_n);
     quic_packet_n = QuicPacket.build_long_header(quic_packet_work, g_out, sizeof(g_out), QUIC_LP_INITIAL,
                                                  QUIC_VERSION_1, NONE, 0, big, 21, 1);

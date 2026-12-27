@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the receive-only radio sniffer's pcap framing
@@ -97,7 +97,7 @@ void test_pcap_global_header_declares_the_tap_link_type(void)
 {
     uint8_t out[32];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
-    size_t radio_sniff_n = RadioSniff.global_header(radio_sniff_work, out, sizeof(out));
+    embed_word radio_sniff_n = RadioSniff.global_header(radio_sniff_work, out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_PCAP_GLOBAL_HDR_LEN, radio_sniff_n);
 
     static const uint8_t WANT[24] = {
@@ -128,9 +128,9 @@ void test_tap_record_layout(void)
     uint8_t out[64];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xEE), .bytes = (sizeof(out)));
 
-    size_t radio_sniff_n =
+    embed_word radio_sniff_n =
         RadioSniff.tap_record(radio_sniff_work, out, sizeof(out), FRAME, sizeof(FRAME), -40, 15, 0x01020304u, 999999u);
-    const size_t n = radio_sniff_n;
+    const embed_word n = radio_sniff_n;
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_PCAP_REC_HDR_LEN + RADIO_SNIFF_TAP_LEN + sizeof(FRAME), n);
     TEST_ASSERT_EQUAL_INT(20, RADIO_SNIFF_TAP_LEN);
 
@@ -194,10 +194,11 @@ void test_tap_record_lengths_track_the_frame(void)
     uint8_t out[256];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (uint8_t)(0x5A), .bytes = (sizeof(frame)));
 
-    for (size_t flen = 1; flen <= sizeof(frame); flen *= 2)
+    for (embed_word flen = 1; flen <= sizeof(frame); flen *= 2)
     {
-        size_t radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, out, sizeof(out), frame, flen, -70, 26, 7, 8);
-        const size_t n = radio_sniff_n;
+        embed_word radio_sniff_n =
+            RadioSniff.tap_record(radio_sniff_work, out, sizeof(out), frame, flen, -70, 26, 7, 8);
+        const embed_word n = radio_sniff_n;
         TEST_ASSERT_EQUAL_size_t(PROTOCORE_PCAP_REC_HDR_LEN + RADIO_SNIFF_TAP_LEN + flen, n);
         // caplen is a little-endian 32-bit field at offset 8 of the record header.
         const uint32_t caplen =
@@ -217,10 +218,10 @@ void test_tap_channel_assignment_is_sixteen_bits(void)
 {
     static const uint8_t FRAME[1] = {0x00};
     uint8_t out[64];
-    const size_t base = PROTOCORE_PCAP_REC_HDR_LEN + 16; // record header, TAP header, RSS TLV, TLV header
+    const embed_word base = PROTOCORE_PCAP_REC_HDR_LEN + 16; // record header, TAP header, RSS TLV, TLV header
 
     // Channel 26, the top of the 2.4 GHz O-QPSK page 0 range.
-    size_t radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, out, sizeof(out), FRAME, 1, -55, 26, 0, 0);
+    embed_word radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, out, sizeof(out), FRAME, 1, -55, 26, 0, 0);
     TEST_ASSERT_TRUE(radio_sniff_n > 0);
     TEST_ASSERT_EQUAL_HEX8(26, out[base]);
     TEST_ASSERT_EQUAL_HEX8(0, out[base + 1]);
@@ -239,9 +240,9 @@ void test_tap_record_fails_closed(void)
 {
     static const uint8_t FRAME[4] = {1, 2, 3, 4};
     uint8_t out[64];
-    const size_t need = PROTOCORE_PCAP_REC_HDR_LEN + RADIO_SNIFF_TAP_LEN + sizeof(FRAME);
+    const embed_word need = PROTOCORE_PCAP_REC_HDR_LEN + RADIO_SNIFF_TAP_LEN + sizeof(FRAME);
 
-    size_t radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, out, need, FRAME, sizeof(FRAME), -40, 11, 1, 2);
+    embed_word radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, out, need, FRAME, sizeof(FRAME), -40, 11, 1, 2);
     TEST_ASSERT_EQUAL_size_t(need, radio_sniff_n);
     radio_sniff_n = RadioSniff.tap_record(radio_sniff_work, out, need - 1, FRAME, sizeof(FRAME), -40, 11, 1, 2);
     TEST_ASSERT_EQUAL_size_t(0, radio_sniff_n);

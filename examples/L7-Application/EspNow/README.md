@@ -18,7 +18,7 @@ protocore_espnow_begin(CHANNEL, on_espnow);
 **Receive callback gets the sender MAC, a type byte, and the payload:**
 
 ```cpp
-static void on_espnow(const uint8_t mac[6], uint8_t type, const uint8_t *payload, size_t len) {
+static void on_espnow(const uint8_t mac[6], uint8_t type, const uint8_t *payload, embed_word len) {
     Serial.printf("rx from %02x:...:%02x type=%u: ", mac[0], mac[5], type);
     Serial.write(payload, len);
 }
@@ -80,7 +80,7 @@ The complete sketch ([`EspNow.ino`](EspNow.ino)), the same as the file:
 static const uint8_t MSG_COUNTER = 1;
 static const uint8_t CHANNEL = 1;
 
-static void on_espnow(const uint8_t mac[6], uint8_t type, const uint8_t *payload, size_t len)
+static void on_espnow(const uint8_t mac[6], uint8_t type, const uint8_t *payload, embed_word len)
 {
     Serial.printf("rx from %02x:%02x:%02x:%02x:%02x:%02x type=%u: ", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
                   type);
@@ -118,10 +118,10 @@ void loop()
     {
         last = millis();
         char msg[24];
-        int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("count=") - 1u), "count="}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+        int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("count=") - 1u), "count="}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         EspnowV.broadcast_args.type = MSG_COUNTER;
         EspnowV.broadcast_args.payload = (const uint8_t *)msg;
-        EspnowV.broadcast_args.len = (size_t)len;
+        EspnowV.broadcast_args.len = (embed_word)len;
         Espnow.broadcast(protocore_espnow_span());
         bool ok = EspnowV.ok;
         Serial.printf("broadcast %s -> %s\n", msg, ok ? "ok" : "FAIL");

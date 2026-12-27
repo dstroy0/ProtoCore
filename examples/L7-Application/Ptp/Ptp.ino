@@ -122,7 +122,7 @@ static void master_tick()
     PtpV.build_announce_args.h = &h;
     PtpV.build_announce_args.a = &a;
     Ptp.build_announce(ptp_work);
-    size_t n = PtpV.n;
+    embed_word n = PtpV.n;
     UdpListenerV.port = PROTOCORE_PTP_GENERAL_PORT;
     UdpListenerV.send_args.dst = &g_group;
     UdpListenerV.send_args.dst_port = PROTOCORE_PTP_GENERAL_PORT;
@@ -190,7 +190,7 @@ static void master_on_delay_req(const protocore_ptp_header *req)
     PtpV.build_delay_resp_args.req_clock_id = req->clock_identity;
     PtpV.build_delay_resp_args.req_port = req->port_number;
     Ptp.build_delay_resp(ptp_work);
-    size_t n = PtpV.n;
+    embed_word n = PtpV.n;
     UdpListenerV.port = PROTOCORE_PTP_GENERAL_PORT;
     UdpListenerV.send_args.dst = &g_group;
     UdpListenerV.send_args.dst_port = PROTOCORE_PTP_GENERAL_PORT;
@@ -199,7 +199,7 @@ static void master_on_delay_req(const protocore_ptp_header *req)
     UdpListener.sendto(protocore_udp_listener_span());
 }
 
-static void on_event(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+static void on_event(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)peer;
     (void)ctx;
@@ -213,7 +213,7 @@ static void on_event(const uint8_t *data, size_t len, const struct protocore_udp
         master_on_delay_req(&h);
     }
 }
-static void on_general(const uint8_t *, size_t, const struct protocore_udp_peer *, void *)
+static void on_general(const uint8_t *, embed_word, const struct protocore_udp_peer *, void *)
 {
 }
 
@@ -239,7 +239,7 @@ static void send_delay_req()
     PtpV.build_delay_req_args.h = &h;
     PtpV.build_delay_req_args.origin = &zero;
     Ptp.build_delay_req(ptp_work);
-    size_t n = PtpV.n;
+    embed_word n = PtpV.n;
     t3 = now_ns();
     UdpListenerV.port = PROTOCORE_PTP_EVENT_PORT;
     UdpListenerV.send_args.dst = &g_group;
@@ -249,7 +249,7 @@ static void send_delay_req()
     UdpListener.sendto(protocore_udp_listener_span());
 }
 
-static void on_event(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+static void on_event(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)peer;
     (void)ctx;
@@ -287,7 +287,7 @@ static void on_event(const uint8_t *data, size_t len, const struct protocore_udp
     }
 }
 
-static void on_general(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+static void on_general(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)peer;
     (void)ctx;

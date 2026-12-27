@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the wired M-Bus frame + record codec (services/fieldbus/mbus/mbus.h).
@@ -41,7 +41,7 @@ static const uint8_t RSP_UD[] = {
 void test_mbdoc_rsp_ud_example(void)
 {
     MbusFrame f;
-    size_t used = 0;
+    embed_word used = 0;
     MbusV.parse_args.buf = RSP_UD;
     MbusV.parse_args.len = sizeof(RSP_UD);
     MbusV.parse_args.out = &f;
@@ -71,8 +71,8 @@ void test_mbdoc_rsp_ud_example(void)
     TEST_ASSERT_EQUAL_UINT16(0x0000, h.signature);
 
     const uint8_t *body = f.data + MBUS_VAR_HEADER_LEN;
-    size_t body_len = (size_t)f.data_len - MBUS_VAR_HEADER_LEN;
-    size_t pos = 0;
+    embed_word body_len = (embed_word)f.data_len - MBUS_VAR_HEADER_LEN;
+    embed_word pos = 0;
     MbusRecord r;
     int64_t v = 0;
     MbusUnit unit = MBUS_UNIT_UNKNOWN;
@@ -171,7 +171,7 @@ void test_single_character_ack(void)
     TEST_ASSERT_EQUAL_HEX8(0xE5, buf[0]);
 
     MbusFrame f;
-    size_t used = 0;
+    embed_word used = 0;
     MbusV.parse_args.buf = buf;
     MbusV.parse_args.len = 1;
     MbusV.parse_args.out = &f;
@@ -257,7 +257,7 @@ void test_control_frame_is_a_long_frame_with_l_three(void)
     MbusV.build_long_args.data = NULL;
     MbusV.build_long_args.data_len = 0;
     Mbus.build_long(mbus_work);
-    size_t n = MbusV.n;
+    embed_word n = MbusV.n;
     TEST_ASSERT_EQUAL_UINT(9u, n); // 68 L L 68 C A CI CS 16
     static const uint8_t WANT[9] = {0x68, 0x03, 0x03, 0x68, 0x53, 0xFD, 0x52, 0xA2, 0x16};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 9);
@@ -290,7 +290,7 @@ void test_build_long_reproduces_the_published_telegram(void)
     MbusV.build_long_args.data = user;
     MbusV.build_long_args.data_len = user_len;
     Mbus.build_long(mbus_work);
-    size_t n = MbusV.n;
+    embed_word n = MbusV.n;
     TEST_ASSERT_EQUAL_UINT(sizeof(RSP_UD), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(RSP_UD, buf, sizeof(RSP_UD));
 }
@@ -350,7 +350,7 @@ void test_parse_refuses_a_damaged_frame(void)
 void test_parse_refuses_a_truncated_frame(void)
 {
     MbusFrame out;
-    for (size_t n = 1; n < sizeof(RSP_UD); n++)
+    for (embed_word n = 1; n < sizeof(RSP_UD); n++)
     {
         MbusV.parse_args.buf = RSP_UD;
         MbusV.parse_args.len = n;
@@ -444,7 +444,7 @@ void test_vif_unit_table(void)
         {0x68, MBUS_UNIT_BAR, -3},                                     // E110 10nn pressure 10^(nn-3) bar
         {0x6B, MBUS_UNIT_BAR, 0},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         MbusUnit u = MBUS_UNIT_UNKNOWN;
         int8_t e = 127;
@@ -580,7 +580,7 @@ void test_variable_length_record(void)
         0x0D, 0x7C, 0x04, 'A', 'B', 'C', 'D', // variable-length record, LVAR = 4
         0x01, 0x13, 0x2A,                     // an 8-bit integer record after it
     };
-    size_t pos = 0;
+    embed_word pos = 0;
     MbusRecord r;
     MbusV.record_next_args.body = BODY;
     MbusV.record_next_args.len = sizeof(BODY);
@@ -612,7 +612,7 @@ void test_variable_length_record(void)
 void test_record_walk_refuses_an_overrun(void)
 {
     static const uint8_t SHORT_BODY[] = {0x04, 0x13, 0x01, 0x02}; // 32-bit coding, only 2 octets left
-    size_t pos = 0;
+    embed_word pos = 0;
     MbusRecord r;
     MbusV.record_next_args.body = SHORT_BODY;
     MbusV.record_next_args.len = sizeof(SHORT_BODY);
@@ -739,7 +739,7 @@ void test_builders_refuse_a_short_buffer(void)
     TEST_ASSERT_EQUAL_UINT(0u, MbusV.n);
 }
 
-static embed_bool next_record(const uint8_t *body, size_t len, size_t *pos, MbusRecord *out)
+static embed_bool next_record(const uint8_t *body, embed_word len, embed_word *pos, MbusRecord *out)
 {
     MbusV.record_next_args = (MbusRecordNextArgs){.body = body, .len = len, .pos = pos, .out = out};
     Mbus.record_next(mbus_work);
@@ -751,11 +751,11 @@ static embed_bool next_record(const uint8_t *body, size_t len, size_t *pos, Mbus
 void test_the_manufacturer_data_is_one_record(void)
 {
     static const uint8_t DIFS[] = {0x0Fu, 0x1Fu};
-    for (size_t k = 0u; k < sizeof(DIFS); k++)
+    for (embed_word k = 0u; k < sizeof(DIFS); k++)
     {
         // A filler, one INT8 record of energy, then manufacturer data that reads as an INT8 record too
         const uint8_t body[] = {0x2Fu, 0x01u, 0x03u, 0x07u, DIFS[k], 0x01u, 0x03u, 0x09u};
-        size_t pos = 0u;
+        embed_word pos = 0u;
         MbusRecord r;
         TEST_ASSERT_TRUE(next_record(body, sizeof(body), &pos, &r));
         TEST_ASSERT_EQUAL_size_t(1u, pos);
@@ -771,7 +771,7 @@ void test_the_manufacturer_data_is_one_record(void)
     // The data can have no octets, and one length octet counts them
     static const uint8_t LAST[1] = {0x0Fu};
     static uint8_t large[258];
-    size_t pos = 0u;
+    embed_word pos = 0u;
     MbusRecord r;
     TEST_ASSERT_TRUE(next_record(LAST, sizeof(LAST), &pos, &r));
     TEST_ASSERT_NULL(r.data);
@@ -794,15 +794,15 @@ void test_a_record_that_ends_in_its_header_is_refused(void)
     static const struct
     {
         const uint8_t *body;
-        size_t len;
+        embed_word len;
     } BAD[] = {{DIFE, sizeof(DIFE)},
                {DIFE_THEN_END, sizeof(DIFE_THEN_END)},
                {VIFE, sizeof(VIFE)},
                {LVAR, sizeof(LVAR)},
                {LVAR_LARGE, sizeof(LVAR_LARGE)}};
     MbusRecord r;
-    size_t pos = 0u;
-    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    embed_word pos = 0u;
+    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         pos = 0u;
         TEST_ASSERT_FALSE(next_record(BAD[k].body, BAD[k].len, &pos, &r));
@@ -835,7 +835,7 @@ void test_a_value_of_a_bad_record_is_refused(void)
         {.coding = MBUS_DIF_BCD12, .data = DATA, .data_len = 7u},
         {.coding = MBUS_DIF_REAL32, .data = DATA, .data_len = 3u},
     };
-    for (size_t k = 0u; k < sizeof(bad) / sizeof(bad[0]); k++)
+    for (embed_word k = 0u; k < sizeof(bad) / sizeof(bad[0]); k++)
     {
         MbusV.record_value_int_args = (MbusRecordValueIntArgs){.r = &bad[k], .out = &value};
         Mbus.record_value_int(mbus_work);
@@ -850,7 +850,7 @@ void test_a_value_of_a_bad_record_is_refused(void)
         int64_t *value;
         float *real;
     } missing[] = {{NULL, &value, &real}, {&whole, NULL, NULL}};
-    for (size_t k = 0u; k < 2u; k++)
+    for (embed_word k = 0u; k < 2u; k++)
     {
         MbusV.record_value_int_args = (MbusRecordValueIntArgs){.r = missing[k].r, .out = missing[k].value};
         Mbus.record_value_int(mbus_work);
@@ -874,14 +874,14 @@ void test_each_vif_between_the_ranges_has_no_unit(void)
     static const uint8_t SOME[] = {0x00u, 0x08u, 0x10u, 0x18u, 0x28u, 0x2Fu, 0x30u, 0x37u, 0x38u,
                                    0x3Fu, 0x58u, 0x5Fu, 0x60u, 0x63u, 0x64u, 0x67u, 0x68u, 0x6Bu};
     MbusUnit unit = MBUS_UNIT_WH;
-    for (size_t k = 0u; k < sizeof(NONE); k++)
+    for (embed_word k = 0u; k < sizeof(NONE); k++)
     {
         MbusV.vif_decode_args = (MbusVifDecodeArgs){.vif = NONE[k], .unit = &unit, .exp10 = NULL};
         Mbus.vif_decode(mbus_work);
         TEST_ASSERT_FALSE(MbusV.ok);
         TEST_ASSERT_EQUAL(MBUS_UNIT_UNKNOWN, unit);
     }
-    for (size_t k = 0u; k < sizeof(SOME); k++)
+    for (embed_word k = 0u; k < sizeof(SOME); k++)
     {
         int8_t exp10 = 0;
         MbusV.vif_decode_args = (MbusVifDecodeArgs){.vif = SOME[k], .unit = NULL, .exp10 = &exp10};
@@ -894,7 +894,7 @@ void test_each_frame_call_refuses_a_missing_operand(void)
 {
     uint8_t buf[16] = {0u};
     MbusFrame frame;
-    size_t consumed = 0u;
+    embed_word consumed = 0u;
     MbusV.build_ack_args = (MbusBuildAckArgs){.buf = NULL, .cap = 1u};
     Mbus.build_ack(mbus_work);
     TEST_ASSERT_EQUAL_size_t(0u, MbusV.n);
@@ -906,7 +906,7 @@ void test_each_frame_call_refuses_a_missing_operand(void)
         {.buf = buf, .cap = sizeof(buf), .data = buf, .data_len = 253u},
         {.buf = buf, .cap = sizeof(buf), .data = NULL, .data_len = 1u},
     };
-    for (size_t k = 0u; k < sizeof(longs) / sizeof(longs[0]); k++)
+    for (embed_word k = 0u; k < sizeof(longs) / sizeof(longs[0]); k++)
     {
         MbusV.build_long_args = longs[k];
         Mbus.build_long(mbus_work);
@@ -934,7 +934,7 @@ void test_each_frame_call_refuses_a_missing_operand(void)
         {{.buf = LONG_SECOND, .len = 9u, .out = &frame}, EMBED_FALSE},
         {{.buf = LONG_L, .len = 9u, .out = &frame}, EMBED_FALSE},
     };
-    for (size_t k = 0u; k < sizeof(parses) / sizeof(parses[0]); k++)
+    for (embed_word k = 0u; k < sizeof(parses) / sizeof(parses[0]); k++)
     {
         MbusV.parse_args = parses[k].args;
         Mbus.parse(mbus_work);

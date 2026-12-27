@@ -73,7 +73,7 @@ int embed_word_wait(const EmbedWordWaitCfg *args)
         const long limit = args->nanoseconds == EMBED_WAIT_INFINITE ? 0L : (long)&span;
 
         // The kernel compares 32 bits of the word. Explicit casts give each operand the width of a register.
-        (void)protocore_linux_call(__NR_futex, (long)(uintptr_t)&args->word->value, LINUX_FUTEX_WAIT_PRIVATE,
+        (void)protocore_linux_call(__NR_futex, (long)(embed_address)&args->word->value, LINUX_FUTEX_WAIT_PRIVATE,
                                    (long)(uint32_t)args->old_value, limit);
     }
     return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = args->word) != args->old_value;
@@ -82,7 +82,7 @@ int embed_word_wait(const EmbedWordWaitCfg *args)
 void embed_word_wake(const EmbedWordWakeCfg *args)
 {
     // Explicit cast gives the address the width of a register
-    (void)protocore_linux_call(__NR_futex, (long)(uintptr_t)&args->word->value, LINUX_FUTEX_WAKE_PRIVATE,
+    (void)protocore_linux_call(__NR_futex, (long)(embed_address)&args->word->value, LINUX_FUTEX_WAKE_PRIVATE,
                                LINUX_EVERY_WAITER, 0);
 }
 

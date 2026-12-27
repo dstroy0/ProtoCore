@@ -184,7 +184,7 @@ static bool ssh_password_auth(const char *user, const char *pass)
 // Return true if (user, public-key blob) is authorized. Compare the raw blob
 // against your authorized_keys (the server verifies the client's signature
 // itself once you accept the key here).
-static bool ssh_pubkey_auth(const char *user, const uint8_t *blob, size_t blob_len)
+static bool ssh_pubkey_auth(const char *user, const uint8_t *blob, embed_word blob_len)
 {
     (void)blob;
     (void)blob_len;
@@ -194,7 +194,7 @@ static bool ssh_pubkey_auth(const char *user, const uint8_t *blob, size_t blob_l
 
 // --- Channel data: echo received bytes back to the client -------------------
 
-static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
 {
     SshConnectionV.chan.slot = slot; // echo back on the same channel
     SshConnectionV.chan.channel = channel;

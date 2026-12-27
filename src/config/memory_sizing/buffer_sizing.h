@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -1763,7 +1763,7 @@
  */
 #ifndef PROTOCORE_MTCONNECT_BORROW
 #define PROTOCORE_MTCONNECT_BORROW                                                                                     \
-    ((size_t)PROTOCORE_MTC_SAMPLE_BUFFER *                                                                             \
+    ((embed_word)PROTOCORE_MTC_SAMPLE_BUFFER *                                                                         \
          (2u * (PROTOCORE_MTC_STR_MAX + 1u) + (PROTOCORE_MTC_TS_MAX + 1u) + (PROTOCORE_MTC_VAL_MAX + 1u) + 16u) +      \
      128u)
 #endif
@@ -2762,7 +2762,7 @@
  * field decodes to 8/5 of its bytes at most. The 64 bytes are for a name of the static table.
  */
 #ifndef PROTOCORE_H3_QPACK_SCRATCH
-#define PROTOCORE_H3_QPACK_SCRATCH ((size_t)PROTOCORE_H3_STREAM_BUF * 8u / 5u + 64u)
+#define PROTOCORE_H3_QPACK_SCRATCH ((embed_word)PROTOCORE_H3_STREAM_BUF * 8u / 5u + 64u)
 #endif
 /** @brief Bytes of the QPACK field section of a response. It holds the fields of the largest response head. */
 #ifndef PROTOCORE_H3_QPACK_BLOCK
@@ -3059,7 +3059,7 @@
  *        PROTOCORE_SSH_SLOT_BYTES.
  */
 #ifndef PROTOCORE_SSH_BORROW
-#define PROTOCORE_SSH_BORROW ((size_t)MAX_SSH_CONNS * sizeof(uint8_t *))
+#define PROTOCORE_SSH_BORROW ((embed_word)MAX_SSH_CONNS * sizeof(uint8_t *))
 #endif
 
 /**
@@ -3237,7 +3237,7 @@
 // default PROTO_MAX_HANDLERS of 12, and scales with it. ProtoRegistryNs reads the same table through the same borrow:
 // the registry holds nothing of its own. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_SESSION_BORROW
-#define PROTOCORE_SESSION_BORROW ((size_t)PROTO_MAX_HANDLERS * 8u + 32u)
+#define PROTOCORE_SESSION_BORROW ((embed_word)PROTO_MAX_HANDLERS * 8u + 32u)
 #endif
 
 // The link state of the signal layer, and the counters around it. Measured at 28 bytes. No key material. Thus the
@@ -3267,14 +3267,15 @@
 // worker and 1136 for eight, at the default queue depth of 8. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_WORKER_BORROW
 #define PROTOCORE_WORKER_BORROW                                                                                        \
-    ((size_t)PROTOCORE_WORKER_COUNT * ((size_t)PROTOCORE_DEFER_QUEUE_DEPTH * 16u + 64u) + 64u)
+    ((embed_word)PROTOCORE_WORKER_COUNT * ((embed_word)PROTOCORE_DEFER_QUEUE_DEPTH * 16u + 64u) + 64u)
 #endif
 
 // The four lanes of the preempt queue. Each lane has its item storage, PROTOCORE_PQ_DEPTH items of
 // PROTOCORE_PQ_ITEM_SIZE. It also has up to 128 bytes for its queue control block, task handle, handler, context,
 // high-water mark and run flag. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_PREEMPT_QUEUE_BORROW
-#define PROTOCORE_PREEMPT_QUEUE_BORROW (4u * ((size_t)PROTOCORE_PQ_DEPTH * (size_t)PROTOCORE_PQ_ITEM_SIZE + 128u) + 64u)
+#define PROTOCORE_PREEMPT_QUEUE_BORROW                                                                                 \
+    (4u * ((embed_word)PROTOCORE_PQ_DEPTH * (embed_word)PROTOCORE_PQ_ITEM_SIZE + 128u) + 64u)
 #endif
 
 // The log ring: PROTOCORE_LOG_LINES lines of PROTOCORE_LOG_LINE_LEN, their severities, and the
@@ -3363,7 +3364,7 @@
 // The SCP server's bound root, its registration flag, one control line's filename, and the buffer of one send of a
 // download. File names and file bytes. Thus the plaintext end.
 #ifndef PROTOCORE_SSH_SCP_BORROW
-#define PROTOCORE_SSH_SCP_BORROW ((size_t)PROTOCORE_FILESYSTEM_PATH_MAX + (size_t)PROTOCORE_SSH_SCP_CHUNK + 16u)
+#define PROTOCORE_SSH_SCP_BORROW ((embed_word)PROTOCORE_FILESYSTEM_PATH_MAX + (embed_word)PROTOCORE_SSH_SCP_CHUNK + 16u)
 #endif
 
 /**
@@ -3380,7 +3381,7 @@
 
 /** @brief Every connection's compressor together: the bytes comp.c takes from the plaintext pool. */
 #ifndef PROTOCORE_SSH_COMP_BORROW
-#define PROTOCORE_SSH_COMP_BORROW ((size_t)MAX_SSH_CONNS * PROTOCORE_SSH_COMP_SLOT_BYTES)
+#define PROTOCORE_SSH_COMP_BORROW ((embed_word)MAX_SSH_CONNS * PROTOCORE_SSH_COMP_SLOT_BYTES)
 #endif
 
 // The bound root and the registration flag of the SFTP server, and its single response-build buffer. Also the READ
@@ -3390,7 +3391,7 @@
 // end.
 #ifndef PROTOCORE_SSH_SFTP_BORROW
 #define PROTOCORE_SSH_SFTP_BORROW                                                                                      \
-    ((size_t)SSH_PKT_BUF_SIZE + PROTOCORE_SFTP_MAX_READ + 2u * PROTOCORE_SFTP_ENTRY_MAX +                              \
+    ((embed_word)SSH_PKT_BUF_SIZE + PROTOCORE_SFTP_MAX_READ + 2u * PROTOCORE_SFTP_ENTRY_MAX +                          \
      3u * PROTOCORE_FILESYSTEM_PATH_MAX + 32u)
 #endif
 
@@ -3459,7 +3460,7 @@
 // plaintext end.
 #ifndef PROTOCORE_TELNET_BORROW
 #define PROTOCORE_TELNET_BORROW                                                                                        \
-    ((size_t)MAX_TELNET_CONNS * (TELNET_BUF_SIZE + 16u) + (size_t)PROTOCORE_TELNET_RX_CHUNK + 32u)
+    ((embed_word)MAX_TELNET_CONNS * (TELNET_BUF_SIZE + 16u) + (embed_word)PROTOCORE_TELNET_RX_CHUNK + 32u)
 #endif
 
 /** @brief Bytes that the HTTP step copies out of a receive ring at a time, for the parser. */
@@ -3470,7 +3471,7 @@
 // The read scratch of the HTTP connection glue, which holds one piece of a receive ring for the parser. Also the
 // per-connection pump that the application installs. Request bytes, and no key material. Thus the plaintext end.
 #ifndef PROTOCORE_HTTP_CONN_BORROW
-#define PROTOCORE_HTTP_CONN_BORROW ((size_t)PROTOCORE_HTTP_RX_CHUNK + 32u)
+#define PROTOCORE_HTTP_CONN_BORROW ((embed_word)PROTOCORE_HTTP_RX_CHUNK + 32u)
 #endif
 
 // The registered handlers of the HTTP surface: the not-found handler, and the edge-cache fetch pump when the build has
@@ -3485,7 +3486,7 @@
 // bytes for the default MAX_SSH_CONNS of 1, 24 with PROTOCORE_SSH_MAX_CHANNELS at 4, and scales with both. Connection
 // numbers and socket handles, no key material. Thus the plaintext end.
 #ifndef PROTOCORE_SSH_NETWORK_BORROW
-#define PROTOCORE_SSH_NETWORK_BORROW ((size_t)MAX_SSH_CONNS * (4u + 4u * PROTOCORE_SSH_MAX_CHANNELS) + 16u)
+#define PROTOCORE_SSH_NETWORK_BORROW ((embed_word)MAX_SSH_CONNS * (4u + 4u * PROTOCORE_SSH_MAX_CHANNELS) + 16u)
 #endif
 
 // The tunnels of the SSH port forward that wait for the name of their host. Each channel has a row for the name, the
@@ -3493,13 +3494,13 @@
 // PROTOCORE_SSH_FWD_HOST_MAX. Host names, no key material. Thus the plaintext end.
 #ifndef PROTOCORE_SSH_FORWARD_BORROW
 #define PROTOCORE_SSH_FORWARD_BORROW                                                                                   \
-    ((size_t)MAX_SSH_CONNS * PROTOCORE_SSH_MAX_CHANNELS * (PROTOCORE_SSH_FWD_HOST_MAX + 12u))
+    ((embed_word)MAX_SSH_CONNS * PROTOCORE_SSH_MAX_CHANNELS * (PROTOCORE_SSH_FWD_HOST_MAX + 12u))
 #endif
 
 // The per-connection teardown flag of the SSH listen role, one octet for each connection. Measured at 1 byte for the
 // default MAX_SSH_CONNS of 1, and scales with it. No key material. Thus the plaintext end.
 #ifndef PROTOCORE_SSH_SERVER_BORROW
-#define PROTOCORE_SSH_SERVER_BORROW ((size_t)MAX_SSH_CONNS + 8u)
+#define PROTOCORE_SSH_SERVER_BORROW ((embed_word)MAX_SSH_CONNS + 8u)
 #endif
 
 // The RCWL-0516's debounce and hold state and the GPIO pin it samples. Measured at 28 bytes. A pin
@@ -3543,11 +3544,12 @@
 // list with Observe on. No key material, because the DTLS keys are in coaps_server. Thus the plaintext end.
 #ifndef PROTOCORE_COAP_BORROW
 #define PROTOCORE_COAP_BORROW                                                                                          \
-    (2816u + (size_t)PROTOCORE_COAP_MAX_PAYLOAD + (size_t)PROTOCORE_COAP_MSG_BUF_SIZE +                                \
-     (size_t)PROTOCORE_ENABLE_COAP_BLOCK * ((size_t)PROTOCORE_COAP_BLOCK1_MAX + (size_t)PROTOCORE_COAP_MAX_PATH +      \
-                                            (size_t)PROTOCORE_COAP_MAX_QUERY + 80u) +                                  \
-     (size_t)PROTOCORE_ENABLE_COAP_OBSERVE *                                                                           \
-         ((size_t)PROTOCORE_COAP_MAX_OBSERVERS * ((size_t)PROTOCORE_COAP_MAX_QUERY + 96u) + 32u))
+    (2816u + (embed_word)PROTOCORE_COAP_MAX_PAYLOAD + (embed_word)PROTOCORE_COAP_MSG_BUF_SIZE +                        \
+     (embed_word)PROTOCORE_ENABLE_COAP_BLOCK *                                                                         \
+         ((embed_word)PROTOCORE_COAP_BLOCK1_MAX + (embed_word)PROTOCORE_COAP_MAX_PATH +                                \
+          (embed_word)PROTOCORE_COAP_MAX_QUERY + 80u) +                                                                \
+     (embed_word)PROTOCORE_ENABLE_COAP_OBSERVE *                                                                       \
+         ((embed_word)PROTOCORE_COAP_MAX_OBSERVERS * ((embed_word)PROTOCORE_COAP_MAX_QUERY + 96u) + 32u))
 #endif
 
 // The connection pool and the ingest ring of the DTLS CoAP server, with its Ed25519 seed and cookie key. Measured at
@@ -3585,7 +3587,7 @@
  * @brief The bytes that one cell costs beyond its payload. MMgr adds two words and rounds the payload up to
  *        a word.
  */
-#define PROTOCORE_CELL_COST (3u * sizeof(size_t))
+#define PROTOCORE_CELL_COST (3u * sizeof(embed_address))
 /**
  * @brief The cellblock of one module span: the span and the cost of its cell, in whole MMGR_ALIGN_BYTES.
  *
@@ -3594,7 +3596,7 @@
  *       the room of the others, and a flag can place one span alone.
  */
 #define PROTOCORE_CELLBLOCK_BYTES(span_)                                                                               \
-    ((((size_t)(span_) + PROTOCORE_CELL_COST + MMGR_ALIGN_BYTES) - 1u) / MMGR_ALIGN_BYTES * MMGR_ALIGN_BYTES)
+    ((((embed_word)(span_) + PROTOCORE_CELL_COST + MMGR_ALIGN_BYTES) - 1u) / MMGR_ALIGN_BYTES * MMGR_ALIGN_BYTES)
 
 #include "src/ethernet/ethernet_defines.h" // IDEMIP_TOTAL_BORROW and the frame, header and address lengths
 /**
@@ -3807,7 +3809,7 @@
  * Basic check run out of the same borrow the table sits in. Proved in http/auth.c.
  */
 #ifndef PROTOCORE_HTTP_AUTH_BORROW
-#define PROTOCORE_HTTP_AUTH_BORROW ((size_t)PROTOCORE_WORK_AUTH_TABLE + IDEMIP_ALIGN + IDEMIP_SHA256_STREAM_BYTES)
+#define PROTOCORE_HTTP_AUTH_BORROW ((embed_word)PROTOCORE_WORK_AUTH_TABLE + IDEMIP_ALIGN + IDEMIP_SHA256_STREAM_BYTES)
 #endif
 
 #ifndef PROTOCORE_WORK_AUTH_TABLE
@@ -3820,7 +3822,7 @@
 #endif
 
 #ifndef PROTOCORE_H2_SERVER_BORROW
-#define PROTOCORE_H2_SERVER_BORROW ((size_t)MAX_CONNS * 16 + 64) // one pointer + one mask for each connection
+#define PROTOCORE_H2_SERVER_BORROW ((embed_word)MAX_CONNS * 16 + 64) // one pointer + one mask for each connection
 #endif
 
 // ---------------------------------------------------------------------------

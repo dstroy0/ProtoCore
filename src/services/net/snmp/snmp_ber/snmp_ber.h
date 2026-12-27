@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -66,18 +66,18 @@ EMBED_ENUM_BYTE(SnmpTag,
  */
 typedef struct BerEnc
 {
-    uint8_t *buf;  ///< the buffer that takes the octets
-    size_t cap;    ///< how many it holds
-    size_t len;    ///< the count written
-    embed_bool ok; ///< no write ran past cap
+    uint8_t *buf;   ///< the buffer that takes the octets
+    embed_word cap; ///< how many it holds
+    embed_word len; ///< the count written
+    embed_bool ok;  ///< no write ran past cap
 } BerEnc;
 
 /** @brief A decoder's cursor: the octets that the read takes, and how far the read walked. */
 typedef struct
 {
     const uint8_t *buf; ///< the octets that the read takes
-    size_t len;         ///< how many
-    size_t pos;         ///< the next octet a read takes
+    embed_word len;     ///< how many
+    embed_word pos;     ///< the next octet a read takes
     embed_bool ok;      ///< no read ran past len
 } BerDec;
 
@@ -86,7 +86,7 @@ typedef struct
 {
     uint8_t *out;      ///< where an encoder writes its octets
     const uint8_t *in; ///< the octets a decoder reads
-    size_t cap;        ///< octets available at @c out, or in @c in
+    embed_word cap;    ///< octets available at @c out, or in @c in
 } SnmpBerBufArgs;
 
 /** @brief The TLV a write carries: its identifier octet and the value under it. */
@@ -96,18 +96,18 @@ typedef struct
     long ival;            ///< the INTEGER value
     embed_u64 uval;       ///< the non-negative application-type value (RFC 2578 sec 7.1.6 through 7.1.10)
     const uint8_t *bytes; ///< OCTET STRING octets, or pre-encoded octets a raw append copies
-    size_t len;           ///< how many
+    embed_word len;       ///< how many
     const uint32_t *arcs; ///< the OBJECT IDENTIFIER subidentifiers
-    size_t arc_count;     ///< how many, at least 2
-    size_t token;         ///< in: the constructed type a close back-patches; out: the one an open reserved
+    embed_word arc_count; ///< how many, at least 2
+    embed_word token;     ///< in: the constructed type a close back-patches; out: the one an open reserved
 } SnmpBerTlvArgs;
 
 /** @brief Where a read lands what it took. */
 typedef struct
 {
-    uint32_t *arc_out; ///< where an OBJECT IDENTIFIER read lands its subidentifiers
-    size_t arc_cap;    ///< how many that holds, at least 2
-    size_t skip;       ///< value octets a skip steps over
+    uint32_t *arc_out;  ///< where an OBJECT IDENTIFIER read lands its subidentifiers
+    embed_word arc_cap; ///< how many that holds, at least 2
+    embed_word skip;    ///< value octets a skip steps over
 } SnmpBerReadArgs;
 
 /**
@@ -180,9 +180,9 @@ typedef struct
     SnmpBerReadArgs read_args; ///< where a read lands
     embed_bool ok;
     uint8_t tag;
-    size_t vlen;
+    embed_word vlen;
     long ival;
-    size_t n;
+    embed_word n;
 } SnmpBerVars;
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,14 +15,14 @@
 
 EMBED_BEGIN_DECLS
 
-size_t protocore_ocit_build(uint8_t msg_type, uint16_t object_type, uint16_t instance, uint8_t data_type,
-                            const uint8_t *value, size_t value_len, uint8_t *out, size_t cap)
+embed_word protocore_ocit_build(uint8_t msg_type, uint16_t object_type, uint16_t instance, uint8_t data_type,
+                                const uint8_t *value, embed_word value_len, uint8_t *out, embed_word cap)
 {
     if (!out || (value_len && !value))
     {
         return 0;
     }
-    size_t n = 6 + value_len; // msg-type + object-type(2) + instance(2) + data-type + value
+    embed_word n = 6 + value_len; // msg-type + object-type(2) + instance(2) + data-type + value
     if (n > cap)
     {
         return 0;
@@ -40,13 +40,13 @@ size_t protocore_ocit_build(uint8_t msg_type, uint16_t object_type, uint16_t ins
     return n;
 }
 
-size_t protocore_ocit_set_u16(uint16_t object_type, uint16_t instance, uint16_t value, uint8_t *out, size_t cap)
+embed_word protocore_ocit_set_u16(uint16_t object_type, uint16_t instance, uint16_t value, uint8_t *out, embed_word cap)
 {
     uint8_t v[2] = {(uint8_t)(value >> 8), (uint8_t)value};
     return protocore_ocit_build(OCIT_MSG_SET, object_type, instance, OCIT_TYPE_UINT16, v, 2, out, cap);
 }
 
-embed_bool protocore_ocit_parse(const uint8_t *msg, size_t len, OcitMsg *out)
+embed_bool protocore_ocit_parse(const uint8_t *msg, embed_word len, OcitMsg *out)
 {
     if (!msg || !out || len < 6)
     {

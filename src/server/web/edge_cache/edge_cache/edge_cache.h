@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -109,17 +109,17 @@ struct protocore_cache_control;
 typedef struct
 {
     const char *hdrs;
-    size_t len;
+    embed_word len;
     const char *name;
     char *out;
-    size_t out_cap;
+    embed_word out_cap;
 } EdgeCacheHeaderValueArgs;
 
 /** @brief What response_control takes: hdrs, len, cc. */
 typedef struct
 {
     const char *hdrs;
-    size_t len;
+    embed_word len;
     struct protocore_cache_control *cc;
 } EdgeCacheResponseControlArgs;
 
@@ -127,7 +127,7 @@ typedef struct
 typedef struct
 {
     const char *hdrs;
-    size_t len;
+    embed_word len;
 } EdgeCacheResponseExpiresArgs;
 
 /** @brief What freshness_lifetime takes: cc, shared, date_epoch, ... */
@@ -178,7 +178,7 @@ typedef struct
     const char *query;
     embed_bool include_query;
     char *out;
-    size_t out_cap;
+    embed_word out_cap;
 } EdgeCacheKeyCanonArgs;
 
 /** @brief What key_digest takes: digest_work, canon, len, digest. */
@@ -186,7 +186,7 @@ typedef struct
 {
     uint8_t *digest_work;
     const char *canon;
-    size_t len;
+    embed_word len;
     uint8_t *digest; ///< 32 bytes.
 } EdgeCacheKeyDigestArgs;
 
@@ -197,7 +197,7 @@ typedef struct
     EdgeHdrLookup lookup;
     void *ctx;
     char *out;
-    size_t out_cap;
+    embed_word out_cap;
 } EdgeCacheVarySerializeArgs;
 
 /** @brief What store_init takes: s. */
@@ -295,7 +295,7 @@ typedef struct
     const char *method;
     const struct protocore_cache_control *cc;
     const char *vary_header; ///< the Vary field names, with a terminator in the first PROTOCORE_EDGE_VARY_MAX bytes
-    size_t body_len;
+    embed_word body_len;
 } EdgeCacheIsStoreableArgs;
 
 /** @brief What build_conditional takes: e, out, cap. */
@@ -303,7 +303,7 @@ typedef struct
 {
     const EdgeEntry *e;
     char *out;
-    size_t cap;
+    embed_word cap;
 } EdgeCacheBuildConditionalArgs;
 
 /** @brief What apply_304 takes: e, new_hdrs, hdr_len, ... */
@@ -311,7 +311,7 @@ typedef struct
 {
     EdgeEntry *e;
     const char *new_hdrs;
-    size_t hdr_len;
+    embed_word hdr_len;
     int64_t response_time_epoch;
     uint32_t now_ms;
 } EdgeCacheApply304Args;
@@ -319,8 +319,8 @@ typedef struct
 /** @brief What age_seconds takes: s, cap. */
 typedef struct
 {
-    const char *s; ///< the value of an Age field, with a terminator inside cap
-    size_t cap;    ///< the bytes readable at s
+    const char *s;  ///< the value of an Age field, with a terminator inside cap
+    embed_word cap; ///< the bytes readable at s
 } EdgeCacheAgeSecondsArgs;
 
 /**
@@ -501,7 +501,7 @@ typedef struct
     embed_bool too_long;
     int64_t epoch;
     long secs;
-    size_t n;
+    embed_word n;
     EdgeEntry *entry;
     uint32_t count;
 } EdgeCacheVars;

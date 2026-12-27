@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 handshake message codec
@@ -100,7 +100,7 @@ void test_rfc8448_server_hello_bytes(void)
     Tls13MsgV.build_server_hello_args.conn_id = NULL;
     Tls13MsgV.build_server_hello_args.conn_id_len = 0;
     Tls13Msg.build_server_hello(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(sizeof(RFC8448_SERVER_HELLO), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_SERVER_HELLO, out, sizeof(RFC8448_SERVER_HELLO));
 }
@@ -126,7 +126,7 @@ void test_server_hello_echoes_the_session_id(void)
     Tls13MsgV.build_server_hello_args.conn_id = NULL;
     Tls13MsgV.build_server_hello_args.conn_id_len = 0;
     Tls13Msg.build_server_hello(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(sizeof(RFC8448_SERVER_HELLO) + sizeof(SID), n);
 
     // Handshake header: msg_type then a 24-bit length of everything after it.
@@ -275,7 +275,7 @@ void test_rfc8446_4_4_3_signed_content(void)
     Tls13MsgV.cert_verify_content_args.hash_len = 32;
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;
     Tls13Msg.cert_verify_content(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, sizeof(WANT));
 
@@ -324,8 +324,8 @@ void test_cert_verify_signature_round_trip(void)
     Tls13MsgV.build_cert_verify_args.hash_len = 32;
     Tls13MsgV.build_cert_verify_args.seed = SEED;
     Tls13Msg.build_cert_verify(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
-    TEST_ASSERT_EQUAL_UINT(4u + 2u + 2u + (size_t)IDEMIP_ED25519_SIG_LEN, n);
+    embed_word n = Tls13MsgV.n;
+    TEST_ASSERT_EQUAL_UINT(4u + 2u + 2u + (embed_word)IDEMIP_ED25519_SIG_LEN, n);
 
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_CERTIFICATE_VERIFY, msg[0]);
     uint32_t hs_len = ((uint32_t)msg[1] << 16) | ((uint32_t)msg[2] << 8) | msg[3];
@@ -340,7 +340,7 @@ void test_cert_verify_signature_round_trip(void)
     Tls13MsgV.cert_verify_content_args.hash_len = 32;
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;
     Tls13Msg.cert_verify_content(tls13_msg_work);
-    size_t clen = Tls13MsgV.n;
+    embed_word clen = Tls13MsgV.n;
     uint8_t pub[IDEMIP_ED25519_KEY_LEN];
     ed25519.public_key(g_work, SEED, pub);
     embed_bool ed25519_ok = ed25519.verify(g_work, pub, content, clen, msg + 8);
@@ -356,7 +356,7 @@ void test_cert_verify_signature_round_trip(void)
     Tls13MsgV.cert_verify_content_args.hash_len = 32;
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;
     Tls13Msg.cert_verify_content(tls13_msg_work);
-    size_t olen = Tls13MsgV.n;
+    embed_word olen = Tls13MsgV.n;
     ed25519_ok = ed25519.verify(g_work, pub, content, olen, msg + 8);
     TEST_ASSERT_FALSE(ed25519_ok);
 }
@@ -373,7 +373,7 @@ void test_rfc8446_4_4_2_certificate_layout(void)
     Tls13MsgV.build_certificate_args.cert_der = DER;
     Tls13MsgV.build_certificate_args.cert_len = sizeof(DER);
     Tls13Msg.build_certificate(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
 
     // 4 header + 1 context + 3 list length + 3 cert length + 5 cert + 2 extensions.
     TEST_ASSERT_EQUAL_UINT(4u + 1u + 3u + 3u + sizeof(DER) + 2u, n);
@@ -401,7 +401,7 @@ void test_rfc8446_4_4_4_finished(void)
     Tls13MsgV.build_finished_args.verify_data = VD;
     Tls13MsgV.build_finished_args.verify_len = 32;
     Tls13Msg.build_finished(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(4u + 32u, n);
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_FINISHED, out[0]);
     TEST_ASSERT_EQUAL_UINT32(32u, ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) | out[3]);
@@ -420,7 +420,7 @@ void test_rfc8446_4_4_1_message_hash(void)
     Tls13MsgV.build_message_hash_args.cap = sizeof(out);
     Tls13MsgV.build_message_hash_args.ch1_hash = CH1;
     Tls13Msg.build_message_hash(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(36u, n);
     TEST_ASSERT_EQUAL_HEX8(254, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x00, out[1]);
@@ -455,7 +455,7 @@ void test_rfc8446_4_1_3_hello_retry_request(void)
     Tls13MsgV.build_hello_retry_request_args.cookie_len = sizeof(COOKIE);
     Tls13MsgV.build_hello_retry_request_args.dtls = EMBED_FALSE;
     Tls13Msg.build_hello_retry_request(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_SERVER_HELLO, out[0]); // sec 4.1.4: it IS a ServerHello on the wire
     TEST_ASSERT_EQUAL_UINT32((uint32_t)(n - 4), ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) | out[3]);
@@ -492,7 +492,7 @@ void test_encrypted_extensions_carries_alpn_and_transport_params(void)
     Tls13MsgV.build_encrypted_extensions_args.quic_tp_len = sizeof(TP);
     Tls13MsgV.build_encrypted_extensions_args.rpk_server_cert = EMBED_FALSE;
     Tls13Msg.build_encrypted_extensions(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
 
     // 4 header + 2 extensions length + (4 + 5) ALPN + (4 + 6) transport params.
     TEST_ASSERT_EQUAL_UINT(4u + 2u + 9u + 4u + sizeof(TP), n);
@@ -518,7 +518,7 @@ void test_encrypted_extensions_carries_alpn_and_transport_params(void)
     Tls13MsgV.build_encrypted_extensions_empty_args.rpk_server_cert = EMBED_FALSE;
     Tls13MsgV.build_encrypted_extensions_empty_args.alpn = NULL;
     Tls13Msg.build_encrypted_extensions_empty(tls13_msg_work);
-    size_t m = Tls13MsgV.n;
+    embed_word m = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(6u, m);
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_ENCRYPTED_EXTENSIONS, out[0]);
     TEST_ASSERT_EQUAL_UINT32(2u, ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) | out[3]);
@@ -685,7 +685,7 @@ void test_rfc8448_server_hello_parse(void)
 void test_server_hello_parse_refuses_truncation(void)
 {
     Tls13ServerHello sh;
-    for (size_t n = 0; n < sizeof(RFC8448_SERVER_HELLO); n++)
+    for (embed_word n = 0; n < sizeof(RFC8448_SERVER_HELLO); n++)
     {
         Tls13MsgV.parse_server_hello_args.msg = RFC8448_SERVER_HELLO;
         Tls13MsgV.parse_server_hello_args.len = n;
@@ -704,14 +704,14 @@ static uint8_t g_sh[160];
 
 // Put a ServerHello in g_sh: the RFC 8448 head with @p random, then the extensions in @p exts. The lengths of the
 // header and of the extension block agree with what follows. The function gives the length of the message.
-static size_t server_hello_with(const uint8_t *random, const uint8_t *exts, size_t exts_len)
+static embed_word server_hello_with(const uint8_t *random, const uint8_t *exts, embed_word exts_len)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh, .src = RFC8448_SERVER_HELLO, .bytes = SH_HEAD_LEN);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh + 6, .src = random, .bytes = 32);
     g_sh[SH_HEAD_LEN] = (uint8_t)(exts_len >> 8);
     g_sh[SH_HEAD_LEN + 1u] = (uint8_t)exts_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh + SH_HEAD_LEN + 2u, .src = exts, .bytes = exts_len);
-    const size_t body = SH_HEAD_LEN + 2u + exts_len - 4u;
+    const embed_word body = SH_HEAD_LEN + 2u + exts_len - 4u;
     g_sh[1] = (uint8_t)(body >> 16);
     g_sh[2] = (uint8_t)(body >> 8);
     g_sh[3] = (uint8_t)body;
@@ -720,7 +720,7 @@ static size_t server_hello_with(const uint8_t *random, const uint8_t *exts, size
 
 static embed_bool g_dtls; // the ServerHello is one of DTLS
 
-static embed_bool server_hello_parses(const uint8_t *msg, size_t len)
+static embed_bool server_hello_parses(const uint8_t *msg, embed_word len)
 {
     Tls13ServerHello sh;
     Tls13MsgV.parse_server_hello_args.msg = msg;
@@ -735,7 +735,7 @@ static embed_bool server_hello_parses(const uint8_t *msg, size_t len)
 // check of the parser sees the end of the body, and the check of the header length does not hide it.
 void test_server_hello_parse_refuses_a_body_that_ends_in_a_field(void)
 {
-    for (size_t n = 4; n < sizeof(RFC8448_SERVER_HELLO); n++)
+    for (embed_word n = 4; n < sizeof(RFC8448_SERVER_HELLO); n++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_sh, .src = RFC8448_SERVER_HELLO, .bytes = n);
         g_sh[1] = 0;
@@ -819,7 +819,7 @@ void test_server_hello_parse_reads_the_connection_id(void)
 }
 
 // Write @p value as a 24-bit big-endian length at @p at.
-static void put_u24(uint8_t *at, size_t value)
+static void put_u24(uint8_t *at, embed_word value)
 {
     at[0] = (uint8_t)(value >> 16);
     at[1] = (uint8_t)(value >> 8);
@@ -837,17 +837,17 @@ void test_client_hello_parse_refuses_a_body_that_ends_in_a_field(void)
 {
     static uint8_t buf[sizeof(RFC8448_CLIENT_HELLO)];
     static embed_bool whole[sizeof(RFC8448_CLIENT_HELLO) + 1u];
-    for (size_t at = CH_EXTS_LEN_AT + 2u; at <= sizeof(RFC8448_CLIENT_HELLO);)
+    for (embed_word at = CH_EXTS_LEN_AT + 2u; at <= sizeof(RFC8448_CLIENT_HELLO);)
     {
         whole[at] = EMBED_TRUE;
         if (at + 4u > sizeof(RFC8448_CLIENT_HELLO))
         {
             break;
         }
-        at += 4u + (size_t)((RFC8448_CLIENT_HELLO[at + 2u] << 8) | RFC8448_CLIENT_HELLO[at + 3u]);
+        at += 4u + (embed_word)((RFC8448_CLIENT_HELLO[at + 2u] << 8) | RFC8448_CLIENT_HELLO[at + 3u]);
     }
     Tls13ClientHello ch;
-    for (size_t n = 4; n < sizeof(RFC8448_CLIENT_HELLO); n++)
+    for (embed_word n = 4; n < sizeof(RFC8448_CLIENT_HELLO); n++)
     {
         if (whole[n])
         {
@@ -857,7 +857,7 @@ void test_client_hello_parse_refuses_a_body_that_ends_in_a_field(void)
         put_u24(buf + 1, n - 4u);
         if (n >= CH_EXTS_LEN_AT + 2u)
         {
-            const size_t exts = n - CH_EXTS_LEN_AT - 2u;
+            const embed_word exts = n - CH_EXTS_LEN_AT - 2u;
             buf[CH_EXTS_LEN_AT] = (uint8_t)(exts >> 8);
             buf[CH_EXTS_LEN_AT + 1u] = (uint8_t)exts;
         }
@@ -882,7 +882,7 @@ void test_client_hello_parse_refuses_extensions_that_do_not_end_the_body(void)
     Tls13MsgV.parse_client_hello_args.out = &ch;
     Tls13MsgV.parse_client_hello_args.dtls = EMBED_FALSE;
 
-    const size_t exts = sizeof(RFC8448_CLIENT_HELLO) - CH_EXTS_LEN_AT - 2u;
+    const embed_word exts = sizeof(RFC8448_CLIENT_HELLO) - CH_EXTS_LEN_AT - 2u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = RFC8448_CLIENT_HELLO, .bytes = sizeof(buf));
     buf[CH_EXTS_LEN_AT] = (uint8_t)((exts - 1u) >> 8);
     buf[CH_EXTS_LEN_AT + 1u] = (uint8_t)(exts - 1u);
@@ -984,11 +984,11 @@ void test_client_hello_parse_drops_an_extension_with_a_bad_body(void)
 {
     static uint8_t buf[CH_EXTS_LEN_AT + 2u + 4u + 12u];
     Tls13ClientHello ch;
-    for (size_t k = 0u; k < sizeof(BAD_EXTENSIONS) / sizeof(BAD_EXTENSIONS[0]); k++)
+    for (embed_word k = 0u; k < sizeof(BAD_EXTENSIONS) / sizeof(BAD_EXTENSIONS[0]); k++)
     {
         const BadExtension *const bad = &BAD_EXTENSIONS[k];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = RFC8448_CLIENT_HELLO, .bytes = CH_EXTS_LEN_AT);
-        const size_t exts = 4u + bad->len;
+        const embed_word exts = 4u + bad->len;
         buf[CH_EXTS_LEN_AT] = (uint8_t)(exts >> 8);
         buf[CH_EXTS_LEN_AT + 1u] = (uint8_t)exts;
         uint8_t *const ext = buf + CH_EXTS_LEN_AT + 2u;
@@ -997,7 +997,7 @@ void test_client_hello_parse_drops_an_extension_with_a_bad_body(void)
         ext[2] = 0u;
         ext[3] = bad->len;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ext + 4, .src = bad->body, .bytes = bad->len);
-        const size_t n = CH_EXTS_LEN_AT + 2u + exts;
+        const embed_word n = CH_EXTS_LEN_AT + 2u + exts;
         put_u24(buf + 1, n - 4u);
         Tls13MsgV.parse_client_hello_args.msg = buf;
         Tls13MsgV.parse_client_hello_args.len = n;
@@ -1020,13 +1020,13 @@ void test_certificate_parse_refuses_a_body_that_ends_in_a_field(void)
     Tls13MsgV.build_certificate_args.cert_der = DER;
     Tls13MsgV.build_certificate_args.cert_len = sizeof(DER);
     Tls13Msg.build_certificate(tls13_msg_work);
-    const size_t len = Tls13MsgV.n;
+    const embed_word len = Tls13MsgV.n;
     TEST_ASSERT_NOT_EQUAL(0u, len);
 
     uint8_t buf[64];
     const uint8_t *cert = NULL;
-    size_t cert_len = 0;
-    for (size_t n = 4; n < len; n++)
+    embed_word cert_len = 0;
+    for (embed_word n = 4; n < len; n++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = whole, .bytes = n);
         put_u24(buf + 1, n - 4u);
@@ -1065,7 +1065,7 @@ void test_cert_verify_parse_refuses_a_bad_signature_length(void)
     uint8_t buf[sizeof(WHOLE) + 1u];
     uint16_t scheme = 0;
     const uint8_t *sig = NULL;
-    size_t sig_len = 0;
+    embed_word sig_len = 0;
     Tls13MsgV.parse_cert_verify_args.scheme = &scheme;
     Tls13MsgV.parse_cert_verify_args.sig = &sig;
     Tls13MsgV.parse_cert_verify_args.sig_len = &sig_len;
@@ -1109,7 +1109,7 @@ void test_hello_retry_request_parses_as_a_server_hello(void)
     Tls13MsgV.build_hello_retry_request_args.cookie_len = sizeof(COOKIE);
     Tls13MsgV.build_hello_retry_request_args.dtls = EMBED_FALSE;
     Tls13Msg.build_hello_retry_request(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_NOT_EQUAL(0u, n);
 
     Tls13ServerHello sh;
@@ -1155,7 +1155,7 @@ void test_client_hello_round_trips_through_the_server_parser(void)
     Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_TRUE;
     Tls13MsgV.build_client_hello_args.dtls = EMBED_FALSE;
     Tls13Msg.build_client_hello(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_NOT_EQUAL(0u, n);
 
     // Handshake header: msg_type then a 24-bit length of everything after it.
@@ -1204,7 +1204,7 @@ void test_client_hello_offers_the_alpn_it_was_given(void)
     Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_FALSE;
     Tls13MsgV.build_client_hello_args.dtls = EMBED_FALSE;
     Tls13Msg.build_client_hello(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_NOT_EQUAL(0u, n);
 
     Tls13ClientHello ch;
@@ -1242,7 +1242,7 @@ void test_client_hello_echoes_a_cookie(void)
     Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_FALSE;
     Tls13MsgV.build_client_hello_args.dtls = EMBED_FALSE;
     Tls13Msg.build_client_hello(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_NOT_EQUAL(0u, n);
 
     Tls13ClientHello ch;
@@ -1278,7 +1278,7 @@ void test_client_hello_refuses_a_short_buffer(void)
     Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_FALSE;
     Tls13MsgV.build_client_hello_args.dtls = EMBED_FALSE;
     Tls13Msg.build_client_hello(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_NOT_EQUAL(0u, n);
     uint8_t small[512];
     Tls13MsgV.build_client_hello_args.out = small;
@@ -1323,7 +1323,7 @@ void test_dtls_client_hello_carries_the_legacy_cookie(void)
     Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_FALSE;
     Tls13MsgV.build_client_hello_args.dtls = EMBED_TRUE;
     Tls13Msg.build_client_hello(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_NOT_EQUAL(0u, n);
 
     Tls13ClientHello ch;
@@ -1367,12 +1367,12 @@ void test_cert_verify_round_trip(void)
     Tls13MsgV.build_cert_verify_args.hash_len = 32;
     Tls13MsgV.build_cert_verify_args.seed = RFC8032_SEED;
     Tls13Msg.build_cert_verify(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_NOT_EQUAL(0u, n);
 
     uint16_t scheme = 0;
     const uint8_t *sig = NULL;
-    size_t sig_len = 0;
+    embed_word sig_len = 0;
     Tls13MsgV.parse_cert_verify_args.msg = msg;
     Tls13MsgV.parse_cert_verify_args.len = n;
     Tls13MsgV.parse_cert_verify_args.scheme = &scheme;
@@ -1394,7 +1394,7 @@ void test_cert_verify_round_trip(void)
     Tls13MsgV.cert_verify_content_args.hash_len = 32;
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;
     Tls13Msg.cert_verify_content(tls13_msg_work);
-    size_t clen = Tls13MsgV.n;
+    embed_word clen = Tls13MsgV.n;
     embed_bool ed25519_ok = ed25519.verify(g_work, pub, content, clen, sig);
     TEST_ASSERT_TRUE(ed25519_ok);
 }
@@ -1410,7 +1410,7 @@ void test_finished_round_trip(void)
     Tls13MsgV.build_finished_args.verify_data = VD;
     Tls13MsgV.build_finished_args.verify_len = 32;
     Tls13Msg.build_finished(tls13_msg_work);
-    size_t n = Tls13MsgV.n;
+    embed_word n = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(36u, n);
 
     const uint8_t *vd = NULL;
@@ -1445,8 +1445,8 @@ void test_flight_parsers_refuse_truncation(void)
     ed25519.public_key(g_work, RFC8032_SEED, pub);
 
     uint8_t cert_msg[128];
-    size_t tls13_rpk_n = Tls13Rpk.build_certificate(tls13_rpk_work, cert_msg, sizeof(cert_msg), pub);
-    size_t cn = tls13_rpk_n;
+    embed_word tls13_rpk_n = Tls13Rpk.build_certificate(tls13_rpk_work, cert_msg, sizeof(cert_msg), pub);
+    embed_word cn = tls13_rpk_n;
     static const uint8_t HASH[32] = {0};
     uint8_t cv_msg[128];
     Tls13MsgV.build_cert_verify_args.sign_work = g_work;
@@ -1456,12 +1456,12 @@ void test_flight_parsers_refuse_truncation(void)
     Tls13MsgV.build_cert_verify_args.hash_len = 32;
     Tls13MsgV.build_cert_verify_args.seed = RFC8032_SEED;
     Tls13Msg.build_cert_verify(tls13_msg_work);
-    size_t vn = Tls13MsgV.n;
+    embed_word vn = Tls13MsgV.n;
 
     const uint8_t *p = NULL;
-    size_t plen = 0;
+    embed_word plen = 0;
     uint16_t scheme = 0;
-    for (size_t k = 0; k < cn; k++)
+    for (embed_word k = 0; k < cn; k++)
     {
         Tls13MsgV.parse_certificate_args.msg = cert_msg;
         Tls13MsgV.parse_certificate_args.len = k;
@@ -1470,7 +1470,7 @@ void test_flight_parsers_refuse_truncation(void)
         Tls13Msg.parse_certificate(tls13_msg_work);
         TEST_ASSERT_FALSE(Tls13MsgV.ok);
     }
-    for (size_t k = 0; k < vn; k++)
+    for (embed_word k = 0; k < vn; k++)
     {
         Tls13MsgV.parse_cert_verify_args.msg = cv_msg;
         Tls13MsgV.parse_cert_verify_args.len = k;

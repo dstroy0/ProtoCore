@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -98,8 +98,8 @@ typedef struct
 // below proves the span covers them before anything runs.
 #define QSRV_OFF_CTX 0u
 #define QSRV_OFF_POOL (QSRV_OFF_CTX + sizeof(QuicServerCtx))
-#define QSRV_OFF_RING (QSRV_OFF_POOL + (size_t)PROTOCORE_QUIC_MAX_CONNS * sizeof(QuicSlot))
-EMBED_STATIC_ASSERT(QSRV_OFF_RING + (size_t)PROTOCORE_QUIC_INGEST_RING * sizeof(QuicIngest) <=
+#define QSRV_OFF_RING (QSRV_OFF_POOL + (embed_word)PROTOCORE_QUIC_MAX_CONNS * sizeof(QuicSlot))
+EMBED_STATIC_ASSERT(QSRV_OFF_RING + (embed_word)PROTOCORE_QUIC_INGEST_RING * sizeof(QuicIngest) <=
                         PROTOCORE_QUIC_SERVER_BORROW,
                     "PROTOCORE_QUIC_SERVER_BORROW is short of the server - raise it in protocore_config.h, which"
                     " sums it into its arena");
@@ -144,10 +144,11 @@ LocusCarcerum(quic_server_span_site, MMGR_MINIMUM_SECURITY(quic_server_span_cell
 // The cellblocks of the connections: the QUIC contexts, which are key material, and the plaintext bytes of the two
 // engines. Each entry of the pool takes its three cells one time.
 PROTOCORE_POOL_STORAGE_AT(PROTOCORE_QUIC_SERVER_IN_PSRAM, quic_context_cells,
-                          (size_t)PROTOCORE_QUIC_MAX_CONNS *PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_QUIC_CONN_CTX_BORROW));
+                          (embed_word)
+                              PROTOCORE_QUIC_MAX_CONNS *PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_QUIC_CONN_CTX_BORROW));
 PROTOCORE_POOL_STORAGE_AT(PROTOCORE_QUIC_SERVER_IN_PSRAM, quic_stream_cells,
-                          (size_t)PROTOCORE_QUIC_MAX_CONNS *(PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_QUIC_CONN_BORROW) +
-                                                             PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_H3_CONN_BORROW)));
+                          (embed_word)PROTOCORE_QUIC_MAX_CONNS *(PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_QUIC_CONN_BORROW) +
+                                                                 PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_H3_CONN_BORROW)));
 LocusCarcerum(quic_conn_site, MMGR_MAXIMUM_SECURITY(quic_context_cells), MMGR_MINIMUM_SECURITY(quic_stream_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -162,9 +163,9 @@ uint8_t *protocore_quic_server_span(void)
 }
 
 // Copy @p src into @p dst up to its NUL, or up to one octet less than @p cap, and write a NUL.
-static void copy_str(char *dst, size_t cap, const char *src)
+static void copy_str(char *dst, embed_word cap, const char *src)
 {
-    size_t n = 0;
+    embed_word n = 0;
     while (src[n] && n + 1 < cap)
     {
         dst[n] = src[n];
@@ -178,7 +179,7 @@ static embed_bool cid_eq(const uint8_t *a, uint8_t alen, const uint8_t *b, uint8
     return alen == blen && EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = alen) == 0;
 }
 
-static void server_send(uint8_t *work, const char *ip, uint16_t port, const uint8_t *data, size_t len)
+static void server_send(uint8_t *work, const char *ip, uint16_t port, const uint8_t *data, embed_word len)
 {
     protocore_ip dst = {PROTOCORE_IP_NONE, {0}};
     IpV.args.text = ip;
@@ -196,17 +197,17 @@ static void server_send(uint8_t *work, const char *ip, uint16_t port, const uint
 }
 
 // --- ingest ring (SPSC: one producer fills, protocore_quic_server_poll consumes) ------------------------
-static embed_bool ring_push(uint8_t *work, const uint8_t *dg, size_t len, const char *ip, uint16_t port)
+static embed_bool ring_push(uint8_t *work, const uint8_t *dg, embed_word len, const char *ip, uint16_t port)
 {
     if (len == 0 || len > PROTOCORE_QUIC_MAX_DATAGRAM)
     {
         return EMBED_FALSE;
     }
-    size_t head =
+    embed_word head =
         EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &QSRV_CTX(work)->ring_head);
-    size_t next = (head + 1) % PROTOCORE_QUIC_INGEST_RING;
-    if (next ==
-        (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &QSRV_CTX(work)->ring_tail))
+    embed_word next = (head + 1) % PROTOCORE_QUIC_INGEST_RING;
+    if (next == (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                       .word = &QSRV_CTX(work)->ring_tail))
     {
         return EMBED_FALSE; // ring full: drop (QUIC recovers via retransmission)
     }
@@ -222,10 +223,10 @@ static embed_bool ring_push(uint8_t *work, const uint8_t *dg, size_t len, const 
 
 static embed_bool ring_pop(uint8_t *work, QuicIngest *out)
 {
-    size_t tail =
+    embed_word tail =
         EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &QSRV_CTX(work)->ring_tail);
-    if (tail ==
-        (size_t)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &QSRV_CTX(work)->ring_head))
+    if (tail == (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                       .word = &QSRV_CTX(work)->ring_head))
     {
         return EMBED_FALSE;
     }
@@ -280,8 +281,8 @@ static QuicSlot *alloc_slot(uint8_t *work)
 }
 
 // The HTTP/3 engine gives each field of a request here. Forward it to the application by conn id.
-static void protocore_h3_on_field(void *app, uint8_t * /*h3*/, uint64_t stream_id, const char *name, size_t name_len,
-                                  const char *value, size_t value_len)
+static void protocore_h3_on_field(void *app, uint8_t * /*h3*/, uint64_t stream_id, const char *name,
+                                  embed_word name_len, const char *value, embed_word value_len)
 {
     uint8_t *work = protocore_quic_server_span();
     const QuicSlot *s = (QuicSlot *)app;
@@ -300,7 +301,7 @@ static embed_bool protocore_h3_ready(void *app)
 }
 
 static void protocore_h3_on_request(void *app, uint8_t * /*h3*/, uint64_t stream_id, const uint8_t *body,
-                                    size_t body_len)
+                                    embed_word body_len)
 {
     uint8_t *work = protocore_quic_server_span();
     const QuicSlot *s = (QuicSlot *)app;
@@ -395,7 +396,7 @@ static QuicSlot *open_conn(uint8_t *work, const QuicLongHeader *lh, const char *
 
 // Find the connection of a datagram by its Destination Connection ID. An Initial that no connection owns sets
 // *is_initial, and its long header goes out. The caller then opens a new connection.
-static QuicSlot *route(uint8_t *work, const uint8_t *dg, size_t len, embed_bool *is_initial, QuicLongHeader *lh_out)
+static QuicSlot *route(uint8_t *work, const uint8_t *dg, embed_word len, embed_bool *is_initial, QuicLongHeader *lh_out)
 {
     *is_initial = EMBED_FALSE;
     if (len < 1)
@@ -433,7 +434,7 @@ static QuicSlot *route(uint8_t *work, const uint8_t *dg, size_t len, embed_bool 
         return NULL;
     }
     // Short header (1-RTT): the DCID is our chosen SCID, whose length only we know.
-    if (len < (size_t)1 + PROTOCORE_QUIC_SCID_LEN)
+    if (len < (embed_word)1 + PROTOCORE_QUIC_SCID_LEN)
     {
         return NULL;
     }
@@ -491,7 +492,7 @@ static void flush_and_reap(uint8_t *work, uint32_t now_ms)
     }
 }
 
-static void udp_ingest_cb(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+static void udp_ingest_cb(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)ctx;
     char ip[PROTOCORE_IP_STR_MAX];

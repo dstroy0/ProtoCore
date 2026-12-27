@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,7 +54,7 @@ EMBED_BEGIN_DECLS
 typedef struct QuicTlsConfig
 {
     const uint8_t *cert_der; ///< DER X.509 leaf certificate (Ed25519 public key)
-    size_t cert_len;
+    embed_word cert_len;
     uint8_t ed25519_seed[32];   ///< Ed25519 private seed matching the certificate
     QuicTransportParams params; ///< the server's transport parameters (caller sets the CIDs)
     const uint8_t *peer_scid;   ///< the Source Connection ID of the client's first Initial packet
@@ -112,9 +112,9 @@ typedef struct
 #else
     uint8_t flight_initial[256]; ///< outbound Initial CRYPTO (ServerHello)
 #endif
-    size_t flight_initial_len;
+    embed_word flight_initial_len;
     uint8_t flight_hs[PROTOCORE_H3_CRYPTO_BUF]; ///< outbound Handshake CRYPTO (EE..Finished)
-    size_t flight_hs_len;
+    embed_word flight_hs_len;
 
     QuicTransportParams peer; ///< the client's parsed transport parameters
     embed_bool have_peer;
@@ -134,7 +134,7 @@ typedef struct
     QuicTls *qt;
     int level;
     const uint8_t *data;
-    size_t len;
+    embed_word len;
 } QuicTlsServerRecvCryptoArgs;
 
 /** @brief What flight takes: qt, level, len. */
@@ -142,7 +142,7 @@ typedef struct
 {
     const QuicTls *qt;
     int level;
-    size_t *len;
+    embed_word *len;
 } QuicTlsServerFlightArgs;
 
 /** @brief What keys takes: qt, level, is_server. */
@@ -213,7 +213,7 @@ typedef struct
     QuicTlsServerKeysArgs keys_args;
     QuicTlsServerPeerParamsArgs peer_params_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     const uint8_t *bytes;
     QuicPacketKeys *pkt_keys;
     const QuicTransportParams *peer;

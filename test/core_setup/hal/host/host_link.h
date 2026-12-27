@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,14 +23,14 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_HOST_LINK_FRAMES 16u
 
 /** @brief Put one frame on the wire toward the stack. False where the wire is full or the frame is too long. */
-embed_bool protocore_host_link_put(const uint8_t *frame, size_t len);
+embed_bool protocore_host_link_put(const uint8_t *frame, embed_word len);
 
 /**
  * @brief Take the oldest frame that the stack sent, into @p out of @p cap octets.
  *
  * @return the octets of the frame, or 0 when the stack sent none
  */
-size_t protocore_host_link_take(uint8_t *out, size_t cap);
+embed_word protocore_host_link_take(uint8_t *out, embed_word cap);
 
 /** @brief Raise or lower the link. The DHCP client of the stack starts when the link is up. */
 void protocore_host_link_set_up(embed_bool up);

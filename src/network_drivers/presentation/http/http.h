@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -53,8 +53,8 @@ typedef struct
 /** @brief RFC 9110 sec 10.2.1 Allow: the comma-separated list an append builds. */
 typedef struct
 {
-    char *buf;  ///< the text of the list
-    size_t cap; ///< how much room it has
+    char *buf;      ///< the text of the list
+    embed_word cap; ///< how much room it has
 } HttpAllowArgs;
 
 /**

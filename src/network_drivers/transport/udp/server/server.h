@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -48,7 +48,7 @@ struct protocore_udp_peer;
  * @param peer  reply token, valid only during this call.
  * @param ctx   the opaque context passed to listen().
  */
-typedef void (*protocore_udp_handler)(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer,
+typedef void (*protocore_udp_handler)(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer,
                                       void *ctx);
 
 /** @brief RFC 768 "the creation of new receive ports": what binding one takes. */
@@ -66,7 +66,7 @@ typedef struct
     const protocore_ip *dst; ///< where a send goes
     uint16_t dst_port;       ///< its port
     const uint8_t *data;     ///< the octets to send
-    size_t len;              ///< how many
+    embed_word len;          ///< how many
 } UdpSendArgs;
 
 /** @brief RFC 768 "an indication of source port and source address": the sender a reply answers. */
@@ -74,7 +74,7 @@ typedef struct
 {
     const struct protocore_udp_peer *peer; ///< the sender a reply answers
     char *ip_out;                          ///< where the call writes its address as text
-    size_t ip_cap;                         ///< how much room that has
+    embed_word ip_cap;                     ///< how much room that has
     uint16_t *port_out;                    ///< where the call writes its port
 } UdpPeerArgs;
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -90,9 +90,9 @@ static uint16_t rd16(const uint8_t *p)
 }
 
 // Build one command frame; returns its length or 0 if @p cap is too small.
-static size_t cmd_frame(uint8_t *buf, size_t cap, uint16_t word, const uint8_t *val, size_t vlen)
+static embed_word cmd_frame(uint8_t *buf, embed_word cap, uint16_t word, const uint8_t *val, embed_word vlen)
 {
-    size_t need = 4 + 2 + 2 + vlen + 4;
+    embed_word need = 4 + 2 + 2 + vlen + 4;
     if (!buf || cap < need)
     {
         return 0;
@@ -149,10 +149,10 @@ static void ld2410_parse_report(const uint8_t *work)
 {
     (void)work;
     const uint8_t *f = Ld2410.parse_report_args.frame;
-    size_t len = Ld2410.parse_report_args.len;
+    embed_word len = Ld2410.parse_report_args.len;
     Ld2410Report *out = Ld2410.parse_report_args.out;
 
-    if (!f || !out || len < (size_t)(6 + LEN_BASIC + 4))
+    if (!f || !out || len < (embed_word)(6 + LEN_BASIC + 4))
     {
         Ld2410.ok = EMBED_FALSE;
         return;
@@ -163,7 +163,7 @@ static void ld2410_parse_report(const uint8_t *work)
         return;
     }
     uint16_t dl = rd16(f + 4);
-    if ((size_t)(6 + dl + 4) != len)
+    if ((embed_word)(6 + dl + 4) != len)
     {
         Ld2410.ok = EMBED_FALSE;
         return; // length field must frame the buffer exactly
@@ -349,7 +349,7 @@ static void ld2410_cmd_config_enable(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Ld2410.cmd_config_enable_args.buf;
-    size_t cap = Ld2410.cmd_config_enable_args.cap;
+    embed_word cap = Ld2410.cmd_config_enable_args.cap;
 
     static const uint8_t v[2] = {0x01, 0x00}; // value 0x0001
     Ld2410.n = cmd_frame(buf, cap, 0x00FF, v, 2);
@@ -358,7 +358,7 @@ static void ld2410_cmd_config_end(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Ld2410.cmd_config_end_args.buf;
-    size_t cap = Ld2410.cmd_config_end_args.cap;
+    embed_word cap = Ld2410.cmd_config_end_args.cap;
 
     Ld2410.n = cmd_frame(buf, cap, 0x00FE, NULL, 0);
 }
@@ -366,7 +366,7 @@ static void ld2410_cmd_engineering(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Ld2410.cmd_engineering_args.buf;
-    size_t cap = Ld2410.cmd_engineering_args.cap;
+    embed_word cap = Ld2410.cmd_engineering_args.cap;
     embed_bool on = Ld2410.cmd_engineering_args.on;
 
     uint16_t word = 0x0063; // close engineering mode
@@ -380,7 +380,7 @@ static void ld2410_cmd_restart(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Ld2410.cmd_restart_args.buf;
-    size_t cap = Ld2410.cmd_restart_args.cap;
+    embed_word cap = Ld2410.cmd_restart_args.cap;
 
     Ld2410.n = cmd_frame(buf, cap, 0x00A3, NULL, 0);
 }
@@ -390,7 +390,7 @@ static void ld2410_cmd_bluetooth(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Ld2410.cmd_bluetooth_args.buf;
-    size_t cap = Ld2410.cmd_bluetooth_args.cap;
+    embed_word cap = Ld2410.cmd_bluetooth_args.cap;
     embed_bool on = Ld2410.cmd_bluetooth_args.on;
 
     static const uint8_t BT_ON[2] = {0x01, 0x00};  // value 0x0001: on
@@ -407,7 +407,7 @@ static void ld2410_cmd_get_mac(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Ld2410.cmd_get_mac_args.buf;
-    size_t cap = Ld2410.cmd_get_mac_args.cap;
+    embed_word cap = Ld2410.cmd_get_mac_args.cap;
 
     static const uint8_t v[2] = {0x01, 0x00}; // value 0x0001
     Ld2410.n = cmd_frame(buf, cap, 0x00A5, v, 2);
@@ -417,7 +417,7 @@ static void ld2410_cmd_set_bt_password(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Ld2410.cmd_set_bt_password_args.buf;
-    size_t cap = Ld2410.cmd_set_bt_password_args.cap;
+    embed_word cap = Ld2410.cmd_set_bt_password_args.cap;
     const char *password = Ld2410.cmd_set_bt_password_args.password;
 
     if (!password)
@@ -435,7 +435,7 @@ static void ld2410_parse_ack(const uint8_t *work)
 {
     (void)work;
     const uint8_t *f = Ld2410.parse_ack_args.frame;
-    size_t len = Ld2410.parse_ack_args.len;
+    embed_word len = Ld2410.parse_ack_args.len;
     Ld2410Ack *out = Ld2410.parse_ack_args.out;
 
     // layout: four header bytes, two length bytes, two command-word bytes, two status bytes, optional data, four footer
@@ -450,7 +450,7 @@ static void ld2410_parse_ack(const uint8_t *work)
         Ld2410.ok = EMBED_FALSE;
         return;
     }
-    size_t dl = (size_t)f[4] | ((size_t)f[5] << 8); // intra-frame length: word + status + data
+    embed_word dl = (embed_word)f[4] | ((embed_word)f[5] << 8); // intra-frame length: word + status + data
     if (dl < 4 || len != 4 + 2 + dl + 4)
     {
         Ld2410.ok = EMBED_FALSE;
@@ -516,9 +516,9 @@ static void ld2410_poll(uint8_t *work)
 {
 
     embed_bool fresh = EMBED_FALSE;
-    size_t n =
+    embed_word n =
         protocore_uart_read((uint8_t)PROTOCORE_LD2410_UART, LD2410_CTX(work)->rx, sizeof(LD2410_CTX(work)->rx), 0);
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         Ld2410Report r;
         Ld2410.stream_push_args.s = &LD2410_CTX(work)->stream;
@@ -550,7 +550,7 @@ static void ld2410_last(uint8_t *work)
 // The widest frame of these sequences is 14 octets: header 4, length 2, word 2, value 2 and footer 4. The assert
 // holds the buffer above that. Thus each build gives a length above 0.
 EMBED_STATIC_ASSERT(LD2410_CMD_MAX >= 14u, "the LD2410 command buffer must hold a frame with a 2-octet value");
-static embed_bool send_cmd(uint8_t *work, size_t n)
+static embed_bool send_cmd(uint8_t *work, embed_word n)
 {
     return protocore_uart_write((uint8_t)PROTOCORE_LD2410_UART, LD2410_CTX(work)->cmd, n);
 }

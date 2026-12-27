@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for base-16 conversion (shared/hex/hex.h).
@@ -72,7 +72,7 @@ void test_val_of_character(void)
 {
     static const char OK[] = "0123456789abcdefABCDEF";
     static const int8_t WANT[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 10, 11, 12, 13, 14, 15};
-    for (size_t i = 0; i < sizeof(OK) - 1; i++)
+    for (embed_word i = 0; i < sizeof(OK) - 1; i++)
     {
         HexV.args.ch = OK[i];
         Hex.val(hex_work);
@@ -84,7 +84,7 @@ void test_val_of_character(void)
 void test_val_refuses_non_digits(void)
 {
     static const char BAD[] = {'g', 'G', '/', ':', '@', 'z', ' ', '\0'};
-    for (size_t i = 0; i < sizeof(BAD); i++)
+    for (embed_word i = 0; i < sizeof(BAD); i++)
     {
         HexV.args.ch = BAD[i];
         Hex.val(hex_work);

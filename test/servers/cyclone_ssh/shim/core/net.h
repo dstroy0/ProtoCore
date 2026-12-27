@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 // Test tooling only, NOT part of the library; builds against Oryx CycloneSSH/CycloneCRYPTO
 // (GPLv2), fetched at run time by run_interop.sh - never vendored here.
@@ -53,7 +53,7 @@ typedef struct
 
 typedef struct
 {
-    size_t length; // 4 => IPv4, 16 => IPv6
+    embed_word length; // 4 => IPv4, 16 => IPv6
     union {
         Ipv4Addr ipv4Addr; // stored in network byte order
         Ipv6Addr ipv6Addr;
@@ -96,8 +96,8 @@ extern "C"
     error_t socketSetTimeout(Socket *socket, systime_t timeout);
     error_t socketBindToInterface(Socket *socket, NetInterface *interface);
     error_t socketConnect(Socket *socket, const IpAddr *remoteIpAddr, uint16_t remotePort);
-    error_t socketSend(Socket *socket, const void *data, size_t length, size_t *written, uint_t flags);
-    error_t socketReceive(Socket *socket, void *data, size_t size, size_t *received, uint_t flags);
+    error_t socketSend(Socket *socket, const void *data, embed_word length, embed_word *written, uint_t flags);
+    error_t socketReceive(Socket *socket, void *data, embed_word size, embed_word *received, uint_t flags);
     error_t socketPoll(SocketEventDesc *eventDesc, uint_t size, OsEvent *extEvent, systime_t timeout);
     error_t socketShutdown(Socket *socket, uint_t how);
     void socketClose(Socket *socket);

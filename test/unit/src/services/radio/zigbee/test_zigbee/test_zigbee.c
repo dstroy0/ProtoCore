@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Zigbee EZSP / ASH framing codec (services/radio/zigbee/zigbee.h).
@@ -86,7 +86,7 @@ void test_crc_covers_control_then_payload_msb_first(void)
 
     uint8_t good[32];
     uint16_t g = 0;
-    for (size_t i = 0; i < sizeof(JOINED); i++)
+    for (embed_word i = 0; i < sizeof(JOINED); i++)
     {
         stuff(good, &g, JOINED[i]);
     }
@@ -105,7 +105,7 @@ void test_crc_covers_control_then_payload_msb_first(void)
 
     uint8_t swapped[32];
     uint16_t s = 0;
-    for (size_t i = 0; i < sizeof(JOINED); i++)
+    for (embed_word i = 0; i < sizeof(JOINED); i++)
     {
         stuff(swapped, &s, JOINED[i]);
     }

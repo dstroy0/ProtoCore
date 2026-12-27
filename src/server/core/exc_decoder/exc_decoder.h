@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,7 +47,7 @@ typedef struct
     uint32_t excvaddr;                         ///< faulting data address (EXCVADDR), 0 if absent.
     embed_bool has_excvaddr;                   ///< true if an EXCVADDR field was present.
     ExcFrame frames[PROTOCORE_EXC_MAX_FRAMES]; ///< backtrace, outermost-first as printed.
-    size_t frame_count;
+    embed_word frame_count;
 } ExcInfo;
 
 /** @brief The panic a call reads, and where the decoded form lands. */
@@ -60,17 +60,17 @@ typedef struct
 /** @brief Where a stored crash image sits, and how much of it there is. */
 typedef struct
 {
-    uint32_t addr; ///< absolute flash address of the image
-    size_t size;   ///< image size in bytes
+    uint32_t addr;   ///< absolute flash address of the image
+    embed_word size; ///< image size in bytes
 } ExcCoreDump;
 
 /** @brief The stored crash image: the span a call names, and where its bytes land. */
 typedef struct
 {
     ExcCoreDump *img;                      ///< where a presence check reports the image it found
-    size_t offset;                         ///< where in the image a read starts
+    embed_word offset;                     ///< where in the image a read starts
     void *buf;                             ///< where those bytes land
-    size_t len;                            ///< how many
+    embed_word len;                        ///< how many
     const protocore_mnt_backend *file_sys; ///< the filesystem a save writes through
     const char *path;                      ///< the file it writes
 } ExcDumpArgs;
@@ -78,8 +78,8 @@ typedef struct
 /** @brief Where a report is written. */
 typedef struct
 {
-    char *out;  ///< where the JSON lands
-    size_t cap; ///< how much room it has
+    char *out;      ///< where the JSON lands
+    embed_word cap; ///< how much room it has
 } ExcOutArgs;
 
 /**
@@ -121,7 +121,7 @@ typedef struct
     ExcDumpArgs dump;
     ExcOutArgs out_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } ExcVars;
 
 /** @brief The operands and the outcome. */

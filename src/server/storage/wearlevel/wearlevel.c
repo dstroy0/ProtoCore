@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,16 +18,16 @@ void protocore_wearlevel_pick(const uint8_t *work)
 {
     (void)work;
     const uint32_t *counts = WearlevelV.args.counts;
-    const size_t n = WearlevelV.args.n;
+    const embed_word n = WearlevelV.args.n;
 
     WearlevelV.n_out = 0;
     if (!counts || n == 0)
     {
         return;
     }
-    size_t best = 0;
+    embed_word best = 0;
     uint32_t lowest = counts[0];
-    for (size_t i = 1; i < n; i++)
+    for (embed_word i = 1; i < n; i++)
     {
         if (counts[i] < lowest) // strict <. Thus ties keep the lowest index
         {
@@ -42,7 +42,7 @@ void protocore_wearlevel_mark(const uint8_t *work)
 {
     (void)work;
     uint32_t *counts = WearlevelV.args.counts_rw;
-    const size_t idx = WearlevelV.args.idx;
+    const embed_word idx = WearlevelV.args.idx;
 
     if (!counts || idx >= WearlevelV.args.n)
     {
@@ -58,7 +58,7 @@ void protocore_wearlevel_imbalance(const uint8_t *work)
 {
     (void)work;
     const uint32_t *counts = WearlevelV.args.counts;
-    const size_t n = WearlevelV.args.n;
+    const embed_word n = WearlevelV.args.n;
 
     WearlevelV.spread = 0;
     if (!counts || n == 0)
@@ -67,7 +67,7 @@ void protocore_wearlevel_imbalance(const uint8_t *work)
     }
     uint32_t lo = counts[0];
     uint32_t hi = counts[0];
-    for (size_t i = 1; i < n; i++)
+    for (embed_word i = 1; i < n; i++)
     {
         if (counts[i] < lo)
         {

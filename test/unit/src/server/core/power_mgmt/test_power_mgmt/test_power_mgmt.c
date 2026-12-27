@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SoC power governor (server/core/power_mgmt.h).
@@ -152,7 +152,7 @@ void test_no_sensor_never_engages_a_throttle(void)
 void test_the_load_picks_the_rail(void)
 {
     static const uint8_t BUSY[] = {0u, 1u, 40u, 99u, 100u};
-    for (size_t b = 0; b < sizeof(BUSY) / sizeof(BUSY[0]); b++)
+    for (embed_word b = 0; b < sizeof(BUSY) / sizeof(BUSY[0]); b++)
     {
         PowerCfg cfg = CFG;
         cfg.busy_pct = BUSY[b];
@@ -284,7 +284,7 @@ void test_defaults_refuse_a_null_destination(void)
 
 static char g_json[128];
 
-static const char *report(const PowerPlan *plan, int16_t temp_c, size_t cap)
+static const char *report(const PowerPlan *plan, int16_t temp_c, embed_word cap)
 {
     PowerV.out_args.plan = plan;
     PowerV.out_args.temp_c = temp_c;
@@ -418,9 +418,9 @@ static int parse_number(const char *s, int i)
 // false = %x66.61.6c.73.65, null = %x6e.75.6c.6c, true = %x74.72.75.65, sec 3. Lowercase only.
 static int parse_literal(const char *s, int i, const char *lit)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (lit), .cap = MMGR_CARCER_MAX);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (lit), .cap = MMGR_CARCER_MAX);
     return (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (s + i), .other = (lit), .cap = (n), .ci = EMBED_FALSE) <
-            (size_t)(n)) == 0
+            (embed_word)(n)) == 0
                ? i + (int)n
                : -1;
 }
@@ -430,7 +430,7 @@ static int keep(const char *s, int from, int to)
     const int n = to - from;
     if (g_ntok < MAX_TOK && n < (int)sizeof(g_tok[0]))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_tok[g_ntok]), .src = (s + from), .bytes = ((size_t)n));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_tok[g_ntok]), .src = (s + from), .bytes = ((embed_word)n));
         g_tok[g_ntok][n] = '\0';
         g_ntok++;
     }
@@ -609,7 +609,7 @@ static int has_literal(const char *lit)
 void test_every_report_is_a_json_text(void)
 {
     static const int16_t TEMP[] = {INT16_MIN, (int16_t)(INT16_MIN + 1), -100, -40, -1, 0, 1, 25, 85, 32767};
-    for (size_t t = 0; t < sizeof(TEMP) / sizeof(TEMP[0]); t++)
+    for (embed_word t = 0; t < sizeof(TEMP) / sizeof(TEMP[0]); t++)
     {
         for (int thr = 0; thr < 2; thr++)
         {
@@ -652,7 +652,7 @@ void test_the_flags_use_the_literal_names_the_rfc_publishes(void)
 void test_a_reading_survives_the_report(void)
 {
     static const int16_t TEMP[] = {(int16_t)(INT16_MIN + 1), -1000, -100, -40, -1, 0, 1, 25, 85, 1000, 32767};
-    for (size_t t = 0; t < sizeof(TEMP) / sizeof(TEMP[0]); t++)
+    for (embed_word t = 0; t < sizeof(TEMP) / sizeof(TEMP[0]); t++)
     {
         PowerPlan p;
         p.cpu_mhz = CFG.mhz_max;
@@ -667,7 +667,7 @@ void test_a_reading_survives_the_report(void)
 void test_the_clock_survives_the_report(void)
 {
     static const uint16_t MHZ[] = {0u, 1u, 80u, 240u, 65535u};
-    for (size_t m = 0; m < sizeof(MHZ) / sizeof(MHZ[0]); m++)
+    for (embed_word m = 0; m < sizeof(MHZ) / sizeof(MHZ[0]); m++)
     {
         PowerPlan p;
         p.cpu_mhz = MHZ[m];
@@ -705,10 +705,10 @@ void test_a_short_buffer_yields_nothing_not_a_prefix(void)
     p.throttled = EMBED_TRUE;
     p.recovering = EMBED_TRUE;
     (void)report(&p, -40, sizeof(g_json));
-    const size_t full = PowerV.n;
+    const embed_word full = PowerV.n;
     TEST_ASSERT_TRUE(full > 0u);
 
-    for (size_t cap = 1; cap <= full; cap++)
+    for (embed_word cap = 1; cap <= full; cap++)
     {
         (void)report(&p, -40, cap);
         TEST_ASSERT_EQUAL_UINT(0u, (unsigned)PowerV.n);

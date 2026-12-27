@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -209,7 +209,7 @@ void protocore_ssh_connection_flow_send_allows(const uint8_t *work)
 {
     (void)work;
     const SshFlow *f = SshConnectionV.flow.f;
-    size_t len = SshConnectionV.flow.len;
+    embed_word len = SshConnectionV.flow.len;
 
     SshConnectionV.ok = len <= f->peer_window && len <= f->peer_max_pkt;
 
@@ -327,8 +327,8 @@ static uint32_t window_refill(const uint8_t *work, uint8_t i, SshChannel *c)
 // Channel signals (RFC 4254 sec 5)
 // ---------------------------------------------------------------------------
 
-int32_t protocore_ssh_sig_build_open_failure(uint8_t *out, size_t cap, uint32_t peer_id, uint32_t reason,
-                                             size_t *out_len)
+int32_t protocore_ssh_sig_build_open_failure(uint8_t *out, embed_word cap, uint32_t peer_id, uint32_t reason,
+                                             embed_word *out_len)
 {
     if (cap < 17)
     {
@@ -344,7 +344,7 @@ int32_t protocore_ssh_sig_build_open_failure(uint8_t *out, size_t cap, uint32_t 
 }
 
 int32_t protocore_ssh_sig_build_open_confirm(const SshFlow *f, uint32_t peer_id, uint32_t local_id, uint8_t *out,
-                                             size_t cap, size_t *out_len)
+                                             embed_word cap, embed_word *out_len)
 {
     if (cap < 17)
     {
@@ -359,8 +359,8 @@ int32_t protocore_ssh_sig_build_open_confirm(const SshFlow *f, uint32_t peer_id,
     return 0;
 }
 
-int32_t protocore_ssh_sig_build_data(SshFlow *f, uint32_t peer_id, const uint8_t *data, size_t len, uint8_t *out,
-                                     size_t cap, size_t *out_len)
+int32_t protocore_ssh_sig_build_data(SshFlow *f, uint32_t peer_id, const uint8_t *data, embed_word len, uint8_t *out,
+                                     embed_word cap, embed_word *out_len)
 {
     SshConnectionV.flow.f = f;
     SshConnectionV.flow.len = len;
@@ -384,7 +384,8 @@ int32_t protocore_ssh_sig_build_data(SshFlow *f, uint32_t peer_id, const uint8_t
     return 0;
 }
 
-int32_t protocore_ssh_sig_build_window_adjust(uint32_t peer_id, uint32_t add, uint8_t *out, size_t cap, size_t *out_len)
+int32_t protocore_ssh_sig_build_window_adjust(uint32_t peer_id, uint32_t add, uint8_t *out, embed_word cap,
+                                              embed_word *out_len)
 {
     if (cap < 9)
     {
@@ -397,7 +398,7 @@ int32_t protocore_ssh_sig_build_window_adjust(uint32_t peer_id, uint32_t add, ui
     return 0;
 }
 
-int32_t protocore_ssh_sig_build_eof(uint32_t peer_id, uint8_t *out, size_t cap, size_t *out_len)
+int32_t protocore_ssh_sig_build_eof(uint32_t peer_id, uint8_t *out, embed_word cap, embed_word *out_len)
 {
     if (cap < 5)
     {
@@ -409,7 +410,7 @@ int32_t protocore_ssh_sig_build_eof(uint32_t peer_id, uint8_t *out, size_t cap, 
     return 0;
 }
 
-int32_t protocore_ssh_sig_build_close(uint32_t peer_id, uint8_t *out, size_t cap, size_t *out_len)
+int32_t protocore_ssh_sig_build_close(uint32_t peer_id, uint8_t *out, embed_word cap, embed_word *out_len)
 {
     if (cap < 5)
     {
@@ -723,12 +724,12 @@ void protocore_ssh_connection_chan_alloc(const uint8_t *work)
 
 // The signal owner (ssh_flow_control) builds both message bodies. The mux supplies only the channel that it found, and
 // the ids of the wire.
-static int build_open_failure(uint8_t *out, size_t cap, uint32_t sender, uint32_t reason, size_t *out_len)
+static int build_open_failure(uint8_t *out, embed_word cap, uint32_t sender, uint32_t reason, embed_word *out_len)
 {
     return protocore_ssh_sig_build_open_failure(out, cap, sender, reason, out_len);
 }
 
-static int build_open_confirm(const SshChannel *c, uint8_t *out, size_t cap, size_t *out_len)
+static int build_open_confirm(const SshChannel *c, uint8_t *out, embed_word cap, embed_word *out_len)
 {
     return protocore_ssh_sig_build_open_confirm(&c->flow, c->peer_id, c->local_id, out, cap, out_len);
 }
@@ -739,10 +740,10 @@ static int build_open_confirm(const SshChannel *c, uint8_t *out, size_t cap, siz
 
 // Writes the reply to a global request (RFC 4254 sec 4): REQUEST_SUCCESS or REQUEST_FAILURE. A tcpip-forward that
 // asked for port 0 gets the allocated port after the type (RFC 4254 sec 7.1). Gives 0, or -1 when out has no room.
-static int32_t global_reply(uint8_t *out, size_t cap, size_t *out_len, uint8_t msg_type, embed_bool with_port,
+static int32_t global_reply(uint8_t *out, embed_word cap, embed_word *out_len, uint8_t msg_type, embed_bool with_port,
                             uint16_t port)
 {
-    const size_t need = with_port ? 5u : 1u;
+    const embed_word need = with_port ? 5u : 1u;
     if (cap < need)
     {
         return -1;
@@ -761,10 +762,10 @@ void protocore_ssh_connection_global_request_handle(const uint8_t *work)
     (void)work;
     uint8_t i = SshConnectionV.chan.slot;
     const uint8_t *payload = SshConnectionV.chan.payload;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
     uint8_t *out = SshConnectionV.chan.out;
-    size_t *out_len = &SshConnectionV.chan.out_len;
-    size_t cap = SshConnectionV.chan.cap;
+    embed_word *out_len = &SshConnectionV.chan.out_len;
+    embed_word cap = SshConnectionV.chan.cap;
 
     *out_len = 0;
     if (i >= MAX_SSH_CONNS || len < 1 || payload[0] != SSH_MSG_GLOBAL_REQUEST)
@@ -773,7 +774,7 @@ void protocore_ssh_connection_global_request_handle(const uint8_t *work)
         return;
     }
 
-    size_t off = 1;
+    embed_word off = 1;
     const uint8_t *name;
     uint32_t name_len;
     if (!protocore_ssh_read_string_at(payload, len, &off, &name, &name_len))
@@ -862,8 +863,8 @@ void protocore_ssh_connection_channel_open_forwarded(const uint8_t *work)
     const uint32_t offered = SshConnectionV.fwd.window;
     const uint32_t window = (offered != 0u && offered < SSH_CHAN_WINDOW) ? offered : SSH_CHAN_WINDOW;
     uint8_t *out = SshConnectionV.chan.out;
-    size_t *out_len = &SshConnectionV.chan.out_len;
-    size_t cap = SshConnectionV.chan.cap;
+    embed_word *out_len = &SshConnectionV.chan.out_len;
+    embed_word cap = SshConnectionV.chan.cap;
 
     *out_len = 0;
     if (i >= MAX_SSH_CONNS || !conn_addr || !orig_addr)
@@ -881,19 +882,19 @@ void protocore_ssh_connection_channel_open_forwarded(const uint8_t *work)
     }
 
     const char *type = "forwarded-tcpip";
-    size_t tl = 15;
-    size_t ca = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = conn_addr, .cap = cap);
-    size_t oa = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = orig_addr, .cap = cap);
+    embed_word tl = 15;
+    embed_word ca = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = conn_addr, .cap = cap);
+    embed_word oa = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = orig_addr, .cap = cap);
     // byte || string(type) || u32 sender || u32 window || u32 maxpkt || string(conn_addr)
     //   || u32 conn_port || string(orig_addr) || u32 orig_port  (RFC 4254 §7.2)
-    size_t need = 1 + (4 + tl) + 12 + (4 + ca) + 4 + (4 + oa) + 4;
+    embed_word need = 1 + (4 + tl) + 12 + (4 + ca) + 4 + (4 + oa) + 4;
     if (cap < need)
     {
         SshConnectionV.i32 = -1;
         return;
     }
 
-    size_t off = 0;
+    embed_word off = 0;
     out[off++] = SSH_MSG_CHANNEL_OPEN;
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = out + off, .val = (uint32_t)tl, .width = MMGR_ENDIAN_32);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + off + 4, .src = type, .bytes = tl);
@@ -933,7 +934,7 @@ void protocore_ssh_connection_channel_handle_open_confirm(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
     const uint8_t *payload = SshConnectionV.chan.payload;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
 
     // byte || recipient(our local id) || sender(peer id) || window || max packet.
     if (i >= MAX_SSH_CONNS || len < 17 || payload[0] != SSH_MSG_CHANNEL_OPEN_CONFIRMATION)
@@ -970,7 +971,7 @@ void protocore_ssh_connection_channel_handle_open_failure(const uint8_t *work)
     (void)work;
     uint8_t i = SshConnectionV.chan.slot;
     const uint8_t *payload = SshConnectionV.chan.payload;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
 
     // byte || recipient(our local id) || reason || desc || lang.
     if (i >= MAX_SSH_CONNS || len < 5 || payload[0] != SSH_MSG_CHANNEL_OPEN_FAILURE)
@@ -999,7 +1000,7 @@ void protocore_ssh_connection_channel_handle_open_failure(const uint8_t *work)
 // The answer to the open of the tunnel @p c (RFC 4254 sec 5.1). @p opened is 0 for a confirmation. For a failure it is
 // the negative of the reason code. A value that is not a reason code is a connect failure. The return is 0, or -1 where
 // @p cap has no room for the answer.
-static int tunnel_open_answer(uint8_t i, SshChannel *c, int opened, uint8_t *out, size_t cap, size_t *out_len)
+static int tunnel_open_answer(uint8_t i, SshChannel *c, int opened, uint8_t *out, embed_word cap, embed_word *out_len)
 {
     c->opening = EMBED_FALSE;
     c->open = (embed_bool)(opened == 0);
@@ -1038,10 +1039,10 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
     const uint8_t *payload = SshConnectionV.chan.payload;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
     uint8_t *out = SshConnectionV.chan.out;
-    size_t *out_len = &SshConnectionV.chan.out_len;
-    size_t cap = SshConnectionV.chan.cap;
+    embed_word *out_len = &SshConnectionV.chan.out_len;
+    embed_word cap = SshConnectionV.chan.cap;
 
     if (i >= MAX_SSH_CONNS || len < 1 || payload[0] != SSH_MSG_CHANNEL_OPEN)
     {
@@ -1049,7 +1050,7 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
         return;
     }
 
-    size_t off = 1;
+    embed_word off = 1;
     const uint8_t *type;
     uint32_t type_len;
     if (!protocore_ssh_read_string_at(payload, len, &off, &type, &type_len))
@@ -1180,8 +1181,8 @@ void protocore_ssh_connection_req_strings_present(const uint8_t *work)
 {
     (void)work;
     const uint8_t *p = SshConnectionV.pty.p;
-    size_t len = SshConnectionV.chan.len;
-    size_t off = SshConnectionV.pty.off;
+    embed_word len = SshConnectionV.chan.len;
+    embed_word off = SshConnectionV.pty.off;
     uint8_t n = SshConnectionV.pty.n;
 
     const uint8_t *s = NULL;
@@ -1202,8 +1203,8 @@ void protocore_ssh_connection_req_strings_present(const uint8_t *work)
 void protocore_ssh_connection_pty_req_fields_present(const uint8_t *work)
 {
     const uint8_t *p = SshConnectionV.pty.p;
-    size_t len = SshConnectionV.chan.len;
-    size_t off = SshConnectionV.pty.off;
+    embed_word len = SshConnectionV.chan.len;
+    embed_word off = SshConnectionV.pty.off;
 
     SshPtyRequest pty;
     SshConnectionV.pty.p = p;
@@ -1255,7 +1256,7 @@ void protocore_ssh_connection_pty_modes_valid(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // The four dimensions both requests carry, in the order sec 6.2 and sec 6.7 give them.
-static embed_bool read_dimensions(const uint8_t *p, size_t len, size_t *off, SshPtyRequest *out)
+static embed_bool read_dimensions(const uint8_t *p, embed_word len, embed_word *off, SshPtyRequest *out)
 {
     if (*off + 16u > len)
     {
@@ -1274,8 +1275,8 @@ static embed_bool read_dimensions(const uint8_t *p, size_t len, size_t *off, Ssh
 void protocore_ssh_connection_pty_req_parse(const uint8_t *work)
 {
     const uint8_t *p = SshConnectionV.pty.p;
-    size_t len = SshConnectionV.chan.len;
-    size_t off = SshConnectionV.pty.off;
+    embed_word len = SshConnectionV.chan.len;
+    embed_word off = SshConnectionV.pty.off;
     SshPtyRequest *out = SshConnectionV.pty.req;
 
     if (out == NULL)
@@ -1322,8 +1323,8 @@ void protocore_ssh_connection_window_change_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *p = SshConnectionV.pty.p;
-    size_t len = SshConnectionV.chan.len;
-    size_t off = SshConnectionV.pty.off;
+    embed_word len = SshConnectionV.chan.len;
+    embed_word off = SshConnectionV.pty.off;
     SshPtyRequest *out = SshConnectionV.pty.req;
 
     if (out == NULL)
@@ -1338,7 +1339,7 @@ void protocore_ssh_connection_window_change_parse(const uint8_t *work)
 
 // Answers a CHANNEL_REQUEST of channel @p c into @p out: SUCCESS when @p accept is true, and FAILURE if not (RFC 4254
 // sec 5.4). Returns 0, or -1 when the answer does not fit.
-static int request_reply(const SshChannel *c, embed_bool accept, uint8_t *out, size_t *out_len, size_t cap)
+static int request_reply(const SshChannel *c, embed_bool accept, uint8_t *out, embed_word *out_len, embed_word cap)
 {
     if (cap < 5)
     {
@@ -1354,10 +1355,10 @@ void protocore_ssh_connection_channel_handle_request(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
     const uint8_t *payload = SshConnectionV.chan.payload;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
     uint8_t *out = SshConnectionV.chan.out;
-    size_t *out_len = &SshConnectionV.chan.out_len;
-    size_t cap = SshConnectionV.chan.cap;
+    embed_word *out_len = &SshConnectionV.chan.out_len;
+    embed_word cap = SshConnectionV.chan.cap;
 
     *out_len = 0;
     if (i >= MAX_SSH_CONNS || len < 1 || payload[0] != SSH_MSG_CHANNEL_REQUEST)
@@ -1366,7 +1367,7 @@ void protocore_ssh_connection_channel_handle_request(const uint8_t *work)
         return;
     }
 
-    size_t off = 1;
+    embed_word off = 1;
     if (off + 4 > len)
     {
         SshConnectionV.i32 = -1;
@@ -1410,7 +1411,7 @@ void protocore_ssh_connection_channel_handle_request(const uint8_t *work)
     // RFC 4254: each request type carries its own mandatory fields after want_reply. A request that stops before them
     // is not the request that it names. The step reads the offset from a copy. Thus the file-transfer classifier below
     // still sees the request-specific argument at its expected place.
-    size_t fields = off;
+    embed_word fields = off;
     embed_bool accept = EMBED_FALSE;
     if (rtype_len == 5 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "shell", .bytes = 5) == 0)
     {
@@ -1511,10 +1512,10 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
     const uint8_t *payload = SshConnectionV.chan.payload;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
     uint8_t *out = SshConnectionV.chan.out;
-    size_t *out_len = &SshConnectionV.chan.out_len;
-    size_t cap = SshConnectionV.chan.cap;
+    embed_word *out_len = &SshConnectionV.chan.out_len;
+    embed_word cap = SshConnectionV.chan.cap;
 
     *out_len = 0;
     if (i >= MAX_SSH_CONNS || len < 1 || payload[0] != SSH_MSG_CHANNEL_DATA)
@@ -1523,7 +1524,7 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
         return;
     }
 
-    size_t off = 1;
+    embed_word off = 1;
     if (off + 4 > len)
     {
         SshConnectionV.i32 = -1;
@@ -1636,10 +1637,10 @@ void protocore_ssh_connection_channel_handle_extended_data(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
     const uint8_t *payload = SshConnectionV.chan.payload;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
     uint8_t *out = SshConnectionV.chan.out;
-    size_t *out_len = &SshConnectionV.chan.out_len;
-    size_t cap = SshConnectionV.chan.cap;
+    embed_word *out_len = &SshConnectionV.chan.out_len;
+    embed_word cap = SshConnectionV.chan.cap;
 
     *out_len = 0;
     if (i >= MAX_SSH_CONNS || len < 1 || payload[0] != SSH_MSG_CHANNEL_EXTENDED_DATA)
@@ -1648,7 +1649,7 @@ void protocore_ssh_connection_channel_handle_extended_data(const uint8_t *work)
         return;
     }
 
-    size_t off = 1;
+    embed_word off = 1;
     if (off + 8 > len)
     {
         SshConnectionV.i32 = -1;
@@ -1705,10 +1706,10 @@ void protocore_ssh_connection_channel_build_data(const uint8_t *work)
     uint8_t i = SshConnectionV.chan.slot;
     uint32_t channel = SshConnectionV.chan.channel;
     const uint8_t *data = SshConnectionV.chan.data;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
     uint8_t *out = SshConnectionV.chan.out;
-    size_t *out_len = &SshConnectionV.chan.out_len;
-    size_t cap = SshConnectionV.chan.cap;
+    embed_word *out_len = &SshConnectionV.chan.out_len;
+    embed_word cap = SshConnectionV.chan.cap;
 
     SshConnectionV.chan.slot = i;
     SshConnectionV.chan.id = channel;
@@ -1731,7 +1732,7 @@ void protocore_ssh_connection_channel_handle_window_adjust(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
     const uint8_t *payload = SshConnectionV.chan.payload;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
 
     if (i >= MAX_SSH_CONNS || len < 9 || payload[0] != SSH_MSG_CHANNEL_WINDOW_ADJUST)
     {
@@ -1762,7 +1763,7 @@ void protocore_ssh_connection_channel_handle_window_adjust(const uint8_t *work)
 
 // Frame EOF for an open channel, and latch that this end sent it. The channel stays open. Thus the direction of the
 // peer continues to carry data (RFC 4254 sec 5.3).
-static int build_eof_chan(SshChannel *c, uint8_t *out, size_t *out_len, size_t cap)
+static int build_eof_chan(SshChannel *c, uint8_t *out, embed_word *out_len, embed_word cap)
 {
     if (!c || protocore_ssh_sig_build_eof(c->peer_id, out, cap, out_len) < 0)
     {
@@ -1777,8 +1778,8 @@ void protocore_ssh_connection_channel_build_eof(const uint8_t *work)
     uint8_t i = SshConnectionV.chan.slot;
     uint32_t channel = SshConnectionV.chan.channel;
     uint8_t *out = SshConnectionV.chan.out;
-    size_t *out_len = &SshConnectionV.chan.out_len;
-    size_t cap = SshConnectionV.chan.cap;
+    embed_word *out_len = &SshConnectionV.chan.out_len;
+    embed_word cap = SshConnectionV.chan.cap;
 
     // A connection past the pool has no channel. Thus the lookup refuses it.
     SshConnectionV.chan.slot = i;
@@ -1791,7 +1792,7 @@ void protocore_ssh_connection_channel_build_eof(const uint8_t *work)
 // Frame CLOSE for an open channel, and mark it closed. The inbound handler and the app/teardown path share this. Send
 // CHANNEL_CLOSE one time, and free the channel number only when both directions closed. The mux frees the entry, and
 // the signal owner builds the message body.
-static int build_close_chan(SshChannel *c, uint8_t *out, size_t *out_len, size_t cap)
+static int build_close_chan(SshChannel *c, uint8_t *out, embed_word *out_len, embed_word cap)
 {
     if (!c)
     {
@@ -1824,8 +1825,8 @@ void protocore_ssh_connection_channel_build_close(const uint8_t *work)
     uint8_t i = SshConnectionV.chan.slot;
     uint32_t channel = SshConnectionV.chan.channel;
     uint8_t *out = SshConnectionV.chan.out;
-    size_t *out_len = &SshConnectionV.chan.out_len;
-    size_t cap = SshConnectionV.chan.cap;
+    embed_word *out_len = &SshConnectionV.chan.out_len;
+    embed_word cap = SshConnectionV.chan.cap;
 
     // A connection past the pool has no channel. Thus the lookup refuses it.
     SshConnectionV.chan.slot = i;
@@ -1856,9 +1857,9 @@ void protocore_ssh_connection_channel_send_data(const uint8_t *work)
     uint8_t i = SshConnectionV.chan.slot;
     uint32_t channel = SshConnectionV.chan.channel;
     const uint8_t *data = SshConnectionV.chan.data;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
 
-    size_t cap = 0;
+    embed_word cap = 0;
     SshNetworkV.ssh_slot = i;
     SshNetwork.payload_region(protocore_ssh_network_span());
     uint8_t *region = SshNetworkV.region;
@@ -1868,7 +1869,7 @@ void protocore_ssh_connection_channel_send_data(const uint8_t *work)
         SshConnectionV.i32 = -1;
         return;
     }
-    size_t plen = 0;
+    embed_word plen = 0;
     SshConnectionV.chan.slot = i;
     SshConnectionV.chan.channel = channel;
     SshConnectionV.chan.data = data;
@@ -1900,7 +1901,7 @@ void protocore_ssh_connection_channel_send_eof(const uint8_t *work)
         return;
     }
     uint8_t msg[SSH_CHANNEL_EOF_LEN];
-    size_t n = 0;
+    embed_word n = 0;
     SshConnectionV.chan.slot = i;
     SshConnectionV.chan.channel = channel;
     SshConnectionV.chan.out = msg;
@@ -1932,7 +1933,7 @@ void protocore_ssh_connection_channel_send_close(const uint8_t *work)
         return;
     }
     uint8_t msg[SSH_CHANNEL_CLOSE_LEN];
-    size_t n = 0;
+    embed_word n = 0;
     SshConnectionV.chan.slot = i;
     SshConnectionV.chan.channel = channel;
     SshConnectionV.chan.out = msg;
@@ -1974,7 +1975,7 @@ void protocore_ssh_connection_channel_send_exit_status(const uint8_t *work)
     SshConnectionV.chan.id = channel;
     protocore_ssh_connection_chan_by_id(work);
     const SshChannel *c = SshConnectionV.found;
-    size_t cap = 0;
+    embed_word cap = 0;
     SshNetworkV.ssh_slot = i;
     SshNetwork.payload_region(protocore_ssh_network_span());
     uint8_t *region = SshNetworkV.region;
@@ -2009,7 +2010,7 @@ void protocore_ssh_connection_channel_send_exit_signal(const uint8_t *work)
     SshConnectionV.chan.id = channel;
     protocore_ssh_connection_chan_by_id(work);
     const SshChannel *c = SshConnectionV.found;
-    size_t cap = 0;
+    embed_word cap = 0;
     SshNetworkV.ssh_slot = i;
     SshNetwork.payload_region(protocore_ssh_network_span());
     uint8_t *region = SshNetworkV.region;
@@ -2048,7 +2049,7 @@ void protocore_ssh_connection_channel_send_open_forwarded(const uint8_t *work)
     const char *orig_addr = SshConnectionV.fwd.orig_addr;
     uint16_t orig_port = SshConnectionV.fwd.orig_port;
 
-    size_t cap = 0;
+    embed_word cap = 0;
     SshNetworkV.ssh_slot = i;
     SshNetwork.payload_region(protocore_ssh_network_span());
     uint8_t *region = SshNetworkV.region;
@@ -2058,7 +2059,7 @@ void protocore_ssh_connection_channel_send_open_forwarded(const uint8_t *work)
         SshConnectionV.i32 = -1;
         return;
     }
-    size_t plen = 0;
+    embed_word plen = 0;
     SshConnectionV.chan.slot = i;
     SshConnectionV.fwd.conn_addr = conn_addr;
     SshConnectionV.fwd.conn_port = conn_port;
@@ -2085,7 +2086,7 @@ void protocore_ssh_connection_channel_handle_eof(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
     const uint8_t *payload = SshConnectionV.chan.payload;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
 
     if (i >= MAX_SSH_CONNS || len < 5 || payload[0] != SSH_MSG_CHANNEL_EOF)
     {
@@ -2132,10 +2133,10 @@ void protocore_ssh_connection_channel_handle_close(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
     const uint8_t *payload = SshConnectionV.chan.payload;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
     uint8_t *out = SshConnectionV.chan.out;
-    size_t *out_len = &SshConnectionV.chan.out_len;
-    size_t cap = SshConnectionV.chan.cap;
+    embed_word *out_len = &SshConnectionV.chan.out_len;
+    embed_word cap = SshConnectionV.chan.cap;
 
     *out_len = 0;
     if (i >= MAX_SSH_CONNS || len < 5 || payload[0] != SSH_MSG_CHANNEL_CLOSE)
@@ -2268,7 +2269,7 @@ static void rbridge_pump_to_client(const SshRFwdBridge *br)
     {
         ConnPoolV.slot = br->conn_slot;
         ConnPool.available(protocore_conn_pool_span());
-        size_t avail = ConnPoolV.n;
+        embed_word avail = ConnPoolV.n;
         if (avail > sizeof(buf))
         {
             avail = sizeof(buf);
@@ -2302,7 +2303,7 @@ static void rbridge_pump_to_client(const SshRFwdBridge *br)
 //
 // The window of the channel keeps the bytes within the room of the socket. Thus a write fails only where the socket has
 // no connection, and the bytes go nowhere.
-static void on_forward_data(uint8_t ssh_slot, uint32_t channel, const uint8_t *data, size_t len)
+static void on_forward_data(uint8_t ssh_slot, uint32_t channel, const uint8_t *data, embed_word len)
 {
     const SshRFwdBridge *const br = rbridge_by_channel(ssh_slot, channel);
     if (br != NULL)
@@ -2435,7 +2436,7 @@ static embed_bool rbind_listen(SshRFwdBind *bind, uint16_t port)
 // Open the listeners of a remote forward and remember them for this SSH connection. For the port 0, the server
 // allocates the next free Dynamic Port. A System Port needs the rule of the application. Returns the bound port, or -1
 // to refuse.
-static int on_rforward_open(uint8_t ssh_slot, const char *addr, size_t addr_len, uint16_t bind_port)
+static int on_rforward_open(uint8_t ssh_slot, const char *addr, embed_word addr_len, uint16_t bind_port)
 {
     if (addr_len >= PROTOCORE_SSH_FWD_HOST_MAX)
     {
@@ -2481,7 +2482,7 @@ static int on_rforward_open(uint8_t ssh_slot, const char *addr, size_t addr_len,
 
 // Cancel a remote forward: accept no new connections, and let the current bridges finish. The request names the address
 // and the port of the forward (RFC 4254 sec 7.1).
-static int on_rforward_cancel(uint8_t ssh_slot, const char *addr, size_t addr_len, uint16_t bind_port)
+static int on_rforward_cancel(uint8_t ssh_slot, const char *addr, embed_word addr_len, uint16_t bind_port)
 {
     SshRFwdBind *const bind = rbind_find(ssh_slot, bind_port);
     if (bind == NULL || addr_len >= sizeof(bind->bind_addr) || bind->bind_addr[addr_len] != '\0' ||
@@ -2672,7 +2673,7 @@ static void tunnel_open_step(uint8_t ssh_slot, uint32_t ch, uint8_t *msg)
     {
         SshNetwork.chan_close(protocore_ssh_network_span());
     }
-    size_t len = 0u;
+    embed_word len = 0u;
     // The chunk has room for each answer. Thus the build cannot fail.
     (void)tunnel_open_answer(ssh_slot, &ssh_chan[ssh_slot][ch], opened, msg, PROTOCORE_SSH_FWD_CHUNK, &len);
     SshNetworkV.ssh_slot = ssh_slot;
@@ -2729,7 +2730,7 @@ void protocore_ssh_connection_forward_pump(const uint8_t *work)
             SshNetworkV.ssh_slot = ssh_slot;
             SshNetworkV.stream.channel = ch;
             SshNetwork.chan_avail(protocore_ssh_network_span());
-            size_t avail = SshNetworkV.n;
+            embed_word avail = SshNetworkV.n;
             if (avail > PROTOCORE_SSH_FWD_CHUNK)
             {
                 avail = PROTOCORE_SSH_FWD_CHUNK;
@@ -3003,7 +3004,7 @@ void protocore_ssh_connection_rfwd_bridge_poll(const uint8_t *work)
 // The fields of a CHANNEL_DATA before its data: the message number, the recipient channel and the length.
 #define SSH_DATA_HEAD 9u
 // The place of a message that is not there.
-#define SSH_HELD_NONE SIZE_MAX
+#define SSH_HELD_NONE PROTOCORE_WORD_MAX
 // The short form of a channel open: the number, an empty type, the channel, the window and the packet size.
 #define SSH_SHORT_OPEN 17u
 
@@ -3024,12 +3025,12 @@ static uint8_t *held_base(uint8_t i)
 }
 
 // The length of the message whose head is at @p at.
-static size_t held_size(const uint8_t *at)
+static embed_word held_size(const uint8_t *at)
 {
     return EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = at, .width = MMGR_ENDIAN_16);
 }
 
-static void held_size_set(uint8_t *at, size_t len)
+static void held_size_set(uint8_t *at, embed_word len)
 {
     // Explicit cast narrows the length of one message, which SSH_PKT_BUF_SIZE bounds
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = at, .val = (uint32_t)len, .width = MMGR_ENDIAN_16);
@@ -3038,18 +3039,18 @@ static void held_size_set(uint8_t *at, size_t len)
 // Write the heads of a CHANNEL_DATA of @p len bytes for @p channel at @p at. The bytes go behind them.
 static void data_head(uint8_t *at, uint32_t channel, uint32_t len)
 {
-    held_size_set(at, SSH_DATA_HEAD + (size_t)len);
+    held_size_set(at, SSH_DATA_HEAD + (embed_word)len);
     at[SSH_HELD_HEAD] = SSH_MSG_CHANNEL_DATA;
     wr32(at + SSH_HELD_HEAD + 1u, channel);
     wr32(at + SSH_HELD_HEAD + 5u, len);
 }
 
 // The place of the last message of channel @p channel that waits, or SSH_HELD_NONE.
-static size_t held_last(uint8_t i, uint32_t channel)
+static embed_word held_last(uint8_t i, uint32_t channel)
 {
     const uint8_t *const held = held_base(i);
-    size_t last = SSH_HELD_NONE;
-    for (size_t at = 0u; at < ssh_sess[i].held_len; at += SSH_HELD_HEAD + held_size(held + at))
+    embed_word last = SSH_HELD_NONE;
+    for (embed_word at = 0u; at < ssh_sess[i].held_len; at += SSH_HELD_HEAD + held_size(held + at))
     {
         const uint8_t *const message = held + at + SSH_HELD_HEAD;
         if (message[0] >= SSH_MSG_CHANNEL_DATA && rd32(message + 1) == channel)
@@ -3062,11 +3063,11 @@ static size_t held_last(uint8_t i, uint32_t channel)
 
 // The room that the requests and the opens take now. Each one also counts the head of a data message, because the data
 // on its two sides is in two messages.
-static size_t held_requests(uint8_t i)
+static embed_word held_requests(uint8_t i)
 {
     const uint8_t *const held = held_base(i);
-    size_t taken = 0u;
-    for (size_t at = 0u; at < ssh_sess[i].held_len; at += SSH_HELD_HEAD + held_size(held + at))
+    embed_word taken = 0u;
+    for (embed_word at = 0u; at < ssh_sess[i].held_len; at += SSH_HELD_HEAD + held_size(held + at))
     {
         const uint8_t type = held[at + SSH_HELD_HEAD];
         if (type != SSH_MSG_CHANNEL_DATA && type != SSH_MSG_CHANNEL_EOF && type != SSH_MSG_CHANNEL_CLOSE)
@@ -3078,7 +3079,7 @@ static size_t held_requests(uint8_t i)
 }
 
 // Put the message @p payload behind the others that wait. False when the room is full.
-static embed_bool hold_message(uint8_t i, const uint8_t *payload, size_t len)
+static embed_bool hold_message(uint8_t i, const uint8_t *payload, embed_word len)
 {
     SshSession *const s = &ssh_sess[i];
     if (SSH_HELD_HEAD + len > PROTOCORE_SSH_HELD_CAP - s->held_len)
@@ -3099,7 +3100,7 @@ static embed_bool hold_data(uint8_t i, uint32_t channel, const uint8_t *data, ui
 {
     SshSession *const s = &ssh_sess[i];
     uint8_t *const held = held_base(i);
-    const size_t last = held_last(i, channel);
+    const embed_word last = held_last(i, channel);
     uint32_t fill = 0u;
     if (last != SSH_HELD_NONE && held[last + SSH_HELD_HEAD] == SSH_MSG_CHANNEL_DATA)
     {
@@ -3110,7 +3111,7 @@ static embed_bool hold_data(uint8_t i, uint32_t channel, const uint8_t *data, ui
         {
             return EMBED_FALSE;
         }
-        const size_t end = last + SSH_HELD_HEAD + SSH_DATA_HEAD + there;
+        const embed_word end = last + SSH_HELD_HEAD + SSH_DATA_HEAD + there;
         EMBED_CALL(memor.move_up, MemoriaCfg, .dst = held + end + fill, .src = held + end, .bytes = s->held_len - end);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = held + end, .src = data, .bytes = fill);
         wr32(held + last + SSH_HELD_HEAD + 5u, there + fill);
@@ -3122,7 +3123,7 @@ static embed_bool hold_data(uint8_t i, uint32_t channel, const uint8_t *data, ui
     {
         return EMBED_TRUE;
     }
-    if (SSH_HELD_HEAD + SSH_DATA_HEAD + (size_t)rest > PROTOCORE_SSH_HELD_CAP - s->held_len)
+    if (SSH_HELD_HEAD + SSH_DATA_HEAD + (embed_word)rest > PROTOCORE_SSH_HELD_CAP - s->held_len)
     {
         return EMBED_FALSE;
     }
@@ -3136,16 +3137,16 @@ static embed_bool hold_data(uint8_t i, uint32_t channel, const uint8_t *data, ui
 // Keep the request @p payload, whose name starts at @p name_at. A request that finds no room gets a failure after the
 // exchange, where it asks for an answer, and @p due counts it. Each request after that one also counts, and the answers
 // keep their order. False for a request with no name or no flag.
-static embed_bool hold_request(uint8_t i, const uint8_t *payload, size_t len, size_t name_at, uint32_t *due)
+static embed_bool hold_request(uint8_t i, const uint8_t *payload, embed_word len, embed_word name_at, uint32_t *due)
 {
-    size_t off = name_at;
+    embed_word off = name_at;
     const uint8_t *name;
     uint32_t name_len;
     if (!protocore_ssh_read_string_at(payload, len, &off, &name, &name_len) || off >= len)
     {
         return EMBED_FALSE;
     }
-    const size_t takes = (2u * SSH_HELD_HEAD) + SSH_DATA_HEAD + len;
+    const embed_word takes = (2u * SSH_HELD_HEAD) + SSH_DATA_HEAD + len;
     if (*due == 0u && held_requests(i) + takes <= PROTOCORE_SSH_HELD_REQUESTS)
     {
         return hold_message(i, payload, len);
@@ -3156,16 +3157,16 @@ static embed_bool hold_request(uint8_t i, const uint8_t *payload, size_t len, si
 
 // Keep a channel open. One that finds no room waits in its short form, which gets a failure. False when that finds no
 // room.
-static embed_bool hold_open(uint8_t i, const uint8_t *payload, size_t len)
+static embed_bool hold_open(uint8_t i, const uint8_t *payload, embed_word len)
 {
-    const size_t taken = held_requests(i) + (2u * SSH_HELD_HEAD) + SSH_DATA_HEAD;
+    const embed_word taken = held_requests(i) + (2u * SSH_HELD_HEAD) + SSH_DATA_HEAD;
     if (taken + len <= PROTOCORE_SSH_HELD_REQUESTS)
     {
         return hold_message(i, payload, len);
     }
     // The short form of an open has SSH_SHORT_OPEN bytes. The requests have their room apart from the data.
     uint8_t *const at = held_base(i) + ssh_sess[i].held_len;
-    size_t small = 0u;
+    embed_word small = 0u;
     if (taken + SSH_SHORT_OPEN > PROTOCORE_SSH_HELD_REQUESTS ||
         SSH_HELD_HEAD + SSH_SHORT_OPEN > PROTOCORE_SSH_HELD_CAP - ssh_sess[i].held_len ||
         !protocore_ssh_short_form(at + SSH_HELD_HEAD, payload, len, &small))
@@ -3178,7 +3179,7 @@ static embed_bool hold_open(uint8_t i, const uint8_t *payload, size_t len)
 }
 
 // The open channel that the message @p payload names, or NULL.
-static SshChannel *channel_of(uint8_t i, const uint8_t *payload, size_t len)
+static SshChannel *channel_of(uint8_t i, const uint8_t *payload, embed_word len)
 {
     const uint32_t id = len >= 5u ? rd32(payload + 1) : UINT32_MAX;
     return (id < PROTOCORE_SSH_MAX_CHANNELS && ssh_chan[i][id].open) ? &ssh_chan[i][id] : NULL;
@@ -3199,7 +3200,7 @@ static embed_bool failures_wait(uint8_t i)
 // NEWKEYS (RFC 4253 sec 7.1). A message that needs an answer, and the data of a session, wait. They also wait behind a
 // message that waits. The data of a tunnel goes to its socket at once, behind the data of the same tunnel. Each other
 // message draws no answer, or an UNIMPLEMENTED, which can go out in an exchange.
-static embed_bool must_hold(uint8_t i, uint8_t msg_type, const uint8_t *payload, size_t len)
+static embed_bool must_hold(uint8_t i, uint8_t msg_type, const uint8_t *payload, embed_word len)
 {
     if (!ssh_sess[i].authed || (ssh_sess[i].held_len == 0u && !failures_wait(i) && !kex_window_open(i)))
     {
@@ -3224,7 +3225,7 @@ static embed_bool must_hold(uint8_t i, uint8_t msg_type, const uint8_t *payload,
 
 // Keep a message of connection @p i for the end of the exchange. False for one that is malformed, and for one that a
 // peer inside its windows does not send.
-static embed_bool hold(uint8_t i, uint8_t msg_type, const uint8_t *payload, size_t len)
+static embed_bool hold(uint8_t i, uint8_t msg_type, const uint8_t *payload, embed_word len)
 {
     SshChannel *const c = channel_of(i, payload, len);
     switch (msg_type)
@@ -3236,7 +3237,7 @@ static embed_bool hold(uint8_t i, uint8_t msg_type, const uint8_t *payload, size
     case SSH_MSG_CHANNEL_REQUEST:
         return (embed_bool)(c != NULL && hold_request(i, payload, len, 5u, &c->failures_due));
     case SSH_MSG_CHANNEL_DATA: {
-        size_t off = 5u;
+        embed_word off = 5u;
         const uint8_t *data;
         uint32_t dlen;
         return (embed_bool)(protocore_ssh_read_string_at(payload, len, &off, &data, &dlen) &&
@@ -3260,7 +3261,7 @@ static void windows_refill(const uint8_t *work, uint8_t i)
         {
             continue;
         }
-        size_t n = 0;
+        embed_word n = 0;
         (void)protocore_ssh_sig_build_window_adjust(c->peer_id, add, SshNetworkV.region, SshNetworkV.read_args.cap, &n);
         SshNetworkV.ssh_slot = i;
         SshNetworkV.msg.plen = n;
@@ -3275,7 +3276,7 @@ static void windows_refill(const uint8_t *work, uint8_t i)
 }
 
 // Send the @p len bytes that wire_takes gave room for on connection @p i.
-static void wire_send(uint8_t i, size_t len)
+static void wire_send(uint8_t i, embed_word len)
 {
     SshNetworkV.ssh_slot = i;
     SshNetworkV.msg.plen = len;
@@ -3318,10 +3319,10 @@ void protocore_ssh_connection_resume(const uint8_t *work)
     }
     SshSession *const s = &ssh_sess[i];
     uint8_t *const held = held_base(i);
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < s->held_len && wire_takes(i))
     {
-        const size_t len = held_size(held + at);
+        const embed_word len = held_size(held + at);
         at += SSH_HELD_HEAD;
         SshConnectionV.chan.slot = i;
         SshConnectionV.msg_type = held[at];
@@ -3347,7 +3348,7 @@ void protocore_ssh_connection_resume(const uint8_t *work)
     if (at != 0u)
     {
         // The messages that stay move to the start. The bytes behind them are plaintext of the connection, and go.
-        const size_t left = s->held_len - at;
+        const embed_word left = s->held_len - at;
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = held, .src = held + at, .bytes = left);
         mmgr_buf_zero(held + left, at);
         s->held_len = (uint32_t)left; // Explicit cast narrows the rest, which is below held_len
@@ -3367,7 +3368,7 @@ void protocore_ssh_connection_dispatch(const uint8_t *work)
 {
     const uint8_t i = SshConnectionV.chan.slot;
     const uint8_t *const payload = SshConnectionV.chan.payload;
-    const size_t len = SshConnectionV.chan.len;
+    const embed_word len = SshConnectionV.chan.len;
     if (i < MAX_SSH_CONNS && must_hold(i, SshConnectionV.msg_type, payload, len))
     {
         SshConnectionV.i32 = hold(i, SshConnectionV.msg_type, payload, len) ? 0 : -1;
@@ -3394,7 +3395,7 @@ static void route(const uint8_t *work)
     uint8_t i = SshConnectionV.chan.slot;
     uint8_t msg_type = SshConnectionV.msg_type;
     const uint8_t *payload = SshConnectionV.chan.payload;
-    size_t len = SshConnectionV.chan.len;
+    embed_word len = SshConnectionV.chan.len;
 
     if (i >= MAX_SSH_CONNS)
     {
@@ -3415,7 +3416,7 @@ static void route(const uint8_t *work)
         SshConnectionV.i32 = -1;
         return; // arena exhausted: fail closed, the caller drops the connection
     }
-    size_t n = 0;
+    embed_word n = 0;
 
     switch (msg_type)
     {
@@ -3664,7 +3665,7 @@ static void route(const uint8_t *work)
         // RFC 4253 sec 11.4: a peer answers an unrecognized message with SSH_MSG_UNIMPLEMENTED. The transport builds
         // it, because it owns message 3 and the receive counter. The build cannot fail, because the reply has room for
         // a window adjust, which is longer.
-        size_t un = 0;
+        embed_word un = 0;
         (void)ssh_pkt_unimplemented(i, reply.buf, &un, reply.cap);
         SshNetworkV.ssh_slot = i;
         SshNetworkV.msg.payload = reply.buf;

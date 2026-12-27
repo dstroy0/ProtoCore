@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -29,14 +29,14 @@ static void set_now_ms(uint32_t ms)
 static void push(uint8_t slot, const char *data)
 {
     TcpConn *s = &conn_pool[slot];
-    for (size_t i = 0; data[i]; i++)
+    for (embed_word i = 0; data[i]; i++)
     {
         rx_put(s, (uint8_t)((uint8_t)data[i]));
     }
 }
 
 // The received bytes that wait in the ring of connection @p slot.
-static size_t ring_bytes(uint8_t slot)
+static embed_word ring_bytes(uint8_t slot)
 {
     ConnPoolV.slot = slot;
     ConnPool.available(protocore_conn_pool_span());
@@ -411,7 +411,7 @@ void test_body_over_buf_size_is_413()
 
     char req[RX_BUF_SIZE];
     int big = BODY_BUF_SIZE + 10;
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
                                                    (uint16_t)(sizeof("POST /big HTTP/1.1\r\nContent-Length: ") - 1u),
                                                    "POST /big HTTP/1.1\r\nContent-Length: "},
@@ -498,7 +498,7 @@ void test_request_longer_than_one_piece_leaves_the_next_request()
 {
     static const char NEXT[] = "GET /next HTTP/1.1\r\n\r\n";
     push(0, "GET /long HTTP/1.1\r\n");
-    for (size_t sent = 0; sent <= PROTOCORE_HTTP_RX_CHUNK; sent += sizeof("Cookie: 0123456789abcdef\r\n") - 1u)
+    for (embed_word sent = 0; sent <= PROTOCORE_HTTP_RX_CHUNK; sent += sizeof("Cookie: 0123456789abcdef\r\n") - 1u)
     {
         push(0, "Cookie: 0123456789abcdef\r\n");
     }
@@ -652,7 +652,7 @@ void stress_body_exactly_buf_size_all_stored()
 {
     char hdr[128];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (size_t)(sizeof(hdr)),
+        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("POST /b HTTP/1.1\r\nContent-Length: ") - 1u),
                                       "POST /b HTTP/1.1\r\nContent-Length: "},
                                      MMGR_I64,
@@ -706,7 +706,7 @@ void stress_incremental_byte_by_byte_no_error()
     const char *req = "GET /stream HTTP/1.1\r\nHost: test\r\n\r\n";
     TcpConn *s = &conn_pool[0];
 
-    for (size_t i = 0; req[i]; i++)
+    for (embed_word i = 0; req[i]; i++)
     {
         rx_put(s, (uint8_t)((uint8_t)req[i]));
         HttpConnV.slot = 0;
@@ -943,7 +943,7 @@ void test_fn_parse_is_nop_on_ws_upgraded_slot()
     Ws.alloc(protocore_ws_span());
     TEST_ASSERT_NOT_NULL(WsV.found);
     push(0, "GET / HTTP/1.1\r\n\r\n");
-    size_t before = ring_bytes(0);
+    embed_word before = ring_bytes(0);
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
     TEST_ASSERT_EQUAL(PARSE_METHOD, http_pool[0].parse_state);

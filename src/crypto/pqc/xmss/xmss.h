@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_XMSS_H
@@ -42,10 +42,12 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*xmss_verify)(uint8_t *, const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t);
-    embed_bool (*xmssmt_verify)(uint8_t *, const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t);
-    embed_bool (*public_key)(uint32_t, uint8_t *, size_t, size_t *, embed_bool *);
-    embed_bool (*sign)(uint8_t *, uint32_t, const uint8_t *, size_t, uint8_t *, size_t, size_t *);
+    embed_bool (*xmss_verify)(uint8_t *, const uint8_t *, embed_word, const uint8_t *, embed_word, const uint8_t *,
+                              embed_word);
+    embed_bool (*xmssmt_verify)(uint8_t *, const uint8_t *, embed_word, const uint8_t *, embed_word, const uint8_t *,
+                                embed_word);
+    embed_bool (*public_key)(uint32_t, uint8_t *, embed_word, embed_word *, embed_bool *);
+    embed_bool (*sign)(uint8_t *, uint32_t, const uint8_t *, embed_word, uint8_t *, embed_word, embed_word *);
     uint64_t (*remaining)(uint32_t);
 } XmssNs;
 PROTOCORE_NS_LAYOUT(XmssNs, xmss_verify, xmssmt_verify, public_key, sign, remaining);
@@ -61,8 +63,8 @@ PROTOCORE_NS_LAYOUT(XmssNs, xmss_verify, xmssmt_verify, public_key, sign, remain
  * @param sig_len  its length, which must be exact
  * @return EMBED_TRUE when the signature is valid. EMBED_FALSE for a bad signature, a bad length or an unknown OID.
  */
-embed_bool protocore_xmss_verify(uint8_t *work, const uint8_t *pub, size_t pub_len, const uint8_t *msg, size_t msg_len,
-                                 const uint8_t *sig, size_t sig_len);
+embed_bool protocore_xmss_verify(uint8_t *work, const uint8_t *pub, embed_word pub_len, const uint8_t *msg,
+                                 embed_word msg_len, const uint8_t *sig, embed_word sig_len);
 
 /**
  * @brief Verify one XMSS^MT signature (RFC 8391 Algorithm 17).
@@ -75,8 +77,8 @@ embed_bool protocore_xmss_verify(uint8_t *work, const uint8_t *pub, size_t pub_l
  * @param sig_len  its length, which must be exact
  * @return EMBED_TRUE when the signature is valid. EMBED_FALSE for a bad signature, a bad length or an unknown OID.
  */
-embed_bool protocore_xmssmt_verify(uint8_t *work, const uint8_t *pub, size_t pub_len, const uint8_t *msg,
-                                   size_t msg_len, const uint8_t *sig, size_t sig_len);
+embed_bool protocore_xmssmt_verify(uint8_t *work, const uint8_t *pub, embed_word pub_len, const uint8_t *msg,
+                                   embed_word msg_len, const uint8_t *sig, embed_word sig_len);
 
 /**
  * @brief The public key of key number @p key in the hardware module.
@@ -87,7 +89,8 @@ embed_bool protocore_xmssmt_verify(uint8_t *work, const uint8_t *pub, size_t pub
  * @param multi    EMBED_TRUE out for an XMSS^MT key, EMBED_FALSE for an XMSS key
  * @return EMBED_FALSE when the module has no key @p key, @p cap is short, or the platform has no module.
  */
-embed_bool protocore_xmss_public_key(uint32_t key, uint8_t *pub, size_t cap, size_t *pub_len, embed_bool *multi);
+embed_bool protocore_xmss_public_key(uint32_t key, uint8_t *pub, embed_word cap, embed_word *pub_len,
+                                     embed_bool *multi);
 
 /**
  * @brief Sign @p msg with key number @p key of the hardware module. Then verify the signature before it goes out.
@@ -101,8 +104,8 @@ embed_bool protocore_xmss_public_key(uint32_t key, uint8_t *pub, size_t cap, siz
  * @return EMBED_FALSE when the module refuses, has no index left, or gives a signature that does not verify. The call
  *         writes zeros over a signature that does not verify. The module spends its index in each case.
  */
-embed_bool protocore_xmss_sign(uint8_t *work, uint32_t key, const uint8_t *msg, size_t msg_len, uint8_t *sig,
-                               size_t sig_cap, size_t *sig_len);
+embed_bool protocore_xmss_sign(uint8_t *work, uint32_t key, const uint8_t *msg, embed_word msg_len, uint8_t *sig,
+                               embed_word sig_cap, embed_word *sig_len);
 
 /** @brief The signatures that key @p key can still make. 0 when the module has no such key, or there is no module. */
 uint64_t protocore_xmss_remaining(uint32_t key);
@@ -184,7 +187,7 @@ typedef struct
 embed_bool protocore_xmss_param_of(uint32_t oid, embed_bool multi, XmssParam *param);
 
 /** @brief The signature length of a set: the index, r, and a WOTS+ signature and a path for each layer. */
-size_t protocore_xmss_sig_len(const XmssParam *param);
+embed_word protocore_xmss_sig_len(const XmssParam *param);
 
 /** @brief A new address of @p type in tree @p tree of layer @p layer. Words 4 to 7 are zero. */
 void protocore_xmss_adrs_begin(uint8_t *work, uint32_t layer, uint64_t tree, uint32_t type);
@@ -194,7 +197,7 @@ void protocore_xmss_adrs_set(uint8_t *work, uint32_t index, uint32_t value);
 
 /** @brief H(toByte(@p code, pad) || @p key || @p in || @p tail), n octets to @p out. @p key is n octets. */
 void protocore_xmss_keyed(uint8_t *work, const XmssParam *param, uint8_t code, const uint8_t *key, const uint8_t *in,
-                          size_t in_len, const uint8_t *tail, size_t tail_len, uint8_t *out);
+                          embed_word in_len, const uint8_t *tail, embed_word tail_len, uint8_t *out);
 
 /** @brief F (one block) or RAND_HASH (two blocks) of RFC 8391 under the address. @p out may be @p in. */
 void protocore_xmss_thash(uint8_t *work, const XmssParam *param, const uint8_t *seed, const uint8_t *in,
@@ -215,7 +218,7 @@ void protocore_xmss_ltree(uint8_t *work, const XmssParam *param, const uint8_t *
 
 /** @brief H_msg(r, root, idx, M) of RFC 8391 sec 5.1, to PROTOCORE_XMSS_NODE(work). */
 void protocore_xmss_message_hash(uint8_t *work, const XmssParam *param, const uint8_t *randomizer, const uint8_t *root,
-                                 uint64_t idx, const uint8_t *msg, size_t msg_len);
+                                 uint64_t idx, const uint8_t *msg, embed_word msg_len);
 
 EMBED_END_DECLS
 

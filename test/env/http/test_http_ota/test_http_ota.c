@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -10,7 +10,7 @@
 
 #include <unity.h>
 
-static size_t g_total;
+static embed_word g_total;
 static int g_chunks;
 static uint8_t g_capture[8192];
 
@@ -21,7 +21,7 @@ static embed_bool begin_cb(HttpReq *req)
            (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (req->path), .other = ("/update"), .cap = MMGR_CARCER_MAX,
                         .ci = EMBED_FALSE)) == 0;
 }
-static void data_cb(HttpReq *req, const uint8_t *d, size_t n)
+static void data_cb(HttpReq *req, const uint8_t *d, embed_word n)
 {
     (void)req;
     if (g_total + n <= sizeof(g_capture))
@@ -34,7 +34,7 @@ static void data_cb(HttpReq *req, const uint8_t *d, size_t n)
 
 static void feed(HttpReq *r, const char *s)
 {
-    for (size_t i = 0; s[i]; i++)
+    for (embed_word i = 0; s[i]; i++)
     {
         HttpParser.feed(protocore_http_parser_span(), r, (uint8_t)s[i]);
     }
@@ -57,10 +57,10 @@ void test_large_body_streams_to_completion()
     r.slot_id = 0;
     HttpParser.reset(protocore_http_parser_span(), &r);
 
-    const size_t N = 4096;
+    const embed_word N = 4096;
     char hdr[128];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (size_t)(sizeof(hdr)),
+        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
                                       (uint16_t)(sizeof("POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u),
                                       "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: "},
@@ -69,7 +69,7 @@ void test_large_body_streams_to_completion()
                                      MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VU64((uint64_t)((unsigned)N))}, .nvals = 1u));
     feed(&r, hdr);
-    for (size_t i = 0; i < N; i++)
+    for (embed_word i = 0; i < N; i++)
     {
         HttpParser.feed(protocore_http_parser_span(), &r, (uint8_t)('A' + (i % 26)));
     }
@@ -78,7 +78,7 @@ void test_large_body_streams_to_completion()
     TEST_ASSERT_TRUE(r.body_streaming);
     TEST_ASSERT_EQUAL_UINT(N, (unsigned)g_total);
     TEST_ASSERT_GREATER_THAN(1, g_chunks);
-    for (size_t i = 0; i < N; i++)
+    for (embed_word i = 0; i < N; i++)
     {
         TEST_ASSERT_EQUAL_UINT8('A' + (i % 26), g_capture[i]);
     }
@@ -91,10 +91,10 @@ void test_partial_tail_chunk_is_flushed()
     r.slot_id = 0;
     HttpParser.reset(protocore_http_parser_span(), &r);
 
-    const size_t N = 300;
+    const embed_word N = 300;
     char hdr[128];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (size_t)(sizeof(hdr)),
+        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
                                       (uint16_t)(sizeof("POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u),
                                       "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: "},
@@ -103,7 +103,7 @@ void test_partial_tail_chunk_is_flushed()
                                      MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VU64((uint64_t)((unsigned)N))}, .nvals = 1u));
     feed(&r, hdr);
-    for (size_t i = 0; i < N; i++)
+    for (embed_word i = 0; i < N; i++)
     {
         HttpParser.feed(protocore_http_parser_span(), &r, (uint8_t)('A' + (i % 26)));
     }
@@ -120,10 +120,10 @@ void test_stream_begin_without_data_sink_tolerates_null()
     r.slot_id = 0;
     HttpParser.reset(protocore_http_parser_span(), &r);
 
-    const size_t N = 300;
+    const embed_word N = 300;
     char hdr[128];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (size_t)(sizeof(hdr)),
+        numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u,
                                       (uint16_t)(sizeof("POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: ") - 1u),
                                       "POST /update HTTP/1.1\r\nHost: x\r\nContent-Length: "},
@@ -132,7 +132,7 @@ void test_stream_begin_without_data_sink_tolerates_null()
                                      MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VU64((uint64_t)((unsigned)N))}, .nvals = 1u));
     feed(&r, hdr);
-    for (size_t i = 0; i < N; i++)
+    for (embed_word i = 0; i < N; i++)
     {
         HttpParser.feed(protocore_http_parser_span(), &r, (uint8_t)('A' + (i % 26)));
     }
@@ -166,7 +166,7 @@ void test_xff_bracketed_ipv6_overflow()
 {
     char req[128];
     int off = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)),
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET / HTTP/1.1\r\nX-Forwarded-For: [") - 1u),
                                       "GET / HTTP/1.1\r\nX-Forwarded-For: ["},
                                      MMGR_END},
@@ -176,7 +176,7 @@ void test_xff_bracketed_ipv6_overflow()
         req[off++] = 'f';
     }
     off += ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req + off), .cap = (size_t)(sizeof(req) - (size_t)off),
+        numer.build, NumerosCfg, .out = (char *)(req + off), .cap = (embed_word)(sizeof(req) - (embed_word)off),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END},
         .vals = NULL, .nvals = 0u));
     req[off] = '\0';

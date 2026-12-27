@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the Redis RESP2/RESP3 codec. It covers Resp.encode_command, where the device builds an
@@ -22,7 +22,7 @@
 static uint8_t redis_resp_work[16]; // the borrow an entry takes; Resp never reads it
 
 /** @brief Encode @p argc bulk strings as one command into @p out; the octets written. */
-static size_t resp_encode(char *out, size_t cap, const char *const *argv, size_t argc)
+static embed_word resp_encode(char *out, embed_word cap, const char *const *argv, embed_word argc)
 {
     RespV.out.buf = out;
     RespV.out.cap = cap;
@@ -34,7 +34,7 @@ static size_t resp_encode(char *out, size_t cap, const char *const *argv, size_t
 }
 
 /** @brief Decode the one value at the head of @p buf into @p r; the octets it consumed, 0 on a refusal. */
-static size_t resp_take(RespReply *r, const uint8_t *buf, size_t len)
+static embed_word resp_take(RespReply *r, const uint8_t *buf, embed_word len)
 {
     RespV.wire.buf = buf;
     RespV.wire.len = len;
@@ -47,17 +47,17 @@ int main(void)
 {
     const char *const args[] = {"SET", "pc:sensor:temp", "21.4"};
     char cmd[128];
-    size_t clen = resp_encode(cmd, sizeof(cmd), args, 3);
+    embed_word clen = resp_encode(cmd, sizeof(cmd), args, 3);
 
     // A representative RESP2 array reply (what a HGETALL / MGET returns).
     const uint8_t reply[] = "*3\r\n$5\r\nhello\r\n:12345\r\n$-1\r\n";
-    const size_t rlen = sizeof(reply) - 1;
+    const embed_word rlen = sizeof(reply) - 1;
 
     hbench_header();
 
     // encode a SET command.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(2000000, sink += resp_encode(cmd, sizeof(cmd), args, 3), ns);
         hbench_row("redis-resp", "encode SET command", ns, (double)clen);
@@ -70,8 +70,8 @@ int main(void)
         HBENCH_NS(
             2000000,
             {
-                size_t off = 0;
-                size_t used = 0;
+                embed_word off = 0;
+                embed_word used = 0;
                 RespReply r;
                 while (off < rlen && (used = resp_take(&r, reply + off, rlen - off)) != 0)
                 {

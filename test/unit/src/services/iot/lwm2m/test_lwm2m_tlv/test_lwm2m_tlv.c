@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the OMA LwM2M TLV codec (services/iot/lwm2m/lwm2m_tlv.h).
@@ -33,17 +33,17 @@ typedef struct
     Lwm2mTlvIdType id_type;
     uint16_t id;
     const uint8_t *value;
-    size_t len;
+    embed_word len;
 } Entry;
 
-static void open_sink(size_t cap)
+static void open_sink(embed_word cap)
 {
     Lwm2mTlvV.sink.buf = g_buf;
     Lwm2mTlvV.sink.cap = cap;
     Lwm2mTlv.open(protocore_lwm2m_tlv_span());
 }
 
-static void write_opaque(Lwm2mTlvIdType id_type, uint16_t id, const void *value, size_t len)
+static void write_opaque(Lwm2mTlvIdType id_type, uint16_t id, const void *value, embed_word len)
 {
     Lwm2mTlvV.hdr.id_type = id_type;
     Lwm2mTlvV.hdr.id = id;
@@ -68,20 +68,20 @@ static void write_integer(Lwm2mTlvIdType id_type, uint16_t id, int64_t v)
     Lwm2mTlv.write_integer(protocore_lwm2m_tlv_span());
 }
 
-static size_t finish(void)
+static embed_word finish(void)
 {
     Lwm2mTlv.finish(protocore_lwm2m_tlv_span());
     return Lwm2mTlvV.n;
 }
 
 // Decode every entry of [buf, buf+len) into out, and report how many there were.
-static size_t walk(const uint8_t *buf, size_t len, Entry *out, size_t max)
+static embed_word walk(const uint8_t *buf, embed_word len, Entry *out, embed_word max)
 {
     Lwm2mTlvV.source.buf = buf;
     Lwm2mTlvV.source.len = len;
     Lwm2mTlv.parse(protocore_lwm2m_tlv_span());
     TEST_ASSERT_TRUE(Lwm2mTlvV.ok);
-    size_t n = 0;
+    embed_word n = 0;
     for (;;)
     {
         Lwm2mTlv.next(protocore_lwm2m_tlv_span());
@@ -293,9 +293,9 @@ void test_length_field_widths(void)
 {
     struct
     {
-        size_t len;
+        embed_word len;
         uint8_t type;
-        size_t header; // Type + Identifier + Length field
+        embed_word header; // Type + Identifier + Length field
     } static const CASES[] = {
         {0, 0xC0, 2},   // 0b11 0 00 000.
         {7, 0xC7, 2},   // 0b11 0 00 111, the widest inline Length.
@@ -310,7 +310,7 @@ void test_length_field_widths(void)
     TEST_ASSERT_EQUAL_INT(3, LWM2M_TLV_LENTYPE_SHIFT);
     TEST_ASSERT_EQUAL_HEX8(0x03, LWM2M_TLV_LENTYPE_MASK);
 
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         Lwm2mTlvV.sink.buf = g_big;
         Lwm2mTlvV.sink.cap = sizeof(g_big);
@@ -355,9 +355,9 @@ void test_integer_takes_the_shortest_signed_width(void)
     struct
     {
         int64_t v;
-        size_t len;
+        embed_word len;
         uint8_t type;
-        size_t header;
+        embed_word header;
     } static const CASES[] = {
         {0, 1, 0xC1, 2},
         {127, 1, 0xC1, 2},
@@ -373,7 +373,7 @@ void test_integer_takes_the_shortest_signed_width(void)
         {2147483648LL, 8, 0xC8, 3},
         {-2147483649LL, 8, 0xC8, 3},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         open_sink(sizeof(g_buf));
         write_integer(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x01, CASES[i].v);
@@ -482,7 +482,7 @@ void test_reader_refuses_a_truncated_entry(void)
     static const uint8_t GOOD[6] = {0xC4, 0x0D, 0x51, 0x82, 0x42, 0x8F};
     Entry e[2];
     TEST_ASSERT_EQUAL_UINT(1u, walk(GOOD, sizeof(GOOD), e, 2));
-    for (size_t len = 1; len < sizeof(GOOD); len++)
+    for (embed_word len = 1; len < sizeof(GOOD); len++)
     {
         Lwm2mTlvV.source.buf = GOOD;
         Lwm2mTlvV.source.len = len;
@@ -521,16 +521,16 @@ void test_reader_refuses_a_truncated_entry(void)
 void test_value_integer_refuses_other_widths(void)
 {
     static const uint8_t V[8] = {0};
-    static const size_t GOOD[] = {1, 2, 4, 8};
-    static const size_t BAD[] = {0, 3, 5, 6, 7};
-    for (size_t i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
+    static const embed_word GOOD[] = {1, 2, 4, 8};
+    static const embed_word BAD[] = {0, 3, 5, 6, 7};
+    for (embed_word i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
     {
         Lwm2mTlvV.val.opaque = V;
         Lwm2mTlvV.val.len = GOOD[i];
         Lwm2mTlv.value_integer(protocore_lwm2m_tlv_span());
         TEST_ASSERT_TRUE(Lwm2mTlvV.ok);
     }
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         Lwm2mTlvV.val.opaque = V;
         Lwm2mTlvV.val.len = BAD[i];
@@ -550,7 +550,7 @@ void test_write_then_read_round_trip(void)
     write_integer(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x00, -12345);
     write_string(LWM2M_TLV_RESOURCE_WITH_VALUE, 0x01, "protocore");
     write_opaque(LWM2M_TLV_OBJECT_INSTANCE, 0x0201, "\x01\x02\x03", 3);
-    const size_t n = finish();
+    const embed_word n = finish();
     TEST_ASSERT_TRUE(n > 0);
 
     Entry e[4];

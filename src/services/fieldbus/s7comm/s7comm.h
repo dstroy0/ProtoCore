@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -111,9 +111,9 @@ typedef struct
     uint16_t pdu_ref;
     uint16_t param_len;
     uint16_t data_len;
-    uint8_t error_class; ///< Ack / Ack_Data only
-    uint8_t error_code;  ///< Ack / Ack_Data only
-    size_t header_len;   ///< 10 or 12
+    uint8_t error_class;   ///< Ack / Ack_Data only
+    uint8_t error_code;    ///< Ack / Ack_Data only
+    embed_word header_len; ///< 10 or 12
     const uint8_t *param;
     const uint8_t *data;
 } S7Header;
@@ -124,14 +124,14 @@ typedef struct
     uint8_t return_code;    ///< S7_RET_OK on success
     uint8_t transport_size; ///< S7_DTS_*
     const uint8_t *data;    ///< value bytes
-    size_t data_len;        ///< value length in BYTES (the bit length is converted)
+    embed_word data_len;    ///< value length in BYTES (the bit length is converted)
 } S7DataItem;
 
 /** @brief What build_setup takes: buf, cap, pdu_ref, max_amq_calling, ... */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint16_t pdu_ref;
     uint16_t max_amq_calling;
     uint16_t max_amq_called;
@@ -142,27 +142,27 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint16_t pdu_ref;
     const S7ReadItem *items;
-    size_t n;
+    embed_word n;
 } S7commBuildReadRequestArgs;
 
 /** @brief What build_write_request takes: buf, cap, pdu_ref, items, n. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint16_t pdu_ref;
     const S7WriteItem *items;
-    size_t n;
+    embed_word n;
 } S7commBuildWriteRequestArgs;
 
 /** @brief What parse_header takes: buf, len, out. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     S7Header *out;
 } S7commParseHeaderArgs;
 
@@ -170,8 +170,8 @@ typedef struct
 typedef struct
 {
     const uint8_t *data; ///< the S7Header data pointer; data_len its data_len
-    size_t data_len;
-    size_t *offset; ///< in/out cursor, start at 0; advanced past the item (and its even-pad)
+    embed_word data_len;
+    embed_word *offset; ///< in/out cursor, start at 0; advanced past the item (and its even-pad)
     S7DataItem *out;
 } S7commReadNextItemArgs;
 
@@ -229,7 +229,7 @@ typedef struct
     S7commParseHeaderArgs parse_header_args;
     S7commReadNextItemArgs read_next_item_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } S7commVars;
 
 /** @brief The operands and the outcome. */

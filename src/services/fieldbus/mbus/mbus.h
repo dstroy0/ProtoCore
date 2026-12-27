@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -154,14 +154,14 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
 } MbusBuildAckArgs;
 
 /** @brief What build_short takes: buf, cap, c, a. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t c;
     uint8_t a;
 } MbusBuildShortArgs;
@@ -170,7 +170,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t c;
     uint8_t a;
     uint8_t ci;
@@ -182,7 +182,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t a;
 } MbusBuildSndNkeArgs;
 
@@ -190,7 +190,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t a;
     embed_bool fcb;
 } MbusBuildReqUd2Args;
@@ -199,7 +199,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t a;
     embed_bool fcb;
 } MbusBuildReqUd1Args;
@@ -208,9 +208,9 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     MbusFrame *out;
-    size_t *consumed;
+    embed_word *consumed;
 } MbusParseArgs;
 
 /** @brief What dif_data_len takes: coding. */
@@ -223,8 +223,8 @@ typedef struct
 typedef struct
 {
     const uint8_t *body;
-    size_t len;
-    size_t *pos;
+    embed_word len;
+    embed_word *pos;
     MbusRecord *out;
 } MbusRecordNextArgs;
 
@@ -254,7 +254,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *body;
-    size_t len;
+    embed_word len;
     MbusVarHeader *out;
 } MbusParseVarHeaderArgs;
 
@@ -349,7 +349,7 @@ typedef struct
     MbusVifDecodeArgs vif_decode_args;
     MbusParseVarHeaderArgs parse_var_header_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint8_t value;
 } MbusVars;
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the records that carry the TLS 1.3 handshake (RFC 8446 sec 5 and sec 5.1).
@@ -37,10 +37,10 @@ static uint8_t g_client_out[2048];
 static uint8_t g_server_out[2048];
 
 static uint8_t g_hello[1024]; // the ClientHello, with no record header
-static size_t g_hello_length;
+static embed_word g_hello_length;
 static uint8_t g_flight[1024]; // the encrypted messages of the server, one after the other
-static size_t g_flight_length;
-static size_t g_finished_at; // the place of the Finished in the flight
+static embed_word g_flight_length;
+static embed_word g_finished_at; // the place of the Finished in the flight
 static TlsRecordKeys g_seal_keys;
 
 static void end_init(TlsConn *end, TlsRole role, const TlsConnConfig *config)
@@ -67,7 +67,7 @@ static embed_bool established(TlsConn *end)
 }
 
 // Give one record to @p end, in the place that the end names for it. The result is that of the driver.
-static int record_give(TlsConn *end, const uint8_t *record, size_t length)
+static int record_give(TlsConn *end, const uint8_t *record, embed_word length)
 {
     TEST_ASSERT_LESS_OR_EQUAL_size_t(PROTOCORE_TLS_CONN_REC_CAP - end->rx_held, length);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = end->rx + end->rx_held, .src = record, .bytes = length);
@@ -80,7 +80,7 @@ static int record_give(TlsConn *end, const uint8_t *record, size_t length)
 }
 
 // Give @p fragment to @p end in one TLSPlaintext record of type @p type (sec 5.1).
-static int plain_give(TlsConn *end, uint8_t type, const uint8_t *fragment, size_t length)
+static int plain_give(TlsConn *end, uint8_t type, const uint8_t *fragment, embed_word length)
 {
     static uint8_t record[1200];
     TlsRecordV.content_type = type;
@@ -94,7 +94,7 @@ static int plain_give(TlsConn *end, uint8_t type, const uint8_t *fragment, size_
 }
 
 // Give @p content to the client in one protected record of the server, of the inner type @p type (sec 5.2).
-static int sealed_give(uint8_t type, const uint8_t *content, size_t length)
+static int sealed_give(uint8_t type, const uint8_t *content, embed_word length)
 {
     static uint8_t record[1200];
     TlsRecordV.key.keys = &g_seal_keys;
@@ -108,9 +108,9 @@ static int sealed_give(uint8_t type, const uint8_t *content, size_t length)
     return record_give(&g_client, record, TlsRecordV.n);
 }
 
-static size_t record_length(const uint8_t *record)
+static embed_word record_length(const uint8_t *record)
 {
-    return 5u + (((size_t)record[3] << 8) | record[4]);
+    return 5u + (((embed_word)record[3] << 8) | record[4]);
 }
 
 // Both ends begin, and the client writes its ClientHello.
@@ -141,15 +141,15 @@ static void flight_open(void)
     ends_begin();
     const int wrote = plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, g_hello_length);
     TEST_ASSERT_GREATER_THAN_INT(0, wrote);
-    size_t at = record_length(g_server_out);
+    embed_word at = record_length(g_server_out);
     TEST_ASSERT_EQUAL_INT(0, record_give(&g_client, g_server_out, at));
     static TlsRecordKeys open_keys;
     keys_of(&open_keys);
     keys_of(&g_seal_keys);
     g_flight_length = 0u;
-    while (at < (size_t)wrote)
+    while (at < (embed_word)wrote)
     {
-        const size_t length = record_length(g_server_out + at);
+        const embed_word length = record_length(g_server_out + at);
         TlsCiphertext info;
         TlsRecordV.key.keys = &open_keys;
         TlsRecordV.sealed.rec = g_server_out + at;
@@ -171,13 +171,13 @@ static void both_ends_complete(int wrote)
 {
     TEST_ASSERT_GREATER_THAN_INT(0, wrote);
     TEST_ASSERT_TRUE(established(&g_client));
-    TEST_ASSERT_TRUE(record_give(&g_server, g_client_out, (size_t)wrote) >= 0);
+    TEST_ASSERT_TRUE(record_give(&g_server, g_client_out, (embed_word)wrote) >= 0);
     TEST_ASSERT_TRUE(established(&g_server));
 }
 
 void setUp(void)
 {
-    for (size_t k = 0u; k < 32u; k++)
+    for (embed_word k = 0u; k < 32u; k++)
     {
         // Explicit casts narrow the index, which stays below 32
         g_client_scalar[k] = (uint8_t)(0x11u + k);
@@ -212,14 +212,14 @@ void test_rfc8446_s5_1_a_flight_in_one_record_completes(void)
 // of the messages, and a record of one octet cuts each header.
 void test_rfc8446_s5_1_a_flight_in_small_records_completes(void)
 {
-    static const size_t SIZES[4] = {1u, 3u, 50u, 133u};
-    for (size_t k = 0u; k < 4u; k++)
+    static const embed_word SIZES[4] = {1u, 3u, 50u, 133u};
+    for (embed_word k = 0u; k < 4u; k++)
     {
         flight_open();
         int wrote = 0;
-        for (size_t at = 0u; at < g_flight_length; at += SIZES[k])
+        for (embed_word at = 0u; at < g_flight_length; at += SIZES[k])
         {
-            const size_t rest = g_flight_length - at;
+            const embed_word rest = g_flight_length - at;
             TEST_ASSERT_EQUAL_INT_MESSAGE(0, wrote, "the client answered ahead of the end of the flight");
             wrote = sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight + at, rest < SIZES[k] ? rest : SIZES[k]);
         }
@@ -230,14 +230,14 @@ void test_rfc8446_s5_1_a_flight_in_small_records_completes(void)
 // Sec 5.1: the ClientHello in small TLSPlaintext records.
 void test_rfc8446_s5_1_a_client_hello_in_small_records_draws_the_flight(void)
 {
-    static const size_t SIZES[3] = {1u, 7u, 100u};
-    for (size_t k = 0u; k < 3u; k++)
+    static const embed_word SIZES[3] = {1u, 7u, 100u};
+    for (embed_word k = 0u; k < 3u; k++)
     {
         ends_begin();
         int wrote = 0;
-        for (size_t at = 0u; at < g_hello_length; at += SIZES[k])
+        for (embed_word at = 0u; at < g_hello_length; at += SIZES[k])
         {
-            const size_t rest = g_hello_length - at;
+            const embed_word rest = g_hello_length - at;
             TEST_ASSERT_EQUAL_INT_MESSAGE(0, wrote, "the server answered ahead of the end of the hello");
             wrote = plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello + at, rest < SIZES[k] ? rest : SIZES[k]);
         }
@@ -258,7 +258,7 @@ void test_rfc8446_s5_1_octets_behind_a_key_change_are_refused(void)
     ends_begin();
     const int wrote = plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, g_hello_length);
     TEST_ASSERT_GREATER_THAN_INT(0, wrote);
-    const size_t length = record_length(g_server_out) - 5u;
+    const embed_word length = record_length(g_server_out) - 5u;
     g_server_out[5u + length] = TLS_HS_ENCRYPTED_EXTENSIONS;
     static uint8_t hello[512];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hello, .src = g_server_out + 5, .bytes = length + 1u);
@@ -324,7 +324,7 @@ void test_rfc8446_s2_an_unprotected_message_behind_the_server_hello_is_refused(v
 {
     flight_open();
     // The EncryptedExtensions alone: 4 octets of header, and a body below 256 octets
-    const size_t length = 4u + g_flight[3];
+    const embed_word length = 4u + g_flight[3];
     TEST_ASSERT_EQUAL_INT(-1, plain_give(&g_client, PROTOCORE_TLS_CT_HANDSHAKE, g_flight, length));
     TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));
 }
@@ -353,17 +353,17 @@ void test_a_message_past_the_room_of_this_end_is_refused_at_its_header(void)
 }
 
 // The place of the header of extension @p type in the ClientHello at g_hello.
-static size_t hello_extension(uint16_t type)
+static embed_word hello_extension(uint16_t type)
 {
     // The header, legacy_version and the Random, then the session id, the suites and the compression methods
-    size_t at = 4u + 2u + 32u;
+    embed_word at = 4u + 2u + 32u;
     at += 1u + g_hello[at];
-    at += 2u + (((size_t)g_hello[at] << 8) | g_hello[at + 1u]);
+    at += 2u + (((embed_word)g_hello[at] << 8) | g_hello[at + 1u]);
     at += 1u + g_hello[at];
     at += 2u;
     while (at + 4u <= g_hello_length && (((unsigned)g_hello[at] << 8) | g_hello[at + 1u]) != type)
     {
-        at += 4u + (((size_t)g_hello[at + 2u] << 8) | g_hello[at + 3u]);
+        at += 4u + (((embed_word)g_hello[at + 2u] << 8) | g_hello[at + 3u]);
     }
     TEST_ASSERT_TRUE_MESSAGE(at + 4u <= g_hello_length, "the hello has no such extension");
     return at;
@@ -376,7 +376,7 @@ void test_rfc8446_d4_a_change_cipher_spec_comes_behind_a_hello_retry(void)
     static const uint8_t CHANGE[1] = {0x01u};
     ends_begin();
     // The key_share gets a type that no document assigns. Then the hello offers the group with no share for it.
-    const size_t share = hello_extension(0x0033u);
+    const embed_word share = hello_extension(0x0033u);
     g_hello[share] = 0x7Au;
     g_hello[share + 1u] = 0x7Au;
     TEST_ASSERT_GREATER_THAN_INT(0, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, g_hello_length));
@@ -433,7 +433,7 @@ void test_a_record_opens_with_no_place_for_its_length(void)
     static uint8_t plain[64];
     flight_open();
     both_ends_complete(sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, g_flight_length));
-    for (size_t k = 0u; k < 2u; k++)
+    for (embed_word k = 0u; k < 2u; k++)
     {
         TlsRecordV.key.keys = &g_server.ap_tx;
         TlsRecordV.content_type = (k == 0u) ? PROTOCORE_TLS_CT_ALERT : PROTOCORE_TLS_CT_APPLICATION_DATA;
@@ -460,7 +460,7 @@ void test_a_record_opens_with_no_place_for_its_length(void)
 void test_z_a_full_pool_starts_no_connection(void)
 {
     static TlsConn more[64];
-    size_t started = 0u;
+    embed_word started = 0u;
     do
     {
         TlsConnectionV.conn = &more[started];

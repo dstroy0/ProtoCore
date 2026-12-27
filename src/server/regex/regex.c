@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,7 +30,7 @@ typedef struct
 } ReCtx;
 
 // Byte length of the atom at p: an escape (\x), a class ([...]), or one char.
-static size_t re_atom_len(const char *p)
+static embed_word re_atom_len(const char *p)
 {
     if (*p == '\\')
     {
@@ -58,7 +58,7 @@ static size_t re_atom_len(const char *p)
                 q++;
             }
         }
-        return (size_t)((*q == ']' ? q + 1 : q) - p);
+        return (embed_word)((*q == ']' ? q + 1 : q) - p);
     }
     return 1;
 }
@@ -106,7 +106,7 @@ static embed_bool re_match_escape(char e, char ch)
 }
 
 // Match a '[...]' character class (optional '^' negation, a-z ranges) at [p, p+len) against ch.
-static embed_bool re_match_class(const char *p, size_t len, char ch)
+static embed_bool re_match_class(const char *p, embed_word len, char ch)
 {
     const char *q = p + 1;
     const char *end = p + len - 1; // points at the closing ']'
@@ -139,7 +139,7 @@ static embed_bool re_match_class(const char *p, size_t len, char ch)
 }
 
 // Does the atom [p, p+len) match the single character ch (ch != '\0')?
-static embed_bool re_atom_matches(const char *p, size_t len, char ch)
+static embed_bool re_atom_matches(const char *p, embed_word len, char ch)
 {
     if (ch == '\0')
     {
@@ -163,7 +163,7 @@ static embed_bool re_atom_matches(const char *p, size_t len, char ch)
 static embed_bool re_match(ReCtx *c, const char *pat, const char *text);
 
 // Greedy "(atom)* rest" against text.
-static embed_bool re_star(ReCtx *c, const char *atom, size_t al, const char *rest, const char *text)
+static embed_bool re_star(ReCtx *c, const char *atom, embed_word al, const char *rest, const char *text)
 {
     c->steps++;
     if (c->steps > c->max_steps)
@@ -189,7 +189,7 @@ static embed_bool re_match(ReCtx *c, const char *pat, const char *text)
         return *text == '\0'; // full-match: pattern and text end together
     }
 
-    size_t al = re_atom_len(pat);
+    embed_word al = re_atom_len(pat);
     char quant = pat[al];
     const char *rest = (quant == '*' || quant == '+' || quant == '?') ? pat + al + 1 : pat + al;
 

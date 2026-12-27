@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Shared CCOUNT microbench macros for performance_benching/<layer>/<feature>/main/main.c.
@@ -70,21 +70,21 @@
 
 // One text and one number of a report line: the text, then the number in a cell of @p width octets with its
 // spaces on the right. A width of 0 is no cell.
-static inline size_t dbench_cell(char *out, size_t cap, size_t at, const char *text, double value, uint8_t decimals,
-                                 size_t width)
+static inline embed_word dbench_cell(char *out, embed_word cap, embed_word at, const char *text, double value,
+                                     uint8_t decimals, embed_word width)
 {
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = text);
-    const size_t start = at;
+    const embed_word start = at;
     at = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = out, .cap = cap, .at = at, .real = value,
                     .decimals = decimals);
     return protocore_console_pad(out, cap, start, at, width);
 }
 
 // The head of a report line: "DB ", then the label in a cell of 30 octets.
-static inline size_t dbench_head(char *out, size_t cap, const char *label)
+static inline embed_word dbench_head(char *out, embed_word cap, const char *label)
 {
-    size_t at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .text = "DB ");
-    const size_t start = at;
+    embed_word at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .text = "DB ");
+    const embed_word start = at;
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = label);
     return protocore_console_pad(out, cap, start, at, 30u);
 }
@@ -93,7 +93,7 @@ static inline size_t dbench_head(char *out, size_t cap, const char *label)
 static inline void dbench_report_op(const char *label, double cy)
 {
     char line[PROTOCORE_CONSOLE_LINE_MAX];
-    size_t at = dbench_head(line, sizeof(line), label);
+    embed_word at = dbench_head(line, sizeof(line), label);
     at = dbench_cell(line, sizeof(line), at, " cyc=", cy, 0u, 11u);
     at = dbench_cell(line, sizeof(line), at, " us=", cy / (double)DBENCH_CPU_MHZ, 2u, 9u);
     at = dbench_cell(line, sizeof(line), at, " ns=", (cy * 1000.0) / (double)DBENCH_CPU_MHZ, 0u, 0u);
@@ -105,7 +105,7 @@ static inline void dbench_report_op(const char *label, double cy)
 static inline void dbench_report_bulk(const char *label, double cy, double nspb, double mbs, unsigned bytes)
 {
     char line[PROTOCORE_CONSOLE_LINE_MAX];
-    size_t at = dbench_head(line, sizeof(line), label);
+    embed_word at = dbench_head(line, sizeof(line), label);
     at = dbench_cell(line, sizeof(line), at, " cyc=", cy, 0u, 11u);
     at = dbench_cell(line, sizeof(line), at, " ns/B=", nspb, 2u, 8u);
     at = dbench_cell(line, sizeof(line), at, " MB/s=", mbs, 1u, 8u);

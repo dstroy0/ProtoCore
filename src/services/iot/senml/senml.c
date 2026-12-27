@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -52,7 +52,7 @@ static embed_bool is_integral(double d)
 static void json_number(const uint8_t *work, protocore_json_writer *w, double d)
 {
     char tmp[SENML_JSON_NUMBER_MAX]; // the longest number has 15 digits, a sign, a point and an exponent of 5
-    size_t sb = 0;
+    embed_word sb = 0;
     if (is_integral(d))
     {
         sb = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = tmp, .cap = sizeof(tmp), .at = sb,
@@ -95,9 +95,9 @@ static embed_bool number_finite(double d)
 
 // True when each Number of the Pack has a finite value. JSON has no form for another one (RFC 8259 sec 6), and the
 // binary representation carries the same data model.
-static embed_bool numbers_finite(const SenmlRecord *records, size_t count)
+static embed_bool numbers_finite(const SenmlRecord *records, embed_word count)
 {
-    for (size_t i = 0; i < count; i++)
+    for (embed_word i = 0; i < count; i++)
     {
         const SenmlRecord *r = &records[i];
         if ((r->has_base_time && !number_finite(r->base_time)) || (r->has_time && !number_finite(r->time)) ||
@@ -110,9 +110,9 @@ static embed_bool numbers_finite(const SenmlRecord *records, size_t count)
 }
 
 // How many label / value pairs one Record emits, which is the map length the binary build declares.
-static size_t record_fields(const SenmlRecord *r)
+static embed_word record_fields(const SenmlRecord *r)
 {
-    size_t n = 0;
+    embed_word n = 0;
     if (r->base_name)
     {
         n++;
@@ -148,7 +148,7 @@ void protocore_senml_json_build(const uint8_t *work)
     SenmlV.ok = EMBED_FALSE;
     SenmlV.n = 0;
     const SenmlRecord *records = SenmlV.pack.records;
-    const size_t count = SenmlV.pack.count;
+    const embed_word count = SenmlV.pack.count;
     if (!SenmlV.json.buf || (count && !records) || !numbers_finite(records, count))
     {
         return;
@@ -160,7 +160,7 @@ void protocore_senml_json_build(const uint8_t *work)
     Json.init(work);
     JsonV.begin_array_args.w = &w;
     Json.begin_array(work);
-    for (size_t i = 0; i < count; i++)
+    for (embed_word i = 0; i < count; i++)
     {
         const SenmlRecord *r = &records[i];
         JsonV.begin_object_args.w = &w;
@@ -248,14 +248,14 @@ void protocore_senml_binary_build(const uint8_t *work)
     SenmlV.n = 0;
     const protocore_codec *c = SenmlV.binary.codec;
     const SenmlRecord *records = SenmlV.pack.records;
-    const size_t count = SenmlV.pack.count;
+    const embed_word count = SenmlV.pack.count;
     if (!c || !SenmlV.binary.buf || (count && !records) || !numbers_finite(records, count))
     {
         return;
     }
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = SenmlV.binary.buf, .cap = SenmlV.binary.cap);
     c->put_array(&w, count);
-    for (size_t i = 0; i < count; i++)
+    for (embed_word i = 0; i < count; i++)
     {
         const SenmlRecord *r = &records[i];
         c->put_map(&w, record_fields(r));
@@ -333,8 +333,8 @@ void protocore_senml_resolve(const uint8_t *work)
     embed_bool base_time_set = EMBED_FALSE;
     double base_time = 0.0;
 
-    const size_t count = SenmlV.pack.count < SenmlV.resolved.max ? SenmlV.pack.count : SenmlV.resolved.max;
-    for (size_t i = 0; i < count; i++)
+    const embed_word count = SenmlV.pack.count < SenmlV.resolved.max ? SenmlV.pack.count : SenmlV.resolved.max;
+    for (embed_word i = 0; i < count; i++)
     {
         const SenmlRecord *r = &in[i];
         if (r->base_name)
@@ -349,7 +349,7 @@ void protocore_senml_resolve(const uint8_t *work)
 
         SenmlResolved *o = &out[i];
         char *const sb_name_out = o->name;
-        size_t sb_name = 0;
+        embed_word sb_name = 0;
         sb_name = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_name_out, .cap = sizeof(o->name),
                              .at = sb_name, .text = base_name ? base_name : "");
         sb_name = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_name_out, .cap = sizeof(o->name),

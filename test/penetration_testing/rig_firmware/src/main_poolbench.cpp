@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the memory manager (server/mmgr): the two pools, their
@@ -111,7 +111,7 @@ static void bench_owns()
 }
 
 // Same mechanism on both sides. Thus the difference at equal byte counts IS the wipe.
-static void bench_release(size_t n)
+static void bench_release(embed_word n)
 {
     char label[48];
 
@@ -122,13 +122,13 @@ static void bench_release(size_t n)
             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("B") - 1u), "B"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (size_t)(sizeof(label)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (embed_word)(sizeof(label)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
     uint32_t c0 = cyc_now();
     for (uint32_t i = 0; i < BENCH_ITERS; i++)
     {
-        size_t mark = protocore_plaintext_mark();
+        embed_word mark = protocore_plaintext_mark();
         g_sink = protocore_span_ok(protocore_plaintext_span(n, 16));
         protocore_plaintext_release(mark);
     }
@@ -143,13 +143,13 @@ static void bench_release(size_t n)
             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("B (wipes)") - 1u), "B (wipes)"},
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)n))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (size_t)(sizeof(label)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(label), .cap = (embed_word)(sizeof(label)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
     c0 = cyc_now();
     for (uint32_t i = 0; i < BENCH_ITERS; i++)
     {
-        size_t mark = protocore_secure_mark();
+        embed_word mark = protocore_secure_mark();
         g_sink = protocore_span_ok(protocore_secure_span(n, 16));
         protocore_secure_release(mark);
     }

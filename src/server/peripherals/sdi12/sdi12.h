@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -52,7 +52,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     char addr;
     const char *body;
 } Sdi12BuildArgs;
@@ -61,7 +61,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     char addr;
 } Sdi12BuildAckArgs;
 
@@ -69,7 +69,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     char addr;
 } Sdi12BuildIdentifyArgs;
 
@@ -77,7 +77,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     char addr;
     embed_bool with_crc;
 } Sdi12BuildMeasureArgs;
@@ -86,7 +86,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     char addr;
     embed_bool with_crc;
 } Sdi12BuildConcurrentArgs;
@@ -95,7 +95,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     char addr;
     uint8_t m_index;
     embed_bool with_crc;
@@ -105,7 +105,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     char addr;
     uint8_t c_index;
     embed_bool with_crc;
@@ -115,7 +115,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     char addr;
     uint8_t r_index;
     embed_bool with_crc;
@@ -125,7 +125,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     char addr;
 } Sdi12BuildVerifyArgs;
 
@@ -133,7 +133,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     char addr;
     uint8_t d_index;
 } Sdi12BuildDataArgs;
@@ -142,7 +142,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     char addr;
     char new_addr;
 } Sdi12BuildChangeAddressArgs;
@@ -151,14 +151,14 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
 } Sdi12BuildQueryAddressArgs;
 
 /** @brief What parse_measure takes: resp, len, addr, ready_sec, ... */
 typedef struct
 {
     const char *resp;
-    size_t len;
+    embed_word len;
     char *addr;
     uint16_t *ready_sec;
     uint8_t *num_values;
@@ -168,17 +168,17 @@ typedef struct
 typedef struct
 {
     const char *resp;
-    size_t len;
+    embed_word len;
     float *out;
-    size_t max;
-    size_t *n;
+    embed_word max;
+    embed_word *n;
 } Sdi12ParseValuesArgs;
 
 /** @brief What parse_identify takes: resp, len, out. */
 typedef struct
 {
     const char *resp;
-    size_t len;
+    embed_word len;
     Sdi12Identity *out;
 } Sdi12ParseIdentifyArgs;
 
@@ -186,7 +186,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data;
-    size_t len;
+    embed_word len;
 } Sdi12Crc16Args;
 
 /** @brief What crc_encode takes: crc, out. */
@@ -200,7 +200,7 @@ typedef struct
 typedef struct
 {
     const char *resp;
-    size_t len;
+    embed_word len;
 } Sdi12CheckCrcArgs;
 
 /**
@@ -321,7 +321,7 @@ typedef struct
     Sdi12CrcEncodeArgs crc_encode_args;
     Sdi12CheckCrcArgs check_crc_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint16_t crc;
 } Sdi12Vars;
 

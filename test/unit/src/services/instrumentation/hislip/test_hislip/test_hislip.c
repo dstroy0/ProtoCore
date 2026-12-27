@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HiSLIP message codec (services/instrumentation/hislip/hislip.h).
@@ -38,7 +38,7 @@ void test_ivi61_table2_header_layout(void)
     uint8_t buf[PROTOCORE_HISLIP_HEADER_LEN];
     TEST_ASSERT_EQUAL_UINT(16u, PROTOCORE_HISLIP_HEADER_LEN);
 
-    size_t n =
+    embed_word n =
         protocore_hislip_build_header(buf, sizeof(buf), HISLIP_MSG_DATA_END, 0x5A, 0x01020304u, 0x0102030405060708ull);
     TEST_ASSERT_EQUAL_UINT(16u, n);
 
@@ -85,7 +85,7 @@ void test_prologue_is_checked(void)
     buf[1] = 'S';
     TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, sizeof(buf), &h));
 
-    for (size_t shorter = 0; shorter < PROTOCORE_HISLIP_HEADER_LEN; shorter++)
+    for (embed_word shorter = 0; shorter < PROTOCORE_HISLIP_HEADER_LEN; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_hislip_parse_header(buf, shorter, &h));
     }
@@ -153,7 +153,7 @@ void test_initialize_packs_version_and_vendor(void)
     HislipHeader h;
     HislipInitialize init;
 
-    size_t n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_2_0, 0x5043, "hislip0");
+    embed_word n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_2_0, 0x5043, "hislip0");
     TEST_ASSERT_EQUAL_UINT(16u + 7u, n);
     TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, n, &h));
     TEST_ASSERT_EQUAL_INT(HISLIP_MSG_INITIALIZE, h.type);
@@ -240,9 +240,9 @@ void test_initialize_refuses_a_short_payload(void)
 {
     uint8_t buf[64];
     HislipInitialize init;
-    size_t n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_0, 1, "hislip0");
+    embed_word n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_0, 1, "hislip0");
     TEST_ASSERT_TRUE(protocore_hislip_parse_initialize(buf, n, &init));
-    for (size_t shorter = PROTOCORE_HISLIP_HEADER_LEN; shorter < n; shorter++)
+    for (embed_word shorter = PROTOCORE_HISLIP_HEADER_LEN; shorter < n; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_hislip_parse_initialize(buf, shorter, &init));
     }
@@ -275,7 +275,7 @@ void test_data_and_data_end(void)
     uint8_t buf[64];
     HislipHeader h;
 
-    size_t n = protocore_hislip_build_data(buf, sizeof(buf), EMBED_TRUE, 0, 0xFFFFFF00u, SCPI, sizeof(SCPI));
+    embed_word n = protocore_hislip_build_data(buf, sizeof(buf), EMBED_TRUE, 0, 0xFFFFFF00u, SCPI, sizeof(SCPI));
     TEST_ASSERT_EQUAL_UINT(16u + sizeof(SCPI), n);
     TEST_ASSERT_TRUE(protocore_hislip_parse_header(buf, n, &h));
     TEST_ASSERT_EQUAL_INT(HISLIP_MSG_DATA_END, h.type);

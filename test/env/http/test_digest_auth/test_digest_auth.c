@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -41,7 +41,7 @@ static void sha256_hex(const char *s, char out[65])
     uint8_t d[IDEMIP_SHA256_LEN];
     sha256.begin(tw);
     sha256.take(tw, (const uint8_t *)s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX));
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = d, .at = sha256.finish(tw), .size = (size_t)IDEMIP_SHA256_LEN);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = d, .at = sha256.finish(tw), .size = (embed_word)IDEMIP_SHA256_LEN);
     static const char *hx = "0123456789abcdef";
     for (int i = 0; i < IDEMIP_SHA256_LEN; i++)
     {
@@ -51,23 +51,23 @@ static void sha256_hex(const char *s, char out[65])
     out[64] = '\0';
 }
 
-static embed_bool extract_nonce(const char *resp, char *out, size_t n)
+static embed_bool extract_nonce(const char *resp, char *out, embed_word n)
 {
     const char *p =
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("nonce=\""), .other_cap = MMGR_CARCER_MAX));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("nonce=\""), .other_cap = MMGR_CARCER_MAX));
     if (!p)
     {
         return EMBED_FALSE;
     }
     p += 7;
-    const char *e = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
-                                                .byte = (uint8_t)('"')));
+    const char *e = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
+                                                       .byte = (uint8_t)('"')));
     if (!e)
     {
         return EMBED_FALSE;
     }
-    size_t len = (size_t)(e - p);
+    embed_word len = (embed_word)(e - p);
     if (len > n - 1)
     {
         len = n - 1;
@@ -81,7 +81,7 @@ static void compute_response(const char *user, const char *realm, const char *pa
                              const char *nonce, const char *nc, const char *cnonce, char out[65])
 {
     char buf[256], ha1[65], ha2[65];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
                      .spec = (const mmgr_field[]){MMGR_STR,
                                                   {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"},
                                                   MMGR_STR,
@@ -93,12 +93,12 @@ static void compute_response(const char *user, const char *realm, const char *pa
                      .nvals = 3u));
     sha256_hex(buf, ha1);
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+        numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
         .spec =
             (const mmgr_field[]){MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"}, MMGR_STR, MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(uri))}, .nvals = 2u));
     sha256_hex(buf, ha2);
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
                      .spec = (const mmgr_field[]){MMGR_STR,
                                                   {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(":") - 1u), ":"},
                                                   MMGR_STR,
@@ -175,20 +175,20 @@ void test_challenge_is_digest_sha256()
     const char *resp = tcp_captured();
     TEST_ASSERT_FALSE(g_called);
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("401"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("401"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("WWW-Authenticate: Digest"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("WWW-Authenticate: Digest"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("algorithm=SHA-256"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("algorithm=SHA-256"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("qop=\"auth\""), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("qop=\"auth\""), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("nonce=\""), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("nonce=\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_valid_digest_authenticates()
@@ -204,7 +204,7 @@ void test_valid_digest_authenticates()
 
     char authreq[640];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (size_t)(sizeof(authreq)),
+        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (embed_word)(sizeof(authreq)),
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
@@ -228,12 +228,12 @@ void test_valid_digest_authenticates()
     rearm_slot(0);
     feed_and_handle(0, authreq);
     TEST_ASSERT_TRUE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                                     .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"),
-                                                     .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                                     .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("secret"),
-                                                     .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("secret"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_wrong_password_rejected()
@@ -249,7 +249,7 @@ void test_wrong_password_rejected()
 
     char authreq[640];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (size_t)(sizeof(authreq)),
+        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (embed_word)(sizeof(authreq)),
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
@@ -273,9 +273,9 @@ void test_wrong_password_rejected()
     rearm_slot(0);
     feed_and_handle(0, authreq);
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_bad_nonce_rejected()
@@ -290,7 +290,7 @@ void test_bad_nonce_rejected()
 
     char authreq[640];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (size_t)(sizeof(authreq)),
+        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (embed_word)(sizeof(authreq)),
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
@@ -315,9 +315,9 @@ void test_bad_nonce_rejected()
     rearm_slot(0);
     feed_and_handle(0, authreq);
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_wrong_username_rejected()
@@ -331,7 +331,7 @@ void test_wrong_username_rejected()
     compute_response("attacker", kRealm, kPass, "GET", "/secure", nonce, "00000001", "abc", resp);
     char authreq[640];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (size_t)(sizeof(authreq)),
+        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (embed_word)(sizeof(authreq)),
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
@@ -354,9 +354,9 @@ void test_wrong_username_rejected()
     rearm_slot(0);
     feed_and_handle(0, authreq);
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_wrong_qop_rejected()
@@ -370,7 +370,7 @@ void test_wrong_qop_rejected()
     compute_response(kUser, kRealm, kPass, "GET", "/secure", nonce, "00000001", "abc", resp);
     char authreq[640];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (size_t)(sizeof(authreq)),
+        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (embed_word)(sizeof(authreq)),
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
@@ -393,9 +393,9 @@ void test_wrong_qop_rejected()
     rearm_slot(0);
     feed_and_handle(0, authreq);
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_missing_response_field_rejected()
@@ -407,7 +407,7 @@ void test_missing_response_field_rejected()
 
     char authreq[640];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (size_t)(sizeof(authreq)),
+        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (embed_word)(sizeof(authreq)),
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
@@ -428,9 +428,9 @@ void test_missing_response_field_rejected()
     rearm_slot(0);
     feed_and_handle(0, authreq);
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_basic_scheme_on_digest_route_rejected()
@@ -439,7 +439,7 @@ void test_basic_scheme_on_digest_route_rejected()
 
     char authreq[256];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (size_t)(sizeof(authreq)),
+        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (embed_word)(sizeof(authreq)),
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
@@ -450,9 +450,9 @@ void test_basic_scheme_on_digest_route_rejected()
         .vals = NULL, .nvals = 0u));
     feed_and_handle(0, authreq);
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_uri_mismatch_rejected()
@@ -466,7 +466,7 @@ void test_uri_mismatch_rejected()
     compute_response(kUser, kRealm, kPass, "GET", "/other", nonce, "00000001", "abc", resp);
     char authreq[640];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (size_t)(sizeof(authreq)),
+        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (embed_word)(sizeof(authreq)),
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
@@ -489,9 +489,9 @@ void test_uri_mismatch_rejected()
     rearm_slot(0);
     feed_and_handle(0, authreq);
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("401"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_nonce_is_stateless_timestamped()
@@ -533,7 +533,7 @@ void test_stale_nonce_triggers_transparent_retry()
     compute_response(kUser, kRealm, kPass, "GET", "/secure", nonce, "00000001", "abc", resp);
     char authreq[640];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (size_t)(sizeof(authreq)),
+        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (embed_word)(sizeof(authreq)),
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
@@ -559,17 +559,17 @@ void test_stale_nonce_triggers_transparent_retry()
     TEST_ASSERT_FALSE(g_called);
     const char *chal = tcp_captured();
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (chal), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("401"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (chal), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("401"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (chal), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("stale=true"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (chal), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("stale=true"), .other_cap = MMGR_CARCER_MAX)));
 
     char nonce2[48];
     TEST_ASSERT_TRUE(extract_nonce(chal, nonce2, sizeof(nonce2)));
     compute_response(kUser, kRealm, kPass, "GET", "/secure", nonce2, "00000001", "abc", resp);
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (size_t)(sizeof(authreq)),
+        numer.build, NumerosCfg, .out = (char *)(authreq), .cap = (embed_word)(sizeof(authreq)),
         .spec =
             (const mmgr_field[]){
                 {MMGR_FK_LIT, 0u,
@@ -593,9 +593,9 @@ void test_stale_nonce_triggers_transparent_retry()
     conn_pool[0].last_activity_ms = g_fake_ms;
     feed_and_handle(0, authreq);
     TEST_ASSERT_TRUE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                                     .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"),
-                                                     .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 static embed_bool answer_has(const char *text)

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -63,7 +63,7 @@ static void put_varbind(BerEnc *e, const SnmpVarbind *vb)
     SnmpBerV.enc = e;
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(protocore_snmp_notify_span());
-    const size_t t = SnmpBerV.tlv.token;
+    const embed_word t = SnmpBerV.tlv.token;
     SnmpBerV.tlv.arcs = vb->oid;
     SnmpBerV.tlv.arc_count = vb->oid_len;
     SnmpBer.put_oid(protocore_snmp_notify_span());
@@ -123,7 +123,7 @@ static void append_pdu(const uint8_t *work, BerEnc *e)
     SnmpBerV.enc = e;
     SnmpBerV.tlv.tag = SnmpNotifyV.pdu.pdu_tag;
     SnmpBer.seq_begin(work);
-    const size_t pdu = SnmpBerV.tlv.token;
+    const embed_word pdu = SnmpBerV.tlv.token;
     // The request-id is an Integer32 (RFC 3416 sec 3). Thus the cast keeps its 32 bits on a host with a longer long.
     SnmpBerV.tlv.ival = (long)(int32_t)SnmpNotifyV.pdu.request_id;
     SnmpBer.put_integer(work);
@@ -133,12 +133,12 @@ static void append_pdu(const uint8_t *work, BerEnc *e)
     SnmpBer.put_integer(work);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
-    const size_t vbl = SnmpBerV.tlv.token;
+    const embed_word vbl = SnmpBerV.tlv.token;
 
     // sysUpTime.0 = TimeTicks
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
-    const size_t t0 = SnmpBerV.tlv.token;
+    const embed_word t0 = SnmpBerV.tlv.token;
     SnmpBerV.tlv.arcs = OID_SYSUPTIME_0;
     SnmpBerV.tlv.arc_count = sizeof(OID_SYSUPTIME_0) / sizeof(uint32_t);
     SnmpBer.put_oid(work);
@@ -151,7 +151,7 @@ static void append_pdu(const uint8_t *work, BerEnc *e)
     // snmpTrapOID.0 = OBJECT IDENTIFIER
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
-    const size_t t1 = SnmpBerV.tlv.token;
+    const embed_word t1 = SnmpBerV.tlv.token;
     SnmpBerV.tlv.arcs = OID_SNMPTRAPOID_0;
     SnmpBerV.tlv.arc_count = sizeof(OID_SNMPTRAPOID_0) / sizeof(uint32_t);
     SnmpBer.put_oid(work);
@@ -161,7 +161,7 @@ static void append_pdu(const uint8_t *work, BerEnc *e)
     SnmpBerV.tlv.token = t1;
     SnmpBer.seq_end(work);
 
-    for (size_t i = 0; i < SnmpNotifyV.pdu.vb_count; i++)
+    for (embed_word i = 0; i < SnmpNotifyV.pdu.vb_count; i++)
     {
         put_varbind(e, &SnmpNotifyV.pdu.vbs[i]);
     }
@@ -223,7 +223,7 @@ void protocore_snmp_notify_build_v2c(const uint8_t *work)
     {
         return;
     }
-    const size_t community_len =
+    const embed_word community_len =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SnmpNotifyV.dst.community, .cap = SNMP_COMMUNITY_MAX + 1);
     if (community_len > SNMP_COMMUNITY_MAX)
     {
@@ -236,7 +236,7 @@ void protocore_snmp_notify_build_v2c(const uint8_t *work)
     SnmpBer.enc_init(work);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_SEQUENCE;
     SnmpBer.seq_begin(work);
-    const size_t msg = SnmpBerV.tlv.token;
+    const embed_word msg = SnmpBerV.tlv.token;
     SnmpBerV.tlv.ival = 1; // version: SNMPv2c
     SnmpBer.put_integer(work);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
@@ -264,7 +264,7 @@ static void send_built(uint8_t *work)
     SnmpNotifyV.buf.out = SNMP_NOTIFY_CTX(work)->tx;
     SnmpNotifyV.buf.cap = sizeof(SNMP_NOTIFY_CTX(work)->tx);
     protocore_snmp_notify_build_v2c(work);
-    const size_t n = SnmpNotifyV.n;
+    const embed_word n = SnmpNotifyV.n;
     if (n == 0)
     {
         SnmpNotifyV.ok = EMBED_FALSE;

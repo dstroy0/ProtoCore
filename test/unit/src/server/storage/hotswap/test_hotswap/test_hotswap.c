@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "server/clock/clock.h"
@@ -466,7 +466,7 @@ void test_json_and_overflow_is_fail_closed()
     HotswapV.json_args.out = buf;
     HotswapV.json_args.cap = sizeof(buf);
     Hotswap.json(protocore_hotswap_span());
-    size_t n = HotswapV.n;
+    embed_word n = HotswapV.n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_STRING("{\"storage\":\"absent\",\"mounts\":0,\"faults\":0}", buf);
 

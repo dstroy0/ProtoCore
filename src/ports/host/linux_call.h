@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -72,14 +72,14 @@ static inline int protocore_linux_open(const char *path, int flags, int rights)
 }
 
 /** @brief Reads at most @p size octets into @p bytes. Below zero for an error. */
-static inline long protocore_linux_read(int file, void *bytes, size_t size)
+static inline long protocore_linux_read(int file, void *bytes, embed_word size)
 {
     // Explicit casts give each operand the width of a register
     return protocore_linux_call(__NR_read, file, (long)bytes, (long)size, 0);
 }
 
 /** @brief Writes at most @p size octets from @p bytes. Below zero for an error. */
-static inline long protocore_linux_write(int file, const void *bytes, size_t size)
+static inline long protocore_linux_write(int file, const void *bytes, embed_word size)
 {
     // Explicit casts give each operand the width of a register
     return protocore_linux_call(__NR_write, file, (long)bytes, (long)size, 0);

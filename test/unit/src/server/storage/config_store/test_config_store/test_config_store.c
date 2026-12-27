@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the typed NVS configuration store (server/storage/config_store/config_store.h).
@@ -280,7 +280,7 @@ void test_a_short_destination_is_bounded_and_terminated(void)
     ConfigStoreV.get_str_args.out_cap = sizeof(small);
     ConfigStoreV.get_str_args.def = "";
     ConfigStore.get_str(protocore_config_store_span());
-    size_t n = ConfigStoreV.n;
+    embed_word n = ConfigStoreV.n;
     TEST_ASSERT_EQUAL_size_t(4u, n);
     TEST_ASSERT_EQUAL_STRING("0123", small);
 

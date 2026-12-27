@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Network Time Security wire codec (network_drivers/application/nts, RFC 8915):
@@ -28,7 +28,7 @@ static uint8_t nts_work[16]; // the borrow an entry takes; Nts never reads it
 
 // No-op sink satisfying the protocore_nts_ke_cb function-pointer arg of Nts.ke_parse; counts records so the
 // parse cannot be optimized away. Not a hardware/transport stub - the parser has no such dependency.
-static void nts_ke_sink(embed_bool critical, uint16_t type, const uint8_t *body, size_t body_len, void *arg)
+static void nts_ke_sink(embed_bool critical, uint16_t type, const uint8_t *body, embed_word body_len, void *arg)
 {
     (void)critical;
     (void)type;
@@ -57,14 +57,14 @@ void dbench_run(void)
     NtsV.ke_request_args.out = req;
     NtsV.ke_request_args.cap = sizeof(req);
     Nts.ke_request(nts_work);
-    size_t req_len = NtsV.n;
+    embed_word req_len = NtsV.n;
 
     static uint8_t out[128];
 
     for (;;)
     {
         DBENCH_BANNER("nts");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile uint32_t rec_count = 0;
 
         NtsV.ke_request_args.out = out;

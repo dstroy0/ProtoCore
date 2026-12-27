@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -68,7 +68,7 @@ void tearDown()
 typedef struct
 {
     uint8_t *p;
-    size_t n;
+    embed_word n;
 } Buf;
 static void b8(Buf *b, uint8_t v)
 {
@@ -79,17 +79,17 @@ static void b16(Buf *b, uint16_t v)
     b8(b, (uint8_t)(v >> 8));
     b8(b, (uint8_t)v);
 }
-static void bmem(Buf *b, const uint8_t *m, size_t k)
+static void bmem(Buf *b, const uint8_t *m, embed_word k)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b->p + b->n), .src = (m), .bytes = (k));
     b->n += k;
 }
 
-static size_t build_client_hello(uint8_t *out, const uint8_t client_pub[32])
+static embed_word build_client_hello(uint8_t *out, const uint8_t client_pub[32])
 {
     Buf b = {out, 0};
     b8(&b, 0x01);
-    size_t len_at = b.n;
+    embed_word len_at = b.n;
     b8(&b, 0);
     b8(&b, 0);
     b8(&b, 0);
@@ -104,7 +104,7 @@ static size_t build_client_hello(uint8_t *out, const uint8_t client_pub[32])
     b16(&b, 0x1301);
     b8(&b, 0x01);
     b8(&b, 0x00);
-    size_t ext_len_at = b.n;
+    embed_word ext_len_at = b.n;
     b16(&b, 0);
     b16(&b, 0x002b);
     b16(&b, 0x0003);
@@ -134,13 +134,13 @@ static size_t build_client_hello(uint8_t *out, const uint8_t client_pub[32])
     return b.n;
 }
 
-static embed_bool sh_keyshare(const uint8_t *sh, size_t len, uint8_t pub[32])
+static embed_bool sh_keyshare(const uint8_t *sh, embed_word len, uint8_t pub[32])
 {
     if (len < 44)
     {
         return EMBED_FALSE;
     }
-    size_t o = 4 + 2 + 32;
+    embed_word o = 4 + 2 + 32;
     uint8_t sid = sh[o++];
     o += sid;
     o += 2 + 1;
@@ -148,7 +148,7 @@ static embed_bool sh_keyshare(const uint8_t *sh, size_t len, uint8_t pub[32])
     {
         return EMBED_FALSE;
     }
-    size_t ext_end = o + 2 + ((sh[o] << 8) | sh[o + 1]);
+    embed_word ext_end = o + 2 + ((sh[o] << 8) | sh[o + 1]);
     o += 2;
     while (o + 4 <= ext_end && ext_end <= len)
     {
@@ -165,10 +165,10 @@ static embed_bool sh_keyshare(const uint8_t *sh, size_t len, uint8_t pub[32])
     return EMBED_FALSE;
 }
 
-static size_t frag_to_tls(const uint8_t *payload, size_t plen, uint8_t *tls_out)
+static embed_word frag_to_tls(const uint8_t *payload, embed_word plen, uint8_t *tls_out)
 {
     DtlsHsHeader hh;
-    size_t dtls_handshake_n = DtlsHandshake.header_parse(dtls_handshake_work, payload, plen, &hh);
+    embed_word dtls_handshake_n = DtlsHandshake.header_parse(dtls_handshake_work, payload, plen, &hh);
     if (!dtls_handshake_n || hh.frag_offset != 0 || hh.frag_length != hh.length)
     {
         return 0;
@@ -181,11 +181,11 @@ static size_t frag_to_tls(const uint8_t *payload, size_t plen, uint8_t *tls_out)
     return 4 + hh.length;
 }
 
-static size_t ct_record_len(const uint8_t *rec, size_t avail)
+static embed_word ct_record_len(const uint8_t *rec, embed_word avail)
 {
-    size_t seq_len = (rec[0] & 0x08) ? 2 : 1;
-    size_t o = 1 + seq_len + 2;
-    size_t enc = ((size_t)rec[1 + seq_len] << 8) | rec[1 + seq_len + 1];
+    embed_word seq_len = (rec[0] & 0x08) ? 2 : 1;
+    embed_word o = 1 + seq_len + 2;
+    embed_word enc = ((embed_word)rec[1 + seq_len] << 8) | rec[1 + seq_len + 1];
     return (o + enc <= avail) ? o + enc : 0;
 }
 
@@ -214,19 +214,19 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     DtlsServer.init(dtls_server_work);
 
     uint8_t ch[256];
-    size_t ch_len = build_client_hello(ch, client_pub);
+    embed_word ch_len = build_client_hello(ch, client_pub);
     uint8_t *tr;
     tr = tw_tr;
     sha256.begin(tr);
     sha256.take(tr, ch, ch_len);
     uint8_t ch_frag[300];
-    size_t dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (uint32_t)(ch_len - 4), 0, ch + 4,
-                                                       (uint32_t)(ch_len - 4), ch_frag, sizeof(ch_frag));
-    size_t ch_fl = dtls_handshake_n;
+    embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (uint32_t)(ch_len - 4), 0,
+                                                           ch + 4, (uint32_t)(ch_len - 4), ch_frag, sizeof(ch_frag));
+    embed_word ch_fl = dtls_handshake_n;
     uint8_t ch_rec[320];
-    size_t dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                      ch_fl, ch_rec, sizeof(ch_rec));
-    size_t ch_rl = dtls_record_n;
+    embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
+                                                          ch_fl, ch_rec, sizeof(ch_rec));
+    embed_word ch_rl = dtls_record_n;
 
     uint8_t flight[2048];
     DtlsServerV.process_args.c = conn;
@@ -238,14 +238,14 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     int fl = DtlsServerV.n;
     TEST_ASSERT_TRUE(fl > 0);
 
-    size_t off = 0;
+    embed_word off = 0;
     DtlsPlaintext pt;
-    dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, flight, (size_t)fl, &pt);
-    size_t rl = dtls_record_n;
+    dtls_record_n = DtlsRecord.plaintext_parse(dtls_record_work, flight, (embed_word)fl, &pt);
+    embed_word rl = dtls_record_n;
     TEST_ASSERT_TRUE(rl > 0);
     off += rl;
     uint8_t sh[512];
-    size_t sh_len = frag_to_tls(pt.fragment, pt.frag_len, sh);
+    embed_word sh_len = frag_to_tls(pt.fragment, pt.frag_len, sh);
     TEST_ASSERT_TRUE(sh_len > 0);
     sha256.take(tr, sh, sh_len);
     uint8_t server_pub[32];
@@ -255,7 +255,7 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     (void)x25519.shared(tw, CLIENT_X25519_PRIV, server_pub, ecdhe);
     Tls13KeySchedule cks;
     uint8_t h[32];
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = h, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = h, .at = sha256.finish(tr), .size = (embed_word)IDEMIP_SHA256_LEN);
     static uint8_t ks_store_236[PROTOCORE_TLS13_KS_BORROW];
     Tls13KsV.bind.kdf = &DTLS13_KDF;
     Tls13KsV.bind.ks = &cks;
@@ -270,9 +270,9 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     DtlsRecord.keys_derive(dtls_record_work, &srv_read, DTLS_CIPHER_AES_128_GCM_SHA256, 2, cks.s + TLS13_KS_SERVER_HS);
 
     uint64_t exp_seq = 0;
-    while (off < (size_t)fl)
+    while (off < (embed_word)fl)
     {
-        size_t crl = ct_record_len(flight + off, (size_t)fl - off);
+        embed_word crl = ct_record_len(flight + off, (embed_word)fl - off);
         TEST_ASSERT_TRUE(crl > 0);
         uint8_t inner[512];
         DtlsCiphertext info;
@@ -282,13 +282,13 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
         exp_seq = info.seq + 1;
         off += crl;
         uint8_t msg[512];
-        size_t mlen = frag_to_tls(inner, info.pt_len, msg);
+        embed_word mlen = frag_to_tls(inner, info.pt_len, msg);
         TEST_ASSERT_TRUE(mlen > 0);
         sha256.take(tr, msg, mlen);
     }
 
     uint8_t h_sfin[32];
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = h_sfin, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = h_sfin, .at = sha256.finish(tr), .size = (embed_word)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ch_sfin_hash = h_sfin;
     Tls13Ks.master(NULL);
@@ -304,17 +304,17 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     Tls13MsgV.build_finished_args.verify_data = cfin_verify;
     Tls13MsgV.build_finished_args.verify_len = 32;
     Tls13Msg.build_finished(tls13_msg_work);
-    size_t cfin_len = Tls13MsgV.n;
+    embed_word cfin_len = Tls13MsgV.n;
     DtlsRecordKeys cli_write;
     DtlsRecord.keys_derive(dtls_record_work, &cli_write, DTLS_CIPHER_AES_128_GCM_SHA256, 2, cks.s + TLS13_KS_CLIENT_HS);
     uint8_t cfin_frag[80];
     dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, cfin[0], 1, (uint32_t)(cfin_len - 4), 0, cfin + 4,
                                                 (uint32_t)(cfin_len - 4), cfin_frag, sizeof(cfin_frag));
-    size_t cff = dtls_handshake_n;
+    embed_word cff = dtls_handshake_n;
     uint8_t cfin_rec[128];
     dtls_record_n = DtlsRecord.protect(dtls_record_work, &cli_write, 0, PROTOCORE_DTLS_CT_HANDSHAKE, cfin_frag, cff,
                                        cfin_rec, sizeof(cfin_rec), NULL, 0);
-    size_t cfr = dtls_record_n;
+    embed_word cfr = dtls_record_n;
     uint8_t out2[64];
     DtlsServerV.process_args.c = conn;
     DtlsServerV.process_args.dgram = cfin_rec;
@@ -340,9 +340,10 @@ void test_coap_over_dtls(void)
 
     const uint8_t coap_get[] = {0x40, 0x01, 0x12, 0x34, 0xB4, 't', 'e', 'm', 'p'};
     uint8_t app_rec[128];
-    size_t dtls_record_n = DtlsRecord.protect(dtls_record_work, &cli_app_write, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA,
-                                              coap_get, sizeof(coap_get), app_rec, sizeof(app_rec), NULL, 0);
-    size_t ar = dtls_record_n;
+    embed_word dtls_record_n =
+        DtlsRecord.protect(dtls_record_work, &cli_app_write, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA, coap_get,
+                           sizeof(coap_get), app_rec, sizeof(app_rec), NULL, 0);
+    embed_word ar = dtls_record_n;
     TEST_ASSERT_TRUE(ar > 0);
 
     uint8_t out[256];
@@ -357,7 +358,7 @@ void test_coap_over_dtls(void)
 
     uint8_t coap_resp[256];
     DtlsCiphertext info;
-    embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &cli_app_read, 1, out, (size_t)on, coap_resp,
+    embed_bool dtls_record_ok = DtlsRecord.unprotect(dtls_record_work, &cli_app_read, 1, out, (embed_word)on, coap_resp,
                                                      sizeof(coap_resp), &info, NULL, 0);
     TEST_ASSERT_TRUE(dtls_record_ok);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_DTLS_CT_APPLICATION_DATA, info.content_type);
@@ -378,9 +379,10 @@ void test_coap_over_dtls_replay_dropped(void)
 
     const uint8_t coap_get[] = {0x40, 0x01, 0x12, 0x34, 0xB4, 't', 'e', 'm', 'p'};
     uint8_t app_rec[128];
-    size_t dtls_record_n = DtlsRecord.protect(dtls_record_work, &cli_app_write, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA,
-                                              coap_get, sizeof(coap_get), app_rec, sizeof(app_rec), NULL, 0);
-    size_t ar = dtls_record_n;
+    embed_word dtls_record_n =
+        DtlsRecord.protect(dtls_record_work, &cli_app_write, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA, coap_get,
+                           sizeof(coap_get), app_rec, sizeof(app_rec), NULL, 0);
+    embed_word ar = dtls_record_n;
     uint8_t out[256];
     CoapsV.conn = &g_dtls;
     CoapsV.dgram.data = app_rec;
@@ -405,9 +407,10 @@ void test_coaps_no_coap_response(void)
 
     const uint8_t coap_ack[] = {0x60, 0x00, 0x12, 0x34};
     uint8_t app_rec[128];
-    size_t dtls_record_n = DtlsRecord.protect(dtls_record_work, &cli_app_write, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA,
-                                              coap_ack, sizeof(coap_ack), app_rec, sizeof(app_rec), NULL, 0);
-    size_t ar = dtls_record_n;
+    embed_word dtls_record_n =
+        DtlsRecord.protect(dtls_record_work, &cli_app_write, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA, coap_ack,
+                           sizeof(coap_ack), app_rec, sizeof(app_rec), NULL, 0);
+    embed_word ar = dtls_record_n;
     TEST_ASSERT_TRUE(ar > 0);
 
     uint8_t out[256];
@@ -487,15 +490,15 @@ void test_coaps_forwards_handshake(void)
     DtlsServer.init(dtls_server_work);
 
     uint8_t ch[256];
-    size_t ch_len = build_client_hello(ch, client_pub);
+    embed_word ch_len = build_client_hello(ch, client_pub);
     uint8_t ch_frag[300];
-    size_t dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (uint32_t)(ch_len - 4), 0, ch + 4,
-                                                       (uint32_t)(ch_len - 4), ch_frag, sizeof(ch_frag));
-    size_t ch_fl = dtls_handshake_n;
+    embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (uint32_t)(ch_len - 4), 0,
+                                                           ch + 4, (uint32_t)(ch_len - 4), ch_frag, sizeof(ch_frag));
+    embed_word ch_fl = dtls_handshake_n;
     uint8_t ch_rec[320];
-    size_t dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
-                                                      ch_fl, ch_rec, sizeof(ch_rec));
-    size_t ch_rl = dtls_record_n;
+    embed_word dtls_record_n = DtlsRecord.plaintext_build(dtls_record_work, PROTOCORE_DTLS_CT_HANDSHAKE, 0, 0, ch_frag,
+                                                          ch_fl, ch_rec, sizeof(ch_rec));
+    embed_word ch_rl = dtls_record_n;
 
     DtlsServerV.established_args.c = &g_dtls;
     DtlsServer.established(dtls_server_work);

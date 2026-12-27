@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the software watchdog / deadlock detector (server/failsafe):
@@ -62,7 +62,7 @@ static uint32_t failsafe_check(uint32_t now)
 }
 
 /** @brief Report every armed lifeline as JSON into @p out; the characters written. */
-static int failsafe_json(uint32_t now, char *out, size_t cap)
+static int failsafe_json(uint32_t now, char *out, embed_word cap)
 {
     FailsafeV.args.now = now;
     FailsafeV.out_args.out = out;
@@ -88,7 +88,7 @@ void dbench_run(void)
     // Size the JSON buffer once up front (8 armed entries; digit widths are stable across the
     // repeating loop below. Thus this length stays accurate for every DBENCH_BULK pass).
     static char json[1024];
-    size_t json_len = (size_t)failsafe_json(5000, json, sizeof(json));
+    embed_word json_len = (embed_word)failsafe_json(5000, json, sizeof(json));
 
     for (;;)
     {

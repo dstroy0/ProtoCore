@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the MQTT-SN wire codec (services/iot/mqtt/mqtt_sn.h).
@@ -50,7 +50,7 @@ static uint8_t make_flags(embed_bool dup, uint8_t qos, embed_bool retain, embed_
     return MqttsnV.flags.octet;
 }
 
-static embed_bool parse_header(const uint8_t *msg, size_t len)
+static embed_bool parse_header(const uint8_t *msg, embed_word len)
 {
     MqttsnV.buf.in = msg;
     MqttsnV.buf.avail = len;
@@ -75,7 +75,7 @@ void test_length_field_switches_at_255(void)
     // A PUBLISH is Length + MsgType + Flags + TopicId 2 + MsgId 2 + Data. Thus the 1-octet form covers
     // a Data of 249 octets (1+1+1+2+2+249 = 256 would not, 248 gives 255 exactly).
     static uint8_t data[1000];
-    for (size_t i = 0; i < sizeof(data); i++)
+    for (embed_word i = 0; i < sizeof(data); i++)
     {
         data[i] = (uint8_t)i;
     }
@@ -601,14 +601,14 @@ void test_each_short_capacity_gives_no_message(void)
     MqttsnV.topic.topic_name = "a/b";
     MqttsnV.data.data = DATA;
     MqttsnV.data.data_len = sizeof(DATA);
-    for (size_t i = 0u; i < sizeof(builders) / sizeof(builders[0]); i++)
+    for (embed_word i = 0u; i < sizeof(builders) / sizeof(builders[0]); i++)
     {
         bind_out();
         builders[i](mqtt_sn_work);
         TEST_ASSERT_TRUE(MqttsnV.ok);
-        const size_t whole = MqttsnV.n;
+        const embed_word whole = MqttsnV.n;
         bind_out();
-        for (size_t cap = 0u; cap < whole; cap++)
+        for (embed_word cap = 0u; cap < whole; cap++)
         {
             MqttsnV.buf.cap = cap;
             builders[i](mqtt_sn_work);
@@ -619,7 +619,7 @@ void test_each_short_capacity_gives_no_message(void)
     }
 }
 
-// Sec 5.2.1: the Length has 16 bits. A data length near the largest size_t does not wrap the test, and it copies
+// Sec 5.2.1: the Length has 16 bits. A data length near the largest embed_word does not wrap the test, and it copies
 // nothing.
 void test_a_message_past_the_length_field_is_refused(void)
 {
@@ -636,8 +636,8 @@ void test_a_message_past_the_length_field_is_refused(void)
     MqttsnV.data.data_len++;
     Mqttsn.build_publish(mqtt_sn_work);
     TEST_ASSERT_FALSE(MqttsnV.ok);
-    MqttsnV.buf.cap = SIZE_MAX;
-    MqttsnV.data.data_len = SIZE_MAX - 4u;
+    MqttsnV.buf.cap = PROTOCORE_WORD_MAX;
+    MqttsnV.data.data_len = PROTOCORE_WORD_MAX - 4u;
     Mqttsn.build_publish(mqtt_sn_work);
     TEST_ASSERT_FALSE(MqttsnV.ok);
     TEST_ASSERT_EQUAL_UINT(0u, MqttsnV.n);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -68,34 +68,34 @@ EMBED_ENUM_BYTE(RespType,
 /** @brief One decoded value. Every string member points into the parsed octets; nothing is copied. */
 typedef struct
 {
-    RespType type;   ///< which type the first byte named
-    int64_t ival;    ///< the Integers value, 0 or 1 for Booleans, the child count for an aggregate
-    double dval;     ///< the Doubles value, decoded from str, which stays authoritative
-    const char *str; ///< the octets of a string, an error, a big number, a verbatim string or a double
-    size_t str_len;  ///< how many octets @ref RespReply::str holds
-    int64_t count;   ///< children following an Arrays, Sets, Pushes or Maps header (Maps = 2 * entries)
+    RespType type;      ///< which type the first byte named
+    int64_t ival;       ///< the Integers value, 0 or 1 for Booleans, the child count for an aggregate
+    double dval;        ///< the Doubles value, decoded from str, which stays authoritative
+    const char *str;    ///< the octets of a string, an error, a big number, a verbatim string or a double
+    embed_word str_len; ///< how many octets @ref RespReply::str holds
+    int64_t count;      ///< children following an Arrays, Sets, Pushes or Maps header (Maps = 2 * entries)
 } RespReply;
 
 /** @brief "Sending commands to a Redis server": the array of bulk strings a client sends. */
 typedef struct
 {
-    const char *const *argv; ///< the bulk strings, the command's name first, then its arguments
-    const size_t *argv_len;  ///< per-string octet counts, or NULL to measure each NUL-terminated string
-    size_t argc;             ///< how many bulk strings the array carries
+    const char *const *argv;    ///< the bulk strings, the command's name first, then its arguments
+    const embed_word *argv_len; ///< per-string octet counts, or NULL to measure each NUL-terminated string
+    embed_word argc;            ///< how many bulk strings the array carries
 } RespCommandArgs;
 
 /** @brief Where an encoded command lands. */
 typedef struct
 {
-    char *buf;  ///< the buffer an encode writes the command into
-    size_t cap; ///< how much room it has, the terminating NUL included
+    char *buf;      ///< the buffer an encode writes the command into
+    embed_word cap; ///< how much room it has, the terminating NUL included
 } RespOutArgs;
 
 /** @brief The buffered reply octets a parse reads. */
 typedef struct
 {
     const uint8_t *buf; ///< the head of the octets still to decode
-    size_t len;         ///< how many of them are buffered
+    embed_word len;     ///< how many of them are buffered
 } RespWireArgs;
 
 /**
@@ -129,7 +129,7 @@ typedef struct
     RespOutArgs out;         ///< where the encoded command lands
     RespWireArgs wire;       ///< what a parse reads
     embed_bool ok;
-    size_t n;
+    embed_word n;
     RespReply reply;
 } RespVars;
 

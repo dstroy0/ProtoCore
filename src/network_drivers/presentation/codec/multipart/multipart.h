@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_MULTIPART_H
@@ -54,7 +54,7 @@ typedef struct
     const char *filename; ///< Upload filename from Content-Disposition, or nullptr.
     const char *type;     ///< Content-Type of this part, or nullptr.
     const char *data;     ///< Part body (null-terminated in-place).
-    size_t data_len;      ///< Part body length in bytes (not counting the null).
+    embed_word data_len;  ///< Part body length in bytes (not counting the null).
 } MultipartPart;
 
 /**

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -94,8 +94,8 @@ typedef struct
 /** @brief Where a formatted metric line lands. */
 typedef struct
 {
-    char *out;  ///< the buffer a format writes the line into
-    size_t cap; ///< how much room it has, the NUL included
+    char *out;      ///< the buffer a format writes the line into
+    embed_word cap; ///< how much room it has, the NUL included
 } StatsdLineArgs;
 
 /**
@@ -148,7 +148,7 @@ typedef struct
     StatsdValueArgs value;   ///< what one line carries
     StatsdLineArgs line;     ///< where the formatted line lands
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } StatsdVars;
 
 /** @brief The operands and the outcome. */

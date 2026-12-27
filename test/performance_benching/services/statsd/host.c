@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the StatsD metrics client: protocore_statsd_format() builds one `name:value|type
@@ -22,7 +22,7 @@
 #include "host_bench.h"
 
 /** @brief Format one sampled, tagged counter line into @p out; the octets written. */
-static size_t statsd_counter_line(char *out, size_t cap)
+static embed_word statsd_counter_line(char *out, embed_word cap)
 {
     StatsdV.line.out = out;
     StatsdV.line.cap = cap;
@@ -38,12 +38,12 @@ static size_t statsd_counter_line(char *out, size_t cap)
 int main(void)
 {
     char out[256];
-    size_t len = statsd_counter_line(out, sizeof(out));
+    embed_word len = statsd_counter_line(out, sizeof(out));
 
     hbench_header();
 
     // format one sampled counter line with tags (the per-metric cost before the UDP send).
-    volatile size_t sink = 0;
+    volatile embed_word sink = 0;
     double ns = 0.0;
     HBENCH_NS(3000000, sink += statsd_counter_line(out, sizeof(out)), ns);
     hbench_row("statsd", "Statsd.format (counter)", ns, (double)len);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SNMP ASN.1 BER codec (services/net/snmp/snmp_ber.h).
@@ -31,7 +31,7 @@ void tearDown(void)
 static BerEnc g_enc;
 static BerDec g_dec;
 
-static void enc_open(uint8_t *buf, size_t cap)
+static void enc_open(uint8_t *buf, embed_word cap)
 {
     SnmpBerV.enc = &g_enc;
     SnmpBerV.buf.out = buf;
@@ -39,7 +39,7 @@ static void enc_open(uint8_t *buf, size_t cap)
     SnmpBer.enc_init(snmp_ber_work);
 }
 
-static void dec_open(const uint8_t *buf, size_t len)
+static void dec_open(const uint8_t *buf, embed_word len)
 {
     SnmpBerV.dec = &g_dec;
     SnmpBerV.buf.in = buf;
@@ -60,7 +60,7 @@ static void put_uint(uint8_t tag, embed_u64 v)
     SnmpBer.put_uint(snmp_ber_work);
 }
 
-static void put_octet_string(uint8_t tag, const void *p, size_t n)
+static void put_octet_string(uint8_t tag, const void *p, embed_word n)
 {
     SnmpBerV.tlv.tag = tag;
     SnmpBerV.tlv.bytes = (const uint8_t *)p;
@@ -68,21 +68,21 @@ static void put_octet_string(uint8_t tag, const void *p, size_t n)
     SnmpBer.put_octet_string(snmp_ber_work);
 }
 
-static void put_oid(const uint32_t *arcs, size_t n)
+static void put_oid(const uint32_t *arcs, embed_word n)
 {
     SnmpBerV.tlv.arcs = arcs;
     SnmpBerV.tlv.arc_count = n;
     SnmpBer.put_oid(snmp_ber_work);
 }
 
-static size_t seq_begin(uint8_t tag)
+static embed_word seq_begin(uint8_t tag)
 {
     SnmpBerV.tlv.tag = tag;
     SnmpBer.seq_begin(snmp_ber_work);
     return SnmpBerV.tlv.token;
 }
 
-static void seq_end(size_t token)
+static void seq_end(embed_word token)
 {
     SnmpBerV.tlv.token = token;
     SnmpBer.seq_end(snmp_ber_work);
@@ -100,7 +100,7 @@ static embed_bool read_integer(void)
     return SnmpBerV.ok;
 }
 
-static embed_bool read_oid(uint32_t *out, size_t cap)
+static embed_bool read_oid(uint32_t *out, embed_word cap)
 {
     SnmpBerV.read_args.arc_out = out;
     SnmpBerV.read_args.arc_cap = cap;
@@ -108,7 +108,7 @@ static embed_bool read_oid(uint32_t *out, size_t cap)
     return SnmpBerV.ok;
 }
 
-static embed_bool skip(size_t n)
+static embed_bool skip(embed_word n)
 {
     SnmpBerV.read_args.skip = n;
     SnmpBer.skip(snmp_ber_work);
@@ -116,7 +116,7 @@ static embed_bool skip(size_t n)
 }
 
 // Encode one INTEGER on its own and compare the whole TLV.
-static void check_integer(long v, const uint8_t *want, size_t want_len, const char *msg)
+static void check_integer(long v, const uint8_t *want, embed_word want_len, const char *msg)
 {
     uint8_t buf[16];
     enc_open(buf, sizeof(buf));
@@ -219,7 +219,7 @@ void test_x690_multi_octet_subidentifier(void)
     dec_open(buf, g_enc.len);
     TEST_ASSERT_TRUE(read_oid(arcs, SNMP_MAX_OID_LEN));
     TEST_ASSERT_EQUAL_size_t(sizeof(ARCS) / sizeof(ARCS[0]), SnmpBerV.n);
-    for (size_t i = 0; i < sizeof(ARCS) / sizeof(ARCS[0]); i++)
+    for (embed_word i = 0; i < sizeof(ARCS) / sizeof(ARCS[0]); i++)
     {
         TEST_ASSERT_EQUAL_UINT32(ARCS[i], arcs[i]);
     }
@@ -334,7 +334,7 @@ void test_rfc3417_definite_long_sequence(void)
     static const uint8_t WANT[] = {0x30, 0x82, 0x00, 0x0B, 0x02, 0x01, 0x01, 0x04, 0x06, 'p', 'u', 'b', 'l', 'i', 'c'};
     uint8_t buf[64];
     enc_open(buf, sizeof(buf));
-    const size_t seq = seq_begin((uint8_t)SNMP_TAG_BER_SEQUENCE);
+    const embed_word seq = seq_begin((uint8_t)SNMP_TAG_BER_SEQUENCE);
     put_integer(1);
     put_octet_string((uint8_t)SNMP_TAG_BER_OCTET_STRING, "public", 6);
     seq_end(seq);
@@ -394,7 +394,7 @@ void test_decoder_refuses_a_length_past_the_buffer(void)
     dec_open(COUNT, sizeof(COUNT));
     TEST_ASSERT_FALSE(read_header());
 
-    // long form wider than the four octets of a size_t length
+    // long form wider than the four octets of an embed_word length
     static const uint8_t WIDE[] = {0x04, 0x85, 0x01, 0x00, 0x00, 0x00, 0x00};
     dec_open(WIDE, sizeof(WIDE));
     TEST_ASSERT_FALSE(read_header());
@@ -404,7 +404,7 @@ void test_decoder_refuses_a_length_past_the_buffer(void)
     dec_open(CONTENT, sizeof(CONTENT));
     TEST_ASSERT_FALSE(read_header());
 
-    // the widest four-octet length: pos + len wraps on a 32-bit size_t. Thus the check compares
+    // the widest four-octet length: pos + len wraps on a 32-bit embed_word. Thus the check compares
     // against the octets left
     static const uint8_t MAXU32[] = {0x04, 0x84, 0xFF, 0xFF, 0xFF, 0xFF, 0xAA};
     dec_open(MAXU32, sizeof(MAXU32));
@@ -484,7 +484,7 @@ void test_put_oid_bounds(void)
     TEST_ASSERT_FALSE(g_enc.ok);
 
     uint32_t big[SNMP_MAX_OID_LEN + 8];
-    for (size_t i = 0; i < sizeof(big) / sizeof(big[0]); i++)
+    for (embed_word i = 0; i < sizeof(big) / sizeof(big[0]); i++)
     {
         big[i] = 0xFFFFFFFFu; // five base-128 groups each, past SNMP_MAX_OID_LEN * 5
     }
@@ -554,7 +554,7 @@ void test_seq_end_refuses_over_65535_octets(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_filler), .val = (uint8_t)(0x5A), .bytes = (sizeof(g_filler)));
     enc_open(g_wide, sizeof(g_wide));
-    const size_t seq = seq_begin((uint8_t)SNMP_TAG_BER_SEQUENCE);
+    const embed_word seq = seq_begin((uint8_t)SNMP_TAG_BER_SEQUENCE);
     SnmpBerV.tlv.bytes = g_filler;
     SnmpBerV.tlv.len = sizeof(g_filler);
     SnmpBer.put_raw(snmp_ber_work);

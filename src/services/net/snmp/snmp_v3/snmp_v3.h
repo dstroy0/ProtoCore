@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -57,7 +57,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const uint8_t *engine_id; ///< the snmpEngineID octets; NULL keeps the built-in default
-    size_t engine_id_len;     ///< how many, 5 through SNMP_V3_ENGINEID_MAX
+    embed_word engine_id_len; ///< how many, 5 through SNMP_V3_ENGINEID_MAX
     uint32_t boots;           ///< msgAuthoritativeEngineBoots (RFC 3414 sec 2.2.2)
 } SnmpV3EngineArgs;
 
@@ -72,10 +72,10 @@ typedef struct
 /** @brief RFC 3412 sec 6: the SNMPv3Message read, and the one written back. */
 typedef struct
 {
-    const uint8_t *req; ///< the received message octets
-    size_t req_len;     ///< how many
-    uint8_t *resp;      ///< where the response message is written
-    size_t resp_cap;    ///< how many octets that holds
+    const uint8_t *req;  ///< the received message octets
+    embed_word req_len;  ///< how many
+    uint8_t *resp;       ///< where the response message is written
+    embed_word resp_cap; ///< how many octets that holds
 } SnmpV3MsgArgs;
 
 #if PROTOCORE_ENABLE_SNMP_TRAP
@@ -86,9 +86,9 @@ typedef struct
     uint16_t port;            ///< its port, 162 by convention (RFC 3417 sec 3.2)
     uint32_t request_id;      ///< the PDU's request-id, echoed by an inform's Response-PDU
     const uint32_t *trap_oid; ///< the snmpTrapOID.0 value (RFC 3418 sec 2)
-    size_t trap_oid_len;      ///< how many subidentifiers
+    embed_word trap_oid_len;  ///< how many subidentifiers
     const SnmpVarbind *vbs;   ///< the caller bindings that follow the mandatory two
-    size_t vb_count;          ///< how many
+    embed_word vb_count;      ///< how many
 } SnmpV3NotifyArgs;
 #endif
 
@@ -136,7 +136,7 @@ typedef struct
     SnmpV3NotifyArgs notify; ///< what an outgoing notification carries
 #endif
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint32_t u32;
 #if PROTOCORE_ENABLE_SNMP_TRAP
 #endif

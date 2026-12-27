@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,14 +19,14 @@ EMBED_BEGIN_DECLS
 #define ESP_WHOLE_FROM 4503599627370496.0
 
 // Exchanges the @p size octets at @p left and at @p right, a word at a time.
-static void sort_exchange(uint8_t *left, uint8_t *right, size_t size)
+static void sort_exchange(uint8_t *left, uint8_t *right, embed_word size)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
 
     while (at < size)
     {
-        const size_t rest = size - at;
-        const size_t part = rest < sizeof(uint32_t) ? rest : sizeof(uint32_t);
+        const embed_word rest = size - at;
+        const embed_word part = rest < sizeof(uint32_t) ? rest : sizeof(uint32_t);
         uint32_t left_word = 0u;
         uint32_t right_word = 0u;
 
@@ -39,13 +39,13 @@ static void sort_exchange(uint8_t *left, uint8_t *right, size_t size)
 }
 
 // Moves the element @p root down the heap of @p count elements, until no child is larger.
-static void sort_sift(uint8_t *base, size_t root, size_t count, size_t size, EspOrder order)
+static void sort_sift(uint8_t *base, embed_word root, embed_word count, embed_word size, EspOrder order)
 {
-    size_t parent = root;
+    embed_word parent = root;
 
     while (parent < count / 2u)
     {
-        size_t child = 2u * parent + 1u;
+        embed_word child = 2u * parent + 1u;
 
         if (child + 1u < count && order(base + child * size, base + (child + 1u) * size) < 0)
         {
@@ -60,15 +60,15 @@ static void sort_sift(uint8_t *base, size_t root, size_t count, size_t size, Esp
     }
 }
 
-void protocore_esp_sort(void *base, size_t count, size_t size, EspOrder order)
+void protocore_esp_sort(void *base, embed_word count, embed_word size, EspOrder order)
 {
     uint8_t *const first = (uint8_t *)base;
 
-    for (size_t root = count / 2u; root > 0u; root--)
+    for (embed_word root = count / 2u; root > 0u; root--)
     {
         sort_sift(first, root - 1u, count, size, order);
     }
-    for (size_t last = count; last > 1u; last--)
+    for (embed_word last = count; last > 1u; last--)
     {
         sort_exchange(first, first + (last - 1u) * size, size);
         sort_sift(first, 0u, last - 1u, size, order);
@@ -84,7 +84,7 @@ char *protocore_esp_digits(uint32_t value, embed_bool negative, char *out, int b
     }
     // Explicit cast: the test above holds the base from 2 to 36
     const uint32_t radix = (uint32_t)base;
-    size_t len = negative ? 1u : 0u;
+    embed_word len = negative ? 1u : 0u;
 
     for (uint32_t rest = value; rest >= radix; rest /= radix)
     {
@@ -94,7 +94,7 @@ char *protocore_esp_digits(uint32_t value, embed_bool negative, char *out, int b
     out[len] = '\0';
     uint32_t rest = value;
 
-    for (size_t at = len; at > (negative ? 1u : 0u); at--)
+    for (embed_word at = len; at > (negative ? 1u : 0u); at--)
     {
         const uint32_t digit = rest % radix;
 

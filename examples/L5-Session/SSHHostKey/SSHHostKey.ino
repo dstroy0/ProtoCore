@@ -75,7 +75,7 @@ static bool ssh_password_auth(const char *user, const char *pass)
     return (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (user), .cap = MMGR_CARCER_MAX, .other = ("admin"), .ci = EMBED_FALSE)) == 0 && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (pass), .cap = MMGR_CARCER_MAX, .other = ("s3cret"), .ci = EMBED_FALSE)) == 0; // demo only
 }
 
-static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
 {
     SshConnectionV.chan.slot = slot; // echo
     SshConnectionV.chan.channel = channel;

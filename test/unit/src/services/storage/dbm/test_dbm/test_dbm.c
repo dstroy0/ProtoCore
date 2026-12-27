@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -26,7 +26,7 @@ typedef struct
 static embed_bool g_fail_read = EMBED_FALSE;
 static embed_bool g_fail_sync = EMBED_FALSE;
 
-static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
+static embed_word ram_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len)
 {
     if (g_fail_read)
     {
@@ -40,7 +40,7 @@ static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
-static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
+static embed_word ram_write(void *ctx, uint64_t off, const uint8_t *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -112,7 +112,7 @@ static embed_bool get_eq(const char *k, const char *expect)
     {
         return EMBED_FALSE;
     }
-    return (size_t)n == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (expect), .cap = MMGR_CARCER_MAX) &&
+    return (embed_word)n == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (expect), .cap = MMGR_CARCER_MAX) &&
            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (expect), .bytes = (n))) == 0;
 }
 
@@ -198,13 +198,13 @@ void test_many_keys_and_collisions(void)
     char k[16], v[16];
     for (int i = 0; i < N; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("key") - 1u), "key"},
                                                       {MMGR_FK_DEC, 4u, 0u, NULL},
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(v), .cap = (size_t)(sizeof(v)),
+            numer.build, NumerosCfg, .out = (char *)(v), .cap = (embed_word)(sizeof(v)),
             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("val") - 1u), "val"}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i * 7))}, .nvals = 1u));
         TEST_ASSERT_TRUE(put_s(k, v));
@@ -214,13 +214,13 @@ void test_many_keys_and_collisions(void)
     TEST_ASSERT_TRUE(reboot());
     for (int i = 0; i < N; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("key") - 1u), "key"},
                                                       {MMGR_FK_DEC, 4u, 0u, NULL},
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(v), .cap = (size_t)(sizeof(v)),
+            numer.build, NumerosCfg, .out = (char *)(v), .cap = (embed_word)(sizeof(v)),
             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("val") - 1u), "val"}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i * 7))}, .nvals = 1u));
         TEST_ASSERT_TRUE(get_eq(k, v));
@@ -235,7 +235,7 @@ void test_index_full_fails_closed(void)
 
     for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
                                                       {MMGR_FK_DEC, 5u, 0u, NULL},
                                                       MMGR_END},
@@ -310,7 +310,7 @@ void test_compact_reclaims_space(void)
     for (int i = 0; i < 30; i++)
     {
         char v[32];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(v), .cap = (size_t)(sizeof(v)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(v), .cap = (embed_word)(sizeof(v)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("k1-value-revision-") - 1u),
                                                        "k1-value-revision-"},
                                                       MMGR_I64,
@@ -351,7 +351,7 @@ void test_compact_dest_too_small_fails_closed(void)
     {
         char k[8];
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+            numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("key") - 1u), "key"}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         TEST_ASSERT_TRUE(protocore_dbm_put(
@@ -409,9 +409,9 @@ void test_compact_checkpoint_failure(void)
     TEST_ASSERT_TRUE(get_eq("y", "20"));
 }
 
-static const size_t DBM_RECORD_HDR = 1 + 2 + 4;
+static const embed_word DBM_RECORD_HDR = 1 + 2 + 4;
 static embed_bool raw_append(uint8_t op, uint16_t key_len_field, uint32_t val_len_field, const void *tail,
-                             size_t tail_len)
+                             embed_word tail_len)
 {
     uint8_t rec[DBM_RECORD_HDR + PROTOCORE_DBM_KEY_MAX + PROTOCORE_DBM_VAL_MAX];
     rec[0] = op;
@@ -457,7 +457,7 @@ void test_reopen_rejects_a_log_with_more_keys_than_slots(void)
     char k[16];
     for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
                                                       {MMGR_FK_DEC, 5u, 0u, NULL},
                                                       MMGR_END},
@@ -479,7 +479,7 @@ void test_probe_walks_a_saturated_table_for_an_absent_key(void)
     char k[16];
     for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
                                                       {MMGR_FK_DEC, 5u, 0u, NULL},
                                                       MMGR_END},
@@ -499,7 +499,7 @@ void test_insert_reuses_a_tombstone_in_a_saturated_table(void)
     char k[16];
     for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
                                                       {MMGR_FK_DEC, 5u, 0u, NULL},
                                                       MMGR_END},
@@ -508,7 +508,7 @@ void test_insert_reuses_a_tombstone_in_a_saturated_table(void)
     }
     for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
                                                       {MMGR_FK_DEC, 5u, 0u, NULL},
                                                       MMGR_END},
@@ -584,7 +584,7 @@ void test_put_fails_closed_when_the_log_is_full(void)
     int stored = 0;
     for (int i = 0; i < 32; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("k") - 1u), "k"},
                                                       {MMGR_FK_DEC, 2u, 0u, NULL},
                                                       MMGR_END},
@@ -601,7 +601,7 @@ void test_put_fails_closed_when_the_log_is_full(void)
     TEST_ASSERT_TRUE(stored < 32);
     TEST_ASSERT_EQUAL_UINT32((uint32_t)stored, protocore_dbm_count(&g_db));
 
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("k") - 1u), "k"},
                                                   {MMGR_FK_DEC, 2u, 0u, NULL},
                                                   MMGR_END},

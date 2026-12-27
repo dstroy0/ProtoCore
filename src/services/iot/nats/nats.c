@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,14 +44,14 @@ EMBED_BEGIN_DECLS
 /** @brief A bounded append cursor over the caller's buffer; ok clears at the first overflow. */
 typedef struct
 {
-    char *p;       ///< the output buffer
-    size_t cap;    ///< octets it holds
-    size_t pos;    ///< octets written so far
-    embed_bool ok; ///< every append so far fit
+    char *p;        ///< the output buffer
+    embed_word cap; ///< octets it holds
+    embed_word pos; ///< octets written so far
+    embed_bool ok;  ///< every append so far fit
 } Buf;
 
 // Append n octets.
-static void put_bytes(Buf *b, const uint8_t *d, size_t n)
+static void put_bytes(Buf *b, const uint8_t *d, embed_word n)
 {
     // pos never passes cap. A sum with the length can wrap, and the difference cannot.
     if (!b->ok || n > b->cap - b->pos)
@@ -69,7 +69,7 @@ static void put_bytes(Buf *b, const uint8_t *d, size_t n)
 // Append a NUL-terminated string.
 static void put_str(Buf *b, const char *s)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = b->cap + 1);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = b->cap + 1);
     put_bytes(b, (const uint8_t *)s, n);
 }
 
@@ -77,7 +77,7 @@ static void put_str(Buf *b, const char *s)
 // operation on the wire, and a delimiter moves each field behind it. An empty text is no field.
 static void put_field(Buf *b, const char *s, const char *banned)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = b->cap + 1);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = b->cap + 1);
     if (n == 0 || EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s, .cap = n, .other = banned) != n)
     {
         b->ok = EMBED_FALSE;
@@ -90,7 +90,7 @@ static void put_field(Buf *b, const char *s, const char *banned)
 // and then fills their place in the output from its end.
 static void put_uint(Buf *b, uint64_t v)
 {
-    size_t digits = 1u;
+    embed_word digits = 1u;
     for (uint64_t rest = v / 10u; rest != 0u; rest /= 10u)
     {
         digits++;
@@ -101,7 +101,7 @@ static void put_uint(Buf *b, uint64_t v)
         return;
     }
     uint64_t rest = v;
-    for (size_t at = b->pos + digits; at > b->pos; at--)
+    for (embed_word at = b->pos + digits; at > b->pos; at--)
     {
         // Explicit cast narrows one decimal digit, which is 9 at most
         b->p[at - 1u] = (uint8_t)('0' + (rest % 10u));
@@ -272,19 +272,19 @@ void protocore_nats_pong(const uint8_t *work)
     finish(work, &b);
 }
 
-// Decimal parse of the field [s, s+n), which is never empty. False on a non-digit, and on a count past a size_t. A
-// count that wraps puts the reader out of step with the server.
-static embed_bool parse_uint(const char *s, size_t n, size_t *out)
+// Decimal parse of the field [s, s+n), which is never empty. False on a non-digit, and on a count past an embed_word.
+// A count that wraps puts the reader out of step with the server.
+static embed_bool parse_uint(const char *s, embed_word n, embed_word *out)
 {
-    size_t v = 0;
-    for (size_t i = 0; i < n; i++)
+    embed_word v = 0;
+    for (embed_word i = 0; i < n; i++)
     {
         if (s[i] < '0' || s[i] > '9')
         {
             return EMBED_FALSE;
         }
-        const size_t digit = (size_t)(s[i] - '0'); // 0 to 9
-        if (v > (SIZE_MAX - digit) / 10u)
+        const embed_word digit = (embed_word)(s[i] - '0'); // 0 to 9
+        if (v > (PROTOCORE_WORD_MAX - digit) / 10u)
         {
             return EMBED_FALSE;
         }
@@ -296,7 +296,7 @@ static embed_bool parse_uint(const char *s, size_t n, size_t *out)
 
 // True when the control line opens with the operation name op of n letters, and ends there or at a delimiter. The name
 // has no case (NATS Protocol, Protocol conventions).
-static embed_bool verb_is(const char *buf, size_t line_len, const char *op, size_t n)
+static embed_bool verb_is(const char *buf, embed_word line_len, const char *op, embed_word n)
 {
     if (line_len < n ||
         !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = buf, .other = op, .cap = n, .ci = EMBED_TRUE))
@@ -309,11 +309,12 @@ static embed_bool verb_is(const char *buf, size_t line_len, const char *op, size
 // Split the control line from index `from` into at most `max` fields, and give the count of fields. A space or a tab
 // delimits, and repeated whitespace counts as one delimiter (NATS Protocol, Protocol conventions: Field Delimiter).
 // A line with more after the last field gives 0 fields.
-static size_t split_fields(const char *buf, size_t line_len, size_t from, const char **tok, size_t *tlen, size_t max)
+static embed_word split_fields(const char *buf, embed_word line_len, embed_word from, const char **tok,
+                               embed_word *tlen, embed_word max)
 {
-    size_t ntok = 0;
-    size_t i = from;
-    size_t n = 0;
+    embed_word ntok = 0;
+    embed_word i = from;
+    embed_word n = 0;
     do
     {
         i += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = buf + i, .cap = line_len - i, .other = NATS_DELIMITERS);
@@ -334,7 +335,7 @@ static size_t split_fields(const char *buf, size_t line_len, size_t from, const 
 }
 
 // Whether the CR LF that ends the octets of a MSG is at index `at`.
-static embed_bool ends_at(const char *buf, size_t at)
+static embed_bool ends_at(const char *buf, embed_word at)
 {
     return buf[at] == '\r' && buf[at + 1] == '\n';
 }
@@ -347,7 +348,7 @@ void protocore_nats_parse(const uint8_t *work)
     NatsV.consumed = 0;
 
     const char *buf = NatsV.in.buf;
-    const size_t len = NatsV.in.len;
+    const embed_word len = NatsV.in.len;
     NatsMsg *out = &NatsV.msg;
     if (!buf)
     {
@@ -359,8 +360,8 @@ void protocore_nats_parse(const uint8_t *work)
     {
         return; // control line not fully buffered
     }
-    const size_t line_len = (size_t)(crlf - buf); // crlf is at buf or past it
-    const size_t after_line = line_len + NATS_CRLF_LEN;
+    const embed_word line_len = (embed_word)(crlf - buf); // crlf is at buf or past it
+    const embed_word after_line = line_len + NATS_CRLF_LEN;
 
     out->subject = NULL;
     out->sid = NULL;
@@ -399,7 +400,7 @@ void protocore_nats_parse(const uint8_t *work)
     if (verb_is(buf, line_len, "-ERR", 4u) || verb_is(buf, line_len, "INFO", 4u))
     {
         out->op = (buf[0] == '-') ? NATS_OP_ERR : NATS_OP_INFO;
-        size_t a = NATS_OP_LEN_ARG; // "-ERR" and "INFO" are both four octets
+        embed_word a = NATS_OP_LEN_ARG; // "-ERR" and "INFO" are both four octets
         a += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = buf + a, .cap = line_len - a, .other = NATS_DELIMITERS);
         out->arg = buf + a;
         out->arg_len = line_len - a;
@@ -411,19 +412,19 @@ void protocore_nats_parse(const uint8_t *work)
     {
         // MSG <subject> <sid> [reply-to] <#bytes>
         const char *tok[NATS_MSG_FIELDS];
-        size_t tlen[NATS_MSG_FIELDS];
-        size_t ntok = split_fields(buf, line_len, NATS_OP_LEN_MSG, tok, tlen, NATS_MSG_FIELDS);
+        embed_word tlen[NATS_MSG_FIELDS];
+        embed_word ntok = split_fields(buf, line_len, NATS_OP_LEN_MSG, tok, tlen, NATS_MSG_FIELDS);
         if (ntok != 3 && ntok != NATS_MSG_FIELDS) // subject sid [reply-to] #bytes
         {
             return;
         }
-        size_t size;
+        embed_word size;
         if (!parse_uint(tok[ntok - 1], tlen[ntok - 1], &size)) // the last field is #bytes
         {
             return;
         }
         // The test compares #bytes with the octets that are behind the line. The sum after_line + size + NATS_CRLF_LEN
-        // can wrap a 32-bit size_t.
+        // can wrap a 32-bit embed_word.
         if (after_line + NATS_CRLF_LEN > len || size > len - after_line - NATS_CRLF_LEN)
         {
             return; // payload plus its terminator not fully buffered
@@ -452,14 +453,14 @@ void protocore_nats_parse(const uint8_t *work)
     {
         // HMSG <subject> <sid> [reply-to] <#header bytes> <#total bytes>
         const char *tok[NATS_HMSG_FIELDS];
-        size_t tlen[NATS_HMSG_FIELDS];
-        size_t ntok = split_fields(buf, line_len, NATS_OP_LEN_HMSG, tok, tlen, NATS_HMSG_FIELDS);
+        embed_word tlen[NATS_HMSG_FIELDS];
+        embed_word ntok = split_fields(buf, line_len, NATS_OP_LEN_HMSG, tok, tlen, NATS_HMSG_FIELDS);
         if (ntok != 4 && ntok != NATS_HMSG_FIELDS) // subject sid [reply-to] #header bytes #total bytes
         {
             return;
         }
-        size_t hdr_len;
-        size_t total_size;
+        embed_word hdr_len;
+        embed_word total_size;
         if (!parse_uint(tok[ntok - 2], tlen[ntok - 2], &hdr_len) ||
             !parse_uint(tok[ntok - 1], tlen[ntok - 1], &total_size))
         {

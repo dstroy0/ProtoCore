@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the ATC field-I/O interop snapshot codec (services/machine_tool/atc):
@@ -37,7 +37,7 @@ void dbench_run(void)
 
     static char buf[256];
     // Prime once so we know the serialized length to report bulk throughput against.
-    size_t snap_len = protocore_atc_snapshot_json(&io, buf, sizeof(buf));
+    embed_word snap_len = protocore_atc_snapshot_json(&io, buf, sizeof(buf));
     if (snap_len == 0)
     {
         snap_len = 1; // guard against div-by-zero in DBENCH_BULK if the table/buffer ever mismatch
@@ -46,7 +46,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("atc");
-        volatile size_t sinkz = 0;
+        volatile embed_word sinkz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
         volatile uint8_t sink8 = 0;
 

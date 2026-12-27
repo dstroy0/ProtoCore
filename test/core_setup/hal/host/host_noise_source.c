@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -51,13 +51,13 @@ uint32_t protocore_host_noise_samples(void)
     return s_noise.samples;
 }
 
-embed_bool protocore_platform_noise_fill(uint8_t *samples, size_t count)
+embed_bool protocore_platform_noise_fill(uint8_t *samples, embed_word count)
 {
     if (s_noise.mode == PROTOCORE_HOST_NOISE_SILENT)
     {
         return EMBED_FALSE;
     }
-    for (size_t at = 0u; at < count; at++)
+    for (embed_word at = 0u; at < count; at++)
     {
         uint8_t sample = host_noise_octet();
         if (s_noise.mode == PROTOCORE_HOST_NOISE_STUCK)

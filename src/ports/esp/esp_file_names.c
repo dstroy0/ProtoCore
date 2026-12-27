@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -140,7 +140,7 @@ void protocore_esp_tzset_unlocked(void)
 char *protocore_esp_text_copy(const char *text) PROTOCORE_ESP_VENDOR_NAME("strdup");
 char *protocore_esp_text_copy(const char *text)
 {
-    const size_t bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX) + 1u;
+    const embed_word bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PROTOCORE_WORD_MAX) + 1u;
     // Explicit cast gives the block the type of its text
     char *const copy = (char *)heap_caps_malloc(bytes, MALLOC_CAP_DEFAULT);
 
@@ -166,8 +166,8 @@ char *protocore_esp_error_text(int error_number, char *out, size_t size)
     (void)protocore_esp_digits(negative ? 0u - bits : bits, negative, text + sizeof "error " - 1u, 10);
     if (size != 0u)
     {
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof text);
-        const size_t part = length < size ? length : size - 1u;
+        const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof text);
+        const embed_word part = length < size ? length : size - 1u;
 
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = text, .bytes = part);
         out[part] = '\0';

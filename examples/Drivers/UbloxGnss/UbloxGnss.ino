@@ -37,7 +37,7 @@ static HardwareSerial GNSS(1);
 static protocore_ubx_stream ubx;
 
 static char line[128]; // NMEA line assembler, fed the demux passthrough bytes
-static size_t ln = 0;
+static embed_word ln = 0;
 
 static volatile uint32_t pps = 0;
 static void IRAM_ATTR on_pps()
@@ -50,7 +50,7 @@ static void IRAM_ATTR on_pps()
 static void poll_mon_ver()
 {
     uint8_t f[8];
-    size_t n = protocore_ubx_build_poll(f, sizeof(f), 0x0A, 0x04); // UBX-MON-VER
+    embed_word n = protocore_ubx_build_poll(f, sizeof(f), 0x0A, 0x04); // UBX-MON-VER
     GNSS.write(f, n);
 }
 
@@ -59,7 +59,7 @@ static void enable_nav_pvt()
     // UBX-CFG-MSG: set UBX-NAV-PVT (class 0x01 id 0x07) rate to 1 (every nav solution).
     const uint8_t pay[] = {0x01, 0x07, 0x01};
     uint8_t f[16];
-    size_t n = protocore_ubx_build(f, sizeof(f), 0x06, 0x01, pay, sizeof(pay));
+    embed_word n = protocore_ubx_build(f, sizeof(f), 0x06, 0x01, pay, sizeof(pay));
     GNSS.write(f, n);
 }
 
@@ -68,7 +68,7 @@ static void enable_nav_pvt()
 #define FLEN(m, i) ((i) < (m).field_count ? (int)(m).field_len[i] : 0)
 #define FPTR(m, i) ((i) < (m).field_count ? (m).fields[i] : "")
 
-static void handle_nmea(const char *s, size_t n)
+static void handle_nmea(const char *s, embed_word n)
 {
     Nmea0183 m;
     if (!protocore_nmea0183_parse(s, n, &m))
@@ -99,7 +99,7 @@ static void handle_ubx(const protocore_ubx *u)
     if (u->cls == 0x0A && u->id == 0x04) // MON-VER: swVersion is a 30-byte NUL-padded string
     {
         char sw[31];
-        size_t k = 0;
+        embed_word k = 0;
         for (; k < 30 && k < u->len && u->payload[k]; k++)
         {
             sw[k] = (char)u->payload[k];

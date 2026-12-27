@@ -49,7 +49,7 @@ static char c_resp[256];
 // Send one command, read one newline-terminated response line. Returns the response length
 // (excluding the newline / NUL), or 0 on timeout. @p cmd must already be newline-terminated
 // (protocore_scpi_build does this).
-static size_t scpi_exchange(int cid, const char *cmd, size_t cmd_len)
+static embed_word scpi_exchange(int cid, const char *cmd, embed_word cmd_len)
 {
     if (cmd_len == 0)
     {
@@ -63,7 +63,7 @@ static size_t scpi_exchange(int cid, const char *cmd, size_t cmd_len)
     {
         return 0;
     }
-    size_t got = 0;
+    embed_word got = 0;
     unsigned long deadline = millis() + 3000;
     while (got < sizeof(c_resp) - 1 && millis() < deadline)
     {
@@ -117,7 +117,7 @@ static void run_session(const char *host)
         return;
     }
 
-    size_t n;
+    embed_word n;
 
     // 1) *IDN? - identify the instrument (4 comma-separated fields).
     n = protocore_scpi_build(c_cmd, sizeof(c_cmd), protocore_scpi_common(SCPI_IDN_Q), nullptr, 0);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -240,8 +240,8 @@ void protocore_dashboard_layout_json(uint8_t *work)
             return;
         }
     }
-    size_t n = EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_ARRAY_CLOSE, .vals = NULL,
-                          .nvals = 0);
+    embed_word n = EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_ARRAY_CLOSE, .vals = NULL,
+                              .nvals = 0);
     if (n == 0)
     {
         out[0] = '\0';
@@ -285,8 +285,8 @@ void protocore_dashboard_values_json(uint8_t *work)
             return;
         }
     }
-    size_t n = EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_OBJECT_CLOSE, .vals = NULL,
-                          .nvals = 0);
+    embed_word n = EMBED_CALL(numer.append, NumerosCfg, .out = out, .cap = cap, .spec = DASH_OBJECT_CLOSE, .vals = NULL,
+                              .nvals = 0);
     if (n == 0)
     {
         out[0] = '\0';
@@ -312,7 +312,7 @@ void protocore_dashboard_parse_control(const uint8_t *work)
 {
     const char *msg = DashboardV.parse_control_args.msg;
     char *key_out = DashboardV.parse_control_args.key_out;
-    const size_t key_cap = DashboardV.parse_control_args.key_cap;
+    const embed_word key_cap = DashboardV.parse_control_args.key_cap;
     float *value_out = DashboardV.parse_control_args.value_out;
 
     DashboardV.ok = EMBED_FALSE;
@@ -390,7 +390,8 @@ void dash_ws_close(uint8_t ws_id);
 // path does not fit.
 static embed_bool route_path(char *out, const char *base, const char *suffix)
 {
-    size_t at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = MAX_PATH_LEN, .at = 0u, .text = base);
+    embed_word at =
+        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = MAX_PATH_LEN, .at = 0u, .text = base);
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = MAX_PATH_LEN, .at = at, .text = suffix);
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = MAX_PATH_LEN, .at = at) != 0;
 }

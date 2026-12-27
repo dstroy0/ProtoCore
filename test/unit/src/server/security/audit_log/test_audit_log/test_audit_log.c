@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the tamper-evident hash-chained audit log (server/security/audit_log/audit_log.h).
@@ -496,8 +496,9 @@ void test_format_renders_one_record(void)
     TEST_ASSERT_EQUAL_CHAR('"', out[n - 2]);
 
     // the hash is 64 hex characters, lowercase
-    const char *h = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                .other = ("\"hash\":\""), .other_cap = MMGR_CARCER_MAX));
+    const char *h =
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\"hash\":\""), .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(h);
     h += 8;
     for (int i = 0; i < PROTOCORE_AUDIT_HASH_LEN * 2; i++)
@@ -525,22 +526,28 @@ void test_format_escapes_the_message(void)
     AuditLogV.format_args.cap = sizeof(out);
     AuditLog.format(protocore_audit_log_span());
     TEST_ASSERT_TRUE(AuditLogV.n > 0);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("\\\""), .other_cap = MMGR_CARCER_MAX))); // "
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("\\\\"), .other_cap = MMGR_CARCER_MAX))); // backslash
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("\\n"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("\\r"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("\\t"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\\\""), .other_cap = MMGR_CARCER_MAX))); // "
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\\\\"), .other_cap = MMGR_CARCER_MAX))); // backslash
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\\r"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\\t"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX, .other = ("\\u0001"),
         .other_cap = MMGR_CARCER_MAX))); // sec 7: below U+0020 goes to \u00XX
     // exactly two unescaped quotes surround the message. Thus the string is still one string
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("\"msg\":\"a\\\"b"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\"msg\":\"a\\\"b"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // Every capacity short of what the record needs gives 0, and never a partial object. A truncated JSON line in a durable
@@ -569,7 +576,7 @@ void test_format_fails_closed_at_every_short_capacity(void)
         AuditLog.at(protocore_audit_log_span());
         AuditLogV.format_args.entry = AuditLogV.ptr;
         AuditLogV.format_args.out = small;
-        AuditLogV.format_args.cap = (size_t)cap;
+        AuditLogV.format_args.cap = (embed_word)cap;
         AuditLog.format(protocore_audit_log_span());
         TEST_ASSERT_EQUAL_INT(0, AuditLogV.n);
     }
@@ -577,7 +584,7 @@ void test_format_fails_closed_at_every_short_capacity(void)
     AuditLog.at(protocore_audit_log_span());
     AuditLogV.format_args.entry = AuditLogV.ptr;
     AuditLogV.format_args.out = small;
-    AuditLogV.format_args.cap = (size_t)need + 1u;
+    AuditLogV.format_args.cap = (embed_word)need + 1u;
     AuditLog.format(protocore_audit_log_span());
     // one octet more than the text is exactly enough, for the NUL
     TEST_ASSERT_EQUAL_INT(need, AuditLogV.n);
@@ -619,8 +626,9 @@ void test_dump_reports_integrity(void)
     TEST_ASSERT_EQUAL_STRING_LEN(HEAD, out, sizeof(HEAD) - 1);
     TEST_ASSERT_EQUAL_CHAR('}', out[n - 1]);
     TEST_ASSERT_EQUAL_CHAR(']', out[n - 2]);
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("first_broken"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("first_broken"), .other_cap = MMGR_CARCER_MAX)));
 
     mutable_at(1)->msg[0] = 'Z';
     AuditLogV.dump_json_args.out = out;
@@ -628,10 +636,12 @@ void test_dump_reports_integrity(void)
     AuditLog.dump_json(protocore_audit_log_span());
     n = AuditLogV.n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("\"intact\":false"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("\"first_broken\":2"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\"intact\":false"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\"first_broken\":2"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // The dump fails closed at every capacity short of what it needs. It does not write a document without its closing
@@ -656,12 +666,12 @@ void test_dump_fails_closed_at_every_short_capacity(void)
     for (int cap = 0; cap <= need; cap++)
     {
         AuditLogV.dump_json_args.out = small;
-        AuditLogV.dump_json_args.cap = (size_t)cap;
+        AuditLogV.dump_json_args.cap = (embed_word)cap;
         AuditLog.dump_json(protocore_audit_log_span());
         TEST_ASSERT_EQUAL_INT(0, AuditLogV.n);
     }
     AuditLogV.dump_json_args.out = small;
-    AuditLogV.dump_json_args.cap = (size_t)need + 1u;
+    AuditLogV.dump_json_args.cap = (embed_word)need + 1u;
     AuditLog.dump_json(protocore_audit_log_span());
     TEST_ASSERT_EQUAL_INT(need, AuditLogV.n);
     AuditLogV.dump_json_args.out = NULL;

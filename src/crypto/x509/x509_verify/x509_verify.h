@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -73,9 +73,9 @@ typedef struct
     const X509Cert *signer;     ///< the certificate whose subjectPublicKey verifies
     protocore_x509_sig_alg alg; ///< the scheme the signature is in
     const uint8_t *msg;         ///< the bytes signed
-    size_t msg_len;             ///< how many
+    embed_word msg_len;         ///< how many
     const uint8_t *sig;         ///< the signature over them
-    size_t sig_len;             ///< its length
+    embed_word sig_len;         ///< its length
 } X509MessageArgs;
 
 /**

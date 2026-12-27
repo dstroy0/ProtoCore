@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,7 +26,7 @@ typedef int (*EspOrder)(const void *left, const void *right);
  *
  * The sort is a heap sort. Its time is count * log(count) for each input. Equal elements can change their order.
  */
-void protocore_esp_sort(void *base, size_t count, size_t size, EspOrder order);
+void protocore_esp_sort(void *base, embed_word count, embed_word size, EspOrder order);
 
 /**
  * @brief Writes @p value in base @p base to @p out, with a NUL behind it.

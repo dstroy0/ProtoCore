@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_TRANSPORT_EXTENSION_H
@@ -33,7 +33,7 @@ typedef struct
     const char *(*info_indicator)(const uint8_t *, embed_bool);
     const char *(*strict_indicator)(const uint8_t *, embed_bool);
     const char *(*indicators)(const uint8_t *, embed_bool);
-    int (*build)(const uint8_t *, uint8_t *, size_t *, size_t);
+    int (*build)(const uint8_t *, uint8_t *, embed_word *, embed_word);
 } ExtensionNs;
 PROTOCORE_NS_LAYOUT(ExtensionNs, info_indicator, strict_indicator, indicators, build);
 
@@ -66,7 +66,7 @@ const char *protocore_extension_indicators(const uint8_t *work, embed_bool clien
  * @param cap Cap
  * @return The int.
  */
-int protocore_extension_build(const uint8_t *work, uint8_t *out, size_t *len, size_t cap);
+int protocore_extension_build(const uint8_t *work, uint8_t *out, embed_word *len, embed_word cap);
 
 /** @brief Module namespace. */
 PROTOCORE_NS ExtensionNs Extension PROTOCORE_UNUSED = {.info_indicator = protocore_extension_info_indicator,

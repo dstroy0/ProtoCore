@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "server/peripherals/i2c/i2c.h"
@@ -18,7 +18,7 @@ void tearDown(void)
 {
 }
 
-static void expect_tx(const uint8_t *want, size_t len, const char *what)
+static void expect_tx(const uint8_t *want, embed_word len, const char *what)
 {
     uint32_t got = 0;
     const uint8_t *tx = protocore_bus_host_written(&got);

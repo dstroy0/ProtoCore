@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DirectNET serial frame codec (services/fieldbus/directnet/directnet.h).
@@ -132,7 +132,7 @@ void test_data_frame(void)
 void test_data_frame_round_trip(void)
 {
     static const uint8_t PAYLOAD[8] = {0x00, 0x01, 0x7E, 0x7F, 0x80, 0xFE, 0xFF, 0x17};
-    for (size_t n = 0; n <= sizeof(PAYLOAD); n++)
+    for (embed_word n = 0; n <= sizeof(PAYLOAD); n++)
     {
         uint8_t frame[16];
         DirectnetV.data_args.data = n ? PAYLOAD : NULL;
@@ -140,11 +140,11 @@ void test_data_frame_round_trip(void)
         DirectnetV.data_args.out = frame;
         DirectnetV.data_args.cap = sizeof(frame);
         Directnet.data(directnet_work);
-        size_t len = DirectnetV.n;
+        embed_word len = DirectnetV.n;
         TEST_ASSERT_EQUAL_size_t(n + 3u, len);
 
         const uint8_t *data = NULL;
-        size_t data_len = 123;
+        embed_word data_len = 123;
         DirectnetV.data_parse_args.frame = frame;
         DirectnetV.data_parse_args.len = len;
         DirectnetV.data_parse_args.data = &data;
@@ -173,9 +173,9 @@ void test_data_parse_optional_outputs(void)
     DirectnetV.data_args.out = frame;
     DirectnetV.data_args.cap = sizeof(frame);
     Directnet.data(directnet_work);
-    size_t len = DirectnetV.n;
+    embed_word len = DirectnetV.n;
 
-    size_t data_len = 0;
+    embed_word data_len = 0;
     DirectnetV.data_parse_args.frame = frame;
     DirectnetV.data_parse_args.len = len;
     DirectnetV.data_parse_args.data = NULL;
@@ -205,14 +205,14 @@ void test_single_octet_corruption_is_refused(void)
     DirectnetV.data_args.out = frame;
     DirectnetV.data_args.cap = sizeof(frame);
     Directnet.data(directnet_work);
-    size_t len = DirectnetV.n;
-    for (size_t i = 0; i < len; i++)
+    embed_word len = DirectnetV.n;
+    for (embed_word i = 0; i < len; i++)
     {
         uint8_t bad[16];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (len));
         bad[i] ^= 0x01;
         const uint8_t *data;
-        size_t data_len;
+        embed_word data_len;
         DirectnetV.data_parse_args.frame = bad;
         DirectnetV.data_parse_args.len = len;
         DirectnetV.data_parse_args.data = &data;
@@ -226,7 +226,7 @@ void test_single_octet_corruption_is_refused(void)
 void test_data_parse_rejects_bad_framing(void)
 {
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 
     static const uint8_t NO_STX[4] = {0x00, 0x11, 0x03, 0x11 ^ 0x03};
     DirectnetV.data_parse_args.frame = NO_STX;

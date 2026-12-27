@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,10 +27,10 @@ void protocore_df1_bcc(const uint8_t *work)
 {
     (void)work;
     const uint8_t *data = Df1V.bcc_args.data;
-    size_t len = Df1V.bcc_args.len;
+    embed_word len = Df1V.bcc_args.len;
 
     uint8_t s = 0;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         s = (uint8_t)(s + data[i]);
     }
@@ -39,7 +39,7 @@ void protocore_df1_bcc(const uint8_t *work)
 
 // DF1's block check is the reflected CRC-16 (poly 0xA001 = reflect(0x8005), init 0, no final XOR), cataloged
 // as CRC-16/ARC. The data and the ETX are two runs, folded into one register.
-static uint16_t df1_crc_data_plus_etx(const uint8_t *work, const uint8_t *data, size_t len, uint8_t etx)
+static uint16_t df1_crc_data_plus_etx(const uint8_t *work, const uint8_t *data, embed_word len, uint8_t etx)
 {
     CrcV.args.params = &PROTOCORE_CRC16_ARC;
     Crc.begin(work);
@@ -60,7 +60,7 @@ void protocore_df1_crc(const uint8_t *work)
 {
     (void)work;
     const uint8_t *data = Df1V.crc_args.data;
-    size_t len = Df1V.crc_args.len;
+    embed_word len = Df1V.crc_args.len;
 
     CrcV.args.params = &PROTOCORE_CRC16_ARC;
     CrcV.args.data = data;
@@ -72,9 +72,9 @@ void protocore_df1_crc(const uint8_t *work)
 void protocore_df1_build_frame(const uint8_t *work)
 {
     uint8_t *buf = Df1V.build_frame_args.buf;
-    size_t cap = Df1V.build_frame_args.cap;
+    embed_word cap = Df1V.build_frame_args.cap;
     const uint8_t *data = Df1V.build_frame_args.data;
-    size_t data_len = Df1V.build_frame_args.data_len;
+    embed_word data_len = Df1V.build_frame_args.data_len;
     Df1Check check = Df1V.build_frame_args.check;
 
     if (!buf || (data_len && !data))
@@ -82,26 +82,26 @@ void protocore_df1_build_frame(const uint8_t *work)
         Df1V.n = 0;
         return;
     }
-    size_t stuffed = data_len;
-    for (size_t i = 0; i < data_len; i++)
+    embed_word stuffed = data_len;
+    for (embed_word i = 0; i < data_len; i++)
     {
         if (data[i] == DF1_DLE)
         {
             stuffed++; // a DLE data byte is doubled on the wire
         }
     }
-    size_t checklen = (check == DF1_CHECK_CRC) ? 2 : 1;
-    size_t total = 2 + stuffed + 2 + checklen; // DLE STX + data + DLE ETX + check
+    embed_word checklen = (check == DF1_CHECK_CRC) ? 2 : 1;
+    embed_word total = 2 + stuffed + 2 + checklen; // DLE STX + data + DLE ETX + check
     if (total > cap)
     {
         Df1V.n = 0;
         return;
     }
 
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = DF1_DLE;
     buf[p++] = DF1_STX;
-    for (size_t i = 0; i < data_len; i++)
+    for (embed_word i = 0; i < data_len; i++)
     {
         buf[p++] = data[i];
         if (data[i] == DF1_DLE)
@@ -131,13 +131,13 @@ void protocore_df1_build_frame(const uint8_t *work)
 void protocore_df1_parse_frame(const uint8_t *work)
 {
     const uint8_t *buf = Df1V.parse_frame_args.buf;
-    size_t len = Df1V.parse_frame_args.len;
+    embed_word len = Df1V.parse_frame_args.len;
     Df1Check check = Df1V.parse_frame_args.check;
     uint8_t *out = Df1V.parse_frame_args.out;
-    size_t out_cap = Df1V.parse_frame_args.out_cap;
-    size_t *out_len = Df1V.parse_frame_args.out_len;
+    embed_word out_cap = Df1V.parse_frame_args.out_cap;
+    embed_word *out_len = Df1V.parse_frame_args.out_len;
 
-    size_t checklen = (check == DF1_CHECK_CRC) ? 2 : 1;
+    embed_word checklen = (check == DF1_CHECK_CRC) ? 2 : 1;
     if (!buf || !out || len < 4 + checklen) // DLE STX DLE ETX + check
     {
         Df1V.ok = EMBED_FALSE;
@@ -149,8 +149,8 @@ void protocore_df1_parse_frame(const uint8_t *work)
         return;
     }
 
-    size_t i = 2;
-    size_t o = 0;
+    embed_word i = 2;
+    embed_word o = 0;
     embed_bool ended = EMBED_FALSE;
     while (i < len && !ended)
     {

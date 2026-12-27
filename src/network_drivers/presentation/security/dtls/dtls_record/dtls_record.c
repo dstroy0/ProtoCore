@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,7 +22,7 @@
 // AES-128 key, the sequence number key and the working set of HKDF from the temporary end. It releases all three
 // before it returns.
 EMBED_STATIC_ASSERT(PROTOCORE_SECURE_WORK_DTLS_RECORD >=
-                        2u * (size_t)IDEMIP_AES128_KEY_LEN + (size_t)IDEMIP_HKDF_WORK_BYTES,
+                        2u * (embed_word)IDEMIP_AES128_KEY_LEN + (embed_word)IDEMIP_HKDF_WORK_BYTES,
                     "PROTOCORE_SECURE_WORK_DTLS_RECORD must cover the two keys and the HKDF bytes of one key "
                     "derivation: raise it in protocore_config.h");
 
@@ -70,7 +70,7 @@ static uint64_t seq_decode(uint64_t expected, uint64_t truncated, unsigned bits)
 
 // HKDF-Expand-Label of a traffic secret under the "dtls13" prefix (RFC 9147 §5.9), into out.
 static void expand_label(const uint8_t *work, uint8_t *scratch, const uint8_t *secret, const char *label, uint8_t *out,
-                         size_t out_len)
+                         embed_word out_len)
 {
     Tls13KsV.bind.kdf = &DTLS13_KDF;
     Tls13KsV.bind.is384 = EMBED_FALSE; // the record keys of a TLS_AES_128_GCM_SHA256 connection
@@ -131,12 +131,13 @@ void protocore_dtls_record_keys_derive(const uint8_t *work, DtlsRecordKeys *out,
 // DTLSPlaintext
 // ---------------------------------------------------------------------------
 
-size_t protocore_dtls_record_plaintext_build(const uint8_t *work, uint8_t content_type, uint16_t epoch, uint64_t seq,
-                                             const uint8_t *fragment, size_t frag_len, uint8_t *out, size_t out_cap)
+embed_word protocore_dtls_record_plaintext_build(const uint8_t *work, uint8_t content_type, uint16_t epoch,
+                                                 uint64_t seq, const uint8_t *fragment, embed_word frag_len,
+                                                 uint8_t *out, embed_word out_cap)
 {
     (void)work;
 
-    size_t total = PROTOCORE_DTLS_PLAINTEXT_HDR_LEN + frag_len;
+    embed_word total = PROTOCORE_DTLS_PLAINTEXT_HDR_LEN + frag_len;
     if (total > out_cap || frag_len > 0xFFFF)
     {
         return 0;
@@ -162,8 +163,8 @@ size_t protocore_dtls_record_plaintext_build(const uint8_t *work, uint8_t conten
     return total;
 }
 
-size_t protocore_dtls_record_plaintext_parse(const uint8_t *work, const uint8_t *rec, size_t rec_len,
-                                             DtlsPlaintext *out)
+embed_word protocore_dtls_record_plaintext_parse(const uint8_t *work, const uint8_t *rec, embed_word rec_len,
+                                                 DtlsPlaintext *out)
 {
     (void)work;
 
@@ -178,7 +179,7 @@ size_t protocore_dtls_record_plaintext_parse(const uint8_t *work, const uint8_t 
     out->epoch = (uint16_t)(((uint16_t)rec[3] << 8) | rec[4]);
     out->seq = ((uint64_t)rec[5] << 40) | ((uint64_t)rec[6] << 32) | ((uint64_t)rec[7] << 24) |
                ((uint64_t)rec[8] << 16) | ((uint64_t)rec[9] << 8) | (uint64_t)rec[10];
-    size_t length = ((size_t)rec[11] << 8) | rec[12];
+    embed_word length = ((embed_word)rec[11] << 8) | rec[12];
     if (PROTOCORE_DTLS_PLAINTEXT_HDR_LEN + length > rec_len)
     {
         return 0;
@@ -192,9 +193,9 @@ size_t protocore_dtls_record_plaintext_parse(const uint8_t *work, const uint8_t 
 // DTLSCiphertext
 // ---------------------------------------------------------------------------
 
-size_t protocore_dtls_record_protect(const uint8_t *work, DtlsRecordKeys *keys, uint64_t seq, uint8_t content_type,
-                                     const uint8_t *plaintext, size_t pt_len, uint8_t *out, size_t out_cap,
-                                     const uint8_t *cid, size_t cid_len)
+embed_word protocore_dtls_record_protect(const uint8_t *work, DtlsRecordKeys *keys, uint64_t seq, uint8_t content_type,
+                                         const uint8_t *plaintext, embed_word pt_len, uint8_t *out, embed_word out_cap,
+                                         const uint8_t *cid, embed_word cid_len)
 {
     (void)work;
 
@@ -208,10 +209,10 @@ size_t protocore_dtls_record_protect(const uint8_t *work, DtlsRecordKeys *keys, 
     }
     // Unified header: [C] connection id, S=1 (16-bit seq), L=1 (length). hdr = byte0 || [cid] || seq16 ||
     // length16. The CID (RFC 9146 / RFC 9147 §9) sits between the first byte and the sequence number.
-    const size_t hdr_len = 1 + cid_len + 2 + 2;
-    size_t inner_len = pt_len + 1;                       // DTLSInnerPlaintext = plaintext || content_type
-    size_t enc_len = inner_len + PROTOCORE_DTLS_TAG_LEN; // AEAD ciphertext || tag
-    size_t total = hdr_len + enc_len;
+    const embed_word hdr_len = 1 + cid_len + 2 + 2;
+    embed_word inner_len = pt_len + 1;                       // DTLSInnerPlaintext = plaintext || content_type
+    embed_word enc_len = inner_len + PROTOCORE_DTLS_TAG_LEN; // AEAD ciphertext || tag
+    embed_word total = hdr_len + enc_len;
     if (total > out_cap)
     {
         return 0;
@@ -227,7 +228,7 @@ size_t protocore_dtls_record_protect(const uint8_t *work, DtlsRecordKeys *keys, 
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 1, .src = cid, .bytes = cid_len);
     }
-    size_t seq_off = 1 + cid_len;
+    embed_word seq_off = 1 + cid_len;
     out[seq_off] = (uint8_t)(seq >> 8); // plaintext sequence number (this header form is the AEAD AAD)
     out[seq_off + 1] = (uint8_t)seq;
     out[seq_off + 2] = (uint8_t)(enc_len >> 8);
@@ -265,8 +266,9 @@ size_t protocore_dtls_record_protect(const uint8_t *work, DtlsRecordKeys *keys, 
 }
 
 embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *keys, uint64_t next_seq,
-                                           const uint8_t *rec, size_t rec_len, uint8_t *out, size_t out_cap,
-                                           DtlsCiphertext *info, const uint8_t *expected_cid, size_t expected_cid_len)
+                                           const uint8_t *rec, embed_word rec_len, uint8_t *out, embed_word out_cap,
+                                           DtlsCiphertext *info, const uint8_t *expected_cid,
+                                           embed_word expected_cid_len)
 {
     embed_bool ok = EMBED_FALSE;
     (void)work;
@@ -291,7 +293,7 @@ embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *
         return ok;
     }
 
-    size_t off = 1;
+    embed_word off = 1;
     if (b0 & DTLS_UH_CID)
     {
         // A connection-id record: a CID must have been negotiated for this direction, and it must be
@@ -309,22 +311,22 @@ embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *
         return ok;
     }
 
-    size_t seq_len = (b0 & DTLS_UH_SEQ16) ? 2 : 1;
+    embed_word seq_len = (b0 & DTLS_UH_SEQ16) ? 2 : 1;
     if (off + seq_len > rec_len)
     {
         return EMBED_FALSE;
     }
-    size_t seq_off = off;
+    embed_word seq_off = off;
     off += seq_len;
 
-    size_t enc_len;
+    embed_word enc_len;
     if (b0 & DTLS_UH_LENGTH)
     {
         if (off + 2 > rec_len)
         {
             return EMBED_FALSE;
         }
-        enc_len = ((size_t)rec[off] << 8) | rec[off + 1];
+        enc_len = ((embed_word)rec[off] << 8) | rec[off + 1];
         off += 2;
     }
     else
@@ -338,7 +340,7 @@ embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *
     }
 
     const uint8_t *enc = rec + off;
-    size_t hdr_len = off; // unified header length (including any connection id)
+    embed_word hdr_len = off; // unified header length (including any connection id)
 
     // Copy the header so we can write the decrypted sequence number into the AEAD AAD form.
     uint8_t hdr[1 + PROTOCORE_DTLS_CID_MAX + 4];
@@ -349,7 +351,7 @@ embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *
     uint8_t protection_mask[16];
     aes.encrypt(keys->sequence_key, enc, protection_mask, 1u);
     uint64_t trunc = 0;
-    for (size_t i = 0; i < seq_len; i++)
+    for (embed_word i = 0; i < seq_len; i++)
     {
         hdr[seq_off + i] ^= protection_mask[i];
         trunc = (trunc << 8) | hdr[seq_off + i];
@@ -358,13 +360,13 @@ embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *
 
     // Reject a record too short to hold a tag BEFORE subtracting. enc_len comes off the wire, and the
     // detached-tag api no longer range-checks a combined length on the caller's behalf. Thus this would
-    // otherwise wrap to a huge size_t. The `> out_cap` test below happens to catch the wrapped value,
+    // otherwise wrap to a huge embed_word. The `> out_cap` test below happens to catch the wrapped value,
     // but that is an accident of a downstream comparison, not a check.
     if (enc_len < PROTOCORE_DTLS_TAG_LEN)
     {
         return EMBED_FALSE;
     }
-    size_t inner_len = enc_len - PROTOCORE_DTLS_TAG_LEN; // == the ciphertext length the AEAD wants
+    embed_word inner_len = enc_len - PROTOCORE_DTLS_TAG_LEN; // == the ciphertext length the AEAD wants
     if (inner_len > out_cap)
     {
         return EMBED_FALSE;
@@ -372,7 +374,7 @@ embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *
 
     uint8_t nonce[12];
     build_nonce(keys->iv, full_seq, nonce);
-    const size_t pt_len = inner_len;
+    const embed_word pt_len = inner_len;
     if (!aes_gcm.open(keys->gcm,
                       &(AeadRecord){.nonce = nonce,
                                     .nonce_len = IDEMIP_AEAD_NONCE_LEN,
@@ -387,7 +389,7 @@ embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *
     }
 
     // Strip zero padding: the last non-zero byte of the inner plaintext is the content type (RFC 8446 §5.2).
-    size_t n = inner_len;
+    embed_word n = inner_len;
     while (n > 0 && out[n - 1] == 0)
     {
         n--;

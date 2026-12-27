@@ -56,7 +56,7 @@ static bool ssh_password_auth(const char *user, const char *pass)
 }
 
 // Send each byte that the client puts on a channel back on the same channel (RFC 4254 sec 5.2).
-static void ssh_on_data(uint8_t slot_id, uint32_t channel, const uint8_t *data, size_t len)
+static void ssh_on_data(uint8_t slot_id, uint32_t channel, const uint8_t *data, embed_word len)
 {
     SshConnectionV.chan.slot = slot_id;
     SshConnectionV.chan.channel = channel;

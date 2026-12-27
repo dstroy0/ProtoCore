@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the session of the MQTT Client (services/iot/mqtt/mqtt/mqtt.h) over a stack.
@@ -30,7 +30,7 @@ static SinkAction g_action;
 static unsigned g_messages;
 static char g_topic[PROTOCORE_MQTT_MAX_TOPIC];
 static uint8_t g_payload[PROTOCORE_MQTT_BUF_SIZE];
-static size_t g_payload_len;
+static embed_word g_payload_len;
 static uint8_t g_big[PROTOCORE_MQTT_BUF_SIZE];
 static int g_conn;
 
@@ -52,7 +52,7 @@ static void server_set(void)
     MqttV.will = (MqttWillArgs){0};
 }
 
-static embed_bool publish(const char *topic, const void *payload, size_t length, uint8_t qos)
+static embed_bool publish(const char *topic, const void *payload, embed_word length, uint8_t qos)
 {
     MqttV.message = (MqttPublishArgs){.topic_name = topic, .payload = payload, .payload_len = length, .qos = qos};
     Mqtt.publish(work());
@@ -66,7 +66,7 @@ static embed_bool subscribe(const char *filter, uint8_t qos)
     return MqttV.ok;
 }
 
-static void on_message(const char *topic, const uint8_t *payload, size_t length)
+static void on_message(const char *topic, const uint8_t *payload, embed_word length)
 {
     g_messages++;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_topic, .src = topic, .bytes = sizeof(g_topic));
@@ -136,7 +136,7 @@ void tearDown(void)
 }
 
 // Give the Client @p length octets of the Server.
-static void server_sends(const void *octets, size_t length)
+static void server_sends(const void *octets, embed_word length)
 {
     TEST_ASSERT_EQUAL_size_t(length, host_peer_send(g_conn, octets, length));
     steps();
@@ -184,7 +184,7 @@ static void session_up(void)
 }
 
 // Read the Packet Identifier @p at octets into the wire, and clear the capture.
-static uint16_t id_at(size_t at)
+static uint16_t id_at(embed_word at)
 {
     TEST_ASSERT_TRUE(tcp_captured_len() >= at + 2u);
     const uint8_t *const octets = (const uint8_t *)tcp_captured();
@@ -253,7 +253,7 @@ void test_an_answer_that_is_not_an_accepted_connack_closes(void)
     struct
     {
         uint8_t octets[4];
-        size_t length;
+        embed_word length;
     } static const CASES[] = {
         {{0x20, 0x02, 0x00, 0x05}, 4u}, // not authorized
         {{0x20, 0x02, 0x02, 0x00}, 4u}, // a flag with no use
@@ -261,7 +261,7 @@ void test_an_answer_that_is_not_an_accepted_connack_closes(void)
         {{0xD0, 0x00}, 2u},             // PINGRESP
         {{0xFF, 0x00}, 2u},             // no type
     };
-    for (size_t index = 0; index < sizeof(CASES) / sizeof(CASES[0]); index++)
+    for (embed_word index = 0; index < sizeof(CASES) / sizeof(CASES[0]); index++)
     {
         server_set();
         connect_sent();
@@ -444,7 +444,7 @@ void test_the_window_is_bounded_and_keeps_its_order(void)
     static const char *const TEXT[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
     uint16_t packet_id[PROTOCORE_MQTT_MAX_INFLIGHT];
     session_up();
-    for (size_t index = 0; index < PROTOCORE_MQTT_MAX_INFLIGHT; index++)
+    for (embed_word index = 0; index < PROTOCORE_MQTT_MAX_INFLIGHT; index++)
     {
         packet_id[index] = publish_sent(TEXT[index], 1);
     }
@@ -557,7 +557,7 @@ void test_a_packet_in_parts_survives_a_publish(void)
 {
     static const uint8_t PACKET[] = {0x32, 0x09, 0x00, 0x03, 'a', '/', 'b', 0x00, 0x07, 'h', 'i'};
     session_up();
-    for (size_t index = 0; index < sizeof(PACKET); index++)
+    for (embed_word index = 0; index < sizeof(PACKET); index++)
     {
         TEST_ASSERT_EQUAL_UINT(0u, g_messages);
         TEST_ASSERT_TRUE(publish("out", "x", 1u, 0));
@@ -578,7 +578,7 @@ void test_a_packet_that_breaks_a_rule_closes(void)
     struct
     {
         uint8_t octets[8];
-        size_t length;
+        embed_word length;
     } static const CASES[] = {
         {{0x00, 0x00}, 2u},
         {{0xF0, 0x00}, 2u},
@@ -599,7 +599,7 @@ void test_a_packet_that_breaks_a_rule_closes(void)
         {{0x30, 0xFF, 0xFF, 0xFF, 0xFF}, 5u},
         {{0x30, 0x80, 0x80, 0x01}, 4u},
     };
-    for (size_t index = 0; index < sizeof(CASES) / sizeof(CASES[0]); index++)
+    for (embed_word index = 0; index < sizeof(CASES) / sizeof(CASES[0]); index++)
     {
         server_set();
         session_up();
@@ -749,7 +749,7 @@ void test_a_full_queue_refuses_and_damages_nothing(void)
     TEST_ASSERT_TRUE(connected());
     TEST_ASSERT_EQUAL_UINT(1u, g_messages);
     const uint8_t *const wire = (const uint8_t *)tcp_captured();
-    size_t at = 0u;
+    embed_word at = 0u;
     unsigned seen = 0u;
     unsigned kept = 0u;
     unsigned acks = 0u;
@@ -787,7 +787,7 @@ void test_a_pubrel_waits_for_room_in_the_queue(void)
         steps();
     }
     const uint8_t *const wire = (const uint8_t *)tcp_captured();
-    const size_t length = tcp_captured_len();
+    const embed_word length = tcp_captured_len();
     TEST_ASSERT_TRUE(length > 4u);
     TEST_ASSERT_EQUAL_HEX8(0x62, wire[length - 4u]);
 }
@@ -944,13 +944,13 @@ void test_a_clean_session_drops_its_messages(void)
 
 // Send copies of @p message from the octet @p from of the stream, up to @p end or the end of the receive window. Gives
 // the place in the stream after the last octet that went out.
-static size_t messages_send(const uint8_t *message, size_t length, size_t from, size_t end)
+static embed_word messages_send(const uint8_t *message, embed_word length, embed_word from, embed_word end)
 {
-    size_t at = from;
-    size_t taken = 1u;
+    embed_word at = from;
+    embed_word taken = 1u;
     while (at < end && taken > 0u)
     {
-        const size_t inside = at % length;
+        const embed_word inside = at % length;
         taken = host_peer_send(g_conn, message + inside, length - inside);
         at += taken;
     }
@@ -965,9 +965,9 @@ void test_a_full_queue_holds_the_packets_of_the_server_back(void)
     session_up();
     host_peer_stall(g_conn, EMBED_TRUE);
     (void)queue_fill();
-    const size_t count = 2u * PROTOCORE_MQTT_BUF_SIZE / sizeof(MESSAGE);
-    const size_t octets = count * sizeof(MESSAGE);
-    size_t sent = messages_send(MESSAGE, sizeof(MESSAGE), 0u, octets);
+    const embed_word count = 2u * PROTOCORE_MQTT_BUF_SIZE / sizeof(MESSAGE);
+    const embed_word octets = count * sizeof(MESSAGE);
+    embed_word sent = messages_send(MESSAGE, sizeof(MESSAGE), 0u, octets);
     steps();
     steps();
     TEST_ASSERT_TRUE(connected());
@@ -988,7 +988,7 @@ void test_a_full_queue_holds_the_packets_of_the_server_back(void)
 void test_a_queue_with_no_room_for_a_ping_ends_the_session(void)
 {
     static const uint8_t MESSAGE[7] = {0x32, 0x05, 0x00, 0x01, 'q', 0x00, 0x01};
-    for (size_t extra = 0u; extra < 4u; extra++)
+    for (embed_word extra = 0u; extra < 4u; extra++)
     {
         server_set();
         session_up();

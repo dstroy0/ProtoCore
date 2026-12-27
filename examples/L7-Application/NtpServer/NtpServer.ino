@@ -65,7 +65,7 @@ static int two(const char *p)
 }
 
 // Parse one $..RMC sentence: on a valid fix, set g_gps_epoch from its UTC time + date.
-static void gps_feed_sentence(const char *line, size_t len)
+static void gps_feed_sentence(const char *line, embed_word len)
 {
     Nmea0183 s;
     if (!protocore_nmea0183_parse(line, len, &s))
@@ -97,7 +97,7 @@ static void gps_feed_sentence(const char *line, size_t len)
 static void gps_poll()
 {
     static char line[96];
-    static size_t n = 0;
+    static embed_word n = 0;
     while (Serial1.available())
     {
         char c = (char)Serial1.read();

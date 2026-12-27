@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the layer 1 interface registry (network_drivers/physical/physical.h).
@@ -29,7 +29,7 @@ typedef struct
     uint16_t len[FRAMES];
     uint8_t saw_id[FRAMES];
     void *saw_ctx[FRAMES];
-    size_t count;
+    embed_word count;
     embed_bool accept;
 } Cap;
 
@@ -107,7 +107,7 @@ static embed_bool send(uint8_t id, const char *text, uint16_t n)
 void setUp(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cap), .val = (uint8_t)(0), .bytes = (sizeof(g_cap)));
-    for (size_t i = 0; i < IFACES; i++)
+    for (embed_word i = 0; i < IFACES; i++)
     {
         g_cap[i].accept = EMBED_TRUE;
     }

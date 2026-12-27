@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -51,8 +51,8 @@ static embed_bool slot_ok(int h)
 // The framework reports an entry's whole path; a directory listing wants the entry's own name.
 static const char *base_name(const char *path)
 {
-    const char *slash = ((char *)(size_t)EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = (path),
-                                                    .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('/')));
+    const char *slash = ((char *)(embed_address)EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = (path),
+                                                           .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('/')));
     return (slash != NULL) ? slash + 1 : path;
 }
 
@@ -90,7 +90,7 @@ static int fs_open(const char *path, int mode)
     return h;
 }
 
-static int fs_read(int h, void *buf, size_t n)
+static int fs_read(int h, void *buf, embed_word n)
 {
     if (!slot_ok(h))
     {
@@ -99,7 +99,7 @@ static int fs_read(int h, void *buf, size_t n)
     return (int)(s_mnt_fs.file[h].read((uint8_t *)(buf), n));
 }
 
-static int fs_write(int h, const void *buf, size_t n)
+static int fs_write(int h, const void *buf, embed_word n)
 {
     if (!slot_ok(h))
     {
@@ -208,7 +208,7 @@ static int fs_opendir(const char *path)
     return h;
 }
 
-static embed_bool fs_readdir(int h, protocore_mnt_stat *out, char *name, size_t name_cap)
+static embed_bool fs_readdir(int h, protocore_mnt_stat *out, char *name, embed_word name_cap)
 {
     if (!slot_ok(h) || out == NULL || name == NULL || name_cap == 0)
     {
@@ -220,7 +220,7 @@ static embed_bool fs_readdir(int h, protocore_mnt_stat *out, char *name, size_t 
         return EMBED_FALSE; // end of directory
     }
     const char *base = base_name(c.name());
-    size_t bl = 0u;
+    embed_word bl = 0u;
     while (bl < name_cap && base[bl] != '\0')
     {
         bl++;

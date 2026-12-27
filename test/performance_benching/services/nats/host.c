@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the NATS client codec: pc_nats_build_pub (the device publishes) and pc_nats_parse
@@ -21,19 +21,19 @@
 int main(void)
 {
     const uint8_t payload[] = "{\"v\":21.4,\"u\":\"C\",\"ts\":1720700000}";
-    const size_t plen = sizeof(payload) - 1;
+    const embed_word plen = sizeof(payload) - 1;
     char pub[128];
-    size_t publen = pc_nats_build_pub(pub, sizeof(pub), "factory.line1.temp", NULL, payload, plen);
+    embed_word publen = pc_nats_build_pub(pub, sizeof(pub), "factory.line1.temp", NULL, payload, plen);
 
     // A representative inbound MSG frame (what a subscriber receives).
     const char msg[] = "MSG factory.line1.temp 1 34\r\n{\"v\":21.4,\"u\":\"C\",\"ts\":1720700000}\r\n";
-    const size_t mlen = sizeof(msg) - 1;
+    const embed_word mlen = sizeof(msg) - 1;
 
     hbench_header();
 
     // build a PUB frame.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(3000000, sink += pc_nats_build_pub(pub, sizeof(pub), "factory.line1.temp", NULL, payload, plen), ns);
         hbench_row("nats", "build PUB", ns, (double)publen);
@@ -47,7 +47,7 @@ int main(void)
             3000000,
             {
                 NatsMsg m;
-                size_t used = 0;
+                embed_word used = 0;
                 sink += pc_nats_parse(msg, mlen, &m, &used) ? (int)used : 0;
             },
             ns);

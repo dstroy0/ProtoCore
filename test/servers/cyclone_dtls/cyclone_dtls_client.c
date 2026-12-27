@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // CycloneSSL DTLS 1.3 interop client (host Linux). Test tooling only, NOT part of the library; it
@@ -34,7 +34,8 @@ static int g_sock = -1;
 
 // --- CycloneSSL socket callbacks (datagram backed) ---------------------------------------------
 
-static error_t socket_send_cb(TlsSocketHandle handle, const void *data, size_t length, size_t *written, uint_t flags)
+static error_t socket_send_cb(TlsSocketHandle handle, const void *data, embed_word length, embed_word *written,
+                              uint_t flags)
 {
     int fd = (int)(intptr_t)handle;
     (void)flags;
@@ -44,11 +45,11 @@ static error_t socket_send_cb(TlsSocketHandle handle, const void *data, size_t l
         *written = 0;
         return ERROR_WRITE_FAILED;
     }
-    *written = (size_t)n;
+    *written = (embed_word)n;
     return NO_ERROR;
 }
 
-static error_t socket_recv_cb(TlsSocketHandle handle, void *data, size_t size, size_t *received, uint_t flags)
+static error_t socket_recv_cb(TlsSocketHandle handle, void *data, embed_word size, embed_word *received, uint_t flags)
 {
     int fd = (int)(intptr_t)handle;
     (void)flags;
@@ -63,7 +64,7 @@ static error_t socket_recv_cb(TlsSocketHandle handle, void *data, size_t size, s
         }
         return ERROR_READ_FAILED;
     }
-    *received = (size_t)n;
+    *received = (embed_word)n;
     return NO_ERROR;
 }
 
@@ -88,7 +89,7 @@ static error_t cert_verify_cb(TlsContext *context, const X509CertInfo *certInfo,
 
 // Accept any raw public key (RFC 7250). Registering this also switches on the ServerCertType ext.
 // This callback fires only when the peer actually sent a RawPublicKey (SubjectPublicKeyInfo).
-static error_t rpk_verify_cb(TlsContext *context, const uint8_t *rawPublicKey, size_t rawPublicKeyLen)
+static error_t rpk_verify_cb(TlsContext *context, const uint8_t *rawPublicKey, embed_word rawPublicKeyLen)
 {
     (void)context;
     (void)rawPublicKey;
@@ -329,7 +330,7 @@ int main(int argc, char **argv)
 
     // --- application-data round trip ---
     static const char msg[] = "hello cyclone!\n";
-    size_t written = 0;
+    embed_word written = 0;
     e = tlsWrite(tls, msg, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (msg), .cap = MMGR_CARCER_MAX), &written, 0);
     if (e)
     {
@@ -344,7 +345,7 @@ int main(int argc, char **argv)
     }
 
     char buf[256];
-    size_t received = 0;
+    embed_word received = 0;
     e = tlsRead(tls, buf, sizeof buf - 1, &received, 0);
     if (e)
     {

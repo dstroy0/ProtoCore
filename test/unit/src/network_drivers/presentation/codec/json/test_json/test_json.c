@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the zero-heap JSON writer and top-level reader
@@ -187,7 +187,7 @@ void test_rfc8259_literal_names(void)
 }
 
 // Read one string member into @p out; returns what the reader reported.
-static embed_bool get_str(const char *doc, const char *key, char *out, size_t cap)
+static embed_bool get_str(const char *doc, const char *key, char *out, embed_word cap)
 {
     JsonV.get_str_args.json = doc;
     JsonV.get_str_args.key = key;
@@ -513,7 +513,7 @@ void test_rfc8259_s7_a_malformed_string_is_refused(void)
         "{\"j\\x\":1,\"k\":\"\"}", "{\"j\":\"a\\",       "{\"j\":\"a",           "{\"j",
     };
     char out[16];
-    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
     {
         TEST_ASSERT_FALSE_MESSAGE(get_str(ROWS[row], "k", out, sizeof(out)), ROWS[row]);
     }
@@ -566,12 +566,12 @@ void test_the_reader_steps_past_each_value(void)
         "\"k\":\"v\"",
     };
     char out[8];
-    for (size_t row = 0u; row < sizeof(FOUND) / sizeof(FOUND[0]); row++)
+    for (embed_word row = 0u; row < sizeof(FOUND) / sizeof(FOUND[0]); row++)
     {
         TEST_ASSERT_TRUE_MESSAGE(get_str(FOUND[row], "k", out, sizeof(out)), FOUND[row]);
         TEST_ASSERT_EQUAL_STRING("v", out);
     }
-    for (size_t row = 0u; row < sizeof(LOST) / sizeof(LOST[0]); row++)
+    for (embed_word row = 0u; row < sizeof(LOST) / sizeof(LOST[0]); row++)
     {
         TEST_ASSERT_FALSE_MESSAGE(get_str(LOST[row], "k", out, sizeof(out)), LOST[row]);
     }
@@ -608,7 +608,7 @@ void test_rfc8259_s6_get_int_takes_a_whole_integer_only(void)
         "{\"n\":0x10}",  "{\"n\":-99999999999999999999}",
     };
     long n = 7;
-    for (size_t row = 0u; row < sizeof(REFUSED) / sizeof(REFUSED[0]); row++)
+    for (embed_word row = 0u; row < sizeof(REFUSED) / sizeof(REFUSED[0]); row++)
     {
         TEST_ASSERT_FALSE_MESSAGE(get_int(REFUSED[row], &n), REFUSED[row]);
         TEST_ASSERT_EQUAL_INT64(7, n);
@@ -641,7 +641,7 @@ void test_a_writer_keeps_whole_pieces(void)
     char buffer[32];
     protocore_json_writer w;
     static const unsigned long LARGEST = ~0ul;
-    for (size_t cap = 2u; cap < sizeof(buffer); cap++)
+    for (embed_word cap = 2u; cap < sizeof(buffer); cap++)
     {
         JsonV.init_args.w = &w;
         JsonV.init_args.buf = buffer;
@@ -670,7 +670,7 @@ void test_a_writer_keeps_whole_pieces(void)
     }
     TEST_ASSERT_EQUAL_STRING(sizeof(long) == 8u ? "[18446744073709551615" : "[4294967295", buffer);
     static const char *const NONE[2] = {NULL, ""};
-    for (size_t row = 0u; row < 2u; row++)
+    for (embed_word row = 0u; row < 2u; row++)
     {
         protocore_json_writer *raw = wr();
         JsonV.put_raw_args.w = raw;
@@ -800,7 +800,7 @@ void test_rfc8259_s6_get_double_takes_each_form_of_a_number(void)
                                       "{\"n\":2e3}", "{\"n\":25E-1}", "{\"n\":1.5e+2 }",
                                       "{\"n\":-0}"};
     static const double WANT[] = {0.0, -1.5, 1300819380.25, 2000.0, 2.5, 150.0, 0.0};
-    for (size_t row = 0u; row < sizeof(DOC) / sizeof(DOC[0]); row++)
+    for (embed_word row = 0u; row < sizeof(DOC) / sizeof(DOC[0]); row++)
     {
         double got = 7.0;
         TEST_ASSERT_TRUE_MESSAGE(get_double(DOC[row], &got), DOC[row]);
@@ -810,7 +810,7 @@ void test_rfc8259_s6_get_double_takes_each_form_of_a_number(void)
         "{\"n\":}",   "{\"n\":-}",  "{\"n\":01}", "{\"n\":.5}",    "{\"n\":1.}",   "{\"n\":1e}", "{\"n\":1e+}",
         "{\"n\":1x}", "{\"n\":+1}", "{\"n\":1.5", "{\"n\":\"1\"}", "{\"n\":true}", "{\"m\":1}",  "{\"n\":1.2.3}",
     };
-    for (size_t row = 0u; row < sizeof(REFUSED) / sizeof(REFUSED[0]); row++)
+    for (embed_word row = 0u; row < sizeof(REFUSED) / sizeof(REFUSED[0]); row++)
     {
         double got = 7.0;
         TEST_ASSERT_FALSE_MESSAGE(get_double(REFUSED[row], &got), REFUSED[row]);
@@ -835,11 +835,11 @@ void test_lacks_needs_a_whole_object(void)
         "",        "[]",       "{",        "{\"n\":1}",  "{\"a\":1,\"n\":null}", "{\"n\"}",
         "{\"a\"}", "{\"a\":}", "{\"a\":1", "{\"a\":1,}", "{\"a\":1 \"b\":2}",
     };
-    for (size_t row = 0u; row < sizeof(WITHOUT) / sizeof(WITHOUT[0]); row++)
+    for (embed_word row = 0u; row < sizeof(WITHOUT) / sizeof(WITHOUT[0]); row++)
     {
         TEST_ASSERT_TRUE_MESSAGE(lacks(WITHOUT[row], "n"), WITHOUT[row]);
     }
-    for (size_t row = 0u; row < sizeof(OTHER) / sizeof(OTHER[0]); row++)
+    for (embed_word row = 0u; row < sizeof(OTHER) / sizeof(OTHER[0]); row++)
     {
         TEST_ASSERT_FALSE_MESSAGE(lacks(OTHER[row], "n"), OTHER[row]);
     }

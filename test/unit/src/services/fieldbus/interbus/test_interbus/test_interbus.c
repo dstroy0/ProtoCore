@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the INTERBUS summation-frame codec (services/fieldbus/interbus/interbus.h).
@@ -65,7 +65,7 @@ void test_frame_layout(void)
     InterbusV.build_args.out = out;
     InterbusV.build_args.cap = sizeof(out);
     Interbus.build(interbus_work);
-    size_t n = InterbusV.n;
+    embed_word n = InterbusV.n;
     TEST_ASSERT_EQUAL_size_t(8u, n); // 2 + 2*2 + 2
 
     static const uint8_t HEAD[6] = {0xFF, 0xFF, 0x12, 0x34, 0x56, 0x78};
@@ -95,7 +95,7 @@ void test_zero_word_frame(void)
     InterbusV.build_args.out = out;
     InterbusV.build_args.cap = sizeof(out);
     Interbus.build(interbus_work);
-    size_t n = InterbusV.n;
+    embed_word n = InterbusV.n;
     TEST_ASSERT_EQUAL_size_t(4u, n);
     TEST_ASSERT_EQUAL_HEX8(0xFFu, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0xFFu, out[1]);
@@ -105,7 +105,7 @@ void test_zero_word_frame(void)
     TEST_ASSERT_EQUAL_HEX16(0x0000u, InterbusV.value);
 
     uint16_t words[4];
-    size_t count = 99;
+    embed_word count = 99;
     InterbusV.parse_args.frame = out;
     InterbusV.parse_args.len = n;
     InterbusV.parse_args.out_words = words;
@@ -120,7 +120,7 @@ void test_zero_word_frame(void)
 void test_round_trip(void)
 {
     static const uint16_t WORDS[6] = {0x0000, 0xFFFF, 0x00FF, 0xFF00, 0x8001, 0x1234};
-    for (size_t n = 0; n <= sizeof(WORDS) / sizeof(WORDS[0]); n++)
+    for (embed_word n = 0; n <= sizeof(WORDS) / sizeof(WORDS[0]); n++)
     {
         uint8_t frame[32];
         InterbusV.build_args.words = n ? WORDS : NULL;
@@ -128,11 +128,11 @@ void test_round_trip(void)
         InterbusV.build_args.out = frame;
         InterbusV.build_args.cap = sizeof(frame);
         Interbus.build(interbus_work);
-        size_t len = InterbusV.n;
+        embed_word len = InterbusV.n;
         TEST_ASSERT_EQUAL_size_t(4u + n * 2u, len);
 
         uint16_t got[8];
-        size_t count = 0;
+        embed_word count = 0;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
         InterbusV.parse_args.frame = frame;
         InterbusV.parse_args.len = len;
@@ -142,7 +142,7 @@ void test_round_trip(void)
         Interbus.parse(interbus_work);
         TEST_ASSERT_TRUE(InterbusV.ok);
         TEST_ASSERT_EQUAL_size_t(n, count);
-        for (size_t w = 0; w < n; w++)
+        for (embed_word w = 0; w < n; w++)
         {
             TEST_ASSERT_EQUAL_HEX16(WORDS[w], got[w]);
         }
@@ -160,9 +160,9 @@ void test_single_bit_corruption_is_refused(void)
     InterbusV.build_args.out = frame;
     InterbusV.build_args.cap = sizeof(frame);
     Interbus.build(interbus_work);
-    size_t len = InterbusV.n;
+    embed_word len = InterbusV.n;
 
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         for (int bit = 0; bit < 8; bit += 3) // bits 0, 3, 6 of every octet
         {
@@ -170,7 +170,7 @@ void test_single_bit_corruption_is_refused(void)
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (len));
             bad[i] ^= (uint8_t)(1u << bit);
             uint16_t got[4];
-            size_t count = 0;
+            embed_word count = 0;
             InterbusV.parse_args.frame = bad;
             InterbusV.parse_args.len = len;
             InterbusV.parse_args.out_words = got;
@@ -193,10 +193,10 @@ void test_open_ring_is_refused(void)
     InterbusV.build_args.out = frame;
     InterbusV.build_args.cap = sizeof(frame);
     Interbus.build(interbus_work);
-    size_t len = InterbusV.n;
+    embed_word len = InterbusV.n;
 
     uint16_t got[4];
-    size_t count = 0;
+    embed_word count = 0;
     InterbusV.parse_args.frame = frame;
     InterbusV.parse_args.len = len;
     InterbusV.parse_args.out_words = got;
@@ -226,11 +226,11 @@ void test_parse_refuses_malformed_lengths(void)
     InterbusV.build_args.out = frame;
     InterbusV.build_args.cap = sizeof(frame);
     Interbus.build(interbus_work);
-    size_t len = InterbusV.n;
+    embed_word len = InterbusV.n;
     TEST_ASSERT_EQUAL_size_t(8u, len);
 
     uint16_t got[4];
-    size_t count = 0;
+    embed_word count = 0;
     InterbusV.parse_args.frame = frame;
     InterbusV.parse_args.len = 7;
     InterbusV.parse_args.out_words = got;

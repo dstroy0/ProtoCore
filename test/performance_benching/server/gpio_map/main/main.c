@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the GPIO pin-mapper / browser diag core (server/signaling/gpio_map):
@@ -44,7 +44,7 @@ static int32_t gpio_json(const protocore_gpio_pin *pins, uint8_t count, char *ou
 }
 
 /** @brief Parse `pin=<n>&level=<0|1>` out of @p body into @p pin and @p level. */
-static embed_bool gpio_parse_set(const char *body, size_t len, uint8_t *pin, uint8_t *level)
+static embed_bool gpio_parse_set(const char *body, embed_word len, uint8_t *pin, uint8_t *level)
 {
     GpioMapV.parse_args.body = body;
     GpioMapV.parse_args.len = len;
@@ -79,14 +79,14 @@ void dbench_run(void)
 
     // A well-formed control body straight out of the parser's unit test.
     static const char body[] = "pin=2&level=1";
-    static const size_t body_len = sizeof(body) - 1;
+    static const embed_word body_len = sizeof(body) - 1;
 
     static char json[PROTOCORE_GPIO_JSON_BUF];
 
     for (;;)
     {
         DBENCH_BANNER("gpio_map");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile embed_bool bsink = EMBED_FALSE;
         volatile const char *csink = NULL;
 
@@ -96,11 +96,11 @@ void dbench_run(void)
         // Serialize the whole pin table to JSON (the browser GET path). This is the heaviest op
         // (per-pin fmtbuf formatting). Thus bench it two ways: cyc/op and throughput over the bytes it
         // emits.
-        DBENCH_OP("GpioMap.json (4 pins)", 20000, sink = (size_t)gpio_json(pins, kCount, json, sizeof(json)));
+        DBENCH_OP("GpioMap.json (4 pins)", 20000, sink = (embed_word)gpio_json(pins, kCount, json, sizeof(json)));
         {
             int32_t _n = gpio_json(pins, kCount, json, sizeof(json));
-            DBENCH_BULK("GpioMap.json bytes", 20000, (size_t)_n,
-                        sink = (size_t)gpio_json(pins, kCount, json, sizeof(json)));
+            DBENCH_BULK("GpioMap.json bytes", 20000, (embed_word)_n,
+                        sink = (embed_word)gpio_json(pins, kCount, json, sizeof(json)));
         }
 
         // Parse the control POST body `pin=2&level=1` (the browser POST path); large N.

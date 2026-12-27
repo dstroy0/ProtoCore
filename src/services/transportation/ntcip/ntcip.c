@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,34 +22,36 @@ EMBED_BEGIN_DECLS
 // --- NTCIP 1202 Actuated Signal Controller ---
 // asc(1206.4.2.1) phase(1) ...
 const uint32_t NTCIP_1202_MAX_PHASES[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 1, 1, 1};
-const size_t NTCIP_1202_MAX_PHASES_LEN = sizeof(NTCIP_1202_MAX_PHASES) / sizeof(NTCIP_1202_MAX_PHASES[0]);
+const embed_word NTCIP_1202_MAX_PHASES_LEN = sizeof(NTCIP_1202_MAX_PHASES) / sizeof(NTCIP_1202_MAX_PHASES[0]);
 
 // phaseMinimumGreen: phaseTable(2) entry(1) col(4)
 const uint32_t NTCIP_1202_PHASE_MIN_GREEN[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 1, 2, 1, 4};
-const size_t NTCIP_1202_PHASE_MIN_GREEN_LEN =
+const embed_word NTCIP_1202_PHASE_MIN_GREEN_LEN =
     sizeof(NTCIP_1202_PHASE_MIN_GREEN) / sizeof(NTCIP_1202_PHASE_MIN_GREEN[0]);
 
 // phaseStatusGroupGreens: phaseStatusGroup(5) table(2) entry(1) col(4)
 const uint32_t NTCIP_1202_PHASE_STATUS[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 1, 5, 2, 1, 4};
-const size_t NTCIP_1202_PHASE_STATUS_LEN = sizeof(NTCIP_1202_PHASE_STATUS) / sizeof(NTCIP_1202_PHASE_STATUS[0]);
+const embed_word NTCIP_1202_PHASE_STATUS_LEN = sizeof(NTCIP_1202_PHASE_STATUS) / sizeof(NTCIP_1202_PHASE_STATUS[0]);
 
 // --- NTCIP 1203 Dynamic Message Sign ---
 // dms(1206.4.2.3) dmsSignCfg(1) dmsMaxMultiStringLength(9)
 const uint32_t NTCIP_1203_DMS_MAX_LENGTH[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 3, 1, 9};
-const size_t NTCIP_1203_DMS_MAX_LENGTH_LEN = sizeof(NTCIP_1203_DMS_MAX_LENGTH) / sizeof(NTCIP_1203_DMS_MAX_LENGTH[0]);
+const embed_word NTCIP_1203_DMS_MAX_LENGTH_LEN =
+    sizeof(NTCIP_1203_DMS_MAX_LENGTH) / sizeof(NTCIP_1203_DMS_MAX_LENGTH[0]);
 
 // dmsMessageMultiString: dmsMessage(5) table(8) entry(1) col(3)
 const uint32_t NTCIP_1203_DMS_MESSAGE_MULTI[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2, 3, 5, 8, 1, 3};
-const size_t NTCIP_1203_DMS_MESSAGE_MULTI_LEN =
+const embed_word NTCIP_1203_DMS_MESSAGE_MULTI_LEN =
     sizeof(NTCIP_1203_DMS_MESSAGE_MULTI) / sizeof(NTCIP_1203_DMS_MESSAGE_MULTI[0]);
 
-size_t protocore_ntcip_oid(const uint32_t *root, size_t root_len, uint32_t index, uint32_t *out, size_t out_cap)
+embed_word protocore_ntcip_oid(const uint32_t *root, embed_word root_len, uint32_t index, uint32_t *out,
+                               embed_word out_cap)
 {
     if (!root || !out || root_len == 0 || root_len + 1 > out_cap)
     {
         return 0;
     }
-    for (size_t i = 0; i < root_len; i++)
+    for (embed_word i = 0; i < root_len; i++)
     {
         out[i] = root[i];
     }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,26 +38,26 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const uint8_t *bytes;
-    size_t len;
+    embed_word len;
 } InterbusFcsArgs;
 
 /** @brief What build takes: words, word_count, out, cap. */
 typedef struct
 {
     const uint16_t *words; ///< the concatenated device data words (big-endian on the wire)
-    size_t word_count;     ///< number of 16-bit words across all device slices
+    embed_word word_count; ///< number of 16-bit words across all device slices
     uint8_t *out;          ///< output byte buffer
-    size_t cap;            ///< its capacity
+    embed_word cap;        ///< its capacity
 } InterbusBuildArgs;
 
 /** @brief What parse takes: frame, len, out_words, max_words, ... */
 typedef struct
 {
-    const uint8_t *frame; ///< the received frame
-    size_t len;           ///< its length
-    uint16_t *out_words;  ///< buffer for the decoded 16-bit words
-    size_t max_words;     ///< its capacity (in words)
-    size_t *out_count;    ///< set to the number of words decoded
+    const uint8_t *frame;  ///< the received frame
+    embed_word len;        ///< its length
+    uint16_t *out_words;   ///< buffer for the decoded 16-bit words
+    embed_word max_words;  ///< its capacity (in words)
+    embed_word *out_count; ///< set to the number of words decoded
 } InterbusParseArgs;
 
 /**
@@ -102,7 +102,7 @@ typedef struct
     InterbusParseArgs parse_args;
     embed_bool ok;
     uint16_t value;
-    size_t n;
+    embed_word n;
 } InterbusVars;
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -45,7 +45,7 @@ void protocore_ad9238_build_write(const uint8_t *work)
     uint16_t reg_addr = Ad9238V.build_write_args.reg_addr;
     uint8_t value = Ad9238V.build_write_args.value;
     uint8_t *out = Ad9238V.build_write_args.out;
-    size_t cap = Ad9238V.build_write_args.cap;
+    embed_word cap = Ad9238V.build_write_args.cap;
 
     if (!out || cap < 3)
     {
@@ -75,7 +75,7 @@ void protocore_ad9238_build_read(const uint8_t *work)
     (void)work;
     uint16_t reg_addr = Ad9238V.build_read_args.reg_addr;
     uint8_t *out = Ad9238V.build_read_args.out;
-    size_t cap = Ad9238V.build_read_args.cap;
+    embed_word cap = Ad9238V.build_read_args.cap;
 
     if (!out || cap < 2)
     {
@@ -103,7 +103,7 @@ void protocore_ad9238_build_transfer(const uint8_t *work)
 {
     (void)work;
     uint8_t *out = Ad9238V.build_transfer_args.out;
-    size_t cap = Ad9238V.build_transfer_args.cap;
+    embed_word cap = Ad9238V.build_transfer_args.cap;
 
     Ad9238V.build_write_args.reg_addr = (uint16_t)AD9238_REG_DEVICE_UPDATE;
     Ad9238V.build_write_args.value = 0x01;

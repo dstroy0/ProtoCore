@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,8 +47,8 @@ typedef struct
  * @param cap        the capacity of @p out, in bytes.
  * @return length written (excl NUL), or 0 on overflow.
  */
-size_t protocore_openadr_event(const char *program_id, const char *event_name, const OpenAdrInterval *intervals,
-                               size_t count, char *out, size_t cap);
+embed_word protocore_openadr_event(const char *program_id, const char *event_name, const OpenAdrInterval *intervals,
+                                   embed_word count, char *out, embed_word cap);
 
 /**
  * @brief Build an OpenADR 3.0 report JSON object (one reading for one resource).
@@ -61,8 +61,8 @@ size_t protocore_openadr_event(const char *program_id, const char *event_name, c
  * @param cap           the capacity of @p out, in bytes.
  * @return length written (excl NUL), or 0 on overflow.
  */
-size_t protocore_openadr_report(const char *program_id, const char *event_id, const char *resource_name, double value,
-                                uint32_t timestamp, char *out, size_t cap);
+embed_word protocore_openadr_report(const char *program_id, const char *event_id, const char *resource_name,
+                                    double value, uint32_t timestamp, char *out, embed_word cap);
 
 EMBED_END_DECLS
 

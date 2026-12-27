@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,7 +28,7 @@ void protocore_interbus_fcs(const uint8_t *work)
 {
     (void)work;
     const uint8_t *bytes = InterbusV.fcs_args.bytes;
-    size_t len = InterbusV.fcs_args.len;
+    embed_word len = InterbusV.fcs_args.len;
 
     // CRC-16/CCITT-FALSE: poly 0x1021, init 0xFFFF, no reflection, xorout 0 - cataloged as CRC-16/IBM-3740.
     CrcV.args.params = &PROTOCORE_CRC16_IBM_3740;
@@ -41,25 +41,25 @@ void protocore_interbus_fcs(const uint8_t *work)
 void protocore_interbus_build(const uint8_t *work)
 {
     const uint16_t *words = InterbusV.build_args.words;
-    size_t word_count = InterbusV.build_args.word_count;
+    embed_word word_count = InterbusV.build_args.word_count;
     uint8_t *out = InterbusV.build_args.out;
-    size_t cap = InterbusV.build_args.cap;
+    embed_word cap = InterbusV.build_args.cap;
 
     if (!out || (word_count && !words))
     {
         InterbusV.n = 0;
         return;
     }
-    size_t n = 2 + word_count * 2 + 2; // loopback + words + FCS
+    embed_word n = 2 + word_count * 2 + 2; // loopback + words + FCS
     if (n > cap)
     {
         InterbusV.n = 0;
         return;
     }
-    size_t i = 0;
+    embed_word i = 0;
     out[i++] = (uint8_t)(PROTOCORE_INTERBUS_LOOPBACK >> 8);
     out[i++] = (uint8_t)PROTOCORE_INTERBUS_LOOPBACK;
-    for (size_t w = 0; w < word_count; w++)
+    for (embed_word w = 0; w < word_count; w++)
     {
         out[i++] = (uint8_t)(words[w] >> 8); // big-endian
         out[i++] = (uint8_t)words[w];
@@ -76,10 +76,10 @@ void protocore_interbus_build(const uint8_t *work)
 void protocore_interbus_parse(const uint8_t *work)
 {
     const uint8_t *frame = InterbusV.parse_args.frame;
-    size_t len = InterbusV.parse_args.len;
+    embed_word len = InterbusV.parse_args.len;
     uint16_t *out_words = InterbusV.parse_args.out_words;
-    size_t max_words = InterbusV.parse_args.max_words;
-    size_t *out_count = InterbusV.parse_args.out_count;
+    embed_word max_words = InterbusV.parse_args.max_words;
+    embed_word *out_count = InterbusV.parse_args.out_count;
 
     if (!frame || !out_words || !out_count || len < 4) // loopback + FCS minimum
     {
@@ -96,7 +96,7 @@ void protocore_interbus_parse(const uint8_t *work)
         InterbusV.ok = EMBED_FALSE;
         return;
     }
-    size_t word_count = (len - 4) / 2;
+    embed_word word_count = (len - 4) / 2;
     if (word_count > max_words)
     {
         InterbusV.ok = EMBED_FALSE;
@@ -112,7 +112,7 @@ void protocore_interbus_parse(const uint8_t *work)
         InterbusV.ok = EMBED_FALSE;
         return;
     }
-    for (size_t w = 0; w < word_count; w++)
+    for (embed_word w = 0; w < word_count; w++)
     {
         out_words[w] = (uint16_t)((frame[2 + w * 2] << 8) | frame[2 + w * 2 + 1]);
     }

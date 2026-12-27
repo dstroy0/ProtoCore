@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -63,8 +63,8 @@ EMBED_BEGIN_DECLS
 /** @brief Where a built message list lands. */
 typedef struct
 {
-    char *buf;  ///< the buffer a build writes the message list into
-    size_t cap; ///< how much room it has, the NUL included
+    char *buf;      ///< the buffer a build writes the message list into
+    embed_word cap; ///< how much room it has, the NUL included
 } WampOutArgs;
 
 /** @brief The ids a message names: integers in 1..2^53 (WAMP sec 2.1.2). */
@@ -96,10 +96,10 @@ typedef struct
 /** @brief One received message list and the element position a read names (WAMP sec 3.3). */
 typedef struct
 {
-    const char *msg; ///< the received message, a NUL-terminated JSON list
-    size_t index;    ///< the element a read names, 0 being the message type code
-    char *uri_out;   ///< where a URI read copies the element, quotes stripped
-    size_t uri_cap;  ///< how much room that has, the NUL included
+    const char *msg;    ///< the received message, a NUL-terminated JSON list
+    embed_word index;   ///< the element a read names, 0 being the message type code
+    char *uri_out;      ///< where a URI read copies the element, quotes stripped
+    embed_word uri_cap; ///< how much room that has, the NUL included
 } WampParseArgs;
 
 /**
@@ -168,7 +168,7 @@ typedef struct
     WampPayloadArgs payload; ///< the dicts and the payload lists a message carries
     WampParseArgs parse;     ///< the received message and the element a read names
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint64_t u64;
     int32_t i32;
     const char *text;

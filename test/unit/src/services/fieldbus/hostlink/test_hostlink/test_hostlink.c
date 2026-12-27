@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Omron Host Link (C-mode) frame codec (services/fieldbus/hostlink/hostlink.h).
@@ -73,7 +73,7 @@ void test_read_command_frame(void)
     HostlinkV.build_read_args.address = 0;
     HostlinkV.build_read_args.count = 10;
     Hostlink.build_read(hostlink_work);
-    size_t n = HostlinkV.n;
+    embed_word n = HostlinkV.n;
     TEST_ASSERT_EQUAL_size_t(17u, n);
     TEST_ASSERT_EQUAL_STRING("@00RD0000001057*\r", buf);
     TEST_ASSERT_EQUAL_CHAR('\0', buf[n]); // the frame is usable as a C string
@@ -98,7 +98,7 @@ void test_write_command_frame(void)
     HostlinkV.build_write_args.words = WORDS;
     HostlinkV.build_write_args.word_count = 1;
     Hostlink.build_write(hostlink_work);
-    size_t n = HostlinkV.n;
+    embed_word n = HostlinkV.n;
     TEST_ASSERT_EQUAL_size_t(17u, n);
     TEST_ASSERT_EQUAL_STRING("@00WR0100ABCD40*\r", buf);
 }
@@ -183,7 +183,7 @@ void test_build_parse_round_trip(void)
         HostlinkV.build_args.text = TEXT;
         HostlinkV.build_args.text_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TEXT), .cap = MMGR_CARCER_MAX);
         Hostlink.build(hostlink_work);
-        size_t n = HostlinkV.n;
+        embed_word n = HostlinkV.n;
         TEST_ASSERT_EQUAL_size_t(15u, n);
         TEST_ASSERT_EQUAL_CHAR('0' + (node / 10), buf[1]);
         TEST_ASSERT_EQUAL_CHAR('0' + (node % 10), buf[2]);
@@ -228,7 +228,7 @@ void test_fcs_rendering_and_acceptance(void)
     HostlinkV.build_args.text = "x";
     HostlinkV.build_args.text_len = 1;
     Hostlink.build(hostlink_work);
-    size_t n = HostlinkV.n;
+    embed_word n = HostlinkV.n;
     TEST_ASSERT_EQUAL_size_t(10u, n);
     TEST_ASSERT_EQUAL_STRING("@00RDx2E*\r", buf);
 
@@ -261,8 +261,8 @@ void test_single_character_corruption_is_refused(void)
     HostlinkV.build_args.text = "00001234";
     HostlinkV.build_args.text_len = 8;
     Hostlink.build(hostlink_work);
-    size_t n = HostlinkV.n;
-    for (size_t i = 0; i < n - 2; i++) // everything up to but not including "*\r"
+    embed_word n = HostlinkV.n;
+    for (embed_word i = 0; i < n - 2; i++) // everything up to but not including "*\r"
     {
         char bad[32];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (frame), .bytes = (n));
@@ -291,7 +291,7 @@ void test_parse_rejects_bad_framing(void)
         "@00RD57*",            // shorter than nine characters
         "",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         HostlinkV.parse_args.buf = BAD[i];
         HostlinkV.parse_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX);
@@ -356,7 +356,7 @@ void test_end_code_guards(void)
     HostlinkV.build_args.text = "1A";
     HostlinkV.build_args.text_len = 2;
     Hostlink.build(hostlink_work);
-    size_t n = HostlinkV.n;
+    embed_word n = HostlinkV.n;
     HostlinkV.parse_args.buf = buf;
     HostlinkV.parse_args.len = n;
     HostlinkV.parse_args.out = &f;

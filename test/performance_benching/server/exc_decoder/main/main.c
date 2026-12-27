@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the ESP32 panic / exception decoder (server/exc_decoder):
@@ -37,7 +37,7 @@ static embed_bool exc_parse(const char *text, ExcInfo *info)
 }
 
 /** @brief Serialize the decoded panic @p info into @p out; the bytes written. */
-static size_t exc_json(ExcInfo *info, char *out, size_t cap)
+static embed_word exc_json(ExcInfo *info, char *out, embed_word cap)
 {
     ExcV.parse_args.info = info;
     ExcV.out_args.out = out;
@@ -62,7 +62,7 @@ void dbench_run(void)
                         "0x00000000\n"
                         "\n"
                         "Backtrace: 0x400d1234:0x3ffb2200 0x400d5678:0x3ffb2220 0x400d9abc:0x3ffb2240\n";
-    const size_t PANIC_LEN = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (PANIC), .cap = MMGR_CARCER_MAX);
+    const embed_word PANIC_LEN = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (PANIC), .cap = MMGR_CARCER_MAX);
 
     // Backtrace-only text (no register dump): exercises the "PC falls back to frames[0]" path -
     // lifted from test_backtrace_only_and_corrupted, including the trailing corruption marker.
@@ -77,7 +77,7 @@ void dbench_run(void)
         DBENCH_BANNER("exc_decoder");
 
         volatile embed_bool sinkb = EMBED_FALSE;
-        volatile size_t sinksz = 0;
+        volatile embed_word sinksz = 0;
 
         DBENCH_BULK("Exc.parse (full dump)", 20000, PANIC_LEN, sinkb ^= exc_parse(PANIC, &info_full));
 

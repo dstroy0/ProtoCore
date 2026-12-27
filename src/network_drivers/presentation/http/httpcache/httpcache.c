@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,7 +16,7 @@
 
 EMBED_BEGIN_DECLS
 
-static const size_t CC_SENT = (size_t)-1; // overflow sentinel threaded through the emitters
+static const embed_word CC_SENT = (embed_word)-1; // overflow sentinel threaded through the emitters
 
 // The entries that this file calls before their definitions. --- the entries
 // -----------------------------------------------------------
@@ -51,7 +51,7 @@ void protocore_httpcache_control_init(const uint8_t *work)
 
 // --- build -----------------------------------------------------------------
 
-static size_t cc_emit_uint(char *buf, size_t cap, size_t n, unsigned v)
+static embed_word cc_emit_uint(char *buf, embed_word cap, embed_word n, unsigned v)
 {
     char rev[10];
     int ri = 0;
@@ -67,7 +67,7 @@ static size_t cc_emit_uint(char *buf, size_t cap, size_t n, unsigned v)
             v /= 10;
         }
     }
-    if (n + (size_t)ri > cap)
+    if (n + (embed_word)ri > cap)
     {
         return CC_SENT;
     }
@@ -75,18 +75,18 @@ static size_t cc_emit_uint(char *buf, size_t cap, size_t n, unsigned v)
     {
         buf[n + k] = rev[ri - 1 - k];
     }
-    return n + (size_t)ri;
+    return n + (embed_word)ri;
 }
 
 // Emit one bare token (with the ", " separator before all but the first).
-static size_t cc_tok(char *buf, size_t cap, size_t n, embed_bool *first, const char *tok)
+static embed_word cc_tok(char *buf, embed_word cap, embed_word n, embed_bool *first, const char *tok)
 {
     if (n == CC_SENT)
     {
         return CC_SENT;
     }
-    size_t tlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tok, .cap = cap);
-    size_t need = (*first ? 0 : 2) + tlen;
+    embed_word tlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tok, .cap = cap);
+    embed_word need = (*first ? 0 : 2) + tlen;
     if (n + need > cap)
     {
         return CC_SENT;
@@ -102,7 +102,7 @@ static size_t cc_tok(char *buf, size_t cap, size_t n, embed_bool *first, const c
 }
 
 // Emit "key=value".
-static size_t cc_kv(char *buf, size_t cap, size_t n, embed_bool *first, const char *key, long v)
+static embed_word cc_kv(char *buf, embed_word cap, embed_word n, embed_bool *first, const char *key, long v)
 {
     n = cc_tok(buf, cap, n, first, key);
     if (n == CC_SENT || n >= cap)
@@ -117,7 +117,7 @@ void protocore_httpcache_control_build(const uint8_t *work)
 {
     (void)work;
     char *buf = HttpcacheV.control_build_args.buf;
-    size_t cap = HttpcacheV.control_build_args.cap;
+    embed_word cap = HttpcacheV.control_build_args.cap;
     const protocore_cache_control *cc = HttpcacheV.control_build_args.cc;
 
     if (!buf || !cc || cap == 0)
@@ -125,7 +125,7 @@ void protocore_httpcache_control_build(const uint8_t *work)
         HttpcacheV.n = 0;
         return;
     }
-    size_t n = 0;
+    embed_word n = 0;
     embed_bool first = EMBED_TRUE;
 
     if (cc->cc_public)
@@ -209,9 +209,9 @@ void protocore_httpcache_control_build(const uint8_t *work)
 // --- parse -----------------------------------------------------------------
 
 // Case-insensitive compare of [s,s+len) to the (lowercase) NUL-terminated @p target.
-static embed_bool cc_ci_eq(const char *s, size_t len, const char *target)
+static embed_bool cc_ci_eq(const char *s, embed_word len, const char *target)
 {
-    size_t i = 0;
+    embed_word i = 0;
     for (; i < len && target[i]; i++)
     {
         char c = s[i];
@@ -229,13 +229,13 @@ static embed_bool cc_ci_eq(const char *s, size_t len, const char *target)
 
 // Parse a non-negative delta-seconds from [v,v+vlen) (tolerates surrounding quotes / spaces).
 // Returns the value clamped to INT32_MAX, or -1 if no digits are present.
-static int32_t cc_parse_delta(const char *v, size_t vlen)
+static int32_t cc_parse_delta(const char *v, embed_word vlen)
 {
     if (!v)
     {
         return -1;
     }
-    size_t i = 0;
+    embed_word i = 0;
     while (i < vlen && (v[i] == ' ' || v[i] == '\t' || v[i] == '"'))
     {
         i++;
@@ -262,7 +262,8 @@ static int32_t cc_parse_delta(const char *v, size_t vlen)
     return any ? (int32_t)val : -1;
 }
 
-static embed_bool cc_match(protocore_cache_control *cc, const char *name, size_t nlen, const char *val, size_t vlen)
+static embed_bool cc_match(protocore_cache_control *cc, const char *name, embed_word nlen, const char *val,
+                           embed_word vlen)
 {
     if (cc_ci_eq(name, nlen, "public"))
     {
@@ -337,7 +338,7 @@ static embed_bool cc_match(protocore_cache_control *cc, const char *name, size_t
 
 // Parse one comma-separated directive starting at *i (advancing past it) and apply it; returns true
 // if a known directive matched.
-static embed_bool cache_parse_one_directive(const char *s, size_t len, size_t *i, protocore_cache_control *cc)
+static embed_bool cache_parse_one_directive(const char *s, embed_word len, embed_word *i, protocore_cache_control *cc)
 {
     while (*i < len && (s[*i] == ',' || s[*i] == ' ' || s[*i] == '\t'))
     {
@@ -347,12 +348,12 @@ static embed_bool cache_parse_one_directive(const char *s, size_t len, size_t *i
     {
         return EMBED_FALSE;
     }
-    size_t start = *i;
+    embed_word start = *i;
     while (*i < len && s[*i] != ',')
     {
         (*i)++; // to the next comma
     }
-    size_t end = *i;
+    embed_word end = *i;
     // `end > start` cannot go false: the skip-separators loop above already advanced *i past every
     // leading ',', ' ', and '\t'. Thus s[start] is never one of those, which forces the "to the next
     // comma" loop to advance *i at least one past start - end is always >= start+1 on entry, and
@@ -361,25 +362,25 @@ static embed_bool cache_parse_one_directive(const char *s, size_t len, size_t *i
     {
         end--; // trim trailing OWS
     }
-    size_t eq = start;
+    embed_word eq = start;
     while (eq < end && s[eq] != '=')
     {
         eq++;
     }
-    size_t nlen = (eq < end ? eq : end) - start;
+    embed_word nlen = (eq < end ? eq : end) - start;
     while (nlen > 0 && (s[start + nlen - 1] == ' ' || s[start + nlen - 1] == '\t'))
     {
         nlen--; // trim trailing OWS from name
     }
     const char *val = (eq < end) ? s + eq + 1 : NULL;
-    size_t vlen = (eq < end) ? end - (eq + 1) : 0;
+    embed_word vlen = (eq < end) ? end - (eq + 1) : 0;
     return nlen && cc_match(cc, s + start, nlen, val, vlen);
 }
 
 void protocore_httpcache_control_parse(const uint8_t *work)
 {
     const char *s = HttpcacheV.control_parse_args.s;
-    size_t len = HttpcacheV.control_parse_args.len;
+    embed_word len = HttpcacheV.control_parse_args.len;
     protocore_cache_control *cc = HttpcacheV.control_parse_args.cc;
 
     HttpcacheV.control_init_args.cc = cc;
@@ -390,7 +391,7 @@ void protocore_httpcache_control_parse(const uint8_t *work)
         return;
     }
     embed_bool found = EMBED_FALSE;
-    size_t i = 0;
+    embed_word i = 0;
     while (i < len)
     {
         if (cache_parse_one_directive(s, len, &i, cc))

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -66,7 +66,7 @@ EMBED_BEGIN_DECLS
  * @param arg            the caller's pointer, handed back untouched
  */
 typedef void (*protocore_rtps_submessage_cb)(uint8_t submessage_id, uint8_t flags, const uint8_t *contents,
-                                             size_t contents_len, void *arg);
+                                             embed_word contents_len, void *arg);
 
 /** @brief sec 8.3.3.1 Table 8.14: the Header fields a build stamps, less the protocol and version. */
 typedef struct
@@ -87,15 +87,15 @@ typedef struct
 /** @brief Where a build lays its octets down. */
 typedef struct
 {
-    uint8_t *buf; ///< the buffer a build writes into
-    size_t cap;   ///< how much room it has
+    uint8_t *buf;   ///< the buffer a build writes into
+    embed_word cap; ///< how much room it has
 } RtpsOutArgs;
 
 /** @brief The Message a parse walks, its length supplied by the transport (sec 9.4.1). */
 typedef struct
 {
     const uint8_t *msg; ///< the whole Message, Header first
-    size_t len;         ///< its octet count, over UDP the payload length
+    embed_word len;     ///< its octet count, over UDP the payload length
 } RtpsMessageArgs;
 
 /** @brief Where a parse surfaces each Submessage it walks. */
@@ -142,7 +142,7 @@ typedef struct
     RtpsMessageArgs msg;    ///< what a parse walks
     RtpsSinkArgs sink;      ///< where a parse reports
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } RtpsVars;
 
 /** @brief The operands and the outcome. */

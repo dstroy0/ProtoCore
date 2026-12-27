@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,7 +38,7 @@ static uint32_t pow10u(uint8_t n)
 // RFC 4226 sec 5.2 HOTP(K,C) = Truncate(HMAC-SHA-1(K,C)). C goes in high-order byte first. DT takes the low 4 bits
 // of the last MAC byte as an offset, reads 4 bytes there and masks the top bit. That 31-bit number reduces mod
 // 10^Digit (RFC 4226 sec 5.3). A MAC with no room gives FALSE, and the call writes nothing to @p value.
-static embed_bool hotp_value(const uint8_t *key, size_t keylen, uint64_t counter, uint8_t digit, uint32_t *value)
+static embed_bool hotp_value(const uint8_t *key, embed_word keylen, uint64_t counter, uint8_t digit, uint32_t *value)
 {
     uint8_t c[PROTOCORE_TOTP_C_LEN];
     for (int i = PROTOCORE_TOTP_C_LEN - 1; i >= 0; i--)
@@ -142,7 +142,7 @@ void protocore_totp_base32_decode(const uint8_t *work)
     (void)work;
     const char *b32 = TotpV.secret.b32;
     uint8_t *out = TotpV.secret.out;
-    const size_t cap = TotpV.secret.cap;
+    const embed_word cap = TotpV.secret.cap;
 
     TotpV.i32 = -1;
     if (!b32 || !out)
@@ -151,7 +151,7 @@ void protocore_totp_base32_decode(const uint8_t *work)
     }
     uint32_t buffer = 0;
     int bits = 0;
-    size_t n = 0;
+    embed_word n = 0;
     for (const char *p = b32; *p; p++)
     {
         char ch = *p;

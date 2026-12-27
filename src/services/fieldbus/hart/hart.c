@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,10 +27,10 @@ void protocore_hart_checksum(const uint8_t *work)
 {
     (void)work;
     const uint8_t *bytes = HartV.checksum_args.bytes;
-    size_t len = HartV.checksum_args.len;
+    embed_word len = HartV.checksum_args.len;
 
     uint8_t x = 0;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         x ^= bytes[i];
     }
@@ -41,12 +41,12 @@ void protocore_hart_build(const uint8_t *work)
 {
     uint8_t delimiter = HartV.build_args.delimiter;
     const uint8_t *addr = HartV.build_args.addr;
-    size_t addr_len = HartV.build_args.addr_len;
+    embed_word addr_len = HartV.build_args.addr_len;
     uint8_t command = HartV.build_args.command;
     const uint8_t *data = HartV.build_args.data;
-    size_t data_len = HartV.build_args.data_len;
+    embed_word data_len = HartV.build_args.data_len;
     uint8_t *out = HartV.build_args.out;
-    size_t cap = HartV.build_args.cap;
+    embed_word cap = HartV.build_args.cap;
 
     if (addr_len != 1 && addr_len != 5)
     {
@@ -59,14 +59,14 @@ void protocore_hart_build(const uint8_t *work)
         return;
     }
     // delimiter + addr + command + byte-count + data + checksum
-    size_t n = 1 + addr_len + 1 + 1 + data_len + 1;
+    embed_word n = 1 + addr_len + 1 + 1 + data_len + 1;
     if (n > cap || data_len > 0xFF)
     {
         HartV.n = 0;
         return;
     }
 
-    size_t i = 0;
+    embed_word i = 0;
     out[i++] = delimiter;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + i, .src = addr, .bytes = addr_len);
     i += addr_len;
@@ -88,7 +88,7 @@ void protocore_hart_build(const uint8_t *work)
 void protocore_hart_parse(const uint8_t *work)
 {
     const uint8_t *frame = HartV.parse_args.frame;
-    size_t len = HartV.parse_args.len;
+    embed_word len = HartV.parse_args.len;
     HartFrame *out = HartV.parse_args.out;
 
     if (!frame || !out)
@@ -96,18 +96,18 @@ void protocore_hart_parse(const uint8_t *work)
         HartV.ok = EMBED_FALSE;
         return;
     }
-    size_t addr_len = (frame[0] & HART_DELIM_LONG_ADDR) ? 5 : 1;
+    embed_word addr_len = (frame[0] & HART_DELIM_LONG_ADDR) ? 5 : 1;
     // delimiter + addr + command + byte-count + checksum = minimum with no data
-    size_t min = 1 + addr_len + 1 + 1 + 1;
+    embed_word min = 1 + addr_len + 1 + 1 + 1;
     if (len < min)
     {
         HartV.ok = EMBED_FALSE;
         return;
     }
 
-    size_t bc_idx = 1 + addr_len + 1; // index of the byte-count field
+    embed_word bc_idx = 1 + addr_len + 1; // index of the byte-count field
     uint8_t byte_count = frame[bc_idx];
-    size_t expect = 1 + addr_len + 1 + 1 + byte_count + 1; // full frame incl checksum
+    embed_word expect = 1 + addr_len + 1 + 1 + byte_count + 1; // full frame incl checksum
     if (len < expect)
     {
         HartV.ok = EMBED_FALSE;
@@ -143,7 +143,7 @@ void protocore_hart_ip_build_header(const uint8_t *work)
     uint16_t seq = HartV.ip_build_header_args.seq;
     uint16_t total_len = HartV.ip_build_header_args.total_len;
     uint8_t *out = HartV.ip_build_header_args.out;
-    size_t cap = HartV.ip_build_header_args.cap;
+    embed_word cap = HartV.ip_build_header_args.cap;
 
     if (cap < HARTIP_HEADER_LEN || !out)
     {
@@ -165,7 +165,7 @@ void protocore_hart_ip_parse_header(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = HartV.ip_parse_header_args.buf;
-    size_t len = HartV.ip_parse_header_args.len;
+    embed_word len = HartV.ip_parse_header_args.len;
     HartIpHeader *out = HartV.ip_parse_header_args.out;
 
     if (!buf || !out || len < HARTIP_HEADER_LEN)
@@ -185,7 +185,7 @@ void protocore_hart_ip_parse_header(const uint8_t *work)
     out->status = buf[3];
     out->seq = (uint16_t)((buf[4] << 8) | buf[5]);
     out->total_len = total;
-    out->payload_len = (size_t)(total - HARTIP_HEADER_LEN);
+    out->payload_len = (embed_word)(total - HARTIP_HEADER_LEN);
     out->payload = out->payload_len ? buf + HARTIP_HEADER_LEN : NULL;
     HartV.ok = EMBED_TRUE;
 }

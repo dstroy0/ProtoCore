@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HART / HART-IP codec (services/fieldbus/hart): building and parsing
@@ -44,14 +44,14 @@ void dbench_run(void)
     HartV.build_args.out = parse_frame;
     HartV.build_args.cap = sizeof(parse_frame);
     Hart.build(hart_work);
-    size_t parse_len = HartV.n;
+    embed_word parse_len = HartV.n;
 
     static uint8_t out[64];
 
     for (;;)
     {
         DBENCH_BANNER("hart");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile uint8_t sink8 = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 

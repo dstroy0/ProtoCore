@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,7 +41,7 @@ typedef void (*protocore_log_sink_fn)(uint8_t level, const char *line);
  * It exists to mark a discarded statement's arguments as used. Thus a variable read only by a log
  * does not warn its way into being deleted.
  */
-int protocore_log_discard_args(const mmgr_field *spec, const mmgr_fval *v, size_t nv);
+int protocore_log_discard_args(const mmgr_field *spec, const mmgr_fval *v, embed_word nv);
 
 /** @brief The discarded form: marks arguments used, emits nothing. */
 #define PROTOCORE_LOG_DISCARD(spec, v, nv)                                                                             \
@@ -56,7 +56,7 @@ typedef struct
     uint8_t level;          ///< the severity the line carries
     const mmgr_field *spec; ///< the shape of the message
     const mmgr_fval *v;     ///< the values that fill it
-    size_t nv;              ///< how many
+    embed_word nv;          ///< how many
 } LogFrameArgs;
 
 /**

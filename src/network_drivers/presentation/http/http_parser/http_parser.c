@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -175,14 +175,14 @@ static inline embed_bool is_field_value_char(uint8_t b)
 static void parse_query_params(HttpReq *req)
 {
     const char *qs = req->query;
-    size_t len = req->query_idx;
-    size_t i = 0;
+    embed_word len = req->query_idx;
+    embed_word i = 0;
 
     while (i < len && req->query_count < MAX_QUERY_PARAMS)
     {
         QueryParam *qp = &req->query_params[req->query_count];
-        size_t key_idx = 0;
-        size_t val_idx = 0;
+        embed_word key_idx = 0;
+        embed_word val_idx = 0;
         embed_bool in_val = EMBED_FALSE;
 
         while (i < len)
@@ -259,14 +259,14 @@ static inline void header_key_store(HttpReq *p, char c)
 
 #if PROTOCORE_CAPTURE_LONG_HEADERS
 // True when the name of @p len characters at @p name is @p want. RFC 9110 sec 5.1: a field name has no case.
-static embed_bool header_name_is(const char *name, size_t len, const char *want, size_t want_len)
+static embed_bool header_name_is(const char *name, embed_word len, const char *want, embed_word want_len)
 {
     return (embed_bool)(len == want_len && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = name, .other = want,
                                                       .cap = len, .ci = EMBED_TRUE) == len);
 }
 
 // Point the capture at the buffer of the header @p name, or at no buffer.
-static void long_header_begin(HttpReq *p, const char *name, size_t len)
+static void long_header_begin(HttpReq *p, const char *name, embed_word len)
 {
     p->long_at = NULL;
     p->long_cap = 0u;
@@ -294,14 +294,14 @@ static void long_header_begin(HttpReq *p, const char *name, size_t len)
 
 // Store @p len bytes of the value. False when they do not fit. An Authorization value is an exception. The parser cuts
 // it, and the credential then fails its check.
-static embed_bool long_header_store(HttpReq *p, const char *value, size_t len)
+static embed_bool long_header_store(HttpReq *p, const char *value, embed_word len)
 {
     if (p->long_at == NULL)
     {
         return EMBED_TRUE;
     }
-    const size_t room = (size_t)p->long_cap - 1u - p->long_idx;
-    const size_t take = len < room ? len : room;
+    const embed_word room = (embed_word)p->long_cap - 1u - p->long_idx;
+    const embed_word take = len < room ? len : room;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = p->long_at + p->long_idx, .src = value, .bytes = take);
     // Explicit cast narrows the sum, which the capacity holds within 16 bits
     p->long_idx = (uint16_t)(p->long_idx + take);
@@ -330,8 +330,8 @@ static void long_header_end(HttpReq *p)
     p->long_at = NULL;
 }
 
-embed_bool protocore_http_parser_keep_header(const uint8_t *work, HttpReq *req, const char *name, size_t name_len,
-                                             const char *value, size_t value_len)
+embed_bool protocore_http_parser_keep_header(const uint8_t *work, HttpReq *req, const char *name, embed_word name_len,
+                                             const char *value, embed_word value_len)
 {
     (void)work;
     long_header_begin(req, name, name_len);
@@ -373,10 +373,10 @@ EMBED_STATIC_ASSERT(999999999ULL <= (unsigned long long)(embed_word)-1, "HTTP_LE
 
 // Reads a Content-Length value. RFC 7230 sec 3.3.2: Content-Length = 1*DIGIT. False for an empty value, a non-digit
 // or a run of more than HTTP_LENGTH_DIGITS digits.
-static inline embed_bool content_length_read(const char *text, size_t *value)
+static inline embed_bool content_length_read(const char *text, embed_word *value)
 {
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MAX_VAL_LEN);
-    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = len, .other = "0123456789");
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MAX_VAL_LEN);
+    const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = len, .other = "0123456789");
     // to_ulong wraps on a run that does not fit its word. Thus the read refuses a run past HTTP_LENGTH_DIGITS before
     // it converts, and a length past a 32-bit word never wraps to a short body.
     if (len == 0u || digits != len || len > HTTP_LENGTH_DIGITS)
@@ -384,8 +384,8 @@ static inline embed_bool content_length_read(const char *text, size_t *value)
         *value = 0u;
         return EMBED_FALSE;
     }
-    // Explicit cast puts the word, which holds a count of bytes, into the size_t of the request
-    *value = (size_t)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text, .end = NULL);
+    // Explicit cast puts the word, which holds a count of bytes, into the embed_word of the request
+    *value = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text, .end = NULL);
     return EMBED_TRUE;
 }
 
@@ -398,7 +398,7 @@ static inline void header_line_end(HttpReq *p)
     // Terminate the scratch value. Thus detection sees a clean C string. RFC 9112 sec 5.1: `field-line =
     // field-name ":" OWS field-value OWS`. The value does not include the OWS after the last non-whitespace
     // octet. The code before this drops the OWS at the start.
-    size_t vlen = p->current_token_idx < MAX_VAL_LEN ? p->current_token_idx : MAX_VAL_LEN - 1;
+    embed_word vlen = p->current_token_idx < MAX_VAL_LEN ? p->current_token_idx : MAX_VAL_LEN - 1;
     while (vlen > 0 && (p->cur_val[vlen - 1] == ' ' || p->cur_val[vlen - 1] == '\t'))
     {
         vlen--;
@@ -425,7 +425,7 @@ static inline void header_line_end(HttpReq *p)
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Content-Length", .cap = MAX_KEY_LEN,
                    .ci = EMBED_TRUE))
     {
-        size_t cl = 0;
+        embed_word cl = 0;
         const embed_bool valid = content_length_read(p->cur_val, &cl);
         // A non-numeric value, or a second Content-Length whose value
         // disagrees with the first, is a fatal framing error (request
@@ -496,7 +496,7 @@ static inline void target_part_end(HttpReq *p, char end)
 }
 
 // True when the path so far is @p want, with no case.
-static embed_bool path_so_far_is(const HttpReq *p, const char *want, size_t len)
+static embed_bool path_so_far_is(const HttpReq *p, const char *want, embed_word len)
 {
     return (embed_bool)(p->path_idx == len && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = p->path, .other = want,
                                                          .cap = len, .ci = EMBED_TRUE) == len);
@@ -681,7 +681,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
         {
             // Terminate the scratch key. Thus Host / Content-Length detection works, also when the parser does not
             // store this header (header_count < MAX).
-            size_t k = p->current_token_idx < MAX_KEY_LEN ? p->current_token_idx : MAX_KEY_LEN - 1;
+            embed_word k = p->current_token_idx < MAX_KEY_LEN ? p->current_token_idx : MAX_KEY_LEN - 1;
             p->cur_key[k] = '\0';
             p->parse_state = PARSE_HEADER_VAL;
             p->current_token_idx = 0;
@@ -810,7 +810,7 @@ const char *protocore_http_parser_get_header(const uint8_t *work, const HttpReq 
 #if PROTOCORE_CAPTURE_DAV_HEADERS
     // The entry of the table below has the first MAX_VAL_LEN - 1 characters of these two. The buffer has the whole
     // value, also when the table was full.
-    const size_t key_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = MAX_KEY_LEN);
+    const embed_word key_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = MAX_KEY_LEN);
     if (req->destination[0] != '\0' && header_name_is(key, key_len, "Destination", sizeof("Destination") - 1u))
     {
         return req->destination;
@@ -832,7 +832,7 @@ const char *protocore_http_parser_get_header(const uint8_t *work, const HttpReq 
 }
 
 embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *req, const char *name, char *out,
-                                            size_t out_size)
+                                            embed_word out_size)
 {
     if (out == NULL || out_size == 0)
     {
@@ -852,18 +852,18 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
     {
         return EMBED_FALSE;
     }
-    const size_t clen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c, .cap = MAX_VAL_LEN);
-    const size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name,
-                                   .cap = MAX_VAL_LEN); // a matchable cookie-name span cannot exceed a header value
+    const embed_word clen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c, .cap = MAX_VAL_LEN);
+    const embed_word nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name,
+                                       .cap = MAX_VAL_LEN); // a matchable cookie-name span cannot exceed a header value
 
-    size_t at = 0;
+    embed_word at = 0;
     while (at < clen) // each pair consumes at least its ';'. Thus clen bounds the trips
     {
         const char *semi = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = c + at, .cap = clen - at, .other = ";",
                                       .other_cap = sizeof(";"), .ci = EMBED_FALSE);
-        const size_t stop = semi ? (size_t)(semi - c) : clen;
+        const embed_word stop = semi ? (embed_word)(semi - c) : clen;
 
-        size_t a = at;
+        embed_word a = at;
         while (a < stop && (c[a] == ' ' || c[a] == '\t')) // the OWS this pair opens with
         {
             a++;
@@ -871,19 +871,19 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
 
         const char *eqp = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = c + a, .cap = stop - a, .other = "=",
                                      .other_cap = sizeof("="), .ci = EMBED_FALSE);
-        const size_t eq = eqp ? (size_t)(eqp - c) : stop;
+        const embed_word eq = eqp ? (embed_word)(eqp - c) : stop;
         const embed_bool named = eqp && eq - a == nlen &&
                                  EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = c + a, .other = name, .cap = nlen,
                                             .ci = EMBED_FALSE) == nlen;
         if (named)
         {
-            size_t v = eq + 1u;
-            size_t end = stop;
+            embed_word v = eq + 1u;
+            embed_word end = stop;
             while (end > v && (c[end - 1] == ' ' || c[end - 1] == '\t')) // OWS at the end
             {
                 end--;
             }
-            size_t vlen = end - v;
+            embed_word vlen = end - v;
             if (vlen >= 2u && c[v] == '"' && c[end - 1u] == '"') // a DQUOTE-wrapped cookie-value
             {
                 v++;
@@ -907,7 +907,7 @@ embed_bool protocore_http_parser_get_cookie(const uint8_t *work, const HttpReq *
 // de-facto X-Forwarded-For form). protocore_ip_parse confirms the candidate. Thus "unknown", an obfuscated "_id"
 // identifier (RFC 7239 §6.3), or each malformed token returns false. Returns true, and writes the RFC 5952 canonical
 // address, on success.
-static embed_bool fwd_extract_client(const char *s, size_t n, char *out, size_t cap)
+static embed_bool fwd_extract_client(const char *s, embed_word n, char *out, embed_word cap)
 {
     // Trim the OWS at both ends, and a DQUOTE pair around the value (RFC 7239 quotes the v6+port form).
     while (n > 0 && (*s == ' ' || *s == '\t'))
@@ -930,7 +930,7 @@ static embed_bool fwd_extract_client(const char *s, size_t n, char *out, size_t 
     }
 
     char tok[PROTOCORE_IP_STR_MAX];
-    size_t tlen = 0;
+    embed_word tlen = 0;
     if (s[0] == '[')
     {
         // Bracketed IPv6: take the text between '[' and ']', and ignore a ":port" after it. Reachable. MAX_VAL_LEN-1
@@ -941,7 +941,7 @@ static embed_bool fwd_extract_client(const char *s, size_t n, char *out, size_t 
         // But the code also calls fwd_extract_client() directly on X-Forwarded-For, with no "for=" prefix. Thus all 47
         // bytes are available there. '[' + 46 non-']' content bytes drive tlen to sizeof(tok)-1 (45), and trip the
         // guard on the 46th byte.
-        size_t i = 1;
+        embed_word i = 1;
         for (; i < n && s[i] != ']'; i++)
         {
             if (tlen + 1 >= sizeof(tok))
@@ -962,9 +962,9 @@ static embed_bool fwd_extract_client(const char *s, size_t n, char *out, size_t 
         const char *first_colon = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s, .bytes = n, .val = ':');
         const char *second_colon =
             first_colon ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = first_colon + 1,
-                                                   .bytes = n - (size_t)(first_colon + 1 - s), .val = ':')
+                                                   .bytes = n - (embed_word)(first_colon + 1 - s), .val = ':')
                         : NULL;
-        const size_t take = (first_colon && !second_colon) ? (size_t)(first_colon - s) : n;
+        const embed_word take = (first_colon && !second_colon) ? (embed_word)(first_colon - s) : n;
         if (take == 0 || take + 1 > sizeof(tok))
         {
             return EMBED_FALSE;
@@ -992,9 +992,9 @@ static embed_bool fwd_extract_client(const char *s, size_t n, char *out, size_t 
 // Index just after the DQUOTE that closes the one at @p i. RFC 7230 §3.2.6 gives the grammar:
 // `quoted-string = DQUOTE *( qdtext / quoted-pair ) DQUOTE`, and `quoted-pair = "\" octet`. Thus
 // the closing DQUOTE is the first one with no backslash before it.
-static size_t fwd_skip_quoted(const char *s, size_t n, size_t i)
+static embed_word fwd_skip_quoted(const char *s, embed_word n, embed_word i)
 {
-    size_t at = i + 1u;
+    embed_word at = i + 1u;
     while (at < n) // each trip moves past one quoted-pair
     {
         const char *dq = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = n - at, .other = "\"",
@@ -1003,24 +1003,24 @@ static size_t fwd_skip_quoted(const char *s, size_t n, size_t i)
         {
             return n;
         }
-        const size_t span = (size_t)(dq - (s + at));
+        const embed_word span = (embed_word)(dq - (s + at));
         const char *bs = span ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = span, .other = "\\",
                                            .other_cap = sizeof("\\"), .ci = EMBED_FALSE)
                               : NULL;
         if (!bs)
         {
-            return (size_t)(dq - s) + 1u;
+            return (embed_word)(dq - s) + 1u;
         }
-        at = (size_t)(bs - s) + 2u;
+        at = (embed_word)(bs - s) + 2u;
     }
     return n;
 }
 
 // Index of the first @p stop octet outside a `quoted-string`, or @p n. The parameter @p stop is a one-octet literal.
 // Thus its needle capacity is the octet and its NUL.
-static size_t fwd_split(const char *s, size_t n, const char *stop)
+static embed_word fwd_split(const char *s, embed_word n, const char *stop)
 {
-    size_t at = 0;
+    embed_word at = 0;
     while (at < n) // each trip moves past one `quoted-string`
     {
         const char *hit = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = n - at, .other = stop,
@@ -1029,15 +1029,15 @@ static size_t fwd_split(const char *s, size_t n, const char *stop)
         {
             return n;
         }
-        const size_t span = (size_t)(hit - (s + at));
+        const embed_word span = (embed_word)(hit - (s + at));
         const char *dq = span ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = span, .other = "\"",
                                            .other_cap = sizeof("\""), .ci = EMBED_FALSE)
                               : NULL;
         if (!dq)
         {
-            return (size_t)(hit - s);
+            return (embed_word)(hit - s);
         }
-        at = fwd_skip_quoted(s, n, (size_t)(dq - s));
+        at = fwd_skip_quoted(s, n, (embed_word)(dq - s));
     }
     return n;
 }
@@ -1046,13 +1046,13 @@ static size_t fwd_split(const char *s, size_t n, const char *stop)
 // forwarded-pair = token "=" value, and "the parameter names are case-insensitive". The ABNF puts
 // no OWS around "=" or ";". Thus the name is the whole span before "=" and a longer token ending in
 // it never answers. The value span lands in @p vlen.
-static const char *fwd_param(const char *el, size_t n, const char *name, size_t nlen, size_t *vlen)
+static const char *fwd_param(const char *el, embed_word n, const char *name, embed_word nlen, embed_word *vlen)
 {
-    size_t at = 0;
+    embed_word at = 0;
     while (at < n) // each trip moves past one ';'
     {
-        const size_t stop = at + fwd_split(el + at, n - at, ";");
-        const size_t eq = at + fwd_split(el + at, stop - at, "=");
+        const embed_word stop = at + fwd_split(el + at, n - at, ";");
+        const embed_word eq = at + fwd_split(el + at, stop - at, "=");
         if (eq < stop && eq - at == nlen &&
             EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = el + at, .other = name, .cap = nlen, .ci = EMBED_TRUE) ==
                 nlen)
@@ -1066,7 +1066,7 @@ static const char *fwd_param(const char *el, size_t n, const char *name, size_t 
 }
 
 // RFC 7239 §4: `value = token / quoted-string`. Thus a parameter value can arrive quoted.
-static embed_bool fwd_value_is(const char *v, size_t n, const char *lit, size_t litlen)
+static embed_bool fwd_value_is(const char *v, embed_word n, const char *lit, embed_word litlen)
 {
     if (n >= 2u && v[0] == '"' && v[n - 1u] == '"')
     {
@@ -1077,8 +1077,8 @@ static embed_bool fwd_value_is(const char *v, size_t n, const char *lit, size_t 
            EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = v, .other = lit, .cap = litlen, .ci = EMBED_TRUE) == litlen;
 }
 
-embed_bool protocore_http_parser_forwarded_client(const uint8_t *work, const HttpReq *req, char *ip_out, size_t ip_cap,
-                                                  embed_bool *is_https)
+embed_bool protocore_http_parser_forwarded_client(const uint8_t *work, const HttpReq *req, char *ip_out,
+                                                  embed_word ip_cap, embed_bool *is_https)
 {
     if (is_https)
     {
@@ -1101,18 +1101,18 @@ embed_bool protocore_http_parser_forwarded_client(const uint8_t *work, const Htt
     {
         // RFC 7239 §4: `Forwarded = 1#forwarded-element`, and the leftmost one holds what the first proxy added. A ','
         // inside a `quoted-string` does not end it.
-        const size_t hlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fwd, .cap = MAX_VAL_LEN);
-        const size_t elen = fwd_split(fwd, hlen, ",");
+        const embed_word hlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = fwd, .cap = MAX_VAL_LEN);
+        const embed_word elen = fwd_split(fwd, hlen, ",");
         if (is_https)
         {
-            size_t plen = 0;
+            embed_word plen = 0;
             const char *proto = fwd_param(fwd, elen, "proto", 5u, &plen);
             if (proto)
             {
                 *is_https = fwd_value_is(proto, plen, "https", 5u);
             }
         }
-        size_t flen = 0;
+        embed_word flen = 0;
         const char *f = fwd_param(fwd, elen, "for", 3u, &flen);
         if (f && fwd_extract_client(f, flen, ip_out, ip_cap))
         {
@@ -1136,8 +1136,8 @@ embed_bool protocore_http_parser_forwarded_client(const uint8_t *work, const Htt
     {
         const char *end = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = xff, .cap = MAX_VAL_LEN, .other = ",",
                                      .other_cap = sizeof(","), .ci = EMBED_FALSE);
-        size_t len =
-            end ? (size_t)(end - xff) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = xff, .cap = MAX_VAL_LEN);
+        embed_word len =
+            end ? (embed_word)(end - xff) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = xff, .cap = MAX_VAL_LEN);
         if (fwd_extract_client(xff, len, ip_out, ip_cap))
         {
             return EMBED_TRUE;
@@ -1162,7 +1162,7 @@ const char *protocore_http_parser_get_query(const uint8_t *work, const HttpReq *
 }
 
 embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *req, const char *key, char *out,
-                                          size_t out_size)
+                                          embed_word out_size)
 {
     if (out == NULL || out_size == 0)
     {
@@ -1184,14 +1184,14 @@ embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *re
     }
 
     const char *body = (const char *)req->body;
-    size_t len = req->body_len;
-    size_t key_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key,
-                                .cap = len + 1); // a matchable body key cannot exceed the body length
-    size_t i = 0;
+    embed_word len = req->body_len;
+    embed_word key_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key,
+                                    .cap = len + 1); // a matchable body key cannot exceed the body length
+    embed_word i = 0;
 
     while (i < len)
     {
-        size_t ks = i;
+        embed_word ks = i;
         while (i < len && body[i] != '=' && body[i] != '&')
         {
             i++;
@@ -1200,8 +1200,8 @@ embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *re
             (i - ks == key_len) && (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = body + ks, .other = key,
                                                .cap = key_len, .ci = EMBED_FALSE) == key_len);
 
-        size_t vs = i;
-        size_t ve = i;
+        embed_word vs = i;
+        embed_word ve = i;
         if (i < len && body[i] == '=')
         {
             vs = ++i;
@@ -1219,7 +1219,7 @@ embed_bool protocore_http_parser_get_form(const uint8_t *work, const HttpReq *re
 
         if (key_matches)
         {
-            size_t vlen = ve - vs;
+            embed_word vlen = ve - vs;
             if (vlen > out_size - 1)
             {
                 vlen = out_size - 1;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -247,7 +247,7 @@ static embed_bool tpm_register_write(TpmCtx *tpm, uint8_t reg, const uint8_t *da
     tpm->frame[0] = s_i2c_address[reg];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tpm->frame + 1u, .src = data, .bytes = len);
     protocore_delay_us(PROTOCORE_TPM_I2C_GUARD_US);
-    return protocore_i2c_write(tpm->i2c_addr, tpm->frame, (size_t)len + 1u);
+    return protocore_i2c_write(tpm->i2c_addr, tpm->frame, (embed_word)len + 1u);
 }
 
 // --- TPM_ACCESS and TPM_STS -------------------------------------------------------------------------------------
@@ -369,12 +369,12 @@ static void tpm_block_send(TpmCtx *tpm)
 
 // Put len bytes of the command. The size constant of each command is the sum of the fields that its entry puts, and
 // the suite runs each command at that size.
-static void tpm_put(TpmCtx *tpm, const uint8_t *bytes, size_t len)
+static void tpm_put(TpmCtx *tpm, const uint8_t *bytes, embed_word len)
 {
-    size_t done = 0u;
+    embed_word done = 0u;
     while (tpm->fault == 0u && done < len)
     {
-        size_t run = TPM_BLOCK - tpm->fill;
+        embed_word run = TPM_BLOCK - tpm->fill;
         if (run > len - done)
         {
             run = len - done;
@@ -439,9 +439,9 @@ static void tpm_command(TpmCtx *tpm, uint16_t tag, uint32_t size, uint32_t code)
 
 // Take len bytes of the response to dst, or past them when dst is NULL. The block fills from the FIFO in bursts
 // that the TPM gives (sec 6.5.2.2.2). A take past the size in the header is a fault.
-static void tpm_take(TpmCtx *tpm, uint8_t *dst, size_t len)
+static void tpm_take(TpmCtx *tpm, uint8_t *dst, embed_word len)
 {
-    size_t done = 0u;
+    embed_word done = 0u;
     while (tpm->fault == 0u && done < len)
     {
         if (tpm->at == tpm->fill)
@@ -466,7 +466,7 @@ static void tpm_take(TpmCtx *tpm, uint8_t *dst, size_t len)
             tpm->fill = run;
             tpm->at = 0u;
         }
-        size_t run = (size_t)(tpm->fill - tpm->at);
+        embed_word run = (embed_word)(tpm->fill - tpm->at);
         if (run > len - done)
         {
             run = len - done;
@@ -533,7 +533,7 @@ static void tpm_execute(TpmCtx *tpm)
 // commandReady. This also ends a response that the parse refused.
 static embed_bool tpm_finish(TpmCtx *tpm)
 {
-    tpm_take(tpm, NULL, (size_t)(tpm->fill - tpm->at) + tpm->left);
+    tpm_take(tpm, NULL, (embed_word)(tpm->fill - tpm->at) + tpm->left);
     if (tpm->fault == 0u && !tpm_status_wait(tpm, TPM_STS_VALID | TPM_STS_DATA_AVAIL, TPM_STS_VALID))
     {
         tpm->fault = 1u;
@@ -546,7 +546,7 @@ static embed_bool tpm_finish(TpmCtx *tpm)
 }
 
 // Take a TPM2B_PUBLIC (Part 2 Table 236) that must hold an ML-DSA key of set, and copy the key to pk.
-static void tpm_take_mldsa_public(TpmCtx *tpm, uint8_t set, uint8_t *pk, size_t cap, size_t *pk_len)
+static void tpm_take_mldsa_public(TpmCtx *tpm, uint8_t set, uint8_t *pk, embed_word cap, embed_word *pk_len)
 {
     const TpmMldsaSet *const want = &s_mldsa_sets[set];
     const uint16_t size = tpm_take_u16(tpm);
@@ -636,8 +636,8 @@ embed_bool protocore_tpm_startup(uint8_t *work)
     return tpm_finish(tpm);
 }
 
-embed_bool protocore_tpm_mldsa_primary(uint8_t *work, uint8_t set, uint32_t *key, uint8_t *pk, size_t cap,
-                                       size_t *pk_len)
+embed_bool protocore_tpm_mldsa_primary(uint8_t *work, uint8_t set, uint32_t *key, uint8_t *pk, embed_word cap,
+                                       embed_word *pk_len)
 {
     if (set > PROTOCORE_TPM_MLDSA_87 || key == NULL || pk == NULL || pk_len == NULL)
     {
@@ -672,7 +672,8 @@ embed_bool protocore_tpm_mldsa_primary(uint8_t *work, uint8_t set, uint32_t *key
     return tpm_finish(tpm);
 }
 
-embed_bool protocore_tpm_mldsa_public(uint8_t *work, uint32_t key, uint8_t set, uint8_t *pk, size_t cap, size_t *pk_len)
+embed_bool protocore_tpm_mldsa_public(uint8_t *work, uint32_t key, uint8_t set, uint8_t *pk, embed_word cap,
+                                      embed_word *pk_len)
 {
     if (set > PROTOCORE_TPM_MLDSA_87 || pk == NULL || pk_len == NULL)
     {
@@ -686,7 +687,7 @@ embed_bool protocore_tpm_mldsa_public(uint8_t *work, uint32_t key, uint8_t set, 
     return tpm_finish(tpm);
 }
 
-embed_bool protocore_tpm_sign_begin(uint8_t *work, uint32_t key, const uint8_t *ctx, size_t ctx_len, uint32_t *seq)
+embed_bool protocore_tpm_sign_begin(uint8_t *work, uint32_t key, const uint8_t *ctx, embed_word ctx_len, uint32_t *seq)
 {
     if (seq == NULL || ctx_len > PROTOCORE_TPM_CONTEXT_MAX || (ctx == NULL && ctx_len != 0u))
     {
@@ -703,16 +704,16 @@ embed_bool protocore_tpm_sign_begin(uint8_t *work, uint32_t key, const uint8_t *
     return tpm_finish(tpm);
 }
 
-embed_bool protocore_tpm_sign_feed(uint8_t *work, uint32_t seq, const uint8_t *part, size_t len)
+embed_bool protocore_tpm_sign_feed(uint8_t *work, uint32_t seq, const uint8_t *part, embed_word len)
 {
     if (part == NULL && len != 0u)
     {
         return EMBED_FALSE;
     }
     TpmCtx *const tpm = TPM_CTX(work);
-    for (size_t done = 0u; done < len;)
+    for (embed_word done = 0u; done < len;)
     {
-        size_t run = len - done;
+        embed_word run = len - done;
         if (run > PROTOCORE_TPM_BUFFER_MAX)
         {
             run = PROTOCORE_TPM_BUFFER_MAX;
@@ -734,7 +735,7 @@ embed_bool protocore_tpm_sign_feed(uint8_t *work, uint32_t seq, const uint8_t *p
 }
 
 embed_bool protocore_tpm_mldsa_sign_end(uint8_t *work, uint32_t seq, uint32_t key, uint8_t set, uint8_t *sig,
-                                        size_t cap, size_t *sig_len)
+                                        embed_word cap, embed_word *sig_len)
 {
     if (set > PROTOCORE_TPM_MLDSA_87 || sig == NULL || sig_len == NULL)
     {
@@ -753,7 +754,7 @@ embed_bool protocore_tpm_mldsa_sign_end(uint8_t *work, uint32_t seq, uint32_t ke
     // TPMT_SIGNATURE (Part 2 Table 219): sigAlg, then the TPM2B_SIGNATURE_MLDSA of Table 217.
     const uint16_t algorithm = tpm_take_u16(tpm);
     const uint16_t len = tpm_take_u16(tpm);
-    if (tpm->fault == 0u && (algorithm != TPM_ALG_MLDSA || len != s_mldsa_sets[set].signature || (size_t)len > cap))
+    if (tpm->fault == 0u && (algorithm != TPM_ALG_MLDSA || len != s_mldsa_sets[set].signature || (embed_word)len > cap))
     {
         tpm->fault = 1u;
     }

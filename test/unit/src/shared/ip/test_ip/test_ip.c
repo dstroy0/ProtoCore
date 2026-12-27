@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IP address core (shared/ip/ip.h).
@@ -31,7 +31,7 @@ static embed_bool parse(const char *s, protocore_ip *out)
     return IpV.ok;
 }
 
-static const char *format(const protocore_ip *ip, char *buf, size_t cap)
+static const char *format(const protocore_ip *ip, char *buf, embed_word cap)
 {
     IpV.args.ip = ip;
     IpV.args.buf = buf;
@@ -89,7 +89,7 @@ void test_rfc5952_canonical_output(void)
         // a full-length address with nothing to compress
         {"2001:db8:1:2:3:4:5:6", "2001:db8:1:2:3:4:5:6"},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         protocore_ip ip;
         char out[PROTOCORE_IP_STR_MAX];
@@ -123,7 +123,7 @@ void test_malformed_text_is_refused(void)
         "12345::",                                        // a field wider than four hex digits
         "0xg::",    "1.2.3.4:80", "unknown",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         protocore_ip ip;
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &ip), BAD[i]);
@@ -160,12 +160,12 @@ void test_a_wrong_count_of_fields_is_refused(void)
         "0000:0000:0000:0000:0000:0000:0000:0000:000000",
     };
     static const char *const GOOD[] = {"1:2:3:4:5:6:7:8", "1::", "1:2:3:4:5:6:7::", "::2:3:4:5:6:7:8", "1::8"};
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         protocore_ip ip;
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &ip), BAD[i]);
     }
-    for (size_t i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
+    for (embed_word i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
     {
         protocore_ip ip;
         TEST_ASSERT_TRUE_MESSAGE(parse(GOOD[i], &ip), GOOD[i]);
@@ -182,7 +182,7 @@ void test_an_octet_has_no_zero_in_front(void)
 {
     static const char *const BAD[] = {"010.0.0.1", "10.00.0.1", "10.0.0.01", "::ffff:1.2.3.04"};
     protocore_ip ip;
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &ip), BAD[i]);
     }
@@ -194,7 +194,7 @@ void test_a_refused_text_leaves_the_address(void)
 {
     static const char *const BAD[] = {"9.9.9.300", "9::x", "", "nine"};
     const protocore_ip before = protocore_ip_from_v4_octets(192, 0, 2, 1);
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         protocore_ip ip = before;
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &ip), BAD[i]);
@@ -396,7 +396,7 @@ void test_a_prefix_ends_inside_an_octet(void)
                 {"10.1.2.3", "10.1.2.3", 33u, EMBED_FALSE},        {"febf::1", "fe80::", 10u, EMBED_TRUE},
                 {"fec0::1", "fe80::", 10u, EMBED_FALSE},           {"2001:db8::1", "2001:db8::1", 128u, EMBED_TRUE},
                 {"2001:db8::1", "2001:db8::1", 129u, EMBED_FALSE}, {"10.1.2.3", "::", 0u, EMBED_FALSE}};
-    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
     {
         protocore_ip address;
         protocore_ip block;
@@ -411,13 +411,13 @@ void test_a_prefix_ends_inside_an_octet(void)
 void test_format_needs_the_whole_text(void)
 {
     static const char *const TEXTS[] = {"203.0.113.254", "::ffff:203.0.113.254", "2001:db8::a", "::", "1::"};
-    for (size_t row = 0u; row < sizeof(TEXTS) / sizeof(TEXTS[0]); row++)
+    for (embed_word row = 0u; row < sizeof(TEXTS) / sizeof(TEXTS[0]); row++)
     {
         protocore_ip ip;
         char out[PROTOCORE_IP_STR_MAX];
         TEST_ASSERT_TRUE(parse(TEXTS[row], &ip));
         (void)format(&ip, out, sizeof(out));
-        const size_t length = IpV.n;
+        const embed_word length = IpV.n;
         TEST_ASSERT_EQUAL_STRING(TEXTS[row], out);
         (void)format(&ip, out, length + 1u);
         TEST_ASSERT_EQUAL_size_t(length, IpV.n);

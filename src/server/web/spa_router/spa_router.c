@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,11 +38,11 @@ void protocore_spa_router_has_extension(const uint8_t *work)
     // The last '/' opens the final segment, the last '.' inside it marks the extension. find runs
     // forward. Thus each search resumes past its hit and the last one to return is the rightmost; a
     // path is bounded by MAX_PATH_LEN. Thus the resumed walks cover it once.
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = MAX_PATH_LEN + 1);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = MAX_PATH_LEN + 1);
     const char *seg = path;
-    for (size_t i = 0; i < n; ++i) // each hit advances seg by at least one. Thus n bounds the trips
+    for (embed_word i = 0; i < n; ++i) // each hit advances seg by at least one. Thus n bounds the trips
     {
-        const char *slash = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = seg, .cap = n - (size_t)(seg - path),
+        const char *slash = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = seg, .cap = n - (embed_word)(seg - path),
                                        .other = "/", .other_cap = sizeof("/"), .ci = EMBED_FALSE);
         if (!slash)
         {
@@ -52,9 +52,9 @@ void protocore_spa_router_has_extension(const uint8_t *work)
     }
     const char *dot = NULL;
     const char *q = seg;
-    for (size_t i = 0; i < n; ++i)
+    for (embed_word i = 0; i < n; ++i)
     {
-        const char *hit = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = q, .cap = n - (size_t)(q - path),
+        const char *hit = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = q, .cap = n - (embed_word)(q - path),
                                      .other = ".", .other_cap = sizeof("."), .ci = EMBED_FALSE);
         if (!hit)
         {
@@ -80,7 +80,7 @@ void protocore_spa_router_route(const uint8_t *work)
 
     if (api_prefix && api_prefix[0])
     {
-        size_t pl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = api_prefix, .cap = MAX_PATH_LEN + 1);
+        embed_word pl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = api_prefix, .cap = MAX_PATH_LEN + 1);
         if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = path, .other = api_prefix, .cap = pl, .ci = EMBED_FALSE))
         {
             SpaRouterV.action = PROTOCORE_SPA_PASSTHROUGH;
@@ -136,7 +136,7 @@ void protocore_spa_router_ui_stream_begin(const uint8_t *work)
     (void)work;
     protocore_ui_stream *s = SpaRouterV.ui_stream_begin_args.s;
     const protocore_ui_fragment *frags = SpaRouterV.ui_stream_begin_args.frags;
-    size_t count = SpaRouterV.ui_stream_begin_args.count;
+    embed_word count = SpaRouterV.ui_stream_begin_args.count;
     void *ctx = SpaRouterV.ui_stream_begin_args.ctx;
 
     if (!s)
@@ -156,7 +156,7 @@ void protocore_spa_router_ui_stream_next(const uint8_t *work)
     (void)work;
     protocore_ui_stream *s = SpaRouterV.ui_stream_next_args.s;
     char *out = SpaRouterV.ui_stream_next_args.out;
-    size_t cap = SpaRouterV.ui_stream_next_args.cap;
+    embed_word cap = SpaRouterV.ui_stream_next_args.cap;
 
     if (!s || !out || cap == 0 || s->done)
     {
@@ -164,7 +164,7 @@ void protocore_spa_router_ui_stream_next(const uint8_t *work)
         return;
     }
 
-    size_t written = 0;
+    embed_word written = 0;
     while (written < cap && s->idx < s->count)
     {
         const protocore_ui_fragment *f = &s->frags[s->idx];
@@ -177,8 +177,8 @@ void protocore_spa_router_ui_stream_next(const uint8_t *work)
             continue;
         }
         const char *src = f->html + s->off;
-        size_t room = cap - written;
-        size_t n = 0;
+        embed_word room = cap - written;
+        embed_word n = 0;
         while (n < room && src[n] != '\0')
         {
             n++;

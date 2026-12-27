@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,7 +27,7 @@ _Static_assert(IDEMIP_RX_DESCRIPTORS <= MMGR_RING_LOCULI,
 _Static_assert(IDEMIP_RX_DESCRIPTORS <= 256u, "the byte stream carries the number of a receive buffer in one octet");
 
 /** @brief The octets of one record on the send ring: its length, then the frame. */
-#define HOST_LINK_SENT_HEADER ((size_t)sizeof(uint16_t))
+#define HOST_LINK_SENT_HEADER ((embed_word)sizeof(uint16_t))
 
 /**
  * @brief The octets of the send ring: a power of two above PROTOCORE_HOST_LINK_FRAMES records of the longest frame.
@@ -54,7 +54,7 @@ typedef struct
     uint8_t *tx_claimed;  ///< the buffer of the last claim
     embed_bool down;      ///< a suite took the link down. The zero state and each reset leave it up.
     embed_bool rings_set; ///< both rings were laid
-    size_t rx_window;     ///< the frames that the open pass can still claim
+    embed_word rx_window; ///< the frames that the open pass can still claim
 } HostLink;
 
 // The suite resets it between cases.
@@ -76,7 +76,7 @@ static void host_link_rings_set(void)
     s_host_link.rings_set = EMBED_TRUE;
 }
 
-embed_bool protocore_host_link_put(const uint8_t *frame, size_t len)
+embed_bool protocore_host_link_put(const uint8_t *frame, embed_word len)
 {
     host_link_rings_set();
     if (frame == NULL || len == 0u || len > IDEMIP_DMA_FRAME_MAX)
@@ -96,10 +96,10 @@ embed_bool protocore_host_link_put(const uint8_t *frame, size_t len)
         return EMBED_FALSE;
     }
     // Explicit cast widens the index, which the test above holds at 0 or above
-    uint8_t *const buffer = protocore_net_rx_frames() + ((size_t)slot * IDEMIP_DMA_BUF_STRIDE);
+    uint8_t *const buffer = protocore_net_rx_frames() + ((embed_word)slot * IDEMIP_DMA_BUF_STRIDE);
     // Explicit cast widens the index, which the test above holds at 0 or above
     const embed_bool held = EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_host_link_rx,
-                                       .index = (size_t)slot, .src = buffer, .bytes = len);
+                                       .index = (embed_word)slot, .src = buffer, .bytes = len);
     if (!held)
     {
         return EMBED_FALSE;
@@ -110,7 +110,7 @@ embed_bool protocore_host_link_put(const uint8_t *frame, size_t len)
     return EMBED_CALL(anularis.put, AnularisCfg, .ring = &s_host_link_rx, .src = &number, .bytes = 1u);
 }
 
-size_t protocore_host_link_take(uint8_t *out, size_t cap)
+embed_word protocore_host_link_take(uint8_t *out, embed_word cap)
 {
     host_link_rings_set();
     if (out == NULL || EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_host_link_sent) < HOST_LINK_SENT_HEADER)
@@ -121,10 +121,10 @@ size_t protocore_host_link_take(uint8_t *out, size_t cap)
     EMBED_CALL(anularis.peek, AnularisCfg, .ring = &s_host_link_sent, .dst = (uint8_t *)&len,
                .bytes = HOST_LINK_SENT_HEADER, .offset = 0u);
     EMBED_CALL(anularis.consume, AnularisCfg, .ring = &s_host_link_sent, .bytes = HOST_LINK_SENT_HEADER);
-    const size_t taken = len < cap ? len : cap;
+    const embed_word taken = len < cap ? len : cap;
     (void)EMBED_CALL(anularis.read, AnularisCfg, .ring = &s_host_link_sent, .dst = out, .bytes = taken);
     // A frame longer than the room of the caller loses its tail, and the next record starts after it.
-    EMBED_CALL(anularis.consume, AnularisCfg, .ring = &s_host_link_sent, .bytes = (size_t)len - taken);
+    EMBED_CALL(anularis.consume, AnularisCfg, .ring = &s_host_link_sent, .bytes = (embed_word)len - taken);
     return taken;
 }
 
@@ -180,7 +180,7 @@ static size_t host_link_rx_claim(const uint8_t **frame)
 
 static void host_link_rx_release(const uint8_t *frame)
 {
-    const size_t slot = (size_t)(frame - protocore_net_rx_frames()) / IDEMIP_DMA_BUF_STRIDE;
+    const embed_word slot = (embed_word)(frame - protocore_net_rx_frames()) / IDEMIP_DMA_BUF_STRIDE;
     EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_host_link_rx, .index = slot);
 }
 
@@ -192,7 +192,7 @@ static uint8_t *host_link_tx_claim(size_t len)
     }
     const uint32_t slot = s_host_link.tx_next % IDEMIP_TX_DESCRIPTORS;
     s_host_link.tx_next++;
-    s_host_link.tx_claimed = protocore_net_tx_frames() + ((size_t)slot * IDEMIP_DMA_BUF_STRIDE);
+    s_host_link.tx_claimed = protocore_net_tx_frames() + ((embed_word)slot * IDEMIP_DMA_BUF_STRIDE);
     return s_host_link.tx_claimed;
 }
 

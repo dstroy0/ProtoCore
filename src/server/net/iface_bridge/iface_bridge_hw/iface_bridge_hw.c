@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -183,7 +183,7 @@ static embed_bool bus_txn(const BridgeTarget *t, const uint8_t *wbuf, uint16_t w
             return EMBED_FALSE;
         }
         // One bounded read for the whole reply, then zero-pad whatever did not arrive.
-        size_t got = 0u;
+        embed_word got = 0u;
         if (rlen)
         {
             got = protocore_uart_read(t->unit, rbuf, rlen, PROTOCORE_BRIDGE_UART_TXN_MS);
@@ -207,7 +207,7 @@ static void stream_sock_to_uart(uint8_t *work, uint8_t slot, const BridgeTarget 
         ConnPoolV.io.buf = IFACE_BRIDGE_HW_CTX(work)->stream;
         ConnPoolV.io.cap = sizeof IFACE_BRIDGE_HW_CTX(work)->stream;
         ConnPool.read(protocore_conn_pool_span());
-        const size_t n = ConnPoolV.n;
+        const embed_word n = ConnPoolV.n;
         if (n == 0)
         {
             break;
@@ -223,8 +223,8 @@ static void stream_uart_to_sock(uint8_t *work, uint8_t slot, const BridgeTarget 
     // the poll slice: at sustained line rate the available count never falls to zero on its own.
     for (uint8_t i = 0; i < PROTOCORE_BRIDGE_MAX_DRAIN && protocore_uart_available(t->unit) > 0; i++)
     {
-        size_t n = protocore_uart_read(t->unit, IFACE_BRIDGE_HW_CTX(work)->stream,
-                                       sizeof IFACE_BRIDGE_HW_CTX(work)->stream, 0);
+        embed_word n = protocore_uart_read(t->unit, IFACE_BRIDGE_HW_CTX(work)->stream,
+                                           sizeof IFACE_BRIDGE_HW_CTX(work)->stream, 0);
         if (n == 0)
         {
             return;
@@ -286,7 +286,7 @@ static void service_txn(uint8_t *work, uint8_t slot, const BridgeTarget *t)
     {
         ConnPoolV.slot = slot;
         ConnPool.available(protocore_conn_pool_span());
-        const size_t avail = ConnPoolV.n;
+        const embed_word avail = ConnPoolV.n;
         if (avail < PROTOCORE_BRIDGE_TXN_HDR)
         {
             return; // header not yet complete
@@ -306,7 +306,7 @@ static void service_txn(uint8_t *work, uint8_t slot, const BridgeTarget *t)
             ConnPool.close(protocore_conn_pool_span()); // frame exceeds the configured cap - protocol error
             return;
         }
-        size_t need = (size_t)PROTOCORE_BRIDGE_TXN_HDR + wlen;
+        embed_word need = (embed_word)PROTOCORE_BRIDGE_TXN_HDR + wlen;
         if (avail < need)
         {
             return; // write payload not fully buffered yet

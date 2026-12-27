@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,7 +17,7 @@
 // written is an undefined reference and not a silent wrong answer.
 #if PROTOCORE_HOST
 
-uintptr_t protocore_platform_context_id(void)
+embed_address protocore_platform_context_id(void)
 {
     return 1; // any nonzero constant: the tripwire treats 0 as "no owner recorded yet"
 }

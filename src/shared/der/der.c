@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,7 +17,8 @@ static const uint16_t MONTH_DAYS[12] = {0, 31, 59, 90, 120, 151, 181, 212, 243, 
 
 // One value's identifier and length octets. Reports the content's offset and length, or false when
 // the encoding is not the definite short-or-long form DER allows (X.690 sec 10.1).
-static embed_bool tlv_at(const uint8_t *buf, size_t len, size_t pos, uint8_t *tag, size_t *content, size_t *clen)
+static embed_bool tlv_at(const uint8_t *buf, embed_word len, embed_word pos, uint8_t *tag, embed_word *content,
+                         embed_word *clen)
 {
     if (buf == NULL || pos >= len)
     {
@@ -30,18 +31,18 @@ static embed_bool tlv_at(const uint8_t *buf, size_t len, size_t pos, uint8_t *ta
     {
         return EMBED_FALSE;
     }
-    size_t p = pos + 1;
+    embed_word p = pos + 1;
     if (p >= len)
     {
         return EMBED_FALSE;
     }
-    size_t n = buf[p];
+    embed_word n = buf[p];
     p++;
     if (n & 0x80u)
     {
-        const size_t count = n & 0x7Fu;
+        const embed_word count = n & 0x7Fu;
         // X.690 sec 8.1.3.6 indefinite length: BER only, and sec 10.1 forbids it in DER.
-        if (count == 0u || count > sizeof(size_t))
+        if (count == 0u || count > sizeof(embed_word))
         {
             return EMBED_FALSE;
         }
@@ -50,7 +51,7 @@ static embed_bool tlv_at(const uint8_t *buf, size_t len, size_t pos, uint8_t *ta
             return EMBED_FALSE;
         }
         n = 0;
-        for (size_t i = 0; i < count; i++)
+        for (embed_word i = 0; i < count; i++)
         {
             n = (n << 8) | buf[p + i];
         }
@@ -75,8 +76,8 @@ static embed_bool tlv_at(const uint8_t *buf, size_t len, size_t pos, uint8_t *ta
 void protocore_der_read(const uint8_t *work)
 {
     (void)work;
-    size_t content = 0;
-    size_t clen = 0;
+    embed_word content = 0;
+    embed_word clen = 0;
     uint8_t tag = 0;
     DerV.ok = tlv_at(DerV.read_args.buf, DerV.read_args.len, DerV.read_args.pos, &tag, &content, &clen);
     if (!DerV.ok)
@@ -107,7 +108,7 @@ void protocore_der_enter(const uint8_t *work)
         DerV.ok = EMBED_FALSE; // nothing inside to step to
         return;
     }
-    const size_t inner = (size_t)(DerV.tlv.content - DerV.read_args.buf);
+    const embed_word inner = (embed_word)(DerV.tlv.content - DerV.read_args.buf);
     DerV.read_args.pos = inner;
     protocore_der_read(work);
 }
@@ -125,7 +126,7 @@ void protocore_der_uint(const uint8_t *work)
         return;
     }
     const uint8_t *v = DerV.tlv.content;
-    size_t n = DerV.tlv.len;
+    embed_word n = DerV.tlv.len;
     // X.690 sec 8.3.3: two's complement, and the shortest form. A leading 0x00 is present only to
     // keep a value with the high bit set positive; any other leading 0x00 is a second encoding.
     if (v[0] == 0x00u)
@@ -154,7 +155,7 @@ void protocore_der_uint(const uint8_t *work)
         return;
     }
     uint64_t out = 0;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         out = (out << 8) | v[i];
     }
@@ -202,10 +203,10 @@ void protocore_der_oid_eq(const uint8_t *work)
 }
 
 // Four ASCII digits as a number, or -1 when any of them is not a digit.
-static int32_t digits(const uint8_t *p, size_t n)
+static int32_t digits(const uint8_t *p, embed_word n)
 {
     int32_t out = 0;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         if (p[i] < '0' || p[i] > '9')
         {
@@ -259,7 +260,7 @@ void protocore_der_time(const uint8_t *work)
     }
     const uint8_t *v = DerV.tlv.content;
     int32_t year = 0;
-    size_t at = 0;
+    embed_word at = 0;
 
     if (DerV.tlv.tag == PROTOCORE_DER_UTC_TIME)
     {

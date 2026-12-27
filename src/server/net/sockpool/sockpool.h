@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -39,7 +39,7 @@ typedef struct
 typedef struct
 {
     SockSlot *slots;
-    size_t n;
+    embed_word n;
 } SockPool;
 
 /** @brief Acquire outcome (the sole return of protocore_sockpool_acquire). */
@@ -54,7 +54,7 @@ typedef struct
 {
     SockPool *p;
     SockSlot *slots;
-    size_t n;
+    embed_word n;
 } SockpoolInitArgs;
 
 /** @brief What acquire takes: p, id, now, idx, evicted_id. */
@@ -63,7 +63,7 @@ typedef struct
     SockPool *p;
     uint32_t id;
     uint32_t now;
-    size_t *idx; ///< (may be null) receives the chosen entry index
+    embed_word *idx; ///< (may be null) receives the chosen entry index
     uint32_t *evicted_id;
 } SockpoolAcquireArgs;
 
@@ -71,7 +71,7 @@ typedef struct
 typedef struct
 {
     SockPool *p;
-    size_t idx;
+    embed_word idx;
     uint32_t now;
 } SockpoolTouchArgs;
 
@@ -79,7 +79,7 @@ typedef struct
 typedef struct
 {
     SockPool *p;
-    size_t idx;
+    embed_word idx;
 } SockpoolReleaseArgs;
 
 /** @brief What find takes: p, id, idx. */
@@ -87,7 +87,7 @@ typedef struct
 {
     const SockPool *p;
     uint32_t id;
-    size_t *idx;
+    embed_word *idx;
 } SockpoolFindArgs;
 
 /** @brief What in_use takes: p. */
@@ -154,7 +154,7 @@ typedef struct
     SockpoolInUseArgs in_use_args;
     embed_bool ok;
     SockAcq acq;
-    size_t n;
+    embed_word n;
 } SockpoolVars;
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -19,7 +19,7 @@ typedef struct
     uint64_t size;
     int syncs;
 } RamDisk;
-static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
+static embed_word ram_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -29,7 +29,7 @@ static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
-static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
+static embed_word ram_write(void *ctx, uint64_t off, const uint8_t *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -65,13 +65,13 @@ typedef struct
     uint8_t *buf;
     uint64_t size;
     uint64_t read_fail_ge;
-    size_t read_fail_len;
+    embed_word read_fail_len;
     uint64_t write_fail_ge;
     uint64_t write_fail_lt;
     int sync_calls;
     int sync_fail_on;
 } FaultDisk;
-static size_t fault_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
+static embed_word fault_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len)
 {
     FaultDisk *d = (FaultDisk *)ctx;
     if (off >= d->read_fail_ge)
@@ -89,7 +89,7 @@ static size_t fault_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
-static size_t fault_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
+static embed_word fault_write(void *ctx, uint64_t off, const uint8_t *buf, embed_word len)
 {
     FaultDisk *d = (FaultDisk *)ctx;
     if (off >= d->write_fail_ge)
@@ -561,8 +561,8 @@ void test_replay_tail_seq_not_bumped_when_not_newer(void)
     TEST_ASSERT_TRUE(protocore_wal_store_format(&s, &dev));
 
     uint8_t buf[128];
-    size_t n0 = protocore_wal_record_encode(buf, sizeof(buf), 5, (const uint8_t *)"one", 3);
-    size_t n1 = protocore_wal_record_encode(buf + n0, sizeof(buf) - n0, 2, (const uint8_t *)"two", 3);
+    embed_word n0 = protocore_wal_record_encode(buf, sizeof(buf), 5, (const uint8_t *)"one", 3);
+    embed_word n1 = protocore_wal_record_encode(buf + n0, sizeof(buf) - n0, 2, (const uint8_t *)"two", 3);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_disk + WAL_DATA_OFFSET), .src = (buf), .bytes = (n0 + n1));
 
     WalStore m;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // DTLS 1.3 real-peer interop harness: a tiny UDP server that wraps the library's transport-neutral
@@ -23,12 +23,12 @@
 
 static uint8_t dtls_server_work[16]; // the borrow an entry takes; DtlsServer never reads it
 
-static size_t read_file(const char *path, uint8_t *buf, size_t cap)
+static embed_word read_file(const char *path, uint8_t *buf, embed_word cap)
 {
     const intptr_t f = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
     if (f == -1)
     {
-        ([&]() -> size_t {
+        ([&]() -> embed_word {
             static const mmgr_field spec[] = {
                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cannot open ") - 1u), "cannot open "},
                 MMGR_STR,
@@ -40,7 +40,7 @@ static size_t read_file(const char *path, uint8_t *buf, size_t cap)
         protocore_platform_exit(2);
     }
     // The read goes to the end of a file or to the end of the buffer, whichever comes first.
-    size_t n = 0u;
+    embed_word n = 0u;
     while (n < cap)
     {
         const int32_t got = protocore_platform_file_read(f, buf + n, (uint32_t)(cap - n));
@@ -48,13 +48,13 @@ static size_t read_file(const char *path, uint8_t *buf, size_t cap)
         {
             break;
         }
-        n += (size_t)got;
+        n += (embed_word)got;
     }
     protocore_platform_file_close(f);
     return n;
 }
 
-static void rand_bytes(uint8_t *p, size_t n)
+static void rand_bytes(uint8_t *p, embed_word n)
 {
     const intptr_t f = protocore_platform_file_open("/dev/urandom", PROTOCORE_FILE_READ);
     if (f == -1 || protocore_platform_file_read(f, p, (uint32_t)n) != (int32_t)n)
@@ -68,7 +68,7 @@ int main(int argc, char **argv)
 {
     if (argc < 4)
     {
-        ([&]() -> size_t {
+        ([&]() -> embed_word {
             static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("usage: ") - 1u), "usage: "},
                                               MMGR_STR,
                                               {MMGR_FK_LIT, 0u,
@@ -82,7 +82,7 @@ int main(int argc, char **argv)
     }
     uint16_t port = (uint16_t)((int)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = (argv[1])));
     static uint8_t cert[4096];
-    size_t cert_len = read_file(argv[2], cert, sizeof cert);
+    embed_word cert_len = read_file(argv[2], cert, sizeof cert);
     uint8_t seed[32];
     read_file(argv[3], seed, 32);
     uint8_t eph[32], srand[32]; // fresh per connection, from the CSPRNG
@@ -114,7 +114,7 @@ int main(int argc, char **argv)
         protocore_console_fail("bind", os_error());
         return 2;
     }
-    ([&]() -> size_t {
+    ([&]() -> embed_word {
         static const mmgr_field spec[] = {
             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("listening udp/") - 1u), "listening udp/"},
             MMGR_U64,
@@ -158,7 +158,7 @@ int main(int argc, char **argv)
         {
             DtlsServerV.process_args.c = &conn;
             DtlsServerV.process_args.dgram = dgram;
-            DtlsServerV.process_args.len = (size_t)n;
+            DtlsServerV.process_args.len = (embed_word)n;
             DtlsServerV.process_args.out = out;
             DtlsServerV.process_args.out_cap = sizeof out;
             DtlsServer.process(dtls_server_work);
@@ -167,7 +167,7 @@ int main(int argc, char **argv)
             {
                 DtlsServerV.alert_args.c = &conn;
                 DtlsServer.alert(dtls_server_work);
-                ([&]() -> size_t {
+                ([&]() -> embed_word {
                     static const mmgr_field spec[] = {
                         {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HANDSHAKE FAIL alert=") - 1u), "HANDSHAKE FAIL alert="},
                         MMGR_U64,
@@ -180,7 +180,7 @@ int main(int argc, char **argv)
             }
             if (r > 0)
             {
-                sendto(fd, out, (size_t)r, 0, (sockaddr *)&peer, plen);
+                sendto(fd, out, (embed_word)r, 0, (sockaddr *)&peer, plen);
             }
             DtlsServerV.established_args.c = &conn;
             DtlsServer.established(dtls_server_work);
@@ -190,8 +190,8 @@ int main(int argc, char **argv)
                 DtlsServerV.local_cid_args.c = &conn;
                 DtlsServerV.local_cid_args.out = cid;
                 DtlsServer.local_cid(dtls_server_work);
-                size_t cidlen = DtlsServerV.n;
-                ([&]() -> size_t {
+                embed_word cidlen = DtlsServerV.n;
+                ([&]() -> embed_word {
                     static const mmgr_field spec[] = {
                         {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HANDSHAKE OK") - 1u), "HANDSHAKE OK"},
                         MMGR_STR,
@@ -204,7 +204,7 @@ int main(int argc, char **argv)
                 }());
                 if (cidlen)
                 {
-                    ([&]() -> size_t {
+                    ([&]() -> embed_word {
                         static const mmgr_field spec[] = {
                             MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes)\n") - 1u), " bytes)\n"}, MMGR_END};
                         const mmgr_fval values[] = {MMGR_VU64((uint64_t)(cidlen))};
@@ -223,10 +223,10 @@ int main(int argc, char **argv)
             // CoAP-over-DTLS front-end uses (DtlsServer.open_app / DtlsServer.seal_app - a shared epoch-3
             // send sequence. Thus the echo never collides with the handshake-completion ACK).
             uint8_t inner[8192];
-            size_t plen_in = 0;
+            embed_word plen_in = 0;
             DtlsServerV.open_app_args.c = &conn;
             DtlsServerV.open_app_args.rec = dgram;
-            DtlsServerV.open_app_args.rec_len = (size_t)n;
+            DtlsServerV.open_app_args.rec_len = (embed_word)n;
             DtlsServerV.open_app_args.out = inner;
             DtlsServerV.open_app_args.out_cap = sizeof inner;
             DtlsServerV.open_app_args.out_len = &plen_in;
@@ -235,13 +235,13 @@ int main(int argc, char **argv)
             {
                 // The text has a length and no terminator. Thus it goes out as a counted run.
                 char line[PROTOCORE_CONSOLE_LINE_MAX];
-                size_t at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof line,
-                                       .text = "APPDATA RX ");
+                embed_word at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof line,
+                                           .text = "APPDATA RX ");
                 at = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = line, .cap = sizeof line, .at = at,
                                 .val = plen_in);
                 at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof line, .at = at,
                                 .text = " bytes: ");
-                const size_t room = sizeof line - 2u - at; // the newline and the terminator stay free
+                const embed_word room = sizeof line - 2u - at; // the newline and the terminator stay free
                 at = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = line, .cap = sizeof line, .at = at,
                                 .text = (const char *)inner, .text_len = plen_in < room ? plen_in : room);
                 at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = sizeof line, .at = at,
@@ -254,12 +254,12 @@ int main(int argc, char **argv)
                 DtlsServerV.seal_app_args.out = rec;
                 DtlsServerV.seal_app_args.out_cap = sizeof rec;
                 DtlsServer.seal_app(dtls_server_work);
-                size_t rn = DtlsServerV.n;
+                embed_word rn = DtlsServerV.n;
                 if (rn)
                 {
                     sendto(fd, rec, rn, 0, (sockaddr *)&peer, plen);
                 }
-                ([&]() -> size_t {
+                ([&]() -> embed_word {
                     static const mmgr_field spec[] = {
                         {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("APPDATA echoed ") - 1u), "APPDATA echoed "},
                         MMGR_U64,

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the CNC DNC drip-feed codec (services/machine_tool/dnc/dnc.h).
@@ -179,7 +179,7 @@ void test_iso_block_framing(void)
     uint8_t out[32];
 
     DncCfg cfg = {DNC_CODE_ISO, EMBED_FALSE, EMBED_FALSE, 0};
-    size_t n = protocore_dnc_encode_block(&cfg, LINE, sizeof(LINE) - 1, out, sizeof(out));
+    embed_word n = protocore_dnc_encode_block(&cfg, LINE, sizeof(LINE) - 1, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(sizeof(LINE) - 1 + 1, n);
     TEST_ASSERT_EQUAL_MEMORY(LINE, out, sizeof(LINE) - 1);
     TEST_ASSERT_EQUAL_HEX8(0x0A, out[n - 1]);
@@ -197,9 +197,9 @@ void test_iso_block_carries_parity(void)
     static const char LINE[] = "N10G01";
     uint8_t out[32];
     DncCfg cfg = {DNC_CODE_ISO, EMBED_TRUE, EMBED_TRUE, 0};
-    const size_t n = protocore_dnc_encode_block(&cfg, LINE, sizeof(LINE) - 1, out, sizeof(out));
+    const embed_word n = protocore_dnc_encode_block(&cfg, LINE, sizeof(LINE) - 1, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(sizeof(LINE) - 1 + 2, n);
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         TEST_ASSERT_EQUAL_UINT(0u, popcount8(out[i]) & 1u);
         TEST_ASSERT_EQUAL_HEX8(protocore_dnc_iso_add_parity(out[i]), out[i]);
@@ -215,7 +215,7 @@ void test_eia_block_framing(void)
     static const char LINE[] = "G01";
     uint8_t out[32];
     DncCfg cfg = {DNC_CODE_EIA, EMBED_FALSE, EMBED_FALSE, 0};
-    const size_t n = protocore_dnc_encode_block(&cfg, LINE, sizeof(LINE) - 1, out, sizeof(out));
+    const embed_word n = protocore_dnc_encode_block(&cfg, LINE, sizeof(LINE) - 1, out, sizeof(out));
 
     TEST_ASSERT_EQUAL_UINT(4u, n);
     TEST_ASSERT_EQUAL_HEX8(protocore_dnc_iso_to_eia('G'), out[0]);
@@ -291,7 +291,7 @@ void test_leader_runout(void)
     DncCfg cfg = {DNC_CODE_ISO, EMBED_FALSE, EMBED_FALSE, 8};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(8u, protocore_dnc_encode_leader(&cfg, out, sizeof(out)));
-    for (size_t i = 0; i < 8; i++)
+    for (embed_word i = 0; i < 8; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x00, out[i]);
     }
@@ -314,7 +314,7 @@ void test_decoder_reports_markers_and_lines(void)
     int starts = 0, ends = 0, lines = 0;
     char first[PROTOCORE_DNC_LINE_MAX + 1] = {0};
     char second[PROTOCORE_DNC_LINE_MAX + 1] = {0};
-    for (size_t i = 0; i < sizeof(STREAM) - 1; i++)
+    for (embed_word i = 0; i < sizeof(STREAM) - 1; i++)
     {
         const DncEvent ev = protocore_dnc_decode_feed(&d, (uint8_t)STREAM[i]);
         if (ev == DNC_EV_PROG_START)
@@ -329,7 +329,7 @@ void test_decoder_reports_markers_and_lines(void)
         {
             lines++;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (lines == 1 ? first : second), .src = (d.line),
-                       .bytes = ((size_t)d.len + 1u));
+                       .bytes = ((embed_word)d.len + 1u));
         }
     }
     TEST_ASSERT_EQUAL_INT(1, starts);
@@ -347,7 +347,7 @@ void test_decoder_skips_runout(void)
     protocore_dnc_decode_init(&d, DNC_CODE_ISO);
 
     DncEvent last = DNC_EV_NONE;
-    for (size_t i = 0; i < sizeof(STREAM); i++)
+    for (embed_word i = 0; i < sizeof(STREAM); i++)
     {
         last = protocore_dnc_decode_feed(&d, STREAM[i]);
     }
@@ -404,13 +404,13 @@ void test_decoder_strips_iso_parity(void)
     static const char LINE[] = "N10G01X5.5";
     uint8_t tape[32];
     DncCfg cfg = {DNC_CODE_ISO, EMBED_TRUE, EMBED_TRUE, 0};
-    const size_t n = protocore_dnc_encode_block(&cfg, LINE, sizeof(LINE) - 1, tape, sizeof(tape));
+    const embed_word n = protocore_dnc_encode_block(&cfg, LINE, sizeof(LINE) - 1, tape, sizeof(tape));
     TEST_ASSERT_TRUE(n > 0);
 
     DncDecoder d;
     protocore_dnc_decode_init(&d, DNC_CODE_ISO);
     DncEvent last = DNC_EV_NONE;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         last = protocore_dnc_decode_feed(&d, tape[i]);
     }
@@ -425,17 +425,17 @@ void test_program_round_trip(void)
     static const char *const PROGRAM[] = {"O1234", "N10G21G90", "N20G01X10.5Y-3.25F200", "N30M30"};
     static const DncCode CODES[] = {DNC_CODE_ISO, DNC_CODE_EIA};
 
-    for (size_t c = 0; c < 2; c++)
+    for (embed_word c = 0; c < 2; c++)
     {
         uint8_t tape[512];
-        size_t n = 0;
+        embed_word n = 0;
         DncCfg cfg = {CODES[c], (embed_bool)(CODES[c] == DNC_CODE_ISO), EMBED_FALSE, 4};
 
         n += protocore_dnc_encode_leader(&cfg, tape + n, sizeof(tape) - n);
         n += protocore_dnc_encode_marker(&cfg, tape + n, sizeof(tape) - n);
-        for (size_t i = 0; i < 4; i++)
+        for (embed_word i = 0; i < 4; i++)
         {
-            const size_t w = protocore_dnc_encode_block(
+            const embed_word w = protocore_dnc_encode_block(
                 &cfg, PROGRAM[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (PROGRAM[i]), .cap = MMGR_CARCER_MAX),
                 tape + n, sizeof(tape) - n);
             TEST_ASSERT_TRUE_MESSAGE(w > 0, PROGRAM[i]);
@@ -445,9 +445,9 @@ void test_program_round_trip(void)
 
         DncDecoder d;
         protocore_dnc_decode_init(&d, CODES[c]);
-        size_t got = 0;
+        embed_word got = 0;
         int starts = 0, ends = 0;
-        for (size_t i = 0; i < n; i++)
+        for (embed_word i = 0; i < n; i++)
         {
             const DncEvent ev = protocore_dnc_decode_feed(&d, tape[i]);
             if (ev == DNC_EV_LINE)

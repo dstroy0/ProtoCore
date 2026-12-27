@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -155,14 +155,14 @@ void protocore_control_pid_update_n(const uint8_t *work)
 
 // --- dense-binary log packers (little-endian; see the PID_LOG_* format in control.h) ---
 
-static size_t put_u16le(uint8_t *p, uint16_t v)
+static embed_word put_u16le(uint8_t *p, uint16_t v)
 {
     p[0] = (uint8_t)(v & 0xFF);
     p[1] = (uint8_t)(v >> 8);
     return 2;
 }
 
-static size_t put_u32le(uint8_t *p, uint32_t v)
+static embed_word put_u32le(uint8_t *p, uint32_t v)
 {
     p[0] = (uint8_t)(v & 0xFF);
     p[1] = (uint8_t)((v >> 8) & 0xFF);
@@ -171,7 +171,7 @@ static size_t put_u32le(uint8_t *p, uint32_t v)
     return 4;
 }
 
-static size_t put_f32le(uint8_t *p, float v)
+static embed_word put_f32le(uint8_t *p, float v)
 {
     uint32_t u;
     // reinterpret the IEEE-754 bits, then emit little-endian
@@ -183,7 +183,7 @@ void protocore_control_pid_log_header(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = ControlV.pid_log_header_args.buf;
-    size_t cap = ControlV.pid_log_header_args.cap;
+    embed_word cap = ControlV.pid_log_header_args.cap;
     const Pid *p = ControlV.pid_log_header_args.p;
     float dt = ControlV.pid_log_header_args.dt;
 
@@ -192,7 +192,7 @@ void protocore_control_pid_log_header(const uint8_t *work)
         ControlV.n = 0;
         return;
     }
-    size_t o = 0;
+    embed_word o = 0;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = PID_LOG_MAGIC, .bytes = 4);
     o += 4;
     buf[o++] = PID_LOG_VERSION;
@@ -212,7 +212,7 @@ void protocore_control_pid_log_record(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = ControlV.pid_log_record_args.buf;
-    size_t cap = ControlV.pid_log_record_args.cap;
+    embed_word cap = ControlV.pid_log_record_args.cap;
     float setpoint = ControlV.pid_log_record_args.setpoint;
     float measurement = ControlV.pid_log_record_args.measurement;
     float output = ControlV.pid_log_record_args.output;
@@ -223,7 +223,7 @@ void protocore_control_pid_log_record(const uint8_t *work)
         ControlV.n = 0;
         return;
     }
-    size_t o = 0;
+    embed_word o = 0;
     o += put_f32le(buf + o, setpoint);
     o += put_f32le(buf + o, measurement);
     o += put_f32le(buf + o, output);

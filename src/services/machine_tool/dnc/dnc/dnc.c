@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -77,11 +77,11 @@ static const DncEiaPair DNC_EIA_MAP[] = {
     {'%', (uint8_t)DNC_EIA_EOR},
 };
 
-static const size_t DNC_EIA_MAP_LEN = sizeof(DNC_EIA_MAP) / sizeof(DNC_EIA_MAP[0]);
+static const embed_word DNC_EIA_MAP_LEN = sizeof(DNC_EIA_MAP) / sizeof(DNC_EIA_MAP[0]);
 
 uint8_t protocore_dnc_iso_to_eia(char c)
 {
-    for (size_t i = 0; i < DNC_EIA_MAP_LEN; i++)
+    for (embed_word i = 0; i < DNC_EIA_MAP_LEN; i++)
     {
         if (DNC_EIA_MAP[i].ascii == c)
         {
@@ -93,7 +93,7 @@ uint8_t protocore_dnc_iso_to_eia(char c)
 
 char protocore_dnc_eia_to_iso(uint8_t b)
 {
-    for (size_t i = 0; i < DNC_EIA_MAP_LEN; i++)
+    for (embed_word i = 0; i < DNC_EIA_MAP_LEN; i++)
     {
         if (DNC_EIA_MAP[i].eia == b)
         {
@@ -137,7 +137,7 @@ embed_bool protocore_dnc_flow_feed(DncFlow *f, uint8_t rx)
 }
 
 // Append one End-of-Block to out[n..]; returns the new count or 0 on overflow.
-static size_t dnc_put_eob(const DncCfg *cfg, uint8_t *out, size_t cap, size_t n)
+static embed_word dnc_put_eob(const DncCfg *cfg, uint8_t *out, embed_word cap, embed_word n)
 {
     if (cfg->code == DNC_CODE_EIA)
     {
@@ -166,10 +166,11 @@ static size_t dnc_put_eob(const DncCfg *cfg, uint8_t *out, size_t cap, size_t n)
     return n;
 }
 
-size_t protocore_dnc_encode_block(const DncCfg *cfg, const char *line, size_t line_len, uint8_t *out, size_t out_cap)
+embed_word protocore_dnc_encode_block(const DncCfg *cfg, const char *line, embed_word line_len, uint8_t *out,
+                                      embed_word out_cap)
 {
-    size_t n = 0;
-    for (size_t i = 0; i < line_len; i++)
+    embed_word n = 0;
+    for (embed_word i = 0; i < line_len; i++)
     {
         uint8_t b;
         if (cfg->code == DNC_CODE_EIA)
@@ -198,9 +199,9 @@ size_t protocore_dnc_encode_block(const DncCfg *cfg, const char *line, size_t li
     return dnc_put_eob(cfg, out, out_cap, n);
 }
 
-size_t protocore_dnc_encode_marker(const DncCfg *cfg, uint8_t *out, size_t out_cap)
+embed_word protocore_dnc_encode_marker(const DncCfg *cfg, uint8_t *out, embed_word out_cap)
 {
-    size_t n = 0;
+    embed_word n = 0;
     if (cfg->code == DNC_CODE_EIA)
     {
         if (n >= out_cap)
@@ -221,10 +222,10 @@ size_t protocore_dnc_encode_marker(const DncCfg *cfg, uint8_t *out, size_t out_c
     return dnc_put_eob(cfg, out, out_cap, n);
 }
 
-size_t protocore_dnc_encode_leader(const DncCfg *cfg, uint8_t *out, size_t out_cap)
+embed_word protocore_dnc_encode_leader(const DncCfg *cfg, uint8_t *out, embed_word out_cap)
 {
     uint16_t n = cfg->leader_len;
-    if ((size_t)n > out_cap)
+    if ((embed_word)n > out_cap)
     {
         return 0;
     }

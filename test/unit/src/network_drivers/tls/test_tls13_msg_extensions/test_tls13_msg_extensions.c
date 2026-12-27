@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the extension blocks of the TLS 1.3 messages (network_drivers/tls/tls13_msg/tls13_msg.h). Each case
@@ -18,7 +18,7 @@ static uint8_t tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never 
 #define HYBRID_SHARE_LENGTH (1184u + 32u)
 
 static uint8_t g_message[1400];
-static size_t g_length;
+static embed_word g_length;
 static Tls13ClientHello g_client;
 static Tls13ServerHello g_server;
 
@@ -31,7 +31,7 @@ void tearDown(void)
 {
 }
 
-static void octets_add(const void *octets, size_t length)
+static void octets_add(const void *octets, embed_word length)
 {
     if (length > 0u)
     {
@@ -40,7 +40,7 @@ static void octets_add(const void *octets, size_t length)
     }
 }
 
-static void uint16_add(size_t value)
+static void uint16_add(embed_word value)
 {
     // Explicit casts take the value one octet at a time
     const uint8_t octets[2] = {(uint8_t)(value >> 8u), (uint8_t)value};
@@ -48,7 +48,7 @@ static void uint16_add(size_t value)
 }
 
 // The header of a handshake message with a body of @p length octets.
-static void header_add(uint8_t type, size_t length)
+static void header_add(uint8_t type, embed_word length)
 {
     g_length = 0u;
     const uint8_t octets[2] = {type, 0u};
@@ -56,7 +56,7 @@ static void header_add(uint8_t type, size_t length)
     uint16_add(length);
 }
 
-static embed_bool client_parses(size_t length, embed_bool dtls)
+static embed_bool client_parses(embed_word length, embed_bool dtls)
 {
     Tls13MsgV.parse_client_hello_args.msg = g_message;
     Tls13MsgV.parse_client_hello_args.len = length;
@@ -66,7 +66,7 @@ static embed_bool client_parses(size_t length, embed_bool dtls)
     return Tls13MsgV.ok;
 }
 
-static embed_bool server_parses(size_t length, embed_bool dtls)
+static embed_bool server_parses(embed_word length, embed_bool dtls)
 {
     Tls13MsgV.parse_server_hello_args.msg = g_message;
     Tls13MsgV.parse_server_hello_args.len = length;
@@ -77,7 +77,7 @@ static embed_bool server_parses(size_t length, embed_bool dtls)
 }
 
 // A ClientHello (sec 4.1.2) whose extensions are the @p length octets at @p block.
-static embed_bool client_with(const uint8_t *block, size_t length, embed_bool dtls)
+static embed_bool client_with(const uint8_t *block, embed_word length, embed_bool dtls)
 {
     static const uint8_t RANDOM[32] = {0x11};
     static const uint8_t SUITE_AND_COMPRESSION[] = {0x00, 0x02, 0x13, 0x01, 0x01, 0x00};
@@ -96,7 +96,7 @@ static embed_bool client_with(const uint8_t *block, size_t length, embed_bool dt
 // A ServerHello (sec 4.1.3), or a HelloRetryRequest, whose extensions are the @p length octets at @p block. The body
 // has
 // @p more octets behind them.
-static embed_bool server_with(embed_bool retry, const uint8_t *block, size_t length, size_t more)
+static embed_bool server_with(embed_bool retry, const uint8_t *block, embed_word length, embed_word more)
 {
     static const uint8_t RANDOM[32] = {0x22};
     static const uint8_t SESSION_SUITE_AND_COMPRESSION[] = {0x00, 0x13, 0x01, 0x00};
@@ -174,11 +174,11 @@ void test_a_client_name_and_certificate_type_of_another_kind(void)
 void test_a_client_hybrid_share_has_its_whole_length(void)
 {
     static uint8_t block[4u + 2u + 4u + HYBRID_SHARE_LENGTH];
-    for (size_t less = 0u; less < 2u; less++)
+    for (embed_word less = 0u; less < 2u; less++)
     {
-        const size_t share = HYBRID_SHARE_LENGTH - less;
-        const size_t lengths[4] = {51u, 2u + 4u + share, 4u + share, TLS_GROUP_X25519MLKEM768};
-        for (size_t k = 0u; k < 4u; k++)
+        const embed_word share = HYBRID_SHARE_LENGTH - less;
+        const embed_word lengths[4] = {51u, 2u + 4u + share, 4u + share, TLS_GROUP_X25519MLKEM768};
+        for (embed_word k = 0u; k < 4u; k++)
         {
             // Explicit casts take each field one octet at a time
             block[2u * k] = (uint8_t)(lengths[k] >> 8u);
@@ -242,7 +242,7 @@ void test_rfc8446_s4_2_a_server_sends_only_the_extensions_of_its_message(void)
         {7u, {0x00, 0x2B, 0x00, 0x02, 0x03, 0x04, 0x00}, EMBED_FALSE, EMBED_FALSE, "one octet behind the last one"},
         {9u, {0x00, 0x2B, 0x00, 0x02, 0x03, 0x04, 0x00, 0x33, 0x00}, EMBED_FALSE, EMBED_FALSE, "a cut header"},
     };
-    for (size_t k = 0u; k < sizeof(CASES) / sizeof(CASES[0]); k++)
+    for (embed_word k = 0u; k < sizeof(CASES) / sizeof(CASES[0]); k++)
     {
         TEST_ASSERT_EQUAL_MESSAGE(CASES[k].in_hello, server_with(EMBED_FALSE, CASES[k].octets, CASES[k].length, 0u),
                                   CASES[k].what);
@@ -296,12 +296,12 @@ void test_a_dtls_server_hello_reads_back(void)
     Tls13MsgV.build_server_hello_args.conn_id_len = 3u;
     Tls13MsgV.build_server_hello_args.cap = sizeof(g_message);
     Tls13Msg.build_server_hello(tls13_msg_work);
-    const size_t length = Tls13MsgV.n;
+    const embed_word length = Tls13MsgV.n;
     TEST_ASSERT_TRUE(server_parses(length, EMBED_TRUE));
     TEST_ASSERT_TRUE(g_server.selected_tls13);
     TEST_ASSERT_TRUE(g_server.has_conn_id);
     TEST_ASSERT_EQUAL_size_t(3u, g_server.conn_id_len);
-    for (size_t cap = 0u; cap < length; cap++)
+    for (embed_word cap = 0u; cap < length; cap++)
     {
         Tls13MsgV.build_server_hello_args.cap = cap;
         Tls13Msg.build_server_hello(tls13_msg_work);
@@ -313,10 +313,10 @@ void test_a_dtls_server_hello_reads_back(void)
 // The rest of the server flight
 // ---------------------------------------------------------------------------
 
-static embed_bool certificate_parses(const uint8_t *body, size_t length)
+static embed_bool certificate_parses(const uint8_t *body, embed_word length)
 {
     const uint8_t *certificate = NULL;
-    size_t certificate_length = 0u;
+    embed_word certificate_length = 0u;
     header_add(TLS_HS_CERTIFICATE, length);
     octets_add(body, length);
     Tls13MsgV.parse_certificate_args.msg = g_message;
@@ -347,7 +347,7 @@ void test_a_signature_or_finished_of_another_length_is_refused(void)
 {
     static const uint8_t SIGNED[] = {0x08, 0x07, 0x00, 0x01, 0xAA, 0x00};
     const uint8_t *found = NULL;
-    size_t found_length = 0u;
+    embed_word found_length = 0u;
     uint16_t scheme = 0u;
     Tls13MsgV.parse_cert_verify_args.msg = g_message;
     Tls13MsgV.parse_cert_verify_args.scheme = &scheme;
@@ -356,7 +356,7 @@ void test_a_signature_or_finished_of_another_length_is_refused(void)
     Tls13MsgV.parse_finished_args.msg = g_message;
     Tls13MsgV.parse_finished_args.vd = &found;
     Tls13MsgV.parse_finished_args.verify_len = 5u;
-    for (size_t length = 0u; length <= sizeof(SIGNED); length++)
+    for (embed_word length = 0u; length <= sizeof(SIGNED); length++)
     {
         header_add(TLS_HS_CERTIFICATE_VERIFY, length);
         octets_add(SIGNED, length);
@@ -415,7 +415,7 @@ void test_a_hash_that_is_too_long_signs_nothing(void)
 
 // An EncryptedExtensions (sec 4.3.1) whose list is the @p length octets at @p block. The length of the list says
 // @p named octets.
-static embed_bool encrypted_with(const uint8_t *block, size_t length, size_t named)
+static embed_bool encrypted_with(const uint8_t *block, embed_word length, embed_word named)
 {
     static Tls13EncryptedExtensions found;
     header_add(TLS_HS_ENCRYPTED_EXTENSIONS, 2u + length);
@@ -438,14 +438,14 @@ void test_encrypted_extensions_that_end_early_are_refused(void)
     static const struct
     {
         const uint8_t *block;
-        size_t length;
+        embed_word length;
         embed_bool whole;
     } ROWS[3] = {{ALPN, sizeof(ALPN), EMBED_TRUE},
                  {RAW_KEY, sizeof(RAW_KEY), EMBED_TRUE},
                  {UNKNOWN, sizeof(UNKNOWN), EMBED_FALSE}};
-    for (size_t row = 0u; row < 3u; row++)
+    for (embed_word row = 0u; row < 3u; row++)
     {
-        for (size_t length = 1u; length < ROWS[row].length; length++)
+        for (embed_word length = 1u; length < ROWS[row].length; length++)
         {
             TEST_ASSERT_FALSE(encrypted_with(ROWS[row].block, length, length));
             TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_DECODE_ERROR, Tls13MsgV.alert);
@@ -472,9 +472,9 @@ void test_encrypted_extensions_that_end_early_are_refused(void)
         {0x00, 0x10, 0x00, 0x05, 0x00, 0x09, 0x02, 'h', '2'},
         {0x00, 0x10, 0x00, 0x07, 0x00, 0x05, 0x02, 'h', '2', 0x01, 'x'},
     };
-    for (size_t row = 0u; row < 7u; row++)
+    for (embed_word row = 0u; row < 7u; row++)
     {
-        const size_t length = 4u + BODIES[row][3];
+        const embed_word length = 4u + BODIES[row][3];
         TEST_ASSERT_FALSE(encrypted_with(BODIES[row], length, length));
         TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_DECODE_ERROR, Tls13MsgV.alert);
     }
@@ -490,7 +490,7 @@ void test_a_ticket_offer_whose_identity_ends_early_is_refused(void)
         {0x00, 0x29, 0x00, 0x06, 0x00, 0x04, 0x00, 0x01, 'x', 0x00},       // one octet of the age
         {0x00, 0x29, 0x00, 0x07, 0x00, 0x05, 0x00, 0x01, 'x', 0x00, 0x00}, // two octets of the age
     };
-    for (size_t row = 0u; row < 5u; row++)
+    for (embed_word row = 0u; row < 5u; row++)
     {
         TEST_ASSERT_FALSE(client_with(OFFERS[row], 4u + OFFERS[row][3], EMBED_FALSE));
     }
@@ -511,7 +511,7 @@ void test_a_new_session_ticket_that_ends_early_is_refused(void)
     static const uint8_t BODY[] = {0x00, 0x00, 0x0E, 0x10, 0x11, 0x22, 0x33, 0x44,
                                    0x01, 0x00, 0x00, 0x02, 0xAB, 0xCD, 0x00, 0x00};
     static Tls13NewSessionTicket found;
-    for (size_t length = 0u; length <= sizeof(BODY); length++)
+    for (embed_word length = 0u; length <= sizeof(BODY); length++)
     {
         header_add(PROTOCORE_TLS_HS_NEW_TICKET, length);
         octets_add(BODY, length);
@@ -525,7 +525,7 @@ void test_a_new_session_ticket_that_ends_early_is_refused(void)
 }
 
 // Write the hello that offers each extension of a client in @p cap octets. The result is its length.
-static size_t client_builds(size_t cap, size_t cookie_length)
+static embed_word client_builds(embed_word cap, embed_word cookie_length)
 {
     static const uint8_t OCTETS[64] = {0x5Au};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &Tls13MsgV.build_client_hello_args, .val = 0,
@@ -555,10 +555,10 @@ static size_t client_builds(size_t cap, size_t cookie_length)
 // of no octets is no cookie, and the hello has no extension for it.
 void test_a_client_hello_past_its_buffer_is_not_built(void)
 {
-    const size_t whole = client_builds(sizeof(g_message), 16u);
+    const embed_word whole = client_builds(sizeof(g_message), 16u);
     TEST_ASSERT_NOT_EQUAL(0u, whole);
     TEST_ASSERT_TRUE(client_parses(whole, EMBED_FALSE));
-    for (size_t cap = 0u; cap < whole; cap++)
+    for (embed_word cap = 0u; cap < whole; cap++)
     {
         g_message[cap] = 0xE7u;
         TEST_ASSERT_EQUAL_size_t(0u, client_builds(cap, 16u));

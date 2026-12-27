@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -373,7 +373,7 @@ static WinTapPass win_tap_pass_enter(const void *worker)
     KeRaiseIrql(DISPATCH_LEVEL, &pass.irql);
     // Explicit cast carries the address of the worker, its constant place, as the integer that the entry takes
     pass.place = EMBED_CALL(embed_turnstile_table.enter, EmbedTurnstileEnterCfg, .set = &s_win_tap_turnstiles,
-                            .address = (embed_atomic_uptr_value)(uintptr_t)worker);
+                            .address = (embed_atomic_uptr_value)(embed_address)worker);
     return pass;
 }
 
@@ -404,15 +404,15 @@ static void win_tap_word_set(embed_atomic_word *word, embed_atomic_word_value va
 static NDIS_HANDLE win_tap_adapter(void)
 {
     // Explicit cast carries the integer that the word holds back to the handle that initialize stored
-    return (NDIS_HANDLE)(uintptr_t)EMBED_CALL(embed_atomic_uptr_table.load, EmbedAtomicUptrLoadCfg,
-                                              .word = &s_win_tap.adapter);
+    return (NDIS_HANDLE)(embed_address)EMBED_CALL(embed_atomic_uptr_table.load, EmbedAtomicUptrLoadCfg,
+                                                  .word = &s_win_tap.adapter);
 }
 
 static void win_tap_adapter_set(NDIS_HANDLE adapter)
 {
     // Explicit cast carries the handle as the integer that the word holds
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_win_tap.adapter,
-               .value = (embed_atomic_uptr_value)(uintptr_t)adapter);
+               .value = (embed_atomic_uptr_value)(embed_address)adapter);
 }
 
 static void win_tap_count(WinTapCounter counter, ULONG64 value)
@@ -476,7 +476,7 @@ static BOOLEAN win_tap_in_multicast_list(const WinTapFilter *filter, const UCHAR
 {
     for (ULONG entry = 0u; entry < filter->multicast_count; entry++)
     {
-        const UCHAR *const group = filter->multicast + ((size_t)entry * PROTOCORE_WIN_TAP_MAC_LEN);
+        const UCHAR *const group = filter->multicast + ((embed_word)entry * PROTOCORE_WIN_TAP_MAC_LEN);
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = destination, .other = group, .bytes = PROTOCORE_WIN_TAP_MAC_LEN) ==
             0)
         {
@@ -675,8 +675,8 @@ static WinTapTake win_tap_queue_take(uint8_t *out, ULONG capacity, ULONG *given)
         // the entry takes
         const embed_bool popped =
             EMBED_CALL(embed_ticket_ring_table.pass_pop, EmbedTicketRingPassPopCfg, .set = &s_win_tap_turnstiles,
-                       .address = (embed_atomic_uptr_value)(uintptr_t)&s_win_tap_queue_read, .ring = &s_win_tap_ring,
-                       .stamp = stamp, .job = &job, .found_stamp = &found_stamp);
+                       .address = (embed_atomic_uptr_value)(embed_address)&s_win_tap_queue_read,
+                       .ring = &s_win_tap_ring, .stamp = stamp, .job = &job, .found_stamp = &found_stamp);
         KeLowerIrql(irql);
         // The reserved bit marks a job pointer that failed its check. Each other failure is a pop that another read
         // won.
@@ -1224,7 +1224,7 @@ static NTSTATUS win_tap_write(PDEVICE_OBJECT device, PIRP irp)
 // Initialize calls this before NDIS can call the adapter.
 static void win_tap_lanes_lay(void)
 {
-    for (size_t place = 0u; place < EMBED_TURNSTILE_LANES; place++)
+    for (embed_word place = 0u; place < EMBED_TURNSTILE_LANES; place++)
     {
         WinTapLane *const lane = &s_win_tap_lanes[place];
         MmInitializeMdl(&lane->pad_mdl.header, lane->pad, sizeof(lane->pad));
@@ -1362,7 +1362,7 @@ static NDIS_STATUS win_tap_initialize(NDIS_HANDLE adapter, NDIS_HANDLE driver_co
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_win_tap_filters, .bytes = sizeof(s_win_tap_filters), .val = 0u);
     win_tap_word_set(&s_win_tap.filter_live, 0u);
     s_win_tap.lookahead = PROTOCORE_WIN_TAP_MTU;
-    for (size_t counter = 0u; counter < WIN_TAP_COUNTERS; counter++)
+    for (embed_word counter = 0u; counter < WIN_TAP_COUNTERS; counter++)
     {
         EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_win_tap.counters[counter],
                    .value = 0u);
@@ -1432,7 +1432,7 @@ static VOID win_tap_unload(PDRIVER_OBJECT driver)
 
 NTSTATUS DriverEntry(PDRIVER_OBJECT driver, PUNICODE_STRING registry)
 {
-    for (size_t major = 0u; major <= IRP_MJ_MAXIMUM_FUNCTION; major++)
+    for (embed_word major = 0u; major <= IRP_MJ_MAXIMUM_FUNCTION; major++)
     {
         s_win_tap_dispatch[major] = win_tap_unsupported;
     }

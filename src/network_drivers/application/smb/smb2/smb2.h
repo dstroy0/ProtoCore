@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_SMB2_H
@@ -267,7 +267,7 @@ EMBED_ENUM_BYTE(Smb2SignAlgo,
 
 /** @brief AES key length in bytes for an SMB2 cipher id: 16 for the -128 ciphers, 32 for the -256 ciphers,
  *         0 if @p cipher is not a recognized cipher id. */
-static inline size_t protocore_smb2_cipher_key_len(uint16_t cipher)
+static inline embed_word protocore_smb2_cipher_key_len(uint16_t cipher)
 {
     switch (cipher)
     {
@@ -285,7 +285,7 @@ static inline size_t protocore_smb2_cipher_key_len(uint16_t cipher)
 /** @brief AEAD nonce length in bytes for an SMB2 cipher id: 12 for the GCM ciphers, 11 for the CCM ciphers
  *         (MS-SMB2 §3.1.4.3), 0 for any other id. The nonce goes into the 16-byte Nonce field of the
  *         TRANSFORM_HEADER, and the rest of the field is zero. */
-static inline size_t protocore_smb2_cipher_nonce_len(uint16_t cipher)
+static inline embed_word protocore_smb2_cipher_nonce_len(uint16_t cipher)
 {
     switch (cipher)
     {
@@ -303,43 +303,46 @@ static inline size_t protocore_smb2_cipher_nonce_len(uint16_t cipher)
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    size_t (*transport_frame)(const uint8_t *, uint8_t *, size_t, const uint8_t *, size_t);
-    uint32_t (*transport_len)(const uint8_t *, const uint8_t *, size_t);
-    size_t (*build_header)(const uint8_t *, uint8_t *, size_t, Smb2Command, uint16_t, uint64_t, uint32_t, uint64_t);
-    embed_bool (*parse_header)(const uint8_t *, const uint8_t *, size_t, Smb2Header *);
-    size_t (*build_negotiate)(const uint8_t *, uint8_t *, size_t, const uint8_t *, uint16_t);
-    embed_bool (*parse_negotiate_response)(const uint8_t *, const uint8_t *, size_t, Smb2NegotiateResp *);
-    size_t (*build_negotiate_311)(const uint8_t *, uint8_t *, size_t, const uint8_t *, uint16_t, const uint8_t *,
-                                  size_t, const uint16_t *, size_t);
-    embed_bool (*parse_negotiate_contexts)(const uint8_t *, const uint8_t *, size_t, Smb2NegotiateContexts *);
+    embed_word (*transport_frame)(const uint8_t *, uint8_t *, embed_word, const uint8_t *, embed_word);
+    uint32_t (*transport_len)(const uint8_t *, const uint8_t *, embed_word);
+    embed_word (*build_header)(const uint8_t *, uint8_t *, embed_word, Smb2Command, uint16_t, uint64_t, uint32_t,
+                               uint64_t);
+    embed_bool (*parse_header)(const uint8_t *, const uint8_t *, embed_word, Smb2Header *);
+    embed_word (*build_negotiate)(const uint8_t *, uint8_t *, embed_word, const uint8_t *, uint16_t);
+    embed_bool (*parse_negotiate_response)(const uint8_t *, const uint8_t *, embed_word, Smb2NegotiateResp *);
+    embed_word (*build_negotiate_311)(const uint8_t *, uint8_t *, embed_word, const uint8_t *, uint16_t,
+                                      const uint8_t *, embed_word, const uint16_t *, embed_word);
+    embed_bool (*parse_negotiate_contexts)(const uint8_t *, const uint8_t *, embed_word, Smb2NegotiateContexts *);
     void (*preauth_init)(const uint8_t *, SmbPreauth *);
-    void (*preauth_update)(const uint8_t *, uint8_t *, SmbPreauth *, const uint8_t *, size_t);
-    size_t (*build_session_setup)(const uint8_t *, uint8_t *, size_t, uint64_t, uint64_t, uint8_t, const uint8_t *,
-                                  size_t);
-    embed_bool (*parse_session_setup_response)(const uint8_t *, const uint8_t *, size_t, Smb2SessionSetupResp *);
-    size_t (*build_tree_connect)(const uint8_t *, uint8_t *, size_t, uint64_t, uint64_t, const uint8_t *, size_t);
-    embed_bool (*parse_tree_connect_response)(const uint8_t *, const uint8_t *, size_t, Smb2TreeConnectResp *);
-    size_t (*build_create)(const uint8_t *, uint8_t *, size_t, uint64_t, uint64_t, uint32_t, uint32_t, uint32_t,
-                           uint32_t, uint32_t, const uint8_t *, size_t);
-    embed_bool (*parse_create_response)(const uint8_t *, const uint8_t *, size_t, Smb2CreateResp *);
-    size_t (*build_close)(const uint8_t *, uint8_t *, size_t, uint64_t, uint64_t, uint32_t, const uint8_t *);
-    embed_bool (*parse_close_response)(const uint8_t *, const uint8_t *, size_t, Smb2CloseResp *);
-    size_t (*build_read)(const uint8_t *, uint8_t *, size_t, uint64_t, uint64_t, uint32_t, const uint8_t *, uint32_t,
-                         uint64_t);
-    embed_bool (*parse_read_response)(const uint8_t *, const uint8_t *, size_t, Smb2ReadResp *);
-    size_t (*build_write)(const uint8_t *, uint8_t *, size_t, uint64_t, uint64_t, uint32_t, const uint8_t *,
-                          const uint8_t *, size_t, uint64_t);
-    embed_bool (*parse_write_response)(const uint8_t *, const uint8_t *, size_t, Smb2WriteResp *);
-    void (*sign)(const uint8_t *, uint8_t *, const uint8_t *, uint8_t *, size_t);
-    embed_bool (*verify)(const uint8_t *, uint8_t *, const uint8_t *, uint8_t *, size_t);
-    void (*sign_cmac)(const uint8_t *, uint8_t *, const uint8_t *, uint8_t *, size_t);
-    embed_bool (*verify_cmac)(const uint8_t *, uint8_t *, const uint8_t *, uint8_t *, size_t);
+    void (*preauth_update)(const uint8_t *, uint8_t *, SmbPreauth *, const uint8_t *, embed_word);
+    embed_word (*build_session_setup)(const uint8_t *, uint8_t *, embed_word, uint64_t, uint64_t, uint8_t,
+                                      const uint8_t *, embed_word);
+    embed_bool (*parse_session_setup_response)(const uint8_t *, const uint8_t *, embed_word, Smb2SessionSetupResp *);
+    embed_word (*build_tree_connect)(const uint8_t *, uint8_t *, embed_word, uint64_t, uint64_t, const uint8_t *,
+                                     embed_word);
+    embed_bool (*parse_tree_connect_response)(const uint8_t *, const uint8_t *, embed_word, Smb2TreeConnectResp *);
+    embed_word (*build_create)(const uint8_t *, uint8_t *, embed_word, uint64_t, uint64_t, uint32_t, uint32_t, uint32_t,
+                               uint32_t, uint32_t, const uint8_t *, embed_word);
+    embed_bool (*parse_create_response)(const uint8_t *, const uint8_t *, embed_word, Smb2CreateResp *);
+    embed_word (*build_close)(const uint8_t *, uint8_t *, embed_word, uint64_t, uint64_t, uint32_t, const uint8_t *);
+    embed_bool (*parse_close_response)(const uint8_t *, const uint8_t *, embed_word, Smb2CloseResp *);
+    embed_word (*build_read)(const uint8_t *, uint8_t *, embed_word, uint64_t, uint64_t, uint32_t, const uint8_t *,
+                             uint32_t, uint64_t);
+    embed_bool (*parse_read_response)(const uint8_t *, const uint8_t *, embed_word, Smb2ReadResp *);
+    embed_word (*build_write)(const uint8_t *, uint8_t *, embed_word, uint64_t, uint64_t, uint32_t, const uint8_t *,
+                              const uint8_t *, embed_word, uint64_t);
+    embed_bool (*parse_write_response)(const uint8_t *, const uint8_t *, embed_word, Smb2WriteResp *);
+    void (*sign)(const uint8_t *, uint8_t *, const uint8_t *, uint8_t *, embed_word);
+    embed_bool (*verify)(const uint8_t *, uint8_t *, const uint8_t *, uint8_t *, embed_word);
+    void (*sign_cmac)(const uint8_t *, uint8_t *, const uint8_t *, uint8_t *, embed_word);
+    embed_bool (*verify_cmac)(const uint8_t *, uint8_t *, const uint8_t *, uint8_t *, embed_word);
     embed_bool (*derive_signing_key)(const uint8_t *, const uint8_t *, uint16_t, const uint8_t *, uint8_t *);
-    embed_bool (*derive_encryption_keys)(const uint8_t *, const uint8_t *, uint16_t, const uint8_t *, size_t, uint8_t *,
-                                         uint8_t *);
-    size_t (*encrypt)(const uint8_t *, uint16_t, const uint8_t *, const uint8_t *, uint64_t, const uint8_t *, size_t,
-                      uint8_t *, size_t);
-    size_t (*decrypt)(const uint8_t *, uint16_t, const uint8_t *, const uint8_t *, size_t, uint8_t *, size_t);
+    embed_bool (*derive_encryption_keys)(const uint8_t *, const uint8_t *, uint16_t, const uint8_t *, embed_word,
+                                         uint8_t *, uint8_t *);
+    embed_word (*encrypt)(const uint8_t *, uint16_t, const uint8_t *, const uint8_t *, uint64_t, const uint8_t *,
+                          embed_word, uint8_t *, embed_word);
+    embed_word (*decrypt)(const uint8_t *, uint16_t, const uint8_t *, const uint8_t *, embed_word, uint8_t *,
+                          embed_word);
 } Smb2Ns;
 PROTOCORE_NS_LAYOUT(Smb2Ns, transport_frame, transport_len, build_header, parse_header, build_negotiate,
                     parse_negotiate_response, build_negotiate_311, parse_negotiate_contexts, preauth_init,
@@ -358,8 +361,8 @@ PROTOCORE_NS_LAYOUT(Smb2Ns, transport_frame, transport_len, build_header, parse_
  * @param msg_len Msg len
  * @return total bytes written (4 + @p msg_len), or 0 on overflow / a length that does not fit 24 bits.
  */
-size_t protocore_smb2_transport_frame(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *msg,
-                                      size_t msg_len);
+embed_word protocore_smb2_transport_frame(const uint8_t *work, uint8_t *out, embed_word cap, const uint8_t *msg,
+                                          embed_word msg_len);
 /**
  * @brief Read the Direct-TCP transport length prefix.
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -368,7 +371,7 @@ size_t protocore_smb2_transport_frame(const uint8_t *work, uint8_t *out, size_t 
  * @return the SMB2 message length that follows the 4-byte prefix, or 0 if @p len < 4 or the first
  *         byte is non-zero (an invalid Direct-TCP frame).
  */
-uint32_t protocore_smb2_transport_len(const uint8_t *work, const uint8_t *buf, size_t len);
+uint32_t protocore_smb2_transport_len(const uint8_t *work, const uint8_t *buf, embed_word len);
 /**
  * @brief Build a 64-byte SMB2 sync header into buf.
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -381,8 +384,9 @@ uint32_t protocore_smb2_transport_len(const uint8_t *work, const uint8_t *buf, s
  * @param session_id Session id
  * @return PROTOCORE_SMB2_HEADER_SIZE, or 0 if @p cap < 64.
  */
-size_t protocore_smb2_build_header(const uint8_t *work, uint8_t *buf, size_t cap, Smb2Command command,
-                                   uint16_t credit_request, uint64_t message_id, uint32_t tree_id, uint64_t session_id);
+embed_word protocore_smb2_build_header(const uint8_t *work, uint8_t *buf, embed_word cap, Smb2Command command,
+                                       uint16_t credit_request, uint64_t message_id, uint32_t tree_id,
+                                       uint64_t session_id);
 /**
  * @brief Parse a 64-byte SMB2 sync header (validates ProtocolId + StructureSize).
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -391,7 +395,7 @@ size_t protocore_smb2_build_header(const uint8_t *work, uint8_t *buf, size_t cap
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_smb2_parse_header(const uint8_t *work, const uint8_t *buf, size_t len, Smb2Header *out);
+embed_bool protocore_smb2_parse_header(const uint8_t *work, const uint8_t *buf, embed_word len, Smb2Header *out);
 /**
  * @brief Build a NEGOTIATE request (header + body) that offers SMB 2.0.2 / 2.1 / 3.0 / 3.0.2.
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -401,8 +405,8 @@ embed_bool protocore_smb2_parse_header(const uint8_t *work, const uint8_t *buf, 
  * @param security_mode SMB2_NEGOTIATE_SIGNING_ENABLED and/or _REQUIRED
  * @return total message bytes (no transport prefix), or 0 on overflow.
  */
-size_t protocore_smb2_build_negotiate(const uint8_t *work, uint8_t *buf, size_t cap, const uint8_t *client_guid,
-                                      uint16_t security_mode);
+embed_word protocore_smb2_build_negotiate(const uint8_t *work, uint8_t *buf, embed_word cap, const uint8_t *client_guid,
+                                          uint16_t security_mode);
 /**
  * @brief Parse a NEGOTIATE response message (the SMB2 header + §2.2.4 body).
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -411,7 +415,7 @@ size_t protocore_smb2_build_negotiate(const uint8_t *work, uint8_t *buf, size_t 
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_smb2_parse_negotiate_response(const uint8_t *work, const uint8_t *msg, size_t len,
+embed_bool protocore_smb2_parse_negotiate_response(const uint8_t *work, const uint8_t *msg, embed_word len,
                                                    Smb2NegotiateResp *out);
 /**
  * @brief Build an SMB 3.1.1 NEGOTIATE request: the dialect list SMB 2.0.2 .. 3.1.1, then the
@@ -429,9 +433,9 @@ embed_bool protocore_smb2_parse_negotiate_response(const uint8_t *work, const ui
  * @param cipher_count number of entries in ciphers (0 .. PROTOCORE_SMB2_MAX_OFFER_CIPHERS)
  * @return total message bytes (no transport prefix), or 0 on overflow / bad args.
  */
-size_t protocore_smb2_build_negotiate_311(const uint8_t *work, uint8_t *buf, size_t cap, const uint8_t *client_guid,
-                                          uint16_t security_mode, const uint8_t *salt, size_t salt_len,
-                                          const uint16_t *ciphers, size_t cipher_count);
+embed_word protocore_smb2_build_negotiate_311(const uint8_t *work, uint8_t *buf, embed_word cap,
+                                              const uint8_t *client_guid, uint16_t security_mode, const uint8_t *salt,
+                                              embed_word salt_len, const uint16_t *ciphers, embed_word cipher_count);
 /**
  * @brief Walk the negotiate-context list of a 3.1.1 NEGOTIATE response, and extract the preauth hash +
  *        salt, the signing algorithm and the cipher. NegotiateContextOffset / NegotiateContextCount in the
@@ -442,7 +446,7 @@ size_t protocore_smb2_build_negotiate_311(const uint8_t *work, uint8_t *buf, siz
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_smb2_parse_negotiate_contexts(const uint8_t *work, const uint8_t *msg, size_t len,
+embed_bool protocore_smb2_parse_negotiate_contexts(const uint8_t *work, const uint8_t *msg, embed_word len,
                                                    Smb2NegotiateContexts *out);
 /**
  * @brief Seed the preauth-integrity hash with 64 zero bytes (the initial .
@@ -459,7 +463,7 @@ void protocore_smb2_preauth_init(const uint8_t *work, SmbPreauth *p);
  * @param len Len
  */
 void protocore_smb2_preauth_update(const uint8_t *work, uint8_t *crypto_work, SmbPreauth *p, const uint8_t *msg,
-                                   size_t len);
+                                   embed_word len);
 /**
  * @brief Build a SESSION_SETUP request (header + §2.2.5 body) with a security token.
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -472,9 +476,9 @@ void protocore_smb2_preauth_update(const uint8_t *work, uint8_t *crypto_work, Sm
  * @param sec_len Sec len
  * @return total message bytes (no transport prefix), or 0 on overflow / empty token.
  */
-size_t protocore_smb2_build_session_setup(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
-                                          uint64_t session_id, uint8_t security_mode, const uint8_t *sec_buf,
-                                          size_t sec_len);
+embed_word protocore_smb2_build_session_setup(const uint8_t *work, uint8_t *buf, embed_word cap, uint64_t message_id,
+                                              uint64_t session_id, uint8_t security_mode, const uint8_t *sec_buf,
+                                              embed_word sec_len);
 /**
  * @brief Parse a SESSION_SETUP response message (the SMB2 header + §2.2.6 body).
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -483,7 +487,7 @@ size_t protocore_smb2_build_session_setup(const uint8_t *work, uint8_t *buf, siz
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_smb2_parse_session_setup_response(const uint8_t *work, const uint8_t *msg, size_t len,
+embed_bool protocore_smb2_parse_session_setup_response(const uint8_t *work, const uint8_t *msg, embed_word len,
                                                        Smb2SessionSetupResp *out);
 /**
  * @brief Build a TREE_CONNECT request (header + §2.2.9 body) for a share path.
@@ -496,8 +500,8 @@ embed_bool protocore_smb2_parse_session_setup_response(const uint8_t *work, cons
  * @param path_len Path len
  * @return total message bytes (no transport prefix), or 0 on overflow / empty path.
  */
-size_t protocore_smb2_build_tree_connect(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
-                                         uint64_t session_id, const uint8_t *path_utf16, size_t path_len);
+embed_word protocore_smb2_build_tree_connect(const uint8_t *work, uint8_t *buf, embed_word cap, uint64_t message_id,
+                                             uint64_t session_id, const uint8_t *path_utf16, embed_word path_len);
 /**
  * @brief Parse a TREE_CONNECT response message (validates command + StructureSize 16).
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -506,7 +510,7 @@ size_t protocore_smb2_build_tree_connect(const uint8_t *work, uint8_t *buf, size
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_smb2_parse_tree_connect_response(const uint8_t *work, const uint8_t *msg, size_t len,
+embed_bool protocore_smb2_parse_tree_connect_response(const uint8_t *work, const uint8_t *msg, embed_word len,
                                                       Smb2TreeConnectResp *out);
 /**
  * @brief Build a CREATE request (header + §2.2.13 body) to open/create a file on the tree.
@@ -524,10 +528,10 @@ embed_bool protocore_smb2_parse_tree_connect_response(const uint8_t *work, const
  * @param name_len Name len
  * @return total message bytes (no transport prefix), or 0 on overflow.
  */
-size_t protocore_smb2_build_create(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
-                                   uint64_t session_id, uint32_t tree_id, uint32_t desired_access,
-                                   uint32_t share_access, uint32_t create_disposition, uint32_t create_options,
-                                   const uint8_t *name_utf16, size_t name_len);
+embed_word protocore_smb2_build_create(const uint8_t *work, uint8_t *buf, embed_word cap, uint64_t message_id,
+                                       uint64_t session_id, uint32_t tree_id, uint32_t desired_access,
+                                       uint32_t share_access, uint32_t create_disposition, uint32_t create_options,
+                                       const uint8_t *name_utf16, embed_word name_len);
 /**
  * @brief Parse a CREATE response message (validates command + StructureSize 89, FileId in bounds).
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -536,7 +540,7 @@ size_t protocore_smb2_build_create(const uint8_t *work, uint8_t *buf, size_t cap
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_smb2_parse_create_response(const uint8_t *work, const uint8_t *msg, size_t len,
+embed_bool protocore_smb2_parse_create_response(const uint8_t *work, const uint8_t *msg, embed_word len,
                                                 Smb2CreateResp *out);
 /**
  * @brief Build a CLOSE request (header + §2.2.15 body) for an open FileId.
@@ -549,8 +553,8 @@ embed_bool protocore_smb2_parse_create_response(const uint8_t *work, const uint8
  * @param file_id 16 bytes
  * @return total message bytes (no transport prefix), or 0 on overflow.
  */
-size_t protocore_smb2_build_close(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
-                                  uint64_t session_id, uint32_t tree_id, const uint8_t *file_id);
+embed_word protocore_smb2_build_close(const uint8_t *work, uint8_t *buf, embed_word cap, uint64_t message_id,
+                                      uint64_t session_id, uint32_t tree_id, const uint8_t *file_id);
 /**
  * @brief Parse a CLOSE response message (validates command + StructureSize 60).
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -559,7 +563,8 @@ size_t protocore_smb2_build_close(const uint8_t *work, uint8_t *buf, size_t cap,
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_smb2_parse_close_response(const uint8_t *work, const uint8_t *msg, size_t len, Smb2CloseResp *out);
+embed_bool protocore_smb2_parse_close_response(const uint8_t *work, const uint8_t *msg, embed_word len,
+                                               Smb2CloseResp *out);
 /**
  * @brief Build a READ request (header + §2.2.19 body) for length bytes at .
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -573,9 +578,9 @@ embed_bool protocore_smb2_parse_close_response(const uint8_t *work, const uint8_
  * @param offset Offset
  * @return total message bytes (no transport prefix), or 0 on overflow.
  */
-size_t protocore_smb2_build_read(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
-                                 uint64_t session_id, uint32_t tree_id, const uint8_t *file_id, uint32_t length,
-                                 uint64_t offset);
+embed_word protocore_smb2_build_read(const uint8_t *work, uint8_t *buf, embed_word cap, uint64_t message_id,
+                                     uint64_t session_id, uint32_t tree_id, const uint8_t *file_id, uint32_t length,
+                                     uint64_t offset);
 /**
  * @brief Parse a READ response message (validates command + StructureSize 17, data within bounds).
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -584,7 +589,8 @@ size_t protocore_smb2_build_read(const uint8_t *work, uint8_t *buf, size_t cap, 
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_smb2_parse_read_response(const uint8_t *work, const uint8_t *msg, size_t len, Smb2ReadResp *out);
+embed_bool protocore_smb2_parse_read_response(const uint8_t *work, const uint8_t *msg, embed_word len,
+                                              Smb2ReadResp *out);
 /**
  * @brief Build a WRITE request (header + §2.2.21 body) writing data at .
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -599,9 +605,9 @@ embed_bool protocore_smb2_parse_read_response(const uint8_t *work, const uint8_t
  * @param offset Offset
  * @return total message bytes (no transport prefix), or 0 on overflow / empty data.
  */
-size_t protocore_smb2_build_write(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
-                                  uint64_t session_id, uint32_t tree_id, const uint8_t *file_id, const uint8_t *data,
-                                  size_t data_len, uint64_t offset);
+embed_word protocore_smb2_build_write(const uint8_t *work, uint8_t *buf, embed_word cap, uint64_t message_id,
+                                      uint64_t session_id, uint32_t tree_id, const uint8_t *file_id,
+                                      const uint8_t *data, embed_word data_len, uint64_t offset);
 /**
  * @brief Parse a WRITE response message (validates command + StructureSize 17).
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -610,7 +616,8 @@ size_t protocore_smb2_build_write(const uint8_t *work, uint8_t *buf, size_t cap,
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_smb2_parse_write_response(const uint8_t *work, const uint8_t *msg, size_t len, Smb2WriteResp *out);
+embed_bool protocore_smb2_parse_write_response(const uint8_t *work, const uint8_t *msg, embed_word len,
+                                               Smb2WriteResp *out);
 /**
  * @brief Sign an SMB2 message in place (MS-SMB2 §3.1.4.1, SMB 2.x). It sets SMB2_FLAGS_SIGNED in the
  *        Flags field and zeroes the 16-byte Signature. Then it computes HMAC-SHA256 over the whole message
@@ -622,7 +629,8 @@ embed_bool protocore_smb2_parse_write_response(const uint8_t *work, const uint8_
  * @param msg the full message (header + body), modified in place; must be at least a 64-byte header
  * @param msg_len total message length. The call does not change a message shorter than the header.
  */
-void protocore_smb2_sign(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg, size_t msg_len);
+void protocore_smb2_sign(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg,
+                         embed_word msg_len);
 /**
  * @brief Verify an SMB2 message's signature (MS-SMB2 §3.1.5.1). It computes the HMAC-SHA256 over @p msg
  *        again, with the Signature field zeroed. Then it compares the first 16 octets to the received
@@ -635,7 +643,7 @@ void protocore_smb2_sign(const uint8_t *work, uint8_t *crypto_work, const uint8_
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_smb2_verify(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg,
-                                 size_t msg_len);
+                                 embed_word msg_len);
 /**
  * @brief Sign an SMB2 message in place with AES-128-CMAC (MS-SMB2 §3.1.4.1, SMB 3.x). The steps are
  *        those of ::protocore_smb2_sign. It sets SMB2_FLAGS_SIGNED, zeroes the Signature and computes a MAC
@@ -648,7 +656,7 @@ embed_bool protocore_smb2_verify(const uint8_t *work, uint8_t *crypto_work, cons
  * @param msg_len Msg len
  */
 void protocore_smb2_sign_cmac(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg,
-                              size_t msg_len);
+                              embed_word msg_len);
 /**
  * @brief Verify an AES-128-CMAC-signed SMB2 message (MS-SMB2 §3.1.5.1, SMB 3.x). It computes the CMAC
  *        again with the Signature zeroed, and compares it to the received Signature in constant time.
@@ -661,7 +669,7 @@ void protocore_smb2_sign_cmac(const uint8_t *work, uint8_t *crypto_work, const u
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_smb2_verify_cmac(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg,
-                                      size_t msg_len);
+                                      embed_word msg_len);
 /**
  * @brief Derive the 16-byte SMB 3.x signing key from the NTLM session key .
  * @param work PROTOCORE_SMB2_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -685,7 +693,7 @@ embed_bool protocore_smb2_derive_signing_key(const uint8_t *work, const uint8_t 
  * @return EMBED_TRUE on success.
  */
 embed_bool protocore_smb2_derive_encryption_keys(const uint8_t *work, const uint8_t *session_key, uint16_t dialect,
-                                                 const uint8_t *preauth, size_t key_len, uint8_t *out_c2s,
+                                                 const uint8_t *preauth, embed_word key_len, uint8_t *out_c2s,
                                                  uint8_t *out_s2c);
 /**
  * @brief Encrypt one SMB2 message into a blob with a TRANSFORM_HEADER (MS-SMB2 §3.1.4.3). The blob is a
@@ -704,8 +712,9 @@ embed_bool protocore_smb2_derive_encryption_keys(const uint8_t *work, const uint
  * @param out_cap Out cap
  * @return total encrypted length (52 + msg_len), or 0 on a bad cipher / null pointer / insufficient @p out_cap.
  */
-size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_t *key, const uint8_t *nonce,
-                              uint64_t session_id, const uint8_t *msg, size_t msg_len, uint8_t *out, size_t out_cap);
+embed_word protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_t *key, const uint8_t *nonce,
+                                  uint64_t session_id, const uint8_t *msg, embed_word msg_len, uint8_t *out,
+                                  embed_word out_cap);
 /**
  * @brief Decrypt a TRANSFORM_HEADER-wrapped SMB2 message (MS-SMB2 §3.1.4.4). It validates the ProtocolId,
  *        and verifies the AEAD tag in constant time before it gives out any plaintext. It selects the
@@ -719,8 +728,8 @@ size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_
  * @param out_cap Out cap
  * @return the plaintext length, or 0 on a short/invalid header, tag mismatch, or insufficient @p out_cap.
  */
-size_t protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_t *key, const uint8_t *in,
-                              size_t in_len, uint8_t *out, size_t out_cap);
+embed_word protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_t *key, const uint8_t *in,
+                                  embed_word in_len, uint8_t *out, embed_word out_cap);
 
 /** @brief Module namespace. */
 PROTOCORE_NS Smb2Ns Smb2 PROTOCORE_UNUSED = {.transport_frame = protocore_smb2_transport_frame,

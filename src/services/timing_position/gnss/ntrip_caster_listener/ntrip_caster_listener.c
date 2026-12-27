@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -78,7 +78,7 @@ static int rover_find_free()
 // Find a mount by name, optionally constrained to a given listener (-1 = any).
 static int mount_index(const char *name, int listener_id)
 {
-    const size_t nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PROTOCORE_NTRIP_MOUNT_MAX);
+    const embed_word nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PROTOCORE_NTRIP_MOUNT_MAX);
     if (nl >= PROTOCORE_NTRIP_MOUNT_MAX)
     {
         return -1;
@@ -104,9 +104,9 @@ static int mount_index(const char *name, int listener_id)
 
 // Count published mounts on a listener and write the matching NtripMount descriptors into out (for the
 // source table). Returns the count (bounded by cap).
-static size_t mounts_on_listener(uint8_t listener_id, NtripMount *out, size_t cap)
+static embed_word mounts_on_listener(uint8_t listener_id, NtripMount *out, embed_word cap)
 {
-    size_t k = 0;
+    embed_word k = 0;
     for (int i = 0; i < PROTOCORE_NTRIP_MAX_MOUNTS && k < cap; i++)
     {
         if (s_ctx.mounts[i].active && s_ctx.mounts[i].listener_id == listener_id)
@@ -118,7 +118,7 @@ static size_t mounts_on_listener(uint8_t listener_id, NtripMount *out, size_t ca
 }
 
 // Send a response and close the rover (a control reply is small; a single send is fine).
-static void reply_and_close(CasterRover *r, const char *resp, size_t len)
+static void reply_and_close(CasterRover *r, const char *resp, embed_word len)
 {
     ConnPoolV.slot = r->conn_slot;
     ConnPool.active(protocore_conn_pool_span());
@@ -145,7 +145,7 @@ static embed_bool auth_ok(const NtripRequest *req, const char *expect)
     {
         return EMBED_FALSE;
     }
-    size_t el = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expect, .cap = req->auth_b64_len + 1);
+    embed_word el = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expect, .cap = req->auth_b64_len + 1);
     if (el != req->auth_b64_len)
     {
         return EMBED_FALSE;
@@ -158,9 +158,9 @@ static void serve_sourcetable(CasterRover *r, NtripVersion version)
     NtripMount list[PROTOCORE_NTRIP_MAX_MOUNTS];
     ConnPoolV.slot = r->conn_slot;
     ConnPool.listener_id(protocore_conn_pool_span());
-    size_t nm = mounts_on_listener(ConnPoolV.u8, list, PROTOCORE_NTRIP_MAX_MOUNTS);
+    embed_word nm = mounts_on_listener(ConnPoolV.u8, list, PROTOCORE_NTRIP_MAX_MOUNTS);
     char buf[PROTOCORE_NTRIP_REQ_MAX + 256];
-    size_t n = protocore_ntrip_build_sourcetable(buf, sizeof(buf), version, list, nm);
+    embed_word n = protocore_ntrip_build_sourcetable(buf, sizeof(buf), version, list, nm);
     reply_and_close(r, buf, n);
 }
 
@@ -170,7 +170,7 @@ static void dispatch(CasterRover *r, const NtripRequest *req)
     char buf[192];
     if (!req->is_get)
     {
-        size_t n = protocore_ntrip_build_error_response(buf, sizeof(buf), req->version);
+        embed_word n = protocore_ntrip_build_error_response(buf, sizeof(buf), req->version);
         reply_and_close(r, buf, n);
         return;
     }
@@ -189,11 +189,11 @@ static void dispatch(CasterRover *r, const NtripRequest *req)
     }
     if (!auth_ok(req, s_ctx.mounts[mi].auth_b64))
     {
-        size_t n = protocore_ntrip_build_unauthorized_response(buf, sizeof(buf), req->version);
+        embed_word n = protocore_ntrip_build_unauthorized_response(buf, sizeof(buf), req->version);
         reply_and_close(r, buf, n);
         return;
     }
-    size_t n = protocore_ntrip_build_stream_response(buf, sizeof(buf), req->version);
+    embed_word n = protocore_ntrip_build_stream_response(buf, sizeof(buf), req->version);
     ConnPoolV.slot = r->conn_slot;
     ConnPool.active(protocore_conn_pool_span());
     const embed_bool up = ConnPoolV.ok;
@@ -289,7 +289,7 @@ static void caster_on_data(uint8_t slot)
     if (r->req_len >= sizeof(r->req) - 1) // request too large without a header terminator
     {
         char buf[64];
-        size_t n = protocore_ntrip_build_error_response(buf, sizeof(buf), NTRIP_V1);
+        embed_word n = protocore_ntrip_build_error_response(buf, sizeof(buf), NTRIP_V1);
         reply_and_close(r, buf, n);
     }
 }
@@ -314,7 +314,8 @@ embed_bool protocore_ntrip_caster_add_mount(uint8_t listener_id, const NtripMoun
     {
         return EMBED_FALSE;
     }
-    size_t nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = mount->mountpoint, .cap = PROTOCORE_NTRIP_MOUNT_MAX + 1);
+    embed_word nl =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = mount->mountpoint, .cap = PROTOCORE_NTRIP_MOUNT_MAX + 1);
     if (nl == 0 || nl >= PROTOCORE_NTRIP_MOUNT_MAX)
     {
         return EMBED_FALSE;
@@ -349,7 +350,7 @@ embed_bool protocore_ntrip_caster_add_mount(uint8_t listener_id, const NtripMoun
     return EMBED_TRUE;
 }
 
-int protocore_ntrip_caster_broadcast(const char *mountpoint, const uint8_t *data, size_t len)
+int protocore_ntrip_caster_broadcast(const char *mountpoint, const uint8_t *data, embed_word len)
 {
     if (!mountpoint || !data || len == 0)
     {

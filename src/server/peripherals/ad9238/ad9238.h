@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -102,7 +102,7 @@ typedef struct
     uint16_t reg_addr;
     uint8_t value;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } Ad9238BuildWriteArgs;
 
 /** @brief What build_read takes: reg_addr, out, cap. */
@@ -110,14 +110,14 @@ typedef struct
 {
     uint16_t reg_addr;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } Ad9238BuildReadArgs;
 
 /** @brief What build_transfer takes: out, cap. */
 typedef struct
 {
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } Ad9238BuildTransferArgs;
 
 /**
@@ -166,7 +166,7 @@ typedef struct
     Ad9238BuildReadArgs build_read_args;
     Ad9238BuildTransferArgs build_transfer_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } Ad9238Vars;
 
 /** @brief The operands and the outcome. */

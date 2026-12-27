@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the security layer of src/network_drivers/transport/tcp/protocol/protocol.h. A connection with tls set
@@ -24,7 +24,7 @@ static unsigned s_ends;
 static unsigned s_frees;
 static unsigned s_writes;
 
-static int layer_write(uint8_t slot, const void *data, size_t len)
+static int layer_write(uint8_t slot, const void *data, embed_word len)
 {
     (void)slot;
     (void)data;
@@ -33,7 +33,7 @@ static int layer_write(uint8_t slot, const void *data, size_t len)
 }
 
 // A layer that adds 22 octets to each send
-static size_t layer_room(size_t wire)
+static embed_word layer_room(embed_word wire)
 {
     return wire > 22u ? wire - 22u : 0u;
 }

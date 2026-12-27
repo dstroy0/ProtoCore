@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SCP/RCP control-line codec (network_drivers/application/scp): parse and
@@ -23,7 +23,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("scp");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         uint32_t mode;
         uint64_t size;
         char name[64];

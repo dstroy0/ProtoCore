@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the portable mDNS / DNS-SD responder
@@ -48,18 +48,18 @@ void tearDown(void)
 // --- this file's own label codec, independent of the one under test -----------------------------
 
 // Write "a.b.c" as length-prefixed labels ending in a root label (RFC 1035 sec 3.1).
-static size_t put_name(uint8_t *o, size_t n, const char *dotted)
+static embed_word put_name(uint8_t *o, embed_word n, const char *dotted)
 {
-    size_t i = 0;
+    embed_word i = 0;
     while (dotted[i] != '\0')
     {
-        const size_t s = i;
+        const embed_word s = i;
         while (dotted[i] != '\0' && dotted[i] != '.')
         {
             i++;
         }
         o[n++] = (uint8_t)(i - s);
-        for (size_t k = s; k < i; k++)
+        for (embed_word k = s; k < i; k++)
         {
             o[n++] = (uint8_t)dotted[k];
         }
@@ -74,10 +74,10 @@ static size_t put_name(uint8_t *o, size_t n, const char *dotted)
 
 // Read the name at @p off into @p out. A compression pointer leads to its target (RFC 1035 sec 4.1.4). Returns
 // the offset just past the name as it appeared in the message.
-static size_t get_name(const uint8_t *p, size_t off, char *out)
+static embed_word get_name(const uint8_t *p, embed_word off, char *out)
 {
-    size_t n = 0;
-    size_t after = 0;
+    embed_word n = 0;
+    embed_word after = 0;
     for (;;)
     {
         const uint8_t b = p[off];
@@ -87,7 +87,7 @@ static size_t get_name(const uint8_t *p, size_t off, char *out)
             {
                 after = off + 2;
             }
-            off = (size_t)(((b & 0x3Fu) << 8) | p[off + 1]);
+            off = (embed_word)(((b & 0x3Fu) << 8) | p[off + 1]);
             continue;
         }
         off++;
@@ -113,11 +113,11 @@ static size_t get_name(const uint8_t *p, size_t off, char *out)
 }
 
 // A one-question query: header, QNAME, QTYPE, QCLASS IN.
-static size_t make_query(uint8_t *o, const char *name, uint16_t qtype)
+static embed_word make_query(uint8_t *o, const char *name, uint16_t qtype)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (o), .val = (uint8_t)(0), .bytes = (12));
     o[5] = 1; // QDCOUNT
-    size_t n = put_name(o, 12, name);
+    embed_word n = put_name(o, 12, name);
     o[n++] = (uint8_t)(qtype >> 8);
     o[n++] = (uint8_t)qtype;
     o[n++] = 0;
@@ -136,7 +136,7 @@ static void deliver(const void *p, uint16_t n)
 static void ask(const char *name, uint16_t qtype)
 {
     uint8_t q[256];
-    const size_t n = make_query(q, name, qtype);
+    const embed_word n = make_query(q, name, qtype);
     deliver(q, (uint16_t)n);
 }
 
@@ -163,7 +163,7 @@ static embed_bool answer_at(const protocore_net_host_dgram *d, int want, Rec *r)
     {
         return EMBED_FALSE;
     }
-    size_t off = 12;
+    embed_word off = 12;
     for (int i = 0;; i++)
     {
         off = get_name(d->data, off, r->owner);
@@ -177,7 +177,7 @@ static embed_bool answer_at(const protocore_net_host_dgram *d, int want, Rec *r)
         {
             return EMBED_TRUE;
         }
-        off += (size_t)10 + r->rdlen;
+        off += (embed_word)10 + r->rdlen;
     }
 }
 
@@ -458,7 +458,7 @@ void test_a_response_on_the_group_is_not_answered(void)
     TEST_ASSERT_TRUE(MdnsServiceV.ok);
 
     uint8_t q[256];
-    const size_t n = make_query(q, "_http._tcp.local", T_PTR);
+    const embed_word n = make_query(q, "_http._tcp.local", T_PTR);
     q[2] = 0x84; // QR + AA
     deliver(q, (uint16_t)n);
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
@@ -496,7 +496,7 @@ static void starts(void)
 static void ask_many(const char *name, uint16_t qtype, uint8_t times)
 {
     uint8_t q[512];
-    size_t n = make_query(q, name, qtype);
+    embed_word n = make_query(q, name, qtype);
     q[5] = times;
     for (uint8_t i = 1; i < times; i++)
     {
@@ -539,13 +539,13 @@ void test_an_answer_ends_before_the_record_that_does_not_fit(void)
         {"_http._tcp.local", T_PTR, 18 + 10 + 25},
         {"_services._dns-sd._udp.local", T_PTR, 30 + 10 + 18},
     };
-    for (size_t i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
+    for (embed_word i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
     {
         ask_many(ROWS[i].name, ROWS[i].type, 40);
         const protocore_net_host_dgram *const d = response();
         const uint16_t whole = (uint16_t)((PROTOCORE_MDNS_TX_MAX - 12) / ROWS[i].octets);
         TEST_ASSERT_EQUAL_UINT16_MESSAGE(whole, answer_count(d), ROWS[i].name);
-        TEST_ASSERT_EQUAL_size_t(12u + (size_t)whole * ROWS[i].octets, d->len);
+        TEST_ASSERT_EQUAL_size_t(12u + (embed_word)whole * ROWS[i].octets, d->len);
     }
 }
 
@@ -567,12 +567,12 @@ void test_the_class_of_a_question(void)
     {
         uint8_t high;
         uint8_t low;
-        size_t answers;
+        embed_word answers;
     } ROWS[] = {{0x00, 1, 1}, {0x80, 1, 1}, {0x00, 255, 1}, {0x00, 3, 0}, {0x80, 4, 0}};
-    for (size_t i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
+    for (embed_word i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
     {
         uint8_t q[256];
-        const size_t n = make_query(q, "_http._tcp.local", T_PTR);
+        const embed_word n = make_query(q, "_http._tcp.local", T_PTR);
         q[n - 2] = ROWS[i].high;
         q[n - 1] = ROWS[i].low;
         deliver(q, (uint16_t)n);
@@ -585,7 +585,7 @@ void test_a_short_message_is_dropped(void)
 {
     starts();
     uint8_t q[256];
-    const size_t n = make_query(q, "_http._tcp.local", T_PTR);
+    const embed_word n = make_query(q, "_http._tcp.local", T_PTR);
     deliver(q, 11);
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());
     deliver(q, (uint16_t)(n - 1u));
@@ -603,7 +603,7 @@ void test_a_name_with_no_encoding_is_refused(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = longest, .val = 'x', .bytes = sizeof longest);
     longest[PROTOCORE_MDNS_LABEL_MAX] = '\0';
     const char *const bad[] = {longest, "", "two..dots", "end."};
-    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
+    for (embed_word i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
     {
         MdnsServiceV.begin_args.hostname = bad[i];
         MdnsService.begin(protocore_mdns_service_span());
@@ -639,7 +639,7 @@ void test_a_txt_pair_that_does_not_fit_is_refused(void)
         const char *key;
         const char *value;
     } rows[] = {{"", "v"}, {"a=b", "v"}, {wide, wide}, {"k", wide}};
-    for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
+    for (embed_word i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
     {
         MdnsServiceV.txt_args.key = rows[i].key;
         MdnsServiceV.txt_args.value = rows[i].value;
@@ -659,7 +659,7 @@ void test_the_service_table_fills_and_then_refuses(void)
     MdnsServiceV.begin_args.http_port = 80;
     MdnsService.begin(protocore_mdns_service_span());
     TEST_ASSERT_TRUE(MdnsServiceV.ok); // takes the first entry
-    for (size_t i = 1; i < PROTOCORE_MDNS_MAX_SERVICES; i++)
+    for (embed_word i = 1; i < PROTOCORE_MDNS_MAX_SERVICES; i++)
     {
         MdnsServiceV.add_service_args.service_type = "_svc";
         MdnsServiceV.add_service_args.proto = "_tcp";

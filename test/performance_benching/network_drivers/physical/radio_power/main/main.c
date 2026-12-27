@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for services/radio_power. NOTE: this is a thin Wi-Fi power-save
@@ -21,10 +21,12 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("radio_power");
-        volatile uintptr_t sink = 0;
+        volatile embed_address sink = 0;
         Radio.ps.mode = PROTOCORE_PHY_PS_MAX_MODEM;
-        DBENCH_OP("Radio.ps_name", 200000, Radio.ps_name(protocore_radio_power_span()); sink += (uintptr_t)Radio.text);
-        DBENCH_OP("Radio.ps_mode", 200000, Radio.ps_mode(protocore_radio_power_span()); sink += (uintptr_t)Radio.mode);
+        DBENCH_OP("Radio.ps_name", 200000, Radio.ps_name(protocore_radio_power_span());
+                  sink += (embed_address)Radio.text);
+        DBENCH_OP("Radio.ps_mode", 200000, Radio.ps_mode(protocore_radio_power_span());
+                  sink += (embed_address)Radio.mode);
         (void)sink;
         DBENCH_DONE();
     }

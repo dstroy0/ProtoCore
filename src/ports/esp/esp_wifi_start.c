@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -158,7 +158,7 @@ embed_bool protocore_esp_wifi_key_set(const char *name, const char *password)
         return EMBED_FALSE;
     }
     mmgr_buf_zero(s_keys, sizeof *s_keys);
-    const size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = ESP_WIFI_NAME_MAX);
+    const embed_word name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = ESP_WIFI_NAME_MAX);
     // Explicit cast keeps the octets of the name
     if (!Rsn.password(&s_keys->link, password, (const uint8_t *)name, name_len, s_keys->pmk))
     {
@@ -176,7 +176,7 @@ void protocore_esp_wifi_beacons_take(void)
 // The entry of an access point, or NULL.
 static EspWifiPoint *wifi_point_find(const uint8_t *address)
 {
-    for (size_t number = 0u; number < ESP_WIFI_POINTS; number++)
+    for (embed_word number = 0u; number < ESP_WIFI_POINTS; number++)
     {
         if (s_points[number].element_len != 0u && span.eq(s_points[number].address, address, PROTOCORE_RSN_MAC_LEN))
         {
@@ -191,7 +191,7 @@ static EspWifiPoint *wifi_point_claim(void)
 {
     EspWifiPoint *claimed = &s_points[0];
 
-    for (size_t number = 0u; number < ESP_WIFI_POINTS; number++)
+    for (embed_word number = 0u; number < ESP_WIFI_POINTS; number++)
     {
         if (s_points[number].element_len == 0u)
         {
@@ -218,7 +218,7 @@ static int wifi_step_beacon(uint8_t type, uint8_t *frame, size_t len, uint8_t *s
     }
     const uint8_t *const element =
         Rsn.find(frame + ESP_WIFI_BEACON_FIXED_LEN, len - ESP_WIFI_BEACON_FIXED_LEN, PROTOCORE_RSN_ELEMENT_ID);
-    if (element == NULL || (size_t)element[1] + 2u > PROTOCORE_RSN_ELEMENT_MAX)
+    if (element == NULL || (embed_word)element[1] + 2u > PROTOCORE_RSN_ELEMENT_MAX)
     {
         return 0;
     }
@@ -247,7 +247,7 @@ static void wifi_switch_hold(EspWifiBeacon *beacon, uint8_t id)
     {
         return;
     }
-    for (size_t at = 0u; at < ESP_WIFI_BEACON_WORDS; at++)
+    for (embed_word at = 0u; at < ESP_WIFI_BEACON_WORDS; at++)
     {
         if (beacon->found[at] == element)
         {
@@ -540,7 +540,7 @@ int protocore_esp_wifi_hex_read(const char *digits, uint8_t *bytes, size_t size)
     PROTOCORE_ESP_VENDOR_NAME("hexstr2bin");
 int protocore_esp_wifi_hex_read(const char *digits, uint8_t *bytes, size_t size)
 {
-    for (size_t index = 0u; index < size; index++)
+    for (embed_word index = 0u; index < size; index++)
     {
         const int high = wifi_hex_value(digits[2u * index]);
         const int low = (high < 0) ? -1 : wifi_hex_value(digits[(2u * index) + 1u]);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -74,26 +74,26 @@ EMBED_ENUM_BYTE(NatsOp,
  */
 typedef struct
 {
-    NatsOp op;              ///< which operation the control line named
-    const char *subject;    ///< MSG / HMSG subject
-    size_t subject_len;     ///< its length
-    const char *sid;        ///< MSG / HMSG subscription id
-    size_t sid_len;         ///< its length
-    const char *reply_to;   ///< MSG / HMSG reply-to subject, absent when the field was not written
-    size_t reply_to_len;    ///< its length, 0 when absent
-    const char *headers;    ///< HMSG header section, NULL for a header-less MSG
-    size_t header_bytes;    ///< the `#header` bytes field, with the last CR LF CR LF in it
-    const uint8_t *payload; ///< MSG payload, the header section excluded
-    size_t payload_len;     ///< its length: `#bytes` for a MSG, `#total` bytes less `#header` bytes for an HMSG
-    const char *arg;        ///< the INFO options JSON or the -ERR error message
-    size_t arg_len;         ///< its length
+    NatsOp op;               ///< which operation the control line named
+    const char *subject;     ///< MSG / HMSG subject
+    embed_word subject_len;  ///< its length
+    const char *sid;         ///< MSG / HMSG subscription id
+    embed_word sid_len;      ///< its length
+    const char *reply_to;    ///< MSG / HMSG reply-to subject, absent when the field was not written
+    embed_word reply_to_len; ///< its length, 0 when absent
+    const char *headers;     ///< HMSG header section, NULL for a header-less MSG
+    embed_word header_bytes; ///< the `#header` bytes field, with the last CR LF CR LF in it
+    const uint8_t *payload;  ///< MSG payload, the header section excluded
+    embed_word payload_len;  ///< its length: `#bytes` for a MSG, `#total` bytes less `#header` bytes for an HMSG
+    const char *arg;         ///< the INFO options JSON or the -ERR error message
+    embed_word arg_len;      ///< its length
 } NatsMsg;
 
 /** @brief Where a builder writes one protocol message. */
 typedef struct
 {
-    char *buf;  ///< the buffer the operation is written into
-    size_t cap; ///< octets it holds, the NUL a builder adds when there is room included
+    char *buf;      ///< the buffer the operation is written into
+    embed_word cap; ///< octets it holds, the NUL a builder adds when there is room included
 } NatsOutArgs;
 
 /** @brief What a CONNECT tells the server about the client. */
@@ -108,14 +108,14 @@ typedef struct
     const char *subject;    ///< the subject it publishes to
     const char *reply_to;   ///< the reply-to subject; NULL leaves the optional field off
     const uint8_t *payload; ///< the payload octets
-    size_t payload_len;     ///< how many, the `#bytes` a PUB writes
+    embed_word payload_len; ///< how many, the `#bytes` a PUB writes
 } NatsPublishArgs;
 
 /** @brief The header section an HPUB carries (NATS Protocol, HPUB). */
 typedef struct
 {
     const char *block; ///< the section: the NATS/1.0 version line, name: value lines, CR LF CR LF
-    size_t bytes;      ///< its length, the `#header` bytes field, the terminator included
+    embed_word bytes;  ///< its length, the `#header` bytes field, the terminator included
 } NatsHeadersArgs;
 
 /** @brief The subscription a SUB opens and an UNSUB ends. */
@@ -132,7 +132,7 @@ typedef struct
 typedef struct
 {
     const char *buf; ///< the receive buffer, one protocol message at its head
-    size_t len;      ///< octets buffered
+    embed_word len;  ///< octets buffered
 } NatsInboundArgs;
 
 /**
@@ -200,8 +200,8 @@ typedef struct
     NatsSubscriptionArgs subscription; ///< what a SUB opens or an UNSUB ends
     NatsInboundArgs in;                ///< what a parse reads
     embed_bool ok;
-    size_t n;
-    size_t consumed;
+    embed_word n;
+    embed_word consumed;
     NatsMsg msg;
 } NatsVars;
 

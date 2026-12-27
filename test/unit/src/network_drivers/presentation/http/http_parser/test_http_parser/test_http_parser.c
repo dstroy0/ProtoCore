@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the standalone HTTP/1.1 request parser
@@ -235,7 +235,7 @@ static HttpReq *feed_target(const char *target)
 {
     static const char TAIL[] = " HTTP/1.1\r\nAccept: a\r\nHost: other\r\nX-Last: z\r\n\r\n";
     char raw[160];
-    size_t at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = raw, .src = "GET ", .cap = sizeof(raw));
+    embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = raw, .src = "GET ", .cap = sizeof(raw));
     at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = raw + at, .src = target, .cap = sizeof(raw) - at);
     TEST_ASSERT_TRUE(at + sizeof(TAIL) <= sizeof(raw));
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = raw + at, .src = TAIL, .cap = sizeof(raw) - at);
@@ -261,7 +261,7 @@ void test_rfc9112_3_2_2_absolute_form(void)
         {"/http://b/", "other", "/http://b/", ""}, // the origin-form
         {"*", "other", "*", ""},
     };
-    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
     {
         const HttpReq *const r = feed_target(ROWS[row].target);
         TEST_ASSERT_EQUAL_INT_MESSAGE(PARSE_COMPLETE, r->parse_state, ROWS[row].target);
@@ -280,7 +280,7 @@ void test_rfc9112_3_2_a_target_with_no_path_is_refused(void)
 {
     static const char *const TARGETS[] = {
         "?x", "", "x", "ftp://h/x", "http:///x", "http://", "http://u@h/", "http://h\tx", "http:/h"};
-    for (size_t row = 0u; row < sizeof(TARGETS) / sizeof(TARGETS[0]); row++)
+    for (embed_word row = 0u; row < sizeof(TARGETS) / sizeof(TARGETS[0]); row++)
     {
         TEST_ASSERT_EQUAL_INT_MESSAGE(PARSE_ERROR, feed_target(TARGETS[row])->parse_state, TARGETS[row]);
     }
@@ -320,14 +320,14 @@ void test_capacity_limits_get_their_own_terminal_states(void)
 {
     // MAX_PATH_LEN-1 path octets fit; one more is 414.
     char req[MAX_PATH_LEN + 64];
-    size_t i = 0;
+    embed_word i = 0;
     const char *head = "GET ";
     for (const char *p = head; *p; p++)
     {
         req[i++] = *p;
     }
-    size_t path_start = i;
-    for (size_t k = 0; k < MAX_PATH_LEN - 1; k++)
+    embed_word path_start = i;
+    for (embed_word k = 0; k < MAX_PATH_LEN - 1; k++)
     {
         req[i++] = (k == 0) ? '/' : 'a';
     }
@@ -342,7 +342,7 @@ void test_capacity_limits_get_their_own_terminal_states(void)
     TEST_ASSERT_EQUAL_UINT(MAX_PATH_LEN - 1, r->path_idx);
 
     // Push one more octet into the path.
-    for (size_t k = i; k > path_start; k--)
+    for (embed_word k = i; k > path_start; k--)
     {
         req[k] = req[k - 1];
     }
@@ -425,7 +425,7 @@ void test_segmentation_does_not_change_the_parse(void)
     // Same octets, but the test inspects the second context after every single feed call.
     HttpReq *bit = &http_pool[1];
     HttpParser.reset(protocore_http_parser_span(), bit);
-    for (size_t i = 0; REQ[i]; i++)
+    for (embed_word i = 0; REQ[i]; i++)
     {
         HttpParser.feed(protocore_http_parser_span(), bit, (uint8_t)REQ[i]);
     }
@@ -660,10 +660,10 @@ void test_lookup_helpers_refuse_a_null_destination(void)
 }
 
 // Feeds the first request text, then @p count octets of @p fill, then the last text.
-static HttpReq *feed_run(const char *head, char fill, size_t count, const char *tail)
+static HttpReq *feed_run(const char *head, char fill, embed_word count, const char *tail)
 {
     HttpReq *r = feed(head);
-    for (size_t i = 0u; i < count; i++)
+    for (embed_word i = 0u; i < count; i++)
     {
         HttpParser.feed(protocore_http_parser_span(), r, (uint8_t)fill);
     }
@@ -706,7 +706,7 @@ void test_an_octet_outside_the_grammar_is_refused(void)
 {
     static const char *const BAD[] = {"GET /a\x01", "GET /?a\x01", "GET / HTTP/1.1\r\nKey\r",
                                       "GET / HTTP/1.1\r\nKey: a\x01"};
-    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_EQUAL_INT_MESSAGE(PARSE_ERROR, feed(BAD[i])->parse_state, BAD[i]);
     }
@@ -719,7 +719,7 @@ void test_a_body_past_its_buffer_is_cut(void)
     HttpReq *r = feed("POST / HTTP/1.1\r\nContent-Length: 1\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_BODY, r->parse_state);
     r->content_length = BODY_BUF_SIZE + 2u;
-    for (size_t i = 0u; i < BODY_BUF_SIZE + 2u; i++)
+    for (embed_word i = 0u; i < BODY_BUF_SIZE + 2u; i++)
     {
         HttpParser.feed(protocore_http_parser_span(), r, (uint8_t)'b');
     }
@@ -750,7 +750,7 @@ void test_each_form_of_a_cookie_pair(void)
                                          {"cd=2; ab=1", "1"}, {"ab= \t; c=2", ""}, {"ab=1 \t; c=2", "1"},
                                          {"ab=", ""},         {"ab=\"", "\""},     {"ab=\"12", "\"12"},
                                          {"ab=12\"", "12\""}, {"ab=\"\"", ""},     {"ab=1234567890", "1234567"}};
-    for (size_t i = 0u; i < sizeof(ROW) / sizeof(ROW[0]); i++)
+    for (embed_word i = 0u; i < sizeof(ROW) / sizeof(ROW[0]); i++)
     {
         char out[8];
         (void)feed("GET / HTTP/1.1\r\nCookie: ");
@@ -807,7 +807,7 @@ void test_each_form_of_a_forwarded_address(void)
         {"Forwarded: for= 192.0.2.1", "192.0.2.1", EMBED_FALSE},
         {"Forwarded: for=\t192.0.2.1", "192.0.2.1", EMBED_FALSE},
     };
-    for (size_t i = 0u; i < sizeof(ROW) / sizeof(ROW[0]); i++)
+    for (embed_word i = 0u; i < sizeof(ROW) / sizeof(ROW[0]); i++)
     {
         char ip[PROTOCORE_IP_STR_MAX];
         embed_bool https = EMBED_FALSE;

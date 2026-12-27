@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the TOTP/HOTP codec (services/security/totp): RFC 4226 HOTP and
@@ -12,7 +12,7 @@
 static uint8_t totp_work[16]; // the borrow an entry takes; Totp never reads it
 
 /** @brief HOTP(K,C) over @p k for counter @p c, @p digit digits wide. */
-static uint32_t hotp_of(const uint8_t *k, size_t keylen, uint64_t c, uint8_t digit)
+static uint32_t hotp_of(const uint8_t *k, embed_word keylen, uint64_t c, uint8_t digit)
 {
     TotpV.k = k;
     TotpV.keylen = keylen;
@@ -23,7 +23,7 @@ static uint32_t hotp_of(const uint8_t *k, size_t keylen, uint64_t c, uint8_t dig
 }
 
 /** @brief HOTP(K,T) over @p k at Unix time @p t, time step @p x, @p digit digits wide. */
-static uint32_t totp_of(const uint8_t *k, size_t keylen, uint64_t t, uint32_t x, uint8_t digit)
+static uint32_t totp_of(const uint8_t *k, embed_word keylen, uint64_t t, uint32_t x, uint8_t digit)
 {
     TotpV.k = k;
     TotpV.keylen = keylen;
@@ -36,7 +36,7 @@ static uint32_t totp_of(const uint8_t *k, size_t keylen, uint64_t t, uint32_t x,
 }
 
 /** @brief Decode the base32 text @p b32 into @p out; the K bytes written, -1 on a refusal. */
-static int32_t base32_of(const char *b32, uint8_t *out, size_t cap)
+static int32_t base32_of(const char *b32, uint8_t *out, embed_word cap)
 {
     TotpV.secret.b32 = b32;
     TotpV.secret.out = out;

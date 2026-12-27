@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_CC1101_H
@@ -56,7 +56,7 @@ typedef struct
 typedef struct
 {
     const protocore_cc1101_reg *regs; ///< SmartRF-exported register settings (may be null for none).
-    size_t nregs;
+    embed_word nregs;
     uint8_t channel; ///< CHANNR (0x0A): channel number on top of the base frequency.
 } protocore_cc1101_config;
 

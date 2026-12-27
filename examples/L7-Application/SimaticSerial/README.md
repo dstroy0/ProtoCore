@@ -20,7 +20,7 @@ telegram has the address of a DB / flag / I-O area, with big-endian words. A rea
 
 ```cpp
 // 3964R block framing (pure)
-size_t n = protocore_3964r_build_block(buf, sizeof(buf), data, len, /*with_bcc=*/true);
+embed_word n = protocore_3964r_build_block(buf, sizeof(buf), data, len, /*with_bcc=*/true);
 protocore_3964r_parse_block(buf, n, true, out, sizeof(out), &olen);   // un-stuff + verify BCC
 
 // the interactive link state machine (drives STX/DLE + retries via a tx sink)

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -49,13 +49,13 @@ EMBED_ENUM_BYTE(SnmpVbType,
 typedef struct
 {
     const uint32_t *oid;     ///< the binding's name, as subidentifiers
-    size_t oid_len;          ///< how many
+    embed_word oid_len;      ///< how many
     uint8_t type;            ///< which ::SnmpVbType the value is
     long ival;               ///< INTEGER, Counter32, Gauge32 or TimeTicks value
     const uint8_t *bytes;    ///< OCTET STRING or IpAddress octets
-    size_t blen;             ///< how many
+    embed_word blen;         ///< how many
     const uint32_t *oid_val; ///< an OBJECT IDENTIFIER value's subidentifiers
-    size_t oid_val_len;      ///< how many
+    embed_word oid_val_len;  ///< how many
 } SnmpVarbind;
 
 /** @brief RFC 3416 sec 4.2.6 and sec 4.2.7: what a notification PDU carries. */
@@ -64,10 +64,10 @@ typedef struct
     uint8_t pdu_tag;          ///< ::SNMP_TAG_SNMP_PDU_TRAPV2 or ::SNMP_TAG_SNMP_PDU_INFORM
     uint32_t request_id;      ///< the PDU's request-id, echoed by an inform's Response-PDU
     const uint32_t *trap_oid; ///< the snmpTrapOID.0 value (RFC 3418 sec 2)
-    size_t trap_oid_len;      ///< how many subidentifiers
+    embed_word trap_oid_len;  ///< how many subidentifiers
     uint32_t uptime_ticks;    ///< the sysUpTime.0 value, TimeTicks (RFC 2578 sec 7.1.8)
     const SnmpVarbind *vbs;   ///< the caller bindings that follow the mandatory two
-    size_t vb_count;          ///< how many
+    embed_word vb_count;      ///< how many
 } SnmpNotifyPduArgs;
 
 /** @brief RFC 3417 sec 3.2: the notification receiver a send addresses. */
@@ -81,9 +81,9 @@ typedef struct
 /** @brief Where a notification is built: an open encoder, or a bare buffer. */
 typedef struct
 {
-    BerEnc *enc;  ///< the open encoder a PDU append writes into
-    uint8_t *out; ///< where a complete message is built
-    size_t cap;   ///< how many octets that holds
+    BerEnc *enc;    ///< the open encoder a PDU append writes into
+    uint8_t *out;   ///< where a complete message is built
+    embed_word cap; ///< how many octets that holds
 } SnmpNotifyBufArgs;
 
 /**
@@ -117,7 +117,7 @@ typedef struct
     SnmpNotifyDstArgs dst; ///< where a send goes
     SnmpNotifyBufArgs buf; ///< where the message is built
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } SnmpNotifyVars;
 
 /** @brief The operands and the outcome. */

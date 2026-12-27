@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -84,14 +84,14 @@ EMBED_INLINE embed_bool protocore_spi_begin(void)
  *        @p rx in. A null @p rx discards the inbound bits; a null @p tx clocks zeros out.
  */
 EMBED_INLINE embed_bool protocore_spi_txn_on(uint8_t host, uint32_t hz, uint8_t bit_order, uint8_t mode,
-                                             const uint8_t *tx, uint8_t *rx, size_t len)
+                                             const uint8_t *tx, uint8_t *rx, embed_word len)
 {
     return protocore_platform_spi_txn(host, hz, bit_order, mode, tx, rx, (uint32_t)len) != 0;
 }
 
 /** @brief Clock @p len bytes on the shared bus at @p hz, @p bit_order and @p mode. */
 EMBED_INLINE embed_bool protocore_spi_txn_at(uint32_t hz, uint8_t bit_order, uint8_t mode, const uint8_t *tx,
-                                             uint8_t *rx, size_t len)
+                                             uint8_t *rx, embed_word len)
 {
     return protocore_spi_txn_on((uint8_t)PROTOCORE_SPI_HOST, hz, bit_order, mode, tx, rx, len);
 }
@@ -101,19 +101,19 @@ EMBED_INLINE embed_bool protocore_spi_txn_at(uint32_t hz, uint8_t bit_order, uin
  *
  * A null @p rx discards the inbound bits; a null @p tx clocks zeros out.
  */
-EMBED_INLINE embed_bool protocore_spi_txn(const uint8_t *tx, uint8_t *rx, size_t len)
+EMBED_INLINE embed_bool protocore_spi_txn(const uint8_t *tx, uint8_t *rx, embed_word len)
 {
     return protocore_spi_txn_at(PROTOCORE_SPI_HZ, PROTOCORE_SPI_MSBFIRST, (uint8_t)PROTOCORE_SPI_MODE, tx, rx, len);
 }
 
 /** @brief Clock @p len bytes out, discarding what shifts back. */
-EMBED_INLINE embed_bool protocore_spi_write(const uint8_t *tx, size_t len)
+EMBED_INLINE embed_bool protocore_spi_write(const uint8_t *tx, embed_word len)
 {
     return protocore_spi_txn(tx, NULL, len);
 }
 
 /** @brief Clock @p len zero bytes out, keeping what shifts back. */
-EMBED_INLINE embed_bool protocore_spi_read(uint8_t *rx, size_t len)
+EMBED_INLINE embed_bool protocore_spi_read(uint8_t *rx, embed_word len)
 {
     return protocore_spi_txn(NULL, rx, len);
 }
@@ -127,7 +127,7 @@ EMBED_INLINE embed_bool protocore_spi_read(uint8_t *rx, size_t len)
 EMBED_INLINE embed_bool protocore_spi_txn_ext_on(uint8_t host, uint32_t hz, uint8_t bit_order, uint8_t mode,
                                                  uint16_t cmd, uint8_t cmd_bits, uint32_t addr, uint8_t addr_bits,
                                                  uint8_t dummy_bits, uint8_t lanes, const uint8_t *tx, uint8_t *rx,
-                                                 size_t len)
+                                                 embed_word len)
 {
     return protocore_platform_spi_txn_ext(host, hz, bit_order, mode, cmd, cmd_bits, addr, addr_bits, dummy_bits, lanes,
                                           tx, rx, (uint32_t)len) != 0;
@@ -136,7 +136,7 @@ EMBED_INLINE embed_bool protocore_spi_txn_ext_on(uint8_t host, uint32_t hz, uint
 /** @brief A framed transfer on the shared bus at the configured clock, bit order and mode. */
 EMBED_INLINE embed_bool protocore_spi_txn_ext(uint16_t cmd, uint8_t cmd_bits, uint32_t addr, uint8_t addr_bits,
                                               uint8_t dummy_bits, uint8_t lanes, const uint8_t *tx, uint8_t *rx,
-                                              size_t len)
+                                              embed_word len)
 {
     return protocore_spi_txn_ext_on((uint8_t)PROTOCORE_SPI_HOST, PROTOCORE_SPI_HZ, PROTOCORE_SPI_MSBFIRST,
                                     (uint8_t)PROTOCORE_SPI_MODE, cmd, cmd_bits, addr, addr_bits, dummy_bits, lanes, tx,
@@ -181,7 +181,7 @@ EMBED_INLINE embed_bool protocore_spi_begin(void)
 }
 
 EMBED_INLINE embed_bool protocore_spi_txn_on(uint8_t host, uint32_t hz, uint8_t bit_order, uint8_t mode,
-                                             const uint8_t *tx, uint8_t *rx, size_t len)
+                                             const uint8_t *tx, uint8_t *rx, embed_word len)
 {
     (void)host;
     (void)hz;
@@ -194,22 +194,22 @@ EMBED_INLINE embed_bool protocore_spi_txn_on(uint8_t host, uint32_t hz, uint8_t 
 }
 
 EMBED_INLINE embed_bool protocore_spi_txn_at(uint32_t hz, uint8_t bit_order, uint8_t mode, const uint8_t *tx,
-                                             uint8_t *rx, size_t len)
+                                             uint8_t *rx, embed_word len)
 {
     return protocore_spi_txn_on((uint8_t)PROTOCORE_SPI_HOST, hz, bit_order, mode, tx, rx, len);
 }
 
-EMBED_INLINE embed_bool protocore_spi_txn(const uint8_t *tx, uint8_t *rx, size_t len)
+EMBED_INLINE embed_bool protocore_spi_txn(const uint8_t *tx, uint8_t *rx, embed_word len)
 {
     return protocore_spi_txn_at(PROTOCORE_SPI_HZ, PROTOCORE_SPI_MSBFIRST, (uint8_t)PROTOCORE_SPI_MODE, tx, rx, len);
 }
 
-EMBED_INLINE embed_bool protocore_spi_write(const uint8_t *tx, size_t len)
+EMBED_INLINE embed_bool protocore_spi_write(const uint8_t *tx, embed_word len)
 {
     return protocore_spi_txn(tx, NULL, len);
 }
 
-EMBED_INLINE embed_bool protocore_spi_read(uint8_t *rx, size_t len)
+EMBED_INLINE embed_bool protocore_spi_read(uint8_t *rx, embed_word len)
 {
     return protocore_spi_txn(NULL, rx, len);
 }
@@ -217,7 +217,7 @@ EMBED_INLINE embed_bool protocore_spi_read(uint8_t *rx, size_t len)
 EMBED_INLINE embed_bool protocore_spi_txn_ext_on(uint8_t host, uint32_t hz, uint8_t bit_order, uint8_t mode,
                                                  uint16_t cmd, uint8_t cmd_bits, uint32_t addr, uint8_t addr_bits,
                                                  uint8_t dummy_bits, uint8_t lanes, const uint8_t *tx, uint8_t *rx,
-                                                 size_t len)
+                                                 embed_word len)
 {
     (void)host;
     (void)hz;
@@ -237,7 +237,7 @@ EMBED_INLINE embed_bool protocore_spi_txn_ext_on(uint8_t host, uint32_t hz, uint
 
 EMBED_INLINE embed_bool protocore_spi_txn_ext(uint16_t cmd, uint8_t cmd_bits, uint32_t addr, uint8_t addr_bits,
                                               uint8_t dummy_bits, uint8_t lanes, const uint8_t *tx, uint8_t *rx,
-                                              size_t len)
+                                              embed_word len)
 {
     (void)cmd;
     (void)cmd_bits;

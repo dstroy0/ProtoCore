@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -28,9 +28,9 @@ void test_hs_header_roundtrip(void)
 
     uint8_t out[64];
 
-    size_t dtls_handshake_n =
+    embed_word dtls_handshake_n =
         DtlsHandshake.frag_build(dtls_handshake_work, 1, 7, 100, 40, frag, sizeof(frag), out, sizeof(out));
-    size_t n = dtls_handshake_n;
+    embed_word n = dtls_handshake_n;
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_DTLS_HS_HDR_LEN + sizeof(frag), n);
 
     TEST_ASSERT_EQUAL_UINT8(1, out[0]);
@@ -41,7 +41,7 @@ void test_hs_header_roundtrip(void)
 
     DtlsHsHeader h;
     dtls_handshake_n = DtlsHandshake.header_parse(dtls_handshake_work, out, n, &h);
-    size_t consumed = dtls_handshake_n;
+    embed_word consumed = dtls_handshake_n;
     TEST_ASSERT_EQUAL_size_t(n, consumed);
     TEST_ASSERT_EQUAL_UINT8(1, h.msg_type);
     TEST_ASSERT_EQUAL_UINT32(100, h.length);
@@ -56,7 +56,7 @@ void test_hs_header_parse_rejects(void)
     uint8_t buf[32];
     DtlsHsHeader h;
 
-    size_t dtls_handshake_n = DtlsHandshake.header_parse(dtls_handshake_work, buf, 11, &h);
+    embed_word dtls_handshake_n = DtlsHandshake.header_parse(dtls_handshake_work, buf, 11, &h);
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
@@ -79,9 +79,9 @@ static int feed(DtlsHsReasm *r, uint8_t msg_type, uint16_t msg_seq, uint32_t ful
                 const uint8_t *body, uint32_t flen)
 {
     uint8_t rec[512];
-    size_t dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, msg_type, msg_seq, full_len, off,
-                                                       body + off, flen, rec, sizeof(rec));
-    size_t n = dtls_handshake_n;
+    embed_word dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, msg_type, msg_seq, full_len, off,
+                                                           body + off, flen, rec, sizeof(rec));
+    embed_word n = dtls_handshake_n;
     TEST_ASSERT_TRUE(n > 0);
     DtlsHsHeader h;
     dtls_handshake_n = DtlsHandshake.header_parse(dtls_handshake_work, rec, n, &h);
@@ -89,9 +89,9 @@ static int feed(DtlsHsReasm *r, uint8_t msg_type, uint16_t msg_seq, uint32_t ful
     return DtlsHandshake.reasm_add(dtls_handshake_work, r, &h);
 }
 
-static void fill(uint8_t *b, size_t n)
+static void fill(uint8_t *b, embed_word n)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         b[i] = (uint8_t)(i * 3 + 1);
     }
@@ -232,8 +232,8 @@ void test_ack_roundtrip(void)
 {
     DtlsRecordNumber in[3] = {{2, 5}, {2, 6}, {3, 0x0102030405060708ull}};
     uint8_t out[64];
-    size_t dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, in, 3, out, sizeof(out));
-    size_t n = dtls_handshake_n;
+    embed_word dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, in, 3, out, sizeof(out));
+    embed_word n = dtls_handshake_n;
     TEST_ASSERT_EQUAL_size_t(2 + 3 * 16, n);
     TEST_ASSERT_EQUAL_UINT8(0x00, out[0]);
     TEST_ASSERT_EQUAL_UINT8(0x30, out[1]);
@@ -241,7 +241,7 @@ void test_ack_roundtrip(void)
     TEST_ASSERT_EQUAL_UINT8(0x05, out[17]);
 
     DtlsRecordNumber back[4];
-    size_t count = 0;
+    embed_word count = 0;
     embed_bool dtls_handshake_ok = DtlsHandshake.ack_parse(dtls_handshake_work, out, n, back, 4, &count);
     TEST_ASSERT_TRUE(dtls_handshake_ok);
     TEST_ASSERT_EQUAL_size_t(3, count);
@@ -262,7 +262,7 @@ void test_ack_roundtrip(void)
 void test_ack_parse_rejects(void)
 {
     DtlsRecordNumber out[4];
-    size_t count = 0;
+    embed_word count = 0;
     uint8_t buf[64];
 
     embed_bool dtls_handshake_ok = DtlsHandshake.ack_parse(dtls_handshake_work, buf, 1, out, 4, &count);
@@ -279,8 +279,8 @@ void test_ack_parse_rejects(void)
     TEST_ASSERT_FALSE(dtls_handshake_ok);
 
     DtlsRecordNumber many[3] = {{0, 1}, {0, 2}, {0, 3}};
-    size_t dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, many, 3, buf, sizeof(buf));
-    size_t n = dtls_handshake_n;
+    embed_word dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, many, 3, buf, sizeof(buf));
+    embed_word n = dtls_handshake_n;
     dtls_handshake_ok = DtlsHandshake.ack_parse(dtls_handshake_work, buf, n, out, 2, &count);
     TEST_ASSERT_FALSE(dtls_handshake_ok);
 }
@@ -305,10 +305,10 @@ static const uint8_t COOKIE_WIRE[77] = {0x01, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66
 void test_cookie_kat(void)
 {
     uint8_t out[PROTOCORE_DTLS_COOKIE_MAX];
-    size_t dtls_handshake_n =
+    embed_word dtls_handshake_n =
         DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, COOKIE_TS, COOKIE_PAYLOAD,
                                   sizeof(COOKIE_PAYLOAD), COOKIE_ADDR, sizeof(COOKIE_ADDR), out, sizeof(out));
-    size_t n = dtls_handshake_n;
+    embed_word n = dtls_handshake_n;
     TEST_ASSERT_EQUAL_size_t(sizeof(COOKIE_WIRE), n);
     TEST_ASSERT_EQUAL_MEMORY(COOKIE_WIRE, out, sizeof(COOKIE_WIRE));
 }
@@ -316,7 +316,7 @@ void test_cookie_kat(void)
 void test_cookie_verify_accept_and_payload(void)
 {
     uint8_t payload[64];
-    size_t plen = 0;
+    embed_word plen = 0;
 
     embed_bool dtls_handshake_ok =
         DtlsHandshake.cookie_verify(dtls_handshake_work, tw, COOKIE_KEY, 0, 0, COOKIE_ADDR, sizeof(COOKIE_ADDR),
@@ -329,7 +329,7 @@ void test_cookie_verify_accept_and_payload(void)
 void test_cookie_verify_rejects(void)
 {
     uint8_t payload[64];
-    size_t plen = 0;
+    embed_word plen = 0;
 
     uint8_t other_addr[4] = {0xC0, 0xA8, 0x01, 0x33};
     embed_bool dtls_handshake_ok =
@@ -355,14 +355,14 @@ void test_cookie_freshness(void)
 {
     uint8_t cookie[PROTOCORE_DTLS_COOKIE_MAX];
     const uint8_t payload[8] = {1, 2, 3, 4, 5, 6, 7, 8};
-    size_t dtls_handshake_n =
+    embed_word dtls_handshake_n =
         DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 1000, payload, sizeof(payload), COOKIE_ADDR,
                                   sizeof(COOKIE_ADDR), cookie, sizeof(cookie));
-    size_t n = dtls_handshake_n;
+    embed_word n = dtls_handshake_n;
     TEST_ASSERT_TRUE(n > 0);
 
     uint8_t out[16];
-    size_t plen = 0;
+    embed_word plen = 0;
 
     embed_bool dtls_handshake_ok =
         DtlsHandshake.cookie_verify(dtls_handshake_work, tw, COOKIE_KEY, 1005, 10, COOKIE_ADDR, sizeof(COOKIE_ADDR),
@@ -383,7 +383,7 @@ void test_hs_frag_build_rejects(void)
     uint8_t body[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     uint8_t out[64];
 
-    size_t dtls_handshake_n =
+    embed_word dtls_handshake_n =
         DtlsHandshake.frag_build(dtls_handshake_work, 1, 0, 0x1000000, 0, body, 8, out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
     dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, 1, 0, 100, 0x1000000, body, 8, out, sizeof(out));
@@ -421,7 +421,7 @@ void test_hs_reasm_header_guards(void)
         DtlsHsReasm r;
         DtlsHandshake.reasm_init(dtls_handshake_work, &r, 0, buf, sizeof(buf));
         DtlsHsHeader empty = {1, 40, 0, 0, 0, body};
-        size_t dtls_handshake_n = DtlsHandshake.reasm_add(dtls_handshake_work, &r, &empty);
+        embed_word dtls_handshake_n = DtlsHandshake.reasm_add(dtls_handshake_work, &r, &empty);
         TEST_ASSERT_EQUAL_INT(0, dtls_handshake_n);
         TEST_ASSERT_TRUE(r.active);
         TEST_ASSERT_EQUAL_INT(1, feed(&r, 1, 0, 40, 0, body, 40));
@@ -433,7 +433,7 @@ void test_ack_build_rejects(void)
 {
     uint8_t out[64];
 
-    size_t dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, NULL, 4096, out, sizeof(out));
+    embed_word dtls_handshake_n = DtlsHandshake.ack_build(dtls_handshake_work, NULL, 4096, out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
 
     DtlsRecordNumber rns[2] = {{2, 1}, {2, 2}};
@@ -448,8 +448,8 @@ void test_cookie_make_rejects(void)
     uint8_t out[256];
     const uint8_t payload[8] = {1, 2, 3, 4, 5, 6, 7, 8};
 
-    size_t dtls_handshake_n = DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 1, NULL, 0x10000,
-                                                        COOKIE_ADDR, sizeof(COOKIE_ADDR), out, sizeof(out));
+    embed_word dtls_handshake_n = DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 1, NULL, 0x10000,
+                                                            COOKIE_ADDR, sizeof(COOKIE_ADDR), out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(0, dtls_handshake_n);
 
     dtls_handshake_n = DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 1, payload, sizeof(payload),
@@ -466,14 +466,14 @@ void test_cookie_make_rejects(void)
 void test_cookie_empty_payload_roundtrip(void)
 {
     uint8_t cookie[PROTOCORE_DTLS_COOKIE_MAX];
-    size_t dtls_handshake_n = DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 4242, NULL, 0, COOKIE_ADDR,
-                                                        sizeof(COOKIE_ADDR), cookie, sizeof(cookie));
-    size_t n = dtls_handshake_n;
+    embed_word dtls_handshake_n = DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 4242, NULL, 0,
+                                                            COOKIE_ADDR, sizeof(COOKIE_ADDR), cookie, sizeof(cookie));
+    embed_word n = dtls_handshake_n;
     TEST_ASSERT_EQUAL_size_t(1 + 8 + 2 + IDEMIP_SHA256_LEN, n);
 
     uint8_t payload[4];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0xEE), .bytes = (sizeof(payload)));
-    size_t plen = 123;
+    embed_word plen = 123;
     embed_bool dtls_handshake_ok =
         DtlsHandshake.cookie_verify(dtls_handshake_work, tw, COOKIE_KEY, 4242, 0, COOKIE_ADDR, sizeof(COOKIE_ADDR),
                                     cookie, n, payload, sizeof(payload), &plen);
@@ -485,7 +485,7 @@ void test_cookie_empty_payload_roundtrip(void)
 void test_cookie_verify_structural_rejects(void)
 {
     uint8_t payload[64];
-    size_t plen = 0;
+    embed_word plen = 0;
     uint8_t bad[sizeof(COOKIE_WIRE)];
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (COOKIE_WIRE), .bytes = (sizeof(bad)));

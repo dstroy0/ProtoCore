@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -88,7 +88,7 @@ typedef struct
 typedef struct
 {
     IpsecPolicy entries[PROTOCORE_IPSEC_SPD_MAX];
-    size_t count;
+    embed_word count;
 } IpsecSpd;
 
 /** @brief A concrete packet's 5-tuple, looked up against the SPD. Addresses point at big-endian octets. */
@@ -120,7 +120,7 @@ typedef struct
 typedef struct
 {
     IpsecSaEntry entries[PROTOCORE_IPSEC_SAD_MAX];
-    size_t count;
+    embed_word count;
 } IpsecSad;
 
 /** @brief What protocore_ipsec_spd_init takes: spd. */

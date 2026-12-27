@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -27,9 +27,9 @@ void tearDown()
 {
 }
 
-static void mkcanon(char *out, size_t cap, const char *path)
+static void mkcanon(char *out, embed_word cap, const char *path)
 {
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (size_t)(cap),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (embed_word)(cap),
                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET\nexample.com\n") - 1u),
                                                    "GET\nexample.com\n"},
                                                   MMGR_STR,
@@ -81,7 +81,7 @@ void test_request_roundtrip()
     EdgeMeshV.build_request_args.out = req;
     EdgeMeshV.build_request_args.cap = sizeof(req);
     EdgeMesh.build_request(edge_mesh_work);
-    size_t n = EdgeMeshV.n;
+    embed_word n = EdgeMeshV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     uint8_t d2[32];
@@ -114,7 +114,7 @@ void test_request_incomplete_then_complete()
     EdgeMeshV.build_request_args.out = req;
     EdgeMeshV.build_request_args.cap = sizeof(req);
     EdgeMesh.build_request(edge_mesh_work);
-    size_t n = EdgeMeshV.n;
+    embed_word n = EdgeMeshV.n;
     TEST_ASSERT_TRUE(n > 3);
 
     uint8_t d2[32];
@@ -163,7 +163,7 @@ void test_request_malformed()
     EdgeMeshV.build_request_args.out = req;
     EdgeMeshV.build_request_args.cap = sizeof(req);
     EdgeMesh.build_request(edge_mesh_work);
-    size_t n = EdgeMeshV.n;
+    embed_word n = EdgeMeshV.n;
 
     uint8_t d2[32];
     char c2[PROTOCORE_EDGE_KEY_MAX];
@@ -230,7 +230,7 @@ void test_entry_frame_roundtrip()
     EdgeMeshV.serialize_entry_args.out = frame;
     EdgeMeshV.serialize_entry_args.cap = sizeof(frame);
     EdgeMesh.serialize_entry(edge_mesh_work);
-    size_t n = EdgeMeshV.n;
+    embed_word n = EdgeMeshV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     EdgeEntry out;
@@ -289,7 +289,7 @@ void test_age_propagation()
     EdgeMeshV.serialize_entry_args.out = frame;
     EdgeMeshV.serialize_entry_args.cap = sizeof(frame);
     EdgeMesh.serialize_entry(edge_mesh_work);
-    size_t n = EdgeMeshV.n;
+    embed_word n = EdgeMeshV.n;
     EdgeEntry recv;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&recv), .val = (uint8_t)(0), .bytes = (sizeof(recv)));
     uint32_t recv_now = 999000;
@@ -326,7 +326,7 @@ void test_age_propagation()
     TEST_ASSERT_FALSE(EdgeCacheV.ok);
 }
 
-static void build_hit_frame(uint8_t *frame, size_t cap, size_t *fn_out, long current_age)
+static void build_hit_frame(uint8_t *frame, embed_word cap, embed_word *fn_out, long current_age)
 {
     static const uint8_t body[] = {'p', 'a', 'y', 'l', 'o', 'a', 'd'};
     char canon[PROTOCORE_EDGE_KEY_MAX];
@@ -344,7 +344,7 @@ static void build_hit_frame(uint8_t *frame, size_t cap, size_t *fn_out, long cur
 void test_response_roundtrip()
 {
     uint8_t frame[PROTOCORE_EDGE_MESH_ENTRY_MAX];
-    size_t fn = 0;
+    embed_word fn = 0;
     build_hit_frame(frame, sizeof(frame), &fn, 0);
     TEST_ASSERT_TRUE(fn > 0);
 
@@ -355,11 +355,11 @@ void test_response_roundtrip()
     EdgeMeshV.build_response_args.out = resp;
     EdgeMeshV.build_response_args.cap = sizeof(resp);
     EdgeMesh.build_response(edge_mesh_work);
-    size_t rn = EdgeMeshV.n;
+    embed_word rn = EdgeMeshV.n;
     TEST_ASSERT_TRUE(rn > 0);
 
-    size_t eoff = 0;
-    size_t elen = 0;
+    embed_word eoff = 0;
+    embed_word elen = 0;
     EdgeMeshV.parse_response_args.buf = resp;
     EdgeMeshV.parse_response_args.len = rn;
     EdgeMeshV.parse_response_args.entry_off = &eoff;
@@ -389,7 +389,7 @@ void test_response_roundtrip()
     EdgeMeshV.build_response_args.out = miss;
     EdgeMeshV.build_response_args.cap = sizeof(miss);
     EdgeMesh.build_response(edge_mesh_work);
-    size_t mn = EdgeMeshV.n;
+    embed_word mn = EdgeMeshV.n;
     EdgeMeshV.parse_response_args.buf = miss;
     EdgeMeshV.parse_response_args.len = mn;
     EdgeMeshV.parse_response_args.entry_off = &eoff;
@@ -400,8 +400,8 @@ void test_response_roundtrip()
 
 void test_response_malformed()
 {
-    size_t eoff = 0;
-    size_t elen = 0;
+    embed_word eoff = 0;
+    embed_word elen = 0;
     uint8_t bad_magic[6] = {'X', 'M', PROTOCORE_EDGE_MESH_VERSION, 1, 0, 0};
     EdgeMeshV.parse_response_args.buf = bad_magic;
     EdgeMeshV.parse_response_args.len = 6;
@@ -428,7 +428,7 @@ void test_response_malformed()
 typedef struct
 {
     const uint8_t *data;
-    size_t len, cursor, throttle;
+    embed_word len, cursor, throttle;
     embed_bool closes;
     int open_ret;
     embed_bool send_ok;
@@ -441,20 +441,20 @@ static int p_open(void *c, const char *h, uint16_t p, uint32_t t)
     (void)t;
     return ((MockPeer *)c)->open_ret;
 }
-static embed_bool p_send(void *c, int cid, const void *d, size_t l)
+static embed_bool p_send(void *c, int cid, const void *d, embed_word l)
 {
     (void)cid;
     (void)d;
     (void)l;
     return ((MockPeer *)c)->send_ok;
 }
-static size_t p_read(void *c, int cid, uint8_t *buf, size_t cap)
+static embed_word p_read(void *c, int cid, uint8_t *buf, embed_word cap)
 {
     (void)cid;
     MockPeer *m = (MockPeer *)c;
     m->reads++;
-    size_t avail = m->len - m->cursor;
-    size_t n = avail < cap ? avail : cap;
+    embed_word avail = m->len - m->cursor;
+    embed_word n = avail < cap ? avail : cap;
     if (m->throttle && n > m->throttle)
     {
         n = m->throttle;
@@ -509,7 +509,7 @@ static uint8_t g_rbuf[PROTOCORE_EDGE_MESH_RESP_MAX];
 void test_requester_hit()
 {
     uint8_t frame[PROTOCORE_EDGE_MESH_ENTRY_MAX];
-    size_t fn = 0;
+    embed_word fn = 0;
     build_hit_frame(frame, sizeof(frame), &fn, 3);
     uint8_t resp[PROTOCORE_EDGE_MESH_RESP_MAX];
     EdgeMeshV.build_response_args.hit = EMBED_TRUE;
@@ -518,7 +518,7 @@ void test_requester_hit()
     EdgeMeshV.build_response_args.out = resp;
     EdgeMeshV.build_response_args.cap = sizeof(resp);
     EdgeMesh.build_response(edge_mesh_work);
-    size_t rn = EdgeMeshV.n;
+    embed_word rn = EdgeMeshV.n;
 
     MockPeer m = {resp, rn, 0, 4, EMBED_TRUE, 7, EMBED_TRUE};
     EdgeFetchTransport t = peer_transport(&m);
@@ -562,7 +562,7 @@ void test_requester_miss()
     EdgeMeshV.build_response_args.out = resp;
     EdgeMeshV.build_response_args.cap = sizeof(resp);
     EdgeMesh.build_response(edge_mesh_work);
-    size_t rn = EdgeMeshV.n;
+    embed_word rn = EdgeMeshV.n;
     MockPeer m = {resp, rn, 0, 0, EMBED_TRUE, 7, EMBED_TRUE};
     EdgeFetchTransport t = peer_transport(&m);
     EdgeMeshFetch mf;
@@ -684,8 +684,8 @@ void test_requester_malformed()
 
 void test_parse_short_and_bad_prefixes()
 {
-    size_t eoff = 0;
-    size_t elen = 0;
+    embed_word eoff = 0;
+    embed_word elen = 0;
 
     uint8_t ok[6] = {'E', 'M', PROTOCORE_EDGE_MESH_VERSION, 0, 0, 0};
     EdgeMeshV.parse_response_args.buf = ok;
@@ -784,7 +784,7 @@ void test_build_request_guards()
     EdgeMeshV.build_request_args.out = out;
     EdgeMeshV.build_request_args.cap = sizeof(out);
     EdgeMesh.build_request(edge_mesh_work);
-    size_t n = EdgeMeshV.n;
+    embed_word n = EdgeMeshV.n;
     TEST_ASSERT_EQUAL_UINT(
         2 + 1 + 1 + 32 + 2 + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (canon), .cap = MMGR_CARCER_MAX) + 2, n);
 }
@@ -803,14 +803,14 @@ void test_parse_request_incomplete_at_every_field()
     EdgeMeshV.build_request_args.out = req;
     EdgeMeshV.build_request_args.cap = sizeof(req);
     EdgeMesh.build_request(edge_mesh_work);
-    size_t n = EdgeMeshV.n;
+    embed_word n = EdgeMeshV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     uint8_t d2[32];
     char c2[PROTOCORE_EDGE_KEY_MAX];
     char v2[PROTOCORE_MESH_HDRS_MAX];
 
-    for (size_t l = 4; l < n; l++)
+    for (embed_word l = 4; l < n; l++)
     {
         EdgeMeshV.parse_request_args.buf = req;
         EdgeMeshV.parse_request_args.len = l;
@@ -849,7 +849,7 @@ void test_parse_request_hdrs_too_long_for_destination()
     EdgeMeshV.build_request_args.out = req;
     EdgeMeshV.build_request_args.cap = sizeof(req);
     EdgeMesh.build_request(edge_mesh_work);
-    size_t n = EdgeMeshV.n;
+    embed_word n = EdgeMeshV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     uint8_t d2[32];
@@ -879,7 +879,7 @@ void test_parse_request_null_outputs()
     EdgeMeshV.build_request_args.out = req;
     EdgeMeshV.build_request_args.cap = sizeof(req);
     EdgeMesh.build_request(edge_mesh_work);
-    size_t n = EdgeMeshV.n;
+    embed_word n = EdgeMeshV.n;
 
     EdgeMeshV.parse_request_args.buf = req;
     EdgeMeshV.parse_request_args.len = n;
@@ -931,7 +931,7 @@ void test_serialize_entry_guards_and_clamps()
     EdgeMeshV.serialize_entry_args.out = out;
     EdgeMeshV.serialize_entry_args.cap = sizeof(out);
     EdgeMesh.serialize_entry(edge_mesh_work);
-    size_t n = EdgeMeshV.n;
+    embed_word n = EdgeMeshV.n;
     TEST_ASSERT_TRUE(n > 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&got), .val = (uint8_t)(0), .bytes = (sizeof(got)));
     EdgeMeshV.deserialize_entry_args.entry_buf = tw;
@@ -976,7 +976,7 @@ void test_deserialize_entry_guards()
     EdgeMeshV.serialize_entry_args.out = frame;
     EdgeMeshV.serialize_entry_args.cap = sizeof(frame);
     EdgeMesh.serialize_entry(edge_mesh_work);
-    size_t n = EdgeMeshV.n;
+    embed_word n = EdgeMeshV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     EdgeEntry got;
@@ -1080,7 +1080,7 @@ void test_build_response_guards()
 void test_parse_response_null_outputs()
 {
     uint8_t frame[PROTOCORE_EDGE_MESH_ENTRY_MAX];
-    size_t fn = 0;
+    embed_word fn = 0;
     build_hit_frame(frame, sizeof(frame), &fn, 0);
     TEST_ASSERT_TRUE(fn > 0);
     uint8_t resp[PROTOCORE_EDGE_MESH_RESP_MAX];
@@ -1090,7 +1090,7 @@ void test_parse_response_null_outputs()
     EdgeMeshV.build_response_args.out = resp;
     EdgeMeshV.build_response_args.cap = sizeof(resp);
     EdgeMesh.build_response(edge_mesh_work);
-    size_t rn = EdgeMeshV.n;
+    embed_word rn = EdgeMeshV.n;
     TEST_ASSERT_TRUE(rn > 0);
     EdgeMeshV.parse_response_args.buf = resp;
     EdgeMeshV.parse_response_args.len = rn;

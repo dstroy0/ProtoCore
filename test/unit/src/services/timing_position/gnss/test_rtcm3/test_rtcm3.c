@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the RTCM 3 framing and station-reference codec
@@ -39,7 +39,7 @@ void test_crc24q_residue_is_zero(void)
             payload[k] = (uint8_t)(k * 7u + 1u);
         }
         uint8_t frame[RTCM3_MAX_FRAME];
-        size_t n = protocore_rtcm3_frame_build(frame, sizeof(frame), payload, LENGTHS[i]);
+        embed_word n = protocore_rtcm3_frame_build(frame, sizeof(frame), payload, LENGTHS[i]);
         TEST_ASSERT_EQUAL_UINT32((uint32_t)(RTCM3_HDR_LEN + LENGTHS[i] + RTCM3_CRC_LEN), (uint32_t)n);
         TEST_ASSERT_EQUAL_HEX32(0u, protocore_rtcm3_crc24q(frame, n));
     }
@@ -80,7 +80,7 @@ void test_frame_header_layout(void)
         uint8_t payload[RTCM3_MAX_PAYLOAD];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0x5A), .bytes = (LENGTHS[i]));
         uint8_t frame[RTCM3_MAX_FRAME];
-        size_t n = protocore_rtcm3_frame_build(frame, sizeof(frame), LENGTHS[i] ? payload : NULL, LENGTHS[i]);
+        embed_word n = protocore_rtcm3_frame_build(frame, sizeof(frame), LENGTHS[i] ? payload : NULL, LENGTHS[i]);
         TEST_ASSERT_EQUAL_UINT32((uint32_t)(RTCM3_HDR_LEN + LENGTHS[i] + RTCM3_CRC_LEN), (uint32_t)n);
 
         TEST_ASSERT_EQUAL_HEX8(RTCM3_PREAMBLE, frame[0]);
@@ -110,7 +110,7 @@ void test_frame_parse_round_trip(void)
     payload[1] = 0xD0;
 
     uint8_t frame[RTCM3_MAX_FRAME];
-    size_t n = protocore_rtcm3_frame_build(frame, sizeof(frame), payload, sizeof(payload));
+    embed_word n = protocore_rtcm3_frame_build(frame, sizeof(frame), payload, sizeof(payload));
     Rtcm3Frame f;
     TEST_ASSERT_EQUAL_UINT32((uint32_t)n, (uint32_t)protocore_rtcm3_frame_parse(frame, n, &f));
     TEST_ASSERT_TRUE(f.crc_ok);
@@ -132,9 +132,9 @@ void test_frame_parse_waits_for_the_whole_frame(void)
 {
     uint8_t payload[19] = {0};
     uint8_t frame[RTCM3_MAX_FRAME];
-    size_t n = protocore_rtcm3_frame_build(frame, sizeof(frame), payload, sizeof(payload));
+    embed_word n = protocore_rtcm3_frame_build(frame, sizeof(frame), payload, sizeof(payload));
     Rtcm3Frame f;
-    for (size_t have = 0; have < n; have++)
+    for (embed_word have = 0; have < n; have++)
     {
         TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_rtcm3_frame_parse(frame, have, &f));
     }
@@ -151,9 +151,9 @@ void test_frame_parse_reports_a_bad_crc(void)
         payload[i] = (uint8_t)i;
     }
     uint8_t good[RTCM3_MAX_FRAME];
-    size_t n = protocore_rtcm3_frame_build(good, sizeof(good), payload, sizeof(payload));
+    embed_word n = protocore_rtcm3_frame_build(good, sizeof(good), payload, sizeof(payload));
 
-    for (size_t byte = RTCM3_HDR_LEN; byte < n; byte++)
+    for (embed_word byte = RTCM3_HDR_LEN; byte < n; byte++)
     {
         uint8_t frame[RTCM3_MAX_FRAME];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame), .src = (good), .bytes = (n));
@@ -195,7 +195,7 @@ void test_bit_writer_is_msb_first(void)
     TEST_ASSERT_EQUAL_HEX8(0xDA, buf[1]);
     TEST_ASSERT_EQUAL_UINT32(16, (uint32_t)w.pos);
 
-    size_t pos = 0;
+    embed_word pos = 0;
     TEST_ASSERT_EQUAL_UINT64(1005u, protocore_rtcm_br_u(buf, &pos, 12));
     TEST_ASSERT_EQUAL_UINT32(12, (uint32_t)pos);
     TEST_ASSERT_EQUAL_UINT64(0x0Au, protocore_rtcm_br_u(buf, &pos, 4));
@@ -239,7 +239,7 @@ void test_bit_cursor_signed_fields(void)
         protocore_rtcm_bw_init(&w, buf, sizeof(buf));
         protocore_rtcm_bw_s(&w, VALUES[i], WIDTHS[i]);
         TEST_ASSERT_TRUE(w.ok);
-        size_t pos = 0;
+        embed_word pos = 0;
         TEST_ASSERT_EQUAL_INT64(VALUES[i], protocore_rtcm_br_s(buf, &pos, WIDTHS[i]));
         TEST_ASSERT_EQUAL_UINT32(WIDTHS[i], (uint32_t)pos);
     }
@@ -269,7 +269,7 @@ void test_message_1005_field_offsets(void)
     const int64_t z = 42ll;
 
     uint8_t frame[RTCM3_MAX_FRAME];
-    size_t n = protocore_rtcm3_build_1005(frame, sizeof(frame), station, x, y, z);
+    embed_word n = protocore_rtcm3_build_1005(frame, sizeof(frame), station, x, y, z);
     TEST_ASSERT_EQUAL_UINT32((uint32_t)(RTCM3_HDR_LEN + 19 + RTCM3_CRC_LEN), (uint32_t)n);
 
     Rtcm3Frame f;
@@ -278,7 +278,7 @@ void test_message_1005_field_offsets(void)
     TEST_ASSERT_EQUAL_UINT16(1005, f.msg_type);
     TEST_ASSERT_EQUAL_UINT16(19, f.payload_len); // 152 bits
 
-    size_t pos = 0;
+    embed_word pos = 0;
     TEST_ASSERT_EQUAL_UINT64(1005u, protocore_rtcm_br_u(f.payload, &pos, 12));   // DF002
     TEST_ASSERT_EQUAL_UINT64(station, protocore_rtcm_br_u(f.payload, &pos, 12)); // DF003
     pos = 34;
@@ -306,7 +306,7 @@ void test_message_1006_adds_the_antenna_height(void)
 {
     const uint16_t height = 1500; // 0.15 m in 0.1 mm units
     uint8_t frame[RTCM3_MAX_FRAME];
-    size_t n = protocore_rtcm3_build_1006(frame, sizeof(frame), 7, 1ll, -1ll, 0ll, height);
+    embed_word n = protocore_rtcm3_build_1006(frame, sizeof(frame), 7, 1ll, -1ll, 0ll, height);
     TEST_ASSERT_EQUAL_UINT32((uint32_t)(RTCM3_HDR_LEN + 21 + RTCM3_CRC_LEN), (uint32_t)n);
 
     Rtcm3Frame f;
@@ -315,7 +315,7 @@ void test_message_1006_adds_the_antenna_height(void)
     TEST_ASSERT_EQUAL_UINT16(1006, f.msg_type);
     TEST_ASSERT_EQUAL_UINT16(21, f.payload_len); // 168 bits
 
-    size_t pos = 152;
+    embed_word pos = 152;
     TEST_ASSERT_EQUAL_UINT64(height, protocore_rtcm_br_u(f.payload, &pos, 16)); // DF028
     TEST_ASSERT_EQUAL_UINT32(168, (uint32_t)pos);
 
@@ -337,7 +337,7 @@ void test_ecef_coordinates_span_the_38_bit_range(void)
     for (unsigned i = 0; i < 6; i++)
     {
         uint8_t frame[RTCM3_MAX_FRAME];
-        size_t n = protocore_rtcm3_build_1005(frame, sizeof(frame), 4095, CASES[i], -CASES[i] - 1, CASES[i]);
+        embed_word n = protocore_rtcm3_build_1005(frame, sizeof(frame), 4095, CASES[i], -CASES[i] - 1, CASES[i]);
         TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
         Rtcm3Frame f;
         TEST_ASSERT_EQUAL_UINT32((uint32_t)n, (uint32_t)protocore_rtcm3_frame_parse(frame, n, &f));
@@ -356,7 +356,7 @@ void test_ecef_coordinates_span_the_38_bit_range(void)
 void test_parse_1005_rejects_what_it_is_not(void)
 {
     uint8_t frame[RTCM3_MAX_FRAME];
-    size_t n = protocore_rtcm3_build_1005(frame, sizeof(frame), 1, 0, 0, 0);
+    embed_word n = protocore_rtcm3_build_1005(frame, sizeof(frame), 1, 0, 0, 0);
     Rtcm3Frame f;
     TEST_ASSERT_EQUAL_UINT32((uint32_t)n, (uint32_t)protocore_rtcm3_frame_parse(frame, n, &f));
 
@@ -377,11 +377,11 @@ void test_parse_1005_rejects_what_it_is_not(void)
 void test_build_capacity_is_respected(void)
 {
     uint8_t out[RTCM3_MAX_FRAME];
-    const size_t want_1005 = RTCM3_HDR_LEN + 19 + RTCM3_CRC_LEN;
+    const embed_word want_1005 = RTCM3_HDR_LEN + 19 + RTCM3_CRC_LEN;
     TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_rtcm3_build_1005(out, want_1005 - 1, 1, 0, 0, 0));
     TEST_ASSERT_EQUAL_UINT32((uint32_t)want_1005, (uint32_t)protocore_rtcm3_build_1005(out, want_1005, 1, 0, 0, 0));
 
-    const size_t want_1006 = RTCM3_HDR_LEN + 21 + RTCM3_CRC_LEN;
+    const embed_word want_1006 = RTCM3_HDR_LEN + 21 + RTCM3_CRC_LEN;
     TEST_ASSERT_EQUAL_UINT32(0, (uint32_t)protocore_rtcm3_build_1006(out, want_1006 - 1, 1, 0, 0, 0, 0));
     TEST_ASSERT_EQUAL_UINT32((uint32_t)want_1006, (uint32_t)protocore_rtcm3_build_1006(out, want_1006, 1, 0, 0, 0, 0));
 }

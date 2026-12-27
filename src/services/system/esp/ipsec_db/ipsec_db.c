@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -130,7 +130,7 @@ void protocore_ipsec_db_protocore_ipsec_spd_lookup(const uint8_t *work)
         IpsecDbV.ptr = NULL;
         return;
     }
-    for (size_t i = 0; i < spd->count; i++) // first match wins (order is significant)
+    for (embed_word i = 0; i < spd->count; i++) // first match wins (order is significant)
     {
         IpsecDbV.protocore_ipsec_selector_match_args.sel = &spd->entries[i].sel;
         IpsecDbV.protocore_ipsec_selector_match_args.flow = flow;
@@ -205,7 +205,7 @@ void protocore_ipsec_db_protocore_ipsec_sad_init(const uint8_t *work)
         return;
     }
     sad->count = 0;
-    for (size_t i = 0; i < PROTOCORE_IPSEC_SAD_MAX; i++)
+    for (embed_word i = 0; i < PROTOCORE_IPSEC_SAD_MAX; i++)
     {
         sad->entries[i].valid = EMBED_FALSE;
     }
@@ -235,7 +235,7 @@ void protocore_ipsec_db_protocore_ipsec_sad_add(const uint8_t *work)
         return;
     }
     IpsecSaEntry *e = NULL;
-    for (size_t i = 0; i < PROTOCORE_IPSEC_SAD_MAX; i++)
+    for (embed_word i = 0; i < PROTOCORE_IPSEC_SAD_MAX; i++)
     {
         if (!sad->entries[i].valid)
         {
@@ -277,7 +277,7 @@ void protocore_ipsec_db_protocore_ipsec_sad_find(const uint8_t *work)
         IpsecDbV.sa = NULL;
         return;
     }
-    for (size_t i = 0; i < PROTOCORE_IPSEC_SAD_MAX; i++)
+    for (embed_word i = 0; i < PROTOCORE_IPSEC_SAD_MAX; i++)
     {
         if (sad->entries[i].valid && sad->entries[i].spi == spi)
         {

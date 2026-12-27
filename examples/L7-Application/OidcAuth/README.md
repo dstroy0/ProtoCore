@@ -120,7 +120,7 @@ void setup()
         // req->authorization holds the FULL Authorization header (ID tokens exceed
         // the normal header value cap). Step past the "Bearer " scheme.
         const char *hdr = req->authorization;
-        if (!hdr || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (hdr), .cap = (7), .other = ("Bearer "), .ci = EMBED_TRUE) < (size_t)(7)) != 0)
+        if (!hdr || (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (hdr), .cap = (7), .other = ("Bearer "), .ci = EMBED_TRUE) < (embed_word)(7)) != 0)
         {
             proto_add_response_header(id, "WWW-Authenticate", "Bearer");
             send_text(id, 401, "application/json", "{\"error\":\"missing token\"}");
@@ -141,13 +141,13 @@ void setup()
         if (rc != protocore_oidc_result::PROTOCORE_OIDC_OK)
         {
             char b[40];
-            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"error\":") - 1u), "{\"error\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)rc))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
+            ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"error\":") - 1u), "{\"error\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)((int)rc))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }());
             proto_add_response_header(id, "WWW-Authenticate", "Bearer");
             send_text(id, 401, "application/json", b);
             return;
         }
         char b[192];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sub\":\"") - 1u), "{\"sub\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(claims.sub)), MMGR_VSTR((const char *)(claims.email))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"sub\":\"") - 1u), "{\"sub\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"email\":\"") - 1u), "\",\"email\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"}") - 1u), "\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(claims.sub)), MMGR_VSTR((const char *)(claims.email))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 2u); }());
         send_text(id, 200, "application/json", b);
     });
 

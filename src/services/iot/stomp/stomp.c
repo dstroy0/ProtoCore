@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,7 +33,7 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_STOMP_CONTENT_LENGTH_LEN 14
 
 // Append one octet to buf[pos..cap) and advance pos. False on overflow.
-static embed_bool put_octet(char *buf, size_t cap, size_t *pos, char c)
+static embed_bool put_octet(char *buf, embed_word cap, embed_word *pos, char c)
 {
     if (*pos >= cap)
     {
@@ -62,7 +62,7 @@ static char escape_of(char c)
 }
 
 // Append a NUL-terminated string in its sec 4.1 form. False on overflow.
-static embed_bool put_escaped(char *buf, size_t cap, size_t *pos, const char *s)
+static embed_bool put_escaped(char *buf, embed_word cap, embed_word *pos, const char *s)
 {
     for (; *s; s++)
     {
@@ -81,10 +81,10 @@ static embed_bool put_escaped(char *buf, size_t cap, size_t *pos, const char *s)
 
 // Append a NUL-terminated string as it is. False on overflow, and for a string with an octet of @p refused, because
 // that octet ends the string for the peer.
-static embed_bool put_raw(char *buf, size_t cap, size_t *pos, const char *s, const char *refused)
+static embed_bool put_raw(char *buf, embed_word cap, embed_word *pos, const char *s, const char *refused)
 {
-    const size_t room = cap - *pos;
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = room + 1u);
+    const embed_word room = cap - *pos;
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = room + 1u);
     if (len > room || EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s, .cap = len, .other = refused) != len)
     {
         return EMBED_FALSE;
@@ -104,42 +104,42 @@ static embed_bool has_escapes(const char *command)
 }
 
 // Read an unsigned base-10 count from [s, s+len). False on empty, on a non-digit, and for a count that can pass
-// SIZE_MAX.
-static embed_bool parse_len(const char *s, size_t len, size_t *out)
+// PROTOCORE_WORD_MAX.
+static embed_bool parse_len(const char *s, embed_word len, embed_word *out)
 {
     if (len == 0)
     {
         return EMBED_FALSE;
     }
-    size_t v = 0;
-    for (size_t i = 0; i < len; i++)
+    embed_word v = 0;
+    for (embed_word i = 0; i < len; i++)
     {
         if (s[i] < '0' || s[i] > '9')
         {
             return EMBED_FALSE;
         }
-        if (v > (SIZE_MAX - 9) / 10)
+        if (v > (PROTOCORE_WORD_MAX - 9) / 10)
         {
             return EMBED_FALSE;
         }
-        v = v * 10 + (size_t)(s[i] - '0');
+        v = v * 10 + (embed_word)(s[i] - '0');
     }
     *out = v;
     return EMBED_TRUE;
 }
 
 // The index of the first @p octet in buf[at..len), or len when there is none.
-static size_t index_of(const char *buf, size_t at, size_t len, char octet)
+static embed_word index_of(const char *buf, embed_word at, embed_word len, char octet)
 {
     const char *const hit = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = buf + at, .bytes = len - at,
                                                      .val = (uint8_t)octet); // Explicit cast: the same 8 bits
-    return hit == NULL ? len : (size_t)(hit - buf); // Explicit cast: the hit is at or after the start
+    return hit == NULL ? len : (embed_word)(hit - buf); // Explicit cast: the hit is at or after the start
 }
 
 // Octets of the line from start to the LF at index nl, without a CR at its end (sec 9: EOL = [CR] LF).
-static size_t line_len(const char *buf, size_t start, size_t nl)
+static embed_word line_len(const char *buf, embed_word start, embed_word nl)
 {
-    size_t end = nl;
+    embed_word end = nl;
     if (end > start && buf[end - 1] == '\r')
     {
         end--;
@@ -152,7 +152,7 @@ void protocore_stomp_build(const uint8_t *work)
 {
     (void)work;
     char *out = StompV.buf.out;
-    const size_t cap = StompV.buf.cap;
+    const embed_word cap = StompV.buf.cap;
     const StompBuildArgs *a = &StompV.build_args;
 
     StompV.ok = EMBED_FALSE;
@@ -162,7 +162,7 @@ void protocore_stomp_build(const uint8_t *work)
         return;
     }
 
-    size_t pos = 0;
+    embed_word pos = 0;
 
     // command EOL. An empty command, or one with an EOL in it, is another frame for the peer.
     if (a->command[0] == '\0' || !put_raw(out, cap, &pos, a->command, "\r\n") || !put_octet(out, cap, &pos, '\n'))
@@ -172,7 +172,7 @@ void protocore_stomp_build(const uint8_t *work)
 
     // *( header EOL ): header-name ":" header-value.
     const embed_bool escapes = has_escapes(a->command);
-    for (size_t i = 0; i < a->header_count; i++)
+    for (embed_word i = 0; i < a->header_count; i++)
     {
         const char *const name = a->header_names[i];
         const char *const value = a->header_values[i];
@@ -223,7 +223,7 @@ void protocore_stomp_parse(const uint8_t *work)
 {
     (void)work;
     const char *buf = StompV.buf.in;
-    const size_t len = StompV.buf.len;
+    const embed_word len = StompV.buf.len;
     StompFrame *f = StompV.frame;
 
     StompV.ok = EMBED_FALSE;
@@ -234,7 +234,7 @@ void protocore_stomp_parse(const uint8_t *work)
     }
 
     // Step over the EOL of a heart-beat (sec 5.4) and the *( EOL ) behind a frame (sec 9).
-    const size_t i = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = buf, .cap = len, .other = "\r\n");
+    const embed_word i = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = buf, .cap = len, .other = "\r\n");
     if (i >= len)
     {
         return;
@@ -247,17 +247,17 @@ void protocore_stomp_parse(const uint8_t *work)
     f->body_len = 0;
 
     // command EOL.
-    size_t nl = index_of(buf, i, len, '\n');
+    embed_word nl = index_of(buf, i, len, '\n');
     if (nl >= len)
     {
         return; // the line of the command has no end yet
     }
     f->command = buf + i; // its first octet is no EOL, thus the command is not empty
     f->command_len = line_len(buf, i, nl);
-    size_t cur = nl + 1;
+    embed_word cur = nl + 1;
 
     // *( header EOL ) up to the blank line that ends them.
-    size_t content_length = 0;
+    embed_word content_length = 0;
     embed_bool have_content_length = EMBED_FALSE;
     while (cur < len)
     {
@@ -266,21 +266,21 @@ void protocore_stomp_parse(const uint8_t *work)
         {
             return; // the line of the header entry has no end yet
         }
-        size_t ll = line_len(buf, cur, nl);
+        embed_word ll = line_len(buf, cur, nl);
         if (ll == 0)
         {
             cur = nl + 1; // the blank line: the body starts here
             break;
         }
         // header = header-name ":" header-value, split at the first colon (sec 9).
-        const size_t line_end = cur + ll;
+        const embed_word line_end = cur + ll;
         const char *const colon_at =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = buf + cur, .bytes = ll, .val = ':');
         if (colon_at == NULL)
         {
             return; // header entry with no colon
         }
-        const size_t colon = (size_t)(colon_at - buf);
+        const embed_word colon = (embed_word)(colon_at - buf);
         const StompHeader entry = {
             .name = buf + cur,
             .name_len = colon - cur,
@@ -288,7 +288,7 @@ void protocore_stomp_parse(const uint8_t *work)
             .value_len = line_end - (colon + 1),
         };
         // The first content-length entry sizes the body (sec 4.3.1, sec 4.4), also past the last entry that the frame
-        // keeps. A value that is no count of digits, or one that a size_t does not hold, fails the frame.
+        // keeps. A value that is no count of digits, or one that an embed_word does not hold, fails the frame.
         if (!have_content_length && entry.name_len == PROTOCORE_STOMP_CONTENT_LENGTH_LEN &&
             EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry.name, .other = PROTOCORE_STOMP_CONTENT_LENGTH,
                        .bytes = PROTOCORE_STOMP_CONTENT_LENGTH_LEN) == 0)
@@ -327,7 +327,7 @@ void protocore_stomp_parse(const uint8_t *work)
         return;
     }
     // No content-length: the body runs to the first NULL.
-    const size_t b = index_of(buf, cur, len, '\0');
+    const embed_word b = index_of(buf, cur, len, '\0');
     if (b >= len)
     {
         return; // the NULL is not here yet
@@ -353,8 +353,9 @@ void protocore_stomp_header(const uint8_t *work)
     {
         return;
     }
-    const size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PROTOCORE_STOMP_HEADER_NAME_MAX);
-    for (size_t i = 0; i < f->header_count; i++)
+    const embed_word nlen =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PROTOCORE_STOMP_HEADER_NAME_MAX);
+    for (embed_word i = 0; i < f->header_count; i++)
     {
         if (f->headers[i].name_len == nlen &&
             EMBED_CALL(memor.cmp, MemoriaCfg, .src = f->headers[i].name, .other = name, .bytes = nlen) == 0)
@@ -373,9 +374,9 @@ void protocore_stomp_unescape(const uint8_t *work)
 {
     (void)work;
     char *dst = StompV.buf.out;
-    const size_t cap = StompV.buf.cap;
+    const embed_word cap = StompV.buf.cap;
     const char *src = StompV.buf.in;
-    const size_t src_len = StompV.buf.len;
+    const embed_word src_len = StompV.buf.len;
 
     StompV.ok = EMBED_FALSE;
     StompV.n = 0;
@@ -383,8 +384,8 @@ void protocore_stomp_unescape(const uint8_t *work)
     {
         return;
     }
-    size_t pos = 0;
-    size_t i = 0;
+    embed_word pos = 0;
+    embed_word i = 0;
     while (i < src_len)
     {
         char c = src[i];

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 // Feed bytes into a connection's rx ring, the way the wire would.
@@ -23,7 +23,7 @@ static inline void rx_reset(TcpConn *c)
 // address. Thus a ring of all zero bytes is one nothing has laid.
 static inline void rx_ensure(TcpConn *c)
 {
-    for (size_t i = 0; i < sizeof(c->rx.opaque); i++)
+    for (embed_word i = 0; i < sizeof(c->rx.opaque); i++)
     {
         if (c->rx.opaque[i] != 0u)
         {
@@ -41,23 +41,23 @@ static inline void rx_put(TcpConn *c, uint8_t b)
 }
 
 // The bytes waiting in connection @p c's ring.
-static inline size_t rx_used(TcpConn *c)
+static inline embed_word rx_used(TcpConn *c)
 {
     rx_ensure(c);
     return EMBED_CALL(anularis.available, AnularisCfg, .ring = &c->rx);
 }
 
 // The bytes connection @p c's ring still has room for.
-static inline size_t rx_vacant(TcpConn *c)
+static inline embed_word rx_vacant(TcpConn *c)
 {
     rx_ensure(c);
     return EMBED_CALL(anularis.vacant, AnularisCfg, .ring = &c->rx);
 }
 
 // Advance connection @p c's empty ring by @p n bytes. Thus the next bytes land @p n past where they would have.
-static inline void rx_advance(TcpConn *c, size_t n)
+static inline void rx_advance(TcpConn *c, embed_word n)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         rx_put(c, 0u);
     }
@@ -74,10 +74,10 @@ static inline uint8_t rx_take(TcpConn *c)
 }
 
 // Append @p len bytes to slot @p slot's rx ring.
-static inline void push_bytes(uint8_t slot, const uint8_t *b, size_t len)
+static inline void push_bytes(uint8_t slot, const uint8_t *b, embed_word len)
 {
     TcpConn *c = &conn_pool[slot];
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         rx_put(c, b[i]);
     }
@@ -86,7 +86,7 @@ static inline void push_bytes(uint8_t slot, const uint8_t *b, size_t len)
 // Append the NUL-terminated @p s to slot @p slot's rx ring.
 static inline void push_str(uint8_t slot, const char *s)
 {
-    size_t n = 0;
+    embed_word n = 0;
     while (s[n])
     {
         n++;

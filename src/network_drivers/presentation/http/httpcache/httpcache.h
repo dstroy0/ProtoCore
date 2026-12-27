@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -77,7 +77,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     const protocore_cache_control *cc;
 } HttpcacheControlBuildArgs;
 
@@ -85,7 +85,7 @@ typedef struct
 typedef struct
 {
     const char *s;
-    size_t len;
+    embed_word len;
     protocore_cache_control *cc;
 } HttpcacheControlParseArgs;
 
@@ -190,7 +190,7 @@ typedef struct
     HttpcacheSharedArgs shared_args;
     HttpcacheFreshnessLifetimeArgs freshness_lifetime_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     long value;
 } HttpcacheVars;
 

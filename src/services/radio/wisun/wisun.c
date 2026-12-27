@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,9 +22,10 @@
 
 // Append one Uri-Path option (RFC 7252 sec 3.1). The first octet has the delta of the option number and the length. A
 // length of 13 or more goes into one more octet, less 13. An option that does not fit changes nothing and gives false.
-static embed_bool put_segment(uint8_t *out, size_t *o, size_t cap, uint8_t delta, const char *segment, size_t len)
+static embed_bool put_segment(uint8_t *out, embed_word *o, embed_word cap, uint8_t delta, const char *segment,
+                              embed_word len)
 {
-    const size_t head = len < 13u ? 1u : 2u;
+    const embed_word head = len < 13u ? 1u : 2u;
     if (len > WISUN_COAP_SEGMENT_MAX || head + len > cap - *o)
     {
         return EMBED_FALSE;
@@ -40,9 +41,9 @@ static embed_bool put_segment(uint8_t *out, size_t *o, size_t cap, uint8_t delta
     return EMBED_TRUE;
 }
 
-size_t protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t code, uint16_t msg_id,
-                                  const uint8_t *token, uint8_t tkl, const char *uri_path, const uint8_t *payload,
-                                  size_t plen, uint8_t *out, size_t cap)
+embed_word protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t code, uint16_t msg_id,
+                                      const uint8_t *token, uint8_t tkl, const char *uri_path, const uint8_t *payload,
+                                      embed_word plen, uint8_t *out, embed_word cap)
 {
     (void)work;
 
@@ -50,8 +51,8 @@ size_t protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t cod
     {
         return 0;
     }
-    size_t o = 0;
-    if (cap < (size_t)(4 + tkl))
+    embed_word o = 0;
+    if (cap < (embed_word)(4 + tkl))
     {
         return 0;
     }
@@ -71,7 +72,7 @@ size_t protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t cod
     for (;;)
     {
         at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = MMGR_CARCER_MAX, .other = "/");
-        const size_t len =
+        const embed_word len =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = MMGR_CARCER_MAX, .other = "/");
         if (len == 0u)
         {
@@ -99,7 +100,7 @@ size_t protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t cod
 }
 
 void protocore_wisun_init(const uint8_t *work, WisunFan *fan, const protocore_ip *border_router, WisunNode *storage,
-                          size_t cap)
+                          embed_word cap)
 {
     (void)work;
 
@@ -126,7 +127,7 @@ int protocore_wisun_node_register(const uint8_t *work, WisunFan *fan, const prot
     {
         return -1;
     }
-    size_t idx = 0;
+    embed_word idx = 0;
     embed_bool wisun_ok = Wisun.node_find(work, fan, addr, &idx);
     if (wisun_ok)
     {
@@ -144,13 +145,14 @@ int protocore_wisun_node_register(const uint8_t *work, WisunFan *fan, const prot
     return (int)fan->count++;
 }
 
-embed_bool protocore_wisun_node_find(const uint8_t *work, const WisunFan *fan, const protocore_ip *addr, size_t *idx)
+embed_bool protocore_wisun_node_find(const uint8_t *work, const WisunFan *fan, const protocore_ip *addr,
+                                     embed_word *idx)
 {
     if (!fan || !fan->nodes || !addr)
     {
         return EMBED_FALSE;
     }
-    for (size_t i = 0; i < fan->count; i++)
+    for (embed_word i = 0; i < fan->count; i++)
     {
         IpV.args.ip = &fan->nodes[i].addr;
         IpV.args.b = addr;
@@ -167,7 +169,7 @@ embed_bool protocore_wisun_node_find(const uint8_t *work, const WisunFan *fan, c
     return EMBED_FALSE;
 }
 
-size_t protocore_wisun_joined_count(const uint8_t *work, const WisunFan *fan)
+embed_word protocore_wisun_joined_count(const uint8_t *work, const WisunFan *fan)
 {
     (void)work;
 
@@ -175,8 +177,8 @@ size_t protocore_wisun_joined_count(const uint8_t *work, const WisunFan *fan)
     {
         return 0;
     }
-    size_t c = 0;
-    for (size_t i = 0; i < fan->count; i++)
+    embed_word c = 0;
+    for (embed_word i = 0; i < fan->count; i++)
     {
         if (fan->nodes[i].joined)
         {
@@ -186,15 +188,15 @@ size_t protocore_wisun_joined_count(const uint8_t *work, const WisunFan *fan)
     return c;
 }
 
-size_t protocore_wisun_nodes_json(const uint8_t *work, const WisunFan *fan, char *out, size_t cap)
+embed_word protocore_wisun_nodes_json(const uint8_t *work, const WisunFan *fan, char *out, embed_word cap)
 {
     if (!fan || !out || cap == 0)
     {
         return 0;
     }
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = "[");
-    for (size_t i = 0; i < fan->count; i++)
+    for (embed_word i = 0; i < fan->count; i++)
     {
         if (i)
         {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -50,7 +50,7 @@ void protocore_bus_capture_can_to_socketcan(const uint8_t *work)
     (void)work;
     const CanFrame *f = BusCaptureV.can_to_socketcan_args.f;
     uint8_t *out = BusCaptureV.can_to_socketcan_args.out;
-    size_t cap = BusCaptureV.can_to_socketcan_args.cap;
+    embed_word cap = BusCaptureV.can_to_socketcan_args.cap;
 
     if (!f || !out || cap < PROTOCORE_SOCKETCAN_FRAME_LEN)
     {

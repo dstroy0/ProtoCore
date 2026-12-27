@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the AD9238 SPI configuration-port codec (server/peripherals/ad9238):
@@ -31,7 +31,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("ad9238");
         volatile embed_bool sinkb = EMBED_FALSE;
-        volatile size_t sinkz = 0;
+        volatile embed_word sinkz = 0;
 
         // Each entry call stays inside DBENCH_OP so the timed loop measures the encode, not the
         // read that follows it. The args do not change across iterations. Thus they are staged once.

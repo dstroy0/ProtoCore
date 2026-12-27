@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -174,7 +174,7 @@ int protocore_platform_spi_txn(uint8_t host, uint32_t hz, uint8_t bit_order, uin
         return 0;
     }
     spi_transaction_t t = {0};
-    t.length = (size_t)len * 8u;
+    t.length = (embed_word)len * 8u;
     t.tx_buffer = tx;
     t.rx_buffer = rx;
     return spi_device_polling_transmit(h->dev, &t) == ESP_OK ? 1 : 0;
@@ -214,12 +214,12 @@ int protocore_platform_spi_txn_ext(uint8_t host, uint32_t hz, uint8_t bit_order,
     // Full duplex clocks one span both ways. Thus rxlength stays 0 and follows length.
     if (half)
     {
-        t.base.length = (tx != NULL) ? (size_t)len * 8u : 0u;
-        t.base.rxlength = (rx != NULL) ? (size_t)len * 8u : 0u;
+        t.base.length = (tx != NULL) ? (embed_word)len * 8u : 0u;
+        t.base.rxlength = (rx != NULL) ? (embed_word)len * 8u : 0u;
     }
     else
     {
-        t.base.length = (size_t)len * 8u;
+        t.base.length = (embed_word)len * 8u;
     }
     t.command_bits = cmd_bits;
     t.address_bits = addr_bits;

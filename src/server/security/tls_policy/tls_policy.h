@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -55,9 +55,9 @@ typedef struct
 typedef struct
 {
     const uint16_t *client_offered; ///< what the client sent
-    size_t n_client;                ///< how many
+    embed_word n_client;            ///< how many
     const uint16_t *server_pinned;  ///< the audited allowlist, in preference order
-    size_t n_server;                ///< how many
+    embed_word n_server;            ///< how many
 } TlsPolicySelectArgs;
 
 /** @brief The suite a classification is asked about. */

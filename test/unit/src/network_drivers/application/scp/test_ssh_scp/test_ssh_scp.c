@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The SCP server (network_drivers/application/scp/ssh_scp/ssh_scp.c). test_scp has the cases of the rcp records. This
@@ -214,7 +214,7 @@ void test_a_partial_control_line_is_held(void)
 typedef struct
 {
     uint8_t data[4096]; // the octets of each CHANNEL_DATA, one behind the other
-    size_t data_len;
+    embed_word data_len;
     unsigned statuses; // the count of exit-status requests
     uint32_t status;   // the last one
     unsigned eofs;
@@ -230,7 +230,7 @@ static uint32_t rd_u32(const uint8_t *at)
     return (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = at, .width = MMGR_ENDIAN_32);
 }
 
-static size_t text_len(const char *text)
+static embed_word text_len(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 512u);
 }
@@ -240,10 +240,10 @@ static size_t text_len(const char *text)
 static void answer_read(void)
 {
     host_peer_pump();
-    size_t len = 0u;
+    embed_word len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&len);
     g_answer = (Answer){0};
-    for (size_t at = 0u; at < len;)
+    for (embed_word at = 0u; at < len;)
     {
         const uint8_t *const payload = sent + at + 5u;
         switch (payload[0])
@@ -273,7 +273,7 @@ static void answer_read(void)
     tcp_capture_reset();
 }
 
-static void expect_data(const char *data, size_t len)
+static void expect_data(const char *data, embed_word len)
 {
     answer_read();
     TEST_ASSERT_EQUAL_size_t(len, g_answer.data_len);
@@ -351,7 +351,7 @@ static void runs(uint32_t channel, const char *command)
     protocore_scp_on_open(0u, channel, command, text_len(command));
 }
 
-static void sends(uint32_t channel, const char *data, size_t len)
+static void sends(uint32_t channel, const char *data, embed_word len)
 {
     protocore_scp_on_data(0u, channel, (const uint8_t *)data, len);
 }
@@ -378,7 +378,7 @@ static void sends_eof(uint32_t channel)
     protocore_scp_on_poll(0u);
 }
 
-static void file_put(const char *name, const void *data, size_t len)
+static void file_put(const char *name, const void *data, embed_word len)
 {
     Fs.path.root = SSH_SCP_CTX(protocore_ssh_scp_span())->root;
     Fs.path.dir = "/";
@@ -466,7 +466,7 @@ void test_the_target_names_a_file_or_a_directory(void)
         const char *file;
     } ROWS[] = {{"scp -t /name", "name"}, {"scp -t .", "leaf"},    {"scp -t .rc", ".rc"},
                 {"scp -t /old", "old"},   {"scp -t /d", "d/leaf"}, {"scp -t /d/", "d/leaf"}};
-    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
     {
         MntRam.format(suite_mnt_work);
         server_starts();
@@ -551,7 +551,7 @@ void test_an_error_of_the_source_gives_a_bad_status(void)
 void test_an_upload_that_ends_early_has_a_bad_status(void)
 {
     static const char *const SENT[] = {"C0644 5", "C0644 5 f\nab", "C0644 2 f\nab"};
-    for (size_t row = 0u; row < sizeof(SENT) / sizeof(SENT[0]); row++)
+    for (embed_word row = 0u; row < sizeof(SENT) / sizeof(SENT[0]); row++)
     {
         server_starts();
         const uint32_t channel = channel_opens(WIDE_WINDOW);
@@ -580,7 +580,7 @@ void test_each_failure_gives_its_record_and_ends_the_channel(void)
         {"scp -f /", "", "\x02no such file\n"},
         {"scp -f /f/", "", "\x02no such file\n"},
     };
-    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
     {
         server_starts();
         file_put("f", "x", 1u);
@@ -588,7 +588,7 @@ void test_each_failure_gives_its_record_and_ends_the_channel(void)
         runs(channel, ROWS[row].command);
         sends(channel, ROWS[row].sent, text_len(ROWS[row].sent));
         expect_end(1u);
-        const size_t acks = ROWS[row].sent[0] != '\0' ? 1u : 0u;
+        const embed_word acks = ROWS[row].sent[0] != '\0' ? 1u : 0u;
         TEST_ASSERT_EQUAL_size_t(acks + text_len(ROWS[row].answer), g_answer.data_len);
         TEST_ASSERT_EQUAL_MEMORY(ROWS[row].answer, g_answer.data + acks, text_len(ROWS[row].answer));
     }
@@ -614,7 +614,7 @@ void test_a_full_store_gives_an_error_behind_the_file(void)
 void test_a_download_follows_the_window_of_the_client(void)
 {
     static const char LINE[] = "C0644 1500 f\n";
-    for (size_t at = 0u; at < sizeof(g_octets); at++)
+    for (embed_word at = 0u; at < sizeof(g_octets); at++)
     {
         g_octets[at] = (uint8_t)(at * 7u); // Explicit cast keeps the low octet of the pattern
     }
@@ -667,7 +667,7 @@ static int open_fails(const char *path, int mode)
     return -1;
 }
 
-static int read_fails(int handle, void *buf, size_t n)
+static int read_fails(int handle, void *buf, embed_word n)
 {
     (void)handle;
     (void)buf;

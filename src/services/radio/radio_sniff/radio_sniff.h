@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_RADIO_SNIFF_H
@@ -36,10 +36,10 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    size_t (*global_header)(const uint8_t *, uint8_t *, size_t);
+    embed_word (*global_header)(const uint8_t *, uint8_t *, embed_word);
     uint32_t (*i2f32)(const uint8_t *, int32_t);
-    size_t (*tap_record)(const uint8_t *, uint8_t *, size_t, const uint8_t *, size_t, int32_t, uint16_t, uint32_t,
-                         uint32_t);
+    embed_word (*tap_record)(const uint8_t *, uint8_t *, embed_word, const uint8_t *, embed_word, int32_t, uint16_t,
+                             uint32_t, uint32_t);
 } RadioSniffNs;
 PROTOCORE_NS_LAYOUT(RadioSniffNs, global_header, i2f32, tap_record);
 
@@ -48,9 +48,9 @@ PROTOCORE_NS_LAYOUT(RadioSniffNs, global_header, i2f32, tap_record);
  * @param work PROTOCORE_RADIO_SNIFF_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param out Out
  * @param cap Cap
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_radio_sniff_global_header(const uint8_t *work, uint8_t *out, size_t cap);
+embed_word protocore_radio_sniff_global_header(const uint8_t *work, uint8_t *out, embed_word cap);
 /**
  * @brief Encode a signed integer dBm value as an IEEE-754 float32 .
  * @param work PROTOCORE_RADIO_SNIFF_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -69,11 +69,11 @@ uint32_t protocore_radio_sniff_i2f32(const uint8_t *work, int32_t dbm);
  * @param channel Channel
  * @param ts_sec Ts sec
  * @param ts_usec Ts usec
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_radio_sniff_tap_record(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *frame,
-                                        size_t flen, int32_t rssi_dbm, uint16_t channel, uint32_t ts_sec,
-                                        uint32_t ts_usec);
+embed_word protocore_radio_sniff_tap_record(const uint8_t *work, uint8_t *out, embed_word cap, const uint8_t *frame,
+                                            embed_word flen, int32_t rssi_dbm, uint16_t channel, uint32_t ts_sec,
+                                            uint32_t ts_usec);
 
 /** @brief Module namespace. */
 PROTOCORE_NS RadioSniffNs RadioSniff PROTOCORE_UNUSED = {.global_header = protocore_radio_sniff_global_header,

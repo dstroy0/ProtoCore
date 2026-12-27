@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -48,8 +48,8 @@ struct UdpTelemetryStorage
     embed_bool ready;
 #endif
     char *buf;
-    size_t cap;
-    size_t pos;
+    embed_word cap;
+    embed_word pos;
     embed_bool overflow;
     embed_bool have_field;
 };
@@ -78,7 +78,7 @@ static void line_append(uint8_t *work, const char *s)
     {
         return;
     }
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = store->cap + 1);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = store->cap + 1);
     if (store->pos + n >= store->cap)
     {
         store->overflow = EMBED_TRUE;
@@ -129,7 +129,7 @@ static void line_result(uint8_t *work)
 }
 
 // Terminate the number built in b, and empty num when that build overflowed.
-static void num_finish(char *num, size_t cap, size_t at)
+static void num_finish(char *num, embed_word cap, embed_word at)
 {
     if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = num, .cap = cap, .at = at) == 0)
     {
@@ -219,7 +219,7 @@ void protocore_udp_telemetry_tag(uint8_t *work)
 void protocore_udp_telemetry_field_int(uint8_t *work)
 {
     char num[24];
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = num, .cap = sizeof(num), .at = b,
                    .sval = UdpTelemetryV.fields.i64);
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = num, .cap = sizeof(num), .at = b, .text = "i");
@@ -235,7 +235,7 @@ void protocore_udp_telemetry_field_int(uint8_t *work)
 void protocore_udp_telemetry_field_uint(uint8_t *work)
 {
     char num[24];
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = num, .cap = sizeof(num), .at = b,
                    .val = UdpTelemetryV.fields.u64);
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = num, .cap = sizeof(num), .at = b, .text = "u");
@@ -251,7 +251,7 @@ void protocore_udp_telemetry_field_uint(uint8_t *work)
 void protocore_udp_telemetry_field_float(uint8_t *work)
 {
     char num[32];
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = num, .cap = sizeof(num), .at = b,
                    .real = (double)UdpTelemetryV.fields.f32, .decimals = (unsigned)UdpTelemetryV.fields.decimals);
     num_finish(num, sizeof(num), b);
@@ -274,7 +274,7 @@ void protocore_udp_telemetry_timestamp(uint8_t *work)
     else
     {
         char num[24];
-        size_t b = 0;
+        embed_word b = 0;
         b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = num, .cap = sizeof(num), .at = b, .text = " ");
         b = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = num, .cap = sizeof(num), .at = b,
                        .sval = UdpTelemetryV.time.unix_ns);

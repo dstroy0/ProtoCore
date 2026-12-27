@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_HBS_HASH_H
@@ -53,7 +53,7 @@ static inline void hbs_hash_begin(uint8_t *region, uint8_t family)
 }
 
 /** @brief Add @p len octets at @p data to the hash in @p region. */
-static inline void hbs_hash_feed(uint8_t *region, uint8_t family, const uint8_t *data, size_t len)
+static inline void hbs_hash_feed(uint8_t *region, uint8_t family, const uint8_t *data, embed_word len)
 {
     if (family == PROTOCORE_HBS_FAMILY_SHA256)
     {
@@ -76,7 +76,7 @@ static inline void hbs_hash_end(uint8_t *region, uint8_t family, uint8_t *out, u
 }
 
 /** @brief The first @p n octets of the hash of one buffer. */
-static inline void hbs_hash_once(uint8_t *region, uint8_t family, const uint8_t *in, size_t len, uint8_t *out,
+static inline void hbs_hash_once(uint8_t *region, uint8_t family, const uint8_t *in, embed_word len, uint8_t *out,
                                  uint8_t n)
 {
     hbs_hash_begin(region, family);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -83,17 +83,17 @@ typedef struct
 typedef struct
 {
     const uint8_t *msg;
-    size_t msg_len;
-    size_t hash;  ///< the octets of the digest: IDEMIP_SHA256_LEN or IDEMIP_SHA512_LEN
-    uint8_t *sig; ///< PROTOCORE_RSA_KEY_BYTES bytes.
+    embed_word msg_len;
+    embed_word hash; ///< the octets of the digest: IDEMIP_SHA256_LEN or IDEMIP_SHA512_LEN
+    uint8_t *sig;    ///< PROTOCORE_RSA_KEY_BYTES bytes.
 } SshRsaSignArgs;
 
 /** @brief What encode_pubkey takes: out, out_len, out_cap. */
 typedef struct
 {
     uint8_t *out;
-    size_t *out_len;
-    size_t out_cap;
+    embed_word *out_len;
+    embed_word out_cap;
 } SshRsaEncodePubkeyArgs;
 
 /**

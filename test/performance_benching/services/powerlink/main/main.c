@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Ethernet POWERLINK basic frame codec (services/fieldbus/powerlink):
@@ -38,12 +38,12 @@ void dbench_run(void)
     PowerlinkV.preq_args.out = preq_frame;
     PowerlinkV.preq_args.cap = sizeof(preq_frame);
     Powerlink.preq(powerlink_work);
-    size_t preq_len = PowerlinkV.n;
+    embed_word preq_len = PowerlinkV.n;
 
     for (;;)
     {
         DBENCH_BANNER("powerlink");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile embed_bool bsink = EMBED_FALSE;
 
         // SoC: MN -> broadcast, no payload (start of the isochronous cycle).

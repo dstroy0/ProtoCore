@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -24,7 +24,7 @@ static const mmgr_field SCPI_REAL[] = {{MMGR_FK_G, 10, 0, NULL}, MMGR_END};
 // ── small helpers ──────────────────────────────────────────────────────────────────────────────
 
 // Case-insensitive equality of two byte ranges, where b is not empty.
-static embed_bool ieq(const char *a, size_t alen, const char *b, size_t blen)
+static embed_bool ieq(const char *a, embed_word alen, const char *b, embed_word blen)
 {
     return alen == blen &&
            EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = a, .other = b, .cap = blen, .ci = EMBED_TRUE);
@@ -73,29 +73,29 @@ const char *protocore_scpi_common(ScpiCommon c)
 
 // ── command builder ────────────────────────────────────────────────────────────────────────────
 
-size_t protocore_scpi_build(char *buf, size_t cap, const char *header, const char *const *args, size_t argc)
+embed_word protocore_scpi_build(char *buf, embed_word cap, const char *header, const char *const *args, embed_word argc)
 {
     if (!buf || !header || (argc && !args))
     {
         return 0;
     }
-    size_t hlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = header, .cap = cap);
+    embed_word hlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = header, .cap = cap);
     if (hlen == 0 || hlen >= cap)
     {
         return 0;
     }
 
-    size_t p = 0;
+    embed_word p = 0;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = header, .bytes = hlen);
     p = hlen;
-    for (size_t i = 0; i < argc; i++)
+    for (embed_word i = 0; i < argc; i++)
     {
         if (!args[i])
         {
             return 0;
         }
         char sep = (i == 0) ? ' ' : ',';
-        size_t alen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args[i], .cap = cap);
+        embed_word alen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args[i], .cap = cap);
         if (p + 1 + alen + 1 >= cap) // sep + arg + the '\n' at the end + NUL
         {
             return 0;
@@ -113,7 +113,7 @@ size_t protocore_scpi_build(char *buf, size_t cap, const char *header, const cha
     return p;
 }
 
-size_t protocore_scpi_fmt_real(char *buf, size_t cap, double v)
+embed_word protocore_scpi_fmt_real(char *buf, embed_word cap, double v)
 {
     if (!buf || cap == 0)
     {
@@ -137,7 +137,7 @@ typedef struct
 } ScpiDecimal;
 
 // Take the digit run at s[*i] into the number, and move *i past it. A digit of the fraction moves the exponent down.
-static void scan_digits(const char *s, size_t len, size_t *i, ScpiDecimal *number, embed_bool fraction)
+static void scan_digits(const char *s, embed_word len, embed_word *i, ScpiDecimal *number, embed_bool fraction)
 {
     while (*i < len && is_digit(s[*i]))
     {
@@ -158,7 +158,7 @@ static void scan_digits(const char *s, size_t len, size_t *i, ScpiDecimal *numbe
 
 // Optional E[+-]ddd suffix. Absent is not an error; false only for an E with no digits. The value stops to grow at
 // MMGR_MUTO_EXP_LIMIT, where each double is 0 or infinity already.
-static embed_bool scan_exponent(const char *s, size_t len, size_t *i, ScpiDecimal *number)
+static embed_bool scan_exponent(const char *s, embed_word len, embed_word *i, ScpiDecimal *number)
 {
     if (*i >= len || (s[*i] != 'e' && s[*i] != 'E'))
     {
@@ -171,7 +171,7 @@ static embed_bool scan_exponent(const char *s, size_t len, size_t *i, ScpiDecima
         neg = (s[*i] == '-');
         (*i)++;
     }
-    const size_t first = *i;
+    const embed_word first = *i;
     embed_iword exp = 0;
     while (*i < len && is_digit(s[*i]))
     {
@@ -185,13 +185,13 @@ static embed_bool scan_exponent(const char *s, size_t len, size_t *i, ScpiDecima
     return *i != first;
 }
 
-embed_bool protocore_scpi_parse_number(const char *s, size_t len, double *out)
+embed_bool protocore_scpi_parse_number(const char *s, embed_word len, double *out)
 {
     if (!s || !out || len == 0)
     {
         return EMBED_FALSE;
     }
-    size_t i = 0;
+    embed_word i = 0;
     embed_bool neg = EMBED_FALSE;
     if (s[i] == '+' || s[i] == '-')
     {
@@ -220,7 +220,7 @@ embed_bool protocore_scpi_parse_number(const char *s, size_t len, double *out)
     return EMBED_TRUE;
 }
 
-embed_bool protocore_scpi_parse_bool(const char *s, size_t len, embed_bool *out)
+embed_bool protocore_scpi_parse_bool(const char *s, embed_word len, embed_bool *out)
 {
     if (!s || !out || len == 0)
     {
@@ -249,7 +249,7 @@ embed_bool protocore_scpi_parse_bool(const char *s, size_t len, embed_bool *out)
     return EMBED_FALSE;
 }
 
-size_t protocore_scpi_parse_string(const char *s, size_t len, char *out, size_t cap)
+embed_word protocore_scpi_parse_string(const char *s, embed_word len, char *out, embed_word cap)
 {
     if (!s || !out || cap == 0 || len < 2)
     {
@@ -260,11 +260,11 @@ size_t protocore_scpi_parse_string(const char *s, size_t len, char *out, size_t 
     {
         return 0;
     }
-    size_t o = 0;
-    size_t i = 1;
+    embed_word o = 0;
+    embed_word i = 1;
     while (i + 1 < len)
     {
-        size_t adv = 1;
+        embed_word adv = 1;
         if (s[i] == q)
         {
             // a doubled quote inside is one literal quote; anything else is a malformed close
@@ -288,8 +288,8 @@ size_t protocore_scpi_parse_string(const char *s, size_t len, char *out, size_t 
     return o;
 }
 
-embed_bool protocore_scpi_parse_block(const uint8_t *buf, size_t len, const uint8_t **data, size_t *data_len,
-                                      size_t *consumed)
+embed_bool protocore_scpi_parse_block(const uint8_t *buf, embed_word len, const uint8_t **data, embed_word *data_len,
+                                      embed_word *consumed)
 {
     if (!buf || !data || !data_len || !consumed || len < 2 || buf[0] != '#')
     {
@@ -311,22 +311,22 @@ embed_bool protocore_scpi_parse_block(const uint8_t *buf, size_t len, const uint
     {
         return EMBED_FALSE;
     }
-    size_t ndig = (size_t)(n - '0');
+    embed_word ndig = (embed_word)(n - '0');
     if (len < 2 + ndig)
     {
         return EMBED_FALSE;
     }
-    size_t dlen = 0;
-    for (size_t i = 0; i < ndig; i++)
+    embed_word dlen = 0;
+    for (embed_word i = 0; i < ndig; i++)
     {
         char c = (char)buf[2 + i];
         if (!is_digit(c))
         {
             return EMBED_FALSE;
         }
-        dlen = dlen * 10 + (size_t)(c - '0');
+        dlen = dlen * 10 + (embed_word)(c - '0');
     }
-    size_t start = 2 + ndig;
+    embed_word start = 2 + ndig;
     if (start + dlen > len)
     {
         return EMBED_FALSE;
@@ -399,7 +399,7 @@ static const ScpiStdMsg SCPI_STD[] = {
 
 const char *protocore_scpi_std_error(int16_t number)
 {
-    for (size_t i = 0; i < sizeof(SCPI_STD) / sizeof(SCPI_STD[0]); i++)
+    for (embed_word i = 0; i < sizeof(SCPI_STD) / sizeof(SCPI_STD[0]); i++)
     {
         if (SCPI_STD[i].number == number)
         {
@@ -559,14 +559,14 @@ void protocore_scpi_cls(ScpiStatus *s)
 
 // Parse a decimal numeric suffix; empty defaults to 1 (SCPI numeric-suffix rule). -1 on a non-digit, and on a suffix
 // past SCPI_SUFFIX_MAX.
-static int32_t suffix_val(const char *s, size_t len)
+static int32_t suffix_val(const char *s, embed_word len)
 {
     if (len == 0)
     {
         return 1;
     }
     int32_t v = 0;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         if (!is_digit(s[i]))
         {
@@ -582,18 +582,18 @@ static int32_t suffix_val(const char *s, size_t len)
 }
 
 // The octets of a node in front of its numeric suffix.
-static size_t mnemonic_len(const char *node, size_t len)
+static embed_word mnemonic_len(const char *node, embed_word len)
 {
     return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = node, .cap = len, .other = "0123456789");
 }
 
 // Match one header node: input [i,ilen) vs pattern [p,plen) (uppercase run = short form).
-static embed_bool match_node(const char *i, size_t ilen, const char *p, size_t plen)
+static embed_bool match_node(const char *i, embed_word ilen, const char *p, embed_word plen)
 {
-    const size_t palpha = mnemonic_len(p, plen);
-    const size_t pshort =
+    const embed_word palpha = mnemonic_len(p, plen);
+    const embed_word pshort =
         EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = palpha, .other = "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
-    const size_t ialpha = mnemonic_len(i, ilen);
+    const embed_word ialpha = mnemonic_len(i, ilen);
     // The input must equal the short form OR the whole long form (case-insensitive). An empty node equals neither.
     if (ialpha == 0 || (!ieq(i, ialpha, p, pshort) && !ieq(i, ialpha, p, palpha)))
     {
@@ -604,7 +604,7 @@ static embed_bool match_node(const char *i, size_t ilen, const char *p, size_t p
     return iv >= 0 && iv == suffix_val(p + palpha, plen - palpha);
 }
 
-embed_bool protocore_scpi_match(const char *input, size_t input_len, const char *pattern)
+embed_bool protocore_scpi_match(const char *input, embed_word input_len, const char *pattern)
 {
     if (!input || !pattern)
     {
@@ -612,7 +612,7 @@ embed_bool protocore_scpi_match(const char *input, size_t input_len, const char 
     }
     // clip the input to its header (everything before the first space)
     const char *ip = input;
-    size_t irem = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = input, .cap = input_len, .other = " ");
+    embed_word irem = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = input, .cap = input_len, .other = " ");
 
     // common command: match the whole token case-insensitively
     if (pattern[0] == '*')
@@ -627,7 +627,7 @@ embed_bool protocore_scpi_match(const char *input, size_t input_len, const char 
         irem--;
     }
 
-    size_t prem = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = pattern, .cap = 256);
+    embed_word prem = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = pattern, .cap = 256);
     const char *pp = pattern;
 
     // reconcile the query '?' suffix: both must have it or neither
@@ -646,8 +646,8 @@ embed_bool protocore_scpi_match(const char *input, size_t input_len, const char 
     // walk the ':'-separated nodes in lockstep
     while (EMBED_TRUE)
     {
-        const size_t pn = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = pp, .cap = prem, .other = ":");
-        const size_t in = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = ip, .cap = irem, .other = ":");
+        const embed_word pn = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = pp, .cap = prem, .other = ":");
+        const embed_word in = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = ip, .cap = irem, .other = ":");
         if (!match_node(ip, in, pp, pn))
         {
             return EMBED_FALSE;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -87,14 +87,14 @@ typedef struct
 {
     uint16_t end_code;   ///< 0x0000 on success
     const uint8_t *data; ///< response payload (empty on error)
-    size_t data_len;
+    embed_word data_len;
 } MelsecResponse;
 
 /** @brief What build_read takes: buf, cap, device_code, head_device, ... */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t device_code;       ///< MELSEC_DEV_* (or a raw device code)
     uint32_t head_device;      ///< starting device number (24-bit)
     uint16_t points;           ///< number of word points to read
@@ -105,20 +105,20 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t device_code;
     uint32_t head_device;
     uint16_t points;
     uint16_t monitoring_timer;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 } MelsecBuildWriteArgs;
 
 /** @brief What parse_response takes: buf, len, out. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     MelsecResponse *out;
 } MelsecParseResponseArgs;
 
@@ -166,7 +166,7 @@ typedef struct
     MelsecBuildWriteArgs build_write_args;
     MelsecParseResponseArgs parse_response_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } MelsecVars;
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -58,7 +58,7 @@ static embed_bool hit(const char *method, const char *path)
     g_called = EMBED_FALSE;
     char req[160];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)),
+        numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
         .spec =
             (const mmgr_field[]){MMGR_STR,
                                  {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "},
@@ -138,9 +138,9 @@ void test_method_still_enforced()
     on_regex("/sensor/[0-9]+", HTTP_GET, h_ok);
 
     TEST_ASSERT_FALSE(hit("POST", "/sensor/42"));
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("405"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("405"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_pathological_pattern_terminates_no_match()

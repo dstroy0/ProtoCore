@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -154,7 +154,7 @@ void test_txn_roundtrip()
     IfaceBridgeV.txn_build_args.write_len = 3;
     IfaceBridgeV.txn_build_args.read_len = 5;
     IfaceBridge.txn_build(protocore_iface_bridge_span());
-    size_t n = IfaceBridgeV.n;
+    embed_word n = IfaceBridgeV.n;
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_BRIDGE_TXN_HDR + 3, n);
     const uint8_t expect[] = {0x00, 0x03, 0x00, 0x05, 0xAA, 0xBB, 0xCC};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expect, frame, n);
@@ -168,7 +168,7 @@ void test_txn_roundtrip()
     IfaceBridgeV.txn_parse_args.read_len = &rl;
     IfaceBridgeV.txn_parse_args.write_data = &wd;
     IfaceBridge.txn_parse(protocore_iface_bridge_span());
-    size_t used = IfaceBridgeV.n;
+    embed_word used = IfaceBridgeV.n;
     TEST_ASSERT_EQUAL_size_t(n, used);
     TEST_ASSERT_EQUAL_UINT16(3, wl);
     TEST_ASSERT_EQUAL_UINT16(5, rl);
@@ -278,7 +278,7 @@ void test_txn_parse_null_outputs()
     IfaceBridgeV.txn_parse_args.read_len = NULL;
     IfaceBridgeV.txn_parse_args.write_data = NULL;
     IfaceBridge.txn_parse(protocore_iface_bridge_span());
-    size_t used = IfaceBridgeV.n;
+    embed_word used = IfaceBridgeV.n;
     TEST_ASSERT_EQUAL_size_t(sizeof(frame), used);
 }
 
@@ -300,7 +300,7 @@ void test_txn_build_edge_cases()
     IfaceBridgeV.txn_build_args.write_len = 0;
     IfaceBridgeV.txn_build_args.read_len = 8;
     IfaceBridge.txn_build(protocore_iface_bridge_span());
-    size_t n0 = IfaceBridgeV.n;
+    embed_word n0 = IfaceBridgeV.n;
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_BRIDGE_TXN_HDR, n0);
     const uint8_t expect0[] = {0x00, 0x00, 0x00, 0x08};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expect0, out, n0);
@@ -311,7 +311,7 @@ void test_txn_build_edge_cases()
     IfaceBridgeV.txn_build_args.write_len = 5;
     IfaceBridgeV.txn_build_args.read_len = 0;
     IfaceBridge.txn_build(protocore_iface_bridge_span());
-    size_t n1 = IfaceBridgeV.n;
+    embed_word n1 = IfaceBridgeV.n;
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_BRIDGE_TXN_HDR + 5, n1);
     TEST_ASSERT_EQUAL_UINT8(0x00, out[0]);
     TEST_ASSERT_EQUAL_UINT8(0x05, out[1]);

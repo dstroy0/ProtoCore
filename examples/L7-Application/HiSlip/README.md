@@ -18,7 +18,7 @@ MessageParameter + 64-bit PayloadLength, all big-endian) optionally followed by 
 
 ```cpp
 // Initialize the session (sync channel): offer v1.1, a vendor id, sub-address "hislip0"
-size_t n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_1, 0x4457, "hislip0");
+embed_word n = protocore_hislip_build_initialize(buf, sizeof(buf), PROTOCORE_HISLIP_VERSION_1_1, 0x4457, "hislip0");
 // ...write, read the reply, parse it...
 HislipInitializeResponse ir;
 protocore_hislip_parse_initialize_response(resp, PROTOCORE_HISLIP_HEADER_LEN, &ir);   // ir.session_id

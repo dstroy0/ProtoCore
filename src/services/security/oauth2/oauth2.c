@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -90,7 +90,7 @@ static embed_bool unreserved(char c)
 
 // Append one form value: an unreserved octet passes, every other one becomes "%" HEXDIG HEXDIG in
 // the uppercase digits RFC 3986 sec 2.1 asks a producer for.
-static size_t put_form_value(const uint8_t *work, char *out, size_t cap, size_t at, const char *s)
+static embed_word put_form_value(const uint8_t *work, char *out, embed_word cap, embed_word at, const char *s)
 {
     for (; *s; s++)
     {
@@ -113,7 +113,8 @@ static size_t put_form_value(const uint8_t *work, char *out, size_t cap, size_t 
 }
 
 // Append "&<name>=<encoded value>": one more parameter of the form body.
-static size_t put_param(const uint8_t *work, char *out, size_t cap, size_t at, const char *name, const char *value)
+static embed_word put_param(const uint8_t *work, char *out, embed_word cap, embed_word at, const char *name,
+                            const char *value)
 {
     at = EMBED_CALL(verba_littera.ch, VerbaLitteraCfg, .out = out, .cap = cap, .at = at, .ch = '&');
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = name);
@@ -134,8 +135,8 @@ void protocore_oauth2_build_code_request(const uint8_t *work)
         return;
     }
     char *const b_out = Oauth2V.request.out;
-    const size_t b_cap = Oauth2V.request.cap;
-    size_t b = 0;
+    const embed_word b_cap = Oauth2V.request.cap;
+    embed_word b = 0;
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = b_out, .cap = b_cap, .at = b,
                    .text = "grant_type=authorization_code");
     b = put_param(work, b_out, b_cap, b, "code", Oauth2V.code_grant.code);
@@ -164,8 +165,8 @@ void protocore_oauth2_build_refresh_request(const uint8_t *work)
         return;
     }
     char *const b_out = Oauth2V.request.out;
-    const size_t b_cap = Oauth2V.request.cap;
-    size_t b = 0;
+    const embed_word b_cap = Oauth2V.request.cap;
+    embed_word b = 0;
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = b_out, .cap = b_cap, .at = b,
                    .text = "grant_type=refresh_token");
     b = put_param(work, b_out, b_cap, b, "refresh_token", Oauth2V.refresh_grant.refresh_token);
@@ -248,7 +249,7 @@ static void post_and_parse(uint8_t *work, int body_len)
     HttpClientV.target.url = Oauth2V.request.token_endpoint;
     HttpClientV.request.content_type = "application/x-www-form-urlencoded";
     HttpClientV.request.body = (const uint8_t *)OAUTH2_CTX(work)->body;
-    HttpClientV.request.body_len = (size_t)body_len;
+    HttpClientV.request.body_len = (embed_word)body_len;
     // HttpClient's OWN span, not oauth2's. With a network stack this entry reaches
     // HTTP_CLIENT_CTX(work). Thus the borrow has to be the one http_client carved; without one it
     // discards the argument. The span is published unconditionally. Thus one call covers both arms,
@@ -260,8 +261,8 @@ static void post_and_parse(uint8_t *work, int body_len)
         Oauth2V.i32 = (int32_t)PROTOCORE_OAUTH2_ERR_TRANSPORT;
         return;
     }
-    const size_t room = sizeof(OAUTH2_CTX(work)->resp) - 1;
-    const size_t k = HttpClientV.body_len < room ? HttpClientV.body_len : room;
+    const embed_word room = sizeof(OAUTH2_CTX(work)->resp) - 1;
+    const embed_word k = HttpClientV.body_len < room ? HttpClientV.body_len : room;
     if (HttpClientV.body && k)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = OAUTH2_CTX(work)->resp, .src = HttpClientV.body, .bytes = k);

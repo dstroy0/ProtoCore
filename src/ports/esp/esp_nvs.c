@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -87,7 +87,7 @@ embed_bool protocore_nvs_has(const char *ns, const char *key)
     return status == ESP_OK;
 }
 
-size_t protocore_nvs_get_blob(const char *ns, const char *key, void *out, size_t cap)
+embed_word protocore_nvs_get_blob(const char *ns, const char *key, void *out, embed_word cap)
 {
     nvs_handle_t handle;
 
@@ -107,7 +107,7 @@ size_t protocore_nvs_get_blob(const char *ns, const char *key, void *out, size_t
     return (status == ESP_OK && stored_length <= cap) ? stored_length : 0u;
 }
 
-embed_bool protocore_nvs_put_blob(const char *ns, const char *key, const void *in, size_t len)
+embed_bool protocore_nvs_put_blob(const char *ns, const char *key, const void *in, embed_word len)
 {
     nvs_handle_t handle;
 
@@ -118,7 +118,7 @@ embed_bool protocore_nvs_put_blob(const char *ns, const char *key, const void *i
     return esp_nvs_commit_close(handle, nvs_set_blob(handle, key, in, len));
 }
 
-size_t protocore_nvs_get_str(const char *ns, const char *key, char *out, size_t cap)
+embed_word protocore_nvs_get_str(const char *ns, const char *key, char *out, embed_word cap)
 {
     if (!out || cap == 0u)
     {
@@ -145,7 +145,7 @@ size_t protocore_nvs_get_str(const char *ns, const char *key, char *out, size_t 
         out[0] = '\0';
         return 0u;
     }
-    const size_t text_length = stored_length - 1u;
+    const embed_word text_length = stored_length - 1u;
 
     out[text_length] = '\0';
     return text_length;

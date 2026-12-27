@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -6,7 +6,7 @@
  * @brief Layer 4 (Transport) - the passive OPEN: accept callback and port lifecycle.
  *
  * `listener_accept_cb` is the single stack accept callback for every listener. The PCB
- * user-data holds the listener index, through `protocore_net_arg(listen_pcb, (void*)(uintptr_t)idx)`.
+ * user-data holds the listener index, through `protocore_net_arg(listen_pcb, (void*)(embed_address)idx)`.
  * Thus this one function handles all ports, with no lookup table.
  *
  * The definitions of the non-static per-connection callbacks (lowlevel_recv_cb, lowlevel_sent_cb, lowlevel_err_cb) are
@@ -312,7 +312,7 @@ void protocore_tcp_listener_ip_allow_add_cidr(uint8_t *work)
     // never longer than an address plus "/128".
     char addr[PROTOCORE_IP_STR_MAX];
     const char *slash = NULL;
-    size_t n = 0;
+    embed_word n = 0;
     for (const char *p = TcpListenerV.gate.cidr; *p; p++)
     {
         if (*p == '/')
@@ -502,7 +502,7 @@ void protocore_tcp_listener_enqueue(const uint8_t *work)
  * @brief Accept callback from the lower-level module - single handler for all listener ports.
  *
  * @p arg carries the listener index, cast to a pointer through
- * `protocore_net_arg(listen_pcb, (void*)(uintptr_t)idx)`. Finds a free TcpConn entry, sets its protocol,
+ * `protocore_net_arg(listen_pcb, (void*)(embed_address)idx)`. Finds a free TcpConn entry, sets its protocol,
  * connects the per-connection callbacks, and posts EVT_CONNECT to the queue of the listener. Rejects the
  * connection with PROTOCORE_NET_ERR_ABRT when the pool is full. PROTOCORE_NET_ERR_ABRT tells the stack that
  * the control block is already gone from our side.
@@ -518,7 +518,7 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
         return PROTOCORE_NET_ERR_VAL;
     }
 
-    uint8_t idx = (uint8_t)(uintptr_t)arg;
+    uint8_t idx = (uint8_t)(embed_address)arg;
     if (idx >= MAX_LISTENERS)
     {
         return PROTOCORE_NET_ERR_VAL;
@@ -796,7 +796,7 @@ static protocore_net_err listener_pcb_do(protocore_net_call *c)
             k->result = PROTOCORE_NET_ERR_MEM;
             return PROTOCORE_NET_OK;
         }
-        protocore_net_arg(lp, (void *)(uintptr_t)k->idx);
+        protocore_net_arg(lp, (void *)(embed_address)k->idx);
         protocore_net_on_accept(lp, listener_accept_cb);
         lst->listen_pcb = lp;
     }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -58,7 +58,7 @@ void protocore_rtps_submessage(const uint8_t *work)
     {
         return;
     }
-    const size_t total = RTPS_SUBMESSAGE_HEADER_LEN + (size_t)contents_len;
+    const embed_word total = RTPS_SUBMESSAGE_HEADER_LEN + (embed_word)contents_len;
     if (total > RtpsV.out.cap)
     {
         return;
@@ -91,7 +91,7 @@ void protocore_rtps_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *msg = RtpsV.msg.msg;
-    const size_t len = RtpsV.msg.len;
+    const embed_word len = RtpsV.msg.len;
 
     RtpsV.ok = EMBED_FALSE;
     // sec 8.3.6.3: a Header is invalid with fewer octets than the PSM's 20, with a protocol that is
@@ -110,14 +110,14 @@ void protocore_rtps_parse(const uint8_t *work)
         return;
     }
 
-    size_t off = RTPS_HEADER_LEN;
+    embed_word off = RTPS_HEADER_LEN;
     // sec 8.3.4.1 rule 1: a Submessage whose header does not fit invalidates the rest of the
     // Message, which the check after the loop reports - the loop itself only stops.
     while (off + RTPS_SUBMESSAGE_HEADER_LEN <= len)
     {
         const uint8_t submessage_id = msg[off];
         const uint8_t flags = msg[off + 1];
-        const size_t contents_off = off + RTPS_SUBMESSAGE_HEADER_LEN;
+        const embed_word contents_off = off + RTPS_SUBMESSAGE_HEADER_LEN;
         const uint16_t octets_to_next_header = (flags & RTPS_FLAG_ENDIAN)
                                                    ? (uint16_t)(msg[off + 2] | (msg[off + 3] << 8))
                                                    : (uint16_t)((msg[off + 2] << 8) | msg[off + 3]);
@@ -125,7 +125,7 @@ void protocore_rtps_parse(const uint8_t *work)
         // sec 9.4.5.1: octetsToNextHeader 0 makes the Submessage the last one and runs it to the end
         // of the Message, except on PAD and INFO_TS, where the next SubmessageHeader starts
         // immediately after this one.
-        size_t contents_len = octets_to_next_header;
+        embed_word contents_len = octets_to_next_header;
         if (octets_to_next_header == 0 && submessage_id != RTPS_SM_PAD && submessage_id != RTPS_SM_INFO_TS)
         {
             contents_len = len - contents_off;

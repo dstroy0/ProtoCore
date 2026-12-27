@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the MQTT 3.1.1 client codec: the pure packet build/parse hot ops that the device runs as
@@ -30,21 +30,21 @@ int main(void)
 
     const char *topic = "factory/line1/sensor/temp";
     const uint8_t payload[] = "{\"v\":21.4,\"u\":\"C\",\"ts\":1720700000}";
-    const size_t plen = sizeof(payload) - 1;
+    const embed_word plen = sizeof(payload) - 1;
 
     uint8_t conn[256], pub[256];
     // The builders declare no storage. The caller lends the scratch where the call assembles the variable header and
     // payload, before the call knows the length of the fixed header.
     static uint8_t scratch[256];
-    size_t clen = pc_mqtt_build_connect(conn, sizeof(conn), &opts, scratch, sizeof(scratch));
-    size_t publen = pc_mqtt_build_publish(pub, sizeof(pub), topic, payload, plen, 1, 0x1234, EMBED_FALSE, EMBED_FALSE,
-                                          scratch, sizeof(scratch));
+    embed_word clen = pc_mqtt_build_connect(conn, sizeof(conn), &opts, scratch, sizeof(scratch));
+    embed_word publen = pc_mqtt_build_publish(pub, sizeof(pub), topic, payload, plen, 1, 0x1234, EMBED_FALSE,
+                                              EMBED_FALSE, scratch, sizeof(scratch));
 
     hbench_header();
 
     // build CONNECT: the packet the client sends on connect.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(1000000, sink += pc_mqtt_build_connect(conn, sizeof(conn), &opts, scratch, sizeof(scratch)), ns);
         hbench_row("mqtt", "build CONNECT", ns, (double)clen);
@@ -52,7 +52,7 @@ int main(void)
     }
     // build PUBLISH (QoS 1): the publish hot op.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(1000000,
                   sink += pc_mqtt_build_publish(pub, sizeof(pub), topic, payload, plen, 1, 0x1234, EMBED_FALSE,
@@ -72,12 +72,12 @@ int main(void)
                 uint8_t type = 0;
                 uint8_t flags = 0;
                 uint32_t rl = 0;
-                size_t hlen = 0;
+                embed_word hlen = 0;
                 if (pc_mqtt_parse_fixed_header(pub, publen, &type, &flags, &rl, &hlen))
                 {
                     const uint8_t *pl = NULL;
-                    size_t tl = 0;
-                    size_t pll = 0;
+                    embed_word tl = 0;
+                    embed_word pll = 0;
                     uint16_t pid = 0;
                     sink +=
                         pc_mqtt_parse_publish(pub + hlen, rl, flags, tbuf, sizeof(tbuf), &tl, &pl, &pll, &pid) ? 1 : 0;

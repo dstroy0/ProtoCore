@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,14 +33,14 @@ EMBED_BEGIN_DECLS
 // ---------------------------------------------------------------------------
 
 // The SPIs go in first in header order, then the address octets, then the port big endian.
-static size_t natd_input(uint8_t *buf, const uint8_t *init_spi, const uint8_t *resp_spi, const uint8_t *ip,
-                         size_t ip_len, uint16_t port)
+static embed_word natd_input(uint8_t *buf, const uint8_t *init_spi, const uint8_t *resp_spi, const uint8_t *ip,
+                             embed_word ip_len, uint16_t port)
 {
     if (!init_spi || !resp_spi || !ip || (ip_len != 4 && ip_len != 16))
     {
         return 0;
     }
-    size_t n = 0;
+    embed_word n = 0;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = init_spi, .bytes = PROTOCORE_IKE_SPI_LEN);
     n += PROTOCORE_IKE_SPI_LEN;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = resp_spi, .bytes = PROTOCORE_IKE_SPI_LEN);
@@ -52,15 +52,15 @@ static size_t natd_input(uint8_t *buf, const uint8_t *init_spi, const uint8_t *r
     return n;
 }
 
-static size_t natd_hash(const uint8_t *init_spi, const uint8_t *resp_spi, const uint8_t *ip, size_t ip_len,
-                        uint16_t port, uint8_t *out)
+static embed_word natd_hash(const uint8_t *init_spi, const uint8_t *resp_spi, const uint8_t *ip, embed_word ip_len,
+                            uint16_t port, uint8_t *out)
 {
     if (!out)
     {
         return 0;
     }
     uint8_t in[PROTOCORE_NATD_INPUT_MAX];
-    size_t n = natd_input(in, init_spi, resp_spi, ip, ip_len, port);
+    embed_word n = natd_input(in, init_spi, resp_spi, ip, ip_len, port);
     if (n == 0)
     {
         return 0;
@@ -76,13 +76,13 @@ static size_t natd_hash(const uint8_t *init_spi, const uint8_t *resp_spi, const 
     sha1.begin(w.buf);
     sha1.take(w.buf, in, n);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha1.finish(w.buf),
-               .size = (size_t)PROTOCORE_IKE_NATD_HASH_LEN);
+               .size = (embed_word)PROTOCORE_IKE_NATD_HASH_LEN);
     protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     return PROTOCORE_IKE_NATD_HASH_LEN;
 }
 
 // A detection payload is a Notify with Protocol ID and SPI Size zero (RFC 7296 sec 3.10).
-static size_t natd_notify_build(const uint8_t *work, uint16_t notify_type, const uint8_t *hash)
+static embed_word natd_notify_build(const uint8_t *work, uint16_t notify_type, const uint8_t *hash)
 {
     IkeV.out.buf = IkeNattV.out.buf;
     IkeV.out.cap = IkeNattV.out.cap;

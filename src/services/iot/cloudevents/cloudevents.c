@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -59,7 +59,7 @@ void protocore_cloud_events_build_structured(const uint8_t *work)
     CloudEventsV.n = 0;
 
     char *out = CloudEventsV.envelope.out;
-    const size_t cap = CloudEventsV.envelope.cap;
+    const embed_word cap = CloudEventsV.envelope.cap;
     if (!out || cap == 0)
     {
         return;

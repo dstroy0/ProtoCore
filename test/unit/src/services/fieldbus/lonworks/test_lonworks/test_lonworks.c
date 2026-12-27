@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the LonWorks network-variable codec (services/fieldbus/lonworks/lonworks.h).
@@ -151,7 +151,7 @@ void test_nv_selector_bounds_and_round_trip(void)
         LonworksV.build_nv_args.out = out;
         LonworksV.build_nv_args.cap = sizeof(out);
         Lonworks.build_nv(lonworks_work);
-        size_t n = LonworksV.n;
+        embed_word n = LonworksV.n;
         TEST_ASSERT_TRUE(n != 0u);
         LonworksV.parse_nv_args.pdu = out;
         LonworksV.parse_nv_args.len = n;
@@ -177,7 +177,7 @@ void test_nv_value_round_trip(void)
     LonworksV.build_nv_args.out = out;
     LonworksV.build_nv_args.cap = sizeof(out);
     Lonworks.build_nv(lonworks_work);
-    size_t n = LonworksV.n;
+    embed_word n = LonworksV.n;
     TEST_ASSERT_TRUE(n != 0u);
     LonworksV.parse_nv_args.pdu = out;
     LonworksV.parse_nv_args.len = n;
@@ -410,7 +410,7 @@ void test_guards(void)
     LonworksV.build_nv_args.out = out;
     LonworksV.build_nv_args.cap = sizeof(out);
     Lonworks.build_nv(lonworks_work);
-    size_t n = LonworksV.n;
+    embed_word n = LonworksV.n;
     TEST_ASSERT_TRUE(n != 0u);
     LonworksV.build_nv_args.msg_code = LON_MSG_NV_UPDATE;
     LonworksV.build_nv_args.selector = 1;

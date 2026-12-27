@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -130,8 +130,8 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;             ///< caller-provided accumulation buffer
-    size_t cap;               ///< its capacity
-    size_t len;               ///< octets accumulated so far
+    embed_word cap;           ///< its capacity
+    embed_word len;           ///< octets accumulated so far
     embed_bool expect_toggle; ///< the toggle the next segment must carry (starts false)
     embed_bool done;          ///< set once the last segment is accepted
 } CanopenSdoReasm;
@@ -310,7 +310,7 @@ typedef struct
 {
     CanopenSdoReasm *r;
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
 } CanopenSdoReasmInitArgs;
 
 /** @brief What sdo_reasm_feed takes: r, data, len, toggle, last. */

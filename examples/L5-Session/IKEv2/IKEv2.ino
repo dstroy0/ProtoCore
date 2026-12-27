@@ -43,7 +43,7 @@ static uint8_t msg[512];
 
 // Build an IKE_SA_INIT initiator message: header + SA (AES-256-CBC / SHA2-256 PRF+INTEG / MODP2048) +
 // KE + Nonce. The KE data and nonce are placeholders (the DH math is a later tier).
-static size_t build_sa_init(uint8_t *buf, size_t cap)
+static embed_word build_sa_init(uint8_t *buf, embed_word cap)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&IkeV.hdr), .bytes = (sizeof(IkeV.hdr)), .val = (uint8_t)(0));
     for (int i = 0; i < 8; i++)
@@ -59,7 +59,7 @@ static size_t build_sa_init(uint8_t *buf, size_t cap)
     IkeV.out.buf = buf;
     IkeV.out.cap = cap;
     Ike.hdr_build(ike_work);
-    size_t off = IkeV.n;
+    embed_word off = IkeV.n;
 
     static const IkeTransform tr[4] = {
         {IKE_TRANSFORM_ENCR, IKE_ENCR_AES_CBC, 256},
@@ -82,7 +82,7 @@ static size_t build_sa_init(uint8_t *buf, size_t cap)
     // placeholder DH public value + nonce (a real client fills these from the crypto tier)
     uint8_t ke_data[32], nonce[16];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (ke_data), .bytes = (sizeof(ke_data)), .val = (uint8_t)(0xAB));
-    for (size_t i = 0; i < sizeof(nonce); i++)
+    for (embed_word i = 0; i < sizeof(nonce); i++)
     {
         nonce[i] = (uint8_t)(0x5A ^ i);
     }
@@ -109,9 +109,9 @@ static size_t build_sa_init(uint8_t *buf, size_t cap)
     return off;
 }
 
-static void hexdump(const uint8_t *buf, size_t len)
+static void hexdump(const uint8_t *buf, embed_word len)
 {
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         Serial.printf("%02x ", buf[i]);
         if ((i & 15) == 15)
@@ -123,7 +123,7 @@ static void hexdump(const uint8_t *buf, size_t len)
 }
 
 // Parse a whole IKEv2 message and print its header + each payload in the chain.
-static void parse_and_print(const uint8_t *buf, size_t len, const char *what)
+static void parse_and_print(const uint8_t *buf, embed_word len, const char *what)
 {
     IkeV.wire.msg = buf;
     IkeV.wire.len = len;
@@ -185,7 +185,7 @@ static void parse_and_print(const uint8_t *buf, size_t len, const char *what)
 }
 
 // UDP receive callback (stack task): the gateway's reply to our IKE_SA_INIT.
-static void on_ike_reply(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+static void on_ike_reply(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)peer;
     (void)ctx;
@@ -194,7 +194,7 @@ static void on_ike_reply(const uint8_t *data, size_t len, const struct protocore
 
 static void run_once()
 {
-    size_t n = build_sa_init(msg, sizeof(msg));
+    embed_word n = build_sa_init(msg, sizeof(msg));
     Serial.printf("[ike] built IKE_SA_INIT, %u bytes:\n", (unsigned)n);
     hexdump(msg, n);
     parse_and_print(msg, n, "self");

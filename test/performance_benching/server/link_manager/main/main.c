@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the multi-interface link-manager policy (server/signaling/link_manager):
@@ -23,7 +23,7 @@
 static uint8_t link_manager_work[16]; // the borrow an entry takes; Link never reads it
 
 /** @brief Bind the @p n interfaces at @p ifaces to @p m and seed its active egress. */
-static void link_init(LinkManager *m, LinkIface *ifaces, size_t n)
+static void link_init(LinkManager *m, LinkIface *ifaces, embed_word n)
 {
     LinkV.args.m = m;
     LinkV.args.ifaces = ifaces;
@@ -40,7 +40,7 @@ static int link_select(const LinkManager *m)
 }
 
 /** @brief Set interface @p idx of @p m to @p up and rescan; whether the active egress moved. */
-static embed_bool link_set(LinkManager *m, size_t idx, embed_bool up, int *from, int *to)
+static embed_bool link_set(LinkManager *m, embed_word idx, embed_bool up, int *from, int *to)
 {
     LinkV.args.m = m;
     LinkV.args.idx = idx;

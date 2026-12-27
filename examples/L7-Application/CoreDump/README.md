@@ -32,7 +32,7 @@ The two share one interface. `protocore_exc_coredump_read(offset, buf, len)` rea
 a time. The FTP upload code gets a source callback that calls it:
 
 ```cpp
-static size_t coredump_source(void *ctx, size_t offset, uint8_t *buf, size_t cap)
+static embed_word coredump_source(void *ctx, embed_word offset, uint8_t *buf, embed_word cap)
 {
     return protocore_exc_coredump_read(offset, buf, cap) ? cap : 0;
 }

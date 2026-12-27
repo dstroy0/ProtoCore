@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -146,10 +146,10 @@ static int file_root(uint8_t *work, const protocore_mnt_backend *backend)
 typedef struct
 {
     int status;                   ///< 200, 206, 304 or 416
-    size_t file_size;             ///< the length of the whole file
-    size_t body_len;              ///< the length of the body, which the Content-Length gives
-    size_t range_start;           ///< the first octet of a 206
-    size_t range_end;             ///< the last octet of a 206
+    embed_word file_size;         ///< the length of the whole file
+    embed_word body_len;          ///< the length of the body, which the Content-Length gives
+    embed_word range_start;       ///< the first octet of a 206
+    embed_word range_end;         ///< the last octet of a 206
     const char *content_type;     ///< the media type
     const char *content_encoding; ///< the content coding, or NULL
     const char *etag;             ///< the entity-tag with its quotes, or ""
@@ -189,7 +189,7 @@ void protocore_file_serving_http_rfc1123(const uint8_t *work)
     (void)work;
     int64_t epoch = FileServingV.http_rfc1123_args.epoch;
     char *out = FileServingV.http_rfc1123_args.out;
-    size_t cap = FileServingV.http_rfc1123_args.cap;
+    embed_word cap = FileServingV.http_rfc1123_args.cap;
 
     out[0] = '\0';
     if (epoch <= 0)
@@ -235,7 +235,7 @@ static embed_bool inm_matches(const char *inm, const char *etag)
     {
         return EMBED_TRUE; // "*" matches the current representation
     }
-    size_t etlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = etag, .cap = FILE_ETAG_MAX);
+    embed_word etlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = etag, .cap = FILE_ETAG_MAX);
     const char *p = inm;
     while (*p)
     {
@@ -255,7 +255,7 @@ static embed_bool inm_matches(const char *inm, const char *etag)
                 EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tag + 1,
                            .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tag + 1, .cap = MAX_VAL_LEN) + 1u,
                            .other = "\"", .other_cap = sizeof("\""), .ci = EMBED_FALSE);
-            if (end && (size_t)(end - tag + 1) == etlen &&
+            if (end && (embed_word)(end - tag + 1) == etlen &&
                 EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = tag, .other = etag, .cap = etlen, .ci = EMBED_FALSE) ==
                     etlen)
             {
@@ -299,13 +299,13 @@ static embed_bool range_is_for_this_file(const char *if_range, const FileHead *h
 #endif // PROTOCORE_ENABLE_RANGE
 
 // Append @p text to the head at @p out, which has RESP_HDR_BUF_SIZE octets.
-static size_t head_put(char *out, size_t at, const char *text)
+static embed_word head_put(char *out, embed_word at, const char *text)
 {
     return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = RESP_HDR_BUF_SIZE, .at = at, .text = text);
 }
 
 // Append the decimal digits of @p value to the head at @p out.
-static size_t head_number(char *out, size_t at, size_t value)
+static embed_word head_number(char *out, embed_word at, embed_word value)
 {
     // Explicit cast widens the size of a file, which a store keeps below 2^63
     return EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = RESP_HDR_BUF_SIZE, .at = at,
@@ -313,7 +313,7 @@ static size_t head_number(char *out, size_t at, size_t value)
 }
 
 // Append one line, "name: value", to the head at @p out. An empty value gives no line.
-static size_t head_line(char *out, size_t at, const char *name, const char *value)
+static embed_word head_line(char *out, embed_word at, const char *name, const char *value)
 {
     if (value[0] == '\0')
     {
@@ -328,9 +328,9 @@ static int file_head_build(char *out, uint8_t slot_id, const FileHead *head, con
 {
     HttpV.code = head->status;
     Http.status_text(protocore_http_span());
-    size_t at = head_put(out, 0u, "HTTP/1.1 ");
+    embed_word at = head_put(out, 0u, "HTTP/1.1 ");
     // Explicit cast widens a status, which has three digits
-    at = head_number(out, at, (size_t)head->status);
+    at = head_number(out, at, (embed_word)head->status);
     at = head_put(out, at, " ");
     at = head_put(out, at, HttpV.text);
     at = head_put(out, at, "\r\n");
@@ -388,7 +388,7 @@ static embed_bool file_head_send(char *text, uint8_t slot_id, const FileHead *he
         protocore_resp_head_refuse(slot_id);
         return EMBED_FALSE;
     }
-    if (!protocore_resp_head(slot_id, text, (size_t)length, last)) // explicit cast: the length is positive
+    if (!protocore_resp_head(slot_id, text, (embed_word)length, last)) // explicit cast: the length is positive
     {
         protocore_resp_end(slot_id, head->status, 0, EMBED_FALSE, /*pre_flushed=*/EMBED_TRUE);
         return EMBED_FALSE;
@@ -438,9 +438,9 @@ static void file_answer(uint8_t *work, FileTexts *texts)
         return;
     }
     // Explicit cast keeps the size, which the address space of the board bounds
-    head.file_size = (size_t)st.size;
+    head.file_size = (embed_word)st.size;
     head.body_len = head.file_size;
-    size_t body_off = 0u; // the place in the file where the body starts
+    embed_word body_off = 0u; // the place in the file where the body starts
 
     embed_bool keep = EMBED_FALSE;
     const char *const connection = protocore_resp_conn_hdr(slot_id, &keep);
@@ -448,7 +448,7 @@ static void file_answer(uint8_t *work, FileTexts *texts)
 #if PROTOCORE_ENABLE_ETAG
     // RFC 9110 sec 8.8.3.3: the coded form of a file has a tag of its own
     char *const etag = texts->etag;
-    size_t at = 0u;
+    embed_word at = 0u;
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at, .text = "\"");
     at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at, .val = st.size,
                     .min = 1);
@@ -566,7 +566,7 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
     uint8_t chunk[FILE_CHUNK_SIZE];
     while (s->remaining > 0)
     {
-        size_t avail = 0u;
+        embed_word avail = 0u;
         if (!protocore_resp_room(slot_id, &avail))
         {
             // The connection or the stream went away during the transfer.
@@ -579,7 +579,7 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
             protocore_resp_push(slot_id); // send out the queued bytes; continue on a later loop
             return;
         }
-        size_t want = s->remaining < sizeof(chunk) ? s->remaining : sizeof(chunk);
+        embed_word want = s->remaining < sizeof(chunk) ? s->remaining : sizeof(chunk);
         if (want > avail)
         {
             want = avail;
@@ -599,7 +599,7 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
             s->remaining = 0;
             continue; // nothing remains, and the loop ends
         }
-        const size_t part = (size_t)n; // explicit cast: the count is positive
+        const embed_word part = (embed_word)n; // explicit cast: the count is positive
         if (!protocore_resp_body(slot_id, chunk, part, (embed_bool)(part == s->remaining)))
         {
             // The next loop reads these octets again. A store that cannot seek gives other octets. Thus the answer
@@ -665,8 +665,8 @@ void protocore_file_serving_serve_static(const uint8_t *work)
     // A truncation of an over-long prefix drops the '*'. That turns a subtree mount into an exact-match route, for a
     // path that the caller never named. A route that serves the wrong resource is worse than no route.
     char pat[MAX_PATH_LEN];
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = url_prefix, .cap = MAX_PATH_LEN);
-    size_t sb_pat = 0;
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = url_prefix, .cap = MAX_PATH_LEN);
+    embed_word sb_pat = 0;
     sb_pat =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = pat, .cap = sizeof(pat), .at = sb_pat, .text = url_prefix);
     if (n == 0 || url_prefix[n - 1] != '*')
@@ -690,7 +690,7 @@ void protocore_file_serving_serve_static(const uint8_t *work)
 
 // True when the item of @p item_len octets at @p item has the weight 0. RFC 9110 sec 12.4.2: that weight means "not
 // acceptable", and it can have three zeros behind its point.
-static embed_bool weight_is_zero(const char *item, size_t item_len)
+static embed_bool weight_is_zero(const char *item, embed_word item_len)
 {
     const char *const weight = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = item, .cap = item_len,
                                           .other = "q=", .other_cap = sizeof("q="), .ci = EMBED_TRUE);
@@ -700,14 +700,14 @@ static embed_bool weight_is_zero(const char *item, size_t item_len)
     }
     const char *const value = weight + 2u;
     // Explicit cast widens a distance inside the item, which is not negative
-    const size_t room = item_len - (size_t)(value - item);
-    const size_t zeros = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value, .cap = room, .other = "0.");
+    const embed_word room = item_len - (embed_word)(value - item);
+    const embed_word zeros = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value, .cap = room, .other = "0.");
     return zeros != 0u &&
            zeros == EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = value, .cap = room, .other = " \t");
 }
 
 // True when the @p name_len octets at @p name are the content coding @p coding, in any case.
-static embed_bool coding_is(const char *name, size_t name_len, const char *coding, size_t coding_len)
+static embed_bool coding_is(const char *name, embed_word name_len, const char *coding, embed_word coding_len)
 {
     return name_len == coding_len && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = name, .other = coding,
                                                 .cap = coding_len, .ci = EMBED_TRUE) == coding_len;
@@ -721,16 +721,16 @@ static embed_bool gzip_accepted(const char *field)
     {
         return EMBED_FALSE;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = field, .cap = MAX_VAL_LEN);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = field, .cap = MAX_VAL_LEN);
     embed_bool other = EMBED_FALSE;
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < length)
     {
         at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = field + at, .cap = length - at, .other = " \t,");
         const char *const item = field + at;
-        const size_t item_len =
+        const embed_word item_len =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = item, .cap = length - at, .other = ",");
-        const size_t name_len =
+        const embed_word name_len =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = item, .cap = item_len, .other = "; \t");
         if (coding_is(item, name_len, "gzip", 4u) || coding_is(item, name_len, "x-gzip", 6u))
         {
@@ -760,7 +760,7 @@ static void serve_static_plain(uint8_t *work, char *plain)
 
     // The path of the request behind the mount prefix. The prefix is the pattern with no '*', and serve_static() ends
     // each pattern with one. Thus the pattern has one octet or more.
-    const size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN) - 1u;
+    const embed_word plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN) - 1u;
     const char *sub = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req->path, .cap = MAX_PATH_LEN) >= plen)
                           ? req->path + plen
                           : "";
@@ -790,7 +790,7 @@ static void serve_static_plain(uint8_t *work, char *plain)
     MntV.args.id = r->mnt_id;
     Mnt.root_of(work);
     const char *root = MntV.text;
-    size_t rlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = root, .cap = MAX_PATH_LEN);
+    embed_word rlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = root, .cap = MAX_PATH_LEN);
     embed_bool root_slash = (rlen > 0 && root[rlen - 1] == '/');
     if (root_slash && sub[0] == '/') // avoid a doubled separator
     {
@@ -800,13 +800,13 @@ static void serve_static_plain(uint8_t *work, char *plain)
     const char *sep = (root_slash || sub_slash) ? "" : "/";
 
     // Directory or bare-prefix request → index.html.
-    size_t slen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN);
+    embed_word slen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN);
     embed_bool dir = (slen == 0) || (sub[slen - 1] == '/');
 
     // The code refuses a path that does not fit, and does not truncate it. A clipped path names a different file. To
     // serve a file that the caller never asked for is worse than a 404.
     char fs_path[256];
-    size_t sb_path = 0;
+    embed_word sb_path = 0;
     sb_path = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = fs_path, .cap = sizeof(fs_path), .at = sb_path,
                          .text = root);
     sb_path = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = fs_path, .cap = sizeof(fs_path), .at = sb_path,
@@ -845,7 +845,7 @@ static void serve_static_plain(uint8_t *work, char *plain)
     if (gzip_accepted(HttpParser.get_header(protocore_http_parser_span(), req, "Accept-Encoding")))
     {
         // The bound of gz is the bound of fs_path and the suffix. Thus each path fits.
-        size_t sb_gz = 0;
+        embed_word sb_gz = 0;
         sb_gz =
             EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz, .text = fs_path);
         sb_gz = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz, .text = ".gz");

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -60,14 +60,14 @@ typedef struct
     uint8_t service;        ///< reply service (the 0x80 reply bit is set)
     uint8_t general_status; ///< CIP_STATUS_SUCCESS on success
     const uint8_t *data;    ///< service data (the attribute value on a read)
-    size_t data_len;
+    embed_word data_len;
 } CipResponse;
 
 /** @brief What build_epath takes: buf, cap, class_id, instance_id, ... */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint16_t class_id;
     uint16_t instance_id;
     uint16_t attribute_id;
@@ -78,19 +78,19 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t service;
     const uint8_t *epath;
-    size_t epath_len;
+    embed_word epath_len;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 } CipBuildRequestArgs;
 
 /** @brief What build_get_attr_single takes: buf, cap, class_id, ... */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint16_t class_id;
     uint16_t instance_id;
     uint16_t attribute_id;
@@ -100,7 +100,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint16_t class_id;
     uint16_t instance_id;
 } CipBuildGetAttrAllArgs;
@@ -109,19 +109,19 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint16_t class_id;
     uint16_t instance_id;
     uint16_t attribute_id;
     const uint8_t *value;
-    size_t value_len;
+    embed_word value_len;
 } CipBuildSetAttrSingleArgs;
 
 /** @brief What parse_response takes: buf, len, out. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     CipResponse *out;
 } CipParseResponseArgs;
 
@@ -184,7 +184,7 @@ typedef struct
     CipBuildSetAttrSingleArgs build_set_attr_single_args;
     CipParseResponseArgs parse_response_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } CipVars;
 
 /** @brief The operands and the outcome. */

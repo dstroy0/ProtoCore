@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,14 +41,14 @@ typedef struct
     uint8_t address;
     uint8_t control;
     const uint8_t *payload;
-    size_t payload_len;
+    embed_word payload_len;
 } MbPlusFrame;
 
 /** @brief What crc takes: bytes, len. */
 typedef struct
 {
     const uint8_t *bytes;
-    size_t len;
+    embed_word len;
 } MbplusCrcArgs;
 
 /** @brief What build takes: address, control, payload, payload_len, ... */
@@ -57,16 +57,16 @@ typedef struct
     uint8_t address;        ///< the destination station (1..64)
     uint8_t control;        ///< MBPLUS_CTRL_DATA / MBPLUS_CTRL_TOKEN
     const uint8_t *payload; ///< the routing path + Modbus PDU (may be null if payload_len == 0)
-    size_t payload_len;     ///< its length
+    embed_word payload_len; ///< its length
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } MbplusBuildArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     MbPlusFrame *out;
 } MbplusParseArgs;
 
@@ -124,7 +124,7 @@ typedef struct
     MbplusNextTokenArgs next_token_args;
     embed_bool ok;
     uint16_t value;
-    size_t n;
+    embed_word n;
 } MbplusVars;
 
 /** @brief The operands and the outcome. */

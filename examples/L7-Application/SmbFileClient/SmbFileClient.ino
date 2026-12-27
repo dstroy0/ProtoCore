@@ -53,13 +53,13 @@ struct SmbXport
     uint32_t deadline;
 };
 
-static int cl_send(void *ctx, const uint8_t *data, size_t len)
+static int cl_send(void *ctx, const uint8_t *data, embed_word len)
 {
     SmbXport *x = (SmbXport *)ctx;
-    size_t sent = 0;
+    embed_word sent = 0;
     while (sent < len)
     {
-        size_t chunk = len - sent;
+        embed_word chunk = len - sent;
         if (chunk > 0xFFFF)
         {
             chunk = 0xFFFF;
@@ -77,7 +77,7 @@ static int cl_send(void *ctx, const uint8_t *data, size_t len)
     return (int)len;
 }
 
-static int cl_recv(void *ctx, uint8_t *buf, size_t cap)
+static int cl_recv(void *ctx, uint8_t *buf, embed_word cap)
 {
     SmbXport *x = (SmbXport *)ctx;
     while ((int32_t)(x->deadline - millis()) > 0)
@@ -86,7 +86,7 @@ static int cl_recv(void *ctx, uint8_t *buf, size_t cap)
         TcpClientV.io.buf = buf;
         TcpClientV.io.cap = cap;
         TcpClient.read(protocore_tcp_client_span());
-        size_t n = TcpClientV.n;
+        embed_word n = TcpClientV.n;
         if (n > 0)
         {
             return (int)n;
@@ -150,7 +150,7 @@ void read_program()
     Serial.printf("opened %s (%llu bytes)\n", SMB_PATH, (unsigned long long)h.file_size);
 
     uint8_t buf[1024];
-    size_t got = 0;
+    embed_word got = 0;
     x.deadline = millis() + 8000;
     rc = SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, cl_send, cl_recv, &x);
     if (rc == SMB_OK)

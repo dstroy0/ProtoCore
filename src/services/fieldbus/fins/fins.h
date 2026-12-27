@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -79,7 +79,7 @@ typedef struct
     uint8_t mrc;
     uint8_t src;
     const uint8_t *params;
-    size_t params_len;
+    embed_word params_len;
 } FinsCommand;
 
 /** @brief A parsed response. @ref data points INTO the source buffer. */
@@ -91,26 +91,26 @@ typedef struct
     uint8_t mres;
     uint8_t sres; ///< end code (0/0 = normal completion)
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 } FinsResponse;
 
 /** @brief What build_command takes: buf, cap, h, mrc, src, params, ... */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const FinsHeader *h;
     uint8_t mrc;
     uint8_t src;
     const uint8_t *params;
-    size_t params_len;
+    embed_word params_len;
 } FinsBuildCommandArgs;
 
 /** @brief What build_memory_area_read takes: buf, cap, h, area, ... */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const FinsHeader *h;
     uint8_t area;
     uint16_t address;
@@ -122,21 +122,21 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const FinsHeader *h;
     uint8_t area;
     uint16_t address;
     uint8_t bit;
     uint16_t count;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 } FinsBuildMemoryAreaWriteArgs;
 
 /** @brief What build_run takes: buf, cap, h, mode. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const FinsHeader *h;
     FinsRunMode mode;
 } FinsBuildRunArgs;
@@ -145,7 +145,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const FinsHeader *h;
 } FinsBuildStopArgs;
 
@@ -153,7 +153,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     FinsCommand *out;
 } FinsParseCommandArgs;
 
@@ -161,7 +161,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     FinsResponse *out;
 } FinsParseResponseArgs;
 
@@ -230,7 +230,7 @@ typedef struct
     FinsParseCommandArgs parse_command_args;
     FinsParseResponseArgs parse_response_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } FinsVars;
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -50,10 +50,10 @@ typedef struct
 typedef struct
 {
     char *out; ///< the caller's buffer, seated when the document opened
-    size_t cap;
-    size_t len;        ///< bytes of the document written so far
-    size_t comp_start; ///< where the open component's runs begin
-    size_t run[3];     ///< one past the last byte of the Samples, Events and Condition runs
+    embed_word cap;
+    embed_word len;        ///< bytes of the document written so far
+    embed_word comp_start; ///< where the open component's runs begin
+    embed_word run[3];     ///< one past the last byte of the Samples, Events and Condition runs
     embed_bool ok;
     embed_bool in_comp;
 
@@ -66,7 +66,7 @@ typedef struct
 // The caller's borrow, split: the running context, then the observation ring the sample replay reads.
 #define MTC_OFF_CTX 0u
 #define MTC_OFF_RING (MTC_OFF_CTX + sizeof(MtConnectCtx))
-EMBED_STATIC_ASSERT(MTC_OFF_RING + (size_t)PROTOCORE_MTC_SAMPLE_BUFFER * sizeof(MtConnectObs) <=
+EMBED_STATIC_ASSERT(MTC_OFF_RING + (embed_word)PROTOCORE_MTC_SAMPLE_BUFFER * sizeof(MtConnectObs) <=
                         PROTOCORE_MTCONNECT_BORROW,
                     "PROTOCORE_MTCONNECT_BORROW is short of the context and the observation ring - raise it in "
                     "protocore_config.h, which sums it into its arena");
@@ -117,7 +117,7 @@ uint8_t *protocore_mtconnect_span(void)
     "\001\002\003\004\005\006\007\010\013\014\016\017\020\021\022\023\024\025\026\027\030\031\032\033\034\035\036\037"
 
 // Append the @p n octets at @p text to the document. A document always keeps room for its NUL.
-static void put_run(uint8_t *work, const char *text, size_t n)
+static void put_run(uint8_t *work, const char *text, embed_word n)
 {
     MtConnectCtx *c = MTC_CTX(work);
     if (!c->ok)
@@ -151,8 +151,8 @@ static void put_escaped(uint8_t *work, const char *text)
     const char *at = text;
     while (c->ok)
     {
-        const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = MMGR_CARCER_MAX,
-                                      .other = "&<>\"" MTC_XML_CONTROLS);
+        const embed_word run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = MMGR_CARCER_MAX,
+                                          .other = "&<>\"" MTC_XML_CONTROLS);
         put_run(work, at, run);
         at += run;
         switch (*at)
@@ -200,7 +200,7 @@ static void put_u64(uint8_t *work, uint64_t v)
 
 // Open a run of @p n bytes at @p at, moving what follows out of the way. The runs after it slide by
 // the same amount, which is what keeps the three stamps pointing at their own ends.
-static char *open_gap(uint8_t *work, size_t at, size_t n)
+static char *open_gap(uint8_t *work, embed_word at, embed_word n)
 {
     MtConnectCtx *c = MTC_CTX(work);
     if (!c->ok)
@@ -218,9 +218,9 @@ static char *open_gap(uint8_t *work, size_t at, size_t n)
 }
 
 // Put the literal @p text at @p at and not at the end.
-static void put_at(uint8_t *work, size_t at, const char *text)
+static void put_at(uint8_t *work, embed_word at, const char *text)
 {
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MTC_CTX(work)->cap + 1);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MTC_CTX(work)->cap + 1);
     char *gap = open_gap(work, at, n);
     if (gap)
     {
@@ -229,9 +229,9 @@ static void put_at(uint8_t *work, size_t at, const char *text)
 }
 
 // Reverse @p n bytes in place - the half of a rotation that needs no buffer.
-static void reverse(char *p, size_t n)
+static void reverse(char *p, embed_word n)
 {
-    for (size_t i = 0; i + 1 < n; i++, n--)
+    for (embed_word i = 0; i + 1 < n; i++, n--)
     {
         const char t = p[i];
         p[i] = p[n - 1];
@@ -287,13 +287,13 @@ static void put_creation_time(uint8_t *work)
     const uint8_t width[6] = {4, 2, 2, 2, 2, 2};
     const char sep[6] = {'-', '-', 'T', ':', ':', 'Z'};
     char ts[21];
-    size_t k = 0;
+    embed_word k = 0;
     for (int i = 0; i < 6; i++)
     {
         uint32_t v = f[i];
         for (int d = width[i] - 1; d >= 0; d--)
         {
-            ts[k + (size_t)d] = (char)('0' + (v % 10u));
+            ts[k + (embed_word)d] = (char)('0' + (v % 10u));
             v /= 10u;
         }
         k += width[i];
@@ -374,7 +374,7 @@ static void close_component(uint8_t *work)
     static const char *const CLOSE[3] = {"</Samples>", "</Events>", "</Condition>"};
     for (int i = 2; i >= 0; i--)
     {
-        const size_t start = (i == 0) ? c->comp_start : c->run[i - 1];
+        const embed_word start = (i == 0) ? c->comp_start : c->run[i - 1];
         if (c->run[i] == start)
         {
             continue; // no observation of that category: maxOccurs=1 does not mean minOccurs=1
@@ -429,7 +429,7 @@ void protocore_mt_connect_streams_add(uint8_t *work)
     // Written at the end of its own run. Thus the three stay in the order the sequence states. The
     // element is composed at the document end and then moved into place, which keeps one code path
     // for the text and one memmove for the placement.
-    const size_t tail = c->len;
+    const embed_word tail = c->len;
     const protocore_mtc_category cat = MtConnectV.obs.cat;
     if (cat == PROTOCORE_MTC_CONDITION)
     {
@@ -466,7 +466,7 @@ void protocore_mt_connect_streams_add(uint8_t *work)
     {
         return;
     }
-    const size_t n = c->len - tail;
+    const embed_word n = c->len - tail;
     const int slot = (cat == PROTOCORE_MTC_SAMPLE) ? 0 : ((cat == PROTOCORE_MTC_EVENT) ? 1 : 2);
     if (c->run[slot] != tail)
     {
@@ -638,21 +638,21 @@ void protocore_mt_connect_assets_end(uint8_t *work)
 
 // True when @p src fits in a field of @p cap octets with its NUL, and has no control character. A part of a text is
 // another text. Thus the ring takes a whole one, or none.
-static embed_bool fits(const char *src, size_t cap)
+static embed_bool fits(const char *src, embed_word cap)
 {
     if (!src)
     {
         return EMBED_TRUE; // the field is then empty
     }
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = cap);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = cap);
     return n < cap &&
            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = src, .cap = cap, .other = MTC_XML_CONTROLS) == n;
 }
 
 // Copy @p src, which fits in @p cap octets, with its NUL.
-static void copy_str(char *dst, size_t cap, const char *src)
+static void copy_str(char *dst, embed_word cap, const char *src)
 {
-    const size_t n = src ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = cap) : 0u;
+    const embed_word n = src ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = cap) : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = src, .bytes = n);
     dst[n] = '\0';
 }

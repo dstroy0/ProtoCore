@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -59,7 +59,7 @@ EMBED_ENUM_BYTE(TlsRole, TLS_ROLE_SERVER = 0, TLS_ROLE_CLIENT);
 typedef struct
 {
     uint8_t ticket[PROTOCORE_TLS_TICKET_MAX]; ///< the opaque ticket of the server
-    size_t ticket_length;                     ///< its length, or 0 when no ticket arrived
+    embed_word ticket_length;                 ///< its length, or 0 when no ticket arrived
     uint8_t psk[PROTOCORE_TLS13_SECRET_MAX];  ///< the resumption PSK, the Hash.length of @c cipher
     TlsCipher cipher;                         ///< the suite of the connection that got the ticket
     uint32_t age_add;                         ///< the ticket_age_add of the ticket
@@ -93,12 +93,12 @@ typedef struct
     // RFC 9525. The client then does not read @c peer_pub. When it is null, the client authenticates the peer by raw
     // public key against @c peer_pub. That is the default of this arm.
     const uint8_t *ca_der; ///< one DER trust anchor, or NULL
-    size_t ca_len;         ///< its length
+    embed_word ca_len;     ///< its length
     uint64_t now;          ///< Seconds since the POSIX epoch, for the validity window (sec 6.1.3 (a)(2)).
     // Server: the DER certificate to present instead of a raw public key. @c ed25519_seed still
     // signs the CertificateVerify. Thus it must be the key this certificate carries.
     const uint8_t *cert_der; ///< one DER certificate, or NULL to present the raw public key
-    size_t cert_len;         ///< its length
+    embed_word cert_len;     ///< its length
     // Server: the protocols this listener answers, in descending preference (RFC 7301 sec 3.1). A
     // null list leaves ALPN unanswered; a client that offered it then gets no extension back.
     const char *const *alpn; ///< NUL-terminated protocol names, or NULL
@@ -160,10 +160,10 @@ typedef struct
     embed_bool resumption_master_ready; ///< the resumption_master_secret is in the terms (sec 7.1)
 #endif
 
-    size_t rx_held;  ///< the octets of a message that is not whole, in the clear at the start of rx
-    size_t rx_got;   ///< the octets behind them of a record that is not whole
-    size_t app_at;   ///< the place in rx of the application data that the caller did not take yet
-    size_t app_left; ///< its count
+    embed_word rx_held;  ///< the octets of a message that is not whole, in the clear at the start of rx
+    embed_word rx_got;   ///< the octets behind them of a record that is not whole
+    embed_word app_at;   ///< the place in rx of the application data that the caller did not take yet
+    embed_word app_left; ///< its count
 
     uint8_t *tx; ///< PROTOCORE_TLS_CONN_MSG_CAP: a message built to send
     uint8_t *rx; ///< PROTOCORE_TLS_CONN_REC_CAP: the record the worker filled
@@ -190,19 +190,19 @@ typedef struct
 /** @brief The bytes one call moves: a received record in, application data out. */
 typedef struct
 {
-    size_t rx_len;       ///< the length of the record that the worker put at TlsConn::rx + TlsConn::rx_held
+    embed_word rx_len;   ///< the length of the record that the worker put at TlsConn::rx + TlsConn::rx_held
     const uint8_t *data; ///< application bytes a seal takes
-    size_t len;          ///< The count.
+    embed_word len;      ///< The count.
     const uint8_t *rec;  ///< the received application record an open takes
-    size_t rec_len;      ///< The count. bytes of it there are
+    embed_word rec_len;  ///< The count. bytes of it there are
 } TlsConnIoArgs;
 
 /** @brief Where a call writes, and what it wrote. */
 typedef struct
 {
-    uint8_t *out;    ///< the destination of the records that this end owes
-    size_t out_cap;  ///< how much room it has
-    size_t *out_len; ///< where an open reports the plaintext length, or NULL
+    uint8_t *out;        ///< the destination of the records that this end owes
+    embed_word out_cap;  ///< how much room it has
+    embed_word *out_len; ///< where an open reports the plaintext length, or NULL
 } TlsConnOut;
 
 /**
@@ -263,7 +263,7 @@ typedef struct
     TlsConnIoArgs io;
     TlsConnOut out_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     int i32;
     uint8_t u8;
 } TlsConnectionVars;
@@ -341,7 +341,7 @@ EMBED_ENUM_BYTE(protocore_tls_state,
  * @return true once a connection may begin. False for a DER that does not parse, or whose key is not the key of the
  *         seed.
  */
-embed_bool protocore_tls_global_init(const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len);
+embed_bool protocore_tls_global_init(const uint8_t *cert, embed_word cert_len, const uint8_t *key, embed_word key_len);
 
 /** @brief True after the install of a credential, when a connection can begin. */
 embed_bool protocore_tls_ready(void);
@@ -366,7 +366,7 @@ embed_bool protocore_tls_established(uint8_t slot);
  * @return the plaintext length, 0 when no whole record arrived, or < 0 on an AEAD failure,
  *         which RFC 8446 sec 5.2 makes fatal to the connection.
  */
-int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len);
+int protocore_tls_read(uint8_t slot, uint8_t *buf, embed_word len);
 
 /**
  * @brief Seal @p len bytes into application records on @p slot and put them on the wire.
@@ -377,7 +377,7 @@ int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len);
  * @return @p len after the records go into the queue, or < 0 when the connection has no keys, or the send storage has
  *         too little room.
  */
-int protocore_tls_write(uint8_t slot, const void *data, size_t len);
+int protocore_tls_write(uint8_t slot, const void *data, embed_word len);
 
 /** @brief End the connection on @p slot and wipe every key generation it installed. */
 void protocore_tls_conn_end(uint8_t slot);
@@ -386,7 +386,7 @@ void protocore_tls_conn_end(uint8_t slot);
 void protocore_tls_conn_free(uint8_t slot);
 
 /** @brief The high-water mark of the pool of the connections of this engine. */
-size_t protocore_tls_arena_peak(void);
+embed_word protocore_tls_arena_peak(void);
 
 EMBED_END_DECLS
 

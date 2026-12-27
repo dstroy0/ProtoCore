@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -409,7 +409,7 @@ void protocore_conn_pool_ack_consumed(const uint8_t *work)
     {
         return;
     }
-    size_t consumed = c->rx_unacked;
+    embed_word consumed = c->rx_unacked;
     if (consumed == 0)
     {
         return;
@@ -634,7 +634,7 @@ static void conn_close_begin(uint8_t index, embed_bool drops)
     if (c->drops)
     {
         // The octets of the ring go too. The window opens for them, and the peer can send the rest.
-        const size_t held = EMBED_CALL(anularis.available, AnularisCfg, .ring = &c->rx);
+        const embed_word held = EMBED_CALL(anularis.available, AnularisCfg, .ring = &c->rx);
         c->rx_unacked += held;
         ConnPool.ack_consumed(protocore_conn_pool_span());
     }
@@ -1119,7 +1119,7 @@ protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbu
         (void)EMBED_CALL(anularis.put, AnularisCfg, .ring = &slot->rx, .src = (const uint8_t *)q->payload,
                          .bytes = q->len);
     }
-    size_t bytes_copied = p->tot_len; // the whole segment fit, checked above
+    embed_word bytes_copied = p->tot_len; // the whole segment fit, checked above
 
     // Do NOT open the window again here. ack_consumed() does that while the worker drains. Thus the advertised window
     // follows the fill of the ring. An ack on copy separates the window from the drain. That deadlocks a streamed

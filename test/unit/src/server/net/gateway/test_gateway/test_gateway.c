@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -10,7 +10,7 @@
 typedef struct
 {
     uint8_t payload[512];
-    size_t payload_len;
+    embed_word payload_len;
     uint32_t seq;
     uint16_t src_addr;
     uint16_t len;
@@ -19,7 +19,7 @@ typedef struct
     protocore_gateway_kind kind;
 } UpMsg;
 static UpMsg g_up[64];
-static size_t g_up_n;
+static embed_word g_up_n;
 static embed_bool g_up_accept = EMBED_TRUE;
 
 static embed_bool cap_uplink(const protocore_gateway_msg *m, void *)
@@ -29,7 +29,7 @@ static embed_bool cap_uplink(const protocore_gateway_msg *m, void *)
         return EMBED_FALSE;
     }
     UpMsg u;
-    u.payload_len = (size_t)(m->len) < 512 ? (size_t)(m->len) : 512;
+    u.payload_len = (embed_word)(m->len) < 512 ? (embed_word)(m->len) : 512;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (u.payload), .src = (m->payload), .bytes = (u.payload_len));
     u.seq = m->seq;
     u.src_addr = m->src_addr;
@@ -47,12 +47,12 @@ static embed_bool cap_uplink(const protocore_gateway_msg *m, void *)
 typedef struct
 {
     uint8_t payload[512];
-    size_t payload_len;
+    embed_word payload_len;
     uint16_t dst;
     uint8_t port_id;
 } DownMsg;
 static DownMsg g_down[64];
-static size_t g_down_n;
+static embed_word g_down_n;
 static embed_bool g_tx_accept = EMBED_TRUE;
 
 static embed_bool cap_tx(uint8_t port, uint16_t dst, const uint8_t *d, uint16_t n, void *)
@@ -62,7 +62,7 @@ static embed_bool cap_tx(uint8_t port, uint16_t dst, const uint8_t *d, uint16_t 
         return EMBED_FALSE;
     }
     DownMsg x;
-    x.payload_len = (size_t)(n) < 512 ? (size_t)(n) : 512;
+    x.payload_len = (embed_word)(n) < 512 ? (embed_word)(n) : 512;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (x.payload), .src = (d), .bytes = (x.payload_len));
     x.dst = dst;
     x.port_id = port;

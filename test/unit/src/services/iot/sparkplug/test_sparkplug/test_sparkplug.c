@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Sparkplug B codec (services/iot/sparkplug/sparkplug.h).
@@ -42,7 +42,7 @@ static const char *topic(const char *group, const char *type, const char *node, 
 }
 
 // Serialize one Metric into g_out and return how many octets it took.
-static size_t encode_metric(const SpbMetric *m)
+static embed_word encode_metric(const SpbMetric *m)
 {
     SparkplugV.out.buf = g_out;
     SparkplugV.out.cap = sizeof(g_out);
@@ -74,10 +74,10 @@ void test_topic_every_message_type(void)
 {
     static const char *const TYPE[] = {SPB_MSG_NBIRTH, SPB_MSG_NDEATH, SPB_MSG_DBIRTH, SPB_MSG_DDEATH, SPB_MSG_NDATA,
                                        SPB_MSG_DDATA,  SPB_MSG_NCMD,   SPB_MSG_DCMD,   SPB_MSG_STATE};
-    for (size_t i = 0; i < sizeof(TYPE) / sizeof(TYPE[0]); i++)
+    for (embed_word i = 0; i < sizeof(TYPE) / sizeof(TYPE[0]); i++)
     {
         const char *t = topic("G", TYPE[i], "N", NULL);
-        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TYPE[i]), .cap = MMGR_CARCER_MAX);
+        const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TYPE[i]), .cap = MMGR_CARCER_MAX);
         TEST_ASSERT_TRUE_MESSAGE(SparkplugV.ok, TYPE[i]);
         // "spBv1.0/G/" is 10 octets, then the type, then "/N".
         TEST_ASSERT_EQUAL_MEMORY_MESSAGE(TYPE[i], t + 10, len, TYPE[i]);
@@ -260,7 +260,7 @@ void test_payload_round_trip(void)
     SparkplugV.metrics.count = 2;
     Sparkplug.build_payload(protocore_sparkplug_span());
     TEST_ASSERT_TRUE(SparkplugV.ok);
-    const size_t len = SparkplugV.n;
+    const embed_word len = SparkplugV.n;
 
     SparkplugV.source.buf = g_out;
     SparkplugV.source.len = len;
@@ -277,8 +277,8 @@ void test_payload_round_trip(void)
     Sparkplug.next_metric(protocore_sparkplug_span());
     TEST_ASSERT_TRUE(SparkplugV.ok);
     const uint8_t *m0 = SparkplugV.metric_bytes;
-    const size_t m0len = SparkplugV.metric_len;
-    const size_t after0 = SparkplugV.source.cursor;
+    const embed_word m0len = SparkplugV.metric_len;
+    const embed_word after0 = SparkplugV.source.cursor;
 
     SparkplugV.source.buf = m0;
     SparkplugV.source.len = m0len;
@@ -298,8 +298,8 @@ void test_payload_round_trip(void)
     Sparkplug.next_metric(protocore_sparkplug_span());
     TEST_ASSERT_TRUE(SparkplugV.ok);
     const uint8_t *m1 = SparkplugV.metric_bytes;
-    const size_t m1len = SparkplugV.metric_len;
-    const size_t after1 = SparkplugV.source.cursor;
+    const embed_word m1len = SparkplugV.metric_len;
+    const embed_word after1 = SparkplugV.source.cursor;
 
     SparkplugV.source.buf = m1;
     SparkplugV.source.len = m1len;
@@ -329,7 +329,7 @@ void test_decoded_strings_point_into_the_source(void)
     m.datatype = SPB_DT_INT32;
     m.kind = SPB_M_INT;
     m.int_value = 42;
-    const size_t len = encode_metric(&m);
+    const embed_word len = encode_metric(&m);
 
     SparkplugV.source.buf = g_out;
     SparkplugV.source.len = len;
@@ -436,7 +436,7 @@ void test_payload_with_no_metrics(void)
 }
 
 // Decode @p len octets of @p metric.
-static void decode_metric(const uint8_t *metric, size_t len)
+static void decode_metric(const uint8_t *metric, embed_word len)
 {
     SparkplugV.source.buf = metric;
     SparkplugV.source.len = len;

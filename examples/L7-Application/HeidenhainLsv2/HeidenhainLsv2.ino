@@ -42,9 +42,9 @@ static uint8_t c_rx[512];
 
 // Read one LSV/2 response telegram: first the 8-byte header (length prefix + mnemonic), then the
 // payload-length bytes the header declares (or a timeout).
-static size_t read_response(int cid, uint8_t *out, size_t cap)
+static embed_word read_response(int cid, uint8_t *out, embed_word cap)
 {
-    size_t got = 0;
+    embed_word got = 0;
     unsigned long deadline = millis() + 3000;
     while (got < PROTOCORE_LSV2_HEADER_LEN && millis() < deadline)
     {
@@ -74,7 +74,7 @@ static size_t read_response(int cid, uint8_t *out, size_t cap)
         return got;
     }
     uint32_t plen = ((uint32_t)out[0] << 24) | ((uint32_t)out[1] << 16) | ((uint32_t)out[2] << 8) | out[3];
-    size_t need = PROTOCORE_LSV2_HEADER_LEN + plen;
+    embed_word need = PROTOCORE_LSV2_HEADER_LEN + plen;
     while (got < need && got < cap && millis() < deadline)
     {
         TcpClientV.cid = cid;
@@ -98,7 +98,7 @@ static size_t read_response(int cid, uint8_t *out, size_t cap)
 }
 
 // Send a pre-built request (tx_len bytes in c_tx), parse the reply into r; false on build / no-frame.
-static bool txrx(int cid, size_t tx_len, Lsv2Telegram *r, const char *label)
+static bool txrx(int cid, embed_word tx_len, Lsv2Telegram *r, const char *label)
 {
     if (tx_len == 0)
     {
@@ -109,8 +109,8 @@ static bool txrx(int cid, size_t tx_len, Lsv2Telegram *r, const char *label)
     TcpClientV.io.data = c_tx;
     TcpClientV.io.len = tx_len;
     TcpClient.send(protocore_tcp_client_span());
-    size_t n = read_response(cid, c_rx, sizeof(c_rx));
-    size_t consumed = 0;
+    embed_word n = read_response(cid, c_rx, sizeof(c_rx));
+    embed_word consumed = 0;
     if (!protocore_lsv2_parse(c_rx, n, r, &consumed))
     {
         Serial.printf("[lsv2] %s: no / short response (%u bytes)\n", label, (unsigned)n);
@@ -134,7 +134,7 @@ static void query_run_info(int cid, uint16_t sel, const char *label)
         return;
     }
     Serial.printf("[lsv2] %s: %.4s, %u payload bytes:", label, r.mnemonic, (unsigned)r.payload_len);
-    for (size_t i = 0; i < r.payload_len && i < 16; i++)
+    for (embed_word i = 0; i < r.payload_len && i < 16; i++)
     {
         Serial.printf(" %02X", r.payload[i]);
     }

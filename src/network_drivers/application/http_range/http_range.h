@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_HTTP_RANGE_H
@@ -30,7 +30,7 @@ edge cache (PROTOCORE_ENABLE_RANGE).
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    int (*http_parse_byte_range)(uint8_t *, const char *, size_t, size_t *, size_t *);
+    int (*http_parse_byte_range)(uint8_t *, const char *, embed_word, embed_word *, embed_word *);
 } HttpRangeNs;
 PROTOCORE_NS_LAYOUT(HttpRangeNs, http_parse_byte_range);
 
@@ -43,8 +43,8 @@ PROTOCORE_NS_LAYOUT(HttpRangeNs, http_parse_byte_range);
  * @param out_end Out end
  * @return The int.
  */
-int protocore_http_range_http_parse_byte_range(uint8_t *work, const char *hdr, size_t size, size_t *out_start,
-                                               size_t *out_end);
+int protocore_http_range_http_parse_byte_range(uint8_t *work, const char *hdr, embed_word size, embed_word *out_start,
+                                               embed_word *out_end);
 
 /** @brief Module namespace. */
 PROTOCORE_NS HttpRangeNs HttpRange PROTOCORE_UNUSED = {.http_parse_byte_range =

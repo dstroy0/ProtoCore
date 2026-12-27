@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HART / HART-IP codec (services/fieldbus/hart/hart.h).
@@ -41,7 +41,7 @@ void test_published_delimiter_bits(void)
     TEST_ASSERT_EQUAL_UINT8(1u, HARTIP_ID_SESSION_CLOSE);
     TEST_ASSERT_EQUAL_UINT8(2u, HARTIP_ID_KEEPALIVE);
     TEST_ASSERT_EQUAL_UINT8(3u, HARTIP_ID_TOKEN_PDU);
-    TEST_ASSERT_EQUAL_size_t(8u, (size_t)HARTIP_HEADER_LEN);
+    TEST_ASSERT_EQUAL_size_t(8u, (embed_word)HARTIP_HEADER_LEN);
 }
 
 // Command 0, short address 0 (the poll address), primary master, no data:
@@ -70,7 +70,7 @@ void test_command_zero_frame(void)
     HartV.build_args.out = out;
     HartV.build_args.cap = sizeof(out);
     Hart.build(hart_work);
-    size_t n = HartV.n;
+    embed_word n = HartV.n;
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, sizeof(WANT));
 
@@ -105,7 +105,7 @@ void test_checksum_folds_the_frame_to_zero(void)
     HartV.build_args.out = out;
     HartV.build_args.cap = sizeof(out);
     Hart.build(hart_work);
-    size_t n = HartV.n;
+    embed_word n = HartV.n;
     // delimiter + 5 address + command + byte count + 6 data + check = 15.
     TEST_ASSERT_EQUAL_size_t(15u, n);
     HartV.checksum_args.bytes = out;
@@ -136,7 +136,7 @@ void test_long_address_is_driven_by_the_delimiter(void)
     HartV.build_args.out = out;
     HartV.build_args.cap = sizeof(out);
     Hart.build(hart_work);
-    size_t n = HartV.n;
+    embed_word n = HartV.n;
     TEST_ASSERT_EQUAL_size_t(11u, n); // 1 + 5 + 1 + 1 + 2 + 1
     TEST_ASSERT_EQUAL_HEX8(0x82u, out[0]);
 
@@ -233,7 +233,7 @@ void test_frame_round_trip(void)
 {
     static const uint8_t DATA[8] = {0x00, 0x01, 0x7F, 0x80, 0xFE, 0xFF, 0x55, 0xAA};
     static const uint8_t ADDR[1] = {0x81};
-    for (size_t n = 0; n <= sizeof(DATA); n++)
+    for (embed_word n = 0; n <= sizeof(DATA); n++)
     {
         uint8_t out[32];
         HartV.build_args.delimiter = HART_DELIM_ACK;
@@ -245,7 +245,7 @@ void test_frame_round_trip(void)
         HartV.build_args.out = out;
         HartV.build_args.cap = sizeof(out);
         Hart.build(hart_work);
-        size_t len = HartV.n;
+        embed_word len = HartV.n;
         TEST_ASSERT_EQUAL_size_t(n + 5u, len);
 
         HartFrame f;
@@ -283,9 +283,9 @@ void test_single_bit_corruption_is_refused(void)
     HartV.build_args.out = frame;
     HartV.build_args.cap = sizeof(frame);
     Hart.build(hart_work);
-    size_t len = HartV.n;
+    embed_word len = HartV.n;
 
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         // The byte-count octet changes the length of the frame, and does not break parity. Thus the
         // case of the short frame tests it.
@@ -320,7 +320,7 @@ void test_parse_refuses_a_truncated_frame(void)
     HartV.build_args.out = frame;
     HartV.build_args.cap = sizeof(frame);
     Hart.build(hart_work);
-    size_t len = HartV.n;
+    embed_word len = HartV.n;
     TEST_ASSERT_EQUAL_size_t(9u, len);
 
     HartFrame f;

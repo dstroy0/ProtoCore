@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -53,15 +53,15 @@ typedef struct
     // --- encode into a caller-bound mmgr_span ---
     void (*put_uint)(mmgr_span *w, uint64_t v);
     void (*put_int)(mmgr_span *w, int64_t v);
-    void (*put_bytes)(mmgr_span *w, const uint8_t *data, size_t len);
+    void (*put_bytes)(mmgr_span *w, const uint8_t *data, embed_word len);
     void (*put_str)(mmgr_span *w, const char *s);
-    void (*put_str_n)(mmgr_span *w, const char *s, size_t len);
+    void (*put_str_n)(mmgr_span *w, const char *s, embed_word len);
     void (*put_bool)(mmgr_span *w, embed_bool b);
     void (*put_null)(mmgr_span *w);
     void (*put_float)(mmgr_span *w, float f);
     void (*put_double)(mmgr_span *w, double d);
-    void (*put_array)(mmgr_span *w, size_t count);
-    void (*put_map)(mmgr_span *w, size_t count);
+    void (*put_array)(mmgr_span *w, embed_word count);
+    void (*put_map)(mmgr_span *w, embed_word count);
 
     /**
      * @brief Emit a map key, given both spellings of it.
@@ -77,10 +77,10 @@ typedef struct
     protocore_codec_type (*peek)(mmgr_cspan *r);
     embed_bool (*get_uint)(mmgr_cspan *r, uint64_t *out);
     embed_bool (*get_int)(mmgr_cspan *r, int64_t *out);
-    embed_bool (*get_bytes)(mmgr_cspan *r, const uint8_t **out, size_t *len);
-    embed_bool (*get_str)(mmgr_cspan *r, const char **out, size_t *len);
-    embed_bool (*get_array)(mmgr_cspan *r, size_t *count);
-    embed_bool (*get_map)(mmgr_cspan *r, size_t *count);
+    embed_bool (*get_bytes)(mmgr_cspan *r, const uint8_t **out, embed_word *len);
+    embed_bool (*get_str)(mmgr_cspan *r, const char **out, embed_word *len);
+    embed_bool (*get_array)(mmgr_cspan *r, embed_word *count);
+    embed_bool (*get_map)(mmgr_cspan *r, embed_word *count);
     embed_bool (*get_bool)(mmgr_cspan *r, embed_bool *out);
     embed_bool (*get_null)(mmgr_cspan *r);
     embed_bool (*get_float)(mmgr_cspan *r, float *out);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -71,19 +71,19 @@ static void protocore_cbor_int(mmgr_span *w, int64_t v)
     }
 }
 
-static void protocore_cbor_bytes(mmgr_span *w, const uint8_t *data, size_t len)
+static void protocore_cbor_bytes(mmgr_span *w, const uint8_t *data, embed_word len)
 {
     head(w, 2, (uint64_t)len);
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         put(w, data[i]);
     }
 }
 
-static void protocore_cbor_str_n(mmgr_span *w, const char *s, size_t len)
+static void protocore_cbor_str_n(mmgr_span *w, const char *s, embed_word len)
 {
     head(w, 3, (uint64_t)len);
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         put(w, (uint8_t)s[i]);
     }
@@ -120,12 +120,12 @@ static void protocore_cbor_double(mmgr_span *w, double d)
     EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = w, .value = bits, .bytes = 8);
 }
 
-static void protocore_cbor_array(mmgr_span *w, size_t count)
+static void protocore_cbor_array(mmgr_span *w, embed_word count)
 {
     head(w, 4, (uint64_t)count);
 }
 
-static void protocore_cbor_map(mmgr_span *w, size_t count)
+static void protocore_cbor_map(mmgr_span *w, embed_word count)
 {
     head(w, 5, (uint64_t)count);
 }
@@ -158,7 +158,7 @@ static embed_bool read_head(mmgr_cspan *r, uint8_t *major, uint64_t *val)
         r->pos += 1;
         return EMBED_TRUE;
     }
-    size_t need;
+    embed_word need;
     switch (info)
     {
     case 24:
@@ -334,7 +334,7 @@ static embed_bool protocore_cbor_read_float(mmgr_cspan *r, float *out)
 }
 
 // Shared body for text (major 3) and byte (major 2) strings.
-static embed_bool read_str(mmgr_cspan *r, uint8_t want_major, const uint8_t **out, size_t *len)
+static embed_bool read_str(mmgr_cspan *r, uint8_t want_major, const uint8_t **out, embed_word *len)
 {
     uint8_t m;
     uint64_t v;
@@ -349,22 +349,22 @@ static embed_bool read_str(mmgr_cspan *r, uint8_t want_major, const uint8_t **ou
         return EMBED_FALSE;
     }
     *out = &r->buf[r->pos];
-    *len = (size_t)v;
-    r->pos += (size_t)v;
+    *len = (embed_word)v;
+    r->pos += (embed_word)v;
     return EMBED_TRUE;
 }
 
-static embed_bool protocore_cbor_read_str(mmgr_cspan *r, const char **out, size_t *len)
+static embed_bool protocore_cbor_read_str(mmgr_cspan *r, const char **out, embed_word *len)
 {
     return read_str(r, 3, (const uint8_t **)out, len);
 }
 
-static embed_bool protocore_cbor_read_bytes(mmgr_cspan *r, const uint8_t **out, size_t *len)
+static embed_bool protocore_cbor_read_bytes(mmgr_cspan *r, const uint8_t **out, embed_word *len)
 {
     return read_str(r, 2, out, len);
 }
 
-static embed_bool protocore_cbor_read_array(mmgr_cspan *r, size_t *count)
+static embed_bool protocore_cbor_read_array(mmgr_cspan *r, embed_word *count)
 {
     uint8_t m;
     uint64_t v;
@@ -377,11 +377,11 @@ static embed_bool protocore_cbor_read_array(mmgr_cspan *r, size_t *count)
         r->err = EMBED_TRUE;
         return EMBED_FALSE;
     }
-    *count = (size_t)v;
+    *count = (embed_word)v;
     return EMBED_TRUE;
 }
 
-static embed_bool protocore_cbor_read_map(mmgr_cspan *r, size_t *count)
+static embed_bool protocore_cbor_read_map(mmgr_cspan *r, embed_word *count)
 {
     uint8_t m;
     uint64_t v;
@@ -394,7 +394,7 @@ static embed_bool protocore_cbor_read_map(mmgr_cspan *r, size_t *count)
         r->err = EMBED_TRUE;
         return EMBED_FALSE;
     }
-    *count = (size_t)v;
+    *count = (embed_word)v;
     return EMBED_TRUE;
 }
 

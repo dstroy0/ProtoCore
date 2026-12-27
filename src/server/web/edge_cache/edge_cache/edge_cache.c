@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,9 +23,9 @@
 EMBED_BEGIN_DECLS
 
 // Fold the @p n bytes at @p text to lower case.
-static void fold_lower(char *text, size_t n)
+static void fold_lower(char *text, embed_word n)
 {
-    for (size_t i = 0u; i < n; i++)
+    for (embed_word i = 0u; i < n; i++)
     {
         // Each byte is a step of the fold. Thus this loop writes each byte, and makes no class test.
         text[i] = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)text[i]);
@@ -33,11 +33,11 @@ static void fold_lower(char *text, size_t n)
 }
 
 // Append @p s to out[*pos..cap), optionally lowercased. False (and no write) on overflow.
-static embed_bool k_append(char *out, size_t *pos, size_t cap, const char *s, embed_bool lower)
+static embed_bool k_append(char *out, embed_word *pos, embed_word cap, const char *s, embed_bool lower)
 {
-    const size_t p = *pos;       // each append leaves room for the terminator, thus p stays below cap
-    const size_t room = cap - p; // the bytes of s, and one byte for the terminator
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = room);
+    const embed_word p = *pos;       // each append leaves room for the terminator, thus p stays below cap
+    const embed_word room = cap - p; // the bytes of s, and one byte for the terminator
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = room);
     if (n >= room)
     {
         return EMBED_FALSE;
@@ -54,11 +54,11 @@ static embed_bool k_append(char *out, size_t *pos, size_t cap, const char *s, em
 // If the header line [p, lend) is "<name>: <value>" (case-insensitive name), copy the OWS-trimmed value
 // into out[0..out_cap) and return true. A line with another name returns false with no write. A value that does
 // not fit sets *overflow. The caller then fails the whole lookup, because a cut validator is not the validator.
-static embed_bool header_line_value(const char *p, const char *lend, const char *name, size_t namelen, char *out,
-                                    size_t out_cap, embed_bool *overflow)
+static embed_bool header_line_value(const char *p, const char *lend, const char *name, embed_word namelen, char *out,
+                                    embed_word out_cap, embed_bool *overflow)
 {
-    const char *const colon = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(lend - p), .val = ':');
-    if (!colon || (size_t)(colon - p) != namelen)
+    const char *const colon = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (embed_word)(lend - p), .val = ':');
+    if (!colon || (embed_word)(colon - p) != namelen)
     {
         return EMBED_FALSE;
     }
@@ -66,11 +66,12 @@ static embed_bool header_line_value(const char *p, const char *lend, const char 
     {
         return EMBED_FALSE;
     }
-    const char *const v =
-        colon + 1 +
-        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = colon + 1, .cap = (size_t)(lend - colon - 1), .other = " \t");
-    const size_t trimmed = (size_t)(lend - v);
-    const size_t vl = trimmed - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = v, .cap = trimmed, .other = " \t");
+    const char *const v = colon + 1 +
+                          EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = colon + 1,
+                                     .cap = (embed_word)(lend - colon - 1), .other = " \t");
+    const embed_word trimmed = (embed_word)(lend - v);
+    const embed_word vl =
+        trimmed - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = v, .cap = trimmed, .other = " \t");
     if (vl >= out_cap)
     {
         *overflow = EMBED_TRUE;
@@ -83,25 +84,25 @@ static embed_bool header_line_value(const char *p, const char *lend, const char 
 
 // Find the next line of field @p name in [*at, end), and step past it. The value goes to @p value with no space
 // around it, and with no terminator. False at the end of the header block.
-static embed_bool field_line_next(const char **at, const char *end, const char *name, size_t namelen,
-                                  const char **value, size_t *value_len)
+static embed_bool field_line_next(const char **at, const char *end, const char *name, embed_word namelen,
+                                  const char **value, embed_word *value_len)
 {
     const char *p = *at;
     while (p < end && *p != '\r' && *p != '\n') // a blank line ends the header block
     {
-        const char *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(end - p), .val = '\n');
+        const char *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (embed_word)(end - p), .val = '\n');
         const char *const line_end = lf ? lf : end;
         const char *const next = lf ? lf + 1 : end;
         const char *const colon =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(line_end - p), .val = ':');
-        if (colon && (size_t)(colon - p) == namelen &&
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (embed_word)(line_end - p), .val = ':');
+        if (colon && (embed_word)(colon - p) == namelen &&
             EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = p, .other = name, .cap = namelen, .ci = EMBED_TRUE) ==
                 namelen)
         {
-            const size_t rest = (size_t)(line_end - colon) - 1u;
+            const embed_word rest = (embed_word)(line_end - colon) - 1u;
             const char *const v =
                 colon + 1 + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = colon + 1, .cap = rest, .other = " \t");
-            const size_t held = (size_t)(line_end - v);
+            const embed_word held = (embed_word)(line_end - v);
             *value = v;
             *value_len = held - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = v, .cap = held, .other = " \t\r");
             *at = next;
@@ -134,10 +135,10 @@ void protocore_edge_cache_header_value(const uint8_t *work)
 {
     (void)work;
     const char *hdrs = EdgeCacheV.header_value_args.hdrs;
-    size_t len = EdgeCacheV.header_value_args.len;
+    embed_word len = EdgeCacheV.header_value_args.len;
     const char *name = EdgeCacheV.header_value_args.name;
     char *out = EdgeCacheV.header_value_args.out;
-    size_t out_cap = EdgeCacheV.header_value_args.out_cap;
+    embed_word out_cap = EdgeCacheV.header_value_args.out_cap;
 
     if (!hdrs || !name || !out || out_cap == 0)
     {
@@ -145,8 +146,8 @@ void protocore_edge_cache_header_value(const uint8_t *work)
         return;
     }
     out[0] = '\0';
-    size_t namelen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name,
-                                .cap = out_cap); // header names are short literals, always < the value buffer
+    embed_word namelen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name,
+                                    .cap = out_cap); // header names are short literals, always < the value buffer
     const char *const end = hdrs + len;
     // Skip the status line.
     const char *p = EMBED_CALL(memor.chr, MemoriaCfg, .src = hdrs, .bytes = len, .val = '\n');
@@ -164,7 +165,7 @@ void protocore_edge_cache_header_value(const uint8_t *work)
         {
             break;
         }
-        const char *le = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(end - p), .val = '\n');
+        const char *le = EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (embed_word)(end - p), .val = '\n');
         if (!le)
         {
             le = end;
@@ -198,10 +199,10 @@ void protocore_edge_cache_header_list(const uint8_t *work)
 {
     (void)work;
     const char *const hdrs = EdgeCacheV.header_list_args.hdrs;
-    const size_t len = EdgeCacheV.header_list_args.len;
+    const embed_word len = EdgeCacheV.header_list_args.len;
     const char *const name = EdgeCacheV.header_list_args.name;
     char *const out = EdgeCacheV.header_list_args.out;
-    const size_t out_cap = EdgeCacheV.header_list_args.out_cap;
+    const embed_word out_cap = EdgeCacheV.header_list_args.out_cap;
 
     EdgeCacheV.ok = EMBED_FALSE;
     EdgeCacheV.too_long = EMBED_FALSE;
@@ -212,13 +213,13 @@ void protocore_edge_cache_header_list(const uint8_t *work)
         return; // a status line and no field
     }
     at++;
-    const size_t namelen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = len + 1u);
+    const embed_word namelen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = len + 1u);
     const char *value = NULL;
-    size_t value_len = 0u;
-    size_t pos = 0u;
+    embed_word value_len = 0u;
+    embed_word pos = 0u;
     while (field_line_next(&at, hdrs + len, name, namelen, &value, &value_len))
     {
-        const size_t comma = EdgeCacheV.ok ? 1u : 0u;
+        const embed_word comma = EdgeCacheV.ok ? 1u : 0u;
         if (value_len + comma >= out_cap - pos) // the terminator takes one byte
         {
             out[0] = '\0';
@@ -287,7 +288,7 @@ void protocore_edge_cache_response_expires(const uint8_t *work)
     const char *at = EdgeCacheV.response_expires_args.hdrs;
     const char *const end = at + EdgeCacheV.response_expires_args.len;
     const char *value = NULL;
-    size_t value_len = 0u;
+    embed_word value_len = 0u;
     if (!field_line_next(&at, end, NAME, sizeof(NAME) - 1u, &value, &value_len))
     {
         EdgeCacheV.epoch = -1;
@@ -389,14 +390,14 @@ void protocore_edge_cache_key_canon(const uint8_t *work)
     const char *query = EdgeCacheV.key_canon_args.query;
     embed_bool include_query = EdgeCacheV.key_canon_args.include_query;
     char *out = EdgeCacheV.key_canon_args.out;
-    size_t out_cap = EdgeCacheV.key_canon_args.out_cap;
+    embed_word out_cap = EdgeCacheV.key_canon_args.out_cap;
 
     if (!method || !host || !path || !out || out_cap == 0)
     {
         EdgeCacheV.n = 0;
         return;
     }
-    size_t pos = 0;
+    embed_word pos = 0;
     if (!k_append(out, &pos, out_cap, method, EMBED_FALSE))
     {
         EdgeCacheV.n = 0;
@@ -427,13 +428,13 @@ void protocore_edge_cache_key_digest(const uint8_t *work)
     (void)work;
     uint8_t *digest_work = EdgeCacheV.key_digest_args.digest_work;
     const char *canon = EdgeCacheV.key_digest_args.canon;
-    size_t len = EdgeCacheV.key_digest_args.len;
+    embed_word len = EdgeCacheV.key_digest_args.len;
     uint8_t *digest = EdgeCacheV.key_digest_args.digest;
 
     sha256.begin(digest_work);
     sha256.take(digest_work, (const uint8_t *)canon, len); // the octets of the text
     EMBED_CALL(proxim.read, ProximusCfg, .dst = digest, .at = sha256.finish(digest_work),
-               .size = (size_t)IDEMIP_SHA256_LEN);
+               .size = (embed_word)IDEMIP_SHA256_LEN);
 }
 
 // Parse the Vary field-name token at *pp, which has one byte or more, and step past it. Emit its "name\x1e value"
@@ -441,10 +442,11 @@ void protocore_edge_cache_key_digest(const uint8_t *work)
 // names cannot give the same record, and an empty value differs from no value. Returns false on "Vary: *"
 // (uncacheable) or on overflow.
 static embed_bool vary_emit_one(const char **pp, const char *end, EdgeHdrLookup lookup, void *ctx, char *out,
-                                size_t *pos, size_t out_cap)
+                                embed_word *pos, embed_word out_cap)
 {
     const char *const p = *pp;
-    const size_t nl = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (size_t)(end - p), .other = ", \t");
+    const embed_word nl =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (embed_word)(end - p), .other = ", \t");
     *pp = p + nl;
     if (EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = nl, .val = '*')) // Vary: * -> uncacheable
     {
@@ -478,7 +480,7 @@ void protocore_edge_cache_vary_serialize(const uint8_t *work)
     EdgeHdrLookup lookup = EdgeCacheV.vary_serialize_args.lookup;
     void *ctx = EdgeCacheV.vary_serialize_args.ctx;
     char *out = EdgeCacheV.vary_serialize_args.out;
-    size_t out_cap = EdgeCacheV.vary_serialize_args.out_cap;
+    embed_word out_cap = EdgeCacheV.vary_serialize_args.out_cap;
 
     if (!out || out_cap == 0)
     {
@@ -491,13 +493,13 @@ void protocore_edge_cache_vary_serialize(const uint8_t *work)
         EdgeCacheV.ok = EMBED_TRUE;
         return; // no Vary -> empty key
     }
-    size_t pos = 0;
+    embed_word pos = 0;
     const char *const end =
         vary_header + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vary_header, .cap = PROTOCORE_EDGE_VARY_MAX);
     const char *p = vary_header;
     for (;;)
     {
-        p += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = (size_t)(end - p), .other = " \t,");
+        p += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = (embed_word)(end - p), .other = " \t,");
         if (p >= end)
         {
             break;
@@ -568,13 +570,13 @@ static void store_free(EdgeCacheStore *s, uint16_t i)
 // The path portion of a canonical key "METHOD\nhost\npath[\nquery]" (after the 2nd '\n'), or nullptr.
 static const char *key_path(const char *key)
 {
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PROTOCORE_EDGE_KEY_MAX);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PROTOCORE_EDGE_KEY_MAX);
     const char *const method_end = EMBED_CALL(memor.chr, MemoriaCfg, .src = key, .bytes = len, .val = '\n');
     if (!method_end)
     {
         return NULL;
     }
-    const size_t host_at = (size_t)(method_end - key) + 1u;
+    const embed_word host_at = (embed_word)(method_end - key) + 1u;
     const char *const host_end =
         EMBED_CALL(memor.chr, MemoriaCfg, .src = key + host_at, .bytes = len - host_at, .val = '\n');
     if (!host_end)
@@ -616,9 +618,9 @@ void protocore_edge_cache_store_alloc(const uint8_t *work)
     const char *canon = EdgeCacheV.store_alloc_args.canon;
     const char *vary_key = EdgeCacheV.store_alloc_args.vary_key;
 
-    size_t klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = canon, .cap = sizeof(s->entries[0].key));
+    embed_word klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = canon, .cap = sizeof(s->entries[0].key));
     const char *const vary = vary_key ? vary_key : "";
-    const size_t vl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vary, .cap = sizeof(s->entries[0].vary_vals));
+    const embed_word vl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vary, .cap = sizeof(s->entries[0].vary_vals));
     if (klen >= sizeof(s->entries[0].key) || vl >= sizeof(s->entries[0].vary_vals))
     {
         EdgeCacheV.entry = NULL;
@@ -896,7 +898,7 @@ void protocore_edge_cache_store_purge_prefix(const uint8_t *work)
     EdgeCacheStore *s = EdgeCacheV.store_purge_prefix_args.s;
     const char *prefix = EdgeCacheV.store_purge_prefix_args.prefix;
 
-    size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = sizeof(s->entries[0].key));
+    embed_word plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = sizeof(s->entries[0].key));
     uint32_t n = 0;
     for (uint16_t i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
@@ -939,7 +941,7 @@ void protocore_edge_cache_is_storeable(const uint8_t *work)
     const char *method = EdgeCacheV.is_storeable_args.method;
     const protocore_cache_control *cc = EdgeCacheV.is_storeable_args.cc;
     const char *vary_header = EdgeCacheV.is_storeable_args.vary_header;
-    size_t body_len = EdgeCacheV.is_storeable_args.body_len;
+    embed_word body_len = EdgeCacheV.is_storeable_args.body_len;
 
     if (!method ||
         !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = method, .other = "GET", .cap = sizeof("GET"), .ci = EMBED_FALSE))
@@ -973,7 +975,7 @@ void protocore_edge_cache_is_storeable(const uint8_t *work)
 // --- conditional revalidation --------------------------------------------------------------------
 
 // Append "<name>: <value>\r\n" to out[*pos..cap). False (and no write) on overflow.
-static embed_bool hdr_line(char *out, size_t *pos, size_t cap, const char *name, const char *value)
+static embed_bool hdr_line(char *out, embed_word *pos, embed_word cap, const char *name, const char *value)
 {
     return k_append(out, pos, cap, name, EMBED_FALSE) && k_append(out, pos, cap, ": ", EMBED_FALSE) &&
            k_append(out, pos, cap, value, EMBED_FALSE) && k_append(out, pos, cap, "\r\n", EMBED_FALSE);
@@ -984,14 +986,14 @@ void protocore_edge_cache_build_conditional(const uint8_t *work)
     (void)work;
     const EdgeEntry *e = EdgeCacheV.build_conditional_args.e;
     char *out = EdgeCacheV.build_conditional_args.out;
-    size_t cap = EdgeCacheV.build_conditional_args.cap;
+    embed_word cap = EdgeCacheV.build_conditional_args.cap;
 
     if (!out || cap == 0)
     {
         EdgeCacheV.n = 0;
         return;
     }
-    size_t pos = 0;
+    embed_word pos = 0;
     if (e->etag[0] && !hdr_line(out, &pos, cap, "If-None-Match", e->etag))
     {
         EdgeCacheV.n = 0;
@@ -1013,10 +1015,10 @@ void protocore_edge_cache_age_seconds(const uint8_t *work)
 {
     (void)work;
     static const char AGE_MAX[16] = "2147483647";
-    const size_t max_digits = 10u;
+    const embed_word max_digits = 10u;
     const char *const s = EdgeCacheV.age_seconds_args.s;
-    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s, .cap = EdgeCacheV.age_seconds_args.cap,
-                                     .other = "0123456789");
+    const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s, .cap = EdgeCacheV.age_seconds_args.cap,
+                                         .other = "0123456789");
     EdgeCacheV.secs = 0;
     EdgeCacheV.ok = digits > 0u;
     if (!EdgeCacheV.ok)
@@ -1038,7 +1040,7 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
     (void)work;
     EdgeEntry *e = EdgeCacheV.apply_304_args.e;
     const char *new_hdrs = EdgeCacheV.apply_304_args.new_hdrs;
-    size_t hdr_len = EdgeCacheV.apply_304_args.hdr_len;
+    embed_word hdr_len = EdgeCacheV.apply_304_args.hdr_len;
     int64_t response_time_epoch = EdgeCacheV.apply_304_args.response_time_epoch;
     uint32_t now_ms = EdgeCacheV.apply_304_args.now_ms;
 
@@ -1099,7 +1101,7 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
     protocore_edge_cache_header_value(work);
     if (EdgeCacheV.ok)
     {
-        size_t vlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
+        embed_word vlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
         if (vlen < sizeof(e->etag))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->etag, .src = v, .bytes = vlen + 1);
@@ -1114,7 +1116,7 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
     protocore_edge_cache_header_value(work);
     if (EdgeCacheV.ok)
     {
-        size_t vlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
+        embed_word vlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = v, .cap = sizeof(v));
         HttpDateV.parse_args.text = v;
         HttpDateV.parse_args.text_len = vlen;
         HttpDate.parse(work);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Bluetooth ATT codec + GATT bridge (services/radio/ble_gatt):
@@ -36,7 +36,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("ble_gatt");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         AttPdu p;
 
         DBENCH_OP("att_read_req", 100000, sink += BleGatt.att_read_req(ble_gatt_work, 0x0025, buf, sizeof(buf)));
@@ -47,7 +47,7 @@ void dbench_run(void)
         DBENCH_OP("att_error_rsp", 100000,
                   sink += BleGatt.att_error_rsp(ble_gatt_work, ATT_OP_READ_REQ, 0x0025, 0x0A, buf, sizeof(buf)));
         DBENCH_OP("att_parse", 100000,
-                  sink += (size_t)BleGatt.att_parse(ble_gatt_work, write_req_pdu, sizeof(write_req_pdu), &p));
+                  sink += (embed_word)BleGatt.att_parse(ble_gatt_work, write_req_pdu, sizeof(write_req_pdu), &p));
         DBENCH_OP("protocore_gatt_char_json", 50000,
                   sink += BleGatt.char_json(ble_gatt_work, chars, 2, json, sizeof(json)));
 

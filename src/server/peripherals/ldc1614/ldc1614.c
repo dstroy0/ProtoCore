@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -89,7 +89,7 @@ static const uint16_t LDC1614_CONFIG_FIXED[][2] = {
 };
 
 // One (register, msb, lsb) triple at @p at. Gives the offset after it.
-static size_t config_put(uint8_t *buf, size_t at, uint8_t reg, uint16_t val)
+static embed_word config_put(uint8_t *buf, embed_word at, uint8_t reg, uint16_t val)
 {
     buf[at] = reg;
     (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = &buf[at + 1u], .val = val, .width = MMGR_ENDIAN_16);
@@ -100,7 +100,7 @@ void protocore_ldc1614_build_config(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Ldc1614V.build_config_args.buf;
-    size_t cap = Ldc1614V.build_config_args.cap;
+    embed_word cap = Ldc1614V.build_config_args.cap;
     uint16_t rcount = Ldc1614V.build_config_args.rcount;
     uint16_t settlecount = Ldc1614V.build_config_args.settlecount;
 
@@ -110,9 +110,9 @@ void protocore_ldc1614_build_config(const uint8_t *work)
         return;
     }
     // The two counts of the caller come first, then the fixed registers in LDC1614_CONFIG_FIXED.
-    size_t o = config_put(buf, 0u, LDC1614_REG_RCOUNT_CH0, rcount);
+    embed_word o = config_put(buf, 0u, LDC1614_REG_RCOUNT_CH0, rcount);
     o = config_put(buf, o, LDC1614_REG_SETTLECOUNT_CH0, settlecount);
-    for (size_t i = 0; i < sizeof(LDC1614_CONFIG_FIXED) / sizeof(LDC1614_CONFIG_FIXED[0]); i++)
+    for (embed_word i = 0; i < sizeof(LDC1614_CONFIG_FIXED) / sizeof(LDC1614_CONFIG_FIXED[0]); i++)
     {
         o = config_put(buf, o, (uint8_t)LDC1614_CONFIG_FIXED[i][0], LDC1614_CONFIG_FIXED[i][1]);
     }
@@ -213,8 +213,8 @@ void protocore_ldc1614_begin(uint8_t *work)
     Ldc1614V.build_config_args.rcount = rcount;
     Ldc1614V.build_config_args.settlecount = settlecount;
     protocore_ldc1614_build_config(work);
-    size_t n = Ldc1614V.n;
-    for (size_t i = 0; i + 3 <= n; i += 3)
+    embed_word n = Ldc1614V.n;
+    for (embed_word i = 0; i + 3 <= n; i += 3)
     {
         if (!write16(work, LDC1614_CTX(work)->config[i],
                      (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &LDC1614_CTX(work)->config[i + 1],

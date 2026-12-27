@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -217,7 +217,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint16_t controlword;
     int32_t target;
 } Cia402PackCommandArgs;
@@ -226,7 +226,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     uint16_t *statusword;
     int32_t *actual;
 } Cia402UnpackStatusArgs;
@@ -325,7 +325,7 @@ typedef struct
     embed_bool ok;
     Cia402State value;
     uint16_t u16;
-    size_t n;
+    embed_word n;
 } Cia402Vars;
 
 /** @brief The operands and the outcome. */

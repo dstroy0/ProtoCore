@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the PID control law (services/system/control): a single
@@ -91,7 +91,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("control");
         volatile float sinkf = 0.0f;
-        volatile size_t sinksz = 0;
+        volatile embed_word sinksz = 0;
 
         DBENCH_OP("pid_update", 100000, sinkf += pid_update(&p, 3.0f, 0.5f, 0.01f));
         DBENCH_OP("pid_update_fixed", 100000, sinkf += pid_update_fixed(&pf, 3.0f, 0.5f));

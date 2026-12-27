@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -43,7 +43,7 @@ EMBED_INLINE embed_bool protocore_uart_begin(uint8_t unit, uint32_t baud, int rx
 }
 
 /** @brief Write @p len bytes to @p unit. @return true if the driver took all of them. */
-EMBED_INLINE embed_bool protocore_uart_write(uint8_t unit, const uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_uart_write(uint8_t unit, const uint8_t *buf, embed_word len)
 {
     return protocore_platform_uart_write(unit, buf, (int)len) == (int)len;
 }
@@ -52,16 +52,16 @@ EMBED_INLINE embed_bool protocore_uart_write(uint8_t unit, const uint8_t *buf, s
  * @brief Take up to @p len bytes from @p unit's receive ring, waiting at most @p ms for them.
  * @return how many bytes were written into @p buf.
  */
-EMBED_INLINE size_t protocore_uart_read(uint8_t unit, uint8_t *buf, size_t len, uint32_t ms)
+EMBED_INLINE embed_word protocore_uart_read(uint8_t unit, uint8_t *buf, embed_word len, uint32_t ms)
 {
     int n = protocore_platform_uart_read(unit, buf, (uint32_t)len, ms);
-    return n > 0 ? (size_t)n : 0u;
+    return n > 0 ? (embed_word)n : 0u;
 }
 
 /** @brief Bytes sitting in @p unit's receive ring. */
-EMBED_INLINE size_t protocore_uart_available(uint8_t unit)
+EMBED_INLINE embed_word protocore_uart_available(uint8_t unit)
 {
-    return (size_t)protocore_platform_uart_available(unit);
+    return (embed_word)protocore_platform_uart_available(unit);
 }
 
 /** @brief Take one byte from @p unit. @return true if one was there. */
@@ -81,7 +81,7 @@ EMBED_INLINE embed_bool protocore_uart_begin(uint8_t unit, uint32_t baud, int rx
     return EMBED_TRUE;
 }
 
-EMBED_INLINE embed_bool protocore_uart_write(uint8_t unit, const uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_uart_write(uint8_t unit, const uint8_t *buf, embed_word len)
 {
     (void)unit;
     (void)buf;
@@ -89,7 +89,7 @@ EMBED_INLINE embed_bool protocore_uart_write(uint8_t unit, const uint8_t *buf, s
     return EMBED_FALSE;
 }
 
-EMBED_INLINE size_t protocore_uart_read(uint8_t unit, uint8_t *buf, size_t len, uint32_t ms)
+EMBED_INLINE embed_word protocore_uart_read(uint8_t unit, uint8_t *buf, embed_word len, uint32_t ms)
 {
     (void)unit;
     (void)buf;
@@ -98,7 +98,7 @@ EMBED_INLINE size_t protocore_uart_read(uint8_t unit, uint8_t *buf, size_t len, 
     return 0u;
 }
 
-EMBED_INLINE size_t protocore_uart_available(uint8_t unit)
+EMBED_INLINE embed_word protocore_uart_available(uint8_t unit)
 {
     (void)unit;
     return 0u;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -43,7 +43,7 @@ typedef struct
  * @param out     the plain key. It holds zeros after a refusal
  * @return        EMBED_TRUE where the integrity check of RFC 3394 sec 2.2.3.1 is right
  */
-embed_bool protocore_rsn_unwrap(RsnUnwrapWork *work, const uint8_t *key, const uint8_t *wrapped, size_t len,
+embed_bool protocore_rsn_unwrap(RsnUnwrapWork *work, const uint8_t *key, const uint8_t *wrapped, embed_word len,
                                 uint8_t *out);
 
 EMBED_END_DECLS

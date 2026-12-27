@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -58,7 +58,7 @@ typedef struct
     const protocore_crc_params *params; ///< the CRC's full definition
     uint32_t crc;                       ///< the running register a fold or a finish carries in
     const uint8_t *data;                ///< the octets a fold takes
-    size_t len;                         ///< how many
+    embed_word len;                     ///< how many
 } CrcArgs;
 
 /**

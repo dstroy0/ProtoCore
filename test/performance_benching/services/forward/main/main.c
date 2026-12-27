@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the interface forwarding plane (services/net/forward), the v5
@@ -135,7 +135,7 @@ void dbench_run(void)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame1500), .src = (frame64),
                .bytes = (14)); // L2 header, then a deterministic payload
-    for (size_t i = 14; i < sizeof(frame1500); i++)
+    for (embed_word i = 14; i < sizeof(frame1500); i++)
     {
         frame1500[i] = (uint8_t)(i * 31u);
     }

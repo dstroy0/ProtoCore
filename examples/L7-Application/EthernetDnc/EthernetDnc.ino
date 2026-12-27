@@ -50,13 +50,13 @@ static const char *PROGRAM = "O0001 (DEMO)\n"
                              "N40 M30\n";
 
 // dnc_stream's transport seam, bound to protocore_client.
-static int cl_send(void *ctx, const uint8_t *data, size_t len)
+static int cl_send(void *ctx, const uint8_t *data, embed_word len)
 {
     int cid = *(int *)ctx;
-    size_t sent = 0;
+    embed_word sent = 0;
     while (sent < len)
     {
-        size_t chunk = len - sent;
+        embed_word chunk = len - sent;
         if (chunk > 0xFFFF)
         {
             chunk = 0xFFFF;
@@ -76,14 +76,14 @@ static int cl_send(void *ctx, const uint8_t *data, size_t len)
 
 // Non-blocking read of any reverse-channel bytes (XON/XOFF). A short idle delay paces the engine's
 // XOFF wait loop without busy-spinning; a closed connection is an error.
-static int cl_recv(void *ctx, uint8_t *buf, size_t cap)
+static int cl_recv(void *ctx, uint8_t *buf, embed_word cap)
 {
     int cid = *(int *)ctx;
     TcpClientV.cid = cid;
     TcpClientV.io.buf = buf;
     TcpClientV.io.cap = cap;
     TcpClient.read(protocore_tcp_client_span());
-    size_t n = TcpClientV.n;
+    embed_word n = TcpClientV.n;
     if (n > 0)
     {
         return (int)n;

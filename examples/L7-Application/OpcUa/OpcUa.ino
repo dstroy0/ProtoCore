@@ -174,7 +174,7 @@ static uint32_t protocore_opcua_write(uint16_t ns, uint32_t id, uint32_t attribu
         return PROTOCORE_UA_BAD_OUT_OF_RANGE;
     }
     // A null String (length -1) and an empty one both keep no octets.
-    const size_t len = (value->str_len > 0) ? (size_t)value->str_len : 0u;
+    const embed_word len = (value->str_len > 0) ? (embed_word)value->str_len : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = value->str, .bytes = len);
     text[len] = '\0';
     held->str = text;

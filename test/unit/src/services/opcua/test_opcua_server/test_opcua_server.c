@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The OPC UA server on a TCP connection (OPC UA Part 6 sec 7.1). The server runs whole: the stack, the listener, the
@@ -103,9 +103,9 @@ static void hello(uint32_t size)
 }
 
 // Sends @p length octets, as fast as the window of the server takes them. Each round has one pass of the server.
-static size_t client_sends(const uint8_t *octets, size_t length)
+static embed_word client_sends(const uint8_t *octets, embed_word length)
 {
-    size_t sent = 0u;
+    embed_word sent = 0u;
     for (unsigned round = 0u; round < 64u && sent < length; round++)
     {
         sent += host_peer_send(g_connection, octets + sent, length - sent);
@@ -116,7 +116,7 @@ static size_t client_sends(const uint8_t *octets, size_t length)
 
 static void expect_acknowledge(void)
 {
-    size_t length = 0u;
+    embed_word length = 0u;
     const uint8_t *const answer = protocore_net_host_sent(&length);
     TEST_ASSERT_EQUAL_size_t(ACK_OCTETS, length);
     TEST_ASSERT_EQUAL_MEMORY("ACKF", answer, 4u);
@@ -129,7 +129,7 @@ static void expect_acknowledge(void)
 // The Error message with @p code, and the end of the connection behind it.
 static void expect_error(uint32_t code)
 {
-    size_t length = 0u;
+    embed_word length = 0u;
     const uint8_t *const answer = protocore_net_host_sent(&length);
     TEST_ASSERT_GREATER_OR_EQUAL_size_t(16u, length);
     TEST_ASSERT_EQUAL_MEMORY("ERRF", answer, 4u);
@@ -149,7 +149,7 @@ void test_a_hello_gets_an_acknowledge(void)
 void test_a_message_of_each_size_arrives_whole(void)
 {
     static const uint32_t SIZES[] = {1023u, 1024u, 1025u, 4032u, LARGEST_MESSAGE - 1u, LARGEST_MESSAGE};
-    for (size_t row = 0u; row < sizeof(SIZES) / sizeof(SIZES[0]); row++)
+    for (embed_word row = 0u; row < sizeof(SIZES) / sizeof(SIZES[0]); row++)
     {
         hello(SIZES[row]);
         TEST_ASSERT_EQUAL_size_t(SIZES[row], client_sends(g_message, SIZES[row]));
@@ -162,7 +162,7 @@ void test_a_header_in_parts_waits_for_its_rest(void)
     hello(60u);
     TEST_ASSERT_EQUAL_size_t(4u, client_sends(g_message, 4u));
     TEST_ASSERT_EQUAL_size_t(4u, client_sends(g_message + 4u, 4u));
-    size_t length = 0u;
+    embed_word length = 0u;
     (void)protocore_net_host_sent(&length);
     TEST_ASSERT_EQUAL_size_t(0u, length);
     TEST_ASSERT_EQUAL_size_t(52u, client_sends(g_message + 8u, 52u));
@@ -174,7 +174,7 @@ void test_two_messages_of_one_segment_get_two_answers(void)
     hello(60u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_message + 60u, .src = g_message, .bytes = 60u);
     TEST_ASSERT_EQUAL_size_t(120u, client_sends(g_message, 120u));
-    size_t length = 0u;
+    embed_word length = 0u;
     (void)protocore_net_host_sent(&length);
     TEST_ASSERT_EQUAL_size_t(2u * ACK_OCTETS, length);
 }
@@ -279,7 +279,7 @@ void test_two_clients_do_not_mix_their_messages(void)
 void test_a_message_past_the_limit_gets_an_error(void)
 {
     static const uint32_t SIZES[] = {PROTOCORE_OPCUA_BUF + 1u, 0xFFFFFFFFu};
-    for (size_t row = 0u; row < sizeof(SIZES) / sizeof(SIZES[0]); row++)
+    for (embed_word row = 0u; row < sizeof(SIZES) / sizeof(SIZES[0]); row++)
     {
         message("MSGF", SIZES[row]);
         TEST_ASSERT_EQUAL_size_t(HEAD_OCTETS, client_sends(g_message, HEAD_OCTETS));
@@ -293,7 +293,7 @@ void test_a_type_that_the_server_does_not_know_gets_an_error(void)
     // An unknown type, a type that only a server sends, and a size with no room for its own header
     static const char *const TYPES[] = {"GETF", "ACKF", "HELF"};
     static const uint32_t SIZES[] = {60u, 28u, 7u};
-    for (size_t row = 0u; row < sizeof(SIZES) / sizeof(SIZES[0]); row++)
+    for (embed_word row = 0u; row < sizeof(SIZES) / sizeof(SIZES[0]); row++)
     {
         message(TYPES[row], SIZES[row]);
         TEST_ASSERT_EQUAL_size_t(HEAD_OCTETS, client_sends(g_message, HEAD_OCTETS));
@@ -306,7 +306,7 @@ void test_a_malformed_message_ends_the_connection(void)
 {
     // A Hello with no sizes, an OpenSecureChannel and a Message with no body
     static const char *const TYPES[] = {"HELF", "OPNF", "MSGF"};
-    for (size_t row = 0u; row < sizeof(TYPES) / sizeof(TYPES[0]); row++)
+    for (embed_word row = 0u; row < sizeof(TYPES) / sizeof(TYPES[0]); row++)
     {
         message(TYPES[row], HEAD_OCTETS);
         TEST_ASSERT_EQUAL_size_t(HEAD_OCTETS, client_sends(g_message, HEAD_OCTETS));
@@ -321,7 +321,7 @@ void test_a_close_message_ends_the_connection(void)
     TEST_ASSERT_EQUAL_size_t(24u, client_sends(g_message, 24u));
     TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
     // An event that comes after the close finds no client.
-    size_t length = 0u;
+    embed_word length = 0u;
     for (unsigned conn = 0u; conn < MAX_CONNS; conn++)
     {
         protocore_opcua_rx((uint8_t)conn); // Explicit cast narrows a connection index
@@ -397,7 +397,7 @@ static int32_t browse_node(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *wi
 }
 
 // Sends the request of @p request_len octets in g_request, and gives the one answer to it.
-static const uint8_t *exchange(size_t request_len, size_t *answer_len)
+static const uint8_t *exchange(embed_word request_len, embed_word *answer_len)
 {
     TEST_ASSERT_GREATER_THAN_size_t(0u, request_len);
     tcp_capture_reset();
@@ -410,7 +410,7 @@ static const uint8_t *exchange(size_t request_len, size_t *answer_len)
 
 static void session_opens(void)
 {
-    size_t len = 0u;
+    embed_word len = 0u;
     protocore_opcua_client_init(&g_client);
     const uint8_t *answer = exchange(protocore_opcua_client_open(&g_client, g_request, sizeof(g_request)), &len);
     TEST_ASSERT_TRUE(protocore_opcua_client_on_open(&g_client, answer, len));
@@ -438,7 +438,7 @@ static void request_type(uint32_t type_id)
 
 void test_a_client_opens_and_closes_a_session(void)
 {
-    size_t len = 0u;
+    embed_word len = 0u;
     session_opens();
     TEST_ASSERT_NOT_EQUAL_UINT32(0u, g_client.channel_id);
     TEST_ASSERT_NOT_EQUAL_UINT32(0u, g_client.session_auth_id);
@@ -448,7 +448,7 @@ void test_a_client_opens_and_closes_a_session(void)
     answer = exchange(protocore_opcua_client_close_session(&g_client, g_request, sizeof(g_request)), &len);
     TEST_ASSERT_EQUAL_HEX8(OPCUA_ID_CLOSE_SESSION_RESP & 0xFFu, answer[AT_TYPE_ID]);
     TEST_ASSERT_EQUAL_HEX32(OPCUA_STATUS_GOOD, get_u32(answer + AT_SERVICE_RESULT));
-    const size_t close_len = protocore_opcua_client_close_channel(g_request, sizeof(g_request));
+    const embed_word close_len = protocore_opcua_client_close_channel(g_request, sizeof(g_request));
     TEST_ASSERT_EQUAL_size_t(close_len, client_sends(g_request, close_len));
     TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
 }
@@ -465,7 +465,7 @@ static uint32_t clock_of_rfc_9110(void)
 // ResponseHeader starts with the time of the answer. With no source of the time, that is the value for no time, 0.
 void test_an_answer_has_the_time_of_the_time_source(void)
 {
-    size_t len = 0u;
+    embed_word len = 0u;
     session_opens();
     const uint8_t *answer = exchange(
         protocore_opcua_client_get_endpoints(&g_client, "opc.tcp://h:4840", g_request, sizeof(g_request)), &len);
@@ -484,11 +484,11 @@ void test_an_answer_has_the_time_of_the_time_source(void)
 // server.
 void test_a_renewal_keeps_the_channel(void)
 {
-    size_t len = 0u;
+    embed_word len = 0u;
     session_opens();
     const uint32_t channel = g_client.channel_id;
     const uint32_t token = g_client.token_id;
-    const size_t open_len = protocore_opcua_client_open(&g_client, g_request, sizeof(g_request));
+    const embed_word open_len = protocore_opcua_client_open(&g_client, g_request, sizeof(g_request));
     put_u32(g_request + 8u, channel);
     put_u32(g_request + open_len - 4u, 0u); // the RequestedLifetime is the last field
     const uint8_t *const answer = exchange(open_len, &len);
@@ -503,7 +503,7 @@ void test_a_read_asks_the_resolver_for_each_node(void)
                                           {1u, 99u, EMBED_TRUE, OPCUA_ATTR_VALUE}};
     OpcUaVariant values[2];
     uint32_t statuses[2];
-    size_t len = 0u;
+    embed_word len = 0u;
     session_opens();
     // With no resolver, the server knows no node.
     const uint8_t *answer =
@@ -530,7 +530,7 @@ void test_a_write_asks_the_resolver_for_each_node(void)
          .value = {.type = OPCUA_VAR_UINT32, .u32 = 77u}},
     };
     uint32_t results[2];
-    size_t len = 0u;
+    embed_word len = 0u;
     session_opens();
     const uint8_t *answer =
         exchange(protocore_opcua_client_write(&g_client, ITEMS, 2u, g_request, sizeof(g_request)), &len);
@@ -546,10 +546,10 @@ void test_a_write_asks_the_resolver_for_each_node(void)
 }
 
 // Sends a BrowseNext for the ContinuationPoint @p token, and gives the answer.
-static const uint8_t *browse_next(uint32_t token, size_t *len)
+static const uint8_t *browse_next(uint32_t token, embed_word *len)
 {
     // The body of a CloseSession is one Boolean, as is the first field of a BrowseNext. The points come behind it.
-    size_t at = protocore_opcua_client_close_session(&g_client, g_request, sizeof(g_request));
+    embed_word at = protocore_opcua_client_close_session(&g_client, g_request, sizeof(g_request));
     request_type(PROTOCORE_UA_ID_BRWS_NEXT_REQ);
     g_request[at - 1u] = 0u; // ReleaseContinuationPoints
     put_u32(g_request + at, 1u);
@@ -565,7 +565,7 @@ static const uint8_t *browse_next(uint32_t token, size_t *len)
 void test_a_long_browse_goes_on_with_browse_next(void)
 {
     OpcUaClientRef references[PROTOCORE_OPCUA_REF_MAX];
-    size_t len = 0u;
+    embed_word len = 0u;
     session_opens();
     protocore_opcua_set_browse_handler(browse_node);
     const uint8_t *answer =
@@ -591,9 +591,9 @@ void test_a_long_browse_goes_on_with_browse_next(void)
 
 void test_a_service_that_the_server_does_not_have_gets_a_fault(void)
 {
-    size_t len = 0u;
+    embed_word len = 0u;
     session_opens();
-    const size_t request_len = protocore_opcua_client_close_session(&g_client, g_request, sizeof(g_request));
+    const embed_word request_len = protocore_opcua_client_close_session(&g_client, g_request, sizeof(g_request));
     request_type(787u); // CreateSubscriptionRequest
     expect_fault(exchange(request_len, &len), OPCUA_STATUS_BAD_SERVICE_UNSUPPORTED);
 }
@@ -607,7 +607,7 @@ void test_an_answer_past_the_buffer_gets_a_fault(void)
                                           {1u, NODE_LONG, EMBED_TRUE, OPCUA_ATTR_VALUE}};
     OpcUaVariant value;
     uint32_t status = 1u;
-    size_t len = 0u;
+    embed_word len = 0u;
     session_opens();
     protocore_opcua_set_read_handler(read_value);
     expect_fault(exchange(protocore_opcua_client_read(&g_client, ITEMS, 4u, g_request, sizeof(g_request)), &len),
@@ -624,10 +624,10 @@ void test_a_service_request_with_no_body_ends_the_connection(void)
 {
     static const uint32_t SERVICES[] = {OPCUA_ID_READ_REQ, OPCUA_ID_BROWSE_REQ, PROTOCORE_UA_ID_BRWS_NEXT_REQ,
                                         OPCUA_ID_WRITE_REQ};
-    for (size_t row = 0u; row < sizeof(SERVICES) / sizeof(SERVICES[0]); row++)
+    for (embed_word row = 0u; row < sizeof(SERVICES) / sizeof(SERVICES[0]); row++)
     {
         session_opens();
-        const size_t request_len = protocore_opcua_client_close_session(&g_client, g_request, sizeof(g_request));
+        const embed_word request_len = protocore_opcua_client_close_session(&g_client, g_request, sizeof(g_request));
         request_type(SERVICES[row]);
         TEST_ASSERT_EQUAL_size_t(request_len, client_sends(g_request, request_len));
         TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));

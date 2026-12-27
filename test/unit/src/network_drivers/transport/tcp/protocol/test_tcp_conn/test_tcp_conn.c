@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/transport/tcp/protocol/protocol.h. They check the connection pool, its RX
@@ -64,7 +64,7 @@ void setUp(void)
     TcpListenerV.bind.proto = PROTO_HTTP;
     TcpListenerV.bind.tls = EMBED_FALSE;
     TcpListener.add(protocore_tcp_listener_span());
-    for (size_t i = 0; i < sizeof(g_payload); i++)
+    for (embed_word i = 0; i < sizeof(g_payload); i++)
     {
         g_payload[i] = (uint8_t)(i & 0xFF);
     }
@@ -147,7 +147,7 @@ static int arm_slot(uint8_t slot)
 
 // @p len octets of g_payload from @p off, sent by the peer on connection @p conn. The stack takes them and gives
 // them to the receive callback of the transport.
-static void send_from_peer(int conn, size_t off, size_t len)
+static void send_from_peer(int conn, embed_word off, embed_word len)
 {
     TEST_ASSERT_EQUAL_UINT(len, host_peer_send(conn, &g_payload[off], len));
 }
@@ -155,7 +155,7 @@ static void send_from_peer(int conn, size_t off, size_t len)
 // One segment of @p len octets of g_payload from @p off, given to the receive callback of entry @p slot directly. A
 // case takes this path for a segment that the wire does not carry. The window of the stack is the free room of the
 // ring. Thus a peer never sends more than the ring takes.
-static protocore_net_err deliver(uint8_t slot, size_t off, uint16_t len)
+static protocore_net_err deliver(uint8_t slot, embed_word off, uint16_t len)
 {
     protocore_pbuf p;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
@@ -204,10 +204,10 @@ void test_window_reopens_by_exactly_the_bytes_consumed(void)
     send_from_peer(conn, 0, 700);
     TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 700, host_peer_window(conn));
 
-    static const size_t TAKE[2] = {80u, 520u};
+    static const embed_word TAKE[2] = {80u, 520u};
     static const uint32_t WINDOW[2] = {RING_USABLE - 700, RING_USABLE - 700 + 600};
     uint8_t buf[520];
-    for (size_t row = 0u; row < 2u; row++)
+    for (embed_word row = 0u; row < 2u; row++)
     {
         ConnPoolV.slot = 0;
         ConnPoolV.io.buf = buf;
@@ -256,12 +256,12 @@ void test_reopened_window_never_exceeds_bytes_consumed(void)
 {
     const int conn = arm_slot(0);
     const uint16_t arrive[] = {300, 100, 400, 250, 64, 500};
-    const size_t take[] = {128, 64, 700, 32, 300, 200};
+    const embed_word take[] = {128, 64, 700, 32, 300, 200};
     uint32_t consumed_total = 0;
     uint32_t delivered_total = 0;
     uint8_t buf[1024];
 
-    for (size_t r = 0; r < sizeof(arrive) / sizeof(arrive[0]); r++)
+    for (embed_word r = 0; r < sizeof(arrive) / sizeof(arrive[0]); r++)
     {
         if (arrive[r] <= host_peer_window(conn))
         {
@@ -354,7 +354,7 @@ void test_oversized_segment_is_refused_whole_and_opens_no_window(void)
     send_from_peer(conn, 0, RING_USABLE - 10); // ring now has 10 bytes free
     ConnPoolV.slot = 0;
     ConnPool.available(protocore_conn_pool_span());
-    size_t occupancy = ConnPoolV.n;
+    embed_word occupancy = ConnPoolV.n;
 
     TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_MEM, deliver(0, 0, 64));
     ConnPoolV.slot = 0;
@@ -538,7 +538,7 @@ void test_rfc9112_s9_6_a_refused_request_is_read_to_its_end(void)
     TEST_ASSERT_EQUAL_UINT32(RING_USABLE, host_peer_window(conn)); // the ring holds no octet now
 
     host_peer_hold(conn, EMBED_FALSE); // the answer arrives, and the client still sends
-    for (size_t sent = 0u; sent < 4u * RX_BUF_SIZE; sent += 400u)
+    for (embed_word sent = 0u; sent < 4u * RX_BUF_SIZE; sent += 400u)
     {
         send_from_peer(conn, 0, 400);
         TEST_ASSERT_EQUAL(CONN_CLOSING, state_of(0));
@@ -1103,7 +1103,7 @@ void test_send_on_a_torn_down_slot_is_refused(void)
 void test_send_writes_through_to_the_wire(void)
 {
     (void)arm_slot(0);
-    size_t before = tcp_captured_len();
+    embed_word before = tcp_captured_len();
     ConnPoolV.slot = 0;
     ConnPoolV.io.data = "HELLO";
     ConnPoolV.io.len = 5;

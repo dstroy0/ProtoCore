@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -46,9 +46,9 @@ typedef uint32_t (*DnsResolveFn)(const char *name);
 typedef struct
 {
     const uint8_t *query; ///< the received query message, header first (RFC 1035 sec 4.1.1)
-    size_t qlen;          ///< its length in octets; under 12 is shorter than the header
+    embed_word qlen;      ///< its length in octets; under 12 is shorter than the header
     uint8_t *out;         ///< where the build writes the response message
-    size_t out_cap;       ///< how many octets that holds
+    embed_word out_cap;   ///< how many octets that holds
 } DnsMsgArgs;
 
 /** @brief RFC 1035 sec 4.1.3: what the answer resource record carries, and where its RDATA comes from. */
@@ -107,7 +107,7 @@ typedef struct
     DnsAnswerArgs ans; ///< what the answer RR carries (RFC 1035 sec 4.1.3)
     DnsRecordArgs rec; ///< the record a table call names (RFC 1035 sec 3.4.1)
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint32_t ip;
 } DnsServerVars;
 

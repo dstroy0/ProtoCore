@@ -40,7 +40,7 @@ static const uint16_t SYSLOG_PORT = 514;           // 514 = IANA syslog; use 514
 static void access_log(const char *method, const char *path, int status, int len)
 {
     char line[96];
-    ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" -> ") - 1u), " -> "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (") - 1u), " ("}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes)") - 1u), " bytes)"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path)), MMGR_VI64((int64_t)(status)), MMGR_VI64((int64_t)(len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (size_t)(sizeof(line)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" -> ") - 1u), " -> "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (") - 1u), " ("}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" bytes)") - 1u), " bytes)"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(method)), MMGR_VSTR((const char *)(path)), MMGR_VI64((int64_t)(status)), MMGR_VI64((int64_t)(len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(line), .cap = (embed_word)(sizeof(line)), .spec = spec, .vals = values, .nvals = 4u); }());
     SyslogV.record.severity = status >= 500   ? SYSLOG_ERR
                   : status >= 400 ? SYSLOG_WARNING
                                   : SYSLOG_INFO;
@@ -97,7 +97,7 @@ void loop()
     {
         last = millis();
         char hb[48];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("heartbeat uptime=") - 1u), "heartbeat uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s heap=") - 1u), "s heap="}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)(millis() / 1000))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hb), .cap = (size_t)(sizeof(hb)), .spec = spec, .vals = values, .nvals = 2u); }());
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("heartbeat uptime=") - 1u), "heartbeat uptime="}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s heap=") - 1u), "s heap="}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)(millis() / 1000))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hb), .cap = (embed_word)(sizeof(hb)), .spec = spec, .vals = values, .nvals = 2u); }());
         SyslogV.record.severity = SYSLOG_INFO;
         SyslogV.record.msg = hb;
         Syslog.log(protocore_syslog_span());

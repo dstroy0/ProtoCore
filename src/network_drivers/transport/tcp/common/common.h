@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -65,9 +65,9 @@ typedef struct TcpConn
 
     EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t rx_buffer[RX_BUF_SIZE]; ///< The ring's bytes, owned here.
     mmgr_ring rx;                                                 ///< The receive ring over rx_buffer.
-    size_t rx_unacked; ///< Bytes drained since the last ACK to the stack. Worker-only: the window is
-                       ///< reopened by exactly these. Thus it tracks ring occupancy (ack-on-consume)
-                       ///< and not copy.
+    embed_word rx_unacked; ///< Bytes drained since the last ACK to the stack. Worker-only: the window is
+                           ///< reopened by exactly these. Thus it tracks ring occupancy (ack-on-consume)
+                           ///< and not copy.
 
     uint8_t listener_id; ///< Index into listener_pool[]; set at accept time.
     uint8_t owner;       ///< Worker that owns this connection (round-robin at accept). Always 0 at N=1.

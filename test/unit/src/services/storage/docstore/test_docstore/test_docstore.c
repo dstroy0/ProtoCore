@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -23,7 +23,7 @@ typedef struct
     uint8_t *buf;
     uint64_t size;
 } RamDisk;
-static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
+static embed_word ram_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -33,7 +33,7 @@ static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
-static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
+static embed_word ram_write(void *ctx, uint64_t off, const uint8_t *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -106,7 +106,7 @@ static embed_bool get_eq(const char *id, const char *expect)
     {
         return EMBED_FALSE;
     }
-    return (size_t)n == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (expect), .cap = MMGR_CARCER_MAX) &&
+    return (embed_word)n == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (expect), .cap = MMGR_CARCER_MAX) &&
            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (expect), .bytes = (n))) == 0;
 }
 
@@ -237,10 +237,10 @@ void test_find_early_stop(void)
     {
         char id[8], doc[48];
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(id), .cap = (size_t)(sizeof(id)),
+            numer.build, NumerosCfg, .out = (char *)(id), .cap = (embed_word)(sizeof(id)),
             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("d") - 1u), "d"}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(doc), .cap = (size_t)(sizeof(doc)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(doc), .cap = (embed_word)(sizeof(doc)),
                          .spec =
                              (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"grp\":\"x\",\"i\":") - 1u),
                                                    "{\"grp\":\"x\",\"i\":"},

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // FreeRTOS queue mock for native host builds
@@ -7,7 +7,7 @@
 #include "FreeRTOS.h"
 #include "memoria_operor/memoria_operor.h"
 
-inline QueueHandle_t xQueueCreate(uint32_t, size_t)
+inline QueueHandle_t xQueueCreate(uint32_t, embed_word)
 {
     return (void *)1;
 }
@@ -20,7 +20,7 @@ inline embed_bool &mock_queue_create_fail_once()
     static embed_bool v = EMBED_FALSE;
     return v;
 }
-inline QueueHandle_t xQueueCreateStatic(uint32_t, size_t, uint8_t *, StaticQueue_t *)
+inline QueueHandle_t xQueueCreateStatic(uint32_t, embed_word, uint8_t *, StaticQueue_t *)
 {
     if (mock_queue_create_fail_once())
     {
@@ -78,7 +78,7 @@ inline void queue_stage_raw(const void *item, int sz)
     _QueueStageBuf &b = _queue_stage_buf();
     if (sz > 0 && sz <= 32 && b.count < 16)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b.items[b.count]), .src = (item), .bytes = ((size_t)sz));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (b.items[b.count]), .src = (item), .bytes = ((embed_word)sz));
         b.item_sz[b.count] = sz;
         b.count++;
     }
@@ -96,7 +96,8 @@ inline int xQueueReceive(QueueHandle_t, void *buf, uint32_t)
     _QueueStageBuf &b = _queue_stage_buf();
     if (b.idx < b.count)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (b.items[b.idx]), .bytes = ((size_t)b.item_sz[b.idx]));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (b.items[b.idx]),
+                   .bytes = ((embed_word)b.item_sz[b.idx]));
         b.idx++;
         return pdTRUE;
     }

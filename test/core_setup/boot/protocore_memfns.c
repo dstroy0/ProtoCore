@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,13 +27,13 @@
 #define PROTOCORE_NO_MEM_IDIOM
 #endif
 
-PROTOCORE_NO_MEM_IDIOM void *memcpy(void *dst, const void *src, size_t n)
+PROTOCORE_NO_MEM_IDIOM void *memcpy(void *dst, const void *src, embed_word n)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = src, .bytes = n);
     return dst;
 }
 
-PROTOCORE_NO_MEM_IDIOM void *memmove(void *dst, const void *src, size_t n)
+PROTOCORE_NO_MEM_IDIOM void *memmove(void *dst, const void *src, embed_word n)
 {
     if ((const unsigned char *)dst < (const unsigned char *)src)
     {
@@ -46,13 +46,13 @@ PROTOCORE_NO_MEM_IDIOM void *memmove(void *dst, const void *src, size_t n)
     return dst;
 }
 
-PROTOCORE_NO_MEM_IDIOM void *memset(void *dst, int v, size_t n)
+PROTOCORE_NO_MEM_IDIOM void *memset(void *dst, int v, embed_word n)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = dst, .val = (unsigned char)v, .bytes = n);
     return dst;
 }
 
-PROTOCORE_NO_MEM_IDIOM int memcmp(const void *a, const void *b, size_t n)
+PROTOCORE_NO_MEM_IDIOM int memcmp(const void *a, const void *b, embed_word n)
 {
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = n);
 }

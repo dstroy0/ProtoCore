@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Same reason as test_quic_conn: this suite reads the engine's stream table. Thus it compiles
@@ -31,16 +31,16 @@ void tearDown()
 
 static char g_method[32], g_path[64], g_auth[64], g_agent[1500];
 static uint8_t g_body[64];
-static size_t g_body_len;
+static embed_word g_body_len;
 static uint64_t g_sid;
 static int g_requests;
 static int g_fields;
 
 // Keep the value of the field when its name is @p want.
-static void keep_field(char *dst, size_t cap, const char *want, const char *name, size_t nlen, const char *value,
-                       size_t vlen)
+static void keep_field(char *dst, embed_word cap, const char *want, const char *name, embed_word nlen,
+                       const char *value, embed_word vlen)
 {
-    const size_t want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = 32u);
+    const embed_word want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = 32u);
     if (nlen == want_len && EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = want, .bytes = nlen) == 0)
     {
         TEST_ASSERT_LESS_THAN(cap, vlen);
@@ -49,7 +49,8 @@ static void keep_field(char *dst, size_t cap, const char *want, const char *name
     }
 }
 
-static void on_field(void *, uint8_t *, uint64_t sid, const char *name, size_t nlen, const char *value, size_t vlen)
+static void on_field(void *, uint8_t *, uint64_t sid, const char *name, embed_word nlen, const char *value,
+                     embed_word vlen)
 {
     if (g_fields == 0)
     {
@@ -63,7 +64,7 @@ static void on_field(void *, uint8_t *, uint64_t sid, const char *name, size_t n
     keep_field(g_agent, sizeof(g_agent), "user-agent", name, nlen, value, vlen);
 }
 
-static void on_request(void *, uint8_t *, uint64_t sid, const uint8_t *body, size_t body_len)
+static void on_request(void *, uint8_t *, uint64_t sid, const uint8_t *body, embed_word body_len)
 {
     TEST_ASSERT_EQUAL_UINT64(g_sid, sid);
     g_body_len = body_len < sizeof(g_body) ? body_len : sizeof(g_body);
@@ -90,7 +91,7 @@ static void minimal_qc(QuicConnCtx *qc)
     {
         qc->space[i].largest_acked = -1;
     }
-    for (size_t i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
+    for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         qc->streams[i].id = UINT64_MAX;
     }
@@ -104,7 +105,7 @@ static void established_qc(QuicConnCtx *qc)
 
 static QuicStream *find_stream(QuicConnCtx *qc, uint64_t id)
 {
-    for (size_t i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
+    for (embed_word i = 0; i < PROTOCORE_QUIC_MAX_STREAMS; i++)
     {
         if (qc->streams[i].id == id)
         {
@@ -116,7 +117,7 @@ static QuicStream *find_stream(QuicConnCtx *qc, uint64_t id)
 
 // Give bytes of a stream to the engine. The transport has the stream of a request before that. Thus an answer can go
 // out on it.
-static void stream_bytes(uint64_t id, const uint8_t *data, size_t len, embed_bool fin)
+static void stream_bytes(uint64_t id, const uint8_t *data, embed_word len, embed_bool fin)
 {
     if ((id & 3u) == 0u)
     {
@@ -133,7 +134,7 @@ static uint8_t g_h3b_b[PROTOCORE_H3_CONN_BORROW];
 
 static H3Stream *find_h3(H3ConnCtx *h3, uint64_t id)
 {
-    for (size_t i = 0; i < PROTOCORE_H3_MAX_STREAMS; i++)
+    for (embed_word i = 0; i < PROTOCORE_H3_MAX_STREAMS; i++)
     {
         if (h3->streams[i].role != H3_ROLE_FREE && h3->streams[i].id == id)
         {
@@ -144,7 +145,7 @@ static H3Stream *find_h3(H3ConnCtx *h3, uint64_t id)
 }
 
 static char e_status[8], e_ctype[32];
-static embed_bool protocore_resp_emit(void *, const char *name, size_t nlen, const char *value, size_t vlen)
+static embed_bool protocore_resp_emit(void *, const char *name, embed_word nlen, const char *value, embed_word vlen)
 {
     if (nlen == 7 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (name), .other = (":status"), .bytes = (7))) == 0)
     {
@@ -161,7 +162,7 @@ static embed_bool protocore_resp_emit(void *, const char *name, size_t nlen, con
 }
 
 // Send a whole response in two steps: the head, then the body.
-static embed_bool answer(uint8_t *h3, uint64_t stream_id, const char *head, const void *body, size_t len)
+static embed_bool answer(uint8_t *h3, uint64_t stream_id, const char *head, const void *body, embed_word len)
 {
     H3ConnV.respond_args.stream_id = stream_id;
     H3ConnV.respond_args.head = head;
@@ -192,8 +193,8 @@ void test_request_dispatch_and_response()
     TEST_ASSERT_NOT_NULL(g_qc.cb.on_stream_data);
 
     uint8_t block[128];
-    size_t qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
-    size_t bp = qpack_n;
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    embed_word bp = qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":method", 7, "GET", 3);
     bp += qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":path", 5, "/index.html", 11);
@@ -201,8 +202,8 @@ void test_request_dispatch_and_response()
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":authority", 10, "example.org", 11);
     bp += qpack_n;
     uint8_t req[256];
-    size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
-    size_t rp = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
+    embed_word rp = h3_frame_n;
 
     stream_bytes(0, req, rp, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(1, g_requests);
@@ -216,7 +217,7 @@ void test_request_dispatch_and_response()
     QuicStream *st = find_stream(&g_qc, 0);
     TEST_ASSERT_NOT_NULL(st);
 
-    size_t off = 0;
+    embed_word off = 0;
     embed_bool saw_headers = EMBED_FALSE, saw_data = EMBED_FALSE;
     char scratch[128];
     e_status[0] = e_ctype[0] = '\0';
@@ -228,16 +229,16 @@ void test_request_dispatch_and_response()
         const uint8_t *fp = st->tx + off + fr.header_len;
         if (fr.type == H3_HEADERS)
         {
-            Qpack.decode(qpack_work, fp, (size_t)fr.length, scratch, sizeof(scratch), protocore_resp_emit, NULL);
+            Qpack.decode(qpack_work, fp, (embed_word)fr.length, scratch, sizeof(scratch), protocore_resp_emit, NULL);
             saw_headers = EMBED_TRUE;
         }
         else if (fr.type == H3_DATA)
         {
-            TEST_ASSERT_EQUAL_UINT(5, (size_t)fr.length);
+            TEST_ASSERT_EQUAL_UINT(5, (embed_word)fr.length);
             TEST_ASSERT_EQUAL_UINT8_ARRAY("hello", fp, 5);
             saw_data = EMBED_TRUE;
         }
-        off += fr.header_len + (size_t)fr.length;
+        off += fr.header_len + (embed_word)fr.length;
     }
     TEST_ASSERT_TRUE(saw_headers);
     TEST_ASSERT_TRUE(saw_data);
@@ -257,15 +258,15 @@ void test_post_with_body()
     H3Conn.init(g_h3_b);
 
     uint8_t block[128];
-    size_t qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
-    size_t bp = qpack_n;
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    embed_word bp = qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":method", 7, "POST", 4);
     bp += qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":path", 5, "/submit", 7);
     bp += qpack_n;
     uint8_t req[256];
-    size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
-    size_t rp = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
+    embed_word rp = h3_frame_n;
     h3_frame_n = H3Frame.build_data(h3_frame_work, req + rp, sizeof(req) - rp, (const uint8_t *)"name=x", 6);
     rp += h3_frame_n;
 
@@ -292,7 +293,7 @@ void test_control_stream_settings_sent()
     TEST_ASSERT_NOT_NULL(ctrl);
 
     uint64_t type = 0;
-    size_t c = 0;
+    embed_word c = 0;
     embed_bool quic_varint_ok = QuicVarint.decode(quic_varint_work, ctrl->tx, ctrl->tx_have, &type, &c);
     TEST_ASSERT_TRUE(quic_varint_ok);
     TEST_ASSERT_EQUAL_UINT64(0x00, type);
@@ -316,11 +317,11 @@ void test_client_control_stream_settings()
     H3Conn.init(g_h3_b);
 
     uint8_t s[64];
-    size_t quic_varint_n = QuicVarint.encode(quic_varint_work, s, sizeof(s), 0x00);
-    size_t sp = quic_varint_n;
+    embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, s, sizeof(s), 0x00);
+    embed_word sp = quic_varint_n;
     const uint64_t ids[] = {H3_SETTINGS_MAX_FIELD_SECTION_SIZE};
     const uint64_t vals[] = {12345};
-    size_t h3_frame_n = H3Frame.build_settings(h3_frame_work, s + sp, sizeof(s) - sp, ids, vals, 1);
+    embed_word h3_frame_n = H3Frame.build_settings(h3_frame_work, s + sp, sizeof(s) - sp, ids, vals, 1);
     sp += h3_frame_n;
     stream_bytes(2, s, sp, EMBED_FALSE);
 
@@ -341,8 +342,8 @@ void test_client_uni_stream_types()
     H3Conn.init(g_h3_b);
 
     uint8_t t;
-    size_t quic_varint_n = QuicVarint.encode(quic_varint_work, &t, 1, 0x02);
-    size_t n = quic_varint_n;
+    embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, &t, 1, 0x02);
+    embed_word n = quic_varint_n;
     stream_bytes(6, &t, n, EMBED_FALSE);
     quic_varint_n = QuicVarint.encode(quic_varint_work, &t, 1, 0x03);
     n = quic_varint_n;
@@ -369,7 +370,7 @@ void test_handshake_done_idempotent()
     g_qc.cb.on_handshake_done(g_qc.cb.app, g_qc_ctx);
     QuicStream *ctrl = find_stream(&g_qc, 3);
     TEST_ASSERT_NOT_NULL(ctrl);
-    size_t first = ctrl->tx_have;
+    embed_word first = ctrl->tx_have;
     g_qc.cb.on_handshake_done(g_qc.cb.app, g_qc_ctx);
     TEST_ASSERT_EQUAL_UINT(first, ctrl->tx_have);
 }
@@ -386,8 +387,8 @@ void test_malformed_request_frame()
     H3Conn.init(g_h3_b);
 
     uint8_t hdr[8];
-    size_t h3_frame_n = H3Frame.write_header(h3_frame_work, hdr, sizeof(hdr), H3_HEADERS, 9999);
-    size_t hp = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.write_header(h3_frame_work, hdr, sizeof(hdr), H3_HEADERS, 9999);
+    embed_word hp = h3_frame_n;
     stream_bytes(0, hdr, hp, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(0, g_requests);
 
@@ -429,15 +430,15 @@ void test_stream_pool_full()
     }
 
     uint8_t block[64];
-    size_t qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
-    size_t bp = qpack_n;
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    embed_word bp = qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":method", 7, "GET", 3);
     bp += qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":path", 5, "/x", 2);
     bp += qpack_n;
     uint8_t req[128];
-    size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
-    size_t rp = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
+    embed_word rp = h3_frame_n;
     stream_bytes((uint64_t)PROTOCORE_H3_MAX_STREAMS * 4, req, rp, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(0, g_requests);
 }
@@ -473,16 +474,16 @@ void test_a_field_is_whole()
     H3Conn.init(g_h3_b);
 
     uint8_t block[128];
-    size_t qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
-    size_t bp = qpack_n;
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    embed_word bp = qpack_n;
     const char *m = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":method", 7, m, 26);
     bp += qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":path", 5, "/", 1);
     bp += qpack_n;
     uint8_t req[256];
-    size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
-    size_t rp = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
+    embed_word rp = h3_frame_n;
     stream_bytes(0, req, rp, EMBED_TRUE);
 
     TEST_ASSERT_EQUAL_INT(1, g_requests);
@@ -501,8 +502,8 @@ void test_h3_pseudo_header_name_variants()
     H3Conn.init(g_h3_b);
 
     uint8_t block[256];
-    size_t qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
-    size_t bp = qpack_n;
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    embed_word bp = qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":scheme", 7, "https", 5);
     bp += qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, "hello", 5, "world", 5);
@@ -516,8 +517,8 @@ void test_h3_pseudo_header_name_variants()
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":path", 5, "/ok", 3);
     bp += qpack_n;
     uint8_t req[512];
-    size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
-    size_t rp = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
+    embed_word rp = h3_frame_n;
 
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_auth), .src = ("unset"), .cap = MMGR_CARCER_MAX);
     stream_bytes(0, req, rp, EMBED_TRUE);
@@ -539,16 +540,16 @@ void test_h3_request_unknown_frame_and_empty_data()
     H3Conn.init(g_h3_b);
 
     uint8_t block[128];
-    size_t qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
-    size_t bp = qpack_n;
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    embed_word bp = qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":method", 7, "POST", 4);
     bp += qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":path", 5, "/u", 2);
     bp += qpack_n;
 
     uint8_t req[512];
-    size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
-    size_t rp = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
+    embed_word rp = h3_frame_n;
     h3_frame_n = H3Frame.build_data(h3_frame_work, req + rp, sizeof(req) - rp, NULL, 0);
     rp += h3_frame_n;
     h3_frame_n = H3Frame.build_data(h3_frame_work, req + rp, sizeof(req) - rp, (const uint8_t *)"body", 4);
@@ -564,7 +565,7 @@ void test_h3_request_unknown_frame_and_empty_data()
 void test_h3_control_only_frames_on_a_request_stream()
 {
     static const uint64_t only_control[] = {H3_SETTINGS, H3_GOAWAY, H3_MAX_PUSH_ID, H3_CANCEL_PUSH};
-    for (size_t i = 0; i < sizeof(only_control) / sizeof(only_control[0]); i++)
+    for (embed_word i = 0; i < sizeof(only_control) / sizeof(only_control[0]); i++)
     {
         g_requests = 0;
         g_qc.b = g_qc_b;
@@ -576,16 +577,16 @@ void test_h3_control_only_frames_on_a_request_stream()
         H3Conn.init(g_h3_b);
 
         uint8_t block[128];
-        size_t qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
-        size_t bp = qpack_n;
+        embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+        embed_word bp = qpack_n;
         qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":method", 7, "GET", 3);
         bp += qpack_n;
         qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":path", 5, "/", 1);
         bp += qpack_n;
 
         uint8_t req[512];
-        size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
-        size_t rp = h3_frame_n;
+        embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
+        embed_word rp = h3_frame_n;
         h3_frame_n = H3Frame.write_header(h3_frame_work, req + rp, sizeof(req) - rp, only_control[i], 0);
         rp += h3_frame_n;
 
@@ -608,8 +609,8 @@ void test_h3_error_before_app_keys_falls_back_to_transport()
     H3Conn.init(g_h3_b);
 
     uint8_t req[128];
-    size_t h3_frame_n = H3Frame.build_data(h3_frame_work, req, sizeof(req), (const uint8_t *)"body", 4);
-    size_t rp = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_data(h3_frame_work, req, sizeof(req), (const uint8_t *)"body", 4);
+    embed_word rp = h3_frame_n;
     stream_bytes(0, req, rp, EMBED_TRUE);
 
     TEST_ASSERT_TRUE(g_qc.close_queued);
@@ -629,8 +630,8 @@ void test_h3_data_before_headers()
     H3Conn.init(g_h3_b);
 
     uint8_t req[128];
-    size_t h3_frame_n = H3Frame.build_data(h3_frame_work, req, sizeof(req), (const uint8_t *)"body", 4);
-    size_t rp = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_data(h3_frame_work, req, sizeof(req), (const uint8_t *)"body", 4);
+    embed_word rp = h3_frame_n;
     stream_bytes(0, req, rp, EMBED_TRUE);
 
     TEST_ASSERT_EQUAL_INT(0, g_requests);
@@ -650,16 +651,16 @@ void test_h3_second_control_stream()
     H3Conn.init(g_h3_b);
 
     uint8_t s1[64];
-    size_t quic_varint_n = QuicVarint.encode(quic_varint_work, s1, sizeof(s1), 0x00);
-    size_t p1 = quic_varint_n;
-    size_t h3_frame_n = H3Frame.build_settings(h3_frame_work, s1 + p1, sizeof(s1) - p1, NULL, NULL, 0);
+    embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, s1, sizeof(s1), 0x00);
+    embed_word p1 = quic_varint_n;
+    embed_word h3_frame_n = H3Frame.build_settings(h3_frame_work, s1 + p1, sizeof(s1) - p1, NULL, NULL, 0);
     p1 += h3_frame_n;
     stream_bytes(2, s1, p1, EMBED_FALSE);
     TEST_ASSERT_FALSE(g_qc.close_queued);
 
     uint8_t s2[64];
     quic_varint_n = QuicVarint.encode(quic_varint_work, s2, sizeof(s2), 0x00);
-    size_t p2 = quic_varint_n;
+    embed_word p2 = quic_varint_n;
     stream_bytes(6, s2, p2, EMBED_FALSE);
     TEST_ASSERT_TRUE(g_qc.close_queued);
     TEST_ASSERT_TRUE(g_qc.close_is_app);
@@ -677,16 +678,16 @@ void test_h3_second_settings_frame()
     H3Conn.init(g_h3_b);
 
     uint8_t s[128];
-    size_t quic_varint_n = QuicVarint.encode(quic_varint_work, s, sizeof(s), 0x00);
-    size_t p = quic_varint_n;
-    size_t h3_frame_n = H3Frame.build_settings(h3_frame_work, s + p, sizeof(s) - p, NULL, NULL, 0);
+    embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, s, sizeof(s), 0x00);
+    embed_word p = quic_varint_n;
+    embed_word h3_frame_n = H3Frame.build_settings(h3_frame_work, s + p, sizeof(s) - p, NULL, NULL, 0);
     p += h3_frame_n;
     stream_bytes(2, s, p, EMBED_FALSE);
     TEST_ASSERT_FALSE(g_qc.close_queued);
 
     uint8_t s2[128];
     h3_frame_n = H3Frame.build_settings(h3_frame_work, s2, sizeof(s2), NULL, NULL, 0);
-    size_t p2 = h3_frame_n;
+    embed_word p2 = h3_frame_n;
     stream_bytes(2, s2, p2, EMBED_FALSE);
     TEST_ASSERT_TRUE(g_qc.close_queued);
     TEST_ASSERT_TRUE(g_qc.close_is_app);
@@ -704,15 +705,15 @@ void test_h3_no_request_callback()
     H3Conn.init(g_h3_b);
 
     uint8_t block[128];
-    size_t qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
-    size_t bp = qpack_n;
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    embed_word bp = qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":method", 7, "GET", 3);
     bp += qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":path", 5, "/x", 2);
     bp += qpack_n;
     uint8_t req[256];
-    size_t h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
-    size_t rp = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_headers(h3_frame_work, req, sizeof(req), block, bp);
+    embed_word rp = h3_frame_n;
 
     stream_bytes(0, req, rp, EMBED_TRUE);
     TEST_ASSERT_EQUAL_INT(0, g_requests);
@@ -734,18 +735,18 @@ static void fresh_h3(void)
 }
 
 // The HEADERS frame of a request with a user-agent of @p agent_len characters, at @p out.
-static size_t put_headers(uint8_t *out, size_t cap, size_t agent_len)
+static embed_word put_headers(uint8_t *out, embed_word cap, embed_word agent_len)
 {
     static char agent[1500];
     static uint8_t block[1700];
     TEST_ASSERT_LESS_OR_EQUAL(sizeof(agent), agent_len);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = agent, .val = (uint8_t)'a', .bytes = sizeof(agent));
-    size_t at = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    embed_word at = Qpack.encode_prefix(qpack_work, block, sizeof(block));
     at += Qpack.encode_header(qpack_work, block + at, sizeof(block) - at, ":method", 7, "GET", 3);
     at += Qpack.encode_header(qpack_work, block + at, sizeof(block) - at, ":scheme", 7, "https", 5);
     at += Qpack.encode_header(qpack_work, block + at, sizeof(block) - at, ":path", 5, "/x", 2);
     at += Qpack.encode_header(qpack_work, block + at, sizeof(block) - at, "user-agent", 10, agent, agent_len);
-    const size_t n = H3Frame.build_headers(h3_frame_work, out, cap, block, at);
+    const embed_word n = H3Frame.build_headers(h3_frame_work, out, cap, block, at);
     TEST_ASSERT_GREATER_THAN(0, n);
     return n;
 }
@@ -759,13 +760,13 @@ static const char *status_on(uint64_t stream_id)
     const QuicStream *const st = find_stream(&g_qc, stream_id);
     if (st != NULL && H3Frame.parse_header(h3_frame_work, st->tx, st->tx_have, &fr))
     {
-        Qpack.decode(qpack_work, st->tx + fr.header_len, (size_t)fr.length, scratch, sizeof(scratch),
+        Qpack.decode(qpack_work, st->tx + fr.header_len, (embed_word)fr.length, scratch, sizeof(scratch),
                      protocore_resp_emit, NULL);
     }
     return e_status;
 }
 
-static void deliver(uint64_t stream_id, const uint8_t *data, size_t len, embed_bool fin)
+static void deliver(uint64_t stream_id, const uint8_t *data, embed_word len, embed_bool fin)
 {
     stream_bytes(stream_id, data, len, fin);
 }
@@ -776,7 +777,7 @@ void test_a_request_past_the_buffer_is_refused()
 {
     static uint8_t bytes[PROTOCORE_H3_STREAM_BUF];
     fresh_h3();
-    size_t at = put_headers(bytes, sizeof(bytes), 4u);
+    embed_word at = put_headers(bytes, sizeof(bytes), 4u);
     at += H3Frame.write_header(h3_frame_work, bytes + at, sizeof(bytes) - at, H3_DATA, PROTOCORE_H3_STREAM_BUF);
     deliver(0, bytes, at, EMBED_FALSE);
     TEST_ASSERT_EQUAL_STRING("", status_on(0));
@@ -785,7 +786,7 @@ void test_a_request_past_the_buffer_is_refused()
     // The client can stop its side, because the answer is there (RFC 9114 sec 4.1).
     TEST_ASSERT_TRUE(find_stream(&g_qc, 0)->stop);
     TEST_ASSERT_EQUAL_UINT64(H3_NO_ERROR, find_stream(&g_qc, 0)->stop_error);
-    const size_t sent = find_stream(&g_qc, 0)->tx_have;
+    const embed_word sent = find_stream(&g_qc, 0)->tx_have;
     deliver(0, bytes, sizeof(bytes), EMBED_TRUE);
     TEST_ASSERT_EQUAL_UINT(sent, find_stream(&g_qc, 0)->tx_have);
 
@@ -809,7 +810,7 @@ void test_the_end_of_a_stream_frees_its_entry(void)
     static uint8_t bytes[64];
     fresh_h3();
     H3ConnCtx *const h3 = (H3ConnCtx *)g_h3_b;
-    const size_t at = put_headers(bytes, sizeof(bytes), 1u);
+    const embed_word at = put_headers(bytes, sizeof(bytes), 1u);
     for (uint64_t id = 0; id < 4u * 4u * PROTOCORE_H3_MAX_STREAMS; id += 4u)
     {
         deliver(id, bytes, at, EMBED_FALSE);
@@ -826,7 +827,7 @@ void test_the_end_of_a_stream_frees_its_entry(void)
 void test_the_end_of_a_critical_stream_closes_the_connection(void)
 {
     static const uint8_t KINDS[4] = {0x00, 0x02, 0x03, 0x21};
-    for (size_t i = 0; i < 4u; i++)
+    for (embed_word i = 0; i < 4u; i++)
     {
         fresh_h3();
         deliver(2, &KINDS[i], 1, EMBED_FALSE);
@@ -852,16 +853,16 @@ void test_the_longest_field_is_whole()
 }
 
 // A request with the body "body" and a trailer section. A true @p pseudo puts a :path into the trailers.
-static size_t put_trailers(uint8_t *out, size_t cap, embed_bool pseudo)
+static embed_word put_trailers(uint8_t *out, embed_word cap, embed_bool pseudo)
 {
     uint8_t block[64];
-    size_t section = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    embed_word section = Qpack.encode_prefix(qpack_work, block, sizeof(block));
     section += Qpack.encode_header(qpack_work, block + section, sizeof(block) - section, "user-agent", 10, "late", 4);
     if (pseudo)
     {
         section += Qpack.encode_header(qpack_work, block + section, sizeof(block) - section, ":path", 5, "/other", 6);
     }
-    size_t at = put_headers(out, cap, 4u);
+    embed_word at = put_headers(out, cap, 4u);
     at += H3Frame.build_data(h3_frame_work, out + at, cap - at, (const uint8_t *)"body", 4);
     return at + H3Frame.build_headers(h3_frame_work, out + at, cap - at, block, section);
 }
@@ -883,10 +884,10 @@ void test_the_trailers_end_a_request()
     TEST_ASSERT_FALSE(g_qc.close_queued);
 
     static const uint64_t LATE[] = {H3_DATA, H3_HEADERS};
-    for (size_t k = 0u; k < sizeof(LATE) / sizeof(LATE[0]); k++)
+    for (embed_word k = 0u; k < sizeof(LATE) / sizeof(LATE[0]); k++)
     {
         fresh_h3();
-        size_t at = put_trailers(bytes, sizeof(bytes), EMBED_FALSE);
+        embed_word at = put_trailers(bytes, sizeof(bytes), EMBED_FALSE);
         at += H3Frame.write_header(h3_frame_work, bytes + at, sizeof(bytes) - at, LATE[k], 0);
         deliver(0, bytes, at, EMBED_TRUE);
         TEST_ASSERT_EQUAL_INT(0, g_requests);
@@ -899,7 +900,7 @@ void test_the_trailers_end_a_request()
 void test_a_reserved_frame_closes_the_connection()
 {
     static const uint64_t TYPES[] = {H3_PUSH_PROMISE, 0x02, 0x06, 0x08, 0x09};
-    for (size_t k = 0u; k < sizeof(TYPES) / sizeof(TYPES[0]); k++)
+    for (embed_word k = 0u; k < sizeof(TYPES) / sizeof(TYPES[0]); k++)
     {
         uint8_t bytes[8];
         fresh_h3();
@@ -920,7 +921,7 @@ void test_a_request_that_does_not_decode()
     TEST_ASSERT_EQUAL_UINT64(PROTOCORE_QPACK_ERR_DECODE, g_qc.close_error);
 
     fresh_h3();
-    size_t at = put_headers(bytes, sizeof(bytes), 4u);
+    embed_word at = put_headers(bytes, sizeof(bytes), 4u);
     at += H3Frame.build_headers(h3_frame_work, bytes + at, sizeof(bytes) - at, BAD, sizeof(BAD));
     deliver(0, bytes, at, EMBED_TRUE);
     TEST_ASSERT_EQUAL_UINT64(PROTOCORE_QPACK_ERR_DECODE, g_qc.close_error);
@@ -943,7 +944,7 @@ void test_a_control_frame_past_the_buffer()
     static uint8_t bytes[PROTOCORE_H3_STREAM_BUF];
     fresh_h3();
     bytes[0] = 0x00;
-    size_t at = 1u + H3Frame.write_header(h3_frame_work, bytes + 1, sizeof(bytes) - 1u, H3_SETTINGS, 4096);
+    embed_word at = 1u + H3Frame.write_header(h3_frame_work, bytes + 1, sizeof(bytes) - 1u, H3_SETTINGS, 4096);
     deliver(2, bytes, at, EMBED_FALSE);
     TEST_ASSERT_FALSE(g_qc.close_queued);
     deliver(2, bytes, sizeof(bytes), EMBED_FALSE);
@@ -974,8 +975,8 @@ void test_h3_control_stream_frame_guards()
     H3Frame.settings_defaults(h3_frame_work, &defaults);
 
     uint8_t s[64];
-    size_t quic_varint_n = QuicVarint.encode(quic_varint_work, s, sizeof(s), 0x00);
-    size_t sp = quic_varint_n;
+    embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, s, sizeof(s), 0x00);
+    embed_word sp = quic_varint_n;
     s[sp++] = 0xC0;
     stream_bytes(2, s, sp, EMBED_FALSE);
     H3Stream *st = find_h3(&g_h3, 2);
@@ -992,8 +993,8 @@ void test_h3_control_stream_frame_guards()
     H3Conn.init(g_h3b_b);
     uint8_t s2[64];
     quic_varint_n = QuicVarint.encode(quic_varint_work, s2, sizeof(s2), 0x00);
-    size_t sp2 = quic_varint_n;
-    size_t h3_frame_n = H3Frame.write_header(h3_frame_work, s2 + sp2, sizeof(s2) - sp2, H3_SETTINGS, 40);
+    embed_word sp2 = quic_varint_n;
+    embed_word h3_frame_n = H3Frame.write_header(h3_frame_work, s2 + sp2, sizeof(s2) - sp2, H3_SETTINGS, 40);
     sp2 += h3_frame_n;
     g_qc2.cb.on_stream_data(g_qc2.cb.app, g_qc2_ctx, 2, s2, sp2, EMBED_FALSE);
     TEST_ASSERT_EQUAL_UINT64(defaults.max_field_section_size, g_h3b.peer_settings.max_field_section_size);
@@ -1007,7 +1008,7 @@ void test_h3_control_stream_frame_guards()
     H3Conn.init(g_h3b_b);
     uint8_t s3[64];
     quic_varint_n = QuicVarint.encode(quic_varint_work, s3, sizeof(s3), 0x00);
-    size_t sp3 = quic_varint_n;
+    embed_word sp3 = quic_varint_n;
     h3_frame_n = H3Frame.write_header(h3_frame_work, s3 + sp3, sizeof(s3) - sp3, 0x07, 1);
     sp3 += h3_frame_n;
     s3[sp3++] = 0x00;
@@ -1025,7 +1026,7 @@ void test_h3_control_stream_frame_guards()
     H3Conn.init(g_h3b_b);
     uint8_t s4[64];
     quic_varint_n = QuicVarint.encode(quic_varint_work, s4, sizeof(s4), 0x00);
-    size_t sp4 = quic_varint_n;
+    embed_word sp4 = quic_varint_n;
     h3_frame_n = H3Frame.build_settings(h3_frame_work, s4 + sp4, sizeof(s4) - sp4, NULL, NULL, 0);
     sp4 += h3_frame_n;
     h3_frame_n = H3Frame.write_header(h3_frame_work, s4 + sp4, sizeof(s4) - sp4, 0x07, 1);
@@ -1056,8 +1057,8 @@ void test_h3_uni_stream_empty_and_repeat_delivery()
     TEST_ASSERT_EQUAL_UINT(0, st->buf_len);
 
     uint8_t t[16];
-    size_t quic_varint_n = QuicVarint.encode(quic_varint_work, t, sizeof(t), 0x00);
-    size_t tn = quic_varint_n;
+    embed_word quic_varint_n = QuicVarint.encode(quic_varint_work, t, sizeof(t), 0x00);
+    embed_word tn = quic_varint_n;
     stream_bytes(2, t, tn, EMBED_FALSE);
     TEST_ASSERT_TRUE(st->type_read);
     TEST_ASSERT_EQUAL_UINT8(H3_ROLE_CONTROL, st->role);
@@ -1065,8 +1066,8 @@ void test_h3_uni_stream_empty_and_repeat_delivery()
     uint8_t s[64];
     const uint64_t ids[] = {H3_SETTINGS_MAX_FIELD_SECTION_SIZE};
     const uint64_t vals[] = {4321};
-    size_t h3_frame_n = H3Frame.build_settings(h3_frame_work, s, sizeof(s), ids, vals, 1);
-    size_t sp = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_settings(h3_frame_work, s, sizeof(s), ids, vals, 1);
+    embed_word sp = h3_frame_n;
     stream_bytes(2, s, sp, EMBED_FALSE);
     TEST_ASSERT_EQUAL_UINT64(4321, g_h3.peer_settings.max_field_section_size);
 }
@@ -1087,7 +1088,7 @@ void test_h3_respond_no_content_type_empty_body()
     QuicStream *st = find_stream(&g_qc, 0);
     TEST_ASSERT_NOT_NULL(st);
 
-    size_t off = 0;
+    embed_word off = 0;
     int frames = 0;
     char scratch[128];
     e_status[0] = e_ctype[0] = '\0';
@@ -1097,9 +1098,9 @@ void test_h3_respond_no_content_type_empty_body()
         embed_bool h3_frame_ok = H3Frame.parse_header(h3_frame_work, st->tx + off, st->tx_have - off, &fr);
         TEST_ASSERT_TRUE(h3_frame_ok);
         TEST_ASSERT_EQUAL_UINT64(H3_HEADERS, fr.type);
-        Qpack.decode(qpack_work, st->tx + off + fr.header_len, (size_t)fr.length, scratch, sizeof(scratch),
+        Qpack.decode(qpack_work, st->tx + off + fr.header_len, (embed_word)fr.length, scratch, sizeof(scratch),
                      protocore_resp_emit, NULL);
-        off += fr.header_len + (size_t)fr.length;
+        off += fr.header_len + (embed_word)fr.length;
         frames++;
     }
     TEST_ASSERT_EQUAL_INT(1, frames);
@@ -1137,14 +1138,14 @@ static void request_add(uint64_t stream_id, const char *path)
     const char *const values[4] = {"GET", "https", "h3.test", path};
     uint8_t block[256];
     uint8_t frame[300];
-    size_t used = Qpack.encode_prefix(qpack_work, block, sizeof(block));
-    for (size_t i = 0u; i < 4u; i++)
+    embed_word used = Qpack.encode_prefix(qpack_work, block, sizeof(block));
+    for (embed_word i = 0u; i < 4u; i++)
     {
         used += Qpack.encode_header(qpack_work, block + used, sizeof(block) - used, names[i],
                                     EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names[i], .cap = 32u), values[i],
                                     EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = values[i], .cap = 64u));
     }
-    const size_t len = H3Frame.build_headers(h3_frame_work, frame, sizeof(frame), block, used);
+    const embed_word len = H3Frame.build_headers(h3_frame_work, frame, sizeof(frame), block, used);
     stream_bytes(stream_id, frame, len, EMBED_TRUE);
 }
 
@@ -1167,7 +1168,7 @@ void test_h3_a_request_stays_until_the_application_is_ready(void)
     TEST_ASSERT_EQUAL_INT(2, g_requests);
 }
 
-static size_t h3_room(uint64_t stream_id)
+static embed_word h3_room(uint64_t stream_id)
 {
     H3ConnV.respond_args.stream_id = stream_id;
     H3Conn.respond_room(g_h3_b);
@@ -1175,7 +1176,7 @@ static size_t h3_room(uint64_t stream_id)
     return H3ConnV.n;
 }
 
-static embed_bool h3_data(uint64_t stream_id, const uint8_t *data, size_t len, embed_bool end)
+static embed_bool h3_data(uint64_t stream_id, const uint8_t *data, embed_word len, embed_bool end)
 {
     H3ConnV.respond_args.stream_id = stream_id;
     H3ConnV.respond_args.data = data;
@@ -1193,7 +1194,7 @@ void test_h3_the_room_bounds_a_part_of_the_body(void)
     ready_conn();
     g_ready = EMBED_TRUE;
     request_add(0, "/a");
-    const size_t room = h3_room(0);
+    const embed_word room = h3_room(0);
     TEST_ASSERT_TRUE(room > 0u && room < PROTOCORE_QUIC_STREAM_TX);
     QuicStream *const st = find_stream(&g_qc, 0);
     TEST_ASSERT_NOT_NULL(st);
@@ -1225,12 +1226,12 @@ void test_rfc9114_s4_2_the_fields_of_the_head_go_out(void)
     TEST_ASSERT_NOT_NULL(st);
     TEST_ASSERT_TRUE(st->tx_fin);
     uint8_t want[128];
-    size_t used = Qpack.encode_prefix(qpack_work, want, sizeof(want));
+    embed_word used = Qpack.encode_prefix(qpack_work, want, sizeof(want));
     used += Qpack.encode_header(qpack_work, want + used, sizeof(want) - used, ":status", 7u, "302", 3u);
     used += Qpack.encode_header(qpack_work, want + used, sizeof(want) - used, "location", 8u, "/b", 2u);
     used += Qpack.encode_header(qpack_work, want + used, sizeof(want) - used, "set-cookie", 10u, "a=1", 3u);
     uint8_t frame[160];
-    const size_t len = H3Frame.build_headers(h3_frame_work, frame, sizeof(frame), want, used);
+    const embed_word len = H3Frame.build_headers(h3_frame_work, frame, sizeof(frame), want, used);
     TEST_ASSERT_EQUAL_UINT(len, st->tx_have);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(frame, st->tx, len);
 }

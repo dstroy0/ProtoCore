@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/transport/tcp/client/client.h - the outbound client pool.
@@ -37,7 +37,7 @@ void setUp(void)
     close_all();
     host_peer_begin();
     mock_abort_call_reset();
-    for (size_t i = 0; i < sizeof(g_payload); i++)
+    for (embed_word i = 0; i < sizeof(g_payload); i++)
     {
         g_payload[i] = (uint8_t)(i & 0xFF);
     }
@@ -73,7 +73,7 @@ static protocore_pcb *wired_pcb(uint16_t port)
 }
 
 // One segment given to the receive callback of the client directly, for a segment that the wire does not carry.
-static protocore_net_err deliver(protocore_pcb *pcb, size_t off, uint16_t len)
+static protocore_net_err deliver(protocore_pcb *pcb, embed_word off, uint16_t len)
 {
     protocore_pbuf p;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&p), .val = (uint8_t)(0), .bytes = (sizeof(p)));
@@ -144,7 +144,7 @@ void test_open_closes_the_slot_when_no_control_block_is_available(void)
 {
     // Each new block holds a TCB of its own, and so the open finds none left.
     protocore_pcb *held[IDEMIP_TCP_PCBS];
-    size_t taken = 0u;
+    embed_word taken = 0u;
     for (; taken < IDEMIP_TCP_PCBS; taken++)
     {
         held[taken] = protocore_net_new(PROTOCORE_NET_TYPE_V4);
@@ -161,7 +161,7 @@ void test_open_closes_the_slot_when_no_control_block_is_available(void)
     TcpClientV.cid = cid;
     TcpClient.connected(protocore_tcp_client_span());
     TEST_ASSERT_FALSE(TcpClientV.ok);
-    for (size_t i = 0u; i < taken; i++)
+    for (embed_word i = 0u; i < taken; i++)
     {
         protocore_net_close(held[i]);
     }
@@ -186,7 +186,7 @@ void test_opened_stays_true_after_the_peer_closes(void)
     TEST_ASSERT_TRUE(TcpClientV.ok);
     TcpClient.close(protocore_tcp_client_span());
     const int none[] = {cid, -1, PROTOCORE_CLIENT_CONNS};
-    for (size_t k = 0u; k < sizeof(none) / sizeof(none[0]); k++)
+    for (embed_word k = 0u; k < sizeof(none) / sizeof(none[0]); k++)
     {
         TcpClientV.cid = none[k];
         TcpClient.opened(protocore_tcp_client_span());
@@ -249,7 +249,7 @@ void test_an_unknown_connection_id_is_inert(void)
 {
     const int bad[] = {-1, -99, PROTOCORE_CLIENT_CONNS, PROTOCORE_CLIENT_CONNS + 5};
     uint8_t buf[8];
-    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
+    for (embed_word i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
     {
         TcpClientV.cid = bad[i];
         TcpClient.is_closed(protocore_tcp_client_span());
@@ -296,7 +296,7 @@ void test_send_reaches_the_wire(void)
 {
     int cid = open_to(0x0A000005u, 80, 1000);
     host_peer_pump();
-    size_t before = tcp_captured_len();
+    embed_word before = tcp_captured_len();
     TcpClientV.cid = cid;
     TcpClientV.io.data = "PING";
     TcpClientV.io.len = 4;
@@ -400,7 +400,7 @@ void test_the_window_reopens_by_exactly_what_was_read(void)
     TcpClient.available(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(442, TcpClientV.n); // the rest still charged
 
-    size_t drained = 70;
+    embed_word drained = 70;
     for (;;)
     {
         TcpClientV.cid = cid;
@@ -447,13 +447,13 @@ void test_a_segment_that_will_not_fit_is_refused_whole(void)
     TEST_ASSERT_NOT_NULL(pcb);
 
     // Fill the ring to one byte short of its usable capacity.
-    size_t filled = 0;
+    embed_word filled = 0;
     while (filled + sizeof(g_payload) <= PROTOCORE_CLIENT_RX_BUF - 1)
     {
         TEST_ASSERT_EQUAL(PROTOCORE_NET_OK, deliver(pcb, 0, (uint16_t)sizeof(g_payload)));
         filled += sizeof(g_payload);
     }
-    size_t room = (PROTOCORE_CLIENT_RX_BUF - 1) - filled;
+    embed_word room = (PROTOCORE_CLIENT_RX_BUF - 1) - filled;
     TEST_ASSERT_EQUAL(PROTOCORE_NET_ERR_MEM, deliver(pcb, 0, (uint16_t)(room + 1)));
     TcpClientV.cid = cid;
     TcpClient.available(protocore_tcp_client_span());

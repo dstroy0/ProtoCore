@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the NEMA TS 2 traffic-cabinet SDLC frame codec
@@ -31,8 +31,8 @@ void dbench_run(void)
     // same shape the host test builds and parses.
     static const uint8_t cmd_data[3] = {0x01, 0x02, 0x03};
     static uint8_t frame[16];
-    size_t frame_len = protocore_nema_ts2_build(0x05, 0x10, NEMA_TS2_FT_CMD_LOADSWITCH, cmd_data, sizeof(cmd_data),
-                                                frame, sizeof(frame));
+    embed_word frame_len = protocore_nema_ts2_build(0x05, 0x10, NEMA_TS2_FT_CMD_LOADSWITCH, cmd_data, sizeof(cmd_data),
+                                                    frame, sizeof(frame));
 
     static uint8_t out[16];
 
@@ -40,7 +40,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("nema_ts2");
         volatile uint16_t sink16 = 0;
-        volatile size_t sinksz = 0;
+        volatile embed_word sinksz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
         NemaTs2Frame parsed;
 

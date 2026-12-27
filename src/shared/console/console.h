@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,8 +44,8 @@ extern "C"
      * @param nvals  the count of @p vals
      * @return       the octets of the line, or 0 where it did not build
      */
-    static inline size_t protocore_console_put(uint8_t stream, const mmgr_field *spec, const mmgr_fval *vals,
-                                               size_t nvals)
+    static inline embed_word protocore_console_put(uint8_t stream, const mmgr_field *spec, const mmgr_fval *vals,
+                                                   embed_word nvals)
     {
         EMBED_STATIC_ASSERT(PROTOCORE_CONSOLE_LINE_MAX + (2u * sizeof(mmgr_fval)) + (2u * PROTOCORE_CELL_COST) <=
                                 PROTOCORE_PLAIN_WORK_CONSOLE,
@@ -56,8 +56,8 @@ extern "C"
         {
             return 0u;
         }
-        const size_t n = EMBED_CALL(numer.build, NumerosCfg, .out = line, .cap = PROTOCORE_CONSOLE_LINE_MAX,
-                                    .spec = spec, .vals = vals, .nvals = nvals);
+        const embed_word n = EMBED_CALL(numer.build, NumerosCfg, .out = line, .cap = PROTOCORE_CONSOLE_LINE_MAX,
+                                        .spec = spec, .vals = vals, .nvals = nvals);
         if (n != 0u)
         {
             // Explicit cast narrows the length, which PROTOCORE_CONSOLE_LINE_MAX holds far below 2^32
@@ -74,10 +74,11 @@ extern "C"
      *
      * @return the offset after the cell
      */
-    static inline size_t protocore_console_pad(char *out, size_t cap, size_t start, size_t at, size_t width)
+    static inline embed_word protocore_console_pad(char *out, embed_word cap, embed_word start, embed_word at,
+                                                   embed_word width)
     {
-        const size_t want = start + width;
-        const size_t end = (want < cap) ? want : cap - 1u;
+        const embed_word want = start + width;
+        const embed_word end = (want < cap) ? want : cap - 1u;
         if (at >= end)
         {
             return at;
@@ -87,7 +88,7 @@ extern "C"
     }
 
     /** @brief Write @p len octets of the text @p out to the console stream @p stream. */
-    static inline void protocore_console_write(uint8_t stream, const char *out, size_t len)
+    static inline void protocore_console_write(uint8_t stream, const char *out, embed_word len)
     {
         // Explicit cast narrows the length, which a caller holds to its line buffer, far below 2^32
         (void)protocore_platform_console_write(stream, out, (uint32_t)len);

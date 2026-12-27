@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the DMX512 + RDM (ANSI E1.20) codec (server/peripherals/dmx):
@@ -78,14 +78,14 @@ void dbench_run(void)
     DmxV.rdm_build_args.pdata = NULL;
     DmxV.rdm_build_args.pdl = 0;
     Dmx.rdm_build(dmx_work);
-    size_t rdm_get_len = DmxV.n;
+    embed_word rdm_get_len = DmxV.n;
     DmxV.rdm_build_args.buf = rdm_set_buf;
     DmxV.rdm_build_args.cap = sizeof(rdm_set_buf);
     DmxV.rdm_build_args.p = &set_p;
     DmxV.rdm_build_args.pdata = start_addr;
     DmxV.rdm_build_args.pdl = 2;
     Dmx.rdm_build(dmx_work);
-    size_t rdm_set_len = DmxV.n;
+    embed_word rdm_set_len = DmxV.n;
 
     static uint8_t rdm_build_scratch[64];
     RdmPacket parsed;
@@ -93,7 +93,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("dmx");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile uint8_t sink8 = 0;
         volatile uint16_t sink16 = 0;
         volatile uint64_t sink64 = 0;

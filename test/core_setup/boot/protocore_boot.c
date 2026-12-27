@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,14 +33,14 @@ void protocore_boot_init_memory(const protocore_boot_regions *r)
 uint32_t protocore_boot_paint_stack(uint32_t *stack_low, uint32_t stack_words)
 {
     uint32_t frame;
-    const uintptr_t ceiling = (uintptr_t)&frame;
+    const embed_address ceiling = (embed_address)&frame;
 
     if (!stack_low)
     {
         return 0u;
     }
     uint32_t n = 0;
-    while (n < stack_words && (uintptr_t)&stack_low[n] < ceiling)
+    while (n < stack_words && (embed_address)&stack_low[n] < ceiling)
     {
         stack_low[n] = PROTOCORE_BOOT_STACK_PAINT;
         ++n;

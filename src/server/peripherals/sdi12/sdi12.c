@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -32,7 +32,7 @@ void protocore_sdi12_build(const uint8_t *work)
 {
     (void)work;
     char *buf = Sdi12V.build_args.buf;
-    size_t cap = Sdi12V.build_args.cap;
+    embed_word cap = Sdi12V.build_args.cap;
     char addr = Sdi12V.build_args.addr;
     const char *body = Sdi12V.build_args.body;
 
@@ -41,9 +41,9 @@ void protocore_sdi12_build(const uint8_t *work)
         Sdi12V.n = 0;
         return;
     }
-    size_t blen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = cap);
-    size_t n = 1 + blen + 1; // addr + body + '!'
-    if (cap < n + 1)         // + room for the NUL terminator
+    embed_word blen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = cap);
+    embed_word n = 1 + blen + 1; // addr + body + '!'
+    if (cap < n + 1)             // + room for the NUL terminator
     {
         Sdi12V.n = 0;
         return;
@@ -59,7 +59,7 @@ void protocore_sdi12_build_ack(const uint8_t *work)
 {
     (void)work;
     char *buf = Sdi12V.build_ack_args.buf;
-    size_t cap = Sdi12V.build_ack_args.cap;
+    embed_word cap = Sdi12V.build_ack_args.cap;
     char addr = Sdi12V.build_ack_args.addr;
 
     Sdi12V.build_args.buf = buf;
@@ -73,7 +73,7 @@ void protocore_sdi12_build_identify(const uint8_t *work)
 {
     (void)work;
     char *buf = Sdi12V.build_identify_args.buf;
-    size_t cap = Sdi12V.build_identify_args.cap;
+    embed_word cap = Sdi12V.build_identify_args.cap;
     char addr = Sdi12V.build_identify_args.addr;
 
     Sdi12V.build_args.buf = buf;
@@ -87,7 +87,7 @@ void protocore_sdi12_build_measure(const uint8_t *work)
 {
     (void)work;
     char *buf = Sdi12V.build_measure_args.buf;
-    size_t cap = Sdi12V.build_measure_args.cap;
+    embed_word cap = Sdi12V.build_measure_args.cap;
     char addr = Sdi12V.build_measure_args.addr;
     embed_bool with_crc = Sdi12V.build_measure_args.with_crc;
 
@@ -102,7 +102,7 @@ void protocore_sdi12_build_concurrent(const uint8_t *work)
 {
     (void)work;
     char *buf = Sdi12V.build_concurrent_args.buf;
-    size_t cap = Sdi12V.build_concurrent_args.cap;
+    embed_word cap = Sdi12V.build_concurrent_args.cap;
     char addr = Sdi12V.build_concurrent_args.addr;
     embed_bool with_crc = Sdi12V.build_concurrent_args.with_crc;
 
@@ -117,7 +117,7 @@ void protocore_sdi12_build_measure_additional(const uint8_t *work)
 {
     (void)work;
     char *buf = Sdi12V.build_measure_additional_args.buf;
-    size_t cap = Sdi12V.build_measure_additional_args.cap;
+    embed_word cap = Sdi12V.build_measure_additional_args.cap;
     char addr = Sdi12V.build_measure_additional_args.addr;
     uint8_t m_index = Sdi12V.build_measure_additional_args.m_index;
     embed_bool with_crc = Sdi12V.build_measure_additional_args.with_crc;
@@ -128,7 +128,7 @@ void protocore_sdi12_build_measure_additional(const uint8_t *work)
         return;
     }
     char body[4];
-    size_t b = 0;
+    embed_word b = 0;
     body[b++] = 'M';
     if (with_crc)
     {
@@ -148,7 +148,7 @@ void protocore_sdi12_build_concurrent_additional(const uint8_t *work)
 {
     (void)work;
     char *buf = Sdi12V.build_concurrent_additional_args.buf;
-    size_t cap = Sdi12V.build_concurrent_additional_args.cap;
+    embed_word cap = Sdi12V.build_concurrent_additional_args.cap;
     char addr = Sdi12V.build_concurrent_additional_args.addr;
     uint8_t c_index = Sdi12V.build_concurrent_additional_args.c_index;
     embed_bool with_crc = Sdi12V.build_concurrent_additional_args.with_crc;
@@ -159,7 +159,7 @@ void protocore_sdi12_build_concurrent_additional(const uint8_t *work)
         return;
     }
     char body[4];
-    size_t b = 0;
+    embed_word b = 0;
     body[b++] = 'C';
     if (with_crc)
     {
@@ -179,7 +179,7 @@ void protocore_sdi12_build_continuous(const uint8_t *work)
 {
     (void)work;
     char *buf = Sdi12V.build_continuous_args.buf;
-    size_t cap = Sdi12V.build_continuous_args.cap;
+    embed_word cap = Sdi12V.build_continuous_args.cap;
     char addr = Sdi12V.build_continuous_args.addr;
     uint8_t r_index = Sdi12V.build_continuous_args.r_index;
     embed_bool with_crc = Sdi12V.build_continuous_args.with_crc;
@@ -190,7 +190,7 @@ void protocore_sdi12_build_continuous(const uint8_t *work)
         return;
     }
     char body[4];
-    size_t b = 0;
+    embed_word b = 0;
     body[b++] = 'R';
     if (with_crc)
     {
@@ -210,7 +210,7 @@ void protocore_sdi12_build_verify(const uint8_t *work)
 {
     (void)work;
     char *buf = Sdi12V.build_verify_args.buf;
-    size_t cap = Sdi12V.build_verify_args.cap;
+    embed_word cap = Sdi12V.build_verify_args.cap;
     char addr = Sdi12V.build_verify_args.addr;
 
     Sdi12V.build_args.buf = buf;
@@ -224,7 +224,7 @@ void protocore_sdi12_build_data(const uint8_t *work)
 {
     (void)work;
     char *buf = Sdi12V.build_data_args.buf;
-    size_t cap = Sdi12V.build_data_args.cap;
+    embed_word cap = Sdi12V.build_data_args.cap;
     char addr = Sdi12V.build_data_args.addr;
     uint8_t d_index = Sdi12V.build_data_args.d_index;
 
@@ -246,7 +246,7 @@ void protocore_sdi12_build_change_address(const uint8_t *work)
 {
     (void)work;
     char *buf = Sdi12V.build_change_address_args.buf;
-    size_t cap = Sdi12V.build_change_address_args.cap;
+    embed_word cap = Sdi12V.build_change_address_args.cap;
     char addr = Sdi12V.build_change_address_args.addr;
     char new_addr = Sdi12V.build_change_address_args.new_addr;
 
@@ -263,7 +263,7 @@ void protocore_sdi12_build_query_address(const uint8_t *work)
 {
     (void)work;
     char *buf = Sdi12V.build_query_address_args.buf;
-    size_t cap = Sdi12V.build_query_address_args.cap;
+    embed_word cap = Sdi12V.build_query_address_args.cap;
 
     Sdi12V.build_args.buf = buf;
     Sdi12V.build_args.cap = cap;
@@ -276,7 +276,7 @@ void protocore_sdi12_parse_measure(const uint8_t *work)
 {
     (void)work;
     const char *resp = Sdi12V.parse_measure_args.resp;
-    size_t len = Sdi12V.parse_measure_args.len;
+    embed_word len = Sdi12V.parse_measure_args.len;
     char *addr = Sdi12V.parse_measure_args.addr;
     uint16_t *ready_sec = Sdi12V.parse_measure_args.ready_sec;
     uint8_t *num_values = Sdi12V.parse_measure_args.num_values;
@@ -309,7 +309,7 @@ void protocore_sdi12_parse_measure(const uint8_t *work)
     }
     // The value count is the remaining digits (1 digit for aM!, 2 for aC!).
     uint16_t count = 0;
-    for (size_t i = 4; i < len && EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = resp, .at = i); i++)
+    for (embed_word i = 4; i < len && EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = resp, .at = i); i++)
     {
         count = (uint16_t)(count * 10 + (resp[i] - '0'));
     }
@@ -324,18 +324,18 @@ void protocore_sdi12_parse_values(const uint8_t *work)
 {
     (void)work;
     const char *resp = Sdi12V.parse_values_args.resp;
-    size_t len = Sdi12V.parse_values_args.len;
+    embed_word len = Sdi12V.parse_values_args.len;
     float *out = Sdi12V.parse_values_args.out;
-    size_t max = Sdi12V.parse_values_args.max;
-    size_t *n = Sdi12V.parse_values_args.n;
+    embed_word max = Sdi12V.parse_values_args.max;
+    embed_word *n = Sdi12V.parse_values_args.n;
 
     if (!resp || !out || !n)
     {
         Sdi12V.ok = EMBED_FALSE;
         return;
     }
-    size_t cnt = 0;
-    size_t i = 1; // skip the leading address
+    embed_word cnt = 0;
+    embed_word i = 1; // skip the leading address
     while (i < len && cnt < max)
     {
         char c = resp[i];
@@ -356,7 +356,7 @@ void protocore_sdi12_parse_values(const uint8_t *work)
                 continue;
             }
             out[cnt++] = v;
-            i = (size_t)(end - resp);
+            i = (embed_word)(end - resp);
         }
         else
         {
@@ -371,7 +371,7 @@ void protocore_sdi12_parse_identify(const uint8_t *work)
 {
     (void)work;
     const char *resp = Sdi12V.parse_identify_args.resp;
-    size_t len = Sdi12V.parse_identify_args.len;
+    embed_word len = Sdi12V.parse_identify_args.len;
     Sdi12Identity *out = Sdi12V.parse_identify_args.out;
 
     if (!resp || !out || len < 20) // addr(1) + version(2) + vendor(8) + model(6) + sensor version(3)
@@ -395,7 +395,7 @@ void protocore_sdi12_crc16(const uint8_t *work)
 {
     (void)work;
     const uint8_t *data = Sdi12V.crc16_args.data;
-    size_t len = Sdi12V.crc16_args.len;
+    embed_word len = Sdi12V.crc16_args.len;
 
     // SDI-12 v1.3 uses the reflected CRC-16 (SDI12_CRC_POLY = 0xA001 = reflect(0x8005), init 0, no final XOR)
     // - cataloged as CRC-16/ARC.
@@ -421,7 +421,7 @@ void protocore_sdi12_check_crc(const uint8_t *work)
 {
     (void)work;
     const char *resp = Sdi12V.check_crc_args.resp;
-    size_t len = Sdi12V.check_crc_args.len;
+    embed_word len = Sdi12V.check_crc_args.len;
 
     if (!resp)
     {
@@ -438,7 +438,7 @@ void protocore_sdi12_check_crc(const uint8_t *work)
         Sdi12V.ok = EMBED_FALSE;
         return;
     }
-    size_t data_len = len - SDI12_CRC_CHARS;
+    embed_word data_len = len - SDI12_CRC_CHARS;
     char enc[SDI12_CRC_CHARS];
     // The checksum is captured before the encode runs: both report through the one namespace. Thus
     // nesting them would have the encode read its own outcome.

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -156,8 +156,8 @@ void protocore_web_terminal_begin(uint8_t *work)
         path = "/terminal";
     }
     char *const sb_ws_path_buf = WEB_TERMINAL_CTX(work)->ws_path;
-    const size_t sb_ws_path_cap = sizeof(WEB_TERMINAL_CTX(work)->ws_path);
-    size_t sb_ws_path = 0;
+    const embed_word sb_ws_path_cap = sizeof(WEB_TERMINAL_CTX(work)->ws_path);
+    embed_word sb_ws_path = 0;
     sb_ws_path = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_ws_path_buf, .cap = sb_ws_path_cap,
                             .at = sb_ws_path, .text = path);
     sb_ws_path = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_ws_path_buf, .cap = sb_ws_path_cap,
@@ -214,7 +214,7 @@ void protocore_web_terminal_println(uint8_t *work)
     {
         return;
     }
-    size_t sb_buf = 0;
+    embed_word sb_buf = 0;
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = TERM_TX_BUF_SIZE, .at = sb_buf,
                         .text = s ? s : "");
     sb_buf =

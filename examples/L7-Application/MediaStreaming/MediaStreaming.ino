@@ -105,13 +105,13 @@ static const char *MJPEG_BOUNDARY = "detframe";
 struct VideoCtx
 {
     camera_fb_t *fb;
-    size_t off;
+    embed_word off;
     int phase; // 0 grab frame, 1 part header, 2 jpeg body
     char hdr[96];
-    size_t hlen, hoff;
+    embed_word hlen, hoff;
 };
 static VideoCtx g_vid;
-static size_t video_source(uint8_t *buf, size_t cap, void *v)
+static embed_word video_source(uint8_t *buf, embed_word cap, void *v)
 {
     VideoCtx *s = (VideoCtx *)v;
     if (s->phase == 0)
@@ -121,14 +121,14 @@ static size_t video_source(uint8_t *buf, size_t cap, void *v)
         {
             return 0; // camera stall ends the stream
         }
-        s->hlen = (size_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n--") - 1u), "\r\n--"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Type: image/jpeg\r\nContent-Length: ") - 1u), "\r\nContent-Type: image/jpeg\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MJPEG_BOUNDARY)), MMGR_VU64((uint64_t)((unsigned)s->fb->len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(s->hdr), .cap = (size_t)(sizeof(s->hdr)), .spec = spec, .vals = values, .nvals = 2u); }());
+        s->hlen = (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n--") - 1u), "\r\n--"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\nContent-Type: image/jpeg\r\nContent-Length: ") - 1u), "\r\nContent-Type: image/jpeg\r\nContent-Length: "}, MMGR_U64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n\r\n") - 1u), "\r\n\r\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(MJPEG_BOUNDARY)), MMGR_VU64((uint64_t)((unsigned)s->fb->len))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(s->hdr), .cap = (embed_word)(sizeof(s->hdr)), .spec = spec, .vals = values, .nvals = 2u); }());
         s->hoff = 0;
         s->off = 0;
         s->phase = 1;
     }
     if (s->phase == 1)
     {
-        size_t n = (s->hlen - s->hoff) < cap ? (s->hlen - s->hoff) : cap;
+        embed_word n = (s->hlen - s->hoff) < cap ? (s->hlen - s->hoff) : cap;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (s->hdr + s->hoff), .bytes = (n));
         s->hoff += n;
         if (s->hoff >= s->hlen)
@@ -137,7 +137,7 @@ static size_t video_source(uint8_t *buf, size_t cap, void *v)
         }
         return n;
     }
-    size_t n = (s->fb->len - s->off) < cap ? (s->fb->len - s->off) : cap;
+    embed_word n = (s->fb->len - s->off) < cap ? (s->fb->len - s->off) : cap;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (s->fb->buf + s->off), .bytes = (n));
     s->off += n;
     if (s->off >= s->fb->len)
@@ -169,24 +169,24 @@ void handle_video(uint8_t slot, HttpReq *)
 struct PhotoCtx
 {
     camera_fb_t *fb;
-    size_t off;
+    embed_word off;
 };
 static PhotoCtx g_photo;
-static size_t photo_source(uint8_t *buf, size_t cap, void *v)
+static embed_word photo_source(uint8_t *buf, embed_word cap, void *v)
 {
     PhotoCtx *c = (PhotoCtx *)v;
     if (!c->fb)
     {
         return 0;
     }
-    size_t rem = c->fb->len - c->off;
+    embed_word rem = c->fb->len - c->off;
     if (!rem)
     {
         esp_camera_fb_return(c->fb);
         c->fb = nullptr;
         return 0;
     }
-    size_t n = rem < cap ? rem : cap;
+    embed_word n = rem < cap ? rem : cap;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (c->fb->buf + c->off), .bytes = (n));
     c->off += n;
     return n;
@@ -237,16 +237,16 @@ static void wav_header(uint8_t *h, uint32_t data_len)
 struct AudioCtx
 {
     bool hdr_sent;
-    size_t hoff;
+    embed_word hoff;
     uint8_t hdr[44];
 };
 static AudioCtx g_aud;
-static size_t audio_source(uint8_t *buf, size_t cap, void *v)
+static embed_word audio_source(uint8_t *buf, embed_word cap, void *v)
 {
     AudioCtx *s = (AudioCtx *)v;
     if (!s->hdr_sent)
     {
-        size_t n = (44 - s->hoff) < cap ? (44 - s->hoff) : cap;
+        embed_word n = (44 - s->hoff) < cap ? (44 - s->hoff) : cap;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (s->hdr + s->hoff), .bytes = (n));
         s->hoff += n;
         if (s->hoff >= 44)
@@ -275,18 +275,18 @@ static const uint32_t CLIP_DATA = AUDIO_RATE * 2 * 2; // 2 s of 16-bit mono
 static uint8_t *g_clip = nullptr;                     // 44 + CLIP_DATA in PSRAM
 struct ClipCtx
 {
-    size_t total, off;
+    embed_word total, off;
 };
 static ClipCtx g_cc;
-static size_t clip_source(uint8_t *buf, size_t cap, void *v)
+static embed_word clip_source(uint8_t *buf, embed_word cap, void *v)
 {
     ClipCtx *c = (ClipCtx *)v;
-    size_t rem = c->total - c->off;
+    embed_word rem = c->total - c->off;
     if (!rem)
     {
         return 0;
     }
-    size_t n = rem < cap ? rem : cap;
+    embed_word n = rem < cap ? rem : cap;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (g_clip + c->off), .bytes = (n));
     c->off += n;
     return n;
@@ -299,11 +299,11 @@ void handle_clip(uint8_t slot, HttpReq *)
         return;
     }
     wav_header(g_clip, CLIP_DATA);
-    size_t got = 0;
+    embed_word got = 0;
     uint32_t t0 = millis();
     while (got < CLIP_DATA && millis() - t0 < 5000)
     {
-        size_t n = I2S.readBytes((char *)(g_clip + 44 + got), CLIP_DATA - got);
+        embed_word n = I2S.readBytes((char *)(g_clip + 44 + got), CLIP_DATA - got);
         if (!n)
         {
             break;

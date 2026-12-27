@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -91,8 +91,8 @@ static embed_bool zone_take(ZoneText *text, char octet)
 static embed_bool zone_number(ZoneText *text, int32_t low, int32_t high, int32_t *out)
 {
     // Explicit cast gives the octets from here to the end of the text, and the end is never before the start
-    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text->at,
-                                     .cap = (size_t)(text->end - text->at), .other = ESP_DIGITS);
+    const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text->at,
+                                         .cap = (embed_word)(text->end - text->at), .other = ESP_DIGITS);
     int32_t value = 0;
 
     if (digits == 0u || digits > ESP_ZONE_DIGITS_MAX)
@@ -100,7 +100,7 @@ static embed_bool zone_number(ZoneText *text, int32_t low, int32_t high, int32_t
         return EMBED_FALSE;
     }
     // Each digit is a step of the value
-    for (size_t digit = 0u; digit < digits; digit++)
+    for (embed_word digit = 0u; digit < digits; digit++)
     {
         value = value * 10 + (text->at[digit] - '0');
     }
@@ -147,8 +147,8 @@ static embed_bool zone_name(ZoneText *text, char *out)
     const embed_bool quoted = zone_take(text, '<');
     const char *const set = quoted ? ESP_LETTERS ESP_DIGITS "+-" : ESP_LETTERS;
     // Explicit cast gives the octets from here to the end of the text, and the end is never before the start
-    const size_t length =
-        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text->at, .cap = (size_t)(text->end - text->at), .other = set);
+    const embed_word length = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text->at,
+                                         .cap = (embed_word)(text->end - text->at), .other = set);
 
     if (length < ESP_ZONE_NAME_MIN || length > PROTOCORE_ESP_ZONE_NAME_MAX)
     {
@@ -231,7 +231,7 @@ embed_bool protocore_esp_zone_read(const char *text, EspZone *out)
     }
     // POSIX.1-2024 sec 8.3: a colon starts a text in a form of the implementation. The vendor skips it.
     const char *const start = text[0] == ':' ? text + 1 : text;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = start, .cap = ESP_ZONE_TEXT_MAX);
+    const embed_word length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = start, .cap = ESP_ZONE_TEXT_MAX);
     ZoneText rest = {.at = start, .end = start + length};
 
     if (length < ESP_ZONE_TEXT_MAX && zone_parse(&rest, out))

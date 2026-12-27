@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the UTMC common-database codec (services/transportation/utmc/utmc.h).
@@ -73,12 +73,12 @@ void test_quality_flag_renders_as_a_decimal(void)
     static const uint8_t Q[3] = {UTMC_QUALITY_GOOD, UTMC_QUALITY_SUSPECT, UTMC_QUALITY_ABSENT};
     static const char *const WANT[3] = {"quality=\"0\"", "quality=\"1\"", "quality=\"2\""};
 
-    for (size_t i = 0; i < 3; i++)
+    for (embed_word i = 0; i < 3; i++)
     {
         TEST_ASSERT_TRUE(protocore_utmc_response("o", "v", Q[i], "t", out, sizeof(out)) > 0);
         TEST_ASSERT_NOT_NULL_MESSAGE(
-            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                        .other = (WANT[i]), .other_cap = MMGR_CARCER_MAX)),
+            ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                               .other = (WANT[i]), .other_cap = MMGR_CARCER_MAX)),
             WANT[i]);
     }
     TEST_ASSERT_NOT_EQUAL(UTMC_QUALITY_GOOD, UTMC_QUALITY_SUSPECT);
@@ -92,9 +92,9 @@ void test_request_round_trip(void)
     char doc[256];
     char id[64];
 
-    for (size_t i = 0; i < 4; i++)
+    for (embed_word i = 0; i < 4; i++)
     {
-        size_t n = protocore_utmc_request(IDS[i], doc, sizeof(doc));
+        embed_word n = protocore_utmc_request(IDS[i], doc, sizeof(doc));
         TEST_ASSERT_TRUE(n > 0);
         TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (IDS[i]), .cap = MMGR_CARCER_MAX),
                                protocore_utmc_parse_request(doc, n, id, sizeof(id)));
@@ -158,7 +158,7 @@ void test_parse_refuses_an_oversized_id(void)
 void test_build_overflow_is_refused_whole(void)
 {
     static const char WANT[] = "<?xml version=\"1.0\"?><UTMCRequest><object id=\"D1\"/></UTMCRequest>";
-    const size_t need = sizeof(WANT) - 1u;
+    const embed_word need = sizeof(WANT) - 1u;
     char out[256];
 
     TEST_ASSERT_EQUAL_UINT(need, protocore_utmc_request("D1", out, need + 1u));

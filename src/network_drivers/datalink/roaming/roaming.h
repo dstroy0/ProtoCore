@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -109,7 +109,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *elems;         ///< the element list, action header already stripped
-    size_t len;                   ///< its length in octets
+    embed_word len;               ///< its length in octets
     protocore_roam_neighbor *out; ///< where the decoded candidates are written
     uint8_t max;                  ///< how many entries @ref out holds
 } RoamNrArgs;
@@ -118,7 +118,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *frame; ///< the action frame, starting at its Category octet
-    size_t len;           ///< its length in octets
+    embed_word len;       ///< its length in octets
 } RoamBtmArgs;
 
 /** @brief The policy's handle, described only in roaming.c. */

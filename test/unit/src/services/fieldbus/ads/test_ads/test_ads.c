@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Beckhoff ADS / AMS codec (services/fieldbus/ads/ads.h).
@@ -100,8 +100,8 @@ void test_ams_header_octet_layout(void)
     AdsV.build_read_device_info_args.cap = sizeof(buf);
     AdsV.build_read_device_info_args.r = &r;
     Ads.build_read_device_info(ads_work);
-    size_t n = AdsV.n;
-    TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN, n);
+    embed_word n = AdsV.n;
+    TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, ADS_HDR_LEN);
     TEST_ASSERT_EQUAL_HEX8(0xEEu, buf[ADS_HDR_LEN]); // nothing written past the frame
 }
@@ -119,8 +119,8 @@ void test_read_request_length_and_payload(void)
     AdsV.build_read_args.index_offset = 0x00010001u;
     AdsV.build_read_args.read_len = 4;
     Ads.build_read(ads_work);
-    size_t n = AdsV.n;
-    TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + 12u, n);
+    embed_word n = AdsV.n;
+    TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 12u, n);
 
     static const uint8_t LEN_LE[4] = {0x2C, 0x00, 0x00, 0x00}; // 44
     TEST_ASSERT_EQUAL_HEX8_ARRAY(LEN_LE, buf + 2, 4);
@@ -143,8 +143,8 @@ void test_header_round_trip(void)
     AdsV.build_read_state_args.cap = sizeof(buf);
     AdsV.build_read_state_args.r = &r;
     Ads.build_read_state(ads_work);
-    size_t n = AdsV.n;
-    TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN, n);
+    embed_word n = AdsV.n;
+    TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN, n);
 
     AdsAmsHeader h;
     AdsV.parse_ams_header_args.buf = buf;
@@ -178,8 +178,8 @@ void test_write_frames_the_data_after_the_length(void)
     AdsV.build_write_args.data = DATA;
     AdsV.build_write_args.len = sizeof(DATA);
     Ads.build_write(ads_work);
-    size_t n = AdsV.n;
-    TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + 12u + 3u, n);
+    embed_word n = AdsV.n;
+    TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 12u + 3u, n);
 
     AdsAmsHeader h;
     AdsV.parse_ams_header_args.buf = buf;
@@ -222,8 +222,8 @@ void test_read_write_symbol_by_name(void)
     AdsV.build_read_write_args.write_data = NAME;
     AdsV.build_read_write_args.write_len = sizeof(NAME);
     Ads.build_read_write(ads_work);
-    size_t n = AdsV.n;
-    TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + 16u + 8u, n);
+    embed_word n = AdsV.n;
+    TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 16u + 8u, n);
 
     AdsAmsHeader h;
     AdsV.parse_ams_header_args.buf = buf;
@@ -252,8 +252,8 @@ void test_write_control_carries_the_state_pair(void)
     AdsV.build_write_control_args.data = NULL;
     AdsV.build_write_control_args.len = 0;
     Ads.build_write_control(ads_work);
-    size_t n = AdsV.n;
-    TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + 8u, n);
+    embed_word n = AdsV.n;
+    TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 8u, n);
 
     AdsAmsHeader h;
     AdsV.parse_ams_header_args.buf = buf;
@@ -283,8 +283,8 @@ void test_add_notification_payload_is_forty_octets(void)
     AdsV.build_add_notification_args.max_delay = 0;
     AdsV.build_add_notification_args.cycle_time = 1000000;
     Ads.build_add_notification(ads_work);
-    size_t n = AdsV.n;
-    TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + 40u, n);
+    embed_word n = AdsV.n;
+    TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 40u, n);
 
     AdsAmsHeader h;
     AdsV.parse_ams_header_args.buf = buf;
@@ -311,7 +311,7 @@ void test_add_notification_payload_is_forty_octets(void)
     AdsV.build_del_notification_args.notification_handle = 0x0000002Au;
     Ads.build_del_notification(ads_work);
     n = AdsV.n;
-    TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + 4u, n);
+    TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + 4u, n);
     AdsV.parse_ams_header_args.buf = buf;
     AdsV.parse_ams_header_args.len = n;
     AdsV.parse_ams_header_args.out = &h;
@@ -534,7 +534,7 @@ void test_malformed_framing_is_refused(void)
     AdsV.build_read_state_args.cap = sizeof(buf);
     AdsV.build_read_state_args.r = &r;
     Ads.build_read_state(ads_work);
-    size_t n = AdsV.n;
+    embed_word n = AdsV.n;
     AdsAmsHeader h;
 
     uint8_t bad[64];
@@ -572,7 +572,7 @@ void test_malformed_framing_is_refused(void)
     TEST_ASSERT_FALSE(AdsV.ok);
 
     AdsV.parse_ams_header_args.buf = buf;
-    AdsV.parse_ams_header_args.len = (size_t)ADS_HDR_LEN - 1;
+    AdsV.parse_ams_header_args.len = (embed_word)ADS_HDR_LEN - 1;
     AdsV.parse_ams_header_args.out = &h;
     Ads.parse_ams_header(ads_work);
     TEST_ASSERT_FALSE(AdsV.ok);
@@ -594,12 +594,12 @@ void test_builders_refuse_a_short_buffer(void)
     AdsRequest r = route();
     uint8_t buf[64];
     AdsV.build_read_device_info_args.buf = buf;
-    AdsV.build_read_device_info_args.cap = (size_t)ADS_HDR_LEN - 1;
+    AdsV.build_read_device_info_args.cap = (embed_word)ADS_HDR_LEN - 1;
     AdsV.build_read_device_info_args.r = &r;
     Ads.build_read_device_info(ads_work);
     TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);
     AdsV.build_read_args.buf = buf;
-    AdsV.build_read_args.cap = (size_t)ADS_HDR_LEN + 11u;
+    AdsV.build_read_args.cap = (embed_word)ADS_HDR_LEN + 11u;
     AdsV.build_read_args.r = &r;
     AdsV.build_read_args.index_group = 0;
     AdsV.build_read_args.index_offset = 0;
@@ -627,14 +627,14 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     AdsV.build_read_state_args.cap = sizeof(buf);
     AdsV.build_read_state_args.r = &r;
     Ads.build_read_state(ads_work);
-    const size_t n = AdsV.n;
+    const embed_word n = AdsV.n;
     AdsAmsHeader h;
     AdsV.parse_ams_header_args.buf = buf;
     AdsV.parse_ams_header_args.len = n;
     AdsV.parse_ams_header_args.out = &h;
     // The length of the AMS/TCP header, and then cbData of the AMS header
-    static const size_t FIELD[2] = {2u, 26u};
-    for (size_t k = 0u; k < 2u; k++)
+    static const embed_word FIELD[2] = {2u, 26u};
+    for (embed_word k = 0u; k < 2u; k++)
     {
         uint8_t kept[4];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = buf + FIELD[k], .bytes = sizeof(kept));
@@ -675,7 +675,7 @@ void test_a_length_near_two_to_the_32_is_refused(void)
 }
 
 // Builds each request that carries data, with one buffer and one data length. Gives the octets that each one made.
-static void build_each_with_data(uint8_t *buf, size_t cap, const uint8_t *data, uint32_t len, size_t made[3])
+static void build_each_with_data(uint8_t *buf, embed_word cap, const uint8_t *data, uint32_t len, embed_word made[3])
 {
     static AdsRequest r;
     r = route();
@@ -696,23 +696,23 @@ static void build_each_with_data(uint8_t *buf, size_t cap, const uint8_t *data, 
 // gives none. A length near two to the 32 also gives none. No octet goes past the buffer.
 void test_requests_with_data_keep_their_bounds(void)
 {
-    static const size_t FIXED[3] = {12u, 16u, 8u};
+    static const embed_word FIXED[3] = {12u, 16u, 8u};
     static const uint8_t DATA[2] = {0xAAu, 0xBBu};
     uint8_t buf[64];
-    size_t made[3];
+    embed_word made[3];
     build_each_with_data(buf, sizeof(buf), NULL, 0u, made);
-    for (size_t k = 0u; k < 3u; k++)
+    for (embed_word k = 0u; k < 3u; k++)
     {
-        TEST_ASSERT_EQUAL_size_t((size_t)ADS_HDR_LEN + FIXED[k], made[k]);
+        TEST_ASSERT_EQUAL_size_t((embed_word)ADS_HDR_LEN + FIXED[k], made[k]);
     }
     build_each_with_data(buf, sizeof(buf), NULL, 1u, made);
-    for (size_t k = 0u; k < 3u; k++)
+    for (embed_word k = 0u; k < 3u; k++)
     {
         TEST_ASSERT_EQUAL_size_t(0u, made[k]);
     }
-    for (size_t k = 0u; k < 3u; k++)
+    for (embed_word k = 0u; k < 3u; k++)
     {
-        const size_t need = (size_t)ADS_HDR_LEN + FIXED[k] + sizeof(DATA);
+        const embed_word need = (embed_word)ADS_HDR_LEN + FIXED[k] + sizeof(DATA);
         build_each_with_data(buf, need, DATA, sizeof(DATA), made);
         TEST_ASSERT_EQUAL_size_t(need, made[k]);
         build_each_with_data(buf, need - 1u, DATA, sizeof(DATA), made);
@@ -722,7 +722,7 @@ void test_requests_with_data_keep_their_bounds(void)
     for (uint32_t len = 0xFFFFFFF0u; len != 0u; len++)
     {
         build_each_with_data(buf, sizeof(buf), DATA, len, made);
-        for (size_t k = 0u; k < 3u; k++)
+        for (embed_word k = 0u; k < 3u; k++)
         {
             TEST_ASSERT_EQUAL_size_t(0u, made[k]);
         }
@@ -736,11 +736,11 @@ void test_notification_requests_keep_their_bounds(void)
     r = route();
     uint8_t buf[80];
     AdsV.build_add_notification_args =
-        (AdsBuildAddNotificationArgs){.buf = buf, .cap = (size_t)ADS_HDR_LEN + 39u, .r = &r, .length = 4u};
+        (AdsBuildAddNotificationArgs){.buf = buf, .cap = (embed_word)ADS_HDR_LEN + 39u, .r = &r, .length = 4u};
     Ads.build_add_notification(ads_work);
     TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);
     AdsV.build_del_notification_args =
-        (AdsBuildDelNotificationArgs){.buf = buf, .cap = (size_t)ADS_HDR_LEN + 3u, .r = &r};
+        (AdsBuildDelNotificationArgs){.buf = buf, .cap = (embed_word)ADS_HDR_LEN + 3u, .r = &r};
     Ads.build_del_notification(ads_work);
     TEST_ASSERT_EQUAL_size_t(0u, AdsV.n);
 }
@@ -754,7 +754,7 @@ void test_a_preamble_with_a_reserved_octet_set_is_refused(void)
     AdsV.build_read_state_args = (AdsBuildReadStateArgs){.buf = buf, .cap = sizeof(buf), .r = &r};
     Ads.build_read_state(ads_work);
     AdsV.parse_ams_header_args = (AdsParseAmsHeaderArgs){.buf = buf, .len = AdsV.n, .out = &h};
-    for (size_t k = 0u; k < 2u; k++)
+    for (embed_word k = 0u; k < 2u; k++)
     {
         buf[k] = 1u;
         Ads.parse_ams_header(ads_work);
@@ -781,7 +781,7 @@ void test_the_readers_refuse_an_absent_operand(void)
     for (int absent = 0; absent < 5; absent++)
     {
         const uint8_t *data = absent == 1 ? NULL : DATA;
-        const size_t less = absent == 3 ? 1u : 0u;
+        const embed_word less = absent == 3 ? 1u : 0u;
         const embed_bool whole = absent == 0 || absent == 4;
         AdsV.parse_read_args =
             (AdsParseReadArgs){.data = data, .data_len = 8u - less, .out = absent == 2 ? NULL : &read};
@@ -821,7 +821,7 @@ void test_a_notification_that_ends_early_is_refused(void)
         0x0A, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x11,                   // handle 10, one octet
     };
     uint8_t cut[sizeof(WHOLE)];
-    for (size_t len = 8u; len <= sizeof(WHOLE); len++)
+    for (embed_word len = 8u; len <= sizeof(WHOLE); len++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut, .src = WHOLE, .bytes = len);
         cut[0] = (uint8_t)(len - 4u); // the length field agrees with the octets

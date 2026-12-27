@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for one-time passwords (services/security/totp/totp.h).
@@ -217,7 +217,7 @@ void test_verify_window_clamps_at_the_epoch(void)
     TEST_ASSERT_TRUE(verify_at(59ull, 94287082u, 5));
 }
 
-static int32_t b32(const char *text, uint8_t *out, size_t cap)
+static int32_t b32(const char *text, uint8_t *out, embed_word cap)
 {
     TotpV.secret.b32 = text;
     TotpV.secret.out = out;
@@ -250,7 +250,7 @@ void test_rfc4648_base32_test_vectors(void)
         TEST_ASSERT_EQUAL_INT32_MESSAGE(CASES[i].n, b32(CASES[i].b32, out, sizeof(out)), CASES[i].b32);
         if (CASES[i].n > 0)
         {
-            TEST_ASSERT_EQUAL_MEMORY_MESSAGE(CASES[i].plain, out, (size_t)CASES[i].n, CASES[i].b32);
+            TEST_ASSERT_EQUAL_MEMORY_MESSAGE(CASES[i].plain, out, (embed_word)CASES[i].n, CASES[i].b32);
         }
     }
 }
@@ -330,13 +330,13 @@ void test_counter_is_a_full_64_bit_moving_factor(void)
 }
 
 // The size of the largest borrow that the secure pool can give now.
-static size_t secure_room(void)
+static embed_word secure_room(void)
 {
-    size_t lo = 0u;
-    size_t hi = protocore_secure_guard()->buf_available();
+    embed_word lo = 0u;
+    embed_word hi = protocore_secure_guard()->buf_available();
     while (lo < hi)
     {
-        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
         protocore_secure_guard()->buf_release(p, protocore_secure_owner());
         if (p != NULL)

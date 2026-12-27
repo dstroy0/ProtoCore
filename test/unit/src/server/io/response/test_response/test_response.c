@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -25,8 +25,8 @@ typedef struct
 {
     char head[RESP_HDR_BUF_SIZE + 1u];
     uint8_t body[BODY_MAX];
-    size_t body_len;
-    size_t room;
+    embed_word body_len;
+    embed_word room;
     unsigned heads;
     unsigned parts;
     unsigned ends;
@@ -43,7 +43,7 @@ typedef struct
 } Taken;
 static Taken g_taken;
 
-static embed_bool take_head(uint8_t slot, const char *text, size_t len, embed_bool last)
+static embed_bool take_head(uint8_t slot, const char *text, embed_word len, embed_bool last)
 {
     (void)slot;
     g_taken.heads++;
@@ -58,14 +58,14 @@ static embed_bool take_head(uint8_t slot, const char *text, size_t len, embed_bo
     return EMBED_TRUE;
 }
 
-static embed_bool take_room(uint8_t slot, size_t *octets)
+static embed_bool take_room(uint8_t slot, embed_word *octets)
 {
     (void)slot;
     *octets = g_taken.gone ? 0u : g_taken.room;
     return !g_taken.gone;
 }
 
-static embed_bool take_body(uint8_t slot, const void *octets, size_t len, embed_bool last)
+static embed_bool take_body(uint8_t slot, const void *octets, embed_word len, embed_bool last)
 {
     (void)slot;
     if (g_taken.parts == g_taken.parts_taken)
@@ -122,7 +122,7 @@ void setUp(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_taken, .val = 0u, .bytes = sizeof(g_taken));
     g_taken.room = 4096u;
     g_taken.parts_taken = 1000u;
-    for (size_t at = 0u; at < sizeof(g_body); at++)
+    for (embed_word at = 0u; at < sizeof(g_body); at++)
     {
         g_body[at] = (uint8_t)('a' + at % 26u); // explicit cast: a letter of the pattern
     }
@@ -154,7 +154,7 @@ static embed_bool head_has(const char *text)
                                    .other = text, .other_cap = 128u, .ci = EMBED_FALSE) != NULL);
 }
 
-static void expect_body(size_t len)
+static void expect_body(embed_word len)
 {
     TEST_ASSERT_EQUAL_size_t(len, g_taken.body_len);
     TEST_ASSERT_EQUAL_MEMORY(g_body, g_taken.body, len);
@@ -224,7 +224,7 @@ void test_a_body_past_the_room_goes_out_later(void)
     TEST_ASSERT_FALSE(g_taken.last);
     TEST_ASSERT_EQUAL_UINT(0u, g_taken.ends);
     g_taken.room = 0u;
-    const size_t before = g_taken.body_len;
+    const embed_word before = g_taken.body_len;
     protocore_http_answer_pump(0);
     TEST_ASSERT_EQUAL_size_t(before, g_taken.body_len);
     g_taken.room = 1000u;
@@ -301,8 +301,8 @@ void test_the_next_request_stays_at_the_end_of_an_answer(void)
 void test_a_body_with_no_memory_is_an_error(void)
 {
     uint8_t *cells[64];
-    size_t count = 0u;
-    size_t size = 65536u;
+    embed_word count = 0u;
+    embed_word size = 65536u;
     while (size >= 64u && count < sizeof(cells) / sizeof(cells[0]))
     {
         cells[count] = (uint8_t *)protocore_plain_guard()->persistent_buf_alloc(size, protocore_plain_owner());
@@ -334,12 +334,12 @@ void test_a_body_with_no_memory_is_an_error(void)
     TEST_ASSERT_EQUAL_INT(500, g_status);
 }
 
-static size_t g_made;
-static size_t source_pattern(uint8_t *buf, size_t cap, void *ctx)
+static embed_word g_made;
+static embed_word source_pattern(uint8_t *buf, embed_word cap, void *ctx)
 {
-    const size_t total = *(const size_t *)ctx;
-    const size_t left = total - g_made;
-    const size_t take = left < cap ? left : cap;
+    const embed_word total = *(const embed_word *)ctx;
+    const embed_word left = total - g_made;
+    const embed_word take = left < cap ? left : cap;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = g_body + g_made, .bytes = take);
     g_made += take;
     return take;
@@ -348,7 +348,7 @@ static size_t source_pattern(uint8_t *buf, size_t cap, void *ctx)
 // RFC 9113 sec 8.2.2 and RFC 9114 sec 4.1: no chunk framing goes to a sink, and the end of the stream ends the body.
 void test_a_chunked_answer_has_no_frame_in_a_sink(void)
 {
-    static size_t total = 3000u;
+    static embed_word total = 3000u;
     g_made = 0u;
     request_set("GET / HTTP/1.1\r\n\r\n");
     g_taken.room = 700u;

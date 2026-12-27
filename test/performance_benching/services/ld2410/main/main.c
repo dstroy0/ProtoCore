@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HLK-LD2410 24 GHz mmWave radar codec (server/peripherals/ld2410):
@@ -61,10 +61,10 @@ static const uint8_t MAC_ACK[] = {0xFD, 0xFC, 0xFB, 0xFA, 0x0A, 0x00, 0xA5, 0x01
 // Drive the byte-by-byte stream reassembler over a whole frame. Returns true if it completed one.
 // protocore_ld2410_stream_push resets the stream itself on completion. Thus feeding a frame repeatedly is
 // safe. Kept out-of-line so the loop body is a single expression for DBENCH_BULK.
-static embed_bool feed_frame(Ld2410Stream *s, const uint8_t *f, size_t n, Ld2410Report *out)
+static embed_bool feed_frame(Ld2410Stream *s, const uint8_t *f, embed_word n, Ld2410Report *out)
 {
     embed_bool got = EMBED_FALSE;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         Ld2410.stream_push_args.s = s;
         Ld2410.stream_push_args.byte = f[i];
@@ -90,7 +90,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("ld2410");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
 
         // Each entry call stays inside its DBENCH_OP / DBENCH_BULK so the timed loop measures the
         // codec, not the read that follows it. Args that do not vary are staged just above.

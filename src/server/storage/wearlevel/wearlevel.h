@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,8 +30,8 @@ typedef struct
 {
     const uint32_t *counts; ///< per-slot write/erase counts; the app persists these across boots
     uint32_t *counts_rw;    ///< the same table, where a mark writes to it
-    size_t n;               ///< number of slots
-    size_t idx;             ///< the slot a mark records a write to
+    embed_word n;           ///< number of slots
+    embed_word idx;         ///< the slot a mark records a write to
 } WearArgs;
 
 /**
@@ -63,7 +63,7 @@ typedef struct
 typedef struct
 {
     WearArgs args;
-    size_t n_out;
+    embed_word n_out;
     uint32_t spread;
 } WearlevelVars;
 

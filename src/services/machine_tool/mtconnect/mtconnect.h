@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -52,7 +52,7 @@ EMBED_ENUM_BYTE(
 typedef struct
 {
     char *out;            ///< where the document lands
-    size_t cap;           ///< how many bytes of it there are
+    embed_word cap;       ///< how many bytes of it there are
     uint64_t instance_id; ///< the agent's boot id (the Header instanceId)
     const char *sender;   ///< the agent's own name (the Header sender, MTC1.4 HeaderType)
 } MtConnectDocArgs;
@@ -254,7 +254,7 @@ typedef struct
     MtConnectErrorArgs err;
     MtConnectQueryArgs query;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint64_t seq;
 } MtConnectVars;
 

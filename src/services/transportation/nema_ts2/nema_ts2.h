@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,14 +37,14 @@ typedef struct
 } NemaTs2;
 
 /** @brief HDLC/X.25 CRC-16 (CRC-16/X-25) over @p len bytes. */
-uint16_t protocore_nema_ts2_crc(const uint8_t *bytes, size_t len);
+uint16_t protocore_nema_ts2_crc(const uint8_t *bytes, embed_word len);
 
 /**
  * @brief Build a TS 2 SDLC frame: [address][control][frame_type][data...][FCS lo][FCS hi].
  * @return the frame length (3 + data_len + 2), or 0 on overflow / bad args.
  */
-size_t protocore_nema_ts2_build(uint8_t address, uint8_t control, uint8_t frame_type, const uint8_t *data,
-                                size_t data_len, uint8_t *out, size_t cap);
+embed_word protocore_nema_ts2_build(uint8_t address, uint8_t control, uint8_t frame_type, const uint8_t *data,
+                                    embed_word data_len, uint8_t *out, embed_word cap);
 
 /** @brief A parsed TS 2 frame (data points into the input). */
 typedef struct
@@ -53,11 +53,11 @@ typedef struct
     uint8_t control;
     uint8_t frame_type;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 } NemaTs2Frame;
 
 /** @brief Validate the FCS and parse a TS 2 frame. @return true if the CRC matches and it is well-formed. */
-embed_bool protocore_nema_ts2_parse(const uint8_t *frame, size_t len, NemaTs2Frame *out);
+embed_bool protocore_nema_ts2_parse(const uint8_t *frame, embed_word len, NemaTs2Frame *out);
 
 EMBED_END_DECLS
 

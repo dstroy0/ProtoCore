@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,8 +30,8 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
-    size_t pos;
+    embed_word cap;
+    embed_word pos;
     embed_bool error;
 } ProtobufWriterRow;
 
@@ -39,8 +39,8 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
-    size_t pos;
+    embed_word len;
+    embed_word pos;
 } ProtobufReaderRow;
 
 /**
@@ -98,7 +98,7 @@ static embed_bool writer_varint(uint8_t *work, uint64_t v)
         return EMBED_FALSE;
     }
     uint8_t tmp[PROTOCORE_PROTOBUF_VARINT_MAX];
-    size_t n = 0;
+    embed_word n = 0;
     do
     {
         uint8_t b = (uint8_t)(v & 0x7Fu);
@@ -121,7 +121,7 @@ static embed_bool writer_varint(uint8_t *work, uint64_t v)
 
 // Append the low n octets of v, least significant first, the layout I32 and I64 payloads take. The tag of the record
 // went before it. Thus the row is there and has no error.
-static embed_bool writer_le(uint8_t *work, uint64_t v, size_t n)
+static embed_bool writer_le(uint8_t *work, uint64_t v, embed_word n)
 {
     ProtobufWriterRow *w = writer_row(work);
     if (n > w->cap - w->pos)
@@ -129,7 +129,7 @@ static embed_bool writer_le(uint8_t *work, uint64_t v, size_t n)
         w->error = EMBED_TRUE;
         return EMBED_FALSE;
     }
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         w->buf[w->pos++] = (uint8_t)(v >> (8u * i));
     }
@@ -149,7 +149,7 @@ static embed_bool writer_tag(uint8_t *work, uint8_t wire_type)
 }
 
 // Append a LEN record: the tag, the length prefix varint, then len payload octets.
-static embed_bool writer_len(uint8_t *work, const uint8_t *data, size_t len)
+static embed_bool writer_len(uint8_t *work, const uint8_t *data, embed_word len)
 {
     if (!writer_tag(work, PROTOCORE_PROTOBUF_WT_LEN) || !writer_varint(work, (uint64_t)len))
     {
@@ -181,9 +181,9 @@ static embed_bool reader_varint(uint8_t *work, uint64_t *out)
         return EMBED_FALSE;
     }
     uint64_t v = 0;
-    size_t shift = 0;
-    size_t i = r->pos;
-    for (size_t b = 0; b < PROTOCORE_PROTOBUF_VARINT_MAX; b++)
+    embed_word shift = 0;
+    embed_word i = r->pos;
+    for (embed_word b = 0; b < PROTOCORE_PROTOBUF_VARINT_MAX; b++)
     {
         if (i >= r->len)
         {
@@ -204,7 +204,7 @@ static embed_bool reader_varint(uint8_t *work, uint64_t *out)
 
 // Take n little-endian octets at the row's cursor into *out and advance the cursor past them. The tag of the record
 // came off the same row. Thus the row is there and has octets.
-static embed_bool reader_le(uint8_t *work, size_t n, uint64_t *out)
+static embed_bool reader_le(uint8_t *work, embed_word n, uint64_t *out)
 {
     ProtobufReaderRow *r = reader_row(work);
     if (n > r->len - r->pos)
@@ -212,7 +212,7 @@ static embed_bool reader_le(uint8_t *work, size_t n, uint64_t *out)
         return EMBED_FALSE;
     }
     uint64_t v = 0;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         v |= (uint64_t)r->buf[r->pos + i] << (8u * i);
     }
@@ -450,8 +450,8 @@ void protocore_protobuf_read_record(uint8_t *work)
         if (reader_varint(work, &l) && l <= (uint64_t)(r->len - r->pos))
         {
             ProtobufV.record.data = r->buf + r->pos;
-            ProtobufV.record.len = (size_t)l;
-            r->pos += (size_t)l;
+            ProtobufV.record.len = (embed_word)l;
+            r->pos += (embed_word)l;
             ProtobufV.ok = EMBED_TRUE;
         }
         break;

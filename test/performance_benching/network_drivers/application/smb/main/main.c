@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SMB/NTLM codec (network_drivers/application/smb): the NTLMv2 authentication
@@ -32,7 +32,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("smb");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         uint8_t h[16];
         DBENCH_OP("protocore_ntlm_nt_hash (MD4)", 100000, {
             Ntlm.nt_hash(ntlm_work, "Passw0rd!", h);

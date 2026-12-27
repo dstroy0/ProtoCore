@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -82,7 +82,7 @@ void protocore_fdc2214_build_config(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Fdc2214V.build_config_args.buf;
-    size_t cap = Fdc2214V.build_config_args.cap;
+    embed_word cap = Fdc2214V.build_config_args.cap;
     uint16_t rcount = Fdc2214V.build_config_args.rcount;
     uint16_t settlecount = Fdc2214V.build_config_args.settlecount;
 
@@ -101,8 +101,8 @@ void protocore_fdc2214_build_config(const uint8_t *work)
         {FDC2214_REG_MUX_CONFIG, 0x020D},         // single channel CH0, 10 MHz deglitch
         {FDC2214_REG_CONFIG, 0x1E01},             // active CH0, internal ref, full current, start
     };
-    size_t o = 0;
-    for (size_t i = 0; i < sizeof(seq) / sizeof(seq[0]); i++)
+    embed_word o = 0;
+    for (embed_word i = 0; i < sizeof(seq) / sizeof(seq[0]); i++)
     {
         buf[o++] = (uint8_t)seq[i][0];
         buf[o++] = (uint8_t)(seq[i][1] >> 8);
@@ -196,8 +196,8 @@ void protocore_fdc2214_begin(uint8_t *work)
     Fdc2214V.build_config_args.rcount = rcount;
     Fdc2214V.build_config_args.settlecount = settlecount;
     protocore_fdc2214_build_config(work);
-    size_t n = Fdc2214V.n;
-    for (size_t i = 0; i + 3 <= n; i += 3)
+    embed_word n = Fdc2214V.n;
+    for (embed_word i = 0; i + 3 <= n; i += 3)
     {
         if (!write16(work, FDC2214_CTX(work)->config[i],
                      (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = &FDC2214_CTX(work)->config[i + 1],

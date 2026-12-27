@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -42,9 +42,9 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    void (*take)(const uint8_t *, HttpReq *, uint8_t *, const char *, size_t, const char *, size_t);
+    void (*take)(const uint8_t *, HttpReq *, uint8_t *, const char *, embed_word, const char *, embed_word);
     embed_bool (*end)(const uint8_t *, HttpReq *, uint8_t *, embed_bool);
-    void (*body)(const uint8_t *, HttpReq *, const uint8_t *, size_t, embed_bool);
+    void (*body)(const uint8_t *, HttpReq *, const uint8_t *, embed_word, embed_bool);
 } HttpFieldsNs;
 
 /**
@@ -58,8 +58,8 @@ typedef struct
  * @param value The value of the field, of @p value_len characters.
  * @param value_len The length of the value.
  */
-void protocore_http_fields_take(const uint8_t *work, HttpReq *req, uint8_t *seen, const char *name, size_t name_len,
-                                const char *value, size_t value_len);
+void protocore_http_fields_take(const uint8_t *work, HttpReq *req, uint8_t *seen, const char *name, embed_word name_len,
+                                const char *value, embed_word value_len);
 
 /**
  * @brief Give the verdict on the header section, and set @p seen to zero for the next one.
@@ -84,7 +84,8 @@ embed_bool protocore_http_fields_end(const uint8_t *work, HttpReq *req, uint8_t 
  * @param len How many bytes.
  * @param last The body ends with these bytes.
  */
-void protocore_http_fields_body(const uint8_t *work, HttpReq *req, const uint8_t *data, size_t len, embed_bool last);
+void protocore_http_fields_body(const uint8_t *work, HttpReq *req, const uint8_t *data, embed_word len,
+                                embed_bool last);
 
 /** @brief Module namespace. */
 PROTOCORE_NS HttpFieldsNs HttpFields PROTOCORE_UNUSED = {

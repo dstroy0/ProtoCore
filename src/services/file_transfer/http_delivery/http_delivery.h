@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -56,24 +56,24 @@ typedef struct
     uint32_t max_age_s;
     uint32_t swr_s;
     char *out;
-    size_t cap;
+    embed_word cap;
 } HttpDeliveryCacheControlArgs;
 
 /** @brief What sw_manifest takes: paths, n, ... */
 typedef struct
 {
     const char *const *paths; ///< asset paths to precache (borrowed)
-    size_t n;                 ///< number of paths
+    embed_word n;             ///< number of paths
     const char *version;      ///< cache version tag (busts the SW cache on change)
     char *out;
-    size_t cap;
+    embed_word cap;
 } HttpDeliverySwManifestArgs;
 
 /** @brief What serve_sw takes: paths, n, version. */
 typedef struct
 {
     const char *const *paths; ///< asset paths to precache (borrowed; must outlive the server)
-    size_t n;                 ///< number of paths (<= PROTOCORE_DELIVERY_PRECACHE_MAX)
+    embed_word n;             ///< number of paths (<= PROTOCORE_DELIVERY_PRECACHE_MAX)
     const char *version;      ///< cache version tag, e.g. a firmware version string
 } HttpDeliveryServeSwArgs;
 
@@ -128,7 +128,7 @@ typedef struct
     HttpDeliveryServeSwArgs serve_sw_args;
     embed_bool ok;
     DeliveryVerdict value;
-    size_t n;
+    embed_word n;
 } HttpDeliveryVars;
 
 /** @brief The operands and the outcome. */

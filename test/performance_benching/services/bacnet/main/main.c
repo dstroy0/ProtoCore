@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the BACnet/IP BVLC + NPDU codec (services/fieldbus/bacnet):
@@ -44,7 +44,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("bacnet");
-        volatile size_t sinkz = 0;
+        volatile embed_word sinkz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
         BacnetV.bvlc_build_args.buf = bvlc_buf;
@@ -57,7 +57,7 @@ void dbench_run(void)
         {
             uint8_t func;
             const uint8_t *p;
-            size_t plen;
+            embed_word plen;
             BacnetV.bvlc_parse_args.buf = bvlc_buf;
             BacnetV.bvlc_parse_args.len = sizeof(bvlc_buf);
             BacnetV.bvlc_parse_args.function = &func;

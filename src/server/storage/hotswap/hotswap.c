@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -342,14 +342,14 @@ void protocore_hotswap_state_name(const uint8_t *work)
 void protocore_hotswap_json(uint8_t *work)
 {
     char *out = HotswapV.json_args.out;
-    size_t cap = HotswapV.json_args.cap;
+    embed_word cap = HotswapV.json_args.cap;
 
     if (!out || cap == 0)
     {
         HotswapV.n = 0;
         return;
     }
-    size_t sb_out = 0;
+    embed_word sb_out = 0;
     sb_out =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "{\"storage\":\"");
     HotswapV.state_name_args.s = HOTSWAP_CTX(work)->core.state;
@@ -371,7 +371,7 @@ void protocore_hotswap_json(uint8_t *work)
         HotswapV.n = 0;
         return; // fail closed and not emit a truncated object
     }
-    HotswapV.n = (size_t)n;
+    HotswapV.n = (embed_word)n;
 }
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -63,8 +63,8 @@ EMBED_ENUM_BYTE(
  * @return send: bytes written, which must equal @p len, or < 0 on error.
  * @return recv: bytes read (> 0), or <= 0 on close, error or timeout.
  */
-typedef int (*SmtpSendFn)(void *ctx, const uint8_t *data, size_t len);
-typedef int (*SmtpRecvFn)(void *ctx, uint8_t *buf, size_t cap);
+typedef int (*SmtpSendFn)(void *ctx, const uint8_t *data, embed_word len);
+typedef int (*SmtpRecvFn)(void *ctx, uint8_t *buf, embed_word cap);
 
 /**
  * @brief Upgrade the live channel to TLS in place, after the server's 220 to STARTTLS

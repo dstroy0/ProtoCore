@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Modbus TCP / RTU slave core (services/fieldbus/modbus/modbus.h).
@@ -31,7 +31,7 @@ void tearDown(void)
 // Identifier plus the PDU (Modbus Messaging on TCP/IP V1.0b section 3.1.3).
 static uint8_t g_resp[MODBUS_ADU_MAX + 16];
 
-static size_t run_pdu(const uint8_t *pdu, size_t pdu_len, const uint8_t **out_pdu)
+static embed_word run_pdu(const uint8_t *pdu, embed_word pdu_len, const uint8_t **out_pdu)
 {
     uint8_t adu[MODBUS_ADU_MAX + 16];
     adu[0] = 0x12; // Transaction Identifier
@@ -48,7 +48,7 @@ static size_t run_pdu(const uint8_t *pdu, size_t pdu_len, const uint8_t **out_pd
     ModbusV.process_adu_args.resp = g_resp;
     ModbusV.process_adu_args.protocore_resp_cap = sizeof(g_resp);
     Modbus.process_adu(protocore_modbus_span());
-    size_t n = ModbusV.n;
+    embed_word n = ModbusV.n;
     if (n == 0)
     {
         return 0;
@@ -58,7 +58,7 @@ static size_t run_pdu(const uint8_t *pdu, size_t pdu_len, const uint8_t **out_pd
     TEST_ASSERT_EQUAL_HEX8(0x00, g_resp[2]);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_resp[3]);
     TEST_ASSERT_EQUAL_HEX8(0x07, g_resp[6]); // and so is the Unit Identifier
-    size_t declared = (size_t)((g_resp[4] << 8) | g_resp[5]);
+    embed_word declared = (embed_word)((g_resp[4] << 8) | g_resp[5]);
     TEST_ASSERT_EQUAL_UINT(n - 6, declared); // Length counts the unit id and the response PDU
     if (out_pdu)
     {
@@ -195,7 +195,7 @@ void test_unsupported_function_returns_illegal_function(void)
 {
     const uint8_t *rsp = NULL;
     static const uint8_t UNSUPPORTED[6] = {0x07, 0x08, 0x0B, 0x0C, 0x11, 0x14};
-    for (size_t i = 0; i < sizeof(UNSUPPORTED); i++)
+    for (embed_word i = 0; i < sizeof(UNSUPPORTED); i++)
     {
         uint8_t pdu[5] = {UNSUPPORTED[i], 0x00, 0x00, 0x00, 0x01};
         TEST_ASSERT_EQUAL_UINT(2u, run_pdu(pdu, sizeof(pdu), &rsp));
@@ -221,7 +221,7 @@ void test_quantity_bounds(void)
         {MODBUS_FC_READ_HOLDING_REGS, 125, 126, PROTOCORE_MODBUS_HOLDING_REGS},
         {MODBUS_FC_READ_INPUT_REGS, 125, 126, PROTOCORE_MODBUS_INPUT_REGS},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t pdu[5] = {CASES[i].fc, 0x00, 0x00, 0x00, 0x00};
         embed_bool is_bit = (CASES[i].fc == MODBUS_FC_READ_COILS || CASES[i].fc == MODBUS_FC_READ_DISCRETE_INPUTS);
@@ -240,7 +240,7 @@ void test_quantity_bounds(void)
         // off the end of this build's data model and is a data-address problem instead
         pdu[3] = (uint8_t)(CASES[i].hi_ok >> 8);
         pdu[4] = (uint8_t)CASES[i].hi_ok;
-        size_t n = run_pdu(pdu, sizeof(pdu), &rsp);
+        embed_word n = run_pdu(pdu, sizeof(pdu), &rsp);
         if (CASES[i].hi_ok > CASES[i].limit)
         {
             TEST_ASSERT_EQUAL_UINT(2u, n);
@@ -249,7 +249,7 @@ void test_quantity_bounds(void)
         else
         {
             uint8_t bytes = is_bit ? (uint8_t)((CASES[i].hi_ok + 7) / 8) : (uint8_t)(CASES[i].hi_ok * 2);
-            TEST_ASSERT_EQUAL_UINT((size_t)2 + bytes, n);
+            TEST_ASSERT_EQUAL_UINT((embed_word)2 + bytes, n);
             TEST_ASSERT_EQUAL_HEX8(CASES[i].fc, rsp[0]);
             TEST_ASSERT_EQUAL_HEX8(bytes, rsp[1]);
         }
@@ -434,7 +434,7 @@ void test_mbap_header_validation(void)
     TEST_ASSERT_EQUAL_UINT(0u, ModbusV.n);
 
     // a frame shorter than MBAP + a function code is not addressable at all
-    for (size_t n = 0; n < 8; n++)
+    for (embed_word n = 0; n < 8; n++)
     {
         ModbusV.process_adu_args.req = adu;
         ModbusV.process_adu_args.req_len = n;
@@ -544,10 +544,10 @@ void test_data_model_bounds_and_reset(void)
 // first. A frame that the server built itself must validate when it goes back in. An RS-485 peer
 // sees the address round trip and the low-byte-first order.
 #if PROTOCORE_ENABLE_MODBUS_RTU
-static uint16_t rtu_crc(const uint8_t *p, size_t n)
+static uint16_t rtu_crc(const uint8_t *p, embed_word n)
 {
     uint16_t crc = 0xFFFF;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         crc ^= p[i];
         for (int b = 0; b < 8; b++)
@@ -576,7 +576,7 @@ void test_rtu_frame_round_trip(void)
     ModbusV.rtu_process_adu_args.protocore_resp_cap = sizeof(resp);
     ModbusV.rtu_process_adu_args.my_addr = 0x11;
     Modbus.rtu_process_adu(protocore_modbus_span());
-    size_t n = ModbusV.n;
+    embed_word n = ModbusV.n;
     TEST_ASSERT_EQUAL_UINT(7u, n); // addr + fc + byte count + 2 data + 2 CRC
     TEST_ASSERT_EQUAL_HEX8(0x11, resp[0]);
     TEST_ASSERT_EQUAL_HEX8(0x03, resp[1]);
@@ -689,11 +689,11 @@ void test_a_short_pdu_is_an_illegal_data_value(void)
     };
     static uint8_t pdu[16];
     const uint8_t *rsp = NULL;
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pdu, .val = 0, .bytes = sizeof(pdu));
         pdu[0] = CASES[i].fc;
-        TEST_ASSERT_EQUAL_UINT(2u, run_pdu(pdu, (size_t)CASES[i].min_len - 1u, &rsp));
+        TEST_ASSERT_EQUAL_UINT(2u, run_pdu(pdu, (embed_word)CASES[i].min_len - 1u, &rsp));
         TEST_ASSERT_EQUAL_HEX8((uint8_t)(CASES[i].fc | 0x80u), rsp[0]);
         TEST_ASSERT_EQUAL_HEX8(MODBUS_EX_ILLEGAL_DATA_VALUE, rsp[1]);
     }
@@ -816,7 +816,7 @@ void test_write_callback_reports_the_other_writes(void)
 }
 
 // One request through process_adu with a response buffer of @p cap bytes. Gives the length of the response.
-static size_t run_cap(const uint8_t *pdu, size_t pdu_len, size_t cap)
+static embed_word run_cap(const uint8_t *pdu, embed_word pdu_len, embed_word cap)
 {
     static uint8_t adu[MODBUS_ADU_MAX];
     adu[0] = 0x00;
@@ -942,7 +942,7 @@ static void tcp_data(void)
 }
 
 // Puts a read of one holding register at @p addr, transaction @p tid, at @p at in g_wire. Gives the offset after it.
-static size_t wire_read_reg(size_t at, uint16_t tid, uint16_t addr)
+static embed_word wire_read_reg(embed_word at, uint16_t tid, uint16_t addr)
 {
     const uint8_t adu[12] = {(uint8_t)(tid >> 8),  (uint8_t)tid,  0x00, 0x00, 0x00, 0x06, 0x01, 0x03,
                              (uint8_t)(addr >> 8), (uint8_t)addr, 0x00, 0x01};
@@ -961,7 +961,7 @@ void test_modbus_tcp_answers_each_request_of_a_segment(void)
     ModbusV.set_holding_reg_args.value = 0xABCD;
     Modbus.set_holding_reg(protocore_modbus_span());
 
-    size_t n = wire_read_reg(0u, 0x0101u, 1u);
+    embed_word n = wire_read_reg(0u, 0x0101u, 1u);
     n = wire_read_reg(n, 0x0202u, 2u);
     TEST_ASSERT_EQUAL_size_t(n, host_peer_send(conn, g_wire, n));
     tcp_data();
@@ -977,7 +977,7 @@ void test_modbus_tcp_answers_each_request_of_a_segment(void)
 void test_modbus_tcp_waits_for_the_rest_of_a_request(void)
 {
     const int conn = tcp_begin();
-    const size_t n = wire_read_reg(0u, 0x0303u, 0u);
+    const embed_word n = wire_read_reg(0u, 0x0303u, 0u);
     TEST_ASSERT_EQUAL_size_t(5u, host_peer_send(conn, g_wire, 5u)); // less than the MBAP header
     tcp_data();
     TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());

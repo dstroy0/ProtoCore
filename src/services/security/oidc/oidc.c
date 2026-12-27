@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,12 +28,12 @@ EMBED_BEGIN_DECLS
 // The three parts of a JWS Compact Serialization (RFC 7515 sec 7.1), each with its count of characters.
 typedef struct
 {
-    const char *header;    ///< BASE64URL(UTF8(JWS Protected Header))
-    size_t header_len;     ///< the characters of the header part
-    const char *payload;   ///< BASE64URL(JWS Payload)
-    size_t payload_len;    ///< the characters of the payload part
-    const char *signature; ///< BASE64URL(JWS Signature)
-    size_t signature_len;  ///< the characters of the signature part
+    const char *header;       ///< BASE64URL(UTF8(JWS Protected Header))
+    embed_word header_len;    ///< the characters of the header part
+    const char *payload;      ///< BASE64URL(JWS Payload)
+    embed_word payload_len;   ///< the characters of the payload part
+    const char *signature;    ///< BASE64URL(JWS Signature)
+    embed_word signature_len; ///< the characters of the signature part
 } OidcCompact;
 
 // The regions of the temporary cell that a find takes. They are the base64url text of `n` or `e`, the octets of `n`,
@@ -88,7 +88,7 @@ static const uint8_t kUtf8Lead[5] = {0x00u, 0x00u, 0xC0u, 0xE0u, 0xF0u};
 static const char kDigits[] = "0123456789";
 
 // True when the @p vl octets at @p v are the @p wl octets of @p want.
-static embed_bool text_is(const char *v, size_t vl, const char *want, size_t wl)
+static embed_bool text_is(const char *v, embed_word vl, const char *want, embed_word wl)
 {
     return vl == wl && EMBED_CALL(memor.cmp, MemoriaCfg, .src = v, .other = want, .bytes = wl) == 0;
 }
@@ -102,7 +102,7 @@ static embed_bool octet_is(const char *p, const char *e, char octet)
 // The first octet of [p, e) that is no white space, or @p e.
 static const char *space_skip(const char *p, const char *e)
 {
-    return p + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = (size_t)(e - p), .other = kJsonSpace,
+    return p + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = (embed_word)(e - p), .other = kJsonSpace,
                           .other_cap = sizeof(kJsonSpace));
 }
 
@@ -114,8 +114,8 @@ static const char *string_end(const char *p, const char *e)
     const char *q = p;
     for (;;)
     {
-        q += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (size_t)(e - q), .other = kJsonStringStop,
-                        .other_cap = sizeof(kJsonStringStop));
+        q += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (embed_word)(e - q),
+                        .other = kJsonStringStop, .other_cap = sizeof(kJsonStringStop));
         if (octet_is(q, e, '"'))
         {
             return q;
@@ -132,13 +132,13 @@ static const char *string_end(const char *p, const char *e)
 // is no bracket of the value.
 static const char *value_end(const char *p, const char *e)
 {
-    size_t depth = 0u;
+    embed_word depth = 0u;
     do
     {
         if (depth != 0u)
         {
-            p += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (size_t)(e - p), .other = kJsonNestStop,
-                            .other_cap = sizeof(kJsonNestStop));
+            p += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (embed_word)(e - p),
+                            .other = kJsonNestStop, .other_cap = sizeof(kJsonNestStop));
         }
         if (octet_is(p, e, '"'))
         {
@@ -165,8 +165,8 @@ static const char *value_end(const char *p, const char *e)
         }
         else
         {
-            const size_t scalar = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (size_t)(e - p),
-                                             .other = kJsonScalarEnd, .other_cap = sizeof(kJsonScalarEnd));
+            const embed_word scalar = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (embed_word)(e - p),
+                                                 .other = kJsonScalarEnd, .other_cap = sizeof(kJsonScalarEnd));
             return scalar != 0u ? p + scalar : NULL;
         }
     } while (depth != 0u);
@@ -179,7 +179,7 @@ static const char *value_end(const char *p, const char *e)
 // can write both of them, for example in the profile that an issuer puts into a token.
 static const char *find_member(const char *s, const char *e, const char *name)
 {
-    const size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = OIDC_NAME_MAX);
+    const embed_word name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = OIDC_NAME_MAX);
     const char *p = space_skip(s, e);
     char before = '{'; // each member has the opening brace or a comma in front of it
     while (octet_is(p, e, before))
@@ -190,7 +190,7 @@ static const char *find_member(const char *s, const char *e, const char *name)
         {
             return NULL;
         }
-        const embed_bool same = text_is(p + 1, (size_t)(close - (p + 1)), name, name_len);
+        const embed_bool same = text_is(p + 1, (embed_word)(close - (p + 1)), name, name_len);
         p = space_skip(close + 1, e);
         if (!octet_is(p, e, ':'))
         {
@@ -215,7 +215,7 @@ static const char *find_member(const char *s, const char *e, const char *name)
 // Finds the JSON member @p name in [s, e). Where it finds the member, it sets *vstart and *vlen to the
 // extent of the value. The value type in *type is 's' for a string between its quotes, and 'n' for a
 // number with its leading '-'. It is 'a' for an array with its brackets.
-static embed_bool find_field(const char *s, const char *e, const char *name, const char **vstart, size_t *vlen,
+static embed_bool find_field(const char *s, const char *e, const char *name, const char **vstart, embed_word *vlen,
                              char *type)
 {
     // Set before the first guard. Thus every failure path leaves the out-params defined.
@@ -236,7 +236,7 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
             return EMBED_FALSE;
         }
         *vstart = p + 1;
-        *vlen = (size_t)(close - (p + 1));
+        *vlen = (embed_word)(close - (p + 1));
         *type = 's';
         return EMBED_TRUE;
     }
@@ -247,8 +247,8 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
         const char *q = p + 1;
         for (;;)
         {
-            q += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (size_t)(e - q), .other = kJsonArrayStop,
-                            .other_cap = sizeof(kJsonArrayStop));
+            q += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (embed_word)(e - q),
+                            .other = kJsonArrayStop, .other_cap = sizeof(kJsonArrayStop));
             if (q >= e || *q == '\0')
             {
                 return EMBED_FALSE;
@@ -256,7 +256,7 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
             if (*q == ']')
             {
                 *vstart = p;
-                *vlen = (size_t)(q - p + 1);
+                *vlen = (embed_word)(q - p + 1);
                 *type = 'a';
                 return EMBED_TRUE;
             }
@@ -275,15 +275,15 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
         {
             q++;
         }
-        const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = q, .cap = (size_t)(e - q),
-                                         .other = kDigits, .other_cap = sizeof(kDigits));
+        const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = q, .cap = (embed_word)(e - q),
+                                             .other = kDigits, .other_cap = sizeof(kDigits));
         if (digits == 0u)
         {
             return EMBED_FALSE; // a '-' alone is no number
         }
         q += digits;
         *vstart = p;
-        *vlen = (size_t)(q - p);
+        *vlen = (embed_word)(q - p);
         *type = 'n';
         return EMBED_TRUE;
     }
@@ -295,7 +295,7 @@ static embed_bool find_field(const char *s, const char *e, const char *name, con
 static embed_bool hex4(const char *p, uint32_t *out)
 {
     uint32_t value = 0u;
-    for (size_t k = 0u; k < 4u; k++)
+    for (embed_word k = 0u; k < 4u; k++)
     {
         const char *const at = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = kHexDigits,
                                                         .bytes = sizeof(kHexDigits) - 1u, .val = (uint8_t)p[k]);
@@ -303,7 +303,7 @@ static embed_bool hex4(const char *p, uint32_t *out)
         {
             return EMBED_FALSE;
         }
-        size_t digit = (size_t)(at - kHexDigits);
+        embed_word digit = (embed_word)(at - kHexDigits);
         if (digit >= 16u)
         {
             digit -= 6u;
@@ -318,7 +318,7 @@ static embed_bool hex4(const char *p, uint32_t *out)
 // code point. A \u escape of a high surrogate and a \u escape of a low surrogate give one code point (RFC 8259 sec 7,
 // RFC 2781 sec 2.2). Give the count of octets of the escape, or 0 for an escape that RFC 8259 does not define, a
 // surrogate without its pair, or \u0000. A C string cannot hold a NUL. Thus \u0000 is a refusal.
-static size_t json_escape(const char *p, size_t left, uint32_t *cp)
+static embed_word json_escape(const char *p, embed_word left, uint32_t *cp)
 {
     if (p[1] != 'u')
     {
@@ -352,9 +352,9 @@ static size_t json_escape(const char *p, size_t left, uint32_t *cp)
 
 // Write the code point @p cp in UTF-8 (RFC 3629 sec 3) at out[*o], and keep one octet for the terminator. Give false
 // when the octets do not fit in @p cap. Each continuation octet is a step of the encode, from the last to the first.
-static embed_bool utf8_put(char *out, size_t cap, size_t *o, uint32_t cp)
+static embed_bool utf8_put(char *out, embed_word cap, embed_word *o, uint32_t cp)
 {
-    size_t n = 1u;
+    embed_word n = 1u;
     if (cp >= 0x80u)
     {
         n = 2u;
@@ -371,7 +371,7 @@ static embed_bool utf8_put(char *out, size_t cap, size_t *o, uint32_t cp)
     {
         return EMBED_FALSE;
     }
-    for (size_t k = n - 1u; k > 0u; k--)
+    for (embed_word k = n - 1u; k > 0u; k--)
     {
         out[*o + k] = (char)(0x80u | (cp & 0x3Fu));
         cp >>= 6;
@@ -385,14 +385,14 @@ static embed_bool utf8_put(char *out, size_t cap, size_t *o, uint32_t cp)
 // comes from string_end(). Thus an octet follows each reverse solidus, and the text holds no NUL. Give false for an
 // escape that json_escape() refuses, a raw control octet, or a text that does not fit in @p cap. Each step of the loop
 // copies the run up to the next stop octet, and then decodes one escape. A decode never makes a text longer.
-static embed_bool json_unescape(const char *v, size_t vl, char *out, size_t cap, size_t *out_len)
+static embed_bool json_unescape(const char *v, embed_word vl, char *out, embed_word cap, embed_word *out_len)
 {
-    size_t o = 0u;
-    size_t i = 0u;
+    embed_word o = 0u;
+    embed_word i = 0u;
     for (;;)
     {
-        const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = v + i, .cap = vl - i,
-                                      .other = kJsonStringRaw, .other_cap = sizeof(kJsonStringRaw));
+        const embed_word run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = v + i, .cap = vl - i,
+                                          .other = kJsonStringRaw, .other_cap = sizeof(kJsonStringRaw));
         if (o + run >= cap)
         {
             return EMBED_FALSE;
@@ -411,7 +411,7 @@ static embed_bool json_unescape(const char *v, size_t vl, char *out, size_t cap,
             return EMBED_FALSE; // a raw control octet
         }
         uint32_t cp = 0u;
-        const size_t used = json_escape(v + i, vl - i, &cp);
+        const embed_word used = json_escape(v + i, vl - i, &cp);
         if (used == 0u || !utf8_put(out, cap, &o, cp))
         {
             return EMBED_FALSE;
@@ -422,17 +422,17 @@ static embed_bool json_unescape(const char *v, size_t vl, char *out, size_t cap,
 
 // Decode a string member into @p out (RFC 8259 sec 7). Give false if the member is absent, is not a string, does not
 // decode, or does not fit in @p cap. On false, @p out holds the empty string.
-static embed_bool get_str(const char *s, const char *e, const char *name, char *out, size_t cap)
+static embed_bool get_str(const char *s, const char *e, const char *name, char *out, embed_word cap)
 {
     out[0] = '\0';
     const char *v = NULL;
-    size_t vl = 0;
+    embed_word vl = 0;
     char t = '\0';
     if (!find_field(s, e, name, &v, &vl, &t) || t != 's')
     {
         return EMBED_FALSE;
     }
-    size_t n = 0u;
+    embed_word n = 0u;
     if (!json_unescape(v, vl, out, cap, &n))
     {
         out[0] = '\0';
@@ -446,14 +446,14 @@ static embed_bool get_str(const char *s, const char *e, const char *name, char *
 static embed_bool get_int64(const char *s, const char *e, const char *name, int64_t *out)
 {
     const char *v = NULL;
-    size_t vl = 0;
+    embed_word vl = 0;
     char t = '\0';
     if (!find_field(s, e, name, &v, &vl, &t) || t != 'n')
     {
         return EMBED_FALSE;
     }
     const embed_bool neg = *v == '-';
-    size_t i = 0u;
+    embed_word i = 0u;
     if (neg)
     {
         i = 1u;
@@ -484,14 +484,14 @@ static embed_bool get_int64(const char *s, const char *e, const char *name, int6
 // True when the JSON string text [v, v + vl) decodes to the @p wl octets of @p want (RFC 8259 sec 7). A decode never
 // makes a text longer. Thus a temporary cell of vl + 1 octets holds the decode, and the call gives the cell back before
 // it returns. A pool with no room gives false, and the token fails closed.
-static embed_bool json_text_is(const char *v, size_t vl, const char *want, size_t wl)
+static embed_bool json_text_is(const char *v, embed_word vl, const char *want, embed_word wl)
 {
     char *const cell = (char *)protocore_plain_guard()->temporary_buf_alloc(vl + 1u, protocore_plain_owner());
     if (!cell)
     {
         return EMBED_FALSE;
     }
-    size_t n = 0u;
+    embed_word n = 0u;
     const embed_bool same = json_unescape(v, vl, cell, vl + 1u, &n) && text_is(cell, n, want, wl);
     protocore_plain_guard()->buf_release(cell, protocore_plain_owner());
     return same;
@@ -502,13 +502,13 @@ static embed_bool json_text_is(const char *v, size_t vl, const char *want, size_
 static embed_bool aud_contains(const char *s, const char *e, const char *want)
 {
     const char *v = NULL;
-    size_t vl = 0;
+    embed_word vl = 0;
     char t = '\0';
     if (!find_field(s, e, "aud", &v, &vl, &t))
     {
         return EMBED_FALSE;
     }
-    const size_t wl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = vl + 1u);
+    const embed_word wl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = vl + 1u);
     if (t == 's')
     {
         return json_text_is(v, vl, want, wl);
@@ -524,13 +524,13 @@ static embed_bool aud_contains(const char *s, const char *e, const char *want)
     for (;;)
     {
         const char *const q =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (size_t)(end - p), .val = '"');
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (embed_word)(end - p), .val = '"');
         if (!q)
         {
             return EMBED_FALSE;
         }
         const char *const close = string_end(q + 1, end);
-        if (json_text_is(q + 1, (size_t)(close - (q + 1)), want, wl))
+        if (json_text_is(q + 1, (embed_word)(close - (q + 1)), want, wl))
         {
             return EMBED_TRUE;
         }
@@ -542,36 +542,36 @@ static embed_bool aud_contains(const char *s, const char *e, const char *want)
 static embed_bool str_member_is(const char *s, const char *e, const char *name, const char *want)
 {
     const char *v = NULL;
-    size_t vl = 0;
+    embed_word vl = 0;
     char t = '\0';
-    const size_t wl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = OIDC_NAME_MAX);
+    const embed_word wl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = OIDC_NAME_MAX);
     return find_field(s, e, name, &v, &vl, &t) && t == 's' && json_text_is(v, vl, want, wl);
 }
 
 // Split a JWS Compact Serialization (RFC 7515 sec 7.1) into its three parts. False unless there are
 // exactly two '.' separators and three non-empty parts.
-static embed_bool split_compact(const char *tok, size_t len, OidcCompact *parts)
+static embed_bool split_compact(const char *tok, embed_word len, OidcCompact *parts)
 {
     const char *d1 = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = tok, .bytes = len, .val = '.');
     if (!d1)
     {
         return EMBED_FALSE;
     }
-    size_t rem = len - (size_t)(d1 + 1 - tok);
+    embed_word rem = len - (embed_word)(d1 + 1 - tok);
     const char *d2 = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = d1 + 1, .bytes = rem, .val = '.');
     if (!d2)
     {
         return EMBED_FALSE;
     }
-    size_t rem2 = len - (size_t)(d2 + 1 - tok);
+    embed_word rem2 = len - (embed_word)(d2 + 1 - tok);
     if (EMBED_CALL(memor.chr, MemoriaCfg, .src = d2 + 1, .bytes = rem2, .val = '.'))
     {
         return EMBED_FALSE;
     }
     parts->header = tok;
-    parts->header_len = (size_t)(d1 - tok);
+    parts->header_len = (embed_word)(d1 - tok);
     parts->payload = d1 + 1;
-    parts->payload_len = (size_t)(d2 - d1 - 1);
+    parts->payload_len = (embed_word)(d2 - d1 - 1);
     parts->signature = d2 + 1;
     parts->signature_len = rem2;
     return parts->header_len && parts->payload_len && parts->signature_len;
@@ -579,7 +579,7 @@ static embed_bool split_compact(const char *tok, size_t len, OidcCompact *parts)
 
 // Decode the @p len base64url characters at @p src into @p dst, which holds @p cap octets. Give the count of octets,
 // or 0 when the text is not base64url or does not fit.
-static size_t url_decode(const uint8_t *work, const char *src, size_t len, uint8_t *dst, size_t cap)
+static embed_word url_decode(const uint8_t *work, const char *src, embed_word len, uint8_t *dst, embed_word cap)
 {
     Base64V.url_decode_args.src = src;
     Base64V.url_decode_args.src_len = len;
@@ -592,7 +592,7 @@ static size_t url_decode(const uint8_t *work, const char *src, size_t len, uint8
 // Right-align @p len decoded bytes into a fixed @p width big-endian field. A Base64urlUInt (RFC 7518
 // sec 2) omits leading zero octets and some encoders emit one. Thus both a short value and a single
 // leading zero fit. False if the value does not.
-static embed_bool right_align(const uint8_t *src, size_t len, uint8_t *dst, size_t width)
+static embed_bool right_align(const uint8_t *src, embed_word len, uint8_t *dst, embed_word width)
 {
     if (len > width)
     {
@@ -614,15 +614,15 @@ static embed_bool right_align(const uint8_t *src, size_t len, uint8_t *dst, size
 // Decode the base64url string member @p name of one JWK into @p width octets of @p field, right-aligned. The
 // regions of @p cell hold the text and the octets on the way.
 static embed_bool jwk_uint(const uint8_t *work, const char *s, const char *e, const char *name, uint8_t *cell,
-                           uint8_t *octets, size_t octets_cap, uint8_t *field, size_t width)
+                           uint8_t *octets, embed_word octets_cap, uint8_t *field, embed_word width)
 {
     char *const b64 = (char *)cell;
     if (!get_str(s, e, name, b64, OIDC_JWK_B64_LEN))
     {
         return EMBED_FALSE;
     }
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = b64, .cap = OIDC_JWK_B64_LEN);
-    const size_t n = url_decode(work, b64, len, octets, octets_cap);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = b64, .cap = OIDC_JWK_B64_LEN);
+    const embed_word n = url_decode(work, b64, len, octets, octets_cap);
     return n != 0u && right_align(octets, n, field, width);
 }
 
@@ -669,7 +669,7 @@ void protocore_oidc_token_kid(const uint8_t *work)
     {
         return;
     }
-    const size_t hn = url_decode(work, parts.header, parts.header_len, hdr, PROTOCORE_OIDC_HDR_LEN - 1u);
+    const embed_word hn = url_decode(work, parts.header, parts.header_len, hdr, PROTOCORE_OIDC_HDR_LEN - 1u);
     if (hn != 0u)
     {
         hdr[hn] = '\0';
@@ -692,7 +692,7 @@ static embed_bool jwks_select(const uint8_t *work, const char *want_kid, uint8_t
         return EMBED_FALSE;
     }
     const embed_bool named = want_kid && *want_kid;
-    size_t want_len = 0u;
+    embed_word want_len = 0u;
     if (named)
     {
         want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want_kid, .cap = PROTOCORE_OIDC_KID_LEN);
@@ -766,7 +766,7 @@ static embed_bool signature_holds(const OidcCompact *parts, const protocore_oidc
         .modulus = key->n, .modulus_len = sizeof(key->n), .exponent = key->e, .exponent_len = sizeof(key->e)};
     // Explicit casts: the text of the token is octets, and its end comes after its start.
     const RsaMessage message = {.text = (const uint8_t *)parts->header,
-                                .len = (size_t)(parts->payload + parts->payload_len - parts->header),
+                                .len = (embed_word)(parts->payload + parts->payload_len - parts->header),
                                 .digest = IDEMIP_SHA256_LEN};
     const embed_bool verified = rsa.pkcs1_verify(cell, &rsa_key, &message, sig, PROTOCORE_OIDC_RSA_BYTES);
     protocore_secure_guard()->buf_release(cell, protocore_secure_owner());
@@ -785,7 +785,7 @@ static protocore_oidc_result verify_parts(const uint8_t *work, const OidcCompact
 
     // JOSE Header: require `alg` == RS256 (RFC 7515 sec 4.1.1), which rejects alg:none and the
     // MAC-based algorithms of OIDC Core sec 3.1.3.7 step 8.
-    const size_t hn = url_decode(work, parts->header, parts->header_len, hdr, PROTOCORE_OIDC_HDR_LEN - 1u);
+    const embed_word hn = url_decode(work, parts->header, parts->header_len, hdr, PROTOCORE_OIDC_HDR_LEN - 1u);
     if (hn == 0u)
     {
         return PROTOCORE_OIDC_ERR_FORMAT;
@@ -813,7 +813,7 @@ static protocore_oidc_result verify_parts(const uint8_t *work, const OidcCompact
     }
 
     // JWS Payload: the Claims, trusted only now that the signature verifies.
-    const size_t pn = url_decode(work, parts->payload, parts->payload_len, pl, PROTOCORE_OIDC_MAX_LEN - 1u);
+    const embed_word pn = url_decode(work, parts->payload, parts->payload_len, pl, PROTOCORE_OIDC_MAX_LEN - 1u);
     if (pn == 0u)
     {
         return PROTOCORE_OIDC_ERR_FORMAT;
@@ -827,7 +827,8 @@ static protocore_oidc_result verify_parts(const uint8_t *work, const OidcCompact
     const char *const want_iss = OidcV.expect.iss;
     if (want_iss && *want_iss)
     {
-        const size_t want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want_iss, .cap = PROTOCORE_OIDC_ISS_LEN);
+        const embed_word want_len =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want_iss, .cap = PROTOCORE_OIDC_ISS_LEN);
         if (want_len >= PROTOCORE_OIDC_ISS_LEN || !get_str(ps, pe, "iss", iss, PROTOCORE_OIDC_ISS_LEN) ||
             !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = iss, .other = want_iss, .cap = want_len + 1u,
                         .ci = EMBED_FALSE))

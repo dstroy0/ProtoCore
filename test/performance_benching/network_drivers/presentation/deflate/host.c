@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the permessage-deflate codec (RFC 7692): Deflate.raw() + Inflate.raw(). They are the
@@ -39,10 +39,10 @@ int main(void)
 {
     static uint8_t dscratch[DEFLATE_SCRATCH_SIZE];
     static uint8_t iscratch[INFLATE_SCRATCH_SIZE];
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (MSG), .cap = MMGR_CARCER_MAX);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (MSG), .cap = MMGR_CARCER_MAX);
     uint8_t comp[512];
     uint8_t plain[512];
-    size_t clen = 0, plen = 0;
+    embed_word clen = 0, plen = 0;
 
     Deflate.raw(deflate_work, (const uint8_t *)MSG, n, comp, sizeof(comp), &clen, dscratch, DEFLATE_SCRATCH_SIZE);
     // The permessage-deflate extension (RFC 7692) strips the 00 00 FF FF sync-flush trailer on send. The receiver
@@ -61,7 +61,7 @@ int main(void)
         HBENCH_NS(
             200000,
             {
-                size_t o = 0;
+                embed_word o = 0;
                 DeflateResult deflate_value = Deflate.raw(deflate_work, (const uint8_t *)MSG, n, comp, sizeof(comp), &o,
                                                           dscratch, DEFLATE_SCRATCH_SIZE);
                 sink += (int)deflate_value;

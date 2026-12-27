@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OPC UA Binary client codec (services/opcua/opcua_client). It times the
@@ -67,10 +67,10 @@ void dbench_run(void)
 
     // ---- Prepare a wire-accurate ReadResponse for the on_read parser (server builder, once) ----
     static uint8_t read_resp[256];
-    size_t read_resp_len = 0;
+    embed_word read_resp_len = 0;
     {
         uint8_t rq[256];
-        size_t rn = protocore_opcua_client_read(&c, items, 2, rq, sizeof(rq));
+        embed_word rn = protocore_opcua_client_read(&c, items, 2, rq, sizeof(rq));
         OpcUaReadRequest rr;
         if (rn > 0 && protocore_opcua_parse_read(rq, rn, &rr))
         {
@@ -89,10 +89,10 @@ void dbench_run(void)
 
     // ---- Prepare a wire-accurate BrowseResponse for the on_browse parser (server builder, once) ----
     static uint8_t browse_resp[512];
-    size_t browse_resp_len = 0;
+    embed_word browse_resp_len = 0;
     {
         uint8_t bq[256];
-        size_t bn = protocore_opcua_client_browse(&c, 0, 85, bq, sizeof(bq));
+        embed_word bn = protocore_opcua_client_browse(&c, 0, 85, bq, sizeof(bq));
         OpcUaBrowseRequest br;
         if (bn > 0 && protocore_opcua_parse_browse(bq, bn, &br))
         {
@@ -104,7 +104,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("opcua_client");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile int32_t isink = 0;
 
         // Request builders (little-endian encode into a caller buffer, then patch the frame size).

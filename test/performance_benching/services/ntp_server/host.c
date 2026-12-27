@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the NTP server (RFC 5905 server mode). The call protocore_ntp_server_build_response()
@@ -42,7 +42,7 @@ int main(void)
 
     // build one mode-4 server reply per client request (the whole per-query server cost).
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         NtpServerV.build_response_args.req = req;
         NtpServerV.build_response_args.req_len = sizeof(req);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -152,7 +152,7 @@ void protocore_roam_parse_neighbor_report(const uint8_t *work)
 {
     (void)work;
     const uint8_t *elems = RoamV.nr.elems;
-    const size_t len = RoamV.nr.len;
+    const embed_word len = RoamV.nr.len;
     protocore_roam_neighbor *out = RoamV.nr.out;
     const uint8_t max = RoamV.nr.max;
 
@@ -162,7 +162,7 @@ void protocore_roam_parse_neighbor_report(const uint8_t *work)
         return;
     }
     uint8_t count = 0;
-    size_t off = 0;
+    embed_word off = 0;
     while (off + 2 <= len && count < max) // element header: Element ID + Length
     {
         const uint8_t id = elems[off];
@@ -179,7 +179,7 @@ void protocore_roam_parse_neighbor_report(const uint8_t *work)
             out[count].rssi_dbm = PROTOCORE_ROAM_RSSI_UNKNOWN;
             count++;
         }
-        off += (size_t)2 + elen; // step over this element, matched or not
+        off += (embed_word)2 + elen; // step over this element, matched or not
     }
     RoamV.n = count;
 }
@@ -188,7 +188,7 @@ void protocore_roam_parse_btm_request(const uint8_t *work)
 {
     (void)work;
     const uint8_t *frame = RoamV.btm.frame;
-    const size_t len = RoamV.btm.len;
+    const embed_word len = RoamV.btm.len;
     protocore_roam_btm *out = &RoamV.hint;
 
     RoamV.ok = EMBED_FALSE;
@@ -204,7 +204,7 @@ void protocore_roam_parse_btm_request(const uint8_t *work)
     RoamV.ok = EMBED_TRUE;
 
     // Step past the optional fields to the BSS Transition Candidate List Entries.
-    size_t off = PROTOCORE_ROAM_BTM_FIXED_LEN;
+    embed_word off = PROTOCORE_ROAM_BTM_FIXED_LEN;
     if (mode & PROTOCORE_ROAM_BTM_TERM_INCL) // BSS Termination Duration
     {
         off += PROTOCORE_ROAM_BTM_TERM_LEN;
@@ -215,7 +215,7 @@ void protocore_roam_parse_btm_request(const uint8_t *work)
         {
             return; // a truncated tail leaves the Request Mode flags above standing
         }
-        off += (size_t)1 + frame[off];
+        off += (embed_word)1 + frame[off];
     }
     // The first Neighbor Report element of the Preferred Candidate List is the highest-preference target.
     if ((mode & PROTOCORE_ROAM_BTM_PREF_LIST) && off + 2 + PROTOCORE_ROAM_BSSID_LEN <= len &&

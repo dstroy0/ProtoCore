@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // network/network.c (RFC 4253 sec 4): the binding between an SSH entry and the byte stream under it.
@@ -50,7 +50,7 @@ static embed_bool net_owns(uint8_t ssh_slot, uint8_t conn_slot)
     return SshNetworkV.ok;
 }
 
-static int net_write_msg(uint8_t ssh_slot, const uint8_t *msg, size_t len)
+static int net_write_msg(uint8_t ssh_slot, const uint8_t *msg, embed_word len)
 {
     SshNetworkV.ssh_slot = ssh_slot;
     SshNetworkV.msg.payload = msg;
@@ -59,7 +59,7 @@ static int net_write_msg(uint8_t ssh_slot, const uint8_t *msg, size_t len)
     return SshNetworkV.i32;
 }
 
-static int net_write_msg_at(uint8_t ssh_slot, size_t plen)
+static int net_write_msg_at(uint8_t ssh_slot, embed_word plen)
 {
     SshNetworkV.ssh_slot = ssh_slot;
     SshNetworkV.msg.plen = plen;
@@ -67,7 +67,7 @@ static int net_write_msg_at(uint8_t ssh_slot, size_t plen)
     return SshNetworkV.i32;
 }
 
-static uint8_t *net_payload_region(uint8_t ssh_slot, size_t *cap)
+static uint8_t *net_payload_region(uint8_t ssh_slot, embed_word *cap)
 {
     SshNetworkV.ssh_slot = ssh_slot;
     SshNetwork.payload_region(protocore_ssh_network_span());
@@ -230,7 +230,7 @@ void test_a_released_slot_can_be_rebound(void)
 
 void test_no_payload_region_without_a_stream(void)
 {
-    size_t cap = 0xFFFFu;
+    embed_word cap = 0xFFFFu;
     TEST_ASSERT_NULL(net_payload_region(0, &cap));
 }
 
@@ -244,7 +244,7 @@ void test_no_write_without_a_stream(void)
 void test_no_write_past_the_pool(void)
 {
     const uint8_t msg[] = {1, 2, 3, 4, 5};
-    size_t cap = 0;
+    embed_word cap = 0;
     TEST_ASSERT_NULL(net_payload_region(MAX_SSH_CONNS, &cap));
     TEST_ASSERT_EQUAL_INT(-1, net_write_msg(MAX_SSH_CONNS, msg, sizeof(msg)));
     TEST_ASSERT_EQUAL_INT(-1, net_write_msg_at(MAX_SSH_CONNS, sizeof(msg)));
@@ -344,7 +344,7 @@ void test_a_channel_takes_only_a_valid_socket(void)
         uint32_t channel;
         int cid;
     } REFUSED[] = {{MAX_SSH_CONNS, 0u, 0}, {0u, PROTOCORE_SSH_MAX_CHANNELS, 0}, {0u, 0u, -1}};
-    for (size_t k = 0u; k < sizeof(REFUSED) / sizeof(REFUSED[0]); k++)
+    for (embed_word k = 0u; k < sizeof(REFUSED) / sizeof(REFUSED[0]); k++)
     {
         SshNetworkV.ssh_slot = REFUSED[k].ssh_slot;
         SshNetworkV.stream.channel = REFUSED[k].channel;
@@ -381,10 +381,10 @@ void test_a_channel_takes_only_a_valid_socket(void)
 // ---------------------------------------------------------------------------
 
 // The offset of @p needle in the first @p len octets of @p hay, or -1.
-static long find_octets(const uint8_t *hay, size_t len, const char *needle)
+static long find_octets(const uint8_t *hay, embed_word len, const char *needle)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = needle, .cap = 64u);
-    for (size_t at = 0u; at + n <= len; at++)
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = needle, .cap = 64u);
+    for (embed_word at = 0u; at + n <= len; at++)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = hay + at, .other = needle, .bytes = n) == 0)
         {
@@ -438,7 +438,7 @@ static void a_full_socket_keeps_the_packet(int conn)
 {
     static const uint8_t FIRST[] = {SSH_MSG_IGNORE, 'f', 'i', 'r', 's', 't'};
     static const uint8_t AFTER[] = {SSH_MSG_IGNORE, 'a', 'f', 't', 'e', 'r'};
-    size_t cap = 0u;
+    embed_word cap = 0u;
     TEST_ASSERT_EQUAL_INT(0, net_write_msg(0, FIRST, sizeof(FIRST)));
     TEST_ASSERT_TRUE_MESSAGE(ssh_pkt[0].tx_ready, "the packet is lost");
     const uint32_t seq = ssh_pkt[0].seq_no_send;
@@ -452,13 +452,13 @@ static void a_full_socket_keeps_the_packet(int conn)
     TEST_ASSERT_EQUAL_INT(0, net_write_msg(0, AFTER, sizeof(AFTER)));
     TEST_ASSERT_FALSE(wire_is_busy(0));
     host_peer_pump();
-    size_t len = 0u;
+    embed_word len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&len);
     const long first = find_octets(sent, len, "first");
     const long after = find_octets(sent, len, "after");
     TEST_ASSERT_TRUE_MESSAGE(first >= 0, "the packet that waited never went out");
     TEST_ASSERT_TRUE_MESSAGE(after > first, "the later packet went out first");
-    TEST_ASSERT_EQUAL_INT(-1, find_octets(sent + first + 5, len - (size_t)first - 5u, "first"));
+    TEST_ASSERT_EQUAL_INT(-1, find_octets(sent + first + 5, len - (embed_word)first - 5u, "first"));
 }
 
 // RFC 4253 sec 6.4: the sequence number counts a packet that this end framed. With a short send window, the packet
@@ -489,7 +489,7 @@ void test_the_drain_sends_a_packet_in_parts(void)
     SshNetwork.tx_drain(protocore_ssh_network_span());
     TEST_ASSERT_FALSE(ssh_pkt[0].tx_ready);
     host_peer_pump();
-    size_t len = 0u;
+    embed_word len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&len);
     TEST_ASSERT_TRUE(find_octets(sent, len, "parts") >= 0);
 }
@@ -525,11 +525,11 @@ void test_a_direct_write_sends_the_packet_that_waits_in_the_wire_first(void)
     SshNetwork.tx_drain(protocore_ssh_network_span());
     host_peer_pump();
 
-    size_t len = 0u;
+    embed_word len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&len);
     const long first = find_octets(sent, len, "waits");
     const long second = find_octets(sent, len, "direct");
     TEST_ASSERT_TRUE_MESSAGE(first >= 0, "the packet that waited in the wire never went out");
     TEST_ASSERT_TRUE_MESSAGE(second > first, "the direct write went out before the packet that waited");
-    TEST_ASSERT_EQUAL_INT(-1, find_octets(sent + second + 6, len - (size_t)second - 6u, "direct"));
+    TEST_ASSERT_EQUAL_INT(-1, find_octets(sent + second + 6, len - (embed_word)second - 6u, "direct"));
 }

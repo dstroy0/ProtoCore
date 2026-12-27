@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 // Test tooling only, NOT part of the library; builds against Oryx CycloneSSH/CycloneCRYPTO
 // (GPLv2), fetched at run time by run_interop.sh - never vendored here.
@@ -155,7 +155,7 @@ error_t socketConnect(Socket *socket, const IpAddr *remoteIpAddr, uint16_t remot
     return ERROR_CONNECTION_FAILED;
 }
 
-error_t socketSend(Socket *socket, const void *data, size_t length, size_t *written, uint_t flags)
+error_t socketSend(Socket *socket, const void *data, embed_word length, embed_word *written, uint_t flags)
 {
     ssize_t n;
 
@@ -171,7 +171,7 @@ error_t socketSend(Socket *socket, const void *data, size_t length, size_t *writ
     {
         if (written != NULL)
         {
-            *written = (size_t)n;
+            *written = (embed_word)n;
         }
         return NO_ERROR;
     }
@@ -193,7 +193,7 @@ error_t socketSend(Socket *socket, const void *data, size_t length, size_t *writ
     return ERROR_WRITE_FAILED;
 }
 
-error_t socketReceive(Socket *socket, void *data, size_t size, size_t *received, uint_t flags)
+error_t socketReceive(Socket *socket, void *data, embed_word size, embed_word *received, uint_t flags)
 {
     if (socket == NULL || socket->fd < 0)
     {
@@ -212,7 +212,7 @@ error_t socketReceive(Socket *socket, void *data, size_t size, size_t *received,
     {
         char brk = (char)(flags & 0xFF);
         uint8_t *out = (uint8_t *)data;
-        size_t i;
+        embed_word i;
 
         for (i = 0; i < size; i++)
         {
@@ -257,7 +257,7 @@ error_t socketReceive(Socket *socket, void *data, size_t size, size_t *received,
 
         if (n > 0)
         {
-            *received = (size_t)n;
+            *received = (embed_word)n;
             return NO_ERROR;
         }
         if (n == 0)

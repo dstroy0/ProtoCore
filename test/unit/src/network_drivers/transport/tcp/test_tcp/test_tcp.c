@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/transport/tcp/tcp.h, the table that joins the halves of the transport.
@@ -323,7 +323,7 @@ void test_sndbuf_reports_the_room_the_stack_offers(void)
 void test_send_and_send_flush_both_reach_the_wire(void)
 {
     (void)arm_slot(0);
-    size_t before = tcp_captured_len();
+    embed_word before = tcp_captured_len();
 
     ConnPoolV.slot = 0;
     ConnPoolV.io.data = "AB";
@@ -344,7 +344,7 @@ void test_send_and_send_flush_both_reach_the_wire(void)
 void test_raw_send_writes_to_a_control_block_with_no_slot(void)
 {
     (void)arm_slot(0); // raw_send sends only from a block that an entry holds
-    size_t before = tcp_captured_len();
+    embed_word before = tcp_captured_len();
 
     ConnPoolV.pcb = conn_pool[0].pcb;
     ConnPoolV.io.data = "RAW";
@@ -551,7 +551,7 @@ void test_a_second_connection_runs_while_the_first_retransmits_in_last_ack(void)
         ConnPoolV.slot = 0;
         Tcp.conn->ack_consumed(g_conn);
 
-        const size_t before = tcp_captured_len();
+        const embed_word before = tcp_captured_len();
         ConnPoolV.slot = 0;
         ConnPoolV.io.data = "reply";
         ConnPoolV.io.len = 5;

@@ -39,7 +39,7 @@ void tearDown(void)
 
 static char g_accept[PROTOCORE_WS_ACCEPT_CAP];
 
-static const char *accept_for(const char *key, char *out, size_t cap)
+static const char *accept_for(const char *key, char *out, embed_word cap)
 {
     WsClientV.handshake.key = key;
     WsClientV.handshake.accept = out;
@@ -48,8 +48,8 @@ static const char *accept_for(const char *key, char *out, size_t cap)
     return out;
 }
 
-static size_t build_handshake(uint8_t *out, size_t cap, const char *host, const char *resource, const char *key,
-                              const char *subprotocol)
+static embed_word build_handshake(uint8_t *out, embed_word cap, const char *host, const char *resource, const char *key,
+                                  const char *subprotocol)
 {
     WsClientV.handshake.host = host;
     WsClientV.handshake.resource_name = resource;
@@ -71,7 +71,7 @@ static embed_bool check_response(const char *response, const char *accept)
     WsClientV.buf.avail = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (response), .cap = MMGR_CARCER_MAX);
     if (accept)
     {
-        size_t i = 0;
+        embed_word i = 0;
         for (; accept[i] && i + 1 < sizeof(g_expect); i++)
         {
             g_expect[i] = accept[i];
@@ -83,8 +83,8 @@ static embed_bool check_response(const char *response, const char *accept)
     return WsClientV.ok;
 }
 
-static size_t build_frame(uint8_t *out, size_t cap, uint8_t opcode, const uint8_t *payload, size_t len,
-                          const uint8_t *mask)
+static embed_word build_frame(uint8_t *out, embed_word cap, uint8_t opcode, const uint8_t *payload, embed_word len,
+                              const uint8_t *mask)
 {
     WsClientV.buf.out = out;
     WsClientV.buf.cap = cap;
@@ -96,7 +96,7 @@ static size_t build_frame(uint8_t *out, size_t cap, uint8_t opcode, const uint8_
     return WsClientV.n;
 }
 
-static embed_bool parse_frame(const uint8_t *in, size_t avail)
+static embed_bool parse_frame(const uint8_t *in, embed_word avail)
 {
     WsClientV.buf.in = in;
     WsClientV.buf.avail = avail;
@@ -148,28 +148,28 @@ void test_rfc6455_accept_for_the_published_key(void)
 void test_rfc6455_opening_handshake_fields(void)
 {
     uint8_t buf[256];
-    const size_t n = build_handshake(buf, sizeof(buf), "example.com", "/chat", "dGhlIHNhbXBsZSBub25jZQ==", NULL);
+    const embed_word n = build_handshake(buf, sizeof(buf), "example.com", "/chat", "dGhlIHNhbXBsZSBub25jZQ==", NULL);
     TEST_ASSERT_TRUE(n > 0);
     buf[n] = '\0';
     const char *s = (const char *)buf;
 
     TEST_ASSERT_EQUAL_INT(0, (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (s), .other = ("GET /chat HTTP/1.1\r\n"),
-                                         .cap = (20), .ci = EMBED_FALSE) < (size_t)(20)));
+                                         .cap = (20), .ci = EMBED_FALSE) < (embed_word)(20)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
-                                    .other = ("\r\nHost: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\r\nHost: example.com\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
-                                    .other = ("\r\nUpgrade: websocket\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\r\nUpgrade: websocket\r\n"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
-                                    .other = ("\r\nConnection: Upgrade\r\n"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"),
-                                                     .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
-                                    .other = ("\r\nSec-WebSocket-Version: 13\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\r\nConnection: Upgrade\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
+        .other = ("\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX,
+        .other = ("\r\nSec-WebSocket-Version: 13\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)));
     // The empty line is the last thing in the request.
     TEST_ASSERT_EQUAL_INT(0, (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (s + n - 4), .other = ("\r\n\r\n"),
                                           .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE)));
@@ -180,24 +180,25 @@ void test_rfc6455_opening_handshake_fields(void)
 void test_subprotocol_is_offered_only_when_named(void)
 {
     uint8_t buf[256];
-    size_t n = build_handshake(buf, sizeof(buf), "router.example", "/ws", "dGhlIHNhbXBsZSBub25jZQ==", "wamp.2.json");
+    embed_word n =
+        build_handshake(buf, sizeof(buf), "router.example", "/ws", "dGhlIHNhbXBsZSBub25jZQ==", "wamp.2.json");
     TEST_ASSERT_TRUE(n > 0);
     buf[n] = '\0';
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = ((const char *)buf), .cap = MMGR_CARCER_MAX,
         .other = ("\r\nSec-WebSocket-Protocol: wamp.2.json\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     n = build_handshake(buf, sizeof(buf), "example.com", "/chat", "dGhlIHNhbXBsZSBub25jZQ==", NULL);
     buf[n] = '\0';
-    TEST_ASSERT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((const char *)buf), .cap = MMGR_CARCER_MAX,
-                                    .other = ("Sec-WebSocket-Protocol"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((const char *)buf),
+                                                        .cap = MMGR_CARCER_MAX, .other = ("Sec-WebSocket-Protocol"),
+                                                        .other_cap = MMGR_CARCER_MAX)));
 
     n = build_handshake(buf, sizeof(buf), "example.com", "/chat", "dGhlIHNhbXBsZSBub25jZQ==", "");
     buf[n] = '\0';
-    TEST_ASSERT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((const char *)buf), .cap = MMGR_CARCER_MAX,
-                                    .other = ("Sec-WebSocket-Protocol"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = ((const char *)buf),
+                                                        .cap = MMGR_CARCER_MAX, .other = ("Sec-WebSocket-Protocol"),
+                                                        .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 6455 sec 4.1: the client must fail the connection unless the response is 101 and its
@@ -269,7 +270,7 @@ void test_rfc6455_masked_text_frame(void)
     static const uint8_t MASK[4] = {0x37, 0xfa, 0x21, 0x3d};
     static const uint8_t WANT[] = {0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58};
     uint8_t buf[32];
-    const size_t n = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_TEXT, (const uint8_t *)"Hello", 5, MASK);
+    const embed_word n = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_TEXT, (const uint8_t *)"Hello", 5, MASK);
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
 }
@@ -326,12 +327,12 @@ void test_rfc6455_control_frames(void)
     static const uint8_t MASK[4] = {0x37, 0xfa, 0x21, 0x3d};
     static const uint8_t PONG[] = {0x8a, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58};
     uint8_t buf[32];
-    const size_t n = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_PONG, (const uint8_t *)"Hello", 5, MASK);
+    const embed_word n = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_PONG, (const uint8_t *)"Hello", 5, MASK);
     TEST_ASSERT_EQUAL_size_t(sizeof(PONG), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PONG, buf, sizeof(PONG));
 
     // A Close frame with no Application data: sec 5.5.1 allows an empty body.
-    const size_t c = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_CLOSE, NULL, 0, MASK);
+    const embed_word c = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_CLOSE, NULL, 0, MASK);
     TEST_ASSERT_EQUAL_size_t(6, c); // 2 header octets and the 4-octet Masking-key
     TEST_ASSERT_EQUAL_HEX8(0x88, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x80, buf[1]);
@@ -350,7 +351,7 @@ void test_rfc6455_payload_length_forms(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)('a'), .bytes = (sizeof(payload)));
 
     // 125 octets: the last length that fits the 7-bit field.
-    size_t n = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_BINARY, payload, 125, MASK);
+    embed_word n = build_frame(buf, sizeof(buf), (uint8_t)WSC_OP_BINARY, payload, 125, MASK);
     TEST_ASSERT_EQUAL_size_t(2 + 4 + 125, n);
     TEST_ASSERT_EQUAL_HEX8(0x82, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x80 | 125, buf[1]);
@@ -373,7 +374,7 @@ void test_rfc6455_256_octet_frame(void)
     static const uint8_t MASK[4] = {0, 0, 0, 0};
     static uint8_t out[300];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pl256), .val = (uint8_t)(0x5A), .bytes = (sizeof(g_pl256)));
-    const size_t n = build_frame(out, sizeof(out), (uint8_t)WSC_OP_BINARY, g_pl256, sizeof(g_pl256), MASK);
+    const embed_word n = build_frame(out, sizeof(out), (uint8_t)WSC_OP_BINARY, g_pl256, sizeof(g_pl256), MASK);
     TEST_ASSERT_EQUAL_size_t(2 + 2 + 4 + 256, n);
     TEST_ASSERT_EQUAL_HEX8(0x82, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0xFE, out[1]);
@@ -402,7 +403,8 @@ void test_rfc6455_64kib_frame(void)
     static const uint8_t MASK[4] = {1, 2, 3, 4};
     static const uint8_t LEN64[8] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pl64k), .val = (uint8_t)(0x11), .bytes = (sizeof(g_pl64k)));
-    const size_t n = build_frame(g_out64k, sizeof(g_out64k), (uint8_t)WSC_OP_BINARY, g_pl64k, sizeof(g_pl64k), MASK);
+    const embed_word n =
+        build_frame(g_out64k, sizeof(g_out64k), (uint8_t)WSC_OP_BINARY, g_pl64k, sizeof(g_pl64k), MASK);
     TEST_ASSERT_EQUAL_size_t(2 + 8 + 4 + 65536, n);
     TEST_ASSERT_EQUAL_HEX8(0x82, g_out64k[0]);
     TEST_ASSERT_EQUAL_HEX8(0xFF, g_out64k[1]); // MASK set, Payload len 127
@@ -442,7 +444,7 @@ void test_parse_refuses_an_incomplete_frame(void)
 
 // RFC 6455 sec 5.2 gives the 64-bit length its most significant bit as 0 and lets it name more
 // octets than any buffer on a constrained part holds. Anything above 32 bits is refused rather
-// than truncated into a size_t.
+// than truncated into an embed_word.
 void test_parse_refuses_an_oversized_payload_length(void)
 {
     static const uint8_t OVERSIZE[] = {0x82, 127, 0x00, 0x00, 0x00, 0x01, 0, 0, 0, 0}; // 2^32
@@ -520,11 +522,11 @@ void test_a_request_with_a_bad_part_is_not_built(void)
     uint8_t out[256];
     static const char *const HOSTS[] = {"", "a b", "h\r\nX: y", "h/p", "h\x80"};
     static const char *const PATHS[] = {"", "chat", "/a b", "/a#b", "/a\r\nX: y", "/\xC3\xA9"};
-    for (size_t index = 0u; index < sizeof(HOSTS) / sizeof(HOSTS[0]); index++)
+    for (embed_word index = 0u; index < sizeof(HOSTS) / sizeof(HOSTS[0]); index++)
     {
         TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), HOSTS[index], "/", "k", NULL));
     }
-    for (size_t index = 0u; index < sizeof(PATHS) / sizeof(PATHS[0]); index++)
+    for (embed_word index = 0u; index < sizeof(PATHS) / sizeof(PATHS[0]); index++)
     {
         TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), "h", PATHS[index], "k", NULL));
     }
@@ -537,7 +539,7 @@ void test_a_list_of_subprotocols_that_breaks_a_rule_is_not_sent(void)
 {
     uint8_t out[256];
     static const char *const LISTS[] = {"a,,b", "a,", ",a", "a b", "a;b", "a\r\nX: y", "chat, mqtt, chat", " "};
-    for (size_t index = 0u; index < sizeof(LISTS) / sizeof(LISTS[0]); index++)
+    for (embed_word index = 0u; index < sizeof(LISTS) / sizeof(LISTS[0]); index++)
     {
         TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), "h", "/", "k", LISTS[index]));
     }

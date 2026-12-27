@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SDI-12 sensor-bus codec (server/peripherals/sdi12): the command
@@ -26,7 +26,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("sdi12");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         static char buf[32];
         // Every entry call stays inside DBENCH_OP so the timed loop measures the codec, not the
         // read that follows it. The args do not vary across iterations. Thus they are staged once.
@@ -45,7 +45,7 @@ void dbench_run(void)
         Sdi12V.parse_measure_args.num_values = &nval;
         DBENCH_OP("Sdi12.parse_measure", 200000, (Sdi12.parse_measure(sdi12_work), sink += Sdi12V.ok));
         float vals[8];
-        size_t n;
+        embed_word n;
         Sdi12V.parse_values_args.resp = values_resp;
         Sdi12V.parse_values_args.len = sizeof(values_resp) - 1;
         Sdi12V.parse_values_args.out = vals;

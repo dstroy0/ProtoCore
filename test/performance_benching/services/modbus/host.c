@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the Modbus TCP slave codec (Modbus Application Protocol). The call Modbus.process_adu
@@ -65,7 +65,7 @@ int main(void)
     hbench_header();
 
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         ModbusV.process_adu_args.req = rd8;
         ModbusV.process_adu_args.req_len = sizeof(rd8);
@@ -77,7 +77,7 @@ int main(void)
         (void)sink;
     }
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         ModbusV.process_adu_args.req = wr2;
         ModbusV.process_adu_args.req_len = sizeof(wr2);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -83,8 +83,9 @@ void test_ap_only_matches_on_ap()
     on_http_iface("/cfg", HTTP_GET, h_ok, PROTOCORE_IF_WIFI_AP);
     const char *r = do_req(PROTOCORE_IF_WIFI_AP, "GET /cfg HTTP/1.1\r\n\r\n");
     TEST_ASSERT_TRUE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
+                                           .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_ap_only_hidden_on_sta()
@@ -92,8 +93,9 @@ void test_ap_only_hidden_on_sta()
     on_http_iface("/cfg", HTTP_GET, h_ok, PROTOCORE_IF_WIFI_AP);
     const char *r = do_req(PROTOCORE_IF_WIFI_STA, "GET /cfg HTTP/1.1\r\n\r\n");
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("404 Not Found"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
+                                           .other = ("404 Not Found"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_sta_only_matches_on_sta()
@@ -101,8 +103,9 @@ void test_sta_only_matches_on_sta()
     on_http_iface("/api", HTTP_GET, h_ok, PROTOCORE_IF_WIFI_STA);
     const char *r = do_req(PROTOCORE_IF_WIFI_STA, "GET /api HTTP/1.1\r\n\r\n");
     TEST_ASSERT_TRUE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
+                                           .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_sta_only_hidden_on_ap()
@@ -110,8 +113,9 @@ void test_sta_only_hidden_on_ap()
     on_http_iface("/api", HTTP_GET, h_ok, PROTOCORE_IF_WIFI_STA);
     const char *r = do_req(PROTOCORE_IF_WIFI_AP, "GET /api HTTP/1.1\r\n\r\n");
     TEST_ASSERT_FALSE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("404 Not Found"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
+                                           .other = ("404 Not Found"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_unfiltered_route_matches_any_interface()
@@ -119,14 +123,16 @@ void test_unfiltered_route_matches_any_interface()
     on_http("/x", HTTP_GET, h_ok);
     const char *r1 = do_req(PROTOCORE_IF_WIFI_AP, "GET /x HTTP/1.1\r\n\r\n");
     TEST_ASSERT_TRUE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r1), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r1), .cap = MMGR_CARCER_MAX,
+                                           .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
 
     g_called = EMBED_FALSE;
     const char *r2 = do_req(PROTOCORE_IF_WIFI_STA, "GET /x HTTP/1.1\r\n\r\n");
     TEST_ASSERT_TRUE(g_called);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r2), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r2), .cap = MMGR_CARCER_MAX,
+                                           .other = ("200 OK"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_same_path_two_interfaces_picks_correct()
@@ -139,8 +145,9 @@ void test_same_path_two_interfaces_picks_correct()
     const char *r = do_req(PROTOCORE_IF_WIFI_STA, "GET /p HTTP/1.1\r\n\r\n");
     TEST_ASSERT_TRUE(g_sta_hit);
     TEST_ASSERT_FALSE(g_ap_hit);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("sta"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX,
+                                           .other = ("sta"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_set_ap_ip_updates_global()

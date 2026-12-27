@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -85,21 +85,21 @@ static EMBED_ALIGN(MMGR_CARCER_ALIGN) uint8_t s_work[PROTOCORE_H2_SERVER_BORROW]
 
 // The two ends of a connection share the state of HPACK and of the windows. Thus a frame that cannot go out ends the
 // connection. The room of a response leaves H2_CONTROL_ROOM octets for the frames that the engine sends for itself.
-static void cb_write(void *io, const uint8_t *data, size_t len)
+static void cb_write(void *io, const uint8_t *data, embed_word len)
 {
-    const uint8_t slot = (uint8_t)(uintptr_t)io;
+    const uint8_t slot = (uint8_t)(embed_address)io;
     if (protocore_tls_write(slot, data, len) < 0)
     {
         protocore_tls_conn_at(slot)->state = TLS_CONN_FAILED;
     }
 }
 
-static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, const char *v, size_t vl)
+static void cb_header(void *app, uint32_t stream_id, const char *n, embed_word nl, const char *v, embed_word vl)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
     uint8_t *work = protocore_h2_server_span();
-    const uint8_t slot = (uint8_t)(uintptr_t)app;
+    const uint8_t slot = (uint8_t)(embed_address)app;
     uint8_t *seen = &H2_SERVER_CTX(work)->slot[slot].seen;
     HttpReq *r = &http_pool[slot];
 
@@ -121,7 +121,7 @@ static embed_bool cb_headers_end(void *app, uint32_t sid, embed_bool end_stream)
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the accessor
     // and not a parameter.
     uint8_t *work = protocore_h2_server_span();
-    const uint8_t slot = (uint8_t)(uintptr_t)app;
+    const uint8_t slot = (uint8_t)(embed_address)app;
     uint8_t *seen = &H2_SERVER_CTX(work)->slot[slot].seen;
     HttpReq *const r = &http_pool[slot];
 
@@ -145,9 +145,9 @@ static embed_bool cb_headers_end(void *app, uint32_t sid, embed_bool end_stream)
 // The DATA of the stream that has a request in PARSE_BODY goes into its body. END_STREAM ends the body, and the
 // handle() loop of the worker then dispatches the request. A body past BODY_BUF_SIZE gives 413. The call drops DATA of
 // each other stream, and DATA after the request has a verdict.
-static void cb_data(void *app, uint32_t stream_id, const uint8_t *data, size_t len, embed_bool end_stream)
+static void cb_data(void *app, uint32_t stream_id, const uint8_t *data, embed_word len, embed_bool end_stream)
 {
-    const uint8_t slot = (uint8_t)(uintptr_t)app;
+    const uint8_t slot = (uint8_t)(embed_address)app;
     // The end of a trailer section comes with no bytes and a NULL data.
     if (stream_id == http_h2_stream[slot])
     {
@@ -160,7 +160,7 @@ static void cb_data(void *app, uint32_t stream_id, const uint8_t *data, size_t l
 // of that response.
 static void cb_stream_reset(void *app, uint32_t stream_id)
 {
-    const uint8_t slot = (uint8_t)(uintptr_t)app;
+    const uint8_t slot = (uint8_t)(embed_address)app;
     const embed_bool answered = (embed_bool)(H2_SERVER_CTX(protocore_h2_server_span())->slot[slot].answer != 0u);
     if (!answered && stream_id == http_h2_stream[slot] && http_pool[slot].parse_state != PARSE_METHOD)
     {
@@ -179,8 +179,8 @@ static void open_conn(uint8_t *work)
     cb.on_headers_end = cb_headers_end;
     cb.on_data = cb_data;
     cb.on_stream_reset = cb_stream_reset;
-    cb.io = (void *)(uintptr_t)slot;
-    cb.app = (void *)(uintptr_t)slot;
+    cb.io = (void *)(embed_address)slot;
+    cb.app = (void *)(embed_address)slot;
     H2_SERVER_CTX(work)->slot[slot].seen = 0u;
     H2_SERVER_CTX(work)->slot[slot].answer = 0u;
     H2ConnV.init_args.cb = &cb;
@@ -201,7 +201,7 @@ static void data(const uint8_t *work)
             return;
         }
         H2ConnV.recv_args.data = buf;
-        H2ConnV.recv_args.len = (size_t)n;
+        H2ConnV.recv_args.len = (embed_word)n;
         H2Conn.recv(s_conn[slot]);
         if (!H2ConnV.ok)
         {
@@ -231,7 +231,7 @@ static uint32_t answer_stream(uint8_t slot)
     return answer != 0u ? answer : http_h2_stream[slot];
 }
 
-static embed_bool answer_head(uint8_t slot, const char *text, size_t len, embed_bool last)
+static embed_bool answer_head(uint8_t slot, const char *text, embed_word len, embed_bool last)
 {
     H2_SERVER_CTX(protocore_h2_server_span())->slot[slot].answer = http_h2_stream[slot];
     H2ConnV.respond_args.stream_id = http_h2_stream[slot];
@@ -242,7 +242,7 @@ static embed_bool answer_head(uint8_t slot, const char *text, size_t len, embed_
     return (embed_bool)(H2ConnV.ok && !conn_failed(slot));
 }
 
-static embed_bool answer_room(uint8_t slot, size_t *octets)
+static embed_bool answer_room(uint8_t slot, embed_word *octets)
 {
     H2ConnV.respond_args.stream_id = answer_stream(slot);
     H2Conn.respond_room(s_conn[slot]);
@@ -253,14 +253,14 @@ static embed_bool answer_room(uint8_t slot, size_t *octets)
     }
     ConnPoolV.slot = slot;
     ConnPool.sndbuf(protocore_conn_pool_span());
-    const size_t storage = ConnPoolV.u16;
-    const size_t adds = H2_CONTROL_ROOM + (storage / PROTOCORE_H2_HDR_BLOCK + 1u) * H2_PART_ADDS;
-    const size_t fits = storage > adds ? storage - adds : 0u;
+    const embed_word storage = ConnPoolV.u16;
+    const embed_word adds = H2_CONTROL_ROOM + (storage / PROTOCORE_H2_HDR_BLOCK + 1u) * H2_PART_ADDS;
+    const embed_word fits = storage > adds ? storage - adds : 0u;
     *octets = fits < H2ConnV.n ? fits : H2ConnV.n;
     return EMBED_TRUE;
 }
 
-static embed_bool answer_body(uint8_t slot, const void *octets, size_t len, embed_bool last)
+static embed_bool answer_body(uint8_t slot, const void *octets, embed_word len, embed_bool last)
 {
     H2ConnV.respond_args.stream_id = answer_stream(slot);
     H2ConnV.respond_args.data = (const uint8_t *)octets;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,7 +41,7 @@ void protocore_snmp_crypto_localize_key(const uint8_t *work)
     (void)work;
     const char *password = SnmpCryptoV.key.password;
     uint8_t *key_out = SnmpCryptoV.key.out;
-    size_t pwlen =
+    embed_word pwlen =
         password ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = password, .cap = PROTOCORE_SNMP_USM_PASS_MAX) : 0;
     if (pwlen == 0 || key_out == NULL)
     {
@@ -56,7 +56,7 @@ void protocore_snmp_crypto_localize_key(const uint8_t *work)
     uint8_t *const sha = SnmpCryptoV.work;
     sha256.begin(sha);
     uint8_t block[64];
-    size_t pw_index = 0;
+    embed_word pw_index = 0;
     uint32_t count = 0;
     while (count < PROTOCORE_SNMP_USM_EXPAND_LEN)
     {
@@ -75,7 +75,8 @@ void protocore_snmp_crypto_localize_key(const uint8_t *work)
     sha256.take(sha, ku, SNMP_USM_KEY_LEN);
     sha256.take(sha, SnmpCryptoV.key.engine_id, SnmpCryptoV.key.engine_id_len);
     sha256.take(sha, ku, SNMP_USM_KEY_LEN);
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = key_out, .at = sha256.finish(sha), .size = (size_t)SNMP_USM_KEY_LEN);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = key_out, .at = sha256.finish(sha),
+               .size = (embed_word)SNMP_USM_KEY_LEN);
 
     mmgr_buf_zero(ku, sizeof(ku));
     mmgr_buf_zero(block, sizeof(block));
@@ -94,7 +95,7 @@ void protocore_snmp_crypto_aes_cfb128(const uint8_t *work)
     (void)work;
     const uint8_t *in = SnmpCryptoV.priv.in;
     uint8_t *out = SnmpCryptoV.priv.out;
-    const size_t len = SnmpCryptoV.priv.len;
+    const embed_word len = SnmpCryptoV.priv.len;
     const embed_bool encrypt = SnmpCryptoV.priv.encrypt;
     if (SnmpCryptoV.work == NULL || SnmpCryptoV.priv.key == NULL || SnmpCryptoV.priv.iv == NULL || in == NULL ||
         out == NULL)
@@ -109,11 +110,11 @@ void protocore_snmp_crypto_aes_cfb128(const uint8_t *work)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fb, .src = SnmpCryptoV.priv.iv, .bytes = 16);
     uint8_t ks[16];
 
-    size_t off = 0;
+    embed_word off = 0;
     while (off < len)
     {
         aes.encrypt(cipher_work, fb, ks, 1u);
-        size_t bl = len - off;
+        embed_word bl = len - off;
         if (bl > 16)
         {
             bl = 16;
@@ -122,7 +123,7 @@ void protocore_snmp_crypto_aes_cfb128(const uint8_t *work)
         uint8_t cipher[16];
         if (encrypt)
         {
-            for (size_t j = 0; j < bl; j++)
+            for (embed_word j = 0; j < bl; j++)
             {
                 out[off + j] = in[off + j] ^ ks[j];
                 cipher[j] = out[off + j];
@@ -130,7 +131,7 @@ void protocore_snmp_crypto_aes_cfb128(const uint8_t *work)
         }
         else
         {
-            for (size_t j = 0; j < bl; j++)
+            for (embed_word j = 0; j < bl; j++)
             {
                 cipher[j] = in[off + j];
                 out[off + j] = in[off + j] ^ ks[j];

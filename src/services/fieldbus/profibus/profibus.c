@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,10 +27,10 @@ void protocore_profibus_fcs(const uint8_t *work)
 {
     (void)work;
     const uint8_t *bytes = ProfibusV.fcs_args.bytes;
-    size_t len = ProfibusV.fcs_args.len;
+    embed_word len = ProfibusV.fcs_args.len;
 
     uint8_t sum = 0;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         sum = (uint8_t)(sum + bytes[i]);
     }
@@ -43,7 +43,7 @@ void protocore_profibus_build_sd1(const uint8_t *work)
     uint8_t sa = ProfibusV.build_sd1_args.sa;
     uint8_t fc = ProfibusV.build_sd1_args.fc;
     uint8_t *out = ProfibusV.build_sd1_args.out;
-    size_t cap = ProfibusV.build_sd1_args.cap;
+    embed_word cap = ProfibusV.build_sd1_args.cap;
 
     if (!out || cap < 6)
     {
@@ -69,9 +69,9 @@ void protocore_profibus_build_sd2(const uint8_t *work)
     uint8_t sa = ProfibusV.build_sd2_args.sa;
     uint8_t fc = ProfibusV.build_sd2_args.fc;
     const uint8_t *data = ProfibusV.build_sd2_args.data;
-    size_t data_len = ProfibusV.build_sd2_args.data_len;
+    embed_word data_len = ProfibusV.build_sd2_args.data_len;
     uint8_t *out = ProfibusV.build_sd2_args.out;
-    size_t cap = ProfibusV.build_sd2_args.cap;
+    embed_word cap = ProfibusV.build_sd2_args.cap;
 
     // LE counts DA + SA + FC + the PDU and ranges 4 to 249. Thus the PDU is 1 to 246 octets. A
     // zero-octet data unit would make LE 3; SD1 is the format for a telegram with no data field.
@@ -81,14 +81,14 @@ void protocore_profibus_build_sd2(const uint8_t *work)
         return;
     }
     // SD2 LE LEr SD2 DA SA FC [data] FCS ED
-    size_t n = 4 + 3 + data_len + 2; // (SD2,LE,LEr,SD2) + (DA,SA,FC) + data + (FCS,ED)
+    embed_word n = 4 + 3 + data_len + 2; // (SD2,LE,LEr,SD2) + (DA,SA,FC) + data + (FCS,ED)
     if (n > cap)
     {
         ProfibusV.n = 0;
         return;
     }
     uint8_t le = (uint8_t)(3 + data_len); // length of DA+SA+FC+data
-    size_t i = 0;
+    embed_word i = 0;
     out[i++] = PB_SD2;
     out[i++] = le;
     out[i++] = le; // LEr (redundant length)
@@ -114,7 +114,7 @@ void protocore_profibus_build_sd3(const uint8_t *work)
     uint8_t fc = ProfibusV.build_sd3_args.fc;
     const uint8_t *data = ProfibusV.build_sd3_args.data;
     uint8_t *out = ProfibusV.build_sd3_args.out;
-    size_t cap = ProfibusV.build_sd3_args.cap;
+    embed_word cap = ProfibusV.build_sd3_args.cap;
 
     if (!out || !data || cap < 14) // SD3 DA SA FC data[8] FCS ED
     {
@@ -138,7 +138,7 @@ void protocore_profibus_build_sd3(const uint8_t *work)
 static void pb_parse_sd3(const uint8_t *work)
 {
     const uint8_t *frame = ProfibusV.parse_args.frame;
-    size_t len = ProfibusV.parse_args.len;
+    embed_word len = ProfibusV.parse_args.len;
     PbTelegram *out = ProfibusV.parse_args.out;
 
     if (len < 14)
@@ -192,7 +192,7 @@ static void pb_parse_sd1(const uint8_t *work)
 static void pb_parse_sd2(const uint8_t *work)
 {
     const uint8_t *frame = ProfibusV.parse_args.frame;
-    size_t len = ProfibusV.parse_args.len;
+    embed_word len = ProfibusV.parse_args.len;
     PbTelegram *out = ProfibusV.parse_args.out;
 
     if (len < 9)
@@ -211,7 +211,7 @@ static void pb_parse_sd2(const uint8_t *work)
         ProfibusV.ok = EMBED_FALSE;
         return;
     }
-    size_t total = 4 + le + 2; // header(4) + le body + FCS + ED
+    embed_word total = 4 + le + 2; // header(4) + le body + FCS + ED
     if (len < total)
     {
         ProfibusV.ok = EMBED_FALSE;
@@ -231,7 +231,7 @@ static void pb_parse_sd2(const uint8_t *work)
     out->fc = frame[6];
     // The check above holds le at 4 or more. Thus the PDU has 1 octet or more, and the widening keeps the value.
     out->data = frame + 7;
-    out->data_len = (size_t)le - 3u;
+    out->data_len = (embed_word)le - 3u;
 
     ProfibusV.ok = EMBED_TRUE;
 }
@@ -239,7 +239,7 @@ static void pb_parse_sd2(const uint8_t *work)
 void protocore_profibus_parse(const uint8_t *work)
 {
     const uint8_t *frame = ProfibusV.parse_args.frame;
-    size_t len = ProfibusV.parse_args.len;
+    embed_word len = ProfibusV.parse_args.len;
     const PbTelegram *out = ProfibusV.parse_args.out;
 
     if (!frame || !out || len < 6)

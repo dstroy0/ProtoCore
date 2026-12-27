@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Layer 2 roam decision (network_drivers/datalink/roaming.h).
@@ -39,7 +39,7 @@ static const uint8_t AP_B[6] = {0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xB2};
 // Neighbor Report element (IEEE 802.11 sec 9.4.2.36): Element ID | Length | BSSID(6) |
 // BSSID Information(4) | Operating Class(1) | Channel Number(1) | PHY Type(1). Body is 13 octets,
 // so Channel Number sits 11 into the body.
-static size_t put_neighbor_report(uint8_t *p, const uint8_t *bssid, uint8_t channel)
+static embed_word put_neighbor_report(uint8_t *p, const uint8_t *bssid, uint8_t channel)
 {
     p[0] = PROTOCORE_ROAM_NR_ELEM_ID;
     p[1] = 13;
@@ -56,7 +56,7 @@ static size_t put_neighbor_report(uint8_t *p, const uint8_t *bssid, uint8_t chan
 
 // BTM Request fixed fields: Category | Action | Dialog Token | Request Mode |
 // Disassociation Timer(2) | Validity Interval(1).
-static size_t put_btm_head(uint8_t *p, uint8_t mode)
+static embed_word put_btm_head(uint8_t *p, uint8_t mode)
 {
     p[0] = PROTOCORE_ROAM_WNM_CATEGORY;
     p[1] = PROTOCORE_ROAM_BTM_REQ_ACTION;
@@ -68,7 +68,7 @@ static size_t put_btm_head(uint8_t *p, uint8_t mode)
     return 7;
 }
 
-static void parse_nr(const uint8_t *elems, size_t len, protocore_roam_neighbor *out, uint8_t max)
+static void parse_nr(const uint8_t *elems, embed_word len, protocore_roam_neighbor *out, uint8_t max)
 {
     RoamV.nr.elems = elems;
     RoamV.nr.len = len;
@@ -77,7 +77,7 @@ static void parse_nr(const uint8_t *elems, size_t len, protocore_roam_neighbor *
     Roam.parse_neighbor_report(roaming_work);
 }
 
-static void parse_btm(const uint8_t *frame, size_t len)
+static void parse_btm(const uint8_t *frame, embed_word len)
 {
     RoamV.btm.frame = frame;
     RoamV.btm.len = len;
@@ -101,7 +101,7 @@ static void decide(const uint8_t *serving, int8_t rssi, const protocore_roam_nei
 void test_a_neighbor_report_yields_bssid_and_channel(void)
 {
     uint8_t elems[64];
-    size_t n = put_neighbor_report(elems, AP_A, 6);
+    embed_word n = put_neighbor_report(elems, AP_A, 6);
     n += put_neighbor_report(elems + n, AP_B, 36);
 
     protocore_roam_neighbor out[4];
@@ -122,7 +122,7 @@ void test_a_neighbor_report_yields_bssid_and_channel(void)
 void test_other_element_ids_are_stepped_over(void)
 {
     uint8_t elems[64];
-    size_t n = 0;
+    embed_word n = 0;
     elems[n++] = 7; // Country, an element this decoder has no interest in
     elems[n++] = 6;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&elems[n]), .val = (uint8_t)(0x55), .bytes = (6));
@@ -150,7 +150,7 @@ void test_a_truncated_or_short_element_yields_no_candidate(void)
     uint8_t elems[64];
     protocore_roam_neighbor out[4];
 
-    size_t n = put_neighbor_report(elems, AP_A, 6);
+    embed_word n = put_neighbor_report(elems, AP_A, 6);
     n += put_neighbor_report(elems + n, AP_B, 36);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0), .bytes = (sizeof out));
     parse_nr(elems, n - 1, out, 4); // one octet short of the second element
@@ -181,7 +181,7 @@ void test_a_truncated_or_short_element_yields_no_candidate(void)
 void test_the_decode_stops_at_the_output_bound(void)
 {
     uint8_t elems[64];
-    size_t n = put_neighbor_report(elems, AP_A, 1);
+    embed_word n = put_neighbor_report(elems, AP_A, 1);
     n += put_neighbor_report(elems + n, AP_B, 6);
     n += put_neighbor_report(elems + n, SERVING, 11);
 
@@ -201,7 +201,7 @@ void test_the_decode_stops_at_the_output_bound(void)
 void test_a_btm_request_decodes_its_request_mode(void)
 {
     uint8_t frame[32];
-    size_t n = put_btm_head(frame, PROTOCORE_ROAM_BTM_DISASSOC);
+    embed_word n = put_btm_head(frame, PROTOCORE_ROAM_BTM_DISASSOC);
     parse_btm(frame, n);
     TEST_ASSERT_TRUE(RoamV.ok);
     TEST_ASSERT_TRUE(RoamV.hint.present);
@@ -221,7 +221,7 @@ void test_a_btm_request_decodes_its_request_mode(void)
 void test_a_frame_that_is_not_a_btm_request_is_refused(void)
 {
     uint8_t frame[32];
-    size_t n = put_btm_head(frame, PROTOCORE_ROAM_BTM_DISASSOC);
+    embed_word n = put_btm_head(frame, PROTOCORE_ROAM_BTM_DISASSOC);
 
     parse_btm(frame, n);
     TEST_ASSERT_TRUE(RoamV.ok); // a good one first. Thus the clearing below is observable
@@ -262,7 +262,7 @@ void test_a_btm_request_carries_its_preferred_candidate_past_the_optional_fields
         {
             mode |= PROTOCORE_ROAM_BTM_ESS_DISASSOC;
         }
-        size_t n = put_btm_head(frame, mode);
+        embed_word n = put_btm_head(frame, mode);
         if (combo & 1u)
         {
             // BSS Termination Duration subelement: Subelement ID 4 | Length 10 | TSF(8) | Duration(2).
@@ -289,7 +289,7 @@ void test_a_btm_request_carries_its_preferred_candidate_past_the_optional_fields
 
     // Without bit 0 the same octets are not a Preferred Candidate List.
     uint8_t plain[128];
-    size_t m = put_btm_head(plain, 0x00u);
+    embed_word m = put_btm_head(plain, 0x00u);
     m += put_neighbor_report(plain + m, AP_B, 44);
     parse_btm(plain, m);
     TEST_ASSERT_TRUE(RoamV.ok);

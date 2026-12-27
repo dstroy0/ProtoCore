@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -40,14 +40,14 @@ typedef struct
     uint8_t station;
     uint8_t command;
     const uint8_t *payload; ///< the bit+word data region.
-    size_t payload_len;
+    embed_word payload_len;
 } CcLinkFrame;
 
 /** @brief What sum takes: bytes, len. */
 typedef struct
 {
     const uint8_t *bytes;
-    size_t len;
+    embed_word len;
 } CclinkSumArgs;
 
 /** @brief What build takes: station, command, bits, bit_len, words, ... */
@@ -56,18 +56,18 @@ typedef struct
     uint8_t station;      ///< station number 0..63
     uint8_t command;      ///< CCLINK_CMD_*
     const uint8_t *bits;  ///< the RX/RY bit-device bytes (may be null if bit_len == 0)
-    size_t bit_len;       ///< number of bit-device bytes
+    embed_word bit_len;   ///< number of bit-device bytes
     const uint8_t *words; ///< the RWr/RWw word-device bytes (little-endian words; may be null if word_len == 0)
-    size_t word_len;      ///< number of word-device bytes
+    embed_word word_len;  ///< number of word-device bytes
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } CclinkBuildArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     CcLinkFrame *out;
 } CclinkParseArgs;
 
@@ -75,16 +75,16 @@ typedef struct
 typedef struct
 {
     const uint8_t *bits;
-    size_t bit_len;
-    size_t index;
+    embed_word bit_len;
+    embed_word index;
 } CclinkGetBitArgs;
 
 /** @brief What set_bit takes: bits, bit_len, index, value. */
 typedef struct
 {
     uint8_t *bits;
-    size_t bit_len;
-    size_t index;
+    embed_word bit_len;
+    embed_word index;
     embed_bool value;
 } CclinkSetBitArgs;
 
@@ -92,8 +92,8 @@ typedef struct
 typedef struct
 {
     const uint8_t *words;
-    size_t word_len;
-    size_t index;
+    embed_word word_len;
+    embed_word index;
 } CclinkGetWordArgs;
 
 /**
@@ -154,7 +154,7 @@ typedef struct
     embed_bool ok;
     uint8_t value; ///< the checksum a sum reports
     uint16_t u16;  ///< the word a get_word reports: its own member, since value is an octet
-    size_t n;
+    embed_word n;
 } CclinkVars;
 
 /** @brief The operands and the outcome. */

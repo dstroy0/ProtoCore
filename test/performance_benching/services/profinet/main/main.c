@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the PROFINET DCP frame codec (services/fieldbus/profinet): the
@@ -27,7 +27,7 @@ static uint8_t profinet_work[16]; // the borrow an entry takes; Profinet never r
 // Mirrors the host test's `collect` callback but without the bookkeeping (nothing here touches the
 // wire or any transport - the walk is pure CPU work).
 static volatile uint32_t g_walk_sink = 0;
-static void walk_sink(uint8_t option, uint8_t suboption, const uint8_t *value, size_t value_len, void *arg)
+static void walk_sink(uint8_t option, uint8_t suboption, const uint8_t *value, embed_word value_len, void *arg)
 {
     (void)value;
     (void)arg;
@@ -39,7 +39,7 @@ void dbench_run(void)
     // A two-block DCP body to walk, built once with the real block builder (spec-conformant, straight
     // from test/test_profinet: DEVICE/NameOfStation "plc" (odd -> even-padded) + IP/IPParameter "ABCD").
     static uint8_t body[64];
-    size_t body_len = 0;
+    embed_word body_len = 0;
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_NAME_OF_STATION;
     ProfinetV.dcp_block_args.value = (const uint8_t *)"plc";
@@ -66,7 +66,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("profinet");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         PnDcpHeader h;
 
         ProfinetV.dcp_header_args.frame_id = PN_FRAMEID_DCP_IDENT_REQ;
@@ -90,13 +90,13 @@ void dbench_run(void)
         ProfinetV.dcp_parse_header_args.len = sizeof(ident_hdr);
         ProfinetV.dcp_parse_header_args.out = &h;
         DBENCH_OP("Profinet.dcp_parse_header", 200000,
-                  sink += (size_t)(Profinet.dcp_parse_header(profinet_work), ProfinetV.ok));
+                  sink += (embed_word)(Profinet.dcp_parse_header(profinet_work), ProfinetV.ok));
         ProfinetV.dcp_walk_args.blocks = body;
         ProfinetV.dcp_walk_args.len = body_len;
         ProfinetV.dcp_walk_args.cb = walk_sink;
         ProfinetV.dcp_walk_args.arg = NULL;
         DBENCH_OP("Profinet.dcp_walk (2 blocks)", 100000,
-                  sink += (size_t)(Profinet.dcp_walk(profinet_work), ProfinetV.ok));
+                  sink += (embed_word)(Profinet.dcp_walk(profinet_work), ProfinetV.ok));
 
         (void)sink;
         DBENCH_DONE();

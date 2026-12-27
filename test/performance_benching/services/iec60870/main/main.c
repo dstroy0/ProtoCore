@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the IEC 60870-5-101/-104 telecontrol codec
@@ -36,11 +36,11 @@ void dbench_run(void)
 
     // Pre-build the two frames we will parse in the loop. Thus parse timing is not polluted by build.
     static uint8_t i_frame[32];
-    size_t i_len = protocore_iec104_build_i(i_frame, sizeof(i_frame), 100, 50, asdu, sizeof(asdu));
+    embed_word i_len = protocore_iec104_build_i(i_frame, sizeof(i_frame), 100, 50, asdu, sizeof(asdu));
 
     static uint8_t var_frame[32];
-    size_t var_len = protocore_iec101_build_variable(var_frame, sizeof(var_frame), IEC_FC_USER_DATA_CONFIRM, 0x01, asdu,
-                                                     sizeof(asdu));
+    embed_word var_len = protocore_iec101_build_variable(var_frame, sizeof(var_frame), IEC_FC_USER_DATA_CONFIRM, 0x01,
+                                                         asdu, sizeof(asdu));
 
     // A 3-octet IOA (little-endian 0x123456) for the read benchmark.
     static const uint8_t ioa_bytes[3] = {0x56, 0x34, 0x12};
@@ -62,7 +62,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("iec60870");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile uint32_t sink32 = 0;
 
         // -104 APCI encode/decode (I-format).
@@ -70,7 +70,7 @@ void dbench_run(void)
                   sink += protocore_iec104_build_i(out, sizeof(out), 100, 50, asdu, sizeof(asdu)));
         {
             Iec104Apci a;
-            size_t c;
+            embed_word c;
             DBENCH_OP("protocore_iec104_parse", 100000, sink += protocore_iec104_parse(i_frame, i_len, &a, &c));
         }
 
@@ -84,7 +84,7 @@ void dbench_run(void)
                                                             (uint8_t)sizeof(asdu)));
         {
             Iec101Frame f;
-            size_t c;
+            embed_word c;
             DBENCH_BULK("protocore_iec101_parse (var)", 50000, var_len,
                         sink += protocore_iec101_parse(var_frame, var_len, &f, &c));
         }

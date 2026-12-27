@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the chunked send-pump framing (src/server/response.cpp
@@ -18,29 +18,29 @@ static uint8_t hex_work[16]; // the borrow an entry takes; Hex never reads it
 static uint8_t framed[RESERVE + CHUNK + 2];
 
 // The old framing: snprintf the size line just ahead of the body, then the trailing CRLF.
-static inline size_t frame_snprintf(uint8_t *body, size_t n)
+static inline embed_word frame_snprintf(uint8_t *body, embed_word n)
 {
     char sz[8];
-    int sn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(sz), .cap = (size_t)(sizeof(sz)),
+    int sn = ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(sz), .cap = (embed_word)(sizeof(sz)),
                               .spec = (const mmgr_field[]){{MMGR_FK_HEX, 0u, 0u, NULL},
                                                            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\r\n") - 1u), "\r\n"},
                                                            MMGR_END},
                               .vals = (const mmgr_fval[]){MMGR_VHEX((uint64_t)((unsigned)n))}, .nvals = 1u));
     uint8_t *start = body - sn;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (start), .src = (sz), .bytes = ((size_t)sn));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (start), .src = (sz), .bytes = ((embed_word)sn));
     body[n] = '\r';
     body[n + 1] = '\n';
-    return (size_t)sn + n + 2;
+    return (embed_word)sn + n + 2;
 }
 
 // The new framing: hand-written hex size line (Hex.u32) + trailing CRLF.
-static inline size_t frame_hex_u32(uint8_t *body, size_t n)
+static inline embed_word frame_hex_u32(uint8_t *body, embed_word n)
 {
     char digits[8];
     HexV.args.v = (uint32_t)n;
     HexV.io.out = digits;
     Hex.u32(hex_work);
-    size_t nd = HexV.u8;
+    embed_word nd = HexV.u8;
     uint8_t *start = body - (nd + 2);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (start), .src = (digits), .bytes = (nd));
     start[nd] = '\r';
@@ -54,22 +54,22 @@ void dbench_run(void)
 {
     uint8_t *body = framed + RESERVE;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (body), .val = (uint8_t)('x'), .bytes = (CHUNK));
-    const size_t BODY = 64 * 1024;
-    const size_t NCHUNKS = (BODY + CHUNK - 1) / CHUNK;
+    const embed_word BODY = 64 * 1024;
+    const embed_word NCHUNKS = (BODY + CHUNK - 1) / CHUNK;
     for (;;)
     {
         DBENCH_BANNER("send_pump");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         DBENCH_OP("frame snprintf (1440B)", 200000, { sink += frame_snprintf(body, CHUNK); });
         DBENCH_OP("frame Hex.u32 (1440B)", 200000, { sink += frame_hex_u32(body, CHUNK); });
         DBENCH_BULK("pump 64KiB snprintf", 2000, BODY, {
-            for (size_t c = 0; c < NCHUNKS; c++)
+            for (embed_word c = 0; c < NCHUNKS; c++)
             {
                 sink += frame_snprintf(body, CHUNK);
             }
         });
         DBENCH_BULK("pump 64KiB Hex.u32", 2000, BODY, {
-            for (size_t c = 0; c < NCHUNKS; c++)
+            for (embed_word c = 0; c < NCHUNKS; c++)
             {
                 sink += frame_hex_u32(body, CHUNK);
             }

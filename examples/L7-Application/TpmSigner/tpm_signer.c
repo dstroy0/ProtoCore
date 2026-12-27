@@ -54,18 +54,18 @@ static TpmSignerKey s_key;
 /** @brief The signature that one connection pages out, and the cursor of the pages. */
 typedef struct
 {
-    uint8_t *sig; ///< TPM_SIGNER_SIG_BYTES octets, taken once
-    size_t len;   ///< the octets of the signature
-    size_t at;    ///< the octets that went out
+    uint8_t *sig;   ///< TPM_SIGNER_SIG_BYTES octets, taken once
+    embed_word len; ///< the octets of the signature
+    embed_word at;  ///< the octets that went out
 } TpmSignerReply;
 static TpmSignerReply s_replies[MAX_CONNS];
 
 // The ChunkSource of a signature: the next page of the reply that @p context points at, at most @p cap octets. The
 // result is 0 after the last page.
-static size_t tpm_signer_reply_page(uint8_t *page, size_t cap, void *context)
+static embed_word tpm_signer_reply_page(uint8_t *page, embed_word cap, void *context)
 {
     TpmSignerReply *const reply = (TpmSignerReply *)context;
-    size_t count = reply->len - reply->at;
+    embed_word count = reply->len - reply->at;
     if (count > cap)
     {
         count = cap;
@@ -87,7 +87,7 @@ static void tpm_signer_pk(uint8_t slot, HttpReq *request)
 
 // Streams @p len octets of @p message to the TPM, and puts the signature in @p sig. The result is the octets of the
 // signature, or 0 when the TPM refuses. The call flushes a sequence that the TPM refuses.
-static size_t tpm_signer_sign(const uint8_t *message, size_t len, uint8_t *sig)
+static embed_word tpm_signer_sign(const uint8_t *message, embed_word len, uint8_t *sig)
 {
     uint8_t *const work = protocore_tpm_span();
     uint32_t sequence = 0u;
@@ -101,7 +101,7 @@ static size_t tpm_signer_sign(const uint8_t *message, size_t len, uint8_t *sig)
     {
         fed = Tpm.sign_feed(work, sequence, message, len);
     }
-    size_t sig_len = 0u;
+    embed_word sig_len = 0u;
     embed_bool signed_ok = EMBED_FALSE;
     if (fed)
     {
@@ -124,7 +124,7 @@ static void tpm_signer_sign_route(uint8_t slot, HttpReq *request)
         send_text(slot, 500, "text/plain", "the signer has no room for this request\n");
         return;
     }
-    const size_t len = tpm_signer_sign(request->body, request->body_len, s_replies[slot].sig);
+    const embed_word len = tpm_signer_sign(request->body, request->body_len, s_replies[slot].sig);
     if (len != TPM_SIGNER_SIG_BYTES)
     {
         send_text(slot, 502, "text/plain", "the TPM did not sign\n");
@@ -156,7 +156,7 @@ embed_bool tpm_signer_begin(const TpmLink *link)
     {
         started = Tpm.startup(work);
     }
-    size_t pk_len = 0u;
+    embed_word pk_len = 0u;
     embed_bool made = EMBED_FALSE;
     if (started)
     {

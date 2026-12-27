@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the rotating log ring (server/core/logbuf.h).
@@ -53,7 +53,7 @@ static const char *at(uint16_t i)
 
 static char g_out[4096];
 
-static int dump_into(char *out, size_t cap)
+static int dump_into(char *out, embed_word cap)
 {
     LogbufV.read.out = out;
     LogbufV.read.cap = cap;
@@ -78,7 +78,7 @@ static void on_trap(uint8_t level, const char *line)
     g_trap_line[0] = '\0';
     if (line)
     {
-        size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX);
+        embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX);
         if (n >= sizeof(g_trap_line))
         {
             n = sizeof(g_trap_line) - 1;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the STOMP 1.2 frame codec (services/iot/stomp/stomp.h).
@@ -28,7 +28,7 @@ static StompFrame g_frame;
 static char g_out[512];
 
 // Parse len octets and return whether the frame was complete.
-static embed_bool parse(const char *in, size_t len)
+static embed_bool parse(const char *in, embed_word len)
 {
     StompV.frame = &g_frame;
     StompV.buf.in = in;
@@ -38,7 +38,7 @@ static embed_bool parse(const char *in, size_t len)
 }
 
 // The first entry named name, or NULL.
-static const char *header(const char *name, size_t *out_len)
+static const char *header(const char *name, embed_word *out_len)
 {
     StompV.frame = &g_frame;
     StompV.lookup.name = name;
@@ -77,7 +77,7 @@ void test_published_error_frame(void)
     TEST_ASSERT_EQUAL_MEMORY("for message propagation.\n", g_frame.body + 170 - 25, 25);
     TEST_ASSERT_EQUAL_UINT(sizeof(FRAME), StompV.consumed);
 
-    size_t n = 0;
+    embed_word n = 0;
     const char *v = header("content-length", &n);
     TEST_ASSERT_NOT_NULL(v);
     TEST_ASSERT_EQUAL_UINT(3u, n);
@@ -100,7 +100,7 @@ void test_published_send_frame(void)
     TEST_ASSERT_EQUAL_UINT(13u, g_frame.body_len);
     TEST_ASSERT_EQUAL_MEMORY("hello queue a", g_frame.body, 13);
 
-    size_t n = 0;
+    embed_word n = 0;
     const char *v = header("destination", &n);
     TEST_ASSERT_EQUAL_UINT(8u, n);
     TEST_ASSERT_EQUAL_MEMORY("/queue/a", v, 8);
@@ -121,7 +121,7 @@ void test_repeated_header_first_entry_wins(void)
     TEST_ASSERT_EQUAL_UINT(2u, g_frame.header_count);
     TEST_ASSERT_EQUAL_UINT(0u, g_frame.body_len);
 
-    size_t n = 0;
+    embed_word n = 0;
     const char *v = header("foo", &n);
     TEST_ASSERT_EQUAL_UINT(5u, n);
     TEST_ASSERT_EQUAL_MEMORY("World", v, 5);
@@ -139,7 +139,7 @@ void test_published_connect_frame(void)
     TEST_ASSERT_EQUAL_UINT(2u, g_frame.header_count);
     TEST_ASSERT_EQUAL_UINT(0u, g_frame.body_len);
 
-    size_t n = 0;
+    embed_word n = 0;
     TEST_ASSERT_EQUAL_MEMORY("1.2", header("accept-version", &n), 3);
     TEST_ASSERT_EQUAL_UINT(3u, n);
 }
@@ -216,7 +216,7 @@ void test_build_escapes_a_header(void)
 }
 
 // Build a frame of @p command with one header entry into the first @p cap octets of g_out.
-static embed_bool build_one(const char *command, const char *name, const char *value, size_t cap)
+static embed_bool build_one(const char *command, const char *name, const char *value, embed_word cap)
 {
     const char *const names[] = {name};
     const char *const values[] = {value};
@@ -267,13 +267,13 @@ void test_build_at_each_length_of_the_buffer(void)
 {
     static const char ESCAPED[] = "SEND\na\\cb:x\\ny\n\nhi";
     static const char RAW[] = "CONNECT\nhost:a\n\nhi";
-    for (size_t cap = 1u; cap < sizeof(ESCAPED); cap++)
+    for (embed_word cap = 1u; cap < sizeof(ESCAPED); cap++)
     {
         TEST_ASSERT_FALSE(build_one("SEND", "a:b", "x\ny", cap));
     }
     TEST_ASSERT_TRUE(build_one("SEND", "a:b", "x\ny", sizeof(ESCAPED)));
     TEST_ASSERT_EQUAL_MEMORY(ESCAPED, g_out, sizeof(ESCAPED));
-    for (size_t cap = 1u; cap < sizeof(RAW); cap++)
+    for (embed_word cap = 1u; cap < sizeof(RAW); cap++)
     {
         TEST_ASSERT_FALSE(build_one("CONNECT", "host", "a", cap));
     }
@@ -285,7 +285,7 @@ void test_a_content_length_past_the_kept_headers_sizes_the_body(void)
 {
     static const char TAIL[] = "content-length:3\n\na\0b";
     char frame[5u + 4u * PROTOCORE_STOMP_MAX_HEADERS + sizeof(TAIL)];
-    size_t at = 5u;
+    embed_word at = 5u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame, .src = "SEND\n", .bytes = 5u);
     for (uint32_t k = 0u; k < PROTOCORE_STOMP_MAX_HEADERS; k++)
     {
@@ -299,16 +299,16 @@ void test_a_content_length_past_the_kept_headers_sizes_the_body(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(frame), StompV.consumed);
 }
 
-// A count that is empty, that has another octet than a digit, or that passes a size_t, fails the frame. A count past
-// the octets that are here leaves the frame for later.
+// A count that is empty, that has another octet than a digit, or that passes an embed_word, fails the frame. A count
+// past the octets that are here leaves the frame for later.
 void test_a_content_length_that_is_no_count(void)
 {
     static const char *const BAD[] = {
         "SEND\ncontent-length:\n\n", "SEND\ncontent-length:1/\n\na", "SEND\ncontent-length:1;\n\na",
         "SEND\ncontent-length:99999999999999999999999\n\na", "SEND\ncontent-length:9\n\na"};
-    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
-        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[k], .cap = MMGR_CARCER_MAX);
+        const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[k], .cap = MMGR_CARCER_MAX);
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[k], len + 1u), BAD[k]);
         TEST_ASSERT_EQUAL_UINT(0u, StompV.consumed);
     }
@@ -354,7 +354,7 @@ void test_a_missing_operand_is_a_refusal(void)
     StompV.lookup.name = "a";
     Stomp.header(stomp_work);
     TEST_ASSERT_FALSE(StompV.ok);
-    size_t len = 0u;
+    embed_word len = 0u;
     TEST_ASSERT_NULL(header(NULL, &len));
 
     TEST_ASSERT_FALSE(build_one("SEND", NULL, "b", sizeof(g_out)));
@@ -510,7 +510,7 @@ void test_header_lookup_misses(void)
                                 "destination:/queue/a\n"
                                 "\n";
     TEST_ASSERT_TRUE(parse(FRAME, sizeof(FRAME)));
-    size_t n = 1;
+    embed_word n = 1;
     TEST_ASSERT_NULL(header("receipt", &n));
     TEST_ASSERT_EQUAL_UINT(0u, n);
     TEST_ASSERT_NULL(header("destinations", &n));
@@ -593,16 +593,16 @@ void test_build_parse_round_trip(void)
     StompV.build_args.body_len = 0;
     Stomp.build(stomp_work);
     TEST_ASSERT_TRUE(StompV.ok);
-    const size_t n = StompV.n;
+    const embed_word n = StompV.n;
 
     TEST_ASSERT_TRUE(parse(g_out, n));
     TEST_ASSERT_EQUAL_UINT(9u, g_frame.command_len);
     TEST_ASSERT_EQUAL_MEMORY("SUBSCRIBE", g_frame.command, 9);
     TEST_ASSERT_EQUAL_UINT(3u, g_frame.header_count);
     TEST_ASSERT_EQUAL_UINT(n, StompV.consumed);
-    for (size_t i = 0; i < 3; i++)
+    for (embed_word i = 0; i < 3; i++)
     {
-        size_t len = 0;
+        embed_word len = 0;
         const char *v = header(NAMES[i], &len);
         TEST_ASSERT_NOT_NULL(v);
         TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (VALUES[i]), .cap = MMGR_CARCER_MAX),

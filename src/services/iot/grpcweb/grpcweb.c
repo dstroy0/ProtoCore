@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,9 +41,9 @@ static uint32_t get_be32(const uint8_t *buf)
 
 // Append a NUL-terminated string at *pos and advance it. False when it would pass cap. The length
 // is read no further than cap, and *pos is past the prefix. Thus a longer string fails the test.
-static embed_bool put_str(uint8_t *buf, size_t cap, size_t *pos, const char *s)
+static embed_bool put_str(uint8_t *buf, embed_word cap, embed_word *pos, const char *s)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
     if (*pos + n > cap)
     {
         return EMBED_FALSE;
@@ -55,7 +55,7 @@ static embed_bool put_str(uint8_t *buf, size_t cap, size_t *pos, const char *s)
 
 // Append a non-negative value at *pos as 1*DIGIT, no leading zero, and advance it. False on a
 // negative value or when the digits would pass cap.
-static embed_bool put_int(uint8_t *buf, size_t cap, size_t *pos, int32_t v)
+static embed_bool put_int(uint8_t *buf, embed_word cap, embed_word *pos, int32_t v)
 {
     if (v < 0)
     {
@@ -63,7 +63,7 @@ static embed_bool put_int(uint8_t *buf, size_t cap, size_t *pos, int32_t v)
     }
     const uint32_t u = (uint32_t)v;
     uint32_t scale = 1;
-    size_t n = 1;
+    embed_word n = 1;
     while (u / scale >= 10u)
     {
         scale *= 10u;
@@ -73,7 +73,7 @@ static embed_bool put_int(uint8_t *buf, size_t cap, size_t *pos, int32_t v)
     {
         return EMBED_FALSE;
     }
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         buf[*pos + i] = (uint8_t)('0' + (u / scale) % 10u);
         scale /= 10u;
@@ -84,9 +84,9 @@ static embed_bool put_int(uint8_t *buf, size_t cap, size_t *pos, int32_t v)
 
 // Find a lower-case field-name at the start of a field-line in [body, body+len) and report the
 // offset of its field-value. A line starts at offset 0 or just past a '\n'. False when absent.
-static embed_bool find_key(const uint8_t *body, size_t len, const char *key, size_t klen, size_t *value_at)
+static embed_bool find_key(const uint8_t *body, embed_word len, const char *key, embed_word klen, embed_word *value_at)
 {
-    for (size_t i = 0; i + klen <= len; i++)
+    for (embed_word i = 0; i + klen <= len; i++)
     {
         if ((i == 0 || body[i - 1] == '\n') &&
             EMBED_CALL(memor.cmp, MemoriaCfg, .src = body + i, .other = key, .bytes = klen) == 0)
@@ -103,15 +103,15 @@ void protocore_grpc_web_frame(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = GrpcWebV.out.buf;
-    const size_t body_len = GrpcWebV.msg.body_len;
+    const embed_word body_len = GrpcWebV.msg.body_len;
     GrpcWebV.ok = EMBED_FALSE;
     GrpcWebV.n = 0;
-    // Message-Length is a 4 byte field. Thus a longer body has no frame that can carry it.
-    if (!buf || (body_len && !GrpcWebV.msg.body) || body_len > 0xFFFFFFFFu)
+    // Message-Length is a 4 byte field, and an embed_word fits it. The builder refuses a body that makes the sum wrap.
+    if (!buf || (body_len && !GrpcWebV.msg.body) || body_len > PROTOCORE_WORD_MAX - PROTOCORE_GRPCWEB_PREFIX_LEN)
     {
         return;
     }
-    const size_t total = (size_t)PROTOCORE_GRPCWEB_PREFIX_LEN + body_len;
+    const embed_word total = (embed_word)PROTOCORE_GRPCWEB_PREFIX_LEN + body_len;
     if (total > GrpcWebV.out.cap)
     {
         return;
@@ -144,14 +144,14 @@ void protocore_grpc_web_frame_trailers(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = GrpcWebV.out.buf;
-    const size_t cap = GrpcWebV.out.cap;
+    const embed_word cap = GrpcWebV.out.cap;
     GrpcWebV.ok = EMBED_FALSE;
     GrpcWebV.n = 0;
     if (!buf || cap < PROTOCORE_GRPCWEB_PREFIX_LEN)
     {
         return;
     }
-    size_t pos = PROTOCORE_GRPCWEB_PREFIX_LEN;
+    embed_word pos = PROTOCORE_GRPCWEB_PREFIX_LEN;
     if (!put_str(buf, cap, &pos, "grpc-status:") || !put_int(buf, cap, &pos, GrpcWebV.trailers.status) ||
         !put_str(buf, cap, &pos, "\r\n"))
     {
@@ -176,7 +176,7 @@ void protocore_grpc_web_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = GrpcWebV.in.data;
-    const size_t len = GrpcWebV.in.len;
+    const embed_word len = GrpcWebV.in.len;
     GrpcWebV.ok = EMBED_FALSE;
     GrpcWebV.n = 0;
     if (!buf || len < PROTOCORE_GRPCWEB_PREFIX_LEN)
@@ -184,8 +184,8 @@ void protocore_grpc_web_parse(const uint8_t *work)
         return;
     }
     const uint32_t body_len = get_be32(buf + 1);
-    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
-    if (body_len > len - (size_t)PROTOCORE_GRPCWEB_PREFIX_LEN)
+    // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
+    if (body_len > len - (embed_word)PROTOCORE_GRPCWEB_PREFIX_LEN)
     {
         return;
     }
@@ -194,7 +194,7 @@ void protocore_grpc_web_parse(const uint8_t *work)
     GrpcWebV.parsed.trailers = (buf[0] & PROTOCORE_GRPCWEB_TRAILERS) != 0;
     GrpcWebV.parsed.body = buf + PROTOCORE_GRPCWEB_PREFIX_LEN;
     GrpcWebV.parsed.body_len = body_len;
-    GrpcWebV.n = (size_t)PROTOCORE_GRPCWEB_PREFIX_LEN + body_len;
+    GrpcWebV.n = (embed_word)PROTOCORE_GRPCWEB_PREFIX_LEN + body_len;
     GrpcWebV.ok = EMBED_TRUE;
 }
 
@@ -204,8 +204,8 @@ void protocore_grpc_web_trailers_status(const uint8_t *work)
     (void)work;
     static const char key[] = "grpc-status:";
     const uint8_t *body = GrpcWebV.in.data;
-    const size_t len = GrpcWebV.in.len;
-    size_t j = 0;
+    const embed_word len = GrpcWebV.in.len;
+    embed_word j = 0;
     GrpcWebV.ok = EMBED_FALSE;
     GrpcWebV.i32 = 0;
     if (!body || !find_key(body, len, key, sizeof(key) - 1, &j))
@@ -238,8 +238,8 @@ void protocore_grpc_web_trailers_message(const uint8_t *work)
     (void)work;
     static const char key[] = "grpc-message:";
     const uint8_t *body = GrpcWebV.in.data;
-    const size_t len = GrpcWebV.in.len;
-    size_t start = 0;
+    const embed_word len = GrpcWebV.in.len;
+    embed_word start = 0;
     GrpcWebV.ok = EMBED_FALSE;
     GrpcWebV.text = NULL;
     GrpcWebV.text_len = 0;
@@ -247,7 +247,7 @@ void protocore_grpc_web_trailers_message(const uint8_t *work)
     {
         return;
     }
-    size_t j = start;
+    embed_word j = start;
     while (j < len && body[j] != '\r' && body[j] != '\n')
     {
         j++;

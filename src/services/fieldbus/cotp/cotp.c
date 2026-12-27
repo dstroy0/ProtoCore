@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -24,16 +24,16 @@ void protocore_cotp_tpkt_build(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = CotpV.tpkt_build_args.buf;
-    size_t cap = CotpV.tpkt_build_args.cap;
+    embed_word cap = CotpV.tpkt_build_args.cap;
     const uint8_t *payload = CotpV.tpkt_build_args.payload;
-    size_t payload_len = CotpV.tpkt_build_args.payload_len;
+    embed_word payload_len = CotpV.tpkt_build_args.payload_len;
 
     if (!buf || (payload_len && !payload))
     {
         CotpV.n = 0;
         return;
     }
-    size_t total = TPKT_HEADER_SIZE + payload_len;
+    embed_word total = TPKT_HEADER_SIZE + payload_len;
     if (total > 0xFFFF || total > cap)
     {
         CotpV.n = 0;
@@ -54,10 +54,10 @@ void protocore_cotp_tpkt_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = CotpV.tpkt_parse_args.buf;
-    size_t len = CotpV.tpkt_parse_args.len;
+    embed_word len = CotpV.tpkt_parse_args.len;
     const uint8_t **payload = CotpV.tpkt_parse_args.payload;
-    size_t *payload_len = CotpV.tpkt_parse_args.payload_len;
-    size_t *consumed = CotpV.tpkt_parse_args.consumed;
+    embed_word *payload_len = CotpV.tpkt_parse_args.payload_len;
+    embed_word *consumed = CotpV.tpkt_parse_args.consumed;
 
     if (!buf || len < TPKT_HEADER_SIZE)
     {
@@ -69,7 +69,7 @@ void protocore_cotp_tpkt_parse(const uint8_t *work)
         CotpV.ok = EMBED_FALSE;
         return;
     }
-    size_t total = ((size_t)buf[2] << 8) | buf[3];
+    embed_word total = ((embed_word)buf[2] << 8) | buf[3];
     if (total < TPKT_HEADER_SIZE || total > len)
     {
         CotpV.ok = EMBED_FALSE;
@@ -94,9 +94,9 @@ void protocore_cotp_build_dt(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = CotpV.build_dt_args.buf;
-    size_t cap = CotpV.build_dt_args.cap;
+    embed_word cap = CotpV.build_dt_args.cap;
     const uint8_t *data = CotpV.build_dt_args.data;
-    size_t data_len = CotpV.build_dt_args.data_len;
+    embed_word data_len = CotpV.build_dt_args.data_len;
     embed_bool eot = CotpV.build_dt_args.eot;
 
     if (!buf || (data_len && !data))
@@ -104,7 +104,7 @@ void protocore_cotp_build_dt(const uint8_t *work)
         CotpV.n = 0;
         return;
     }
-    size_t total = COTP_DT_HEADER_LEN + data_len;
+    embed_word total = COTP_DT_HEADER_LEN + data_len;
     if (total > cap)
     {
         CotpV.n = 0;
@@ -124,11 +124,11 @@ void protocore_cotp_build_cr(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = CotpV.build_cr_args.buf;
-    size_t cap = CotpV.build_cr_args.cap;
+    embed_word cap = CotpV.build_cr_args.cap;
     uint16_t src_ref = CotpV.build_cr_args.src_ref;
     uint8_t tpdu_size_code = CotpV.build_cr_args.tpdu_size_code;
     const uint8_t *extra_params = CotpV.build_cr_args.extra_params;
-    size_t extra_len = CotpV.build_cr_args.extra_len;
+    embed_word extra_len = CotpV.build_cr_args.extra_len;
 
     if (!buf || (extra_len && !extra_params))
     {
@@ -137,14 +137,14 @@ void protocore_cotp_build_cr(const uint8_t *work)
     }
     // after the LI octet the header is the one-octet code, the two-octet destination and source references,
     // the one-octet class, the three-octet TPDU-size parameter, then any extra parameters
-    size_t after_li = 1 + 2 + 2 + 1 + 3 + extra_len;
-    size_t total = 1 + after_li; // + the LI octet itself
+    embed_word after_li = 1 + 2 + 2 + 1 + 3 + extra_len;
+    embed_word total = 1 + after_li; // + the LI octet itself
     if (after_li > 0xFF || total > cap)
     {
         CotpV.n = 0;
         return;
     }
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = (uint8_t)after_li; // LI
     buf[p++] = COTP_CR;
     buf[p++] = 0x00; // dst-ref = 0 (unknown on a request)
@@ -167,12 +167,12 @@ void protocore_cotp_build_cc(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = CotpV.build_cc_args.buf;
-    size_t cap = CotpV.build_cc_args.cap;
+    embed_word cap = CotpV.build_cc_args.cap;
     uint16_t dst_ref = CotpV.build_cc_args.dst_ref;
     uint16_t src_ref = CotpV.build_cc_args.src_ref;
     uint8_t tpdu_size_code = CotpV.build_cc_args.tpdu_size_code;
     const uint8_t *extra_params = CotpV.build_cc_args.extra_params;
-    size_t extra_len = CotpV.build_cc_args.extra_len;
+    embed_word extra_len = CotpV.build_cc_args.extra_len;
 
     if (!buf || (extra_len && !extra_params))
     {
@@ -181,14 +181,14 @@ void protocore_cotp_build_cc(const uint8_t *work)
     }
     // after the LI octet the header is the one-octet code, the two-octet destination and source references,
     // the one-octet class, the three-octet TPDU-size parameter, then any extra parameters
-    size_t after_li = 1 + 2 + 2 + 1 + 3 + extra_len;
-    size_t total = 1 + after_li; // + the LI octet itself
+    embed_word after_li = 1 + 2 + 2 + 1 + 3 + extra_len;
+    embed_word total = 1 + after_li; // + the LI octet itself
     if (after_li > 0xFF || total > cap)
     {
         CotpV.n = 0;
         return;
     }
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = (uint8_t)after_li; // LI
     buf[p++] = COTP_CC;
     buf[p++] = (uint8_t)(dst_ref >> 8); // dst-ref = the peer's src-ref, echoed
@@ -211,7 +211,7 @@ void protocore_cotp_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = CotpV.parse_args.buf;
-    size_t len = CotpV.parse_args.len;
+    embed_word len = CotpV.parse_args.len;
     CotpHeader *out = CotpV.parse_args.out;
 
     if (!buf || !out || len < 2)
@@ -220,7 +220,7 @@ void protocore_cotp_parse(const uint8_t *work)
         return;
     }
     uint8_t li = buf[0];
-    size_t header = (size_t)li + 1; // LI counts the octets after itself
+    embed_word header = (embed_word)li + 1; // LI counts the octets after itself
     if (header > len || li < 1)
     {
         CotpV.ok = EMBED_FALSE;

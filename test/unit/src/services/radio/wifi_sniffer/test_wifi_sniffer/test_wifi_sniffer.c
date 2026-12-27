@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the 802.11 sniffer core (services/radio/wifi_sniffer/wifi_sniffer.h).
@@ -138,7 +138,7 @@ void test_frame_control_flag_bit_positions(void)
         {0x03, EMBED_TRUE, EMBED_TRUE, EMBED_FALSE, EMBED_FALSE},   // a WDS frame
         {0x4B, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE},     // all four at once
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t frame[24];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame), .src = (BEACON), .bytes = (sizeof(frame)));
@@ -164,7 +164,7 @@ void test_truncated_capture_reports_how_many_addresses_it_held(void)
     static const uint8_t ZERO6[6] = {0, 0, 0, 0, 0, 0};
     WifiFrame f;
 
-    for (size_t len = 0; len < 10; len++)
+    for (embed_word len = 0; len < 10; len++)
     {
         WifiSnifferV.parse_args.frame = BEACON;
         WifiSnifferV.parse_args.len = len;
@@ -240,7 +240,7 @@ void test_stats_tally(void)
 
     static const uint8_t TYPES[6] = {WIFI_TYPE_MGMT, WIFI_TYPE_MGMT, WIFI_TYPE_CTRL,
                                      WIFI_TYPE_DATA, WIFI_TYPE_DATA, WIFI_TYPE_EXT};
-    for (size_t i = 0; i < sizeof(TYPES); i++)
+    for (embed_word i = 0; i < sizeof(TYPES); i++)
     {
         uint8_t frame[24];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame), .src = (BEACON), .bytes = (sizeof(frame)));

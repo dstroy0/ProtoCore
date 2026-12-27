@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -21,9 +21,9 @@ embed_bool protocore_channel_switch_due(const uint8_t *element)
     {
         return EMBED_FALSE;
     }
-    const size_t at_count =
+    const embed_word at_count =
         element[0] == PROTOCORE_CSA_ELEMENT_ID ? CHANNEL_SWITCH_AT_COUNT : CHANNEL_SWITCH_EXTENDED_AT_COUNT;
-    return (size_t)element[1] + 2u > at_count && element[at_count] <= PROTOCORE_CSA_DUE_COUNT;
+    return (embed_word)element[1] + 2u > at_count && element[at_count] <= PROTOCORE_CSA_DUE_COUNT;
 }
 
 EMBED_END_DECLS

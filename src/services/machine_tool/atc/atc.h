@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,14 +37,14 @@ typedef struct
 typedef struct
 {
     AtcPoint *points;
-    size_t count;
+    embed_word count;
 } AtcFieldIo;
 
 /**
  * @brief Serialize the field-I/O map as `{"inputs":[{"name":..,"value":..},...],"outputs":[...]}`.
  * @return length written (excl NUL), or 0 on overflow / bad args. Point names are JSON-escaped.
  */
-size_t protocore_atc_snapshot_json(const AtcFieldIo *io, char *out, size_t cap);
+embed_word protocore_atc_snapshot_json(const AtcFieldIo *io, char *out, embed_word cap);
 
 /**
  * @brief Drive an output point by name from an ATC command.

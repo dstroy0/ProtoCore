@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -139,7 +139,7 @@ typedef struct
 typedef struct
 {
     const char *token;     ///< the ID Token every call but a find names
-    size_t token_len;      ///< how many characters of it there are
+    embed_word token_len;  ///< how many characters of it there are
     OidcKeyArgs key;       ///< the JWK Set and the key it yields (RFC 7517 sec 5)
     OidcExpectArgs expect; ///< what the Claims must match (OIDC Core sec 3.1.3.7)
     embed_bool ok;

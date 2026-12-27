@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -36,17 +36,17 @@ EMBED_BEGIN_DECLS
 // Handles both quoted ("value") and token (value) forms. The match must sit on
 // a field boundary (start, or after ' '/',') and be immediately followed by '='
 // so "nc" does not match inside "cnonce", etc.
-static embed_bool digest_field(const char *hdr, size_t hdr_cap, const char *key, char *out, size_t out_size)
+static embed_bool digest_field(const char *hdr, embed_word hdr_cap, const char *key, char *out, embed_word out_size)
 {
     // Every step compares against `end`, and not against the capacity. A length computed as cap minus offset underflows
     // when a cursor passes the end. An unsigned underflow gives the search a bound of nearly the whole address space.
-    const size_t klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = 32);
+    const embed_word klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = 32);
     const char *const end = hdr + hdr_cap;
     const char *p = hdr;
 
     while (p < end)
     {
-        p = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p, .cap = (size_t)(end - p), .other = key,
+        p = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p, .cap = (embed_word)(end - p), .other = key,
                        .other_cap = klen + 1u, .ci = EMBED_FALSE);
         if (p == NULL)
         {
@@ -77,7 +77,7 @@ static embed_bool digest_field(const char *hdr, size_t hdr_cap, const char *key,
             {
                 return EMBED_FALSE;
             }
-            ve = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = vs, .cap = (size_t)(end - vs), .other = "\"",
+            ve = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = vs, .cap = (embed_word)(end - vs), .other = "\"",
                             .other_cap = 2u, .ci = EMBED_FALSE);
             if (!ve)
             {
@@ -93,7 +93,7 @@ static embed_bool digest_field(const char *hdr, size_t hdr_cap, const char *key,
                 ve++;
             }
         }
-        size_t vlen = (size_t)(ve - vs);
+        embed_word vlen = (embed_word)(ve - vs);
         if (vlen > out_size - 1)
         {
             vlen = out_size - 1;
@@ -143,7 +143,7 @@ EMBED_STATIC_ASSERT(AUTH_OFF_SHA + IDEMIP_SHA256_STREAM_BYTES <= PROTOCORE_HTTP_
 #define AUTH_SHA(w) ((w) + AUTH_OFF_SHA)
 
 // The SHA-256 digest of @p data, in the region of the digest.
-static const uint8_t *sha256_of(uint8_t *work, const uint8_t *data, size_t len)
+static const uint8_t *sha256_of(uint8_t *work, const uint8_t *data, embed_word len)
 {
     sha256.begin(AUTH_SHA(work));
     sha256.take(AUTH_SHA(work), data, len);
@@ -152,7 +152,7 @@ static const uint8_t *sha256_of(uint8_t *work, const uint8_t *data, size_t len)
 
 // One-shot SHA-256 of @p data, written as 64 lowercase hex chars + NUL. Takes the module span: the
 // hash runs on its own region of it.
-static void sha256_hex(uint8_t *work, const uint8_t *data, size_t len, char out[65])
+static void sha256_hex(uint8_t *work, const uint8_t *data, embed_word len, char out[65])
 {
     HexV.io.in = sha256_of(work, data, len);
     HexV.io.n = IDEMIP_SHA256_LEN;
@@ -255,7 +255,7 @@ static uint32_t digest_nonce_mac(uint8_t *work, const uint8_t *secret, uint32_t 
 void protocore_auth_mint_nonce(uint8_t *work)
 {
     char *out = AuthV.nonce_args.out;
-    const size_t cap = AuthV.nonce_args.cap;
+    const embed_word cap = AuthV.nonce_args.cap;
     uint32_t issue = Clock.ms;
     char issue_hex[9];
     HexV.io.in = (const uint8_t *)&issue;
@@ -265,7 +265,7 @@ void protocore_auth_mint_nonce(uint8_t *work)
     Hex.encode(work); // 4 bytes -> 8 hex chars
     char mac_hex[33];
     digest_nonce_mac(work, AUTH_TABLE(work)->digest_secret, issue, mac_hex);
-    size_t sb_out = 0;
+    embed_word sb_out = 0;
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = issue_hex);
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = ".");
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = mac_hex);
@@ -341,7 +341,7 @@ void protocore_auth_challenge(uint8_t *work)
         AuthV.nonce_args.out = nonce;
         AuthV.nonce_args.cap = sizeof(nonce);
         protocore_auth_mint_nonce(work); // a fresh, timestamped nonce per challenge
-        size_t sb_challenge = 0;
+        embed_word sb_challenge = 0;
         sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
                                   .at = sb_challenge, .text = "WWW-Authenticate: Digest realm=\"");
         sb_challenge = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
@@ -364,7 +364,7 @@ void protocore_auth_challenge(uint8_t *work)
     }
     else
     {
-        size_t sb_challenge2 = 0;
+        embed_word sb_challenge2 = 0;
         sb_challenge2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
                                    .at = sb_challenge2, .text = "WWW-Authenticate: Basic realm=\"");
         sb_challenge2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = challenge, .cap = sizeof(challenge),
@@ -383,7 +383,7 @@ void protocore_auth_challenge(uint8_t *work)
 
     static const char body[] = "Unauthorized";
     char header[RESP_HDR_BUF_SIZE];
-    size_t sb_header = 0;
+    embed_word sb_header = 0;
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "HTTP/1.1 401 Unauthorized\r\n");
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
@@ -412,7 +412,7 @@ void protocore_auth_challenge(uint8_t *work)
     HttpV.slot = slot_id;
     Http.req_is_head(protocore_http_span());
     const embed_bool head_only = HttpV.ok;
-    embed_bool sent = protocore_resp_head(slot_id, header, (size_t)hlen, head_only);
+    embed_bool sent = protocore_resp_head(slot_id, header, (embed_word)hlen, head_only);
     if (sent && !head_only)
     {
         sent = protocore_resp_body(slot_id, body, sizeof(body) - 1u, EMBED_TRUE);
@@ -439,7 +439,7 @@ static embed_bool check_basic(uint8_t slot_id, HttpReq *req, const AuthCred *c)
     Base64V.decode_args.dst = decoded;
     Base64V.decode_args.dst_cap = sizeof(decoded) - 1;
     Base64.decode(protocore_http_auth_span());
-    size_t n = Base64V.n;
+    embed_word n = Base64V.n;
     if (n == 0)
     {
         return EMBED_FALSE;
@@ -452,9 +452,9 @@ static embed_bool check_basic(uint8_t slot_id, HttpReq *req, const AuthCred *c)
         return EMBED_FALSE;
     }
 
-    size_t ulen = (size_t)(colon - (const char *)decoded);
+    embed_word ulen = (embed_word)(colon - (const char *)decoded);
     const char *pass = colon + 1;
-    size_t plen = n - (size_t)(pass - (const char *)decoded); // real password byte length (may hold NULs)
+    embed_word plen = n - (embed_word)(pass - (const char *)decoded); // real password byte length (may hold NULs)
 
     // Length-bounded, constant-time compare of BOTH fields (never strcmp). An embedded NUL in the decoded credential
     // must not truncate the submitted password ("pass\0junk" must not equal "pass"). The byte compare must run to
@@ -480,7 +480,7 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
         return EMBED_FALSE;
     }
     const char *d = hdr + 7;
-    const size_t dcap = PROTOCORE_AUTH_HDR_CAP - 7u;
+    const embed_word dcap = PROTOCORE_AUTH_HDR_CAP - 7u;
 
     char username[MAX_AUTH_LEN];
     char nonce[48];
@@ -525,7 +525,7 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     char target[MAX_PATH_LEN + MAX_QUERY_LEN + 2];
     if (req->query[0])
     {
-        size_t sb_target = 0;
+        embed_word sb_target = 0;
         sb_target = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = sizeof(target), .at = sb_target,
                                .text = req->path);
         sb_target = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = sizeof(target), .at = sb_target,
@@ -539,7 +539,7 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     }
     else
     {
-        size_t sb_target2 = 0;
+        embed_word sb_target2 = 0;
         sb_target2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = target, .cap = sizeof(target),
                                 .at = sb_target2, .text = req->path);
         if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = target, .cap = sizeof(target), .at = sb_target2) == 0)
@@ -557,7 +557,7 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     char ha2[65];
     char expected[65];
 
-    size_t sb_tmp = 0;
+    embed_word sb_tmp = 0;
     sb_tmp =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = sizeof(tmp), .at = sb_tmp, .text = c->user);
     sb_tmp = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = sizeof(tmp), .at = sb_tmp, .text = ":");
@@ -567,10 +567,10 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     sb_tmp =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp, .cap = sizeof(tmp), .at = sb_tmp, .text = c->pass);
     int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp, .cap = sizeof(tmp), .at = sb_tmp);
-    sha256_hex(work, (const uint8_t *)tmp, (size_t)n, ha1);
+    sha256_hex(work, (const uint8_t *)tmp, (embed_word)n, ha1);
 
     char tmp2[sizeof(uri) + 16];
-    size_t sb_tmp2 = 0;
+    embed_word sb_tmp2 = 0;
     sb_tmp2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp2, .cap = sizeof(tmp2), .at = sb_tmp2,
                          .text = req->method);
     sb_tmp2 =
@@ -578,10 +578,10 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     sb_tmp2 =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp2, .cap = sizeof(tmp2), .at = sb_tmp2, .text = uri);
     n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp2, .cap = sizeof(tmp2), .at = sb_tmp2);
-    sha256_hex(work, (const uint8_t *)tmp2, (size_t)n, ha2);
+    sha256_hex(work, (const uint8_t *)tmp2, (embed_word)n, ha2);
 
     char tmp3[65 + 48 + 16 + 64 + 8 + 65 + 8];
-    size_t sb_tmp3 = 0;
+    embed_word sb_tmp3 = 0;
     sb_tmp3 =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = ha1);
     sb_tmp3 =
@@ -604,11 +604,11 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     sb_tmp3 =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3, .text = ha2);
     n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3);
-    sha256_hex(work, (const uint8_t *)tmp3, (size_t)n, expected);
+    sha256_hex(work, (const uint8_t *)tmp3, (embed_word)n, expected);
 
     // RFC 7616 sec 3.4.1: the response is the digest in lower-case hexadecimal. It is an authentication tag. Thus the
     // compare reads each character, and its time does not show the first one that differs.
-    const size_t tag_len = sizeof(expected) - 1u;
+    const embed_word tag_len = sizeof(expected) - 1u;
     if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = response, .cap = sizeof(response)) != tag_len ||
         !span.eq((const uint8_t *)expected, (const uint8_t *)response, tag_len)) // the octets of the texts
     {

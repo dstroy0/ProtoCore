@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,7 +54,7 @@ EMBED_STATIC_ASSERT(SYSLOG_OFF_CTX + sizeof(struct SyslogStorage) <= PROTOCORE_S
 
 // Copy a NUL-terminated field into a fixed slot, truncating at cap-1, or empty the slot when the
 // source is absent. An empty slot emits the NILVALUE "-" (RFC 5424 sec 6).
-static void copy_field(char *dst, size_t cap, const char *src)
+static void copy_field(char *dst, embed_word cap, const char *src)
 {
     if (!src || !src[0])
     {
@@ -66,7 +66,7 @@ static void copy_field(char *dst, size_t cap, const char *src)
 
 // Append len bytes at *pos while the line still leaves room for a trailing NUL. False the moment it
 // would not fit. Thus an over-long line reports 0 and not a truncated SYSLOG-MSG.
-static inline embed_bool line_append(char *out, size_t cap, size_t *pos, const char *src, size_t len)
+static inline embed_bool line_append(char *out, embed_word cap, embed_word *pos, const char *src, embed_word len)
 {
     if (*pos + len > cap - 1)
     {
@@ -121,7 +121,7 @@ void protocore_syslog_format(const uint8_t *work)
 {
     (void)work;
     char *out = SyslogV.line.out;
-    const size_t cap = SyslogV.line.cap;
+    const embed_word cap = SyslogV.line.cap;
     SyslogV.n = 0;
     if (!out || cap == 0)
     {
@@ -141,7 +141,7 @@ void protocore_syslog_format(const uint8_t *work)
     // PRIVAL as 1..3 decimal digits, the leading digit dropped below its decade: RFC 5424 sec 6.2.1
     // allows a '0' after '<' only for the Priority value 0, and forbids leading '0's otherwise.
     char prib[3];
-    size_t pl = 0;
+    embed_word pl = 0;
     if (pri >= 100)
     {
         prib[pl++] = (char)('0' + pri / 100);
@@ -155,7 +155,7 @@ void protocore_syslog_format(const uint8_t *work)
     // HEADER SP STRUCTURED-DATA SP MSG, with TIMESTAMP, PROCID, MSGID and STRUCTURED-DATA as the
     // NILVALUE: "<" PRIVAL ">1 - " HOSTNAME " " APP-NAME " - - - " MSG. cellul.len bounds each field to
     // cap. Thus a field longer than the buffer fails the append and the whole line reports 0.
-    size_t pos = 0;
+    embed_word pos = 0;
     if (!line_append(out, cap, &pos, "<", 1) || !line_append(out, cap, &pos, prib, pl) ||
         !line_append(out, cap, &pos, ">1 - ", 5) ||
         !line_append(out, cap, &pos, h, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = h, .cap = cap)) ||

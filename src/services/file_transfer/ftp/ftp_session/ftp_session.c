@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -32,13 +32,13 @@ typedef struct
     int data;                           ///< data-connection id, or -1
     uint32_t ctrl_ipv4;                 ///< the address of the control connection, in host order (RFC 2428 sec 3)
     char rx[PROTOCORE_FTP_REPLY_BUF];   ///< control-reply accumulator
-    size_t rx_len;                      ///< bytes held in rx
-    size_t rx_consumed;                 ///< bytes of rx the last reply occupied, shifted out on the next read
+    embed_word rx_len;                  ///< bytes held in rx
+    embed_word rx_consumed;             ///< bytes of rx the last reply occupied, shifted out on the next read
     char cmd[PROTOCORE_FTP_CMD_MAX];    ///< command being built
     uint8_t chunk[PROTOCORE_FTP_CHUNK]; ///< payload staging
     uint32_t deadline;                  ///< Clock.ms the reply in flight gives up at
     uint8_t step;                       ///< which FtpStep the sequence is resuming at
-    size_t off;                         ///< payload bytes already sent
+    embed_word off;                     ///< payload bytes already sent
     char data_host[48];                 ///< the host of the data connection, as text for the log
     uint8_t pasv_ip[4];                 ///< the address that a PASV reply names
 } FtpSessionCtx;
@@ -120,7 +120,7 @@ static embed_bool ftp_send(uint8_t *work, const char *verb, const char *arg)
     FtpV.build_command_args.verb = verb;
     FtpV.build_command_args.arg = arg;
     Ftp.build_command(work);
-    size_t n = FtpV.n;
+    embed_word n = FtpV.n;
     if (n == 0)
     {
         PROTOCORE_LOGW(LOG_BUILD_FAILED, ((const mmgr_fval[]){MMGR_VSTR(verb)}), 1);
@@ -142,7 +142,7 @@ static embed_bool ftp_send(uint8_t *work, const char *verb, const char *arg)
  * protocore_ftp_parse_pasv / _epsv. It is shifted out at the start of the next call, which keeps any
  * bytes the server pipelined behind it.
  */
-static protocore_ftp_state ftp_await(uint8_t *work, int *code, size_t *rlen)
+static protocore_ftp_state ftp_await(uint8_t *work, int *code, embed_word *rlen)
 {
     if (FTP_SESSION_CTX(work)->rx_consumed > 0)
     {
@@ -156,7 +156,7 @@ static protocore_ftp_state ftp_await(uint8_t *work, int *code, size_t *rlen)
     // Take every byte the control socket holds now; a zero read is what says it has no more.
     for (;;)
     {
-        const size_t room = sizeof(FTP_SESSION_CTX(work)->rx) - FTP_SESSION_CTX(work)->rx_len;
+        const embed_word room = sizeof(FTP_SESSION_CTX(work)->rx) - FTP_SESSION_CTX(work)->rx_len;
         if (room == 0)
         {
             break;
@@ -172,7 +172,7 @@ static protocore_ftp_state ftp_await(uint8_t *work, int *code, size_t *rlen)
         FTP_SESSION_CTX(work)->rx_len += TcpClientV.n;
     }
 
-    size_t consumed = 0;
+    embed_word consumed = 0;
     FtpV.parse_reply_args.buf = FTP_SESSION_CTX(work)->rx;
     FtpV.parse_reply_args.len = FTP_SESSION_CTX(work)->rx_len;
     FtpV.parse_reply_args.code = code;
@@ -237,9 +237,9 @@ static embed_bool ftp_data_connect(uint8_t *work, const char *host, uint32_t ipv
 }
 
 /** @brief The dotted quad a PASV reply names, written into @p host. */
-static void ftp_pasv_host(const uint8_t ip[4], char *host, size_t cap)
+static void ftp_pasv_host(const uint8_t ip[4], char *host, embed_word cap)
 {
-    size_t sb_host = 0;
+    embed_word sb_host = 0;
     sb_host = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = host, .cap = cap, .at = sb_host,
                          .val = (uint32_t)((unsigned)ip[0]));
     sb_host = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = host, .cap = cap, .at = sb_host, .text = ".");
@@ -318,7 +318,7 @@ void protocore_ftp_session_store(uint8_t *work)
 {
     const FtpTarget *target = FtpSessionV.store_args.target;
     const char *remote_path = FtpSessionV.store_args.remote_path;
-    size_t total = FtpSessionV.store_args.total;
+    embed_word total = FtpSessionV.store_args.total;
     protocore_ftp_source src = FtpSessionV.store_args.src;
     void *ctx = FtpSessionV.store_args.ctx;
 
@@ -390,7 +390,7 @@ void protocore_ftp_session_store(uint8_t *work)
     for (;;)
     {
         int code = 0;
-        size_t rlen = 0;
+        embed_word rlen = 0;
         uint16_t port = 0;
         protocore_ftp_state st;
 
@@ -572,12 +572,12 @@ void protocore_ftp_session_store(uint8_t *work)
             embed_bool sent = EMBED_TRUE;
             while (sent && FTP_SESSION_CTX(work)->off < total)
             {
-                size_t want = sizeof(FTP_SESSION_CTX(work)->chunk);
+                embed_word want = sizeof(FTP_SESSION_CTX(work)->chunk);
                 if (total - FTP_SESSION_CTX(work)->off < want)
                 {
                     want = total - FTP_SESSION_CTX(work)->off; // the last chunk of the payload
                 }
-                const size_t got = src(ctx, FTP_SESSION_CTX(work)->off, FTP_SESSION_CTX(work)->chunk, want);
+                const embed_word got = src(ctx, FTP_SESSION_CTX(work)->off, FTP_SESSION_CTX(work)->chunk, want);
                 TcpClientV.cid = FTP_SESSION_CTX(work)->data;
                 TcpClientV.io.data = FTP_SESSION_CTX(work)->chunk;
                 TcpClientV.io.len = got;

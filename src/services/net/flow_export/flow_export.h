@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -96,8 +96,8 @@ typedef struct
 /** @brief Where a builder writes and how far it may go. */
 typedef struct
 {
-    uint8_t *buf; ///< the octets a build fills
-    size_t cap;   ///< how many octets it may use
+    uint8_t *buf;   ///< the octets a build fills
+    embed_word cap; ///< how many octets it may use
 } FlowOutArgs;
 
 /** @brief The vendor Version 5 structures a fixed-format write reads. */
@@ -121,14 +121,14 @@ typedef struct
 typedef struct
 {
     const FlowFieldSpecifier *fields; ///< the Field Specifiers, in wire order
-    size_t field_count;               ///< RFC 7011 sec 3.4.1 / RFC 3954 sec 5.2 Field Count
+    embed_word field_count;           ///< RFC 7011 sec 3.4.1 / RFC 3954 sec 5.2 Field Count
 } FlowTemplateArgs;
 
 /** @brief RFC 7011 sec 3.4.3 / RFC 3954 sec 5.3: one already-encoded Data Record. */
 typedef struct
 {
     const uint8_t *record; ///< its Field Values in Template order, big-endian
-    size_t len;            ///< its octet length
+    embed_word len;        ///< its octet length
 } FlowDataArgs;
 
 /**
@@ -183,7 +183,7 @@ typedef struct
     FlowTemplateArgs tmpl;   ///< the Field Specifiers a Template Record lists
     FlowDataArgs data;       ///< one encoded Data Record
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } FlowExportVars;
 
 /** @brief The operands and the outcome. */

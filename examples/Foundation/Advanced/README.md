@@ -172,9 +172,9 @@ bool is_authorized(const HttpReq *req)
 bool json_get_float(const char *json, const char *key, float &out_val)
 {
     char key_pattern[32];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"") - 1u), "\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\":") - 1u), "\":"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(key))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(key_pattern), .cap = (size_t)(sizeof(key_pattern)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"") - 1u), "\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\":") - 1u), "\":"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(key))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(key_pattern), .cap = (embed_word)(sizeof(key_pattern)), .spec = spec, .vals = values, .nvals = 1u); }());
 
-    const char *ptr = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX, .other = (key_pattern), .other_cap = MMGR_CARCER_MAX));
+    const char *ptr = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX, .other = (key_pattern), .other_cap = MMGR_CARCER_MAX));
     if (!ptr)
     {
         return false;
@@ -191,12 +191,12 @@ bool json_get_float(const char *json, const char *key, float &out_val)
 }
 
 /** @brief Scan a string value out of a simple JSON body (no heap). */
-bool json_get_string(const char *json, const char *key, char *out_buf, size_t max_len)
+bool json_get_string(const char *json, const char *key, char *out_buf, embed_word max_len)
 {
     char key_pattern[32];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"") - 1u), "\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\":") - 1u), "\":"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(key))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(key_pattern), .cap = (size_t)(sizeof(key_pattern)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"") - 1u), "\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\":") - 1u), "\":"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(key))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(key_pattern), .cap = (embed_word)(sizeof(key_pattern)), .spec = spec, .vals = values, .nvals = 1u); }());
 
-    const char *ptr = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX, .other = (key_pattern), .other_cap = MMGR_CARCER_MAX));
+    const char *ptr = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX, .other = (key_pattern), .other_cap = MMGR_CARCER_MAX));
     if (!ptr)
     {
         return false;
@@ -208,7 +208,7 @@ bool json_get_string(const char *json, const char *key, char *out_buf, size_t ma
         ptr++;
     }
 
-    size_t i = 0;
+    embed_word i = 0;
     while (*ptr && *ptr != '"' && *ptr != ',' && *ptr != '}' && i < (max_len - 1))
     {
         out_buf[i++] = *ptr++;
@@ -221,9 +221,9 @@ bool json_get_string(const char *json, const char *key, char *out_buf, size_t ma
 bool json_get_bool(const char *json, const char *key, bool &out_val)
 {
     char key_pattern[32];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"") - 1u), "\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\":") - 1u), "\":"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(key))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(key_pattern), .cap = (size_t)(sizeof(key_pattern)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"") - 1u), "\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\":") - 1u), "\":"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(key))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(key_pattern), .cap = (embed_word)(sizeof(key_pattern)), .spec = spec, .vals = values, .nvals = 1u); }());
 
-    const char *ptr = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX, .other = (key_pattern), .other_cap = MMGR_CARCER_MAX));
+    const char *ptr = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (json), .cap = MMGR_CARCER_MAX, .other = (key_pattern), .other_cap = MMGR_CARCER_MAX));
     if (!ptr)
     {
         return false;
@@ -235,12 +235,12 @@ bool json_get_bool(const char *json, const char *key, bool &out_val)
         ptr++;
     }
 
-    if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (ptr), .cap = (4), .other = ("true"), .ci = EMBED_FALSE) < (size_t)(4)) == 0)
+    if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (ptr), .cap = (4), .other = ("true"), .ci = EMBED_FALSE) < (embed_word)(4)) == 0)
     {
         out_val = true;
         return true;
     }
-    if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (ptr), .cap = (5), .other = ("false"), .ci = EMBED_FALSE) < (size_t)(5)) == 0)
+    if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (ptr), .cap = (5), .other = ("false"), .ci = EMBED_FALSE) < (embed_word)(5)) == 0)
     {
         out_val = false;
         return true;
@@ -261,7 +261,7 @@ void handle_get_sensors(uint8_t slot_id, HttpReq *req)
     bool active_target_val = (filter_by_active && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (active_filter), .cap = MMGR_CARCER_MAX, .other = ("1"), .ci = EMBED_FALSE)) == 0);
 
     char response_buf[512];
-    int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[") - 1u), "["}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = nullptr, .nvals = 0u); }());
+    int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[") - 1u), "["}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (embed_word)(sizeof(response_buf)), .spec = spec, .vals = nullptr, .nvals = 0u); }());
 
     bool first = true;
     for (int i = 0; i < MAX_SENSORS; i++)
@@ -277,13 +277,13 @@ void handle_get_sensors(uint8_t slot_id, HttpReq *req)
 
         if (!first)
         {
-            len += ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf + len), .cap = (size_t)(sizeof(response_buf) - len), .spec = spec, .vals = nullptr, .nvals = 0u); }());
+            len += ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",") - 1u), ","}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf + len), .cap = (embed_word)(sizeof(response_buf) - len), .spec = spec, .vals = nullptr, .nvals = 0u); }());
         }
         first = false;
 
-        len += ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"id\":") - 1u), "{\"id\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"name\":\"") - 1u), ",\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"temp\":") - 1u), "\",\"temp\":"}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"active\":") - 1u), ",\"active\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(sensor_db[i].id)), MMGR_VSTR((const char *)(sensor_db[i].name)), MMGR_VFIX((double)(sensor_db[i].temperature)), MMGR_VSTR((const char *)(sensor_db[i].active ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf + len), .cap = (size_t)(sizeof(response_buf) - len), .spec = spec, .vals = values, .nvals = 4u); }());
+        len += ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"id\":") - 1u), "{\"id\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"name\":\"") - 1u), ",\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"temp\":") - 1u), "\",\"temp\":"}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"active\":") - 1u), ",\"active\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(sensor_db[i].id)), MMGR_VSTR((const char *)(sensor_db[i].name)), MMGR_VFIX((double)(sensor_db[i].temperature)), MMGR_VSTR((const char *)(sensor_db[i].active ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf + len), .cap = (embed_word)(sizeof(response_buf) - len), .spec = spec, .vals = values, .nvals = 4u); }());
     }
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("]") - 1u), "]"}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf + len), .cap = (size_t)(sizeof(response_buf) - len), .spec = spec, .vals = nullptr, .nvals = 0u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("]") - 1u), "]"}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf + len), .cap = (embed_word)(sizeof(response_buf) - len), .spec = spec, .vals = nullptr, .nvals = 0u); }());
 
     send_text(slot_id, 200, "application/json", response_buf);
 }
@@ -308,7 +308,7 @@ void handle_get_sensor_by_id(uint8_t slot_id, HttpReq *req)
     }
 
     char response_buf[192];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"id\":") - 1u), "{\"id\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"name\":\"") - 1u), ",\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"temp\":") - 1u), "\",\"temp\":"}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"active\":") - 1u), ",\"active\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(sensor_db[id].id)), MMGR_VSTR((const char *)(sensor_db[id].name)), MMGR_VFIX((double)(sensor_db[id].temperature)), MMGR_VSTR((const char *)(sensor_db[id].active ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"id\":") - 1u), "{\"id\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"name\":\"") - 1u), ",\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"temp\":") - 1u), "\",\"temp\":"}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"active\":") - 1u), ",\"active\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(sensor_db[id].id)), MMGR_VSTR((const char *)(sensor_db[id].name)), MMGR_VFIX((double)(sensor_db[id].temperature)), MMGR_VSTR((const char *)(sensor_db[id].active ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (embed_word)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 4u); }());
 
     send_text(slot_id, 200, "application/json", response_buf);
 }
@@ -326,7 +326,7 @@ void handle_create_sensor(uint8_t slot_id, HttpReq *req)
     }
 
     const char *content_type = HttpParser.get_header(protocore_http_parser_span(), req, "Content-Type");
-    if (!content_type || ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (content_type), .cap = MMGR_CARCER_MAX, .other = ("application/json"), .other_cap = MMGR_CARCER_MAX)) == nullptr)
+    if (!content_type || ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (content_type), .cap = MMGR_CARCER_MAX, .other = ("application/json"), .other_cap = MMGR_CARCER_MAX)) == nullptr)
     {
         send_text(slot_id, 400, "text/plain", "400 Bad Request: Content-Type must be application/json");
         return;
@@ -367,7 +367,7 @@ void handle_create_sensor(uint8_t slot_id, HttpReq *req)
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &sensor_db[empty_slot].in_use, .value = 1u);
 
     char response_buf[192];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"id\":") - 1u), "{\"id\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"name\":\"") - 1u), ",\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"status\":\"created\"}") - 1u), "\",\"status\":\"created\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(empty_slot)), MMGR_VSTR((const char *)(sensor_db[empty_slot].name))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 2u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"id\":") - 1u), "{\"id\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"name\":\"") - 1u), ",\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"status\":\"created\"}") - 1u), "\",\"status\":\"created\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(empty_slot)), MMGR_VSTR((const char *)(sensor_db[empty_slot].name))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (embed_word)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 2u); }());
 
     send_text(slot_id, 201, "application/json", response_buf);
 }
@@ -411,7 +411,7 @@ void handle_patch_sensor(uint8_t slot_id, HttpReq *req)
     }
 
     char response_buf[192];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"id\":") - 1u), "{\"id\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"name\":\"") - 1u), ",\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"temp\":") - 1u), "\",\"temp\":"}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"active\":") - 1u), ",\"active\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(sensor_db[id].id)), MMGR_VSTR((const char *)(sensor_db[id].name)), MMGR_VFIX((double)(sensor_db[id].temperature)), MMGR_VSTR((const char *)(sensor_db[id].active ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (size_t)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 4u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"id\":") - 1u), "{\"id\":"}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"name\":\"") - 1u), ",\"name\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"temp\":") - 1u), "\",\"temp\":"}, {MMGR_FK_FIX, 1u, 0u, NULL}, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(",\"active\":") - 1u), ",\"active\":"}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(sensor_db[id].id)), MMGR_VSTR((const char *)(sensor_db[id].name)), MMGR_VFIX((double)(sensor_db[id].temperature)), MMGR_VSTR((const char *)(sensor_db[id].active ? "true" : "false"))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(response_buf), .cap = (embed_word)(sizeof(response_buf)), .spec = spec, .vals = values, .nvals = 4u); }());
 
     send_text(slot_id, 200, "application/json", response_buf);
 }

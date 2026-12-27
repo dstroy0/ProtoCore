@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,7 +30,7 @@ void protocore_profinet_dcp_header(const uint8_t *work)
     uint16_t response_delay = ProfinetV.dcp_header_args.response_delay;
     uint16_t data_length = ProfinetV.dcp_header_args.data_length;
     uint8_t *out = ProfinetV.dcp_header_args.out;
-    size_t cap = ProfinetV.dcp_header_args.cap;
+    embed_word cap = ProfinetV.dcp_header_args.cap;
 
     if (!out || cap < PN_DCP_HDR_LEN)
     {
@@ -58,9 +58,9 @@ void protocore_profinet_dcp_block(const uint8_t *work)
     uint8_t option = ProfinetV.dcp_block_args.option;
     uint8_t suboption = ProfinetV.dcp_block_args.suboption;
     const uint8_t *value = ProfinetV.dcp_block_args.value;
-    size_t value_len = ProfinetV.dcp_block_args.value_len;
+    embed_word value_len = ProfinetV.dcp_block_args.value_len;
     uint8_t *out = ProfinetV.dcp_block_args.out;
-    size_t cap = ProfinetV.dcp_block_args.cap;
+    embed_word cap = ProfinetV.dcp_block_args.cap;
 
     if (!out || (value_len && !value) || value_len > 0xFFFF)
     {
@@ -68,7 +68,7 @@ void protocore_profinet_dcp_block(const uint8_t *work)
         return;
     }
     embed_bool pad = (value_len & 1) != 0; // pad to an even total length
-    size_t n = 4 + value_len + (pad ? 1 : 0);
+    embed_word n = 4 + value_len + (pad ? 1 : 0);
     if (n > cap)
     {
         ProfinetV.n = 0;
@@ -93,7 +93,7 @@ void protocore_profinet_dcp_parse_header(const uint8_t *work)
 {
     (void)work;
     const uint8_t *frame = ProfinetV.dcp_parse_header_args.frame;
-    size_t len = ProfinetV.dcp_parse_header_args.len;
+    embed_word len = ProfinetV.dcp_parse_header_args.len;
     PnDcpHeader *out = ProfinetV.dcp_parse_header_args.out;
 
     if (!frame || !out || len < PN_DCP_HDR_LEN)
@@ -114,11 +114,11 @@ void protocore_profinet_dcp_walk(const uint8_t *work)
 {
     (void)work;
     const uint8_t *blocks = ProfinetV.dcp_walk_args.blocks;
-    size_t len = ProfinetV.dcp_walk_args.len;
+    embed_word len = ProfinetV.dcp_walk_args.len;
     protocore_pn_dcp_block_cb cb = ProfinetV.dcp_walk_args.cb;
     void *arg = ProfinetV.dcp_walk_args.arg;
 
-    size_t off = 0;
+    embed_word off = 0;
     while (off + 4 <= len)
     {
         uint8_t option = blocks[off];
@@ -133,7 +133,7 @@ void protocore_profinet_dcp_walk(const uint8_t *work)
         {
             cb(option, suboption, blen ? (blocks + off + 4) : NULL, blen, arg);
         }
-        size_t adv = 4 + blen + ((blen & 1) ? 1 : 0); // skip the even-pad filler
+        embed_word adv = 4 + blen + ((blen & 1) ? 1 : 0); // skip the even-pad filler
         off += adv;
     }
     ProfinetV.ok = EMBED_TRUE;

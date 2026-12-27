@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -88,8 +88,8 @@ typedef struct
     protocore_pcb *accepted;     ///< the control block that the test listener took last
     protocore_pcb *listener;     ///< the test listener of the stack
     const uint8_t *reply;        ///< the response that the peer sends as a server [BORROWS], NULL for none
-    size_t reply_len;            ///< the octets of the response
-    size_t reply_at;             ///< the octets of the response that went out
+    embed_word reply_len;        ///< the octets of the response
+    embed_word reply_at;         ///< the octets of the response that went out
     int reply_conn;              ///< the connection that the response goes out on, -1 before the request
     embed_bool pumping;          ///< a pump runs: a wait inside a pass does not start a second one
     uint16_t syn_port;           ///< the port of the peer that the SYN rule names, 0 for none
@@ -175,16 +175,16 @@ static Peer s_peer;
 static void peer_ensure(void);
 
 uint8_t protocore_net_host_tx[PROTOCORE_NET_HOST_TXCAP];
-size_t protocore_net_host_tx_len;
+embed_word protocore_net_host_tx_len;
 protocore_net_host_dgram protocore_net_host_dgrams[PROTOCORE_NET_HOST_DGRAMS];
-size_t protocore_net_host_dgram_n;
-size_t protocore_net_host_dgram_sent;
+embed_word protocore_net_host_dgram_n;
+embed_word protocore_net_host_dgram_sent;
 
 // ---------------------------------------------------------------------------
 // The frames that the peer sends
 // ---------------------------------------------------------------------------
 
-static void peer_ip4_frame(uint8_t *frame, uint32_t src, uint32_t dst, uint8_t proto, size_t upper_len)
+static void peer_ip4_frame(uint8_t *frame, uint32_t src, uint32_t dst, uint8_t proto, embed_word upper_len)
 {
     IdemIpIp4Fields fields = {0};
     fields.total_len = (uint16_t)(IDEMIP_IPV4_HDR_LEN + upper_len);
@@ -196,21 +196,21 @@ static void peer_ip4_frame(uint8_t *frame, uint32_t src, uint32_t dst, uint8_t p
     idemip_eth_build(frame, protocore_host_link_mac(), PEER_MAC, IDEMIP_ETHERTYPE_IPV4);
 }
 
-static void peer_put(uint8_t *frame, size_t payload_len)
+static void peer_put(uint8_t *frame, embed_word payload_len)
 {
-    const size_t len = IDEMIP_ETH_HDR_LEN + idemip_eth_pad(frame, payload_len);
+    const embed_word len = IDEMIP_ETH_HDR_LEN + idemip_eth_pad(frame, payload_len);
     (void)protocore_host_link_put(frame, len);
 }
 
 static void peer6_put(uint8_t *frame, const uint8_t *src, const uint8_t *dst, uint8_t nh, uint8_t hop_limit,
-                      size_t upper_len, const uint8_t *mac);
+                      embed_word upper_len, const uint8_t *mac);
 
 // One TCP segment from the peer on connection @p c.
-static void peer_tcp_send(PeerConn *c, uint8_t flags, const uint8_t *data, size_t len)
+static void peer_tcp_send(PeerConn *c, uint8_t flags, const uint8_t *data, embed_word len)
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     uint8_t *const seg = frame + IDEMIP_ETH_HDR_LEN + (c->v6 ? IDEMIP_IPV6_HDR_LEN : IDEMIP_IPV4_HDR_LEN);
-    const size_t hdr = (flags & IDEMIP_TCP_SYN) != 0u ? IDEMIP_TCP_HDR_LEN + 4u : IDEMIP_TCP_HDR_LEN;
+    const embed_word hdr = (flags & IDEMIP_TCP_SYN) != 0u ? IDEMIP_TCP_HDR_LEN + 4u : IDEMIP_TCP_HDR_LEN;
     seg[0] = (uint8_t)(c->peer_port >> 8);
     seg[1] = (uint8_t)c->peer_port;
     seg[2] = (uint8_t)(c->stack_port >> 8);
@@ -299,14 +299,14 @@ static PeerConn *peer_find(uint16_t peer_port, uint16_t stack_port)
     return NULL;
 }
 
-static void peer_capture(const uint8_t *data, size_t len)
+static void peer_capture(const uint8_t *data, embed_word len)
 {
     if (!s_peer.capture_on)
     {
         return;
     }
-    const size_t room = sizeof(protocore_net_host_tx) - 1u - protocore_net_host_tx_len;
-    const size_t take = len < room ? len : room;
+    const embed_word room = sizeof(protocore_net_host_tx) - 1u - protocore_net_host_tx_len;
+    const embed_word take = len < room ? len : room;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = protocore_net_host_tx + protocore_net_host_tx_len, .src = data,
                .bytes = take);
     protocore_net_host_tx_len += take;
@@ -355,8 +355,8 @@ static void peer_reply_more(PeerConn *c)
     while (s_peer.reply_at < s_peer.reply_len)
     {
         const uint32_t in_flight = c->snd_nxt - c->snd_una;
-        const size_t room = c->stack_wnd > in_flight ? (size_t)(c->stack_wnd - in_flight) : 0u;
-        size_t take = s_peer.reply_len - s_peer.reply_at;
+        const embed_word room = c->stack_wnd > in_flight ? (embed_word)(c->stack_wnd - in_flight) : 0u;
+        embed_word take = s_peer.reply_len - s_peer.reply_at;
         take = take < 1400u ? take : 1400u;
         take = take < room ? take : room;
         if (take == 0u)
@@ -373,9 +373,10 @@ static void peer_reply_more(PeerConn *c)
 
 // One TCP segment from the stack, of @p seg_len octets. Over IPv4, @p dst4 is the address that it went to, and @p src6
 // and @p dst6 are NULL. Over IPv6, they are its two addresses.
-static void peer_tcp_seg(const uint8_t *seg, size_t seg_len, uint32_t dst4, const uint8_t *src6, const uint8_t *dst6)
+static void peer_tcp_seg(const uint8_t *seg, embed_word seg_len, uint32_t dst4, const uint8_t *src6,
+                         const uint8_t *dst6)
 {
-    const size_t hdr = idemip_tcp_hdr_len(seg);
+    const embed_word hdr = idemip_tcp_hdr_len(seg);
     const uint8_t flags = idemip_tcp_flags(seg);
     PeerConn *c = peer_find(idemip_tcp_dst_port(seg), idemip_tcp_src_port(seg));
     if (c != NULL && flags == IDEMIP_TCP_SYN && peer_record_free(c))
@@ -452,7 +453,7 @@ static void peer_tcp_seg(const uint8_t *seg, size_t seg_len, uint32_t dst4, cons
         peer_tcp_send(c, IDEMIP_TCP_ACK, NULL, 0u);
         return;
     }
-    const size_t text = seg_len - hdr;
+    const embed_word text = seg_len - hdr;
     embed_bool answer = EMBED_FALSE;
     if (text != 0u)
     {
@@ -494,7 +495,7 @@ static void peer_tcp_seg(const uint8_t *seg, size_t seg_len, uint32_t dst4, cons
 
 // One UDP datagram from the peer at @p src to @p dst of the stack.
 static void peer_udp_put(uint32_t src, uint32_t dst, uint16_t src_port, uint16_t dst_port, const uint8_t *data,
-                         size_t len)
+                         embed_word len)
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     uint8_t *const dgram = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN;
@@ -508,9 +509,9 @@ static void peer_udp_put(uint32_t src, uint32_t dst, uint16_t src_port, uint16_t
 
 // The data of option @p code of the DHCP message @p msg (RFC 2132 sec 2), and its length into @p option_len. NULL
 // where the message has no such option, or the option runs past the message.
-static const uint8_t *peer_dhcp_option(const uint8_t *msg, size_t len, uint8_t code, uint8_t *option_len)
+static const uint8_t *peer_dhcp_option(const uint8_t *msg, embed_word len, uint8_t code, uint8_t *option_len)
 {
-    size_t at = IDEMIP_DHCP4_MSG_OFF_OPTIONS;
+    embed_word at = IDEMIP_DHCP4_MSG_OFF_OPTIONS;
     while (at < len && msg[at] != IDEMIP_DHCP4_OPT_END)
     {
         if (msg[at] == IDEMIP_DHCP4_OPT_PAD)
@@ -533,7 +534,7 @@ static const uint8_t *peer_dhcp_option(const uint8_t *msg, size_t len, uint8_t c
 }
 
 // The value of option 53 of the DHCP message @p msg (RFC 2132 sec 9.6), 0 where it has none.
-static uint8_t peer_dhcp_type(const uint8_t *msg, size_t len)
+static uint8_t peer_dhcp_type(const uint8_t *msg, embed_word len)
 {
     uint8_t option_len = 0u;
     const uint8_t *const type = peer_dhcp_option(msg, len, IDEMIP_DHCP4_OPT_MSG_TYPE, &option_len);
@@ -541,7 +542,7 @@ static uint8_t peer_dhcp_type(const uint8_t *msg, size_t len)
 }
 
 // Writes the option @p code with the four octets of @p value at @p at, and gives the octet after it.
-static size_t peer_dhcp_opt32(uint8_t *out, size_t at, uint8_t code, uint32_t value)
+static embed_word peer_dhcp_opt32(uint8_t *out, embed_word at, uint8_t code, uint32_t value)
 {
     out[at] = code;
     out[at + 1u] = 4u;
@@ -552,7 +553,7 @@ static size_t peer_dhcp_opt32(uint8_t *out, size_t at, uint8_t code, uint32_t va
 // The answer of the DHCP server at the gateway to a message of the client (RFC 2131 sec 4.3.1 and sec 4.3.2). It is a
 // DHCPOFFER for a DHCPDISCOVER, and a DHCPACK for a DHCPREQUEST. While dhcp_naks is above 0, a DHCPREQUEST draws a
 // DHCPNAK. The client sets the BROADCAST bit. Thus each answer goes to the limited broadcast address (sec 4.1).
-static void peer_dhcp_answer(const uint8_t *msg, size_t len)
+static void peer_dhcp_answer(const uint8_t *msg, embed_word len)
 {
     if (len < IDEMIP_DHCP4_MSG_OFF_OPTIONS || msg[IDEMIP_DHCP4_MSG_OFF_OP] != IDEMIP_DHCP4_OP_BOOTREQUEST ||
         peer_rd32(msg + IDEMIP_DHCP4_MSG_OFF_COOKIE) != IDEMIP_DHCP4_MAGIC_COOKIE)
@@ -605,7 +606,7 @@ static void peer_dhcp_answer(const uint8_t *msg, size_t len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + IDEMIP_DHCP4_MSG_OFF_CHADDR,
                .src = msg + IDEMIP_DHCP4_MSG_OFF_CHADDR, .bytes = IDEMIP_DHCP4_CHADDR_LEN);
     peer_wr32(out + IDEMIP_DHCP4_MSG_OFF_COOKIE, IDEMIP_DHCP4_MAGIC_COOKIE);
-    size_t at = IDEMIP_DHCP4_MSG_OFF_OPTIONS;
+    embed_word at = IDEMIP_DHCP4_MSG_OFF_OPTIONS;
     out[at] = IDEMIP_DHCP4_OPT_MSG_TYPE;
     out[at + 1u] = 1u;
     out[at + 2u] = answer;
@@ -643,9 +644,9 @@ static void peer_dhcp_answer(const uint8_t *msg, size_t len)
     peer_udp_put(HOST_PEER_GATEWAY, 0xFFFFFFFFu, IDEMIP_DHCP4_PORT_SERVER, IDEMIP_DHCP4_PORT_CLIENT, out, sizeof(out));
 }
 
-static void peer_udp_in(const uint8_t *frame, const uint8_t *ip, size_t ip_len)
+static void peer_udp_in(const uint8_t *frame, const uint8_t *ip, embed_word ip_len)
 {
-    const size_t ihl = idemip_ip4_hdr_len(ip);
+    const embed_word ihl = idemip_ip4_hdr_len(ip);
     const uint8_t *const dgram = ip + ihl;
     (void)ip_len;
     if (s_peer.dhcp_address != 0u && idemip_udp_dst_port(dgram) == IDEMIP_DHCP4_PORT_SERVER)
@@ -709,7 +710,7 @@ static void peer6_group_mac(const uint8_t *group, uint8_t *mac)
 // One IPv6 packet from the peer at @p src to @p dst, with the @p upper_len octets at the upper layer of @p frame. It
 // goes to the Ethernet address @p mac.
 static void peer6_put(uint8_t *frame, const uint8_t *src, const uint8_t *dst, uint8_t nh, uint8_t hop_limit,
-                      size_t upper_len, const uint8_t *mac)
+                      embed_word upper_len, const uint8_t *mac)
 {
     const IdemIpIp6BuildArgs fields = {.src = src,
                                        .dst = dst,
@@ -726,7 +727,7 @@ static void peer6_put(uint8_t *frame, const uint8_t *src, const uint8_t *dst, ui
 }
 
 // The ICMPv6 checksum of the @p len octets at @p msg (RFC 4443 sec 2.3), written into its field.
-static void peer6_icmp_sum(uint8_t *msg, size_t len, const uint8_t *src, const uint8_t *dst)
+static void peer6_icmp_sum(uint8_t *msg, embed_word len, const uint8_t *src, const uint8_t *dst)
 {
     msg[2] = 0u;
     msg[3] = 0u;
@@ -753,7 +754,7 @@ static void peer6_dad_ns_send(const uint8_t *target, const uint8_t *nonce)
     msg[IDEMIP_ICMP6_NS_HDR_LEN + 1u] = 1u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + IDEMIP_ICMP6_NS_HDR_LEN + 2u, .src = nonce,
                .bytes = IDEMIP_DAD_NONCE_LEN);
-    const size_t len = IDEMIP_ICMP6_NS_HDR_LEN + 8u;
+    const embed_word len = IDEMIP_ICMP6_NS_HDR_LEN + 8u;
     peer6_icmp_sum(msg, len, unspecified, group);
     peer6_put(frame, unspecified, group, IDEMIP_IP6_NH_ICMPV6, IDEMIP_ICMP6_ND_HOP_LIMIT, len, mac);
 }
@@ -783,7 +784,7 @@ static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, cons
     msg[6] = (uint8_t)(lifetime >> 8); // Router Lifetime, seconds
     msg[7] = (uint8_t)lifetime;
     peer_wr32(msg + 12u, s_peer.ra_retrans_ms); // Retrans Timer, milliseconds (sec 4.2)
-    size_t at = IDEMIP_ICMP6_RA_HDR_LEN;
+    embed_word at = IDEMIP_ICMP6_RA_HDR_LEN;
     msg[at] = IDEMIP_ICMP6_ND_OPT_SLLA;
     msg[at + 1u] = 1u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + at + 2u, .src = router_mac, .bytes = IDEMIP_MAC_LEN);
@@ -809,7 +810,7 @@ static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, cons
         peer_wr32(rio + IDEMIP_ICMP6_ND_OPT_OFF_ROUTE_LIFETIME, 1800u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rio + IDEMIP_ICMP6_ND_OPT_OFF_ROUTE_PREFIX, .src = s_peer.ra_route,
                    .bytes = IDEMIP_IP6_ADDR_LEN);
-        at += (size_t)IDEMIP_ICMP6_ND_OPT_ROUTE_LEN_MAX * 8u;
+        at += (embed_word)IDEMIP_ICMP6_ND_OPT_ROUTE_LEN_MAX * 8u;
     }
     if (s_peer.ra_has_dns)
     {
@@ -820,7 +821,7 @@ static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, cons
         peer_wr32(dns + IDEMIP_RDNSS_OPT_OFF_LIFETIME, s_peer.ra_dns_lifetime_s);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dns + IDEMIP_RDNSS_OPT_OFF_ADDRS, .src = s_peer.ra_dns,
                    .bytes = IDEMIP_IP6_ADDR_LEN);
-        at += (size_t)IDEMIP_RDNSS_OPT_LEN_MIN * IDEMIP_RDNSS_OPT_UNIT;
+        at += (embed_word)IDEMIP_RDNSS_OPT_LEN_MIN * IDEMIP_RDNSS_OPT_UNIT;
     }
     peer6_icmp_sum(msg, at, router, s_peer_all_nodes);
     uint8_t mac[IDEMIP_MAC_LEN];
@@ -843,14 +844,14 @@ static void peer6_na_send(const uint8_t *target, const uint8_t *dst, const uint8
     // The second router of the link gives its own Ethernet address for its link-local address.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + IDEMIP_ICMP6_NA_HDR_LEN + 2u,
                .src = peer6_same(target, s_peer_router2_ll6) ? PEER_ROUTER2_MAC : PEER_MAC, .bytes = IDEMIP_MAC_LEN);
-    const size_t len = IDEMIP_ICMP6_NA_HDR_LEN + 8u;
+    const embed_word len = IDEMIP_ICMP6_NA_HDR_LEN + 8u;
     peer6_icmp_sum(msg, len, target, dst);
     peer6_put(frame, target, dst, IDEMIP_IP6_NH_ICMPV6, IDEMIP_ICMP6_ND_HOP_LIMIT, len, mac);
 }
 
 // One UDP datagram from the peer at @p src to @p dst of the stack (RFC 8200 sec 8.1).
 static void peer6_udp_put(const uint8_t *src, const uint8_t *dst, uint16_t src_port, uint16_t dst_port,
-                          const uint8_t *data, size_t len)
+                          const uint8_t *data, embed_word len)
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     uint8_t *const dgram = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
@@ -889,10 +890,10 @@ static void peer6_mld_log(const uint8_t *group, const uint8_t *src)
 // RFC 3810 sec 5.2: one Version 2 Multicast Listener Report of @p len octets from @p src. Each Multicast Address
 // Record goes into the log of reports. Sec 6.1 states a leave of a group as TO_IN({}), a CHANGE_TO_INCLUDE_MODE record
 // with no sources.
-static void peer6_mld2_in(const uint8_t *msg, size_t len, const uint8_t *src)
+static void peer6_mld2_in(const uint8_t *msg, embed_word len, const uint8_t *src)
 {
     const uint16_t records = peer_rd16(msg + IDEMIP_ICMP6_OFF_MLD2_NREC);
-    size_t at = IDEMIP_ICMP6_MLD2_REPORT_HDR;
+    embed_word at = IDEMIP_ICMP6_MLD2_REPORT_HDR;
     for (uint16_t k = 0u; k < records && at + IDEMIP_ICMP6_MLD2_REC_HDR <= len; k++)
     {
         const uint8_t *const record = msg + at;
@@ -903,12 +904,13 @@ static void peer6_mld2_in(const uint8_t *msg, size_t len, const uint8_t *src)
         }
         peer6_mld_log(record + IDEMIP_ICMP6_OFF_MLD2_REC_ADDR, src);
         // Sec 5.2.6: the Aux Data Len counts units of 32 bits.
-        at += IDEMIP_ICMP6_MLD2_REC_HDR + ((size_t)nsrc * 16u) + ((size_t)record[IDEMIP_ICMP6_OFF_MLD2_REC_AUX] * 4u);
+        at += IDEMIP_ICMP6_MLD2_REC_HDR + ((embed_word)nsrc * 16u) +
+              ((embed_word)record[IDEMIP_ICMP6_OFF_MLD2_REC_AUX] * 4u);
     }
 }
 
 // RFC 8415 sec 21.1: one option of @p len octets at @p at in @p out. It gives the octet after the option.
-static size_t peer6_dhcp6_option(uint8_t *out, size_t at, uint16_t code, const uint8_t *data, uint16_t len)
+static embed_word peer6_dhcp6_option(uint8_t *out, embed_word at, uint16_t code, const uint8_t *data, uint16_t len)
 {
     peer_wr16(out + at + IDEMIP_DHCP6_OPT_OFF_CODE, code);
     peer_wr16(out + at + IDEMIP_DHCP6_OPT_OFF_LEN, len);
@@ -920,7 +922,7 @@ static size_t peer6_dhcp6_option(uint8_t *out, size_t at, uint16_t code, const u
 // 255, thus the client sends its Request at once (sec 18.2.1). A Request, a Renew, a Rebind, a Decline or an
 // Information-request draws a Reply. The Reply holds the name server of RFC 3646 sec 3 and the time server of RFC 5908
 // sec 4.1. Each message of the peer goes from its link-local address to port 546 of @p src.
-static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, size_t len)
+static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, embed_word len)
 {
     if (!s_peer.dhcp6_on || len < IDEMIP_DHCP6_FIXED_LEN)
     {
@@ -951,7 +953,7 @@ static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, size_t len)
     uint16_t client_len = 0u;
     uint32_t iaid = 0u;
     embed_bool has_ia = EMBED_FALSE;
-    size_t at = IDEMIP_DHCP6_MSG_OFF_OPTIONS;
+    embed_word at = IDEMIP_DHCP6_MSG_OFF_OPTIONS;
     while (at + IDEMIP_DHCP6_OPT_HDR_LEN <= len)
     {
         const uint16_t code = peer_rd16(msg + at + IDEMIP_DHCP6_OPT_OFF_CODE);
@@ -984,8 +986,8 @@ static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, size_t len)
     // RFC 8415 sec 11.4: the DUID-LL of the peer, type 3 and hardware type 1, then its link-layer address.
     uint8_t server[4u + IDEMIP_MAC_LEN] = {0u, 3u, 0u, 1u};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = server + 4u, .src = PEER_MAC, .bytes = IDEMIP_MAC_LEN);
-    size_t put = peer6_dhcp6_option(out, IDEMIP_DHCP6_MSG_OFF_OPTIONS, IDEMIP_DHCP6_OPT_SERVERID, server,
-                                    (uint16_t)sizeof(server));
+    embed_word put = peer6_dhcp6_option(out, IDEMIP_DHCP6_MSG_OFF_OPTIONS, IDEMIP_DHCP6_OPT_SERVERID, server,
+                                        (uint16_t)sizeof(server));
     put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_CLIENTID, client, client_len);
     if (has_ia && s_peer.dhcp6_assigns)
     {
@@ -1031,8 +1033,8 @@ static void peer6_too_big(const uint8_t *ip6)
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     uint8_t *const message = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
-    const size_t len = icmp6_build.packet_too_big(message, s_peer.path_mtu, ip6,
-                                                  IDEMIP_IPV6_HDR_LEN + (size_t)idemip_ip6_payload_len(ip6));
+    const embed_word len = icmp6_build.packet_too_big(message, s_peer.path_mtu, ip6,
+                                                      IDEMIP_IPV6_HDR_LEN + (embed_word)idemip_ip6_payload_len(ip6));
     if (idemip_ip6_next_hdr(ip6) == IDEMIP_IP6_NH_TCP)
     {
         uint8_t *const quoted = message + IDEMIP_ICMP6_ERR_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
@@ -1053,7 +1055,7 @@ static void peer6_too_big(const uint8_t *ip6)
 // the DHCPv6 server of the peer. A packet that the path cannot carry stops at the router.
 static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
 {
-    if (s_peer.path_mtu != 0u && IDEMIP_IPV6_HDR_LEN + (size_t)idemip_ip6_payload_len(ip6) > s_peer.path_mtu)
+    if (s_peer.path_mtu != 0u && IDEMIP_IPV6_HDR_LEN + (embed_word)idemip_ip6_payload_len(ip6) > s_peer.path_mtu)
     {
         peer6_too_big(ip6);
         return;
@@ -1066,7 +1068,7 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
     if (nh == IDEMIP_IP6_NH_HOPOPT)
     {
         nh = upper[0];
-        upper += ((size_t)upper[1] + 1u) * 8u;
+        upper += ((embed_word)upper[1] + 1u) * 8u;
     }
     if (nh == IDEMIP_IP6_NH_TCP)
     {
@@ -1074,7 +1076,7 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
         uint8_t to[16];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = from, .src = src, .bytes = 16u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = idemip_ip6_dst(ip6), .bytes = 16u);
-        const size_t text = idemip_ip6_payload_len(ip6) - idemip_tcp_hdr_len(upper);
+        const embed_word text = idemip_ip6_payload_len(ip6) - idemip_tcp_hdr_len(upper);
         if (text > s_peer.tcp_text_max)
         {
             // Explicit cast narrows the length, which the frame holds below IDEMIP_DMA_FRAME_MAX
@@ -1130,7 +1132,8 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
     if (type == (uint8_t)IDEMIP_ICMP6_MLD2_REPORT)
     {
         // The octets of the ICMPv6 message: the Payload Length less the Hop-by-Hop Options header.
-        const size_t len = (size_t)idemip_ip6_payload_len(ip6) - (size_t)(upper - (ip6 + IDEMIP_IPV6_HDR_LEN));
+        const embed_word len =
+            (embed_word)idemip_ip6_payload_len(ip6) - (embed_word)(upper - (ip6 + IDEMIP_IPV6_HDR_LEN));
         peer6_mld2_in(upper, len, src);
         return;
     }
@@ -1271,14 +1274,14 @@ static embed_bool peer6_stack_addr(const uint8_t *peer, protocore_net_ip *out);
 // RFC 4884 sec 4.1 and sec 7: the ICMP Extension Structure behind the "original datagram" field of the message at
 // @p message. The field is IDEMIP_ICMP_EXT_QUOTE_MIN octets, and the frame holds zero in its padding. The structure
 // holds one MPLS Label Stack object of zero. The length of the message, or 0 where the form adds no structure.
-static size_t peer_too_big_extension(uint8_t *message)
+static embed_word peer_too_big_extension(uint8_t *message)
 {
     if (s_peer.too_big_form != HOST_PEER_TOO_BIG_EXTENSION)
     {
         return 0u;
     }
     uint8_t *const ext = message + IDEMIP_ICMP_ERR_HDR_LEN + IDEMIP_ICMP_EXT_QUOTE_MIN;
-    const size_t ext_len = (size_t)IDEMIP_ICMP_EXT_HDR_LEN + PEER_EXT_OBJECT_LEN;
+    const embed_word ext_len = (embed_word)IDEMIP_ICMP_EXT_HDR_LEN + PEER_EXT_OBJECT_LEN;
     ext[0] = (uint8_t)(IDEMIP_ICMP_EXT_VERSION << IDEMIP_ICMP_EXT_VERSION_SHIFT);
     uint8_t *const object = ext + IDEMIP_ICMP_EXT_HDR_LEN;
     object[1] = (uint8_t)PEER_EXT_OBJECT_LEN;
@@ -1288,14 +1291,14 @@ static size_t peer_too_big_extension(uint8_t *message)
     // Explicit casts take one octet each out of the checksum
     ext[IDEMIP_ICMP_EXT_OFF_CKSUM] = (uint8_t)(sum >> 8);
     ext[IDEMIP_ICMP_EXT_OFF_CKSUM + 1u] = (uint8_t)sum;
-    return (size_t)IDEMIP_ICMP_ERR_HDR_LEN + IDEMIP_ICMP_EXT_QUOTE_MIN + ext_len;
+    return (embed_word)IDEMIP_ICMP_ERR_HDR_LEN + IDEMIP_ICMP_EXT_QUOTE_MIN + ext_len;
 }
 
 // Quotes the datagram at @p ip in the ICMP error at @p message (RFC 792), and gives the length of the message. A suite
 // can move the quoted sequence number of a TCP segment out of the window, as a forged message does (RFC 5927 sec 7.2).
-static size_t peer_quote(uint8_t *message, const uint8_t *ip)
+static embed_word peer_quote(uint8_t *message, const uint8_t *ip)
 {
-    const size_t len = icmp_build.err_len(ip);
+    const embed_word len = icmp_build.err_len(ip);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + IDEMIP_ICMP_ERR_HDR_LEN, .src = ip,
                .bytes = len - IDEMIP_ICMP_ERR_HDR_LEN);
     if (idemip_ip4_proto(ip) == IDEMIP_IP4_PROTO_TCP)
@@ -1312,7 +1315,7 @@ static size_t peer_quote(uint8_t *message, const uint8_t *ip)
 }
 
 // Keeps what the ICMPv4 message of the stack at @p ip had.
-static void peer_icmp4_in(const uint8_t *ip, size_t ip_len)
+static void peer_icmp4_in(const uint8_t *ip, embed_word ip_len)
 {
     const uint8_t *const message = ip + idemip_ip4_hdr_len(ip);
     s_peer.icmp4 = (HostPeerIcmp4){.count = s_peer.icmp4.count + 1u,
@@ -1339,7 +1342,7 @@ static void peer_unreachable(const uint8_t *ip)
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     uint8_t *const message = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN;
-    const size_t len = peer_quote(message, ip);
+    const embed_word len = peer_quote(message, ip);
     icmp_build.error(message, PEER_ICMP_DEST_UNREACHABLE, s_peer.unreachable_code, 0u, len);
     peer_ip4_frame(frame, HOST_PEER_GATEWAY, HOST_PEER_STACK_IP, IDEMIP_IP4_PROTO_ICMP, len);
     peer_put(frame, IDEMIP_IPV4_HDR_LEN + len);
@@ -1352,13 +1355,13 @@ static void peer_too_big(const uint8_t *ip)
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     uint8_t *const message = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN;
-    const size_t len = peer_quote(message, ip);
-    const size_t sent = peer_too_big_extension(message);
+    const embed_word len = peer_quote(message, ip);
+    const embed_word sent = peer_too_big_extension(message);
     // RFC 4884 sec 4: the length attribute is the octet at IDEMIP_ICMP_OFF_LENGTH, above the 16-bit Next-Hop MTU
     const uint32_t field_words = s_peer.too_big_form == HOST_PEER_TOO_BIG_PLAIN
                                      ? 0u
                                      : (uint32_t)(IDEMIP_ICMP_EXT_QUOTE_MIN / IDEMIP_ICMP_LENGTH_UNIT);
-    const size_t message_len = sent != 0u ? sent : len;
+    const embed_word message_len = sent != 0u ? sent : len;
     icmp_build.error(message, PEER_ICMP_DEST_UNREACHABLE, IDEMIP_ICMP_DU_FRAG_NEEDED,
                      (field_words << 16) | s_peer.path_mtu, message_len);
     peer_ip4_frame(frame, HOST_PEER_GATEWAY, HOST_PEER_STACK_IP, IDEMIP_IP4_PROTO_ICMP, message_len);
@@ -1369,12 +1372,12 @@ static void peer_too_big(const uint8_t *ip)
 // RFC 3376 sec 4: one IGMP message of the stack, in the IPv4 datagram at @p ip of @p ip_len octets. Each message has a
 // TTL of 1, the Type of Service 0xc0, the Router Alert option and a valid checksum. A Version 3 Report goes to
 // 224.0.0.22, and the peer keeps the type and the group of its last record (RFC 3376 sec 4.2).
-static void peer_igmp_in(const uint8_t *ip, size_t ip_len)
+static void peer_igmp_in(const uint8_t *ip, embed_word ip_len)
 {
-    const size_t ihl = idemip_ip4_hdr_len(ip);
+    const embed_word ihl = idemip_ip4_hdr_len(ip);
     const uint8_t *const options = ip + IDEMIP_IPV4_HDR_LEN;
     const uint8_t *const msg = ip + ihl;
-    const size_t len = ip_len - ihl;
+    const embed_word len = ip_len - ihl;
     const embed_bool header_ok =
         (embed_bool)(idemip_ip4_ttl(ip) == IDEMIP_IGMP_TTL && idemip_ip4_tos(ip) == IDEMIP_IGMP_TOS &&
                      ihl == IDEMIP_IPV4_HDR_LEN + IDEMIP_IGMP_RA_LEN && options[0] == IDEMIP_IGMP_RA_TYPE &&
@@ -1395,20 +1398,20 @@ static void peer_igmp_in(const uint8_t *ip, size_t ip_len)
     }
     s_peer.igmp_reports++;
     const uint16_t records = peer_rd16(msg + IDEMIP_IGMP_OFF_V3_NREC);
-    size_t at = IDEMIP_IGMP_V3_REPORT_HDR;
+    embed_word at = IDEMIP_IGMP_V3_REPORT_HDR;
     for (uint16_t index = 0u; index < records && at + IDEMIP_IGMP_REC_HDR <= len; index++)
     {
         const uint8_t *const record = msg + at;
         s_peer.igmp_record = record[IDEMIP_IGMP_OFF_REC_TYPE];
         s_peer.igmp_group = peer_rd32(record + IDEMIP_IGMP_OFF_REC_ADDR);
         // RFC 3376 sec 4.2.6: the Aux Data Len counts 32-bit words.
-        at += IDEMIP_IGMP_REC_HDR + (size_t)peer_rd16(record + IDEMIP_IGMP_OFF_REC_NSRC) * IDEMIP_IGMP_ADDR_LEN +
-              (size_t)record[IDEMIP_IGMP_OFF_REC_AUX] * 4u;
+        at += IDEMIP_IGMP_REC_HDR + (embed_word)peer_rd16(record + IDEMIP_IGMP_OFF_REC_NSRC) * IDEMIP_IGMP_ADDR_LEN +
+              (embed_word)record[IDEMIP_IGMP_OFF_REC_AUX] * 4u;
     }
 }
 
 // One frame from the stack. False where it was not a frame the peer acts on.
-static void peer_frame_in(const uint8_t *frame, size_t len)
+static void peer_frame_in(const uint8_t *frame, embed_word len)
 {
     if (len < IDEMIP_ETH_HDR_LEN)
     {
@@ -1451,7 +1454,7 @@ static void peer_frame_in(const uint8_t *frame, size_t len)
     {
         return;
     }
-    const size_t ip_len = idemip_ip4_total_len(payload);
+    const embed_word ip_len = idemip_ip4_total_len(payload);
     const uint8_t proto = idemip_ip4_proto(payload);
     // RFC 1191 sec 2: a datagram with DF set that the path cannot carry stops at the gateway. A datagram without DF
     // goes on in fragments, which the peer takes whole.
@@ -1462,7 +1465,7 @@ static void peer_frame_in(const uint8_t *frame, size_t len)
     }
     if (proto == IDEMIP_IP4_PROTO_TCP)
     {
-        const size_t ihl = idemip_ip4_hdr_len(payload);
+        const embed_word ihl = idemip_ip4_hdr_len(payload);
         const uint8_t *const seg = payload + ihl;
         if (s_peer.unreachable_port != 0u && idemip_tcp_dst_port(seg) == s_peer.unreachable_port)
         {
@@ -1470,7 +1473,7 @@ static void peer_frame_in(const uint8_t *frame, size_t len)
             return;
         }
         s_peer.tcp_df = idemip_ip4_df(payload);
-        const size_t text = ip_len - ihl - idemip_tcp_hdr_len(seg);
+        const embed_word text = ip_len - ihl - idemip_tcp_hdr_len(seg);
         if (text > s_peer.tcp_text_max)
         {
             // Explicit cast narrows the length, which the frame holds below IDEMIP_DMA_FRAME_MAX
@@ -1510,7 +1513,7 @@ void host_peer_pump(void)
     {
         protocore_net_pass();
         embed_bool any = EMBED_FALSE;
-        size_t len = protocore_host_link_take(frame, sizeof(frame));
+        embed_word len = protocore_host_link_take(frame, sizeof(frame));
         while (len != 0u)
         {
             any = EMBED_TRUE;
@@ -1525,7 +1528,7 @@ void host_peer_pump(void)
     s_peer.pumping = EMBED_FALSE;
 }
 
-void protocore_net_host_arm_reply(const void *data, size_t len)
+void protocore_net_host_arm_reply(const void *data, embed_word len)
 {
     peer_ensure();
     s_peer.reply = (const uint8_t *)data;
@@ -1701,7 +1704,7 @@ int host_peer_connect_again(int conn, uint32_t ahead, embed_bool refuse)
     return opened;
 }
 
-size_t host_peer_send(int conn, const void *data, size_t len)
+embed_word host_peer_send(int conn, const void *data, embed_word len)
 {
     if (conn < 0 || conn >= (int)HOST_PEER_CONNS || !s_peer.conn[conn].used)
     {
@@ -1709,13 +1712,13 @@ size_t host_peer_send(int conn, const void *data, size_t len)
     }
     PeerConn *const c = &s_peer.conn[conn];
     const uint8_t *at = (const uint8_t *)data;
-    size_t sent = 0u;
+    embed_word sent = 0u;
     while (sent < len && c->used)
     {
         // RFC 9293 sec 3.8.6.2.1: the usable window is SND.UNA + SND.WND - SND.NXT.
         const uint32_t in_flight = c->snd_nxt - c->snd_una;
-        const size_t usable = c->stack_wnd > in_flight ? (size_t)(c->stack_wnd - in_flight) : 0u;
-        size_t take = len - sent;
+        const embed_word usable = c->stack_wnd > in_flight ? (embed_word)(c->stack_wnd - in_flight) : 0u;
+        embed_word take = len - sent;
         take = take < 1400u ? take : 1400u;
         take = take < usable ? take : usable;
         if (take == 0u)
@@ -1981,7 +1984,7 @@ int host_peer_conn_of(const protocore_pcb *pcb)
     return -1;
 }
 
-void host_peer_udp_send(uint16_t src_port, uint16_t dst_port, const void *data, size_t len)
+void host_peer_udp_send(uint16_t src_port, uint16_t dst_port, const void *data, embed_word len)
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     if (len > PROTOCORE_NET_HOST_DGRAM_LEN)
@@ -2002,7 +2005,7 @@ void host_peer_ip4_options_send(uint16_t dst_port, const uint8_t *options, uint8
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     uint8_t *const header = frame + IDEMIP_ETH_HDR_LEN;
-    const size_t header_len = IDEMIP_IPV4_HDR_LEN + len;
+    const embed_word header_len = IDEMIP_IPV4_HDR_LEN + len;
     uint8_t *const dgram = header + header_len;
     const uint16_t udp_len = IDEMIP_UDP_HDR_LEN + 4u;
     idemip_udp_build(dgram, 40000u, dst_port, udp_len);
@@ -2135,7 +2138,7 @@ const char *tcp_captured(void)
     return (const char *)protocore_net_host_tx;
 }
 
-size_t tcp_captured_len(void)
+embed_word tcp_captured_len(void)
 {
     peer_ensure();
     host_peer_pump();
@@ -2159,7 +2162,7 @@ void tcp_capture_disable(void)
     s_peer.capture_on = EMBED_FALSE;
 }
 
-const uint8_t *protocore_net_host_sent(size_t *len)
+const uint8_t *protocore_net_host_sent(embed_word *len)
 {
     (void)tcp_captured();
     if (len != NULL)
@@ -2212,21 +2215,21 @@ protocore_net_err protocore_net_host_close_peer(protocore_pcb *p)
     return PROTOCORE_NET_OK;
 }
 
-size_t protocore_net_host_udp_count(void)
+embed_word protocore_net_host_udp_count(void)
 {
     peer_ensure();
     host_peer_pump();
     return protocore_net_host_dgram_n;
 }
 
-size_t protocore_net_host_udp_sent(void)
+embed_word protocore_net_host_udp_sent(void)
 {
     peer_ensure();
     host_peer_pump();
     return protocore_net_host_dgram_sent;
 }
 
-const protocore_net_host_dgram *protocore_net_host_udp_at(size_t i)
+const protocore_net_host_dgram *protocore_net_host_udp_at(embed_word i)
 {
     peer_ensure();
     host_peer_pump();
@@ -2383,7 +2386,7 @@ void host_peer_ra_flags_send(uint8_t flags)
     host_peer_pump();
 }
 
-size_t host_peer_dhcp_client_id(uint8_t *out, size_t cap)
+embed_word host_peer_dhcp_client_id(uint8_t *out, embed_word cap)
 {
     peer_ensure();
     host_peer_pump();
@@ -2537,7 +2540,7 @@ void host_peer_igmp_query(void)
     msg[IDEMIP_IGMP_OFF_QRV] = 2u;
     msg[IDEMIP_IGMP_OFF_QQIC] = 125u;
     peer_wr16(msg + IDEMIP_IGMP_OFF_CKSUM, idemip_cksum(msg, IDEMIP_IGMP_V3_QUERY_LEN));
-    const size_t ip_len = IDEMIP_IPV4_HDR_LEN + IDEMIP_IGMP_RA_LEN + IDEMIP_IGMP_V3_QUERY_LEN;
+    const embed_word ip_len = IDEMIP_IPV4_HDR_LEN + IDEMIP_IGMP_RA_LEN + IDEMIP_IGMP_V3_QUERY_LEN;
     IdemIpIp4Fields fields = {0};
     fields.tos = IDEMIP_IGMP_TOS;
     // Explicit cast narrows the length, which is 36 octets
@@ -2597,7 +2600,7 @@ unsigned host_peer_ns_answers(const uint8_t target[16], const uint8_t dst[16], e
     uint8_t *const msg = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
     idemip_icmp6_hdr_write(msg, (uint8_t)IDEMIP_ICMP6_NEIGHBOR_SOLICIT, 0u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + 8u, .src = target, .bytes = IDEMIP_IP6_ADDR_LEN);
-    size_t len = IDEMIP_ICMP6_NS_HDR_LEN;
+    embed_word len = IDEMIP_ICMP6_NS_HDR_LEN;
     if (sllao)
     {
         msg[len] = IDEMIP_ICMP6_ND_OPT_SLLA;
@@ -2625,7 +2628,7 @@ void host_peer_na_inject(const uint8_t target[16], const uint8_t dst[16], uint8_
     msg[IDEMIP_ICMP6_NA_HDR_LEN + 1u] = 1u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + IDEMIP_ICMP6_NA_HDR_LEN + 2u, .src = PEER_MAC,
                .bytes = IDEMIP_MAC_LEN);
-    const size_t len = IDEMIP_ICMP6_NA_HDR_LEN + 8u;
+    const embed_word len = IDEMIP_ICMP6_NA_HDR_LEN + 8u;
     peer6_icmp_sum(msg, len, s_peer_ll6, dst);
     uint8_t mac[IDEMIP_MAC_LEN];
     peer6_dst_mac(dst, mac);
@@ -2706,7 +2709,7 @@ static void peer4_fragment_put(const HostPeerFragment *part, const uint8_t *octe
     idemip_eth_build(frame, protocore_host_link_mac(), PEER_MAC, IDEMIP_ETHERTYPE_IPV4);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN,
                .src = octets + part->offset, .bytes = part->len);
-    peer_put(frame, IDEMIP_IPV4_HDR_LEN + (size_t)part->len);
+    peer_put(frame, IDEMIP_IPV4_HDR_LEN + (embed_word)part->len);
 }
 
 // The same over IPv6 to @p dst, with a Destination Options header of one PadN before the Fragment header where @p
@@ -2716,13 +2719,13 @@ static void peer6_fragment_put(const HostPeerFragment *part, const uint8_t *octe
 {
     static const uint8_t PADDED[8] = {IDEMIP_IP6_NH_FRAGMENT, 0u, 1u, 4u, 0u, 0u, 0u, 0u};
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
-    const size_t before = options ? sizeof(PADDED) : 0u;
+    const embed_word before = options ? sizeof(PADDED) : 0u;
     uint8_t *const chain = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = chain, .src = PADDED, .bytes = before);
     idemip_ip6_frag_build(chain + before, IDEMIP_IP6_NH_UDP, part->offset, part->more, s_peer.fragment_id);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = chain + before + IDEMIP_IP6_FRAG_HDR_LEN, .src = octets + part->offset,
                .bytes = part->len);
-    const size_t upper = before + IDEMIP_IP6_FRAG_HDR_LEN + part->len;
+    const embed_word upper = before + IDEMIP_IP6_FRAG_HDR_LEN + part->len;
     const IdemIpIp6BuildArgs fields = {.src = s_peer_ip6,
                                        .dst = dst,
                                        .payload_len = (uint16_t)upper,
@@ -2757,7 +2760,7 @@ void host_peer_fragments_send(const HostPeerFragments *datagram)
         const uint32_t sum = idemip_ip6_pseudo_accum(0u, s_peer_ip6, datagram->dst, len, IDEMIP_IP6_NH_UDP);
         idemip_udp_set_cksum(s_octets, idemip_cksum_final(idemip_cksum_accum(sum, s_octets, len)));
     }
-    for (size_t i = 0u; i < datagram->count; i++)
+    for (embed_word i = 0u; i < datagram->count; i++)
     {
         if (datagram->dst == NULL)
         {
@@ -2782,7 +2785,7 @@ void host_peer_ip6_options_send(const uint8_t dst[16], uint16_t dst_port, const 
 {
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
     uint8_t *const header = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
-    const size_t header_len = 2u + len;
+    const embed_word header_len = 2u + len;
     uint8_t *const dgram = header + header_len;
     const uint16_t udp_len = IDEMIP_UDP_HDR_LEN + 4u;
     header[0] = IDEMIP_IP6_NH_UDP;
@@ -2798,7 +2801,7 @@ void host_peer_ip6_options_send(const uint8_t dst[16], uint16_t dst_port, const 
     host_peer_pump();
 }
 
-void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_port, const void *data, size_t len)
+void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_port, const void *data, embed_word len)
 {
     peer_ensure();
     if (len > PROTOCORE_NET_HOST_DGRAM_LEN)
@@ -2946,7 +2949,7 @@ void host_peer_too_big_form(HostPeerTooBigForm form)
     s_peer.too_big_form = form;
 }
 
-void host_peer_ping(uint8_t tos, size_t len)
+void host_peer_ping(uint8_t tos, embed_word len)
 {
     peer_ensure();
     uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};

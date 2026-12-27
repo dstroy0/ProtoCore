@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the WebSocket client codec (services/net/ws_client): the RFC 6455
@@ -25,12 +25,12 @@ void dbench_run(void)
     WsClientV.frame.payload_len = sizeof(payload);
     WsClientV.frame.masking_key = mask;
     WsClient.build_frame(ws_client_work);
-    const size_t flen = WsClientV.n;
+    const embed_word flen = WsClientV.n;
 
     for (;;)
     {
         DBENCH_BANNER("ws_client");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         static uint8_t out[256];
         static char acc[32];
         WsClientV.handshake.host = "pc.example";

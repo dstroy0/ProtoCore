@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -83,14 +83,14 @@ typedef struct
     uint16_t command;       ///< ACK command word: the request word | 0x0100 (e.g. 0x01A5 for get-MAC).
     uint16_t status;        ///< 0 = success, 1 = failure.
     const uint8_t *payload; ///< command-specific data after the status word (nullptr if none).
-    size_t payload_len;     ///< octets at @ref payload.
+    embed_word payload_len; ///< octets at @ref payload.
 } Ld2410Ack;
 
 /** @brief What parse_report takes: frame, len, out. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     Ld2410Report *out;
 } Ld2410ParseReportArgs;
 
@@ -124,21 +124,21 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
 } Ld2410CmdConfigEnableArgs;
 
 /** @brief What cmd_config_end takes: buf, cap. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
 } Ld2410CmdConfigEndArgs;
 
 /** @brief What cmd_engineering takes: buf, cap, on. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     embed_bool on;
 } Ld2410CmdEngineeringArgs;
 
@@ -146,14 +146,14 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
 } Ld2410CmdRestartArgs;
 
 /** @brief What cmd_bluetooth takes: buf, cap, on. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     embed_bool on;
 } Ld2410CmdBluetoothArgs;
 
@@ -161,14 +161,14 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
 } Ld2410CmdGetMacArgs;
 
 /** @brief What cmd_set_bt_password takes: buf, cap, password. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const char *password; ///< 6 bytes.
 } Ld2410CmdSetBtPasswordArgs;
 
@@ -176,7 +176,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     Ld2410Ack *out;
 } Ld2410ParseAckArgs;
 
@@ -329,7 +329,7 @@ typedef struct
 
     embed_bool ok;
     uint16_t cm;
-    size_t n;
+    embed_word n;
     const Ld2410Report *report;
 
     void (*const parse_report)(const uint8_t *work);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the INTERBUS summation-frame codec (services/fieldbus/interbus):
@@ -32,7 +32,7 @@ void dbench_run(void)
     // 0x2222, 0x3333, ...), just widened to a fuller ring so the FCS covers a representative payload.
     static const uint16_t words[16] = {0x1111, 0x2222, 0x3333, 0x4444, 0x5555, 0x6666, 0x7777, 0x8888,
                                        0x9999, 0xAAAA, 0xBBBB, 0xCCCC, 0xDDDD, 0xEEEE, 0xF0F0, 0x0F0F};
-    static const size_t word_count = sizeof(words) / sizeof(words[0]);
+    static const embed_word word_count = sizeof(words) / sizeof(words[0]);
 
     // Pre-build a valid frame once so parse() and fcs() bench against a real, spec-conformant frame.
     static uint8_t frame[2 + 16 * 2 + 2]; // loopback(2) + words(32) + FCS(2) = 36 bytes
@@ -41,7 +41,7 @@ void dbench_run(void)
     InterbusV.build_args.out = frame;
     InterbusV.build_args.cap = sizeof(frame);
     Interbus.build(interbus_work);
-    size_t frame_len = InterbusV.n;
+    embed_word frame_len = InterbusV.n;
 
     static uint8_t buf[64];  // build() output scratch
     static uint16_t out[32]; // parse() decoded-words scratch
@@ -49,7 +49,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("interbus");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile uint16_t sink16 = 0;
 
         // Assemble the summation frame (build words -> loopback + big-endian words + FCS).
@@ -61,7 +61,7 @@ void dbench_run(void)
 
         // Disassemble + validate a received frame (loopback + FCS check, then split into words).
         DBENCH_OP("Interbus.parse x16w", 20000, {
-            size_t _cnt = 0;
+            embed_word _cnt = 0;
             InterbusV.parse_args.frame = frame;
             InterbusV.parse_args.len = frame_len;
             InterbusV.parse_args.out_words = out;

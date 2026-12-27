@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the flash partition-map monitor (server/storage/partition_monitor/partition_monitor.h).
@@ -219,8 +219,8 @@ void test_a_label_is_escaped_per_rfc8259_section_7(void)
     PartitionMonitor.json(partition_monitor_work);
     (void)PartitionMonitorV.n;
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                    .other = ("\"label\":\"a\\\"b\\\\c\""), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\"label\":\"a\\\"b\\\\c\""), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // A buffer too small for the whole document reports 0 and leaves an empty string: a truncated

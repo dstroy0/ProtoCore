@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -39,10 +39,10 @@ static embed_bool usable_ok(uint32_t page_size, uint8_t reserved)
     return page_size >= PROTOCORE_SQLITE_USABLE_MIN + reserved;
 }
 
-size_t protocore_sqlite_varint_decode(const uint8_t *buf, size_t len, uint64_t *out)
+embed_word protocore_sqlite_varint_decode(const uint8_t *buf, embed_word len, uint64_t *out)
 {
     uint64_t v = 0;
-    for (size_t i = 0; i < 8; i++)
+    for (embed_word i = 0; i < 8; i++)
     {
         if (i >= len)
         {
@@ -97,7 +97,7 @@ uint64_t protocore_sqlite_serial_type_size(uint64_t t)
     }
 }
 
-embed_bool protocore_sqlite_parse_db_header(const uint8_t *buf, size_t len, SqliteDbHeader *out)
+embed_bool protocore_sqlite_parse_db_header(const uint8_t *buf, embed_word len, SqliteDbHeader *out)
 {
     if (len < 100 || EMBED_CALL(memor.cmp, MemoriaCfg, .src = buf, .other = SQLITE_MAGIC, .bytes = 16) != 0)
     {
@@ -128,7 +128,7 @@ embed_bool protocore_sqlite_parse_db_header(const uint8_t *buf, size_t len, Sqli
     return EMBED_TRUE;
 }
 
-embed_bool protocore_sqlite_parse_btree_header(const uint8_t *page, size_t page_len, size_t offset,
+embed_bool protocore_sqlite_parse_btree_header(const uint8_t *page, embed_word page_len, embed_word offset,
                                                SqliteBtreeHeader *out)
 {
     if (offset + 8 > page_len)
@@ -160,14 +160,14 @@ embed_bool protocore_sqlite_parse_btree_header(const uint8_t *page, size_t page_
     return EMBED_TRUE;
 }
 
-uint32_t protocore_sqlite_cell_pointer(const uint8_t *page, size_t page_len, const SqliteBtreeHeader *bh,
-                                       size_t page_offset, uint16_t i)
+uint32_t protocore_sqlite_cell_pointer(const uint8_t *page, embed_word page_len, const SqliteBtreeHeader *bh,
+                                       embed_word page_offset, uint16_t i)
 {
     if (i >= bh->cell_count)
     {
         return 0;
     }
-    size_t at = page_offset + bh->header_size + (size_t)i * 2;
+    embed_word at = page_offset + bh->header_size + (embed_word)i * 2;
     if (at + 2 > page_len)
     {
         return 0;
@@ -175,7 +175,7 @@ uint32_t protocore_sqlite_cell_pointer(const uint8_t *page, size_t page_len, con
     return be16(page + at); // cell pointers are offsets from the start of the page
 }
 
-embed_bool protocore_sqlite_parse_table_leaf_cell(const uint8_t *page, size_t page_len, uint32_t page_size,
+embed_bool protocore_sqlite_parse_table_leaf_cell(const uint8_t *page, embed_word page_len, uint32_t page_size,
                                                   uint8_t reserved, uint32_t cell_off, SqliteTableLeafCell *out)
 {
     if (cell_off >= page_len || !usable_ok(page_size, reserved))
@@ -184,12 +184,12 @@ embed_bool protocore_sqlite_parse_table_leaf_cell(const uint8_t *page, size_t pa
     }
     uint64_t payload_len = 0;
     uint64_t rowid = 0;
-    size_t n1 = protocore_sqlite_varint_decode(page + cell_off, page_len - cell_off, &payload_len);
+    embed_word n1 = protocore_sqlite_varint_decode(page + cell_off, page_len - cell_off, &payload_len);
     if (n1 == 0 || payload_len > PROTOCORE_SQLITE_PAYLOAD_MAX)
     {
         return EMBED_FALSE;
     }
-    size_t n2 = protocore_sqlite_varint_decode(page + cell_off + n1, page_len - cell_off - n1, &rowid);
+    embed_word n2 = protocore_sqlite_varint_decode(page + cell_off + n1, page_len - cell_off - n1, &rowid);
     if (n2 == 0)
     {
         return EMBED_FALSE;
@@ -230,7 +230,7 @@ embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint3
     {
         return EMBED_FALSE; // fail closed and not overrun the caller buffer
     }
-    if ((size_t)cell->local_off + cell->local_len > page_size || cell->local_len > cell->payload_len ||
+    if ((embed_word)cell->local_off + cell->local_len > page_size || cell->local_len > cell->payload_len ||
         !usable_ok(page_size, reserved))
     {
         return EMBED_FALSE;
@@ -244,7 +244,7 @@ embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint3
     }
 
     // The 4-byte first-overflow-page number sits immediately after the local prefix.
-    size_t ptr_off = (size_t)cell->local_off + cell->local_len;
+    embed_word ptr_off = (embed_word)cell->local_off + cell->local_len;
     if (ptr_off + 4 > page_size)
     {
         return EMBED_FALSE;
@@ -276,7 +276,7 @@ embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint3
 embed_bool protocore_sqlite_record_begin(SqliteRecordCursor *c, const uint8_t *rec, uint32_t rec_len)
 {
     uint64_t hdr_len = 0;
-    size_t n = protocore_sqlite_varint_decode(rec, rec_len, &hdr_len);
+    embed_word n = protocore_sqlite_varint_decode(rec, rec_len, &hdr_len);
     if (n == 0 || hdr_len > rec_len || hdr_len < n)
     {
         return EMBED_FALSE;
@@ -297,7 +297,7 @@ embed_bool protocore_sqlite_record_next(SqliteRecordCursor *c, uint64_t *serial_
         return EMBED_FALSE;
     }
     uint64_t st = 0;
-    size_t n = protocore_sqlite_varint_decode(c->rec + c->hdr_pos, c->hdr_end - c->hdr_pos, &st);
+    embed_word n = protocore_sqlite_varint_decode(c->rec + c->hdr_pos, c->hdr_end - c->hdr_pos, &st);
     if (n == 0)
     {
         return EMBED_FALSE;
@@ -331,17 +331,17 @@ int64_t protocore_sqlite_column_int(uint64_t serial_type, const uint8_t *val, ui
     {
         return 0;
     }
-    size_t nbytes = (size_t)protocore_sqlite_serial_type_size(serial_type);
+    embed_word nbytes = (embed_word)protocore_sqlite_serial_type_size(serial_type);
     if (val_len < nbytes)
     {
         return 0;
     }
     uint64_t u = 0;
-    for (size_t i = 0; i < nbytes; i++)
+    for (embed_word i = 0; i < nbytes; i++)
     {
         u = (u << 8) | val[i];
     }
-    size_t bits = nbytes * 8;
+    embed_word bits = nbytes * 8;
     if (bits < 64 && (u & (1ULL << (bits - 1))))
     {
         u |= ~((1ULL << bits) - 1); // sign-extend from the stored width
@@ -367,21 +367,22 @@ double protocore_sqlite_column_float(const uint8_t *val, uint32_t val_len)
 }
 
 // The page byte offset of an interior page's b-tree header (100 only for page 1, the schema root).
-static size_t page_hdr_off(uint32_t pgno)
+static embed_word page_hdr_off(uint32_t pgno)
 {
     return pgno == 1 ? 100 : 0;
 }
 
 // Child page pointer to descend for child index `i` of an interior table page: the left-child of cell i,
 // or the right-most pointer when i == cell_count. 0 on a bad pointer.
-static uint32_t interior_child(const uint8_t *page, size_t page_len, const SqliteBtreeHeader *h, size_t off, uint16_t i)
+static uint32_t interior_child(const uint8_t *page, embed_word page_len, const SqliteBtreeHeader *h, embed_word off,
+                               uint16_t i)
 {
     if (i >= h->cell_count)
     {
         return h->right_most_page;
     }
     uint32_t cp = protocore_sqlite_cell_pointer(page, page_len, h, off, i);
-    if (cp == 0 || (size_t)cp + 4 > page_len)
+    if (cp == 0 || (embed_word)cp + 4 > page_len)
     {
         return 0;
     }
@@ -397,7 +398,7 @@ static embed_bool cursor_descend(SqliteTableCursor *c, uint32_t pgno)
         {
             return EMBED_FALSE;
         }
-        size_t off = page_hdr_off(pgno);
+        embed_word off = page_hdr_off(pgno);
         SqliteBtreeHeader h;
         if (!protocore_sqlite_parse_btree_header(c->work, c->page_size, off, &h))
         {
@@ -526,7 +527,7 @@ embed_bool protocore_sqlite_table_cursor_next(SqliteTableCursor *c, uint64_t *ro
         {
             return EMBED_FALSE;
         }
-        size_t off = page_hdr_off(c->stack_pg[top]);
+        embed_word off = page_hdr_off(c->stack_pg[top]);
         SqliteBtreeHeader h;
         if (!protocore_sqlite_parse_btree_header(c->work, c->page_size, off, &h))
         {
@@ -566,7 +567,7 @@ static void wr_be32(uint8_t *p, uint32_t v)
 }
 
 // Number of bytes a varint of value v occupies (mirror of protocore_sqlite_varint_encode's length).
-static size_t varint_len(uint64_t v)
+static embed_word varint_len(uint64_t v)
 {
     if (v <= 0x7fULL)
     {
@@ -724,7 +725,7 @@ static RecordSize record_size(const SqliteValue *cols, uint32_t n)
         values += vl;
     }
     // The header size counts its own varint. A longer varint can make the size need one octet more.
-    size_t own = 1u;
+    embed_word own = 1u;
     while (varint_len(own + types) != own)
     {
         own = varint_len(own + types);
@@ -777,7 +778,7 @@ static embed_bool write_leaf_page(uint8_t *page, uint32_t page_size, uint32_t hd
         const uint32_t cell_len = (uint32_t)varint_len(rl) + (uint32_t)varint_len(rows[r].rowid) + rl;
         off -= cell_len;
         uint8_t *const cp = page + off;
-        size_t k = protocore_sqlite_varint_encode(rl, cp, cell_len);
+        embed_word k = protocore_sqlite_varint_encode(rl, cp, cell_len);
         k += protocore_sqlite_varint_encode(rows[r].rowid, cp + k, cell_len - k);
         (void)protocore_sqlite_encode_record(rows[r].cols, rows[r].ncols, cp + k, rl);
         wr_be16(page + hdr_off + 8 + 2 * r, (uint16_t)off); // cell pointer for row r
@@ -785,9 +786,9 @@ static embed_bool write_leaf_page(uint8_t *page, uint32_t page_size, uint32_t hd
     return EMBED_TRUE;
 }
 
-size_t protocore_sqlite_varint_encode(uint64_t v, uint8_t *out, size_t cap)
+embed_word protocore_sqlite_varint_encode(uint64_t v, uint8_t *out, embed_word cap)
 {
-    size_t n = varint_len(v);
+    embed_word n = varint_len(v);
     if (n > cap)
     {
         return 0;
@@ -803,7 +804,7 @@ size_t protocore_sqlite_varint_encode(uint64_t v, uint8_t *out, size_t cap)
         return 9;
     }
     // The low 7 bits of each of the n bytes; high bit set on all but the last.
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         uint8_t bits = (uint8_t)((v >> (7 * (n - 1 - i))) & 0x7f);
         out[i] = (i + 1 < n) ? (uint8_t)(bits | 0x80) : bits;
@@ -851,7 +852,7 @@ uint32_t protocore_sqlite_build_table_db(uint32_t page_size, const char *table_n
         return 0;
     }
 
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = (size_t)page_size * 2);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = (embed_word)page_size * 2);
 
     // --- Page 1: the 100-byte database header ---
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = SQLITE_MAGIC, .bytes = 16);

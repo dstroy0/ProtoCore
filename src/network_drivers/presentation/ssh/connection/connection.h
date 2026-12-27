@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -42,12 +42,12 @@ typedef struct
 // related). They sit with the builders below, which are what write them onto the wire.
 
 /** @brief CHANNEL_OPEN_FAILURE. @p reason: 1 admin-prohibited, 2 connect-failed, 3 unknown-type, 4 resource. */
-int32_t protocore_ssh_sig_build_open_failure(uint8_t *out, size_t cap, uint32_t peer_id, uint32_t reason,
-                                             size_t *out_len);
+int32_t protocore_ssh_sig_build_open_failure(uint8_t *out, embed_word cap, uint32_t peer_id, uint32_t reason,
+                                             embed_word *out_len);
 
 /** @brief CHANNEL_OPEN_CONFIRMATION, with the current window and maximum packet size of this end. */
 int32_t protocore_ssh_sig_build_open_confirm(const SshFlow *f, uint32_t peer_id, uint32_t local_id, uint8_t *out,
-                                             size_t cap, size_t *out_len);
+                                             embed_word cap, embed_word *out_len);
 
 /**
  * @brief CHANNEL_DATA with @p len bytes, and count them against the window of the peer.
@@ -55,18 +55,18 @@ int32_t protocore_ssh_sig_build_open_confirm(const SshFlow *f, uint32_t peer_id,
  * Refuses when the send goes past the window or the maximum packet size of the peer. Thus no caller can break the RFC
  * 4254 sec 5.2 limit, because the check and the debit are one step here.
  */
-int32_t protocore_ssh_sig_build_data(SshFlow *f, uint32_t peer_id, const uint8_t *data, size_t len, uint8_t *out,
-                                     size_t cap, size_t *out_len);
+int32_t protocore_ssh_sig_build_data(SshFlow *f, uint32_t peer_id, const uint8_t *data, embed_word len, uint8_t *out,
+                                     embed_word cap, embed_word *out_len);
 
 /** @brief CHANNEL_WINDOW_ADJUST that gives @p add more bytes. Credit the window only after the send. */
-int32_t protocore_ssh_sig_build_window_adjust(uint32_t peer_id, uint32_t add, uint8_t *out, size_t cap,
-                                              size_t *out_len);
+int32_t protocore_ssh_sig_build_window_adjust(uint32_t peer_id, uint32_t add, uint8_t *out, embed_word cap,
+                                              embed_word *out_len);
 
 /** @brief CHANNEL_EOF, as one 5-byte message. */
-int32_t protocore_ssh_sig_build_eof(uint32_t peer_id, uint8_t *out, size_t cap, size_t *out_len);
+int32_t protocore_ssh_sig_build_eof(uint32_t peer_id, uint8_t *out, embed_word cap, embed_word *out_len);
 
 /** @brief CHANNEL_CLOSE, as one 5-byte message. */
-int32_t protocore_ssh_sig_build_close(uint32_t peer_id, uint8_t *out, size_t cap, size_t *out_len);
+int32_t protocore_ssh_sig_build_close(uint32_t peer_id, uint8_t *out, embed_word cap, embed_word *out_len);
 
 // ---------------------------------------------------------------------------
 // RFC 4254 sec 5 - channel multiplex
@@ -127,7 +127,7 @@ extern SshChannel ssh_chan[MAX_SSH_CONNS][PROTOCORE_SSH_MAX_CHANNELS];
 
 /** @brief Application callback for inbound channel data (raw bytes), tagged with
  *  the channel id it arrived on. */
-typedef void (*SshChannelDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len);
+typedef void (*SshChannelDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len);
 
 /**
  * @brief "direct-tcpip" forward request: a client asks the server to open a TCP connection to @p host : @p port (ssh
@@ -141,7 +141,7 @@ typedef void (*SshChannelDataCb)(uint8_t slot, uint32_t channel, const uint8_t *
  * With no installed callback, the codec refuses all forward requests. Thus the forward is opt-in, and by default the
  * device is not an open forward.
  */
-typedef int (*SshForwardOpenCb)(uint8_t slot, uint32_t channel, const char *host, size_t host_len, uint16_t port);
+typedef int (*SshForwardOpenCb)(uint8_t slot, uint32_t channel, const char *host, embed_word host_len, uint16_t port);
 /**
  * @brief One step of an open that answered PROTOCORE_SSH_FORWARD_OPENING and has no socket yet. The name of its host
  * resolves.
@@ -151,7 +151,7 @@ typedef int (*SshForwardOpenCb)(uint8_t slot, uint32_t channel, const char *host
 typedef int (*SshForwardPollCb)(uint8_t slot, uint32_t channel);
 /** @brief Inbound data on a direct-tcpip channel (the owner writes it to the
  *  forwarded TCP socket). Kept separate from the session data callback. */
-typedef void (*SshForwardDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len);
+typedef void (*SshForwardDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len);
 
 /**
  * @brief "tcpip-forward" remote-forward request (ssh -R). The client asks the server to listen on @p bind_addr : @p
@@ -162,10 +162,10 @@ typedef void (*SshForwardDataCb)(uint8_t slot, uint32_t channel, const uint8_t *
  *         Or < 0 to refuse. With no installed callback, the codec refuses every request. Thus the remote forward is
  *         opt-in, and no listener opens.
  */
-typedef int (*SshRemoteForwardOpenCb)(uint8_t slot, const char *bind_addr, size_t addr_len, uint16_t bind_port);
+typedef int (*SshRemoteForwardOpenCb)(uint8_t slot, const char *bind_addr, embed_word addr_len, uint16_t bind_port);
 /** @brief "cancel-tcpip-forward" request (RFC 4254 §7.1): drop a remote forward.
  * @return 0 if a matching forward stopped, < 0 if none / unsupported. */
-typedef int (*SshRemoteForwardCancelCb)(uint8_t slot, const char *bind_addr, size_t addr_len, uint16_t bind_port);
+typedef int (*SshRemoteForwardCancelCb)(uint8_t slot, const char *bind_addr, embed_word addr_len, uint16_t bind_port);
 
 /**
  * @brief Result of the reply of the client to a server-initiated forwarded-tcpip channel.
@@ -178,7 +178,7 @@ typedef void (*SshForwardConfirmCb)(uint8_t slot, uint32_t channel, embed_bool o
 /** @brief The codec accepted a `subsystem "sftp"` request on @p channel, and the binding starts an SFTP session. */
 typedef void (*SshSftpOpenCb)(uint8_t slot, uint32_t channel);
 /** @brief Inbound bytes on an SFTP channel (the raw SSH_FXP_* stream) - kept out of the session data cb. */
-typedef void (*SshSftpDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len);
+typedef void (*SshSftpDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len);
 /** @brief The SSH connection at @p slot closes. The SFTP session closes each file that it holds open. */
 typedef void (*SshSftpCloseCb)(uint8_t slot);
 
@@ -191,9 +191,9 @@ SshSftpCloseCb protocore_ssh_channel_sftp_close_cb(void);
 
 /** @brief The codec accepted an `exec "scp …"` request on @p channel. @p cmd is @p cmd_len bytes, with no NUL at its
  *        end. */
-typedef void (*SshScpOpenCb)(uint8_t slot, uint32_t channel, const char *cmd, size_t cmd_len);
+typedef void (*SshScpOpenCb)(uint8_t slot, uint32_t channel, const char *cmd, embed_word cmd_len);
 /** @brief Inbound bytes on an SCP channel (the RCP protocol stream). */
-typedef void (*SshScpDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len);
+typedef void (*SshScpDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len);
 /** @brief The SSH connection at @p slot closes. The SCP transfer closes the file that it writes. */
 typedef void (*SshScpCloseCb)(uint8_t slot);
 /** @brief Each poll of the SSH connection at @p slot. A download sends the part of its file that the window takes. */
@@ -309,7 +309,7 @@ typedef struct
     uint32_t n;            ///< bytes a take accounts for
     uint32_t add;          ///< in: credit to add; out: what a replenish owes
     uint32_t want;         ///< bytes a send would like to put out
-    size_t len;            ///< the length a send test measures
+    embed_word len;        ///< the length a send test measures
 } SshFlowArgs;
 
 /** @brief RFC 4254 sec 5 channels: what a channel call acts on. */
@@ -320,13 +320,13 @@ typedef struct
     uint32_t id;             ///< the channel a lookup names
     SshChanService service;  ///< the service a bind attaches
     const uint8_t *payload;  ///< the message body
-    size_t len;              ///< how many bytes it has
+    embed_word len;          ///< how many bytes it has
     const uint8_t *data;     ///< payload bytes a send carries
     uint32_t taken;          ///< bytes of the data that a service took; the rest waits for the wire
     uint32_t left;           ///< bytes at the end of a CHANNEL_DATA that a service did not take
     uint8_t *out;            ///< where the codec writes a reply
-    size_t out_len;          ///< what the codec wrote
-    size_t cap;              ///< how much room it has
+    embed_word out_len;      ///< what the codec wrote
+    embed_word cap;          ///< how much room it has
     uint32_t exit_status;    ///< sec 6.10 exit-status
     const char *signal_name; ///< sec 6.10 exit-signal
     embed_bool core_dumped;  ///< whether it dumped core
@@ -339,8 +339,8 @@ typedef struct
 typedef struct
 {
     const uint8_t *p;     ///< the request bytes
-    size_t len;           ///< how many
-    size_t off;           ///< where the fields start
+    embed_word len;       ///< how many
+    embed_word off;       ///< where the fields start
     uint8_t n;            ///< strings a presence check counts
     const uint8_t *modes; ///< the encoded terminal modes
     uint32_t modes_len;   ///< their length

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Allen-Bradley DF1 full-duplex frame codec
@@ -45,23 +45,23 @@ void dbench_run(void)
     Df1V.build_frame_args.data_len = sizeof(bcc_frame_data);
     Df1V.build_frame_args.check = DF1_CHECK_BCC;
     Df1.build_frame(df1_work);
-    size_t bcc_frame_len = Df1V.n;
+    embed_word bcc_frame_len = Df1V.n;
     Df1V.build_frame_args.buf = crc_frame;
     Df1V.build_frame_args.cap = sizeof(crc_frame);
     Df1V.build_frame_args.data = crc_frame_data;
     Df1V.build_frame_args.data_len = sizeof(crc_frame_data);
     Df1V.build_frame_args.check = DF1_CHECK_CRC;
     Df1.build_frame(df1_work);
-    size_t crc_frame_len = Df1V.n;
+    embed_word crc_frame_len = Df1V.n;
 
     static uint8_t out[32];
 
     for (;;)
     {
         DBENCH_BANNER("df1");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile uint16_t sink16 = 0;
-        size_t out_len;
+        embed_word out_len;
 
         Df1V.bcc_args.data = bcc_data;
         Df1V.bcc_args.len = sizeof(bcc_data);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -391,7 +391,7 @@ void test_enqueue_failure_from_recv_cb_counts_defer_drop()
 void test_accept_cb_posts_accept_transition()
 {
     protocore_pcb pcb = {0};
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL(PROTOCORE_CONN_R_ACCEPT, g_reason);
     ConnPool.counters_get(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT32(1, ConnPoolV.obs.counters.accepts);
@@ -401,7 +401,7 @@ void test_accept_cb_enqueue_failure_posts_defer_drop()
 {
     listener_pool[0].active = EMBED_FALSE;
     protocore_pcb pcb = {0};
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL(PROTOCORE_CONN_R_DEFER_DROP, g_reason);
     ConnPool.counters_get(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT32(1, ConnPoolV.obs.counters.defer_drops);

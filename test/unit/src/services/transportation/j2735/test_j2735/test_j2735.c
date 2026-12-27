@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the J2735 UPER primitive codec and its BSMcore / SPaT / MAP blocks
@@ -401,15 +401,15 @@ void test_spat_round_trip(void)
     };
     J2735MovementState got[3];
     uint8_t out[32];
-    size_t count = 0;
+    embed_word count = 0;
 
     TEST_ASSERT_EQUAL_UINT(7u, protocore_j2735_spat_encode(in, 1, out, sizeof(out)));
 
-    size_t n = protocore_j2735_spat_encode(in, 3, out, sizeof(out));
+    embed_word n = protocore_j2735_spat_encode(in, 3, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT((5u + 3u * 44u + 7u) / 8u, n);
     TEST_ASSERT_TRUE(protocore_j2735_spat_decode(out, n, got, 3, &count));
     TEST_ASSERT_EQUAL_UINT(3u, count);
-    for (size_t i = 0; i < 3; i++)
+    for (embed_word i = 0; i < 3; i++)
     {
         assert_state_equal(&in[i], &got[i]);
     }
@@ -426,14 +426,14 @@ void test_spat_count_bounds(void)
     J2735MovementState in[3] = {{1, 3, 0, 0}, {2, 3, 0, 0}, {3, 3, 0, 0}};
     J2735MovementState got[3];
     uint8_t out[32];
-    size_t count = 0;
+    embed_word count = 0;
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_spat_encode(in, 32, out, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_spat_encode(NULL, 1, out, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_spat_encode(in, 1, NULL, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_spat_encode(in, 3, out, 17));
 
-    size_t n = protocore_j2735_spat_encode(in, 3, out, sizeof(out));
+    embed_word n = protocore_j2735_spat_encode(in, 3, out, sizeof(out));
     TEST_ASSERT_FALSE(protocore_j2735_spat_decode(out, n, got, 2, &count));
     TEST_ASSERT_FALSE(protocore_j2735_spat_decode(out, 4, got, 3, &count));
 }
@@ -451,18 +451,18 @@ void test_map_round_trip(void)
     J2735MapIntersection got_isect;
     J2735Lane got_lanes[2];
     uint8_t out[32];
-    size_t count = 0;
+    embed_word count = 0;
 
     TEST_ASSERT_EQUAL_UINT(11u, protocore_j2735_map_encode(&isect, lanes, 1, out, sizeof(out)));
 
-    size_t n = protocore_j2735_map_encode(&isect, lanes, 2, out, sizeof(out));
+    embed_word n = protocore_j2735_map_encode(&isect, lanes, 2, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT((48u + 5u + 2u * 33u + 7u) / 8u, n);
     TEST_ASSERT_TRUE(protocore_j2735_map_decode(out, n, &got_isect, got_lanes, 2, &count));
     TEST_ASSERT_EQUAL_UINT(2u, count);
     TEST_ASSERT_EQUAL_HEX16(0xBEEF, got_isect.intersection_id);
     TEST_ASSERT_EQUAL_HEX16(0x1234, got_isect.ref_lat);
     TEST_ASSERT_EQUAL_HEX16(0x5678, got_isect.ref_lon);
-    for (size_t i = 0; i < 2; i++)
+    for (embed_word i = 0; i < 2; i++)
     {
         assert_lane_equal(&lanes[i], &got_lanes[i]);
     }
@@ -482,14 +482,14 @@ void test_map_bounds(void)
     J2735MapIntersection got_isect;
     J2735Lane got_lanes[1];
     uint8_t out[32];
-    size_t count = 0;
+    embed_word count = 0;
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_map_encode(&isect, lanes, 32, out, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_map_encode(NULL, lanes, 1, out, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_map_encode(&isect, NULL, 1, out, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_j2735_map_encode(&isect, lanes, 1, out, 10));
 
-    size_t n = protocore_j2735_map_encode(&isect, lanes, 1, out, sizeof(out));
+    embed_word n = protocore_j2735_map_encode(&isect, lanes, 1, out, sizeof(out));
     TEST_ASSERT_FALSE(protocore_j2735_map_decode(out, n, &got_isect, got_lanes, 0, &count));
     TEST_ASSERT_FALSE(protocore_j2735_map_decode(out, 8, &got_isect, got_lanes, 1, &count));
     TEST_ASSERT_FALSE(protocore_j2735_map_decode(NULL, n, &got_isect, got_lanes, 1, &count));
@@ -526,13 +526,13 @@ void test_every_movement_phase_index_survives_the_round_trip(void)
 {
     uint8_t out[8];
     J2735MovementState got[1];
-    size_t count = 0;
+    embed_word count = 0;
 
     TEST_ASSERT_EQUAL_UINT(4u, protocore_uper_cint_bits(0, 9));
     for (uint8_t idx = 0; idx <= 9; idx++)
     {
         J2735MovementState in[1] = {{1, idx, 0, 0}};
-        size_t n = protocore_j2735_spat_encode(in, 1, out, sizeof(out));
+        embed_word n = protocore_j2735_spat_encode(in, 1, out, sizeof(out));
         TEST_ASSERT_EQUAL_UINT(7u, n);
         TEST_ASSERT_TRUE(protocore_j2735_spat_decode(out, n, got, 1, &count));
         TEST_ASSERT_EQUAL_UINT(1u, count);

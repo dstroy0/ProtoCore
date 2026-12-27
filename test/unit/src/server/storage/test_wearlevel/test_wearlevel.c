@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the selector that levels flash wear (server/storage/wearlevel.h).
@@ -24,7 +24,7 @@ void tearDown(void)
 {
 }
 
-static size_t pick(const uint32_t *counts, size_t n)
+static embed_word pick(const uint32_t *counts, embed_word n)
 {
     WearlevelV.args.counts = counts;
     WearlevelV.args.n = n;
@@ -32,7 +32,7 @@ static size_t pick(const uint32_t *counts, size_t n)
     return WearlevelV.n_out;
 }
 
-static void mark(uint32_t *counts, size_t n, size_t idx)
+static void mark(uint32_t *counts, embed_word n, embed_word idx)
 {
     WearlevelV.args.counts_rw = counts;
     WearlevelV.args.n = n;
@@ -40,7 +40,7 @@ static void mark(uint32_t *counts, size_t n, size_t idx)
     Wearlevel.mark(wearlevel_work);
 }
 
-static uint32_t imbalance(const uint32_t *counts, size_t n)
+static uint32_t imbalance(const uint32_t *counts, embed_word n)
 {
     WearlevelV.args.counts = counts;
     WearlevelV.args.n = n;
@@ -150,7 +150,7 @@ void test_a_mark_past_the_table_bumps_nothing(void)
 {
     uint32_t counts[2] = {0, 0};
     mark(counts, 2, 2);
-    mark(counts, 2, (size_t)-1);
+    mark(counts, 2, (embed_word)-1);
     TEST_ASSERT_EQUAL_UINT32(0u, counts[0]);
     TEST_ASSERT_EQUAL_UINT32(0u, counts[1]);
 }

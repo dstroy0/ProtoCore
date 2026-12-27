@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -92,34 +92,35 @@ const char *protocore_scpi_common(ScpiCommon c);
  * @return characters written (excluding the NUL terminator), or 0 on overflow / bad input.
  * @note  The line is NUL-terminated so callers may treat @p buf as a C-string.
  */
-size_t protocore_scpi_build(char *buf, size_t cap, const char *header, const char *const *args, size_t argc);
+embed_word protocore_scpi_build(char *buf, embed_word cap, const char *header, const char *const *args,
+                                embed_word argc);
 
 /**
  * @brief Format a real number as a SCPI parameter (NR2 fixed, or NR3 scientific for large/small
  *        magnitudes), trailing zeros trimmed. Handy for @ref protocore_scpi_build args.
  * @return characters written (excluding NUL), or 0 on overflow.
  */
-size_t protocore_scpi_fmt_real(char *buf, size_t cap, double v);
+embed_word protocore_scpi_fmt_real(char *buf, embed_word cap, double v);
 
 /**
  * @brief Parse a SCPI numeric response (NR1 integer / NR2 fixed / NR3 scientific), hand-rolled
  *        (no stdlib). Recognizes the special values `9.9E37` (INFinity), `-9.9E37`, `9.91E37` (NaN).
  * @return true on a fully-consumed numeric field; false on malformed input.
  */
-embed_bool protocore_scpi_parse_number(const char *s, size_t len, double *out);
+embed_bool protocore_scpi_parse_number(const char *s, embed_word len, double *out);
 
 /**
  * @brief Parse a SCPI boolean response: `1`/`0` or `ON`/`OFF` (case-insensitive).
  * @return true on a recognized boolean; false otherwise.
  */
-embed_bool protocore_scpi_parse_bool(const char *s, size_t len, embed_bool *out);
+embed_bool protocore_scpi_parse_bool(const char *s, embed_word len, embed_bool *out);
 
 /**
  * @brief Parse a SCPI string response: strip the surrounding single or double quotes and collapse a
  *        doubled quote (`""` or `''`) to one. Copies into @p out (NUL-terminated).
  * @return the unquoted length (excluding NUL), or 0 on a missing/mismatched quote or overflow.
  */
-size_t protocore_scpi_parse_string(const char *s, size_t len, char *out, size_t cap);
+embed_word protocore_scpi_parse_string(const char *s, embed_word len, char *out, embed_word cap);
 
 /**
  * @brief Parse an IEEE 488.2 arbitrary block: definite `#<n><n-length-digits><data>` or indefinite
@@ -131,8 +132,8 @@ size_t protocore_scpi_parse_string(const char *s, size_t len, char *out, size_t 
  * @param consumed  receives the total bytes the block occupied (header + data [+ the indefinite NL]).
  * @return true on a complete block; false if truncated or malformed.
  */
-embed_bool protocore_scpi_parse_block(const uint8_t *buf, size_t len, const uint8_t **data, size_t *data_len,
-                                      size_t *consumed);
+embed_bool protocore_scpi_parse_block(const uint8_t *buf, embed_word len, const uint8_t **data, embed_word *data_len,
+                                      embed_word *consumed);
 
 // ── IEEE 488.2 / SCPI status model (instrument side) ───────────────────────────────────────────
 
@@ -198,7 +199,7 @@ const char *protocore_scpi_std_error(int16_t number);
  *
  * @return true if @p input (its header, up to the first space) matches @p pattern.
  */
-embed_bool protocore_scpi_match(const char *input, size_t input_len, const char *pattern);
+embed_bool protocore_scpi_match(const char *input, embed_word input_len, const char *pattern);
 
 EMBED_END_DECLS
 

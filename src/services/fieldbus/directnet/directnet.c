@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,10 +41,10 @@ void protocore_directnet_lrc(const uint8_t *work)
 {
     (void)work;
     const uint8_t *bytes = DirectnetV.lrc_args.bytes;
-    size_t len = DirectnetV.lrc_args.len;
+    embed_word len = DirectnetV.lrc_args.len;
 
     uint8_t lrc = 0;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         lrc ^= bytes[i];
     }
@@ -58,16 +58,16 @@ void protocore_directnet_header(const uint8_t *work)
     uint16_t address = DirectnetV.header_args.address;
     uint8_t blocks = DirectnetV.header_args.blocks;
     uint8_t *out = DirectnetV.header_args.out;
-    size_t cap = DirectnetV.header_args.cap;
+    embed_word cap = DirectnetV.header_args.cap;
 
     // SOH + slave(2) + type(1) + addr(4) + blocks(2) + ETB + LRC = 11 bytes.
-    const size_t n = 1 + 2 + 1 + 4 + 2 + 1 + 1;
+    const embed_word n = 1 + 2 + 1 + 4 + 2 + 1 + 1;
     if (!out || cap < n)
     {
         DirectnetV.n = 0;
         return;
     }
-    size_t i = 0;
+    embed_word i = 0;
     out[i++] = DNET_SOH;
     put_hex(out + i, slave, 2);
     i += 2;
@@ -89,22 +89,22 @@ void protocore_directnet_header(const uint8_t *work)
 void protocore_directnet_data(const uint8_t *work)
 {
     const uint8_t *data = DirectnetV.data_args.data;
-    size_t data_len = DirectnetV.data_args.data_len;
+    embed_word data_len = DirectnetV.data_args.data_len;
     uint8_t *out = DirectnetV.data_args.out;
-    size_t cap = DirectnetV.data_args.cap;
+    embed_word cap = DirectnetV.data_args.cap;
 
     if (!out || (data_len && !data))
     {
         DirectnetV.n = 0;
         return;
     }
-    size_t n = 1 + data_len + 1 + 1; // STX + data + ETX + LRC
+    embed_word n = 1 + data_len + 1 + 1; // STX + data + ETX + LRC
     if (n > cap)
     {
         DirectnetV.n = 0;
         return;
     }
-    size_t i = 0;
+    embed_word i = 0;
     out[i++] = DNET_STX;
     if (data_len)
     {
@@ -124,9 +124,9 @@ void protocore_directnet_data(const uint8_t *work)
 void protocore_directnet_data_parse(const uint8_t *work)
 {
     const uint8_t *frame = DirectnetV.data_parse_args.frame;
-    size_t len = DirectnetV.data_parse_args.len;
+    embed_word len = DirectnetV.data_parse_args.len;
     const uint8_t **data = DirectnetV.data_parse_args.data;
-    size_t *data_len = DirectnetV.data_parse_args.data_len;
+    embed_word *data_len = DirectnetV.data_parse_args.data_len;
 
     if (!frame || len < 3) // STX + ETX + LRC minimum
     {
@@ -139,7 +139,7 @@ void protocore_directnet_data_parse(const uint8_t *work)
         return;
     }
     // The byte before the LRC must be ETX.
-    size_t etx_idx = len - 2;
+    embed_word etx_idx = len - 2;
     if (frame[etx_idx] != DNET_ETX)
     {
         DirectnetV.ok = EMBED_FALSE;

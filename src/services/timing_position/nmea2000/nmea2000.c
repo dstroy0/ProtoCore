@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -159,7 +159,7 @@ embed_bool protocore_n2k_build_single(CanFrame *out, uint8_t priority, uint32_t 
 // --- typed PGN decoders ---
 
 // True when a decoder has a payload with the octets that it reads, and an output.
-static embed_bool record_ok(const uint8_t *payload, const void *out, size_t len, size_t need)
+static embed_bool record_ok(const uint8_t *payload, const void *out, embed_word len, embed_word need)
 {
     return payload && out && len >= need;
 }
@@ -181,7 +181,7 @@ static int16_t rd_i16le(const uint8_t *p)
     return (int16_t)rd_u16le(p);
 }
 
-embed_bool protocore_n2k_decode_position_rapid(const uint8_t *payload, size_t len, N2kPositionRapid *out)
+embed_bool protocore_n2k_decode_position_rapid(const uint8_t *payload, embed_word len, N2kPositionRapid *out)
 {
     if (!record_ok(payload, out, len, 8u))
     {
@@ -195,7 +195,7 @@ embed_bool protocore_n2k_decode_position_rapid(const uint8_t *payload, size_t le
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_cog_sog_rapid(const uint8_t *payload, size_t len, N2kCogSogRapid *out)
+embed_bool protocore_n2k_decode_cog_sog_rapid(const uint8_t *payload, embed_word len, N2kCogSogRapid *out)
 {
     if (!record_ok(payload, out, len, 6u)) // SID(1) + ref(1) + COG(2) + SOG(2)
     {
@@ -212,7 +212,7 @@ embed_bool protocore_n2k_decode_cog_sog_rapid(const uint8_t *payload, size_t len
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_engine_rapid(const uint8_t *payload, size_t len, N2kEngineRapid *out)
+embed_bool protocore_n2k_decode_engine_rapid(const uint8_t *payload, embed_word len, N2kEngineRapid *out)
 {
     if (!record_ok(payload, out, len, 6u)) // instance(1) + speed(2) + boost(2) + tilt(1)
     {
@@ -230,7 +230,7 @@ embed_bool protocore_n2k_decode_engine_rapid(const uint8_t *payload, size_t len,
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_temperature(const uint8_t *payload, size_t len, N2kTemperature *out)
+embed_bool protocore_n2k_decode_temperature(const uint8_t *payload, embed_word len, N2kTemperature *out)
 {
     if (!record_ok(payload, out, len, 7u)) // sid(1) + instance(1) + source(1) + actual(2) + set(2)
     {
@@ -248,7 +248,7 @@ embed_bool protocore_n2k_decode_temperature(const uint8_t *payload, size_t len, 
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_battery_status(const uint8_t *payload, size_t len, N2kBatteryStatus *out)
+embed_bool protocore_n2k_decode_battery_status(const uint8_t *payload, embed_word len, N2kBatteryStatus *out)
 {
     if (!record_ok(payload, out, len, 8u)) // instance(1) + voltage(2) + current(2) + temperature(2) + sid(1)
     {
@@ -268,7 +268,7 @@ embed_bool protocore_n2k_decode_battery_status(const uint8_t *payload, size_t le
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_fluid_level(const uint8_t *payload, size_t len, N2kFluidLevel *out)
+embed_bool protocore_n2k_decode_fluid_level(const uint8_t *payload, embed_word len, N2kFluidLevel *out)
 {
     if (!record_ok(payload, out, len, 7u)) // instance/type(1) + level(2) + capacity(4)
     {
@@ -285,7 +285,7 @@ embed_bool protocore_n2k_decode_fluid_level(const uint8_t *payload, size_t len, 
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_actual_pressure(const uint8_t *payload, size_t len, N2kActualPressure *out)
+embed_bool protocore_n2k_decode_actual_pressure(const uint8_t *payload, embed_word len, N2kActualPressure *out)
 {
     if (!record_ok(payload, out, len, 7u)) // sid(1) + instance(1) + source(1) + pressure(4)
     {
@@ -300,7 +300,7 @@ embed_bool protocore_n2k_decode_actual_pressure(const uint8_t *payload, size_t l
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_rudder(const uint8_t *payload, size_t len, N2kRudder *out)
+embed_bool protocore_n2k_decode_rudder(const uint8_t *payload, embed_word len, N2kRudder *out)
 {
     if (!record_ok(payload, out, len, 6u)) // instance(1) + direction(1) + angle order(2) + position(2)
     {
@@ -317,7 +317,7 @@ embed_bool protocore_n2k_decode_rudder(const uint8_t *payload, size_t len, N2kRu
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_attitude(const uint8_t *payload, size_t len, N2kAttitude *out)
+embed_bool protocore_n2k_decode_attitude(const uint8_t *payload, embed_word len, N2kAttitude *out)
 {
     if (!record_ok(payload, out, len, 7u)) // sid(1) + yaw(2) + pitch(2) + roll(2)
     {
@@ -336,7 +336,7 @@ embed_bool protocore_n2k_decode_attitude(const uint8_t *payload, size_t len, N2k
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_engine_dynamic(const uint8_t *payload, size_t len, N2kEngineDynamic *out)
+embed_bool protocore_n2k_decode_engine_dynamic(const uint8_t *payload, embed_word len, N2kEngineDynamic *out)
 {
     if (!record_ok(payload, out, len, 26u))
     {
@@ -377,7 +377,7 @@ embed_bool protocore_n2k_decode_engine_dynamic(const uint8_t *payload, size_t le
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_wind_data(const uint8_t *payload, size_t len, N2kWindData *out)
+embed_bool protocore_n2k_decode_wind_data(const uint8_t *payload, embed_word len, N2kWindData *out)
 {
     if (!record_ok(payload, out, len, 6u))
     {
@@ -394,7 +394,7 @@ embed_bool protocore_n2k_decode_wind_data(const uint8_t *payload, size_t len, N2
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_speed(const uint8_t *payload, size_t len, N2kSpeed *out)
+embed_bool protocore_n2k_decode_speed(const uint8_t *payload, embed_word len, N2kSpeed *out)
 {
     if (!record_ok(payload, out, len, 6u)) // sid(1) + water(2) + ground(2) + type(1)
     {
@@ -411,7 +411,7 @@ embed_bool protocore_n2k_decode_speed(const uint8_t *payload, size_t len, N2kSpe
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_water_depth(const uint8_t *payload, size_t len, N2kWaterDepth *out)
+embed_bool protocore_n2k_decode_water_depth(const uint8_t *payload, embed_word len, N2kWaterDepth *out)
 {
     if (!record_ok(payload, out, len, 7u)) // SID(1) + depth(4) + offset(2)
     {
@@ -427,7 +427,7 @@ embed_bool protocore_n2k_decode_water_depth(const uint8_t *payload, size_t len, 
     return EMBED_TRUE;
 }
 
-embed_bool protocore_n2k_decode_vessel_heading(const uint8_t *payload, size_t len, N2kVesselHeading *out)
+embed_bool protocore_n2k_decode_vessel_heading(const uint8_t *payload, embed_word len, N2kVesselHeading *out)
 {
     if (!record_ok(payload, out, len, 8u))
     {

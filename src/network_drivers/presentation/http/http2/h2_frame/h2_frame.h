@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -97,14 +97,14 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf; ///< the bytes to read
-    size_t len;         ///< how many are available
+    embed_word len;     ///< how many are available
 } H2FrameParseArgs;
 
 /** @brief RFC 9113 sec 4.1: the 9-octet header a write emits. */
 typedef struct
 {
     uint8_t *buf;       ///< where the header is written
-    size_t cap;         ///< how much room it has
+    embed_word cap;     ///< how much room it has
     uint32_t length;    ///< the payload length it declares
     uint8_t type;       ///< the frame type
     uint8_t flags;      ///< the frame flags
@@ -115,7 +115,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *payload; ///< the SETTINGS payload to apply; unused by a defaults fill
-    size_t len;             ///< how many bytes it carries
+    embed_word len;         ///< how many bytes it carries
     H2Settings *s;          ///< the block written into
 } H2FrameSettingsArgs;
 
@@ -123,24 +123,24 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;         ///< where the frame is written
-    size_t cap;           ///< how much room it has
+    embed_word cap;       ///< how much room it has
     const uint16_t *ids;  ///< the parameter ids
     const uint32_t *vals; ///< their values
-    size_t n;             ///< how many pairs
+    embed_word n;         ///< how many pairs
 } H2FrameBuildSettingsArgs;
 
 /** @brief Where a frame that carries nothing else is written. */
 typedef struct
 {
-    uint8_t *buf; ///< where the frame is written
-    size_t cap;   ///< how much room it has
+    uint8_t *buf;   ///< where the frame is written
+    embed_word cap; ///< how much room it has
 } H2FrameAckArgs;
 
 /** @brief RFC 9113 sec 6.9: the increment a WINDOW_UPDATE carries. */
 typedef struct
 {
     uint8_t *buf;       ///< where the frame is written
-    size_t cap;         ///< how much room it has
+    embed_word cap;     ///< how much room it has
     uint32_t stream_id; ///< the stream it credits
     uint32_t increment; ///< the 31-bit credit
 } H2FrameWindowArgs;
@@ -149,7 +149,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;       ///< where the frame is written
-    size_t cap;         ///< how much room it has
+    embed_word cap;     ///< how much room it has
     uint32_t stream_id; ///< the stream it resets
     uint32_t error;     ///< the code it reports
 } H2FrameRstArgs;
@@ -158,7 +158,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;            ///< where the frame is written
-    size_t cap;              ///< how much room it has
+    embed_word cap;          ///< how much room it has
     uint32_t last_stream_id; ///< the highest stream that will be processed
     uint32_t error;          ///< the code it reports
 } H2FrameGoawayArgs;
@@ -167,7 +167,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;          ///< where the frame is written
-    size_t cap;            ///< how much room it has
+    embed_word cap;        ///< how much room it has
     const uint8_t *opaque; ///< the 8 octets echoed back
 } H2FramePingArgs;
 
@@ -175,10 +175,10 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;          ///< where the frame is written
-    size_t cap;            ///< how much room it has
+    embed_word cap;        ///< how much room it has
     uint32_t stream_id;    ///< the stream it opens
     const uint8_t *block;  ///< the HPACK block
-    size_t block_len;      ///< how many bytes
+    embed_word block_len;  ///< how many bytes
     embed_bool end_stream; ///< whether it closes the stream
 } H2FrameHeadersArgs;
 
@@ -186,10 +186,10 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;          ///< where the frame is written
-    size_t cap;            ///< how much room it has
+    embed_word cap;        ///< how much room it has
     uint32_t stream_id;    ///< the stream it belongs to
     const uint8_t *data;   ///< the payload
-    size_t data_len;       ///< how many bytes
+    embed_word data_len;   ///< how many bytes
     embed_bool end_stream; ///< whether it closes the stream
 } H2FrameDataArgs;
 
@@ -269,7 +269,7 @@ typedef struct
     H2FrameHeadersArgs headers_args;              ///< the members ::H2FrameNs::build_headers takes
     H2FrameDataArgs data_args;                    ///< the members ::H2FrameNs::build_data takes
     embed_bool ok;                                ///< whether a parse read a well-formed frame
-    size_t n;                                     ///< bytes a build wrote, or 0 on overflow
+    embed_word n;                                 ///< bytes a build wrote, or 0 on overflow
     H2FrameHeader header;                         ///< the header a parse read
 } H2FrameVars;
 

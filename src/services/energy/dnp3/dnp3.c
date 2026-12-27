@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,7 +17,7 @@ static uint8_t crc_work[16]; // the borrow an entry takes; Crc never reads it
 
 EMBED_BEGIN_DECLS
 
-uint16_t protocore_dnp3_crc(const uint8_t *data, size_t len)
+uint16_t protocore_dnp3_crc(const uint8_t *data, embed_word len)
 {
     // The DNP3 link-layer block check: reflected poly 0xA6BC = reflect(0x3D65), init 0, final XOR 0xFFFF -
     // cataloged as CRC-16/DNP.
@@ -29,7 +29,7 @@ uint16_t protocore_dnp3_crc(const uint8_t *data, size_t len)
 }
 
 // Append a CRC over [data, data+n) low octet first.
-static size_t put_crc(uint8_t *p, const uint8_t *data, size_t n)
+static embed_word put_crc(uint8_t *p, const uint8_t *data, embed_word n)
 {
     uint16_t crc = protocore_dnp3_crc(data, n);
     p[0] = (uint8_t)(crc & 0xFF);
@@ -37,21 +37,21 @@ static size_t put_crc(uint8_t *p, const uint8_t *data, size_t n)
     return DNP3_CRC_LEN;
 }
 
-size_t protocore_dnp3_build_frame(uint8_t *buf, size_t cap, uint8_t control, uint16_t dest, uint16_t src,
-                                  const uint8_t *user_data, size_t user_data_len)
+embed_word protocore_dnp3_build_frame(uint8_t *buf, embed_word cap, uint8_t control, uint16_t dest, uint16_t src,
+                                      const uint8_t *user_data, embed_word user_data_len)
 {
     if (!buf || (user_data_len && !user_data) || user_data_len > DNP3_MAX_USER_DATA)
     {
         return 0;
     }
-    size_t nblocks = (user_data_len + DNP3_BLOCK_LEN - 1) / DNP3_BLOCK_LEN;
-    size_t total = DNP3_HEADER_BLOCK_LEN + user_data_len + nblocks * DNP3_CRC_LEN;
+    embed_word nblocks = (user_data_len + DNP3_BLOCK_LEN - 1) / DNP3_BLOCK_LEN;
+    embed_word total = DNP3_HEADER_BLOCK_LEN + user_data_len + nblocks * DNP3_CRC_LEN;
     if (total > cap)
     {
         return 0;
     }
 
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = DNP3_START0;
     buf[p++] = DNP3_START1;
     buf[p++] = (uint8_t)(DNP3_LEN_OVERHEAD + user_data_len); // LEN counts CTRL + DEST + SRC + data
@@ -62,10 +62,10 @@ size_t protocore_dnp3_build_frame(uint8_t *buf, size_t cap, uint8_t control, uin
     buf[p++] = (uint8_t)(src >> 8);
     p += put_crc(buf + p, buf, DNP3_HEADER_LEN); // header CRC over the header octets
 
-    size_t off = 0;
+    embed_word off = 0;
     while (off < user_data_len)
     {
-        size_t blk = user_data_len - off;
+        embed_word blk = user_data_len - off;
         if (blk > DNP3_BLOCK_LEN)
         {
             blk = DNP3_BLOCK_LEN;
@@ -78,8 +78,8 @@ size_t protocore_dnp3_build_frame(uint8_t *buf, size_t cap, uint8_t control, uin
     return total;
 }
 
-embed_bool protocore_dnp3_parse_frame(const uint8_t *buf, size_t len, Dnp3Frame *out, uint8_t *out_user, size_t out_cap,
-                                      size_t *out_user_len)
+embed_bool protocore_dnp3_parse_frame(const uint8_t *buf, embed_word len, Dnp3Frame *out, uint8_t *out_user,
+                                      embed_word out_cap, embed_word *out_user_len)
 {
     if (!buf || !out || len < DNP3_HEADER_BLOCK_LEN)
     {
@@ -99,7 +99,7 @@ embed_bool protocore_dnp3_parse_frame(const uint8_t *buf, size_t len, Dnp3Frame 
     // DNP3_MAX_USER_DATA.
     EMBED_STATIC_ASSERT(UINT8_MAX - DNP3_LEN_OVERHEAD <= DNP3_MAX_USER_DATA,
                         "a LEN of 255 must fit DNP3_MAX_USER_DATA");
-    const size_t user_len = (size_t)length - DNP3_LEN_OVERHEAD;
+    const embed_word user_len = (embed_word)length - DNP3_LEN_OVERHEAD;
 
     uint16_t hcrc = protocore_dnp3_crc(buf, DNP3_HEADER_LEN);
     if ((uint16_t)(buf[DNP3_HEADER_LEN] | (buf[DNP3_HEADER_LEN + 1] << 8)) != hcrc)
@@ -107,8 +107,8 @@ embed_bool protocore_dnp3_parse_frame(const uint8_t *buf, size_t len, Dnp3Frame 
         return EMBED_FALSE; // header CRC mismatch
     }
 
-    size_t nblocks = (user_len + DNP3_BLOCK_LEN - 1) / DNP3_BLOCK_LEN;
-    size_t total = DNP3_HEADER_BLOCK_LEN + user_len + nblocks * DNP3_CRC_LEN;
+    embed_word nblocks = (user_len + DNP3_BLOCK_LEN - 1) / DNP3_BLOCK_LEN;
+    embed_word total = DNP3_HEADER_BLOCK_LEN + user_len + nblocks * DNP3_CRC_LEN;
     if (total > len)
     {
         return EMBED_FALSE; // frame not fully buffered
@@ -119,11 +119,11 @@ embed_bool protocore_dnp3_parse_frame(const uint8_t *buf, size_t len, Dnp3Frame 
         return EMBED_FALSE;
     }
 
-    size_t p = DNP3_HEADER_BLOCK_LEN;
-    size_t off = 0;
+    embed_word p = DNP3_HEADER_BLOCK_LEN;
+    embed_word off = 0;
     while (off < user_len)
     {
-        size_t blk = user_len - off;
+        embed_word blk = user_len - off;
         if (blk > DNP3_BLOCK_LEN)
         {
             blk = DNP3_BLOCK_LEN;
@@ -156,8 +156,8 @@ uint8_t protocore_dnp3_transport_header(embed_bool fir, embed_bool fin, uint8_t 
     return (uint8_t)((fin ? DNP3_TR_FIN : 0u) | (fir ? DNP3_TR_FIR : 0u) | (seq & DNP3_TR_SEQ_MASK));
 }
 
-size_t protocore_dnp3_build_transport_segment(uint8_t *out, size_t cap, embed_bool fir, embed_bool fin, uint8_t seq,
-                                              const uint8_t *app_data, size_t app_len)
+embed_word protocore_dnp3_build_transport_segment(uint8_t *out, embed_word cap, embed_bool fir, embed_bool fin,
+                                                  uint8_t seq, const uint8_t *app_data, embed_word app_len)
 {
     if (!out || (app_len && !app_data) || app_len > DNP3_TR_MAX_APP)
     {
@@ -175,7 +175,7 @@ size_t protocore_dnp3_build_transport_segment(uint8_t *out, size_t cap, embed_bo
     return 1 + app_len;
 }
 
-void protocore_dnp3_transport_rx_init(Dnp3TransportRx *r, uint8_t *buf, size_t cap)
+void protocore_dnp3_transport_rx_init(Dnp3TransportRx *r, uint8_t *buf, embed_word cap)
 {
     if (!r)
     {
@@ -189,7 +189,7 @@ void protocore_dnp3_transport_rx_init(Dnp3TransportRx *r, uint8_t *buf, size_t c
     r->done = EMBED_FALSE;
 }
 
-int protocore_dnp3_transport_feed(Dnp3TransportRx *r, const uint8_t *user, size_t user_len)
+int protocore_dnp3_transport_feed(Dnp3TransportRx *r, const uint8_t *user, embed_word user_len)
 {
     if (!r || !r->buf || !user || user_len < 1)
     {
@@ -200,7 +200,7 @@ int protocore_dnp3_transport_feed(Dnp3TransportRx *r, const uint8_t *user, size_
     embed_bool fin = (hdr & DNP3_TR_FIN) != 0;
     uint8_t seq = (uint8_t)(hdr & DNP3_TR_SEQ_MASK);
     const uint8_t *app = user + 1;
-    size_t app_len = user_len - 1;
+    embed_word app_len = user_len - 1;
 
     if (fir) // a first segment starts (or restarts) the fragment
     {
@@ -248,8 +248,8 @@ uint8_t protocore_dnp3_app_control(embed_bool fir, embed_bool fin, embed_bool co
                      (uns ? DNP3_AC_UNS : 0u) | (seq & DNP3_AC_SEQ_MASK));
 }
 
-size_t protocore_dnp3_build_app_request(uint8_t *out, size_t cap, uint8_t app_control, uint8_t fc,
-                                        const uint8_t *objects, size_t obj_len)
+embed_word protocore_dnp3_build_app_request(uint8_t *out, embed_word cap, uint8_t app_control, uint8_t fc,
+                                            const uint8_t *objects, embed_word obj_len)
 {
     // A sum with the length of the caller can wrap, and the difference cannot.
     if (!out || (obj_len && !objects) || cap < 2u || obj_len > cap - 2u)
@@ -265,8 +265,8 @@ size_t protocore_dnp3_build_app_request(uint8_t *out, size_t cap, uint8_t app_co
     return 2 + obj_len;
 }
 
-size_t protocore_dnp3_build_app_response(uint8_t *out, size_t cap, uint8_t app_control, uint8_t fc, uint16_t iin,
-                                         const uint8_t *objects, size_t obj_len)
+embed_word protocore_dnp3_build_app_response(uint8_t *out, embed_word cap, uint8_t app_control, uint8_t fc,
+                                             uint16_t iin, const uint8_t *objects, embed_word obj_len)
 {
     if (!out || (obj_len && !objects) || cap < 4u || obj_len > cap - 4u)
     {
@@ -283,7 +283,7 @@ size_t protocore_dnp3_build_app_response(uint8_t *out, size_t cap, uint8_t app_c
     return 4 + obj_len;
 }
 
-embed_bool protocore_dnp3_parse_app_header(const uint8_t *frag, size_t len, Dnp3AppHeader *out)
+embed_bool protocore_dnp3_parse_app_header(const uint8_t *frag, embed_word len, Dnp3AppHeader *out)
 {
     if (!frag || !out || len < 2)
     {
@@ -292,7 +292,7 @@ embed_bool protocore_dnp3_parse_app_header(const uint8_t *frag, size_t len, Dnp3
     uint8_t ac = frag[0];
     uint8_t fc = frag[1];
     embed_bool is_response = (fc == DNP3_FC_RESPONSE || fc == DNP3_FC_UNSOLICITED_RESPONSE);
-    size_t hdr_len = is_response ? 4u : 2u;
+    embed_word hdr_len = is_response ? 4u : 2u;
     if (len < hdr_len) // a response needs the two IIN octets
     {
         return EMBED_FALSE;
@@ -311,15 +311,15 @@ embed_bool protocore_dnp3_parse_app_header(const uint8_t *frag, size_t len, Dnp3
     return EMBED_TRUE;
 }
 
-size_t protocore_dnp3_build_object_header_range(uint8_t *buf, size_t cap, uint8_t group, uint8_t variation,
-                                                uint32_t start, uint32_t stop)
+embed_word protocore_dnp3_build_object_header_range(uint8_t *buf, embed_word cap, uint8_t group, uint8_t variation,
+                                                    uint32_t start, uint32_t stop)
 {
     if (!buf || stop < start)
     {
         return 0;
     }
     uint8_t range_code = 0;
-    size_t range_len = 0;
+    embed_word range_len = 0;
     if (stop <= 0xFFu) // stop is the larger index. Thus it decides the width
     {
         range_code = DNP3_RANGE_START_STOP_1;
@@ -335,7 +335,7 @@ size_t protocore_dnp3_build_object_header_range(uint8_t *buf, size_t cap, uint8_
         range_code = DNP3_RANGE_START_STOP_4;
         range_len = 8;
     }
-    size_t total = 3 + range_len;
+    embed_word total = 3 + range_len;
     if (cap < total)
     {
         return 0;
@@ -361,7 +361,7 @@ size_t protocore_dnp3_build_object_header_range(uint8_t *buf, size_t cap, uint8_
     return total;
 }
 
-size_t protocore_dnp3_build_object_header_all(uint8_t *buf, size_t cap, uint8_t group, uint8_t variation)
+embed_word protocore_dnp3_build_object_header_all(uint8_t *buf, embed_word cap, uint8_t group, uint8_t variation)
 {
     if (!buf || cap < 3)
     {
@@ -373,8 +373,8 @@ size_t protocore_dnp3_build_object_header_all(uint8_t *buf, size_t cap, uint8_t 
     return 3;
 }
 
-size_t protocore_dnp3_build_crob(uint8_t *buf, size_t cap, uint8_t op_type, uint8_t tcc, embed_bool clear,
-                                 uint8_t count, uint32_t on_time_ms, uint32_t off_time_ms)
+embed_word protocore_dnp3_build_crob(uint8_t *buf, embed_word cap, uint8_t op_type, uint8_t tcc, embed_bool clear,
+                                     uint8_t count, uint32_t on_time_ms, uint32_t off_time_ms)
 {
     if (!buf || op_type > 0x0Fu || tcc > 0x03u || cap < DNP3_CROB_LEN)
     {
@@ -389,7 +389,7 @@ size_t protocore_dnp3_build_crob(uint8_t *buf, size_t cap, uint8_t op_type, uint
     return DNP3_CROB_LEN;
 }
 
-size_t protocore_dnp3_build_aob32(uint8_t *buf, size_t cap, int32_t value)
+embed_word protocore_dnp3_build_aob32(uint8_t *buf, embed_word cap, int32_t value)
 {
     if (!buf || cap < DNP3_AOB_LEN)
     {
@@ -401,7 +401,7 @@ size_t protocore_dnp3_build_aob32(uint8_t *buf, size_t cap, int32_t value)
     return DNP3_AOB_LEN;
 }
 
-size_t protocore_dnp3_build_aob_float(uint8_t *buf, size_t cap, float value)
+embed_word protocore_dnp3_build_aob_float(uint8_t *buf, embed_word cap, float value)
 {
     if (!buf || cap < DNP3_AOB_LEN)
     {
@@ -415,14 +415,14 @@ size_t protocore_dnp3_build_aob_float(uint8_t *buf, size_t cap, float value)
     return DNP3_AOB_LEN;
 }
 
-embed_bool protocore_dnp3_parse_object_header(const uint8_t *buf, size_t len, Dnp3ObjectHeader *out)
+embed_bool protocore_dnp3_parse_object_header(const uint8_t *buf, embed_word len, Dnp3ObjectHeader *out)
 {
     if (!buf || !out || len < 3) // group + variation + qualifier
     {
         return EMBED_FALSE;
     }
     uint8_t range_code = (uint8_t)(buf[2] & DNP3_QUAL_RANGE_MASK);
-    size_t p = 3;
+    embed_word p = 3;
     uint32_t start = 0;
     uint32_t stop = 0;
     uint32_t count = 0;

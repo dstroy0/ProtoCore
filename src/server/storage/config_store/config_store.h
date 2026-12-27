@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -56,7 +56,7 @@ typedef struct
 {
     const char *key;
     char *out;
-    size_t out_cap;
+    embed_word out_cap;
     const char *def;
 } ConfigStoreGetStrArgs;
 
@@ -79,7 +79,7 @@ typedef struct
 {
     const char *key;
     const void *data;
-    size_t len;
+    embed_word len;
 } ConfigStoreSetBlobArgs;
 
 /** @brief What get_blob takes. */
@@ -87,7 +87,7 @@ typedef struct
 {
     const char *key;
     void *out;
-    size_t out_cap;
+    embed_word out_cap;
 } ConfigStoreGetBlobArgs;
 
 /** @brief What erase takes. */
@@ -106,7 +106,7 @@ typedef struct
     ConfigStoreGetBlobArgs get_blob_args;
     ConfigStoreEraseArgs erase_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint32_t ms;
 } ConfigStoreVars;
 

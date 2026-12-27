@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -112,7 +112,7 @@ void protocore_esp_dump_hash_print(const char *title, const uint8_t *digest)
         esp_rom_printf("%s=", title);
     }
     esp_rom_printf("'");
-    for (size_t at = 0u; at < IDEMIP_SHA256_LEN; at++)
+    for (embed_word at = 0u; at < IDEMIP_SHA256_LEN; at++)
     {
         esp_rom_printf("%02x", digest[at]);
     }

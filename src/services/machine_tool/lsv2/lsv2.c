@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,7 +18,7 @@ EMBED_BEGIN_DECLS
 
 // Write the fixed 8-byte header (big-endian payload length + 4-char mnemonic) once the payload is in
 // place, and return the total telegram length. Callers guarantee the buffer holds header + payload.
-static size_t finalize(uint8_t *buf, const char *mnemonic, size_t payload_len)
+static embed_word finalize(uint8_t *buf, const char *mnemonic, embed_word payload_len)
 {
     buf[0] = (uint8_t)(payload_len >> 24);
     buf[1] = (uint8_t)(payload_len >> 16);
@@ -29,10 +29,10 @@ static size_t finalize(uint8_t *buf, const char *mnemonic, size_t payload_len)
 }
 
 // Append @p src with its NUL at @p *pos. A text that does not fit in @p cap changes nothing and gives false.
-static embed_bool append_cstr_nul(uint8_t *buf, size_t cap, size_t *pos, const char *src)
+static embed_bool append_cstr_nul(uint8_t *buf, embed_word cap, embed_word *pos, const char *src)
 {
-    const size_t room = cap - *pos;
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = room);
+    const embed_word room = cap - *pos;
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = room);
     if (n >= room)
     {
         return EMBED_FALSE;
@@ -43,7 +43,8 @@ static embed_bool append_cstr_nul(uint8_t *buf, size_t cap, size_t *pos, const c
     return EMBED_TRUE;
 }
 
-size_t protocore_lsv2_build(uint8_t *buf, size_t cap, const char *mnemonic, const uint8_t *payload, size_t payload_len)
+embed_word protocore_lsv2_build(uint8_t *buf, embed_word cap, const char *mnemonic, const uint8_t *payload,
+                                embed_word payload_len)
 {
     if (!buf || !mnemonic || cap < PROTOCORE_LSV2_HEADER_LEN)
     {
@@ -68,7 +69,7 @@ size_t protocore_lsv2_build(uint8_t *buf, size_t cap, const char *mnemonic, cons
     return finalize(buf, mnemonic, payload_len);
 }
 
-embed_bool protocore_lsv2_parse(const uint8_t *buf, size_t len, Lsv2Telegram *out, size_t *consumed)
+embed_bool protocore_lsv2_parse(const uint8_t *buf, embed_word len, Lsv2Telegram *out, embed_word *consumed)
 {
     if (!out)
     {
@@ -84,12 +85,12 @@ embed_bool protocore_lsv2_parse(const uint8_t *buf, size_t len, Lsv2Telegram *ou
     }
 
     uint32_t plen = ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) | ((uint32_t)buf[2] << 8) | (uint32_t)buf[3];
-    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
-    if (plen > len - (size_t)PROTOCORE_LSV2_HEADER_LEN)
+    // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
+    if (plen > len - (embed_word)PROTOCORE_LSV2_HEADER_LEN)
     {
         return EMBED_FALSE; // incomplete - caller accumulates more
     }
-    const size_t total = (size_t)PROTOCORE_LSV2_HEADER_LEN + plen;
+    const embed_word total = (embed_word)PROTOCORE_LSV2_HEADER_LEN + plen;
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->mnemonic, .src = buf + 4, .bytes = PROTOCORE_LSV2_MNEMONIC_LEN);
     out->payload = plen ? buf + PROTOCORE_LSV2_HEADER_LEN : NULL;
@@ -108,13 +109,13 @@ embed_bool protocore_lsv2_is(const Lsv2Telegram *t, const char *mnemonic4)
                       .bytes = PROTOCORE_LSV2_MNEMONIC_LEN) == 0;
 }
 
-size_t protocore_lsv2_build_login(uint8_t *buf, size_t cap, const char *login, const char *password)
+embed_word protocore_lsv2_build_login(uint8_t *buf, embed_word cap, const char *login, const char *password)
 {
     if (!buf || !login || cap < PROTOCORE_LSV2_HEADER_LEN)
     {
         return 0;
     }
-    size_t pos = PROTOCORE_LSV2_HEADER_LEN;
+    embed_word pos = PROTOCORE_LSV2_HEADER_LEN;
     if (!append_cstr_nul(buf, cap, &pos, login))
     {
         return 0;
@@ -126,13 +127,13 @@ size_t protocore_lsv2_build_login(uint8_t *buf, size_t cap, const char *login, c
     return finalize(buf, PROTOCORE_LSV2_CMD_LOGIN, pos - PROTOCORE_LSV2_HEADER_LEN);
 }
 
-size_t protocore_lsv2_build_logout(uint8_t *buf, size_t cap, const char *login)
+embed_word protocore_lsv2_build_logout(uint8_t *buf, embed_word cap, const char *login)
 {
     if (!buf || cap < PROTOCORE_LSV2_HEADER_LEN)
     {
         return 0;
     }
-    size_t pos = PROTOCORE_LSV2_HEADER_LEN;
+    embed_word pos = PROTOCORE_LSV2_HEADER_LEN;
     if (login && *login != '\0' && !append_cstr_nul(buf, cap, &pos, login))
     {
         return 0;
@@ -140,13 +141,13 @@ size_t protocore_lsv2_build_logout(uint8_t *buf, size_t cap, const char *login)
     return finalize(buf, PROTOCORE_LSV2_CMD_LOGOUT, pos - PROTOCORE_LSV2_HEADER_LEN);
 }
 
-size_t protocore_lsv2_build_filename(uint8_t *buf, size_t cap, const char *mnemonic, const char *filename)
+embed_word protocore_lsv2_build_filename(uint8_t *buf, embed_word cap, const char *mnemonic, const char *filename)
 {
     if (!buf || !mnemonic || !filename || cap < PROTOCORE_LSV2_HEADER_LEN)
     {
         return 0;
     }
-    size_t pos = PROTOCORE_LSV2_HEADER_LEN;
+    embed_word pos = PROTOCORE_LSV2_HEADER_LEN;
     if (!append_cstr_nul(buf, cap, &pos, filename))
     {
         return 0;
@@ -154,7 +155,7 @@ size_t protocore_lsv2_build_filename(uint8_t *buf, size_t cap, const char *mnemo
     return finalize(buf, mnemonic, pos - PROTOCORE_LSV2_HEADER_LEN);
 }
 
-size_t protocore_lsv2_build_run_info(uint8_t *buf, size_t cap, uint16_t info_code)
+embed_word protocore_lsv2_build_run_info(uint8_t *buf, embed_word cap, uint16_t info_code)
 {
     if (!buf || cap < PROTOCORE_LSV2_HEADER_LEN + 2)
     {

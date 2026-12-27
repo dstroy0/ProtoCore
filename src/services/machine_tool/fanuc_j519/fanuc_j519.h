@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -76,8 +76,8 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_J519_THRESHOLDS 20
 
 /** @brief Exact octet length of each packet (the parsers require these). */
-enum : size_t // NOSONAR(cpp:S3642): anonymous table of exact wire lengths compared as bare size_t in the parsers; enum
-              // class would force a cast at every bound check
+enum : embed_word // NOSONAR(cpp:S3642): anonymous table of exact wire lengths compared as bare embed_word in the
+                  // parsers; enum class would force a cast at every bound check
 {
     PROTOCORE_J519_LEN_START = 8,    ///< PC -> robot Start.
     PROTOCORE_J519_LEN_MOTION = 64,  ///< PC -> robot Motion Command.
@@ -203,47 +203,47 @@ typedef struct
  *
  * @return false if @p len is under 8 octets.
  */
-embed_bool protocore_j519_peek(const uint8_t *buf, size_t len, uint32_t *type, uint32_t *version_no);
+embed_bool protocore_j519_peek(const uint8_t *buf, embed_word len, uint32_t *type, uint32_t *version_no);
 
 // --- PC -> robot: build ---------------------------------------------------------------------------
 
 /** @brief Build a Start packet. @return octets written (@ref PROTOCORE_J519_LEN_START), or 0 if @p cap is short. */
-size_t protocore_j519_build_start(uint8_t *buf, size_t cap, uint32_t version_no);
+embed_word protocore_j519_build_start(uint8_t *buf, embed_word cap, uint32_t version_no);
 
 /** @brief Build a Stop packet. @return octets written (@ref PROTOCORE_J519_LEN_STOP), or 0 if @p cap is short. */
-size_t protocore_j519_build_stop(uint8_t *buf, size_t cap, uint32_t version_no);
+embed_word protocore_j519_build_stop(uint8_t *buf, embed_word cap, uint32_t version_no);
 
 /** @brief Build a Motion Command. @return octets written (@ref PROTOCORE_J519_LEN_MOTION), or 0 if @p cap is short. */
-size_t protocore_j519_build_motion(uint8_t *buf, size_t cap, const J519MotionCommand *cmd);
+embed_word protocore_j519_build_motion(uint8_t *buf, embed_word cap, const J519MotionCommand *cmd);
 
 /** @brief Build a Request. @return octets written (@ref PROTOCORE_J519_LEN_REQUEST), or 0 if @p cap is short. */
-size_t protocore_j519_build_request(uint8_t *buf, size_t cap, const J519Request *req);
+embed_word protocore_j519_build_request(uint8_t *buf, embed_word cap, const J519Request *req);
 
 // --- PC -> robot: parse (the robot side of the link, and the round-trip check) ---------------------
 
 /** @brief Parse a Motion Command. @return false unless @p len is exactly @ref PROTOCORE_J519_LEN_MOTION and the type
  * is 1. */
-embed_bool protocore_j519_parse_motion(const uint8_t *buf, size_t len, J519MotionCommand *out);
+embed_bool protocore_j519_parse_motion(const uint8_t *buf, embed_word len, J519MotionCommand *out);
 
 /** @brief Parse a Request. @return false unless @p len is exactly @ref PROTOCORE_J519_LEN_REQUEST and the type is 3. */
-embed_bool protocore_j519_parse_request(const uint8_t *buf, size_t len, J519Request *out);
+embed_bool protocore_j519_parse_request(const uint8_t *buf, embed_word len, J519Request *out);
 
 // --- robot -> PC: build (robot simulator) ---------------------------------------------------------
 
 /** @brief Build a Robot Status. @return octets written (@ref PROTOCORE_J519_LEN_STATUS), or 0 if @p cap is short. */
-size_t protocore_j519_build_status(uint8_t *buf, size_t cap, const J519RobotStatus *st);
+embed_word protocore_j519_build_status(uint8_t *buf, embed_word cap, const J519RobotStatus *st);
 
 /** @brief Build an Ack. @return octets written (@ref PROTOCORE_J519_LEN_ACK), or 0 if @p cap is short. */
-size_t protocore_j519_build_ack(uint8_t *buf, size_t cap, const J519Ack *ack);
+embed_word protocore_j519_build_ack(uint8_t *buf, embed_word cap, const J519Ack *ack);
 
 // --- robot -> PC: parse (the streaming controller) ------------------------------------------------
 
 /** @brief Parse a Robot Status. @return false unless @p len is exactly @ref PROTOCORE_J519_LEN_STATUS and the type is
  * 0. */
-embed_bool protocore_j519_parse_status(const uint8_t *buf, size_t len, J519RobotStatus *out);
+embed_bool protocore_j519_parse_status(const uint8_t *buf, embed_word len, J519RobotStatus *out);
 
 /** @brief Parse an Ack. @return false unless @p len is exactly @ref PROTOCORE_J519_LEN_ACK and the type is 3. */
-embed_bool protocore_j519_parse_ack(const uint8_t *buf, size_t len, J519Ack *out);
+embed_bool protocore_j519_parse_ack(const uint8_t *buf, embed_word len, J519Ack *out);
 
 EMBED_END_DECLS
 

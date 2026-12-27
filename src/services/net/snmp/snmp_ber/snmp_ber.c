@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,9 +33,9 @@ static void enc_byte(BerEnc *e, uint8_t b)
     e->buf[e->len++] = b;
 }
 
-static void enc_bytes(BerEnc *e, const uint8_t *p, size_t n)
+static void enc_bytes(BerEnc *e, const uint8_t *p, embed_word n)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         enc_byte(e, p[i]);
     }
@@ -43,7 +43,7 @@ static void enc_bytes(BerEnc *e, const uint8_t *p, size_t n)
 
 // Definite length octets (RFC 3417 sec 8 item 1): short form under 128, else long form with a
 // count byte and the length big-endian.
-static void enc_len(BerEnc *e, size_t length)
+static void enc_len(BerEnc *e, embed_word length)
 {
     if (length < 0x80)
     {
@@ -52,7 +52,7 @@ static void enc_len(BerEnc *e, size_t length)
     }
     uint8_t tmp[4];
     int k = 0;
-    size_t v = length;
+    embed_word v = length;
     while (v)
     {
         tmp[k++] = (uint8_t)(v & 0xFF);
@@ -66,7 +66,7 @@ static void enc_len(BerEnc *e, size_t length)
 }
 
 // One primitive TLV: identifier octet, definite length, value.
-static void enc_tlv(BerEnc *e, uint8_t tag, const uint8_t *val, size_t n)
+static void enc_tlv(BerEnc *e, uint8_t tag, const uint8_t *val, embed_word n)
 {
     enc_byte(e, tag);
     enc_len(e, n);
@@ -75,7 +75,7 @@ static void enc_tlv(BerEnc *e, uint8_t tag, const uint8_t *val, size_t n)
 
 // One subidentifier in base 128, big-endian, the high bit set on every octet but the last, into
 // tmp[*t] bounded by cap. An overrun latches the cursor as full.
-static void oid_emit_arc(uint8_t *tmp, size_t cap, size_t *t, uint32_t v, BerEnc *e)
+static void oid_emit_arc(uint8_t *tmp, embed_word cap, embed_word *t, uint32_t v, BerEnc *e)
 {
     uint8_t b[5];
     int k = 0;
@@ -136,7 +136,7 @@ void protocore_snmp_ber_put_integer(const uint8_t *work)
     } while (!((val == 0 && !(tmp[k - 1] & 0x80)) || (val == -1 && (tmp[k - 1] & 0x80))));
 
     enc_byte(e, (uint8_t)SNMP_TAG_BER_INTEGER);
-    enc_len(e, (size_t)k);
+    enc_len(e, (embed_word)k);
     for (int i = k - 1; i >= 0; i--)
     {
         enc_byte(e, tmp[i]);
@@ -167,7 +167,7 @@ void protocore_snmp_ber_put_uint(const uint8_t *work)
     }
 
     enc_byte(e, SnmpBerV.tlv.tag);
-    enc_len(e, (size_t)k);
+    enc_len(e, (embed_word)k);
     for (int i = k - 1; i >= 0; i--)
     {
         enc_byte(e, tmp[i]);
@@ -200,7 +200,7 @@ void protocore_snmp_ber_put_oid(const uint8_t *work)
     (void)work;
     BerEnc *e = SnmpBerV.enc;
     const uint32_t *arcs = SnmpBerV.tlv.arcs;
-    const size_t n = SnmpBerV.tlv.arc_count;
+    const embed_word n = SnmpBerV.tlv.arc_count;
     if (n < 2)
     {
         e->ok = EMBED_FALSE;
@@ -208,9 +208,9 @@ void protocore_snmp_ber_put_oid(const uint8_t *work)
         return;
     }
     uint8_t tmp[SNMP_MAX_OID_LEN * 5];
-    size_t t = 0;
+    embed_word t = 0;
     oid_emit_arc(tmp, sizeof(tmp), &t, 40u * arcs[0] + arcs[1], e);
-    for (size_t i = 2; i < n; i++)
+    for (embed_word i = 2; i < n; i++)
     {
         oid_emit_arc(tmp, sizeof(tmp), &t, arcs[i], e);
     }
@@ -244,13 +244,13 @@ void protocore_snmp_ber_seq_end(const uint8_t *work)
 {
     (void)work;
     BerEnc *e = SnmpBerV.enc;
-    const size_t token = SnmpBerV.tlv.token;
+    const embed_word token = SnmpBerV.tlv.token;
     if (!e->ok)
     {
         SnmpBerV.ok = EMBED_FALSE;
         return;
     }
-    size_t content = e->len - (token + 3);
+    embed_word content = e->len - (token + 3);
     if (content > 0xFFFF)
     {
         e->ok = EMBED_FALSE;
@@ -280,7 +280,7 @@ void protocore_snmp_ber_dec_init(const uint8_t *work)
 
 // Identifier octet then definite length. The cursor then stays at the value. Runs over the caller's
 // cursor and touches no module state. Thus the three reads below share it directly.
-static embed_bool dec_header(BerDec *d, uint8_t *tag, size_t *length)
+static embed_bool dec_header(BerDec *d, uint8_t *tag, embed_word *length)
 {
     if (!d->ok || d->pos >= d->len)
     {
@@ -295,7 +295,7 @@ static embed_bool dec_header(BerDec *d, uint8_t *tag, size_t *length)
         return EMBED_FALSE;
     }
     uint8_t l0 = d->buf[d->pos++];
-    size_t length_val;
+    embed_word length_val;
     if (l0 < 0x80)
     {
         length_val = l0;
@@ -303,7 +303,7 @@ static embed_bool dec_header(BerDec *d, uint8_t *tag, size_t *length)
     else
     {
         int k = l0 & 0x7F;
-        if (k == 0 || k > 4 || d->pos + (size_t)k > d->len)
+        if (k == 0 || k > 4 || d->pos + (embed_word)k > d->len)
         {
             d->ok = EMBED_FALSE; // RFC 3417 sec 8 item 1 prohibits the indefinite form (k == 0)
             return EMBED_FALSE;
@@ -330,7 +330,7 @@ void protocore_snmp_ber_read_header(const uint8_t *work)
 {
     (void)work;
     uint8_t tag = 0;
-    size_t length = 0;
+    embed_word length = 0;
     SnmpBerV.ok = dec_header(SnmpBerV.dec, &tag, &length);
     SnmpBerV.tag = tag;
     SnmpBerV.vlen = length;
@@ -343,7 +343,7 @@ void protocore_snmp_ber_read_integer(const uint8_t *work)
     (void)work;
     BerDec *d = SnmpBerV.dec;
     uint8_t tag;
-    size_t len;
+    embed_word len;
     if (!dec_header(d, &tag, &len) || tag != (uint8_t)SNMP_TAG_BER_INTEGER || len == 0 || len > 8)
     {
         d->ok = EMBED_FALSE;
@@ -351,7 +351,7 @@ void protocore_snmp_ber_read_integer(const uint8_t *work)
         return;
     }
     uint64_t uv = (d->buf[d->pos] & 0x80) ? ~(uint64_t)0 : 0;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         uv = (uv << 8) | d->buf[d->pos + i];
     }
@@ -368,9 +368,9 @@ void protocore_snmp_ber_read_oid(const uint8_t *work)
     (void)work;
     BerDec *d = SnmpBerV.dec;
     uint32_t *arcs = SnmpBerV.read_args.arc_out;
-    const size_t max = SnmpBerV.read_args.arc_cap;
+    const embed_word max = SnmpBerV.read_args.arc_cap;
     uint8_t tag;
-    size_t len;
+    embed_word len;
     if (!dec_header(d, &tag, &len) || tag != (uint8_t)SNMP_TAG_BER_OID || len == 0 || max < 2)
     {
         d->ok = EMBED_FALSE;
@@ -378,10 +378,10 @@ void protocore_snmp_ber_read_oid(const uint8_t *work)
         return;
     }
     const uint8_t *p = d->buf + d->pos;
-    size_t count = 0;
+    embed_word count = 0;
     uint32_t acc = 0;
     embed_bool first_done = EMBED_FALSE;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         acc = (acc << 7) | (uint32_t)(p[i] & 0x7F);
         if (p[i] & 0x80)
@@ -420,7 +420,7 @@ void protocore_snmp_ber_skip(const uint8_t *work)
 {
     (void)work;
     BerDec *d = SnmpBerV.dec;
-    const size_t length = SnmpBerV.read_args.skip;
+    const embed_word length = SnmpBerV.read_args.skip;
     if (!d->ok || d->pos > d->len || length > d->len - d->pos) // wrap-safe, as in dec_header
     {
         d->ok = EMBED_FALSE;

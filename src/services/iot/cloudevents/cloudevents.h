@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -96,8 +96,8 @@ typedef struct
 /** @brief Where a structured-mode message body lands (HTTP Protocol Binding 1.0.2 sec 3.2). */
 typedef struct
 {
-    char *out;  ///< the buffer the JSON object is written into
-    size_t cap; ///< octets that buffer holds, the NUL included
+    char *out;      ///< the buffer the JSON object is written into
+    embed_word cap; ///< octets that buffer holds, the NUL included
 } CloudEventEnvelopeArgs;
 
 /** @brief The inbound message a binary-mode read parses (HTTP Protocol Binding 1.0.2 sec 3.1). */
@@ -154,7 +154,7 @@ typedef struct
     CloudEventEnvelopeArgs envelope; ///< where a structured build writes
     CloudEventMessageArgs msg;       ///< what a binary read parses
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } CloudEventsVars;
 
 /** @brief The operands and the outcome. */

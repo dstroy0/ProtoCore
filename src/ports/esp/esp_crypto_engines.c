@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,7 +26,7 @@ EMBED_BEGIN_DECLS
 
 // Compress @p blocks blocks into the state. The lock is for the run. Thus two tasks can hash at the same time.
 static void sha_engine_run(uint32_t mode, uint32_t *state, unsigned state_words, const uint8_t *block,
-                           unsigned block_words, size_t blocks)
+                           unsigned block_words, embed_word blocks)
 {
     protocore_sha_hw_acquire();
     protocore_sha_hw_run(mode, state, state_words, block, block_words, blocks);
@@ -63,7 +63,7 @@ static void aes_engine_encrypt(const uint8_t *key, size_t key_len, const uint8_t
 {
     protocore_aes_hw_acquire();
     protocore_aes_hw_setkey(key, (unsigned)key_len); // 16 or 32: the cast narrows nothing
-    for (size_t block = 0u; block < blocks; block++)
+    for (embed_word block = 0u; block < blocks; block++)
     {
         protocore_aes_hw_block(in + (block * PROTOCORE_AES_HW_BLOCK_LEN), out + (block * PROTOCORE_AES_HW_BLOCK_LEN));
     }

@@ -29,9 +29,9 @@ static double now_ns(void)
 }
 
 // Returned, never discarded. Thus the loops cannot be optimized away.
-__attribute__((noinline)) static size_t avail_opq(int iters)
+__attribute__((noinline)) static embed_word avail_opq(int iters)
 {
-    size_t acc = 0;
+    embed_word acc = 0;
     for (int i = 0; i < iters; i++)
     {
         acc += rt_available(0);
@@ -39,9 +39,9 @@ __attribute__((noinline)) static size_t avail_opq(int iters)
     return acc;
 }
 
-__attribute__((noinline)) static size_t avail_pub(int iters)
+__attribute__((noinline)) static embed_word avail_pub(int iters)
 {
-    size_t acc = 0;
+    embed_word acc = 0;
     for (int i = 0; i < iters; i++)
     {
         acc += pub_available(0);
@@ -49,9 +49,9 @@ __attribute__((noinline)) static size_t avail_pub(int iters)
     return acc;
 }
 
-__attribute__((noinline)) static size_t drain_opq(const uint8_t *src, int rounds)
+__attribute__((noinline)) static embed_word drain_opq(const uint8_t *src, int rounds)
 {
-    size_t acc = 0;
+    embed_word acc = 0;
     uint8_t b;
     for (int r = 0; r < rounds; r++)
     {
@@ -67,9 +67,9 @@ __attribute__((noinline)) static size_t drain_opq(const uint8_t *src, int rounds
     return acc;
 }
 
-__attribute__((noinline)) static size_t drain_pub(const uint8_t *src, int rounds)
+__attribute__((noinline)) static embed_word drain_pub(const uint8_t *src, int rounds)
 {
-    size_t acc = 0;
+    embed_word acc = 0;
     uint8_t b;
     for (int r = 0; r < rounds; r++)
     {
@@ -97,7 +97,7 @@ int main(void)
     rt_produce(0, src, FILL);
     pub_produce(0, src, FILL);
 
-    size_t sink = 0;
+    embed_word sink = 0;
     double best_ao = 1e30, best_ap = 1e30, best_do = 1e30, best_dp = 1e30;
 
     sink += avail_opq(ITERS); // warm

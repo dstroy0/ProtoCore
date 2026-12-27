@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the permessage-deflate codec (network_drivers/presentation/
@@ -22,9 +22,9 @@ void dbench_run(void)
 {
     static uint8_t dscratch[DEFLATE_SCRATCH_SIZE];
     static uint8_t iscratch[INFLATE_SCRATCH_SIZE];
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (MSG), .cap = MMGR_CARCER_MAX);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (MSG), .cap = MMGR_CARCER_MAX);
     static uint8_t comp[512], plain[512];
-    size_t clen = 0;
+    embed_word clen = 0;
     Deflate.raw(deflate_work, (const uint8_t *)MSG, n, comp, sizeof(comp), &clen, dscratch, DEFLATE_SCRATCH_SIZE);
     comp[clen] = 0x00;
     comp[clen + 1] = 0x00;
@@ -35,13 +35,13 @@ void dbench_run(void)
         DBENCH_BANNER("deflate");
         volatile int sink = 0;
         DBENCH_BULK("Deflate.raw (json msg)", 20000, n, {
-            size_t o = 0;
+            embed_word o = 0;
             DeflateResult deflate_value = Deflate.raw(deflate_work, (const uint8_t *)MSG, n, comp, sizeof(comp), &o,
                                                       dscratch, DEFLATE_SCRATCH_SIZE);
             sink += (int)deflate_value;
         });
         DBENCH_BULK("Inflate.raw (json msg)", 20000, n, {
-            size_t plen = 0;
+            embed_word plen = 0;
             InflateV.raw_args.src = comp;
             InflateV.raw_args.src_len = clen + 4;
             InflateV.raw_args.dst = plain;

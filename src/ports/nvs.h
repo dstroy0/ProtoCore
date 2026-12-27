@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -24,7 +24,7 @@
 #ifndef PROTOCORE_NVS_H
 #define PROTOCORE_NVS_H
 
-#include "protocore_config.h" // the entry point: embed_bool, size_t, the PROTOCORE_CONFIG_* table sizes
+#include "protocore_config.h" // the entry point: embed_bool, embed_word, the PROTOCORE_CONFIG_* table sizes
 
 EMBED_BEGIN_DECLS
 
@@ -35,10 +35,10 @@ embed_bool protocore_nvs_has(const char *ns, const char *key);
  * @brief Copy the bytes stored at @p ns / @p key into @p out.
  * @return the byte count written, or 0 if the key is absent, @p out is null, or @p cap is 0.
  */
-size_t protocore_nvs_get_blob(const char *ns, const char *key, void *out, size_t cap);
+embed_word protocore_nvs_get_blob(const char *ns, const char *key, void *out, embed_word cap);
 
 /** @brief Store @p len bytes at @p ns / @p key, replacing any current value. */
-embed_bool protocore_nvs_put_blob(const char *ns, const char *key, const void *in, size_t len);
+embed_bool protocore_nvs_put_blob(const char *ns, const char *key, const void *in, embed_word len);
 
 /**
  * @brief Copy the string stored at @p ns / @p key into @p out, always null-terminated.
@@ -47,7 +47,7 @@ embed_bool protocore_nvs_put_blob(const char *ns, const char *key, const void *i
  *
  * @return the character count written excluding the terminator, or 0 if the key is absent.
  */
-size_t protocore_nvs_get_str(const char *ns, const char *key, char *out, size_t cap);
+embed_word protocore_nvs_get_str(const char *ns, const char *key, char *out, embed_word cap);
 
 /** @brief Store the null-terminated @p val at @p ns / @p key. */
 embed_bool protocore_nvs_put_str(const char *ns, const char *key, const char *val);

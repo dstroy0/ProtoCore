@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the CBOR codec (network_drivers/presentation/codec/cbor/cbor.h).
@@ -33,7 +33,7 @@ void tearDown(void)
 }
 
 // Everything written so far must equal @p exp, with nothing over the bound.
-static void expect(const uint8_t *exp, size_t n)
+static void expect(const uint8_t *exp, embed_word n)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = g_w));
     TEST_ASSERT_EQUAL_size_t(n, g_w.pos);
@@ -342,7 +342,7 @@ void test_head_forms_round_trip(void)
 {
     static const uint64_t VALUES[] = {
         0, 23, 24, 255, 256, 65535, 65536, 0xFFFFFFFFULL, 0x100000000ULL, 18446744073709551615ULL};
-    for (size_t i = 0; i < sizeof(VALUES) / sizeof(VALUES[0]); i++)
+    for (embed_word i = 0; i < sizeof(VALUES) / sizeof(VALUES[0]); i++)
     {
         EMBED_CALL(spat.reset, SpatiumCfg, .at = &g_w);
         Cbor.put_uint(&g_w, VALUES[i]);
@@ -361,7 +361,7 @@ void test_head_forms_round_trip(void)
 void test_negative_integers_round_trip(void)
 {
     static const int64_t VALUES[] = {-1, -10, -24, -25, -100, -1000, -65536, -4294967296LL};
-    for (size_t i = 0; i < sizeof(VALUES) / sizeof(VALUES[0]); i++)
+    for (embed_word i = 0; i < sizeof(VALUES) / sizeof(VALUES[0]); i++)
     {
         EMBED_CALL(spat.reset, SpatiumCfg, .at = &g_w);
         Cbor.put_int(&g_w, VALUES[i]);
@@ -459,15 +459,15 @@ void test_map_round_trips_item_by_item(void)
     TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = g_w));
 
     mmgr_cspan r = produced();
-    size_t n = 0;
+    embed_word n = 0;
     TEST_ASSERT_TRUE(Cbor.get_map(&r, &n));
     TEST_ASSERT_EQUAL_size_t(3, n);
 
     const char *k = NULL;
-    size_t kl = 0;
+    embed_word kl = 0;
     uint64_t u = 0;
     const char *s = NULL;
-    size_t sl = 0;
+    embed_word sl = 0;
     embed_bool b = EMBED_FALSE;
 
     TEST_ASSERT_TRUE(Cbor.get_str(&r, &k, &kl));
@@ -499,7 +499,7 @@ void test_byte_string_round_trips(void)
 
     mmgr_cspan r = produced();
     const uint8_t *p = NULL;
-    size_t n = 0;
+    embed_word n = 0;
     TEST_ASSERT_TRUE(Cbor.get_bytes(&r, &p, &n));
     TEST_ASSERT_EQUAL_size_t(sizeof(RAW), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RAW, p, n);
@@ -547,7 +547,7 @@ void test_reserved_and_indefinite_heads_are_refused(void)
     // 0x9f is the indefinite-length array head of Table 6's "[_ ]" (0x9fff).
     static const uint8_t INDEFINITE[] = {0x9f, 0xff};
     r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = INDEFINITE, .cap = sizeof(INDEFINITE));
-    size_t n = 0;
+    embed_word n = 0;
     TEST_ASSERT_FALSE(Cbor.get_array(&r, &n));
     TEST_ASSERT_FALSE(EMBED_CALL(spat.cok, SpatiumCfg, .cspan = r));
 }
@@ -564,7 +564,7 @@ void test_type_mismatch_fails_and_marks_the_reader(void)
 
     static const uint8_t UINT5[] = {0x05};
     r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = UINT5, .cap = sizeof(UINT5));
-    size_t n = 0;
+    embed_word n = 0;
     TEST_ASSERT_FALSE(Cbor.get_map(&r, &n));
     TEST_ASSERT_FALSE(EMBED_CALL(spat.cok, SpatiumCfg, .cspan = r));
 
@@ -593,7 +593,7 @@ void test_declared_length_past_the_end_is_refused(void)
     static const uint8_t TEXT5[] = {0x65, 'h', 'e', 'l', 'l'}; // text(5), four octets follow
     mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = TEXT5, .cap = sizeof(TEXT5));
     const char *s = NULL;
-    size_t n = 0;
+    embed_word n = 0;
     TEST_ASSERT_FALSE(Cbor.get_str(&r, &s, &n));
     TEST_ASSERT_FALSE(EMBED_CALL(spat.cok, SpatiumCfg, .cspan = r));
 
@@ -629,7 +629,7 @@ void test_the_read_error_is_sticky(void)
     float fv = 0.0f;
     const char *s = NULL;
     const uint8_t *p = NULL;
-    size_t n = 0;
+    embed_word n = 0;
 
     TEST_ASSERT_FALSE(Cbor.get_uint(&r, &uv));
     TEST_ASSERT_FALSE(Cbor.get_int(&r, &iv));
@@ -663,7 +663,7 @@ void test_every_reader_fails_closed_on_an_empty_region(void)
     float fv = 0.0f;
     const char *s = NULL;
     const uint8_t *p = NULL;
-    size_t n = 0;
+    embed_word n = 0;
     mmgr_cspan r;
 
     r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = NONE, .cap = 0);
@@ -695,7 +695,7 @@ void test_a_length_near_two_to_the_64_is_refused(void)
 {
     const char *text = NULL;
     const uint8_t *bytes = NULL;
-    size_t n = 0u;
+    embed_word n = 0u;
     mmgr_cspan r = RD("\x7b\xff\xff\xff\xff\xff\xff\xff\xf8\x61");
     TEST_ASSERT_FALSE(Cbor.get_str(&r, &text, &n));
     r = RD("\x5b\xff\xff\xff\xff\xff\xff\xff\xf8\x61");
@@ -734,7 +734,7 @@ void test_each_reader_refuses_another_type(void)
 {
     int64_t number = 0;
     embed_bool flag = EMBED_FALSE;
-    size_t n = 0u;
+    embed_word n = 0u;
     mmgr_cspan r = RD("\x61\x61");
     TEST_ASSERT_FALSE(Cbor.get_int(&r, &number));
     TEST_ASSERT_TRUE(r.err);

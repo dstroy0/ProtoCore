@@ -3300,9 +3300,9 @@ void sse_connect(uint8_t sse_id);
 | `query_count`    | `uint8_t`                         | Valid entries in `query_params[]`                                                            |
 | `headers`        | `Header[MAX_HEADERS]`             | Captured header fields                                                                       |
 | `header_count`   | `uint8_t`                         | Valid entries in `headers[]`                                                                 |
-| `content_length` | `size_t`                          | Value of `Content-Length` header (0 if absent)                                               |
+| `content_length` | `embed_word`                          | Value of `Content-Length` header (0 if absent)                                               |
 | `body`           | `uint8_t[BODY_BUF_SIZE+1]`        | Request body, always null-terminated                                                         |
-| `body_len`       | `size_t`                          | Bytes stored in `body[]`                                                                     |
+| `body_len`       | `embed_word`                          | Bytes stored in `body[]`                                                                     |
 
 **Helper Functions**
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,14 +16,14 @@
 EMBED_BEGIN_DECLS
 
 // EtherNet/IP fields are little-endian.
-static size_t put16(uint8_t *p, uint16_t v)
+static embed_word put16(uint8_t *p, uint16_t v)
 {
     p[0] = (uint8_t)(v & 0xFF);
     p[1] = (uint8_t)(v >> 8);
     return 2;
 }
 
-static size_t put32(uint8_t *p, uint32_t v)
+static embed_word put32(uint8_t *p, uint32_t v)
 {
     p[0] = (uint8_t)(v & 0xFF);
     p[1] = (uint8_t)(v >> 8);
@@ -54,23 +54,23 @@ void protocore_enip_build(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = EnipV.build_args.buf;
-    size_t cap = EnipV.build_args.cap;
+    embed_word cap = EnipV.build_args.cap;
     const EipHeader *h = EnipV.build_args.h;
     const uint8_t *data = EnipV.build_args.data;
-    size_t data_len = EnipV.build_args.data_len;
+    embed_word data_len = EnipV.build_args.data_len;
 
     if (!buf || !h || (data_len && !data) || data_len > 0xFFFF)
     {
         EnipV.n = 0;
         return;
     }
-    size_t total = EIP_HEADER_SIZE + data_len;
+    embed_word total = EIP_HEADER_SIZE + data_len;
     if (total > cap)
     {
         EnipV.n = 0;
         return;
     }
-    size_t p = 0;
+    embed_word p = 0;
     p += put16(buf + p, h->command);
     p += put16(buf + p, (uint16_t)data_len); // length covers the command data only
     p += put32(buf + p, h->session_handle);
@@ -90,10 +90,10 @@ void protocore_enip_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = EnipV.parse_args.buf;
-    size_t len = EnipV.parse_args.len;
+    embed_word len = EnipV.parse_args.len;
     EipHeader *out = EnipV.parse_args.out;
     const uint8_t **data = EnipV.parse_args.data;
-    size_t *data_len = EnipV.parse_args.data_len;
+    embed_word *data_len = EnipV.parse_args.data_len;
 
     if (!buf || !out || len < EIP_HEADER_SIZE)
     {
@@ -106,7 +106,7 @@ void protocore_enip_parse(const uint8_t *work)
     out->status = get32(buf + 8);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->sender_context, .src = buf + 12, .bytes = 8);
     out->options = get32(buf + 20);
-    if ((size_t)EIP_HEADER_SIZE + out->length > len) // declared data not fully buffered
+    if ((embed_word)EIP_HEADER_SIZE + out->length > len) // declared data not fully buffered
     {
         EnipV.ok = EMBED_FALSE;
         return;
@@ -125,7 +125,7 @@ void protocore_enip_parse(const uint8_t *work)
 void protocore_enip_build_register_session(const uint8_t *work)
 {
     uint8_t *buf = EnipV.build_register_session_args.buf;
-    size_t cap = EnipV.build_register_session_args.cap;
+    embed_word cap = EnipV.build_register_session_args.cap;
     const uint8_t *sender_context = EnipV.build_register_session_args.sender_context;
 
     EipHeader h;
@@ -151,7 +151,7 @@ void protocore_enip_build_register_session(const uint8_t *work)
 void protocore_enip_build_unregister_session(const uint8_t *work)
 {
     uint8_t *buf = EnipV.build_unregister_session_args.buf;
-    size_t cap = EnipV.build_unregister_session_args.cap;
+    embed_word cap = EnipV.build_unregister_session_args.cap;
     uint32_t session_handle = EnipV.build_unregister_session_args.session_handle;
     const uint8_t *sender_context = EnipV.build_unregister_session_args.sender_context;
 
@@ -175,21 +175,21 @@ void protocore_enip_build_unregister_session(const uint8_t *work)
 void protocore_enip_build_send_rr_data(const uint8_t *work)
 {
     uint8_t *buf = EnipV.build_send_rr_data_args.buf;
-    size_t cap = EnipV.build_send_rr_data_args.cap;
+    embed_word cap = EnipV.build_send_rr_data_args.cap;
     uint32_t session_handle = EnipV.build_send_rr_data_args.session_handle;
     const uint8_t *sender_context = EnipV.build_send_rr_data_args.sender_context;
     uint16_t timeout = EnipV.build_send_rr_data_args.timeout;
     const uint8_t *cip = EnipV.build_send_rr_data_args.cip;
-    size_t cip_len = EnipV.build_send_rr_data_args.cip_len;
+    embed_word cip_len = EnipV.build_send_rr_data_args.cip_len;
 
     // command data: interface handle(4) + timeout(2) + CPF{ count(2) + null item(4) + unconn item(4+cip) }
-    const size_t fixed_len = 4 + 2 + 2 + 4 + 4;
+    const embed_word fixed_len = 4 + 2 + 2 + 4 + 4;
     if (!buf || (cip_len && !cip) || cip_len > 0xFFFF - fixed_len) // the length field has 16 bits
     {
         EnipV.n = 0;
         return;
     }
-    const size_t data_len = fixed_len + cip_len;
+    const embed_word data_len = fixed_len + cip_len;
     if (EIP_HEADER_SIZE + data_len > cap)
     {
         EnipV.n = 0;
@@ -216,7 +216,7 @@ void protocore_enip_build_send_rr_data(const uint8_t *work)
     // Patch the length field (offset 2) to the real command-data length.
     put16(buf + 2, (uint16_t)data_len);
 
-    size_t p = EIP_HEADER_SIZE;
+    embed_word p = EIP_HEADER_SIZE;
     p += put32(buf + p, 0);       // interface handle (CIP)
     p += put16(buf + p, timeout); // timeout
     p += put16(buf + p, 2);       // CPF item count
@@ -235,7 +235,7 @@ void protocore_enip_build_send_rr_data(const uint8_t *work)
 void protocore_enip_build_list_identity(const uint8_t *work)
 {
     uint8_t *buf = EnipV.build_list_identity_args.buf;
-    size_t cap = EnipV.build_list_identity_args.cap;
+    embed_word cap = EnipV.build_list_identity_args.cap;
     const uint8_t *sender_context = EnipV.build_list_identity_args.sender_context;
 
     EipHeader h;
@@ -259,7 +259,7 @@ void protocore_enip_parse_list_identity(const uint8_t *work)
     (void)work;
     EnipV.build_args.h = NULL;
     const uint8_t *data = EnipV.parse_list_identity_args.data;
-    size_t data_len = EnipV.parse_list_identity_args.data_len;
+    embed_word data_len = EnipV.parse_list_identity_args.data_len;
     EipIdentity *out = EnipV.parse_list_identity_args.out;
 
     if (!data || !out || data_len < 2) // item count
@@ -268,7 +268,7 @@ void protocore_enip_parse_list_identity(const uint8_t *work)
         return;
     }
     uint16_t item_count = get16(data);
-    size_t pos = 2;
+    embed_word pos = 2;
     for (uint16_t i = 0; i < item_count; i++)
     {
         if (pos + 4 > data_len)
@@ -294,7 +294,7 @@ void protocore_enip_parse_list_identity(const uint8_t *work)
                 return;
             }
             uint8_t name_len = it[32];
-            if ((size_t)ilen < (size_t)34 + name_len) // + the name + the state octet at the end
+            if ((embed_word)ilen < (embed_word)34 + name_len) // + the name + the state octet at the end
             {
                 EnipV.ok = EMBED_FALSE;
                 return;
@@ -323,16 +323,16 @@ void protocore_enip_parse_send_rr_data(const uint8_t *work)
 {
     (void)work;
     const uint8_t *data = EnipV.parse_send_rr_data_args.data;
-    size_t data_len = EnipV.parse_send_rr_data_args.data_len;
+    embed_word data_len = EnipV.parse_send_rr_data_args.data_len;
     const uint8_t **cip = EnipV.parse_send_rr_data_args.cip;
-    size_t *cip_len = EnipV.parse_send_rr_data_args.cip_len;
+    embed_word *cip_len = EnipV.parse_send_rr_data_args.cip_len;
 
     if (!data || data_len < 8) // interface handle(4) + timeout(2) + item count(2)
     {
         EnipV.ok = EMBED_FALSE;
         return;
     }
-    size_t pos = 6; // skip interface handle + timeout
+    embed_word pos = 6; // skip interface handle + timeout
     uint16_t item_count = get16(data + pos);
     pos += 2;
     for (uint16_t i = 0; i < item_count; i++)

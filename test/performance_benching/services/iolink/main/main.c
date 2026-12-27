@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the IO-Link (SDCI, IEC 61131-9) data-link message codec
@@ -42,7 +42,7 @@ void dbench_run(void)
     IolinkV.ckt_args.checksum6 = 0;
     Iolink.ckt(iolink_work);
     frame[3] = IolinkV.value;
-    static const size_t check_idx = 3;
+    static const embed_word check_idx = 3;
 
     // A finalized copy so protocore_iol_verify runs against a valid checksum on every iteration.
     static uint8_t vframe[4];

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HLK-LD2410 mmWave radar codec (server/peripherals/ld2410/ld2410.h).
@@ -191,7 +191,7 @@ void test_malformed_report_frames_are_refused(void)
     Ld2410.parse_report(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok); // shorter than the smallest frame
 
-    for (size_t k = 0; k < 4u; k++)
+    for (embed_word k = 0; k < 4u; k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (BASIC), .bytes = (sizeof(BASIC)));
         bad[k] ^= 0xFFu; // header octet
@@ -272,7 +272,7 @@ void test_malformed_report_frames_are_refused(void)
 static void feed_noise(Ld2410Stream *s, Ld2410Report *r)
 {
     static const uint8_t NOISE[] = {0x00, 0xF4, 0xF3, 0x11, 0xFF, 0xF4, 0x00, 0x5A};
-    for (size_t i = 0; i < sizeof(NOISE); i++)
+    for (embed_word i = 0; i < sizeof(NOISE); i++)
     {
         Ld2410.stream_push_args.s = s;
         Ld2410.stream_push_args.byte = NOISE[i];
@@ -290,7 +290,7 @@ void test_stream_resyncs_past_noise_and_reports_once(void)
     Ld2410.stream_reset(protocore_ld2410_span());
 
     feed_noise(&s, &r);
-    for (size_t i = 0; i + 1u < sizeof(BASIC); i++)
+    for (embed_word i = 0; i + 1u < sizeof(BASIC); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = BASIC[i];
@@ -308,7 +308,7 @@ void test_stream_resyncs_past_noise_and_reports_once(void)
 
     // The stream is back in sync for the next frame, also for a different frame kind.
     feed_noise(&s, &r);
-    for (size_t i = 0; i + 1u < sizeof(ENGINEERING); i++)
+    for (embed_word i = 0; i + 1u < sizeof(ENGINEERING); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = ENGINEERING[i];
@@ -335,7 +335,7 @@ void test_stream_handles_a_partial_header_before_the_real_one(void)
     Ld2410.stream_reset(protocore_ld2410_span());
 
     static const uint8_t PARTIAL[] = {0xF4, 0xF3, 0xF2, 0xF4, 0xF4, 0xF3};
-    for (size_t i = 0; i < sizeof(PARTIAL); i++)
+    for (embed_word i = 0; i < sizeof(PARTIAL); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = PARTIAL[i];
@@ -343,7 +343,7 @@ void test_stream_handles_a_partial_header_before_the_real_one(void)
         Ld2410.stream_push(protocore_ld2410_span());
         TEST_ASSERT_FALSE(Ld2410.ok);
     }
-    for (size_t i = 0; i + 1u < sizeof(BASIC); i++)
+    for (embed_word i = 0; i + 1u < sizeof(BASIC); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = BASIC[i];
@@ -369,7 +369,7 @@ void test_stream_drops_an_absurd_length_and_recovers(void)
     Ld2410.stream_reset(protocore_ld2410_span());
 
     static const uint8_t OVERSIZE[6] = {0xF4, 0xF3, 0xF2, 0xF1, 0xFF, 0xFF};
-    for (size_t i = 0; i < sizeof(OVERSIZE); i++)
+    for (embed_word i = 0; i < sizeof(OVERSIZE); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = OVERSIZE[i];
@@ -380,7 +380,7 @@ void test_stream_drops_an_absurd_length_and_recovers(void)
     TEST_ASSERT_EQUAL_UINT16(0u, s.pos);
     TEST_ASSERT_EQUAL_UINT8(0u, s.phase);
 
-    for (size_t i = 0; i + 1u < sizeof(BASIC); i++)
+    for (embed_word i = 0; i + 1u < sizeof(BASIC); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = BASIC[i];
@@ -407,7 +407,7 @@ void test_stream_drops_a_bad_frame_and_keeps_going(void)
 
     Ld2410.stream_reset_args.s = &s;
     Ld2410.stream_reset(protocore_ld2410_span());
-    for (size_t i = 0; i < sizeof(bad); i++)
+    for (embed_word i = 0; i < sizeof(bad); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = bad[i];
@@ -415,7 +415,7 @@ void test_stream_drops_a_bad_frame_and_keeps_going(void)
         Ld2410.stream_push(protocore_ld2410_span());
         TEST_ASSERT_FALSE(Ld2410.ok);
     }
-    for (size_t i = 0; i + 1u < sizeof(BASIC); i++)
+    for (embed_word i = 0; i + 1u < sizeof(BASIC); i++)
     {
         Ld2410.stream_push_args.s = &s;
         Ld2410.stream_push_args.byte = BASIC[i];
@@ -736,7 +736,7 @@ void test_malformed_ack_frames_are_refused(void)
     Ld2410.parse_ack(protocore_ld2410_span());
     TEST_ASSERT_FALSE(Ld2410.ok); // shorter than the smallest ACK
 
-    for (size_t k = 0; k < 4u; k++)
+    for (embed_word k = 0; k < 4u; k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (GOOD), .bytes = (sizeof(GOOD)));
         bad[k] ^= 0xFFu;

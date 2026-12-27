@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DeviceNet link adaptation (services/fieldbus/devicenet/devicenet.h).
@@ -70,7 +70,7 @@ void test_group_ranges_match_the_identifier_allocation(void)
         {DEVICENET_GROUP_2, 7, 63, 0x5FFu}, {DEVICENET_GROUP_3, 0, 0, 0x600u},    {DEVICENET_GROUP_3, 6, 63, 0x7BFu},
         {DEVICENET_GROUP_4, 0, 0, 0x7C0u},  {DEVICENET_GROUP_4, 0x2F, 0, 0x7EFu},
     };
-    for (size_t i = 0; i < sizeof(EDGES) / sizeof(EDGES[0]); i++)
+    for (embed_word i = 0; i < sizeof(EDGES) / sizeof(EDGES[0]); i++)
     {
         uint32_t id = 0xFFFFFFFFu;
         DevicenetV.encode_id_args.id = &id;
@@ -846,15 +846,15 @@ void test_a_message_past_the_buffer_is_refused(void)
 {
     static const uint8_t TYPES[2] = {DEVICENET_FRAG_MIDDLE, DEVICENET_FRAG_LAST};
     static uint8_t body[2u + UINT8_MAX - 2u];
-    for (size_t i = 0u; i < 2u; i++)
+    for (embed_word i = 0u; i < 2u; i++)
     {
-        for (size_t extra = 0u; extra < 2u; extra++)
+        for (embed_word extra = 0u; extra < 2u; extra++)
         {
             DeviceNetFragRx rx = {0};
             body[0] = DEVICENET_HDR_FRAG;
             body[1] = DEVICENET_FRAG_FIRST;
             TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, feed(&rx, body, 2u));
-            size_t left = PROTOCORE_DEVICENET_MSG_MAX;
+            embed_word left = PROTOCORE_DEVICENET_MSG_MAX;
             uint8_t count = 1u;
             while (left > 200u)
             {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -51,7 +51,7 @@ typedef struct
 {
     const CanFrame *f;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } BusCaptureCanToSocketcanArgs;
 
 /** @brief What begin takes: tx_pin, rx_pin, bitrate, sink. */
@@ -103,7 +103,7 @@ typedef struct
     BusCaptureCanToSocketcanArgs can_to_socketcan_args;
     BusCaptureBeginArgs begin_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } BusCaptureVars;
 
 /** @brief The operands and the outcome. */

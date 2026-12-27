@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -45,9 +45,9 @@ typedef struct
 /** @brief Where a dump writes, and the line a lookup names. */
 typedef struct
 {
-    char *out;  ///< where a dump writes the held lines, oldest-first, newline-separated
-    size_t cap; ///< how much room it has
-    uint16_t i; ///< the line a lookup names (0 = oldest .. count-1 = newest)
+    char *out;      ///< where a dump writes the held lines, oldest-first, newline-separated
+    embed_word cap; ///< how much room it has
+    uint16_t i;     ///< the line a lookup names (0 = oldest .. count-1 = newest)
 } LogReadArgs;
 
 /** @brief What a trap fires on. */

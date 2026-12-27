@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the PROFIBUS-DP FDL telegram codec (services/fieldbus/profibus):
@@ -40,7 +40,7 @@ void dbench_run(void)
     ProfibusV.build_sd1_args.out = sd1_frame;
     ProfibusV.build_sd1_args.cap = sizeof(sd1_frame);
     Profibus.build_sd1(profibus_work);
-    size_t sd1_len = ProfibusV.n;
+    embed_word sd1_len = ProfibusV.n;
     ProfibusV.build_sd2_args.da = 0x05;
     ProfibusV.build_sd2_args.sa = 0x02;
     ProfibusV.build_sd2_args.fc = PB_FC_SRD_HIGH;
@@ -49,12 +49,12 @@ void dbench_run(void)
     ProfibusV.build_sd2_args.out = sd2_frame;
     ProfibusV.build_sd2_args.cap = sizeof(sd2_frame);
     Profibus.build_sd2(profibus_work);
-    size_t sd2_len = ProfibusV.n;
+    embed_word sd2_len = ProfibusV.n;
 
     for (;;)
     {
         DBENCH_BANNER("profibus");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile uint8_t sink8 = 0;
         PbTelegram tg;
 

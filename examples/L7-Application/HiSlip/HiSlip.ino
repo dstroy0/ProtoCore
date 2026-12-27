@@ -44,7 +44,7 @@ static uint8_t c_resp[512];
 // complete message; fills @p h with the parsed header (payload starts at c_resp + 16).
 static bool hislip_recv(int cid, HislipHeader *h)
 {
-    size_t got = 0;
+    embed_word got = 0;
     unsigned long deadline = millis() + 3000;
     while (got < PROTOCORE_HISLIP_HEADER_LEN && millis() < deadline)
     {
@@ -63,7 +63,7 @@ static bool hislip_recv(int cid, HislipHeader *h)
     {
         return false;
     }
-    size_t total = PROTOCORE_HISLIP_HEADER_LEN + (size_t)h->payload_len;
+    embed_word total = PROTOCORE_HISLIP_HEADER_LEN + (embed_word)h->payload_len;
     if (total > sizeof(c_resp))
     {
         return false;
@@ -106,7 +106,7 @@ static void run_session(const char *host)
     }
 
     // 1) Initialize on the sync channel (offer v1.1, vendor "DW", sub-address "hislip0").
-    size_t n = protocore_hislip_build_initialize(c_buf, sizeof(c_buf), PROTOCORE_HISLIP_VERSION_1_1, 0x4457, "hislip0");
+    embed_word n = protocore_hislip_build_initialize(c_buf, sizeof(c_buf), PROTOCORE_HISLIP_VERSION_1_1, 0x4457, "hislip0");
     TcpClientV.cid = sync_cid;
     TcpClientV.io.data = c_buf;
     TcpClientV.io.len = n;

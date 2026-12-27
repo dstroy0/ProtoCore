@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,20 +19,20 @@ EMBED_BEGIN_DECLS
 
 // Write the AMS/TCP header (with the final total length) + the 32-octet AMS header. The caller appends the
 // payload: `fixed_len` octets of fields, then `data_len` octets of data. Returns ADS_HDR_LEN, or 0 if too small.
-static size_t write_header(uint8_t *buf, size_t cap, const AdsRequest *r, AdsCommand cmd, uint32_t fixed_len,
-                           uint32_t data_len)
+static embed_word write_header(uint8_t *buf, embed_word cap, const AdsRequest *r, AdsCommand cmd, uint32_t fixed_len,
+                               uint32_t data_len)
 {
-    if (!buf || !r || cap < (size_t)ADS_HDR_LEN + fixed_len)
+    if (!buf || !r || cap < (embed_word)ADS_HDR_LEN + fixed_len)
     {
         return 0;
     }
     // The caller gives the data length. A sum with it can wrap in 32 bits, and the difference cannot.
-    if (data_len > cap - (size_t)ADS_HDR_LEN - fixed_len)
+    if (data_len > cap - (embed_word)ADS_HDR_LEN - fixed_len)
     {
         return 0;
     }
     const uint32_t payload_len = fixed_len + data_len; // cbData
-    size_t p = 0;
+    embed_word p = 0;
     // AMS/TCP header: reserved(2) + length(4). length covers the AMS header + payload.
     buf[p++] = 0x00;
     buf[p++] = 0x00;
@@ -65,7 +65,7 @@ void protocore_ads_build_read_device_info(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = AdsV.build_read_device_info_args.buf;
-    size_t cap = AdsV.build_read_device_info_args.cap;
+    embed_word cap = AdsV.build_read_device_info_args.cap;
     const AdsRequest *r = AdsV.build_read_device_info_args.r;
 
     AdsV.n = write_header(buf, cap, r, ADS_COMMAND_READ_DEVICE_INFO, 0, 0);
@@ -75,7 +75,7 @@ void protocore_ads_build_read_state(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = AdsV.build_read_state_args.buf;
-    size_t cap = AdsV.build_read_state_args.cap;
+    embed_word cap = AdsV.build_read_state_args.cap;
     const AdsRequest *r = AdsV.build_read_state_args.r;
 
     AdsV.n = write_header(buf, cap, r, ADS_COMMAND_READ_STATE, 0, 0);
@@ -85,13 +85,13 @@ void protocore_ads_build_read(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = AdsV.build_read_args.buf;
-    size_t cap = AdsV.build_read_args.cap;
+    embed_word cap = AdsV.build_read_args.cap;
     const AdsRequest *r = AdsV.build_read_args.r;
     uint32_t index_group = AdsV.build_read_args.index_group;
     uint32_t index_offset = AdsV.build_read_args.index_offset;
     uint32_t read_len = AdsV.build_read_args.read_len;
 
-    size_t p = write_header(buf, cap, r, ADS_COMMAND_READ, 12, 0);
+    embed_word p = write_header(buf, cap, r, ADS_COMMAND_READ, 12, 0);
     if (!p)
     {
         AdsV.n = 0;
@@ -107,7 +107,7 @@ void protocore_ads_build_write(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = AdsV.build_write_args.buf;
-    size_t cap = AdsV.build_write_args.cap;
+    embed_word cap = AdsV.build_write_args.cap;
     const AdsRequest *r = AdsV.build_write_args.r;
     uint32_t index_group = AdsV.build_write_args.index_group;
     uint32_t index_offset = AdsV.build_write_args.index_offset;
@@ -119,7 +119,7 @@ void protocore_ads_build_write(const uint8_t *work)
         AdsV.n = 0;
         return;
     }
-    size_t p = write_header(buf, cap, r, ADS_COMMAND_WRITE, 12, len);
+    embed_word p = write_header(buf, cap, r, ADS_COMMAND_WRITE, 12, len);
     if (!p)
     {
         AdsV.n = 0;
@@ -140,7 +140,7 @@ void protocore_ads_build_read_write(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = AdsV.build_read_write_args.buf;
-    size_t cap = AdsV.build_read_write_args.cap;
+    embed_word cap = AdsV.build_read_write_args.cap;
     const AdsRequest *r = AdsV.build_read_write_args.r;
     uint32_t index_group = AdsV.build_read_write_args.index_group;
     uint32_t index_offset = AdsV.build_read_write_args.index_offset;
@@ -153,7 +153,7 @@ void protocore_ads_build_read_write(const uint8_t *work)
         AdsV.n = 0;
         return;
     }
-    size_t p = write_header(buf, cap, r, ADS_COMMAND_READ_WRITE, 16, write_len);
+    embed_word p = write_header(buf, cap, r, ADS_COMMAND_READ_WRITE, 16, write_len);
     if (!p)
     {
         AdsV.n = 0;
@@ -175,7 +175,7 @@ void protocore_ads_build_write_control(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = AdsV.build_write_control_args.buf;
-    size_t cap = AdsV.build_write_control_args.cap;
+    embed_word cap = AdsV.build_write_control_args.cap;
     const AdsRequest *r = AdsV.build_write_control_args.r;
     uint16_t protocore_ads_state = AdsV.build_write_control_args.protocore_ads_state;
     uint16_t device_state = AdsV.build_write_control_args.device_state;
@@ -187,7 +187,7 @@ void protocore_ads_build_write_control(const uint8_t *work)
         AdsV.n = 0;
         return;
     }
-    size_t p = write_header(buf, cap, r, ADS_COMMAND_WRITE_CONTROL, 8, len);
+    embed_word p = write_header(buf, cap, r, ADS_COMMAND_WRITE_CONTROL, 8, len);
     if (!p)
     {
         AdsV.n = 0;
@@ -209,7 +209,7 @@ void protocore_ads_build_add_notification(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = AdsV.build_add_notification_args.buf;
-    size_t cap = AdsV.build_add_notification_args.cap;
+    embed_word cap = AdsV.build_add_notification_args.cap;
     const AdsRequest *r = AdsV.build_add_notification_args.r;
     uint32_t index_group = AdsV.build_add_notification_args.index_group;
     uint32_t index_offset = AdsV.build_add_notification_args.index_offset;
@@ -219,7 +219,7 @@ void protocore_ads_build_add_notification(const uint8_t *work)
     uint32_t cycle_time = AdsV.build_add_notification_args.cycle_time;
 
     // IndexGroup + IndexOffset + Length + TransMode + MaxDelay + CycleTime + Reserved(16) = 40.
-    size_t p = write_header(buf, cap, r, ADS_COMMAND_ADD_NOTIFICATION, 40, 0);
+    embed_word p = write_header(buf, cap, r, ADS_COMMAND_ADD_NOTIFICATION, 40, 0);
     if (!p)
     {
         AdsV.n = 0;
@@ -241,11 +241,11 @@ void protocore_ads_build_del_notification(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = AdsV.build_del_notification_args.buf;
-    size_t cap = AdsV.build_del_notification_args.cap;
+    embed_word cap = AdsV.build_del_notification_args.cap;
     const AdsRequest *r = AdsV.build_del_notification_args.r;
     uint32_t notification_handle = AdsV.build_del_notification_args.notification_handle;
 
-    size_t p = write_header(buf, cap, r, ADS_COMMAND_DEL_NOTIFICATION, 4, 0);
+    embed_word p = write_header(buf, cap, r, ADS_COMMAND_DEL_NOTIFICATION, 4, 0);
     if (!p)
     {
         AdsV.n = 0;
@@ -260,10 +260,10 @@ void protocore_ads_parse_ams_header(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = AdsV.parse_ams_header_args.buf;
-    size_t len = AdsV.parse_ams_header_args.len;
+    embed_word len = AdsV.parse_ams_header_args.len;
     AdsAmsHeader *out = AdsV.parse_ams_header_args.out;
 
-    if (!buf || !out || len < (size_t)ADS_HDR_LEN)
+    if (!buf || !out || len < (embed_word)ADS_HDR_LEN)
     {
         AdsV.ok = EMBED_FALSE;
         return;
@@ -280,8 +280,8 @@ void protocore_ads_parse_ams_header(const uint8_t *work)
         AdsV.ok = EMBED_FALSE;
         return;
     }
-    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
-    if (frame_len > len - (size_t)ADS_AMSTCP_HDR_LEN)
+    // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
+    if (frame_len > len - (embed_word)ADS_AMSTCP_HDR_LEN)
     {
         AdsV.ok = EMBED_FALSE;
         return;
@@ -311,7 +311,7 @@ void protocore_ads_parse_read(const uint8_t *work)
 {
     (void)work;
     const uint8_t *data = AdsV.parse_read_args.data;
-    size_t data_len = AdsV.parse_read_args.data_len;
+    embed_word data_len = AdsV.parse_read_args.data_len;
     AdsReadResult *out = AdsV.parse_read_args.out;
 
     if (!data || !out || data_len < 8)
@@ -334,7 +334,7 @@ void protocore_ads_parse_result(const uint8_t *work)
 {
     (void)work;
     const uint8_t *data = AdsV.parse_result_args.data;
-    size_t data_len = AdsV.parse_result_args.data_len;
+    embed_word data_len = AdsV.parse_result_args.data_len;
     uint32_t *result = AdsV.parse_result_args.result;
 
     if (!data || !result || data_len < 4)
@@ -350,7 +350,7 @@ void protocore_ads_parse_read_state(const uint8_t *work)
 {
     (void)work;
     const uint8_t *data = AdsV.parse_read_state_args.data;
-    size_t data_len = AdsV.parse_read_state_args.data_len;
+    embed_word data_len = AdsV.parse_read_state_args.data_len;
     AdsReadStateResult *out = AdsV.parse_read_state_args.out;
 
     if (!data || !out || data_len < 8)
@@ -369,7 +369,7 @@ void protocore_ads_parse_read_device_info(const uint8_t *work)
 {
     (void)work;
     const uint8_t *data = AdsV.parse_read_device_info_args.data;
-    size_t data_len = AdsV.parse_read_device_info_args.data_len;
+    embed_word data_len = AdsV.parse_read_device_info_args.data_len;
     AdsDeviceInfo *out = AdsV.parse_read_device_info_args.out;
 
     if (!data || !out || data_len < 4 + 4 + ADS_DEVICE_NAME_LEN)
@@ -390,7 +390,7 @@ void protocore_ads_parse_add_notification(const uint8_t *work)
 {
     (void)work;
     const uint8_t *data = AdsV.parse_add_notification_args.data;
-    size_t data_len = AdsV.parse_add_notification_args.data_len;
+    embed_word data_len = AdsV.parse_add_notification_args.data_len;
     uint32_t *result = AdsV.parse_add_notification_args.result;
     uint32_t *handle = AdsV.parse_add_notification_args.handle;
 
@@ -408,7 +408,7 @@ void protocore_ads_parse_notification(const uint8_t *work)
 {
     (void)work;
     const uint8_t *data = AdsV.parse_notification_args.data;
-    size_t data_len = AdsV.parse_notification_args.data_len;
+    embed_word data_len = AdsV.parse_notification_args.data_len;
     AdsNotificationSampleFn on_sample = AdsV.parse_notification_args.on_sample;
     void *user = AdsV.parse_notification_args.user;
 
@@ -426,7 +426,7 @@ void protocore_ads_parse_notification(const uint8_t *work)
         AdsV.ok = EMBED_FALSE;
         return;
     }
-    size_t p = 8;
+    embed_word p = 8;
     for (uint32_t s = 0; s < stamps; s++)
     {
         if (p + 12 > data_len) // timestamp(8) + samples(4)

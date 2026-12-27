@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -32,7 +32,7 @@
 // counter: a context that has never bound reads worker 0.
 #define PROTOCORE_WORKER_BINDINGS (PROTOCORE_WORKER_COUNT + 1)
 
-static uintptr_t s_ctx[PROTOCORE_WORKER_BINDINGS];
+static embed_address s_ctx[PROTOCORE_WORKER_BINDINGS];
 static int s_ctx_worker[PROTOCORE_WORKER_BINDINGS];
 static int s_bound;
 
@@ -44,7 +44,7 @@ int protocore_worker_count(void)
 #if PROTOCORE_WORKER_COUNT != 1
 int protocore_worker_self(void)
 {
-    const uintptr_t me = protocore_platform_context_id();
+    const embed_address me = protocore_platform_context_id();
     for (int i = 0; i < s_bound; i++)
     {
         if (s_ctx[i] == me)
@@ -58,7 +58,7 @@ int protocore_worker_self(void)
 
 void protocore_worker_set_self(int id)
 {
-    const uintptr_t me = protocore_platform_context_id();
+    const embed_address me = protocore_platform_context_id();
     for (int i = 0; i < s_bound; i++)
     {
         if (s_ctx[i] == me)
@@ -77,7 +77,7 @@ void protocore_worker_set_self(int id)
 
 embed_bool protocore_worker_is_bound(int id)
 {
-    const uintptr_t me = protocore_platform_context_id();
+    const embed_address me = protocore_platform_context_id();
     for (int i = 0; i < s_bound; i++)
     {
         if (s_ctx[i] == me)
@@ -96,7 +96,8 @@ embed_bool protocore_worker_is_bound(int id)
 // that the enabled modules declare, or the size that a pin gives, in whole MMGR_ALIGN_BYTES. The temporary tier starts
 // at the top of a cellblock and goes down. Thus a size that is not a whole number of words misaligns each temporary
 // cell. A die with strict alignment then faults at the atomic store to the owner word of the cell.
-#define PROTOCORE_ARENA_BYTES(sum_) ((((size_t)(sum_) + MMGR_ALIGN_BYTES) - 1u) / MMGR_ALIGN_BYTES * MMGR_ALIGN_BYTES)
+#define PROTOCORE_ARENA_BYTES(sum_)                                                                                    \
+    ((((embed_word)(sum_) + MMGR_ALIGN_BYTES) - 1u) / MMGR_ALIGN_BYTES * MMGR_ALIGN_BYTES)
 EMBED_STATIC_ASSERT(PROTOCORE_PLAINTEXT_ARENA_SIZE >= PROTOCORE_WORKER_COUNT * PROTOCORE_PLAINTEXT_SCRATCH,
                     "PROTOCORE_PLAINTEXT_ARENA_SIZE must hold PROTOCORE_PLAINTEXT_SCRATCH for each worker");
 PROTOCORE_POOL_STORAGE(ghost_plain, PROTOCORE_ARENA_BYTES(PROTOCORE_PLAINTEXT_ARENA_SIZE));
@@ -151,7 +152,7 @@ const CellOwner *protocore_secure_owner(void)
     return protocore_owner_secure;
 }
 
-void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, size_t n)
+void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, embed_word n)
 {
     void *const p = cellblock->persistent_buf_alloc(n, protocore_plain_owner());
     if (p != NULL)
@@ -161,12 +162,12 @@ void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, size_t
     return p;
 }
 
-void *protocore_plain_body_alloc(size_t n)
+void *protocore_plain_body_alloc(embed_word n)
 {
     const MinimumSecurityGuard *const guard = protocore_plain_guard();
-    const size_t workers = guard == &ghost_site.ghost_plain ? PROTOCORE_WORKER_COUNT : 1u;
-    const size_t reserve = (workers * PROTOCORE_PLAINTEXT_SCRATCH) + PROTOCORE_CELL_COST;
-    const size_t free_octets = guard->buf_available();
+    const embed_word workers = guard == &ghost_site.ghost_plain ? PROTOCORE_WORKER_COUNT : 1u;
+    const embed_word reserve = (workers * PROTOCORE_PLAINTEXT_SCRATCH) + PROTOCORE_CELL_COST;
+    const embed_word free_octets = guard->buf_available();
     if (free_octets < reserve || n > free_octets - reserve)
     {
         return NULL;
@@ -174,7 +175,7 @@ void *protocore_plain_body_alloc(size_t n)
     return guard->persistent_buf_alloc(n, protocore_plain_owner());
 }
 
-void *protocore_secure_persist_from(const MaxSecurityGuard *cellblock, size_t n)
+void *protocore_secure_persist_from(const MaxSecurityGuard *cellblock, embed_word n)
 {
     void *const p = cellblock->persistent_buf_alloc(n, protocore_secure_owner());
     if (p != NULL)

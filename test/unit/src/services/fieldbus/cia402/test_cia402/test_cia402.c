@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the CiA 402 / IEC 61800-7-201 drive profile (services/fieldbus/cia402/cia402.h).
@@ -100,7 +100,7 @@ void test_statusword_mask_value_table(void)
         {0x4Fu, 0x0Fu, CIA402_STATE_FAULT_REACTION_ACTIVE},  // x0xx 1111
         {0x4Fu, 0x08u, CIA402_STATE_FAULT},                  // x0xx 1000
     };
-    for (size_t i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
+    for (embed_word i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
     {
         uint16_t bare = ROWS[i].value;
         uint16_t decorated = (uint16_t)(ROWS[i].value | (uint16_t)~ROWS[i].mask);
@@ -261,7 +261,7 @@ void test_enable_sequence_walks_the_state_machine(void)
     // Walked as a loop over the statuswords the drive would report at each step.
     static const uint16_t WALK[4] = {0x0040u, 0x0021u, 0x0023u, 0x0027u};
     static const uint16_t WANT[4] = {0x0006u, 0x0007u, 0x000Fu, 0x000Fu};
-    for (size_t i = 0; i < 4; i++)
+    for (embed_word i = 0; i < 4; i++)
     {
         Cia402V.state_args.statusword = WALK[i];
         Cia402.state(cia402_work);
@@ -439,7 +439,7 @@ void test_sdo_get_u16_needs_an_expedited_upload(void)
     static const uint8_t SW[2] = {0x37, 0x06};
     uint16_t value = 0xEEEEu;
     const uint8_t commands[2] = {0x60u, 0x41u}; // CiA 301 7.2.4.3: download response, then upload without expedite
-    for (size_t command_index = 0u; command_index < 3u; command_index++)
+    for (embed_word command_index = 0u; command_index < 3u; command_index++)
     {
         CanFrame f = upload_response(5, CIA402_OD_STATUSWORD, SW, 2);
         if (command_index < 2u)
@@ -523,7 +523,7 @@ void test_pdo_pack_and_unpack_round_trip(void)
     Cia402V.pack_command_args.controlword = 0x000Fu;
     Cia402V.pack_command_args.target = -1000;
     Cia402.pack_command(cia402_work);
-    size_t n = Cia402V.n;
+    embed_word n = Cia402V.n;
     TEST_ASSERT_EQUAL_size_t(6u, n);
     static const uint8_t WANT[6] = {0x0F, 0x00, 0x18, 0xFC, 0xFF, 0xFF};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 6);

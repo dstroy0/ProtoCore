@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -95,14 +95,14 @@ typedef struct
 typedef struct
 {
     const SenmlRecord *records; ///< the Records the array holds
-    size_t count;               ///< how many of them
+    embed_word count;           ///< how many of them
 } SenmlPackArgs;
 
 /** @brief RFC 8428 sec 5: where the JSON representation (application/senml+json) lands. */
 typedef struct
 {
-    char *buf;  ///< the buffer the text Pack is written into
-    size_t cap; ///< how much room it has, the NUL included
+    char *buf;      ///< the buffer the text Pack is written into
+    embed_word cap; ///< how much room it has, the NUL included
 } SenmlJsonArgs;
 
 /** @brief RFC 8428 sec 6: the binary encoding a Pack takes, and where it lands. */
@@ -110,14 +110,14 @@ typedef struct
 {
     const protocore_codec *codec; ///< the encoding the Table 4 integer labels are written through
     uint8_t *buf;                 ///< the buffer the encoded Pack is written into
-    size_t cap;                   ///< how much room it has
+    embed_word cap;               ///< how much room it has
 } SenmlBinaryArgs;
 
 /** @brief RFC 8428 sec 4.6: where the resolved Records land. */
 typedef struct
 {
     SenmlResolved *out; ///< the array a resolve fills
-    size_t max;         ///< how many Records that array holds
+    embed_word max;     ///< how many Records that array holds
 } SenmlResolvedArgs;
 
 /**
@@ -159,7 +159,7 @@ typedef struct
     SenmlBinaryArgs binary;     ///< which encoding, and where the encoded Pack lands
     SenmlResolvedArgs resolved; ///< where the resolved Records land
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } SenmlVars;
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the DNP3 (IEEE 1815) data-link frame codec (services/energy/dnp3):
@@ -23,16 +23,16 @@
 
 static uint8_t s_user_large[DNP3_MAX_USER_DATA]; // 250 octets - the max single-frame payload
 static uint8_t s_frame_small[32];
-static size_t s_frame_small_len;
+static embed_word s_frame_small_len;
 static uint8_t s_frame_large[300];
-static size_t s_frame_large_len;
+static embed_word s_frame_large_len;
 
 void dbench_run(void)
 {
     // An app-layer fragment, small enough to fit one 16-octet data block (from test_dnp3.cpp).
     static const uint8_t user_small[] = {0xC0, 0x01, 0x3C, 0x02, 0x06};
 
-    for (size_t i = 0; i < sizeof(s_user_large); i++)
+    for (embed_word i = 0; i < sizeof(s_user_large); i++)
     {
         s_user_large[i] = (uint8_t)(i + 1);
     }
@@ -51,9 +51,9 @@ void dbench_run(void)
     {
         DBENCH_BANNER("dnp3");
         volatile uint16_t sink16 = 0;
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         Dnp3Frame f;
-        size_t user_len;
+        embed_word user_len;
 
         DBENCH_BULK("protocore_dnp3_crc (250B)", 2000, sizeof(s_user_large),
                     sink16 += protocore_dnp3_crc(s_user_large, sizeof(s_user_large)));

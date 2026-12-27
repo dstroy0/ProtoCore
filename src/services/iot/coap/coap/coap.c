@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -104,7 +104,7 @@ typedef struct
 struct CoapStorage
 {
     CoapResource res[PROTOCORE_COAP_MAX_RESOURCES]; ///< the routing table, written before begin and read after
-    size_t res_count;                               ///< rows in use
+    embed_word res_count;                           ///< rows in use
     uint16_t next_mid; ///< the Message ID of the next message that the server starts (RFC 7252 sec 4.4)
 
     char path[PROTOCORE_COAP_MAX_PATH];      ///< the Uri-Path of the request in flight, rejoined
@@ -128,7 +128,7 @@ struct CoapStorage
 
 #if PROTOCORE_ENABLE_COAP_BLOCK
     uint8_t b1[PROTOCORE_COAP_BLOCK1_MAX];   ///< the one Block1 body that the server assembles (RFC 7959 sec 2.5)
-    size_t b1_len;                           ///< octets reassembled, which is also the next expected offset
+    embed_word b1_len;                       ///< octets reassembled, which is also the next expected offset
     uint8_t b1_szx;                          ///< the block-size exponent this transfer fixed
     uint8_t b1_code;                         ///< the method of the transfer
     embed_bool b1_secure;                    ///< the transfer came over DTLS
@@ -183,18 +183,18 @@ uint8_t *protocore_coap_span(void)
 
 // Two NUL-terminated runs are the same string within nul_cap bytes. The measured length bounds the compare. Thus the
 // compare reads neither side past its own terminator.
-static embed_bool text_eq(const char *a, const char *b, size_t nul_cap)
+static embed_bool text_eq(const char *a, const char *b, embed_word nul_cap)
 {
-    size_t la = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = a, .cap = nul_cap);
+    embed_word la = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = a, .cap = nul_cap);
     return la == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = b, .cap = nul_cap) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = a, .other = b, .cap = la + 1u, .ci = EMBED_FALSE);
 }
 
 // An option value as a big-endian unsigned (RFC 7252 sec 3.2, the 'uint' option format).
-static uint32_t opt_uint(const uint8_t *v, size_t n)
+static uint32_t opt_uint(const uint8_t *v, embed_word n)
 {
     uint32_t r = 0;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         r = (r << 8) | v[i];
     }
@@ -294,9 +294,10 @@ static embed_bool option_header_read(const uint8_t **cursor, const uint8_t *end,
 
 // Append one Uri-Path or Uri-Query segment behind sep ('\0' for none), and keep the terminator of the buffer. False
 // when the segment does not fit.
-static embed_bool seg_append(char *buf, size_t cap, size_t *len, char sep, const uint8_t *seg, size_t seglen)
+static embed_bool seg_append(char *buf, embed_word cap, embed_word *len, char sep, const uint8_t *seg,
+                             embed_word seglen)
 {
-    size_t need = (sep ? 1u : 0u) + seglen + 1u; // separator, segment, terminator
+    embed_word need = (sep ? 1u : 0u) + seglen + 1u; // separator, segment, terminator
     if (*len + need > cap)
     {
         return EMBED_FALSE;
@@ -313,10 +314,10 @@ static embed_bool seg_append(char *buf, size_t cap, size_t *len, char sep, const
 
 // Write only the 4-byte header and the Token (RFC 7252 sec 3). Returns the length, or 0 when the buffer cannot hold
 // that much.
-static size_t emit_header(uint8_t *out, size_t cap, CoapType type, uint8_t code, uint16_t mid, const uint8_t *token,
-                          uint8_t tkl)
+static embed_word emit_header(uint8_t *out, embed_word cap, CoapType type, uint8_t code, uint16_t mid,
+                              const uint8_t *token, uint8_t tkl)
 {
-    if (cap < (size_t)(COAP_HDR_LEN + tkl))
+    if (cap < (embed_word)(COAP_HDR_LEN + tkl))
     {
         return 0;
     }
@@ -328,7 +329,7 @@ static size_t emit_header(uint8_t *out, size_t cap, CoapType type, uint8_t code,
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + COAP_HDR_LEN, .src = token, .bytes = tkl);
     }
-    return (size_t)(COAP_HDR_LEN + tkl);
+    return (embed_word)(COAP_HDR_LEN + tkl);
 }
 
 // Encode an unsigned into 0..3 big-endian bytes with the leading zeros dropped (RFC 7252 sec 3.2).
@@ -355,8 +356,8 @@ static uint8_t enc_uint_minimal(uint32_t v, uint8_t out[3])
 // pair of RFC 7252 sec 3.1, with one extension byte when the delta gets to 13. Every value that this server writes is
 // shorter than 13 bytes. Thus the call writes no extended length. Writes nothing when it does not fit. Returns the new
 // length.
-static size_t append_opt(uint8_t *resp, size_t cap, size_t n, uint32_t *last_opt, uint32_t opt_num, const uint8_t *val,
-                         uint8_t vlen)
+static embed_word append_opt(uint8_t *resp, embed_word cap, embed_word n, uint32_t *last_opt, uint32_t opt_num,
+                             const uint8_t *val, uint8_t vlen)
 {
     uint32_t delta = opt_num - *last_opt;
     uint8_t dn = (uint8_t)(delta < 13 ? delta : 13);
@@ -384,9 +385,9 @@ static size_t append_opt(uint8_t *resp, size_t cap, size_t n, uint32_t *last_opt
 // An observe_seq below 0 omits Observe. The call also omits Observe if code is not a 2.xx (RFC 7641 sec 4.2). A
 // block2_val / block1_val below 0 omits its option. Its value is the (NUM<<4)|(M<<3)|SZX of RFC 7959 sec 2.2. Stops
 // with what fits, and does not go past cap. Returns the new length.
-static size_t emit_options_payload(uint8_t *resp, size_t cap, size_t n, uint8_t code, int32_t observe_seq,
-                                   CoapContentFormat content_format, int32_t block2_val, int32_t block1_val,
-                                   const uint8_t *payload, size_t payload_len)
+static embed_word emit_options_payload(uint8_t *resp, embed_word cap, embed_word n, uint8_t code, int32_t observe_seq,
+                                       CoapContentFormat content_format, int32_t block2_val, int32_t block1_val,
+                                       const uint8_t *payload, embed_word payload_len)
 {
     uint32_t last_opt = 0;
     uint8_t v[3];
@@ -433,7 +434,7 @@ static size_t emit_options_payload(uint8_t *resp, size_t cap, size_t n, uint8_t 
 // The row whose path is @p path, or -1. The table is small and scanned end to end.
 static int32_t find_resource_index(const uint8_t *work, const char *path)
 {
-    for (size_t i = 0; i < COAP_CTX(work)->res_count; i++)
+    for (embed_word i = 0; i < COAP_CTX(work)->res_count; i++)
     {
         if (text_eq(COAP_CTX(work)->res[i].path, path, PROTOCORE_COAP_MAX_PATH))
         {
@@ -457,7 +458,7 @@ void protocore_coap_reset(uint8_t *work)
     COAP_CTX(work)->b1_szx = 0;
 #endif
 #if PROTOCORE_COAP_DEDUP_ENTRIES > 0
-    for (size_t i = 0; i < PROTOCORE_COAP_DEDUP_ENTRIES; i++)
+    for (embed_word i = 0; i < PROTOCORE_COAP_DEDUP_ENTRIES; i++)
     {
         COAP_CTX(work)->dedup[i].valid = EMBED_FALSE;
     }
@@ -489,9 +490,9 @@ void protocore_coap_add_resource(uint8_t *work)
 void protocore_coap_process_observe(uint8_t *work)
 {
     const uint8_t *req = CoapV.msg.req;
-    const size_t req_len = CoapV.msg.req_len;
+    const embed_word req_len = CoapV.msg.req_len;
     uint8_t *resp = CoapV.msg.resp;
-    const size_t resp_cap = CoapV.msg.resp_cap;
+    const embed_word resp_cap = CoapV.msg.resp_cap;
     const int32_t observe_seq = CoapV.observe.seq;
 
     CoapV.n = 0;
@@ -575,15 +576,15 @@ void protocore_coap_process_observe(uint8_t *work)
     }
 
     // Walk the options. Join Uri-Path and Uri-Query again, and read Content-Format and Accept.
-    size_t path_len = 0;
-    size_t query_len = 0;
+    embed_word path_len = 0;
+    embed_word query_len = 0;
     COAP_CTX(work)->path[0] = '\0';
     COAP_CTX(work)->query[0] = '\0';
     CoapContentFormat req_cf = COAP_CF_NONE;
     CoapContentFormat req_accept = COAP_CF_NONE;
     embed_bool proxy = EMBED_FALSE; // the request is for a forward proxy (sec 5.10.2)
     const uint8_t *payload = NULL;
-    size_t payload_len = 0;
+    embed_word payload_len = 0;
     uint32_t opt_num = 0;
     embed_bool format_error = EMBED_FALSE;     // RFC 7252 sec 3.1: a message format error
     embed_bool unknown_critical = EMBED_FALSE; // an unrecognized option of class critical (sec 5.4.1)
@@ -700,7 +701,7 @@ void protocore_coap_process_observe(uint8_t *work)
     if (!format_error && p < end) // the Payload Marker, and the payload behind it
     {
         payload = p + 1;
-        payload_len = (size_t)(end - payload);
+        payload_len = (embed_word)(end - payload);
     }
 
     if (format_error)
@@ -754,12 +755,12 @@ void protocore_coap_process_observe(uint8_t *work)
             CoapV.n = emit_header(resp, resp_cap, rsp_type, (uint8_t)COAP_RSP_METHOD_NOT_ALLOWED, mid, token, tkl);
             return;
         }
-        size_t pl = 0;
-        for (size_t i = 0; i < COAP_CTX(work)->res_count; i++)
+        embed_word pl = 0;
+        for (embed_word i = 0; i < COAP_CTX(work)->res_count; i++)
         {
             const char *rpath = COAP_CTX(work)->res[i].path;
-            size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rpath, .cap = sizeof(COAP_CTX(work)->pl));
-            size_t need = (pl ? 1u : 0u) + 2u + plen; // ',' then '<' then the path then '>'
+            embed_word plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rpath, .cap = sizeof(COAP_CTX(work)->pl));
+            embed_word need = (pl ? 1u : 0u) + 2u + plen; // ',' then '<' then the path then '>'
             if (pl + need > sizeof(COAP_CTX(work)->pl))
             {
                 break; // the listing outgrew the body buffer; it ends on a whole link-value
@@ -792,7 +793,7 @@ void protocore_coap_process_observe(uint8_t *work)
         }
 
         const uint8_t *eff_payload = payload;
-        size_t eff_payload_len = payload_len;
+        embed_word eff_payload_len = payload_len;
 
 #if PROTOCORE_ENABLE_COAP_BLOCK
         // Block1 (RFC 7959 sec 2.5): reassemble a chunked POST or PUT body.
@@ -823,7 +824,7 @@ void protocore_coap_process_observe(uint8_t *work)
             }
             // The size does not change in one transfer, and each block starts at NUM << (SZX + 4). A gap means that a
             // block did not arrive, or came out of order. Sec 2.5 answers that with 4.08.
-            if (szx != COAP_CTX(work)->b1_szx || (size_t)num * bsize != COAP_CTX(work)->b1_len)
+            if (szx != COAP_CTX(work)->b1_szx || (embed_word)num * bsize != COAP_CTX(work)->b1_len)
             {
                 COAP_CTX(work)->b1_len = 0;
                 CoapV.n =
@@ -849,7 +850,8 @@ void protocore_coap_process_observe(uint8_t *work)
                 // RFC 7959 sec 2.5: every success response to a non-final block is 2.31 Continue, and echoes Block1.
                 // The handler runs only on the final block.
                 // A header that does not fit leaves the reply empty.
-                const size_t cn = emit_header(resp, resp_cap, rsp_type, (uint8_t)COAP_RSP_CONTINUE, mid, token, tkl);
+                const embed_word cn =
+                    emit_header(resp, resp_cap, rsp_type, (uint8_t)COAP_RSP_CONTINUE, mid, token, tkl);
                 CoapV.n = cn ? emit_options_payload(resp, resp_cap, cn, (uint8_t)COAP_RSP_CONTINUE, -1, COAP_CF_NONE,
                                                     -1, (int32_t)((num << 4) | (1u << 3) | szx), NULL, 0)
                              : 0;
@@ -915,21 +917,21 @@ void protocore_coap_process_observe(uint8_t *work)
             }
             block_wise = EMBED_TRUE;
         }
-        else if (cresp.payload_len > (size_t)(1u << (szx + 4)))
+        else if (cresp.payload_len > (embed_word)(1u << (szx + 4)))
         {
             block_wise = EMBED_TRUE; // too large for one block. Thus start at block number 0
         }
         if (block_wise)
         {
             uint32_t bsize = 1u << (szx + 4);
-            size_t off = (size_t)num * bsize;
+            embed_word off = (embed_word)num * bsize;
             // A block number past the end of the representation names nothing.
             if (off > cresp.payload_len || (off == cresp.payload_len && num > 0))
             {
                 CoapV.n = emit_header(resp, resp_cap, rsp_type, (uint8_t)COAP_RSP_BAD_REQUEST, mid, token, tkl);
                 return;
             }
-            size_t this_len = cresp.payload_len - off;
+            embed_word this_len = cresp.payload_len - off;
             uint8_t more = 0;
             if (this_len > bsize)
             {
@@ -944,7 +946,7 @@ void protocore_coap_process_observe(uint8_t *work)
 #endif
 
     // The response: header, Token, the options in ascending order, the Payload Marker and the body.
-    size_t n = emit_header(resp, resp_cap, rsp_type, cresp.code, mid, token, tkl);
+    embed_word n = emit_header(resp, resp_cap, rsp_type, cresp.code, mid, token, tkl);
     if (n == 0)
     {
         return;
@@ -976,7 +978,7 @@ void protocore_coap_dedup_lookup(uint8_t *work)
         return;
     }
     const uint32_t now = Clock.ms;
-    for (size_t i = 0; i < PROTOCORE_COAP_DEDUP_ENTRIES; i++)
+    for (embed_word i = 0; i < PROTOCORE_COAP_DEDUP_ENTRIES; i++)
     {
         const CoapDedupEntry *e = &COAP_CTX(work)->dedup[i];
         if (e->valid && e->mid == CoapV.exchange.mid && e->port == CoapV.exchange.src_port &&
@@ -1002,9 +1004,9 @@ void protocore_coap_dedup_store(uint8_t *work)
     }
     const uint32_t now = Clock.ms;
     // The row already holding this key, then a free or expired one, then the oldest.
-    size_t victim = 0;
+    embed_word victim = 0;
     uint32_t oldest = 0;
-    for (size_t i = 0; i < PROTOCORE_COAP_DEDUP_ENTRIES; i++)
+    for (embed_word i = 0; i < PROTOCORE_COAP_DEDUP_ENTRIES; i++)
     {
         const CoapDedupEntry *e = &COAP_CTX(work)->dedup[i];
         const embed_bool same_key = e->valid && e->mid == CoapV.exchange.mid && e->port == CoapV.exchange.src_port &&
@@ -1039,7 +1041,7 @@ void protocore_coap_dedup_store(uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // Send len octets back to the peer of the handler.
-static void peer_reply(const struct protocore_udp_peer *peer, const uint8_t *data, size_t len)
+static void peer_reply(const struct protocore_udp_peer *peer, const uint8_t *data, embed_word len)
 {
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.send_args.data = data;
@@ -1049,7 +1051,7 @@ static void peer_reply(const struct protocore_udp_peer *peer, const uint8_t *dat
 
 // The address and the port of the sender. The listener names the peer of each datagram, and the text has the room of
 // each address.
-static void peer_text(const struct protocore_udp_peer *peer, char *ip, size_t cap, uint16_t *port)
+static void peer_text(const struct protocore_udp_peer *peer, char *ip, embed_word cap, uint16_t *port)
 {
     UdpListenerV.peer_args.peer = peer;
     UdpListenerV.peer_args.ip_out = ip;
@@ -1206,8 +1208,8 @@ void protocore_coap_notify(uint8_t *work)
         o->mid = mid_next(work);
         o->notified = EMBED_TRUE;
         o->seq = (o->seq + 1) & 0xFFFFFF;
-        size_t n = emit_header(COAP_CTX(work)->tx, sizeof(COAP_CTX(work)->tx), COAP_TYPE_NON, cresp.code, o->mid,
-                               o->token, o->tkl); // the buffer has the room of a header and a Token
+        embed_word n = emit_header(COAP_CTX(work)->tx, sizeof(COAP_CTX(work)->tx), COAP_TYPE_NON, cresp.code, o->mid,
+                                   o->token, o->tkl); // the buffer has the room of a header and a Token
         n = emit_options_payload(COAP_CTX(work)->tx, sizeof(COAP_CTX(work)->tx), n, cresp.code, (int32_t)o->seq,
                                  cresp.content_format, -1, -1, cresp.payload, cresp.payload_len);
         protocore_ip dst = {PROTOCORE_IP_NONE, {0}};
@@ -1231,7 +1233,7 @@ void protocore_coap_notify(uint8_t *work)
 
 // After the answer to a GET with Observe: 0 registers the client, and 1 deregisters it (sec 4.1). Returns the length of
 // the answer in the tx buffer.
-static size_t observe_answer(uint8_t *work, size_t answered)
+static embed_word observe_answer(uint8_t *work, embed_word answered)
 {
     const embed_bool good = (embed_bool)((COAP_CTX(work)->tx[1] >> 5) == 2u); // the Code of the answer
     if (COAP_CTX(work)->last_code != (uint8_t)COAP_GET || COAP_CTX(work)->last_observe < 0)
@@ -1262,7 +1264,7 @@ static size_t observe_answer(uint8_t *work, size_t answered)
 #endif // PROTOCORE_ENABLE_COAP_OBSERVE
 
 // Answer the datagram of the client in ns->exchange.
-static void datagram_answer(uint8_t *work, const uint8_t *data, size_t len, const struct protocore_udp_peer *peer)
+static void datagram_answer(uint8_t *work, const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer)
 {
     if (len < COAP_HDR_LEN)
     {
@@ -1295,7 +1297,7 @@ static void datagram_answer(uint8_t *work, const uint8_t *data, size_t len, cons
     CoapV.msg.resp = COAP_CTX(work)->tx;
     CoapV.msg.resp_cap = sizeof(COAP_CTX(work)->tx);
     protocore_coap_process(work);
-    size_t answered = CoapV.n;
+    embed_word answered = CoapV.n;
     if (answered == 0)
     {
         return;
@@ -1311,7 +1313,7 @@ static void datagram_answer(uint8_t *work, const uint8_t *data, size_t len, cons
     peer_reply(peer, COAP_CTX(work)->tx, answered);
 }
 
-static void coap_udp_handler(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *user)
+static void coap_udp_handler(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *user)
 {
     (void)user;
     char ip[COAP_ENDPOINT_TEXT] = {0};

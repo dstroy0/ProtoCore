@@ -12,25 +12,25 @@
 typedef struct
 {
     uint8_t id;
-    size_t head;
-    size_t tail;
+    embed_word head;
+    embed_word tail;
     uint8_t buf[RT_CAP];
 } PubConn;
 
 extern PubConn pub_pool[RT_SLOTS];
 
-static inline size_t pub_available(uint8_t slot)
+static inline embed_word pub_available(uint8_t slot)
 {
     const PubConn *c = &pub_pool[slot];
-    size_t h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);
-    size_t t = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
+    embed_word h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);
+    embed_word t = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
     return (h - t) & (RT_CAP - 1u);
 }
 
 static inline int pub_read_byte(uint8_t slot, uint8_t *out)
 {
     PubConn *c = &pub_pool[slot];
-    size_t t = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
+    embed_word t = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
     if (t == __atomic_load_n(&c->head, __ATOMIC_ACQUIRE))
     {
         return 0;
@@ -40,6 +40,6 @@ static inline int pub_read_byte(uint8_t slot, uint8_t *out)
     return 1;
 }
 
-void pub_produce(uint8_t slot, const uint8_t *src, size_t n);
+void pub_produce(uint8_t slot, const uint8_t *src, embed_word n);
 
 #endif

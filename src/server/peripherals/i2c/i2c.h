@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -78,39 +78,40 @@ EMBED_INLINE embed_bool protocore_i2c_begin(void)
 }
 
 /** @brief Write @p len bytes to @p addr on @p bus, closing with a stop. */
-EMBED_INLINE embed_bool protocore_i2c_write_on(uint8_t bus, uint16_t addr, const uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_i2c_write_on(uint8_t bus, uint16_t addr, const uint8_t *buf, embed_word len)
 {
     return protocore_platform_i2c_write(bus, addr, buf, (uint32_t)len, PROTOCORE_I2C_TIMEOUT_MS) != 0;
 }
 
 /** @brief Write @p len bytes to @p addr, closing with a stop. */
-EMBED_INLINE embed_bool protocore_i2c_write(uint16_t addr, const uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_i2c_write(uint16_t addr, const uint8_t *buf, embed_word len)
 {
     return protocore_i2c_write_on((uint8_t)PROTOCORE_I2C_BUS, addr, buf, len);
 }
 
 /** @brief Read @p len bytes from @p addr on @p bus. */
-EMBED_INLINE embed_bool protocore_i2c_read_on(uint8_t bus, uint16_t addr, uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_i2c_read_on(uint8_t bus, uint16_t addr, uint8_t *buf, embed_word len)
 {
     return protocore_platform_i2c_read(bus, addr, buf, (uint32_t)len, PROTOCORE_I2C_TIMEOUT_MS) != 0;
 }
 
 /** @brief Read @p len bytes from @p addr. */
-EMBED_INLINE embed_bool protocore_i2c_read(uint16_t addr, uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_i2c_read(uint16_t addr, uint8_t *buf, embed_word len)
 {
     return protocore_i2c_read_on((uint8_t)PROTOCORE_I2C_BUS, addr, buf, len);
 }
 
 /** @brief Write @p wlen bytes to @p addr on @p bus, then read @p rlen back through a repeated start. */
-EMBED_INLINE embed_bool protocore_i2c_write_read_on(uint8_t bus, uint16_t addr, const uint8_t *w, size_t wlen,
-                                                    uint8_t *r, size_t rlen)
+EMBED_INLINE embed_bool protocore_i2c_write_read_on(uint8_t bus, uint16_t addr, const uint8_t *w, embed_word wlen,
+                                                    uint8_t *r, embed_word rlen)
 {
     return protocore_platform_i2c_write_read(bus, addr, w, (uint32_t)wlen, r, (uint32_t)rlen,
                                              PROTOCORE_I2C_TIMEOUT_MS) != 0;
 }
 
 /** @brief Write @p wlen bytes, then read @p rlen back in the same transaction (repeated start). */
-EMBED_INLINE embed_bool protocore_i2c_write_read(uint16_t addr, const uint8_t *w, size_t wlen, uint8_t *r, size_t rlen)
+EMBED_INLINE embed_bool protocore_i2c_write_read(uint16_t addr, const uint8_t *w, embed_word wlen, uint8_t *r,
+                                                 embed_word rlen)
 {
     return protocore_i2c_write_read_on((uint8_t)PROTOCORE_I2C_BUS, addr, w, wlen, r, rlen);
 }
@@ -144,9 +145,9 @@ EMBED_INLINE embed_bool protocore_i2c_probe(uint16_t addr)
  *        @p out (caller-owned, @p cap entries).
  * @return how many answered, which is how many entries of @p out were written.
  */
-EMBED_INLINE size_t protocore_i2c_scan_on(uint8_t bus, uint8_t *out, size_t cap)
+EMBED_INLINE embed_word protocore_i2c_scan_on(uint8_t bus, uint8_t *out, embed_word cap)
 {
-    size_t n = 0;
+    embed_word n = 0;
     uint16_t a = PROTOCORE_I2C_SCAN_FIRST;
     while (a <= PROTOCORE_I2C_SCAN_LAST && n < cap)
     {
@@ -161,19 +162,19 @@ EMBED_INLINE size_t protocore_i2c_scan_on(uint8_t bus, uint8_t *out, size_t cap)
 }
 
 /** @brief Probe every non-reserved 7-bit address on the shared bus into @p out. */
-EMBED_INLINE size_t protocore_i2c_scan(uint8_t *out, size_t cap)
+EMBED_INLINE embed_word protocore_i2c_scan(uint8_t *out, embed_word cap)
 {
     return protocore_i2c_scan_on((uint8_t)PROTOCORE_I2C_BUS, out, cap);
 }
 
 /** @brief Write @p len bytes to address 0x00 on @p bus, which every device answers. */
-EMBED_INLINE embed_bool protocore_i2c_general_call_on(uint8_t bus, const uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_i2c_general_call_on(uint8_t bus, const uint8_t *buf, embed_word len)
 {
     return protocore_i2c_write_on(bus, PROTOCORE_I2C_GENERAL_CALL, buf, len);
 }
 
 /** @brief Write @p len bytes to the general call address, which every device on the bus answers. */
-EMBED_INLINE embed_bool protocore_i2c_general_call(const uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_i2c_general_call(const uint8_t *buf, embed_word len)
 {
     return protocore_i2c_general_call_on((uint8_t)PROTOCORE_I2C_BUS, buf, len);
 }
@@ -206,7 +207,7 @@ EMBED_INLINE embed_bool protocore_i2c_begin(void)
     return EMBED_TRUE;
 }
 
-EMBED_INLINE embed_bool protocore_i2c_write_on(uint8_t bus, uint16_t addr, const uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_i2c_write_on(uint8_t bus, uint16_t addr, const uint8_t *buf, embed_word len)
 {
     (void)bus;
     (void)addr;
@@ -215,12 +216,12 @@ EMBED_INLINE embed_bool protocore_i2c_write_on(uint8_t bus, uint16_t addr, const
     return EMBED_FALSE;
 }
 
-EMBED_INLINE embed_bool protocore_i2c_write(uint16_t addr, const uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_i2c_write(uint16_t addr, const uint8_t *buf, embed_word len)
 {
     return protocore_i2c_write_on((uint8_t)PROTOCORE_I2C_BUS, addr, buf, len);
 }
 
-EMBED_INLINE embed_bool protocore_i2c_read_on(uint8_t bus, uint16_t addr, uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_i2c_read_on(uint8_t bus, uint16_t addr, uint8_t *buf, embed_word len)
 {
     (void)bus;
     (void)addr;
@@ -229,13 +230,13 @@ EMBED_INLINE embed_bool protocore_i2c_read_on(uint8_t bus, uint16_t addr, uint8_
     return EMBED_FALSE;
 }
 
-EMBED_INLINE embed_bool protocore_i2c_read(uint16_t addr, uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_i2c_read(uint16_t addr, uint8_t *buf, embed_word len)
 {
     return protocore_i2c_read_on((uint8_t)PROTOCORE_I2C_BUS, addr, buf, len);
 }
 
-EMBED_INLINE embed_bool protocore_i2c_write_read_on(uint8_t bus, uint16_t addr, const uint8_t *w, size_t wlen,
-                                                    uint8_t *r, size_t rlen)
+EMBED_INLINE embed_bool protocore_i2c_write_read_on(uint8_t bus, uint16_t addr, const uint8_t *w, embed_word wlen,
+                                                    uint8_t *r, embed_word rlen)
 {
     (void)bus;
     (void)addr;
@@ -246,7 +247,8 @@ EMBED_INLINE embed_bool protocore_i2c_write_read_on(uint8_t bus, uint16_t addr, 
     return EMBED_FALSE;
 }
 
-EMBED_INLINE embed_bool protocore_i2c_write_read(uint16_t addr, const uint8_t *w, size_t wlen, uint8_t *r, size_t rlen)
+EMBED_INLINE embed_bool protocore_i2c_write_read(uint16_t addr, const uint8_t *w, embed_word wlen, uint8_t *r,
+                                                 embed_word rlen)
 {
     return protocore_i2c_write_read_on((uint8_t)PROTOCORE_I2C_BUS, addr, w, wlen, r, rlen);
 }
@@ -276,9 +278,9 @@ EMBED_INLINE embed_bool protocore_i2c_probe(uint16_t addr)
     return protocore_i2c_probe_on((uint8_t)PROTOCORE_I2C_BUS, addr);
 }
 
-EMBED_INLINE size_t protocore_i2c_scan_on(uint8_t bus, uint8_t *out, size_t cap)
+EMBED_INLINE embed_word protocore_i2c_scan_on(uint8_t bus, uint8_t *out, embed_word cap)
 {
-    size_t n = 0;
+    embed_word n = 0;
     for (uint16_t a = PROTOCORE_I2C_SCAN_FIRST; a <= PROTOCORE_I2C_SCAN_LAST && n < cap; a++)
     {
         if (protocore_i2c_probe_on(bus, a))
@@ -290,17 +292,17 @@ EMBED_INLINE size_t protocore_i2c_scan_on(uint8_t bus, uint8_t *out, size_t cap)
     return n;
 }
 
-EMBED_INLINE size_t protocore_i2c_scan(uint8_t *out, size_t cap)
+EMBED_INLINE embed_word protocore_i2c_scan(uint8_t *out, embed_word cap)
 {
     return protocore_i2c_scan_on((uint8_t)PROTOCORE_I2C_BUS, out, cap);
 }
 
-EMBED_INLINE embed_bool protocore_i2c_general_call_on(uint8_t bus, const uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_i2c_general_call_on(uint8_t bus, const uint8_t *buf, embed_word len)
 {
     return protocore_i2c_write_on(bus, PROTOCORE_I2C_GENERAL_CALL, buf, len);
 }
 
-EMBED_INLINE embed_bool protocore_i2c_general_call(const uint8_t *buf, size_t len)
+EMBED_INLINE embed_bool protocore_i2c_general_call(const uint8_t *buf, embed_word len)
 {
     return protocore_i2c_general_call_on((uint8_t)PROTOCORE_I2C_BUS, buf, len);
 }

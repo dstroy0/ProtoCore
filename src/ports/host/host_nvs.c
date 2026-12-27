@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,7 +23,7 @@ typedef struct
     char ns[PROTOCORE_CONFIG_KEY_MAX];
     char key[PROTOCORE_CONFIG_KEY_MAX];
     uint8_t val[PROTOCORE_CONFIG_VAL_MAX];
-    size_t len;
+    embed_word len;
     embed_bool used;
 } HostNvsEntry;
 
@@ -86,7 +86,7 @@ static HostNvsEntry *find_or_alloc(HostNvsCtx *c, const char *ns, const char *ke
     return NULL; // table full
 }
 
-static embed_bool store(const char *ns, const char *key, const void *data, size_t len)
+static embed_bool store(const char *ns, const char *key, const void *data, embed_word len)
 {
     if (!name_ok(ns) || !name_ok(key) || len > PROTOCORE_CONFIG_VAL_MAX)
     {
@@ -116,19 +116,19 @@ embed_bool protocore_nvs_has(const char *ns, const char *key)
     return lookup(ns, key) != NULL;
 }
 
-size_t protocore_nvs_get_blob(const char *ns, const char *key, void *out, size_t cap)
+embed_word protocore_nvs_get_blob(const char *ns, const char *key, void *out, embed_word cap)
 {
     const HostNvsEntry *e = lookup(ns, key);
     if (!e || !out || cap == 0)
     {
         return 0;
     }
-    size_t n = e->len < cap ? e->len : cap;
+    embed_word n = e->len < cap ? e->len : cap;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (e->val), .bytes = (n));
     return n;
 }
 
-embed_bool protocore_nvs_put_blob(const char *ns, const char *key, const void *in, size_t len)
+embed_bool protocore_nvs_put_blob(const char *ns, const char *key, const void *in, embed_word len)
 {
     if (!in)
     {
@@ -137,7 +137,7 @@ embed_bool protocore_nvs_put_blob(const char *ns, const char *key, const void *i
     return store(ns, key, in, len);
 }
 
-size_t protocore_nvs_get_str(const char *ns, const char *key, char *out, size_t cap)
+embed_word protocore_nvs_get_str(const char *ns, const char *key, char *out, embed_word cap)
 {
     if (!out || cap == 0)
     {
@@ -151,7 +151,7 @@ size_t protocore_nvs_get_str(const char *ns, const char *key, char *out, size_t 
     }
     // The terminator is stored with the value. Thus the run is measured and not assumed: a blob
     // written through put_blob and read back as a string stops at the first zero byte.
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ((const char *)e->val), .cap = (e->len));
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ((const char *)e->val), .cap = (e->len));
     if (n > cap - 1)
     {
         n = cap - 1;

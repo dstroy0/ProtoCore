@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -77,10 +77,10 @@ typedef struct
 typedef struct
 {
     const protocore_ui_fragment *frags;
-    size_t count;
-    void *ctx;  ///< passed to each predicate.
-    size_t idx; ///< next fragment to consider.
-    size_t off; ///< bytes of the current fragment already emitted.
+    embed_word count;
+    void *ctx;      ///< passed to each predicate.
+    embed_word idx; ///< next fragment to consider.
+    embed_word off; ///< bytes of the current fragment already emitted.
     embed_bool done;
 } protocore_ui_stream;
 
@@ -109,7 +109,7 @@ typedef struct
 {
     protocore_ui_stream *s;
     const protocore_ui_fragment *frags;
-    size_t count;
+    embed_word count;
     void *ctx;
 } SpaRouterUiStreamBeginArgs;
 
@@ -118,7 +118,7 @@ typedef struct
 {
     protocore_ui_stream *s;
     char *out;
-    size_t cap;
+    embed_word cap;
 } SpaRouterUiStreamNextArgs;
 
 /** @brief What ui_stream_done takes: s. */
@@ -184,7 +184,7 @@ typedef struct
     SpaRouterUiStreamDoneArgs ui_stream_done_args;
     embed_bool ok;
     protocore_spa_action action;
-    size_t n;
+    embed_word n;
 } SpaRouterVars;
 
 /** @brief The operands and the outcome. */

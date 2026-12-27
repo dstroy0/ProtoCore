@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,7 +19,7 @@
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-size_t protocore_tls13_rpk_ed25519_spki(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *pub)
+embed_word protocore_tls13_rpk_ed25519_spki(const uint8_t *work, uint8_t *out, embed_word cap, const uint8_t *pub)
 {
     (void)work;
 
@@ -35,7 +35,7 @@ size_t protocore_tls13_rpk_ed25519_spki(const uint8_t *work, uint8_t *out, size_
     return PROTOCORE_TLS13_ED25519_SPKI_LEN;
 }
 
-embed_bool protocore_tls13_rpk_ed25519_from_spki(const uint8_t *work, const uint8_t *spki, size_t len,
+embed_bool protocore_tls13_rpk_ed25519_from_spki(const uint8_t *work, const uint8_t *spki, embed_word len,
                                                  const uint8_t **pub)
 {
     (void)work;
@@ -50,11 +50,12 @@ embed_bool protocore_tls13_rpk_ed25519_from_spki(const uint8_t *work, const uint
     return EMBED_TRUE;
 }
 
-size_t protocore_tls13_rpk_build_certificate(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *ed25519_pub)
+embed_word protocore_tls13_rpk_build_certificate(const uint8_t *work, uint8_t *out, embed_word cap,
+                                                 const uint8_t *ed25519_pub)
 {
 
     uint8_t spki[PROTOCORE_TLS13_ED25519_SPKI_LEN];
-    size_t tls13_rpk_n = Tls13Rpk.ed25519_spki(work, spki, sizeof(spki), ed25519_pub);
+    embed_word tls13_rpk_n = Tls13Rpk.ed25519_spki(work, spki, sizeof(spki), ed25519_pub);
     if (!tls13_rpk_n)
     {
         return 0;

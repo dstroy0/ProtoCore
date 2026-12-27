@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the ESP-NOW envelope codec + peer registry
@@ -34,11 +34,11 @@ void dbench_run(void)
     EspnowV.encode_args.out = frame_small;
     EspnowV.encode_args.cap = sizeof(frame_small);
     Espnow.encode(protocore_espnow_span());
-    size_t n_small = EspnowV.n;
+    embed_word n_small = EspnowV.n;
 
     // Max-size envelope (radio MTU minus header) for the bulk/throughput numbers.
     static uint8_t payload_max[PROTOCORE_ESPNOW_MAX_PAYLOAD];
-    for (size_t i = 0; i < sizeof(payload_max); i++)
+    for (embed_word i = 0; i < sizeof(payload_max); i++)
     {
         payload_max[i] = (uint8_t)i;
     }
@@ -49,7 +49,7 @@ void dbench_run(void)
     EspnowV.encode_args.out = frame_max;
     EspnowV.encode_args.cap = sizeof(frame_max);
     Espnow.encode(protocore_espnow_span());
-    size_t n_max = EspnowV.n;
+    embed_word n_max = EspnowV.n;
 
     // One registered peer to exercise the registry's lookup/add-idempotent paths.
     static const uint8_t mac_a[6] = {0x01, 0x00, 0x00, 0x00, 0x00, 0xAA};
@@ -58,12 +58,12 @@ void dbench_run(void)
 
     static uint8_t g_type_out = 0;
     static const uint8_t *g_payload_out = NULL;
-    static size_t g_plen_out = 0;
+    static embed_word g_plen_out = 0;
 
     for (;;)
     {
         DBENCH_BANNER("espnow");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile embed_bool bsink = EMBED_FALSE;
 
         EspnowV.encode_args.type = 42;

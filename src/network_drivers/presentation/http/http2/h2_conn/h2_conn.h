@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -42,16 +42,17 @@ EMBED_BEGIN_DECLS
  * the 9-octet frame header. HTTP/2 runs over TLS. Thus the bytes are secure and the connection owns them.
  */
 #define PROTOCORE_H2_CONN_BORROW                                                                                       \
-    ((size_t)PROTOCORE_H2_CONN_RECORD + PROTOCORE_H2_MAX_FRAME + PROTOCORE_H2_HDR_BLOCK + PROTOCORE_H2_HDR_BLOCK +     \
+    ((embed_word)PROTOCORE_H2_CONN_RECORD + PROTOCORE_H2_MAX_FRAME + PROTOCORE_H2_HDR_BLOCK + PROTOCORE_H2_HDR_BLOCK + \
      PROTOCORE_H2_FRAME_HDR_CAP)
 
 /** @brief Application callbacks the engine drives (all optional except write). */
 typedef struct
 {
     /** @brief Send @p len bytes to the peer (through TLS/transport); must send all. */
-    void (*write)(void *io, const uint8_t *data, size_t len);
+    void (*write)(void *io, const uint8_t *data, embed_word len);
     /** @brief One decoded request header on @p stream_id (pseudo-headers included). */
-    void (*on_header)(void *app, uint32_t stream_id, const char *name, size_t nlen, const char *val, size_t vlen);
+    void (*on_header)(void *app, uint32_t stream_id, const char *name, embed_word nlen, const char *val,
+                      embed_word vlen);
     /**
      * @brief The request header block for @p stream_id is complete. @p end_stream: no body.
      * @return false if the request is malformed; the engine resets the stream (RFC 9113 sec 8.1.1).
@@ -63,7 +64,7 @@ typedef struct
      * A trailer section that ends the stream (RFC 9113 sec 8.1) comes here as @p len 0, a NULL @p data and a TRUE
      * @p end_stream.
      */
-    void (*on_data)(void *app, uint32_t stream_id, const uint8_t *data, size_t len, embed_bool end_stream);
+    void (*on_data)(void *app, uint32_t stream_id, const uint8_t *data, embed_word len, embed_bool end_stream);
     /** @brief The engine sent or received a RST_STREAM for @p stream_id. The request on it gets no response. */
     void (*on_stream_reset)(void *app, uint32_t stream_id);
     void *io;  ///< opaque, passed to write()
@@ -80,7 +81,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data; ///< the bytes that arrived
-    size_t len;          ///< how many
+    embed_word len;      ///< how many
 } H2ConnRecvArgs;
 
 /** @brief RFC 9113 sec 8.1: what the steps of one response take. */
@@ -88,9 +89,9 @@ typedef struct
 {
     uint32_t stream_id;  ///< the stream it answers
     const char *head;    ///< its head in the form of HTTP/1.1, from the status line to the empty line
-    size_t head_len;     ///< the length of the head
+    embed_word head_len; ///< the length of the head
     const uint8_t *data; ///< the next octets of its body
-    size_t data_len;     ///< how many
+    embed_word data_len; ///< how many
     embed_bool end;      ///< the response ends with this step
     uint32_t error;      ///< the code of a reset (RFC 9113 sec 7)
 } H2ConnRespondArgs;
@@ -144,7 +145,7 @@ typedef struct
     H2ConnRespondArgs respond_args; ///< the members the steps of a response take
     H2ConnGoawayArgs goaway_args;   ///< the members ::H2ConnNs::goaway takes
     embed_bool ok;                  ///< a call's true/false outcome
-    size_t n;                       ///< the octets of DATA that respond_room found
+    embed_word n;                   ///< the octets of DATA that respond_room found
 } H2ConnVars;
 
 /** @brief The operands and the outcome. */

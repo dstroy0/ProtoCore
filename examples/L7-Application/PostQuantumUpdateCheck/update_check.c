@@ -64,11 +64,11 @@ static const uint8_t UPDATE_CHECK_XMSS_KEY[68] = {
 };
 
 /** @brief A verifier of lms.h or xmss.h: work, key, image, then signature, each with its length. */
-typedef embed_bool (*UpdateCheckVerify)(uint8_t *, const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *,
-                                        size_t);
+typedef embed_bool (*UpdateCheckVerify)(uint8_t *, const uint8_t *, embed_word, const uint8_t *, embed_word,
+                                        const uint8_t *, embed_word);
 
 // Checks the body of @p request under @p key with @p verify, and sends the answer.
-static void update_check_answer(uint8_t slot, const HttpReq *request, const uint8_t *key, size_t key_len,
+static void update_check_answer(uint8_t slot, const HttpReq *request, const uint8_t *key, embed_word key_len,
                                 UpdateCheckVerify verify)
 {
     if (request->body_len < UPDATE_CHECK_LENGTH_BYTES)
@@ -91,9 +91,9 @@ static void update_check_answer(uint8_t slot, const HttpReq *request, const uint
     }
     const uint8_t *const sig = request->body + UPDATE_CHECK_LENGTH_BYTES;
     // Explicit cast narrows the length, which the test above holds below the body length
-    const size_t sig_bytes = (size_t)sig_len;
+    const embed_word sig_bytes = (embed_word)sig_len;
     const uint8_t *const image = sig + sig_bytes;
-    const size_t image_len = request->body_len - UPDATE_CHECK_LENGTH_BYTES - sig_bytes;
+    const embed_word image_len = request->body_len - UPDATE_CHECK_LENGTH_BYTES - sig_bytes;
     const embed_bool valid = verify(work, key, key_len, image, image_len, sig, sig_bytes);
     cells->buf_release(work, protocore_plain_owner());
     if (valid)

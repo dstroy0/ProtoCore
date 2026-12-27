@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the receive-only radio sniffer capture codec
@@ -44,7 +44,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("radio_sniff");
         volatile uint32_t sink32 = 0;
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
 
         // int dBm -> float32 bit pattern (the RSSI TLV payload encode).
         DBENCH_OP("protocore_radiosniff_i2f32", 200000, sink32 += RadioSniff.i2f32(radio_sniff_work, -55));

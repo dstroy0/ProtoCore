@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,7 +22,7 @@
  *   protocore_ntrip_caster_add_mount((uint8_t)li, &m, nullptr);              // null = open (no auth)
  *   ...
  *   uint8_t frame[64];
- *   size_t n = protocore_rtcm3_build_1005(frame, sizeof(frame), 2003, x01mm, y01mm, z01mm);
+ *   embed_word n = protocore_rtcm3_build_1005(frame, sizeof(frame), 2003, x01mm, y01mm, z01mm);
  *   protocore_ntrip_caster_broadcast("BASE1", frame, n);                    // -> every subscribed rover
  * @endcode
  *
@@ -60,7 +60,7 @@ embed_bool protocore_ntrip_caster_add_mount(uint8_t listener_id, const NtripMoun
  * @brief Push RTCM bytes to every rover currently streaming @p mountpoint.
  * @return the number of rovers the bytes were queued to.
  */
-int protocore_ntrip_caster_broadcast(const char *mountpoint, const uint8_t *data, size_t len);
+int protocore_ntrip_caster_broadcast(const char *mountpoint, const uint8_t *data, embed_word len);
 
 /** @brief Number of rovers currently streaming @p mountpoint (observability). */
 int protocore_ntrip_caster_subscriber_count(const char *mountpoint);

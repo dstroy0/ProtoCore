@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // transport/comp.c (RFC 4253 sec 6.2): when each direction's compression starts, and when it starts
@@ -101,9 +101,9 @@ static void test_sec6_2_each_key_exchange_reinitializes_the_context(void)
     new_keys(0);
 
     static const uint8_t msg[] = "a payload long enough to be worth a back reference, twice over";
-    const size_t len = sizeof(msg) - 1;
+    const embed_word len = sizeof(msg) - 1;
     uint8_t a[2048], b[2048], c[2048];
-    size_t na = 0, nb = 0, nc = 0;
+    embed_word na = 0, nb = 0, nc = 0;
 
     int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, a, sizeof(a), &na);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
@@ -154,9 +154,9 @@ static void test_auth_success_does_not_disturb_plain_zlib(void)
     new_keys(0);
 
     static const uint8_t msg[] = "a payload long enough to be worth a back reference, twice over";
-    const size_t len = sizeof(msg) - 1;
+    const embed_word len = sizeof(msg) - 1;
     uint8_t a[2048], b[2048];
-    size_t na = 0, nb = 0;
+    embed_word na = 0, nb = 0;
     int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, a, sizeof(a), &na);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
 
@@ -174,9 +174,9 @@ static void test_delayed_start_is_idempotent(void)
     Comp.on_auth_success(protocore_ssh_comp_span(), 0);
 
     static const uint8_t msg[] = "a payload long enough to be worth a back reference, twice over";
-    const size_t len = sizeof(msg) - 1;
+    const embed_word len = sizeof(msg) - 1;
     uint8_t a[2048], b[2048];
-    size_t na = 0, nb = 0;
+    embed_word na = 0, nb = 0;
     int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, a, sizeof(a), &na);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
 
@@ -208,9 +208,9 @@ static void test_delayed_starts_over_at_a_key_re_exchange(void)
     Comp.on_auth_success(protocore_ssh_comp_span(), 0);
 
     static const uint8_t msg[] = "a payload long enough to be worth a back reference, twice over";
-    const size_t len = sizeof(msg) - 1;
+    const embed_word len = sizeof(msg) - 1;
     uint8_t out[2048];
-    size_t first = 0, second = 0, third = 0;
+    embed_word first = 0, second = 0, third = 0;
     TEST_ASSERT_EQUAL_INT(0, Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, sizeof(out), &first));
     TEST_ASSERT_EQUAL_INT(0, Comp.s2c(protocore_ssh_comp_span(), 0, msg, len, out, sizeof(out), &second));
     TEST_ASSERT_LESS_THAN_size_t(first, second);
@@ -242,9 +242,9 @@ static void test_a_key_re_exchange_can_end_the_compression(void)
 static void test_inactive_direction_refuses_rather_than_transforming(void)
 {
     static const uint8_t msg[] = "uncompressed payload";
-    const size_t len = sizeof(msg) - 1;
+    const embed_word len = sizeof(msg) - 1;
     uint8_t out[256];
-    size_t n = 0;
+    embed_word n = 0;
 
     embed_bool comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_FALSE(comp_ok);
@@ -261,7 +261,7 @@ static void test_inactive_direction_refuses_rather_than_transforming(void)
 static void test_active_direction_transforms_the_payload(void)
 {
     uint8_t src[512];
-    for (size_t k = 0; k < sizeof(src); k++)
+    for (embed_word k = 0; k < sizeof(src); k++)
     {
         src[k] = (uint8_t)('A' + (k % 4u));
     }
@@ -269,7 +269,7 @@ static void test_active_direction_transforms_the_payload(void)
     new_keys(0);
 
     uint8_t out[2048];
-    size_t n = 0;
+    embed_word n = 0;
     int comp_n = Comp.s2c(protocore_ssh_comp_span(), 0, src, sizeof(src), out, sizeof(out), &n);
     TEST_ASSERT_EQUAL_INT(0, comp_n);
     TEST_ASSERT_LESS_THAN_size_t(sizeof(src), n);
@@ -334,7 +334,7 @@ static void test_slot_past_the_pool_is_inert(void)
     static const uint8_t in[4] = {1u, 2u, 3u, 4u};
     uint8_t out[64];
     uint8_t *text = NULL;
-    size_t len = 0u;
+    embed_word len = 0u;
     TEST_ASSERT_EQUAL_INT(-1, Comp.s2c(protocore_ssh_comp_span(), bad, in, sizeof(in), out, sizeof(out), &len));
     TEST_ASSERT_EQUAL_INT(-1, Comp.c2s(protocore_ssh_comp_span(), bad, in, sizeof(in), &text, &len));
 }

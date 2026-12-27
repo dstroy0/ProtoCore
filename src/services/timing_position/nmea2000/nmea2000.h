@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -293,44 +293,44 @@ typedef struct
  * @brief Decode a Position Rapid Update (PGN 129025) payload into @p out.
  * @return true iff @p len is at least 8 octets; false otherwise.
  */
-embed_bool protocore_n2k_decode_position_rapid(const uint8_t *payload, size_t len, N2kPositionRapid *out);
+embed_bool protocore_n2k_decode_position_rapid(const uint8_t *payload, embed_word len, N2kPositionRapid *out);
 
 /**
  * @brief Decode a COG & SOG Rapid Update (PGN 129026) payload into @p out.
  * @return true iff @p len is at least 6 octets (SID + reference + COG + SOG); false otherwise.
  */
-embed_bool protocore_n2k_decode_cog_sog_rapid(const uint8_t *payload, size_t len, N2kCogSogRapid *out);
+embed_bool protocore_n2k_decode_cog_sog_rapid(const uint8_t *payload, embed_word len, N2kCogSogRapid *out);
 
 /**
  * @brief Decode an Engine Parameters Rapid Update (PGN 127488) payload into @p out.
  * @return true iff @p len is at least 6 octets (instance + speed + boost + tilt); false otherwise.
  */
-embed_bool protocore_n2k_decode_engine_rapid(const uint8_t *payload, size_t len, N2kEngineRapid *out);
+embed_bool protocore_n2k_decode_engine_rapid(const uint8_t *payload, embed_word len, N2kEngineRapid *out);
 
 /**
  * @brief Decode an Engine Parameters Dynamic (PGN 127489) payload into @p out. This is a Fast Packet PGN. Thus
  *        @p payload is the reassembled message body.
  * @return true iff @p len is at least 26 octets (the full engine-parameters record); false otherwise.
  */
-embed_bool protocore_n2k_decode_engine_dynamic(const uint8_t *payload, size_t len, N2kEngineDynamic *out);
+embed_bool protocore_n2k_decode_engine_dynamic(const uint8_t *payload, embed_word len, N2kEngineDynamic *out);
 
 /**
  * @brief Decode a Rudder (PGN 127245) payload into @p out.
  * @return true iff @p len is at least 6 octets (instance + direction + angle order + position); false otherwise.
  */
-embed_bool protocore_n2k_decode_rudder(const uint8_t *payload, size_t len, N2kRudder *out);
+embed_bool protocore_n2k_decode_rudder(const uint8_t *payload, embed_word len, N2kRudder *out);
 
 /**
  * @brief Decode an Attitude (PGN 127257) payload into @p out.
  * @return true iff @p len is at least 7 octets (SID + yaw + pitch + roll); false otherwise.
  */
-embed_bool protocore_n2k_decode_attitude(const uint8_t *payload, size_t len, N2kAttitude *out);
+embed_bool protocore_n2k_decode_attitude(const uint8_t *payload, embed_word len, N2kAttitude *out);
 
 /**
  * @brief Decode a Temperature (PGN 130312) payload into @p out.
  * @return true iff @p len is at least 7 octets (SID + instance + source + actual + set); false otherwise.
  */
-embed_bool protocore_n2k_decode_temperature(const uint8_t *payload, size_t len, N2kTemperature *out);
+embed_bool protocore_n2k_decode_temperature(const uint8_t *payload, embed_word len, N2kTemperature *out);
 
 /** @brief Decoded Battery Status (PGN 127508): a battery bank's voltage, current, and temperature. Each
  *  measurement clears a validity flag for a not-available raw. */
@@ -351,7 +351,7 @@ typedef struct
  *        current (2, signed, 0.1 A) + temperature (2, unsigned, 0.01 K) + SID.
  * @return true iff @p len is at least 8 octets; false otherwise.
  */
-embed_bool protocore_n2k_decode_battery_status(const uint8_t *payload, size_t len, N2kBatteryStatus *out);
+embed_bool protocore_n2k_decode_battery_status(const uint8_t *payload, embed_word len, N2kBatteryStatus *out);
 
 // Fluid / tank type (PGN 127505 byte 0, high nibble).
 #define PROTOCORE_N2K_FLUID_FUEL 0
@@ -377,7 +377,7 @@ typedef struct
  *        the level (2, signed, 0.004 %) and the total capacity (4, unsigned, 0.1 L).
  * @return true iff @p len is at least 7 octets; false otherwise.
  */
-embed_bool protocore_n2k_decode_fluid_level(const uint8_t *payload, size_t len, N2kFluidLevel *out);
+embed_bool protocore_n2k_decode_fluid_level(const uint8_t *payload, embed_word len, N2kFluidLevel *out);
 
 // Pressure source (PGN 130314 byte 2).
 #define PROTOCORE_N2K_PRESSURE_ATMOSPHERIC 0
@@ -405,31 +405,31 @@ typedef struct
  *        (4, signed, 0.1 Pa/bit). The trailing reserved octet is not required.
  * @return true iff @p len is at least 7 octets (SID + instance + source + pressure); false otherwise.
  */
-embed_bool protocore_n2k_decode_actual_pressure(const uint8_t *payload, size_t len, N2kActualPressure *out);
+embed_bool protocore_n2k_decode_actual_pressure(const uint8_t *payload, embed_word len, N2kActualPressure *out);
 
 /**
  * @brief Decode a Wind Data (PGN 130306) payload into @p out.
  * @return true iff @p len is at least 6 octets; false otherwise.
  */
-embed_bool protocore_n2k_decode_wind_data(const uint8_t *payload, size_t len, N2kWindData *out);
+embed_bool protocore_n2k_decode_wind_data(const uint8_t *payload, embed_word len, N2kWindData *out);
 
 /**
  * @brief Decode a Speed (PGN 128259) payload into @p out.
  * @return true iff @p len is at least 6 octets (SID + water speed + ground speed + type); false otherwise.
  */
-embed_bool protocore_n2k_decode_speed(const uint8_t *payload, size_t len, N2kSpeed *out);
+embed_bool protocore_n2k_decode_speed(const uint8_t *payload, embed_word len, N2kSpeed *out);
 
 /**
  * @brief Decode a Water Depth (PGN 128267) payload into @p out.
  * @return true iff @p len is at least 7 octets (SID + depth + offset); false otherwise.
  */
-embed_bool protocore_n2k_decode_water_depth(const uint8_t *payload, size_t len, N2kWaterDepth *out);
+embed_bool protocore_n2k_decode_water_depth(const uint8_t *payload, embed_word len, N2kWaterDepth *out);
 
 /**
  * @brief Decode a Vessel Heading (PGN 127250) payload into @p out.
  * @return true iff @p len is at least 8 octets; false otherwise.
  */
-embed_bool protocore_n2k_decode_vessel_heading(const uint8_t *payload, size_t len, N2kVesselHeading *out);
+embed_bool protocore_n2k_decode_vessel_heading(const uint8_t *payload, embed_word len, N2kVesselHeading *out);
 
 EMBED_END_DECLS
 

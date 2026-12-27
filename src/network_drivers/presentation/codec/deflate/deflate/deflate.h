@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_DEFLATE_H
@@ -62,7 +62,8 @@ EMBED_ENUM_BYTE(DeflateResult,
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    DeflateResult (*raw)(const uint8_t *, const uint8_t *, size_t, uint8_t *, size_t, size_t *, void *, size_t);
+    DeflateResult (*raw)(const uint8_t *, const uint8_t *, embed_word, uint8_t *, embed_word, embed_word *, void *,
+                         embed_word);
 } DeflateNs;
 PROTOCORE_NS_LAYOUT(DeflateNs, raw);
 
@@ -78,8 +79,8 @@ PROTOCORE_NS_LAYOUT(DeflateNs, raw);
  * @param scratch_len Scratch len
  * @return The DeflateResult.
  */
-DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, size_t src_len, uint8_t *dst,
-                                    size_t dst_cap, size_t *out_len, void *scratch, size_t scratch_len);
+DeflateResult protocore_deflate_raw(const uint8_t *work, const uint8_t *src, embed_word src_len, uint8_t *dst,
+                                    embed_word dst_cap, embed_word *out_len, void *scratch, embed_word scratch_len);
 
 /** @brief Module namespace. */
 PROTOCORE_NS DeflateNs Deflate PROTOCORE_UNUSED = {.raw = protocore_deflate_raw};

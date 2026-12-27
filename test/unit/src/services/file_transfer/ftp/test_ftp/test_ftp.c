@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the FTP client wire codec (services/file_transfer/ftp/ftp.h).
@@ -48,7 +48,7 @@ void test_rfc959_multiline_reply_example(void)
                                 "  234 A line beginning with numbers\r\n"
                                 "123 The last line\r\n";
     int code = 0;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     FtpV.parse_reply_args.buf = REPLY;
     FtpV.parse_reply_args.len = sizeof(REPLY) - 1;
     FtpV.parse_reply_args.code = &code;
@@ -67,11 +67,11 @@ void test_partial_multiline_reply_needs_more(void)
                                 "Second line\r\n"
                                 "  234 A line beginning with numbers\r\n"
                                 "123 The last line\r\n";
-    const size_t full = sizeof(REPLY) - 1;
-    for (size_t n = 0; n < full; n++)
+    const embed_word full = sizeof(REPLY) - 1;
+    for (embed_word n = 0; n < full; n++)
     {
         int code = 0;
-        size_t consumed = 0;
+        embed_word consumed = 0;
         FtpV.parse_reply_args.buf = REPLY;
         FtpV.parse_reply_args.len = n;
         FtpV.parse_reply_args.code = &code;
@@ -87,7 +87,7 @@ void test_single_line_reply_and_pipelining(void)
 {
     static const char TWO[] = "220 Service ready\r\n331 User name okay\r\n";
     int code = 0;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     FtpV.parse_reply_args.buf = TWO;
     FtpV.parse_reply_args.len = sizeof(TWO) - 1;
     FtpV.parse_reply_args.code = &code;
@@ -117,10 +117,10 @@ void test_malformed_reply_heads_are_refused(void)
         "abc def\r\n",
         "",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         int code = 0;
-        size_t consumed = 0;
+        embed_word consumed = 0;
         FtpV.parse_reply_args.buf = BAD[i];
         FtpV.parse_reply_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX);
         FtpV.parse_reply_args.code = &code;
@@ -136,7 +136,7 @@ void test_a_different_code_does_not_terminate(void)
 {
     static const char REPLY[] = "211-Features:\r\n MDTM\r\n215 UNIX Type: L8\r\n";
     int code = 0;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     FtpV.parse_reply_args.buf = REPLY;
     FtpV.parse_reply_args.len = sizeof(REPLY) - 1;
     FtpV.parse_reply_args.code = &code;
@@ -243,7 +243,7 @@ void test_pasv_refuses_out_of_range_and_malformed_tuples(void)
         "227 Entering Passive Mode 10,0,0,1,4,1\r\n",
         "227 Entering Passive Mode ()\r\n",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         uint8_t ip[4];
         uint16_t port = 0;
@@ -266,7 +266,7 @@ void test_rfc2428_published_epsv_example(void)
     static const char REPLY[] = "229 Entering Extended Passive Mode (|||6446|)\r\n";
     uint16_t port = 0;
     int code = 0;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     FtpV.parse_epsv_args.buf = REPLY;
     FtpV.parse_epsv_args.len = sizeof(REPLY) - 1;
     FtpV.parse_epsv_args.port = &port;
@@ -292,7 +292,7 @@ void test_epsv_accepts_any_legal_delimiter(void)
         "229 Entering Extended Passive Mode (~~~6446~)\r\n",
         "229 Entering Extended Passive Mode (,,,6446,)\r\n",
     };
-    for (size_t i = 0; i < sizeof(FORMS) / sizeof(FORMS[0]); i++)
+    for (embed_word i = 0; i < sizeof(FORMS) / sizeof(FORMS[0]); i++)
     {
         uint16_t port = 0;
         FtpV.parse_epsv_args.buf = FORMS[i];
@@ -312,7 +312,7 @@ void test_epsv_refuses_malformed_replies(void)
         "229 Entering Extended Passive Mode (|||xyz|)\r\n",   "229 Entering Extended Passive Mode |||6446|\r\n",
         "229 Entering Extended Passive Mode (\r\n",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         uint16_t port = 0;
         FtpV.parse_epsv_args.buf = BAD[i];
@@ -501,7 +501,7 @@ void test_parsers_refuse_null_arguments(void)
     uint8_t ip[4];
     uint16_t port = 0;
     int code = 0;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     FtpV.parse_reply_args.buf = NULL;
     FtpV.parse_reply_args.len = 10;
     FtpV.parse_reply_args.code = &code;

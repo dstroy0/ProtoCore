@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -142,7 +142,7 @@ void protocore_power_json(const uint8_t *work)
     const PowerPlan *plan = PowerV.out_args.plan;
     const int16_t temp_c = PowerV.out_args.temp_c;
     char *out = PowerV.out_args.out;
-    const size_t cap = PowerV.out_args.cap;
+    const embed_word cap = PowerV.out_args.cap;
 
     PowerV.n = 0;
     if (!plan || !out || cap == 0)
@@ -151,7 +151,7 @@ void protocore_power_json(const uint8_t *work)
     }
     // The two forms differ by one field. Thus one builder emits both and not two copies that can
     // drift apart.
-    size_t sb = 0;
+    embed_word sb = 0;
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb, .text = "{\"cpu_mhz\":");
     sb = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb,
                     .val = (uint32_t)plan->cpu_mhz);
@@ -171,7 +171,7 @@ void protocore_power_json(const uint8_t *work)
         sb = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb, .sval = (int64_t)temp_c);
     }
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb, .text = "}");
-    size_t n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb);
+    embed_word n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb);
     if (n == 0)
     {
         // Fail closed: the builder writes the pieces that fit before it latches. Thus without this

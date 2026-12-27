@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,7 +38,7 @@ void protocore_json_init(const uint8_t *work)
     (void)work;
     protocore_json_writer *w = JsonV.init_args.w;
     char *buf = JsonV.init_args.buf;
-    size_t cap = JsonV.init_args.cap;
+    embed_word cap = JsonV.init_args.cap;
 
     w->buf = buf;
     w->cap = cap;
@@ -46,7 +46,7 @@ void protocore_json_init(const uint8_t *work)
     w->ok = (buf != NULL && cap >= 1) ? EMBED_TRUE : EMBED_FALSE;
     w->after_key = EMBED_FALSE;
     w->depth = 0;
-    for (size_t i = 0; i < JSON_MAX_DEPTH; i++)
+    for (embed_word i = 0; i < JSON_MAX_DEPTH; i++)
     {
         w->need_comma[i] = EMBED_FALSE;
     }
@@ -58,7 +58,7 @@ void protocore_json_init(const uint8_t *work)
 
 // Take the offset @p at that a text writer of MMgr gave. A text that did not fit gives the capacity. The document then
 // keeps its length, and the writer writes no more.
-static void json_took(protocore_json_writer *w, size_t at)
+static void json_took(protocore_json_writer *w, embed_word at)
 {
     if (at >= w->cap)
     {
@@ -100,7 +100,7 @@ static void json_value_prefix(protocore_json_writer *w)
     }
     if (w->depth > 0)
     {
-        size_t lvl = (size_t)(w->depth - 1);
+        embed_word lvl = (embed_word)(w->depth - 1);
         if (w->need_comma[lvl])
         {
             json_put(w, ",");
@@ -344,7 +344,7 @@ typedef struct
 typedef struct
 {
     const char *octets;
-    size_t count;
+    embed_word count;
     char decoded[4]; // the UTF-8 form of one escape
 } JsonPiece;
 
@@ -359,20 +359,20 @@ static const embed_word JSON_INT_MAX =
 static const char JSON_AFTER_VALUE[] = " \t\r\n,]}";
 static const char JSON_WHITESPACE[] = " \t\r\n";
 
-static size_t text_room(const JsonText *text)
+static embed_word text_room(const JsonText *text)
 {
     // Explicit cast takes a distance inside the document, which is not negative
-    return (size_t)(text->end - text->at);
+    return (embed_word)(text->end - text->at);
 }
 
 // The count of octets at the start of @p text that @p set has.
-static size_t text_span(const JsonText *text, const char *set)
+static embed_word text_span(const JsonText *text, const char *set)
 {
     return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text->at, .cap = text_room(text), .other = set);
 }
 
 // The count of octets at the start of @p text that @p set does not have.
-static size_t text_span_not(const JsonText *text, const char *set)
+static embed_word text_span_not(const JsonText *text, const char *set)
 {
     return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text->at, .cap = text_room(text), .other = set);
 }
@@ -391,7 +391,7 @@ static embed_bool json_hex4(JsonText *text, uint32_t *value)
     }
     // Each digit is a step of the value. The low four bits of a letter are its place behind 9.
     *value = 0u;
-    for (size_t digit = 0u; digit < 4u; digit++)
+    for (embed_word digit = 0u; digit < 4u; digit++)
     {
         // Explicit cast reads the digit with no sign
         const uint32_t octet = (uint8_t)text->at[digit];
@@ -407,7 +407,7 @@ static void json_utf8(uint32_t point, JsonPiece *piece)
     // The first octet has the high bits of the point behind a mark of the length. Each other octet has six bits.
     static const uint8_t MARK[4] = {0x00u, 0xC0u, 0xE0u, 0xF0u};
     piece->count = (point < 0x80u) ? 1u : (point < 0x800u) ? 2u : (point < 0x10000u) ? 3u : 4u;
-    for (size_t octet = piece->count - 1u; octet > 0u; octet--)
+    for (embed_word octet = piece->count - 1u; octet > 0u; octet--)
     {
         // Explicit cast keeps the low six bits with their mark
         piece->decoded[octet] = (char)(0x80u | (point & 0x3Fu));
@@ -511,7 +511,7 @@ static embed_bool skip_string(JsonText *text)
 // Step past the value at @p text. False when it has no end. A bracket inside a string is not a bracket of the value.
 static embed_bool skip_value(JsonText *text)
 {
-    size_t depth = 0u;
+    embed_word depth = 0u;
     do
     {
         if (depth != 0u)
@@ -553,9 +553,9 @@ static embed_bool skip_value(JsonText *text)
 // Step past the member name at @p text, which starts at its opening quote. The flag @p same tells whether the name is
 // the @p key_len octets at @p key. RFC 8259 sec 8.3: the compare decodes each escape of the name. False when the name
 // is no string.
-static embed_bool json_name(JsonText *text, const char *key, size_t key_len, embed_bool *same)
+static embed_bool json_name(JsonText *text, const char *key, embed_word key_len, embed_bool *same)
 {
-    size_t matched = 0u;
+    embed_word matched = 0u;
     JsonPiece piece;
     *same = EMBED_TRUE;
     text->at++;
@@ -592,7 +592,7 @@ static embed_bool json_find_value(const char *json, const char *key, JsonText *v
     }
     value->at = json;
     value->end = json + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = json, .cap = MMGR_CARCER_MAX);
-    const size_t key_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = MMGR_CARCER_MAX);
+    const embed_word key_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = MMGR_CARCER_MAX);
     skip_whitespace(value);
     char before = '{'; // each member has the opening brace or a comma in front of it
     while (value->at[0] == before)
@@ -630,9 +630,9 @@ static embed_bool json_find_value(const char *json, const char *key, JsonText *v
 }
 
 // Give the string at @p text to the @p cap octets at @p out. False when it does not fit with its terminator.
-static embed_bool json_copy_string(JsonText *text, char *out, size_t cap)
+static embed_bool json_copy_string(JsonText *text, char *out, embed_word cap)
 {
-    size_t length = 0u;
+    embed_word length = 0u;
     JsonPiece piece;
     text->at++;
     do
@@ -655,7 +655,7 @@ void protocore_json_get_str(const uint8_t *work)
 {
     (void)work;
     char *out = JsonV.get_str_args.out;
-    const size_t out_cap = JsonV.get_str_args.out_cap;
+    const embed_word out_cap = JsonV.get_str_args.out_cap;
     JsonText value;
 
     JsonV.ok = out != NULL && out_cap != 0u &&
@@ -669,9 +669,9 @@ void protocore_json_get_str(const uint8_t *work)
 }
 
 // The length of the number or the literal name at @p value, or 0 when the document ends before the octet behind it.
-static size_t json_token(const JsonText *value)
+static embed_word json_token(const JsonText *value)
 {
-    const size_t length = text_span_not(value, JSON_AFTER_VALUE);
+    const embed_word length = text_span_not(value, JSON_AFTER_VALUE);
     return (length == text_room(value)) ? 0u : length;
 }
 
@@ -688,10 +688,10 @@ void protocore_json_get_int(const uint8_t *work)
     }
     // RFC 8259 sec 6: a minus, then digits with no zero in front of them. A fraction and an exponent make no integer
     // here.
-    const size_t length = json_token(&value);
+    const embed_word length = json_token(&value);
     const embed_bool negative = value.at[0] == '-';
     value.at += negative ? 1 : 0;
-    const size_t digits = text_span(&value, "0123456789");
+    const embed_word digits = text_span(&value, "0123456789");
     if (digits == 0u || digits + (negative ? 1u : 0u) != length || (digits > 1u && value.at[0] == '0'))
     {
         return;
@@ -709,7 +709,7 @@ void protocore_json_get_int(const uint8_t *work)
 }
 
 // True when the value of @p length octets at @p value is the literal name @p name of @p name_len octets.
-static embed_bool json_literal(const JsonText *value, size_t length, const char *name, size_t name_len)
+static embed_bool json_literal(const JsonText *value, embed_word length, const char *name, embed_word name_len)
 {
     return length == name_len && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = value->at, .other = name,
                                             .cap = name_len, .ci = EMBED_FALSE) == name_len;
@@ -726,7 +726,7 @@ void protocore_json_get_bool(const uint8_t *work)
     {
         return;
     }
-    const size_t length = json_token(&value);
+    const embed_word length = json_token(&value);
     const embed_bool is_true = json_literal(&value, length, "true", 4u);
     if (is_true || json_literal(&value, length, "false", 5u))
     {
@@ -737,11 +737,11 @@ void protocore_json_get_bool(const uint8_t *work)
 
 // The count of octets that the number at @p value takes, or 0 when RFC 8259 sec 6 has no such number. A number has a
 // minus, digits with no zero in front of them, a fraction, and an exponent. Only the digits are necessary.
-static size_t json_number(const JsonText *value)
+static embed_word json_number(const JsonText *value)
 {
     JsonText step = *value;
     step.at += (step.at[0] == '-') ? 1 : 0;
-    const size_t whole = text_span(&step, "0123456789");
+    const embed_word whole = text_span(&step, "0123456789");
     if (whole == 0u || (whole > 1u && step.at[0] == '0'))
     {
         return 0u;
@@ -750,7 +750,7 @@ static size_t json_number(const JsonText *value)
     if (step.at[0] == '.')
     {
         step.at++;
-        const size_t fraction = text_span(&step, "0123456789");
+        const embed_word fraction = text_span(&step, "0123456789");
         if (fraction == 0u)
         {
             return 0u;
@@ -761,7 +761,7 @@ static size_t json_number(const JsonText *value)
     {
         step.at++;
         step.at += (step.at[0] == '+' || step.at[0] == '-') ? 1 : 0;
-        const size_t exponent = text_span(&step, "0123456789");
+        const embed_word exponent = text_span(&step, "0123456789");
         if (exponent == 0u)
         {
             return 0u;
@@ -769,7 +769,7 @@ static size_t json_number(const JsonText *value)
         step.at += exponent;
     }
     // Explicit cast takes a distance inside the document, which is not negative
-    return (size_t)(step.at - value->at);
+    return (embed_word)(step.at - value->at);
 }
 
 void protocore_json_get_double(const uint8_t *work)
@@ -783,7 +783,7 @@ void protocore_json_get_double(const uint8_t *work)
     {
         return;
     }
-    const size_t length = json_number(&value);
+    const embed_word length = json_number(&value);
     if (length != 0u && length == json_token(&value))
     {
         *out = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = value.at, .end = NULL);

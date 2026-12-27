@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_EDGE_FETCH_H
@@ -42,9 +42,9 @@ typedef struct EdgeFetchTransport
     int (*open)(void *ctx, const char *host, uint16_t port,
                 uint32_t timeout_ms);            ///< cid >= 0, ::PROTOCORE_EDGE_FETCH_OPEN_BUSY, or < 0 on failure
     embed_bool (*connected)(void *ctx, int cid); ///< step the open along; true once it is up
-    embed_bool (*send)(void *ctx, int cid, const void *data, size_t len);
-    size_t (*read)(void *ctx, int cid, uint8_t *buf, size_t cap); ///< 0 = nothing available right now
-    embed_bool (*closed)(void *ctx, int cid);                     ///< true once the origin closed its side
+    embed_bool (*send)(void *ctx, int cid, const void *data, embed_word len);
+    embed_word (*read)(void *ctx, int cid, uint8_t *buf, embed_word cap); ///< 0 = nothing available right now
+    embed_bool (*closed)(void *ctx, int cid);                             ///< true once the origin closed its side
     void (*close)(void *ctx, int cid);
     void *ctx;
 } EdgeFetchTransport;
@@ -71,9 +71,9 @@ typedef struct
     uint32_t req_len; ///< request bytes parked at the head of buf until the connection is up
     embed_bool sent;  ///< the request reached the transport. Thus buf now takes the response
     int status;       ///< HTTP status (valid when DONE)
-    size_t head_len;
-    size_t body_off;
-    size_t body_len;
+    embed_word head_len;
+    embed_word body_off;
+    embed_word body_len;
     uint8_t buf[PROTOCORE_EDGE_FETCH_BUF];
 } EdgeFetch;
 
@@ -81,10 +81,10 @@ typedef struct
 typedef struct
 {
     void (*begin)(const uint8_t *, EdgeFetch *, const EdgeFetchTransport *, const char *, uint16_t, const void *,
-                  size_t, uint32_t);
+                  embed_word, uint32_t);
     EdgeFetchStatus (*pump)(const uint8_t *, EdgeFetch *, const EdgeFetchTransport *, uint32_t);
     void (*end)(const uint8_t *, EdgeFetch *, const EdgeFetchTransport *);
-    embed_bool (*edge_resp_complete)(const uint8_t *, const uint8_t *, size_t, embed_bool, size_t *);
+    embed_bool (*edge_resp_complete)(const uint8_t *, const uint8_t *, embed_word, embed_bool, embed_word *);
 } EdgeFetchNs;
 PROTOCORE_NS_LAYOUT(EdgeFetchNs, begin, pump, end, edge_resp_complete);
 
@@ -100,7 +100,7 @@ PROTOCORE_NS_LAYOUT(EdgeFetchNs, begin, pump, end, edge_resp_complete);
  * @param now_ms Now ms
  */
 void protocore_edge_fetcher_begin(const uint8_t *work, EdgeFetch *f, const EdgeFetchTransport *t, const char *host,
-                                  uint16_t port, const void *request, size_t req_len, uint32_t now_ms);
+                                  uint16_t port, const void *request, embed_word req_len, uint32_t now_ms);
 /**
  * @brief Drain available bytes and advance. On DONE the response is parsed .
  * @param work PROTOCORE_EDGE_FETCHER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -127,8 +127,8 @@ void protocore_edge_fetcher_end(const uint8_t *work, EdgeFetch *f, const EdgeFet
  * @param head_len Head len
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const uint8_t *buf, size_t len,
-                                                     embed_bool conn_closed, size_t *head_len);
+embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const uint8_t *buf, embed_word len,
+                                                     embed_bool conn_closed, embed_word *head_len);
 
 /** @brief Module namespace. */
 PROTOCORE_NS EdgeFetchNs EdgeFetcher PROTOCORE_UNUSED = {.begin = protocore_edge_fetcher_begin,

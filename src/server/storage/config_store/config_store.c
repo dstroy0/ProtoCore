@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -113,7 +113,7 @@ void protocore_config_store_get_str(uint8_t *work)
     ConfigStoreV.n = 0;
     const char *key = ConfigStoreV.get_str_args.key;
     char *out = ConfigStoreV.get_str_args.out;
-    size_t out_cap = ConfigStoreV.get_str_args.out_cap;
+    embed_word out_cap = ConfigStoreV.get_str_args.out_cap;
     const char *def = ConfigStoreV.get_str_args.def;
 
     if (!out || out_cap == 0)
@@ -121,7 +121,7 @@ void protocore_config_store_get_str(uint8_t *work)
         ConfigStoreV.n = 0;
         return;
     }
-    size_t n = protocore_nvs_get_str(CONFIG_STORE_CTX(work)->ns, key, out, out_cap);
+    embed_word n = protocore_nvs_get_str(CONFIG_STORE_CTX(work)->ns, key, out, out_cap);
     if (n > 0)
     {
         ConfigStoreV.n = n;
@@ -168,7 +168,7 @@ void protocore_config_store_set_blob(uint8_t *work)
     (void)work;
     const char *key = ConfigStoreV.set_blob_args.key;
     const void *data = ConfigStoreV.set_blob_args.data;
-    size_t len = ConfigStoreV.set_blob_args.len;
+    embed_word len = ConfigStoreV.set_blob_args.len;
 
     ConfigStoreV.ok = protocore_nvs_put_blob(CONFIG_STORE_CTX(work)->ns, key, data, len);
     return;
@@ -180,7 +180,7 @@ void protocore_config_store_get_blob(uint8_t *work)
     ConfigStoreV.n = 0;
     const char *key = ConfigStoreV.get_blob_args.key;
     void *out = ConfigStoreV.get_blob_args.out;
-    size_t out_cap = ConfigStoreV.get_blob_args.out_cap;
+    embed_word out_cap = ConfigStoreV.get_blob_args.out_cap;
 
     ConfigStoreV.n = protocore_nvs_get_blob(CONFIG_STORE_CTX(work)->ns, key, out, out_cap);
     return;

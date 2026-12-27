@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the parameterized CRC engine (shared/crc/crc.h): the
@@ -10,7 +10,7 @@
 
 static uint8_t crc_work[16]; // the borrow an entry takes; Crc never reads it
 
-static uint32_t crc_one(const protocore_crc_params *p, const uint8_t *d, size_t n)
+static uint32_t crc_one(const protocore_crc_params *p, const uint8_t *d, embed_word n)
 {
     CrcV.args.params = p;
     CrcV.args.data = d;
@@ -26,7 +26,7 @@ static uint32_t crc_one(const protocore_crc_params *p, const uint8_t *d, size_t 
 void dbench_run(void)
 {
     static uint8_t buf[1024];
-    for (size_t i = 0; i < sizeof(buf); i++)
+    for (embed_word i = 0; i < sizeof(buf); i++)
     {
         buf[i] = (uint8_t)(i * 31 + 7);
     }

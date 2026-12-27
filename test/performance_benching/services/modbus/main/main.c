@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Modbus TCP slave codec (services/fieldbus/modbus):
@@ -41,7 +41,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("modbus");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         // The args do not vary across iterations. So they are staged once above the timed loop and
         // only the call and its result read sit inside it.
         ModbusV.process_adu_args.req = rd8;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SCP (rcp) wire codec (network_drivers/application/scp/scp/scp.h).
@@ -30,14 +30,14 @@ void tearDown(void)
 {
 }
 
-static ScpMode parse_cmd(const char *cmd, char *path, size_t cap)
+static ScpMode parse_cmd(const char *cmd, char *path, embed_word cap)
 {
     ScpMode scp_value = Scp.parse_cmd(
         scp_work, cmd, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cmd), .cap = MMGR_CARCER_MAX), path, cap);
     return scp_value;
 }
 
-static embed_bool parse_cline(const char *line, uint32_t *mode, uint64_t *size, char *name, size_t cap)
+static embed_bool parse_cline(const char *line, uint32_t *mode, uint64_t *size, char *name, embed_word cap)
 {
     embed_bool scp_ok =
         Scp.parse_cline(scp_work, line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX),
@@ -76,7 +76,7 @@ void test_mode_is_the_posix_permission_word_in_octal(void)
     TEST_ASSERT_EQUAL_UINT32(511u, mode); // 0777 = 7*64 + 7*8 + 7
 
     char out[64];
-    size_t scp_n = Scp.build_cline(scp_work, 420u, 0, "f", out, sizeof(out));
+    embed_word scp_n = Scp.build_cline(scp_work, 420u, 0, "f", out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C0644 0 f\n"), .cap = MMGR_CARCER_MAX),
                              scp_n);
     TEST_ASSERT_EQUAL_STRING("C0644 0 f\n", out);
@@ -116,11 +116,11 @@ void test_control_line_round_trip(void)
         {0666, 4294967296ULL, "big", "C0666 4294967296 big\n"}, // past 32 bits
         {0644, 18446744073709551615ULL, "max", "C0644 18446744073709551615 max\n"},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         char out[64];
-        size_t scp_n = Scp.build_cline(scp_work, CASES[i].mode, CASES[i].size, CASES[i].name, out, sizeof(out));
-        size_t n = scp_n;
+        embed_word scp_n = Scp.build_cline(scp_work, CASES[i].mode, CASES[i].size, CASES[i].name, out, sizeof(out));
+        embed_word n = scp_n;
         TEST_ASSERT_EQUAL_size_t(
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i].line), .cap = MMGR_CARCER_MAX), n);
         TEST_ASSERT_EQUAL_STRING(CASES[i].line, out);
@@ -141,7 +141,7 @@ void test_control_line_round_trip(void)
 void test_build_masks_the_file_type_bits(void)
 {
     char out[64];
-    size_t scp_n = Scp.build_cline(scp_work, 0100644u, 1, "f", out, sizeof(out));
+    embed_word scp_n = Scp.build_cline(scp_work, 0100644u, 1, "f", out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("C0644 1 f\n"), .cap = MMGR_CARCER_MAX),
                              scp_n);
     TEST_ASSERT_EQUAL_STRING("C0644 1 f\n", out);
@@ -241,7 +241,7 @@ void test_build_refuses_a_short_buffer(void)
 {
     char tiny[6];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (tiny), .val = (uint8_t)('Z'), .bytes = (sizeof(tiny)));
-    size_t scp_n = Scp.build_cline(scp_work, 0644, 1234, "part.nc", tiny, sizeof(tiny));
+    embed_word scp_n = Scp.build_cline(scp_work, 0644, 1234, "part.nc", tiny, sizeof(tiny));
     TEST_ASSERT_EQUAL_size_t(0, scp_n);
 
     // "C0644 1 f\n" is 10 octets. Thus 10 leaves no room for the NUL and 11 does.

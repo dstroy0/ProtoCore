@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the IKEv2 (RFC 7296) message + payload codec (services/security/ikev2):
@@ -45,7 +45,7 @@ static const uint8_t GV_FULL[] = {
 static uint8_t ike_work[16]; // the borrow an entry takes; the codec never reads it
 
 // Reads the proposal of an SA payload, and then each of its transforms.
-static size_t ike_sa_parse_tree(const uint8_t *body, size_t body_len)
+static embed_word ike_sa_parse_tree(const uint8_t *body, embed_word body_len)
 {
     IkeV.wire.msg = body;
     IkeV.wire.len = body_len;
@@ -59,19 +59,19 @@ static size_t ike_sa_parse_tree(const uint8_t *body, size_t body_len)
     IkeV.walk.transforms = &iter;
     IkeV.walk.proposal = &prop;
     Ike.transform_iter_init(ike_work);
-    size_t acc = prop.num_transforms;
+    embed_word acc = prop.num_transforms;
     Ike.transform_next(ike_work);
     while (IkeV.ok)
     {
         // The key length is -1 where the transform has none. Thus the sum with 1 is not negative.
-        acc += (size_t)IkeV.transform.id + (size_t)(IkeV.transform.key_length + 1);
+        acc += (embed_word)IkeV.transform.id + (embed_word)(IkeV.transform.key_length + 1);
         Ike.transform_next(ike_work);
     }
     return acc;
 }
 
 // Reads the header, and then each payload of an IKE_SA_INIT message.
-static size_t ike_chain_walk(const uint8_t *msg, size_t len)
+static embed_word ike_chain_walk(const uint8_t *msg, embed_word len)
 {
     IkeV.wire.msg = msg;
     IkeV.wire.len = len;
@@ -86,11 +86,11 @@ static size_t ike_chain_walk(const uint8_t *msg, size_t len)
     IkeV.wire.msg = msg + PROTOCORE_IKE_HDR_LEN;
     IkeV.wire.len = len - PROTOCORE_IKE_HDR_LEN;
     Ike.payload_iter_init(ike_work);
-    size_t acc = 0;
+    embed_word acc = 0;
     Ike.payload_next(ike_work);
     while (IkeV.ok)
     {
-        acc += IkeV.payload.body_len + (size_t)IkeV.payload.type;
+        acc += IkeV.payload.body_len + (embed_word)IkeV.payload.type;
         Ike.payload_next(ike_work);
     }
     return acc;
@@ -122,7 +122,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("ikev2");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         IkeV.hdr = hdr;
         IkeV.out.buf = hbuf;
         IkeV.out.cap = sizeof(hbuf);

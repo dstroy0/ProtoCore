@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -8,12 +8,12 @@
 
 static const uint8_t *udp_cap(void)
 {
-    size_t n = protocore_net_host_udp_count();
+    embed_word n = protocore_net_host_udp_count();
     return n ? protocore_net_host_udp_at(n - 1)->data : NULL;
 }
-static size_t udp_cap_len(void)
+static embed_word udp_cap_len(void)
 {
-    size_t n = protocore_net_host_udp_count();
+    embed_word n = protocore_net_host_udp_count();
     return n ? protocore_net_host_udp_at(n - 1)->len : 0;
 }
 
@@ -21,7 +21,7 @@ static const char *captured(void)
 {
     static char buf[512];
     const uint8_t *p = udp_cap();
-    size_t n = p ? udp_cap_len() : 0;
+    embed_word n = p ? udp_cap_len() : 0;
     if (n >= sizeof(buf))
     {
         n = sizeof(buf) - 1;
@@ -493,7 +493,7 @@ void test_emit_overlong_name_is_noop()
     StatsdV.tags.global = NULL;
     Statsd.init(protocore_statsd_span());
     char longname[300];
-    for (size_t i = 0; i < sizeof(longname) - 1; i++)
+    for (embed_word i = 0; i < sizeof(longname) - 1; i++)
     {
         longname[i] = 'a';
     }

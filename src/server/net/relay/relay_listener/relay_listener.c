@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -118,7 +118,7 @@ static int bridge_find_free(uint8_t *work)
 
 // --- Relay seams (ctx = the RelayBridge). ---
 // Inbound (a) = the accepted server connection; its EOF arrives out of band via relay_on_close.
-static int a_recv(void *c, uint8_t *buf, size_t cap)
+static int a_recv(void *c, uint8_t *buf, embed_word cap)
 {
     RelayBridge *br = (RelayBridge *)c;
     ConnPoolV.slot = br->conn_slot;
@@ -133,7 +133,7 @@ static int a_recv(void *c, uint8_t *buf, size_t cap)
     }
     return 0;
 }
-static int a_send(void *c, const uint8_t *buf, size_t len)
+static int a_send(void *c, const uint8_t *buf, embed_word len)
 {
     RelayBridge *br = (RelayBridge *)c;
     // Send as much as the inbound TCP send window currently allows (partial), not all-or-nothing: a
@@ -147,7 +147,7 @@ static int a_send(void *c, const uint8_t *buf, size_t len)
         return 0;
     }
     embed_u16 n = room;
-    if (len < (size_t)room)
+    if (len < (embed_word)room)
     {
         // Explicit cast narrows len, which the test above holds below room, a 16-bit count
         n = (embed_u16)len;
@@ -163,14 +163,14 @@ static int a_send(void *c, const uint8_t *buf, size_t len)
     return (int)n;
 }
 // Origin (b) = the outbound protocore_client; it reports EOF through the recv seam.
-static int b_recv(void *c, uint8_t *buf, size_t cap)
+static int b_recv(void *c, uint8_t *buf, embed_word cap)
 {
     RelayBridge *br = (RelayBridge *)c;
     TcpClientV.cid = br->origin_cid;
     TcpClientV.io.buf = buf;
     TcpClientV.io.cap = cap;
     TcpClient.read(protocore_tcp_client_span());
-    size_t n = TcpClientV.n;
+    embed_word n = TcpClientV.n;
     if (n)
     {
         return (int)n;
@@ -183,7 +183,7 @@ static int b_recv(void *c, uint8_t *buf, size_t cap)
     }
     return 0;
 }
-static int b_send(void *c, const uint8_t *buf, size_t len)
+static int b_send(void *c, const uint8_t *buf, embed_word len)
 {
     RelayBridge *br = (RelayBridge *)c;
     TcpClientV.cid = br->origin_cid;
@@ -396,7 +396,7 @@ embed_bool protocore_relay_listener_publish(uint8_t *work, uint8_t listener_id, 
     {
         return EMBED_FALSE;
     }
-    size_t hl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = origin_host, .cap = PROTOCORE_RELAY_HOST_MAX + 1);
+    embed_word hl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = origin_host, .cap = PROTOCORE_RELAY_HOST_MAX + 1);
     if (hl == 0 || hl >= PROTOCORE_RELAY_HOST_MAX)
     {
         return EMBED_FALSE;

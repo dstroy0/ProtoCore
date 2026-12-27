@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the GraphQL query subset (services/iot/graphql):
@@ -95,7 +95,7 @@ static embed_bool gql_resolver(const char *path, const struct protocore_gql_args
         const char *who = GraphQLV.ok ? GraphQLV.text : "?";
         static char b[64];
         ((void)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)),
+            numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)),
             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hi ") - 1u), "hi "}, MMGR_STR, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(who))}, .nvals = 1u));
         out->type = PROTOCORE_GQL_STR;
@@ -106,7 +106,7 @@ static embed_bool gql_resolver(const char *path, const struct protocore_gql_args
 }
 
 /** @brief Execute @p doc through gql_resolver into @p out; the outcome code. */
-static protocore_gql_result gql_execute(const char *doc, size_t len, char *out, size_t cap)
+static protocore_gql_result gql_execute(const char *doc, embed_word len, char *out, embed_word cap)
 {
     GraphQLV.request.document = doc;
     GraphQLV.request.len = len;

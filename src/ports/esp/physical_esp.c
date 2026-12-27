@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -172,7 +172,7 @@ embed_bool protocore_net_egress_mac(uint8_t out[6])
     return out != NULL && esp_wifi_get_mac(WIFI_IF_STA, out) == ESP_OK;
 }
 
-size_t protocore_net_ssid(char *out, size_t cap)
+embed_word protocore_net_ssid(char *out, embed_word cap)
 {
     if (out == NULL || cap == 0u)
     {
@@ -184,7 +184,8 @@ size_t protocore_net_ssid(char *out, size_t cap)
         out[0] = '\0';
         return 0u;
     }
-    size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)info.ssid, .cap = sizeof(info.ssid));
+    embed_word length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (const char *)info.ssid, .cap = sizeof(info.ssid));
     if (length >= cap)
     {
         length = cap - 1u;

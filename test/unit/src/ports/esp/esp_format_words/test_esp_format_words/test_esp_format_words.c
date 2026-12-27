@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 // Each case gives the words of a call as a 32-bit ESP die has them, and reads the entries that MMgr reads.
@@ -16,7 +16,7 @@ static const uint32_t s_words[PROTOCORE_ESP_CALL_WORDS] = {1u, 2u, 3u, 4u, 5u, 6
 
 void setUp(void)
 {
-    for (size_t entry = 0u; entry < PROTOCORE_ESP_ALIGNED_WORDS; entry++)
+    for (embed_word entry = 0u; entry < PROTOCORE_ESP_ALIGNED_WORDS; entry++)
     {
         s_aligned[entry] = 0u;
     }
@@ -26,7 +26,7 @@ void tearDown(void)
 {
 }
 
-static void align(const char *format, size_t first_register)
+static void align(const char *format, embed_word first_register)
 {
     EMBED_CALL(protocore_esp_words_align, EspFormatWords, .aligned = s_aligned, .format = format, .words = s_words,
                .first_register = first_register);
@@ -73,7 +73,7 @@ void test_each_wide_size_and_each_double_takes_two_words(void)
                                           "%E",  "%g",  "%G",  "%a",   "%A", "%lf"};
     const uint32_t expected[3] = {2u, 3u, 0u};
 
-    for (size_t index = 0u; index < sizeof formats / sizeof formats[0]; index++)
+    for (embed_word index = 0u; index < sizeof formats / sizeof formats[0]; index++)
     {
         setUp();
         align(formats[index], 1u);
@@ -86,7 +86,7 @@ void test_each_other_size_takes_one_word(void)
     static const char *const formats[] = {"%ld%d", "%hd%d", "%hhd%d", "%zu%d", "%td%d", "%p%d"};
     const uint32_t expected[3] = {1u, 2u, 0u};
 
-    for (size_t index = 0u; index < sizeof formats / sizeof formats[0]; index++)
+    for (embed_word index = 0u; index < sizeof formats / sizeof formats[0]; index++)
     {
         setUp();
         align(formats[index], 1u);

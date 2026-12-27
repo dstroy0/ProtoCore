@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -103,7 +103,7 @@ typedef struct
 {
     char mnemonic[PROTOCORE_LSV2_MNEMONIC_LEN];
     const uint8_t *payload;
-    size_t payload_len;
+    embed_word payload_len;
 } Lsv2Telegram;
 
 /**
@@ -111,7 +111,8 @@ typedef struct
  *        payload. @p mnemonic must point at (at least) four characters. Exactly four are copied.
  * @return total bytes written (`PROTOCORE_LSV2_HEADER_LEN + payload_len`), or 0 on overflow / bad input.
  */
-size_t protocore_lsv2_build(uint8_t *buf, size_t cap, const char *mnemonic, const uint8_t *payload, size_t payload_len);
+embed_word protocore_lsv2_build(uint8_t *buf, embed_word cap, const char *mnemonic, const uint8_t *payload,
+                                embed_word payload_len);
 
 /**
  * @brief Slice one complete telegram off @p buf: read the big-endian length prefix, and if the whole
@@ -120,7 +121,7 @@ size_t protocore_lsv2_build(uint8_t *buf, size_t cap, const char *mnemonic, cons
  * @return true if a complete telegram was found; false if fewer than `8 + payload_len` bytes are
  *         available yet (the caller should accumulate more).
  */
-embed_bool protocore_lsv2_parse(const uint8_t *buf, size_t len, Lsv2Telegram *out, size_t *consumed);
+embed_bool protocore_lsv2_parse(const uint8_t *buf, embed_word len, Lsv2Telegram *out, embed_word *consumed);
 
 /**
  * @brief True if the parsed telegram's mnemonic equals the four characters at @p mnemonic4.
@@ -136,28 +137,28 @@ embed_bool protocore_lsv2_is(const Lsv2Telegram *t, const char *mnemonic4);
  * @param password pass nullptr for a group that needs no password.
  * @return total bytes written, or 0 on overflow / bad input.
  */
-size_t protocore_lsv2_build_login(uint8_t *buf, size_t cap, const char *login, const char *password);
+embed_word protocore_lsv2_build_login(uint8_t *buf, embed_word cap, const char *login, const char *password);
 
 /**
  * @brief Build a logout telegram (`A_LO`): payload is the NUL-terminated privilege group to drop, or
  *        empty when @p login is nullptr (log out of everything).
  * @return total bytes written, or 0 on overflow / bad input.
  */
-size_t protocore_lsv2_build_logout(uint8_t *buf, size_t cap, const char *login);
+embed_word protocore_lsv2_build_logout(uint8_t *buf, embed_word cap, const char *login);
 
 /**
  * @brief Build a filename-argument command: the 4-char @p mnemonic (`R_FL` / `C_FL` / `C_FD` / `C_DC` /
  *        `C_DM` / `C_DD` / `R_FI`) followed by the NUL-terminated @p filename as the payload.
  * @return total bytes written, or 0 on overflow / bad input.
  */
-size_t protocore_lsv2_build_filename(uint8_t *buf, size_t cap, const char *mnemonic, const char *filename);
+embed_word protocore_lsv2_build_filename(uint8_t *buf, embed_word cap, const char *mnemonic, const char *filename);
 
 /**
  * @brief Build a run-info request (`R_RI`) with @p info_code (an @ref Lsv2RunInfo selector) as a 2-byte
  *        big-endian payload.
  * @return total bytes written (always `PROTOCORE_LSV2_HEADER_LEN + 2` on success), or 0 on overflow.
  */
-size_t protocore_lsv2_build_run_info(uint8_t *buf, size_t cap, uint16_t info_code);
+embed_word protocore_lsv2_build_run_info(uint8_t *buf, embed_word cap, uint16_t info_code);
 
 /**
  * @brief True if the response is `T_OK` (transaction completed).

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the fragments that the idemIP adapter takes (src/ports/idemip/idemip_net.c).
@@ -47,7 +47,7 @@ static const HostPeerFragment HALVES6[3] = {
 
 static uint8_t s_sent[HOST_PEER_FRAGMENTS_MAX];
 static uint8_t s_got[HOST_PEER_FRAGMENTS_MAX];
-static size_t s_got_len;
+static embed_word s_got_len;
 static unsigned s_heard;
 static protocore_udp_pcb *s_pcb;
 static protocore_net_ip s_own6;
@@ -75,7 +75,7 @@ void setUp(void)
     protocore_net_udp_recv(s_pcb, hear, NULL);
     s_heard = 0u;
     s_got_len = 0u;
-    for (size_t i = 0u; i < sizeof(s_sent); i++)
+    for (embed_word i = 0u; i < sizeof(s_sent); i++)
     {
         s_sent[i] = (uint8_t)(i * 7u + (i >> 8)); // explicit cast: a pattern that does not repeat in a fragment
     }
@@ -87,7 +87,7 @@ void tearDown(void)
 }
 
 // Sends the UDP datagram of @p len octets, its header included, to @p port in the @p count fragments of @p parts.
-static void send_parts(const uint8_t *dst, uint16_t port, uint16_t len, const HostPeerFragment *parts, size_t count)
+static void send_parts(const uint8_t *dst, uint16_t port, uint16_t len, const HostPeerFragment *parts, embed_word count)
 {
     const HostPeerFragments datagram = {
         .dst = dst, .port = port, .data = s_sent, .len = (uint16_t)(len - 8u), .parts = parts, .count = count};

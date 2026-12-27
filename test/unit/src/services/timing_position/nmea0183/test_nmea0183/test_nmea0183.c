@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NMEA 0183 sentence codec (services/timing_position/nmea0183/nmea0183.h).
@@ -76,8 +76,8 @@ void test_published_sentence_checksums(void)
     char edit[128];
     for (unsigned i = 0; i < 8; i++)
     {
-        const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (PUBLISHED[i]), .cap = MMGR_CARCER_MAX);
-        for (size_t k = 1; k < n; k++)
+        const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (PUBLISHED[i]), .cap = MMGR_CARCER_MAX);
+        for (embed_word k = 1; k < n; k++)
         {
             if (PUBLISHED[i][k] == '*')
             {
@@ -118,7 +118,7 @@ void test_checksum_is_the_xor_of_the_body(void)
 void test_build_frames_the_body(void)
 {
     char buf[96];
-    size_t n = protocore_nmea0183_build(buf, sizeof(buf), "INDPT,2.3,0.0");
+    embed_word n = protocore_nmea0183_build(buf, sizeof(buf), "INDPT,2.3,0.0");
     TEST_ASSERT_EQUAL_UINT32(
         (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("$INDPT,2.3,0.0*46\r\n"), .cap = MMGR_CARCER_MAX),
         (uint32_t)n);
@@ -127,10 +127,10 @@ void test_build_frames_the_body(void)
     // The build of every published sentence's body reproduces that sentence.
     for (unsigned i = 0; i < 8; i++)
     {
-        const char *star = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (PUBLISHED[i]),
-                                                       .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('*')));
+        const char *star = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (PUBLISHED[i]),
+                                                              .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('*')));
         char body[128];
-        size_t blen = (size_t)(star - PUBLISHED[i] - 1);
+        embed_word blen = (embed_word)(star - PUBLISHED[i] - 1);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (body), .src = (PUBLISHED[i] + 1), .bytes = (blen));
         body[blen] = '\0';
 
@@ -209,7 +209,7 @@ void test_framing_is_enforced(void)
 
     // '!' is the AIS-encapsulation delimiter and is accepted; the checksum rule is unchanged.
     char ais[32];
-    size_t n = protocore_nmea0183_build(ais, sizeof(ais), "INDPT,2.3,0.0");
+    embed_word n = protocore_nmea0183_build(ais, sizeof(ais), "INDPT,2.3,0.0");
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
     ais[0] = '!';
     TEST_ASSERT_TRUE(protocore_nmea0183_parse(ais, n, &m));
@@ -666,7 +666,7 @@ void test_heading_corrections_take_their_sign(void)
         {"HCHDG,10.0,2.0,E,3.0,E", 2.0f, 3.0f},
         {"HCHDG,10.0,2.0,,3.0,", 2.0f, 3.0f},
     };
-    for (size_t i = 0u; i < sizeof(CASE) / sizeof(CASE[0]); i++)
+    for (embed_word i = 0u; i < sizeof(CASE) / sizeof(CASE[0]); i++)
     {
         const Nmea0183 m = make_sentence(CASE[i].body);
         protocore_nmea_hdg hdg;
@@ -710,7 +710,7 @@ void test_a_short_address_gives_a_short_talker_and_type(void)
         const char *talker;
         const char *type;
     } CASE[] = {{",1", "", ""}, {"G,1", "G", ""}, {"GP,1", "GP", ""}, {"GPG,1", "GP", "G"}};
-    for (size_t i = 0u; i < sizeof(CASE) / sizeof(CASE[0]); i++)
+    for (embed_word i = 0u; i < sizeof(CASE) / sizeof(CASE[0]); i++)
     {
         const Nmea0183 m = make_sentence(CASE[i].body);
         TEST_ASSERT_EQUAL_STRING(CASE[i].talker, m.talker);
@@ -726,7 +726,7 @@ void test_the_checksum_digits_are_hexadecimal(void)
     TEST_ASSERT_TRUE(parse(LOWER, &m));
     static const char *const BAD[] = {"$INDPT,2.3,0.0*!6", "$INDPT,2.3,0.0*4!", "$INDPT,2.3,0.0*:6",
                                       "$INDPT,2.3,0.0*4G", "$INDPT,2.3,0.0*4g", "$INDPT,2.3,0.0*~6"};
-    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &m), BAD[i]);
     }

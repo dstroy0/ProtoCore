@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Modbus Plus HDLC token-bus codec (services/fieldbus/mbplus):
@@ -29,7 +29,7 @@ void dbench_run(void)
     static const uint8_t payload[3] = {0x10, 0x03, 0x00};
     // A pre-built, known-good frame for the parse bench: station 5, data control, 3-byte payload.
     static uint8_t frame[16];
-    static size_t frame_len = 0;
+    static embed_word frame_len = 0;
     MbplusV.build_args.address = 5;
     MbplusV.build_args.control = MBPLUS_CTRL_DATA;
     MbplusV.build_args.payload = payload;
@@ -44,7 +44,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("mbplus");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile uint16_t sink16 = 0;
         volatile uint8_t sink8 = 0;
         volatile embed_bool sinkb = EMBED_FALSE;

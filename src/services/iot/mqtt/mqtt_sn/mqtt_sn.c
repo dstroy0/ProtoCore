@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,7 +54,7 @@ static uint16_t rd16(const uint8_t *p)
 // Start a message: write the Length and the MsgType (sec 5.2). The Message Variable Part has fixed octets and then tail
 // octets. The result is the place of that part. It is NULL, with ok false, when the message does not fit in the buffer
 // or in the 16-bit Length. The Length counts its own field, and it has three octets for a total above 255 (sec 5.2.1).
-static uint8_t *message_begin(uint8_t msg_type, size_t fixed, size_t tail)
+static uint8_t *message_begin(uint8_t msg_type, embed_word fixed, embed_word tail)
 {
     MqttsnV.n = 0u;
     MqttsnV.ok = EMBED_FALSE;
@@ -64,9 +64,9 @@ static uint8_t *message_begin(uint8_t msg_type, size_t fixed, size_t tail)
     {
         return NULL;
     }
-    const size_t core = 1u + fixed + tail; // the MsgType and the Message Variable Part
-    const size_t lenfield = 1u + core <= MQTTSN_LEN1_MAX ? 1u : MQTTSN_LEN3_OCTETS;
-    const size_t total = lenfield + core;
+    const embed_word core = 1u + fixed + tail; // the MsgType and the Message Variable Part
+    const embed_word lenfield = 1u + core <= MQTTSN_LEN1_MAX ? 1u : MQTTSN_LEN3_OCTETS;
+    const embed_word total = lenfield + core;
     if (total > MQTTSN_LEN_MAX || total > MqttsnV.buf.cap)
     {
         return NULL;
@@ -88,7 +88,7 @@ static uint8_t *message_begin(uint8_t msg_type, size_t fixed, size_t tail)
 
 // Measure a text of 1 to most characters. An absent, an empty or a longer text gives false, and the call has no
 // message.
-static embed_bool text_fits(const char *text, size_t most, size_t *len)
+static embed_bool text_fits(const char *text, embed_word most, embed_word *len)
 {
     MqttsnV.n = 0u;
     MqttsnV.ok = EMBED_FALSE;
@@ -157,7 +157,7 @@ void protocore_mqttsn_make_flags(const uint8_t *work)
 void protocore_mqttsn_build_connect(const uint8_t *work)
 {
     (void)work;
-    size_t len = 0u;
+    embed_word len = 0u;
     if (!text_fits(MqttsnV.field.client_id, MQTTSN_CLIENT_ID_MAX, &len))
     {
         return;
@@ -177,7 +177,7 @@ void protocore_mqttsn_build_connect(const uint8_t *work)
 void protocore_mqttsn_build_register(const uint8_t *work)
 {
     (void)work;
-    size_t len = 0u;
+    embed_word len = 0u;
     if (!text_fits(MqttsnV.topic.topic_name, MQTTSN_LEN_MAX, &len))
     {
         return;
@@ -206,7 +206,7 @@ void protocore_mqttsn_build_publish(const uint8_t *work)
     (void)work;
     MqttsnV.n = 0u;
     MqttsnV.ok = EMBED_FALSE;
-    const size_t data_len = MqttsnV.data.data_len;
+    const embed_word data_len = MqttsnV.data.data_len;
     if (data_len && !MqttsnV.data.data)
     {
         return;
@@ -234,7 +234,7 @@ void protocore_mqttsn_build_puback(const uint8_t *work)
 void protocore_mqttsn_build_subscribe_name(const uint8_t *work)
 {
     (void)work;
-    size_t len = 0u;
+    embed_word len = 0u;
     if (!text_fits(MqttsnV.topic.topic_name, MQTTSN_LEN_MAX, &len))
     {
         return;
@@ -268,7 +268,7 @@ void protocore_mqttsn_build_subscribe_id(const uint8_t *work)
 void protocore_mqttsn_build_pingreq(const uint8_t *work)
 {
     (void)work;
-    size_t len = 0u;
+    embed_word len = 0u;
     if (MqttsnV.field.client_id && !text_fits(MqttsnV.field.client_id, MQTTSN_CLIENT_ID_MAX, &len))
     {
         return;
@@ -314,20 +314,20 @@ void protocore_mqttsn_parse_header(const uint8_t *work)
     MqttsnV.n = 0;
     MqttsnV.ok = EMBED_FALSE;
     const uint8_t *buf = MqttsnV.buf.in;
-    const size_t len = MqttsnV.buf.avail;
+    const embed_word len = MqttsnV.buf.avail;
     if (!buf || len < 2)
     {
         return;
     }
-    size_t lenfield;
-    size_t total;
+    embed_word lenfield;
+    embed_word total;
     if (buf[0] == MQTTSN_LEN3_PREFIX)
     {
         if (len < MQTTSN_LEN3_OCTETS)
         {
             return;
         }
-        total = ((size_t)buf[1] << 8) | buf[2];
+        total = ((embed_word)buf[1] << 8) | buf[2];
         lenfield = MQTTSN_LEN3_OCTETS;
     }
     else
@@ -408,8 +408,8 @@ void protocore_mqttsn_parse_publish(const uint8_t *work)
     (void)work;
     MqttsnV.ok = EMBED_FALSE;
     const uint8_t *p = MqttsnV.buf.in;
-    const size_t len = MqttsnV.buf.avail;
-    const size_t head = 1 + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS;
+    const embed_word len = MqttsnV.buf.avail;
+    const embed_word head = 1 + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS;
     if (!p || len < head)
     {
         return;
@@ -428,8 +428,8 @@ void protocore_mqttsn_parse_register(const uint8_t *work)
     (void)work;
     MqttsnV.ok = EMBED_FALSE;
     const uint8_t *p = MqttsnV.buf.in;
-    const size_t len = MqttsnV.buf.avail;
-    const size_t head = MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS;
+    const embed_word len = MqttsnV.buf.avail;
+    const embed_word head = MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS;
     if (!p || len < head)
     {
         return;

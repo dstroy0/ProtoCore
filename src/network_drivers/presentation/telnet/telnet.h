@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,7 +44,7 @@ typedef struct
     const char *text;       ///< a line of NVT ASCII
     const mmgr_field *spec; ///< the field layout of a frame
     const mmgr_fval *val;   ///< the values that fill it
-    size_t nv;              ///< how many
+    embed_word nv;          ///< how many
 } TelnetOutArgs;
 
 /**

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -104,7 +104,7 @@ typedef struct
 
 #if PROTOCORE_ENABLE_HTTP3
     const uint8_t *h3_cert;
-    size_t h3_cert_len;
+    embed_word h3_cert_len;
     uint8_t h3_seed[32];
     uint16_t h3_port;
     embed_bool h3_enabled;
@@ -311,7 +311,8 @@ int32_t begin_http(uint16_t port, const WebServerConfig *cfg)
 }
 
 #if PROTOCORE_ENABLE_HTTP3
-embed_bool protocore_h3_cert(const uint8_t *cert_der, size_t cert_len, const uint8_t ed25519_seed[32], uint16_t port)
+embed_bool protocore_h3_cert(const uint8_t *cert_der, embed_word cert_len, const uint8_t ed25519_seed[32],
+                             uint16_t port)
 {
     if (!cert_der || cert_len == 0 || !ed25519_seed)
     {
@@ -328,7 +329,7 @@ embed_bool protocore_h3_cert(const uint8_t *cert_der, size_t cert_len, const uin
 #endif // PROTOCORE_ENABLE_HTTP3
 
 #if PROTOCORE_ENABLE_TLS
-embed_bool tls_cert(const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len)
+embed_bool tls_cert(const uint8_t *cert, embed_word cert_len, const uint8_t *key, embed_word key_len)
 {
     return protocore_tls_global_init(cert, cert_len, key, key_len);
 }
@@ -346,7 +347,7 @@ int32_t listen_tls(uint16_t port)
     return (int32_t)PROTOCORE_OK;
 }
 
-int32_t begin_tls(uint16_t port, const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len,
+int32_t begin_tls(uint16_t port, const uint8_t *cert, embed_word cert_len, const uint8_t *key, embed_word key_len,
                   const WebServerConfig *cfg)
 {
     if (!tls_cert(cert, cert_len, key, key_len))
@@ -410,7 +411,7 @@ void fill_route_base(HttpRoute *r, const char *path)
 {
     // The copy terminates the destination itself and hands back what it wrote. Thus the length the
     // two shape tests need comes out of the move and not from a second walk over those bytes.
-    size_t len = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = r->path, .src = path, .cap = MAX_PATH_LEN);
+    embed_word len = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = r->path, .src = path, .cap = MAX_PATH_LEN);
     r->is_active = EMBED_TRUE;
     r->is_wildcard = (len > 0 && r->path[len - 1] == '*');
     // If, and not where. The sieve sweeps the whole field for a fixed cost. It does not stop at the first `/`, because

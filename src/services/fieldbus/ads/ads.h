@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -154,7 +154,7 @@ typedef void (*AdsNotificationSampleFn)(uint32_t notification_handle, const uint
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const AdsRequest *r;
 } AdsBuildReadDeviceInfoArgs;
 
@@ -162,7 +162,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const AdsRequest *r;
 } AdsBuildReadStateArgs;
 
@@ -170,7 +170,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const AdsRequest *r;
     uint32_t index_group;
     uint32_t index_offset;
@@ -181,7 +181,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const AdsRequest *r;
     uint32_t index_group;
     uint32_t index_offset;
@@ -193,7 +193,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const AdsRequest *r;
     uint32_t index_group;
     uint32_t index_offset;
@@ -206,7 +206,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const AdsRequest *r;
     uint16_t protocore_ads_state;
     uint16_t device_state;
@@ -218,7 +218,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const AdsRequest *r;
     uint32_t index_group;
     uint32_t index_offset;
@@ -232,7 +232,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const AdsRequest *r;
     uint32_t notification_handle;
 } AdsBuildDelNotificationArgs;
@@ -241,7 +241,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     AdsAmsHeader *out;
 } AdsParseAmsHeaderArgs;
 
@@ -249,7 +249,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
     AdsReadResult *out;
 } AdsParseReadArgs;
 
@@ -257,7 +257,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
     uint32_t *result;
 } AdsParseResultArgs;
 
@@ -265,7 +265,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
     AdsReadStateResult *out;
 } AdsParseReadStateArgs;
 
@@ -273,7 +273,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
     AdsDeviceInfo *out;
 } AdsParseReadDeviceInfoArgs;
 
@@ -281,7 +281,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
     uint32_t *result;
     uint32_t *handle;
 } AdsParseAddNotificationArgs;
@@ -290,7 +290,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
     AdsNotificationSampleFn on_sample;
     void *user;
 } AdsParseNotificationArgs;
@@ -396,7 +396,7 @@ typedef struct
     AdsParseAddNotificationArgs parse_add_notification_args;
     AdsParseNotificationArgs parse_notification_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } AdsVars;
 
 /** @brief The operands and the outcome. */

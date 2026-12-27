@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the rotating log ring (server/logbuf): a fixed-RAM ring of
@@ -53,7 +53,7 @@ static const char *log_at(uint16_t i)
 }
 
 /** @brief Write every held line into @p out, oldest-first, newline-separated; the characters written. */
-static int log_dump(char *out, size_t cap)
+static int log_dump(char *out, embed_word cap)
 {
     LogbufV.read.out = out;
     LogbufV.read.cap = cap;
@@ -78,7 +78,7 @@ static void fill_ring(void)
     for (int i = 0; i < PROTOCORE_LOG_LINES + 8; i++)
     {
         ((void)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)),
+            numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)),
             .spec =
                 (const mmgr_field[]){
                     {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("client 192.168.1.") - 1u), "client 192.168.1."},
@@ -106,14 +106,14 @@ void dbench_run(void)
         log_set_trap(0xFF, NULL); // trap disabled for the read-side ops
         int dumped = log_dump(dumpbuf, sizeof(dumpbuf));
 
-        volatile size_t sink = 0;
-        volatile uintptr_t psink = 0;
+        volatile embed_word sink = 0;
+        volatile embed_address psink = 0;
 
         // Dump the whole ring (oldest-first, newline-joined) into a caller buffer - bulk memcpy path.
-        DBENCH_BULK("Logbuf.dump full ring", 20000, (size_t)(dumped > 0 ? dumped : 1),
-                    sink += (size_t)log_dump(dumpbuf, sizeof(dumpbuf)));
+        DBENCH_BULK("Logbuf.dump full ring", 20000, (embed_word)(dumped > 0 ? dumped : 1),
+                    sink += (embed_word)log_dump(dumpbuf, sizeof(dumpbuf)));
         // Indexed oldest-first retrieval (head+i modulo ring size).
-        DBENCH_OP("Logbuf.at fetch", 200000, psink += (uintptr_t)log_at(7));
+        DBENCH_OP("Logbuf.at fetch", 200000, psink += (embed_address)log_at(7));
 
         // Append hot path with the trap disarmed (snprintf of `<L> msg` into the next slot).
         DBENCH_OP("Logbuf.put append (no trap)", 50000, log_put(PROTOCORE_LOG_INFO, kMsg));

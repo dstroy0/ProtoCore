@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -86,10 +86,10 @@ static const mmgr_field MQ_LOG_CONNACK[] = {
 // The variable header and the payload of a packet, as a build writes them.
 typedef struct
 {
-    uint8_t *octets; ///< where they go
-    size_t cap;      ///< the room there
-    size_t length;   ///< the octets in it now
-    embed_bool fits; ///< false after a field that the room or the protocol does not take
+    uint8_t *octets;   ///< where they go
+    embed_word cap;    ///< the room there
+    embed_word length; ///< the octets in it now
+    embed_bool fits;   ///< false after a field that the room or the protocol does not take
 } MqBody;
 
 #if PROTOCORE_HAS_NET_STACK
@@ -116,7 +116,7 @@ typedef struct
     embed_bool due;   ///< the next step sends it, whatever its time
     embed_bool sent;  ///< it went out before. Thus the next PUBLISH has DUP (MQTT-3.3.1-1)
     uint32_t sent_ms; ///< when it went to the send queue
-    size_t len;       ///< the octets of its PUBLISH in the store. Zero after the PUBREC
+    embed_word len;   ///< the octets of its PUBLISH in the store. Zero after the PUBREC
 } MqttInflight;
 
 /** @brief The state of the Network Connection. */
@@ -146,13 +146,13 @@ struct MqttStorage
     const char *host;   ///< the name of the Server that the dial resolves
     uint16_t port;      ///< the port of the Server
 
-    uint8_t *rx;      ///< the receive area
-    size_t rx_len;    ///< octets currently in rx
-    uint8_t *tx;      ///< the send queue
-    size_t tx_len;    ///< octets in the queue
-    size_t tx_off;    ///< octets of them that are on the wire
-    uint8_t *store;   ///< the PUBLISH of each in-flight entry
-    size_t store_len; ///< octets in the store
+    uint8_t *rx;          ///< the receive area
+    embed_word rx_len;    ///< octets currently in rx
+    uint8_t *tx;          ///< the send queue
+    embed_word tx_len;    ///< octets in the queue
+    embed_word tx_off;    ///< octets of them that are on the wire
+    uint8_t *store;       ///< the PUBLISH of each in-flight entry
+    embed_word store_len; ///< octets in the store
 
     uint16_t keep_alive;     ///< the Keep Alive the CONNECT stated (sec 3.1.2.10)
     uint32_t last_tx_ms;     ///< when the last octets went out
@@ -162,7 +162,7 @@ struct MqttStorage
 
     MqttMessageCb on_message;                            ///< where an inbound Application Message goes
     char topic[PROTOCORE_MQTT_MAX_TOPIC];                ///< the Topic Name a parse copies out of an inbound PUBLISH
-    size_t inflight_count;                               ///< the entries of inflight in use
+    embed_word inflight_count;                           ///< the entries of inflight in use
     MqttInflight inflight[PROTOCORE_MQTT_MAX_INFLIGHT];  ///< the outbound QoS 1 and QoS 2 window
     uint16_t rx_packet_id[PROTOCORE_MQTT_RX_QOS2_SLOTS]; ///< inbound QoS 2 ids, kept from PUBREC to PUBCOMP
 };
@@ -232,13 +232,14 @@ static inline uint16_t get_u16(const uint8_t *p)
 // Start a body in the scratch of the caller. The `Remaining Length` bounds it too (sec 2.2.3).
 static MqBody body_begin(void)
 {
-    const size_t cap = MqttV.buf.body_cap < PROTOCORE_MQTT_REMAINING_LENGTH_MAX ? MqttV.buf.body_cap
-                                                                                : PROTOCORE_MQTT_REMAINING_LENGTH_MAX;
+    const embed_word cap = MqttV.buf.body_cap < PROTOCORE_MQTT_REMAINING_LENGTH_MAX
+                               ? MqttV.buf.body_cap
+                               : PROTOCORE_MQTT_REMAINING_LENGTH_MAX;
     return (MqBody){.octets = MqttV.buf.body, .cap = cap, .length = 0u, .fits = EMBED_TRUE};
 }
 
 // Append @p length octets. An append that does not fit writes none, and the body then takes no other one.
-static void body_put(MqBody *body, const void *octets, size_t length)
+static void body_put(MqBody *body, const void *octets, embed_word length)
 {
     if (!body->fits || length > body->cap - body->length || (octets == NULL && length != 0u))
     {
@@ -265,7 +266,7 @@ static void body_u16(MqBody *body, uint16_t value)
 }
 
 // Append a field: its two-octet length, then its octets (sec 1.5.3).
-static void body_field(MqBody *body, const void *octets, size_t length)
+static void body_field(MqBody *body, const void *octets, embed_word length)
 {
     if (length > MQ_FIELD_MAX)
     {
@@ -277,7 +278,7 @@ static void body_field(MqBody *body, const void *octets, size_t length)
 }
 
 // The length of @p text. A text that is longer than a field gives one more than a field holds.
-static size_t text_length(const char *text)
+static embed_word text_length(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MQ_FIELD_MAX + 1u);
 }
@@ -285,7 +286,7 @@ static size_t text_length(const char *text)
 // Append a UTF-8 encoded string. MQTT-1.5.3-1: a text that is not UTF-8 has no place in a packet.
 static void body_text(MqBody *body, const char *text)
 {
-    const size_t length = text_length(text);
+    const embed_word length = text_length(text);
     // Explicit cast reads the characters as octets with no sign
     Utf8V.args.s = (const uint8_t *)text;
     Utf8V.args.n = length;
@@ -310,7 +311,7 @@ static void body_packet_id(MqBody *body)
 }
 
 // True for a Topic Name: one character or more (MQTT-4.7.3-1), and no wildcard (MQTT-3.3.2-2).
-static embed_bool is_topic_name(const char *text, size_t length)
+static embed_bool is_topic_name(const char *text, embed_word length)
 {
     return (embed_bool)(length != 0u && EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length,
                                                    .other = "+#") == length);
@@ -320,8 +321,8 @@ static embed_bool is_topic_name(const char *text, size_t length)
 // character or more (MQTT-4.7.3-1).
 static embed_bool is_topic_filter(const char *text)
 {
-    const size_t length = text_length(text);
-    size_t at = 0u;
+    const embed_word length = text_length(text);
+    embed_word at = 0u;
     while (at < length)
     {
         at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .cap = length - at, .other = "+#");
@@ -341,9 +342,9 @@ static embed_bool is_topic_filter(const char *text)
 }
 
 // The octets of the `Remaining Length` field that states @p length: seven bits in each of them (sec 2.2.3).
-static size_t remlen_octets(uint32_t length)
+static embed_word remlen_octets(uint32_t length)
 {
-    size_t octets = 1u;
+    embed_word octets = 1u;
     uint32_t left = length >> MQ_REMLEN_BITS;
     while (left != 0u)
     {
@@ -355,9 +356,9 @@ static size_t remlen_octets(uint32_t length)
 
 // Write the `Remaining Length` field of @p length to @p out, in @p octets octets. Each octet has seven data bits and a
 // continuation bit, the least significant octet first (sec 2.2.3).
-static void put_remlen(uint8_t *out, uint32_t length, size_t octets)
+static void put_remlen(uint8_t *out, uint32_t length, embed_word octets)
 {
-    for (size_t index = 0u; index < octets; index++)
+    for (embed_word index = 0u; index < octets; index++)
     {
         // Explicit cast keeps the seven bits that the mask leaves
         const uint8_t bits = (uint8_t)((length >> (MQ_REMLEN_BITS * index)) & MQ_REMLEN_DATA);
@@ -367,10 +368,10 @@ static void put_remlen(uint8_t *out, uint32_t length, size_t octets)
 
 // Decode a `Remaining Length` field. Report the value, and the octets that it took. False when the field is not all
 // present. Also false, with MqttV.malformed, when its fourth octet has the continuation bit (sec 2.2.3).
-static embed_bool decode_remlen(const uint8_t *buf, size_t avail, uint32_t *value, size_t *used)
+static embed_bool decode_remlen(const uint8_t *buf, embed_word avail, uint32_t *value, embed_word *used)
 {
     uint32_t v = 0;
-    for (size_t i = 0; i < MQ_REMLEN_OCTETS_MAX && i < avail; i++)
+    for (embed_word i = 0; i < MQ_REMLEN_OCTETS_MAX && i < avail; i++)
     {
         const uint8_t b = buf[i];
         // Explicit cast widens the seven data bits to the value
@@ -391,8 +392,8 @@ static embed_bool decode_remlen(const uint8_t *buf, size_t avail, uint32_t *valu
 static void compose(uint8_t byte1, const MqBody *body)
 {
     const uint32_t length = (uint32_t)body->length; // Explicit cast narrows a length that body_begin() bounds
-    const size_t field_len = remlen_octets(length);
-    const size_t total = 1u + field_len + body->length;
+    const embed_word field_len = remlen_octets(length);
+    const embed_word total = 1u + field_len + body->length;
     if (!body->fits || total > MqttV.buf.cap)
     {
         return;
@@ -424,7 +425,7 @@ void protocore_mqtt_encode_remaining_length(const uint8_t *work)
     MqttV.n = 0;
     MqttV.ok = EMBED_FALSE;
     const uint32_t length = MqttV.packet.remaining_length;
-    const size_t octets = remlen_octets(length);
+    const embed_word octets = remlen_octets(length);
     if (!MqttV.buf.out || length > PROTOCORE_MQTT_REMAINING_LENGTH_MAX || octets > MqttV.buf.cap)
     {
         return;
@@ -441,7 +442,7 @@ void protocore_mqtt_decode_remaining_length(const uint8_t *work)
     MqttV.ok = EMBED_FALSE;
     MqttV.malformed = EMBED_FALSE;
     uint32_t value = 0;
-    size_t used = 0;
+    embed_word used = 0;
     if (!MqttV.buf.in || !decode_remlen(MqttV.buf.in, MqttV.buf.avail, &value, &used))
     {
         return;
@@ -653,7 +654,7 @@ void protocore_mqtt_parse_fixed_header(const uint8_t *work)
         return;
     }
     uint32_t rl = 0;
-    size_t used = 0;
+    embed_word used = 0;
     if (!decode_remlen(MqttV.buf.in + 1, MqttV.buf.avail - 1, &rl, &used))
     {
         return;
@@ -667,7 +668,7 @@ void protocore_mqtt_parse_fixed_header(const uint8_t *work)
 
 // Copy the Topic Name of @p length octets at @p text to the caller. False when it does not fit with its NUL, or when it
 // is no Topic Name. MQTT-1.5.3-1 and MQTT-1.5.3-2: it is UTF-8, and it has no U+0000.
-static embed_bool take_topic(const uint8_t *text, size_t length)
+static embed_bool take_topic(const uint8_t *text, embed_word length)
 {
     char *const out = MqttV.message.topic_out;
     Utf8V.args.s = text;
@@ -692,15 +693,15 @@ void protocore_mqtt_parse_publish(const uint8_t *work)
     MqttV.ok = EMBED_FALSE;
     MqttV.packet.packet_id = 0;
     const uint8_t *const buf = MqttV.buf.in;
-    const size_t rl = MqttV.packet.remaining_length;
+    const embed_word rl = MqttV.packet.remaining_length;
     const uint8_t qos = (uint8_t)((MqttV.packet.flags >> MQ_PUB_QOS_SHIFT) & MQ_PUB_QOS_MASK);
     if (!buf || rl < MQ_FIELD_PREFIX || rl > MqttV.buf.avail || !MqttV.message.topic_out || qos > MQ_QOS_MAX)
     {
         return;
     }
-    const size_t topic_len = get_u16(buf);
-    const size_t id_len = qos != 0u ? MQ_FIELD_PREFIX : 0u;
-    const size_t payload_at = MQ_FIELD_PREFIX + topic_len + id_len;
+    const embed_word topic_len = get_u16(buf);
+    const embed_word id_len = qos != 0u ? MQ_FIELD_PREFIX : 0u;
+    const embed_word payload_at = MQ_FIELD_PREFIX + topic_len + id_len;
     if (payload_at > rl || !take_topic(buf + MQ_FIELD_PREFIX, topic_len))
     {
         return;
@@ -722,7 +723,7 @@ void protocore_mqtt_parse_publish(const uint8_t *work)
 }
 
 // True when the whole body is there, with @p least octets or more.
-static embed_bool body_here(size_t least)
+static embed_bool body_here(embed_word least)
 {
     return (embed_bool)(MqttV.buf.in != NULL && MqttV.packet.remaining_length >= least &&
                         MqttV.packet.remaining_length <= MqttV.buf.avail);
@@ -783,7 +784,7 @@ void protocore_mqtt_parse_suback(const uint8_t *work)
 // --- the send queue ---------------------------------------------------------
 
 // Take the octets that are on the wire out of the queue. Gives the room behind the others.
-static size_t queue_room(struct MqttStorage *ctx)
+static embed_word queue_room(struct MqttStorage *ctx)
 {
     if (ctx->tx_off != 0u)
     {
@@ -795,19 +796,19 @@ static size_t queue_room(struct MqttStorage *ctx)
 }
 
 // Point the codec at @p area, which has @p room octets. The body goes behind the longest fixed header.
-static void codec_bind(uint8_t *area, size_t room)
+static void codec_bind(uint8_t *area, embed_word room)
 {
     MqttV.buf.out = area;
     MqttV.buf.cap = room;
-    const size_t header = room < MQ_HEADER_MAX ? room : MQ_HEADER_MAX;
+    const embed_word header = room < MQ_HEADER_MAX ? room : MQ_HEADER_MAX;
     MqttV.buf.body = area + header;
     MqttV.buf.body_cap = room - header;
 }
 
 // Point the codec at the end of the queue. The build leaves @p keep octets free.
-static void queue_bind(struct MqttStorage *ctx, size_t keep)
+static void queue_bind(struct MqttStorage *ctx, embed_word keep)
 {
-    const size_t room = queue_room(ctx);
+    const embed_word room = queue_room(ctx);
     codec_bind(ctx->tx + ctx->tx_len, room > keep ? room - keep : 0u);
 }
 
@@ -819,7 +820,7 @@ static embed_bool queue_take(struct MqttStorage *ctx)
 }
 
 // Queue an acknowledgement (sec 3.4 to sec 3.7). The build leaves @p keep octets free.
-static embed_bool queue_ack(struct MqttStorage *ctx, MqttType type, uint16_t packet_id, size_t keep)
+static embed_bool queue_ack(struct MqttStorage *ctx, MqttType type, uint16_t packet_id, embed_word keep)
 {
     queue_bind(ctx, keep);
     MqttV.packet.type = type;
@@ -831,10 +832,10 @@ static embed_bool queue_ack(struct MqttStorage *ctx, MqttType type, uint16_t pac
 // Put as much of the queue on the wire as the TCP client takes now.
 static void queue_drain(struct MqttStorage *ctx)
 {
-    const size_t left = ctx->tx_len - ctx->tx_off;
+    const embed_word left = ctx->tx_len - ctx->tx_off;
     TcpClientV.cid = ctx->cid;
     TcpClient.sndbuf(protocore_tcp_client_span());
-    const size_t part = TcpClientV.n < left ? TcpClientV.n : left;
+    const embed_word part = TcpClientV.n < left ? TcpClientV.n : left;
     if (part == 0u)
     {
         return;
@@ -869,9 +870,9 @@ static void link_close(struct MqttStorage *ctx)
 // --- the QoS 1 and QoS 2 messages of this end (sec 4.3.2, sec 4.3.3) --------
 
 // The entry of the exchange @p packet_id with the level @p qos, or inflight_count.
-static size_t inflight_find(const struct MqttStorage *ctx, uint16_t packet_id, uint8_t qos)
+static embed_word inflight_find(const struct MqttStorage *ctx, uint16_t packet_id, uint8_t qos)
 {
-    size_t index = 0u;
+    embed_word index = 0u;
     while (index < ctx->inflight_count &&
            (ctx->inflight[index].packet_id != packet_id || ctx->inflight[index].qos != qos))
     {
@@ -881,10 +882,10 @@ static size_t inflight_find(const struct MqttStorage *ctx, uint16_t packet_id, u
 }
 
 // The place of the packet of entry @p index in the store.
-static size_t store_offset(const struct MqttStorage *ctx, size_t index)
+static embed_word store_offset(const struct MqttStorage *ctx, embed_word index)
 {
-    size_t offset = 0u;
-    for (size_t before = 0u; before < index; before++)
+    embed_word offset = 0u;
+    for (embed_word before = 0u; before < index; before++)
     {
         offset += ctx->inflight[before].len;
     }
@@ -892,10 +893,10 @@ static size_t store_offset(const struct MqttStorage *ctx, size_t index)
 }
 
 // Take the packet of entry @p index out of the store.
-static void store_cut(struct MqttStorage *ctx, size_t index)
+static void store_cut(struct MqttStorage *ctx, embed_word index)
 {
-    const size_t offset = store_offset(ctx, index);
-    const size_t length = ctx->inflight[index].len;
+    const embed_word offset = store_offset(ctx, index);
+    const embed_word length = ctx->inflight[index].len;
     ctx->store_len -= length;
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = ctx->store + offset, .src = ctx->store + offset + length,
                .bytes = ctx->store_len - offset);
@@ -903,7 +904,7 @@ static void store_cut(struct MqttStorage *ctx, size_t index)
 }
 
 // End the exchange of entry @p index. The entries behind it keep their order (MQTT-4.6.0-1).
-static void inflight_end(struct MqttStorage *ctx, size_t index)
+static void inflight_end(struct MqttStorage *ctx, embed_word index)
 {
     store_cut(ctx, index);
     ctx->inflight_count--;
@@ -912,7 +913,7 @@ static void inflight_end(struct MqttStorage *ctx, size_t index)
 }
 
 // Queue the packet that entry @p index has to send. False when the queue has no room for it.
-static embed_bool inflight_send(struct MqttStorage *ctx, size_t index)
+static embed_bool inflight_send(struct MqttStorage *ctx, embed_word index)
 {
     MqttInflight *const entry = &ctx->inflight[index];
     if (entry->state == MQTT_INFLIGHT_COMP)
@@ -938,7 +939,7 @@ static embed_bool inflight_send(struct MqttStorage *ctx, size_t index)
 // others, and the next step goes on with it.
 static void inflight_step(struct MqttStorage *ctx)
 {
-    for (size_t index = 0u; index < ctx->inflight_count; index++)
+    for (embed_word index = 0u; index < ctx->inflight_count; index++)
     {
         MqttInflight *const entry = &ctx->inflight[index];
         if (!entry->due && Clock.ms - entry->sent_ms < PROTOCORE_MQTT_RETRANSMIT_MS)
@@ -971,9 +972,9 @@ static uint16_t take_next_id(struct MqttStorage *ctx)
 // --- the QoS 2 messages of the Server (sec 4.3.3) ---------------------------
 
 // The entry with @p packet_id, or PROTOCORE_MQTT_RX_QOS2_SLOTS. A free entry has the identifier 0.
-static size_t rx_id_find(const struct MqttStorage *ctx, uint16_t packet_id)
+static embed_word rx_id_find(const struct MqttStorage *ctx, uint16_t packet_id)
 {
-    size_t index = 0u;
+    embed_word index = 0u;
     while (index < PROTOCORE_MQTT_RX_QOS2_SLOTS && ctx->rx_packet_id[index] != packet_id)
     {
         index++;
@@ -998,7 +999,7 @@ static embed_bool publish_taken(struct MqttStorage *ctx)
     if (qos == 2u)
     {
         first = (embed_bool)(rx_id_find(ctx, packet_id) == PROTOCORE_MQTT_RX_QOS2_SLOTS);
-        const size_t vacant = rx_id_find(ctx, 0u);
+        const embed_word vacant = rx_id_find(ctx, 0u);
         if (first && vacant == PROTOCORE_MQTT_RX_QOS2_SLOTS)
         {
             return EMBED_FALSE; // MQTT-4.8.0-2: a full buffer is an error that ends the connection
@@ -1029,7 +1030,7 @@ static void session_begin(struct MqttStorage *ctx)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = ctx->rx_packet_id, .val = 0, .bytes = sizeof(ctx->rx_packet_id));
     }
     // The CONNECT had the password. Thus the free part of the queue goes back to zero.
-    const size_t room = queue_room(ctx);
+    const embed_word room = queue_room(ctx);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ctx->tx + ctx->tx_len, .val = 0, .bytes = room);
     ctx->link = MQTT_LINK_UP;
 }
@@ -1043,7 +1044,7 @@ static embed_bool packet_taken(struct MqttStorage *ctx, MqttType type)
     {
         return EMBED_FALSE;
     }
-    size_t index = 0u;
+    embed_word index = 0u;
     switch (type)
     {
     case MQTT_CONNACK:
@@ -1143,7 +1144,7 @@ static void rx_fill(struct MqttStorage *ctx)
     TcpClientV.io.buf = ctx->rx + ctx->rx_len;
     TcpClientV.io.cap = PROTOCORE_MQTT_BUF_SIZE - ctx->rx_len;
     TcpClient.read(protocore_tcp_client_span());
-    const size_t length = TcpClientV.n;
+    const embed_word length = TcpClientV.n;
     ctx->rx_len += length;
     if (length == 0u && ctx->rx_len != PROTOCORE_MQTT_BUF_SIZE)
     {
@@ -1157,15 +1158,15 @@ static void rx_step(struct MqttStorage *ctx)
 {
     rx_fill(ctx);
     const uint32_t serial = ctx->serial;
-    size_t at = 0u;
+    embed_word at = 0u;
     embed_bool goes_on = EMBED_TRUE;
     while (goes_on && queue_room(ctx) >= MQ_QUEUE_ACK)
     {
-        const size_t here = ctx->rx_len - at;
+        const embed_word here = ctx->rx_len - at;
         MqttV.buf.in = ctx->rx + at;
         MqttV.buf.avail = here;
         protocore_mqtt_parse_fixed_header(NULL);
-        const size_t total = MqttV.ok ? MqttV.n + MqttV.packet.remaining_length : 0u;
+        const embed_word total = MqttV.ok ? MqttV.n + MqttV.packet.remaining_length : 0u;
         if (MqttV.malformed || total > PROTOCORE_MQTT_BUF_SIZE)
         {
             link_close(ctx); // MQTT-4.8.0-1 and MQTT-4.8.0-2: a bad header, or a packet that the area does not hold
@@ -1323,7 +1324,7 @@ void protocore_mqtt_connect(uint8_t *work)
         ctx->inflight_count = 0u;
         ctx->store_len = 0u;
     }
-    for (size_t index = 0u; index < ctx->inflight_count; index++)
+    for (embed_word index = 0u; index < ctx->inflight_count; index++)
     {
         ctx->inflight[index].due = EMBED_TRUE;
     }
@@ -1364,8 +1365,8 @@ void protocore_mqtt_publish(uint8_t *work)
         return;
     }
     // The packet goes to the store. The step below, or a later one, puts a copy into the queue.
-    const size_t room = PROTOCORE_MQTT_BUF_SIZE - ctx->store_len;
-    const size_t most = PROTOCORE_MQTT_BUF_SIZE - MQ_QUEUE_ACK; // an empty queue takes a packet of this size
+    const embed_word room = PROTOCORE_MQTT_BUF_SIZE - ctx->store_len;
+    const embed_word most = PROTOCORE_MQTT_BUF_SIZE - MQ_QUEUE_ACK; // an empty queue takes a packet of this size
     codec_bind(ctx->store + ctx->store_len, room < most ? room : most);
     MqttV.packet.packet_id = take_next_id(ctx);
     protocore_mqtt_build_publish(work);

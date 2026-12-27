@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,7 +16,7 @@
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 
 /** @brief The octets that wait in the receive ring of connection @p slot. */
-static inline size_t conn_io_available(uint8_t slot)
+static inline embed_word conn_io_available(uint8_t slot)
 {
     ConnPoolV.slot = slot;
     ConnPool.available(protocore_conn_pool_span());
@@ -24,7 +24,7 @@ static inline size_t conn_io_available(uint8_t slot)
 }
 
 /** @brief Copies @p len octets of the ring at offset @p off to @p dst. The octets stay in the ring. */
-static inline void conn_io_peek(uint8_t slot, size_t off, uint8_t *dst, size_t len)
+static inline void conn_io_peek(uint8_t slot, embed_word off, uint8_t *dst, embed_word len)
 {
     ConnPoolV.slot = slot;
     ConnPoolV.io.off = off;
@@ -34,7 +34,7 @@ static inline void conn_io_peek(uint8_t slot, size_t off, uint8_t *dst, size_t l
 }
 
 /** @brief Drops @p len octets from the front of the ring. */
-static inline void conn_io_consume(uint8_t slot, size_t len)
+static inline void conn_io_consume(uint8_t slot, embed_word len)
 {
     ConnPoolV.slot = slot;
     ConnPoolV.io.count = len;
@@ -42,7 +42,7 @@ static inline void conn_io_consume(uint8_t slot, size_t len)
 }
 
 /** @brief Sends @p len octets of @p data on an active connection, and flushes them. */
-static inline void conn_io_send(uint8_t slot, const void *data, size_t len)
+static inline void conn_io_send(uint8_t slot, const void *data, embed_word len)
 {
     ConnPoolV.slot = slot;
     ConnPool.active(protocore_conn_pool_span());

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Haas Machine Data Collection (MDC) Q-command codec
@@ -50,7 +50,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("haas_mdc");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
 
         // Query builders (snprintf-backed `?Q###\r` / `?Q600 <var>\r`).
         DBENCH_OP("protocore_haas_mdc_build_q Q500", 50000,
@@ -69,13 +69,13 @@ void dbench_run(void)
                   sink += protocore_haas_mdc_parse_status(&r_status, &st) ? 1 : 0);
         uint32_t var = 0;
         const char *val = NULL;
-        size_t vl = 0;
+        embed_word vl = 0;
         DBENCH_OP("protocore_haas_mdc_parse_macro", 50000,
                   sink += protocore_haas_mdc_parse_macro(&r_macro, &var, &val, &vl) ? 1 : 0);
 
         // Unframed DPRNT push strip/de-mux.
         const char *txt = NULL;
-        size_t txt_len = 0;
+        embed_word txt_len = 0;
         DBENCH_OP("protocore_haas_mdc_dprnt_line", 50000,
                   sink += protocore_haas_mdc_dprnt_line(dprnt, sizeof(dprnt) - 1, &txt, &txt_len) ? 1 : 0);
 

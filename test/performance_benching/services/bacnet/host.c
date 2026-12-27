@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the BACnet/IP codec (ASHRAE 135): the BVLC envelope (Annex J) + the NPDU
@@ -42,7 +42,7 @@ int main(void)
     BacnetV.npdu_build_args.apdu = apdu;
     BacnetV.npdu_build_args.apdu_len = sizeof(apdu);
     Bacnet.npdu_build(bacnet_work);
-    size_t npdu_len = BacnetV.n;
+    embed_word npdu_len = BacnetV.n;
 
     uint8_t frame[128];
     BacnetV.bvlc_build_args.buf = frame;
@@ -51,20 +51,20 @@ int main(void)
     BacnetV.bvlc_build_args.npdu = npdu;
     BacnetV.bvlc_build_args.npdu_len = npdu_len;
     Bacnet.bvlc_build(bacnet_work);
-    size_t frame_len = BacnetV.n;
+    embed_word frame_len = BacnetV.n;
 
     hbench_header();
 
     // Bacnet.bvlc_parse: validate the Annex-J envelope + slice out the NPDU - the first op on every datagram.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             10000000,
             {
                 uint8_t fn = 0;
                 const uint8_t *np = NULL;
-                size_t nl = 0;
+                embed_word nl = 0;
                 BacnetV.bvlc_parse_args.buf = frame;
                 BacnetV.bvlc_parse_args.len = frame_len;
                 BacnetV.bvlc_parse_args.function = &fn;
@@ -83,7 +83,7 @@ int main(void)
 
     // Bacnet.npdu_parse: validate version/control + walk the optional address fields + slice the APDU - the receive op.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             10000000,
@@ -105,7 +105,7 @@ int main(void)
 
     // Bacnet.npdu_build: frame an APDU with a destination address + hop count - the transmit op.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         BacnetV.npdu_build_args.buf = npdu;
         BacnetV.npdu_build_args.cap = sizeof(npdu);

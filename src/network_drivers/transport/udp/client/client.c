@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,7 +54,7 @@ typedef struct
     protocore_net_call base;
     const protocore_ip *dst;
     const uint8_t *data;
-    size_t len;
+    embed_word len;
     uint16_t port;
     embed_bool ok;
 } protocore_udp_send_call;
@@ -76,7 +76,7 @@ static void apply_dscp(const protocore_udp_pcb *pcb)
 
 // Take a pbuf, hand the bytes over, release it. Runs in the stack's thread only.
 static embed_bool wire_send(const protocore_udp_pcb *pcb, const protocore_ip *a, uint16_t port, const uint8_t *data,
-                            size_t len)
+                            embed_word len)
 {
     protocore_net_ip dst;
     if (!protocore_net_addr_from_ip(a, &dst))

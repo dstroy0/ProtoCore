@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -48,7 +48,8 @@ EMBED_BEGIN_DECLS
  *         through the SouthboundDriver read call unchanged. Thus the app can tell a transport failure
  *         from a Modbus-level one (see PROTOCORE_SB_MODBUS_EXCEPTION).
  */
-typedef int (*protocore_sb_modbus_txn)(void *io, const uint8_t *req, size_t req_len, uint8_t *resp, size_t resp_cap);
+typedef int (*protocore_sb_modbus_txn)(void *io, const uint8_t *req, embed_word req_len, uint8_t *resp,
+                                       embed_word resp_cap);
 
 /** @brief A Modbus-level exception reply (not a transport error); the raw code is in ctx->last_exception. */
 #define PROTOCORE_SB_MODBUS_EXCEPTION (-100)

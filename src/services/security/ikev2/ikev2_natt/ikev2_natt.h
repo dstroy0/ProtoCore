@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -71,7 +71,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *ip; ///< the address octets, big endian
-    size_t ip_len;     ///< 4 for IPv4 or 16 for IPv6
+    embed_word ip_len; ///< 4 for IPv4 or 16 for IPv6
     uint16_t port;     ///< the UDP port, host order, encoded big endian into the digest
 } IkeNattAddrArgs;
 
@@ -86,7 +86,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;                ///< where the payload is written
-    size_t cap;                  ///< room there
+    embed_word cap;              ///< room there
     IkePayloadType next_payload; ///< Next Payload: the type of the payload that follows this one
 } IkeNattOutArgs;
 
@@ -94,7 +94,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *p; ///< the datagram payload
-    size_t len;       ///< its length
+    embed_word len;   ///< its length
 } IkeNattPktArgs;
 
 /**
@@ -145,7 +145,7 @@ typedef struct
     IkeNattOutArgs out;       ///< where a Notify payload is written (sec 3.10)
     IkeNattPktArgs pkt;       ///< the UDP payload the demux judges (RFC 3948 sec 2)
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } IkeNattVars;
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -400,8 +400,8 @@ static void pmbus_read_mfr_string(const uint8_t *work)
     uint8_t addr = Pmbus.read_mfr_string_args.addr;
     uint8_t cmd = Pmbus.read_mfr_string_args.cmd;
     uint8_t *out = Pmbus.read_mfr_string_args.out;
-    size_t cap = Pmbus.read_mfr_string_args.cap;
-    size_t *len = Pmbus.read_mfr_string_args.len;
+    embed_word cap = Pmbus.read_mfr_string_args.cap;
+    embed_word *len = Pmbus.read_mfr_string_args.len;
 
     embed_bool smbus_ok = Smbus.read_block(protocore_smbus_span(), addr, cmd, out, cap, len);
     Pmbus.ok = smbus_ok;

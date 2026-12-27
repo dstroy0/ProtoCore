@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -62,7 +62,7 @@ typedef struct
 } PnDcpHeader;
 
 /** @brief One DCP block surfaced by protocore_pn_dcp_walk. */
-typedef void (*protocore_pn_dcp_block_cb)(uint8_t option, uint8_t suboption, const uint8_t *value, size_t value_len,
+typedef void (*protocore_pn_dcp_block_cb)(uint8_t option, uint8_t suboption, const uint8_t *value, embed_word value_len,
                                           void *arg);
 
 /** @brief What dcp_header takes: frame_id, service_id, service_type, ... */
@@ -76,7 +76,7 @@ typedef struct
                              ///< units of ...
     uint16_t data_length;    ///< the total length of the DCP blocks that follow (filled into the header)
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } ProfinetDcpHeaderArgs;
 
 /** @brief What dcp_block takes: option, suboption, value, value_len, ... */
@@ -85,16 +85,16 @@ typedef struct
     uint8_t option;
     uint8_t suboption;
     const uint8_t *value;
-    size_t value_len;
+    embed_word value_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } ProfinetDcpBlockArgs;
 
 /** @brief What dcp_parse_header takes: frame, len, out. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     PnDcpHeader *out;
 } ProfinetDcpParseHeaderArgs;
 
@@ -102,7 +102,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *blocks;
-    size_t len;
+    embed_word len;
     protocore_pn_dcp_block_cb cb;
     void *arg;
 } ProfinetDcpWalkArgs;
@@ -157,7 +157,7 @@ typedef struct
     ProfinetDcpParseHeaderArgs dcp_parse_header_args;
     ProfinetDcpWalkArgs dcp_walk_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } ProfinetVars;
 
 /** @brief The operands and the outcome. */

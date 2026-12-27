@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "services/southbound/southbound/southbound.h"
@@ -38,28 +38,28 @@ static int fake_write(void *ctx, uint32_t p, int32_t v)
     return SB_OK;
 }
 
-static int fake_read_block(void *ctx, uint32_t first, int32_t *out, size_t n)
+static int fake_read_block(void *ctx, uint32_t first, int32_t *out, embed_word n)
 {
     FakeCtx *f = (FakeCtx *)ctx;
     if (first + n > 16)
     {
         return SB_ERR_ARG;
     }
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         out[i] = f->regs[first + i];
     }
     return (int)n;
 }
 
-static int fake_write_block(void *ctx, uint32_t first, const int32_t *in, size_t n)
+static int fake_write_block(void *ctx, uint32_t first, const int32_t *in, embed_word n)
 {
     FakeCtx *f = (FakeCtx *)ctx;
     if (first + n > 16)
     {
         return SB_ERR_ARG;
     }
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         f->regs[first + i] = in[i];
     }
@@ -103,7 +103,7 @@ static int32_t sb_write(const char *name, uint32_t point, int32_t value)
     return SouthboundV.i32;
 }
 
-static int32_t sb_read_block(const char *name, uint32_t first, int32_t *out, size_t n)
+static int32_t sb_read_block(const char *name, uint32_t first, int32_t *out, embed_word n)
 {
     SouthboundV.name = name;
     SouthboundV.block.first = first;
@@ -113,7 +113,7 @@ static int32_t sb_read_block(const char *name, uint32_t first, int32_t *out, siz
     return SouthboundV.i32;
 }
 
-static int32_t sb_write_block(const char *name, uint32_t first, const int32_t *in, size_t n)
+static int32_t sb_write_block(const char *name, uint32_t first, const int32_t *in, embed_word n)
 {
     SouthboundV.name = name;
     SouthboundV.block.first = first;
@@ -123,7 +123,7 @@ static int32_t sb_write_block(const char *name, uint32_t first, const int32_t *i
     return SouthboundV.i32;
 }
 
-static size_t sb_count(void)
+static embed_word sb_count(void)
 {
     Southbound.count(protocore_southbound_span());
     return SouthboundV.n;

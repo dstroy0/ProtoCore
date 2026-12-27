@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -136,7 +136,7 @@ EMBED_INLINE int protocore_platform_uart_begin(uint8_t unit, uint32_t baud, int 
     uart_read_bytes((uart_port_t)(unit), (buf), (len), pdMS_TO_TICKS(ms))
 EMBED_INLINE uint32_t protocore_platform_uart_available(uint8_t unit)
 {
-    size_t n = 0;
+    embed_word n = 0;
     return (uart_get_buffered_data_len((uart_port_t)unit, &n) == ESP_OK) ? (uint32_t)n : 0u;
 }
 

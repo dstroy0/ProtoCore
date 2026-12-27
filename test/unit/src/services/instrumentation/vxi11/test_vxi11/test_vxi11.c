@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the VXI-11 codec over ONC RPC / XDR (services/instrumentation/vxi11/vxi11.h).
@@ -26,7 +26,7 @@ void tearDown(void)
 }
 
 // Write one big-endian XDR word into a hand-built buffer.
-static size_t put(uint8_t *p, size_t o, uint32_t v)
+static embed_word put(uint8_t *p, embed_word o, uint32_t v)
 {
     p[o] = (uint8_t)(v >> 24);
     p[o + 1] = (uint8_t)(v >> 16);
@@ -37,9 +37,9 @@ static size_t put(uint8_t *p, size_t o, uint32_t v)
 
 // RFC 5531 sec 9: an accepted reply is xid, REPLY(1), MSG_ACCEPTED(0), then the verifier
 // (opaque_auth: flavor + counted body), then accept_stat, then the procedure results.
-static size_t reply_head(uint8_t *p, uint32_t xid, uint32_t accept_stat)
+static embed_word reply_head(uint8_t *p, uint32_t xid, uint32_t accept_stat)
 {
-    size_t o = 0;
+    embed_word o = 0;
     o = put(p, o, xid);
     o = put(p, o, 1); // msg_type REPLY
     o = put(p, o, 0); // reply_stat MSG_ACCEPTED
@@ -75,7 +75,7 @@ void test_destroy_link_call_is_byte_exact(void)
                                      0x00, 0x00, 0x00, 0x17, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
                                      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07};
     uint8_t buf[64];
-    size_t n = protocore_vxi11_build_destroy_link(buf, sizeof(buf), 0xDEADBEEFu, 7);
+    embed_word n = protocore_vxi11_build_destroy_link(buf, sizeof(buf), 0xDEADBEEFu, 7);
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
 }
@@ -93,8 +93,8 @@ void test_rfc1833_getport_call_is_byte_exact(void)
                                      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0x07, 0xAF,
                                      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00};
     uint8_t buf[80];
-    size_t n = protocore_vxi11_build_getport(buf, sizeof(buf), 1, PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS,
-                                             PROTOCORE_RPC_PROTO_TCP);
+    embed_word n = protocore_vxi11_build_getport(buf, sizeof(buf), 1, PROTOCORE_VXI11_CORE_PROG,
+                                                 PROTOCORE_VXI11_CORE_VERS, PROTOCORE_RPC_PROTO_TCP);
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
 
@@ -157,7 +157,7 @@ void test_create_link_call_pads_the_device_string(void)
         0x00, 0x00, 0x27, 0x10,                                                             // lock_timeout 10000
         0x00, 0x00, 0x00, 0x05, 'i',  'n',  's',  't',  '0',  0x00, 0x00, 0x00};            // "inst0" + 3 pad
     uint8_t buf[96];
-    size_t n = protocore_vxi11_build_create_link(buf, sizeof(buf), 2, 1234, EMBED_FALSE, 10000, "inst0");
+    embed_word n = protocore_vxi11_build_create_link(buf, sizeof(buf), 2, 1234, EMBED_FALSE, 10000, "inst0");
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
 }
@@ -168,11 +168,11 @@ void test_device_write_parameter_order(void)
 {
     static const uint8_t SCPI[] = {'*', 'I', 'D', 'N', '?', '\n'};
     uint8_t buf[96];
-    size_t n = protocore_vxi11_build_device_write(buf, sizeof(buf), 3, 7, 2000, 10000, PROTOCORE_VXI11_FLAG_END, SCPI,
-                                                  sizeof(SCPI));
+    embed_word n = protocore_vxi11_build_device_write(buf, sizeof(buf), 3, 7, 2000, 10000, PROTOCORE_VXI11_FLAG_END,
+                                                      SCPI, sizeof(SCPI));
     TEST_ASSERT_EQUAL_UINT(72u, n);
 
-    size_t o = 44;
+    embed_word o = 44;
     static const uint8_t LID[4] = {0, 0, 0, 7};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(LID, buf + o, 4);
     static const uint8_t IO_TMO[4] = {0, 0, 0x07, 0xD0}; // 2000
@@ -196,8 +196,8 @@ void test_device_write_parameter_order(void)
 void test_device_read_parameter_order(void)
 {
     uint8_t buf[96];
-    size_t n = protocore_vxi11_build_device_read(buf, sizeof(buf), 4, 7, 4096, 2000, 10000,
-                                                 PROTOCORE_VXI11_FLAG_TERMCHRSET, '\n');
+    embed_word n = protocore_vxi11_build_device_read(buf, sizeof(buf), 4, 7, 4096, 2000, 10000,
+                                                     PROTOCORE_VXI11_FLAG_TERMCHRSET, '\n');
     TEST_ASSERT_EQUAL_UINT(44u + 24u, n);
 
     static const uint8_t PARAMS[24] = {0, 0, 0,    7,     // lid
@@ -222,17 +222,17 @@ void test_generic_parms_calls_share_a_layout(void)
                                        0, 0, 0x07, 0xD0}; // io_timeout 2000
     static const struct
     {
-        size_t (*build)(uint8_t *, size_t, uint32_t, int32_t, uint32_t, uint32_t, uint32_t);
+        embed_word (*build)(uint8_t *, embed_word, uint32_t, int32_t, uint32_t, uint32_t, uint32_t);
         uint8_t proc;
     } CASES[] = {
         {protocore_vxi11_build_device_readstb, 13},
         {protocore_vxi11_build_device_trigger, 14},
         {protocore_vxi11_build_device_clear, 15},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t buf[96];
-        size_t n = CASES[i].build(buf, sizeof(buf), 5, 7, PROTOCORE_VXI11_FLAG_WAITLOCK, 10000, 2000);
+        embed_word n = CASES[i].build(buf, sizeof(buf), 5, 7, PROTOCORE_VXI11_FLAG_WAITLOCK, 10000, 2000);
         TEST_ASSERT_EQUAL_UINT(60u, n);
         TEST_ASSERT_EQUAL_HEX8(CASES[i].proc, buf[27]);
         TEST_ASSERT_EQUAL_HEX8_ARRAY(PARAMS, buf + 44, 16);
@@ -244,12 +244,12 @@ void test_generic_parms_calls_share_a_layout(void)
 void test_rfc5531_accepted_reply_header(void)
 {
     uint8_t rpc[64];
-    size_t o = reply_head(rpc, 0xDEADBEEFu, PROTOCORE_RPC_ACCEPT_SUCCESS);
+    embed_word o = reply_head(rpc, 0xDEADBEEFu, PROTOCORE_RPC_ACCEPT_SUCCESS);
     TEST_ASSERT_EQUAL_UINT(24u, o);
 
     uint32_t xid = 0;
     uint32_t astat = 0xFF;
-    size_t off = 0;
+    embed_word off = 0;
     TEST_ASSERT_TRUE(protocore_rpc_parse_reply(rpc, o, &xid, &astat, &off));
     TEST_ASSERT_EQUAL_HEX32(0xDEADBEEFu, xid);
     TEST_ASSERT_EQUAL_UINT32(0u, astat);
@@ -267,7 +267,7 @@ void test_rfc5531_accepted_reply_header(void)
     TEST_ASSERT_TRUE(protocore_rpc_parse_reply(rpc, o, &xid, &astat, &off));
 
     // every prefix short of the whole header is refused and not read past
-    for (size_t shorter = 0; shorter < o; shorter++)
+    for (embed_word shorter = 0; shorter < o; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_rpc_parse_reply(rpc, shorter, &xid, &astat, &off));
     }
@@ -279,7 +279,7 @@ void test_rfc5531_accepted_reply_header(void)
 void test_a_non_success_accept_stat_yields_no_results(void)
 {
     uint8_t rpc[64];
-    size_t o = reply_head(rpc, 1, 1); // PROG_UNAVAIL
+    embed_word o = reply_head(rpc, 1, 1); // PROG_UNAVAIL
     o = put(rpc, o, 0);
     Vxi11CreateLinkResp cl;
     Vxi11WriteResp wr;
@@ -302,7 +302,7 @@ void test_getport_reply(void)
 {
     uint8_t rpc[64];
     uint32_t port = 0xFFFF;
-    size_t o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
+    embed_word o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
     o = put(rpc, o, 9009);
     TEST_ASSERT_TRUE(protocore_vxi11_parse_getport_resp(rpc, o, &port));
     TEST_ASSERT_EQUAL_UINT32(9009u, port);
@@ -321,7 +321,7 @@ void test_create_link_reply(void)
 {
     uint8_t rpc[64];
     Vxi11CreateLinkResp r;
-    size_t o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
+    embed_word o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
     o = put(rpc, o, 0);       // error: no error
     o = put(rpc, o, 42);      // lid
     o = put(rpc, o, 703);     // abortPort
@@ -332,7 +332,7 @@ void test_create_link_reply(void)
     TEST_ASSERT_EQUAL_UINT32(703u, r.abort_port);
     TEST_ASSERT_EQUAL_UINT32(1048576u, r.max_recv_size);
 
-    for (size_t shorter = 24; shorter < o; shorter++)
+    for (embed_word shorter = 24; shorter < o; shorter++)
     {
         TEST_ASSERT_FALSE(protocore_vxi11_parse_create_link_resp(rpc, shorter, &r));
     }
@@ -345,7 +345,7 @@ void test_device_read_reply(void)
 {
     uint8_t rpc[64];
     Vxi11ReadResp r;
-    size_t o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
+    embed_word o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
     o = put(rpc, o, 0);
     o = put(rpc, o, PROTOCORE_VXI11_REASON_CHR | PROTOCORE_VXI11_REASON_END);
     o = put(rpc, o, 5); // opaque length
@@ -378,7 +378,7 @@ void test_write_and_readstb_replies(void)
     Vxi11WriteResp w;
     Vxi11ReadStbResp s;
 
-    size_t o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
+    embed_word o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
     o = put(rpc, o, 0);
     o = put(rpc, o, 6);
     TEST_ASSERT_TRUE(protocore_vxi11_parse_write_resp(rpc, o, &w));
@@ -398,7 +398,7 @@ void test_bare_device_error_reply(void)
 {
     uint8_t rpc[64];
     int32_t err = 0;
-    size_t o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
+    embed_word o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
     o = put(rpc, o, (uint32_t)PROTOCORE_VXI11_ERR_INVALID_LINK);
     TEST_ASSERT_TRUE(protocore_vxi11_parse_error_resp(rpc, o, &err));
     TEST_ASSERT_EQUAL_INT32(4, err);
@@ -423,12 +423,12 @@ void test_error_codes_have_distinct_descriptions(void)
     TEST_ASSERT_EQUAL_INT32(17, PROTOCORE_VXI11_ERR_IO_ERROR);
     TEST_ASSERT_EQUAL_INT32(23, PROTOCORE_VXI11_ERR_ABORT);
 
-    for (size_t i = 0; i < sizeof(CODES) / sizeof(CODES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CODES) / sizeof(CODES[0]); i++)
     {
         const char *a = protocore_vxi11_error_str(CODES[i]);
         TEST_ASSERT_NOT_NULL(a);
         TEST_ASSERT_TRUE(a[0] != '\0');
-        for (size_t j = i + 1; j < sizeof(CODES) / sizeof(CODES[0]); j++)
+        for (embed_word j = i + 1; j < sizeof(CODES) / sizeof(CODES[0]); j++)
         {
             TEST_ASSERT_TRUE(
                 (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (a), .other = (protocore_vxi11_error_str(CODES[j])),
@@ -482,11 +482,11 @@ void test_builders_refuse_a_short_buffer(void)
 void test_an_opaque_length_near_two_to_the_32_is_refused(void)
 {
     static const uint32_t LENGTHS[3] = {0xFFFFFFFCu, 0xFFFFFFFFu, 5u};
-    for (size_t k = 0u; k < 3u; k++)
+    for (embed_word k = 0u; k < 3u; k++)
     {
         uint8_t rpc[64];
         Vxi11ReadResp r;
-        size_t o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
+        embed_word o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
         o = put(rpc, o, 0);
         o = put(rpc, o, PROTOCORE_VXI11_REASON_END);
         o = put(rpc, o, LENGTHS[k]);
@@ -500,7 +500,7 @@ void test_an_opaque_length_near_two_to_the_32_is_refused(void)
 void test_each_error_code_has_a_text(void)
 {
     static const int32_t CODES[] = {0, 1, 3, 4, 5, 6, 8, 9, 11, 12, 15, 17, 21, 23, 29};
-    for (size_t i = 0u; i < sizeof(CODES) / sizeof(CODES[0]); i++)
+    for (embed_word i = 0u; i < sizeof(CODES) / sizeof(CODES[0]); i++)
     {
         const char *const at = protocore_vxi11_error_str(CODES[i]);
         TEST_ASSERT_FALSE(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = at, .other = "unknown error",
@@ -512,7 +512,7 @@ void test_each_error_code_has_a_text(void)
 void test_results_that_the_caller_does_not_need(void)
 {
     uint8_t rpc[64];
-    size_t o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
+    embed_word o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
     o = put(rpc, o, 0);
     o = put(rpc, o, 0);
     TEST_ASSERT_TRUE(protocore_rpc_parse_reply(rpc, o, NULL, NULL, NULL));
@@ -524,8 +524,8 @@ void test_results_that_the_caller_does_not_need(void)
     TEST_ASSERT_FALSE(protocore_vxi11_parse_readstb_resp(rpc, o, NULL));
 }
 
-// No device name and no data are opaques of zero octets. A length near the top of size_t does not wrap the test of the
-// buffer, and the builder then copies nothing.
+// No device name and no data are opaques of zero octets. A length near the top of embed_word does not wrap the test of
+// the buffer, and the builder then copies nothing.
 void test_an_empty_and_a_huge_opaque(void)
 {
     static const uint8_t D[4] = {1, 2, 3, 4};
@@ -533,7 +533,8 @@ void test_an_empty_and_a_huge_opaque(void)
     TEST_ASSERT_EQUAL_UINT(60u, protocore_vxi11_build_create_link(buf, sizeof(buf), 1, 1, EMBED_TRUE, 0, NULL));
     TEST_ASSERT_EQUAL_HEX8(1u, buf[51]); // lockDevice
     TEST_ASSERT_EQUAL_UINT(64u, protocore_vxi11_build_device_write(buf, sizeof(buf), 1, 1, 0, 0, 0, NULL, 0));
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, sizeof(buf), 1, 1, 0, 0, 0, D, SIZE_MAX - 60u));
+    TEST_ASSERT_EQUAL_UINT(
+        0u, protocore_vxi11_build_device_write(buf, sizeof(buf), 1, 1, 0, 0, 0, D, PROTOCORE_WORD_MAX - 60u));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, 63u, 1, 1, 0, 0, 0, D, sizeof(D)));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, 0u, 1, 1, 0, 0, 0, D, sizeof(D)));
 }

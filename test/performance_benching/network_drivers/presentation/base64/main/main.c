@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the base64 codec (network_drivers/presentation/codec/base64):
@@ -12,7 +12,7 @@ static uint8_t base64_work[16]; // the borrow an entry takes; Base64 never reads
 void dbench_run(void)
 {
     static uint8_t src[1024];
-    for (size_t i = 0; i < sizeof(src); i++)
+    for (embed_word i = 0; i < sizeof(src); i++)
     {
         src[i] = (uint8_t)(i * 31 + 7);
     }
@@ -21,7 +21,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("base64");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         DBENCH_BULK("Base64.encode (1 KiB)", 100000, 1024, {
             Base64V.encode_args.src = src;
             Base64V.encode_args.src_len = 1024;

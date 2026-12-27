@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the FTP client wire codec (RFC 959 + RFC 2428). It covers protocore_ftp_build_command,
@@ -26,11 +26,11 @@ int main(void)
 {
     // A multiline FEAT reply (RFC 959 4.2): 211- head, continuation lines, 211<SP>End terminator.
     const char feat[] = "211-Features:\r\n PASV\r\n SIZE\r\n MDTM\r\n211 End\r\n";
-    const size_t featlen = sizeof(feat) - 1;
+    const embed_word featlen = sizeof(feat) - 1;
 
     // A 227 passive-mode reply with the (h1,h2,h3,h4,p1,p2) data address.
     const char pasv[] = "227 Entering Passive Mode (192,168,1,223,201,54).\r\n";
-    const size_t pasvlen = sizeof(pasv) - 1;
+    const embed_word pasvlen = sizeof(pasv) - 1;
 
     char cmd[128];
     FtpV.build_command_args.buf = cmd;
@@ -38,13 +38,13 @@ int main(void)
     FtpV.build_command_args.verb = "STOR";
     FtpV.build_command_args.arg = "protocore_rig.txt";
     Ftp.build_command(ftp_work);
-    size_t clen = FtpV.n;
+    embed_word clen = FtpV.n;
 
     hbench_header();
 
     // build a STOR command line.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         FtpV.build_command_args.buf = cmd;
         FtpV.build_command_args.cap = sizeof(cmd);
@@ -63,7 +63,7 @@ int main(void)
             2000000,
             {
                 int code = 0;
-                size_t used = 0;
+                embed_word used = 0;
                 FtpV.parse_reply_args.buf = feat;
                 FtpV.parse_reply_args.len = featlen;
                 FtpV.parse_reply_args.code = &code;

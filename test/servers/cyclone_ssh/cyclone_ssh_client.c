@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 // Test tooling only, NOT part of the library; builds against Oryx CycloneSSH/CycloneCRYPTO
 // (GPLv2), fetched at run time by run_interop.sh - never vendored here.
@@ -47,15 +47,15 @@ static const char *g_password = NULL; // non-NULL => password auth
 static char g_privkey_text[KEY_FILE_MAX + 1u];
 static char g_pubkey_text[KEY_FILE_MAX + 1u];
 static char *g_privkey = NULL; // non-NULL => public-key auth
-static size_t g_privkey_len = 0;
+static embed_word g_privkey_len = 0;
 static char *g_pubkey = NULL;
 static int g_echo_mode = 0; // --echo: write a token + read the echo (our server) vs exec+read (OpenSSH)
-static size_t g_pubkey_len = 0;
+static embed_word g_pubkey_len = 0;
 
 // Accept whatever host key the server presents. This is an interop test, not a trust decision;
 // the exchange-hash signature over the host key is still verified by CycloneSSH. Thus the peer is
 // still cryptographically authenticated as the holder of that key.
-static error_t host_key_verify_cb(SshConnection *connection, const uint8_t *hostKey, size_t hostKeyLen)
+static error_t host_key_verify_cb(SshConnection *connection, const uint8_t *hostKey, embed_word hostKeyLen)
 {
     (void)connection;
     (void)hostKey;
@@ -155,7 +155,7 @@ static int seed_prng(void)
 
 // Read the whole file at @p path into @p buf, KEY_FILE_MAX octets at most, and terminate it. NULL where the file does
 // not open, does not read whole, or passes KEY_FILE_MAX.
-static char *read_file(const char *path, char *buf, size_t *len)
+static char *read_file(const char *path, char *buf, embed_word *len)
 {
     const intptr_t f = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
     if (f == -1)
@@ -170,7 +170,7 @@ static char *read_file(const char *path, char *buf, size_t *len)
     }
     protocore_platform_file_close(f);
     buf[sz] = '\0';
-    *len = (size_t)sz;
+    *len = (embed_word)sz;
     return buf;
 }
 
@@ -211,7 +211,7 @@ int main(int argc, char **argv)
     int port;
     char cmd[128];
     char out[2048];
-    size_t total = 0;
+    embed_word total = 0;
     int32_t exitStatus;
     int ok;
 
@@ -396,14 +396,14 @@ int main(int argc, char **argv)
     //          does not execute commands).
     char token[64];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(token), .cap = (size_t)(sizeof(token)),
+        numer.build, NumerosCfg, .out = (char *)(token), .cap = (embed_word)(sizeof(token)),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("cyclone-interop-") - 1u), "cyclone-interop-"},
                                      MMGR_I64,
                                      MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)((long)getpid()))}, .nvals = 1u));
     if (g_echo_mode)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(cmd), .cap = (size_t)(sizeof(cmd)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(cmd), .cap = (embed_word)(sizeof(cmd)),
                          .spec =
                              (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("echo") - 1u), "echo"}, MMGR_END},
                          .vals = NULL, .nvals = 0u));
@@ -411,7 +411,7 @@ int main(int argc, char **argv)
     else
     {
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(cmd), .cap = (size_t)(sizeof(cmd)),
+            numer.build, NumerosCfg, .out = (char *)(cmd), .cap = (embed_word)(sizeof(cmd)),
             .spec =
                 (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("echo ") - 1u), "echo "}, MMGR_STR, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(token))}, .nvals = 1u));
@@ -445,10 +445,10 @@ int main(int argc, char **argv)
 
     if (g_echo_mode)
     {
-        size_t written = 0;
+        embed_word written = 0;
         char line[80];
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(line), .cap = (size_t)(sizeof(line)),
+            numer.build, NumerosCfg, .out = (char *)(line), .cap = (embed_word)(sizeof(line)),
             .spec = (const mmgr_field[]){MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(token))}, .nvals = 1u));
         error = shellClientWriteStream(
@@ -512,8 +512,8 @@ int main(int argc, char **argv)
     shellClientDisconnect(&ctx);
     shellClientDeinit(&ctx);
 
-    ok = (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                      .other = ("cyclone-interop-"), .other_cap = MMGR_CARCER_MAX)) != NULL);
+    ok = (((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                             .other = ("cyclone-interop-"), .other_cap = MMGR_CARCER_MAX)) != NULL);
     if (!ok)
     {
         protocore_console_put(

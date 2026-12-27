@@ -12,7 +12,7 @@ sketch owns the sockets, and runs the standard session.
 The instrument channel is on a **dynamic** port. Thus you first ask the portmapper (TCP 111):
 
 ```cpp
-size_t n = protocore_vxi11_build_getport(req, sizeof(req), 1,
+embed_word n = protocore_vxi11_build_getport(req, sizeof(req), 1,
                                    PROTOCORE_VXI11_CORE_PROG, PROTOCORE_VXI11_CORE_VERS, PROTOCORE_RPC_PROTO_TCP);
 // ...send, read the reply...
 uint32_t core_port;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PQ/T hybrid key exchanges of the SSH transport in its KEXINIT. The kex_algorithms list of RFC 4253
@@ -52,7 +52,7 @@ static uint8_t s_kexinit[2048];
 // The first_kex_packet_follows byte of the next KEXINIT of the client, and the number of bytes that the parse gets.
 // A cut of 0 gives the parse the whole message.
 static uint8_t s_guess;
-static size_t s_cut;
+static embed_word s_cut;
 
 void setUp(void)
 {
@@ -94,7 +94,7 @@ static void assert_kex_list_is_want(embed_bool as_client)
     TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXINIT, s_out[0]);
     const uint32_t len = get_u32(s_out + 17u);
-    const size_t want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_want, .cap = sizeof(s_want));
+    const embed_word want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_want, .cap = sizeof(s_want));
     TEST_ASSERT_EQUAL_UINT32(want_len, len);
     TEST_ASSERT_EQUAL_CHAR_ARRAY(s_want, (const char *)(s_out + 21u), want_len);
 }
@@ -105,7 +105,7 @@ static void want_of(const char *classical, embed_bool as_client)
 {
     const char *const indicator =
         as_client ? "ext-info-c,kex-strict-c-v00@openssh.com" : "ext-info-s,kex-strict-s-v00@openssh.com";
-    size_t at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want, .src = HYBRIDS, .cap = sizeof(s_want));
+    embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want, .src = HYBRIDS, .cap = sizeof(s_want));
     at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want + at, .src = classical, .cap = sizeof(s_want) - at);
     (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_want + at, .src = indicator, .cap = sizeof(s_want) - at);
 }
@@ -116,14 +116,14 @@ static int server_parses(const char *kex)
 {
     static const uint8_t SEED[32] = {0x11};
     s_lists[0] = kex;
-    size_t n = 0u;
+    embed_word n = 0u;
     s_kexinit[n] = SSH_MSG_KEXINIT;
     n++;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_kexinit + n, .val = 0x33, .bytes = 16u);
     n += 16u;
-    for (size_t k = 0u; k < KEXINIT_LISTS; k++)
+    for (embed_word k = 0u; k < KEXINIT_LISTS; k++)
     {
-        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_lists[k], .cap = 256u);
+        const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_lists[k], .cap = 256u);
         put_u32(s_kexinit + n, (uint32_t)len);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kexinit + n + 4u, .src = s_lists[k], .bytes = len);
         n += 4u + len;
@@ -269,7 +269,7 @@ static uint8_t s_sntrup_sk[IDEMIP_SNTRUP761_SECRET_LEN];
 // run. sntrup761 has no key from one octet that repeats, because that polynomial has no inverse.
 static embed_bool fixed_octets(uint8_t *out, size_t len)
 {
-    for (size_t at = 0u; at < len; at++)
+    for (embed_word at = 0u; at < len; at++)
     {
         s_draw ^= s_draw << 13;
         s_draw ^= s_draw >> 17;
@@ -281,7 +281,7 @@ static embed_bool fixed_octets(uint8_t *out, size_t len)
 
 // Write the init of a client with a KEM key of @p kem_len bytes. The key comes from ML-KEM when @p kem_len is the
 // size of its key, and from sntrup761 otherwise. Q_C is the X25519 public of a fixed scalar. Returns the length.
-static size_t client_init(size_t kem_len)
+static embed_word client_init(embed_word kem_len)
 {
     static const uint8_t SCALAR[32] = {0x65, 0x01};
     s_draw = 0x21212121u;
@@ -301,7 +301,7 @@ static size_t client_init(size_t kem_len)
 
 // The server negotiates @p kex, makes its X25519 share, and then answers @p len bytes of s_init. The result is the
 // result of the reply.
-static int server_replies(const char *kex, size_t len)
+static int server_replies(const char *kex, embed_word len)
 {
     TEST_ASSERT_EQUAL_INT(0, server_parses(kex));
     SshTransportV.slot = 0;
@@ -321,7 +321,7 @@ static int server_replies(const char *kex, size_t len)
 // holds the ML-KEM ciphertext and Q_S. The decapsulation of the client gives the same K_PQ as the server.
 void test_the_server_answers_an_mlkem768x25519_init(void)
 {
-    const size_t len = client_init(IDEMIP_ML_KEM_PUBLIC_LEN);
+    const embed_word len = client_init(IDEMIP_ML_KEM_PUBLIC_LEN);
     TEST_ASSERT_EQUAL_INT(0, server_replies("mlkem768x25519-sha256", len));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXDH_REPLY, s_reply[0]);
     TEST_ASSERT_TRUE(SshTransportV.out_args.out_len > IDEMIP_ML_KEM_CIPHER_LEN + 32u);
@@ -331,7 +331,7 @@ void test_the_server_answers_an_mlkem768x25519_init(void)
 // message. It also refuses a KEM key that fails the FIPS 203 modulus check, and a Q_C of low order.
 void test_the_server_refuses_a_bad_mlkem768x25519_init(void)
 {
-    const size_t len = client_init(IDEMIP_ML_KEM_PUBLIC_LEN);
+    const embed_word len = client_init(IDEMIP_ML_KEM_PUBLIC_LEN);
     TEST_ASSERT_EQUAL_INT(-1, server_replies("mlkem768x25519-sha256", 4u));
     s_init[0] = SSH_MSG_KEXINIT;
     TEST_ASSERT_EQUAL_INT(-1, server_replies("mlkem768x25519-sha256", len));
@@ -349,7 +349,7 @@ void test_the_server_refuses_a_bad_mlkem768x25519_init(void)
 // The server answers a well formed sntrup761x25519 init. Its S_REPLY holds the sntrup761 ciphertext and Q_S.
 void test_the_server_answers_an_sntrup761x25519_init(void)
 {
-    const size_t len = client_init(IDEMIP_SNTRUP761_PUBLIC_LEN);
+    const embed_word len = client_init(IDEMIP_SNTRUP761_PUBLIC_LEN);
     TEST_ASSERT_EQUAL_INT(0, server_replies("sntrup761x25519-sha512@openssh.com", len));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXDH_REPLY, s_reply[0]);
     TEST_ASSERT_TRUE(SshTransportV.out_args.out_len > IDEMIP_SNTRUP761_CIPHER_LEN + 32u);
@@ -359,7 +359,7 @@ void test_the_server_answers_an_sntrup761x25519_init(void)
 // also refuses a length past the message, or a Q_C of low order.
 void test_the_server_refuses_a_bad_sntrup761x25519_init(void)
 {
-    const size_t len = client_init(IDEMIP_SNTRUP761_PUBLIC_LEN);
+    const embed_word len = client_init(IDEMIP_SNTRUP761_PUBLIC_LEN);
     TEST_ASSERT_EQUAL_INT(-1, server_replies("sntrup761x25519-sha512@openssh.com", 4u));
     s_init[0] = SSH_MSG_KEXINIT;
     TEST_ASSERT_EQUAL_INT(-1, server_replies("sntrup761x25519-sha512@openssh.com", len));
@@ -376,8 +376,8 @@ void test_the_server_refuses_a_bad_sntrup761x25519_init(void)
 void test_a_cut_kexinit_fails_at_each_length(void)
 {
     TEST_ASSERT_EQUAL_INT(0, server_parses("mlkem768x25519-sha256"));
-    const size_t whole = SshTransportV.pkt.len;
-    for (size_t cut = 1u + 16u; cut < whole; cut++)
+    const embed_word whole = SshTransportV.pkt.len;
+    for (embed_word cut = 1u + 16u; cut < whole; cut++)
     {
         s_cut = cut;
         TEST_ASSERT_EQUAL_INT(-1, server_parses("mlkem768x25519-sha256"));
@@ -386,7 +386,7 @@ void test_a_cut_kexinit_fails_at_each_length(void)
 
 // The client side of a hybrid takes S_REPLY: the ciphertext of @p ct_len octets, then Q_S. Each fault below gives no
 // K: a wrong length, no work region, no KEM secret key, and a Q_S of low order (RFC 7748 sec 6.1).
-static void client_refuses_each_bad_reply(SshKexAlg alg, size_t ct_len, const uint8_t *kem_secret)
+static void client_refuses_each_bad_reply(SshKexAlg alg, embed_word ct_len, const uint8_t *kem_secret)
 {
     static const uint8_t SCALAR[32] = {0x65, 0x01};
     static uint8_t s_k[256];

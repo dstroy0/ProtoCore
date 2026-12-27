@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,7 +23,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const uint8_t *s; ///< the octets
-    size_t n;         ///< how many
+    embed_word n;     ///< how many
 } Utf8Args;
 
 /** @brief A text, and the place of its UTF-16LE form. */
@@ -31,7 +31,7 @@ typedef struct
 {
     const char *text; ///< the text in UTF-8, up to its NUL. NULL is a text of no octets.
     uint8_t *out;     ///< the place of the result. With NULL, the call counts the octets and writes none.
-    size_t cap;       ///< the octets at @p out
+    embed_word cap;   ///< the octets at @p out
     embed_bool upper; ///< give each letter in upper case
 } Utf16Args;
 
@@ -57,7 +57,7 @@ typedef struct
 {
     Utf8Args args;
     Utf16Args utf16_args;
-    size_t n;
+    embed_word n;
     embed_bool ok;
 } Utf8Vars;
 

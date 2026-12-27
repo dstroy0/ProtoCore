@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,7 +18,7 @@ EMBED_BEGIN_DECLS
 // Write one logical segment (class/instance/attribute) for @p id; 8-bit when it fits, else
 // 16-bit (segment byte + pad + LE value). Returns the octets written (2 or 4), or 0 if it
 // does not fit in [p, p+cap).
-static size_t write_segment(uint8_t *p, size_t cap, uint8_t logical_type, uint16_t id)
+static embed_word write_segment(uint8_t *p, embed_word cap, uint8_t logical_type, uint16_t id)
 {
     if (id <= 0xFF)
     {
@@ -54,7 +54,7 @@ void protocore_cip_build_epath(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = CipV.build_epath_args.buf;
-    size_t cap = CipV.build_epath_args.cap;
+    embed_word cap = CipV.build_epath_args.cap;
     uint16_t class_id = CipV.build_epath_args.class_id;
     uint16_t instance_id = CipV.build_epath_args.instance_id;
     uint16_t attribute_id = CipV.build_epath_args.attribute_id;
@@ -65,8 +65,8 @@ void protocore_cip_build_epath(const uint8_t *work)
         CipV.n = 0;
         return;
     }
-    size_t p = 0;
-    size_t s = write_segment(buf + p, cap - p, CIP_SEG_CLASS, class_id);
+    embed_word p = 0;
+    embed_word s = write_segment(buf + p, cap - p, CIP_SEG_CLASS, class_id);
     if (!s)
     {
         CipV.n = 0;
@@ -97,12 +97,12 @@ void protocore_cip_build_request(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = CipV.build_request_args.buf;
-    size_t cap = CipV.build_request_args.cap;
+    embed_word cap = CipV.build_request_args.cap;
     uint8_t service = CipV.build_request_args.service;
     const uint8_t *epath = CipV.build_request_args.epath;
-    size_t epath_len = CipV.build_request_args.epath_len;
+    embed_word epath_len = CipV.build_request_args.epath_len;
     const uint8_t *data = CipV.build_request_args.data;
-    size_t data_len = CipV.build_request_args.data_len;
+    embed_word data_len = CipV.build_request_args.data_len;
 
     // EPATH must be whole 16-bit words and fit the 1-octet word count.
     if (!buf || !epath || (epath_len & 1) || (epath_len / 2) > 0xFF || (data_len && !data))
@@ -110,13 +110,13 @@ void protocore_cip_build_request(const uint8_t *work)
         CipV.n = 0;
         return;
     }
-    size_t total = 2 + epath_len + data_len; // service + path size + EPATH + data
+    embed_word total = 2 + epath_len + data_len; // service + path size + EPATH + data
     if (total > cap)
     {
         CipV.n = 0;
         return;
     }
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = service;
     buf[p++] = (uint8_t)(epath_len / 2); // path size in words
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + p, .src = epath, .bytes = epath_len);
@@ -132,7 +132,7 @@ void protocore_cip_build_request(const uint8_t *work)
 void protocore_cip_build_get_attr_single(const uint8_t *work)
 {
     uint8_t *buf = CipV.build_get_attr_single_args.buf;
-    size_t cap = CipV.build_get_attr_single_args.cap;
+    embed_word cap = CipV.build_get_attr_single_args.cap;
     uint16_t class_id = CipV.build_get_attr_single_args.class_id;
     uint16_t instance_id = CipV.build_get_attr_single_args.instance_id;
     uint16_t attribute_id = CipV.build_get_attr_single_args.attribute_id;
@@ -146,7 +146,7 @@ void protocore_cip_build_get_attr_single(const uint8_t *work)
     CipV.build_epath_args.with_attribute = EMBED_TRUE;
     protocore_cip_build_epath(work);
     CipV.build_epath_args.buf = NULL;
-    size_t elen = CipV.n;
+    embed_word elen = CipV.n;
     if (!elen)
     {
         CipV.n = 0;
@@ -166,7 +166,7 @@ void protocore_cip_build_get_attr_single(const uint8_t *work)
 void protocore_cip_build_get_attr_all(const uint8_t *work)
 {
     uint8_t *buf = CipV.build_get_attr_all_args.buf;
-    size_t cap = CipV.build_get_attr_all_args.cap;
+    embed_word cap = CipV.build_get_attr_all_args.cap;
     uint16_t class_id = CipV.build_get_attr_all_args.class_id;
     uint16_t instance_id = CipV.build_get_attr_all_args.instance_id;
 
@@ -179,7 +179,7 @@ void protocore_cip_build_get_attr_all(const uint8_t *work)
     CipV.build_epath_args.with_attribute = EMBED_FALSE;
     protocore_cip_build_epath(work);
     CipV.build_epath_args.buf = NULL;
-    size_t elen = CipV.n;
+    embed_word elen = CipV.n;
     if (!elen)
     {
         CipV.n = 0;
@@ -199,12 +199,12 @@ void protocore_cip_build_get_attr_all(const uint8_t *work)
 void protocore_cip_build_set_attr_single(const uint8_t *work)
 {
     uint8_t *buf = CipV.build_set_attr_single_args.buf;
-    size_t cap = CipV.build_set_attr_single_args.cap;
+    embed_word cap = CipV.build_set_attr_single_args.cap;
     uint16_t class_id = CipV.build_set_attr_single_args.class_id;
     uint16_t instance_id = CipV.build_set_attr_single_args.instance_id;
     uint16_t attribute_id = CipV.build_set_attr_single_args.attribute_id;
     const uint8_t *value = CipV.build_set_attr_single_args.value;
-    size_t value_len = CipV.build_set_attr_single_args.value_len;
+    embed_word value_len = CipV.build_set_attr_single_args.value_len;
 
     uint8_t epath[12];
     CipV.build_epath_args.buf = epath;
@@ -215,7 +215,7 @@ void protocore_cip_build_set_attr_single(const uint8_t *work)
     CipV.build_epath_args.with_attribute = EMBED_TRUE;
     protocore_cip_build_epath(work);
     CipV.build_epath_args.buf = NULL;
-    size_t elen = CipV.n;
+    embed_word elen = CipV.n;
     if (!elen)
     {
         CipV.n = 0;
@@ -236,7 +236,7 @@ void protocore_cip_parse_response(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = CipV.parse_response_args.buf;
-    size_t len = CipV.parse_response_args.len;
+    embed_word len = CipV.parse_response_args.len;
     CipResponse *out = CipV.parse_response_args.out;
 
     if (!buf || !out || len < 4) // service + reserved + general status + additional-status size
@@ -247,7 +247,7 @@ void protocore_cip_parse_response(const uint8_t *work)
     out->service = buf[0];
     out->general_status = buf[2];
     uint8_t addl_words = buf[3];
-    size_t data_start = 4 + (size_t)addl_words * 2;
+    embed_word data_start = 4 + (embed_word)addl_words * 2;
     if (data_start > len)
     {
         CipV.ok = EMBED_FALSE;

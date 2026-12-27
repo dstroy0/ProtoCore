@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -336,14 +336,14 @@ void protocore_http_path_matches(const uint8_t *work)
 
     // Prefix match: compare all text before the '*'. A first difference AT the bound means that the whole prefix
     // agrees. The scan returns that when it finds no difference.
-    size_t prefix_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = route, .cap = MAX_PATH_LEN) - 1;
+    embed_word prefix_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = route, .cap = MAX_PATH_LEN) - 1;
     HttpV.ok = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = route, .other = req_path, .cap = prefix_len,
                           .ci = EMBED_FALSE) == prefix_len;
 }
 
 // Record one `:name` path parameter (key from the route segment, value from the path segment).
 // No-op once the param table is full.
-static void capture_path_param(HttpReq *req, const char *key, size_t klen, const char *val, size_t vlen)
+static void capture_path_param(HttpReq *req, const char *key, embed_word klen, const char *val, embed_word vlen)
 {
     if (req->path_param_count >= MAX_PATH_PARAMS)
     {
@@ -393,13 +393,13 @@ void protocore_http_match_path_params(const uint8_t *work)
         {
             r++;
         }
-        size_t rlen = (size_t)(r - rseg);
+        embed_word rlen = (embed_word)(r - rseg);
         const char *pseg = p;
         while (*p && *p != '/')
         {
             p++;
         }
-        size_t plen = (size_t)(p - pseg);
+        embed_word plen = (embed_word)(p - pseg);
 
         if (rlen > 0 && rseg[0] == ':')
         {
@@ -436,7 +436,7 @@ void protocore_http_allow_append(const uint8_t *work)
 {
     (void)work;
     char *buf = HttpV.allow.buf;
-    const size_t cap = HttpV.allow.cap;
+    const embed_word cap = HttpV.allow.cap;
     const char *m = HttpV.method_args.token;
     // method_name() hands back one of the seven method literals. Thus the longest of them is the
     // bound on @p m - the Allow buffer's capacity is the bound on `buf` and says nothing about it.
@@ -444,7 +444,7 @@ void protocore_http_allow_append(const uint8_t *work)
     // The search runs to the NUL, and not to the capacity, because the caller sets only buf[0]. Thus each byte past the
     // text is an old stack value. A scan of those can match a method that the code never appended, and return early.
     // The Allow header then loses one method with no error.
-    size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = cap);
+    embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = cap);
     if (!m[0] || EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = buf, .cap = len, .other = m,
                             .other_cap = sizeof("OPTIONS"), .ci = EMBED_FALSE))
     {
@@ -452,7 +452,7 @@ void protocore_http_allow_append(const uint8_t *work)
     }
     if (len == 0)
     {
-        size_t sb_buf = 0;
+        embed_word sb_buf = 0;
         sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = m);
         if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_buf) == 0)
         {
@@ -462,8 +462,8 @@ void protocore_http_allow_append(const uint8_t *work)
     else
     {
         char *const sb1300_out = buf + len;
-        const size_t sb1300_cap = cap - len;
-        size_t sb1300 = 0;
+        const embed_word sb1300_cap = cap - len;
+        embed_word sb1300 = 0;
         sb1300 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb1300_out, .cap = sb1300_cap, .at = sb1300,
                             .text = ", ");
         sb1300 =
@@ -490,7 +490,7 @@ static void send_error_close(uint8_t slot_id, const char *status, const char *ex
 
     int blen = (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = 0xFFFF);
     char header[RESP_HDR_BUF_SIZE];
-    size_t sb_header = 0;
+    embed_word sb_header = 0;
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "HTTP/1.1 ");
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
@@ -516,10 +516,10 @@ static void send_error_close(uint8_t slot_id, const char *status, const char *ex
     HttpV.slot = slot_id;
     Http.req_is_head(protocore_http_span());
     const embed_bool head_only = HttpV.ok;
-    embed_bool sent = protocore_resp_head(slot_id, header, (size_t)hlen, head_only);
+    embed_bool sent = protocore_resp_head(slot_id, header, (embed_word)hlen, head_only);
     if (sent && !head_only)
     {
-        sent = protocore_resp_body(slot_id, body, (size_t)blen, EMBED_TRUE);
+        sent = protocore_resp_body(slot_id, body, (embed_word)blen, EMBED_TRUE);
     }
     protocore_resp_close(slot_id, sent);
 }
@@ -528,7 +528,7 @@ static void send_error_close(uint8_t slot_id, const char *status, const char *ex
 static void send_method_not_allowed(uint8_t slot_id, const char *allow)
 {
     char extra[80];
-    size_t sb_extra = 0;
+    embed_word sb_extra = 0;
     sb_extra = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra,
                           .text = "Allow: ");
     sb_extra =
@@ -559,7 +559,7 @@ static protocore_ip lockout_client_ip(uint8_t slot_id)
 static void send_too_many_requests(uint8_t slot_id, uint32_t retry_after_s)
 {
     char extra[40];
-    size_t sb_extra2 = 0;
+    embed_word sb_extra2 = 0;
     sb_extra2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra2,
                            .text = "Retry-After: ");
     sb_extra2 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = extra, .cap = sizeof(extra), .at = sb_extra2,
@@ -630,7 +630,7 @@ static embed_bool protocore_csrf_gate(uint8_t slot_id, HttpReq *req, HttpMethod 
         {
             set_cookie(slot_id, "csrf", tok, "Path=/; SameSite=Strict");
             char body[CSRF_TOKEN_BUF + 16];
-            size_t sb_body = 0;
+            embed_word sb_body = 0;
             sb_body = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = sb_body,
                                  .text = "{\"token\":\"");
             sb_body = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = sb_body,
@@ -797,7 +797,7 @@ static embed_bool proto_authorize_request(uint8_t slot_id, HttpReq *req, const H
 
 static embed_bool dispatch_matched_route(const uint8_t *work, uint8_t slot_id, HttpReq *req, HttpMethod method,
                                          const HttpRoute *r, embed_bool *path_matched, char *allow_buf,
-                                         size_t allow_cap)
+                                         embed_word allow_cap)
 {
 #if PROTOCORE_ENABLE_WEBSOCKET
     if (r->type == ROUTE_WS)

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,11 +41,11 @@ EMBED_ENUM_BYTE(HttpHeadStep, HTTP_HEAD_NONE,
 typedef struct
 {
     const char *text;                        ///< the head, from the status line to its empty line
-    size_t len;                              ///< its length
-    size_t at;                               ///< the start of the next line; zero before the first step
+    embed_word len;                          ///< its length
+    embed_word at;                           ///< the start of the next line; zero before the first step
     const char *value;                       ///< the value of the field, in the text of the head
-    size_t value_len;                        ///< its length
-    size_t name_len;                         ///< the length of the name
+    embed_word value_len;                    ///< its length
+    embed_word name_len;                     ///< the length of the name
     char name[PROTOCORE_HTTP_HEAD_NAME_MAX]; ///< the name of the field in lower case, with no terminator
 } HttpHeadCursor;
 

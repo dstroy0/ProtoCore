@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Render the mock's UDP send log as a libpcap capture.
@@ -36,9 +36,9 @@
     (PROTOCORE_NET_PCAP_IP6_HDR + PROTOCORE_NET_PCAP_UDP_HDR + PROTOCORE_NET_HOST_DGRAM_LEN)
 
 // Sum @p n bytes into a running one's-complement accumulator, big-endian pairs, odd tail padded.
-static inline uint32_t protocore_net_pcap_sum(uint32_t acc, const uint8_t *p, size_t n)
+static inline uint32_t protocore_net_pcap_sum(uint32_t acc, const uint8_t *p, embed_word n)
 {
-    size_t i = 0;
+    embed_word i = 0;
     while (i + 1 < n)
     {
         acc += ((uint32_t)p[i] << 8) | (uint32_t)p[i + 1];
@@ -74,7 +74,7 @@ static inline void protocore_net_pcap_put16(uint8_t *p, uint16_t v)
  * on the wire as 0xFFFF, which is what RFC 768 reserves it to mean.
  * @return the packet length, or 0 if @p d is null, its family is unset, or @p cap is too small.
  */
-static inline size_t protocore_net_pcap_packet(const protocore_net_host_dgram *d, uint8_t *out, size_t cap)
+static inline embed_word protocore_net_pcap_packet(const protocore_net_host_dgram *d, uint8_t *out, embed_word cap)
 {
     if (!d || !out)
     {
@@ -85,9 +85,9 @@ static inline size_t protocore_net_pcap_packet(const protocore_net_host_dgram *d
     {
         return 0;
     }
-    size_t ip_len = v6 ? PROTOCORE_NET_PCAP_IP6_HDR : PROTOCORE_NET_PCAP_IP4_HDR;
-    size_t udp_len = PROTOCORE_NET_PCAP_UDP_HDR + d->len;
-    size_t total = ip_len + udp_len;
+    embed_word ip_len = v6 ? PROTOCORE_NET_PCAP_IP6_HDR : PROTOCORE_NET_PCAP_IP4_HDR;
+    embed_word udp_len = PROTOCORE_NET_PCAP_UDP_HDR + d->len;
+    embed_word total = ip_len + udp_len;
     if (cap < total)
     {
         return 0;
@@ -122,7 +122,7 @@ static inline size_t protocore_net_pcap_packet(const protocore_net_host_dgram *d
     protocore_net_pcap_put16(udp + 4, (uint16_t)udp_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (udp + PROTOCORE_NET_PCAP_UDP_HDR), .src = (d->data), .bytes = (d->len));
 
-    size_t addr_len = v6 ? 16u : 4u;
+    embed_word addr_len = v6 ? 16u : 4u;
     uint32_t acc = protocore_net_pcap_sum(0, src, addr_len);
     acc = protocore_net_pcap_sum(acc, v6 ? out + 24 : out + 16, addr_len);
     acc += (uint32_t)udp_len + (uint32_t)PROTOCORE_NET_PCAP_PROTO_UDP;
@@ -140,7 +140,7 @@ static inline size_t protocore_net_pcap_packet(const protocore_net_host_dgram *d
  * @brief Render the whole log as a .pcap: the global header, then one record per datagram.
  * @return bytes written, or 0 if @p cap cannot hold the capture.
  */
-static inline size_t protocore_net_pcap_render(uint8_t *out, size_t cap)
+static inline embed_word protocore_net_pcap_render(uint8_t *out, embed_word cap)
 {
     uint8_t pcap_work[16]; // the borrow an entry takes; Pcap never reads it
     if (!out)
@@ -155,15 +155,15 @@ static inline size_t protocore_net_pcap_render(uint8_t *out, size_t cap)
     {
         return 0;
     }
-    size_t w = PROTOCORE_PCAP_GLOBAL_HDR_LEN;
-    for (size_t i = 0; i < protocore_net_host_udp_count(); i++)
+    embed_word w = PROTOCORE_PCAP_GLOBAL_HDR_LEN;
+    for (embed_word i = 0; i < protocore_net_host_udp_count(); i++)
     {
         const protocore_net_host_dgram *d = protocore_net_host_udp_at(i);
         if (cap < w + PROTOCORE_PCAP_REC_HDR_LEN)
         {
             return 0;
         }
-        size_t n =
+        embed_word n =
             protocore_net_pcap_packet(d, out + w + PROTOCORE_PCAP_REC_HDR_LEN, cap - w - PROTOCORE_PCAP_REC_HDR_LEN);
         if (n == 0)
         {

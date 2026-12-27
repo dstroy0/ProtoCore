@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Sparkplug B codec (services/iot/sparkplug): the topic string
@@ -10,7 +10,7 @@
 #include "services/iot/sparkplug/sparkplug.h"
 
 /** @brief Join `spBv1.0/Group1/NDATA/edge1/dev1` into @p out; the octets written. */
-static size_t spb_topic(char *out, size_t cap)
+static embed_word spb_topic(char *out, embed_word cap)
 {
     SparkplugV.topic_out.out = out;
     SparkplugV.topic_out.cap = cap;
@@ -23,7 +23,7 @@ static size_t spb_topic(char *out, size_t cap)
 }
 
 /** @brief Serialize @p m as one Metric message into @p out; the octets written. */
-static size_t spb_metric(uint8_t *out, size_t cap, const SpbMetric *m)
+static embed_word spb_metric(uint8_t *out, embed_word cap, const SpbMetric *m)
 {
     SparkplugV.out.buf = out;
     SparkplugV.out.cap = cap;
@@ -33,7 +33,7 @@ static size_t spb_metric(uint8_t *out, size_t cap, const SpbMetric *m)
 }
 
 /** @brief Serialize a Payload header plus @p n Metrics into @p out; the octets written. */
-static size_t spb_payload(uint8_t *out, size_t cap, const SpbMetric *m, size_t n, uint64_t ts, uint64_t seq)
+static embed_word spb_payload(uint8_t *out, embed_word cap, const SpbMetric *m, embed_word n, uint64_t ts, uint64_t seq)
 {
     SparkplugV.out.buf = out;
     SparkplugV.out.cap = cap;
@@ -60,7 +60,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("sparkplug");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         static char topic[128];
         DBENCH_OP("Sparkplug.build_topic", 200000, sink += spb_topic(topic, sizeof(topic)));
         static uint8_t buf[256];

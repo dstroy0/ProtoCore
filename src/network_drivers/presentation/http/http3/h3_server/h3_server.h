@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,23 +37,23 @@ typedef struct
 typedef struct
 {
     const char *name;
-    size_t name_len;
+    embed_word name_len;
     const char *value;
-    size_t value_len;
+    embed_word value_len;
 } H3FieldArgs;
 
 /** @brief The body of a request, which ends it. */
 typedef struct
 {
     const uint8_t *body; ///< its bytes
-    size_t body_len;     ///< how many
+    embed_word body_len; ///< how many
 } H3ReqArgs;
 
 /** @brief The destination of random bytes. */
 typedef struct
 {
-    uint8_t *out; ///< where rng writes
-    size_t len;   ///< how many bytes it draws
+    uint8_t *out;   ///< where rng writes
+    embed_word len; ///< how many bytes it draws
 } H3RngArgs;
 
 /**
@@ -108,8 +108,8 @@ embed_bool protocore_h3_server_ready(void);
  * Thus
  * @p app has no use.
  */
-void protocore_h3_server_field(void *app, uint32_t conn_id, uint64_t stream_id, const char *name, size_t name_len,
-                               const char *value, size_t value_len);
+void protocore_h3_server_field(void *app, uint32_t conn_id, uint64_t stream_id, const char *name, embed_word name_len,
+                               const char *value, embed_word value_len);
 
 /**
  * @brief The request callback of ::QuicServerNs::begin.
@@ -117,7 +117,8 @@ void protocore_h3_server_field(void *app, uint32_t conn_id, uint64_t stream_id, 
  * Ends the request with @p body and runs the route table, or sends the refusal. The slot is free after the return. Thus
  * a handler that sends nothing leaves the stream open.
  */
-void protocore_h3_server_request(void *app, uint32_t conn_id, uint64_t stream_id, const uint8_t *body, size_t body_len);
+void protocore_h3_server_request(void *app, uint32_t conn_id, uint64_t stream_id, const uint8_t *body,
+                                 embed_word body_len);
 
 /**
  * @brief Fill @p out with @p len random bytes for QuicServerConfig::rng.
@@ -125,7 +126,7 @@ void protocore_h3_server_request(void *app, uint32_t conn_id, uint64_t stream_id
  * The hardware TRNG on device, a deterministic PRNG on host. Keys the ephemeral X25519 exchange,
  * the ServerHello random, and the connection ids.
  */
-void protocore_h3_server_rng(uint8_t *out, size_t len);
+void protocore_h3_server_rng(uint8_t *out, embed_word len);
 
 EMBED_END_DECLS
 

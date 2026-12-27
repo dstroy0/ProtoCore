@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -53,7 +53,7 @@ static const char WS_MAGIC[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
  */
 static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, char *out)
 {
-    size_t key_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = client_key, .cap = WS_MAX_KEY_LEN + 1);
+    embed_word key_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = client_key, .cap = WS_MAX_KEY_LEN + 1);
     if (key_len > WS_MAX_KEY_LEN)
     {
         out[0] = '\0';
@@ -70,7 +70,7 @@ static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, cha
         out[0] = '\0';
         return EMBED_FALSE;
     }
-    size_t magic_len = sizeof(WS_MAGIC) - 1;
+    embed_word magic_len = sizeof(WS_MAGIC) - 1;
     char concat[WS_MAX_KEY_LEN + sizeof(WS_MAGIC)];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat, .src = client_key, .bytes = key_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat + key_len, .src = WS_MAGIC, .bytes = magic_len);
@@ -132,16 +132,16 @@ static embed_bool has_deflate_offer(const char *offers)
 {
     static const char NAME[] = "permessage-deflate";
     static const char WINDOW[] = "server_max_window_bits";
-    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = offers, .cap = MAX_VAL_LEN);
-    size_t at = 0u;
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = offers, .cap = MAX_VAL_LEN);
+    embed_word at = 0u;
     while (at < whole)
     {
         at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = offers + at, .cap = whole - at, .other = " \t,",
                          .other_cap = 4u);
         const char *const offer = offers + at;
-        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = offer, .cap = whole - at,
-                                         .other = ",", .other_cap = 2u);
-        const size_t name =
+        const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = offer, .cap = whole - at,
+                                             .other = ",", .other_cap = 2u);
+        const embed_word name =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = offer, .cap = length, .other = " \t;", .other_cap = 4u);
         const embed_bool cut = (embed_bool)(at + length >= MAX_VAL_LEN - 1u);
         if (!cut && name == sizeof(NAME) - 1u &&
@@ -205,7 +205,7 @@ int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint
     char hdr[WS_HDR_BUF_SIZE];
     int hlen;
 #if PROTOCORE_ENABLE_WS_DEFLATE
-    size_t sb_hdr = 0;
+    embed_word sb_hdr = 0;
     sb_hdr = EMBED_CALL(
         verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr,
         .text =
@@ -219,7 +219,7 @@ int ws_do_upgrade(const uint8_t *work, uint8_t slot_id, const HttpReq *req, uint
     sb_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr, .text = "\r\n");
     hlen = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr);
 #else
-    size_t sb_hdr2 = 0;
+    embed_word sb_hdr2 = 0;
     sb_hdr2 = EMBED_CALL(
         verba_textus.put, VerbaTextusCfg, .out = hdr, .cap = sizeof(hdr), .at = sb_hdr2,
         .text =

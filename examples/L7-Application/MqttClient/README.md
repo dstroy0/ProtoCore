@@ -97,7 +97,7 @@ static const char *BROKER = "broker.hivemq.com"; // public test broker
 static const uint16_t PORT = 1883;
 static const char *TOPIC = "pc/demo";
 
-void on_message(const char *topic, const uint8_t *payload, size_t len)
+void on_message(const char *topic, const uint8_t *payload, embed_word len)
 {
     Serial.printf("RX [%s]: %.*s\n", topic, (int)len, (const char *)payload);
 }
@@ -155,10 +155,10 @@ void loop()
     {
         last = millis();
         char msg[48];
-        int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hello from esp32 #") - 1u), "hello from esp32 #"}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
+        int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hello from esp32 #") - 1u), "hello from esp32 #"}, MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)n++))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(msg), .cap = (embed_word)(sizeof(msg)), .spec = spec, .vals = values, .nvals = 1u); }());
         MqttV.message.topic_name = TOPIC;
         MqttV.message.payload = (const uint8_t *)msg;
-        MqttV.message.payload_len = (size_t)len;
+        MqttV.message.payload_len = (embed_word)len;
         MqttV.message.qos = 1;
         MqttV.message.retain = false;
         Mqtt.publish(protocore_mqtt_span());

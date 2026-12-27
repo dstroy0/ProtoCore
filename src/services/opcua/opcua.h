@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -45,8 +45,8 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     uint8_t *o;
-    size_t cap;
-    size_t n;
+    embed_word cap;
+    embed_word n;
     embed_bool ok;
 } UaWriter;
 void protocore_ua_w_u8(UaWriter *w, uint8_t v);
@@ -64,8 +64,8 @@ void protocore_ua_w_string(UaWriter *w, const char *s, int32_t len);
 typedef struct
 {
     const uint8_t *p;
-    size_t len;
-    size_t off;
+    embed_word len;
+    embed_word off;
     embed_bool err;
 } UaReader;
 uint8_t protocore_ua_r_u8(UaReader *r);
@@ -84,7 +84,7 @@ embed_bool protocore_ua_r_bool(UaReader *r);
  * @param out_len  set to the decoded length (or -1 for a null string).
  * @return false on underrun or if the value does not fit @p cap.
  */
-embed_bool protocore_ua_r_string(UaReader *r, char *out, size_t cap, int32_t *out_len);
+embed_bool protocore_ua_r_string(UaReader *r, char *out, embed_word cap, int32_t *out_len);
 
 // ---------------------------------------------------------------------------
 // UA-TCP (UACP) message framing
@@ -99,7 +99,7 @@ typedef struct
 } UaMsgHeader;
 
 /** @brief Parse the 8-byte UACP header from @p buf (need >= 8 bytes). */
-embed_bool protocore_opcua_parse_header(const uint8_t *buf, size_t len, UaMsgHeader *h);
+embed_bool protocore_opcua_parse_header(const uint8_t *buf, embed_word len, UaMsgHeader *h);
 
 // ---------------------------------------------------------------------------
 // Hello / Acknowledge handshake (OPC UA Part 6 §7.1.2)
@@ -116,14 +116,14 @@ typedef struct
 } OpcUaHello;
 
 /** @brief Parse a complete `HEL` message (header + body). @return true if valid. */
-embed_bool protocore_opcua_parse_hello(const uint8_t *msg, size_t len, OpcUaHello *out);
+embed_bool protocore_opcua_parse_hello(const uint8_t *msg, embed_word len, OpcUaHello *out);
 
 /**
  * @brief Build the `ACK` reply to a parsed Hello. The buffer sizes go down to the PROTOCORE_OPCUA_BUF limit of
  *        the server.
  * @return total ACK message bytes written to @p out, or 0 if it does not fit.
  */
-size_t protocore_opcua_build_ack(const OpcUaHello *hello, uint8_t *out, size_t cap);
+embed_word protocore_opcua_build_ack(const OpcUaHello *hello, uint8_t *out, embed_word cap);
 
 // Common transport-level status codes for a UACP ERR message (OPC UA Part 6 §7.1.2.4).
 #define PROTOCORE_OPCUA_BAD_TCP_MESSAGE_TYPE_INVALID 0x807E0000u
@@ -140,7 +140,7 @@ size_t protocore_opcua_build_ack(const OpcUaHello *hello, uint8_t *out, size_t c
  * @param cap        the capacity of @p out, in bytes.
  * @return total ERR message bytes written to @p out, or 0 on a null buffer / overflow.
  */
-size_t protocore_opcua_build_error(uint32_t error_code, const char *reason, uint8_t *out, size_t cap);
+embed_word protocore_opcua_build_error(uint32_t error_code, const char *reason, uint8_t *out, embed_word cap);
 
 // ---------------------------------------------------------------------------
 // NodeId / ExtensionObject / DateTime (OPC UA Part 6 §5.2.2)
@@ -191,7 +191,7 @@ typedef struct
 } OpcUaOpenChannel;
 
 /** @brief Parse a complete `OPN` message (SecurityPolicy None). @return true if valid. */
-embed_bool protocore_opcua_parse_open(const uint8_t *msg, size_t len, OpcUaOpenChannel *out);
+embed_bool protocore_opcua_parse_open(const uint8_t *msg, embed_word len, OpcUaOpenChannel *out);
 
 /**
  * @brief Build the `OPN` OpenSecureChannelResponse to a parsed request.
@@ -205,9 +205,9 @@ embed_bool protocore_opcua_parse_open(const uint8_t *msg, size_t len, OpcUaOpenC
  * @param cap        the capacity of @p out, in bytes.
  * @return total OPN message bytes written, or 0 if it does not fit @p cap.
  */
-size_t protocore_opcua_build_open_response(const OpcUaOpenChannel *req, uint32_t channel_id, uint32_t token_id,
-                                           uint32_t seq_number, int64_t now_ft, uint32_t lifetime, uint8_t *out,
-                                           size_t cap);
+embed_word protocore_opcua_build_open_response(const OpcUaOpenChannel *req, uint32_t channel_id, uint32_t token_id,
+                                               uint32_t seq_number, int64_t now_ft, uint32_t lifetime, uint8_t *out,
+                                               embed_word cap);
 
 // ---------------------------------------------------------------------------
 // Session - CreateSession / ActivateSession (MSG service calls, SecurityPolicy None)
@@ -235,7 +235,7 @@ typedef struct
  *        leading RequestHeader (every service request starts with one).
  * @return true if valid. @p out->type_id selects the service to dispatch.
  */
-embed_bool protocore_opcua_parse_msg(const uint8_t *msg, size_t len, OpcUaMsg *out);
+embed_bool protocore_opcua_parse_msg(const uint8_t *msg, embed_word len, OpcUaMsg *out);
 
 /** @brief Identity the server advertises in GetEndpoints / CreateSession endpoint descriptions. */
 typedef struct
@@ -260,17 +260,17 @@ typedef struct
  * @param cap             the capacity of @p out, in bytes.
  * @return total MSG bytes written, or 0 if it does not fit @p cap.
  */
-size_t protocore_opcua_build_create_session_response(const OpcUaMsg *req, uint32_t session_id, uint32_t auth_token,
-                                                     double revised_timeout, const OpcUaServerInfo *info, uint32_t seq,
-                                                     int64_t now_ft, uint8_t *out, size_t cap);
+embed_word protocore_opcua_build_create_session_response(const OpcUaMsg *req, uint32_t session_id, uint32_t auth_token,
+                                                         double revised_timeout, const OpcUaServerInfo *info,
+                                                         uint32_t seq, int64_t now_ft, uint8_t *out, embed_word cap);
 
 /**
  * @brief Build a `MSG` ActivateSessionResponse (SecurityPolicy None): ServiceResult Good,
  *        empty ServerNonce / Results / DiagnosticInfos.
  * @return total MSG bytes written, or 0 if it does not fit @p cap.
  */
-size_t protocore_opcua_build_activate_session_response(const OpcUaMsg *req, uint32_t seq, int64_t now_ft, uint8_t *out,
-                                                       size_t cap);
+embed_word protocore_opcua_build_activate_session_response(const OpcUaMsg *req, uint32_t seq, int64_t now_ft,
+                                                           uint8_t *out, embed_word cap);
 
 // ---------------------------------------------------------------------------
 // Read service (MSG, SecurityPolicy None) + Variant / DataValue encoding
@@ -347,7 +347,7 @@ typedef struct
 } OpcUaReadRequest;
 
 /** @brief Parse a `MSG` ReadRequest. @return true if valid. */
-embed_bool protocore_opcua_parse_read(const uint8_t *msg, size_t len, OpcUaReadRequest *out);
+embed_bool protocore_opcua_parse_read(const uint8_t *msg, embed_word len, OpcUaReadRequest *out);
 
 /**
  * @brief Build a `MSG` ReadResponse: one DataValue per captured NodesToRead entry.
@@ -360,9 +360,9 @@ embed_bool protocore_opcua_parse_read(const uint8_t *msg, size_t len, OpcUaReadR
  * @param cap      the capacity of @p out, in bytes.
  * @return total MSG bytes written, or 0 if it does not fit @p cap.
  */
-size_t protocore_opcua_build_read_response(const OpcUaReadRequest *req, const OpcUaVariant *values,
-                                           const uint32_t *statuses, uint32_t seq, int64_t now_ft, uint8_t *out,
-                                           size_t cap);
+embed_word protocore_opcua_build_read_response(const OpcUaReadRequest *req, const OpcUaVariant *values,
+                                               const uint32_t *statuses, uint32_t seq, int64_t now_ft, uint8_t *out,
+                                               embed_word cap);
 
 /**
  * @brief Application Read resolver: fill @p out for (ns, id, attribute). Return false
@@ -487,7 +487,7 @@ typedef struct
 } OpcUaBrowseRequest;
 
 /** @brief Parse a `MSG` BrowseRequest. @return true if valid. */
-embed_bool protocore_opcua_parse_browse(const uint8_t *msg, size_t len, OpcUaBrowseRequest *out);
+embed_bool protocore_opcua_parse_browse(const uint8_t *msg, embed_word len, OpcUaBrowseRequest *out);
 
 /**
  * @brief The part of the reference list of one node that a BrowseResult holds: the references from index @c first,
@@ -553,9 +553,9 @@ typedef struct
  * @return total MSG bytes written, or 0 if it does not fit @p cap. A response that does not fit leaves @p points
  *         as it was.
  */
-size_t protocore_opcua_build_browse_response(const OpcUaBrowseRequest *req, OpcUaBrowseHandler handler,
-                                             OpcUaBrowsePoints *points, uint32_t seq, int64_t now_ft, uint8_t *out,
-                                             size_t cap);
+embed_word protocore_opcua_build_browse_response(const OpcUaBrowseRequest *req, OpcUaBrowseHandler handler,
+                                                 OpcUaBrowsePoints *points, uint32_t seq, int64_t now_ft, uint8_t *out,
+                                                 embed_word cap);
 
 /** @brief Parsed BrowseNextRequest: the MSG envelope plus the (bounded) ContinuationPoints list. */
 typedef struct
@@ -568,7 +568,7 @@ typedef struct
 } OpcUaBrowseNextRequest;
 
 /** @brief Parse a `MSG` BrowseNextRequest. @return true if valid. */
-embed_bool protocore_opcua_parse_browse_next(const uint8_t *msg, size_t len, OpcUaBrowseNextRequest *out);
+embed_bool protocore_opcua_parse_browse_next(const uint8_t *msg, embed_word len, OpcUaBrowseNextRequest *out);
 
 /**
  * @brief Build a `MSG` BrowseNextResponse (OPC UA Part 4 sec 5.8.3): one BrowseResult per ContinuationPoint. A point
@@ -578,13 +578,13 @@ embed_bool protocore_opcua_parse_browse_next(const uint8_t *msg, size_t len, Opc
  * @return total MSG bytes written, or 0 if it does not fit @p cap. A response that does not fit leaves @p points
  *         as it was.
  */
-size_t protocore_opcua_build_browse_next_response(const OpcUaBrowseNextRequest *req, OpcUaBrowseHandler handler,
-                                                  OpcUaBrowsePoints *points, uint32_t seq, int64_t now_ft, uint8_t *out,
-                                                  size_t cap);
+embed_word protocore_opcua_build_browse_next_response(const OpcUaBrowseNextRequest *req, OpcUaBrowseHandler handler,
+                                                      OpcUaBrowsePoints *points, uint32_t seq, int64_t now_ft,
+                                                      uint8_t *out, embed_word cap);
 
 /** @brief Build a `MSG` CloseSessionResponse (ResponseHeader only, ServiceResult Good). */
-size_t protocore_opcua_build_close_session_response(const OpcUaMsg *req, uint32_t seq, int64_t now_ft, uint8_t *out,
-                                                    size_t cap);
+embed_word protocore_opcua_build_close_session_response(const OpcUaMsg *req, uint32_t seq, int64_t now_ft, uint8_t *out,
+                                                        embed_word cap);
 
 // ---------------------------------------------------------------------------
 // GetEndpoints + ServiceFault (third-party client interop)
@@ -604,15 +604,15 @@ size_t protocore_opcua_build_close_session_response(const OpcUaMsg *req, uint32_
 void protocore_ua_w_endpoint_description(UaWriter *w, const OpcUaServerInfo *info);
 
 /** @brief Build a `MSG` GetEndpointsResponse with a single SecurityPolicy None endpoint. */
-size_t protocore_opcua_build_get_endpoints_response(const OpcUaMsg *req, const OpcUaServerInfo *info, uint32_t seq,
-                                                    int64_t now_ft, uint8_t *out, size_t cap);
+embed_word protocore_opcua_build_get_endpoints_response(const OpcUaMsg *req, const OpcUaServerInfo *info, uint32_t seq,
+                                                        int64_t now_ft, uint8_t *out, embed_word cap);
 
 /**
  * @brief Build a `MSG` ServiceFault (TypeId i=397): a bare ResponseHeader with @p service_result. It is the reply
  *        to an unsupported or unknown service request.
  */
-size_t protocore_opcua_build_service_fault(const OpcUaMsg *req, uint32_t service_result, uint32_t seq, int64_t now_ft,
-                                           uint8_t *out, size_t cap);
+embed_word protocore_opcua_build_service_fault(const OpcUaMsg *req, uint32_t service_result, uint32_t seq,
+                                               int64_t now_ft, uint8_t *out, embed_word cap);
 
 /** @brief Set the endpoint URL the ProtoConn::PROTO_OPCUA server advertises (GetEndpoints / CreateSession). */
 void protocore_opcua_set_endpoint_url(const char *url);
@@ -652,7 +652,7 @@ typedef struct
 } OpcUaWriteRequest;
 
 /** @brief Parse a `MSG` WriteRequest. @return true if valid. */
-embed_bool protocore_opcua_parse_write(const uint8_t *msg, size_t len, OpcUaWriteRequest *out);
+embed_bool protocore_opcua_parse_write(const uint8_t *msg, embed_word len, OpcUaWriteRequest *out);
 
 /**
  * @brief Build a `MSG` WriteResponse: one StatusCode per NodesToWrite entry.
@@ -664,8 +664,8 @@ embed_bool protocore_opcua_parse_write(const uint8_t *msg, size_t len, OpcUaWrit
  * @param cap     the capacity of @p out, in bytes.
  * @return total MSG bytes written, or 0 if it does not fit @p cap.
  */
-size_t protocore_opcua_build_write_response(const OpcUaWriteRequest *req, const uint32_t *results, uint32_t seq,
-                                            int64_t now_ft, uint8_t *out, size_t cap);
+embed_word protocore_opcua_build_write_response(const OpcUaWriteRequest *req, const uint32_t *results, uint32_t seq,
+                                                int64_t now_ft, uint8_t *out, embed_word cap);
 
 /**
  * @brief Application Write resolver: apply @p value to (ns, id, attribute) and return a

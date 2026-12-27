@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the MessagePack codec (network_drivers/presentation/codec/msgpack/msgpack.h).
@@ -146,7 +146,7 @@ void test_peek_maps_first_byte_to_type(void)
         {0xde, PROTOCORE_CODEC_MAP},   {0xdf, PROTOCORE_CODEC_MAP},   {0xe0, PROTOCORE_CODEC_INT},
         {0xff, PROTOCORE_CODEC_INT},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t one = CASES[i].b;
         mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = &one, .cap = 1);
@@ -160,7 +160,7 @@ void test_peek_maps_first_byte_to_type(void)
 void test_never_used_and_ext_are_invalid(void)
 {
     static const uint8_t BAD[] = {0xc1, 0xc7, 0xc8, 0xc9, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8};
-    for (size_t i = 0; i < sizeof(BAD); i++)
+    for (embed_word i = 0; i < sizeof(BAD); i++)
     {
         uint8_t one = BAD[i];
         mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = &one, .cap = 1);
@@ -224,7 +224,7 @@ void test_decode_str_and_bin_alias_the_input(void)
     static const uint8_t IN[] = {0xa3, 'a', 'b', 'c', 0xc4, 0x02, 0xde, 0xad};
     mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = IN, .cap = sizeof(IN));
     const char *s = NULL;
-    size_t n = 0;
+    embed_word n = 0;
     TEST_ASSERT_TRUE(MsgPack.get_str(&r, &s, &n));
     TEST_ASSERT_EQUAL_UINT(3u, n);
     TEST_ASSERT_EQUAL_PTR(&IN[1], s);
@@ -242,7 +242,7 @@ void test_str_and_bin_families_do_not_cross(void)
 {
     const uint8_t *b = NULL;
     const char *s = NULL;
-    size_t n = 0;
+    embed_word n = 0;
     mmgr_cspan r = RD("\xa1\x61"); // fixstr
     TEST_ASSERT_FALSE(MsgPack.get_bytes(&r, &b, &n));
     TEST_ASSERT_FALSE(EMBED_CALL(spat.cok, SpatiumCfg, .cspan = r));
@@ -289,9 +289,9 @@ void test_map_round_trip(void)
     TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = w));
 
     mmgr_cspan r = EMBED_CALL(spat.produced, SpatiumCfg, .span = w);
-    size_t count = 0;
+    embed_word count = 0;
     const char *k = NULL;
-    size_t klen = 0;
+    embed_word klen = 0;
     uint64_t v = 0;
     embed_bool on = EMBED_FALSE;
 
@@ -323,7 +323,7 @@ void test_array_16_round_trip(void)
     TEST_ASSERT_EQUAL_UINT(3u + 16u, w.pos); // array 16 header is 3 bytes, each item a fixint
 
     mmgr_cspan r = EMBED_CALL(spat.produced, SpatiumCfg, .span = w);
-    size_t count = 0;
+    embed_word count = 0;
     TEST_ASSERT_TRUE(MsgPack.get_array(&r, &count));
     TEST_ASSERT_EQUAL_UINT(16u, count);
     for (uint64_t i = 0; i < 16; i++)
@@ -339,9 +339,9 @@ void test_truncated_input_fails_closed(void)
 {
     const char *s = NULL;
     const uint8_t *b = NULL;
-    size_t n = 0;
+    embed_word n = 0;
     uint64_t u = 0;
-    size_t count = 0;
+    embed_word count = 0;
 
     mmgr_cspan r = RD("\xa3\x61"); // fixstr of 3 with 1 byte present
     TEST_ASSERT_FALSE(MsgPack.get_str(&r, &s, &n));
@@ -414,13 +414,13 @@ static mmgr_span big_span(void)
 // of the same octets.
 void test_spec_str_and_bin_16_and_32(void)
 {
-    for (size_t i = 0; i < sizeof(g_big_src); i++)
+    for (embed_word i = 0; i < sizeof(g_big_src); i++)
     {
         g_big_src[i] = (uint8_t)(i * 7u);
     }
     const char *s = NULL;
     const uint8_t *b = NULL;
-    size_t n = 0;
+    embed_word n = 0;
 
     mmgr_span w = big_span();
     MsgPack.put_str_n(&w, (const char *)g_big_src, 256u);
@@ -464,7 +464,7 @@ void test_spec_str_and_bin_16_and_32(void)
 // array 32 and map 32 carry a 32 bit count, big-endian, from 65536 on. The count reads back.
 void test_spec_array_and_map_32(void)
 {
-    size_t count = 0;
+    embed_word count = 0;
     ENC(MsgPack.put_array(&w_, 65535u), "\xdc\xff\xff");
     ENC(MsgPack.put_array(&w_, 65536u), "\xdd\x00\x01\x00\x00");
     mmgr_cspan r = EMBED_CALL(spat.cfrom, SpatiumCfg, .cbuf = g_buf, .cap = 5u);
@@ -514,7 +514,7 @@ void test_each_reader_refuses_what_it_does_not_hold(void)
     embed_bool flag = EMBED_FALSE;
     float f = 0.0f;
     const char *text = NULL;
-    size_t n = 0;
+    embed_word n = 0;
     mmgr_cspan r;
 
 #define REFUSED(lit, call)                                                                                             \
@@ -569,7 +569,7 @@ void test_a_length_near_two_to_the_32_is_refused(void)
 {
     const char *text = NULL;
     const uint8_t *bytes = NULL;
-    size_t len = 0u;
+    embed_word len = 0u;
     mmgr_cspan r = RD("\xdb\xff\xff\xff\xfc\x61");
     TEST_ASSERT_FALSE(MsgPack.get_str(&r, &text, &len));
     r = RD("\xc6\xff\xff\xff\xfc\x61");
@@ -598,7 +598,7 @@ void test_each_reader_stops_after_an_error(void)
     embed_bool flag = EMBED_FALSE;
     float real = 0.0f;
     const char *text = NULL;
-    size_t n = 0u;
+    embed_word n = 0u;
     mmgr_cspan r = RD("\x01");
     r.err = EMBED_TRUE;
     TEST_ASSERT_FALSE(MsgPack.get_uint(&r, &whole));

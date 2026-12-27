@@ -20,12 +20,12 @@ tracks its position in a `ctx` you provide - one call produces one chunk:
 
 ```cpp
 struct LinesCtx { int i, n; };
-static size_t lines_source(uint8_t *buf, size_t cap, void *vctx) {
+static embed_word lines_source(uint8_t *buf, embed_word cap, void *vctx) {
     LinesCtx *c = (LinesCtx *)vctx;
     if (c->i >= c->n) return 0;                                  // end of body
     int len = snprintf((char *)buf, cap, "line %d of %d\n", c->i + 1, c->n);
     c->i++;
-    return (size_t)(len < (int)cap ? len : (int)cap);            // one chunk
+    return (embed_word)(len < (int)cap ? len : (int)cap);            // one chunk
 }
 ...
 static LinesCtx ctx; ctx.i = 0; ctx.n = 50;                      // must outlive the call
@@ -91,16 +91,16 @@ struct LinesCtx
 {
     int i, n;
 };
-static size_t lines_source(uint8_t *buf, size_t cap, void *vctx)
+static embed_word lines_source(uint8_t *buf, embed_word cap, void *vctx)
 {
     LinesCtx *c = (LinesCtx *)vctx;
     if (c->i >= c->n)
     {
         return 0; // done
     }
-    int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("line ") - 1u), "line "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" of ") - 1u), " of "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(c->i + 1)), MMGR_VI64((int64_t)(c->n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (size_t)(cap), .spec = spec, .vals = values, .nvals = 2u); }());
+    int len = ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("line ") - 1u), "line "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" of ") - 1u), " of "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(c->i + 1)), MMGR_VI64((int64_t)(c->n))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap), .spec = spec, .vals = values, .nvals = 2u); }());
     c->i++;
-    return (size_t)(len < (int)cap ? len : (int)cap);
+    return (embed_word)(len < (int)cap ? len : (int)cap);
 }
 
 // Source: "counting up", then 0..10, then "done", one piece per chunk.
@@ -108,21 +108,21 @@ struct CountCtx
 {
     int step;
 };
-static size_t count_source(uint8_t *buf, size_t cap, void *vctx)
+static embed_word count_source(uint8_t *buf, embed_word cap, void *vctx)
 {
     CountCtx *c = (CountCtx *)vctx;
     int s = c->step++;
     if (s == 0)
     {
-        return (size_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("counting up:\n") - 1u), "counting up:\n"}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (size_t)(cap), .spec = spec, .vals = nullptr, .nvals = 0u); }());
+        return (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("counting up:\n") - 1u), "counting up:\n"}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap), .spec = spec, .vals = nullptr, .nvals = 0u); }());
     }
     if (s <= 11)
     {
-        return (size_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("  ") - 1u), "  "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(s - 1))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (size_t)(cap), .spec = spec, .vals = values, .nvals = 1u); }());
+        return (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("  ") - 1u), "  "}, MMGR_I64, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VI64((int64_t)(s - 1))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap), .spec = spec, .vals = values, .nvals = 1u); }());
     }
     if (s == 12)
     {
-        return (size_t)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("done\n") - 1u), "done\n"}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (size_t)(cap), .spec = spec, .vals = nullptr, .nvals = 0u); }());
+        return (embed_word)([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("done\n") - 1u), "done\n"}, MMGR_END}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)buf), .cap = (embed_word)(cap), .spec = spec, .vals = nullptr, .nvals = 0u); }());
     }
     return 0; // done
 }

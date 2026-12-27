@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -105,7 +105,7 @@ void protocore_mpr121_build_init(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Mpr121V.build_init_args.buf;
-    size_t cap = Mpr121V.build_init_args.cap;
+    embed_word cap = Mpr121V.build_init_args.cap;
     uint8_t n = Mpr121V.build_init_args.n_electrodes;
     uint8_t touch_thr = Mpr121V.build_init_args.touch_thr;
     uint8_t release_thr = Mpr121V.build_init_args.release_thr;
@@ -126,13 +126,13 @@ void protocore_mpr121_build_init(const uint8_t *work)
         0x33, 0x00, 0x34, 0x00, // NHDT, NCLT
         0x35, 0x00,             // FDLT
     };
-    size_t need = sizeof(fixed) + (size_t)n * 4 + 8;
+    embed_word need = sizeof(fixed) + (embed_word)n * 4 + 8;
     if (cap < need)
     {
         Mpr121V.n = 0;
         return;
     }
-    size_t i = sizeof(fixed);
+    embed_word i = sizeof(fixed);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = fixed, .bytes = sizeof(fixed));
     for (uint8_t e = 0; e < n; e++)
     {
@@ -221,7 +221,7 @@ void protocore_mpr121_begin(uint8_t *work)
     Mpr121V.build_init_args.touch_thr = PROTOCORE_MPR121_TOUCH_THRESHOLD;
     Mpr121V.build_init_args.release_thr = PROTOCORE_MPR121_RELEASE_THRESHOLD;
     protocore_mpr121_build_init(work);
-    size_t n = Mpr121V.n;
+    embed_word n = Mpr121V.n;
     if (n == 0)
     {
         Mpr121V.ok = EMBED_FALSE;
@@ -233,7 +233,7 @@ void protocore_mpr121_begin(uint8_t *work)
         return;
     }
     pcdelay(1);
-    for (size_t i = 2; i + 1 < n; i += 2)
+    for (embed_word i = 2; i + 1 < n; i += 2)
     {
         if (!wr(work, MPR121_CTX(work)->init[i], MPR121_CTX(work)->init[i + 1]))
         {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -51,7 +51,7 @@ typedef struct
     uint16_t vid;
     uint16_t ethertype;
     const uint8_t *payload;
-    size_t payload_len;
+    embed_word payload_len;
 } EthFrame;
 
 /** @brief What build takes: dst, src, ethertype, payload, ... */
@@ -61,9 +61,9 @@ typedef struct
     const uint8_t *src;
     uint16_t ethertype;
     const uint8_t *payload;
-    size_t payload_len;
+    embed_word payload_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } Rawl2BuildArgs;
 
 /** @brief What build_vlan takes: dst, src, pcp, dei, vid, ethertype, ... */
@@ -76,16 +76,16 @@ typedef struct
     uint16_t vid;   ///< VLAN id (0..4095)
     uint16_t ethertype;
     const uint8_t *payload;
-    size_t payload_len;
+    embed_word payload_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } Rawl2BuildVlanArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     EthFrame *out;
 } Rawl2ParseArgs;
 
@@ -93,7 +93,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *bytes;
-    size_t len;
+    embed_word len;
 } Rawl2FcsArgs;
 
 /**
@@ -147,7 +147,7 @@ typedef struct
     Rawl2ParseArgs parse_args;
     Rawl2FcsArgs fcs_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint32_t u32;
 } Rawl2Vars;
 

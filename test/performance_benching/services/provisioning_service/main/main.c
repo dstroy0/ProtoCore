@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the provisioning form-field parser (server/core/provisioning_service):
@@ -38,7 +38,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("provisioning_service");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
 
         // First field, '+'-decoded value.
         DBENCH_OP("protocore_prov_form_field ssid (+)", 100000,

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The input that transport/transport.c refuses. That is a connection past the pool, a message that ends early, a bad
@@ -30,7 +30,7 @@ static uint8_t s_message[2048];
 static uint8_t s_reply[2048];
 static unsigned s_handled;
 
-static void count_message(uint8_t slot, uint8_t type, const uint8_t *payload, size_t len)
+static void count_message(uint8_t slot, uint8_t type, const uint8_t *payload, embed_word len)
 {
     (void)slot;
     (void)type;
@@ -108,10 +108,10 @@ void test_a_kexinit_that_ends_early_is_refused_at_each_length(void)
     SshTransportV.out_args.out = s_message;
     SshTransportV.out_args.cap = sizeof(s_message);
     TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexinit_build, CLIENT_SLOT));
-    const size_t whole = SshTransportV.out_args.out_len;
+    const embed_word whole = SshTransportV.out_args.out_len;
     TEST_ASSERT_TRUE(whole > 17u && whole <= sizeof(s_message));
     SshTransportV.pkt.payload = s_message;
-    for (size_t len = 0u; len < whole; len++)
+    for (embed_word len = 0u; len < whole; len++)
     {
         end_begins(SERVER_SLOT);
         SshTransportV.pkt.len = len;
@@ -130,10 +130,10 @@ void test_a_kexinit_of_32768_octets_is_accepted(void)
     SshTransportV.out_args.out = s_message;
     SshTransportV.out_args.cap = sizeof(s_message);
     TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexinit_build, CLIENT_SLOT));
-    const size_t whole = SshTransportV.out_args.out_len;
-    const size_t names = ((size_t)s_message[19] << 8) | s_message[20];
-    const size_t more = sizeof(s_long) - whole;
-    const size_t head = 21u + names;
+    const embed_word whole = SshTransportV.out_args.out_len;
+    const embed_word names = ((embed_word)s_message[19] << 8) | s_message[20];
+    const embed_word more = sizeof(s_long) - whole;
+    const embed_word head = 21u + names;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_long, .src = s_message, .bytes = head);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long + head, .val = 'x', .bytes = more);
     s_long[head] = ',';
@@ -148,7 +148,8 @@ void test_a_kexinit_of_32768_octets_is_accepted(void)
 
 // The result of the KEXDH step of the server for method @p method. The message holds the @p public_len octets of
 // @p public_value, gives their count as @p stated, and has @p cut octets less than its whole length.
-static int kexdh_gives(SshKexAlg method, const uint8_t *public_value, size_t public_len, uint32_t stated, size_t cut)
+static int kexdh_gives(SshKexAlg method, const uint8_t *public_value, embed_word public_len, uint32_t stated,
+                       embed_word cut)
 {
     end_begins(SERVER_SLOT);
     ssh_sess[SERVER_SLOT].kex_alg = method;
@@ -169,7 +170,7 @@ static int kexdh_gives(SshKexAlg method, const uint8_t *public_value, size_t pub
 }
 
 // The result of the KEXDH step of the server for a message of number @p type and of @p len octets.
-static int kexdh_head_gives(SshKexAlg method, uint8_t type, size_t len)
+static int kexdh_head_gives(SshKexAlg method, uint8_t type, embed_word len)
 {
     static const uint8_t zero[1] = {0u};
     (void)kexdh_gives(method, zero, 0u, 0u, 0u);
@@ -184,7 +185,7 @@ static int kexdh_head_gives(SshKexAlg method, uint8_t type, size_t len)
 void test_each_method_refuses_a_message_that_is_no_kexdh_init(void)
 {
     static const SshKexAlg methods[] = {SSH_KEX_DH_GROUP14, SSH_KEX_CURVE25519, SSH_KEX_ECDH_NISTP256};
-    for (size_t k = 0u; k < sizeof(methods) / sizeof(methods[0]); k++)
+    for (embed_word k = 0u; k < sizeof(methods) / sizeof(methods[0]); k++)
     {
         TEST_ASSERT_EQUAL_INT(-1, kexdh_head_gives(methods[k], SSH_MSG_KEXDH_INIT, KEXDH_INIT_HEAD - 1u));
         TEST_ASSERT_EQUAL_INT(-1, kexdh_head_gives(methods[k], SSH_MSG_KEXINIT, sizeof(s_message)));
@@ -250,7 +251,7 @@ void test_a_key_exchange_holds_back_each_other_message(void)
         const embed_bool allowed =
             type <= 49u && type != SSH_MSG_SERVICE_REQUEST && type != SSH_MSG_SERVICE_ACCEPT && type != SSH_MSG_KEXINIT;
         const uint8_t payload[2] = {type, 0u};
-        size_t wire_len = 0u;
+        embed_word wire_len = 0u;
         TEST_ASSERT_EQUAL_INT(allowed ? 0 : -1, ssh_pkt_send(SERVER_SLOT, payload, sizeof(payload), s_reply, &wire_len,
                                                              sizeof(s_reply), &plain));
     }
@@ -320,7 +321,7 @@ void test_a_bad_service_request_is_refused(void)
     static const uint8_t good[] = {
         SSH_MSG_SERVICE_REQUEST, 0u, 0u, 0u, 12u, 's', 's', 'h', '-', 'u', 's', 'e', 'r', 'a', 'u', 't', 'h'};
     static const uint8_t other[] = {SSH_MSG_SERVICE_REQUEST, 0u, 0u, 0u, 3u, 'f', 't', 'p'};
-    size_t reply_len = 0u;
+    embed_word reply_len = 0u;
     TEST_ASSERT_EQUAL_INT(0, ssh_transport_service_request(good, sizeof(good), s_reply, &reply_len, sizeof(s_reply)));
     TEST_ASSERT_EQUAL_HEX8(SSH_MSG_SERVICE_ACCEPT, s_reply[0]);
     TEST_ASSERT_EQUAL_INT(-1, ssh_transport_service_request(good, 0u, s_reply, &reply_len, sizeof(s_reply)));
@@ -334,7 +335,7 @@ void test_a_bad_service_request_is_refused(void)
 }
 
 // The result of the identification step of end @p slot for the @p len octets at @p text, at the start of a connection.
-static int ident_gives(uint8_t slot, const char *text, size_t len)
+static int ident_gives(uint8_t slot, const char *text, embed_word len)
 {
     end_begins(slot);
     ssh_sess[slot].phase = SSH_PHASE_IDENT;
@@ -367,7 +368,7 @@ void test_a_bad_identification_string_is_refused(void)
 void test_the_version_step_takes_one_string(void)
 {
     static const uint8_t line[] = {'S', 'S', 'H', '-', '2', '.', '0', '-', 'x', '\n', 0u};
-    size_t off = 0u;
+    embed_word off = 0u;
     TEST_ASSERT_EQUAL_INT(-1, ssh_transport_version_exchange_recv(MAX_SSH_CONNS, line, sizeof(line), &off));
     ssh_sess[SERVER_SLOT].phase = SSH_PHASE_IDENT;
     TEST_ASSERT_EQUAL_INT(0, ssh_transport_version_exchange_recv(SERVER_SLOT, line, 4u, &off));
@@ -403,10 +404,10 @@ void test_a_client_refuses_a_list_with_no_common_name(void)
     SshTransportV.pkt.payload = s_message;
     SshTransportV.pkt.len = SshTransportV.out_args.out_len;
     TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexinit_parse, CLIENT_SLOT));
-    size_t at = 17u; // the message number and the cookie
+    embed_word at = 17u; // the message number and the cookie
     for (unsigned list = 0u; list < 8u; list++)
     {
-        const size_t len = ((size_t)s_message[at + 2u] << 8) | s_message[at + 3u];
+        const embed_word len = ((embed_word)s_message[at + 2u] << 8) | s_message[at + 3u];
         static uint8_t s_kept[PROTOCORE_SSH_KEXINIT_S_MAX];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kept, .src = s_message + at + 4u, .bytes = len);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = s_message + at + 4u, .val = 'x', .bytes = len);
@@ -499,7 +500,7 @@ void test_the_old_keys_go_after_both_newkeys(void)
 {
     static const uint8_t ciphers[] = {SSH_CIPHER_AES256GCM, SSH_CIPHER_AES256GCM, SSH_CIPHER_CHACHA20POLY1305,
                                       SSH_CIPHER_AES256CTR};
-    for (size_t k = 0u; k < sizeof(ciphers); k++)
+    for (embed_word k = 0u; k < sizeof(ciphers); k++)
     {
         const uint8_t before = ssh_sess[SERVER_SLOT].out.epoch;
         keys_install(ciphers[k]);
@@ -550,7 +551,7 @@ void test_the_session_identifier_latches_one_time(void)
 {
     static const uint8_t first[32] = {1u};
     static const uint8_t second[32] = {2u};
-    size_t len = 0u;
+    embed_word len = 0u;
     ssh_session_id_latch(SERVER_SLOT, NULL, 32u);
     ssh_session_id_latch(SERVER_SLOT, first, 0u);
     ssh_session_id_latch(SERVER_SLOT, first, SSH_KEXHASH_MAX_LEN + 1u);
@@ -570,7 +571,7 @@ void test_the_session_identifier_latches_one_time(void)
 // RFC 4253 sec 11.1 and sec 11.4: a DISCONNECT or an UNIMPLEMENTED that has no place to go fails.
 void test_a_message_with_no_output_fails(void)
 {
-    size_t len = 0u;
+    embed_word len = 0u;
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(MAX_SSH_CONNS, s_reply, &len, sizeof(s_reply)));
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(SERVER_SLOT, NULL, &len, sizeof(s_reply)));
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_unimplemented(SERVER_SLOT, s_reply, NULL, sizeof(s_reply)));
@@ -613,10 +614,10 @@ void test_a_wrong_guess_costs_one_packet(void)
 static void *s_hog[4096];
 
 // Takes each octet of the plaintext cellblock that a cell of 16 octets or more can hold. Returns the count of cells.
-static size_t pool_fill(void)
+static embed_word pool_fill(void)
 {
-    size_t held = 0u;
-    for (size_t size = SSH_PKT_BUF_SIZE; size >= 16u; size /= 2u)
+    embed_word held = 0u;
+    for (embed_word size = SSH_PKT_BUF_SIZE; size >= 16u; size /= 2u)
     {
         while (held < sizeof(s_hog) / sizeof(s_hog[0]))
         {
@@ -633,7 +634,7 @@ static size_t pool_fill(void)
 }
 
 // Gives back the @p held cells of pool_fill.
-static void pool_empty(size_t held)
+static void pool_empty(embed_word held)
 {
     while (held > 0u)
     {
@@ -647,7 +648,7 @@ void test_a_full_pool_fails_the_dispatch(void)
 {
     static const uint8_t ignore[] = {SSH_MSG_IGNORE, 0u, 0u, 0u, 0u};
     TEST_ASSERT_EQUAL_INT(0, ssh_transport_dispatch(SERVER_SLOT, ignore[0], ignore, sizeof(ignore)));
-    const size_t held = pool_fill();
+    const embed_word held = pool_fill();
     const int refused = ssh_transport_dispatch(SERVER_SLOT, ignore[0], ignore, sizeof(ignore));
     pool_empty(held);
     TEST_ASSERT_EQUAL_INT(-1, refused);
@@ -677,7 +678,7 @@ void test_a_disconnect_ends_the_connection(void)
 }
 
 // The server reads one plaintext packet with the @p len octets at @p payload. The packet has 32 octets.
-static int server_reads(const uint8_t *payload, size_t len)
+static int server_reads(const uint8_t *payload, embed_word len)
 {
     static uint8_t s_packet[32];
     const SshDir plain = {EMBED_FALSE, 0};
@@ -712,7 +713,7 @@ void test_a_bad_compressed_payload_ends_the_connection(void)
     end_begins(SERVER_SLOT);
     Comp.set_c2s(protocore_ssh_comp_span(), SERVER_SLOT, SSH_COMP_ZLIB);
     Comp.newkeys_received(protocore_ssh_comp_span(), SERVER_SLOT);
-    const size_t held = pool_fill();
+    const embed_word held = pool_fill();
     const int taken = server_reads(good, sizeof(good));
     pool_empty(held);
     TEST_ASSERT_EQUAL_INT(0, taken);
@@ -721,11 +722,11 @@ void test_a_bad_compressed_payload_ends_the_connection(void)
 
 // The server reads one plaintext packet with a zlib stream that decompresses to @p len octets. The stream has one
 // stored block, and an empty one after it (RFC 1951 sec 3.2.4).
-static int server_reads_stored(size_t len)
+static int server_reads_stored(embed_word len)
 {
     static uint8_t s_packet[SSH_RFC_MAX_PACKET];
     const SshDir plain = {EMBED_FALSE, 0};
-    const size_t payload = 7u + len + 5u;
+    const embed_word payload = 7u + len + 5u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_packet, .val = 0, .bytes = sizeof(s_packet));
     write_u32_be(s_packet, (uint32_t)(1u + payload + 8u));
     s_packet[4] = 8u;
@@ -760,11 +761,11 @@ void test_a_compressed_payload_with_no_room_is_not_sent(void)
 {
     static const uint8_t payload[] = {SSH_MSG_IGNORE, 0u, 0u, 0u, 0u};
     const SshDir plain = {EMBED_FALSE, 0};
-    size_t len = 0u;
+    embed_word len = 0u;
     Comp.set_s2c(protocore_ssh_comp_span(), SERVER_SLOT, SSH_COMP_ZLIB);
     Comp.newkeys_sent(protocore_ssh_comp_span(), SERVER_SLOT);
     TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_send(SERVER_SLOT, payload, 1u, s_reply, &len, SSH_WIRE_PAYLOAD_OFF + 1u, &plain));
-    const size_t held = pool_fill();
+    const embed_word held = pool_fill();
     const int refused = ssh_pkt_send(SERVER_SLOT, payload, sizeof(payload), s_reply, &len, sizeof(s_reply), &plain);
     pool_empty(held);
     TEST_ASSERT_EQUAL_INT(-1, refused);
@@ -800,7 +801,7 @@ void test_an_exchange_can_start_again_with_mixed_ciphers(void)
     static const uint8_t secret[256] = {[255] = 7u};
     static const uint8_t hash[32] = {3u};
     const SshKdfInputs in = {.K_be = secret, .H = hash, .session_id = hash, .h_len = 32u, .sid_len = 32u};
-    for (size_t k = 0u; k < 2u * (sizeof(pairs) / sizeof(pairs[0])); k++)
+    for (embed_word k = 0u; k < 2u * (sizeof(pairs) / sizeof(pairs[0])); k++)
     {
         const uint8_t *const pair = pairs[k / 2u];
         ssh_sess[SERVER_SLOT].cipher_alg_c2s = pair[0];
@@ -811,7 +812,7 @@ void test_an_exchange_can_start_again_with_mixed_ciphers(void)
         TEST_ASSERT_EQUAL_UINT8(pair[0], keys->cipher_mode_c2s);
         TEST_ASSERT_EQUAL_UINT8(pair[1], keys->cipher_mode_s2c);
     }
-    for (size_t k = 0u; k < sizeof(pairs) / sizeof(pairs[0]); k++)
+    for (embed_word k = 0u; k < sizeof(pairs) / sizeof(pairs[0]); k++)
     {
         ssh_sess[SERVER_SLOT].cipher_alg_c2s = pairs[k][0];
         ssh_sess[SERVER_SLOT].cipher_alg_s2c = pairs[k][1];
@@ -848,10 +849,10 @@ void test_ext_info_goes_out_one_time(void)
 }
 
 // Read the string at @p at of s_reply, and give its length. @p at moves behind it.
-static size_t reply_string(size_t *at, const uint8_t **out)
+static embed_word reply_string(embed_word *at, const uint8_t **out)
 {
     const uint8_t *const head = s_reply + *at;
-    const size_t len = ((size_t)head[2] << 8) | head[3]; // no string of a reply has 65536 octets
+    const embed_word len = ((embed_word)head[2] << 8) | head[3]; // no string of a reply has 65536 octets
     *out = head + 4;
     *at += 4u + len;
     return len;
@@ -859,18 +860,18 @@ static size_t reply_string(size_t *at, const uint8_t **out)
 
 // The server makes its KEXDH reply with host key @p alg. K_S goes to @p ks. True when the signature of the reply is
 // good for the exchange hash, which is also the session identifier here.
-static embed_bool reply_verifies(SshHostkeyAlg alg, const uint8_t **ks, size_t *ks_len)
+static embed_bool reply_verifies(SshHostkeyAlg alg, const uint8_t **ks, embed_word *ks_len)
 {
     kexdh_ready(SSH_KEX_CURVE25519, alg);
     TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexdh_reply, SERVER_SLOT));
-    size_t at = 1u;
+    embed_word at = 1u;
     const uint8_t *point = NULL;
     const uint8_t *sig = NULL;
     *ks_len = reply_string(&at, ks);
     TEST_ASSERT_EQUAL_size_t(32u, reply_string(&at, &point));
-    const size_t sig_len = reply_string(&at, &sig);
+    const embed_word sig_len = reply_string(&at, &sig);
     TEST_ASSERT_EQUAL_size_t(SshTransportV.out_args.out_len, at);
-    size_t id_len = 0u;
+    embed_word id_len = 0u;
     const uint8_t *const id = ssh_session_id(SERVER_SLOT, &id_len);
     TEST_ASSERT_NOT_NULL(id);
     ssh_pkt_slot_storage(&ssh_pkt[CLIENT_SLOT]);
@@ -882,7 +883,7 @@ static embed_bool reply_verifies(SshHostkeyAlg alg, const uint8_t **ks, size_t *
 void test_an_rsa_host_key_signs_with_each_hash(void)
 {
     const uint8_t *ks = NULL;
-    size_t ks_len = 0u;
+    embed_word ks_len = 0u;
     TEST_ASSERT_TRUE(protocore_nvs_put_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, SSH_RSA_PKCS1_DER,
                                             sizeof(SSH_RSA_PKCS1_DER)));
     SshRsa.load_pubkey(protocore_ssh_rsa_span());
@@ -906,18 +907,18 @@ void test_a_full_pool_sets_no_host_key(void)
     static const SshHostkeyAlg ALGS[2] = {SSH_HOSTKEY_ED25519, SSH_HOSTKEY_ECDSA_NISTP256};
     static uint8_t s_before[2][256];
     static void *s_cells[512];
-    size_t before_len[2];
+    embed_word before_len[2];
     const uint8_t *ks = NULL;
-    size_t ks_len = 0u;
+    embed_word ks_len = 0u;
     protocore_ssh_hostkey_ed25519_set(FIRST);
     protocore_ssh_hostkey_ecdsa_set(FIRST);
-    for (size_t k = 0u; k < 2u; k++)
+    for (embed_word k = 0u; k < 2u; k++)
     {
         TEST_ASSERT_TRUE(reply_verifies(ALGS[k], &ks, &before_len[k]));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_before[k], .src = ks, .bytes = before_len[k]);
     }
-    size_t taken = 0u;
-    for (size_t size = 65536u; size >= 256u; size /= 2u)
+    embed_word taken = 0u;
+    for (embed_word size = 65536u; size >= 256u; size /= 2u)
     {
         for (void *cell = protocore_secure_guard()->temporary_buf_alloc(size, protocore_secure_owner());
              cell != NULL && taken < 511u;
@@ -934,7 +935,7 @@ void test_a_full_pool_sets_no_host_key(void)
         taken--;
         protocore_secure_guard()->buf_release(s_cells[taken], protocore_secure_owner());
     }
-    for (size_t k = 0u; k < 2u; k++)
+    for (embed_word k = 0u; k < 2u; k++)
     {
         TEST_ASSERT_TRUE(reply_verifies(ALGS[k], &ks, &ks_len));
         TEST_ASSERT_EQUAL_size_t(before_len[k], ks_len);
@@ -975,9 +976,9 @@ void test_a_p256_exchange_with_no_private_key_fails(void)
 typedef struct
 {
     const uint8_t *head;
-    size_t head_len;
+    embed_word head_len;
     const uint8_t *want; // NULL where the connection must end
-    size_t want_len;
+    embed_word want_len;
 } ShortForm;
 
 #define SHORT_FORM(head_, want_) {(head_), sizeof(head_), (want_), sizeof(want_)}
@@ -1042,9 +1043,9 @@ void test_a_long_message_has_a_short_form(void)
         NO_SHORT_FORM(DATA),
         NO_SHORT_FORM(KEXDH),
     };
-    for (size_t f = 0u; f < sizeof(FORMS) / sizeof(FORMS[0]); f++)
+    for (embed_word f = 0u; f < sizeof(FORMS) / sizeof(FORMS[0]); f++)
     {
-        size_t len = 0u;
+        embed_word len = 0u;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_message, .src = FORMS[f].head, .bytes = FORMS[f].head_len);
         const embed_bool has = protocore_ssh_short_form(s_message, s_message, FORMS[f].head_len, &len);
         TEST_ASSERT_EQUAL_MESSAGE(FORMS[f].want != NULL, has, "a message has the wrong outcome");

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for HTTP/3 framing (network_drivers/presentation/http/http3/h3_frame.h).
@@ -36,17 +36,17 @@ void test_rfc9000_sample_varints_as_frame_lengths(void)
     {
         uint64_t length;
         const uint8_t *bytes;
-        size_t n;
+        embed_word n;
     } static const CASES[] = {
         {37u, (const uint8_t *)"\x25", 1},
         {15293u, (const uint8_t *)"\x7b\xbd", 2},
         {494878333u, (const uint8_t *)"\x9d\x7f\x3e\x7d", 4},
         {151288809941952652ULL, (const uint8_t *)"\xc2\x19\x7c\x5e\xff\x14\xe8\x8c", 8},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
-        size_t h3_frame_n = H3Frame.write_header(h3_frame_work, g_out, sizeof(g_out), H3_DATA, CASES[i].length);
-        size_t n = h3_frame_n;
+        embed_word h3_frame_n = H3Frame.write_header(h3_frame_work, g_out, sizeof(g_out), H3_DATA, CASES[i].length);
+        embed_word n = h3_frame_n;
         TEST_ASSERT_EQUAL_UINT(1u + CASES[i].n, n);
         TEST_ASSERT_EQUAL_HEX8(0x00, g_out[0]);
         TEST_ASSERT_EQUAL_MEMORY(CASES[i].bytes, g_out + 1, CASES[i].n);
@@ -72,7 +72,7 @@ void test_rfc9000_long_spelling_decodes_but_is_not_emitted(void)
     TEST_ASSERT_EQUAL_HEX64(37u, f.length);
     TEST_ASSERT_EQUAL_UINT(3u, f.header_len);
 
-    size_t h3_frame_n = H3Frame.write_header(h3_frame_work, g_out, sizeof(g_out), H3_DATA, 37);
+    embed_word h3_frame_n = H3Frame.write_header(h3_frame_work, g_out, sizeof(g_out), H3_DATA, 37);
     TEST_ASSERT_EQUAL_UINT(2u, h3_frame_n);
     TEST_ASSERT_EQUAL_HEX8(0x25, g_out[1]);
 }
@@ -96,12 +96,12 @@ void test_rfc9114_reserved_http2_frame_types(void)
 {
     static const uint64_t RESERVED[4] = {0x02, 0x06, 0x08, 0x09};
     static const uint64_t ASSIGNED[7] = {0x00, 0x01, 0x03, 0x04, 0x05, 0x07, 0x0d};
-    for (size_t i = 0; i < 4; i++)
+    for (embed_word i = 0; i < 4; i++)
     {
         embed_bool h3_frame_ok = H3Frame.type_reserved(h3_frame_work, RESERVED[i]);
         TEST_ASSERT_TRUE(h3_frame_ok);
     }
-    for (size_t i = 0; i < 7; i++)
+    for (embed_word i = 0; i < 7; i++)
     {
         embed_bool h3_frame_ok = H3Frame.type_reserved(h3_frame_work, ASSIGNED[i]);
         TEST_ASSERT_FALSE(h3_frame_ok);
@@ -139,8 +139,8 @@ void test_rfc9114_settings_round_trip(void)
     static const uint64_t VALS[4] = {4096u, 16384u, 100u, 0u};
     // varint widths: 1+2 (id 0x01, 4096) + 1+4 (id 0x06, 16384 exceeds the 14-bit form)
     //              + 1+2 (id 0x07, 100)  + 1+1 (id 0x21, 0)  = 13 payload octets
-    size_t h3_frame_n = H3Frame.build_settings(h3_frame_work, g_out, sizeof(g_out), IDS, VALS, 4);
-    size_t n = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_settings(h3_frame_work, g_out, sizeof(g_out), IDS, VALS, 4);
+    embed_word n = h3_frame_n;
     TEST_ASSERT_EQUAL_UINT(2u + 13u, n);
 
     H3FrameHeader f;
@@ -152,7 +152,7 @@ void test_rfc9114_settings_round_trip(void)
 
     H3Settings s;
     H3Frame.settings_defaults(h3_frame_work, &s);
-    h3_frame_ok = H3Frame.parse_settings(h3_frame_work, g_out + f.header_len, (size_t)f.length, &s);
+    h3_frame_ok = H3Frame.parse_settings(h3_frame_work, g_out + f.header_len, (embed_word)f.length, &s);
     TEST_ASSERT_TRUE(h3_frame_ok);
     TEST_ASSERT_EQUAL_HEX64(4096u, s.qpack_max_table_capacity);
     TEST_ASSERT_EQUAL_HEX64(16384u, s.max_field_section_size);
@@ -201,8 +201,8 @@ void test_rfc9114_data_and_headers_builders(void)
     static const uint8_t BODY[5] = {'h', 'e', 'l', 'l', 'o'};
     H3FrameHeader f;
 
-    size_t h3_frame_n = H3Frame.build_data(h3_frame_work, g_out, sizeof(g_out), BODY, sizeof(BODY));
-    size_t n = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_data(h3_frame_work, g_out, sizeof(g_out), BODY, sizeof(BODY));
+    embed_word n = h3_frame_n;
     TEST_ASSERT_EQUAL_UINT(2u + 5u, n);
     embed_bool h3_frame_ok = H3Frame.parse_header(h3_frame_work, g_out, n, &f);
     TEST_ASSERT_TRUE(h3_frame_ok);
@@ -229,8 +229,8 @@ void test_rfc9114_data_and_headers_builders(void)
 // sec 7.2.6: GOAWAY (0x07) carries one varint. Thus its Length is that varint's own width.
 void test_rfc9114_goaway_builder(void)
 {
-    size_t h3_frame_n = H3Frame.build_goaway(h3_frame_work, g_out, sizeof(g_out), 15293u);
-    size_t n = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.build_goaway(h3_frame_work, g_out, sizeof(g_out), 15293u);
+    embed_word n = h3_frame_n;
     TEST_ASSERT_EQUAL_UINT(2u + 2u, n);
     TEST_ASSERT_EQUAL_HEX8(0x07, g_out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x02, g_out[1]); // Length: the stream id encodes to two octets
@@ -269,7 +269,7 @@ void test_builders_refuse_a_short_destination(void)
     static const uint8_t BODY[5] = {'h', 'e', 'l', 'l', 'o'};
     static const uint64_t IDS[1] = {H3_SETTINGS_MAX_FIELD_SECTION_SIZE};
     static const uint64_t VALS[1] = {16384u};
-    size_t h3_frame_n = H3Frame.write_header(h3_frame_work, g_out, 0, H3_DATA, 5);
+    embed_word h3_frame_n = H3Frame.write_header(h3_frame_work, g_out, 0, H3_DATA, 5);
     TEST_ASSERT_EQUAL_UINT(0u, h3_frame_n);
     h3_frame_n = H3Frame.write_header(h3_frame_work, g_out, 1, H3_DATA, 15293);
     TEST_ASSERT_EQUAL_UINT(0u, h3_frame_n);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host microbenchmarks for the embedded data-store stack (WAL / dbm / docstore / SQLite reader / RESP). A deterministic
@@ -43,7 +43,7 @@ struct RamDisk
     uint64_t size;
 };
 
-static size_t ram_read(void *ctx, uint64_t off, uint8_t *b, size_t n)
+static embed_word ram_read(void *ctx, uint64_t off, uint8_t *b, embed_word n)
 {
     struct RamDisk *d = (struct RamDisk *)ctx;
     if (off + n > d->size)
@@ -54,7 +54,7 @@ static size_t ram_read(void *ctx, uint64_t off, uint8_t *b, size_t n)
     return n;
 }
 
-static size_t ram_write(void *ctx, uint64_t off, const uint8_t *b, size_t n)
+static embed_word ram_write(void *ctx, uint64_t off, const uint8_t *b, embed_word n)
 {
     struct RamDisk *d = (struct RamDisk *)ctx;
     if (off + n > d->size)
@@ -90,7 +90,8 @@ static embed_bool mem_read(void *ctx, uint32_t pgno, uint8_t *page, uint32_t pag
 }
 
 /** @brief Encode @p argc bulk strings, sized by @p lens, as one command into @p out; the octets written. */
-static size_t resp_encode(char *out, size_t cap, const char *const *argv, const size_t *lens, size_t argc)
+static embed_word resp_encode(char *out, embed_word cap, const char *const *argv, const embed_word *lens,
+                              embed_word argc)
 {
     RespV.out.buf = out;
     RespV.out.cap = cap;
@@ -102,7 +103,7 @@ static size_t resp_encode(char *out, size_t cap, const char *const *argv, const 
 }
 
 /** @brief Decode the one value at the head of @p buf into @p r; the octets it consumed, 0 on a refusal. */
-static size_t resp_take(RespReply *r, const uint8_t *buf, size_t len)
+static embed_word resp_take(RespReply *r, const uint8_t *buf, embed_word len)
 {
     RespV.wire.buf = buf;
     RespV.wire.len = len;
@@ -117,9 +118,9 @@ int main(void)
 
     // ---- WAL ----
     {
-        const size_t N = 1024;
+        const embed_word N = 1024;
         uint8_t src[1024];
-        for (size_t i = 0; i < N; i++)
+        for (embed_word i = 0; i < N; i++)
         {
             src[i] = (uint8_t)(i * 31 + 7);
         }
@@ -169,7 +170,7 @@ int main(void)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (val), .val = (uint8_t)(0x5A), .bytes = (sizeof(val)));
         for (int k = 0; k < 100; k++)
         {
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(keys[k]), .cap = (size_t)(sizeof(keys[k])),
+            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(keys[k]), .cap = (embed_word)(sizeof(keys[k])),
                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("k") - 1u), "k"},
                                                           {MMGR_FK_DEC, 5u, 0u, NULL},
                                                           MMGR_END},
@@ -228,13 +229,13 @@ int main(void)
         {
             char id[8];
             char doc[80];
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (size_t)(sizeof(id)),
+            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (embed_word)(sizeof(id)),
                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("u") - 1u), "u"},
                                                           {MMGR_FK_DEC, 5u, 0u, NULL},
                                                           MMGR_END},
                              .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(k))}, .nvals = 1u));
             ((int)EMBED_CALL(
-                numer.build, NumerosCfg, .out = (char *)(doc), .cap = (size_t)(sizeof(doc)),
+                numer.build, NumerosCfg, .out = (char *)(doc), .cap = (embed_word)(sizeof(doc)),
                 .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"city\":\"") - 1u), "{\"city\":\""},
                                              MMGR_STR,
                                              {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"age\":") - 1u), "\",\"age\":"},
@@ -306,8 +307,8 @@ int main(void)
     {
         char out[128];
         const char *const args[] = {"SET", "session:42", "hello-world-value"};
-        const size_t lens[] = {3, 10, 17};
-        volatile size_t sink = 0;
+        const embed_word lens[] = {3, 10, 17};
+        volatile embed_word sink = 0;
         double ne = 0.0;
         HBENCH_NS(2000000, sink += resp_encode(out, sizeof(out), args, lens, 3), ne);
         hbench_row("resp", "encode_command (3 args)", ne, (double)(3 + 10 + 17));

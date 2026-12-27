@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NATS client protocol codec (services/iot/nats/nats.h).
@@ -46,7 +46,7 @@ static void expect(const char *want)
         want, g_out, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want), .cap = MMGR_CARCER_MAX), want);
 }
 
-static embed_bool parse(const char *wire, size_t len)
+static embed_bool parse(const char *wire, embed_word len)
 {
     NatsV.in.buf = wire;
     NatsV.in.len = len;
@@ -310,8 +310,8 @@ void test_repeated_whitespace_is_one_delimiter(void)
 void test_parse_waits_for_the_whole_operation(void)
 {
     static const char WIRE[] = "MSG FOO.BAR 9 11\r\nHello World\r\n";
-    const size_t total = sizeof(WIRE) - 1;
-    for (size_t have = 0; have < total; have++)
+    const embed_word total = sizeof(WIRE) - 1;
+    for (embed_word have = 0; have < total; have++)
     {
         TEST_ASSERT_FALSE_MESSAGE(parse(WIRE, have), WIRE);
         TEST_ASSERT_EQUAL_UINT(0u, NatsV.consumed);
@@ -321,7 +321,7 @@ void test_parse_waits_for_the_whole_operation(void)
 
     // A stream of two operations walks one at a time by the octets each reports.
     static const char TWO[] = "PING\r\nMSG a 1 2\r\nhi\r\n";
-    size_t off = 0;
+    embed_word off = 0;
     TEST_ASSERT_TRUE(parse(TWO + off, sizeof(TWO) - 1 - off));
     TEST_ASSERT_EQUAL_INT(NATS_OP_PING, NatsV.msg.op);
     off += NatsV.consumed;
@@ -347,7 +347,7 @@ void test_malformed_control_lines_are_refused(void)
         "HMSG FOO.BAR 9 45 34\r\nxx\r\n",    // #header bytes above #total bytes
         "MSG FOO.BAR 9 99\r\nshort\r\n",     // #bytes past what is buffered
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             parse(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX)), BAD[i]);
@@ -419,7 +419,7 @@ void test_byte_counts_render_and_read_as_decimal(void)
 {
     static uint8_t payload[1234];
     static char wire[2048];
-    for (size_t i = 0; i < sizeof(payload); i++)
+    for (embed_word i = 0; i < sizeof(payload); i++)
     {
         payload[i] = (uint8_t)('a' + (i % 26));
     }
@@ -486,7 +486,7 @@ void test_a_count_that_does_not_agree_is_refused(void)
         "HMSG a 1 r 0 2 9\r\nhi\r\n",
         "MSG \r\n",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(
             parse(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX)), BAD[i]);
@@ -496,7 +496,7 @@ void test_a_count_that_does_not_agree_is_refused(void)
 
 // Each builder, with the text of the caller in each field that takes one.
 #define BUILDERS 7
-static embed_bool build_one(size_t which, const char *field, size_t cap)
+static embed_bool build_one(embed_word which, const char *field, embed_word cap)
 {
     bind_out();
     NatsV.out.cap = cap;
@@ -545,16 +545,16 @@ static embed_bool build_one(size_t which, const char *field, size_t cap)
 void test_builders_refuse_a_field_that_breaks_the_line(void)
 {
     static const char *const BAD[] = {"", "a b", "a\tb", "a\rb", "a\nb", "a 0\r\n\r\nPUB x"};
-    for (size_t which = 0u; which < BUILDERS; which++)
+    for (embed_word which = 0u; which < BUILDERS; which++)
     {
-        for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+        for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
         {
             TEST_ASSERT_FALSE_MESSAGE(build_one(which, BAD[i], sizeof(g_out)), BAD[i]);
             TEST_ASSERT_EQUAL_UINT(0u, NatsV.n);
         }
         TEST_ASSERT_TRUE(build_one(which, "ok", sizeof(g_out)));
-        const size_t need = NatsV.n;
-        for (size_t cap = 0u; cap <= need; cap++)
+        const embed_word need = NatsV.n;
+        for (embed_word cap = 0u; cap <= need; cap++)
         {
             TEST_ASSERT_EQUAL(cap == need, build_one(which, "ok", cap));
         }
@@ -568,7 +568,7 @@ void test_builders_refuse_a_field_that_breaks_the_line(void)
 // Each builder refuses an absent operand that it needs.
 void test_builders_refuse_each_absent_operand(void)
 {
-    for (size_t which = 0u; which < BUILDERS; which++)
+    for (embed_word which = 0u; which < BUILDERS; which++)
     {
         // The optional fields of a PUB, an HPUB and a SUB can be absent.
         const embed_bool optional = which == 1u || which == 3u || which == 5u;
@@ -576,7 +576,7 @@ void test_builders_refuse_each_absent_operand(void)
     }
     void (*const EACH[])(const uint8_t *) = {Nats.connect, Nats.pub,  Nats.hpub, Nats.sub,
                                              Nats.unsub,   Nats.ping, Nats.pong};
-    for (size_t i = 0; i < sizeof(EACH) / sizeof(EACH[0]); i++)
+    for (embed_word i = 0; i < sizeof(EACH) / sizeof(EACH[0]); i++)
     {
         TEST_ASSERT_TRUE(build_one(0u, "ok", sizeof(g_out)));
         NatsV.out.buf = NULL;

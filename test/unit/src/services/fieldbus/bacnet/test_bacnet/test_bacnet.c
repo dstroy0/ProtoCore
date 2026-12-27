@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the BACnet/IP BVLC + NPDU + APDU codec (services/fieldbus/bacnet/bacnet.h).
@@ -68,7 +68,7 @@ void test_global_broadcast_who_is_datagram(void)
     BacnetV.apdu_build_who_is_args.high_limit = 0;
     BacnetV.apdu_build_who_is_args.has_limits = EMBED_FALSE;
     Bacnet.apdu_build_who_is(bacnet_work);
-    size_t alen = BacnetV.n;
+    embed_word alen = BacnetV.n;
     TEST_ASSERT_EQUAL_size_t(2u, alen);
 
     uint8_t npdu[32];
@@ -84,7 +84,7 @@ void test_global_broadcast_who_is_datagram(void)
     BacnetV.npdu_build_args.apdu = apdu;
     BacnetV.npdu_build_args.apdu_len = alen;
     Bacnet.npdu_build(bacnet_work);
-    size_t nlen = BacnetV.n;
+    embed_word nlen = BacnetV.n;
     TEST_ASSERT_EQUAL_size_t(8u, nlen);
 
     uint8_t frame[64];
@@ -94,7 +94,7 @@ void test_global_broadcast_who_is_datagram(void)
     BacnetV.bvlc_build_args.npdu = npdu;
     BacnetV.bvlc_build_args.npdu_len = nlen;
     Bacnet.bvlc_build(bacnet_work);
-    size_t flen = BacnetV.n;
+    embed_word flen = BacnetV.n;
     TEST_ASSERT_EQUAL_size_t(12u, flen);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, frame, 12);
 }
@@ -110,14 +110,14 @@ void test_bvlc_length_covers_the_whole_bvll(void)
     BacnetV.bvlc_build_args.npdu = NPDU;
     BacnetV.bvlc_build_args.npdu_len = sizeof(NPDU);
     Bacnet.bvlc_build(bacnet_work);
-    size_t n = BacnetV.n;
+    embed_word n = BacnetV.n;
     TEST_ASSERT_EQUAL_size_t(10u, n);
     TEST_ASSERT_EQUAL_HEX8(0x00u, frame[2]); // 10 = 0x000A, big-endian
     TEST_ASSERT_EQUAL_HEX8(0x0Au, frame[3]);
 
     uint8_t function = 0;
     const uint8_t *slice = NULL;
-    size_t slice_len = 0;
+    embed_word slice_len = 0;
     BacnetV.bvlc_parse_args.buf = frame;
     BacnetV.bvlc_parse_args.len = n;
     BacnetV.bvlc_parse_args.function = &function;
@@ -149,7 +149,7 @@ void test_bvlc_refusals(void)
     uint8_t frame[8] = {0x81, 0x0A, 0x00, 0x08, 0x01, 0x00, 0x10, 0x08};
     uint8_t function;
     const uint8_t *slice;
-    size_t slice_len;
+    embed_word slice_len;
 
     frame[0] = 0x82; // not the BACnet/IP type
     BacnetV.bvlc_parse_args.buf = frame;
@@ -237,7 +237,7 @@ void test_npci_control_octet_is_assembled_from_the_bits(void)
     BacnetV.npdu_build_args.apdu = APDU;
     BacnetV.npdu_build_args.apdu_len = sizeof(APDU);
     Bacnet.npdu_build(bacnet_work);
-    size_t n = BacnetV.n;
+    embed_word n = BacnetV.n;
     TEST_ASSERT_EQUAL_size_t(4u, n);
     TEST_ASSERT_EQUAL_HEX8(NPDU_VERSION, buf[0]);
     TEST_ASSERT_EQUAL_HEX8(0x07u, buf[1]);
@@ -293,7 +293,7 @@ void test_npdu_with_a_destination_address(void)
     BacnetV.npdu_build_args.apdu = APDU;
     BacnetV.npdu_build_args.apdu_len = sizeof(APDU);
     Bacnet.npdu_build(bacnet_work);
-    size_t n = BacnetV.n;
+    embed_word n = BacnetV.n;
     // version + control + DNET(2) + DLEN(1) + DADR(1) + hop(1) + APDU(2)
     TEST_ASSERT_EQUAL_size_t(9u, n);
 
@@ -451,7 +451,7 @@ void test_who_is_with_limits_uses_context_tags(void)
     BacnetV.apdu_build_who_is_args.high_limit = 100;
     BacnetV.apdu_build_who_is_args.has_limits = EMBED_TRUE;
     Bacnet.apdu_build_who_is(bacnet_work);
-    size_t n = BacnetV.n;
+    embed_word n = BacnetV.n;
     static const uint8_t WANT[6] = {0x10, 0x08, 0x09, 0x01, 0x19, 0x64}; // 100 = 0x64
     TEST_ASSERT_EQUAL_size_t(6u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 6);
@@ -518,7 +518,7 @@ void test_i_am_object_identifier_packs_type_and_instance(void)
     BacnetV.apdu_build_i_am_args.segmentation = 0;
     BacnetV.apdu_build_i_am_args.vendor_id = 260;
     Bacnet.apdu_build_i_am(bacnet_work);
-    size_t n = BacnetV.n;
+    embed_word n = BacnetV.n;
     static const uint8_t WANT[15] = {
         0x10, 0x00,                   // unconfirmed request, service choice 0 = I-Am
         0xC4, 0x02, 0x00, 0x01, 0x04, // application tag 12, length 4, object id
@@ -590,7 +590,7 @@ void test_read_property_request(void)
     BacnetV.apdu_build_read_property_args.object_instance = 5;
     BacnetV.apdu_build_read_property_args.property_id = BACNET_PROP_PRESENT_VALUE;
     Bacnet.apdu_build_read_property(bacnet_work);
-    size_t n = BacnetV.n;
+    embed_word n = BacnetV.n;
     static const uint8_t WANT[11] = {
         0x00, 0x05, 0x01, 0x0C,       // confirmed request, max-resp, invoke id 1, service choice 12
         0x0C, 0x00, 0x00, 0x00, 0x05, // context tag 0 length 4: analog-input (type 0), instance 5
@@ -821,7 +821,7 @@ void test_datagram_round_trip(void)
     BacnetV.apdu_build_who_is_args.high_limit = 200;
     BacnetV.apdu_build_who_is_args.has_limits = EMBED_TRUE;
     Bacnet.apdu_build_who_is(bacnet_work);
-    size_t alen = BacnetV.n;
+    embed_word alen = BacnetV.n;
     uint8_t npdu[32];
     BacnetV.npdu_build_args.buf = npdu;
     BacnetV.npdu_build_args.cap = sizeof(npdu);
@@ -835,7 +835,7 @@ void test_datagram_round_trip(void)
     BacnetV.npdu_build_args.apdu = apdu;
     BacnetV.npdu_build_args.apdu_len = alen;
     Bacnet.npdu_build(bacnet_work);
-    size_t nlen = BacnetV.n;
+    embed_word nlen = BacnetV.n;
     uint8_t frame[64];
     BacnetV.bvlc_build_args.buf = frame;
     BacnetV.bvlc_build_args.cap = sizeof(frame);
@@ -843,11 +843,11 @@ void test_datagram_round_trip(void)
     BacnetV.bvlc_build_args.npdu = npdu;
     BacnetV.bvlc_build_args.npdu_len = nlen;
     Bacnet.bvlc_build(bacnet_work);
-    size_t flen = BacnetV.n;
+    embed_word flen = BacnetV.n;
 
     uint8_t function;
     const uint8_t *slice;
-    size_t slice_len;
+    embed_word slice_len;
     BacnetV.bvlc_parse_args.buf = frame;
     BacnetV.bvlc_parse_args.len = flen;
     BacnetV.bvlc_parse_args.function = &function;
@@ -900,17 +900,17 @@ void test_bvlc_with_no_npdu_and_no_outputs(void)
     TEST_ASSERT_FALSE(BacnetV.ok);
 }
 
-// The length of a BVLL has 16 bits. A length near the top of size_t does not wrap the test of the buffer, in the BVLL
-// and in the NPDU.
+// The length of a BVLL has 16 bits. A length near the top of embed_word does not wrap the test of the buffer, in the
+// BVLL and in the NPDU.
 void test_a_length_that_does_not_fit_is_refused(void)
 {
     static const uint8_t DATA[4] = {1, 2, 3, 4};
-    static const size_t LENGTHS[] = {0xFFFCu, SIZE_MAX, SIZE_MAX - 3u};
+    static const embed_word LENGTHS[] = {0xFFFCu, PROTOCORE_WORD_MAX, PROTOCORE_WORD_MAX - 3u};
     uint8_t out[16];
-    for (size_t i = 0u; i < sizeof(LENGTHS) / sizeof(LENGTHS[0]); i++)
+    for (embed_word i = 0u; i < sizeof(LENGTHS) / sizeof(LENGTHS[0]); i++)
     {
         BacnetV.bvlc_build_args.buf = out;
-        BacnetV.bvlc_build_args.cap = SIZE_MAX;
+        BacnetV.bvlc_build_args.cap = PROTOCORE_WORD_MAX;
         BacnetV.bvlc_build_args.npdu = DATA;
         BacnetV.bvlc_build_args.npdu_len = LENGTHS[i];
         Bacnet.bvlc_build(bacnet_work);
@@ -953,7 +953,7 @@ void test_each_cut_header_is_refused(void)
 {
     static const uint8_t NPDU[] = {0x01, 0x28, 0x00, 0x05, 0x01, 0xAA, 0x00, 0x03, 0x02, 0xBB, 0xCC, 0xFF};
     NpduInfo info;
-    for (size_t len = 0u; len <= sizeof(NPDU); len++)
+    for (embed_word len = 0u; len <= sizeof(NPDU); len++)
     {
         BacnetV.npdu_parse_args.buf = NPDU;
         BacnetV.npdu_parse_args.len = len;
@@ -973,15 +973,15 @@ void test_each_cut_header_is_refused(void)
     static const struct
     {
         const uint8_t *apdu;
-        size_t len;
+        embed_word len;
     } EACH[] = {{CONFIRMED, sizeof(CONFIRMED)},
                 {COMPLEX, sizeof(COMPLEX)},
                 {SIMPLE, sizeof(SIMPLE)},
                 {UNCONFIRMED, sizeof(UNCONFIRMED)}};
     BacnetApdu a;
-    for (size_t i = 0u; i < sizeof(EACH) / sizeof(EACH[0]); i++)
+    for (embed_word i = 0u; i < sizeof(EACH) / sizeof(EACH[0]); i++)
     {
-        for (size_t len = 0u; len <= EACH[i].len; len++)
+        for (embed_word len = 0u; len <= EACH[i].len; len++)
         {
             BacnetV.apdu_parse_args.apdu = EACH[i].apdu;
             BacnetV.apdu_parse_args.len = len;

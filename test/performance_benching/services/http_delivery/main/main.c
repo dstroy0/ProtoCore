@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HTTP delivery cores (services/file_transfer/http_delivery): the three
@@ -41,7 +41,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("http_delivery");
         volatile int sinkv = 0;
-        volatile size_t sinkn = 0;
+        volatile embed_word sinkn = 0;
 
         // Freshness verdict: a single branch + one uint64 add, the per-request hot path. Cheap -> large N.
         DBENCH_OP("HttpDelivery.swr (stale)", 200000, {

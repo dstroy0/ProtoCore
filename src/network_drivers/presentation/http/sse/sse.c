@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -167,7 +167,7 @@ void protocore_sse_stream_close(uint8_t *work)
 
 // Append `len` bytes of `src` at *pos when they fit in n-1 bytes, because a NUL ends the record. The result is false
 // when they do not fit. Thus a record that is too long gives 0, and no cut record goes out.
-static inline embed_bool sse_append(char *buf, size_t n, size_t *pos, const char *src, size_t len)
+static inline embed_bool sse_append(char *buf, embed_word n, embed_word *pos, const char *src, embed_word len)
 {
     if (*pos + len > n - 1)
     {
@@ -179,22 +179,22 @@ static inline embed_bool sse_append(char *buf, size_t n, size_t *pos, const char
 }
 
 // True when `text` has no line end in its first `n` bytes. A line end in an event name or in an id starts a new field.
-static embed_bool sse_one_line(const char *text, size_t n)
+static embed_bool sse_one_line(const char *text, embed_word n)
 {
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = n);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = n);
     return (embed_bool)(EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = len, .other = "\r\n") == len);
 }
 
 // Append one data field for each line of `data`. The client puts the lines together again, with a line feed between two
 // of them. A line ends with CR LF, with LF or with CR.
-static embed_bool sse_append_lines(char *buf, size_t n, size_t *pos, const char *data)
+static embed_bool sse_append_lines(char *buf, embed_word n, embed_word *pos, const char *data)
 {
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = data, .cap = n);
-    size_t at = 0u;
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = data, .cap = n);
+    embed_word at = 0u;
     embed_bool more = EMBED_TRUE;
     while (more)
     {
-        const size_t line =
+        const embed_word line =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = data + at, .cap = len - at, .other = "\r\n");
         if (!sse_append(buf, n, pos, "data: ", 6u) || !sse_append(buf, n, pos, data + at, line) ||
             !sse_append(buf, n, pos, "\n", 1u))
@@ -216,7 +216,7 @@ void protocore_sse_format(uint8_t *work)
     (void)work;
     SseV.n = 0;
     char *buf = SseV.out.buf;
-    const size_t n = SseV.out.cap;
+    const embed_word n = SseV.out.cap;
     if (!SseV.event_args.data || n == 0)
     {
         return;
@@ -224,7 +224,7 @@ void protocore_sse_format(uint8_t *work)
 
     // The fields go in the order event, id, data, and an empty line ends the record. Each length has the bound n. Thus
     // a value that does not fit makes the append fail, and the record gives 0.
-    size_t pos = 0;
+    embed_word pos = 0;
     const char *event = SseV.event_args.event;
     const char *id = SseV.event_args.event_id;
     if ((event && !sse_one_line(event, n)) || (id && !sse_one_line(id, n)))

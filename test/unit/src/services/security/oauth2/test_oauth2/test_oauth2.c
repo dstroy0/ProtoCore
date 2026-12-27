@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the OAuth 2.0 token-endpoint client (services/security/oauth2/oauth2.h).
@@ -40,7 +40,7 @@ void tearDown(void)
 static char g_body[512];
 
 static int32_t build_code(const char *code, const char *redirect_uri, const char *client_id, const char *secret,
-                          const char *verifier, size_t cap)
+                          const char *verifier, embed_word cap)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_body), .val = (uint8_t)(0), .bytes = (sizeof(g_body)));
     Oauth2V.code_grant.code = code;
@@ -103,21 +103,21 @@ void test_pkce_code_verifier_is_appended_when_set(void)
 void test_rfc3986_percent_encoding(void)
 {
     (void)build_code("ABCXYZabcxyz0189-._~", "https://client.example.com/cb", "id", NULL, NULL, sizeof(g_body));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX, .other = ("&code=ABCXYZabcxyz0189-._~"),
         .other_cap = MMGR_CARCER_MAX))); // the unreserved set passes through
 
     // Space 0x20, "/" 0x2F, ":" 0x3A, "&" 0x26, "=" 0x3D, "+" 0x2B, "%" 0x25, and DEL 0x7F.
     (void)build_code("a b/c:d&e=f+g%h\x7f", "https://x/cb", "id", NULL, NULL, sizeof(g_body));
-    TEST_ASSERT_NOT_NULL((
-        (char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX,
-                                   .other = ("&code=a%20b%2Fc%3Ad%26e%3Df%2Bg%25h%7F"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX,
+        .other = ("&code=a%20b%2Fc%3Ad%26e%3Df%2Bg%25h%7F"), .other_cap = MMGR_CARCER_MAX)));
 
     // A non-ASCII octet is encoded as itself, not folded: U+00E9 in UTF-8 is C3 A9.
     (void)build_code("caf\xc3\xa9", "https://x/cb", "id", NULL, NULL, sizeof(g_body));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX,
-                                    .other = ("&code=caf%C3%A9"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX,
+                                           .other = ("&code=caf%C3%A9"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 6749 sec 6: grant_type=refresh_token with the refresh token the section's example issues.
@@ -175,13 +175,13 @@ void test_build_refuses_a_short_buffer(void)
     const int32_t exact =
         build_code("SplxlOBeZQQYbYS6WxSbIA", "https://client.example.com/cb", "s6BhdRkqt3", NULL, NULL, sizeof(g_body));
     TEST_ASSERT_TRUE(exact > 0);
-    for (size_t cap = 1; cap <= (size_t)exact; cap++)
+    for (embed_word cap = 1; cap <= (embed_word)exact; cap++)
     {
         TEST_ASSERT_EQUAL_INT32(
             0, build_code("SplxlOBeZQQYbYS6WxSbIA", "https://client.example.com/cb", "s6BhdRkqt3", NULL, NULL, cap));
     }
     TEST_ASSERT_EQUAL_INT32(exact, build_code("SplxlOBeZQQYbYS6WxSbIA", "https://client.example.com/cb", "s6BhdRkqt3",
-                                              NULL, NULL, (size_t)exact + 1));
+                                              NULL, NULL, (embed_word)exact + 1));
 }
 
 // RFC 6749 sec 5.1, the section's own example response, with its unrecognized member the client
@@ -235,7 +235,7 @@ void test_rfc6749_52_error_object_is_not_a_success(void)
         "{\"error\":\"unsupported_grant_type\"}",
         "{\"error\":\"invalid_scope\"}",
     };
-    for (size_t i = 0; i < sizeof(ERRORS) / sizeof(ERRORS[0]); i++)
+    for (embed_word i = 0; i < sizeof(ERRORS) / sizeof(ERRORS[0]); i++)
     {
         Oauth2Tokens t;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (&t), .val = (uint8_t)(0xAA), .bytes = (sizeof(t)));
@@ -276,8 +276,8 @@ void test_code_exchange_then_refresh(void)
     (void)build_code("SplxlOBeZQQYbYS6WxSbIA", "https://client.example.com/cb", "s6BhdRkqt3", "gX1fBat3bV", NULL,
                      sizeof(g_body));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX,
-                                    .other = ("grant_type=authorization_code"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (g_body), .cap = MMGR_CARCER_MAX,
+                                           .other = ("grant_type=authorization_code"), .other_cap = MMGR_CARCER_MAX)));
 
     static const char JSON[] = "{\"access_token\":\"2YotnFZFEjr1zCsicMWpAA\",\"token_type\":\"Bearer\","
                                "\"expires_in\":3600,\"refresh_token\":\"tGzv3JOkF0XG5Qx2TlKWIA\"}";

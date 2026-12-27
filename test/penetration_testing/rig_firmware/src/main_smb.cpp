@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,7 +37,7 @@ static const char *PASSWORD = WIFI_PASS;
 
 // The SMB2 engine moves raw bytes only through these two. The context carries the connection id. The receive
 // stops at a bounded time. Thus a stalled or malicious server cannot hold the probe.
-static int smb_probe_send(void *ctx, const uint8_t *data, size_t len)
+static int smb_probe_send(void *ctx, const uint8_t *data, embed_word len)
 {
     TcpClientV.cid = (int)(intptr_t)ctx; // narrow: the context holds a connection id, and an id fits an int
     TcpClientV.io.data = data;
@@ -46,7 +46,7 @@ static int smb_probe_send(void *ctx, const uint8_t *data, size_t len)
     return TcpClientV.ok ? (int)len : -1; // narrow: the SMB2 engine sends one frame at a time, far below INT_MAX
 }
 
-static int smb_probe_recv(void *ctx, uint8_t *buf, size_t cap)
+static int smb_probe_recv(void *ctx, uint8_t *buf, embed_word cap)
 {
     const int cid = (int)(intptr_t)ctx; // narrow: the context holds a connection id, and an id fits an int
     const uint32_t start_ms = millis();
@@ -56,7 +56,7 @@ static int smb_probe_recv(void *ctx, uint8_t *buf, size_t cap)
         TcpClientV.io.buf = buf;
         TcpClientV.io.cap = cap;
         TcpClient.read(protocore_tcp_client_span());
-        const size_t got = TcpClientV.n;
+        const embed_word got = TcpClientV.n;
         if (got > 0u)
         {
             return (int)got; // narrow: one read gives at most cap bytes, and cap is a frame buffer
@@ -108,7 +108,7 @@ static void handle_smb_probe(uint8_t slot_id, HttpReq *req)
                                           MMGR_STR,
                                           MMGR_END};
         const mmgr_fval values[] = {MMGR_VSTR((const char *)(host)), MMGR_VSTR((const char *)(share_name))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(unc), .cap = (size_t)(sizeof(unc)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(unc), .cap = (embed_word)(sizeof(unc)),
                                .spec = spec, .vals = values, .nvals = 2u);
     }());
 
@@ -159,12 +159,12 @@ static void handle_smb_probe(uint8_t slot_id, HttpReq *req)
     if (open_result == SmbResult::SMB_OK)
     {
         static uint8_t file_bytes[256];
-        size_t got = 0;
+        embed_word got = 0;
         read_result = SmbClient.smb_read(protocore_smb_client_span(), &handle, 0, file_bytes, sizeof(file_bytes), &got,
                                          smb_probe_send, smb_probe_recv, ctx);
         read_len = (int)got; // narrow: got is at most sizeof(file_bytes)
         file_size = (unsigned long long)handle.file_size;
-        for (size_t index = 0; index < got; index++)
+        for (embed_word index = 0; index < got; index++)
         {
             fnv = (fnv ^ file_bytes[index]) * 16777619u;
         }
@@ -206,7 +206,7 @@ static void handle_smb_probe(uint8_t slot_id, HttpReq *req)
                                     MMGR_VU64((uint64_t)((unsigned)fnv)),
                                     MMGR_VI64((int64_t)((int)close_result)),
                                     MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
                                .spec = spec, .vals = values, .nvals = 9u);
     }());
     send_text(slot_id, 200, "application/json", body);
@@ -229,7 +229,7 @@ static void handle_health(uint8_t slot_id, HttpReq *req)
                                           {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("}") - 1u), "}"},
                                           MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap()))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
     send_text(slot_id, 200, "application/json", body);

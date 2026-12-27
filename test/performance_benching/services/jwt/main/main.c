@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the JWT HS256 bearer-auth codec (services/security/jwt): the whole
@@ -37,13 +37,13 @@ static const char *TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
 void dbench_run(void)
 {
     const uint8_t *secret = (const uint8_t *)SECRET;
-    const size_t secret_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SECRET), .cap = MMGR_CARCER_MAX);
-    const size_t token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TOKEN), .cap = MMGR_CARCER_MAX);
+    const embed_word secret_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SECRET), .cap = MMGR_CARCER_MAX);
+    const embed_word token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (TOKEN), .cap = MMGR_CARCER_MAX);
 
     // Full Authorization header value for the bearer-path bench.
     static char auth_hdr[PROTOCORE_AUTH_HDR_CAP_JWT];
     ((void)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(auth_hdr), .cap = (size_t)(sizeof(auth_hdr)),
+        numer.build, NumerosCfg, .out = (char *)(auth_hdr), .cap = (embed_word)(sizeof(auth_hdr)),
         .spec =
             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Bearer ") - 1u), "Bearer "}, MMGR_STR, MMGR_END},
         .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(TOKEN))}, .nvals = 1u));

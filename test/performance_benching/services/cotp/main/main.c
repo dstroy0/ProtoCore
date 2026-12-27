@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the TPKT (RFC 1006) + COTP X.224 class-0 frame codec
@@ -37,7 +37,7 @@ void dbench_run(void)
     CotpV.build_dt_args.data_len = sizeof(dt_data);
     CotpV.build_dt_args.eot = EMBED_TRUE;
     Cotp.build_dt(cotp_work);
-    size_t dt_len = CotpV.n;
+    embed_word dt_len = CotpV.n;
 
     // COTP Connection Request: plain (mirrors test_cotp_cr_bytes).
     static uint8_t cr_buf[32];
@@ -50,7 +50,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("cotp");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
 
         CotpV.tpkt_build_args.buf = tpkt_buf;
         CotpV.tpkt_build_args.cap = sizeof(tpkt_buf);
@@ -60,8 +60,8 @@ void dbench_run(void)
 
         {
             const uint8_t *payload;
-            size_t payload_len, consumed;
-            const size_t tpkt_len = TPKT_HEADER_SIZE + sizeof(tpkt_payload); // 4 + 3 = 7
+            embed_word payload_len, consumed;
+            const embed_word tpkt_len = TPKT_HEADER_SIZE + sizeof(tpkt_payload); // 4 + 3 = 7
             CotpV.tpkt_parse_args.buf = tpkt_buf;
             CotpV.tpkt_parse_args.len = tpkt_len;
             CotpV.tpkt_parse_args.payload = &payload;

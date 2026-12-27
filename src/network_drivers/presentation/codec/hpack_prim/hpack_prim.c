@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -91,8 +91,8 @@ static const uint16_t DEC_SYM[257] = {
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-size_t protocore_hpack_prim_encode_int(const uint8_t *work, uint8_t *out, size_t cap, uint8_t prefix_bits,
-                                       uint8_t flags, uint32_t value)
+embed_word protocore_hpack_prim_encode_int(const uint8_t *work, uint8_t *out, embed_word cap, uint8_t prefix_bits,
+                                           uint8_t flags, uint32_t value)
 {
     (void)work;
 
@@ -108,7 +108,7 @@ size_t protocore_hpack_prim_encode_int(const uint8_t *work, uint8_t *out, size_t
     }
     out[0] = (uint8_t)(flags | max);
     value -= max;
-    size_t i = 1;
+    embed_word i = 1;
     while (value >= 128)
     {
         if (i >= cap)
@@ -126,8 +126,8 @@ size_t protocore_hpack_prim_encode_int(const uint8_t *work, uint8_t *out, size_t
     return i;
 }
 
-embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *in, size_t len, uint8_t prefix_bits,
-                                           size_t *consumed, uint32_t *value)
+embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *in, embed_word len, uint8_t prefix_bits,
+                                           embed_word *consumed, uint32_t *value)
 {
     (void)work;
 
@@ -143,7 +143,7 @@ embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *i
         *value = v;
         return EMBED_TRUE;
     }
-    size_t i = 1;
+    embed_word i = 1;
     uint32_t m = 0;
     uint8_t b;
     do
@@ -174,26 +174,27 @@ embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *i
     return EMBED_TRUE;
 }
 
-size_t protocore_hpack_prim_huff_len(const uint8_t *work, const char *s, size_t n)
+embed_word protocore_hpack_prim_huff_len(const uint8_t *work, const char *s, embed_word n)
 {
     (void)work;
 
-    size_t bits = 0;
-    for (size_t i = 0; i < n; i++)
+    embed_word bits = 0;
+    for (embed_word i = 0; i < n; i++)
     {
         bits += HUFF_LEN[(uint8_t)s[i]];
     }
     return (bits + 7) / 8;
 }
 
-size_t protocore_hpack_prim_huff_encode(const uint8_t *work, uint8_t *out, size_t cap, const char *s, size_t n)
+embed_word protocore_hpack_prim_huff_encode(const uint8_t *work, uint8_t *out, embed_word cap, const char *s,
+                                            embed_word n)
 {
     (void)work;
 
     uint64_t acc = 0;
     int nbits = 0;
-    size_t o = 0;
-    for (size_t i = 0; i < n; i++)
+    embed_word o = 0;
+    for (embed_word i = 0; i < n; i++)
     {
         uint8_t sym = (uint8_t)s[i];
         acc = (acc << HUFF_LEN[sym]) | HUFF_CODE[sym];
@@ -220,15 +221,15 @@ size_t protocore_hpack_prim_huff_encode(const uint8_t *work, uint8_t *out, size_
     return o;
 }
 
-embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *in, size_t n, char *out, size_t cap,
-                                            size_t *out_len)
+embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *in, embed_word n, char *out,
+                                            embed_word cap, embed_word *out_len)
 {
     (void)work;
 
     uint32_t code = 0;
     int len = 0;
-    size_t o = 0;
-    for (size_t i = 0; i < n; i++)
+    embed_word o = 0;
+    for (embed_word i = 0; i < n; i++)
     {
         for (int bit = 7; bit >= 0; bit--)
         {
@@ -279,15 +280,15 @@ embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *
 
 // --- string literal (RFC 7541 sec 5.2; RFC 9204 reuses it verbatim) -------------------------------
 
-embed_bool protocore_hpack_prim_decode_str(const uint8_t *work, const uint8_t *block, size_t len, size_t *pos,
-                                           char *out, size_t cap, size_t *out_len)
+embed_bool protocore_hpack_prim_decode_str(const uint8_t *work, const uint8_t *block, embed_word len, embed_word *pos,
+                                           char *out, embed_word cap, embed_word *out_len)
 {
     if (*pos >= len)
     {
         return EMBED_FALSE;
     }
     embed_bool huff = (block[*pos] & 0x80) != 0;
-    size_t c = 0;
+    embed_word c = 0;
     uint32_t slen = 0;
     embed_bool hpack_prim_ok = HpackPrim.decode_int(work, block + *pos, len - *pos, 7, &c, &slen);
     if (!hpack_prim_ok)
@@ -295,7 +296,7 @@ embed_bool protocore_hpack_prim_decode_str(const uint8_t *work, const uint8_t *b
         return EMBED_FALSE;
     }
     *pos += c;
-    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
     if (slen > len - *pos)
     {
         return EMBED_FALSE;
@@ -321,28 +322,29 @@ embed_bool protocore_hpack_prim_decode_str(const uint8_t *work, const uint8_t *b
     return EMBED_TRUE;
 }
 
-size_t protocore_hpack_prim_encode_str(const uint8_t *work, uint8_t *out, size_t cap, const char *s, size_t n)
+embed_word protocore_hpack_prim_encode_str(const uint8_t *work, uint8_t *out, embed_word cap, const char *s,
+                                           embed_word n)
 {
-    size_t hpack_prim_n = HpackPrim.huff_len(work, s, n);
-    size_t hl = hpack_prim_n;
+    embed_word hpack_prim_n = HpackPrim.huff_len(work, s, n);
+    embed_word hl = hpack_prim_n;
     if (hl < n)
     {
         hpack_prim_n = HpackPrim.encode_int(work, out, cap, 7, 0x80, (uint32_t)hl);
-        size_t hdr = hpack_prim_n;
+        embed_word hdr = hpack_prim_n;
         if (!hdr)
         {
             return 0;
         }
-        size_t hpack_prim_n2 = HpackPrim.huff_encode(work, out + hdr, cap - hdr, s, n);
-        size_t body = hpack_prim_n2;
+        embed_word hpack_prim_n2 = HpackPrim.huff_encode(work, out + hdr, cap - hdr, s, n);
+        embed_word body = hpack_prim_n2;
         if (body != hl)
         {
             return 0;
         }
         return hdr + body;
     }
-    size_t hpack_prim_n3 = HpackPrim.encode_int(work, out, cap, 7, 0x00, (uint32_t)n);
-    size_t hdr = hpack_prim_n3;
+    embed_word hpack_prim_n3 = HpackPrim.encode_int(work, out, cap, 7, 0x00, (uint32_t)n);
+    embed_word hdr = hpack_prim_n3;
     if (!hdr || n > cap - hdr)
     {
         return 0;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -45,7 +45,7 @@ typedef struct
 typedef struct
 {
     LinkIface *ifaces;
-    size_t n;
+    embed_word n;
     int active; ///< index of the active egress, or -1 if none is up.
 } LinkManager;
 
@@ -55,8 +55,8 @@ typedef struct
     LinkManager *m;          ///< the manager a call acts on
     const LinkManager *m_ro; ///< the same manager, where a call only reads it
     LinkIface *ifaces;       ///< the interface table a bind installs
-    size_t n;                ///< how many entries it has
-    size_t idx;              ///< the interface whose state a set changes
+    embed_word n;            ///< how many entries it has
+    embed_word idx;          ///< the interface whose state a set changes
     embed_bool up;           ///< that interface's new carrier state
 } LinkArgs;
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -97,7 +97,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     uint16_t *write_len;
     uint16_t *read_len;
     const uint8_t **write_data;
@@ -107,7 +107,7 @@ typedef struct
 typedef struct
 {
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
     const uint8_t *write_data;
     uint16_t write_len;
     uint16_t read_len;
@@ -171,7 +171,7 @@ typedef struct
     embed_bool ok;
     const BridgeRule *rule;
     uint8_t u8;
-    size_t n;
+    embed_word n;
 } IfaceBridgeVars;
 
 /** @brief The operands and the outcome. */

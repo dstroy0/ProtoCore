@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -115,10 +115,10 @@ void protocore_gpio_map_json(const uint8_t *work)
 
 // Read the decimal integer that follows "name=" in a form-encoded body. Returns
 // false if the field is absent or has no digits.
-static embed_bool form_field_uint(const char *body, size_t len, const char *name, unsigned *out)
+static embed_bool form_field_uint(const char *body, embed_word len, const char *name, unsigned *out)
 {
-    const size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = len + 1);
-    size_t from = 0;
+    const embed_word nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = len + 1);
+    embed_word from = 0;
     while (from + nlen < len)
     {
         const char *const hit = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = body + from, .cap = len - from,
@@ -127,14 +127,15 @@ static embed_bool form_field_uint(const char *body, size_t len, const char *name
         {
             return EMBED_FALSE;
         }
-        const size_t i = (size_t)(hit - body); // Explicit cast: hit is inside body, thus the difference is not negative
+        const embed_word i =
+            (embed_word)(hit - body); // Explicit cast: hit is inside body, thus the difference is not negative
         from = i + 1u;
         if (i + nlen >= len || (i != 0 && body[i - 1] != '&') || body[i + nlen] != '=')
         {
             continue;
         }
-        const size_t j = i + nlen + 1;
-        const size_t run =
+        const embed_word j = i + nlen + 1;
+        const embed_word run =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = body + j, .cap = len - j, .other = "0123456789");
         if (run == 0u)
         {
@@ -142,7 +143,7 @@ static embed_bool form_field_uint(const char *body, size_t len, const char *name
         }
         unsigned v = 0;
         // Each digit is a step of the decimal value. Thus this loop reads one byte per step.
-        for (size_t k = j; k < j + run; k++)
+        for (embed_word k = j; k < j + run; k++)
         {
             const unsigned d = (unsigned)(body[k] - '0');
             // The test of the bound comes before the multiply. Thus the accumulator never wraps.
@@ -163,7 +164,7 @@ void protocore_gpio_map_parse_set(const uint8_t *work)
 {
     (void)work;
     const char *body = GpioMapV.parse_args.body;
-    const size_t len = GpioMapV.parse_args.len;
+    const embed_word len = GpioMapV.parse_args.len;
     uint8_t *pin = GpioMapV.parse_args.pin_out;
     uint8_t *level = GpioMapV.parse_args.level_out;
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SMBus 3.1 Packet Error Code (server/peripherals/smbus.h).
@@ -58,7 +58,7 @@ static void use_pec(embed_bool on)
 }
 
 // CRC-8/SMBUS over one contiguous span, through the shared engine.
-static uint8_t crc8_smbus(const uint8_t *data, size_t len)
+static uint8_t crc8_smbus(const uint8_t *data, embed_word len)
 {
     CrcV.args.params = &PROTOCORE_CRC8_SMBUS;
     CrcV.args.data = data;
@@ -336,7 +336,7 @@ void test_reads_refuse_a_null_destination(void)
     smbus_ok = Smbus.process_call(protocore_smbus_span(), 0x2A, 0x42, 0, NULL);
     TEST_ASSERT_FALSE(smbus_ok);
 
-    size_t len = 1;
+    embed_word len = 1;
     uint8_t buf[4];
     smbus_ok = Smbus.read_block(protocore_smbus_span(), 0x2A, 0x43, NULL, sizeof(buf), &len);
     TEST_ASSERT_FALSE(smbus_ok);
@@ -356,7 +356,7 @@ void test_block_read_refuses_a_count_over_the_capacity(void)
     protocore_bus_host_preload(reply, sizeof(reply));
 
     uint8_t out[4];
-    size_t len = 99;
+    embed_word len = 99;
     embed_bool smbus_ok = Smbus.read_block(protocore_smbus_span(), 0x2A, 0x43, out, sizeof(out), &len);
     TEST_ASSERT_FALSE(smbus_ok);
     TEST_ASSERT_EQUAL_UINT(0u, (unsigned)len);
@@ -373,7 +373,7 @@ void test_block_read_refuses_a_zero_count(void)
     protocore_bus_host_preload(reply, sizeof(reply));
 
     uint8_t out[8];
-    size_t len = 99;
+    embed_word len = 99;
     embed_bool smbus_ok = Smbus.read_block(protocore_smbus_span(), 0x2A, 0x43, out, sizeof(out), &len);
     TEST_ASSERT_FALSE(smbus_ok);
     TEST_ASSERT_EQUAL_UINT(0u, (unsigned)len);
@@ -483,7 +483,7 @@ void test_a_block_round_trips_with_its_count(void)
     TEST_ASSERT_EQUAL_UINT8(5u, s_part.block_len);
 
     uint8_t got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
-    size_t len = 0;
+    embed_word len = 0;
     smbus_ok = Smbus.read_block(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_BLOCK_CMD, got, sizeof(got), &len);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_size_t(sizeof(payload), len);
@@ -544,7 +544,7 @@ void test_smbus31_a_word_and_a_block_round_trip_with_the_pec_on(void)
     TEST_ASSERT_EQUAL_UINT8(0u, s_part.rejected);
 
     uint8_t got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
-    size_t len = 0;
+    embed_word len = 0;
     smbus_ok = Smbus.read_block(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_BLOCK_CMD, got, sizeof(got), &len);
     TEST_ASSERT_TRUE(smbus_ok);
     TEST_ASSERT_EQUAL_size_t(sizeof(payload), len);
@@ -636,7 +636,7 @@ void test_receive_byte_fails_with_the_bus(void)
 void test_block_read_refuses_each_failed_step(void)
 {
     uint8_t out[64];
-    size_t len = 99u;
+    embed_word len = 99u;
     protocore_bus_host_fail_next(1u);
     embed_bool smbus_ok =
         Smbus.read_block(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_BLOCK_CMD, out, sizeof(out), &len);
@@ -676,7 +676,7 @@ void test_block_process_call_returns_a_block(void)
 {
     static const uint8_t payload[3] = {0x21u, 0x22u, 0x23u};
     uint8_t got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
-    size_t len = 0u;
+    embed_word len = 0u;
     embed_bool smbus_ok = Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_BLOCK_CMD,
                                                    payload, sizeof(payload), got, sizeof(got), &len);
     TEST_ASSERT_TRUE(smbus_ok);
@@ -698,7 +698,7 @@ void test_block_process_call_refuses_bad_arguments(void)
 {
     static const uint8_t payload[PROTOCORE_SMBUS_BLOCK_MAX + 1u] = {0};
     uint8_t got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
-    size_t len = 0u;
+    embed_word len = 0u;
     TEST_ASSERT_FALSE(
         Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x45u, NULL, 2u, got, sizeof(got), &len));
     TEST_ASSERT_FALSE(
@@ -722,18 +722,18 @@ void test_block_process_call_refuses_each_bad_count(void)
     static const struct
     {
         uint16_t reply_count;
-        size_t sent_len;
-        size_t capacity;
+        embed_word sent_len;
+        embed_word capacity;
     } cases[4] = {
         {0u, 2u, 64u},
         {PROTOCORE_SMBUS_BLOCK_MAX + 1u, 2u, 64u},
         {5u, 2u, 4u},
         {2u, PROTOCORE_SMBUS_BLOCK_MAX, 64u},
     };
-    for (size_t case_index = 0u; case_index < 4u; case_index++)
+    for (embed_word case_index = 0u; case_index < 4u; case_index++)
     {
         s_part.reg[0x45u] = cases[case_index].reply_count;
-        size_t len = 99u;
+        embed_word len = 99u;
         embed_bool smbus_ok =
             Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, 0x45u, payload,
                                      cases[case_index].sent_len, got, cases[case_index].capacity, &len);
@@ -747,7 +747,7 @@ void test_block_process_call_fails_with_the_bus(void)
 {
     static const uint8_t payload[2] = {0x31u, 0x32u};
     uint8_t got[PROTOCORE_SMBUS_BLOCK_MAX] = {0};
-    size_t len = 99u;
+    embed_word len = 99u;
     protocore_bus_host_fail_next(1u);
     embed_bool smbus_ok = Smbus.block_process_call(protocore_smbus_span(), TEST_SMBUS_ADDR, TEST_SMBUS_BLOCK_CMD,
                                                    payload, sizeof(payload), got, sizeof(got), &len);

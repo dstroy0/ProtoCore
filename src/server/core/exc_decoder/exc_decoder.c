@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -72,7 +72,7 @@ static const char *parse_hex(const char *p, uint32_t *out)
     return p;
 }
 
-static size_t put_json_str(char *out, size_t cap, size_t at, const char *s)
+static embed_word put_json_str(char *out, embed_word cap, embed_word at, const char *s)
 {
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = "\"");
     const char *src = s ? s : "";
@@ -92,7 +92,7 @@ static size_t put_json_str(char *out, size_t cap, size_t at, const char *s)
 }
 
 // Emit a 32-bit value as a JSON string literal "0x........".
-static size_t put_hex32(char *out, size_t cap, size_t at, uint32_t v)
+static embed_word put_hex32(char *out, embed_word cap, embed_word at, uint32_t v)
 {
     char t[13] = "\"0x00000000\"";
     for (int i = 0; i < 8; i++)
@@ -102,7 +102,7 @@ static size_t put_hex32(char *out, size_t cap, size_t at, uint32_t v)
     return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = t);
 }
 
-static size_t put_int(char *out, size_t cap, size_t at, int v)
+static embed_word put_int(char *out, embed_word cap, embed_word at, int v)
 {
     char t[12];
     int n = 0;
@@ -154,7 +154,7 @@ static void parse_cause(const char *text, ExcInfo *out)
         return;
     }
     c += 10;
-    size_t i = 0;
+    embed_word i = 0;
     while (i < sizeof(out->cause) - 1 && c[i] && c[i] != ')') // range check first (short-circuits the read)
     {
         out->cause[i] = c[i];
@@ -299,14 +299,14 @@ void protocore_exc_json(const uint8_t *work)
     (void)work;
     const ExcInfo *info = ExcV.parse_args.info;
     char *out = ExcV.out_args.out;
-    const size_t cap = ExcV.out_args.cap;
+    const embed_word cap = ExcV.out_args.cap;
 
     if (!info || !out || cap == 0)
     {
         ExcV.n = 0;
         return;
     }
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = "{");
     embed_bool first = EMBED_TRUE;
     if (info->core >= 0)
@@ -329,7 +329,7 @@ void protocore_exc_json(const uint8_t *work)
         b = put_hex32(out, cap, b, info->excvaddr);
     }
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = ",\"backtrace\":[");
-    for (size_t i = 0; i < info->frame_count; i++)
+    for (embed_word i = 0; i < info->frame_count; i++)
     {
         if (i)
         {

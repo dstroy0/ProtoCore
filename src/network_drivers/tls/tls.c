@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -59,7 +59,7 @@ struct TlsStorage
     uint8_t ed_seed[32];     ///< the Ed25519 signing seed this end presents (RFC 7250)
     uint8_t ed_pub[32];      ///< the raw public key that matches it
     const uint8_t *cert_der; ///< the caller's DER certificate of that key, or NULL for the raw key
-    size_t cert_len;         ///< its length
+    embed_word cert_len;     ///< its length
     embed_bool ready;        ///< true when this end has a credential
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     EMBED_ALIGN(IDEMIP_ALIGN)
@@ -132,7 +132,7 @@ const char *protocore_tls_alpn(uint8_t slot)
 
 // Moves octets of the ring behind the part of a record that RX has, up to @p want octets of the record. The result says
 // if the record has that many now.
-static embed_bool record_fill(uint8_t slot, TlsConn *c, size_t want)
+static embed_bool record_fill(uint8_t slot, TlsConn *c, embed_word want)
 {
     if (c->rx_got < want)
     {
@@ -151,16 +151,16 @@ static embed_bool record_fill(uint8_t slot, TlsConn *c, size_t want)
 //
 // The result is the length of the record, or 0 when it is not whole. A record past the bound of sec 5.1 or 5.2, and
 // one that RX has no room for, fail the connection.
-static size_t frame_one(const uint8_t *work, uint8_t slot, TlsConn *c)
+static embed_word frame_one(const uint8_t *work, uint8_t slot, TlsConn *c)
 {
     if (!record_fill(slot, c, PROTOCORE_TLS_PLAINTEXT_HDR_LEN))
     {
         return 0u;
     }
     const uint8_t *const header = c->rx + c->rx_held;
-    const size_t fragment = ((size_t)header[3] << 8) | (size_t)header[4];
-    const size_t total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + fragment;
-    const size_t longest = c->hs_keys_ready ? TLS_CIPHERTEXT_MAX : PROTOCORE_TLS_MAX_PLAINTEXT;
+    const embed_word fragment = ((embed_word)header[3] << 8) | (embed_word)header[4];
+    const embed_word total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + fragment;
+    const embed_word longest = c->hs_keys_ready ? TLS_CIPHERTEXT_MAX : PROTOCORE_TLS_MAX_PLAINTEXT;
     if (fragment > longest || total > PROTOCORE_TLS_CONN_REC_CAP - c->rx_held)
     {
         TlsConnectionV.conn = c;
@@ -178,7 +178,7 @@ static size_t frame_one(const uint8_t *work, uint8_t slot, TlsConn *c)
 
 // The bytes that the handshake owes, through the context-safe raw write of the transport. The pump
 // runs on a worker, and the stack thread is a different task. Thus this is the only write that it can make.
-static embed_bool emit(uint8_t *work, uint8_t slot, size_t len)
+static embed_bool emit(uint8_t *work, uint8_t slot, embed_word len)
 {
     if (len == 0)
     {
@@ -204,9 +204,9 @@ EMBED_STATIC_ASSERT(TLS_RECORD_TEXT <= PROTOCORE_TLS_MAX_PLAINTEXT,
                     "PROTOCORE_TLS_SEAM_OUT_CAP is larger than the largest record of RFC 8446 sec 5.1");
 
 // The octets of plaintext that @p wire octets hold, in full records and a last one that is shorter.
-static size_t tls_room(size_t wire)
+static embed_word tls_room(embed_word wire)
 {
-    const size_t last = wire % PROTOCORE_TLS_SEAM_OUT_CAP;
+    const embed_word last = wire % PROTOCORE_TLS_SEAM_OUT_CAP;
     return wire / PROTOCORE_TLS_SEAM_OUT_CAP * TLS_RECORD_TEXT + (last > TLS_RECORD_ADDS ? last - TLS_RECORD_ADDS : 0u);
 }
 
@@ -229,7 +229,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_TLS_SEAM_OUT_CAP >= IDEMIP_ED25519_WORK_BYTES,
 
 // The DER certificate @p cert speaks for the key of the seed @p key. The certificate parses (RFC 5280 sec 4.1), its key
 // is Ed25519 (RFC 8410 sec 4), and that key is the public key of the seed. The public key goes to ed_pub.
-static embed_bool tls_cert_of_seed(uint8_t *work, const uint8_t *cert, size_t cert_len, const uint8_t *key)
+static embed_bool tls_cert_of_seed(uint8_t *work, const uint8_t *cert, embed_word cert_len, const uint8_t *key)
 {
     struct TlsStorage *const storage = TLS_CTX(work);
     X509V.parse_args.der = cert;
@@ -246,7 +246,7 @@ static embed_bool tls_cert_of_seed(uint8_t *work, const uint8_t *cert, size_t ce
 }
 #endif
 
-embed_bool protocore_tls_global_init(const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len)
+embed_bool protocore_tls_global_init(const uint8_t *cert, embed_word cert_len, const uint8_t *key, embed_word key_len)
 {
     uint8_t *work = protocore_tls_span();
     // The key of this engine is Ed25519: the 32-byte signing seed. A 32-byte cert is its public key, which this end
@@ -403,7 +403,7 @@ int protocore_tls_handshake(uint8_t slot)
     // them one at a time.
     for (;;)
     {
-        size_t rec = frame_one(work, slot, c);
+        embed_word rec = frame_one(work, slot, c);
         if (c->state == TLS_CONN_FAILED)
         {
             return -1;
@@ -423,7 +423,7 @@ int protocore_tls_handshake(uint8_t slot)
         {
             return -1; // the driver failed the connection and recorded its alert in TlsConn::alert
         }
-        if (!emit(work, slot, (size_t)wrote))
+        if (!emit(work, slot, (embed_word)wrote))
         {
             return -1;
         }
@@ -459,7 +459,7 @@ embed_bool protocore_tls_established(uint8_t slot)
 // record in the ring, and -1 on a failure.
 static int app_record_open(const uint8_t *work, uint8_t slot, TlsConn *c)
 {
-    const size_t rec = frame_one(work, slot, c);
+    const embed_word rec = frame_one(work, slot, c);
     if (c->state == TLS_CONN_FAILED)
     {
         return -1;
@@ -468,7 +468,7 @@ static int app_record_open(const uint8_t *work, uint8_t slot, TlsConn *c)
     {
         return 0;
     }
-    size_t out_len = 0u;
+    embed_word out_len = 0u;
     TlsConnectionV.conn = c;
     TlsConnectionV.io.rec = c->rx;
     TlsConnectionV.io.rec_len = rec;
@@ -488,7 +488,7 @@ static int app_record_open(const uint8_t *work, uint8_t slot, TlsConn *c)
 // The peer chooses the size of a record, and the caller chooses the size of its buffer. Thus the plaintext of a record
 // stays in RX until the caller took it all. A record can be empty (RFC 8446 sec 5.4), and the read goes to the next
 // one.
-int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len)
+int protocore_tls_read(uint8_t slot, uint8_t *buf, embed_word len)
 {
     uint8_t *work = protocore_tls_span();
     if (slot >= MAX_CONNS || buf == NULL)
@@ -509,7 +509,7 @@ int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len)
             return opened;
         }
     }
-    const size_t take = (len < c->app_left) ? len : c->app_left;
+    const embed_word take = (len < c->app_left) ? len : c->app_left;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = c->rx + c->app_at, .bytes = take);
     c->app_at += take;
     c->app_left -= take;
@@ -517,7 +517,7 @@ int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len)
     return (int)take;
 }
 
-int protocore_tls_write(uint8_t slot, const void *data, size_t len)
+int protocore_tls_write(uint8_t slot, const void *data, embed_word len)
 {
     uint8_t *work = protocore_tls_span();
     // The length of a send of the transport has 16 bits. Thus the int holds it.
@@ -535,11 +535,11 @@ int protocore_tls_write(uint8_t slot, const void *data, size_t len)
         return -1;
     }
     const uint8_t *const text = (const uint8_t *)data;
-    size_t done = 0u;
+    embed_word done = 0u;
     while (done < len)
     {
-        const size_t left = len - done;
-        const size_t part = left < TLS_RECORD_TEXT ? left : TLS_RECORD_TEXT;
+        const embed_word left = len - done;
+        const embed_word part = left < TLS_RECORD_TEXT ? left : TLS_RECORD_TEXT;
         TlsConnectionV.conn = connection;
         TlsConnectionV.io.data = text + done;
         TlsConnectionV.io.len = part;
@@ -639,7 +639,7 @@ void protocore_tls_conn_free(uint8_t slot)
 #endif
 }
 
-size_t protocore_tls_arena_peak(void)
+embed_word protocore_tls_arena_peak(void)
 {
     return mmgr_owner_high_water(protocore_secure_owner());
 }

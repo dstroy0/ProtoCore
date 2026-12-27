@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the gRPC-Web framing codec (services/iot/grpcweb/grpcweb.h).
@@ -30,7 +30,7 @@ void tearDown(void)
 
 static uint8_t g_buf[1024];
 
-static size_t frame_message(const uint8_t *body, size_t len, embed_bool compressed)
+static embed_word frame_message(const uint8_t *body, embed_word len, embed_bool compressed)
 {
     GrpcWebV.out.buf = g_buf;
     GrpcWebV.out.cap = sizeof(g_buf);
@@ -41,7 +41,7 @@ static size_t frame_message(const uint8_t *body, size_t len, embed_bool compress
     return GrpcWebV.n;
 }
 
-static size_t frame_trailers(int32_t status, const char *message)
+static embed_word frame_trailers(int32_t status, const char *message)
 {
     GrpcWebV.out.buf = g_buf;
     GrpcWebV.out.cap = sizeof(g_buf);
@@ -51,7 +51,7 @@ static size_t frame_trailers(int32_t status, const char *message)
     return GrpcWebV.n;
 }
 
-static embed_bool parse(const uint8_t *data, size_t len)
+static embed_bool parse(const uint8_t *data, embed_word len)
 {
     GrpcWebV.in.data = data;
     GrpcWebV.in.len = len;
@@ -64,7 +64,7 @@ static embed_bool parse(const uint8_t *data, size_t len)
 void test_message_length_is_four_octets_big_endian(void)
 {
     static uint8_t body[258];
-    for (size_t i = 0; i < sizeof(body); i++)
+    for (embed_word i = 0; i < sizeof(body); i++)
     {
         body[i] = (uint8_t)i;
     }
@@ -134,7 +134,7 @@ void test_msb_of_the_frame_byte_is_the_trailers_bit(void)
 void test_trailer_section_is_lower_case_field_lines(void)
 {
     static const char WANT[] = "grpc-status:0\r\ngrpc-message:ok\r\n";
-    const size_t want_len = sizeof(WANT) - 1;
+    const embed_word want_len = sizeof(WANT) - 1;
     TEST_ASSERT_EQUAL_UINT(5u + want_len, frame_trailers(0, "ok"));
     TEST_ASSERT_TRUE(GrpcWebV.ok);
     TEST_ASSERT_EQUAL_HEX8(0x80, g_buf[0]);
@@ -169,9 +169,9 @@ void test_status_round_trips_the_published_code_values(void)
         14, // UNAVAILABLE
         16, // UNAUTHENTICATED
     };
-    for (size_t i = 0; i < sizeof(CODE) / sizeof(CODE[0]); i++)
+    for (embed_word i = 0; i < sizeof(CODE) / sizeof(CODE[0]); i++)
     {
-        const size_t total = frame_trailers(CODE[i], "why");
+        const embed_word total = frame_trailers(CODE[i], "why");
         TEST_ASSERT_TRUE(total > 0);
         TEST_ASSERT_TRUE(parse(g_buf, total));
         TEST_ASSERT_TRUE(GrpcWebV.parsed.trailers);
@@ -256,9 +256,9 @@ void test_empty_message_is_a_bare_prefix(void)
 void test_parse_waits_for_the_whole_message(void)
 {
     static const uint8_t BODY[4] = {1, 2, 3, 4};
-    const size_t total = frame_message(BODY, sizeof(BODY), EMBED_FALSE);
+    const embed_word total = frame_message(BODY, sizeof(BODY), EMBED_FALSE);
     TEST_ASSERT_EQUAL_UINT(9u, total);
-    for (size_t have = 0; have < total; have++)
+    for (embed_word have = 0; have < total; have++)
     {
         TEST_ASSERT_FALSE(parse(g_buf, have));
         TEST_ASSERT_EQUAL_UINT(0u, GrpcWebV.n);
@@ -274,18 +274,18 @@ void test_a_stream_walks_frame_by_frame(void)
     static const uint8_t A[2] = {0xaa, 0xbb};
     static const uint8_t B[1] = {0xcc};
     uint8_t stream[64];
-    size_t n = 0;
+    embed_word n = 0;
 
     n += frame_message(A, sizeof(A), EMBED_FALSE);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stream), .src = (g_buf), .bytes = (n));
-    size_t part = frame_message(B, sizeof(B), EMBED_TRUE);
+    embed_word part = frame_message(B, sizeof(B), EMBED_TRUE);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stream + n), .src = (g_buf), .bytes = (part));
     n += part;
     part = frame_trailers(0, NULL);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (stream + n), .src = (g_buf), .bytes = (part));
     n += part;
 
-    size_t off = 0;
+    embed_word off = 0;
     TEST_ASSERT_TRUE(parse(stream + off, n - off));
     TEST_ASSERT_FALSE(GrpcWebV.parsed.trailers);
     TEST_ASSERT_EQUAL_UINT(2u, GrpcWebV.parsed.body_len);

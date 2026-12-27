@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,10 +16,10 @@
 EMBED_BEGIN_DECLS
 
 // The M-Bus checksum is the 8-bit arithmetic sum of the covered octets.
-static uint8_t checksum(const uint8_t *p, size_t n)
+static uint8_t checksum(const uint8_t *p, embed_word n)
 {
     uint8_t s = 0;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         s = (uint8_t)(s + p[i]);
     }
@@ -39,7 +39,7 @@ void protocore_mbus_build_ack(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = MbusV.build_ack_args.buf;
-    size_t cap = MbusV.build_ack_args.cap;
+    embed_word cap = MbusV.build_ack_args.cap;
 
     if (!buf || cap < 1)
     {
@@ -54,7 +54,7 @@ void protocore_mbus_build_short(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = MbusV.build_short_args.buf;
-    size_t cap = MbusV.build_short_args.cap;
+    embed_word cap = MbusV.build_short_args.cap;
     uint8_t c = MbusV.build_short_args.c;
     uint8_t a = MbusV.build_short_args.a;
 
@@ -75,7 +75,7 @@ void protocore_mbus_build_long(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = MbusV.build_long_args.buf;
-    size_t cap = MbusV.build_long_args.cap;
+    embed_word cap = MbusV.build_long_args.cap;
     uint8_t c = MbusV.build_long_args.c;
     uint8_t a = MbusV.build_long_args.a;
     uint8_t ci = MbusV.build_long_args.ci;
@@ -87,8 +87,8 @@ void protocore_mbus_build_long(const uint8_t *work)
         MbusV.n = 0;
         return;
     }
-    uint8_t L = (uint8_t)(3 + data_len); // L counts C + A + CI + user data
-    size_t total = (size_t)6 + L;        // 68 L L 68 [L octets] CS 16
+    uint8_t L = (uint8_t)(3 + data_len);  // L counts C + A + CI + user data
+    embed_word total = (embed_word)6 + L; // 68 L L 68 [L octets] CS 16
     if (cap < total)
     {
         MbusV.n = 0;
@@ -113,7 +113,7 @@ void protocore_mbus_build_long(const uint8_t *work)
 void protocore_mbus_build_snd_nke(const uint8_t *work)
 {
     uint8_t *buf = MbusV.build_snd_nke_args.buf;
-    size_t cap = MbusV.build_snd_nke_args.cap;
+    embed_word cap = MbusV.build_snd_nke_args.cap;
     uint8_t a = MbusV.build_snd_nke_args.a;
 
     MbusV.build_short_args.buf = buf;
@@ -126,7 +126,7 @@ void protocore_mbus_build_snd_nke(const uint8_t *work)
 void protocore_mbus_build_req_ud2(const uint8_t *work)
 {
     uint8_t *buf = MbusV.build_req_ud2_args.buf;
-    size_t cap = MbusV.build_req_ud2_args.cap;
+    embed_word cap = MbusV.build_req_ud2_args.cap;
     uint8_t a = MbusV.build_req_ud2_args.a;
     embed_bool fcb = MbusV.build_req_ud2_args.fcb;
 
@@ -140,7 +140,7 @@ void protocore_mbus_build_req_ud2(const uint8_t *work)
 void protocore_mbus_build_req_ud1(const uint8_t *work)
 {
     uint8_t *buf = MbusV.build_req_ud1_args.buf;
-    size_t cap = MbusV.build_req_ud1_args.cap;
+    embed_word cap = MbusV.build_req_ud1_args.cap;
     uint8_t a = MbusV.build_req_ud1_args.a;
     embed_bool fcb = MbusV.build_req_ud1_args.fcb;
 
@@ -155,9 +155,9 @@ void protocore_mbus_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = MbusV.parse_args.buf;
-    size_t len = MbusV.parse_args.len;
+    embed_word len = MbusV.parse_args.len;
     MbusFrame *out = MbusV.parse_args.out;
-    size_t *consumed = MbusV.parse_args.consumed;
+    embed_word *consumed = MbusV.parse_args.consumed;
 
     if (!buf || !out || len < 1)
     {
@@ -216,7 +216,7 @@ void protocore_mbus_parse(const uint8_t *work)
             MbusV.ok = EMBED_FALSE;
             return;
         }
-        size_t total = (size_t)6 + L;
+        embed_word total = (embed_word)6 + L;
         if (len < total || buf[5 + L] != MBUS_STOP)
         {
             MbusV.ok = EMBED_FALSE;
@@ -256,8 +256,8 @@ void protocore_mbus_dif_data_len(const uint8_t *work)
 void protocore_mbus_record_next(const uint8_t *work)
 {
     const uint8_t *body = MbusV.record_next_args.body;
-    size_t len = MbusV.record_next_args.len;
-    size_t *pos = MbusV.record_next_args.pos;
+    embed_word len = MbusV.record_next_args.len;
+    embed_word *pos = MbusV.record_next_args.pos;
     MbusRecord *out = MbusV.record_next_args.out;
 
     if (!body || !pos || !out || *pos >= len)
@@ -265,7 +265,7 @@ void protocore_mbus_record_next(const uint8_t *work)
         MbusV.ok = EMBED_FALSE;
         return;
     }
-    size_t p = *pos;
+    embed_word p = *pos;
     uint8_t dif = body[p++];
     uint8_t coding = (uint8_t)(dif & 0x0Fu);
 
@@ -290,7 +290,7 @@ void protocore_mbus_record_next(const uint8_t *work)
     // EN 13757-3: the data of the manufacturer has no VIF, and goes to the end of the telegram.
     if (dif == PROTOCORE_MBUS_DIF_MANUFACTURER || dif == PROTOCORE_MBUS_DIF_MORE_FOLLOW)
     {
-        const size_t rest = len - p;
+        const embed_word rest = len - p;
         if (rest > UINT8_MAX)
         {
             MbusV.ok = EMBED_FALSE;
@@ -543,7 +543,7 @@ void protocore_mbus_parse_var_header(const uint8_t *work)
 {
     (void)work;
     const uint8_t *body = MbusV.parse_var_header_args.body;
-    size_t len = MbusV.parse_var_header_args.len;
+    embed_word len = MbusV.parse_var_header_args.len;
     MbusVarHeader *out = MbusV.parse_var_header_args.out;
 
     if (!body || !out || len < MBUS_VAR_HEADER_LEN)

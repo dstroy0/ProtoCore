@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SunSpec Modbus device-information-model codec (services/energy/sunspec/sunspec.h).
@@ -42,7 +42,7 @@ void test_sunspec_identifier_is_the_ascii_marker(void)
 void test_begin_positions_past_the_two_marker_registers(void)
 {
     static const uint8_t MAP[6] = {'S', 'u', 'n', 'S', 0x00, 0x01};
-    size_t off = 0xDEAD;
+    embed_word off = 0xDEAD;
     TEST_ASSERT_TRUE(protocore_sunspec_begin(MAP, sizeof(MAP), &off));
     TEST_ASSERT_EQUAL_size_t(4u, off);
 
@@ -69,7 +69,7 @@ static const uint8_t MAP[] = {
 
 void test_walks_the_model_chain_to_the_end_model(void)
 {
-    size_t off = 0;
+    embed_word off = 0;
     SunSpecModel m;
     TEST_ASSERT_TRUE(protocore_sunspec_begin(MAP, sizeof(MAP), &off));
 
@@ -99,7 +99,7 @@ void test_truncated_body_is_refused(void)
     static const uint8_t SHORT[] = {
         'S', 'u', 'n', 'S', 0x00, 0x01, 0x00, 0x04, 0x11, 0x22, 0x33, 0x44, // declares 4 registers, carries 2
     };
-    size_t off = 0;
+    embed_word off = 0;
     SunSpecModel m;
     TEST_ASSERT_TRUE(protocore_sunspec_begin(SHORT, sizeof(SHORT), &off));
     TEST_ASSERT_FALSE(protocore_sunspec_next_model(SHORT, sizeof(SHORT), &off, &m));
@@ -170,7 +170,7 @@ void test_writer_and_walker_round_trip(void)
     TEST_ASSERT_TRUE(protocore_sunspec_write_i16(&w, -3));
     TEST_ASSERT_TRUE(protocore_sunspec_write_u32(&w, 0x000186A0u));
     TEST_ASSERT_TRUE(protocore_sunspec_write_end_model(&w));
-    size_t n = protocore_sunspec_writer_finish(&w);
+    embed_word n = protocore_sunspec_writer_finish(&w);
     TEST_ASSERT_EQUAL_size_t(4u + (4u + 10u) + 4u, n);
 
     // The identifier the writer laid down is the ASCII one.
@@ -179,7 +179,7 @@ void test_writer_and_walker_round_trip(void)
     TEST_ASSERT_EQUAL_UINT8((uint8_t)'n', buf[2]);
     TEST_ASSERT_EQUAL_UINT8((uint8_t)'S', buf[3]);
 
-    size_t off = 0;
+    embed_word off = 0;
     SunSpecModel m;
     TEST_ASSERT_TRUE(protocore_sunspec_begin(buf, n, &off));
     TEST_ASSERT_TRUE(protocore_sunspec_next_model(buf, n, &off, &m));
@@ -266,7 +266,7 @@ void test_signed_points_round_trip_at_the_extremes(void)
 // Null cursors and a zero-length model body are handled without walking off the buffer.
 void test_next_model_guards(void)
 {
-    size_t off = 4;
+    embed_word off = 4;
     SunSpecModel m;
     TEST_ASSERT_FALSE(protocore_sunspec_next_model(NULL, 8, &off, &m));
     TEST_ASSERT_FALSE(protocore_sunspec_next_model(MAP, sizeof(MAP), NULL, &m));

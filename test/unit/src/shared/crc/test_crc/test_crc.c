@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the shared parameterized CRC engine (shared/crc/crc.h).
@@ -29,7 +29,7 @@ void tearDown(void)
 
 static const uint8_t CHECK_INPUT[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
 
-static uint32_t compute(const protocore_crc_params *p, const uint8_t *d, size_t n)
+static uint32_t compute(const protocore_crc_params *p, const uint8_t *d, embed_word n)
 {
     CrcV.args.params = p;
     CrcV.args.data = d;
@@ -45,7 +45,7 @@ static uint32_t begin(const protocore_crc_params *p)
     return CrcV.value;
 }
 
-static uint32_t update(const protocore_crc_params *p, uint32_t crc, const uint8_t *d, size_t n)
+static uint32_t update(const protocore_crc_params *p, uint32_t crc, const uint8_t *d, embed_word n)
 {
     CrcV.args.params = p;
     CrcV.args.crc = crc;
@@ -103,7 +103,7 @@ void test_streaming_matches_the_one_shot(void)
     const protocore_crc_params *p = &PROTOCORE_CRC32_ISO_HDLC;
     const uint32_t want = check_of(p);
 
-    for (size_t split = 0; split <= sizeof(CHECK_INPUT); split++)
+    for (embed_word split = 0; split <= sizeof(CHECK_INPUT); split++)
     {
         uint32_t c = begin(p);
         c = update(p, c, CHECK_INPUT, split);
@@ -113,7 +113,7 @@ void test_streaming_matches_the_one_shot(void)
 
     // octet-at-a-time is the same thing taken to the limit
     uint32_t c = begin(p);
-    for (size_t i = 0; i < sizeof(CHECK_INPUT); i++)
+    for (embed_word i = 0; i < sizeof(CHECK_INPUT); i++)
     {
         c = update(p, c, CHECK_INPUT + i, 1);
     }
@@ -138,7 +138,7 @@ void test_single_bit_flip_changes_the_crc(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (CHECK_INPUT), .bytes = (sizeof(buf)));
     const uint32_t base = compute(p, buf, sizeof(buf));
 
-    for (size_t byte = 0; byte < sizeof(buf); byte++)
+    for (embed_word byte = 0; byte < sizeof(buf); byte++)
     {
         for (int bit = 0; bit < 8; bit++)
         {
@@ -207,10 +207,10 @@ void test_out_of_range_width_is_clamped(void)
 // itself and proves nothing.
 
 // services/radio/thread (spinel FCS), services/fieldbus/mbplus, services/transportation/nema_ts2
-static uint16_t ref_x25(const uint8_t *d, size_t n)
+static uint16_t ref_x25(const uint8_t *d, embed_word n)
 {
     uint16_t crc = 0xFFFF;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
@@ -222,10 +222,10 @@ static uint16_t ref_x25(const uint8_t *d, size_t n)
 }
 
 // services/energy/c37118, services/fieldbus/interbus, services/radio/zigbee (CCITT-FALSE)
-static uint16_t ref_ccitt_false(const uint8_t *d, size_t n)
+static uint16_t ref_ccitt_false(const uint8_t *d, embed_word n)
 {
     uint16_t crc = 0xFFFF;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         crc ^= (uint16_t)((uint16_t)d[i] << 8);
         for (int b = 0; b < 8; b++)
@@ -237,10 +237,10 @@ static uint16_t ref_ccitt_false(const uint8_t *d, size_t n)
 }
 
 // services/fieldbus/df1, server/peripherals/sdi12 (reflected 0xA001, init 0)
-static uint16_t ref_arc(const uint8_t *d, size_t n)
+static uint16_t ref_arc(const uint8_t *d, embed_word n)
 {
     uint16_t crc = 0x0000;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
@@ -252,10 +252,10 @@ static uint16_t ref_arc(const uint8_t *d, size_t n)
 }
 
 // services/fieldbus/modbus
-static uint16_t ref_modbus(const uint8_t *d, size_t n)
+static uint16_t ref_modbus(const uint8_t *d, embed_word n)
 {
     uint16_t crc = 0xFFFFu;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
@@ -267,10 +267,10 @@ static uint16_t ref_modbus(const uint8_t *d, size_t n)
 }
 
 // services/energy/dnp3 (reflected 0xA6BC = reflect(0x3D65), xorout 0xFFFF)
-static uint16_t ref_dnp(const uint8_t *d, size_t n)
+static uint16_t ref_dnp(const uint8_t *d, embed_word n)
 {
     uint16_t crc = 0x0000;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
@@ -282,10 +282,10 @@ static uint16_t ref_dnp(const uint8_t *d, size_t n)
 }
 
 // services/fieldbus/rawl2 (Ethernet FCS), services/storage/wal (same params, table-driven)
-static uint32_t ref_crc32(const uint8_t *d, size_t n)
+static uint32_t ref_crc32(const uint8_t *d, embed_word n)
 {
     uint32_t crc = 0xFFFFFFFFu;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
@@ -297,10 +297,10 @@ static uint32_t ref_crc32(const uint8_t *d, size_t n)
 }
 
 // services/radio/enocean (ESP3 CRC-8, poly 0x07 MSB-first, init 0)
-static uint8_t ref_crc8_smbus(const uint8_t *d, size_t n)
+static uint8_t ref_crc8_smbus(const uint8_t *d, embed_word n)
 {
     uint8_t crc = 0x00;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
@@ -312,10 +312,10 @@ static uint8_t ref_crc8_smbus(const uint8_t *d, size_t n)
 }
 
 // server/peripherals/sht3x (Sensirion CRC-8, poly 0x31 MSB-first, init 0xFF)
-static uint8_t ref_sensirion(const uint8_t *d, size_t n)
+static uint8_t ref_sensirion(const uint8_t *d, embed_word n)
 {
     uint8_t crc = 0xFF;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         crc ^= d[i];
         for (int b = 0; b < 8; b++)
@@ -331,7 +331,7 @@ void test_engine_matches_the_hand_rolled_implementations(void)
     // A spread of lengths, including the empty and single-octet degenerate cases, over a buffer with both high-bit-set
     // and zero octets. Thus a sign or shift mistake cannot hide.
     uint8_t buf[64];
-    for (size_t i = 0; i < sizeof(buf); i++)
+    for (embed_word i = 0; i < sizeof(buf); i++)
     {
         buf[i] = (uint8_t)(i * 37u + (i << 3));
     }
@@ -339,7 +339,7 @@ void test_engine_matches_the_hand_rolled_implementations(void)
     buf[6] = 0xFF;
     buf[7] = 0x80;
 
-    for (size_t n = 0; n <= sizeof(buf); n++)
+    for (embed_word n = 0; n <= sizeof(buf); n++)
     {
         TEST_ASSERT_EQUAL_HEX16(ref_x25(buf, n), compute(&PROTOCORE_CRC16_X25, buf, n));
         TEST_ASSERT_EQUAL_HEX16(ref_ccitt_false(buf, n), compute(&PROTOCORE_CRC16_IBM_3740, buf, n));

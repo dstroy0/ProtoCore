@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -35,7 +35,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const uint8_t *der; ///< one Certificate, DER
-    size_t len;         ///< how many octets
+    embed_word len;     ///< how many octets
 } X509ParseArgs;
 
 /** @brief What a name match judges: the presented certificate, and the name asked for. */
@@ -43,7 +43,7 @@ typedef struct
 {
     const X509Cert *cert; ///< the certificate presented
     const char *host;     ///< the name the caller asked for, NUL terminated
-    size_t host_len;      ///< its length, or 0 to measure it
+    embed_word host_len;  ///< its length, or 0 to measure it
 } X509MatchArgs;
 
 /**

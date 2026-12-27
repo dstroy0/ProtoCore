@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -100,10 +100,10 @@ void protocore_iolink_checksum6(const uint8_t *work)
 {
     (void)work;
     const uint8_t *msg = IolinkV.checksum6_args.msg;
-    size_t len = IolinkV.checksum6_args.len;
+    embed_word len = IolinkV.checksum6_args.len;
 
     uint8_t x = IOL_CHECKSUM_SEED; // seed XORed with the first octet, then every octet
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         x ^= msg[i];
     }
@@ -113,8 +113,8 @@ void protocore_iolink_checksum6(const uint8_t *work)
 void protocore_iolink_finalize(const uint8_t *work)
 {
     uint8_t *msg = IolinkV.finalize_args.msg;
-    size_t len = IolinkV.finalize_args.len;
-    size_t check_idx = IolinkV.finalize_args.check_idx;
+    embed_word len = IolinkV.finalize_args.len;
+    embed_word check_idx = IolinkV.finalize_args.check_idx;
 
     if (!msg || check_idx >= len)
     {
@@ -134,8 +134,8 @@ void protocore_iolink_verify(const uint8_t *work)
 {
     (void)work;
     const uint8_t *msg = IolinkV.verify_args.msg;
-    size_t len = IolinkV.verify_args.len;
-    size_t check_idx = IolinkV.verify_args.check_idx;
+    embed_word len = IolinkV.verify_args.len;
+    embed_word check_idx = IolinkV.verify_args.check_idx;
 
     if (!msg || check_idx >= len)
     {
@@ -143,7 +143,7 @@ void protocore_iolink_verify(const uint8_t *work)
         return;
     }
     uint8_t x = IOL_CHECKSUM_SEED;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         x ^= (i == check_idx) ? (uint8_t)(msg[i] & IOL_CHECK_HIGH_MASK) : msg[i];
     }

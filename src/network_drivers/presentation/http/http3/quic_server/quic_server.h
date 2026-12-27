@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -49,8 +49,8 @@ EMBED_BEGIN_DECLS
  *
  * The texts have no NUL, and are valid only during the call.
  */
-typedef void (*QuicServerFieldFn)(void *app, uint32_t conn_id, uint64_t stream_id, const char *name, size_t name_len,
-                                  const char *value, size_t value_len);
+typedef void (*QuicServerFieldFn)(void *app, uint32_t conn_id, uint64_t stream_id, const char *name,
+                                  embed_word name_len, const char *value, embed_word value_len);
 
 /**
  * @brief A completed HTTP/3 request handed to the application on the poll thread.
@@ -59,7 +59,7 @@ typedef void (*QuicServerFieldFn)(void *app, uint32_t conn_id, uint64_t stream_i
  * later on the same thread. @p body and @p body_len are valid only during the call.
  */
 typedef void (*QuicServerRequestFn)(void *app, uint32_t conn_id, uint64_t stream_id, const uint8_t *body,
-                                    size_t body_len);
+                                    embed_word body_len);
 
 /** @brief Whether the application takes a request now. On a FALSE the server keeps it, and asks again at each poll. */
 typedef embed_bool (*QuicServerReadyFn)(void);
@@ -68,9 +68,9 @@ typedef embed_bool (*QuicServerReadyFn)(void);
 typedef struct
 {
     const uint8_t *cert_der; ///< DER X.509 leaf certificate (Ed25519 public key)
-    size_t cert_len;
-    uint8_t ed25519_seed[32];              ///< Ed25519 private seed matching the certificate
-    void (*rng)(uint8_t *out, size_t len); ///< fills @p out with @p len random bytes (ephemeral keys, SCIDs)
+    embed_word cert_len;
+    uint8_t ed25519_seed[32];                  ///< Ed25519 private seed matching the certificate
+    void (*rng)(uint8_t *out, embed_word len); ///< fills @p out with @p len random bytes (ephemeral keys, SCIDs)
 } QuicServerConfig;
 
 /** @brief What binding the server takes: the port, its keys, and where requests go. */

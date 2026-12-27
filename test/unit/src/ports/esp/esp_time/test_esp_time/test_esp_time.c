@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 // The calendar and the time zone of the ESP port, against fixed instants of the time zone database.
@@ -75,7 +75,7 @@ void test_an_instant_has_its_fields_in_utc(void)
         {253402300799, {9999, 11, 31, 23, 59, 59, 5, 364, 0}},
     };
 
-    for (size_t at = 0u; at < sizeof CASES / sizeof CASES[0]; at++)
+    for (embed_word at = 0u; at < sizeof CASES / sizeof CASES[0]; at++)
     {
         const EspCivil *const want = &CASES[at].fields;
 
@@ -125,7 +125,7 @@ void test_a_zone_changes_at_its_instant(void)
         {SYDNEY, 1775318400, 39600, 36000, 0},      {SYDNEY, 1791043200, 36000, 39600, 1},
     };
 
-    for (size_t at = 0u; at < sizeof CASES / sizeof CASES[0]; at++)
+    for (embed_word at = 0u; at < sizeof CASES / sizeof CASES[0]; at++)
     {
         TEST_ASSERT_TRUE_MESSAGE(protocore_esp_zone_read(CASES[at].zone, &s_zone), CASES[at].zone);
         TEST_ASSERT_EQUAL_INT64_MESSAGE(CASES[at].before, ahead_at(CASES[at].instant - 1), CASES[at].zone);
@@ -181,7 +181,7 @@ void test_a_wrong_text_gives_utc(void)
         "AAA0BBB,M3.5.0/00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002,1",
     };
 
-    for (size_t at = 0u; at < sizeof WRONG / sizeof WRONG[0]; at++)
+    for (embed_word at = 0u; at < sizeof WRONG / sizeof WRONG[0]; at++)
     {
         TEST_ASSERT_FALSE_MESSAGE(protocore_esp_zone_read(WRONG[at], &s_zone), WRONG[at]);
         TEST_ASSERT_EQUAL_STRING_MESSAGE("UTC", s_zone.name, WRONG[at]);

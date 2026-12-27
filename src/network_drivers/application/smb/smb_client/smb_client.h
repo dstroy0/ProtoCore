@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_SMB_CLIENT_H
@@ -44,9 +44,9 @@ EMBED_ENUM_BYTE(SmbResult, SMB_OK = 0,
  * @return send: bytes written (must equal @p len), else < 0. recv: bytes read (> 0), else <= 0 on
  *         close / error / timeout.
  */
-typedef int (*SmbSendFn)(void *ctx, const uint8_t *data, size_t len);
+typedef int (*SmbSendFn)(void *ctx, const uint8_t *data, embed_word len);
 
-typedef int (*SmbRecvFn)(void *ctx, uint8_t *buf, size_t cap);
+typedef int (*SmbRecvFn)(void *ctx, uint8_t *buf, embed_word cap);
 
 /** @brief Server credentials + the file to open. Each text is UTF-8. The messages have it in UTF-16LE. */
 typedef struct
@@ -91,9 +91,10 @@ typedef struct
 {
     SmbResult (*smb_open)(uint8_t *, const SmbConfig *, SmbHandle *, SmbSendFn, SmbRecvFn, void *);
     SmbResult (*smb_close)(uint8_t *, SmbHandle *, SmbSendFn, SmbRecvFn, void *);
-    SmbResult (*smb_read)(uint8_t *, SmbHandle *, uint64_t, uint8_t *, size_t, size_t *, SmbSendFn, SmbRecvFn, void *);
-    SmbResult (*smb_write)(uint8_t *, SmbHandle *, uint64_t, const uint8_t *, size_t, size_t *, SmbSendFn, SmbRecvFn,
-                           void *);
+    SmbResult (*smb_read)(uint8_t *, SmbHandle *, uint64_t, uint8_t *, embed_word, embed_word *, SmbSendFn, SmbRecvFn,
+                          void *);
+    SmbResult (*smb_write)(uint8_t *, SmbHandle *, uint64_t, const uint8_t *, embed_word, embed_word *, SmbSendFn,
+                           SmbRecvFn, void *);
 } SmbClientNs;
 PROTOCORE_NS_LAYOUT(SmbClientNs, smb_open, smb_close, smb_read, smb_write);
 
@@ -132,8 +133,8 @@ SmbResult protocore_smb_client_smb_close(uint8_t *work, SmbHandle *h, SmbSendFn 
  * @param ctx Ctx
  * @return The SmbResult.
  */
-SmbResult protocore_smb_client_smb_read(uint8_t *work, SmbHandle *h, uint64_t offset, uint8_t *out, size_t cap,
-                                        size_t *out_len, SmbSendFn send, SmbRecvFn recv, void *ctx);
+SmbResult protocore_smb_client_smb_read(uint8_t *work, SmbHandle *h, uint64_t offset, uint8_t *out, embed_word cap,
+                                        embed_word *out_len, SmbSendFn send, SmbRecvFn recv, void *ctx);
 /**
  * @brief Write len bytes at offset of the open handle, with as many WRITE commands as that takes.
  * @param work PROTOCORE_SMB_CLIENT_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -147,8 +148,9 @@ SmbResult protocore_smb_client_smb_read(uint8_t *work, SmbHandle *h, uint64_t of
  * @param ctx Ctx
  * @return The SmbResult.
  */
-SmbResult protocore_smb_client_smb_write(uint8_t *work, SmbHandle *h, uint64_t offset, const uint8_t *data, size_t len,
-                                         size_t *written, SmbSendFn send, SmbRecvFn recv, void *ctx);
+SmbResult protocore_smb_client_smb_write(uint8_t *work, SmbHandle *h, uint64_t offset, const uint8_t *data,
+                                         embed_word len, embed_word *written, SmbSendFn send, SmbRecvFn recv,
+                                         void *ctx);
 
 /**
  * @brief Transport seam: the engine moves raw bytes only through these. Thus it runs against a real
@@ -156,7 +158,7 @@ SmbResult protocore_smb_client_smb_write(uint8_t *work, SmbHandle *h, uint64_t o
  * @return send: bytes written (must equal @p len), else < 0. recv: bytes read (> 0), else <= 0 on
  *         close / error / timeout.
  */
-typedef int (*SmbSendFn)(void *ctx, const uint8_t *data, size_t len);
+typedef int (*SmbSendFn)(void *ctx, const uint8_t *data, embed_word len);
 /**
  * @brief The PROTOCORE_SMB_CLIENT_BORROW bytes this module's state lives in.
  *

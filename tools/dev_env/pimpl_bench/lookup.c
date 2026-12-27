@@ -34,17 +34,17 @@ static double now_ns(void)
 }
 
 // One text cell of @p width octets, with its spaces on the right.
-static size_t row_text(char *out, size_t cap, size_t at, const char *text, size_t width)
+static embed_word row_text(char *out, embed_word cap, embed_word at, const char *text, embed_word width)
 {
-    const size_t start = at;
+    const embed_word start = at;
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = text);
     return protocore_console_pad(out, cap, start, at, width);
 }
 
 // One number cell of 10 octets, with three decimals and its spaces on the right, then a space.
-static size_t row_ns(char *out, size_t cap, size_t at, double ns)
+static embed_word row_ns(char *out, embed_word cap, embed_word at, double ns)
 {
-    const size_t start = at;
+    const embed_word start = at;
     at = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = out, .cap = cap, .at = at, .real = ns, .decimals = 3u);
     at = protocore_console_pad(out, cap, start, at, 10u);
     return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = " ");
@@ -54,8 +54,8 @@ static size_t row_ns(char *out, size_t cap, size_t at, double ns)
 static void row(int live, const char *kind, double scan, double mask, double plain)
 {
     char line[PROTOCORE_CONSOLE_LINE_MAX];
-    const size_t cap = sizeof(line);
-    size_t at = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = line, .cap = cap, .sval = live);
+    const embed_word cap = sizeof(line);
+    embed_word at = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = line, .cap = cap, .sval = live);
     at = protocore_console_pad(line, cap, 0u, at, 6u);
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = line, .cap = cap, .at = at, .text = " ");
     at = row_text(line, cap, at, kind, 5u);

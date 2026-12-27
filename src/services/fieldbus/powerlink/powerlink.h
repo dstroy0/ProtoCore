@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -48,7 +48,7 @@ typedef struct
     uint8_t dest;
     uint8_t source;
     const uint8_t *payload;
-    size_t payload_len;
+    embed_word payload_len;
 } EplFrame;
 
 /** @brief What build takes: msg_type, dest, source, payload, ... */
@@ -58,9 +58,9 @@ typedef struct
     uint8_t dest;
     uint8_t source;
     const uint8_t *payload;
-    size_t payload_len;
+    embed_word payload_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } PowerlinkBuildArgs;
 
 /** @brief What soc takes: source, out, cap. */
@@ -68,7 +68,7 @@ typedef struct
 {
     uint8_t source;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } PowerlinkSocArgs;
 
 /** @brief What preq takes: dest_cn, source, pdo, pdo_len, out, cap. */
@@ -77,9 +77,9 @@ typedef struct
     uint8_t dest_cn;
     uint8_t source;
     const uint8_t *pdo;
-    size_t pdo_len;
+    embed_word pdo_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } PowerlinkPreqArgs;
 
 /** @brief What pres takes: source_cn, pdo, pdo_len, out, cap. */
@@ -87,9 +87,9 @@ typedef struct
 {
     uint8_t source_cn;
     const uint8_t *pdo;
-    size_t pdo_len;
+    embed_word pdo_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } PowerlinkPresArgs;
 
 /** @brief What soa takes: source, payload, payload_len, out, cap. */
@@ -97,9 +97,9 @@ typedef struct
 {
     uint8_t source;
     const uint8_t *payload;
-    size_t payload_len;
+    embed_word payload_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } PowerlinkSoaArgs;
 
 /** @brief What asnd takes: dest, source, payload, payload_len, out, ... */
@@ -108,16 +108,16 @@ typedef struct
     uint8_t dest;
     uint8_t source;
     const uint8_t *payload;
-    size_t payload_len;
+    embed_word payload_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } PowerlinkAsndArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     EplFrame *out;
 } PowerlinkParseArgs;
 
@@ -185,7 +185,7 @@ typedef struct
     PowerlinkAsndArgs asnd_args;
     PowerlinkParseArgs parse_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } PowerlinkVars;
 
 /** @brief The operands and the outcome. */

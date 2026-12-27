@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the ADI high-speed-ADC SPI configuration-port codec
@@ -340,8 +340,8 @@ void test_named_register_addresses_are_distinct(void)
         (uint16_t)AD9238_REG_ANALOG_INPUT,     (uint16_t)AD9238_REG_TEST_IO,      (uint16_t)AD9238_REG_OFFSET_ADJUST,
         (uint16_t)AD9238_REG_DEVICE_UPDATE,
     };
-    const size_t n = sizeof(REG) / sizeof(REG[0]);
-    for (size_t i = 0; i < n; i++)
+    const embed_word n = sizeof(REG) / sizeof(REG[0]);
+    for (embed_word i = 0; i < n; i++)
     {
         TEST_ASSERT_TRUE(REG[i] <= 0x1FFFu);
         uint8_t out[3];
@@ -353,7 +353,7 @@ void test_named_register_addresses_are_distinct(void)
         TEST_ASSERT_EQUAL_size_t(3u, Ad9238V.n);
         uint16_t word = (uint16_t)(((uint16_t)out[0] << 8) | out[1]);
         TEST_ASSERT_EQUAL_HEX16(REG[i], (uint16_t)(word & 0x1FFFu));
-        for (size_t j = i + 1; j < n; j++)
+        for (embed_word j = i + 1; j < n; j++)
         {
             TEST_ASSERT_NOT_EQUAL_HEX16(REG[i], REG[j]);
         }

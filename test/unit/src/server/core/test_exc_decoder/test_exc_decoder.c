@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the panic decoder (server/core/exc_decoder.h).
@@ -54,7 +54,7 @@ static embed_bool decode(const char *text)
     return ExcV.ok;
 }
 
-static const char *serialize(size_t cap)
+static const char *serialize(embed_word cap)
 {
     ExcV.parse_args.info = &g_info;
     ExcV.out_args.out = g_json;
@@ -161,11 +161,11 @@ void test_a_frame_is_a_pc_colon_sp_pair(void)
 }
 
 // Append " 0x400dXXXX:0x3ffbXXXX" for frame @p i. Thus a case can go past the cap without stdio.
-static size_t put_frame(char *dst, size_t at, unsigned i)
+static embed_word put_frame(char *dst, embed_word at, unsigned i)
 {
     static const char HEX[] = "0123456789abcdef";
     const char *lead = " 0x400d";
-    for (size_t k = 0; lead[k]; k++)
+    for (embed_word k = 0; lead[k]; k++)
     {
         dst[at++] = lead[k];
     }
@@ -174,7 +174,7 @@ static size_t put_frame(char *dst, size_t at, unsigned i)
     dst[at++] = HEX[(i >> 4) & 0xF];
     dst[at++] = HEX[i & 0xF];
     const char *mid = ":0x3ffb";
-    for (size_t k = 0; mid[k]; k++)
+    for (embed_word k = 0; mid[k]; k++)
     {
         dst[at++] = mid[k];
     }
@@ -191,13 +191,13 @@ void test_the_frame_list_stops_at_its_capacity(void)
 {
     char text[2048];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (text), .src = ("Backtrace:"), .bytes = (11));
-    size_t at = 10;
+    embed_word at = 10;
     for (unsigned i = 0; i < PROTOCORE_EXC_MAX_FRAMES + 3u; i++)
     {
         at = put_frame(text, at, i);
     }
     TEST_ASSERT_TRUE(decode(text));
-    TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_EXC_MAX_FRAMES, g_info.frame_count);
+    TEST_ASSERT_EQUAL_size_t((embed_word)PROTOCORE_EXC_MAX_FRAMES, g_info.frame_count);
     TEST_ASSERT_EQUAL_HEX32(0x400d0000u, g_info.frames[0].pc);
     TEST_ASSERT_EQUAL_HEX32(0x400d0000u + PROTOCORE_EXC_MAX_FRAMES - 1u,
                             g_info.frames[PROTOCORE_EXC_MAX_FRAMES - 1].pc);
@@ -286,7 +286,7 @@ static uint8_t g_read[IMAGE_LEN];
 
 // The file backend of a save: one file, its bytes in g_file, a count of the writes, and the write that fails.
 static uint8_t g_file[IMAGE_LEN];
-static size_t g_file_len;
+static embed_word g_file_len;
 static int g_file_writes;
 static int g_file_fail_write; // 0 is none, n fails the nth write
 static int g_file_open_fails;
@@ -305,7 +305,7 @@ static int file_open(const char *path, int mode)
     return 3;
 }
 
-static int file_write(int handle, const void *buf, size_t n)
+static int file_write(int handle, const void *buf, embed_word n)
 {
     TEST_ASSERT_EQUAL_INT(3, handle);
     g_file_writes++;
@@ -342,7 +342,7 @@ static const protocore_mnt_backend g_file_sys = {
 static void store_crash(void)
 {
     static const uint32_t frames[3] = {0x400d1000u, 0x400d2000u, 0x400d3000u};
-    for (size_t i = 0; i < IMAGE_LEN; i++)
+    for (embed_word i = 0; i < IMAGE_LEN; i++)
     {
         g_image[i] = (uint8_t)(i % 251u);
     }

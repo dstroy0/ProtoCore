@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The FTP client session (services/file_transfer/ftp/ftp_session.c) over a real TCP client.
@@ -23,11 +23,11 @@
 
 static uint8_t g_payload[64];
 
-static size_t src_bytes(void *ctx, size_t offset, uint8_t *out, size_t cap)
+static embed_word src_bytes(void *ctx, embed_word offset, uint8_t *out, embed_word cap)
 {
     (void)ctx;
-    const size_t left = offset < sizeof(g_payload) ? sizeof(g_payload) - offset : 0;
-    const size_t n = cap < left ? cap : left;
+    const embed_word left = offset < sizeof(g_payload) ? sizeof(g_payload) - offset : 0;
+    const embed_word n = cap < left ? cap : left;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = g_payload + offset, .bytes = n);
     return n;
 }
@@ -50,7 +50,7 @@ void setUp(void)
         FTP_SESSION_CTX(work)->ctrl = -1;
         FTP_SESSION_CTX(work)->data = -1;
     }
-    for (size_t i = 0; i < sizeof(g_payload); i++)
+    for (embed_word i = 0; i < sizeof(g_payload); i++)
     {
         g_payload[i] = (uint8_t)i;
     }
@@ -182,26 +182,26 @@ void test_the_login_sequence_is_user_pass_type_epsv(void)
     deliver("220 ready\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
-                                    .other = ("USER anonymous\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                           .other = ("USER anonymous\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     deliver("331 need password\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
-                                    .other = ("PASS guest@\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                           .other = ("PASS guest@\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     deliver("230 logged in\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
-                                    .other = ("TYPE I\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                           .other = ("TYPE I\r\n"), .other_cap = MMGR_CARCER_MAX)));
 
     deliver("200 type set\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
-                                    .other = ("EPSV\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                           .other = ("EPSV\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // A login that the server does not accept ends the transfer, and the session sends no next command.
@@ -212,8 +212,9 @@ void test_a_refused_login_ends_the_transfer(void)
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
     deliver("530 not logged in\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_FAILED, (int)step());
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("TYPE I\r\n"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                           .other = ("TYPE I\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 2428 sec 3: a 229 answers EPSV with the port in (|||port|), and the data connection reuses
@@ -233,8 +234,8 @@ void test_epsv_opens_the_data_connection_and_sends_stor(void)
     deliver("229 Entering Extended Passive Mode (|||41234|)\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
-                                    .other = ("STOR /upload/O1234.nc\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                           .other = ("STOR /upload/O1234.nc\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // A server that answers 500 to EPSV gets PASV instead. The fallback exists for this server.
@@ -253,8 +254,8 @@ void test_a_refused_epsv_falls_back_to_pasv(void)
     deliver("500 unknown command\r\n");
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
-                                    .other = ("PASV\r\n"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent()), .cap = MMGR_CARCER_MAX,
+                                           .other = ("PASV\r\n"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // ---------------------------------------------------------------------------
@@ -264,7 +265,7 @@ void test_a_refused_epsv_falls_back_to_pasv(void)
 #define FTP_EPSV_PORT 41234u
 
 // A source that has no bytes. Each read comes up short.
-static size_t src_empty(void *ctx, size_t offset, uint8_t *out, size_t cap)
+static embed_word src_empty(void *ctx, embed_word offset, uint8_t *out, embed_word cap)
 {
     (void)ctx;
     (void)offset;
@@ -281,8 +282,8 @@ static void clock_to(uint32_t ms)
 
 static const char *find_sent(const char *text)
 {
-    return (const char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = sent(), .cap = MMGR_CARCER_MAX,
-                                            .other = text, .other_cap = MMGR_CARCER_MAX);
+    return (const char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = sent(), .cap = MMGR_CARCER_MAX,
+                                                   .other = text, .other_cap = MMGR_CARCER_MAX);
 }
 
 // The first reply, the login and TYPE I, up to the point where the session waits for the answer to EPSV.
@@ -478,11 +479,11 @@ void test_a_reply_that_does_not_arrive_times_out(void)
 
 // The peer sends the replies in @p replies, one for each call, and resets the control connection after the last
 // one. The command that the session sends next has no connection, and the transfer fails.
-static void reset_after(const char *const *replies, size_t count)
+static void reset_after(const char *const *replies, embed_word count)
 {
     setUp();
     TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());
-    for (size_t i = 0; i + 1u < count; i++)
+    for (embed_word i = 0; i + 1u < count; i++)
     {
         deliver(replies[i]);
         TEST_ASSERT_EQUAL_INT((int)PROTOCORE_FTP_BUSY, (int)step());

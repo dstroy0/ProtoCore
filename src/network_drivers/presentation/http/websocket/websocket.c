@@ -347,12 +347,12 @@ void protocore_ws_send_frame(uint8_t *work)
     uint8_t *cbuf = NULL;
     if (ws->pmd && len > 0 && len <= PROTOCORE_WS_DEFLATE_MAX && (opcode == WS_OP_TEXT || opcode == WS_OP_BINARY))
     {
-        size_t cap = (size_t)len + len / 8 + 16; // static-Huffman worst-case headroom
+        embed_word cap = (embed_word)len + len / 8 + 16; // static-Huffman worst-case headroom
         void *const scr = protocore_plain_guard()->temporary_buf_alloc(DEFLATE_SCRATCH_SIZE, protocore_plain_owner());
         cbuf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(cap, protocore_plain_owner());
         if (scr && cbuf)
         {
-            size_t clen = 0;
+            embed_word clen = 0;
             DeflateResult deflate_value = Deflate.raw(work, payload, len, cbuf, cap, &clen, scr, DEFLATE_SCRATCH_SIZE);
             DeflateResult rc = deflate_value;
             // Use it only if it made the message smaller. If not, send it uncompressed (the RSV1 flag of each message
@@ -461,7 +461,7 @@ static inline embed_bool ws_is_control(WsOpcode op)
 //
 // RFC 6455 sec 7.4.1: "1015 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
 // endpoint."
-static WsCloseCode close_answer(const uint8_t *work, const uint8_t *body, size_t length)
+static WsCloseCode close_answer(const uint8_t *work, const uint8_t *body, embed_word length)
 {
     if (length == 0u)
     {
@@ -497,7 +497,7 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
     // ---- Control frames (ping/pong/close): use the separate ctl_buf ----
     if (ws_is_control(ws->opcode))
     {
-        size_t n = ws->payload_idx < sizeof(ws->ctl_buf) - 1 ? ws->payload_idx : sizeof(ws->ctl_buf) - 1;
+        embed_word n = ws->payload_idx < sizeof(ws->ctl_buf) - 1 ? ws->payload_idx : sizeof(ws->ctl_buf) - 1;
         ws->ctl_buf[n] = '\0';
 
         if (ws->opcode == WS_OP_PING)
@@ -544,7 +544,7 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
             EMBED_STATIC_ASSERT((2u * WS_FRAME_SIZE) + 4u + INFLATE_SCRATCH_SIZE + (3u * PROTOCORE_CELL_COST) <=
                                     PROTOCORE_PLAIN_WORK_WS_RECV,
                                 "PROTOCORE_PLAIN_WORK_WS_RECV must cover the decompressor of one message");
-            size_t comp_len = ws->msg_len;
+            embed_word comp_len = ws->msg_len;
             uint8_t *in =
                 (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(comp_len + 4, protocore_plain_owner());
             uint8_t *out =
@@ -567,7 +567,7 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
             in[comp_len + 1] = 0x00;
             in[comp_len + 2] = 0xff;
             in[comp_len + 3] = 0xff;
-            size_t dlen = 0;
+            embed_word dlen = 0;
             InflateV.raw_args.src = in;
             InflateV.raw_args.src_len = comp_len + 4;
             InflateV.raw_args.dst = out;
@@ -608,7 +608,7 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
         }
 #endif
         // Whole message received - surface it to the application.
-        size_t n = ws->msg_len < WS_FRAME_SIZE ? ws->msg_len : WS_FRAME_SIZE;
+        embed_word n = ws->msg_len < WS_FRAME_SIZE ? ws->msg_len : WS_FRAME_SIZE;
         // RFC 6455 8.1: a TEXT message MUST be valid UTF-8 (checked on the fully
         // reassembled + decompressed message); otherwise fail the connection with 1007.
         Utf8V.args.s = ws->buf;

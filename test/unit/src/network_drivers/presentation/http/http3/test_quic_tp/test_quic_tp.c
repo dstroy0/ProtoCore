@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the QUIC transport-parameter codec
@@ -154,8 +154,8 @@ void test_encode_parse_round_trip(void)
     out.disable_active_migration = EMBED_TRUE;
 
     uint8_t wire[512];
-    size_t quic_tp_n = QuicTp.encode(quic_tp_work, &out, wire, sizeof(wire));
-    size_t n = quic_tp_n;
+    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &out, wire, sizeof(wire));
+    embed_word n = quic_tp_n;
     TEST_ASSERT_TRUE(n > 0);
 
     QuicTransportParams in;
@@ -194,8 +194,8 @@ void test_migration_flag_is_absent_when_clear(void)
     out.disable_active_migration = EMBED_FALSE;
 
     uint8_t wire[256];
-    size_t quic_tp_n = QuicTp.encode(quic_tp_work, &out, wire, sizeof(wire));
-    size_t n = quic_tp_n;
+    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &out, wire, sizeof(wire));
+    embed_word n = quic_tp_n;
     TEST_ASSERT_TRUE(n > 0);
 
     QuicTransportParams in;
@@ -362,8 +362,8 @@ void test_encode_refuses_a_short_buffer(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (tp.original_dcid), .val = (uint8_t)(0x22), .bytes = (QUIC_MAX_CID_LEN));
 
     uint8_t big[256];
-    size_t quic_tp_n = QuicTp.encode(quic_tp_work, &tp, big, sizeof(big));
-    size_t n = quic_tp_n;
+    embed_word quic_tp_n = QuicTp.encode(quic_tp_work, &tp, big, sizeof(big));
+    embed_word n = quic_tp_n;
     TEST_ASSERT_TRUE(n > 0);
 
     uint8_t small[8];
@@ -392,9 +392,9 @@ void test_encode_refuses_each_short_buffer(void)
     tp.retry_scid_len = 0u;
     tp.disable_active_migration = EMBED_TRUE;
     uint8_t out[256];
-    const size_t whole = QuicTp.encode(quic_tp_work, &tp, out, sizeof(out));
+    const embed_word whole = QuicTp.encode(quic_tp_work, &tp, out, sizeof(out));
     TEST_ASSERT_TRUE(whole > 0u);
-    for (size_t cap = 0u; cap < whole; cap++)
+    for (embed_word cap = 0u; cap < whole; cap++)
     {
         TEST_ASSERT_EQUAL_UINT(0u, QuicTp.encode(quic_tp_work, &tp, out, cap));
     }
@@ -411,7 +411,7 @@ void test_each_value_with_a_range_needs_a_varint(void)
                                      QUIC_TP_INITIAL_MAX_STREAMS_UNI, QUIC_TP_ACK_DELAY_EXPONENT,
                                      QUIC_TP_MAX_ACK_DELAY,           QUIC_TP_ACTIVE_CID_LIMIT};
     QuicTransportParams tp;
-    for (size_t i = 0u; i < sizeof(RANGED); i++)
+    for (embed_word i = 0u; i < sizeof(RANGED); i++)
     {
         const uint8_t wire[3] = {RANGED[i], 0x01u, 0x40u}; // a varint of two octets with one octet
         TEST_ASSERT_FALSE(QuicTp.parse(quic_tp_work, wire, sizeof(wire), &tp));
@@ -433,7 +433,7 @@ void test_a_parameter_of_a_server_is_reported(void)
     static const uint8_t SERVER_ONLY[] = {QUIC_TP_ORIGINAL_DCID, QUIC_TP_STATELESS_RESET_TOKEN,
                                           PROTOCORE_QUIC_TP_PREF_ADDRESS, QUIC_TP_RETRY_SCID};
     QuicTransportParams tp;
-    for (size_t i = 0u; i < sizeof(SERVER_ONLY); i++)
+    for (embed_word i = 0u; i < sizeof(SERVER_ONLY); i++)
     {
         const uint8_t wire[3] = {SERVER_ONLY[i], 0x01u, 0x07u};
         TEST_ASSERT_TRUE(QuicTp.parse(quic_tp_work, wire, sizeof(wire), &tp));

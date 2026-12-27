@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SAE J2735 V2X codec (services/transportation/j2735): the ASN.1 UPER
@@ -55,16 +55,16 @@ void dbench_run(void)
     static uint8_t bsm_buf[64];
     static uint8_t spat_buf[64];
     static uint8_t map_buf[64];
-    size_t bsm_n = protocore_j2735_bsm_core_encode(&bsm, bsm_buf, sizeof(bsm_buf));
-    size_t spat_n = protocore_j2735_spat_encode(spat, 3, spat_buf, sizeof(spat_buf));
-    size_t map_n = protocore_j2735_map_encode(&isect, lanes, 3, map_buf, sizeof(map_buf));
+    embed_word bsm_n = protocore_j2735_bsm_core_encode(&bsm, bsm_buf, sizeof(bsm_buf));
+    embed_word spat_n = protocore_j2735_spat_encode(spat, 3, spat_buf, sizeof(spat_buf));
+    embed_word map_n = protocore_j2735_map_encode(&isect, lanes, 3, map_buf, sizeof(map_buf));
 
     static uint8_t out[64];
 
     for (;;)
     {
         DBENCH_BANNER("j2735");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile embed_bool bsink = EMBED_FALSE;
 
         // BSMcore encode/decode - the high-rate (10 Hz) safety kernel every BSM carries.
@@ -81,7 +81,7 @@ void dbench_run(void)
                   sink += protocore_j2735_spat_encode(spat, 3, out, sizeof(out)));
         {
             J2735MovementState so[8];
-            size_t sc = 0;
+            embed_word sc = 0;
             DBENCH_OP("protocore_j2735_spat_decode x3", 30000,
                       bsink ^= protocore_j2735_spat_decode(spat_buf, spat_n, so, 8, &sc));
         }
@@ -92,7 +92,7 @@ void dbench_run(void)
         {
             J2735MapIntersection di;
             J2735Lane lo[8];
-            size_t lc = 0;
+            embed_word lc = 0;
             DBENCH_OP("protocore_j2735_map_decode x3", 30000,
                       bsink ^= protocore_j2735_map_decode(map_buf, map_n, &di, lo, 8, &lc));
         }

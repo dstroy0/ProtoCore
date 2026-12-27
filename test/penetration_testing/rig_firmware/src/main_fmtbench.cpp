@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the formatting path: snprintf (what SRCBANNED ban 20 bans)
@@ -76,7 +76,7 @@ static void resp_snprintf()
             MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((uint64_t)(200u)), MMGR_VSTR((const char *)("OK")),
                                     MMGR_VSTR((const char *)("text/plain")), MMGR_VU64((uint64_t)(21u))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
                                .spec = spec, .vals = values, .nvals = 4u);
     }());
     g_sink += (uint32_t)n;
@@ -131,7 +131,7 @@ static void json_snprintf()
         const mmgr_fval values[] = {MMGR_VU64((uint64_t)(240u)), MMGR_VU64((uint64_t)(198000u)),
                                     MMGR_VU64((uint64_t)(123456u)), MMGR_VU64((uint64_t)(4200u)),
                                     MMGR_VI64((int64_t)(-7))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
                                .spec = spec, .vals = values, .nvals = 5u);
     }());
     g_sink += (uint32_t)n;
@@ -154,7 +154,7 @@ static void u32_snprintf()
     g_sink += (uint32_t)([&]() -> int {
         static const mmgr_field spec[] = {MMGR_U64, MMGR_END};
         const mmgr_fval values[] = {MMGR_VU64((uint64_t)(4294967295u))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
 }
@@ -172,7 +172,7 @@ static void hex_snprintf()
     g_sink += (uint32_t)([&]() -> int {
         static const mmgr_field spec[] = {{MMGR_FK_HEX, 8u, 0u, NULL}, MMGR_END};
         const mmgr_fval values[] = {MMGR_VHEX((uint64_t)(0xdeadbeefu))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
 }
@@ -191,7 +191,7 @@ static void g_snprintf()
     g_sink += (uint32_t)([&]() -> int {
         static const mmgr_field spec[] = {{MMGR_FK_G, 6u, 0u, NULL}, MMGR_END};
         const mmgr_fval values[] = {MMGR_VG((double)(3.14159265358979))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
 }
@@ -208,7 +208,7 @@ static void fix_snprintf()
     g_sink += (uint32_t)([&]() -> int {
         static const mmgr_field spec[] = {{MMGR_FK_FIX, 2u, 0u, NULL}, MMGR_END};
         const mmgr_fval values[] = {MMGR_VFIX((double)(1234.5678))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
                                .spec = spec, .vals = values, .nvals = 1u);
     }());
 }
@@ -228,7 +228,7 @@ static void lit_snprintf()
                                            (uint16_t)(sizeof("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n") - 1u),
                                            "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"},
                                           MMGR_END};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (size_t)(sizeof(buf)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(buf), .cap = (embed_word)(sizeof(buf)),
                                .spec = spec, .vals = nullptr, .nvals = 0u);
     }());
 }

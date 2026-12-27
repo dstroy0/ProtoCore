@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -123,11 +123,11 @@ EMBED_ENUM_BYTE(HttpRespEnd, HTTP_RESP_NONE,
 typedef struct
 {
     /** @brief Send the head. It is in the form of HTTP/1.1, up to the empty line. @p last: the response has no body. */
-    embed_bool (*head)(uint8_t slot, const char *text, size_t len, embed_bool last);
+    embed_bool (*head)(uint8_t slot, const char *text, embed_word len, embed_bool last);
     /** @brief The octets of the body that can go out now. FALSE: the client takes no more of this response. */
-    embed_bool (*room)(uint8_t slot, size_t *octets);
+    embed_bool (*room)(uint8_t slot, embed_word *octets);
     /** @brief Send octets of the body, and never more than the room. @p last: the body ends with them. */
-    embed_bool (*body)(uint8_t slot, const void *octets, size_t len, embed_bool last);
+    embed_bool (*body)(uint8_t slot, const void *octets, embed_word len, embed_bool last);
     /** @brief End the response. TRUE: the response belongs to the request of the connection, and that request is over.
      */
     embed_bool (*end)(uint8_t slot, HttpRespEnd how);
@@ -166,13 +166,13 @@ extern uint64_t http_h3_stream[CONN_POOL_SLOTS];
  */
 typedef struct
 {
-    int fh;            ///< accessor handle for the open source file, kept across loops.
-    size_t off;        ///< absolute file offset of the next byte to send.
-    size_t remaining;  ///< body bytes still to send.
-    int status;        ///< response status (200 / 206) for note_response.
-    int total;         ///< total body length, for the access log.
-    embed_bool keep;   ///< keep-alive vs close at completion.
-    embed_bool active; ///< a transfer is in progress on this connection.
+    int fh;               ///< accessor handle for the open source file, kept across loops.
+    embed_word off;       ///< absolute file offset of the next byte to send.
+    embed_word remaining; ///< body bytes still to send.
+    int status;           ///< response status (200 / 206) for note_response.
+    int total;            ///< total body length, for the access log.
+    embed_bool keep;      ///< keep-alive vs close at completion.
+    embed_bool active;    ///< a transfer is in progress on this connection.
 } FileSend;
 
 extern FileSend file_send[CONN_POOL_SLOTS];

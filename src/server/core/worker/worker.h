@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -115,7 +115,7 @@ const CellOwner *protocore_secure_owner(void);
  * the persistent borrow, and then a zero fill. A module span has a cellblock of its own, apart from the plaintext
  * arena.
  */
-void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, size_t n);
+void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, embed_word n);
 
 /**
  * @brief A cell of @p n octets for a body that stays after the call, or NULL when the arena has no room for it.
@@ -124,10 +124,10 @@ void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, size_t
  * free for each worker that borrows from that arena. Thus a body never takes the octets of a temporary borrow. The
  * caller releases the cell through the plaintext guard.
  */
-void *protocore_plain_body_alloc(size_t n);
+void *protocore_plain_body_alloc(embed_word n);
 
 /** @brief @p n persistent key-material bytes from the cellblock of a module, zeroed, or NULL if it is full. */
-void *protocore_secure_persist_from(const MaxSecurityGuard *cellblock, size_t n);
+void *protocore_secure_persist_from(const MaxSecurityGuard *cellblock, embed_word n);
 
 // This header also does the schedule: it starts, wakes and stops those workers, and defers work onto them.
 

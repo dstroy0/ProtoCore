@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,7 +27,7 @@ void protocore_dmx_build(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = DmxV.build_args.buf;
-    size_t cap = DmxV.build_args.cap;
+    embed_word cap = DmxV.build_args.cap;
     uint8_t start_code = DmxV.build_args.start_code;
     const uint8_t *channels = DmxV.build_args.channels;
     uint16_t n = DmxV.build_args.n;
@@ -37,7 +37,7 @@ void protocore_dmx_build(const uint8_t *work)
         DmxV.n = 0;
         return;
     }
-    size_t total = (size_t)1 + n;
+    embed_word total = (embed_word)1 + n;
     if (cap < total)
     {
         DmxV.n = 0;
@@ -55,10 +55,10 @@ void protocore_dmx_get_channel(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = DmxV.get_channel_args.buf;
-    size_t len = DmxV.get_channel_args.len;
+    embed_word len = DmxV.get_channel_args.len;
     uint16_t ch = DmxV.get_channel_args.ch;
 
-    if (!buf || ch < 1 || ch > DMX_MAX_CHANNELS || (size_t)ch >= len)
+    if (!buf || ch < 1 || ch > DMX_MAX_CHANNELS || (embed_word)ch >= len)
     {
         DmxV.u8 = 0;
         return; // slot ch lives at buf[ch] (buf[0] is the start code)
@@ -79,10 +79,10 @@ void protocore_dmx_rdm_checksum(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = DmxV.rdm_checksum_args.buf;
-    size_t len = DmxV.rdm_checksum_args.len;
+    embed_word len = DmxV.rdm_checksum_args.len;
 
     uint16_t s = 0;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         s = (uint16_t)(s + buf[i]);
     }
@@ -110,7 +110,7 @@ void protocore_dmx_rdm_build(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = DmxV.rdm_build_args.buf;
-    size_t cap = DmxV.rdm_build_args.cap;
+    embed_word cap = DmxV.rdm_build_args.cap;
     const RdmPacket *p = DmxV.rdm_build_args.p;
     const uint8_t *pdata = DmxV.rdm_build_args.pdata;
     uint8_t pdl = DmxV.rdm_build_args.pdl;
@@ -121,7 +121,7 @@ void protocore_dmx_rdm_build(const uint8_t *work)
         return;
     }
     uint8_t ml = (uint8_t)(24 + pdl); // message length: SC..end of parameter data (excludes checksum)
-    size_t total = (size_t)ml + 2;
+    embed_word total = (embed_word)ml + 2;
     if (cap < total)
     {
         DmxV.n = 0;
@@ -158,9 +158,9 @@ void protocore_dmx_rdm_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = DmxV.rdm_parse_args.buf;
-    size_t len = DmxV.rdm_parse_args.len;
+    embed_word len = DmxV.rdm_parse_args.len;
     RdmPacket *out = DmxV.rdm_parse_args.out;
-    size_t *consumed = DmxV.rdm_parse_args.consumed;
+    embed_word *consumed = DmxV.rdm_parse_args.consumed;
 
     if (!buf || !out || len < RDM_OVERHEAD)
     {
@@ -184,7 +184,7 @@ void protocore_dmx_rdm_parse(const uint8_t *work)
         DmxV.ok = EMBED_FALSE;
         return; // message length must match the declared PDL
     }
-    size_t total = (size_t)ml + 2;
+    embed_word total = (embed_word)ml + 2;
     if (len < total)
     {
         DmxV.ok = EMBED_FALSE;
@@ -221,7 +221,7 @@ void protocore_dmx_rdm_decode_disc_response(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = DmxV.rdm_decode_disc_response_args.buf;
-    size_t len = DmxV.rdm_decode_disc_response_args.len;
+    embed_word len = DmxV.rdm_decode_disc_response_args.len;
     uint64_t *uid = DmxV.rdm_decode_disc_response_args.uid;
 
     if (!buf || !uid)
@@ -230,7 +230,7 @@ void protocore_dmx_rdm_decode_disc_response(const uint8_t *work)
         return;
     }
     // Skip the optional preamble (up to 7 octets of 0xFE), then require the 0xAA separator.
-    size_t p = 0;
+    embed_word p = 0;
     while (p < len && p < 7 && buf[p] == 0xFE)
     {
         p++;
@@ -274,7 +274,7 @@ void protocore_dmx_rdm_build_disc_response(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = DmxV.rdm_build_disc_response_args.buf;
-    size_t cap = DmxV.rdm_build_disc_response_args.cap;
+    embed_word cap = DmxV.rdm_build_disc_response_args.cap;
     uint64_t uid = DmxV.rdm_build_disc_response_args.uid;
     uint8_t preamble_len = DmxV.rdm_build_disc_response_args.preamble_len;
 
@@ -283,13 +283,13 @@ void protocore_dmx_rdm_build_disc_response(const uint8_t *work)
         DmxV.n = 0;
         return;
     }
-    size_t total = (size_t)preamble_len + 1 + 16; // preamble + 0xAA separator + 12 UID + 4 checksum octets
+    embed_word total = (embed_word)preamble_len + 1 + 16; // preamble + 0xAA separator + 12 UID + 4 checksum octets
     if (cap < total)
     {
         DmxV.n = 0;
         return;
     }
-    size_t p = 0;
+    embed_word p = 0;
     for (uint8_t i = 0; i < preamble_len; i++)
     {
         buf[p++] = 0xFE;
@@ -319,7 +319,7 @@ void protocore_dmx_rdm_build_device_info(const uint8_t *work)
 {
     (void)work;
     uint8_t *pdata = DmxV.rdm_build_device_info_args.pdata;
-    size_t cap = DmxV.rdm_build_device_info_args.cap;
+    embed_word cap = DmxV.rdm_build_device_info_args.cap;
     const RdmDeviceInfo *info = DmxV.rdm_build_device_info_args.info;
 
     if (!pdata || !info || cap < PROTOCORE_RDM_DEVICE_INFO_PDL)

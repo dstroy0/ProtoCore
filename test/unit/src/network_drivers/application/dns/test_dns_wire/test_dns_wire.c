@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DNS name codec (network_drivers/application/dns/dns_wire.h).
@@ -28,7 +28,8 @@ void tearDown(void)
 {
 }
 
-static embed_bool decode(const uint8_t *pkt, size_t len, size_t off, char *out, size_t cap, embed_bool allow_ptr)
+static embed_bool decode(const uint8_t *pkt, embed_word len, embed_word off, char *out, embed_word cap,
+                         embed_bool allow_ptr)
 {
     DnsWireV.msg.pkt = pkt;
     DnsWireV.msg.len = len;
@@ -40,7 +41,7 @@ static embed_bool decode(const uint8_t *pkt, size_t len, size_t off, char *out, 
     return DnsWireV.ok;
 }
 
-static size_t encode(const char *dotted, uint8_t *out, size_t cap)
+static embed_word encode(const char *dotted, uint8_t *out, embed_word cap)
 {
     DnsWireV.text.dotted = dotted;
     DnsWireV.text.out = out;
@@ -66,7 +67,7 @@ static embed_bool eq(const char *a, const char *b)
 //   64: 11|26                               a pointer to the ARPA label at 26, ends at 66
 //   92: 0                                   the root, ends at 93
 // ```
-static void build_rfc1035_message(uint8_t *m, size_t cap)
+static void build_rfc1035_message(uint8_t *m, embed_word cap)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (m), .val = (uint8_t)(0), .bytes = (cap));
     m[20] = 1;
@@ -145,11 +146,11 @@ void test_encode_decode_round_trip(void)
     static const char *const NAMES[] = {
         "example.com", "a.b.c.d.e.f", "_http._tcp.local", "x", "0-9.example", "ExAmPlE.CoM",
     };
-    for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++)
+    for (embed_word i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++)
     {
         uint8_t wire[300];
         char text[256];
-        size_t n = encode(NAMES[i], wire, sizeof(wire));
+        embed_word n = encode(NAMES[i], wire, sizeof(wire));
         TEST_ASSERT_TRUE_MESSAGE(n > 0, NAMES[i]);
         TEST_ASSERT_TRUE_MESSAGE(decode(wire, n, 0, text, sizeof(text), EMBED_FALSE), NAMES[i]);
         TEST_ASSERT_EQUAL_STRING(NAMES[i], text);
@@ -241,8 +242,8 @@ void test_a_name_has_255_octets_at_most(void)
     static uint8_t wire[300];
     for (uint8_t last = 61u; last <= 62u; last++)
     {
-        size_t at = 0u;
-        for (size_t k = 0u; k < 4u; k++)
+        embed_word at = 0u;
+        for (embed_word k = 0u; k < 4u; k++)
         {
             const uint8_t label = (k < 3u) ? 63u : last;
             msg[at] = label;
@@ -254,7 +255,7 @@ void test_a_name_has_255_octets_at_most(void)
         TEST_ASSERT_EQUAL(fits, decode(msg, at + 1u, 0, out, sizeof(out), EMBED_FALSE));
 
         // The dotted text of the same name: a dot in place of each length octet after the first
-        for (size_t k = 1u; k < 4u; k++)
+        for (embed_word k = 1u; k < 4u; k++)
         {
             msg[k * 64u] = '.';
         }
@@ -309,7 +310,7 @@ void test_output_buffer_bounds(void)
 {
     uint8_t wire[64];
     // "abc.de" encodes as 3 a b c 2 d e 0 = 8 octets, and reads back as 6 text octets plus a NUL.
-    size_t n = encode("abc.de", wire, sizeof(wire));
+    embed_word n = encode("abc.de", wire, sizeof(wire));
     TEST_ASSERT_EQUAL_size_t(8, n);
 
     char exact[7];
@@ -390,9 +391,9 @@ void test_pointer_hop_cap(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (uint8_t)(0), .bytes = (sizeof(msg)));
     msg[0] = 1;
     msg[1] = 'z';
-    const size_t first = 3;
-    const size_t chain = 9;
-    for (size_t i = 0; i < chain; i++)
+    const embed_word first = 3;
+    const embed_word chain = 9;
+    for (embed_word i = 0; i < chain; i++)
     {
         msg[first + i * 2] = 0xC0;
         // Explicit cast narrows an offset below 64

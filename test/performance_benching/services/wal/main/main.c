@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the write-ahead log (services/storage/wal): the CRC-32 and the record
@@ -13,7 +13,7 @@
 void dbench_run(void)
 {
     static uint8_t src[1024];
-    for (size_t i = 0; i < sizeof(src); i++)
+    for (embed_word i = 0; i < sizeof(src); i++)
     {
         src[i] = (uint8_t)(i * 31 + 7);
     }

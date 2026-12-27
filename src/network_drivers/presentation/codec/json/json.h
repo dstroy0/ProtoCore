@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -67,8 +67,8 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     char *buf;
-    size_t cap;
-    size_t len;
+    embed_word cap;
+    embed_word len;
     embed_bool ok;
     embed_bool after_key;                  // a key is in front of the next value, which has no comma
     uint8_t depth;                         // open containers
@@ -82,7 +82,7 @@ EMBED_INLINE embed_bool protocore_json_ok(const protocore_json_writer *w)
 }
 
 /** @brief Bytes written so far (excludes the NUL). */
-EMBED_INLINE size_t protocore_json_length(const protocore_json_writer *w)
+EMBED_INLINE embed_word protocore_json_length(const protocore_json_writer *w)
 {
     return w->len;
 }
@@ -98,7 +98,7 @@ typedef struct
 {
     protocore_json_writer *w;
     char *buf;
-    size_t cap;
+    embed_word cap;
 } JsonInitArgs;
 
 /** @brief What begin_object takes: w. */
@@ -226,7 +226,7 @@ typedef struct
     const char *json;
     const char *key;
     char *out;
-    size_t out_cap;
+    embed_word out_cap;
 } JsonGetStrArgs;
 
 /** @brief What get_int takes: json, key, out. */

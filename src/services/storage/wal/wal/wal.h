@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -43,7 +43,7 @@ EMBED_BEGIN_DECLS
 #define WAL_MAGIC 0x314C4157u
 
 /** @brief CRC-32 (IEEE 802.3, poly 0xEDB88320, init/final 0xFFFFFFFF) over @p data. */
-uint32_t protocore_wal_crc32(const uint8_t *data, size_t len);
+uint32_t protocore_wal_crc32(const uint8_t *data, embed_word len);
 
 /**
  * @name Streaming CRC-32
@@ -52,9 +52,9 @@ uint32_t protocore_wal_crc32(const uint8_t *data, size_t len);
  * recovery CRCs a record it reads back from media in small chunks.
  * @{
  */
-uint32_t protocore_wal_crc32_init(void);                                       ///< seed (0xFFFFFFFF)
-uint32_t protocore_wal_crc32_update(uint32_t crc, const uint8_t *d, size_t n); ///< fold @p n bytes into @p crc
-uint32_t protocore_wal_crc32_final(uint32_t crc);                              ///< finalize (xor 0xFFFFFFFF)
+uint32_t protocore_wal_crc32_init(void);                                           ///< seed (0xFFFFFFFF)
+uint32_t protocore_wal_crc32_update(uint32_t crc, const uint8_t *d, embed_word n); ///< fold @p n bytes into @p crc
+uint32_t protocore_wal_crc32_final(uint32_t crc);                                  ///< finalize (xor 0xFFFFFFFF)
 /** @} */
 
 /**
@@ -66,7 +66,8 @@ uint32_t protocore_wal_crc32_final(uint32_t crc);                              /
  * @param len     the number of bytes in @p payload.
  * @return total bytes written (::WAL_RECORD_HEADER + @p len), or 0 if it does not fit @p cap.
  */
-size_t protocore_wal_record_encode(uint8_t *out, size_t cap, uint64_t seq, const uint8_t *payload, uint32_t len);
+embed_word protocore_wal_record_encode(uint8_t *out, embed_word cap, uint64_t seq, const uint8_t *payload,
+                                       uint32_t len);
 
 /** @brief Per-record callback for ::protocore_wal_replay. */
 typedef void (*WalRecordCb)(uint64_t seq, const uint8_t *payload, uint32_t len, void *ctx);
@@ -78,7 +79,7 @@ typedef void (*WalRecordCb)(uint64_t seq, const uint8_t *payload, uint32_t len, 
  * truncated tail from a power loss). @return the offset just past the last good record - the durable
  * journal length; any bytes beyond it are the torn tail to discard/overwrite.
  */
-size_t protocore_wal_replay(const uint8_t *img, size_t len, WalRecordCb cb, void *ctx);
+embed_word protocore_wal_replay(const uint8_t *img, embed_word len, WalRecordCb cb, void *ctx);
 
 EMBED_END_DECLS
 

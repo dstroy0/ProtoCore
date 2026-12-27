@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -55,16 +55,16 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     ProxyInfo *out;
-    size_t *consumed; ///< receives the header length so the caller can skip it before the stream
+    embed_word *consumed; ///< receives the header length so the caller can skip it before the stream
 } ProxyProtocolParseArgs;
 
 /** @brief What v1_build takes: buf, cap, src_addr, dst_addr, ... */
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     uint32_t src_addr;
     uint32_t dst_addr;
     uint16_t src_port;
@@ -75,7 +75,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint32_t src_addr;
     uint32_t dst_addr;
     uint16_t src_port;
@@ -126,7 +126,7 @@ typedef struct
     ProxyProtocolV1BuildArgs v1_build_args;
     ProxyProtocolV2BuildArgs v2_build_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } ProxyProtocolVars;
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/presentation/presentation.h"
@@ -24,7 +24,7 @@ static void set_now_ms(uint32_t ms)
 static void push_to_slot(uint8_t slot, const char *data)
 {
     TcpConn *s = &conn_pool[slot];
-    for (size_t i = 0; data[i]; i++)
+    for (embed_word i = 0; data[i]; i++)
     {
         rx_put(s, (uint8_t)((uint8_t)data[i]));
     }

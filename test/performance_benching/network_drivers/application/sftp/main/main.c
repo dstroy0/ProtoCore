@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SFTP v3 wire codec (network_drivers/application/sftp): the zero-heap reader
@@ -21,7 +21,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("sftp");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         DBENCH_OP("protocore_sftp reader (u32+string+u32)", 200000, {
             SftpReader r;
             SftpV.rd_init_args.r = &r;

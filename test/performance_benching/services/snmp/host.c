@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the SNMP v1/v2c agent codec. The call protocore_snmp_agent_process() takes a complete
@@ -28,17 +28,17 @@
 static uint8_t snmp_ber_work[16]; // the borrow an entry takes; SnmpBer never reads it
 
 // Build a v2c request datagram (mirrors the SNMP agent test's builder).
-static size_t build_req(uint8_t *buf, size_t cap, uint8_t pdu, long reqid, long f2, long f3, const uint32_t *oid,
-                        size_t oidn)
+static embed_word build_req(uint8_t *buf, embed_word cap, uint8_t pdu, long reqid, long f2, long f3,
+                            const uint32_t *oid, embed_word oidn)
 {
     BerEnc e;
     protocore_ber_enc_init(&e, buf, cap);
-    size_t msg = protocore_ber_seq_begin(&e, (uint8_t)SNMP_TAG_BER_SEQUENCE);
+    embed_word msg = protocore_ber_seq_begin(&e, (uint8_t)SNMP_TAG_BER_SEQUENCE);
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = 1;
     SnmpBer.put_integer(snmp_ber_work); // v2c
     protocore_ber_put_octet_string(&e, (uint8_t)SNMP_TAG_BER_OCTET_STRING, (const uint8_t *)"public", 6);
-    size_t pdus = protocore_ber_seq_begin(&e, pdu);
+    embed_word pdus = protocore_ber_seq_begin(&e, pdu);
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = reqid;
     SnmpBer.put_integer(snmp_ber_work);
@@ -48,8 +48,8 @@ static size_t build_req(uint8_t *buf, size_t cap, uint8_t pdu, long reqid, long 
     SnmpBerV.enc = &e;
     SnmpBerV.tlv.ival = f3;
     SnmpBer.put_integer(snmp_ber_work);
-    size_t vbl = protocore_ber_seq_begin(&e, (uint8_t)SNMP_TAG_BER_SEQUENCE);
-    size_t vb = protocore_ber_seq_begin(&e, (uint8_t)SNMP_TAG_BER_SEQUENCE);
+    embed_word vbl = protocore_ber_seq_begin(&e, (uint8_t)SNMP_TAG_BER_SEQUENCE);
+    embed_word vb = protocore_ber_seq_begin(&e, (uint8_t)SNMP_TAG_BER_SEQUENCE);
     protocore_ber_put_oid(&e, oid, oidn);
     protocore_ber_put_null(&e);
     protocore_ber_seq_end(&e, vb);
@@ -68,20 +68,21 @@ int main(void)
     static const uint32_t OID_SYSTEM[] = {1, 3, 6, 1, 2, 1, 1};         // system group (GetNext walk root)
 
     uint8_t reqget[128], reqnext[128], resp[512];
-    size_t nget = build_req(reqget, sizeof(reqget), (uint8_t)SNMP_TAG_SNMP_PDU_GET, 0x0102, 0, 0, OID_SYSDESCR, 9);
-    size_t nnext = build_req(reqnext, sizeof(reqnext), (uint8_t)SNMP_TAG_SNMP_PDU_GETNEXT, 0x0103, 0, 0, OID_SYSTEM, 7);
+    embed_word nget = build_req(reqget, sizeof(reqget), (uint8_t)SNMP_TAG_SNMP_PDU_GET, 0x0102, 0, 0, OID_SYSDESCR, 9);
+    embed_word nnext =
+        build_req(reqnext, sizeof(reqnext), (uint8_t)SNMP_TAG_SNMP_PDU_GETNEXT, 0x0103, 0, 0, OID_SYSTEM, 7);
 
     hbench_header();
 
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(500000, sink += protocore_snmp_agent_process(reqget, nget, resp, sizeof(resp)), ns);
         hbench_row("snmp", "process GET sysDescr.0", ns, (double)nget);
         (void)sink;
     }
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(500000, sink += protocore_snmp_agent_process(reqnext, nnext, resp, sizeof(resp)), ns);
         hbench_row("snmp", "process GETNEXT (walk)", ns, (double)nnext);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -127,7 +127,8 @@ typedef struct
  * @return bytes written to @p out, or 0 on overflow or a character with no EIA
  *         representation (fail-closed - nothing partial is emitted as a complete block).
  */
-size_t protocore_dnc_encode_block(const DncCfg *cfg, const char *line, size_t line_len, uint8_t *out, size_t out_cap);
+embed_word protocore_dnc_encode_block(const DncCfg *cfg, const char *line, embed_word line_len, uint8_t *out,
+                                      embed_word out_cap);
 
 /**
  * @brief Emit the `%` program-start (or -end) marker followed by an End-of-Block.
@@ -137,13 +138,13 @@ size_t protocore_dnc_encode_block(const DncCfg *cfg, const char *line, size_t li
  *
  * @return bytes written, or 0 on overflow.
  */
-size_t protocore_dnc_encode_marker(const DncCfg *cfg, uint8_t *out, size_t out_cap);
+embed_word protocore_dnc_encode_marker(const DncCfg *cfg, uint8_t *out, embed_word out_cap);
 
 /**
  * @brief Emit @ref DncCfg::leader_len runout bytes (NUL - skipped by the reader until `%`).
  * @return bytes written (== leader_len), or 0 if @p out_cap is too small.
  */
-size_t protocore_dnc_encode_leader(const DncCfg *cfg, uint8_t *out, size_t out_cap);
+embed_word protocore_dnc_encode_leader(const DncCfg *cfg, uint8_t *out, embed_word out_cap);
 
 /** @brief What ::protocore_dnc_decode_feed produced for the byte just fed. */
 EMBED_ENUM_BYTE(DncEvent,

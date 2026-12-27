@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -32,17 +32,18 @@ static inline int hash3(const uint8_t *p)
 
 // Walk the hash chain from cand (newest-first) for the longest match of buf[i..] within PROTOCORE_WINDOW.
 // Writes the best match length/distance found (both 0 if none).
-static void zlib_chain_match(const SshDeflate *z, const uint8_t *buf, size_t i, uint16_t cand, int chain,
-                             size_t max_len, int *best_len, int *best_dist)
+static void zlib_chain_match(const SshDeflate *z, const uint8_t *buf, embed_word i, uint16_t cand, int chain,
+                             embed_word max_len, int *best_len, int *best_dist)
 {
     *best_len = 0;
     *best_dist = 0;
     // The chain is newest-first. Thus the walk stops at the first candidate past the window, and at a match of max_len.
-    while (cand != PROTOCORE_NONE && chain > 0 && i - cand <= (size_t)PROTOCORE_WINDOW && (size_t)*best_len < max_len)
+    while (cand != PROTOCORE_NONE && chain > 0 && i - cand <= (embed_word)PROTOCORE_WINDOW &&
+           (embed_word)*best_len < max_len)
     {
         chain--;
-        const size_t dist = i - cand;
-        size_t l = 0;
+        const embed_word dist = i - cand;
+        embed_word l = 0;
         while (l < max_len && buf[cand + l] == buf[i + l])
         {
             l++;
@@ -81,24 +82,24 @@ void protocore_zlib_init(const uint8_t *work, SshDeflate *z, uint8_t *win, uint1
     Rfc1951.build_fixed(work);
 }
 
-int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src, size_t src_len, uint8_t *dst,
-                          size_t dst_cap, size_t *out_len)
+int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src, embed_word src_len, uint8_t *dst,
+                          embed_word dst_cap, embed_word *out_len)
 {
     int n = 0;
-    if (src_len > (size_t)PROTOCORE_SSH_ZLIB_MAX_IN)
+    if (src_len > (embed_word)PROTOCORE_SSH_ZLIB_MAX_IN)
     {
         return -1;
     }
 
     // Lay [history || input] out contiguously; matches for the input may reach back into history.
-    size_t hist = z->hist;
+    embed_word hist = z->hist;
     if (hist + src_len > SSH_ZLIB_WORK_SIZE)
     {
         n = -1; // sizing invariant (hist <= PROTOCORE_WINDOW, src_len <= MAX_IN) should prevent this
         return n;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = z->work + hist, .src = src, .bytes = src_len);
-    size_t total = hist + src_len;
+    embed_word total = hist + src_len;
     const uint8_t *buf = z->work;
 
     // Rebuild the hash over the history (search-only) so input matches can reference it.
@@ -106,7 +107,7 @@ int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src
     {
         z->head[b] = PROTOCORE_NONE;
     }
-    for (size_t p = 0; p + PROTOCORE_MIN_MATCH <= total && p < hist; p++)
+    for (embed_word p = 0; p + PROTOCORE_MIN_MATCH <= total && p < hist; p++)
     {
         int h = hash3(buf + p);
         z->prev[p] = z->head[h];
@@ -128,7 +129,7 @@ int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0, .bit_count = 1);
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 1, .bit_count = 2);
 
-    size_t i = hist; // emit tokens only for the new input
+    embed_word i = hist; // emit tokens only for the new input
     while (i < total)
     {
         int best_len = 0;
@@ -138,15 +139,15 @@ int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src
         {
             int h = hash3(buf + i);
             uint16_t cand = z->head[h];
-            size_t max_len = total - i;
-            if (max_len > (size_t)PROTOCORE_MAX_MATCH)
+            embed_word max_len = total - i;
+            if (max_len > (embed_word)PROTOCORE_MAX_MATCH)
             {
                 max_len = PROTOCORE_MAX_MATCH;
             }
             zlib_chain_match(z, buf, i, cand, PROTOCORE_MAX_CHAIN, max_len, &best_len, &best_dist);
         }
 
-        size_t advance;
+        embed_word advance;
         if (best_len >= PROTOCORE_MIN_MATCH)
         {
             Rfc1951V.emit_match_args.w = &w;
@@ -157,7 +158,7 @@ int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src
             Rfc1951V.emit_match_args.len = best_len;
             Rfc1951V.emit_match_args.dist = best_dist;
             Rfc1951.emit_match(work);
-            advance = (size_t)best_len;
+            advance = (embed_word)best_len;
         }
         else
         {
@@ -171,7 +172,7 @@ int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src
 
         // Insert each consumed position into the hash chains for later matches. The byte comparison
         // above validates every candidate. Thus a stale insert can only cost ratio, never correctness.
-        size_t end = i + advance;
+        embed_word end = i + advance;
         while (i < end)
         {
             if (i + PROTOCORE_MIN_MATCH <= total)
@@ -192,7 +193,7 @@ int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src
     EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = 0, .bit_count = 2); // BTYPE=00 (stored)
     EMBED_CALL(bitio.align, BitorumCfg, .writer = &w);
     static const uint8_t sync_marker[4] = {0x00u, 0x00u, 0xffu, 0xffu};
-    for (size_t marker_byte = 0u; marker_byte < sizeof(sync_marker); marker_byte++)
+    for (embed_word marker_byte = 0u; marker_byte < sizeof(sync_marker); marker_byte++)
     {
         EMBED_CALL(bitio.put, BitorumCfg, .writer = &w, .val = sync_marker[marker_byte], .bit_count = 8u);
     }
@@ -203,8 +204,8 @@ int protocore_zlib_packet(const uint8_t *work, SshDeflate *z, const uint8_t *src
     }
 
     // Slide the window: keep the last PROTOCORE_WINDOW bytes of [history || input] as history for next time.
-    size_t keep = total;
-    if (keep > (size_t)PROTOCORE_WINDOW)
+    embed_word keep = total;
+    if (keep > (embed_word)PROTOCORE_WINDOW)
     {
         keep = PROTOCORE_WINDOW;
     }

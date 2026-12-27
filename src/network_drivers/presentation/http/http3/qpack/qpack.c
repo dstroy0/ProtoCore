@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -128,7 +128,7 @@ static const char *const QPACK_STATIC[99][2] = {
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-size_t protocore_qpack_encode_prefix(const uint8_t *work, uint8_t *out, size_t cap)
+embed_word protocore_qpack_encode_prefix(const uint8_t *work, uint8_t *out, embed_word cap)
 {
     (void)work;
 
@@ -141,8 +141,8 @@ size_t protocore_qpack_encode_prefix(const uint8_t *work, uint8_t *out, size_t c
     return 2;
 }
 
-size_t protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, size_t cap, const char *name, size_t name_len,
-                                     const char *value, size_t value_len)
+embed_word protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, embed_word cap, const char *name,
+                                         embed_word name_len, const char *value, embed_word value_len)
 {
     int name_idx = -1;
     int full_idx = -1;
@@ -165,20 +165,20 @@ size_t protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, size_t c
     }
     if (full_idx >= 0) // Indexed Field Line, static: 1 T=1 i(6)
     {
-        size_t hpack_prim_n = HpackPrim.encode_int(work, out, cap, 6, 0xC0, (uint32_t)full_idx);
+        embed_word hpack_prim_n = HpackPrim.encode_int(work, out, cap, 6, 0xC0, (uint32_t)full_idx);
         return hpack_prim_n;
     }
 
     if (name_idx >= 0)
     { // Literal Field Line with Name Reference, static: 01 N=0 T=1 i(4)
-        size_t hpack_prim_n = HpackPrim.encode_int(work, out, cap, 4, 0x50, (uint32_t)name_idx);
-        size_t o = hpack_prim_n;
+        embed_word hpack_prim_n = HpackPrim.encode_int(work, out, cap, 4, 0x50, (uint32_t)name_idx);
+        embed_word o = hpack_prim_n;
         if (!o)
         {
             return 0;
         }
-        size_t hpack_prim_n2 = HpackPrim.encode_str(work, out + o, cap - o, value, value_len);
-        size_t vs = hpack_prim_n2;
+        embed_word hpack_prim_n2 = HpackPrim.encode_str(work, out + o, cap - o, value, value_len);
+        embed_word vs = hpack_prim_n2;
         if (!vs)
         {
             return 0;
@@ -187,21 +187,21 @@ size_t protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, size_t c
     }
 
     // Literal Field Line with Literal Name: 001 N=0 H NameLen(3), name string, value string.
-    size_t hpack_prim_n3 = HpackPrim.huff_len(work, name, name_len);
-    size_t hl = hpack_prim_n3;
+    embed_word hpack_prim_n3 = HpackPrim.huff_len(work, name, name_len);
+    embed_word hl = hpack_prim_n3;
     embed_bool huff = hl < name_len;
-    size_t nbytes = huff ? hl : name_len;
-    size_t hpack_prim_n4 =
+    embed_word nbytes = huff ? hl : name_len;
+    embed_word hpack_prim_n4 =
         HpackPrim.encode_int(work, out, cap, 3, (uint8_t)(0x20 | (huff ? 0x08 : 0x00)), (uint32_t)nbytes);
-    size_t o = hpack_prim_n4;
+    embed_word o = hpack_prim_n4;
     if (!o)
     {
         return 0;
     }
     if (huff)
     {
-        size_t hpack_prim_n = HpackPrim.huff_encode(work, out + o, cap - o, name, name_len);
-        size_t body = hpack_prim_n;
+        embed_word hpack_prim_n = HpackPrim.huff_encode(work, out + o, cap - o, name, name_len);
+        embed_word body = hpack_prim_n;
         if (body != hl)
         {
             return 0;
@@ -217,8 +217,8 @@ size_t protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, size_t c
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + o, .src = name, .bytes = name_len);
         o += name_len;
     }
-    size_t hpack_prim_n5 = HpackPrim.encode_str(work, out + o, cap - o, value, value_len);
-    size_t vs = hpack_prim_n5;
+    embed_word hpack_prim_n5 = HpackPrim.encode_str(work, out + o, cap - o, value, value_len);
+    embed_word vs = hpack_prim_n5;
     if (!vs)
     {
         return 0;
@@ -226,12 +226,12 @@ size_t protocore_qpack_encode_header(const uint8_t *work, uint8_t *out, size_t c
     return o + vs;
 }
 
-embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, size_t len, char *scratch,
-                                  size_t scratch_cap, QpackEmitFn emit, void *ctx)
+embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, embed_word len, char *scratch,
+                                  embed_word scratch_cap, QpackEmitFn emit, void *ctx)
 {
-    size_t pos = 0;
+    embed_word pos = 0;
     // Encoded Field Section Prefix (RFC 9204 sec 4.5.1): Required Insert Count, then S + Delta Base.
-    size_t c = 0;
+    embed_word c = 0;
     uint32_t ric = 0;
     embed_bool hpack_prim_ok = HpackPrim.decode_int(work, block + pos, len - pos, 8, &c, &ric);
     if (!hpack_prim_ok)
@@ -290,13 +290,13 @@ embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, siz
                 return EMBED_FALSE;
             }
             const char *nm = QPACK_STATIC[idx][0];
-            size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = nm, .cap = QPACK_STATIC_TEXT_MAX);
+            embed_word nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = nm, .cap = QPACK_STATIC_TEXT_MAX);
             if (nlen > scratch_cap)
             {
                 return EMBED_FALSE;
             }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scratch, .src = nm, .bytes = nlen);
-            size_t vlen = 0;
+            embed_word vlen = 0;
             hpack_prim_ok2 = HpackPrim.decode_str(work, block, len, &pos, scratch + nlen, scratch_cap - nlen, &vlen);
             if (!hpack_prim_ok2)
             {
@@ -317,13 +317,14 @@ embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, siz
                 return EMBED_FALSE;
             }
             pos += c;
-            // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+            // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference
+            // cannot.
             if (nlen32 > len - pos)
             {
                 return EMBED_FALSE;
             }
             // A Huffman name decodes into scratch. A plain one must fit scratch, and goes in as it is.
-            size_t nlen = nlen32;
+            embed_word nlen = nlen32;
             hpack_prim_ok = huff ? HpackPrim.huff_decode(work, block + pos, nlen32, scratch, scratch_cap, &nlen)
                                  : nlen32 <= scratch_cap;
             if (!hpack_prim_ok)
@@ -335,7 +336,7 @@ embed_bool protocore_qpack_decode(const uint8_t *work, const uint8_t *block, siz
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scratch, .src = block + pos, .bytes = nlen32);
             }
             pos += nlen32;
-            size_t vlen = 0;
+            embed_word vlen = 0;
             hpack_prim_ok2 = HpackPrim.decode_str(work, block, len, &pos, scratch + nlen, scratch_cap - nlen, &vlen);
             if (!hpack_prim_ok2)
             {

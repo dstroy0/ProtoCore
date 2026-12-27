@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,14 +18,14 @@
 EMBED_BEGIN_DECLS
 
 // The CRC covers SUPER_USED bytes; the u32 CRC follows immediately.
-static const size_t SUPER_USED = 28;
+static const embed_word SUPER_USED = 28;
 
 // Exact-length device I/O: any short move is a failure.
-static embed_bool dev_read(const WalDev *d, uint64_t off, uint8_t *buf, size_t len)
+static embed_bool dev_read(const WalDev *d, uint64_t off, uint8_t *buf, embed_word len)
 {
     return d->read != NULL && d->read(d->ctx, off, buf, len) == len;
 }
-static embed_bool dev_write(const WalDev *d, uint64_t off, const uint8_t *buf, size_t len)
+static embed_bool dev_write(const WalDev *d, uint64_t off, const uint8_t *buf, embed_word len)
 {
     return d->write != NULL && d->write(d->ctx, off, buf, len) == len;
 }
@@ -100,7 +100,7 @@ static embed_bool tail_record_read(const WalStore *s, uint64_t off, uint64_t *se
     uint32_t left = *plen;
     while (left)
     {
-        const size_t n = left < sizeof(chunk) ? left : sizeof(chunk);
+        const embed_word n = left < sizeof(chunk) ? left : sizeof(chunk);
         if (!dev_read(&s->dev, pos, chunk, n))
         {
             return EMBED_FALSE;
@@ -260,7 +260,7 @@ embed_bool protocore_wal_store_checkpoint(WalStore *s)
 
 // Reads the whole record at off into scratch, and checks it. It gives the payload length. False at a read fault, at no
 // magic, at a record past the head or too large for scratch, or at a CRC that does not match.
-static embed_bool scan_record_read(const WalStore *s, uint64_t off, uint8_t *scratch, size_t scratch_len,
+static embed_bool scan_record_read(const WalStore *s, uint64_t off, uint8_t *scratch, embed_word scratch_len,
                                    uint32_t *plen)
 {
     if (!dev_read(&s->dev, s->data_off + off, scratch, WAL_RECORD_HEADER))
@@ -279,7 +279,7 @@ static embed_bool scan_record_read(const WalStore *s, uint64_t off, uint8_t *scr
         return EMBED_FALSE; // truncated within the log, or a record too large for the caller's scratch
     }
     // Explicit cast narrows a length that is not above the size of the scratch
-    if (!dev_read(&s->dev, s->data_off + off, scratch, (size_t)total))
+    if (!dev_read(&s->dev, s->data_off + off, scratch, (embed_word)total))
     {
         return EMBED_FALSE;
     }
@@ -289,13 +289,14 @@ static embed_bool scan_record_read(const WalStore *s, uint64_t off, uint8_t *scr
            (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = scratch + 16, .width = MMGR_ENDIAN_32);
 }
 
-size_t protocore_wal_store_scan(const WalStore *s, WalStoreRecordCb cb, void *ctx, uint8_t *scratch, size_t scratch_len)
+embed_word protocore_wal_store_scan(const WalStore *s, WalStoreRecordCb cb, void *ctx, uint8_t *scratch,
+                                    embed_word scratch_len)
 {
     if (scratch_len < WAL_RECORD_HEADER)
     {
         return 0;
     }
-    size_t count = 0;
+    embed_word count = 0;
     uint64_t off = 0;
     uint32_t plen = 0;
     while (off + WAL_RECORD_HEADER <= s->head && scan_record_read(s, off, scratch, scratch_len, &plen))
@@ -306,12 +307,12 @@ size_t protocore_wal_store_scan(const WalStore *s, WalStoreRecordCb cb, void *ct
                scratch + WAL_RECORD_HEADER, plen, ctx);
         }
         count++;
-        off += (size_t)WAL_RECORD_HEADER + plen;
+        off += (embed_word)WAL_RECORD_HEADER + plen;
     }
     return count;
 }
 
-embed_bool protocore_wal_store_pread(const WalStore *s, uint64_t off, uint8_t *buf, size_t len)
+embed_bool protocore_wal_store_pread(const WalStore *s, uint64_t off, uint8_t *buf, embed_word len)
 {
     if (off > s->data_cap || len > s->data_cap - off) // a sum can wrap
     {

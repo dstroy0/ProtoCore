@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the wear-leveling slot picker (services/storage/wearlevel): pick the
@@ -14,7 +14,7 @@ static uint8_t wearlevel_work[16]; // the borrow an entry takes; Wearlevel never
 #define SLOTS 16
 
 /** @brief The least-worn slot of the @p n counts at @p counts. */
-static size_t wear_pick(const uint32_t *counts, size_t n)
+static embed_word wear_pick(const uint32_t *counts, embed_word n)
 {
     WearlevelV.args.counts = counts;
     WearlevelV.args.n = n;
@@ -23,7 +23,7 @@ static size_t wear_pick(const uint32_t *counts, size_t n)
 }
 
 /** @brief Record a write to slot @p idx of the @p n counts at @p counts. */
-static void wear_mark(uint32_t *counts, size_t n, size_t idx)
+static void wear_mark(uint32_t *counts, embed_word n, embed_word idx)
 {
     WearlevelV.args.counts_rw = counts;
     WearlevelV.args.n = n;
@@ -32,7 +32,7 @@ static void wear_mark(uint32_t *counts, size_t n, size_t idx)
 }
 
 /** @brief Max count - min count across the @p n counts at @p counts. */
-static uint32_t wear_spread(const uint32_t *counts, size_t n)
+static uint32_t wear_spread(const uint32_t *counts, embed_word n)
 {
     WearlevelV.args.counts = counts;
     WearlevelV.args.n = n;

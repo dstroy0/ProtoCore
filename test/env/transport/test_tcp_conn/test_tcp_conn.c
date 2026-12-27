@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_anularis/memoria_anularis.h"
@@ -15,9 +15,9 @@ void tearDown(void)
 {
 }
 
-static void feed(uint8_t s, const uint8_t *src, size_t n)
+static void feed(uint8_t s, const uint8_t *src, embed_word n)
 {
-    for (size_t k = 0; k < n; k++)
+    for (embed_word k = 0; k < n; k++)
     {
         rx_put(&conn_pool[s], src[k]);
     }
@@ -61,7 +61,7 @@ static void test_stream_is_delivered_in_order(void)
     feed(0, (const uint8_t *)"stream", 6);
 
     uint8_t got[8] = {0};
-    size_t n = protocore_conn_read(0, got, sizeof(got));
+    embed_word n = protocore_conn_read(0, got, sizeof(got));
 
     TEST_ASSERT_EQUAL_UINT32(6u, (uint32_t)n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY("stream", got, 6);
@@ -74,7 +74,7 @@ static void test_short_read_leaves_the_remainder_queued(void)
     feed(0, (const uint8_t *)"abcdefgh", 8);
 
     uint8_t got[3] = {0};
-    size_t n = protocore_conn_read(0, got, sizeof(got));
+    embed_word n = protocore_conn_read(0, got, sizeof(got));
     TEST_ASSERT_EQUAL_UINT32(3u, (uint32_t)n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY("abc", got, 3);
     TEST_ASSERT_EQUAL_UINT32(5u, (uint32_t)protocore_conn_available(0));
@@ -160,7 +160,7 @@ static void test_receive_buffer_holds_its_capacity_less_one(void)
 {
     reset_slot(0);
     uint8_t big[RX_BUF_SIZE];
-    for (size_t k = 0; k < RX_BUF_SIZE; k++)
+    for (embed_word k = 0; k < RX_BUF_SIZE; k++)
     {
         big[k] = (uint8_t)(k & 0xFFu);
     }

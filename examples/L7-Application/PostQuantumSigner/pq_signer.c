@@ -96,9 +96,9 @@ static PqSignerKeys s_keys;
 /** @brief The signature that one connection pages out, and the cursor of the pages. */
 typedef struct
 {
-    uint8_t *sig; ///< PQ_SIGNER_SIG_MAX octets, taken once
-    size_t len;   ///< the octets of the signature
-    size_t at;    ///< the octets that went out
+    uint8_t *sig;   ///< PQ_SIGNER_SIG_MAX octets, taken once
+    embed_word len; ///< the octets of the signature
+    embed_word at;  ///< the octets that went out
 } PqSignerReply;
 static PqSignerReply s_replies[MAX_CONNS];
 
@@ -130,10 +130,10 @@ static embed_bool pq_signer_seed_octets(uint8_t *out, size_t len)
 
 // The ChunkSource of a signature: the next page of the reply that @p context points at, at most @p cap octets. The
 // result is 0 after the last page.
-static size_t pq_signer_reply_page(uint8_t *page, size_t cap, void *context)
+static embed_word pq_signer_reply_page(uint8_t *page, embed_word cap, void *context)
 {
     PqSignerReply *const reply = (PqSignerReply *)context;
-    size_t count = reply->len - reply->at;
+    embed_word count = reply->len - reply->at;
     if (count > cap)
     {
         count = cap;
@@ -147,7 +147,7 @@ static size_t pq_signer_reply_page(uint8_t *page, size_t cap, void *context)
 }
 
 // Sends the signature in the reply of @p slot, @p len octets, as pages.
-static void pq_signer_reply_send(uint8_t slot, size_t len)
+static void pq_signer_reply_send(uint8_t slot, embed_word len)
 {
     s_replies[slot].len = len;
     s_replies[slot].at = 0u;
@@ -228,7 +228,7 @@ static void pq_signer_verdict(uint8_t slot, embed_bool valid)
 // POST /mldsa/verify: the body is an ML-DSA-65 public key, a signature, then the message.
 static void pq_signer_mldsa_verify(uint8_t slot, HttpReq *request)
 {
-    const size_t head = PQ_SIGNER_MLDSA_PK_BYTES + PQ_SIGNER_MLDSA_SIG_BYTES;
+    const embed_word head = PQ_SIGNER_MLDSA_PK_BYTES + PQ_SIGNER_MLDSA_SIG_BYTES;
     if (request->body_len < head)
     {
         send_text(slot, 400, "text/plain",
@@ -255,7 +255,7 @@ static void pq_signer_mldsa_verify(uint8_t slot, HttpReq *request)
 // POST /slhdsa/verify: the body is an SLH-DSA-SHA2-128f public key, a signature, then the message.
 static void pq_signer_slhdsa_verify(uint8_t slot, HttpReq *request)
 {
-    const size_t head = PQ_SIGNER_SLHDSA_PK_BYTES + PQ_SIGNER_SLHDSA_SIG_BYTES;
+    const embed_word head = PQ_SIGNER_SLHDSA_PK_BYTES + PQ_SIGNER_SLHDSA_SIG_BYTES;
     if (request->body_len < head)
     {
         send_text(slot, 400, "text/plain",

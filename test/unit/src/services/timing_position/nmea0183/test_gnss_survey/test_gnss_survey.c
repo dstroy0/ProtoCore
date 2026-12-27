@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the GNSS survey-in core (services/timing_position/gnss/gnss_survey.h).
@@ -375,7 +375,7 @@ static embed_bool fix_of(const char *body, GnssGeodetic *g)
 {
     static char sentence[128];
     static Nmea0183 m;
-    const size_t n = protocore_nmea0183_build(sentence, sizeof(sentence), body);
+    const embed_word n = protocore_nmea0183_build(sentence, sizeof(sentence), body);
     TEST_ASSERT_TRUE_MESSAGE(n > 0u, body);
     TEST_ASSERT_TRUE_MESSAGE(protocore_nmea0183_parse(sentence, n, &m), body);
     return protocore_gnss_gga_to_geodetic(&m, g);
@@ -410,7 +410,7 @@ void test_gga_with_a_bad_field_is_refused(void)
         "GPGGA,1,4530.0,N,00830.0,E,4,12,1.0,,M",
     };
     GnssGeodetic g;
-    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(fix_of(BAD[i], &g), BAD[i]);
     }

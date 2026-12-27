@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the EtherNet/IP (CIP encapsulation over TCP/44818) codec. It covers the 24-octet
@@ -39,7 +39,7 @@ int main(void)
     EnipV.build_args.data = cip;
     EnipV.build_args.data_len = sizeof(cip);
     Enip.build(enip_work);
-    size_t frame_len = EnipV.n;
+    embed_word frame_len = EnipV.n;
 
     uint8_t rs[64];
     const uint8_t ctx[8] = {1, 2, 3, 4, 5, 6, 7, 8};
@@ -47,14 +47,14 @@ int main(void)
     EnipV.build_register_session_args.cap = sizeof(rs);
     EnipV.build_register_session_args.sender_context = ctx;
     Enip.build_register_session(enip_work);
-    size_t rs_len = EnipV.n;
+    embed_word rs_len = EnipV.n;
 
     hbench_header();
 
     // Enip.build: lay down the 24-octet encapsulation header + command data (the transmit op).
     {
         uint8_t buf[64];
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         EnipV.build_args.buf = buf;
         EnipV.build_args.cap = sizeof(buf);
@@ -70,14 +70,14 @@ int main(void)
     // Enip.parse: validate the encapsulation header (command/length/status) + slice the command data (receive op). The
     // fuzz attack targets this parser. A length lie must not over-read past the 24-octet header.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             10000000,
             {
                 EipHeader out;
                 const uint8_t *data = NULL;
-                size_t dlen = 0;
+                embed_word dlen = 0;
                 EnipV.parse_args.buf = frame;
                 EnipV.parse_args.len = frame_len;
                 EnipV.parse_args.out = &out;
@@ -97,7 +97,7 @@ int main(void)
     // Enip.build_register_session: the session-open handshake frame (fixed 28 octets).
     {
         uint8_t buf[64];
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         EnipV.build_register_session_args.buf = buf;
         EnipV.build_register_session_args.cap = sizeof(buf);

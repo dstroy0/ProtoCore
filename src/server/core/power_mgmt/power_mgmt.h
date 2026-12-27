@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -78,7 +78,7 @@ typedef struct
     const PowerPlan *plan; ///< the plan an apply carries out, or a report describes
     int16_t temp_c;        ///< the temperature that report carries
     char *out;             ///< where the JSON lands
-    size_t cap;            ///< how much room it has
+    embed_word cap;        ///< how much room it has
 } PowerOutArgs;
 
 /**
@@ -131,7 +131,7 @@ typedef struct
     PowerCfg *cfg_out;
     PowerPlan plan;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     int16_t temp_c;
     uint16_t mhz;
 #if PROTOCORE_HAS_VENDOR_PM

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -45,24 +45,25 @@ typedef struct
  * @brief 8-bit Fletcher checksum over @p body (the class..payload-end span - everything the frame
  * checksums). Writes @p ck_a / @p ck_b.
  */
-void protocore_ubx_checksum(const uint8_t *body, size_t len, uint8_t *ck_a, uint8_t *ck_b);
+void protocore_ubx_checksum(const uint8_t *body, embed_word len, uint8_t *ck_a, uint8_t *ck_b);
 
 /**
  * @brief Build a UBX frame into @p buf: `B5 62 cls id len(LE) payload CK_A CK_B`.
  * @return total frame length (8 + @p len) or 0 on overflow / bad args (@p payload may be NULL
  *         only when @p len is 0).
  */
-size_t protocore_ubx_build(uint8_t *buf, size_t cap, uint8_t cls, uint8_t id, const uint8_t *payload, uint16_t len);
+embed_word protocore_ubx_build(uint8_t *buf, embed_word cap, uint8_t cls, uint8_t id, const uint8_t *payload,
+                               uint16_t len);
 
 /** @brief Build a zero-length poll request for (@p cls, @p id) - how UBX asks for a message. */
-size_t protocore_ubx_build_poll(uint8_t *buf, size_t cap, uint8_t cls, uint8_t id);
+embed_word protocore_ubx_build_poll(uint8_t *buf, embed_word cap, uint8_t cls, uint8_t id);
 
 /**
  * @brief Parse exactly one complete UBX frame at the front of @p s. Validates the sync chars, the
  * declared length against @p len, and the checksum; fills @p out (payload aliases @p s). Returns
  * false on a short / malformed / bad-checksum frame.
  */
-embed_bool protocore_ubx_parse(const uint8_t *s, size_t len, protocore_ubx *out);
+embed_bool protocore_ubx_parse(const uint8_t *s, embed_word len, protocore_ubx *out);
 
 /**
  * @brief ACK helper. Returns 1 for UBX-ACK-ACK, 0 for UBX-ACK-NAK, -1 if @p m is not an ACK frame.
@@ -72,10 +73,10 @@ embed_bool protocore_ubx_parse(const uint8_t *s, size_t len, protocore_ubx *out)
 int protocore_ubx_ack(const protocore_ubx *m, uint8_t *acked_cls, uint8_t *acked_id);
 
 /** @brief Little-endian readers for a payload at byte offset @p off (caller bounds-checks @p off). */
-uint16_t protocore_ubx_u16(const uint8_t *p, size_t off);
-uint32_t protocore_ubx_u32(const uint8_t *p, size_t off);
-int16_t protocore_ubx_i16(const uint8_t *p, size_t off);
-int32_t protocore_ubx_i32(const uint8_t *p, size_t off);
+uint16_t protocore_ubx_u16(const uint8_t *p, embed_word off);
+uint32_t protocore_ubx_u32(const uint8_t *p, embed_word off);
+int16_t protocore_ubx_i16(const uint8_t *p, embed_word off);
+int32_t protocore_ubx_i32(const uint8_t *p, embed_word off);
 
 // -- NAV-PVT: the u-blox all-in-one navigation solution (position / velocity / time) --
 
@@ -222,7 +223,7 @@ embed_bool protocore_ubx_parse_nav_timeutc(const protocore_ubx *m, protocore_ubx
  * This is the short (3-octet) form that targets the port the command arrives on.
  * @return the frame length (11) or 0 on overflow / a null buffer.
  */
-size_t protocore_ubx_build_cfg_msg(uint8_t *buf, size_t cap, uint8_t cls, uint8_t id, uint8_t rate);
+embed_word protocore_ubx_build_cfg_msg(uint8_t *buf, embed_word cap, uint8_t cls, uint8_t id, uint8_t rate);
 
 /**
  * @brief Build a CFG-RATE that sets the measurement + navigation rate.
@@ -233,8 +234,8 @@ size_t protocore_ubx_build_cfg_msg(uint8_t *buf, size_t cap, uint8_t cls, uint8_
  * @param time_ref      the reference the measurements align to (@ref PROTOCORE_UBX_TIME_REF_UTC / _GPS).
  * @return the frame length (14) or 0 on overflow / a null buffer.
  */
-size_t protocore_ubx_build_cfg_rate(uint8_t *buf, size_t cap, uint16_t meas_rate_ms, uint16_t nav_rate,
-                                    uint16_t time_ref);
+embed_word protocore_ubx_build_cfg_rate(uint8_t *buf, embed_word cap, uint16_t meas_rate_ms, uint16_t nav_rate,
+                                        uint16_t time_ref);
 
 /** @brief Result of feeding one byte to the streaming demultiplexer. */
 enum protocore_ubx_feed

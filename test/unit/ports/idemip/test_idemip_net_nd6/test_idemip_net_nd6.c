@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Neighbor Discovery of the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
@@ -41,7 +41,7 @@ static embed_bool send_to_peer(const protocore_udp_pcb *pcb)
     protocore_net_pbuf_free(b);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, sent);
     host_peer_advance(100u);
-    for (size_t i = 0u; i < protocore_net_host_dgram_n; i++)
+    for (embed_word i = 0u; i < protocore_net_host_dgram_n; i++)
     {
         if (protocore_net_host_dgrams[i].src_port == ND6_TEST_PORT)
         {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the multi-interface egress policy (server/signaling/link_manager.h).
@@ -19,7 +19,7 @@ static uint8_t link_manager_work[16]; // the borrow an entry takes; Link never r
 static LinkIface g_ifaces[3];
 static LinkManager g_m;
 
-static void bind(LinkManager *m, LinkIface *ifaces, size_t n)
+static void bind(LinkManager *m, LinkIface *ifaces, embed_word n)
 {
     LinkV.args.m = m;
     LinkV.args.ifaces = ifaces;
@@ -41,7 +41,7 @@ static int select_best(const LinkManager *m)
     return LinkV.i32;
 }
 
-static embed_bool set_up(LinkManager *m, size_t idx, embed_bool up)
+static embed_bool set_up(LinkManager *m, embed_word idx, embed_bool up)
 {
     LinkV.args.m = m;
     LinkV.args.idx = idx;
@@ -160,7 +160,7 @@ void test_an_index_past_the_table_changes_nothing(void)
     TEST_ASSERT_EQUAL_INT(1, LinkV.to);
     TEST_ASSERT_EQUAL_INT(1, active(&g_m));
 
-    TEST_ASSERT_FALSE(set_up(&g_m, (size_t)-1, EMBED_TRUE));
+    TEST_ASSERT_FALSE(set_up(&g_m, (embed_word)-1, EMBED_TRUE));
     TEST_ASSERT_EQUAL_INT(1, active(&g_m));
 }
 

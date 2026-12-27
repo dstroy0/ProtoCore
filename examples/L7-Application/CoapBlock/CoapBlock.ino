@@ -40,8 +40,8 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 void h_big(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
-    const size_t n = 512;
-    for (size_t i = 0; i < n && i < resp->payload_cap; i++)
+    const embed_word n = 512;
+    for (embed_word i = 0; i < n && i < resp->payload_cap; i++)
     {
         resp->payload[i] = (uint8_t)('0' + (int)(i % 10)); // "0123456789012..."
     }
@@ -55,7 +55,7 @@ void h_big(const CoapRequest *req, CoapResponse *resp)
 void h_upload(const CoapRequest *req, CoapResponse *resp)
 {
     uint32_t sum = 0;
-    for (size_t i = 0; i < req->payload_len; i++)
+    for (embed_word i = 0; i < req->payload_len; i++)
     {
         sum += req->payload[i];
     }

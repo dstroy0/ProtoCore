@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/presentation/http/http2/h2_server/h2_server.h"
@@ -28,15 +28,15 @@ uint32_t http_h2_stream[CONN_POOL_SLOTS];
 #define WIRE_MAX 8192
 
 static uint8_t g_in[WIRE_MAX];
-static size_t g_in_len;
-static size_t g_in_off;
+static embed_word g_in_len;
+static embed_word g_in_off;
 static uint8_t g_out[WIRE_MAX];
-static size_t g_out_len;
+static embed_word g_out_len;
 
-int protocore_tls_read(uint8_t slot, uint8_t *buf, size_t len)
+int protocore_tls_read(uint8_t slot, uint8_t *buf, embed_word len)
 {
     (void)slot;
-    size_t n = g_in_len - g_in_off;
+    embed_word n = g_in_len - g_in_off;
     if (n == 0)
     {
         return 0;
@@ -60,7 +60,7 @@ TlsConn *protocore_tls_conn_at(uint8_t slot)
     return &g_tls;
 }
 
-int protocore_tls_write(uint8_t slot, const void *data, size_t len)
+int protocore_tls_write(uint8_t slot, const void *data, embed_word len)
 {
     (void)slot;
     if (g_write_fails)
@@ -82,7 +82,7 @@ static void wire_reset(void)
     g_out_len = 0;
 }
 
-static void in_add(const void *p, size_t n)
+static void in_add(const void *p, embed_word n)
 {
     TEST_ASSERT_TRUE(g_in_len + n <= WIRE_MAX);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_in + g_in_len), .src = (p), .bytes = (n));
@@ -92,7 +92,7 @@ static void in_add(const void *p, size_t n)
 static int out_count(uint8_t type, uint32_t *last_err)
 {
     int n = 0;
-    size_t off = 0;
+    embed_word off = 0;
     while (off + H2_FRAME_HEADER_LEN <= g_out_len)
     {
         H2FrameHeader h;
@@ -133,7 +133,7 @@ typedef struct
 static void data_add(const Chunk *c)
 {
     uint8_t df[H2_FRAME_HEADER_LEN + 512];
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (c->data), .cap = 512);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (c->data), .cap = 512);
     H2FrameV.data_args.buf = df;
     H2FrameV.data_args.cap = sizeof df;
     H2FrameV.data_args.stream_id = c->stream_id;
@@ -145,11 +145,11 @@ static void data_add(const Chunk *c)
 }
 
 // One HEADERS frame on @p stream_id with the HPACK block of @p fields.
-static void headers_add(uint32_t stream_id, const Hdr *fields, size_t n, embed_bool end_stream)
+static void headers_add(uint32_t stream_id, const Hdr *fields, embed_word n, embed_bool end_stream)
 {
     uint8_t block[1024];
-    size_t bo = 0;
-    for (size_t i = 0; i < n; i++)
+    embed_word bo = 0;
+    for (embed_word i = 0; i < n; i++)
     {
         bo += (HpackV.encode_args.out = block + bo, HpackV.encode_args.cap = sizeof block - bo,
                HpackV.encode_args.name = fields[i].name,
@@ -176,7 +176,7 @@ static void wire_run(void)
 
 // The request on stream 1 over a new connection: its HEADERS block, then each DATA frame of @p chunks. With no chunks,
 // the HEADERS frame ends the stream.
-static void feed_body(const Hdr *fields, size_t n, const Chunk *chunks, size_t chunk_count)
+static void feed_body(const Hdr *fields, embed_word n, const Chunk *chunks, embed_word chunk_count)
 {
     wire_reset();
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&conn_pool[0]), .val = (uint8_t)(0), .bytes = (sizeof conn_pool[0]));
@@ -196,14 +196,14 @@ static void feed_body(const Hdr *fields, size_t n, const Chunk *chunks, size_t c
                 H2FrameV.build_settings_args.ids = NULL, H2FrameV.build_settings_args.vals = NULL,
                 H2FrameV.build_settings_args.n = 0, H2Frame.build_settings(NULL), H2FrameV.n));
     headers_add(1u, fields, n, chunk_count == 0u);
-    for (size_t i = 0u; i < chunk_count; i++)
+    for (embed_word i = 0u; i < chunk_count; i++)
     {
         data_add(&chunks[i]);
     }
     wire_run();
 }
 
-static void feed_request(const Hdr *fields, size_t n)
+static void feed_request(const Hdr *fields, embed_word n)
 {
     feed_body(fields, n, NULL, 0u);
 }
@@ -291,7 +291,7 @@ void test_h2s_empty_path_is_malformed(void)
 void test_h2s_a_path_with_no_slash_is_malformed(void)
 {
     static const char *const PATHS[] = {"?x", "x", "http://h/x"};
-    for (size_t row = 0u; row < sizeof(PATHS) / sizeof(PATHS[0]); row++)
+    for (embed_word row = 0u; row < sizeof(PATHS) / sizeof(PATHS[0]); row++)
     {
         const Hdr f[] = {{":method", "GET"}, {":scheme", "https"}, {":path", PATHS[row]}};
         feed_request(f, 3);
@@ -362,7 +362,7 @@ void test_h2s_connection_specific_is_malformed(void)
 {
     static const char *const banned[] = {"connection", "proxy-connection", "keep-alive", "transfer-encoding",
                                          "upgrade"};
-    for (size_t i = 0; i < sizeof banned / sizeof banned[0]; i++)
+    for (embed_word i = 0; i < sizeof banned / sizeof banned[0]; i++)
     {
         const Hdr f[] = {BASE3, {banned[i], "x"}};
         feed_request(f, 4);
@@ -404,7 +404,7 @@ static void assert_refused(ParseState state)
 void test_h2s_value_control_bytes_and_a_bare_colon_are_malformed(void)
 {
     static const char *const values[] = {"a\rb", "a\nb"};
-    for (size_t i = 0u; i < sizeof values / sizeof values[0]; i++)
+    for (embed_word i = 0u; i < sizeof values / sizeof values[0]; i++)
     {
         const Hdr f[] = {BASE3, {"accept", values[i]}};
         feed_request(f, 4);
@@ -474,7 +474,7 @@ void test_h2s_the_long_headers_are_whole(void)
     EMBED_STATIC_ASSERT(PROTOCORE_DAV_DESTINATION_CAP == PROTOCORE_DAV_IF_CAP, "one text is past both bounds");
     EMBED_CALL(memor.set, MemoriaCfg, .dst = past, .val = 'x', .bytes = PROTOCORE_DAV_DESTINATION_CAP);
     past[PROTOCORE_DAV_DESTINATION_CAP] = 0;
-    for (size_t i = 0u; i < sizeof NAMES / sizeof NAMES[0]; i++)
+    for (embed_word i = 0u; i < sizeof NAMES / sizeof NAMES[0]; i++)
     {
         const Hdr large[] = {BASE3, {NAMES[i], past}};
         feed_request(large, 4);
@@ -490,7 +490,7 @@ void test_h2s_the_long_headers_are_whole(void)
 void test_h2s_bad_content_length_resets_the_stream(void)
 {
     static const char *const bad[] = {"", "5x", "-1", "4294967297", "18446744073709551617"};
-    for (size_t i = 0u; i < sizeof bad / sizeof bad[0]; i++)
+    for (embed_word i = 0u; i < sizeof bad / sizeof bad[0]; i++)
     {
         const Hdr f[] = {BASE3, {"content-length", bad[i]}};
         feed_request(f, 4);
@@ -517,7 +517,7 @@ void test_h2s_content_length_past_the_body_is_refused(void)
 {
     static const char *const large[] = {"257", "1000000000", "4294967295"};
     const Chunk open[] = {{1u, "", EMBED_FALSE}};
-    for (size_t i = 0u; i < sizeof large / sizeof large[0]; i++)
+    for (embed_word i = 0u; i < sizeof large / sizeof large[0]; i++)
     {
         const Hdr f[] = {{":method", "POST"}, {":scheme", "https"}, {":path", "/up"}, {"content-length", large[i]}};
         feed_body(f, 4, open, 1u);
@@ -670,7 +670,7 @@ static void request_taken(void)
 void test_h2s_a_response_goes_to_the_stream_of_the_request(void)
 {
     request_taken();
-    size_t room = 0u;
+    embed_word room = 0u;
     TEST_ASSERT_TRUE(SINK.head(0, HEAD_200, sizeof(HEAD_200) - 1u, EMBED_FALSE));
     TEST_ASSERT_TRUE(SINK.room(0, &room));
     TEST_ASSERT_TRUE(room > 0u);
@@ -686,10 +686,10 @@ void test_h2s_a_response_goes_to_the_stream_of_the_request(void)
 void test_h2s_the_room_of_a_response_has_two_bounds(void)
 {
     request_taken();
-    size_t open = 0u;
+    embed_word open = 0u;
     TEST_ASSERT_TRUE(SINK.room(0, &open));
     TEST_ASSERT_TRUE(open < protocore_net_sndbuf(conn_pool[0].pcb));
-    size_t room = 1u;
+    embed_word room = 1u;
     TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 1200u));
     TEST_ASSERT_TRUE(SINK.room(0, &room));
     TEST_ASSERT_TRUE(room > 0u && room < 1200u - 256u);
@@ -716,7 +716,7 @@ void test_h2s_a_small_window_bounds_the_room(void)
     in_add(frame, sizeof(frame));
     in_add(SETTINGS, sizeof(SETTINGS));
     wire_run();
-    size_t room = 0u;
+    embed_word room = 0u;
     TEST_ASSERT_TRUE(SINK.room(0, &room));
     TEST_ASSERT_EQUAL_size_t(5u, room);
 }
@@ -754,7 +754,7 @@ void test_h2s_a_cancelled_response_leaves_the_next_request(void)
     in_add(frame, H2FrameV.n);
     headers_add(3u, next, 3u, EMBED_TRUE);
     wire_run();
-    size_t room = 1u;
+    embed_word room = 1u;
     TEST_ASSERT_FALSE(SINK.room(0, &room));
     TEST_ASSERT_EQUAL_size_t(0u, room);
     TEST_ASSERT_FALSE(SINK.end(0, HTTP_RESP_CUT));
@@ -770,7 +770,7 @@ void test_h2s_a_frame_that_cannot_go_out_ends_the_connection(void)
     request_taken();
     g_write_fails = EMBED_TRUE;
     TEST_ASSERT_FALSE(SINK.head(0, HEAD_200, sizeof(HEAD_200) - 1u, EMBED_FALSE));
-    size_t room = 1u;
+    embed_word room = 1u;
     TEST_ASSERT_FALSE(SINK.room(0, &room));
     TEST_ASSERT_FALSE(SINK.body(0, "a", 1u, EMBED_TRUE));
     TEST_ASSERT_TRUE(SINK.end(0, HTTP_RESP_CUT));

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -92,7 +92,7 @@ static void transcript_start(QuicTls *qt, uint8_t *ctx)
 }
 
 // Fold @p len bytes of @p data into the transcript in @p ctx.
-static void transcript_add(QuicTls *qt, uint8_t *ctx, const uint8_t *data, size_t len)
+static void transcript_add(QuicTls *qt, uint8_t *ctx, const uint8_t *data, embed_word len)
 {
     Tls13KsV.bind.ks = &qt->ks;
     Tls13KsV.transcript_args.data = data;
@@ -111,7 +111,7 @@ static void snapshot_hash(QuicTls *qt, uint8_t *ctx, uint8_t *out)
 
 // Take the @p written octets that a build put behind the first @p plen of the @p flight into the flight and into the
 // transcript.
-static void take_message(QuicTls *qt, const uint8_t *flight, size_t *plen, size_t written)
+static void take_message(QuicTls *qt, const uint8_t *flight, embed_word *plen, embed_word written)
 {
     transcript_add(qt, qt->transcript, flight + *plen, written);
     *plen += written;
@@ -119,7 +119,7 @@ static void take_message(QuicTls *qt, const uint8_t *flight, size_t *plen, size_
 
 // The same for a message of the Handshake flight whose room depends on the certificate of the caller. A build that has
 // no room gives 0, and the handshake fails.
-static embed_bool take_or_fail(QuicTls *qt, size_t written)
+static embed_bool take_or_fail(QuicTls *qt, embed_word written)
 {
     if (written == 0u)
     {
@@ -135,7 +135,7 @@ static embed_bool take_or_fail(QuicTls *qt, size_t written)
 // Then restart the transcript as sec 4.4.1 gives it: message_hash(Hash(ClientHello1)) || HRR. Thus the transcript
 // becomes message_hash || HRR || ClientHello2 || ServerHello || ... QUIC has its own return-routability (Retry
 // tokens). Thus the HRR carries no cookie. @p msg is ClientHello1.
-static void send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len,
+static void send_hello_retry(const uint8_t *work, QuicTls *qt, const uint8_t *msg, embed_word msg_len,
                              const Tls13ClientHello *ch)
 {
     uint8_t ch1_hash[TLS13_SECRET_MAX];
@@ -181,7 +181,7 @@ static embed_bool client_params_ok(const QuicTls *qt)
                       .bytes = peer->initial_scid_len) == 0;
 }
 
-static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len)
+static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const uint8_t *msg, embed_word msg_len)
 {
     Tls13ClientHello ch;
     Tls13MsgV.parse_client_hello_args.msg = msg;
@@ -250,9 +250,9 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     // (EC)DHE shared secret + the server's key_share, per negotiated group. The hybrid secret is the
     // 64-byte ML-KEM_secret || X25519_secret (ML-KEM first, per draft-ietf-tls-ecdhe-mlkem).
     uint8_t ecdhe[64];
-    size_t ecdhe_len;
+    embed_word ecdhe_len;
     uint16_t group;
-    size_t share_len;
+    embed_word share_len;
 #if PROTOCORE_ENABLE_PQC_KEX
     uint8_t server_share[IDEMIP_ML_KEM_CIPHER_LEN + 32]; // S_CT2(1088) || Q_S(32) for the hybrid
     if (use_hybrid)
@@ -351,7 +351,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     // Handshake-level flight: EncryptedExtensions, Certificate, CertificateVerify, Finished.
     qt->flight_hs_len = 0;
     uint8_t tp_enc[PROTOCORE_QUIC_TLS_TP_ENC_CAP];
-    const size_t tp_len = QuicTp.encode(work, &qt->cfg.params, tp_enc, sizeof(tp_enc));
+    const embed_word tp_len = QuicTp.encode(work, &qt->cfg.params, tp_enc, sizeof(tp_enc));
     if (tp_len == 0u)
     {
         fail(qt, TLS_ALERT_INTERNAL_ERROR); // the configuration has a limit past 62 bits
@@ -418,7 +418,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     return EMBED_TRUE;
 }
 
-static embed_bool process_client_finished(const uint8_t *work, QuicTls *qt, const uint8_t *msg, size_t msg_len)
+static embed_bool process_client_finished(const uint8_t *work, QuicTls *qt, const uint8_t *msg, embed_word msg_len)
 {
     if (msg_len != 4 + 32)
     {
@@ -437,7 +437,7 @@ static embed_bool process_client_finished(const uint8_t *work, QuicTls *qt, cons
     return EMBED_TRUE;
 }
 
-static embed_bool process_message(const uint8_t *work, QuicTls *qt, int level, const uint8_t *msg, size_t msg_len)
+static embed_bool process_message(const uint8_t *work, QuicTls *qt, int level, const uint8_t *msg, embed_word msg_len)
 {
     if (level == QUIC_ENC_INITIAL && qt->state == QTLS_START && msg[0] == TLS_HS_CLIENT_HELLO)
     {
@@ -475,19 +475,19 @@ void protocore_quic_tls_server_recv_crypto(const uint8_t *work)
     QuicTls *qt = QuicTlsServerV.recv_crypto_args.qt;
     int level = QuicTlsServerV.recv_crypto_args.level;
     const uint8_t *data = QuicTlsServerV.recv_crypto_args.data;
-    size_t len = QuicTlsServerV.recv_crypto_args.len;
+    embed_word len = QuicTlsServerV.recv_crypto_args.len;
 
     if (qt->state == QTLS_FAILED)
     {
         QuicTlsServerV.n = len; // drain; the connection is closing
         return;
     }
-    size_t off = 0;
+    embed_word off = 0;
     embed_bool finished_here = EMBED_FALSE; // a message of this call completed the handshake
     while (off + 4 <= len && !finished_here)
     {
         uint32_t mlen = (uint32_t)((data[off + 1] << 16) | (data[off + 2] << 8) | data[off + 3]);
-        size_t total = 4 + mlen;
+        embed_word total = 4 + mlen;
         if (off + total > len)
         {
             break; // the last message is incomplete; wait for more bytes
@@ -508,7 +508,7 @@ void protocore_quic_tls_server_flight(const uint8_t *work)
     (void)work;
     const QuicTls *qt = QuicTlsServerV.flight_args.qt;
     int level = QuicTlsServerV.flight_args.level;
-    size_t *len = QuicTlsServerV.flight_args.len;
+    embed_word *len = QuicTlsServerV.flight_args.len;
 
     if (level == QUIC_ENC_INITIAL)
     {

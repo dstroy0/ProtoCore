@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the IEC 61850 MMS PDU codec (services/energy/mms): building the two
@@ -33,12 +33,12 @@ void dbench_run(void)
     // Pre-build a confirmed-request Read PDU once (outside timing) so the parse bench has a known-good,
     // spec-conformant buffer to walk on every iteration.
     static uint8_t reqbuf[256];
-    size_t reqlen = protocore_mms_read_request(42, item, reqbuf, sizeof(reqbuf));
+    embed_word reqlen = protocore_mms_read_request(42, item, reqbuf, sizeof(reqbuf));
 
     for (;;)
     {
         DBENCH_BANNER("mms");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         // Encode: confirmed-request / Read for one named variable.
         DBENCH_OP("protocore_mms_read_request", 50000, sink += protocore_mms_read_request(42, item, out, sizeof(out)));
         // Encode: confirmed-response / Read carrying one AccessResult data value.

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SoC power governor (server/power_mgmt): the pure clock
@@ -39,7 +39,7 @@ static PowerPlan power_decide(const PowerCfg *cfg, uint8_t load_pct, int16_t tem
 }
 
 /** @brief Serialize @p plan and @p temp_c as JSON into @p out; the bytes written. */
-static size_t power_json(const PowerPlan *plan, int16_t temp_c, char *out, size_t cap)
+static embed_word power_json(const PowerPlan *plan, int16_t temp_c, char *out, embed_word cap)
 {
     PowerV.out_args.plan = plan;
     PowerV.out_args.temp_c = temp_c;
@@ -70,7 +70,7 @@ void dbench_run(void)
         DBENCH_BANNER("power_mgmt");
         volatile uint16_t sink_mhz = 0;
         volatile uint32_t sink_flags = 0;
-        volatile size_t sink_len = 0;
+        volatile embed_word sink_len = 0;
 
         // Idle at a cool die: the load path drops to the floor (240 -> 80).
         DBENCH_OP("Power.decide idle->floor", 100000,

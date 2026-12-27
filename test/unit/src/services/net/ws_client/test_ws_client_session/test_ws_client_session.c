@@ -25,7 +25,7 @@ static const char *g_fields;
 static unsigned g_messages;
 static uint8_t g_opcode;
 static uint8_t g_payload[PROTOCORE_WS_CLIENT_BUF_SIZE];
-static size_t g_payload_length;
+static embed_word g_payload_length;
 static int g_conn;
 static uint16_t g_port;
 static uint8_t g_frame[FRAME_CAP];
@@ -35,12 +35,12 @@ static uint8_t *work(void)
     return protocore_ws_client_span();
 }
 
-static size_t length_of(const char *text)
+static embed_word length_of(const char *text)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX);
 }
 
-static void on_message(uint8_t opcode, const uint8_t *payload, size_t length)
+static void on_message(uint8_t opcode, const uint8_t *payload, embed_word length)
 {
     g_messages++;
     g_opcode = opcode;
@@ -137,7 +137,7 @@ static embed_bool steps(void)
 }
 
 // Gives the client the octets of the server. The return says that the connection is open after it.
-static embed_bool server_sends(const uint8_t *octets, size_t length)
+static embed_bool server_sends(const uint8_t *octets, embed_word length)
 {
     TEST_ASSERT_EQUAL_size_t(length, host_peer_send(g_conn, octets, length));
     return steps();
@@ -146,13 +146,13 @@ static embed_bool server_sends(const uint8_t *octets, size_t length)
 #define SERVER_SENDS(...) server_sends((const uint8_t[]){__VA_ARGS__}, sizeof((const uint8_t[]){__VA_ARGS__}))
 
 // The client sent one frame with a mask, and this payload under it.
-static void client_sent(uint8_t first, const uint8_t *payload, size_t length)
+static void client_sent(uint8_t first, const uint8_t *payload, embed_word length)
 {
     const uint8_t *const wire = (const uint8_t *)tcp_captured();
     TEST_ASSERT_EQUAL_size_t(6u + length, tcp_captured_len());
     TEST_ASSERT_EQUAL_HEX8(first, wire[0]);
     TEST_ASSERT_EQUAL_HEX8(0x80u | length, wire[1]);
-    for (size_t at = 0; at < length; at++)
+    for (embed_word at = 0; at < length; at++)
     {
         TEST_ASSERT_EQUAL_HEX8(payload[at], wire[6u + at] ^ wire[2u + (at & 3u)]);
     }
@@ -216,7 +216,7 @@ void test_an_answer_that_breaks_a_rule_opens_nothing(void)
         "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Protocol: chat\r\n\r\n",
         "x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n",
     };
-    for (size_t index = 0; index < sizeof(FIELDS) / sizeof(FIELDS[0]); index++)
+    for (embed_word index = 0; index < sizeof(FIELDS) / sizeof(FIELDS[0]); index++)
     {
         setUp();
         g_fields = FIELDS[index];
@@ -263,7 +263,7 @@ void test_a_connect_with_a_part_that_is_absent(void)
 }
 
 // Copies the key that the client sent into @p key, and gives its octets back in @p raw.
-static embed_index key_sent(char *key, uint8_t *raw, embed_index cap)
+static embed_word key_sent(char *key, uint8_t *raw, embed_word cap)
 {
     const char *const field = in_capture(KEY_FIELD);
     TEST_ASSERT_NOT_NULL(field);
@@ -273,7 +273,7 @@ static embed_index key_sent(char *key, uint8_t *raw, embed_index cap)
     Base64V.decode_args.dst = raw;
     Base64V.decode_args.dst_cap = cap;
     Base64.decode(work());
-    return (embed_index)Base64V.n; // The key has 24 characters at most.
+    return (embed_word)Base64V.n; // The key has 24 characters at most.
 }
 
 // RFC 6455 sec 4.1: "The value of this header field MUST be a nonce consisting of a randomly selected 16-byte value
@@ -401,7 +401,7 @@ void test_a_masked_frame_ends_the_connection(void)
 void test_a_reserved_bit_ends_the_connection(void)
 {
     static const uint8_t FIRST[] = {0xC1, 0xA1, 0x91};
-    for (size_t index = 0; index < sizeof(FIRST); index++)
+    for (embed_word index = 0; index < sizeof(FIRST); index++)
     {
         setUp();
         session_up();
@@ -419,7 +419,7 @@ void test_a_reserved_bit_ends_the_connection(void)
 void test_an_unknown_opcode_ends_the_connection(void)
 {
     static const uint8_t FIRST[] = {0x83, 0x87, 0x8B, 0x8F};
-    for (size_t index = 0; index < sizeof(FIRST); index++)
+    for (embed_word index = 0; index < sizeof(FIRST); index++)
     {
         setUp();
         session_up();
@@ -497,7 +497,7 @@ void test_a_message_past_the_buffer_ends_the_connection(void)
     // Two fragments that each fit, and a message that does not.
     setUp();
     session_up();
-    const size_t half = PROTOCORE_WS_CLIENT_BUF_SIZE / 2u + 8u;
+    const embed_word half = PROTOCORE_WS_CLIENT_BUF_SIZE / 2u + 8u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = g_frame, .val = (uint8_t)'z', .bytes = sizeof(g_frame));
     g_frame[0] = 0x02;
     g_frame[1] = 0x7E;
@@ -545,7 +545,7 @@ void test_a_close_frame_with_a_body_that_breaks_a_rule(void)
         {0x88, 0x01, 0x03},       {0x88, 0x02, 0x03, 0xED}, {0x88, 0x02, 0x03, 0xEE},
         {0x88, 0x02, 0x03, 0xF7}, {0x88, 0x02, 0x03, 0xE7}, {0x88, 0x02, 0x13, 0x88},
     };
-    for (size_t index = 0; index < sizeof(CASES) / sizeof(CASES[0]); index++)
+    for (embed_word index = 0; index < sizeof(CASES) / sizeof(CASES[0]); index++)
     {
         setUp();
         session_up();

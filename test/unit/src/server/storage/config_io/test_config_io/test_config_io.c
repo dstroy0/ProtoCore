@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for schema-driven config export / restore (server/storage/config_io/config_io.h).
@@ -27,7 +27,7 @@ static const protocore_cfg_field SCHEMA[] = {
     {"port", PROTOCORE_CFG_U32},
     {"name", PROTOCORE_CFG_STR},
 };
-static const size_t N = sizeof(SCHEMA) / sizeof(SCHEMA[0]);
+static const embed_word N = sizeof(SCHEMA) / sizeof(SCHEMA[0]);
 
 void setUp(void)
 {
@@ -289,7 +289,7 @@ void test_import_splits_on_the_first_separator(void)
 void test_import_drops_a_line_past_the_store_limits(void)
 {
     char text[512];
-    size_t pos = 0;
+    embed_word pos = 0;
 
     const char *empty_key = "=novalue\n";
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (text + pos), .src = (empty_key),
@@ -303,7 +303,7 @@ void test_import_drops_a_line_past_the_store_limits(void)
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (text + pos), .src = ("ssid="), .bytes = (5));
     pos += 5;
-    for (size_t i = 0; i < 128; i++) // 128 characters, one past the 127 a value may carry
+    for (embed_word i = 0; i < 128; i++) // 128 characters, one past the 127 a value may carry
     {
         text[pos++] = 'x';
     }
@@ -353,7 +353,7 @@ void test_export_fails_closed_on_a_short_buffer(void)
     ConfigIoV.export_args.fields = SCHEMA;
     ConfigIoV.export_args.n = N;
     ConfigIoV.export_args.out = tight;
-    ConfigIoV.export_args.cap = (size_t)n;
+    ConfigIoV.export_args.cap = (embed_word)n;
     ConfigIo.export_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(0, ConfigIoV.n);
     TEST_ASSERT_EQUAL_STRING("", tight);
@@ -361,7 +361,7 @@ void test_export_fails_closed_on_a_short_buffer(void)
     ConfigIoV.export_args.fields = SCHEMA;
     ConfigIoV.export_args.n = N;
     ConfigIoV.export_args.out = tight;
-    ConfigIoV.export_args.cap = (size_t)n + 1;
+    ConfigIoV.export_args.cap = (embed_word)n + 1;
     ConfigIo.export_lines(config_io_work);
     TEST_ASSERT_EQUAL_INT(n, ConfigIoV.n);
 }

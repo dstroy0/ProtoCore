@@ -57,7 +57,7 @@
 // The credential. The engine keeps a pointer to the DER of the certificate, and does not copy it. Thus the DER lives as
 // long as the program. The engine copies the seed, and the program then wipes its own copy.
 static uint8_t https_pq_cert[HTTPS_PQ_CERT_MAX + 1u];
-static size_t https_pq_cert_len;
+static embed_word https_pq_cert_len;
 static uint8_t https_pq_seed[HTTPS_PQ_KEY_BYTES + 1u];
 EMBED_ALIGN(IDEMIP_ALIGN)
 static uint8_t https_pq_ed_work[IDEMIP_ED25519_WORK_BYTES]; // The work of the derive of a raw public key.
@@ -65,7 +65,7 @@ static uint8_t https_pq_ed_work[IDEMIP_ED25519_WORK_BYTES]; // The work of the d
 // Writes @p text to the output of the program.
 static void https_pq_say(const char *text)
 {
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
     (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
 }
@@ -87,20 +87,20 @@ static void https_pq_gap(void)
 
 // Reads the file that @p path names into @p out, at most @p cap octets. The result is the count of octets, or 0 for a
 // file that does not open, or a file of @p cap octets or more.
-static size_t https_pq_read(const char *path, uint8_t *out, size_t cap)
+static embed_word https_pq_read(const char *path, uint8_t *out, embed_word cap)
 {
     const intptr_t file = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
     if (file == -1)
     {
         return 0u;
     }
-    size_t len = 0u;
+    embed_word len = 0u;
     int32_t got = 1;
     while (got > 0 && len < cap)
     {
         // Explicit cast narrows the room, which the buffer above holds far below 4 GiB
         got = protocore_platform_file_read(file, out + len, (uint32_t)(cap - len));
-        len += got > 0 ? (size_t)got : 0u;
+        len += got > 0 ? (embed_word)got : 0u;
     }
     protocore_platform_file_close(file);
     if (len >= cap)
@@ -139,7 +139,7 @@ static embed_bool https_pq_credential(void)
         return EMBED_FALSE;
     }
     https_pq_cert_len = https_pq_read(cert_path, https_pq_cert, sizeof(https_pq_cert));
-    const size_t seed_len = https_pq_read(seed_path, https_pq_seed, sizeof(https_pq_seed));
+    const embed_word seed_len = https_pq_read(seed_path, https_pq_seed, sizeof(https_pq_seed));
     return https_pq_cert_len > HTTPS_PQ_KEY_BYTES && seed_len == HTTPS_PQ_KEY_BYTES;
 }
 

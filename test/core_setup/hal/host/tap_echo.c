@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -76,7 +76,7 @@ static uint8_t s_echo_chunk[TAP_ECHO_CHUNK];
 // Writes @p text to the output of the program.
 static void tap_echo_say(const char *text)
 {
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
     (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
 }
@@ -106,7 +106,7 @@ static void tap_echo_flush(TapEchoConn *c)
 {
     for (;;)
     {
-        size_t take = EMBED_CALL(anularis.available, AnularisCfg, .ring = &c->ring);
+        embed_word take = EMBED_CALL(anularis.available, AnularisCfg, .ring = &c->ring);
         const uint16_t room = protocore_net_sndbuf(c->pcb);
         if (take > room)
         {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DNAT listener (relay_listener.h). The suite tests the bind table, and a live forward between two
@@ -76,7 +76,7 @@ void test_lookup_of_an_unpublished_listener_finds_nothing(void)
 void test_a_bad_origin_host_is_refused_and_takes_no_slot(void)
 {
     char toolong[PROTOCORE_RELAY_HOST_MAX + 8];
-    for (size_t i = 0; i < sizeof(toolong) - 1; i++)
+    for (embed_word i = 0; i < sizeof(toolong) - 1; i++)
     {
         toolong[i] = 'a';
     }
@@ -99,7 +99,7 @@ void test_a_bad_origin_host_is_refused_and_takes_no_slot(void)
 void test_the_host_length_boundary(void)
 {
     char host[PROTOCORE_RELAY_HOST_MAX + 1];
-    for (size_t i = 0; i < PROTOCORE_RELAY_HOST_MAX; i++)
+    for (embed_word i = 0; i < PROTOCORE_RELAY_HOST_MAX; i++)
     {
         host[i] = 'h';
     }

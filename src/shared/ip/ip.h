@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -88,7 +88,7 @@ typedef struct
     const protocore_ip *b;  ///< the second address a compare or a prefix test reads
     protocore_ip *out;      ///< where a parse lands its result
     char *buf;              ///< where a format writes
-    size_t cap;             ///< how much room that has
+    embed_word cap;         ///< how much room that has
     uint8_t prefix_len;     ///< the prefix length a match tests to
 } IpArgs;
 
@@ -118,7 +118,7 @@ typedef struct
 {
     IpArgs args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     protocore_ip_scope scope;
 } IpVars;
 

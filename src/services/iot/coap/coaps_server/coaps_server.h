@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -62,11 +62,11 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    const uint8_t *cert_der;               ///< the leaf certificate, DER, referenced and not copied
-    size_t cert_len;                       ///< its length
-    uint8_t ed25519_seed[32];              ///< the signing seed that matches @c cert_der
-    uint8_t cookie_key[32];                ///< the HelloRetryRequest cookie secret (RFC 9147 sec 5.1)
-    void (*rng)(uint8_t *out, size_t len); ///< the CSPRNG each handshake draws its ephemeral and random from
+    const uint8_t *cert_der;                   ///< the leaf certificate, DER, referenced and not copied
+    embed_word cert_len;                       ///< its length
+    uint8_t ed25519_seed[32];                  ///< the signing seed that matches @c cert_der
+    uint8_t cookie_key[32];                    ///< the HelloRetryRequest cookie secret (RFC 9147 sec 5.1)
+    void (*rng)(uint8_t *out, embed_word len); ///< the CSPRNG each handshake draws its ephemeral and random from
 } CoapsServerIdentityArgs;
 
 /** @brief The UDP endpoint the server receives on (RFC 7252 sec 12.7: port 5684, service "coaps"). */
@@ -77,7 +77,7 @@ typedef struct
 
 #if !PROTOCORE_HAS_NET_STACK
 /** @brief Where an outbound datagram goes where the build has no network stack. */
-typedef void (*CoapsServerOutFn)(void *ctx, const uint8_t *datagram, size_t len, const char *ip, uint16_t port);
+typedef void (*CoapsServerOutFn)(void *ctx, const uint8_t *datagram, embed_word len, const char *ip, uint16_t port);
 
 /** @brief The outbound sink and the context it is handed back. */
 typedef struct
@@ -90,7 +90,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data; ///< the datagram's octets
-    size_t len;          ///< how many
+    embed_word len;      ///< how many
     const char *ip;      ///< the peer's address, as text
     uint16_t port;       ///< its port
 } CoapsServerIngestArgs;

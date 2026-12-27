@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the OpenID Connect RS256 ID Token verifier (services/security/oidc/oidc.h).
@@ -177,7 +177,7 @@ void test_verify_resolves_the_key_itself(void)
 void test_tampered_token_fails_the_signature(void)
 {
     char bad[640];
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A2), .cap = MMGR_CARCER_MAX);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A2), .cap = MMGR_CARCER_MAX);
 
     // The last character of the signature segment.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (RFC7515_A2), .bytes = (n + 1));
@@ -215,9 +215,9 @@ void test_alg_must_be_rs256(void)
         "eyJhbGciOiJSUzUxMiJ9", // {"alg":"RS512"}
         "eyJ0eXAiOiJKV1QifQ",   // {"typ":"JWT"}, no alg at all
     };
-    const char *rest = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A2),
-                                                   .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
-    for (size_t i = 0; i < sizeof(HEADERS) / sizeof(HEADERS[0]); i++)
+    const char *rest = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A2),
+                                                          .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
+    for (embed_word i = 0; i < sizeof(HEADERS) / sizeof(HEADERS[0]); i++)
     {
         char token[640];
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (token), .src = (HEADERS[i]), .cap = MMGR_CARCER_MAX);
@@ -246,7 +246,7 @@ void test_malformed_tokens(void)
         "e30.e30.AAAA",                                // {}
         "eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJqb2UifQ.AAA", // a signature far short of 256 octets
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         const protocore_oidc_result r = verify_a2(BAD[i], "joe", NULL, BEFORE_EXP);
         TEST_ASSERT_TRUE_MESSAGE(r == PROTOCORE_OIDC_ERR_FORMAT || r == PROTOCORE_OIDC_ERR_ALG, BAD[i]);
@@ -315,14 +315,14 @@ void test_claims_are_cleared_before_each_validation(void)
 // The octets that a decode gives, and the token that a case builds.
 static uint8_t g_octets[PROTOCORE_OIDC_RSA_BYTES + 8];
 static char g_token[640];
-static size_t g_token_n;
+static embed_word g_token_n;
 static char g_jwks[1200];
 
 // A time before the `exp` of the tokens below that have an `exp` of 2000000000.
 #define NOW 1900000000u
 
 // Decode the @p len base64url characters at @p text into g_octets, and give the count of octets.
-static size_t decode_b64_n(const char *text, size_t len)
+static embed_word decode_b64_n(const char *text, embed_word len)
 {
     Base64V.url_decode_args.src = text;
     Base64V.url_decode_args.src_len = len;
@@ -333,9 +333,10 @@ static size_t decode_b64_n(const char *text, size_t len)
 }
 
 // Decode the base64url text @p text into g_octets, and give the count of octets.
-static size_t decode_b64(const char *text)
+static embed_word decode_b64(const char *text)
 {
-    const size_t n = decode_b64_n(text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX));
+    const embed_word n =
+        decode_b64_n(text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_TRUE(n != 0u);
     return n;
 }
@@ -343,14 +344,14 @@ static size_t decode_b64(const char *text)
 // Append @p text to g_token.
 static void token_put(const char *text)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(g_token_n + n < sizeof(g_token));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_token + g_token_n), .src = (text), .bytes = (n + 1u));
     g_token_n += n;
 }
 
 // Append the base64url text of the @p len octets at @p src to g_token.
-static void token_put_b64(const void *src, size_t len)
+static void token_put_b64(const void *src, embed_word len)
 {
     TEST_ASSERT_TRUE(g_token_n + (len + 2u) / 3u * 4u < sizeof(g_token));
     Base64V.url_encode_args.src = (const uint8_t *)src;
@@ -408,18 +409,20 @@ static const SignedToken SIGNED[] = {
 void test_each_token_carries_its_payload(void)
 {
     TEST_ASSERT_EQUAL_STRING(RFC7515_A2, TOKEN_A2);
-    for (size_t i = 0; i < sizeof(SIGNED) / sizeof(SIGNED[0]); i++)
+    for (embed_word i = 0; i < sizeof(SIGNED) / sizeof(SIGNED[0]); i++)
     {
         const char *const token = SIGNED[i].token;
-        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = MMGR_CARCER_MAX);
+        const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (token), .cap = MMGR_CARCER_MAX);
         const char *const d1 =
             (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = (token), .bytes = (len), .val = (uint8_t)('.'));
         TEST_ASSERT_NOT_NULL(d1);
-        const char *const d2 = (const char *)EMBED_CALL(
-            memor.chr, MemoriaCfg, .src = (d1 + 1), .bytes = (len - (size_t)(d1 + 1 - token)), .val = (uint8_t)('.'));
+        const char *const d2 =
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = (d1 + 1),
+                                     .bytes = (len - (embed_word)(d1 + 1 - token)), .val = (uint8_t)('.'));
         TEST_ASSERT_NOT_NULL(d2);
-        const size_t n = decode_b64_n(d1 + 1, (size_t)(d2 - d1 - 1));
-        const size_t want = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SIGNED[i].payload), .cap = MMGR_CARCER_MAX);
+        const embed_word n = decode_b64_n(d1 + 1, (embed_word)(d2 - d1 - 1));
+        const embed_word want =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (SIGNED[i].payload), .cap = MMGR_CARCER_MAX);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(want, n, SIGNED[i].payload);
         TEST_ASSERT_EQUAL_MEMORY_MESSAGE(SIGNED[i].payload, g_octets, want, SIGNED[i].payload);
     }
@@ -459,7 +462,7 @@ void test_audience_in_its_string_and_array_forms(void)
         TOKEN_AUD_ARRAY_OPEN,  TOKEN_AUD_TRUE,        TOKEN_AUD_NUMBER,
         TOKEN_AUD_NO_VALUE,    TOKEN_AUD_OPEN_STRING, TOKEN_AUD_OPEN_ESCAPE,
     };
-    for (size_t i = 0; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
+    for (embed_word i = 0; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
     {
         TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_OIDC_ERR_AUD, verify_a2(REFUSED[i], NULL, "client-1", NOW), REFUSED[i]);
     }
@@ -480,7 +483,7 @@ void test_an_exp_past_the_signed_64_bit_range_fails(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_EXP_MAX, NULL, NULL, NOW));
     TEST_ASSERT_EQUAL_INT64(INT64_MAX, OidcV.claims.exp);
     static const char *const REFUSED[] = {TOKEN_EXP_PAST, TOKEN_EXP_PAST_LONG, TOKEN_EXP_STRING};
-    for (size_t i = 0; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
+    for (embed_word i = 0; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
     {
         TEST_ASSERT_EQUAL_INT_MESSAGE(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(REFUSED[i], NULL, NULL, NOW), REFUSED[i]);
     }
@@ -532,7 +535,7 @@ void test_token_kid_reads_the_string_member(void)
     TEST_ASSERT_FALSE(OidcV.ok);
 
     static const char *const NO_HEADER[] = {"abc", "*.e30.AAAA"};
-    for (size_t i = 0; i < sizeof(NO_HEADER) / sizeof(NO_HEADER[0]); i++)
+    for (embed_word i = 0; i < sizeof(NO_HEADER) / sizeof(NO_HEADER[0]); i++)
     {
         OidcV.token = NO_HEADER[i];
         OidcV.token_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (NO_HEADER[i]), .cap = MMGR_CARCER_MAX);
@@ -551,7 +554,7 @@ static void jwks_start(const char *text)
 // Append @p text to g_jwks.
 static void jwks_put(const char *text)
 {
-    const size_t at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_jwks), .cap = sizeof(g_jwks));
+    const embed_word at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_jwks), .cap = sizeof(g_jwks));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_jwks + at), .src = (text), .cap = sizeof(g_jwks) - at);
 }
 
@@ -567,7 +570,7 @@ static embed_bool find_in(const char *jwks, const char *kid)
 // Build g_jwks as a set of one RSA JWK whose `n` is the A.2 modulus after the octet @p lead.
 static void jwks_with_lead(uint8_t lead)
 {
-    const size_t n = decode_b64(A2_N);
+    const embed_word n = decode_b64(A2_N);
     char text[400];
     static uint8_t longer[PROTOCORE_OIDC_RSA_BYTES + 1];
     longer[0] = lead;
@@ -614,7 +617,7 @@ void test_a_jwks_without_a_usable_key_loads_nothing(void)
         "{\"keys\":[{\"e\":\"\",\"n\":\"" A2_N "\"}]}",
         "{\"keys\":[{\"e\":\"AQIDBAU\",\"n\":\"" A2_N "\"}]}",
     };
-    for (size_t i = 0; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
+    for (embed_word i = 0; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(find_in(REFUSED[i], NULL), REFUSED[i]);
         TEST_ASSERT_FALSE_MESSAGE(OidcV.key.rsa.loaded, REFUSED[i]);
@@ -642,14 +645,14 @@ void test_the_kid_selects_one_jwk(void)
 
 // The largest single cell that @p take can still give, found by a bisection. Each cell of the bisection goes back at
 // once.
-static size_t pool_room(void *(*take)(size_t, const CellOwner *), void (*give)(void *, const CellOwner *),
-                        size_t (*available)(void), const CellOwner *owner)
+static embed_word pool_room(void *(*take)(size_t, const CellOwner *), void (*give)(void *, const CellOwner *),
+                            size_t (*available)(void), const CellOwner *owner)
 {
-    size_t lo = 0;
-    size_t hi = available();
+    embed_word lo = 0;
+    embed_word hi = available();
     while (lo < hi)
     {
-        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = take(mid, owner);
         give(p, owner);
         if (p != NULL)
@@ -734,7 +737,7 @@ void test_token_kid_refuses_each_bad_escape(void)
         "{\"kid\":\"\\uD83D\\n1234\"}",
         "{\"kid\":\"\\uD83D\\uDG00\"}",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(kid_of(BAD[i]), BAD[i]);
         TEST_ASSERT_EQUAL_STRING("", OidcV.text);
@@ -775,14 +778,14 @@ void test_alg_and_aud_compare_decoded_strings(void)
 
 // The largest cell that leaves room in the plaintext cellblock for one more cell of @p keep octets, found by a
 // bisection. Each cell of the bisection goes back at once.
-static size_t plain_room_less(size_t keep)
+static embed_word plain_room_less(embed_word keep)
 {
     const MinimumSecurityGuard *const plain = protocore_plain_guard();
-    size_t lo = 0;
-    size_t hi = plain->buf_available();
+    embed_word lo = 0;
+    embed_word hi = plain->buf_available();
     while (lo < hi)
     {
-        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const hog = plain->temporary_buf_alloc(mid, protocore_plain_owner());
         void *kept = NULL;
         if (hog)
@@ -863,7 +866,7 @@ void test_a_header_that_is_no_json_gives_no_kid(void)
         "{\"a\":1 \"kid\":\"k\"}",
         "{\"a\":{\"kid\":\"k\"}}",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(kid_of(BAD[i]), BAD[i]);
     }
@@ -883,7 +886,7 @@ void test_a_jwk_ends_where_its_object_ends(void)
 void test_a_value_with_no_type_is_refused(void)
 {
     static const char *const BAD[] = {"{\"kid\":+1}", "{\"kid\":-}", "{\"kid\":{}}", "{\"kid\":null}"};
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(kid_of(BAD[i]), BAD[i]);
     }

@@ -35,16 +35,16 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 struct CborCtx
 {
     uint8_t buf[64];
-    size_t len, off;
+    embed_word len, off;
 };
-static size_t protocore_cbor_source(uint8_t *out, size_t cap, void *vctx)
+static embed_word protocore_cbor_source(uint8_t *out, embed_word cap, void *vctx)
 {
     CborCtx *c = (CborCtx *)vctx;
     if (c->off >= c->len)
     {
         return 0;
     }
-    size_t n = c->len - c->off;
+    embed_word n = c->len - c->off;
     if (n > cap)
     {
         n = cap;

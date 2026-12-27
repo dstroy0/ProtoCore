@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,7 +23,7 @@
 EMBED_BEGIN_DECLS
 
 // --- float <-> big-endian binary32 -----------------------------------------------------------
-static size_t wr_f32be(uint8_t *p, float v)
+static embed_word wr_f32be(uint8_t *p, float v)
 {
     uint32_t u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &u, .src = &v, .bytes = 4);
@@ -38,16 +38,16 @@ static float rd_f32be(const uint8_t *p)
 }
 
 // Pack/unpack a run of @p n consecutive binary32 at @p p.
-static void wr_f32_block(uint8_t *p, const float *src, size_t n)
+static void wr_f32_block(uint8_t *p, const float *src, embed_word n)
 {
-    for (size_t k = 0; k < n; k++)
+    for (embed_word k = 0; k < n; k++)
     {
         wr_f32be(p + 4 * k, src[k]);
     }
 }
-static void rd_f32_block(const uint8_t *p, float *dst, size_t n)
+static void rd_f32_block(const uint8_t *p, float *dst, embed_word n)
 {
-    for (size_t k = 0; k < n; k++)
+    for (embed_word k = 0; k < n; k++)
     {
         dst[k] = rd_f32be(p + 4 * k);
     }
@@ -62,7 +62,7 @@ static void wr_header(uint8_t *buf, J519Type type, uint32_t version_no)
 
 // A parser accepts only its own exact length and type code (the type space is shared per direction,
 // so length is what actually separates Start from Status and Request from Ack).
-static embed_bool hdr_ok(const uint8_t *buf, size_t len, size_t want_len, J519Type want_type)
+static embed_bool hdr_ok(const uint8_t *buf, embed_word len, embed_word want_len, J519Type want_type)
 {
     return buf && len == want_len &&
            (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 0, .width = MMGR_ENDIAN_32) ==
@@ -71,7 +71,7 @@ static embed_bool hdr_ok(const uint8_t *buf, size_t len, size_t want_len, J519Ty
 
 // --- header ---------------------------------------------------------------------------------------
 
-embed_bool protocore_j519_peek(const uint8_t *buf, size_t len, uint32_t *type, uint32_t *version_no)
+embed_bool protocore_j519_peek(const uint8_t *buf, embed_word len, uint32_t *type, uint32_t *version_no)
 {
     if (!buf || len < 8)
     {
@@ -90,7 +90,7 @@ embed_bool protocore_j519_peek(const uint8_t *buf, size_t len, uint32_t *type, u
 
 // --- PC -> robot: build ---------------------------------------------------------------------------
 
-size_t protocore_j519_build_start(uint8_t *buf, size_t cap, uint32_t version_no)
+embed_word protocore_j519_build_start(uint8_t *buf, embed_word cap, uint32_t version_no)
 {
     if (!buf || cap < PROTOCORE_J519_LEN_START)
     {
@@ -100,7 +100,7 @@ size_t protocore_j519_build_start(uint8_t *buf, size_t cap, uint32_t version_no)
     return PROTOCORE_J519_LEN_START;
 }
 
-size_t protocore_j519_build_stop(uint8_t *buf, size_t cap, uint32_t version_no)
+embed_word protocore_j519_build_stop(uint8_t *buf, embed_word cap, uint32_t version_no)
 {
     if (!buf || cap < PROTOCORE_J519_LEN_STOP)
     {
@@ -110,7 +110,7 @@ size_t protocore_j519_build_stop(uint8_t *buf, size_t cap, uint32_t version_no)
     return PROTOCORE_J519_LEN_STOP;
 }
 
-size_t protocore_j519_build_motion(uint8_t *buf, size_t cap, const J519MotionCommand *cmd)
+embed_word protocore_j519_build_motion(uint8_t *buf, embed_word cap, const J519MotionCommand *cmd)
 {
     if (!buf || !cmd || cap < PROTOCORE_J519_LEN_MOTION)
     {
@@ -132,7 +132,7 @@ size_t protocore_j519_build_motion(uint8_t *buf, size_t cap, const J519MotionCom
     return PROTOCORE_J519_LEN_MOTION;
 }
 
-size_t protocore_j519_build_request(uint8_t *buf, size_t cap, const J519Request *req)
+embed_word protocore_j519_build_request(uint8_t *buf, embed_word cap, const J519Request *req)
 {
     if (!buf || !req || cap < PROTOCORE_J519_LEN_REQUEST)
     {
@@ -146,7 +146,7 @@ size_t protocore_j519_build_request(uint8_t *buf, size_t cap, const J519Request 
 
 // --- PC -> robot: parse ---------------------------------------------------------------------------
 
-embed_bool protocore_j519_parse_motion(const uint8_t *buf, size_t len, J519MotionCommand *out)
+embed_bool protocore_j519_parse_motion(const uint8_t *buf, embed_word len, J519MotionCommand *out)
 {
     if (!out || !hdr_ok(buf, len, PROTOCORE_J519_LEN_MOTION, J519_MOTION))
     {
@@ -170,7 +170,7 @@ embed_bool protocore_j519_parse_motion(const uint8_t *buf, size_t len, J519Motio
     return EMBED_TRUE;
 }
 
-embed_bool protocore_j519_parse_request(const uint8_t *buf, size_t len, J519Request *out)
+embed_bool protocore_j519_parse_request(const uint8_t *buf, embed_word len, J519Request *out)
 {
     if (!out || !hdr_ok(buf, len, PROTOCORE_J519_LEN_REQUEST, J519_REQUEST_OR_ACK))
     {
@@ -185,7 +185,7 @@ embed_bool protocore_j519_parse_request(const uint8_t *buf, size_t len, J519Requ
 
 // --- robot -> PC: build ---------------------------------------------------------------------------
 
-size_t protocore_j519_build_status(uint8_t *buf, size_t cap, const J519RobotStatus *st)
+embed_word protocore_j519_build_status(uint8_t *buf, embed_word cap, const J519RobotStatus *st)
 {
     if (!buf || !st || cap < PROTOCORE_J519_LEN_STATUS)
     {
@@ -205,7 +205,7 @@ size_t protocore_j519_build_status(uint8_t *buf, size_t cap, const J519RobotStat
     return PROTOCORE_J519_LEN_STATUS;
 }
 
-size_t protocore_j519_build_ack(uint8_t *buf, size_t cap, const J519Ack *ack)
+embed_word protocore_j519_build_ack(uint8_t *buf, embed_word cap, const J519Ack *ack)
 {
     if (!buf || !ack || cap < PROTOCORE_J519_LEN_ACK)
     {
@@ -223,7 +223,7 @@ size_t protocore_j519_build_ack(uint8_t *buf, size_t cap, const J519Ack *ack)
 
 // --- robot -> PC: parse ---------------------------------------------------------------------------
 
-embed_bool protocore_j519_parse_status(const uint8_t *buf, size_t len, J519RobotStatus *out)
+embed_bool protocore_j519_parse_status(const uint8_t *buf, embed_word len, J519RobotStatus *out)
 {
     if (!out || !hdr_ok(buf, len, PROTOCORE_J519_LEN_STATUS, J519_START_OR_STATUS))
     {
@@ -243,7 +243,7 @@ embed_bool protocore_j519_parse_status(const uint8_t *buf, size_t len, J519Robot
     return EMBED_TRUE;
 }
 
-embed_bool protocore_j519_parse_ack(const uint8_t *buf, size_t len, J519Ack *out)
+embed_bool protocore_j519_parse_ack(const uint8_t *buf, embed_word len, J519Ack *out)
 {
     if (!out || !hdr_ok(buf, len, PROTOCORE_J519_LEN_ACK, J519_REQUEST_OR_ACK))
     {

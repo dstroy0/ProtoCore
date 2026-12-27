@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,11 +30,11 @@ static uint32_t rd32(const uint8_t *p)
 }
 
 // Parse a dotted-quad IPv4 in [s, s+n) into a host-order uint32; false on malformed.
-static embed_bool parse_ipv4(const char *s, size_t n, uint32_t *out)
+static embed_bool parse_ipv4(const char *s, embed_word n, uint32_t *out)
 {
     uint32_t v = 0;
     int octets = 0;
-    size_t i = 0;
+    embed_word i = 0;
     while (octets < 4)
     {
         if (i >= n || s[i] < '0' || s[i] > '9')
@@ -42,7 +42,7 @@ static embed_bool parse_ipv4(const char *s, size_t n, uint32_t *out)
             return EMBED_FALSE;
         }
         uint32_t o = 0;
-        size_t digits = 0;
+        embed_word digits = 0;
         const embed_bool zero_first = s[i] == '0';
         while (i < n && s[i] >= '0' && s[i] <= '9')
         {
@@ -76,7 +76,7 @@ static embed_bool parse_ipv4(const char *s, size_t n, uint32_t *out)
     return EMBED_TRUE;
 }
 
-static embed_bool parse_u16(const char *s, size_t n, uint16_t *out)
+static embed_bool parse_u16(const char *s, embed_word n, uint16_t *out)
 {
     // n == 0 is never true here. Both call sites (below, in parse_v1) pass a token from the
     // space-delimited tokenizer of parse_v1. That tokenizer records only tokens of length >= 1.
@@ -85,7 +85,7 @@ static embed_bool parse_u16(const char *s, size_t n, uint16_t *out)
         return EMBED_FALSE;
     }
     uint32_t v = 0;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         if (s[i] < '0' || s[i] > '9')
         {
@@ -102,12 +102,12 @@ static embed_bool parse_u16(const char *s, size_t n, uint16_t *out)
 }
 
 // Parse the v1 text header (already known to start with "PROXY ").
-static embed_bool parse_v1(const uint8_t *buf, size_t len, ProxyInfo *out, size_t *consumed)
+static embed_bool parse_v1(const uint8_t *buf, embed_word len, ProxyInfo *out, embed_word *consumed)
 {
     // Find the CRLF at the end of the line. The line has 107 octets at most.
-    size_t crlf = len;
-    size_t scan = len < 108 ? len : 108;
-    for (size_t i = 0; i + 1 < scan; i++)
+    embed_word crlf = len;
+    embed_word scan = len < 108 ? len : 108;
+    for (embed_word i = 0; i + 1 < scan; i++)
     {
         if (buf[i] == '\r' && buf[i + 1] == '\n')
         {
@@ -127,9 +127,9 @@ static embed_bool parse_v1(const uint8_t *buf, size_t len, ProxyInfo *out, size_
     const char *s = (const char *)buf;
     // Tokenize the line by single spaces.
     const char *tok[6];
-    size_t tlen[6];
-    size_t ntok = 0;
-    size_t i = 0;
+    embed_word tlen[6];
+    embed_word ntok = 0;
+    embed_word i = 0;
     while (i < crlf && ntok < 6)
     {
         while (i < crlf && s[i] == ' ')
@@ -140,7 +140,7 @@ static embed_bool parse_v1(const uint8_t *buf, size_t len, ProxyInfo *out, size_
         {
             break;
         }
-        size_t start = i;
+        embed_word start = i;
         while (i < crlf && s[i] != ' ')
         {
             i++;
@@ -190,9 +190,9 @@ void protocore_proxy_protocol_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = ProxyProtocolV.parse_args.buf;
-    size_t len = ProxyProtocolV.parse_args.len;
+    embed_word len = ProxyProtocolV.parse_args.len;
     ProxyInfo *out = ProxyProtocolV.parse_args.out;
-    size_t *consumed = ProxyProtocolV.parse_args.consumed;
+    embed_word *consumed = ProxyProtocolV.parse_args.consumed;
 
     if (!buf || !out || !consumed)
     {
@@ -212,7 +212,7 @@ void protocore_proxy_protocol_parse(const uint8_t *work)
         uint8_t ver_cmd = buf[12];
         uint8_t fam = buf[13];
         uint16_t addr_len = rd16(buf + 14);
-        size_t total = 16 + (size_t)addr_len;
+        embed_word total = 16 + (embed_word)addr_len;
         if (total > len)
         {
             ProxyProtocolV.ok = EMBED_FALSE; // address block not fully buffered
@@ -267,7 +267,7 @@ void protocore_proxy_protocol_v1_build(const uint8_t *work)
 {
     (void)work;
     char *buf = ProxyProtocolV.v1_build_args.buf;
-    size_t cap = ProxyProtocolV.v1_build_args.cap;
+    embed_word cap = ProxyProtocolV.v1_build_args.cap;
     uint32_t src_addr = ProxyProtocolV.v1_build_args.src_addr;
     uint32_t dst_addr = ProxyProtocolV.v1_build_args.dst_addr;
     uint16_t src_port = ProxyProtocolV.v1_build_args.src_port;
@@ -278,7 +278,7 @@ void protocore_proxy_protocol_v1_build(const uint8_t *work)
         ProxyProtocolV.n = 0;
         return;
     }
-    size_t sb_buf = 0;
+    embed_word sb_buf = 0;
     sb_buf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = buf, .cap = cap, .at = sb_buf, .text = "PROXY TCP4 ");
     sb_buf = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = buf, .cap = cap, .at = sb_buf,
                         .val = (uint32_t)((unsigned)((src_addr >> 24) & 0xFF)));
@@ -313,25 +313,25 @@ void protocore_proxy_protocol_v1_build(const uint8_t *work)
     int n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = buf, .cap = cap, .at = sb_buf);
     // n < 0 is never true here: the format string uses only %u conversions (no wide/multibyte
     // specifiers). Thus snprintf can't fail with an encoding error for this call.
-    if (n < 0 || (size_t)n >= cap)
+    if (n < 0 || (embed_word)n >= cap)
     {
         ProxyProtocolV.n = 0;
         return;
     }
-    ProxyProtocolV.n = (size_t)n;
+    ProxyProtocolV.n = (embed_word)n;
 }
 
 void protocore_proxy_protocol_v2_build(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = ProxyProtocolV.v2_build_args.buf;
-    size_t cap = ProxyProtocolV.v2_build_args.cap;
+    embed_word cap = ProxyProtocolV.v2_build_args.cap;
     uint32_t src_addr = ProxyProtocolV.v2_build_args.src_addr;
     uint32_t dst_addr = ProxyProtocolV.v2_build_args.dst_addr;
     uint16_t src_port = ProxyProtocolV.v2_build_args.src_port;
     uint16_t dst_port = ProxyProtocolV.v2_build_args.dst_port;
 
-    const size_t total = 16 + 12; // header + TCP/IPv4 address block
+    const embed_word total = 16 + 12; // header + TCP/IPv4 address block
     if (!buf || cap < total)
     {
         ProxyProtocolV.n = 0;

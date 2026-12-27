@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PTPv2 message codec (network_drivers/application/ptp/ptp.h).
@@ -109,7 +109,7 @@ void test_timestamp_published_example(void)
 // Nanoseconds, and the other 48 are Seconds. 802.1AS-2020 6.4.3.4 gives the same split by type.
 void test_timestamp_octet_layout(void)
 {
-    TEST_ASSERT_EQUAL_size_t(10, (size_t)PROTOCORE_PTP_TS_LEN);
+    TEST_ASSERT_EQUAL_size_t(10, (embed_word)PROTOCORE_PTP_TS_LEN);
 
     protocore_ptp_timestamp ts;
     ts.seconds = 0x010203040506ULL;
@@ -146,7 +146,7 @@ void test_timestamp_octet_layout(void)
 void test_nanosecond_conversion_is_exact_and_carries_at_one_second(void)
 {
     static const int64_t NS[] = {0, 1, 999999999LL, 1000000000LL, 1000000001LL, 1234567890123456789LL};
-    for (size_t i = 0; i < sizeof(NS) / sizeof(NS[0]); i++)
+    for (embed_word i = 0; i < sizeof(NS) / sizeof(NS[0]); i++)
     {
         protocore_ptp_timestamp ts;
         PtpV.ts_from_ns_args.ns = NS[i];
@@ -279,7 +279,7 @@ void test_common_header_field_offsets(void)
     h.log_interval = -3;
 
     uint8_t buf[PROTOCORE_PTP_HEADER_LEN];
-    TEST_ASSERT_EQUAL_size_t(34, (size_t)PROTOCORE_PTP_HEADER_LEN);
+    TEST_ASSERT_EQUAL_size_t(34, (embed_word)PROTOCORE_PTP_HEADER_LEN);
     PtpV.build_header_args.buf = buf;
     PtpV.build_header_args.cap = sizeof(buf);
     PtpV.build_header_args.h = &h;
@@ -399,10 +399,10 @@ void test_event_and_general_message_classes(void)
                                    PROTOCORE_PTP_DELAY_RESP,
                                    PROTOCORE_PTP_PDELAY_RESP_FOLLOW_UP,
                                    PROTOCORE_PTP_ANNOUNCE};
-    for (size_t i = 0; i < 8; i++)
+    for (embed_word i = 0; i < 8; i++)
     {
         TEST_ASSERT_TRUE(ALL[i] < 0x10);
-        for (size_t j = i + 1; j < 8; j++)
+        for (embed_word j = i + 1; j < 8; j++)
         {
             TEST_ASSERT_NOT_EQUAL_UINT8(ALL[i], ALL[j]);
         }
@@ -491,7 +491,7 @@ void test_message_lengths(void)
     PtpV.build_sync_args.h = &h;
     PtpV.build_sync_args.origin = &ts;
     Ptp.build_sync(ptp_work);
-    const size_t sync_len = PtpV.n;
+    const embed_word sync_len = PtpV.n;
     PtpV.build_delay_req_args.buf = buf;
     PtpV.build_delay_req_args.cap = sizeof(buf);
     PtpV.build_delay_req_args.h = &h;
@@ -507,7 +507,7 @@ void test_message_lengths(void)
     PtpV.build_pdelay_resp_args.req_clock_id = REQ_ID;
     PtpV.build_pdelay_resp_args.req_port = 7;
     Ptp.build_pdelay_resp(ptp_work);
-    const size_t presp_len = PtpV.n;
+    const embed_word presp_len = PtpV.n;
     PtpV.build_delay_resp_args.buf = buf;
     PtpV.build_delay_resp_args.cap = sizeof(buf);
     PtpV.build_delay_resp_args.h = &h;
@@ -531,7 +531,7 @@ void test_timestamp_message_build_and_parse(void)
     // An entry takes the borrow, and reports on the namespace. Thus the three builders cannot be in
     // one function-pointer table. The loop calls each in its own arm, and compares the results.
     static const uint8_t TYPES[] = {PROTOCORE_PTP_SYNC, PROTOCORE_PTP_DELAY_REQ, PROTOCORE_PTP_FOLLOW_UP};
-    for (size_t i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
+    for (embed_word i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
     {
         if (TYPES[i] == PROTOCORE_PTP_SYNC)
         {
@@ -557,7 +557,7 @@ void test_timestamp_message_build_and_parse(void)
             PtpV.build_follow_up_args.precise = &ts;
             Ptp.build_follow_up(ptp_work);
         }
-        size_t n = PtpV.n;
+        embed_word n = PtpV.n;
         TEST_ASSERT_EQUAL_size_t(44, n);
         TEST_ASSERT_EQUAL_UINT8(TYPES[i], buf[0] & 0x0F);
 
@@ -589,7 +589,7 @@ void test_timestamp_message_build_and_parse(void)
     PtpV.build_announce_args.h = &h;
     PtpV.build_announce_args.a = &a;
     Ptp.build_announce(ptp_work);
-    size_t n = PtpV.n;
+    embed_word n = PtpV.n;
     protocore_ptp_header g;
     protocore_ptp_timestamp got;
     PtpV.parse_timestamp_msg_args.s = buf;
@@ -617,7 +617,7 @@ void test_delay_resp_body(void)
     PtpV.build_delay_resp_args.req_clock_id = REQ_ID;
     PtpV.build_delay_resp_args.req_port = 0x0007;
     Ptp.build_delay_resp(ptp_work);
-    size_t n = PtpV.n;
+    embed_word n = PtpV.n;
     TEST_ASSERT_EQUAL_size_t(54, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(REQ_ID, buf + 44, 8);
     TEST_ASSERT_EQUAL_UINT16(0x0007, be16(buf + 52));
@@ -642,7 +642,7 @@ void test_delay_resp_body(void)
     PtpV.build_sync_args.h = &h;
     PtpV.build_sync_args.origin = &ts;
     Ptp.build_sync(ptp_work);
-    size_t sn = PtpV.n;
+    embed_word sn = PtpV.n;
     PtpV.parse_delay_resp_args.s = buf;
     PtpV.parse_delay_resp_args.len = sn;
     PtpV.parse_delay_resp_args.h = &g;
@@ -668,10 +668,10 @@ void test_peer_delay_messages(void)
     PtpV.build_pdelay_req_args.h = &h;
     PtpV.build_pdelay_req_args.origin = &origin;
     Ptp.build_pdelay_req(ptp_work);
-    size_t n = PtpV.n;
+    embed_word n = PtpV.n;
     TEST_ASSERT_EQUAL_size_t(54, n);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PTP_PDELAY_REQ, buf[0] & 0x0F);
-    for (size_t i = 44; i < 54; i++)
+    for (embed_word i = 44; i < 54; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x00, buf[i]);
     }
@@ -758,7 +758,7 @@ void test_pdelay_req_frame_is_fifty_four_octets(void)
     PtpV.build_pdelay_req_args.h = &h;
     PtpV.build_pdelay_req_args.origin = &origin;
     Ptp.build_pdelay_req(ptp_work);
-    size_t n = PtpV.n;
+    embed_word n = PtpV.n;
     TEST_ASSERT_EQUAL_size_t(54, n);
 
     protocore_ptp_header g;
@@ -769,7 +769,7 @@ void test_pdelay_req_frame_is_fifty_four_octets(void)
     PtpV.parse_pdelay_req_args.ts = &got;
     Ptp.parse_pdelay_req(ptp_work);
     TEST_ASSERT_TRUE(PtpV.ok);
-    for (size_t len = 0; len < 54; len++)
+    for (embed_word len = 0; len < 54; len++)
     {
         PtpV.parse_pdelay_req_args.s = buf;
         PtpV.parse_pdelay_req_args.len = len;
@@ -823,7 +823,7 @@ void test_announce_body_offsets(void)
     PtpV.build_announce_args.h = &h;
     PtpV.build_announce_args.a = &a;
     Ptp.build_announce(ptp_work);
-    size_t n = PtpV.n;
+    embed_word n = PtpV.n;
     TEST_ASSERT_EQUAL_size_t(64, n);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_PTP_ANNOUNCE, buf[0] & 0x0F);
     TEST_ASSERT_EQUAL_UINT16(37, be16(buf + 44));
@@ -873,7 +873,7 @@ void test_announce_utc_offset_is_signed(void)
     PtpV.build_announce_args.h = &h;
     PtpV.build_announce_args.a = &a;
     Ptp.build_announce(ptp_work);
-    size_t n = PtpV.n;
+    embed_word n = PtpV.n;
     TEST_ASSERT_EQUAL_HEX8(0xFF, buf[44]);
     TEST_ASSERT_EQUAL_HEX8(0xFF, buf[45]);
 
@@ -1009,7 +1009,7 @@ void test_offset_and_delay_from_the_four_timestamps(void)
         {0LL, 5000LL, 0LL},
         {0LL, 0LL, 7LL},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         const int64_t t1 = CASES[i].t1;
         const int64_t t2 = t1 + CASES[i].d + CASES[i].o;
@@ -1203,7 +1203,7 @@ void test_short_buffers_are_refused(void)
     PtpV.build_sync_args.h = &h;
     PtpV.build_sync_args.origin = &ts;
     Ptp.build_sync(ptp_work);
-    size_t n = PtpV.n;
+    embed_word n = PtpV.n;
     PtpV.parse_timestamp_msg_args.s = buf;
     PtpV.parse_timestamp_msg_args.len = n - 1;
     PtpV.parse_timestamp_msg_args.h = &g;
@@ -1295,7 +1295,8 @@ void test_transport_ports(void)
 #define PTP_PARSERS 6u
 
 // Builds message @p kind and returns its length. @p body is the timestamp, or the body of the Announce for kind 7.
-static size_t build_one(unsigned kind, uint8_t *buf, const protocore_ptp_header *h, const void *body, const uint8_t *id)
+static embed_word build_one(unsigned kind, uint8_t *buf, const protocore_ptp_header *h, const void *body,
+                            const uint8_t *id)
 {
     PtpV.n = PTP_LONGEST + 1u;
     switch (kind)
@@ -1340,7 +1341,7 @@ static size_t build_one(unsigned kind, uint8_t *buf, const protocore_ptp_header 
 }
 
 // Parses @p len octets of @p s with entry @p kind. A clear @p out gives the entry no place for the body.
-static embed_bool parse_one(unsigned kind, const uint8_t *s, size_t len, protocore_ptp_header *h, embed_bool out)
+static embed_bool parse_one(unsigned kind, const uint8_t *s, embed_word len, protocore_ptp_header *h, embed_bool out)
 {
     static protocore_ptp_timestamp ts;
     static protocore_ptp_delay_resp delay;
@@ -1391,7 +1392,7 @@ void test_each_builder_refuses_an_absent_operand(void)
     {
         const void *const body = kind == PTP_BUILDERS - 1u ? (const void *)&announce : (const void *)&ts;
         h.version = 0u;
-        const size_t length = build_one(kind, buf, &h, body, REQ_ID);
+        const embed_word length = build_one(kind, buf, &h, body, REQ_ID);
         TEST_ASSERT_EQUAL_size_t(be16(buf + 2), length);
         TEST_ASSERT_EQUAL_HEX8(2u, buf[1]);
         h.version = 3u;
@@ -1416,7 +1417,7 @@ void test_each_parser_refuses_other_types_and_short_messages(void)
                                                 1u << PROTOCORE_PTP_PDELAY_RESP,
                                                 1u << PROTOCORE_PTP_PDELAY_RESP_FOLLOW_UP,
                                                 1u << PROTOCORE_PTP_ANNOUNCE};
-    static const size_t LENGTHS[PTP_PARSERS] = {44u, 54u, 54u, 54u, 54u, 64u};
+    static const embed_word LENGTHS[PTP_PARSERS] = {44u, 54u, 54u, 54u, 54u, 64u};
     uint8_t buf[PTP_LONGEST] = {0u, 2u};
     protocore_ptp_header h;
     for (unsigned kind = 0u; kind < PTP_PARSERS; kind++)
@@ -1427,7 +1428,7 @@ void test_each_parser_refuses_other_types_and_short_messages(void)
             buf[0] = (uint8_t)type;
             const embed_bool own = (embed_bool)(((TYPES[kind] >> type) & 1u) != 0u);
             TEST_ASSERT_EQUAL(own, parse_one(kind, buf, sizeof(buf), &h, EMBED_TRUE));
-            for (size_t len = 0u; own && len < sizeof(buf); len++)
+            for (embed_word len = 0u; own && len < sizeof(buf); len++)
             {
                 TEST_ASSERT_EQUAL(len >= LENGTHS[kind], parse_one(kind, buf, len, &h, EMBED_TRUE));
             }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Reproduction firmware for the radio analysis.
@@ -46,7 +46,7 @@ void setup()
 
     Serial.println();
     Serial.println("=== RADIO PROBE ===");
-    Serial.printf("BEFORE g_phyFuns = 0x%08X\n", (unsigned)(uintptr_t)g_phyFuns);
+    Serial.printf("BEFORE g_phyFuns = 0x%08X\n", (unsigned)(embed_address)g_phyFuns);
 
     // The table holds nothing until the radio has been brought up.
     WiFi.mode(WIFI_STA);
@@ -60,7 +60,7 @@ void setup()
                   WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : "not connected", (int)WiFi.RSSI(),
                   (int)WiFi.channel());
 
-    uintptr_t base = (uintptr_t)g_phyFuns;
+    embed_address base = (embed_address)g_phyFuns;
     Serial.printf("AFTER  g_phyFuns = 0x%08X\n", (unsigned)base);
 
     if (base < DRAM_LO || base >= DRAM_HI)
@@ -72,7 +72,7 @@ void setup()
         void **tbl = (void **)base;
         for (int i = 0; i < SLOTS; i++)
         {
-            Serial.printf("SLOT %4d +%-5d 0x%08X\n", i, i * 4, (unsigned)(uintptr_t)tbl[i]);
+            Serial.printf("SLOT %4d +%-5d 0x%08X\n", i, i * 4, (unsigned)(embed_address)tbl[i]);
             if ((i & 0x0F) == 0x0F)
             {
                 Serial.flush();

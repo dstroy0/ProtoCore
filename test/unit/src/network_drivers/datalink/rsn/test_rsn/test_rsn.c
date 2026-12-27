@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 // The key exchange of a station with a Wi-Fi network that has a password (IEEE Std 802.11-2020 sec 12.7).
@@ -16,15 +16,15 @@ static uint8_t s_pmk[PROTOCORE_RSN_PMK_LEN];
 static uint8_t s_frame[512];
 static uint8_t s_other_nonce[PROTOCORE_RSN_NONCE_LEN];
 
-static void copy(uint8_t *to, const uint8_t *from, size_t len)
+static void copy(uint8_t *to, const uint8_t *from, embed_word len)
 {
-    for (size_t at = 0u; at < len; at++)
+    for (embed_word at = 0u; at < len; at++)
     {
         to[at] = from[at];
     }
 }
 
-static embed_bool begin_with(const uint8_t *element, size_t len)
+static embed_bool begin_with(const uint8_t *element, embed_word len)
 {
     const RsnBegin facts = {.pmk = RSN_V_PMK,
                             .station = RSN_V_STATION,
@@ -39,7 +39,7 @@ static embed_bool begin_with(const uint8_t *element, size_t len)
 
 void setUp(void)
 {
-    for (size_t at = 0u; at < PROTOCORE_RSN_NONCE_LEN; at++)
+    for (embed_word at = 0u; at < PROTOCORE_RSN_NONCE_LEN; at++)
     {
         s_other_nonce[at] = 0x5Au;
     }
@@ -166,12 +166,12 @@ void test_an_element_with_a_fault_is_a_refusal(void)
     RsnOffer offer;
 
     copy(s_frame, RSN_V_POINT_ELEMENT, sizeof RSN_V_POINT_ELEMENT);
-    for (size_t len = 0u; len < sizeof RSN_V_POINT_ELEMENT; len++)
+    for (embed_word len = 0u; len < sizeof RSN_V_POINT_ELEMENT; len++)
     {
         // The length octet says the full length, and the element is shorter
         TEST_ASSERT_FALSE(Rsn.offer(s_frame, len, &offer));
     }
-    for (size_t len = 2u; len < 24u; len++)
+    for (embed_word len = 2u; len < 24u; len++)
     {
         // The length octet agrees, and a list ends before its count says so
         s_frame[1] = (uint8_t)(len - 2u);
@@ -269,7 +269,7 @@ void test_a_frame_that_came_before_gets_no_answer(void)
 void test_a_changed_message_3_gets_no_answer(void)
 {
     (void)TAKE(RSN_V_MESSAGE_1);
-    for (size_t at = 0u; at < sizeof RSN_V_MESSAGE_3; at++)
+    for (embed_word at = 0u; at < sizeof RSN_V_MESSAGE_3; at++)
     {
         copy(s_frame, RSN_V_MESSAGE_3, sizeof RSN_V_MESSAGE_3);
         s_frame[at] ^= 0x01u;
@@ -281,7 +281,7 @@ void test_a_changed_message_3_gets_no_answer(void)
 void test_a_cut_frame_gets_no_answer(void)
 {
     (void)TAKE(RSN_V_MESSAGE_1);
-    for (size_t len = 0u; len < sizeof RSN_V_MESSAGE_3; len++)
+    for (embed_word len = 0u; len < sizeof RSN_V_MESSAGE_3; len++)
     {
         TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, Rsn.take(&s_link, RSN_V_MESSAGE_3, len, s_other_nonce));
     }
@@ -308,7 +308,7 @@ void test_key_data_with_a_fault_ends_the_link(void)
     static const struct
     {
         const uint8_t *frame;
-        size_t len;
+        embed_word len;
         const char *name;
     } cases[] = {
         {RSN_V_TWO_GROUP_KEYS, sizeof RSN_V_TWO_GROUP_KEYS, "two group keys"},
@@ -320,7 +320,7 @@ void test_key_data_with_a_fault_ends_the_link(void)
         {RSN_V_WRONG_WRAP, sizeof RSN_V_WRONG_WRAP, "another wrap key"},
     };
 
-    for (size_t index = 0u; index < sizeof cases / sizeof cases[0]; index++)
+    for (embed_word index = 0u; index < sizeof cases / sizeof cases[0]; index++)
     {
         setUp();
         (void)TAKE(RSN_V_MESSAGE_1);
@@ -396,7 +396,7 @@ void test_the_end_of_a_link_leaves_no_octet_of_it(void)
 
     join();
     Rsn.end(&s_link);
-    for (size_t at = 0u; at < sizeof s_link; at++)
+    for (embed_word at = 0u; at < sizeof s_link; at++)
     {
         TEST_ASSERT_EQUAL_HEX8(0u, octets[at]);
     }

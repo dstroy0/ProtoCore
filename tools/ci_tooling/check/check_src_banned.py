@@ -338,10 +338,10 @@ def scan_std_headers(argv):
     return hits
 
 
-# Ban #26: embed_index is the type of each offset and each length. The type size_t is as wide as a pointer. Thus one
+# Ban #26: embed_word is the type of each offset and each length. The type size_t is as wide as a pointer. Thus one
 # source gives different code on a 64-bit host and on a 32-bit board.
 _SIZE_TYPE = re.compile(r"\b(?:size_t|ssize_t|ptrdiff_t)\b|\bstd::")
-_SIZE_MSG = "size_t or a std name; use embed_index for an offset or a length, and the types of embed_types.h"
+_SIZE_MSG = "size_t or a std name; use embed_word for an offset or a length, and the types of embed_types.h"
 SIZE_COUNTS = pathlib.Path(__file__).with_name("size_baseline.json")
 # The files of these directories come from a generator or from a dependency.
 _NOT_OURS = ("src/src/", "src/ports/arduino/", "deps/")

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Real-network HTTP/3 interop harness (Linux / POSIX). Runs the library's quic_server as an actual
@@ -33,7 +33,7 @@ static uint32_t monotonic_ms(void)
 static int g_sock;
 
 // quic_server hands each outbound datagram here with the peer to reply to; send it on the socket.
-static void out_sink(void *, const uint8_t *dg, size_t len, const char *ip, uint16_t port)
+static void out_sink(void *, const uint8_t *dg, embed_word len, const char *ip, uint16_t port)
 {
     struct sockaddr_in d;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&d), .bytes = (sizeof d), .val = (uint8_t)(0));
@@ -46,9 +46,9 @@ static void out_sink(void *, const uint8_t *dg, size_t len, const char *ip, uint
 // A completed HTTP/3 request: answer 200 (HEAD would need the body suppressed, which the real
 // PC path does; this bare harness always sends a body).
 static void on_request(void *, uint32_t cid, uint64_t sid, const char *method, const char *path, const char *authority,
-                       const uint8_t *, size_t body_len)
+                       const uint8_t *, embed_word body_len)
 {
-    ([&]() -> size_t {
+    ([&]() -> embed_word {
         static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[h3] ") - 1u), "[h3] "},
                                           MMGR_STR,
                                           {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" ") - 1u), " "},
@@ -69,7 +69,7 @@ static void on_request(void *, uint32_t cid, uint64_t sid, const char *method, c
                         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (b), .cap = MMGR_CARCER_MAX));
 }
 
-static void rng(uint8_t *out, size_t n)
+static void rng(uint8_t *out, embed_word n)
 {
     static int fd = -1;
     if (fd < 0)
@@ -81,7 +81,7 @@ static void rng(uint8_t *out, size_t n)
     }
 }
 
-static size_t load(const char *path, uint8_t *buf, size_t cap)
+static embed_word load(const char *path, uint8_t *buf, embed_word cap)
 {
     const intptr_t f = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
     if (f == -1)
@@ -90,7 +90,7 @@ static size_t load(const char *path, uint8_t *buf, size_t cap)
         protocore_platform_exit(1);
     }
     // The read goes to the end of a file or to the end of the buffer, whichever comes first.
-    size_t n = 0u;
+    embed_word n = 0u;
     while (n < cap)
     {
         const int32_t got = protocore_platform_file_read(f, buf + n, (uint32_t)(cap - n));
@@ -98,7 +98,7 @@ static size_t load(const char *path, uint8_t *buf, size_t cap)
         {
             break;
         }
-        n += (size_t)got;
+        n += (embed_word)got;
     }
     protocore_platform_file_close(f);
     return n;
@@ -111,7 +111,7 @@ int main(int argc, char **argv)
     const char *seed_path = argc > 3 ? argv[3] : "seed.bin";
 
     static uint8_t cert[4096];
-    size_t clen = load(cert_path, cert, sizeof cert);
+    embed_word clen = load(cert_path, cert, sizeof cert);
     uint8_t seed[32];
     load(seed_path, seed, sizeof seed);
 
@@ -141,7 +141,7 @@ int main(int argc, char **argv)
     quic_server_set_out_sink(out_sink, NULL);
     if (!quic_server_begin(port, &cfg, on_request, NULL))
     {
-        ([&]() -> size_t {
+        ([&]() -> embed_word {
             static const mmgr_field spec[] = {
                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("quic_server_begin failed\n") - 1u), "quic_server_begin failed\n"},
                 MMGR_END};
@@ -149,7 +149,7 @@ int main(int argc, char **argv)
         }());
         return 1;
     }
-    ([&]() -> size_t {
+    ([&]() -> embed_word {
         static const mmgr_field spec[] = {
             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("[h3] HTTP/3 listening on UDP ") - 1u),
              "[h3] HTTP/3 listening on UDP "},
@@ -172,7 +172,7 @@ int main(int argc, char **argv)
         {
             char ip[16];
             inet_ntop(AF_INET, &src.sin_addr, ip, sizeof ip);
-            quic_server_ingest(buf, (size_t)n, ip, ntohs(src.sin_port));
+            quic_server_ingest(buf, (embed_word)n, ip, ntohs(src.sin_port));
         }
         quic_server_poll(monotonic_ms()); // always poll (drives PTO retransmission on schedule)
     }

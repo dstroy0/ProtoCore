@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -58,14 +58,14 @@ EMBED_STATIC_ASSERT(sizeof(Tables) <= INFLATE_SCRATCH_SIZE, "bump INFLATE_SCRATC
 typedef struct
 {
     uint8_t *out;      // output buffer (also the back-reference window)
-    size_t outcap;     // capacity
-    size_t outcnt;     // bytes written
+    embed_word outcap; // capacity
+    embed_word outcnt; // bytes written
     const uint8_t *in; // input
-    size_t inlen;
-    size_t incnt;   // bytes consumed
-    int bitbuf;     // bit accumulator (LSB first)
-    int bitcnt;     // bits available in bitbuf
-    embed_bool err; // ran out of input mid-element
+    embed_word inlen;
+    embed_word incnt; // bytes consumed
+    int bitbuf;       // bit accumulator (LSB first)
+    int bitcnt;       // bits available in bitbuf
+    embed_bool err;   // ran out of input mid-element
 } State;
 
 // Pull @p need bits (LSB first). On end-of-input sets s->err and returns 0.
@@ -198,7 +198,7 @@ static InflateResult codes(State *s, const Huffman *lencode, const Huffman *dist
             {
                 return INFLATE_ERR_MALFORMED;
             }
-            size_t dist = (size_t)(Rfc1951V.dist_base[symbol] + bits(s, Rfc1951V.dist_extra[symbol]));
+            embed_word dist = (embed_word)(Rfc1951V.dist_base[symbol] + bits(s, Rfc1951V.dist_extra[symbol]));
             if (s->err)
             {
                 return INFLATE_ERR_MALFORMED;
@@ -237,17 +237,17 @@ static InflateResult stored(State *s)
     {
         return INFLATE_ERR_MALFORMED; // NLEN must be ones-complement of LEN
     }
-    if (s->incnt + (size_t)len > s->inlen)
+    if (s->incnt + (embed_word)len > s->inlen)
     {
         return INFLATE_ERR_MALFORMED;
     }
-    if ((size_t)len > s->outcap - s->outcnt)
+    if ((embed_word)len > s->outcap - s->outcnt)
     {
         return INFLATE_ERR_OVERFLOW;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s->out + s->outcnt, .src = s->in + s->incnt, .bytes = (size_t)len);
-    s->incnt += (size_t)len;
-    s->outcnt += (size_t)len;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s->out + s->outcnt, .src = s->in + s->incnt, .bytes = (embed_word)len);
+    s->incnt += (embed_word)len;
+    s->outcnt += (embed_word)len;
     return INFLATE_OK;
 }
 
@@ -394,12 +394,12 @@ void protocore_inflate_raw(const uint8_t *work)
 {
     (void)work;
     const uint8_t *src = InflateV.raw_args.src;
-    size_t src_len = InflateV.raw_args.src_len;
+    embed_word src_len = InflateV.raw_args.src_len;
     uint8_t *dst = InflateV.raw_args.dst;
-    size_t dst_cap = InflateV.raw_args.dst_cap;
-    size_t *out_len = InflateV.raw_args.out_len;
+    embed_word dst_cap = InflateV.raw_args.dst_cap;
+    embed_word *out_len = InflateV.raw_args.out_len;
     void *scratch = InflateV.raw_args.scratch;
-    size_t scratch_len = InflateV.raw_args.scratch_len;
+    embed_word scratch_len = InflateV.raw_args.scratch_len;
 
     if (scratch_len < INFLATE_SCRATCH_SIZE)
     {

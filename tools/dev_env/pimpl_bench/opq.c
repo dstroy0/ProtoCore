@@ -10,8 +10,8 @@ struct RtStorage
 struct RtInternal
 {
     uint8_t id;
-    size_t head;
-    size_t tail;
+    embed_word head;
+    embed_word tail;
     struct RtStorage *store;
 };
 
@@ -28,18 +28,18 @@ __attribute__((constructor)) static void rt_bind(void)
     }
 }
 
-size_t rt_available(uint8_t slot)
+embed_word rt_available(uint8_t slot)
 {
     const struct RtInternal *restrict c = &s_internal[slot];
-    size_t h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);
-    size_t t = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
+    embed_word h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);
+    embed_word t = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
     return (h - t) & (RT_CAP - 1u);
 }
 
 int rt_read_byte(uint8_t slot, uint8_t *out)
 {
     struct RtInternal *restrict c = &s_internal[slot];
-    size_t t = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
+    embed_word t = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
     if (t == __atomic_load_n(&c->head, __ATOMIC_ACQUIRE))
     {
         return 0;
@@ -49,11 +49,11 @@ int rt_read_byte(uint8_t slot, uint8_t *out)
     return 1;
 }
 
-void rt_produce(uint8_t slot, const uint8_t *src, size_t n)
+void rt_produce(uint8_t slot, const uint8_t *src, embed_word n)
 {
     struct RtInternal *restrict c = &s_internal[slot];
-    size_t h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);
-    for (size_t i = 0; i < n; i++)
+    embed_word h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);
+    for (embed_word i = 0; i < n; i++)
     {
         c->store->buf[h] = src[i];
         h = (h + 1u) & (RT_CAP - 1u);

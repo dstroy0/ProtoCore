@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SenML Pack builders and the Record resolver (services/iot/senml/senml.h).
@@ -36,7 +36,7 @@ static char g_json[512];
 static uint8_t g_bin[512];
 static SenmlResolved g_resolved[8];
 
-static size_t json_build(const SenmlRecord *records, size_t count, size_t cap)
+static embed_word json_build(const SenmlRecord *records, embed_word count, embed_word cap)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_json), .val = (uint8_t)(0), .bytes = (sizeof(g_json)));
     SenmlV.pack.records = records;
@@ -47,7 +47,7 @@ static size_t json_build(const SenmlRecord *records, size_t count, size_t cap)
     return SenmlV.n;
 }
 
-static size_t binary_build(const SenmlRecord *records, size_t count, size_t cap)
+static embed_word binary_build(const SenmlRecord *records, embed_word count, embed_word cap)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_bin), .val = (uint8_t)(0), .bytes = (sizeof(g_bin)));
     SenmlV.pack.records = records;
@@ -59,7 +59,7 @@ static size_t binary_build(const SenmlRecord *records, size_t count, size_t cap)
     return SenmlV.n;
 }
 
-static size_t resolve(const SenmlRecord *records, size_t count)
+static embed_word resolve(const SenmlRecord *records, embed_word count)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_resolved), .val = (uint8_t)(0), .bytes = (sizeof(g_resolved)));
     SenmlV.pack.records = records;
@@ -336,18 +336,18 @@ void test_builders_report_zero_on_a_short_buffer(void)
         .value_kind = SENML_VALUE_NUMBER,
         .value = 23.1,
     }};
-    const size_t whole = json_build(PACK, 1, sizeof(g_json));
+    const embed_word whole = json_build(PACK, 1, sizeof(g_json));
     TEST_ASSERT_TRUE(whole > 0);
-    for (size_t cap = 1; cap <= whole; cap++)
+    for (embed_word cap = 1; cap <= whole; cap++)
     {
         TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, json_build(PACK, 1, cap), "a short buffer must report 0");
         TEST_ASSERT_FALSE(SenmlV.ok);
     }
     TEST_ASSERT_EQUAL_UINT(whole, json_build(PACK, 1, whole + 1));
 
-    const size_t bin_whole = binary_build(PACK, 1, sizeof(g_bin));
+    const embed_word bin_whole = binary_build(PACK, 1, sizeof(g_bin));
     TEST_ASSERT_TRUE(bin_whole > 0);
-    for (size_t cap = 0; cap < bin_whole; cap++)
+    for (embed_word cap = 0; cap < bin_whole; cap++)
     {
         TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, binary_build(PACK, 1, cap), "a short buffer must report 0");
         TEST_ASSERT_FALSE(SenmlV.ok);
@@ -418,7 +418,7 @@ void test_a_time_keeps_its_milliseconds(void)
     TEST_ASSERT_EQUAL_HEX8(0x22, g_bin[2]); // -3 (bt)
     TEST_ASSERT_EQUAL_HEX8(0xFB, g_bin[3]); // a double
     uint64_t wire = 0u;
-    for (size_t i = 0u; i < 8u; i++)
+    for (embed_word i = 0u; i < 8u; i++)
     {
         wire = (wire << 8) | g_bin[4u + i];
     }
@@ -442,14 +442,14 @@ void test_a_large_value_is_a_double(void)
 void test_a_number_that_is_not_finite_is_refused(void)
 {
     const double EACH[3] = {__builtin_nan(""), __builtin_inf(), -__builtin_inf()};
-    for (size_t i = 0u; i < 3u; i++)
+    for (embed_word i = 0u; i < 3u; i++)
     {
         const SenmlRecord PACKS[3] = {
             {.name = "a", .value_kind = SENML_VALUE_NUMBER, .value = EACH[i]},
             {.name = "a", .has_base_time = EMBED_TRUE, .base_time = EACH[i]},
             {.name = "a", .has_time = EMBED_TRUE, .time = EACH[i]},
         };
-        for (size_t k = 0u; k < 3u; k++)
+        for (embed_word k = 0u; k < 3u; k++)
         {
             TEST_ASSERT_EQUAL_UINT(0u, json_build(&PACKS[k], 1, sizeof(g_json)));
             TEST_ASSERT_FALSE(SenmlV.ok);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -182,7 +182,7 @@ typedef struct
     mmgr_span fqdn; ///< "<host>.local", composed once by begin()
     mmgr_span svc;  ///< the MdnsSvc table
     mmgr_span txt;  ///< packed length-prefixed "key=value" strings
-    size_t txt_len;
+    embed_word txt_len;
     mmgr_span tx;        ///< the response
     mmgr_span rd;        ///< the data of one record
     mmgr_span qname;     ///< the name of the question
@@ -269,7 +269,7 @@ static void mdns_mem_bind(uint8_t *work)
 }
 
 /** @brief Service @p i, over the borrow that holds the table. */
-static MdnsSvc *mdns_svc(uint8_t *work, size_t i)
+static MdnsSvc *mdns_svc(uint8_t *work, embed_word i)
 {
     return &((MdnsSvc *)MDNS_SERVICE_CTX(work)->svc.buf)[i];
 }
@@ -286,7 +286,7 @@ EMBED_STATIC_ASSERT(3u * PROTOCORE_MDNS_LABEL_MAX + sizeof(PROTOCORE_MDNS_DOMAIN
 
 // Append @p s to the dotted name in @p out as one more label, and report the new length. The assert above proves the
 // room.
-static size_t name_append(char *out, size_t n, const char *s)
+static embed_word name_append(char *out, embed_word n, const char *s)
 {
     if (s == NULL)
     {
@@ -297,7 +297,7 @@ static size_t name_append(char *out, size_t n, const char *s)
         out[n] = '.';
         n++;
     }
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = PROTOCORE_MDNS_LABEL_MAX);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = PROTOCORE_MDNS_LABEL_MAX);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = out + n, .at = s, .size = len);
     n += len;
     out[n] = '\0';
@@ -307,7 +307,7 @@ static size_t name_append(char *out, size_t n, const char *s)
 // Compose "<a>.<b>.<c>.local" into @p out, which has PROTOCORE_DNS_NAME_MAX octets. It skips a null part.
 static void name_of(char *out, const char *a, const char *b, const char *c)
 {
-    size_t n = name_append(out, 0, a);
+    embed_word n = name_append(out, 0, a);
     n = name_append(out, n, b);
     n = name_append(out, n, c);
     (void)name_append(out, n, PROTOCORE_MDNS_DOMAIN);
@@ -318,9 +318,10 @@ static void name_of(char *out, const char *a, const char *b, const char *c)
 static embed_bool name_is_sound(uint8_t *work, const char *a, const char *b)
 {
     const char *const parts[2] = {a, b != NULL ? b : a};
-    for (size_t i = 0; i < 2u; i++)
+    for (embed_word i = 0; i < 2u; i++)
     {
-        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = parts[i], .cap = PROTOCORE_MDNS_LABEL_MAX);
+        const embed_word len =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = parts[i], .cap = PROTOCORE_MDNS_LABEL_MAX);
         if (len == 0 || len >= PROTOCORE_MDNS_LABEL_MAX)
         {
             return EMBED_FALSE;
@@ -336,15 +337,15 @@ static embed_bool name_is_sound(uint8_t *work, const char *a, const char *b)
 
 // Write one resource record: the owner name, then type / class / ttl / rdlength / rdata. False when
 // the record does not fit the rest of the buffer.
-static embed_bool rr_put(uint8_t *out, size_t cap, size_t *n, const char *owner, uint16_t type, uint16_t cls,
-                         uint32_t ttl, const uint8_t *rdata, size_t rdlen)
+static embed_bool rr_put(uint8_t *out, embed_word cap, embed_word *n, const char *owner, uint16_t type, uint16_t cls,
+                         uint32_t ttl, const uint8_t *rdata, embed_word rdlen)
 {
-    size_t p = *n;
+    embed_word p = *n;
     DnsWireV.text.dotted = owner;
     DnsWireV.text.out = out + p;
     DnsWireV.text.out_cap = cap - p;
     DnsWire.encode(protocore_mdns_service_span());
-    size_t w = DnsWireV.n;
+    embed_word w = DnsWireV.n;
     if (w == 0)
     {
         return EMBED_FALSE;
@@ -382,7 +383,7 @@ static embed_bool rr_put(uint8_t *out, size_t cap, size_t *n, const char *owner,
 
 // The A record for this host, when the interface has an address to advertise. A responder with no
 // address does not answer, because 0.0.0.0 names no host.
-static uint16_t put_a(uint8_t *work, size_t *n)
+static uint16_t put_a(uint8_t *work, embed_word *n)
 {
     Physical.egress_ip(protocore_physical_span());
     uint32_t ip = PhysicalV.u32;
@@ -402,7 +403,7 @@ static uint16_t put_a(uint8_t *work, size_t *n)
 }
 
 // SRV: priority, weight, port, then the target host name (RFC 2782).
-static uint16_t put_srv(uint8_t *work, const MdnsSvc *s, size_t *n)
+static uint16_t put_srv(uint8_t *work, const MdnsSvc *s, embed_word *n)
 {
     uint8_t *rd = MDNS_SERVICE_CTX(work)->rd.buf;
     rd[0] = 0;
@@ -415,7 +416,7 @@ static uint16_t put_srv(uint8_t *work, const MdnsSvc *s, size_t *n)
     DnsWireV.text.out = rd + 6;
     DnsWireV.text.out_cap = MDNS_SERVICE_CTX(work)->rd.cap - 6;
     DnsWire.encode(work); // begin() proved that this name goes on the wire
-    size_t w = DnsWireV.n;
+    embed_word w = DnsWireV.n;
     if (!rr_put(MDNS_SERVICE_CTX(work)->tx.buf, MDNS_SERVICE_CTX(work)->tx.cap, n,
                 mdns_str(MDNS_SERVICE_CTX(work)->inst_name), PROTOCORE_MDNS_T_SRV, PROTOCORE_MDNS_C_FLUSH,
                 PROTOCORE_MDNS_TTL_HOST, rd, 6 + w))
@@ -427,10 +428,10 @@ static uint16_t put_srv(uint8_t *work, const MdnsSvc *s, size_t *n)
 
 // TXT: the packed key=value strings, or one empty string where the service has none. The data of a DNS-SD TXT always
 // has one octet or more (RFC 6763 sec 6.1).
-static uint16_t put_txt(uint8_t *work, size_t *n)
+static uint16_t put_txt(uint8_t *work, embed_word *n)
 {
     const uint8_t *rd = MDNS_SERVICE_CTX(work)->txt.buf;
-    size_t rdlen = MDNS_SERVICE_CTX(work)->txt_len;
+    embed_word rdlen = MDNS_SERVICE_CTX(work)->txt_len;
     if (rdlen == 0)
     {
         MDNS_SERVICE_CTX(work)->rd.buf[0] = 0;
@@ -447,13 +448,13 @@ static uint16_t put_txt(uint8_t *work, size_t *n)
 }
 
 // A PTR whose rdata is one name.
-static uint16_t put_ptr(uint8_t *work, const char *owner, const char *target, size_t *n)
+static uint16_t put_ptr(uint8_t *work, const char *owner, const char *target, embed_word *n)
 {
     DnsWireV.text.dotted = target;
     DnsWireV.text.out = MDNS_SERVICE_CTX(work)->rd.buf;
     DnsWireV.text.out_cap = MDNS_SERVICE_CTX(work)->rd.cap;
     DnsWire.encode(work); // begin() and add_service() proved each part of this name
-    size_t w = DnsWireV.n;
+    embed_word w = DnsWireV.n;
     if (!rr_put(MDNS_SERVICE_CTX(work)->tx.buf, MDNS_SERVICE_CTX(work)->tx.cap, n, owner, PROTOCORE_MDNS_T_PTR,
                 PROTOCORE_MDNS_C_IN, PROTOCORE_MDNS_TTL_SVC, MDNS_SERVICE_CTX(work)->rd.buf, w))
     {
@@ -469,7 +470,7 @@ static embed_bool wants(uint16_t qtype, uint16_t want)
 }
 
 // Append every record this responder owns that answers @p qname / @p qtype, and report how many.
-static uint16_t answer_for(uint8_t *work, const char *qname, uint16_t qtype, size_t *n)
+static uint16_t answer_for(uint8_t *work, const char *qname, uint16_t qtype, embed_word *n)
 {
     uint16_t added = 0;
 
@@ -481,7 +482,7 @@ static uint16_t answer_for(uint8_t *work, const char *qname, uint16_t qtype, siz
         added += put_a(work, n);
     }
 
-    for (size_t i = 0; i < PROTOCORE_MDNS_MAX_SERVICES; i++)
+    for (embed_word i = 0; i < PROTOCORE_MDNS_MAX_SERVICES; i++)
     {
         const MdnsSvc *s = mdns_svc(work, i);
         if (!s->used)
@@ -526,7 +527,7 @@ static uint16_t answer_for(uint8_t *work, const char *qname, uint16_t qtype, siz
 
 // Answer each question the query carries. A response goes back to the group and not to the
 // sender. Thus every resolver on the link updates its cache from it (RFC 6762 sec 6).
-static void mdns_udp_handler(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+static void mdns_udp_handler(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
@@ -546,15 +547,15 @@ static void mdns_udp_handler(const uint8_t *data, size_t len, const struct proto
 
     // The response header: no id to echo, no questions repeated, QR and AA set (RFC 6762 sec 18).
     uint8_t *tx = MDNS_SERVICE_CTX(work)->tx.buf;
-    for (size_t i = 0; i < 12; i++)
+    for (embed_word i = 0; i < 12; i++)
     {
         tx[i] = 0;
     }
     tx[2] = 0x84;
-    size_t n = 12;
+    embed_word n = 12;
 
     uint16_t an = 0;
-    size_t off = 12;
+    embed_word off = 12;
     for (uint16_t q = 0; q < qd; q++)
     {
         DnsWireV.msg.pkt = data;
@@ -623,7 +624,7 @@ void protocore_mdns_service_add_service(uint8_t *work)
     {
         return; // a cut or an empty label would advertise a name that nothing resolves
     }
-    for (size_t i = 0; i < PROTOCORE_MDNS_MAX_SERVICES; i++)
+    for (embed_word i = 0; i < PROTOCORE_MDNS_MAX_SERVICES; i++)
     {
         MdnsSvc *s = mdns_svc(work, i);
         if (s->used)
@@ -652,15 +653,15 @@ void protocore_mdns_service_txt(uint8_t *work)
     }
     mdns_mem_bind(work);
     uint8_t *txt = MDNS_SERVICE_CTX(work)->txt.buf;
-    size_t kl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = MDNS_SERVICE_CTX(work)->txt.cap);
-    size_t vl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = MDNS_SERVICE_CTX(work)->txt.cap);
-    size_t entry = kl + 1 + vl; // "key=value"
+    embed_word kl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = MDNS_SERVICE_CTX(work)->txt.cap);
+    embed_word vl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = MDNS_SERVICE_CTX(work)->txt.cap);
+    embed_word entry = kl + 1 + vl; // "key=value"
     if (kl == 0 || entry > 255 || MDNS_SERVICE_CTX(work)->txt_len + 1 + entry > MDNS_SERVICE_CTX(work)->txt.cap ||
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = key, .cap = kl, .byte = (uint8_t)'=') != NULL)
     {
         return; // RFC 6763 sec 6.4: the first '=' ends the key, and no key is empty
     }
-    size_t n = MDNS_SERVICE_CTX(work)->txt_len;
+    embed_word n = MDNS_SERVICE_CTX(work)->txt_len;
     txt[n] = (uint8_t)entry; // each string carries its own length (RFC 6763 sec 6.1)
     n++;
     EMBED_CALL(proxim.read, ProximusCfg, .dst = txt + n, .at = key, .size = kl);
@@ -690,7 +691,7 @@ void protocore_mdns_service_begin(uint8_t *work)
     }
     label_set(mdns_str(MDNS_SERVICE_CTX(work)->host), hostname);
     name_of(mdns_str(MDNS_SERVICE_CTX(work)->fqdn), mdns_str(MDNS_SERVICE_CTX(work)->host), NULL, NULL);
-    for (size_t i = 0; i < PROTOCORE_MDNS_MAX_SERVICES; i++)
+    for (embed_word i = 0; i < PROTOCORE_MDNS_MAX_SERVICES; i++)
     {
         mdns_svc(work, i)->used = EMBED_FALSE;
     }

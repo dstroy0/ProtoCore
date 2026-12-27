@@ -41,9 +41,9 @@ static char c_cmd[64];
 static uint8_t c_data[96];
 
 // Read one newline-terminated line into out (CR stripped); return its length (0 on timeout).
-static size_t read_line(int cid, char *out, size_t cap)
+static embed_word read_line(int cid, char *out, embed_word cap)
 {
-    size_t o = 0;
+    embed_word o = 0;
     unsigned long deadline = millis() + 3000;
     while (o + 1 < cap && millis() < deadline)
     {
@@ -129,7 +129,7 @@ static void run_session(const char *host)
     TcpClient.send(protocore_tcp_client_span());
 
     char resp[160];
-    size_t r = read_line(cid, resp, sizeof(resp));
+    embed_word r = read_line(cid, resp, sizeof(resp));
     if (r)
     {
         Serial.printf("[gpib] *IDN? -> %s\n", resp);
@@ -146,7 +146,7 @@ static void run_session(const char *host)
     TcpClient.send(protocore_tcp_client_span());
     r = read_line(cid, resp, sizeof(resp));
     const char *ver = nullptr;
-    size_t vlen = 0;
+    embed_word vlen = 0;
     if (protocore_gpib_parse_version(resp, r, &ver, &vlen))
     {
         Serial.printf("[gpib] adapter version %.*s\n", (int)vlen, ver);

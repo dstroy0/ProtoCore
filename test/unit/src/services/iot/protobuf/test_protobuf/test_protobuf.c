@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Protocol Buffers wire codec (services/iot/protobuf/protobuf.h).
@@ -27,7 +27,7 @@ void tearDown(void)
 static uint8_t g_buf[128];
 static uint8_t g_inner[64];
 
-static void writer_open(uint8_t slot, uint8_t *buf, size_t cap)
+static void writer_open(uint8_t slot, uint8_t *buf, embed_word cap)
 {
     ProtobufV.slot = slot;
     ProtobufV.writer.buf = buf;
@@ -35,14 +35,14 @@ static void writer_open(uint8_t slot, uint8_t *buf, size_t cap)
     Protobuf.writer_open(protocore_protobuf_span());
 }
 
-static size_t writer_finish(uint8_t slot)
+static embed_word writer_finish(uint8_t slot)
 {
     ProtobufV.slot = slot;
     Protobuf.writer_finish(protocore_protobuf_span());
     return ProtobufV.n;
 }
 
-static void reader_open(uint8_t slot, const uint8_t *buf, size_t len, size_t pos)
+static void reader_open(uint8_t slot, const uint8_t *buf, embed_word len, embed_word pos)
 {
     ProtobufV.slot = slot;
     ProtobufV.source.buf = buf;
@@ -107,7 +107,7 @@ void test_encoding_document_worked_examples(void)
     ProtobufV.tag.field_number = 1;
     ProtobufV.value.u64 = 150;
     Protobuf.write_uint64(protocore_protobuf_span());
-    const size_t inner_len = writer_finish(1);
+    const embed_word inner_len = writer_finish(1);
     TEST_ASSERT_EQUAL_UINT(3u, inner_len);
 
     writer_open(0, g_buf, sizeof(g_buf));
@@ -139,7 +139,7 @@ void test_base_128_varint(void)
     struct
     {
         uint64_t v;
-        size_t len;
+        embed_word len;
         uint8_t octets[10];
     } static const CASES[] = {
         {0u, 1, {0x00}},
@@ -152,7 +152,7 @@ void test_base_128_varint(void)
         {16384u, 3, {0x80, 0x80, 0x01}},                                                // the first three-octet value
         {UINT64_MAX, 10, {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01}}, // ten octets
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         writer_open(0, g_buf, sizeof(g_buf));
         ProtobufV.value.u64 = CASES[i].v;
@@ -186,7 +186,7 @@ void test_tag_formula_and_wire_type_ids(void)
     {
         uint32_t field;
         uint8_t wt;
-        size_t len;
+        embed_word len;
         uint8_t octets[3];
     } static const CASES[] = {
         {1, PROTOCORE_PROTOBUF_WT_VARINT, 1, {0x08}},       // (1 << 3) | 0
@@ -197,7 +197,7 @@ void test_tag_formula_and_wire_type_ids(void)
         {15, PROTOCORE_PROTOBUF_WT_VARINT, 1, {0x78}},      // the widest one-octet tag
         {16, PROTOCORE_PROTOBUF_WT_VARINT, 2, {0x80, 0x01}} // (16 << 3) = 128. Thus two octets
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         writer_open(0, g_buf, sizeof(g_buf));
         ProtobufV.tag.field_number = CASES[i].field;
@@ -227,13 +227,13 @@ void test_zigzag_table(void)
         {INT64_MAX, UINT64_MAX - 1u},
         {INT64_MIN, UINT64_MAX},
     };
-    for (size_t i = 0; i < sizeof(TABLE) / sizeof(TABLE[0]); i++)
+    for (embed_word i = 0; i < sizeof(TABLE) / sizeof(TABLE[0]); i++)
     {
         // The encoder writes the ZigZag varint behind a tag; the bare varint is what the table names.
         writer_open(0, g_buf, sizeof(g_buf));
         ProtobufV.value.u64 = TABLE[i].encoded;
         Protobuf.write_varint(protocore_protobuf_span());
-        const size_t bare = writer_finish(0);
+        const embed_word bare = writer_finish(0);
 
         writer_open(0, g_inner, sizeof(g_inner));
         ProtobufV.tag.field_number = 1;
@@ -259,7 +259,7 @@ void test_zigzag_table(void)
     } static const TABLE32[] = {
         {0, 0u}, {-1, 1u}, {1, 2u}, {-2, 3u}, {2147483647, 4294967294u}, {-2147483647 - 1, 4294967295u},
     };
-    for (size_t i = 0; i < sizeof(TABLE32) / sizeof(TABLE32[0]); i++)
+    for (embed_word i = 0; i < sizeof(TABLE32) / sizeof(TABLE32[0]); i++)
     {
         ProtobufV.value.u32 = TABLE32[i].encoded;
         Protobuf.zigzag32(protocore_protobuf_span());
@@ -386,7 +386,7 @@ void test_packed_repeated_field(void)
     Protobuf.write_varint(protocore_protobuf_span());
     ProtobufV.value.u64 = 86942;
     Protobuf.write_varint(protocore_protobuf_span());
-    const size_t packed = writer_finish(1);
+    const embed_word packed = writer_finish(1);
     TEST_ASSERT_EQUAL_UINT(6u, packed);
     static const uint8_t ELEMENTS[6] = {0x03, 0x8E, 0x02, 0x9E, 0xA7, 0x05};
     TEST_ASSERT_EQUAL_UINT8_ARRAY(ELEMENTS, g_inner, 6);
@@ -408,7 +408,7 @@ void test_packed_repeated_field(void)
     TEST_ASSERT_EQUAL_UINT(6u, ProtobufV.record.len);
     reader_open(1, ProtobufV.record.data, 6, 0);
     static const uint64_t WANT[3] = {3u, 270u, 86942u};
-    for (size_t i = 0; i < 3; i++)
+    for (embed_word i = 0; i < 3; i++)
     {
         ProtobufV.slot = 1;
         Protobuf.read_varint(protocore_protobuf_span());
@@ -422,7 +422,7 @@ void test_packed_repeated_field(void)
 void test_group_and_unassigned_wire_types_are_refused(void)
 {
     static const uint8_t WT[] = {PROTOCORE_PROTOBUF_WT_SGROUP, PROTOCORE_PROTOBUF_WT_EGROUP, 6, 7};
-    for (size_t i = 0; i < sizeof(WT) / sizeof(WT[0]); i++)
+    for (embed_word i = 0; i < sizeof(WT) / sizeof(WT[0]); i++)
     {
         const uint8_t rec[3] = {(uint8_t)((1u << 3) | WT[i]), 0x00, 0x00};
         reader_open(0, rec, sizeof(rec), 0);
@@ -525,7 +525,7 @@ void test_a_message_walks_record_by_record(void)
     ProtobufV.tag.field_number = 3;
     ProtobufV.value.flag = EMBED_TRUE;
     Protobuf.write_bool(protocore_protobuf_span());
-    const size_t total = writer_finish(0);
+    const embed_word total = writer_finish(0);
     TEST_ASSERT_EQUAL_UINT(3u + 9u + 2u, total);
 
     reader_open(0, g_buf, total, 0);
@@ -561,7 +561,7 @@ static void (*const APPEND[APPENDS])(uint8_t *) = {protocore_protobuf_write_uint
                                                    protocore_protobuf_write_fixed32, protocore_protobuf_write_fixed64,
                                                    protocore_protobuf_write_float,   protocore_protobuf_write_double,
                                                    protocore_protobuf_write_bytes,   protocore_protobuf_write_string};
-static const size_t TAKES[APPENDS] = {2u, 2u, 2u, 2u, 5u, 9u, 5u, 9u, 4u, 4u};
+static const embed_word TAKES[APPENDS] = {2u, 2u, 2u, 2u, 5u, 9u, 5u, 9u, 4u, 4u};
 
 static void one_of_each_value(void)
 {
@@ -581,9 +581,9 @@ static void one_of_each_value(void)
 void test_each_record_needs_its_whole_length(void)
 {
     one_of_each_value();
-    for (size_t k = 0u; k < APPENDS; k++)
+    for (embed_word k = 0u; k < APPENDS; k++)
     {
-        for (size_t cap = 0u; cap <= TAKES[k]; cap++)
+        for (embed_word cap = 0u; cap <= TAKES[k]; cap++)
         {
             writer_open(0, g_buf, cap);
             APPEND[k](protocore_protobuf_span());
@@ -596,14 +596,14 @@ void test_each_record_needs_its_whole_length(void)
     }
     TEST_ASSERT_EQUAL_UINT(0u, writer_finish(PROTOCORE_PROTOBUF_SLOTS));
 
-    // An empty payload has only a length octet. A length near the end of size_t does not wrap the bound.
+    // An empty payload has only a length octet. A length near the end of embed_word does not wrap the bound.
     writer_open(0, g_buf, 2u);
     ProtobufV.value.len = 0u;
     Protobuf.write_bytes(protocore_protobuf_span());
     TEST_ASSERT_TRUE(ProtobufV.ok);
     TEST_ASSERT_EQUAL_UINT(2u, writer_finish(0));
     writer_open(0, g_buf, sizeof(g_buf));
-    ProtobufV.value.len = SIZE_MAX - 4u;
+    ProtobufV.value.len = PROTOCORE_WORD_MAX - 4u;
     Protobuf.write_bytes(protocore_protobuf_span());
     TEST_ASSERT_FALSE(ProtobufV.ok);
 }
@@ -613,7 +613,7 @@ void test_a_field_number_out_of_its_range_is_refused(void)
 {
     static const uint32_t NUMBER[4] = {1u, 0x1FFFFFFFu, 0u, 0x20000000u};
     one_of_each_value();
-    for (size_t k = 0u; k < 4u; k++)
+    for (embed_word k = 0u; k < 4u; k++)
     {
         writer_open(0, g_buf, sizeof(g_buf));
         ProtobufV.tag.field_number = NUMBER[k];

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the AMQP 0-9-1 frame codec (services/iot/amqp/amqp.h).
@@ -119,7 +119,7 @@ void test_frame_end_is_checked_before_decoding(void)
     AmqpV.payload.data = PAYLOAD;
     AmqpV.payload.len = sizeof(PAYLOAD);
     Amqp.build_frame(amqp_work);
-    size_t n = AmqpV.n;
+    embed_word n = AmqpV.n;
 
     AmqpV.in.buf = buf;
     AmqpV.in.len = n;
@@ -155,13 +155,13 @@ void test_frame_round_trip_and_consumed(void)
     AmqpV.payload.data = PAYLOAD;
     AmqpV.payload.len = sizeof(PAYLOAD);
     Amqp.build_frame(amqp_work);
-    size_t first = AmqpV.n;
+    embed_word first = AmqpV.n;
 
     // a second frame right behind it. Thus the consumed count has something to be wrong about
     AmqpV.out.buf = buf + first;
     AmqpV.out.cap = sizeof(buf) - first;
     Amqp.build_heartbeat(amqp_work);
-    size_t total = first + AmqpV.n;
+    embed_word total = first + AmqpV.n;
 
     AmqpV.in.buf = buf;
     AmqpV.in.len = total;
@@ -194,9 +194,9 @@ void test_partial_frame_is_not_parsed(void)
     AmqpV.payload.data = PAYLOAD;
     AmqpV.payload.len = sizeof(PAYLOAD);
     Amqp.build_frame(amqp_work);
-    size_t n = AmqpV.n;
+    embed_word n = AmqpV.n;
 
-    for (size_t shorter = 0; shorter < n; shorter++)
+    for (embed_word shorter = 0; shorter < n; shorter++)
     {
         AmqpV.in.buf = buf;
         AmqpV.in.len = shorter;
@@ -260,7 +260,7 @@ void test_method_round_trip_over_the_class_table(void)
         {90, 10, 1}, // tx.select
     };
     static const uint8_t ARGS[] = {0x11, 0x22, 0x33};
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t buf[32];
         AmqpV.out.buf = buf;
@@ -272,7 +272,7 @@ void test_method_round_trip_over_the_class_table(void)
         AmqpV.method.args_len = sizeof(ARGS);
         Amqp.build_method(amqp_work);
         TEST_ASSERT_TRUE(AmqpV.ok);
-        size_t n = AmqpV.n;
+        embed_word n = AmqpV.n;
 
         // scrub the handle. Thus a value that stays is a value that the parse wrote
         AmqpV.method.class_id = 0;
@@ -357,7 +357,7 @@ void test_amqp091_content_header_layout(void)
     // and the whole thing parses back as one frame
     AmqpV.in.buf = buf;
     AmqpV.in.len = AmqpV.n;
-    size_t built = AmqpV.n;
+    embed_word built = AmqpV.n;
     Amqp.parse_frame(amqp_work);
     TEST_ASSERT_TRUE(AmqpV.ok);
     TEST_ASSERT_EQUAL_UINT(AMQP_FRAME_HEADER, AmqpV.frame.type);

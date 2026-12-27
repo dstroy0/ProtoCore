@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,7 +15,7 @@
 
 EMBED_BEGIN_DECLS
 
-size_t protocore_wave_encode_psid(uint32_t psid, uint8_t *out, size_t cap)
+embed_word protocore_wave_encode_psid(uint32_t psid, uint8_t *out, embed_word cap)
 {
     // P-encoding: the number of leading 1 bits in the first octet gives the length. The 4-octet form
     // spends its top four bits on that tag. Thus it carries 28 value bits and no more.
@@ -64,7 +64,7 @@ size_t protocore_wave_encode_psid(uint32_t psid, uint8_t *out, size_t cap)
     return 4;
 }
 
-size_t protocore_wave_decode_psid(const uint8_t *in, size_t len, uint32_t *psid)
+embed_word protocore_wave_decode_psid(const uint8_t *in, embed_word len, uint32_t *psid)
 {
     if (!in || len < 1 || !psid)
     {
@@ -106,7 +106,8 @@ size_t protocore_wave_decode_psid(const uint8_t *in, size_t len, uint32_t *psid)
     return 0;
 }
 
-size_t protocore_wsmp_build(uint32_t psid, const uint8_t *payload, size_t payload_len, uint8_t *out, size_t cap)
+embed_word protocore_wsmp_build(uint32_t psid, const uint8_t *payload, embed_word payload_len, uint8_t *out,
+                                embed_word cap)
 {
     if (!out || (payload_len && !payload) || payload_len > 255)
     {
@@ -116,9 +117,9 @@ size_t protocore_wsmp_build(uint32_t psid, const uint8_t *payload, size_t payloa
     {
         return 0;
     }
-    size_t i = 0;
+    embed_word i = 0;
     out[i++] = WSMP_VERSION; // version/subtype (low nibble = version)
-    size_t p = protocore_wave_encode_psid(psid, out + i, cap - i);
+    embed_word p = protocore_wave_encode_psid(psid, out + i, cap - i);
     if (!p)
     {
         return 0;
@@ -137,7 +138,7 @@ size_t protocore_wsmp_build(uint32_t psid, const uint8_t *payload, size_t payloa
     return i;
 }
 
-embed_bool protocore_wsmp_parse(const uint8_t *frame, size_t len, WsmpFrame *out)
+embed_bool protocore_wsmp_parse(const uint8_t *frame, embed_word len, WsmpFrame *out)
 {
     if (!frame || !out || len < 3)
     {
@@ -148,12 +149,12 @@ embed_bool protocore_wsmp_parse(const uint8_t *frame, size_t len, WsmpFrame *out
         return EMBED_FALSE;
     }
     uint32_t psid = 0;
-    size_t p = protocore_wave_decode_psid(frame + 1, len - 1, &psid);
+    embed_word p = protocore_wave_decode_psid(frame + 1, len - 1, &psid);
     if (!p)
     {
         return EMBED_FALSE;
     }
-    size_t off = 1 + p;
+    embed_word off = 1 + p;
     if (off + 1 > len)
     {
         return EMBED_FALSE;
@@ -169,14 +170,14 @@ embed_bool protocore_wsmp_parse(const uint8_t *frame, size_t len, WsmpFrame *out
     return EMBED_TRUE;
 }
 
-size_t protocore_wave_1609dot2_wrap(uint8_t content_type, const uint8_t *payload, size_t payload_len, uint8_t *out,
-                                    size_t cap)
+embed_word protocore_wave_1609dot2_wrap(uint8_t content_type, const uint8_t *payload, embed_word payload_len,
+                                        uint8_t *out, embed_word cap)
 {
     if (!out || (payload_len && !payload))
     {
         return 0;
     }
-    size_t n = 2 + payload_len;
+    embed_word n = 2 + payload_len;
     if (n > cap)
     {
         return 0;

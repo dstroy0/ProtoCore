@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -210,8 +210,8 @@ embed_bool protocore_comp_s2c_active(uint8_t *work, uint8_t i)
     return i < MAX_SSH_CONNS && COMP_CTX(work)->comp[i].s2c_active;
 }
 
-int protocore_comp_s2c(uint8_t *work, uint8_t i, const uint8_t *src, size_t src_len, uint8_t *dst, size_t dst_cap,
-                       size_t *out_len)
+int protocore_comp_s2c(uint8_t *work, uint8_t i, const uint8_t *src, embed_word src_len, uint8_t *dst,
+                       embed_word dst_cap, embed_word *out_len)
 {
     if (i >= MAX_SSH_CONNS || !COMP_CTX(work)->comp[i].s2c_active)
     {
@@ -227,7 +227,8 @@ embed_bool protocore_comp_c2s_active(uint8_t *work, uint8_t i)
     return i < MAX_SSH_CONNS && COMP_CTX(work)->comp[i].c2s_active;
 }
 
-int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, size_t src_len, uint8_t **text, size_t *text_len)
+int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, embed_word src_len, uint8_t **text,
+                       embed_word *text_len)
 {
     if (i >= MAX_SSH_CONNS || !COMP_CTX(work)->comp[i].c2s_active)
     {

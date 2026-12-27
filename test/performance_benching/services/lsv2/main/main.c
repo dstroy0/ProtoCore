@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2): the
@@ -36,7 +36,7 @@ void dbench_run(void)
     // A 256-byte payload for a bulk framing pass (e.g. a C_FL file-data block): exercises the
     // header write + memcpy throughput the framer is dominated by for real transfers.
     static uint8_t big_payload[256];
-    for (size_t i = 0; i < sizeof(big_payload); i++)
+    for (embed_word i = 0; i < sizeof(big_payload); i++)
     {
         big_payload[i] = (uint8_t)i;
     }
@@ -44,7 +44,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("lsv2");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile uint8_t bsink = 0;
 
         // ── request builders (cheap: header write + a small copy) ──────────────────────────────
@@ -63,7 +63,7 @@ void dbench_run(void)
         // ── parse + response readers ───────────────────────────────────────────────────────────
         {
             Lsv2Telegram t;
-            size_t consumed = 0;
+            embed_word consumed = 0;
             DBENCH_OP("protocore_lsv2_parse S_RI", 200000,
                       sink += protocore_lsv2_parse(sri_frame, sizeof(sri_frame), &t, &consumed) ? consumed : 0);
         }

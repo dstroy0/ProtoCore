@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -84,7 +84,7 @@ static uint32_t crc_start(const protocore_crc_params *p)
 }
 
 // Fold len octets at data into the running register crc.
-static uint32_t crc_fold(const protocore_crc_params *p, uint32_t crc, const uint8_t *data, size_t len)
+static uint32_t crc_fold(const protocore_crc_params *p, uint32_t crc, const uint8_t *data, embed_word len)
 {
     if (!p || (!data && len))
     {
@@ -94,7 +94,7 @@ static uint32_t crc_fold(const protocore_crc_params *p, uint32_t crc, const uint
     const uint32_t m = crc_mask(width);
     const uint32_t top = 1u << (width - 1);
 
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         uint8_t b = p->refin ? crc_rev8(data[i]) : data[i];
         crc ^= ((uint32_t)b) << (width - 8);

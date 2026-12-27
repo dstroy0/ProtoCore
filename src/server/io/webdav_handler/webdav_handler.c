@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -53,7 +53,7 @@ typedef struct
     embed_bool error;   ///< a write (or the open) failed.
     embed_bool existed; ///< target existed before this PUT (204 vs 201).
     embed_bool locked;  ///< a lock blocked this PUT: consume the body but write nothing, then answer 423.
-    size_t written;     ///< bytes written so far.
+    embed_word written; ///< bytes written so far.
 } DavPut;
 #endif // PROTOCORE_ENABLE_STREAM_BODY
 
@@ -146,21 +146,21 @@ static int dav_root(uint8_t *work)
 }
 
 // Remove the first octets of each @p run in @p path until only its last octet stays, where @p run is "//" or "/./".
-static void dav_path_drop(char *path, const char *run, size_t run_len)
+static void dav_path_drop(char *path, const char *run, embed_word run_len)
 {
-    size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
+    embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
     char *at = path;
     while (at != NULL)
     {
-        const size_t rest = len - (size_t)(at - path);
-        // Explicit cast takes the const from the result. The text is the buffer of the caller.
-        at = (char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = rest + 1u, .other = run,
-                                        .other_cap = run_len + 1u, .ci = EMBED_FALSE);
+        const embed_word rest = len - (embed_word)(at - path);
+        const char *const found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = rest + 1u, .other = run,
+                                             .other_cap = run_len + 1u, .ci = EMBED_FALSE);
+        at = (found != NULL) ? at + (found - at) : NULL;
         if (at != NULL)
         {
-            const size_t drop = run_len - 1u;
+            const embed_word drop = run_len - 1u;
             EMBED_CALL(memor.move_down, MemoriaCfg, .dst = at, .src = at + drop,
-                       .bytes = len + 1u - (size_t)(at - path) - drop);
+                       .bytes = len + 1u - (embed_word)(at - path) - drop);
             len -= drop;
         }
     }
@@ -172,7 +172,7 @@ static void dav_path_plain(char *path)
 {
     dav_path_drop(path, "//", sizeof("//") - 1u);
     dav_path_drop(path, "/./", sizeof("/./") - 1u);
-    size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
+    embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
     if (len > 1u && path[len - 1u] == '.' && path[len - 2u] == '/')
     {
         len--;
@@ -188,7 +188,7 @@ static void dav_path_plain(char *path)
 // compare does too.
 static embed_bool dav_path_under(const char *parent, const char *child)
 {
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = parent, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = parent, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
     if (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = parent, .other = child, .cap = len, .ci = EMBED_TRUE) != len)
     {
         return EMBED_FALSE;
@@ -198,9 +198,9 @@ static embed_bool dav_path_under(const char *parent, const char *child)
 
 // Join an FS root and a subpath into @p out (the separator handling serve_static_request uses).
 // Returns false on overflow.
-static embed_bool dav_join(const char *root, const char *sub, char *out, size_t cap)
+static embed_bool dav_join(const char *root, const char *sub, char *out, embed_word cap)
 {
-    size_t rlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = root, .cap = MAX_PATH_LEN);
+    embed_word rlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = root, .cap = MAX_PATH_LEN);
     embed_bool root_slash = (rlen > 0 && root[rlen - 1] == '/');
     if (root_slash && sub[0] == '/')
     {
@@ -208,7 +208,7 @@ static embed_bool dav_join(const char *root, const char *sub, char *out, size_t 
     }
     embed_bool sub_slash = (sub[0] == '/');
     const char *sep = (root_slash || sub_slash) ? "" : "/";
-    size_t sb_out = 0;
+    embed_word sb_out = 0;
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = root);
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = sep);
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = sub);
@@ -217,7 +217,7 @@ static embed_bool dav_join(const char *root, const char *sub, char *out, size_t 
 }
 
 // The octets of the mount prefix of @p r. dav() ends each pattern with a '*', and the prefix is the text before it.
-static size_t dav_prefix_len(const HttpRoute *r)
+static embed_word dav_prefix_len(const HttpRoute *r)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN) - 1u;
 }
@@ -228,7 +228,7 @@ static size_t dav_prefix_len(const HttpRoute *r)
 //
 // It is the single source of the path check. The request handler and the streaming-PUT begin hook share it. Each of
 // them calls it after Http.path_matches(). Thus @p reqpath has the prefix.
-static int dav_resolve_path(const HttpRoute *r, const char *reqpath, char *out, size_t cap)
+static int dav_resolve_path(const HttpRoute *r, const char *reqpath, char *out, embed_word cap)
 {
     const char *const sub = reqpath + dav_prefix_len(r);
     char *const plain = WEBDAV_HANDLER_CTX(protocore_webdav_handler_span())->plain;
@@ -274,7 +274,7 @@ static embed_bool dav_write_blocked(uint8_t *work, HttpReq *req, const char *pat
 static embed_bool dav_asks_shared(HttpReq *req)
 {
     const char *const body = (const char *)req->body; // Explicit cast reads the body as text
-    const size_t cap = req->body_len + 1u;
+    const embed_word cap = req->body_len + 1u;
     const char *const open = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = body, .cap = cap, .other = DAV_LOCKSCOPE,
                                         .other_cap = sizeof(DAV_LOCKSCOPE), .ci = EMBED_FALSE);
     if (open == NULL)
@@ -283,18 +283,18 @@ static embed_bool dav_asks_shared(HttpReq *req)
     }
     const char *const inside = open + sizeof(DAV_LOCKSCOPE) - 1u;
     const char *const close =
-        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = inside, .cap = cap - (size_t)(inside - body),
+        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = inside, .cap = cap - (embed_word)(inside - body),
                    .other = DAV_LOCKSCOPE, .other_cap = sizeof(DAV_LOCKSCOPE), .ci = EMBED_FALSE);
     if (close == NULL)
     {
         return EMBED_FALSE;
     }
-    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = inside, .cap = (size_t)(close - inside), .other = "shared",
-                      .other_cap = sizeof("shared"), .ci = EMBED_FALSE);
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = inside, .cap = (embed_word)(close - inside),
+                      .other = "shared", .other_cap = sizeof("shared"), .ci = EMBED_FALSE);
 }
 
 // Extract the token from a Lock-Token Coded-URL ("<opaquelocktoken:...>") into @p out; false if malformed.
-static embed_bool dav_coded_url_token(const char *coded, char *out, size_t cap)
+static embed_bool dav_coded_url_token(const char *coded, char *out, embed_word cap)
 {
     const char *lt = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = coded, .cap = MAX_VAL_LEN, .other = "<",
                                 .other_cap = sizeof("<"), .ci = EMBED_FALSE);
@@ -302,13 +302,13 @@ static embed_bool dav_coded_url_token(const char *coded, char *out, size_t cap)
     {
         return EMBED_FALSE;
     }
-    const char *gt = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = lt, .cap = MAX_VAL_LEN - (size_t)(lt - coded),
+    const char *gt = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = lt, .cap = MAX_VAL_LEN - (embed_word)(lt - coded),
                                 .other = ">", .other_cap = sizeof(">"), .ci = EMBED_FALSE);
     if (!gt)
     {
         return EMBED_FALSE;
     }
-    size_t n = (size_t)(gt - lt - 1);
+    embed_word n = (embed_word)(gt - lt - 1);
     if (n + 1 > cap)
     {
         return EMBED_FALSE;
@@ -416,7 +416,7 @@ static embed_bool dav_stream_put_begin(HttpReq *req)
     return EMBED_FALSE;
 }
 
-static void dav_stream_put_data(HttpReq *req, const uint8_t *data, size_t len)
+static void dav_stream_put_data(HttpReq *req, const uint8_t *data, embed_word len)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
@@ -449,9 +449,9 @@ void dav(const char *url_prefix, const protocore_mnt_backend *file_sys, const ch
     uint8_t *work = protocore_webdav_handler_span();
     // The pattern is the prefix with one '*' at its end. A prefix that does not fit takes no route.
     char pat[MAX_PATH_LEN];
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = url_prefix, .cap = MAX_PATH_LEN);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = url_prefix, .cap = MAX_PATH_LEN);
     const embed_bool has_wildcard = (embed_bool)(n > 0 && url_prefix[n - 1] == '*');
-    size_t at =
+    embed_word at =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = pat, .cap = sizeof(pat), .at = 0, .text = url_prefix);
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = pat, .cap = sizeof(pat), .at = at,
                     .text = has_wildcard ? "" : "*");
@@ -501,7 +501,7 @@ static void dav_send_status(uint8_t slot_id, int code, const char *extra_headers
     embed_bool keep;
     const char *cl = protocore_resp_conn_hdr(slot_id, &keep);
     char header[RESP_HDR_BUF_SIZE];
-    size_t sb_header = 0;
+    embed_word sb_header = 0;
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "HTTP/1.1 ");
     sb_header = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
@@ -530,7 +530,7 @@ static void dav_send_status(uint8_t slot_id, int code, const char *extra_headers
         protocore_resp_head_refuse(slot_id);
         return;
     }
-    const embed_bool sent = protocore_resp_head(slot_id, header, (size_t)hlen, EMBED_TRUE);
+    const embed_bool sent = protocore_resp_head(slot_id, header, (embed_word)hlen, EMBED_TRUE);
     protocore_resp_end(slot_id, code, 0, (embed_bool)(keep && sent), /*pre_flushed=*/EMBED_TRUE);
 }
 
@@ -596,7 +596,7 @@ void protocore_dav_try_serve_dav(uint8_t *work)
 
 // Writes one PROPFIND response entry for each child of the open directory d, after the entries at len. The listing
 // stops at the end of the directory, at PROTOCORE_WEBDAV_MAX_ENTRIES, or when the buffer is full. Gives the new length.
-static size_t dav_list_children(uint8_t *work, int d, size_t cap, size_t len, const char *self_href)
+static embed_word dav_list_children(uint8_t *work, int d, embed_word cap, embed_word len, const char *self_href)
 {
     int count = 0;
     embed_bool more = EMBED_TRUE;
@@ -617,7 +617,7 @@ static size_t dav_list_children(uint8_t *work, int d, size_t cap, size_t len, co
         // The href of a child is the href of the collection and the name with its escapes (RFC 4918 sec 8.3). The two
         // octets at the end of the buffer are for the '/' of a collection and the NUL.
         char chref[MAX_PATH_LEN + 80];
-        size_t at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = chref, .src = self_href, .cap = sizeof(chref));
+        embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = chref, .src = self_href, .cap = sizeof(chref));
         const char *const child = WEBDAV_HANDLER_CTX(work)->child;
         HexV.io.text = child;
         // Explicit casts narrow the two lengths, which the two buffers bound
@@ -630,7 +630,7 @@ static size_t dav_list_children(uint8_t *work, int d, size_t cap, size_t len, co
         {
             continue; // a name past the longest URL that a request can have: no client can ask for it
         }
-        at += (size_t)HexV.i32; // Explicit cast widens the length, which the test above holds at zero or more
+        at += (embed_word)HexV.i32; // Explicit cast widens the length, which the test above holds at zero or more
         chref[at] = cst.is_dir ? '/' : '\0';
         chref[at + 1u] = '\0';
         char cmtbuf[40];
@@ -638,7 +638,7 @@ static size_t dav_list_children(uint8_t *work, int d, size_t cap, size_t len, co
         FileServingV.http_rfc1123_args.out = cmtbuf;
         FileServingV.http_rfc1123_args.cap = sizeof(cmtbuf);
         FileServing.http_rfc1123(protocore_file_serving_span());
-        const size_t before = len;
+        const embed_word before = len;
         len = Webdav.ms_entry(work, WEBDAV_HANDLER_CTX(work)->buf, cap, len, chref, cst.is_dir, (uint32_t)cst.size,
                               cmtbuf, cst.is_dir ? "" : mime_type(WEBDAV_HANDLER_CTX(work)->child));
         more = len != before; // an entry that does not fit stops the listing
@@ -651,8 +651,8 @@ static size_t dav_list_children(uint8_t *work, int d, size_t cap, size_t len, co
 static void dav_lock_answer(uint8_t *work, uint8_t slot_id, const DavLock *lock, int status)
 {
     char *const out = WEBDAV_HANDLER_CTX(work)->buf;
-    const size_t cap = sizeof(WEBDAV_HANDLER_CTX(work)->buf);
-    size_t at = 0;
+    const embed_word cap = sizeof(WEBDAV_HANDLER_CTX(work)->buf);
+    embed_word at = 0;
     at = EMBED_CALL(
         verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at,
         .text = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:prop "
@@ -674,8 +674,8 @@ static void dav_lock_answer(uint8_t *work, uint8_t slot_id, const DavLock *lock,
     (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = at);
     // RFC 4918 §10.5: Lock-Token uses a Coded-URL (angle-bracketed).
     char *const coded = WEBDAV_HANDLER_CTX(work)->coded;
-    const size_t coded_cap = sizeof(WEBDAV_HANDLER_CTX(work)->coded);
-    size_t n = 0;
+    const embed_word coded_cap = sizeof(WEBDAV_HANDLER_CTX(work)->coded);
+    embed_word n = 0;
     n = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = coded, .cap = coded_cap, .at = n, .text = "<");
     n = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = coded, .cap = coded_cap, .at = n, .text = lock->token);
     n = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = coded, .cap = coded_cap, .at = n, .text = ">");
@@ -735,8 +735,8 @@ static void dav_lock_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const
     RngV.fill_args.len = sizeof(drawn);
     Rng.fill(protocore_rng_span());
     char *const token = WEBDAV_HANDLER_CTX(work)->token;
-    const size_t cap = sizeof(WEBDAV_HANDLER_CTX(work)->token);
-    size_t at = 0;
+    const embed_word cap = sizeof(WEBDAV_HANDLER_CTX(work)->token);
+    embed_word at = 0;
     at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = token, .cap = cap, .at = at, .text = "opaquelocktoken:");
     at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = token, .cap = cap, .at = at, .val = Clock.ms ^ drawn,
                     .min = 8);
@@ -802,7 +802,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
     dav_root_select(work, r);
 
     // The mount prefix and the FS root, which COPY and MOVE use to resolve the Destination.
-    const size_t plen = dav_prefix_len(r);
+    const embed_word plen = dav_prefix_len(r);
     MntV.args.id = r->mnt_id;
     Mnt.root_of(work);
     const char *root = MntV.text;
@@ -1171,7 +1171,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         // Self href: the request path, with a '/' at the end for a collection.
         // The request path has 1 to MAX_PATH_LEN - 1 octets. Thus the '/' and the NUL have room behind it.
         char self_href[MAX_PATH_LEN + 2];
-        const size_t sl =
+        const embed_word sl =
             EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = self_href, .src = req->path, .cap = MAX_PATH_LEN);
         if (isdir && self_href[sl - 1] != '/')
         {
@@ -1179,9 +1179,9 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             self_href[sl + 1] = '\0';
         }
 
-        size_t cap = sizeof(WEBDAV_HANDLER_CTX(work)->buf);
-        size_t len = 0;
-        size_t webdav_n = Webdav.ms_begin(work, WEBDAV_HANDLER_CTX(work)->buf, cap, len);
+        embed_word cap = sizeof(WEBDAV_HANDLER_CTX(work)->buf);
+        embed_word len = 0;
+        embed_word webdav_n = Webdav.ms_begin(work, WEBDAV_HANDLER_CTX(work)->buf, cap, len);
         len = webdav_n;
         char mt[40];
         FileServingV.http_rfc1123_args.epoch = mtime;
@@ -1227,10 +1227,10 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             dav_send_status(slot_id, 404, "");
             return;
         }
-        size_t webdav_n =
+        embed_word webdav_n =
             Webdav.proppatch_ms(work, WEBDAV_HANDLER_CTX(work)->buf, sizeof(WEBDAV_HANDLER_CTX(work)->buf), req->path,
                                 (const char *)req->body, req->body_len);
-        size_t n = webdav_n;
+        embed_word n = webdav_n;
         if (!n)
         {
             dav_send_status(slot_id, 507, ""); // Insufficient Storage: response did not fit the buffer

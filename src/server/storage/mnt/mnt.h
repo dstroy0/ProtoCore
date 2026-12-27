@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -86,8 +86,8 @@ typedef struct
 typedef struct protocore_mnt_backend
 {
     int (*open)(const char *path, int mode);                       ///< -> handle (>=0) or -1.
-    int (*read)(int handle, void *buf, size_t n);                  ///< bytes read, or -1.
-    int (*write)(int handle, const void *buf, size_t n);           ///< bytes written, or -1.
+    int (*read)(int handle, void *buf, embed_word n);              ///< bytes read, or -1.
+    int (*write)(int handle, const void *buf, embed_word n);       ///< bytes written, or -1.
     void (*close)(int handle);                                     ///< release a file OR directory handle.
     embed_bool (*seek)(int handle, uint64_t off);                  ///< absolute seek; false if unsupported.
     long (*size)(const char *path);                                ///< file size, or -1 if absent.
@@ -99,7 +99,7 @@ typedef struct protocore_mnt_backend
     embed_bool (*stat)(const char *path, protocore_mnt_stat *out); ///< fill @p out for @p path; false if absent.
     int (*opendir)(const char *path);                              ///< -> directory handle (>=0) or -1.
     /** @brief Next entry: facts into @p out, name into @p name (NUL-terminated). False at end. */
-    embed_bool (*readdir)(int handle, protocore_mnt_stat *out, char *name, size_t name_cap);
+    embed_bool (*readdir)(int handle, protocore_mnt_stat *out, char *name, embed_word name_cap);
     /**
      * @brief Push everything written to @p handle past the backend's own buffering, and report
      *        whether it got there. May be NULL when the backend cannot promise it.

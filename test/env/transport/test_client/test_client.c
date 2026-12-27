@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -177,7 +177,7 @@ void test_send_reaches_the_wire()
     TcpClientV.io.len = 16;
     TcpClient.send(protocore_tcp_client_span());
     TEST_ASSERT_TRUE(TcpClientV.ok);
-    size_t n = 0;
+    embed_word n = 0;
     const uint8_t *sent = protocore_net_host_sent(&n);
     TEST_ASSERT_EQUAL_size_t(16, n);
     TEST_ASSERT_EQUAL_INT(
@@ -225,7 +225,7 @@ void test_received_bytes_buffer_and_drain()
     TcpClientV.io.buf = buf;
     TcpClientV.io.cap = sizeof(buf);
     TcpClient.read(protocore_tcp_client_span());
-    size_t got = TcpClientV.n;
+    embed_word got = TcpClientV.n;
     TEST_ASSERT_EQUAL_size_t(sizeof(body) - 1, got);
     TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (body), .other = (buf), .bytes = (got))));
     TcpClientV.cid = cid;

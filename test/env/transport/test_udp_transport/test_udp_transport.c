@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -24,13 +24,13 @@ static const protocore_ip *addr(const char *s)
 
 static int g_calls = 0;
 static char g_last[64];
-static size_t g_last_len = 0;
-static size_t g_whole_len = 0; // the length of the datagram, also where g_last has a part of it
+static embed_word g_last_len = 0;
+static embed_word g_whole_len = 0; // the length of the datagram, also where g_last has a part of it
 static char g_src_ip[16];
 static uint16_t g_src_port = 0;
 static void *g_ctx_seen = NULL;
 
-static void on_datagram(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+static void on_datagram(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     g_calls++;
     g_ctx_seen = ctx;
@@ -45,21 +45,21 @@ static void on_datagram(const uint8_t *data, size_t len, const struct protocore_
     UdpListener.peer_addr(protocore_udp_listener_span());
 }
 
-static void inject(uint16_t port, const char *src_ip, uint16_t src_port, const uint8_t *data, size_t len)
+static void inject(uint16_t port, const char *src_ip, uint16_t src_port, const uint8_t *data, embed_word len)
 {
-    protocore_net_host_udp_deliver(port, src_ip, src_port, (void *)(uintptr_t)data, (uint16_t)len);
+    protocore_net_host_udp_deliver(port, src_ip, src_port, (void *)(embed_address)data, (uint16_t)len);
     UdpListener.poll(protocore_udp_listener_span());
 }
 
-static size_t sent_len(void)
+static embed_word sent_len(void)
 {
-    size_t n = protocore_net_host_udp_count();
+    embed_word n = protocore_net_host_udp_count();
     return n ? protocore_net_host_udp_at(n - 1)->len : 0;
 }
 
 static const uint8_t *sent_bytes(void)
 {
-    size_t n = protocore_net_host_udp_count();
+    embed_word n = protocore_net_host_udp_count();
     return n ? protocore_net_host_udp_at(n - 1)->data : NULL;
 }
 
@@ -67,7 +67,7 @@ static void close_all_ports(void)
 {
     static const uint16_t ports[] = {1111, 1900, 2222, 3333, 4000, 5000, 5353,
                                      5683, 6000, 6100, 7000, 7001, 7002, 9999};
-    for (size_t i = 0; i < sizeof(ports) / sizeof(ports[0]); i++)
+    for (embed_word i = 0; i < sizeof(ports) / sizeof(ports[0]); i++)
     {
         UdpListenerV.port = ports[i];
         UdpListener.close(protocore_udp_listener_span());
@@ -94,9 +94,9 @@ void tearDown(void)
 // Takes each free control block of the stack. Returns the count of them.
 #define BLOCKS_MAX 32
 static protocore_udp_pcb *s_block[BLOCKS_MAX];
-static size_t take_each_block(void)
+static embed_word take_each_block(void)
 {
-    size_t count = 0u;
+    embed_word count = 0u;
     s_block[count] = protocore_net_udp_new();
     while (s_block[count] != NULL)
     {
@@ -107,9 +107,9 @@ static size_t take_each_block(void)
     return count;
 }
 
-static void give_each_block(size_t count)
+static void give_each_block(embed_word count)
 {
-    for (size_t i = 0u; i < count; i++)
+    for (embed_word i = 0u; i < count; i++)
     {
         protocore_net_udp_remove(s_block[i]);
     }
@@ -148,7 +148,7 @@ static embed_bool join_on(uint16_t port, const char *group)
 // the client. A stack with no free block refuses a send, a bind and a join.
 void test_a_stack_with_no_free_block_refuses()
 {
-    const size_t count = take_each_block();
+    const embed_word count = take_each_block();
     TEST_ASSERT_FALSE(client_send(addr("192.168.1.20")));
     TEST_ASSERT_FALSE(listen_on(4000, on_datagram));
     TEST_ASSERT_FALSE(join_on(5353, "224.0.0.251"));
@@ -458,7 +458,7 @@ void test_listen_refuses_a_third_port_when_the_pool_is_full()
 void test_multicast_group_too_long_for_buffer_rejected()
 {
     char group[64];
-    size_t n = 0;
+    embed_word n = 0;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (group + n), .src = ("224."), .bytes = (4));
     n += 4;
     for (int i = 0; i < 20; i++)
@@ -563,7 +563,7 @@ void test_peer_addr_copies_and_tolerates_null_outparams()
     TEST_ASSERT_EQUAL_UINT16(4242, g_src_port);
 }
 
-static void reply_handler(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+static void reply_handler(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     (void)data;
     (void)len;
@@ -772,7 +772,7 @@ static char g_edge_ip[16];
 static embed_bool g_edge_had_ip_out = EMBED_FALSE;
 static embed_bool g_edge_had_port_out = EMBED_FALSE;
 
-static void on_datagram_edge_cases(const uint8_t *, size_t, const struct protocore_udp_peer *peer, void *)
+static void on_datagram_edge_cases(const uint8_t *, embed_word, const struct protocore_udp_peer *peer, void *)
 {
     uint16_t port_tmp = 0;
     UdpListenerV.peer_args.peer = peer;
@@ -920,7 +920,7 @@ void test_an_ipv6_join_that_the_stack_refuses_takes_no_port()
 static embed_bool g_replied;
 
 // Closes the port of the datagram, and then answers the peer of it.
-static void close_then_reply(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+static void close_then_reply(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     on_datagram(data, len, peer, ctx);
     UdpListenerV.port = 6000;
@@ -944,7 +944,7 @@ void test_an_answer_from_a_closed_port_is_refused()
 }
 
 // Polls again from inside the handler.
-static void poll_again(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+static void poll_again(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     on_datagram(data, len, peer, ctx);
     if (g_calls == 1)
@@ -985,14 +985,14 @@ void test_a_send_that_cannot_go_is_refused()
     strange.family = 99;
     TEST_ASSERT_TRUE(listen_on(6100, on_datagram));
     const protocore_ip *const BAD[] = {NULL, &none, &strange};
-    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE(listener_send(BAD[i]));
         TEST_ASSERT_FALSE(client_send(BAD[i]));
     }
 
     protocore_pbuf *held[PROTOCORE_NET_PBUFS];
-    for (size_t i = 0u; i < PROTOCORE_NET_PBUFS; i++)
+    for (embed_word i = 0u; i < PROTOCORE_NET_PBUFS; i++)
     {
         held[i] = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 8, PROTOCORE_NET_PBUF_RAM);
         TEST_ASSERT_NOT_NULL(held[i]);
@@ -1000,7 +1000,7 @@ void test_a_send_that_cannot_go_is_refused()
     const protocore_ip *const dst = addr("192.168.1.20");
     TEST_ASSERT_FALSE(listener_send(dst));
     TEST_ASSERT_FALSE(client_send(dst));
-    for (size_t i = 0u; i < PROTOCORE_NET_PBUFS; i++)
+    for (embed_word i = 0u; i < PROTOCORE_NET_PBUFS; i++)
     {
         protocore_net_pbuf_free(held[i]);
     }

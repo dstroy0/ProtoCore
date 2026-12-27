@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -75,7 +75,7 @@ enum HaasQ : uint16_t // NOSONAR(cpp:S3642): the call accepts each Haas command 
 typedef struct
 {
     const char *field[PROTOCORE_HAAS_MDC_MAX_FIELDS];
-    size_t field_len[PROTOCORE_HAAS_MDC_MAX_FIELDS];
+    embed_word field_len[PROTOCORE_HAAS_MDC_MAX_FIELDS];
     uint8_t n_fields;
 } HaasMdcResp;
 
@@ -84,9 +84,9 @@ typedef struct
 {
     embed_bool busy;     ///< true when the control returned `STATUS, BUSY` (no program/parts available)
     const char *program; ///< selected program (`Oxxxxx` or a name); NULL when @ref busy
-    size_t program_len;
+    embed_word program_len;
     const char *status; ///< run-status token (IDLE / FEED HOLD / ALARM / ...); `BUSY` when @ref busy
-    size_t status_len;
+    embed_word status_len;
     uint32_t parts;         ///< parts counter (valid only when @ref parts_valid)
     embed_bool parts_valid; ///< false when @ref busy or the parts field was absent / non-numeric
 } HaasMdcStatus;
@@ -96,14 +96,14 @@ typedef struct
  *        -> `"?Q100\n"`). Pass a @ref HaasQ value or a raw command number.
  * @return characters written, without the NUL, or 0 on overflow / bad input.
  */
-size_t protocore_haas_mdc_build_q(char *buf, size_t cap, uint16_t qnum);
+embed_word protocore_haas_mdc_build_q(char *buf, embed_word cap, uint16_t qnum);
 
 /**
  * @brief Build a macro/system-variable read: `?Q600 <var>` + LF (e.g. `protocore_haas_mdc_build_var(..., 100)`
  *        -> `"?Q600 100\n"`). Reads any readable macro (e.g. #1-999) or system variable.
  * @return characters written, without the NUL, or 0 on overflow / bad input.
  */
-size_t protocore_haas_mdc_build_var(char *buf, size_t cap, uint32_t var);
+embed_word protocore_haas_mdc_build_var(char *buf, embed_word cap, uint32_t var);
 
 /**
  * @brief Parse a response frame. The call finds the payload between STX (0x02) and ETB (0x17), and splits it at
@@ -111,20 +111,20 @@ size_t protocore_haas_mdc_build_var(char *buf, size_t cap, uint32_t var);
  *        the `>` prompt outside the frame.
  * @return true for a complete frame with at least one field. False tells the caller to collect more bytes.
  */
-embed_bool protocore_haas_mdc_parse(const char *buf, size_t len, HaasMdcResp *out);
+embed_bool protocore_haas_mdc_parse(const char *buf, embed_word len, HaasMdcResp *out);
 
 /**
  * @brief Random-access a parsed field. @p p / @p l receive a pointer into the original buffer + length.
  * @return true if @p idx < n_fields.
  */
-embed_bool protocore_haas_mdc_field(const HaasMdcResp *r, size_t idx, const char **p, size_t *l);
+embed_bool protocore_haas_mdc_field(const HaasMdcResp *r, embed_word idx, const char **p, embed_word *l);
 
 /**
  * @brief The value of a simple `LABEL, value` response - field[1] (e.g. the serial for Q100, the
  *        version for Q101, the mode token for Q104).
  * @return true if the response has at least two fields.
  */
-embed_bool protocore_haas_mdc_value(const HaasMdcResp *r, const char **p, size_t *l);
+embed_bool protocore_haas_mdc_value(const HaasMdcResp *r, const char **p, embed_word *l);
 
 /**
  * @brief True if the response is the control's `UNKNOWN` error (an unsupported / lowercase command).
@@ -145,7 +145,8 @@ embed_bool protocore_haas_mdc_parse_status(const HaasMdcResp *r, HaasMdcStatus *
  * Thus the caller has its full precision.
  * @return true on a well-formed `MACRO, ...` response with a numeric variable field.
  */
-embed_bool protocore_haas_mdc_parse_macro(const HaasMdcResp *r, uint32_t *var, const char **value, size_t *value_len);
+embed_bool protocore_haas_mdc_parse_macro(const HaasMdcResp *r, uint32_t *var, const char **value,
+                                          embed_word *value_len);
 
 /**
  * @brief Read a `DPRNT(...)` line that a program pushes with no query. The line is ASCII text with NO STX and no
@@ -155,7 +156,7 @@ embed_bool protocore_haas_mdc_parse_macro(const HaasMdcResp *r, uint32_t *var, c
  * @return true for a line with text. False when @p buf has an STX, the start of a Q response, and when no text
  *         stays.
  */
-embed_bool protocore_haas_mdc_dprnt_line(const char *buf, size_t len, const char **text, size_t *text_len);
+embed_bool protocore_haas_mdc_dprnt_line(const char *buf, embed_word len, const char **text, embed_word *text_len);
 
 EMBED_END_DECLS
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HTTP delivery cores (services/file_transfer/http_delivery/http_delivery.h).
@@ -160,7 +160,7 @@ void test_the_second_past_max_age_is_never_fresh(void)
 {
     static const uint32_t MAX_AGE[] = {1u, 2u, 60u, 600u, 86400u, 2147483648u, 4294967294u};
 
-    for (size_t i = 0; i < sizeof(MAX_AGE) / sizeof(MAX_AGE[0]); i++)
+    for (embed_word i = 0; i < sizeof(MAX_AGE) / sizeof(MAX_AGE[0]); i++)
     {
         const uint32_t m = MAX_AGE[i];
         HttpDeliveryV.swr_args.age_s = m - 1u;
@@ -255,11 +255,11 @@ void test_rfc5861_example_cache_control_value(void)
     HttpDeliveryV.cache_control_args.out = out;
     HttpDeliveryV.cache_control_args.cap = sizeof(out);
     HttpDelivery.cache_control(http_delivery_work);
-    size_t n = HttpDeliveryV.n;
+    embed_word n = HttpDeliveryV.n;
     TEST_ASSERT_TRUE(n > 0);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("max-age=600, stale-while-revalidate=30"),
-                                                     .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+        .other = ("max-age=600, stale-while-revalidate=30"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_STRING("public, max-age=600, stale-while-revalidate=30", out);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
 }
@@ -278,8 +278,9 @@ void test_cache_control_directive_forms(void)
     HttpDelivery.cache_control(http_delivery_work);
     TEST_ASSERT_TRUE(HttpDeliveryV.n > 0);
     TEST_ASSERT_EQUAL_STRING("public, max-age=3600", out);
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("stale-while-revalidate"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("stale-while-revalidate"), .other_cap = MMGR_CARCER_MAX)));
 
     HttpDeliveryV.cache_control_args.max_age_s = 0;
     HttpDeliveryV.cache_control_args.swr_s = 0;
@@ -312,7 +313,7 @@ void test_cache_control_needs_room_for_the_terminator(void)
     HttpDeliveryV.cache_control_args.out = out;
     HttpDeliveryV.cache_control_args.cap = sizeof(out);
     HttpDelivery.cache_control(http_delivery_work);
-    size_t need = HttpDeliveryV.n;
+    embed_word need = HttpDeliveryV.n;
     TEST_ASSERT_EQUAL_UINT(46u, need);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), need);
 
@@ -357,7 +358,7 @@ void test_manifest_documented_shape(void)
     HttpDeliveryV.sw_manifest_args.out = out;
     HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
     HttpDelivery.sw_manifest(http_delivery_work);
-    size_t n = HttpDeliveryV.n;
+    embed_word n = HttpDeliveryV.n;
     TEST_ASSERT_EQUAL_STRING("{\"version\":\"v1.2.3\",\"precache\":[\"/\",\"/app.js\",\"/app.css\"]}", out);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
 
@@ -396,10 +397,10 @@ void test_manifest_leaves_no_raw_control_character(void)
     HttpDeliveryV.sw_manifest_args.out = out;
     HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
     HttpDelivery.sw_manifest(http_delivery_work);
-    size_t n = HttpDeliveryV.n;
+    embed_word n = HttpDeliveryV.n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         TEST_ASSERT_TRUE_MESSAGE((unsigned char)out[i] >= 0x20u, "a raw control octet reached the JSON document");
     }
@@ -450,7 +451,7 @@ void test_full_precache_list_fits_the_configured_buffer(void)
                                                                    "/i", "/j", "/k", "/l", "/m", "/n", "/o", "/p"};
     char out[PROTOCORE_DELIVERY_MANIFEST_BUF];
 
-    for (size_t i = 0; i < PROTOCORE_DELIVERY_PRECACHE_MAX; i++)
+    for (embed_word i = 0; i < PROTOCORE_DELIVERY_PRECACHE_MAX; i++)
     {
         paths[i] = NAMES[i];
     }
@@ -460,7 +461,7 @@ void test_full_precache_list_fits_the_configured_buffer(void)
     HttpDeliveryV.sw_manifest_args.out = out;
     HttpDeliveryV.sw_manifest_args.cap = sizeof(out);
     HttpDelivery.sw_manifest(http_delivery_work);
-    size_t n = HttpDeliveryV.n;
+    embed_word n = HttpDeliveryV.n;
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_CHAR('{', out[0]);
@@ -491,7 +492,7 @@ void test_manifest_refuses_rather_than_truncating(void)
     HttpDeliveryV.sw_manifest_args.out = big;
     HttpDeliveryV.sw_manifest_args.cap = sizeof(big);
     HttpDelivery.sw_manifest(http_delivery_work);
-    size_t need = HttpDeliveryV.n;
+    embed_word need = HttpDeliveryV.n;
     TEST_ASSERT_TRUE(need > 0);
     HttpDeliveryV.sw_manifest_args.paths = PATHS;
     HttpDeliveryV.sw_manifest_args.n = 3;

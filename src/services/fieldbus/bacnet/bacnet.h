@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -108,7 +108,7 @@ typedef struct
     uint16_t snet;
     uint8_t hop_count; ///< valid when dest_present
     const uint8_t *apdu;
-    size_t apdu_len;
+    embed_word apdu_len;
 } NpduInfo;
 
 /** @brief A decoded APDU header (from Bacnet.apdu_parse). Service data points INTO the source buffer. */
@@ -121,34 +121,34 @@ typedef struct
     uint8_t invoke_id;           ///< invoke id (confirmed-request / simple-ack / complex-ack)
     uint8_t service_choice;      ///< service choice
     const uint8_t *service_data; ///< the service parameters after the header, or nullptr if none
-    size_t service_data_len;     ///< octets remaining after the header
+    embed_word service_data_len; ///< octets remaining after the header
 } BacnetApdu;
 
 /** @brief What bvlc_build takes: buf, cap, function, npdu, npdu_len. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t function;
     const uint8_t *npdu;
-    size_t npdu_len;
+    embed_word npdu_len;
 } BacnetBvlcBuildArgs;
 
 /** @brief What bvlc_parse takes: buf, len, function, npdu, npdu_len. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     uint8_t *function;
     const uint8_t **npdu;
-    size_t *npdu_len;
+    embed_word *npdu_len;
 } BacnetBvlcParseArgs;
 
 /** @brief What npdu_build takes: buf, cap, expecting_reply, priority, ... */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     embed_bool expecting_reply;
     uint8_t priority;
     embed_bool has_dest;
@@ -157,14 +157,14 @@ typedef struct
     uint8_t dadr_len;
     uint8_t hop_count;
     const uint8_t *apdu;
-    size_t apdu_len;
+    embed_word apdu_len;
 } BacnetNpduBuildArgs;
 
 /** @brief What npdu_parse takes: buf, len, out. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     NpduInfo *out;
 } BacnetNpduParseArgs;
 
@@ -172,7 +172,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *apdu;
-    size_t len;
+    embed_word len;
     BacnetApdu *out;
 } BacnetApduParseArgs;
 
@@ -180,7 +180,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint32_t low_limit;
     uint32_t high_limit;
     embed_bool has_limits;
@@ -190,7 +190,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint32_t device_instance;
     uint32_t max_apdu;
     uint8_t segmentation;
@@ -201,7 +201,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t invoke_id;
     uint8_t max_resp;
     uint16_t object_type;
@@ -277,7 +277,7 @@ typedef struct
     BacnetApduBuildIAmArgs apdu_build_i_am_args;
     BacnetApduBuildReadPropertyArgs apdu_build_read_property_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } BacnetVars;
 
 /** @brief The operands and the outcome. */

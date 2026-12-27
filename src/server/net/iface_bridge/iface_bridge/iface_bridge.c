@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -174,19 +174,19 @@ void protocore_iface_bridge_txn_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = IfaceBridgeV.txn_parse_args.buf;
-    size_t len = IfaceBridgeV.txn_parse_args.len;
+    embed_word len = IfaceBridgeV.txn_parse_args.len;
     uint16_t *write_len = IfaceBridgeV.txn_parse_args.write_len;
     uint16_t *read_len = IfaceBridgeV.txn_parse_args.read_len;
     const uint8_t **write_data = IfaceBridgeV.txn_parse_args.write_data;
 
-    if (!buf || len < (size_t)PROTOCORE_BRIDGE_TXN_HDR)
+    if (!buf || len < (embed_word)PROTOCORE_BRIDGE_TXN_HDR)
     {
         IfaceBridgeV.n = 0;
         return;
     }
     uint16_t wl = (uint16_t)(((uint16_t)buf[0] << 8) | buf[1]);
     uint16_t rl = (uint16_t)(((uint16_t)buf[2] << 8) | buf[3]);
-    if (len < (size_t)PROTOCORE_BRIDGE_TXN_HDR + wl)
+    if (len < (embed_word)PROTOCORE_BRIDGE_TXN_HDR + wl)
     {
         IfaceBridgeV.n = 0;
         return; // the write payload has not fully arrived yet
@@ -203,19 +203,19 @@ void protocore_iface_bridge_txn_parse(const uint8_t *work)
     {
         *write_data = buf + PROTOCORE_BRIDGE_TXN_HDR;
     }
-    IfaceBridgeV.n = (size_t)PROTOCORE_BRIDGE_TXN_HDR + wl;
+    IfaceBridgeV.n = (embed_word)PROTOCORE_BRIDGE_TXN_HDR + wl;
 }
 
 void protocore_iface_bridge_txn_build(const uint8_t *work)
 {
     (void)work;
     uint8_t *out = IfaceBridgeV.txn_build_args.out;
-    size_t cap = IfaceBridgeV.txn_build_args.cap;
+    embed_word cap = IfaceBridgeV.txn_build_args.cap;
     const uint8_t *write_data = IfaceBridgeV.txn_build_args.write_data;
     uint16_t write_len = IfaceBridgeV.txn_build_args.write_len;
     uint16_t read_len = IfaceBridgeV.txn_build_args.read_len;
 
-    size_t need = (size_t)PROTOCORE_BRIDGE_TXN_HDR + write_len;
+    embed_word need = (embed_word)PROTOCORE_BRIDGE_TXN_HDR + write_len;
     if (!out || cap < need)
     {
         IfaceBridgeV.n = 0;

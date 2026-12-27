@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -80,11 +80,11 @@ typedef struct
     EdgeMeshStatus st;
     int cid;
     uint32_t start_ms;
-    size_t got;       ///< response bytes accumulated
-    size_t entry_off; ///< offset of the entry frame within buf (valid on HIT)
-    size_t entry_len; ///< length of the entry frame (valid on HIT)
-    uint8_t *buf;     ///< caller-owned accumulation buffer
-    size_t cap;       ///< its capacity (must be >= PROTOCORE_EDGE_MESH_RESP_MAX)
+    embed_word got;       ///< response bytes accumulated
+    embed_word entry_off; ///< offset of the entry frame within buf (valid on HIT)
+    embed_word entry_len; ///< length of the entry frame (valid on HIT)
+    uint8_t *buf;         ///< caller-owned accumulation buffer
+    embed_word cap;       ///< its capacity (must be >= PROTOCORE_EDGE_MESH_RESP_MAX)
 } EdgeMeshFetch;
 
 /** @brief EdgeEntry, as the caller already knows it. */
@@ -101,19 +101,19 @@ typedef struct
     const char
         *req_hdrs; ///< the requester's header snapshot (name RS value US ...) so the peer can match Vary variants; ...
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } EdgeMeshBuildRequestArgs;
 
 /** @brief What parse_request takes: buf, len, digest_out, canon_out, ... */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     uint8_t *digest_out; ///< 32 bytes.
     char *canon_out;
-    size_t canon_cap;
+    embed_word canon_cap;
     char *hdrs_out;
-    size_t hdrs_cap;
+    embed_word hdrs_cap;
 } EdgeMeshParseRequestArgs;
 
 /** @brief What serialize_entry takes: e, current_age, out, cap. */
@@ -122,7 +122,7 @@ typedef struct
     const struct EdgeEntry *e;
     long current_age; ///< the sender's corrected age for e at send time (RFC 9111 sec 4.2.3), clamped >= 0
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } EdgeMeshSerializeEntryArgs;
 
 /** @brief What deserialize_entry takes: entry_buf, buf, len, e, now_ms. */
@@ -130,7 +130,7 @@ typedef struct
 {
     uint8_t *entry_buf;
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     struct EdgeEntry *e;
     uint32_t now_ms;
 } EdgeMeshDeserializeEntryArgs;
@@ -140,18 +140,18 @@ typedef struct
 {
     embed_bool hit;
     const uint8_t *entry;
-    size_t entry_len;
+    embed_word entry_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } EdgeMeshBuildResponseArgs;
 
 /** @brief What parse_response takes: buf, len, entry_off, entry_len. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
-    size_t *entry_off;
-    size_t *entry_len;
+    embed_word len;
+    embed_word *entry_off;
+    embed_word *entry_len;
 } EdgeMeshParseResponseArgs;
 
 /** @brief What fetch_begin takes: m, t, host, port, request, req_len, ... */
@@ -162,9 +162,9 @@ typedef struct
     const char *host;
     uint16_t port;
     const uint8_t *request;
-    size_t req_len;
+    embed_word req_len;
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint32_t now_ms;
 } EdgeMeshFetchBeginArgs;
 
@@ -261,7 +261,7 @@ typedef struct
     EdgeMeshFetchPumpArgs fetch_pump_args;
     EdgeMeshFetchEndArgs fetch_end_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     EdgeMeshParse parse;
     EdgeMeshStatus status;
 } EdgeMeshVars;

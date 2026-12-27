@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -40,7 +40,7 @@ static void emit_uint(const uint8_t *work, protocore_json_writer *w, uint64_t v)
         w->ok = EMBED_FALSE;
         return;
     }
-    const size_t end =
+    const embed_word end =
         EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = digits, .cap = WAMP_U64_TEXT, .at = 0u, .val = v);
     digits[end] = '\0'; // the text of each uint64 fits in the borrow
     JsonV.put_raw_args.w = w;
@@ -285,7 +285,7 @@ static const char kObjectStop[] = "\"{}";
 static const char kArrayStop[] = "\"[]";
 
 // The index past the white space at s[i]. Each scan reads s up to @p len, the index of its terminator.
-static size_t skip_ws(const char *s, size_t len, size_t i)
+static embed_word skip_ws(const char *s, embed_word len, embed_word i)
 {
     return i + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s + i, .cap = len - i, .other = kJsonWs,
                           .other_cap = sizeof(kJsonWs));
@@ -293,7 +293,7 @@ static size_t skip_ws(const char *s, size_t len, size_t i)
 
 // Scan a JSON string at s[i]=='"'. Give the index past the closing quote, or 0 on an unterminated string. An escape
 // takes the octet after its backslash.
-static size_t scan_string(const char *s, size_t len, size_t i)
+static embed_word scan_string(const char *s, embed_word len, embed_word i)
 {
     i++; // past the opening quote
     while (i < len)
@@ -320,7 +320,7 @@ static size_t scan_string(const char *s, size_t len, size_t i)
 // Scan one JSON object or array at s[i] to the bracket that closes it. A string inside it may hold brackets. Give the
 // index past the close, or 0 on an unterminated container or string. The depth changes only at a bracket of the same
 // kind, and the walk jumps between those brackets and the strings.
-static size_t scan_container(const char *s, size_t len, size_t i)
+static embed_word scan_container(const char *s, embed_word len, embed_word i)
 {
     const char open = s[i];
     const char *const stops = (open == '{') ? kObjectStop : kArrayStop;
@@ -353,7 +353,7 @@ static size_t scan_container(const char *s, size_t len, size_t i)
 }
 
 // Scan one JSON value at s[i], with no white space before it. Give the index past it, or 0 on an error.
-static size_t scan_value(const char *s, size_t len, size_t i)
+static embed_word scan_value(const char *s, embed_word len, embed_word i)
 {
     if (s[i] == '"')
     {
@@ -364,8 +364,8 @@ static size_t scan_value(const char *s, size_t len, size_t i)
         return scan_container(s, len, i);
     }
     // A bare token: a number, true, false or null.
-    const size_t token = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s + i, .cap = len - i, .other = kTokenEnd,
-                                    .other_cap = sizeof(kTokenEnd));
+    const embed_word token = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s + i, .cap = len - i,
+                                        .other = kTokenEnd, .other_cap = sizeof(kTokenEnd));
     return token ? i + token : 0;
 }
 
@@ -383,22 +383,22 @@ void protocore_wamp_element(const uint8_t *work)
         return;
     }
     // The read measures the message once. Each scan below reads up to its terminator and no further.
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = msg, .cap = SIZE_MAX);
-    size_t i = skip_ws(msg, len, 0);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = msg, .cap = PROTOCORE_WORD_MAX);
+    embed_word i = skip_ws(msg, len, 0);
     if (msg[i] != '[')
     {
         return;
     }
     i++;
-    for (size_t idx = 0;; idx++)
+    for (embed_word idx = 0;; idx++)
     {
         i = skip_ws(msg, len, i);
         if (msg[i] == ']' || msg[i] == '\0')
         {
             return; // the list has fewer elements
         }
-        size_t s = i;
-        size_t e = scan_value(msg, len, i);
+        embed_word s = i;
+        embed_word e = scan_value(msg, len, i);
         if (!e)
         {
             return;
@@ -429,8 +429,8 @@ void protocore_wamp_get_id(const uint8_t *work)
         return;
     }
     // An element has one octet or more, because scan_value gives an index past its start or fails.
-    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = WampV.text, .cap = WampV.n,
-                                     .other = "0123456789", .other_cap = sizeof("0123456789"));
+    const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = WampV.text, .cap = WampV.n,
+                                         .other = "0123456789", .other_cap = sizeof("0123456789"));
     if (digits != WampV.n)
     {
         WampV.ok = EMBED_FALSE;
@@ -440,7 +440,7 @@ void protocore_wamp_get_id(const uint8_t *work)
     // it cannot wrap around a uint64.
     const uint64_t most = (uint64_t)1u << 53;
     uint64_t v = 0;
-    for (size_t i = 0; i < WampV.n; i++)
+    for (embed_word i = 0; i < WampV.n; i++)
     {
         v = v * 10u + (uint64_t)(WampV.text[i] - '0'); // a digit, which the span above proved
         if (v > most)
@@ -469,7 +469,7 @@ void protocore_wamp_get_type(const uint8_t *work)
 void protocore_wamp_get_uri(const uint8_t *work)
 {
     char *out = WampV.parse.uri_out;
-    const size_t cap = WampV.parse.uri_cap;
+    const embed_word cap = WampV.parse.uri_cap;
     if (!out || cap == 0)
     {
         WampV.ok = EMBED_FALSE;
@@ -482,14 +482,14 @@ void protocore_wamp_get_uri(const uint8_t *work)
     }
     WampV.ok = EMBED_FALSE;
     const char *s = WampV.text;
-    const size_t n = WampV.n;
+    const embed_word n = WampV.n;
     // An element that starts with a quote also ends with one, because scan_string gives the index past the closing
     // quote or fails.
     if (s[0] != '"')
     {
         return;
     }
-    const size_t body = n - 2;
+    const embed_word body = n - 2;
     if (body + 1 > cap) // room for the NUL
     {
         return;

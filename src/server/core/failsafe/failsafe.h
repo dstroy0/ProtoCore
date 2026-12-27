@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -73,7 +73,7 @@ typedef struct
     protocore_failsafe_cb cb; ///< what a breach fires; NULL leaves the callback off
     void *arg;                ///< the opaque pointer it is given back
     char *out;                ///< where the JSON lands
-    size_t cap;               ///< how much room it has
+    embed_word cap;           ///< how much room it has
 } FailsafeOutArgs;
 
 /**

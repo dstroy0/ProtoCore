@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -76,8 +76,8 @@ EMBED_BEGIN_DECLS
 /** @brief The caller buffer one encoder row appends into. */
 typedef struct
 {
-    uint8_t *buf; ///< the octets an encode writes over
-    size_t cap;   ///< how many of them there are
+    uint8_t *buf;   ///< the octets an encode writes over
+    embed_word cap; ///< how many of them there are
 } ProtobufWriterArgs;
 
 /** @brief The tag an encode stamps: `(field_number << 3) | wire_type`. */
@@ -97,7 +97,7 @@ typedef struct
     double f64;          ///< double payload, encoded as I64
     embed_bool flag;     ///< bool payload, encoded as the VARINT 0 or 1
     const uint8_t *data; ///< LEN payload octets
-    size_t len;          ///< how many of them there are
+    embed_word len;      ///< how many of them there are
     const char *text;    ///< NUL-terminated LEN payload, bounded by the row's capacity
 } ProtobufValueArgs;
 
@@ -105,8 +105,8 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf; ///< the message octets
-    size_t len;         ///< how many are buffered
-    size_t pos;         ///< the offset an open seats the cursor at, clamped to @c len
+    embed_word len;     ///< how many are buffered
+    embed_word pos;     ///< the offset an open seats the cursor at, clamped to @c len
 } ProtobufSourceArgs;
 
 /** @brief One decoded record. For LEN, @c data points INTO the source octets and nothing is copied. */
@@ -116,7 +116,7 @@ typedef struct
     uint8_t wire_type;     ///< the tag's low three bits
     uint64_t value;        ///< the VARINT payload, or the raw little-endian bits of an I32 / I64 payload
     const uint8_t *data;   ///< the LEN payload
-    size_t len;            ///< the length prefix that preceded it
+    embed_word len;        ///< the length prefix that preceded it
 } ProtobufRecord;
 
 /**
@@ -202,7 +202,7 @@ typedef struct
     ProtobufValueArgs value;   ///< what a payload carries
     ProtobufSourceArgs source; ///< what a decode walks
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint64_t u64;
     int64_t i64;
     int32_t i32;

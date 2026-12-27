@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_NTLMSSP_H
@@ -68,10 +68,11 @@ typedef struct
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    size_t (*build_negotiate)(const uint8_t *, uint8_t *, size_t, uint32_t);
-    embed_bool (*parse_challenge)(const uint8_t *, const uint8_t *, size_t, NtlmChallenge *);
-    size_t (*build_authenticate)(const uint8_t *, uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
-                                 const char *, const char *, const char *, uint32_t, embed_bool);
+    embed_word (*build_negotiate)(const uint8_t *, uint8_t *, embed_word, uint32_t);
+    embed_bool (*parse_challenge)(const uint8_t *, const uint8_t *, embed_word, NtlmChallenge *);
+    embed_word (*build_authenticate)(const uint8_t *, uint8_t *, embed_word, const uint8_t *, embed_word,
+                                     const uint8_t *, embed_word, const char *, const char *, const char *, uint32_t,
+                                     embed_bool);
 } NtlmsspNs;
 PROTOCORE_NS_LAYOUT(NtlmsspNs, build_negotiate, parse_challenge, build_authenticate);
 
@@ -83,7 +84,7 @@ PROTOCORE_NS_LAYOUT(NtlmsspNs, build_negotiate, parse_challenge, build_authentic
  * @param flags Flags
  * @return message length (32), or 0 if @p cap < 32.
  */
-size_t protocore_ntlmssp_build_negotiate(const uint8_t *work, uint8_t *buf, size_t cap, uint32_t flags);
+embed_word protocore_ntlmssp_build_negotiate(const uint8_t *work, uint8_t *buf, embed_word cap, uint32_t flags);
 /**
  * @brief Parse a CHALLENGE_MESSAGE (type 2): extract the flags, the 8-byte server challenge, and
  *        the target-info AV_PAIRs (bounds-checked into @p msg).
@@ -93,7 +94,8 @@ size_t protocore_ntlmssp_build_negotiate(const uint8_t *work, uint8_t *buf, size
  * @param out Out
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t *msg, size_t len, NtlmChallenge *out);
+embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t *msg, embed_word len,
+                                             NtlmChallenge *out);
 /**
  * @brief Build an AUTHENTICATE_MESSAGE (type 3) carrying the LM + NT responses and the identity.
  * @param work PROTOCORE_NTLMSSP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -110,10 +112,10 @@ embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t 
  * @param with_mic when true, reserve the 8-byte Version + 16-byte MIC fields between the fixed header and the
  * @return total message length, or 0 on overflow. No session-key exchange (EncryptedRandomSessionKey empty).
  */
-size_t protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, size_t cap, const uint8_t *lm_resp,
-                                            size_t lm_len, const uint8_t *nt_resp, size_t nt_len, const char *domain,
-                                            const char *user, const char *workstation, uint32_t flags,
-                                            embed_bool with_mic);
+embed_word protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, embed_word cap,
+                                                const uint8_t *lm_resp, embed_word lm_len, const uint8_t *nt_resp,
+                                                embed_word nt_len, const char *domain, const char *user,
+                                                const char *workstation, uint32_t flags, embed_bool with_mic);
 
 /** @brief Module namespace. */
 PROTOCORE_NS NtlmsspNs Ntlmssp PROTOCORE_UNUSED = {.build_negotiate = protocore_ntlmssp_build_negotiate,

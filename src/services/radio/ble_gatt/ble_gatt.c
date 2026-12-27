@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -20,7 +20,7 @@
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-size_t protocore_ble_gatt_att_read_req(const uint8_t *work, uint16_t handle, uint8_t *out, size_t cap)
+embed_word protocore_ble_gatt_att_read_req(const uint8_t *work, uint16_t handle, uint8_t *out, embed_word cap)
 {
     (void)work;
 
@@ -34,7 +34,8 @@ size_t protocore_ble_gatt_att_read_req(const uint8_t *work, uint16_t handle, uin
     return 3;
 }
 
-size_t protocore_ble_gatt_att_read_rsp(const uint8_t *work, const uint8_t *val, size_t vlen, uint8_t *out, size_t cap)
+embed_word protocore_ble_gatt_att_read_rsp(const uint8_t *work, const uint8_t *val, embed_word vlen, uint8_t *out,
+                                           embed_word cap)
 {
     (void)work;
 
@@ -50,7 +51,8 @@ size_t protocore_ble_gatt_att_read_rsp(const uint8_t *work, const uint8_t *val, 
     return 1 + vlen;
 }
 
-static size_t att_handle_value(uint8_t op, uint16_t handle, const uint8_t *val, size_t vlen, uint8_t *out, size_t cap)
+static embed_word att_handle_value(uint8_t op, uint16_t handle, const uint8_t *val, embed_word vlen, uint8_t *out,
+                                   embed_word cap)
 {
     if (!out || (vlen && !val) || cap < 3 + vlen)
     {
@@ -66,24 +68,24 @@ static size_t att_handle_value(uint8_t op, uint16_t handle, const uint8_t *val, 
     return 3 + vlen;
 }
 
-size_t protocore_ble_gatt_att_write_req(const uint8_t *work, uint16_t handle, const uint8_t *val, size_t vlen,
-                                        uint8_t *out, size_t cap)
+embed_word protocore_ble_gatt_att_write_req(const uint8_t *work, uint16_t handle, const uint8_t *val, embed_word vlen,
+                                            uint8_t *out, embed_word cap)
 {
     (void)work;
 
     return att_handle_value(ATT_OP_WRITE_REQ, handle, val, vlen, out, cap);
 }
 
-size_t protocore_ble_gatt_att_notify(const uint8_t *work, uint16_t handle, const uint8_t *val, size_t vlen,
-                                     uint8_t *out, size_t cap)
+embed_word protocore_ble_gatt_att_notify(const uint8_t *work, uint16_t handle, const uint8_t *val, embed_word vlen,
+                                         uint8_t *out, embed_word cap)
 {
     (void)work;
 
     return att_handle_value(ATT_OP_HANDLE_VALUE_NTF, handle, val, vlen, out, cap);
 }
 
-size_t protocore_ble_gatt_att_error_rsp(const uint8_t *work, uint8_t req_op, uint16_t handle, uint8_t error,
-                                        uint8_t *out, size_t cap)
+embed_word protocore_ble_gatt_att_error_rsp(const uint8_t *work, uint8_t req_op, uint16_t handle, uint8_t error,
+                                            uint8_t *out, embed_word cap)
 {
     (void)work;
 
@@ -99,7 +101,7 @@ size_t protocore_ble_gatt_att_error_rsp(const uint8_t *work, uint8_t req_op, uin
     return 5;
 }
 
-embed_bool protocore_ble_gatt_att_parse(const uint8_t *work, const uint8_t *pdu, size_t len, AttPdu *out)
+embed_bool protocore_ble_gatt_att_parse(const uint8_t *work, const uint8_t *pdu, embed_word len, AttPdu *out)
 {
     embed_bool ok = EMBED_FALSE;
     (void)work;
@@ -162,7 +164,7 @@ embed_bool protocore_ble_gatt_att_parse(const uint8_t *work, const uint8_t *pdu,
     return ok;
 }
 
-static size_t put_hex16(char *out, size_t cap, size_t at, uint16_t v)
+static embed_word put_hex16(char *out, embed_word cap, embed_word at, uint16_t v)
 {
     char t[7] = "0x0000";
     for (int i = 0; i < 4; i++)
@@ -172,7 +174,8 @@ static size_t put_hex16(char *out, size_t cap, size_t at, uint16_t v)
     return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = t);
 }
 
-size_t protocore_ble_gatt_char_json(const uint8_t *work, const GattChar *chars, size_t n, char *out, size_t cap)
+embed_word protocore_ble_gatt_char_json(const uint8_t *work, const GattChar *chars, embed_word n, char *out,
+                                        embed_word cap)
 {
     (void)work;
 
@@ -180,9 +183,9 @@ size_t protocore_ble_gatt_char_json(const uint8_t *work, const GattChar *chars, 
     {
         return 0;
     }
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = "[");
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         if (i)
         {

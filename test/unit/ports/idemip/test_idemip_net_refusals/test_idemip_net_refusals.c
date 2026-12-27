@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the refusals of the idemIP adapter (src/ports/idemip/idemip_net.c). Each public call fails closed: a
@@ -173,7 +173,7 @@ void test_a_bind_refuses_only_an_address_that_overlaps(void)
 void test_a_listener_of_one_version_and_a_second_listener(void)
 {
     const protocore_net_ip addresses[2] = {ip4(192u, 0u, 2u, 1u), ip6(0x20u, 0x01u, 1u)};
-    for (size_t i = 0u; i < 2u; i++)
+    for (embed_word i = 0u; i < 2u; i++)
     {
         protocore_pcb *first = protocore_net_new(PROTOCORE_NET_TYPE_V4);
         TEST_ASSERT_NOT_NULL(first);
@@ -200,14 +200,14 @@ void test_a_full_table_refuses_and_a_close_gives_the_entry_back(void)
     protocore_udp_pcb *bindings[REFUSAL_BLOCKS] = {NULL};
     for (unsigned round = 0u; round < 2u; round++)
     {
-        size_t taken = 0u;
+        embed_word taken = 0u;
         while (taken < REFUSAL_BLOCKS && (blocks[taken] = protocore_net_new(PROTOCORE_NET_TYPE_V4)) != NULL)
         {
             taken++;
         }
         TEST_ASSERT_GREATER_THAN_size_t(0u, taken);
         TEST_ASSERT_LESS_THAN_size_t(REFUSAL_BLOCKS, taken);
-        for (size_t i = 0u; i < taken; i++)
+        for (embed_word i = 0u; i < taken; i++)
         {
             protocore_net_close(blocks[i]);
         }
@@ -218,7 +218,7 @@ void test_a_full_table_refuses_and_a_close_gives_the_entry_back(void)
         }
         TEST_ASSERT_GREATER_THAN_size_t(0u, taken);
         TEST_ASSERT_LESS_THAN_size_t(REFUSAL_BLOCKS, taken);
-        for (size_t i = 0u; i < taken; i++)
+        for (embed_word i = 0u; i < taken; i++)
         {
             protocore_net_udp_remove(bindings[i]);
         }
@@ -229,7 +229,7 @@ void test_the_packet_buffers_refuse_a_length_and_a_buffer_past_the_pool(void)
 {
     TEST_ASSERT_NULL(protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 0xFFFFu, PROTOCORE_NET_PBUF_RAM));
     protocore_pbuf *held[PROTOCORE_NET_PBUFS] = {NULL};
-    for (size_t i = 0u; i < PROTOCORE_NET_PBUFS; i++)
+    for (embed_word i = 0u; i < PROTOCORE_NET_PBUFS; i++)
     {
         held[i] = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM);
         TEST_ASSERT_NOT_NULL(held[i]);
@@ -248,7 +248,7 @@ void test_the_packet_buffers_refuse_a_length_and_a_buffer_past_the_pool(void)
     protocore_net_pbuf_free(NULL);
     protocore_net_pbuf_free(&foreign); // a buffer that the pool does not hold frees none
     TEST_ASSERT_NULL(protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 4u, PROTOCORE_NET_PBUF_RAM));
-    for (size_t i = 0u; i < PROTOCORE_NET_PBUFS; i++)
+    for (embed_word i = 0u; i < PROTOCORE_NET_PBUFS; i++)
     {
         protocore_net_pbuf_free(held[i]);
     }

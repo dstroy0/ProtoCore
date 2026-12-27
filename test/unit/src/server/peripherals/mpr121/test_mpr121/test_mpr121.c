@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NXP MPR121 capacitive-touch codec (server/peripherals/mpr121/mpr121.h).
@@ -192,7 +192,7 @@ void test_build_init_writes_the_datasheet_registers(void)
     Mpr121V.build_init_args.touch_thr = 12;
     Mpr121V.build_init_args.release_thr = 6;
     Mpr121.build_init(protocore_mpr121_span());
-    const size_t n = Mpr121V.n;
+    const embed_word n = Mpr121V.n;
     TEST_ASSERT_EQUAL_size_t(MPR121_INIT_MAX, n);
     TEST_ASSERT_EQUAL_size_t(0, n % 2); // (register, value) pairs
 
@@ -204,13 +204,13 @@ void test_build_init_writes_the_datasheet_registers(void)
 
     // Table 2, the eleven baseline-filter registers, in address order 0x2B..0x35.
     static const uint8_t FILTER[11] = {0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35};
-    for (size_t i = 0; i < 11; i++)
+    for (embed_word i = 0; i < 11; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(FILTER[i], buf[4 + i * 2]);
     }
 
     // Table 2: ELE0 touch threshold 0x41, ELE0 release 0x42, and a pair every two addresses after.
-    const size_t thr = 4 + 11 * 2;
+    const embed_word thr = 4 + 11 * 2;
     for (uint8_t e = 0; e < MPR121_ELECTRODES; e++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x41 + 2 * e, buf[thr + e * 4]);
@@ -220,7 +220,7 @@ void test_build_init_writes_the_datasheet_registers(void)
     }
 
     // debounce 0x5B, then the two filter/global configuration registers 0x5C and 0x5D.
-    const size_t tail = thr + MPR121_ELECTRODES * 4;
+    const embed_word tail = thr + MPR121_ELECTRODES * 4;
     TEST_ASSERT_EQUAL_HEX8(0x5B, buf[tail]);
     TEST_ASSERT_EQUAL_HEX8(0x5C, buf[tail + 2]);
     TEST_ASSERT_EQUAL_HEX8(0x5D, buf[tail + 4]);
@@ -235,7 +235,7 @@ void test_build_init_writes_the_datasheet_registers(void)
 void test_ecr_encodes_the_datasheet_fields(void)
 {
     static const uint8_t COUNTS[3] = {1, 4, MPR121_ELECTRODES};
-    for (size_t i = 0; i < 3; i++)
+    for (embed_word i = 0; i < 3; i++)
     {
         uint8_t buf[MPR121_INIT_MAX];
         Mpr121V.build_init_args.buf = buf;
@@ -244,7 +244,7 @@ void test_ecr_encodes_the_datasheet_fields(void)
         Mpr121V.build_init_args.touch_thr = 12;
         Mpr121V.build_init_args.release_thr = 6;
         Mpr121.build_init(protocore_mpr121_span());
-        const size_t n = Mpr121V.n;
+        const embed_word n = Mpr121V.n;
         TEST_ASSERT_TRUE(n > 0);
         const uint8_t ecr = buf[n - 1];
         TEST_ASSERT_EQUAL_UINT8(0x02, (ecr >> 6) & 0x03u); // CL = b10
@@ -265,14 +265,14 @@ void test_build_init_length_tracks_the_electrode_count(void)
     Mpr121V.build_init_args.touch_thr = 12;
     Mpr121V.build_init_args.release_thr = 6;
     Mpr121.build_init(protocore_mpr121_span());
-    const size_t n12 = Mpr121V.n;
+    const embed_word n12 = Mpr121V.n;
     Mpr121V.build_init_args.buf = four;
     Mpr121V.build_init_args.cap = sizeof(four);
     Mpr121V.build_init_args.n_electrodes = 4;
     Mpr121V.build_init_args.touch_thr = 12;
     Mpr121V.build_init_args.release_thr = 6;
     Mpr121.build_init(protocore_mpr121_span());
-    const size_t n4 = Mpr121V.n;
+    const embed_word n4 = Mpr121V.n;
     TEST_ASSERT_EQUAL_size_t(n12 - 8 * 4, n4);
 }
 

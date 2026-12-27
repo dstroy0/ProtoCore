@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -383,7 +383,7 @@ void test_file_full_is_bounded()
     TEST_ASSERT_TRUE(h >= 0);
     static uint8_t chunk[256];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (chunk), .val = (uint8_t)('x'), .bytes = (sizeof(chunk)));
-    size_t written = 0;
+    embed_word written = 0;
     for (int i = 0; i < 100; i++)
     {
         Fs.io.handle = h;
@@ -395,7 +395,7 @@ void test_file_full_is_bounded()
         {
             break;
         }
-        written += (size_t)w;
+        written += (embed_word)w;
     }
     Fs.io.handle = h;
     Fs.close(protocore_filesystem_span());
@@ -414,7 +414,7 @@ void test_file_pool_exhaustion()
     for (int i = 0; i < PROTOCORE_MNT_RAM_FILES; i++)
     {
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(name), .cap = (size_t)(sizeof(name)),
+            numer.build, NumerosCfg, .out = (char *)(name), .cap = (embed_word)(sizeof(name)),
             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/f") - 1u), "/f"}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         Fs.path.root = s_root;
@@ -839,14 +839,14 @@ static int stall_open(const char *path, int mode)
     (void)mode;
     return 0;
 }
-static int stall_read(int handle, void *buf, size_t n)
+static int stall_read(int handle, void *buf, embed_word n)
 {
     (void)handle;
     (void)buf;
     (void)n;
     return 0;
 }
-static int stall_write(int handle, const void *buf, size_t n)
+static int stall_write(int handle, const void *buf, embed_word n)
 {
     (void)handle;
     (void)buf;
@@ -892,7 +892,7 @@ static int stall_opendir(const char *path)
     (void)path;
     return 0;
 }
-static embed_bool stall_readdir(int handle, protocore_mnt_stat *out, char *name, size_t name_cap)
+static embed_bool stall_readdir(int handle, protocore_mnt_stat *out, char *name, embed_word name_cap)
 {
     (void)handle;
     (void)out;
@@ -1450,7 +1450,7 @@ static int faulty_open(const char *path, int mode)
     return faults() ? -1 : s_ram->open(path, mode);
 }
 
-static int faulty_write(int handle, const void *buf, size_t n)
+static int faulty_write(int handle, const void *buf, embed_word n)
 {
     return faults() ? -1 : s_ram->write(handle, buf, n);
 }
@@ -1645,10 +1645,10 @@ static int endless_opendir(const char *path)
     return 0;
 }
 
-static embed_bool endless_readdir(int handle, protocore_mnt_stat *out, char *name, size_t name_cap)
+static embed_bool endless_readdir(int handle, protocore_mnt_stat *out, char *name, embed_word name_cap)
 {
     (void)handle;
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_child, .cap = MMGR_CARCER_MAX);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_child, .cap = MMGR_CARCER_MAX);
     if (len + 1u > name_cap)
     {
         return EMBED_FALSE;
@@ -1671,7 +1671,7 @@ static const protocore_mnt_backend ENDLESS = {.close = endless_close,
                                               .readdir = endless_readdir};
 
 // A path of @p len octets: a separator, then one name.
-static const char *long_path(size_t len)
+static const char *long_path(embed_word len)
 {
     static char path[PROTOCORE_FILESYSTEM_PATH_MAX + 8];
     TEST_ASSERT_LESS_THAN_size_t(sizeof(path), len);
@@ -1724,7 +1724,7 @@ void test_each_path_entry_refuses_a_bad_path_and_no_store(void)
     void (*const ENTRY[])(uint8_t *) = {Fs.open, Fs.size,  Fs.exists, Fs.stat,    Fs.remove,    Fs.rename,
                                         Fs.copy, Fs.mkdir, Fs.rmdir,  Fs.opendir, Fs.read_file, Fs.write_file};
     make_tree();
-    for (size_t i = 0u; i < sizeof(ENTRY) / sizeof(ENTRY[0]); i++)
+    for (embed_word i = 0u; i < sizeof(ENTRY) / sizeof(ENTRY[0]); i++)
     {
         for (uint32_t bad = 0u; bad < 3u; bad++)
         {
@@ -1763,7 +1763,7 @@ void test_a_path_with_no_root_or_no_text_is_refused(void)
                                      {.root = PROTOCORE_FS_MAX_ROOTS, .dir = "/t", .name = ""},
                                      {.root = 0, .dir = NULL, .name = ""},
                                      {.root = 0, .dir = "/t", .name = NULL}};
-    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         Fs.path = BAD[i];
         Fs.text = "";
@@ -1793,11 +1793,11 @@ static int second_file(int handle)
     s_second_calls++;
     return s_second_file;
 }
-static int second_read(int handle, void *buf, size_t n)
+static int second_read(int handle, void *buf, embed_word n)
 {
     return MntRam.backend(mnt_work)->read(second_file(handle), buf, n);
 }
-static int second_write(int handle, const void *buf, size_t n)
+static int second_write(int handle, const void *buf, embed_word n)
 {
     return MntRam.backend(mnt_work)->write(second_file(handle), buf, n);
 }
@@ -1805,7 +1805,7 @@ static embed_bool second_seek(int handle, uint64_t off)
 {
     return MntRam.backend(mnt_work)->seek(second_file(handle), off);
 }
-static embed_bool second_readdir(int handle, protocore_mnt_stat *out, char *name, size_t name_cap)
+static embed_bool second_readdir(int handle, protocore_mnt_stat *out, char *name, embed_word name_cap)
 {
     return MntRam.backend(mnt_work)->readdir(second_file(handle), out, name, name_cap);
 }

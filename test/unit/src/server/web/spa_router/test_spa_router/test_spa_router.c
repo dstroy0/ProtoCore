@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for single-page-app routing and conditional UI streaming (server/web/spa_router/spa_router.h).
@@ -46,13 +46,13 @@ void test_extension_lives_in_the_last_segment(void)
         "/trailing.",   // nothing follows the dot
         "/a.b/c",       //
     };
-    for (size_t i = 0; i < sizeof(HAS) / sizeof(HAS[0]); i++)
+    for (embed_word i = 0; i < sizeof(HAS) / sizeof(HAS[0]); i++)
     {
         SpaRouterV.has_extension_args.path = HAS[i];
         SpaRouter.has_extension(spa_router_work);
         TEST_ASSERT_TRUE_MESSAGE(SpaRouterV.ok, HAS[i]);
     }
-    for (size_t i = 0; i < sizeof(HAS_NOT) / sizeof(HAS_NOT[0]); i++)
+    for (embed_word i = 0; i < sizeof(HAS_NOT) / sizeof(HAS_NOT[0]); i++)
     {
         SpaRouterV.has_extension_args.path = HAS_NOT[i];
         SpaRouter.has_extension(spa_router_work);
@@ -169,7 +169,7 @@ void test_route_ex_matches_plain_route_when_healthy(void)
 {
     protocore_spa_ctx c = healthy();
     static const char *const PATHS[] = {"/", "/dashboard", "/app.js", "/api/state", "/devices/42"};
-    for (size_t i = 0; i < sizeof(PATHS) / sizeof(PATHS[0]); i++)
+    for (embed_word i = 0; i < sizeof(PATHS) / sizeof(PATHS[0]); i++)
     {
         // The case keeps the plain decision before the extended one runs: both report through
         // SpaRouter.action. Thus one expression of both compares the second with itself.
@@ -243,11 +243,12 @@ static const protocore_ui_fragment PAGE[] = {
 };
 
 // Drain the whole stream through a @p cap-sized buffer into @p out; return the total length.
-static size_t drain(const protocore_ui_fragment *frags, size_t count, void *ctx, size_t cap, char *out, size_t out_cap)
+static embed_word drain(const protocore_ui_fragment *frags, embed_word count, void *ctx, embed_word cap, char *out,
+                        embed_word out_cap)
 {
     protocore_ui_stream s;
     char chunk[64];
-    size_t total = 0;
+    embed_word total = 0;
     SpaRouterV.ui_stream_begin_args.s = &s;
     SpaRouterV.ui_stream_begin_args.frags = frags;
     SpaRouterV.ui_stream_begin_args.count = count;
@@ -268,7 +269,7 @@ static size_t drain(const protocore_ui_fragment *frags, size_t count, void *ctx,
         SpaRouterV.ui_stream_next_args.out = chunk;
         SpaRouterV.ui_stream_next_args.cap = cap;
         SpaRouter.ui_stream_next(spa_router_work);
-        size_t n = SpaRouterV.n;
+        embed_word n = SpaRouterV.n;
         if (n == 0)
         {
             break;
@@ -286,17 +287,17 @@ static size_t drain(const protocore_ui_fragment *frags, size_t count, void *ctx,
 void test_stream_output_is_chunk_size_independent(void)
 {
     char whole[512];
-    size_t n = drain(PAGE, 4, NULL, 64, whole, sizeof(whole));
+    embed_word n = drain(PAGE, 4, NULL, 64, whole, sizeof(whole));
     TEST_ASSERT_EQUAL_STRING("<html><body><div id=status>RUN</div></body></html>", whole);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg,
                                       .src = ("<html><body><div id=status>RUN</div></body></html>"),
                                       .cap = MMGR_CARCER_MAX),
                            n);
 
-    for (size_t cap = 1; cap <= 64; cap++)
+    for (embed_word cap = 1; cap <= 64; cap++)
     {
         char got[512];
-        size_t m = drain(PAGE, 4, NULL, cap, got, sizeof(got));
+        embed_word m = drain(PAGE, 4, NULL, cap, got, sizeof(got));
         TEST_ASSERT_EQUAL_UINT(n, m);
         TEST_ASSERT_EQUAL_STRING(whole, got);
     }
@@ -330,14 +331,14 @@ void test_predicates_run_as_the_stream_reaches_them(void)
     SpaRouterV.ui_stream_next_args.out = buf;
     SpaRouterV.ui_stream_next_args.cap = 4;
     SpaRouter.ui_stream_next(spa_router_work);
-    size_t n = SpaRouterV.n;
+    embed_word n = SpaRouterV.n;
     TEST_ASSERT_EQUAL_UINT(4u, n);
     flag = 1;
     SpaRouterV.ui_stream_next_args.s = &s;
     SpaRouterV.ui_stream_next_args.out = buf;
     SpaRouterV.ui_stream_next_args.cap = 64;
     SpaRouter.ui_stream_next(spa_router_work);
-    size_t m = SpaRouterV.n;
+    embed_word m = SpaRouterV.n;
     TEST_ASSERT_EQUAL_UINT(4u, m);
     TEST_ASSERT_EQUAL_MEMORY("BBBB", buf, 4);
     SpaRouterV.ui_stream_done_args.s = &s;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -89,7 +89,7 @@ embed_bool protocore_cc1101_init(const uint8_t *work, const protocore_cc1101_bus
         return EMBED_FALSE;
     }
     strobe(bus, STROBE_SRES);
-    for (size_t i = 0; i < cfg->nregs && cfg->regs; i++)
+    for (embed_word i = 0; i < cfg->nregs && cfg->regs; i++)
     {
         write_reg(bus, cfg->regs[i].addr, cfg->regs[i].value);
     }

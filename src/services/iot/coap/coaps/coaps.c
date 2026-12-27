@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -31,9 +31,9 @@ void protocore_coaps_process(const uint8_t *work)
     (void)work;
     DtlsConn *c = CoapsV.conn;
     const uint8_t *dgram = CoapsV.dgram.data;
-    const size_t len = CoapsV.dgram.len;
+    const embed_word len = CoapsV.dgram.len;
     uint8_t *out = CoapsV.dgram.out;
-    const size_t out_cap = CoapsV.dgram.out_cap;
+    const embed_word out_cap = CoapsV.dgram.out_cap;
 
     CoapsV.i32 = 0;
     if (!c || !dgram || !out)
@@ -61,7 +61,7 @@ void protocore_coaps_process(const uint8_t *work)
         (dgram[0] & COAPS_UHDR_EPOCH_MASK) == COAPS_EPOCH_APP)
     {
         uint8_t req[PROTOCORE_COAPS_MSG_CAP];
-        size_t req_len = 0;
+        embed_word req_len = 0;
         DtlsServerV.open_app_args.c = c;
         DtlsServerV.open_app_args.rec = dgram;
         DtlsServerV.open_app_args.rec_len = len;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,7 +33,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const uint8_t *src;
-    size_t src_len;
+    embed_word src_len;
     char *dst;
 } Base64EncodeArgs;
 
@@ -42,14 +42,14 @@ typedef struct
 {
     const char *src;
     uint8_t *dst;
-    size_t dst_cap;
+    embed_word dst_cap;
 } Base64DecodeArgs;
 
 /** @brief What url_encode takes: src, src_len, dst. */
 typedef struct
 {
     const uint8_t *src;
-    size_t src_len;
+    embed_word src_len;
     char *dst;
 } Base64UrlEncodeArgs;
 
@@ -57,9 +57,9 @@ typedef struct
 typedef struct
 {
     const char *src;
-    size_t src_len;
+    embed_word src_len;
     uint8_t *dst;
-    size_t dst_cap;
+    embed_word dst_cap;
 } Base64UrlDecodeArgs;
 
 /**
@@ -107,7 +107,7 @@ typedef struct
     Base64UrlEncodeArgs url_encode_args;
     Base64UrlDecodeArgs url_decode_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } Base64Vars;
 
 /** @brief The operands and the outcome. */

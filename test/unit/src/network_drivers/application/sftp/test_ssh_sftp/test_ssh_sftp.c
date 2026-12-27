@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SFTP version 3 wire codec (network_drivers/application/sftp/sftp.h).
@@ -41,7 +41,7 @@ void test_packet_length_excludes_the_length_field(void)
     SftpV.build_version_args.out = out;
     SftpV.build_version_args.cap = sizeof(out);
     Sftp.build_version(sftp_work);
-    size_t n = SftpV.n;
+    embed_word n = SftpV.n;
     TEST_ASSERT_EQUAL_size_t(9, n);
 
     static const uint8_t WANT[9] = {
@@ -134,7 +134,7 @@ void test_status_response_layout(void)
     SftpV.build_status_args.out = out;
     SftpV.build_status_args.cap = sizeof(out);
     Sftp.build_status(sftp_work);
-    size_t n = SftpV.n;
+    embed_word n = SftpV.n;
     static const uint8_t WANT[23] = {0x00, 0x00, 0x00, 0x13, 0x65, 0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00,
                                      0x02, 0x00, 0x00, 0x00, 0x02, 0x6E, 0x6F, 0x00, 0x00, 0x00, 0x00};
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
@@ -167,7 +167,7 @@ void test_handle_and_data_responses(void)
     SftpV.build_handle_args.out = out;
     SftpV.build_handle_args.cap = sizeof(out);
     Sftp.build_handle(sftp_work);
-    size_t n = SftpV.n;
+    embed_word n = SftpV.n;
     static const uint8_t WANT_H[17] = {0x00, 0x00, 0x00, 0x0D, 0x66, 0x11, 0x22, 0x33, 0x44,
                                        0x00, 0x00, 0x00, 0x04, 0x00, 0x01, 0x00, 0x02};
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT_H), n);
@@ -213,7 +213,7 @@ void test_attrs_field_order_and_presence(void)
     SftpV.build_attrs_args.out = out;
     SftpV.build_attrs_args.cap = sizeof(out);
     Sftp.build_attrs(sftp_work);
-    size_t n = SftpV.n;
+    embed_word n = SftpV.n;
     static const uint8_t WANT[25] = {
         0x00, 0x00, 0x00, 0x15,                         // length 21
         0x69,                                           // SSH_FXP_ATTRS = 105
@@ -251,7 +251,7 @@ void test_attrs_round_trip(void)
         PROTOCORE_SSH_FILEXFER_ATTR_SIZE | PROTOCORE_SSH_FILEXFER_ATTR_UIDGID | PROTOCORE_SSH_FILEXFER_ATTR_PERMS |
             PROTOCORE_SSH_FILEXFER_ATTR_ACMODTIME,
     };
-    for (size_t i = 0; i < sizeof(FLAGS) / sizeof(FLAGS[0]); i++)
+    for (embed_word i = 0; i < sizeof(FLAGS) / sizeof(FLAGS[0]); i++)
     {
         SftpAttrs a;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (&a), .val = (uint8_t)(0), .bytes = (sizeof(a)));
@@ -272,7 +272,7 @@ void test_attrs_round_trip(void)
         Sftp.wr_attrs(sftp_work);
         SftpV.wr_finish_args.w = &w;
         Sftp.wr_finish(sftp_work);
-        size_t n = SftpV.n;
+        embed_word n = SftpV.n;
         TEST_ASSERT_TRUE(n > 4);
 
         SftpReader r;
@@ -346,7 +346,7 @@ void test_name_response_layout(void)
     SftpV.build_name1_args.out = out;
     SftpV.build_name1_args.cap = sizeof(out);
     Sftp.build_name1(sftp_work);
-    size_t n = SftpV.n;
+    embed_word n = SftpV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     SftpReader r;
@@ -398,8 +398,8 @@ void test_name_response_layout(void)
 // The framer sees the stream one read at a time. Fewer than four octets give "need more". A complete prefix gives 4 +
 // the declared payload.
 //
-// Two lengths are unparseable, and come back as SIZE_MAX. One is a declared length past what the caller can hold. The
-// other is a zero length, a packet with no type octet, which sec 3 does not permit. Thus the caller drops the
+// Two lengths are unparseable, and come back as PROTOCORE_WORD_MAX. One is a declared length past what the caller can
+// hold. The other is a zero length, a packet with no type octet, which sec 3 does not permit. Thus the caller drops the
 // connection, and does not wait forever.
 void test_frame_length(void)
 {
@@ -435,21 +435,21 @@ void test_frame_length(void)
     SftpV.frame_len_args.have = sizeof(P);
     SftpV.frame_len_args.max = 8;
     Sftp.frame_len(sftp_work);
-    TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n); // one short
+    TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n); // one short
 
     static const uint8_t ZERO[4] = {0x00, 0x00, 0x00, 0x00};
     SftpV.frame_len_args.buf = ZERO;
     SftpV.frame_len_args.have = sizeof(ZERO);
     SftpV.frame_len_args.max = 4096;
     Sftp.frame_len(sftp_work);
-    TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);
+    TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n);
 
     static const uint8_t OVERSIZE[4] = {0xFF, 0xFF, 0xFF, 0xFF};
     SftpV.frame_len_args.buf = OVERSIZE;
     SftpV.frame_len_args.have = sizeof(OVERSIZE);
     SftpV.frame_len_args.max = 34000;
     Sftp.frame_len(sftp_work);
-    TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);
+    TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n);
 }
 
 // Only the reader is between a hostile packet and the parser above it. When a read runs off the end, it must stay
@@ -623,7 +623,7 @@ void test_patch_u32_backfills_a_reserved_count(void)
     Sftp.wr_u32(sftp_work); // id
     SftpV.wr_pos_args.w = &w;
     Sftp.wr_pos(sftp_work);
-    size_t at = SftpV.n;
+    embed_word at = SftpV.n;
     SftpV.wr_u32_args.w = &w;
     SftpV.wr_u32_args.v = 0;
     Sftp.wr_u32(sftp_work); // count placeholder
@@ -637,7 +637,7 @@ void test_patch_u32_backfills_a_reserved_count(void)
     Sftp.wr_patch_u32(sftp_work);
     SftpV.wr_finish_args.w = &w;
     Sftp.wr_finish(sftp_work);
-    size_t n = SftpV.n;
+    embed_word n = SftpV.n;
 
     SftpReader r;
     SftpV.rd_init_args.r = &r;
@@ -704,7 +704,7 @@ void test_longname_permission_column(void)
         {EMBED_FALSE, 0400, "-r--------"}, {EMBED_FALSE, 0001, "---------x"}, {EMBED_TRUE, 0755, "drwxr-xr-x"},
         {EMBED_TRUE, 0000, "d---------"},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         char out[128];
         SftpV.format_longname_args.is_dir = CASES[i].dir;
@@ -715,7 +715,7 @@ void test_longname_permission_column(void)
         SftpV.format_longname_args.out = out;
         SftpV.format_longname_args.cap = sizeof(out);
         Sftp.format_longname(sftp_work);
-        size_t n = SftpV.n;
+        embed_word n = SftpV.n;
         TEST_ASSERT_TRUE(n > 10);
         TEST_ASSERT_EQUAL_STRING_LEN(CASES[i].want, out, 10);
         TEST_ASSERT_EQUAL_CHAR(' ', out[10]); // Sec 7: spaces separate the fields.
@@ -764,10 +764,11 @@ void test_longname_carries_the_size_and_ends_with_the_name(void)
     SftpV.format_longname_args.out = out;
     SftpV.format_longname_args.cap = sizeof(out);
     Sftp.format_longname(sftp_work);
-    size_t n = SftpV.n;
+    embed_word n = SftpV.n;
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                     .other = (" 348911 "), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = (" 348911 "), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_STRING(
         "t-filexfer", out + n - EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("t-filexfer"), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_CHAR(
@@ -789,7 +790,7 @@ void test_longname_clips_to_the_buffer(void)
     SftpV.format_longname_args.out = out;
     SftpV.format_longname_args.cap = sizeof(out);
     Sftp.format_longname(sftp_work);
-    size_t n = SftpV.n;
+    embed_word n = SftpV.n;
     TEST_ASSERT_TRUE(n < sizeof(out));
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_STRING_LEN("-rw-r--", out, n < 7 ? n : 7);
@@ -817,9 +818,9 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     SftpV.frame_len_args.have = sizeof(WRAPS);
     SftpV.frame_len_args.max = 4096u;
     Sftp.frame_len(sftp_work);
-    TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);
+    TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n);
     // A limit that cannot hold the length field holds no packet
     SftpV.frame_len_args.max = 3u;
     Sftp.frame_len(sftp_work);
-    TEST_ASSERT_EQUAL_size_t((size_t)-1, SftpV.n);
+    TEST_ASSERT_EQUAL_size_t((embed_word)-1, SftpV.n);
 }

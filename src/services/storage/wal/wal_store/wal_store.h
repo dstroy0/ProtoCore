@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -57,8 +57,8 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    size_t (*read)(void *ctx, uint64_t off, uint8_t *buf, size_t len);
-    size_t (*write)(void *ctx, uint64_t off, const uint8_t *buf, size_t len);
+    embed_word (*read)(void *ctx, uint64_t off, uint8_t *buf, embed_word len);
+    embed_word (*write)(void *ctx, uint64_t off, const uint8_t *buf, embed_word len);
     embed_bool (*sync)(void *ctx);
     void *ctx;
     uint64_t size;
@@ -114,14 +114,14 @@ typedef void (*WalStoreRecordCb)(uint64_t seq, uint64_t data_off, const uint8_t 
  * payload) and re-validates it with the codec, stopping at the first bad record. The point is to rebuild an
  * in-RAM index after mount (e.g. the dbm hash table replays puts/deletes this way). @return the record count.
  */
-size_t protocore_wal_store_scan(const WalStore *s, WalStoreRecordCb cb, void *ctx, uint8_t *scratch,
-                                size_t scratch_len);
+embed_word protocore_wal_store_scan(const WalStore *s, WalStoreRecordCb cb, void *ctx, uint8_t *scratch,
+                                    embed_word scratch_len);
 
 /**
  * @brief Read @p len bytes from data-region offset @p off (as reported to ::WalStoreRecordCb) into @p buf.
  * @return true on success. Lets an index re-read a value straight from the log without buffering it.
  */
-embed_bool protocore_wal_store_pread(const WalStore *s, uint64_t off, uint8_t *buf, size_t len);
+embed_bool protocore_wal_store_pread(const WalStore *s, uint64_t off, uint8_t *buf, embed_word len);
 
 /** @brief Bytes used in the data region (including appends not yet checkpointed). */
 static inline uint64_t protocore_wal_store_used(const WalStore *s)

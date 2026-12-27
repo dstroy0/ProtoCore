@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -118,9 +118,9 @@ typedef struct
 /** @brief MQTT-SN v1.2 sec 5.3.11, sec 5.3.12: how a message names its topic. */
 typedef struct
 {
-    uint16_t topic_id;      ///< TopicId; 0x0000 and 0xFFFF are reserved (sec 5.3.11)
-    const char *topic_name; ///< TopicName a build writes, or where a parse found it (sec 5.3.12)
-    size_t topic_name_len;  ///< its octet count as a parse reports it
+    uint16_t topic_id;         ///< TopicId; 0x0000 and 0xFFFF are reserved (sec 5.3.11)
+    const char *topic_name;    ///< TopicName a build writes, or where a parse found it (sec 5.3.12)
+    embed_word topic_name_len; ///< its octet count as a parse reports it
 } MqttsnTopicArgs;
 
 /** @brief MQTT-SN v1.2 sec 5.3.1, sec 5.3.3, sec 5.3.7, sec 5.3.9, sec 5.3.10: the scalar fields. */
@@ -138,7 +138,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data; ///< the application data a build writes, or where a parse found it
-    size_t data_len;     ///< its octet count
+    embed_word data_len; ///< its octet count
 } MqttsnDataArgs;
 
 /** @brief MQTT-SN v1.2 sec 5.2: the Length and MsgType header, and the Variable Part behind it. */
@@ -146,7 +146,7 @@ typedef struct
 {
     uint8_t msg_type;        ///< MsgType (sec 5.2.2)
     const uint8_t *variable; ///< the Message Variable Part, pointing into @c in (sec 5.3)
-    size_t variable_len;     ///< its octet count
+    embed_word variable_len; ///< its octet count
 } MqttsnHeaderArgs;
 
 /**
@@ -158,9 +158,9 @@ typedef struct
 typedef struct
 {
     uint8_t *out;      ///< where a build writes the whole message
-    size_t cap;        ///< its room
+    embed_word cap;    ///< its room
     const uint8_t *in; ///< the octets a parse reads
-    size_t avail;      ///< how many are readable there
+    embed_word avail;  ///< how many are readable there
 } MqttsnBufArgs;
 
 /**
@@ -243,7 +243,7 @@ typedef struct
     MqttsnHeaderArgs header; ///< the Length and MsgType header a parse read
     MqttsnBufArgs buf;       ///< the octets a call moves
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } MqttsnVars;
 
 /** @brief The operands and the outcome. */

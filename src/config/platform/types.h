@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -34,6 +34,9 @@ extern "C++"
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) entry_(protocore_call_args(ArgsType_{__VA_ARGS__}))
 #endif
+
+/** @brief The largest value of an ::embed_word. It stands for no bound, and for a length that no buffer has. */
+#define PROTOCORE_WORD_MAX ((embed_word) ~(embed_word)0u)
 
 /** @brief The largest finite value of a float. */
 #define PROTOCORE_FLOAT_MAX 3.40282346638528859811704183484516925e+38

@@ -36,7 +36,7 @@ struct MockNode
     char path[160];
     embed_bool used;
     embed_bool is_dir;
-    size_t len;
+    embed_word len;
     uint8_t data[2048];
 };
 
@@ -82,7 +82,8 @@ inline MockNode *_tree_add(const char *path, embed_bool is_dir)
                 static const mmgr_field spec[] = {MMGR_STR, MMGR_END};
                 const mmgr_fval values[] = {MMGR_VSTR((const char *)(path))};
                 return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(n[i].path),
-                                       .cap = (size_t)(sizeof(n[i].path)), .spec = spec, .vals = values, .nvals = 1u);
+                                       .cap = (embed_word)(sizeof(n[i].path)), .spec = spec, .vals = values,
+                                       .nvals = 1u);
             }());
             return &n[i];
         }
@@ -92,15 +93,16 @@ inline MockNode *_tree_add(const char *path, embed_bool is_dir)
 // True when `path` is a direct child of directory `dir` (exactly one level deeper).
 inline embed_bool _tree_is_child(const char *dir, const char *path)
 {
-    size_t dl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (dir), .cap = MMGR_CARCER_MAX);
+    embed_word dl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (dir), .cap = MMGR_CARCER_MAX);
     if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (path), .cap = (dl), .other = (dir), .ci = EMBED_FALSE) <
-         (size_t)(dl)) != 0 ||
+         (embed_word)(dl)) != 0 ||
         path[dl] != '/')
     {
         return EMBED_FALSE;
     }
-    return ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (path + dl + 1), .cap = MMGR_CARCER_MAX,
-                                       .byte = (uint8_t)('/'))) == NULL; // no further separator -> direct child
+    return ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (path + dl + 1),
+                                              .cap = MMGR_CARCER_MAX,
+                                              .byte = (uint8_t)('/'))) == NULL; // no further separator -> direct child
 }
 inline void mock_fs_tree_enable()
 {
@@ -126,9 +128,9 @@ inline const uint8_t *&_mock_data()
     static const uint8_t *p = NULL;
     return p;
 }
-inline size_t &_mock_size()
+inline embed_word &_mock_size()
 {
-    static size_t s = 0;
+    static embed_word s = 0;
     return s;
 }
 inline embed_bool &_mock_valid()
@@ -137,7 +139,7 @@ inline embed_bool &_mock_valid()
     return v;
 }
 
-inline void mock_fs_set(const uint8_t *data, size_t size)
+inline void mock_fs_set(const uint8_t *data, embed_word size)
 {
     _mock_data() = data;
     _mock_size() = size;
@@ -160,10 +162,10 @@ inline void mock_fs_clear()
 
 // Test hook: cap the total bytes File::read() will yield, regardless of file size -
 // models a truncated file / mid-body I/O error so the read returns 0 while bytes
-// remain. SIZE_MAX (default) reads normally.
-inline size_t &_mock_read_limit()
+// remain. PROTOCORE_WORD_MAX (default) reads normally.
+inline embed_word &_mock_read_limit()
 {
-    static size_t v = (size_t)-1;
+    static embed_word v = (embed_word)-1;
     return v;
 }
 
@@ -177,16 +179,16 @@ inline uint8_t *_mock_wbuf()
     static uint8_t b[8192];
     return b;
 }
-inline size_t &_mock_wlen()
+inline embed_word &_mock_wlen()
 {
-    static size_t n = 0;
+    static embed_word n = 0;
     return n;
 }
 inline void mock_fs_write_reset()
 {
     _mock_wlen() = 0;
 }
-inline size_t mock_fs_written()
+inline embed_word mock_fs_written()
 {
     return _mock_wlen();
 }
@@ -202,8 +204,8 @@ inline const uint8_t *mock_fs_wdata()
 class File
 {
     const uint8_t *_data;
-    size_t _size;
-    size_t _pos;
+    embed_word _size;
+    embed_word _pos;
     embed_bool _open;
     long _mtime;
     // Tree-mode extensions (all null/false in legacy mode).
@@ -218,7 +220,7 @@ class File
     {
         _dir[0] = '\0';
     }
-    File(const uint8_t *data, size_t size, long mtime = 0)
+    File(const uint8_t *data, embed_word size, long mtime = 0)
         : _data(data), _size(size), _pos(0), _open(EMBED_TRUE), _mtime(mtime), _wnode(NULL), _is_dir(EMBED_FALSE),
           _cursor(0)
     {
@@ -239,12 +241,12 @@ class File
         ([&]() -> int {
             static const mmgr_field spec[] = {MMGR_STR, MMGR_END};
             const mmgr_fval values[] = {MMGR_VSTR((const char *)(node ? node->path : ""))};
-            return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(_dir), .cap = (size_t)(sizeof(_dir)),
+            return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(_dir), .cap = (embed_word)(sizeof(_dir)),
                                    .spec = spec, .vals = values, .nvals = 1u);
         }());
     }
 
-    size_t write(const uint8_t *src, size_t sz)
+    embed_word write(const uint8_t *src, embed_word sz)
     {
         if (!_open)
         {
@@ -252,36 +254,36 @@ class File
         }
         if (_wnode) // tree mode: append into the node (bounded by its buffer)
         {
-            size_t cap = sizeof(_wnode->data) - _wnode->len;
-            size_t w = sz < cap ? sz : cap;
+            embed_word cap = sizeof(_wnode->data) - _wnode->len;
+            embed_word w = sz < cap ? sz : cap;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (_wnode->data + _wnode->len), .src = (src), .bytes = (w));
             _wnode->len += w;
             return w;
         }
-        size_t cap = 8192 - _mock_wlen();
-        size_t w = sz < cap ? sz : cap;
+        embed_word cap = 8192 - _mock_wlen();
+        embed_word w = sz < cap ? sz : cap;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (_mock_wbuf() + _mock_wlen()), .src = (src), .bytes = (w));
         _mock_wlen() += w;
         return w;
     }
-    size_t write(uint8_t b)
+    embed_word write(uint8_t b)
     {
         return write(&b, 1);
     }
 
-    size_t read(uint8_t *dst, size_t sz)
+    embed_word read(uint8_t *dst, embed_word sz)
     {
         if (!_open || _pos >= _size)
         {
             return 0;
         }
-        size_t cap = _mock_read_limit();
+        embed_word cap = _mock_read_limit();
         if (_pos >= cap)
         {
             return 0; // truncated/short-reading file: 0 with bytes still remaining
         }
-        size_t avail = _size - _pos;
-        size_t n = (sz < avail) ? sz : avail;
+        embed_word avail = _size - _pos;
+        embed_word n = (sz < avail) ? sz : avail;
         if (_pos + n > cap)
         {
             n = cap - _pos; // clamp this read to the truncation point
@@ -331,7 +333,7 @@ class File
         return EMBED_TRUE;
     }
 
-    size_t size() const
+    embed_word size() const
     {
         return _size;
     }
@@ -361,7 +363,7 @@ struct MockFsEntry
 {
     const char *path;
     const uint8_t *data;
-    size_t size;
+    embed_word size;
     long mtime;
 };
 
@@ -376,7 +378,7 @@ inline int &_mock_entry_count()
     return n;
 }
 
-inline void mock_fs_add(const char *path, const uint8_t *data, size_t size, long mtime = 0)
+inline void mock_fs_add(const char *path, const uint8_t *data, embed_word size, long mtime = 0)
 {
     int &n = _mock_entry_count();
     if (n < 16)
@@ -397,8 +399,8 @@ inline void mock_fs_reset()
 {
     _mock_entry_count() = 0;
     mock_fs_clear();
-    _mock_read_limit() = (size_t)-1; // clear a short-read cap a prior test may have set
-    _mock_open_fail_path() = "";     // clear a forced open-failure a prior test may have set
+    _mock_read_limit() = (embed_word)-1; // clear a short-read cap a prior test may have set
+    _mock_open_fail_path() = "";         // clear a forced open-failure a prior test may have set
 }
 inline const MockFsEntry *_mock_find(const char *path)
 {
@@ -520,7 +522,7 @@ class FS
             return EMBED_FALSE;
         }
         // Re-path the node and (for a directory) every descendant under it.
-        size_t fl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (from), .cap = MMGR_CARCER_MAX);
+        embed_word fl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (from), .cap = MMGR_CARCER_MAX);
         MockNode *nodes = _tree_nodes();
         for (int i = 0; i < 64; i++)
         {
@@ -532,21 +534,22 @@ class FS
             if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (c->path), .cap = MMGR_CARCER_MAX, .other = (from),
                              .ci = EMBED_FALSE)) == 0 ||
                 ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (c->path), .cap = (fl), .other = (from),
-                             .ci = EMBED_FALSE) < (size_t)(fl)) == 0 &&
+                             .ci = EMBED_FALSE) < (embed_word)(fl)) == 0 &&
                  c->path[fl] == '/'))
             {
                 char np[160];
                 ([&]() -> int {
                     static const mmgr_field spec[] = {MMGR_STR, MMGR_STR, MMGR_END};
                     const mmgr_fval values[] = {MMGR_VSTR((const char *)(to)), MMGR_VSTR((const char *)(c->path + fl))};
-                    return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(np), .cap = (size_t)(sizeof(np)),
-                                           .spec = spec, .vals = values, .nvals = 2u);
+                    return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(np),
+                                           .cap = (embed_word)(sizeof(np)), .spec = spec, .vals = values, .nvals = 2u);
                 }());
                 ([&]() -> int {
                     static const mmgr_field spec[] = {MMGR_STR, MMGR_END};
                     const mmgr_fval values[] = {MMGR_VSTR((const char *)(np))};
                     return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(c->path),
-                                           .cap = (size_t)(sizeof(c->path)), .spec = spec, .vals = values, .nvals = 1u);
+                                           .cap = (embed_word)(sizeof(c->path)), .spec = spec, .vals = values,
+                                           .nvals = 1u);
                 }());
             }
         }

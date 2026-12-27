@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for HTTP/2 binary framing
@@ -167,7 +167,7 @@ void test_rfc9113_settings_bounds(void)
         {H2_SETTINGS_MAX_FRAME_SIZE, 16777215u, EMBED_TRUE},
         {H2_SETTINGS_MAX_FRAME_SIZE, 16777216u, EMBED_FALSE},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t pay[6];
         H2Settings s;
@@ -190,9 +190,9 @@ void test_rfc9113_settings_round_trip(void)
     static const uint16_t IDS[3] = {H2_SETTINGS_MAX_CONCURRENT_STREAMS, H2_SETTINGS_INITIAL_WINDOW_SIZE,
                                     H2_SETTINGS_MAX_FRAME_SIZE};
     static const uint32_t VALS[3] = {100u, 1048576u, 16384u};
-    size_t n = (H2FrameV.build_settings_args.buf = g_out, H2FrameV.build_settings_args.cap = sizeof(g_out),
-                H2FrameV.build_settings_args.ids = IDS, H2FrameV.build_settings_args.vals = VALS,
-                H2FrameV.build_settings_args.n = 3, H2Frame.build_settings(NULL), H2FrameV.n);
+    embed_word n = (H2FrameV.build_settings_args.buf = g_out, H2FrameV.build_settings_args.cap = sizeof(g_out),
+                    H2FrameV.build_settings_args.ids = IDS, H2FrameV.build_settings_args.vals = VALS,
+                    H2FrameV.build_settings_args.n = 3, H2Frame.build_settings(NULL), H2FrameV.n);
     TEST_ASSERT_EQUAL_UINT(9u + 18u, n);
 
     H2FrameHeader h;
@@ -276,10 +276,10 @@ void test_rfc9113_headers_and_data(void)
     static const uint8_t BLOCK[3] = {0x88, 0x0F, 0x0D};
     H2FrameHeader h;
 
-    size_t n = (H2FrameV.headers_args.buf = g_out, H2FrameV.headers_args.cap = sizeof(g_out),
-                H2FrameV.headers_args.stream_id = 5u, H2FrameV.headers_args.block = BLOCK,
-                H2FrameV.headers_args.block_len = sizeof(BLOCK), H2FrameV.headers_args.end_stream = EMBED_FALSE,
-                H2Frame.build_headers(NULL), H2FrameV.n);
+    embed_word n = (H2FrameV.headers_args.buf = g_out, H2FrameV.headers_args.cap = sizeof(g_out),
+                    H2FrameV.headers_args.stream_id = 5u, H2FrameV.headers_args.block = BLOCK,
+                    H2FrameV.headers_args.block_len = sizeof(BLOCK), H2FrameV.headers_args.end_stream = EMBED_FALSE,
+                    H2Frame.build_headers(NULL), H2FrameV.n);
     TEST_ASSERT_EQUAL_UINT(12u, n);
     TEST_ASSERT_TRUE((H2FrameV.parse_args.buf = g_out, H2FrameV.parse_args.len = n, H2Frame.parse_header(NULL),
                       *(&h) = H2FrameV.header, H2FrameV.ok));

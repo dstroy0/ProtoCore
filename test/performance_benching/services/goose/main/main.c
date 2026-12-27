@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the IEC 61850 GOOSE publisher codec (services/energy/goose): the
@@ -49,13 +49,13 @@ void dbench_run(void)
 
     static uint8_t pdu[256];
     static uint8_t frame[300];
-    size_t pdu_len = protocore_goose_pdu(&g, pdu, sizeof(pdu));
-    size_t frame_len = protocore_goose_frame(dst, src, 0x0001, &g, frame, sizeof(frame));
+    embed_word pdu_len = protocore_goose_pdu(&g, pdu, sizeof(pdu));
+    embed_word frame_len = protocore_goose_frame(dst, src, 0x0001, &g, frame, sizeof(frame));
 
     for (;;)
     {
         DBENCH_BANNER("goose");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         // protocore_goose_pdu: BER-encode the IECGoosePdu (11 control fields + the allData blob) - the publish core.
         DBENCH_OP("protocore_goose_pdu build", 50000, sink += protocore_goose_pdu(&g, pdu, sizeof(pdu)));
         // Same, reported as throughput over the produced PDU bytes (encode MB/s).

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SDI-12 sensor-bus codec (server/peripherals/sdi12/sdi12.h).
@@ -40,9 +40,9 @@ void test_spec_crc_vectors(void)
         "0+3.14+2.718IWO",                    // 4.4.12.3 d
         "0AP@",                               // 4.4.8.1: address only, no data
     };
-    for (size_t i = 0; i < 6; i++)
+    for (embed_word i = 0; i < 6; i++)
     {
-        const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i]), .cap = MMGR_CARCER_MAX);
+        const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (CASES[i]), .cap = MMGR_CARCER_MAX);
         Sdi12V.check_crc_args.resp = CASES[i];
         Sdi12V.check_crc_args.len = n;
         Sdi12.check_crc(sdi12_work);
@@ -95,7 +95,7 @@ void test_crc16_arc_check_value(void)
 void test_crc_encoding_is_always_printable(void)
 {
     static const uint16_t CRCS[5] = {0x0000, 0xFFFF, 0xBB3D, 0x8000, 0x0FFF};
-    for (size_t i = 0; i < 5; i++)
+    for (embed_word i = 0; i < 5; i++)
     {
         char enc[SDI12_CRC_CHARS];
         Sdi12V.crc_encode_args.crc = CRCS[i];
@@ -366,7 +366,7 @@ void test_spec_measurement_responses(void)
         {"00012\r\n", '0', 1, 2},  // 4.4.8.4 d: two values in 1 second
         {"00101\r\n", '0', 10, 1}, // 4.4.5: "one data value will be ready in 10 seconds"
     };
-    for (size_t i = 0; i < 5; i++)
+    for (embed_word i = 0; i < 5; i++)
     {
         char addr = 0;
         uint16_t ready = 0xFFFF;
@@ -466,7 +466,7 @@ void test_measurement_response_edges(void)
 void test_spec_data_responses(void)
 {
     float v[8];
-    size_t n = 0;
+    embed_word n = 0;
 
     // 4.4.8.2 / 4.4.8.4 a: one value
     Sdi12V.parse_values_args.resp = "0+3.14\r\n";
@@ -524,7 +524,7 @@ void test_spec_data_responses(void)
 void test_values_ignore_the_appended_crc(void)
 {
     float v[8];
-    size_t n = 0;
+    embed_word n = 0;
     const char *resp = "0+3.14+2.718+1.414Ipz\r\n"; // section 4.4.12.3 b
     Sdi12V.parse_values_args.resp = resp;
     Sdi12V.parse_values_args.len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (resp), .cap = MMGR_CARCER_MAX);
@@ -541,7 +541,7 @@ void test_values_ignore_the_appended_crc(void)
 void test_values_are_bounded(void)
 {
     float v[8];
-    size_t n = 0;
+    embed_word n = 0;
     Sdi12V.parse_values_args.resp = "0+1+2+3\r\n";
     Sdi12V.parse_values_args.len = 9;
     Sdi12V.parse_values_args.out = v;

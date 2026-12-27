@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IEC 60870-5-101 / -104 telecontrol codec (services/energy/iec60870/iec60870.h).
@@ -27,10 +27,10 @@ void tearDown(void)
 }
 
 // The FT1.2 check octet, by its definition: the 8-bit sum of the octets it covers.
-static uint8_t sum8(const uint8_t *p, size_t n)
+static uint8_t sum8(const uint8_t *p, embed_word n)
 {
     uint8_t s = 0;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         s = (uint8_t)(s + p[i]);
     }
@@ -45,7 +45,7 @@ void test_iec104_i_format_field_layout(void)
 {
     static const uint8_t ASDU[3] = {0x01, 0x02, 0x03};
     uint8_t buf[64];
-    size_t n = protocore_iec104_build_i(buf, sizeof(buf), 1u, 2u, ASDU, sizeof(ASDU));
+    embed_word n = protocore_iec104_build_i(buf, sizeof(buf), 1u, 2u, ASDU, sizeof(ASDU));
 
     TEST_ASSERT_EQUAL_UINT(IEC104_APCI_LEN + sizeof(ASDU), n);
     TEST_ASSERT_EQUAL_HEX8(IEC_START_104, buf[0]);
@@ -62,13 +62,13 @@ void test_iec104_i_format_field_layout(void)
 void test_iec104_sequence_numbers_span_fifteen_bits(void)
 {
     static const uint16_t SEQS[] = {0u, 1u, 127u, 128u, 0x1234u, 32766u, 32767u};
-    for (size_t i = 0; i < sizeof(SEQS) / sizeof(SEQS[0]); i++)
+    for (embed_word i = 0; i < sizeof(SEQS) / sizeof(SEQS[0]); i++)
     {
         uint8_t buf[16];
         Iec104Apci a;
-        size_t consumed = 0;
+        embed_word consumed = 0;
         uint16_t s = SEQS[i];
-        size_t n = protocore_iec104_build_i(buf, sizeof(buf), s, (uint16_t)(32767u - s), NULL, 0);
+        embed_word n = protocore_iec104_build_i(buf, sizeof(buf), s, (uint16_t)(32767u - s), NULL, 0);
 
         TEST_ASSERT_EQUAL_HEX8((uint8_t)((s << 1) & 0xFEu), buf[2]);
         TEST_ASSERT_EQUAL_HEX8((uint8_t)(s >> 7), buf[3]);
@@ -112,7 +112,7 @@ void test_iec104_u_format_commands(void)
 {
     static const uint8_t CMDS[] = {IEC104_STARTDT_ACT, IEC104_STARTDT_CON, IEC104_STOPDT_ACT,
                                    IEC104_STOPDT_CON,  IEC104_TESTFR_ACT,  IEC104_TESTFR_CON};
-    for (size_t i = 0; i < sizeof(CMDS) / sizeof(CMDS[0]); i++)
+    for (embed_word i = 0; i < sizeof(CMDS) / sizeof(CMDS[0]); i++)
     {
         uint8_t buf[16];
         Iec104Apci a;
@@ -137,7 +137,7 @@ void test_iec104_parse_rejects_malformed_apdus(void)
     static const uint8_t ASDU[3] = {1, 2, 3};
     uint8_t buf[32];
     Iec104Apci a;
-    size_t n = protocore_iec104_build_i(buf, sizeof(buf), 1u, 1u, ASDU, sizeof(ASDU));
+    embed_word n = protocore_iec104_build_i(buf, sizeof(buf), 1u, 1u, ASDU, sizeof(ASDU));
 
     TEST_ASSERT_TRUE(protocore_iec104_parse(buf, n, &a, NULL));
     TEST_ASSERT_EQUAL_UINT(sizeof(ASDU), a.asdu_len);
@@ -184,7 +184,7 @@ void test_asdu_header_field_layout(void)
     IecAsduHeader h;
     IecAsduHeader got;
     uint8_t buf[16];
-    size_t consumed = 0;
+    embed_word consumed = 0;
 
     h.type_id = IEC_TYPE_M_ME_NC_1;
     h.sq = EMBED_TRUE;
@@ -284,7 +284,7 @@ void test_single_point_object(void)
 void test_double_point_object(void)
 {
     static const uint8_t DPI[] = {IEC_DP_INDETERMINATE, IEC_DP_OFF, IEC_DP_ON, IEC_DP_INDETERMINATE_3};
-    for (size_t i = 0; i < sizeof(DPI) / sizeof(DPI[0]); i++)
+    for (embed_word i = 0; i < sizeof(DPI) / sizeof(DPI[0]); i++)
     {
         uint8_t buf[8];
         uint32_t ioa = 0;
@@ -352,7 +352,7 @@ void test_scaled_measured_value(void)
         {0, 0x00, 0x00},   {1, 0x01, 0x00},     {-1, 0xFF, 0xFF},
         {256, 0x00, 0x01}, {32767, 0xFF, 0x7F}, {-32768, 0x00, 0x80},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t buf[8];
         uint32_t ioa = 0;
@@ -514,7 +514,7 @@ void test_ft12_fixed_length_frame(void)
 {
     uint8_t buf[16];
     Iec101Frame f;
-    size_t consumed = 0;
+    embed_word consumed = 0;
 
     TEST_ASSERT_EQUAL_UINT(5u, protocore_iec101_build_fixed(buf, sizeof(buf), 0x49u, 0x01u));
     TEST_ASSERT_EQUAL_HEX8(IEC_START_FIXED, buf[0]);
@@ -546,9 +546,9 @@ void test_ft12_variable_length_frame(void)
     static const uint8_t ASDU[6] = {0x0D, 0x01, 0x03, 0x00, 0x01, 0x00};
     uint8_t buf[32];
     Iec101Frame f;
-    size_t consumed = 0;
+    embed_word consumed = 0;
 
-    size_t n = protocore_iec101_build_variable(buf, sizeof(buf), 0x73u, 0x01u, ASDU, sizeof(ASDU));
+    embed_word n = protocore_iec101_build_variable(buf, sizeof(buf), 0x73u, 0x01u, ASDU, sizeof(ASDU));
     TEST_ASSERT_EQUAL_UINT(6u + 2u + sizeof(ASDU), n);
     TEST_ASSERT_EQUAL_HEX8(IEC_START_104, buf[0]); // the variable frame shares the 0x68 start octet
     TEST_ASSERT_EQUAL_HEX8(8u, buf[1]);            // L = 2 + 6
@@ -584,7 +584,7 @@ void test_ft12_parse_rejects_corrupted_frames(void)
     static const uint8_t ASDU[4] = {1, 2, 3, 4};
     uint8_t buf[32];
     Iec101Frame f;
-    size_t n = protocore_iec101_build_variable(buf, sizeof(buf), 0x73u, 0x01u, ASDU, sizeof(ASDU));
+    embed_word n = protocore_iec101_build_variable(buf, sizeof(buf), 0x73u, 0x01u, ASDU, sizeof(ASDU));
     TEST_ASSERT_TRUE(protocore_iec101_parse(buf, n, &f, NULL));
 
     uint8_t saved = buf[2];
@@ -645,9 +645,9 @@ void test_ft12_build_refuses_oversized_or_unbuffered_frames(void)
 
 // The kinds of builder. Each one gives a whole object, and its length is in BUILT.
 #define BUILDERS 13
-static const size_t BUILT[BUILDERS] = {6u, 6u, 6u, 3u, 4u, 8u, 6u, 6u, 8u, 4u, 4u, 4u, 5u};
+static const embed_word BUILT[BUILDERS] = {6u, 6u, 6u, 3u, 4u, 8u, 6u, 6u, 8u, 4u, 4u, 4u, 5u};
 
-static size_t build_one(size_t which, uint8_t *buf, size_t cap)
+static embed_word build_one(embed_word which, uint8_t *buf, embed_word cap)
 {
     static const IecAsduHeader HEADER = {.type_id = 1u, .count = 1u, .cot = 3u, .common_addr = 1u};
     switch (which)
@@ -685,7 +685,7 @@ static size_t build_one(size_t which, uint8_t *buf, size_t cap)
 void test_each_builder_needs_its_whole_object(void)
 {
     uint8_t buf[8];
-    for (size_t which = 0u; which < BUILDERS; which++)
+    for (embed_word which = 0u; which < BUILDERS; which++)
     {
         TEST_ASSERT_EQUAL_UINT(0u, build_one(which, NULL, sizeof(buf)));
         TEST_ASSERT_EQUAL_UINT(0u, build_one(which, buf, BUILT[which] - 1u));
@@ -696,10 +696,10 @@ void test_each_builder_needs_its_whole_object(void)
 
 // The kinds of object parser, with the octets that each one needs in PARSED.
 #define PARSERS 8
-static const size_t PARSED[PARSERS] = {4u, 8u, 6u, 6u, 8u, 4u, 4u, 4u};
+static const embed_word PARSED[PARSERS] = {4u, 8u, 6u, 6u, 8u, 4u, 4u, 4u};
 
 // Parses with no place for any result.
-static embed_bool parse_one(size_t which, const uint8_t *buf, size_t len)
+static embed_bool parse_one(embed_word which, const uint8_t *buf, embed_word len)
 {
     switch (which)
     {
@@ -726,7 +726,7 @@ static embed_bool parse_one(size_t which, const uint8_t *buf, size_t len)
 void test_each_parser_needs_its_whole_object(void)
 {
     static const uint8_t OBJECT[8] = {0};
-    for (size_t which = 0u; which < PARSERS; which++)
+    for (embed_word which = 0u; which < PARSERS; which++)
     {
         TEST_ASSERT_FALSE(parse_one(which, NULL, sizeof(OBJECT)));
         TEST_ASSERT_FALSE(parse_one(which, OBJECT, PARSED[which] - 1u));
@@ -759,7 +759,7 @@ void test_the_frame_parsers_refuse_an_absent_operand(void)
     TEST_ASSERT_NULL(frame.asdu);
     TEST_ASSERT_FALSE(protocore_iec101_parse(NULL, sizeof(FIXED), &frame, NULL));
     TEST_ASSERT_FALSE(protocore_iec101_parse(FIXED, sizeof(FIXED), NULL, NULL));
-    for (size_t len = 0u; len < sizeof(VARIABLE); len++)
+    for (embed_word len = 0u; len < sizeof(VARIABLE); len++)
     {
         TEST_ASSERT_FALSE(protocore_iec101_parse(VARIABLE, len, &frame, NULL));
         TEST_ASSERT_TRUE(len >= sizeof(FIXED) || !protocore_iec101_parse(FIXED, len, &frame, NULL));
@@ -775,13 +775,13 @@ void test_ft12_each_wrong_octet_is_refused(void)
     Iec101Frame frame;
     TEST_ASSERT_TRUE(protocore_iec101_parse(VARIABLE, sizeof(VARIABLE), &frame, NULL));
     TEST_ASSERT_EQUAL_UINT(1u, frame.asdu_len);
-    for (size_t at = 0u; at < sizeof(VARIABLE); at++)
+    for (embed_word at = 0u; at < sizeof(VARIABLE); at++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = VARIABLE, .bytes = sizeof(VARIABLE));
         bad[at] = (uint8_t)(bad[at] ^ 1u);
         TEST_ASSERT_FALSE(protocore_iec101_parse(bad, sizeof(bad), &frame, NULL));
     }
-    for (size_t at = 0u; at < sizeof(FIXED); at++)
+    for (embed_word at = 0u; at < sizeof(FIXED); at++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bad, .src = FIXED, .bytes = sizeof(FIXED));
         bad[at] = (uint8_t)(bad[at] ^ 1u);
@@ -799,7 +799,7 @@ void test_a_normalized_value_is_clamped(void)
     static const float VALUE[4] = {1.0f, 1e30f, -1.5f, -1e30f};
     static const uint16_t WIRE[4] = {0x7FFFu, 0x7FFFu, 0x8000u, 0x8000u};
     uint8_t buf[6];
-    for (size_t k = 0u; k < 4u; k++)
+    for (embed_word k = 0u; k < 4u; k++)
     {
         TEST_ASSERT_EQUAL_UINT(6u, protocore_iec_io_build_normalized(buf, sizeof(buf), 1u, VALUE[k], 0u));
         TEST_ASSERT_EQUAL_HEX16(WIRE[k], (uint16_t)(buf[3] | (buf[4] << 8)));

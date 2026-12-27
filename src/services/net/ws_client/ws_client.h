@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -61,7 +61,7 @@ EMBED_ENUM_BYTE(WsClientOpcode,
 );
 
 /** @brief Where a reassembled Text or Binary message is delivered (RFC 6455 sec 5.6). */
-typedef void (*WsClientMessageCb)(uint8_t opcode, const uint8_t *payload, size_t len);
+typedef void (*WsClientMessageCb)(uint8_t opcode, const uint8_t *payload, embed_word len);
 
 /**
  * @brief RFC 6455 sec 3 and sec 4.1: the four URI terms and the three fields the handshake names.
@@ -78,7 +78,7 @@ typedef struct
     const char *key;           ///< |Sec-WebSocket-Key|, base64 of 16 random octets (RFC 6455 sec 11.3.1)
     const char *subprotocol;   ///< |Sec-WebSocket-Protocol| offered; null or empty omits it (RFC 6455 sec 11.3.4)
     char *accept;              ///< |Sec-WebSocket-Accept|, written by one call and compared by another (sec 11.3.3)
-    size_t accept_cap;         ///< its room, at least ::PROTOCORE_WS_ACCEPT_CAP
+    embed_word accept_cap;     ///< its room, at least ::PROTOCORE_WS_ACCEPT_CAP
 } WsHandshakeArgs;
 
 /** @brief RFC 6455 sec 5.2: the base framing protocol's fields, set by a build and filled by a parse. */
@@ -89,9 +89,9 @@ typedef struct
     uint8_t rsv;                ///< RSV1 to RSV3 of a frame that a parse read, in the bits 0x70
     embed_bool masked;          ///< the frame that a parse read has a Masking-key
     const uint8_t *payload;     ///< the Payload data a build masks into the frame
-    size_t payload_len;         ///< its octet count; a parse reports the Payload data length it found
-    size_t payload_off;         ///< where a parse found Payload data inside the frame
-    size_t consumed;            ///< the whole frame a parse read: header plus Payload data, or 0 before the header
+    embed_word payload_len;     ///< its octet count; a parse reports the Payload data length it found
+    embed_word payload_off;     ///< where a parse found Payload data inside the frame
+    embed_word consumed;        ///< the whole frame a parse read: header plus Payload data, or 0 before the header
     const uint8_t *masking_key; ///< the 4-octet Masking-key a build applies (RFC 6455 sec 5.3)
 } WsClientFrameArgs;
 
@@ -99,9 +99,9 @@ typedef struct
 typedef struct
 {
     uint8_t *out;      ///< where a build writes
-    size_t cap;        ///< how much room it has
+    embed_word cap;    ///< how much room it has
     const uint8_t *in; ///< the octets a parse or a check reads
-    size_t avail;      ///< how many are readable there
+    embed_word avail;  ///< how many are readable there
 } WsBufArgs;
 
 /** @brief RFC 6455 sec 5.6: the Application data a Data frame carries, and where an inbound one lands. */
@@ -109,7 +109,7 @@ typedef struct
 {
     const char *text;             ///< the UTF-8 Application data a Text frame carries
     const uint8_t *data;          ///< the Application data a Binary frame carries
-    size_t len;                   ///< its octet count
+    embed_word len;               ///< its octet count
     WsClientMessageCb on_message; ///< where a reassembled Text or Binary message is delivered
 } WsMessageArgs;
 
@@ -149,7 +149,7 @@ typedef struct
  * @var WsClientNs::parse_frame
  * Read one inbound frame from @c buf, filling @c opcode, @c fin, @c rsv, @c masked, @c payload_off, @c payload_len and
  * @c consumed as soon as the header is whole. False when @c avail holds less than the whole frame (RFC 6455 sec 5.2).
- * A length that no buffer of a board holds gives SIZE_MAX.
+ * A length that no buffer of a board holds gives PROTOCORE_WORD_MAX.
  * @var WsClientNs::on_message
  *                              record @c on_message; call it before @ref WsClientNs::connect
  * @var WsClientNs::connect
@@ -174,7 +174,7 @@ typedef struct
     WsBufArgs buf;             ///< the octets a codec call moves
     WsMessageArgs msg;         ///< the Application data a Data frame carries
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } WsClientVars;
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -139,9 +139,9 @@ static const char *const STATIC[62][2] = {
 
 // A run of bytes can pass the end of the ring. Thus a copy is two runs at most: the bytes up to the end of the ring,
 // and the rest from its start. Each caller gives a pos below HPACK_BYTES and a run that the ring holds.
-static void ring_write(HpackDynTable *t, uint16_t pos, const char *src, size_t n)
+static void ring_write(HpackDynTable *t, uint16_t pos, const char *src, embed_word n)
 {
-    size_t head = HPACK_BYTES - (size_t)pos;
+    embed_word head = HPACK_BYTES - (embed_word)pos;
     if (head > n)
     {
         head = n;
@@ -149,9 +149,9 @@ static void ring_write(HpackDynTable *t, uint16_t pos, const char *src, size_t n
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = t->ring + pos, .src = src, .bytes = head);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = t->ring, .src = src + head, .bytes = n - head);
 }
-static void ring_read(const HpackDynTable *t, uint16_t pos, char *dst, size_t n)
+static void ring_read(const HpackDynTable *t, uint16_t pos, char *dst, embed_word n)
 {
-    size_t head = HPACK_BYTES - (size_t)pos;
+    embed_word head = HPACK_BYTES - (embed_word)pos;
     if (head > n)
     {
         head = n;
@@ -197,7 +197,7 @@ static void dyn_set_max(HpackDynTable *t, uint32_t new_max)
     }
 }
 
-static void dyn_insert(HpackDynTable *t, const char *name, size_t nlen, const char *val, size_t vlen)
+static void dyn_insert(HpackDynTable *t, const char *name, embed_word nlen, const char *val, embed_word vlen)
 {
     uint32_t entry_size = (uint32_t)nlen + (uint32_t)vlen + 32;
     if (entry_size > t->max_size)
@@ -233,11 +233,11 @@ static void dyn_insert(HpackDynTable *t, const char *name, size_t nlen, const ch
 // Copy an indexed header's name (idx>=1) into out; false if idx invalid / too big.
 // idx>=1 is always true here: the only caller (decode_literal) routes name_idx==0 to the inline-name
 // path and never calls resolve_name with it.
-static embed_bool resolve_name(const HpackDynTable *t, uint32_t idx, char *out, size_t cap, size_t *out_len)
+static embed_bool resolve_name(const HpackDynTable *t, uint32_t idx, char *out, embed_word cap, embed_word *out_len)
 {
     if (idx >= 1 && idx <= 61)
     {
-        size_t nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = STATIC[idx][0], .cap = cap + 1);
+        embed_word nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = STATIC[idx][0], .cap = cap + 1);
         if (nl > cap)
         {
             return EMBED_FALSE;
@@ -259,11 +259,11 @@ static embed_bool resolve_name(const HpackDynTable *t, uint32_t idx, char *out, 
 // Emit a fully-indexed field (idx resolves to name+value). Copies both into scratch.
 // idx>=1 is always true here: the only caller (protocore_hpack_decode's 6.1 Indexed Header Field case)
 // already rejects idx==0 before calling emit_indexed.
-static embed_bool emit_indexed(const HpackDynTable *t, uint32_t idx, char *scratch, size_t cap, HpackEmitFn emit,
+static embed_bool emit_indexed(const HpackDynTable *t, uint32_t idx, char *scratch, embed_word cap, HpackEmitFn emit,
                                void *ctx)
 {
-    size_t nl;
-    size_t vl;
+    embed_word nl;
+    embed_word vl;
     if (idx >= 1 && idx <= 61)
     {
         nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = STATIC[idx][0], .cap = cap + 1);
@@ -295,11 +295,11 @@ static embed_bool emit_indexed(const HpackDynTable *t, uint32_t idx, char *scrat
 }
 
 // Decode a literal representation (name via index or inline, value inline; optional indexing).
-static embed_bool decode_literal(const uint8_t *work, HpackDynTable *t, const uint8_t *block, size_t len, size_t *pos,
-                                 uint8_t prefix_bits, embed_bool do_index, char *scratch, size_t cap, HpackEmitFn emit,
-                                 void *ctx)
+static embed_bool decode_literal(const uint8_t *work, HpackDynTable *t, const uint8_t *block, embed_word len,
+                                 embed_word *pos, uint8_t prefix_bits, embed_bool do_index, char *scratch,
+                                 embed_word cap, HpackEmitFn emit, void *ctx)
 {
-    size_t c = 0;
+    embed_word c = 0;
     uint32_t name_idx = 0;
     embed_bool hpack_prim_ok = HpackPrim.decode_int(work, block + *pos, len - *pos, prefix_bits, &c, &name_idx);
     if (!hpack_prim_ok)
@@ -307,7 +307,7 @@ static embed_bool decode_literal(const uint8_t *work, HpackDynTable *t, const ui
         return EMBED_FALSE;
     }
     *pos += c;
-    size_t name_len = 0;
+    embed_word name_len = 0;
     if (name_idx == 0)
     {
         hpack_prim_ok = HpackPrim.decode_str(work, block, len, pos, scratch, cap, &name_len);
@@ -320,7 +320,7 @@ static embed_bool decode_literal(const uint8_t *work, HpackDynTable *t, const ui
     {
         return EMBED_FALSE;
     }
-    size_t val_len = 0;
+    embed_word val_len = 0;
     embed_bool hpack_prim_ok2 =
         HpackPrim.decode_str(work, block, len, pos, scratch + name_len, cap - name_len, &val_len);
     if (!hpack_prim_ok2)
@@ -350,16 +350,16 @@ static void hpack_dyn_init_run(HpackDynTable *t, uint32_t max_bytes)
     }
 }
 
-static embed_bool hpack_decode_run(const uint8_t *work, HpackDynTable *t, const uint8_t *block, size_t len,
-                                   char *scratch, size_t scratch_cap, HpackEmitFn emit, void *ctx)
+static embed_bool hpack_decode_run(const uint8_t *work, HpackDynTable *t, const uint8_t *block, embed_word len,
+                                   char *scratch, embed_word scratch_cap, HpackEmitFn emit, void *ctx)
 {
-    size_t pos = 0;
+    embed_word pos = 0;
     while (pos < len)
     {
         uint8_t b = block[pos];
         if (b & 0x80)
         { // 6.1 Indexed Header Field
-            size_t c = 0;
+            embed_word c = 0;
             uint32_t idx = 0;
             embed_bool hpack_prim_ok = HpackPrim.decode_int(work, block + pos, len - pos, 7, &c, &idx);
             if (!hpack_prim_ok || idx == 0)
@@ -381,7 +381,7 @@ static embed_bool hpack_decode_run(const uint8_t *work, HpackDynTable *t, const 
         }
         else if ((b & 0xE0) == 0x20)
         { // 6.3 Dynamic table size update (prefix 5)
-            size_t c = 0;
+            embed_word c = 0;
             uint32_t nm = 0;
             embed_bool hpack_prim_ok = HpackPrim.decode_int(work, block + pos, len - pos, 5, &c, &nm);
             if (!hpack_prim_ok)
@@ -410,8 +410,8 @@ static embed_bool hpack_decode_run(const uint8_t *work, HpackDynTable *t, const 
     return EMBED_TRUE;
 }
 
-static size_t hpack_encode_header_run(const uint8_t *work, uint8_t *out, size_t cap, const char *name, size_t name_len,
-                                      const char *value, size_t value_len)
+static embed_word hpack_encode_header_run(const uint8_t *work, uint8_t *out, embed_word cap, const char *name,
+                                          embed_word name_len, const char *value, embed_word value_len)
 {
     int name_idx = 0;
     int full_idx = 0;
@@ -434,28 +434,28 @@ static size_t hpack_encode_header_run(const uint8_t *work, uint8_t *out, size_t 
     }
     if (full_idx)
     {
-        size_t hpack_prim_n = HpackPrim.encode_int(work, out, cap, 7, 0x80, (uint32_t)full_idx);
+        embed_word hpack_prim_n = HpackPrim.encode_int(work, out, cap, 7, 0x80, (uint32_t)full_idx);
         return hpack_prim_n;
     }
     // Literal without indexing (top nibble 0000), name prefix 4.
-    size_t hpack_prim_n2 = HpackPrim.encode_int(work, out, cap, 4, 0x00, (uint32_t)name_idx);
-    size_t o = hpack_prim_n2;
+    embed_word hpack_prim_n2 = HpackPrim.encode_int(work, out, cap, 4, 0x00, (uint32_t)name_idx);
+    embed_word o = hpack_prim_n2;
     if (!o)
     {
         return 0;
     }
     if (name_idx == 0)
     {
-        size_t hpack_prim_n = HpackPrim.encode_str(work, out + o, cap - o, name, name_len);
-        size_t ns = hpack_prim_n;
+        embed_word hpack_prim_n = HpackPrim.encode_str(work, out + o, cap - o, name, name_len);
+        embed_word ns = hpack_prim_n;
         if (!ns)
         {
             return 0;
         }
         o += ns;
     }
-    size_t hpack_prim_n3 = HpackPrim.encode_str(work, out + o, cap - o, value, value_len);
-    size_t vs = hpack_prim_n3;
+    embed_word hpack_prim_n3 = HpackPrim.encode_str(work, out + o, cap - o, value, value_len);
+    embed_word vs = hpack_prim_n3;
     if (!vs)
     {
         return 0;

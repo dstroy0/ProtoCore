@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -58,35 +58,35 @@ typedef struct
     uint16_t src_ref;    ///< CR / CC source reference
     embed_bool eot;      ///< DT end-of-TSDU flag
     const uint8_t *data; ///< DT user data (points INTO the source buffer)
-    size_t data_len;
+    embed_word data_len;
 } CotpHeader;
 
 /** @brief What tpkt_build takes: buf, cap, payload, payload_len. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const uint8_t *payload;
-    size_t payload_len;
+    embed_word payload_len;
 } CotpTpktBuildArgs;
 
 /** @brief What tpkt_parse takes: buf, len, payload, payload_len, ... */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     const uint8_t **payload;
-    size_t *payload_len;
-    size_t *consumed;
+    embed_word *payload_len;
+    embed_word *consumed;
 } CotpTpktParseArgs;
 
 /** @brief What build_dt takes: buf, cap, data, data_len, eot. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
     embed_bool eot;
 } CotpBuildDtArgs;
 
@@ -94,30 +94,30 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint16_t src_ref;
     uint8_t tpdu_size_code; ///< the TPDU-size exponent (e.g. 0x0A = 1024)
     const uint8_t *extra_params;
-    size_t extra_len;
+    embed_word extra_len;
 } CotpBuildCrArgs;
 
 /** @brief What build_cc takes: buf, cap, dst_ref, src_ref, ... */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint16_t dst_ref;       ///< the connecting peer's source reference, echoed back as the destination reference
     uint16_t src_ref;       ///< this end's source reference
     uint8_t tpdu_size_code; ///< the negotiated TPDU-size exponent (e.g. 0x0A = 1024)
     const uint8_t *extra_params;
-    size_t extra_len;
+    embed_word extra_len;
 } CotpBuildCcArgs;
 
 /** @brief What parse takes: buf, len, out. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     CotpHeader *out;
 } CotpParseArgs;
 
@@ -179,7 +179,7 @@ typedef struct
     CotpBuildCcArgs build_cc_args;
     CotpParseArgs parse_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } CotpVars;
 
 /** @brief The operands and the outcome. */

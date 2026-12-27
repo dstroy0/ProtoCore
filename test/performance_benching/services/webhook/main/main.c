@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the webhook client (services/net/webhook): the IFTTT Maker URL
@@ -12,7 +12,7 @@
 static uint8_t webhook_work[16]; // the borrow an entry takes; Webhook never reads it
 
 /** @brief Build the Maker target URI into @p out; the octets written. */
-static int ifttt_url(char *out, size_t cap)
+static int ifttt_url(char *out, embed_word cap)
 {
     WebhookV.build.out = out;
     WebhookV.build.cap = cap;
@@ -23,7 +23,7 @@ static int ifttt_url(char *out, size_t cap)
 }
 
 /** @brief Build the value1/value2/value3 object into @p out; the octets written. */
-static int ifttt_payload(char *out, size_t cap)
+static int ifttt_payload(char *out, embed_word cap)
 {
     WebhookV.build.out = out;
     WebhookV.build.cap = cap;

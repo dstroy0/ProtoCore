@@ -84,10 +84,10 @@ static void handle_root(uint8_t slot, HttpReq *)
         const mmgr_fval values[] = {
             MMGR_VU64((uint64_t)((unsigned long)(millis() / 1000))), MMGR_VU64((uint64_t)((unsigned)ESP.getFreeHeap())),
             MMGR_VU64((uint64_t)((unsigned)MB_SETPOINT_HOLD_REG)), MMGR_VU64((uint64_t)((unsigned)ModbusV.value))};
-        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)),
+        return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)),
                                .spec = spec, .vals = values, .nvals = 4u);
     }());
-    if (n < 0 || (size_t)n >= sizeof(body))
+    if (n < 0 || (embed_word)n >= sizeof(body))
     {
         return send_text(slot, 500, "text/plain", "render error");
     }

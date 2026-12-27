@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the PROFINET DCP codec (Discovery and Configuration Protocol, the raw-L2
@@ -24,12 +24,12 @@
 
 static uint8_t profinet_work[16]; // the borrow an entry takes; Profinet never reads it
 
-static void walk_cb(uint8_t option, uint8_t suboption, const uint8_t *value, size_t value_len, void *arg)
+static void walk_cb(uint8_t option, uint8_t suboption, const uint8_t *value, embed_word value_len, void *arg)
 {
     (void)option;
     (void)suboption;
     (void)value;
-    *(size_t *)arg += value_len;
+    *(embed_word *)arg += value_len;
 }
 
 int main(void)
@@ -44,7 +44,7 @@ int main(void)
     ProfinetV.dcp_block_args.out = blocks;
     ProfinetV.dcp_block_args.cap = sizeof(blocks);
     Profinet.dcp_block(profinet_work);
-    size_t blen = ProfinetV.n;
+    embed_word blen = ProfinetV.n;
     uint8_t hdr[16];
     ProfinetV.dcp_header_args.frame_id = PN_FRAMEID_DCP_IDENT_RES;
     ProfinetV.dcp_header_args.service_id = PN_DCP_SERVICE_IDENTIFY;
@@ -55,14 +55,14 @@ int main(void)
     ProfinetV.dcp_header_args.out = hdr;
     ProfinetV.dcp_header_args.cap = sizeof(hdr);
     Profinet.dcp_header(profinet_work);
-    size_t hlen = ProfinetV.n;
+    embed_word hlen = ProfinetV.n;
 
     hbench_header();
 
     // protocore_pn_dcp_header: build the DCP header (frameID / service / xid / delay / dataLength) - transmit op.
     {
         uint8_t buf[16];
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         ProfinetV.dcp_header_args.frame_id = PN_FRAMEID_DCP_IDENT_RES;
         ProfinetV.dcp_header_args.service_id = PN_DCP_SERVICE_IDENTIFY;
@@ -80,7 +80,7 @@ int main(void)
 
     // protocore_pn_dcp_parse_header: validate + decode the header (receive op).
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             10000000,
@@ -103,12 +103,12 @@ int main(void)
     // protocore_pn_dcp_walk: walk the option/suboption/blockLength TLVs after the header (the fuzz-target parser;
     // a block-length lie must not over-read past the block buffer).
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             10000000,
             {
-                size_t acc = 0;
+                embed_word acc = 0;
                 ProfinetV.dcp_walk_args.blocks = blocks;
                 ProfinetV.dcp_walk_args.len = blen;
                 ProfinetV.dcp_walk_args.cb = walk_cb;

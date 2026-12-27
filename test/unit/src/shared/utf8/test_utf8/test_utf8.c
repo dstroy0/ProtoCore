@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for UTF-8 well-formedness (shared/utf8/utf8.h).
@@ -22,7 +22,7 @@ void tearDown(void)
 {
 }
 
-static embed_bool ok_of(const void *p, size_t n)
+static embed_bool ok_of(const void *p, embed_word n)
 {
     Utf8V.args.s = (const uint8_t *)p;
     Utf8V.args.n = n;
@@ -119,7 +119,7 @@ void test_empty_run_is_valid(void)
 }
 
 // The UTF-16LE form of @p text in @p out, with @p cap octets. The result is in Utf8V.
-static void utf16_of(const char *text, uint8_t *out, size_t cap, embed_bool upper)
+static void utf16_of(const char *text, uint8_t *out, embed_word cap, embed_bool upper)
 {
     Utf8V.utf16_args.text = text;
     Utf8V.utf16_args.out = out;
@@ -136,7 +136,7 @@ void test_utf16le_has_one_unit_or_a_pair(void)
     static const struct
     {
         const char *text;
-        size_t length;
+        embed_word length;
         uint8_t units[8];
     } ROWS[] = {{"", 0u, {0u}},
                 {"Az", 4u, {0x41u, 0x00u, 0x7Au, 0x00u}},
@@ -146,7 +146,7 @@ void test_utf16le_has_one_unit_or_a_pair(void)
                 {"\xF0\x90\x80\x80", 4u, {0x00u, 0xD8u, 0x00u, 0xDCu}},
                 {"\xF0\x92\x8D\x85", 4u, {0x08u, 0xD8u, 0x45u, 0xDFu}},
                 {"\xF4\x8F\xBF\xBF", 4u, {0xFFu, 0xDBu, 0xFFu, 0xDFu}}};
-    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
     {
         uint8_t out[8] = {0u};
         utf16_of(ROWS[row].text, out, sizeof(out), EMBED_FALSE);
@@ -168,7 +168,7 @@ void test_utf16le_gives_the_whole_text_or_none(void)
 {
     static const char *const BAD[] = {"\xFC", "a\x80", "\xC0\xAF", "\xED\xA0\x80", "\xF4\x90\x80\x80", "\xE2\x82"};
     uint8_t out[6];
-    for (size_t row = 0u; row < sizeof(BAD) / sizeof(BAD[0]); row++)
+    for (embed_word row = 0u; row < sizeof(BAD) / sizeof(BAD[0]); row++)
     {
         utf16_of(BAD[row], out, sizeof(out), EMBED_FALSE);
         TEST_ASSERT_FALSE(Utf8V.ok);

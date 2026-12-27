@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -218,7 +218,7 @@ void test_read_one_file_while_writing_another()
         {
             break;
         }
-        TEST_ASSERT_EQUAL_INT(n, b->write(w, buf, (size_t)n));
+        TEST_ASSERT_EQUAL_INT(n, b->write(w, buf, (embed_word)n));
     }
     b->close(w);
     b->close(r);

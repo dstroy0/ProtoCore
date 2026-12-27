@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the RFC 1951 DEFLATE compressor
@@ -38,9 +38,9 @@ void tearDown(void)
 {
 }
 
-static size_t compress(const uint8_t *src, size_t src_len)
+static embed_word compress(const uint8_t *src, embed_word src_len)
 {
-    size_t clen = 0;
+    embed_word clen = 0;
     DeflateResult deflate_value =
         Deflate.raw(deflate_work, src, src_len, g_comp, sizeof(g_comp), &clen, g_dscratch, sizeof(g_dscratch));
     TEST_ASSERT_EQUAL_INT(DEFLATE_OK, deflate_value);
@@ -49,9 +49,9 @@ static size_t compress(const uint8_t *src, size_t src_len)
 
 // Compress, append the marker the sender strips (RFC 7692 sec 7.2.2), inflate, require the input
 // back. Returns the compressed length so a case can also assert on the ratio.
-static size_t round_trip(const uint8_t *src, size_t src_len)
+static embed_word round_trip(const uint8_t *src, embed_word src_len)
 {
-    size_t clen = compress(src, src_len);
+    embed_word clen = compress(src, src_len);
 
     TEST_ASSERT_TRUE(clen + 4 <= sizeof(g_comp));
     g_comp[clen + 0] = 0x00;
@@ -59,7 +59,7 @@ static size_t round_trip(const uint8_t *src, size_t src_len)
     g_comp[clen + 2] = 0xff;
     g_comp[clen + 3] = 0xff;
 
-    size_t plen = 0;
+    embed_word plen = 0;
     InflateV.raw_args.src = g_comp;
     InflateV.raw_args.src_len = clen + 4;
     InflateV.raw_args.dst = g_plain;
@@ -94,7 +94,7 @@ static size_t round_trip(const uint8_t *src, size_t src_len)
 void test_rfc1951_fixed_block_bytes(void)
 {
     static const uint8_t WANT_A[] = {0x72, 0x04, 0x00};
-    size_t n = compress((const uint8_t *)"A", 1);
+    embed_word n = compress((const uint8_t *)"A", 1);
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT_A), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT_A, g_comp, sizeof(WANT_A));
 
@@ -128,7 +128,7 @@ void test_rfc1951_fixed_block_bytes(void)
 // keeps reading (RFC 7692 sec 7.2.1). Thus bit 0 of the first octet is 0 and bits 1..2 are BTYPE=01.
 void test_payload_is_a_non_final_fixed_block(void)
 {
-    size_t n = compress((const uint8_t *)"whatever", 8);
+    embed_word n = compress((const uint8_t *)"whatever", 8);
     TEST_ASSERT_TRUE(n > 0);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_comp[0] & 0x01u); // BFINAL clear
     TEST_ASSERT_EQUAL_HEX8(0x02, g_comp[0] & 0x06u); // BTYPE = 01, fixed Huffman
@@ -138,7 +138,7 @@ void test_payload_is_a_non_final_fixed_block(void)
 // what makes the payload a complete stream again. Nothing is written past the reported length.
 void test_marker_is_stripped_from_the_reported_length(void)
 {
-    size_t clen = compress((const uint8_t *)"marker", 6);
+    embed_word clen = compress((const uint8_t *)"marker", 6);
     // Deflate wrote clen + 4 octets and reported clen; the four past it are the marker itself.
     TEST_ASSERT_EQUAL_HEX8(0x00, g_comp[clen + 0]);
     TEST_ASSERT_EQUAL_HEX8(0x00, g_comp[clen + 1]);
@@ -181,11 +181,11 @@ void test_round_trip_every_octet_value(void)
 void test_repetitive_input_shrinks(void)
 {
     uint8_t buf[512];
-    for (size_t i = 0; i < sizeof(buf); i++)
+    for (embed_word i = 0; i < sizeof(buf); i++)
     {
         buf[i] = (uint8_t)('A' + (i % 4));
     }
-    size_t clen = round_trip(buf, sizeof(buf));
+    embed_word clen = round_trip(buf, sizeof(buf));
     TEST_ASSERT_TRUE(clen < sizeof(buf) / 4);
 }
 
@@ -193,7 +193,7 @@ void test_repetitive_input_shrinks(void)
 void test_json_frame_shrinks(void)
 {
     const char *s = "{\"type\":\"telemetry\",\"temp\":21.5,\"hum\":48,\"temp\":21.5,\"hum\":48,\"temp\":21.5}";
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_TRUE(round_trip((const uint8_t *)s, n) < n);
 }
 
@@ -255,8 +255,8 @@ void test_random_input_round_trips(void)
     uint8_t buf[512];
     for (int iter = 0; iter < 200; iter++)
     {
-        size_t n = rng() % (sizeof(buf) + 1);
-        for (size_t i = 0; i < n; i++)
+        embed_word n = rng() % (sizeof(buf) + 1);
+        for (embed_word i = 0; i < n; i++)
         {
             buf[i] = (uint8_t)rng();
         }
@@ -270,8 +270,8 @@ void test_low_entropy_input_round_trips(void)
     uint8_t buf[512];
     for (int iter = 0; iter < 100; iter++)
     {
-        size_t n = 1 + (rng() % sizeof(buf));
-        for (size_t i = 0; i < n; i++)
+        embed_word n = 1 + (rng() % sizeof(buf));
+        for (embed_word i = 0; i < n; i++)
         {
             buf[i] = (uint8_t)('a' + (rng() % 5));
         }
@@ -283,12 +283,12 @@ void test_low_entropy_input_round_trips(void)
 void test_output_overflow_fails_closed(void)
 {
     uint8_t buf[256];
-    for (size_t i = 0; i < sizeof(buf); i++)
+    for (embed_word i = 0; i < sizeof(buf); i++)
     {
         buf[i] = (uint8_t)rng();
     }
     uint8_t tiny[16];
-    size_t clen = 0;
+    embed_word clen = 0;
     DeflateResult deflate_value =
         Deflate.raw(deflate_work, buf, sizeof(buf), tiny, sizeof(tiny), &clen, g_dscratch, sizeof(g_dscratch));
     TEST_ASSERT_EQUAL_INT(DEFLATE_ERR_OVERFLOW, deflate_value);
@@ -298,7 +298,7 @@ void test_output_overflow_fails_closed(void)
 void test_scratch_too_small_fails_closed(void)
 {
     uint8_t small[DEFLATE_SCRATCH_SIZE - 1];
-    size_t clen = 0;
+    embed_word clen = 0;
     DeflateResult deflate_value =
         Deflate.raw(deflate_work, (const uint8_t *)"anything", 8, g_comp, sizeof(g_comp), &clen, small, sizeof(small));
     TEST_ASSERT_EQUAL_INT(DEFLATE_ERR_SCRATCH, deflate_value);

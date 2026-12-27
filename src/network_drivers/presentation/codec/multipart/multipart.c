@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,13 +19,13 @@
 
 // Length-bounded, binary-safe forward search for needle[0..nlen) within hay[0..hlen).
 // Unlike strstr, it does not stop at a NUL. Thus a body containing NUL bytes scans correctly.
-static char *mem_find(char *hay, size_t hlen, const char *needle, size_t nlen)
+static char *mem_find(char *hay, embed_word hlen, const char *needle, embed_word nlen)
 {
     if (nlen == 0 || nlen > hlen)
     {
         return NULL; // a fixed literal (2) or a length derived from an already-checked nonzero blen
     }
-    for (size_t i = 0; i + nlen <= hlen; i++)
+    for (embed_word i = 0; i + nlen <= hlen; i++)
     {
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = hay + i, .other = needle, .bytes = nlen) == 0)
         {
@@ -98,7 +98,7 @@ embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, Multipar
     }
 
     char bval[MAX_BOUNDARY_LEN + 1];
-    size_t blen = 0;
+    embed_word blen = 0;
     // blen reaching MAX_BOUNDARY_LEN (72) never terminates this loop in practice: bsearch points into
     // the stored Content-Type value, which http_parser caps at MAX_VAL_LEN-1 (47) bytes total, and
     // "boundary=" alone consumes 9+ of those - so the NUL (or a '"'/';'/' ' delimiter) is always hit first.
@@ -118,7 +118,7 @@ embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, Multipar
     delim[0] = '-';
     delim[1] = '-';
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = delim + 2, .src = bval, .bytes = blen + 1); // includes null
-    size_t dlen = blen + 2;
+    embed_word dlen = blen + 2;
 
     char *body = (char *)req->body;
     const char *end = body + req->body_len; // length-bounded scanning: NUL bytes in a binary part are fine
@@ -130,10 +130,10 @@ embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, Multipar
     ddelim[1] = '\n';
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ddelim + 2, .src = delim,
                .bytes = dlen); // "--boundary" (dlen bytes, no NUL)
-    size_t ddlen = dlen + 2;
+    embed_word ddlen = dlen + 2;
 
     // Find the first delimiter ("--boundary"; a leading CRLF / preamble is optional here).
-    char *pos = mem_find(body, (size_t)(end - body), delim, dlen);
+    char *pos = mem_find(body, (embed_word)(end - body), delim, dlen);
     if (!pos)
     {
         return EMBED_FALSE;
@@ -168,7 +168,7 @@ embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, Multipar
                 break;
             }
 
-            char *line_end = mem_find(pos, (size_t)(end - pos), "\r\n", 2);
+            char *line_end = mem_find(pos, (embed_word)(end - pos), "\r\n", 2);
             if (!line_end)
             {
                 return EMBED_FALSE;
@@ -176,7 +176,7 @@ embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, Multipar
 
             *line_end = '\0'; // null-terminate header line
 
-            const size_t hlen = (size_t)(line_end - pos);
+            const embed_word hlen = (embed_word)(line_end - pos);
 
             if (hlen >= 20 && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = pos,
                                          .other = "Content-Disposition:", .cap = 20, .ci = EMBED_TRUE))
@@ -203,14 +203,14 @@ embed_bool protocore_multipart_parse(const uint8_t *work, HttpReq *req, Multipar
         }
 
         // Data runs from pos until the next "\r\n--boundary" (binary-safe, length-bounded).
-        char *next = mem_find(pos, (size_t)(end - pos), ddelim, ddlen);
+        char *next = mem_find(pos, (embed_word)(end - pos), ddelim, ddlen);
         if (!next)
         {
             return EMBED_FALSE;
         }
 
         part->data = pos;
-        part->data_len = (size_t)(next - pos);
+        part->data_len = (embed_word)(next - pos);
         *next = '\0'; // terminate at the CRLF so a text part is still usable as a C-string
 
         mp->part_count++;

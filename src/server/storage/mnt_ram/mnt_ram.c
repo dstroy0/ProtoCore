@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,7 +22,7 @@ typedef struct
 {
     embed_bool is_dir;
     char name[PROTOCORE_MNT_NAME_MAX];
-    size_t len;
+    embed_word len;
     uint8_t data[PROTOCORE_MNT_RAM_FILE_SIZE];
 } RamFile;
 
@@ -30,8 +30,8 @@ typedef struct
 {
     embed_bool open;
     embed_bool is_dir;
-    int file;   ///< index into rf[]; for a directory cursor, -1 means the root
-    size_t pos; ///< file: byte offset. directory: the next rf[] index to examine.
+    int file;       ///< index into rf[]; for a directory cursor, -1 means the root
+    embed_word pos; ///< file: byte offset. directory: the next rf[] index to examine.
     protocore_mnt_mode mode;
 } RamHandle;
 
@@ -72,18 +72,18 @@ static int ram_find(const char *name)
 }
 
 // The length of the directory part of @p name: the octets before its last separator. A name in the root gives 0.
-static size_t ram_parent_len(const char *name)
+static embed_word ram_parent_len(const char *name)
 {
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = PROTOCORE_MNT_NAME_MAX, .byte = (uint8_t)'/');
-    return (slash == NULL) ? 0u : (size_t)(slash - name);
+    return (slash == NULL) ? 0u : (embed_word)(slash - name);
 }
 
 // True when the directory of @p name exists. The root always exists. Any other directory is an entry with the flag.
 // A filesystem makes a file or a directory only in a directory that exists, as LittleFS and POSIX do.
 static embed_bool ram_parent_exists(const char *name)
 {
-    const size_t plen = ram_parent_len(name);
+    const embed_word plen = ram_parent_len(name);
     if (plen == 0)
     {
         return EMBED_TRUE;
@@ -101,7 +101,7 @@ static embed_bool ram_parent_exists(const char *name)
 }
 
 // True when the entry @p name lies below the directory @p dir of length @p dlen, at any depth.
-static embed_bool ram_below(const char *name, const char *dir, size_t dlen)
+static embed_bool ram_below(const char *name, const char *dir, embed_word dlen)
 {
     return EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name, .other = dir, .cap = dlen, .ci = EMBED_FALSE) &&
            name[dlen] == '/';
@@ -157,7 +157,7 @@ static const char *ram_dirpath(const RamHandle *h)
 // own name. The root prefix is "/" and carries its own separator; any other prefix needs one.
 static embed_bool ram_child_of(const char *name, const char *prefix, const char **rest)
 {
-    size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = PROTOCORE_MNT_NAME_MAX);
+    embed_word plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = PROTOCORE_MNT_NAME_MAX);
     if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name, .other = prefix, .cap = plen, .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
@@ -172,7 +172,7 @@ static embed_bool ram_child_of(const char *name, const char *prefix, const char 
         tail++;
     }
     if (tail[0] == '\0' ||
-        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tail, .cap = PROTOCORE_MNT_NAME_MAX - (size_t)(tail - name),
+        EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tail, .cap = PROTOCORE_MNT_NAME_MAX - (embed_word)(tail - name),
                    .other = "/", .other_cap = sizeof("/"), .ci = EMBED_FALSE) != NULL)
     {
         return EMBED_FALSE; // the prefix itself, or something deeper than one level
@@ -228,29 +228,30 @@ static int ram_open(const char *path, int mode)
     return h;
 }
 
-static int ram_read(int h, void *buf, size_t n)
+static int ram_read(int h, void *buf, embed_word n)
 {
     if (!ram_handle_ok(h) || s_mnt.rh[h].is_dir)
     {
         return -1;
     }
     const RamFile *f = &s_mnt.rf[s_mnt.rh[h].file];
-    size_t avail = (s_mnt.rh[h].pos < f->len) ? (f->len - s_mnt.rh[h].pos) : 0;
-    size_t k = n < avail ? n : avail;
+    embed_word avail = (s_mnt.rh[h].pos < f->len) ? (f->len - s_mnt.rh[h].pos) : 0;
+    embed_word k = n < avail ? n : avail;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = f->data + s_mnt.rh[h].pos, .bytes = k);
     s_mnt.rh[h].pos += k;
     return (int)(k);
 }
 
-static int ram_write(int h, const void *buf, size_t n)
+static int ram_write(int h, const void *buf, embed_word n)
 {
     if (!ram_handle_ok(h) || s_mnt.rh[h].is_dir || s_mnt.rh[h].mode == PROTOCORE_MNT_READ)
     {
         return -1;
     }
     RamFile *f = &s_mnt.rf[s_mnt.rh[h].file];
-    size_t cap = (s_mnt.rh[h].pos < PROTOCORE_MNT_RAM_FILE_SIZE) ? (PROTOCORE_MNT_RAM_FILE_SIZE - s_mnt.rh[h].pos) : 0;
-    size_t k = n < cap ? n : cap;
+    embed_word cap =
+        (s_mnt.rh[h].pos < PROTOCORE_MNT_RAM_FILE_SIZE) ? (PROTOCORE_MNT_RAM_FILE_SIZE - s_mnt.rh[h].pos) : 0;
+    embed_word k = n < cap ? n : cap;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = f->data + s_mnt.rh[h].pos, .src = buf, .bytes = k);
     s_mnt.rh[h].pos += k;
     if (s_mnt.rh[h].pos > f->len)
@@ -274,7 +275,7 @@ static embed_bool ram_seek(int h, uint64_t off)
     {
         return EMBED_FALSE;
     }
-    s_mnt.rh[h].pos = (size_t)(off);
+    s_mnt.rh[h].pos = (embed_word)(off);
     return EMBED_TRUE;
 }
 
@@ -320,8 +321,8 @@ static embed_bool ram_rename(const char *from, const char *to)
         return EMBED_TRUE; // the same entry: nothing moves
     }
     const embed_bool is_dir = s_mnt.rf[f].is_dir;
-    const size_t flen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = from, .cap = PROTOCORE_MNT_NAME_MAX);
-    const size_t tlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = to, .cap = PROTOCORE_MNT_NAME_MAX);
+    const embed_word flen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = from, .cap = PROTOCORE_MNT_NAME_MAX);
+    const embed_word tlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = to, .cap = PROTOCORE_MNT_NAME_MAX);
     if (is_dir && ram_below(to, from, flen))
     {
         return EMBED_FALSE; // a directory cannot move inside itself
@@ -362,7 +363,7 @@ static embed_bool ram_rename(const char *from, const char *to)
     {
         if (ram_used(i) && ram_below(s_mnt.rf[i].name, from, flen))
         {
-            const size_t rest =
+            const embed_word rest =
                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_mnt.rf[i].name + flen, .cap = PROTOCORE_MNT_NAME_MAX);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_mnt.moved, .src = to, .bytes = tlen);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_mnt.moved + tlen, .src = s_mnt.rf[i].name + flen, .bytes = rest);
@@ -462,21 +463,21 @@ static int ram_opendir(const char *path)
     return h;
 }
 
-static embed_bool ram_readdir(int h, protocore_mnt_stat *out, char *name, size_t name_cap)
+static embed_bool ram_readdir(int h, protocore_mnt_stat *out, char *name, embed_word name_cap)
 {
     if (!ram_handle_ok(h) || !s_mnt.rh[h].is_dir || out == NULL || name == NULL || name_cap == 0)
     {
         return EMBED_FALSE;
     }
     const char *prefix = ram_dirpath(&s_mnt.rh[h]);
-    for (size_t i = s_mnt.rh[h].pos; i < PROTOCORE_MNT_RAM_FILES; i++)
+    for (embed_word i = s_mnt.rh[h].pos; i < PROTOCORE_MNT_RAM_FILES; i++)
     {
         const char *rest = NULL;
         if (!ram_used((int)i) || !ram_child_of(s_mnt.rf[i].name, prefix, &rest))
         {
             continue;
         }
-        size_t rl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rest, .cap = name_cap);
+        embed_word rl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rest, .cap = name_cap);
         if (rl >= name_cap)
         {
             continue; // the caller's buffer cannot hold this name - skip it and not truncate

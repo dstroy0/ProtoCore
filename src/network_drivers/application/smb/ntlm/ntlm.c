@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -43,7 +43,7 @@ static NtlmCell *ntlm_cell(void)
 
 // Put the UTF-16LE form of @p text into the cell at @p at, and step past it. EMBED_FALSE when the text is not UTF-8 or
 // does not fit.
-static embed_bool ntlm_text(const uint8_t *work, NtlmCell *cell, size_t *at, const char *text, embed_bool upper)
+static embed_bool ntlm_text(const uint8_t *work, NtlmCell *cell, embed_word *at, const char *text, embed_bool upper)
 {
     Utf8V.utf16_args.text = text;
     Utf8V.utf16_args.out = cell->text + *at;
@@ -61,14 +61,14 @@ embed_bool protocore_ntlm_nt_hash(const uint8_t *work, const char *password, uin
     {
         return EMBED_FALSE;
     }
-    size_t length = 0u;
+    embed_word length = 0u;
     const embed_bool made = ntlm_text(work, cell, &length, password, EMBED_FALSE);
     if (made)
     {
         md4.begin(cell->digest);
         md4.take(cell->digest, cell->text, length);
         EMBED_CALL(proxim.read, ProximusCfg, .dst = nt_hash, .at = md4.finish(cell->digest),
-                   .size = (size_t)IDEMIP_MD4_LEN);
+                   .size = (embed_word)IDEMIP_MD4_LEN);
     }
     protocore_secure_guard()->buf_release(cell, protocore_secure_owner());
     return made;
@@ -83,7 +83,7 @@ embed_bool protocore_ntlm_ntowfv2(const uint8_t *work, const uint8_t *nt_hash, c
         return EMBED_FALSE;
     }
     // MS-NLMP sec 3.3.2: the user has capital letters, and the domain stays as it is
-    size_t length = 0u;
+    embed_word length = 0u;
     const embed_bool made = (embed_bool)(ntlm_text(work, cell, &length, user, EMBED_TRUE) &&
                                          ntlm_text(work, cell, &length, domain, EMBED_FALSE));
     if (made)
@@ -91,20 +91,21 @@ embed_bool protocore_ntlm_ntowfv2(const uint8_t *work, const uint8_t *nt_hash, c
         md5.hmac_begin(cell->digest, nt_hash, IDEMIP_MD4_LEN);
         md5.take(cell->digest, cell->text, length);
         EMBED_CALL(proxim.read, ProximusCfg, .dst = owf, .at = md5.hmac_finish(cell->digest),
-                   .size = (size_t)IDEMIP_MD5_LEN);
+                   .size = (embed_word)IDEMIP_MD5_LEN);
     }
     protocore_secure_guard()->buf_release(cell, protocore_secure_owner());
     return made;
 }
 
-size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const uint8_t *server_challenge,
-                                  const uint8_t *client_challenge, const uint8_t *timestamp, const uint8_t *target_info,
-                                  size_t ti_len, uint8_t *out, size_t out_cap, uint8_t *session_key)
+embed_word protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const uint8_t *server_challenge,
+                                      const uint8_t *client_challenge, const uint8_t *timestamp,
+                                      const uint8_t *target_info, embed_word ti_len, uint8_t *out, embed_word out_cap,
+                                      uint8_t *session_key)
 {
     (void)work;
 
-    const size_t temp_len = 2 + 6 + 8 + 8 + 4 + ti_len + 4; // MS-NLMP temp layout
-    const size_t protocore_resp_len = 16 + temp_len;        // NTProofStr(16) + temp
+    const embed_word temp_len = 2 + 6 + 8 + 8 + 4 + ti_len + 4; // MS-NLMP temp layout
+    const embed_word protocore_resp_len = 16 + temp_len;        // NTProofStr(16) + temp
     if (!out || protocore_resp_len > out_cap)
     {
         return 0;
@@ -112,7 +113,7 @@ size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const
 
     // Build temp in place at out+16. Thus the result is NTProofStr(16) || temp contiguously.
     uint8_t *temp = out + 16;
-    size_t k = 0;
+    embed_word k = 0;
     temp[k++] = 0x01;                                                         // Responserversion
     temp[k++] = 0x01;                                                         // HiResponserversion
     EMBED_CALL(memor.set, MemoriaCfg, .dst = temp + k, .val = 0, .bytes = 6); // Z(6)
@@ -140,21 +141,21 @@ size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const
     md5.take(digest_work, server_challenge, 8u);
     md5.take(digest_work, temp, temp_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = md5.hmac_finish(digest_work),
-               .size = (size_t)IDEMIP_MD5_LEN);
+               .size = (embed_word)IDEMIP_MD5_LEN);
     // SessionBaseKey = HMAC-MD5(NTOWFv2, NTProofStr) (MS-NLMP sec 3.3.2)
     if (session_key)
     {
         md5.hmac_begin(digest_work, owf, IDEMIP_MD5_LEN);
         md5.take(digest_work, out, IDEMIP_MD5_LEN);
         EMBED_CALL(proxim.read, ProximusCfg, .dst = session_key, .at = md5.hmac_finish(digest_work),
-                   .size = (size_t)IDEMIP_MD5_LEN);
+                   .size = (embed_word)IDEMIP_MD5_LEN);
     }
     protocore_secure_guard()->buf_release(digest_work, protocore_secure_owner());
     return protocore_resp_len;
 }
 
-size_t protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_info, size_t ti_len, uint8_t *out,
-                                   size_t out_cap)
+embed_word protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_info, embed_word ti_len, uint8_t *out,
+                                       embed_word out_cap)
 {
     (void)work;
 
@@ -170,9 +171,9 @@ size_t protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_in
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = target_info, .bytes = ti_len);
-    size_t p = 0;
+    embed_word p = 0;
     embed_bool found = EMBED_FALSE;
-    size_t eol = ti_len; // offset of the MsvAvEOL header, if any
+    embed_word eol = ti_len; // offset of the MsvAvEOL header, if any
     while (p + 4 <= ti_len)
     {
         uint16_t id = (uint16_t)(out[p] | (out[p + 1] << 8));
@@ -192,7 +193,7 @@ size_t protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_in
             out[p + 4] |= 0x02; // MsvAvFlags: set "MIC provided" in the low byte of the LE value
             found = EMBED_TRUE;
         }
-        p += 4u + (size_t)len; // Explicit cast widens the length of the value
+        p += 4u + (embed_word)len; // Explicit cast widens the length of the value
     }
     if (found)
     {
@@ -204,7 +205,7 @@ size_t protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_in
     {
         return 0;
     }
-    const size_t at = eol;
+    const embed_word at = eol;
     if (at < ti_len)
     {
         // Shift the EOL and the octets behind it up by 8
@@ -221,8 +222,9 @@ size_t protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_in
     return ti_len + 8;
 }
 
-void protocore_ntlm_mic(const uint8_t *work, const uint8_t *session_key, const uint8_t *neg, size_t neg_len,
-                        const uint8_t *chal, size_t chal_len, const uint8_t *auth, size_t auth_len, uint8_t *out)
+void protocore_ntlm_mic(const uint8_t *work, const uint8_t *session_key, const uint8_t *neg, embed_word neg_len,
+                        const uint8_t *chal, embed_word chal_len, const uint8_t *auth, embed_word auth_len,
+                        uint8_t *out)
 {
     (void)work;
 
@@ -238,7 +240,7 @@ void protocore_ntlm_mic(const uint8_t *work, const uint8_t *session_key, const u
     md5.take(digest_work, chal, chal_len);
     md5.take(digest_work, auth, auth_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = md5.hmac_finish(digest_work),
-               .size = (size_t)IDEMIP_MD5_LEN);
+               .size = (embed_word)IDEMIP_MD5_LEN);
     protocore_secure_guard()->buf_release(digest_work, protocore_secure_owner());
 }
 

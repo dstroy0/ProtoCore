@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -64,14 +64,14 @@ void protocore_hw_health_rail_json(const uint8_t *work)
     (void)work;
     const HwRailMonitor *m = HwHealthV.rail.m_ro;
     char *out = HwHealthV.out_args.out;
-    const size_t cap = HwHealthV.out_args.cap;
+    const embed_word cap = HwHealthV.out_args.cap;
 
     HwHealthV.n = 0;
     if (!m || !out || cap == 0)
     {
         return;
     }
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = "{\"nominal_mv\":");
     b = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = b, .val = m->nominal_mv);
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = ",\"min_mv\":");

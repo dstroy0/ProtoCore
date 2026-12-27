@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Protocol Buffers wire codec (services/iot/protobuf): the
@@ -30,7 +30,7 @@
 
 // Build the spec-vector 5-field message (uint64 / string / fixed32 / double / sint64) into `buf`;
 // returns the encoded byte count (0 on overflow). Mirrors test_round_trip_reader.
-static size_t pb_encode_sample(uint8_t *buf, size_t cap)
+static embed_word pb_encode_sample(uint8_t *buf, embed_word cap)
 {
     ProtobufV.slot = PB_WRITER_SLOT;
     ProtobufV.writer.buf = buf;
@@ -62,7 +62,7 @@ static size_t pb_encode_sample(uint8_t *buf, size_t cap)
 }
 
 // Cursor-read every field in `buf`; returns the field count (the reader stops at end-of-buffer).
-static size_t pb_decode_all(const uint8_t *buf, size_t len)
+static embed_word pb_decode_all(const uint8_t *buf, embed_word len)
 {
     ProtobufV.slot = PB_READER_SLOT;
     ProtobufV.source.buf = buf;
@@ -70,7 +70,7 @@ static size_t pb_decode_all(const uint8_t *buf, size_t len)
     ProtobufV.source.pos = 0;
     Protobuf.reader_open(protocore_protobuf_span());
 
-    size_t count = 0;
+    embed_word count = 0;
     for (;;)
     {
         Protobuf.read_record(protocore_protobuf_span());
@@ -83,7 +83,7 @@ static size_t pb_decode_all(const uint8_t *buf, size_t len)
 }
 
 // Encode a single raw varint into `buf`; returns the byte count.
-static size_t pb_write_one_varint(uint8_t *buf, size_t cap, uint64_t v)
+static embed_word pb_write_one_varint(uint8_t *buf, embed_word cap, uint64_t v)
 {
     ProtobufV.slot = PB_WRITER_SLOT;
     ProtobufV.writer.buf = buf;
@@ -96,7 +96,7 @@ static size_t pb_write_one_varint(uint8_t *buf, size_t cap, uint64_t v)
 }
 
 // Decode a single raw varint from `buf`; returns its value (0 on malformed).
-static uint64_t pb_read_one_varint(const uint8_t *buf, size_t len)
+static uint64_t pb_read_one_varint(const uint8_t *buf, embed_word len)
 {
     ProtobufV.slot = PB_READER_SLOT;
     ProtobufV.source.buf = buf;
@@ -123,7 +123,7 @@ void dbench_run(void)
     static const uint8_t varint300[] = {0xAC, 0x02};
 
     // Warm build once so DBENCH_BULK can report ns/byte + MB/s against the real encoded length.
-    const size_t enc_len = pb_encode_sample(enc, sizeof(enc));
+    const embed_word enc_len = pb_encode_sample(enc, sizeof(enc));
 
     for (;;)
     {

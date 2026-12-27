@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the dbm log-structured key-value store (services/storage/dbm): put
@@ -35,7 +35,7 @@ typedef struct RamDisk
     uint64_t size;
 } RamDisk;
 
-static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
+static embed_word ram_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -45,7 +45,7 @@ static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
-static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
+static embed_word ram_write(void *ctx, uint64_t off, const uint8_t *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -90,7 +90,7 @@ static int g_del_idx = 0;
 static embed_bool del_next(void)
 {
     char k[16];
-    ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+    ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
                       .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
                                                    {MMGR_FK_DEC, 5u, 0u, NULL},
                                                    MMGR_END},
@@ -136,7 +136,7 @@ void dbench_run(void)
         for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
         {
             char k[16];
-            ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+            ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (embed_word)(sizeof(k)),
                               .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
                                                            {MMGR_FK_DEC, 5u, 0u, NULL},
                                                            MMGR_END},

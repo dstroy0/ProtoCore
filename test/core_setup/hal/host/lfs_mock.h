@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // A protocore_mnt_backend over real littlefs, on a RAM block device.
@@ -60,7 +60,7 @@ typedef struct
     // The same refusal on the read side, counted in bytes and not calls. A file that gives some of its bytes and then
     // reports an error looks like a bad sector or a truncated medium to a reader. A send pump must stop on that case,
     // and must not pad.
-    size_t read_budget; ///< SIZE_MAX = unlimited; otherwise bytes left before reads fail
+    embed_word read_budget; ///< PROTOCORE_WORD_MAX = unlimited; otherwise bytes left before reads fail
 
     LfsmHandle h[LFSM_HANDLES];
 } LfsmCtx;
@@ -83,7 +83,7 @@ PROTOCORE_HOST_SHARED LfsmCtx g_lfsm;
 static inline int lfsm_bd_read(const struct lfs_config *c, lfs_block_t block, lfs_off_t off, void *buf, lfs_size_t size)
 {
     (void)c;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (g_lfsm.storage + (size_t)block * LFSM_BLOCK_SIZE + off),
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (g_lfsm.storage + (embed_word)block * LFSM_BLOCK_SIZE + off),
                .bytes = (size));
     return 0;
 }
@@ -96,7 +96,7 @@ static inline int lfsm_bd_prog(const struct lfs_config *c, lfs_block_t block, lf
     {
         return LFS_ERR_IO; // the medium refused this write
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_lfsm.storage + (size_t)block * LFSM_BLOCK_SIZE + off), .src = (buf),
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_lfsm.storage + (embed_word)block * LFSM_BLOCK_SIZE + off), .src = (buf),
                .bytes = (size));
     return 0;
 }
@@ -104,8 +104,8 @@ static inline int lfsm_bd_prog(const struct lfs_config *c, lfs_block_t block, lf
 static inline int lfsm_bd_erase(const struct lfs_config *c, lfs_block_t block)
 {
     (void)c;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_lfsm.storage + (size_t)block * LFSM_BLOCK_SIZE), .val = (uint8_t)(0xFF),
-               .bytes = (LFSM_BLOCK_SIZE));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_lfsm.storage + (embed_word)block * LFSM_BLOCK_SIZE),
+               .val = (uint8_t)(0xFF), .bytes = (LFSM_BLOCK_SIZE));
     return 0;
 }
 
@@ -147,7 +147,7 @@ static inline void lfsm_format(void)
         g_lfsm.h[i].held = EMBED_FALSE;
     }
     g_lfsm.prog_fail_in = 0;
-    g_lfsm.read_budget = (size_t)-1;
+    g_lfsm.read_budget = (embed_word)-1;
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_lfsm.cfg), .val = (uint8_t)(0), .bytes = (sizeof(g_lfsm.cfg)));
     g_lfsm.cfg.read = lfsm_bd_read;
@@ -182,13 +182,13 @@ static inline void lfsm_format(void)
 static inline void lfsm_mkdir_parents(const char *path)
 {
     char buf[LFS_NAME_MAX * 2];
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (path), .cap = MMGR_CARCER_MAX);
     if (n >= sizeof(buf))
     {
         return;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (path), .bytes = (n + 1));
-    for (size_t i = 1; i < n; i++)
+    for (embed_word i = 1; i < n; i++)
     {
         if (buf[i] != '/')
         {
@@ -201,7 +201,7 @@ static inline void lfsm_mkdir_parents(const char *path)
 }
 
 /** @brief Write a whole file. First create the collections above it. */
-static inline embed_bool lfsm_write_file(const char *path, const void *data, size_t len)
+static inline embed_bool lfsm_write_file(const char *path, const void *data, embed_word len)
 {
     lfsm_mkdir_parents(path);
     lfs_file_t f;
@@ -263,7 +263,7 @@ static inline void lfsm_fail_prog_always(void)
 }
 
 /** @brief Yield @p bytes more and then refuse every read, the way a truncated medium does. */
-static inline void lfsm_read_budget(size_t bytes)
+static inline void lfsm_read_budget(embed_word bytes)
 {
     g_lfsm.read_budget = bytes;
 }
@@ -271,7 +271,7 @@ static inline void lfsm_read_budget(size_t bytes)
 /** @brief Stop the read failures. */
 static inline void lfsm_no_read_failure(void)
 {
-    g_lfsm.read_budget = (size_t)-1;
+    g_lfsm.read_budget = (embed_word)-1;
 }
 
 /** @brief Stop the program failures. */
@@ -423,7 +423,7 @@ static inline int lfsm_open(const char *path, int mode)
     return i;
 }
 
-static inline int lfsm_read(int handle, void *buf, size_t n)
+static inline int lfsm_read(int handle, void *buf, embed_word n)
 {
     if (handle < 0 || handle >= LFSM_HANDLES || !g_lfsm.h[handle].open || g_lfsm.h[handle].is_dir ||
         g_lfsm.h[handle].held)
@@ -439,14 +439,14 @@ static inline int lfsm_read(int handle, void *buf, size_t n)
         n = g_lfsm.read_budget;
     }
     int got = (int)lfs_file_read(&g_lfsm.lfs, &g_lfsm.h[handle].file, buf, (lfs_size_t)n);
-    if (got > 0 && g_lfsm.read_budget != (size_t)-1)
+    if (got > 0 && g_lfsm.read_budget != (embed_word)-1)
     {
-        g_lfsm.read_budget -= (size_t)got;
+        g_lfsm.read_budget -= (embed_word)got;
     }
     return got;
 }
 
-static inline int lfsm_write(int handle, const void *buf, size_t n)
+static inline int lfsm_write(int handle, const void *buf, embed_word n)
 {
     if (handle < 0 || handle >= LFSM_HANDLES || !g_lfsm.h[handle].open || g_lfsm.h[handle].is_dir ||
         g_lfsm.h[handle].held)
@@ -547,7 +547,7 @@ static inline int lfsm_opendir(const char *path)
     return i;
 }
 
-static inline embed_bool lfsm_readdir(int handle, protocore_mnt_stat *out, char *name, size_t name_cap)
+static inline embed_bool lfsm_readdir(int handle, protocore_mnt_stat *out, char *name, embed_word name_cap)
 {
     if (handle < 0 || handle >= LFSM_HANDLES || !g_lfsm.h[handle].open || !g_lfsm.h[handle].is_dir)
     {
@@ -568,7 +568,7 @@ static inline embed_bool lfsm_readdir(int handle, protocore_mnt_stat *out, char 
         {
             continue; // the seam lists children, not the walk's own anchors
         }
-        size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (info.name), .cap = MMGR_CARCER_MAX);
+        embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (info.name), .cap = MMGR_CARCER_MAX);
         if (n >= name_cap)
         {
             continue; // the caller's buffer cannot hold it - skip and not truncate a name

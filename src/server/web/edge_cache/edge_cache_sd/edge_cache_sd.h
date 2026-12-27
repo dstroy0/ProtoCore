@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -46,7 +46,7 @@ typedef struct
 {
     const struct EdgeEntry *e;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } EdgeCacheSdSerializeArgs;
 
 /** @brief What deserialize takes: entry_buf, buf, len, e. */
@@ -54,7 +54,7 @@ typedef struct
 {
     uint8_t *entry_buf; ///< scratch the entry is decoded into
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     struct EdgeEntry *e;
 } EdgeCacheSdDeserializeArgs;
 
@@ -64,7 +64,7 @@ typedef struct
     struct protocore_dbm *db;
     const struct EdgeEntry *e;
     uint8_t *scratch;
-    size_t scratch_cap;
+    embed_word scratch_cap;
 } EdgeCacheSdPutArgs;
 
 /** @brief What get takes: entry_buf, db, digest, e, scratch, scratch_cap. */
@@ -75,7 +75,7 @@ typedef struct
     const uint8_t *digest; ///< 32 bytes.
     struct EdgeEntry *e;
     uint8_t *scratch;
-    size_t scratch_cap;
+    embed_word scratch_cap;
 } EdgeCacheSdGetArgs;
 
 /** @brief What del takes: db, digest. */
@@ -91,7 +91,7 @@ typedef struct
     struct protocore_dbm *db;
     const char *path_prefix;
     uint8_t *scratch;
-    size_t scratch_cap;
+    embed_word scratch_cap;
 } EdgeCacheSdPurgePrefixArgs;
 
 /** @brief What purge_all takes: db. */
@@ -163,7 +163,7 @@ typedef struct
     EdgeCacheSdPurgePrefixArgs purge_prefix_args;
     EdgeCacheSdPurgeAllArgs purge_all_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint32_t count;
     // The store operations are the only part that needs a key/value database behind it. Thus they
     // are the only part the flag gates. The codec above is pure and is always here.

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the outbound webhook builders (services/net/webhook/webhook.h).
@@ -31,7 +31,7 @@ void tearDown(void)
 
 static char g_out[512];
 
-static int build_url(const char *event, const char *key, char *out, size_t cap)
+static int build_url(const char *event, const char *key, char *out, embed_word cap)
 {
     WebhookV.ifttt.event = event;
     WebhookV.ifttt.key = key;
@@ -41,7 +41,7 @@ static int build_url(const char *event, const char *key, char *out, size_t cap)
     return WebhookV.n;
 }
 
-static int build_payload(const char *v1, const char *v2, const char *v3, char *out, size_t cap)
+static int build_payload(const char *v1, const char *v2, const char *v3, char *out, embed_word cap)
 {
     WebhookV.ifttt.value1 = v1;
     WebhookV.ifttt.value2 = v2;
@@ -60,7 +60,7 @@ void test_target_uri_carries_event_then_key_as_segments(void)
     TEST_ASSERT_EQUAL_STRING("https://maker.ifttt.com/trigger/button_pressed/with/key/abc123", g_out);
     TEST_ASSERT_EQUAL_INT((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
     TEST_ASSERT_EQUAL_INT(0, (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (g_out), .other = ("https://"),
-                                         .cap = (8), .ci = EMBED_FALSE) < (size_t)(8)));
+                                         .cap = (8), .ci = EMBED_FALSE) < (embed_word)(8)));
 
     // A swap of the two values swaps only the two segments: neither is baked in.
     (void)build_url("abc123", "button_pressed", g_out, sizeof(g_out));
@@ -149,8 +149,8 @@ void test_exact_capacity_boundary(void)
 void test_every_field_fails_closed(void)
 {
     char buf[16];
-    static const size_t CAPS[] = {2, 11, 13, 14};
-    for (size_t i = 0; i < sizeof(CAPS) / sizeof(CAPS[0]); i++)
+    static const embed_word CAPS[] = {2, 11, 13, 14};
+    for (embed_word i = 0; i < sizeof(CAPS) / sizeof(CAPS[0]); i++)
     {
         buf[0] = 'x';
         TEST_ASSERT_EQUAL_INT(0, build_payload("y", NULL, NULL, buf, CAPS[i]));

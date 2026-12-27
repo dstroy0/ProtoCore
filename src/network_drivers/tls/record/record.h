@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -118,14 +118,14 @@ typedef struct
 {
     uint8_t content_type;
     const uint8_t *fragment; ///< into the input buffer
-    size_t frag_len;
+    embed_word frag_len;
 } TlsPlaintext;
 
 /** @brief Result of a successful @ref TlsRecordNs::unprotect. */
 typedef struct
 {
     uint8_t content_type; ///< recovered inner content type (last non-zero byte of the inner plaintext)
-    size_t pt_len;        ///< plaintext bytes written to @p out
+    embed_word pt_len;    ///< plaintext bytes written to @p out
 } TlsCiphertext;
 
 /** @brief RFC 8446 sec 5.3: the direction a call acts on, and what a derive installs into it. */
@@ -140,7 +140,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *fragment; ///< the bytes an unencrypted record carries
-    size_t frag_len;         ///< how many
+    embed_word frag_len;     ///< how many
     TlsPlaintext *view;      ///< where a parse lands its view of the record
 } TlsPlaintextArgs;
 
@@ -148,17 +148,17 @@ typedef struct
 typedef struct
 {
     const uint8_t *pt;   ///< the fragment a protect seals
-    size_t pt_len;       ///< how many
+    embed_word pt_len;   ///< how many
     const uint8_t *rec;  ///< the received record an unprotect opens
-    size_t rec_len;      ///< how many bytes of it there are
+    embed_word rec_len;  ///< how many bytes of it there are
     TlsCiphertext *info; ///< what an unprotect recovered
 } TlsCiphertextArgs;
 
 /** @brief Where a build, a protect or an unprotect writes. */
 typedef struct
 {
-    uint8_t *out;   ///< where the record or the recovered plaintext lands
-    size_t out_cap; ///< how much room it has
+    uint8_t *out;       ///< where the record or the recovered plaintext lands
+    embed_word out_cap; ///< how much room it has
 } TlsRecordOut;
 
 /**
@@ -213,7 +213,7 @@ typedef struct
     TlsCiphertextArgs sealed;
     TlsRecordOut out_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } TlsRecordVars;
 
 /** @brief The operands and the outcome. */

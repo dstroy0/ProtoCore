@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the EUROMAP 77 / OPC 40077 IMM_MES_Interface model
@@ -141,7 +141,7 @@ static uint32_t node_at(const char *a, const char *b)
 {
     uint32_t id = interface_id();
     const char *const path[2] = {a, b};
-    for (size_t i = 0; i < 2 && path[i]; i++)
+    for (embed_word i = 0; i < 2 && path[i]; i++)
     {
         const int32_t n = browse(Euromap77V.ns, id);
         const OpcUaReference *r = child(g_refs, n, path[i]);
@@ -292,7 +292,7 @@ void test_the_browse_hierarchy_carries_the_published_browsenames(void)
     TEST_ASSERT_EQUAL_INT32(8, browse(Euromap77V.ns, node_at("Jobs", "ActiveJob")));
     TEST_ASSERT_EQUAL_INT32(8, browse(Euromap77V.ns, node_at("Jobs", "ActiveJobValues")));
 
-    for (size_t i = 0; i < LEAF_N; i++)
+    for (embed_word i = 0; i < LEAF_N; i++)
     {
         (void)leaf_ref(&LEAF[i]);
     }
@@ -305,7 +305,7 @@ void test_the_containers_are_objects_and_the_leaves_are_variables(void)
 
     static const char *const CONTAINER[3] = {"MachineInformation", "MachineStatus", "Jobs"};
     const int32_t n = browse(Euromap77V.ns, interface_id());
-    for (size_t i = 0; i < 3; i++)
+    for (embed_word i = 0; i < 3; i++)
     {
         const OpcUaReference *r = child(g_refs, n, CONTAINER[i]);
         TEST_ASSERT_NOT_NULL_MESSAGE(r, CONTAINER[i]);
@@ -316,7 +316,7 @@ void test_the_containers_are_objects_and_the_leaves_are_variables(void)
 
     const int32_t jn = browse(Euromap77V.ns, node_at("Jobs", NULL));
     static const char *const JOB_CONTAINER[2] = {"ActiveJob", "ActiveJobValues"};
-    for (size_t i = 0; i < 2; i++)
+    for (embed_word i = 0; i < 2; i++)
     {
         const OpcUaReference *r = child(g_refs, jn, JOB_CONTAINER[i]);
         TEST_ASSERT_NOT_NULL_MESSAGE(r, JOB_CONTAINER[i]);
@@ -324,7 +324,7 @@ void test_the_containers_are_objects_and_the_leaves_are_variables(void)
         TEST_ASSERT_EQUAL_UINT32(UA_HAS_COMPONENT, r->ref_type_id);
     }
 
-    for (size_t i = 0; i < LEAF_N; i++)
+    for (embed_word i = 0; i < LEAF_N; i++)
     {
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(OPCUA_NODECLASS_VARIABLE, leaf_ref(&LEAF[i])->node_class, LEAF[i].name);
     }
@@ -335,7 +335,7 @@ void test_the_containers_are_objects_and_the_leaves_are_variables(void)
 void test_each_leaf_carries_the_reference_type_the_nodeset_publishes(void)
 {
     bind_machine();
-    for (size_t i = 0; i < LEAF_N; i++)
+    for (embed_word i = 0; i < LEAF_N; i++)
     {
         const OpcUaReference *r = leaf_ref(&LEAF[i]);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(LEAF[i].ref_type, r->ref_type_id, LEAF[i].name);
@@ -349,7 +349,7 @@ void test_each_leaf_carries_the_reference_type_the_nodeset_publishes(void)
 void test_each_leaf_serves_the_variant_its_published_datatype_requires(void)
 {
     bind_machine();
-    for (size_t i = 0; i < LEAF_N; i++)
+    for (embed_word i = 0; i < LEAF_N; i++)
     {
         if (LEAF[i].var_type == NOT_A_SCALAR)
         {
@@ -387,7 +387,7 @@ void test_every_value_comes_from_the_bound_model(void)
         {"Jobs", "ActiveJob", "ProductName", "bezel"},
         {"Jobs", "ActiveJob", "MouldId", "M-19"},
     };
-    for (size_t i = 0; i < sizeof(STR) / sizeof(STR[0]); i++)
+    for (embed_word i = 0; i < sizeof(STR) / sizeof(STR[0]); i++)
     {
         const int32_t n = browse(Euromap77V.ns, node_at(STR[i].container, STR[i].sub));
         const OpcUaReference *r = child(g_refs, n, STR[i].name);
@@ -397,7 +397,7 @@ void test_every_value_comes_from_the_bound_model(void)
         TEST_ASSERT_EQUAL_INT32_MESSAGE(
             (int32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (STR[i].want), .cap = MMGR_CARCER_MAX), v.str_len,
             STR[i].name);
-        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(STR[i].want, v.str, (size_t)v.str_len, STR[i].name);
+        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(STR[i].want, v.str, (embed_word)v.str_len, STR[i].name);
     }
 
     struct
@@ -413,7 +413,7 @@ void test_every_value_comes_from_the_bound_model(void)
         {"ActiveJobValues", "JobGoodPartsCounter", 4900ull},
         {"ActiveJobValues", "JobBadPartsCounter", 36ull},
     };
-    for (size_t i = 0; i < sizeof(U64) / sizeof(U64[0]); i++)
+    for (embed_word i = 0; i < sizeof(U64) / sizeof(U64[0]); i++)
     {
         const int32_t n = browse(Euromap77V.ns, node_at("Jobs", U64[i].sub));
         const OpcUaReference *r = child(g_refs, n, U64[i].name);
@@ -433,7 +433,7 @@ void test_every_value_comes_from_the_bound_model(void)
         {"ActiveJobValues", "LastCycleTime", 12250.0},
         {"ActiveJobValues", "AverageCycleTime", 12750.0},
     };
-    for (size_t i = 0; i < sizeof(F64) / sizeof(F64[0]); i++)
+    for (embed_word i = 0; i < sizeof(F64) / sizeof(F64[0]); i++)
     {
         const int32_t n = browse(Euromap77V.ns, node_at("Jobs", F64[i].sub));
         const OpcUaReference *r = child(g_refs, n, F64[i].name);
@@ -464,7 +464,7 @@ void test_every_value_comes_from_the_bound_model(void)
 void test_the_counters_keep_the_full_published_uint64_width(void)
 {
     static const uint64_t WIDE[] = {0ull, 4294967295ull, 4294967296ull, 18446744073709551615ull};
-    for (size_t w = 0; w < sizeof(WIDE) / sizeof(WIDE[0]); w++)
+    for (embed_word w = 0; w < sizeof(WIDE) / sizeof(WIDE[0]); w++)
     {
         bind_machine();
         g_imm.active_job_values.machine_cycle_counter = WIDE[w];
@@ -555,7 +555,7 @@ void test_every_reference_is_forward_and_in_the_models_namespace(void)
         interface_id(),        node_at("MachineInformation", NULL), node_at("MachineStatus", NULL),
         node_at("Jobs", NULL), node_at("Jobs", "ActiveJob"),        node_at("Jobs", "ActiveJobValues"),
     };
-    for (size_t c = 0; c < sizeof(container) / sizeof(container[0]); c++)
+    for (embed_word c = 0; c < sizeof(container) / sizeof(container[0]); c++)
     {
         const int32_t n = browse(Euromap77V.ns, container[c]);
         TEST_ASSERT_TRUE(n > 0);

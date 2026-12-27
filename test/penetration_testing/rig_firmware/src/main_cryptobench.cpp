@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The cryptography of idemIP on the chip: a check and a benchmark. No WiFi, and no server.
@@ -214,12 +214,12 @@ static void check(const char *name, bool good)
     g_good = g_good && good;
 }
 
-static bool same(const uint8_t *left, const uint8_t *right, size_t len)
+static bool same(const uint8_t *left, const uint8_t *right, embed_word len)
 {
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = len) == 0;
 }
 
-static bool digest_is(const uint8_t *msg, size_t len, const uint8_t *want)
+static bool digest_is(const uint8_t *msg, embed_word len, const uint8_t *want)
 {
     sha256.begin(g_work);
     sha256.take(g_work, msg, len);
@@ -230,7 +230,7 @@ static bool digest_is(const uint8_t *msg, size_t len, const uint8_t *want)
 static embed_bool count_octets(uint8_t *out, size_t len)
 {
     static uint32_t s_next = 1u;
-    for (size_t at = 0u; at < len; at++)
+    for (embed_word at = 0u; at < len; at++)
     {
         s_next = s_next * 1664525u + 1013904223u;
         out[at] = (uint8_t)(s_next >> 24); // the high octet, which changes the most
@@ -256,9 +256,9 @@ static void check_hashes()
     uint8_t first[IDEMIP_SHA256_LEN];
     uint8_t first512[IDEMIP_SHA512_LEN];
     bool good = true;
-    for (size_t shift = 0u; shift < 4u; shift++)
+    for (embed_word shift = 0u; shift < 4u; shift++)
     {
-        for (size_t at = 0u; at < 300u; at++)
+        for (embed_word at = 0u; at < 300u; at++)
         {
             g_octets[shift + at] = (uint8_t)(at * 7u); // the low octet of a pattern
         }

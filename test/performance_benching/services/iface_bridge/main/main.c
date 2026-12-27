@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the interface-bridge pure core (server/net/iface_bridge): the
@@ -42,7 +42,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("iface_bridge");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
 
         // 1) Register path: build the rule, validate/parse the bind address (protocore_ip_parse), scan for a
         //    port+proto duplicate, and insert. First iteration inserts; the rest exercise the identical
@@ -61,7 +61,7 @@ void dbench_run(void)
         IfaceBridgeV.find_args.port = 4001;
         IfaceBridgeV.find_args.proto = BRIDGE_PROTO_TCP;
         DBENCH_OP("IfaceBridge.find", 200000,
-                  (IfaceBridge.find(protocore_iface_bridge_span()), sink += (uintptr_t)IfaceBridgeV.rule));
+                  (IfaceBridge.find(protocore_iface_bridge_span()), sink += (embed_address)IfaceBridgeV.rule));
 
         // 3) Transaction frame build (write-then-read request), MB/s over the whole emitted frame.
         IfaceBridgeV.txn_build_args.out = out;
@@ -69,7 +69,7 @@ void dbench_run(void)
         IfaceBridgeV.txn_build_args.write_data = wr;
         IfaceBridgeV.txn_build_args.write_len = (uint16_t)sizeof(wr);
         IfaceBridgeV.txn_build_args.read_len = 5;
-        DBENCH_BULK("protocore_iface_bridge_txn_build", 100000, (size_t)PROTOCORE_BRIDGE_TXN_HDR + sizeof(wr),
+        DBENCH_BULK("protocore_iface_bridge_txn_build", 100000, (embed_word)PROTOCORE_BRIDGE_TXN_HDR + sizeof(wr),
                     (IfaceBridge.txn_build(protocore_iface_bridge_span()), sink += IfaceBridgeV.n));
 
         // 4) Transaction frame parse: the per-request codec on the hot transaction-listener path

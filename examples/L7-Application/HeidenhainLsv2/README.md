@@ -25,7 +25,7 @@ The codec frames each request and slices each reply off the byte stream:
 protocore_lsv2_build_login(tx, sizeof(tx), PROTOCORE_LSV2_LOGIN_INSPECT, nullptr); // A_LG "INSPECT\0"
 protocore_lsv2_build_run_info(tx, sizeof(tx), LSV2_RI_EXEC_STATE);           // R_RI <2-byte selector>
 protocore_lsv2_build_filename(tx, sizeof(tx), PROTOCORE_LSV2_CMD_FILE_LOAD, "PGM.H"); // R_FL "PGM.H\0"
-Lsv2Telegram r;  size_t used;  protocore_lsv2_parse(rx, n, &r, &used);       // one telegram off the stream
+Lsv2Telegram r;  embed_word used;  protocore_lsv2_parse(rx, n, &r, &used);       // one telegram off the stream
 protocore_lsv2_is_ok(&r);                                                    // T_OK?
 protocore_lsv2_error(&r, &err_class, &err_code);                             // T_ER / T_BD 2-byte error
 ```

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // auth/auth.c (RFC 4252) in a build with PROTOCORE_SSH_ALLOW_PASSWORD 0. No password opens a session, and the server
@@ -54,7 +54,7 @@ void tearDown(void)
 }
 
 // The answer of connection 0 to the request @p request must be a FAILURE that names the "publickey" method only.
-static void fails_with_publickey_only(const uint8_t *request, size_t len)
+static void fails_with_publickey_only(const uint8_t *request, embed_word len)
 {
     // byte 51, string "publickey", boolean FALSE (RFC 4252 sec 5.1)
     static const uint8_t WANT[] = {

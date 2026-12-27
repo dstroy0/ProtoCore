@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/shared/der/der.h, the ASN.1 DER reader that parses X.509.
@@ -24,7 +24,7 @@ void tearDown(void)
 }
 
 // One read at @p pos over @p buf. Thus a case reads as one call.
-static embed_bool read_at(const uint8_t *buf, size_t len, size_t pos)
+static embed_bool read_at(const uint8_t *buf, embed_word len, embed_word pos)
 {
     DerV.read_args.buf = buf;
     DerV.read_args.len = len;
@@ -185,7 +185,7 @@ void test_a_context_tag_is_entered_like_any_constructed_value(void)
 // INTEGER (X.690 sec 8.3)
 // ---------------------------------------------------------------------------
 
-static embed_bool uint_at(const uint8_t *buf, size_t len)
+static embed_bool uint_at(const uint8_t *buf, embed_word len)
 {
     DerV.read_args.buf = buf;
     DerV.read_args.len = len;
@@ -343,7 +343,7 @@ void test_a_value_that_is_not_an_oid_does_not_match_one(void)
 // Validity times (RFC 5280 sec 4.1.2.5)
 // ---------------------------------------------------------------------------
 
-static embed_bool time_at(const uint8_t *buf, size_t len)
+static embed_bool time_at(const uint8_t *buf, embed_word len)
 {
     DerV.read_args.buf = buf;
     DerV.read_args.len = len;
@@ -439,7 +439,7 @@ void test_a_time_with_one_field_out_of_range_is_refused(void)
         "19691231235959Z",
     };
     uint8_t value[17] = {0x17u, 0x0Du};
-    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value + 2u, .src = BAD[k], .bytes = 13u);
         TEST_ASSERT_FALSE_MESSAGE(time_at(value, 15u), BAD[k]);
@@ -447,7 +447,7 @@ void test_a_time_with_one_field_out_of_range_is_refused(void)
     value[0] = 0x18u;
     TEST_ASSERT_FALSE(time_at(value, 15u)); // a GeneralizedTime with the length of a UTCTime
     value[1] = 0x0Fu;
-    for (size_t k = 0u; k < sizeof(LONG_FORM) / sizeof(LONG_FORM[0]); k++)
+    for (embed_word k = 0u; k < sizeof(LONG_FORM) / sizeof(LONG_FORM[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value + 2u, .src = LONG_FORM[k], .bytes = 15u);
         TEST_ASSERT_FALSE_MESSAGE(time_at(value, 17u), LONG_FORM[k]);
@@ -470,7 +470,7 @@ void test_a_time_at_each_edge_of_the_calendar_is_read(void)
         {"20161231235960Z", 1483228799ULL}, {"20000301000000Z", 951868800ULL},
     };
     uint8_t value[17] = {0x18u, 0x0Fu};
-    for (size_t k = 0u; k < sizeof(GOOD) / sizeof(GOOD[0]); k++)
+    for (embed_word k = 0u; k < sizeof(GOOD) / sizeof(GOOD[0]); k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value + 2u, .src = GOOD[k].text, .bytes = 15u);
         TEST_ASSERT_TRUE_MESSAGE(time_at(value, sizeof(value)), GOOD[k].text);
@@ -487,7 +487,7 @@ void test_each_entry_refuses_a_value_that_is_cut(void)
     // An INTEGER of nine octets, with no zero ahead of them
     static const uint8_t WIDE[] = {0x02, 0x09, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09};
     void (*const entry[])(const uint8_t *work) = {Der.read, Der.enter, Der.uint, Der.bitstring, Der.oid_eq, Der.time};
-    for (size_t k = 0u; k < sizeof(entry) / sizeof(entry[0]); k++)
+    for (embed_word k = 0u; k < sizeof(entry) / sizeof(entry[0]); k++)
     {
         DerV.read_args.buf = CUT;
         DerV.read_args.len = sizeof(CUT);

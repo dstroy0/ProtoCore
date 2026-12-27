@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,12 +26,12 @@ static uint32_t be32(const uint8_t *p)
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
-embed_bool protocore_sunspec_check_marker(const uint8_t *regs, size_t len)
+embed_bool protocore_sunspec_check_marker(const uint8_t *regs, embed_word len)
 {
     return regs && len >= 4 && be32(regs) == SUNSPEC_MARKER;
 }
 
-embed_bool protocore_sunspec_begin(const uint8_t *regs, size_t len, size_t *offset)
+embed_bool protocore_sunspec_begin(const uint8_t *regs, embed_word len, embed_word *offset)
 {
     if (!offset || !protocore_sunspec_check_marker(regs, len))
     {
@@ -41,13 +41,13 @@ embed_bool protocore_sunspec_begin(const uint8_t *regs, size_t len, size_t *offs
     return EMBED_TRUE;
 }
 
-embed_bool protocore_sunspec_next_model(const uint8_t *regs, size_t len, size_t *offset, SunSpecModel *out)
+embed_bool protocore_sunspec_next_model(const uint8_t *regs, embed_word len, embed_word *offset, SunSpecModel *out)
 {
     if (!regs || !offset || !out)
     {
         return EMBED_FALSE;
     }
-    size_t o = *offset;
+    embed_word o = *offset;
     if (o + 4 > len) // need the [id][length] header
     {
         return EMBED_FALSE;
@@ -58,7 +58,7 @@ embed_bool protocore_sunspec_next_model(const uint8_t *regs, size_t len, size_t 
     {
         return EMBED_FALSE; // map terminator
     }
-    size_t body_len = (size_t)length * 2;
+    embed_word body_len = (embed_word)length * 2;
     if (o + 4 + body_len > len) // body must be fully buffered
     {
         return EMBED_FALSE;
@@ -71,34 +71,35 @@ embed_bool protocore_sunspec_next_model(const uint8_t *regs, size_t len, size_t 
     return EMBED_TRUE;
 }
 
-uint16_t protocore_sunspec_u16(const uint8_t *body, size_t reg)
+uint16_t protocore_sunspec_u16(const uint8_t *body, embed_word reg)
 {
     return be16(body + reg * 2);
 }
 
-int16_t protocore_sunspec_i16(const uint8_t *body, size_t reg)
+int16_t protocore_sunspec_i16(const uint8_t *body, embed_word reg)
 {
     return (int16_t)be16(body + reg * 2);
 }
 
-uint32_t protocore_sunspec_u32(const uint8_t *body, size_t reg)
+uint32_t protocore_sunspec_u32(const uint8_t *body, embed_word reg)
 {
     return be32(body + reg * 2);
 }
 
-int32_t protocore_sunspec_i32(const uint8_t *body, size_t reg)
+int32_t protocore_sunspec_i32(const uint8_t *body, embed_word reg)
 {
     return (int32_t)be32(body + reg * 2);
 }
 
-embed_bool protocore_sunspec_string(const uint8_t *body, size_t reg, size_t nregs, char *out, size_t out_cap)
+embed_bool protocore_sunspec_string(const uint8_t *body, embed_word reg, embed_word nregs, char *out,
+                                    embed_word out_cap)
 {
     if (!body || !out || out_cap == 0)
     {
         return EMBED_FALSE;
     }
-    size_t avail = nregs * 2;
-    size_t i = 0;
+    embed_word avail = nregs * 2;
+    embed_word i = 0;
     const uint8_t *p = body + reg * 2;
     for (; i < avail && i < out_cap - 1; i++)
     {
@@ -114,7 +115,7 @@ embed_bool protocore_sunspec_string(const uint8_t *body, size_t reg, size_t nreg
 
 // ---- writer ----
 
-void protocore_sunspec_writer_init(SunSpecWriter *w, uint8_t *buf, size_t cap)
+void protocore_sunspec_writer_init(SunSpecWriter *w, uint8_t *buf, embed_word cap)
 {
     w->buf = buf;
     w->cap = cap;
@@ -122,7 +123,7 @@ void protocore_sunspec_writer_init(SunSpecWriter *w, uint8_t *buf, size_t cap)
     w->error = EMBED_FALSE;
 }
 
-static embed_bool ss_put(SunSpecWriter *w, const uint8_t *p, size_t n)
+static embed_bool ss_put(SunSpecWriter *w, const uint8_t *p, embed_word n)
 {
     if (w->error)
     {
@@ -170,13 +171,13 @@ embed_bool protocore_sunspec_write_model_header(SunSpecWriter *w, uint16_t id, u
     return protocore_sunspec_write_u16(w, id) && protocore_sunspec_write_u16(w, length);
 }
 
-embed_bool protocore_sunspec_write_string(SunSpecWriter *w, const char *s, size_t nregs)
+embed_bool protocore_sunspec_write_string(SunSpecWriter *w, const char *s, embed_word nregs)
 {
     if (!s)
     {
         return EMBED_FALSE;
     }
-    size_t field = nregs * 2;
+    embed_word field = nregs * 2;
     if (w->error)
     {
         return EMBED_FALSE;
@@ -186,8 +187,8 @@ embed_bool protocore_sunspec_write_string(SunSpecWriter *w, const char *s, size_
         w->error = EMBED_TRUE;
         return EMBED_FALSE;
     }
-    size_t slen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = field);
-    for (size_t i = 0; i < field; i++)
+    embed_word slen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = field);
+    for (embed_word i = 0; i < field; i++)
     {
         w->buf[w->pos + i] = (i < slen) ? (uint8_t)s[i] : 0; // NUL-pad the remainder
     }
@@ -200,7 +201,7 @@ embed_bool protocore_sunspec_write_end_model(SunSpecWriter *w)
     return protocore_sunspec_write_u16(w, SUNSPEC_END_MODEL) && protocore_sunspec_write_u16(w, 0);
 }
 
-size_t protocore_sunspec_writer_finish(const SunSpecWriter *w)
+embed_word protocore_sunspec_writer_finish(const SunSpecWriter *w)
 {
     return w->error ? 0 : w->pos;
 }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -11,12 +11,12 @@
 
 static const uint8_t *udp_cap(void)
 {
-    size_t n = protocore_net_host_udp_count();
+    embed_word n = protocore_net_host_udp_count();
     return n ? protocore_net_host_udp_at(n - 1)->data : NULL;
 }
-static size_t udp_cap_len(void)
+static embed_word udp_cap_len(void)
 {
-    size_t n = protocore_net_host_udp_count();
+    embed_word n = protocore_net_host_udp_count();
     return n ? protocore_net_host_udp_at(n - 1)->len : 0;
 }
 
@@ -38,7 +38,7 @@ void test_pri_local0_info()
     SyslogV.header.app_name = "app";
     SyslogV.record.msg = "hello";
     Syslog.format(protocore_syslog_span());
-    size_t n = SyslogV.n;
+    embed_word n = SyslogV.n;
     TEST_ASSERT_GREATER_THAN_UINT(0, n);
 
     TEST_ASSERT_EQUAL_STRING("<134>1 - esp32 app - - - hello", buf);
@@ -95,7 +95,7 @@ void test_empty_message_ok()
     SyslogV.header.app_name = "a";
     SyslogV.record.msg = NULL;
     Syslog.format(protocore_syslog_span());
-    size_t n = SyslogV.n;
+    embed_word n = SyslogV.n;
     TEST_ASSERT_GREATER_THAN_UINT(0, n);
 
     TEST_ASSERT_EQUAL_STRING("<133>1 - h a - - - ", buf);
@@ -112,7 +112,7 @@ void test_overflow_returns_zero()
     SyslogV.header.app_name = "app";
     SyslogV.record.msg = "a long message";
     Syslog.format(protocore_syslog_span());
-    size_t n = SyslogV.n;
+    embed_word n = SyslogV.n;
     TEST_ASSERT_EQUAL_UINT(0, n);
 }
 
@@ -127,7 +127,7 @@ void test_length_matches_strlen()
     SyslogV.header.app_name = "app";
     SyslogV.record.msg = "payload";
     Syslog.format(protocore_syslog_span());
-    size_t n = SyslogV.n;
+    embed_word n = SyslogV.n;
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
 }
 
@@ -217,15 +217,16 @@ void test_init_truncates_long_fields()
     Syslog.log(protocore_syslog_span());
     TEST_ASSERT_TRUE(SyslogV.ok);
     const char *sent = (const char *)udp_cap();
-    const char *host = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent), .cap = MMGR_CARCER_MAX,
-                                                   .other = ("1 - "), .other_cap = MMGR_CARCER_MAX)) +
-                       4;
-    size_t hcount = 0;
+    const char *host =
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (sent), .cap = MMGR_CARCER_MAX,
+                                           .other = ("1 - "), .other_cap = MMGR_CARCER_MAX)) +
+        4;
+    embed_word hcount = 0;
     while (host[hcount] == 'H')
     {
         hcount++;
     }
-    TEST_ASSERT_EQUAL_UINT((size_t)(PROTOCORE_SYSLOG_FIELD_MAX - 1), hcount);
+    TEST_ASSERT_EQUAL_UINT((embed_word)(PROTOCORE_SYSLOG_FIELD_MAX - 1), hcount);
 }
 
 void test_init_empty_server_ip_not_ready()
@@ -275,7 +276,7 @@ void test_format_hostname_empty_appname_null()
     SyslogV.header.app_name = NULL;
     SyslogV.record.msg = "msg2";
     Syslog.format(protocore_syslog_span());
-    size_t n = SyslogV.n;
+    embed_word n = SyslogV.n;
     TEST_ASSERT_GREATER_THAN_UINT(0, n);
 
     TEST_ASSERT_EQUAL_STRING("<12>1 - - - - - - msg2", buf);
@@ -284,8 +285,8 @@ void test_format_hostname_empty_appname_null()
 void test_format_append_boundaries()
 {
     char buf[32];
-    static const size_t fail_caps[] = {1, 2, 7, 8, 9, 10, 17, 18};
-    for (size_t i = 0; i < sizeof(fail_caps) / sizeof(fail_caps[0]); i++)
+    static const embed_word fail_caps[] = {1, 2, 7, 8, 9, 10, 17, 18};
+    for (embed_word i = 0; i < sizeof(fail_caps) / sizeof(fail_caps[0]); i++)
     {
         SyslogV.line.out = buf;
         SyslogV.line.cap = fail_caps[i];
@@ -295,7 +296,7 @@ void test_format_append_boundaries()
         SyslogV.header.app_name = "a";
         SyslogV.record.msg = "m";
         Syslog.format(protocore_syslog_span());
-        size_t n = SyslogV.n;
+        embed_word n = SyslogV.n;
         TEST_ASSERT_EQUAL_UINT(0, n);
     }
 
@@ -307,7 +308,7 @@ void test_format_append_boundaries()
     SyslogV.header.app_name = "a";
     SyslogV.record.msg = "m";
     Syslog.format(protocore_syslog_span());
-    size_t n = SyslogV.n;
+    embed_word n = SyslogV.n;
     TEST_ASSERT_GREATER_THAN_UINT(0, n);
     TEST_ASSERT_EQUAL_STRING("<8>1 - h a - - - m", buf);
 }

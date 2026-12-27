@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Embed the theme stylesheets as toggleable binary asset blobs in Layer 7.
 
@@ -121,7 +121,7 @@ def render_header(themes):
         "/** @brief The embedded theme registry (sorted by name) and its count. */",
         "extern const protocore_theme_blob PROTOCORE_THEME_BLOBS[];",
         "",
-        "extern const size_t PROTOCORE_THEME_BLOB_COUNT;",
+        "extern const embed_word PROTOCORE_THEME_BLOB_COUNT;",
         "",
         "/** @brief Dispatch table. A caller reads it by offset. PROTOCORE_NS_LAYOUT below asserts its layout. */",
         "typedef struct",
@@ -188,7 +188,7 @@ def render_source(themes):
     lines.append("};")
     # sizeof so the count stays correct whether or not the trademark-gated entries are compiled in.
     lines.append(
-        "const size_t PROTOCORE_THEME_BLOB_COUNT = sizeof(PROTOCORE_THEME_BLOBS) / sizeof(PROTOCORE_THEME_BLOBS[0]);"
+        "const embed_word PROTOCORE_THEME_BLOB_COUNT = sizeof(PROTOCORE_THEME_BLOBS) / sizeof(PROTOCORE_THEME_BLOBS[0]);"
     )
     lines += [
         "",
@@ -202,8 +202,8 @@ def render_source(themes):
         "    }",
         "    // cellul.eq reads cap bytes of both operands. Thus the loop compares the lengths first. Two",
         "    // strings of length n each hold n + 1 readable bytes, with the terminator.",
-        "    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = THEME_NAME_CAP);",
-        "    for (size_t i = 0; i < PROTOCORE_THEME_BLOB_COUNT; i++)",
+        "    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = THEME_NAME_CAP);",
+        "    for (embed_word i = 0; i < PROTOCORE_THEME_BLOB_COUNT; i++)",
         "    {",
         "        const char *have = PROTOCORE_THEME_BLOBS[i].name;",
         "        if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = have, .cap = THEME_NAME_CAP) == n &&",

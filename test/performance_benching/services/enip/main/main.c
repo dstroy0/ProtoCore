@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the EtherNet/IP encapsulation codec (services/fieldbus/enip):
@@ -42,12 +42,12 @@ void dbench_run(void)
     EnipV.build_send_rr_data_args.cip = cip;
     EnipV.build_send_rr_data_args.cip_len = sizeof(cip);
     Enip.build_send_rr_data(enip_work);
-    size_t rr_len = EnipV.n;
+    embed_word rr_len = EnipV.n;
 
     for (;;)
     {
         DBENCH_BANNER("enip");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
 
         EnipV.build_register_session_args.buf = reg_buf;
         EnipV.build_register_session_args.cap = sizeof(reg_buf);
@@ -66,7 +66,7 @@ void dbench_run(void)
         DBENCH_OP("Enip.parse", 100000, {
             EipHeader h;
             const uint8_t *data;
-            size_t data_len;
+            embed_word data_len;
             EnipV.parse_args.buf = rr_buf;
             EnipV.parse_args.len = rr_len;
             EnipV.parse_args.out = &h;
@@ -79,7 +79,7 @@ void dbench_run(void)
         DBENCH_OP("Enip.parse_send_rr_data", 100000, {
             EipHeader h;
             const uint8_t *data;
-            size_t data_len;
+            embed_word data_len;
             EnipV.parse_args.buf = rr_buf;
             EnipV.parse_args.len = rr_len;
             EnipV.parse_args.out = &h;
@@ -87,7 +87,7 @@ void dbench_run(void)
             EnipV.parse_args.data_len = &data_len;
             Enip.parse(enip_work);
             const uint8_t *out_cip;
-            size_t out_len;
+            embed_word out_len;
             EnipV.parse_send_rr_data_args.data = data;
             EnipV.parse_send_rr_data_args.data_len = data_len;
             EnipV.parse_send_rr_data_args.cip = &out_cip;

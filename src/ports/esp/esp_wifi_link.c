@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -43,13 +43,13 @@ static uint8_t s_link_rx_order[2u * IDEMIP_RX_DESCRIPTORS];
 /** @brief The state of the link. Of these, only the word of the join is one that two tasks touch. */
 typedef struct
 {
-    uint32_t tx_next;    ///< the transmit buffer that the next claim gives
-    uint8_t *tx_claimed; ///< the buffer of the last claim
-    embed_atomic_u32 up; ///< 1 while the station has a join to its network
-    uint8_t mac[6];      ///< the address of the station
-    embed_bool radio;    ///< the driver of the radio has its NVS, its event loop and its init
-    embed_bool started;  ///< the station runs
-    size_t rx_window;    ///< the frames that the open pass can still claim. Only the stack task touches it.
+    uint32_t tx_next;     ///< the transmit buffer that the next claim gives
+    uint8_t *tx_claimed;  ///< the buffer of the last claim
+    embed_atomic_u32 up;  ///< 1 while the station has a join to its network
+    uint8_t mac[6];       ///< the address of the station
+    embed_bool radio;     ///< the driver of the radio has its NVS, its event loop and its init
+    embed_bool started;   ///< the station runs
+    embed_word rx_window; ///< the frames that the open pass can still claim. Only the stack task touches it.
 } EspWifiLink;
 
 // The radio and the stack run for the whole program. Thus nothing else holds it.
@@ -83,9 +83,9 @@ static esp_err_t link_receive(void *buffer, uint16_t len, void *driver_buffer)
         if (slot >= 0)
         {
             // Explicit cast widens the index, which the test above holds at 0 or above
-            frame = protocore_net_rx_frames() + ((size_t)slot * IDEMIP_DMA_BUF_STRIDE);
+            frame = protocore_net_rx_frames() + ((embed_word)slot * IDEMIP_DMA_BUF_STRIDE);
             // Explicit cast widens the index, which the test above holds at 0 or above
-            held = EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_link_rx, .index = (size_t)slot,
+            held = EMBED_CALL(anularis.loculus_hold, AnularisCfg, .ring = &s_link_rx, .index = (embed_word)slot,
                               .src = frame, .bytes = len);
         }
         if (held)
@@ -141,7 +141,7 @@ static size_t link_rx_claim(const uint8_t **frame)
 
 static void link_rx_release(const uint8_t *frame)
 {
-    const size_t slot = (size_t)(frame - protocore_net_rx_frames()) / IDEMIP_DMA_BUF_STRIDE;
+    const embed_word slot = (embed_word)(frame - protocore_net_rx_frames()) / IDEMIP_DMA_BUF_STRIDE;
     EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_link_rx, .index = slot);
 }
 
@@ -153,7 +153,7 @@ static uint8_t *link_tx_claim(size_t len)
     }
     const uint32_t slot = s_link.tx_next % IDEMIP_TX_DESCRIPTORS;
     s_link.tx_next++;
-    s_link.tx_claimed = protocore_net_tx_frames() + ((size_t)slot * IDEMIP_DMA_BUF_STRIDE);
+    s_link.tx_claimed = protocore_net_tx_frames() + ((embed_word)slot * IDEMIP_DMA_BUF_STRIDE);
     return s_link.tx_claimed;
 }
 
@@ -239,13 +239,13 @@ static void link_event(void *handler_arg, esp_event_base_t base, int32_t id, voi
 }
 
 // Copies the string at @p text into the field at @p field, of @p capacity octets. False where it does not fit.
-static embed_bool link_text(uint8_t *field, size_t capacity, const char *text)
+static embed_bool link_text(uint8_t *field, embed_word capacity, const char *text)
 {
     if (text == NULL)
     {
         return EMBED_FALSE;
     }
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = capacity + 1u);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = capacity + 1u);
     if (len > capacity)
     {
         return EMBED_FALSE;

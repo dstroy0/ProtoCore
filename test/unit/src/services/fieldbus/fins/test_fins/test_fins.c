@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Omron FINS frame codec (services/fieldbus/fins/fins.h).
@@ -49,7 +49,7 @@ static FinsHeader master_header(void)
 // count octet is always 0x02.
 void test_published_header_constants(void)
 {
-    TEST_ASSERT_EQUAL_size_t(10u, (size_t)FINS_HEADER_SIZE);
+    TEST_ASSERT_EQUAL_size_t(10u, (embed_word)FINS_HEADER_SIZE);
     // ICF bit 6 selects command(0) / response(1); bit 7 requests gateway use.
     TEST_ASSERT_EQUAL_HEX8(0x80u, FINS_ICF_COMMAND);
     TEST_ASSERT_EQUAL_HEX8(0xC0u, FINS_ICF_RESPONSE);
@@ -94,7 +94,7 @@ void test_memory_area_read_octets(void)
     FinsV.build_memory_area_read_args.bit = 0;
     FinsV.build_memory_area_read_args.count = 10;
     Fins.build_memory_area_read(fins_work);
-    size_t n = FinsV.n;
+    embed_word n = FinsV.n;
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
 }
@@ -122,7 +122,7 @@ void test_memory_area_write_octets(void)
     FinsV.build_memory_area_write_args.data = DATA;
     FinsV.build_memory_area_write_args.data_len = sizeof(DATA);
     Fins.build_memory_area_write(fins_work);
-    size_t n = FinsV.n;
+    embed_word n = FinsV.n;
     TEST_ASSERT_EQUAL_size_t(sizeof(WANT), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, sizeof(WANT));
 }
@@ -187,7 +187,7 @@ void test_header_round_trip(void)
     FinsV.build_command_args.params = PARAMS;
     FinsV.build_command_args.params_len = sizeof(PARAMS);
     Fins.build_command(fins_work);
-    size_t n = FinsV.n;
+    embed_word n = FinsV.n;
     TEST_ASSERT_EQUAL_size_t(15u, n);
 
     FinsCommand c;

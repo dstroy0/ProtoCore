@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,14 +47,14 @@ void protocore_http_delivery_cache_control(const uint8_t *work)
     uint32_t max_age_s = HttpDeliveryV.cache_control_args.max_age_s;
     uint32_t swr_s = HttpDeliveryV.cache_control_args.swr_s;
     char *out = HttpDeliveryV.cache_control_args.out;
-    size_t cap = HttpDeliveryV.cache_control_args.cap;
+    embed_word cap = HttpDeliveryV.cache_control_args.cap;
 
     if (!out || cap == 0)
     {
         HttpDeliveryV.n = 0;
         return;
     }
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = "public, max-age=");
     b = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = out, .cap = cap, .at = b, .val = max_age_s);
     if (swr_s)
@@ -76,22 +76,22 @@ void protocore_http_delivery_sw_manifest(const uint8_t *work)
 {
     (void)work;
     const char *const *paths = HttpDeliveryV.sw_manifest_args.paths;
-    size_t n = HttpDeliveryV.sw_manifest_args.n;
+    embed_word n = HttpDeliveryV.sw_manifest_args.n;
     const char *version = HttpDeliveryV.sw_manifest_args.version;
     char *out = HttpDeliveryV.sw_manifest_args.out;
-    size_t cap = HttpDeliveryV.sw_manifest_args.cap;
+    embed_word cap = HttpDeliveryV.sw_manifest_args.cap;
 
     if (!out || cap == 0 || (n && !paths))
     {
         HttpDeliveryV.n = 0;
         return;
     }
-    size_t b2 = 0;
+    embed_word b2 = 0;
     b2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = "{\"version\":");
     b2 =
         EMBED_CALL(verba_textus.json, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = version ? version : "");
     b2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = ",\"precache\":[");
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         if (i)
         {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -39,7 +39,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     uint8_t *out;      ///< where the header lands
-    size_t cap;        ///< how much room it has
+    embed_word cap;    ///< how much room it has
     uint32_t linktype; ///< the DLT_* link type of the frames that follow
 } PcapArgs;
 
@@ -72,7 +72,7 @@ typedef struct
 {
     PcapArgs args;
     PcapRecArgs rec;
-    size_t n;
+    embed_word n;
 } PcapVars;
 
 /** @brief The operands and the outcome. */

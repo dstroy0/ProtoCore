@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "locus_carcerum/locus_carcerum.h" // protocore_worker_count / _self / _set_self
@@ -226,9 +226,9 @@ void test_accept_cb_round_robins_slot_owner(void)
     TEST_ASSERT_EQUAL_INT32(1, TcpListenerV.i32);
 
     protocore_pcb pcb1 = {0}, pcb2 = {0}, pcb3 = {0};
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb1, PROTOCORE_NET_OK));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb2, PROTOCORE_NET_OK));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb3, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb1, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb2, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb3, PROTOCORE_NET_OK));
 
     TEST_ASSERT_TRUE(conn_pool[0].owner <= 1);
     TEST_ASSERT_TRUE(conn_pool[1].owner <= 1);

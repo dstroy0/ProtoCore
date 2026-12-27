@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // SMB 3.1.1 interop driver: run the real PC smb_client engine (network_drivers/application/smb) over a live TCP socket
@@ -22,10 +22,10 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-static int sock_send(void *ctx, const uint8_t *data, size_t len)
+static int sock_send(void *ctx, const uint8_t *data, embed_word len)
 {
     int fd = *(int *)ctx;
-    size_t off = 0;
+    embed_word off = 0;
     while (off < len)
     {
         ssize_t w = send(fd, data + off, len - off, 0);
@@ -33,11 +33,11 @@ static int sock_send(void *ctx, const uint8_t *data, size_t len)
         {
             return -1;
         }
-        off += (size_t)w;
+        off += (embed_word)w;
     }
     return (int)len;
 }
-static int sock_recv(void *ctx, uint8_t *buf, size_t cap)
+static int sock_recv(void *ctx, uint8_t *buf, embed_word cap)
 {
     int fd = *(int *)ctx;
     return (int)recv(fd, buf, cap, 0);
@@ -82,7 +82,7 @@ int main()
     inet_pton(AF_INET, ip, &sa.sin_addr);
     if (connect(fd, (sockaddr *)&sa, sizeof(sa)) != 0)
     {
-        ([&]() -> size_t {
+        ([&]() -> embed_word {
             static const mmgr_field spec[] = {
                 {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("CONNECT FAILED to ") - 1u), "CONNECT FAILED to "},
                 MMGR_STR,
@@ -113,7 +113,7 @@ int main()
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&h), .val = (uint8_t)(0), .bytes = (sizeof(h)));
     SmbResult smb_client_value = SmbClient.smb_open(protocore_smb_client_span(), &cfg, &h, sock_send, sock_recv, &fd);
     SmbResult r = smb_client_value;
-    ([&]() -> size_t {
+    ([&]() -> embed_word {
         static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("smb_open -> ") - 1u), "smb_open -> "},
                                           MMGR_I64,
                                           {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\n") - 1u), "\n"},
@@ -126,7 +126,7 @@ int main()
         close(fd);
         return 3;
     }
-    ([&]() -> size_t {
+    ([&]() -> embed_word {
         static const mmgr_field spec[] = {
             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("  signing_active=") - 1u), "  signing_active="},
             MMGR_I64,
@@ -140,12 +140,12 @@ int main()
     }());
 
     const char *payload = "ProtoCore SMB 3.1.1 CMAC interop payload - 0123456789";
-    size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (payload), .cap = MMGR_CARCER_MAX);
-    size_t wrote = 0;
+    embed_word plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (payload), .cap = MMGR_CARCER_MAX);
+    embed_word wrote = 0;
     SmbResult smb_client_value2 = SmbClient.smb_write(protocore_smb_client_span(), &h, 0, (const uint8_t *)payload,
                                                       plen, &wrote, sock_send, sock_recv, &fd);
     r = smb_client_value2;
-    ([&]() -> size_t {
+    ([&]() -> embed_word {
         static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("smb_write -> ") - 1u), "smb_write -> "},
                                           MMGR_I64,
                                           {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(" (") - 1u), " ("},
@@ -159,14 +159,14 @@ int main()
     // Read back on the same open handle (a second smb_open would re-NEGOTIATE, which SMB2 forbids on an
     // existing connection). The handle was opened GENERIC_READ|GENERIC_WRITE. Thus a read at 0 works.
     uint8_t buf[256];
-    size_t got = 0;
+    embed_word got = 0;
     SmbResult smb_client_value3 =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got, sock_send, sock_recv, &fd);
     r = smb_client_value3;
     embed_bool match =
         (got == plen) &&
         (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (payload), .bytes = (plen))) == 0);
-    ([&]() -> size_t {
+    ([&]() -> embed_word {
         static const mmgr_field spec[] = {
             {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("smb_read -> ") - 1u), "smb_read -> "},
             MMGR_I64,

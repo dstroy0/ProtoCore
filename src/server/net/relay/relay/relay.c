@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,7 +54,7 @@ static int pump(protocore_relay_end *src, protocore_relay_end *dst, uint8_t *buf
     // 1. flush whatever is already buffered for dst
     if (*off < *len)
     {
-        int s = dst->send(dst->ctx, buf + *off, (size_t)(*len - *off));
+        int s = dst->send(dst->ctx, buf + *off, (embed_word)(*len - *off));
         if (s < 0)
         {
             return -1;

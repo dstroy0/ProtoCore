@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -53,10 +53,10 @@ void lowlevel_err_cb(void *arg, protocore_net_err err);
 typedef struct
 {
     int (*const write)(uint8_t slot, const void *data,
-                       size_t len);        ///< At a send: seal the bytes. Below zero is a fail.
-    size_t (*const room)(size_t wire);     ///< At a read of the room: the bytes that go into the wire octets.
-    void (*const conn_end)(uint8_t slot);  ///< At a graceful close: send close_notify, and release the context.
-    void (*const conn_free)(uint8_t slot); ///< At an abort: release the context, with no close_notify.
+                       embed_word len);        ///< At a send: seal the bytes. Below zero is a fail.
+    embed_word (*const room)(embed_word wire); ///< At a read of the room: the bytes that go into the wire octets.
+    void (*const conn_end)(uint8_t slot);      ///< At a graceful close: send close_notify, and release the context.
+    void (*const conn_free)(uint8_t slot);     ///< At an abort: release the context, with no close_notify.
 } TcpSecureLayer;
 
 /**
@@ -72,9 +72,9 @@ typedef struct
     const void *data; ///< bytes for a send
     embed_u16 len;    ///< how many
     uint8_t *buf;     ///< where a read or a peek lands
-    size_t cap;       ///< how much room it has
-    size_t off;       ///< a peek's offset from the tail
-    size_t count;     ///< bytes a peek copies, or a consume drops
+    embed_word cap;   ///< how much room it has
+    embed_word off;   ///< a peek's offset from the tail
+    embed_word count; ///< bytes a peek copies, or a consume drops
 } ConnIoArgs;
 
 /** @brief What a pool lifecycle call reads: the idle deadline of the sweep, and the owner of the connections. */
@@ -253,7 +253,7 @@ typedef struct
     uint32_t u32;
     uint8_t u8;
     int32_t i32;
-    size_t n;
+    embed_word n;
     protocore_if_kind if_kind;
     ProtoConn proto;
     protocore_ip *out;            ///< the destination of a peer address

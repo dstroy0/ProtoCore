@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -36,8 +36,8 @@ EMBED_BEGIN_DECLS
  * @param cap       the capacity of @p out, in bytes.
  * @return length written, or 0 on overflow.
  */
-size_t protocore_sep2_device_capability(uint32_t poll_rate, const char *edev_list_href, const char *derp_list_href,
-                                        char *out, size_t cap);
+embed_word protocore_sep2_device_capability(uint32_t poll_rate, const char *edev_list_href, const char *derp_list_href,
+                                            char *out, embed_word cap);
 
 /**
  * @brief Build an EndDevice document.
@@ -48,7 +48,7 @@ size_t protocore_sep2_device_capability(uint32_t poll_rate, const char *edev_lis
  * @param cap   the capacity of @p out, in bytes.
  * @return length written, or 0 on overflow.
  */
-size_t protocore_sep2_end_device(uint64_t sfdi, const char *lfdi, const char *href, char *out, size_t cap);
+embed_word protocore_sep2_end_device(uint64_t sfdi, const char *lfdi, const char *href, char *out, embed_word cap);
 
 /**
  * @brief Build a DERControl event document.
@@ -60,8 +60,8 @@ size_t protocore_sep2_end_device(uint64_t sfdi, const char *lfdi, const char *hr
  * @param cap           the capacity of @p out, in bytes.
  * @return length written, or 0 on overflow.
  */
-size_t protocore_sep2_der_control(const char *mrid, uint32_t start, uint32_t duration, int32_t opmod_target_w,
-                                  char *out, size_t cap);
+embed_word protocore_sep2_der_control(const char *mrid, uint32_t start, uint32_t duration, int32_t opmod_target_w,
+                                      char *out, embed_word cap);
 
 EMBED_END_DECLS
 

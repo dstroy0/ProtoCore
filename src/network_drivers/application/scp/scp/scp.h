@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_SCP_H
@@ -45,9 +45,9 @@ EMBED_ENUM_BYTE(ScpMode, SCP_MODE_INVALID = 0,
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    ScpMode (*parse_cmd)(const uint8_t *, const char *, size_t, char *, size_t);
-    embed_bool (*parse_cline)(const uint8_t *, const char *, size_t, uint32_t *, uint64_t *, char *, size_t);
-    size_t (*build_cline)(const uint8_t *, uint32_t, uint64_t, const char *, char *, size_t);
+    ScpMode (*parse_cmd)(const uint8_t *, const char *, embed_word, char *, embed_word);
+    embed_bool (*parse_cline)(const uint8_t *, const char *, embed_word, uint32_t *, uint64_t *, char *, embed_word);
+    embed_word (*build_cline)(const uint8_t *, uint32_t, uint64_t, const char *, char *, embed_word);
 } ScpNs;
 PROTOCORE_NS_LAYOUT(ScpNs, parse_cmd, parse_cline, build_cline);
 
@@ -60,7 +60,8 @@ PROTOCORE_NS_LAYOUT(ScpNs, parse_cmd, parse_cline, build_cline);
  * @param path_cap Path cap
  * @return The ScpMode.
  */
-ScpMode protocore_scp_parse_cmd(const uint8_t *work, const char *cmd, size_t cmd_len, char *path_out, size_t path_cap);
+ScpMode protocore_scp_parse_cmd(const uint8_t *work, const char *cmd, embed_word cmd_len, char *path_out,
+                                embed_word path_cap);
 /**
  * @brief Parse a control line `C<mode> <size> <name>`. The name ends at a '\n', a NUL or the end of the line.
  * @param work PROTOCORE_SCP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -72,8 +73,8 @@ ScpMode protocore_scp_parse_cmd(const uint8_t *work, const char *cmd, size_t cmd
  * @param name_cap Name cap
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_scp_parse_cline(const uint8_t *work, const char *line, size_t len, uint32_t *mode_out,
-                                     uint64_t *size_out, char *name_out, size_t name_cap);
+embed_bool protocore_scp_parse_cline(const uint8_t *work, const char *line, embed_word len, uint32_t *mode_out,
+                                     uint64_t *size_out, char *name_out, embed_word name_cap);
 /**
  * @brief Build a control line `C<mode> <size> <name>\n` for a source .
  * @param work PROTOCORE_SCP_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -82,10 +83,10 @@ embed_bool protocore_scp_parse_cline(const uint8_t *work, const char *line, size
  * @param name Name
  * @param out Out
  * @param cap Cap
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_scp_build_cline(const uint8_t *work, uint32_t mode, uint64_t size, const char *name, char *out,
-                                 size_t cap);
+embed_word protocore_scp_build_cline(const uint8_t *work, uint32_t mode, uint64_t size, const char *name, char *out,
+                                     embed_word cap);
 
 /** @brief Module namespace. */
 PROTOCORE_NS ScpNs Scp PROTOCORE_UNUSED = {.parse_cmd = protocore_scp_parse_cmd,

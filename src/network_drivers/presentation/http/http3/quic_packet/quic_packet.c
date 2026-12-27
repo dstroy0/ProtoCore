@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,7 +38,7 @@ embed_bool protocore_quic_packet_is_long_header(const uint8_t *work, uint8_t fir
     return (first & 0x80) != 0;
 }
 
-embed_bool protocore_quic_packet_parse_long_header(const uint8_t *work, const uint8_t *buf, size_t len,
+embed_bool protocore_quic_packet_parse_long_header(const uint8_t *work, const uint8_t *buf, embed_word len,
                                                    QuicLongHeader *out)
 {
     (void)work;
@@ -57,7 +57,7 @@ embed_bool protocore_quic_packet_parse_long_header(const uint8_t *work, const ui
         return EMBED_FALSE;
     }
     out->type = (uint8_t)((buf[0] & 0x30) >> 4);
-    size_t pos = 5;
+    embed_word pos = 5;
     uint8_t dcl = buf[pos++];
     if (dcl > QUIC_MAX_CID_LEN || pos + dcl + 1 > len) // +1 for the SCID length byte
     {
@@ -78,9 +78,9 @@ embed_bool protocore_quic_packet_parse_long_header(const uint8_t *work, const ui
     return EMBED_TRUE;
 }
 
-size_t protocore_quic_packet_build_long_header(const uint8_t *work, uint8_t *out, size_t cap, uint8_t type,
-                                               uint32_t version, const uint8_t *dcid, uint8_t dcid_len,
-                                               const uint8_t *scid, uint8_t scid_len, uint8_t pn_len)
+embed_word protocore_quic_packet_build_long_header(const uint8_t *work, uint8_t *out, embed_word cap, uint8_t type,
+                                                   uint32_t version, const uint8_t *dcid, uint8_t dcid_len,
+                                                   const uint8_t *scid, uint8_t scid_len, uint8_t pn_len)
 {
     (void)work;
 
@@ -88,7 +88,7 @@ size_t protocore_quic_packet_build_long_header(const uint8_t *work, uint8_t *out
     {
         return 0;
     }
-    size_t need = 1 + 4 + 1 + dcid_len + 1 + scid_len;
+    embed_word need = 1 + 4 + 1 + dcid_len + 1 + scid_len;
     if (need > cap)
     {
         return 0;
@@ -96,7 +96,7 @@ size_t protocore_quic_packet_build_long_header(const uint8_t *work, uint8_t *out
     // 1 Fixed(1) type(2) reserved(00) pn_len-1(2). Reserved bits are 0 before header protection.
     out[0] = (uint8_t)(0x80 | 0x40 | ((type & 0x03) << 4) | ((pn_len - 1) & 0x03));
     wr_be32(out + 1, version);
-    size_t pos = 5;
+    embed_word pos = 5;
     out[pos++] = dcid_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + pos, .src = dcid, .bytes = dcid_len);
     pos += dcid_len;
@@ -106,14 +106,14 @@ size_t protocore_quic_packet_build_long_header(const uint8_t *work, uint8_t *out
     return pos;
 }
 
-embed_bool protocore_quic_packet_parse_short_header(const uint8_t *work, const uint8_t *buf, size_t len,
+embed_bool protocore_quic_packet_parse_short_header(const uint8_t *work, const uint8_t *buf, embed_word len,
                                                     uint8_t dcid_len, QuicShortHeader *out)
 {
     (void)work;
 
     // RFC 9000 sec 17.3.1 states the same Fixed Bit requirement, and a short header is never a
     // Version Negotiation packet. Thus it holds here without exception.
-    if (dcid_len > QUIC_MAX_CID_LEN || len < (size_t)1 + dcid_len || (buf[0] & 0x80) || !(buf[0] & 0x40))
+    if (dcid_len > QUIC_MAX_CID_LEN || len < (embed_word)1 + dcid_len || (buf[0] & 0x80) || !(buf[0] & 0x40))
     {
         return EMBED_FALSE;
     }
@@ -123,13 +123,14 @@ embed_bool protocore_quic_packet_parse_short_header(const uint8_t *work, const u
     out->pn_len = (uint8_t)((buf[0] & 0x03) + 1);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out->dcid, .src = buf + 1, .bytes = dcid_len);
     out->dcid_len = dcid_len;
-    out->hdr_len = (size_t)1 + dcid_len;
+    out->hdr_len = (embed_word)1 + dcid_len;
     return EMBED_TRUE;
 }
 
-size_t protocore_quic_packet_build_version_negotiation(const uint8_t *work, uint8_t *out, size_t cap,
-                                                       const uint8_t *dcid, uint8_t dcid_len, const uint8_t *scid,
-                                                       uint8_t scid_len, const uint32_t *versions, size_t nversions)
+embed_word protocore_quic_packet_build_version_negotiation(const uint8_t *work, uint8_t *out, embed_word cap,
+                                                           const uint8_t *dcid, uint8_t dcid_len, const uint8_t *scid,
+                                                           uint8_t scid_len, const uint32_t *versions,
+                                                           embed_word nversions)
 {
     (void)work;
 
@@ -137,21 +138,21 @@ size_t protocore_quic_packet_build_version_negotiation(const uint8_t *work, uint
     {
         return 0;
     }
-    size_t need = 1 + 4 + 1 + dcid_len + 1 + scid_len + nversions * 4;
+    embed_word need = 1 + 4 + 1 + dcid_len + 1 + scid_len + nversions * 4;
     if (need > cap)
     {
         return 0;
     }
     out[0] = 0x80 | 0x40; // header form + the recommended set Fixed-Bit position (sec 17.2.1)
     wr_be32(out + 1, 0);  // Version = 0 marks a Version Negotiation packet
-    size_t pos = 5;
+    embed_word pos = 5;
     out[pos++] = dcid_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + pos, .src = dcid, .bytes = dcid_len);
     pos += dcid_len;
     out[pos++] = scid_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + pos, .src = scid, .bytes = scid_len);
     pos += scid_len;
-    for (size_t i = 0; i < nversions; i++)
+    for (embed_word i = 0; i < nversions; i++)
     {
         wr_be32(out + pos, versions[i]);
         pos += 4;
@@ -176,8 +177,8 @@ uint8_t protocore_quic_packet_pn_length(const uint8_t *work, uint64_t full_pn, i
     return 4;
 }
 
-size_t protocore_quic_packet_pn_encode(const uint8_t *work, uint8_t *out, size_t cap, uint64_t full_pn,
-                                       int64_t largest_acked)
+embed_word protocore_quic_packet_pn_encode(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t full_pn,
+                                           int64_t largest_acked)
 {
     uint8_t quic_packet_u8 = QuicPacket.pn_length(work, full_pn, largest_acked);
     uint8_t n = quic_packet_u8;

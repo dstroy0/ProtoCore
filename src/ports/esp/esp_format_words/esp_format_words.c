@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -9,6 +9,7 @@
 #include "ports/esp/esp_format_words/esp_format_words.h"
 
 #include "cellularum_laboro/cellularum_laboro.h" // the search and the spans of the format (cellul)
+#include "config/platform/types.h"               // PROTOCORE_WORD_MAX
 
 /** @brief The flags, the width digits and the point of a conversion. */
 #define ESP_WORDS_FLAGS "-+ #0123456789."
@@ -25,23 +26,24 @@
 /** @brief The place of the walk in the two arrays. */
 typedef struct
 {
-    size_t taken;  ///< the words of the call that the walk passed
-    size_t placed; ///< the entries of the aligned array that the walk passed
+    embed_word taken;  ///< the words of the call that the walk passed
+    embed_word placed; ///< the entries of the aligned array that the walk passed
 } EspWordsPlace;
 
-static size_t words_span(const char *text, const char *set, size_t set_size)
+static embed_word words_span(const char *text, const char *set, embed_word set_size)
 {
-    return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX, .other = set, .other_cap = set_size);
+    return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = PROTOCORE_WORD_MAX, .other = set,
+                      .other_cap = set_size);
 }
 
-static embed_bool words_has(const char *set, size_t set_size, char byte)
+static embed_bool words_has(const char *set, embed_word set_size, char byte)
 {
     // Explicit cast keeps the bits of the character
     return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = set, .cap = set_size, .byte = (uint8_t)byte) != NULL;
 }
 
 // True where the conversion takes 64 bits. A double always does, and an integer does after ll, j, q or L.
-static embed_bool words_wide(const char *sizes, size_t size_count, char conversion)
+static embed_bool words_wide(const char *sizes, embed_word size_count, char conversion)
 {
     if (words_has(ESP_WORDS_DOUBLES, sizeof ESP_WORDS_DOUBLES - 1u, conversion))
     {
@@ -63,7 +65,7 @@ static embed_bool words_copy(const EspFormatWords *args, EspWordsPlace *place, e
         place->taken += (place->taken + args->first_register) & 1u;
         place->placed += place->placed & 1u;
     }
-    const size_t count = wide ? 2u : 1u;
+    const embed_word count = wide ? 2u : 1u;
 
     if (place->taken + count > PROTOCORE_ESP_CALL_WORDS || place->placed + count > PROTOCORE_ESP_ALIGNED_WORDS)
     {
@@ -82,7 +84,7 @@ static embed_bool words_copy(const EspFormatWords *args, EspWordsPlace *place, e
 // The next percent sign of the text at @p text, or NULL.
 static const char *words_percent(const char *text)
 {
-    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX, .byte = '%');
+    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = PROTOCORE_WORD_MAX, .byte = '%');
 }
 
 void protocore_esp_words_align(const EspFormatWords *args)
@@ -102,7 +104,7 @@ void protocore_esp_words_align(const EspFormatWords *args)
             cursor += 1u;
             cursor += words_span(cursor, ESP_WORDS_FLAGS, sizeof ESP_WORDS_FLAGS - 1u);
         }
-        const size_t size_count = words_span(cursor, ESP_WORDS_SIZES, sizeof ESP_WORDS_SIZES - 1u);
+        const embed_word size_count = words_span(cursor, ESP_WORDS_SIZES, sizeof ESP_WORDS_SIZES - 1u);
         const char conversion = cursor[size_count];
 
         if (conversion == '\0')

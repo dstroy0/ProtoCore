@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,8 +18,8 @@
 
 EMBED_BEGIN_DECLS
 
-size_t protocore_hislip_build_header(uint8_t *buf, size_t cap, HislipMsg type, uint8_t control, uint32_t parameter,
-                                     uint64_t payload_len)
+embed_word protocore_hislip_build_header(uint8_t *buf, embed_word cap, HislipMsg type, uint8_t control,
+                                         uint32_t parameter, uint64_t payload_len)
 {
     if (!buf || cap < PROTOCORE_HISLIP_HEADER_LEN)
     {
@@ -34,7 +34,7 @@ size_t protocore_hislip_build_header(uint8_t *buf, size_t cap, HislipMsg type, u
     return PROTOCORE_HISLIP_HEADER_LEN;
 }
 
-embed_bool protocore_hislip_parse_header(const uint8_t *buf, size_t len, HislipHeader *out)
+embed_bool protocore_hislip_parse_header(const uint8_t *buf, embed_word len, HislipHeader *out)
 {
     if (!buf || !out || len < PROTOCORE_HISLIP_HEADER_LEN || buf[0] != 'H' || buf[1] != 'S')
     {
@@ -48,14 +48,14 @@ embed_bool protocore_hislip_parse_header(const uint8_t *buf, size_t len, HislipH
 }
 
 // Build a header + optional payload into buf; returns total or 0 on overflow / bad input.
-static size_t build_with_payload(uint8_t *buf, size_t cap, HislipMsg type, uint8_t control, uint32_t parameter,
-                                 const uint8_t *payload, size_t payload_len)
+static embed_word build_with_payload(uint8_t *buf, embed_word cap, HislipMsg type, uint8_t control, uint32_t parameter,
+                                     const uint8_t *payload, embed_word payload_len)
 {
     if (!buf || (payload_len && !payload))
     {
         return 0;
     }
-    size_t total = PROTOCORE_HISLIP_HEADER_LEN + payload_len;
+    embed_word total = PROTOCORE_HISLIP_HEADER_LEN + payload_len;
     if (cap < total)
     {
         return 0;
@@ -69,34 +69,34 @@ static size_t build_with_payload(uint8_t *buf, size_t cap, HislipMsg type, uint8
     return total;
 }
 
-size_t protocore_hislip_build_initialize(uint8_t *buf, size_t cap, uint16_t protocol_version, uint16_t vendor_id,
-                                         const char *sub_address)
+embed_word protocore_hislip_build_initialize(uint8_t *buf, embed_word cap, uint16_t protocol_version,
+                                             uint16_t vendor_id, const char *sub_address)
 {
-    size_t sub_len = sub_address ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sub_address, .cap = cap) : 0;
+    embed_word sub_len = sub_address ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sub_address, .cap = cap) : 0;
     uint32_t parameter = ((uint32_t)protocol_version << 16) | vendor_id;
     return build_with_payload(buf, cap, HISLIP_MSG_INITIALIZE, 0, parameter, (const uint8_t *)sub_address, sub_len);
 }
 
-size_t protocore_hislip_build_initialize_response(uint8_t *buf, size_t cap, uint8_t control, uint16_t protocol_version,
-                                                  uint16_t session_id)
+embed_word protocore_hislip_build_initialize_response(uint8_t *buf, embed_word cap, uint8_t control,
+                                                      uint16_t protocol_version, uint16_t session_id)
 {
     uint32_t parameter = ((uint32_t)protocol_version << 16) | session_id;
     return protocore_hislip_build_header(buf, cap, HISLIP_MSG_INITIALIZE_RESPONSE, control, parameter, 0);
 }
 
-size_t protocore_hislip_build_async_initialize(uint8_t *buf, size_t cap, uint16_t session_id)
+embed_word protocore_hislip_build_async_initialize(uint8_t *buf, embed_word cap, uint16_t session_id)
 {
     return protocore_hislip_build_header(buf, cap, HISLIP_MSG_ASYNC_INITIALIZE, 0, session_id, 0);
 }
 
-size_t protocore_hislip_build_async_initialize_response(uint8_t *buf, size_t cap, uint8_t control,
-                                                        uint16_t server_vendor_id)
+embed_word protocore_hislip_build_async_initialize_response(uint8_t *buf, embed_word cap, uint8_t control,
+                                                            uint16_t server_vendor_id)
 {
     return protocore_hislip_build_header(buf, cap, HISLIP_MSG_ASYNC_INITIALIZE_RESPONSE, control, server_vendor_id, 0);
 }
 
-size_t protocore_hislip_build_data(uint8_t *buf, size_t cap, embed_bool is_end, uint8_t control, uint32_t message_id,
-                                   const uint8_t *payload, size_t payload_len)
+embed_word protocore_hislip_build_data(uint8_t *buf, embed_word cap, embed_bool is_end, uint8_t control,
+                                       uint32_t message_id, const uint8_t *payload, embed_word payload_len)
 {
     HislipMsg type = is_end ? HISLIP_MSG_DATA_END : HISLIP_MSG_DATA;
     return build_with_payload(buf, cap, type, control, message_id, payload, payload_len);
@@ -107,7 +107,7 @@ uint32_t protocore_hislip_next_message_id(uint32_t id)
     return id + 2; // unsigned 32-bit wrap is well-defined
 }
 
-embed_bool protocore_hislip_parse_initialize(const uint8_t *buf, size_t len, HislipInitialize *out)
+embed_bool protocore_hislip_parse_initialize(const uint8_t *buf, embed_word len, HislipInitialize *out)
 {
     HislipHeader h;
     if (!out || !protocore_hislip_parse_header(buf, len, &h) || h.type != HISLIP_MSG_INITIALIZE)
@@ -121,11 +121,11 @@ embed_bool protocore_hislip_parse_initialize(const uint8_t *buf, size_t len, His
     out->protocol_version = (uint16_t)(h.parameter >> 16);
     out->vendor_id = (uint16_t)(h.parameter & 0xFFFF);
     out->sub_address = (const char *)(buf + PROTOCORE_HISLIP_HEADER_LEN);
-    out->sub_address_len = (size_t)h.payload_len;
+    out->sub_address_len = (embed_word)h.payload_len;
     return EMBED_TRUE;
 }
 
-embed_bool protocore_hislip_parse_initialize_response(const uint8_t *buf, size_t len, HislipInitializeResponse *out)
+embed_bool protocore_hislip_parse_initialize_response(const uint8_t *buf, embed_word len, HislipInitializeResponse *out)
 {
     HislipHeader h;
     if (!out || !protocore_hislip_parse_header(buf, len, &h) || h.type != HISLIP_MSG_INITIALIZE_RESPONSE)

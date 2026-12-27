@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_HPACK_PRIM_H
@@ -33,13 +33,14 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    size_t (*encode_int)(const uint8_t *, uint8_t *, size_t, uint8_t, uint8_t, uint32_t);
-    embed_bool (*decode_int)(const uint8_t *, const uint8_t *, size_t, uint8_t, size_t *, uint32_t *);
-    size_t (*huff_encode)(const uint8_t *, uint8_t *, size_t, const char *, size_t);
-    size_t (*huff_len)(const uint8_t *, const char *, size_t);
-    embed_bool (*huff_decode)(const uint8_t *, const uint8_t *, size_t, char *, size_t, size_t *);
-    embed_bool (*decode_str)(const uint8_t *, const uint8_t *, size_t, size_t *, char *, size_t, size_t *);
-    size_t (*encode_str)(const uint8_t *, uint8_t *, size_t, const char *, size_t);
+    embed_word (*encode_int)(const uint8_t *, uint8_t *, embed_word, uint8_t, uint8_t, uint32_t);
+    embed_bool (*decode_int)(const uint8_t *, const uint8_t *, embed_word, uint8_t, embed_word *, uint32_t *);
+    embed_word (*huff_encode)(const uint8_t *, uint8_t *, embed_word, const char *, embed_word);
+    embed_word (*huff_len)(const uint8_t *, const char *, embed_word);
+    embed_bool (*huff_decode)(const uint8_t *, const uint8_t *, embed_word, char *, embed_word, embed_word *);
+    embed_bool (*decode_str)(const uint8_t *, const uint8_t *, embed_word, embed_word *, char *, embed_word,
+                             embed_word *);
+    embed_word (*encode_str)(const uint8_t *, uint8_t *, embed_word, const char *, embed_word);
 } HpackPrimNs;
 PROTOCORE_NS_LAYOUT(HpackPrimNs, encode_int, decode_int, huff_encode, huff_len, huff_decode, decode_str, encode_str);
 
@@ -51,10 +52,10 @@ PROTOCORE_NS_LAYOUT(HpackPrimNs, encode_int, decode_int, huff_encode, huff_len, 
  * @param prefix_bits Prefix bits
  * @param flags Flags
  * @param value Value
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_hpack_prim_encode_int(const uint8_t *work, uint8_t *out, size_t cap, uint8_t prefix_bits,
-                                       uint8_t flags, uint32_t value);
+embed_word protocore_hpack_prim_encode_int(const uint8_t *work, uint8_t *out, embed_word cap, uint8_t prefix_bits,
+                                           uint8_t flags, uint32_t value);
 /**
  * @brief The same integer back; sets consumed and value, false if malformed.
  * @param work PROTOCORE_HPACK_PRIM_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -65,8 +66,8 @@ size_t protocore_hpack_prim_encode_int(const uint8_t *work, uint8_t *out, size_t
  * @param value Value
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *in, size_t len, uint8_t prefix_bits,
-                                           size_t *consumed, uint32_t *value);
+embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *in, embed_word len, uint8_t prefix_bits,
+                                           embed_word *consumed, uint32_t *value);
 /**
  * @brief Huffman-encode n bytes of s (RFC 7541 Appendix B); bytes written,.
  * @param work PROTOCORE_HPACK_PRIM_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -74,17 +75,18 @@ embed_bool protocore_hpack_prim_decode_int(const uint8_t *work, const uint8_t *i
  * @param cap Cap
  * @param s S
  * @param n N
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_hpack_prim_huff_encode(const uint8_t *work, uint8_t *out, size_t cap, const char *s, size_t n);
+embed_word protocore_hpack_prim_huff_encode(const uint8_t *work, uint8_t *out, embed_word cap, const char *s,
+                                            embed_word n);
 /**
  * @brief The Huffman byte length of s without encoding it, which is what.
  * @param work PROTOCORE_HPACK_PRIM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param s S
  * @param n N
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_hpack_prim_huff_len(const uint8_t *work, const char *s, size_t n);
+embed_word protocore_hpack_prim_huff_len(const uint8_t *work, const char *s, embed_word n);
 /**
  * @brief Huffman-decode n bytes into out; sets out_len, false on a bad code.
  * @param work PROTOCORE_HPACK_PRIM_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -95,8 +97,8 @@ size_t protocore_hpack_prim_huff_len(const uint8_t *work, const char *s, size_t 
  * @param out_len Out len
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *in, size_t n, char *out, size_t cap,
-                                            size_t *out_len);
+embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *in, embed_word n, char *out,
+                                            embed_word cap, embed_word *out_len);
 /**
  * @brief A length-prefixed string literal (H bit at 0x80 + a 7-bit length .
  * @param work PROTOCORE_HPACK_PRIM_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -108,8 +110,8 @@ embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *
  * @param out_len Out len
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_hpack_prim_decode_str(const uint8_t *work, const uint8_t *block, size_t len, size_t *pos,
-                                           char *out, size_t cap, size_t *out_len);
+embed_bool protocore_hpack_prim_decode_str(const uint8_t *work, const uint8_t *block, embed_word len, embed_word *pos,
+                                           char *out, embed_word cap, embed_word *out_len);
 /**
  * @brief The same literal out, Huffman-coded when that is the shorter of the .
  * @param work PROTOCORE_HPACK_PRIM_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -117,9 +119,10 @@ embed_bool protocore_hpack_prim_decode_str(const uint8_t *work, const uint8_t *b
  * @param cap Cap
  * @param s S
  * @param n N
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_hpack_prim_encode_str(const uint8_t *work, uint8_t *out, size_t cap, const char *s, size_t n);
+embed_word protocore_hpack_prim_encode_str(const uint8_t *work, uint8_t *out, embed_word cap, const char *s,
+                                           embed_word n);
 
 /** @brief Module namespace. */
 PROTOCORE_NS HpackPrimNs HpackPrim PROTOCORE_UNUSED = {.encode_int = protocore_hpack_prim_encode_int,

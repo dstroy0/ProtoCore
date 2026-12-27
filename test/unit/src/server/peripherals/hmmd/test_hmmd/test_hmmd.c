@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Waveshare HMMD mmWave radar codec (server/peripherals/hmmd/hmmd.h).
@@ -180,7 +180,7 @@ void test_malformed_report_frames_are_refused(void)
     Hmmd.parse_report(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok);
 
-    for (size_t k = 0; k < 4u; k++)
+    for (embed_word k = 0; k < 4u; k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
         bad[k] ^= 0xFFu; // header octet
@@ -230,7 +230,7 @@ void test_stream_resyncs_past_noise_and_reports_once(void)
 
     for (int round = 0; round < 2; round++)
     {
-        for (size_t i = 0; i < sizeof(NOISE); i++)
+        for (embed_word i = 0; i < sizeof(NOISE); i++)
         {
             Hmmd.stream_push_args.s = &s;
             Hmmd.stream_push_args.byte = NOISE[i];
@@ -238,7 +238,7 @@ void test_stream_resyncs_past_noise_and_reports_once(void)
             Hmmd.stream_push(protocore_hmmd_span());
             TEST_ASSERT_FALSE(Hmmd.ok);
         }
-        for (size_t i = 0; i + 1u < sizeof(frame); i++)
+        for (embed_word i = 0; i + 1u < sizeof(frame); i++)
         {
             Hmmd.stream_push_args.s = &s;
             Hmmd.stream_push_args.byte = frame[i];
@@ -268,7 +268,7 @@ void test_stream_handles_a_partial_header_before_the_real_one(void)
     Hmmd.stream_reset_args.s = &s;
     Hmmd.stream_reset(protocore_hmmd_span());
 
-    for (size_t i = 0; i < sizeof(PARTIAL); i++)
+    for (embed_word i = 0; i < sizeof(PARTIAL); i++)
     {
         Hmmd.stream_push_args.s = &s;
         Hmmd.stream_push_args.byte = PARTIAL[i];
@@ -276,7 +276,7 @@ void test_stream_handles_a_partial_header_before_the_real_one(void)
         Hmmd.stream_push(protocore_hmmd_span());
         TEST_ASSERT_FALSE(Hmmd.ok);
     }
-    for (size_t i = 0; i + 1u < sizeof(frame); i++)
+    for (embed_word i = 0; i + 1u < sizeof(frame); i++)
     {
         Hmmd.stream_push_args.s = &s;
         Hmmd.stream_push_args.byte = frame[i];
@@ -304,7 +304,7 @@ void test_stream_drops_an_absurd_length_and_recovers(void)
     Hmmd.stream_reset_args.s = &s;
     Hmmd.stream_reset(protocore_hmmd_span());
 
-    for (size_t i = 0; i < sizeof(OVERSIZE); i++)
+    for (embed_word i = 0; i < sizeof(OVERSIZE); i++)
     {
         Hmmd.stream_push_args.s = &s;
         Hmmd.stream_push_args.byte = OVERSIZE[i];
@@ -315,7 +315,7 @@ void test_stream_drops_an_absurd_length_and_recovers(void)
     TEST_ASSERT_EQUAL_UINT16(0u, s.pos);
     TEST_ASSERT_EQUAL_UINT8(0u, s.phase);
 
-    for (size_t i = 0; i + 1u < sizeof(frame); i++)
+    for (embed_word i = 0; i + 1u < sizeof(frame); i++)
     {
         Hmmd.stream_push_args.s = &s;
         Hmmd.stream_push_args.byte = frame[i];
@@ -344,7 +344,7 @@ void test_stream_drops_a_bad_frame_and_keeps_going(void)
 
     Hmmd.stream_reset_args.s = &s;
     Hmmd.stream_reset(protocore_hmmd_span());
-    for (size_t i = 0; i < sizeof(bad); i++)
+    for (embed_word i = 0; i < sizeof(bad); i++)
     {
         Hmmd.stream_push_args.s = &s;
         Hmmd.stream_push_args.byte = bad[i];
@@ -352,7 +352,7 @@ void test_stream_drops_a_bad_frame_and_keeps_going(void)
         Hmmd.stream_push(protocore_hmmd_span());
         TEST_ASSERT_FALSE(Hmmd.ok);
     }
-    for (size_t i = 0; i + 1u < sizeof(good); i++)
+    for (embed_word i = 0; i + 1u < sizeof(good); i++)
     {
         Hmmd.stream_push_args.s = &s;
         Hmmd.stream_push_args.byte = good[i];
@@ -461,7 +461,7 @@ void test_command_length_field_tracks_the_value(void)
     static const uint8_t VALUE[16] = {0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
                                       0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F};
     uint8_t buf[32];
-    for (size_t vlen = 0u; vlen <= sizeof(VALUE); vlen++)
+    for (embed_word vlen = 0u; vlen <= sizeof(VALUE); vlen++)
     {
         Hmmd.cmd_build_args.buf = buf;
         Hmmd.cmd_build_args.cap = sizeof(buf);
@@ -469,7 +469,7 @@ void test_command_length_field_tracks_the_value(void)
         Hmmd.cmd_build_args.value = vlen ? VALUE : NULL;
         Hmmd.cmd_build_args.vlen = vlen;
         Hmmd.cmd_build(protocore_hmmd_span());
-        size_t n = Hmmd.n;
+        embed_word n = Hmmd.n;
         TEST_ASSERT_EQUAL_size_t(12u + vlen, n);
         TEST_ASSERT_EQUAL_HEX8((uint8_t)((2u + vlen) & 0xFFu), buf[4]);
         TEST_ASSERT_EQUAL_HEX8((uint8_t)((2u + vlen) >> 8), buf[5]);
@@ -638,7 +638,7 @@ void test_malformed_ack_frames_are_refused(void)
     Hmmd.parse_ack(protocore_hmmd_span());
     TEST_ASSERT_FALSE(Hmmd.ok); // the declared length overruns
 
-    for (size_t k = 0; k < 4u; k++)
+    for (embed_word k = 0; k < 4u; k++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (good), .bytes = (sizeof(good)));
         bad[k] ^= 0xFFu;

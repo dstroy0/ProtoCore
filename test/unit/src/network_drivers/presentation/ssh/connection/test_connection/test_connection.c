@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // connection/connection.c is the channel multiplexer of RFC 4254 (sec 5.2, 5.3, 6.2, 6.4, 6.5, 6.7, 7.2 and 8).
@@ -30,7 +30,7 @@
 static void stream_claim(void); // The SFTP case is before its body.
 #endif
 
-static embed_bool pty_req_parse(const uint8_t *p, size_t len, size_t off, SshPtyRequest *req)
+static embed_bool pty_req_parse(const uint8_t *p, embed_word len, embed_word off, SshPtyRequest *req)
 {
     SshConnectionV.pty.p = p;
     SshConnectionV.chan.len = len;
@@ -40,7 +40,7 @@ static embed_bool pty_req_parse(const uint8_t *p, size_t len, size_t off, SshPty
     return SshConnectionV.ok;
 }
 
-static embed_bool req_strings_present(const uint8_t *p, size_t len, size_t off, uint8_t n)
+static embed_bool req_strings_present(const uint8_t *p, embed_word len, embed_word off, uint8_t n)
 {
     SshConnectionV.pty.p = p;
     SshConnectionV.chan.len = len;
@@ -50,7 +50,7 @@ static embed_bool req_strings_present(const uint8_t *p, size_t len, size_t off, 
     return SshConnectionV.ok;
 }
 
-static embed_bool window_change_parse(const uint8_t *p, size_t len, size_t off, SshPtyRequest *req)
+static embed_bool window_change_parse(const uint8_t *p, embed_word len, embed_word off, SshPtyRequest *req)
 {
     SshConnectionV.pty.p = p;
     SshConnectionV.chan.len = len;
@@ -60,8 +60,8 @@ static embed_bool window_change_parse(const uint8_t *p, size_t len, size_t off, 
     return SshConnectionV.ok;
 }
 
-static int channel_handle_close(uint8_t slot, const uint8_t *payload, size_t len, uint8_t *out, size_t *out_len,
-                                size_t cap)
+static int channel_handle_close(uint8_t slot, const uint8_t *payload, embed_word len, uint8_t *out, embed_word *out_len,
+                                embed_word cap)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.payload = payload;
@@ -76,8 +76,8 @@ static int channel_handle_close(uint8_t slot, const uint8_t *payload, size_t len
     return SshConnectionV.i32;
 }
 
-static int channel_handle_open(uint8_t slot, const uint8_t *payload, size_t len, uint8_t *out, size_t *out_len,
-                               size_t cap)
+static int channel_handle_open(uint8_t slot, const uint8_t *payload, embed_word len, uint8_t *out, embed_word *out_len,
+                               embed_word cap)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.payload = payload;
@@ -92,7 +92,7 @@ static int channel_handle_open(uint8_t slot, const uint8_t *payload, size_t len,
     return SshConnectionV.i32;
 }
 
-static int channel_build_eof(uint8_t slot, uint32_t channel, uint8_t *out, size_t *out_len, size_t cap)
+static int channel_build_eof(uint8_t slot, uint32_t channel, uint8_t *out, embed_word *out_len, embed_word cap)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.channel = channel;
@@ -106,7 +106,7 @@ static int channel_build_eof(uint8_t slot, uint32_t channel, uint8_t *out, size_
     return SshConnectionV.i32;
 }
 
-static int channel_build_close(uint8_t slot, uint32_t channel, uint8_t *out, size_t *out_len, size_t cap)
+static int channel_build_close(uint8_t slot, uint32_t channel, uint8_t *out, embed_word *out_len, embed_word cap)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.channel = channel;
@@ -148,7 +148,7 @@ static void flow_local_credit(SshFlow *f, uint32_t add)
     SshConnection.flow_local_credit(protocore_ssh_connection_span());
 }
 
-static embed_bool flow_send_allows(SshFlow *f, size_t len)
+static embed_bool flow_send_allows(SshFlow *f, embed_word len)
 {
     SshConnectionV.flow.f = f;
     SshConnectionV.flow.len = len;
@@ -201,7 +201,7 @@ static void channel_set_data_cb(SshChannelDataCb cb)
     SshConnection.set_data_cb(protocore_ssh_connection_span());
 }
 
-static int channel_handle_eof(uint8_t slot, const uint8_t *payload, size_t len)
+static int channel_handle_eof(uint8_t slot, const uint8_t *payload, embed_word len)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.payload = payload;
@@ -223,7 +223,7 @@ static embed_bool pty_modes_valid(const uint8_t *modes, uint32_t modes_len, uint
 }
 
 // A length-prefixed string, RFC 4251 sec 5: uint32 length, then that many bytes.
-static size_t put_str(uint8_t *p, size_t off, const char *s, uint32_t n)
+static embed_word put_str(uint8_t *p, embed_word off, const char *s, uint32_t n)
 {
     p[off] = (uint8_t)(n >> 24);
     p[off + 1] = (uint8_t)(n >> 16);
@@ -249,7 +249,7 @@ static uint32_t rd_u32(const uint8_t *p)
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
 }
 
-static size_t put_string(uint8_t *p, const char *s)
+static embed_word put_string(uint8_t *p, const char *s)
 {
     uint32_t n = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX);
     wr_u32(p, n);
@@ -260,7 +260,7 @@ static size_t put_string(uint8_t *p, const char *s)
 static uint32_t open_session(uint32_t peer_id, uint32_t peer_window)
 {
     uint8_t pkt[64];
-    size_t n = 0;
+    embed_word n = 0;
     pkt[n++] = SSH_MSG_CHANNEL_OPEN;
     n += put_string(pkt + n, "session");
     wr_u32(pkt + n, peer_id);
@@ -269,13 +269,13 @@ static uint32_t open_session(uint32_t peer_id, uint32_t peer_window)
     n += 12;
 
     uint8_t out[64];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, channel_handle_open(0, pkt, n, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, out[0]);
     return rd_u32(out + 5);
 }
 
-static size_t put_u32(uint8_t *p, size_t off, uint32_t v)
+static embed_word put_u32(uint8_t *p, embed_word off, uint32_t v)
 {
     p[off] = (uint8_t)(v >> 24);
     p[off + 1] = (uint8_t)(v >> 16);
@@ -284,10 +284,10 @@ static size_t put_u32(uint8_t *p, size_t off, uint32_t v)
     return off + 4;
 }
 
-static size_t build_pty(uint8_t *p, const char *term, uint32_t term_len, uint32_t w, uint32_t h, uint32_t wpx,
-                        uint32_t hpx, const char *modes, uint32_t modes_len)
+static embed_word build_pty(uint8_t *p, const char *term, uint32_t term_len, uint32_t w, uint32_t h, uint32_t wpx,
+                            uint32_t hpx, const char *modes, uint32_t modes_len)
 {
-    size_t n = put_str(p, 0, term, term_len);
+    embed_word n = put_str(p, 0, term, term_len);
     n = put_u32(p, n, w);
     n = put_u32(p, n, h);
     n = put_u32(p, n, wpx);
@@ -432,7 +432,7 @@ void test_sec5_2_replenish_not_due_on_a_full_window(void)
 void test_sec6_5_one_string_present(void)
 {
     uint8_t p[32];
-    size_t n = put_str(p, 0, "whoami", 6);
+    embed_word n = put_str(p, 0, "whoami", 6);
 
     TEST_ASSERT_TRUE(req_strings_present(p, n, 0, 1));
 }
@@ -440,7 +440,7 @@ void test_sec6_5_one_string_present(void)
 void test_sec6_4_two_strings_present(void)
 {
     uint8_t p[48];
-    size_t n = put_str(p, 0, "LANG", 4);
+    embed_word n = put_str(p, 0, "LANG", 4);
     n = put_str(p, n, "C.UTF-8", 7);
 
     TEST_ASSERT_TRUE(req_strings_present(p, n, 0, 2));
@@ -456,7 +456,7 @@ void test_zero_strings_is_satisfied(void)
 void test_second_string_missing_is_refused(void)
 {
     uint8_t p[48];
-    size_t n = put_str(p, 0, "LANG", 4);
+    embed_word n = put_str(p, 0, "LANG", 4);
 
     TEST_ASSERT_FALSE(req_strings_present(p, n, 0, 2));
 }
@@ -480,7 +480,7 @@ void test_string_header_truncated_is_refused(void)
 void test_empty_string_is_whole(void)
 {
     uint8_t p[8];
-    size_t n = put_str(p, 0, "", 0);
+    embed_word n = put_str(p, 0, "", 0);
 
     TEST_ASSERT_EQUAL_UINT32(4u, (uint32_t)n);
     TEST_ASSERT_TRUE(req_strings_present(p, n, 0, 1));
@@ -489,8 +489,8 @@ void test_empty_string_is_whole(void)
 void test_offset_is_honoured(void)
 {
     uint8_t p[48];
-    size_t first = put_str(p, 0, "skipme", 6);
-    size_t n = put_str(p, first, "second", 6);
+    embed_word first = put_str(p, 0, "skipme", 6);
+    embed_word n = put_str(p, first, "second", 6);
 
     TEST_ASSERT_TRUE(req_strings_present(p, n, first, 1));
     TEST_ASSERT_FALSE(req_strings_present(p, n, first, 2));
@@ -499,7 +499,7 @@ void test_offset_is_honoured(void)
 void test_s5_3_eof_is_byte_plus_recipient_channel()
 {
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, protocore_ssh_sig_build_eof(7, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(5, olen);
     TEST_ASSERT_EQUAL(SSH_MSG_CHANNEL_EOF, out[0]);
@@ -509,7 +509,7 @@ void test_s5_3_eof_is_byte_plus_recipient_channel()
 void test_s5_3_close_is_byte_plus_recipient_channel()
 {
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, protocore_ssh_sig_build_close(7, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(5, olen);
     TEST_ASSERT_EQUAL(SSH_MSG_CHANNEL_CLOSE, out[0]);
@@ -519,7 +519,7 @@ void test_s5_3_close_is_byte_plus_recipient_channel()
 void test_s5_3_builders_refuse_a_short_buffer()
 {
     uint8_t out[4];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_LESS_THAN_INT(0, protocore_ssh_sig_build_eof(7, out, sizeof(out), &olen));
     TEST_ASSERT_LESS_THAN_INT(0, protocore_ssh_sig_build_close(7, out, sizeof(out), &olen));
 }
@@ -528,7 +528,7 @@ void test_s5_3_build_eof_keeps_the_channel_open_and_latches_eof_sent()
 {
     uint32_t id = open_session(5, 1000);
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, channel_build_eof(0, id, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(5, olen);
     TEST_ASSERT_EQUAL(SSH_MSG_CHANNEL_EOF, out[0]);
@@ -544,7 +544,7 @@ void test_s5_3_sending_close_alone_does_not_free_the_channel_number()
 {
     uint32_t id = open_session(5, 1000);
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, channel_build_close(0, id, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(5, olen);
     TEST_ASSERT_EQUAL(SSH_MSG_CHANNEL_CLOSE, out[0]);
@@ -559,7 +559,7 @@ void test_s5_3_both_closes_free_the_channel_number()
 {
     uint32_t id = open_session(5, 1000);
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, channel_build_close(0, id, out, &olen, sizeof(out)));
 
     uint8_t pkt[5];
@@ -582,7 +582,7 @@ void test_s5_3_inbound_close_is_answered_and_completes_the_close()
     pkt[0] = SSH_MSG_CHANNEL_CLOSE;
     wr_u32(pkt + 1, id);
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, channel_handle_close(0, pkt, sizeof(pkt), out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(5, olen);
     TEST_ASSERT_EQUAL(SSH_MSG_CHANNEL_CLOSE, out[0]);
@@ -670,7 +670,7 @@ void test_s5_3_inbound_close_is_answered_with_close()
     pkt[0] = SSH_MSG_CHANNEL_CLOSE;
     wr_u32(pkt + 1, id);
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, channel_handle_close(0, pkt, sizeof(pkt), out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(5, olen);
     TEST_ASSERT_EQUAL(SSH_MSG_CHANNEL_CLOSE, out[0]);
@@ -683,7 +683,7 @@ void test_s5_3_close_after_our_eof_is_still_answered_with_close()
 {
     uint32_t id = open_session(5, 1000);
     uint8_t eof_out[16];
-    size_t eof_len = 0;
+    embed_word eof_len = 0;
     TEST_ASSERT_EQUAL_INT(0, channel_build_eof(0, id, eof_out, &eof_len, sizeof(eof_out)));
     TEST_ASSERT_TRUE(ssh_chan[0][id].eof_sent);
 
@@ -691,7 +691,7 @@ void test_s5_3_close_after_our_eof_is_still_answered_with_close()
     pkt[0] = SSH_MSG_CHANNEL_CLOSE;
     wr_u32(pkt + 1, id);
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, channel_handle_close(0, pkt, sizeof(pkt), out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_size_t(5, olen);
     TEST_ASSERT_EQUAL(SSH_MSG_CHANNEL_CLOSE, out[0]);
@@ -766,7 +766,7 @@ void test_sec8_missing_terminator_keeps_the_whole_pairs(void)
 void test_sec6_2_every_field_is_read(void)
 {
     uint8_t p[64];
-    const size_t n = build_pty(p, "xterm", 5, 80, 24, 640, 480, "", 0);
+    const embed_word n = build_pty(p, "xterm", 5, 80, 24, 640, 480, "", 0);
 
     SshPtyRequest pty;
     TEST_ASSERT_TRUE(pty_req_parse(p, n, 0, &pty));
@@ -781,7 +781,7 @@ void test_sec6_2_every_field_is_read(void)
 void test_sec6_2_zero_dimensions_are_still_well_formed(void)
 {
     uint8_t p[64];
-    const size_t n = build_pty(p, "vt100", 5, 0, 0, 0, 0, "", 0);
+    const embed_word n = build_pty(p, "vt100", 5, 0, 0, 0, 0, "", 0);
 
     SshPtyRequest pty;
     TEST_ASSERT_TRUE(pty_req_parse(p, n, 0, &pty));
@@ -792,7 +792,7 @@ void test_sec6_2_zero_dimensions_are_still_well_formed(void)
 void test_sec6_2_both_dimension_pairs_are_carried(void)
 {
     uint8_t p[64];
-    const size_t n = build_pty(p, "vt100", 5, 132, 43, 0, 0, "", 0);
+    const embed_word n = build_pty(p, "vt100", 5, 132, 43, 0, 0, "", 0);
 
     SshPtyRequest pty;
     TEST_ASSERT_TRUE(pty_req_parse(p, n, 0, &pty));
@@ -806,7 +806,7 @@ void test_sec6_2_long_term_is_truncated_not_refused(void)
 {
     uint8_t p[128];
     const char *term = "xterm-256color-with-a-very-long-name";
-    const size_t n = build_pty(p, term, 36, 80, 24, 0, 0, "", 0);
+    const embed_word n = build_pty(p, term, 36, 80, 24, 0, 0, "", 0);
 
     SshPtyRequest pty;
     TEST_ASSERT_TRUE(pty_req_parse(p, n, 0, &pty));
@@ -826,7 +826,7 @@ void test_sec6_2_missing_term_is_refused(void)
 void test_sec6_2_truncated_dimensions_are_refused(void)
 {
     uint8_t p[64];
-    size_t n = put_str(p, 0, "vt100", 5);
+    embed_word n = put_str(p, 0, "vt100", 5);
     n = put_u32(p, n, 80);
     n = put_u32(p, n, 24);
     n = put_u32(p, n, 640); // three of the four
@@ -838,7 +838,7 @@ void test_sec6_2_truncated_dimensions_are_refused(void)
 void test_sec6_2_missing_modes_string_is_refused(void)
 {
     uint8_t p[64];
-    size_t n = put_str(p, 0, "vt100", 5);
+    embed_word n = put_str(p, 0, "vt100", 5);
     n = put_u32(p, n, 80);
     n = put_u32(p, n, 24);
     n = put_u32(p, n, 640);
@@ -853,19 +853,19 @@ void test_sec6_2_modes_stream_is_validated(void)
     uint8_t p[64];
     SshPtyRequest pty;
 
-    const size_t ok = build_pty(p, "vt100", 5, 80, 24, 0, 0, "\x01\x00\x00\x00\x03\x00", 6);
+    const embed_word ok = build_pty(p, "vt100", 5, 80, 24, 0, 0, "\x01\x00\x00\x00\x03\x00", 6);
     TEST_ASSERT_TRUE(pty_req_parse(p, ok, 0, &pty));
     TEST_ASSERT_EQUAL_UINT32(6u, pty.modes_len);
 
-    const size_t bad = build_pty(p, "vt100", 5, 80, 24, 0, 0, "\x01\x00\x00", 3); // argument cut short
+    const embed_word bad = build_pty(p, "vt100", 5, 80, 24, 0, 0, "\x01\x00\x00", 3); // argument cut short
     TEST_ASSERT_FALSE(pty_req_parse(p, bad, 0, &pty));
 }
 
 void test_sec6_2_offset_is_honoured(void)
 {
     uint8_t p[96];
-    const size_t skip = put_str(p, 0, "skipme", 6);
-    size_t n = put_str(p, skip, "vt100", 5);
+    const embed_word skip = put_str(p, 0, "skipme", 6);
+    embed_word n = put_str(p, skip, "vt100", 5);
     n = put_u32(p, n, 80);
     n = put_u32(p, n, 24);
     n = put_u32(p, n, 0);
@@ -880,7 +880,7 @@ void test_sec6_2_offset_is_honoured(void)
 void test_sec6_7_four_dimensions_are_read(void)
 {
     uint8_t p[32];
-    size_t n = put_u32(p, 0, 100);
+    embed_word n = put_u32(p, 0, 100);
     n = put_u32(p, n, 40);
     n = put_u32(p, n, 800);
     n = put_u32(p, n, 600);
@@ -896,7 +896,7 @@ void test_sec6_7_four_dimensions_are_read(void)
 void test_sec6_7_truncated_is_refused(void)
 {
     uint8_t p[32];
-    size_t n = put_u32(p, 0, 100);
+    embed_word n = put_u32(p, 0, 100);
     n = put_u32(p, n, 40);
     n = put_u32(p, n, 800); // three of the four
 
@@ -913,7 +913,7 @@ static uint32_t direct_reason;
 static uint8_t open_direct_tcpip_start(uint8_t slot, const char *host, uint32_t port)
 {
     uint8_t pkt[128];
-    size_t n = 0;
+    embed_word n = 0;
     pkt[n++] = SSH_MSG_CHANNEL_OPEN;
     n += put_string(pkt + n, "direct-tcpip");
     wr_u32(pkt + n, 7u); // the channel of the sender
@@ -928,7 +928,7 @@ static uint8_t open_direct_tcpip_start(uint8_t slot, const char *host, uint32_t 
     n += 4;
 
     uint8_t out[64] = {0};
-    size_t olen = 0;
+    embed_word olen = 0;
     (void)channel_handle_open(slot, pkt, n, out, &olen, sizeof(out));
     direct_reason = rd_u32(out + 5);
     return olen != 0u ? out[0] : 0u;
@@ -947,7 +947,7 @@ static uint8_t direct_tcpip_answer(uint8_t slot)
         SshConnectionV.fwd.slot = slot;
         SshConnection.forward_pump(protocore_ssh_connection_span());
         host_peer_pump();
-        size_t len = 0u;
+        embed_word len = 0u;
         const uint8_t *const sent = protocore_net_host_sent(&len);
         if (len >= 5u + 17u)
         {
@@ -1032,11 +1032,11 @@ void test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails(void)
 #if PROTOCORE_SSH_PORT_FORWARD
 // What the forwarded-tcpip hook saw at its last call, and what it answers.
 static char forwarded_addr[32];
-static size_t forwarded_addr_len;
+static embed_word forwarded_addr_len;
 static uint16_t forwarded_port;
 static int forwarded_answer;
 
-static int forwarded_open_hook(uint8_t slot, uint32_t channel, const char *addr, size_t addr_len, uint16_t port)
+static int forwarded_open_hook(uint8_t slot, uint32_t channel, const char *addr, embed_word addr_len, uint16_t port)
 {
     (void)slot;
     (void)channel;
@@ -1058,10 +1058,10 @@ static void forwarded_hook_install(SshForwardOpenCb hook)
 // RFC 4254 sec 7.2 gives the fields of the open. The first are byte SSH_MSG_CHANNEL_OPEN, string "forwarded-tcpip",
 // uint32 sender channel, uint32 initial window size and uint32 maximum packet size. Then come the address and the
 // port that the peer connected to, and the address and the port of the originator. The reply is in @p out.
-static void open_forwarded_tcpip(const char *addr, uint16_t port, uint8_t *out, size_t cap)
+static void open_forwarded_tcpip(const char *addr, uint16_t port, uint8_t *out, embed_word cap)
 {
     uint8_t pkt[128];
-    size_t n = 0;
+    embed_word n = 0;
     pkt[n++] = SSH_MSG_CHANNEL_OPEN;
     n += put_string(pkt + n, "forwarded-tcpip");
     wr_u32(pkt + n, 11u);
@@ -1074,7 +1074,7 @@ static void open_forwarded_tcpip(const char *addr, uint16_t port, uint8_t *out, 
     n += put_string(pkt + n, "127.0.0.1");
     wr_u32(pkt + n, 45676u);
     n += 4;
-    size_t olen = 0;
+    embed_word olen = 0;
     (void)channel_handle_open(0, pkt, n, out, &olen, cap);
 }
 #endif
@@ -1138,7 +1138,7 @@ void test_sec7_2_a_forwarded_tcpip_open_that_the_hook_refuses_fails(void)
         {-5, SSH_OPEN_CONNECT_FAILED},
         {-1000, SSH_OPEN_CONNECT_FAILED},
     };
-    for (size_t k = 0u; k < sizeof(REFUSALS) / sizeof(REFUSALS[0]); k++)
+    for (embed_word k = 0u; k < sizeof(REFUSALS) / sizeof(REFUSALS[0]); k++)
     {
         ssh_pkt_init(0);
         ssh_pkt_set_client(0);
@@ -1180,7 +1180,7 @@ void test_sec7_2_a_server_refuses_a_forwarded_tcpip_open(void)
 void test_sec6_7_carries_no_term_or_modes(void)
 {
     uint8_t p[32];
-    size_t n = put_u32(p, 0, 1);
+    embed_word n = put_u32(p, 0, 1);
     n = put_u32(p, n, 2);
     n = put_u32(p, n, 3);
     n = put_u32(p, n, 4);
@@ -1193,7 +1193,7 @@ void test_sec6_7_carries_no_term_or_modes(void)
 
 // A data callback that calls the module again, as an echo does with channel_send_data. The call writes the reply
 // length of the module.
-static void echo_through_the_module(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+static void echo_through_the_module(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
 {
     (void)data;
     (void)len;
@@ -1209,7 +1209,7 @@ void test_sec5_2_data_through_a_reentrant_callback_draws_no_reply(void)
     const uint32_t local = open_session(7u, 32768u);
     channel_set_data_cb(echo_through_the_module);
     uint8_t pkt[32];
-    size_t n = 0;
+    embed_word n = 0;
     pkt[n++] = SSH_MSG_CHANNEL_DATA;
     wr_u32(pkt + n, local);
     n += 4;
@@ -1271,9 +1271,9 @@ void test_s5_1_a_poll_while_a_forwarded_channel_is_pending_keeps_its_socket(void
 // The offset of the @p n octets of @p needle in the first @p len octets of @p hay, or -1.
 //
 // memor.chr jumps to each place of the first octet of the needle. Then memor.cmp tests the rest.
-static long find_bytes(const uint8_t *hay, size_t len, const char *needle, size_t n)
+static long find_bytes(const uint8_t *hay, embed_word len, const char *needle, embed_word n)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
     while (n > 0u && at + n <= len)
     {
         const uint8_t *const hit =
@@ -1283,7 +1283,7 @@ static long find_bytes(const uint8_t *hay, size_t len, const char *needle, size_
             return -1;
         }
         // Explicit cast: hit lies in hay, at or past hay + at. Thus the difference is not negative.
-        at = (size_t)(hit - hay);
+        at = (embed_word)(hit - hay);
         if (at + n <= len && EMBED_CALL(memor.cmp, MemoriaCfg, .src = hit, .other = needle, .bytes = n) == 0)
         {
             return (long)at;
@@ -1325,7 +1325,7 @@ void test_s7_2_a_remote_forward_carries_octets_both_ways(void)
 
     // Sec 7.1: byte SSH_MSG_GLOBAL_REQUEST, string "tcpip-forward", boolean want reply, string address, uint32 port.
     uint8_t req[64];
-    size_t n = 0;
+    embed_word n = 0;
     req[n++] = SSH_MSG_GLOBAL_REQUEST;
     n += put_string(req + n, "tcpip-forward");
     req[n++] = 1u;
@@ -1376,7 +1376,7 @@ void test_s7_2_a_remote_forward_carries_octets_both_ways(void)
     host_peer_pump();
     Session.tick(protocore_session_span());
     host_peer_pump();
-    size_t sent_len = 0u;
+    embed_word sent_len = 0u;
     const uint8_t *sent = protocore_net_host_sent(&sent_len);
     TEST_ASSERT_FALSE_MESSAGE(ssh_chan[0][ch].eof_sent, "the channel sent EOF while its connection was open");
     TEST_ASSERT_TRUE_MESSAGE(find_bytes(sent, sent_len, from_peer, sizeof(from_peer) - 1u) >= 0,
@@ -1387,7 +1387,7 @@ void test_s7_2_a_remote_forward_carries_octets_both_ways(void)
     uint8_t data[64];
     data[0] = SSH_MSG_CHANNEL_DATA;
     wr_u32(data + 1, (uint32_t)ch);
-    const size_t dn = 5u + put_string(data + 5, from_client);
+    const embed_word dn = 5u + put_string(data + 5, from_client);
     SshConnectionV.chan.slot = 0;
     SshConnectionV.chan.payload = data;
     SshConnectionV.chan.len = dn;
@@ -1434,7 +1434,7 @@ void test_s6_10_exit_signal_reaches_the_client(void)
     // byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-signal", boolean FALSE, string signal name,
     // boolean core dumped, string error message, string language tag.
     uint8_t want[64];
-    size_t wn = 0u;
+    embed_word wn = 0u;
     want[wn++] = SSH_MSG_CHANNEL_REQUEST;
     wr_u32(want + wn, 7u);
     wn += 4u;
@@ -1453,7 +1453,7 @@ void test_s6_10_exit_signal_reaches_the_client(void)
     SshConnection.channel_send_exit_signal(protocore_ssh_connection_span());
     TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
     host_peer_pump();
-    size_t sent_len = 0u;
+    embed_word sent_len = 0u;
     const uint8_t *sent = protocore_net_host_sent(&sent_len);
     TEST_ASSERT_TRUE_MESSAGE(find_bytes(sent, sent_len, (const char *)want, wn) >= 0,
                              "the exit-signal request never reached the SSH stream");
@@ -1493,10 +1493,10 @@ void test_s6_10_exit_signal_reaches_the_client(void)
 // A CHANNEL_REQUEST of the type @p rtype on the channel @p local, with @p fields_len octets of fields after want_reply
 // (RFC 4254 sec 5.4). The handler writes its reply into @p out. The call gives the result of the handler.
 static int channel_request(uint32_t local, const char *rtype, embed_bool want_reply, const uint8_t *fields,
-                           size_t fields_len, uint8_t *out, size_t cap, size_t *out_len)
+                           embed_word fields_len, uint8_t *out, embed_word cap, embed_word *out_len)
 {
     static uint8_t pkt[256];
-    size_t n = 0;
+    embed_word n = 0;
     pkt[n++] = SSH_MSG_CHANNEL_REQUEST;
     wr_u32(pkt + n, local);
     n += 4;
@@ -1515,10 +1515,10 @@ static int channel_request(uint32_t local, const char *rtype, embed_bool want_re
 }
 
 // The reply of a request with want_reply TRUE: CHANNEL_SUCCESS or CHANNEL_FAILURE, then the channel of the peer.
-static uint8_t request_reply(uint32_t local, const char *rtype, const uint8_t *fields, size_t fields_len)
+static uint8_t request_reply(uint32_t local, const char *rtype, const uint8_t *fields, embed_word fields_len)
 {
     uint8_t out[16] = {0};
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, channel_request(local, rtype, EMBED_TRUE, fields, fields_len, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(5u, olen);
     TEST_ASSERT_EQUAL_UINT32(7u, rd_u32(out + 1));
@@ -1581,7 +1581,7 @@ void test_sec6_each_session_request_with_its_fields_succeeds(void)
     const uint32_t local = open_session(7u, 32768u);
     uint8_t fields[64];
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "shell", NULL, 0));
-    size_t n = put_string(fields, "ls -l");
+    embed_word n = put_string(fields, "ls -l");
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "exec", fields, n));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "exec", NULL, 0));
     n = put_string(fields, "LANG");
@@ -1598,9 +1598,9 @@ void test_sec6_a_tcp_channel_takes_no_session_request(void)
     static const SshChanType TCP_TYPES[2] = {SSH_CHAN_DIRECT_TCPIP, SSH_CHAN_FORWARDED_TCPIP};
     const uint32_t local = open_session(7u, 32768u);
     uint8_t fields[64];
-    const size_t n = put_string(fields, "scp -t /");
+    const embed_word n = put_string(fields, "scp -t /");
     SshChannel *channel = NULL;
-    for (size_t k = 0u; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
+    for (embed_word k = 0u; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
     {
         if (ssh_chan[0][k].open && ssh_chan[0][k].local_id == local)
         {
@@ -1608,7 +1608,7 @@ void test_sec6_a_tcp_channel_takes_no_session_request(void)
         }
     }
     TEST_ASSERT_NOT_NULL(channel);
-    for (size_t k = 0u; k < 2u; k++)
+    for (embed_word k = 0u; k < 2u; k++)
     {
         channel->type = TCP_TYPES[k];
         TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "shell", NULL, 0));
@@ -1617,7 +1617,7 @@ void test_sec6_a_tcp_channel_takes_no_session_request(void)
         TEST_ASSERT_TRUE(channel->open);
     }
     uint8_t out[8];
-    size_t olen = 1u;
+    embed_word olen = 1u;
     TEST_ASSERT_EQUAL_INT(0, channel_request(local, "shell", EMBED_FALSE, NULL, 0, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(0u, olen);
     channel->type = SSH_CHAN_SESSION;
@@ -1630,7 +1630,7 @@ void test_sec5_4_a_request_with_no_reply_or_no_room(void)
 {
     const uint32_t local = open_session(7u, 32768u);
     uint8_t out[16];
-    size_t olen = 99u;
+    embed_word olen = 99u;
     TEST_ASSERT_EQUAL_INT(0, channel_request(local, "shell", EMBED_FALSE, NULL, 0, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(0u, olen);
     TEST_ASSERT_EQUAL_INT(-1, channel_request(local, "shell", EMBED_TRUE, NULL, 0, out, 4u, &olen));
@@ -1641,8 +1641,8 @@ void test_sec5_4_a_request_with_no_reply_or_no_room(void)
     static const uint8_t bad_name[9] = {SSH_MSG_CHANNEL_REQUEST, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 9u};
     static const uint8_t wrong_type[1] = {SSH_MSG_CHANNEL_DATA};
     const uint8_t *const bad[4] = {short_pkt, no_flag, bad_name, wrong_type};
-    const size_t bad_len[4] = {sizeof(short_pkt), sizeof(no_flag), sizeof(bad_name), sizeof(wrong_type)};
-    for (size_t k = 0; k < 4u; k++)
+    const embed_word bad_len[4] = {sizeof(short_pkt), sizeof(no_flag), sizeof(bad_name), sizeof(wrong_type)};
+    for (embed_word k = 0; k < 4u; k++)
     {
         SshConnectionV.chan.slot = 0;
         SshConnectionV.chan.payload = bad[k];
@@ -1660,7 +1660,7 @@ void test_sec6_2_a_pty_req_with_no_terminal_to_give_fails(void)
 {
     const uint32_t local = open_session(7u, 32768u);
     uint8_t fields[64];
-    const size_t n = build_pty(fields, "xterm", 5u, 80u, 24u, 640u, 480u, "\0", 1u);
+    const embed_word n = build_pty(fields, "xterm", 5u, 80u, 24u, 640u, 480u, "\0", 1u);
     uint32_t dims[4];
     install_pty_hooks(NULL, NULL);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "pty-req", fields, n));
@@ -1678,7 +1678,7 @@ void test_sec6_7_a_window_change_resizes_the_pty_that_it_names(void)
 {
     const uint32_t local = open_session(7u, 32768u);
     uint8_t fields[64];
-    size_t n = build_pty(fields, "xterm", 5u, 80u, 24u, 640u, 480u, "\0", 1u);
+    embed_word n = build_pty(fields, "xterm", 5u, 80u, 24u, 640u, 480u, "\0", 1u);
     uint32_t dims[4];
     s_pty_answer = EMBED_TRUE;
     install_pty_hooks(pty_hook, resize_hook);
@@ -1694,7 +1694,7 @@ void test_sec6_7_a_window_change_resizes_the_pty_that_it_names(void)
     n = put_u32(fields, n, 1056u);
     n = put_u32(fields, n, 1000u);
     uint8_t out[16];
-    size_t olen = 99u;
+    embed_word olen = 99u;
     TEST_ASSERT_EQUAL_INT(0, channel_request(local, "window-change", EMBED_FALSE, fields, n, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(0u, olen);
     TEST_ASSERT_EQUAL_UINT32(1u, s_resize_calls);
@@ -1723,7 +1723,7 @@ void test_sec6_7_a_window_change_with_no_pty_changes_nothing(void)
 {
     const uint32_t local = open_session(7u, 32768u);
     uint8_t fields[16];
-    size_t n = put_u32(fields, 0, 132u);
+    embed_word n = put_u32(fields, 0, 132u);
     n = put_u32(fields, n, 50u);
     n = put_u32(fields, n, 1056u);
     n = put_u32(fields, n, 1000u);
@@ -1735,7 +1735,7 @@ void test_sec6_7_a_window_change_with_no_pty_changes_nothing(void)
 }
 
 // A WINDOW_ADJUST of @p add for the channel @p local, in a message of @p len octets (RFC 4254 sec 5.2).
-static int window_adjust(uint32_t local, uint32_t add, size_t len)
+static int window_adjust(uint32_t local, uint32_t add, embed_word len)
 {
     uint8_t pkt[9];
     pkt[0] = SSH_MSG_CHANNEL_WINDOW_ADJUST;
@@ -1764,7 +1764,8 @@ void test_sec5_2_an_inbound_window_adjust_widens_the_peer_window(void)
 }
 
 // An EXTENDED_DATA message of @p dlen octets of type 1 (stderr) on the channel @p local (RFC 4254 sec 5.2).
-static int extended_data(uint32_t local, uint32_t dlen, size_t len, uint8_t *out, size_t cap, size_t *out_len)
+static int extended_data(uint32_t local, uint32_t dlen, embed_word len, uint8_t *out, embed_word cap,
+                         embed_word *out_len)
 {
     static uint8_t pkt[16u + SSH_CHAN_WINDOW];
     pkt[0] = SSH_MSG_CHANNEL_EXTENDED_DATA;
@@ -1787,7 +1788,7 @@ void test_sec5_2_extended_data_takes_the_window_and_draws_a_refill(void)
 {
     const uint32_t local = open_session(7u, 32768u);
     uint8_t out[16];
-    size_t olen = 99u;
+    embed_word olen = 99u;
     const uint32_t first = PROTOCORE_SSH_SESSION_WINDOW / 4u;
     TEST_ASSERT_EQUAL_INT(0, extended_data(local, first, 13u + first, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(0u, olen);
@@ -1805,7 +1806,7 @@ void test_sec5_2_extended_data_past_the_window_or_malformed_is_refused(void)
 {
     const uint32_t local = open_session(7u, 32768u);
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(-1, extended_data(local, PROTOCORE_SSH_SESSION_WINDOW + 1u,
                                             13u + PROTOCORE_SSH_SESSION_WINDOW + 1u, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_INT(-1, extended_data(local, 4u, 8u, out, sizeof(out), &olen));
@@ -1827,7 +1828,7 @@ static void confirm_hook(uint8_t slot, uint32_t channel, embed_bool ok)
 
 // RFC 4254 sec 7.2: this end opens a forwarded-tcpip channel, and the channel waits for the answer of the client. The
 // call gives the local channel number.
-static int open_forwarded_to_client(uint8_t *out, size_t cap)
+static int open_forwarded_to_client(uint8_t *out, embed_word cap)
 {
     SshConnectionV.chan.slot = 0;
     SshConnectionV.fwd.conn_addr = "127.0.0.1";
@@ -1840,7 +1841,7 @@ static int open_forwarded_to_client(uint8_t *out, size_t cap)
     return SshConnectionV.i32;
 }
 
-static int open_failure(const uint8_t *pkt, size_t len)
+static int open_failure(const uint8_t *pkt, embed_word len)
 {
     SshConnectionV.chan.slot = 0;
     SshConnectionV.chan.payload = pkt;
@@ -1864,7 +1865,7 @@ void test_sec5_1_an_open_failure_frees_the_channel_that_waits(void)
     s_confirm_calls = 0;
     s_confirm_ok = EMBED_TRUE;
     uint8_t pkt[32];
-    size_t n = 0;
+    embed_word n = 0;
     pkt[n++] = SSH_MSG_CHANNEL_OPEN_FAILURE;
     wr_u32(pkt + n, (uint32_t)local);
     n += 4;
@@ -1892,7 +1893,7 @@ void test_sec5_1_an_open_failure_frees_the_channel_that_waits(void)
 void test_sec6_2_the_pty_fields_are_present_only_when_whole(void)
 {
     uint8_t p[64];
-    const size_t n = build_pty(p, "vt100", 5u, 80u, 24u, 0u, 0u, "\0", 1u);
+    const embed_word n = build_pty(p, "vt100", 5u, 80u, 24u, 0u, 0u, "\0", 1u);
     SshConnectionV.pty.p = p;
     SshConnectionV.chan.len = n;
     SshConnectionV.pty.off = 0;
@@ -1905,7 +1906,7 @@ void test_sec6_2_the_pty_fields_are_present_only_when_whole(void)
     TEST_ASSERT_FALSE(SshConnectionV.ok);
 }
 
-static int open_confirm(const uint8_t *pkt, size_t len)
+static int open_confirm(const uint8_t *pkt, embed_word len)
 {
     SshConnectionV.chan.slot = 0;
     SshConnectionV.chan.payload = pkt;
@@ -1961,7 +1962,7 @@ void test_sec5_1_an_open_confirmation_opens_the_channel_that_waits(void)
 }
 
 // Route one message of number @p msg_type through the dispatch of connection 0, and give the result.
-static int dispatch(uint8_t msg_type, const uint8_t *payload, size_t len)
+static int dispatch(uint8_t msg_type, const uint8_t *payload, embed_word len)
 {
     SshConnectionV.chan.slot = 0;
     SshConnectionV.msg_type = msg_type;
@@ -1981,7 +1982,7 @@ void test_dispatch_each_message_before_authentication_fails(void)
         SSH_MSG_CHANNEL_EOF,     SSH_MSG_CHANNEL_CLOSE};
     static const uint8_t BODY[16] = {0};
     ssh_sess[0].authed = EMBED_FALSE;
-    for (size_t k = 0u; k < sizeof(NUMBERS); k++)
+    for (embed_word k = 0u; k < sizeof(NUMBERS); k++)
     {
         TEST_ASSERT_EQUAL_INT_MESSAGE(-1, dispatch(NUMBERS[k], BODY, sizeof(BODY)), "a message before authentication");
     }
@@ -2025,7 +2026,7 @@ void test_dispatch_routes_each_channel_message_after_authentication(void)
 void test_sec5_each_build_refuses_a_short_buffer(void)
 {
     uint8_t out[32];
-    size_t olen = 0;
+    embed_word olen = 0;
     SshFlow f;
     flow_init(&f, 1000u, 8u, 32768u);
     TEST_ASSERT_EQUAL_INT(-1, protocore_ssh_sig_build_open_failure(out, 16u, 7u, 1u, &olen));
@@ -2085,10 +2086,10 @@ void test_sec5_1_a_full_channel_table_refuses_a_new_channel(void)
 // @p want_reply when that is 0 or 1. It has the address @p addr when that holds an address, and the port @p port when
 // that is 0 or more. The call gives the result of the handler.
 static int global_request(uint8_t slot, const char *name, int want_reply, const char *addr, int32_t port, uint8_t *out,
-                          size_t cap, size_t *out_len)
+                          embed_word cap, embed_word *out_len)
 {
     static uint8_t pkt[128];
-    size_t n = 0;
+    embed_word n = 0;
     pkt[n++] = SSH_MSG_GLOBAL_REQUEST;
     n += put_string(pkt + n, name);
     if (want_reply >= 0)
@@ -2117,7 +2118,7 @@ static int global_request(uint8_t slot, const char *name, int want_reply, const 
 static int s_rfwd_answer;
 static uint16_t s_rfwd_port;
 
-static int rfwd_hook(uint8_t slot, const char *bind_addr, size_t addr_len, uint16_t bind_port)
+static int rfwd_hook(uint8_t slot, const char *bind_addr, embed_word addr_len, uint16_t bind_port)
 {
     (void)slot;
     (void)bind_addr;
@@ -2139,7 +2140,7 @@ static void rfwd_hooks_install(SshRemoteForwardOpenCb open, SshRemoteForwardCanc
 void test_sec4_an_unknown_global_request_fails(void)
 {
     uint8_t out[16];
-    size_t olen = 9u;
+    embed_word olen = 9u;
     TEST_ASSERT_EQUAL_INT(0, global_request(0, "keepalive@example", 1, NULL, -1, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(1u, olen);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);
@@ -2152,8 +2153,8 @@ void test_sec4_an_unknown_global_request_fails(void)
     static const uint8_t WRONG[] = {SSH_MSG_CHANNEL_DATA};
     static const uint8_t CUT[] = {SSH_MSG_GLOBAL_REQUEST, 0u, 0u, 0u, 9u};
     const uint8_t *const bodies[] = {WRONG, CUT, CUT};
-    const size_t lens[] = {sizeof(WRONG), sizeof(CUT), 0u};
-    for (size_t k = 0u; k < 3u; k++)
+    const embed_word lens[] = {sizeof(WRONG), sizeof(CUT), 0u};
+    for (embed_word k = 0u; k < 3u; k++)
     {
         SshConnectionV.chan.slot = 0;
         SshConnectionV.chan.payload = bodies[k];
@@ -2171,7 +2172,7 @@ void test_sec4_an_unknown_global_request_fails(void)
 void test_sec7_1_a_remote_forward_request_goes_to_its_owner(void)
 {
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     rfwd_hooks_install(NULL, NULL);
     TEST_ASSERT_EQUAL_INT(-1, global_request(0, "tcpip-forward", 1, NULL, -1, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_INT(-1, global_request(0, "tcpip-forward", 1, "0.0.0.0", -1, out, sizeof(out), &olen));
@@ -2208,10 +2209,10 @@ void test_sec7_1_a_remote_forward_request_goes_to_its_owner(void)
 
 // A CHANNEL_OPEN of the type @p type on connection @p slot, with the host 10.0.0.5 and the port 8080 after the window
 // fields. The open stops after @p len octets when that is under the whole length. The reply is in @p out.
-static int channel_open(uint8_t slot, const char *type, size_t len, uint8_t *out, size_t cap)
+static int channel_open(uint8_t slot, const char *type, embed_word len, uint8_t *out, embed_word cap)
 {
     static uint8_t pkt[96];
-    size_t n = 0;
+    embed_word n = 0;
     pkt[n++] = SSH_MSG_CHANNEL_OPEN;
     n += put_string(pkt + n, type);
     wr_u32(pkt + n, 7u);
@@ -2221,13 +2222,13 @@ static int channel_open(uint8_t slot, const char *type, size_t len, uint8_t *out
     n += put_string(pkt + n, "10.0.0.5");
     wr_u32(pkt + n, 8080u);
     n += 4;
-    size_t olen = 0;
+    embed_word olen = 0;
     return channel_handle_open(slot, pkt, (len < n) ? len : n, out, &olen, cap);
 }
 
 static int s_open_answer;
 
-static int open_hook(uint8_t slot, uint32_t channel, const char *addr, size_t addr_len, uint16_t port)
+static int open_hook(uint8_t slot, uint32_t channel, const char *addr, embed_word addr_len, uint16_t port)
 {
     (void)slot;
     (void)channel;
@@ -2254,11 +2255,11 @@ void test_sec5_1_a_bad_channel_open_is_refused(void)
     TEST_ASSERT_EQUAL_INT(-1, channel_open(0, "session", 6u, out, sizeof(out)));
     TEST_ASSERT_EQUAL_INT(-1, channel_open(0, "session", 1u + 11u + 11u, out, sizeof(out)));
     static const uint8_t WRONG[] = {SSH_MSG_CHANNEL_DATA};
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(-1, channel_handle_open(0, WRONG, sizeof(WRONG), out, &olen, sizeof(out)));
 
     const char *const unknown[] = {"x", "sessioX", "direct-tcpiX", "forwarded-tcpiX"};
-    for (size_t k = 0u; k < sizeof(unknown) / sizeof(unknown[0]); k++)
+    for (embed_word k = 0u; k < sizeof(unknown) / sizeof(unknown[0]); k++)
     {
         TEST_ASSERT_EQUAL_INT(0, channel_open(0, unknown[k], 99u, out, sizeof(out)));
         TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);
@@ -2304,10 +2305,10 @@ void test_sec5_1_an_open_with_no_free_channel_fails(void)
 void test_sec5_1_a_bad_open_answer_is_refused(void)
 {
     uint8_t pkt[17] = {0};
-    for (size_t k = 0u; k < 2u; k++)
+    for (embed_word k = 0u; k < 2u; k++)
     {
         const uint8_t type = (k == 0u) ? SSH_MSG_CHANNEL_OPEN_CONFIRMATION : SSH_MSG_CHANNEL_OPEN_FAILURE;
-        int (*const answer)(const uint8_t *, size_t) = (k == 0u) ? open_confirm : open_failure;
+        int (*const answer)(const uint8_t *, embed_word) = (k == 0u) ? open_confirm : open_failure;
         pkt[0] = type;
         wr_u32(pkt + 1, PROTOCORE_SSH_MAX_CHANNELS);
         TEST_ASSERT_EQUAL_INT(-1, answer(pkt, sizeof(pkt)));
@@ -2334,15 +2335,15 @@ void test_sec5_1_a_bad_open_answer_is_refused(void)
 void test_sec6_each_pty_parse_needs_a_request(void)
 {
     uint8_t p[64];
-    const size_t n = build_pty(p, "xterm", 5u, 80u, 24u, 0u, 0u, "", 0u);
+    const embed_word n = build_pty(p, "xterm", 5u, 80u, 24u, 0u, 0u, "", 0u);
     TEST_ASSERT_FALSE(pty_req_parse(p, n, 0u, NULL));
     TEST_ASSERT_FALSE(window_change_parse(p, n, 0u, NULL));
 }
 
 // A CHANNEL_DATA of @p dlen octets on the channel @p local of connection @p slot (RFC 4254 sec 5.2). The message stops
 // after @p len octets. The handler writes its reply into @p out.
-static int channel_data(uint8_t slot, uint32_t local, uint32_t dlen, size_t len, uint8_t *out, size_t cap,
-                        size_t *out_len)
+static int channel_data(uint8_t slot, uint32_t local, uint32_t dlen, embed_word len, uint8_t *out, embed_word cap,
+                        embed_word *out_len)
 {
     static uint8_t pkt[16u + SSH_CHAN_WINDOW];
     pkt[0] = SSH_MSG_CHANNEL_DATA;
@@ -2358,9 +2359,9 @@ static int channel_data(uint8_t slot, uint32_t local, uint32_t dlen, size_t len,
     return SshConnectionV.i32;
 }
 
-static size_t s_data_octets;
+static embed_word s_data_octets;
 
-static void data_hook(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+static void data_hook(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
 {
     (void)slot;
     (void)channel;
@@ -2374,7 +2375,7 @@ void test_sec5_2_bad_channel_data_is_refused(void)
 {
     const uint32_t local = open_session(7u, 32768u);
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     channel_set_data_cb(data_hook);
     s_data_octets = 0u;
     TEST_ASSERT_EQUAL_INT(-1, channel_data(MAX_SSH_CONNS, local, 4u, 13u, out, sizeof(out), &olen));
@@ -2401,7 +2402,7 @@ void test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill(void)
 {
     const uint32_t local = open_session(7u, 32768u);
     uint8_t out[16];
-    size_t olen = 99u;
+    embed_word olen = 99u;
     s_data_octets = 0u;
     TEST_ASSERT_EQUAL_INT(0, channel_data(0, local, 4u, 13u, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(0u, s_data_octets);
@@ -2467,9 +2468,9 @@ void test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service(void)
 #endif
     };
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     channel_set_data_cb(data_hook);
-    for (size_t k = 0u; k < sizeof(services) / sizeof(services[0]); k++)
+    for (embed_word k = 0u; k < sizeof(services) / sizeof(services[0]); k++)
     {
         SshConnectionV.chan.slot = 0;
         SshConnection.channel_init(protocore_ssh_connection_span());
@@ -2499,7 +2500,7 @@ void test_sec6_5_the_data_of_a_claimed_channel_goes_to_its_service(void)
 
 // Give the result of the handler @p handle on a message of @p len octets that starts with the number @p type, on
 // connection @p slot.
-static int handle_message(void (*handle)(const uint8_t *), uint8_t slot, uint8_t type, size_t len)
+static int handle_message(void (*handle)(const uint8_t *), uint8_t slot, uint8_t type, embed_word len)
 {
     static uint8_t pkt[32];
     static uint8_t out[32];
@@ -2528,7 +2529,7 @@ void test_sec5_each_channel_message_past_the_pool_or_of_the_wrong_type_fails(voi
         {SshConnection.channel_handle_window_adjust, SSH_MSG_CHANNEL_WINDOW_ADJUST},
         {SshConnection.channel_handle_close, SSH_MSG_CHANNEL_CLOSE},
     };
-    for (size_t k = 0u; k < sizeof(messages) / sizeof(messages[0]); k++)
+    for (embed_word k = 0u; k < sizeof(messages) / sizeof(messages[0]); k++)
     {
         TEST_ASSERT_EQUAL_INT(-1, handle_message(messages[k].handle, MAX_SSH_CONNS, messages[k].type, 32u));
         TEST_ASSERT_EQUAL_INT(-1, handle_message(messages[k].handle, 0, SSH_MSG_IGNORE, 32u));
@@ -2543,7 +2544,7 @@ void test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write(void)
 {
     const uint32_t local = open_session(7u, 32768u);
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(-1, channel_build_eof(MAX_SSH_CONNS, local, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_INT(-1, channel_build_close(MAX_SSH_CONNS, local, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL_INT(-1, channel_build_eof(0, local, out, &olen, 4u));
@@ -2560,7 +2561,7 @@ void test_sec6_a_request_that_is_near_a_known_one_fails(void)
 {
     const uint32_t local = open_session(7u, 32768u);
     const char *const close_names[] = {"shelX", "exeX", "enX", "pty-reX", "window-changX"};
-    for (size_t k = 0u; k < sizeof(close_names) / sizeof(close_names[0]); k++)
+    for (embed_word k = 0u; k < sizeof(close_names) / sizeof(close_names[0]); k++)
     {
         TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, close_names[k], NULL, 0u));
     }
@@ -2571,7 +2572,7 @@ void test_sec6_a_request_that_is_near_a_known_one_fails(void)
     TEST_ASSERT_EQUAL_UINT32(0u, s_pty_calls);
     uint32_t dims[4];
     uint8_t pty[64];
-    const size_t n = build_pty(pty, "xterm", 5u, 80u, 24u, 0u, 0u, "", 0u);
+    const embed_word n = build_pty(pty, "xterm", 5u, 80u, 24u, 0u, 0u, "", 0u);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "pty-req", pty, n));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "window-change", SHORT, sizeof(SHORT)));
     TEST_ASSERT_TRUE(channel_pty(local, dims));
@@ -2585,14 +2586,14 @@ void test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none(void)
 {
     const uint32_t local = open_session(7u, 32768u);
     uint8_t out[16];
-    size_t olen = 99u;
+    embed_word olen = 99u;
     const uint32_t most = (PROTOCORE_SSH_SESSION_WINDOW / 4u) * 3u;
     TEST_ASSERT_EQUAL_INT(0, extended_data(local, most, 13u + most, out, 8u, &olen));
     TEST_ASSERT_EQUAL_size_t(0u, olen);
 }
 
 // Build a CHANNEL_DATA of @p len octets on the channel @p local of connection @p slot. The call gives the result.
-static int build_data(uint8_t slot, uint32_t local, size_t len, uint8_t *out, size_t cap)
+static int build_data(uint8_t slot, uint32_t local, embed_word len, uint8_t *out, embed_word cap)
 {
     static const uint8_t DATA[8] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
     SshConnectionV.chan.slot = slot;
@@ -2681,7 +2682,7 @@ void test_s5_each_send_puts_its_message_on_the_stream(void)
     TEST_ASSERT_EQUAL_INT(0, send_on(SshConnection.channel_send_close, local));
     void (*const sends[])(const uint8_t *) = {SshConnection.channel_send_data, SshConnection.channel_send_exit_status,
                                               SshConnection.channel_send_eof, SshConnection.channel_send_close};
-    for (size_t k = 0u; k < sizeof(sends) / sizeof(sends[0]); k++)
+    for (embed_word k = 0u; k < sizeof(sends) / sizeof(sends[0]); k++)
     {
         TEST_ASSERT_EQUAL_INT(-1, send_on(sends[k], local + 1u));
     }
@@ -2717,7 +2718,7 @@ void test_s7_1_the_forward_owner_refuses_what_it_cannot_bind(void)
     stream_claim();
     SshForward.begin(NULL);
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);
     TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
@@ -2771,7 +2772,7 @@ void test_dispatch_answers_a_global_request_and_an_open_after_authentication(voi
     stream_claim();
     ssh_sess[0].authed = EMBED_TRUE;
     static uint8_t pkt[64];
-    size_t n = 0;
+    embed_word n = 0;
     pkt[n++] = SSH_MSG_GLOBAL_REQUEST;
     n += put_string(pkt + n, "keepalive@example");
     pkt[n++] = 1u;
@@ -2840,7 +2841,7 @@ static int rfwd_bridge_pending(void)
     Protocols.register_builtins(protocore_session_span());
     SshForward.begin(NULL);
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);
     ssh_sess[0].kexinit_sent = rfwd_window;
@@ -2898,7 +2899,7 @@ void test_s7_2_a_remote_forward_bridge_ends_with_its_channel_or_its_socket(void)
     ch = rfwd_bridge_pending();
     TEST_ASSERT_TRUE(ch >= 0);
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     ssh_chan[0][ch].open = EMBED_TRUE;
     TEST_ASSERT_EQUAL_INT(0, channel_data(0, (uint32_t)ch, 4u, 13u, out, sizeof(out), &olen));
     ssh_chan[0][ch].open = EMBED_FALSE;
@@ -3260,13 +3261,13 @@ void test_sec5_3_a_new_tunnel_takes_no_socket_of_the_old_one(void)
 
 #if PROTOCORE_SSH_PORT_FORWARD
 // Take the whole temporary tier of the plaintext cellblock, but @p room octets of it. The caller gives it back.
-static void *arena_hog(size_t room)
+static void *arena_hog(embed_word room)
 {
-    size_t low = 0u;
-    size_t high = protocore_plain_guard()->buf_available();
+    embed_word low = 0u;
+    embed_word high = protocore_plain_guard()->buf_available();
     while (low < high)
     {
-        const size_t middle = low + (high - low + 1u) / 2u;
+        const embed_word middle = low + (high - low + 1u) / 2u;
         void *const cell = protocore_plain_guard()->temporary_buf_alloc(middle, protocore_plain_owner());
         protocore_plain_guard()->buf_release(cell, protocore_plain_owner());
         low = cell != NULL ? middle : low;
@@ -3384,7 +3385,7 @@ void test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address(void)
     Protocols.register_builtins(protocore_session_span());
     SshForward.begin(NULL);
     uint8_t out[16];
-    size_t olen = 0u;
+    embed_word olen = 0u;
     embed_bool taken[MAX_LISTENERS];
     for (unsigned listener = 0u; listener < MAX_LISTENERS; listener++)
     {
@@ -3402,7 +3403,7 @@ void test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address(void)
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);
     tcp_capture_reset();
     (void)forwarded_port_connects();
-    size_t sent_len = 0u;
+    embed_word sent_len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&sent_len);
     // The empty string, the port 2022, and the length of the text 192.0.2.2 of the originator.
     static const char NAMES[] = "\000\000\000\000\000\000\007\346\000\000\000\011192.0.2.2";
@@ -3523,10 +3524,10 @@ void test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall(void)
 // The octets that each channel gave to its owner. Each octet is the count of the octets before it.
 static uint32_t s_in_order[PROTOCORE_SSH_MAX_CHANNELS];
 
-static void order_hook(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+static void order_hook(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
 {
     (void)slot;
-    for (size_t k = 0u; k < len; k++)
+    for (embed_word k = 0u; k < len; k++)
     {
         TEST_ASSERT_EQUAL_UINT8((uint8_t)s_in_order[channel], data[k]);
         s_in_order[channel]++;
@@ -3589,7 +3590,7 @@ void test_the_whole_window_of_each_session_waits_for_the_end_of_an_exchange(void
 {
 #if PROTOCORE_SSH_PORT_FORWARD
     static const uint32_t SIZES[] = {1u, 7u, 2000u, SSH_PKT_BUF_SIZE - 9u};
-    for (size_t k = 0u; k < sizeof(SIZES) / sizeof(SIZES[0]); k++)
+    for (embed_word k = 0u; k < sizeof(SIZES) / sizeof(SIZES[0]); k++)
     {
         SshConnectionV.chan.slot = 0;
         SshConnection.channel_init(protocore_ssh_connection_span());
@@ -3629,7 +3630,7 @@ void test_data_past_the_room_of_an_exchange_ends_the_connection(void)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
     static const uint32_t SIZES[] = {1u, SSH_PKT_BUF_SIZE - 9u};
-    for (size_t k = 0u; k < sizeof(SIZES) / sizeof(SIZES[0]); k++)
+    for (embed_word k = 0u; k < sizeof(SIZES) / sizeof(SIZES[0]); k++)
     {
         SshConnectionV.chan.slot = 0;
         SshConnection.channel_init(protocore_ssh_connection_span());
@@ -3780,11 +3781,11 @@ void test_the_other_messages_of_an_exchange_do_not_wait(void)
 
 #if PROTOCORE_SSH_PORT_FORWARD
 // The octets that the socket of the tunnel takes from one message.
-static size_t s_socket_takes;
+static embed_word s_socket_takes;
 
-static void socket_hook(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+static void socket_hook(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
 {
-    const size_t taken = len < s_socket_takes ? len : s_socket_takes;
+    const embed_word taken = len < s_socket_takes ? len : s_socket_takes;
     order_hook(slot, channel, data, taken);
     SshConnectionV.chan.taken = (uint32_t)taken; // Explicit cast narrows the length of one message
 }
@@ -4221,7 +4222,7 @@ void test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits(void)
 {
     const uint32_t local = open_session(7u, 32768u);
     uint8_t out[16];
-    size_t olen = 99u;
+    embed_word olen = 99u;
     const uint32_t most = (PROTOCORE_SSH_SESSION_WINDOW / 4u) * 3u;
     ssh_sess[0].rekey_waits = EMBED_TRUE;
     TEST_ASSERT_EQUAL_INT(0, extended_data(local, most, 13u + most, out, sizeof(out), &olen));
@@ -4260,7 +4261,7 @@ void test_sec7_1_a_client_refuses_a_forward_request(void)
     stream_claim();
     SshForward.begin(NULL);
     uint8_t out[16];
-    size_t olen = 0u;
+    embed_word olen = 0u;
     const uint32_t local = open_session(7u, 32768u);
     ssh_pkt[0].is_client = EMBED_TRUE;
     TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
@@ -4323,7 +4324,7 @@ void test_sec7_1_a_forward_belongs_to_one_connection(void)
 #if PROTOCORE_SSH_PORT_FORWARD && MAX_SSH_CONNS > 1
     const int ch = bridge_with_no_socket();
     uint8_t out[16];
-    size_t olen = 0u;
+    embed_word olen = 0u;
     TEST_ASSERT_EQUAL_INT(0, global_request(1, "cancel-tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);
     SshConnectionV.chan.slot = 1;
@@ -4436,14 +4437,14 @@ void test_the_answer_of_a_tunnel_waits_for_the_end_of_a_key_exchange(void)
 #if PROTOCORE_SSH_PORT_FORWARD
 // Answer the last DNS question of the stack with the address 10.0.0.5 (RFC 1035 sec 4.1). The name in the question has
 // @p name_len octets, with the length octets of its labels.
-static void name_server_answers(size_t name_len)
+static void name_server_answers(embed_word name_len)
 {
     // NAME is a pointer to the question. Then TYPE A, CLASS IN, a TTL of 60 seconds, RDLENGTH 4 and the address.
     static const uint8_t RECORD[] = {0xC0u, 12u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 60u, 0u, 4u, 10u, 0u, 0u, 5u};
     uint8_t message[128];
     const protocore_net_host_dgram *const asked = protocore_net_host_udp_at(protocore_net_host_udp_count() - 1u);
     TEST_ASSERT_NOT_NULL(asked);
-    const size_t question = 12u + name_len + 4u;
+    const embed_word question = 12u + name_len + 4u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = asked->data, .bytes = question);
     message[2] = 0x81u; // a response, with RD
     message[3] = 0x80u; // RA
@@ -4510,7 +4511,7 @@ void test_sec5_1_a_target_with_no_address_fails_the_open(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = longest, .val = 'a', .bytes = PROTOCORE_SSH_FWD_HOST_MAX);
     longest[PROTOCORE_SSH_FWD_HOST_MAX] = '\0';
     const char *const hosts[] = {"", longest};
-    for (size_t k = 0u; k < sizeof(hosts) / sizeof(hosts[0]); k++)
+    for (embed_word k = 0u; k < sizeof(hosts) / sizeof(hosts[0]); k++)
     {
         direct_reason = 0u;
         TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip_start(0, hosts[k], 8080));
@@ -4547,7 +4548,7 @@ void test_sec5_1_an_open_with_no_owner_for_its_steps_fails(void)
 static uint8_t rfwd_ask(const char *addr, int32_t port, uint32_t *bound)
 {
     uint8_t out[16] = {0};
-    size_t olen = 0u;
+    embed_word olen = 0u;
     TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, addr, port, out, sizeof(out), &olen));
     *bound = olen == 5u ? rd_u32(out + 1) : 0u;
     return out[0];
@@ -4557,7 +4558,7 @@ static uint8_t rfwd_ask(const char *addr, int32_t port, uint32_t *bound)
 static uint8_t rfwd_cancel(const char *addr, int32_t port)
 {
     uint8_t out[16] = {0};
-    size_t olen = 0u;
+    embed_word olen = 0u;
     TEST_ASSERT_EQUAL_INT(0, global_request(0, "cancel-tcpip-forward", 1, addr, port, out, sizeof(out), &olen));
     return out[0];
 }
@@ -4634,7 +4635,7 @@ void test_sec7_1_the_server_allocates_a_port_for_the_port_zero(void)
 #if PROTOCORE_SSH_PORT_FORWARD
     uint32_t bound = 0u;
     uint8_t out[16];
-    size_t olen = 0u;
+    embed_word olen = 0u;
     rfwd_case_begin();
     TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 0, "", 0, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(0u, olen);
@@ -4673,7 +4674,7 @@ void test_sec7_1_the_address_to_bind_limits_who_can_connect(void)
                                           "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"};
     uint32_t bound = 0u;
     rfwd_case_begin();
-    for (size_t k = 0u; k < sizeof(LOCAL) / sizeof(LOCAL[0]); k++)
+    for (embed_word k = 0u; k < sizeof(LOCAL) / sizeof(LOCAL[0]); k++)
     {
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(SSH_MSG_REQUEST_SUCCESS, rfwd_ask(LOCAL[k], 2022, &bound), LOCAL[k]);
         TEST_ASSERT_EQUAL_UINT(k < 2u ? 1u : 2u, rfwd_listeners());
@@ -4681,7 +4682,7 @@ void test_sec7_1_the_address_to_bind_limits_who_can_connect(void)
         TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_cancel(LOCAL[k], 2022));
         TEST_ASSERT_EQUAL_UINT(0u, rfwd_listeners());
     }
-    for (size_t k = 0u; k < sizeof(REFUSED) / sizeof(REFUSED[0]); k++)
+    for (embed_word k = 0u; k < sizeof(REFUSED) / sizeof(REFUSED[0]); k++)
     {
         TEST_ASSERT_EQUAL_UINT8_MESSAGE(SSH_MSG_REQUEST_FAILURE, rfwd_ask(REFUSED[k], 2022, &bound), REFUSED[k]);
     }
@@ -4693,7 +4694,7 @@ void test_sec7_1_the_address_to_bind_limits_who_can_connect(void)
     listener_pool[1].active = taken;
     TEST_ASSERT_EQUAL_UINT(0u, rfwd_listeners());
 
-    for (size_t k = 0u; k < sizeof(REACHED) / sizeof(REACHED[0]); k++)
+    for (embed_word k = 0u; k < sizeof(REACHED) / sizeof(REACHED[0]); k++)
     {
         // Explicit cast: each port is in 16 bits
         const uint16_t port = (uint16_t)(2023u + k);
@@ -4746,9 +4747,9 @@ void test_sec7_2_a_forwarded_open_names_its_originator(void)
     Session.tick(protocore_session_span());
     host_peer_pump();
     uint8_t want[32];
-    const size_t len = put_string(want, "192.0.2.2");
+    const embed_word len = put_string(want, "192.0.2.2");
     wr_u32(want + len, port);
-    size_t sent_len = 0u;
+    embed_word sent_len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&sent_len);
     TEST_ASSERT_TRUE(find_bytes(sent, sent_len, (const char *)want, len + 4u) >= 0);
     rfwd_bridge_end();
@@ -4764,14 +4765,14 @@ void test_sec7_2_an_open_to_no_port_fails(void)
 #if PROTOCORE_SSH_PORT_FORWARD
     tunnel_case_begin();
     static const uint32_t PORTS[] = {0u, 0x10000u + 8080u};
-    for (size_t k = 0u; k < sizeof(PORTS) / sizeof(PORTS[0]); k++)
+    for (embed_word k = 0u; k < sizeof(PORTS) / sizeof(PORTS[0]); k++)
     {
         TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip_start(0, "10.0.0.5", PORTS[k]));
         TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);
     }
     static const int ANSWERS[] = {-9, 7};
     open_hook_install(open_hook);
-    for (size_t k = 0u; k < sizeof(ANSWERS) / sizeof(ANSWERS[0]); k++)
+    for (embed_word k = 0u; k < sizeof(ANSWERS) / sizeof(ANSWERS[0]); k++)
     {
         s_open_answer = ANSWERS[k];
         TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip_start(0, "10.0.0.5", 8080));
@@ -4855,7 +4856,7 @@ void test_dispatch_routes_each_answer_request_and_data_after_authentication(void
     TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_OPEN_FAILURE, pkt, 17u));
 
     const uint32_t local = open_session(7u, 32768u);
-    size_t n = 0;
+    embed_word n = 0;
     pkt[n++] = SSH_MSG_CHANNEL_REQUEST;
     wr_u32(pkt + n, local);
     n += 4u;
@@ -4871,7 +4872,7 @@ void test_dispatch_routes_each_answer_request_and_data_after_authentication(void
     TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_DATA, pkt, 3u));
 
     uint8_t out[16];
-    size_t olen = 0;
+    embed_word olen = 0;
     TEST_ASSERT_EQUAL_INT(0, channel_build_close(0, local, out, &olen, sizeof(out)));
     pkt[0] = SSH_MSG_CHANNEL_CLOSE;
     wr_u32(pkt + 1, local);

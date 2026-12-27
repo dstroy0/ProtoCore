@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/session/session.h"
@@ -434,7 +434,7 @@ void test_accept_cb_global_throttle_rejects_over_budget()
     for (int i = 0; i < PROTOCORE_ACCEPT_THROTTLE_MAX; i++)
     {
         protocore_pcb pcb = {0};
-        TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK));
+        TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK));
     }
     listen_on_80();
     int before_aborts = mock_abort_call_count();
@@ -453,7 +453,7 @@ void test_accept_cb_ip_allowlist_allows_when_empty()
     set_millis(0);
 
     protocore_pcb pcb = {0};
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[0].state));
 }

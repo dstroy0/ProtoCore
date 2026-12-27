@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,7 +41,7 @@ static void build_nonce(const uint8_t iv[12], uint64_t full_pn, uint8_t nonce[12
 
 // HKDF-Expand-Label of @p secret under SHA-256, the prefix "tls13 " and an empty context (RFC 9001 sec 5.1). Each
 // label and each length of this file is in range, thus the call has no refusal.
-static void expand_label(uint8_t *keys_work, const uint8_t *secret, const char *label, uint8_t *out, size_t out_len)
+static void expand_label(uint8_t *keys_work, const uint8_t *secret, const char *label, uint8_t *out, embed_word out_len)
 {
     const HkdfLabel terms = {.secret = secret, .prefix = "tls13 ", .label = label};
     (void)hkdf.expand_label(keys_work, IDEMIP_SHA256_LEN, &terms, out, out_len);
@@ -74,7 +74,7 @@ void protocore_quic_crypto_keys_from_secret(const uint8_t *work, uint8_t *keys_w
 }
 
 void protocore_quic_crypto_derive_initial_secrets(const uint8_t *work, uint8_t *keys_work, const uint8_t *dcid,
-                                                  size_t dcid_len, QuicInitialSecrets *out)
+                                                  embed_word dcid_len, QuicInitialSecrets *out)
 {
 
     uint8_t initial_secret[IDEMIP_SHA256_LEN];
@@ -91,9 +91,9 @@ void protocore_quic_crypto_derive_initial_secrets(const uint8_t *work, uint8_t *
     QuicCrypto.keys_from_secret(work, keys_work, server_secret, &out->server);
 }
 
-size_t protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pkt, size_t cap, size_t pn_offset,
-                                            uint8_t pn_len, uint64_t full_pn, size_t payload_len, QuicPacketKeys *keys,
-                                            embed_bool is_long)
+embed_word protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pkt, embed_word cap, embed_word pn_offset,
+                                                uint8_t pn_len, uint64_t full_pn, embed_word payload_len,
+                                                QuicPacketKeys *keys, embed_bool is_long)
 {
     (void)work;
 
@@ -101,8 +101,8 @@ size_t protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pkt, s
     {
         return 0;
     }
-    size_t hdr_len = pn_offset + pn_len;
-    size_t total = hdr_len + payload_len + IDEMIP_AEAD_TAG_LEN;
+    embed_word hdr_len = pn_offset + pn_len;
+    embed_word total = hdr_len + payload_len + IDEMIP_AEAD_TAG_LEN;
     if (total > cap)
     {
         return 0;
@@ -139,15 +139,15 @@ size_t protocore_quic_crypto_packet_protect(const uint8_t *work, uint8_t *pkt, s
     return total;
 }
 
-size_t protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt, size_t pn_offset, size_t length,
-                                              uint64_t largest_pn, QuicPacketKeys *keys, embed_bool is_long,
-                                              uint8_t *out, uint64_t *out_pn)
+embed_word protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt, embed_word pn_offset,
+                                                  embed_word length, uint64_t largest_pn, QuicPacketKeys *keys,
+                                                  embed_bool is_long, uint8_t *out, uint64_t *out_pn)
 {
     // Header protection needs a full sample of 16 bytes from pn_offset + 4. Without the packet number of up to 4
     // bytes, the AEAD region must hold at least the 16-byte tag.
     if (length < 4 + IDEMIP_AEAD_TAG_LEN)
     {
-        return (size_t)-1;
+        return (embed_word)-1;
     }
 
     // The key material holds the expanded header protection key.
@@ -170,18 +170,18 @@ size_t protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt,
         *out_pn = full_pn;
     }
 
-    size_t hdr_len = pn_offset + pn_len;
-    size_t ct_len = length - pn_len; // ciphertext + tag
+    embed_word hdr_len = pn_offset + pn_len;
+    embed_word ct_len = length - pn_len; // ciphertext + tag
     // This check refuses a record too short to hold a tag. The detached-tag api takes the ciphertext length and the
     // tag pointer separately. Thus it has no combined length to check for the caller, and ct_len comes off the wire.
-    // Without this check, the subtraction below would wrap to a huge size_t and not fail.
+    // Without this check, the subtraction below would wrap to a huge embed_word and not fail.
     if (ct_len < IDEMIP_AEAD_TAG_LEN)
     {
-        return (size_t)-1;
+        return (embed_word)-1;
     }
     uint8_t nonce[12];
     build_nonce(keys->iv, full_pn, nonce);
-    const size_t pt_len = ct_len - IDEMIP_AEAD_TAG_LEN;
+    const embed_word pt_len = ct_len - IDEMIP_AEAD_TAG_LEN;
     if (!aes_gcm.open(keys->gcm,
                       &(AeadRecord){.nonce = nonce,
                                     .nonce_len = IDEMIP_AEAD_NONCE_LEN,
@@ -192,7 +192,7 @@ size_t protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt,
                                     .out = out},
                       pkt + hdr_len + pt_len))
     {
-        return (size_t)-1;
+        return (embed_word)-1;
     }
 
     // On success pkt[0] holds the unprotected first byte. The caller reads the Reserved Bits of RFC 9000 sec 17.2 and
@@ -201,15 +201,15 @@ size_t protocore_quic_crypto_packet_unprotect(const uint8_t *work, uint8_t *pkt,
     return ct_len - IDEMIP_AEAD_TAG_LEN;
 }
 
-void protocore_quic_crypto_retry_integrity_tag(const uint8_t *work, const uint8_t *odcid, size_t odcid_len,
-                                               const uint8_t *retry, size_t retry_len, uint8_t *tag)
+void protocore_quic_crypto_retry_integrity_tag(const uint8_t *work, const uint8_t *odcid, embed_word odcid_len,
+                                               const uint8_t *retry, embed_word retry_len, uint8_t *tag)
 {
     (void)work;
 
     // AAD = Retry Pseudo-Packet: ODCID Length (1 byte) || ODCID || Retry packet (sans tag).
     // Assemble it into a scratch buffer; a Retry is small (short token). Thus a fixed cap suffices.
     uint8_t aad[1 + QUIC_MAX_CID_LEN + 256];
-    size_t p = 0;
+    embed_word p = 0;
     aad[p++] = (uint8_t)odcid_len;
     if (odcid_len > QUIC_MAX_CID_LEN || 1 + odcid_len + retry_len > sizeof(aad))
     {

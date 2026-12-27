@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -113,7 +113,7 @@ EMBED_ENUM_BYTE(DtlsConnState,
 typedef struct
 {
     const uint8_t *cert_der; ///< Ed25519 leaf certificate, DER
-    size_t cert_len;
+    embed_word cert_len;
     const uint8_t *ed25519_seed;   ///< 32-byte Ed25519 signing seed (matches @c cert_der)
     const uint8_t *ephemeral_priv; ///< 32-byte X25519 server ephemeral private key (fresh per handshake)
     const uint8_t *server_random;  ///< 32-byte ServerHello random (fresh per handshake)
@@ -196,7 +196,7 @@ typedef struct
     DtlsConn *c;
     const DtlsServerConfig *cfg;
     const uint8_t *peer_addr;
-    size_t peer_addr_len;
+    embed_word peer_addr_len;
 } DtlsServerInitArgs;
 
 /** @brief What process takes: c, dgram, len, out, out_cap. */
@@ -204,9 +204,9 @@ typedef struct
 {
     DtlsConn *c;
     const uint8_t *dgram;
-    size_t len;
+    embed_word len;
     uint8_t *out;
-    size_t out_cap;
+    embed_word out_cap;
 } DtlsServerProcessArgs;
 
 /** @brief What timeout_ms takes: c. */
@@ -220,7 +220,7 @@ typedef struct
 {
     DtlsConn *c;
     uint8_t *out;
-    size_t out_cap;
+    embed_word out_cap;
 } DtlsServerOnTimeoutArgs;
 
 /** @brief What established takes: c. */
@@ -259,10 +259,10 @@ typedef struct
 {
     DtlsConn *c;
     const uint8_t *rec;
-    size_t rec_len;
+    embed_word rec_len;
     uint8_t *out;
-    size_t out_cap;
-    size_t *out_len;
+    embed_word out_cap;
+    embed_word *out_len;
 } DtlsServerOpenAppArgs;
 
 /** @brief What seal_app takes: c, data, len, out, out_cap. */
@@ -270,9 +270,9 @@ typedef struct
 {
     DtlsConn *c;
     const uint8_t *data;
-    size_t len;
+    embed_word len;
     uint8_t *out;
-    size_t out_cap;
+    embed_word out_cap;
 } DtlsServerSealAppArgs;
 
 /**

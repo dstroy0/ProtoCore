@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Slim SSH server rig (builds main_ssh.cpp only): an Ed25519 host key set directly from an embedded
@@ -49,7 +49,7 @@ static bool ssh_password_auth(const char *user, const char *pass)
 }
 
 // Echo each byte of a shell channel back on the same channel.
-static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+static void ssh_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.channel = channel;

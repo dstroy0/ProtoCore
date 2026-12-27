@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,7 +18,7 @@ static uint8_t crc_work[16]; // the borrow an entry takes; Crc never reads it
 
 EMBED_BEGIN_DECLS
 
-uint16_t protocore_c37118_crc(const uint8_t *data, size_t len)
+uint16_t protocore_c37118_crc(const uint8_t *data, embed_word len)
 {
     // IEEE C37.118 uses CRC-CCITT (poly 0x1021, init 0xFFFF, unreflected), cataloged as CRC-16/IBM-3740.
     CrcV.args.params = &PROTOCORE_CRC16_IBM_3740;
@@ -28,19 +28,19 @@ uint16_t protocore_c37118_crc(const uint8_t *data, size_t len)
     return (uint16_t)CrcV.value;
 }
 
-size_t protocore_c37118_build_frame(uint8_t *buf, size_t cap, uint8_t type, uint8_t version, uint16_t idcode,
-                                    uint32_t soc, uint32_t fracsec, const uint8_t *payload, size_t payload_len)
+embed_word protocore_c37118_build_frame(uint8_t *buf, embed_word cap, uint8_t type, uint8_t version, uint16_t idcode,
+                                        uint32_t soc, uint32_t fracsec, const uint8_t *payload, embed_word payload_len)
 {
     if (!buf || (payload_len && !payload))
     {
         return 0;
     }
-    size_t total = C37118_MIN_FRAME + payload_len; // 14 header + payload + 2 CHK
+    embed_word total = C37118_MIN_FRAME + payload_len; // 14 header + payload + 2 CHK
     if (total > 0xFFFF || total > cap)
     {
         return 0;
     }
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = C37118_SYNC_LEADER;
     buf[p++] = (uint8_t)(((type & C37118_TYPE_MASK) << C37118_TYPE_SHIFT) | (version & C37118_VERSION_MASK));
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = (uint16_t)total, .width = MMGR_ENDIAN_16);
@@ -57,8 +57,8 @@ size_t protocore_c37118_build_frame(uint8_t *buf, size_t cap, uint8_t type, uint
     return p;
 }
 
-size_t protocore_c37118_build_command(uint8_t *buf, size_t cap, uint16_t idcode, uint32_t soc, uint32_t fracsec,
-                                      uint16_t cmd)
+embed_word protocore_c37118_build_command(uint8_t *buf, embed_word cap, uint16_t idcode, uint32_t soc, uint32_t fracsec,
+                                          uint16_t cmd)
 {
     uint8_t payload[2];
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = payload, .val = cmd, .width = MMGR_ENDIAN_16);
@@ -66,7 +66,7 @@ size_t protocore_c37118_build_command(uint8_t *buf, size_t cap, uint16_t idcode,
                                         2);
 }
 
-embed_bool protocore_c37118_parse_frame(const uint8_t *buf, size_t len, C37118Frame *out)
+embed_bool protocore_c37118_parse_frame(const uint8_t *buf, embed_word len, C37118Frame *out)
 {
     if (!buf || !out || len < C37118_MIN_FRAME)
     {
@@ -81,7 +81,7 @@ embed_bool protocore_c37118_parse_frame(const uint8_t *buf, size_t len, C37118Fr
     {
         return EMBED_FALSE; // out of range / not fully buffered
     }
-    uint16_t want = protocore_c37118_crc(buf, (size_t)framesize - 2);
+    uint16_t want = protocore_c37118_crc(buf, (embed_word)framesize - 2);
     uint16_t got =
         (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + framesize - 2, .width = MMGR_ENDIAN_16);
     if (want != got)
@@ -95,7 +95,7 @@ embed_bool protocore_c37118_parse_frame(const uint8_t *buf, size_t len, C37118Fr
     out->soc = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 6, .width = MMGR_ENDIAN_32);
     out->fracsec = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 10, .width = MMGR_ENDIAN_32);
     out->data = buf + 14;
-    out->data_len = (size_t)framesize - C37118_MIN_FRAME;
+    out->data_len = (embed_word)framesize - C37118_MIN_FRAME;
     return EMBED_TRUE;
 }
 

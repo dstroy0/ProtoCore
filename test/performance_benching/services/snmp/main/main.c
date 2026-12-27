@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SNMP agent (services/net/snmp): the v2c GET and GETNEXT
@@ -13,14 +13,14 @@
 
 static uint8_t snmp_ber_work[16]; // the borrow an entry takes; SnmpBer never reads it
 
-static size_t seq_begin(uint8_t tag)
+static embed_word seq_begin(uint8_t tag)
 {
     SnmpBerV.tlv.tag = tag;
     SnmpBer.seq_begin(snmp_ber_work);
     return SnmpBerV.tlv.token;
 }
 
-static void seq_end(size_t token)
+static void seq_end(embed_word token)
 {
     SnmpBerV.tlv.token = token;
     SnmpBer.seq_end(snmp_ber_work);
@@ -33,25 +33,25 @@ static void put_integer(long value)
 }
 
 // Writes a request of version 2c with one variable.
-static size_t build_req(uint8_t *buf, size_t cap, uint8_t pdu, long reqid, const uint32_t *oid, size_t oidn)
+static embed_word build_req(uint8_t *buf, embed_word cap, uint8_t pdu, long reqid, const uint32_t *oid, embed_word oidn)
 {
     BerEnc enc;
     SnmpBerV.enc = &enc;
     SnmpBerV.buf.out = buf;
     SnmpBerV.buf.cap = cap;
     SnmpBer.enc_init(snmp_ber_work);
-    const size_t msg = seq_begin((uint8_t)SNMP_TAG_BER_SEQUENCE);
+    const embed_word msg = seq_begin((uint8_t)SNMP_TAG_BER_SEQUENCE);
     put_integer(1);
     SnmpBerV.tlv.tag = (uint8_t)SNMP_TAG_BER_OCTET_STRING;
     SnmpBerV.tlv.bytes = (const uint8_t *)"public";
     SnmpBerV.tlv.len = 6;
     SnmpBer.put_octet_string(snmp_ber_work);
-    const size_t pdus = seq_begin(pdu);
+    const embed_word pdus = seq_begin(pdu);
     put_integer(reqid);
     put_integer(0);
     put_integer(0);
-    const size_t vbl = seq_begin((uint8_t)SNMP_TAG_BER_SEQUENCE);
-    const size_t vb = seq_begin((uint8_t)SNMP_TAG_BER_SEQUENCE);
+    const embed_word vbl = seq_begin((uint8_t)SNMP_TAG_BER_SEQUENCE);
+    const embed_word vb = seq_begin((uint8_t)SNMP_TAG_BER_SEQUENCE);
     SnmpBerV.tlv.arcs = oid;
     SnmpBerV.tlv.arc_count = oidn;
     SnmpBer.put_oid(snmp_ber_work);
@@ -78,13 +78,13 @@ void dbench_run(void)
     static const uint32_t OID_SYSDESCR[] = {1, 3, 6, 1, 2, 1, 1, 1, 0}; // sysDescr.0
     static const uint32_t OID_SYSTEM[] = {1, 3, 6, 1, 2, 1, 1};         // system group (GetNext root)
     static uint8_t reqget[128], reqnext[128], resp[512];
-    size_t nget = build_req(reqget, sizeof(reqget), (uint8_t)SNMP_TAG_SNMP_PDU_GET, 0x0102, OID_SYSDESCR, 9);
-    size_t nnext = build_req(reqnext, sizeof(reqnext), (uint8_t)SNMP_TAG_SNMP_PDU_GETNEXT, 0x0103, OID_SYSTEM, 7);
+    embed_word nget = build_req(reqget, sizeof(reqget), (uint8_t)SNMP_TAG_SNMP_PDU_GET, 0x0102, OID_SYSDESCR, 9);
+    embed_word nnext = build_req(reqnext, sizeof(reqnext), (uint8_t)SNMP_TAG_SNMP_PDU_GETNEXT, 0x0103, OID_SYSTEM, 7);
 
     for (;;)
     {
         DBENCH_BANNER("snmp");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         SnmpAgentV.msg.resp = resp;
         SnmpAgentV.msg.resp_cap = sizeof(resp);
         SnmpAgentV.msg.req = reqget;

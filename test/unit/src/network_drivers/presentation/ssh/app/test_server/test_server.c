@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // app/server.c (RFC 4254 sec 6.5): the file-transfer services the connection protocol starts.
@@ -17,8 +17,8 @@ static uint8_t ssh_app_server_work[16]; // the borrow an entry takes; SshAppServ
 
 // The file-transfer request classifier, reached through the app-server namespace.
 static embed_bool classify_file_transfer_request(uint8_t slot, uint32_t channel, const uint8_t *rtype,
-                                                 uint32_t rtype_len, const uint8_t *payload, size_t len, size_t *off,
-                                                 embed_bool *accept)
+                                                 uint32_t rtype_len, const uint8_t *payload, embed_word len,
+                                                 embed_word *off, embed_bool *accept)
 {
     SshAppServerV.slot = slot;
     SshAppServerV.channel = channel;
@@ -76,12 +76,12 @@ static void sftp_open(uint8_t i, uint32_t channel)
 }
 #endif
 #if PROTOCORE_ENABLE_SSH_SCP
-static void scp_open(uint8_t i, uint32_t channel, const char *cmd, size_t cmd_len)
+static void scp_open(uint8_t i, uint32_t channel, const char *cmd, embed_word cmd_len)
 {
     (void)i;
     s_scp_opens++;
     s_opened_channel = channel;
-    size_t k = 0;
+    embed_word k = 0;
     for (; k < cmd_len && k + 1 < sizeof(s_scp_command); k++)
     {
         s_scp_command[k] = cmd[k];
@@ -130,7 +130,7 @@ void tearDown(void)
 #endif
 }
 
-static size_t put_str(uint8_t *p, size_t off, const char *s, uint32_t n)
+static embed_word put_str(uint8_t *p, embed_word off, const char *s, uint32_t n)
 {
     p[off] = (uint8_t)(n >> 24);
     p[off + 1] = (uint8_t)(n >> 16);
@@ -148,8 +148,8 @@ static size_t put_str(uint8_t *p, size_t off, const char *s, uint32_t n)
 static embed_bool classify(const char *rtype, uint32_t rtype_len, const char *arg, uint32_t arg_len, uint32_t channel)
 {
     uint8_t payload[128];
-    const size_t n = put_str(payload, 0, arg, arg_len);
-    size_t off = 0;
+    const embed_word n = put_str(payload, 0, arg, arg_len);
+    embed_word off = 0;
     embed_bool accept = EMBED_FALSE;
     classify_file_transfer_request(0, channel, (const uint8_t *)rtype, rtype_len, payload, n, &off, &accept);
     return accept;
@@ -197,7 +197,7 @@ static void test_sec6_5_subsystem_without_its_argument_is_not_accepted(void)
 {
     const uint32_t ch = open_session_channel();
     uint8_t payload[4] = {0, 0, 0, 8}; // claims eight bytes that are not there
-    size_t off = 0;
+    embed_word off = 0;
     embed_bool accept = EMBED_FALSE;
     classify_file_transfer_request(0, ch, (const uint8_t *)"subsystem", 9, payload, sizeof(payload), &off, &accept);
     TEST_ASSERT_FALSE(accept);

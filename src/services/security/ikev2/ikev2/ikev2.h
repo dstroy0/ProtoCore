@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -247,15 +247,15 @@ typedef struct
     IkePayloadType next_payload; ///< Next Payload; IKE_PL_NONE ends the chain
     embed_bool critical;         ///< the Critical bit
     const uint8_t *body;         ///< the octets after the generic payload header
-    size_t body_len;
+    embed_word body_len;
 } IkePayload;
 
 /** @brief Forward walk of a message's payload chain (RFC 7296 sec 3.2). */
 typedef struct
 {
     const uint8_t *area;      ///< the payload area: the message plus PROTOCORE_IKE_HDR_LEN
-    size_t len;               ///< octets in that area
-    size_t off;               ///< current offset into @c area
+    embed_word len;           ///< octets in that area
+    embed_word off;           ///< current offset into @c area
     IkePayloadType next_type; ///< type of the payload at @c off; IKE_PL_NONE ends the chain
 } IkePayloadIter;
 
@@ -285,7 +285,7 @@ typedef struct
     uint8_t num_transforms;  ///< Num Transforms
     const uint8_t *spi;      ///< SPI, @c spi_size octets, or nullptr when SPI Size is zero
     const uint8_t *transforms;
-    size_t transforms_len;
+    embed_word transforms_len;
     embed_bool last; ///< Last Substruc was 0: no proposal follows
 } IkeProposalRef;
 
@@ -293,8 +293,8 @@ typedef struct
 typedef struct
 {
     const uint8_t *area;
-    size_t len;
-    size_t off;
+    embed_word len;
+    embed_word off;
 } IkeTransformIter;
 
 /** @brief One Traffic Selector (RFC 7296 sec 3.13.1). */
@@ -306,7 +306,7 @@ typedef struct
     uint16_t end_port;         ///< End Port
     const uint8_t *start_addr; ///< the `Starting Address` field, 4 or 16 octets
     const uint8_t *end_addr;   ///< Ending Address, the same length
-    size_t addr_len;           ///< 4 or 16
+    embed_word addr_len;       ///< 4 or 16
 } IkeTrafficSelector;
 
 /** @brief One Configuration Attribute: a 15-bit type and its value (RFC 7296 sec 3.15.1). */
@@ -321,8 +321,8 @@ typedef struct
 typedef struct
 {
     const uint8_t *area;
-    size_t len;
-    size_t off;
+    embed_word len;
+    embed_word off;
 } IkeCfgAttrIter;
 
 /**
@@ -336,20 +336,20 @@ typedef struct
     uint16_t total;                             ///< Total Fragments; zero until the first fragment sets it
     uint16_t count;                             ///< distinct fragments stored
     embed_bool present[PROTOCORE_IKE_FRAG_MAX]; ///< present[i] holds fragment (i+1)
-    size_t off[PROTOCORE_IKE_FRAG_MAX];         ///< pool offset of fragment (i+1)
-    size_t len[PROTOCORE_IKE_FRAG_MAX];         ///< length of fragment (i+1)
+    embed_word off[PROTOCORE_IKE_FRAG_MAX];     ///< pool offset of fragment (i+1)
+    embed_word len[PROTOCORE_IKE_FRAG_MAX];     ///< length of fragment (i+1)
     uint8_t *pool;                              ///< caller-owned staging buffer
-    size_t pool_cap;
-    size_t pool_used;
+    embed_word pool_cap;
+    embed_word pool_used;
 } IkeFragReasm;
 
 /** @brief Per-key lengths of the SK_* chain, in octets (RFC 7296 sec 2.13, sec 2.14). */
 typedef struct
 {
-    size_t sk_d; ///< SK_d: the PRF's preferred key length
-    size_t sk_a; ///< SK_ai / SK_ar: the integrity key length, zero for an AEAD cipher
-    size_t sk_e; ///< SK_ei / SK_er: the cipher key plus any AEAD salt
-    size_t sk_p; ///< SK_pi / SK_pr: the PRF's preferred key length
+    embed_word sk_d; ///< SK_d: the PRF's preferred key length
+    embed_word sk_a; ///< SK_ai / SK_ar: the integrity key length, zero for an AEAD cipher
+    embed_word sk_e; ///< SK_ei / SK_er: the cipher key plus any AEAD salt
+    embed_word sk_p; ///< SK_pi / SK_pr: the PRF's preferred key length
 } IkeKeyLengths;
 
 /** @brief The seven keys taken in order from prf+ (RFC 7296 sec 2.14). */
@@ -362,10 +362,10 @@ typedef struct
     uint8_t sk_er[PROTOCORE_IKE_SK_MAX];
     uint8_t sk_pi[PROTOCORE_IKE_SK_MAX];
     uint8_t sk_pr[PROTOCORE_IKE_SK_MAX];
-    size_t sk_d_len; ///< valid octets in sk_d
-    size_t sk_a_len; ///< valid octets in sk_ai / sk_ar
-    size_t sk_e_len; ///< valid octets in sk_ei / sk_er
-    size_t sk_p_len; ///< valid octets in sk_pi / sk_pr
+    embed_word sk_d_len; ///< valid octets in sk_d
+    embed_word sk_a_len; ///< valid octets in sk_ai / sk_ar
+    embed_word sk_e_len; ///< valid octets in sk_ei / sk_er
+    embed_word sk_p_len; ///< valid octets in sk_pi / sk_pr
 } IkeKeyMaterial;
 
 /** @brief The four transforms negotiated for an IKE SA (RFC 7296 sec 2.13). */
@@ -400,9 +400,9 @@ typedef struct
     IkeProposalRef proposal; ///< the first proposal of SAi1 or SAr1
     uint16_t dh_group;       ///< Diffie-Hellman Group Num from the KE payload
     const uint8_t *ke_data;  ///< Key Exchange Data
-    size_t ke_len;
+    embed_word ke_len;
     const uint8_t *nonce; ///< Ni or Nr data
-    size_t nonce_len;
+    embed_word nonce_len;
 } IkeSaInitMsg;
 
 /** @brief Handshake context: the SA under construction and what the next step signs over. */
@@ -426,7 +426,7 @@ typedef struct
 {
     uint16_t dh_group;      ///< Diffie-Hellman Group Num
     const uint8_t *ke_data; ///< Key Exchange Data
-    size_t ke_len;
+    embed_word ke_len;
 } IkeKeRef;
 
 /** @brief A decoded Identification payload (RFC 7296 sec 3.5). */
@@ -434,7 +434,7 @@ typedef struct
 {
     IkeIdType id_type;      ///< ID Type
     const uint8_t *id_data; ///< Identification Data
-    size_t id_len;
+    embed_word id_len;
 } IkeIdRef;
 
 /** @brief A decoded Authentication payload (RFC 7296 sec 3.8). */
@@ -442,7 +442,7 @@ typedef struct
 {
     IkeAuthMethod auth_method; ///< Auth Method
     const uint8_t *auth_data;  ///< Authentication Data
-    size_t auth_len;
+    embed_word auth_len;
 } IkeAuthRef;
 
 /** @brief A decoded Notify payload (RFC 7296 sec 3.10). */
@@ -453,7 +453,7 @@ typedef struct
     uint16_t notify_type;    ///< Notify Message Type
     const uint8_t *spi;      ///< SPI, or nullptr when SPI Size is zero
     const uint8_t *data;     ///< Notification Data
-    size_t data_len;
+    embed_word data_len;
 } IkeNotifyRef;
 
 /** @brief A decoded Delete payload (RFC 7296 sec 3.11). */
@@ -472,7 +472,7 @@ typedef struct
     uint16_t total;    ///< Total Fragments, zero for an unfragmented Encrypted payload
     const uint8_t *iv; ///< Initialization Vector
     const uint8_t *ct; ///< Ciphertext
-    size_t ct_len;
+    embed_word ct_len;
     const uint8_t *icv; ///< Integrity Checksum Data
 } IkeSkRef;
 
@@ -481,7 +481,7 @@ typedef struct
 {
     IkeCfgType cfg_type;  ///< CFG Type
     const uint8_t *attrs; ///< the Configuration Attribute area
-    size_t attrs_len;
+    embed_word attrs_len;
 } IkeCpRef;
 
 /** @brief The inner payload chain of an Encrypted payload (RFC 7296 sec 3.14). */
@@ -489,21 +489,21 @@ typedef struct
 {
     IkePayloadType first_inner_type; ///< the Encrypted payload's Next Payload
     const uint8_t *inner;            ///< the decrypted chain, inside the caller's message buffer
-    size_t inner_len;
+    embed_word inner_len;
 } IkeInnerRef;
 
 /** @brief Where a build, a hash or a signature writes. */
 typedef struct
 {
-    uint8_t *buf; ///< the octets a call writes
-    size_t cap;   ///< room there; prf+ and child_keymat fill it exactly
+    uint8_t *buf;   ///< the octets a call writes
+    embed_word cap; ///< room there; prf+ and child_keymat fill it exactly
 } IkeOutArgs;
 
 /** @brief The octets a parse reads: a whole message, or one payload body (RFC 7296 sec 3.2). */
 typedef struct
 {
     const uint8_t *msg; ///< a message, a payload body, or an attribute area
-    size_t len;
+    embed_word len;
 } IkeWireArgs;
 
 /** @brief The generic payload header a build writes, and the payload's own variable field (sec 3.2). */
@@ -512,7 +512,7 @@ typedef struct
     IkePayloadType next_payload; ///< Next Payload: the type of the payload that follows this one
     embed_bool critical;         ///< the Critical bit
     const uint8_t *data;         ///< this payload's variable field, named per payload by each call
-    size_t data_len;
+    embed_word data_len;
 } IkePayloadArgs;
 
 /** @brief The Proposal Substructure a build encodes, and the SPIs a Notify or Delete names (sec 3.3.1). */
@@ -532,11 +532,11 @@ typedef struct
 {
     uint16_t dh_group;       ///< Diffie-Hellman Group Num
     const uint8_t *our_priv; ///< our ephemeral private value
-    size_t our_priv_len;     ///< its length; 32 for group 31
+    embed_word our_priv_len; ///< its length; 32 for group 31
     const uint8_t *our_pub;  ///< our Key Exchange Data
-    size_t our_pub_len;      ///< its length; 32 for group 31
+    embed_word our_pub_len;  ///< its length; 32 for group 31
     const uint8_t *peer_pub; ///< the peer's Key Exchange Data
-    size_t peer_pub_len;     ///< its length
+    embed_word peer_pub_len; ///< its length
 } IkeKeArgs;
 
 /** @brief The identity: the ID payload's fields and its signed remainder (sec 3.5, 3.6, 2.15). */
@@ -544,7 +544,7 @@ typedef struct
 {
     IkeIdType id_type;      ///< ID Type
     const uint8_t *id_body; ///< RestOfInitIDPayload / RestOfRespIDPayload: the ID payload body
-    size_t id_body_len;
+    embed_word id_body_len;
     uint8_t cert_encoding; ///< Cert Encoding for a CERT or CERTREQ payload (sec 3.6)
 } IkeIdArgs;
 
@@ -553,17 +553,17 @@ typedef struct
 {
     IkeAuthMethod auth_method; ///< Auth Method (sec 3.8)
     const uint8_t *psk;        ///< the Shared Secret
-    size_t psk_len;
+    embed_word psk_len;
     const uint8_t *real_msg; ///< RealMessage1 when the initiator signs, RealMessage2 when the responder does
-    size_t real_len;
+    embed_word real_len;
     const uint8_t *peer_nonce; ///< NonceRData when the initiator signs, NonceIData when the responder does
-    size_t peer_nonce_len;
+    embed_word peer_nonce_len;
     const uint8_t *sk_p; ///< SK_pi when the initiator signs, SK_pr when the responder does
-    size_t sk_p_len;
-    uint8_t *scratch;   ///< where the call assembles the signed octets
-    size_t scratch_cap; ///< room there: real_len + peer_nonce_len + PROTOCORE_IKE_AUTH_LEN
-    const uint8_t *sig; ///< the signature a verify judges
-    size_t sig_len;
+    embed_word sk_p_len;
+    uint8_t *scratch;       ///< where the call assembles the signed octets
+    embed_word scratch_cap; ///< room there: real_len + peer_nonce_len + PROTOCORE_IKE_AUTH_LEN
+    const uint8_t *sig;     ///< the signature a verify judges
+    embed_word sig_len;
     const uint8_t *priv;  ///< the P-256 private scalar a sign uses
     const uint8_t *pub;   ///< the peer's P-256 public point
     const uint8_t *rsa_n; ///< the peer's RSA modulus, 256 octets big endian
@@ -576,14 +576,14 @@ typedef struct
     uint16_t notify_type;  ///< Notify Message Type
     uint8_t version;       ///< the VersionIDofSecret, which names the secret that made a cookie
     const uint8_t *secret; ///< the responder's current secret
-    size_t secret_len;
+    embed_word secret_len;
     const uint8_t *ni; ///< Ni: the initiator's nonce data
-    size_t ni_len;
+    embed_word ni_len;
     const uint8_t *ipi; ///< IPi: the initiator's source address octets
-    size_t ipi_len;
+    embed_word ipi_len;
     const uint8_t *spii;   ///< SPIi: the initiator's SPI
     const uint8_t *cookie; ///< the cookie a verify judges or a build carries
-    size_t cookie_len;
+    embed_word cookie_len;
 } IkeNotifyArgs;
 
 /** @brief The Traffic Selectors a build encodes and the one a get names (RFC 7296 sec 3.13). */
@@ -606,19 +606,19 @@ typedef struct
 typedef struct
 {
     uint8_t *msg;        ///< an SK-framed message an open verifies and decrypts in place
-    size_t msg_len;      ///< octets received in it
+    embed_word msg_len;  ///< octets received in it
     const uint8_t *key;  ///< the cipher key: SK_ei or SK_er, salt excluded (RFC 5282 sec 7.1)
     const uint8_t *salt; ///< the implicit nonce half (RFC 5282 sec 4)
     const uint8_t *iv;   ///< Initialization Vector, the explicit nonce half
-    size_t iv_len;       ///< its length as the negotiated transform defines it
+    embed_word iv_len;   ///< its length as the negotiated transform defines it
     const uint8_t *ct;   ///< Ciphertext
-    size_t ct_len;
+    embed_word ct_len;
     const uint8_t *icv; ///< Integrity Checksum Data
-    size_t icv_len;     ///< its length as the negotiated transform defines it
+    embed_word icv_len; ///< its length as the negotiated transform defines it
     const uint8_t *aad; ///< associated data: the header through the Encrypted payload's own header
-    size_t aad_len;
+    embed_word aad_len;
     const uint8_t *pt; ///< the plaintext a seal encrypts
-    size_t pt_len;
+    embed_word pt_len;
 } IkeSkArgs;
 
 /** @brief The Encrypted Fragment counters and the chunk a reassembler stages (RFC 7383 sec 2.5, 2.6). */
@@ -628,7 +628,7 @@ typedef struct
     uint16_t total;       ///< Total Fragments
     IkeFragReasm *reasm;  ///< the reassembly a call acts on
     const uint8_t *chunk; ///< one fragment's decrypted content
-    size_t chunk_len;
+    embed_word chunk_len;
 } IkeFragArgs;
 
 /** @brief The key schedule's inputs and outputs (RFC 7296 sec 2.13, 2.14, 2.17, 2.18). */
@@ -638,19 +638,19 @@ typedef struct
     IkeKeyLengths *lens;    ///< in: the per-key lengths a derive uses; out: what suite_keylengths computed
     IkeKeyMaterial *keys;   ///< where a derive writes the seven SK_* keys
     const uint8_t *prf_key; ///< K for a bare prf+ call
-    size_t prf_key_len;
+    embed_word prf_key_len;
     const uint8_t *seed; ///< S for a bare prf+ call
-    size_t seed_len;
+    embed_word seed_len;
     const uint8_t *dh_secret; ///< g^ir; nullptr in a Child SA derivation without a new exchange
-    size_t dh_len;
+    embed_word dh_len;
     const uint8_t *ni; ///< Ni, stripped of its payload header
-    size_t ni_len;
+    embed_word ni_len;
     const uint8_t *nr; ///< Nr, stripped of its payload header
-    size_t nr_len;
+    embed_word nr_len;
     const uint8_t *spi_i; ///< SPIi of the SA that the call keys
     const uint8_t *spi_r; ///< SPIr of the SA that the call keys
     const uint8_t *sk_d;  ///< SK_d: the old SA's for a rekey, this SA's for a Child SA
-    size_t sk_d_len;
+    embed_word sk_d_len;
 } IkeKeyArgs;
 
 /** @brief What a whole-message build stamps into the header and wraps (sec 3.1, sec 3.14). */
@@ -663,7 +663,7 @@ typedef struct
     uint32_t length;                 ///< the Length a patch writes into an already-built header
     IkePayloadType first_inner_type; ///< the Encrypted payload's Next Payload
     const uint8_t *inner;            ///< the chained inner payloads to encrypt
-    size_t inner_len;
+    embed_word inner_len;
 } IkeMsgArgs;
 
 /** @brief The walks a caller owns. Thus nested walks do not share one cursor (RFC 7296 sec 3.2). */
@@ -683,7 +683,7 @@ typedef struct
     IkeHandshake *hs;         ///< the handshake a driver step advances
     const uint8_t *our_spi;   ///< the SPI this side chose
     const uint8_t *our_nonce; ///< the nonce this side sends
-    size_t our_nonce_len;
+    embed_word our_nonce_len;
 } IkeSessionArgs;
 
 /**
@@ -925,7 +925,7 @@ typedef struct
     IkeWalkArgs walk;     ///< the caller-owned walks (sec 3.2)
     IkeSessionArgs sess;  ///< the SA or handshake a call acts on (sec 1.2)
     embed_bool ok;
-    size_t n;
+    embed_word n;
     uint8_t u8;
     IkePayload payload;
     IkeProposalRef proposal;

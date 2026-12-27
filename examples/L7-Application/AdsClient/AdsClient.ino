@@ -85,7 +85,7 @@ static AdsRequest next_request()
 }
 
 // Send one framed request, read one AMS/TCP-framed reply. Returns the total reply length.
-static size_t exchange(int cid, size_t reqlen)
+static embed_word exchange(int cid, embed_word reqlen)
 {
     if (reqlen == 0)
     {
@@ -99,7 +99,7 @@ static size_t exchange(int cid, size_t reqlen)
     {
         return 0;
     }
-    size_t got = 0;
+    embed_word got = 0;
     uint32_t deadline = millis() + 3000;
     // Read the 6-octet AMS/TCP header first (reserved(2) + length(4)).
     while (got < ADS_AMSTCP_HDR_LEN && millis() < deadline)
@@ -121,7 +121,7 @@ static size_t exchange(int cid, size_t reqlen)
     }
     uint32_t frame =
         (uint32_t)c_resp[2] | ((uint32_t)c_resp[3] << 8) | ((uint32_t)c_resp[4] << 16) | ((uint32_t)c_resp[5] << 24);
-    size_t total = ADS_AMSTCP_HDR_LEN + frame;
+    embed_word total = ADS_AMSTCP_HDR_LEN + frame;
     if (frame < ADS_AMS_HDR_LEN || total > sizeof(c_resp))
     {
         return 0;
@@ -165,7 +165,7 @@ static void run_client(const char *host)
 
     AdsRequest r;
     AdsAmsHeader h;
-    size_t n;
+    embed_word n;
 
     // 1) ReadDeviceInfo.
     r = next_request();

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -90,7 +90,7 @@ static const uint8_t RSN_ELEMENT[PROTOCORE_RSN_ELEMENT_LEN] = {
     0, // no capability
 };
 
-static void rsn_copy(uint8_t *to, const uint8_t *from, size_t len)
+static void rsn_copy(uint8_t *to, const uint8_t *from, embed_word len)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = len);
 }
@@ -111,8 +111,8 @@ static void rsn_wr16(uint8_t *to, uint16_t value)
 // ---------------------------------------------------------------------------
 
 // One output block of PBKDF2 (RFC 8018 sec 5.2) with HMAC-SHA-1, in RsnLink::block.
-static void rsn_password_block(RsnLink *link, const uint8_t *password, size_t password_len, const uint8_t *name,
-                               size_t name_len, const uint8_t *number)
+static void rsn_password_block(RsnLink *link, const uint8_t *password, embed_word password_len, const uint8_t *name,
+                               embed_word name_len, const uint8_t *number)
 {
     sha1.hmac_begin(link->work, password, password_len);
     sha1.take(link->work, name, name_len);
@@ -143,18 +143,19 @@ static uint8_t rsn_digit(char digit)
     return (letter >= 'a' && letter <= 'f') ? (uint8_t)(letter - 'a' + 10) : 16u;
 }
 
-embed_bool protocore_rsn_password(RsnLink *link, const char *password, const uint8_t *name, size_t name_len,
+embed_bool protocore_rsn_password(RsnLink *link, const char *password, const uint8_t *name, embed_word name_len,
                                   uint8_t *pmk)
 {
     // The number of a block of PBKDF2, big endian
     static const uint8_t numbers[2][sizeof(uint32_t)] = {{0u, 0u, 0u, 1u}, {0u, 0u, 0u, 2u}};
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = password, .cap = PROTOCORE_RSN_KEY_TEXT_LEN + 1u);
+    const embed_word len =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = password, .cap = PROTOCORE_RSN_KEY_TEXT_LEN + 1u);
 
     if (len == PROTOCORE_RSN_KEY_TEXT_LEN)
     {
         // Sec J.4: 64 hexadecimal digits are the key itself
         embed_bool good = EMBED_TRUE;
-        for (size_t at = 0u; at < PROTOCORE_RSN_PMK_LEN; at++)
+        for (embed_word at = 0u; at < PROTOCORE_RSN_PMK_LEN; at++)
         {
             const uint8_t high = rsn_digit(password[2u * at]);
             const uint8_t low = rsn_digit(password[(2u * at) + 1u]);
@@ -181,9 +182,9 @@ embed_bool protocore_rsn_password(RsnLink *link, const char *password, const uin
 }
 
 // True where the @p len octets at @p left come before those at @p right. Both are public.
-static embed_bool rsn_before(const uint8_t *left, const uint8_t *right, size_t len)
+static embed_bool rsn_before(const uint8_t *left, const uint8_t *right, embed_word len)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
 
     while (at < len && left[at] == right[at])
     {
@@ -203,8 +204,8 @@ static void rsn_pairwise_make(RsnLink *link)
 
     for (uint8_t count = 0u; (count * IDEMIP_SHA1_LEN) < sizeof(RsnPairwise); count++)
     {
-        const size_t at = (size_t)count * IDEMIP_SHA1_LEN;
-        const size_t left = sizeof(RsnPairwise) - at;
+        const embed_word at = (embed_word)count * IDEMIP_SHA1_LEN;
+        const embed_word left = sizeof(RsnPairwise) - at;
 
         sha1.hmac_begin(link->work, link->pmk, PROTOCORE_RSN_PMK_LEN);
         // Explicit cast keeps the octets of the label
@@ -222,7 +223,7 @@ static void rsn_pairwise_make(RsnLink *link)
 
 // The integrity code of a frame: HMAC-SHA-1-128 with zeros in the place of the code (sec 12.7.2). It stays in the
 // working set until the next hash.
-static const uint8_t *rsn_mic(RsnLink *link, const uint8_t *confirm, const uint8_t *frame, size_t len)
+static const uint8_t *rsn_mic(RsnLink *link, const uint8_t *confirm, const uint8_t *frame, embed_word len)
 {
     static const uint8_t zeros[RSN_MIC_LEN] = {0u};
 
@@ -242,24 +243,25 @@ void protocore_rsn_element(uint8_t *element)
     rsn_copy(element, RSN_ELEMENT, PROTOCORE_RSN_ELEMENT_LEN);
 }
 
-const uint8_t *protocore_rsn_find(const uint8_t *elements, size_t len, uint8_t id)
+const uint8_t *protocore_rsn_find(const uint8_t *elements, embed_word len, uint8_t id)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
 
     // Sec 9.4.2.1: an element has its identifier, its length, and then as many octets
-    while (len - at >= 2u && (size_t)elements[at + 1u] + 2u <= len - at)
+    while (len - at >= 2u && (embed_word)elements[at + 1u] + 2u <= len - at)
     {
         if (elements[at] == id)
         {
             return elements + at;
         }
-        at += (size_t)elements[at + 1u] + 2u;
+        at += (embed_word)elements[at + 1u] + 2u;
     }
     return NULL;
 }
 
 // Reads a list of suites at *at, and says if @p wanted is in it. False in *good for a list that passes the element.
-static embed_bool rsn_suite_listed(const uint8_t *element, size_t len, size_t *at, uint32_t wanted, embed_bool *good)
+static embed_bool rsn_suite_listed(const uint8_t *element, embed_word len, embed_word *at, uint32_t wanted,
+                                   embed_bool *good)
 {
     embed_bool found = EMBED_FALSE;
 
@@ -269,14 +271,14 @@ static embed_bool rsn_suite_listed(const uint8_t *element, size_t len, size_t *a
         return EMBED_FALSE;
     }
     // Sec 9.4.2.24: the least significant octet of a count is first
-    const size_t count = (size_t)element[*at] | ((size_t)element[*at + 1u] << 8);
+    const embed_word count = (embed_word)element[*at] | ((embed_word)element[*at + 1u] << 8);
     *at += 2u;
     if (count == 0u || count > (len - *at) / RSN_SUITE_LEN)
     {
         *good = EMBED_FALSE;
         return EMBED_FALSE;
     }
-    for (size_t number = 0u; number < count; number++)
+    for (embed_word number = 0u; number < count; number++)
     {
         found = found || rsn_rd(element + *at, MMGR_ENDIAN_32) == wanted;
         *at += RSN_SUITE_LEN;
@@ -284,13 +286,13 @@ static embed_bool rsn_suite_listed(const uint8_t *element, size_t len, size_t *a
     return found;
 }
 
-embed_bool protocore_rsn_offer(const uint8_t *element, size_t len, RsnOffer *offer)
+embed_bool protocore_rsn_offer(const uint8_t *element, embed_word len, RsnOffer *offer)
 {
     embed_bool good = EMBED_TRUE;
-    size_t at = 2u + 2u + RSN_SUITE_LEN;
+    embed_word at = 2u + 2u + RSN_SUITE_LEN;
 
     // The element, its length and its version, which is 1. This station needs each field up to the methods.
-    if (len < at || element[0] != PROTOCORE_RSN_ELEMENT_ID || (size_t)element[1] + 2u != len || element[2] != 1u ||
+    if (len < at || element[0] != PROTOCORE_RSN_ELEMENT_ID || (embed_word)element[1] + 2u != len || element[2] != 1u ||
         element[3] != 0u)
     {
         return EMBED_FALSE;
@@ -336,10 +338,10 @@ void protocore_rsn_end(RsnLink *link)
 
 // Writes the answer to a frame, with its replay counter and the integrity code under @p confirm.
 static RsnAction rsn_answer(RsnLink *link, uint16_t info, const uint8_t *replay, const uint8_t *nonce,
-                            const uint8_t *data, size_t data_len, const uint8_t *confirm)
+                            const uint8_t *data, embed_word data_len, const uint8_t *confirm)
 {
     uint8_t *const reply = link->reply;
-    const size_t len = RSN_AT_DATA + data_len;
+    const embed_word len = RSN_AT_DATA + data_len;
 
     mmgr_buf_zero(reply, PROTOCORE_RSN_FRAME_LEN);
     reply[RSN_AT_VERSION] = RSN_VERSION_SENT;
@@ -381,15 +383,15 @@ static RsnAction rsn_take_first(RsnLink *link, const uint8_t *frame, const uint8
 
 // Reads the key data after its unwrap: the group key, and the RSN element of the access point where @p element_seen is
 // not NULL. False for key data with a fault.
-static embed_bool rsn_key_data_read(RsnLink *link, size_t len, const uint8_t *frame, embed_bool *element_seen)
+static embed_bool rsn_key_data_read(RsnLink *link, embed_word len, const uint8_t *frame, embed_bool *element_seen)
 {
-    size_t at = 0u;
+    embed_word at = 0u;
 
     link->fresh_group.present = EMBED_FALSE;
     while (len - at >= 2u)
     {
         const uint8_t *const entry = link->key_data + at;
-        const size_t entry_len = entry[1];
+        const embed_word entry_len = entry[1];
 
         if (entry[0] == RSN_VENDOR_ID && entry_len == 0u)
         {
@@ -434,7 +436,7 @@ static embed_bool rsn_key_data_take(RsnLink *link, const uint8_t *frame, const u
                                     embed_bool *element_seen)
 {
     // Explicit cast narrows the 16 bits that the call reads
-    const size_t wrapped = (size_t)rsn_rd(frame + RSN_AT_DATA_LENGTH, MMGR_ENDIAN_16);
+    const embed_word wrapped = (embed_word)rsn_rd(frame + RSN_AT_DATA_LENGTH, MMGR_ENDIAN_16);
     const embed_bool good =
         protocore_rsn_unwrap(&link->unwrap, encrypt, frame + RSN_AT_DATA, wrapped, link->key_data) &&
         rsn_key_data_read(link, wrapped - PROTOCORE_RSN_UNWRAP_CHECK_LEN, frame, element_seen);
@@ -474,7 +476,7 @@ static RsnAction rsn_take_group(RsnLink *link, const uint8_t *frame)
                       0u, link->pairwise.confirm);
 }
 
-RsnAction protocore_rsn_take(RsnLink *link, const uint8_t *frame, size_t len, const uint8_t *nonce)
+RsnAction protocore_rsn_take(RsnLink *link, const uint8_t *frame, embed_word len, const uint8_t *nonce)
 {
     if (!link->begun || len < RSN_AT_DATA || frame[RSN_AT_TYPE] != RSN_TYPE_KEY ||
         frame[RSN_AT_DESCRIPTOR] != RSN_DESCRIPTOR_RSN)
@@ -482,8 +484,8 @@ RsnAction protocore_rsn_take(RsnLink *link, const uint8_t *frame, size_t len, co
         return RSN_NOTHING;
     }
     // The radio can give octets after the end of the frame. The integrity code covers the frame alone.
-    const size_t frame_len = (size_t)rsn_rd(frame + RSN_AT_LENGTH, MMGR_ENDIAN_16) + RSN_HEADER_LEN;
-    const size_t data_len = (size_t)rsn_rd(frame + RSN_AT_DATA_LENGTH, MMGR_ENDIAN_16);
+    const embed_word frame_len = (embed_word)rsn_rd(frame + RSN_AT_LENGTH, MMGR_ENDIAN_16) + RSN_HEADER_LEN;
+    const embed_word data_len = (embed_word)rsn_rd(frame + RSN_AT_DATA_LENGTH, MMGR_ENDIAN_16);
     if (frame_len > len || frame_len < RSN_AT_DATA || data_len != frame_len - RSN_AT_DATA)
     {
         return RSN_NOTHING;

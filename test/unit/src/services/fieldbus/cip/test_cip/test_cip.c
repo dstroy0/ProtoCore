@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the CIP message codec (services/fieldbus/cip/cip.h).
@@ -74,7 +74,7 @@ void test_identity_vendor_id_request(void)
     CipV.build_get_attr_single_args.instance_id = 0x0001u;
     CipV.build_get_attr_single_args.attribute_id = 0x0001u;
     Cip.build_get_attr_single(cip_work);
-    size_t n = CipV.n;
+    embed_word n = CipV.n;
     TEST_ASSERT_EQUAL_size_t(8u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 8);
     TEST_ASSERT_EQUAL_HEX8(0xEEu, buf[8]);
@@ -90,7 +90,7 @@ void test_get_attributes_all_has_no_attribute_segment(void)
     CipV.build_get_attr_all_args.class_id = 0x0001u;
     CipV.build_get_attr_all_args.instance_id = 0x0001u;
     Cip.build_get_attr_all(cip_work);
-    size_t n = CipV.n;
+    embed_word n = CipV.n;
     TEST_ASSERT_EQUAL_size_t(6u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 6);
 }
@@ -108,7 +108,7 @@ void test_wide_ids_use_the_sixteen_bit_segment_form(void)
     CipV.build_epath_args.attribute_id = 0x0001u;
     CipV.build_epath_args.with_attribute = EMBED_TRUE;
     Cip.build_epath(cip_work);
-    size_t n = CipV.n;
+    embed_word n = CipV.n;
     static const uint8_t WIDE_CLASS[8] = {0x21, 0x00, 0x00, 0x01, 0x24, 0x01, 0x30, 0x01};
     TEST_ASSERT_EQUAL_size_t(8u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WIDE_CLASS, epath, 8);
@@ -155,7 +155,7 @@ void test_epath_is_always_word_aligned(void)
             CipV.build_epath_args.attribute_id = 5;
             CipV.build_epath_args.with_attribute = EMBED_TRUE;
             Cip.build_epath(cip_work);
-            size_t n = CipV.n;
+            embed_word n = CipV.n;
             TEST_ASSERT_TRUE(n != 0u);
             TEST_ASSERT_EQUAL_size_t(0u, n % 2u);
 
@@ -168,7 +168,7 @@ void test_epath_is_always_word_aligned(void)
             CipV.build_request_args.data = NULL;
             CipV.build_request_args.data_len = 0;
             Cip.build_request(cip_work);
-            size_t r = CipV.n;
+            embed_word r = CipV.n;
             TEST_ASSERT_EQUAL_size_t(2u + n, r);
             TEST_ASSERT_EQUAL_UINT8((uint8_t)(n / 2u), req[1]); // path size is in words, not octets
         }
@@ -189,7 +189,7 @@ void test_set_attribute_single_appends_the_value(void)
     CipV.build_set_attr_single_args.value = VALUE;
     CipV.build_set_attr_single_args.value_len = sizeof(VALUE);
     Cip.build_set_attr_single(cip_work);
-    size_t n = CipV.n;
+    embed_word n = CipV.n;
     static const uint8_t WANT[13] = {0x10, 0x03, 0x20, 0x01, 0x24, 0x01, 0x30, 0x07, 0x04, 'A', 'C', 'M', 'E'};
     TEST_ASSERT_EQUAL_size_t(13u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 13);
@@ -460,7 +460,7 @@ void test_service_and_reply_service_differ_only_by_the_reply_bit(void)
     CipV.build_get_attr_single_args.instance_id = 0x0001u;
     CipV.build_get_attr_single_args.attribute_id = 0x0001u;
     Cip.build_get_attr_single(cip_work);
-    size_t n = CipV.n;
+    embed_word n = CipV.n;
     TEST_ASSERT_EQUAL_size_t(8u, n);
 
     uint8_t resp[8];

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -311,7 +311,7 @@ void protocore_cia402_pack_command(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Cia402V.pack_command_args.buf;
-    size_t cap = Cia402V.pack_command_args.cap;
+    embed_word cap = Cia402V.pack_command_args.cap;
     uint16_t controlword = Cia402V.pack_command_args.controlword;
     int32_t target = Cia402V.pack_command_args.target;
 
@@ -320,7 +320,7 @@ void protocore_cia402_pack_command(const uint8_t *work)
         Cia402V.n = 0;
         return;
     }
-    size_t p = EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf, .val = controlword, .width = MMGR_ENDIAN_16);
+    embed_word p = EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf, .val = controlword, .width = MMGR_ENDIAN_16);
     p += EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = buf + p, .val = (uint32_t)target, .width = MMGR_ENDIAN_32);
     Cia402V.n = p; // 6
 }
@@ -329,7 +329,7 @@ void protocore_cia402_unpack_status(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = Cia402V.unpack_status_args.buf;
-    size_t len = Cia402V.unpack_status_args.len;
+    embed_word len = Cia402V.unpack_status_args.len;
     uint16_t *statusword = Cia402V.unpack_status_args.statusword;
     int32_t *actual = Cia402V.unpack_status_args.actual;
 

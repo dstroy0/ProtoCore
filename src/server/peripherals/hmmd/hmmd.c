@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -112,7 +112,7 @@ static void hmmd_parse_report(const uint8_t *work)
 {
     (void)work;
     const uint8_t *f = Hmmd.parse_report_args.frame;
-    size_t len = Hmmd.parse_report_args.len;
+    embed_word len = Hmmd.parse_report_args.len;
     HmmdReport *out = Hmmd.parse_report_args.out;
 
     if (!f || !out || len != PROTOCORE_HMMD_FRAME_MAX)
@@ -258,23 +258,23 @@ static void hmmd_cmd_build(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Hmmd.cmd_build_args.buf;
-    size_t cap = Hmmd.cmd_build_args.cap;
+    embed_word cap = Hmmd.cmd_build_args.cap;
     uint16_t word = Hmmd.cmd_build_args.word;
     const uint8_t *value = Hmmd.cmd_build_args.value;
-    size_t vlen = Hmmd.cmd_build_args.vlen;
+    embed_word vlen = Hmmd.cmd_build_args.vlen;
 
     if (vlen && !value)
     {
         Hmmd.n = 0;
         return;
     }
-    size_t need = 4 + 2 + 2 + vlen + 4;
+    embed_word need = 4 + 2 + 2 + vlen + 4;
     if (!buf || cap < need)
     {
         Hmmd.n = 0;
         return;
     }
-    size_t i = 0;
+    embed_word i = 0;
     for (int k = 0; k < 4; k++)
     {
         buf[i++] = CMD_HDR[k];
@@ -284,7 +284,7 @@ static void hmmd_cmd_build(const uint8_t *work)
     buf[i++] = (uint8_t)(dl >> 8);
     buf[i++] = (uint8_t)(word & 0xFF);
     buf[i++] = (uint8_t)(word >> 8);
-    for (size_t k = 0; k < vlen; k++)
+    for (embed_word k = 0; k < vlen; k++)
     {
         buf[i++] = value[k];
     }
@@ -299,7 +299,7 @@ static void hmmd_cmd_open(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Hmmd.cmd_open_args.buf;
-    size_t cap = Hmmd.cmd_open_args.cap;
+    embed_word cap = Hmmd.cmd_open_args.cap;
 
     static const uint8_t v[2] = {0x01, 0x00}; // value 0x0001
     Hmmd.cmd_build_args.buf = buf;
@@ -314,7 +314,7 @@ static void hmmd_cmd_close(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Hmmd.cmd_close_args.buf;
-    size_t cap = Hmmd.cmd_close_args.cap;
+    embed_word cap = Hmmd.cmd_close_args.cap;
 
     Hmmd.cmd_build_args.buf = buf;
     Hmmd.cmd_build_args.cap = cap;
@@ -328,7 +328,7 @@ static void hmmd_cmd_read_firmware(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Hmmd.cmd_read_firmware_args.buf;
-    size_t cap = Hmmd.cmd_read_firmware_args.cap;
+    embed_word cap = Hmmd.cmd_read_firmware_args.cap;
 
     Hmmd.cmd_build_args.buf = buf;
     Hmmd.cmd_build_args.cap = cap;
@@ -342,7 +342,7 @@ static void hmmd_cmd_read_serial(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Hmmd.cmd_read_serial_args.buf;
-    size_t cap = Hmmd.cmd_read_serial_args.cap;
+    embed_word cap = Hmmd.cmd_read_serial_args.cap;
 
     Hmmd.cmd_build_args.buf = buf;
     Hmmd.cmd_build_args.cap = cap;
@@ -356,7 +356,7 @@ static void hmmd_cmd_read_config(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Hmmd.cmd_read_config_args.buf;
-    size_t cap = Hmmd.cmd_read_config_args.cap;
+    embed_word cap = Hmmd.cmd_read_config_args.cap;
 
     Hmmd.cmd_build_args.buf = buf;
     Hmmd.cmd_build_args.cap = cap;
@@ -370,9 +370,9 @@ static void hmmd_cmd_read_register(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = Hmmd.cmd_read_register_args.buf;
-    size_t cap = Hmmd.cmd_read_register_args.cap;
+    embed_word cap = Hmmd.cmd_read_register_args.cap;
     const uint8_t *value = Hmmd.cmd_read_register_args.value;
-    size_t vlen = Hmmd.cmd_read_register_args.vlen;
+    embed_word vlen = Hmmd.cmd_read_register_args.vlen;
 
     Hmmd.cmd_build_args.buf = buf;
     Hmmd.cmd_build_args.cap = cap;
@@ -388,7 +388,7 @@ static void hmmd_parse_ack(const uint8_t *work)
 {
     (void)work;
     const uint8_t *f = Hmmd.parse_ack_args.frame;
-    size_t len = Hmmd.parse_ack_args.len;
+    embed_word len = Hmmd.parse_ack_args.len;
     HmmdAck *out = Hmmd.parse_ack_args.out;
 
     // layout: four header bytes, two length bytes, two command-word bytes, optional data, four footer bytes
@@ -402,7 +402,7 @@ static void hmmd_parse_ack(const uint8_t *work)
         Hmmd.ok = EMBED_FALSE;
         return;
     }
-    size_t dl = (size_t)rd16(f + 4); // command word + data
+    embed_word dl = (embed_word)rd16(f + 4); // command word + data
     if (dl < 2 || len != 4 + 2 + dl + 4)
     {
         Hmmd.ok = EMBED_FALSE;
@@ -449,8 +449,8 @@ static void hmmd_poll(uint8_t *work)
 {
 
     embed_bool fresh = EMBED_FALSE;
-    size_t n = protocore_uart_read((uint8_t)PROTOCORE_HMMD_UART, HMMD_CTX(work)->rx, sizeof(HMMD_CTX(work)->rx), 0);
-    for (size_t i = 0; i < n; i++)
+    embed_word n = protocore_uart_read((uint8_t)PROTOCORE_HMMD_UART, HMMD_CTX(work)->rx, sizeof(HMMD_CTX(work)->rx), 0);
+    for (embed_word i = 0; i < n; i++)
     {
         HmmdReport r;
         Hmmd.stream_push_args.s = &HMMD_CTX(work)->stream;

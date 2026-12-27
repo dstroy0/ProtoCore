@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NTCIP transportation-device object identifiers
@@ -28,10 +28,10 @@ void tearDown(void)
 // 1.3.6.1.4.1 = enterprises, .1206 = NEMA, .4.2 = the transportation-device subtree.
 static const uint32_t NEMA_PREFIX[] = {1, 3, 6, 1, 4, 1, 1206, 4, 2};
 
-static void assert_under_nema(const uint32_t *root, size_t len, const char *what)
+static void assert_under_nema(const uint32_t *root, embed_word len, const char *what)
 {
     TEST_ASSERT_TRUE_MESSAGE(len > sizeof(NEMA_PREFIX) / sizeof(NEMA_PREFIX[0]), what);
-    for (size_t i = 0; i < sizeof(NEMA_PREFIX) / sizeof(NEMA_PREFIX[0]); i++)
+    for (embed_word i = 0; i < sizeof(NEMA_PREFIX) / sizeof(NEMA_PREFIX[0]); i++)
     {
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(NEMA_PREFIX[i], root[i], what);
     }
@@ -50,7 +50,7 @@ void test_roots_sit_under_the_nema_enterprise_arc(void)
 // 1203 dynamic message signs off .3. Thus a controller object can never be read as a sign object.
 void test_device_class_arc_separates_1202_from_1203(void)
 {
-    const size_t k = sizeof(NEMA_PREFIX) / sizeof(NEMA_PREFIX[0]); // index of the device-class arc
+    const embed_word k = sizeof(NEMA_PREFIX) / sizeof(NEMA_PREFIX[0]); // index of the device-class arc
 
     TEST_ASSERT_EQUAL_UINT32(1u, NTCIP_1202_MAX_PHASES[k]);
     TEST_ASSERT_EQUAL_UINT32(1u, NTCIP_1202_PHASE_MIN_GREEN[k]);
@@ -64,18 +64,18 @@ void test_every_root_is_distinct(void)
 {
     const uint32_t *const ROOT[5] = {NTCIP_1202_MAX_PHASES, NTCIP_1202_PHASE_MIN_GREEN, NTCIP_1202_PHASE_STATUS,
                                      NTCIP_1203_DMS_MAX_LENGTH, NTCIP_1203_DMS_MESSAGE_MULTI};
-    const size_t LEN[5] = {NTCIP_1202_MAX_PHASES_LEN, NTCIP_1202_PHASE_MIN_GREEN_LEN, NTCIP_1202_PHASE_STATUS_LEN,
-                           NTCIP_1203_DMS_MAX_LENGTH_LEN, NTCIP_1203_DMS_MESSAGE_MULTI_LEN};
+    const embed_word LEN[5] = {NTCIP_1202_MAX_PHASES_LEN, NTCIP_1202_PHASE_MIN_GREEN_LEN, NTCIP_1202_PHASE_STATUS_LEN,
+                               NTCIP_1203_DMS_MAX_LENGTH_LEN, NTCIP_1203_DMS_MESSAGE_MULTI_LEN};
 
-    for (size_t a = 0; a < 5; a++)
+    for (embed_word a = 0; a < 5; a++)
     {
         TEST_ASSERT_TRUE(LEN[a] > 0);
-        for (size_t b = a + 1; b < 5; b++)
+        for (embed_word b = a + 1; b < 5; b++)
         {
             embed_bool same = (LEN[a] == LEN[b]) ? EMBED_TRUE : EMBED_FALSE;
             if (same)
             {
-                for (size_t i = 0; i < LEN[a]; i++)
+                for (embed_word i = 0; i < LEN[a]; i++)
                 {
                     if (ROOT[a][i] != ROOT[b][i])
                     {
@@ -93,11 +93,11 @@ void test_every_root_is_distinct(void)
 void test_oid_builder_appends_the_instance(void)
 {
     uint32_t out[24];
-    size_t n = protocore_ntcip_oid(NTCIP_1202_PHASE_MIN_GREEN, NTCIP_1202_PHASE_MIN_GREEN_LEN, 4, out,
-                                   sizeof(out) / sizeof(out[0]));
+    embed_word n = protocore_ntcip_oid(NTCIP_1202_PHASE_MIN_GREEN, NTCIP_1202_PHASE_MIN_GREEN_LEN, 4, out,
+                                       sizeof(out) / sizeof(out[0]));
 
     TEST_ASSERT_EQUAL_UINT(NTCIP_1202_PHASE_MIN_GREEN_LEN + 1u, n);
-    for (size_t i = 0; i < NTCIP_1202_PHASE_MIN_GREEN_LEN; i++)
+    for (embed_word i = 0; i < NTCIP_1202_PHASE_MIN_GREEN_LEN; i++)
     {
         TEST_ASSERT_EQUAL_UINT32(NTCIP_1202_PHASE_MIN_GREEN[i], out[i]);
     }
@@ -108,7 +108,7 @@ void test_oid_builder_appends_the_instance(void)
 void test_oid_builder_scalar_takes_zero(void)
 {
     uint32_t out[24];
-    size_t n =
+    embed_word n =
         protocore_ntcip_oid(NTCIP_1202_MAX_PHASES, NTCIP_1202_MAX_PHASES_LEN, 0, out, sizeof(out) / sizeof(out[0]));
 
     TEST_ASSERT_EQUAL_UINT(NTCIP_1202_MAX_PHASES_LEN + 1u, n);
@@ -126,7 +126,7 @@ void test_oid_builder_scalar_takes_zero(void)
 void test_oid_builder_refuses_a_short_buffer(void)
 {
     uint32_t out[24];
-    const size_t need = NTCIP_1203_DMS_MESSAGE_MULTI_LEN + 1u;
+    const embed_word need = NTCIP_1203_DMS_MESSAGE_MULTI_LEN + 1u;
 
     out[0] = 0xDEADBEEFu;
     TEST_ASSERT_EQUAL_UINT(

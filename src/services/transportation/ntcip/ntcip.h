@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -34,15 +34,15 @@ EMBED_BEGIN_DECLS
  * protocore_ntcip_oid() (a scalar takes .0; a table column takes the row index).
  */
 extern const uint32_t NTCIP_1202_MAX_PHASES[]; ///< maxPhases (1202): number of phases. len via _len.
-extern const size_t NTCIP_1202_MAX_PHASES_LEN;
+extern const embed_word NTCIP_1202_MAX_PHASES_LEN;
 extern const uint32_t NTCIP_1202_PHASE_MIN_GREEN[]; ///< phaseMinimumGreen column (1202).
-extern const size_t NTCIP_1202_PHASE_MIN_GREEN_LEN;
+extern const embed_word NTCIP_1202_PHASE_MIN_GREEN_LEN;
 extern const uint32_t NTCIP_1202_PHASE_STATUS[]; ///< phaseStatusGroupGreens (1202): live green states.
-extern const size_t NTCIP_1202_PHASE_STATUS_LEN;
+extern const embed_word NTCIP_1202_PHASE_STATUS_LEN;
 extern const uint32_t NTCIP_1203_DMS_MAX_LENGTH[]; ///< dmsMaxMultiStringLength (1203).
-extern const size_t NTCIP_1203_DMS_MAX_LENGTH_LEN;
+extern const embed_word NTCIP_1203_DMS_MAX_LENGTH_LEN;
 extern const uint32_t NTCIP_1203_DMS_MESSAGE_MULTI[]; ///< dmsMessageMultiString column (1203): the MULTI text.
-extern const size_t NTCIP_1203_DMS_MESSAGE_MULTI_LEN;
+extern const embed_word NTCIP_1203_DMS_MESSAGE_MULTI_LEN;
 
 /**
  * @brief Build a full object OID by appending an instance index to a root.
@@ -53,7 +53,8 @@ extern const size_t NTCIP_1203_DMS_MESSAGE_MULTI_LEN;
  * @param out_cap   its capacity (in arcs).
  * @return the total number of arcs written (root_len + 1), or 0 if it will not fit.
  */
-size_t protocore_ntcip_oid(const uint32_t *root, size_t root_len, uint32_t index, uint32_t *out, size_t out_cap);
+embed_word protocore_ntcip_oid(const uint32_t *root, embed_word root_len, uint32_t index, uint32_t *out,
+                               embed_word out_cap);
 
 EMBED_END_DECLS
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the MQTT Control Packet codec (services/iot/mqtt/mqtt.h).
@@ -56,7 +56,7 @@ void test_table_2_4_remaining_length_boundaries(void)
     struct
     {
         uint32_t value;
-        size_t len;
+        embed_word len;
         uint8_t octets[4];
     } static const TABLE[] = {
         {0u, 1, {0x00, 0, 0, 0}},                  // 1 digit, From
@@ -70,7 +70,7 @@ void test_table_2_4_remaining_length_boundaries(void)
     };
     TEST_ASSERT_EQUAL_UINT32(268435455u, PROTOCORE_MQTT_REMAINING_LENGTH_MAX);
 
-    for (size_t i = 0; i < sizeof(TABLE) / sizeof(TABLE[0]); i++)
+    for (embed_word i = 0; i < sizeof(TABLE) / sizeof(TABLE[0]); i++)
     {
         bind_buffers();
         MqttV.packet.remaining_length = TABLE[i].value;
@@ -257,7 +257,7 @@ void test_publish_fixed_header_flags(void)
         embed_bool retain;
         embed_bool dup;
         uint8_t byte1;
-        size_t total;
+        embed_word total;
     } static const CASES[] = {
         {0, EMBED_FALSE, EMBED_FALSE, 0x30, 9},  // no Packet Identifier at QoS 0
         {0, EMBED_TRUE, EMBED_FALSE, 0x31, 9},   // RETAIN, bit 0
@@ -266,7 +266,7 @@ void test_publish_fixed_header_flags(void)
         {1, EMBED_FALSE, EMBED_TRUE, 0x3A, 11},  // DUP, bit 3
         {2, EMBED_TRUE, EMBED_TRUE, 0x3D, 11},   // all three at once
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         bind_buffers();
         MqttV.message.topic_name = "a/b";
@@ -294,7 +294,7 @@ void test_publish_fixed_header_flags(void)
 void test_publish_refuses_wildcards(void)
 {
     static const char *const BAD[] = {"+", "#", "a/+", "a/#", "sport/+/player1", "a/b/#"};
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         bind_buffers();
         MqttV.message.topic_name = BAD[i];
@@ -307,7 +307,7 @@ void test_publish_refuses_wildcards(void)
         TEST_ASSERT_FALSE_MESSAGE(MqttV.ok, BAD[i]);
     }
     // A SUBSCRIBE accepts the same filters.
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         bind_buffers();
         MqttV.filter.topic_filter = BAD[i];
@@ -375,7 +375,7 @@ void test_ack_packets_are_four_octets(void)
         {MQTT_PUBREL, 0x62},
         {MQTT_PUBCOMP, 0x70},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         bind_buffers();
         MqttV.packet.type = CASES[i].type;
@@ -437,7 +437,7 @@ void test_parse_fixed_header(void)
     MqttV.message.dup = EMBED_FALSE;
     MqttV.packet.packet_id = 10;
     Mqtt.build_publish(mqtt_work());
-    const size_t total = MqttV.n;
+    const embed_word total = MqttV.n;
 
     MqttV.buf.in = g_out;
     MqttV.buf.avail = total;
@@ -482,13 +482,13 @@ void test_parse_publish_round_trip(void)
     MqttV.packet.packet_id = 0x0102;
     Mqtt.build_publish(mqtt_work());
     TEST_ASSERT_TRUE(MqttV.ok);
-    const size_t total = MqttV.n;
+    const embed_word total = MqttV.n;
 
     MqttV.buf.in = g_out;
     MqttV.buf.avail = total;
     Mqtt.parse_fixed_header(mqtt_work());
     TEST_ASSERT_TRUE(MqttV.ok);
-    const size_t hdr = MqttV.n;
+    const embed_word hdr = MqttV.n;
 
     MqttV.buf.in = g_out + hdr;
     MqttV.buf.avail = total - hdr;
@@ -638,7 +638,7 @@ void test_parse_suback_return_codes(void)
 {
     static const uint8_t CODE[] = {0x00, 0x01, 0x02, 0x80};
     TEST_ASSERT_EQUAL_HEX8(0x80, PROTOCORE_MQTT_SUBACK_FAILURE);
-    for (size_t i = 0; i < sizeof(CODE) / sizeof(CODE[0]); i++)
+    for (embed_word i = 0; i < sizeof(CODE) / sizeof(CODE[0]); i++)
     {
         const uint8_t body[3] = {0x00, 0x0A, CODE[i]};
         MqttV.buf.in = body;
@@ -818,7 +818,7 @@ void test_a_topic_filter_has_its_wildcards_alone_in_a_level(void)
 {
     static const char *const GOOD[] = {"a", "/", "+", "#", "+/+", "/+", "a/+/b", "a/#", "+/a/#", "a b"};
     static const char *const BAD[] = {"", "a+", "a#", "+a", "#/a", "a/#/b", "a/+b", "a/b+/c", "##", "++"};
-    for (size_t index = 0; index < sizeof(GOOD) / sizeof(GOOD[0]); index++)
+    for (embed_word index = 0; index < sizeof(GOOD) / sizeof(GOOD[0]); index++)
     {
         bind_buffers();
         MqttV.packet.packet_id = 1;
@@ -828,7 +828,7 @@ void test_a_topic_filter_has_its_wildcards_alone_in_a_level(void)
         Mqtt.build_unsubscribe(mqtt_work());
         TEST_ASSERT_TRUE_MESSAGE(MqttV.ok, GOOD[index]);
     }
-    for (size_t index = 0; index < sizeof(BAD) / sizeof(BAD[0]); index++)
+    for (embed_word index = 0; index < sizeof(BAD) / sizeof(BAD[0]); index++)
     {
         bind_buffers();
         MqttV.packet.packet_id = 1;
@@ -882,7 +882,7 @@ void test_a_build_can_use_one_area(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_out, sizeof(WANT));
 }
 
-static embed_bool parse_header(const uint8_t *octets, size_t length)
+static embed_bool parse_header(const uint8_t *octets, embed_word length)
 {
     MqttV.buf.in = octets;
     MqttV.buf.avail = length;
@@ -898,13 +898,13 @@ void test_a_malformed_header_is_not_a_short_one(void)
                                    0x82, 0x90, 0xA2, 0xB0, 0xC0, 0xD0, 0xE0};
     static const uint8_t BAD[] = {0x00, 0xF0, 0x11, 0x36, 0x3F, 0x42, 0x60, 0x63, 0x80, 0xA0, 0xC1, 0xE8};
     static const uint8_t LONG[5] = {0x30, 0xFF, 0xFF, 0xFF, 0xFF};
-    for (size_t index = 0; index < sizeof(GOOD); index++)
+    for (embed_word index = 0; index < sizeof(GOOD); index++)
     {
         const uint8_t header[2] = {GOOD[index], 0x00};
         TEST_ASSERT_TRUE(parse_header(header, sizeof(header)));
         TEST_ASSERT_FALSE(MqttV.malformed);
     }
-    for (size_t index = 0; index < sizeof(BAD); index++)
+    for (embed_word index = 0; index < sizeof(BAD); index++)
     {
         const uint8_t header[2] = {BAD[index], 0x00};
         TEST_ASSERT_FALSE(parse_header(header, sizeof(header)));
@@ -1026,7 +1026,7 @@ void test_a_session_needs_a_net_stack(void)
         protocore_mqtt_on_message,  protocore_mqtt_connect, protocore_mqtt_publish,    protocore_mqtt_subscribe,
         protocore_mqtt_unsubscribe, protocore_mqtt_loop,    protocore_mqtt_disconnect,
     };
-    for (size_t index = 0; index < sizeof(CALLS) / sizeof(CALLS[0]); index++)
+    for (embed_word index = 0; index < sizeof(CALLS) / sizeof(CALLS[0]); index++)
     {
         MqttV.ok = EMBED_TRUE;
         CALLS[index](NULL);

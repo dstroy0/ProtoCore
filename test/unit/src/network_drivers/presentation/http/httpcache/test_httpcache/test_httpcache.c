@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Cache-Control directive builder / parser / freshness helper
@@ -240,7 +240,7 @@ void test_build_reports_its_own_length(void)
     HttpcacheV.control_build_args.cap = sizeof(g_buf);
     HttpcacheV.control_build_args.cc = &cc;
     Httpcache.control_build(httpcache_work);
-    size_t n = HttpcacheV.n;
+    embed_word n = HttpcacheV.n;
     TEST_ASSERT_EQUAL_UINT(
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("public, max-age=31536000, immutable"), .cap = MMGR_CARCER_MAX),
         n);
@@ -386,7 +386,7 @@ void test_build_parse_round_trip(void)
     HttpcacheV.control_build_args.cap = sizeof(g_buf);
     HttpcacheV.control_build_args.cc = &out;
     Httpcache.control_build(httpcache_work);
-    size_t n = HttpcacheV.n;
+    embed_word n = HttpcacheV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     protocore_cache_control in;
@@ -472,7 +472,7 @@ void test_build_refuses_a_short_buffer(void)
     HttpcacheV.immutable_asset_args.cc = &cc;
     HttpcacheV.immutable_asset_args.max_age = 31536000u;
     Httpcache.immutable_asset(httpcache_work);
-    const size_t want =
+    const embed_word want =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("public, max-age=31536000, immutable"), .cap = MMGR_CARCER_MAX);
 
     char small[8];

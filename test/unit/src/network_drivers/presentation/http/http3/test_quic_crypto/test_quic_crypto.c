@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for QUIC packet protection
@@ -40,9 +40,9 @@ static uint8_t g_pkt[2048];
 static uint8_t g_plain[2048];
 
 // Decode a hex string into @p buf, and skip each character that is not a hex digit. Return the octet count.
-static size_t hx(const char *s, uint8_t *buf, size_t cap)
+static embed_word hx(const char *s, uint8_t *buf, embed_word cap)
 {
-    size_t n = 0;
+    embed_word n = 0;
     int hi = -1;
     for (; *s; s++)
     {
@@ -300,22 +300,22 @@ void test_rfc9001_a3_server_initial(void)
                                          "2158407dd074ee";
     uint8_t dcid[8], want[256];
     hx("8394c8f03e515708", dcid, sizeof(dcid));
-    size_t want_len = hx(PROTECTED, want, sizeof(want));
+    embed_word want_len = hx(PROTECTED, want, sizeof(want));
     TEST_ASSERT_EQUAL_UINT(135u, want_len);
 
     QuicInitialSecrets s;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, g_work, dcid, sizeof(dcid), &s);
 
-    size_t hdr_len = hx(HDR, g_pkt, sizeof(g_pkt));
+    embed_word hdr_len = hx(HDR, g_pkt, sizeof(g_pkt));
     TEST_ASSERT_EQUAL_UINT(20u, hdr_len);
-    size_t frames_len = hx(FRAMES, g_pkt + hdr_len, sizeof(g_pkt) - hdr_len);
+    embed_word frames_len = hx(FRAMES, g_pkt + hdr_len, sizeof(g_pkt) - hdr_len);
     TEST_ASSERT_EQUAL_UINT(99u, frames_len);
 
     // the header's Length field is 0x4075, a 2-octet varint holding 117 = 2 packet-number octets +
     // 99 frame octets + the 16-octet tag. Thus the packet number starts at offset 18
-    size_t quic_crypto_n =
+    embed_word quic_crypto_n =
         QuicCrypto.packet_protect(quic_crypto_work, g_pkt, sizeof(g_pkt), 18, 2, 1, frames_len, &s.server, EMBED_TRUE);
-    size_t n = quic_crypto_n;
+    embed_word n = quic_crypto_n;
     TEST_ASSERT_EQUAL_UINT(135u, n);
     TEST_ASSERT_EQUAL_MEMORY(want, g_pkt, 135);
 
@@ -324,7 +324,7 @@ void test_rfc9001_a3_server_initial(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_pkt), .src = (want), .bytes = (want_len));
     quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, g_pkt, 18, 0x75, 0, &s.server, EMBED_TRUE, g_plain, &pn);
-    size_t pt = quic_crypto_n;
+    embed_word pt = quic_crypto_n;
     TEST_ASSERT_EQUAL_UINT(99u, pt);
     TEST_ASSERT_EQUAL_HEX64(1u, pn);
     uint8_t frames[128];
@@ -352,17 +352,17 @@ void test_rfc9001_a2_client_initial(void)
     QuicInitialSecrets s;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, g_work, dcid, sizeof(dcid), &s);
 
-    size_t hdr_len = hx(HDR, g_pkt, sizeof(g_pkt));
+    embed_word hdr_len = hx(HDR, g_pkt, sizeof(g_pkt));
     TEST_ASSERT_EQUAL_UINT(22u, hdr_len);
-    size_t crypto_len = hx(CRYPTO_FRAME, g_pkt + hdr_len, sizeof(g_pkt) - hdr_len);
+    embed_word crypto_len = hx(CRYPTO_FRAME, g_pkt + hdr_len, sizeof(g_pkt) - hdr_len);
     TEST_ASSERT_EQUAL_UINT(245u, crypto_len);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pkt + hdr_len + crypto_len), .val = (uint8_t)(0),
                .bytes = (1162 - crypto_len)); // PADDING frames are zero octets
 
     // Length 0x449e = 1182 = 4 packet-number octets + 1162 payload + 16 tag. Thus pn_offset is 18
-    size_t quic_crypto_n =
+    embed_word quic_crypto_n =
         QuicCrypto.packet_protect(quic_crypto_work, g_pkt, sizeof(g_pkt), 18, 4, 2, 1162, &s.client, EMBED_TRUE);
-    size_t n = quic_crypto_n;
+    embed_word n = quic_crypto_n;
     TEST_ASSERT_EQUAL_UINT(1200u, n);
 
     // "header = c000000001088394c8f03e5157080000449e7b9aec34"
@@ -378,13 +378,13 @@ void test_rfc9001_a2_client_initial(void)
     uint64_t pn = 0;
     quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, g_pkt, 18, 0x49e, 0, &s.client, EMBED_TRUE, g_plain, &pn);
-    size_t pt = quic_crypto_n;
+    embed_word pt = quic_crypto_n;
     TEST_ASSERT_EQUAL_UINT(1162u, pt);
     TEST_ASSERT_EQUAL_HEX64(2u, pn);
     uint8_t frame[256];
     (void)hx(CRYPTO_FRAME, frame, sizeof(frame));
     TEST_ASSERT_EQUAL_MEMORY(frame, g_plain, 245);
-    for (size_t i = 245; i < 1162; i++)
+    for (embed_word i = 245; i < 1162; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x00, g_plain[i]);
     }
@@ -396,7 +396,7 @@ void test_rfc9001_a2_client_initial(void)
 void test_rfc9001_a4_retry_integrity_tag(void)
 {
     uint8_t retry[64], odcid[8], tag[16];
-    size_t retry_len =
+    embed_word retry_len =
         hx("ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba", retry, sizeof(retry));
     TEST_ASSERT_EQUAL_UINT(36u, retry_len);
     hx("8394c8f03e515708", odcid, sizeof(odcid));
@@ -414,13 +414,13 @@ void test_rfc9001_a4_retry_integrity_tag(void)
 }
 
 // The size of the largest borrow that the secure pool can give now.
-static size_t secure_room(void)
+static embed_word secure_room(void)
 {
-    size_t lo = 0u;
-    size_t hi = protocore_secure_guard()->buf_available();
+    embed_word lo = 0u;
+    embed_word hi = protocore_secure_guard()->buf_available();
     while (lo < hi)
     {
-        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
         protocore_secure_guard()->buf_release(p, protocore_secure_owner());
         if (p != NULL)
@@ -441,7 +441,7 @@ void test_a_full_secure_pool_gives_a_zero_retry_tag(void)
 {
     uint8_t retry[64];
     uint8_t odcid[8];
-    const size_t retry_len =
+    const embed_word retry_len =
         hx("ff000000010008f067a5502a4262b5746f6b656e04a265ba2eff4d829058fb3f0f2496ba", retry, sizeof(retry));
     hx("8394c8f03e515708", odcid, sizeof(odcid));
     uint8_t tag[16];
@@ -467,34 +467,34 @@ void test_tampered_packet_fails_authentication(void)
     QuicInitialSecrets s;
     QuicCrypto.derive_initial_secrets(quic_crypto_work, g_work, dcid, sizeof(dcid), &s);
 
-    size_t want_len = hx("cf000000010008f067a5502a4262b5004075c0d95a482cd0991cd25b0aac406a"
-                         "5816b6394100f37a1c69797554780bb38cc5a99f5ede4cf73c3ec2493a1839b3"
-                         "dbcba3f6ea46c5b7684df3548e7ddeb9c3bf9c73cc3f3bded74b562bfb19fb84"
-                         "022f8ef4cdd93795d77d06edbb7aaf2f58891850abbdca3d20398c276456cbc4"
-                         "2158407dd074ee",
-                         pkt, sizeof(pkt));
+    embed_word want_len = hx("cf000000010008f067a5502a4262b5004075c0d95a482cd0991cd25b0aac406a"
+                             "5816b6394100f37a1c69797554780bb38cc5a99f5ede4cf73c3ec2493a1839b3"
+                             "dbcba3f6ea46c5b7684df3548e7ddeb9c3bf9c73cc3f3bded74b562bfb19fb84"
+                             "022f8ef4cdd93795d77d06edbb7aaf2f58891850abbdca3d20398c276456cbc4"
+                             "2158407dd074ee",
+                             pkt, sizeof(pkt));
     TEST_ASSERT_EQUAL_UINT(135u, want_len);
 
     // a flipped octet in the connection ID, in the associated data
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_pkt), .src = (pkt), .bytes = (want_len));
     g_pkt[10] ^= 0x01;
-    size_t quic_crypto_n =
+    embed_word quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, g_pkt, 18, 0x75, 0, &s.server, EMBED_TRUE, g_plain, NULL);
-    TEST_ASSERT_EQUAL_UINT((size_t)-1, quic_crypto_n);
+    TEST_ASSERT_EQUAL_UINT((embed_word)-1, quic_crypto_n);
 
     // a flipped octet in the ciphertext
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_pkt), .src = (pkt), .bytes = (want_len));
     g_pkt[40] ^= 0x01;
     quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, g_pkt, 18, 0x75, 0, &s.server, EMBED_TRUE, g_plain, NULL);
-    TEST_ASSERT_EQUAL_UINT((size_t)-1, quic_crypto_n);
+    TEST_ASSERT_EQUAL_UINT((embed_word)-1, quic_crypto_n);
 
     // a flipped octet in the authentication tag
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_pkt), .src = (pkt), .bytes = (want_len));
     g_pkt[want_len - 1] ^= 0x01;
     quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, g_pkt, 18, 0x75, 0, &s.server, EMBED_TRUE, g_plain, NULL);
-    TEST_ASSERT_EQUAL_UINT((size_t)-1, quic_crypto_n);
+    TEST_ASSERT_EQUAL_UINT((embed_word)-1, quic_crypto_n);
 }
 
 // Bounds: a packet number outside the 1..4 octets of RFC 9000 sec 17.2 has no encoding. The protect
@@ -508,7 +508,7 @@ void test_parameter_bounds(void)
     QuicCrypto.derive_initial_secrets(quic_crypto_work, g_work, dcid, sizeof(dcid), &s);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_pkt), .val = (uint8_t)(0), .bytes = (64));
-    size_t quic_crypto_n =
+    embed_word quic_crypto_n =
         QuicCrypto.packet_protect(quic_crypto_work, g_pkt, sizeof(g_pkt), 18, 0, 1, 8, &s.server, EMBED_TRUE);
     TEST_ASSERT_EQUAL_UINT(0u, quic_crypto_n);
     quic_crypto_n =
@@ -522,7 +522,7 @@ void test_parameter_bounds(void)
 
     quic_crypto_n =
         QuicCrypto.packet_unprotect(quic_crypto_work, g_pkt, 18, 19, 0, &s.server, EMBED_TRUE, g_plain, NULL);
-    TEST_ASSERT_EQUAL_UINT((size_t)-1, quic_crypto_n);
+    TEST_ASSERT_EQUAL_UINT((embed_word)-1, quic_crypto_n);
 }
 
 // A 1-RTT short header masks five bits of the first octet (RFC 9001 sec 5.4.1). The Packet Number
@@ -544,16 +544,16 @@ void test_short_header_round_trip(void)
     g_pkt[7] = 0xf4;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_pkt + 8), .src = (payload), .bytes = (sizeof(payload)));
 
-    size_t quic_crypto_n = QuicCrypto.packet_protect(quic_crypto_work, g_pkt, sizeof(g_pkt), 5, 3, 0x2700bff4ULL,
-                                                     sizeof(payload), &s.server, EMBED_FALSE);
-    size_t n = quic_crypto_n;
+    embed_word quic_crypto_n = QuicCrypto.packet_protect(quic_crypto_work, g_pkt, sizeof(g_pkt), 5, 3, 0x2700bff4ULL,
+                                                         sizeof(payload), &s.server, EMBED_FALSE);
+    embed_word n = quic_crypto_n;
     TEST_ASSERT_EQUAL_UINT(8u + 16u + 16u, n);
     TEST_ASSERT_TRUE(g_pkt[0] != 0x42); // the protect masks the first octet
 
     uint64_t pn = 0;
     quic_crypto_n = QuicCrypto.packet_unprotect(quic_crypto_work, g_pkt, 5, 3 + 16 + 16, 0x2700bff3ULL, &s.server,
                                                 EMBED_FALSE, g_plain, &pn);
-    size_t pt = quic_crypto_n;
+    embed_word pt = quic_crypto_n;
     TEST_ASSERT_EQUAL_UINT(16u, pt);
     TEST_ASSERT_EQUAL_HEX64(0x2700bff4ULL, pn);
     TEST_ASSERT_EQUAL_MEMORY(payload, g_plain, sizeof(payload));
@@ -568,7 +568,7 @@ void test_no_octet_of_a_secret_stays_in_the_region_of_the_keys(void)
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = region, .val = 0xA5u, .bytes = sizeof region);
     QuicCrypto.derive_initial_secrets(quic_crypto_work, region, DCID, sizeof DCID, &secrets);
-    for (size_t at = 0u; at < IDEMIP_HKDF_WORK_BYTES + 2u * IDEMIP_AES128_KEY_LEN; at++)
+    for (embed_word at = 0u; at < IDEMIP_HKDF_WORK_BYTES + 2u * IDEMIP_AES128_KEY_LEN; at++)
     {
         TEST_ASSERT_EQUAL_HEX8(0u, region[at]);
     }

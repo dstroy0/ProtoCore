@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NTLMv2 response computation (network_drivers/application/smb/ntlm.h).
@@ -92,9 +92,9 @@ void test_msnlmp_ntlmv2_response_and_session_base_key(void)
 
     uint8_t out[128];
     uint8_t session_key[16];
-    size_t ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
-                                     sizeof(TARGET_INFO), out, sizeof(out), session_key);
-    size_t n = ntlm_n;
+    embed_word ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
+                                         sizeof(TARGET_INFO), out, sizeof(out), session_key);
+    embed_word n = ntlm_n;
     TEST_ASSERT_EQUAL_size_t(84, n);
 
     static const uint8_t WANT[84] = {
@@ -181,20 +181,20 @@ void test_response_length_is_forty_eight_plus_target_info(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (owf), .val = (uint8_t)(0x11), .bytes = (sizeof(owf)));
     uint8_t out[256];
 
-    static const size_t TI_LENS[] = {0, 4, 36, 100};
-    for (size_t i = 0; i < sizeof(TI_LENS) / sizeof(TI_LENS[0]); i++)
+    static const embed_word TI_LENS[] = {0, 4, 36, 100};
+    for (embed_word i = 0; i < sizeof(TI_LENS) / sizeof(TI_LENS[0]); i++)
     {
         uint8_t ti[100];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (ti), .val = (uint8_t)(0x5A), .bytes = (sizeof(ti)));
-        size_t ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, ti, TI_LENS[i],
-                                         out, sizeof(out), NULL);
-        size_t n = ntlm_n;
+        embed_word ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, ti,
+                                             TI_LENS[i], out, sizeof(out), NULL);
+        embed_word n = ntlm_n;
         TEST_ASSERT_EQUAL_size_t(48 + TI_LENS[i], n);
     }
 
     // One octet short of the needed room writes nothing.
-    size_t ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
-                                     sizeof(TARGET_INFO), out, 83, NULL);
+    embed_word ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
+                                         sizeof(TARGET_INFO), out, 83, NULL);
     TEST_ASSERT_EQUAL_size_t(0, ntlm_n);
     ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
                               sizeof(TARGET_INFO), out, 84, NULL);
@@ -214,8 +214,8 @@ void test_timestamp_is_carried_and_bound_in(void)
     uint8_t out[128];
     uint8_t other[128];
 
-    size_t ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, TIME, TARGET_INFO,
-                                     sizeof(TARGET_INFO), out, sizeof(out), NULL);
+    embed_word ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, TIME, TARGET_INFO,
+                                         sizeof(TARGET_INFO), out, sizeof(out), NULL);
     TEST_ASSERT_EQUAL_size_t(84, ntlm_n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(TIME, out + 24, 8); // 16 NTProofStr + 2 + 6 zeros
 
@@ -253,8 +253,8 @@ void test_server_challenge_is_bound_into_the_proof(void)
 void test_mic_flag_is_inserted_before_the_eol(void)
 {
     uint8_t out[64];
-    size_t ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, sizeof(TARGET_INFO), out, sizeof(out));
-    size_t n = ntlm_n;
+    embed_word ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, sizeof(TARGET_INFO), out, sizeof(out));
+    embed_word n = ntlm_n;
     TEST_ASSERT_EQUAL_size_t(sizeof(TARGET_INFO) + 8, n);
 
     // The two original pairs do not change.
@@ -277,8 +277,8 @@ void test_mic_flag_is_ored_into_an_existing_pair(void)
         0x00, 0x00, 0x00, 0x00                          // MsvAvEOL
     };
     uint8_t out[64];
-    size_t ntlm_n = Ntlm.set_mic_flag(ntlm_work, WITH_FLAGS, sizeof(WITH_FLAGS), out, sizeof(out));
-    size_t n = ntlm_n;
+    embed_word ntlm_n = Ntlm.set_mic_flag(ntlm_work, WITH_FLAGS, sizeof(WITH_FLAGS), out, sizeof(out));
+    embed_word n = ntlm_n;
     TEST_ASSERT_EQUAL_size_t(sizeof(WITH_FLAGS), n);
     TEST_ASSERT_EQUAL_HEX8(0x03, out[12]);
     TEST_ASSERT_EQUAL_HEX8(0x00, out[13]);
@@ -288,7 +288,7 @@ void test_mic_flag_is_ored_into_an_existing_pair(void)
     // Setting it twice is the same list: OR-ing a bit already present changes nothing.
     uint8_t again[64];
     ntlm_n = Ntlm.set_mic_flag(ntlm_work, out, n, again, sizeof(again));
-    size_t m = ntlm_n;
+    embed_word m = ntlm_n;
     TEST_ASSERT_EQUAL_size_t(n, m);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(out, again, n);
 }
@@ -304,8 +304,8 @@ void test_mic_flag_changes_the_response_and_fails_closed(void)
     TEST_ASSERT_TRUE(ntlm_ok);
 
     uint8_t flagged[64];
-    size_t ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, sizeof(TARGET_INFO), flagged, sizeof(flagged));
-    size_t fl = ntlm_n;
+    embed_word ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, sizeof(TARGET_INFO), flagged, sizeof(flagged));
+    embed_word fl = ntlm_n;
     TEST_ASSERT_EQUAL_size_t(44, fl);
 
     uint8_t plain_resp[128];
@@ -458,13 +458,13 @@ void test_a_malformed_target_info_is_refused(void)
 }
 
 // The largest borrow that the secure pool can give now.
-static size_t secure_room(void)
+static embed_word secure_room(void)
 {
-    size_t lo = 0u;
-    size_t hi = protocore_secure_guard()->buf_available();
+    embed_word lo = 0u;
+    embed_word hi = protocore_secure_guard()->buf_available();
     while (lo < hi)
     {
-        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
         protocore_secure_guard()->buf_release(p, protocore_secure_owner());
         if (p != NULL)
@@ -492,8 +492,8 @@ void test_a_full_secure_pool_gives_no_response(void)
     TEST_ASSERT_NOT_NULL(hog);
     const embed_bool hash_made = Ntlm.nt_hash(ntlm_work, PASSWORD, nt_hash);
     const embed_bool owf_made = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, DOMAIN_NAME, owf);
-    const size_t length = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
-                                           sizeof(TARGET_INFO), out, sizeof(out), session_key);
+    const embed_word length = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME,
+                                               TARGET_INFO, sizeof(TARGET_INFO), out, sizeof(out), session_key);
     Ntlm.mic(ntlm_work, owf, SERVER_CHALLENGE, 8, SERVER_CHALLENGE, 8, SERVER_CHALLENGE, 8, mic);
     protocore_secure_guard()->buf_release(hog, protocore_secure_owner());
     static const uint8_t ZERO[16] = {0};

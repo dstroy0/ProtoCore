@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -46,26 +46,26 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_ESPNOW_MAX_PAYLOAD 247
 
 /** @brief Decoded-frame callback: sender MAC, message type, payload. */
-typedef void (*protocore_espnow_recv_fn)(const uint8_t mac[6], uint8_t type, const uint8_t *payload, size_t len);
+typedef void (*protocore_espnow_recv_fn)(const uint8_t mac[6], uint8_t type, const uint8_t *payload, embed_word len);
 
 /** @brief What encode takes: type, payload, len, out, cap. */
 typedef struct
 {
     uint8_t type;
     const uint8_t *payload;
-    size_t len;
+    embed_word len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } EspnowEncodeArgs;
 
 /** @brief What decode takes: buf, len, type, payload, plen. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     uint8_t *type;
     const uint8_t **payload; ///< set to point inside buf (no copy)
-    size_t *plen;
+    embed_word *plen;
 } EspnowDecodeArgs;
 
 /** @brief What peer_add takes: mac. */
@@ -105,7 +105,7 @@ typedef struct
     const uint8_t *mac; ///< 6 bytes.
     uint8_t type;
     const uint8_t *payload;
-    size_t len;
+    embed_word len;
 } EspnowSendArgs;
 
 /** @brief What broadcast takes: type, payload, len. */
@@ -113,7 +113,7 @@ typedef struct
 {
     uint8_t type;
     const uint8_t *payload;
-    size_t len;
+    embed_word len;
 } EspnowBroadcastArgs;
 
 /**
@@ -192,7 +192,7 @@ typedef struct
     EspnowSendArgs send_args;
     EspnowBroadcastArgs broadcast_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } EspnowVars;
 
 /** @brief The operands and the outcome. */

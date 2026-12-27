@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CDN edge-cache pure engine (server/web/edge_cache):
@@ -54,7 +54,7 @@ static const char *vary_lookup(void *ctx, const char *name)
         {"accept-encoding", "gzip"},
         {"accept-language", "en-US"},
     };
-    for (size_t i = 0; i < sizeof(req_hdrs) / sizeof(req_hdrs[0]); i++)
+    for (embed_word i = 0; i < sizeof(req_hdrs) / sizeof(req_hdrs[0]); i++)
     {
         if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (req_hdrs[i].name), .other = (name), .cap = MMGR_CARCER_MAX,
                          .ci = EMBED_TRUE)) == 0)
@@ -81,7 +81,7 @@ void dbench_run(void)
     EdgeCacheV.key_canon_args.out = key_out;
     EdgeCacheV.key_canon_args.out_cap = sizeof(key_out);
     EdgeCache.key_canon(edge_cache_work);
-    size_t key_len = EdgeCacheV.n;
+    embed_word key_len = EdgeCacheV.n;
 
     // L1 store primed with one entry so edge_store_lookup exercises a real hit, not a full-table miss scan.
     static EdgeCacheStore store;
@@ -97,7 +97,7 @@ void dbench_run(void)
         DBENCH_BANNER("edge_cache");
         volatile embed_bool sinkb = EMBED_FALSE;
         volatile int64_t sink64 = 0;
-        volatile size_t sinksz = 0;
+        volatile embed_word sinksz = 0;
         volatile void *sinkp = NULL;
 
         EdgeCacheV.header_value_args.hdrs = RESP_HEAD;

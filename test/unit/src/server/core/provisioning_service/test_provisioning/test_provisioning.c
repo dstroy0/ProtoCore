@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the captive-portal form reader (server/core/provisioning_service/provisioning_service.h).
@@ -279,7 +279,7 @@ void test_begin_binds_the_catch_all_dns_on_port_53(void)
 #define PROV_CLIENT_PORT 40000u
 
 // A query of one question for @p name, QTYPE A, QCLASS IN. @p rd sets RD.
-static size_t dns_query(uint8_t *buf, uint16_t id, const char *name, embed_bool rd)
+static embed_word dns_query(uint8_t *buf, uint16_t id, const char *name, embed_bool rd)
 {
     static const uint8_t HEAD[12] = {0, 0, 0, 0, 0x00, 0x01, 0, 0, 0, 0, 0, 0};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = HEAD, .bytes = sizeof(HEAD));
@@ -289,16 +289,16 @@ static size_t dns_query(uint8_t *buf, uint16_t id, const char *name, embed_bool 
     {
         buf[2] = 0x01;
     }
-    size_t n = 12u;
+    embed_word n = 12u;
     const char *p = name;
     while (*p)
     {
         const char *dot =
             EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p, .cap = MMGR_CARCER_MAX, .byte = (uint8_t)'.');
-        size_t label = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = MMGR_CARCER_MAX);
+        embed_word label = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = MMGR_CARCER_MAX);
         if (dot)
         {
-            label = (size_t)(dot - p);
+            label = (embed_word)(dot - p);
         }
         buf[n++] = (uint8_t)label;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = p, .bytes = label);
@@ -316,7 +316,7 @@ static size_t dns_query(uint8_t *buf, uint16_t id, const char *name, embed_bool 
 }
 
 // The datagrams that the stack sent in reply to one query to port 53.
-static size_t dns_ask(const uint8_t *q, size_t qn)
+static embed_word dns_ask(const uint8_t *q, embed_word qn)
 {
     protocore_net_host_udp_reset();
     protocore_net_host_udp_deliver(53u, "192.168.4.2", PROV_CLIENT_PORT, q, (uint16_t)qn);
@@ -342,7 +342,7 @@ void test_the_catch_all_dns_answers_every_name_with_the_softap_address(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ap, .src = PhysicalV.ip, .bytes = 4u);
 
     uint8_t q[128];
-    const size_t qn = dns_query(q, 0xBEEFu, "connectivitycheck.example", EMBED_TRUE);
+    const embed_word qn = dns_query(q, 0xBEEFu, "connectivitycheck.example", EMBED_TRUE);
     TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, qn));
     const protocore_net_host_dgram *d = protocore_net_host_udp_at(0);
     TEST_ASSERT_EQUAL_UINT16(PROV_CLIENT_PORT, d->dst_port);
@@ -359,7 +359,7 @@ void test_the_catch_all_dns_answers_every_name_with_the_softap_address(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ap, d->data + qn + 12u, 4u);
 
     // RFC 1035 sec 4.1.1: the response copies RD. A query without it gets a reply without it.
-    const size_t qn2 = dns_query(q, 0x0102u, "a.b", EMBED_FALSE);
+    const embed_word qn2 = dns_query(q, 0x0102u, "a.b", EMBED_FALSE);
     TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, qn2));
     TEST_ASSERT_EQUAL_HEX8(0x80, protocore_net_host_udp_at(0)->data[2]);
 }
@@ -372,7 +372,7 @@ void test_an_unstamped_portal_answers_with_the_softap_default(void)
     portal_up();
     EMBED_CALL(memor.set, MemoriaCfg, .dst = protocore_provisioning_service_span(), .val = 0u, .bytes = 4u);
     uint8_t q[64];
-    const size_t qn = dns_query(q, 1u, "x.y", EMBED_TRUE);
+    const embed_word qn = dns_query(q, 1u, "x.y", EMBED_TRUE);
     TEST_ASSERT_EQUAL_size_t(1u, dns_ask(q, qn));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DEFAULT_AP, protocore_net_host_udp_at(0)->data + qn + 12u, 4u);
 }
@@ -384,7 +384,7 @@ void test_a_query_the_portal_cannot_answer_gets_no_reply(void)
     portal_up();
     uint8_t q[512];
 
-    const size_t short_n = dns_query(q, 1u, "x.y", EMBED_TRUE);
+    const embed_word short_n = dns_query(q, 1u, "x.y", EMBED_TRUE);
     TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, 11u));
 
     q[5] = 0x02; // QDCOUNT 2
@@ -393,25 +393,25 @@ void test_a_query_the_portal_cannot_answer_gets_no_reply(void)
     q[5] = 0x01;
     TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, short_n));
 
-    const size_t cut_n = dns_query(q, 1u, "abcdefgh.example", EMBED_TRUE);
+    const embed_word cut_n = dns_query(q, 1u, "abcdefgh.example", EMBED_TRUE);
     TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, cut_n - 8u));
 
     // A question of five labels of 55 octets has 285 octets. With the answer, the reply would pass 300 octets.
     static char long_name[5u * 56u];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = long_name, .val = (uint8_t)'a', .bytes = sizeof(long_name) - 1u);
-    for (size_t i = 1u; i < 5u; i++)
+    for (embed_word i = 1u; i < 5u; i++)
     {
         long_name[i * 56u - 1u] = '.';
     }
     long_name[sizeof(long_name) - 1u] = '\0';
-    const size_t long_n = dns_query(q, 1u, long_name, EMBED_TRUE);
+    const embed_word long_n = dns_query(q, 1u, long_name, EMBED_TRUE);
     TEST_ASSERT_EQUAL_size_t(297u, long_n);
     TEST_ASSERT_EQUAL_size_t(0u, dns_ask(q, long_n));
 
     // Four labels of 63 octets fit, and get the reply.
     static char fit_name[4u * 64u];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = fit_name, .val = (uint8_t)'b', .bytes = sizeof(fit_name) - 1u);
-    for (size_t i = 1u; i < 4u; i++)
+    for (embed_word i = 1u; i < 4u; i++)
     {
         fit_name[i * 64u - 1u] = '.';
     }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -43,13 +43,13 @@ typedef struct
     embed_bool nds_com;            ///< needs-commissioning flag.
     uint32_t num_entries;          ///< number of dataset entries in allData.
     const uint8_t *all_data;       ///< pre-encoded BER SEQUENCE-of-Data body (contents of the AB field).
-    size_t all_data_len;
+    embed_word all_data_len;
 } protocore_goose;
 
 /**
  * @brief Build the BER IECGoosePdu (the `61 ...` structure) into @p out. @return length, or 0 on overflow.
  */
-size_t protocore_goose_pdu(const protocore_goose *g, uint8_t *out, size_t cap);
+embed_word protocore_goose_pdu(const protocore_goose *g, uint8_t *out, embed_word cap);
 
 /**
  * @brief Build a full GOOSE Ethernet frame: [dst][src][88B8][APPID len rsvd rsvd][IECGoosePdu].
@@ -61,8 +61,8 @@ size_t protocore_goose_pdu(const protocore_goose *g, uint8_t *out, size_t cap);
  * @param cap   the capacity of @p out, in bytes.
  * @return the frame length, or 0 on overflow. Requires PROTOCORE_ENABLE_RAWL2 for the Ethernet framing.
  */
-size_t protocore_goose_frame(const uint8_t *dst, const uint8_t *src, uint16_t appid, const protocore_goose *g,
-                             uint8_t *out, size_t cap);
+embed_word protocore_goose_frame(const uint8_t *dst, const uint8_t *src, uint16_t appid, const protocore_goose *g,
+                                 uint8_t *out, embed_word cap);
 
 /** @brief The decoded fields of a received GOOSE frame. String / blob members point INTO the source buffer
  *  and are NOT NUL-terminated (each has an explicit length). Thus the caller must keep the buffer alive. */
@@ -70,12 +70,12 @@ typedef struct
 {
     uint16_t appid;       ///< GOOSE APPID from the header
     const char *gocb_ref; ///< gocbRef, or nullptr if absent
-    size_t gocb_ref_len;
+    embed_word gocb_ref_len;
     uint32_t time_allowed_to_live; ///< ms the subscriber should keep this valid
     const char *dat_set;           ///< dataset reference, or nullptr
-    size_t dat_set_len;
+    embed_word dat_set_len;
     const char *go_id; ///< GOOSE id, or nullptr
-    size_t go_id_len;
+    embed_word go_id_len;
     const uint8_t *t;        ///< 8-octet UtcTime, or nullptr
     uint32_t st_num;         ///< state number
     uint32_t sq_num;         ///< sequence number
@@ -84,7 +84,7 @@ typedef struct
     embed_bool nds_com;      ///< needs-commissioning flag
     uint32_t num_entries;    ///< number of dataset entries
     const uint8_t *all_data; ///< the BER-encoded allData contents (inside the 0xAB tag), or nullptr
-    size_t all_data_len;
+    embed_word all_data_len;
 } protocore_goose_rx;
 
 /**
@@ -92,7 +92,7 @@ typedef struct
  *        input buffer. Unknown / future PDU tags are skipped.
  * @return true iff the ethertype is 0x88B8 and the IECGoosePdu parses without truncation; false otherwise.
  */
-embed_bool protocore_goose_parse_frame(const uint8_t *buf, size_t len, protocore_goose_rx *out);
+embed_bool protocore_goose_parse_frame(const uint8_t *buf, embed_word len, protocore_goose_rx *out);
 
 EMBED_END_DECLS
 

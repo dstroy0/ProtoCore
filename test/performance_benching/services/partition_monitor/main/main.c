@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the flash partition-map monitor (server/storage/partition_monitor):
@@ -70,7 +70,7 @@ void dbench_run(void)
         PartitionMonitorV.json_args.count = count;
         PartitionMonitorV.json_args.out = buf;
         PartitionMonitorV.json_args.cap = sizeof(buf);
-        DBENCH_BULK("protocore_partition_json (7 parts)", 20000, (jlen > 0 ? (size_t)jlen : 1),
+        DBENCH_BULK("protocore_partition_json (7 parts)", 20000, (jlen > 0 ? (embed_word)jlen : 1),
                     (PartitionMonitor.json(partition_monitor_work), jsink += PartitionMonitorV.n));
 
         (void)sink;

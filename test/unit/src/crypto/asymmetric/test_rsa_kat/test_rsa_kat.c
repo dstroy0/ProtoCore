@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Data-driven external known-answer tests for RSASSA-PKCS1-v1.5 over RSA-2048, in the RSA of idemIP.
@@ -61,9 +61,9 @@ static uint8_t nib(char c)
     return (uint8_t)(c <= '9' ? c - '0' : ((c | 0x20) - 'a' + 10));
 }
 
-static size_t unhex(const char *h, uint8_t *out)
+static embed_word unhex(const char *h, uint8_t *out)
 {
-    size_t n = 0;
+    embed_word n = 0;
     for (; h[0] && h[1]; h += 2)
     {
         out[n++] = (uint8_t)((nib(h[0]) << 4) | nib(h[1]));
@@ -76,7 +76,7 @@ static size_t unhex(const char *h, uint8_t *out)
 static void unhex_modulus(const char *h, uint8_t out[IDEMIP_RSA_LEN_MIN])
 {
     uint8_t raw[IDEMIP_RSA_LEN_MIN + 8];
-    size_t n = unhex(h, raw);
+    embed_word n = unhex(h, raw);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(IDEMIP_RSA_LEN_MIN, (unsigned)n);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out), .src = (raw + (n - IDEMIP_RSA_LEN_MIN)),
                .bytes = (IDEMIP_RSA_LEN_MIN));
@@ -84,7 +84,7 @@ static void unhex_modulus(const char *h, uint8_t out[IDEMIP_RSA_LEN_MIN])
 
 // One verification under a key of the tables, which has its exponent in hex.
 static embed_bool verify_with(const KatRsaVerify *v, const uint8_t *modulus, RsaPadding alg, const uint8_t *msg,
-                              size_t msg_len, const uint8_t *sig, size_t sig_len)
+                              embed_word msg_len, const uint8_t *sig, embed_word sig_len)
 {
     uint8_t e[8];
     const RsaKey key = {
@@ -95,12 +95,12 @@ static embed_bool verify_with(const KatRsaVerify *v, const uint8_t *modulus, Rsa
                                  : rsa.pkcs1_verify(g_work, &key, &message, sig, sig_len);
 }
 
-static embed_bool verify_row(const KatRsaVerify *v, RsaPadding alg, const uint8_t *msg, size_t msg_len)
+static embed_bool verify_row(const KatRsaVerify *v, RsaPadding alg, const uint8_t *msg, embed_word msg_len)
 {
     uint8_t n[IDEMIP_RSA_LEN_MIN];
     uint8_t sig[IDEMIP_RSA_LEN_MIN + 8];
     unhex_modulus(v->n, n);
-    const size_t sig_len = unhex(v->sig, sig);
+    const embed_word sig_len = unhex(v->sig, sig);
     return verify_with(v, n, alg, msg, msg_len, sig, sig_len);
 }
 
@@ -109,10 +109,10 @@ static embed_bool verify_row(const KatRsaVerify *v, RsaPadding alg, const uint8_
 static embed_bool has_exponent_of_the_standard(const KatRsaVerify *v)
 {
     uint8_t e[8];
-    const size_t len = unhex(v->e, e);
+    const embed_word len = unhex(v->e, e);
     uint32_t value = 0u;
     TEST_ASSERT_LESS_OR_EQUAL_UINT(4u, (unsigned)len);
-    for (size_t at = 0u; at < len; at++)
+    for (embed_word at = 0u; at < len; at++)
     {
         value = (value << 8) | e[at];
     }
@@ -122,13 +122,13 @@ static embed_bool has_exponent_of_the_standard(const KatRsaVerify *v)
 // ---- verify (Project Wycheproof) ------------------------------------------
 // A valid row with an exponent of the standard must verify, and each other row must not. The invalid rows are the
 // blocks that a hostile peer sends. Each one differs from the canonical encoding.
-static void run_verify(const KatRsaVerify *rows, size_t count, RsaPadding alg)
+static void run_verify(const KatRsaVerify *rows, embed_word count, RsaPadding alg)
 {
-    for (size_t i = 0; i < count; i++)
+    for (embed_word i = 0; i < count; i++)
     {
         const KatRsaVerify *v = &rows[i];
         uint8_t msg[MAXMSG];
-        size_t msg_len = unhex(v->msg, msg);
+        embed_word msg_len = unhex(v->msg, msg);
         const embed_bool got = verify_row(v, alg, msg, msg_len);
         if (v->valid && has_exponent_of_the_standard(v))
         {
@@ -154,10 +154,10 @@ void test_rsa_verify_sha512_wycheproof(void)
 // Each table has a valid row with the exponent 3. Thus the refusal of it has a test.
 void test_the_tables_have_a_small_exponent(void)
 {
-    size_t small = 0u;
-    for (size_t i = 0u; i < ROWS(KAT_RSA_SHA256); i++)
+    embed_word small = 0u;
+    for (embed_word i = 0u; i < ROWS(KAT_RSA_SHA256); i++)
     {
-        small += (size_t)(KAT_RSA_SHA256[i].valid && !has_exponent_of_the_standard(&KAT_RSA_SHA256[i]));
+        small += (embed_word)(KAT_RSA_SHA256[i].valid && !has_exponent_of_the_standard(&KAT_RSA_SHA256[i]));
     }
     TEST_ASSERT_GREATER_THAN_UINT(0u, (unsigned)small);
 }
@@ -172,7 +172,7 @@ void test_rsa_verify_pss_sha256_openssl(void)
 // A PSS signature must not verify as PKCS#1 v1.5, and a v1.5 signature must not verify as PSS.
 void test_the_two_padding_modes_do_not_accept_each_other(void)
 {
-    for (size_t i = 0; i < ROWS(KAT_RSA_PSS); i++)
+    for (embed_word i = 0; i < ROWS(KAT_RSA_PSS); i++)
     {
         const KatRsaVerify *v = &KAT_RSA_PSS[i];
         if (!v->valid)
@@ -180,11 +180,11 @@ void test_the_two_padding_modes_do_not_accept_each_other(void)
             continue;
         }
         uint8_t msg[MAXMSG];
-        const size_t msg_len = unhex(v->msg, msg);
+        const embed_word msg_len = unhex(v->msg, msg);
         TEST_ASSERT_FALSE_MESSAGE(verify_row(v, RSA_PKCS1_SHA256, msg, msg_len),
                                   "a PSS signature verified as PKCS#1 v1.5");
     }
-    for (size_t i = 0; i < ROWS(KAT_RSA_SHA256); i++)
+    for (embed_word i = 0; i < ROWS(KAT_RSA_SHA256); i++)
     {
         const KatRsaVerify *v = &KAT_RSA_SHA256[i];
         if (!v->valid)
@@ -192,7 +192,7 @@ void test_the_two_padding_modes_do_not_accept_each_other(void)
             continue;
         }
         uint8_t msg[MAXMSG];
-        const size_t msg_len = unhex(v->msg, msg);
+        const embed_word msg_len = unhex(v->msg, msg);
         TEST_ASSERT_FALSE_MESSAGE(verify_row(v, RSA_PSS_SHA256, msg, msg_len),
                                   "a PKCS#1 v1.5 signature verified as PSS");
     }
@@ -202,8 +202,8 @@ void test_the_two_padding_modes_do_not_accept_each_other(void)
 // verifies under the other digest.
 void test_rsa_verify_rejects_the_wrong_digest(void)
 {
-    size_t checked = 0;
-    for (size_t i = 0; i < ROWS(KAT_RSA_SHA256); i++)
+    embed_word checked = 0;
+    for (embed_word i = 0; i < ROWS(KAT_RSA_SHA256); i++)
     {
         const KatRsaVerify *v = &KAT_RSA_SHA256[i];
         if (!v->valid || !has_exponent_of_the_standard(v))
@@ -211,7 +211,7 @@ void test_rsa_verify_rejects_the_wrong_digest(void)
             continue;
         }
         uint8_t msg[MAXMSG];
-        size_t msg_len = unhex(v->msg, msg);
+        embed_word msg_len = unhex(v->msg, msg);
         TEST_ASSERT_TRUE(verify_row(v, RSA_PKCS1_SHA256, msg, msg_len));
         TEST_ASSERT_FALSE(verify_row(v, RSA_PKCS1_SHA512, msg, msg_len));
         checked++;
@@ -222,12 +222,12 @@ void test_rsa_verify_rejects_the_wrong_digest(void)
 // One flipped message octet must break every valid signature.
 void test_rsa_verify_rejects_a_tampered_message(void)
 {
-    size_t checked = 0;
-    for (size_t i = 0; i < ROWS(KAT_RSA_SHA256); i++)
+    embed_word checked = 0;
+    for (embed_word i = 0; i < ROWS(KAT_RSA_SHA256); i++)
     {
         const KatRsaVerify *v = &KAT_RSA_SHA256[i];
         uint8_t msg[MAXMSG];
-        size_t msg_len = unhex(v->msg, msg);
+        embed_word msg_len = unhex(v->msg, msg);
         if (!v->valid || msg_len == 0 || !has_exponent_of_the_standard(v))
         {
             continue;
@@ -243,8 +243,8 @@ void test_rsa_verify_rejects_a_tampered_message(void)
 // that reduces it finds the same block and accepts it.
 void test_rsa_verify_rejects_a_signature_at_or_above_the_modulus(void)
 {
-    size_t checked = 0;
-    for (size_t i = 0; i < ROWS(KAT_RSA_SHA256); i++)
+    embed_word checked = 0;
+    for (embed_word i = 0; i < ROWS(KAT_RSA_SHA256); i++)
     {
         const KatRsaVerify *v = &KAT_RSA_SHA256[i];
         if (!v->valid || !has_exponent_of_the_standard(v))
@@ -256,7 +256,7 @@ void test_rsa_verify_rejects_a_signature_at_or_above_the_modulus(void)
         uint8_t msg[MAXMSG];
         unhex_modulus(v->n, n);
         unhex(v->sig, sig);
-        size_t msg_len = unhex(v->msg, msg);
+        embed_word msg_len = unhex(v->msg, msg);
 
         // sig += n, big-endian. A sum that carries out of the buffer is not congruent to sig mod n. Thus the case
         // passes over those rows.
@@ -296,7 +296,7 @@ void test_rsa_verify_refuses_a_signature_of_another_length(void)
 // openssl produced, octet for octet. The verify then takes it, and it takes none with one flipped octet.
 void test_rsa_sign_matches_openssl(void)
 {
-    for (size_t i = 0; i < ROWS(KAT_RSA_SIGN); i++)
+    for (embed_word i = 0; i < ROWS(KAT_RSA_SIGN); i++)
     {
         const KatRsaSign *v = &KAT_RSA_SIGN[i];
         uint8_t n[IDEMIP_RSA_LEN_MIN];
@@ -331,9 +331,9 @@ void test_vector_tables_are_populated(void)
     TEST_ASSERT_GREATER_THAN_UINT(0u, (unsigned)ROWS(KAT_RSA_SIGN));
 
     // The table has valid rows and invalid rows.
-    size_t valid = 0;
-    size_t invalid = 0;
-    for (size_t i = 0; i < ROWS(KAT_RSA_SHA256); i++)
+    embed_word valid = 0;
+    embed_word invalid = 0;
+    for (embed_word i = 0; i < ROWS(KAT_RSA_SHA256); i++)
     {
         if (KAT_RSA_SHA256[i].valid)
         {

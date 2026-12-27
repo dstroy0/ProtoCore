@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the socket pool (server/net/sockpool): the LRU acquire (free
@@ -29,7 +29,7 @@ void dbench_run(void)
         uint32_t id = 1, now = 0;
         // A churn of acquires: fills, then steadily recycles the LRU slot.
         DBENCH_OP("Sockpool.acquire (LRU)", 200000, {
-            size_t idx = 0;
+            embed_word idx = 0;
             uint32_t evicted = 0;
             SockpoolV.acquire_args.p = &pool;
             SockpoolV.acquire_args.id = id++;
@@ -39,7 +39,7 @@ void dbench_run(void)
             Sockpool.acquire(sockpool_work);
             sink += (uint32_t)SockpoolV.acq;
         });
-        size_t fidx = 0;
+        embed_word fidx = 0;
         SockpoolV.find_args.p = &pool;
         SockpoolV.find_args.id = id - 4;
         SockpoolV.find_args.idx = &fidx;

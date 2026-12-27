@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -99,7 +99,7 @@ static const char SCP_ERR_BUSY[] = "\x02"
 #define SCP_RECORD_TIMES 'T'
 
 // Sends one record to the client on @p channel. False when the connection refuses it, thus when the peer left.
-static embed_bool channel_put(uint8_t slot, uint32_t channel, const void *record, size_t len)
+static embed_bool channel_put(uint8_t slot, uint32_t channel, const void *record, embed_word len)
 {
     SshConnectionV.chan.slot = slot;
     SshConnectionV.chan.channel = channel;
@@ -161,14 +161,14 @@ static void scp_finish(ScpConn *c, uint32_t status)
 
 // The transfer fails: the client gets the error record @p record, then the exit status 1. When the peer left, the
 // record does not go out, and the transfer ends in the same way.
-static void scp_fail(ScpConn *c, const char *record, size_t len)
+static void scp_fail(ScpConn *c, const char *record, embed_word len)
 {
     (void)channel_put(c->slot, c->channel, record, len);
     scp_finish(c, 1u);
 }
 
 // Sends a part of the exchange. A refused send ends the transfer, because nobody reads the channel.
-static void scp_put(ScpConn *c, const void *record, size_t len)
+static void scp_put(ScpConn *c, const void *record, embed_word len)
 {
     if (!channel_put(c->slot, c->channel, record, len))
     {
@@ -205,7 +205,7 @@ static void target_open(ScpConn *c, const char *name, protocore_mnt_mode mode)
 }
 
 // The length of the path that the command names. The parse of the command gives no empty path.
-static size_t target_len(const ScpConn *c)
+static embed_word target_len(const ScpConn *c)
 {
     return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c->dest, .cap = sizeof(c->dest));
 }
@@ -288,7 +288,7 @@ static void source_pump(ScpConn *c, SshChannel *channel)
         }
         // Explicit casts widen the count of the read, which the test above holds above 0
         c->remaining -= (uint64_t)got;
-        scp_put(c, chunk, (size_t)got);
+        scp_put(c, chunk, (embed_word)got);
     }
 }
 
@@ -300,16 +300,16 @@ static void source_cline(ScpConn *c)
     const char *const slash =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = c->dest, .cap = sizeof(c->dest), .byte = (uint8_t)'/');
     const char *const name = slash != NULL ? slash + 1 : c->dest;
-    const size_t len = Scp.build_cline(work, 0644u, c->remaining, name, line, sizeof(SSH_SCP_CTX(work)->chunk));
+    const embed_word len = Scp.build_cline(work, 0644u, c->remaining, name, line, sizeof(SSH_SCP_CTX(work)->chunk));
     c->st = SRC_CLINE;
     scp_put(c, line, len);
 }
 
 // The bytes of the sink in a download. Each one is an ack. A 0 moves the exchange one step; any other byte opens an
 // error record of the sink, and the transfer ends. The poll of the connection sends the file.
-static void source_ack(ScpConn *c, const uint8_t *data, size_t len)
+static void source_ack(ScpConn *c, const uint8_t *data, embed_word len)
 {
-    for (size_t at = 0u; at < len && c->active; at++)
+    for (embed_word at = 0u; at < len && c->active; at++)
     {
         if (data[at] != PROTOCORE_SCP_ACK_OK)
         {
@@ -344,7 +344,7 @@ static embed_bool sink_takes_directory(ScpConn *c)
     {
         c->dest[0] = '/';
     }
-    const size_t len = target_len(c);
+    const embed_word len = target_len(c);
     if (c->dest[len - 1u] == '/')
     {
         return EMBED_TRUE;
@@ -364,7 +364,7 @@ static embed_bool sink_takes_directory(ScpConn *c)
 // Acts on one whole record in c->cl, which has no LF.
 static void sink_record(ScpConn *c)
 {
-    const size_t line_len = c->cl_len;
+    const embed_word line_len = c->cl_len;
     c->cl_len = 0u;
     c->cl[line_len] = '\0';
     if (c->cl[0] == SCP_RECORD_WARNING)
@@ -403,13 +403,13 @@ static void sink_record(ScpConn *c)
 }
 
 // Takes the octets of a control line up to its LF, while the line has room. Gives the count of octets that it used.
-static size_t sink_line(ScpConn *c, const uint8_t *data, size_t len)
+static embed_word sink_line(ScpConn *c, const uint8_t *data, embed_word len)
 {
     const uint8_t *const lf =
         (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = data, .bytes = len, .val = '\n');
-    const size_t take = lf != NULL ? (size_t)(lf - data) : len; // Explicit cast: lf is not before data
-    const size_t room = sizeof(c->cl) - 1u - c->cl_len;
-    const size_t keep = take < room ? take : room;
+    const embed_word take = lf != NULL ? (embed_word)(lf - data) : len; // Explicit cast: lf is not before data
+    const embed_word room = sizeof(c->cl) - 1u - c->cl_len;
+    const embed_word keep = take < room ? take : room;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->cl + c->cl_len, .src = data, .bytes = keep);
     c->cl_len = (uint16_t)(c->cl_len + keep); // Explicit cast: the room above bounds the sum
     if (lf == NULL)
@@ -422,10 +422,10 @@ static size_t sink_line(ScpConn *c, const uint8_t *data, size_t len)
 
 // Writes the octets of a file. Gives the count of octets that it used. A write that fails does not stop the source,
 // which sends the whole file before it reads. Thus the end of the file tells of the error.
-static size_t sink_file(ScpConn *c, const uint8_t *data, size_t len)
+static embed_word sink_file(ScpConn *c, const uint8_t *data, embed_word len)
 {
-    const size_t take =
-        len < c->remaining ? len : (size_t)c->remaining; // Explicit cast: len bounds the rest of the file here
+    const embed_word take =
+        len < c->remaining ? len : (embed_word)c->remaining; // Explicit cast: len bounds the rest of the file here
     Fs.io.handle = c->fh;
     Fs.io.wbuf = data;
     Fs.io.n = take;
@@ -444,7 +444,7 @@ static size_t sink_file(ScpConn *c, const uint8_t *data, size_t len)
 
 // The octet behind a file. A 0 tells that the file is whole. Any other octet opens the record of a read error of the
 // source, and stays for the control line. Gives the count of octets that it used.
-static size_t sink_file_end(ScpConn *c, uint8_t end)
+static embed_word sink_file_end(ScpConn *c, uint8_t end)
 {
     close_file(c);
     if (c->err)
@@ -509,7 +509,7 @@ static void protocore_scp_on_close(uint8_t slot)
     }
 }
 
-static void protocore_scp_on_open(uint8_t slot, uint32_t channel, const char *cmd, size_t cmd_len)
+static void protocore_scp_on_open(uint8_t slot, uint32_t channel, const char *cmd, embed_word cmd_len)
 {
     if (slot >= MAX_SSH_CONNS)
     {
@@ -549,7 +549,7 @@ static void protocore_scp_on_open(uint8_t slot, uint32_t channel, const char *cm
     }
 }
 
-static void protocore_scp_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+static void protocore_scp_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, embed_word len)
 {
     if (slot >= MAX_SSH_CONNS)
     {
@@ -565,7 +565,7 @@ static void protocore_scp_on_data(uint8_t slot, uint32_t channel, const uint8_t 
         source_ack(c, data, len);
         return;
     }
-    size_t at = 0u;
+    embed_word at = 0u;
     while (at < len && c->active)
     {
         if (c->st == WAIT_CLINE)

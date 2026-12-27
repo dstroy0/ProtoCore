@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PMBus numeric encodings (server/peripherals/pmbus.h).
@@ -136,7 +136,7 @@ void test_linear11_out_of_range_is_refused(void)
 void test_linear11_round_trip_keeps_the_mantissa_resolution(void)
 {
     static const int32_t VALS[8] = {12000000, 1000000, 3300000, -5000000, 250000, 0, 48000000, -125000};
-    for (size_t i = 0; i < 8; i++)
+    for (embed_word i = 0; i < 8; i++)
     {
         Pmbus.linear11_encode_args.micro = VALS[i];
         Pmbus.linear11_encode(pmbus_work);
@@ -247,7 +247,7 @@ void test_ulinear16_decode(void)
 void test_ulinear16_round_trip(void)
 {
     static const int32_t VALS[5] = {1000000, 1200000, 3300000, 5000000, 12000000};
-    for (size_t i = 0; i < 5; i++)
+    for (embed_word i = 0; i < 5; i++)
     {
         Pmbus.linear16_encode_args.micro = VALS[i];
         Pmbus.linear16_encode_args.exponent = -9;
@@ -557,7 +557,7 @@ void test_read_mfr_string_reads_the_block_of_the_part(void)
 {
     static const uint8_t id[] = {'A', 'C', 'M', 'E'};
     uint8_t out[16] = {0};
-    size_t len = 0;
+    embed_word len = 0;
     s_part.block_cmd = PROTOCORE_PMBUS_MFR_ID;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_part.block, .src = id, .bytes = sizeof(id));
     s_part.block_len = (uint8_t)sizeof(id);

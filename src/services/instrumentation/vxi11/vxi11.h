@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -82,7 +82,7 @@ const char *protocore_vxi11_error_str(int32_t error);
  *        the last-fragment flag (always set here), the low 31 bits are @p payload_len.
  * @return 4, or 0 if @p cap < 4 or @p payload_len exceeds 31 bits.
  */
-size_t protocore_rpc_record_mark(uint8_t *buf, size_t cap, uint32_t payload_len);
+embed_word protocore_rpc_record_mark(uint8_t *buf, embed_word cap, uint32_t payload_len);
 
 /**
  * @brief Parse a 4-byte record-marking header.
@@ -92,7 +92,7 @@ size_t protocore_rpc_record_mark(uint8_t *buf, size_t cap, uint32_t payload_len)
  * @param frag_len receives the fragment payload byte length (excludes the 4 RM bytes).
  * @return true if @p len >= 4; false otherwise.
  */
-embed_bool protocore_rpc_parse_record_mark(const uint8_t *buf, size_t len, embed_bool *last, uint32_t *frag_len);
+embed_bool protocore_rpc_parse_record_mark(const uint8_t *buf, embed_word len, embed_bool *last, uint32_t *frag_len);
 
 /**
  * @brief Parse an accepted ONC-RPC reply header (the bytes AFTER the record mark): xid, REPLY,
@@ -104,8 +104,8 @@ embed_bool protocore_rpc_parse_record_mark(const uint8_t *buf, size_t len, embed
  * @param result_off  receives the offset (into @p rpc) where the procedure results begin.
  * @return true on a well-formed accepted reply; false if truncated, not a REPLY, or MSG_DENIED.
  */
-embed_bool protocore_rpc_parse_reply(const uint8_t *rpc, size_t len, uint32_t *xid, uint32_t *accept_stat,
-                                     size_t *result_off);
+embed_bool protocore_rpc_parse_reply(const uint8_t *rpc, embed_word len, uint32_t *xid, uint32_t *accept_stat,
+                                     embed_word *result_off);
 
 // ── portmapper ──────────────────────────────────────────────────────────────────────────────────
 
@@ -113,14 +113,14 @@ embed_bool protocore_rpc_parse_reply(const uint8_t *rpc, size_t len, uint32_t *x
  * @brief Build a PMAPPROC_GETPORT call (with record mark): maps (prog, vers, proto) to a TCP port.
  * @return total bytes written (incl. the 4-byte record mark), or 0 on overflow.
  */
-size_t protocore_vxi11_build_getport(uint8_t *buf, size_t cap, uint32_t xid, uint32_t prog, uint32_t vers,
-                                     uint32_t proto);
+embed_word protocore_vxi11_build_getport(uint8_t *buf, embed_word cap, uint32_t xid, uint32_t prog, uint32_t vers,
+                                         uint32_t proto);
 
 /**
  * @brief Parse a GETPORT reply (bytes after the record mark). @p port is 0 if not registered.
  * @return true on a well-formed successful reply; false otherwise.
  */
-embed_bool protocore_vxi11_parse_getport_resp(const uint8_t *rpc, size_t len, uint32_t *port);
+embed_bool protocore_vxi11_parse_getport_resp(const uint8_t *rpc, embed_word len, uint32_t *port);
 
 // ── VXI-11 DEVICE_CORE ──────────────────────────────────────────────────────────────────────────
 
@@ -129,8 +129,8 @@ embed_bool protocore_vxi11_parse_getport_resp(const uint8_t *rpc, size_t len, ui
  *        caller-chosen; @p lock_device requests an exclusive lock.
  * @return total bytes written (incl. record mark), or 0 on overflow / bad input.
  */
-size_t protocore_vxi11_build_create_link(uint8_t *buf, size_t cap, uint32_t xid, int32_t client_id,
-                                         embed_bool lock_device, uint32_t lock_timeout, const char *device);
+embed_word protocore_vxi11_build_create_link(uint8_t *buf, embed_word cap, uint32_t xid, int32_t client_id,
+                                             embed_bool lock_device, uint32_t lock_timeout, const char *device);
 
 /** @brief A decoded Create_LinkResp. */
 typedef struct
@@ -140,15 +140,16 @@ typedef struct
     uint32_t abort_port;    ///< the DEVICE_ASYNC abort-channel port
     uint32_t max_recv_size; ///< the largest data block the device accepts in one device_write
 } Vxi11CreateLinkResp;
-embed_bool protocore_vxi11_parse_create_link_resp(const uint8_t *rpc, size_t len, Vxi11CreateLinkResp *out);
+embed_bool protocore_vxi11_parse_create_link_resp(const uint8_t *rpc, embed_word len, Vxi11CreateLinkResp *out);
 
 /**
  * @brief Build a device_write call: write @p data (e.g. a SCPI command) to link @p lid. Set
  *        @ref PROTOCORE_VXI11_FLAG_END in @p flags to assert END with the last byte.
  * @return total bytes written (incl. record mark), or 0 on overflow / bad input.
  */
-size_t protocore_vxi11_build_device_write(uint8_t *buf, size_t cap, uint32_t xid, int32_t lid, uint32_t io_timeout,
-                                          uint32_t lock_timeout, uint32_t flags, const uint8_t *data, size_t data_len);
+embed_word protocore_vxi11_build_device_write(uint8_t *buf, embed_word cap, uint32_t xid, int32_t lid,
+                                              uint32_t io_timeout, uint32_t lock_timeout, uint32_t flags,
+                                              const uint8_t *data, embed_word data_len);
 
 /** @brief A decoded Device_WriteResp. */
 typedef struct
@@ -156,15 +157,16 @@ typedef struct
     int32_t error;
     uint32_t size; ///< number of bytes written
 } Vxi11WriteResp;
-embed_bool protocore_vxi11_parse_write_resp(const uint8_t *rpc, size_t len, Vxi11WriteResp *out);
+embed_bool protocore_vxi11_parse_write_resp(const uint8_t *rpc, embed_word len, Vxi11WriteResp *out);
 
 /**
  * @brief Build a device_read call: read up to @p request_size bytes from link @p lid. Set
  *        @ref PROTOCORE_VXI11_FLAG_TERMCHRSET in @p flags to stop at @p term_char.
  * @return total bytes written (incl. record mark), or 0 on overflow.
  */
-size_t protocore_vxi11_build_device_read(uint8_t *buf, size_t cap, uint32_t xid, int32_t lid, uint32_t request_size,
-                                         uint32_t io_timeout, uint32_t lock_timeout, uint32_t flags, uint8_t term_char);
+embed_word protocore_vxi11_build_device_read(uint8_t *buf, embed_word cap, uint32_t xid, int32_t lid,
+                                             uint32_t request_size, uint32_t io_timeout, uint32_t lock_timeout,
+                                             uint32_t flags, uint8_t term_char);
 
 /** @brief A decoded Device_ReadResp. @ref data points INTO @p rpc. */
 typedef struct
@@ -172,16 +174,16 @@ typedef struct
     int32_t error;
     int32_t reason; ///< OR of PROTOCORE_VXI11_REASON_* (why the read ended)
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 } Vxi11ReadResp;
-embed_bool protocore_vxi11_parse_read_resp(const uint8_t *rpc, size_t len, Vxi11ReadResp *out);
+embed_bool protocore_vxi11_parse_read_resp(const uint8_t *rpc, embed_word len, Vxi11ReadResp *out);
 
 /**
  * @brief Build a device_readstb call: read the IEEE 488.2 status byte from link @p lid.
  * @return total bytes written (incl. record mark), or 0 on overflow.
  */
-size_t protocore_vxi11_build_device_readstb(uint8_t *buf, size_t cap, uint32_t xid, int32_t lid, uint32_t flags,
-                                            uint32_t lock_timeout, uint32_t io_timeout);
+embed_word protocore_vxi11_build_device_readstb(uint8_t *buf, embed_word cap, uint32_t xid, int32_t lid, uint32_t flags,
+                                                uint32_t lock_timeout, uint32_t io_timeout);
 
 /** @brief A decoded Device_ReadStbResp. */
 typedef struct
@@ -189,28 +191,28 @@ typedef struct
     int32_t error;
     uint8_t stb; ///< the status byte
 } Vxi11ReadStbResp;
-embed_bool protocore_vxi11_parse_readstb_resp(const uint8_t *rpc, size_t len, Vxi11ReadStbResp *out);
+embed_bool protocore_vxi11_parse_readstb_resp(const uint8_t *rpc, embed_word len, Vxi11ReadStbResp *out);
 
 /**
  * @brief Build a device_clear call: clear link @p lid's device (the protocol-level Selected Device Clear -
  *        it empties the instrument's input / output buffers). Carries the Device_GenericParms (lid + flags +
  *        the lock / io timeouts), as device_readstb does. @return total bytes written, or 0 on overflow.
  */
-size_t protocore_vxi11_build_device_clear(uint8_t *buf, size_t cap, uint32_t xid, int32_t lid, uint32_t flags,
-                                          uint32_t lock_timeout, uint32_t io_timeout);
+embed_word protocore_vxi11_build_device_clear(uint8_t *buf, embed_word cap, uint32_t xid, int32_t lid, uint32_t flags,
+                                              uint32_t lock_timeout, uint32_t io_timeout);
 
 /**
  * @brief Build a device_trigger call: assert a trigger on link @p lid (the protocol-level Group Execute
  *        Trigger, i.e. IEEE 488.2 `*TRG`). Same Device_GenericParms as device_clear. @return bytes, or 0.
  */
-size_t protocore_vxi11_build_device_trigger(uint8_t *buf, size_t cap, uint32_t xid, int32_t lid, uint32_t flags,
-                                            uint32_t lock_timeout, uint32_t io_timeout);
+embed_word protocore_vxi11_build_device_trigger(uint8_t *buf, embed_word cap, uint32_t xid, int32_t lid, uint32_t flags,
+                                                uint32_t lock_timeout, uint32_t io_timeout);
 
 /**
  * @brief Build a destroy_link call: close link @p lid.
  * @return total bytes written (incl. record mark), or 0 on overflow.
  */
-size_t protocore_vxi11_build_destroy_link(uint8_t *buf, size_t cap, uint32_t xid, int32_t lid);
+embed_word protocore_vxi11_build_destroy_link(uint8_t *buf, embed_word cap, uint32_t xid, int32_t lid);
 
 /**
  * @brief Parse a bare Device_Error result (destroy_link / device_trigger / device_clear / ...).
@@ -219,7 +221,7 @@ size_t protocore_vxi11_build_destroy_link(uint8_t *buf, size_t cap, uint32_t xid
  * @param error receives the Device_ErrorCode.
  * @return true on a well-formed successful reply; false otherwise.
  */
-embed_bool protocore_vxi11_parse_error_resp(const uint8_t *rpc, size_t len, int32_t *error);
+embed_bool protocore_vxi11_parse_error_resp(const uint8_t *rpc, embed_word len, int32_t *error);
 
 EMBED_END_DECLS
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SNTP client (network_drivers/application/ntp_service/ntp_service.h), over the
@@ -106,7 +106,7 @@ void test_the_request_is_an_rfc4330_client_packet(void)
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NTP_LI_NONE, PROTOCORE_NTP_LI_OF(d->data[PROTOCORE_NTP_OFF_LI_VN_MODE]));
 
     // Every octet between the first and the transmit timestamp is zero.
-    for (size_t i = 1; i < PROTOCORE_NTP_OFF_TX_SEC; i++)
+    for (embed_word i = 1; i < PROTOCORE_NTP_OFF_TX_SEC; i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0, d->data[i]);
     }
@@ -170,7 +170,7 @@ void test_a_packet_that_is_not_a_server_reply_is_ignored(void)
                                          PROTOCORE_NTP_MODE_SYM_PASSIVE, PROTOCORE_NTP_MODE_CLIENT,
                                          PROTOCORE_NTP_MODE_BROADCAST,   PROTOCORE_NTP_MODE_CONTROL,
                                          PROTOCORE_NTP_MODE_PRIVATE};
-    for (size_t i = 0; i < sizeof NOT_SERVER / sizeof NOT_SERVER[0]; i++)
+    for (embed_word i = 0; i < sizeof NOT_SERVER / sizeof NOT_SERVER[0]; i++)
     {
         reply_with(PROTOCORE_NTP_LI_NONE, NOT_SERVER[i], 2, cookie, GOOD_EPOCH);
         NtpService.synced(protocore_ntp_service_span());

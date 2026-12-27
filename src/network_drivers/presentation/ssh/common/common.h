@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -156,7 +156,7 @@ EMBED_ENUM_BYTE(SshOpenFailureReason, SSH_OPEN_ADMINISTRATIVELY_PROHIBITED = 1, 
 #define PROTOCORE_SSH_OFF_OWN_KEXINIT (SSH_OFF_IDENT + SSH_VERSION_MAX)
 #define PROTOCORE_SSH_OFF_KEX_HASH (PROTOCORE_SSH_OFF_OWN_KEXINIT + PROTOCORE_SSH_KEXINIT_S_MAX)
 /** @brief One digest of an exchange, to a multiple of 16. Thus each region after it stays aligned. */
-#define PROTOCORE_SSH_KEX_HASH_LEN (((size_t)PROTOCORE_SSH_KEXHASH_BORROW + 15u) & ~(size_t)15u)
+#define PROTOCORE_SSH_KEX_HASH_LEN (((embed_word)PROTOCORE_SSH_KEXHASH_BORROW + 15u) & ~(embed_word)15u)
 /**
  * @brief The digests that take the KEXINIT of the peer. The message names the method, and the method names the hash.
  * Thus a build with a method of each hash runs both, up to the end of the message.
@@ -169,7 +169,7 @@ EMBED_ENUM_BYTE(SshOpenFailureReason, SSH_OPEN_ADMINISTRATIVELY_PROHIBITED = 1, 
 #define SSH_OFF_KEXINIT (PROTOCORE_SSH_OFF_KEX_HASH + (PROTOCORE_SSH_KEX_HASHES * PROTOCORE_SSH_KEX_HASH_LEN))
 #define SSH_OFF_CPUB (SSH_OFF_KEXINIT + PROTOCORE_SSH_KEXINIT_S_MAX)
 /** @brief The room for the public value of the client, to a multiple of 16. The value of sntrup761 has 1190 octets. */
-#define PROTOCORE_SSH_CPUB_LEN (((size_t)PROTOCORE_SSH_CPUB_MAX + 15u) & ~(size_t)15u)
+#define PROTOCORE_SSH_CPUB_LEN (((embed_word)PROTOCORE_SSH_CPUB_MAX + 15u) & ~(embed_word)15u)
 #define SSH_OFF_DH_Y (SSH_OFF_CPUB + PROTOCORE_SSH_CPUB_LEN)
 #define SSH_OFF_DH_F (SSH_OFF_DH_Y + IDEMIP_DH_GROUP14_LEN)
 #define SSH_OFF_ECDH_SK (SSH_OFF_DH_F + IDEMIP_DH_GROUP14_LEN)
@@ -230,7 +230,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_SSH_SESSION_WINDOW >= SSH_CHAN_MAX_PACKET,
  * @brief Capacity of the receive region at SSH_OFF_RX_ASM: the real span of rx_buf. It holds the largest packet of this
  *        end. The size is a multiple of 16. Thus the next span stays aligned.
  */
-#define SSH_RX_ASM_CAP ((PROTOCORE_SSH_RX_PACKET_MAX + 15u) & ~(size_t)15u)
+#define SSH_RX_ASM_CAP ((PROTOCORE_SSH_RX_PACKET_MAX + 15u) & ~(embed_word)15u)
 /** @brief The largest packet that this end accepts, from its length field to its MAC. */
 #define PROTOCORE_SSH_PACKET_LIMIT (SSH_RFC_MAX_PACKET > SSH_RX_ASM_CAP ? SSH_RFC_MAX_PACKET : SSH_RX_ASM_CAP)
 /** @brief The plaintext that this end keeps of a packet that passes in parts: the head of its message. */
@@ -270,7 +270,7 @@ static inline void write_u32_be(uint8_t *p, uint32_t v)
 // and a C++ sketch that includes this header for its types and sizes has no use for them.
 #ifndef __cplusplus
 /** @brief Append a string: uint32 length, then @p n bytes of @p data. */
-EMBED_INLINE void protocore_ssh_wr_str(mmgr_span *w, const void *data, size_t n)
+EMBED_INLINE void protocore_ssh_wr_str(mmgr_span *w, const void *data, embed_word n)
 {
     EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = w, .value = (uint64_t)n, .bytes = 4);
     EMBED_CALL(byteio.raw, OctetusCfg, .write_span = w, .src = data, .bytes = n);
@@ -290,9 +290,9 @@ EMBED_INLINE void protocore_ssh_wr_cstr(mmgr_span *w, const char *s)
  * @brief Append @p len big-endian bytes as an mpint. The code strips the zero bytes at the start. It puts a 0x00 in
  *        front when the top bit is 1. It writes a zero value as the empty string.
  */
-EMBED_INLINE void protocore_ssh_wr_mpint(mmgr_span *w, const uint8_t *be, size_t len)
+EMBED_INLINE void protocore_ssh_wr_mpint(mmgr_span *w, const uint8_t *be, embed_word len)
 {
-    size_t off = 0;
+    embed_word off = 0;
     while (off < len && be[off] == 0)
     {
         off++;
@@ -348,7 +348,7 @@ EMBED_INLINE void protocore_ssh_wr_mpint(mmgr_span *w, const uint8_t *be, size_t
 #endif
 #define SSH_MAX_PAD 32 // worst-case padding across block-8 / block-16 modes (min-4 rule)
 #define SSH_MAX_MAC 64 // largest MAC tag (hmac-sha2-512); chacha's Poly1305 tag is 16
-#define SSH_PKT_WIRE_MAX ((size_t)(4 + 1 + SSH_MAX_EFFECTIVE_PAYLOAD + SSH_MAX_PAD + SSH_MAX_MAC))
+#define SSH_PKT_WIRE_MAX ((embed_word)(4 + 1 + SSH_MAX_EFFECTIVE_PAYLOAD + SSH_MAX_PAD + SSH_MAX_MAC))
 
 /**
  * @brief Uncompressed payload RFC 4253 sec 6.1 requires an implementation to process.
@@ -368,20 +368,20 @@ EMBED_INLINE void protocore_ssh_wr_mpint(mmgr_span *w, const uint8_t *be, size_t
 // on one drain, and the call does not refuse the second. The call ssh_pkt_send_at() frames the payload in
 // place at SSH_WIRE_PAYLOAD_OFF. Thus each packet costs its own bytes and no copy of them. The span rounds
 // up to 16 bytes, and thus the session region after it stays aligned.
-#define SSH_WIRE_CAP ((2u * SSH_PKT_WIRE_MAX + 15u) & ~(size_t)15u)
+#define SSH_WIRE_CAP ((2u * SSH_PKT_WIRE_MAX + 15u) & ~(embed_word)15u)
 EMBED_STATIC_ASSERT(SSH_WIRE_CAP >= 2u * SSH_PKT_WIRE_MAX,
                     "the wire span must frame two of this end's largest packets");
 
 // The deepest nest of the SSH borrows in the plaintext scratch. A dispatch has its reply. Under it, a public key login
 // has the signed data (RFC 4252 sec 7) and the parts of the key and of the signature. Or the send of the reply has the
 // output of the compressor. No borrow holds an inbound packet, because each cipher decrypts in place.
-#define PROTOCORE_SSH_SIGNED_DATA_MAX ((size_t)SSH_PKT_BUF_SIZE + 4u + SSH_KEXHASH_MAX_LEN)
+#define PROTOCORE_SSH_SIGNED_DATA_MAX ((embed_word)SSH_PKT_BUF_SIZE + 4u + SSH_KEXHASH_MAX_LEN)
 #define PROTOCORE_SSH_KEY_PARTS_MAX                                                                                    \
-    ((size_t)PROTOCORE_RSA_KEY_BYTES + 4u + 32u + IDEMIP_ECDSA_P256_PUBLIC_LEN + IDEMIP_ECDSA_P256_SIG_LEN)
+    ((embed_word)PROTOCORE_RSA_KEY_BYTES + 4u + 32u + IDEMIP_ECDSA_P256_PUBLIC_LEN + IDEMIP_ECDSA_P256_SIG_LEN)
 #define PROTOCORE_SSH_LOGIN_NEST (PROTOCORE_SSH_SIGNED_DATA_MAX + PROTOCORE_SSH_KEY_PARTS_MAX)
 #define PROTOCORE_SSH_NEST_CELLS 8u
 #define PROTOCORE_SSH_NEST                                                                                             \
-    ((size_t)SSH_PKT_BUF_SIZE +                                                                                        \
+    ((embed_word)SSH_PKT_BUF_SIZE +                                                                                    \
      (PROTOCORE_SSH_LOGIN_NEST > SSH_MAX_EFFECTIVE_PAYLOAD ? PROTOCORE_SSH_LOGIN_NEST : SSH_MAX_EFFECTIVE_PAYLOAD) +   \
      (PROTOCORE_SSH_NEST_CELLS * PROTOCORE_CELL_COST))
 #if PROTOCORE_ENABLE_SSH
@@ -396,7 +396,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_SSH_NEST <= PROTOCORE_PLAIN_WORK_SSH_CLIENT,
 // The secure-pool term that the connection declares against PROTOCORE_SECURE_ARENA_SIZE, proved against the real
 // borrows. The wire is not a borrow. It is the own span of the connection at SSH_OFF_WIRE, framed in place by
 // ssh_pkt_send_at(). Only a payload-sized transient stays on the pool.
-EMBED_STATIC_ASSERT(PROTOCORE_WORK_SSH_CONN >= (size_t)SSH_PKT_BUF_SIZE,
+EMBED_STATIC_ASSERT(PROTOCORE_WORK_SSH_CONN >= (embed_word)SSH_PKT_BUF_SIZE,
                     "PROTOCORE_WORK_SSH_CONN must cover one transient payload: raise it in protocore_config.h");
 
 // protocore_config.h sets the size PROTOCORE_SSH_SLOT_BYTES, and it cannot see the offset chain above. This translation
@@ -434,8 +434,8 @@ EMBED_STATIC_ASSERT(PROTOCORE_SSH_CPUB_MAX >= IDEMIP_SNTRUP761_PUBLIC_LEN + 32u,
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
-    size_t off;
+    embed_word len;
+    embed_word off;
     embed_bool ok;
 } Rd;
 #ifndef __cplusplus
@@ -482,7 +482,7 @@ EMBED_INLINE const uint8_t *protocore_ssh_rd_string(Rd *r, uint32_t *n)
 // ---------------------------------------------------------------------------
 
 // Read a uint32 at *off; advances *off. Fails closed with *off and *out as they were.
-EMBED_INLINE embed_bool protocore_ssh_read_u32_at(const uint8_t *p, size_t len, size_t *off, uint32_t *out)
+EMBED_INLINE embed_bool protocore_ssh_read_u32_at(const uint8_t *p, embed_word len, embed_word *off, uint32_t *out)
 {
     mmgr_cspan c = {.buf = p, .len = len, .pos = *off, .err = EMBED_FALSE};
     uint64_t v = 0;
@@ -497,8 +497,8 @@ EMBED_INLINE embed_bool protocore_ssh_read_u32_at(const uint8_t *p, size_t len, 
 
 // Point *out at the SSH string at *off and store its length; advances *off. Fails closed with *off,
 // *out and *slen as they were.
-EMBED_INLINE embed_bool protocore_ssh_read_string_at(const uint8_t *p, size_t len, size_t *off, const uint8_t **out,
-                                                     uint32_t *slen)
+EMBED_INLINE embed_bool protocore_ssh_read_string_at(const uint8_t *p, embed_word len, embed_word *off,
+                                                     const uint8_t **out, uint32_t *slen)
 {
     mmgr_cspan c = {.buf = p, .len = len, .pos = *off, .err = EMBED_FALSE};
     const uint8_t *s = NULL;
@@ -515,7 +515,7 @@ EMBED_INLINE embed_bool protocore_ssh_read_string_at(const uint8_t *p, size_t le
 
 // Write the mpint m into out as a fixed-width big-endian field of outlen bytes. EMBED_FALSE where
 // its value does not fit.
-EMBED_INLINE embed_bool protocore_ssh_mpint_fixed(const uint8_t *m, uint32_t mlen, uint8_t *out, size_t outlen)
+EMBED_INLINE embed_bool protocore_ssh_mpint_fixed(const uint8_t *m, uint32_t mlen, uint8_t *out, embed_word outlen)
 {
     mmgr_span w = {.buf = out, .cap = outlen, .pos = 0, .overflow = EMBED_FALSE};
     return EMBED_CALL(byteio.mpint_fixed, OctetusCfg, .write_span = &w, .src = m, .bytes = mlen);
@@ -526,7 +526,7 @@ EMBED_INLINE embed_bool protocore_ssh_mpint_fixed(const uint8_t *m, uint32_t mle
 //
 // byteio.rd_str() reads the field by reference. This only adds the copy and the terminator. That makes it different
 // from the by-reference reads below.
-static inline embed_bool read_string(const uint8_t *p, size_t len, size_t *off, char *out, size_t outcap)
+static inline embed_bool read_string(const uint8_t *p, embed_word len, embed_word *off, char *out, embed_word outcap)
 {
     mmgr_cspan c = {.buf = p, .len = len, .pos = *off, .err = EMBED_FALSE};
     const uint8_t *s = NULL;

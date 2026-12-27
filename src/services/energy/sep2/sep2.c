@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,7 +15,7 @@
 
 EMBED_BEGIN_DECLS
 
-static size_t put_i64(char *out, size_t cap, size_t at, int64_t v)
+static embed_word put_i64(char *out, embed_word cap, embed_word at, int64_t v)
 {
     if (!EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .cap = cap, .at = at))
     {
@@ -27,14 +27,14 @@ static size_t put_i64(char *out, size_t cap, size_t at, int64_t v)
 static const char *NS = " xmlns=\"urn:ieee:std:2030.5:ns\"";
 static const char *DECL = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
 
-size_t protocore_sep2_device_capability(uint32_t poll_rate, const char *edev_list_href, const char *derp_list_href,
-                                        char *out, size_t cap)
+embed_word protocore_sep2_device_capability(uint32_t poll_rate, const char *edev_list_href, const char *derp_list_href,
+                                            char *out, embed_word cap)
 {
     if (!out || cap == 0)
     {
         return 0;
     }
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = DECL);
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = "<DeviceCapability");
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = NS);
@@ -53,13 +53,13 @@ size_t protocore_sep2_device_capability(uint32_t poll_rate, const char *edev_lis
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = b);
 }
 
-size_t protocore_sep2_end_device(uint64_t sfdi, const char *lfdi, const char *href, char *out, size_t cap)
+embed_word protocore_sep2_end_device(uint64_t sfdi, const char *lfdi, const char *href, char *out, embed_word cap)
 {
     if (!out || cap == 0)
     {
         return 0;
     }
-    size_t b2 = 0;
+    embed_word b2 = 0;
     b2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = DECL);
     b2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = "<EndDevice");
     b2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = NS);
@@ -73,14 +73,14 @@ size_t protocore_sep2_end_device(uint64_t sfdi, const char *lfdi, const char *hr
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = b2);
 }
 
-size_t protocore_sep2_der_control(const char *mrid, uint32_t start, uint32_t duration, int32_t opmod_target_w,
-                                  char *out, size_t cap)
+embed_word protocore_sep2_der_control(const char *mrid, uint32_t start, uint32_t duration, int32_t opmod_target_w,
+                                      char *out, embed_word cap)
 {
     if (!out || cap == 0)
     {
         return 0;
     }
-    size_t b3 = 0;
+    embed_word b3 = 0;
     b3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b3, .text = DECL);
     b3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b3, .text = "<DERControl");
     b3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b3, .text = NS);

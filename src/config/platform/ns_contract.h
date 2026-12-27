@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #ifndef PROTOCORE_NS_CONTRACT_H
 #define PROTOCORE_NS_CONTRACT_H
@@ -76,7 +76,7 @@
 
 /** @brief Assert that one member is at one dispatch position. */
 #define PROTOCORE_NS_SLOT(T, member, slot)                                                                             \
-    EMBED_STATIC_ASSERT(offsetof(T, member) == (size_t)(slot) * PROTOCORE_FP_SIZE,                                     \
+    EMBED_STATIC_ASSERT(offsetof(T, member) == (embed_word)(slot) * PROTOCORE_FP_SIZE,                                 \
                         #T "." #member " is not at dispatch slot " #slot)
 
 /*
@@ -491,7 +491,7 @@
  */
 #define PROTOCORE_NS_LAYOUT(T, ...)                                                                                    \
     PROTOCORE_CAT(PROTOCORE_NS_L, PROTOCORE_NARG(__VA_ARGS__))(T, __VA_ARGS__)                                         \
-        EMBED_STATIC_ASSERT(sizeof(T) == (size_t)PROTOCORE_NARG(__VA_ARGS__) * PROTOCORE_FP_SIZE,                      \
+        EMBED_STATIC_ASSERT(sizeof(T) == (embed_word)PROTOCORE_NARG(__VA_ARGS__) * PROTOCORE_FP_SIZE,                  \
                             #T " has a member that is not in its dispatch list, or is padded")
 
 /**
@@ -502,7 +502,7 @@
  */
 #define PROTOCORE_NS_LAYOUT_OPEN(T, tail, ...)                                                                         \
     PROTOCORE_CAT(PROTOCORE_NS_L, PROTOCORE_NARG(__VA_ARGS__))(T, __VA_ARGS__)                                         \
-        EMBED_STATIC_ASSERT(offsetof(T, tail) == (size_t)PROTOCORE_NARG(__VA_ARGS__) * PROTOCORE_FP_SIZE,              \
+        EMBED_STATIC_ASSERT(offsetof(T, tail) == (embed_word)PROTOCORE_NARG(__VA_ARGS__) * PROTOCORE_FP_SIZE,          \
                             #T "." #tail " does not begin where the dispatch run ends")
 
 /**

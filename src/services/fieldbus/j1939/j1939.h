@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -367,10 +367,10 @@ typedef struct
 typedef struct
 {
     const uint8_t *body;
-    size_t len;
+    embed_word len;
     J1939Dm1 *out;
     J1939Dtc *out_dtcs; ///< caller array receiving up to max decoded DTCs (may be null to only read the lamps)
-    size_t max;
+    embed_word max;
 } J1939DecodeDm1Args;
 
 /**

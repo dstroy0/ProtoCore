@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -79,12 +79,12 @@ static void number_cases()
 extern "C" int protocore_blob_printf(const char *format, ...);
 extern "C" int protocore_blob_fprintf(FILE *stream, const char *format, ...);
 extern "C" int protocore_blob_sprintf(char *out, const char *format, ...);
-extern "C" int protocore_blob_snprintf(char *out, size_t size, const char *format, ...);
+extern "C" int protocore_blob_snprintf(char *out, embed_word size, const char *format, ...);
 extern "C" int protocore_blob_putchar(int character);
 extern "C" int protocore_blob_puts(const char *text);
 extern "C" int protocore_blob_fputc(int character, FILE *stream);
 extern "C" int protocore_blob_fputs(const char *text, FILE *stream);
-extern "C" size_t protocore_blob_fwrite(const void *data, size_t size, size_t count, FILE *stream);
+extern "C" embed_word protocore_blob_fwrite(const void *data, embed_word size, embed_word count, FILE *stream);
 
 static void changed_package_cases()
 {
@@ -153,12 +153,12 @@ static void file_cases()
     check("stat", stat(path, &facts) == 0 && facts.st_size == 28);
 
     FILE *open_files[16];
-    size_t count = 0;
+    embed_word count = 0;
     while (count < 16 && (open_files[count] = fopen(path, "r")) != NULL)
     {
         count++;
     }
-    for (size_t index = 0; index < count; index++)
+    for (embed_word index = 0; index < count; index++)
     {
         fclose(open_files[index]);
     }

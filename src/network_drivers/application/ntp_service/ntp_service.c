@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -133,7 +133,7 @@ static uint32_t ntp_now(void)
     return Clock.ms;
 }
 
-static void ntp_reply(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+static void ntp_reply(const uint8_t *data, embed_word len, const struct protocore_udp_peer *peer, void *ctx)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
@@ -225,7 +225,7 @@ void protocore_ntp_service_begin(uint8_t *work)
     // before there is one.
     NTP_SERVICE_CTX(work)->cookie = ntp_now() | 1u;
     uint8_t *req = NTP_SERVICE_CTX(work)->req.buf;
-    for (size_t i = 0; i < PROTOCORE_NTP_PACKET_LEN; i++)
+    for (embed_word i = 0; i < PROTOCORE_NTP_PACKET_LEN; i++)
     {
         req[i] = 0;
     }

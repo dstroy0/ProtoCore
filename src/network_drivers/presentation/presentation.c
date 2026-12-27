@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -180,17 +180,17 @@ void protocore_http_conn_parse(uint8_t *work)
     // shared staging buffer. Thus the rest cannot stay in it.
     ConnPoolV.slot = slot;
     ConnPool.available(protocore_conn_pool_span());
-    size_t left = ConnPoolV.n;
+    embed_word left = ConnPoolV.n;
     while (left > 0u && !parse_ended(req))
     {
-        const size_t have = left < sizeof(HTTP_CONN_CTX(work)->rx) ? left : sizeof(HTTP_CONN_CTX(work)->rx);
+        const embed_word have = left < sizeof(HTTP_CONN_CTX(work)->rx) ? left : sizeof(HTTP_CONN_CTX(work)->rx);
         ConnPoolV.slot = slot;
         ConnPoolV.io.buf = HTTP_CONN_CTX(work)->rx;
         ConnPoolV.io.off = 0;
         ConnPoolV.io.count = have;
         ConnPool.peek(protocore_conn_pool_span());
 
-        size_t fed = 0;
+        embed_word fed = 0;
         while (fed < have && !parse_ended(req))
         {
             HttpParser.feed(protocore_http_parser_span(), req, HTTP_CONN_CTX(work)->rx[fed]);
@@ -388,7 +388,7 @@ void protocore_http_conn_has_token(uint8_t *work)
         return;
     }
     const char *token = HttpConnV.hdr_args.token;
-    size_t tlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = token, .cap = 32);
+    embed_word tlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = token, .cap = 32);
     const char *p = HttpConnV.hdr_args.hdr;
     while (*p)
     {
@@ -401,7 +401,7 @@ void protocore_http_conn_has_token(uint8_t *work)
         {
             p++;
         }
-        size_t len = (size_t)(p - start);
+        embed_word len = (embed_word)(p - start);
         while (len && (start[len - 1] == ' ' || start[len - 1] == '\t'))
         {
             len--;

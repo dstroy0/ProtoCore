@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -36,14 +36,14 @@ EMBED_BEGIN_DECLS
 /**
  * @brief One field of a request, whole and in its order. The texts have no NUL, and are valid only during the call.
  */
-typedef void (*H3FieldFn)(void *app, uint8_t *h3, uint64_t stream_id, const char *name, size_t name_len,
-                          const char *value, size_t value_len);
+typedef void (*H3FieldFn)(void *app, uint8_t *h3, uint64_t stream_id, const char *name, embed_word name_len,
+                          const char *value, embed_word value_len);
 
 /**
  * @brief The end of the request, after its last field.
  * @param body / body_len  the request body (may be empty); valid only during the call.
  */
-typedef void (*H3RequestFn)(void *app, uint8_t *h3, uint64_t stream_id, const uint8_t *body, size_t body_len);
+typedef void (*H3RequestFn)(void *app, uint8_t *h3, uint64_t stream_id, const uint8_t *body, embed_word body_len);
 
 /**
  * @brief Whether the application takes a request now. On a FALSE the request stays in its stream, and
@@ -71,9 +71,9 @@ typedef struct
 {
     uint64_t stream_id;  ///< the request stream it answers
     const char *head;    ///< its head in the form of HTTP/1.1, from the status line to the empty line
-    size_t head_len;     ///< the length of the head
+    embed_word head_len; ///< the length of the head
     const uint8_t *data; ///< the next bytes of its body
-    size_t data_len;     ///< how many
+    embed_word data_len; ///< how many
     embed_bool end;      ///< the response ends with this step
     uint64_t error;      ///< the code of a reset (RFC 9114 sec 8.1)
 } H3ConnRespondArgs;
@@ -139,7 +139,7 @@ typedef struct
     H3ConnAppArgs app_args;
     H3ConnRespondArgs respond_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } H3ConnVars;
 
 /** @brief The operands and the outcome. */

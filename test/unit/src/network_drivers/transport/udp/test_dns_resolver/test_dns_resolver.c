@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DNS resolver (network_drivers/application/dns/dns_resolver.h) over the DNS client of the stack.
@@ -93,7 +93,7 @@ void tearDown(void)
 
 // --- a response, as a server writes one ------------------------------------------------------
 
-static size_t put16(uint8_t *o, size_t n, uint16_t value)
+static embed_word put16(uint8_t *o, embed_word n, uint16_t value)
 {
     o[n] = (uint8_t)(value >> 8);
     o[n + 1u] = (uint8_t)value;
@@ -101,18 +101,18 @@ static size_t put16(uint8_t *o, size_t n, uint16_t value)
 }
 
 // RFC 1035 sec 4.1.2: a QNAME is a list of labels, each with its length in front, and a zero octet ends it.
-static size_t put_name(uint8_t *o, size_t n, const char *dotted)
+static embed_word put_name(uint8_t *o, embed_word n, const char *dotted)
 {
-    size_t i = 0;
+    embed_word i = 0;
     while (dotted[i] != '\0')
     {
-        const size_t s = i;
+        const embed_word s = i;
         while (dotted[i] != '\0' && dotted[i] != '.')
         {
             i++;
         }
         o[n++] = (uint8_t)(i - s);
-        for (size_t k = s; k < i; k++)
+        for (embed_word k = s; k < i; k++)
         {
             o[n++] = (uint8_t)dotted[k];
         }
@@ -128,8 +128,8 @@ static size_t put_name(uint8_t *o, size_t n, const char *dotted)
 // RFC 1035 sec 4.1.3: NAME, TYPE, CLASS, TTL, RDLENGTH, RDATA. The owner is a pointer of sec 4.1.4 to the name at
 // offset
 // @p owner of the message.
-static size_t put_rr(uint8_t *o, size_t n, uint16_t owner, uint16_t type, uint16_t ttl_s, const uint8_t *rd,
-                     uint16_t rdlen)
+static embed_word put_rr(uint8_t *o, embed_word n, uint16_t owner, uint16_t type, uint16_t ttl_s, const uint8_t *rd,
+                         uint16_t rdlen)
 {
     n = put16(o, n, (uint16_t)(0xC000u | owner));
     n = put16(o, n, type);
@@ -142,9 +142,9 @@ static size_t put_rr(uint8_t *o, size_t n, uint16_t owner, uint16_t type, uint16
 }
 
 // RFC 1035 sec 4.1.1 header, then the echoed question (sec 4.1.2), QTYPE A, QCLASS IN.
-static size_t put_head(uint8_t *o, uint16_t id, uint16_t flags, uint16_t ancount, const char *host)
+static embed_word put_head(uint8_t *o, uint16_t id, uint16_t flags, uint16_t ancount, const char *host)
 {
-    size_t n = put16(o, 0u, id);
+    embed_word n = put16(o, 0u, id);
     n = put16(o, n, flags);
     n = put16(o, n, 1u);
     n = put16(o, n, ancount);
@@ -156,15 +156,15 @@ static size_t put_head(uint8_t *o, uint16_t id, uint16_t flags, uint16_t ancount
 }
 
 // A whole answer: one A record @p address of @p host.
-static size_t put_answer(uint8_t *o, uint16_t id, const char *host, uint16_t ttl_s, const uint8_t *address)
+static embed_word put_answer(uint8_t *o, uint16_t id, const char *host, uint16_t ttl_s, const uint8_t *address)
 {
-    const size_t n = put_head(o, id, FLAGS_ANSWER, 1u, host);
+    const embed_word n = put_head(o, id, FLAGS_ANSWER, 1u, host);
     return put_rr(o, n, QUESTION_AT, TYPE_A, ttl_s, address, 4u);
 }
 
 // --- the question on the wire ----------------------------------------------------------------
 
-static const protocore_net_host_dgram *question(size_t index)
+static const protocore_net_host_dgram *question(embed_word index)
 {
     const protocore_net_host_dgram *const d = protocore_net_host_udp_at(index);
     TEST_ASSERT_NOT_NULL(d);
@@ -178,14 +178,14 @@ static uint16_t id_of(const protocore_net_host_dgram *d)
 }
 
 // The address that question @p index of the case went to, host order.
-static uint32_t asked_server(size_t index)
+static uint32_t asked_server(embed_word index)
 {
     const protocore_net_host_dgram *const d = question(index);
     return IPV4(d->addr[0], d->addr[1], d->addr[2], d->addr[3]);
 }
 
 // Answers question @p index of the case from the name server.
-static void answer(size_t index, const uint8_t *message, size_t len)
+static void answer(embed_word index, const uint8_t *message, embed_word len)
 {
     const protocore_net_host_dgram *const d = question(index);
     TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(d->src_port, "9.9.9.9", 53u, message, (uint16_t)len));
@@ -233,7 +233,7 @@ void test_each_question_has_an_id_and_a_port_of_its_own(void)
     static const char *const HOST[QUESTIONS] = {"a.example", "b.example", "c.example", "d.example"};
     embed_bool ids_differ = EMBED_FALSE;
     embed_bool ports_differ = EMBED_FALSE;
-    for (size_t i = 0u; i < QUESTIONS; i++)
+    for (embed_word i = 0u; i < QUESTIONS; i++)
     {
         TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve(HOST[i]));
         TEST_ASSERT_GREATER_OR_EQUAL_UINT16(1024u, question(i)->src_port);
@@ -298,8 +298,8 @@ void test_the_address_of_an_alias(void)
     uint8_t p[256];
     uint8_t cname[32];
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
-    size_t n = put_head(p, id_of(question(0u)), FLAGS_ANSWER, 2u, "example.com");
-    const size_t cname_len = put_name(cname, 0u, "cdn.example.net");
+    embed_word n = put_head(p, id_of(question(0u)), FLAGS_ANSWER, 2u, "example.com");
+    const embed_word cname_len = put_name(cname, 0u, "cdn.example.net");
     n = put_rr(p, n, QUESTION_AT, TYPE_CNAME, 60u, cname, (uint16_t)cname_len);
     n = put_rr(p, n, (uint16_t)(n - cname_len), TYPE_A, 60u, s_address, 4u);
     answer(0u, p, n);
@@ -362,7 +362,7 @@ void test_a_server_failure_asks_again_up_to_the_tries(void)
 {
     uint8_t p[256];
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
-    for (size_t i = 0u; i < PROTOCORE_DNS_TRIES; i++)
+    for (embed_word i = 0u; i < PROTOCORE_DNS_TRIES; i++)
     {
         TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
         TEST_ASSERT_EQUAL_size_t(i + 1u, protocore_net_host_udp_count());
@@ -401,7 +401,7 @@ void test_one_host_more_than_the_questions_asks_later(void)
 {
     static const char *const HOST[QUESTIONS] = {"a.example", "b.example", "c.example", "d.example"};
     uint8_t p[256];
-    for (size_t i = 0u; i < QUESTIONS; i++)
+    for (embed_word i = 0u; i < QUESTIONS; i++)
     {
         TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve(HOST[i]));
     }
@@ -426,7 +426,7 @@ void test_a_question_that_nobody_reads_goes_away(void)
 // Each UDP block of the stack is in use. Thus the question has no source port, and the resolve fails.
 void test_a_question_with_no_udp_block_fails(void)
 {
-    for (size_t i = 0u; i < IDEMIP_UDP_PCBS; i++)
+    for (embed_word i = 0u; i < IDEMIP_UDP_PCBS; i++)
     {
         (void)protocore_net_udp_new();
     }
@@ -442,7 +442,7 @@ void test_a_question_with_no_address_fails(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
     host_peer_advance(14100u);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_FAILED, resolve("example.com"));
-    for (size_t i = 0u; i < protocore_net_host_udp_count(); i++)
+    for (embed_word i = 0u; i < protocore_net_host_udp_count(); i++)
     {
         TEST_ASSERT_NOT_EQUAL_UINT16(53u, protocore_net_host_udp_at(i)->dst_port);
     }
@@ -475,15 +475,15 @@ static int truncated(uint16_t *id)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
     const protocore_net_host_dgram *const d = question(0u);
     *id = id_of(d);
-    const size_t len = put_head(p, *id, FLAGS_TRUNCATED, 0u, "example.com");
+    const embed_word len = put_head(p, *id, FLAGS_TRUNCATED, 0u, "example.com");
     TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(d->src_port, TCP_SERVER, 53u, p, (uint16_t)len));
     return host_peer_conn_to(53u);
 }
 
 // Writes the answer of example.com for a connection: RFC 1035 sec 4.2.2 puts a length field of two octets in front.
-static size_t put_tcp_answer(uint8_t *o, uint16_t id)
+static embed_word put_tcp_answer(uint8_t *o, uint16_t id)
 {
-    const size_t len = put_answer(&o[2], id, "example.com", 60u, s_address);
+    const embed_word len = put_answer(&o[2], id, "example.com", 60u, s_address);
     (void)put16(o, 0u, (uint16_t)len);
     return len + 2u;
 }
@@ -496,13 +496,13 @@ void test_a_truncated_answer_goes_on_over_tcp(void)
     uint16_t id = 0u;
     const int conn = truncated(&id);
     TEST_ASSERT_NOT_EQUAL_INT(-1, conn);
-    size_t sent = 0u;
+    embed_word sent = 0u;
     const uint8_t *const asked = protocore_net_host_sent(&sent);
     TEST_ASSERT_GREATER_THAN_size_t(2u, sent);
-    TEST_ASSERT_EQUAL_size_t(sent - 2u, ((size_t)asked[0] << 8) | asked[1]);
+    TEST_ASSERT_EQUAL_size_t(sent - 2u, ((embed_word)asked[0] << 8) | asked[1]);
     TEST_ASSERT_EQUAL_HEX16(id, ((uint16_t)asked[2] << 8) | asked[3]);
 
-    const size_t len = put_tcp_answer(p, id);
+    const embed_word len = put_tcp_answer(p, id);
     (void)host_peer_send(conn, p, 1u);
     (void)host_peer_send(conn, &p[1], 20u);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
@@ -518,7 +518,7 @@ void test_the_octets_behind_the_message_go(void)
     uint8_t p[256];
     uint16_t id = 0u;
     const int conn = truncated(&id);
-    const size_t len = put_tcp_answer(p, id);
+    const embed_word len = put_tcp_answer(p, id);
     p[len] = 0xFFu;
     (void)host_peer_send(conn, p, len + 1u);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_READY, resolve("example.com"));
@@ -531,7 +531,7 @@ void test_a_wrong_message_over_tcp_ends_its_connection(void)
     uint8_t p[256];
     uint16_t id = 0u;
     const int conn = truncated(&id);
-    size_t len = put_tcp_answer(p, (uint16_t)(id ^ 0xFFFFu));
+    embed_word len = put_tcp_answer(p, (uint16_t)(id ^ 0xFFFFu));
     (void)host_peer_send(conn, p, len);
     TEST_ASSERT_TRUE(host_peer_fin_seen(conn));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
@@ -550,13 +550,13 @@ void test_a_truncated_answer_over_tcp_asks_again(void)
     uint8_t p[256];
     uint16_t id = 0u;
     const int conn = truncated(&id);
-    const size_t asked = tcp_captured_len();
-    const size_t len = put_head(&p[2], id, FLAGS_TRUNCATED, 0u, "example.com");
+    const embed_word asked = tcp_captured_len();
+    const embed_word len = put_head(&p[2], id, FLAGS_TRUNCATED, 0u, "example.com");
     (void)put16(p, 0u, (uint16_t)len);
     (void)host_peer_send(conn, p, len + 2u);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
     TEST_ASSERT_EQUAL_size_t(2u * asked, tcp_captured_len());
-    const size_t whole = put_tcp_answer(p, id);
+    const embed_word whole = put_tcp_answer(p, id);
     (void)host_peer_send(host_peer_conn_to(53u), p, whole);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_READY, resolve("example.com"));
 }
@@ -611,7 +611,7 @@ void test_a_message_past_the_pool_ends_its_connection(void)
 // No TCP block is free. Each try over TCP then sends nothing, and the question ends after its tries.
 void test_a_truncated_answer_with_no_tcp_block_fails(void)
 {
-    for (size_t i = 0u; i < IDEMIP_TCP_PCBS; i++)
+    for (embed_word i = 0u; i < IDEMIP_TCP_PCBS; i++)
     {
         (void)protocore_net_new(PROTOCORE_NET_TYPE_V4);
     }
@@ -805,7 +805,7 @@ void test_a_name_server_over_ipv6(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
     const protocore_net_host_dgram *const d = question(0u);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_TYPE_V6, d->type);
-    size_t len = put_answer(p, id_of(d), "example.com", 60u, s_other);
+    embed_word len = put_answer(p, id_of(d), "example.com", 60u, s_other);
     host_peer_udp6_send(local.bytes, 53u, d->src_port, p, len);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
     len = put_answer(p, id_of(d), "example.com", 60u, s_address);

@@ -19,7 +19,7 @@ static uint8_t base64_work[16]; // the borrow an entry takes; Base64 never reads
 EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t tw[4096]; // the borrow every namespace call in this suite runs out of
 
 // The SHA-1 digest of a whole message
-static void sha1_of(const uint8_t *msg, size_t len, uint8_t *out)
+static void sha1_of(const uint8_t *msg, embed_word len, uint8_t *out)
 {
     sha1.begin(tw);
     sha1.take(tw, msg, len);
@@ -38,13 +38,13 @@ static void sha1_of(const uint8_t *msg, size_t len, uint8_t *out)
 // also carries every persistent borrow the modules took at startup - so neither figure, nor their
 // difference, is what is allocatable. A bisection finds the real one. Each take in it goes back at
 // once, and the bisection makes no assumption about how much the modules took.
-static size_t ws_scratch_available(void)
+static embed_word ws_scratch_available(void)
 {
-    size_t lo = 0;
-    size_t hi = protocore_plain_guard()->buf_available();
+    embed_word lo = 0;
+    embed_word hi = protocore_plain_guard()->buf_available();
     while (lo < hi)
     {
-        size_t mid = lo + (hi - lo + 1u) / 2u;
+        embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
         protocore_plain_guard()->buf_release(p, protocore_plain_owner());
         if (p != NULL)
@@ -60,10 +60,10 @@ static size_t ws_scratch_available(void)
 }
 #endif
 
-static size_t build_frame(uint8_t *dst, WsOpcode opcode, embed_bool fin, const uint8_t *payload, uint16_t payload_len,
-                          embed_bool masked)
+static embed_word build_frame(uint8_t *dst, WsOpcode opcode, embed_bool fin, const uint8_t *payload,
+                              uint16_t payload_len, embed_bool masked)
 {
-    size_t pos = 0;
+    embed_word pos = 0;
     dst[pos++] = (fin ? 0x80u : 0x00u) | (uint8_t)opcode;
 
     uint8_t mask_bit = masked ? 0x80u : 0x00u;
@@ -203,7 +203,7 @@ void test_base64_decode_one_byte()
     Base64V.decode_args.dst = dst;
     Base64V.decode_args.dst_cap = sizeof(dst);
     Base64.decode(base64_work);
-    size_t n = Base64V.n;
+    embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL(1, (int)n);
     TEST_ASSERT_EQUAL(0x4D, (int)dst[0]);
 }
@@ -215,7 +215,7 @@ void test_base64_decode_two_bytes()
     Base64V.decode_args.dst = dst;
     Base64V.decode_args.dst_cap = sizeof(dst);
     Base64.decode(base64_work);
-    size_t n = Base64V.n;
+    embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL(2, (int)n);
     TEST_ASSERT_EQUAL(0x4D, (int)dst[0]);
     TEST_ASSERT_EQUAL(0x61, (int)dst[1]);
@@ -228,7 +228,7 @@ void test_base64_decode_three_bytes()
     Base64V.decode_args.dst = dst;
     Base64V.decode_args.dst_cap = sizeof(dst);
     Base64.decode(base64_work);
-    size_t n = Base64V.n;
+    embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL(3, (int)n);
     TEST_ASSERT_EQUAL(0x4D, (int)dst[0]);
     TEST_ASSERT_EQUAL(0x61, (int)dst[1]);
@@ -242,7 +242,7 @@ void test_base64_decode_ws_accept_key()
     Base64V.decode_args.dst = dst;
     Base64V.decode_args.dst_cap = sizeof(dst);
     Base64.decode(base64_work);
-    size_t n = Base64V.n;
+    embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL(IDEMIP_SHA1_LEN, (int)n);
     const uint8_t expected[IDEMIP_SHA1_LEN] = {0xB3, 0x7A, 0x4F, 0x2C, 0xC0, 0x62, 0x4F, 0x16, 0x90, 0xF6,
                                                0x46, 0x06, 0xCF, 0x38, 0x59, 0x45, 0xB2, 0xBE, 0xC4, 0xEA};
@@ -262,7 +262,7 @@ void test_base64_round_trip()
     Base64V.decode_args.dst = decoded;
     Base64V.decode_args.dst_cap = sizeof(decoded);
     Base64.decode(base64_work);
-    size_t n = Base64V.n;
+    embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL((int)sizeof(src), (int)n);
     TEST_ASSERT_EQUAL_MEMORY(src, decoded, sizeof(src));
 }
@@ -316,7 +316,7 @@ void test_base64_decode_respects_capacity()
     Base64V.decode_args.dst = dst;
     Base64V.decode_args.dst_cap = sizeof(dst);
     Base64.decode(base64_work);
-    size_t n = Base64V.n;
+    embed_word n = Base64V.n;
     TEST_ASSERT_EQUAL(0, (int)n);
 
     uint8_t dst3[3] = {0};
@@ -539,7 +539,7 @@ void test_ws_parse_text_frame_sets_ready()
     WsConn *ws = WsV.found;
     const uint8_t payload[] = {'H', 'i'};
     uint8_t frame[12];
-    size_t flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, payload, 2, EMBED_TRUE);
+    embed_word flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, payload, 2, EMBED_TRUE);
     push_bytes(0, frame, flen);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -554,9 +554,9 @@ void test_ws_parse_payload_stored_correctly()
     WsConn *ws = WsV.found;
     const char *text = "Hello";
     uint8_t frame[16];
-    size_t flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text,
-                              (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX),
-                              EMBED_TRUE);
+    embed_word flen = build_frame(
+        frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text,
+        (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
     push_bytes(0, frame, flen);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -572,7 +572,7 @@ void test_ws_parse_binary_frame_sets_ready()
     WsConn *ws = WsV.found;
     const uint8_t payload[] = {0x01, 0x02, 0x03};
     uint8_t frame[16];
-    size_t flen = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, payload, 3, EMBED_TRUE);
+    embed_word flen = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, payload, 3, EMBED_TRUE);
     push_bytes(0, frame, flen);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -683,7 +683,7 @@ void test_ws_parse_16bit_length_frame()
     }
 
     static uint8_t frame[142];
-    size_t flen = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, payload, 130, EMBED_TRUE);
+    embed_word flen = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, payload, 130, EMBED_TRUE);
 
     push_bytes(0, frame, flen);
     WsV.conn = ws;
@@ -795,8 +795,8 @@ void test_ws_fragmented_message_reassembled()
     Ws.alloc(protocore_ws_span());
     WsConn *ws = WsV.found;
     uint8_t f1[16], f2[16];
-    size_t n1 = build_frame(f1, WS_OP_TEXT, EMBED_FALSE, (const uint8_t *)"He", 2, EMBED_TRUE);
-    size_t n2 = build_frame(f2, WS_OP_CONTINUATION, EMBED_TRUE, (const uint8_t *)"llo", 3, EMBED_TRUE);
+    embed_word n1 = build_frame(f1, WS_OP_TEXT, EMBED_FALSE, (const uint8_t *)"He", 2, EMBED_TRUE);
+    embed_word n2 = build_frame(f2, WS_OP_CONTINUATION, EMBED_TRUE, (const uint8_t *)"llo", 3, EMBED_TRUE);
 
     push_bytes(0, f1, n1);
     WsV.conn = ws;
@@ -819,9 +819,9 @@ void test_ws_control_frame_interleaved_in_fragments()
     Ws.alloc(protocore_ws_span());
     WsConn *ws = WsV.found;
     uint8_t f1[16], pf[16], f2[16];
-    size_t n1 = build_frame(f1, WS_OP_TEXT, EMBED_FALSE, (const uint8_t *)"He", 2, EMBED_TRUE);
-    size_t np = build_frame(pf, WS_OP_PING, EMBED_TRUE, (const uint8_t *)"x", 1, EMBED_TRUE);
-    size_t n2 = build_frame(f2, WS_OP_CONTINUATION, EMBED_TRUE, (const uint8_t *)"llo", 3, EMBED_TRUE);
+    embed_word n1 = build_frame(f1, WS_OP_TEXT, EMBED_FALSE, (const uint8_t *)"He", 2, EMBED_TRUE);
+    embed_word np = build_frame(pf, WS_OP_PING, EMBED_TRUE, (const uint8_t *)"x", 1, EMBED_TRUE);
+    embed_word n2 = build_frame(f2, WS_OP_CONTINUATION, EMBED_TRUE, (const uint8_t *)"llo", 3, EMBED_TRUE);
 
     push_bytes(0, f1, n1);
     push_bytes(0, pf, np);
@@ -849,7 +849,7 @@ void test_ws_fragment_accumulation_overflow_rejected()
         payload[i] = (uint8_t)(i & 0xFF);
     }
 
-    size_t n1 = build_frame(frame, WS_OP_TEXT, EMBED_FALSE, payload, (uint16_t)WS_FRAME_SIZE, EMBED_TRUE);
+    embed_word n1 = build_frame(frame, WS_OP_TEXT, EMBED_FALSE, payload, (uint16_t)WS_FRAME_SIZE, EMBED_TRUE);
     push_bytes(0, frame, n1);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -857,7 +857,7 @@ void test_ws_fragment_accumulation_overflow_rejected()
     TEST_ASSERT_NOT_EQUAL(WS_ERROR, ws->parse_state);
 
     uint8_t one = 'x';
-    size_t n2 = build_frame(frame, WS_OP_CONTINUATION, EMBED_TRUE, &one, 1, EMBED_TRUE);
+    embed_word n2 = build_frame(frame, WS_OP_CONTINUATION, EMBED_TRUE, &one, 1, EMBED_TRUE);
     push_bytes(0, frame, n2);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -887,9 +887,9 @@ void test_ws_new_data_frame_during_fragmentation_rejected()
     Ws.alloc(protocore_ws_span());
     WsConn *ws = WsV.found;
     uint8_t f1[16], f2[16];
-    size_t n1 = build_frame(f1, WS_OP_TEXT, EMBED_FALSE, (const uint8_t *)"He", 2, EMBED_TRUE);
+    embed_word n1 = build_frame(f1, WS_OP_TEXT, EMBED_FALSE, (const uint8_t *)"He", 2, EMBED_TRUE);
 
-    size_t n2 = build_frame(f2, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)"llo", 3, EMBED_TRUE);
+    embed_word n2 = build_frame(f2, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)"llo", 3, EMBED_TRUE);
     push_bytes(0, f1, n1);
     push_bytes(0, f2, n2);
     WsV.conn = ws;
@@ -980,14 +980,14 @@ void test_ws_close_answer_has_the_code_of_the_body(void)
         {{0x13, 0x88}, 2u, 1002u},                // 5000
         {{0x03, 0xE8, 0xC3, 0x28}, 4u, 1007u},    // a reason that is not UTF-8
     };
-    for (size_t index = 0u; index < sizeof(CASES) / sizeof(CASES[0]); index++)
+    for (embed_word index = 0u; index < sizeof(CASES) / sizeof(CASES[0]); index++)
     {
         Ws.init(protocore_ws_span());
         WsV.slot = 0;
         Ws.alloc(protocore_ws_span());
         WsConn *ws = WsV.found;
         uint8_t frame[16];
-        const size_t whole =
+        const embed_word whole =
             build_frame(frame, WS_OP_CLOSE, EMBED_TRUE, CASES[index].body, CASES[index].length, EMBED_TRUE);
         tcp_capture_reset();
         push_bytes(0, frame, whole);
@@ -1006,8 +1006,8 @@ void test_ws_parse_stops_at_frame_ready()
     WsConn *ws = WsV.found;
     const uint8_t p[] = {'A'};
     uint8_t f1[8], f2[8];
-    size_t l1 = build_frame(f1, WS_OP_TEXT, EMBED_TRUE, p, 1, EMBED_TRUE);
-    size_t l2 = build_frame(f2, WS_OP_TEXT, EMBED_TRUE, p, 1, EMBED_TRUE);
+    embed_word l1 = build_frame(f1, WS_OP_TEXT, EMBED_TRUE, p, 1, EMBED_TRUE);
+    embed_word l2 = build_frame(f2, WS_OP_TEXT, EMBED_TRUE, p, 1, EMBED_TRUE);
 
     push_bytes(0, f1, l1);
     push_bytes(0, f2, l2);
@@ -1027,7 +1027,7 @@ void test_ws_parse_stops_after_close()
     uint8_t close_frame[8] = {0x88, 0x82, 0, 0, 0, 0, 0x03, 0xE8};
     const uint8_t p[] = {'z'};
     uint8_t next[8];
-    size_t nlen = build_frame(next, WS_OP_TEXT, EMBED_TRUE, p, 1, EMBED_TRUE);
+    embed_word nlen = build_frame(next, WS_OP_TEXT, EMBED_TRUE, p, 1, EMBED_TRUE);
 
     push_bytes(0, close_frame, sizeof(close_frame));
     push_bytes(0, next, nlen);
@@ -1089,7 +1089,7 @@ void test_ws_payload_ctl_buf_capacity_guard_direct()
     WsV.conn = ws;
     WsV.byte = 'X';
     Ws.feed_byte(protocore_ws_span());
-    TEST_ASSERT_EQUAL(sizeof(ws->ctl_buf), (size_t)ws->payload_idx);
+    TEST_ASSERT_EQUAL(sizeof(ws->ctl_buf), (embed_word)ws->payload_idx);
     TEST_ASSERT_EQUAL('\0', (char)ws->ctl_buf[sizeof(ws->ctl_buf) - 1]);
 }
 
@@ -1134,7 +1134,7 @@ void test_ws_text_invalid_utf8_rejected()
     WsConn *ws = WsV.found;
     const uint8_t bad[] = {0xC3, 0x28};
     uint8_t frame[16];
-    size_t n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, bad, 2, EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, bad, 2, EMBED_TRUE);
     push_bytes(0, frame, n);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -1148,7 +1148,7 @@ void test_ws_text_valid_utf8_accepted()
     WsConn *ws = WsV.found;
     const uint8_t ok[] = {'h', 0xC3, 0xA9, 'l', 'l', 'o'};
     uint8_t frame[16];
-    size_t n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, ok, (uint16_t)sizeof(ok), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, ok, (uint16_t)sizeof(ok), EMBED_TRUE);
     push_bytes(0, frame, n);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -1163,7 +1163,7 @@ void test_ws_binary_arbitrary_bytes_accepted()
     WsConn *ws = WsV.found;
     const uint8_t bin[] = {0xFF, 0xFE, 0x00, 0xC3, 0x28};
     uint8_t frame[16];
-    size_t n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, bin, (uint16_t)sizeof(bin), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, bin, (uint16_t)sizeof(bin), EMBED_TRUE);
     push_bytes(0, frame, n);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -1174,7 +1174,7 @@ void stress_ws_parse_reset_100_cycles()
 {
     const char *text = "test";
     uint8_t frame[12];
-    size_t flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text, 4, EMBED_TRUE);
+    embed_word flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text, 4, EMBED_TRUE);
     for (int i = 0; i < 100; i++)
     {
         WsV.slot = 0;
@@ -1232,10 +1232,10 @@ void stress_ws_parse_incremental_byte_by_byte()
     WsConn *ws = WsV.found;
     const char *text = "Incremental";
     uint8_t frame[20];
-    size_t flen = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text,
-                              (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX),
-                              EMBED_TRUE);
-    for (size_t i = 0; i < flen; i++)
+    embed_word flen = build_frame(
+        frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text,
+        (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
+    for (embed_word i = 0; i < flen; i++)
     {
         push_bytes(0, &frame[i], 1);
         WsV.conn = ws;
@@ -1262,7 +1262,7 @@ void stress_ws_parse_max_payload()
         payload[i] = (uint8_t)(i & 0xFF);
     }
 
-    size_t flen = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, payload, (uint16_t)WS_FRAME_SIZE, EMBED_TRUE);
+    embed_word flen = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, payload, (uint16_t)WS_FRAME_SIZE, EMBED_TRUE);
     push_bytes(0, frame, flen);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -1282,10 +1282,10 @@ void stress_ws_parse_two_consecutive_frames()
     const char *t1 = "first";
     const char *t2 = "second";
     uint8_t f1[16], f2[16];
-    size_t l1 =
+    embed_word l1 =
         build_frame(f1, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)t1,
                     (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (t1), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
-    size_t l2 =
+    embed_word l2 =
         build_frame(f2, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)t2,
                     (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (t2), .cap = MMGR_CARCER_MAX), EMBED_TRUE);
 
@@ -1317,7 +1317,7 @@ void test_ws_permessage_deflate_inbound()
     ws->pmd = EMBED_TRUE;
 
     uint8_t frame[64];
-    size_t n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, comp, (uint16_t)sizeof(comp), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, comp, (uint16_t)sizeof(comp), EMBED_TRUE);
     frame[0] |= 0x40;
 
     push_bytes(0, frame, n);
@@ -1336,7 +1336,7 @@ void test_ws_rsv1_without_negotiation_closes()
     TEST_ASSERT_NOT_NULL(ws);
     ws->pmd = EMBED_FALSE;
     uint8_t frame[16];
-    size_t n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)"x", 1, EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)"x", 1, EMBED_TRUE);
     frame[0] |= 0x40;
     push_bytes(0, frame, n);
     WsV.conn = ws;
@@ -1365,12 +1365,12 @@ void test_ws_permessage_deflate_outbound()
     tcp_capture_disable();
 
     const uint8_t *sent = (const uint8_t *)tcp_captured();
-    size_t sent_len = tcp_captured_len();
+    embed_word sent_len = tcp_captured_len();
     TEST_ASSERT_TRUE(sent_len >= 2);
 
     TEST_ASSERT_EQUAL_UINT8(0x80 | 0x40 | (uint8_t)WS_OP_TEXT, sent[0]);
     uint16_t plen = sent[1] & 0x7F;
-    size_t hdr = 2;
+    embed_word hdr = 2;
     if (plen == 126)
     {
         plen = (uint16_t)((sent[2] << 8) | sent[3]);
@@ -1389,7 +1389,7 @@ void test_ws_permessage_deflate_outbound()
 
     uint8_t out[256];
     uint8_t scr[INFLATE_SCRATCH_SIZE];
-    size_t out_len = 0;
+    embed_word out_len = 0;
     InflateV.raw_args.src = comp;
     InflateV.raw_args.src_len = plen + 4;
     InflateV.raw_args.dst = out;
@@ -1446,7 +1446,7 @@ void test_ws_deflate_inflate_error_closes()
     TEST_ASSERT_NOT_NULL(ws);
     ws->pmd = EMBED_TRUE;
     uint8_t frame[32];
-    size_t n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, garbage, (uint16_t)sizeof(garbage), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, garbage, (uint16_t)sizeof(garbage), EMBED_TRUE);
     frame[0] |= 0x40;
     push_bytes(0, frame, n);
     WsV.conn = ws;
@@ -1464,7 +1464,7 @@ void test_ws_permessage_deflate_inflate_overflow_closes()
     ws->pmd = EMBED_TRUE;
 
     uint8_t frame[32];
-    size_t n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, comp, (uint16_t)sizeof(comp), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, comp, (uint16_t)sizeof(comp), EMBED_TRUE);
     frame[0] |= 0x40;
     push_bytes(0, frame, n);
     WsV.conn = ws;
@@ -1485,7 +1485,7 @@ void test_ws_permessage_deflate_scratch_exhausted_closes()
     TEST_ASSERT_NOT_NULL(hog);
 
     uint8_t frame[32];
-    size_t n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, comp, (uint16_t)sizeof(comp), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, comp, (uint16_t)sizeof(comp), EMBED_TRUE);
     frame[0] |= 0x40;
     push_bytes(0, frame, n);
     WsV.conn = ws;
@@ -1495,7 +1495,7 @@ void test_ws_permessage_deflate_scratch_exhausted_closes()
     protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
 }
 
-static void feed_compressed_with_arena_leaving(size_t leave)
+static void feed_compressed_with_arena_leaving(embed_word leave)
 {
     static const uint8_t comp[] = {242, 72, 205, 201, 201, 215, 81, 8, 207, 47, 202, 73, 81, 4, 0};
     rx_reset(&conn_pool[0]);
@@ -1511,7 +1511,7 @@ static void feed_compressed_with_arena_leaving(size_t leave)
     TEST_ASSERT_NOT_NULL(hog);
 
     uint8_t frame[32];
-    size_t n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, comp, (uint16_t)sizeof(comp), EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_BINARY, EMBED_TRUE, comp, (uint16_t)sizeof(comp), EMBED_TRUE);
     frame[0] |= 0x40;
     push_bytes(0, frame, n);
     WsV.conn = ws;
@@ -1535,9 +1535,9 @@ void test_ws_pmd_negotiated_uncompressed_frame_accepted()
     ws->pmd = EMBED_TRUE;
     const char *text = "plain";
     uint8_t frame[16];
-    size_t n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text,
-                           (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX),
-                           EMBED_TRUE);
+    embed_word n = build_frame(frame, WS_OP_TEXT, EMBED_TRUE, (const uint8_t *)text,
+                               (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX),
+                               EMBED_TRUE);
     push_bytes(0, frame, n);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
@@ -1640,14 +1640,14 @@ void test_ws_pmd_continuation_with_rsv1_rejected()
     ws->pmd = EMBED_TRUE;
 
     uint8_t f1[16];
-    size_t n1 = build_frame(f1, WS_OP_TEXT, EMBED_FALSE, (const uint8_t *)"He", 2, EMBED_TRUE);
+    embed_word n1 = build_frame(f1, WS_OP_TEXT, EMBED_FALSE, (const uint8_t *)"He", 2, EMBED_TRUE);
     push_bytes(0, f1, n1);
     WsV.conn = ws;
     Ws.parse(protocore_ws_span());
     TEST_ASSERT_TRUE(ws->fragmenting);
 
     uint8_t f2[16];
-    size_t n2 = build_frame(f2, WS_OP_CONTINUATION, EMBED_TRUE, (const uint8_t *)"llo", 3, EMBED_TRUE);
+    embed_word n2 = build_frame(f2, WS_OP_CONTINUATION, EMBED_TRUE, (const uint8_t *)"llo", 3, EMBED_TRUE);
     f2[0] |= 0x40;
     push_bytes(0, f2, n2);
     WsV.conn = ws;
@@ -1917,7 +1917,7 @@ void test_ws_ping_flush_skipped_when_conn_inactive()
     uint8_t frame[6] = {0x89, 0x80, 0, 0, 0, 0};
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state,
                .value = CONN_CLOSING);
-    for (size_t i = 0; i < sizeof(frame); i++)
+    for (embed_word i = 0; i < sizeof(frame); i++)
     {
         WsV.conn = ws;
         WsV.byte = frame[i];

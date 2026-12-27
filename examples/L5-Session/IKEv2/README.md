@@ -26,7 +26,7 @@ An IKEv2 message is a fixed header, then a chain of payloads. Each payload point
 
 ```cpp
 IkeHeader h = { .next_payload = IkePayloadType::IKE_PL_SA, .version = PROTOCORE_IKE_VERSION, .exchange = IkeExchange::IKE_SA_INIT, ... };
-size_t off  = protocore_ike_hdr_build(buf, cap, &h);
+embed_word off  = protocore_ike_hdr_build(buf, cap, &h);
 IkeTransform tr[] = { {IkeTransformType::IKE_TRANSFORM_ENCR, IKE_ENCR_AES_CBC, 256}, {IkeTransformType::IKE_TRANSFORM_DH, IKE_DH_MODP2048, -1}, ... };
 off += protocore_ike_sa_build(buf + off, cap - off, IkePayloadType::IKE_PL_KE, 1, IkeProtocol::IKE_PROTO_IKE, nullptr, 0, tr, 4);
 off += protocore_ike_ke_build(buf + off, cap - off, IkePayloadType::IKE_PL_NONCE, IKE_DH_MODP2048, ke_pub, ke_len);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,7 +33,7 @@ void tearDown(void)
 }
 
 // Puts @p der into NVS as the host key, and loads it. Gives the outcome of the load.
-static int load_key(const uint8_t *der, size_t len)
+static int load_key(const uint8_t *der, embed_word len)
 {
     TEST_ASSERT_TRUE(protocore_nvs_put_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, der, len));
     SshRsa.load_pubkey(protocore_ssh_rsa_span());
@@ -41,7 +41,7 @@ static int load_key(const uint8_t *der, size_t len)
 }
 
 // Signs TEST_MESSAGE with the host key under @p hash into @p sig. Gives the outcome of the signature.
-static int sign_test_message(size_t hash, uint8_t *sig)
+static int sign_test_message(embed_word hash, uint8_t *sig)
 {
     SshRsaV.sign_args.msg = TEST_MESSAGE;
     SshRsaV.sign_args.msg_len = sizeof(TEST_MESSAGE);
@@ -52,7 +52,7 @@ static int sign_test_message(size_t hash, uint8_t *sig)
 }
 
 // Encodes the public key into @p out of @p cap bytes. Gives the outcome, and writes the length to @p out_len.
-static int encode_blob(uint8_t *out, size_t cap, size_t *out_len)
+static int encode_blob(uint8_t *out, embed_word cap, embed_word *out_len)
 {
     SshRsaV.encode_pubkey_args.out = out;
     SshRsaV.encode_pubkey_args.out_len = out_len;
@@ -65,7 +65,7 @@ static int encode_blob(uint8_t *out, size_t cap, size_t *out_len)
 void test_no_key_in_nvs_refuses_each_call(void)
 {
     uint8_t blob[SSH_RSA_PUBKEY_BLOB_MAX];
-    size_t blob_len = 0;
+    embed_word blob_len = 0;
     uint8_t sig[PROTOCORE_RSA_KEY_BYTES];
     SshRsa.load_pubkey(protocore_ssh_rsa_span());
     TEST_ASSERT_EQUAL_INT(-1, SshRsaV.n);
@@ -98,7 +98,7 @@ void test_a_pkcs1_key_gives_the_same_key(void)
 void test_the_public_key_blob_is_the_blob_of_ssh_keygen(void)
 {
     uint8_t blob[SSH_RSA_PUBKEY_BLOB_MAX];
-    size_t blob_len = 0;
+    embed_word blob_len = 0;
     TEST_ASSERT_EQUAL_INT(0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)));
     TEST_ASSERT_EQUAL_INT(0, encode_blob(blob, sizeof(blob), &blob_len));
     TEST_ASSERT_EQUAL_size_t(sizeof(SSH_RSA_BLOB), blob_len);
@@ -109,7 +109,7 @@ void test_the_public_key_blob_is_the_blob_of_ssh_keygen(void)
 void test_the_blob_refuses_a_short_buffer(void)
 {
     uint8_t blob[SSH_RSA_PUBKEY_BLOB_MAX];
-    size_t blob_len = 0;
+    embed_word blob_len = 0;
     TEST_ASSERT_EQUAL_INT(0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)));
     TEST_ASSERT_EQUAL_INT(-1, encode_blob(blob, SSH_RSA_PUBKEY_BLOB_MAX - 1u, &blob_len));
 }
@@ -146,7 +146,7 @@ void test_the_signature_loads_the_key_when_no_load_ran(void)
 }
 
 // A key that a load refuses leaves no key. Thus a refused key after a good key takes the good key away.
-static void assert_refused(const uint8_t *der, size_t len, const char *what)
+static void assert_refused(const uint8_t *der, embed_word len, const char *what)
 {
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)), what);
     TEST_ASSERT_EQUAL_INT_MESSAGE(-1, load_key(der, len), what);

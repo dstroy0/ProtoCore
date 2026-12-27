@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the AutomationDirect / Koyo DirectNET serial frame codec
@@ -36,7 +36,7 @@ void dbench_run(void)
     DirectnetV.data_args.out = data_frame;
     DirectnetV.data_args.cap = sizeof(data_frame);
     Directnet.data(directnet_work);
-    size_t data_frame_len = DirectnetV.n;
+    embed_word data_frame_len = DirectnetV.n;
 
     // Buffer for the standalone LRC bulk bench (10 bytes of frame body).
     static const uint8_t lrc_buf[10] = {'0', '1', 0x30, '0', '0', '4', '0', '0', '2', DNET_ETB};
@@ -45,7 +45,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("directnet");
         volatile uint8_t sink8 = 0;
-        volatile size_t sinkz = 0;
+        volatile embed_word sinkz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
         DirectnetV.lrc_args.bytes = lrc_buf;
@@ -69,7 +69,7 @@ void dbench_run(void)
 
         {
             const uint8_t *d = NULL;
-            size_t dl = 0;
+            embed_word dl = 0;
             DirectnetV.data_parse_args.frame = data_frame;
             DirectnetV.data_parse_args.len = data_frame_len;
             DirectnetV.data_parse_args.data = &d;

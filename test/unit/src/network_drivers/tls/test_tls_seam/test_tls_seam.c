@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/tls/tls.h, the surface with a connection index that the transport and the
@@ -82,10 +82,10 @@ static void arm_slot(uint8_t slot)
 }
 
 // Push bytes into the receive ring of the connection, as the recv callback of the stack does.
-static void push(uint8_t slot, const uint8_t *data, size_t len)
+static void push(uint8_t slot, const uint8_t *data, embed_word len)
 {
     TcpConn *c = &conn_pool[slot];
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         rx_put(c, (uint8_t)(data[i]));
     }
@@ -184,7 +184,7 @@ void test_the_first_pump_begins_the_connection(void)
 
     TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
 
-    size_t sent_length = 0u;
+    embed_word sent_length = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&sent_length);
     TEST_ASSERT_TRUE(sent_length > PROTOCORE_TLS_PLAINTEXT_HDR_LEN);
     TEST_ASSERT_EQUAL_HEX8(0x16u, sent[0]);
@@ -202,13 +202,14 @@ static uint8_t g_client_random[32];
 
 // Each whole record of a flight goes to the client, in order. The result is the count of octets that the client wrote
 // to g_client_out at @p at.
-static size_t client_takes(const uint8_t *flight, size_t flight_len, size_t at)
+static embed_word client_takes(const uint8_t *flight, embed_word flight_len, embed_word at)
 {
-    size_t written = 0u;
-    size_t off = 0u;
+    embed_word written = 0u;
+    embed_word off = 0u;
     while (off + PROTOCORE_TLS_PLAINTEXT_HDR_LEN <= flight_len)
     {
-        const size_t whole = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + (((size_t)flight[off + 3u] << 8) | flight[off + 4u]);
+        const embed_word whole =
+            PROTOCORE_TLS_PLAINTEXT_HDR_LEN + (((embed_word)flight[off + 3u] << 8) | flight[off + 4u]);
         TEST_ASSERT_TRUE(off + whole <= flight_len);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_client.rx, .src = flight + off, .bytes = whole);
         TlsConnectionV.conn = &g_client;
@@ -217,7 +218,7 @@ static size_t client_takes(const uint8_t *flight, size_t flight_len, size_t at)
         TlsConnectionV.out_args.out_cap = sizeof(g_client_out) - at - written;
         TlsConnection.process(NULL);
         TEST_ASSERT_TRUE_MESSAGE(TlsConnectionV.i32 >= 0, "the client refused a record of the server");
-        written += (size_t)TlsConnectionV.i32;
+        written += (embed_word)TlsConnectionV.i32;
         off += whole;
     }
     return written;
@@ -225,7 +226,7 @@ static size_t client_takes(const uint8_t *flight, size_t flight_len, size_t at)
 
 // A client that ran its handshake against connection 0. Its Finished is at the start of g_client_out, and the server
 // did not get it yet. The result is the length of that record.
-static size_t client_finished_make(void)
+static embed_word client_finished_make(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
     protocore_pcb *const pcb = host_peer_test_open();
@@ -249,22 +250,22 @@ static size_t client_finished_make(void)
     TlsConnectionV.out_args.out = g_client_out;
     TlsConnectionV.out_args.out_cap = sizeof(g_client_out);
     TlsConnection.start(NULL);
-    const size_t hello_len = TlsConnectionV.n;
+    const embed_word hello_len = TlsConnectionV.n;
     TEST_ASSERT_TRUE(hello_len > 0u);
 
     push(0, g_client_out, hello_len);
     tcp_capture_reset();
     TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
-    size_t flight_len = 0u;
+    embed_word flight_len = 0u;
     const uint8_t *const flight = protocore_net_host_sent(&flight_len);
-    const size_t finished_len = client_takes(flight, flight_len, 0u);
+    const embed_word finished_len = client_takes(flight, flight_len, 0u);
     TEST_ASSERT_TRUE(finished_len > 0u);
     return finished_len;
 }
 
 // Seal @p len octets of application data of the client into g_client_out at @p at. The result is the length of the
 // record.
-static size_t client_seals(size_t at, const uint8_t *data, size_t len)
+static embed_word client_seals(embed_word at, const uint8_t *data, embed_word len)
 {
     TlsConnectionV.conn = &g_client;
     TlsConnectionV.io.data = data;
@@ -282,32 +283,32 @@ static size_t client_seals(size_t at, const uint8_t *data, size_t len)
 void test_a_record_larger_than_the_buffer_comes_in_parts(void)
 {
 #if PROTOCORE_ENABLE_TLS_CLIENT
-    const size_t finished_len = client_finished_make();
+    const embed_word finished_len = client_finished_make();
     push(0, g_client_out, finished_len);
     TEST_ASSERT_EQUAL_INT(1, protocore_tls_handshake(0));
 
     static uint8_t request[900];
-    for (size_t k = 0u; k < sizeof(request); k++)
+    for (embed_word k = 0u; k < sizeof(request); k++)
     {
         request[k] = (uint8_t)(k * 7u); // the cast keeps the low octet
     }
     push(0, g_client_out, client_seals(0u, request, sizeof(request)));
     static const int PARTS[5] = {256, 256, 256, 132, 0};
     uint8_t got[256];
-    size_t at = 0u;
-    for (size_t k = 0u; k < 5u; k++)
+    embed_word at = 0u;
+    for (embed_word k = 0u; k < 5u; k++)
     {
         const int n = protocore_tls_read(0, got, sizeof(got));
         TEST_ASSERT_EQUAL_INT(PARTS[k], n);
         if (n > 0)
         {
-            TEST_ASSERT_EQUAL_MEMORY(request + at, got, (size_t)n);
+            TEST_ASSERT_EQUAL_MEMORY(request + at, got, (embed_word)n);
         }
-        at += (size_t)n;
+        at += (embed_word)n;
     }
 
-    const size_t empty_len = client_seals(0u, request, 0u);
-    const size_t next_len = client_seals(empty_len, request, 20u);
+    const embed_word empty_len = client_seals(0u, request, 0u);
+    const embed_word next_len = client_seals(empty_len, request, 20u);
     push(0, g_client_out, empty_len + next_len);
     TEST_ASSERT_EQUAL_INT(20, protocore_tls_read(0, got, sizeof(got)));
     TEST_ASSERT_EQUAL_MEMORY(request, got, 20u);
@@ -328,11 +329,11 @@ void test_the_largest_record_of_a_client_opens(void)
 #if PROTOCORE_ENABLE_TLS_CLIENT
     static uint8_t data[PROTOCORE_TLS_MAX_PLAINTEXT];
     static uint8_t record[PROTOCORE_TLS_MAX_PLAINTEXT + 22u];
-    const size_t finished_len = client_finished_make();
+    const embed_word finished_len = client_finished_make();
     push(0, g_client_out, finished_len);
     TEST_ASSERT_EQUAL_INT(1, protocore_tls_handshake(0));
 
-    for (size_t k = 0u; k < sizeof(data); k++)
+    for (embed_word k = 0u; k < sizeof(data); k++)
     {
         data[k] = (uint8_t)(k * 13u + (k >> 8)); // the cast keeps the low octet
     }
@@ -345,16 +346,16 @@ void test_the_largest_record_of_a_client_opens(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(record), TlsConnectionV.n);
 
     uint8_t got[256];
-    size_t taken = 0u;
-    for (size_t at = 0u; at < sizeof(record); at += 512u)
+    embed_word taken = 0u;
+    for (embed_word at = 0u; at < sizeof(record); at += 512u)
     {
         push(0, record + at, sizeof(record) - at < 512u ? sizeof(record) - at : 512u);
         int n = protocore_tls_read(0, got, sizeof(got));
         TEST_ASSERT_TRUE_MESSAGE(n >= 0, "the server refused a legal record");
         while (n > 0)
         {
-            TEST_ASSERT_EQUAL_MEMORY(data + taken, got, (size_t)n);
-            taken += (size_t)n;
+            TEST_ASSERT_EQUAL_MEMORY(data + taken, got, (embed_word)n);
+            taken += (embed_word)n;
             n = protocore_tls_read(0, got, sizeof(got));
         }
     }
@@ -378,9 +379,9 @@ void test_the_largest_record_of_a_client_opens(void)
 void test_the_finished_and_the_first_request_arrive_together(void)
 {
 #if PROTOCORE_ENABLE_TLS_CLIENT
-    const size_t finished_len = client_finished_make();
+    const embed_word finished_len = client_finished_make();
     static const uint8_t REQUEST[] = "GET / HTTP/1.1\r\n\r\n";
-    const size_t request_len = client_seals(finished_len, REQUEST, sizeof(REQUEST) - 1u);
+    const embed_word request_len = client_seals(finished_len, REQUEST, sizeof(REQUEST) - 1u);
 
     push(0, g_client_out, finished_len + request_len);
     TEST_ASSERT_EQUAL_INT(1, protocore_tls_handshake(0));
@@ -412,7 +413,7 @@ void test_the_end_seals_a_close_notify_under_the_write_keys(void)
     protocore_tls_conn_end(0);
 
     static const uint8_t SEALED_HEADER[5] = {0x17u, 0x03u, 0x03u, 0x00u, 0x13u}; // 2 + 1 + 16 octets of body
-    size_t sent_length = 0u;
+    embed_word sent_length = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&sent_length);
     TEST_ASSERT_EQUAL_UINT(sizeof(SEALED_HEADER) + 0x13u, sent_length);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SEALED_HEADER, sent, sizeof(SEALED_HEADER));
@@ -432,7 +433,7 @@ void test_the_end_of_a_connection_with_no_keys_sends_a_plain_close_notify(void)
     protocore_tls_conn_end(0);
 
     static const uint8_t PLAIN_CLOSE_NOTIFY[7] = {0x15u, 0x03u, 0x03u, 0x00u, 0x02u, 0x01u, 0x00u};
-    size_t sent_length = 0u;
+    embed_word sent_length = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&sent_length);
     TEST_ASSERT_EQUAL_UINT(sizeof(PLAIN_CLOSE_NOTIFY), sent_length);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(PLAIN_CLOSE_NOTIFY, sent, sizeof(PLAIN_CLOSE_NOTIFY));
@@ -467,7 +468,7 @@ void test_a_record_comes_in_parts_of_any_size(void)
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
     const TlsConn *const connection = protocore_tls_conn_at(0);
 
-    for (size_t at = 0u; at < sizeof(CLIENT_HELLO_RECORD) - 1u; at++)
+    for (embed_word at = 0u; at < sizeof(CLIENT_HELLO_RECORD) - 1u; at++)
     {
         push(0, CLIENT_HELLO_RECORD + at, 1u);
         TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
@@ -495,22 +496,22 @@ void test_a_client_hello_of_a_browser_draws_a_server_hello(void)
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
 
     // An extension of type 0xFA00 (RFC 8701) with 1400 octets goes behind the last extension of the ClientHello.
-    const size_t added = 1404u;
-    const size_t length = sizeof(CLIENT_HELLO_RECORD) + added;
+    const embed_word added = 1404u;
+    const embed_word length = sizeof(CLIENT_HELLO_RECORD) + added;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record, .src = CLIENT_HELLO_RECORD, .bytes = sizeof(CLIENT_HELLO_RECORD));
     record[sizeof(CLIENT_HELLO_RECORD)] = 0xFAu;
     record[sizeof(CLIENT_HELLO_RECORD) + 2u] = 0x05u;
     record[sizeof(CLIENT_HELLO_RECORD) + 3u] = 0x78u;
     // The lengths of the record, of the message, and of the extensions
-    static const size_t LENGTH_AT[3] = {3u, 7u, 50u};
-    static const size_t BEHIND[3] = {5u, 9u, 52u};
-    for (size_t k = 0u; k < 3u; k++)
+    static const embed_word LENGTH_AT[3] = {3u, 7u, 50u};
+    static const embed_word BEHIND[3] = {5u, 9u, 52u};
+    for (embed_word k = 0u; k < 3u; k++)
     {
-        const size_t value = length - BEHIND[k];
+        const embed_word value = length - BEHIND[k];
         record[LENGTH_AT[k]] = (uint8_t)(value >> 8); // the high octet of the length
         record[LENGTH_AT[k] + 1u] = (uint8_t)value;   // the cast keeps the low octet
     }
-    for (size_t at = 0u; at < length; at += 400u)
+    for (embed_word at = 0u; at < length; at += 400u)
     {
         push(0, record + at, length - at < 400u ? length - at : 400u);
         TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
@@ -573,7 +574,7 @@ void test_a_write_before_the_handshake_is_refused(void)
     arm_slot(0);
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
 
-    size_t before = protocore_net_host_tx_len;
+    embed_word before = protocore_net_host_tx_len;
     TEST_ASSERT_TRUE(protocore_tls_write(0, "hello", 5) < 0);
     TEST_ASSERT_EQUAL_UINT(before, protocore_net_host_tx_len); // nothing reached the wire
 }
@@ -600,10 +601,10 @@ void test_a_read_with_nothing_buffered_reports_nothing(void)
 // A wipe clears the SECRETS: the AEAD schedule, the write IV and the record nonce. It also clears the ready flag and
 // the sequence number. TlsRecordKeys::cipher is the negotiated AEAD identifier. It is not a secret, and the wipe keeps
 // it. An assert of a zero struct asserts more than the record layer gives.
-static uint8_t any_set(const uint8_t *p, size_t n)
+static uint8_t any_set(const uint8_t *p, embed_word n)
 {
     uint8_t any = 0;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         any |= p[i];
     }
@@ -645,8 +646,8 @@ void test_free_wipes_the_key_generations(void)
 void test_a_free_gives_the_connection_borrow_back(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
-    const size_t available_before = protocore_secure_guard()->buf_available();
-    for (size_t turn = 0; turn <= MAX_TLS_CONNS; turn++)
+    const embed_word available_before = protocore_secure_guard()->buf_available();
+    for (embed_word turn = 0; turn <= MAX_TLS_CONNS; turn++)
     {
         setUp();
         protocore_pcb *const pcb = host_peer_test_open();
@@ -690,7 +691,7 @@ static void both_ends_up(void)
 }
 
 // Send @p body to the server in one protected record of the client, of the inner type @p type.
-static void client_sends(uint8_t type, const uint8_t *body, size_t len)
+static void client_sends(uint8_t type, const uint8_t *body, embed_word len)
 {
     TlsRecordV.key.keys = &g_client.ap_tx;
     TlsRecordV.content_type = type;
@@ -706,7 +707,7 @@ static void client_sends(uint8_t type, const uint8_t *body, size_t len)
 // The one record that the server sent is an alert of @p level and @p description under its application write keys.
 static void server_sent_alert(uint8_t level, uint8_t description)
 {
-    size_t len = 0u;
+    embed_word len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&len);
     TEST_ASSERT_EQUAL_UINT(24u, len);
     uint8_t opened[32];
@@ -747,7 +748,7 @@ void test_rfc8446_s6_2_a_failed_handshake_ends_with_a_fatal_alert(void)
     protocore_tls_conn_end(0);
 
     static const uint8_t FATAL[7] = {0x15u, 0x03u, 0x03u, 0x00u, 0x02u, 0x02u, 10u}; // fatal, unexpected_message
-    size_t len = 0u;
+    embed_word len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&len);
     TEST_ASSERT_EQUAL_UINT(sizeof(FATAL), len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(FATAL, sent, sizeof(FATAL));
@@ -766,7 +767,7 @@ void test_rfc8446_s6_2_a_fatal_alert_of_the_client_draws_no_alert(void)
     TEST_ASSERT_EQUAL_INT(-1, protocore_tls_handshake(0));
     tcp_capture_reset();
     protocore_tls_conn_end(0);
-    size_t len = 0u;
+    embed_word len = 0u;
     (void)protocore_net_host_sent(&len);
     TEST_ASSERT_EQUAL_UINT(0u, len);
 
@@ -836,7 +837,7 @@ void test_rfc8446_s6_1_a_close_notify_leaves_the_write_side_open(void)
     TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, got, sizeof(got)));
 
     TEST_ASSERT_EQUAL_INT(3, protocore_tls_write(0, DATA, sizeof(DATA)));
-    size_t len = 0u;
+    embed_word len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&len);
     TlsCiphertext info;
     TlsRecordV.key.keys = &g_client.ap_rx;
@@ -859,15 +860,15 @@ void test_rfc8446_s6_1_a_close_notify_leaves_the_write_side_open(void)
 
 #if PROTOCORE_ENABLE_TLS_CLIENT
 // Open each record that the server sent, in order, into @p text. Gives the count of the octets.
-static size_t client_opens(uint8_t *text, size_t cap)
+static embed_word client_opens(uint8_t *text, embed_word cap)
 {
-    size_t len = 0u;
+    embed_word len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&len);
-    size_t at = 0u;
-    size_t have = 0u;
+    embed_word at = 0u;
+    embed_word have = 0u;
     while (at < len)
     {
-        const size_t record = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + (((size_t)sent[at + 3u] << 8) | sent[at + 4u]);
+        const embed_word record = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + (((embed_word)sent[at + 3u] << 8) | sent[at + 4u]);
         TlsCiphertext info;
         TlsRecordV.key.keys = &g_client.ap_rx;
         TlsRecordV.sealed.rec = sent + at;
@@ -892,7 +893,7 @@ void test_rfc8446_s5_1_a_large_send_goes_out_in_more_records(void)
 #if PROTOCORE_ENABLE_TLS_CLIENT
     static uint8_t text[2u * PROTOCORE_TLS_SEAM_OUT_CAP];
     static uint8_t got[sizeof(text) + 64u];
-    for (size_t index = 0; index < sizeof(text); index++)
+    for (embed_word index = 0; index < sizeof(text); index++)
     {
         text[index] = (uint8_t)(index * 7u); // explicit cast: a pattern of octets
     }
@@ -901,7 +902,7 @@ void test_rfc8446_s5_1_a_large_send_goes_out_in_more_records(void)
     TEST_ASSERT_EQUAL_UINT(sizeof(text), client_opens(got, sizeof(got)));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(text, got, sizeof(text));
     TEST_ASSERT_EQUAL_INT(0, protocore_tls_write(0, text, 0u));
-    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, text, (size_t)UINT16_MAX + 1u));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, text, (embed_word)UINT16_MAX + 1u));
     client_gone();
 #else
     TEST_IGNORE_MESSAGE("the build has no TLS client");
@@ -917,7 +918,7 @@ void test_rfc8446_s5_3_a_send_with_no_room_takes_no_record_number(void)
     uint8_t got[32];
     both_ends_up();
     TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, sizeof(DATA) + 21u));
-    size_t len = 0u;
+    embed_word len = 0u;
     tcp_capture_reset();
     TEST_ASSERT_EQUAL_INT(-1, protocore_tls_write(0, DATA, sizeof(DATA)));
     (void)protocore_net_host_sent(&len);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the S7comm codec (Siemens S7 / ISO-on-TCP application layer): the client
@@ -35,14 +35,14 @@ int main(void)
     S7commV.build_read_request_args.items = items;
     S7commV.build_read_request_args.n = 3;
     S7comm.build_read_request(s7comm_work);
-    size_t req_len = S7commV.n;
+    embed_word req_len = S7commV.n;
 
     hbench_header();
 
     // S7comm.build_setup: the Setup-Communication job (negotiate AMQ + PDU size) - once per connection.
     {
         uint8_t buf[64];
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         S7commV.build_setup_args.buf = buf;
         S7commV.build_setup_args.cap = sizeof(buf);
@@ -59,7 +59,7 @@ int main(void)
     // S7comm.build_read_request: frame an N-item Read Var job (S7-ANY pointers) - the PLC-poll transmit op.
     {
         uint8_t buf[256];
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         S7commV.build_read_request_args.buf = buf;
         S7commV.build_read_request_args.cap = sizeof(buf);
@@ -74,7 +74,7 @@ int main(void)
 
     // S7comm.parse_header: validate the protocol id + ROSCTR + lengths and slice param/data - the receive op.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             10000000,

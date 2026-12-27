@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host pcb driver: the target's scheduler + TCP/UDP surface, implemented for the test build.
@@ -547,7 +547,7 @@ static inline uint32_t protocore_platform_rand_u32(void)
     protocore_rand_host_state = x;
     return x;
 }
-static inline void protocore_platform_rand_fill(void *buf, size_t len)
+static inline void protocore_platform_rand_fill(void *buf, embed_word len)
 {
     uint8_t *b = (uint8_t *)buf;
     while (len >= 4)
@@ -825,10 +825,10 @@ static inline void protocore_task_host_yield(void)
 typedef struct
 {
     void *handle[PROTOCORE_QUEUE_MAX];
-    size_t item[PROTOCORE_QUEUE_MAX];
-    size_t depth[PROTOCORE_QUEUE_MAX]; // what create asked for. Thus a full queue fills where the core says
-    size_t head[PROTOCORE_QUEUE_MAX];
-    size_t tail[PROTOCORE_QUEUE_MAX];
+    embed_word item[PROTOCORE_QUEUE_MAX];
+    embed_word depth[PROTOCORE_QUEUE_MAX]; // what create asked for. Thus a full queue fills where the core says
+    embed_word head[PROTOCORE_QUEUE_MAX];
+    embed_word tail[PROTOCORE_QUEUE_MAX];
     uint8_t buf[PROTOCORE_QUEUE_MAX][PROTOCORE_QUEUE_DEPTH * PROTOCORE_QUEUE_ITEM];
 } PcQueueTable;
 PROTOCORE_HOST_SHARED PcQueueTable g_protocore_queues;
@@ -854,7 +854,7 @@ static inline void mock_queue_create_fail_once(void)
     protocore_platform_queue_create_fail_once = 1;
 }
 
-static inline protocore_platform_queue protocore_platform_queue_create(size_t depth, size_t item, void *storage,
+static inline protocore_platform_queue protocore_platform_queue_create(embed_word depth, embed_word item, void *storage,
                                                                        void *ctrl)
 {
     (void)depth;
@@ -869,12 +869,12 @@ static inline protocore_platform_queue protocore_platform_queue_create(size_t de
     {
         h = (void *)1;
     }
-    size_t sz = item;
+    embed_word sz = item;
     if (sz > PROTOCORE_QUEUE_ITEM)
     {
         sz = PROTOCORE_QUEUE_ITEM;
     }
-    size_t d = depth;
+    embed_word d = depth;
     if (d == 0 || d > PROTOCORE_QUEUE_DEPTH)
     {
         d = PROTOCORE_QUEUE_DEPTH;
@@ -904,7 +904,7 @@ static inline void mock_queue_send_fail_once(void)
 }
 
 // The two send entry points differ only in which end they write. Thus the bounds and the copy live here.
-static inline int protocore_queue_push(protocore_platform_queue q, const void *item, size_t at)
+static inline int protocore_queue_push(protocore_platform_queue q, const void *item, embed_word at)
 {
     int slot = protocore_queue_slot(q);
     if (slot < 0 || item == NULL)
@@ -997,7 +997,7 @@ static inline int protocore_platform_queue_recv(protocore_platform_queue q, void
     g_protocore_queues.tail[slot]++;
     return PROTOCORE_PLATFORM_OK;
 }
-static inline size_t protocore_platform_queue_waiting(protocore_platform_queue q)
+static inline embed_word protocore_platform_queue_waiting(protocore_platform_queue q)
 {
     int slot = protocore_queue_slot(q);
     if (slot < 0)
@@ -1006,7 +1006,7 @@ static inline size_t protocore_platform_queue_waiting(protocore_platform_queue q
     }
     return g_protocore_queues.head[slot] - g_protocore_queues.tail[slot];
 }
-static inline size_t protocore_platform_queue_waiting_isr(protocore_platform_queue q)
+static inline embed_word protocore_platform_queue_waiting_isr(protocore_platform_queue q)
 {
     return protocore_platform_queue_waiting(q);
 }
@@ -1075,7 +1075,7 @@ static inline int protocore_platform_task_start(protocore_platform_task_fn fn, c
             g_protocore_tasks.name[i] = name;
             // The handle is the table entry plus an offset, and it is never NULL. The core tests a task handle against
             // NULL to decide if there is one.
-            g_protocore_tasks.handle[i] = (void *)(uintptr_t)(i + 1);
+            g_protocore_tasks.handle[i] = (void *)(embed_address)(i + 1);
             g_protocore_tasks.started[i] = 1;
             if (out)
             {

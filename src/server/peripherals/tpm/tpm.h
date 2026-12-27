@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -77,11 +77,11 @@ typedef struct
 {
     embed_bool (*begin)(uint8_t *, const TpmLink *);
     embed_bool (*startup)(uint8_t *);
-    embed_bool (*mldsa_primary)(uint8_t *, uint8_t, uint32_t *, uint8_t *, size_t, size_t *);
-    embed_bool (*mldsa_public)(uint8_t *, uint32_t, uint8_t, uint8_t *, size_t, size_t *);
-    embed_bool (*sign_begin)(uint8_t *, uint32_t, const uint8_t *, size_t, uint32_t *);
-    embed_bool (*sign_feed)(uint8_t *, uint32_t, const uint8_t *, size_t);
-    embed_bool (*mldsa_sign_end)(uint8_t *, uint32_t, uint32_t, uint8_t, uint8_t *, size_t, size_t *);
+    embed_bool (*mldsa_primary)(uint8_t *, uint8_t, uint32_t *, uint8_t *, embed_word, embed_word *);
+    embed_bool (*mldsa_public)(uint8_t *, uint32_t, uint8_t, uint8_t *, embed_word, embed_word *);
+    embed_bool (*sign_begin)(uint8_t *, uint32_t, const uint8_t *, embed_word, uint32_t *);
+    embed_bool (*sign_feed)(uint8_t *, uint32_t, const uint8_t *, embed_word);
+    embed_bool (*mldsa_sign_end)(uint8_t *, uint32_t, uint32_t, uint8_t, uint8_t *, embed_word, embed_word *);
     embed_bool (*flush)(uint8_t *, uint32_t);
     uint32_t (*response_code)(const uint8_t *);
     uint32_t (*vendor)(const uint8_t *);
@@ -117,8 +117,8 @@ embed_bool protocore_tpm_startup(uint8_t *work);
  * @param pk_len  the length of the public key out
  * @return EMBED_FALSE when the TPM refuses, or when the public key is not of @p set or does not fit in @p cap.
  */
-embed_bool protocore_tpm_mldsa_primary(uint8_t *work, uint8_t set, uint32_t *key, uint8_t *pk, size_t cap,
-                                       size_t *pk_len);
+embed_bool protocore_tpm_mldsa_primary(uint8_t *work, uint8_t set, uint32_t *key, uint8_t *pk, embed_word cap,
+                                       embed_word *pk_len);
 
 /**
  * @brief Get the public key of the ML-DSA key at @p key with TPM2_ReadPublic.
@@ -130,8 +130,8 @@ embed_bool protocore_tpm_mldsa_primary(uint8_t *work, uint8_t set, uint32_t *key
  * @param pk_len  the length of the public key out
  * @return EMBED_FALSE when the TPM refuses, or when the key is not an ML-DSA key of @p set.
  */
-embed_bool protocore_tpm_mldsa_public(uint8_t *work, uint32_t key, uint8_t set, uint8_t *pk, size_t cap,
-                                      size_t *pk_len);
+embed_bool protocore_tpm_mldsa_public(uint8_t *work, uint32_t key, uint8_t set, uint8_t *pk, embed_word cap,
+                                      embed_word *pk_len);
 
 /**
  * @brief Start a sequence that signs with the key at @p key under the context @p ctx (TPM2_SignSequenceStart).
@@ -142,7 +142,7 @@ embed_bool protocore_tpm_mldsa_public(uint8_t *work, uint32_t key, uint8_t set, 
  * @param seq      the handle of the sequence out
  * @return EMBED_FALSE when the TPM refuses or the context is too long.
  */
-embed_bool protocore_tpm_sign_begin(uint8_t *work, uint32_t key, const uint8_t *ctx, size_t ctx_len, uint32_t *seq);
+embed_bool protocore_tpm_sign_begin(uint8_t *work, uint32_t key, const uint8_t *ctx, embed_word ctx_len, uint32_t *seq);
 
 /**
  * @brief Give the next @p len bytes of the message to the sequence (TPM2_SequenceUpdate).
@@ -154,7 +154,7 @@ embed_bool protocore_tpm_sign_begin(uint8_t *work, uint32_t key, const uint8_t *
  * @param len   their length
  * @return EMBED_FALSE when the TPM refuses a part.
  */
-embed_bool protocore_tpm_sign_feed(uint8_t *work, uint32_t seq, const uint8_t *part, size_t len);
+embed_bool protocore_tpm_sign_feed(uint8_t *work, uint32_t seq, const uint8_t *part, embed_word len);
 
 /**
  * @brief Close the sequence and get the ML-DSA signature on the whole message (TPM2_SignSequenceComplete).
@@ -170,7 +170,7 @@ embed_bool protocore_tpm_sign_feed(uint8_t *work, uint32_t seq, const uint8_t *p
  * @return EMBED_FALSE when the TPM refuses, or when the signature is not of @p set or does not fit in @p cap.
  */
 embed_bool protocore_tpm_mldsa_sign_end(uint8_t *work, uint32_t seq, uint32_t key, uint8_t set, uint8_t *sig,
-                                        size_t cap, size_t *sig_len);
+                                        embed_word cap, embed_word *sig_len);
 
 /**
  * @brief Remove the transient object or the sequence at @p handle from the TPM (TPM2_FlushContext).

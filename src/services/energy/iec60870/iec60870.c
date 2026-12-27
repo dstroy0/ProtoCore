@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -19,14 +19,14 @@
 
 EMBED_BEGIN_DECLS
 
-size_t protocore_iec104_build_i(uint8_t *buf, size_t cap, uint16_t ns, uint16_t nr, const uint8_t *asdu,
-                                size_t asdu_len)
+embed_word protocore_iec104_build_i(uint8_t *buf, embed_word cap, uint16_t ns, uint16_t nr, const uint8_t *asdu,
+                                    embed_word asdu_len)
 {
     if (!buf || (asdu_len && !asdu) || asdu_len > 249) // APDU length octet maxes at 253 (= 4 + 249)
     {
         return 0;
     }
-    size_t total = IEC104_APCI_LEN + asdu_len;
+    embed_word total = IEC104_APCI_LEN + asdu_len;
     if (cap < total)
     {
         return 0;
@@ -44,7 +44,7 @@ size_t protocore_iec104_build_i(uint8_t *buf, size_t cap, uint16_t ns, uint16_t 
     return total;
 }
 
-size_t protocore_iec104_build_s(uint8_t *buf, size_t cap, uint16_t nr)
+embed_word protocore_iec104_build_s(uint8_t *buf, embed_word cap, uint16_t nr)
 {
     if (!buf || cap < IEC104_APCI_LEN)
     {
@@ -59,7 +59,7 @@ size_t protocore_iec104_build_s(uint8_t *buf, size_t cap, uint16_t nr)
     return IEC104_APCI_LEN;
 }
 
-size_t protocore_iec104_build_u(uint8_t *buf, size_t cap, uint8_t u_cmd)
+embed_word protocore_iec104_build_u(uint8_t *buf, embed_word cap, uint8_t u_cmd)
 {
     if (!buf || cap < IEC104_APCI_LEN)
     {
@@ -74,7 +74,7 @@ size_t protocore_iec104_build_u(uint8_t *buf, size_t cap, uint8_t u_cmd)
     return IEC104_APCI_LEN;
 }
 
-embed_bool protocore_iec104_parse(const uint8_t *buf, size_t len, Iec104Apci *out, size_t *consumed)
+embed_bool protocore_iec104_parse(const uint8_t *buf, embed_word len, Iec104Apci *out, embed_word *consumed)
 {
     if (!buf || !out || len < 2 || buf[0] != IEC_START_104)
     {
@@ -85,7 +85,7 @@ embed_bool protocore_iec104_parse(const uint8_t *buf, size_t len, Iec104Apci *ou
     {
         return EMBED_FALSE;
     }
-    size_t total = (size_t)2 + L;
+    embed_word total = (embed_word)2 + L;
     if (len < total)
     {
         return EMBED_FALSE;
@@ -101,7 +101,7 @@ embed_bool protocore_iec104_parse(const uint8_t *buf, size_t len, Iec104Apci *ou
         out->format = IEC104_I;
         out->ns = (uint16_t)((buf[2] >> 1) | ((uint16_t)buf[3] << 7));
         out->nr = (uint16_t)((buf[4] >> 1) | ((uint16_t)buf[5] << 7));
-        out->asdu_len = (size_t)(L - 4);
+        out->asdu_len = (embed_word)(L - 4);
         out->asdu = out->asdu_len ? buf + 6 : NULL;
     }
     else if ((c0 & 0x03u) == 0x01u) // S-format
@@ -123,7 +123,7 @@ embed_bool protocore_iec104_parse(const uint8_t *buf, size_t len, Iec104Apci *ou
 
 // --- ASDU header + IOA ---
 
-size_t protocore_iec_asdu_build_header(uint8_t *buf, size_t cap, const IecAsduHeader *h)
+embed_word protocore_iec_asdu_build_header(uint8_t *buf, embed_word cap, const IecAsduHeader *h)
 {
     if (!buf || !h || cap < 6)
     {
@@ -138,7 +138,7 @@ size_t protocore_iec_asdu_build_header(uint8_t *buf, size_t cap, const IecAsduHe
     return 6;
 }
 
-embed_bool protocore_iec_asdu_parse_header(const uint8_t *buf, size_t len, IecAsduHeader *out, size_t *consumed)
+embed_bool protocore_iec_asdu_parse_header(const uint8_t *buf, embed_word len, IecAsduHeader *out, embed_word *consumed)
 {
     if (!buf || !out || len < 6)
     {
@@ -159,7 +159,7 @@ embed_bool protocore_iec_asdu_parse_header(const uint8_t *buf, size_t len, IecAs
     return EMBED_TRUE;
 }
 
-size_t protocore_iec_put_ioa(uint8_t *buf, size_t cap, uint32_t ioa)
+embed_word protocore_iec_put_ioa(uint8_t *buf, embed_word cap, uint32_t ioa)
 {
     if (!buf || cap < 3)
     {
@@ -178,7 +178,7 @@ uint32_t protocore_iec_get_ioa(const uint8_t *p)
 
 // --- typed information objects ---
 
-size_t protocore_iec_io_build_sp(uint8_t *buf, size_t cap, uint32_t ioa, embed_bool on, uint8_t quality)
+embed_word protocore_iec_io_build_sp(uint8_t *buf, embed_word cap, uint32_t ioa, embed_bool on, uint8_t quality)
 {
     if (!buf || cap < 4)
     {
@@ -189,7 +189,8 @@ size_t protocore_iec_io_build_sp(uint8_t *buf, size_t cap, uint32_t ioa, embed_b
     return 4;
 }
 
-embed_bool protocore_iec_io_parse_sp(const uint8_t *buf, size_t len, uint32_t *ioa, embed_bool *on, uint8_t *quality)
+embed_bool protocore_iec_io_parse_sp(const uint8_t *buf, embed_word len, uint32_t *ioa, embed_bool *on,
+                                     uint8_t *quality)
 {
     if (!buf || len < 4)
     {
@@ -210,7 +211,7 @@ embed_bool protocore_iec_io_parse_sp(const uint8_t *buf, size_t len, uint32_t *i
     return EMBED_TRUE;
 }
 
-size_t protocore_iec_io_build_float(uint8_t *buf, size_t cap, uint32_t ioa, float value, uint8_t qds)
+embed_word protocore_iec_io_build_float(uint8_t *buf, embed_word cap, uint32_t ioa, float value, uint8_t qds)
 {
     if (!buf || cap < 8)
     {
@@ -228,7 +229,7 @@ size_t protocore_iec_io_build_float(uint8_t *buf, size_t cap, uint32_t ioa, floa
     return 8;
 }
 
-embed_bool protocore_iec_io_parse_float(const uint8_t *buf, size_t len, uint32_t *ioa, float *value, uint8_t *qds)
+embed_bool protocore_iec_io_parse_float(const uint8_t *buf, embed_word len, uint32_t *ioa, float *value, uint8_t *qds)
 {
     if (!buf || len < 8)
     {
@@ -251,7 +252,7 @@ embed_bool protocore_iec_io_parse_float(const uint8_t *buf, size_t len, uint32_t
     return EMBED_TRUE;
 }
 
-size_t protocore_iec_io_build_scaled(uint8_t *buf, size_t cap, uint32_t ioa, int16_t value, uint8_t qds)
+embed_word protocore_iec_io_build_scaled(uint8_t *buf, embed_word cap, uint32_t ioa, int16_t value, uint8_t qds)
 {
     if (!buf || cap < 6)
     {
@@ -265,7 +266,8 @@ size_t protocore_iec_io_build_scaled(uint8_t *buf, size_t cap, uint32_t ioa, int
     return 6;
 }
 
-embed_bool protocore_iec_io_parse_scaled(const uint8_t *buf, size_t len, uint32_t *ioa, int16_t *value, uint8_t *qds)
+embed_bool protocore_iec_io_parse_scaled(const uint8_t *buf, embed_word len, uint32_t *ioa, int16_t *value,
+                                         uint8_t *qds)
 {
     if (!buf || len < 6)
     {
@@ -286,7 +288,7 @@ embed_bool protocore_iec_io_parse_scaled(const uint8_t *buf, size_t len, uint32_
     return EMBED_TRUE;
 }
 
-size_t protocore_iec_io_build_normalized(uint8_t *buf, size_t cap, uint32_t ioa, float value, uint8_t qds)
+embed_word protocore_iec_io_build_normalized(uint8_t *buf, embed_word cap, uint32_t ioa, float value, uint8_t qds)
 {
     if (!buf || cap < 6 ||
         EMBED_CALL(verba_fractio.is_nan, VerbaFractioCfg, .real = value)) // a NaN has no normalized form
@@ -311,7 +313,8 @@ size_t protocore_iec_io_build_normalized(uint8_t *buf, size_t cap, uint32_t ioa,
     return 6;
 }
 
-embed_bool protocore_iec_io_parse_normalized(const uint8_t *buf, size_t len, uint32_t *ioa, float *value, uint8_t *qds)
+embed_bool protocore_iec_io_parse_normalized(const uint8_t *buf, embed_word len, uint32_t *ioa, float *value,
+                                             uint8_t *qds)
 {
     if (!buf || len < 6)
     {
@@ -333,7 +336,7 @@ embed_bool protocore_iec_io_parse_normalized(const uint8_t *buf, size_t len, uin
     return EMBED_TRUE;
 }
 
-size_t protocore_iec_io_build_counter(uint8_t *buf, size_t cap, uint32_t ioa, int32_t value, uint8_t seq)
+embed_word protocore_iec_io_build_counter(uint8_t *buf, embed_word cap, uint32_t ioa, int32_t value, uint8_t seq)
 {
     if (!buf || cap < 8)
     {
@@ -349,7 +352,8 @@ size_t protocore_iec_io_build_counter(uint8_t *buf, size_t cap, uint32_t ioa, in
     return 8;
 }
 
-embed_bool protocore_iec_io_parse_counter(const uint8_t *buf, size_t len, uint32_t *ioa, int32_t *value, uint8_t *seq)
+embed_bool protocore_iec_io_parse_counter(const uint8_t *buf, embed_word len, uint32_t *ioa, int32_t *value,
+                                          uint8_t *seq)
 {
     if (!buf || len < 8)
     {
@@ -371,7 +375,7 @@ embed_bool protocore_iec_io_parse_counter(const uint8_t *buf, size_t len, uint32
     return EMBED_TRUE;
 }
 
-size_t protocore_iec_io_build_sc(uint8_t *buf, size_t cap, uint32_t ioa, embed_bool on, embed_bool select)
+embed_word protocore_iec_io_build_sc(uint8_t *buf, embed_word cap, uint32_t ioa, embed_bool on, embed_bool select)
 {
     if (!buf || cap < 4)
     {
@@ -382,7 +386,8 @@ size_t protocore_iec_io_build_sc(uint8_t *buf, size_t cap, uint32_t ioa, embed_b
     return 4;
 }
 
-embed_bool protocore_iec_io_parse_sc(const uint8_t *buf, size_t len, uint32_t *ioa, embed_bool *on, embed_bool *select)
+embed_bool protocore_iec_io_parse_sc(const uint8_t *buf, embed_word len, uint32_t *ioa, embed_bool *on,
+                                     embed_bool *select)
 {
     if (!buf || len < 4)
     {
@@ -403,7 +408,7 @@ embed_bool protocore_iec_io_parse_sc(const uint8_t *buf, size_t len, uint32_t *i
     return EMBED_TRUE;
 }
 
-size_t protocore_iec_io_build_dp(uint8_t *buf, size_t cap, uint32_t ioa, uint8_t dpi, uint8_t quality)
+embed_word protocore_iec_io_build_dp(uint8_t *buf, embed_word cap, uint32_t ioa, uint8_t dpi, uint8_t quality)
 {
     if (!buf || cap < 4)
     {
@@ -414,7 +419,7 @@ size_t protocore_iec_io_build_dp(uint8_t *buf, size_t cap, uint32_t ioa, uint8_t
     return 4;
 }
 
-embed_bool protocore_iec_io_parse_dp(const uint8_t *buf, size_t len, uint32_t *ioa, uint8_t *dpi, uint8_t *quality)
+embed_bool protocore_iec_io_parse_dp(const uint8_t *buf, embed_word len, uint32_t *ioa, uint8_t *dpi, uint8_t *quality)
 {
     if (!buf || len < 4)
     {
@@ -435,7 +440,8 @@ embed_bool protocore_iec_io_parse_dp(const uint8_t *buf, size_t len, uint32_t *i
     return EMBED_TRUE;
 }
 
-size_t protocore_iec_io_build_dc(uint8_t *buf, size_t cap, uint32_t ioa, uint8_t dcs, uint8_t qu, embed_bool select)
+embed_word protocore_iec_io_build_dc(uint8_t *buf, embed_word cap, uint32_t ioa, uint8_t dcs, uint8_t qu,
+                                     embed_bool select)
 {
     if (!buf || cap < 4)
     {
@@ -447,7 +453,7 @@ size_t protocore_iec_io_build_dc(uint8_t *buf, size_t cap, uint32_t ioa, uint8_t
     return 4;
 }
 
-embed_bool protocore_iec_io_parse_dc(const uint8_t *buf, size_t len, uint32_t *ioa, uint8_t *dcs, uint8_t *qu,
+embed_bool protocore_iec_io_parse_dc(const uint8_t *buf, embed_word len, uint32_t *ioa, uint8_t *dcs, uint8_t *qu,
                                      embed_bool *select)
 {
     if (!buf || len < 4)
@@ -475,17 +481,17 @@ embed_bool protocore_iec_io_parse_dc(const uint8_t *buf, size_t len, uint32_t *i
 
 // --- -101 FT1.2 link frames ---
 
-static uint8_t sum8(const uint8_t *p, size_t n)
+static uint8_t sum8(const uint8_t *p, embed_word n)
 {
     uint8_t s = 0;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         s = (uint8_t)(s + p[i]);
     }
     return s;
 }
 
-size_t protocore_iec101_build_fixed(uint8_t *buf, size_t cap, uint8_t control, uint8_t addr)
+embed_word protocore_iec101_build_fixed(uint8_t *buf, embed_word cap, uint8_t control, uint8_t addr)
 {
     if (!buf || cap < 5)
     {
@@ -499,15 +505,15 @@ size_t protocore_iec101_build_fixed(uint8_t *buf, size_t cap, uint8_t control, u
     return 5;
 }
 
-size_t protocore_iec101_build_variable(uint8_t *buf, size_t cap, uint8_t control, uint8_t addr, const uint8_t *asdu,
-                                       uint8_t asdu_len)
+embed_word protocore_iec101_build_variable(uint8_t *buf, embed_word cap, uint8_t control, uint8_t addr,
+                                           const uint8_t *asdu, uint8_t asdu_len)
 {
     if (!buf || (asdu_len && !asdu) || asdu_len > 253)
     {
         return 0;
     }
     uint8_t L = (uint8_t)(2 + asdu_len); // L counts control + address + ASDU
-    size_t total = (size_t)6 + L;
+    embed_word total = (embed_word)6 + L;
     if (cap < total)
     {
         return 0;
@@ -527,7 +533,7 @@ size_t protocore_iec101_build_variable(uint8_t *buf, size_t cap, uint8_t control
     return total;
 }
 
-embed_bool protocore_iec101_parse(const uint8_t *buf, size_t len, Iec101Frame *out, size_t *consumed)
+embed_bool protocore_iec101_parse(const uint8_t *buf, embed_word len, Iec101Frame *out, embed_word *consumed)
 {
     if (!buf || !out || len < 1)
     {
@@ -565,7 +571,7 @@ embed_bool protocore_iec101_parse(const uint8_t *buf, size_t len, Iec101Frame *o
         {
             return EMBED_FALSE;
         }
-        size_t total = (size_t)6 + L;
+        embed_word total = (embed_word)6 + L;
         if (len < total || buf[5 + L] != IEC_STOP || sum8(buf + 4, L) != buf[4 + L])
         {
             return EMBED_FALSE;

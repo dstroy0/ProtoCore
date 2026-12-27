@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_WEBDAV_H
@@ -70,24 +70,24 @@ typedef struct
 {
     WebDavMethod (*method)(const uint8_t *, const char *);
     int (*depth)(const uint8_t *, const char *, int);
-    size_t (*xml_escape)(const uint8_t *, char *, size_t, const char *);
-    embed_bool (*dest_path)(const uint8_t *, const char *, char *, size_t);
-    size_t (*ms_begin)(const uint8_t *, char *, size_t, size_t);
-    size_t (*ms_entry)(const uint8_t *, char *, size_t, size_t, const char *, embed_bool, uint32_t, const char *,
-                       const char *);
-    size_t (*ms_end)(const uint8_t *, char *, size_t, size_t);
-    size_t (*proppatch_ms)(const uint8_t *, char *, size_t, const char *, const char *, size_t);
+    embed_word (*xml_escape)(const uint8_t *, char *, embed_word, const char *);
+    embed_bool (*dest_path)(const uint8_t *, const char *, char *, embed_word);
+    embed_word (*ms_begin)(const uint8_t *, char *, embed_word, embed_word);
+    embed_word (*ms_entry)(const uint8_t *, char *, embed_word, embed_word, const char *, embed_bool, uint32_t,
+                           const char *, const char *);
+    embed_word (*ms_end)(const uint8_t *, char *, embed_word, embed_word);
+    embed_word (*proppatch_ms)(const uint8_t *, char *, embed_word, const char *, const char *, embed_word);
     void (*lock_init)(const uint8_t *, DavLockTable *);
     const DavLock *(*lock_acquire)(const uint8_t *, DavLockTable *, const char *, const char *, embed_bool, embed_bool,
                                    uint32_t);
-    size_t (*lock_sweep)(const uint8_t *, DavLockTable *, uint32_t);
+    embed_word (*lock_sweep)(const uint8_t *, DavLockTable *, uint32_t);
     const DavLock *(*lock_refresh)(const uint8_t *, DavLockTable *, const char *, uint32_t);
     const DavLock *(*lock_find)(const uint8_t *, const DavLockTable *, const char *);
     embed_bool (*lock_release)(const uint8_t *, DavLockTable *, const char *);
     const DavLock *(*lock_of)(const uint8_t *, const DavLockTable *, const char *, const char *);
     void (*lock_drop)(const uint8_t *, DavLockTable *, const char *);
     embed_bool (*lock_can_write)(const uint8_t *, const DavLockTable *, const char *, const char *, embed_bool);
-    embed_bool (*if_token)(const uint8_t *, const char *, char *, size_t);
+    embed_bool (*if_token)(const uint8_t *, const char *, char *, embed_word);
 } WebdavNs;
 PROTOCORE_NS_LAYOUT(WebdavNs, method, depth, xml_escape, dest_path, ms_begin, ms_entry, ms_end, proppatch_ms, lock_init,
                     lock_acquire, lock_sweep, lock_refresh, lock_find, lock_release, lock_of, lock_drop, lock_can_write,
@@ -116,7 +116,7 @@ int protocore_webdav_depth(const uint8_t *work, const char *depth_hdr, int dflt)
  * @param src Src
  * @return length written (NUL-terminated; truncated to fit @p cap).
  */
-size_t protocore_webdav_xml_escape(const uint8_t *work, char *dst, size_t cap, const char *src);
+embed_word protocore_webdav_xml_escape(const uint8_t *work, char *dst, embed_word cap, const char *src);
 /**
  * @brief Extract and percent-decode the path of a Destination header.
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -125,16 +125,16 @@ size_t protocore_webdav_xml_escape(const uint8_t *work, char *dst, size_t cap, c
  * @param cap Cap
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destination, char *out, size_t cap);
+embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destination, char *out, embed_word cap);
 /**
  * @brief Write the XML prolog and the open `<multistatus>` element.
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param len Len
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_webdav_ms_begin(const uint8_t *work, char *buf, size_t cap, size_t len);
+embed_word protocore_webdav_ms_begin(const uint8_t *work, char *buf, embed_word cap, embed_word len);
 /**
  * @brief Append one `<response>` for a resource.
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -146,20 +146,20 @@ size_t protocore_webdav_ms_begin(const uint8_t *work, char *buf, size_t cap, siz
  * @param size content length (files only)
  * @param rfc1123_mtime Last-Modified string, or "" to omit
  * @param content_type MIME type (files only), or "" to omit
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_webdav_ms_entry(const uint8_t *work, char *buf, size_t cap, size_t len, const char *href,
-                                 embed_bool is_collection, uint32_t size, const char *rfc1123_mtime,
-                                 const char *content_type);
+embed_word protocore_webdav_ms_entry(const uint8_t *work, char *buf, embed_word cap, embed_word len, const char *href,
+                                     embed_bool is_collection, uint32_t size, const char *rfc1123_mtime,
+                                     const char *content_type);
 /**
  * @brief Close the `<multistatus>` element.
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
  * @param len Len
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_webdav_ms_end(const uint8_t *work, char *buf, size_t cap, size_t len);
+embed_word protocore_webdav_ms_end(const uint8_t *work, char *buf, embed_word cap, embed_word len);
 /**
  * @brief Build the whole 207 Multi-Status body of the answer to a PROPPATCH.
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -170,8 +170,8 @@ size_t protocore_webdav_ms_end(const uint8_t *work, char *buf, size_t cap, size_
  * @param body_len length of body
  * @return bytes written, or 0 if the document did not fit @p cap.
  */
-size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap, const char *href, const char *body,
-                                     size_t body_len);
+embed_word protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, embed_word cap, const char *href,
+                                         const char *body, embed_word body_len);
 /**
  * @brief Reset a lock table. It then has no lock.
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -196,9 +196,9 @@ const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param t T
  * @param now_s the caller's current monotonic second
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_webdav_lock_sweep(const uint8_t *work, DavLockTable *t, uint32_t now_s);
+embed_word protocore_webdav_lock_sweep(const uint8_t *work, DavLockTable *t, uint32_t now_s);
 /**
  * @brief Set the end of the lock with token @p token to @p new_expiry_s (RFC 4918 sec 9.10.2).
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -266,7 +266,7 @@ embed_bool protocore_webdav_lock_can_write(const uint8_t *work, const DavLockTab
  * @param cap Cap
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_webdav_if_token(const uint8_t *work, const char *if_header, char *out, size_t cap);
+embed_bool protocore_webdav_if_token(const uint8_t *work, const char *if_header, char *out, embed_word cap);
 
 /** @brief Module namespace. */
 PROTOCORE_NS WebdavNs Webdav PROTOCORE_UNUSED = {.method = protocore_webdav_method,

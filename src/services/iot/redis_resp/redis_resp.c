@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,7 +23,7 @@ EMBED_BEGIN_DECLS
 
 // Write "<first_byte><decimal n>\r\n" into buf at *pos and advance it. The digits come lowest first
 // into tmp, and go out in the other order. False when the prefix would reach cap with the NUL reserved.
-static embed_bool put_len_prefix(char *buf, size_t cap, size_t *pos, char first_byte, size_t n)
+static embed_bool put_len_prefix(char *buf, embed_word cap, embed_word *pos, char first_byte, embed_word n)
 {
     char tmp[20];
     int t = 0;
@@ -36,7 +36,7 @@ static embed_bool put_len_prefix(char *buf, size_t cap, size_t *pos, char first_
         tmp[t++] = (char)('0' + (n % 10));
         n /= 10;
     }
-    if (*pos + 1u + (size_t)t + 2u >= cap)
+    if (*pos + 1u + (embed_word)t + 2u >= cap)
     {
         return EMBED_FALSE;
     }
@@ -55,9 +55,9 @@ static embed_bool put_len_prefix(char *buf, size_t cap, size_t *pos, char first_
 
 // Read a base-10 integer, an optional leading sign included, from [buf+from, buf+end). A number past 64 bits is an
 // error, because a length that wraps puts the reader out of step with the server.
-static embed_bool parse_int(const uint8_t *buf, size_t from, size_t end, int64_t *out)
+static embed_bool parse_int(const uint8_t *buf, embed_word from, embed_word end, int64_t *out)
 {
-    size_t i = from;
+    embed_word i = from;
     const embed_bool neg = buf[i] == '-';
     if (neg || buf[i] == '+')
     {
@@ -87,7 +87,7 @@ static embed_bool parse_int(const uint8_t *buf, size_t from, size_t end, int64_t
 }
 
 // Whether the slice [buf+from, buf+end) is the text s of n letters, in either case.
-static embed_bool slice_ieq(const uint8_t *buf, size_t from, size_t end, const char *s, size_t n)
+static embed_bool slice_ieq(const uint8_t *buf, embed_word from, embed_word end, const char *s, embed_word n)
 {
     return end - from == n && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = (const char *)buf + from, .other = s,
                                          .cap = n, .ci = EMBED_TRUE);
@@ -95,7 +95,7 @@ static embed_bool slice_ieq(const uint8_t *buf, size_t from, size_t end, const c
 
 // The Doubles special forms `,inf\r\n`, `,-inf\r\n` and `,nan\r\n`, the leading '+' accepted. True with
 // *out set when [from,end) is one of them, false with *out untouched otherwise.
-static embed_bool parse_double_special(const uint8_t *buf, size_t from, size_t end, double *out)
+static embed_bool parse_double_special(const uint8_t *buf, embed_word from, embed_word end, double *out)
 {
     if (slice_ieq(buf, from, end, "inf", 3u) || slice_ieq(buf, from, end, "+inf", 4u))
     {
@@ -118,7 +118,7 @@ static embed_bool parse_double_special(const uint8_t *buf, size_t from, size_t e
 
 // Decode a Doubles line, `,[<+|->]<integral>[.<fractional>][<E|e>[sign]<exponent>]\r\n` or one of the
 // special forms, into a double. The number must fill the line.
-static embed_bool parse_double(const uint8_t *buf, size_t from, size_t end, double *out)
+static embed_bool parse_double(const uint8_t *buf, embed_word from, embed_word end, double *out)
 {
     if (parse_double_special(buf, from, end, out))
     {
@@ -141,12 +141,12 @@ static embed_bool parse_double(const uint8_t *buf, size_t from, size_t end, doub
 
 // The length-prefixed bodies: Bulk strings ($), Bulk errors (!), Verbatim strings (=). Checks the
 // declared length and the CRLF at its end against the buffered octets; `$-1` is the Null bulk string.
-static embed_bool parse_bulk_body(const uint8_t *work, uint8_t first_byte, size_t header_from, size_t header_to,
-                                  size_t after_header)
+static embed_bool parse_bulk_body(const uint8_t *work, uint8_t first_byte, embed_word header_from, embed_word header_to,
+                                  embed_word after_header)
 {
     (void)work;
     const uint8_t *buf = RespV.wire.buf;
-    const size_t len = RespV.wire.len;
+    const embed_word len = RespV.wire.len;
     int64_t blen;
     if (!parse_int(buf, header_from, header_to, &blen))
     {
@@ -165,12 +165,12 @@ static embed_bool parse_bulk_body(const uint8_t *work, uint8_t first_byte, size_
         return EMBED_FALSE;
     }
     // The test compares the declared length with the octets that remain. The sum after_header + blen + 2 can wrap a
-    // 32-bit size_t.
+    // 32-bit embed_word.
     if (after_header + 2 > len || (uint64_t)blen > (uint64_t)(len - after_header - 2))
     {
         return EMBED_FALSE; // the body and its CRLF are not fully buffered
     }
-    if (buf[after_header + (size_t)blen] != '\r' || buf[after_header + (size_t)blen + 1] != '\n')
+    if (buf[after_header + (embed_word)blen] != '\r' || buf[after_header + (embed_word)blen + 1] != '\n')
     {
         return EMBED_FALSE; // the terminator is not where the length puts it
     }
@@ -191,15 +191,15 @@ static embed_bool parse_bulk_body(const uint8_t *work, uint8_t first_byte, size_
         RespV.reply.type = RESP_VERBATIM_STRING;
     }
     RespV.reply.str = (const char *)(buf + after_header);
-    RespV.reply.str_len = (size_t)blen;
-    RespV.n = after_header + (size_t)blen + 2; // the body and the CRLF at its end
+    RespV.reply.str_len = (embed_word)blen;
+    RespV.n = after_header + (embed_word)blen + 2; // the body and the CRLF at its end
     return EMBED_TRUE;
 }
 
 // The aggregate headers whose children follow: Arrays (*), Sets (~), Pushes (>). This call reads
 // the count only, and the caller parses each element next. The text `*-1` is the Null array.
-static embed_bool parse_aggregate(const uint8_t *work, uint8_t first_byte, size_t header_from, size_t header_to,
-                                  size_t after_header)
+static embed_bool parse_aggregate(const uint8_t *work, uint8_t first_byte, embed_word header_from, embed_word header_to,
+                                  embed_word after_header)
 {
     (void)work;
     const uint8_t *buf = RespV.wire.buf;
@@ -243,10 +243,10 @@ void protocore_resp_encode_command(const uint8_t *work)
 {
     (void)work;
     char *buf = RespV.out.buf;
-    const size_t cap = RespV.out.cap;
+    const embed_word cap = RespV.out.cap;
     const char *const *argv = RespV.command.argv;
-    const size_t *argv_len = RespV.command.argv_len;
-    const size_t argc = RespV.command.argc;
+    const embed_word *argv_len = RespV.command.argv_len;
+    const embed_word argc = RespV.command.argc;
 
     RespV.ok = EMBED_FALSE;
     RespV.n = 0;
@@ -254,18 +254,18 @@ void protocore_resp_encode_command(const uint8_t *work)
     {
         return;
     }
-    size_t pos = 0;
+    embed_word pos = 0;
     if (!put_len_prefix(buf, cap, &pos, '*', argc))
     {
         return;
     }
-    for (size_t i = 0; i < argc; i++)
+    for (embed_word i = 0; i < argc; i++)
     {
         if (!argv[i])
         {
             return;
         }
-        const size_t alen =
+        const embed_word alen =
             argv_len ? argv_len[i] : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = argv[i], .cap = cap);
         if (!put_len_prefix(buf, cap, &pos, '$', alen))
         {
@@ -292,7 +292,7 @@ void protocore_resp_encode_command(const uint8_t *work)
 void protocore_resp_parse_reply(const uint8_t *work)
 {
     const uint8_t *buf = RespV.wire.buf;
-    const size_t len = RespV.wire.len;
+    const embed_word len = RespV.wire.len;
 
     RespV.ok = EMBED_FALSE;
     RespV.n = 0;
@@ -301,7 +301,7 @@ void protocore_resp_parse_reply(const uint8_t *work)
         return;
     }
 
-    const size_t header_from = 1;
+    const embed_word header_from = 1;
     const char *const crlf =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (const char *)buf + header_from, .cap = len - header_from,
                    .other = "\r\n", .other_cap = sizeof("\r\n"), .other_len = sizeof("\r\n") - 1u);
@@ -309,8 +309,8 @@ void protocore_resp_parse_reply(const uint8_t *work)
     {
         return; // the header line is not fully buffered
     }
-    const size_t header_to = (size_t)(crlf - (const char *)buf); // crlf points past header_from
-    const size_t after_header = header_to + 2;                   // past the CRLF terminator
+    const embed_word header_to = (embed_word)(crlf - (const char *)buf); // crlf points past header_from
+    const embed_word after_header = header_to + 2;                       // past the CRLF terminator
 
     RespV.reply.str = NULL;
     RespV.reply.str_len = 0;

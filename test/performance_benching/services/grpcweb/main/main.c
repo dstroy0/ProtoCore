@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the gRPC-Web message framing codec (services/iot/grpcweb):
@@ -25,7 +25,8 @@
 static uint8_t grpcweb_work[16]; // the borrow an entry takes; GrpcWeb never reads it
 
 /** @brief Frame @p body as a Length-Prefixed-Message into @p out; the octets written. */
-static size_t gw_frame_message(uint8_t *out, size_t cap, const uint8_t *body, size_t len, embed_bool compressed)
+static embed_word gw_frame_message(uint8_t *out, embed_word cap, const uint8_t *body, embed_word len,
+                                   embed_bool compressed)
 {
     GrpcWebV.out.buf = out;
     GrpcWebV.out.cap = cap;
@@ -37,7 +38,7 @@ static size_t gw_frame_message(uint8_t *out, size_t cap, const uint8_t *body, si
 }
 
 /** @brief Frame a trailer-section carrying @p status and @p message into @p out; the octets written. */
-static size_t gw_frame_trailers(uint8_t *out, size_t cap, int32_t status, const char *message)
+static embed_word gw_frame_trailers(uint8_t *out, embed_word cap, int32_t status, const char *message)
 {
     GrpcWebV.out.buf = out;
     GrpcWebV.out.cap = cap;
@@ -48,7 +49,7 @@ static size_t gw_frame_trailers(uint8_t *out, size_t cap, int32_t status, const 
 }
 
 /** @brief Decode the frame at the head of @p data into @p f; whether one was there. */
-static embed_bool gw_parse(GrpcWebFrame *f, const uint8_t *data, size_t len)
+static embed_bool gw_parse(GrpcWebFrame *f, const uint8_t *data, embed_word len)
 {
     GrpcWebV.in.data = data;
     GrpcWebV.in.len = len;
@@ -58,7 +59,7 @@ static embed_bool gw_parse(GrpcWebFrame *f, const uint8_t *data, size_t len)
 }
 
 /** @brief Read "grpc-status" out of the trailer-section at @p data into @p status. */
-static embed_bool gw_trailers_status(const uint8_t *data, size_t len, int32_t *status)
+static embed_bool gw_trailers_status(const uint8_t *data, embed_word len, int32_t *status)
 {
     GrpcWebV.in.data = data;
     GrpcWebV.in.len = len;
@@ -77,26 +78,26 @@ void dbench_run(void)
     // framing is a 5-octet prefix write + a memcpy of the body.
     static uint8_t bigbody[256];
     static uint8_t bigframe[512];
-    for (size_t i = 0; i < sizeof(bigbody); i++)
+    for (embed_word i = 0; i < sizeof(bigbody); i++)
     {
         bigbody[i] = (uint8_t)(i * 31u + 7u);
     }
 
     // Pre-build one message frame and one trailers frame to feed the parser / status extractor.
-    const size_t msg_frame_len = gw_frame_message(framebuf, sizeof(framebuf), msg, sizeof(msg), EMBED_FALSE);
-    const size_t trailer_len = gw_frame_trailers(trailerbuf, sizeof(trailerbuf), 0, "OK");
+    const embed_word msg_frame_len = gw_frame_message(framebuf, sizeof(framebuf), msg, sizeof(msg), EMBED_FALSE);
+    const embed_word trailer_len = gw_frame_trailers(trailerbuf, sizeof(trailerbuf), 0, "OK");
 
     // Parse the trailers frame once so the status extractor benches against its real body slice
     // (body points INTO trailerbuf, which is static and lives for the task's lifetime).
     GrpcWebFrame tf;
     gw_parse(&tf, trailerbuf, trailer_len);
     const uint8_t *trailer_body = tf.body;
-    const size_t trailer_body_len = tf.body_len;
+    const embed_word trailer_body_len = tf.body_len;
 
     for (;;)
     {
         DBENCH_BANNER("grpcweb");
-        volatile size_t sinksz = 0;
+        volatile embed_word sinksz = 0;
         volatile int sinki = 0;
         GrpcWebFrame f;
         int32_t status = 0;

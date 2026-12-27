@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -32,23 +32,23 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
-    size_t bit_pos; ///< bits written so far.
-    embed_bool ok;  ///< cleared on overflow.
+    embed_word cap;
+    embed_word bit_pos; ///< bits written so far.
+    embed_bool ok;      ///< cleared on overflow.
 } UperWriter;
 
 /** @brief A UPER bit reader over a caller buffer. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t nbits; ///< total bits available.
-    size_t bit_pos;
+    embed_word nbits; ///< total bits available.
+    embed_word bit_pos;
     embed_bool ok; ///< cleared on read past the end.
 } UperReader;
 
-void protocore_uper_writer_init(UperWriter *w, uint8_t *buf, size_t cap);
+void protocore_uper_writer_init(UperWriter *w, uint8_t *buf, embed_word cap);
 /** @return the number of whole octets produced (rounds the bit length up), or 0 if the writer overflowed. */
-size_t protocore_uper_writer_finish(const UperWriter *w);
+embed_word protocore_uper_writer_finish(const UperWriter *w);
 
 /** @brief Write @p nbits low bits of @p value, MSB-first. */
 void protocore_uper_put_bits(UperWriter *w, uint32_t value, unsigned nbits);
@@ -57,7 +57,7 @@ void protocore_uper_put_bool(UperWriter *w, embed_bool v);
 /** @brief Write a constrained INTEGER in [lo, hi] as (value-lo) in ceil(log2(hi-lo+1)) bits. */
 void protocore_uper_put_cint(UperWriter *w, int64_t value, int64_t lo, int64_t hi);
 
-void protocore_uper_reader_init(UperReader *r, const uint8_t *buf, size_t nbits);
+void protocore_uper_reader_init(UperReader *r, const uint8_t *buf, embed_word nbits);
 /** @brief Read @p nbits bits, MSB-first, into the low bits of the result. */
 uint32_t protocore_uper_get_bits(UperReader *r, unsigned nbits);
 embed_bool protocore_uper_get_bool(UperReader *r);
@@ -86,10 +86,10 @@ typedef struct
  * Encodes, in order: msgCnt [0..127], id (32 bits), secMark [0..65535], lat [-900000000..900000001],
  * long [-1799999999..1800000001], elev [-4096..61439], speed [0..8191], heading [0..28800].
  */
-size_t protocore_j2735_bsm_core_encode(const J2735BsmCore *c, uint8_t *out, size_t cap);
+embed_word protocore_j2735_bsm_core_encode(const J2735BsmCore *c, uint8_t *out, embed_word cap);
 
 /** @brief UPER-decode a BSMcore block. @return true on success. */
-embed_bool protocore_j2735_bsm_core_decode(const uint8_t *in, size_t len, J2735BsmCore *c);
+embed_bool protocore_j2735_bsm_core_decode(const uint8_t *in, embed_word len, J2735BsmCore *c);
 
 /** @brief J2735 MovementPhaseState (the signal-group state in a SPaT MovementState). */
 EMBED_ENUM_BYTE(J2735PhaseState,
@@ -125,7 +125,8 @@ typedef struct
  * Encodes count [0..31] then, per state: signalGroup [0..255], eventState [0..9], minEndTime [0..36000],
  * maxEndTime [0..36000] - the timing core a vehicle uses for a countdown.
  */
-size_t protocore_j2735_spat_encode(const J2735MovementState *states, size_t count, uint8_t *out, size_t cap);
+embed_word protocore_j2735_spat_encode(const J2735MovementState *states, embed_word count, uint8_t *out,
+                                       embed_word cap);
 
 /**
  * @brief UPER-decode a SPaT MovementState list.
@@ -136,8 +137,8 @@ size_t protocore_j2735_spat_encode(const J2735MovementState *states, size_t coun
  * @param out_count   set to the number decoded.
  * @return true on success (and the encoded count fit in @p max_states).
  */
-embed_bool protocore_j2735_spat_decode(const uint8_t *in, size_t len, J2735MovementState *out_states, size_t max_states,
-                                       size_t *out_count);
+embed_bool protocore_j2735_spat_decode(const uint8_t *in, embed_word len, J2735MovementState *out_states,
+                                       embed_word max_states, embed_word *out_count);
 
 /** @brief One MAP lane: an id and an approach/egress flag (the minimal LaneID + directionalUse bit). */
 typedef struct
@@ -166,14 +167,14 @@ typedef struct
  * @param cap   the capacity of @p out, in bytes.
  * @return octets written, or 0 on overflow.
  */
-size_t protocore_j2735_map_encode(const J2735MapIntersection *isect, const J2735Lane *lanes, size_t count, uint8_t *out,
-                                  size_t cap);
+embed_word protocore_j2735_map_encode(const J2735MapIntersection *isect, const J2735Lane *lanes, embed_word count,
+                                      uint8_t *out, embed_word cap);
 
 /**
  * @brief UPER-decode a MAP intersection. @return true on success (and the lane count fit @p max_lanes).
  */
-embed_bool protocore_j2735_map_decode(const uint8_t *in, size_t len, J2735MapIntersection *isect, J2735Lane *out_lanes,
-                                      size_t max_lanes, size_t *out_count);
+embed_bool protocore_j2735_map_decode(const uint8_t *in, embed_word len, J2735MapIntersection *isect,
+                                      J2735Lane *out_lanes, embed_word max_lanes, embed_word *out_count);
 
 EMBED_END_DECLS
 

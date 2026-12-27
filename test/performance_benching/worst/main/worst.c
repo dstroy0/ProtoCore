@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -265,7 +265,7 @@ static void worst_task(void *arg)
         s_lost = 0u;
         // Explicit cast takes the distance of two places of one memory, and the second is behind the first
         EMBED_CALL(memor.set, MemoriaCfg, .dst = _worst_shared_start, .val = 0,
-                   .bytes = (size_t)(_worst_shared_end - _worst_shared_start));
+                   .bytes = (embed_word)(_worst_shared_end - _worst_shared_start));
         s_test = 0u;
         s_failed = 0u;
         s_running = WORST_NO_TEST;

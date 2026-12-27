@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Omron FINS frame codec (services/fieldbus/fins): the command
@@ -56,7 +56,7 @@ void dbench_run(void)
     FinsV.build_command_args.params = params;
     FinsV.build_command_args.params_len = sizeof(params);
     Fins.build_command(fins_work);
-    size_t parse_src_len = FinsV.n;
+    embed_word parse_src_len = FinsV.n;
 
     // A normal-completion response frame (same bytes as test_parse_response_ok).
     const uint8_t resp_ok[] = {
@@ -69,7 +69,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("fins");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         FinsCommand cmd_out;
         FinsResponse resp_out;
 

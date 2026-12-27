@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -59,35 +59,37 @@ void protocore_opcua_client_init(OpcUaClient *c);
 // ---------------------------------------------------------------------------
 
 /** @brief Build a `HEL` Hello, advertising PROTOCORE_OPCUA_BUF buffer sizes. */
-size_t protocore_opcua_client_hello(const char *endpoint_url, uint8_t *out, size_t cap);
+embed_word protocore_opcua_client_hello(const char *endpoint_url, uint8_t *out, embed_word cap);
 
 /** @brief Build an `OPN` OpenSecureChannelRequest (Issue, SecurityPolicy None). */
-size_t protocore_opcua_client_open(OpcUaClient *c, uint8_t *out, size_t cap);
+embed_word protocore_opcua_client_open(OpcUaClient *c, uint8_t *out, embed_word cap);
 
 /** @brief Build a `MSG` GetEndpointsRequest (no session needed). */
-size_t protocore_opcua_client_get_endpoints(OpcUaClient *c, const char *endpoint_url, uint8_t *out, size_t cap);
+embed_word protocore_opcua_client_get_endpoints(OpcUaClient *c, const char *endpoint_url, uint8_t *out, embed_word cap);
 
 /** @brief Build a `MSG` CreateSessionRequest. */
-size_t protocore_opcua_client_create_session(OpcUaClient *c, const char *session_name, const char *endpoint_url,
-                                             uint8_t *out, size_t cap);
+embed_word protocore_opcua_client_create_session(OpcUaClient *c, const char *session_name, const char *endpoint_url,
+                                                 uint8_t *out, embed_word cap);
 
 /** @brief Build a `MSG` ActivateSessionRequest (anonymous user identity token). */
-size_t protocore_opcua_client_activate_session(OpcUaClient *c, uint8_t *out, size_t cap);
+embed_word protocore_opcua_client_activate_session(OpcUaClient *c, uint8_t *out, embed_word cap);
 
 /** @brief Build a `MSG` ReadRequest for @p n nodes (each a NodeId + AttributeId). */
-size_t protocore_opcua_client_read(OpcUaClient *c, const OpcUaReadItem *items, uint32_t n, uint8_t *out, size_t cap);
+embed_word protocore_opcua_client_read(OpcUaClient *c, const OpcUaReadItem *items, uint32_t n, uint8_t *out,
+                                       embed_word cap);
 
 /** @brief Build a `MSG` BrowseRequest for one node (forward references). */
-size_t protocore_opcua_client_browse(OpcUaClient *c, uint16_t ns, uint32_t id, uint8_t *out, size_t cap);
+embed_word protocore_opcua_client_browse(OpcUaClient *c, uint16_t ns, uint32_t id, uint8_t *out, embed_word cap);
 
 /** @brief Build a `MSG` WriteRequest writing @p n values (each item carries its Variant). */
-size_t protocore_opcua_client_write(OpcUaClient *c, const OpcUaWriteItem *items, uint32_t n, uint8_t *out, size_t cap);
+embed_word protocore_opcua_client_write(OpcUaClient *c, const OpcUaWriteItem *items, uint32_t n, uint8_t *out,
+                                        embed_word cap);
 
 /** @brief Build a `MSG` CloseSessionRequest. */
-size_t protocore_opcua_client_close_session(OpcUaClient *c, uint8_t *out, size_t cap);
+embed_word protocore_opcua_client_close_session(OpcUaClient *c, uint8_t *out, embed_word cap);
 
 /** @brief Build a `CLO` CloseSecureChannel message (the server closes the socket). */
-size_t protocore_opcua_client_close_channel(uint8_t *out, size_t cap);
+embed_word protocore_opcua_client_close_channel(uint8_t *out, embed_word cap);
 
 // ---------------------------------------------------------------------------
 // Response parsers (consume the server reply; update client state)
@@ -103,26 +105,26 @@ typedef struct
 } OpcUaAckInfo;
 
 /** @brief Parse an `ACK`. @return true if valid. */
-embed_bool protocore_opcua_client_on_ack(const uint8_t *msg, size_t len, OpcUaAckInfo *out);
+embed_bool protocore_opcua_client_on_ack(const uint8_t *msg, embed_word len, OpcUaAckInfo *out);
 
 /** @brief Parse an `OPN` OpenSecureChannelResponse; sets channel_id + token_id. @return true if Good. */
-embed_bool protocore_opcua_client_on_open(OpcUaClient *c, const uint8_t *msg, size_t len);
+embed_bool protocore_opcua_client_on_open(OpcUaClient *c, const uint8_t *msg, embed_word len);
 
 /** @brief Parse a GetEndpointsResponse. @return the advertised endpoint count, or -1 on error. */
-int32_t protocore_opcua_client_on_get_endpoints(const uint8_t *msg, size_t len);
+int32_t protocore_opcua_client_on_get_endpoints(const uint8_t *msg, embed_word len);
 
 /** @brief Parse a CreateSessionResponse; stores the session AuthenticationToken. @return true if Good. */
-embed_bool protocore_opcua_client_on_create_session(OpcUaClient *c, const uint8_t *msg, size_t len);
+embed_bool protocore_opcua_client_on_create_session(OpcUaClient *c, const uint8_t *msg, embed_word len);
 
 /** @brief Parse an ActivateSessionResponse. @return true if ServiceResult is Good. */
-embed_bool protocore_opcua_client_on_activate_session(const uint8_t *msg, size_t len);
+embed_bool protocore_opcua_client_on_activate_session(const uint8_t *msg, embed_word len);
 
 /**
  * @brief Parse a ReadResponse into @p vals / @p statuses (one per result, capped at @p max).
  * @note A returned OPCUA_VAR_STRING value points into @p msg (keep it alive while used).
  * @return number of results, or -1 on a malformed/non-Good response.
  */
-int32_t protocore_opcua_client_on_read(const uint8_t *msg, size_t len, OpcUaVariant *vals, uint32_t *statuses,
+int32_t protocore_opcua_client_on_read(const uint8_t *msg, embed_word len, OpcUaVariant *vals, uint32_t *statuses,
                                        uint32_t max);
 
 /** @brief One reference parsed from a BrowseResponse (self-contained; name is copied). */
@@ -140,13 +142,13 @@ typedef struct
  * @brief Parse a BrowseResponse, flattening all results' references into @p refs (capped at @p max).
  * @return number of references, or -1 on a malformed/non-Good response.
  */
-int32_t protocore_opcua_client_on_browse(const uint8_t *msg, size_t len, OpcUaClientRef *refs, uint32_t max);
+int32_t protocore_opcua_client_on_browse(const uint8_t *msg, embed_word len, OpcUaClientRef *refs, uint32_t max);
 
 /**
  * @brief Parse a WriteResponse into @p results (one StatusCode per written node, capped at @p max).
  * @return number of results, or -1 on a malformed/non-Good response.
  */
-int32_t protocore_opcua_client_on_write(const uint8_t *msg, size_t len, uint32_t *results, uint32_t max);
+int32_t protocore_opcua_client_on_write(const uint8_t *msg, embed_word len, uint32_t *results, uint32_t max);
 
 EMBED_END_DECLS
 

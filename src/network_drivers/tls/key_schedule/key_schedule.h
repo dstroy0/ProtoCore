@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -94,14 +94,14 @@ extern const Tls13Kdf DTLS13_KDF;
 #define TLS13_KS_FINISHED_KEY (9 * TLS13_SECRET_MAX) ///< HKDF-Expand-Label(traffic, "finished", "", L)
 #define TLS13_KS_ZEROS (10 * TLS13_SECRET_MAX)       ///< 0^Hash.length, never written: the borrow arrives zeroed
 #define TLS13_KS_VERIFY (11 * TLS13_SECRET_MAX)      ///< the Finished verify_data this end built or expects
-#define PROTOCORE_TLS13_KS_CAP ((size_t)PROTOCORE_TLS13_KS_TERMS * TLS13_SECRET_MAX)
+#define PROTOCORE_TLS13_KS_CAP ((embed_word)PROTOCORE_TLS13_KS_TERMS * TLS13_SECRET_MAX)
 #define TLS13_KS_WORK PROTOCORE_TLS13_KS_CAP ///< past the terms: the bytes this schedule's HKDF works out of
 
 typedef struct
 {
     const Tls13Kdf *kdf; ///< variant (label prefix) bound by @ref Tls13KsNs::early
     uint8_t *s;          ///< PROTOCORE_TLS13_KS_BORROW secure bytes: the terms, then the HKDF's own
-    size_t len;          ///< the bound hash's secret length, 32 or 48
+    embed_word len;      ///< the bound hash's secret length, 32 or 48
     embed_bool is384;    ///< true when the suite's hash is SHA-384
 } Tls13KeySchedule;
 
@@ -122,12 +122,12 @@ typedef struct
     const char *label;              ///< short label without the prefix, e.g. "c hs traffic", "derived"
     const uint8_t *transcript_hash; ///< Transcript-Hash of the relevant messages; H("") for "derived"
     uint8_t *out;                   ///< where the derived bytes land
-    size_t out_len;                 ///< how many
+    embed_word out_len;             ///< how many
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     // The length of @c transcript_hash when it is not Hash.length, as for a ticket_nonce (RFC 8446 sec
     // 4.6.1). A ticket_nonce can be empty. Thus a pointer gives the length, and NULL gives Hash.length.
     // Derive-Secret reads it, and then sets it to NULL.
-    const size_t *p_context_length; ///< the context length, or NULL for Hash.length
+    const embed_word *p_context_length; ///< the context length, or NULL for Hash.length
 #endif
 } Tls13KsDeriveArgs;
 
@@ -135,7 +135,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *ecdhe;        ///< the (EC)DHE shared secret
-    size_t ecdhe_len;            ///< 32 for X25519, 64 for the X25519MLKEM768 hybrid
+    embed_word ecdhe_len;        ///< 32 for X25519, 64 for the X25519MLKEM768 hybrid
     const uint8_t *ch_sh_hash;   ///< Transcript-Hash of ClientHello..ServerHello
     const uint8_t *ch_sfin_hash; ///< Transcript-Hash of ClientHello..server Finished
 } Tls13KsStepArgs;
@@ -152,7 +152,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data; ///< the handshake message bytes absorbed, header included
-    size_t len;          ///< how many
+    embed_word len;      ///< how many
     uint8_t *out;        ///< where a peek writes @ref Tls13KsVars::len octets of digest
 } Tls13TranscriptArgs;
 
@@ -210,7 +210,7 @@ typedef struct
     Tls13FinishedArgs finished_args;
     Tls13TranscriptArgs transcript_args;
     embed_bool ok;
-    size_t len;
+    embed_word len;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     // The PSK that the early step extracts (RFC 8446 sec 7.1), or NULL for the step with no PSK. The early
     // step reads it, and then sets it to NULL. Thus a later schedule of another protocol uses no PSK.

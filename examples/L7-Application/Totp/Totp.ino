@@ -35,7 +35,7 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 // The shared secret, base32 (share this with the authenticator app at enrollment).
 static const char *SECRET_B32 = "JBSWY3DPEHPK3PXP";
 static uint8_t g_secret[32];
-static size_t g_secret_len = 0;
+static embed_word g_secret_len = 0;
 
 
 static uint64_t now_unix()
@@ -62,7 +62,7 @@ void setup()
     TotpV.secret.cap = sizeof(g_secret);
     Totp.base32_decode(totp_work);
     int n = TotpV.i32;
-    g_secret_len = (n > 0) ? (size_t)n : 0;
+    g_secret_len = (n > 0) ? (embed_word)n : 0;
 
     on_http("/totp", HTTP_GET, [](uint8_t id, HttpReq *) {
         TotpV.k = g_secret;
@@ -74,7 +74,7 @@ void setup()
         Totp.totp(totp_work);
         uint32_t code = TotpV.u32;
         char b[16];
-        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_DEC, 6u, 0u, NULL}, MMGR_END}; const mmgr_fval values[] = {MMGR_VDEC((uint32_t)(code))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }()); // zero-pad to 6 digits
+        ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_DEC, 6u, 0u, NULL}, MMGR_END}; const mmgr_fval values[] = {MMGR_VDEC((uint32_t)(code))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(b), .cap = (embed_word)(sizeof(b)), .spec = spec, .vals = values, .nvals = 1u); }()); // zero-pad to 6 digits
         send_text(id, 200, "text/plain", b);
     });
     on_http("/totp/verify", HTTP_GET, [](uint8_t id, HttpReq *req) {

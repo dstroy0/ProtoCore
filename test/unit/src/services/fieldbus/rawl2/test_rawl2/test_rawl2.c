@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the raw Layer-2 Ethernet frame codec (services/fieldbus/rawl2/rawl2.h).
@@ -55,7 +55,7 @@ void test_ethernet_ii_header_layout(void)
     Rawl2V.build_args.out = out;
     Rawl2V.build_args.cap = sizeof(out);
     Rawl2.build(rawl2_work);
-    size_t n = Rawl2V.n;
+    embed_word n = Rawl2V.n;
     TEST_ASSERT_EQUAL_UINT(ETH_HDR_LEN + sizeof(PAYLOAD), n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DST, out, ETH_ALEN);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SRC, out + ETH_ALEN, ETH_ALEN);
@@ -94,7 +94,7 @@ void test_8021q_tag_layout(void)
     Rawl2V.build_vlan_args.out = out;
     Rawl2V.build_vlan_args.cap = sizeof(out);
     Rawl2.build_vlan(rawl2_work);
-    size_t n = Rawl2V.n;
+    embed_word n = Rawl2V.n;
     TEST_ASSERT_EQUAL_UINT(ETH_VLAN_HDR_LEN + sizeof(PAYLOAD), n);
     TEST_ASSERT_EQUAL_HEX8(0x81, out[12]);
     TEST_ASSERT_EQUAL_HEX8(0x00, out[13]);
@@ -149,7 +149,7 @@ void test_vlan_tci_field_widths(void)
     }
 
     static const uint16_t VIDS[5] = {0, 1, 100, 4094, 4095};
-    for (size_t i = 0; i < 5; i++)
+    for (embed_word i = 0; i < 5; i++)
     {
         Rawl2V.build_vlan_args.dst = DST;
         Rawl2V.build_vlan_args.src = SRC;
@@ -199,7 +199,7 @@ void test_tagged_and_untagged_stay_distinct(void)
     uint8_t plain[64], tagged[64];
     EthFrame a, b;
 
-    for (size_t i = 0; i < 5; i++)
+    for (embed_word i = 0; i < 5; i++)
     {
         Rawl2V.build_args.dst = DST;
         Rawl2V.build_args.src = SRC;
@@ -209,7 +209,7 @@ void test_tagged_and_untagged_stay_distinct(void)
         Rawl2V.build_args.out = plain;
         Rawl2V.build_args.cap = sizeof(plain);
         Rawl2.build(rawl2_work);
-        size_t pn = Rawl2V.n;
+        embed_word pn = Rawl2V.n;
         Rawl2V.build_vlan_args.dst = DST;
         Rawl2V.build_vlan_args.src = SRC;
         Rawl2V.build_vlan_args.pcp = 5;
@@ -221,7 +221,7 @@ void test_tagged_and_untagged_stay_distinct(void)
         Rawl2V.build_vlan_args.out = tagged;
         Rawl2V.build_vlan_args.cap = sizeof(tagged);
         Rawl2.build_vlan(rawl2_work);
-        size_t tn = Rawl2V.n;
+        embed_word tn = Rawl2V.n;
         TEST_ASSERT_EQUAL_UINT(tn, pn + 4); // the tag is exactly four octets longer
 
         Rawl2V.parse_args.frame = plain;
@@ -285,9 +285,9 @@ void test_parse_refuses_a_short_frame(void)
     Rawl2V.build_args.out = out;
     Rawl2V.build_args.cap = sizeof(out);
     Rawl2.build(rawl2_work);
-    size_t n = Rawl2V.n;
+    embed_word n = Rawl2V.n;
     TEST_ASSERT_EQUAL_UINT(ETH_HDR_LEN, n);
-    for (size_t i = 0; i < ETH_HDR_LEN; i++)
+    for (embed_word i = 0; i < ETH_HDR_LEN; i++)
     {
         Rawl2V.parse_args.frame = out;
         Rawl2V.parse_args.len = i;
@@ -315,7 +315,7 @@ void test_parse_refuses_a_short_frame(void)
     Rawl2.build_vlan(rawl2_work);
     n = Rawl2V.n;
     TEST_ASSERT_EQUAL_UINT(ETH_VLAN_HDR_LEN, n);
-    for (size_t i = ETH_HDR_LEN; i < ETH_VLAN_HDR_LEN; i++)
+    for (embed_word i = ETH_HDR_LEN; i < ETH_VLAN_HDR_LEN; i++)
     {
         Rawl2V.parse_args.frame = out;
         Rawl2V.parse_args.len = i;
@@ -348,7 +348,7 @@ void test_build_refuses_bad_arguments(void)
     static const uint8_t PAYLOAD[4] = {1, 2, 3, 4};
     uint8_t out[64];
 
-    for (size_t cap = 0; cap < ETH_HDR_LEN + sizeof(PAYLOAD); cap++)
+    for (embed_word cap = 0; cap < ETH_HDR_LEN + sizeof(PAYLOAD); cap++)
     {
         Rawl2V.build_args.dst = DST;
         Rawl2V.build_args.src = SRC;
@@ -360,7 +360,7 @@ void test_build_refuses_bad_arguments(void)
         Rawl2.build(rawl2_work);
         TEST_ASSERT_EQUAL_UINT(0u, Rawl2V.n);
     }
-    for (size_t cap = 0; cap < ETH_VLAN_HDR_LEN + sizeof(PAYLOAD); cap++)
+    for (embed_word cap = 0; cap < ETH_VLAN_HDR_LEN + sizeof(PAYLOAD); cap++)
     {
         Rawl2V.build_vlan_args.dst = DST;
         Rawl2V.build_vlan_args.src = SRC;
@@ -455,14 +455,14 @@ void test_build_refuses_bad_arguments(void)
 void test_payload_round_trip(void)
 {
     uint8_t payload[64];
-    for (size_t i = 0; i < sizeof(payload); i++)
+    for (embed_word i = 0; i < sizeof(payload); i++)
     {
         payload[i] = (uint8_t)(i * 5 + 3);
     }
     uint8_t out[128];
     EthFrame f;
 
-    for (size_t len = 0; len <= sizeof(payload); len++)
+    for (embed_word len = 0; len <= sizeof(payload); len++)
     {
         Rawl2V.build_args.dst = DST;
         Rawl2V.build_args.src = SRC;
@@ -472,7 +472,7 @@ void test_payload_round_trip(void)
         Rawl2V.build_args.out = out;
         Rawl2V.build_args.cap = sizeof(out);
         Rawl2.build(rawl2_work);
-        size_t n = Rawl2V.n;
+        embed_word n = Rawl2V.n;
         TEST_ASSERT_EQUAL_UINT(ETH_HDR_LEN + len, n);
         Rawl2V.parse_args.frame = out;
         Rawl2V.parse_args.len = n;

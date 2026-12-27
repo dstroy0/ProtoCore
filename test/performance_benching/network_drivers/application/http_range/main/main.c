@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HTTP byte-range parser (server/http_range):
@@ -18,7 +18,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("http_range");
         volatile int sink = 0;
-        size_t start, end;
+        embed_word start, end;
         DBENCH_OP("http_parse_byte_range (500-999)", 200000,
                   sink += HttpRange.http_parse_byte_range(http_range_work, "bytes=500-999", 65536, &start, &end));
         DBENCH_OP("http_parse_byte_range (suffix)", 200000,

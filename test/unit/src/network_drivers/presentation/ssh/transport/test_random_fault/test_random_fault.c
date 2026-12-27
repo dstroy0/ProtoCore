@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The SSH transport with a random source that fails. This suite does not compile crypto/rng/rng.c. It defines the
@@ -72,7 +72,7 @@ void tearDown(void)
 }
 
 // Writes the KEXINIT of a client that offers only ecdh-sha2-nistp256, and returns its length (RFC 4253 sec 7.1).
-static size_t client_kexinit(void)
+static embed_word client_kexinit(void)
 {
     static const struct
     {
@@ -90,8 +90,8 @@ static size_t client_kexinit(void)
                  {"", 0u}};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_message, .val = 0, .bytes = sizeof(s_message));
     s_message[0] = SSH_MSG_KEXINIT;
-    size_t at = 17u; // the message number and the cookie
-    for (size_t k = 0u; k < sizeof(LISTS) / sizeof(LISTS[0]); k++)
+    embed_word at = 17u; // the message number and the cookie
+    for (embed_word k = 0u; k < sizeof(LISTS) / sizeof(LISTS[0]); k++)
     {
         s_message[at + 3u] = LISTS[k].len;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_message + at + 4u, .src = LISTS[k].names, .bytes = LISTS[k].len);
@@ -121,7 +121,7 @@ void test_a_source_of_zeros_gives_no_p256_key(void)
 void test_a_broken_source_gives_no_key(void)
 {
     static const SshKexAlg METHODS[] = {SSH_KEX_CURVE25519, SSH_KEX_ECDH_NISTP256, SSH_KEX_DH_GROUP14};
-    for (size_t at = 0u; at < sizeof(METHODS) / sizeof(METHODS[0]); at++)
+    for (embed_word at = 0u; at < sizeof(METHODS) / sizeof(METHODS[0]); at++)
     {
         ssh_sess[SLOT].kex_alg = METHODS[at];
         s_broken = EMBED_FALSE;
@@ -139,7 +139,7 @@ void test_a_broken_source_gives_no_key(void)
 // connection when the server gets no key.
 void test_a_kexinit_with_no_key_ends_the_connection(void)
 {
-    const size_t len = client_kexinit();
+    const embed_word len = client_kexinit();
     for (unsigned is_reply = 0u; is_reply < 2u; is_reply++)
     {
         for (unsigned fault = 0u; fault < 2u; fault++)
@@ -178,7 +178,7 @@ void test_a_re_exchange_with_no_key_does_not_start(void)
 void test_a_full_pool_starts_no_re_exchange(void)
 {
     static void *s_hog[1024];
-    size_t held = 0u;
+    embed_word held = 0u;
     ssh_sess[SLOT].phase = SSH_PHASE_OPEN;
     ssh_sess[SLOT].kex_active = EMBED_FALSE; // the first exchange is complete
     ssh_pkt[SLOT].seq_no_send = SSH_REKEY_PACKET_THRESHOLD;

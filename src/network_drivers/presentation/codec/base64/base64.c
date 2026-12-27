@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -40,11 +40,11 @@ void protocore_base64_encode(const uint8_t *work)
 {
     (void)work;
     const uint8_t *src = Base64V.encode_args.src;
-    size_t src_len = Base64V.encode_args.src_len;
+    embed_word src_len = Base64V.encode_args.src_len;
     char *dst = Base64V.encode_args.dst;
 
-    size_t i = 0;
-    size_t j = 0;
+    embed_word i = 0;
+    embed_word j = 0;
 
     // Full groups: pack 3 input bytes into a 24-bit value, emit as 4 x 6-bit
     // characters (most-significant 6 bits first).
@@ -183,27 +183,27 @@ void protocore_base64_decode(const uint8_t *work)
     (void)work;
     const char *const src = Base64V.decode_args.src;
     uint8_t *const dst = Base64V.decode_args.dst;
-    const size_t dst_cap = Base64V.decode_args.dst_cap;
+    const embed_word dst_cap = Base64V.decode_args.dst_cap;
     Base64V.n = 0;
 
     // The bound of the length is what dst_cap can hold. Thus a text with no NUL ends there. Canonical base64 is whole
     // quads of 4 characters.
-    const size_t src_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = ((dst_cap + 2) / 3) * 4 + 4);
+    const embed_word src_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = ((dst_cap + 2) / 3) * 4 + 4);
     if (src_len == 0 || (src_len & 3u) != 0)
     {
         return;
     }
 
-    size_t out = 0;
+    embed_word out = 0;
     uint32_t bad = 0; // the OR of all the characters, with one check at the end. Thus the time gives nothing away
-    for (size_t i = 0; i < src_len; i += 4)
+    for (embed_word i = 0; i < src_len; i += 4)
     {
         // '=' is legal only as the last one or two characters of the final quad. The position is public, because it is
         // the length. Thus these branches give nothing away.
         const embed_bool is_last = (embed_bool)(i + 4 == src_len);
         const embed_bool pad2 = (embed_bool)(is_last && src[i + 2] == '=');
         const embed_bool pad3 = (embed_bool)(is_last && src[i + 3] == '=');
-        const size_t count = 3u - (pad2 ? 1u : 0u) - (pad3 ? 1u : 0u);
+        const embed_word count = 3u - (pad2 ? 1u : 0u) - (pad3 ? 1u : 0u);
         // "xx=y" has a pad in the third place alone
         if ((pad2 && !pad3) || dst_cap - out < count)
         {
@@ -217,7 +217,7 @@ void protocore_base64_decode(const uint8_t *work)
         const uint32_t values = quad_values(quad, &bad);
         const uint32_t group = ((values & 0x3Fu) << 18) | (((values >> 8) & 0x3Fu) << 12) |
                                (((values >> 16) & 0x3Fu) << 6) | ((values >> 24) & 0x3Fu);
-        for (size_t k = 0; k < count; k++)
+        for (embed_word k = 0; k < count; k++)
         {
             dst[out + k] = (uint8_t)(group >> (16u - 8u * k)); // Explicit cast keeps one octet of the 24-bit group
         }
@@ -236,15 +236,15 @@ void protocore_base64_decode(const uint8_t *work)
 void protocore_base64_url_encode(const uint8_t *work)
 {
     const uint8_t *src = Base64V.url_encode_args.src;
-    size_t src_len = Base64V.url_encode_args.src_len;
+    embed_word src_len = Base64V.url_encode_args.src_len;
     char *dst = Base64V.url_encode_args.dst;
 
     Base64V.encode_args.src = src;
     Base64V.encode_args.src_len = src_len;
     Base64V.encode_args.dst = dst;
     protocore_base64_encode(work); // standard base64, '='-padded, NUL-terminated
-    size_t n = 0;
-    for (size_t i = 0; dst[i]; i++)
+    embed_word n = 0;
+    for (embed_word i = 0; dst[i]; i++)
     {
         char c = dst[i];
         if (c == '=')
@@ -274,15 +274,15 @@ void protocore_base64_url_decode(const uint8_t *work)
 {
     (void)work;
     const char *src = Base64V.url_decode_args.src;
-    size_t src_len = Base64V.url_decode_args.src_len;
+    embed_word src_len = Base64V.url_decode_args.src_len;
     uint8_t *dst = Base64V.url_decode_args.dst;
-    size_t dst_cap = Base64V.url_decode_args.dst_cap;
+    embed_word dst_cap = Base64V.url_decode_args.dst_cap;
 
-    size_t o = 0;
+    embed_word o = 0;
     uint32_t acc = 0;
     int bits = 0;
     uint32_t bad = 0; // branchless invalidity accumulator; one check at the end (no per-character leak)
-    for (size_t i = 0; i < src_len; i++)
+    for (embed_word i = 0; i < src_len; i++)
     {
         uint32_t ch = (uint8_t)src[i];
         uint32_t vp = ct_b64_val_plus1(ch, 1);

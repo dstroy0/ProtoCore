@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -49,7 +49,7 @@ uint32_t protocore_radio_sniff_i2f32(const uint8_t *work, int32_t dbm)
     return sign | (exp << 23) | mant;
 }
 
-size_t protocore_radio_sniff_global_header(const uint8_t *work, uint8_t *out, size_t cap)
+embed_word protocore_radio_sniff_global_header(const uint8_t *work, uint8_t *out, embed_word cap)
 {
     PcapV.args.out = out;
     PcapV.args.cap = cap;
@@ -58,16 +58,16 @@ size_t protocore_radio_sniff_global_header(const uint8_t *work, uint8_t *out, si
     return PcapV.n;
 }
 
-size_t protocore_radio_sniff_tap_record(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *frame,
-                                        size_t flen, int32_t rssi_dbm, uint16_t channel, uint32_t ts_sec,
-                                        uint32_t ts_usec)
+embed_word protocore_radio_sniff_tap_record(const uint8_t *work, uint8_t *out, embed_word cap, const uint8_t *frame,
+                                            embed_word flen, int32_t rssi_dbm, uint16_t channel, uint32_t ts_sec,
+                                            uint32_t ts_usec)
 {
     if (!out || !frame || flen == 0)
     {
         return 0;
     }
-    size_t caplen = RADIO_SNIFF_TAP_LEN + flen;
-    size_t total = PROTOCORE_PCAP_REC_HDR_LEN + caplen;
+    embed_word caplen = RADIO_SNIFF_TAP_LEN + flen;
+    embed_word total = PROTOCORE_PCAP_REC_HDR_LEN + caplen;
     if (cap < total)
     {
         return 0;
@@ -101,7 +101,7 @@ size_t protocore_radio_sniff_tap_record(const uint8_t *work, uint8_t *out, size_
 
     // The raw MAC frame.
     uint8_t *f = p + RADIO_SNIFF_TAP_LEN;
-    for (size_t i = 0; i < flen; i++)
+    for (embed_word i = 0; i < flen; i++)
     {
         f[i] = frame[i];
     }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,7 +44,7 @@ void protocore_sftp_rd_init(const uint8_t *work)
     (void)work;
     SftpReader *r = SftpV.rd_init_args.r;
     const uint8_t *payload = SftpV.rd_init_args.payload;
-    size_t len = SftpV.rd_init_args.len;
+    embed_word len = SftpV.rd_init_args.len;
 
     r->p = payload;
     r->len = len;
@@ -112,7 +112,7 @@ void protocore_sftp_rd_string(const uint8_t *work)
     SftpV.rd_u32_args.r = r;
     protocore_sftp_rd_u32(work);
     uint32_t n = SftpV.u32;
-    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
     if (!r->ok || n > r->len - r->off)
     {
         r->ok = EMBED_FALSE;
@@ -198,7 +198,7 @@ void protocore_sftp_wr_init(const uint8_t *work)
     (void)work;
     SftpWriter *w = SftpV.wr_init_args.w;
     uint8_t *out = SftpV.wr_init_args.out;
-    size_t cap = SftpV.wr_init_args.cap;
+    embed_word cap = SftpV.wr_init_args.cap;
 
     w->p = out;
     w->cap = cap;
@@ -259,7 +259,7 @@ void protocore_sftp_wr_bytes(const uint8_t *work)
     (void)work;
     SftpWriter *w = SftpV.wr_bytes_args.w;
     const void *b = SftpV.wr_bytes_args.b;
-    size_t n = SftpV.wr_bytes_args.n;
+    embed_word n = SftpV.wr_bytes_args.n;
 
     if (w->ovf || w->off + n > w->cap)
     {
@@ -362,7 +362,7 @@ void protocore_sftp_wr_patch_u32(const uint8_t *work)
 {
     (void)work;
     SftpWriter *w = SftpV.wr_patch_u32_args.w;
-    size_t at = SftpV.wr_patch_u32_args.at;
+    embed_word at = SftpV.wr_patch_u32_args.at;
     uint32_t v = SftpV.wr_patch_u32_args.v;
 
     if (at + 4 > w->cap)
@@ -381,8 +381,8 @@ void protocore_sftp_frame_len(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = SftpV.frame_len_args.buf;
-    size_t have = SftpV.frame_len_args.have;
-    size_t max = SftpV.frame_len_args.max;
+    embed_word have = SftpV.frame_len_args.have;
+    embed_word max = SftpV.frame_len_args.max;
 
     if (have < 4)
     {
@@ -390,14 +390,14 @@ void protocore_sftp_frame_len(const uint8_t *work)
         return;
     }
     uint32_t plen = ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) | ((uint32_t)buf[2] << 8) | (uint32_t)buf[3];
-    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
     if (plen == 0 || max < 4u || plen > max - 4u)
     {
-        SftpV.n = (size_t)-1; // malformed (0-length) or larger than the caller can hold -> drop
+        SftpV.n = (embed_word)-1; // malformed (0-length) or larger than the caller can hold -> drop
         return;
     }
     // Explicit cast widens the length, which max bounds
-    SftpV.n = (size_t)plen + 4u;
+    SftpV.n = (embed_word)plen + 4u;
 }
 
 // --- response builders ---------------------------------------------------------------------------
@@ -405,7 +405,7 @@ void protocore_sftp_frame_len(const uint8_t *work)
 void protocore_sftp_build_version(const uint8_t *work)
 {
     uint8_t *out = SftpV.build_version_args.out;
-    size_t cap = SftpV.build_version_args.cap;
+    embed_word cap = SftpV.build_version_args.cap;
 
     SftpWriter w;
     SftpV.wr_init_args.w = &w;
@@ -432,7 +432,7 @@ void protocore_sftp_build_status(const uint8_t *work)
     uint32_t code = SftpV.build_status_args.code;
     const char *msg = SftpV.build_status_args.msg;
     uint8_t *out = SftpV.build_status_args.out;
-    size_t cap = SftpV.build_status_args.cap;
+    embed_word cap = SftpV.build_status_args.cap;
 
     SftpWriter w;
     SftpV.wr_init_args.w = &w;
@@ -451,7 +451,7 @@ void protocore_sftp_build_status(const uint8_t *work)
     // draft-ietf-secsh-filexfer-02 sec 10.1: the message and the language tag are new in version 3.
     if (!SftpV.build_status_args.no_text)
     {
-        size_t ml = msg ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = msg, .cap = cap) : 0;
+        embed_word ml = msg ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = msg, .cap = cap) : 0;
         SftpV.wr_string_args.w = &w;
         SftpV.wr_string_args.s = msg ? msg : "";
         SftpV.wr_string_args.n = (uint32_t)ml;
@@ -476,7 +476,7 @@ void protocore_sftp_build_handle(const uint8_t *work)
     const void *handle = SftpV.build_handle_args.handle;
     uint32_t hlen = SftpV.build_handle_args.hlen;
     uint8_t *out = SftpV.build_handle_args.out;
-    size_t cap = SftpV.build_handle_args.cap;
+    embed_word cap = SftpV.build_handle_args.cap;
 
     SftpWriter w;
     SftpV.wr_init_args.w = &w;
@@ -507,7 +507,7 @@ void protocore_sftp_build_attrs(const uint8_t *work)
     uint32_t id = SftpV.build_attrs_args.id;
     const SftpAttrs *a = SftpV.build_attrs_args.a;
     uint8_t *out = SftpV.build_attrs_args.out;
-    size_t cap = SftpV.build_attrs_args.cap;
+    embed_word cap = SftpV.build_attrs_args.cap;
 
     SftpWriter w;
     SftpV.wr_init_args.w = &w;
@@ -538,7 +538,7 @@ void protocore_sftp_build_data(const uint8_t *work)
     const void *data = SftpV.build_data_args.data;
     uint32_t dlen = SftpV.build_data_args.dlen;
     uint8_t *out = SftpV.build_data_args.out;
-    size_t cap = SftpV.build_data_args.cap;
+    embed_word cap = SftpV.build_data_args.cap;
 
     SftpWriter w;
     SftpV.wr_init_args.w = &w;
@@ -571,7 +571,7 @@ void protocore_sftp_build_name1(const uint8_t *work)
     const char *longname = SftpV.build_name1_args.longname;
     const SftpAttrs *a = SftpV.build_name1_args.a;
     uint8_t *out = SftpV.build_name1_args.out;
-    size_t cap = SftpV.build_name1_args.cap;
+    embed_word cap = SftpV.build_name1_args.cap;
 
     SftpWriter w;
     SftpV.wr_init_args.w = &w;
@@ -617,7 +617,7 @@ void protocore_sftp_format_longname(const uint8_t *work)
     uint32_t mtime = SftpV.format_longname_args.mtime;
     const char *name = SftpV.format_longname_args.name;
     char *out = SftpV.format_longname_args.out;
-    size_t cap = SftpV.format_longname_args.cap;
+    embed_word cap = SftpV.format_longname_args.cap;
 
     static const char *kMonths[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                       "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
@@ -647,7 +647,7 @@ void protocore_sftp_format_longname(const uint8_t *work)
     // length-prefixed string that protocore_sftp_wr_string writes, and it never clips. The date goes
     // directly into its place, with no copy. The two column widths are the `ls -l` alignment, and
     // verba_numerus.u64_clip gives them directly.
-    size_t sb_out = 0;
+    embed_word sb_out = 0;
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = mode);
     sb_out = EMBED_CALL(verba_textus.put_clip, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = " 1 0 0 ");
     sb_out = EMBED_CALL(verba_numerus.u64_clip, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,

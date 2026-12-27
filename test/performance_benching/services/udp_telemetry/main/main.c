@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the UDP telemetry line builder (services/iot/udp_telemetry): the
@@ -10,7 +10,7 @@
 #include "services/iot/udp_telemetry/udp_telemetry.h"
 
 /** @brief Bind @p buf as the line buffer and open the line with @p measurement. */
-static void line_open(char *buf, size_t cap, const char *measurement)
+static void line_open(char *buf, embed_word cap, const char *measurement)
 {
     UdpTelemetryV.line.buf = buf;
     UdpTelemetryV.line.cap = cap;
@@ -56,7 +56,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("udp_telemetry");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         static char buf[256];
         DBENCH_OP("UdpTelemetry line build (2 tags, 3 fields)", 200000, {
             line_open(buf, sizeof(buf), "env");

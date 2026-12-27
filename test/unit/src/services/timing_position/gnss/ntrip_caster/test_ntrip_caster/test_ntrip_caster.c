@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NTRIP caster codec (services/timing_position/gnss/ntrip_caster.h).
@@ -79,8 +79,8 @@ void test_rfc9112_header_block_terminates_the_request(void)
                                     "User-Agent: NTRIP rover\r\n"
                                     "\r\n";
     NtripRequest r;
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FULL), .cap = MMGR_CARCER_MAX);
-    for (size_t have = 0; have < n; have++)
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FULL), .cap = MMGR_CARCER_MAX);
+    for (embed_word have = 0; have < n; have++)
     {
         TEST_ASSERT_FALSE(protocore_ntrip_request_parse(FULL, have, &r));
     }
@@ -192,7 +192,7 @@ void test_non_get_requests_and_the_mountpoint_bound(void)
     TEST_ASSERT_FALSE(r.is_get);
 
     char big[256];
-    size_t o = 0;
+    embed_word o = 0;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (big + o), .src = ("GET /"), .bytes = (5));
     o += 5;
     for (unsigned i = 0; i < PROTOCORE_NTRIP_MOUNT_MAX + 8; i++)
@@ -207,19 +207,19 @@ void test_non_get_requests_and_the_mountpoint_bound(void)
 }
 
 // Copy the value of header @p name out of a response head, or "" if absent.
-static void header_value_of(const char *resp, const char *name, char *out, size_t cap)
+static void header_value_of(const char *resp, const char *name, char *out, embed_word cap)
 {
     out[0] = '\0';
-    const size_t nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
+    const embed_word nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
     for (const char *p =
-             ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = MMGR_CARCER_MAX,
-                                         .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX));
-         p; p = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
-                                            .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX)))
+             ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = MMGR_CARCER_MAX,
+                                                .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX));
+         p; p = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
+                                                   .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX)))
     {
         p += 2;
         if ((EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (p), .other = (name), .cap = (nl), .ci = EMBED_FALSE) <
-             (size_t)(nl)) != 0 ||
+             (embed_word)(nl)) != 0 ||
             p[nl] != ':')
         {
             continue;
@@ -229,9 +229,11 @@ static void header_value_of(const char *resp, const char *name, char *out, size_
         {
             v++;
         }
-        const char *e = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX,
-                                                    .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX));
-        size_t len = e ? (size_t)(e - v) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX);
+        const char *e =
+            ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX,
+                                               .other = ("\r\n"), .other_cap = MMGR_CARCER_MAX));
+        embed_word len =
+            e ? (embed_word)(e - v) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (v), .cap = MMGR_CARCER_MAX);
         if (len >= cap)
         {
             len = cap - 1;
@@ -255,8 +257,8 @@ void test_stream_response_is_one_complete_message_per_revision(void)
     char v1[256];
     char v2[256];
 
-    size_t n1 = protocore_ntrip_build_stream_response(v1, sizeof(v1), NTRIP_V1);
-    size_t n2 = protocore_ntrip_build_stream_response(v2, sizeof(v2), NTRIP_V2);
+    embed_word n1 = protocore_ntrip_build_stream_response(v1, sizeof(v1), NTRIP_V1);
+    embed_word n2 = protocore_ntrip_build_stream_response(v2, sizeof(v2), NTRIP_V2);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n1);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n2);
 
@@ -322,7 +324,7 @@ void test_rfc9110_error_and_unauthorized_responses(void)
     char v1_err[256];
     char v1_401[256];
 
-    size_t n = protocore_ntrip_build_error_response(out, sizeof(out), NTRIP_V2);
+    embed_word n = protocore_ntrip_build_error_response(out, sizeof(out), NTRIP_V2);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
     TEST_ASSERT_EQUAL_MEMORY("HTTP/1.1 404 ", out, 13);
 
@@ -330,8 +332,8 @@ void test_rfc9110_error_and_unauthorized_responses(void)
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
     TEST_ASSERT_EQUAL_MEMORY("HTTP/1.1 401 ", out, 13);
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                    .other = ("\r\nWWW-Authenticate: Basic"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\r\nWWW-Authenticate: Basic"), .other_cap = MMGR_CARCER_MAX)));
 
     TEST_ASSERT_GREATER_THAN_UINT32(0,
                                     (uint32_t)protocore_ntrip_build_error_response(v1_err, sizeof(v1_err), NTRIP_V1));
@@ -360,7 +362,7 @@ static unsigned fields_in(const char *rec)
 }
 
 // Copy field @p idx (0-based; [N1] Table 1 and [N2] number the same fields from 1) into @p out.
-static void field_at(const char *rec, unsigned idx, char *out, size_t cap)
+static void field_at(const char *rec, unsigned idx, char *out, embed_word cap)
 {
     unsigned n = 0;
     const char *start = rec;
@@ -370,7 +372,7 @@ static void field_at(const char *rec, unsigned idx, char *out, size_t cap)
         {
             if (n == idx)
             {
-                size_t len = (size_t)(p - start);
+                embed_word len = (embed_word)(p - start);
                 if (len >= cap)
                 {
                     len = cap - 1;
@@ -455,7 +457,7 @@ void test_str_record_field_positions(void)
     m.nmea_required = EMBED_FALSE;
 
     char rec[256];
-    size_t n = protocore_ntrip_build_str_record(rec, sizeof(rec), &m);
+    embed_word n = protocore_ntrip_build_str_record(rec, sizeof(rec), &m);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
     TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (rec), .cap = MMGR_CARCER_MAX),
                              (uint32_t)n);
@@ -614,7 +616,7 @@ void test_ntrip_sourcetable_frames_its_body(void)
     char out[2048];
     char ctype[64];
 
-    size_t n = protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V1, mounts, 3);
+    embed_word n = protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V1, mounts, 3);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
     TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX),
                              (uint32_t)n);
@@ -622,8 +624,9 @@ void test_ntrip_sourcetable_frames_its_body(void)
     header_value_of(out, "Content-Type", ctype, sizeof(ctype));
     TEST_ASSERT_EQUAL_STRING("text/plain", ctype);
 
-    const char *body = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                   .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX));
+    const char *body =
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_NOT_NULL(body);
     body += 4;
     TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX),
@@ -631,30 +634,32 @@ void test_ntrip_sourcetable_frames_its_body(void)
 
     unsigned records = 0;
     for (const char *p = body;
-         (p = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
-                                          .other = ("STR;"), .other_cap = MMGR_CARCER_MAX))) != NULL;
+         (p = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
+                                                 .other = ("STR;"), .other_cap = MMGR_CARCER_MAX))) != NULL;
          p += 4)
     {
         records++;
     }
     TEST_ASSERT_EQUAL_UINT32(3, records);
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
-                                    .other = ("STR;BASE1;"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
+                                           .other = ("STR;BASE1;"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
-                                    .other = ("STR;BASE2;"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
+                                           .other = ("STR;BASE2;"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
-                                    .other = ("STR;BASE3;"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_TRUE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("STR;BASE1;"), .other_cap = MMGR_CARCER_MAX)) <
-                     ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("STR;BASE2;"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_TRUE(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("STR;BASE2;"), .other_cap = MMGR_CARCER_MAX)) <
-                     ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
-                                                 .other = ("STR;BASE3;"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
+                                           .other = ("STR;BASE3;"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_TRUE(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
+                                           .other = ("STR;BASE1;"), .other_cap = MMGR_CARCER_MAX)) <
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
+                                           .other = ("STR;BASE2;"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_TRUE(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
+                                           .other = ("STR;BASE2;"), .other_cap = MMGR_CARCER_MAX)) <
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX,
+                                           .other = ("STR;BASE3;"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_MEMORY("ENDSOURCETABLE\r\n",
                              body + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX) - 16,
                              16);
@@ -662,8 +667,8 @@ void test_ntrip_sourcetable_frames_its_body(void)
     n = protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V2, mounts, 3);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
     TEST_ASSERT_EQUAL_MEMORY("HTTP/1.1 200 ", out, 13);
-    body = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                       .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)) +
+    body = ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                              .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)) +
            4;
     TEST_ASSERT_EQUAL_UINT32((uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX),
                              (uint32_t)content_length_of(out));
@@ -692,8 +697,8 @@ void test_ntrip_v1_sourcetable_server_field(void)
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V1, &m, 1));
     header_value_of(out, "Server", server, sizeof(server));
 
-    const char *slash = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (server),
-                                                    .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('/')));
+    const char *slash = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (server),
+                                                           .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('/')));
     TEST_ASSERT_NOT_NULL_MESSAGE(slash, server);
     TEST_ASSERT_TRUE_MESSAGE(slash > server, server);
     TEST_ASSERT_TRUE_MESSAGE(slash[1] != '\0', server);
@@ -714,11 +719,12 @@ void test_ntrip_sourcetable_empty_and_overflow(void)
     mounts[2].mountpoint = "BASE3";
 
     char out[2048];
-    size_t n = protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V2, NULL, 0);
+    embed_word n = protocore_ntrip_build_sourcetable(out, sizeof(out), NTRIP_V2, NULL, 0);
     TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)n);
-    const char *body = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
-                                                   .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)) +
-                       4;
+    const char *body =
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\r\n\r\n"), .other_cap = MMGR_CARCER_MAX)) +
+        4;
     TEST_ASSERT_EQUAL_STRING("ENDSOURCETABLE\r\n", body);
     TEST_ASSERT_EQUAL_UINT32(16, (uint32_t)content_length_of(out));
 

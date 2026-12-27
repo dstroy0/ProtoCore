@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the ICCP / TASE.2 (IEC 60870-6) Data_Value codec
@@ -31,7 +31,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("iccp");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
 
         // StateQ without timestamp: A2 { 85 01 <state<<6 | quality> } - the minimal indication point.
         DBENCH_OP("protocore_iccp_state_q no-time", 200000,

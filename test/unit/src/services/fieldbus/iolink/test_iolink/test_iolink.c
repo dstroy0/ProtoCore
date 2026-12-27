@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IO-Link (SDCI) data-link message codec (services/fieldbus/iolink/iolink.h).
@@ -278,14 +278,14 @@ void test_device_reply_checksum(void)
 void test_finalize_then_verify(void)
 {
     static const uint8_t HIGH[4] = {0x00, 0x40, 0x80, 0xC0};
-    for (size_t len = 1; len <= 6; len++)
+    for (embed_word len = 1; len <= 6; len++)
     {
-        for (size_t idx = 0; idx < len; idx++)
+        for (embed_word idx = 0; idx < len; idx++)
         {
-            for (size_t h = 0; h < sizeof(HIGH) / sizeof(HIGH[0]); h++)
+            for (embed_word h = 0; h < sizeof(HIGH) / sizeof(HIGH[0]); h++)
             {
                 uint8_t msg[6];
-                for (size_t i = 0; i < len; i++)
+                for (embed_word i = 0; i < len; i++)
                 {
                     msg[i] = (uint8_t)(0x11u * (i + 1u));
                 }
@@ -335,7 +335,7 @@ void test_single_bit_corruption_is_refused(void)
     Iolink.verify(iolink_work);
     TEST_ASSERT_TRUE(IolinkV.ok);
 
-    for (size_t i = 0; i < sizeof(good); i++)
+    for (embed_word i = 0; i < sizeof(good); i++)
     {
         for (int bit = 0; bit < 8; bit++)
         {

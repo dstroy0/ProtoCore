@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -201,7 +201,7 @@ typedef struct
     protocore_udp_pcb *udp;  ///< the binding of the source port, NULL where no question is here
     protocore_pcb *tcp;      ///< the connection of the question after a truncated answer, NULL for none
     uint8_t *reply;          ///< the message of that connection behind its length field, in the plain pool
-    size_t reply_len;        ///< the octets of the connection that arrived, the length field included
+    embed_word reply_len;    ///< the octets of the connection that arrived, the length field included
     uint16_t reply_whole;    ///< the message octets that the length field gives (RFC 1035 sec 4.2.2)
     protocore_net_ip answer; ///< the address, PROTOCORE_IP_NONE where the question ended with none
     uint32_t asked_ms;       ///< the time of the last lookup of the name
@@ -432,7 +432,7 @@ uint8_t *protocore_net_tx_frames(void)
 // ---------------------------------------------------------------------------
 
 // One zeroed cell of the units. NULL where the cellblock has no room.
-static uint8_t *net_take(size_t bytes, const CellOwner *owner, embed_bool *whole)
+static uint8_t *net_take(embed_word bytes, const CellOwner *owner, embed_bool *whole)
 {
     uint8_t *const cell = (uint8_t *)net_unit_site.net_unit_cells.persistent_buf_alloc(bytes, owner);
     if (cell == NULL)
@@ -1047,7 +1047,7 @@ static void net_tcp_deliver(struct IdemipNetStorage *n, protocore_pcb *p, const 
         net_tcp_taken(n, p->index, len);
         return;
     }
-    n->rx = (protocore_pbuf){.next = NULL, .payload = (void *)(uintptr_t)text, .tot_len = len, .len = len};
+    n->rx = (protocore_pbuf){.next = NULL, .payload = (void *)(embed_address)text, .tot_len = len, .len = len};
     // The window of the connection is what its ring takes, and the transport opens it only as the ring drains. Thus
     // the ring holds each segment that the window lets in, and the transport does not refuse one.
     (void)p->on_recv(p->arg, p, &n->rx, PROTOCORE_NET_OK);
@@ -1056,7 +1056,7 @@ static void net_tcp_deliver(struct IdemipNetStorage *n, protocore_pcb *p, const 
 // The receive buffer of descriptor @p desc. A unit can keep the frame in it past the call that took the frame.
 static uint8_t *net_rx_frame(uint16_t desc)
 {
-    return mmgr_pars_storage_net_rx_frames + ((size_t)IDEMIP_DISPATCH_DESC_INDEX(desc) * IDEMIP_DMA_BUF_STRIDE);
+    return mmgr_pars_storage_net_rx_frames + ((embed_word)IDEMIP_DISPATCH_DESC_INDEX(desc) * IDEMIP_DMA_BUF_STRIDE);
 }
 
 // RFC 9293 sec 3.10.7.4 SHLD-31: the kept segments that RCV.NXT reached, in sequence order.
@@ -1284,7 +1284,7 @@ static embed_bool net_ip_same(const protocore_net_ip *left, const protocore_net_
     {
         return EMBED_FALSE;
     }
-    const size_t len = protocore_net_ip_is_v6(left) ? IDEMIP_IP6_ADDR_LEN : 4u;
+    const embed_word len = protocore_net_ip_is_v6(left) ? IDEMIP_IP6_ADDR_LEN : 4u;
     return (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->bytes, .other = right->bytes, .bytes = len) ==
                         0);
 }
@@ -1332,7 +1332,7 @@ static void net_udp_act(struct IdemipNetStorage *n, const uint8_t *frame)
 #endif
     const uint16_t len = idemip_udp_payload_len(dgram);
     n->rx = (protocore_pbuf){
-        .next = NULL, .payload = (void *)(uintptr_t)(dgram + IDEMIP_UDP_HDR_LEN), .tot_len = len, .len = len};
+        .next = NULL, .payload = (void *)(embed_address)(dgram + IDEMIP_UDP_HDR_LEN), .tot_len = len, .len = len};
     p->on_recv(p->arg, p, &n->rx, &src, idemip_udp_src_port(dgram));
 }
 
@@ -1391,9 +1391,9 @@ static void net_acd_claim(struct IdemipNetStorage *n, uint32_t address)
 
 // RFC 5227 sec 1.2: each ARP packet that interface 0 receives goes through the test of the ACD unit. A defense sends
 // its announcement. The next pass declines an address that the unit gave up.
-static void net_acd_arp(struct IdemipNetStorage *n, const uint8_t *frame, size_t len)
+static void net_acd_arp(struct IdemipNetStorage *n, const uint8_t *frame, embed_word len)
 {
-    if (len < (size_t)(IDEMIP_ETH_HDR_LEN + IDEMIP_ARP_LEN) || idemip_eth_type(frame) != IDEMIP_ETHERTYPE_ARP)
+    if (len < (embed_word)(IDEMIP_ETH_HDR_LEN + IDEMIP_ARP_LEN) || idemip_eth_type(frame) != IDEMIP_ETHERTYPE_ARP)
     {
         return;
     }
@@ -1521,7 +1521,7 @@ static void net_dhcp_receive(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *
     }
     // RFC 3442: the routes of option 121 of each DHCPACK replace the routes of the last one. A renewal that changes
     // them builds the route table of the address in use again.
-    const size_t route_bytes = (size_t)io->route_count * sizeof(Dhcp4Route);
+    const embed_word route_bytes = (embed_word)io->route_count * sizeof(Dhcp4Route);
     const embed_bool same_routes = (embed_bool)(io->route_count == n->dhcp_route_count &&
                                                 EMBED_CALL(memor.cmp, MemoriaCfg, .src = io->routes,
                                                            .other = n->dhcp_routes, .bytes = route_bytes) == 0);
@@ -1753,7 +1753,7 @@ static void net6_copy(uint8_t *dst, const uint8_t *src)
 
 // RFC 8200 sec 8.1: the checksum of an upper-layer message, over the pseudo-header of IPv6 and the message. The
 // caller zeroes the checksum field first.
-static uint16_t net6_cksum(const uint8_t *upper, size_t len, const uint8_t *src, const uint8_t *dst, uint8_t nh)
+static uint16_t net6_cksum(const uint8_t *upper, embed_word len, const uint8_t *src, const uint8_t *dst, uint8_t nh)
 {
     // Explicit cast narrows the length, which one Ethernet frame holds far below 2^32
     const uint32_t sum = idemip_ip6_pseudo_accum(0u, src, dst, (uint32_t)len, nh);
@@ -1838,13 +1838,13 @@ static embed_bool net6_iid_key_load(uint8_t *key)
     {
         return EMBED_FALSE;
     }
-    size_t total = 0u;
+    embed_word total = 0u;
     int taken = 1;
     while (taken > 0 && total < IDEMIP_IID_SECRET_BYTES)
     {
         taken = store->read(file, key + total, IDEMIP_IID_SECRET_BYTES - total);
         // Explicit cast widens a count above zero
-        total += (taken > 0) ? (size_t)taken : 0u;
+        total += (taken > 0) ? (embed_word)taken : 0u;
     }
     store->close(file);
     return (embed_bool)(total == IDEMIP_IID_SECRET_BYTES);
@@ -1865,13 +1865,13 @@ static embed_bool net6_iid_key_store(const uint8_t *key)
     {
         return EMBED_FALSE;
     }
-    size_t total = 0u;
+    embed_word total = 0u;
     int taken = 1;
     while (taken > 0 && total < IDEMIP_IID_SECRET_BYTES)
     {
         taken = store->write(file, key + total, IDEMIP_IID_SECRET_BYTES - total);
         // Explicit cast widens a count above zero
-        total += (taken > 0) ? (size_t)taken : 0u;
+        total += (taken > 0) ? (embed_word)taken : 0u;
     }
     store->close(file);
     return (embed_bool)(total == IDEMIP_IID_SECRET_BYTES);
@@ -1983,7 +1983,7 @@ static embed_bool net6_udp_send(struct IdemipNetStorage *n, const uint8_t *bound
                                 uint8_t multicast_hops, const uint8_t *dst, uint16_t dst_port, const void *data,
                                 uint16_t len)
 {
-    if ((size_t)len > (size_t)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - IDEMIP_UDP_HDR_LEN))
+    if ((embed_word)len > (embed_word)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - IDEMIP_UDP_HDR_LEN))
     {
         return EMBED_FALSE;
     }
@@ -2366,7 +2366,7 @@ static protocore_net_err net_dns_tcp_receive(void *arg, protocore_pcb *pcb, prot
         return PROTOCORE_NET_OK;
     }
     const uint8_t *at = (const uint8_t *)p->payload;
-    size_t left = p->len;
+    embed_word left = p->len;
     while (left != 0u && q->reply_len < IDEMIP_DNS_TCP_LEN_FIELD)
     {
         // Explicit cast keeps the 16 bits of the length field
@@ -2377,7 +2377,7 @@ static protocore_net_err net_dns_tcp_receive(void *arg, protocore_pcb *pcb, prot
     }
     if (q->reply == NULL && q->reply_len == IDEMIP_DNS_TCP_LEN_FIELD)
     {
-        q->reply = (uint8_t *)protocore_plain_body_alloc(IDEMIP_DNS_TCP_LEN_FIELD + (size_t)q->reply_whole);
+        q->reply = (uint8_t *)protocore_plain_body_alloc(IDEMIP_DNS_TCP_LEN_FIELD + (embed_word)q->reply_whole);
         if (q->reply != NULL)
         {
             EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = q->reply, .val = q->reply_whole, .width = MMGR_ENDIAN_16);
@@ -2385,8 +2385,8 @@ static protocore_net_err net_dns_tcp_receive(void *arg, protocore_pcb *pcb, prot
     }
     if (q->reply != NULL)
     {
-        const size_t room = IDEMIP_DNS_TCP_LEN_FIELD + (size_t)q->reply_whole - q->reply_len;
-        const size_t take = left < room ? left : room;
+        const embed_word room = IDEMIP_DNS_TCP_LEN_FIELD + (embed_word)q->reply_whole - q->reply_len;
+        const embed_word take = left < room ? left : room;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = q->reply + q->reply_len, .src = at, .bytes = take);
         q->reply_len += take;
     }
@@ -2510,7 +2510,7 @@ static void net_dns_tcp_pass(struct IdemipNetStorage *n, uint8_t query)
     NetDnsQuestion *const q = &n->dns[query];
     const uint8_t *const reply = q->reply;
     if (q->reply_len < IDEMIP_DNS_TCP_LEN_FIELD ||
-        (reply != NULL && q->reply_len < IDEMIP_DNS_TCP_LEN_FIELD + (size_t)q->reply_whole))
+        (reply != NULL && q->reply_len < IDEMIP_DNS_TCP_LEN_FIELD + (embed_word)q->reply_whole))
     {
         return;
     }
@@ -2634,7 +2634,7 @@ static embed_bool net_dns_begin(struct IdemipNetStorage *n)
 
 // Gives one received frame of interface @p netif to Dispatch, and acts on what it decided. The descriptor @p desc
 // holds the frame. It is IDEMIP_DISPATCH_DESC_NONE where no unit can pin the frame.
-static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, size_t request_len, uint16_t desc,
+static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, embed_word request_len, uint16_t desc,
                          uint8_t netif)
 {
     DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
@@ -2691,7 +2691,7 @@ static void net_loop_drain(struct IdemipNetStorage *n)
         }
         // A send in net_frame_in writes the same operand block. Thus the loop reads the frame first.
         const uint8_t *const frame = li->frame;
-        const size_t len = li->len;
+        const embed_word len = li->len;
         net_frame_in(n, frame, len, IDEMIP_DISPATCH_DESC_NONE, NET_LOOP_IF);
         Loopif.release(n->u.loopif);
     }
@@ -2721,7 +2721,7 @@ static void net_calls_run(struct IdemipNetStorage *n)
         // integer that the entry takes
         const embed_bool popped =
             EMBED_CALL(embed_ticket_ring_table.pass_pop, EmbedTicketRingPassPopCfg, .set = &s_net_call_turnstiles,
-                       .address = (embed_atomic_uptr_value)(uintptr_t)&n->call_read, .ring = &s_net_call_ring,
+                       .address = (embed_atomic_uptr_value)(embed_address)&n->call_read, .ring = &s_net_call_ring,
                        .stamp = stamp, .job = &job, .found_stamp = &found_stamp);
         // A pop fails here only where the job pointer failed its check. That job does not run.
         if (popped)
@@ -3006,7 +3006,7 @@ static embed_bool net_call_post(protocore_net_call *c)
                    .epoch = embed_clock_ns() >> (EMBED_WORD_BITS - EMBED_TICKET_EPOCH_BITS), .ticket = ticket);
     // Explicit cast carries the address of the call, the constant place of this caller, as the integer that the
     // entry takes
-    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(uintptr_t)c;
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_address)c;
     embed_bool granted = net_call_grant(address, stamp);
     while (!granted)
     {
@@ -3263,7 +3263,7 @@ protocore_pcb *protocore_net_new(int type)
 static embed_bool net_ip_any(const protocore_net_ip *a)
 {
     static const uint8_t zero[IDEMIP_IP6_ADDR_LEN] = {0u};
-    const size_t len = protocore_net_ip_is_v6(a) ? IDEMIP_IP6_ADDR_LEN : (protocore_net_ip_is_v4(a) ? 4u : 0u);
+    const embed_word len = protocore_net_ip_is_v6(a) ? IDEMIP_IP6_ADDR_LEN : (protocore_net_ip_is_v4(a) ? 4u : 0u);
     return (embed_bool)(len == 0u ||
                         EMBED_CALL(memor.cmp, MemoriaCfg, .src = a->bytes, .other = zero, .bytes = len) == 0);
 }
@@ -4227,7 +4227,7 @@ char *protocore_net_ip_print(const protocore_net_ip *a, char *buf, int cap)
     if (a != NULL)
     {
         // Explicit cast widens the room, which the test above holds above zero
-        IpV.args = (IpArgs){.ip = a, .buf = buf, .cap = (size_t)cap};
+        IpV.args = (IpArgs){.ip = a, .buf = buf, .cap = (embed_word)cap};
         Ip.format(NULL);
     }
     return buf;

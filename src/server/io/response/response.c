@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -40,9 +40,9 @@ EMBED_STATIC_ASSERT(EMBED_WORD_BITS >= 32, "the stats and metrics pages write co
 // verba_finis.finish() does NOT terminate when the value does not fit, as snprintf does. It reports 0, and does not
 // change the buffer. Thus the code must make an over-long value into an empty field. If not, the exposition serves the
 // digits of the PREVIOUS snapshot.
-static void num_field(char *dst, size_t cap, embed_word v)
+static void num_field(char *dst, embed_word cap, embed_word v)
 {
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = dst, .cap = cap, .at = b, .val = v);
     if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = dst, .cap = cap, .at = b) == 0)
     {
@@ -64,17 +64,17 @@ static uint8_t hex_work[16]; // the borrow an entry takes; Hex never reads it
 // Per-connection continuation of a body: what remains to send, and how to frame it.
 typedef struct
 {
-    uint8_t *kept;      ///< a cell of the plain pool with the body, or NULL for a body that the source makes.
-    size_t kept_len;    ///< the octets in the cell.
-    size_t kept_at;     ///< the octets of the cell that are out.
-    ChunkSource source; ///< body generator, or NULL for a kept body.
-    void *ctx;          ///< caller state passed to source (must outlive the send).
-    int status;         ///< response status, for note_response.
-    int total;          ///< body bytes emitted so far (excludes framing).
-    uint32_t serial;    ///< serial of the connection that the response belongs to.
-    embed_bool keep;    ///< keep-alive vs close at completion.
-    embed_bool active;  ///< a body is in progress on this connection.
-    embed_bool raw;     ///< the body has no chunk framing: a kept body, an HTTP/1.0 client, or a sink that frames it.
+    uint8_t *kept;       ///< a cell of the plain pool with the body, or NULL for a body that the source makes.
+    embed_word kept_len; ///< the octets in the cell.
+    embed_word kept_at;  ///< the octets of the cell that are out.
+    ChunkSource source;  ///< body generator, or NULL for a kept body.
+    void *ctx;           ///< caller state passed to source (must outlive the send).
+    int status;          ///< response status, for note_response.
+    int total;           ///< body bytes emitted so far (excludes framing).
+    uint32_t serial;     ///< serial of the connection that the response belongs to.
+    embed_bool keep;     ///< keep-alive vs close at completion.
+    embed_bool active;   ///< a body is in progress on this connection.
+    embed_bool raw;      ///< the body has no chunk framing: a kept body, an HTTP/1.0 client, or a sink that frames it.
 } ChunkSend;
 
 /** @brief The response state this TU owns: what is in flight, and what every response carries. */
@@ -133,7 +133,7 @@ void set_cors(const char *origin)
         return;
     }
     char *const sb_out = s_resp.cors_header_buf;
-    size_t sb = 0;
+    embed_word sb = 0;
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sizeof(s_resp.cors_header_buf), .at = sb,
                     .text = "Access-Control-Allow-Origin: ");
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sizeof(s_resp.cors_header_buf), .at = sb,
@@ -157,7 +157,7 @@ void set_cache_control(const char *value)
         return;
     }
     char *const sb_out = s_resp.cache_control_buf;
-    size_t sb = 0;
+    embed_word sb = 0;
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sizeof(s_resp.cache_control_buf), .at = sb,
                     .text = "Cache-Control: ");
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sizeof(s_resp.cache_control_buf), .at = sb,
@@ -226,7 +226,7 @@ static const HttpRespSink *resp_sink(uint8_t slot_id)
 }
 
 // Give octets to the transport. @p flush also sends what waits there.
-static embed_bool resp_transport_send(uint8_t slot_id, const void *octets, size_t len, embed_bool flush)
+static embed_bool resp_transport_send(uint8_t slot_id, const void *octets, embed_word len, embed_bool flush)
 {
     ConnPoolV.slot = slot_id;
     ConnPoolV.io.data = octets;
@@ -259,13 +259,13 @@ embed_bool protocore_resp_open(uint8_t slot_id)
     return EMBED_FALSE;
 }
 
-embed_bool protocore_resp_head(uint8_t slot_id, const char *head, size_t len, embed_bool last)
+embed_bool protocore_resp_head(uint8_t slot_id, const char *head, embed_word len, embed_bool last)
 {
     const HttpRespSink *const sink = resp_sink(slot_id);
     return sink != NULL ? sink->head(slot_id, head, len, last) : resp_transport_send(slot_id, head, len, last);
 }
 
-embed_bool protocore_resp_room(uint8_t slot_id, size_t *octets)
+embed_bool protocore_resp_room(uint8_t slot_id, embed_word *octets)
 {
     // An answer that still pages out is active, and not idle. Thus the idle sweep of CONN_TIMEOUT_MS does not take its
     // connection while the client is slow.
@@ -287,7 +287,7 @@ embed_bool protocore_resp_room(uint8_t slot_id, size_t *octets)
     return EMBED_TRUE;
 }
 
-embed_bool protocore_resp_body(uint8_t slot_id, const void *octets, size_t len, embed_bool last)
+embed_bool protocore_resp_body(uint8_t slot_id, const void *octets, embed_word len, embed_bool last)
 {
     const HttpRespSink *const sink = resp_sink(slot_id);
     return sink != NULL ? sink->body(slot_id, octets, len, last) : resp_transport_send(slot_id, octets, len, last);
@@ -354,7 +354,7 @@ embed_bool protocore_resp_needs_http11(uint8_t slot_id)
 
 // A cell of the plain pool for a body of @p len octets. It is on the persistent end, because it stays after the call:
 // the pump sends it over the next loops, and then gives it back.
-static uint8_t *body_cell(size_t len)
+static uint8_t *body_cell(embed_word len)
 {
     return (uint8_t *)protocore_plain_body_alloc(len);
 }
@@ -362,30 +362,30 @@ static uint8_t *body_cell(size_t len)
 // Give the client a whole answer: the head in @p header, and its body. The buffer has RESP_HDR_BUF_SIZE octets. The
 // caller owns the body for this call only. Thus the part that has no room now goes into a cell, and the pump sends it.
 // A @p cell that is not NULL has the body, and this call takes it.
-static void resp_send(uint8_t slot_id, int code, char *header, size_t header_len, const uint8_t *body, size_t body_len,
-                      embed_bool keep, uint8_t *cell)
+static void resp_send(uint8_t slot_id, int code, char *header, embed_word header_len, const uint8_t *body,
+                      embed_word body_len, embed_bool keep, uint8_t *cell)
 {
     HttpV.slot = slot_id;
     Http.req_is_head(protocore_http_span());
-    const size_t send_len = HttpV.ok ? 0u : body_len;
+    const embed_word send_len = HttpV.ok ? 0u : body_len;
     ChunkSend *const pending = &s_resp.chunk[slot_id];
     body_drop(slot_id); // a second answer to one request ends the first one
     pending->kept = cell;
-    size_t room = 0u;
+    embed_word room = 0u;
     if (!protocore_resp_room(slot_id, &room))
     {
         body_drop(slot_id);
         protocore_resp_end(slot_id, code, 0, EMBED_FALSE, /*pre_flushed=*/EMBED_TRUE);
         return;
     }
-    const size_t adds = header_len + RESP_ROOM_SPARE;
-    const size_t fits = room > adds ? room - adds : 0u;
-    const size_t now = send_len < fits ? send_len : fits;
+    const embed_word adds = header_len + RESP_ROOM_SPARE;
+    const embed_word fits = room > adds ? room - adds : 0u;
+    const embed_word now = send_len < fits ? send_len : fits;
     const embed_bool whole = (embed_bool)(now == send_len);
     if (!whole && cell == NULL)
     {
         // The copy comes before the head. Without a cell the client gets an error, and not a part of the body.
-        const size_t rest = send_len - now;
+        const embed_word rest = send_len - now;
         pending->kept = body_cell(rest);
         if (pending->kept == NULL)
         {
@@ -447,7 +447,7 @@ static void resp_send(uint8_t slot_id, int code, char *header, size_t header_len
 #define TMPL_NAME_MAX 32u
 
 // Put a run of the result at @p at. A run that does not fit changes nothing in the cell, and the sum then tells it.
-static size_t tmpl_put(uint8_t *out, size_t cap, size_t at, const char *run, size_t len)
+static embed_word tmpl_put(uint8_t *out, embed_word cap, embed_word at, const char *run, embed_word len)
 {
     if (out != NULL && len > 0u && at <= cap && len <= cap - at)
     {
@@ -456,24 +456,25 @@ static size_t tmpl_put(uint8_t *out, size_t cap, size_t at, const char *run, siz
     return at + len;
 }
 
-static size_t tmpl_render(const char *tmpl, TemplateVar resolver, uint8_t *out, size_t cap)
+static embed_word tmpl_render(const char *tmpl, TemplateVar resolver, uint8_t *out, embed_word cap)
 {
     const char *from = tmpl;
     const char *const end = tmpl + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tmpl, .cap = MMGR_CARCER_MAX);
-    size_t at = 0u;
+    embed_word at = 0u;
     while (from < end)
     {
-        const char *const open = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = from, .cap = (size_t)(end - from),
+        const char *const open = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = from, .cap = (embed_word)(end - from),
                                             .other = "{{", .other_cap = sizeof("{{"), .ci = EMBED_FALSE);
-        at = tmpl_put(out, cap, at, from, (size_t)((open != NULL ? open : end) - from));
+        at = tmpl_put(out, cap, at, from, (embed_word)((open != NULL ? open : end) - from));
         if (open == NULL)
         {
             return at;
         }
         const char *const label = open + 2;
-        const char *const close = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = label, .cap = (size_t)(end - label),
-                                             .other = "}}", .other_cap = sizeof("}}"), .ci = EMBED_FALSE);
-        const size_t label_len = close != NULL ? (size_t)(close - label) : 0u;
+        const char *const close =
+            EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = label, .cap = (embed_word)(end - label), .other = "}}",
+                       .other_cap = sizeof("}}"), .ci = EMBED_FALSE);
+        const embed_word label_len = close != NULL ? (embed_word)(close - label) : 0u;
         if (close == NULL || label_len > TMPL_NAME_MAX)
         {
             at = tmpl_put(out, cap, at, open, 2u); // no placeholder: the two braces go out as they are
@@ -502,13 +503,13 @@ void send_template(uint8_t slot_id, int code, const char *content_type, const ch
     }
 
     // Pass 1: size the rendered body (no writes).
-    const size_t body_len = tmpl_render(tmpl, resolver, NULL, 0u);
+    const embed_word body_len = tmpl_render(tmpl, resolver, NULL, 0u);
 
     embed_bool keep;
     const char *cl = protocore_resp_conn_hdr(slot_id, &keep);
 
     char header[RESP_HDR_BUF_SIZE];
-    size_t hb = 0;
+    embed_word hb = 0;
     hb = EMBED_CALL(verba_textus.put_n, VerbaTextusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb,
                     .text = "HTTP/1.1 ", .text_len = sizeof("HTTP/1.1 ") - 1u);
     hb = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb,
@@ -552,7 +553,7 @@ void send_template(uint8_t slot_id, int code, const char *content_type, const ch
             return;
         }
     }
-    resp_send(slot_id, code, header, (size_t)hlen, cell, body_len, keep, cell);
+    resp_send(slot_id, code, header, (embed_word)hlen, cell, body_len, keep, cell);
 }
 
 // ---------------------------------------------------------------------------
@@ -585,7 +586,7 @@ void send_chunked(uint8_t slot_id, int code, const char *content_type, ChunkSour
     const embed_bool raw = (embed_bool)(framed || http_pool[slot_id].version != HTTP_11);
 
     char header[RESP_HDR_BUF_SIZE];
-    size_t hb2 = 0;
+    embed_word hb2 = 0;
     if (raw && !framed)
     {
         keep = EMBED_FALSE; // close-delimited: the connection close IS the message boundary
@@ -623,7 +624,7 @@ void send_chunked(uint8_t slot_id, int code, const char *content_type, ChunkSour
     HttpV.slot = slot_id;
     Http.req_is_head(protocore_http_span());
     const embed_bool last = (embed_bool)(HttpV.ok || !source);
-    const embed_bool sent = protocore_resp_head(slot_id, header, (size_t)hlen, last);
+    const embed_bool sent = protocore_resp_head(slot_id, header, (embed_word)hlen, last);
     if (last || !sent)
     {
         protocore_resp_end(slot_id, code, 0, (embed_bool)(keep && sent), /*pre_flushed=*/EMBED_TRUE);
@@ -654,11 +655,11 @@ static void body_end(uint8_t slot_id, embed_bool whole)
 }
 
 // Send the next part of a kept body. FALSE: the body has its end, and the pump stops.
-static embed_bool kept_part_send(uint8_t slot_id, size_t room)
+static embed_bool kept_part_send(uint8_t slot_id, embed_word room)
 {
     ChunkSend *const pending = &s_resp.chunk[slot_id];
-    const size_t left = pending->kept_len - pending->kept_at;
-    const size_t part = left < room ? left : room;
+    const embed_word left = pending->kept_len - pending->kept_at;
+    const embed_word part = left < room ? left : room;
     const embed_bool last = (embed_bool)(part == left);
     const embed_bool sent = protocore_resp_body(slot_id, pending->kept + pending->kept_at, part, last);
     if (last || !sent)
@@ -683,11 +684,11 @@ void chunk_send_pump(uint8_t slot_id)
     //
     // FRAME reserves send-window room for that frame. A raw body goes out as it is.
     static const embed_u16 CHUNK_HDR_RESERVE = 8; // "<hex>\r\n" is <= 6 bytes for a chunk <= 0xFFFF
-    const size_t FRAME = s->raw ? 0u : 12u;
+    const embed_word FRAME = s->raw ? 0u : 12u;
     uint8_t framed[CHUNK_HDR_RESERVE + CHUNK_BUF_SIZE + 2];
     while (s->active)
     {
-        size_t room = 0u;
+        embed_word room = 0u;
         if (!protocore_resp_room(slot_id, &room))
         {
             body_end(slot_id, EMBED_FALSE); // the connection or the stream ended
@@ -706,14 +707,14 @@ void chunk_send_pump(uint8_t slot_id)
             }
             continue;
         }
-        size_t cap = room - FRAME;
+        embed_word cap = room - FRAME;
         if (cap > CHUNK_BUF_SIZE)
         {
             cap = CHUNK_BUF_SIZE;
         }
 
         uint8_t *body = framed + CHUNK_HDR_RESERVE;
-        size_t n = s->source(body, cap, s->ctx);
+        embed_word n = s->source(body, cap, s->ctx);
         if (n == 0)
         {
             // The last chunk (1.1 only). A raw body ends with the connection, or with the stream of its sink.
@@ -727,7 +728,7 @@ void chunk_send_pump(uint8_t slot_id)
         }
 
         const uint8_t *start = body;
-        size_t length = n;
+        embed_word length = n;
         if (!s->raw)
         {
             // Put the size line in front (right-justified against the body), and append the CRLF at the end. Then send
@@ -739,8 +740,8 @@ void chunk_send_pump(uint8_t slot_id)
             HexV.args.v = (uint32_t)n;
             HexV.io.out = digits;
             Hex.u32(hex_work);
-            const size_t nd = HexV.u8;
-            const size_t sn = nd + 2; // "<hex>\r\n"
+            const embed_word nd = HexV.u8;
+            const embed_word sn = nd + 2; // "<hex>\r\n"
             uint8_t *const line = body - sn;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = digits, .bytes = nd);
             line[nd] = '\r';
@@ -775,10 +776,10 @@ void proto_add_response_header(uint8_t slot_id, const char *name, const char *va
     }
 
     char *buf = s_resp.extra_hdr[slot_id];
-    size_t used = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = EXTRA_HDR_BUF_SIZE);
-    size_t room = EXTRA_HDR_BUF_SIZE - used;
+    embed_word used = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = EXTRA_HDR_BUF_SIZE);
+    embed_word room = EXTRA_HDR_BUF_SIZE - used;
     char *const hb3_out = buf + used;
-    size_t hb3 = 0;
+    embed_word hb3 = 0;
     hb3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hb3_out, .cap = room, .at = hb3, .text = name);
     hb3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hb3_out, .cap = room, .at = hb3, .text = ": ");
     hb3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = hb3_out, .cap = room, .at = hb3, .text = value);
@@ -799,10 +800,10 @@ void set_cookie(uint8_t slot_id, const char *name, const char *value, const char
     }
 
     char *buf = s_resp.extra_hdr[slot_id];
-    size_t used = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = EXTRA_HDR_BUF_SIZE);
-    size_t room = EXTRA_HDR_BUF_SIZE - used;
+    embed_word used = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = buf, .cap = EXTRA_HDR_BUF_SIZE);
+    embed_word room = EXTRA_HDR_BUF_SIZE - used;
     char *const cb_out = buf + used;
-    size_t cb = 0;
+    embed_word cb = 0;
     cb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = cb_out, .cap = room, .at = cb, .text = "Set-Cookie: ");
     cb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = cb_out, .cap = room, .at = cb, .text = name);
     cb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = cb_out, .cap = room, .at = cb, .text = "=");
@@ -841,13 +842,13 @@ const char *mime_type(const char *path)
 
     // The extension is after the last '.' of the last part of the path.
     const char *const end = path + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = MMGR_CARCER_MAX);
-    const char *const slash =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = (size_t)(end - path), .byte = (uint8_t)'/');
+    const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = (embed_word)(end - path),
+                                         .byte = (uint8_t)'/');
     const char *const file = slash != NULL ? slash + 1 : path;
-    const char *const dot =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = (size_t)(end - file), .byte = (uint8_t)'.');
+    const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = (embed_word)(end - file),
+                                       .byte = (uint8_t)'.');
     const char *const ext = dot != NULL ? dot + 1 : end;
-    const size_t ext_len = (size_t)(end - ext);
+    const embed_word ext_len = (embed_word)(end - ext);
 
     // The table has room for the longest extension and its terminator. The compare takes each case of a letter.
     static const struct
@@ -882,7 +883,7 @@ const char *mime_type(const char *path)
     {
         return PROTOCORE_MIME_OCTET_STREAM;
     }
-    for (size_t row = 0; row < sizeof(table) / sizeof(table[0]); row++)
+    for (embed_word row = 0; row < sizeof(table) / sizeof(table[0]); row++)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = ext, .other = table[row].ext, .cap = ext_len + 1u,
                        .ci = EMBED_TRUE))
@@ -1176,9 +1177,9 @@ const char PROTOCORE_RESP_HDR_OVERFLOW[] = "HTTP/1.1 500 Internal Server Error\r
                                            "Connection: close\r\n\r\n";
 // The step takes sizeof at the definition, where the array bound is still visible. The send site sees only `extern
 // const char[]`. Thus a measure there is a scan of a string whose length the code already knows.
-const size_t PROTOCORE_RESP_HDR_OVERFLOW_LEN = sizeof(PROTOCORE_RESP_HDR_OVERFLOW) - 1;
+const embed_word PROTOCORE_RESP_HDR_OVERFLOW_LEN = sizeof(PROTOCORE_RESP_HDR_OVERFLOW) - 1;
 
-int proto_append_resp_trailer(char *buf, size_t cap, int hlen, uint8_t slot_id, const char *cl)
+int proto_append_resp_trailer(char *buf, embed_word cap, int hlen, uint8_t slot_id, const char *cl)
 {
     // hlen is the status-line length of the caller, from verba_finis.finish. That call reports 0 for a status line that
     // did not fit. A trailer at offset 0 then gives a response with no status line. Thus 0 goes back as a failure, and
@@ -1191,7 +1192,7 @@ int proto_append_resp_trailer(char *buf, size_t cap, int hlen, uint8_t slot_id, 
     {
         return 0;
     }
-    if ((size_t)hlen >= cap)
+    if ((embed_word)hlen >= cap)
     {
         return 0;
     }
@@ -1206,7 +1207,7 @@ int proto_append_resp_trailer(char *buf, size_t cap, int hlen, uint8_t slot_id, 
     HttpClock.date(protocore_http_clock_span());
     if (HttpClockV.n > 0)
     {
-        size_t sb_date_hdr = 0;
+        embed_word sb_date_hdr = 0;
         sb_date_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = date_hdr, .cap = sizeof(date_hdr),
                                  .at = sb_date_hdr, .text = "Date: ");
         sb_date_hdr = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = date_hdr, .cap = sizeof(date_hdr),
@@ -1223,8 +1224,8 @@ int proto_append_resp_trailer(char *buf, size_t cap, int hlen, uint8_t slot_id, 
     const char *date_hdr = "";
 #endif
     char *const sb411_out = buf + hlen;
-    const size_t sb411_cap = cap - (size_t)hlen;
-    size_t sb411 = 0;
+    const embed_word sb411_cap = cap - (embed_word)hlen;
+    embed_word sb411 = 0;
     sb411 =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb411_out, .cap = sb411_cap, .at = sb411, .text = date_hdr);
     sb411 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb411_out, .cap = sb411_cap, .at = sb411,
@@ -1271,7 +1272,7 @@ void send_text(uint8_t slot_id, int code, const char *content_type, const char *
              (payload != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = payload, .cap = MMGR_CARCER_MAX) : 0);
 }
 
-void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t *body, size_t body_len)
+void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t *body, embed_word body_len)
 {
     if (slot_id >= CONN_POOL_SLOTS || !protocore_resp_open(slot_id))
     {
@@ -1282,7 +1283,7 @@ void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t
     const char *cl = protocore_resp_conn_hdr(slot_id, &keep);
 
     char header[RESP_HDR_BUF_SIZE];
-    size_t sb_header2 = 0;
+    embed_word sb_header2 = 0;
     sb_header2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header2,
                             .text = "HTTP/1.1 ");
     sb_header2 = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header2,
@@ -1314,7 +1315,7 @@ void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t
 
     // The connection stays CONN_ACTIVE through the write for both paths. protocore_resp_end then begins the
     // CONN_CLOSING dwell on the close path, and the ACK finalizes it.
-    resp_send(slot_id, code, header, (size_t)hlen, body, body_len, keep, NULL);
+    resp_send(slot_id, code, header, (embed_word)hlen, body, body_len, keep, NULL);
 }
 
 /**
@@ -1338,7 +1339,7 @@ void send_empty(uint8_t slot_id, int code)
     const char *cl = protocore_resp_conn_hdr(slot_id, &keep);
 
     char header[RESP_HDR_BUF_SIZE];
-    size_t sb_header3 = 0;
+    embed_word sb_header3 = 0;
     sb_header3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header3,
                             .text = "HTTP/1.1 ");
     sb_header3 = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header3,
@@ -1361,7 +1362,7 @@ void send_empty(uint8_t slot_id, int code)
         return;
     }
 
-    resp_send(slot_id, code, header, (size_t)hlen, NULL, 0u, keep, NULL);
+    resp_send(slot_id, code, header, (embed_word)hlen, NULL, 0u, keep, NULL);
 }
 
 void redirect(uint8_t slot_id, int code, const char *location)
@@ -1389,7 +1390,7 @@ void redirect(uint8_t slot_id, int code, const char *location)
     const char *cl = protocore_resp_conn_hdr(slot_id, &keep);
 
     char header[RESP_HDR_BUF_SIZE];
-    size_t sb_header4 = 0;
+    embed_word sb_header4 = 0;
     sb_header4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header4,
                             .text = "HTTP/1.1 ");
     sb_header4 = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header4,
@@ -1415,5 +1416,5 @@ void redirect(uint8_t slot_id, int code, const char *location)
         return;
     }
 
-    resp_send(slot_id, code, header, (size_t)hlen, NULL, 0u, keep, NULL);
+    resp_send(slot_id, code, header, (embed_word)hlen, NULL, 0u, keep, NULL);
 }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for IKEv2 NAT traversal (services/security/ikev2/ikev2_natt.h).
@@ -33,8 +33,8 @@ static const uint8_t SPI_R[8] = {0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18}
 static const uint8_t IP4[4] = {192, 0, 2, 1}; // RFC 5737 TEST-NET-1
 static const uint8_t IP6[16] = {0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01};
 
-static size_t digest_of(const uint8_t *spi_i, const uint8_t *spi_r, const uint8_t *ip, size_t ip_len, uint16_t port,
-                        uint8_t *out)
+static embed_word digest_of(const uint8_t *spi_i, const uint8_t *spi_r, const uint8_t *ip, embed_word ip_len,
+                            uint16_t port, uint8_t *out)
 {
     IkeNattV.spi.init_spi = spi_i;
     IkeNattV.spi.resp_spi = spi_r;
@@ -303,7 +303,7 @@ void test_rfc3948_non_esp_marker(void)
     TEST_ASSERT_TRUE(IkeNattV.ok);
 
     // An ESP packet leads with its non-zero SPI. Thus any of the four octets being set says ESP.
-    for (size_t i = 0; i < 4; i++)
+    for (embed_word i = 0; i < 4; i++)
     {
         uint8_t esp[12] = {0, 0, 0, 0, 0x00, 0x00, 0x00, 0x01, 0, 0, 0, 0};
         esp[i] = 0x01;

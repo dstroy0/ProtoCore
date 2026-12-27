@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the key checks of the SSH transport. The checks read the public key blobs of RFC 4253 sec 6.6, RFC
@@ -36,7 +36,7 @@ void tearDown(void)
 }
 
 // Copy the @p len octets at @p src into s_copy, and give s_copy.
-static uint8_t *copy_of(const uint8_t *src, size_t len)
+static uint8_t *copy_of(const uint8_t *src, embed_word len)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_copy, .src = src, .bytes = len);
     return s_copy;
@@ -52,9 +52,9 @@ static void put_u32(uint8_t *at, uint32_t v)
 }
 
 // Build string(@p name) || string(@p raw) in s_sig (RFC 4253 sec 6.6), and give its length.
-static size_t signature_of(const char *name, const uint8_t *raw, size_t raw_len)
+static embed_word signature_of(const char *name, const uint8_t *raw, embed_word raw_len)
 {
-    const size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = 64u);
+    const embed_word name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = 64u);
     put_u32(s_sig, (uint32_t)name_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_sig + 4, .src = name, .bytes = name_len);
     put_u32(s_sig + 4 + name_len, (uint32_t)raw_len);
@@ -231,7 +231,7 @@ void test_each_changed_signature_fails(void)
 void test_each_host_key_signature_verifies(void)
 {
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_ED25519;
-    size_t n = signature_of("ssh-ed25519", ED25519_SIG, sizeof(ED25519_SIG));
+    embed_word n = signature_of("ssh-ed25519", ED25519_SIG, sizeof(ED25519_SIG));
     TEST_ASSERT_TRUE(
         ssh_hostkey_verify(0, ED25519_BLOB, sizeof(ED25519_BLOB), s_sig, n, ED25519_MSG, sizeof(ED25519_MSG)));
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_ECDSA_NISTP256;
@@ -250,7 +250,7 @@ void test_each_host_key_signature_verifies(void)
 void test_each_wrong_host_key_signature_fails(void)
 {
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_RSA_SHA256;
-    size_t n = signature_of("rsa-sha2-256", RSA_SIG_SHA512, sizeof(RSA_SIG_SHA512));
+    embed_word n = signature_of("rsa-sha2-256", RSA_SIG_SHA512, sizeof(RSA_SIG_SHA512));
     TEST_ASSERT_FALSE(ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, n, RSA_MSG, sizeof(RSA_MSG)));
     TEST_ASSERT_FALSE(ssh_hostkey_verify(0, ED25519_BLOB, sizeof(ED25519_BLOB), s_sig, n, RSA_MSG, sizeof(RSA_MSG)));
     TEST_ASSERT_FALSE(ssh_hostkey_verify(0, RSA_BLOB, sizeof(RSA_BLOB), s_sig, 4u + 12u, RSA_MSG, sizeof(RSA_MSG)));
@@ -278,13 +278,13 @@ void test_each_wrong_host_key_signature_fails(void)
 
 // The largest single cell that the plaintext cellblock can still give, found by a bisection. Each cell of the
 // bisection goes back at once.
-static size_t plain_room(void)
+static embed_word plain_room(void)
 {
-    size_t lo = 0;
-    size_t hi = protocore_plain_guard()->buf_available();
+    embed_word lo = 0;
+    embed_word hi = protocore_plain_guard()->buf_available();
     while (lo < hi)
     {
-        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
         protocore_plain_guard()->buf_release(p, protocore_plain_owner());
         if (p != NULL)
@@ -308,7 +308,7 @@ void test_a_full_pool_fails_each_check_closed(void)
     const embed_bool verified = ssh_pubkey_verify(0, "ssh-ed25519", ED25519_BLOB, sizeof(ED25519_BLOB), ED25519_SIG,
                                                   sizeof(ED25519_SIG), ED25519_MSG, sizeof(ED25519_MSG));
     ssh_sess[0].hostkey_alg = SSH_HOSTKEY_ED25519;
-    const size_t n = signature_of("ssh-ed25519", ED25519_SIG, sizeof(ED25519_SIG));
+    const embed_word n = signature_of("ssh-ed25519", ED25519_SIG, sizeof(ED25519_SIG));
     const embed_bool host =
         ssh_hostkey_verify(0, ED25519_BLOB, sizeof(ED25519_BLOB), s_sig, n, ED25519_MSG, sizeof(ED25519_MSG));
     protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
@@ -325,11 +325,11 @@ void test_a_full_pool_fails_each_check_closed(void)
 #define ECDSA_S_AT (4u + 33u)
 
 // The result of the host key check for algorithm @p alg, blob @p ks and raw signature @p raw over @p msg.
-static embed_bool host_key_verifies(SshHostkeyAlg alg, const uint8_t *ks, size_t ks_len, const uint8_t *raw,
-                                    size_t raw_len, const uint8_t *msg, size_t msg_len)
+static embed_bool host_key_verifies(SshHostkeyAlg alg, const uint8_t *ks, embed_word ks_len, const uint8_t *raw,
+                                    embed_word raw_len, const uint8_t *msg, embed_word msg_len)
 {
     ssh_sess[0].hostkey_alg = alg;
-    const size_t n = signature_of("name", raw, raw_len);
+    const embed_word n = signature_of("name", raw, raw_len);
     return ssh_hostkey_verify(0, ks, ks_len, s_sig, n, msg, msg_len);
 }
 
@@ -371,8 +371,8 @@ void test_a_host_key_blob_with_one_wrong_field_fails(void)
 // RFC 5656 sec 3.1.2: the raw signature is mpint(r) || mpint(s). Each is at most 32 octets apart from its sign octet.
 void test_an_ecdsa_signature_with_a_bad_mpint_fails(void)
 {
-    static const size_t LONG_AT[2] = {4u, ECDSA_S_AT + 4u};
-    for (size_t k = 0u; k < 2u; k++)
+    static const embed_word LONG_AT[2] = {4u, ECDSA_S_AT + 4u};
+    for (embed_word k = 0u; k < 2u; k++)
     {
         uint8_t *const sig = copy_of(ECDSA_SIG, sizeof(ECDSA_SIG));
         TEST_ASSERT_EQUAL_HEX8(0u, sig[LONG_AT[k]]);
@@ -408,9 +408,9 @@ void test_a_host_key_signature_with_no_name_fails(void)
 // check gives each cell back.
 void test_a_pool_with_room_for_some_cells_fails_each_check_closed(void)
 {
-    const size_t room = plain_room();
+    const embed_word room = plain_room();
     embed_bool passed[4] = {EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE};
-    for (size_t free_octets = 0u; free_octets <= 1024u; free_octets += 16u)
+    for (embed_word free_octets = 0u; free_octets <= 1024u; free_octets += 16u)
     {
         void *const hog = protocore_plain_guard()->temporary_buf_alloc(room - free_octets, protocore_plain_owner());
         const embed_bool now[4] = {
@@ -424,14 +424,14 @@ void test_a_pool_with_room_for_some_cells_fails_each_check_closed(void)
         };
         protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
         TEST_ASSERT_NOT_NULL(hog);
-        for (size_t k = 0u; k < 4u; k++)
+        for (embed_word k = 0u; k < 4u; k++)
         {
             TEST_ASSERT_TRUE_MESSAGE(now[k] || !passed[k], "a check failed with more room than one that passed");
             TEST_ASSERT_FALSE_MESSAGE(now[k] && free_octets == 0u, "a check passed with no room");
             passed[k] = now[k];
         }
     }
-    for (size_t k = 0u; k < 4u; k++)
+    for (embed_word k = 0u; k < 4u; k++)
     {
         TEST_ASSERT_TRUE(passed[k]);
     }
@@ -556,20 +556,20 @@ static const char *const CLIENT_LISTS[KEXINIT_LISTS] = {
 
 // A KEXINIT, and the offset of the length of each of its name-lists.
 static uint8_t s_kexinit[512];
-static size_t s_list_at[KEXINIT_LISTS];
+static embed_word s_list_at[KEXINIT_LISTS];
 
 // Build a KEXINIT in s_kexinit from @p lists, and give its length. The fields are byte SSH_MSG_KEXINIT, byte[16]
 // cookie, the ten name-lists, boolean first_kex_packet_follows and uint32 0 (sec 7.1).
-static size_t kexinit_of(const char *const lists[KEXINIT_LISTS])
+static embed_word kexinit_of(const char *const lists[KEXINIT_LISTS])
 {
-    size_t n = 0u;
+    embed_word n = 0u;
     s_kexinit[n] = SSH_MSG_KEXINIT;
     n++;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_kexinit + n, .val = 0x33, .bytes = 16u);
     n += 16u;
-    for (size_t k = 0u; k < KEXINIT_LISTS; k++)
+    for (embed_word k = 0u; k < KEXINIT_LISTS; k++)
     {
-        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lists[k], .cap = 64u);
+        const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lists[k], .cap = 64u);
         s_list_at[k] = n;
         put_u32(s_kexinit + n, (uint32_t)len);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kexinit + n + 4u, .src = lists[k], .bytes = len);
@@ -583,7 +583,7 @@ static size_t kexinit_of(const char *const lists[KEXINIT_LISTS])
 
 // Connection 0 holds an ssh-ed25519 host key, and its identification is out (sec 4.2). Then it parses the first
 // @p len octets of s_kexinit, and gives the result.
-static int server_parses(size_t len)
+static int server_parses(embed_word len)
 {
     static const uint8_t SEED[32] = {0x11};
     protocore_ssh_hostkey_ed25519_set(SEED);
@@ -602,7 +602,7 @@ static int server_parses(size_t len)
 // Sec 7.1: the server takes, from each list of the client, the first name that it also holds.
 void test_s7_1_a_kexinit_negotiates_each_algorithm(void)
 {
-    const size_t len = kexinit_of(CLIENT_LISTS);
+    const embed_word len = kexinit_of(CLIENT_LISTS);
     TEST_ASSERT_EQUAL_INT(0, server_parses(len));
     TEST_ASSERT_EQUAL_UINT8(SSH_KEX_CURVE25519, ssh_sess[0].kex_alg);
     TEST_ASSERT_EQUAL_UINT8(SSH_HOSTKEY_ED25519, ssh_sess[0].hostkey_alg);
@@ -617,8 +617,8 @@ void test_s7_1_a_kexinit_negotiates_each_algorithm(void)
 // does a cut before the boolean and the reserved uint32 at the end.
 void test_s7_1_a_kexinit_cut_inside_a_field_fails(void)
 {
-    const size_t len = kexinit_of(CLIENT_LISTS);
-    for (size_t k = 0u; k < KEXINIT_LISTS; k++)
+    const embed_word len = kexinit_of(CLIENT_LISTS);
+    for (embed_word k = 0u; k < KEXINIT_LISTS; k++)
     {
         TEST_ASSERT_EQUAL_INT_MESSAGE(-1, server_parses(s_list_at[k] + 2u), CLIENT_LISTS[k]);
     }
@@ -632,10 +632,10 @@ void test_s7_1_a_list_with_no_common_name_fails(void)
 {
     static const char *const NOTHING_IN_COMMON[8] = {
         "diffie-hellman-group1-sha1", "ssh-dss", "3des-cbc", "3des-cbc", "hmac-md5", "hmac-md5", "zlib", "zlib"};
-    for (size_t k = 0u; k < 8u; k++)
+    for (embed_word k = 0u; k < 8u; k++)
     {
         const char *lists[KEXINIT_LISTS];
-        for (size_t m = 0u; m < KEXINIT_LISTS; m++)
+        for (embed_word m = 0u; m < KEXINIT_LISTS; m++)
         {
             lists[m] = CLIENT_LISTS[m];
         }
@@ -656,9 +656,9 @@ void test_s7_1_a_client_takes_the_first_name_of_its_own_list(void)
          "aes256-ctr", "hmac-sha2-256", "hmac-sha2-256", "none", "none", "", ""}};
     const embed_bool prefers_rsa = ssh_kex_prefer_rsa();
     ssh_kex_set_prefer_rsa(EMBED_FALSE); // the list of this end then starts with curve25519-sha256
-    for (size_t k = 0u; k < 2u; k++)
+    for (embed_word k = 0u; k < 2u; k++)
     {
-        const size_t len = kexinit_of(ORDERS[k]);
+        const embed_word len = kexinit_of(ORDERS[k]);
         ssh_pkt_set_client(0);
         const int taken = server_parses(len + (3u * k));
         const SshSession s = ssh_sess[0];
@@ -675,7 +675,7 @@ void test_s7_1_a_client_takes_the_first_name_of_its_own_list(void)
 // A connection past the pool fails too.
 void test_s7_1_a_kexinit_out_of_place_fails(void)
 {
-    const size_t len = kexinit_of(CLIENT_LISTS);
+    const embed_word len = kexinit_of(CLIENT_LISTS);
     TEST_ASSERT_EQUAL_INT(0, server_parses(len));
     SshTransport.kexinit_parse(protocore_ssh_transport_span());
     TEST_ASSERT_EQUAL_INT(-1, SshTransportV.i32);

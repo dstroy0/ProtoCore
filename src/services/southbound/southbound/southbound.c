@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,7 +28,7 @@ EMBED_BEGIN_DECLS
 struct SouthboundStorage
 {
     const SouthboundDriver *drivers[PROTOCORE_SOUTHBOUND_MAX_DRIVERS]; ///< the borrowed drivers, in registration order
-    size_t count;                                                      ///< how many entries of @c drivers are live
+    embed_word count;                                                  ///< how many entries of @c drivers are live
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -82,7 +82,7 @@ static const SouthboundDriver *lookup(const struct SouthboundStorage *store, con
     {
         return NULL;
     }
-    for (size_t i = 0; i < store->count; i++)
+    for (embed_word i = 0; i < store->count; i++)
     {
         if (store->drivers[i]->name && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = store->drivers[i]->name,
                                                   .other = name, .cap = MAX_KEY_LEN, .ci = EMBED_FALSE))
@@ -119,7 +119,7 @@ void protocore_southbound_add(uint8_t *work)
 // Empty the table and its count together.
 void protocore_southbound_clear(uint8_t *work)
 {
-    for (size_t i = 0; i < PROTOCORE_SOUTHBOUND_MAX_DRIVERS; i++)
+    for (embed_word i = 0; i < PROTOCORE_SOUTHBOUND_MAX_DRIVERS; i++)
     {
         SOUTHBOUND_CTX(work)->drivers[i] = NULL;
     }

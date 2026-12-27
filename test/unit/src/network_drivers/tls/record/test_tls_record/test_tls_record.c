@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 record layer (network_drivers/tls/record/record.h).
@@ -101,7 +101,7 @@ static void derive384(const uint8_t *secret)
     TlsRecord.keys_derive(NULL);
 }
 
-static size_t protect(uint8_t type, const uint8_t *pt, size_t pt_len, size_t cap)
+static embed_word protect(uint8_t type, const uint8_t *pt, embed_word pt_len, embed_word cap)
 {
     TlsRecordV.key.keys = &g_keys;
     TlsRecordV.content_type = type;
@@ -113,7 +113,7 @@ static size_t protect(uint8_t type, const uint8_t *pt, size_t pt_len, size_t cap
     return TlsRecordV.n;
 }
 
-static embed_bool unprotect(const uint8_t *rec, size_t rec_len, uint8_t *out, size_t cap, TlsCiphertext *info)
+static embed_bool unprotect(const uint8_t *rec, embed_word rec_len, uint8_t *out, embed_word cap, TlsCiphertext *info)
 {
     TlsRecordV.key.keys = &g_keys;
     TlsRecordV.sealed.rec = rec;
@@ -134,7 +134,7 @@ void test_rfc8448_protected_records(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(C_HS_IV, g_keys.iv, sizeof(C_HS_IV));
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
 
-    size_t n = protect(PROTOCORE_TLS_CT_HANDSHAKE, CLIENT_FINISHED, sizeof(CLIENT_FINISHED), sizeof(g_out));
+    embed_word n = protect(PROTOCORE_TLS_CT_HANDSHAKE, CLIENT_FINISHED, sizeof(CLIENT_FINISHED), sizeof(g_out));
     TEST_ASSERT_EQUAL_UINT(sizeof(CLIENT_FINISHED_RECORD), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(CLIENT_FINISHED_RECORD, g_out, sizeof(CLIENT_FINISHED_RECORD));
     TEST_ASSERT_EQUAL_UINT64(1u, g_keys.seq);
@@ -198,7 +198,7 @@ void test_openssl_record_at_sequence_five(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_IV, g_keys.iv, sizeof(KAT_IV));
 
     g_keys.seq = KAT_SEQ;
-    const size_t n = protect(KAT_CT, KAT_PLAINTEXT, sizeof(KAT_PLAINTEXT), sizeof(g_out));
+    const embed_word n = protect(KAT_CT, KAT_PLAINTEXT, sizeof(KAT_PLAINTEXT), sizeof(g_out));
     TEST_ASSERT_EQUAL_UINT(sizeof(KAT_WIRE), n);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(KAT_WIRE, g_out, sizeof(KAT_WIRE));
 
@@ -249,7 +249,7 @@ void test_plaintext_parse_waits_for_the_whole_record(void)
     TlsRecordV.out_args.out = g_out;
     TlsRecordV.out_args.out_cap = sizeof(g_out);
 
-    for (size_t take = 0; take < sizeof(SH_RECORD); take++)
+    for (embed_word take = 0; take < sizeof(SH_RECORD); take++)
     {
         TlsRecordV.sealed.rec = SH_RECORD;
         TlsRecordV.sealed.rec_len = take;
@@ -277,7 +277,7 @@ void test_plaintext_build_bounds(void)
     TlsRecordV.out_args.out = g_out;
     TlsRecordV.out_args.out_cap = sizeof(g_out);
     TlsRecord.plaintext_build(NULL);
-    TEST_ASSERT_EQUAL_UINT((size_t)PROTOCORE_TLS_PLAINTEXT_HDR_LEN, TlsRecordV.n);
+    TEST_ASSERT_EQUAL_UINT((embed_word)PROTOCORE_TLS_PLAINTEXT_HDR_LEN, TlsRecordV.n);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_TLS_CT_APPLICATION_DATA, g_out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x03, g_out[1]);
     TEST_ASSERT_EQUAL_HEX8(0x03, g_out[2]);
@@ -311,12 +311,12 @@ void test_rfc8446_5_2_outer_type_is_always_application_data(void)
 
     for (uint8_t type = PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC; type <= PROTOCORE_TLS_CT_APPLICATION_DATA; type++)
     {
-        size_t n = protect(type, MSG, sizeof(MSG), sizeof(g_out));
+        embed_word n = protect(type, MSG, sizeof(MSG), sizeof(g_out));
         TEST_ASSERT_EQUAL_UINT(PROTOCORE_TLS_PLAINTEXT_HDR_LEN + sizeof(MSG) + 1 + PROTOCORE_TLS_TAG_LEN, n);
         TEST_ASSERT_EQUAL_HEX8(PROTOCORE_TLS_CT_APPLICATION_DATA, g_out[0]);
         TEST_ASSERT_EQUAL_HEX8(0x03, g_out[1]);
         TEST_ASSERT_EQUAL_HEX8(0x03, g_out[2]);
-        TEST_ASSERT_EQUAL_UINT(n - PROTOCORE_TLS_PLAINTEXT_HDR_LEN, ((size_t)g_out[3] << 8) | g_out[4]);
+        TEST_ASSERT_EQUAL_UINT(n - PROTOCORE_TLS_PLAINTEXT_HDR_LEN, ((embed_word)g_out[3] << 8) | g_out[4]);
         // The sealed body reveals nothing of the real type in the clear.
         TEST_ASSERT_NOT_EQUAL(0,
                               ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_out + PROTOCORE_TLS_PLAINTEXT_HDR_LEN),
@@ -332,7 +332,7 @@ void test_rfc8446_5_2_padding_is_stripped(void)
     // application_data || 0x00. A peer that pads by one sends the same octets.
     static const uint8_t INNER[4] = {'a', 'b', 'c', PROTOCORE_TLS_CT_APPLICATION_DATA};
     derive(C_AP_SECRET);
-    size_t n = protect(0x00, INNER, sizeof(INNER), sizeof(g_out));
+    embed_word n = protect(0x00, INNER, sizeof(INNER), sizeof(g_out));
     TEST_ASSERT_TRUE(n > 0);
 
     uint8_t rec[128];
@@ -358,7 +358,7 @@ void test_rfc8446_5_4_zero_length_inner_content(void)
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq); // a refused record does not consume a sequence number
 
     // application_data may be zero length: that is how a sender pads the stream.
-    size_t n = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, NULL, 0, sizeof(g_out));
+    embed_word n = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, NULL, 0, sizeof(g_out));
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_TLS_PLAINTEXT_HDR_LEN + 1 + PROTOCORE_TLS_TAG_LEN, n);
 
     uint8_t rec[64];
@@ -391,7 +391,7 @@ void test_a_tampered_record_is_refused(void)
     uint8_t pt[128];
     TlsCiphertext info;
 
-    for (size_t i = 0; i < sizeof(APP_RECORD); i++)
+    for (embed_word i = 0; i < sizeof(APP_RECORD); i++)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (rec), .src = (APP_RECORD), .bytes = (sizeof(rec)));
         rec[i] ^= 0x01;
@@ -454,7 +454,7 @@ void test_unkeyed_direction_fails_closed(void)
     TlsRecord.keys_wipe(NULL);
     TEST_ASSERT_FALSE(g_keys.ready);
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
-    for (size_t i = 0; i < sizeof(g_keys.iv); i++)
+    for (embed_word i = 0; i < sizeof(g_keys.iv); i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x00, g_keys.iv[i]);
     }
@@ -467,7 +467,7 @@ void test_unkeyed_direction_fails_closed(void)
 void test_rederiving_restarts_the_sequence(void)
 {
     derive(C_AP_SECRET);
-    size_t first = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
+    embed_word first = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
     uint8_t saved[sizeof(APP_RECORD)];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (saved), .src = (g_out), .bytes = (first));
 
@@ -477,7 +477,7 @@ void test_rederiving_restarts_the_sequence(void)
 
     derive(C_AP_SECRET);
     TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);
-    size_t again = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
+    embed_word again = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
     TEST_ASSERT_EQUAL_UINT(first, again);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(saved, g_out, first);
 }
@@ -512,7 +512,7 @@ void test_sha384_suite_expands_the_published_iv(void)
 void test_sha384_suite_round_trips_a_record(void)
 {
     derive384(AP_SECRET_384);
-    size_t n = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
+    embed_word n = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
     TEST_ASSERT_TRUE(n > sizeof(APP_PAYLOAD));
 
     uint8_t sealed[512];
@@ -532,12 +532,12 @@ void test_sha384_suite_round_trips_a_record(void)
 void test_the_two_suites_do_not_open_each_other(void)
 {
     derive384(AP_SECRET_384);
-    size_t n384 = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
+    embed_word n384 = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
     uint8_t sealed384[512];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (sealed384), .src = (g_out), .bytes = (n384));
 
     derive(C_AP_SECRET);
-    size_t n256 = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
+    embed_word n256 = protect(PROTOCORE_TLS_CT_APPLICATION_DATA, APP_PAYLOAD, sizeof(APP_PAYLOAD), sizeof(g_out));
     uint8_t sealed256[512];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (sealed256), .src = (g_out), .bytes = (n256));
 

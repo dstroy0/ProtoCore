@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -95,7 +95,7 @@ void protocore_guardrails_json(const uint8_t *work)
     (void)work;
     const protocore_health *h = GuardrailsV.health;
     char *out = GuardrailsV.out.out;
-    const size_t cap = GuardrailsV.out.cap;
+    const embed_word cap = GuardrailsV.out.cap;
 
     GuardrailsV.n = 0;
     if (!out || cap == 0)
@@ -107,7 +107,7 @@ void protocore_guardrails_json(const uint8_t *work)
     {
         return;
     }
-    size_t sb_out = 0;
+    embed_word sb_out = 0;
     sb_out =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "{\"free_heap\":");
     sb_out = EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out, .val = h->free_heap);

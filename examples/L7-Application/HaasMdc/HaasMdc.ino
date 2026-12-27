@@ -39,9 +39,9 @@ static const char *HAAS_IP = "192.168.1.60"; // a Haas control with MDC (Setting
 static char c_cmd[24];
 
 // Accumulate one framed reply: read bytes until the ETB (0x17) closes the payload, or a timeout.
-static size_t read_frame(int cid, char *out, size_t cap)
+static embed_word read_frame(int cid, char *out, embed_word cap)
 {
-    size_t o = 0;
+    embed_word o = 0;
     unsigned long deadline = millis() + 3000;
     while (o + 1 < cap && millis() < deadline)
     {
@@ -71,14 +71,14 @@ static size_t read_frame(int cid, char *out, size_t cap)
 }
 
 // Send a query, parse its reply into r; return false on no-frame / UNKNOWN.
-static bool poll(int cid, size_t n, HaasMdcResp *r, const char *label)
+static bool poll(int cid, embed_word n, HaasMdcResp *r, const char *label)
 {
     TcpClientV.cid = cid;
     TcpClientV.io.data = (const uint8_t *)c_cmd;
     TcpClientV.io.len = n;
     TcpClient.send(protocore_tcp_client_span());
     char frame[192];
-    size_t fl = read_frame(cid, frame, sizeof(frame));
+    embed_word fl = read_frame(cid, frame, sizeof(frame));
     if (!protocore_haas_mdc_parse(frame, fl, r))
     {
         Serial.printf("[haas] %s: no response\n", label);
@@ -100,7 +100,7 @@ static void query_value(int cid, uint16_t q, const char *label)
         return;
     }
     const char *v = nullptr;
-    size_t vl = 0;
+    embed_word vl = 0;
     if (protocore_haas_mdc_value(&r, &v, &vl))
     {
         Serial.printf("[haas] %s: %.*s\n", label, (int)vl, v);
@@ -156,7 +156,7 @@ static void run_session(const char *host)
     {
         uint32_t var = 0;
         const char *val = nullptr;
-        size_t vl = 0;
+        embed_word vl = 0;
         if (protocore_haas_mdc_parse_macro(&r, &var, &val, &vl))
         {
             Serial.printf("[haas] macro #%u = %.*s\n", (unsigned)var, (int)vl, val);

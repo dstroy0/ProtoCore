@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the pluggable time source (server/clock/time_source): the
@@ -25,7 +25,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("time_source");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         DBENCH_OP("protocore_time_now (resolve source)", 200000, sink += protocore_time_now());
         static char out[40];
         DBENCH_OP("HttpClock.date (IMF-fixdate)", 200000,

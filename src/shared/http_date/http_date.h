@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -45,8 +45,8 @@ typedef struct
 /** @brief What parse takes: the text of a date, and its length. */
 typedef struct
 {
-    const char *text; ///< the date, which needs no terminator; NULL names no instant
-    size_t text_len;  ///< its length
+    const char *text;    ///< the date, which needs no terminator; NULL names no instant
+    embed_word text_len; ///< its length
 } HttpDateParseArgs;
 
 /**

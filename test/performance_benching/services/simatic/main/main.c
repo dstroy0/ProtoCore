@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Siemens 3964R codec (services/fieldbus/simatic): the BCC checksum
@@ -22,12 +22,12 @@ void dbench_run(void)
     SimaticV.build_block_3964r_args.len = sizeof(data);
     SimaticV.build_block_3964r_args.with_bcc = EMBED_TRUE;
     Simatic.build_block_3964r(protocore_simatic_span());
-    size_t blen = SimaticV.n;
+    embed_word blen = SimaticV.n;
 
     for (;;)
     {
         DBENCH_BANNER("simatic");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         SimaticV.bcc_3964r_args.data = data;
         SimaticV.bcc_3964r_args.len = sizeof(data);
         DBENCH_BULK("Simatic.bcc_3964r", 200000, sizeof(data),
@@ -42,7 +42,7 @@ void dbench_run(void)
                   sink += (Simatic.build_block_3964r(protocore_simatic_span()), SimaticV.n));
         DBENCH_OP("Simatic.parse_block_3964r", 200000, {
             uint8_t p[64];
-            size_t plen = 0;
+            embed_word plen = 0;
             SimaticV.parse_block_3964r_args.buf = block;
             SimaticV.parse_block_3964r_args.len = blen;
             SimaticV.parse_block_3964r_args.with_bcc = EMBED_TRUE;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,13 +15,13 @@
 
 EMBED_BEGIN_DECLS
 
-static size_t put_u64(char *out, size_t cap, size_t at, uint64_t v)
+static embed_word put_u64(char *out, embed_word cap, embed_word at, uint64_t v)
 {
     return EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = out, .cap = cap, .at = at, .val = v);
 }
 
 // Format a double with 3 decimal places (no stdlib). Rounds to milli-units; handles the sign.
-static size_t put_double(char *out, size_t cap, size_t at, double v)
+static embed_word put_double(char *out, embed_word cap, embed_word at, double v)
 {
     if (v < 0)
     {
@@ -39,21 +39,21 @@ static size_t put_double(char *out, size_t cap, size_t at, double v)
     return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = at, .text = f);
 }
 
-size_t protocore_openadr_event(const char *program_id, const char *event_name, const OpenAdrInterval *intervals,
-                               size_t count, char *out, size_t cap)
+embed_word protocore_openadr_event(const char *program_id, const char *event_name, const OpenAdrInterval *intervals,
+                                   embed_word count, char *out, embed_word cap)
 {
     if (!out || (count && !intervals))
     {
         return 0;
     }
-    size_t b = 0;
+    embed_word b = 0;
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b,
                    .text = "{\"objectType\":\"EVENT\",\"programID\":");
     b = EMBED_CALL(verba_textus.json, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = program_id);
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = ",\"eventName\":");
     b = EMBED_CALL(verba_textus.json, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = event_name);
     b = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b, .text = ",\"intervals\":[");
-    for (size_t i = 0; i < count; i++)
+    for (embed_word i = 0; i < count; i++)
     {
         if (i)
         {
@@ -77,14 +77,14 @@ size_t protocore_openadr_event(const char *program_id, const char *event_name, c
     return EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = b);
 }
 
-size_t protocore_openadr_report(const char *program_id, const char *event_id, const char *resource_name, double value,
-                                uint32_t timestamp, char *out, size_t cap)
+embed_word protocore_openadr_report(const char *program_id, const char *event_id, const char *resource_name,
+                                    double value, uint32_t timestamp, char *out, embed_word cap)
 {
     if (!out)
     {
         return 0;
     }
-    size_t b2 = 0;
+    embed_word b2 = 0;
     b2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = b2,
                     .text = "{\"objectType\":\"REPORT\",\"programID\":");
     b2 = EMBED_CALL(verba_textus.json, VerbaTextusCfg, .out = out, .cap = cap, .at = b2, .text = program_id);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HTTP-date of RFC 9110 sec 5.6.7 (shared/http_date/http_date.h): the format and the parse.
@@ -130,10 +130,10 @@ void test_the_parse_stops_at_the_length_of_the_text(void)
     static const char ASCTIME[] = "Sun Nov  6 08:49:37 19945";
     static const struct
     {
-        size_t length;
+        embed_word length;
         int64_t epoch;
     } ROWS[] = {{24u, (int64_t)784111777}, {25u, 0}, {19u, -1}, {13u, -1}, {6u, -1}, {4u, -1}, {0u, -1}};
-    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    for (embed_word row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
     {
         HttpDateV.parse_args.text = ASCTIME;
         HttpDateV.parse_args.text_len = ROWS[row].length;
@@ -245,7 +245,7 @@ void test_http_date_refuses_text_that_names_no_instant(void)
         "Sun Nov  6 08:49:37 19940000001",       // An asctime year of eleven digits.
         "Sun, 06 No",                            // A month cut at the end of the text.
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);
     }
@@ -272,7 +272,7 @@ void test_a_date_with_one_bad_field_names_no_instant(void)
         " \t ",
         "Sun, 06 Nov 1994 08:49:37 GMT and a text that goes past the bound",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_EQUAL_INT64_MESSAGE((int64_t)-1, date_of(BAD[i]), BAD[i]);
     }

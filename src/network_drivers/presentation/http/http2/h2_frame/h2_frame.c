@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,7 +27,7 @@ static uint32_t rd32(const uint8_t *p)
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
-static embed_bool h2_parse_header_run(const uint8_t *buf, size_t len, H2FrameHeader *out)
+static embed_bool h2_parse_header_run(const uint8_t *buf, embed_word len, H2FrameHeader *out)
 {
     if (len < H2_FRAME_HEADER_LEN)
     {
@@ -41,8 +41,8 @@ static embed_bool h2_parse_header_run(const uint8_t *buf, size_t len, H2FrameHea
     return EMBED_TRUE;
 }
 
-static size_t h2_write_header_run(uint8_t *out, size_t cap, uint32_t length, uint8_t type, uint8_t flags,
-                                  uint32_t stream_id)
+static embed_word h2_write_header_run(uint8_t *out, embed_word cap, uint32_t length, uint8_t type, uint8_t flags,
+                                      uint32_t stream_id)
 {
     if (cap < H2_FRAME_HEADER_LEN || length > 0xFFFFFF)
     {
@@ -70,13 +70,13 @@ static void h2_settings_defaults_run(H2Settings *s)
     s->max_header_list_size = 0xFFFFFFFFu;
 }
 
-static embed_bool h2_parse_settings_run(const uint8_t *payload, size_t len, H2Settings *s)
+static embed_bool h2_parse_settings_run(const uint8_t *payload, embed_word len, H2Settings *s)
 {
     if (len % 6 != 0) // each entry is 2-byte id + 4-byte value
     {
         return EMBED_FALSE;
     }
-    for (size_t i = 0; i < len; i += 6)
+    for (embed_word i = 0; i < len; i += 6)
     {
         uint16_t id = (uint16_t)(((uint16_t)payload[i] << 8) | payload[i + 1]);
         uint32_t val = rd32(payload + i + 2);
@@ -119,16 +119,17 @@ static embed_bool h2_parse_settings_run(const uint8_t *payload, size_t len, H2Se
     return EMBED_TRUE;
 }
 
-static size_t h2_build_settings_run(uint8_t *out, size_t cap, const uint16_t *ids, const uint32_t *vals, size_t n)
+static embed_word h2_build_settings_run(uint8_t *out, embed_word cap, const uint16_t *ids, const uint32_t *vals,
+                                        embed_word n)
 {
-    size_t payload = n * 6;
+    embed_word payload = n * 6;
     if (cap < H2_FRAME_HEADER_LEN + payload)
     {
         return 0;
     }
     h2_write_header_run(out, cap, (uint32_t)payload, H2_SETTINGS, 0, 0);
     uint8_t *p = out + H2_FRAME_HEADER_LEN;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         p[0] = (uint8_t)(ids[i] >> 8);
         p[1] = (uint8_t)ids[i];
@@ -138,12 +139,12 @@ static size_t h2_build_settings_run(uint8_t *out, size_t cap, const uint16_t *id
     return H2_FRAME_HEADER_LEN + payload;
 }
 
-static size_t h2_build_settings_ack_run(uint8_t *out, size_t cap)
+static embed_word h2_build_settings_ack_run(uint8_t *out, embed_word cap)
 {
     return h2_write_header_run(out, cap, 0, H2_SETTINGS, H2_FLAG_ACK, 0);
 }
 
-static size_t h2_build_window_update_run(uint8_t *out, size_t cap, uint32_t stream_id, uint32_t increment)
+static embed_word h2_build_window_update_run(uint8_t *out, embed_word cap, uint32_t stream_id, uint32_t increment)
 {
     if (cap < H2_FRAME_HEADER_LEN + 4)
     {
@@ -154,7 +155,7 @@ static size_t h2_build_window_update_run(uint8_t *out, size_t cap, uint32_t stre
     return H2_FRAME_HEADER_LEN + 4;
 }
 
-static size_t h2_build_rst_stream_run(uint8_t *out, size_t cap, uint32_t stream_id, uint32_t error)
+static embed_word h2_build_rst_stream_run(uint8_t *out, embed_word cap, uint32_t stream_id, uint32_t error)
 {
     if (cap < H2_FRAME_HEADER_LEN + 4)
     {
@@ -165,7 +166,7 @@ static size_t h2_build_rst_stream_run(uint8_t *out, size_t cap, uint32_t stream_
     return H2_FRAME_HEADER_LEN + 4;
 }
 
-static size_t h2_build_goaway_run(uint8_t *out, size_t cap, uint32_t last_stream_id, uint32_t error)
+static embed_word h2_build_goaway_run(uint8_t *out, embed_word cap, uint32_t last_stream_id, uint32_t error)
 {
     if (cap < H2_FRAME_HEADER_LEN + 8)
     {
@@ -177,7 +178,7 @@ static size_t h2_build_goaway_run(uint8_t *out, size_t cap, uint32_t last_stream
     return H2_FRAME_HEADER_LEN + 8;
 }
 
-static size_t h2_build_ping_ack_run(uint8_t *out, size_t cap, const uint8_t opaque[8])
+static embed_word h2_build_ping_ack_run(uint8_t *out, embed_word cap, const uint8_t opaque[8])
 {
     if (cap < H2_FRAME_HEADER_LEN + 8)
     {
@@ -188,8 +189,8 @@ static size_t h2_build_ping_ack_run(uint8_t *out, size_t cap, const uint8_t opaq
     return H2_FRAME_HEADER_LEN + 8;
 }
 
-static size_t h2_build_headers_run(uint8_t *out, size_t cap, uint32_t stream_id, const uint8_t *block, size_t block_len,
-                                   embed_bool end_stream)
+static embed_word h2_build_headers_run(uint8_t *out, embed_word cap, uint32_t stream_id, const uint8_t *block,
+                                       embed_word block_len, embed_bool end_stream)
 {
     if (cap < H2_FRAME_HEADER_LEN + block_len)
     {
@@ -201,8 +202,8 @@ static size_t h2_build_headers_run(uint8_t *out, size_t cap, uint32_t stream_id,
     return H2_FRAME_HEADER_LEN + block_len;
 }
 
-static size_t h2_build_data_run(uint8_t *out, size_t cap, uint32_t stream_id, const uint8_t *data, size_t data_len,
-                                embed_bool end_stream)
+static embed_word h2_build_data_run(uint8_t *out, embed_word cap, uint32_t stream_id, const uint8_t *data,
+                                    embed_word data_len, embed_bool end_stream)
 {
     if (cap < H2_FRAME_HEADER_LEN + data_len)
     {

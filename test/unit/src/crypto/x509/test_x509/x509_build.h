@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // A certificate out of its parts (RFC 5280 sec 4.1). x509_fixture.h has the certificates of OpenSSL, and each of them
@@ -77,9 +77,9 @@ static inline X509Parts x509_parts(void)
  * @param len     the count of them, below 65536
  * @return the octets of the value
  */
-static inline size_t x509_put(uint8_t *out, uint8_t tag, const uint8_t *content, size_t len)
+static inline embed_word x509_put(uint8_t *out, uint8_t tag, const uint8_t *content, embed_word len)
 {
-    size_t head = 2u;
+    embed_word head = 2u;
     head = (len >= 0x80u) ? 3u : head;
     head = (len >= 0x100u) ? 4u : head;
     if (len > 0u)
@@ -102,10 +102,10 @@ static inline size_t x509_put(uint8_t *out, uint8_t tag, const uint8_t *content,
 }
 
 // The parts from @p first to the one before @p last, one after the other. The count of the octets.
-static inline size_t x509_join(uint8_t *out, const X509Parts *parts, size_t first, size_t last)
+static inline embed_word x509_join(uint8_t *out, const X509Parts *parts, embed_word first, embed_word last)
 {
-    size_t used = 0u;
-    for (size_t k = first; k < last; k++)
+    embed_word used = 0u;
+    for (embed_word k = first; k < last; k++)
     {
         if (parts->part[k].len > 0u)
         {
@@ -117,16 +117,16 @@ static inline size_t x509_join(uint8_t *out, const X509Parts *parts, size_t firs
 }
 
 /** @brief Write the TBSCertificate of @p parts, which a signature covers. The count of its octets. */
-static inline size_t x509_tbs(uint8_t *out, const X509Parts *parts)
+static inline embed_word x509_tbs(uint8_t *out, const X509Parts *parts)
 {
-    const size_t used = x509_join(out, parts, X509_PART_VERSION, X509_PART_ALG);
+    const embed_word used = x509_join(out, parts, X509_PART_VERSION, X509_PART_ALG);
     return x509_put(out, 0x30u, out, used);
 }
 
 /** @brief Write the certificate of @p parts to @p out, X509_BUILD_MAX octets. The count of its octets. */
-static inline size_t x509_build(uint8_t *out, const X509Parts *parts)
+static inline embed_word x509_build(uint8_t *out, const X509Parts *parts)
 {
-    size_t used = x509_tbs(out, parts);
+    embed_word used = x509_tbs(out, parts);
     used += x509_join(out + used, parts, X509_PART_ALG, X509_PARTS);
     return x509_put(out, 0x30u, out, used);
 }
@@ -140,11 +140,12 @@ static inline size_t x509_build(uint8_t *out, const X509Parts *parts)
  * @param len      the octets of the value
  * @return the octets of the extension
  */
-static inline size_t x509_extension(uint8_t *out, uint8_t leaf, embed_bool critical, const uint8_t *value, size_t len)
+static inline embed_word x509_extension(uint8_t *out, uint8_t leaf, embed_bool critical, const uint8_t *value,
+                                        embed_word len)
 {
     static const uint8_t CRITICAL[3] = {0x01, 0x01, 0xFF};
     const uint8_t oid[5] = {0x06, 0x03, 0x55, 0x1D, leaf};
-    size_t used = sizeof(oid);
+    embed_word used = sizeof(oid);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = oid, .bytes = sizeof(oid));
     if (critical)
     {
@@ -156,9 +157,9 @@ static inline size_t x509_extension(uint8_t *out, uint8_t leaf, embed_bool criti
 }
 
 /** @brief Write the extensions field (sec 4.1.2.9) around the @p len octets of extensions at @p list. */
-static inline size_t x509_extensions(uint8_t *out, const uint8_t *list, size_t len)
+static inline embed_word x509_extensions(uint8_t *out, const uint8_t *list, embed_word len)
 {
-    const size_t used = x509_put(out, 0x30u, list, len);
+    const embed_word used = x509_put(out, 0x30u, list, len);
     return x509_put(out, 0xA3u, out, used);
 }
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -95,7 +95,7 @@ typedef struct
     embed_bool stale;  ///< in: the challenge marks a transparent retry; out: the check found one
     const char *nonce; ///< the nonce a verify judges
     char *out;         ///< where a mint writes
-    size_t cap;        ///< how much room it has; at least 48
+    embed_word cap;    ///< how much room it has; at least 48
 } AuthNonceArgs;
 
 /**

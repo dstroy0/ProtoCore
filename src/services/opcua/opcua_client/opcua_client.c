@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,7 +26,7 @@ void protocore_opcua_client_init(OpcUaClient *c)
 // ---------------------------------------------------------------------------
 // Builder helpers
 // ---------------------------------------------------------------------------
-static size_t cw_patch(UaWriter *w)
+static embed_word cw_patch(UaWriter *w)
 {
     if (!w->ok)
     {
@@ -79,7 +79,7 @@ static void cw_msg(OpcUaClient *c, UaWriter *w, uint32_t type_id)
 // ---------------------------------------------------------------------------
 // Request builders
 // ---------------------------------------------------------------------------
-size_t protocore_opcua_client_hello(const char *endpoint_url, uint8_t *out, size_t cap)
+embed_word protocore_opcua_client_hello(const char *endpoint_url, uint8_t *out, embed_word cap)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'H');
@@ -98,7 +98,7 @@ size_t protocore_opcua_client_hello(const char *endpoint_url, uint8_t *out, size
     return cw_patch(&w);
 }
 
-size_t protocore_opcua_client_open(OpcUaClient *c, uint8_t *out, size_t cap)
+embed_word protocore_opcua_client_open(OpcUaClient *c, uint8_t *out, embed_word cap)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'O');
@@ -122,7 +122,7 @@ size_t protocore_opcua_client_open(OpcUaClient *c, uint8_t *out, size_t cap)
     return cw_patch(&w);
 }
 
-size_t protocore_opcua_client_get_endpoints(OpcUaClient *c, const char *endpoint_url, uint8_t *out, size_t cap)
+embed_word protocore_opcua_client_get_endpoints(OpcUaClient *c, const char *endpoint_url, uint8_t *out, embed_word cap)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     cw_msg(c, &w, OPCUA_ID_GET_ENDPOINTS_REQ);
@@ -136,8 +136,8 @@ size_t protocore_opcua_client_get_endpoints(OpcUaClient *c, const char *endpoint
     return cw_patch(&w);
 }
 
-size_t protocore_opcua_client_create_session(OpcUaClient *c, const char *session_name, const char *endpoint_url,
-                                             uint8_t *out, size_t cap)
+embed_word protocore_opcua_client_create_session(OpcUaClient *c, const char *session_name, const char *endpoint_url,
+                                                 uint8_t *out, embed_word cap)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     cw_msg(c, &w, OPCUA_ID_CREATE_SESSION_REQ);
@@ -166,7 +166,7 @@ size_t protocore_opcua_client_create_session(OpcUaClient *c, const char *session
     return cw_patch(&w);
 }
 
-size_t protocore_opcua_client_activate_session(OpcUaClient *c, uint8_t *out, size_t cap)
+embed_word protocore_opcua_client_activate_session(OpcUaClient *c, uint8_t *out, embed_word cap)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     cw_msg(c, &w, OPCUA_ID_ACTIVATE_SESSION_REQ);
@@ -185,7 +185,8 @@ size_t protocore_opcua_client_activate_session(OpcUaClient *c, uint8_t *out, siz
     return cw_patch(&w);
 }
 
-size_t protocore_opcua_client_read(OpcUaClient *c, const OpcUaReadItem *items, uint32_t n, uint8_t *out, size_t cap)
+embed_word protocore_opcua_client_read(OpcUaClient *c, const OpcUaReadItem *items, uint32_t n, uint8_t *out,
+                                       embed_word cap)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     cw_msg(c, &w, OPCUA_ID_READ_REQ);
@@ -204,7 +205,7 @@ size_t protocore_opcua_client_read(OpcUaClient *c, const OpcUaReadItem *items, u
     return cw_patch(&w);
 }
 
-size_t protocore_opcua_client_browse(OpcUaClient *c, uint16_t ns, uint32_t id, uint8_t *out, size_t cap)
+embed_word protocore_opcua_client_browse(OpcUaClient *c, uint16_t ns, uint32_t id, uint8_t *out, embed_word cap)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     cw_msg(c, &w, OPCUA_ID_BROWSE_REQ);
@@ -223,7 +224,8 @@ size_t protocore_opcua_client_browse(OpcUaClient *c, uint16_t ns, uint32_t id, u
     return cw_patch(&w);
 }
 
-size_t protocore_opcua_client_write(OpcUaClient *c, const OpcUaWriteItem *items, uint32_t n, uint8_t *out, size_t cap)
+embed_word protocore_opcua_client_write(OpcUaClient *c, const OpcUaWriteItem *items, uint32_t n, uint8_t *out,
+                                        embed_word cap)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     cw_msg(c, &w, OPCUA_ID_WRITE_REQ);
@@ -239,7 +241,7 @@ size_t protocore_opcua_client_write(OpcUaClient *c, const OpcUaWriteItem *items,
     return cw_patch(&w);
 }
 
-size_t protocore_opcua_client_close_session(OpcUaClient *c, uint8_t *out, size_t cap)
+embed_word protocore_opcua_client_close_session(OpcUaClient *c, uint8_t *out, embed_word cap)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     cw_msg(c, &w, OPCUA_ID_CLOSE_SESSION_REQ);
@@ -248,7 +250,7 @@ size_t protocore_opcua_client_close_session(OpcUaClient *c, uint8_t *out, size_t
     return cw_patch(&w);
 }
 
-size_t protocore_opcua_client_close_channel(uint8_t *out, size_t cap)
+embed_word protocore_opcua_client_close_channel(uint8_t *out, embed_word cap)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'C');
@@ -262,7 +264,7 @@ size_t protocore_opcua_client_close_channel(uint8_t *out, size_t cap)
 // ---------------------------------------------------------------------------
 // Parser helpers
 // ---------------------------------------------------------------------------
-static void cr_skip(UaReader *r, size_t n)
+static void cr_skip(UaReader *r, embed_word n)
 {
     // Both callers skip only after they read a length above 0. A reader with a latched error reads each
     // length as 0. Thus r->err is clear here.
@@ -279,7 +281,7 @@ static void cr_skip_string(UaReader *r)
     int32_t l = protocore_ua_r_i32(r);
     if (l > 0)
     {
-        cr_skip(r, (size_t)l);
+        cr_skip(r, (embed_word)l);
     }
 }
 
@@ -309,7 +311,7 @@ static embed_bool cr_response_header(UaReader *r, uint32_t *service_result)
 }
 
 // Open a MSG response: validate type + body TypeId, then consume the ResponseHeader.
-static embed_bool cr_msg_open(const uint8_t *msg, size_t len, UaReader *r, uint32_t expect_type,
+static embed_bool cr_msg_open(const uint8_t *msg, embed_word len, UaReader *r, uint32_t expect_type,
                               uint32_t *service_result)
 {
     UaMsgHeader h;
@@ -338,7 +340,7 @@ static embed_bool cr_msg_open(const uint8_t *msg, size_t len, UaReader *r, uint3
 // ---------------------------------------------------------------------------
 // Response parsers
 // ---------------------------------------------------------------------------
-embed_bool protocore_opcua_client_on_ack(const uint8_t *msg, size_t len, OpcUaAckInfo *out)
+embed_bool protocore_opcua_client_on_ack(const uint8_t *msg, embed_word len, OpcUaAckInfo *out)
 {
     UaMsgHeader h;
     if (!protocore_opcua_parse_header(msg, len, &h) ||
@@ -359,7 +361,7 @@ embed_bool protocore_opcua_client_on_ack(const uint8_t *msg, size_t len, OpcUaAc
     return !r.err;
 }
 
-embed_bool protocore_opcua_client_on_open(OpcUaClient *c, const uint8_t *msg, size_t len)
+embed_bool protocore_opcua_client_on_open(OpcUaClient *c, const uint8_t *msg, embed_word len)
 {
     UaMsgHeader h;
     if (!protocore_opcua_parse_header(msg, len, &h) ||
@@ -392,7 +394,7 @@ embed_bool protocore_opcua_client_on_open(OpcUaClient *c, const uint8_t *msg, si
     return !r.err && svc == OPCUA_STATUS_GOOD;
 }
 
-int32_t protocore_opcua_client_on_get_endpoints(const uint8_t *msg, size_t len)
+int32_t protocore_opcua_client_on_get_endpoints(const uint8_t *msg, embed_word len)
 {
     UaReader r;
     uint32_t svc = 0;
@@ -404,7 +406,7 @@ int32_t protocore_opcua_client_on_get_endpoints(const uint8_t *msg, size_t len)
     return (cnt < 0 || r.err) ? -1 : cnt;
 }
 
-embed_bool protocore_opcua_client_on_create_session(OpcUaClient *c, const uint8_t *msg, size_t len)
+embed_bool protocore_opcua_client_on_create_session(OpcUaClient *c, const uint8_t *msg, embed_word len)
 {
     UaReader r;
     uint32_t svc = 0;
@@ -422,7 +424,7 @@ embed_bool protocore_opcua_client_on_create_session(OpcUaClient *c, const uint8_
     return !r.err && svc == OPCUA_STATUS_GOOD;
 }
 
-embed_bool protocore_opcua_client_on_activate_session(const uint8_t *msg, size_t len)
+embed_bool protocore_opcua_client_on_activate_session(const uint8_t *msg, embed_word len)
 {
     UaReader r;
     uint32_t svc = 0;
@@ -462,7 +464,7 @@ static void variant_read(UaReader *r, OpcUaVariant *v)
         if (sl > 0)
         {
             v->str = (const char *)(r->p + r->off); // points into msg
-            cr_skip(r, (size_t)sl);
+            cr_skip(r, (embed_word)sl);
         }
         break;
     }
@@ -472,7 +474,7 @@ static void variant_read(UaReader *r, OpcUaVariant *v)
     }
 }
 
-int32_t protocore_opcua_client_on_read(const uint8_t *msg, size_t len, OpcUaVariant *vals, uint32_t *statuses,
+int32_t protocore_opcua_client_on_read(const uint8_t *msg, embed_word len, OpcUaVariant *vals, uint32_t *statuses,
                                        uint32_t max)
 {
     UaReader r;
@@ -517,7 +519,7 @@ int32_t protocore_opcua_client_on_read(const uint8_t *msg, size_t len, OpcUaVari
     return r.err ? -1 : (int32_t)out_n;
 }
 
-int32_t protocore_opcua_client_on_write(const uint8_t *msg, size_t len, uint32_t *results, uint32_t max)
+int32_t protocore_opcua_client_on_write(const uint8_t *msg, embed_word len, uint32_t *results, uint32_t max)
 {
     UaReader r;
     uint32_t svc = 0;
@@ -546,7 +548,7 @@ int32_t protocore_opcua_client_on_write(const uint8_t *msg, size_t len, uint32_t
     return r.err ? -1 : (int32_t)out_n;
 }
 
-int32_t protocore_opcua_client_on_browse(const uint8_t *msg, size_t len, OpcUaClientRef *refs, uint32_t max)
+int32_t protocore_opcua_client_on_browse(const uint8_t *msg, embed_word len, OpcUaClientRef *refs, uint32_t max)
 {
     UaReader r;
     uint32_t svc = 0;

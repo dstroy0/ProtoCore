@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,7 +26,7 @@ static const mmgr_field FILESYSTEM_JOIN[] = {MMGR_STR, MMGR_STR, MMGR_STR, MMGR_
 // protocore_fs_begin).
 static const mmgr_field FILESYSTEM_ROOT[] = {MMGR_STR, MMGR_END};
 
-size_t protocore_fs_join(const char *root, const char *dir, const char *name, char *out, size_t cap)
+embed_word protocore_fs_join(const char *root, const char *dir, const char *name, char *out, embed_word cap)
 {
     if (dir[0] == '/')
     {
@@ -37,22 +37,22 @@ size_t protocore_fs_join(const char *root, const char *dir, const char *name, ch
 }
 
 // True if @p s holds a `..` traversal in its first @p cap octets. The join refuses a longer piece.
-static embed_bool fs_has_dotdot(const char *s, size_t cap)
+static embed_bool fs_has_dotdot(const char *s, embed_word cap)
 {
     // The search reads each octet of its cap. Thus the cap is the length of the text, and not the room of the output.
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
     return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s, .cap = len, .other = "..", .other_cap = sizeof(".."),
                       .ci = EMBED_FALSE);
 }
 
-int protocore_fs_resolve(const char *root, const char *dir, const char *name, char *out, size_t cap)
+int protocore_fs_resolve(const char *root, const char *dir, const char *name, char *out, embed_word cap)
 {
     // The call checks both pieces from the request; the root is ours.
     if (fs_has_dotdot(dir, cap) || fs_has_dotdot(name, cap))
     {
         return -1; // path traversal - refuse before any access to the filesystem
     }
-    size_t fpl = protocore_fs_join(root, dir, name, out, cap);
+    embed_word fpl = protocore_fs_join(root, dir, name, out, cap);
     if (fpl == 0)
     {
         return -2;
@@ -200,9 +200,9 @@ static const protocore_mnt_backend *store(uint8_t *work, int root)
 // Descend @p path (length @p len) into @p child in place: append the separator and the name.
 // @return the new length, or 0 if it would not fit - which stops the walk and not truncating a
 // name into a different file's.
-static size_t walk_push(char *path, size_t len, const char *child)
+static embed_word walk_push(char *path, embed_word len, const char *child)
 {
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = child, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = child, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
     // Each path is absolute. Thus a path of one octet is the root, which already IS the separator.
     embed_bool need_sep = len != 1;
     if (len + (need_sep ? 1 : 0) + n + 1 > PROTOCORE_FILESYSTEM_PATH_MAX)
@@ -220,7 +220,7 @@ static size_t walk_push(char *path, size_t len, const char *child)
 }
 
 // Go up one level in place: cut at the separator of the append of this level. @return the new length.
-static size_t walk_pop(char *path, size_t len)
+static embed_word walk_pop(char *path, embed_word len)
 {
     while (len > 1 && path[len - 1] != '/')
     {
@@ -307,7 +307,7 @@ static void root_directory_make(uint8_t *work, int id)
         (void)b->mkdir(path);
         *at = '/';
         sep = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 1,
-                         .cap = PROTOCORE_FILESYSTEM_PATH_MAX - (size_t)(at + 1 - path), .byte = (uint8_t)'/');
+                         .cap = PROTOCORE_FILESYSTEM_PATH_MAX - (embed_word)(at + 1 - path), .byte = (uint8_t)'/');
     }
     (void)b->mkdir(path);
 }
@@ -348,9 +348,9 @@ static void fs_begin(uint8_t *work)
     // directory in the namespace of the store, which is absolute. Thus a name with no leading separator takes one, and
     // "mnt/sftp" is the directory "/mnt/sftp". A store over a VFS refuses a path that is not absolute.
     const char *const lead = want[0] == '/' ? "" : "/";
-    size_t n = EMBED_CALL(numer.build, NumerosCfg, .out = r->path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX - 1,
-                          .spec = FILESYSTEM_JOIN,
-                          .vals = (const mmgr_fval[]){MMGR_VSTR(lead), MMGR_VSTR(want), MMGR_VSTR("")}, .nvals = 3);
+    embed_word n = EMBED_CALL(numer.build, NumerosCfg, .out = r->path, .cap = PROTOCORE_FILESYSTEM_PATH_MAX - 1,
+                              .spec = FILESYSTEM_JOIN,
+                              .vals = (const mmgr_fval[]){MMGR_VSTR(lead), MMGR_VSTR(want), MMGR_VSTR("")}, .nvals = 3);
     if (n == 0) // a root that does not fit - refused, not truncated into another directory
     {
         Fs.i32 = -1;
@@ -405,7 +405,7 @@ static void fs_read(uint8_t *work)
 {
     const int handle = Fs.io.handle;
     void *buf = Fs.io.buf;
-    const size_t n = Fs.io.n;
+    const embed_word n = Fs.io.n;
 
     const protocore_mnt_backend *b = store(work, handle_root(handle));
     Fs.i32 = (b == NULL) ? -1 : b->read(handle_file(handle), buf, n);
@@ -415,7 +415,7 @@ static void fs_write(uint8_t *work)
 {
     const int handle = Fs.io.handle;
     const void *buf = Fs.io.wbuf;
-    const size_t n = Fs.io.n;
+    const embed_word n = Fs.io.n;
 
     const protocore_mnt_backend *b = store(work, handle_root(handle));
     Fs.i32 = (b == NULL) ? -1 : b->write(handle_file(handle), buf, n);
@@ -513,8 +513,9 @@ static void fs_remove(uint8_t *work)
     // The copy then fails, and answers 409 over an empty volume.
     const char *rp = FILESYSTEM_CTX(work)->root[root].path;
     // The root always carries the separator at its end. A resolved path carries it only where the path is "/".
-    const size_t rlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rp, .cap = PROTOCORE_FILESYSTEM_PATH_MAX) - 1u;
-    size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
+    const embed_word rlen =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rp, .cap = PROTOCORE_FILESYSTEM_PATH_MAX) - 1u;
+    embed_word plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
     if (p[plen - 1] == '/')
     {
         plen--;
@@ -545,7 +546,7 @@ static void fs_remove(uint8_t *work)
     // child, and the end of a level truncates back. Each pass opens the current level again, and takes its first entry
     // that survives. Thus the cursor never lasts across a removal that makes it invalid. The removals of the previous
     // pass are already done when the next open occurs.
-    size_t len =
+    embed_word len =
         EMBED_CALL(numer.build, NumerosCfg, .out = FILESYSTEM_CTX(work)->walk, .cap = PROTOCORE_FILESYSTEM_PATH_MAX,
                    .spec = FILESYSTEM_ROOT, .vals = (const mmgr_fval[]){MMGR_VSTR(p)}, .nvals = 1);
 
@@ -561,7 +562,7 @@ static void fs_remove(uint8_t *work)
         // The code reads the name of the entry directly onto the end of the path, one byte after the separator. Thus a
         // matched child is already a full path, and an empty directory costs no assembly. The walk never starts at "/",
         // because the test above refuses each root.
-        const size_t at = len + 1u;
+        const embed_word at = len + 1u;
         protocore_mnt_stat cst;
         embed_bool got = (at + 1 < PROTOCORE_FILESYSTEM_PATH_MAX) &&
                          b->readdir(d, &cst, FILESYSTEM_CTX(work)->walk + at, PROTOCORE_FILESYSTEM_PATH_MAX - at);
@@ -651,7 +652,7 @@ static embed_bool copy_one(uint8_t *work, const protocore_mnt_backend *b, const 
         if (more)
         {
             // A short write is a full disk or a write fault. The copy reports it, and does not leave it short.
-            ok = b->write(out, FILESYSTEM_CTX(work)->block, (size_t)(n)) == n;
+            ok = b->write(out, FILESYSTEM_CTX(work)->block, (embed_word)(n)) == n;
         }
     }
     b->close(in);
@@ -688,10 +689,10 @@ static void fs_copy(uint8_t *work)
         return;
     }
 
-    size_t slen =
+    embed_word slen =
         EMBED_CALL(numer.build, NumerosCfg, .out = FILESYSTEM_CTX(work)->walk, .cap = PROTOCORE_FILESYSTEM_PATH_MAX,
                    .spec = FILESYSTEM_ROOT, .vals = (const mmgr_fval[]){MMGR_VSTR(sp)}, .nvals = 1);
-    size_t dlen =
+    embed_word dlen =
         EMBED_CALL(numer.build, NumerosCfg, .out = FILESYSTEM_CTX(work)->dwalk, .cap = PROTOCORE_FILESYSTEM_PATH_MAX,
                    .spec = FILESYSTEM_ROOT, .vals = (const mmgr_fval[]){MMGR_VSTR(dp)}, .nvals = 1);
     if (!b->mkdir(FILESYSTEM_CTX(work)->dwalk))
@@ -719,7 +720,7 @@ static void fs_copy(uint8_t *work)
         //
         // A path of one octet is the root, and the root is the separator.
         const embed_bool sep = slen != 1;
-        size_t at = slen + (sep ? 1 : 0);
+        embed_word at = slen + (sep ? 1 : 0);
         protocore_mnt_stat cst;
         // Read past the entries that the walk already did, and stop at the next one. A path with no room reads nothing.
         embed_bool got = at + 1 < PROTOCORE_FILESYSTEM_PATH_MAX;
@@ -746,7 +747,7 @@ static void fs_copy(uint8_t *work)
             continue;
         }
 
-        size_t ndlen = walk_push(FILESYSTEM_CTX(work)->dwalk, dlen, FILESYSTEM_CTX(work)->walk + at);
+        embed_word ndlen = walk_push(FILESYSTEM_CTX(work)->dwalk, dlen, FILESYSTEM_CTX(work)->walk + at);
         if (sep)
         {
             FILESYSTEM_CTX(work)->walk[slen] = '/'; // commit the separator before the written name
@@ -841,7 +842,7 @@ static void fs_readdir(uint8_t *work)
     const int handle = Fs.io.handle;
     protocore_mnt_stat *out = Fs.io.stat;
     char *name = Fs.io.name_out;
-    const size_t name_cap = Fs.io.name_cap;
+    const embed_word name_cap = Fs.io.name_cap;
 
     const protocore_mnt_backend *b = store(work, handle_root(handle));
     Fs.ok = (b == NULL) ? EMBED_FALSE : b->readdir(handle_file(handle), out, name, name_cap);
@@ -853,7 +854,7 @@ static void fs_read_file(uint8_t *work)
     const char *dir = Fs.path.dir;
     const char *name = Fs.path.name;
     void *buf = Fs.io.buf;
-    const size_t cap = Fs.io.n;
+    const embed_word cap = Fs.io.n;
 
     const protocore_mnt_backend *b = store(work, root);
     const char *p = resolve_into(work, 0, root, dir, name); // resolved once; the loop below works on the handle
@@ -863,7 +864,7 @@ static void fs_read_file(uint8_t *work)
         return;
     }
     long sz = b->size(p);
-    if (sz < 0 || (size_t)(sz) > cap)
+    if (sz < 0 || (embed_word)(sz) > cap)
     {
         Fs.len = -1;
         return;
@@ -874,16 +875,16 @@ static void fs_read_file(uint8_t *work)
         Fs.len = -1;
         return;
     }
-    size_t total = 0;
+    embed_word total = 0;
     uint8_t *out = (uint8_t *)(buf);
-    while (total < (size_t)(sz))
+    while (total < (embed_word)(sz))
     {
-        int r = b->read(h, out + total, (size_t)(sz)-total);
+        int r = b->read(h, out + total, (embed_word)(sz)-total);
         if (r <= 0)
         {
             break;
         }
-        total += (size_t)(r);
+        total += (embed_word)(r);
     }
     b->close(h);
     Fs.len = (long)(total);
@@ -895,7 +896,7 @@ static void fs_write_file(uint8_t *work)
     const char *dir = Fs.path.dir;
     const char *name = Fs.path.name;
     const void *buf = Fs.io.wbuf;
-    const size_t n = Fs.io.n;
+    const embed_word n = Fs.io.n;
 
     const protocore_mnt_backend *b = store(work, root);
     const char *p = resolve_into(work, 0, root, dir, name);
@@ -910,7 +911,7 @@ static void fs_write_file(uint8_t *work)
         Fs.ok = EMBED_FALSE;
         return;
     }
-    size_t total = 0;
+    embed_word total = 0;
     const uint8_t *in = (const uint8_t *)(buf);
     while (total < n)
     {
@@ -919,7 +920,7 @@ static void fs_write_file(uint8_t *work)
         {
             break;
         }
-        total += (size_t)(w);
+        total += (embed_word)(w);
     }
     b->close(h);
     if (total != n)

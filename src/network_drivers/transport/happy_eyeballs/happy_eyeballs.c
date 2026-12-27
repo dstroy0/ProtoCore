@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -128,7 +128,7 @@ void protocore_happy_eyeballs_pref(uint8_t *work)
 void protocore_happy_eyeballs_order(uint8_t *work)
 {
     protocore_ip *list = HappyEyeballsV.order_args.list;
-    size_t n = HappyEyeballsV.order_args.n;
+    embed_word n = HappyEyeballsV.order_args.n;
 
     if (!list || n < 2)
     {
@@ -137,12 +137,12 @@ void protocore_happy_eyeballs_order(uint8_t *work)
 
     // Stable insertion sort by preference (descending). The comparison stages its operand and then
     // scores it. Thus neither score sits in the loop's own condition.
-    for (size_t i = 1; i < n; i++)
+    for (embed_word i = 1; i < n; i++)
     {
         protocore_ip key = list[i];
         HAPPY_EYEBALLS_CTX(work)->ip = &key;
         int kp = pref_of(work);
-        size_t j = i;
+        embed_word j = i;
         while (j > 0)
         {
             HAPPY_EYEBALLS_CTX(work)->ip = &list[j - 1];
@@ -164,15 +164,15 @@ void protocore_happy_eyeballs_order(uint8_t *work)
     // RFC 8305 sec 4: interleave families so successive attempts alternate v6/v4. Preserve the
     // preference order within each family; start with the family of the top-preference address.
     protocore_ip out[PROTOCORE_HE_MAX];
-    size_t o = 0;
-    size_t iv6 = 0;
-    size_t iv4 = 0;
+    embed_word o = 0;
+    embed_word iv6 = 0;
+    embed_word iv4 = 0;
     // Collect indices per family in preference order.
-    size_t v6[PROTOCORE_HE_MAX];
-    size_t v4[PROTOCORE_HE_MAX];
-    size_t nv6 = 0;
-    size_t nv4 = 0;
-    for (size_t i = 0; i < n; i++)
+    embed_word v6[PROTOCORE_HE_MAX];
+    embed_word v4[PROTOCORE_HE_MAX];
+    embed_word nv6 = 0;
+    embed_word nv4 = 0;
+    for (embed_word i = 0; i < n; i++)
     {
         HAPPY_EYEBALLS_CTX(work)->ip = &list[i];
         if (eff_is_v6(work))
@@ -206,7 +206,7 @@ void protocore_happy_eyeballs_order(uint8_t *work)
         }
         take_v6 = !take_v6;
     }
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         list[i] = out[i];
     }

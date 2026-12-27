@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,14 +37,14 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const uint8_t *req; ///< the received request bytes
-    size_t req_len;     ///< length of req (must be >= PROTOCORE_NTP_PACKET_LEN)
+    embed_word req_len; ///< length of req (must be >= PROTOCORE_NTP_PACKET_LEN)
     uint8_t stratum;    ///< stratum to advertise (1-15)
     uint32_t refid;     ///< reference identifier (e.g. PROTOCORE_NTP_REFID_LOCL)
     uint32_t
         protocore_ntp_secs; ///< current time, seconds since the NTP epoch (Unix seconds + PROTOCORE_NTP_UNIX_OFFSET)
     uint32_t protocore_ntp_frac; ///< sub-second fraction as a 32-bit binary fraction of a second
     uint8_t *out;                ///< output buffer
-    size_t out_cap;              ///< capacity of out (must be >= PROTOCORE_NTP_PACKET_LEN)
+    embed_word out_cap;          ///< capacity of out (must be >= PROTOCORE_NTP_PACKET_LEN)
 } NtpServerBuildResponseArgs;
 
 /** @brief What begin takes: stratum, refid. */
@@ -95,7 +95,7 @@ typedef struct
     NtpServerBuildResponseArgs build_response_args;
     NtpServerBeginArgs begin_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } NtpServerVars;
 
 /** @brief The operands and the outcome. */

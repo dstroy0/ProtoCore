@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for layer 1 driven through a real backend (network_drivers/physical/physical.h).
@@ -68,7 +68,7 @@ static embed_bool join(const char *ssid)
     return PhysicalV.ok;
 }
 
-static size_t read_ssid(char *out, size_t cap)
+static embed_word read_ssid(char *out, embed_word cap)
 {
     PhysicalV.read.text = out;
     PhysicalV.read.cap = cap;
@@ -145,7 +145,7 @@ void test_c_ssid_reads_back(void)
     char out[64];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0x7F), .bytes = (sizeof(out)));
 
-    size_t n = read_ssid(out, sizeof(out));
+    embed_word n = read_ssid(out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("protocore-net"), .cap = MMGR_CARCER_MAX),
                              n);
     TEST_ASSERT_EQUAL_STRING("protocore-net", out);
@@ -158,7 +158,7 @@ void test_d_ssid_truncates_to_the_callers_cap(void)
     char small[6];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)(0x7F), .bytes = (sizeof(small)));
 
-    size_t n = read_ssid(small, sizeof(small));
+    embed_word n = read_ssid(small, sizeof(small));
     TEST_ASSERT_EQUAL_size_t(sizeof(small) - 1u, n);
     TEST_ASSERT_EQUAL_CHAR('\0', small[n]);
     TEST_ASSERT_EQUAL_MEMORY("proto", small, 5);
@@ -180,7 +180,7 @@ void test_e_ssid_is_capped_at_the_802_11_limit(void)
     TEST_ASSERT_TRUE(join(LONG_SSID));
 
     char out[64];
-    size_t n = read_ssid(out, sizeof(out));
+    embed_word n = read_ssid(out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(32, n);
     TEST_ASSERT_EQUAL_MEMORY(LONG_SSID, out, 32);
     TEST_ASSERT_EQUAL_CHAR('\0', out[32]);

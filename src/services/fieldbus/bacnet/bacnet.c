@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,17 +22,17 @@ void protocore_bacnet_bvlc_build(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = BacnetV.bvlc_build_args.buf;
-    size_t cap = BacnetV.bvlc_build_args.cap;
+    embed_word cap = BacnetV.bvlc_build_args.cap;
     uint8_t function = BacnetV.bvlc_build_args.function;
     const uint8_t *npdu = BacnetV.bvlc_build_args.npdu;
-    size_t npdu_len = BacnetV.bvlc_build_args.npdu_len;
+    embed_word npdu_len = BacnetV.bvlc_build_args.npdu_len;
 
     if (!buf || (npdu_len && !npdu) || npdu_len > 0xFFFFu - BVLC_HEADER_SIZE) // the length of a BVLL has 16 bits
     {
         BacnetV.n = 0;
         return;
     }
-    const size_t total = BVLC_HEADER_SIZE + npdu_len;
+    const embed_word total = BVLC_HEADER_SIZE + npdu_len;
     if (total > cap)
     {
         BacnetV.n = 0;
@@ -53,17 +53,17 @@ void protocore_bacnet_bvlc_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = BacnetV.bvlc_parse_args.buf;
-    size_t len = BacnetV.bvlc_parse_args.len;
+    embed_word len = BacnetV.bvlc_parse_args.len;
     uint8_t *function = BacnetV.bvlc_parse_args.function;
     const uint8_t **npdu = BacnetV.bvlc_parse_args.npdu;
-    size_t *npdu_len = BacnetV.bvlc_parse_args.npdu_len;
+    embed_word *npdu_len = BacnetV.bvlc_parse_args.npdu_len;
 
     if (!buf || len < BVLC_HEADER_SIZE || buf[0] != BVLC_TYPE_BIP)
     {
         BacnetV.ok = EMBED_FALSE;
         return;
     }
-    size_t total = ((size_t)buf[2] << 8) | buf[3];
+    embed_word total = ((embed_word)buf[2] << 8) | buf[3];
     if (total < BVLC_HEADER_SIZE || total > len)
     {
         BacnetV.ok = EMBED_FALSE;
@@ -88,7 +88,7 @@ void protocore_bacnet_npdu_build(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = BacnetV.npdu_build_args.buf;
-    size_t cap = BacnetV.npdu_build_args.cap;
+    embed_word cap = BacnetV.npdu_build_args.cap;
     embed_bool expecting_reply = BacnetV.npdu_build_args.expecting_reply;
     uint8_t priority = BacnetV.npdu_build_args.priority;
     embed_bool has_dest = BacnetV.npdu_build_args.has_dest;
@@ -97,7 +97,7 @@ void protocore_bacnet_npdu_build(const uint8_t *work)
     uint8_t dadr_len = BacnetV.npdu_build_args.dadr_len;
     uint8_t hop_count = BacnetV.npdu_build_args.hop_count;
     const uint8_t *apdu = BacnetV.npdu_build_args.apdu;
-    size_t apdu_len = BacnetV.npdu_build_args.apdu_len;
+    embed_word apdu_len = BacnetV.npdu_build_args.apdu_len;
 
     if (!buf || (apdu_len && !apdu) || (dadr_len && !dadr))
     {
@@ -105,7 +105,7 @@ void protocore_bacnet_npdu_build(const uint8_t *work)
         return;
     }
     // The version and the control octet, then the DNET, the DLEN, the DADR and the hop count.
-    const size_t head = 2u + (has_dest ? 2u + 1u + dadr_len + 1u : 0u);
+    const embed_word head = 2u + (has_dest ? 2u + 1u + dadr_len + 1u : 0u);
     // A sum with the length of the caller can wrap, and the difference cannot.
     if (head > cap || apdu_len > cap - head)
     {
@@ -113,7 +113,7 @@ void protocore_bacnet_npdu_build(const uint8_t *work)
         return;
     }
 
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = NPDU_VERSION;
     uint8_t control = (uint8_t)(priority & NPCI_PRIORITY_MASK);
     if (expecting_reply)
@@ -149,7 +149,7 @@ void protocore_bacnet_npdu_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = BacnetV.npdu_parse_args.buf;
-    size_t len = BacnetV.npdu_parse_args.len;
+    embed_word len = BacnetV.npdu_parse_args.len;
     NpduInfo *out = BacnetV.npdu_parse_args.out;
 
     if (!buf || !out || len < 2 || buf[0] != NPDU_VERSION)
@@ -158,7 +158,7 @@ void protocore_bacnet_npdu_parse(const uint8_t *work)
         return;
     }
     uint8_t control = buf[1];
-    size_t p = 2;
+    embed_word p = 2;
 
     out->control = control;
     out->network_message = (control & NPCI_NETWORK_MSG) != 0;
@@ -217,10 +217,10 @@ void protocore_bacnet_npdu_parse(const uint8_t *work)
 // Encode a BACnet tagged unsigned integer (tag octet = tag-number<<4 | class | length), using the minimal
 // number of value octets (big-endian). @p context selects the tag class: a context tag ORs 0x08 into the tag
 // octet, an application tag does not. Callers pass values that fit the 4-bit length field (<= 4 octets).
-static size_t bacnet_put_tagged_uint(uint8_t *buf, uint8_t tag_number, uint32_t value, embed_bool context)
+static embed_word bacnet_put_tagged_uint(uint8_t *buf, uint8_t tag_number, uint32_t value, embed_bool context)
 {
     uint8_t v[4];
-    size_t vlen = 0;
+    embed_word vlen = 0;
     if (value == 0)
     {
         v[vlen++] = 0;
@@ -237,9 +237,9 @@ static size_t bacnet_put_tagged_uint(uint8_t *buf, uint8_t tag_number, uint32_t 
             v[vlen++] = b;
         }
     }
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = (uint8_t)(((uint32_t)tag_number << 4) | (context ? 0x08u : 0x00u) | (uint8_t)vlen);
-    for (size_t i = 0; i < vlen; i++)
+    for (embed_word i = 0; i < vlen; i++)
     {
         buf[p++] = v[i];
     }
@@ -250,7 +250,7 @@ void protocore_bacnet_apdu_build_who_is(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = BacnetV.apdu_build_who_is_args.buf;
-    size_t cap = BacnetV.apdu_build_who_is_args.cap;
+    embed_word cap = BacnetV.apdu_build_who_is_args.cap;
     uint32_t low_limit = BacnetV.apdu_build_who_is_args.low_limit;
     uint32_t high_limit = BacnetV.apdu_build_who_is_args.high_limit;
     embed_bool has_limits = BacnetV.apdu_build_who_is_args.has_limits;
@@ -261,7 +261,7 @@ void protocore_bacnet_apdu_build_who_is(const uint8_t *work)
         return;
     }
     uint8_t tmp[16]; // worst case: 2 header + 2 * (1 tag + 3 value) = 10
-    size_t p = 0;
+    embed_word p = 0;
     tmp[p++] = (uint8_t)(BACNET_PDU_UNCONFIRMED_REQUEST << 4); // 0x10, no flags
     tmp[p++] = BACNET_SVC_UN_WHO_IS;                           // service choice 8
     if (has_limits)
@@ -287,7 +287,7 @@ void protocore_bacnet_apdu_build_i_am(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = BacnetV.apdu_build_i_am_args.buf;
-    size_t cap = BacnetV.apdu_build_i_am_args.cap;
+    embed_word cap = BacnetV.apdu_build_i_am_args.cap;
     uint32_t device_instance = BacnetV.apdu_build_i_am_args.device_instance;
     uint32_t max_apdu = BacnetV.apdu_build_i_am_args.max_apdu;
     uint8_t segmentation = BacnetV.apdu_build_i_am_args.segmentation;
@@ -299,7 +299,7 @@ void protocore_bacnet_apdu_build_i_am(const uint8_t *work)
         return;
     }
     uint8_t tmp[24]; // worst case: 2 header + 5 oid + 5 max-apdu + 2 seg + 5 vendor = 19
-    size_t p = 0;
+    embed_word p = 0;
     tmp[p++] = (uint8_t)(BACNET_PDU_UNCONFIRMED_REQUEST << 4); // 0x10, no flags
     tmp[p++] = BACNET_SVC_UN_I_AM;                             // service choice 0
     // I-Am device object identifier: application tag 12, a 4-octet (object-type << 22) | instance.
@@ -326,7 +326,7 @@ void protocore_bacnet_apdu_build_read_property(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = BacnetV.apdu_build_read_property_args.buf;
-    size_t cap = BacnetV.apdu_build_read_property_args.cap;
+    embed_word cap = BacnetV.apdu_build_read_property_args.cap;
     uint8_t invoke_id = BacnetV.apdu_build_read_property_args.invoke_id;
     uint8_t max_resp = BacnetV.apdu_build_read_property_args.max_resp;
     uint16_t object_type = BacnetV.apdu_build_read_property_args.object_type;
@@ -339,7 +339,7 @@ void protocore_bacnet_apdu_build_read_property(const uint8_t *work)
         return;
     }
     uint8_t tmp[16]; // 4 header + 5 object-id (tag + 4) + 5 property (tag + <= 4) = 14 worst case
-    size_t p = 0;
+    embed_word p = 0;
     tmp[p++] = (uint8_t)(BACNET_PDU_CONFIRMED_REQUEST << 4); // 0x00, unsegmented
     tmp[p++] = max_resp;                                     // max segments accepted / max APDU length accepted
     tmp[p++] = invoke_id;
@@ -364,7 +364,7 @@ void protocore_bacnet_apdu_build_read_property(const uint8_t *work)
 
 // Confirmed-Request APDU header: flags + the max-segs/max-apdu octet + invoke id, then a segment
 // sequence/window pair when segmented, then the service choice. Advances *p; false on a short buffer.
-static embed_bool apdu_parse_confirmed_request(const uint8_t *apdu, size_t len, BacnetApdu *out, size_t *p)
+static embed_bool apdu_parse_confirmed_request(const uint8_t *apdu, embed_word len, BacnetApdu *out, embed_word *p)
 {
     out->segmented = (apdu[0] & BACNET_APDU_SEG) != 0;
     out->more_follows = (apdu[0] & BACNET_APDU_MOR) != 0;
@@ -393,7 +393,7 @@ static embed_bool apdu_parse_confirmed_request(const uint8_t *apdu, size_t len, 
 
 // Complex-ACK APDU header: flags + invoke id, then a segment sequence/window pair when segmented, then
 // the service-ACK choice. Advances *p; false on a short buffer.
-static embed_bool apdu_parse_complex_ack(const uint8_t *apdu, size_t len, BacnetApdu *out, size_t *p)
+static embed_bool apdu_parse_complex_ack(const uint8_t *apdu, embed_word len, BacnetApdu *out, embed_word *p)
 {
     out->segmented = (apdu[0] & BACNET_APDU_SEG) != 0;
     out->more_follows = (apdu[0] & BACNET_APDU_MOR) != 0;
@@ -422,7 +422,7 @@ void protocore_bacnet_apdu_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *apdu = BacnetV.apdu_parse_args.apdu;
-    size_t len = BacnetV.apdu_parse_args.len;
+    embed_word len = BacnetV.apdu_parse_args.len;
     BacnetApdu *out = BacnetV.apdu_parse_args.out;
 
     if (!apdu || !out || len < 1)
@@ -432,7 +432,7 @@ void protocore_bacnet_apdu_parse(const uint8_t *work)
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
     out->pdu_type = (uint8_t)(apdu[0] >> 4);
-    size_t p = 1;
+    embed_word p = 1;
     switch (out->pdu_type)
     {
     case BACNET_PDU_CONFIRMED_REQUEST:

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IEEE C37.118.2 synchrophasor frame codec (services/energy/c37118/c37118.h).
@@ -38,7 +38,8 @@ void test_crc_ccitt_published_check_value(void)
 void test_command_frame_field_layout(void)
 {
     uint8_t buf[64];
-    size_t n = protocore_c37118_build_command(buf, sizeof(buf), 0x0007u, 0x11223344u, 0x00A0B0C0u, C37118_CMD_DATA_ON);
+    embed_word n =
+        protocore_c37118_build_command(buf, sizeof(buf), 0x0007u, 0x11223344u, 0x00A0B0C0u, C37118_CMD_DATA_ON);
 
     TEST_ASSERT_EQUAL_UINT(18u, n); // C37118_MIN_FRAME (16) + the 2-octet command word
     TEST_ASSERT_EQUAL_HEX8(0xAAu, buf[0]);
@@ -71,12 +72,12 @@ void test_frame_round_trip(void)
                                     C37118_TYPE_CFG2, C37118_TYPE_CMD,    C37118_TYPE_CFG3};
     static const uint8_t PAYLOAD[5] = {0xDE, 0xAD, 0xBE, 0xEF, 0x01};
 
-    for (size_t i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
+    for (embed_word i = 0; i < sizeof(TYPES) / sizeof(TYPES[0]); i++)
     {
         uint8_t buf[64];
         C37118Frame f;
-        size_t n = protocore_c37118_build_frame(buf, sizeof(buf), TYPES[i], C37118_VERSION_2011, 0xBEEFu, 0x5F5E1000u,
-                                                0x00FFFFFFu, PAYLOAD, sizeof(PAYLOAD));
+        embed_word n = protocore_c37118_build_frame(buf, sizeof(buf), TYPES[i], C37118_VERSION_2011, 0xBEEFu,
+                                                    0x5F5E1000u, 0x00FFFFFFu, PAYLOAD, sizeof(PAYLOAD));
         TEST_ASSERT_EQUAL_UINT(16u + sizeof(PAYLOAD), n);
         TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
         TEST_ASSERT_EQUAL_UINT8(TYPES[i], f.type);
@@ -92,7 +93,7 @@ void test_frame_round_trip(void)
     // The version nibble goes through independently of the type field.
     uint8_t buf[32];
     C37118Frame f;
-    size_t n =
+    embed_word n =
         protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2005, 1u, 0u, 0u, NULL, 0);
     TEST_ASSERT_EQUAL_UINT(16u, n);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
@@ -105,12 +106,12 @@ void test_command_word_round_trip(void)
 {
     static const uint16_t CMDS[] = {C37118_CMD_DATA_OFF,  C37118_CMD_DATA_ON,   C37118_CMD_SEND_HDR,
                                     C37118_CMD_SEND_CFG1, C37118_CMD_SEND_CFG2, C37118_CMD_SEND_CFG3};
-    for (size_t i = 0; i < sizeof(CMDS) / sizeof(CMDS[0]); i++)
+    for (embed_word i = 0; i < sizeof(CMDS) / sizeof(CMDS[0]); i++)
     {
         uint8_t buf[32];
         C37118Frame f;
         uint16_t got = 0;
-        size_t n = protocore_c37118_build_command(buf, sizeof(buf), 42u, 0u, 0u, CMDS[i]);
+        embed_word n = protocore_c37118_build_command(buf, sizeof(buf), 42u, 0u, 0u, CMDS[i]);
         TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
         TEST_ASSERT_EQUAL_UINT8(C37118_TYPE_CMD, f.type);
         TEST_ASSERT_TRUE(protocore_c37118_parse_command(&f, &got));
@@ -120,8 +121,8 @@ void test_command_word_round_trip(void)
     uint8_t data[32];
     C37118Frame df;
     uint16_t cmd = 0;
-    size_t n = protocore_c37118_build_frame(data, sizeof(data), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u,
-                                            (const uint8_t *)"\x00\x02", 2);
+    embed_word n = protocore_c37118_build_frame(data, sizeof(data), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u,
+                                                (const uint8_t *)"\x00\x02", 2);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(data, n, &df));
     TEST_ASSERT_FALSE(protocore_c37118_parse_command(&df, &cmd));
 }
@@ -131,10 +132,10 @@ void test_parse_rejects_a_corrupted_frame(void)
 {
     uint8_t buf[32];
     C37118Frame f;
-    size_t n = protocore_c37118_build_command(buf, sizeof(buf), 7u, 0x11223344u, 0u, C37118_CMD_DATA_ON);
+    embed_word n = protocore_c37118_build_command(buf, sizeof(buf), 7u, 0x11223344u, 0u, C37118_CMD_DATA_ON);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
 
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         uint8_t saved = buf[i];
         buf[i] = (uint8_t)(saved ^ 0x01u);
@@ -155,7 +156,7 @@ void test_parse_rejects_malformed_framing(void)
 {
     uint8_t buf[32];
     C37118Frame f;
-    size_t n = protocore_c37118_build_command(buf, sizeof(buf), 7u, 0u, 0u, C37118_CMD_DATA_ON);
+    embed_word n = protocore_c37118_build_command(buf, sizeof(buf), 7u, 0u, 0u, C37118_CMD_DATA_ON);
 
     TEST_ASSERT_FALSE(protocore_c37118_parse_frame(buf, n - 1, &f)); // not fully buffered
     TEST_ASSERT_FALSE(protocore_c37118_parse_frame(buf, C37118_MIN_FRAME - 1, &f));
@@ -195,8 +196,8 @@ void test_build_refuses_an_undersized_buffer(void)
 void test_build_refuses_a_frame_over_the_size_field(void)
 {
     uint8_t buf[C37118_MIN_FRAME];
-    TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(buf, (size_t)-1, C37118_TYPE_DATA, C37118_VERSION_2011, 1u,
-                                                            0u, 0u, buf, 0x10000u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_c37118_build_frame(buf, (embed_word)-1, C37118_TYPE_DATA, C37118_VERSION_2011,
+                                                            1u, 0u, 0u, buf, 0x10000u));
 }
 
 // A command needs a frame, the command type and the two octets of its word. The word goes out only to a caller that
@@ -208,8 +209,8 @@ void test_parse_command_needs_a_whole_command_frame(void)
     uint16_t cmd = 0xEEEEu;
     TEST_ASSERT_FALSE(protocore_c37118_parse_command(NULL, &cmd));
 
-    size_t n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_CMD, C37118_VERSION_2011, 1u, 0u, 0u,
-                                            (const uint8_t *)"\x00", 1);
+    embed_word n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_CMD, C37118_VERSION_2011, 1u, 0u, 0u,
+                                                (const uint8_t *)"\x00", 1);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_FALSE(protocore_c37118_parse_command(&f, &cmd));
     TEST_ASSERT_EQUAL_HEX16(0xEEEEu, cmd);
@@ -229,8 +230,8 @@ static void decode_stat(uint16_t stat, C37118Stat *out)
     C37118Frame f;
     payload[0] = (uint8_t)(stat >> 8);
     payload[1] = (uint8_t)stat;
-    size_t n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u,
-                                            payload, sizeof(payload));
+    embed_word n = protocore_c37118_build_frame(buf, sizeof(buf), C37118_TYPE_DATA, C37118_VERSION_2011, 1u, 0u, 0u,
+                                                payload, sizeof(payload));
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_TRUE(protocore_c37118_decode_stat(&f, out));
     TEST_ASSERT_EQUAL_HEX16(stat, out->raw);
@@ -338,7 +339,7 @@ void test_stat_is_refused_outside_a_data_frame(void)
     C37118Frame f;
     C37118Stat s;
 
-    size_t n = protocore_c37118_build_command(buf, sizeof(buf), 1u, 0u, 0u, C37118_CMD_DATA_ON);
+    embed_word n = protocore_c37118_build_command(buf, sizeof(buf), 1u, 0u, 0u, C37118_CMD_DATA_ON);
     TEST_ASSERT_TRUE(protocore_c37118_parse_frame(buf, n, &f));
     TEST_ASSERT_FALSE(protocore_c37118_decode_stat(&f, &s));
 

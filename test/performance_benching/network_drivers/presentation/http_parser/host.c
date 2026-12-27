@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmarks for the request path (docs/FEATURE_PERFORMANCE.md section 3):
@@ -43,10 +43,10 @@ static const char *POST_REQ = "POST /api/v1/config HTTP/1.1\r\n"
                               "{\"ssid\":\"lab-net\",\"port\":8080,\"tls\":true,\"chan\":6}";
 
 // Feed a whole request string byte-by-byte through the parser (its real per-byte state machine).
-static ParseState parse_all(HttpReq *req, const char *s, size_t n)
+static ParseState parse_all(HttpReq *req, const char *s, embed_word n)
 {
     HttpParser.reset(protocore_http_parser_span(), req);
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         HttpParser.feed(protocore_http_parser_span(), req, (uint8_t)s[i]);
     }
@@ -61,7 +61,7 @@ int main(void)
 
     // --- HTTP parse: GET (headers only) ---
     {
-        const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GET_REQ), .cap = MMGR_CARCER_MAX);
+        const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GET_REQ), .cap = MMGR_CARCER_MAX);
         volatile int sink = 0;
         double ns = 0.0;
         HBENCH_NS(200000, sink += (int)parse_all(&req, GET_REQ, n), ns);
@@ -71,7 +71,7 @@ int main(void)
 
     // --- HTTP parse: POST + JSON body ---
     {
-        const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (POST_REQ), .cap = MMGR_CARCER_MAX);
+        const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (POST_REQ), .cap = MMGR_CARCER_MAX);
         volatile int sink = 0;
         double ns = 0.0;
         HBENCH_NS(200000, sink += (int)parse_all(&req, POST_REQ, n), ns);
@@ -82,7 +82,7 @@ int main(void)
     // --- JSON encode: a typical telemetry response object ---
     {
         char buf[256];
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             500000,
@@ -142,12 +142,12 @@ int main(void)
     // --- JSON decode: top-level field reads over a body ---
     {
         const char *body = "{\"ssid\":\"lab-net\",\"port\":8080,\"tls\":true,\"chan\":6}";
-        const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX);
+        const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX);
         char ssid[33];
         long port = 0;
         long chan = 0;
         embed_bool tls = EMBED_FALSE;
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             500000,
@@ -169,7 +169,7 @@ int main(void)
                 JsonV.get_int_args.key = "chan";
                 JsonV.get_int_args.out = &chan;
                 Json.get_int(json_work);
-                sink += (size_t)ssid[0] + (size_t)port + (size_t)tls + (size_t)chan;
+                sink += (embed_word)ssid[0] + (embed_word)port + (embed_word)tls + (embed_word)chan;
             },
             ns);
         hbench_row("json", "decode (4 fields)", ns, (double)n);

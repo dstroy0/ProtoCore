@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the WAMP codec (services/iot/wamp): the JSON message builders
@@ -12,7 +12,7 @@
 static uint8_t wamp_work[16]; // the borrow an entry takes; Wamp never reads it
 
 /** @brief Build `[HELLO, Realm|uri, Details|dict]` into @p buf; the octets written. */
-static size_t wamp_hello(char *buf, size_t cap)
+static embed_word wamp_hello(char *buf, embed_word cap)
 {
     WampV.out.buf = buf;
     WampV.out.cap = cap;
@@ -23,7 +23,7 @@ static size_t wamp_hello(char *buf, size_t cap)
 }
 
 /** @brief Build `[SUBSCRIBE, Request|id, Options|dict, Topic|uri]` into @p buf; the octets written. */
-static size_t wamp_subscribe(char *buf, size_t cap)
+static embed_word wamp_subscribe(char *buf, embed_word cap)
 {
     WampV.out.buf = buf;
     WampV.out.cap = cap;
@@ -35,7 +35,7 @@ static size_t wamp_subscribe(char *buf, size_t cap)
 }
 
 /** @brief Build `[GOODBYE, Details|dict, Reason|uri]` into @p buf; the octets written. */
-static size_t wamp_goodbye(char *buf, size_t cap)
+static embed_word wamp_goodbye(char *buf, embed_word cap)
 {
     WampV.out.buf = buf;
     WampV.out.cap = cap;
@@ -61,7 +61,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("wamp");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         static char buf[256];
         DBENCH_OP("Wamp.build_hello", 200000, sink += wamp_hello(buf, sizeof(buf)));
         DBENCH_OP("Wamp.build_subscribe", 200000, sink += wamp_subscribe(buf, sizeof(buf)));

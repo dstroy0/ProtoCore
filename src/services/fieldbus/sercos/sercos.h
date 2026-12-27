@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -43,7 +43,7 @@ typedef struct
     uint8_t phase;
     uint16_t cycle;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 } SercosTelegram;
 
 /** @brief What idn takes: is_product, param_set, data_block. */
@@ -70,16 +70,16 @@ typedef struct
     uint8_t phase;       ///< the communication phase / counter byte
     uint16_t cycle;      ///< the cycle count
     const uint8_t *data; ///< the cyclic device data (may be null if data_len == 0)
-    size_t data_len;
+    embed_word data_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } SercosBuildArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     SercosTelegram *out;
 } SercosParseArgs;
 
@@ -131,7 +131,7 @@ typedef struct
     SercosParseArgs parse_args;
     embed_bool ok;
     uint16_t value;
-    size_t n;
+    embed_word n;
 } SercosVars;
 
 /** @brief The operands and the outcome. */

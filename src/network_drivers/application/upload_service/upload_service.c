@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,10 +30,10 @@ typedef struct
 {
     const char *path;
     const char *dest;
-    int handle;        ///< Open destination handle from the mount; only read while `active`.
-    embed_bool active; ///< Destination file opened for the current upload.
-    embed_bool error;  ///< A write failed during the current upload.
-    size_t written;    ///< Bytes written so far / in the last upload.
+    int handle;         ///< Open destination handle from the mount; only read while `active`.
+    embed_bool active;  ///< Destination file opened for the current upload.
+    embed_bool error;   ///< A write failed during the current upload.
+    embed_word written; ///< Bytes written so far / in the last upload.
 } UploadCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -139,7 +139,7 @@ static embed_bool upload_stream_begin(HttpReq *req) // NOSONAR(c:S995): the stre
 }
 
 /// @brief Stream-data hook: write one body chunk to the destination file.
-static void upload_stream_data(HttpReq *req, const uint8_t *data, size_t len) // NOSONAR(c:S995): hook type
+static void upload_stream_data(HttpReq *req, const uint8_t *data, embed_word len) // NOSONAR(c:S995): hook type
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
@@ -194,7 +194,7 @@ static void upload_handle(uint8_t slot_id, HttpReq *req)
     send_text(slot_id, 200, PROTOCORE_MIME_TEXT_PLAIN, msg);
 }
 
-size_t protocore_upload_service_last_size(uint8_t *work)
+embed_word protocore_upload_service_last_size(uint8_t *work)
 {
     return UPLOAD_SERVICE_CTX(work)->written;
 }

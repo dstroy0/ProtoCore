@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,7 +17,7 @@
  * event to the correct protocol handler through `TcpConn::proto`.
  *
  * **Single accept callback**
- * `protocore_net_arg(listen_pcb, (void*)(uintptr_t)idx)` puts the listener index in the user data
+ * `protocore_net_arg(listen_pcb, (void*)(embed_address)idx)` puts the listener index in the user data
  * of the control block. Thus one static `listener_accept_cb` handles all ports.
  *
  * **Event post**

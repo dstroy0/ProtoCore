@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -51,7 +51,7 @@ typedef struct
     int handle;
 } protocore_wal_fs_ctx;
 
-EMBED_INLINE size_t protocore_wal_fs_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
+EMBED_INLINE embed_word protocore_wal_fs_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len)
 {
     protocore_wal_fs_ctx *c = (protocore_wal_fs_ctx *)ctx;
     if (!c->fs->seek(c->handle, off))
@@ -59,10 +59,10 @@ EMBED_INLINE size_t protocore_wal_fs_read(void *ctx, uint64_t off, uint8_t *buf,
         return 0;
     }
     int n = c->fs->read(c->handle, buf, len);
-    return n < 0 ? 0 : (size_t)n;
+    return n < 0 ? 0 : (embed_word)n;
 }
 
-EMBED_INLINE size_t protocore_wal_fs_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
+EMBED_INLINE embed_word protocore_wal_fs_write(void *ctx, uint64_t off, const uint8_t *buf, embed_word len)
 {
     protocore_wal_fs_ctx *c = (protocore_wal_fs_ctx *)ctx;
     if (!c->fs->seek(c->handle, off))
@@ -70,7 +70,7 @@ EMBED_INLINE size_t protocore_wal_fs_write(void *ctx, uint64_t off, const uint8_
         return 0;
     }
     int n = c->fs->write(c->handle, buf, len);
-    return n < 0 ? 0 : (size_t)n;
+    return n < 0 ? 0 : (embed_word)n;
 }
 
 EMBED_INLINE embed_bool protocore_wal_fs_sync(void *ctx)
@@ -104,7 +104,7 @@ EMBED_INLINE embed_bool protocore_wal_fs_prealloc(const protocore_mnt_backend *f
     embed_bool ok = EMBED_TRUE;
     while (left)
     {
-        size_t n = left < sizeof z ? (size_t)left : sizeof z;
+        embed_word n = left < sizeof z ? (embed_word)left : sizeof z;
         if (fs->write(h, z, n) != (int)n)
         {
             ok = EMBED_FALSE;

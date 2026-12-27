@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the NMEA 0183 sentence codec (services/timing_position/nmea0183): the marine
@@ -30,8 +30,8 @@ static const char GGA_BODY[] = "GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545
 
 void dbench_run(void)
 {
-    const size_t body_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GGA_BODY), .cap = MMGR_CARCER_MAX);
-    const size_t gga_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GGA), .cap = MMGR_CARCER_MAX);
+    const embed_word body_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GGA_BODY), .cap = MMGR_CARCER_MAX);
+    const embed_word gga_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (GGA), .cap = MMGR_CARCER_MAX);
     static char build_buf[96];
 
     // Parse once up front so the field-value helpers have a real, spec-conformant message to walk.
@@ -42,7 +42,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("nmea0183");
         volatile uint8_t sink8 = 0;
-        volatile size_t sinksz = 0;
+        volatile embed_word sinksz = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
         volatile float sinkf = 0.0f;
         volatile long sinkl = 0;

@@ -91,7 +91,7 @@ static struct
 // Writes @p text to the output of the program.
 static void opcua_host_say(const char *text)
 {
-    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
+    const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 256u);
     // Explicit cast narrows the length, which the cap of 256 holds within 32 bits
     (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, text, (uint32_t)len);
 }
@@ -196,7 +196,7 @@ static uint32_t opcua_host_write(uint16_t ns, uint32_t id, uint32_t attribute, c
         return PROTOCORE_UA_BAD_OUT_OF_RANGE;
     }
     // A null String (length -1) and an empty one both keep no octets.
-    const size_t len = (value->str_len > 0) ? (size_t)value->str_len : 0u;
+    const embed_word len = (value->str_len > 0) ? (embed_word)value->str_len : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_values.text, .src = value->str, .bytes = len);
     s_values.text[len] = '\0';
     held->str = s_values.text;

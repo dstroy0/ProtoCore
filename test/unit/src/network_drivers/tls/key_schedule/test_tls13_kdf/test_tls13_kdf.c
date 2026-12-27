@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 key schedule (network_drivers/tls/key_schedule/key_schedule.h).
@@ -1044,12 +1044,12 @@ static const uint8_t RFC8448_S_HS_KEY[16] = {0x3f, 0xce, 0x51, 0x60, 0x09, 0xc2,
 static const uint8_t RFC8448_S_HS_IV[12] = {0x5d, 0x31, 0x3e, 0xb2, 0x67, 0x12, 0x76, 0xee, 0x13, 0x00, 0x0b, 0x30};
 
 // Transcript-Hash of the first @p n octets of the flight.
-static void transcript(size_t n, uint8_t out[32])
+static void transcript(embed_word n, uint8_t out[32])
 {
     sha256.begin(g_hash_work);
     sha256.take(g_hash_work, RFC8448_FLIGHT, n);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha256.finish(g_hash_work),
-               .size = (size_t)IDEMIP_SHA256_LEN);
+               .size = (embed_word)IDEMIP_SHA256_LEN);
 }
 
 static void bind_early(const Tls13Kdf *kdf)
@@ -1348,7 +1348,7 @@ void test_a_null_borrow_is_refused(void)
     Tls13KsV.finished_args.transcript_hash = ch_sh;
     Tls13KsV.finished_args.out = out;
     Tls13Ks.finished_mac(NULL);
-    for (size_t i = 0; i < sizeof(out); i++)
+    for (embed_word i = 0; i < sizeof(out); i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x5a, out[i]); // nothing was written
     }
@@ -1390,9 +1390,9 @@ static uint8_t nib384(char c)
     return (uint8_t)(c <= '9' ? c - '0' : ((c | 0x20) - 'a' + 10));
 }
 
-static size_t unhex384(const char *h, uint8_t *out)
+static embed_word unhex384(const char *h, uint8_t *out)
 {
-    size_t n = 0;
+    embed_word n = 0;
     for (; h[0] && h[1]; h += 2)
     {
         out[n++] = (uint8_t)((nib384(h[0]) << 4) | nib384(h[1]));
@@ -1404,7 +1404,7 @@ static size_t unhex384(const char *h, uint8_t *out)
 static void expect_term(const char *want_hex, const uint8_t *got, const char *what)
 {
     uint8_t want[TLS13_SECRET_MAX];
-    size_t n = unhex384(want_hex, want);
+    embed_word n = unhex384(want_hex, want);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(48u, (unsigned)n, what);
     TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 48, what);
 }
@@ -1415,7 +1415,7 @@ void test_sha384_secret_chain(void)
 {
     const KatTls13Sha384 *v = &KAT_TLS13_SHA384[0];
     uint8_t ecdhe[32], ch_sh[48], ch_sfin[48];
-    size_t ecdhe_len = unhex384(v->ecdhe, ecdhe);
+    embed_word ecdhe_len = unhex384(v->ecdhe, ecdhe);
     unhex384(v->ch_sh, ch_sh);
     unhex384(v->ch_sfin, ch_sfin);
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -31,7 +31,8 @@ static const uint8_t SMB2_PROTOCOL_ID[4] = {0xFE, 'S', 'M', 'B'};
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-size_t protocore_smb2_transport_frame(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *msg, size_t msg_len)
+embed_word protocore_smb2_transport_frame(const uint8_t *work, uint8_t *out, embed_word cap, const uint8_t *msg,
+                                          embed_word msg_len)
 {
     (void)work;
 
@@ -47,7 +48,7 @@ size_t protocore_smb2_transport_frame(const uint8_t *work, uint8_t *out, size_t 
     return 4 + msg_len;
 }
 
-uint32_t protocore_smb2_transport_len(const uint8_t *work, const uint8_t *buf, size_t len)
+uint32_t protocore_smb2_transport_len(const uint8_t *work, const uint8_t *buf, embed_word len)
 {
     (void)work;
 
@@ -58,8 +59,9 @@ uint32_t protocore_smb2_transport_len(const uint8_t *work, const uint8_t *buf, s
     return ((uint32_t)buf[1] << 16) | ((uint32_t)buf[2] << 8) | (uint32_t)buf[3];
 }
 
-size_t protocore_smb2_build_header(const uint8_t *work, uint8_t *buf, size_t cap, Smb2Command command,
-                                   uint16_t credit_request, uint64_t message_id, uint32_t tree_id, uint64_t session_id)
+embed_word protocore_smb2_build_header(const uint8_t *work, uint8_t *buf, embed_word cap, Smb2Command command,
+                                       uint16_t credit_request, uint64_t message_id, uint32_t tree_id,
+                                       uint64_t session_id)
 {
     (void)work;
 
@@ -86,7 +88,7 @@ size_t protocore_smb2_build_header(const uint8_t *work, uint8_t *buf, size_t cap
     return PROTOCORE_SMB2_HEADER_SIZE;
 }
 
-embed_bool protocore_smb2_parse_header(const uint8_t *work, const uint8_t *buf, size_t len, Smb2Header *out)
+embed_bool protocore_smb2_parse_header(const uint8_t *work, const uint8_t *buf, embed_word len, Smb2Header *out)
 {
     (void)work;
 
@@ -111,12 +113,13 @@ embed_bool protocore_smb2_parse_header(const uint8_t *work, const uint8_t *buf, 
     return EMBED_TRUE;
 }
 
-size_t protocore_smb2_build_negotiate(const uint8_t *work, uint8_t *buf, size_t cap, const uint8_t *client_guid,
-                                      uint16_t security_mode)
+embed_word protocore_smb2_build_negotiate(const uint8_t *work, uint8_t *buf, embed_word cap, const uint8_t *client_guid,
+                                          uint16_t security_mode)
 {
     static const Smb2Dialect dialects[] = {SMB2_DIALECT_0202, SMB2_DIALECT_0210, SMB2_DIALECT_0300, SMB2_DIALECT_0302};
     const uint16_t ndialects = (uint16_t)(sizeof(dialects) / sizeof(dialects[0]));
-    const size_t total = PROTOCORE_SMB2_HEADER_SIZE + 36 + (size_t)ndialects * 2; // header + fixed body + dialects
+    const embed_word total =
+        PROTOCORE_SMB2_HEADER_SIZE + 36 + (embed_word)ndialects * 2; // header + fixed body + dialects
     if (!buf || !client_guid || cap < total)
     {
         return 0;
@@ -142,7 +145,7 @@ size_t protocore_smb2_build_negotiate(const uint8_t *work, uint8_t *buf, size_t 
     return total;
 }
 
-embed_bool protocore_smb2_parse_negotiate_response(const uint8_t *work, const uint8_t *msg, size_t len,
+embed_bool protocore_smb2_parse_negotiate_response(const uint8_t *work, const uint8_t *msg, embed_word len,
                                                    Smb2NegotiateResp *out)
 {
     embed_bool ok = EMBED_FALSE;
@@ -187,7 +190,7 @@ embed_bool protocore_smb2_parse_negotiate_response(const uint8_t *work, const ui
         out->sec_buf_len = 0;
         return EMBED_TRUE;
     }
-    if ((size_t)sec_off + sec_len > len || sec_off < PROTOCORE_SMB2_HEADER_SIZE)
+    if ((embed_word)sec_off + sec_len > len || sec_off < PROTOCORE_SMB2_HEADER_SIZE)
     {
         ok = EMBED_FALSE; // security buffer out of bounds - fail closed
         return ok;
@@ -197,9 +200,9 @@ embed_bool protocore_smb2_parse_negotiate_response(const uint8_t *work, const ui
     return EMBED_TRUE;
 }
 
-size_t protocore_smb2_build_negotiate_311(const uint8_t *work, uint8_t *buf, size_t cap, const uint8_t *client_guid,
-                                          uint16_t security_mode, const uint8_t *salt, size_t salt_len,
-                                          const uint16_t *ciphers, size_t cipher_count)
+embed_word protocore_smb2_build_negotiate_311(const uint8_t *work, uint8_t *buf, embed_word cap,
+                                              const uint8_t *client_guid, uint16_t security_mode, const uint8_t *salt,
+                                              embed_word salt_len, const uint16_t *ciphers, embed_word cipher_count)
 {
     static const Smb2Dialect dialects[] = {SMB2_DIALECT_0202, SMB2_DIALECT_0210, SMB2_DIALECT_0300, SMB2_DIALECT_0302,
                                            SMB2_DIALECT_0311};
@@ -213,19 +216,19 @@ size_t protocore_smb2_build_negotiate_311(const uint8_t *work, uint8_t *buf, siz
     // header(64) + fixed body(36) + dialects(2*n), padded to 8, then the negotiate-context list. Each
     // context is ContextType(2) + DataLength(2) + Reserved(4) + Data, 8-byte aligned (MS-SMB2 §2.2.3.1).
     const embed_bool offer_enc = cipher_count > 0;
-    const size_t body_end = PROTOCORE_SMB2_HEADER_SIZE + 36 + (size_t)ndialects * 2;
-    const size_t ctx_start = (body_end + 7) & ~(size_t)7; // NegotiateContextOffset (from msg start)
-    const size_t preauth_data = 6 + salt_len;             // HashAlgorithmCount + SaltLength + 1 hash + Salt
-    const size_t preauth_ctx = 8 + preauth_data;          // context header + data
-    const size_t after_preauth = ctx_start + preauth_ctx;
-    const size_t preauth_pad = ((after_preauth + 7) & ~(size_t)7) - after_preauth; // align the next context
-    const size_t sign_ctx = 8 + 4; // header + SigningAlgorithmCount + 1 algorithm
-    const size_t after_sign = ctx_start + preauth_ctx + preauth_pad + sign_ctx;
+    const embed_word body_end = PROTOCORE_SMB2_HEADER_SIZE + 36 + (embed_word)ndialects * 2;
+    const embed_word ctx_start = (body_end + 7) & ~(embed_word)7; // NegotiateContextOffset (from msg start)
+    const embed_word preauth_data = 6 + salt_len;                 // HashAlgorithmCount + SaltLength + 1 hash + Salt
+    const embed_word preauth_ctx = 8 + preauth_data;              // context header + data
+    const embed_word after_preauth = ctx_start + preauth_ctx;
+    const embed_word preauth_pad = ((after_preauth + 7) & ~(embed_word)7) - after_preauth; // align the next context
+    const embed_word sign_ctx = 8 + 4; // header + SigningAlgorithmCount + 1 algorithm
+    const embed_word after_sign = ctx_start + preauth_ctx + preauth_pad + sign_ctx;
     // Pad after signing only when an encryption context follows (it must be 8-byte aligned).
-    const size_t sign_pad = offer_enc ? (((after_sign + 7) & ~(size_t)7) - after_sign) : 0;
-    const size_t enc_ctx = offer_enc ? (8 + 2 + 2 * cipher_count) : 0; // header + CipherCount + Ciphers[]
+    const embed_word sign_pad = offer_enc ? (((after_sign + 7) & ~(embed_word)7) - after_sign) : 0;
+    const embed_word enc_ctx = offer_enc ? (8 + 2 + 2 * cipher_count) : 0; // header + CipherCount + Ciphers[]
     const uint16_t ctx_count = offer_enc ? 3 : 2;
-    const size_t total = ctx_start + preauth_ctx + preauth_pad + sign_ctx + sign_pad + enc_ctx;
+    const embed_word total = ctx_start + preauth_ctx + preauth_pad + sign_ctx + sign_pad + enc_ctx;
     if (cap < total)
     {
         return 0;
@@ -295,7 +298,7 @@ size_t protocore_smb2_build_negotiate_311(const uint8_t *work, uint8_t *buf, siz
         EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = c3 + 4, .val = 0, .width = MMGR_ENDIAN_32); // Reserved
         EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = c3 + 8, .val = (uint16_t)cipher_count,
                    .width = MMGR_ENDIAN_16); // CipherCount
-        for (size_t i = 0; i < cipher_count; i++)
+        for (embed_word i = 0; i < cipher_count; i++)
         {
             EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = c3 + 10 + i * 2, .val = ciphers[i],
                        .width = MMGR_ENDIAN_16); // Ciphers[i]
@@ -304,7 +307,7 @@ size_t protocore_smb2_build_negotiate_311(const uint8_t *work, uint8_t *buf, siz
     return total;
 }
 
-embed_bool protocore_smb2_parse_negotiate_contexts(const uint8_t *work, const uint8_t *msg, size_t len,
+embed_bool protocore_smb2_parse_negotiate_contexts(const uint8_t *work, const uint8_t *msg, embed_word len,
                                                    Smb2NegotiateContexts *out)
 {
     embed_bool ok = EMBED_FALSE;
@@ -339,10 +342,10 @@ embed_bool protocore_smb2_parse_negotiate_contexts(const uint8_t *work, const ui
         return ok;
     }
 
-    size_t p = off;
+    embed_word p = off;
     for (uint16_t i = 0; i < count; i++)
     {
-        p = (p + 7) & ~(size_t)7; // every context is 8-byte aligned
+        p = (p + 7) & ~(embed_word)7; // every context is 8-byte aligned
         if (p + 8 > len)
         {
             return EMBED_FALSE;
@@ -350,7 +353,7 @@ embed_bool protocore_smb2_parse_negotiate_contexts(const uint8_t *work, const ui
         uint16_t ctype = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = msg + p, .width = MMGR_ENDIAN_16);
         uint16_t dlen = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = msg + p + 2,
                                              .width = MMGR_ENDIAN_16); // Reserved (4) follows at p+4
-        size_t data = p + 8;
+        embed_word data = p + 8;
         if (data + dlen > len)
         {
             return EMBED_FALSE;
@@ -362,20 +365,20 @@ embed_bool protocore_smb2_parse_negotiate_contexts(const uint8_t *work, const ui
                                                    .width = MMGR_ENDIAN_16); // HashAlgorithmCount
             uint16_t slen = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = d + 2,
                                                  .width = MMGR_ENDIAN_16); // SaltLength
-            if (hcount >= 1 && (size_t)dlen >= 4 + (size_t)hcount * 2 + slen)
+            if (hcount >= 1 && (embed_word)dlen >= 4 + (embed_word)hcount * 2 + slen)
             {
                 out->have_preauth = EMBED_TRUE;
                 out->hash_algorithm = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = d + 4,
                                                            .width = MMGR_ENDIAN_16); // HashAlgorithms[0]
                 out->salt_len = slen;
-                out->salt = slen ? d + 4 + (size_t)hcount * 2 : NULL;
+                out->salt = slen ? d + 4 + (embed_word)hcount * 2 : NULL;
             }
         }
         else if (ctype == SMB2_SIGNING_CAPABILITIES && dlen >= 4)
         {
             uint16_t scount = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = d + 0,
                                                    .width = MMGR_ENDIAN_16); // SigningAlgorithmCount
-            if (scount >= 1 && (size_t)dlen >= 2 + (size_t)scount * 2)
+            if (scount >= 1 && (embed_word)dlen >= 2 + (embed_word)scount * 2)
             {
                 out->have_signing = EMBED_TRUE;
                 out->signing_algorithm = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = d + 2,
@@ -386,7 +389,7 @@ embed_bool protocore_smb2_parse_negotiate_contexts(const uint8_t *work, const ui
         {
             uint16_t ccount = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = d + 0,
                                                    .width = MMGR_ENDIAN_16); // CipherCount
-            if (ccount >= 1 && (size_t)dlen >= 2 + (size_t)ccount * 2)
+            if (ccount >= 1 && (embed_word)dlen >= 2 + (embed_word)ccount * 2)
             {
                 out->have_encryption = EMBED_TRUE;
                 out->cipher = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = d + 2,
@@ -410,7 +413,7 @@ void protocore_smb2_preauth_init(const uint8_t *work, SmbPreauth *p)
 }
 
 void protocore_smb2_preauth_update(const uint8_t *work, uint8_t *crypto_work, SmbPreauth *p, const uint8_t *msg,
-                                   size_t len)
+                                   embed_word len)
 {
     (void)work;
 
@@ -425,12 +428,12 @@ void protocore_smb2_preauth_update(const uint8_t *work, uint8_t *crypto_work, Sm
     EMBED_CALL(proxim.read, ProximusCfg, .dst = p->hash, .at = sha512.finish(crypto_work), .size = sizeof(p->hash));
 }
 
-size_t protocore_smb2_build_session_setup(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
-                                          uint64_t session_id, uint8_t security_mode, const uint8_t *sec_buf,
-                                          size_t sec_len)
+embed_word protocore_smb2_build_session_setup(const uint8_t *work, uint8_t *buf, embed_word cap, uint64_t message_id,
+                                              uint64_t session_id, uint8_t security_mode, const uint8_t *sec_buf,
+                                              embed_word sec_len)
 {
-    const size_t body = 24; // fixed SESSION_SETUP request body (§2.2.5)
-    const size_t total = PROTOCORE_SMB2_HEADER_SIZE + body + sec_len;
+    const embed_word body = 24; // fixed SESSION_SETUP request body (§2.2.5)
+    const embed_word total = PROTOCORE_SMB2_HEADER_SIZE + body + sec_len;
     if (!buf || !sec_buf || sec_len == 0 || sec_len > 0xFFFF || cap < total)
     {
         return 0;
@@ -454,7 +457,7 @@ size_t protocore_smb2_build_session_setup(const uint8_t *work, uint8_t *buf, siz
     return total;
 }
 
-embed_bool protocore_smb2_parse_session_setup_response(const uint8_t *work, const uint8_t *msg, size_t len,
+embed_bool protocore_smb2_parse_session_setup_response(const uint8_t *work, const uint8_t *msg, embed_word len,
                                                        Smb2SessionSetupResp *out)
 {
     embed_bool ok = EMBED_FALSE;
@@ -492,7 +495,7 @@ embed_bool protocore_smb2_parse_session_setup_response(const uint8_t *work, cons
         out->sec_buf_len = 0;
         return EMBED_TRUE;
     }
-    if ((size_t)sec_off + sec_len > len || sec_off < PROTOCORE_SMB2_HEADER_SIZE)
+    if ((embed_word)sec_off + sec_len > len || sec_off < PROTOCORE_SMB2_HEADER_SIZE)
     {
         ok = EMBED_FALSE; // security buffer out of bounds - fail closed
         return ok;
@@ -502,11 +505,11 @@ embed_bool protocore_smb2_parse_session_setup_response(const uint8_t *work, cons
     return EMBED_TRUE;
 }
 
-size_t protocore_smb2_build_tree_connect(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
-                                         uint64_t session_id, const uint8_t *path_utf16, size_t path_len)
+embed_word protocore_smb2_build_tree_connect(const uint8_t *work, uint8_t *buf, embed_word cap, uint64_t message_id,
+                                             uint64_t session_id, const uint8_t *path_utf16, embed_word path_len)
 {
-    const size_t body = 8; // fixed TREE_CONNECT request body (§2.2.9)
-    const size_t total = PROTOCORE_SMB2_HEADER_SIZE + body + path_len;
+    const embed_word body = 8; // fixed TREE_CONNECT request body (§2.2.9)
+    const embed_word total = PROTOCORE_SMB2_HEADER_SIZE + body + path_len;
     if (!buf || !path_utf16 || path_len == 0 || path_len > 0xFFFF || cap < total)
     {
         return 0;
@@ -527,7 +530,7 @@ size_t protocore_smb2_build_tree_connect(const uint8_t *work, uint8_t *buf, size
     return total;
 }
 
-embed_bool protocore_smb2_parse_tree_connect_response(const uint8_t *work, const uint8_t *msg, size_t len,
+embed_bool protocore_smb2_parse_tree_connect_response(const uint8_t *work, const uint8_t *msg, embed_word len,
                                                       Smb2TreeConnectResp *out)
 {
     if (!msg || !out)
@@ -557,13 +560,13 @@ embed_bool protocore_smb2_parse_tree_connect_response(const uint8_t *work, const
     return EMBED_TRUE;
 }
 
-size_t protocore_smb2_build_create(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
-                                   uint64_t session_id, uint32_t tree_id, uint32_t desired_access,
-                                   uint32_t share_access, uint32_t create_disposition, uint32_t create_options,
-                                   const uint8_t *name_utf16, size_t name_len)
+embed_word protocore_smb2_build_create(const uint8_t *work, uint8_t *buf, embed_word cap, uint64_t message_id,
+                                       uint64_t session_id, uint32_t tree_id, uint32_t desired_access,
+                                       uint32_t share_access, uint32_t create_disposition, uint32_t create_options,
+                                       const uint8_t *name_utf16, embed_word name_len)
 {
-    const size_t body = 56; // fixed CREATE request body (§2.2.13)
-    const size_t total = PROTOCORE_SMB2_HEADER_SIZE + body + name_len;
+    const embed_word body = 56; // fixed CREATE request body (§2.2.13)
+    const embed_word total = PROTOCORE_SMB2_HEADER_SIZE + body + name_len;
     if (!buf || !name_utf16 || name_len == 0 || name_len > 0xFFFF || cap < total)
     {
         return 0;
@@ -597,7 +600,7 @@ size_t protocore_smb2_build_create(const uint8_t *work, uint8_t *buf, size_t cap
     return total;
 }
 
-embed_bool protocore_smb2_parse_create_response(const uint8_t *work, const uint8_t *msg, size_t len,
+embed_bool protocore_smb2_parse_create_response(const uint8_t *work, const uint8_t *msg, embed_word len,
                                                 Smb2CreateResp *out)
 {
     if (!msg || !out)
@@ -628,11 +631,11 @@ embed_bool protocore_smb2_parse_create_response(const uint8_t *work, const uint8
     return EMBED_TRUE;
 }
 
-size_t protocore_smb2_build_close(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
-                                  uint64_t session_id, uint32_t tree_id, const uint8_t *file_id)
+embed_word protocore_smb2_build_close(const uint8_t *work, uint8_t *buf, embed_word cap, uint64_t message_id,
+                                      uint64_t session_id, uint32_t tree_id, const uint8_t *file_id)
 {
-    const size_t body = 24; // fixed CLOSE request body (§2.2.15), no variable buffer
-    const size_t total = PROTOCORE_SMB2_HEADER_SIZE + body;
+    const embed_word body = 24; // fixed CLOSE request body (§2.2.15), no variable buffer
+    const embed_word total = PROTOCORE_SMB2_HEADER_SIZE + body;
     if (!buf || !file_id || cap < total)
     {
         return 0;
@@ -648,7 +651,8 @@ size_t protocore_smb2_build_close(const uint8_t *work, uint8_t *buf, size_t cap,
     return total;
 }
 
-embed_bool protocore_smb2_parse_close_response(const uint8_t *work, const uint8_t *msg, size_t len, Smb2CloseResp *out)
+embed_bool protocore_smb2_parse_close_response(const uint8_t *work, const uint8_t *msg, embed_word len,
+                                               Smb2CloseResp *out)
 {
     if (!msg || !out)
     {
@@ -675,12 +679,12 @@ embed_bool protocore_smb2_parse_close_response(const uint8_t *work, const uint8_
     return EMBED_TRUE;
 }
 
-size_t protocore_smb2_build_read(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
-                                 uint64_t session_id, uint32_t tree_id, const uint8_t *file_id, uint32_t length,
-                                 uint64_t offset)
+embed_word protocore_smb2_build_read(const uint8_t *work, uint8_t *buf, embed_word cap, uint64_t message_id,
+                                     uint64_t session_id, uint32_t tree_id, const uint8_t *file_id, uint32_t length,
+                                     uint64_t offset)
 {
-    const size_t body = 48;                                     // fixed READ request body (§2.2.19)
-    const size_t total = PROTOCORE_SMB2_HEADER_SIZE + body + 1; // + a 1-byte buffer (StructureSize 49 convention)
+    const embed_word body = 48;                                     // fixed READ request body (§2.2.19)
+    const embed_word total = PROTOCORE_SMB2_HEADER_SIZE + body + 1; // + a 1-byte buffer (StructureSize 49 convention)
     if (!buf || !file_id || cap < total)
     {
         return 0;
@@ -704,7 +708,8 @@ size_t protocore_smb2_build_read(const uint8_t *work, uint8_t *buf, size_t cap, 
     return total;
 }
 
-embed_bool protocore_smb2_parse_read_response(const uint8_t *work, const uint8_t *msg, size_t len, Smb2ReadResp *out)
+embed_bool protocore_smb2_parse_read_response(const uint8_t *work, const uint8_t *msg, embed_word len,
+                                              Smb2ReadResp *out)
 {
     embed_bool ok = EMBED_FALSE;
     if (!msg || !out)
@@ -737,7 +742,7 @@ embed_bool protocore_smb2_parse_read_response(const uint8_t *work, const uint8_t
         out->data_len = 0;
         return EMBED_TRUE;
     }
-    // The peer gives the length. A sum with it can wrap where size_t has 32 bits, and the difference cannot.
+    // The peer gives the length. A sum with it can wrap where embed_word has 32 bits, and the difference cannot.
     if (data_off < PROTOCORE_SMB2_HEADER_SIZE || data_off > len || data_len > len - data_off)
     {
         ok = EMBED_FALSE; // data out of bounds - fail closed
@@ -748,13 +753,14 @@ embed_bool protocore_smb2_parse_read_response(const uint8_t *work, const uint8_t
     return EMBED_TRUE;
 }
 
-size_t protocore_smb2_build_write(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
-                                  uint64_t session_id, uint32_t tree_id, const uint8_t *file_id, const uint8_t *data,
-                                  size_t data_len, uint64_t offset)
+embed_word protocore_smb2_build_write(const uint8_t *work, uint8_t *buf, embed_word cap, uint64_t message_id,
+                                      uint64_t session_id, uint32_t tree_id, const uint8_t *file_id,
+                                      const uint8_t *data, embed_word data_len, uint64_t offset)
 {
-    const size_t body = 48; // fixed WRITE request body (§2.2.21)
-    const size_t total = PROTOCORE_SMB2_HEADER_SIZE + body + data_len;
-    if (!buf || !file_id || !data || data_len == 0 || data_len > 0xFFFFFFFF || cap < total)
+    const embed_word body = 48; // fixed WRITE request body (§2.2.21)
+    const embed_word total = PROTOCORE_SMB2_HEADER_SIZE + body + data_len;
+    if (!buf || !file_id || !data || data_len == 0 || cap < PROTOCORE_SMB2_HEADER_SIZE + body ||
+        data_len > cap - PROTOCORE_SMB2_HEADER_SIZE - body)
     {
         return 0;
     }
@@ -775,7 +781,8 @@ size_t protocore_smb2_build_write(const uint8_t *work, uint8_t *buf, size_t cap,
     return total;
 }
 
-embed_bool protocore_smb2_parse_write_response(const uint8_t *work, const uint8_t *msg, size_t len, Smb2WriteResp *out)
+embed_bool protocore_smb2_parse_write_response(const uint8_t *work, const uint8_t *msg, embed_word len,
+                                               Smb2WriteResp *out)
 {
     if (!msg || !out)
     {
@@ -813,23 +820,24 @@ embed_bool protocore_smb2_parse_write_response(const uint8_t *work, const uint8_
 
 // A MAC over @p len octets at @p msg, in the working set at @p crypto_work. The Signature is the first 16 octets at the
 // address that it returns.
-typedef const uint8_t *(*Smb2MacFn)(uint8_t *crypto_work, const uint8_t key[16], const uint8_t *msg, size_t len);
+typedef const uint8_t *(*Smb2MacFn)(uint8_t *crypto_work, const uint8_t key[16], const uint8_t *msg, embed_word len);
 
-static const uint8_t *mac_hmac_sha256(uint8_t *crypto_work, const uint8_t key[16], const uint8_t *msg, size_t len)
+static const uint8_t *mac_hmac_sha256(uint8_t *crypto_work, const uint8_t key[16], const uint8_t *msg, embed_word len)
 {
     sha256.hmac_begin(crypto_work, key, 16u);
     sha256.take(crypto_work, msg, len);
     return sha256.hmac_finish(crypto_work);
 }
 
-static const uint8_t *mac_aes_cmac(uint8_t *crypto_work, const uint8_t key[16], const uint8_t *msg, size_t len)
+static const uint8_t *mac_aes_cmac(uint8_t *crypto_work, const uint8_t key[16], const uint8_t *msg, embed_word len)
 {
     aes_cmac.begin(crypto_work, key);
     aes_cmac.take(crypto_work, msg, len);
     return aes_cmac.finish(crypto_work);
 }
 
-static void smb2_sign_framed(uint8_t *crypto_work, const uint8_t key[16], uint8_t *msg, size_t msg_len, Smb2MacFn mac)
+static void smb2_sign_framed(uint8_t *crypto_work, const uint8_t key[16], uint8_t *msg, embed_word msg_len,
+                             Smb2MacFn mac)
 {
     if (!key || !msg || msg_len < PROTOCORE_SMB2_HEADER_SIZE)
     {
@@ -844,10 +852,10 @@ static void smb2_sign_framed(uint8_t *crypto_work, const uint8_t key[16], uint8_
                .bytes = PROTOCORE_SMB2_SIGNATURE_LEN); // zero the Signature before the MAC
     const uint8_t *const tag = mac(crypto_work, key, msg, msg_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = msg + PROTOCORE_SMB2_SIGNATURE_OFF, .at = tag,
-               .size = (size_t)PROTOCORE_SMB2_SIGNATURE_LEN);
+               .size = (embed_word)PROTOCORE_SMB2_SIGNATURE_LEN);
 }
 
-static embed_bool smb2_verify_framed(uint8_t *crypto_work, const uint8_t key[16], uint8_t *msg, size_t msg_len,
+static embed_bool smb2_verify_framed(uint8_t *crypto_work, const uint8_t key[16], uint8_t *msg, embed_word msg_len,
                                      Smb2MacFn mac)
 {
     if (!key || !msg || msg_len < PROTOCORE_SMB2_HEADER_SIZE)
@@ -865,7 +873,8 @@ static embed_bool smb2_verify_framed(uint8_t *crypto_work, const uint8_t key[16]
     return span.eq(tag, received, PROTOCORE_SMB2_SIGNATURE_LEN);
 }
 
-void protocore_smb2_sign(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg, size_t msg_len)
+void protocore_smb2_sign(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg,
+                         embed_word msg_len)
 {
     (void)work;
 
@@ -873,7 +882,7 @@ void protocore_smb2_sign(const uint8_t *work, uint8_t *crypto_work, const uint8_
 }
 
 embed_bool protocore_smb2_verify(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg,
-                                 size_t msg_len)
+                                 embed_word msg_len)
 {
     (void)work;
 
@@ -881,7 +890,7 @@ embed_bool protocore_smb2_verify(const uint8_t *work, uint8_t *crypto_work, cons
 }
 
 void protocore_smb2_sign_cmac(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg,
-                              size_t msg_len)
+                              embed_word msg_len)
 {
     (void)work;
 
@@ -889,7 +898,7 @@ void protocore_smb2_sign_cmac(const uint8_t *work, uint8_t *crypto_work, const u
 }
 
 embed_bool protocore_smb2_verify_cmac(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg,
-                                      size_t msg_len)
+                                      embed_word msg_len)
 {
     (void)work;
 
@@ -898,7 +907,8 @@ embed_bool protocore_smb2_verify_cmac(const uint8_t *work, uint8_t *crypto_work,
 
 // The SP 800-108 KDF of MS-SMB2 sec 3.1.4.2 over the @p n bytes of @p fixed, in a borrow of the secure pool. A full
 // pool or a KDF that fails gives FALSE, and the caller uses no key.
-static embed_bool smb3_kdf(const uint8_t *session_key, const uint8_t *fixed, size_t n, uint8_t *out_key, size_t key_len)
+static embed_bool smb3_kdf(const uint8_t *session_key, const uint8_t *fixed, embed_word n, uint8_t *out_key,
+                           embed_word key_len)
 {
     uint8_t *const w = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_KDF_COUNTER_WORK_BYTES,
                                                                                 protocore_secure_owner());
@@ -925,7 +935,7 @@ embed_bool protocore_smb2_derive_signing_key(const uint8_t *work, const uint8_t 
     // first. The Label of MS-SMB2 sec 3.1.4.2 ends in its own NUL, and sizeof counts that NUL. The 0x00 after it is
     // the separator of SP800-108. Thus two NULs follow the label text, as Windows, Samba and impacket send it.
     uint8_t fixed[96];
-    size_t n = 0;
+    embed_word n = 0;
     if (dialect == (uint16_t)SMB2_DIALECT_0311)
     {
         if (!preauth)
@@ -963,10 +973,10 @@ embed_bool protocore_smb2_derive_signing_key(const uint8_t *work, const uint8_t 
 // hash; 3.0/3.0.2 use the fixed "ServerIn "/"ServerOut" contexts (label "SMB2AESCCM" even when the cipher is
 // GCM, per the spec).
 static embed_bool smb3_derive_cipher_key(const uint8_t session_key[16], uint16_t dialect, const uint8_t *preauth,
-                                         embed_bool c2s, size_t key_len, uint8_t *out_key)
+                                         embed_bool c2s, embed_word key_len, uint8_t *out_key)
 {
     uint8_t fixed[96];
-    size_t n = 0;
+    embed_word n = 0;
     if (dialect == (uint16_t)SMB2_DIALECT_0311)
     {
         if (!preauth)
@@ -1003,7 +1013,7 @@ static embed_bool smb3_derive_cipher_key(const uint8_t session_key[16], uint16_t
 }
 
 embed_bool protocore_smb2_derive_encryption_keys(const uint8_t *work, const uint8_t *session_key, uint16_t dialect,
-                                                 const uint8_t *preauth, size_t key_len, uint8_t *out_c2s,
+                                                 const uint8_t *preauth, embed_word key_len, uint8_t *out_c2s,
                                                  uint8_t *out_s2c)
 {
     (void)work;
@@ -1055,13 +1065,14 @@ static embed_bool smb3_run(uint16_t cipher, const uint8_t *key, const AeadRecord
     return done;
 }
 
-size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_t *key, const uint8_t *nonce,
-                              uint64_t session_id, const uint8_t *msg, size_t msg_len, uint8_t *out, size_t out_cap)
+embed_word protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_t *key, const uint8_t *nonce,
+                                  uint64_t session_id, const uint8_t *msg, embed_word msg_len, uint8_t *out,
+                                  embed_word out_cap)
 {
     (void)work;
 
-    const size_t key_len = protocore_smb2_cipher_key_len(cipher);
-    const size_t nonce_len = protocore_smb2_cipher_nonce_len(cipher);
+    const embed_word key_len = protocore_smb2_cipher_key_len(cipher);
+    const embed_word nonce_len = protocore_smb2_cipher_nonce_len(cipher);
     // The two length tables name the same ciphers. Thus a cipher with a key length has a nonce length.
     if (!key || !nonce || !msg || !out || key_len == 0 || out_cap < PROTOCORE_SMB2_TRANSFORM_HDR_LEN + msg_len)
     {
@@ -1100,13 +1111,13 @@ size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_
     return PROTOCORE_SMB2_TRANSFORM_HDR_LEN + msg_len;
 }
 
-size_t protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_t *key, const uint8_t *in,
-                              size_t in_len, uint8_t *out, size_t out_cap)
+embed_word protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_t *key, const uint8_t *in,
+                                  embed_word in_len, uint8_t *out, embed_word out_cap)
 {
     (void)work;
 
-    const size_t key_len = protocore_smb2_cipher_key_len(cipher);
-    const size_t nonce_len = protocore_smb2_cipher_nonce_len(cipher);
+    const embed_word key_len = protocore_smb2_cipher_key_len(cipher);
+    const embed_word nonce_len = protocore_smb2_cipher_nonce_len(cipher);
     // The two length tables name the same ciphers. Thus a cipher with a key length has a nonce length.
     if (!key || !in || !out || key_len == 0 || in_len < PROTOCORE_SMB2_TRANSFORM_HDR_LEN)
     {
@@ -1117,7 +1128,7 @@ size_t protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_
     {
         return 0;
     }
-    size_t ct_len = in_len - PROTOCORE_SMB2_TRANSFORM_HDR_LEN;
+    embed_word ct_len = in_len - PROTOCORE_SMB2_TRANSFORM_HDR_LEN;
     if ((uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = in + 36, .width = MMGR_ENDIAN_32) !=
             (uint32_t)ct_len ||
         out_cap < ct_len) // OriginalMessageSize must match

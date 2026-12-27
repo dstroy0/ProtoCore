@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -60,7 +60,7 @@ void protocore_wifi_sniffer_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *frame = WifiSnifferV.parse_args.frame;
-    size_t len = WifiSnifferV.parse_args.len;
+    embed_word len = WifiSnifferV.parse_args.len;
     WifiFrame *out = WifiSnifferV.parse_args.out;
 
     if (!frame || !out || len < 10) // FrameControl(2) + Duration(2) + Address1(6)

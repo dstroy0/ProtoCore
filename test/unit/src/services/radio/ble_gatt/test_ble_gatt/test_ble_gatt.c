@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Bluetooth ATT codec and the GATT characteristic bridge
@@ -41,7 +41,7 @@ void test_core_spec_att_pdu_layout(void)
 
     // Read Request: [0x0A][handle:2]
     static const uint8_t READ_REQ[] = {0x0A, 0x34, 0x12};
-    size_t ble_gatt_n = BleGatt.att_read_req(ble_gatt_work, 0x1234, out, sizeof(out));
+    embed_word ble_gatt_n = BleGatt.att_read_req(ble_gatt_work, 0x1234, out, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(sizeof(READ_REQ), ble_gatt_n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(READ_REQ, out, sizeof(READ_REQ));
 
@@ -87,7 +87,7 @@ void test_core_spec_opcode_values(void)
     // high bits clear.
     static const uint8_t OPS[] = {ATT_OP_ERROR_RSP, ATT_OP_READ_REQ,  ATT_OP_READ_RSP,
                                   ATT_OP_WRITE_REQ, ATT_OP_WRITE_RSP, ATT_OP_HANDLE_VALUE_NTF};
-    for (size_t i = 0; i < sizeof(OPS); i++)
+    for (embed_word i = 0; i < sizeof(OPS); i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x00, OPS[i] & 0xC0);
     }
@@ -108,7 +108,7 @@ void test_core_spec_characteristic_property_bits(void)
     static const uint8_t BITS[] = {GATT_PROP_READ, GATT_PROP_WRITE_NR, GATT_PROP_WRITE, GATT_PROP_NOTIFY,
                                    GATT_PROP_INDICATE};
     uint8_t seen = 0;
-    for (size_t i = 0; i < sizeof(BITS); i++)
+    for (embed_word i = 0; i < sizeof(BITS); i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0, seen & BITS[i]);
         seen = (uint8_t)(seen | BITS[i]);
@@ -123,8 +123,8 @@ void test_build_parse_round_trip(void)
     static const uint8_t VAL[2] = {0x01, 0x02};
     AttPdu p;
 
-    size_t ble_gatt_n = BleGatt.att_write_req(ble_gatt_work, 0x0031, VAL, sizeof(VAL), pdu, sizeof(pdu));
-    size_t n = ble_gatt_n;
+    embed_word ble_gatt_n = BleGatt.att_write_req(ble_gatt_work, 0x0031, VAL, sizeof(VAL), pdu, sizeof(pdu));
+    embed_word n = ble_gatt_n;
     embed_bool ble_gatt_ok = BleGatt.att_parse(ble_gatt_work, pdu, n, &p);
     TEST_ASSERT_TRUE(ble_gatt_ok);
     TEST_ASSERT_EQUAL_HEX8(ATT_OP_WRITE_REQ, p.opcode);
@@ -243,7 +243,7 @@ void test_builders_fail_closed(void)
     uint8_t out[16];
     static const uint8_t VAL[3] = {1, 2, 3};
 
-    size_t ble_gatt_n = BleGatt.att_read_req(ble_gatt_work, 0x0025, out, 2);
+    embed_word ble_gatt_n = BleGatt.att_read_req(ble_gatt_work, 0x0025, out, 2);
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
     ble_gatt_n = BleGatt.att_read_req(ble_gatt_work, 0x0025, NULL, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
@@ -288,8 +288,8 @@ void test_characteristic_table_json(void)
     static const GattChar CHARS[2] = {{0x0025, 0x2A37, GATT_PROP_READ | GATT_PROP_NOTIFY},
                                       {0x0031, 0x2A6E, GATT_PROP_READ}};
     char out[160];
-    size_t ble_gatt_n = BleGatt.char_json(ble_gatt_work, CHARS, 2, out, sizeof(out));
-    const size_t n = ble_gatt_n;
+    embed_word ble_gatt_n = BleGatt.char_json(ble_gatt_work, CHARS, 2, out, sizeof(out));
+    const embed_word n = ble_gatt_n;
     TEST_ASSERT_EQUAL_STRING(
         "[{\"handle\":37,\"uuid\":\"0x2a37\",\"props\":18},{\"handle\":49,\"uuid\":\"0x2a6e\",\"props\":2}]", out);
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX), n);
@@ -313,7 +313,7 @@ void test_characteristic_table_json_fails_closed(void)
     static const GattChar CHARS[2] = {{0x0025, 0x2A37, GATT_PROP_READ | GATT_PROP_NOTIFY},
                                       {0x0031, 0x2A6E, GATT_PROP_READ}};
     char tiny[8];
-    size_t ble_gatt_n = BleGatt.char_json(ble_gatt_work, CHARS, 2, tiny, sizeof(tiny));
+    embed_word ble_gatt_n = BleGatt.char_json(ble_gatt_work, CHARS, 2, tiny, sizeof(tiny));
     TEST_ASSERT_EQUAL_size_t(0, ble_gatt_n);
 
     char out[64];

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -55,7 +55,7 @@ EMBED_BEGIN_DECLS
 #define NTS_EF_AUTH_AND_ENCRYPTED 0x0404
 
 /** @brief One record surfaced by protocore_nts_ke_parse. */
-typedef void (*protocore_nts_ke_cb)(embed_bool critical, uint16_t type, const uint8_t *body, size_t body_len,
+typedef void (*protocore_nts_ke_cb)(embed_bool critical, uint16_t type, const uint8_t *body, embed_word body_len,
                                     void *arg);
 
 /** @brief What ke_record takes: critical, type, body, body_len, out, ... */
@@ -64,23 +64,23 @@ typedef struct
     embed_bool critical;
     uint16_t type;
     const uint8_t *body;
-    size_t body_len;
+    embed_word body_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } NtsKeRecordArgs;
 
 /** @brief What ke_request takes: out, cap. */
 typedef struct
 {
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } NtsKeRequestArgs;
 
 /** @brief What ke_parse takes: buf, len, cb, arg. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     protocore_nts_ke_cb cb;
     void *arg;
 } NtsKeParseArgs;
@@ -90,27 +90,27 @@ typedef struct
 {
     uint16_t field_type;  ///< the NTS_EF_* type
     const uint8_t *value; ///< the field value (may be null when value_len == 0)
-    size_t value_len;     ///< value length
+    embed_word value_len; ///< value length
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } NtsEfArgs;
 
 /** @brief What ef_unique_id takes: nonce, nonce_len, out, cap. */
 typedef struct
 {
     const uint8_t *nonce;
-    size_t nonce_len;
+    embed_word nonce_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } NtsEfUniqueIdArgs;
 
 /** @brief What ef_cookie takes: cookie, cookie_len, out, cap. */
 typedef struct
 {
     const uint8_t *cookie;
-    size_t cookie_len;
+    embed_word cookie_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } NtsEfCookieArgs;
 
 /** @brief RFC 8915 sec 5.1 TLS exporter label + per-direction context (C2S = 0x0000_0001_00, S2C = ..01). */
@@ -174,7 +174,7 @@ typedef struct
     NtsEfUniqueIdArgs ef_unique_id_args;
     NtsEfCookieArgs ef_cookie_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } NtsVars;
 
 /** @brief The operands and the outcome. */

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,9 +22,9 @@
 EMBED_BEGIN_DECLS
 
 // Write the 7 octet frame header at buf: type, channel, payload size (sec 4.2.3). Returns 7.
-static size_t write_frame_header(uint8_t *buf, uint8_t type, uint16_t channel, uint32_t size)
+static embed_word write_frame_header(uint8_t *buf, uint8_t type, uint16_t channel, uint32_t size)
 {
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = type;
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = channel, .width = MMGR_ENDIAN_16);
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = size, .width = MMGR_ENDIAN_32);
@@ -47,25 +47,25 @@ void protocore_amqp_protocol_header(const uint8_t *work)
     AmqpV.ok = EMBED_TRUE;
 }
 
-// One frame: header, ns->payload, frame-end (sec 4.2.3). The size field is a long-uint. Thus a
-// payload wider than 32 bits has no size to write.
+// One frame: header, ns->payload, frame-end (sec 4.2.3). The size field is a long-uint, and an
+// embed_word fits it. The builder refuses a payload that makes the sum of the frame wrap.
 void protocore_amqp_build_frame(const uint8_t *work)
 {
     (void)work;
     AmqpV.n = 0;
     AmqpV.ok = EMBED_FALSE;
     uint8_t *buf = AmqpV.out.buf;
-    const size_t payload_len = AmqpV.payload.len;
-    if (!buf || (payload_len && !AmqpV.payload.data) || payload_len > 0xFFFFFFFFu)
+    const embed_word payload_len = AmqpV.payload.len;
+    if (!buf || (payload_len && !AmqpV.payload.data) || payload_len > PROTOCORE_WORD_MAX - AMQP_FRAME_OVERHEAD)
     {
         return;
     }
-    size_t total = AMQP_FRAME_OVERHEAD + payload_len;
+    embed_word total = AMQP_FRAME_OVERHEAD + payload_len;
     if (total > AmqpV.out.cap)
     {
         return;
     }
-    size_t p = write_frame_header(buf, AmqpV.frame.type, AmqpV.frame.channel, (uint32_t)payload_len);
+    embed_word p = write_frame_header(buf, AmqpV.frame.type, AmqpV.frame.channel, (uint32_t)payload_len);
     if (payload_len)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + p, .src = AmqpV.payload.data, .bytes = payload_len);
@@ -84,18 +84,18 @@ void protocore_amqp_build_method(const uint8_t *work)
     AmqpV.n = 0;
     AmqpV.ok = EMBED_FALSE;
     uint8_t *buf = AmqpV.out.buf;
-    const size_t args_len = AmqpV.method.args_len;
-    if (!buf || (args_len && !AmqpV.method.args))
+    const embed_word args_len = AmqpV.method.args_len;
+    if (!buf || (args_len && !AmqpV.method.args) || args_len > PROTOCORE_WORD_MAX - AMQP_FRAME_OVERHEAD - 4u)
     {
         return;
     }
-    size_t payload_len = 4 + args_len; // class-id(2) + method-id(2) + arguments
-    size_t total = AMQP_FRAME_OVERHEAD + payload_len;
+    embed_word payload_len = 4 + args_len; // class-id(2) + method-id(2) + arguments
+    embed_word total = AMQP_FRAME_OVERHEAD + payload_len;
     if (total > AmqpV.out.cap)
     {
         return;
     }
-    size_t p = write_frame_header(buf, AMQP_FRAME_METHOD, AmqpV.frame.channel, (uint32_t)payload_len);
+    embed_word p = write_frame_header(buf, AMQP_FRAME_METHOD, AmqpV.frame.channel, (uint32_t)payload_len);
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = AmqpV.method.class_id,
                     .width = MMGR_ENDIAN_16);
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = AmqpV.method.method_id,
@@ -118,18 +118,18 @@ void protocore_amqp_build_content_header(const uint8_t *work)
     AmqpV.n = 0;
     AmqpV.ok = EMBED_FALSE;
     uint8_t *buf = AmqpV.out.buf;
-    const size_t list_len = AmqpV.content.property_list_len;
-    if (!buf || (list_len && !AmqpV.content.property_list))
+    const embed_word list_len = AmqpV.content.property_list_len;
+    if (!buf || (list_len && !AmqpV.content.property_list) || list_len > PROTOCORE_WORD_MAX - AMQP_FRAME_OVERHEAD - 14u)
     {
         return;
     }
-    size_t payload_len = 2 + 2 + 8 + 2 + list_len; // class-id + weight + body-size + flags + list
-    size_t total = AMQP_FRAME_OVERHEAD + payload_len;
+    embed_word payload_len = 2 + 2 + 8 + 2 + list_len; // class-id + weight + body-size + flags + list
+    embed_word total = AMQP_FRAME_OVERHEAD + payload_len;
     if (total > AmqpV.out.cap)
     {
         return;
     }
-    size_t p = write_frame_header(buf, AMQP_FRAME_HEADER, AmqpV.frame.channel, (uint32_t)payload_len);
+    embed_word p = write_frame_header(buf, AMQP_FRAME_HEADER, AmqpV.frame.channel, (uint32_t)payload_len);
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = AmqpV.content.class_id,
                     .width = MMGR_ENDIAN_16);
     p += EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = buf + p, .val = 0, .width = MMGR_ENDIAN_16);
@@ -158,7 +158,7 @@ void protocore_amqp_build_heartbeat(const uint8_t *work)
     {
         return;
     }
-    size_t p = write_frame_header(AmqpV.out.buf, AMQP_FRAME_HEARTBEAT, 0, 0);
+    embed_word p = write_frame_header(AmqpV.out.buf, AMQP_FRAME_HEARTBEAT, 0, 0);
     AmqpV.out.buf[p++] = AMQP_FRAME_END;
     AmqpV.n = p;
     AmqpV.ok = EMBED_TRUE;
@@ -172,13 +172,13 @@ void protocore_amqp_parse_frame(const uint8_t *work)
     AmqpV.ok = EMBED_FALSE;
     AmqpV.consumed = 0;
     const uint8_t *buf = AmqpV.in.buf;
-    const size_t len = AmqpV.in.len;
+    const embed_word len = AmqpV.in.len;
     if (!buf || len < AMQP_FRAME_OVERHEAD)
     {
         return;
     }
     uint32_t size = (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 3, .width = MMGR_ENDIAN_32);
-    // Compared against the remaining capacity without adding. Thus a 32-bit size_t cannot wrap
+    // Compared against the remaining capacity without adding. Thus a 32-bit embed_word cannot wrap
     // computing 8 + size and let a peer-controlled size past the bound.
     if (size > len - AMQP_FRAME_OVERHEAD)
     {
@@ -192,7 +192,7 @@ void protocore_amqp_parse_frame(const uint8_t *work)
     AmqpV.frame.channel = (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = buf + 1, .width = MMGR_ENDIAN_16);
     AmqpV.payload.data = buf + 7;
     AmqpV.payload.len = size;
-    AmqpV.consumed = AMQP_FRAME_OVERHEAD + (size_t)size;
+    AmqpV.consumed = AMQP_FRAME_OVERHEAD + (embed_word)size;
     AmqpV.ok = EMBED_TRUE;
 }
 
@@ -202,7 +202,7 @@ void protocore_amqp_parse_method(const uint8_t *work)
     (void)work;
     AmqpV.ok = EMBED_FALSE;
     const uint8_t *payload = AmqpV.payload.data;
-    const size_t payload_len = AmqpV.payload.len;
+    const embed_word payload_len = AmqpV.payload.len;
     if (!payload || payload_len < 4)
     {
         return;

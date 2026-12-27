@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PROFIBUS-DP FDL telegram codec (services/fieldbus/profibus/profibus.h).
@@ -61,11 +61,11 @@ static int popcount8(uint8_t v)
 
 // Flip each bit of each octet in turn; a telegram with one corrupted bit must never parse. PROFIBUS
 // FDL has a Hamming distance of 4 [TF]. Thus the check always detects a single-bit error.
-static void every_single_bit_flip_is_refused(const uint8_t *frame, size_t len)
+static void every_single_bit_flip_is_refused(const uint8_t *frame, embed_word len)
 {
     uint8_t f[16];
     PbTelegram t;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         for (int b = 0; b < 8; b++)
         {
@@ -120,7 +120,7 @@ void test_delimiters_and_their_hamming_distance(void)
 void test_frame_control_function_codes(void)
 {
     static const uint8_t REQUESTS[3] = {PB_FC_REQUEST_FDL_STATUS, PB_FC_SRD_LOW, PB_FC_SRD_HIGH};
-    for (size_t i = 0; i < sizeof(REQUESTS); i++)
+    for (embed_word i = 0; i < sizeof(REQUESTS); i++)
     {
         TEST_ASSERT_EQUAL_HEX8(0x00, (uint8_t)(REQUESTS[i] & 0x80u));
         TEST_ASSERT_EQUAL_HEX8(0x40, (uint8_t)(REQUESTS[i] & 0x40u));
@@ -360,13 +360,13 @@ void test_frame_control_macros_build_the_derived_telegrams(void)
 void test_sd2_length_field_across_the_range(void)
 {
     static uint8_t data[246];
-    for (size_t i = 0; i < sizeof(data); i++)
+    for (embed_word i = 0; i < sizeof(data); i++)
     {
         data[i] = (uint8_t)(i * 3 + 1);
     }
     uint8_t out[300];
 
-    for (size_t dl = 1; dl <= sizeof(data); dl++)
+    for (embed_word dl = 1; dl <= sizeof(data); dl++)
     {
         ProfibusV.build_sd2_args.da = 0x03;
         ProfibusV.build_sd2_args.sa = 0x02;
@@ -376,7 +376,7 @@ void test_sd2_length_field_across_the_range(void)
         ProfibusV.build_sd2_args.out = out;
         ProfibusV.build_sd2_args.cap = sizeof(out);
         Profibus.build_sd2(profibus_work);
-        size_t n = ProfibusV.n;
+        embed_word n = ProfibusV.n;
         TEST_ASSERT_EQUAL_UINT(9u + dl, n);
         TEST_ASSERT_EQUAL_HEX8((uint8_t)(3 + dl), out[1]);
         TEST_ASSERT_EQUAL_HEX8(out[1], out[2]);
@@ -483,7 +483,7 @@ void test_parse_refuses_a_truncated_telegram(void)
 {
     PbTelegram t;
     static const uint8_t SD2[13] = {0x68, 0x07, 0x07, 0x68, 0x05, 0x02, 0x6C, 0x11, 0x22, 0x33, 0x44, 0x1D, 0x16};
-    for (size_t n = 0; n < sizeof(SD2); n++)
+    for (embed_word n = 0; n < sizeof(SD2); n++)
     {
         ProfibusV.parse_args.frame = SD2;
         ProfibusV.parse_args.len = n;
@@ -492,7 +492,7 @@ void test_parse_refuses_a_truncated_telegram(void)
         TEST_ASSERT_FALSE(ProfibusV.ok);
     }
     static const uint8_t SD3[14] = {0xA2, 0x05, 0x02, 0x7D, 1, 2, 3, 4, 5, 6, 7, 8, 0xA8, 0x16};
-    for (size_t n = 0; n < sizeof(SD3); n++)
+    for (embed_word n = 0; n < sizeof(SD3); n++)
     {
         ProfibusV.parse_args.frame = SD3;
         ProfibusV.parse_args.len = n;
@@ -520,7 +520,7 @@ void test_builders_refuse_a_short_buffer(void)
     static const uint8_t EIGHT[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     static const uint8_t PDU[4] = {0x11, 0x22, 0x33, 0x44};
 
-    for (size_t cap = 0; cap < 6; cap++)
+    for (embed_word cap = 0; cap < 6; cap++)
     {
         ProfibusV.build_sd1_args.da = 0x03;
         ProfibusV.build_sd1_args.sa = 0x02;
@@ -530,7 +530,7 @@ void test_builders_refuse_a_short_buffer(void)
         Profibus.build_sd1(profibus_work);
         TEST_ASSERT_EQUAL_UINT(0u, ProfibusV.n);
     }
-    for (size_t cap = 0; cap < 13; cap++)
+    for (embed_word cap = 0; cap < 13; cap++)
     {
         ProfibusV.build_sd2_args.da = 0x05;
         ProfibusV.build_sd2_args.sa = 0x02;
@@ -542,7 +542,7 @@ void test_builders_refuse_a_short_buffer(void)
         Profibus.build_sd2(profibus_work);
         TEST_ASSERT_EQUAL_UINT(0u, ProfibusV.n);
     }
-    for (size_t cap = 0; cap < 14; cap++)
+    for (embed_word cap = 0; cap < 14; cap++)
     {
         ProfibusV.build_sd3_args.da = 0x05;
         ProfibusV.build_sd3_args.sa = 0x02;
@@ -613,7 +613,7 @@ void test_address_octets_round_trip(void)
         ProfibusV.build_sd1_args.out = out;
         ProfibusV.build_sd1_args.cap = sizeof(out);
         Profibus.build_sd1(profibus_work);
-        size_t n = ProfibusV.n;
+        embed_word n = ProfibusV.n;
         TEST_ASSERT_EQUAL_UINT(6u, n);
         ProfibusV.parse_args.frame = out;
         ProfibusV.parse_args.len = n;

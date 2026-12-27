@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,7 +28,7 @@ static embed_bool head_field_of_connection(const HttpHeadCursor *cursor)
     static const struct
     {
         const char *name;
-        size_t len;
+        embed_word len;
     } FIELDS[] = {
         {"connection", sizeof("connection") - 1u},
         {"keep-alive", sizeof("keep-alive") - 1u},
@@ -36,7 +36,7 @@ static embed_bool head_field_of_connection(const HttpHeadCursor *cursor)
         {"transfer-encoding", sizeof("transfer-encoding") - 1u},
         {"upgrade", sizeof("upgrade") - 1u},
     };
-    for (size_t index = 0; index < sizeof(FIELDS) / sizeof(FIELDS[0]); index++)
+    for (embed_word index = 0; index < sizeof(FIELDS) / sizeof(FIELDS[0]); index++)
     {
         if (cursor->name_len == FIELDS[index].len &&
             EMBED_CALL(memor.cmp, MemoriaCfg, .src = cursor->name, .other = FIELDS[index].name,
@@ -49,25 +49,25 @@ static embed_bool head_field_of_connection(const HttpHeadCursor *cursor)
 }
 
 // Take the field of the line into the cursor. A line with no name, or with a name that is too long, is malformed.
-static embed_bool head_line_take(HttpHeadCursor *cursor, const char *line, size_t line_len)
+static embed_bool head_line_take(HttpHeadCursor *cursor, const char *line, embed_word line_len)
 {
     // Explicit cast gives the found octet its type
     const char *const colon =
         (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = line_len, .val = (uint8_t)':');
-    if (colon == NULL || colon == line || (size_t)(colon - line) > sizeof(cursor->name))
+    if (colon == NULL || colon == line || (embed_word)(colon - line) > sizeof(cursor->name))
     {
         return EMBED_FALSE;
     }
-    cursor->name_len = (size_t)(colon - line);
-    for (size_t index = 0; index < cursor->name_len; index++)
+    cursor->name_len = (embed_word)(colon - line);
+    for (embed_word index = 0; index < cursor->name_len; index++)
     {
         // Explicit casts between the octet and its character
         cursor->name[index] = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (uint8_t)line[index]);
     }
     // The space around a value is no part of it (RFC 9110 sec 5.5).
     const char *const rest = colon + 1;
-    const size_t rest_len = line_len - cursor->name_len - 1u;
-    const size_t before = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = rest, .cap = rest_len, .other = " \t");
+    const embed_word rest_len = line_len - cursor->name_len - 1u;
+    const embed_word before = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = rest, .cap = rest_len, .other = " \t");
     cursor->value = rest + before;
     cursor->value_len = rest_len - before;
     cursor->value_len -=
@@ -88,7 +88,7 @@ HttpHeadStep protocore_http_head_next(HttpHeadCursor *cursor)
         {
             return HTTP_HEAD_MALFORMED;
         }
-        const size_t line_len = (size_t)(end - line);
+        const embed_word line_len = (embed_word)(end - line);
         cursor->at += line_len + sizeof("\r\n") - 1u;
         if (first)
         {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -292,10 +292,10 @@ static bool scope_link()
     return g_scope_cid >= 0;
 }
 
-static bool scpi_send(const char *header, const char *const *args, size_t argc)
+static bool scpi_send(const char *header, const char *const *args, embed_word argc)
 {
     char line[128];
-    size_t n = protocore_scpi_build(line, sizeof(line), header, args, argc);
+    embed_word n = protocore_scpi_build(line, sizeof(line), header, args, argc);
     if (!n)
     {
         return false;
@@ -304,9 +304,9 @@ static bool scpi_send(const char *header, const char *const *args, size_t argc)
 }
 
 /** @brief Read up to the next '\n' into buf (NUL-terminated). Bounded by timeout_ms. */
-static size_t scpi_read_line(char *buf, size_t cap, uint32_t timeout_ms)
+static embed_word scpi_read_line(char *buf, embed_word cap, uint32_t timeout_ms)
 {
-    size_t total = 0;
+    embed_word total = 0;
     uint32_t start = protocore_millis();
     while (protocore_millis() - start < timeout_ms && total + 1 < cap)
     {
@@ -315,7 +315,7 @@ static size_t scpi_read_line(char *buf, size_t cap, uint32_t timeout_ms)
             pcdelay(2);
             continue;
         }
-        size_t n = protocore_client_read(g_scope_cid, (uint8_t *)buf + total, cap - 1 - total);
+        embed_word n = protocore_client_read(g_scope_cid, (uint8_t *)buf + total, cap - 1 - total);
         total += n;
         if (n && buf[total - 1] == '\n')
         {
@@ -327,9 +327,10 @@ static size_t scpi_read_line(char *buf, size_t cap, uint32_t timeout_ms)
 }
 
 /** @brief Read an IEEE 488.2 arbitrary block (#<n><len><data>) into buf; *data points into buf. */
-static bool scpi_read_block(uint8_t *buf, size_t cap, const uint8_t **data, size_t *data_len, uint32_t timeout_ms)
+static bool scpi_read_block(uint8_t *buf, embed_word cap, const uint8_t **data, embed_word *data_len,
+                            uint32_t timeout_ms)
 {
-    size_t total = 0;
+    embed_word total = 0;
     uint32_t start = protocore_millis();
     while (protocore_millis() - start < timeout_ms && total < cap)
     {
@@ -339,7 +340,7 @@ static bool scpi_read_block(uint8_t *buf, size_t cap, const uint8_t **data, size
             continue;
         }
         total += protocore_client_read(g_scope_cid, buf + total, cap - total);
-        size_t consumed = 0;
+        embed_word consumed = 0;
         if (protocore_scpi_parse_block(buf, total, data, data_len, &consumed))
         {
             return true;
@@ -355,7 +356,7 @@ static bool scpi_query_number(const char *header, double *out)
         return false;
     }
     char line[64];
-    size_t n = scpi_read_line(line, sizeof(line), 2000);
+    embed_word n = scpi_read_line(line, sizeof(line), 2000);
     return n && protocore_scpi_parse_number(line, n, out);
 }
 
@@ -371,7 +372,7 @@ static bool scpi_wait_opc(uint32_t timeout_ms)
             return false;
         }
         char line[16];
-        size_t n = scpi_read_line(line, sizeof(line), 500);
+        embed_word n = scpi_read_line(line, sizeof(line), 500);
         bool v = false;
         if (n && protocore_scpi_parse_bool(line, n, &v) && v)
         {
@@ -411,7 +412,7 @@ static void pull_one_record()
 
     scpi_send(SCPI_WAVE_DATA_Q, nullptr, 0);
     const uint8_t *data = nullptr;
-    size_t data_len = 0;
+    embed_word data_len = 0;
     if (!scpi_read_block(g_wave_buf, sizeof(g_wave_buf), &data, &data_len, 8000))
     {
         return;
@@ -668,10 +669,10 @@ static bool ad9238_bringup()
     digitalWrite(AD9238_CS_PIN, HIGH);
     SPISettings settings(1000000, MSBFIRST, SPI_MODE0); // config port only - well under any SCLK max
 
-    auto xfer = [&](const uint8_t *out, size_t n, uint8_t *in) {
+    auto xfer = [&](const uint8_t *out, embed_word n, uint8_t *in) {
         SPI.beginTransaction(settings);
         digitalWrite(AD9238_CS_PIN, LOW);
-        for (size_t i = 0; i < n; i++)
+        for (embed_word i = 0; i < n; i++)
         {
             uint8_t rx = SPI.transfer(out[i]);
             if (in)

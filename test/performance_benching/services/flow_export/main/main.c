@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the flow-record export codec (services/net/flow_export):
@@ -27,7 +27,7 @@
 // single call so it can be dropped straight into DBENCH_OP as one "build a message" operation
 // (mirrors test_ipfix_message_bytes / test_v9_count_and_padding in test_flow_export.cpp).
 
-static size_t build_ipfix_message(uint8_t *buf, size_t cap)
+static embed_word build_ipfix_message(uint8_t *buf, embed_word cap)
 {
     static const FlowFieldSpecifier fields[] = {{8, 4}, {12, 4}}; // sourceIPv4Address, destinationIPv4Address
     static const uint8_t rec[] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
@@ -67,7 +67,7 @@ static size_t build_ipfix_message(uint8_t *buf, size_t cap)
     return FlowExportV.n; // 44 octets
 }
 
-static size_t build_v9_message(uint8_t *buf, size_t cap)
+static embed_word build_v9_message(uint8_t *buf, embed_word cap)
 {
     static const FlowFieldSpecifier fields[] = {{1, 4}, {10, 2}}; // a record of 6 octets
     static const uint8_t rec[] = {0x00, 0x00, 0x00, 0x64, 0x00, 0x07};
@@ -148,7 +148,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("flow_export");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         FlowExportV.v5.header = &h;
         FlowExportV.v5.record = &r;
         FlowExportV.out.buf = hdr_buf;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the CANopen (CiA 301) message codec (services/fieldbus/canopen/canopen.h).
@@ -110,7 +110,7 @@ void test_sdo_expedited_download_encodes_the_unused_octet_count(void)
         {4, 0x23}, // n = 0
     };
     static const uint8_t DATA[4] = {0x11, 0x22, 0x33, 0x44};
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         CanFrame f;
         CanopenV.build_sdo_write_args.out = &f;
@@ -950,7 +950,7 @@ void test_each_builder_refuses_no_frame_and_a_bad_node(void)
         embed_bool ok;
     } calls[] = {
         {NULL, 5u, EMBED_FALSE}, {&frame, 0u, EMBED_FALSE}, {&frame, 128u, EMBED_FALSE}, {&frame, 127u, EMBED_TRUE}};
-    for (size_t k = 0u; k < sizeof(calls) / sizeof(calls[0]); k++)
+    for (embed_word k = 0u; k < sizeof(calls) / sizeof(calls[0]); k++)
     {
         CanFrame *const out = calls[k].out;
         const uint8_t node = calls[k].node;
@@ -979,7 +979,7 @@ void test_each_builder_refuses_no_frame_and_a_bad_node(void)
             Canopen.build_sdo_download_segment,
             Canopen.build_sdo_upload_segment_req,
         };
-        for (size_t b = 0u; b < sizeof(builders) / sizeof(builders[0]); b++)
+        for (embed_word b = 0u; b < sizeof(builders) / sizeof(builders[0]); b++)
         {
             builders[b](canopen_work);
             TEST_ASSERT_EQUAL(calls[k].ok, CanopenV.ok);
@@ -998,7 +998,7 @@ void test_each_builder_refuses_a_bad_payload(void)
         {.out = &frame, .pdo_num = 0u, .node_id = 1u, .data = DATA, .len = 1u},
         {.out = &frame, .pdo_num = 5u, .node_id = 1u, .data = DATA, .len = 1u},
     };
-    for (size_t k = 0u; k < sizeof(pdos) / sizeof(pdos[0]); k++)
+    for (embed_word k = 0u; k < sizeof(pdos) / sizeof(pdos[0]); k++)
     {
         CanopenV.build_tpdo_args = pdos[k];
         Canopen.build_tpdo(canopen_work);
@@ -1009,7 +1009,7 @@ void test_each_builder_refuses_a_bad_payload(void)
         const uint8_t *data;
         uint8_t len;
     } writes[] = {{NULL, 4u}, {DATA, 0u}, {DATA, 8u}};
-    for (size_t k = 0u; k < sizeof(writes) / sizeof(writes[0]); k++)
+    for (embed_word k = 0u; k < sizeof(writes) / sizeof(writes[0]); k++)
     {
         CanopenV.build_sdo_write_args =
             (CanopenBuildSdoWriteArgs){.out = &frame, .node_id = 1u, .data = writes[k].data, .len = writes[k].len};
@@ -1052,7 +1052,7 @@ static void decoders_say(const CanFrame *frame, const embed_bool want[5])
     CanopenV.parse_sdo_segment_args = (CanopenParseSdoSegmentArgs){.f = frame};
     void (*const decoders[])(const uint8_t *) = {Canopen.parse_emcy, Canopen.parse_heartbeat, Canopen.parse_time,
                                                  Canopen.parse_sdo_response, Canopen.parse_sdo_segment};
-    for (size_t k = 0u; k < sizeof(decoders) / sizeof(decoders[0]); k++)
+    for (embed_word k = 0u; k < sizeof(decoders) / sizeof(decoders[0]); k++)
     {
         decoders[k](canopen_work);
         TEST_ASSERT_EQUAL(want[k], CanopenV.ok);
@@ -1077,7 +1077,7 @@ void test_each_decoder_takes_only_its_own_frame(void)
         {{.id = 0x580u, .dlc = 8u, .data = {0x42u}}, {EMBED_FALSE}},
         {{.id = 0x585u, .dlc = 8u, .data = {0xE0u}}, {EMBED_FALSE}},
     };
-    for (size_t k = 0u; k < sizeof(OWN) / sizeof(OWN[0]); k++)
+    for (embed_word k = 0u; k < sizeof(OWN) / sizeof(OWN[0]); k++)
     {
         decoders_say(&OWN[k].frame, OWN[k].want);
         CanFrame other = OWN[k].frame;

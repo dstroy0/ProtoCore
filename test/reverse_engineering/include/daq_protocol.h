@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -88,9 +88,9 @@ struct DaqPacketHeader
  *        this runs once per packet (header, then again over the payload), never per sample,
  *        so the O(n) bit-loop cost is negligible next to the network write it guards.
  */
-inline uint16_t daq_crc16(const uint8_t *data, size_t len, uint16_t crc = 0xFFFF)
+inline uint16_t daq_crc16(const uint8_t *data, embed_word len, uint16_t crc = 0xFFFF)
 {
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         crc ^= (uint16_t)data[i] << 8;
         for (int b = 0; b < 8; b++)

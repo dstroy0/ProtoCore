@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,7 +54,7 @@ typedef struct
     int8_t tx_dbm;                   ///< transmit power cap last applied.
     protocore_phy_ps ps;             ///< power-save mode last applied.
     protocore_phy_frame_fn on_frame; ///< monitor-mode sink, NULL when not capturing.
-    size_t ssid_len;                 ///< bytes of ssid in use, excluding the terminator.
+    embed_word ssid_len;             ///< bytes of ssid in use, excluding the terminator.
     char ssid[PROTOCORE_PHY_MOCK_SSID_MAX + 1];
     uint8_t sta_mac[6]; ///< 802.11 station address.
     uint8_t eth_mac[6]; ///< wired PHY address, distinct so egress_mac is checkable.
@@ -91,7 +91,7 @@ static void mock_set_ssid(const char *ssid)
         s_mock.ssid_len = 0;
         return;
     }
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ssid), .cap = (PROTOCORE_PHY_MOCK_SSID_MAX));
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (ssid), .cap = (PROTOCORE_PHY_MOCK_SSID_MAX));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (s_mock.ssid), .src = (ssid), .bytes = (n));
     s_mock.ssid[n] = '\0';
     s_mock.ssid_len = n;
@@ -264,7 +264,7 @@ embed_bool protocore_net_egress_mac(uint8_t out[6])
     return EMBED_TRUE;
 }
 
-size_t protocore_net_ssid(char *out, size_t cap)
+embed_word protocore_net_ssid(char *out, embed_word cap)
 {
     if (out == NULL || cap == 0)
     {
@@ -275,7 +275,7 @@ size_t protocore_net_ssid(char *out, size_t cap)
         out[0] = '\0';
         return 0;
     }
-    size_t n = s_mock.ssid_len;
+    embed_word n = s_mock.ssid_len;
     if (n >= cap)
     {
         n = cap - 1;

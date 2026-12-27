@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the DDS / RTPS framing codec (services/iot/dds):
@@ -28,7 +28,7 @@ static const uint8_t GUID[12] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
 static const uint8_t VENDOR[2] = {0x01, 0x03};
 
 static volatile uint32_t g_submessages_seen = 0;
-static void count_submessage(uint8_t id, uint8_t flags, const uint8_t *body, size_t body_len, void *arg)
+static void count_submessage(uint8_t id, uint8_t flags, const uint8_t *body, embed_word body_len, void *arg)
 {
     (void)id;
     (void)flags;
@@ -51,7 +51,7 @@ void dbench_run(void)
     RtpsV.out.buf = msg;
     RtpsV.out.cap = sizeof(msg);
     Rtps.header(dds_work);
-    size_t msg_len = RtpsV.n;
+    embed_word msg_len = RtpsV.n;
 
     uint8_t ts_body[8] = {0};
     RtpsV.sub.submessage_id = RTPS_SM_INFO_TS;
@@ -76,7 +76,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("dds");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
 
         RtpsV.hdr.guid_prefix = GUID;
         RtpsV.hdr.vendor_id = VENDOR;

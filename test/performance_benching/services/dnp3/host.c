@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the DNP3 (IEEE 1815) data-link frame codec. It covers the CRC-16/DNP inner op (run once
@@ -32,7 +32,7 @@ int main(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (block), .src = (user), .bytes = (DNP3_BLOCK_LEN));
 
     uint8_t frame[512];
-    size_t frame_len = protocore_dnp3_build_frame(frame, sizeof(frame), 0x44, 0x0001, 0x0002, user, sizeof(user));
+    embed_word frame_len = protocore_dnp3_build_frame(frame, sizeof(frame), 0x44, 0x0001, 0x0002, user, sizeof(user));
 
     hbench_header();
 
@@ -47,7 +47,7 @@ int main(void)
 
     // Build a full data-link frame (header block + CRC'd data blocks) from 32 octets of user data.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(2000000, sink += protocore_dnp3_build_frame(frame, sizeof(frame), 0x44, 1, 2, user, 32), ns);
         hbench_row("dnp3", "build_frame (32B user)", ns, (double)frame_len);
@@ -57,14 +57,14 @@ int main(void)
     // Parse + CRC-validate the frame, and take the user data out of its blocks (every block CRC checked) - the receive
     // op.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             2000000,
             {
                 Dnp3Frame f;
                 uint8_t out[256];
-                size_t ul = 0;
+                embed_word ul = 0;
                 if (protocore_dnp3_parse_frame(frame, frame_len, &f, out, sizeof(out), &ul))
                 {
                     sink += ul;

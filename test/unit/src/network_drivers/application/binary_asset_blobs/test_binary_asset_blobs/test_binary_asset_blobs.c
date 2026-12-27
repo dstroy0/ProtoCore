@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the embedded theme registry (network_drivers/application/binary_asset_blobs).
@@ -26,7 +26,7 @@ void tearDown(void)
 void test_every_embedded_name_finds_its_own_css(void)
 {
     TEST_ASSERT_TRUE(PROTOCORE_THEME_BLOB_COUNT > 0u);
-    for (size_t i = 0; i < PROTOCORE_THEME_BLOB_COUNT; i++)
+    for (embed_word i = 0; i < PROTOCORE_THEME_BLOB_COUNT; i++)
     {
         TEST_ASSERT_EQUAL_PTR(PROTOCORE_THEME_BLOBS[i].css,
                               BinaryAssetBlobs.css(blobs_work, PROTOCORE_THEME_BLOBS[i].name));
@@ -35,15 +35,15 @@ void test_every_embedded_name_finds_its_own_css(void)
 
 void test_registry_is_sorted_by_name(void)
 {
-    for (size_t i = 1; i < PROTOCORE_THEME_BLOB_COUNT; i++)
+    for (embed_word i = 1; i < PROTOCORE_THEME_BLOB_COUNT; i++)
     {
         const char *const left = PROTOCORE_THEME_BLOBS[i - 1].name;
         const char *const right = PROTOCORE_THEME_BLOBS[i].name;
-        const size_t left_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = MMGR_CARCER_MAX);
-        const size_t right_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = MMGR_CARCER_MAX);
+        const embed_word left_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = MMGR_CARCER_MAX);
+        const embed_word right_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = MMGR_CARCER_MAX);
         // The shorter name and its terminator bound the compare. Thus the first difference lies inside both.
-        const size_t at = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .other = right,
-                                     .cap = (left_len < right_len ? left_len : right_len) + 1u);
+        const embed_word at = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .other = right,
+                                         .cap = (left_len < right_len ? left_len : right_len) + 1u);
         TEST_ASSERT_TRUE((uint8_t)left[at] < (uint8_t)right[at]);
     }
 }
@@ -53,7 +53,7 @@ void test_known_theme_is_minified_css(void)
     const char *css = BinaryAssetBlobs.css(blobs_work, "amber-crt");
     TEST_ASSERT_NOT_NULL(css);
     TEST_ASSERT_EQUAL_INT(0, (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (css), .other = (":root{--bg:#0a0600;"),
-                                         .cap = (19), .ci = EMBED_FALSE) < (size_t)(19)));
+                                         .cap = (19), .ci = EMBED_FALSE) < (embed_word)(19)));
 }
 
 void test_near_misses_do_not_match(void)

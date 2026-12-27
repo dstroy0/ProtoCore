@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,9 +16,9 @@
 
 // Apply one scp flag token (e.g. "-t", "-rf"): -t selects the sink role, -f the source. The parse
 // accepts and ignores the other letters (-v/-r/-p/-d and combinations).
-static void apply_scp_flags(const char *tok, size_t tlen, ScpMode *mode)
+static void apply_scp_flags(const char *tok, embed_word tlen, ScpMode *mode)
 {
-    for (size_t k = 1; k < tlen; k++)
+    for (embed_word k = 1; k < tlen; k++)
     {
         if (tok[k] == 't')
         {
@@ -36,7 +36,8 @@ static void apply_scp_flags(const char *tok, size_t tlen, ScpMode *mode)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-ScpMode protocore_scp_parse_cmd(const uint8_t *work, const char *cmd, size_t cmd_len, char *path_out, size_t path_cap)
+ScpMode protocore_scp_parse_cmd(const uint8_t *work, const char *cmd, embed_word cmd_len, char *path_out,
+                                embed_word path_cap)
 {
     (void)work;
 
@@ -46,8 +47,8 @@ ScpMode protocore_scp_parse_cmd(const uint8_t *work, const char *cmd, size_t cmd
     }
     ScpMode mode = SCP_MODE_INVALID;
     const char *last_tok = NULL; // the last non-flag token is the target path
-    size_t last_len = 0;
-    size_t i = 0;
+    embed_word last_len = 0;
+    embed_word i = 0;
     while (i < cmd_len)
     {
         while (i < cmd_len && cmd[i] == ' ')
@@ -58,12 +59,12 @@ ScpMode protocore_scp_parse_cmd(const uint8_t *work, const char *cmd, size_t cmd
         {
             break;
         }
-        size_t start = i;
+        embed_word start = i;
         while (i < cmd_len && cmd[i] != ' ')
         {
             i++;
         }
-        size_t tlen = i - start;
+        embed_word tlen = i - start;
         if (tlen >= 2 && cmd[start] == '-')
         {
             apply_scp_flags(cmd + start, tlen, &mode);
@@ -85,8 +86,8 @@ ScpMode protocore_scp_parse_cmd(const uint8_t *work, const char *cmd, size_t cmd
     return mode;
 }
 
-embed_bool protocore_scp_parse_cline(const uint8_t *work, const char *line, size_t len, uint32_t *mode_out,
-                                     uint64_t *size_out, char *name_out, size_t name_cap)
+embed_bool protocore_scp_parse_cline(const uint8_t *work, const char *line, embed_word len, uint32_t *mode_out,
+                                     uint64_t *size_out, char *name_out, embed_word name_cap)
 {
     (void)work;
 
@@ -94,10 +95,10 @@ embed_bool protocore_scp_parse_cline(const uint8_t *work, const char *line, size
     {
         return EMBED_FALSE;
     }
-    size_t i = 1;
+    embed_word i = 1;
 
     uint32_t mode = 0;
-    size_t ms = i;
+    embed_word ms = i;
     while (i < len && line[i] >= '0' && line[i] <= '7')
     {
         mode = mode * 8 + (uint32_t)(line[i] - '0');
@@ -110,7 +111,7 @@ embed_bool protocore_scp_parse_cline(const uint8_t *work, const char *line, size
     i++;
 
     uint64_t size = 0;
-    size_t ss = i;
+    embed_word ss = i;
     while (i < len && line[i] >= '0' && line[i] <= '9')
     {
         size = size * 10 + (uint64_t)(line[i] - '0');
@@ -122,12 +123,12 @@ embed_bool protocore_scp_parse_cline(const uint8_t *work, const char *line, size
     }
     i++;
 
-    size_t ns = i;
+    embed_word ns = i;
     while (i < len && line[i] != '\n' && line[i] != '\0')
     {
         i++;
     }
-    size_t nlen = i - ns;
+    embed_word nlen = i - ns;
     if (nlen == 0 || nlen >= name_cap)
     {
         return EMBED_FALSE;
@@ -146,12 +147,12 @@ embed_bool protocore_scp_parse_cline(const uint8_t *work, const char *line, size
     return EMBED_TRUE;
 }
 
-size_t protocore_scp_build_cline(const uint8_t *work, uint32_t mode, uint64_t size, const char *name, char *out,
-                                 size_t cap)
+embed_word protocore_scp_build_cline(const uint8_t *work, uint32_t mode, uint64_t size, const char *name, char *out,
+                                     embed_word cap)
 {
     (void)work;
 
-    size_t sb_out = 0;
+    embed_word sb_out = 0;
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = "C");
     sb_out = EMBED_CALL(verba_numerus.uint, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out,
                         .val = (uint64_t)((unsigned)(mode & 07777)), .base = 8, .min = 4);

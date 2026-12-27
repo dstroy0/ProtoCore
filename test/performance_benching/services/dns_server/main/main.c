@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the authoritative DNS server codec (services/net/dns_server):
@@ -27,9 +27,9 @@
 
 // Build a DNS query: header + one question (QNAME / QTYPE / QCLASS=IN). Copied verbatim from
 // test/test_dns_server/test_dns_server.cpp (already known-good, spec-conformant wire encoding).
-static size_t make_query(uint8_t *buf, uint16_t id, const char *name, uint16_t qtype, embed_bool rd)
+static embed_word make_query(uint8_t *buf, uint16_t id, const char *name, uint16_t qtype, embed_bool rd)
 {
-    size_t n = 0;
+    embed_word n = 0;
     buf[n++] = (uint8_t)(id >> 8);
     buf[n++] = (uint8_t)id;
     buf[n++] = rd ? 0x01 : 0x00; // flags hi: standard query, RD bit
@@ -43,10 +43,10 @@ static size_t make_query(uint8_t *buf, uint16_t id, const char *name, uint16_t q
     const char *p = name;
     while (*p)
     {
-        const char *dot = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
-                                                      .byte = (uint8_t)('.')));
-        size_t label =
-            dot ? (size_t)(dot - p) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX);
+        const char *dot = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (p),
+                                                             .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
+        embed_word label =
+            dot ? (embed_word)(dot - p) : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX);
         buf[n++] = (uint8_t)label;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf + n), .src = (p), .bytes = (label));
         n += label;
@@ -93,15 +93,15 @@ void dbench_run(void)
 {
     uint8_t *const work = protocore_dns_server_span();
     static uint8_t q_hit[128], q_miss[128], out[256];
-    size_t qlen_hit = make_query(q_hit, 0x1234, "foo.lan", 1, EMBED_TRUE);   // A hit -> answer
-    size_t qlen_miss = make_query(q_miss, 1, "unknown.lan", 1, EMBED_FALSE); // A miss -> NXDOMAIN
+    embed_word qlen_hit = make_query(q_hit, 0x1234, "foo.lan", 1, EMBED_TRUE);   // A hit -> answer
+    embed_word qlen_miss = make_query(q_miss, 1, "unknown.lan", 1, EMBED_FALSE); // A miss -> NXDOMAIN
 
     char nm[16];
 
     for (;;)
     {
         DBENCH_BANNER("dns_server");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile uint32_t sink32 = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
@@ -123,7 +123,7 @@ void dbench_run(void)
         DnsServer.clear(work);
         for (int i = 0; i < PROTOCORE_DNS_SERVER_MAX_RECORDS; i++)
         {
-            ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(nm), .cap = (size_t)(sizeof(nm)),
+            ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(nm), .cap = (embed_word)(sizeof(nm)),
                               .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("h") - 1u), "h"},
                                                            MMGR_I64,
                                                            {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".lan") - 1u), ".lan"},

@@ -91,8 +91,8 @@ static uint32_t g_count = 0;
 void h_count(const CoapRequest *req, CoapResponse *resp)
 {
     (void)req;
-    int n = ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)g_count))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (size_t)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 1u); }());
-    resp->payload_len = (n > 0) ? (size_t)n : 0;
+    int n = ([&]() -> int { static const mmgr_field spec[] = {MMGR_U64, MMGR_END}; const mmgr_fval values[] = {MMGR_VU64((uint64_t)((unsigned long)g_count))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)((char *)resp->payload), .cap = (embed_word)(resp->payload_cap), .spec = spec, .vals = values, .nvals = 1u); }());
+    resp->payload_len = (n > 0) ? (embed_word)n : 0;
     resp->content_format = COAP_CF_TEXT;
     resp->code = (uint8_t)COAP_RSP_CONTENT;
 }

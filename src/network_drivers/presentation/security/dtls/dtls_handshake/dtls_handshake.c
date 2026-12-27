@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -91,9 +91,10 @@ static int reasm_merge(DtlsHsReasm *r, uint32_t lo, uint32_t hi)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-size_t protocore_dtls_handshake_header_parse(const uint8_t *work, const uint8_t *p, size_t len, DtlsHsHeader *out)
+embed_word protocore_dtls_handshake_header_parse(const uint8_t *work, const uint8_t *p, embed_word len,
+                                                 DtlsHsHeader *out)
 {
-    size_t n = 0;
+    embed_word n = 0;
     (void)work;
 
     if (len < PROTOCORE_DTLS_HS_HDR_LEN)
@@ -119,11 +120,11 @@ size_t protocore_dtls_handshake_header_parse(const uint8_t *work, const uint8_t 
     return PROTOCORE_DTLS_HS_HDR_LEN + out->frag_length;
 }
 
-size_t protocore_dtls_handshake_frag_build(const uint8_t *work, uint8_t msg_type, uint16_t msg_seq, uint32_t full_len,
-                                           uint32_t frag_offset, const uint8_t *frag, uint32_t frag_len, uint8_t *out,
-                                           size_t out_cap)
+embed_word protocore_dtls_handshake_frag_build(const uint8_t *work, uint8_t msg_type, uint16_t msg_seq,
+                                               uint32_t full_len, uint32_t frag_offset, const uint8_t *frag,
+                                               uint32_t frag_len, uint8_t *out, embed_word out_cap)
 {
-    size_t n = 0;
+    embed_word n = 0;
     (void)work;
 
     if (full_len > 0xFFFFFF || frag_offset > 0xFFFFFF || frag_len > 0xFFFFFF)
@@ -135,7 +136,7 @@ size_t protocore_dtls_handshake_frag_build(const uint8_t *work, uint8_t msg_type
     {
         return 0;
     }
-    size_t total = PROTOCORE_DTLS_HS_HDR_LEN + frag_len;
+    embed_word total = PROTOCORE_DTLS_HS_HDR_LEN + frag_len;
     if (total > out_cap)
     {
         return 0;
@@ -164,7 +165,7 @@ size_t protocore_dtls_handshake_frag_build(const uint8_t *work, uint8_t msg_type
 // ---------------------------------------------------------------------------
 
 void protocore_dtls_handshake_reasm_init(const uint8_t *work, DtlsHsReasm *r, uint16_t msg_seq, uint8_t *buf,
-                                         size_t buf_cap)
+                                         embed_word buf_cap)
 {
     (void)work;
 
@@ -259,25 +260,25 @@ int protocore_dtls_handshake_reasm_add(const uint8_t *work, DtlsHsReasm *r, cons
 // ACK message (RFC 9147 §7)
 // ---------------------------------------------------------------------------
 
-size_t protocore_dtls_handshake_ack_build(const uint8_t *work, const DtlsRecordNumber *nums, size_t count, uint8_t *out,
-                                          size_t out_cap)
+embed_word protocore_dtls_handshake_ack_build(const uint8_t *work, const DtlsRecordNumber *nums, embed_word count,
+                                              uint8_t *out, embed_word out_cap)
 {
     (void)work;
 
-    size_t list_len = count * 16;
+    embed_word list_len = count * 16;
     if (list_len > 0xFFFF)
     {
         return 0;
     }
-    size_t total = 2 + list_len;
+    embed_word total = 2 + list_len;
     if (total > out_cap)
     {
         return 0;
     }
     out[0] = (uint8_t)(list_len >> 8);
     out[1] = (uint8_t)list_len;
-    size_t o = 2;
-    for (size_t i = 0; i < count; i++)
+    embed_word o = 2;
+    for (embed_word i = 0; i < count; i++)
     {
         put_u64(out + o, nums[i].epoch);
         put_u64(out + o + 8, nums[i].seq);
@@ -286,8 +287,8 @@ size_t protocore_dtls_handshake_ack_build(const uint8_t *work, const DtlsRecordN
     return total;
 }
 
-embed_bool protocore_dtls_handshake_ack_parse(const uint8_t *work, const uint8_t *body, size_t len,
-                                              DtlsRecordNumber *out, size_t out_cap, size_t *out_count)
+embed_bool protocore_dtls_handshake_ack_parse(const uint8_t *work, const uint8_t *body, embed_word len,
+                                              DtlsRecordNumber *out, embed_word out_cap, embed_word *out_count)
 {
     (void)work;
 
@@ -295,18 +296,18 @@ embed_bool protocore_dtls_handshake_ack_parse(const uint8_t *work, const uint8_t
     {
         return EMBED_FALSE;
     }
-    size_t list_len = ((size_t)body[0] << 8) | body[1];
+    embed_word list_len = ((embed_word)body[0] << 8) | body[1];
     if (list_len % 16 != 0 || 2 + list_len != len)
     {
         return EMBED_FALSE;
     }
-    size_t n = list_len / 16;
+    embed_word n = list_len / 16;
     if (n > out_cap)
     {
         return EMBED_FALSE;
     }
-    size_t o = 2;
-    for (size_t i = 0; i < n; i++)
+    embed_word o = 2;
+    for (embed_word i = 0; i < n; i++)
     {
         out[i].epoch = get_u64(body + o);
         out[i].seq = get_u64(body + o + 8);
@@ -320,9 +321,11 @@ embed_bool protocore_dtls_handshake_ack_parse(const uint8_t *work, const uint8_t
 // HelloRetryRequest cookie (RFC 9147 §5.1)
 // ---------------------------------------------------------------------------
 
-size_t protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *mac_work, const uint8_t *protocore_hmac_key,
-                                            uint64_t timestamp, const uint8_t *payload, size_t payload_len,
-                                            const uint8_t *client_addr, size_t addr_len, uint8_t *out, size_t out_cap)
+embed_word protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *mac_work,
+                                                const uint8_t *protocore_hmac_key, uint64_t timestamp,
+                                                const uint8_t *payload, embed_word payload_len,
+                                                const uint8_t *client_addr, embed_word addr_len, uint8_t *out,
+                                                embed_word out_cap)
 {
     (void)work;
 
@@ -330,8 +333,8 @@ size_t protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *mac_wo
     {
         return 0;
     }
-    size_t body = 1 + 8 + 2 + payload_len; // version || timestamp || payload_len || payload
-    size_t total = body + IDEMIP_SHA256_LEN;
+    embed_word body = 1 + 8 + 2 + payload_len; // version || timestamp || payload_len || payload
+    embed_word total = body + IDEMIP_SHA256_LEN;
     if (total > out_cap || total > PROTOCORE_DTLS_COOKIE_MAX)
     {
         return 0;
@@ -351,15 +354,15 @@ size_t protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *mac_wo
     sha256.take(mac_work, client_addr, addr_len);
     sha256.take(mac_work, out + 9, 2 + payload_len);
     EMBED_CALL(proxim.read, ProximusCfg, .dst = out + body, .at = sha256.hmac_finish(mac_work),
-               .size = (size_t)IDEMIP_SHA256_LEN);
+               .size = (embed_word)IDEMIP_SHA256_LEN);
     return total;
 }
 
 embed_bool protocore_dtls_handshake_cookie_verify(const uint8_t *work, uint8_t *mac_work,
                                                   const uint8_t *protocore_hmac_key, uint64_t now, uint64_t max_age,
-                                                  const uint8_t *client_addr, size_t addr_len, const uint8_t *cookie,
-                                                  size_t cookie_len, uint8_t *payload_out, size_t payload_cap,
-                                                  size_t *payload_len_out)
+                                                  const uint8_t *client_addr, embed_word addr_len,
+                                                  const uint8_t *cookie, embed_word cookie_len, uint8_t *payload_out,
+                                                  embed_word payload_cap, embed_word *payload_len_out)
 {
     embed_bool ok = EMBED_FALSE;
     (void)work;
@@ -368,8 +371,8 @@ embed_bool protocore_dtls_handshake_cookie_verify(const uint8_t *work, uint8_t *
     {
         return EMBED_FALSE;
     }
-    size_t payload_len = ((size_t)cookie[9] << 8) | cookie[10];
-    size_t body = 1 + 8 + 2 + payload_len;
+    embed_word payload_len = ((embed_word)cookie[9] << 8) | cookie[10];
+    embed_word body = 1 + 8 + 2 + payload_len;
     if (body + IDEMIP_SHA256_LEN != cookie_len) // exact-length: bounds payload before it is read
     {
         return EMBED_FALSE;

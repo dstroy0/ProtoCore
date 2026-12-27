@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -91,7 +91,7 @@ void test_a_name_has_a_bound(void)
 {
     static char text[256];
     static const char STATUS[] = "HTTP/1.1 200 OK\r\n";
-    const size_t at = sizeof(STATUS) - 1u;
+    const embed_word at = sizeof(STATUS) - 1u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = 0u, .bytes = sizeof(text));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = STATUS, .bytes = at);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = text + at, .val = (uint8_t)'n', .bytes = PROTOCORE_HTTP_HEAD_NAME_MAX);

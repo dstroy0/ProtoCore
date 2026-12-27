@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,10 +15,10 @@
 
 EMBED_BEGIN_DECLS
 
-uint8_t protocore_nmea0183_checksum(const char *s, size_t len)
+uint8_t protocore_nmea0183_checksum(const char *s, embed_word len)
 {
     uint8_t cs = 0;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         cs ^= (uint8_t)s[i];
     }
@@ -48,20 +48,20 @@ static int hex_val(char c)
     return -1;
 }
 
-size_t protocore_nmea0183_build(char *buf, size_t cap, const char *body)
+embed_word protocore_nmea0183_build(char *buf, embed_word cap, const char *body)
 {
     if (!buf || !body)
     {
         return 0;
     }
-    size_t blen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = cap);
-    size_t total = 1 + blen + 1 + 2 + 2; // '$' + body + '*' + HH + CRLF
-    if (cap < total + 1)                 // + NUL
+    embed_word blen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = cap);
+    embed_word total = 1 + blen + 1 + 2 + 2; // '$' + body + '*' + HH + CRLF
+    if (cap < total + 1)                     // + NUL
     {
         return 0;
     }
     uint8_t cs = protocore_nmea0183_checksum(body, blen);
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = '$';
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + p, .src = body, .bytes = blen);
     p += blen;
@@ -74,7 +74,7 @@ size_t protocore_nmea0183_build(char *buf, size_t cap, const char *body)
     return p;
 }
 
-embed_bool protocore_nmea0183_parse(const char *s, size_t len, Nmea0183 *out)
+embed_bool protocore_nmea0183_parse(const char *s, embed_word len, Nmea0183 *out)
 {
     if (!s || !out || len < 4 || (s[0] != '$' && s[0] != '!'))
     {
@@ -84,8 +84,8 @@ embed_bool protocore_nmea0183_parse(const char *s, size_t len, Nmea0183 *out)
     // Find the '*' that introduces the checksum. The search stops at a CR or a LF, which end the sentence. It also
     // stops at a NUL, which no sentence carries. Thus a NUL before the '*' refuses the sentence. A NUL adds nothing to
     // the XOR of the checksum, and the checksum alone does not catch it.
-    const size_t star = 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s + 1, .cap = len - 1u,
-                                        .other = "*\r\n", .other_cap = sizeof("*\r\n"), .ci = EMBED_FALSE);
+    const embed_word star = 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s + 1, .cap = len - 1u,
+                                            .other = "*\r\n", .other_cap = sizeof("*\r\n"), .ci = EMBED_FALSE);
     if (star >= len || s[star] != '*' || star + 2 >= len) // need two checksum hex digits after '*'
     {
         return EMBED_FALSE;
@@ -105,8 +105,8 @@ embed_bool protocore_nmea0183_parse(const char *s, size_t len, Nmea0183 *out)
 
     // Split the payload s[1..star-1] on commas (field 0 is the address).
     uint8_t fc = 0;
-    size_t fstart = 1;
-    for (size_t i = 1; i <= star; i++)
+    embed_word fstart = 1;
+    for (embed_word i = 1; i <= star; i++)
     {
         if (i == star || s[i] == ',')
         {

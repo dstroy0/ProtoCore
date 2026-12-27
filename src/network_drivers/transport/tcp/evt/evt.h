@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -84,9 +84,9 @@ EMBED_STATIC_ASSERT(
  */
 typedef struct TcpEvt
 {
-    EvtType type;    ///< What happened.
-    uint8_t slot_id; ///< The connection entry that the event concerns.
-    size_t data_len; ///< Bytes copied (EVT_DATA only); 0 for other types.
+    EvtType type;        ///< What happened.
+    uint8_t slot_id;     ///< The connection entry that the event concerns.
+    embed_word data_len; ///< Bytes copied (EVT_DATA only); 0 for other types.
 } TcpEvt;
 
 // ---------------------------------------------------------------------------

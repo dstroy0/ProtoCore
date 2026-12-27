@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -117,11 +117,11 @@ static void unwrap_schedule(uint32_t *schedule, const uint8_t *key)
 {
     uint32_t constant = 1u;
 
-    for (size_t word = 0u; word < UNWRAP_COLUMNS; word++)
+    for (embed_word word = 0u; word < UNWRAP_COLUMNS; word++)
     {
         schedule[word] = unwrap_rd(key + (word * sizeof(uint32_t)));
     }
-    for (size_t word = UNWRAP_COLUMNS; word < UNWRAP_KEY_WORDS; word++)
+    for (embed_word word = UNWRAP_COLUMNS; word < UNWRAP_KEY_WORDS; word++)
     {
         uint32_t before = schedule[word - 1u];
         if (word % UNWRAP_COLUMNS == 0u)
@@ -139,20 +139,20 @@ static void unwrap_block(RsnUnwrapWork *work)
     uint32_t *const state = work->state;
     uint32_t *const moved = work->moved;
 
-    for (size_t column = 0u; column < UNWRAP_COLUMNS; column++)
+    for (embed_word column = 0u; column < UNWRAP_COLUMNS; column++)
     {
         state[column] ^= work->schedule[(UNWRAP_ROUNDS * UNWRAP_COLUMNS) + column];
     }
-    for (size_t round = UNWRAP_ROUNDS; round > 0u; round--)
+    for (embed_word round = UNWRAP_ROUNDS; round > 0u; round--)
     {
-        for (size_t column = 0u; column < UNWRAP_COLUMNS; column++)
+        for (embed_word column = 0u; column < UNWRAP_COLUMNS; column++)
         {
             // InvShiftRows: row r comes from the column that is r places to the left
             moved[column] = (state[column] & 0x000000FFu) | (state[(column + 3u) % UNWRAP_COLUMNS] & 0x0000FF00u) |
                             (state[(column + 2u) % UNWRAP_COLUMNS] & 0x00FF0000u) |
                             (state[(column + 1u) % UNWRAP_COLUMNS] & 0xFF000000u);
         }
-        for (size_t column = 0u; column < UNWRAP_COLUMNS; column++)
+        for (embed_word column = 0u; column < UNWRAP_COLUMNS; column++)
         {
             const uint32_t keyed =
                 unwrap_substitute_back(moved[column]) ^ work->schedule[((round - 1u) * UNWRAP_COLUMNS) + column];
@@ -161,7 +161,7 @@ static void unwrap_block(RsnUnwrapWork *work)
     }
 }
 
-embed_bool protocore_rsn_unwrap(RsnUnwrapWork *work, const uint8_t *key, const uint8_t *wrapped, size_t len,
+embed_bool protocore_rsn_unwrap(RsnUnwrapWork *work, const uint8_t *key, const uint8_t *wrapped, embed_word len,
                                 uint8_t *out)
 {
     // RFC 3394 sec 2.2.3.1
@@ -171,14 +171,14 @@ embed_bool protocore_rsn_unwrap(RsnUnwrapWork *work, const uint8_t *key, const u
     {
         return EMBED_FALSE;
     }
-    const size_t halves = (len / UNWRAP_HALF) - 1u;
+    const embed_word halves = (len / UNWRAP_HALF) - 1u;
 
     unwrap_schedule(work->schedule, key);
     work->state[0] = unwrap_rd(wrapped);
     work->state[1] = unwrap_rd(wrapped + sizeof(uint32_t));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = wrapped + UNWRAP_HALF, .bytes = halves * UNWRAP_HALF);
     // RFC 3394 sec 2.2.2, with the count of its step 2 from the last step to the first
-    for (size_t step = UNWRAP_STEPS * halves; step > 0u; step--)
+    for (embed_word step = UNWRAP_STEPS * halves; step > 0u; step--)
     {
         uint8_t *const half = out + (((step - 1u) % halves) * UNWRAP_HALF);
 

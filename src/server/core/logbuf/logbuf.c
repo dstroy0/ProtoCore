@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -141,7 +141,7 @@ void protocore_logbuf_at(uint8_t *work)
 void protocore_logbuf_dump(uint8_t *work)
 {
     char *out = LogbufV.read.out;
-    const size_t cap = LogbufV.read.cap;
+    const embed_word cap = LogbufV.read.cap;
 
     LogbufV.n = 0;
     if (!out || cap == 0)
@@ -149,13 +149,13 @@ void protocore_logbuf_dump(uint8_t *work)
         return;
     }
     out[0] = '\0';
-    size_t pos = 0;
+    embed_word pos = 0;
     for (uint16_t i = 0; i < LOGBUF_CTX(work)->count; i++)
     {
         const char *line = LOGBUF_CTX(work)->lines[(LOGBUF_CTX(work)->head + i) % PROTOCORE_LOG_LINES];
-        size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = cap);
-        size_t need = n + (i + 1 < LOGBUF_CTX(work)->count ? 1 : 0); // +1 for the '\n' separator
-        if (pos + need >= cap)                                       // keep room for the null terminator
+        embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = cap);
+        embed_word need = n + (i + 1 < LOGBUF_CTX(work)->count ? 1 : 0); // +1 for the '\n' separator
+        if (pos + need >= cap)                                           // keep room for the null terminator
         {
             out[0] = '\0';
             return;

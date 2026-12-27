@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -101,16 +101,16 @@ EMBED_STATIC_ASSERT(SMTP_OFF_CTX + sizeof(struct SmtpStorage) <= PROTOCORE_SMTP_
 //
 // Thus continuation lines carry '-' after the code, and the final line carries SP or nothing. On a
 // complete reply, write the three digits to *code and return true.
-static embed_bool reply_complete(const char *buf, size_t len, int *code)
+static embed_bool reply_complete(const char *buf, embed_word len, int *code)
 {
-    size_t start = 0;
-    for (size_t i = 0; i + 1 < len; i++)
+    embed_word start = 0;
+    for (embed_word i = 0; i + 1 < len; i++)
     {
         if (buf[i] != '\r' || buf[i + 1] != '\n')
         {
             continue;
         }
-        size_t line_len = i - start; // excludes the CRLF
+        embed_word line_len = i - start; // excludes the CRLF
         if (line_len >= 3 && buf[start] >= '0' && buf[start] <= '9' && buf[start + 1] >= '0' && buf[start + 1] <= '9' &&
             buf[start + 2] >= '0' && buf[start + 2] <= '9')
         {
@@ -128,9 +128,9 @@ static embed_bool reply_complete(const char *buf, size_t len, int *code)
 
 // Case-insensitive compare of @p n octets. RFC 5321 sec 4.1.1.1: a client can write EHLO keywords in upper, lower, or
 // mixed case. The receiver MUST recognize them without regard to case.
-static embed_bool keyword_ieq(const char *a, const char *b, size_t n)
+static embed_bool keyword_ieq(const char *a, const char *b, embed_word n)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         char ca = a[i];
         char cb = b[i];
@@ -159,22 +159,22 @@ static embed_bool keyword_ieq(const char *a, const char *b, size_t n)
 //
 // Thus the keyword starts at offset 4 and ends at a space or the CRLF. A whole match stops
 // "STARTTLSX" from reading as STARTTLS.
-static embed_bool ehlo_has_keyword(const char *buf, size_t len, const char *keyword)
+static embed_bool ehlo_has_keyword(const char *buf, embed_word len, const char *keyword)
 {
-    size_t wlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = keyword,
-                             .cap = len + 1); // a whole keyword cannot outrun the reply that carries it
-    size_t start = 0;
-    for (size_t i = 0; i + 1 < len; i++)
+    embed_word wlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = keyword,
+                                 .cap = len + 1); // a whole keyword cannot outrun the reply that carries it
+    embed_word start = 0;
+    for (embed_word i = 0; i + 1 < len; i++)
     {
         if (buf[i] != '\r' || buf[i + 1] != '\n')
         {
             continue;
         }
-        size_t line_len = i - start; // excludes the CRLF
-        if (line_len > 4)            // three digits, the separator, and at least one keyword character
+        embed_word line_len = i - start; // excludes the CRLF
+        if (line_len > 4)                // three digits, the separator, and at least one keyword character
         {
             const char *kw = buf + start + 4;
-            size_t klen = line_len - 4;
+            embed_word klen = line_len - 4;
             if (klen >= wlen && keyword_ieq(kw, keyword, wlen) && (klen == wlen || kw[wlen] == ' '))
             {
                 return EMBED_TRUE;
@@ -201,7 +201,7 @@ static void finish(const uint8_t *work, SmtpResult r)
 static embed_bool send_line(const uint8_t *work, const char *line)
 {
     (void)work;
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PROTOCORE_SMTP_LINE_MAX + 1);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PROTOCORE_SMTP_LINE_MAX + 1);
     return n == 0 || SmtpV.transport.send(SmtpV.transport.ctx, (const uint8_t *)line, n) == (int)n;
 }
 
@@ -209,7 +209,7 @@ static embed_bool send_line(const uint8_t *work, const char *line)
 // @p keyword given, store->keyword_seen reports whether that ehlo-keyword appeared.
 static SmtpResult read_reply(uint8_t *work, const char *keyword)
 {
-    size_t len = 0;
+    embed_word len = 0;
     for (;;)
     {
         if (reply_complete(SMTP_CTX(work)->reply, len, &SMTP_CTX(work)->code))
@@ -230,7 +230,7 @@ static SmtpResult read_reply(uint8_t *work, const char *keyword)
         {
             return SMTP_ERR_IO;
         }
-        len += (size_t)n;
+        len += (embed_word)n;
     }
 }
 
@@ -273,8 +273,8 @@ static SmtpResult initiate_session(uint8_t *work)
 
     const char *client_name = SmtpV.session.client_name;
     char *const sb_out = SMTP_CTX(work)->line;
-    const size_t sb_cap = sizeof(SMTP_CTX(work)->line);
-    size_t sb = 0;
+    const embed_word sb_cap = sizeof(SMTP_CTX(work)->line);
+    embed_word sb = 0;
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sb_cap, .at = sb, .text = "EHLO ");
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = sb_cap, .at = sb,
                     .text = (client_name && client_name[0]) ? client_name : SMTP_DEFAULT_CLIENT_NAME);
@@ -327,8 +327,8 @@ static SmtpResult upgrade_starttls(uint8_t *work)
 // (RFC 4954 sec 4; RFC 4648 sec 4 is the encoding). The reply code lands in store->code.
 static SmtpResult auth_response(uint8_t *work, const char *secret)
 {
-    size_t slen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = secret, .cap = sizeof(SMTP_CTX(work)->b64));
-    size_t elen = ((slen + 2) / 3) * 4; // base64 encodes three octets into four characters
+    embed_word slen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = secret, .cap = sizeof(SMTP_CTX(work)->b64));
+    embed_word elen = ((slen + 2) / 3) * 4; // base64 encodes three octets into four characters
     if (elen + 3 > sizeof(SMTP_CTX(work)->b64))
     {
         return SMTP_ERR_OVERFLOW; // the encoding plus CRLF plus NUL must fit
@@ -377,9 +377,9 @@ static SmtpResult authenticate(uint8_t *work)
 static int build_content(uint8_t *work)
 {
     char *out = SMTP_CTX(work)->content;
-    const size_t cap = sizeof(SMTP_CTX(work)->content);
+    const embed_word cap = sizeof(SMTP_CTX(work)->content);
 
-    size_t sb = 0;
+    embed_word sb = 0;
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb, .text = "From: <");
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb,
                     .text = SmtpV.envelope.reverse_path);
@@ -391,7 +391,7 @@ static int build_content(uint8_t *work)
                     .text = SmtpV.content.subject ? SmtpV.content.subject : "");
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb,
                     .text = "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n");
-    size_t n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb);
+    embed_word n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb);
     if (!EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .out = out, .cap = cap, .at = sb))
     {
         return SMTP_ERR_OVERFLOW;
@@ -399,7 +399,7 @@ static int build_content(uint8_t *work)
 
     const char *b = SmtpV.content.body ? SmtpV.content.body : "";
     embed_bool at_line_start = EMBED_TRUE;
-    for (size_t i = 0; b[i]; i++)
+    for (embed_word i = 0; b[i]; i++)
     {
         char c = b[i];
         if (c == '\r')
@@ -460,8 +460,8 @@ static int build_content(uint8_t *work)
 static SmtpResult mail_transaction(uint8_t *work)
 {
     char *const sb_mail_out = SMTP_CTX(work)->line;
-    const size_t sb_mail_cap = sizeof(SMTP_CTX(work)->line);
-    size_t sb_mail = 0;
+    const embed_word sb_mail_cap = sizeof(SMTP_CTX(work)->line);
+    embed_word sb_mail = 0;
     sb_mail = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_mail_out, .cap = sb_mail_cap, .at = sb_mail,
                          .text = "MAIL FROM:<");
     sb_mail = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_mail_out, .cap = sb_mail_cap, .at = sb_mail,
@@ -480,8 +480,8 @@ static SmtpResult mail_transaction(uint8_t *work)
     }
 
     char *const sb_rcpt_out = SMTP_CTX(work)->line;
-    const size_t sb_rcpt_cap = sizeof(SMTP_CTX(work)->line);
-    size_t sb_rcpt = 0;
+    const embed_word sb_rcpt_cap = sizeof(SMTP_CTX(work)->line);
+    embed_word sb_rcpt = 0;
     sb_rcpt = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_rcpt_out, .cap = sb_rcpt_cap, .at = sb_rcpt,
                          .text = "RCPT TO:<");
     sb_rcpt = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_rcpt_out, .cap = sb_rcpt_cap, .at = sb_rcpt,
@@ -520,7 +520,7 @@ static SmtpResult data_transfer(uint8_t *work)
     {
         return (SmtpResult)mlen;
     }
-    if (SmtpV.transport.send(SmtpV.transport.ctx, (const uint8_t *)SMTP_CTX(work)->content, (size_t)mlen) != mlen)
+    if (SmtpV.transport.send(SmtpV.transport.ctx, (const uint8_t *)SMTP_CTX(work)->content, (embed_word)mlen) != mlen)
     {
         return SMTP_ERR_IO;
     }
@@ -622,13 +622,13 @@ void protocore_smtp_run(uint8_t *work)
 
 // Cleartext write. TcpClient clamps one send to 0xFFFF octets. Thus a longer buffer walks out in
 // chunks and the call reports success only when all of it went.
-static int plain_send(void *ctx, const uint8_t *data, size_t len)
+static int plain_send(void *ctx, const uint8_t *data, embed_word len)
 {
     SmtpChannel *chan = (SmtpChannel *)ctx;
-    size_t sent = 0;
+    embed_word sent = 0;
     while (sent < len)
     {
-        size_t chunk = len - sent;
+        embed_word chunk = len - sent;
         if (chunk > 0xFFFF)
         {
             chunk = 0xFFFF;
@@ -655,7 +655,7 @@ static uint32_t now_ms(void)
 
 // Cleartext read. Each read sets a new deadline here. Thus PROTOCORE_SMTP_TIMEOUT_MS bounds one reply and not the whole
 // session.
-static int plain_recv(void *ctx, uint8_t *buf, size_t cap)
+static int plain_recv(void *ctx, uint8_t *buf, embed_word cap)
 {
     SmtpChannel *chan = (SmtpChannel *)ctx;
     chan->deadline = now_ms() + PROTOCORE_SMTP_TIMEOUT_MS;
@@ -687,12 +687,12 @@ static int plain_recv(void *ctx, uint8_t *buf, size_t cap)
 
 // The seam the engine holds for the whole session. A STARTTLS upgrade flips what these reach. Thus
 // the engine never swaps transports mid-session and cannot keep writing cleartext after the switch.
-static int wire_send(void *ctx, const uint8_t *data, size_t len)
+static int wire_send(void *ctx, const uint8_t *data, embed_word len)
 {
     return plain_send(ctx, data, len);
 }
 
-static int wire_recv(void *ctx, uint8_t *buf, size_t cap)
+static int wire_recv(void *ctx, uint8_t *buf, embed_word cap)
 {
     return plain_recv(ctx, buf, cap);
 }

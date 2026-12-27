@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the PSRAM buffer-placement policy + DMA ping-pong index
@@ -29,10 +29,10 @@ void dbench_run(void)
 {
     // Realistic headroom figures lifted from test/test_psram_pool/test_psram_pool.cpp: ~120KB free
     // DRAM, ~2MB free PSRAM, a 4KB large/cold threshold, and a 32KB DRAM reserve.
-    static const size_t free_dram = 120000;
-    static const size_t free_psram = 2000000;
-    static const size_t threshold = 4096;
-    static const size_t reserve = 32768;
+    static const embed_word free_dram = 120000;
+    static const embed_word free_psram = 2000000;
+    static const embed_word threshold = 4096;
+    static const embed_word reserve = 32768;
 
     PingPong pp;
     EMBED_CALL(exter.pingpong_init, ExternaCfg, .pingpong = &pp);

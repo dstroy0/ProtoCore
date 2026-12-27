@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the WAMP message codec (services/iot/wamp/wamp.h).
@@ -504,7 +504,7 @@ void test_each_builder_needs_its_buffer(void)
     void (*const with_uri[])(const uint8_t *) = {Wamp.build_hello,   Wamp.build_goodbye, Wamp.build_subscribe,
                                                  Wamp.build_publish, Wamp.build_call,    Wamp.build_register};
     void (*const with_id[])(const uint8_t *) = {Wamp.build_unsubscribe, Wamp.build_unregister, Wamp.build_yield};
-    for (size_t i = 0u; i < sizeof(with_uri) / sizeof(with_uri[0]); i++)
+    for (embed_word i = 0u; i < sizeof(with_uri) / sizeof(with_uri[0]); i++)
     {
         reset();
         with_uri[i](wamp_work);
@@ -515,7 +515,7 @@ void test_each_builder_needs_its_buffer(void)
         TEST_ASSERT_FALSE(WampV.ok);
         TEST_ASSERT_EQUAL_UINT(0, WampV.n);
     }
-    for (size_t i = 0u; i < sizeof(with_id) / sizeof(with_id[0]); i++)
+    for (embed_word i = 0u; i < sizeof(with_id) / sizeof(with_id[0]); i++)
     {
         reset();
         WampV.out.buf = NULL;
@@ -530,7 +530,7 @@ void test_each_message_carries_its_options(void)
 {
     void (*const builders[])(const uint8_t *) = {Wamp.build_subscribe, Wamp.build_call, Wamp.build_register,
                                                  Wamp.build_yield};
-    for (size_t i = 0u; i < sizeof(builders) / sizeof(builders[0]); i++)
+    for (embed_word i = 0u; i < sizeof(builders) / sizeof(builders[0]); i++)
     {
         reset();
         WampV.id.request = 1u;
@@ -547,8 +547,8 @@ void test_each_message_carries_its_options(void)
 void test_an_id_with_no_memory_builds_nothing(void)
 {
     static void *cells[64];
-    size_t count = 0u;
-    size_t size = 65536u;
+    embed_word count = 0u;
+    embed_word size = 65536u;
     while (size > 0u && count < sizeof(cells) / sizeof(cells[0]))
     {
         cells[count] = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
@@ -579,7 +579,7 @@ void test_a_message_that_ends_early_gives_no_element(void)
 {
     static const char *const CUT[] = {"[\"abc", "[\"abc\\", "[\"abc\\\"", "[[1,2", "[[", "[{\"a", "[{\"a\":1",
                                       "[",      " ",        "[,",         "[1 2",  "[1", "[]"};
-    for (size_t i = 0u; i < sizeof(CUT) / sizeof(CUT[0]); i++)
+    for (embed_word i = 0u; i < sizeof(CUT) / sizeof(CUT[0]); i++)
     {
         WampV.parse.msg = CUT[i];
         WampV.parse.index = 1u;

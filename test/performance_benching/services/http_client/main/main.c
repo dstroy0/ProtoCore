@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the outbound HTTP client's pure core (services/net/http_client):
@@ -47,22 +47,22 @@ void dbench_run(void)
     static char reqbuf[768];    // request-builder output
     static uint8_t clbuf[128];  // Content-Length response (parsed in place, but unmutated)
     static uint8_t chkbuf[128]; // chunked response working copy (rewritten in place each parse)
-    const size_t cl_len = sizeof(RESP_CL) - 1;
-    const size_t chk_len = sizeof(RESP_CHUNKED) - 1;
+    const embed_word cl_len = sizeof(RESP_CL) - 1;
+    const embed_word chk_len = sizeof(RESP_CHUNKED) - 1;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (clbuf), .src = (RESP_CL), .bytes = (cl_len));
 
     for (;;)
     {
         DBENCH_BANNER("http_client");
 
-        volatile int sinkb = 0;    // parse_url bool
-        volatile size_t sinkn = 0; // build_request byte count
-        volatile int sinks = 0;    // parse_response status
+        volatile int sinkb = 0;        // parse_url bool
+        volatile embed_word sinkn = 0; // build_request byte count
+        volatile int sinks = 0;        // parse_response status
 
         embed_bool is_https;
         char host[80], path[160];
         uint16_t port;
-        size_t body_off, body_len;
+        embed_word body_off, body_len;
 
         // 1) URL parse: http:// with an explicit path.
         HttpClientV.target.host = host;

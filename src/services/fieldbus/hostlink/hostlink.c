@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,10 +28,10 @@ void protocore_hostlink_fcs(const uint8_t *work)
 {
     (void)work;
     const char *data = HostlinkV.fcs_args.data;
-    size_t len = HostlinkV.fcs_args.len;
+    embed_word len = HostlinkV.fcs_args.len;
 
     uint8_t f = 0;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         f ^= (uint8_t)data[i];
     }
@@ -64,11 +64,11 @@ static int hex_val(char c)
 void protocore_hostlink_build(const uint8_t *work)
 {
     char *buf = HostlinkV.build_args.buf;
-    size_t cap = HostlinkV.build_args.cap;
+    embed_word cap = HostlinkV.build_args.cap;
     uint8_t node = HostlinkV.build_args.node;
     const char *header_code = HostlinkV.build_args.header_code;
     const char *text = HostlinkV.build_args.text;
-    size_t text_len = HostlinkV.build_args.text_len;
+    embed_word text_len = HostlinkV.build_args.text_len;
 
     if (!buf || !header_code || node > 99 || (text_len && !text))
     {
@@ -80,14 +80,14 @@ void protocore_hostlink_build(const uint8_t *work)
         HostlinkV.n = 0;
         return;
     }
-    size_t total = 1 + 2 + 2 + text_len + 2 + 2; // @ + UU + XX + text + FCS + *CR
-    if (total >= cap)                            // need room for the frame + a NUL terminator
+    embed_word total = 1 + 2 + 2 + text_len + 2 + 2; // @ + UU + XX + text + FCS + *CR
+    if (total >= cap)                                // need room for the frame + a NUL terminator
     {
         HostlinkV.n = 0;
         return;
     }
 
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = '@';
     buf[p++] = (char)('0' + node / 10);
     buf[p++] = (char)('0' + node % 10);
@@ -113,7 +113,7 @@ void protocore_hostlink_build(const uint8_t *work)
 void protocore_hostlink_parse(const uint8_t *work)
 {
     const char *buf = HostlinkV.parse_args.buf;
-    size_t len = HostlinkV.parse_args.len;
+    embed_word len = HostlinkV.parse_args.len;
     HostlinkFrame *out = HostlinkV.parse_args.out;
 
     // minimum: @ UU XX FF * CR = 1 + 2 + 2 + 2 + 1 + 1 = 9
@@ -133,7 +133,7 @@ void protocore_hostlink_parse(const uint8_t *work)
         return;
     }
 
-    size_t fcs_pos = len - 4; // the two FCS chars precede '*' CR
+    embed_word fcs_pos = len - 4; // the two FCS chars precede '*' CR
     int hi = hex_val(buf[fcs_pos]);
     int lo = hex_val(buf[fcs_pos + 1]);
     if (hi < 0 || lo < 0)
@@ -188,7 +188,7 @@ void protocore_hostlink_end_code(const uint8_t *work)
 void protocore_hostlink_build_read(const uint8_t *work)
 {
     char *buf = HostlinkV.build_read_args.buf;
-    size_t cap = HostlinkV.build_read_args.cap;
+    embed_word cap = HostlinkV.build_read_args.cap;
     uint8_t node = HostlinkV.build_read_args.node;
     uint16_t address = HostlinkV.build_read_args.address;
     uint16_t count = HostlinkV.build_read_args.count;
@@ -221,7 +221,7 @@ void protocore_hostlink_read_word(const uint8_t *work)
 {
     (void)work;
     const HostlinkFrame *f = HostlinkV.read_word_args.f;
-    size_t index = HostlinkV.read_word_args.index;
+    embed_word index = HostlinkV.read_word_args.index;
     uint16_t *out = HostlinkV.read_word_args.out;
 
     if (!f || !out)
@@ -230,7 +230,7 @@ void protocore_hostlink_read_word(const uint8_t *work)
         return;
     }
     // A read response's text is the 2-char end code followed by 4-hex-char word values.
-    size_t pos = 2 + index * 4;
+    embed_word pos = 2 + index * 4;
     if (f->text_len < pos + 4)
     {
         HostlinkV.ok = EMBED_FALSE;
@@ -252,11 +252,11 @@ void protocore_hostlink_read_word(const uint8_t *work)
 void protocore_hostlink_build_write(const uint8_t *work)
 {
     char *buf = HostlinkV.build_write_args.buf;
-    size_t cap = HostlinkV.build_write_args.cap;
+    embed_word cap = HostlinkV.build_write_args.cap;
     uint8_t node = HostlinkV.build_write_args.node;
     uint16_t address = HostlinkV.build_write_args.address;
     const uint16_t *words = HostlinkV.build_write_args.words;
-    size_t word_count = HostlinkV.build_write_args.word_count;
+    embed_word word_count = HostlinkV.build_write_args.word_count;
 
     if (!buf || node > 99 || address > 9999 || word_count == 0 || !words)
     {
@@ -269,14 +269,14 @@ void protocore_hostlink_build_write(const uint8_t *work)
         return;
     }
     // @ + UU + WR + addr(4) + word_count*4 hex + FCS(2) + *CR, plus a NUL terminator.
-    size_t total = 1 + 2 + 2 + 4 + word_count * 4 + 2 + 2;
+    embed_word total = 1 + 2 + 2 + 4 + word_count * 4 + 2 + 2;
     if (total >= cap)
     {
         HostlinkV.n = 0;
         return;
     }
 
-    size_t p = 0;
+    embed_word p = 0;
     buf[p++] = '@';
     buf[p++] = (char)('0' + node / 10);
     buf[p++] = (char)('0' + node % 10);
@@ -286,7 +286,7 @@ void protocore_hostlink_build_write(const uint8_t *work)
     buf[p++] = (char)('0' + (address / 100) % 10);
     buf[p++] = (char)('0' + (address / 10) % 10);
     buf[p++] = (char)('0' + address % 10);
-    for (size_t i = 0; i < word_count; i++)
+    for (embed_word i = 0; i < word_count; i++)
     {
         uint16_t w = words[i];
         buf[p++] = hex_digit((uint8_t)((w >> 12) & 0x0F));

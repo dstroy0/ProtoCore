@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -67,21 +67,21 @@ typedef struct
     embed_bool compressed; ///< its Compressed-Flag, bit 0
     embed_bool trailers;   ///< its 8th (MSB) bit: the body is a trailer-section
     const uint8_t *body;   ///< the Message, or the trailer-section when @c trailers is set
-    size_t body_len;       ///< Message-Length, the octets @c body spans
+    embed_word body_len;   ///< Message-Length, the octets @c body spans
 } GrpcWebFrame;
 
 /** @brief Where a builder writes the Length-Prefixed-Message it assembles. */
 typedef struct
 {
-    uint8_t *buf; ///< the octets a builder writes into
-    size_t cap;   ///< how many octets it may write
+    uint8_t *buf;   ///< the octets a builder writes into
+    embed_word cap; ///< how many octets it may write
 } GrpcWebOutArgs;
 
 /** @brief The frame byte and the Message a data frame carries (PROTOCOL-HTTP2.md "Requests"). */
 typedef struct
 {
     const uint8_t *body;   ///< Message, the octets Message-Length measures
-    size_t body_len;       ///< Message-Length, capped at what a 4-byte big-endian field expresses
+    embed_word body_len;   ///< Message-Length, capped at what a 4-byte big-endian field expresses
     uint8_t flags;         ///< the whole 1st gRPC frame byte, when a caller sets it outright
     embed_bool compressed; ///< Compressed-Flag, the bit a frame_message sets in @c flags
 } GrpcWebMessageArgs;
@@ -97,7 +97,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data; ///< a frame stream, or one decoded trailer-section
-    size_t len;          ///< how many octets are buffered there
+    embed_word len;      ///< how many octets are buffered there
 } GrpcWebInArgs;
 
 /**
@@ -148,11 +148,11 @@ typedef struct
     GrpcWebTrailersArgs trailers; ///< what a trailers frame carries
     GrpcWebInArgs in;             ///< what a read consumes
     embed_bool ok;
-    size_t n;
+    embed_word n;
     GrpcWebFrame parsed;
     int32_t i32;
     const char *text;
-    size_t text_len;
+    embed_word text_len;
 } GrpcWebVars;
 
 /** @brief The operands and the outcome. */

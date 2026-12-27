@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,10 +28,10 @@ void protocore_snp_bcc(const uint8_t *work)
 {
     (void)work;
     const uint8_t *bytes = SnpV.bcc_args.bytes;
-    size_t len = SnpV.bcc_args.len;
+    embed_word len = SnpV.bcc_args.len;
 
     uint8_t bcc = 0;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         bcc = (uint8_t)(bcc ^ bytes[i]);
         bcc = (uint8_t)((bcc << 1) | (bcc >> 7));
@@ -43,16 +43,16 @@ void protocore_snp_build(const uint8_t *work)
 {
     uint8_t control = SnpV.build_args.control;
     const uint8_t *data = SnpV.build_args.data;
-    size_t data_len = SnpV.build_args.data_len;
+    embed_word data_len = SnpV.build_args.data_len;
     uint8_t *out = SnpV.build_args.out;
-    size_t cap = SnpV.build_args.cap;
+    embed_word cap = SnpV.build_args.cap;
 
     if (!out || (data_len && !data) || data_len > 255)
     {
         SnpV.n = 0;
         return;
     }
-    size_t n = 2 + data_len + 1; // control + length + data + BCC
+    embed_word n = 2 + data_len + 1; // control + length + data + BCC
     if (n > cap)
     {
         SnpV.n = 0;
@@ -74,7 +74,7 @@ void protocore_snp_build(const uint8_t *work)
 void protocore_snp_parse(const uint8_t *work)
 {
     const uint8_t *frame = SnpV.parse_args.frame;
-    size_t len = SnpV.parse_args.len;
+    embed_word len = SnpV.parse_args.len;
     SnpFrame *out = SnpV.parse_args.out;
 
     if (!frame || !out || len < 3) // control + length + BCC
@@ -83,7 +83,7 @@ void protocore_snp_parse(const uint8_t *work)
         return;
     }
     uint8_t data_len = frame[1];
-    size_t expect = 2 + (size_t)data_len + 1;
+    embed_word expect = 2 + (embed_word)data_len + 1;
     if (len < expect)
     {
         SnpV.ok = EMBED_FALSE;

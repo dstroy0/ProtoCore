@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,12 +54,12 @@ EMBED_BEGIN_DECLS
  */
 typedef struct
 {
-    const char *name;                                                           ///< unique driver name (borrowed).
-    int (*read)(void *ctx, uint32_t point, int32_t *value_out);                 ///< read one point.
-    int (*write)(void *ctx, uint32_t point, int32_t value);                     ///< write one point.
-    int (*read_block)(void *ctx, uint32_t first, int32_t *out, size_t n);       ///< read n points -> out (>=0 count).
-    int (*write_block)(void *ctx, uint32_t first, const int32_t *in, size_t n); ///< write n points (>=0 count).
-    void *ctx;                                                                  ///< driver instance state (borrowed).
+    const char *name;                                                         ///< unique driver name (borrowed).
+    int (*read)(void *ctx, uint32_t point, int32_t *value_out);               ///< read one point.
+    int (*write)(void *ctx, uint32_t point, int32_t value);                   ///< write one point.
+    int (*read_block)(void *ctx, uint32_t first, int32_t *out, embed_word n); ///< read n points -> out (>=0 count).
+    int (*write_block)(void *ctx, uint32_t first, const int32_t *in, embed_word n); ///< write n points (>=0 count).
+    void *ctx; ///< driver instance state (borrowed).
 } SouthboundDriver;
 
 /** @brief The one point a read or a write moves. */
@@ -76,7 +76,7 @@ typedef struct
     uint32_t first;    ///< the first point id of the span
     int32_t *out;      ///< where a block read lands the values it got
     const int32_t *in; ///< the values a block write carries
-    size_t n;          ///< how many points the span covers
+    embed_word n;      ///< how many points the span covers
 } SouthboundBlockArgs;
 
 /**
@@ -123,7 +123,7 @@ typedef struct
     SouthboundPointArgs point;   ///< the one point a read or a write moves
     SouthboundBlockArgs block;   ///< the span a block read or a block write moves
     int32_t i32;
-    size_t n;
+    embed_word n;
     const SouthboundDriver *driver;
 } SouthboundVars;
 

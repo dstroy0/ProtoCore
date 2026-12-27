@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the RFC 1951 INFLATE core (network_drivers/presentation/codec/inflate/inflate.h).
@@ -29,9 +29,9 @@ void tearDown(void)
 {
 }
 
-static void expect_inflates_to(const uint8_t *src, size_t src_len, const char *exp, size_t exp_len)
+static void expect_inflates_to(const uint8_t *src, embed_word src_len, const char *exp, embed_word exp_len)
 {
-    size_t out_len = 0;
+    embed_word out_len = 0;
     InflateV.raw_args.src = src;
     InflateV.raw_args.src_len = src_len;
     InflateV.raw_args.dst = g_out;
@@ -48,9 +48,9 @@ static void expect_inflates_to(const uint8_t *src, size_t src_len, const char *e
     }
 }
 
-static void expect_malformed(const uint8_t *src, size_t src_len)
+static void expect_malformed(const uint8_t *src, embed_word src_len)
 {
-    size_t out_len = 0;
+    embed_word out_len = 0;
     InflateV.raw_args.src = src;
     InflateV.raw_args.src_len = src_len;
     InflateV.raw_args.dst = g_out;
@@ -214,7 +214,7 @@ void test_output_overflow_fails_closed(void)
 {
     static const uint8_t FIXED_BACKREF[] = {0x73, 0x04, 0x02, 0x00};
     uint8_t tiny[2];
-    size_t out_len = 0;
+    embed_word out_len = 0;
     InflateV.raw_args.src = FIXED_BACKREF;
     InflateV.raw_args.src_len = sizeof(FIXED_BACKREF);
     InflateV.raw_args.dst = tiny;
@@ -244,7 +244,7 @@ void test_scratch_too_small_fails_closed(void)
 {
     static const uint8_t FIXED_A[] = {0x73, 0x04, 0x00};
     uint8_t small[INFLATE_SCRATCH_SIZE - 1];
-    size_t out_len = 0;
+    embed_word out_len = 0;
     InflateV.raw_args.src = FIXED_A;
     InflateV.raw_args.src_len = sizeof(FIXED_A);
     InflateV.raw_args.dst = g_out;
@@ -278,7 +278,7 @@ void test_two_blocks_concatenate(void)
 #define DYN_ZERO_RUN_MIN 11u
 
 static uint8_t s_stream[STREAM_CAP];
-static size_t s_stream_bits;
+static embed_word s_stream_bits;
 
 // One bit behind the others. RFC 1951 sec 3.1.1: the first bit of an octet is its least significant one.
 static void put_bit(unsigned bit)
@@ -529,7 +529,7 @@ void test_a_cut_block_header_is_refused(void)
 void test_a_literal_past_the_output_is_refused(void)
 {
     static const uint8_t fixed_ab[] = {0x73, 0x74, 0x02, 0x00};
-    size_t out_len = 0u;
+    embed_word out_len = 0u;
     InflateV.raw_args.src = fixed_ab;
     InflateV.raw_args.src_len = sizeof(fixed_ab);
     InflateV.raw_args.dst = g_out;

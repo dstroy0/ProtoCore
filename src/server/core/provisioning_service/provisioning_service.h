@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_PROVISIONING_H
@@ -33,8 +33,8 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    embed_bool (*form_field)(const uint8_t *, const char *, const char *, char *, size_t);
-    embed_bool (*load)(const uint8_t *, char *, size_t, char *, size_t);
+    embed_bool (*form_field)(const uint8_t *, const char *, const char *, char *, embed_word);
+    embed_bool (*load)(const uint8_t *, char *, embed_word, char *, embed_word);
     void (*begin)(uint8_t *, const char *);
     void (*clear)(const uint8_t *);
 } ProvNs;
@@ -49,7 +49,7 @@ PROTOCORE_NS_LAYOUT(ProvNs, form_field, load, begin, clear);
  * @param cap Capacity of out (>= 1)
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, const char *key, char *out, size_t cap);
+embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, const char *key, char *out, embed_word cap);
 /**
  * @brief Load stored WiFi credentials from NVS.
  * @param work PROTOCORE_PROV_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -59,7 +59,7 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
  * @param psk_cap Capacity of psk
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_prov_load(const uint8_t *work, char *ssid, size_t ssid_cap, char *psk, size_t psk_cap);
+embed_bool protocore_prov_load(const uint8_t *work, char *ssid, embed_word ssid_cap, char *psk, embed_word psk_cap);
 /**
  * @brief Start the captive portal: softAP ap_ssid + catch-all DNS + form .
  * @param work PROTOCORE_PROV_BORROW bytes the caller took. The call does not keep it after it returns.

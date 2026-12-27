@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -91,27 +91,27 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const EipHeader *h;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 } EnipBuildArgs;
 
 /** @brief What parse takes: buf, len, out, data, data_len. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     EipHeader *out;
     const uint8_t **data;
-    size_t *data_len;
+    embed_word *data_len;
 } EnipParseArgs;
 
 /** @brief What build_register_session takes: buf, cap, sender_context. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const uint8_t *sender_context; ///< 8 bytes.
 } EnipBuildRegisterSessionArgs;
 
@@ -119,7 +119,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint32_t session_handle;
     const uint8_t *sender_context; ///< 8 bytes.
 } EnipBuildUnregisterSessionArgs;
@@ -128,28 +128,28 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint32_t session_handle;
     const uint8_t *sender_context; ///< 8 bytes.
     uint16_t timeout;
     const uint8_t *cip;
-    size_t cip_len;
+    embed_word cip_len;
 } EnipBuildSendRrDataArgs;
 
 /** @brief What parse_send_rr_data takes: data, data_len, cip, cip_len. */
 typedef struct
 {
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
     const uint8_t **cip;
-    size_t *cip_len;
+    embed_word *cip_len;
 } EnipParseSendRrDataArgs;
 
 /** @brief What build_list_identity takes: buf, cap, sender_context. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const uint8_t *sender_context; ///< 8 bytes.
 } EnipBuildListIdentityArgs;
 
@@ -157,7 +157,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
     EipIdentity *out;
 } EnipParseListIdentityArgs;
 
@@ -229,7 +229,7 @@ typedef struct
     EnipBuildListIdentityArgs build_list_identity_args;
     EnipParseListIdentityArgs parse_list_identity_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } EnipVars;
 
 /** @brief The operands and the outcome. */

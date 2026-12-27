@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -58,48 +58,48 @@ EMBED_STATIC_ASSERT(PROTOCORE_JWT_MAX_LEN + JWT_JOSE_HDR_CAP + JWT_ALG_CAP + (2u
 typedef struct
 {
     const char *header;
-    size_t header_len;
+    embed_word header_len;
     const char *payload;
-    size_t payload_len;
+    embed_word payload_len;
     const char *signature;
-    size_t signature_len;
-    size_t signing_len;
+    embed_word signature_len;
+    embed_word signing_len;
 } JwsParts;
 
 // Split on the two periods of the compact serialization (RFC 7515 sec 7.1). A third period is a
 // different serialization and fails here.
-static embed_bool jws_split(const char *jws, size_t jws_len, JwsParts *parts)
+static embed_bool jws_split(const char *jws, embed_word jws_len, JwsParts *parts)
 {
     const char *d1 = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = jws, .bytes = jws_len, .val = (uint8_t)'.');
     if (!d1)
     {
         return EMBED_FALSE;
     }
-    const size_t rem1 = jws_len - (size_t)(d1 + 1 - jws);
+    const embed_word rem1 = jws_len - (embed_word)(d1 + 1 - jws);
     const char *d2 = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = d1 + 1, .bytes = rem1, .val = (uint8_t)'.');
     if (!d2)
     {
         return EMBED_FALSE;
     }
-    const size_t rem2 = jws_len - (size_t)(d2 + 1 - jws);
+    const embed_word rem2 = jws_len - (embed_word)(d2 + 1 - jws);
     if (EMBED_CALL(memor.chr, MemoriaCfg, .src = d2 + 1, .bytes = rem2, .val = (uint8_t)'.'))
     {
         return EMBED_FALSE;
     }
     parts->header = jws;
-    parts->header_len = (size_t)(d1 - jws);
+    parts->header_len = (embed_word)(d1 - jws);
     parts->payload = d1 + 1;
-    parts->payload_len = (size_t)(d2 - (d1 + 1));
+    parts->payload_len = (embed_word)(d2 - (d1 + 1));
     parts->signature = d2 + 1;
     parts->signature_len = rem2;
-    parts->signing_len = (size_t)(d2 - jws);
+    parts->signing_len = (embed_word)(d2 - jws);
     return EMBED_TRUE;
 }
 
 // Decode the @p len base64url characters at @p src into a new temporary cell, with a NUL behind them. The text gets
 // @p cap octets, and the caller gets @p more octets behind it. Give the cell, which the caller releases. Give NULL for
 // a text that is empty, that is not base64url or that does not fit, and for a pool with no room.
-static char *part_open(const uint8_t *work, const char *src, size_t len, size_t cap, size_t more)
+static char *part_open(const uint8_t *work, const char *src, embed_word len, embed_word cap, embed_word more)
 {
     uint8_t *const cell = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(cap + more, protocore_plain_owner());
     if (cell == NULL)
@@ -125,7 +125,7 @@ static char *part_open(const uint8_t *work, const char *src, size_t len, size_t 
 // algorithm. The call decodes the header and accepts HS256 only (RFC 7518 sec 3.1). Thus `none`, RS256 and each other
 // name fail before the MAC runs.
 // RFC 7515 sec 4.1.11: `crit` names extensions that the recipient must know, and this module knows none.
-static embed_bool alg_is_hs256(const uint8_t *work, const char *header, size_t header_len)
+static embed_bool alg_is_hs256(const uint8_t *work, const char *header, embed_word header_len)
 {
     // The cell has the header, and then the value of `alg`.
     char *const cell = part_open(work, header, header_len, JWT_JOSE_HDR_CAP, JWT_ALG_CAP);
@@ -204,7 +204,7 @@ void protocore_jwt_verify_mac(const uint8_t *work)
 {
     (void)work;
     const char *jws = JwtV.token.jws;
-    const size_t jws_len = JwtV.token.jws_len;
+    const embed_word jws_len = JwtV.token.jws_len;
     JwtV.ok = EMBED_FALSE;
     if (!jws || jws_len < 5u || jws_len > PROTOCORE_JWT_MAX_LEN)
     {
@@ -344,7 +344,7 @@ void protocore_jwt_claim_int(const uint8_t *work)
 void protocore_jwt_claim_str(const uint8_t *work)
 {
     char *out = JwtV.claim.out;
-    const size_t out_cap = JwtV.claim.out_cap;
+    const embed_word out_cap = JwtV.claim.out_cap;
     JwtV.ok = EMBED_FALSE;
     if (!out || out_cap == 0)
     {
@@ -375,15 +375,15 @@ void protocore_jwt_scope_allows(const uint8_t *work)
     {
         return;
     }
-    const size_t rlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = required, .cap = PROTOCORE_JWT_MAX_LEN + 1u);
+    const embed_word rlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = required, .cap = PROTOCORE_JWT_MAX_LEN + 1u);
     const char *p = claim;
-    size_t left = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = claim, .cap = PROTOCORE_JWT_MAX_LEN);
+    embed_word left = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = claim, .cap = PROTOCORE_JWT_MAX_LEN);
     while (left != 0u)
     {
-        const size_t gap = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = left, .other = " ");
+        const embed_word gap = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = left, .other = " ");
         p += gap;
         left -= gap;
-        const size_t token = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = left, .other = " ");
+        const embed_word token = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = left, .other = " ");
         if (token == rlen && EMBED_CALL(memor.cmp, MemoriaCfg, .src = p, .other = required, .bytes = rlen) == 0)
         {
             JwtV.ok = EMBED_TRUE;

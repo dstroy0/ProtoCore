@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -51,7 +51,7 @@ static embed_bool ota_check_auth(HttpReq *req)
     Base64V.decode_args.dst = decoded;
     Base64V.decode_args.dst_cap = sizeof(decoded) - 1;
     Base64.decode(base64_work);
-    size_t n = Base64V.n;
+    embed_word n = Base64V.n;
     if (n == 0)
     {
         return EMBED_FALSE;
@@ -64,7 +64,7 @@ static embed_bool ota_check_auth(HttpReq *req)
     {
         return EMBED_FALSE;
     }
-    size_t ulen = (size_t)(colon - (const char *)decoded);
+    embed_word ulen = (embed_word)(colon - (const char *)decoded);
     const char *pass = colon + 1;
     return (ulen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_ota.user, .cap = sizeof(s_ota.user))) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = decoded, .other = s_ota.user, .bytes = ulen) == 0) &&
@@ -106,7 +106,7 @@ static embed_bool ota_stream_begin(HttpReq *req)
 }
 
 /// @brief Stream-data hook: write one chunk of the image.
-static void ota_stream_data(HttpReq *req, const uint8_t *data, size_t len)
+static void ota_stream_data(HttpReq *req, const uint8_t *data, embed_word len)
 {
     (void)req; // a single OTA image streams at a time
     if (s_ota.authed && s_ota.active && !s_ota.error)

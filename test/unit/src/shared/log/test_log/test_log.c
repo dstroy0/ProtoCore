@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the abstract logging macros (shared/log/log.h), built at PROTOCORE_LOG_LEVEL_INFO
@@ -50,7 +50,7 @@ static void capture(uint8_t level, const char *line)
     g_sink_line[0] = '\0';
     if (line)
     {
-        size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX);
+        embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (line), .cap = MMGR_CARCER_MAX);
         if (n >= sizeof(g_sink_line))
         {
             n = sizeof(g_sink_line) - 1;

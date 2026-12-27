@@ -58,15 +58,15 @@ typedef uint32_t EMBED_ALIAS EspStringWord;
 void *memcpy(void *dest, const void *source, size_t bytes)
 {
     // Explicit casts give the low bits of each address and of the count: a multiple of 4 has none
-    if ((((uintptr_t)dest | (uintptr_t)source | (uintptr_t)bytes) & (sizeof(EspStringWord) - 1u)) != 0u)
+    if ((((embed_address)dest | (embed_address)source | (embed_address)bytes) & (sizeof(EspStringWord) - 1u)) != 0u)
     {
         return protocore_esp_octets_copy(dest, source, bytes);
     }
     // The volatile word keeps one write of 32 bits for each, and the compiler makes no call to memcpy from the loop
     volatile EspStringWord *const words = (volatile EspStringWord *)dest;
     const EspStringWord *const from = (const EspStringWord *)source;
-    const size_t count = bytes / sizeof(EspStringWord);
-    for (size_t at = 0u; at < count; at++)
+    const embed_word count = bytes / sizeof(EspStringWord);
+    for (embed_word at = 0u; at < count; at++)
     {
         words[at] = from[at];
     }

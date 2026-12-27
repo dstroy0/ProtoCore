@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Modbus Plus HDLC frame codec (services/fieldbus/mbplus/mbplus.h).
@@ -66,7 +66,7 @@ void test_frame_layout(void)
     MbplusV.build_args.out = out;
     MbplusV.build_args.cap = sizeof(out);
     Mbplus.build(mbplus_work);
-    size_t n = MbplusV.n;
+    embed_word n = MbplusV.n;
     TEST_ASSERT_EQUAL_size_t(9u, n); // 1 + 1 + 1 + 3 + 2 + 1
 
     TEST_ASSERT_EQUAL_HEX8(0x7Eu, out[0]);
@@ -106,7 +106,7 @@ void test_token_frame_has_no_payload(void)
     MbplusV.build_args.out = out;
     MbplusV.build_args.cap = sizeof(out);
     Mbplus.build(mbplus_work);
-    size_t n = MbplusV.n;
+    embed_word n = MbplusV.n;
     TEST_ASSERT_EQUAL_size_t(6u, n);
     TEST_ASSERT_EQUAL_HEX8(MBPLUS_CTRL_TOKEN, out[2]);
 
@@ -129,7 +129,7 @@ void test_round_trip(void)
     static const uint8_t PAYLOAD[8] = {0x7E, 0x00, 0xFF, 0x7D, 0x5E, 0x01, 0x02, 0x03};
     for (uint8_t addr = 1; addr <= MBPLUS_MAX_STATION; addr++)
     {
-        for (size_t len = 0; len <= sizeof(PAYLOAD); len += 4)
+        for (embed_word len = 0; len <= sizeof(PAYLOAD); len += 4)
         {
             uint8_t frame[24];
             MbplusV.build_args.address = addr;
@@ -139,7 +139,7 @@ void test_round_trip(void)
             MbplusV.build_args.out = frame;
             MbplusV.build_args.cap = sizeof(frame);
             Mbplus.build(mbplus_work);
-            size_t n = MbplusV.n;
+            embed_word n = MbplusV.n;
             TEST_ASSERT_EQUAL_size_t(len + 6u, n);
 
             MbPlusFrame f;
@@ -172,9 +172,9 @@ void test_single_bit_corruption_is_refused(void)
     MbplusV.build_args.out = frame;
     MbplusV.build_args.cap = sizeof(frame);
     Mbplus.build(mbplus_work);
-    size_t len = MbplusV.n;
+    embed_word len = MbplusV.n;
 
-    for (size_t i = 1; i + 1 < len; i++) // everything between the two flags
+    for (embed_word i = 1; i + 1 < len; i++) // everything between the two flags
     {
         for (int bit = 0; bit < 8; bit++)
         {
@@ -203,7 +203,7 @@ void test_parse_rejects_bad_framing(void)
     MbplusV.build_args.out = frame;
     MbplusV.build_args.cap = sizeof(frame);
     Mbplus.build(mbplus_work);
-    size_t len = MbplusV.n;
+    embed_word len = MbplusV.n;
     MbPlusFrame f;
     MbplusV.parse_args.frame = frame;
     MbplusV.parse_args.len = len;
@@ -250,7 +250,7 @@ void test_parse_rejects_bad_framing(void)
 void test_token_ring_rotation(void)
 {
     static const uint8_t MAX_STATIONS[3] = {1, 8, MBPLUS_MAX_STATION};
-    for (size_t m = 0; m < sizeof(MAX_STATIONS) / sizeof(MAX_STATIONS[0]); m++)
+    for (embed_word m = 0; m < sizeof(MAX_STATIONS) / sizeof(MAX_STATIONS[0]); m++)
     {
         uint8_t max = MAX_STATIONS[m];
         for (uint8_t start = 1; start <= max; start++)

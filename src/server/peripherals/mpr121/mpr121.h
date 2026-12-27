@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -77,7 +77,7 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t n_electrodes;
     uint8_t touch_thr;
     uint8_t release_thr;
@@ -164,7 +164,7 @@ typedef struct
     Mpr121ReadFilteredArgs read_filtered_args;
     embed_bool ok;
     uint16_t value;
-    size_t n;
+    embed_word n;
 } Mpr121Vars;
 
 /** @brief The operands and the outcome. */

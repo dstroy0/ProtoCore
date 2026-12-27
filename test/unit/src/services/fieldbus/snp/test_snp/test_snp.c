@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the GE Fanuc SNP frame codec (services/fieldbus/snp/snp.h).
@@ -144,7 +144,7 @@ void test_frame_layout(void)
     SnpV.build_args.out = out;
     SnpV.build_args.cap = sizeof(out);
     Snp.build(snp_work);
-    size_t n = SnpV.n;
+    embed_word n = SnpV.n;
     TEST_ASSERT_EQUAL_UINT(2u + sizeof(DATA) + 1u, n);
     TEST_ASSERT_EQUAL_HEX8(SNP_SOH, out[0]);
     TEST_ASSERT_EQUAL_HEX8(3, out[1]);
@@ -158,14 +158,14 @@ void test_frame_layout(void)
 // What was framed is what comes back, at both ends of the length field's range.
 void test_round_trip(void)
 {
-    static const size_t LENS[] = {0, 1, 2, 254, 255};
+    static const embed_word LENS[] = {0, 1, 2, 254, 255};
     uint8_t data[255];
     uint8_t frame[258];
-    for (size_t i = 0; i < sizeof(data); i++)
+    for (embed_word i = 0; i < sizeof(data); i++)
     {
         data[i] = (uint8_t)(i * 7u + 3u);
     }
-    for (size_t k = 0; k < sizeof(LENS) / sizeof(LENS[0]); k++)
+    for (embed_word k = 0; k < sizeof(LENS) / sizeof(LENS[0]); k++)
     {
         SnpFrame f;
         SnpV.build_args.control = SNP_ENQ;
@@ -174,7 +174,7 @@ void test_round_trip(void)
         SnpV.build_args.out = frame;
         SnpV.build_args.cap = sizeof(frame);
         Snp.build(snp_work);
-        size_t n = SnpV.n;
+        embed_word n = SnpV.n;
         TEST_ASSERT_EQUAL_UINT(LENS[k] + 3u, n);
         SnpV.parse_args.frame = frame;
         SnpV.parse_args.len = n;
@@ -206,8 +206,8 @@ void test_any_single_bit_flip_is_refused(void)
     SnpV.build_args.out = good;
     SnpV.build_args.cap = sizeof(good);
     Snp.build(snp_work);
-    size_t n = SnpV.n;
-    for (size_t i = 0; i < n; i++)
+    embed_word n = SnpV.n;
+    for (embed_word i = 0; i < n; i++)
     {
         for (int bit = 0; bit < 8; bit++)
         {
@@ -240,8 +240,8 @@ void test_truncation_is_refused(void)
     SnpV.build_args.out = frame;
     SnpV.build_args.cap = sizeof(frame);
     Snp.build(snp_work);
-    size_t n = SnpV.n;
-    for (size_t shorter = 0; shorter < n; shorter++)
+    embed_word n = SnpV.n;
+    for (embed_word shorter = 0; shorter < n; shorter++)
     {
         SnpFrame f;
         SnpV.parse_args.frame = frame;
@@ -270,7 +270,7 @@ void test_trailing_bytes_are_ignored(void)
     SnpV.build_args.out = frame;
     SnpV.build_args.cap = sizeof(frame);
     Snp.build(snp_work);
-    size_t n = SnpV.n;
+    embed_word n = SnpV.n;
     frame[n] = 0xFF;
     frame[n + 1] = 0xFF;
     SnpV.parse_args.frame = frame;
@@ -338,7 +338,7 @@ void test_parser_refuses_bad_arguments(void)
     SnpV.build_args.out = frame;
     SnpV.build_args.cap = sizeof(frame);
     Snp.build(snp_work);
-    size_t n = SnpV.n;
+    embed_word n = SnpV.n;
     TEST_ASSERT_EQUAL_UINT(3u, n);
     SnpV.parse_args.frame = NULL;
     SnpV.parse_args.len = n;

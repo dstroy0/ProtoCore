@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -57,7 +57,7 @@ static const uint8_t OID_KP_SERVER_AUTH[] = {0x2B, 0x06, 0x01, 0x05, 0x05, 0x07,
 // One value at @p pos in @p der. The reader is stateless. Thus every step names its own bytes.
 //
 // @p len is the end of the value that holds this one, and the reader refuses a value that goes past it.
-static embed_bool at(const uint8_t *work, const uint8_t *der, size_t len, size_t pos)
+static embed_bool at(const uint8_t *work, const uint8_t *der, embed_word len, embed_word pos)
 {
     DerV.read_args.buf = der;
     DerV.read_args.len = len;
@@ -67,8 +67,8 @@ static embed_bool at(const uint8_t *work, const uint8_t *der, size_t len, size_t
 }
 
 // Whether the OID value at @p pos is @p oid.
-static embed_bool oid_is(const uint8_t *work, const uint8_t *der, size_t len, size_t pos, const uint8_t *oid,
-                         size_t oid_len)
+static embed_bool oid_is(const uint8_t *work, const uint8_t *der, embed_word len, embed_word pos, const uint8_t *oid,
+                         embed_word oid_len)
 {
     DerV.read_args.buf = der;
     DerV.read_args.len = len;
@@ -82,7 +82,7 @@ static embed_bool oid_is(const uint8_t *work, const uint8_t *der, size_t len, si
 // The AlgorithmIdentifier at @p pos as one of the signature algorithms this profile verifies
 // (RFC 5280 sec 4.1.1.2). An algorithm that this build cannot check reads as UNKNOWN. Thus a caller refuses it, and
 // does not verify under the wrong scheme.
-static protocore_x509_sig_alg sig_alg_at(const uint8_t *work, const uint8_t *der, size_t len, size_t pos)
+static protocore_x509_sig_alg sig_alg_at(const uint8_t *work, const uint8_t *der, embed_word len, embed_word pos)
 {
     DerV.read_args.buf = der;
     DerV.read_args.len = len;
@@ -93,7 +93,7 @@ static protocore_x509_sig_alg sig_alg_at(const uint8_t *work, const uint8_t *der
         return PROTOCORE_X509_SIG_UNKNOWN;
     }
     // enter leaves the position on the first value inside, the OID.
-    const size_t alg = DerV.read_args.pos;
+    const embed_word alg = DerV.read_args.pos;
     if (oid_is(work, der, len, alg, OID_RSA_SHA256, sizeof(OID_RSA_SHA256)))
     {
         return PROTOCORE_X509_SIG_RSA_SHA256;
@@ -127,7 +127,7 @@ static protocore_x509_sig_alg sig_alg_at(const uint8_t *work, const uint8_t *der
 
 // SubjectPublicKeyInfo (sec 4.1.2.7): the algorithm, and the key octets under it. @p end is the end of the
 // TBSCertificate.
-static embed_bool spki_read(const uint8_t *work, const uint8_t *der, size_t end, size_t pos, X509Cert *out)
+static embed_bool spki_read(const uint8_t *work, const uint8_t *der, embed_word end, embed_word pos, X509Cert *out)
 {
     if (!at(work, der, end, pos) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE)
     {
@@ -135,20 +135,20 @@ static embed_bool spki_read(const uint8_t *work, const uint8_t *der, size_t end,
     }
     out->spki.p = der + pos;
     out->spki.len = DerV.tlv.next - pos;
-    const size_t spki_end = DerV.tlv.next;
+    const embed_word spki_end = DerV.tlv.next;
 
     // AlgorithmIdentifier first, and its OBJECT IDENTIFIER first in it.
-    if (!at(work, der, spki_end, (size_t)(DerV.tlv.content - der)) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE)
+    if (!at(work, der, spki_end, (embed_word)(DerV.tlv.content - der)) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE)
     {
         return EMBED_FALSE;
     }
-    const size_t alg_end = DerV.tlv.next;
-    const size_t alg_oid = (size_t)(DerV.tlv.content - der);
+    const embed_word alg_end = DerV.tlv.next;
+    const embed_word alg_oid = (embed_word)(DerV.tlv.content - der);
     if (!at(work, der, alg_end, alg_oid))
     {
         return EMBED_FALSE;
     }
-    const size_t params = DerV.tlv.next;
+    const embed_word params = DerV.tlv.next;
 
     // The parse cleared the view. Thus a key that none of these names stays PROTOCORE_X509_KEY_UNKNOWN.
     if (oid_is(work, der, alg_end, alg_oid, OID_ED25519, sizeof(OID_ED25519)))
@@ -195,14 +195,15 @@ static embed_bool boolean_read(embed_bool *out)
 
 // sec 4.2.1.9: BasicConstraints ::= SEQUENCE { cA BOOLEAN DEFAULT FALSE, pathLen INTEGER OPTIONAL }. The value takes
 // all octets from @p pos to @p end.
-static embed_bool basic_constraints_read(const uint8_t *work, const uint8_t *der, size_t end, size_t pos, X509Cert *out)
+static embed_bool basic_constraints_read(const uint8_t *work, const uint8_t *der, embed_word end, embed_word pos,
+                                         X509Cert *out)
 {
     out->has_bc = EMBED_TRUE;
     if (!at(work, der, end, pos) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE || DerV.tlv.next != end)
     {
         return EMBED_FALSE;
     }
-    size_t q = (size_t)(DerV.tlv.content - der);
+    embed_word q = (embed_word)(DerV.tlv.content - der);
     if (at(work, der, end, q) && DerV.tlv.tag == PROTOCORE_DER_BOOLEAN)
     {
         if (!boolean_read(&out->is_ca))
@@ -229,7 +230,7 @@ static embed_bool basic_constraints_read(const uint8_t *work, const uint8_t *der
 }
 
 // sec 4.2.1.3: KeyUsage ::= BIT STRING, bit 0 the most significant of the first octet.
-static embed_bool key_usage_read(const uint8_t *work, const uint8_t *der, size_t end, size_t pos, X509Cert *out)
+static embed_bool key_usage_read(const uint8_t *work, const uint8_t *der, embed_word end, embed_word pos, X509Cert *out)
 {
     out->has_ku = EMBED_TRUE;
     if (!at(work, der, end, pos) || DerV.tlv.tag != PROTOCORE_DER_BIT_STRING || DerV.tlv.next != end ||
@@ -238,11 +239,11 @@ static embed_bool key_usage_read(const uint8_t *work, const uint8_t *der, size_t
         return EMBED_FALSE;
     }
     uint16_t bits = 0;
-    for (size_t i = 1; i < DerV.tlv.len && i <= 2u; i++)
+    for (embed_word i = 1; i < DerV.tlv.len && i <= 2u; i++)
     {
         for (uint8_t b = 0; b < 8u; b++)
         {
-            const size_t index = (i - 1u) * 8u + b;
+            const embed_word index = (i - 1u) * 8u + b;
             // Explicit casts keep one bit, and move it to an index below 16
             const uint16_t bit = (uint16_t)((DerV.tlv.content[i] >> (7u - b)) & 1u);
             bits |= (uint16_t)(bit << index);
@@ -254,7 +255,8 @@ static embed_bool key_usage_read(const uint8_t *work, const uint8_t *der, size_t
 
 // sec 4.2.1.12: ExtKeyUsageSyntax ::= SEQUENCE SIZE (1..MAX) OF KeyPurposeId, and a KeyPurposeId is an OBJECT
 // IDENTIFIER.
-static embed_bool ext_key_usage_read(const uint8_t *work, const uint8_t *der, size_t end, size_t pos, X509Cert *out)
+static embed_bool ext_key_usage_read(const uint8_t *work, const uint8_t *der, embed_word end, embed_word pos,
+                                     X509Cert *out)
 {
     out->has_eku = EMBED_TRUE;
     if (!at(work, der, end, pos) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE || DerV.tlv.next != end ||
@@ -263,14 +265,14 @@ static embed_bool ext_key_usage_read(const uint8_t *work, const uint8_t *der, si
         return EMBED_FALSE;
     }
     uint8_t purposes = 0u;
-    size_t q = (size_t)(DerV.tlv.content - der);
+    embed_word q = (embed_word)(DerV.tlv.content - der);
     while (q < end)
     {
         if (!at(work, der, end, q) || DerV.tlv.tag != PROTOCORE_DER_OID)
         {
             return EMBED_FALSE;
         }
-        const size_t next = DerV.tlv.next;
+        const embed_word next = DerV.tlv.next;
         if (oid_is(work, der, end, q, OID_KP_SERVER_AUTH, sizeof(OID_KP_SERVER_AUTH)))
         {
             purposes |= PROTOCORE_X509_EKU_SERVER_AUTH;
@@ -290,14 +292,14 @@ static embed_bool ext_key_usage_read(const uint8_t *work, const uint8_t *der, si
 //
 // Sec 4.2 has two rules for each extension. A certificate MUST NOT have one more than once. A system MUST reject a
 // certificate with a critical extension that it does not recognize.
-static embed_bool extension_read(const uint8_t *work, const uint8_t *der, size_t end, size_t pos, X509Cert *out)
+static embed_bool extension_read(const uint8_t *work, const uint8_t *der, embed_word end, embed_word pos, X509Cert *out)
 {
-    const size_t oid_pos = pos;
+    const embed_word oid_pos = pos;
     if (!at(work, der, end, oid_pos) || DerV.tlv.tag != PROTOCORE_DER_OID)
     {
         return EMBED_FALSE;
     }
-    size_t p = DerV.tlv.next;
+    embed_word p = DerV.tlv.next;
 
     embed_bool critical = EMBED_FALSE;
     if (at(work, der, end, p) && DerV.tlv.tag == PROTOCORE_DER_BOOLEAN)
@@ -314,7 +316,7 @@ static embed_bool extension_read(const uint8_t *work, const uint8_t *der, size_t
         return EMBED_FALSE;
     }
     const X509Bytes value = {.p = DerV.tlv.content, .len = DerV.tlv.len};
-    const size_t val_pos = (size_t)(value.p - der);
+    const embed_word val_pos = (embed_word)(value.p - der);
 
     if (oid_is(work, der, end, oid_pos, OID_BASIC_CONSTRAINTS, sizeof(OID_BASIC_CONSTRAINTS)))
     {
@@ -342,21 +344,21 @@ static embed_bool extension_read(const uint8_t *work, const uint8_t *der, size_t
 // on entry. False when its content is not one SEQUENCE, or when an extension does not parse.
 static embed_bool extensions_read(const uint8_t *work, const uint8_t *der, X509Cert *c)
 {
-    const size_t end = DerV.tlv.next;
-    if (!at(work, der, end, (size_t)(DerV.tlv.content - der)) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE ||
+    const embed_word end = DerV.tlv.next;
+    if (!at(work, der, end, (embed_word)(DerV.tlv.content - der)) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE ||
         DerV.tlv.next != end)
     {
         return EMBED_FALSE;
     }
-    size_t e = (size_t)(DerV.tlv.content - der);
+    embed_word e = (embed_word)(DerV.tlv.content - der);
     while (e < end)
     {
         if (!at(work, der, end, e) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE)
         {
             return EMBED_FALSE;
         }
-        const size_t next = DerV.tlv.next;
-        if (!extension_read(work, der, next, (size_t)(DerV.tlv.content - der), c))
+        const embed_word next = DerV.tlv.next;
+        if (!extension_read(work, der, next, (embed_word)(DerV.tlv.content - der), c))
         {
             return EMBED_FALSE;
         }
@@ -372,7 +374,7 @@ void protocore_x509_parse(const uint8_t *work)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &X509V.cert, .val = 0, .bytes = sizeof(X509V.cert));
 
     const uint8_t *der = X509V.parse_args.der;
-    const size_t len = X509V.parse_args.len;
+    const embed_word len = X509V.parse_args.len;
     if (der == NULL || len == 0u)
     {
         return;
@@ -384,8 +386,8 @@ void protocore_x509_parse(const uint8_t *work)
     {
         return;
     }
-    const size_t cert_end = DerV.tlv.next;
-    size_t p = (size_t)(DerV.tlv.content - der);
+    const embed_word cert_end = DerV.tlv.next;
+    embed_word p = (embed_word)(DerV.tlv.content - der);
 
     // tbsCertificate: the view has all of it, because the signature covers it (sec 4.1.1.2).
     if (!at(work, der, cert_end, p) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE)
@@ -394,8 +396,8 @@ void protocore_x509_parse(const uint8_t *work)
     }
     c->tbs.p = der + p;
     c->tbs.len = DerV.tlv.next - p;
-    const size_t tbs_end = DerV.tlv.next;
-    size_t t = (size_t)(DerV.tlv.content - der);
+    const embed_word tbs_end = DerV.tlv.next;
+    embed_word t = (embed_word)(DerV.tlv.content - der);
 
     // version [0] EXPLICIT Version DEFAULT v1 (sec 4.1.2.1). Absent means v1, which the cleared view has.
     if (!at(work, der, tbs_end, t))
@@ -404,10 +406,10 @@ void protocore_x509_parse(const uint8_t *work)
     }
     if (DerV.tlv.tag == PROTOCORE_DER_CONTEXT_CONSTRUCTED(0))
     {
-        const size_t after = DerV.tlv.next;
+        const embed_word after = DerV.tlv.next;
         DerV.read_args.buf = der;
         DerV.read_args.len = after;
-        DerV.read_args.pos = (size_t)(DerV.tlv.content - der);
+        DerV.read_args.pos = (embed_word)(DerV.tlv.content - der);
         Der.uint(work);
         if (!DerV.ok || DerV.u64 > 2u || DerV.tlv.next != after)
         {
@@ -428,13 +430,13 @@ void protocore_x509_parse(const uint8_t *work)
     t = DerV.tlv.next;
 
     // signature: the algorithm inside the TBS. sec 4.1.1.2 has it equal to the outer one, below.
-    const size_t tbs_alg = t;
+    const embed_word tbs_alg = t;
     if (!at(work, der, tbs_end, tbs_alg) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE)
     {
         return;
     }
     t = DerV.tlv.next;
-    const size_t tbs_alg_len = t - tbs_alg;
+    const embed_word tbs_alg_len = t - tbs_alg;
 
     // issuer Name: kept encoded, because a chain matches it against a subject byte for byte.
     if (!at(work, der, tbs_end, t) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE)
@@ -450,10 +452,10 @@ void protocore_x509_parse(const uint8_t *work)
     {
         return;
     }
-    const size_t val_end = DerV.tlv.next;
+    const embed_word val_end = DerV.tlv.next;
     DerV.read_args.buf = der;
     DerV.read_args.len = val_end;
-    DerV.read_args.pos = (size_t)(DerV.tlv.content - der);
+    DerV.read_args.pos = (embed_word)(DerV.tlv.content - der);
     Der.time(work);
     if (!DerV.ok)
     {
@@ -491,7 +493,7 @@ void protocore_x509_parse(const uint8_t *work)
         {
             return;
         }
-        const size_t next = DerV.tlv.next;
+        const embed_word next = DerV.tlv.next;
         if (DerV.tlv.tag == PROTOCORE_DER_CONTEXT_CONSTRUCTED(3) && !extensions_read(work, der, c))
         {
             return;
@@ -507,7 +509,7 @@ void protocore_x509_parse(const uint8_t *work)
     {
         return;
     }
-    const size_t sig_pos = DerV.tlv.next;
+    const embed_word sig_pos = DerV.tlv.next;
     c->sig_alg = sig_alg_at(work, der, cert_end, tbs_end);
     DerV.read_args.buf = der;
     DerV.read_args.len = cert_end;
@@ -532,13 +534,13 @@ void protocore_x509_parse(const uint8_t *work)
 // A wildcard is the complete left-most label of the presented name, and it stands for one complete label of the
 // reference. An asterisk at another place is no wildcard, and matches no host name. The name past the wildcard has two
 // labels or more here, because "*.com" matches each name of a registry.
-static embed_bool dns_match(const uint8_t *pres, size_t pn, const char *ref, size_t rn)
+static embed_bool dns_match(const uint8_t *pres, embed_word pn, const char *ref, embed_word rn)
 {
     // Explicit cast reads the octets of the name as characters
     const char *name = (const char *)pres;
-    size_t name_len = pn;
+    embed_word name_len = pn;
     const char *host = ref;
-    size_t host_len = rn;
+    embed_word host_len = rn;
     if (pn > 2u && pres[0] == '*' && pres[1] == '.')
     {
         const char *const dot = EMBED_CALL(memor.chr, MemoriaCfg, .src = ref, .bytes = rn, .val = '.');
@@ -550,7 +552,7 @@ static embed_bool dns_match(const uint8_t *pres, size_t pn, const char *ref, siz
         name++;
         name_len--;
         host = dot;
-        host_len = (size_t)(ref + rn - dot);
+        host_len = (embed_word)(ref + rn - dot);
     }
     return (embed_bool)(name_len == host_len && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = name, .other = host,
                                                            .cap = host_len, .ci = EMBED_TRUE) == host_len);
@@ -567,7 +569,7 @@ void protocore_x509_name_match(const uint8_t *work)
     {
         return;
     }
-    size_t rn = X509V.match_args.host_len;
+    embed_word rn = X509V.match_args.host_len;
     if (rn == 0u)
     {
         rn = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = MMGR_CARCER_MAX);
@@ -591,13 +593,13 @@ void protocore_x509_name_match(const uint8_t *work)
 
     // GeneralNames ::= SEQUENCE OF GeneralName; dNSName is [2] IA5String (sec 4.2.1.6).
     const uint8_t *der = c->san.p;
-    const size_t len = c->san.len;
+    const embed_word len = c->san.len;
     if (!at(work, der, len, 0) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE)
     {
         return;
     }
-    const size_t end = DerV.tlv.next;
-    size_t p = (size_t)(DerV.tlv.content - der);
+    const embed_word end = DerV.tlv.next;
+    embed_word p = (embed_word)(DerV.tlv.content - der);
     while (p < end)
     {
         if (!at(work, der, len, p))

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OPC UA Binary server codec (services/fieldbus/opcua): the pure,
@@ -35,7 +35,7 @@
 #include "services/opcua/opcua.h"
 
 // Build a `HEL` Hello (mirrors test_opcua.cpp build_hello): UACP header + 5 x UInt32 + EndpointUrl.
-static size_t build_hello(uint8_t *out, size_t cap, uint32_t recv, uint32_t send, uint32_t maxmsg)
+static embed_word build_hello(uint8_t *out, embed_word cap, uint32_t recv, uint32_t send, uint32_t maxmsg)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'H');
@@ -56,8 +56,8 @@ static size_t build_hello(uint8_t *out, size_t cap, uint32_t recv, uint32_t send
 }
 
 // Build a minimal `OPN` OpenSecureChannelRequest (mirrors test_opcua.cpp build_open, SecurityPolicy None).
-static size_t build_open(uint8_t *out, size_t cap, uint32_t channel, uint32_t seq, uint32_t req_id, uint32_t handle,
-                         uint32_t mode, uint32_t lifetime)
+static embed_word build_open(uint8_t *out, embed_word cap, uint32_t channel, uint32_t seq, uint32_t req_id,
+                             uint32_t handle, uint32_t mode, uint32_t lifetime)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'O');
@@ -99,8 +99,8 @@ static size_t build_open(uint8_t *out, size_t cap, uint32_t channel, uint32_t se
 }
 
 // Build a `MSG` ReadRequest reading ns=1 numeric ids at AttributeId=Value (mirrors test_opcua.cpp build_read).
-static size_t build_read(uint8_t *out, size_t cap, uint32_t token, uint32_t seq, uint32_t req_id, uint32_t handle,
-                         const uint32_t *ids, uint32_t n)
+static embed_word build_read(uint8_t *out, embed_word cap, uint32_t token, uint32_t seq, uint32_t req_id,
+                             uint32_t handle, const uint32_t *ids, uint32_t n)
 {
     UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'M');
@@ -144,18 +144,18 @@ void dbench_run(void)
 {
     // ---- Inputs, assembled once from the known-good test encoders. ----
     static uint8_t hel[128];
-    const size_t hel_n = build_hello(hel, sizeof(hel), 65535, 65535, 0);
+    const embed_word hel_n = build_hello(hel, sizeof(hel), 65535, 65535, 0);
     OpcUaHello hello;
     protocore_opcua_parse_hello(hel, hel_n, &hello); // seed a Hello for the ACK builder
 
     static uint8_t opn[256];
-    const size_t opn_n = build_open(opn, sizeof(opn), 0, 1, 7, 42, 1, 600000);
+    const embed_word opn_n = build_open(opn, sizeof(opn), 0, 1, 7, 42, 1, 600000);
     OpcUaOpenChannel oc;
     protocore_opcua_parse_open(opn, opn_n, &oc); // seed an OpenChannel request for the OPN response builder
 
     static const uint32_t read_ids[2] = {1001, 1002};
     static uint8_t rdreq[256];
-    const size_t rd_n = build_read(rdreq, sizeof(rdreq), 7, 5, 200, 60, read_ids, 2);
+    const embed_word rd_n = build_read(rdreq, sizeof(rdreq), 7, 5, 200, 60, read_ids, 2);
     static OpcUaReadRequest rr;
     protocore_opcua_parse_read(rdreq, rd_n, &rr); // seed a parsed ReadRequest for the ReadResponse builder
 
@@ -178,7 +178,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("opcua");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
 
         DBENCH_OP("protocore_opcua_parse_hello", 50000, sink += protocore_opcua_parse_hello(hel, hel_n, &hello));
         DBENCH_OP("protocore_opcua_build_ack", 50000, sink += protocore_opcua_build_ack(&hello, ack, sizeof(ack)));

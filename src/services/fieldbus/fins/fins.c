@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,7 +15,7 @@
 
 EMBED_BEGIN_DECLS
 
-static size_t write_header(uint8_t *buf, const FinsHeader *h)
+static embed_word write_header(uint8_t *buf, const FinsHeader *h)
 {
     buf[0] = h->icf;
     buf[1] = h->rsv;
@@ -56,25 +56,25 @@ void protocore_fins_build_command(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = FinsV.build_command_args.buf;
-    size_t cap = FinsV.build_command_args.cap;
+    embed_word cap = FinsV.build_command_args.cap;
     const FinsHeader *h = FinsV.build_command_args.h;
     uint8_t mrc = FinsV.build_command_args.mrc;
     uint8_t src = FinsV.build_command_args.src;
     const uint8_t *params = FinsV.build_command_args.params;
-    size_t params_len = FinsV.build_command_args.params_len;
+    embed_word params_len = FinsV.build_command_args.params_len;
 
     if (!buf || !h || (params_len && !params))
     {
         FinsV.n = 0;
         return;
     }
-    size_t total = FINS_HEADER_SIZE + 2 + params_len;
+    embed_word total = FINS_HEADER_SIZE + 2 + params_len;
     if (total > cap)
     {
         FinsV.n = 0;
         return;
     }
-    size_t p = write_header(buf, h);
+    embed_word p = write_header(buf, h);
     buf[p++] = mrc;
     buf[p++] = src;
     if (params_len)
@@ -88,7 +88,7 @@ void protocore_fins_build_command(const uint8_t *work)
 void protocore_fins_build_memory_area_read(const uint8_t *work)
 {
     uint8_t *buf = FinsV.build_memory_area_read_args.buf;
-    size_t cap = FinsV.build_memory_area_read_args.cap;
+    embed_word cap = FinsV.build_memory_area_read_args.cap;
     const FinsHeader *h = FinsV.build_memory_area_read_args.h;
     uint8_t area = FinsV.build_memory_area_read_args.area;
     uint16_t address = FinsV.build_memory_area_read_args.address;
@@ -116,14 +116,14 @@ void protocore_fins_build_memory_area_read(const uint8_t *work)
 void protocore_fins_build_memory_area_write(const uint8_t *work)
 {
     uint8_t *buf = FinsV.build_memory_area_write_args.buf;
-    size_t cap = FinsV.build_memory_area_write_args.cap;
+    embed_word cap = FinsV.build_memory_area_write_args.cap;
     const FinsHeader *h = FinsV.build_memory_area_write_args.h;
     uint8_t area = FinsV.build_memory_area_write_args.area;
     uint16_t address = FinsV.build_memory_area_write_args.address;
     uint8_t bit = FinsV.build_memory_area_write_args.bit;
     uint16_t count = FinsV.build_memory_area_write_args.count;
     const uint8_t *data = FinsV.build_memory_area_write_args.data;
-    size_t data_len = FinsV.build_memory_area_write_args.data_len;
+    embed_word data_len = FinsV.build_memory_area_write_args.data_len;
 
     if (data_len && !data)
     {
@@ -147,7 +147,7 @@ void protocore_fins_build_memory_area_write(const uint8_t *work)
     FinsV.build_command_args.params_len = sizeof(prefix);
     protocore_fins_build_command(work);
     FinsV.build_command_args.params = NULL;
-    size_t n = FinsV.n;
+    embed_word n = FinsV.n;
     if (!n)
     {
         FinsV.n = 0; // header + prefix did not fit
@@ -168,7 +168,7 @@ void protocore_fins_build_memory_area_write(const uint8_t *work)
 void protocore_fins_build_run(const uint8_t *work)
 {
     uint8_t *buf = FinsV.build_run_args.buf;
-    size_t cap = FinsV.build_run_args.cap;
+    embed_word cap = FinsV.build_run_args.cap;
     const FinsHeader *h = FinsV.build_run_args.h;
     FinsRunMode mode = FinsV.build_run_args.mode;
 
@@ -190,7 +190,7 @@ void protocore_fins_build_run(const uint8_t *work)
 void protocore_fins_build_stop(const uint8_t *work)
 {
     uint8_t *buf = FinsV.build_stop_args.buf;
-    size_t cap = FinsV.build_stop_args.cap;
+    embed_word cap = FinsV.build_stop_args.cap;
     const FinsHeader *h = FinsV.build_stop_args.h;
 
     FinsV.build_command_args.buf = buf;
@@ -207,7 +207,7 @@ void protocore_fins_parse_command(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = FinsV.parse_command_args.buf;
-    size_t len = FinsV.parse_command_args.len;
+    embed_word len = FinsV.parse_command_args.len;
     FinsCommand *out = FinsV.parse_command_args.out;
 
     if (!buf || !out || len < FINS_HEADER_SIZE + 2)
@@ -227,7 +227,7 @@ void protocore_fins_parse_response(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = FinsV.parse_response_args.buf;
-    size_t len = FinsV.parse_response_args.len;
+    embed_word len = FinsV.parse_response_args.len;
     FinsResponse *out = FinsV.parse_response_args.out;
 
     if (!buf || !out || len < FINS_HEADER_SIZE + 4) // header + MRC + SRC + MRES + SRES

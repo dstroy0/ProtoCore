@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SMTP client (services/net/smtp): the full smtp_run() dialogue
@@ -17,14 +17,14 @@
 typedef struct Script
 {
     const char *const *replies;
-    size_t count;
-    size_t idx;
+    embed_word count;
+    embed_word idx;
 } Script;
-static int scr_send(void *, const uint8_t *, size_t len)
+static int scr_send(void *, const uint8_t *, embed_word len)
 {
     return (int)len;
 }
-static int scr_recv(void *ctx, uint8_t *buf, size_t cap)
+static int scr_recv(void *ctx, uint8_t *buf, embed_word cap)
 {
     Script *s = (Script *)ctx;
     if (s->idx >= s->count)
@@ -32,7 +32,7 @@ static int scr_recv(void *ctx, uint8_t *buf, size_t cap)
         return -1;
     }
     const char *r = s->replies[s->idx++];
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX);
+    embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r), .cap = MMGR_CARCER_MAX);
     if (n > cap)
     {
         n = cap;

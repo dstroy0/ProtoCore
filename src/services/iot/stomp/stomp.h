@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -55,30 +55,30 @@ EMBED_BEGIN_DECLS
 /** @brief One header entry (sec 9 `header = header-name ":" header-value`), sliced from the source. */
 typedef struct
 {
-    const char *name;  ///< the header-name octets, not NUL-terminated
-    size_t name_len;   ///< how many
-    const char *value; ///< the header-value octets, still escaped (sec 4.1)
-    size_t value_len;  ///< how many
+    const char *name;     ///< the header-name octets, not NUL-terminated
+    embed_word name_len;  ///< how many
+    const char *value;    ///< the header-value octets, still escaped (sec 4.1)
+    embed_word value_len; ///< how many
 } StompHeader;
 
 /** @brief One parsed frame (sec 9). Each pointer leads into the source buffer. */
 typedef struct
 {
     const char *command;                              ///< the command octets (sec 6, sec 7)
-    size_t command_len;                               ///< how many
+    embed_word command_len;                           ///< how many
     StompHeader headers[PROTOCORE_STOMP_MAX_HEADERS]; ///< the header entries, in wire order
-    size_t header_count;                              ///< how many, capped at PROTOCORE_STOMP_MAX_HEADERS
+    embed_word header_count;                          ///< how many, capped at PROTOCORE_STOMP_MAX_HEADERS
     const char *body;                                 ///< the body octets (sec 4.2)
-    size_t body_len;                                  ///< how many
+    embed_word body_len;                              ///< how many
 } StompFrame;
 
 /** @brief The caller buffer a codec runs over. */
 typedef struct
 {
     char *out;      ///< where a build or an unescape writes its octets
-    size_t cap;     ///< how many it holds
+    embed_word cap; ///< how many it holds
     const char *in; ///< the octets a parse or an unescape reads
-    size_t len;     ///< how many
+    embed_word len; ///< how many
 } StompBufArgs;
 
 /** @brief The frame a build emits: its command, its header entries, and its body (sec 9). */
@@ -87,9 +87,9 @@ typedef struct
     const char *command;              ///< the command it writes (sec 6 client-command, sec 7 server-command)
     const char *const *header_names;  ///< NUL-terminated header-name strings, @c header_count of them
     const char *const *header_values; ///< NUL-terminated header-value strings, parallel to @c header_names
-    size_t header_count;              ///< how many header entries
+    embed_word header_count;          ///< how many header entries
     const char *body;                 ///< the body octets (sec 4.2); NULL for an empty body
-    size_t body_len;                  ///< how many
+    embed_word body_len;              ///< how many
 } StompBuildArgs;
 
 /** @brief The header entry a lookup names (sec 4.4 takes the first entry with that name). */
@@ -143,10 +143,10 @@ typedef struct
     StompBuildArgs build_args; ///< what a build emits
     StompLookupArgs lookup;    ///< what a lookup matches
     embed_bool ok;
-    size_t n;
-    size_t consumed;
+    embed_word n;
+    embed_word consumed;
     const char *value;
-    size_t value_len;
+    embed_word value_len;
 } StompVars;
 
 /** @brief The operands and the outcome. */

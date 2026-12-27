@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -62,13 +62,13 @@ EMBED_ENUM_BYTE(HttpClientError,
  */
 typedef struct
 {
-    const char *url;  ///< the absolute target URI, "http://..." or "https://..."
-    char *host;       ///< where the uri-host goes, and what the Host field carries (RFC 9110 sec 7.2)
-    size_t host_cap;  ///< how much room it has
-    char *path;       ///< where the origin-form request target goes (RFC 9112 sec 3.2.1)
-    size_t path_cap;  ///< how much room it has
-    uint16_t port;    ///< the authority's port; 80 for http, 443 for https when the URI omits it
-    embed_bool https; ///< the scheme is "https". Thus the exchange runs over TLS (RFC 9112 sec 9.7)
+    const char *url;     ///< the absolute target URI, "http://..." or "https://..."
+    char *host;          ///< where the uri-host goes, and what the Host field carries (RFC 9110 sec 7.2)
+    embed_word host_cap; ///< how much room it has
+    char *path;          ///< where the origin-form request target goes (RFC 9112 sec 3.2.1)
+    embed_word path_cap; ///< how much room it has
+    uint16_t port;       ///< the authority's port; 80 for http, 443 for https when the URI omits it
+    embed_bool https;    ///< the scheme is "https". Thus the exchange runs over TLS (RFC 9112 sec 9.7)
 } HttpTargetArgs;
 
 /** @brief RFC 9112 sec 3: the request-line's method, the content it encloses, and where it is built. */
@@ -77,16 +77,16 @@ typedef struct
     const char *method;       ///< the method token (RFC 9112 sec 3.1), "GET" or "POST" here
     const char *content_type; ///< the Content-Type field value (RFC 9110 sec 8.3); null takes application/octet-stream
     const uint8_t *body;      ///< the content the message encloses, or null
-    size_t body_len;          ///< its octet count, sent as Content-Length (RFC 9110 sec 8.6)
+    embed_word body_len;      ///< its octet count, sent as Content-Length (RFC 9110 sec 8.6)
     char *out;                ///< where the request message is written
-    size_t cap;               ///< how much room it has
+    embed_word cap;           ///< how much room it has
 } HttpRequestArgs;
 
 /** @brief RFC 9112 sec 2.1: the received message a parse frames. Chunked decoding rewrites it. */
 typedef struct
 {
-    uint8_t *buf; ///< the octets received, start-line first
-    size_t len;   ///< how many
+    uint8_t *buf;   ///< the octets received, start-line first
+    embed_word len; ///< how many
 } HttpMessageArgs;
 
 /**
@@ -135,9 +135,9 @@ typedef struct
     HttpMessageArgs message; ///< the received message a parse frames (RFC 9112 sec 2.1)
     embed_bool ok;
     int32_t status;
-    size_t n;
-    size_t body_off;
-    size_t body_len;
+    embed_word n;
+    embed_word body_off;
+    embed_word body_len;
     const uint8_t *body;
 } HttpClientVars;
 

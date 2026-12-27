@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -42,14 +42,14 @@ typedef struct
 {
     uint8_t control;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 } SnpFrame;
 
 /** @brief What bcc takes: bytes, len. */
 typedef struct
 {
     const uint8_t *bytes;
-    size_t len;
+    embed_word len;
 } SnpBccArgs;
 
 /** @brief What build takes: control, data, data_len, out, cap. */
@@ -57,16 +57,16 @@ typedef struct
 {
     uint8_t control;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } SnpBuildArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     SnpFrame *out;
 } SnpParseArgs;
 
@@ -112,7 +112,7 @@ typedef struct
     SnpParseArgs parse_args;
     embed_bool ok;
     uint8_t value;
-    size_t n;
+    embed_word n;
 } SnpVars;
 
 /** @brief The operands and the outcome. */

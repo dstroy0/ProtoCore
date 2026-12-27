@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the stateless HMAC-signed CSRF token (server/security/csrf/csrf.h).
@@ -42,9 +42,9 @@ void tearDown(void)
 static const char HEX[] = "0123456789abcdef";
 
 // Lowercase hex of @p n bytes, plus a NUL.
-static void hex_of(const uint8_t *in, size_t n, char *out)
+static void hex_of(const uint8_t *in, embed_word n, char *out)
 {
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         out[2 * i] = HEX[(in[i] >> 4) & 0x0Fu];
         out[2 * i + 1] = HEX[in[i] & 0x0Fu];
@@ -112,12 +112,13 @@ void test_the_token_shape_is_fixed(void)
     TEST_ASSERT_EQUAL_INT(n, (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (t), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_TRUE(n < CSRF_TOKEN_BUF);
 
-    const char *dot = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (t), .cap = MMGR_CARCER_MAX,
-                                                  .byte = (uint8_t)('.')));
+    const char *dot = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (t),
+                                                         .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
     TEST_ASSERT_NOT_NULL(dot);
     TEST_ASSERT_EQUAL_UINT((unsigned)(CSRF_NONCE_BYTES * 2), (unsigned)(dot - t));
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (dot + 1), .cap = MMGR_CARCER_MAX,
-                                                 .byte = (uint8_t)('.')))); // exactly one separator
+    TEST_ASSERT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (dot + 1), .cap = MMGR_CARCER_MAX,
+                                           .byte = (uint8_t)('.')))); // exactly one separator
 
     // both halves are lowercase hex
     for (int i = 0; i < n; i++)
@@ -260,7 +261,7 @@ void test_a_token_is_bound_to_its_secret(void)
 void test_the_secret_is_capped_at_thirty_two_octets(void)
 {
     uint8_t long_key[64];
-    for (size_t i = 0; i < sizeof(long_key); i++)
+    for (embed_word i = 0; i < sizeof(long_key); i++)
     {
         long_key[i] = (uint8_t)i;
     }
@@ -373,7 +374,7 @@ void test_malformed_tokens_are_refused(void)
         "010000000000.0102030405060708090a0b0c0d0e00", // signature too long
         ".0102030405060708090a0b0c0d0e",               // empty nonce
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         CsrfV.verify_args.token = BAD[i];
         Csrf.verify(protocore_csrf_span());
@@ -395,7 +396,7 @@ void test_an_odd_length_nonce_is_refused(void)
 void test_issue_refuses_a_short_buffer(void)
 {
     char small[CSRF_TOKEN_BUF];
-    for (size_t cap = 0; cap < CSRF_TOKEN_BUF; cap++)
+    for (embed_word cap = 0; cap < CSRF_TOKEN_BUF; cap++)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = (small), .val = (uint8_t)('#'), .bytes = (sizeof(small)));
         CsrfV.issue_args.out = small;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -52,7 +52,7 @@ EMBED_BEGIN_DECLS
  *
  * Encodes `[A2 { 85 <stateAndQuality byte> [17 <4-octet time>] }]` (context-tagged StateQ structure).
  */
-size_t protocore_iccp_state_q(uint8_t state, uint8_t flags, const uint8_t time[4], uint8_t *out, size_t cap);
+embed_word protocore_iccp_state_q(uint8_t state, uint8_t flags, const uint8_t time[4], uint8_t *out, embed_word cap);
 
 /**
  * @brief Build a TASE.2 RealQ Data_Value: a scaled real value (milli-units) + quality flags.
@@ -65,7 +65,7 @@ size_t protocore_iccp_state_q(uint8_t state, uint8_t flags, const uint8_t time[4
  *
  * Encodes `[A3 { 02 <INTEGER milli> 85 <quality byte> [17 <time>] }]`.
  */
-size_t protocore_iccp_real_q(int32_t milli, uint8_t flags, const uint8_t time[4], uint8_t *out, size_t cap);
+embed_word protocore_iccp_real_q(int32_t milli, uint8_t flags, const uint8_t time[4], uint8_t *out, embed_word cap);
 
 EMBED_END_DECLS
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -120,7 +120,7 @@ static EspFile *file_claim(void)
     EspFile *claimed = NULL;
 
     portENTER_CRITICAL_SAFE(&s_files_lock);
-    for (size_t entry = 0u; entry < PROTOCORE_ESP_OPEN_FILES && claimed == NULL; entry++)
+    for (embed_word entry = 0u; entry < PROTOCORE_ESP_OPEN_FILES && claimed == NULL; entry++)
     {
         if (s_files[entry].flags == 0)
         {
@@ -135,7 +135,8 @@ static EspFile *file_claim(void)
 static embed_bool file_mode_has(const char *mode, char letter)
 {
     // Explicit cast keeps the bits of the character
-    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = mode, .cap = SIZE_MAX, .byte = (uint8_t)letter) != NULL;
+    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = mode, .cap = PROTOCORE_WORD_MAX, .byte = (uint8_t)letter) !=
+           NULL;
 }
 
 // The open flags of a mode text of C11 sec 7.21.5.3, or -1 for a mode that the section does not name.
@@ -216,16 +217,16 @@ int protocore_esp_fclose(void *stream)
 }
 PROTOCORE_ESP_C_NAME(protocore_esp_fclose, "fclose");
 
-size_t protocore_esp_stream_write(void *stream, const char *bytes, size_t size)
+embed_word protocore_esp_stream_write(void *stream, const char *bytes, embed_word size)
 {
     if (file_is_console(stream))
     {
-        // Explicit cast keeps the count, because size_t has 32 bits on each ESP target
+        // Explicit cast keeps the count, because embed_word has 32 bits on each ESP target
         (void)protocore_platform_console_write(PROTOCORE_CONSOLE_OUT, bytes, (uint32_t)size);
         return size;
     }
     EspFile *const file = (EspFile *)stream;
-    size_t written = 0u;
+    embed_word written = 0u;
 
     file->pushed = 0;
     while (written < size)
@@ -237,15 +238,15 @@ size_t protocore_esp_stream_write(void *stream, const char *bytes, size_t size)
             break;
         }
         // Explicit cast widens a count that the test above holds above 0
-        written += (size_t)took;
+        written += (embed_word)took;
     }
     return written;
 }
 
 // Reads at max size bytes, and marks the end or the fault that stopped it.
-static size_t file_read(EspFile *file, uint8_t *bytes, size_t size)
+static embed_word file_read(EspFile *file, uint8_t *bytes, embed_word size)
 {
-    size_t taken = 0u;
+    embed_word taken = 0u;
 
     if (file == NULL)
     {
@@ -267,7 +268,7 @@ static size_t file_read(EspFile *file, uint8_t *bytes, size_t size)
             break;
         }
         // Explicit cast widens a count that the test above holds above 0
-        taken += (size_t)got;
+        taken += (embed_word)got;
     }
     return taken;
 }
@@ -335,14 +336,14 @@ char *protocore_esp_fgets(char *text, int capacity, void *stream)
     // has no position, and gives one byte at a time.
     const embed_bool seeks = esp_vfs_lseek(__getreent(), file->number, 0, SEEK_CUR) >= 0;
     // Explicit cast widens a capacity that the test above holds at 2 or more
-    const size_t room = (size_t)capacity - 1u;
-    size_t taken = 0u;
+    const embed_word room = (embed_word)capacity - 1u;
+    embed_word taken = 0u;
     const char *line_end = NULL;
 
     while (taken < room && line_end == NULL)
     {
-        const size_t asked = seeks ? (room - taken) : 1u;
-        const size_t got = file_read(file, (uint8_t *)text + taken, asked);
+        const embed_word asked = seeks ? (room - taken) : 1u;
+        const embed_word got = file_read(file, (uint8_t *)text + taken, asked);
 
         line_end = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = text + taken, .bytes = got, .val = '\n');
         taken += got;
@@ -354,7 +355,7 @@ char *protocore_esp_fgets(char *text, int capacity, void *stream)
     if (line_end != NULL)
     {
         // Explicit cast widens the distance to the line end, which is inside the text
-        const size_t kept = (size_t)(line_end - text) + 1u;
+        const embed_word kept = (embed_word)(line_end - text) + 1u;
         if (kept < taken)
         {
             // Explicit cast gives the step back, which the capacity holds below INT_MAX
@@ -447,7 +448,7 @@ PROTOCORE_ESP_C_NAME(protocore_esp_putc_state, "__swbuf_r");
 int protocore_esp_fputs(const char *text, void *stream) PROTOCORE_ESP_VENDOR_NAME("fputs");
 int protocore_esp_fputs(const char *text, void *stream)
 {
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX);
+    const embed_word size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PROTOCORE_WORD_MAX);
 
     return (protocore_esp_stream_write(stream, text, size) == size) ? 1 : ESP_FILE_EOF;
 }

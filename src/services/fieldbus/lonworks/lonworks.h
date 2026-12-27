@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,7 +47,7 @@ typedef struct
     uint8_t msg_code;
     uint16_t selector;
     const uint8_t *value;
-    size_t value_len;
+    embed_word value_len;
 } LonNv;
 
 /** @brief What build_nv takes: msg_code, selector, value, value_len, ... */
@@ -56,16 +56,16 @@ typedef struct
     uint8_t msg_code;     ///< supplies bits 7..6; its low bits are the caller's and are dropped
     uint16_t selector;    ///< the 14-bit NV selector (0..0x3FFF)
     const uint8_t *value; ///< the SNVT-encoded value (may be null if value_len == 0)
-    size_t value_len;     ///< value length
+    embed_word value_len; ///< value length
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } LonworksBuildNvArgs;
 
 /** @brief What parse_nv takes: pdu, len, out. */
 typedef struct
 {
     const uint8_t *pdu;
-    size_t len;
+    embed_word len;
     LonNv *out;
 } LonworksParseNvArgs;
 
@@ -158,7 +158,7 @@ typedef struct
     LonworksSnvtSwitchEncodeArgs snvt_switch_encode_args;
     LonworksSnvtSwitchDecodeArgs snvt_switch_decode_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
     double value;
 } LonworksVars;
 

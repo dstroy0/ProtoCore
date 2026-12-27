@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -70,9 +70,9 @@ typedef struct
     embed_u64 uval;      ///< the TimeTicks, Counter32, Gauge32, IpAddress or Counter64 value. The four types of
                          ///< 32 bits send the low 32 bits.
     const char *str;     ///< the OCTET STRING octets, not owned
-    size_t str_len;      ///< how many
+    embed_word str_len;  ///< how many
     const uint32_t *oid; ///< the OBJECT IDENTIFIER subidentifiers, not owned
-    size_t oid_len;      ///< how many
+    embed_word oid_len;  ///< how many
 } SnmpValue;
 
 /** @brief Read a dynamic object's value: fill @p out and return true, or false for noSuchInstance. */
@@ -91,7 +91,7 @@ typedef struct
 typedef struct
 {
     const uint32_t *oid; ///< the instance name, as subidentifiers
-    size_t oid_len;      ///< how many, at least 2
+    embed_word oid_len;  ///< how many, at least 2
     uint8_t type;        ///< a dynamic object's value tag (RFC 2578 sec 7.1)
     const char *text;    ///< the OCTET STRING value a static registration takes, referenced not copied
     long ival;           ///< the INTEGER value a static registration takes
@@ -112,19 +112,19 @@ typedef struct
 /** @brief RFC 3417 sec 3.1: the serialized message read, and the one written back. */
 typedef struct
 {
-    const uint8_t *req; ///< the received message octets
-    size_t req_len;     ///< how many
-    uint8_t *resp;      ///< where the response message is written
-    size_t resp_cap;    ///< how many octets that holds
+    const uint8_t *req;  ///< the received message octets
+    embed_word req_len;  ///< how many
+    uint8_t *resp;       ///< where the response message is written
+    embed_word resp_cap; ///< how many octets that holds
 } SnmpMsgArgs;
 
 /** @brief RFC 3416 sec 4.2: the request PDU dispatched, and the Response-PDU written. */
 typedef struct
 {
     const uint8_t *req;     ///< one complete request-PDU TLV
-    size_t req_len;         ///< its length in octets
+    embed_word req_len;     ///< its length in octets
     uint8_t *out;           ///< where the Response-PDU TLV is written
-    size_t out_cap;         ///< how many octets that holds
+    embed_word out_cap;     ///< how many octets that holds
     embed_bool allow_write; ///< a SetRequest-PDU is authorized (RFC 3416 sec 4.2.5)
     embed_bool v2c;         ///< report per-binding exceptions and not v1 error-status
 } SnmpPduArgs;
@@ -179,7 +179,7 @@ typedef struct
     SnmpMsgArgs msg;             ///< the message pair (RFC 3417 sec 3.1)
     SnmpPduArgs pdu;             ///< the PDU pair (RFC 3416 sec 4.2)
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } SnmpAgentVars;
 
 /** @brief The operands and the outcome. */

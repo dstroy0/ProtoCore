@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the TI LDC1614 inductance-to-digital codec
@@ -42,7 +42,7 @@ void dbench_run(void)
         volatile uint32_t sink32 = 0;
         volatile uint8_t sink8 = 0;
         volatile uint64_t sink64 = 0;
-        volatile size_t sinksz = 0;
+        volatile embed_word sinksz = 0;
 
         // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the
         // time of one call, and not of the work before it.

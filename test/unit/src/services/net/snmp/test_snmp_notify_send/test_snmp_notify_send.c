@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests of the send calls of the SNMP notification originator (services/net/snmp/snmp_notify/snmp_notify.h).
@@ -39,7 +39,7 @@ void tearDown(void)
 // Open the last datagram and read up to its request-id. The result is the tag of the PDU.
 static uint8_t sent_pdu(long *request_id)
 {
-    const size_t count = protocore_net_host_udp_count();
+    const embed_word count = protocore_net_host_udp_count();
     TEST_ASSERT_TRUE(count > 0u);
     const protocore_net_host_dgram *const dgram = protocore_net_host_udp_at(count - 1u);
     TEST_ASSERT_EQUAL_UINT16(RECEIVER_PORT, dgram->dst_port);

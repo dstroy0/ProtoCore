@@ -70,7 +70,7 @@ guarantee. Thus there is no split by layer: a function is `protocore_` if it is 
 typedef struct Sha256Ctx Sha256Ctx;
 
 void protocore_sha256_init(Sha256Ctx *ctx);
-void protocore_sha256_update(Sha256Ctx *ctx, const uint8_t *data, size_t len);
+void protocore_sha256_update(Sha256Ctx *ctx, const uint8_t *data, embed_word len);
 void protocore_sha256_final(Sha256Ctx *ctx, uint8_t digest[PROTOCORE_SHA256_DIGEST_LEN]);
 ```
 

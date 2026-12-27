@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Beckhoff ADS / AMS codec (services/fieldbus/ads): the AMS/TCP +
@@ -58,7 +58,7 @@ void dbench_run(void)
     static uint8_t buf[128];
     const uint8_t val[] = {0x01, 0x00, 0x00, 0x00};
     const char *name = "MAIN.counter";
-    size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
+    embed_word name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX);
 
     // ADS Read response (Read of 4 octets): AMS/TCP + AMS header + Result(0) + Length(4) + Data.
     static const uint8_t read_resp[] = {
@@ -89,7 +89,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("ads");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
         AdsV.build_read_args.buf = buf;

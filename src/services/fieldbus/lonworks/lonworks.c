@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,16 +26,16 @@ void protocore_lonworks_build_nv(const uint8_t *work)
     uint8_t msg_code = LonworksV.build_nv_args.msg_code;
     uint16_t selector = LonworksV.build_nv_args.selector;
     const uint8_t *value = LonworksV.build_nv_args.value;
-    size_t value_len = LonworksV.build_nv_args.value_len;
+    embed_word value_len = LonworksV.build_nv_args.value_len;
     uint8_t *out = LonworksV.build_nv_args.out;
-    size_t cap = LonworksV.build_nv_args.cap;
+    embed_word cap = LonworksV.build_nv_args.cap;
 
     if (!out || (value_len && !value) || selector > LON_NV_SELECTOR_MAX)
     {
         LonworksV.n = 0;
         return;
     }
-    size_t n = LON_NV_HDR_LEN + value_len;
+    embed_word n = LON_NV_HDR_LEN + value_len;
     if (n > cap)
     {
         LonworksV.n = 0;
@@ -56,7 +56,7 @@ void protocore_lonworks_parse_nv(const uint8_t *work)
 {
     (void)work;
     const uint8_t *pdu = LonworksV.parse_nv_args.pdu;
-    size_t len = LonworksV.parse_nv_args.len;
+    embed_word len = LonworksV.parse_nv_args.len;
     LonNv *out = LonworksV.parse_nv_args.out;
 
     if (!pdu || !out || len < LON_NV_HDR_LEN)

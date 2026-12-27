@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -20,10 +20,10 @@
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_bool protocore_h3_frame_parse_header(const uint8_t *work, const uint8_t *buf, size_t len, H3FrameHeader *out)
+embed_bool protocore_h3_frame_parse_header(const uint8_t *work, const uint8_t *buf, embed_word len, H3FrameHeader *out)
 {
-    size_t c1 = 0;
-    size_t c2 = 0;
+    embed_word c1 = 0;
+    embed_word c2 = 0;
     uint64_t type = 0;
     uint64_t length = 0;
     embed_bool quic_varint_ok = QuicVarint.decode(work, buf, len, &type, &c1);
@@ -42,16 +42,17 @@ embed_bool protocore_h3_frame_parse_header(const uint8_t *work, const uint8_t *b
     return EMBED_TRUE;
 }
 
-size_t protocore_h3_frame_write_header(const uint8_t *work, uint8_t *out, size_t cap, uint64_t type, uint64_t length)
+embed_word protocore_h3_frame_write_header(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t type,
+                                           uint64_t length)
 {
-    size_t quic_varint_n = QuicVarint.encode(work, out, cap, type);
-    size_t n = quic_varint_n;
+    embed_word quic_varint_n = QuicVarint.encode(work, out, cap, type);
+    embed_word n = quic_varint_n;
     if (!n)
     {
         return 0;
     }
     quic_varint_n = QuicVarint.encode(work, out + n, cap - n, length);
-    size_t m = quic_varint_n;
+    embed_word m = quic_varint_n;
     if (!m)
     {
         return 0;
@@ -76,15 +77,15 @@ void protocore_h3_frame_settings_defaults(const uint8_t *work, H3Settings *s)
     s->qpack_blocked_streams = 0;
 }
 
-embed_bool protocore_h3_frame_parse_settings(const uint8_t *work, const uint8_t *payload, size_t len, H3Settings *s)
+embed_bool protocore_h3_frame_parse_settings(const uint8_t *work, const uint8_t *payload, embed_word len, H3Settings *s)
 {
     embed_bool ok = EMBED_FALSE;
 
-    size_t off = 0;
+    embed_word off = 0;
     while (off < len)
     {
-        size_t c1 = 0;
-        size_t c2 = 0;
+        embed_word c1 = 0;
+        embed_word c2 = 0;
         uint64_t id = 0;
         uint64_t val = 0;
         embed_bool quic_varint_ok = QuicVarint.decode(work, payload + off, len - off, &id, &c1);
@@ -123,10 +124,11 @@ embed_bool protocore_h3_frame_parse_settings(const uint8_t *work, const uint8_t 
     return EMBED_TRUE;
 }
 
-size_t protocore_h3_frame_build_data(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *data, size_t len)
+embed_word protocore_h3_frame_build_data(const uint8_t *work, uint8_t *out, embed_word cap, const uint8_t *data,
+                                         embed_word len)
 {
-    size_t h3_frame_n = H3Frame.write_header(work, out, cap, H3_DATA, len);
-    size_t hn = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.write_header(work, out, cap, H3_DATA, len);
+    embed_word hn = h3_frame_n;
     if (!hn || hn + len > cap)
     {
         return 0;
@@ -138,10 +140,11 @@ size_t protocore_h3_frame_build_data(const uint8_t *work, uint8_t *out, size_t c
     return hn + len;
 }
 
-size_t protocore_h3_frame_build_headers(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *block, size_t len)
+embed_word protocore_h3_frame_build_headers(const uint8_t *work, uint8_t *out, embed_word cap, const uint8_t *block,
+                                            embed_word len)
 {
-    size_t h3_frame_n = H3Frame.write_header(work, out, cap, H3_HEADERS, len);
-    size_t hn = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.write_header(work, out, cap, H3_HEADERS, len);
+    embed_word hn = h3_frame_n;
     if (!hn || hn + len > cap)
     {
         return 0;
@@ -153,34 +156,34 @@ size_t protocore_h3_frame_build_headers(const uint8_t *work, uint8_t *out, size_
     return hn + len;
 }
 
-size_t protocore_h3_frame_build_settings(const uint8_t *work, uint8_t *out, size_t cap, const uint64_t *ids,
-                                         const uint64_t *vals, size_t n)
+embed_word protocore_h3_frame_build_settings(const uint8_t *work, uint8_t *out, embed_word cap, const uint64_t *ids,
+                                             const uint64_t *vals, embed_word n)
 {
-    size_t plen = 0;
-    for (size_t i = 0; i < n; i++)
+    embed_word plen = 0;
+    for (embed_word i = 0; i < n; i++)
     {
-        size_t quic_varint_n = QuicVarint.len(work, ids[i]);
-        size_t idn = quic_varint_n;
+        embed_word quic_varint_n = QuicVarint.len(work, ids[i]);
+        embed_word idn = quic_varint_n;
         quic_varint_n = QuicVarint.len(work, vals[i]);
         plen += idn + quic_varint_n;
     }
-    size_t h3_frame_n = H3Frame.write_header(work, out, cap, H3_SETTINGS, plen);
-    size_t o = h3_frame_n;
+    embed_word h3_frame_n = H3Frame.write_header(work, out, cap, H3_SETTINGS, plen);
+    embed_word o = h3_frame_n;
     if (!o)
     {
         return 0;
     }
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
-        size_t quic_varint_n = QuicVarint.encode(work, out + o, cap - o, ids[i]);
-        size_t a = quic_varint_n;
+        embed_word quic_varint_n = QuicVarint.encode(work, out + o, cap - o, ids[i]);
+        embed_word a = quic_varint_n;
         if (!a)
         {
             return 0;
         }
         o += a;
         quic_varint_n = QuicVarint.encode(work, out + o, cap - o, vals[i]);
-        size_t b = quic_varint_n;
+        embed_word b = quic_varint_n;
         if (!b)
         {
             return 0;
@@ -190,18 +193,18 @@ size_t protocore_h3_frame_build_settings(const uint8_t *work, uint8_t *out, size
     return o;
 }
 
-size_t protocore_h3_frame_build_goaway(const uint8_t *work, uint8_t *out, size_t cap, uint64_t stream_id)
+embed_word protocore_h3_frame_build_goaway(const uint8_t *work, uint8_t *out, embed_word cap, uint64_t stream_id)
 {
-    size_t quic_varint_n = QuicVarint.len(work, stream_id);
-    size_t plen = quic_varint_n;
-    size_t h3_frame_n = H3Frame.write_header(work, out, cap, H3_GOAWAY, plen);
-    size_t o = h3_frame_n;
+    embed_word quic_varint_n = QuicVarint.len(work, stream_id);
+    embed_word plen = quic_varint_n;
+    embed_word h3_frame_n = H3Frame.write_header(work, out, cap, H3_GOAWAY, plen);
+    embed_word o = h3_frame_n;
     if (!o)
     {
         return 0;
     }
     quic_varint_n = QuicVarint.encode(work, out + o, cap - o, stream_id);
-    size_t a = quic_varint_n;
+    embed_word a = quic_varint_n;
     if (!a)
     {
         return 0;

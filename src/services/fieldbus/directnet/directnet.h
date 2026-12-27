@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,7 +47,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const uint8_t *bytes;
-    size_t len;
+    embed_word len;
 } DirectnetLrcArgs;
 
 /** @brief What header takes: slave, type, address, blocks, out, cap. */
@@ -58,25 +58,25 @@ typedef struct
     uint16_t address; ///< V-memory octal address, emitted as 4 ASCII-hex digits
     uint8_t blocks;   ///< number of data blocks, emitted as 2 ASCII-hex digits
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } DirectnetHeaderArgs;
 
 /** @brief What data takes: data, data_len, out, cap. */
 typedef struct
 {
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } DirectnetDataArgs;
 
 /** @brief What data_parse takes: frame, len, data, data_len. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     const uint8_t **data;
-    size_t *data_len;
+    embed_word *data_len;
 } DirectnetDataParseArgs;
 
 /**
@@ -126,7 +126,7 @@ typedef struct
     DirectnetDataParseArgs data_parse_args;
     embed_bool ok;
     uint8_t value;
-    size_t n;
+    embed_word n;
 } DirectnetVars;
 
 /** @brief The operands and the outcome. */

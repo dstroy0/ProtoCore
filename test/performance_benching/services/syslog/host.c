@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the RFC 5424 syslog client formatter: protocore_syslog_format() builds one
@@ -23,7 +23,7 @@
 #include "host_bench.h"
 
 /** @brief Format one local0/info SYSLOG-MSG carrying @p msg into @p out; the octets written. */
-static size_t syslog_line(char *out, size_t cap, const char *msg)
+static embed_word syslog_line(char *out, embed_word cap, const char *msg)
 {
     SyslogV.line.out = out;
     SyslogV.line.cap = cap;
@@ -40,13 +40,13 @@ int main(void)
 {
     char out[256];
     const char *msg = "sensor=21.4C rh=48% link=up heap=131072";
-    size_t len = syslog_line(out, sizeof(out), msg);
+    embed_word len = syslog_line(out, sizeof(out), msg);
 
     hbench_header();
 
     // format one RFC 5424 line (the per-log-line cost before the UDP send).
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(2000000, sink += syslog_line(out, sizeof(out), msg), ns);
         hbench_row("syslog", "Syslog.format (RFC 5424)", ns, (double)len);

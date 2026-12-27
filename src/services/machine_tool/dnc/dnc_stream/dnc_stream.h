@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,8 +44,8 @@ EMBED_ENUM_BYTE(
  *         While paused by XOFF the engine polls @c recv for XON. Thus a real transport should pace it
  *         (block briefly when idle) and not spin.
  */
-typedef int (*DncSendFn)(void *ctx, const uint8_t *data, size_t len);
-typedef int (*DncRecvFn)(void *ctx, uint8_t *buf, size_t cap);
+typedef int (*DncSendFn)(void *ctx, const uint8_t *data, embed_word len);
+typedef int (*DncRecvFn)(void *ctx, uint8_t *buf, embed_word cap);
 
 /**
  * @brief Drip-feed @p program (plain ASCII G-code, lines separated by LF; a trailing CR is stripped)
@@ -57,7 +57,7 @@ typedef int (*DncRecvFn)(void *ctx, uint8_t *buf, size_t cap);
  *
  * @return ::DNC_STREAM_OK, or a ::DncStreamResult error.
  */
-DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, size_t prog_len, DncSendFn send, DncRecvFn recv,
+DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, embed_word prog_len, DncSendFn send, DncRecvFn recv,
                            void *ctx);
 
 EMBED_END_DECLS

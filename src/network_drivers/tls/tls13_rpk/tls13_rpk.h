@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_TLS13_RPK_H
@@ -34,9 +34,9 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    size_t (*ed25519_spki)(const uint8_t *, uint8_t *, size_t, const uint8_t *);
-    embed_bool (*ed25519_from_spki)(const uint8_t *, const uint8_t *, size_t, const uint8_t **);
-    size_t (*build_certificate)(const uint8_t *, uint8_t *, size_t, const uint8_t *);
+    embed_word (*ed25519_spki)(const uint8_t *, uint8_t *, embed_word, const uint8_t *);
+    embed_bool (*ed25519_from_spki)(const uint8_t *, const uint8_t *, embed_word, const uint8_t **);
+    embed_word (*build_certificate)(const uint8_t *, uint8_t *, embed_word, const uint8_t *);
 } Tls13RpkNs;
 PROTOCORE_NS_LAYOUT(Tls13RpkNs, ed25519_spki, ed25519_from_spki, build_certificate);
 
@@ -46,9 +46,9 @@ PROTOCORE_NS_LAYOUT(Tls13RpkNs, ed25519_spki, ed25519_from_spki, build_certifica
  * @param out Out
  * @param cap Cap
  * @param pub 32 bytes
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_tls13_rpk_ed25519_spki(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *pub);
+embed_word protocore_tls13_rpk_ed25519_spki(const uint8_t *work, uint8_t *out, embed_word cap, const uint8_t *pub);
 /**
  * @brief The 32-byte Ed25519 key inside a DER SubjectPublicKeyInfo (RFC 8410 .
  * @param work PROTOCORE_TLS13_RPK_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -57,7 +57,7 @@ size_t protocore_tls13_rpk_ed25519_spki(const uint8_t *work, uint8_t *out, size_
  * @param pub Pub
  * @return EMBED_TRUE on success.
  */
-embed_bool protocore_tls13_rpk_ed25519_from_spki(const uint8_t *work, const uint8_t *spki, size_t len,
+embed_bool protocore_tls13_rpk_ed25519_from_spki(const uint8_t *work, const uint8_t *spki, embed_word len,
                                                  const uint8_t **pub);
 /**
  * @brief Build a Certificate message (RFC 8446 sec 4.4.2) with an RFC 7250 RawPublicKey entry.
@@ -65,9 +65,10 @@ embed_bool protocore_tls13_rpk_ed25519_from_spki(const uint8_t *work, const uint
  * @param out Out
  * @param cap Cap
  * @param ed25519_pub 32 bytes
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_tls13_rpk_build_certificate(const uint8_t *work, uint8_t *out, size_t cap, const uint8_t *ed25519_pub);
+embed_word protocore_tls13_rpk_build_certificate(const uint8_t *work, uint8_t *out, embed_word cap,
+                                                 const uint8_t *ed25519_pub);
 
 /** @brief Module namespace. */
 PROTOCORE_NS Tls13RpkNs Tls13Rpk PROTOCORE_UNUSED = {.ed25519_spki = protocore_tls13_rpk_ed25519_spki,

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,7 +37,7 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const char *jws;         ///< BASE64URL(header) '.' BASE64URL(payload) '.' BASE64URL(signature)
-    size_t jws_len;          ///< readable characters of @c jws, at most PROTOCORE_JWT_MAX_LEN
+    embed_word jws_len;      ///< readable characters of @c jws, at most PROTOCORE_JWT_MAX_LEN
     const char *credentials; ///< an Authorization field value: "Bearer" 1*SP b64token (RFC 6750 sec 2.1)
 } JwtTokenArgs;
 
@@ -45,7 +45,7 @@ typedef struct
 typedef struct
 {
     const uint8_t *secret; ///< the key octets
-    size_t secret_len;     ///< how many of them there are; 0 refuses each token
+    embed_word secret_len; ///< how many of them there are; 0 refuses each token
 } JwtKeyArgs;
 
 /** @brief RFC 7519 sec 4.1.4 / 4.1.5: the clock for `exp` and `nbf`. */
@@ -58,9 +58,9 @@ typedef struct
 /** @brief RFC 7519 sec 4: the claim a read names, and where a string claim lands. */
 typedef struct
 {
-    const char *name; ///< the claim's member name inside the JWS Payload, unquoted
-    char *out;        ///< where a string claim goes, with a NUL at its end
-    size_t out_cap;   ///< how many bytes @c out holds
+    const char *name;   ///< the claim's member name inside the JWS Payload, unquoted
+    char *out;          ///< where a string claim goes, with a NUL at its end
+    embed_word out_cap; ///< how many bytes @c out holds
 } JwtClaimArgs;
 
 /** @brief RFC 8693 sec 4.2: the `scope` claim's value and the scope a check demands. */

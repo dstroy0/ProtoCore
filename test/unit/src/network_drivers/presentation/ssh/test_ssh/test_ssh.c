@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // ssh.c: the per-slot storage handed out by ssh_conn_slot(), and the region map
@@ -69,9 +69,9 @@ void test_slots_are_distinct_and_at_least_one_borrow_apart(void)
         const uint8_t *cur = ssh_ptr;
         TEST_ASSERT_NOT_EQUAL(prev, cur);
         // Explicit cast: the distance of two cells in one image, as an address width
-        const uintptr_t low = (uintptr_t)(prev < cur ? prev : cur);
-        const uintptr_t high = (uintptr_t)(prev < cur ? cur : prev);
-        TEST_ASSERT_TRUE(high - low >= (uintptr_t)SSH_SLOT_BORROW);
+        const embed_address low = (embed_address)(prev < cur ? prev : cur);
+        const embed_address high = (embed_address)(prev < cur ? cur : prev);
+        TEST_ASSERT_TRUE(high - low >= (embed_address)SSH_SLOT_BORROW);
     }
 }
 
@@ -87,15 +87,15 @@ void test_writing_a_whole_slot_leaves_its_neighbour_alone(void)
     ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), 1);
     uint8_t *b = ssh_ptr;
 
-    for (size_t k = 0; k < SSH_SLOT_BORROW; k++)
+    for (embed_word k = 0; k < SSH_SLOT_BORROW; k++)
     {
         b[k] = 0xA5u;
     }
-    for (size_t k = 0; k < SSH_SLOT_BORROW; k++)
+    for (embed_word k = 0; k < SSH_SLOT_BORROW; k++)
     {
         a[k] = 0x5Au;
     }
-    for (size_t k = 0; k < SSH_SLOT_BORROW; k++)
+    for (embed_word k = 0; k < SSH_SLOT_BORROW; k++)
     {
         TEST_ASSERT_EQUAL_UINT8(0xA5u, b[k]);
     }
@@ -165,8 +165,8 @@ void test_regions_partition_the_slot(void)
     TEST_ASSERT_EQUAL_UINT32((uint32_t)PROTOCORE_SSH_OFF_HELD, (uint32_t)SSH_PACKET_END);
     TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_OFF_RX_READ, (uint32_t)(PROTOCORE_SSH_OFF_HELD + PROTOCORE_SSH_HELD_CAP));
 
-    const size_t sum = (size_t)SSH_WIRE_CAP + SSH_SESSION_SIZE + SSH_EXCHANGE_SIZE + SSH_PACKET_SIZE +
-                       PROTOCORE_SSH_HELD_CAP + SSH_RX_SIZE;
+    const embed_word sum = (embed_word)SSH_WIRE_CAP + SSH_SESSION_SIZE + SSH_EXCHANGE_SIZE + SSH_PACKET_SIZE +
+                           PROTOCORE_SSH_HELD_CAP + SSH_RX_SIZE;
     TEST_ASSERT_EQUAL_UINT32((uint32_t)SSH_SLOT_BORROW, (uint32_t)sum);
 }
 

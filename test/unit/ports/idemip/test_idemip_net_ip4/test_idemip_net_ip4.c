@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IPv4 send path of the idemIP adapter (src/ports/idemip/idemip_net.c): the source address, the next
@@ -54,7 +54,7 @@ static protocore_net_err send_to(uint32_t dst)
 static const protocore_net_host_dgram *taken(void)
 {
     host_peer_pump();
-    for (size_t i = 0u; i < protocore_net_host_dgram_n; i++)
+    for (embed_word i = 0u; i < protocore_net_host_dgram_n; i++)
     {
         if (protocore_net_host_dgrams[i].src_port == IP4_TEST_PORT)
         {
@@ -183,7 +183,7 @@ void test_rfc6274_a_datagram_with_a_source_route_is_dropped(void)
     s_heard_len = 0u;
     host_peer_ip4_options_send(IP4_TEST_PORT, NO_OPERATION, sizeof(NO_OPERATION));
     TEST_ASSERT_EQUAL_UINT16(4u, s_heard_len);
-    for (size_t i = 0u; i < 2u; i++)
+    for (embed_word i = 0u; i < 2u; i++)
     {
         s_heard_len = 0u;
         host_peer_ip4_options_send(IP4_TEST_PORT, ROUTES[i], sizeof(ROUTES[i]));

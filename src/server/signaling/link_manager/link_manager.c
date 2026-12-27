@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -23,7 +23,7 @@ static int select_best(const LinkManager *m)
         return -1;
     }
     int best = -1;
-    for (size_t i = 0; i < m->n; i++)
+    for (embed_word i = 0; i < m->n; i++)
     {
         if (!m->ifaces[i].up)
         {
@@ -67,7 +67,7 @@ void protocore_link_set(const uint8_t *work)
 {
     (void)work;
     LinkManager *m = LinkV.args.m;
-    const size_t idx = LinkV.args.idx;
+    const embed_word idx = LinkV.args.idx;
 
     if (!m || !m->ifaces || idx >= m->n)
     {

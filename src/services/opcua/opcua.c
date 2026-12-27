@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,7 +54,7 @@ static int64_t opcua_unix_now(void)
 #endif
 }
 #endif
-static void w_bytes(UaWriter *w, const void *src, size_t n)
+static void w_bytes(UaWriter *w, const void *src, embed_word n)
 {
     if (!w->ok || w->n + n > w->cap)
     {
@@ -114,11 +114,11 @@ void protocore_ua_w_string(UaWriter *w, const char *s, int32_t len)
     protocore_ua_w_i32(w, len);
     if (len > 0 && s)
     {
-        w_bytes(w, s, (size_t)len);
+        w_bytes(w, s, (embed_word)len);
     }
 }
 
-static embed_bool r_take(UaReader *r, void *dst, size_t n)
+static embed_bool r_take(UaReader *r, void *dst, embed_word n)
 {
     if (r->err || r->off + n > r->len)
     {
@@ -184,7 +184,7 @@ embed_bool protocore_ua_r_bool(UaReader *r)
 {
     return protocore_ua_r_u8(r) != 0;
 }
-embed_bool protocore_ua_r_string(UaReader *r, char *out, size_t cap, int32_t *out_len)
+embed_bool protocore_ua_r_string(UaReader *r, char *out, embed_word cap, int32_t *out_len)
 {
     int32_t len = protocore_ua_r_i32(r);
     if (r->err)
@@ -203,18 +203,18 @@ embed_bool protocore_ua_r_string(UaReader *r, char *out, size_t cap, int32_t *ou
         }
         return EMBED_TRUE;
     }
-    if ((size_t)len + 1 > cap || r->off + (size_t)len > r->len)
+    if ((embed_word)len + 1 > cap || r->off + (embed_word)len > r->len)
     {
         r->err = EMBED_TRUE;
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = r->p + r->off, .bytes = (size_t)len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = r->p + r->off, .bytes = (embed_word)len);
     out[len] = '\0';
-    r->off += (size_t)len;
+    r->off += (embed_word)len;
     return EMBED_TRUE;
 }
 
-static void r_skip(UaReader *r, size_t n)
+static void r_skip(UaReader *r, embed_word n)
 {
     if (r->err || r->off + n > r->len)
     {
@@ -276,7 +276,7 @@ embed_bool protocore_ua_r_nodeid(UaReader *r, UaNodeId *out)
         int32_t l = protocore_ua_r_i32(r);
         if (l > 0)
         {
-            r_skip(r, (size_t)l);
+            r_skip(r, (embed_word)l);
         }
         break;
     }
@@ -294,7 +294,7 @@ embed_bool protocore_ua_r_nodeid(UaReader *r, UaNodeId *out)
         int32_t l = protocore_ua_r_i32(r);
         if (l > 0)
         {
-            r_skip(r, (size_t)l);
+            r_skip(r, (embed_word)l);
         }
     }
     if (enc & 0x40) // ServerIndex (UInt32)
@@ -320,7 +320,7 @@ static embed_bool r_ext_object_skip(UaReader *r)
     int32_t l = protocore_ua_r_i32(r); // ByteString (0x01) or XmlElement (0x02) body
     if (l > 0)
     {
-        r_skip(r, (size_t)l);
+        r_skip(r, (embed_word)l);
     }
     return !r->err;
 }
@@ -337,7 +337,7 @@ static embed_bool r_request_header(UaReader *r, uint32_t *request_handle)
     int32_t aid = protocore_ua_r_i32(r);     // AuditEntryId (String)
     if (aid > 0)
     {
-        r_skip(r, (size_t)aid);
+        r_skip(r, (embed_word)aid);
     }
     (void)protocore_ua_r_u32(r); // TimeoutHint
     return r_ext_object_skip(r); // AdditionalHeader (ExtensionObject)
@@ -345,7 +345,7 @@ static embed_bool r_request_header(UaReader *r, uint32_t *request_handle)
 
 // Parses the preamble of a MSG envelope: the security and sequence headers, the TypeId of the body, and the
 // RequestHeader. On success, r points at the service body and m holds the envelope. A malformed frame gives false.
-static embed_bool r_msg_preamble(const uint8_t *msg, size_t len, UaReader *r, OpcUaMsg *m)
+static embed_bool r_msg_preamble(const uint8_t *msg, embed_word len, UaReader *r, OpcUaMsg *m)
 {
     UaMsgHeader h;
     if (!protocore_opcua_parse_header(msg, len, &h) ||
@@ -386,7 +386,7 @@ int64_t protocore_opcua_filetime_from_unix(int64_t unix_seconds)
 // ---------------------------------------------------------------------------
 // UACP framing + handshake
 // ---------------------------------------------------------------------------
-embed_bool protocore_opcua_parse_header(const uint8_t *buf, size_t len, UaMsgHeader *h)
+embed_bool protocore_opcua_parse_header(const uint8_t *buf, embed_word len, UaMsgHeader *h)
 {
     if (!buf || len < 8 || !h)
     {
@@ -400,7 +400,7 @@ embed_bool protocore_opcua_parse_header(const uint8_t *buf, size_t len, UaMsgHea
     return EMBED_TRUE;
 }
 
-embed_bool protocore_opcua_parse_hello(const uint8_t *msg, size_t len, OpcUaHello *out)
+embed_bool protocore_opcua_parse_hello(const uint8_t *msg, embed_word len, OpcUaHello *out)
 {
     UaMsgHeader h;
     if (!protocore_opcua_parse_header(msg, len, &h) ||
@@ -430,7 +430,7 @@ static uint32_t neg(uint32_t client, uint32_t server)
     return client < server ? client : server;
 }
 
-size_t protocore_opcua_build_ack(const OpcUaHello *hello, uint8_t *out, size_t cap)
+embed_word protocore_opcua_build_ack(const OpcUaHello *hello, uint8_t *out, embed_word cap)
 {
     if (!hello || !out)
     {
@@ -451,7 +451,7 @@ size_t protocore_opcua_build_ack(const OpcUaHello *hello, uint8_t *out, size_t c
     return w.ok ? w.n : 0;
 }
 
-size_t protocore_opcua_build_error(uint32_t error_code, const char *reason, uint8_t *out, size_t cap)
+embed_word protocore_opcua_build_error(uint32_t error_code, const char *reason, uint8_t *out, embed_word cap)
 {
     if (!out)
     {
@@ -475,7 +475,7 @@ size_t protocore_opcua_build_error(uint32_t error_code, const char *reason, uint
 // ---------------------------------------------------------------------------
 // SecureChannel - OpenSecureChannel (OPN), SecurityPolicy None
 // ---------------------------------------------------------------------------
-embed_bool protocore_opcua_parse_open(const uint8_t *msg, size_t len, OpcUaOpenChannel *out)
+embed_bool protocore_opcua_parse_open(const uint8_t *msg, embed_word len, OpcUaOpenChannel *out)
 {
     UaMsgHeader h;
     if (!protocore_opcua_parse_header(msg, len, &h) ||
@@ -495,17 +495,17 @@ embed_bool protocore_opcua_parse_open(const uint8_t *msg, size_t len, OpcUaOpenC
     int32_t pol = protocore_ua_r_i32(&r); // SecurityPolicyUri (String)
     if (pol > 0)
     {
-        r_skip(&r, (size_t)pol);
+        r_skip(&r, (embed_word)pol);
     }
     int32_t sc = protocore_ua_r_i32(&r); // SenderCertificate (ByteString)
     if (sc > 0)
     {
-        r_skip(&r, (size_t)sc);
+        r_skip(&r, (embed_word)sc);
     }
     int32_t rt = protocore_ua_r_i32(&r); // ReceiverCertificateThumbprint (ByteString)
     if (rt > 0)
     {
-        r_skip(&r, (size_t)rt);
+        r_skip(&r, (embed_word)rt);
     }
 
     // Sequence header.
@@ -536,15 +536,15 @@ embed_bool protocore_opcua_parse_open(const uint8_t *msg, size_t len, OpcUaOpenC
     int32_t nonce = protocore_ua_r_i32(&r); // ClientNonce (ByteString)
     if (nonce > 0)
     {
-        r_skip(&r, (size_t)nonce);
+        r_skip(&r, (embed_word)nonce);
     }
     out->requested_lifetime = protocore_ua_r_u32(&r);
     return !r.err;
 }
 
-size_t protocore_opcua_build_open_response(const OpcUaOpenChannel *req, uint32_t channel_id, uint32_t token_id,
-                                           uint32_t seq_number, int64_t now_ft, uint32_t lifetime, uint8_t *out,
-                                           size_t cap)
+embed_word protocore_opcua_build_open_response(const OpcUaOpenChannel *req, uint32_t channel_id, uint32_t token_id,
+                                               uint32_t seq_number, int64_t now_ft, uint32_t lifetime, uint8_t *out,
+                                               embed_word cap)
 {
     if (!req || !out)
     {
@@ -605,7 +605,7 @@ size_t protocore_opcua_build_open_response(const OpcUaOpenChannel *req, uint32_t
 // ---------------------------------------------------------------------------
 
 // Writes the 4-byte MessageSize field of a UACP message after the writer writes the body.
-static size_t patch_size(UaWriter *w)
+static embed_word patch_size(UaWriter *w)
 {
     if (!w->ok)
     {
@@ -645,7 +645,7 @@ static void w_response_header(UaWriter *w, int64_t now_ft, uint32_t request_hand
     protocore_ua_w_u8(w, 0x00);              // ... + ExtensionObject "no body"
 }
 
-embed_bool protocore_opcua_parse_msg(const uint8_t *msg, size_t len, OpcUaMsg *out)
+embed_bool protocore_opcua_parse_msg(const uint8_t *msg, embed_word len, OpcUaMsg *out)
 {
     UaMsgHeader h;
     if (!protocore_opcua_parse_header(msg, len, &h) ||
@@ -692,7 +692,7 @@ static const char OPCUA_TRANSPORT_URI[] =
 typedef struct
 {
     uint8_t msg[PROTOCORE_OPCUA_BUF];
-    size_t held;     ///< octets of the message that came
+    embed_word held; ///< octets of the message that came
     uint32_t serial; ///< the serial of the connection; a new one on the same index has another serial
     uint8_t slot;
     embed_bool used;
@@ -816,9 +816,9 @@ void protocore_ua_w_endpoint_description(UaWriter *w, const OpcUaServerInfo *inf
     protocore_ua_w_u8(w, 0);                                                                   // SecurityLevel (Byte)
 }
 
-size_t protocore_opcua_build_create_session_response(const OpcUaMsg *req, uint32_t session_id, uint32_t auth_token,
-                                                     double revised_timeout, const OpcUaServerInfo *info, uint32_t seq,
-                                                     int64_t now_ft, uint8_t *out, size_t cap)
+embed_word protocore_opcua_build_create_session_response(const OpcUaMsg *req, uint32_t session_id, uint32_t auth_token,
+                                                         double revised_timeout, const OpcUaServerInfo *info,
+                                                         uint32_t seq, int64_t now_ft, uint8_t *out, embed_word cap)
 {
     if (!req || !out)
     {
@@ -843,8 +843,8 @@ size_t protocore_opcua_build_create_session_response(const OpcUaMsg *req, uint32
     return patch_size(&w);
 }
 
-size_t protocore_opcua_build_get_endpoints_response(const OpcUaMsg *req, const OpcUaServerInfo *info, uint32_t seq,
-                                                    int64_t now_ft, uint8_t *out, size_t cap)
+embed_word protocore_opcua_build_get_endpoints_response(const OpcUaMsg *req, const OpcUaServerInfo *info, uint32_t seq,
+                                                        int64_t now_ft, uint8_t *out, embed_word cap)
 {
     if (!req || !out)
     {
@@ -859,8 +859,8 @@ size_t protocore_opcua_build_get_endpoints_response(const OpcUaMsg *req, const O
     return patch_size(&w);
 }
 
-size_t protocore_opcua_build_service_fault(const OpcUaMsg *req, uint32_t service_result, uint32_t seq, int64_t now_ft,
-                                           uint8_t *out, size_t cap)
+embed_word protocore_opcua_build_service_fault(const OpcUaMsg *req, uint32_t service_result, uint32_t seq,
+                                               int64_t now_ft, uint8_t *out, embed_word cap)
 {
     if (!req || !out)
     {
@@ -873,8 +873,8 @@ size_t protocore_opcua_build_service_fault(const OpcUaMsg *req, uint32_t service
     return patch_size(&w);
 }
 
-size_t protocore_opcua_build_activate_session_response(const OpcUaMsg *req, uint32_t seq, int64_t now_ft, uint8_t *out,
-                                                       size_t cap)
+embed_word protocore_opcua_build_activate_session_response(const OpcUaMsg *req, uint32_t seq, int64_t now_ft,
+                                                           uint8_t *out, embed_word cap)
 {
     if (!req || !out)
     {
@@ -997,13 +997,13 @@ embed_bool protocore_ua_r_variant(UaReader *r, OpcUaVariant *out)
         out->str_len = sl;
         if (sl > 0)
         {
-            if (r->off + (size_t)sl > r->len)
+            if (r->off + (embed_word)sl > r->len)
             {
                 r->err = EMBED_TRUE;
                 return EMBED_FALSE;
             }
             out->str = (const char *)(r->p + r->off); // points into the source buffer
-            r->off += (size_t)sl;
+            r->off += (embed_word)sl;
         }
         break;
     }
@@ -1066,12 +1066,12 @@ static embed_bool r_attribute_ref(UaReader *r, UaNodeId *nid, uint32_t *attr)
     const int32_t index_range = protocore_ua_r_i32(r);
     if (index_range > 0)
     {
-        r_skip(r, (size_t)index_range); // Explicit cast takes a length that is above zero
+        r_skip(r, (embed_word)index_range); // Explicit cast takes a length that is above zero
     }
     return EMBED_TRUE;
 }
 
-embed_bool protocore_opcua_parse_read(const uint8_t *msg, size_t len, OpcUaReadRequest *out)
+embed_bool protocore_opcua_parse_read(const uint8_t *msg, embed_word len, OpcUaReadRequest *out)
 {
     UaReader r;
     if (!r_msg_preamble(msg, len, &r, &out->msg))
@@ -1097,7 +1097,7 @@ embed_bool protocore_opcua_parse_read(const uint8_t *msg, size_t len, OpcUaReadR
         int32_t qn = protocore_ua_r_i32(&r); // QualifiedName.Name (String)
         if (qn > 0)
         {
-            r_skip(&r, (size_t)qn);
+            r_skip(&r, (embed_word)qn);
         }
         if (out->count < PROTOCORE_OPCUA_READ_MAX)
         {
@@ -1111,9 +1111,9 @@ embed_bool protocore_opcua_parse_read(const uint8_t *msg, size_t len, OpcUaReadR
     return !r.err;
 }
 
-size_t protocore_opcua_build_read_response(const OpcUaReadRequest *req, const OpcUaVariant *values,
-                                           const uint32_t *statuses, uint32_t seq, int64_t now_ft, uint8_t *out,
-                                           size_t cap)
+embed_word protocore_opcua_build_read_response(const OpcUaReadRequest *req, const OpcUaVariant *values,
+                                               const uint32_t *statuses, uint32_t seq, int64_t now_ft, uint8_t *out,
+                                               embed_word cap)
 {
     if (!req || !out)
     {
@@ -1147,7 +1147,7 @@ OpcUaReadHandler protocore_opcua_read_handler(void)
 // ---------------------------------------------------------------------------
 // Write service - WriteRequest/WriteResponse
 // ---------------------------------------------------------------------------
-embed_bool protocore_opcua_parse_write(const uint8_t *msg, size_t len, OpcUaWriteRequest *out)
+embed_bool protocore_opcua_parse_write(const uint8_t *msg, embed_word len, OpcUaWriteRequest *out)
 {
     UaReader r;
     if (!r_msg_preamble(msg, len, &r, &out->msg))
@@ -1184,8 +1184,8 @@ embed_bool protocore_opcua_parse_write(const uint8_t *msg, size_t len, OpcUaWrit
     return !r.err;
 }
 
-size_t protocore_opcua_build_write_response(const OpcUaWriteRequest *req, const uint32_t *results, uint32_t seq,
-                                            int64_t now_ft, uint8_t *out, size_t cap)
+embed_word protocore_opcua_build_write_response(const OpcUaWriteRequest *req, const uint32_t *results, uint32_t seq,
+                                                int64_t now_ft, uint8_t *out, embed_word cap)
 {
     if (!req || !out)
     {
@@ -1262,7 +1262,7 @@ void protocore_ua_w_reference(UaWriter *w, const OpcUaReference *ref)
     protocore_ua_w_nodeid_numeric(w, ref->type_def_ns, ref->type_def_id);
 }
 
-embed_bool protocore_opcua_parse_browse(const uint8_t *msg, size_t len, OpcUaBrowseRequest *out)
+embed_bool protocore_opcua_parse_browse(const uint8_t *msg, embed_word len, OpcUaBrowseRequest *out)
 {
     UaReader r;
     if (!r_msg_preamble(msg, len, &r, &out->msg))
@@ -1422,10 +1422,10 @@ static void w_browse_result(UaWriter *w, OpcUaBrowseHandler handler, OpcUaBrowse
 }
 
 // A response that does not fit @p cap sends nothing. Thus the builder puts back the points that it took or freed.
-static size_t browse_finish(UaWriter *w, OpcUaBrowsePoints *points, const OpcUaBrowsePoints *kept)
+static embed_word browse_finish(UaWriter *w, OpcUaBrowsePoints *points, const OpcUaBrowsePoints *kept)
 {
     protocore_ua_w_i32(w, 0); // DiagnosticInfos[] (empty)
-    const size_t n = patch_size(w);
+    const embed_word n = patch_size(w);
     if (n == 0u && points)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = points, .src = kept, .bytes = sizeof(*points));
@@ -1433,9 +1433,9 @@ static size_t browse_finish(UaWriter *w, OpcUaBrowsePoints *points, const OpcUaB
     return n;
 }
 
-size_t protocore_opcua_build_browse_response(const OpcUaBrowseRequest *req, OpcUaBrowseHandler handler,
-                                             OpcUaBrowsePoints *points, uint32_t seq, int64_t now_ft, uint8_t *out,
-                                             size_t cap)
+embed_word protocore_opcua_build_browse_response(const OpcUaBrowseRequest *req, OpcUaBrowseHandler handler,
+                                                 OpcUaBrowsePoints *points, uint32_t seq, int64_t now_ft, uint8_t *out,
+                                                 embed_word cap)
 {
     if (!req || !out)
     {
@@ -1465,7 +1465,7 @@ size_t protocore_opcua_build_browse_response(const OpcUaBrowseRequest *req, OpcU
     return browse_finish(&w, points, &kept);
 }
 
-embed_bool protocore_opcua_parse_browse_next(const uint8_t *msg, size_t len, OpcUaBrowseNextRequest *out)
+embed_bool protocore_opcua_parse_browse_next(const uint8_t *msg, embed_word len, OpcUaBrowseNextRequest *out)
 {
     UaReader r;
     if (!r_msg_preamble(msg, len, &r, &out->msg))
@@ -1491,7 +1491,7 @@ embed_bool protocore_opcua_parse_browse_next(const uint8_t *msg, size_t len, Opc
         }
         else if (length > 0)
         {
-            r_skip(&r, (size_t)length);
+            r_skip(&r, (embed_word)length);
         }
         if (out->count < PROTOCORE_OPCUA_BROWSE_MAX)
         {
@@ -1502,9 +1502,9 @@ embed_bool protocore_opcua_parse_browse_next(const uint8_t *msg, size_t len, Opc
     return !r.err;
 }
 
-size_t protocore_opcua_build_browse_next_response(const OpcUaBrowseNextRequest *req, OpcUaBrowseHandler handler,
-                                                  OpcUaBrowsePoints *points, uint32_t seq, int64_t now_ft, uint8_t *out,
-                                                  size_t cap)
+embed_word protocore_opcua_build_browse_next_response(const OpcUaBrowseNextRequest *req, OpcUaBrowseHandler handler,
+                                                      OpcUaBrowsePoints *points, uint32_t seq, int64_t now_ft,
+                                                      uint8_t *out, embed_word cap)
 {
     if (!req || !out)
     {
@@ -1542,8 +1542,8 @@ size_t protocore_opcua_build_browse_next_response(const OpcUaBrowseNextRequest *
     return browse_finish(&w, points, &kept);
 }
 
-size_t protocore_opcua_build_close_session_response(const OpcUaMsg *req, uint32_t seq, int64_t now_ft, uint8_t *out,
-                                                    size_t cap)
+embed_word protocore_opcua_build_close_session_response(const OpcUaMsg *req, uint32_t seq, int64_t now_ft, uint8_t *out,
+                                                        embed_word cap)
 {
     if (!req || !out)
     {
@@ -1582,10 +1582,10 @@ static void opcua_points_free(void)
 // Answers one MSG request: it builds the response of the service in s_opcua.resp, and gives its length. A request
 // that does not parse sets *malformed and gives 0. An unknown service gets a ServiceFault, and so does a request whose
 // answer does not fit. Thus each client gets an answer.
-static size_t opcua_service_answer(const OpcUaMsg *msg, const uint8_t *octets, size_t msg_size, uint32_t seq,
-                                   int64_t now, embed_bool *malformed)
+static embed_word opcua_service_answer(const OpcUaMsg *msg, const uint8_t *octets, embed_word msg_size, uint32_t seq,
+                                       int64_t now, embed_bool *malformed)
 {
-    size_t n = 0;
+    embed_word n = 0;
     if (msg->type_id == OPCUA_ID_GET_ENDPOINTS_REQ)
     {
         n = protocore_opcua_build_get_endpoints_response(msg, &s_opcua.server_info, seq, now, s_opcua.resp,
@@ -1681,7 +1681,7 @@ static size_t opcua_service_answer(const OpcUaMsg *msg, const uint8_t *octets, s
 // The entry of the client on connection @p slot, or NULL.
 static OpcuaConn *opcua_conn_of(uint8_t slot)
 {
-    for (size_t i = 0; i < PROTOCORE_OPCUA_MAX_CONNS; i++)
+    for (embed_word i = 0; i < PROTOCORE_OPCUA_MAX_CONNS; i++)
     {
         if (s_opcua.conns[i].used && s_opcua.conns[i].slot == slot && s_opcua.conns[i].serial == conn_pool[slot].serial)
         {
@@ -1710,7 +1710,7 @@ static void opcua_end(uint8_t slot)
 // Sends the Error message with @p code, and closes the connection (Part 6 sec 7.1.2.5).
 static void opcua_refuse(uint8_t slot, uint32_t code, const char *reason)
 {
-    const size_t len = protocore_opcua_build_error(code, reason, s_opcua.resp, sizeof(s_opcua.resp));
+    const embed_word len = protocore_opcua_build_error(code, reason, s_opcua.resp, sizeof(s_opcua.resp));
     conn_io_send(slot, s_opcua.resp, len);
     opcua_end(slot);
 }
@@ -1730,7 +1730,7 @@ static embed_bool opcua_conn_vacant(const OpcuaConn *conn)
 
 static void opcua_accept(uint8_t slot)
 {
-    for (size_t i = 0; i < PROTOCORE_OPCUA_MAX_CONNS; i++)
+    for (embed_word i = 0; i < PROTOCORE_OPCUA_MAX_CONNS; i++)
     {
         OpcuaConn *const conn = &s_opcua.conns[i];
         if (opcua_conn_vacant(conn))
@@ -1746,11 +1746,11 @@ static void opcua_accept(uint8_t slot)
 }
 
 // Moves octets from the ring until @p conn holds @p want octets of its message. True when it holds them.
-static embed_bool opcua_take(OpcuaConn *conn, size_t want)
+static embed_bool opcua_take(OpcuaConn *conn, embed_word want)
 {
-    const size_t waits = conn_io_available(conn->slot);
-    const size_t need = want - conn->held;
-    const size_t len = waits < need ? waits : need;
+    const embed_word waits = conn_io_available(conn->slot);
+    const embed_word need = want - conn->held;
+    const embed_word len = waits < need ? waits : need;
     conn_io_peek(conn->slot, 0, conn->msg + conn->held, len);
     conn_io_consume(conn->slot, len);
     conn->held += len;
@@ -1763,7 +1763,7 @@ static embed_bool opcua_type_is(const UaMsgHeader *h, const char *type)
 }
 
 // The answer to a Hello, in s_opcua.resp. Zero when the message is malformed.
-static size_t opcua_hello_answer(const uint8_t *msg, size_t len)
+static embed_word opcua_hello_answer(const uint8_t *msg, embed_word len)
 {
     OpcUaHello hello;
     return protocore_opcua_parse_hello(msg, len, &hello)
@@ -1772,7 +1772,7 @@ static size_t opcua_hello_answer(const uint8_t *msg, size_t len)
 }
 
 // The answer to an OpenSecureChannel, in s_opcua.resp. Zero when the message is malformed.
-static size_t opcua_open_answer(const uint8_t *msg, size_t len, int64_t now)
+static embed_word opcua_open_answer(const uint8_t *msg, embed_word len, int64_t now)
 {
     OpcUaOpenChannel oc;
     if (!protocore_opcua_parse_open(msg, len, &oc))
@@ -1796,7 +1796,7 @@ static size_t opcua_open_answer(const uint8_t *msg, size_t len, int64_t now)
 static embed_bool opcua_message_answered(const OpcuaConn *conn, const UaMsgHeader *h)
 {
     const int64_t now = protocore_opcua_filetime_from_unix(opcua_unix_now());
-    size_t n = 0;
+    embed_word n = 0;
     embed_bool stays = EMBED_FALSE;
     if (opcua_type_is(h, "HEL"))
     {

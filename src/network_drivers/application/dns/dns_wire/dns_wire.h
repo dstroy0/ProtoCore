@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,10 +44,10 @@ EMBED_BEGIN_DECLS
 typedef struct
 {
     const uint8_t *pkt;   ///< the message the name sits in
-    size_t len;           ///< octets in that message
-    size_t off;           ///< where the name's first length octet sits
+    embed_word len;       ///< octets in that message
+    embed_word off;       ///< where the name's first length octet sits
     char *out;            ///< where the decode writes the dotted, NUL-terminated name
-    size_t out_cap;       ///< octets that buffer holds
+    embed_word out_cap;   ///< octets that buffer holds
     embed_bool allow_ptr; ///< follow a pointer (RFC 1035 sec 4.1.4); false makes one a decode failure
 } DnsWireMsgArgs;
 
@@ -58,7 +58,7 @@ typedef struct
 {
     const char *dotted; ///< the name as text: labels with dots between them, and an optional root dot at the end
     uint8_t *out;       ///< where the encode writes the labels and the root octet
-    size_t out_cap;     ///< octets that buffer holds
+    embed_word out_cap; ///< octets that buffer holds
 } DnsWireTextArgs;
 
 /** @brief The pair a case-insensitive compare judges (RFC 1035 sec 2.3.3). */
@@ -119,8 +119,8 @@ typedef struct
     DnsWireTextArgs text; ///< what an encode writes (RFC 1035 sec 3.1)
     DnsWireCmpArgs cmp;   ///< what a compare judges (RFC 1035 sec 2.3.3)
     embed_bool ok;
-    size_t next;
-    size_t n;
+    embed_word next;
+    embed_word n;
 } DnsWireVars;
 
 /** @brief The operands and the outcome. */

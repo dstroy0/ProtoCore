@@ -54,13 +54,13 @@ static inline uint32_t esp_random(void)
     return x;
 }
 
-static inline void esp_fill_random(void *buf, size_t len)
+static inline void esp_fill_random(void *buf, embed_word len)
 {
     uint8_t *p = (uint8_t *)buf;
-    for (size_t i = 0; i < len; i += 4)
+    for (embed_word i = 0; i < len; i += 4)
     {
         uint32_t r = esp_random();
-        size_t n = (i + 4 <= len) ? 4 : (len - i);
+        embed_word n = (i + 4 <= len) ? 4 : (len - i);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = p + i, .src = &r, .bytes = n);
     }
 }

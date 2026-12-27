@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SPNEGO DER wrapping of the NTLMSSP tokens
@@ -51,8 +51,8 @@ void test_first_token_is_an_rfc2743_initial_context_token(void)
 {
     static const uint8_t NTLM[4] = {0xDE, 0xAD, 0xBE, 0xEF};
     uint8_t out[64];
-    size_t spnego_n = Spnego.wrap_negotiate(spnego_work, NTLM, sizeof(NTLM), out, sizeof(out));
-    size_t n = spnego_n;
+    embed_word spnego_n = Spnego.wrap_negotiate(spnego_work, NTLM, sizeof(NTLM), out, sizeof(out));
+    embed_word n = spnego_n;
     TEST_ASSERT_EQUAL_size_t(38, n);
 
     static const uint8_t WANT[38] = {0x60, 0x24,                                     // [APPLICATION 0], 36 octets
@@ -80,8 +80,8 @@ void test_second_token_is_a_bare_neg_token_resp(void)
 {
     static const uint8_t NTLM[4] = {0x01, 0x02, 0x03, 0x04};
     uint8_t out[64];
-    size_t spnego_n = Spnego.wrap_authenticate(spnego_work, NTLM, sizeof(NTLM), out, sizeof(out));
-    size_t n = spnego_n;
+    embed_word spnego_n = Spnego.wrap_authenticate(spnego_work, NTLM, sizeof(NTLM), out, sizeof(out));
+    embed_word n = spnego_n;
     TEST_ASSERT_EQUAL_size_t(12, n);
 
     static const uint8_t WANT[12] = {0xa1, 0x0a, 0x30, 0x08, 0xa2, 0x06, 0x04, 0x04, 0x01, 0x02, 0x03, 0x04};
@@ -107,7 +107,7 @@ void test_response_token_is_found_after_negstate_and_supportedmech(void)
                                      0xa2, 0x08, 0x04, 0x06, 'N',  'T',  'L',  'M',  0x02, 0x00}; // [2] responseToken
 
     const uint8_t *tok = NULL;
-    size_t tok_len = 0;
+    embed_word tok_len = 0;
     embed_bool spnego_ok = Spnego.parse_response(spnego_work, BLOB, sizeof(BLOB), &tok, &tok_len);
     TEST_ASSERT_TRUE(spnego_ok);
     TEST_ASSERT_EQUAL_size_t(sizeof(NTLM), tok_len);
@@ -119,20 +119,20 @@ void test_response_token_is_found_after_negstate_and_supportedmech(void)
 // parser are the two halves of the same NegTokenResp shape.
 void test_wrap_then_parse_round_trip(void)
 {
-    for (size_t len = 1; len <= 300; len += 37)
+    for (embed_word len = 1; len <= 300; len += 37)
     {
         uint8_t ntlm[300];
-        for (size_t i = 0; i < len; i++)
+        for (embed_word i = 0; i < len; i++)
         {
             ntlm[i] = (uint8_t)(i * 7 + 1);
         }
         uint8_t wrapped[512];
-        size_t spnego_n = Spnego.wrap_authenticate(spnego_work, ntlm, len, wrapped, sizeof(wrapped));
-        size_t n = spnego_n;
+        embed_word spnego_n = Spnego.wrap_authenticate(spnego_work, ntlm, len, wrapped, sizeof(wrapped));
+        embed_word n = spnego_n;
         TEST_ASSERT_TRUE(n > len);
 
         const uint8_t *tok = NULL;
-        size_t tok_len = 0;
+        embed_word tok_len = 0;
         embed_bool spnego_ok = Spnego.parse_response(spnego_work, wrapped, n, &tok, &tok_len);
         TEST_ASSERT_TRUE(spnego_ok);
         TEST_ASSERT_EQUAL_size_t(len, tok_len);
@@ -152,8 +152,8 @@ void test_der_length_forms(void)
 
     // 127-octet token: OCTET STRING 04 7f <127> = 129; [2] a2 81 81 <129> = 132;
     // SEQUENCE 30 81 84 <132> = 135; [1] a1 81 87 <135> = 138.
-    size_t spnego_n = Spnego.wrap_authenticate(spnego_work, ntlm, 127, out, sizeof(out));
-    size_t n = spnego_n;
+    embed_word spnego_n = Spnego.wrap_authenticate(spnego_work, ntlm, 127, out, sizeof(out));
+    embed_word n = spnego_n;
     TEST_ASSERT_EQUAL_size_t(138, n);
     TEST_ASSERT_EQUAL_HEX8(0xa1, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x81, out[1]);
@@ -181,7 +181,7 @@ void test_der_length_forms(void)
 void test_parse_response_fails_closed(void)
 {
     const uint8_t *tok = (const uint8_t *)"sentinel";
-    size_t tok_len = 12345;
+    embed_word tok_len = 12345;
 
     // Wrong outer tag: an InitialContextToken where a NegTokenResp belongs.
     static const uint8_t WRONG_OUTER[12] = {0x60, 0x0a, 0x30, 0x08, 0xa2, 0x06, 0x04, 0x04, 1, 2, 3, 4};
@@ -218,7 +218,7 @@ void test_parse_response_fails_closed(void)
     spnego_ok = Spnego.parse_response(spnego_work, INDEFINITE, sizeof(INDEFINITE), &tok, &tok_len);
     TEST_ASSERT_FALSE(spnego_ok);
 
-    // A long form claiming more length octets than a size_t token could need.
+    // A long form claiming more length octets than an embed_word token could need.
     static const uint8_t HUGE_LEN[10] = {0xa1, 0x85, 1, 2, 3, 4, 5, 0x30, 0x00, 0x00};
     spnego_ok = Spnego.parse_response(spnego_work, HUGE_LEN, sizeof(HUGE_LEN), &tok, &tok_len);
     TEST_ASSERT_FALSE(spnego_ok);
@@ -248,7 +248,7 @@ void test_wrappers_fail_closed(void)
     static const uint8_t NTLM[4] = {1, 2, 3, 4};
     uint8_t out[64];
 
-    size_t spnego_n = Spnego.wrap_negotiate(spnego_work, NTLM, sizeof(NTLM), out, 37);
+    embed_word spnego_n = Spnego.wrap_negotiate(spnego_work, NTLM, sizeof(NTLM), out, 37);
     TEST_ASSERT_EQUAL_size_t(0, spnego_n);
     spnego_n = Spnego.wrap_negotiate(spnego_work, NTLM, sizeof(NTLM), out, 38);
     TEST_ASSERT_EQUAL_size_t(38, spnego_n);
@@ -273,8 +273,8 @@ void test_both_oids_appear_in_the_first_token(void)
 {
     static const uint8_t NTLM[2] = {0xAA, 0xBB};
     uint8_t out[64];
-    size_t spnego_n = Spnego.wrap_negotiate(spnego_work, NTLM, sizeof(NTLM), out, sizeof(out));
-    size_t n = spnego_n;
+    embed_word spnego_n = Spnego.wrap_negotiate(spnego_work, NTLM, sizeof(NTLM), out, sizeof(out));
+    embed_word n = spnego_n;
     TEST_ASSERT_EQUAL_size_t(36, n);
 
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SPNEGO_OID_TLV, out + 2, sizeof(SPNEGO_OID_TLV));
@@ -282,14 +282,14 @@ void test_both_oids_appear_in_the_first_token(void)
 }
 
 // X.690 sec 8.1.3.5: a length can have four octets. The server gives it, and one near two to the 32 is refused. A sum
-// with it wraps where size_t has 32 bits.
+// with it wraps where embed_word has 32 bits.
 void test_a_length_near_two_to_the_32_is_refused(void)
 {
     static const uint8_t OUTER[8] = {0xa1, 0x84, 0xff, 0xff, 0xff, 0xfc, 0x30, 0x00};
     static const uint8_t TOKEN[16] = {0xa1, 0x0e, 0x30, 0x0c, 0xa2, 0x0a, 0x04, 0x84,
                                       0xff, 0xff, 0xff, 0xfc, 0x01, 0x02, 0x03, 0x04};
     const uint8_t *token = NULL;
-    size_t len = 0u;
+    embed_word len = 0u;
     TEST_ASSERT_FALSE(Spnego.parse_response(spnego_work, OUTER, sizeof(OUTER), &token, &len));
     TEST_ASSERT_FALSE(Spnego.parse_response(spnego_work, TOKEN, sizeof(TOKEN), &token, &len));
     TEST_ASSERT_NULL(token);
@@ -302,15 +302,16 @@ void test_the_longest_token(void)
     static uint8_t token[0xFFFFu];
     static uint8_t out[0xFFFFu + 64u];
     const uint8_t *inner = NULL;
-    size_t len = 0u;
-    size_t n = Spnego.wrap_authenticate(spnego_work, token, sizeof(token), out, sizeof(out));
+    embed_word len = 0u;
+    embed_word n = Spnego.wrap_authenticate(spnego_work, token, sizeof(token), out, sizeof(out));
     static const uint8_t HEAD[5] = {0xa1, 0x83, 0x01, 0x00, 0x0d};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(HEAD, out, sizeof(HEAD));
     TEST_ASSERT_TRUE(Spnego.parse_response(spnego_work, out, n, &inner, &len));
     TEST_ASSERT_EQUAL_size_t(sizeof(token), len);
     TEST_ASSERT_TRUE(Spnego.wrap_negotiate(spnego_work, token, sizeof(token), out, sizeof(out)) > sizeof(token));
     TEST_ASSERT_EQUAL_size_t(0u, Spnego.wrap_authenticate(spnego_work, token, sizeof(token) + 1u, out, sizeof(out)));
-    TEST_ASSERT_EQUAL_size_t(0u, Spnego.wrap_negotiate(spnego_work, token, SIZE_MAX, out, SIZE_MAX));
+    TEST_ASSERT_EQUAL_size_t(0u,
+                             Spnego.wrap_negotiate(spnego_work, token, PROTOCORE_WORD_MAX, out, PROTOCORE_WORD_MAX));
 }
 
 // RFC 4178 sec 4.2.2: a NegTokenResp is a SEQUENCE. Another type in it is refused, and a field that ends early is also.
@@ -322,7 +323,7 @@ void test_a_response_with_a_wrong_inside_is_refused(void)
     static const uint8_t FIVE_OCTETS[7] = {0xa1, 0x85, 0x00, 0x00, 0x00, 0x00, 0x00};
     static const uint8_t CUT_LENGTH[3] = {0xa1, 0x82, 0x01};
     const uint8_t *inner = NULL;
-    size_t len = 0u;
+    embed_word len = 0u;
     TEST_ASSERT_FALSE(Spnego.parse_response(spnego_work, NO_SEQUENCE, sizeof(NO_SEQUENCE), &inner, &len));
     TEST_ASSERT_FALSE(Spnego.parse_response(spnego_work, CUT_FIELD, sizeof(CUT_FIELD), &inner, &len));
     TEST_ASSERT_FALSE(Spnego.parse_response(spnego_work, NO_OUTER, sizeof(NO_OUTER), &inner, &len));

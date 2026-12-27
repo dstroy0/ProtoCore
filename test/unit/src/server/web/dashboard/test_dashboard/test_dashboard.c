@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the dashboard widget table and its JSON serializers (server/web/dashboard/dashboard.h).
@@ -30,7 +30,7 @@ static const protocore_widget WIDGETS[] = {
     {PROTOCORE_WIDGET_GAUGE, "Temperature", "temp", -40.0f, 125.0f, "C"},
     {PROTOCORE_WIDGET_VALUE, "Uptime", "up", 0.0f, 0.0f, ""},
 };
-static const size_t NW = sizeof(WIDGETS) / sizeof(WIDGETS[0]);
+static const embed_word NW = sizeof(WIDGETS) / sizeof(WIDGETS[0]);
 
 static char g_key[32];
 static float g_value;
@@ -178,11 +178,11 @@ void test_every_widget_style_has_a_name(void)
     DashboardV.configure_args.count = (uint8_t)(sizeof(ALL) / sizeof(ALL[0]));
     Dashboard.configure(protocore_dashboard_span());
     const char *doc = layout();
-    for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++)
+    for (embed_word i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++)
     {
         TEST_ASSERT_NOT_NULL_MESSAGE(
-            ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
-                                        .other = (NAMES[i]), .other_cap = MMGR_CARCER_MAX)),
+            ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
+                                               .other = (NAMES[i]), .other_cap = MMGR_CARCER_MAX)),
             NAMES[i]);
     }
 }
@@ -200,18 +200,19 @@ void test_a_label_is_escaped_per_rfc8259_section_7(void)
 
     const char *doc = layout();
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
-                                    .other = ("\"label\":\"say \\\"hi\\\"\""), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\"label\":\"say \\\"hi\\\"\""), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
-                                    .other = ("\"key\":\"back\\\\slash\""), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
-                                                     .other = ("\"unit\":\"\\\"\""), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\"key\":\"back\\\\slash\""), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (doc), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\"unit\":\"\\\"\""), .other_cap = MMGR_CARCER_MAX)));
 
     // The same key reaches the values document, and has an escape there too.
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (values()), .cap = MMGR_CARCER_MAX,
-                                    .other = ("\"back\\\\slash\":0"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (values()), .cap = MMGR_CARCER_MAX,
+                                           .other = ("\"back\\\\slash\":0"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 // RFC 8259 sec 7 names the control characters U+0000 through U+001F, with the quote and the reverse solidus. An encoder
@@ -391,7 +392,7 @@ void test_a_table_past_the_widget_limit_is_clamped(void)
 {
     static protocore_widget many[PROTOCORE_DASHBOARD_MAX_WIDGETS + 4];
     static char keys[PROTOCORE_DASHBOARD_MAX_WIDGETS + 4][4];
-    for (size_t i = 0; i < sizeof(many) / sizeof(many[0]); i++)
+    for (embed_word i = 0; i < sizeof(many) / sizeof(many[0]); i++)
     {
         keys[i][0] = 'k';
         keys[i][1] = (char)('a' + (i % 26));
@@ -599,13 +600,13 @@ static const uint8_t MASK[4] = {0x37u, 0xfau, 0x21u, 0x3du};
 
 // Write a single-frame masked text message of @p text into @p frame with the mask key of RFC 6455 sec 5.7, and give
 // the count of octets. The text has fewer than 126 octets (RFC 6455 sec 5.2).
-static size_t masked_text_frame(const char *text, uint8_t *frame)
+static embed_word masked_text_frame(const char *text, uint8_t *frame)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = 125u);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = 125u);
     frame[0] = 0x81u;
     frame[1] = (uint8_t)(0x80u | n);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame + 2), .src = (MASK), .bytes = (sizeof(MASK)));
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         frame[6 + i] = (uint8_t)((uint8_t)text[i] ^ MASK[i % 4u]);
     }
@@ -674,7 +675,7 @@ void test_a_control_frame_reaches_the_callback(void)
     TEST_ASSERT_TRUE(sent("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));
 
     uint8_t frame[64];
-    const size_t n = masked_text_frame("{\"k\":\"fan\",\"v\":0.5}", frame);
+    const embed_word n = masked_text_frame("{\"k\":\"fan\",\"v\":0.5}", frame);
     push_bytes(0, frame, n);
     handle();
     TEST_ASSERT_EQUAL_INT(1, g_calls);
@@ -744,7 +745,7 @@ void test_a_layout_past_its_buffer_answers_500(void)
     static const char LABEL[] = "a label of forty octets for each widget.";
     static const char KEY[] = "a key of thirty octets each...a key of thirty octets each...";
     static protocore_widget many[PROTOCORE_DASHBOARD_MAX_WIDGETS];
-    for (size_t i = 0; i < PROTOCORE_DASHBOARD_MAX_WIDGETS; i++)
+    for (embed_word i = 0; i < PROTOCORE_DASHBOARD_MAX_WIDGETS; i++)
     {
         many[i] = (protocore_widget){PROTOCORE_WIDGET_VALUE, LABEL, KEY, 0.0f, 0.0f, ""};
     }
@@ -766,13 +767,13 @@ void test_a_layout_past_its_buffer_answers_500(void)
 
 // The largest single cell that the plaintext cellblock can still give, found by a bisection. Each cell of the
 // bisection goes back at once.
-static size_t plain_room(void)
+static embed_word plain_room(void)
 {
-    size_t lo = 0;
-    size_t hi = protocore_plain_guard()->buf_available();
+    embed_word lo = 0;
+    embed_word hi = protocore_plain_guard()->buf_available();
     while (lo < hi)
     {
-        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = protocore_plain_guard()->temporary_buf_alloc(mid, protocore_plain_owner());
         protocore_plain_guard()->buf_release(p, protocore_plain_owner());
         if (p != NULL)
@@ -801,7 +802,7 @@ void test_a_full_pool_fails_closed(void)
     TEST_ASSERT_NOT_NULL(hog);
     tcp_capture_reset();
     Dashboard.publish(protocore_dashboard_span());
-    const size_t published = tcp_captured_len();
+    const embed_word published = tcp_captured_len();
     DashboardV.dispatch_control_args.msg = "{\"k\":\"fan\",\"v\":1}";
     Dashboard.dispatch_control(protocore_dashboard_span());
     const embed_bool dispatched = DashboardV.ok;
@@ -838,7 +839,7 @@ void test_a_full_pool_fails_closed(void)
     tcp_capture_disable();
 }
 
-static embed_bool control(const char *msg, char *key, size_t key_cap, float *value)
+static embed_bool control(const char *msg, char *key, embed_word key_cap, float *value)
 {
     DashboardV.parse_control_args.msg = msg;
     DashboardV.parse_control_args.key_out = key;
@@ -866,7 +867,7 @@ void test_a_control_message_is_a_json_object(void)
     };
     char key[16];
     float value = 0.0f;
-    for (size_t i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
+    for (embed_word i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
     {
         TEST_ASSERT_TRUE_MESSAGE(control(GOOD[i].msg, key, sizeof(key), &value), GOOD[i].msg);
         TEST_ASSERT_EQUAL_STRING(GOOD[i].key, key);
@@ -877,7 +878,7 @@ void test_a_control_message_is_a_json_object(void)
         "{\"k\":\"led\",\"v\":5abc}",  "{\"k\":\"led\",\"v\":1e39}", "{\"k\":\"led\",\"v\":-1e39}",
         "{\"k\":\"led\",\"v\":\"5\"}", "{\"k\":\"led\",\"v\":nan}",  "{\"x\":{\"k\":\"led\",\"v\":1}}",
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         value = 7.0f;
         TEST_ASSERT_FALSE_MESSAGE(control(BAD[i], key, sizeof(key), &value), BAD[i]);

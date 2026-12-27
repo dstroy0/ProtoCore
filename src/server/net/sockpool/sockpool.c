@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -24,7 +24,7 @@ void protocore_sockpool_init(const uint8_t *work)
     (void)work;
     SockPool *p = SockpoolV.init_args.p;
     SockSlot *slots = SockpoolV.init_args.slots;
-    size_t n = SockpoolV.init_args.n;
+    embed_word n = SockpoolV.init_args.n;
 
     if (!p)
     {
@@ -32,7 +32,7 @@ void protocore_sockpool_init(const uint8_t *work)
     }
     p->slots = slots;
     p->n = slots ? n : 0;
-    for (size_t i = 0; i < p->n; i++)
+    for (embed_word i = 0; i < p->n; i++)
     {
         p->slots[i].in_use = EMBED_FALSE;
         p->slots[i].id = 0;
@@ -46,7 +46,7 @@ void protocore_sockpool_acquire(const uint8_t *work)
     SockPool *p = SockpoolV.acquire_args.p;
     uint32_t id = SockpoolV.acquire_args.id;
     uint32_t now = SockpoolV.acquire_args.now;
-    size_t *idx = SockpoolV.acquire_args.idx;
+    embed_word *idx = SockpoolV.acquire_args.idx;
     uint32_t *evicted_id = SockpoolV.acquire_args.evicted_id;
 
     if (!p || !p->slots || p->n == 0)
@@ -56,7 +56,7 @@ void protocore_sockpool_acquire(const uint8_t *work)
     }
 
     // Prefer a free slot.
-    for (size_t i = 0; i < p->n; i++)
+    for (embed_word i = 0; i < p->n; i++)
     {
         if (!p->slots[i].in_use)
         {
@@ -73,8 +73,8 @@ void protocore_sockpool_acquire(const uint8_t *work)
     }
 
     // Full: recycle the least-recently-used slot.
-    size_t lru = 0;
-    for (size_t i = 1; i < p->n; i++)
+    embed_word lru = 0;
+    for (embed_word i = 1; i < p->n; i++)
     {
         if (p->slots[i].last_used < p->slots[lru].last_used)
         {
@@ -98,7 +98,7 @@ void protocore_sockpool_touch(const uint8_t *work)
 {
     (void)work;
     SockPool *p = SockpoolV.touch_args.p;
-    size_t idx = SockpoolV.touch_args.idx;
+    embed_word idx = SockpoolV.touch_args.idx;
     uint32_t now = SockpoolV.touch_args.now;
 
     if (!p || !p->slots || idx >= p->n)
@@ -115,7 +115,7 @@ void protocore_sockpool_release(const uint8_t *work)
 {
     (void)work;
     SockPool *p = SockpoolV.release_args.p;
-    size_t idx = SockpoolV.release_args.idx;
+    embed_word idx = SockpoolV.release_args.idx;
 
     if (!p || !p->slots || idx >= p->n || !p->slots[idx].in_use)
     {
@@ -131,14 +131,14 @@ void protocore_sockpool_find(const uint8_t *work)
     (void)work;
     const SockPool *p = SockpoolV.find_args.p;
     uint32_t id = SockpoolV.find_args.id;
-    size_t *idx = SockpoolV.find_args.idx;
+    embed_word *idx = SockpoolV.find_args.idx;
 
     if (!p || !p->slots)
     {
         SockpoolV.ok = EMBED_FALSE;
         return;
     }
-    for (size_t i = 0; i < p->n; i++)
+    for (embed_word i = 0; i < p->n; i++)
     {
         if (p->slots[i].in_use && p->slots[i].id == id)
         {
@@ -163,8 +163,8 @@ void protocore_sockpool_in_use(const uint8_t *work)
         SockpoolV.n = 0;
         return;
     }
-    size_t c = 0;
-    for (size_t i = 0; i < p->n; i++)
+    embed_word c = 0;
+    for (embed_word i = 0; i < p->n; i++)
     {
         if (p->slots[i].in_use)
         {

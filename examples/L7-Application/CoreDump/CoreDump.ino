@@ -70,7 +70,7 @@ static void serial_log_sink(uint8_t level, const char *line)
 
 // Pull the image straight out of the core-dump partition for the uploader. This is the whole
 // coupling between the two: no temp file, no buffer holding the dump.
-static size_t coredump_source(void *ctx, size_t offset, uint8_t *buf, size_t cap)
+static embed_word coredump_source(void *ctx, embed_word offset, uint8_t *buf, embed_word cap)
 {
     (void)ctx;
     ExcV.dump.offset = offset;

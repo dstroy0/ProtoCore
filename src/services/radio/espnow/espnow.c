@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -63,9 +63,9 @@ void protocore_espnow_encode(const uint8_t *work)
     (void)work;
     uint8_t type = EspnowV.encode_args.type;
     const uint8_t *payload = EspnowV.encode_args.payload;
-    size_t len = EspnowV.encode_args.len;
+    embed_word len = EspnowV.encode_args.len;
     uint8_t *out = EspnowV.encode_args.out;
-    size_t cap = EspnowV.encode_args.cap;
+    embed_word cap = EspnowV.encode_args.cap;
 
     // A payload length without a payload has no octets to copy. Thus the call refuses it, and the frame carries no
     // octets that the call did not write.
@@ -88,17 +88,17 @@ void protocore_espnow_decode(const uint8_t *work)
 {
     (void)work;
     const uint8_t *buf = EspnowV.decode_args.buf;
-    size_t len = EspnowV.decode_args.len;
+    embed_word len = EspnowV.decode_args.len;
     uint8_t *type = EspnowV.decode_args.type;
     const uint8_t **payload = EspnowV.decode_args.payload;
-    size_t *plen = EspnowV.decode_args.plen;
+    embed_word *plen = EspnowV.decode_args.plen;
 
     if (!buf || len < PROTOCORE_ESPNOW_HDR || buf[0] != PROTOCORE_ESPNOW_MAGIC)
     {
         EspnowV.ok = EMBED_FALSE;
         return;
     }
-    size_t declared = buf[2];
+    embed_word declared = buf[2];
     if (declared + PROTOCORE_ESPNOW_HDR != len) // length must match exactly (no extra octets and no short frame)
     {
         EspnowV.ok = EMBED_FALSE;
@@ -268,9 +268,9 @@ static void on_recv(const uint8_t *mac, const uint8_t *data, int len)
     }
     uint8_t type;
     const uint8_t *payload;
-    size_t plen;
+    embed_word plen;
     EspnowV.decode_args.buf = data;
-    EspnowV.decode_args.len = (size_t)len;
+    EspnowV.decode_args.len = (embed_word)len;
     EspnowV.decode_args.type = &type;
     EspnowV.decode_args.payload = &payload;
     EspnowV.decode_args.plen = &plen;
@@ -343,7 +343,7 @@ void protocore_espnow_send(const uint8_t *work)
     const uint8_t *mac = EspnowV.send_args.mac;
     uint8_t type = EspnowV.send_args.type;
     const uint8_t *payload = EspnowV.send_args.payload;
-    size_t len = EspnowV.send_args.len;
+    embed_word len = EspnowV.send_args.len;
 
     uint8_t frame[PROTOCORE_ESPNOW_HDR + PROTOCORE_ESPNOW_MAX_PAYLOAD];
     EspnowV.encode_args.type = type;
@@ -352,7 +352,7 @@ void protocore_espnow_send(const uint8_t *work)
     EspnowV.encode_args.out = frame;
     EspnowV.encode_args.cap = sizeof(frame);
     protocore_espnow_encode(work);
-    size_t n = EspnowV.n;
+    embed_word n = EspnowV.n;
     if (n == 0 || !radio_runs())
     {
         EspnowV.ok = EMBED_FALSE;
@@ -365,7 +365,7 @@ void protocore_espnow_broadcast(const uint8_t *work)
 {
     uint8_t type = EspnowV.broadcast_args.type;
     const uint8_t *payload = EspnowV.broadcast_args.payload;
-    size_t len = EspnowV.broadcast_args.len;
+    embed_word len = EspnowV.broadcast_args.len;
 
     EspnowV.send_args.mac = PROTOCORE_ESPNOW_BROADCAST;
     EspnowV.send_args.type = type;
@@ -399,7 +399,7 @@ void protocore_espnow_send(const uint8_t *work)
     const uint8_t *mac = EspnowV.send_args.mac;
     uint8_t type = EspnowV.send_args.type;
     const uint8_t *payload = EspnowV.send_args.payload;
-    size_t len = EspnowV.send_args.len;
+    embed_word len = EspnowV.send_args.len;
 
     (void)mac;
     (void)type;
@@ -412,7 +412,7 @@ void protocore_espnow_broadcast(const uint8_t *work)
     (void)work;
     uint8_t type = EspnowV.broadcast_args.type;
     const uint8_t *payload = EspnowV.broadcast_args.payload;
-    size_t len = EspnowV.broadcast_args.len;
+    embed_word len = EspnowV.broadcast_args.len;
 
     (void)type;
     (void)payload;

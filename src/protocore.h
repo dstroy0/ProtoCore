@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -100,8 +100,8 @@ EMBED_BEGIN_DECLS
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #endif
 
-// This header uses size_t, uint8_t and int64_t in its own signatures. Thus it names their headers itself. It does not
-// depend on an include above that pulls them in by chance.
+// This header uses embed_word, uint8_t and int64_t in its own signatures. Thus it names their headers itself. It does
+// not depend on an include above that pulls them in by chance.
 
 // ---------------------------------------------------------------------------
 // Every service API, surfaced here
@@ -490,7 +490,7 @@ typedef enum
  * @param ctx  caller state pointer, passed through from send_chunked().
  * @return bytes written into @p buf (<= @p cap), or 0 to end the body.
  */
-typedef size_t (*ChunkSource)(uint8_t *buf, size_t cap, void *ctx);
+typedef embed_word (*ChunkSource)(uint8_t *buf, embed_word cap, void *ctx);
 
 // ---------------------------------------------------------------------------
 // The server API - flat, one global namespace, no class
@@ -564,11 +564,11 @@ void protocore_resp_end(uint8_t slot_id, int code, int body_len, embed_bool keep
 /** @brief Whether an answer can go out on connection @p slot_id. A FALSE dropped its request. */
 embed_bool protocore_resp_open(uint8_t slot_id);
 /** @brief Send the head, up to its empty line. @p last tells that no body follows. FALSE: the answer must end. */
-embed_bool protocore_resp_head(uint8_t slot_id, const char *head, size_t len, embed_bool last);
+embed_bool protocore_resp_head(uint8_t slot_id, const char *head, embed_word len, embed_bool last);
 /** @brief The octets of the body that can go out now. FALSE: the client takes no more, and the answer must end. */
-embed_bool protocore_resp_room(uint8_t slot_id, size_t *octets);
+embed_bool protocore_resp_room(uint8_t slot_id, embed_word *octets);
 /** @brief Send octets of the body, and never more than the room. @p last tells that the body ends with them. */
-embed_bool protocore_resp_body(uint8_t slot_id, const void *octets, size_t len, embed_bool last);
+embed_bool protocore_resp_body(uint8_t slot_id, const void *octets, embed_word len, embed_bool last);
 /** @brief End an answer that closes its connection. @p whole tells that all of it went out. No access log entry. */
 void protocore_resp_close(uint8_t slot_id, embed_bool whole);
 /** @brief Send out what waits in the transport. */
@@ -595,7 +595,7 @@ const char *protocore_resp_conn_hdr(uint8_t slot_id, embed_bool *keep_out);
  *        headers. The trailer is the CORS block, custom headers, the Connection header, and the blank line at the end.
  *        The parameter @p hlen is the current length, and the call returns the new total length.
  */
-int proto_append_resp_trailer(char *buf, size_t cap, int hlen, uint8_t slot_id, const char *cl);
+int proto_append_resp_trailer(char *buf, embed_word cap, int hlen, uint8_t slot_id, const char *cl);
 
 /**
  * @brief Answer a request whose own headers do not fit RESP_HDR_BUF_SIZE.
@@ -728,7 +728,7 @@ int32_t begin_http(uint16_t port, const WebServerConfig *cfg);
  * @return true on success. False where a pointer is NULL or @p key_len is not 32. False where the DER does not parse,
  *         where its key is not Ed25519, or where its key is not the key of the seed.
  */
-embed_bool tls_cert(const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len);
+embed_bool tls_cert(const uint8_t *cert, embed_word cert_len, const uint8_t *key, embed_word key_len);
 
 /**
  * @brief Register a TLS (HTTPS) HTTP listener on @p port (typically 443).
@@ -752,7 +752,7 @@ int32_t listen_tls(uint16_t port);
  * @return PROTOCORE_OK on success; a negative code, or PROTOCORE_ERR_LISTEN_FAILED
  * where tls_cert() refused the credential.
  */
-int32_t begin_tls(uint16_t port, const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len,
+int32_t begin_tls(uint16_t port, const uint8_t *cert, embed_word cert_len, const uint8_t *key, embed_word key_len,
                   const WebServerConfig *cfg);
 
 #endif // PROTOCORE_ENABLE_TLS
@@ -766,7 +766,8 @@ int32_t begin_tls(uint16_t port, const uint8_t *cert, size_t cert_len, const uin
  *
  * Profile: TLS_AES_128_GCM_SHA256 + X25519 + Ed25519. The server refuses a client that offers none of these.
  */
-embed_bool protocore_h3_cert(const uint8_t *cert_der, size_t cert_len, const uint8_t ed25519_seed[32], uint16_t port);
+embed_bool protocore_h3_cert(const uint8_t *cert_der, embed_word cert_len, const uint8_t ed25519_seed[32],
+                             uint16_t port);
 
 #endif // PROTOCORE_ENABLE_HTTP3
 
@@ -1110,7 +1111,7 @@ void send_text(uint8_t slot_id, int code, const char *content_type, const char *
  * @param body         Response body (may contain NULs); it needs no terminator.
  * @param body_len     Number of body octets.
  */
-void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t *body, size_t body_len);
+void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t *body, embed_word body_len);
 
 /**
  * @brief Send a headers-only HTTP response and close the connection.
@@ -1344,7 +1345,7 @@ void protocore_sse_broadcast(const char *path, const char *data, const char *eve
 extern const char PROTOCORE_RESP_HDR_OVERFLOW[];
 
 /** @brief Length of PROTOCORE_RESP_HDR_OVERFLOW, taken with sizeof where the array bound is still visible. */
-extern const size_t PROTOCORE_RESP_HDR_OVERFLOW_LEN;
+extern const embed_word PROTOCORE_RESP_HDR_OVERFLOW_LEN;
 
 // HttpRoute is from http_route, and that module has a gate. Thus this line must be inside that gate. Without the guard,
 // every build without PROTOCORE_ENABLE_HTTP_ROUTE fails for each file that includes the umbrella, and that is the

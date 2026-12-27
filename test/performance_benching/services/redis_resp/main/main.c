@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Redis RESP2/RESP3 codec (services/iot/redis_resp):
@@ -16,7 +16,7 @@
 static uint8_t redis_resp_work[16]; // the borrow an entry takes; Resp never reads it
 
 /** @brief Encode @p argc bulk strings as one command into @p out; the octets written. */
-static size_t resp_encode(char *out, size_t cap, const char *const *argv, size_t argc)
+static embed_word resp_encode(char *out, embed_word cap, const char *const *argv, embed_word argc)
 {
     RespV.out.buf = out;
     RespV.out.cap = cap;
@@ -28,7 +28,7 @@ static size_t resp_encode(char *out, size_t cap, const char *const *argv, size_t
 }
 
 /** @brief Decode the one value at the head of @p buf into @p r; the octets it consumed, 0 on a refusal. */
-static size_t resp_take(RespReply *r, const uint8_t *buf, size_t len)
+static embed_word resp_take(RespReply *r, const uint8_t *buf, embed_word len)
 {
     RespV.wire.buf = buf;
     RespV.wire.len = len;
@@ -46,18 +46,18 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("redis_resp");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         static char cmd[64];
         DBENCH_OP("Resp.encode_command (3 args)", 200000, sink += resp_encode(cmd, sizeof(cmd), argv, 3));
-        const size_t rlen = sizeof(reply) - 1;
+        const embed_word rlen = sizeof(reply) - 1;
         DBENCH_OP("Resp.parse_reply (walk array)", 200000, {
-            size_t off = 0;
-            size_t used = 0;
+            embed_word off = 0;
+            embed_word used = 0;
             RespReply r;
             while (off < rlen && (used = resp_take(&r, reply + off, rlen - off)) != 0)
             {
                 off += used;
-                sink += (size_t)r.type;
+                sink += (embed_word)r.type;
             }
         });
         (void)sink;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -40,7 +40,7 @@ typedef struct
     const uint8_t *signature;        ///< Raw signature bytes (points into the payload).
     uint32_t signature_len;          ///< Length of signature.
     const uint8_t *signed_prefix;    ///< Bytes of the request that the signature covers.
-    size_t signed_prefix_len;        ///< Length of signed_prefix (payload up to the signature).
+    embed_word signed_prefix_len;    ///< Length of signed_prefix (payload up to the signature).
 } SshAuthReq;
 
 /**
@@ -93,7 +93,7 @@ SshPwChange protocore_ssh_auth_pw_change_take(uint8_t i);
  *        public-key blob.
  * @return true if the key may authenticate this user.
  */
-typedef embed_bool (*SshPubkeyCb)(const char *user, const uint8_t *blob, size_t blob_len);
+typedef embed_bool (*SshPubkeyCb)(const char *user, const uint8_t *blob, embed_word blob_len);
 
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
 
@@ -103,28 +103,28 @@ typedef embed_bool (*SshPubkeyCb)(const char *user, const uint8_t *blob, size_t 
 typedef struct
 {
     const uint8_t *payload; ///< the message body
-    size_t len;             ///< how many bytes it has
+    embed_word len;         ///< how many bytes it has
 } SshAuthMsgArgs;
 
 /** @brief The destination of a reply, as a buffer or as a span. */
 typedef struct
 {
-    uint8_t *out;   ///< the destination of a reply
-    size_t out_len; ///< the bytes that the call wrote
-    size_t cap;     ///< how much room it has
-    mmgr_span *w;   ///< the span of a publickey request build
+    uint8_t *out;       ///< the destination of a reply
+    embed_word out_len; ///< the bytes that the call wrote
+    embed_word cap;     ///< how much room it has
+    mmgr_span *w;       ///< the span of a publickey request build
 } SshAuthOutArgs;
 
 /** @brief RFC 4252 sec 5 / sec 7: the names one USERAUTH_REQUEST carries, and the key it offers. */
 typedef struct
 {
     const uint8_t *sid;     ///< the session identifier it signs over, or NULL for the request form
-    size_t sid_len;         ///< its length; ignored when sid is NULL
+    embed_word sid_len;     ///< its length; ignored when sid is NULL
     const char *user;       ///< the user name
     const char *service;    ///< the service name, normally "ssh-connection"
     const char *pk_algo;    ///< the public key algorithm name
     const uint8_t *pk_blob; ///< the public key blob
-    size_t pk_len;          ///< its length
+    embed_word pk_len;      ///< its length
 } SshUserauthArgs;
 
 /** @brief RFC 4252 sec 7 / sec 8: the checks for an attempt of each method. */

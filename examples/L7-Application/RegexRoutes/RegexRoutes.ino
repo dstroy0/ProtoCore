@@ -28,14 +28,14 @@ static const char *PASSWORD = "YOUR_PASSWORD";
 void handle_sensor(uint8_t slot_id, HttpReq *req)
 {
     char body[96];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"path\":\"") - 1u), "{\"path\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"matched\":\"numeric sensor id\"}") - 1u), "\",\"matched\":\"numeric sensor id\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"path\":\"") - 1u), "{\"path\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"matched\":\"numeric sensor id\"}") - 1u), "\",\"matched\":\"numeric sensor id\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 
 void handle_png(uint8_t slot_id, HttpReq *req)
 {
     char body[96];
-    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"path\":\"") - 1u), "{\"path\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"matched\":\"png image\"}") - 1u), "\",\"matched\":\"png image\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (size_t)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
+    ([&]() -> int { static const mmgr_field spec[] = {{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("{\"path\":\"") - 1u), "{\"path\":\""}, MMGR_STR, {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\",\"matched\":\"png image\"}") - 1u), "\",\"matched\":\"png image\"}"}, MMGR_END}; const mmgr_fval values[] = {MMGR_VSTR((const char *)(req->path))}; return (int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(body), .cap = (embed_word)(sizeof(body)), .spec = spec, .vals = values, .nvals = 1u); }());
     send_text(slot_id, 200, "application/json", body);
 }
 

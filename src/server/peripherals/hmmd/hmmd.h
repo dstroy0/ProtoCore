@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -85,14 +85,14 @@ typedef struct
 {
     uint16_t command;       ///< the ACK's command word, as sent on the wire.
     const uint8_t *payload; ///< octets following the command word (nullptr if none).
-    size_t payload_len;     ///< octets at @ref payload.
+    embed_word payload_len; ///< octets at @ref payload.
 } HmmdAck;
 
 /** @brief What parse_report takes: frame, len, out. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     HmmdReport *out;
 } HmmdParseReportArgs;
 
@@ -126,61 +126,61 @@ typedef struct
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     uint16_t word;
     const uint8_t *value;
-    size_t vlen;
+    embed_word vlen;
 } HmmdCmdBuildArgs;
 
 /** @brief What cmd_open takes: buf, cap. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
 } HmmdCmdOpenArgs;
 
 /** @brief What cmd_close takes: buf, cap. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
 } HmmdCmdCloseArgs;
 
 /** @brief What cmd_read_firmware takes: buf, cap. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
 } HmmdCmdReadFirmwareArgs;
 
 /** @brief What cmd_read_serial takes: buf, cap. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
 } HmmdCmdReadSerialArgs;
 
 /** @brief What cmd_read_config takes: buf, cap. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
 } HmmdCmdReadConfigArgs;
 
 /** @brief What cmd_read_register takes: buf, cap, value, vlen. */
 typedef struct
 {
     uint8_t *buf;
-    size_t cap;
+    embed_word cap;
     const uint8_t *value;
-    size_t vlen;
+    embed_word vlen;
 } HmmdCmdReadRegisterArgs;
 
 /** @brief What parse_ack takes: frame, len, out. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     HmmdAck *out;
 } HmmdParseAckArgs;
 
@@ -308,7 +308,7 @@ typedef struct
 
     embed_bool ok;
     uint16_t cm;
-    size_t n;
+    embed_word n;
     const HmmdReport *report;
 
     void (*const parse_report)(const uint8_t *work);

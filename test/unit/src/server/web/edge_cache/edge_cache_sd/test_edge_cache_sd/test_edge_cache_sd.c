@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -32,7 +32,7 @@ typedef struct
     uint8_t *buf;
     uint64_t size;
 } RamDisk;
-static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
+static embed_word ram_read(void *ctx, uint64_t off, uint8_t *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (off + len > d->size)
@@ -44,7 +44,7 @@ static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
 }
 // While this is true, the disk refuses each write, as a full card does.
 static embed_bool g_refuses;
-static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
+static embed_word ram_write(void *ctx, uint64_t off, const uint8_t *buf, embed_word len)
 {
     RamDisk *d = (RamDisk *)ctx;
     if (g_refuses || off + len > d->size)
@@ -98,9 +98,9 @@ static embed_bool reboot(void)
     return protocore_dbm_open(&g_db, &g_wal);
 }
 
-static void mkcanon(char *out, size_t cap, const char *path)
+static void mkcanon(char *out, embed_word cap, const char *path)
 {
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (size_t)(cap),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(out), .cap = (embed_word)(cap),
                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("GET\nexample.com\n") - 1u),
                                                    "GET\nexample.com\n"},
                                                   MMGR_STR,
@@ -171,7 +171,7 @@ void test_serialize_roundtrip_all_fields(void)
     EdgeCacheSdV.serialize_args.out = g_scratch;
     EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
-    size_t n = EdgeCacheSdV.n;
+    embed_word n = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     EdgeEntry out;
@@ -241,7 +241,7 @@ void test_serialize_max_body(void)
     EdgeCacheSdV.serialize_args.out = g_scratch;
     EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
-    size_t n = EdgeCacheSdV.n;
+    embed_word n = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(n > 0);
     EdgeEntry out;
     EdgeCacheSdV.deserialize_args.entry_buf = tw;
@@ -280,7 +280,7 @@ void test_deserialize_corrupt_fails_closed(void)
     EdgeCacheSdV.serialize_args.out = g_scratch;
     EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
-    size_t n = EdgeCacheSdV.n;
+    embed_word n = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     EdgeEntry out;
@@ -390,7 +390,7 @@ void test_oversize_body_stays_l1_only(void)
     EdgeCacheSdV.serialize_args.out = g_scratch;
     EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
-    size_t serialized = EdgeCacheSdV.n;
+    embed_word serialized = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(serialized > PROTOCORE_DBM_VAL_MAX);
     EdgeCacheSdV.put_args.db = &g_db;
     EdgeCacheSdV.put_args.e = &in;
@@ -429,7 +429,7 @@ static EdgeEntry *store_mk(EdgeCacheStore *s, const char *path, const char *etag
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->content_type), .src = ("text/plain"),
                .cap = (sizeof(e->content_type)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (e->etag), .src = (etag), .cap = (sizeof(e->etag)));
-    size_t bl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX);
+    embed_word bl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (body), .cap = MMGR_CARCER_MAX);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (e->body), .src = (body), .bytes = (bl));
     e->body_len = (uint16_t)bl;
     return e;
@@ -458,13 +458,13 @@ void test_spill_on_evict_and_promote(void)
     for (int i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
     {
         char path[24];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (size_t)(sizeof(path)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (embed_word)(sizeof(path)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/cdn/e") - 1u), "/cdn/e"},
                                                       MMGR_I64,
                                                       MMGR_END},
                          .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         char et[16];
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(et), .cap = (size_t)(sizeof(et)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(et), .cap = (embed_word)(sizeof(et)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"e") - 1u), "\"e"},
                                                       MMGR_I64,
                                                       {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("\"") - 1u), "\""},
@@ -651,7 +651,7 @@ void test_purge_prefix_multipass(void)
     char path[24];
     for (int i = 0; i < N; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (size_t)(sizeof(path)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (embed_word)(sizeof(path)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/cdn/p") - 1u), "/cdn/p"},
                                                       MMGR_I64,
                                                       MMGR_END},
@@ -667,7 +667,7 @@ void test_purge_prefix_multipass(void)
     TEST_ASSERT_EQUAL_UINT32((uint32_t)N, EdgeCacheSdV.count);
     for (int i = 0; i < N; i++)
     {
-        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (size_t)(sizeof(path)),
+        ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(path), .cap = (embed_word)(sizeof(path)),
                          .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/cdn/p") - 1u), "/cdn/p"},
                                                       MMGR_I64,
                                                       MMGR_END},
@@ -768,10 +768,10 @@ void test_serialize_null_guards_and_every_overflow_point(void)
     EdgeCacheSdV.serialize_args.out = g_scratch;
     EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
-    size_t n = EdgeCacheSdV.n;
+    embed_word n = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(n > 3);
 
-    for (size_t cap = 3; cap < n; cap++)
+    for (embed_word cap = 3; cap < n; cap++)
     {
         EdgeCacheSdV.serialize_args.e = &in;
         EdgeCacheSdV.serialize_args.out = g_scratch;
@@ -806,7 +806,7 @@ void test_deserialize_null_guards_and_every_truncation(void)
     EdgeCacheSdV.serialize_args.out = g_scratch;
     EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
-    size_t n = EdgeCacheSdV.n;
+    embed_word n = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(n > 0);
 
     EdgeEntry out;
@@ -824,7 +824,7 @@ void test_deserialize_null_guards_and_every_truncation(void)
     EdgeCacheSd.deserialize(edge_cache_sd_work);
     TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
 
-    for (size_t l = 0; l < n; l++)
+    for (embed_word l = 0; l < n; l++)
     {
         EdgeCacheSdV.deserialize_args.entry_buf = tw;
         EdgeCacheSdV.deserialize_args.buf = g_scratch;
@@ -872,7 +872,7 @@ void test_deserialize_rejects_oversize_body_length(void)
     EdgeCacheSdV.serialize_args.out = g_scratch;
     EdgeCacheSdV.serialize_args.cap = sizeof(g_scratch);
     EdgeCacheSd.serialize(edge_cache_sd_work);
-    size_t n = EdgeCacheSdV.n;
+    embed_word n = EdgeCacheSdV.n;
     TEST_ASSERT_TRUE(n > 3);
 
     g_scratch[n - 3] = 0xFF;

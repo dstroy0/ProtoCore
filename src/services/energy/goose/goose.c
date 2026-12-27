@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,14 +17,14 @@
 EMBED_BEGIN_DECLS
 
 // Number of octets to encode a BER definite length.
-static size_t len_octets(size_t len)
+static embed_word len_octets(embed_word len)
 {
     if (len < 0x80)
     {
         return 1;
     }
-    size_t n = 0;
-    for (size_t v = len; v; v >>= 8)
+    embed_word n = 0;
+    for (embed_word v = len; v; v >>= 8)
     {
         n++;
     }
@@ -32,20 +32,20 @@ static size_t len_octets(size_t len)
 }
 
 // Write a BER length at p; returns octets written.
-static size_t write_len(uint8_t *p, size_t len)
+static embed_word write_len(uint8_t *p, embed_word len)
 {
     if (len < 0x80)
     {
         p[0] = (uint8_t)len;
         return 1;
     }
-    size_t nb = 0;
-    for (size_t v = len; v; v >>= 8)
+    embed_word nb = 0;
+    for (embed_word v = len; v; v >>= 8)
     {
         nb++;
     }
     p[0] = (uint8_t)(0x80 | nb);
-    for (size_t i = 0; i < nb; i++)
+    for (embed_word i = 0; i < nb; i++)
     {
         p[1 + i] = (uint8_t)(len >> (8 * (nb - 1 - i)));
     }
@@ -53,9 +53,9 @@ static size_t write_len(uint8_t *p, size_t len)
 }
 
 // Append a TLV. Returns false on overflow.
-static embed_bool tlv(uint8_t *out, size_t cap, size_t *n, uint8_t tag, const uint8_t *val, size_t val_len)
+static embed_bool tlv(uint8_t *out, embed_word cap, embed_word *n, uint8_t tag, const uint8_t *val, embed_word val_len)
 {
-    const size_t head = 1u + len_octets(val_len);
+    const embed_word head = 1u + len_octets(val_len);
     // A sum with the length of the caller can wrap, and the difference cannot. The position is never past cap.
     if ((val_len && !val) || head > cap - *n || val_len > cap - *n - head)
     {
@@ -72,10 +72,10 @@ static embed_bool tlv(uint8_t *out, size_t cap, size_t *n, uint8_t tag, const ui
 }
 
 // Append a BER INTEGER (unsigned value, minimal length, leading 0x00 in front of a high first bit).
-static embed_bool protocore_ber_int(uint8_t *out, size_t cap, size_t *n, uint8_t tag, uint32_t v)
+static embed_bool protocore_ber_int(uint8_t *out, embed_word cap, embed_word *n, uint8_t tag, uint32_t v)
 {
     uint8_t buf[5];
-    size_t k = 0;
+    embed_word k = 0;
     // big-endian minimal
     if (v == 0)
     {
@@ -84,7 +84,7 @@ static embed_bool protocore_ber_int(uint8_t *out, size_t cap, size_t *n, uint8_t
     else
     {
         uint8_t tmp[4];
-        size_t t = 0;
+        embed_word t = 0;
         for (uint32_t x = v; x; x >>= 8)
         {
             tmp[t++] = (uint8_t)x;
@@ -93,7 +93,7 @@ static embed_bool protocore_ber_int(uint8_t *out, size_t cap, size_t *n, uint8_t
         {
             buf[k++] = 0x00; // keep it positive
         }
-        for (size_t i = 0; i < t; i++)
+        for (embed_word i = 0; i < t; i++)
         {
             buf[k++] = tmp[t - 1 - i];
         }
@@ -101,13 +101,13 @@ static embed_bool protocore_ber_int(uint8_t *out, size_t cap, size_t *n, uint8_t
     return tlv(out, cap, n, tag, buf, k);
 }
 
-static embed_bool protocore_ber_str(uint8_t *out, size_t cap, size_t *n, uint8_t tag, const char *s)
+static embed_bool protocore_ber_str(uint8_t *out, embed_word cap, embed_word *n, uint8_t tag, const char *s)
 {
     return tlv(out, cap, n, tag, (const uint8_t *)(s ? s : ""),
                s ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap) : 0);
 }
 
-static embed_bool protocore_ber_bool(uint8_t *out, size_t cap, size_t *n, uint8_t tag, embed_bool v)
+static embed_bool protocore_ber_bool(uint8_t *out, embed_word cap, embed_word *n, uint8_t tag, embed_bool v)
 {
     uint8_t b = v ? 0xFF : 0x00;
     return tlv(out, cap, n, tag, &b, 1);
@@ -115,7 +115,7 @@ static embed_bool protocore_ber_bool(uint8_t *out, size_t cap, size_t *n, uint8_
 
 // Read one definite-length BER TLV at *p within [*p, end). Advances *p past the value on success.
 // Rejects truncation and indefinite / over-4-octet lengths (a GOOSE PDU never needs them).
-static embed_bool ber_read(const uint8_t *end, const uint8_t **p, uint8_t *tag, const uint8_t **vptr, size_t *vlen)
+static embed_bool ber_read(const uint8_t *end, const uint8_t **p, uint8_t *tag, const uint8_t **vptr, embed_word *vlen)
 {
     const uint8_t *q = *p;
     if (end - q < 2)
@@ -123,21 +123,21 @@ static embed_bool ber_read(const uint8_t *end, const uint8_t **p, uint8_t *tag, 
         return EMBED_FALSE;
     }
     uint8_t t = *q++;
-    size_t len = *q++;
+    embed_word len = *q++;
     if (len & 0x80)
     {
-        size_t nb = len & 0x7F;
-        if (nb == 0 || nb > 4 || nb > (size_t)(end - q)) // cast: q is never past the end
+        embed_word nb = len & 0x7F;
+        if (nb == 0 || nb > 4 || nb > (embed_word)(end - q)) // cast: q is never past the end
         {
             return EMBED_FALSE;
         }
         len = 0;
-        for (size_t i = 0; i < nb; i++)
+        for (embed_word i = 0; i < nb; i++)
         {
             len = (len << 8) | *q++;
         }
     }
-    if (len > (size_t)(end - q))
+    if (len > (embed_word)(end - q))
     {
         return EMBED_FALSE;
     }
@@ -150,14 +150,14 @@ static embed_bool ber_read(const uint8_t *end, const uint8_t **p, uint8_t *tag, 
 
 // Read an INTEGER that is not negative (X.690 sec 8.3). A zero octet can come before the four octets of the value. A
 // value of more than 32 bits is an error, because its low part is another number.
-static embed_bool ber_uint(const uint8_t *v, size_t n, uint32_t *out)
+static embed_bool ber_uint(const uint8_t *v, embed_word n, uint32_t *out)
 {
     if (n == 0 || n > 5 || (n == 5 && v[0] != 0))
     {
         return EMBED_FALSE;
     }
     uint32_t x = 0;
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         x = (x << 8) | v[i];
     }
@@ -166,7 +166,7 @@ static embed_bool ber_uint(const uint8_t *v, size_t n, uint32_t *out)
 }
 
 // Read a BOOLEAN: one octet, and each value other than zero is TRUE (X.690 sec 8.2).
-static embed_bool ber_bool(const uint8_t *v, size_t n, embed_bool *out)
+static embed_bool ber_bool(const uint8_t *v, embed_word n, embed_bool *out)
 {
     if (n != 1)
     {
@@ -176,19 +176,19 @@ static embed_bool ber_bool(const uint8_t *v, size_t n, embed_bool *out)
     return EMBED_TRUE;
 }
 
-size_t protocore_goose_pdu(const protocore_goose *g, uint8_t *out, size_t cap)
+embed_word protocore_goose_pdu(const protocore_goose *g, uint8_t *out, embed_word cap)
 {
     if (!g || !out)
     {
         return 0;
     }
-    const size_t RESERVE = 4; // 0x61 tag + up to 3 length octets
+    const embed_word RESERVE = 4; // 0x61 tag + up to 3 length octets
     if (cap < RESERVE)
     {
         return 0;
     }
 
-    size_t n = RESERVE; // build the content after the reserved header area
+    embed_word n = RESERVE; // build the content after the reserved header area
     static const uint8_t ZT[8] = {0};
     const uint8_t *timestamp = ZT;
     if (g->t)
@@ -208,12 +208,12 @@ size_t protocore_goose_pdu(const protocore_goose *g, uint8_t *out, size_t cap)
         return 0;
     }
 
-    size_t content_len = n - RESERVE;
+    embed_word content_len = n - RESERVE;
     if (content_len > 0xFFFFu) // the reserved area has room for a length of two octets
     {
         return 0;
     }
-    size_t hdr = 1 + len_octets(content_len);
+    embed_word hdr = 1 + len_octets(content_len);
     // Move the content down so the 0x61 tag + length sit immediately before it (no gap).
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = out + hdr, .src = out + RESERVE, .bytes = content_len);
     out[0] = 0x61;
@@ -221,8 +221,8 @@ size_t protocore_goose_pdu(const protocore_goose *g, uint8_t *out, size_t cap)
     return hdr + content_len;
 }
 
-size_t protocore_goose_frame(const uint8_t *dst, const uint8_t *src, uint16_t appid, const protocore_goose *g,
-                             uint8_t *out, size_t cap)
+embed_word protocore_goose_frame(const uint8_t *dst, const uint8_t *src, uint16_t appid, const protocore_goose *g,
+                                 uint8_t *out, embed_word cap)
 {
     if (!dst || !src || !g || !out || cap < 22)
     {
@@ -241,7 +241,7 @@ size_t protocore_goose_frame(const uint8_t *dst, const uint8_t *src, uint16_t ap
     out[20] = 0;
     out[21] = 0;
 
-    size_t pdu = protocore_goose_pdu(g, out + 22, cap - 22);
+    embed_word pdu = protocore_goose_pdu(g, out + 22, cap - 22);
     if (!pdu || pdu > 0xFFFFu - 8u)
     {
         return 0;
@@ -252,7 +252,7 @@ size_t protocore_goose_frame(const uint8_t *dst, const uint8_t *src, uint16_t ap
     return 22 + pdu;
 }
 
-embed_bool protocore_goose_parse_frame(const uint8_t *buf, size_t len, protocore_goose_rx *out)
+embed_bool protocore_goose_parse_frame(const uint8_t *buf, embed_word len, protocore_goose_rx *out)
 {
     if (!buf || !out || len < 24) // 14 Ethernet + 8 GOOSE header + a minimal PDU
     {
@@ -269,7 +269,7 @@ embed_bool protocore_goose_parse_frame(const uint8_t *buf, size_t len, protocore
     const uint8_t *p = buf + 22; // the IECGoosePdu begins after the 8-octet GOOSE header
     uint8_t tag = 0;
     const uint8_t *v = NULL;
-    size_t vlen = 0;
+    embed_word vlen = 0;
     if (!ber_read(end, &p, &tag, &v, &vlen) || tag != 0x61) // the outer IECGoosePdu SEQUENCE
     {
         return EMBED_FALSE;

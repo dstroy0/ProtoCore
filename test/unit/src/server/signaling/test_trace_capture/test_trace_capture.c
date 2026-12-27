@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the pre/post-trigger window assembler (`server/signaling/trace_capture.h`).
@@ -23,7 +23,7 @@ static uint16_t g_samples[MAX_WINDOWS][PROTOCORE_TC_MAX_WINDOW_SAMPLES];
 static uint16_t g_n_samples[MAX_WINDOWS];
 static uint16_t g_pre[MAX_WINDOWS];
 static uint32_t g_trace_id[MAX_WINDOWS];
-static size_t g_windows;
+static embed_word g_windows;
 static void *g_ctx_seen;
 
 static void on_window(const protocore_tc_window *w, void *ctx)

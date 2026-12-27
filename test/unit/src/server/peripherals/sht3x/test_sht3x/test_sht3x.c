@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Sensirion SHT3x codec (server/peripherals/sht3x/sht3x.h).
@@ -183,9 +183,9 @@ void test_corrupt_response_is_refused(void)
     int32_t h = 0x5A5A5A;
 
     static const uint8_t GOOD[6] = {0xBE, 0xEF, 0x92, 0xBE, 0xEF, 0x92};
-    for (size_t i = 0; i < 6; i++)
+    for (embed_word i = 0; i < 6; i++)
     {
-        for (size_t k = 0; k < 6; k++)
+        for (embed_word k = 0; k < 6; k++)
         {
             bad[k] = GOOD[k];
         }

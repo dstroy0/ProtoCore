@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -92,7 +92,7 @@ typedef struct
 {
     const char *token_endpoint; ///< the token endpoint URI a transport call posts to
     char *out;                  ///< where a build writes the Appendix B encoded body
-    size_t cap;                 ///< how much room that has, the NUL included
+    embed_word cap;             ///< how much room that has, the NUL included
 } Oauth2RequestArgs;
 
 /** @brief The token-endpoint reply (RFC 6749 sec 5.1 / 5.2) and where its parameters land. */

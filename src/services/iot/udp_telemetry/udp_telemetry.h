@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -56,7 +56,7 @@ typedef struct
 typedef struct
 {
     char *buf;               ///< the caller's buffer; it outlives the calls that build into it
-    size_t cap;              ///< how much room it has, the NUL included
+    embed_word cap;          ///< how much room it has, the NUL included
     const char *measurement; ///< the measurement name; NULL opens the line with nothing
 } UdpTelemetryLineArgs;
 
@@ -87,7 +87,7 @@ typedef struct
 typedef struct
 {
     const char *data; ///< the bytes a send hands the stack
-    size_t len;       ///< how many
+    embed_word len;   ///< how many
 } UdpTelemetryPayloadArgs;
 
 /**
@@ -148,7 +148,7 @@ typedef struct
     UdpTelemetryPayloadArgs payload;     ///< what a send carries
     embed_bool ok;
     embed_bool overflow;
-    size_t n;
+    embed_word n;
 } UdpTelemetryVars;
 
 /** @brief The operands and the outcome. */

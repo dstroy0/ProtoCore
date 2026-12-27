@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -33,7 +33,7 @@ static void sse_free(uint8_t slot)
     Sse.free(protocore_sse_span());
 }
 
-static int sse_format(char *buf, size_t cap, const char *data, const char *event, const char *event_id)
+static int sse_format(char *buf, embed_word cap, const char *data, const char *event, const char *event_id)
 {
     SseV.out.buf = buf;
     SseV.out.cap = cap;
@@ -399,7 +399,7 @@ void test_sse_format_at_each_size_is_whole_or_nothing()
 {
     static const char WHOLE[] = "event: e\nid: 1\ndata: a\ndata: b\n\n";
     char buf[sizeof(WHOLE)];
-    for (size_t size = 0u; size < sizeof(WHOLE); size++)
+    for (embed_word size = 0u; size < sizeof(WHOLE); size++)
     {
         TEST_ASSERT_EQUAL_INT(0, sse_format(buf, size, "a\nb", "e", "1"));
     }

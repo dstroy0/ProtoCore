@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,11 +54,11 @@ typedef struct
 {
     uint8_t delimiter;
     const uint8_t *addr;
-    size_t addr_len; ///< 1 (short) or 5 (long), derived from the delimiter's long-address bit.
+    embed_word addr_len; ///< 1 (short) or 5 (long), derived from the delimiter's long-address bit.
     uint8_t command;
     uint8_t byte_count;
     const uint8_t *data;
-    size_t data_len;
+    embed_word data_len;
 } HartFrame;
 
 /** @brief A parsed HART-IP message header + payload slice (the payload points into the input buffer). */
@@ -71,14 +71,14 @@ typedef struct
     uint16_t seq;           ///< sequence number
     uint16_t total_len;     ///< total message length (header + payload) declared in the header
     const uint8_t *payload; ///< the payload after the 8-octet header, or nullptr if none
-    size_t payload_len;     ///< payload length (total_len - 8)
+    embed_word payload_len; ///< payload length (total_len - 8)
 } HartIpHeader;
 
 /** @brief What checksum takes: bytes, len. */
 typedef struct
 {
     const uint8_t *bytes;
-    size_t len;
+    embed_word len;
 } HartChecksumArgs;
 
 /** @brief What build takes: delimiter, addr, addr_len, command, data, ... */
@@ -86,19 +86,19 @@ typedef struct
 {
     uint8_t delimiter;   ///< frame delimiter (e.g. HART_DELIM_STX, OR HART_DELIM_LONG_ADDR for long addressing)
     const uint8_t *addr; ///< address bytes (1 for short, 5 for long)
-    size_t addr_len;     ///< 1 or 5
+    embed_word addr_len; ///< 1 or 5
     uint8_t command;     ///< HART command number
     const uint8_t *data; ///< data bytes (may be null when data_len == 0)
-    size_t data_len;     ///< number of data bytes (also the frame's byte-count field)
+    embed_word data_len; ///< number of data bytes (also the frame's byte-count field)
     uint8_t *out;        ///< output buffer
-    size_t cap;          ///< capacity of out
+    embed_word cap;      ///< capacity of out
 } HartBuildArgs;
 
 /** @brief What parse takes: frame, len, out. */
 typedef struct
 {
     const uint8_t *frame;
-    size_t len;
+    embed_word len;
     HartFrame *out;
 } HartParseArgs;
 
@@ -111,14 +111,14 @@ typedef struct
     uint16_t seq;       ///< sequence number
     uint16_t total_len; ///< total message length including this header (header + payload)
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } HartIpBuildHeaderArgs;
 
 /** @brief What ip_parse_header takes: buf, len, out. */
 typedef struct
 {
     const uint8_t *buf;
-    size_t len;
+    embed_word len;
     HartIpHeader *out;
 } HartIpParseHeaderArgs;
 
@@ -174,7 +174,7 @@ typedef struct
     HartIpParseHeaderArgs ip_parse_header_args;
     embed_bool ok;
     uint8_t value;
-    size_t n;
+    embed_word n;
 } HartVars;
 
 /** @brief The operands and the outcome. */

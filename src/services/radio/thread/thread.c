@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -419,7 +419,7 @@ embed_bool protocore_thread_spinel_get_utf8(const uint8_t *work, SpinelReader *r
     if (r->off < r->len)
     {
         nul = (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = r->buf + r->off,
-                                          .bytes = (size_t)(r->len - r->off), .val = 0u);
+                                          .bytes = (embed_word)(r->len - r->off), .val = 0u);
     }
     if (!nul)
     {
@@ -672,7 +672,7 @@ embed_bool protocore_thread_spinel_put_utf8(const uint8_t *work, SpinelWriter *w
     {
         return writer_refuse(w);
     }
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = 0xFFFFu);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = 0xFFFFu);
     if (n >= 0xFFFFu)
     {
         return writer_refuse(w);
@@ -773,11 +773,11 @@ const SpinelPropInfo *protocore_thread_spinel_prop_lookup(const uint8_t *work, u
 {
     (void)work;
 
-    size_t lo = 0u;
-    size_t hi = sizeof(k_props) / sizeof(k_props[0]);
+    embed_word lo = 0u;
+    embed_word hi = sizeof(k_props) / sizeof(k_props[0]);
     while (lo < hi)
     {
-        const size_t mid = lo + (hi - lo) / 2u;
+        const embed_word mid = lo + (hi - lo) / 2u;
         if (k_props[mid].id < id)
         {
             lo = mid + 1u;
@@ -869,7 +869,7 @@ static int frame_unstuff(const uint8_t *work, const uint8_t *raw, uint16_t flag,
     while (i < flag)
     {
         const uint8_t *const esc = (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = raw + i,
-                                                               .bytes = (size_t)(flag - i), .val = HDLC_ESCAPE);
+                                                               .bytes = (embed_word)(flag - i), .val = HDLC_ESCAPE);
         uint16_t run = (uint16_t)(flag - i);
         if (esc)
         {

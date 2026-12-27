@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -59,7 +59,7 @@ uint8_t *protocore_provisioning_service_span(void)
     return s_own.span;
 }
 
-embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, const char *key, char *out, size_t cap)
+embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, const char *key, char *out, embed_word cap)
 {
     if (out && cap)
     {
@@ -70,9 +70,9 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
         return EMBED_FALSE;
     }
 
-    const size_t blen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = MMGR_CARCER_MAX);
-    const size_t klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key,
-                                   .cap = blen); // a name longer than the body cannot occur in it
+    const embed_word blen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = body, .cap = MMGR_CARCER_MAX);
+    const embed_word klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key,
+                                       .cap = blen); // a name longer than the body cannot occur in it
     const char *const end = body + blen;
 
     // The key matches only as a whole field name: at the start, or after a '&'. The walk jumps from one '&' to the
@@ -88,7 +88,7 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
         }
         else
         {
-            p = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p, .cap = (size_t)(end - p), .byte = (uint8_t)'&');
+            p = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p, .cap = (embed_word)(end - p), .byte = (uint8_t)'&');
             if (p != NULL)
             {
                 p++;
@@ -102,12 +102,12 @@ embed_bool protocore_prov_form_field(const uint8_t *work, const char *body, cons
 
     // The value runs to the next '&' or to the end. A plain run copies whole. A '+' is a space, and "%HH" is the octet
     // HH. A '%' with no two hex digits after it stays as it is. The value stops at cap - 1 bytes.
-    size_t o = 0;
+    embed_word o = 0;
     const char *q = val;
     while (o + 1u < cap)
     {
-        size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (size_t)(end - q), .other = "&+%",
-                                .other_cap = sizeof("&+%"));
+        embed_word run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = q, .cap = (embed_word)(end - q),
+                                    .other = "&+%", .other_cap = sizeof("&+%"));
         if (run > cap - 1u - o)
         {
             run = cap - 1u - o;
@@ -217,7 +217,7 @@ static const uint8_t *ap_address(const uint8_t *work)
 // save paths use them, and the SSID and PSK keys are also the field names of the HTML form.
 
 // Catch-all DNS: answer every query with our softAP IP (captive-portal hijack).
-static void prov_dns_recv(const uint8_t *req, size_t qlen, const struct protocore_udp_peer *peer, void *ctx)
+static void prov_dns_recv(const uint8_t *req, embed_word qlen, const struct protocore_udp_peer *peer, void *ctx)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
     // accessor and not a parameter.
@@ -236,10 +236,10 @@ static void prov_dns_recv(const uint8_t *req, size_t qlen, const struct protocor
 
     // Walk the question to find where it ends: labels until a 0 byte, then 2-byte QTYPE + 2-byte QCLASS. The walk
     // jumps from one length octet to the next.
-    size_t qend = 12;
+    embed_word qend = 12;
     while (qend < qlen && req[qend] != 0)
     {
-        qend += (size_t)req[qend] + 1;
+        qend += (embed_word)req[qend] + 1;
     }
     qend += 1 + 4;
     if (qend > qlen)
@@ -265,7 +265,7 @@ static void prov_dns_recv(const uint8_t *req, size_t qlen, const struct protocor
     UdpListener.reply(protocore_udp_listener_span());
 }
 
-embed_bool protocore_prov_load(const uint8_t *work, char *ssid, size_t ssid_cap, char *psk, size_t psk_cap)
+embed_bool protocore_prov_load(const uint8_t *work, char *ssid, embed_word ssid_cap, char *psk, embed_word psk_cap)
 {
     (void)work;
 

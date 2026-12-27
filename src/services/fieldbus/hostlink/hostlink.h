@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,32 +41,32 @@ typedef struct
     uint8_t node;
     char header_code[3]; ///< 2 chars + NUL
     const char *text;
-    size_t text_len;
+    embed_word text_len;
 } HostlinkFrame;
 
 /** @brief What fcs takes: data, len. */
 typedef struct
 {
     const char *data;
-    size_t len;
+    embed_word len;
 } HostlinkFcsArgs;
 
 /** @brief What build takes: buf, cap, node, header_code, text, ... */
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t node;            ///< unit/node number (0-99, rendered as 2 BCD-style digits)
     const char *header_code; ///< the 2-character header code (e.g. "RD"); must be 2 chars
     const char *text;
-    size_t text_len;
+    embed_word text_len;
 } HostlinkBuildArgs;
 
 /** @brief What parse takes: buf, len, out. */
 typedef struct
 {
     const char *buf;
-    size_t len;
+    embed_word len;
     HostlinkFrame *out;
 } HostlinkParseArgs;
 
@@ -81,7 +81,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t node;
     uint16_t address;
     uint16_t count;
@@ -91,7 +91,7 @@ typedef struct
 typedef struct
 {
     const HostlinkFrame *f;
-    size_t index;
+    embed_word index;
     uint16_t *out;
 } HostlinkReadWordArgs;
 
@@ -99,11 +99,11 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     uint8_t node;
     uint16_t address;
     const uint16_t *words;
-    size_t word_count;
+    embed_word word_count;
 } HostlinkBuildWriteArgs;
 
 /**
@@ -169,7 +169,7 @@ typedef struct
     HostlinkBuildWriteArgs build_write_args;
     embed_bool ok;
     uint8_t value;
-    size_t n;
+    embed_word n;
 } HostlinkVars;
 
 /** @brief The operands and the outcome. */

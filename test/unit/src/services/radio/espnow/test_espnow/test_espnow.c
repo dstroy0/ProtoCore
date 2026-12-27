@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the ESP-NOW envelope codec and peer registry
@@ -40,7 +40,7 @@ void test_envelope_field_layout(void)
     EspnowV.encode_args.out = out;
     EspnowV.encode_args.cap = sizeof(out);
     Espnow.encode(protocore_espnow_span());
-    const size_t n = EspnowV.n;
+    const embed_word n = EspnowV.n;
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_ESPNOW_HDR + sizeof(PAYLOAD), n);
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_ESPNOW_MAGIC, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x42, out[1]);
@@ -64,7 +64,7 @@ void test_encode_decode_round_trip(void)
 {
     static const uint8_t PAYLOAD[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     uint8_t wire[32];
-    for (size_t len = 0; len <= sizeof(PAYLOAD); len++)
+    for (embed_word len = 0; len <= sizeof(PAYLOAD); len++)
     {
         EspnowV.encode_args.type = 0x7F;
         EspnowV.encode_args.payload = PAYLOAD;
@@ -72,12 +72,12 @@ void test_encode_decode_round_trip(void)
         EspnowV.encode_args.out = wire;
         EspnowV.encode_args.cap = sizeof(wire);
         Espnow.encode(protocore_espnow_span());
-        const size_t n = EspnowV.n;
+        const embed_word n = EspnowV.n;
         TEST_ASSERT_EQUAL_size_t(PROTOCORE_ESPNOW_HDR + len, n);
 
         uint8_t type = 0;
         const uint8_t *payload = NULL;
-        size_t plen = 99;
+        embed_word plen = 99;
         EspnowV.decode_args.buf = wire;
         EspnowV.decode_args.len = n;
         EspnowV.decode_args.type = &type;
@@ -107,11 +107,11 @@ void test_decode_requires_the_declared_length_exactly(void)
     EspnowV.encode_args.out = wire;
     EspnowV.encode_args.cap = sizeof(wire);
     Espnow.encode(protocore_espnow_span());
-    const size_t n = EspnowV.n;
+    const embed_word n = EspnowV.n;
 
     uint8_t type;
     const uint8_t *payload;
-    size_t plen;
+    embed_word plen;
     EspnowV.decode_args.buf = wire;
     EspnowV.decode_args.len = n;
     EspnowV.decode_args.type = &type;
@@ -165,11 +165,11 @@ void test_decode_requires_the_magic_octet(void)
     EspnowV.encode_args.out = wire;
     EspnowV.encode_args.cap = sizeof(wire);
     Espnow.encode(protocore_espnow_span());
-    const size_t n = EspnowV.n;
+    const embed_word n = EspnowV.n;
 
     uint8_t type;
     const uint8_t *payload;
-    size_t plen;
+    embed_word plen;
     for (unsigned v = 0; v < 256; v++)
     {
         wire[0] = (uint8_t)v;
@@ -197,7 +197,7 @@ void test_decode_fails_closed(void)
     static const uint8_t SHORT[2] = {PROTOCORE_ESPNOW_MAGIC, 0x01};
     uint8_t type;
     const uint8_t *payload;
-    size_t plen;
+    embed_word plen;
     EspnowV.decode_args.buf = SHORT;
     EspnowV.decode_args.len = sizeof(SHORT);
     EspnowV.decode_args.type = &type;
@@ -240,7 +240,7 @@ void test_payload_cap_is_the_radio_limit_less_the_header(void)
     EspnowV.encode_args.out = g_frame;
     EspnowV.encode_args.cap = sizeof(g_frame);
     Espnow.encode(protocore_espnow_span());
-    const size_t n = EspnowV.n;
+    const embed_word n = EspnowV.n;
     TEST_ASSERT_EQUAL_size_t(250, n);
     // The declared length still fits the one octet that carries it.
     TEST_ASSERT_EQUAL_HEX8(PROTOCORE_ESPNOW_MAX_PAYLOAD, g_frame[2]);

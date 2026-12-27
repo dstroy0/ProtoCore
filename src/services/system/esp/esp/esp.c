@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -40,9 +40,10 @@ static void esp_nonce(uint8_t nonce[IDEMIP_AEAD_NONCE_LEN], const uint8_t *salt,
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-size_t protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t seq, const uint8_t *key,
-                                     const uint8_t *salt, const uint8_t *iv, uint8_t next_header,
-                                     const uint8_t *payload, size_t payload_len, uint8_t *out, size_t out_cap)
+embed_word protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t seq, const uint8_t *key,
+                                         const uint8_t *salt, const uint8_t *iv, uint8_t next_header,
+                                         const uint8_t *payload, embed_word payload_len, uint8_t *out,
+                                         embed_word out_cap)
 {
     (void)work;
 
@@ -53,9 +54,9 @@ size_t protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t
 
     // Plaintext = Payload | Padding | Pad Length | Next Header, padded so Pad Length + Next Header (the
     // 2-octet trailer) land on a 4-octet boundary (RFC 4303 §2.4).
-    size_t padn = (4 - (payload_len + 2) % 4) % 4;
-    size_t pt_len = payload_len + padn + 2;
-    size_t total = PROTOCORE_ESP_CT_OFF + pt_len + PROTOCORE_ESP_ICV_LEN;
+    embed_word padn = (4 - (payload_len + 2) % 4) % 4;
+    embed_word pt_len = payload_len + padn + 2;
+    embed_word total = PROTOCORE_ESP_CT_OFF + pt_len + PROTOCORE_ESP_ICV_LEN;
     if (out_cap < total)
     {
         return 0;
@@ -70,7 +71,7 @@ size_t protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pt, .src = payload, .bytes = payload_len);
     }
-    for (size_t i = 0; i < padn; i++)
+    for (embed_word i = 0; i < padn; i++)
     {
         pt[payload_len + i] = (uint8_t)(i + 1); // RFC 4303 monotonic padding 1, 2, 3 ...
     }
@@ -112,8 +113,8 @@ size_t protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t
 }
 
 embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key, const uint8_t *salt, uint8_t *packet,
-                                         size_t len, uint32_t *spi_out, uint32_t *seq_out, uint8_t *next_header_out,
-                                         const uint8_t **payload_out, size_t *payload_len_out)
+                                         embed_word len, uint32_t *spi_out, uint32_t *seq_out, uint8_t *next_header_out,
+                                         const uint8_t **payload_out, embed_word *payload_len_out)
 {
     (void)work;
 
@@ -129,7 +130,7 @@ embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key
 
     const uint8_t *iv = packet + PROTOCORE_ESP_HDR_LEN;
     uint8_t *ct = packet + PROTOCORE_ESP_CT_OFF;
-    size_t ct_len = len - PROTOCORE_ESP_CT_OFF - PROTOCORE_ESP_ICV_LEN;
+    embed_word ct_len = len - PROTOCORE_ESP_CT_OFF - PROTOCORE_ESP_ICV_LEN;
     const uint8_t *tag = ct + ct_len;
 
     uint8_t nonce[IDEMIP_AEAD_NONCE_LEN];
@@ -165,7 +166,7 @@ embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key
     // Trailer: the last octet is Next Header, the one before it is Pad Length.
     uint8_t next_header = ct[ct_len - 1];
     uint8_t pad_len = ct[ct_len - 2];
-    if ((size_t)pad_len + 2 > ct_len) // padding + trailer cannot exceed the plaintext
+    if ((embed_word)pad_len + 2 > ct_len) // padding + trailer cannot exceed the plaintext
     {
         return EMBED_FALSE;
     }

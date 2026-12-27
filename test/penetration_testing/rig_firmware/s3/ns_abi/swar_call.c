@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // A consumer of the converted swar module, in its own TU. This is the shape that matters for the
@@ -15,7 +15,7 @@ void app_main(void);
 void app_main(void)
 {
     unsigned long n = 0;
-    for (size_t i = 0; i + MMGR_SWAR_BYTES <= sizeof(buf); i += MMGR_SWAR_BYTES)
+    for (embed_word i = 0; i + MMGR_SWAR_BYTES <= sizeof(buf); i += MMGR_SWAR_BYTES)
     {
         embed_word w = swar.load_al(buf + i);
         embed_word m = swar.ge(w, 'a') & swar.le(w, 'z');

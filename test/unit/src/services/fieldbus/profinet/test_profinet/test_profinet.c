@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PROFINET DCP frame codec (services/fieldbus/profinet/profinet.h).
@@ -64,7 +64,7 @@ void test_dcp_header_layout(void)
     ProfinetV.dcp_header_args.out = out;
     ProfinetV.dcp_header_args.cap = sizeof(out);
     Profinet.dcp_header(profinet_work);
-    size_t n = ProfinetV.n;
+    embed_word n = ProfinetV.n;
     TEST_ASSERT_EQUAL_UINT(PN_DCP_HDR_LEN, n);
     static const uint8_t WANT[12] = {
         0xFE, 0xFE,             // FrameID, DCP Identify request
@@ -153,7 +153,7 @@ void test_dcp_block_layout_and_padding(void)
     ProfinetV.dcp_block_args.out = out;
     ProfinetV.dcp_block_args.cap = sizeof(out);
     Profinet.dcp_block(profinet_work);
-    size_t n = ProfinetV.n;
+    embed_word n = ProfinetV.n;
     TEST_ASSERT_EQUAL_UINT(12u, n);
     static const uint8_t WANT[12] = {0x02, 0x02, 0x00, 0x07, 'e', 't', '2', '0', '0', 's', 'p', 0x00};
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, out, 12);
@@ -196,11 +196,11 @@ static struct
     int n;
     uint8_t option[4];
     uint8_t suboption[4];
-    size_t len[4];
+    embed_word len[4];
     uint8_t first[4];
 } g_walk;
 
-static void collect(uint8_t option, uint8_t suboption, const uint8_t *value, size_t value_len, void *arg)
+static void collect(uint8_t option, uint8_t suboption, const uint8_t *value, embed_word value_len, void *arg)
 {
     (void)arg;
     if (g_walk.n < 4)
@@ -216,7 +216,7 @@ static void collect(uint8_t option, uint8_t suboption, const uint8_t *value, siz
 void test_dcp_walk_steps_over_the_pad(void)
 {
     uint8_t blocks[64];
-    size_t off = 0;
+    embed_word off = 0;
     const char *name = "plc1"; // even
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_NAME_OF_STATION;
@@ -305,7 +305,7 @@ void test_identify_response_frame(void)
     static const uint8_t IPPARAM[12] = {192, 168, 1, 85, 255, 255, 255, 0, 192, 168, 1, 1};
 
     uint8_t blocks[64];
-    size_t blen = 0;
+    embed_word blen = 0;
     ProfinetV.dcp_block_args.option = PN_DCP_OPT_DEVICE;
     ProfinetV.dcp_block_args.suboption = PN_DCP_SUB_DEV_NAME_OF_STATION;
     ProfinetV.dcp_block_args.value = (const uint8_t *)name;
@@ -332,7 +332,7 @@ void test_identify_response_frame(void)
     ProfinetV.dcp_header_args.out = frame;
     ProfinetV.dcp_header_args.cap = sizeof(frame);
     Profinet.dcp_header(profinet_work);
-    size_t hlen = ProfinetV.n;
+    embed_word hlen = ProfinetV.n;
     TEST_ASSERT_EQUAL_UINT(PN_DCP_HDR_LEN, hlen);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (frame + hlen), .src = (blocks), .bytes = (blen));
 
@@ -406,7 +406,7 @@ void test_bounds_refusals(void)
     PnDcpHeader h;
     static const uint8_t VALUE[4] = {1, 2, 3, 4};
 
-    for (size_t cap = 0; cap < PN_DCP_HDR_LEN; cap++)
+    for (embed_word cap = 0; cap < PN_DCP_HDR_LEN; cap++)
     {
         ProfinetV.dcp_header_args.frame_id = 0xFEFE;
         ProfinetV.dcp_header_args.service_id = 5;
@@ -430,7 +430,7 @@ void test_bounds_refusals(void)
     Profinet.dcp_header(profinet_work);
     TEST_ASSERT_EQUAL_UINT(0u, ProfinetV.n);
 
-    for (size_t cap = 0; cap < 8; cap++)
+    for (embed_word cap = 0; cap < 8; cap++)
     {
         ProfinetV.dcp_block_args.option = 2;
         ProfinetV.dcp_block_args.suboption = 2;
@@ -468,7 +468,7 @@ void test_bounds_refusals(void)
 
     uint8_t frame[PN_DCP_HDR_LEN];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (frame), .val = (uint8_t)(0), .bytes = (sizeof(frame)));
-    for (size_t n = 0; n < PN_DCP_HDR_LEN; n++)
+    for (embed_word n = 0; n < PN_DCP_HDR_LEN; n++)
     {
         ProfinetV.dcp_parse_header_args.frame = frame;
         ProfinetV.dcp_parse_header_args.len = n;

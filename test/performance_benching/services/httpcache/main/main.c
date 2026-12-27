@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HTTP Cache-Control helpers (network_drivers/presentation/http/httpcache): the
@@ -47,7 +47,7 @@ void dbench_run(void)
     // A rich, spec-conformant response header to parse (copied from test_parse_all_directives).
     static const char kResponseHdr[] = "private, no-cache, no-transform, must-revalidate, proxy-revalidate, "
                                        "must-understand, immutable, only-if-cached, stale-while-revalidate=30";
-    static const size_t kResponseLen = sizeof(kResponseHdr) - 1;
+    static const embed_word kResponseLen = sizeof(kResponseHdr) - 1;
 
     // A freshness input with both s-maxage and max-age set (shared cache honors s-maxage first).
     protocore_cache_control fresh;
@@ -61,7 +61,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("httpcache");
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile long lsink = 0;
         protocore_cache_control scratch;
 
@@ -79,7 +79,7 @@ void dbench_run(void)
         HttpcacheV.control_parse_args.cc = &scratch;
         // Tolerant parse of a rich response Cache-Control value.
         DBENCH_OP("Httpcache.control_parse response", 50000,
-                  sink += (Httpcache.control_parse(httpcache_work), (size_t)HttpcacheV.ok));
+                  sink += (Httpcache.control_parse(httpcache_work), (embed_word)HttpcacheV.ok));
 
         HttpcacheV.immutable_asset_args.cc = &scratch;
         HttpcacheV.immutable_asset_args.max_age = 31536000u;

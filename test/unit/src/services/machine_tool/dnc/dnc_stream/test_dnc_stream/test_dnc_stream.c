@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -22,10 +22,10 @@ typedef struct
     char lines[16][PROTOCORE_DNC_LINE_MAX + 1];
     int nlines;
     int prog_start, prog_end;
-    size_t bytes_sent;
+    embed_word bytes_sent;
 
     embed_bool xoff_pending;
-    size_t xoff_threshold;
+    embed_word xoff_threshold;
     int xon_countdown;
     embed_bool paused_seen;
     embed_bool fail_send;
@@ -43,7 +43,7 @@ static void mock_init(MockCtrl *m, DncCode code)
     protocore_dnc_decode_init(&m->dec, code);
 }
 
-static int mock_send(void *c, const uint8_t *d, size_t len)
+static int mock_send(void *c, const uint8_t *d, embed_word len)
 {
     MockCtrl *m = (MockCtrl *)c;
     m->send_calls++;
@@ -52,7 +52,7 @@ static int mock_send(void *c, const uint8_t *d, size_t len)
         return -1;
     }
     m->bytes_sent += len;
-    for (size_t k = 0; k < len; k++)
+    for (embed_word k = 0; k < len; k++)
     {
         DncEvent ev = protocore_dnc_decode_feed(&m->dec, d[k]);
         if (ev == DNC_EV_LINE && m->nlines < 16)
@@ -73,7 +73,7 @@ static int mock_send(void *c, const uint8_t *d, size_t len)
     return (int)len;
 }
 
-static int mock_recv(void *c, uint8_t *buf, size_t cap)
+static int mock_recv(void *c, uint8_t *buf, embed_word cap)
 {
     MockCtrl *m = (MockCtrl *)c;
     if (cap == 0)
@@ -198,7 +198,7 @@ void test_leader_trailer()
     cfg.leader_len = 8;
     const char *prog = "M30";
 
-    size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX);
+    embed_word plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX);
     TEST_ASSERT_EQUAL_INT(DNC_STREAM_OK, dnc_stream(&cfg, prog, plen, mock_send, mock_recv, &m));
     TEST_ASSERT_EQUAL_INT(1, m.nlines);
     TEST_ASSERT_EQUAL_STRING("M30", m.lines[0]);

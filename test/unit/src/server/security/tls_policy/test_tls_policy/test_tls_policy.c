@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS version + cipher-suite policy (server/security/tls_policy/tls_policy.h).
@@ -279,7 +279,7 @@ void test_a_selected_suite_was_always_both_pinned_and_offered(void)
     for (unsigned cm = 0; cm < 16u; cm++)
     {
         uint16_t client[4];
-        size_t nc = 0;
+        embed_word nc = 0;
         for (unsigned b = 0; b < 4u; b++)
         {
             if (cm & (1u << b))
@@ -290,7 +290,7 @@ void test_a_selected_suite_was_always_both_pinned_and_offered(void)
         for (unsigned sm = 0; sm < 16u; sm++)
         {
             uint16_t server[4];
-            size_t ns = 0;
+            embed_word ns = 0;
             for (unsigned b = 0; b < 4u; b++)
             {
                 if (sm & (1u << b))
@@ -311,11 +311,11 @@ void test_a_selected_suite_was_always_both_pinned_and_offered(void)
             }
             embed_bool in_client = EMBED_FALSE;
             embed_bool in_server = EMBED_FALSE;
-            for (size_t i = 0; i < nc; i++)
+            for (embed_word i = 0; i < nc; i++)
             {
                 in_client = in_client || (client[i] == got);
             }
-            for (size_t i = 0; i < ns; i++)
+            for (embed_word i = 0; i < ns; i++)
             {
                 in_server = in_server || (server[i] == got);
             }

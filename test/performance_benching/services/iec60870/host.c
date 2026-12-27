@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the IEC 60870-5-104 codec (SCADA telecontrol over TCP). It covers the APCI I-format
@@ -28,21 +28,21 @@ int main(void)
     ah.cot = 3; // spontaneous
     ah.common_addr = 1;
     uint8_t asdu[32];
-    size_t al = protocore_iec_asdu_build_header(asdu, sizeof(asdu), &ah);
+    embed_word al = protocore_iec_asdu_build_header(asdu, sizeof(asdu), &ah);
     al += protocore_iec_put_ioa(asdu + al, sizeof(asdu) - al, 100);
     asdu[al++] = 0x12; // normalized value LSB
     asdu[al++] = 0x34; // normalized value MSB
     asdu[al++] = 0x00; // quality descriptor
 
     uint8_t frame[64];
-    size_t frame_len = protocore_iec104_build_i(frame, sizeof(frame), 0, 0, asdu, al);
+    embed_word frame_len = protocore_iec104_build_i(frame, sizeof(frame), 0, 0, asdu, al);
 
     hbench_header();
 
     // protocore_iec104_build_i: frame an ASDU in an I-format APCI (start + length + Ns/Nr) - the transmit op.
     {
         uint8_t buf[64];
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(5000000, sink += protocore_iec104_build_i(buf, sizeof(buf), 0, 0, asdu, al), ns);
         hbench_row("iec60870", "build_i (104 I-frame)", ns, (double)frame_len);
@@ -51,13 +51,13 @@ int main(void)
 
     // protocore_iec104_parse: validate the APCI start/length + decode the I/S/U format and slice the ASDU - receive op.
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             10000000,
             {
                 Iec104Apci a;
-                size_t used = 0;
+                embed_word used = 0;
                 if (protocore_iec104_parse(frame, frame_len, &a, &used))
                 {
                     sink += a.asdu_len;
@@ -70,13 +70,13 @@ int main(void)
 
     // protocore_iec_asdu_parse_header: decode the 6-octet ASDU header (type / SQ / count / COT / common address).
     {
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         double ns = 0.0;
         HBENCH_NS(
             10000000,
             {
                 IecAsduHeader h;
-                size_t used = 0;
+                embed_word used = 0;
                 if (protocore_iec_asdu_parse_header(asdu, al, &h, &used))
                 {
                     sink += used;

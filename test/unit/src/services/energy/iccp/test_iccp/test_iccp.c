@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the ICCP / TASE.2 (IEC 60870-6) indication-point codec (services/energy/iccp/iccp.h).
@@ -32,7 +32,7 @@ static const uint8_t TIME[4] = {0x2E, 0xBC, 0x5C, 0x61}; // a 4-octet TimeStamp,
 void test_state_q_ber_layout(void)
 {
     uint8_t out[32];
-    size_t n = protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, NULL, out, sizeof(out));
+    embed_word n = protocore_iccp_state_q(ICCP_STATE_ON, ICCP_QUAL_VALID, NULL, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(5u, n);
     TEST_ASSERT_EQUAL_HEX8(0xA2u, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x03u, out[1]);
@@ -46,7 +46,7 @@ void test_state_q_ber_layout(void)
 void test_state_q_carries_an_optional_timestamp(void)
 {
     uint8_t out[32];
-    size_t n = protocore_iccp_state_q(ICCP_STATE_OFF, ICCP_QUAL_SUSPECT, TIME, out, sizeof(out));
+    embed_word n = protocore_iccp_state_q(ICCP_STATE_OFF, ICCP_QUAL_SUSPECT, TIME, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(11u, n);
     TEST_ASSERT_EQUAL_HEX8(0xA2u, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x09u, out[1]);
@@ -63,9 +63,9 @@ void test_state_and_quality_occupy_separate_fields(void)
 {
     static const uint8_t STATES[] = {ICCP_STATE_BETWEEN, ICCP_STATE_OFF, ICCP_STATE_ON, ICCP_STATE_INVALID};
     static const uint8_t QUALS[] = {ICCP_QUAL_VALID, ICCP_QUAL_HELD, ICCP_QUAL_SUSPECT, ICCP_QUAL_NOTVALID};
-    for (size_t s = 0; s < 4; s++)
+    for (embed_word s = 0; s < 4; s++)
     {
-        for (size_t q = 0; q < 4; q++)
+        for (embed_word q = 0; q < 4; q++)
         {
             uint8_t out[16];
             TEST_ASSERT_EQUAL_UINT(5u, protocore_iccp_state_q(STATES[s], QUALS[q], NULL, out, sizeof(out)));
@@ -84,7 +84,7 @@ void test_state_and_quality_occupy_separate_fields(void)
 void test_real_q_ber_layout(void)
 {
     uint8_t out[32];
-    size_t n = protocore_iccp_real_q(12345, ICCP_QUAL_VALID, NULL, out, sizeof(out));
+    embed_word n = protocore_iccp_real_q(12345, ICCP_QUAL_VALID, NULL, out, sizeof(out));
     TEST_ASSERT_EQUAL_UINT(9u, n);
     TEST_ASSERT_EQUAL_HEX8(0xA3u, out[0]);
     TEST_ASSERT_EQUAL_HEX8(0x07u, out[1]);
@@ -114,7 +114,7 @@ void test_real_q_integer_is_minimal_twos_complement(void)
     struct
     {
         int32_t milli;
-        size_t len;
+        embed_word len;
         uint8_t bytes[4];
     } static const CASES[] = {
         {0, 1, {0x00, 0, 0, 0}},                   // 0 is one zero octet, never none
@@ -131,10 +131,10 @@ void test_real_q_integer_is_minimal_twos_complement(void)
         {2147483647, 4, {0x7F, 0xFF, 0xFF, 0xFF}}, // INT32_MAX
         {-2147483647 - 1, 4, {0x80, 0, 0, 0}},     // INT32_MIN
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         uint8_t out[32];
-        size_t n = protocore_iccp_real_q(CASES[i].milli, ICCP_QUAL_VALID, NULL, out, sizeof(out));
+        embed_word n = protocore_iccp_real_q(CASES[i].milli, ICCP_QUAL_VALID, NULL, out, sizeof(out));
         // A3 + len + (02 + len + content) + (85 01 00)
         TEST_ASSERT_EQUAL_UINT(2u + 2u + CASES[i].len + 3u, n);
         TEST_ASSERT_EQUAL_HEX8(0x02u, out[2]);

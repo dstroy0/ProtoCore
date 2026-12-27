@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "lfs_mock.h"
@@ -48,7 +48,7 @@ static void clock_to(uint32_t ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
-    for (size_t conn = 0u; conn < MAX_CONNS; conn++)
+    for (embed_word conn = 0u; conn < MAX_CONNS; conn++)
     {
         conn_pool[conn].last_activity_ms = Clock.ms;
     }
@@ -92,21 +92,21 @@ static embed_bool tree_content_eq(const char *path, const char *exp)
     int n = lfsm()->read(h, buf, sizeof(buf));
     lfsm()->close(h);
     return (n == (int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (exp), .cap = MMGR_CARCER_MAX) &&
-            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (exp), .bytes = ((size_t)n))) == 0)
+            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (exp), .bytes = ((embed_word)n))) == 0)
                ? EMBED_TRUE
                : EMBED_FALSE;
 }
 static embed_bool protocore_resp_status(int code)
 {
     char want[20];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(want), .cap = (size_t)(sizeof(want)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(want), .cap = (embed_word)(sizeof(want)),
                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("HTTP/1.1 ") - 1u), "HTTP/1.1 "},
                                                   MMGR_I64,
                                                   MMGR_END},
                      .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(code))}, .nvals = 1u));
-    return ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                       .cap = PROTOCORE_NET_HOST_TXCAP, .other = (want),
-                                       .other_cap = MMGR_CARCER_MAX)) != NULL;
+    return ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                              .cap = PROTOCORE_NET_HOST_TXCAP, .other = (want),
+                                              .other_cap = MMGR_CARCER_MAX)) != NULL;
 }
 
 static void populate_src()
@@ -218,7 +218,7 @@ void test_a_copy_or_move_onto_its_own_source_keeps_it()
         "MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav\r\n\r\n",
     };
     populate_src();
-    for (size_t k = 0u; k < sizeof(REQUESTS) / sizeof(REQUESTS[0]); k++)
+    for (embed_word k = 0u; k < sizeof(REQUESTS) / sizeof(REQUESTS[0]); k++)
     {
         rearm();
         feed_and_handle(0, REQUESTS[k]);
@@ -301,11 +301,11 @@ void test_propfind_depth0_collection_only()
     const char *r = tcp_captured();
     TEST_ASSERT_TRUE(protocore_resp_status(207));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("/dav/src"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("/dav/src"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("a.txt"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("a.txt"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_propfind_depth1_lists_members()
@@ -315,14 +315,14 @@ void test_propfind_depth1_lists_members()
     const char *r = tcp_captured();
     TEST_ASSERT_TRUE(protocore_resp_status(207));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("a.txt"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("a.txt"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("b.txt"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("b.txt"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("sub"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("sub"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_mkcol_create_and_conflict()
@@ -351,11 +351,11 @@ void test_options_advertises_dav()
     const char *r = tcp_captured();
     TEST_ASSERT_TRUE(protocore_resp_status(200) || protocore_resp_status(204));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("DAV:"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("DAV:"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("PROPFIND"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("PROPFIND"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_get_file_through_mount()
@@ -365,14 +365,14 @@ void test_get_file_through_mount()
     const char *r = tcp_captured();
     TEST_ASSERT_TRUE(protocore_resp_status(200));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("alpha"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("alpha"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-static void feed_put(uint8_t slot, const char *path, const uint8_t *body, size_t n)
+static void feed_put(uint8_t slot, const char *path, const uint8_t *body, embed_word n)
 {
     char hdr[128];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (size_t)(sizeof(hdr)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("PUT ") - 1u), "PUT "},
                                                   MMGR_STR,
                                                   {MMGR_FK_LIT, 0u,
@@ -386,9 +386,9 @@ static void feed_put(uint8_t slot, const char *path, const uint8_t *body, size_t
     push_str(slot, hdr);
     HttpConnV.slot = slot;
     HttpConn.parse(protocore_http_conn_span());
-    for (size_t off = 0; off < n;)
+    for (embed_word off = 0; off < n;)
     {
-        size_t chunk = n - off > 200 ? 200 : n - off;
+        embed_word chunk = n - off > 200 ? 200 : n - off;
         push_bytes(slot, body + off, chunk);
         HttpConnV.slot = slot;
         HttpConn.parse(protocore_http_conn_span());
@@ -475,10 +475,10 @@ void test_put_stream_abort()
     TEST_ASSERT_TRUE(tree_has("/dav/ab.txt"));
 }
 
-static void feed_put_if(uint8_t slot, const char *path, const char *if_hdr, const uint8_t *body, size_t n)
+static void feed_put_if(uint8_t slot, const char *path, const char *if_hdr, const uint8_t *body, embed_word n)
 {
     char hdr[256];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (size_t)(sizeof(hdr)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(hdr), .cap = (embed_word)(sizeof(hdr)),
                      .spec =
                          (const mmgr_field[]){
                              {MMGR_FK_LIT, 0u, (uint16_t)(sizeof("PUT ") - 1u), "PUT "},
@@ -496,9 +496,9 @@ static void feed_put_if(uint8_t slot, const char *path, const char *if_hdr, cons
     push_str(slot, hdr);
     HttpConnV.slot = slot;
     HttpConn.parse(protocore_http_conn_span());
-    for (size_t off = 0; off < n;)
+    for (embed_word off = 0; off < n;)
     {
-        size_t chunk = n - off > 200 ? 200 : n - off;
+        embed_word chunk = n - off > 200 ? 200 : n - off;
         push_bytes(slot, body + off, chunk);
         HttpConnV.slot = slot;
         HttpConn.parse(protocore_http_conn_span());
@@ -507,21 +507,22 @@ static void feed_put_if(uint8_t slot, const char *path, const char *if_hdr, cons
     handle();
 }
 
-static embed_bool extract_lock_token(const char *resp, char *out, size_t cap)
+static embed_bool extract_lock_token(const char *resp, char *out, embed_word cap)
 {
-    const char *p = ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = MMGR_CARCER_MAX,
-                                                .other = ("opaquelocktoken:"), .other_cap = MMGR_CARCER_MAX));
+    const char *p =
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (resp), .cap = MMGR_CARCER_MAX,
+                                           .other = ("opaquelocktoken:"), .other_cap = MMGR_CARCER_MAX));
     if (!p)
     {
         return EMBED_FALSE;
     }
-    const char *e = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
-                                                .byte = (uint8_t)('>')));
+    const char *e = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (p), .cap = MMGR_CARCER_MAX,
+                                                       .byte = (uint8_t)('>')));
     if (!e)
     {
         return EMBED_FALSE;
     }
-    size_t len = (size_t)(e - p);
+    embed_word len = (embed_word)(e - p);
     if (len + 1 > cap)
     {
         return EMBED_FALSE;
@@ -550,7 +551,7 @@ void test_lock_enforcement()
 
     rearm();
     char if_hdr[64];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(if_hdr), .cap = (size_t)(sizeof(if_hdr)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(if_hdr), .cap = (embed_word)(sizeof(if_hdr)),
                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("(<") - 1u), "(<"},
                                                   MMGR_STR,
                                                   {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(">)") - 1u), ">)"},
@@ -562,7 +563,7 @@ void test_lock_enforcement()
 
     rearm();
     char ltok[64];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ltok), .cap = (size_t)(sizeof(ltok)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(ltok), .cap = (embed_word)(sizeof(ltok)),
                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("<") - 1u), "<"},
                                                   MMGR_STR,
                                                   {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(">") - 1u), ">"},
@@ -570,7 +571,7 @@ void test_lock_enforcement()
                      .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(token))}, .nvals = 1u));
     char unlock[160];
     ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(unlock), .cap = (size_t)(sizeof(unlock)),
+        numer.build, NumerosCfg, .out = (char *)(unlock), .cap = (embed_word)(sizeof(unlock)),
         .spec =
             (const mmgr_field[]){{MMGR_FK_LIT, 0u,
                                   (uint16_t)(sizeof("UNLOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nLock-Token: ") - 1u),
@@ -598,8 +599,8 @@ static char s_ask[BODY_BUF_SIZE + 600];
 // Send the request that the texts of @p parts make, up to a NULL, on a connection that is ready for one.
 static void ask(const char *const *parts)
 {
-    size_t at = 0u;
-    for (size_t k = 0u; parts[k] != NULL; k++)
+    embed_word at = 0u;
+    for (embed_word k = 0u; parts[k] != NULL; k++)
     {
         at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_ask + at, .src = parts[k], .cap = sizeof(s_ask) - at);
     }
@@ -609,7 +610,7 @@ static void ask(const char *const *parts)
 }
 
 // Lock @p path with the lockinfo @p body, and give the token of the answer. @p extra holds more header lines.
-static void lock_path(const char *path, const char *extra, const char *body, char *token, size_t cap)
+static void lock_path(const char *path, const char *extra, const char *body, char *token, embed_word cap)
 {
     char length[24];
     EMBED_CALL(numer.build, NumerosCfg, .out = length, .cap = sizeof(length),
@@ -647,7 +648,7 @@ void test_each_write_method_obeys_a_lock()
     lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
     TEST_ASSERT_TRUE(protocore_resp_status(200));
     TEST_ASSERT_TRUE(answer_has("<D:exclusive/>"));
-    for (size_t k = 0u; k < sizeof(DENIED) / sizeof(DENIED[0]); k++)
+    for (embed_word k = 0u; k < sizeof(DENIED) / sizeof(DENIED[0]); k++)
     {
         const char *const body = k == 6u ? BODY_SHARED : "";
         ask((const char *const[]){DENIED[k][0], " HTTP/1.1\r\nHost: x\r\n", DENIED[k][1], "\r\n", body, NULL});
@@ -724,7 +725,7 @@ void test_a_depth_0_lock_guards_the_members_of_a_collection()
     lock_path("/dav/src/", "Depth: 0\r\n", BODY_EXCLUSIVE, token, sizeof(token));
     TEST_ASSERT_TRUE(protocore_resp_status(200));
     TEST_ASSERT_TRUE(answer_has("<D:depth>0</D:depth>"));
-    for (size_t k = 0u; k < sizeof(DENIED) / sizeof(DENIED[0]); k++)
+    for (embed_word k = 0u; k < sizeof(DENIED) / sizeof(DENIED[0]); k++)
     {
         ask((const char *const[]){DENIED[k], NULL});
         TEST_ASSERT_TRUE_MESSAGE(protocore_resp_status(423), DENIED[k]);
@@ -828,7 +829,7 @@ void test_an_unlock_needs_the_token_of_the_resource()
     lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, token, sizeof(token));
     ask((const char *const[]){"UNLOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
     TEST_ASSERT_TRUE(protocore_resp_status(400));
-    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         ask((const char *const[]){"UNLOCK /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nLock-Token: ", BAD[k], "\r\n\r\n",
                                   NULL});
@@ -909,7 +910,7 @@ void test_a_name_with_escapes_is_one_file()
     TEST_ASSERT_TRUE(answer_has("<D:href>/dav/a%20b/</D:href>"));
 
     static const char *const BAD[][2] = {{"%zz", "400"}, {"a%00b", "400"}, {"a%", "400"}, {"%2e%2E/secret", "403"}};
-    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    for (embed_word k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         ask((const char *const[]){"DELETE /dav/", BAD[k][0], " HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
         TEST_ASSERT_TRUE_MESSAGE(answer_has(BAD[k][1]), BAD[k][0]);
@@ -969,14 +970,14 @@ void test_webdav_deep_tree_rejected()
 {
     char p[300];
     int off = ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(p), .cap = (size_t)(sizeof p),
+        numer.build, NumerosCfg, .out = (char *)(p), .cap = (embed_word)(sizeof p),
         .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/dav/deep") - 1u), "/dav/deep"}, MMGR_END},
         .vals = NULL, .nvals = 0u));
     tree_mkdir(p);
     for (int i = 0; i < 10; i++)
     {
         off += ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(p + off), .cap = (size_t)(sizeof(p) - off),
+            numer.build, NumerosCfg, .out = (char *)(p + off), .cap = (embed_word)(sizeof(p) - off),
             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/l") - 1u), "/l"}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         tree_mkdir(p);
@@ -997,7 +998,7 @@ void test_webdav_propfind_limit_and_proppatch()
     {
         char p[64];
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(p), .cap = (size_t)(sizeof p),
+            numer.build, NumerosCfg, .out = (char *)(p), .cap = (embed_word)(sizeof p),
             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/dav/big/f") - 1u), "/dav/big/f"},
                                          {MMGR_FK_DEC, 2u, 0u, NULL},
                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".txt") - 1u), ".txt"},
@@ -1021,7 +1022,7 @@ void test_webdav_propfind_limit_and_proppatch()
 // The count of @p text in the last answer.
 static unsigned answer_count(const char *text)
 {
-    const size_t step = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX);
+    const embed_word step = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX);
     const char *at = tcp_captured();
     unsigned count = 0u;
     while (at != NULL)
@@ -1038,10 +1039,10 @@ static unsigned answer_count(const char *text)
 }
 
 // Makes @p files files in @p dir. Each name is the letter of the file, @p width times.
-static void populate_letters(const char *dir, unsigned files, size_t width)
+static void populate_letters(const char *dir, unsigned files, embed_word width)
 {
     char path[160];
-    const size_t at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = dir, .cap = sizeof(path));
+    const embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = dir, .cap = sizeof(path));
     TEST_ASSERT_TRUE(at + width + 1u < sizeof(path));
     path[at] = '/';
     path[at + 1u + width] = '\0';
@@ -1090,8 +1091,8 @@ void test_a_proppatch_with_too_many_properties_gets_a_507()
 {
     static char body[BODY_BUF_SIZE];
     char length[24];
-    size_t at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body, .src = "<D:prop>", .cap = sizeof(body));
-    const size_t width = (sizeof(body) - 32u) / PROTOCORE_WEBDAV_MAX_PROPS;
+    embed_word at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body, .src = "<D:prop>", .cap = sizeof(body));
+    const embed_word width = (sizeof(body) - 32u) / PROTOCORE_WEBDAV_MAX_PROPS;
     for (unsigned prop = 0u; prop < PROTOCORE_WEBDAV_MAX_PROPS; prop++)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = body + at, .val = 'p', .bytes = width);
@@ -1259,7 +1260,7 @@ void test_webdav_copy_dest_path_too_long_414()
 
     char req[128];
 
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (size_t)(sizeof(req)),
+    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(req), .cap = (embed_word)(sizeof(req)),
                      .spec =
                          (const mmgr_field[]){
                              {MMGR_FK_LIT, 0u,
@@ -1315,7 +1316,7 @@ void test_webdav_dav_wildcard_and_route_full()
     {
         char p[16];
         ((int)EMBED_CALL(
-            numer.build, NumerosCfg, .out = (char *)(p), .cap = (size_t)(sizeof p),
+            numer.build, NumerosCfg, .out = (char *)(p), .cap = (embed_word)(sizeof p),
             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("/r") - 1u), "/r"}, MMGR_I64, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
         dav(p, davfs, "/r");
@@ -1332,18 +1333,18 @@ void test_webdav_join_root_variants()
     tree_put("/tsroot/f.txt", "hi");
     feed_and_handle(0, "GET /ts/f.txt HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(200));
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("hi"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("hi"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 
     rearm();
     dav("/er", davfs, "");
     tree_put("/f2.txt", "yo");
     feed_and_handle(0, "GET /er/f2.txt HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(200));
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("yo"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("yo"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 
     rearm();
     feed_and_handle(0, "GET /er HTTP/1.1\r\nHost: x\r\n\r\n");
@@ -1354,9 +1355,9 @@ void test_webdav_join_root_variants()
     tree_put("/n.txt", "nn");
     feed_and_handle(0, "GET /nr/n.txt HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(200));
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("nn"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("nn"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_webdav_dav_empty_prefix_mount()
@@ -1365,9 +1366,9 @@ void test_webdav_dav_empty_prefix_mount()
     tree_put("/ep/x.txt", "ee");
     feed_and_handle(0, "GET /x.txt HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(200));
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("ee"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("ee"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_webdav_method_dispatch_edges()
@@ -1375,19 +1376,19 @@ void test_webdav_method_dispatch_edges()
     populate_src();
     feed_and_handle(0, "HEAD /dav/src/a.txt HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(200));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                                     .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Content-Length: 5"),
-                                                     .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                                 .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("alpha"),
-                                                 .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
+        .other = ("Content-Length: 5"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                        .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("alpha"),
+                                                        .other_cap = MMGR_CARCER_MAX)));
 
     rearm();
     feed_and_handle(0, "BREW /dav/src/a.txt HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(405));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                                     .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Allow:"),
-                                                     .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("Allow:"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 
     rearm();
     tree_put("/dav/e.txt", "old");
@@ -1450,14 +1451,14 @@ void test_webdav_propfind_file_and_trailing_slash()
     const char *r = tcp_captured();
     TEST_ASSERT_TRUE(protocore_resp_status(207));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("getcontentlength"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("getcontentlength"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("getcontenttype"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("getcontenttype"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("<D:collection/>"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("<D:collection/>"), .other_cap = MMGR_CARCER_MAX)));
 
     rearm();
     tree_mkdir("/dav/col");
@@ -1466,11 +1467,11 @@ void test_webdav_propfind_file_and_trailing_slash()
     r = tcp_captured();
     TEST_ASSERT_TRUE(protocore_resp_status(207));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("<D:href>/dav/col/</D:href>"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("<D:href>/dav/col/</D:href>"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("/dav/col/m.txt"), .other_cap = MMGR_CARCER_MAX)));
+        ((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                           .other = ("/dav/col/m.txt"), .other_cap = MMGR_CARCER_MAX)));
 }
 
 static void h_plain(uint8_t slot_id, HttpReq *req)
@@ -1484,9 +1485,9 @@ void test_webdav_route_scan_skips_non_dav_routes()
     on_http("/plain", HTTP_GET, h_plain);
     feed_and_handle(0, "GET /plain HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(200));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                                     .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("plain"),
-                                                     .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("plain"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 
     rearm();
     const char *body = "abc";
@@ -1554,7 +1555,7 @@ void test_webdav_status_text_table()
         {501, "Not Implemented"},
         {503, "Service Unavailable"},
     };
-    for (size_t i = 0; i < sizeof(expect) / sizeof(expect[0]); i++)
+    for (embed_word i = 0; i < sizeof(expect) / sizeof(expect[0]); i++)
     {
         HttpV.code = expect[i].code;
         Http.status_text(protocore_http_span());
@@ -1564,7 +1565,7 @@ void test_webdav_status_text_table()
     // A code the table has no phrase for reads "Unknown" and not an empty string. Thus a response
     // line is always well formed.
     static const int unknown[3] = {299, 0, -1};
-    for (size_t i = 0; i < 3u; i++)
+    for (embed_word i = 0; i < 3u; i++)
     {
         HttpV.code = unknown[i];
         Http.status_text(protocore_http_span());
@@ -1584,9 +1585,9 @@ void test_webdav_join_root_slash_with_empty_subpath()
     rearm();
     feed_and_handle(0, "GET /ts/f.txt HTTP/1.1\r\nHost: x\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(200));
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
-                                    .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("hi"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
+                                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("hi"),
+                                                            .other_cap = MMGR_CARCER_MAX)));
 }
 
 void test_put_stream_error_latches_for_later_chunks()

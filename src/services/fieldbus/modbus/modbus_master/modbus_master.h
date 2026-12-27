@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_MODBUS_MASTER_H
@@ -35,23 +35,27 @@ EMBED_BEGIN_DECLS
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    size_t (*build_read)(const uint8_t *, uint8_t, uint16_t, uint8_t, uint16_t, uint16_t, uint8_t *, size_t);
-    int (*parse_response)(const uint8_t *, const uint8_t *, size_t, uint16_t *, size_t, uint8_t *);
-    size_t (*build_read_bits)(const uint8_t *, uint8_t, uint16_t, uint8_t, uint16_t, uint16_t, uint8_t *, size_t);
-    int (*parse_read_bits_response)(const uint8_t *, const uint8_t *, size_t, uint16_t, uint8_t *, size_t, uint8_t *);
-    size_t (*build_write_single_coil)(const uint8_t *, uint16_t, uint8_t, uint16_t, embed_bool, uint8_t *, size_t);
-    size_t (*build_write_multiple_coils)(const uint8_t *, uint16_t, uint8_t, uint16_t, const uint8_t *, uint16_t,
-                                         uint8_t *, size_t);
-    size_t (*build_write_single)(const uint8_t *, uint16_t, uint8_t, uint16_t, uint16_t, uint8_t *, size_t);
-    size_t (*build_write_multiple)(const uint8_t *, uint16_t, uint8_t, uint16_t, const uint16_t *, uint16_t, uint8_t *,
-                                   size_t);
-    int (*parse_write_response)(const uint8_t *, const uint8_t *, size_t, uint16_t *, uint8_t *);
-    size_t (*build_mask_write)(const uint8_t *, uint16_t, uint8_t, uint16_t, uint16_t, uint16_t, uint8_t *, size_t);
-    size_t (*build_read_write_multiple)(const uint8_t *, uint16_t, uint8_t, uint16_t, uint16_t, uint16_t,
-                                        const uint16_t *, uint16_t, uint8_t *, size_t);
-    int (*parse_mask_write_response)(const uint8_t *, const uint8_t *, size_t, uint16_t *, uint16_t *, uint16_t *,
+    embed_word (*build_read)(const uint8_t *, uint8_t, uint16_t, uint8_t, uint16_t, uint16_t, uint8_t *, embed_word);
+    int (*parse_response)(const uint8_t *, const uint8_t *, embed_word, uint16_t *, embed_word, uint8_t *);
+    embed_word (*build_read_bits)(const uint8_t *, uint8_t, uint16_t, uint8_t, uint16_t, uint16_t, uint8_t *,
+                                  embed_word);
+    int (*parse_read_bits_response)(const uint8_t *, const uint8_t *, embed_word, uint16_t, uint8_t *, embed_word,
+                                    uint8_t *);
+    embed_word (*build_write_single_coil)(const uint8_t *, uint16_t, uint8_t, uint16_t, embed_bool, uint8_t *,
+                                          embed_word);
+    embed_word (*build_write_multiple_coils)(const uint8_t *, uint16_t, uint8_t, uint16_t, const uint8_t *, uint16_t,
+                                             uint8_t *, embed_word);
+    embed_word (*build_write_single)(const uint8_t *, uint16_t, uint8_t, uint16_t, uint16_t, uint8_t *, embed_word);
+    embed_word (*build_write_multiple)(const uint8_t *, uint16_t, uint8_t, uint16_t, const uint16_t *, uint16_t,
+                                       uint8_t *, embed_word);
+    int (*parse_write_response)(const uint8_t *, const uint8_t *, embed_word, uint16_t *, uint8_t *);
+    embed_word (*build_mask_write)(const uint8_t *, uint16_t, uint8_t, uint16_t, uint16_t, uint16_t, uint8_t *,
+                                   embed_word);
+    embed_word (*build_read_write_multiple)(const uint8_t *, uint16_t, uint8_t, uint16_t, uint16_t, uint16_t,
+                                            const uint16_t *, uint16_t, uint8_t *, embed_word);
+    int (*parse_mask_write_response)(const uint8_t *, const uint8_t *, embed_word, uint16_t *, uint16_t *, uint16_t *,
                                      uint8_t *);
-    embed_bool (*response_matches)(const uint8_t *, const uint8_t *, const uint8_t *, size_t);
+    embed_bool (*response_matches)(const uint8_t *, const uint8_t *, const uint8_t *, embed_word);
 } ModbusMasterNs;
 PROTOCORE_NS_LAYOUT(ModbusMasterNs, build_read, parse_response, build_read_bits, parse_read_bits_response,
                     build_write_single_coil, build_write_multiple_coils, build_write_single, build_write_multiple,
@@ -68,10 +72,10 @@ PROTOCORE_NS_LAYOUT(ModbusMasterNs, build_read, parse_response, build_read_bits,
  * @param count number of registers (1..125)
  * @param out destination buffer
  * @param cap destination capacity (>= 12)
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_modbus_master_build_read(const uint8_t *work, uint8_t fc, uint16_t txid, uint8_t unit, uint16_t start,
-                                          uint16_t count, uint8_t *out, size_t cap);
+embed_word protocore_modbus_master_build_read(const uint8_t *work, uint8_t fc, uint16_t txid, uint8_t unit,
+                                              uint16_t start, uint16_t count, uint8_t *out, embed_word cap);
 /**
  * @brief Parse a read-response ADU into register values.
  * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -82,8 +86,8 @@ size_t protocore_modbus_master_build_read(const uint8_t *work, uint8_t fc, uint1
  * @param exception_out set to the Modbus exception code if the slave returned one (then the function returns 0
  * @return The int.
  */
-int protocore_modbus_master_parse_response(const uint8_t *work, const uint8_t *adu, size_t len, uint16_t *regs_out,
-                                           size_t max_regs, uint8_t *exception_out);
+int protocore_modbus_master_parse_response(const uint8_t *work, const uint8_t *adu, embed_word len, uint16_t *regs_out,
+                                           embed_word max_regs, uint8_t *exception_out);
 /**
  * @brief Build a read-bits request ADU (FC 0x01 coils or 0x02 discrete .
  * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -94,10 +98,10 @@ int protocore_modbus_master_parse_response(const uint8_t *work, const uint8_t *a
  * @param count number of bits (1..2000)
  * @param out destination buffer
  * @param cap destination capacity (>= 12)
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_modbus_master_build_read_bits(const uint8_t *work, uint8_t fc, uint16_t txid, uint8_t unit,
-                                               uint16_t start, uint16_t count, uint8_t *out, size_t cap);
+embed_word protocore_modbus_master_build_read_bits(const uint8_t *work, uint8_t fc, uint16_t txid, uint8_t unit,
+                                                   uint16_t start, uint16_t count, uint8_t *out, embed_word cap);
 /**
  * @brief Parse a read-bits response ADU (FC 0x01 / 0x02) into one byte (0/1).
  * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -109,8 +113,8 @@ size_t protocore_modbus_master_build_read_bits(const uint8_t *work, uint8_t fc, 
  * @param exception_out set to the Modbus exception code if the slave returned one (then 0 is returned)
  * @return The int.
  */
-int protocore_modbus_master_parse_read_bits_response(const uint8_t *work, const uint8_t *adu, size_t len,
-                                                     uint16_t count, uint8_t *bits_out, size_t max_bits,
+int protocore_modbus_master_parse_read_bits_response(const uint8_t *work, const uint8_t *adu, embed_word len,
+                                                     uint16_t count, uint8_t *bits_out, embed_word max_bits,
                                                      uint8_t *exception_out);
 /**
  * @brief Build a Write Single Coil request ADU (FC 0x05).
@@ -121,10 +125,10 @@ int protocore_modbus_master_parse_read_bits_response(const uint8_t *work, const 
  * @param on the coil value; encoded on the wire as 0xFF00 (on) or 0x0000 (off) per the Modbus spec
  * @param out Out
  * @param cap destination capacity (>= 12)
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_modbus_master_build_write_single_coil(const uint8_t *work, uint16_t txid, uint8_t unit, uint16_t addr,
-                                                       embed_bool on, uint8_t *out, size_t cap);
+embed_word protocore_modbus_master_build_write_single_coil(const uint8_t *work, uint16_t txid, uint8_t unit,
+                                                           uint16_t addr, embed_bool on, uint8_t *out, embed_word cap);
 /**
  * @brief Build a Write Multiple Coils request ADU (FC 0x0F).
  * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -135,11 +139,11 @@ size_t protocore_modbus_master_build_write_single_coil(const uint8_t *work, uint
  * @param count number of coils (1..1968)
  * @param out Out
  * @param cap destination capacity (>= 14 + ceil(count/8))
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_modbus_master_build_write_multiple_coils(const uint8_t *work, uint16_t txid, uint8_t unit,
-                                                          uint16_t start, const uint8_t *bits, uint16_t count,
-                                                          uint8_t *out, size_t cap);
+embed_word protocore_modbus_master_build_write_multiple_coils(const uint8_t *work, uint16_t txid, uint8_t unit,
+                                                              uint16_t start, const uint8_t *bits, uint16_t count,
+                                                              uint8_t *out, embed_word cap);
 /**
  * @brief Build a Write Single Register request ADU (FC 0x06).
  * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -149,10 +153,10 @@ size_t protocore_modbus_master_build_write_multiple_coils(const uint8_t *work, u
  * @param value 16-bit value to write
  * @param out destination buffer
  * @param cap destination capacity (>= 12)
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_modbus_master_build_write_single(const uint8_t *work, uint16_t txid, uint8_t unit, uint16_t addr,
-                                                  uint16_t value, uint8_t *out, size_t cap);
+embed_word protocore_modbus_master_build_write_single(const uint8_t *work, uint16_t txid, uint8_t unit, uint16_t addr,
+                                                      uint16_t value, uint8_t *out, embed_word cap);
 /**
  * @brief Build a Write Multiple Registers request ADU (FC 0x10).
  * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -163,10 +167,11 @@ size_t protocore_modbus_master_build_write_single(const uint8_t *work, uint16_t 
  * @param count number of registers (1..123)
  * @param out destination buffer
  * @param cap destination capacity (>= 13 + 2*count)
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_modbus_master_build_write_multiple(const uint8_t *work, uint16_t txid, uint8_t unit, uint16_t start,
-                                                    const uint16_t *values, uint16_t count, uint8_t *out, size_t cap);
+embed_word protocore_modbus_master_build_write_multiple(const uint8_t *work, uint16_t txid, uint8_t unit,
+                                                        uint16_t start, const uint16_t *values, uint16_t count,
+                                                        uint8_t *out, embed_word cap);
 /**
  * @brief Parse a write-response ADU (FC 0x05, 0x06, 0x0F, or 0x10). A normal .
  * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -176,7 +181,7 @@ size_t protocore_modbus_master_build_write_multiple(const uint8_t *work, uint16_
  * @param exception_out set to the Modbus exception code if the slave returned one (then 0 is returned)
  * @return The int.
  */
-int protocore_modbus_master_parse_write_response(const uint8_t *work, const uint8_t *adu, size_t len,
+int protocore_modbus_master_parse_write_response(const uint8_t *work, const uint8_t *adu, embed_word len,
                                                  uint16_t *addr_out, uint8_t *exception_out);
 /**
  * @brief Build a Mask Write Register request ADU (FC 0x16). The slave .
@@ -188,10 +193,10 @@ int protocore_modbus_master_parse_write_response(const uint8_t *work, const uint
  * @param or_mask Or mask
  * @param out Out
  * @param cap destination capacity (>= 14)
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_modbus_master_build_mask_write(const uint8_t *work, uint16_t txid, uint8_t unit, uint16_t addr,
-                                                uint16_t and_mask, uint16_t or_mask, uint8_t *out, size_t cap);
+embed_word protocore_modbus_master_build_mask_write(const uint8_t *work, uint16_t txid, uint8_t unit, uint16_t addr,
+                                                    uint16_t and_mask, uint16_t or_mask, uint8_t *out, embed_word cap);
 /**
  * @brief Build a Read/Write Multiple Registers request ADU (FC 0x17): write.
  * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -204,12 +209,12 @@ size_t protocore_modbus_master_build_mask_write(const uint8_t *work, uint16_t tx
  * @param write_count Write count
  * @param out Out
  * @param cap destination capacity (>= 17 + 2*write_count)
- * @return The size_t.
+ * @return The embed_word.
  */
-size_t protocore_modbus_master_build_read_write_multiple(const uint8_t *work, uint16_t txid, uint8_t unit,
-                                                         uint16_t read_start, uint16_t read_count, uint16_t write_start,
-                                                         const uint16_t *values, uint16_t write_count, uint8_t *out,
-                                                         size_t cap);
+embed_word protocore_modbus_master_build_read_write_multiple(const uint8_t *work, uint16_t txid, uint8_t unit,
+                                                             uint16_t read_start, uint16_t read_count,
+                                                             uint16_t write_start, const uint16_t *values,
+                                                             uint16_t write_count, uint8_t *out, embed_word cap);
 /**
  * @brief Parse a Mask Write Register response (FC 0x16), which echoes the .
  * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -221,7 +226,7 @@ size_t protocore_modbus_master_build_read_write_multiple(const uint8_t *work, ui
  * @param exception_out set to the Modbus exception code if the slave returned one
  * @return The int.
  */
-int protocore_modbus_master_parse_mask_write_response(const uint8_t *work, const uint8_t *adu, size_t len,
+int protocore_modbus_master_parse_mask_write_response(const uint8_t *work, const uint8_t *adu, embed_word len,
                                                       uint16_t *addr_out, uint16_t *and_out, uint16_t *or_out,
                                                       uint8_t *exception_out);
 /**
@@ -238,7 +243,7 @@ int protocore_modbus_master_parse_mask_write_response(const uint8_t *work, const
  * @return True when the response answers the request and its header is valid.
  */
 embed_bool protocore_modbus_master_response_matches(const uint8_t *work, const uint8_t *req, const uint8_t *adu,
-                                                    size_t len);
+                                                    embed_word len);
 
 /** @brief Module namespace. */
 PROTOCORE_NS ModbusMasterNs ModbusMaster PROTOCORE_UNUSED = {

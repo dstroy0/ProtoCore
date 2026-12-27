@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for DiffServ QoS marking (RFC 2474): the DSCP -> TOS encode, the two server-wide
@@ -171,7 +171,7 @@ void test_accept_cb_applies_per_listener_dscp_override()
 
     protocore_pcb pcb;
     pcb.tos = 0;
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL_UINT8(0xB8, pcb.tos);
     TcpListenerV.idx = 0;
     TcpListener.stop(protocore_tcp_listener_span());
@@ -192,7 +192,7 @@ void test_accept_cb_falls_back_to_server_default_dscp()
 
     protocore_pcb pcb;
     pcb.tos = 0;
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL_UINT8(0x88, pcb.tos);
     TcpListenerV.idx = 0;
     TcpListener.stop(protocore_tcp_listener_span());
@@ -211,7 +211,7 @@ void test_accept_cb_skips_tos_write_at_best_effort()
 
     protocore_pcb pcb;
     pcb.tos = 0x77;
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(uintptr_t)0, &pcb, PROTOCORE_NET_OK));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, listener_accept_cb((void *)(embed_address)0, &pcb, PROTOCORE_NET_OK));
     TEST_ASSERT_EQUAL_UINT8(0x77, pcb.tos);
     TcpListenerV.idx = 0;
     TcpListener.stop(protocore_tcp_listener_span());

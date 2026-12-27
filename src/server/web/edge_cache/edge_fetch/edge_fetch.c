@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,12 +26,12 @@
 #define EDGE_FETCH_LENGTH_DIGITS 9u
 _Static_assert(PROTOCORE_EDGE_FETCH_BUF < 1000000000u, "a fetch buffer must hold less than 10^9 octets");
 
-// The longest run of hex digits in a chunk size: one digit less than a size_t holds. Thus the size, and the sum of
-// the offset and the size, do not wrap.
-#define EDGE_FETCH_CHUNK_DIGITS (sizeof(size_t) * 2u - 1u)
+// The longest run of hex digits in a chunk size: one digit less than an embed_word holds. Thus the size, and the sum
+// of the offset and the size, do not wrap.
+#define EDGE_FETCH_CHUNK_DIGITS (sizeof(embed_word) * 2u - 1u)
 
 // The offset of the first LF at or after @p at in @p b[0..n), or @p n when no LF is there.
-static size_t line_feed_at(const uint8_t *b, size_t n, size_t at)
+static embed_word line_feed_at(const uint8_t *b, embed_word n, embed_word at)
 {
     if (at >= n)
     {
@@ -42,16 +42,16 @@ static size_t line_feed_at(const uint8_t *b, size_t n, size_t at)
     {
         return n;
     }
-    return (size_t)(lf - b);
+    return (embed_word)(lf - b);
 }
 
 // Offset just past the CRLFCRLF header terminator, or 0 if the header block is not complete.
-static size_t head_end(const uint8_t *b, size_t n)
+static embed_word head_end(const uint8_t *b, embed_word n)
 {
-    size_t at = 0;
+    embed_word at = 0;
     for (;;)
     {
-        const size_t lf = line_feed_at(b, n, at);
+        const embed_word lf = line_feed_at(b, n, at);
         if (lf + 2u >= n)
         {
             return 0;
@@ -67,7 +67,7 @@ static size_t head_end(const uint8_t *b, size_t n)
 
 // After the final zero-length chunk's size line (offset j), true once the trailer section reaches the
 // empty line (CRLF) that ends the message. False while the buffer is still short.
-static embed_bool chunked_trailer_complete(const uint8_t *b, size_t n, size_t j)
+static embed_bool chunked_trailer_complete(const uint8_t *b, embed_word n, embed_word j)
 {
     for (;;)
     {
@@ -75,7 +75,7 @@ static embed_bool chunked_trailer_complete(const uint8_t *b, size_t n, size_t j)
         {
             return EMBED_TRUE;
         }
-        const size_t lf = line_feed_at(b, n, j);
+        const embed_word lf = line_feed_at(b, n, j);
         if (lf >= n)
         {
             return EMBED_FALSE;
@@ -85,17 +85,17 @@ static embed_bool chunked_trailer_complete(const uint8_t *b, size_t n, size_t j)
 }
 
 // The value of the chunk size of @p digits hex digits at @p text. The caller counts the run with cellul.span.
-static size_t chunk_size_value(const uint8_t *text, size_t digits)
+static embed_word chunk_size_value(const uint8_t *text, embed_word digits)
 {
-    size_t value = 0u;
-    for (size_t i = 0u; i < digits; i++)
+    embed_word value = 0u;
+    for (embed_word i = 0u; i < digits; i++)
     {
         // Each digit is a step of the value. Thus this loop reads each byte, and makes no class test.
         const uint8_t lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = text[i]);
-        size_t nibble = (size_t)lower - (size_t)'a' + 10u;
+        embed_word nibble = (embed_word)lower - (embed_word)'a' + 10u;
         if (lower <= (uint8_t)'9')
         {
-            nibble = (size_t)lower - (size_t)'0';
+            nibble = (embed_word)lower - (embed_word)'0';
         }
         value = (value << 4) | nibble;
     }
@@ -103,9 +103,9 @@ static size_t chunk_size_value(const uint8_t *text, size_t digits)
 }
 
 // True if the chunked body @p b[0..n) reaches its last chunk, of zero length, and the CRLF after the trailer.
-static embed_bool chunked_complete(const uint8_t *b, size_t n)
+static embed_bool chunked_complete(const uint8_t *b, embed_word n)
 {
-    size_t i = 0;
+    embed_word i = 0;
     for (;;)
     {
         if (i >= n)
@@ -113,20 +113,20 @@ static embed_bool chunked_complete(const uint8_t *b, size_t n)
             return EMBED_FALSE;
         }
         // Explicit cast reads the octets of the body as the text of the chunk-size line
-        const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)(b + i), .cap = n - i,
-                                         .other = "0123456789abcdefABCDEF");
+        const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)(b + i), .cap = n - i,
+                                             .other = "0123456789abcdefABCDEF");
         // RFC 9112 sec 7.1: a chunk-size is 1*HEXDIG. A run past the bound names a chunk that no buffer holds.
         if (digits == 0u || digits > EDGE_FETCH_CHUNK_DIGITS)
         {
             return EMBED_FALSE;
         }
-        const size_t sz = chunk_size_value(b + i, digits);
-        const size_t lf = line_feed_at(b, n, i + digits); // past the chunk extensions, to the LF of the size line
+        const embed_word sz = chunk_size_value(b + i, digits);
+        const embed_word lf = line_feed_at(b, n, i + digits); // past the chunk extensions, to the LF of the size line
         if (lf >= n)
         {
             return EMBED_FALSE;
         }
-        const size_t j = lf + 1u;
+        const embed_word j = lf + 1u;
         if (sz == 0)
         {
             return chunked_trailer_complete(b, n, j);
@@ -146,7 +146,7 @@ static embed_bool chunked_complete(const uint8_t *b, size_t n)
 
 // RFC 9112 sec 6.3: an answer with the status 204 or 304 ends at its header section. The Content-Length of a 304
 // tells of a body that the origin does not send (RFC 9110 sec 8.6).
-static embed_bool has_no_body(const uint8_t *head, size_t len)
+static embed_bool has_no_body(const uint8_t *head, embed_word len)
 {
     if (len < EDGE_FETCH_STATUS_AT + EDGE_FETCH_STATUS_LEN)
     {
@@ -165,10 +165,10 @@ static embed_bool has_no_body(const uint8_t *head, size_t len)
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
-embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const uint8_t *buf, size_t len,
-                                                     embed_bool conn_closed, size_t *head_len)
+embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const uint8_t *buf, embed_word len,
+                                                     embed_bool conn_closed, embed_word *head_len)
 {
-    size_t h = head_end(buf, len);
+    embed_word h = head_end(buf, len);
     *head_len = h;
     if (h == 0)
     {
@@ -187,7 +187,7 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const 
     EdgeCache.header_value(work);
     if (EdgeCacheV.ok)
     {
-        const size_t digits =
+        const embed_word digits =
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = v, .cap = sizeof(v), .other = "0123456789");
         if (digits > EDGE_FETCH_LENGTH_DIGITS)
         {
@@ -195,8 +195,8 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const 
         }
         if (digits > 0u)
         {
-            // Explicit cast puts the word, which holds at most nine digits, into the size_t of the body
-            const size_t cl = (size_t)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = v, .end = NULL);
+            // Explicit cast puts the word, which holds at most nine digits, into the embed_word of the body
+            const embed_word cl = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = v, .end = NULL);
             return len - h >= cl;
         }
     }
@@ -217,7 +217,7 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const 
 }
 
 void protocore_edge_fetcher_begin(const uint8_t *work, EdgeFetch *f, const EdgeFetchTransport *t, const char *host,
-                                  uint16_t port, const void *request, size_t req_len, uint32_t now_ms)
+                                  uint16_t port, const void *request, embed_word req_len, uint32_t now_ms)
 {
     (void)work;
 
@@ -305,7 +305,7 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const uint8_t *work, EdgeFetch *f, c
     const embed_bool ended = t->closed(t->ctx, f->cid);
     while (f->got < sizeof(f->buf))
     {
-        size_t n = t->read(t->ctx, f->cid, f->buf + f->got, sizeof(f->buf) - f->got);
+        embed_word n = t->read(t->ctx, f->cid, f->buf + f->got, sizeof(f->buf) - f->got);
         if (n == 0)
         {
             break;
@@ -315,7 +315,7 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const uint8_t *work, EdgeFetch *f, c
     // More octets can follow a full buffer. Thus the close does not make such an answer whole.
     const embed_bool closed = (embed_bool)(ended && f->got < sizeof(f->buf));
 
-    size_t hl = 0;
+    embed_word hl = 0;
     embed_bool edge_fetcher_ok = EdgeFetcher.edge_resp_complete(work, f->buf, f->got, closed, &hl);
     if (edge_fetcher_ok)
     {

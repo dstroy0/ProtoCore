@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HS256 JWT verifier (services/security/jwt/jwt.h).
@@ -44,7 +44,7 @@ static const uint8_t RFC7515_A1_KEY[64] = {0x03, 0x23, 0x35, 0x4B, 0x2B, 0x0F, 0
                                            0xEF, 0x96, 0x8A, 0xB4, 0xC3, 0x77, 0x62, 0x3D, 0x22, 0x3D, 0x2E, 0x21, 0x72,
                                            0x05, 0x2E, 0x4F, 0x08, 0xC0, 0xCD, 0x9A, 0xF5, 0x67, 0xD0, 0x80, 0xA3};
 
-static embed_bool verify(const char *jws, const uint8_t *key, size_t key_len)
+static embed_bool verify(const char *jws, const uint8_t *key, embed_word key_len)
 {
     JwtV.token.jws = jws;
     JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (jws), .cap = MMGR_CARCER_MAX);
@@ -76,8 +76,8 @@ void test_wrong_key_is_refused(void)
 // character in any of its three parts.
 void test_any_altered_character_is_refused(void)
 {
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
-    for (size_t i = 0; i < n; i++)
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
+    for (embed_word i = 0; i < n; i++)
     {
         if (RFC7515_A1[i] == '.')
         {
@@ -101,9 +101,9 @@ void test_alg_must_name_hs256(void)
         "eyJhbGciOiJIUzM4NCJ9", // {"alg":"HS384"}
         "eyJ0eXAiOiJKV1QifQ",   // {"typ":"JWT"}, no alg at all
     };
-    const char *rest = ((char *)(size_t)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A1),
-                                                   .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
-    for (size_t i = 0; i < sizeof(HEADERS) / sizeof(HEADERS[0]); i++)
+    const char *rest = ((char *)(embed_address)EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = (RFC7515_A1),
+                                                          .cap = MMGR_CARCER_MAX, .byte = (uint8_t)('.')));
+    for (embed_word i = 0; i < sizeof(HEADERS) / sizeof(HEADERS[0]); i++)
     {
         char token[256];
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (token), .src = (HEADERS[i]), .cap = MMGR_CARCER_MAX);
@@ -126,7 +126,7 @@ void test_malformed_serializations_are_refused(void)
         "eyJ0eXAiOiJKV1QiLA0KICJhbGciOiJIUzI1NiJ9",                    // one segment
         "eyJ0eXAiOiJKV1QiLA0KICJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJqb2UifQ", // two segments
     };
-    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(verify(BAD[i], RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)), BAD[i]);
     }
@@ -142,7 +142,7 @@ void test_malformed_serializations_are_refused(void)
 
     // A signature segment that is not the 43 characters an unpadded base64url 256-bit MAC takes.
     char short_sig[256];
-    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
+    const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (short_sig), .src = (RFC7515_A1), .bytes = (n));
     short_sig[n - 1] = '\0';
     TEST_ASSERT_FALSE(verify(short_sig, RFC7515_A1_KEY, sizeof(RFC7515_A1_KEY)));
@@ -159,7 +159,7 @@ void test_malformed_serializations_are_refused(void)
 void test_bearer_credentials(void)
 {
     static const char *const SCHEMES[] = {"Bearer ", "bearer ", "BEARER ", "BeArEr ", "Bearer    "};
-    for (size_t i = 0; i < sizeof(SCHEMES) / sizeof(SCHEMES[0]); i++)
+    for (embed_word i = 0; i < sizeof(SCHEMES) / sizeof(SCHEMES[0]); i++)
     {
         char field[256];
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (field), .src = (SCHEMES[i]), .cap = MMGR_CARCER_MAX);
@@ -178,7 +178,7 @@ void test_bearer_credentials(void)
     }
 
     static const char *const NOT_BEARER[] = {"Basic czZCaGRSa3F0Mw==", "Bearer", "Token abc", "", "Bear "};
-    for (size_t i = 0; i < sizeof(NOT_BEARER) / sizeof(NOT_BEARER[0]); i++)
+    for (embed_word i = 0; i < sizeof(NOT_BEARER) / sizeof(NOT_BEARER[0]); i++)
     {
         JwtV.token.credentials = NOT_BEARER[i];
         JwtV.key.secret = RFC7515_A1_KEY;
@@ -375,7 +375,7 @@ void test_scope_matches_whole_tokens(void)
         {"", "read", EMBED_FALSE},
         {"read", "", EMBED_FALSE},
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
         JwtV.scope.claim = CASES[i].claim;
         JwtV.scope.required = CASES[i].required;
@@ -419,7 +419,7 @@ void test_scope_claim_then_check(void)
 // ---- tokens that the suite writes ----------------------------------------------------------------------------------
 
 static char g_token[900];
-static size_t g_token_n;
+static embed_word g_token_n;
 
 // Append the base64url text of @p json, and then the octet @p after.
 static void token_part(const char *json, char after)
@@ -438,7 +438,7 @@ static void token_of(const char *header, const char *payload)
     g_token_n = 0u;
     token_part(header, '.');
     token_part(payload, '.');
-    for (size_t i = 0u; i < 43u; i++)
+    for (embed_word i = 0u; i < 43u; i++)
     {
         g_token[g_token_n++] = 'A';
     }
@@ -491,7 +491,7 @@ void test_a_date_that_does_not_read_fails_closed(void)
     static const char *const REFUSED[] = {
         "{\"exp\":\"2000\"}", "{\"exp\":null}", "{\"exp\":-1}", "{\"exp\":0}", "{\"nbf\":\"1\"}", "[1]", "{\"sub\":\"a",
     };
-    for (size_t i = 0u; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
+    for (embed_word i = 0u; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
     {
         TEST_ASSERT_FALSE_MESSAGE(window(REFUSED[i], 1000L), REFUSED[i]);
     }
@@ -521,7 +521,7 @@ void test_a_claim_of_a_bad_token_is_absent(void)
 {
     static const char *const BAD[] = {NULL, "abc", "a.b", "a.b.c.d", "a.*.c", "a..c"};
     char out[8];
-    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    for (embed_word i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
         JwtV.token.jws = BAD[i];
         JwtV.token.jws_len =
@@ -559,7 +559,7 @@ void test_each_header_that_is_not_hs256_is_refused(void)
     };
     JwtV.key.secret = RFC7515_A1_KEY;
     JwtV.key.secret_len = sizeof(RFC7515_A1_KEY);
-    for (size_t i = 0u; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
+    for (embed_word i = 0u; i < sizeof(REFUSED) / sizeof(REFUSED[0]); i++)
     {
         token_of(REFUSED[i], "{}");
         Jwt.verify_mac(jwt_work);
@@ -581,14 +581,14 @@ void test_each_header_that_is_not_hs256_is_refused(void)
 
 // The largest single cell that @p take can still give, found by a bisection. Each cell of the bisection goes back at
 // once.
-static size_t pool_room(void *(*take)(size_t, const CellOwner *), void (*give)(void *, const CellOwner *),
-                        size_t (*available)(void), const CellOwner *owner)
+static embed_word pool_room(void *(*take)(size_t, const CellOwner *), void (*give)(void *, const CellOwner *),
+                            size_t (*available)(void), const CellOwner *owner)
 {
-    size_t lo = 0;
-    size_t hi = available();
+    embed_word lo = 0;
+    embed_word hi = available();
     while (lo < hi)
     {
-        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        const embed_word mid = lo + (hi - lo + 1u) / 2u;
         void *const p = take(mid, owner);
         give(p, owner);
         if (p != NULL)

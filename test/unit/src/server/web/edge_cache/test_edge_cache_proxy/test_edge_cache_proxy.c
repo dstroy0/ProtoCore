@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the edge-cache server glue (server/web/edge_cache/edge_cache_proxy.h).
@@ -305,7 +305,7 @@ void test_rfc9111_a_directive_forbids_a_stale_answer(void)
     client_gets(REQUEST_FR, NULL);
     TEST_ASSERT_TRUE(client_got("X-Cache: STALE"));
     EdgeProxy.reset(protocore_edge_cache_proxy_span());
-    for (size_t k = 0u; k < sizeof(FORBID) / sizeof(FORBID[0]); k++)
+    for (embed_word k = 0u; k < sizeof(FORBID) / sizeof(FORBID[0]); k++)
     {
         origin_begin();
         client_gets(REQUEST_FR, FORBID[k]);
@@ -375,7 +375,7 @@ void test_an_entry_in_validation_keeps_its_answer(void)
 // ---------------------------------------------------------------------------
 
 // A body with no end. It fills each window that the client gives.
-static size_t endless_body(uint8_t *buf, size_t cap, void *ctx)
+static embed_word endless_body(uint8_t *buf, embed_word cap, void *ctx)
 {
     (void)ctx;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = buf, .val = (uint8_t)'Z', .bytes = cap);
@@ -493,7 +493,7 @@ void test_rfc9111_the_client_gets_the_cache_directives(void)
                                          "Content-Type: text/plain\r\n"};
     for (uint32_t round = 0u; round < 2u; round++)
     {
-        for (size_t k = 0u; k < sizeof(FIELDS) / sizeof(FIELDS[0]); k++)
+        for (embed_word k = 0u; k < sizeof(FIELDS) / sizeof(FIELDS[0]); k++)
         {
             TEST_ASSERT_TRUE_MESSAGE(client_got(FIELDS[k]), FIELDS[k]);
         }
@@ -565,7 +565,7 @@ void test_a_field_past_the_entry_keeps_the_answer_out(void)
         "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nCache-Control: max-age=600\r\nContent-Type: text/" X40 X40
         "\r\n\r\nfirst",
         ANSWER_HEAD "Cache-Control: max-age=600\r\nContent-Encoding: " X40 "\r\n\r\nfirst"};
-    for (size_t k = 0u; k < sizeof(LONG) / sizeof(LONG[0]); k++)
+    for (embed_word k = 0u; k < sizeof(LONG) / sizeof(LONG[0]); k++)
     {
         origin_begin();
         client_gets(REQUEST_FR, LONG[k]);
@@ -634,7 +634,7 @@ void test_the_cache_leaves_other_requests_alone(void)
         "GET /cdn/" X40 "?" X40 X40 " HTTP/1.1\r\nHost: h\r\n\r\n",
     };
     origin_begin();
-    for (size_t k = 0u; k < sizeof(OTHER) / sizeof(OTHER[0]); k++)
+    for (embed_word k = 0u; k < sizeof(OTHER) / sizeof(OTHER[0]); k++)
     {
         client_gets(OTHER[k], ANSWER_HEAD "\r\nfirst");
         TEST_ASSERT_FALSE_MESSAGE(client_got("first"), OTHER[k]);
@@ -828,12 +828,12 @@ void test_a_reset_with_a_body_in_flight(void)
     TEST_ASSERT_FALSE(protocore_resp_holds_slot(1u));
     // The filler of the peer can stand before the answer. Thus the case reads the capture by its length.
     static const char LAST_CHUNK[] = "\r\n0\r\n\r\n";
-    const size_t end_len = sizeof(LAST_CHUNK) - 1u;
-    size_t len = 0u;
-    size_t body_octets = 0u;
+    const embed_word end_len = sizeof(LAST_CHUNK) - 1u;
+    embed_word len = 0u;
+    embed_word body_octets = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&len);
     TEST_ASSERT_TRUE(len > end_len);
-    for (size_t at = 0u; at < len; at++)
+    for (embed_word at = 0u; at < len; at++)
     {
         body_octets += sent[at] == (uint8_t)'z' ? 1u : 0u; // Explicit cast: one octet of the body
     }
@@ -848,7 +848,7 @@ void test_a_reset_with_a_body_in_flight(void)
 void test_a_fetch_that_cannot_start_goes_to_the_routes(void)
 {
     int dialed[16];
-    size_t count = 0u;
+    embed_word count = 0u;
     origin_begin();
     host_peer_syn_answer(9999u, HOST_PEER_SYN_DROP);
     for (embed_bool open = EMBED_TRUE; open;)
@@ -869,7 +869,7 @@ void test_a_fetch_that_cannot_start_goes_to_the_routes(void)
     push_str(0u, REQUEST_FR);
     server_passes();
     TEST_ASSERT_TRUE(client_got("HTTP/1.1 404 "));
-    for (size_t k = 0u; k < count; k++)
+    for (embed_word k = 0u; k < count; k++)
     {
         TcpClientV.cid = dialed[k];
         TcpClient.close(protocore_tcp_client_span());

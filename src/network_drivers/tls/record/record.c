@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -43,7 +43,8 @@ EMBED_STATIC_ASSERT(IDEMIP_AEAD_NONCE_LEN == PROTOCORE_TLS_RECORD_IV_LEN,
                     "the record AEAD must take the 12-octet nonce that the sec 5.3 construction builds");
 // The secure-pool term that this file declares against PROTOCORE_SECURE_ARENA_SIZE. The key derivation takes the key of
 // the suite and the working set of HKDF from the temporary end, and releases both before it returns.
-EMBED_STATIC_ASSERT(PROTOCORE_SECURE_WORK_TLS_RECORD >= (size_t)IDEMIP_AES256_KEY_LEN + (size_t)IDEMIP_HKDF_WORK_BYTES,
+EMBED_STATIC_ASSERT(PROTOCORE_SECURE_WORK_TLS_RECORD >=
+                        (embed_word)IDEMIP_AES256_KEY_LEN + (embed_word)IDEMIP_HKDF_WORK_BYTES,
                     "PROTOCORE_SECURE_WORK_TLS_RECORD must cover the key and the HKDF bytes of one key derivation: "
                     "raise it in protocore_config.h");
 
@@ -61,13 +62,13 @@ uint16_t protocore_tls_cipher_code(TlsCipher c)
 }
 
 // The AEAD key length the suite expands out of the traffic secret (RFC 8446 sec 7.3).
-static size_t cipher_key_len(TlsCipher c)
+static embed_word cipher_key_len(TlsCipher c)
 {
-    return c == TLS_CIPHER_AES_256_GCM_SHA384 ? (size_t)IDEMIP_AES256_KEY_LEN : (size_t)IDEMIP_AES128_KEY_LEN;
+    return c == TLS_CIPHER_AES_256_GCM_SHA384 ? (embed_word)IDEMIP_AES256_KEY_LEN : (embed_word)IDEMIP_AES128_KEY_LEN;
 }
 
 // The operands of one record: @p len octets at @p in, whose associated data is the header at @p header.
-static AeadRecord aead_record(const TlsRecordKeys *keys, const uint8_t *header, const uint8_t *in, size_t len,
+static AeadRecord aead_record(const TlsRecordKeys *keys, const uint8_t *header, const uint8_t *in, embed_word len,
                               uint8_t *out)
 {
     const AeadRecord record = {.nonce = keys->nonce,
@@ -81,7 +82,7 @@ static AeadRecord aead_record(const TlsRecordKeys *keys, const uint8_t *header, 
 }
 
 // Write the 5-byte record header: type, legacy_record_version, and the body length.
-static void hdr_write(uint8_t *out, uint8_t content_type, size_t body_len)
+static void hdr_write(uint8_t *out, uint8_t content_type, embed_word body_len)
 {
     out[0] = content_type;
     out[1] = (uint8_t)(PROTOCORE_TLS_LEGACY_VERSION >> 8);
@@ -92,7 +93,7 @@ static void hdr_write(uint8_t *out, uint8_t content_type, size_t body_len)
 
 // HKDF-Expand-Label of the traffic secret under the "tls13 " prefix, into out.
 static void expand_label(const uint8_t *work, TlsCipher cipher, uint8_t *scratch, const uint8_t *secret,
-                         const char *label, uint8_t *out, size_t out_len)
+                         const char *label, uint8_t *out, embed_word out_len)
 {
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.is384 = protocore_tls_cipher_is384(cipher);
@@ -117,7 +118,7 @@ void protocore_tls_record_keys_derive(const uint8_t *work)
     //
     // After that, the AEAD needs only the expanded schedule. Thus no raw key stays resident. The working set of
     // HKDF fits the two suites.
-    const size_t key_len = cipher_key_len(out->cipher);
+    const embed_word key_len = cipher_key_len(out->cipher);
     mmgr_span k =
         EMBED_CALL(spat.from, SpatiumCfg,
                    .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(key_len, protocore_secure_owner()),
@@ -159,9 +160,9 @@ void protocore_tls_record_keys_wipe(const uint8_t *work)
 void protocore_tls_record_plaintext_build(const uint8_t *work)
 {
     (void)work;
-    const size_t frag_len = TlsRecordV.plain.frag_len;
+    const embed_word frag_len = TlsRecordV.plain.frag_len;
     uint8_t *out = TlsRecordV.out_args.out;
-    const size_t total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + frag_len;
+    const embed_word total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + frag_len;
     TlsRecordV.n = 0;
     if (total > TlsRecordV.out_args.out_cap || frag_len > PROTOCORE_TLS_MAX_PLAINTEXT)
     {
@@ -180,13 +181,13 @@ void protocore_tls_record_plaintext_parse(const uint8_t *work)
 {
     (void)work;
     const uint8_t *rec = TlsRecordV.sealed.rec;
-    const size_t rec_len = TlsRecordV.sealed.rec_len;
+    const embed_word rec_len = TlsRecordV.sealed.rec_len;
     TlsRecordV.n = 0;
     if (rec_len < PROTOCORE_TLS_PLAINTEXT_HDR_LEN)
     {
         return;
     }
-    const size_t length = ((size_t)rec[3] << 8) | rec[4];
+    const embed_word length = ((embed_word)rec[3] << 8) | rec[4];
     if (PROTOCORE_TLS_PLAINTEXT_HDR_LEN + length > rec_len)
     {
         return; // truncated: the stream has not delivered the whole record yet
@@ -209,7 +210,7 @@ void protocore_tls_record_protect(const uint8_t *work)
     TlsRecordKeys *keys = TlsRecordV.key.keys;
     const uint8_t content_type = TlsRecordV.content_type;
     const uint8_t *pt = TlsRecordV.sealed.pt;
-    const size_t pt_len = TlsRecordV.sealed.pt_len;
+    const embed_word pt_len = TlsRecordV.sealed.pt_len;
     uint8_t *out = TlsRecordV.out_args.out;
 
     TlsRecordV.n = 0;
@@ -224,9 +225,9 @@ void protocore_tls_record_protect(const uint8_t *work)
         return;
     }
     // TLSInnerPlaintext is content || content_type. The AEAD adds the tag. The seal adds no padding.
-    const size_t inner_len = pt_len + 1;
-    const size_t body_len = inner_len + PROTOCORE_TLS_TAG_LEN;
-    const size_t total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + body_len;
+    const embed_word inner_len = pt_len + 1;
+    const embed_word body_len = inner_len + PROTOCORE_TLS_TAG_LEN;
+    const embed_word total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + body_len;
     if (total > TlsRecordV.out_args.out_cap)
     {
         return;
@@ -259,7 +260,7 @@ void protocore_tls_record_unprotect(const uint8_t *work)
     (void)work;
     TlsRecordKeys *keys = TlsRecordV.key.keys;
     const uint8_t *rec = TlsRecordV.sealed.rec;
-    const size_t rec_len = TlsRecordV.sealed.rec_len;
+    const embed_word rec_len = TlsRecordV.sealed.rec_len;
     uint8_t *out = TlsRecordV.out_args.out;
     TlsCiphertext *out_info = TlsRecordV.sealed.info;
 
@@ -268,12 +269,12 @@ void protocore_tls_record_unprotect(const uint8_t *work)
     {
         return;
     }
-    const size_t body_len = ((size_t)rec[3] << 8) | rec[4];
+    const embed_word body_len = ((embed_word)rec[3] << 8) | rec[4];
     if (PROTOCORE_TLS_PLAINTEXT_HDR_LEN + body_len > rec_len || body_len <= PROTOCORE_TLS_TAG_LEN)
     {
         return;
     }
-    const size_t inner_len = body_len - PROTOCORE_TLS_TAG_LEN;
+    const embed_word inner_len = body_len - PROTOCORE_TLS_TAG_LEN;
     if (inner_len > TlsRecordV.out_args.out_cap || inner_len > PROTOCORE_TLS_MAX_PLAINTEXT + 1)
     {
         return;
@@ -289,7 +290,7 @@ void protocore_tls_record_unprotect(const uint8_t *work)
 
     // The real content type is the last non-zero byte; everything after it is padding (sec 5.2). An
     // all-zero inner plaintext names no type and is a fatal unexpected_message (sec 5.4).
-    size_t n = inner_len;
+    embed_word n = inner_len;
     while (n != 0 && out[n - 1] == 0)
     {
         n--;

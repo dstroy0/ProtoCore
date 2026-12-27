@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -61,7 +61,7 @@ static embed_bool xml_space(char c)
 // The entity reference XML 1.0 sec 4.6 gives for c, or NULL when c stands as itself.
 static const char *entity_of(char c)
 {
-    for (size_t i = 0; i < PROTOCORE_XMPP_ENTITY_COUNT; i++)
+    for (embed_word i = 0; i < PROTOCORE_XMPP_ENTITY_COUNT; i++)
     {
         if (s_entities[i].ch == c)
         {
@@ -120,8 +120,8 @@ static void put(const uint8_t *work, const char *s)
     {
         return;
     }
-    const size_t cap = XmppV.out.cap;
-    const size_t sl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
+    const embed_word cap = XmppV.out.cap;
+    const embed_word sl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
     if (XmppV.n + sl >= cap)
     {
         XmppV.ok = EMBED_FALSE;
@@ -132,13 +132,13 @@ static void put(const uint8_t *work, const char *s)
 }
 
 // Append len octets of s, each character carrying an entity written as that entity instead.
-static void put_escaped(const uint8_t *work, const char *s, size_t len)
+static void put_escaped(const uint8_t *work, const char *s, embed_word len)
 {
     if (!XmppV.ok || s == NULL)
     {
         return;
     }
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         const char *rep = entity_of(s[i]);
         if (rep == NULL)
@@ -246,7 +246,7 @@ void protocore_xmpp_stanza_name(const uint8_t *work)
 {
     start(work);
     const char *xml = XmppV.stanza.xml;
-    const size_t len = XmppV.stanza.len;
+    const embed_word len = XmppV.stanza.len;
     if (xml == NULL)
     {
         XmppV.ok = EMBED_FALSE;
@@ -259,7 +259,7 @@ void protocore_xmpp_stanza_name(const uint8_t *work)
 
     // A '<' opens a start-tag only when what follows is a Name: '<?' opens a processing instruction
     // (sec 2.6), '<!' a comment or a declaration (sec 2.5, sec 2.8), and '</' an end-tag (sec 3.1).
-    size_t i = 0;
+    embed_word i = 0;
     embed_bool found = EMBED_FALSE;
     while (i + 1 < len && !found)
     {
@@ -281,7 +281,7 @@ void protocore_xmpp_stanza_name(const uint8_t *work)
 
     // Production [40] and [44]: the Name runs from just past '<' to the S, the '/' or the '>' that
     // ends it.
-    size_t j = i + 1;
+    embed_word j = i + 1;
     while (j < len && !xml_space(xml[j]) && xml[j] != '>' && xml[j] != '/')
     {
         put_char(work, xml[j]);
@@ -296,7 +296,7 @@ void protocore_xmpp_attr(const uint8_t *work)
 {
     start(work);
     const char *xml = XmppV.stanza.xml;
-    const size_t len = XmppV.stanza.len;
+    const embed_word len = XmppV.stanza.len;
     const char *name = XmppV.stanza.attr;
     if (xml == NULL || name == NULL)
     {
@@ -307,10 +307,10 @@ void protocore_xmpp_attr(const uint8_t *work)
         finish(work);
         return;
     }
-    const size_t nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = len);
+    const embed_word nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = len);
 
     // An attribute specification belongs to the start-tag, which ends at its '>'.
-    size_t end = 0;
+    embed_word end = 0;
     while (end < len && xml[end] != '>')
     {
         end++;
@@ -318,7 +318,7 @@ void protocore_xmpp_attr(const uint8_t *work)
 
     // Production [40] puts S in front of every attribute specification and production [41] puts Eq
     // straight after its Name. Thus a name that is only the tail of another one never matches.
-    size_t i = 0;
+    embed_word i = 0;
     embed_bool found = EMBED_FALSE;
     while (i + nl + 2 < end && !found)
     {
@@ -358,7 +358,7 @@ void protocore_xmpp_attr(const uint8_t *work)
         finish(work);
         return;
     }
-    size_t j = i + nl + 2;
+    embed_word j = i + nl + 2;
     while (j < end && xml[j] != q)
     {
         put_char(work, xml[j]);

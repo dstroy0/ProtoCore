@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HAProxy PROXY protocol codec
@@ -66,7 +66,7 @@ static const uint32_t DST = 0xC0A8000Bu;
 // sec 2.2: "\x0D \x0A \x0D \x0A \x00 \x0D \x0A \x51 \x55 \x49 \x54 \x0A".
 static const uint8_t SIG[12] = {0x0D, 0x0A, 0x0D, 0x0A, 0x00, 0x0D, 0x0A, 0x51, 0x55, 0x49, 0x54, 0x0A};
 
-static embed_bool parse_line(const char *line, ProxyInfo *info, size_t *consumed)
+static embed_bool parse_line(const char *line, ProxyInfo *info, embed_word *consumed)
 {
     *consumed = 0;
     ProxyProtocolV.parse_args.buf = (const uint8_t *)line;
@@ -80,20 +80,20 @@ static embed_bool parse_line(const char *line, ProxyInfo *info, size_t *consumed
 static embed_bool line_is_refused(const char *line)
 {
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     return !parse_line(line, &info, &consumed);
 }
 
 // Lay a v2 header down: signature, ver_cmd, fam, then the address length as two octets "in network
 // endian order" (sec 2.2). Returns 16 + addr_len, the total the spec fixes for the header.
-static size_t v2_head(uint8_t *buf, uint8_t ver_cmd, uint8_t fam, uint16_t addr_len)
+static embed_word v2_head(uint8_t *buf, uint8_t ver_cmd, uint8_t fam, uint16_t addr_len)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (SIG), .bytes = (sizeof(SIG)));
     buf[12] = ver_cmd;
     buf[13] = fam;
     buf[14] = (uint8_t)(addr_len >> 8);
     buf[15] = (uint8_t)addr_len;
-    return (size_t)16 + (size_t)addr_len;
+    return (embed_word)16 + (embed_word)addr_len;
 }
 
 // sec 2.1 prints one example of a v1 line:
@@ -111,12 +111,12 @@ void test_v1_published_example_line(void)
     ProxyProtocolV.v1_build_args.src_port = 56324;
     ProxyProtocolV.v1_build_args.dst_port = 443;
     ProxyProtocol.v1_build(proxy_protocol_work);
-    size_t n = ProxyProtocolV.n;
+    embed_word n = ProxyProtocolV.n;
     TEST_ASSERT_EQUAL_STRING("PROXY TCP4 192.168.0.1 192.168.0.11 56324 443\r\n", buf);
     TEST_ASSERT_EQUAL_size_t(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (buf), .cap = MMGR_CARCER_MAX), n);
 
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     ProxyProtocolV.parse_args.buf = (const uint8_t *)buf;
     ProxyProtocolV.parse_args.len = n;
     ProxyProtocolV.parse_args.out = &info;
@@ -148,7 +148,7 @@ void test_v1_widest_tcp4_line_is_56_octets(void)
     ProxyProtocolV.v1_build_args.src_port = 65535;
     ProxyProtocolV.v1_build_args.dst_port = 65535;
     ProxyProtocol.v1_build(proxy_protocol_work);
-    size_t n = ProxyProtocolV.n;
+    embed_word n = ProxyProtocolV.n;
     TEST_ASSERT_EQUAL_STRING("PROXY TCP4 255.255.255.255 255.255.255.255 65535 65535\r\n", buf);
     TEST_ASSERT_EQUAL_size_t(56u, n);
 }
@@ -161,7 +161,7 @@ void test_v1_widest_tcp4_line_is_56_octets(void)
 void test_v1_unknown_short_form_is_15_octets(void)
 {
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     TEST_ASSERT_TRUE(parse_line("PROXY UNKNOWN\r\n", &info, &consumed));
     TEST_ASSERT_EQUAL_UINT8(1, info.version);
     TEST_ASSERT_FALSE(info.has_addr);
@@ -174,7 +174,7 @@ void test_v1_unknown_ignores_everything_before_the_crlf(void)
 {
     const char *raw = "PROXY UNKNOWN ffff::ffff ffff::ffff 65535 65535\r\n";
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     TEST_ASSERT_TRUE(parse_line(raw, &info, &consumed));
     TEST_ASSERT_EQUAL_UINT8(1, info.version);
     TEST_ASSERT_FALSE(info.has_addr);
@@ -208,7 +208,7 @@ void test_v1_line_is_bounded_at_107_octets(void)
 {
     char line[110];
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (line), .src = ("PROXY UNKNOWN "), .bytes = (14));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (line + 14), .val = (uint8_t)('f'), .bytes = (91));
@@ -260,7 +260,7 @@ void test_v1_heading_zeroes_are_discarded(void)
     TEST_ASSERT_TRUE(line_is_refused("PROXY TCP4 10.0.0.1 10.0.0.1 1 080\r\n"));
 
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     TEST_ASSERT_TRUE(parse_line("PROXY TCP4 0.0.0.0 0.0.0.0 0 0\r\n", &info, &consumed));
     TEST_ASSERT_TRUE(info.has_addr);
 }
@@ -283,7 +283,7 @@ void test_v1_tcp6_is_allowed_but_carries_no_ipv4(void)
 {
     const char *raw = "PROXY TCP6 ::1 ::1 1 2\r\n";
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     TEST_ASSERT_TRUE(parse_line(raw, &info, &consumed));
     TEST_ASSERT_EQUAL_UINT8(1, info.version);
     TEST_ASSERT_FALSE(info.has_addr);
@@ -296,7 +296,7 @@ void test_v1_tcp6_is_allowed_but_carries_no_ipv4(void)
 void test_v1_the_published_range_endpoints_decode(void)
 {
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     TEST_ASSERT_TRUE(parse_line("PROXY TCP4 0.0.0.0 255.255.255.255 0 65535\r\n", &info, &consumed));
     TEST_ASSERT_TRUE(info.has_addr);
     TEST_ASSERT_EQUAL_HEX32(0x00000000u, info.src_addr);
@@ -330,7 +330,7 @@ void test_v2_published_layout(void)
     ProxyProtocolV.v2_build_args.src_port = 56324;
     ProxyProtocolV.v2_build_args.dst_port = 443;
     ProxyProtocol.v2_build(proxy_protocol_work);
-    size_t n = ProxyProtocolV.n;
+    embed_word n = ProxyProtocolV.n;
 
     static const uint8_t want[28] = {0x0D, 0x0A, 0x0D, 0x0A, 0x00, 0x0D, 0x0A, 0x51, 0x55, 0x49,
                                      0x54, 0x0A, 0x21, 0x11, 0x00, 0x0C, 0xC0, 0xA8, 0x00, 0x01,
@@ -351,9 +351,9 @@ void test_v2_round_trip(void)
     ProxyProtocolV.v2_build_args.src_port = 56324;
     ProxyProtocolV.v2_build_args.dst_port = 443;
     ProxyProtocol.v2_build(proxy_protocol_work);
-    size_t n = ProxyProtocolV.n;
+    embed_word n = ProxyProtocolV.n;
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     ProxyProtocolV.parse_args.buf = buf;
     ProxyProtocolV.parse_args.len = n;
     ProxyProtocolV.parse_args.out = &info;
@@ -378,9 +378,9 @@ void test_v2_local_command_yields_no_address(void)
 {
     uint8_t hdr[28];
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
 
-    size_t n = v2_head(hdr, 0x20, 0x11, 0);
+    embed_word n = v2_head(hdr, 0x20, 0x11, 0);
     TEST_ASSERT_EQUAL_size_t(16u, n);
     ProxyProtocolV.parse_args.buf = hdr;
     ProxyProtocolV.parse_args.len = n;
@@ -412,11 +412,11 @@ void test_v2_a_valid_combination_it_does_not_implement_is_skipped(void)
 {
     uint8_t hdr[52];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (hdr), .val = (uint8_t)(0xAA), .bytes = (sizeof(hdr)));
-    size_t n = v2_head(hdr, 0x21, 0x21, 36);
+    embed_word n = v2_head(hdr, 0x21, 0x21, 36);
     TEST_ASSERT_EQUAL_size_t(52u, n);
 
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     ProxyProtocolV.parse_args.buf = hdr;
     ProxyProtocolV.parse_args.len = n;
     ProxyProtocolV.parse_args.out = &info;
@@ -435,10 +435,10 @@ void test_v2_only_version_2_is_accepted(void)
 {
     uint8_t hdr[16];
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     for (unsigned v = 0; v < 16u; v++)
     {
-        size_t n = v2_head(hdr, (uint8_t)(v << 4), 0x00, 0);
+        embed_word n = v2_head(hdr, (uint8_t)(v << 4), 0x00, 0);
         if (v == 2u)
         {
             ProxyProtocolV.parse_args.buf = hdr;
@@ -467,10 +467,10 @@ void test_v2_an_unassigned_command_is_dropped(void)
 {
     uint8_t hdr[16];
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     for (unsigned c = 2u; c < 16u; c++)
     {
-        size_t n = v2_head(hdr, (uint8_t)(0x20u | c), 0x00, 0);
+        embed_word n = v2_head(hdr, (uint8_t)(0x20u | c), 0x00, 0);
         ProxyProtocolV.parse_args.buf = hdr;
         ProxyProtocolV.parse_args.len = n;
         ProxyProtocolV.parse_args.out = &info;
@@ -488,10 +488,10 @@ void test_v2_an_unassigned_address_family_is_rejected(void)
 {
     uint8_t hdr[16];
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     for (unsigned f = 4u; f < 16u; f++)
     {
-        size_t n = v2_head(hdr, 0x21, (uint8_t)((f << 4) | 0x1u), 0);
+        embed_word n = v2_head(hdr, 0x21, (uint8_t)((f << 4) | 0x1u), 0);
         ProxyProtocolV.parse_args.buf = hdr;
         ProxyProtocolV.parse_args.len = n;
         ProxyProtocolV.parse_args.out = &info;
@@ -501,7 +501,7 @@ void test_v2_an_unassigned_address_family_is_rejected(void)
     }
     for (unsigned p = 3u; p < 16u; p++)
     {
-        size_t n = v2_head(hdr, 0x21, (uint8_t)(0x10u | p), 0);
+        embed_word n = v2_head(hdr, 0x21, (uint8_t)(0x10u | p), 0);
         ProxyProtocolV.parse_args.buf = hdr;
         ProxyProtocolV.parse_args.len = n;
         ProxyProtocolV.parse_args.out = &info;
@@ -517,7 +517,7 @@ void test_v2_an_unassigned_address_family_is_rejected(void)
 void test_partial_headers_are_refused(void)
 {
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
 
     const char *v1 = "PROXY TCP4 192.168.0.1 192.168.0.11 56324 443";
     ProxyProtocolV.parse_args.buf = (const uint8_t *)v1;
@@ -530,7 +530,7 @@ void test_partial_headers_are_refused(void)
     uint8_t hdr[28];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (hdr), .val = (uint8_t)(0), .bytes = (sizeof(hdr)));
     (void)v2_head(hdr, 0x21, 0x11, 12);
-    for (size_t len = 12; len < 28; len++)
+    for (embed_word len = 12; len < 28; len++)
     {
         ProxyProtocolV.parse_args.buf = hdr;
         ProxyProtocolV.parse_args.len = len;
@@ -553,7 +553,7 @@ void test_partial_headers_are_refused(void)
 void test_a_stream_without_a_proxy_header_is_refused(void)
 {
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
 
     const char *http = "GET / HTTP/1.1\r\n";
     ProxyProtocolV.parse_args.buf = (const uint8_t *)http;
@@ -600,7 +600,7 @@ void test_builders_fail_closed_on_a_short_buffer(void)
 void test_null_arguments_are_refused(void)
 {
     ProxyInfo info;
-    size_t consumed = 0;
+    embed_word consumed = 0;
     uint8_t any[16] = {0};
     ProxyProtocolV.parse_args.buf = NULL;
     ProxyProtocolV.parse_args.len = sizeof(any);

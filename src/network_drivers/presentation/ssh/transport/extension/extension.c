@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -51,7 +51,7 @@ const char *protocore_extension_indicators(const uint8_t *work, embed_bool clien
     return client_role ? EXT_INFO_C "," STRICT_C : EXT_INFO_S "," STRICT_S;
 }
 
-int protocore_extension_build(const uint8_t *work, uint8_t *out, size_t *len, size_t cap)
+int protocore_extension_build(const uint8_t *work, uint8_t *out, embed_word *len, embed_word cap)
 {
     (void)work;
 

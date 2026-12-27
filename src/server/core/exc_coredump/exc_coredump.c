@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -84,12 +84,12 @@ void protocore_exc_summary(const uint8_t *work)
 
     // A part that stores a stack dump and not a walkable backtrace reports no frames, and none
     // are invented here: unwinding one needs debug information that lives off the device.
-    size_t depth = s.frame_count;
+    embed_word depth = s.frame_count;
     if (depth > PROTOCORE_EXC_MAX_FRAMES)
     {
         depth = PROTOCORE_EXC_MAX_FRAMES;
     }
-    for (size_t i = 0; i < depth; i++)
+    for (embed_word i = 0; i < depth; i++)
     {
         out->frames[i].pc = s.frame_pc[i];
         out->frames[i].sp = 0; // not part of the summary
@@ -102,7 +102,7 @@ void protocore_exc_read(const uint8_t *work)
 {
     (void)work;
     void *buf = ExcV.dump.buf;
-    const size_t len = ExcV.dump.len;
+    const embed_word len = ExcV.dump.len;
 
     ExcV.ok = EMBED_FALSE;
     if (!buf)

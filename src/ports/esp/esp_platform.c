@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,17 +47,17 @@ void protocore_dram2_start(void)
         return;
     }
     // Explicit casts give the bytes of each section. The last bound is never before the first one
-    mmgr_buf_zero(protocore_dram2_first, (size_t)(protocore_dram2_last - protocore_dram2_first));
+    mmgr_buf_zero(protocore_dram2_first, (embed_word)(protocore_dram2_last - protocore_dram2_first));
 #if PROTOCORE_HAS_DRAM3
-    mmgr_buf_zero(protocore_dram3_first, (size_t)(protocore_dram3_last - protocore_dram3_first));
+    mmgr_buf_zero(protocore_dram3_first, (embed_word)(protocore_dram3_last - protocore_dram3_first));
 #endif
     s_dram2_started = EMBED_TRUE;
 }
 #endif // PROTOCORE_HAS_DRAM2
 
-uintptr_t protocore_platform_context_id(void)
+embed_address protocore_platform_context_id(void)
 {
-    return (uintptr_t)xTaskGetCurrentTaskHandle();
+    return (embed_address)xTaskGetCurrentTaskHandle();
 }
 
 // The hooks that the turnstiles of embedded_types call. FreeRTOS has no wait on an address. A wait
@@ -115,7 +115,7 @@ int protocore_platform_mac_read(uint8_t mac[6])
 #include "esp_random.h"
 
 // The samples of the hardware RNG. A board states this seam only with a 90B assessment of these octets.
-embed_bool protocore_platform_noise_fill(uint8_t *samples, size_t count)
+embed_bool protocore_platform_noise_fill(uint8_t *samples, embed_word count)
 {
     esp_fill_random(samples, count);
     return EMBED_TRUE;
@@ -126,8 +126,8 @@ embed_bool protocore_platform_noise_fill(uint8_t *samples, size_t count)
 #include "esp_heap_caps.h"
 #include "esp_system.h"
 
-// Each count of the vendor is 32 bits or a size_t, and the word of an ESP32 is 32 bits. Thus each cast below keeps the
-// whole count.
+// Each count of the vendor is 32 bits or an embed_word, and the word of an ESP32 is 32 bits. Thus each cast below
+// keeps the whole count.
 EMBED_STATIC_ASSERT(EMBED_WORD_BITS >= 32, "an ESP32 count of bytes needs a word of 32 bits");
 
 embed_word protocore_platform_heap_free(void)
@@ -289,7 +289,7 @@ int protocore_platform_ota_begin(void)
     return s_ota_slot != NULL && esp_ota_begin(s_ota_slot, OTA_SIZE_UNKNOWN, &s_ota_handle) == ESP_OK;
 }
 
-int protocore_platform_ota_write(const uint8_t *data, size_t len)
+int protocore_platform_ota_write(const uint8_t *data, embed_word len)
 {
     return esp_ota_write(s_ota_handle, data, len) == ESP_OK;
 }
@@ -319,7 +319,7 @@ uint8_t protocore_platform_partition_walk(protocore_platform_partition *out, uin
     {
         const esp_partition_t *p = esp_partition_get(it);
         protocore_platform_partition *d = &out[n++];
-        size_t i = 0;
+        embed_word i = 0;
         while (i + 1 < sizeof(d->label) && p->label[i])
         {
             d->label[i] = p->label[i];
@@ -552,7 +552,7 @@ ESP_SYSTEM_INIT_FN(protocore_psram_pools_zero, CORE, BIT(0), 100)
         return ESP_FAIL;
     }
     // Explicit cast takes the byte count between the two bounds, which the linker orders
-    const size_t bytes = (size_t)((uint8_t *)&_ext_ram_bss_end - (uint8_t *)&_ext_ram_bss_start);
+    const embed_word bytes = (embed_word)((uint8_t *)&_ext_ram_bss_end - (uint8_t *)&_ext_ram_bss_start);
     mmgr_buf_zero(&_ext_ram_bss_start, bytes);
     return ESP_OK;
 }

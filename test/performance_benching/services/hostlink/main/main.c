@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Omron Host Link (C-mode) frame codec (services/fieldbus/hostlink):
@@ -27,7 +27,7 @@ void dbench_run(void)
     // Known-good, spec-conformant vectors straight out of test/test_hostlink/test_hostlink.cpp.
     // Body "@00RD00000010" has FCS 0x57; the DM-read frame is "@00RD0000001057*\r" (17 chars).
     static const char body[] = "@00RD00000010";
-    const size_t body_len = sizeof(body) - 1; // exclude the NUL
+    const embed_word body_len = sizeof(body) - 1; // exclude the NUL
 
     static char frame[32];
     HostlinkV.build_args.buf = frame;
@@ -37,7 +37,7 @@ void dbench_run(void)
     HostlinkV.build_args.text = "00000010";
     HostlinkV.build_args.text_len = 8;
     Hostlink.build(hostlink_work);
-    const size_t frame_len = HostlinkV.n;
+    const embed_word frame_len = HostlinkV.n;
 
     static char outbuf[32];
 

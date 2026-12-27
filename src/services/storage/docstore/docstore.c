@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,7 +30,8 @@ embed_bool protocore_docstore_put(protocore_doc_store *ds, const char *id, uint1
     return protocore_dbm_put(ds->db, id, id_len, json, json_len);
 }
 
-long protocore_docstore_get(const protocore_doc_store *ds, const char *id, uint16_t id_len, uint8_t *buf, size_t cap)
+long protocore_docstore_get(const protocore_doc_store *ds, const char *id, uint16_t id_len, uint8_t *buf,
+                            embed_word cap)
 {
     return protocore_dbm_get(ds->db, id, id_len, buf, cap);
 }

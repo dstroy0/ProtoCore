@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -35,7 +35,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Build a UTMC request document for one object id. @return length written, or 0 on overflow.
  */
-size_t protocore_utmc_request(const char *object_id, char *out, size_t cap);
+embed_word protocore_utmc_request(const char *object_id, char *out, embed_word cap);
 
 /**
  * @brief Build a UTMC response document for one object.
@@ -47,14 +47,14 @@ size_t protocore_utmc_request(const char *object_id, char *out, size_t cap);
  * @param cap       the capacity of @p out, in bytes.
  * @return length written, or 0 on overflow.
  */
-size_t protocore_utmc_response(const char *object_id, const char *value, uint8_t quality, const char *timestamp,
-                               char *out, size_t cap);
+embed_word protocore_utmc_response(const char *object_id, const char *value, uint8_t quality, const char *timestamp,
+                                   char *out, embed_word cap);
 
 /**
  * @brief Extract the object id from a UTMC request document into @p out.
  * @return the id length, or 0 if no `<object id="..."/>` is found.
  */
-size_t protocore_utmc_parse_request(const char *xml, size_t len, char *out, size_t cap);
+embed_word protocore_utmc_parse_request(const char *xml, embed_word len, char *out, embed_word cap);
 
 EMBED_END_DECLS
 

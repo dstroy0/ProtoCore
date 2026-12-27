@@ -12,8 +12,8 @@
 struct RtInternal; // opaque: state + cursors
 struct RtStorage;  // opaque: the bulk ring backing
 
-size_t rt_available(uint8_t slot);
+embed_word rt_available(uint8_t slot);
 int rt_read_byte(uint8_t slot, uint8_t *out);
-void rt_produce(uint8_t slot, const uint8_t *src, size_t n);
+void rt_produce(uint8_t slot, const uint8_t *src, embed_word n);
 
 #endif

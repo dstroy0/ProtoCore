@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the QPACK field-section codec
@@ -39,7 +39,7 @@ typedef struct
 typedef struct
 {
     Field f[SINK_MAX];
-    size_t n;
+    embed_word n;
 } Sink;
 
 static uint8_t g_out[256];
@@ -47,7 +47,7 @@ static char g_scratch[256];
 static Sink g_sink;
 
 // Copy each field into its own row with a NUL behind it. Thus a case can compare it as a string.
-static embed_bool collect(void *ctx, const char *name, size_t name_len, const char *value, size_t value_len)
+static embed_bool collect(void *ctx, const char *name, embed_word name_len, const char *value, embed_word value_len)
 {
     Sink *s = (Sink *)ctx;
     if (s->n >= SINK_MAX || name_len >= FIELD_MAX || value_len >= FIELD_MAX)
@@ -62,7 +62,7 @@ static embed_bool collect(void *ctx, const char *name, size_t name_len, const ch
     return EMBED_TRUE;
 }
 
-static embed_bool refuse(void *ctx, const char *name, size_t name_len, const char *value, size_t value_len)
+static embed_bool refuse(void *ctx, const char *name, embed_word name_len, const char *value, embed_word value_len)
 {
     (void)ctx;
     (void)name;
@@ -72,7 +72,7 @@ static embed_bool refuse(void *ctx, const char *name, size_t name_len, const cha
     return EMBED_FALSE;
 }
 
-static embed_bool decode(const uint8_t *block, size_t len)
+static embed_bool decode(const uint8_t *block, embed_word len)
 {
     g_sink.n = 0;
     embed_bool qpack_ok = Qpack.decode(qpack_work, block, len, g_scratch, sizeof(g_scratch), collect, &g_sink);
@@ -80,14 +80,14 @@ static embed_bool decode(const uint8_t *block, size_t len)
 }
 
 // Encode a prefix plus one field into g_out and return the total length.
-static size_t encode_one(const char *name, const char *value)
+static embed_word encode_one(const char *name, const char *value)
 {
-    size_t qpack_n = Qpack.encode_prefix(qpack_work, g_out, sizeof(g_out));
-    size_t p = qpack_n;
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, g_out, sizeof(g_out));
+    embed_word p = qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, g_out + p, sizeof(g_out) - p, name,
                                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (name), .cap = MMGR_CARCER_MAX), value,
                                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (value), .cap = MMGR_CARCER_MAX));
-    size_t h = qpack_n;
+    embed_word h = qpack_n;
     return (p && h) ? p + h : 0;
 }
 
@@ -113,7 +113,7 @@ void test_rfc9204_b1_worked_example(void)
 void test_rfc9204_field_section_prefix(void)
 {
     static const uint8_t EMPTY_SECTION[2] = {0x00, 0x00};
-    size_t qpack_n = Qpack.encode_prefix(qpack_work, g_out, sizeof(g_out));
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_UINT(2u, qpack_n);
     TEST_ASSERT_EQUAL_MEMORY(EMPTY_SECTION, g_out, 2);
     qpack_n = Qpack.encode_prefix(qpack_work, g_out, 1);
@@ -142,9 +142,9 @@ void test_rfc9204_indexed_field_line(void)
         {":scheme", "https", 0xD7}, // index 23
         {":status", "200", 0xD9},   // index 25
     };
-    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    for (embed_word i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
     {
-        size_t n = encode_one(CASES[i].name, CASES[i].value);
+        embed_word n = encode_one(CASES[i].name, CASES[i].value);
         TEST_ASSERT_EQUAL_UINT(3u, n); // 2 prefix octets + one indexed line
         TEST_ASSERT_EQUAL_HEX8(CASES[i].first, g_out[2]);
         TEST_ASSERT_TRUE(decode(g_out, n));
@@ -189,7 +189,7 @@ void test_rfc9204_appendix_a_static_table(void)
 // 0b0101 0001 = 0x51 - the same octet B.1 prints.
 void test_rfc9204_literal_with_name_reference(void)
 {
-    size_t n = encode_one(":path", "/index.html");
+    embed_word n = encode_one(":path", "/index.html");
     TEST_ASSERT_TRUE(n > 4u);
     TEST_ASSERT_EQUAL_HEX8(0x51, g_out[2]);
     TEST_ASSERT_TRUE(decode(g_out, n));
@@ -217,7 +217,7 @@ void test_rfc9204_literal_with_name_reference(void)
 // name length. A field name the static table does not hold takes this form.
 void test_rfc9204_literal_with_literal_name(void)
 {
-    size_t n = encode_one("x-protocore-trace", "abc123");
+    embed_word n = encode_one("x-protocore-trace", "abc123");
     TEST_ASSERT_EQUAL_HEX8(0x20, (uint8_t)(g_out[2] & 0xE0));
     TEST_ASSERT_TRUE(decode(g_out, n));
     TEST_ASSERT_EQUAL_UINT(1u, g_sink.n);
@@ -245,22 +245,22 @@ void test_field_section_round_trip(void)
         {"server", "ProtoCore"},
         {"x-protocore-trace", "7f3a"},
     };
-    size_t qpack_n = Qpack.encode_prefix(qpack_work, g_out, sizeof(g_out));
-    size_t o = qpack_n;
+    embed_word qpack_n = Qpack.encode_prefix(qpack_work, g_out, sizeof(g_out));
+    embed_word o = qpack_n;
     TEST_ASSERT_EQUAL_UINT(2u, o);
-    for (size_t i = 0; i < 4; i++)
+    for (embed_word i = 0; i < 4; i++)
     {
-        size_t qpack_n = Qpack.encode_header(
+        embed_word qpack_n = Qpack.encode_header(
             qpack_work, g_out + o, sizeof(g_out) - o, FIELDS[i].name,
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FIELDS[i].name), .cap = MMGR_CARCER_MAX), FIELDS[i].value,
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (FIELDS[i].value), .cap = MMGR_CARCER_MAX));
-        size_t h = qpack_n;
+        embed_word h = qpack_n;
         TEST_ASSERT_TRUE(h > 0);
         o += h;
     }
     TEST_ASSERT_TRUE(decode(g_out, o));
     TEST_ASSERT_EQUAL_UINT(4u, g_sink.n);
-    for (size_t i = 0; i < 4; i++)
+    for (embed_word i = 0; i < 4; i++)
     {
         TEST_ASSERT_EQUAL_STRING(FIELDS[i].name, g_sink.f[i].name);
         TEST_ASSERT_EQUAL_STRING(FIELDS[i].value, g_sink.f[i].value);
@@ -327,7 +327,7 @@ void test_emit_refusal_aborts_the_decode(void)
 // line that stops in the middle of a string.
 void test_encoder_refuses_a_short_destination(void)
 {
-    size_t qpack_n = Qpack.encode_header(qpack_work, g_out, 0, ":method", 7, "GET", 3);
+    embed_word qpack_n = Qpack.encode_header(qpack_work, g_out, 0, ":method", 7, "GET", 3);
     TEST_ASSERT_EQUAL_UINT(0u, qpack_n);
     qpack_n = Qpack.encode_header(qpack_work, g_out, 1, ":path", 5, "/index.html", 11);
     TEST_ASSERT_EQUAL_UINT(0u, qpack_n);
@@ -342,21 +342,21 @@ void test_encoder_refuses_each_short_destination(void)
     struct
     {
         const char *name;
-        size_t name_len;
+        embed_word name_len;
         const char *value;
-        size_t value_len;
+        embed_word value_len;
     } static const FIELDS[] = {
         {":status", 7u, "100", 3u},
         {"server", 6u, "ProtoCore", 9u},
         {"x-protocore-trace", 17u, "abc123", 6u},
         {"{}{}{}{}{}", 10u, "{}", 2u},
     };
-    for (size_t i = 0u; i < sizeof(FIELDS) / sizeof(FIELDS[0]); i++)
+    for (embed_word i = 0u; i < sizeof(FIELDS) / sizeof(FIELDS[0]); i++)
     {
-        const size_t whole = Qpack.encode_header(qpack_work, g_out, sizeof(g_out), FIELDS[i].name, FIELDS[i].name_len,
-                                                 FIELDS[i].value, FIELDS[i].value_len);
+        const embed_word whole = Qpack.encode_header(qpack_work, g_out, sizeof(g_out), FIELDS[i].name,
+                                                     FIELDS[i].name_len, FIELDS[i].value, FIELDS[i].value_len);
         TEST_ASSERT_TRUE(whole > 0u);
-        for (size_t cap = 0u; cap < whole; cap++)
+        for (embed_word cap = 0u; cap < whole; cap++)
         {
             TEST_ASSERT_EQUAL_UINT(0u, Qpack.encode_header(qpack_work, g_out, cap, FIELDS[i].name, FIELDS[i].name_len,
                                                            FIELDS[i].value, FIELDS[i].value_len));
@@ -380,7 +380,7 @@ void test_a_name_longer_than_the_block_is_refused(void)
 void test_a_cut_integer_is_refused(void)
 {
     static const uint8_t FIRST[] = {0xFF, 0x5F, 0x27};
-    for (size_t i = 0u; i < sizeof(FIRST); i++)
+    for (embed_word i = 0u; i < sizeof(FIRST); i++)
     {
         const uint8_t block[3] = {0x00, 0x00, FIRST[i]};
         TEST_ASSERT_FALSE(decode(block, sizeof(block)));

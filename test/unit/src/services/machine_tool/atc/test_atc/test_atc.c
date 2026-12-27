@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the ATC field-I/O snapshot (services/machine_tool/atc/atc.h).
@@ -56,7 +56,7 @@ static void build_map(void)
 void test_snapshot_partitions_the_map(void)
 {
     build_map();
-    const size_t n = protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
+    const embed_word n = protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"inputs\":["
                              "{\"name\":\"det.1\",\"value\":1},"
                              "{\"name\":\"det.2\",\"value\":0}"
@@ -72,7 +72,7 @@ void test_snapshot_partitions_the_map(void)
 void test_snapshot_of_an_empty_map(void)
 {
     AtcFieldIo empty = {NULL, 0};
-    const size_t n = protocore_atc_snapshot_json(&empty, g_out, sizeof(g_out));
+    const embed_word n = protocore_atc_snapshot_json(&empty, g_out, sizeof(g_out));
     TEST_ASSERT_EQUAL_STRING("{\"inputs\":[],\"outputs\":[]}", g_out);
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX), n);
 }
@@ -108,7 +108,7 @@ void test_point_names_are_json_escaped(void)
 void test_value_range(void)
 {
     static const uint8_t V[] = {0, 1, 9, 10, 99, 100, 254, 255};
-    for (size_t i = 0; i < sizeof(V) / sizeof(V[0]); i++)
+    for (embed_word i = 0; i < sizeof(V) / sizeof(V[0]); i++)
     {
         AtcPoint p[1];
         p[0].name = "v";
@@ -119,14 +119,14 @@ void test_value_range(void)
 
         char want[64];
         char digits[4];
-        size_t d = 0;
+        embed_word d = 0;
         uint8_t v = V[i];
         do
         {
             digits[d++] = (char)('0' + (v % 10u));
             v = (uint8_t)(v / 10u);
         } while (v);
-        size_t w = 0;
+        embed_word w = 0;
         const char *head = "{\"inputs\":[{\"name\":\"v\",\"value\":";
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (want), .src = (head),
                    .bytes = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (head), .cap = MMGR_CARCER_MAX)));
@@ -147,7 +147,7 @@ void test_value_range(void)
 void test_snapshot_refuses_a_short_buffer(void)
 {
     build_map();
-    const size_t full = protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
+    const embed_word full = protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
     TEST_ASSERT_TRUE(full > 0);
 
     char small[16];
@@ -161,7 +161,7 @@ void test_snapshot_refuses_a_short_buffer(void)
 void test_snapshot_buffer_boundary(void)
 {
     build_map();
-    const size_t full = protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
+    const embed_word full = protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
 
     char exact[256];
     TEST_ASSERT_TRUE(full + 1 <= sizeof(exact));
@@ -187,7 +187,7 @@ void test_set_output_then_get(void)
 
     // The set is visible in the snapshot the engine reads back.
     (void)protocore_atc_snapshot_json(&g_io, g_out, sizeof(g_out));
-    TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (g_out), .cap = MMGR_CARCER_MAX,
         .other = ("{\"name\":\"phase.2.green\",\"value\":200}"), .other_cap = MMGR_CARCER_MAX)));
 }

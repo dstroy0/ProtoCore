@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CNC RS-232 DNC drip-feed codec (services/machine_tool/dnc):
@@ -38,10 +38,10 @@
 // test_dnc_stream.cpp's mock_send/mock_recv with every scripted failure/XOFF path disabled.
 typedef struct DncBenchCtx
 {
-    size_t bytes;
+    embed_word bytes;
 } DncBenchCtx;
 
-static int dnc_bench_send(void *ctx, const uint8_t *data, size_t len)
+static int dnc_bench_send(void *ctx, const uint8_t *data, embed_word len)
 {
     (void)data;
     DncBenchCtx *c = (DncBenchCtx *)ctx;
@@ -49,7 +49,7 @@ static int dnc_bench_send(void *ctx, const uint8_t *data, size_t len)
     return (int)len;
 }
 
-static int dnc_bench_recv(void *ctx, uint8_t *buf, size_t cap)
+static int dnc_bench_recv(void *ctx, uint8_t *buf, embed_word cap)
 {
     (void)ctx;
     (void)buf;
@@ -57,7 +57,7 @@ static int dnc_bench_recv(void *ctx, uint8_t *buf, size_t cap)
     return 0; // reverse channel idle - stub only, no real transport
 }
 
-static DncStreamResult dnc_bench_run_stream(const DncCfg *cfg, const char *prog, size_t len)
+static DncStreamResult dnc_bench_run_stream(const DncCfg *cfg, const char *prog, embed_word len)
 {
     DncBenchCtx ctx = {0};
     return dnc_stream(cfg, prog, len, dnc_bench_send, dnc_bench_recv, &ctx);
@@ -65,11 +65,11 @@ static DncStreamResult dnc_bench_run_stream(const DncCfg *cfg, const char *prog,
 
 // Full byte-at-a-time decode of one pre-encoded block, mirroring test_dnc.cpp's decode_all().
 static DncDecoder g_dec;
-static int dnc_bench_decode_full(DncCode code, const uint8_t *buf, size_t len)
+static int dnc_bench_decode_full(DncCode code, const uint8_t *buf, embed_word len)
 {
     protocore_dnc_decode_init(&g_dec, code);
     int lines = 0;
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         if (protocore_dnc_decode_feed(&g_dec, buf[i]) == DNC_EV_LINE)
         {
@@ -87,26 +87,26 @@ void dbench_run(void)
     // "G1 Z-1. F100" (test_roundtrip_program) framed as one ISO block (LF end-of-block).
     static const char iso_line[] = "G1 Z-1. F100";
     static uint8_t iso_block[32];
-    size_t iso_block_len = protocore_dnc_encode_block(
+    embed_word iso_block_len = protocore_dnc_encode_block(
         &iso_cfg, iso_line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (iso_line), .cap = MMGR_CARCER_MAX),
         iso_block, sizeof(iso_block));
 
     // "G01" (test_encode_block_eia) framed as one EIA block (0x80 end-of-block).
     static const char eia_line[] = "G01";
     static uint8_t eia_block[32];
-    size_t eia_block_len = protocore_dnc_encode_block(
+    embed_word eia_block_len = protocore_dnc_encode_block(
         &eia_cfg, eia_line, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (eia_line), .cap = MMGR_CARCER_MAX),
         eia_block, sizeof(eia_block));
 
     // A 3-line ISO program (test_iso_roundtrip) drip-fed whole through dnc_stream.
     static const char prog[] = "N10 G0 X1 Y2\nN20 G1 X3 F100\nM30";
-    size_t prog_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX);
+    embed_word prog_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (prog), .cap = MMGR_CARCER_MAX);
 
     for (;;)
     {
         DBENCH_BANNER("dnc");
         volatile uint8_t sink8 = 0;
-        volatile size_t sink = 0;
+        volatile embed_word sink = 0;
         volatile int sinki = 0;
 
         DBENCH_OP("protocore_dnc_iso_to_eia", 200000, sink8 += protocore_dnc_iso_to_eia('W'));

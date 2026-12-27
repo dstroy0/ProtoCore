@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -100,7 +100,7 @@ static uint32_t pec_begin(void)
 }
 
 // Fold @p len octets at @p data into the running register @p crc.
-static uint32_t pec_fold(uint32_t crc, const uint8_t *data, size_t len)
+static uint32_t pec_fold(uint32_t crc, const uint8_t *data, embed_word len)
 {
     CrcV.args.params = &PROTOCORE_CRC8_SMBUS;
     CrcV.args.crc = crc;
@@ -119,7 +119,7 @@ static uint8_t pec_final(uint32_t crc)
     return (uint8_t)CrcV.value;
 }
 
-uint8_t protocore_smbus_pec_write(const uint8_t *work, uint8_t addr, const uint8_t *payload, size_t len)
+uint8_t protocore_smbus_pec_write(const uint8_t *work, uint8_t addr, const uint8_t *payload, embed_word len)
 {
 
     uint8_t smbus_value = Smbus.addr_byte(work, addr, PROTOCORE_SMBUS_WRITE);
@@ -133,8 +133,8 @@ uint8_t protocore_smbus_pec_write(const uint8_t *work, uint8_t addr, const uint8
     return smbus_value;
 }
 
-uint8_t protocore_smbus_pec_read(const uint8_t *work, uint8_t addr, const uint8_t *sent, size_t sent_len,
-                                 const uint8_t *got, size_t got_len)
+uint8_t protocore_smbus_pec_read(const uint8_t *work, uint8_t addr, const uint8_t *sent, embed_word sent_len,
+                                 const uint8_t *got, embed_word got_len)
 {
     // SMBus 3.1 section 6.4: the PEC covers each byte of the message. A read with no write half, as Receive Byte in
     // section 6.5.4, puts the read address byte on the wire and no write address byte.
@@ -174,9 +174,9 @@ embed_bool protocore_smbus_begin(const uint8_t *work)
 }
 
 // Put @p byte_count composed bytes on the wire, and append the PEC over them when it is on.
-static embed_bool smbus_put(uint8_t *work, uint8_t addr, size_t byte_count)
+static embed_bool smbus_put(uint8_t *work, uint8_t addr, embed_word byte_count)
 {
-    size_t wire_count = byte_count;
+    embed_word wire_count = byte_count;
     if (SMBUS_CTX(work)->pec)
     {
         const uint8_t pec = Smbus.pec_write(work, addr, SMBUS_CTX(work)->frame, byte_count);
@@ -197,9 +197,9 @@ EMBED_STATIC_ASSERT(
 
 // Read @p got_len bytes in answer to the @p sent_len bytes already in the frame, and test the PEC after them when it is
 // on. The reply goes to frame[sent_len]. Thus the sent bytes and the bytes that came back stay apart for the PEC.
-static embed_bool smbus_take(uint8_t *work, uint8_t addr, size_t sent_len, size_t got_len)
+static embed_bool smbus_take(uint8_t *work, uint8_t addr, embed_word sent_len, embed_word got_len)
 {
-    const size_t read_count = SMBUS_CTX(work)->pec ? got_len + 1u : got_len;
+    const embed_word read_count = SMBUS_CTX(work)->pec ? got_len + 1u : got_len;
     if (!protocore_i2c_write_read(addr, SMBUS_CTX(work)->frame, sent_len, &SMBUS_CTX(work)->frame[sent_len],
                                   read_count))
     {
@@ -236,7 +236,7 @@ embed_bool protocore_smbus_receive_byte(uint8_t *work, uint8_t addr, uint8_t *ou
         return EMBED_FALSE;
     }
     // No command goes out. Thus the PEC covers the read address byte and the data alone.
-    const size_t read_count = SMBUS_CTX(work)->pec ? 2u : 1u;
+    const embed_word read_count = SMBUS_CTX(work)->pec ? 2u : 1u;
     if (!protocore_i2c_read(addr, SMBUS_CTX(work)->frame, read_count))
     {
         return EMBED_FALSE;
@@ -303,7 +303,7 @@ embed_bool protocore_smbus_read_word(uint8_t *work, uint8_t addr, uint8_t cmd, u
     return EMBED_TRUE;
 }
 
-embed_bool protocore_smbus_write_block(uint8_t *work, uint8_t addr, uint8_t cmd, const uint8_t *buf, size_t len)
+embed_bool protocore_smbus_write_block(uint8_t *work, uint8_t addr, uint8_t cmd, const uint8_t *buf, embed_word len)
 {
     if (buf == NULL || len == 0u || len > PROTOCORE_SMBUS_BLOCK_MAX)
     {
@@ -312,14 +312,15 @@ embed_bool protocore_smbus_write_block(uint8_t *work, uint8_t addr, uint8_t cmd,
     SMBUS_CTX(work)->frame[0u] = cmd;
     // The count byte goes in front of the payload. The cast is safe, because the test above bounds len to the block.
     SMBUS_CTX(work)->frame[1u] = (uint8_t)len;
-    for (size_t byte_index = 0u; byte_index < len; byte_index++)
+    for (embed_word byte_index = 0u; byte_index < len; byte_index++)
     {
         SMBUS_CTX(work)->frame[2u + byte_index] = buf[byte_index];
     }
     return smbus_put(work, addr, 2u + len);
 }
 
-embed_bool protocore_smbus_read_block(uint8_t *work, uint8_t addr, uint8_t cmd, uint8_t *out, size_t cap, size_t *len)
+embed_bool protocore_smbus_read_block(uint8_t *work, uint8_t addr, uint8_t cmd, uint8_t *out, embed_word cap,
+                                      embed_word *len)
 {
     if (out == NULL || len == NULL)
     {
@@ -332,7 +333,7 @@ embed_bool protocore_smbus_read_block(uint8_t *work, uint8_t addr, uint8_t cmd, 
     {
         return EMBED_FALSE;
     }
-    const size_t block_count = SMBUS_CTX(work)->frame[1u];
+    const embed_word block_count = SMBUS_CTX(work)->frame[1u];
     if (block_count == 0u || block_count > PROTOCORE_SMBUS_BLOCK_MAX || block_count > cap)
     {
         return EMBED_FALSE;
@@ -342,7 +343,7 @@ embed_bool protocore_smbus_read_block(uint8_t *work, uint8_t addr, uint8_t cmd, 
         return EMBED_FALSE;
     }
     // frame[1] is the count that the part sends again. The payload follows it.
-    for (size_t byte_index = 0u; byte_index < block_count; byte_index++)
+    for (embed_word byte_index = 0u; byte_index < block_count; byte_index++)
     {
         out[byte_index] = SMBUS_CTX(work)->frame[2u + byte_index];
     }
@@ -369,8 +370,8 @@ embed_bool protocore_smbus_process_call(uint8_t *work, uint8_t addr, uint8_t cmd
     return EMBED_TRUE;
 }
 
-embed_bool protocore_smbus_block_process_call(uint8_t *work, uint8_t addr, uint8_t cmd, const uint8_t *buf, size_t len,
-                                              uint8_t *out, size_t cap, size_t *out_len)
+embed_bool protocore_smbus_block_process_call(uint8_t *work, uint8_t addr, uint8_t cmd, const uint8_t *buf,
+                                              embed_word len, uint8_t *out, embed_word cap, embed_word *out_len)
 {
     if (buf == NULL || out == NULL || out_len == NULL || len == 0u || len > PROTOCORE_SMBUS_BLOCK_MAX)
     {
@@ -380,18 +381,18 @@ embed_bool protocore_smbus_block_process_call(uint8_t *work, uint8_t addr, uint8
     SMBUS_CTX(work)->frame[0u] = cmd;
     // The cast is safe, because the test above bounds len to the block.
     SMBUS_CTX(work)->frame[1u] = (uint8_t)len;
-    for (size_t byte_index = 0u; byte_index < len; byte_index++)
+    for (embed_word byte_index = 0u; byte_index < len; byte_index++)
     {
         SMBUS_CTX(work)->frame[2u + byte_index] = buf[byte_index];
     }
-    const size_t sent_len = 2u + len;
+    const embed_word sent_len = 2u + len;
     // The reply opens with its own count byte. Thus the driver reads it before the payload that it sizes.
     if (!protocore_i2c_write_read(addr, SMBUS_CTX(work)->frame, sent_len, &SMBUS_CTX(work)->frame[sent_len], 1u))
     {
         return EMBED_FALSE;
     }
     // The count byte, the payload and the PEC byte must fit the frame after the sent bytes.
-    const size_t block_count = SMBUS_CTX(work)->frame[sent_len];
+    const embed_word block_count = SMBUS_CTX(work)->frame[sent_len];
     if (block_count == 0u || block_count > PROTOCORE_SMBUS_BLOCK_MAX || block_count > cap ||
         sent_len + block_count + 2u > sizeof(SMBUS_CTX(work)->frame))
     {
@@ -401,7 +402,7 @@ embed_bool protocore_smbus_block_process_call(uint8_t *work, uint8_t addr, uint8
     {
         return EMBED_FALSE;
     }
-    for (size_t byte_index = 0u; byte_index < block_count; byte_index++)
+    for (embed_word byte_index = 0u; byte_index < block_count; byte_index++)
     {
         out[byte_index] = SMBUS_CTX(work)->frame[sent_len + 1u + byte_index];
     }

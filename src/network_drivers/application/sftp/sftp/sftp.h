@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -100,16 +100,16 @@ typedef struct
 typedef struct
 {
     const uint8_t *p;
-    size_t len;
-    size_t off;
+    embed_word len;
+    embed_word off;
     embed_bool ok; ///< false once any read ran past the end (all further reads are no-ops)
 } SftpReader;
 
 typedef struct
 {
     uint8_t *p;
-    size_t cap;
-    size_t off;     ///< current write position (starts at 4, past the reserved length prefix)
+    embed_word cap;
+    embed_word off; ///< current write position (starts at 4, past the reserved length prefix)
     embed_bool ovf; ///< set once a write would exceed cap
 } SftpWriter;
 
@@ -118,7 +118,7 @@ typedef struct
 {
     SftpReader *r;
     const uint8_t *payload;
-    size_t len;
+    embed_word len;
 } SftpRdInitArgs;
 
 /** @brief What rd_u8 takes: r. */
@@ -159,7 +159,7 @@ typedef struct
 {
     SftpWriter *w;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } SftpWrInitArgs;
 
 /** @brief What wr_u8 takes: w, v. */
@@ -188,7 +188,7 @@ typedef struct
 {
     SftpWriter *w;
     const void *b;
-    size_t n;
+    embed_word n;
 } SftpWrBytesArgs;
 
 /** @brief What wr_string takes: w, s, n. */
@@ -222,7 +222,7 @@ typedef struct
 typedef struct
 {
     SftpWriter *w;
-    size_t at;
+    embed_word at;
     uint32_t v;
 } SftpWrPatchU32Args;
 
@@ -230,8 +230,8 @@ typedef struct
 typedef struct
 {
     const uint8_t *buf;
-    size_t have;
-    size_t max;
+    embed_word have;
+    embed_word max;
 } SftpFrameLenArgs;
 
 /** @brief What build_version takes: version, out, cap. */
@@ -239,7 +239,7 @@ typedef struct
 {
     uint32_t version; ///< the version of the session
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } SftpBuildVersionArgs;
 
 /** @brief What build_status takes: id, code, msg, no_text, out, cap. */
@@ -250,7 +250,7 @@ typedef struct
     const char *msg;
     embed_bool no_text; ///< true for a session below version 3, where a STATUS has no message and no language tag
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } SftpBuildStatusArgs;
 
 /** @brief What build_handle takes: id, handle, hlen, out, cap. */
@@ -260,7 +260,7 @@ typedef struct
     const void *handle;
     uint32_t hlen;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } SftpBuildHandleArgs;
 
 /** @brief What build_attrs takes: id, a, out, cap. */
@@ -269,7 +269,7 @@ typedef struct
     uint32_t id;
     const SftpAttrs *a;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } SftpBuildAttrsArgs;
 
 /** @brief What build_data takes: id, data, dlen, out, cap. */
@@ -279,7 +279,7 @@ typedef struct
     const void *data;
     uint32_t dlen;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } SftpBuildDataArgs;
 
 /** @brief What build_name1 takes: id, name, longname, a, out, cap. */
@@ -290,7 +290,7 @@ typedef struct
     const char *longname;
     const SftpAttrs *a;
     uint8_t *out;
-    size_t cap;
+    embed_word cap;
 } SftpBuildName1Args;
 
 /** @brief What format_longname takes: is_dir, perms, size, mtime, ... */
@@ -302,7 +302,7 @@ typedef struct
     uint32_t mtime;
     const char *name;
     char *out;
-    size_t cap;
+    embed_word cap;
 } SftpFormatLongnameArgs;
 
 /**
@@ -461,7 +461,7 @@ typedef struct
     uint8_t value;
     uint32_t u32;
     uint64_t u64;
-    size_t n;
+    embed_word n;
 } SftpVars;
 
 /** @brief The operands and the outcome. */

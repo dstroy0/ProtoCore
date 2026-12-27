@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,7 +47,7 @@ static const char *skip_ws(const char *s, const char *end)
 }
 
 // Format a degree value to 2 decimals with integer math (newlib-nano often stubs %f).
-static void fmt_deg2(char *out, size_t cap, double v)
+static void fmt_deg2(char *out, embed_word cap, double v)
 {
     int hundredths = (int)(v * 100.0 + (v >= 0.0 ? 0.5 : -0.5));
     int whole = hundredths / 100;
@@ -57,7 +57,7 @@ static void fmt_deg2(char *out, size_t cap, double v)
         frac = -frac;
     }
     const char *sign = (v < 0.0 && whole == 0) ? "-" : ""; // preserve "-0.xx"
-    size_t sb_out = 0;
+    embed_word sb_out = 0;
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = sign);
     sb_out =
         EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = cap, .at = sb_out, .sval = (int64_t)(whole));
@@ -72,9 +72,9 @@ static void fmt_deg2(char *out, size_t cap, double v)
 
 // Find the request header block terminator (CRLFCRLF, or bare LFLF fallback). On success sets *hend
 // just past the blank line and returns true; returns false if the block is incomplete (need more bytes).
-static embed_bool find_header_end(const char *buf, size_t len, size_t *hend)
+static embed_bool find_header_end(const char *buf, embed_word len, embed_word *hend)
 {
-    for (size_t i = 0; i < len; i++)
+    for (embed_word i = 0; i < len; i++)
     {
         if (i + 3 < len && buf[i] == '\r' && buf[i + 1] == '\n' && buf[i + 2] == '\r' && buf[i + 3] == '\n')
         {
@@ -136,13 +136,13 @@ static void scan_headers(const char *buf, const char *end, NtripRequest *out)
     }
 }
 
-embed_bool protocore_ntrip_request_parse(const char *buf, size_t len, NtripRequest *out)
+embed_bool protocore_ntrip_request_parse(const char *buf, embed_word len, NtripRequest *out)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = sizeof(*out));
     out->version = NTRIP_V1;
 
     // Find the end of the request header block (blank line): CRLFCRLF, or bare LFLF as a fallback.
-    size_t hend = 0;
+    embed_word hend = 0;
     if (!find_header_end(buf, len, &hend))
     {
         return EMBED_FALSE; // need more bytes
@@ -167,7 +167,7 @@ embed_bool protocore_ntrip_request_parse(const char *buf, size_t len, NtripReque
     {
         p++;
     }
-    size_t tlen = (size_t)(p - target);
+    embed_word tlen = (embed_word)(p - target);
 
     if (tlen == 0 || (tlen == 1 && target[0] == '/'))
     {
@@ -176,7 +176,7 @@ embed_bool protocore_ntrip_request_parse(const char *buf, size_t len, NtripReque
     else
     {
         const char *mp = target;
-        size_t mlen = tlen;
+        embed_word mlen = tlen;
         if (mp[0] == '/') // strip the leading slash
         {
             mp++;
@@ -195,18 +195,18 @@ embed_bool protocore_ntrip_request_parse(const char *buf, size_t len, NtripReque
     return EMBED_TRUE;
 }
 
-size_t protocore_ntrip_build_stream_response(char *out, size_t cap, NtripVersion version)
+embed_word protocore_ntrip_build_stream_response(char *out, embed_word cap, NtripVersion version)
 {
     // One builder, branching only on which response line goes in it: the version picks the text,
     // not a separate copy of the build-and-check.
-    size_t sb_out = 0;
+    embed_word sb_out = 0;
     sb_out = EMBED_CALL(
         verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out,
         .text = (version == NTRIP_V2)
                     ? "HTTP/1.1 200 OK\r\nNtrip-Version: Ntrip/2.0\r\nServer: ProtoCore/2.0\r\nContent-Type: "
                       "gnss/data\r\nConnection: close\r\n\r\n"
                     : "ICY 200 OK\r\n\r\n");
-    size_t n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
+    embed_word n = EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
     if (!EMBED_CALL(verba_finis.ok, VerbaFinisCfg, .cap = cap, .at = sb_out))
     {
         return 0;
@@ -214,12 +214,12 @@ size_t protocore_ntrip_build_stream_response(char *out, size_t cap, NtripVersion
     return n;
 }
 
-size_t protocore_ntrip_build_error_response(char *out, size_t cap, NtripVersion version)
+embed_word protocore_ntrip_build_error_response(char *out, embed_word cap, NtripVersion version)
 {
     int n;
     if (version == NTRIP_V2)
     {
-        size_t sb_out4 = 0;
+        embed_word sb_out4 = 0;
         // The mountpoint names no resource the caster serves: RFC 9110 sec 15.5.5.
         sb_out4 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out4,
                              .text = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
@@ -227,7 +227,7 @@ size_t protocore_ntrip_build_error_response(char *out, size_t cap, NtripVersion 
     }
     else
     {
-        size_t sb_out5 = 0;
+        embed_word sb_out5 = 0;
         sb_out5 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out5,
                              .text = "ERROR - Bad Request\r\n");
         n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out5);
@@ -236,15 +236,15 @@ size_t protocore_ntrip_build_error_response(char *out, size_t cap, NtripVersion 
     {
         return 0;
     }
-    return (size_t)n;
+    return (embed_word)n;
 }
 
-size_t protocore_ntrip_build_unauthorized_response(char *out, size_t cap, NtripVersion version)
+embed_word protocore_ntrip_build_unauthorized_response(char *out, embed_word cap, NtripVersion version)
 {
     int n;
     if (version == NTRIP_V2)
     {
-        size_t sb_out6 = 0;
+        embed_word sb_out6 = 0;
         sb_out6 = EMBED_CALL(
             verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out6,
             .text = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"NTRIP\"\r\nContent-Length: "
@@ -253,7 +253,7 @@ size_t protocore_ntrip_build_unauthorized_response(char *out, size_t cap, NtripV
     }
     else
     {
-        size_t sb_out7 = 0;
+        embed_word sb_out7 = 0;
         sb_out7 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out7,
                              .text = "ERROR - Bad Password\r\n");
         n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out7);
@@ -262,10 +262,10 @@ size_t protocore_ntrip_build_unauthorized_response(char *out, size_t cap, NtripV
     {
         return 0;
     }
-    return (size_t)n;
+    return (embed_word)n;
 }
 
-size_t protocore_ntrip_build_str_record(char *out, size_t cap, const NtripMount *m)
+embed_word protocore_ntrip_build_str_record(char *out, embed_word cap, const NtripMount *m)
 {
     if (!m || !m->mountpoint)
     {
@@ -282,7 +282,7 @@ size_t protocore_ntrip_build_str_record(char *out, size_t cap, const NtripMount 
     const char *gen = m->generator ? m->generator : "PC";
     // STR;mount;identifier;format;format-details;carrier;nav;network;country;lat;lon;nmea;solution;
     //     generator;compr;auth;fee;bitrate;misc   (carrier 0 = station reference only, no observations)
-    size_t sb_out8 = 0;
+    embed_word sb_out8 = 0;
     sb_out8 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out8, .text = "STR;");
     sb_out8 =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out8, .text = m->mountpoint);
@@ -310,20 +310,20 @@ size_t protocore_ntrip_build_str_record(char *out, size_t cap, const NtripMount 
     {
         return 0;
     }
-    return (size_t)n;
+    return (embed_word)n;
 }
 
-size_t protocore_ntrip_build_sourcetable(char *out, size_t cap, NtripVersion version, const NtripMount *mounts,
-                                         size_t mount_count)
+embed_word protocore_ntrip_build_sourcetable(char *out, embed_word cap, NtripVersion version, const NtripMount *mounts,
+                                             embed_word mount_count)
 {
     static const char ENDLINE[] = "ENDSOURCETABLE\r\n";
 
     // Pass 1: compute the body length (records + CRLFs + ENDSOURCETABLE) with a scratch record buffer.
-    size_t body_len = 0;
+    embed_word body_len = 0;
     char rec[192];
-    for (size_t i = 0; i < mount_count; i++)
+    for (embed_word i = 0; i < mount_count; i++)
     {
-        size_t rn = protocore_ntrip_build_str_record(rec, sizeof(rec), &mounts[i]);
+        embed_word rn = protocore_ntrip_build_str_record(rec, sizeof(rec), &mounts[i]);
         if (rn == 0)
         {
             return 0;
@@ -336,7 +336,7 @@ size_t protocore_ntrip_build_sourcetable(char *out, size_t cap, NtripVersion ver
     int hn;
     if (version == NTRIP_V2)
     {
-        size_t sb_out9 = 0;
+        embed_word sb_out9 = 0;
         sb_out9 =
             EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out9,
                        .text = "HTTP/1.1 200 OK\r\nNtrip-Version: Ntrip/2.0\r\nServer: ProtoCore/2.0\r\nContent-Type: "
@@ -349,7 +349,7 @@ size_t protocore_ntrip_build_sourcetable(char *out, size_t cap, NtripVersion ver
     }
     else
     {
-        size_t sb_out10 = 0;
+        embed_word sb_out10 = 0;
         sb_out10 = EMBED_CALL(
             verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out10,
             .text = "SOURCETABLE 200 OK\r\nServer: ProtoCore/1.0\r\nContent-Type: text/plain\r\nContent-Length: ");
@@ -364,10 +364,10 @@ size_t protocore_ntrip_build_sourcetable(char *out, size_t cap, NtripVersion ver
         return 0;
     }
 
-    size_t pos = (size_t)hn;
-    for (size_t i = 0; i < mount_count; i++)
+    embed_word pos = (embed_word)hn;
+    for (embed_word i = 0; i < mount_count; i++)
     {
-        size_t rn = protocore_ntrip_build_str_record(out + pos, cap - pos, &mounts[i]);
+        embed_word rn = protocore_ntrip_build_str_record(out + pos, cap - pos, &mounts[i]);
         if (rn == 0 || pos + rn + 2 >= cap)
         {
             return 0;

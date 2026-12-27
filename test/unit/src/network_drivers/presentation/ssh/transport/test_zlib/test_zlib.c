@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // transport/zlib.c (RFC 1950, RFC 1951, RFC 4253 sec 6.2) is the compressor half of the
@@ -28,18 +28,18 @@ static SshDeflate s_def;
 static SshInflate s_inf;
 
 // One packet through the compressor.
-static size_t compress_one(const uint8_t *src, size_t len, uint8_t *dst, size_t cap)
+static embed_word compress_one(const uint8_t *src, embed_word len, uint8_t *dst, embed_word cap)
 {
-    size_t out = 0;
+    embed_word out = 0;
     int zlib_n = Zlib.packet(zlib_work, &s_def, src, len, dst, cap, &out);
     TEST_ASSERT_EQUAL_INT(0, zlib_n);
     return out;
 }
 
 // And back through the decompressor.
-static size_t expand_one(const uint8_t *src, size_t len, uint8_t *dst, size_t cap)
+static embed_word expand_one(const uint8_t *src, embed_word len, uint8_t *dst, embed_word cap)
 {
-    size_t out = 0;
+    embed_word out = 0;
     SshInflaterV.packet_args.z = &s_inf;
     SshInflaterV.packet_args.src = src;
     SshInflaterV.packet_args.src_len = len;
@@ -67,7 +67,7 @@ static void test_rfc1950_header_is_emitted_once_at_stream_start(void)
 {
     const uint8_t msg[] = "the quick brown fox";
     uint8_t out[512];
-    const size_t n = compress_one(msg, sizeof(msg) - 1, out, sizeof(out));
+    const embed_word n = compress_one(msg, sizeof(msg) - 1, out, sizeof(out));
     TEST_ASSERT_GREATER_THAN_size_t(2u, n);
 
     // "CM ... identifies the compression method used in the file. CM = 8 denotes the "deflate"
@@ -93,7 +93,7 @@ static void test_rfc1950_header_is_not_repeated_per_packet(void)
     const uint8_t msg[] = "abcabcabcabc";
     uint8_t first[512], second[512];
     (void)compress_one(msg, sizeof(msg) - 1, first, sizeof(first));
-    const size_t n2 = compress_one(msg, sizeof(msg) - 1, second, sizeof(second));
+    const embed_word n2 = compress_one(msg, sizeof(msg) - 1, second, sizeof(second));
 
     // A repeated header would put CM = 8 at the front of the second packet with a multiple-of-31
     // check word; the second packet instead opens mid-stream.
@@ -107,11 +107,11 @@ static void test_rfc1950_header_is_not_repeated_per_packet(void)
 static void test_sec6_2_history_carries_across_packets(void)
 {
     static const uint8_t msg[] = "a string long enough to be worth a back reference, twice over now";
-    const size_t len = sizeof(msg) - 1;
+    const embed_word len = sizeof(msg) - 1;
 
     uint8_t c1[1024], c2[1024];
-    const size_t n1 = compress_one(msg, len, c1, sizeof(c1));
-    const size_t n2 = compress_one(msg, len, c2, sizeof(c2));
+    const embed_word n1 = compress_one(msg, len, c1, sizeof(c1));
+    const embed_word n2 = compress_one(msg, len, c2, sizeof(c2));
 
     // The compressor matches the second copy against the first out of the window. Thus it costs less.
     TEST_ASSERT_LESS_THAN_size_t(n1, n2);
@@ -121,13 +121,13 @@ static void test_sec6_2_history_carries_across_packets(void)
 static void test_repetitive_payload_round_trips_and_shrinks(void)
 {
     uint8_t src[1024];
-    for (size_t k = 0; k < sizeof(src); k++)
+    for (embed_word k = 0; k < sizeof(src); k++)
     {
         src[k] = (uint8_t)('A' + (k % 4u));
     }
     uint8_t comp[4096], back[4096];
-    const size_t cn = compress_one(src, sizeof(src), comp, sizeof(comp));
-    const size_t bn = expand_one(comp, cn, back, sizeof(back));
+    const embed_word cn = compress_one(src, sizeof(src), comp, sizeof(comp));
+    const embed_word bn = expand_one(comp, cn, back, sizeof(back));
     TEST_ASSERT_EQUAL_size_t(sizeof(src), bn);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(src, back, sizeof(src));
     TEST_ASSERT_LESS_THAN_size_t(sizeof(src), cn);
@@ -137,12 +137,12 @@ static void test_repetitive_payload_round_trips_and_shrinks(void)
 static void test_deflate_bound_covers_incompressible_input(void)
 {
     uint8_t src[512];
-    for (size_t k = 0; k < sizeof(src); k++)
+    for (embed_word k = 0; k < sizeof(src); k++)
     {
         src[k] = (uint8_t)((k * 61u + 7u) & 0xFFu);
     }
     uint8_t comp[4096];
-    const size_t cn = compress_one(src, sizeof(src), comp, sizeof(comp));
+    const embed_word cn = compress_one(src, sizeof(src), comp, sizeof(comp));
     TEST_ASSERT_LESS_OR_EQUAL_size_t(ssh_deflate_bound(sizeof(src)), cn);
 }
 
@@ -151,7 +151,7 @@ static void test_undersized_destination_is_refused(void)
 {
     const uint8_t msg[] = "something that will not fit in four bytes";
     uint8_t comp[4];
-    size_t out = 0;
+    embed_word out = 0;
     int zlib_n = Zlib.packet(zlib_work, &s_def, msg, sizeof(msg) - 1, comp, sizeof(comp), &out);
     TEST_ASSERT_NOT_EQUAL(0, zlib_n);
 }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -127,7 +127,7 @@ void protocore_ptp_build_header(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = PtpV.build_header_args.buf;
-    size_t cap = PtpV.build_header_args.cap;
+    embed_word cap = PtpV.build_header_args.cap;
     const protocore_ptp_header *h = PtpV.build_header_args.h;
     uint16_t body_len = PtpV.build_header_args.body_len;
 
@@ -155,7 +155,7 @@ void protocore_ptp_parse_header(const uint8_t *work)
 {
     (void)work;
     const uint8_t *s = PtpV.parse_header_args.s;
-    size_t len = PtpV.parse_header_args.len;
+    embed_word len = PtpV.parse_header_args.len;
     protocore_ptp_header *h = PtpV.parse_header_args.h;
 
     if (!s || !h || len < PROTOCORE_PTP_HEADER_LEN)
@@ -180,8 +180,8 @@ void protocore_ptp_parse_header(const uint8_t *work)
 
 // -- messages --
 
-static size_t build_ts_msg(const uint8_t *work, uint8_t *buf, size_t cap, const protocore_ptp_header *h,
-                           const protocore_ptp_timestamp *ts, uint8_t mtype, uint8_t control)
+static embed_word build_ts_msg(const uint8_t *work, uint8_t *buf, embed_word cap, const protocore_ptp_header *h,
+                               const protocore_ptp_timestamp *ts, uint8_t mtype, uint8_t control)
 {
     if (!buf || !h || !ts || cap < PROTOCORE_PTP_HEADER_LEN + PROTOCORE_PTP_TS_LEN)
     {
@@ -209,7 +209,7 @@ void protocore_ptp_build_sync(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = PtpV.build_sync_args.buf;
-    size_t cap = PtpV.build_sync_args.cap;
+    embed_word cap = PtpV.build_sync_args.cap;
     const protocore_ptp_header *h = PtpV.build_sync_args.h;
     const protocore_ptp_timestamp *origin = PtpV.build_sync_args.origin;
 
@@ -220,7 +220,7 @@ void protocore_ptp_build_delay_req(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = PtpV.build_delay_req_args.buf;
-    size_t cap = PtpV.build_delay_req_args.cap;
+    embed_word cap = PtpV.build_delay_req_args.cap;
     const protocore_ptp_header *h = PtpV.build_delay_req_args.h;
     const protocore_ptp_timestamp *origin = PtpV.build_delay_req_args.origin;
 
@@ -231,7 +231,7 @@ void protocore_ptp_build_follow_up(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = PtpV.build_follow_up_args.buf;
-    size_t cap = PtpV.build_follow_up_args.cap;
+    embed_word cap = PtpV.build_follow_up_args.cap;
     const protocore_ptp_header *h = PtpV.build_follow_up_args.h;
     const protocore_ptp_timestamp *precise = PtpV.build_follow_up_args.precise;
 
@@ -241,13 +241,13 @@ void protocore_ptp_build_follow_up(const uint8_t *work)
 void protocore_ptp_build_delay_resp(const uint8_t *work)
 {
     uint8_t *buf = PtpV.build_delay_resp_args.buf;
-    size_t cap = PtpV.build_delay_resp_args.cap;
+    embed_word cap = PtpV.build_delay_resp_args.cap;
     const protocore_ptp_header *h = PtpV.build_delay_resp_args.h;
     const protocore_ptp_timestamp *recv = PtpV.build_delay_resp_args.recv;
     const uint8_t *req_clock_id = PtpV.build_delay_resp_args.req_clock_id;
     uint16_t req_port = PtpV.build_delay_resp_args.req_port;
 
-    const size_t body = PROTOCORE_PTP_TS_LEN + 10; // receiveTimestamp + requestingPortIdentity(10)
+    const embed_word body = PROTOCORE_PTP_TS_LEN + 10; // receiveTimestamp + requestingPortIdentity(10)
     if (!buf || !h || !recv || !req_clock_id || cap < PROTOCORE_PTP_HEADER_LEN + body)
     {
         PtpV.n = 0;
@@ -279,11 +279,12 @@ void protocore_ptp_build_delay_resp(const uint8_t *work)
 void protocore_ptp_build_pdelay_req(const uint8_t *work)
 {
     uint8_t *buf = PtpV.build_pdelay_req_args.buf;
-    size_t cap = PtpV.build_pdelay_req_args.cap;
+    embed_word cap = PtpV.build_pdelay_req_args.cap;
     const protocore_ptp_header *h = PtpV.build_pdelay_req_args.h;
     const protocore_ptp_timestamp *origin = PtpV.build_pdelay_req_args.origin;
 
-    const size_t body = PROTOCORE_PTP_TS_LEN + 10; // originTimestamp + 10-octet reserved (pads to Pdelay_Resp length)
+    const embed_word body =
+        PROTOCORE_PTP_TS_LEN + 10; // originTimestamp + 10-octet reserved (pads to Pdelay_Resp length)
     if (!buf || !h || !origin || cap < PROTOCORE_PTP_HEADER_LEN + body)
     {
         PtpV.n = 0;
@@ -311,11 +312,11 @@ void protocore_ptp_build_pdelay_req(const uint8_t *work)
 
 // Pdelay_Resp and Pdelay_Resp_Follow_Up share a body layout (a timestamp + the requesting port identity);
 // only the messageType and which timestamp it carries differ.
-static size_t build_pdelay_resp_msg(const uint8_t *work, uint8_t *buf, size_t cap, const protocore_ptp_header *h,
-                                    const protocore_ptp_timestamp *ts, const uint8_t *req_clock_id, uint16_t req_port,
-                                    uint8_t mtype)
+static embed_word build_pdelay_resp_msg(const uint8_t *work, uint8_t *buf, embed_word cap,
+                                        const protocore_ptp_header *h, const protocore_ptp_timestamp *ts,
+                                        const uint8_t *req_clock_id, uint16_t req_port, uint8_t mtype)
 {
-    const size_t body = PROTOCORE_PTP_TS_LEN + 10; // timestamp + requestingPortIdentity(10)
+    const embed_word body = PROTOCORE_PTP_TS_LEN + 10; // timestamp + requestingPortIdentity(10)
     if (!buf || !h || !ts || !req_clock_id || cap < PROTOCORE_PTP_HEADER_LEN + body)
     {
         return 0;
@@ -347,7 +348,7 @@ void protocore_ptp_build_pdelay_resp(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = PtpV.build_pdelay_resp_args.buf;
-    size_t cap = PtpV.build_pdelay_resp_args.cap;
+    embed_word cap = PtpV.build_pdelay_resp_args.cap;
     const protocore_ptp_header *h = PtpV.build_pdelay_resp_args.h;
     const protocore_ptp_timestamp *recv = PtpV.build_pdelay_resp_args.recv;
     const uint8_t *req_clock_id = PtpV.build_pdelay_resp_args.req_clock_id;
@@ -360,7 +361,7 @@ void protocore_ptp_build_pdelay_resp_follow_up(const uint8_t *work)
 {
     (void)work;
     uint8_t *buf = PtpV.build_pdelay_resp_follow_up_args.buf;
-    size_t cap = PtpV.build_pdelay_resp_follow_up_args.cap;
+    embed_word cap = PtpV.build_pdelay_resp_follow_up_args.cap;
     const protocore_ptp_header *h = PtpV.build_pdelay_resp_follow_up_args.h;
     const protocore_ptp_timestamp *origin = PtpV.build_pdelay_resp_follow_up_args.origin;
     const uint8_t *req_clock_id = PtpV.build_pdelay_resp_follow_up_args.req_clock_id;
@@ -373,11 +374,11 @@ void protocore_ptp_build_pdelay_resp_follow_up(const uint8_t *work)
 void protocore_ptp_build_announce(const uint8_t *work)
 {
     uint8_t *buf = PtpV.build_announce_args.buf;
-    size_t cap = PtpV.build_announce_args.cap;
+    embed_word cap = PtpV.build_announce_args.cap;
     const protocore_ptp_header *h = PtpV.build_announce_args.h;
     const protocore_ptp_announce *a = PtpV.build_announce_args.a;
 
-    const size_t body = 30; // originTimestamp(10)+utc(2)+rsv(1)+p1(1)+quality(4)+p2(1)+id(8)+steps(2)+src(1)
+    const embed_word body = 30; // originTimestamp(10)+utc(2)+rsv(1)+p1(1)+quality(4)+p2(1)+id(8)+steps(2)+src(1)
     if (!buf || !h || !a || cap < PROTOCORE_PTP_HEADER_LEN + body)
     {
         PtpV.n = 0;
@@ -420,7 +421,7 @@ void protocore_ptp_build_announce(const uint8_t *work)
 void protocore_ptp_parse_timestamp_msg(const uint8_t *work)
 {
     const uint8_t *s = PtpV.parse_timestamp_msg_args.s;
-    size_t len = PtpV.parse_timestamp_msg_args.len;
+    embed_word len = PtpV.parse_timestamp_msg_args.len;
     protocore_ptp_header *h = PtpV.parse_timestamp_msg_args.h;
     protocore_ptp_timestamp *ts = PtpV.parse_timestamp_msg_args.ts;
 
@@ -458,7 +459,7 @@ void protocore_ptp_parse_timestamp_msg(const uint8_t *work)
 void protocore_ptp_parse_delay_resp(const uint8_t *work)
 {
     const uint8_t *s = PtpV.parse_delay_resp_args.s;
-    size_t len = PtpV.parse_delay_resp_args.len;
+    embed_word len = PtpV.parse_delay_resp_args.len;
     protocore_ptp_header *h = PtpV.parse_delay_resp_args.h;
     protocore_ptp_delay_resp *out = PtpV.parse_delay_resp_args.out;
 
@@ -500,7 +501,7 @@ void protocore_ptp_parse_delay_resp(const uint8_t *work)
 void protocore_ptp_parse_pdelay_req(const uint8_t *work)
 {
     const uint8_t *s = PtpV.parse_pdelay_req_args.s;
-    size_t len = PtpV.parse_pdelay_req_args.len;
+    embed_word len = PtpV.parse_pdelay_req_args.len;
     protocore_ptp_header *h = PtpV.parse_pdelay_req_args.h;
     protocore_ptp_timestamp *ts = PtpV.parse_pdelay_req_args.ts;
 
@@ -536,7 +537,7 @@ void protocore_ptp_parse_pdelay_req(const uint8_t *work)
 }
 
 // Pdelay_Resp and its Follow_Up share the body layout; only the messageType differs.
-static embed_bool parse_pdelay_resp_msg(const uint8_t *work, const uint8_t *s, size_t len, protocore_ptp_header *h,
+static embed_bool parse_pdelay_resp_msg(const uint8_t *work, const uint8_t *s, embed_word len, protocore_ptp_header *h,
                                         protocore_ptp_pdelay_resp *out, uint8_t mtype)
 {
     if (!out)
@@ -574,7 +575,7 @@ void protocore_ptp_parse_pdelay_resp(const uint8_t *work)
 {
     (void)work;
     const uint8_t *s = PtpV.parse_pdelay_resp_args.s;
-    size_t len = PtpV.parse_pdelay_resp_args.len;
+    embed_word len = PtpV.parse_pdelay_resp_args.len;
     protocore_ptp_header *h = PtpV.parse_pdelay_resp_args.h;
     protocore_ptp_pdelay_resp *out = PtpV.parse_pdelay_resp_args.out;
 
@@ -585,7 +586,7 @@ void protocore_ptp_parse_pdelay_resp_follow_up(const uint8_t *work)
 {
     (void)work;
     const uint8_t *s = PtpV.parse_pdelay_resp_follow_up_args.s;
-    size_t len = PtpV.parse_pdelay_resp_follow_up_args.len;
+    embed_word len = PtpV.parse_pdelay_resp_follow_up_args.len;
     protocore_ptp_header *h = PtpV.parse_pdelay_resp_follow_up_args.h;
     protocore_ptp_pdelay_resp *out = PtpV.parse_pdelay_resp_follow_up_args.out;
 
@@ -595,7 +596,7 @@ void protocore_ptp_parse_pdelay_resp_follow_up(const uint8_t *work)
 void protocore_ptp_parse_announce(const uint8_t *work)
 {
     const uint8_t *s = PtpV.parse_announce_args.s;
-    size_t len = PtpV.parse_announce_args.len;
+    embed_word len = PtpV.parse_announce_args.len;
     protocore_ptp_header *h = PtpV.parse_announce_args.h;
     protocore_ptp_announce *out = PtpV.parse_announce_args.out;
 

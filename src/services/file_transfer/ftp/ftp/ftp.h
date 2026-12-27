@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -50,7 +50,7 @@ static inline embed_bool protocore_ftp_reply_ok(int code)
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     const char *verb;
     const char *arg; ///< the argument, or nullptr / "" for a bare verb (no trailing space)
 } FtpBuildCommandArgs;
@@ -59,7 +59,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     const uint8_t *ip; ///< 4 bytes.
     uint16_t port;
 } FtpBuildPortArgs;
@@ -68,7 +68,7 @@ typedef struct
 typedef struct
 {
     char *buf;
-    size_t cap;
+    embed_word cap;
     const char *ip_str; ///< dotted-decimal IPv4 or RFC 4291 IPv6 text (copied verbatim)
     embed_bool ipv6;    ///< false => net-prt 1 (IPv4), true => net-prt 2 (IPv6)
     uint16_t port;
@@ -78,16 +78,16 @@ typedef struct
 typedef struct
 {
     const char *buf;
-    size_t len;
+    embed_word len;
     int *code;
-    size_t *consumed;
+    embed_word *consumed;
 } FtpParseReplyArgs;
 
 /** @brief What parse_pasv takes: buf, len, ip, port. */
 typedef struct
 {
     const char *buf;
-    size_t len;
+    embed_word len;
     uint8_t *ip; ///< 4 bytes.
     uint16_t *port;
 } FtpParsePasvArgs;
@@ -96,7 +96,7 @@ typedef struct
 typedef struct
 {
     const char *buf;
-    size_t len;
+    embed_word len;
     uint16_t *port;
 } FtpParseEpsvArgs;
 
@@ -156,7 +156,7 @@ typedef struct
     FtpParsePasvArgs parse_pasv_args;
     FtpParseEpsvArgs parse_epsv_args;
     embed_bool ok;
-    size_t n;
+    embed_word n;
 } FtpVars;
 
 /** @brief The operands and the outcome. */

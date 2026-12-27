@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the LRU pool of connection entries (server/net/sockpool/sockpool.h).
@@ -38,9 +38,9 @@ static void fresh(void)
 // Fill every entry, one connection for each entry, at ticks that increase.
 static void fill(uint32_t first_id, uint32_t first_tick)
 {
-    for (size_t i = 0; i < POOL_N; i++)
+    for (embed_word i = 0; i < POOL_N; i++)
     {
-        size_t idx = (size_t)-1;
+        embed_word idx = (embed_word)-1;
         SockpoolV.acquire_args.p = &g_pool;
         SockpoolV.acquire_args.id = first_id + (uint32_t)i;
         SockpoolV.acquire_args.now = first_tick + (uint32_t)i;
@@ -53,7 +53,7 @@ static void fill(uint32_t first_id, uint32_t first_tick)
 
 void test_init_leaves_every_slot_free(void)
 {
-    for (size_t i = 0; i < POOL_N; i++)
+    for (embed_word i = 0; i < POOL_N; i++)
     {
         g_slots[i].in_use = EMBED_TRUE;
         g_slots[i].id = 0xDEADBEEFu;
@@ -63,7 +63,7 @@ void test_init_leaves_every_slot_free(void)
     SockpoolV.in_use_args.p = &g_pool;
     Sockpool.in_use(sockpool_work);
     TEST_ASSERT_EQUAL_size_t(0u, SockpoolV.n);
-    for (size_t i = 0; i < POOL_N; i++)
+    for (embed_word i = 0; i < POOL_N; i++)
     {
         TEST_ASSERT_FALSE(g_slots[i].in_use);
         TEST_ASSERT_EQUAL_UINT32(0u, g_slots[i].id);
@@ -75,9 +75,9 @@ void test_init_leaves_every_slot_free(void)
 void test_acquire_takes_free_slots_first(void)
 {
     fresh();
-    for (size_t i = 0; i < POOL_N; i++)
+    for (embed_word i = 0; i < POOL_N; i++)
     {
-        size_t idx = (size_t)-1;
+        embed_word idx = (embed_word)-1;
         uint32_t evicted = 0xFFFFFFFFu;
         SockpoolV.acquire_args.p = &g_pool;
         SockpoolV.acquire_args.id = 100u + (uint32_t)i;
@@ -113,19 +113,19 @@ void test_saturated_pool_evicts_in_last_used_order(void)
     };
     // Every step leaves exactly one oldest entry. Thus the expectation never needs a tie-break rule.
 
-    for (size_t s = 0; s < sizeof(STEP) / sizeof(STEP[0]); s++)
+    for (embed_word s = 0; s < sizeof(STEP) / sizeof(STEP[0]); s++)
     {
         if (STEP[s].touch_idx < POOL_N)
         {
             SockpoolV.touch_args.p = &g_pool;
-            SockpoolV.touch_args.idx = (size_t)STEP[s].touch_idx;
+            SockpoolV.touch_args.idx = (embed_word)STEP[s].touch_idx;
             SockpoolV.touch_args.now = STEP[s].tick;
             Sockpool.touch(sockpool_work);
         }
 
         // The least recently used entry, read directly out of the table.
-        size_t want = 0;
-        for (size_t i = 1; i < POOL_N; i++)
+        embed_word want = 0;
+        for (embed_word i = 1; i < POOL_N; i++)
         {
             if (g_slots[i].last_used < g_slots[want].last_used)
             {
@@ -134,7 +134,7 @@ void test_saturated_pool_evicts_in_last_used_order(void)
         }
         uint32_t want_id = g_slots[want].id;
 
-        size_t idx = (size_t)-1;
+        embed_word idx = (embed_word)-1;
         uint32_t evicted = 0u;
         SockpoolV.acquire_args.p = &g_pool;
         SockpoolV.acquire_args.id = STEP[s].new_id;
@@ -164,7 +164,7 @@ void test_touch_refreshes_the_lru_position(void)
     SockpoolV.touch_args.now = 50u;
     Sockpool.touch(sockpool_work);
 
-    size_t idx = (size_t)-1;
+    embed_word idx = (embed_word)-1;
     uint32_t evicted = 0u;
     SockpoolV.acquire_args.p = &g_pool;
     SockpoolV.acquire_args.id = 900u;
@@ -205,7 +205,7 @@ void test_release_returns_a_slot_to_the_free_list(void)
     Sockpool.in_use(sockpool_work);
     TEST_ASSERT_EQUAL_size_t(POOL_N - 1u, SockpoolV.n);
 
-    size_t idx = (size_t)-1;
+    embed_word idx = (embed_word)-1;
     SockpoolV.acquire_args.p = &g_pool;
     SockpoolV.acquire_args.id = 500u;
     SockpoolV.acquire_args.now = 60u;
@@ -252,13 +252,13 @@ void test_find_tracks_the_live_ids(void)
     fill(100u, 10u);
     for (uint32_t i = 0; i < POOL_N; i++)
     {
-        size_t idx = (size_t)-1;
+        embed_word idx = (embed_word)-1;
         SockpoolV.find_args.p = &g_pool;
         SockpoolV.find_args.id = 100u + i;
         SockpoolV.find_args.idx = &idx;
         Sockpool.find(sockpool_work);
         TEST_ASSERT_TRUE(SockpoolV.ok);
-        TEST_ASSERT_EQUAL_size_t((size_t)i, idx);
+        TEST_ASSERT_EQUAL_size_t((embed_word)i, idx);
     }
     SockpoolV.find_args.p = &g_pool;
     SockpoolV.find_args.id = 999u;
@@ -287,7 +287,7 @@ void test_find_follows_a_recycle(void)
 {
     fresh();
     fill(100u, 10u);
-    size_t idx = (size_t)-1;
+    embed_word idx = (embed_word)-1;
     SockpoolV.acquire_args.p = &g_pool;
     SockpoolV.acquire_args.id = 777u;
     SockpoolV.acquire_args.now = 40u;
@@ -295,7 +295,7 @@ void test_find_follows_a_recycle(void)
     SockpoolV.acquire_args.evicted_id = NULL;
     Sockpool.acquire(sockpool_work);
     TEST_ASSERT_EQUAL_INT(SOCK_ACQ_RECYCLED, SockpoolV.acq);
-    size_t found = (size_t)-1;
+    embed_word found = (embed_word)-1;
     SockpoolV.find_args.p = &g_pool;
     SockpoolV.find_args.id = 777u;
     SockpoolV.find_args.idx = &found;
@@ -399,7 +399,7 @@ void test_in_use_never_exceeds_the_table(void)
         if ((k & 3u) == 3u)
         {
             SockpoolV.release_args.p = &g_pool;
-            SockpoolV.release_args.idx = (size_t)(k % POOL_N);
+            SockpoolV.release_args.idx = (embed_word)(k % POOL_N);
             Sockpool.release(sockpool_work);
             (void)SockpoolV.ok;
         }
@@ -415,6 +415,6 @@ void test_in_use_never_exceeds_the_table(void)
         }
         SockpoolV.in_use_args.p = &g_pool;
         Sockpool.in_use(sockpool_work);
-        TEST_ASSERT_TRUE(SockpoolV.n <= (size_t)POOL_N);
+        TEST_ASSERT_TRUE(SockpoolV.n <= (embed_word)POOL_N);
     }
 }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -64,7 +64,7 @@ void protocore_platform_img_commit(void);   ///< mark it valid and cancel the pe
 void protocore_platform_img_rollback(void); ///< mark it invalid and reboot into the previous one
 int protocore_platform_ota_begin(void);     ///< open the next image partition for a write, 0 when it refused
 /** @brief Append @p len bytes of the new image. 0 when the write failed. */
-int protocore_platform_ota_write(const uint8_t *data, size_t len);
+int protocore_platform_ota_write(const uint8_t *data, embed_word len);
 int protocore_platform_ota_end(void);    ///< close the image and boot it next, 0 when it is not valid
 void protocore_platform_ota_abort(void); ///< drop the image that is open
 
@@ -170,7 +170,7 @@ uint64_t protocore_platform_xmss_remaining(uint32_t key);
  * these samples. Thus the seam must not whiten, hash or mix them.
  * @return EMBED_FALSE when the source cannot give the samples now. The octets of @p samples are then not samples.
  */
-embed_bool protocore_platform_noise_fill(uint8_t *samples, size_t count);
+embed_bool protocore_platform_noise_fill(uint8_t *samples, embed_word count);
 #endif
 
 EMBED_END_DECLS

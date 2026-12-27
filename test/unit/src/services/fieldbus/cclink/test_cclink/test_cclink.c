@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the CC-Link cyclic frame codec (services/fieldbus/cclink/cclink.h).
@@ -111,7 +111,7 @@ void test_frame_is_the_arguments_in_order_plus_the_checksum(void)
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);
     Cclink.build(cclink_work);
-    size_t n = CclinkV.n;
+    embed_word n = CclinkV.n;
     TEST_ASSERT_EQUAL_size_t(2u + 2u + 4u + 1u, n);
 
     static const uint8_t WANT[9] = {0x05, 0x5A, 0xA5, 0x00, 0x34, 0x12, 0x78, 0x56, 0x18};
@@ -134,7 +134,7 @@ void test_build_parse_round_trip(void)
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);
     Cclink.build(cclink_work);
-    size_t n = CclinkV.n;
+    embed_word n = CclinkV.n;
 
     CcLinkFrame f;
     CclinkV.parse_args.frame = buf;
@@ -182,7 +182,7 @@ void test_every_command_octet_survives_the_round_trip(void)
         CclinkV.build_args.out = buf;
         CclinkV.build_args.cap = sizeof(buf);
         Cclink.build(cclink_work);
-        size_t n = CclinkV.n;
+        embed_word n = CclinkV.n;
         TEST_ASSERT_EQUAL_size_t(3u, n);
         CclinkV.parse_args.frame = buf;
         CclinkV.parse_args.len = n;
@@ -218,7 +218,7 @@ void test_any_single_octet_change_fails_verification(void)
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);
     Cclink.build(cclink_work);
-    size_t n = CclinkV.n;
+    embed_word n = CclinkV.n;
     TEST_ASSERT_EQUAL_size_t(6u, n);
 
     CcLinkFrame f;
@@ -228,7 +228,7 @@ void test_any_single_octet_change_fails_verification(void)
     Cclink.parse(cclink_work);
     TEST_ASSERT_TRUE(CclinkV.ok);
 
-    for (size_t i = 0; i < n; i++)
+    for (embed_word i = 0; i < n; i++)
     {
         uint8_t bad[16];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (bad), .src = (buf), .bytes = (n));
@@ -249,7 +249,7 @@ void test_bit_addressing_matches_the_documented_index_arithmetic(void)
     uint8_t bits[2] = {0xA5, 0x00};
     static const embed_bool WANT[8] = {EMBED_TRUE,  EMBED_FALSE, EMBED_TRUE,  EMBED_FALSE,
                                        EMBED_FALSE, EMBED_TRUE,  EMBED_FALSE, EMBED_TRUE};
-    for (size_t i = 0; i < 8; i++)
+    for (embed_word i = 0; i < 8; i++)
     {
         CclinkV.get_bit_args.bits = bits;
         CclinkV.get_bit_args.bit_len = 2;
@@ -292,7 +292,7 @@ void test_bit_accessors_round_trip_over_a_block(void)
 {
     uint8_t bits[4];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (bits), .val = (uint8_t)(0), .bytes = (sizeof(bits)));
-    for (size_t i = 0; i < 32; i++)
+    for (embed_word i = 0; i < 32; i++)
     {
         CclinkV.set_bit_args.bits = bits;
         CclinkV.set_bit_args.bit_len = sizeof(bits);
@@ -300,7 +300,7 @@ void test_bit_accessors_round_trip_over_a_block(void)
         CclinkV.set_bit_args.value = (i % 3) == 0 ? EMBED_TRUE : EMBED_FALSE;
         Cclink.set_bit(cclink_work);
     }
-    for (size_t i = 0; i < 32; i++)
+    for (embed_word i = 0; i < 32; i++)
     {
         embed_bool want = ((i % 3) == 0) ? EMBED_TRUE : EMBED_FALSE;
         CclinkV.get_bit_args.bits = bits;
@@ -310,7 +310,7 @@ void test_bit_accessors_round_trip_over_a_block(void)
         TEST_ASSERT_EQUAL_INT(want ? 1 : 0, CclinkV.ok ? 1 : 0);
     }
 
-    for (size_t i = 0; i < 32; i++)
+    for (embed_word i = 0; i < 32; i++)
     {
         CclinkV.set_bit_args.bits = bits;
         CclinkV.set_bit_args.bit_len = sizeof(bits);
@@ -520,7 +520,7 @@ void test_parse_refusals_and_the_empty_payload(void)
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);
     Cclink.build(cclink_work);
-    size_t n = CclinkV.n;
+    embed_word n = CclinkV.n;
     TEST_ASSERT_EQUAL_size_t(3u, n);
 
     CcLinkFrame f;
@@ -572,7 +572,7 @@ void test_bit_only_and_word_only_exchanges(void)
     CclinkV.build_args.out = buf;
     CclinkV.build_args.cap = sizeof(buf);
     Cclink.build(cclink_work);
-    size_t n = CclinkV.n;
+    embed_word n = CclinkV.n;
     TEST_ASSERT_EQUAL_size_t(2u + 0u + 4u + 1u, n);
     CcLinkFrame f;
     CclinkV.parse_args.frame = buf;

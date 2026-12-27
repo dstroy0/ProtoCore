@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -632,7 +632,7 @@ void protocore_canopen_sdo_reasm_init(const uint8_t *work)
     (void)work;
     CanopenSdoReasm *r = CanopenV.sdo_reasm_init_args.r;
     uint8_t *buf = CanopenV.sdo_reasm_init_args.buf;
-    size_t cap = CanopenV.sdo_reasm_init_args.cap;
+    embed_word cap = CanopenV.sdo_reasm_init_args.cap;
 
     if (!r)
     {

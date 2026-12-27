@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Allen-Bradley DF1 full-duplex frame codec (services/fieldbus/df1/df1.h).
@@ -82,7 +82,7 @@ void test_bcc_and_data_sum_to_zero(void)
     // The identity holds for any run: the sum plus the BCC is zero.
     static const uint8_t LONG[8] = {0xFF, 0x01, 0x7F, 0x80, 0x00, 0xAB, 0xCD, 0xEF};
     uint8_t sum = 0;
-    for (size_t i = 0; i < sizeof(LONG); i++)
+    for (embed_word i = 0; i < sizeof(LONG); i++)
     {
         sum = (uint8_t)(sum + LONG[i]);
     }
@@ -114,13 +114,13 @@ void test_bcc_frame_layout(void)
     Df1V.build_frame_args.data_len = sizeof(DATA);
     Df1V.build_frame_args.check = DF1_CHECK_BCC;
     Df1.build_frame(df1_work);
-    size_t n = Df1V.n;
+    embed_word n = Df1V.n;
     TEST_ASSERT_EQUAL_size_t(2u + 12u + 2u + 1u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 17);
     TEST_ASSERT_EQUAL_HEX8(0xEEu, buf[17]);
 
     uint8_t out[32];
-    size_t out_len = 0;
+    embed_word out_len = 0;
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -146,7 +146,7 @@ void test_crc_frame_covers_the_data_and_the_etx(void)
     Df1V.build_frame_args.data_len = sizeof(DATA);
     Df1V.build_frame_args.check = DF1_CHECK_CRC;
     Df1.build_frame(df1_work);
-    size_t n = Df1V.n;
+    embed_word n = Df1V.n;
     TEST_ASSERT_EQUAL_size_t(2u + 3u + 2u + 2u, n);
     TEST_ASSERT_EQUAL_HEX8(0x10u, buf[5]);
     TEST_ASSERT_EQUAL_HEX8(0x03u, buf[6]);
@@ -164,7 +164,7 @@ void test_crc_frame_covers_the_data_and_the_etx(void)
     TEST_ASSERT_TRUE(want != Df1V.u16);
 
     uint8_t out[32];
-    size_t out_len = 0;
+    embed_word out_len = 0;
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
     Df1V.parse_frame_args.check = DF1_CHECK_CRC;
@@ -191,12 +191,12 @@ void test_dle_bytes_are_doubled_on_the_wire(void)
     Df1V.build_frame_args.data_len = sizeof(DATA);
     Df1V.build_frame_args.check = DF1_CHECK_BCC;
     Df1.build_frame(df1_work);
-    size_t n = Df1V.n;
+    embed_word n = Df1V.n;
     TEST_ASSERT_EQUAL_size_t(10u, n); // 2 + (3 data + 2 stuffing) + 2 + 1
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 10);
 
     uint8_t out[32];
-    size_t out_len = 0;
+    embed_word out_len = 0;
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -241,13 +241,13 @@ void test_dle_bytes_are_doubled_on_the_wire(void)
 void test_round_trip_over_every_octet_value(void)
 {
     uint8_t data[256];
-    for (size_t i = 0; i < sizeof(data); i++)
+    for (embed_word i = 0; i < sizeof(data); i++)
     {
         data[i] = (uint8_t)i;
     }
     uint8_t buf[600];
     uint8_t out[300];
-    size_t out_len = 0;
+    embed_word out_len = 0;
 
     Df1V.build_frame_args.buf = buf;
     Df1V.build_frame_args.cap = sizeof(buf);
@@ -255,7 +255,7 @@ void test_round_trip_over_every_octet_value(void)
     Df1V.build_frame_args.data_len = sizeof(data);
     Df1V.build_frame_args.check = DF1_CHECK_BCC;
     Df1.build_frame(df1_work);
-    size_t n = Df1V.n;
+    embed_word n = Df1V.n;
     TEST_ASSERT_EQUAL_size_t(2u + 256u + 1u + 2u + 1u, n); // one DLE in the range. Thus one stuffing octet
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
@@ -298,13 +298,13 @@ void test_empty_message(void)
     Df1V.build_frame_args.data_len = 0;
     Df1V.build_frame_args.check = DF1_CHECK_BCC;
     Df1.build_frame(df1_work);
-    size_t n = Df1V.n;
+    embed_word n = Df1V.n;
     static const uint8_t WANT[5] = {0x10, 0x02, 0x10, 0x03, 0x00}; // empty sum -> BCC 0
     TEST_ASSERT_EQUAL_size_t(5u, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 5);
 
     uint8_t out[8];
-    size_t out_len = 0xFFFF;
+    embed_word out_len = 0xFFFF;
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -346,12 +346,12 @@ void test_a_corrupted_frame_fails_its_check(void)
     Df1V.build_frame_args.data_len = sizeof(DATA);
     Df1V.build_frame_args.check = DF1_CHECK_BCC;
     Df1.build_frame(df1_work);
-    size_t n = Df1V.n;
+    embed_word n = Df1V.n;
     TEST_ASSERT_EQUAL_size_t(9u, n);
 
     uint8_t out[16];
-    size_t out_len = 0;
-    for (size_t i = 2; i < n; i++)
+    embed_word out_len = 0;
+    for (embed_word i = 2; i < n; i++)
     {
         if (i == n - 3 || i == n - 2) // the DLE ETX terminator, not data
         {
@@ -378,7 +378,7 @@ void test_a_corrupted_frame_fails_its_check(void)
     Df1V.build_frame_args.check = DF1_CHECK_CRC;
     Df1.build_frame(df1_work);
     n = Df1V.n;
-    for (size_t i = 2; i < n; i++)
+    for (embed_word i = 2; i < n; i++)
     {
         if (i == n - 4 || i == n - 3)
         {
@@ -402,7 +402,7 @@ void test_a_corrupted_frame_fails_its_check(void)
 void test_framing_refusals(void)
 {
     uint8_t out[16];
-    size_t out_len = 0;
+    embed_word out_len = 0;
 
     static const uint8_t NO_STX[6] = {0x10, 0x05, 0x41, 0x10, 0x03, 0xBF};
     Df1V.parse_frame_args.buf = NO_STX;
@@ -498,7 +498,7 @@ void test_a_frame_without_its_check_octets_is_refused(void)
     static const uint8_t NO_CRC[6] = {0x10, 0x02, 0x41, 0x42, 0x10, 0x03};
     static const uint8_t NO_BCC[5] = {0x10, 0x02, 0x41, 0x10, 0x03};
     uint8_t out[16];
-    size_t out_len = 0;
+    embed_word out_len = 0;
 
     Df1V.parse_frame_args.buf = NO_CRC;
     Df1V.parse_frame_args.len = sizeof(NO_CRC);
@@ -531,11 +531,11 @@ void test_capacity_refusals(void)
     Df1V.build_frame_args.data_len = sizeof(DATA);
     Df1V.build_frame_args.check = DF1_CHECK_BCC;
     Df1.build_frame(df1_work);
-    size_t n = Df1V.n;
+    embed_word n = Df1V.n;
     TEST_ASSERT_EQUAL_size_t(9u, n);
 
     uint8_t small[3];
-    size_t out_len = 0;
+    embed_word out_len = 0;
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
     Df1V.parse_frame_args.check = DF1_CHECK_BCC;
@@ -635,7 +635,7 @@ void test_out_len_is_optional(void)
     Df1V.build_frame_args.data_len = sizeof(DATA);
     Df1V.build_frame_args.check = DF1_CHECK_CRC;
     Df1.build_frame(df1_work);
-    size_t n = Df1V.n;
+    embed_word n = Df1V.n;
     Df1V.parse_frame_args.buf = buf;
     Df1V.parse_frame_args.len = n;
     Df1V.parse_frame_args.check = DF1_CHECK_CRC;
