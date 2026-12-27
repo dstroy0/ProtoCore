@@ -2356,11 +2356,11 @@ workflow makes this table again from `docs/footprints.json`.
 | `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/HttpClient` | 805,368 | 85,032 |
 | `MQTT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MqttClient` | 813,892 | 85,600 |
 | `IKEV2` | `L5-Session/IKEv2` | 815,608 | 81,224 |
-| `WS_CLIENT+WS_CLIENT_BUF_SIZE+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/WebSocketClient` | 816,364 | 87,024 |
 | `ACCEPT_THROTTLE` | `L4-Transport/AcceptThrottle` | 816,448 | 76,520 |
 | `core/Basic` | `Foundation/Basic` | 816,460 | 76,520 |
 | `core/CORS` | `L7-Application/CORS` | 816,740 | 76,520 |
 | `PER_IP_THROTTLE` | `L4-Transport/PerIpThrottle` | 816,852 | 76,520 |
+| `WS_CLIENT+WS_CLIENT_BUF_SIZE+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/WebSocketClient` | 816,988 | 87,216 |
 | `OTA_ROLLBACK` | `L7-Application/OtaRollback` | 816,992 | 76,536 |
 | `core/NetEgress` | `L7-Application/NetEgress` | 817,004 | 76,520 |
 | `core/InterfaceFilter` | `L7-Application/InterfaceFilter` | 817,032 | 76,520 |
