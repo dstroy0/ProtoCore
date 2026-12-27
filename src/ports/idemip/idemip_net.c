@@ -803,7 +803,7 @@ static embed_bool net_addr4_put(struct IdemipNetStorage *n, embed_u32 address, e
     NetifIo *const ni = IDEMIP_NETIF_IO(n->u.netif);
     ni->addr4_args.index = 0u;
     ni->addr4_args.addr = address;
-    ni->addr4_args.mask = netmask;
+    ni->addr4_args.netmask = netmask;
     ni->addr4_args.gw = gateway;
     Netif.set_addr4(n->u.netif);
     if (ni->status != IDEMIP_OK)
@@ -1141,7 +1141,7 @@ static void net_tcp_act(struct IdemipNetStorage *n, const embed_u8 *frame)
         return;
     }
     // RFC 9293 sec 3.9.2.2 SHLD-26: a hard ICMP error ends the connection that it quotes, as a reset does.
-    if (di->pcb_kind != IDEMIP_DISPATCH_PCB_TCP && di->tcp_icmp != IDEMIP_TCP_ICMP_ABORT)
+    if (di->pcb_kind != IDEMIP_DISPATCH_PCB_TCP && di->tcp_icmp_verdict != IDEMIP_TCP_ICMP_ABORT)
     {
         return;
     }
@@ -1420,7 +1420,7 @@ static void net_dhcp_routes_add(struct IdemipNetStorage *n)
     for (embed_u16 index = 0u; index < n->dhcp_route_count; index++)
     {
         const Dhcp4Route *const route = &n->dhcp_routes[index];
-        if (route->mask == 0u)
+        if (route->netmask == 0u)
         {
             continue;
         }
@@ -1428,7 +1428,8 @@ static void net_dhcp_routes_add(struct IdemipNetStorage *n)
         const embed_u8 flags = route->router != 0u ? (embed_u8)(IDEMIP_IP4_ROUTE_F_GATEWAY | IDEMIP_IP4_ROUTE_F_STATIC)
                                                    : (embed_u8)IDEMIP_IP4_ROUTE_F_STATIC;
         ri->now_ms = n->now_ms;
-        ri->add_args = (Ip4RouteAddArgs){.dst = route->dest, .mask = route->mask, .gw = route->router, .flags = flags};
+        ri->add_args =
+            (Ip4RouteAddArgs){.dst = route->dest, .netmask = route->netmask, .gw = route->router, .flags = flags};
         Ip4Route.add(n->u.ip4_route);
     }
 }
@@ -3130,7 +3131,7 @@ static protocore_net_err net_get_addr4_do(protocore_net_call *c)
         return PROTOCORE_NET_ERR_CONN;
     }
     k->address = ni->addr;
-    k->netmask = ni->mask;
+    k->netmask = ni->netmask;
     k->gateway = ni->gw;
     return PROTOCORE_NET_OK;
 }
