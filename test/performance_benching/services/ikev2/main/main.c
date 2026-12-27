@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the IKEv2 (RFC 7296) message + payload codec (services/security/ikev2):
@@ -42,41 +42,56 @@ static const uint8_t GV_FULL[] = {
     0x00, 0x00, 0x10, 0x00, 0x0e, 0x00, 0x00, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0x00, 0x00, 0x00, 0x14,
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f};
 
-// Parse an SA payload body into its proposal, then iterate every transform (decoding the key-length
-// attribute) - the SA -> proposal -> transform tree, the most involved parse the codec does.
+static uint8_t ike_work[16]; // the borrow an entry takes; the codec never reads it
+
+// Reads the proposal of an SA payload, and then each of its transforms.
 static size_t ike_sa_parse_tree(const uint8_t *body, size_t body_len)
 {
-    IkeProposalRef prop;
-    if (!protocore_ike_sa_first_proposal(body, body_len, &prop))
+    IkeV.wire.msg = body;
+    IkeV.wire.len = body_len;
+    Ike.sa_first_proposal(ike_work);
+    if (!IkeV.ok)
     {
         return 0;
     }
-    IkeTransformIter it;
-    IkeTransformRef t;
-    protocore_ike_transform_iter_init(&it, &prop);
+    const IkeProposalRef prop = IkeV.proposal;
+    IkeTransformIter iter;
+    IkeV.walk.transforms = &iter;
+    IkeV.walk.proposal = &prop;
+    Ike.transform_iter_init(ike_work);
     size_t acc = prop.num_transforms;
-    while (protocore_ike_transform_next(&it, &t))
+    Ike.transform_next(ike_work);
+    while (IkeV.ok)
     {
-        acc += (size_t)t.id + (size_t)(t.key_length + 1);
+        // The key length is -1 where the transform has none. Thus the sum with 1 is not negative.
+        acc += (size_t)IkeV.transform.id + (size_t)(IkeV.transform.key_length + 1);
+        Ike.transform_next(ike_work);
     }
     return acc;
 }
 
-// Parse the header, then forward-walk the generic payload chain of a whole IKE_SA_INIT message.
+// Reads the header, and then each payload of an IKE_SA_INIT message.
 static size_t ike_chain_walk(const uint8_t *msg, size_t len)
 {
-    IkeHeader h;
-    if (!protocore_ike_hdr_parse(msg, len, &h))
+    IkeV.wire.msg = msg;
+    IkeV.wire.len = len;
+    Ike.hdr_parse(ike_work);
+    if (!IkeV.ok)
     {
         return 0;
     }
-    IkePayloadIter it;
-    protocore_ike_payload_iter_init(&it, h.next_payload, msg + PROTOCORE_IKE_HDR_LEN, len - PROTOCORE_IKE_HDR_LEN);
-    IkePayload pl;
+    IkePayloadIter iter;
+    IkeV.walk.chain = &iter;
+    IkeV.walk.first_type = IkeV.hdr.next_payload;
+    IkeV.wire.msg = msg + PROTOCORE_IKE_HDR_LEN;
+    IkeV.wire.len = len - PROTOCORE_IKE_HDR_LEN;
+    Ike.payload_iter_init(ike_work);
     size_t acc = 0;
-    while (protocore_ike_payload_next(&it, &pl))
+    Ike.payload_next(ike_work);
+    while (IkeV.ok)
     {
-        acc += pl.body_len + (size_t)pl.type;
+        acc += IkeV.payload.body_len + (size_t)IkeV.payload.type;
+        Ike.payload_next(ike_work);
     }
     return acc;
 }
@@ -103,16 +118,28 @@ void dbench_run(void)
 
     static uint8_t hbuf[64];
     static uint8_t sabuf[64];
-    IkeHeader hdr_out;
 
     for (;;)
     {
         DBENCH_BANNER("ikev2");
         volatile size_t sink = 0;
-        DBENCH_OP("protocore_ike_hdr_build", 200000, sink += protocore_ike_hdr_build(hbuf, sizeof(hbuf), &hdr));
-        DBENCH_OP("protocore_ike_hdr_parse", 200000, sink += protocore_ike_hdr_parse(GV_HDR, sizeof(GV_HDR), &hdr_out));
-        DBENCH_OP("protocore_ike_sa_build (2 tx, keylen)", 100000,
-                  sink += protocore_ike_sa_build(sabuf, sizeof(sabuf), IKE_PL_KE, 1, IKE_PROTO_IKE, NULL, 0, tr, 2));
+        IkeV.hdr = hdr;
+        IkeV.out.buf = hbuf;
+        IkeV.out.cap = sizeof(hbuf);
+        DBENCH_OP("Ike.hdr_build", 200000, (Ike.hdr_build(ike_work), sink += IkeV.n));
+        IkeV.wire.msg = GV_HDR;
+        IkeV.wire.len = sizeof(GV_HDR);
+        DBENCH_OP("Ike.hdr_parse", 200000, (Ike.hdr_parse(ike_work), sink += IkeV.ok));
+        IkeV.out.buf = sabuf;
+        IkeV.out.cap = sizeof(sabuf);
+        IkeV.pl.next_payload = IKE_PL_KE;
+        IkeV.prop.proposal_num = 1;
+        IkeV.prop.protocol_id = IKE_PROTO_IKE;
+        IkeV.prop.spi = NULL;
+        IkeV.prop.spi_size = 0;
+        IkeV.prop.transforms = tr;
+        IkeV.prop.num_transforms = 2;
+        DBENCH_OP("Ike.sa_build (2 transforms)", 100000, (Ike.sa_build(ike_work), sink += IkeV.n));
         DBENCH_OP("protocore_ike_sa_parse (prop+tx tree)", 100000,
                   sink += ike_sa_parse_tree(GV_SA_KEYLEN + 4, sizeof(GV_SA_KEYLEN) - 4));
         DBENCH_BULK("protocore_ike chain walk (SA_INIT)", 50000, sizeof(GV_FULL),

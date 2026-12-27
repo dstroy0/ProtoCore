@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Network Time Security wire codec (network_drivers/application/nts, RFC 8915):
@@ -26,7 +26,7 @@
 
 static uint8_t nts_work[16]; // the borrow an entry takes; Nts never reads it
 
-// No-op sink satisfying the protocore_nts_ke_cb function-pointer arg of protocore_nts_ke_parse; counts records so the
+// No-op sink satisfying the protocore_nts_ke_cb function-pointer arg of Nts.ke_parse; counts records so the
 // parse cannot be optimized away. Not a hardware/transport stub - the parser has no such dependency.
 static void nts_ke_sink(embed_bool critical, uint16_t type, const uint8_t *body, size_t body_len, void *arg)
 {
@@ -67,16 +67,31 @@ void dbench_run(void)
         volatile size_t sink = 0;
         volatile uint32_t rec_count = 0;
 
-        DBENCH_OP("protocore_nts_ke_request", 100000, sink += protocore_nts_ke_request(out, sizeof(out)));
-        DBENCH_OP("protocore_nts_ke_record aead", 100000,
-                  sink += protocore_nts_ke_record(EMBED_TRUE, NTS_KE_AEAD_ALGORITHM, aead_body, sizeof(aead_body), out,
-                                                  sizeof(out)));
-        DBENCH_OP("protocore_nts_ke_parse request", 100000,
-                  sink += protocore_nts_ke_parse(req, req_len, nts_ke_sink, (void *)&rec_count));
-        DBENCH_OP("protocore_nts_ef_unique_id 32B", 100000,
-                  sink += protocore_nts_ef_unique_id(uid, sizeof(uid), out, sizeof(out)));
-        DBENCH_OP("protocore_nts_ef_cookie 64B", 100000,
-                  sink += protocore_nts_ef_cookie(cookie, sizeof(cookie), out, sizeof(out)));
+        NtsV.ke_request_args.out = out;
+        NtsV.ke_request_args.cap = sizeof(out);
+        DBENCH_OP("Nts.ke_request", 100000, (Nts.ke_request(nts_work), sink += NtsV.n));
+        NtsV.ke_record_args.critical = EMBED_TRUE;
+        NtsV.ke_record_args.type = NTS_KE_AEAD_ALGORITHM;
+        NtsV.ke_record_args.body = aead_body;
+        NtsV.ke_record_args.body_len = sizeof(aead_body);
+        NtsV.ke_record_args.out = out;
+        NtsV.ke_record_args.cap = sizeof(out);
+        DBENCH_OP("Nts.ke_record aead", 100000, (Nts.ke_record(nts_work), sink += NtsV.n));
+        NtsV.ke_parse_args.buf = req;
+        NtsV.ke_parse_args.len = req_len;
+        NtsV.ke_parse_args.cb = nts_ke_sink;
+        NtsV.ke_parse_args.arg = (void *)&rec_count;
+        DBENCH_OP("Nts.ke_parse request", 100000, (Nts.ke_parse(nts_work), sink += NtsV.ok));
+        NtsV.ef_unique_id_args.nonce = uid;
+        NtsV.ef_unique_id_args.nonce_len = sizeof(uid);
+        NtsV.ef_unique_id_args.out = out;
+        NtsV.ef_unique_id_args.cap = sizeof(out);
+        DBENCH_OP("Nts.ef_unique_id 32B", 100000, (Nts.ef_unique_id(nts_work), sink += NtsV.n));
+        NtsV.ef_cookie_args.cookie = cookie;
+        NtsV.ef_cookie_args.cookie_len = sizeof(cookie);
+        NtsV.ef_cookie_args.out = out;
+        NtsV.ef_cookie_args.cap = sizeof(out);
+        DBENCH_OP("Nts.ef_cookie 64B", 100000, (Nts.ef_cookie(nts_work), sink += NtsV.n));
 
         (void)sink;
         (void)rec_count;

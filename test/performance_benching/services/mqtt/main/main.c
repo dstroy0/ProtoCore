@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the MQTT 3.1.1 packet codec (services/iot/mqtt): the pure
@@ -28,62 +28,68 @@ static const uint8_t kPubPayload[] = "{\"t\":23.5,\"h\":48.2,\"p\":1013.2,\"batt
 
 void dbench_run(void)
 {
-    // The builders declare no storage: the caller lends the scratch the variable header is built in.
-    static uint8_t scratch[256];
-    // A full CONNECT (credentials + Last-Will), mirroring test_connect_full in test/test_mqtt.
-    MqttConnectOpts opts;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (&opts), .val = (uint8_t)(0), .bytes = (sizeof(opts)));
-    opts.client_id = "esp32-sensor-01";
-    opts.user = "device";
-    opts.pass = "s3cr3t";
-    opts.keepalive_s = 30;
-    opts.clean_session = EMBED_TRUE;
-    opts.will_topic = "devices/esp32-sensor-01/status";
-    opts.will_msg = (const uint8_t *)"offline";
-    opts.will_len = 7;
-    opts.will_qos = 1;
-    opts.will_retain = EMBED_TRUE;
-
-    static const char *kPubTopic = "devices/esp32-sensor-01/telemetry";
-    static const char *kSubFilter = "devices/+/telemetry";
-
-    static uint8_t out[512]; // encode scratch
-
-    // Pre-build one spec-conformant QoS-1 PUBLISH so the parse benches have a stable, known-good
-    // input, then split off its fixed header once (the bytes the parsers actually consume).
+    static uint8_t mqtt_work[16]; // the borrow an entry takes; the codec never reads it
+    static const char *const topic_name = "devices/esp32-sensor-01/telemetry";
+    static const char *const topic_filter = "devices/+/telemetry";
+    static uint8_t body[256];
+    static uint8_t out[512];
     static uint8_t pkt[512];
-    size_t pkt_len = pc_mqtt_build_publish(pkt, sizeof(pkt), kPubTopic, kPubPayload, PUB_PAYLOAD_LEN, 1, 0x1234,
-                                           EMBED_FALSE, EMBED_FALSE, scratch, sizeof(scratch));
-    uint8_t p_type = 0, p_flags = 0;
-    uint32_t p_rl = 0;
-    size_t p_hl = 0;
-    pc_mqtt_parse_fixed_header(pkt, pkt_len, &p_type, &p_flags, &p_rl, &p_hl);
+    static char topic[64];
 
-    char topic[64];
-    size_t tlen = 0, plen = 0;
-    const uint8_t *payload = NULL;
-    uint16_t pid = 0;
-    uint8_t rlbuf[4];
+    // A CONNECT with a name, a password and a will.
+    MqttV.session.client_id = "esp32-sensor-01";
+    MqttV.session.user_name = "device";
+    MqttV.session.password = "s3cr3t";
+    MqttV.session.keep_alive = 30;
+    MqttV.session.clean_session = EMBED_TRUE;
+    MqttV.will.topic = "devices/esp32-sensor-01/status";
+    MqttV.will.message = (const uint8_t *)"offline";
+    MqttV.will.message_len = 7;
+    MqttV.will.qos = 1;
+    MqttV.will.retain = EMBED_TRUE;
+    MqttV.message.topic_out = topic;
+    MqttV.message.topic_cap = sizeof(topic);
+    MqttV.buf.body = body;
+    MqttV.buf.body_cap = sizeof(body);
+
+    // The parse entries read this PUBLISH.
+    MqttV.message.topic_name = topic_name;
+    MqttV.message.payload = kPubPayload;
+    MqttV.message.payload_len = PUB_PAYLOAD_LEN;
+    MqttV.message.qos = 1;
+    MqttV.message.retain = EMBED_FALSE;
+    MqttV.message.dup = EMBED_FALSE;
+    MqttV.packet.packet_id = 0x1234;
+    MqttV.buf.out = pkt;
+    MqttV.buf.cap = sizeof(pkt);
+    Mqtt.build_publish(mqtt_work);
+    const size_t pkt_len = MqttV.n;
 
     for (;;)
     {
         DBENCH_BANNER("mqtt");
         volatile size_t sink = 0;
-        // Encode side: build the four packet shapes a live client emits most.
-        DBENCH_OP("pc_mqtt_build_connect", 50000,
-                  sink += pc_mqtt_build_connect(out, sizeof(out), &opts, scratch, sizeof(scratch)));
-        DBENCH_BULK("pc_mqtt_build_publish q1", 50000, PUB_PAYLOAD_LEN,
-                    sink += pc_mqtt_build_publish(out, sizeof(out), kPubTopic, kPubPayload, PUB_PAYLOAD_LEN, 1, 0x1234,
-                                                  scratch, sizeof(scratch), EMBED_FALSE, EMBED_FALSE));
-        DBENCH_OP("pc_mqtt_build_subscribe", 100000,
-                  sink += pc_mqtt_build_subscribe(out, sizeof(out), 10, kSubFilter, 1, scratch, sizeof(scratch)));
-        DBENCH_OP("pc_mqtt_encode_remlen", 200000, sink += pc_mqtt_encode_remlen(rlbuf, 268435455u));
-        // Decode side: parse the fixed header, then the PUBLISH variable header + payload.
-        DBENCH_OP("pc_mqtt_parse_fixed_header", 200000,
-                  sink += pc_mqtt_parse_fixed_header(pkt, pkt_len, &p_type, &p_flags, &p_rl, &p_hl));
-        DBENCH_OP("pc_mqtt_parse_publish", 100000,
-                  sink +=
-                  pc_mqtt_parse_publish(pkt + p_hl, p_rl, p_flags, topic, sizeof(topic), &tlen, &payload, &plen, &pid));
+        MqttV.buf.out = out;
+        MqttV.buf.cap = sizeof(out);
+        DBENCH_OP("Mqtt.build_connect", 50000, (Mqtt.build_connect(mqtt_work), sink += MqttV.n));
+        MqttV.message.topic_name = topic_name;
+        MqttV.message.payload = kPubPayload;
+        MqttV.message.payload_len = PUB_PAYLOAD_LEN;
+        MqttV.message.qos = 1;
+        MqttV.packet.packet_id = 0x1234;
+        DBENCH_BULK("Mqtt.build_publish q1", 50000, PUB_PAYLOAD_LEN, (Mqtt.build_publish(mqtt_work), sink += MqttV.n));
+        MqttV.filter.topic_filter = topic_filter;
+        MqttV.filter.qos = 1;
+        DBENCH_OP("Mqtt.build_subscribe", 100000, (Mqtt.build_subscribe(mqtt_work), sink += MqttV.n));
+        MqttV.packet.remaining_length = PROTOCORE_MQTT_REMAINING_LENGTH_MAX;
+        DBENCH_OP("Mqtt.encode_remaining_length", 200000, (Mqtt.encode_remaining_length(mqtt_work), sink += MqttV.n));
+        MqttV.buf.in = pkt;
+        MqttV.buf.avail = pkt_len;
+        DBENCH_OP("Mqtt.parse_fixed_header", 200000, (Mqtt.parse_fixed_header(mqtt_work), sink += MqttV.n));
+        // The variable header starts after the fixed header.
+        MqttV.buf.in = pkt + MqttV.n;
+        MqttV.buf.avail = MqttV.packet.remaining_length;
+        DBENCH_OP("Mqtt.parse_publish", 100000, (Mqtt.parse_publish(mqtt_work), sink += MqttV.message.topic_len));
         (void)sink;
         DBENCH_DONE();
     }

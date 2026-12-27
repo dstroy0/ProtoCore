@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SMB/NTLM codec (network_drivers/application/smb): the NTLMv2 authentication
@@ -45,13 +45,13 @@ void dbench_run(void)
         static uint8_t resp[256];
         uint8_t skey[16];
         DBENCH_OP("protocore_ntlm_v2_response", 50000,
-                  sink += protocore_ntlm_v2_response(owf, server_chal, client_chal, timestamp, target_info,
-                                                     sizeof(target_info), resp, sizeof(resp), skey));
+                  sink += Ntlm.v2_response(ntlm_work, owf, server_chal, client_chal, timestamp, target_info,
+                                           sizeof(target_info), resp, sizeof(resp), skey));
         static uint8_t buf[256];
         DBENCH_OP("protocore_ntlmssp_build_negotiate", 200000,
-                  sink += protocore_ntlmssp_build_negotiate(buf, sizeof(buf), 0xE2088297u));
+                  sink += Ntlmssp.build_negotiate(ntlmssp_work, buf, sizeof(buf), 0xE2088297u));
         DBENCH_OP("protocore_smb2_build_close", 200000,
-                  sink += protocore_smb2_build_close(buf, sizeof(buf), 5, 0x1122334455667788ull, 0x99, file_id));
+                  sink += Smb2.build_close(smb2_work, buf, sizeof(buf), 5, 0x1122334455667788ull, 0x99, file_id));
         (void)sink;
         DBENCH_DONE();
     }

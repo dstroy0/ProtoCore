@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the interface forwarding plane (services/net/forward), the v5
@@ -32,13 +32,17 @@
 #include "device_bench.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/network/forward/forward.h"
+#include "network_drivers/physical/physical/physical.h"
 
 // --- egress stubs (no hardware; same shape as the host test's cap_send) ----------------------
 static volatile uint32_t g_egress_bytes = 0;
 
 // Accepts and counts. Used wherever the decision cost, not the copy cost, is what is timed.
-static embed_bool sink_send(uint8_t, const uint8_t *, uint16_t len, void *)
+static embed_bool sink_send(uint8_t iface, const uint8_t *data, uint16_t len, void *ctx)
 {
+    (void)iface;
+    (void)data;
+    (void)ctx;
     g_egress_bytes += len;
     return EMBED_TRUE;
 }
@@ -46,8 +50,10 @@ static embed_bool sink_send(uint8_t, const uint8_t *, uint16_t len, void *)
 static uint8_t g_stage[1600];
 
 // Accepts and stages the frame (stand-in for handing bytes to an egress DMA descriptor).
-static embed_bool stage_send(uint8_t, const uint8_t *d, uint16_t len, void *)
+static embed_bool stage_send(uint8_t iface, const uint8_t *d, uint16_t len, void *ctx)
 {
+    (void)iface;
+    (void)ctx;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_stage), .src = (d),
                .bytes = ((len > sizeof(g_stage)) ? sizeof(g_stage) : len));
     return EMBED_TRUE;
@@ -55,8 +61,10 @@ static embed_bool stage_send(uint8_t, const uint8_t *d, uint16_t len, void *)
 
 #if PROTOCORE_FWD_INSPECT
 // Realistic inspector: peek the EtherType and drop IPv6 (0x86DD), pass everything else.
-static protocore_fwd_verdict inspect_ethertype(uint8_t, const uint8_t *d, uint16_t n, void *)
+static protocore_fwd_verdict inspect_ethertype(uint8_t iface, const uint8_t *d, uint16_t n, void *ctx)
 {
+    (void)iface;
+    (void)ctx;
     if (n >= 14 && d[12] == 0x86 && d[13] == 0xDD)
     {
         return PROTOCORE_FWD_INSPECT_DROP;
@@ -88,8 +96,39 @@ static void add_ifaces(uint8_t n_if, protocore_if_send_fn send)
 {
     for (uint8_t id = 1; id <= n_if; id++)
     {
-        protocore_forward_add_if(id, PROTOCORE_IF_ETH, send, NULL);
+        PhysicalV.iface.id = id;
+        PhysicalV.iface.kind = PROTOCORE_IF_ETH;
+        PhysicalV.iface.send = send;
+        PhysicalV.iface.ctx = NULL;
+        Physical.iface_add(protocore_physical_span());
     }
+}
+
+static void allow(uint8_t src_if, uint8_t dst_if)
+{
+    ForwardV.src_if = src_if;
+    ForwardV.rule.dst_if = dst_if;
+    ForwardV.rule.action = PROTOCORE_FWD_ALLOW;
+    ForwardV.rule.rate_cap_per_sec = 0;
+    Forward.add_rule(protocore_forward_span());
+}
+
+// The match is on the EtherType of IPv4.
+static void match_ipv4(void)
+{
+    ForwardV.match.offset = 12;
+    ForwardV.match.pattern = pat_ipv4;
+    ForwardV.match.pattern_mask = msk_ff;
+    ForwardV.match.patlen = 2;
+}
+
+static uint8_t ingress(const uint8_t *frame, uint16_t len)
+{
+    ForwardV.src_if = 1;
+    ForwardV.frame.data = frame;
+    ForwardV.frame.len = len;
+    Forward.ingress(protocore_forward_span());
+    return ForwardV.n;
 }
 
 void dbench_run(void)
@@ -109,49 +148,58 @@ void dbench_run(void)
 
         // 1) The bridge hot path: an ALLOW rule to each of two destinations. Thus one ingress frame
         //    fans out to both (never reflected to the source).
-        protocore_forward_reset();
+        Forward.reset(protocore_forward_span());
         add_ifaces(3, sink_send);
-        protocore_forward_add_rule(1, 2, PROTOCORE_FWD_ALLOW, 0);
-        protocore_forward_add_rule(1, 3, PROTOCORE_FWD_ALLOW, 0);
-        DBENCH_OP("fwd ingress allow fanout x2", 20000, sink += protocore_forward_ingress(1, frame64, sizeof(frame64)));
+        allow(1, 2);
+        allow(1, 3);
+        DBENCH_OP("fwd ingress allow fanout x2", 20000, sink += ingress(frame64, sizeof(frame64)));
 
         // 2) Default-deny: interfaces registered but no rule matches - pure rule-resolution cost.
-        protocore_forward_reset();
+        Forward.reset(protocore_forward_span());
         add_ifaces(3, sink_send);
-        DBENCH_OP("fwd ingress default-deny", 50000, sink += protocore_forward_ingress(1, frame64, sizeof(frame64)));
+        DBENCH_OP("fwd ingress default-deny", 50000, sink += ingress(frame64, sizeof(frame64)));
 
         // 3) Ingress ACL: deny by EtherType at offset 12 (masked byte-pattern match), frame dropped
         //    before any forwarding rule runs.
-        protocore_forward_reset();
+        Forward.reset(protocore_forward_span());
         add_ifaces(2, sink_send);
-        protocore_forward_add_rule(1, 2, PROTOCORE_FWD_ALLOW, 0);
-        protocore_forward_acl_add(1, 12, pat_ipv4, msk_ff, 2, PROTOCORE_FWD_DENY);
-        DBENCH_OP("fwd ingress acl deny", 50000, sink += protocore_forward_ingress(1, frame64, sizeof(frame64)));
+        allow(1, 2);
+        match_ipv4();
+        ForwardV.src_if = 1;
+        ForwardV.acl.action = PROTOCORE_FWD_DENY;
+        Forward.acl_add(protocore_forward_span());
+        DBENCH_OP("fwd ingress acl deny", 50000, sink += ingress(frame64, sizeof(frame64)));
 
         // 4) Policy route: the same pattern primitive binds IPv4 traffic to egress if 3, taking
         //    precedence over the 1->2 fan-out rule.
-        protocore_forward_reset();
+        Forward.reset(protocore_forward_span());
         add_ifaces(3, sink_send);
-        protocore_forward_add_rule(1, 2, PROTOCORE_FWD_ALLOW, 0);
-        protocore_forward_route_add(PROTOCORE_FWD_IF_ANY, 12, pat_ipv4, msk_ff, 2, 3, 0);
-        DBENCH_OP("fwd ingress policy-routed", 20000, sink += protocore_forward_ingress(1, frame64, sizeof(frame64)));
+        allow(1, 2);
+        match_ipv4();
+        ForwardV.src_if = PROTOCORE_FWD_IF_ANY;
+        ForwardV.route.egress_if = 3;
+        ForwardV.route.rate_cap_per_sec = 0;
+        Forward.route_add(protocore_forward_span());
+        DBENCH_OP("fwd ingress policy-routed", 20000, sink += ingress(frame64, sizeof(frame64)));
 
 #if PROTOCORE_FWD_INSPECT
         // 5) Inspection hook installed: ACL -> inspector (passes this frame) -> forward.
-        protocore_forward_reset();
+        Forward.reset(protocore_forward_span());
         add_ifaces(2, sink_send);
-        protocore_forward_add_rule(1, 2, PROTOCORE_FWD_ALLOW, 0);
-        protocore_forward_set_inspector(inspect_ethertype, NULL);
-        DBENCH_OP("fwd ingress + inspector", 20000, sink += protocore_forward_ingress(1, frame64, sizeof(frame64)));
+        allow(1, 2);
+        ForwardV.inspect.fn = inspect_ethertype;
+        ForwardV.inspect.ctx = NULL;
+        Forward.set_inspector(protocore_forward_span());
+        DBENCH_OP("fwd ingress + inspector", 20000, sink += ingress(frame64, sizeof(frame64)));
 #endif
 
         // 6) MTU-sized frame across the plane with a staging egress - decision + one frame copy,
         //    i.e. the throughput a single-destination bridge hop can sustain.
-        protocore_forward_reset();
+        Forward.reset(protocore_forward_span());
         add_ifaces(2, stage_send);
-        protocore_forward_add_rule(1, 2, PROTOCORE_FWD_ALLOW, 0);
+        allow(1, 2);
         DBENCH_BULK("fwd ingress 1500B -> egress", 5000, sizeof(frame1500),
-                    sink += protocore_forward_ingress(1, frame1500, (uint16_t)sizeof(frame1500)));
+                    sink += ingress(frame1500, (uint16_t)sizeof(frame1500)));
 
         (void)sink;
         (void)g_egress_bytes;

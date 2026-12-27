@@ -25,9 +25,14 @@
       "desc": "On-device CCOUNT microbenchmark for the DMA peripheral ingest/egress simulator\n(mmgr/dma): protocore_dma_open/close (channel config + re-arm), protocore_dma_sim_feed +\nprotocore_dma_poll (ingress -> ping-pong RX completion), protocore_dma_tx_submit + protocore_dma_poll +\nprotocore_dma_sim_capture (egress produce + read-back), and a loopback channel's TX->RX\nround trip - all pure, in-memory engine work (PROTOCORE_DMA_SIMULATE, the shipped/tested\nbackend). Out of scope: protocore_dma_hw_* - this rig has no physical UART/I2C/SPI loopback\nwire, so the real-silicon backend (PROTOCORE_DMA_SIMULATE=0) is never exercised here; the\nsimulator IS the deterministic pipeline under test, identically to the host suite.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/dma -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "mmgr/dma",
       "flags": [
-        "-DPROTOCORE_ENABLE_DMA=1",
-        "-DPROTOCORE_DMA_BUF_SIZE=8",
-        "-DPROTOCORE_DMA_CHANNELS=2"
+        "-DMMGR_ENABLE_DMA=1",
+        "-DPRAET_CHANNELS=2",
+        "-DPRAET_SETTLE_MICROS=0",
+        "-DPRAET_KEEPALIVE_MICROS=1000",
+        "-DPRAET_RECOVERY=0",
+        "-DEMBED_CLOCK_HZ=240000000",
+        "-DEMBED_CLOCK_SOURCE=0",
+        "-DEMBED_CLOCK_CORE=0"
       ],
       "src": [
         "src/mmgr/dma/dma.c",
@@ -231,7 +236,7 @@
     "network_drivers_presentation_base64": {
       "desc": "On-device CCOUNT microbenchmark for the base64 codec (network_drivers/presentation/codec/base64):\nencode + decode of a 1 KiB payload. Pure. Build/flash: pio run -d\nperformance_benching/network_drivers/presentation/base64 -t upload",
       "path": "network_drivers/presentation/base64",
-      "flags": [],
+      "flags": ["-DPROTOCORE_ENABLE_BASE64=1"],
       "src": [
         "src/mmgr/protostr/protostr.c",
         "src/mmgr/rawmemcpy/rawmemcpy.c",
@@ -278,7 +283,7 @@
     "network_drivers_presentation_sse": {
       "desc": "On-device CCOUNT microbenchmark for the SSE codec (network_drivers/presentation/http/sse):\nprotocore_sse_format() builds one `event:/id:/data:` frame into a caller buffer - the per-event hot op.\nPure; the protocore_conn_send() wrapper (protocore_sse_write) is out of scope. Build/flash: pio run -d\nperformance_benching/network_drivers/presentation/sse -t upload",
       "path": "network_drivers/presentation/sse",
-      "flags": [],
+      "flags": ["-DPROTOCORE_ENABLE_SSE=1"],
       "src": [
         "src/mmgr/arena.c",
         "src/mmgr/float_bits.c",
@@ -837,7 +842,8 @@
         "-DPROTOCORE_ENABLE_COAP=1",
         "-DPROTOCORE_ENABLE_COAP_BLOCK=1",
         "-DPROTOCORE_COAP_BLOCK_SZX_MAX=2",
-        "-DPROTOCORE_COAP_BLOCK1_MAX=128"
+        "-DPROTOCORE_COAP_BLOCK1_MAX=128",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "src/mmgr/arena/arena.c",
@@ -1125,7 +1131,8 @@
       "desc": "On-device CCOUNT microbenchmark for the authoritative DNS server codec (services/net/dns_server):\nDnsServer.build_response() (QNAME parse + compressed A answer / NXDOMAIN) and the\nbuilt-in name->IP table (DnsServer.add / DnsServer.lookup) - all pure (no clock, no\nsockets, no heap). Worked example category: a pure protocol codec with no hardware involved\n(contrast with performance_benching/device/ads1115, a peripheral driver where the bus transaction is stubbed).\nDnsServer.begin() (binds UDP/53 via the transport UDP service) is out of scope everywhere\non this rig - it is a thin wrapper with no CPU-bound work of its own to measure.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/dns_server -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/dns_server",
       "flags": [
-        "-DPROTOCORE_ENABLE_DNS_SERVER=1"
+        "-DPROTOCORE_ENABLE_DNS_SERVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "src/mmgr/arena.c",
@@ -1453,7 +1460,8 @@
       "desc": "On-device CCOUNT microbenchmark for the GNSS RTK base / NTRIP caster pure core (services/timing_position/gnss):\n- rtcm3: the RTCM 3.x transport frame (0xD3 preamble, 10-bit length, CRC-24Q) and the 1005/1006\nStationary Antenna Reference Point codec - build (bit-pack + CRC), parse (CRC-verify + bit-unpack),\nthe CRC-24Q kernel over a full frame, and preamble sync over a byte stream.\n- gnss_survey: the WGS84 geodetic <-> ECEF transforms (the closed-form forward and the iterative\ninverse) and the survey-in accumulator step - the transcendental-heavy geodesy math a base runs\nper fix while surveying in its own antenna position.\nAll of this is pure, zero-heap, no-I/O math and bit-shuffling, so every call exercises the real\nproduction path. Deliberately out of scope: the NTRIP caster/listener transport glue\n(ntrip_caster_listener.*) - it drives real TCP sockets this rig has no peer for - and the NMEA0183\nGGA folding helper (built only under PROTOCORE_ENABLE_NMEA0183, which this bench does not enable).\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/gnss -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/gnss",
       "flags": [
-        "-DPROTOCORE_ENABLE_NTRIP_CASTER=1"
+        "-DPROTOCORE_ENABLE_NTRIP_CASTER=1",
+        "-DPROTOCORE_ENABLE_NMEA0183=1"
       ],
       "src": [
         "src/mmgr/protomem/protomem.c",
@@ -2102,7 +2110,8 @@
       "desc": "On-device CCOUNT microbenchmark scaffold for services/mdns_service.\nDELIBERATELY EMPTY OF TIMED OPS (a NOTE-4 service). mdns_service is a thin wrapper over the\nESP-IDF `mdns` component: protocore_mdns_begin() -> mdns_init()/mdns_hostname_set()/mdns_service_add(),\nprotocore_mdns_txt() -> mdns_service_txt_item_set(), protocore_mdns_add_service() -> mdns_service_add(). Every\nreal code path is a direct pass-through into the mDNS responder, which performs real network/OS\nI/O (starts the responder, joins the multicast group, transmits DNS-SD records). The only pure\nCPU-side logic in the module is a couple of trivial null / empty-string argument guards - not a\nseparable codec, checksum, or packer worth timing. Per the performance_benching/device NOTE-4 policy we do NOT\nfabricate a benchmark for such a service; this sketch exists only to compile-verify the real\nproduction mdns_service.cpp on-device (built with -DPROTOCORE_ENABLE_MDNS=1) and prints an explanatory\nbanner. This rig has no network attached, so none of the protocore_mdns_* transport functions are ever\ncalled here.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/mdns_service -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/mdns_service",
       "flags": [
-        "-DPROTOCORE_ENABLE_MDNS=1"
+        "-DPROTOCORE_ENABLE_MDNS=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "src/mmgr/arena/arena.c",
@@ -2354,7 +2363,8 @@
       "path": "services/ntp_server",
       "flags": [
         "-DPROTOCORE_ENABLE_NTP_SERVER=1",
-        "-DPROTOCORE_ENABLE_TIME_SOURCE=1"
+        "-DPROTOCORE_ENABLE_TIME_SOURCE=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "src/mmgr/arena/arena.c",
@@ -2391,7 +2401,9 @@
         "-DPROTOCORE_ENABLE_ETAG=1",
         "-DPROTOCORE_ENABLE_WEB_TERMINAL=1",
         "-DPROTOCORE_ENABLE_HTTP_CLOCK=1",
-        "-DPROTOCORE_ENABLE_WEBSOCKET=1"
+        "-DPROTOCORE_ENABLE_WEBSOCKET=1",
+        "-DPROTOCORE_ENABLE_NTP=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "src/mmgr/arena.c",
@@ -3071,7 +3083,8 @@
       "desc": "On-device CCOUNT microbenchmark for the SNMP agent (services/net/snmp): the v2c GET and GETNEXT\nrequest processing (BER decode, MIB dispatch, response BER encode) - the untrusted-input hot op an\nSNMP agent runs per datagram. The request datagrams are built in-buffer with the BER encoder; the\nUDP socket is out of scope.",
       "path": "services/snmp",
       "flags": [
-        "-DPROTOCORE_ENABLE_SNMP=1"
+        "-DPROTOCORE_ENABLE_SNMP=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "src/mmgr/arena/arena.c",
@@ -3183,7 +3196,8 @@
       "desc": "On-device CCOUNT microbenchmark for the StatsD metrics client (services/iot/statsd):\nprotocore_statsd_format() builds one `name:value|type|@rate|#tags` line into a caller buffer - the\nper-metric hot op before the UDP send. Pure; no socket.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/statsd -t upload --upload-port COM7",
       "path": "services/statsd",
       "flags": [
-        "-DPROTOCORE_ENABLE_STATSD=1"
+        "-DPROTOCORE_ENABLE_STATSD=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "src/mmgr/arena/arena.c",
@@ -3236,7 +3250,8 @@
       "desc": "On-device CCOUNT microbenchmark for the RFC 5424 syslog formatter (services/net/syslog):\nprotocore_syslog_format() builds one `<PRI>1 - HOST APP - - - MSG` line into a caller buffer - the\nper-log-line hot op before each UDP send. Pure; no socket.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/syslog -t upload --upload-port COM7",
       "path": "services/syslog",
       "flags": [
-        "-DPROTOCORE_ENABLE_SYSLOG=1"
+        "-DPROTOCORE_ENABLE_SYSLOG=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "src/mmgr/arena/arena.c",
@@ -3333,7 +3348,8 @@
       "desc": "On-device CCOUNT microbenchmark for the UDP telemetry line builder (services/iot/udp_telemetry): the\nInfluxDB line-protocol assembly (measurement + tags + int/uint/float fields) - the per-point hot op\nbefore the UDP send. Pure; no socket.",
       "path": "services/udp_telemetry",
       "flags": [
-        "-DPROTOCORE_ENABLE_UDP_TELEMETRY=1"
+        "-DPROTOCORE_ENABLE_UDP_TELEMETRY=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "src/mmgr/arena/arena.c",

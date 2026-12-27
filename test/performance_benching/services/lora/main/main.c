@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the LoRa codec + SX127x driver (services/radio/lora). Two layers are
@@ -154,16 +154,16 @@ void dbench_run(void)
         const uint8_t *ppl = NULL;
         uint16_t plen = 0;
         DBENCH_OP("protocore_lora_frame_parse", 200000,
-                  bsink ^= protocore_lora_frame_parse(g_frame, (uint16_t)sizeof(g_frame), &ph, &ppl, &plen));
+                  bsink ^= Lora.frame_parse(lora_work, g_frame, (uint16_t)sizeof(g_frame), &ph, &ppl, &plen));
         DBENCH_OP("protocore_lora_frame_build", 200000,
-                  usink += protocore_lora_frame_build(&hdr, g_frame + 4, 16, out, (uint16_t)sizeof(out)));
+                  usink += Lora.frame_build(lora_work, &hdr, g_frame + 4, 16, out, (uint16_t)sizeof(out)));
 
         // Driver register protocol against the mock bus (memory-only; no SPI/radio).
-        DBENCH_OP("protocore_lora_init", 50000, bsink ^= protocore_lora_init(&g_bus, &cfg));
+        DBENCH_OP("protocore_lora_init", 50000, bsink ^= Lora.init(lora_work, &g_bus, &cfg));
         DBENCH_OP("protocore_lora_send", 50000,
-                  bsink ^= protocore_lora_send(&g_bus, g_frame, (uint8_t)sizeof(g_frame)));
+                  bsink ^= Lora.send(lora_work, &g_bus, g_frame, (uint8_t)sizeof(g_frame)));
         DBENCH_OP("protocore_lora_recv", 50000,
-                  isink += protocore_lora_recv(&g_recv_bus, rxbuf, (uint8_t)sizeof(rxbuf), NULL));
+                  isink += Lora.recv(lora_work, &g_recv_bus, rxbuf, (uint8_t)sizeof(rxbuf), NULL));
 
         (void)usink;
         (void)isink;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SCP/RCP control-line codec (network_drivers/application/scp): parse and
@@ -28,10 +28,10 @@ void dbench_run(void)
         uint64_t size;
         char name[64];
         DBENCH_OP("protocore_scp_parse_cline", 200000,
-                  sink += protocore_scp_parse_cline(cline, sizeof(cline) - 1, &mode, &size, name, sizeof(name)));
+                  sink += Scp.parse_cline(scp_work, cline, sizeof(cline) - 1, &mode, &size, name, sizeof(name)));
         static char out[64];
         DBENCH_OP("protocore_scp_build_cline", 200000,
-                  sink += protocore_scp_build_cline(0644, 262144, "firmware.bin", out, sizeof(out)));
+                  sink += Scp.build_cline(scp_work, 0644, 262144, "firmware.bin", out, sizeof(out)));
         (void)sink;
         DBENCH_DONE();
     }

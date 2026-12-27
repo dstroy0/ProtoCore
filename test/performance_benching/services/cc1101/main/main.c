@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CC1101 sub-GHz radio driver (services/radio/cc1101): the TI SPI
@@ -74,13 +74,14 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
         volatile int sinki = 0;
         volatile int16_t sink16 = 0;
-        DBENCH_OP("protocore_cc1101_init", 20000, sinkb = protocore_cc1101_init(&g_bus, &cfg));
-        DBENCH_OP("protocore_cc1101_send", 50000, sinkb = protocore_cc1101_send(&g_bus, send_data, sizeof(send_data)));
-        DBENCH_OP("protocore_cc1101_tx_done", 100000, sinkb = protocore_cc1101_tx_done(&g_bus));
-        DBENCH_OP("protocore_cc1101_set_rx", 50000, protocore_cc1101_set_rx(&g_bus));
+        DBENCH_OP("protocore_cc1101_init", 20000, sinkb = Cc1101.init(cc1101_work, &g_bus, &cfg));
+        DBENCH_OP("protocore_cc1101_send", 50000,
+                  sinkb = Cc1101.send(cc1101_work, &g_bus, send_data, sizeof(send_data)));
+        DBENCH_OP("protocore_cc1101_tx_done", 100000, sinkb = Cc1101.tx_done(cc1101_work, &g_bus));
+        DBENCH_OP("protocore_cc1101_set_rx", 50000, Cc1101.set_rx(cc1101_work, &g_bus));
         DBENCH_OP("protocore_cc1101_recv", 50000,
-                  sinki = protocore_cc1101_recv(&g_bus, recv_buf, sizeof(recv_buf), &recv_rssi));
-        DBENCH_OP("protocore_cc1101_rssi_dbm", 200000, sink16 = protocore_cc1101_rssi_dbm(0x50));
+                  sinki = Cc1101.recv(cc1101_work, &g_bus, recv_buf, sizeof(recv_buf), &recv_rssi));
+        DBENCH_OP("protocore_cc1101_rssi_dbm", 200000, sink16 = Cc1101.rssi_dbm(cc1101_work, 0x50));
         (void)sinkb;
         (void)sinki;
         (void)sink16;

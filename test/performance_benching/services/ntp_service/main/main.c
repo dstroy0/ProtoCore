@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SNTP wall-clock service (network_drivers/application/ntp_service). The
@@ -11,9 +11,7 @@
 //
 // Time seam: PROTOCORE_ENABLE_NTP defaults to 0 (and test_matrix.json's flag set for this service does not
 // enable it). Thus the host branch of ntp_service.cpp is what compiles here - it exposes the
-// protocore_ntp_set_test_epoch() seam the unit tests use to inject a wall clock. We forward-declare it
-// (the header only declares it for !ARDUINO) and seed a realistic modern epoch once at task start,
-// so HttpClock.date runs its full gmtime_r + strftime path instead of the epoch==0 fast-out.
+// NtpService.set_test_epoch gives the module a wall clock. Thus HttpClock.date formats a full date.
 //
 // Build and flash (a JTAG-capable S3, over its USB-Serial/JTAG port):
 //
@@ -25,27 +23,22 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "network_drivers/application/ntp_service/ntp_service.h"
-#include "shared/http_date/http_date.h" // protocore_http_date() - the shared IMF-fixdate formatter
+#include "shared/http_date/http_date.h" // the IMF-fixdate formatter
 
 #include "server/io/http_clock/http_clock.h"
 
-// Host/test time seam (see file header): defined by the host branch of ntp_service.cpp, which is the
-// branch that compiles when PROTOCORE_ENABLE_NTP is 0. The public header hides its declaration behind
-// !defined(ARDUINO). Thus forward-declare it here (matching C++ linkage) to inject a wall clock.
-NtpServiceV.set_test_epoch_args.epoch = time_t epoch;
-NtpService.set_test_epoch(protocore_ntp_service_span());
-extern void NtpServiceV.ok;
+static uint8_t http_date_work[16]; // the borrow an entry takes; HttpDate never reads it
 
 void dbench_run(void)
 {
     // Seed a realistic modern wall clock (2023-11-14 22:13:20 UTC) so the Date formatter has real
     // broken-down-time work to do; no SNTP is ever started.
-    NtpServiceV.set_test_epoch_args.epoch = (time_t)1700000000;
+    NtpServiceV.set_test_epoch_args.epoch = 1700000000;
     NtpService.set_test_epoch(protocore_ntp_service_span());
 
     // RFC 7231's own canonical example epoch: "Sun, 06 Nov 1994 08:49:37 GMT" - a known-good,
     // spec-conformant literal for the direct-formatter bench (isolates gmtime_r + strftime cost).
-    static const time_t rfc_epoch = (time_t)784111777;
+    static const int64_t rfc_epoch = 784111777;
     static char datebuf[40]; // RFC IMF-fixdate is 29 chars + NUL; 40 is comfortable headroom
 
     uint8_t *work = protocore_ntp_service_span();
@@ -61,7 +54,10 @@ void dbench_run(void)
         // picks the clock; with only the NTP client compiled in, that is this service.
         DBENCH_OP("HttpClock.date", 20000, (HttpClock.date(protocore_http_clock_span()), sinkz += HttpClockV.n));
         // The shared formatter directly with a fixed spec epoch: pure gmtime_r + strftime, no clock read.
-        DBENCH_OP("protocore_http_date", 20000, sinkz += protocore_http_date(rfc_epoch, datebuf, sizeof(datebuf)));
+        HttpDateV.args.epoch = rfc_epoch;
+        HttpDateV.args.out = datebuf;
+        HttpDateV.args.out_cap = sizeof(datebuf);
+        DBENCH_OP("HttpDate.format", 20000, (HttpDate.format(http_date_work), sinkz += HttpDateV.n));
         // Cheap poll accessors the app calls to gate the Date header on / read the wall clock.
         DBENCH_OP("NtpService.epoch", 200000, sinku += (uint32_t)(NtpService.epoch(work), NtpServiceV.value));
         DBENCH_OP("NtpService.synced", 200000, sinkb += (NtpService.synced(work), NtpServiceV.ok) ? 1 : 0);

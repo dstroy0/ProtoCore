@@ -820,7 +820,7 @@ test/performance_benching/services/iec60870/main/main.c	5
 test/performance_benching/services/iface_bridge/CMakeLists.txt	1
 test/performance_benching/services/iface_bridge/main/main.c	6
 test/performance_benching/services/ikev2/CMakeLists.txt	1
-test/performance_benching/services/ikev2/main/main.c	5
+test/performance_benching/services/ikev2/main/main.c	4
 test/performance_benching/services/ina219/CMakeLists.txt	1
 test/performance_benching/services/ina219/main/main.c	2
 test/performance_benching/services/interbus/CMakeLists.txt	1
@@ -864,7 +864,7 @@ test/performance_benching/services/modbus/main/main.c	3
 test/performance_benching/services/mpr121/CMakeLists.txt	1
 test/performance_benching/services/mpr121/main/main.c	5
 test/performance_benching/services/mqtt/CMakeLists.txt	1
-test/performance_benching/services/mqtt/main/main.c	7
+test/performance_benching/services/mqtt/main/main.c	4
 test/performance_benching/services/mtconnect/CMakeLists.txt	1
 test/performance_benching/services/mtconnect/host.c	3
 test/performance_benching/services/mtconnect/main/main.c	7
@@ -885,7 +885,7 @@ test/performance_benching/services/ntcip/main/main.c	3
 test/performance_benching/services/ntp_server/CMakeLists.txt	1
 test/performance_benching/services/ntp_server/main/main.c	10
 test/performance_benching/services/ntp_service/CMakeLists.txt	1
-test/performance_benching/services/ntp_service/main/main.c	8
+test/performance_benching/services/ntp_service/main/main.c	5
 test/performance_benching/services/nts/CMakeLists.txt	1
 test/performance_benching/services/nts/main/main.c	11
 test/performance_benching/services/oauth2/CMakeLists.txt	1

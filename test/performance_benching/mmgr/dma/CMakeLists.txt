@@ -8,9 +8,14 @@ cmake_minimum_required(VERSION 3.16)
 # The whole build gets the feature switches of this bench. Thus they get to the library, and not only to this
 # translation unit. Must precede project().
 add_compile_definitions(
-    PROTOCORE_ENABLE_DMA=1
-    PROTOCORE_DMA_BUF_SIZE=8
-    PROTOCORE_DMA_CHANNELS=2
+    MMGR_ENABLE_DMA=1
+    PRAET_CHANNELS=2
+    PRAET_SETTLE_MICROS=0
+    PRAET_KEEPALIVE_MICROS=1000
+    PRAET_RECOVERY=0
+    EMBED_CLOCK_HZ=240000000
+    EMBED_CLOCK_SOURCE=0
+    EMBED_CLOCK_CORE=0
 )
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../common/bench_project.cmake")

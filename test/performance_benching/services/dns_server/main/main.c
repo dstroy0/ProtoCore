@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the authoritative DNS server codec (services/net/dns_server):
@@ -79,8 +79,19 @@ static uint32_t resolve_none(const char *name)
     return 0;
 }
 
+static void add_record(const char *name, uint8_t last)
+{
+    DnsServerV.rec.name = name;
+    DnsServerV.rec.a = 10;
+    DnsServerV.rec.b = 0;
+    DnsServerV.rec.c = 0;
+    DnsServerV.rec.d = last;
+    DnsServer.add(protocore_dns_server_span());
+}
+
 void dbench_run(void)
 {
+    uint8_t *const work = protocore_dns_server_span();
     static uint8_t q_hit[128], q_miss[128], out[256];
     size_t qlen_hit = make_query(q_hit, 0x1234, "foo.lan", 1, EMBED_TRUE);   // A hit -> answer
     size_t qlen_miss = make_query(q_miss, 1, "unknown.lan", 1, EMBED_FALSE); // A miss -> NXDOMAIN
@@ -94,15 +105,22 @@ void dbench_run(void)
         volatile uint32_t sink32 = 0;
         volatile embed_bool sinkb = EMBED_FALSE;
 
-        DBENCH_OP("DnsServer.build_response A", 20000,
-                  sink += DnsServer.build_response(q_hit, qlen_hit, 60, resolve_foo, out, sizeof(out)));
-        DBENCH_OP("DnsServer.build_response NXDOMAIN", 20000,
-                  sink += DnsServer.build_response(q_miss, qlen_miss, 60, resolve_none, out, sizeof(out)));
+        DnsServerV.msg.out = out;
+        DnsServerV.msg.out_cap = sizeof(out);
+        DnsServerV.ans.ttl = 60;
+        DnsServerV.msg.query = q_hit;
+        DnsServerV.msg.qlen = qlen_hit;
+        DnsServerV.ans.resolve = resolve_foo;
+        DBENCH_OP("DnsServer.build_response A", 20000, (DnsServer.build_response(work), sink += DnsServerV.n));
+        DnsServerV.msg.query = q_miss;
+        DnsServerV.msg.qlen = qlen_miss;
+        DnsServerV.ans.resolve = resolve_none;
+        DBENCH_OP("DnsServer.build_response NXDOMAIN", 20000, (DnsServer.build_response(work), sink += DnsServerV.n));
 
         // Re-seed the built-in table (8 records, matching test_dns_add_and_lookup_guards) so the
         // lookup benches below always run against a full, known table before the add bench (which
         // clears it) runs last.
-        DnsServer.clear();
+        DnsServer.clear(work);
         for (int i = 0; i < PROTOCORE_DNS_SERVER_MAX_RECORDS; i++)
         {
             ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(nm), .cap = (size_t)(sizeof(nm)),
@@ -111,13 +129,14 @@ void dbench_run(void)
                                                           {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".lan") - 1u), ".lan"},
                                                           MMGR_END},
                              .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
-            DnsServer.add(nm, 10, 0, 0, (uint8_t)i);
+            add_record(nm, (uint8_t)i);
         }
 
-        DBENCH_OP("DnsServer.lookup hit", 50000,
-                  sink32 += DnsServer.lookup("H7.LAN")); // worst-case scan, case-insensitive
-        DBENCH_OP("DnsServer.lookup miss", 50000, sink32 += DnsServer.lookup("absent.lan"));
-        DBENCH_OP("DnsServer.add", 50000, (DnsServer.clear(), sinkb = DnsServer.add("bench.lan", 10, 0, 0, 1)));
+        DnsServerV.rec.name = "H7.LAN"; // the last record, in the other case
+        DBENCH_OP("DnsServer.lookup hit", 50000, (DnsServer.lookup(work), sink32 += DnsServerV.ip));
+        DnsServerV.rec.name = "absent.lan";
+        DBENCH_OP("DnsServer.lookup miss", 50000, (DnsServer.lookup(work), sink32 += DnsServerV.ip));
+        DBENCH_OP("DnsServer.add", 50000, (DnsServer.clear(work), add_record("bench.lan", 1), sinkb = DnsServerV.ok));
 
         (void)sink;
         (void)sink32;
