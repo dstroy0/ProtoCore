@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`9f85d3f`](https://github.com/dstroy0/ProtoCore/commit/9f85d3f251932d06bf661fb8fb21ae7a896bafb4))
+- update CHANGELOG.md [skip ci] ([`b353b09`](https://github.com/dstroy0/ProtoCore/commit/b353b09ffee04212c64bef3c6dd004cc80bf6bed))
 - update test report + coverage [skip ci] ([`363c788`](https://github.com/dstroy0/ProtoCore/commit/363c788f296b3b0b4fea8b0b9c0da6a51dd5f875))
 - update CHANGELOG.md [skip ci] ([`c9afe43`](https://github.com/dstroy0/ProtoCore/commit/c9afe43fcd736d4a2aacaa900f8bba0b75cf7f3c))
 - update CHANGELOG.md [skip ci] ([`04a30c4`](https://github.com/dstroy0/ProtoCore/commit/04a30c418a4b7f6e88c9edac8a8c9036bbc65c82))
@@ -14,6 +16,10 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The register has a reason for RFC 2616, which a quotation names. ([`b2b6944`](https://github.com/dstroy0/ProtoCore/commit/b2b6944d92e55a0f3b4f1327f7eba06e9d72d19e))
+- A Close frame with a bad body gets its error code, and the WebSocket client checks each part of its request. ([`ef734c7`](https://github.com/dstroy0/ProtoCore/commit/ef734c759b96d6d3e48587686dc6a637d4ae2ac0))
+- The tree has the text of eleven more RFCs that the code names. ([`7fe5fc8`](https://github.com/dstroy0/ProtoCore/commit/7fe5fc874b69c5890e00a170f95ef03a3bf72839))
+- The WebSocket server takes a compression offer only where it can obey each part of it. ([`75500e1`](https://github.com/dstroy0/ProtoCore/commit/75500e1a7420ae23da22344104b3a53023815232))
 - The WebSocket client does not take a frame that breaks RFC 6455, and a wait for a silent server ends in time. ([`d78e792`](https://github.com/dstroy0/ProtoCore/commit/d78e792ff662cf78eb8c4df1def2d387dbf30af0))
 - CI checks the IR and the machine code of each source, and proves that the check names a defect. ([`0b77fe3`](https://github.com/dstroy0/ProtoCore/commit/0b77fe3bb7cdad212609e8fc058fc7d77adaf72e))
 - Each rule of an RFC goes to its code and its test through a quotation, and CI checks both directions and the words. ([`a581c70`](https://github.com/dstroy0/ProtoCore/commit/a581c708d21a35a43245a8863377418df1356575))
@@ -22,6 +28,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`146ab23`](https://github.com/dstroy0/ProtoCore/commit/146ab23a6dcb0381a89b9025e12938128cef0f9e))
 - update the ESP32 build footprint table [skip ci] ([`9abb436`](https://github.com/dstroy0/ProtoCore/commit/9abb436ac1a7da070192e4fd1f8f11646f6f77dd))
 - update the ESP32 build footprint table [skip ci] ([`958b3d4`](https://github.com/dstroy0/ProtoCore/commit/958b3d45f001b57c996f92ff15e5f4ec64b87b86))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`f416f2a`](https://github.com/dstroy0/ProtoCore/commit/f416f2a38cb93bc8b631af2717126ee710812fc4))
