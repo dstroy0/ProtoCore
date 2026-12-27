@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`5f9e92c`](https://github.com/dstroy0/ProtoCore/commit/5f9e92c6a94df6e24f1a6ac70fb3f71653105762))
 - update CHANGELOG.md [skip ci] ([`8b3c632`](https://github.com/dstroy0/ProtoCore/commit/8b3c6323f7abfaa30f1287b036581c0e0b92c6b0))
 - update CHANGELOG.md [skip ci] ([`36810b3`](https://github.com/dstroy0/ProtoCore/commit/36810b33a4edd955ccdda72efbf66b591a4d540c))
 - update test report + coverage [skip ci] ([`63bdc88`](https://github.com/dstroy0/ProtoCore/commit/63bdc887aa66997267e11a9dce28f02be4bd2cd8))
@@ -29,6 +30,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The documentation site does not take the list of each assertion, which is too long for Doxygen. ([`bb7ff8a`](https://github.com/dstroy0/ProtoCore/commit/bb7ff8ade01c4c1346bea374ad492ad1308dc0d9))
 - HTTP/3 builds with the post-quantum key exchange, and the document store says which features it needs. ([`a1ddb57`](https://github.com/dstroy0/ProtoCore/commit/a1ddb57d221e0afe40aecc65959cdf85ad2aa60f))
 - Each entry that a bench calls has its worst time on an ESP32-S3 in the WCET table. ([`fd4bfc8`](https://github.com/dstroy0/ProtoCore/commit/fd4bfc8f5da22999c3662ba683e201932a5fc8c2))
 - SSH builds with the upload, WebSocket has its server and its client in one sketch, and two features take the memory that they need. ([`f661236`](https://github.com/dstroy0/ProtoCore/commit/f661236d091337220dfd19cc28ca6cf47f35f36b))
