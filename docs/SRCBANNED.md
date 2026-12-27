@@ -29,3 +29,4 @@ The numbers do not change, and source comments cite them. Rule #12 includes #16,
 | 23  | `?:`                                                                                                                                                                               |
 | 24  | `memcpy` `memmove` `memcmp` `memchr` `memset`                                                                                                                                      |
 | 25  | each standard header (`<stdint.h>`, `<string.h>`, `<cstdint>`), in the whole repository; only a test oracle can have one                                                           |
+| 26  | `size_t` `ssize_t` `ptrdiff_t` `std::`, in the whole repository; `embed_index` is the type of an offset and of a length                                                            |

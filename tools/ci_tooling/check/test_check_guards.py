@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for the tree guards of ci_tooling: each guard runs over a small tree under build/, and each verdict shows.
 
@@ -477,6 +477,7 @@ class TheSrcBanned(unittest.TestCase):
             _ROOT=str(self.where),
             SRC=self.src,
             BASELINE=str(self.where / "sweep_baseline.json"),
+            SIZE_COUNTS=self.where / "size_counts.json",
         )
         self.patch.__enter__()
 
@@ -511,6 +512,21 @@ class TheSrcBanned(unittest.TestCase):
         subprocess.run(["git", "init", "-q", str(self.where)], check=True)
         subprocess.run(["git", "-C", str(self.where), "add", "-A"], check=True)
         self.assertEqual(found, [hit[:3] for hit in src_banned.scan_std_headers(["--all"])])
+
+    def test_the_size_type(self):
+        counts = self.where / "size_counts.json"
+        one = "tools/size.c"
+        write(str(self.where / one), "/* size_t */\nstatic size_t n;\nembed_index k;\nssize_t m; // std::x\n")
+        write(str(self.where / "include" / "dep.h"), "size_t n;\n")
+        self.assertEqual({one: [2, 4]}, src_banned.size_lines([one, "include/dep.h", "tools/gone.c"]))
+        self.assertEqual([(one, 4, 26)], [hit[:3] for hit in src_banned.scan_sizes([one])])
+        counts.write_text('{"tools/size.c": 2}', encoding="utf-8")
+        self.assertEqual([], src_banned.scan_sizes([one]))
+        counts.write_text('{"tools/size.c": 1}', encoding="utf-8")
+        self.assertIn("(2 lines, 1 recorded)", src_banned.scan_sizes([one])[0][3])
+        subprocess.run(["git", "init", "-q", str(self.where)], check=True)
+        subprocess.run(["git", "-C", str(self.where), "add", "-A"], check=True)
+        self.assertEqual([2, 4], src_banned.size_lines(["--all"])[one])
 
     def test_a_late_include_after_an_allman_function(self):
         self.assertEqual([(9, 17)], self.hits("allman.c"))

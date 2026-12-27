@@ -15,7 +15,9 @@ land. It scans for the hard bans that a machine can detect:
 - em-dashes;
 - runtime dispatch that the binary does not resolve (ban #22: ``virtual``, class hierarchies, RTTI,
   ``std::function``);
-- mid-file ``#include`` (ban #17).
+- mid-file ``#include`` (ban #17);
+- ``size_t``, ``ssize_t``, ``ptrdiff_t`` and ``std::``, in the whole tree (ban #26).
+  The baseline has the count of each file, and a higher count fails.
 
 Ban #17 refuses each ``#include`` after code, because every include must be at the top of the file.
 The only exemption is a justified ``// PROTOCORE_ALLOW_LATE_INCLUDE:`` on an ordered include that
@@ -41,6 +43,7 @@ The exit status is 1 if the scan finds a violation (with a file:line report on s
 scan reads only paths under ``src/``. ``examples/`` and ``test/`` are exempt per docs/SRCBANNED.md.
 """
 
+import json
 import pathlib
 import re
 import subprocess
@@ -335,6 +338,49 @@ def scan_std_headers(argv):
     return hits
 
 
+# Ban #26: embed_index is the type of each offset and each length. The type size_t is as wide as a pointer. Thus one
+# source gives different code on a 64-bit host and on a 32-bit board.
+_SIZE_TYPE = re.compile(r"\b(?:size_t|ssize_t|ptrdiff_t)\b|\bstd::")
+_SIZE_MSG = "size_t or a std name; use embed_index for an offset or a length, and the types of embed_types.h"
+SIZE_COUNTS = pathlib.Path(__file__).with_name("size_baseline.json")
+# The files of these directories come from a generator or from a dependency.
+_NOT_OURS = ("src/src/", "src/ports/arduino/", "include/")
+
+
+def size_lines(argv):
+    """Return {file: [line numbers]} of the C and C++ files that have a name of ban #26."""
+    if "--all" in argv or "--baseline" in argv:
+        listed = subprocess.run(["git", "-C", _ROOT, "ls-files"], capture_output=True, text=True, check=True)
+        names = listed.stdout.splitlines()
+    else:
+        names = [_norm(f) for f in argv]
+    found = {}
+    for name in names:
+        path = pathlib.Path(_ROOT) / name
+        if path.suffix not in EXTS or name in ORACLES or name.startswith(_NOT_OURS) or not path.is_file():
+            continue
+        clean = src_symbols.blank_comments_and_strings(path.read_text(encoding="utf-8", errors="replace"))
+        lines = [at for at, line in enumerate(clean.splitlines(), 1) if _SIZE_TYPE.search(line)]
+        if lines:
+            found[name] = lines
+    return found
+
+
+def size_counts():
+    """Return {file: count} of the recorded lines."""
+    return json.loads(SIZE_COUNTS.read_text(encoding="utf-8")) if SIZE_COUNTS.exists() else {}
+
+
+def scan_sizes(argv):
+    """Return a violation for each file with more lines of ban #26 than the recorded count."""
+    counts = size_counts()
+    return [
+        (name, lines[-1], 26, f"{_SIZE_MSG} ({len(lines)} lines, {counts.get(name, 0)} recorded)")
+        for name, lines in size_lines(argv).items()
+        if len(lines) > counts.get(name, 0)
+    ]
+
+
 def _norm(path):
     """Repo-relative, with forward slashes: the shape of the keys in the committed baseline.
 
@@ -445,6 +491,7 @@ def main(argv):
     for path in collect(argv):
         violations.extend(scan_file(path))
     violations.extend(scan_std_headers(argv))
+    violations.extend(scan_sizes(argv))
 
     # A ban in BASELINED fails only on a site that the baseline does not record. Every other ban fails on sight.
     ratcheted = [v for v in violations if v[2] in BASELINED]
@@ -454,6 +501,9 @@ def main(argv):
     if "--baseline" in argv:
         n = bl.save(BASELINE, (ordinals[v] for v in ratcheted))
         print(f"check_src_banned: recorded {n} known site(s) as the floor (bans {sorted(BASELINED)})")
+        sizes = {name: len(lines) for name, lines in sorted(size_lines(argv).items())}
+        SIZE_COUNTS.write_text(json.dumps(sizes, indent=1) + "\n", encoding="utf-8", newline="\n")
+        print(f"check_src_banned: recorded {sum(sizes.values())} line(s) in {len(sizes)} file(s) (ban 26)")
         return 0
 
     new_ratcheted, known, fixed = bl.filter_new(ratcheted, lambda v: ordinals[v], BASELINE)
