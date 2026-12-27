@@ -1,0 +1,62 @@
+name: 32-bit tests
+
+# The chips have 32 bits, and the host of the other jobs has 64. A sum of two lengths can wrap on a chip and be right on
+# that host. Thus this job builds each test program with 32 bits and runs it.
+
+on:
+  schedule:
+    - cron: "50 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: tests-32-bit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: tests ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install the 32-bit parts of GCC, Ninja and PlatformIO
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ninja-build gcc-13 gcc-13-multilib
+          pip install --upgrade platformio
+
+      # The headers of the kernel for x86 are the same for 32 and for 64 bits.
+      - name: Prepare the build
+        run: |
+          python3 test/harness.py libs
+          git ls-files 'test/**/test_*.c' | xargs -n1 dirname | sort -u | xargs python3 test/harness.py runners gen
+          cmake -S test -B build/bits32 -G Ninja -DCMAKE_C_COMPILER=gcc-13 \
+            "-DCMAKE_C_FLAGS=-m32 -msse2 -mfpmath=sse -DUNITY_SUPPORT_64 -idirafter /usr/include/x86_64-linux-gnu" \
+            -DCMAKE_EXE_LINKER_FLAGS=-m32
+
+      - name: Build a sixth of the test programs
+        run: |
+          ninja -C build/bits32 -t targets all | sed -n 's#^\(env/native[^:]*\): .*#\1#p' | sort -u |
+              awk -v part=${{ matrix.part }} 'NR % 6 == part' > programs.txt
+          test -s programs.txt
+          xargs ninja -k 0 -C build/bits32 < programs.txt
+
+      - name: Run them
+        run: |
+          failed=0
+          while read -r program; do
+            if ! timeout 300 "build/bits32/$program" < /dev/null > run.txt 2>&1; then
+              echo "::error::$program does not pass with 32 bits"
+              grep -aE ':FAIL|Tests' run.txt | head -20 || true
+              failed=1
+            fi
+          done < programs.txt
+          exit "$failed"

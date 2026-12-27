@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -272,12 +272,14 @@ static embed_bool scan_record_read(const WalStore *s, uint64_t off, uint8_t *scr
         return EMBED_FALSE;
     }
     *plen = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = scratch + 12, .width = MMGR_ENDIAN_32);
-    const size_t total = (size_t)WAL_RECORD_HEADER + *plen;
-    if (off + total > s->head || total > scratch_len)
+    // The length comes from the medium. A sum of 32 bits with it can wrap, and then a damaged record passes the check.
+    const uint64_t total = (uint64_t)WAL_RECORD_HEADER + *plen;
+    if (total > s->head - off || total > scratch_len)
     {
         return EMBED_FALSE; // truncated within the log, or a record too large for the caller's scratch
     }
-    if (!dev_read(&s->dev, s->data_off + off, scratch, total))
+    // Explicit cast narrows a length that is not above the size of the scratch
+    if (!dev_read(&s->dev, s->data_off + off, scratch, (size_t)total))
     {
         return EMBED_FALSE;
     }

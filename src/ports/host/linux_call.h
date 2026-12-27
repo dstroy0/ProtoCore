@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,6 +33,10 @@ static inline long protocore_linux_call(long number, long first, long second, lo
                      : "D"(first), "S"(second), "d"(third), "r"(fourth_register)
                      : "rcx", "r11", "memory");
     return result;
+#elif defined(__i386__)
+    long result = number;
+    __asm__ volatile("int $0x80" : "+a"(result) : "b"(first), "c"(second), "d"(third), "S"(fourth) : "memory");
+    return result;
 #elif defined(__aarch64__)
     register long number_register __asm__("x8") = number;
     register long result __asm__("x0") = first;
@@ -56,7 +60,7 @@ static inline long protocore_linux_call(long number, long first, long second, lo
                      : "memory");
     return result;
 #else
-#error "linux_call.h has the kernel calls of x86-64, AArch64 and 64-bit RISC-V. Add the registers of this processor."
+#error "linux_call.h has the kernel calls of x86, AArch64 and 64-bit RISC-V. Add the registers of this processor."
 #endif
 }
 

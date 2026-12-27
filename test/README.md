@@ -756,7 +756,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7170 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7171 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -77844,7 +77844,7 @@ A full directory of all **7170 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_wal (8 tests)</b></summary>
+<summary><b>test_wal (9 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_crc32_known_vector</b></summary>
@@ -77884,6 +77884,15 @@ A full directory of all **7170 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(r0, durable);`
       * `Assert equal int (1, c.n)`
       * `TEST_ASSERT_EQUAL_UINT64(1, c.seq[0]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_replay_stops_on_a_length_that_wraps</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(first, protocore_wal_replay(log, first + second, collect, &c));`
+      * `Assert equal int (1, c.n)`
+      * `TEST_ASSERT_EQUAL_size_t(`
   </details>
 
   <details style="margin-left: 20px;">

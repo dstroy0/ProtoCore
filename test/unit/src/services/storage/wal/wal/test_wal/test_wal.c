@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -91,6 +91,24 @@ void test_replay_stops_on_truncated_tail(void)
     TEST_ASSERT_EQUAL_size_t(r0, durable);
     TEST_ASSERT_EQUAL_INT(1, c.n);
     TEST_ASSERT_EQUAL_UINT64(1, c.seq[0]);
+}
+
+// The length of a damaged record can be any number. A sum of 32 bits with it wraps, and the record must not pass for
+// that.
+void test_replay_stops_on_a_length_that_wraps(void)
+{
+    uint8_t log[512];
+    const size_t first = protocore_wal_record_encode(log, sizeof(log), 1, (const uint8_t *)"one", 3);
+    const size_t second = protocore_wal_record_encode(log + first, sizeof(log) - first, 2, (const uint8_t *)"two", 3);
+    for (uint32_t less = 1u; less <= WAL_RECORD_HEADER + 1u; less++)
+    {
+        EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = log + first + 12, .val = 0u - less, .width = MMGR_ENDIAN_32);
+        Collected c = {0};
+        TEST_ASSERT_EQUAL_size_t(first, protocore_wal_replay(log, first + second, collect, &c));
+        TEST_ASSERT_EQUAL_INT(1, c.n);
+        TEST_ASSERT_EQUAL_size_t(
+            0u, protocore_wal_record_encode(log + first, sizeof(log) - first, 2, (const uint8_t *)"two", 0u - less));
+    }
 }
 
 void test_encode_capacity_and_empty_payload(void)

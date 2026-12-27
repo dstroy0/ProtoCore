@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -82,11 +82,11 @@ uint32_t protocore_wal_crc32_final(uint32_t crc)
 
 size_t protocore_wal_record_encode(uint8_t *out, size_t cap, uint64_t seq, const uint8_t *payload, uint32_t len)
 {
-    size_t need = (size_t)WAL_RECORD_HEADER + len;
-    if (out == NULL || need > cap)
+    if (out == NULL || cap < WAL_RECORD_HEADER || len > cap - WAL_RECORD_HEADER)
     {
         return 0;
     }
+    const size_t need = (size_t)WAL_RECORD_HEADER + len;
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = out + 0, .val = WAL_MAGIC, .width = MMGR_ENDIAN_32);
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = out + 4, .val = seq, .width = MMGR_ENDIAN_64);
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = out + 12, .val = len, .width = MMGR_ENDIAN_32);
@@ -114,7 +114,8 @@ static embed_bool record_intact(const uint8_t *img, size_t len, size_t off, uint
     *plen = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 12, .width = MMGR_ENDIAN_32);
     const uint32_t crc_stored =
         (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = r + 16, .width = MMGR_ENDIAN_32);
-    if (off + (size_t)WAL_RECORD_HEADER + *plen > len)
+    // The caller found the header inside the image. A sum with the length of the record can wrap in 32 bits.
+    if (*plen > len - off - (size_t)WAL_RECORD_HEADER)
     {
         return EMBED_FALSE; // a truncated tail, from a power loss in the middle of a record
     }
