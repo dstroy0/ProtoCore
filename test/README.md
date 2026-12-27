@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **422 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **423 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -350,6 +350,7 @@ The native test matrix has **422 environments**, one for each feature. [`harness
 | `native_ptp_wire` | `PROTOCORE_ENABLE_PTP=1` | `unit/src/network_drivers/application/ptp/test_ptp` | PTPv2 message codec and slave clock math (network_drivers/application/ptp). |
 | `native_qpack_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_qpack` | QPACK field-section compression (network_drivers/presentation/http/http3/qpack, RFC 9204). |
 | `native_quic_conn` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/quic_conn/test_quic_conn` | QUIC v1 server connection engine (network_drivers/presentation/http/http3/quic_conn, RFC 9000 / RFC 9001). |
+| `native_quic_conn_pqc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_WORKER_TASK_STACK=16384` | `unit/src/network_drivers/presentation/http/http3/quic_conn/test_quic_conn` | The QUIC connection of native_quic_conn, with the key share of ML-KEM-768. |
 | `native_quic_crypto_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_crypto` | QUIC packet protection (network_drivers/presentation/http/http3/quic_crypto, RFC 9001 sec 5). |
 | `native_quic_frame_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_frame` | QUIC frame coding (network_drivers/presentation/http/http3/quic_frame, RFC 9000 sec 19). |
 | `native_quic_packet_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_packet` | QUIC packet headers and packet-number coding (network_drivers/presentation/http/http3/quic_packet, RFC 9000 sec 17). |
@@ -392,10 +393,10 @@ The native test matrix has **422 environments**, one for each feature. [`harness
 | `native_security_totp` | `PROTOCORE_ENABLE_TOTP=1` | `unit/src/services/security/totp/test_totp` | One-time passwords (services/security/totp). |
 | `native_sen0192` | `PROTOCORE_ENABLE_SEN0192=1` | `unit/src/server/peripherals/sen0192/test_sen0192` | SEN0192 microwave motion sensor presence state machine (server/peripherals/sen0192). |
 | `native_senml_pack` | `PROTOCORE_ENABLE_SENML=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_CBOR=1` | `unit/src/services/iot/senml/test_senml` | SenML Pack builders and Record resolver (services/iot/senml), RFC 8428. |
-| `native_sep2` | `PROTOCORE_ENABLE_SEP2=1` | `unit/src/services/energy/sep2/test_sep2` | IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_sep2` | `PROTOCORE_ENABLE_SEP2=1` | `unit/src/services/energy/sep2/test_sep2` | IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped. |
 | `native_sercos` | `PROTOCORE_ENABLE_SERCOS=1` | `unit/src/services/fieldbus/sercos/test_sercos` | SERCOS III telegram + IDN codec (services/fieldbus/sercos). |
 | `native_session` | default | `unit/src/network_drivers/session/test_session` | test_session against the native_stack_l46 stack. |
 | `native_sftp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_MNT_RAM_FILES=24` | `unit/src/network_drivers/application/sftp/test_sftp_server` | The SFTP version 3 server (application/sftp/ssh_sftp.c) on a real SSH session channel. |
@@ -495,10 +496,10 @@ The native test matrix has **422 environments**, one for each feature. [`harness
 | `native_utf8` | default | `unit/src/shared/utf8/test_utf8` | UTF-8 well-formedness (shared/utf8). |
 | `native_utmc_xml` | `PROTOCORE_ENABLE_UTMC=1` | `unit/src/services/transportation/utmc/test_utmc` | UTMC common-database codec (services/transportation/utmc): the UTMCRequest and UTMCResponse documents, the quality flag, and the request-id parse. |
 | `native_vl53l0x` | `PROTOCORE_ENABLE_VL53L0X=1` | `unit/src/server/peripherals/vl53l0x/test_vl53l0x` | VL53L0X time-of-flight range sensor (server/peripherals/vl53l0x). |
-| `native_vxi11` | `PROTOCORE_ENABLE_VXI11=1` | `unit/src/services/instrumentation/vxi11/test_vxi11` | VXI-11 (TCP/IP Instrument Protocol) codec over ONC RPC / XDR (services/instrumentation/vxi11). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_vxi11` | `PROTOCORE_ENABLE_VXI11=1` | `unit/src/services/instrumentation/vxi11/test_vxi11` | VXI-11 (TCP/IP Instrument Protocol) codec over ONC RPC / XDR (services/instrumentation/vxi11). |
 | `native_wal` | `PROTOCORE_ENABLE_WAL=1` | `unit/src/services/storage/wal/wal/test_wal`, `unit/src/services/storage/wal/wal_store/test_wal_store` | Write-ahead store for atomic buffer-to-flash storage (services/storage/wal). |
 | `native_wamp` | `PROTOCORE_ENABLE_WAMP=1`, `PROTOCORE_ENABLE_JSON=1` | `unit/src/services/iot/wamp/test_wamp` | WAMP messaging codec (services/iot/wamp). |
 | `native_wave_wsmp` | `PROTOCORE_ENABLE_WAVE=1` | `unit/src/services/transportation/wave/test_wave` | IEEE 1609 WAVE codec (services/transportation/wave). |

@@ -7945,6 +7945,37 @@ protocore_env(native_quic_conn
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The QUIC connection of native_quic_conn, with the key share of ML-KEM-768.
+protocore_env(native_quic_conn_pqc
+  SUITE unit/src/network_drivers/presentation/http/http3/quic_conn/test_quic_conn
+  SOURCES
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/key_schedule/key_schedule.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_msg/tls13_msg.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_tp/quic_tp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_varint/quic_varint.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
+  DEFINES
+    "PROTOCORE_ENABLE_HTTP3=1"
+    "PROTOCORE_ENABLE_TLS_RPK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_ENABLE_PQC_KEX=1"
+    "PROTOCORE_WORKER_TASK_STACK=16384"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # QUIC packet protection (network_drivers/presentation/http/http3/quic_crypto, RFC 9001 sec 5).
 protocore_env(native_quic_crypto_rfc
   SUITE unit/src/network_drivers/presentation/http/http3/test_quic_crypto

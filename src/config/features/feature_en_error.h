@@ -839,9 +839,12 @@
 // 13568 bytes, a record of 88 for each stream, and in each packet number space a record of 16 for each packet in
 // flight. The QuicTls inside it carries ks_store (TLS13_KS_BORROW) and two transcript contexts (TLS13_TRANSCRIPT_BORROW
 // each). Thus it tracks both. Proved against sizeof(QuicConnCtx) by a static_assert in quic_conn.c.
+//
+// The key share of ML-KEM-768 makes the context larger by 2288 bytes.
 #ifndef PROTOCORE_QUIC_CONN_CTX_BORROW
 #define PROTOCORE_QUIC_CONN_CTX_BORROW                                                                                 \
-    (13600u + (size_t)PROTOCORE_QUIC_MAX_STREAMS * 88u + 3u * (size_t)PROTOCORE_QUIC_INFLIGHT * 16u)
+    (13600u + (PROTOCORE_ENABLE_PQC_KEX ? 2304u : 0u) + (size_t)PROTOCORE_QUIC_MAX_STREAMS * 88u +                     \
+     3u * (size_t)PROTOCORE_QUIC_INFLIGHT * 16u)
 #endif
 
 // The load of the RSA host key of SSH: the private exponent for the life of the program, and the DER during its parse.

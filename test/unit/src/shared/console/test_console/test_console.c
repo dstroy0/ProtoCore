@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the console line (shared/console/console.h) and for the fields that stand for each printf
@@ -8,6 +8,7 @@
 // oracle. For each conversion and each value below, the field writes the same octets that snprintf writes. A test may
 // call the C library, and the library under test does not.
 
+#include "cellularum_laboro/cellularum_laboro.h" // cellul.eq: the compare with the text of the oracle
 #include "shared/console/console.h"
 
 #include <math.h>  // fabs, floor, pow: where the contract of fixed departs from %f

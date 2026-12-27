@@ -4478,6 +4478,32 @@
         "pre:test/gen_test_runners.py"
       ]
     },
+    "native_quic_conn_pqc": {
+      "desc": "The QUIC connection of native_quic_conn, with the key share of ML-KEM-768. The context of the connection is larger then.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_HTTP3=1",
+        "-DPROTOCORE_ENABLE_TLS_RPK=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_PQC_KEX=1",
+        "-DPROTOCORE_WORKER_TASK_STACK=16384"
+      ],
+      "src": [
+        "+<network_drivers/presentation/http/http3/quic_tls/quic_tls.c>",
+        "+<network_drivers/tls/key_schedule/key_schedule.c>",
+        "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
+        "+<network_drivers/presentation/http/http3/quic_tp/quic_tp.c>",
+        "+<network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c>",
+        "+<network_drivers/presentation/http/http3/quic_packet/quic_packet.c>",
+        "+<network_drivers/presentation/http/http3/quic_frame/quic_frame.c>",
+        "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
+      ],
+      "tests": [
+        "unit/src/network_drivers/presentation/http/http3/quic_conn/test_quic_conn"
+      ]
+    },
     "native_quic_conn": {
       "desc": "QUIC v1 server connection engine (network_drivers/presentation/http/http3/quic_conn, RFC 9000\n/ RFC 9001). The suite covers the test acts as a QUIC client - builds real Initial / Handshake / 1-RTT packets and\ndrives a server QuicConn through a full handshake (per-level AEAD, CRYPTO reassembly, ACKs,\ncoalescing, HANDSHAKE_DONE) and a 1-RTT request/response stream exchange.",
       "flags": [

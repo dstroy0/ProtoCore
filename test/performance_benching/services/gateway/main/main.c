@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the radio / wireless gateway bridge (server/net/gateway):
@@ -76,15 +76,18 @@ void dbench_run(void)
         volatile embed_bool sinkb = EMBED_FALSE;
         volatile uint16_t sink16 = 0;
         DBENCH_OP("protocore_gateway_uplink (publish)", 50000,
-                  sinkb = protocore_gateway_uplink(0, 0x42, up_payload, sizeof(up_payload), -50));
+                  sinkb =
+                      protocore_gateway_uplink(protocore_gateway_span(), 0, 0x42, up_payload, sizeof(up_payload), -50));
         // Fail-closed reject: port 9 was never registered. Thus find_port() walks the whole table and
         // the frame is dropped + counted, never published (see test_uplink_unknown_port_drops()).
         DBENCH_OP("protocore_gateway_uplink (drop:port)", 50000,
-                  sinkb = protocore_gateway_uplink(9, 0x42, up_payload, sizeof(up_payload), -50));
-        DBENCH_OP("protocore_gateway_downlink (tx)", 50000,
-                  sinkb = protocore_gateway_downlink(1, 0x10, down_payload, sizeof(down_payload)));
+                  sinkb =
+                      protocore_gateway_uplink(protocore_gateway_span(), 9, 0x42, up_payload, sizeof(up_payload), -50));
+        DBENCH_OP(
+            "protocore_gateway_downlink (tx)", 50000,
+            sinkb = protocore_gateway_downlink(protocore_gateway_span(), 1, 0x10, down_payload, sizeof(down_payload)));
         DBENCH_OP("protocore_gateway_topic (format)", 100000,
-                  sink16 = protocore_gateway_topic(&topic_msg, topic_buf, sizeof(topic_buf)));
+                  sink16 = protocore_gateway_topic(protocore_gateway_span(), &topic_msg, topic_buf, sizeof(topic_buf)));
         (void)sinkb;
         (void)sink16;
         DBENCH_DONE();
