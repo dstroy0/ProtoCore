@@ -13,7 +13,9 @@ The ceiling of a loop is in the source where the loop counts from a start to a l
 needs a line in tools/ci_tooling/trace/ceilings.txt:
 
 ```
-[loop]   PATH:FUNCTION:N CEILING REASON    the Nth loop of a function, and the most times that its body runs
+[loop]   PATH:FUNCTION:N CEILING REASON    the Nth loop of a function, and the most times that its body runs. A
+                                           ceiling NAME=EXPRESSION has the name in a formula, and turns.py
+                                           computes the expression in front of the loop
 [wait]   PATH:FUNCTION:N LIMIT REASON      a loop that ends at a limit of the one monotonic clock, in milliseconds
 [open]   PATH:FUNCTION                     an entry with no formula yet. --write writes this list
 ```
@@ -61,6 +63,7 @@ PLAIN = [
     "-fno-ipa-cp",
     "-fno-ipa-sra",
     "-fno-partial-inlining",
+    "-fno-stack-clash-protection",
     "-fno-reorder-blocks-and-partition",
     "-fno-jump-tables",
     "-fno-unroll-loops",
@@ -183,12 +186,13 @@ def groups_of(nodes, edges):
     return out
 
 
-def longest(nodes, edges, entries, cost, loop):
-    """The most that a way through @p nodes costs, from any of @p entries.
+def longest(nodes, edges, entries, cost, names, turns):
+    """(the most that a way through @p nodes costs from any of @p entries, the source loops of the circles in it).
 
-    @p cost gives the cost of a block. @p loop gives the cost of a loop. It takes the edges that go back to the start of the
-    loop, and the cost of one turn."""
-    after = {}
+    @p cost gives the cost of a block. @p names gives the source loops of a circle of blocks. It takes the blocks, and the
+    loops of the circles inside it. @p turns gives the cost of all turns. It takes the loops and the cost of one turn.
+    """
+    after, claimed = {}, set()
     for group in groups_of(nodes, edges):
         member = next(iter(group))
         if len(group) == 1 and member not in edges[member]:
@@ -196,13 +200,15 @@ def longest(nodes, edges, entries, cost, loop):
             continue
         heads = {one for one in group if one in entries or any(one in edges[other] for other in nodes - group)}
         heads = heads or {min(group)}
-        back = sorted((one, head) for head in heads for one in group if head in edges[one])
         inside = {one: edges[one] - heads for one in group}
-        whole = loop(back, longest(group, inside, heads, cost, loop)).times(len(heads))
+        once, inner = longest(group, inside, heads, cost, names, turns)
+        found = names(group, inner)
+        claimed |= inner | set(found)
+        whole = turns(found, once).times(len(heads))
         beyond = most(after[other] for one in group for other in edges[one] & nodes if other not in group)
         for one in group:
             after[one] = whole.plus(beyond)
-    return most(after[one] for one in entries)
+    return most(after[one] for one in entries), claimed
 
 
 # --- the loops of the source ------------------------------------------------------------------------------------------
@@ -226,8 +232,23 @@ def spread(text, mark):
     return out + [text[start:]]
 
 
+def down_from(counter, first, condition, step):
+    """The ceiling of a counter that goes down to zero, or None. @p first is its start."""
+    limit = re.match(r"^\s*%s\s*(>=|>)\s*0[uU]?\s*$" % counter, condition)
+    fall = re.match(r"^(?:%s\s*--|--\s*%s|%s\s*-=\s*(\d+)[uU]?)$" % ((counter,) * 3), step)
+    start = re.match(r"^(?:\(\w+\)\s*)?(\(?%s\)?|\d+)[uU]?(?:\s*-\s*(\d+)[uU]?)?$" % NAME, first)
+    if not limit or not fall or not start or start.group(1).count("(") != start.group(1).count(")"):
+        return None
+    below, by = int(start.group(2) or 0), int(fall.group(1) or 1)
+    if start.group(1).isdigit():
+        top = int(start.group(1)) - below
+        return str(top // by + 1 if limit.group(1) == ">=" else (top + by - 1) // by)
+    # With no number for the start, each turn takes one or more. A start of n - 1 that goes to 0 is n turns.
+    return start.group(1) if below or limit.group(1) == ">" else "(%s + 1)" % start.group(1)
+
+
 def ceiling_of(head):
-    """The ceiling that the head of a `for` states, or None: a counter from a start up to a limit, one or more each turn."""
+    """The ceiling that the head of a `for` states, or None: a counter from a start up to a limit or down to zero."""
     parts = spread(head, ";")
     if len(parts) != 3:
         return None
@@ -235,6 +256,12 @@ def ceiling_of(head):
     if not start:
         return None
     counter, first, step = re.escape(start.group(1)), start.group(2).strip(), parts[2].strip()
+    down = down_from(counter, first, parts[1], step)
+    if down:
+        return down
+    # A start below zero has more turns than the limit says.
+    if "-" in first:
+        return None
     if not re.match(r"^(?:%s\s*\+\+|\+\+\s*%s|%s\s*\+=\s*(?:\d+[uU]?|[A-Z_][A-Z0-9_]*))$" % ((counter,) * 3), step):
         return None
     for condition in spread(parts[1], "&&"):
@@ -261,10 +288,13 @@ def close_of(text, at, opening, closing):
     return len(text)
 
 
-def loops_in(text):
-    """(first line, last line) of each loop of a source, in its order. A loop of a macro is on the lines of the macro."""
-    flat = tracecode.bare(text)
-    flat = re.sub(r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", lambda m: "~" * len(m.group(0)), flat)
+Spot = collections.namedtuple("Spot", "start body end")
+HIDDEN = re.compile(r"/\*.*?\*/|//[^\n]*|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.S)
+
+
+def spots_in(text):
+    """The place of each loop of a source, in its order: its word, its body, and what is behind it."""
+    flat = HIDDEN.sub(lambda m: re.sub(r"[^\n]", " " if m.group(0)[0] == "/" else "~", m.group(0)), text)
     out, used = [], set()
     for word in LOOP.finditer(flat):
         if word.start() in used:
@@ -280,8 +310,13 @@ def loops_in(text):
             if tail:
                 used.add(tail.end() - len("while"))
                 end = close_of(flat, flat.find("(", tail.end()), "(", ")")
-        out.append((flat.count("\n", 0, word.start()) + 1, flat.count("\n", 0, end) + 1))
+        out.append(Spot(word.start(), body, end))
     return out
+
+
+def loops_in(text):
+    """(first line, last line) of each loop of a source, in its order. A loop of a macro is on the lines of the macro."""
+    return [(text.count("\n", 0, one.start) + 1, text.count("\n", 0, one.end) + 1) for one in spots_in(text)]
 
 
 class Sources:
@@ -318,7 +353,7 @@ class Sources:
         return "%s:%s" % (path, item.name if item else "?")
 
     def loop(self, place):
-        """(the name PATH:FUNCTION:N, the ceiling in the source) of the innermost loop with this line, or None."""
+        """(PATH:FUNCTION:N, the ceiling in the source, the first and the last line) of the innermost loop of a line."""
         path, line = place
         _, loops, heads = self.of(path)
         around = [one for one in loops if one[0] <= line <= one[1]]
@@ -327,7 +362,7 @@ class Sources:
         inner, item = max(around), self.item(path, line)
         first = item.first if item else 1
         order = [one for one in loops if first <= one[0]].index(inner) + 1
-        return "%s:%s:%d" % (path, item.name if item else "?", order), heads[loops.index(inner)]
+        return "%s:%s:%d" % (path, item.name if item else "?", order), heads[loops.index(inner)], inner
 
     def names(self, path, function):
         """[(PATH:FUNCTION:N, the ceiling in the source)] of one function."""
@@ -344,10 +379,17 @@ def heads_in(text):
     """The ceiling of each loop of loops_in that the source states, or None."""
     flat = tracecode.bare(text)
     out = []
-    for first, _ in loops_in(text):
+    for first, last in loops_in(text):
         lines = flat.split("\n")
         rest = "\n".join(lines[first - 1 :])
         word = LOOP.search(rest)
+        if (
+            word
+            and word.group(1) == "do"
+            and re.search(r"while\s*\(\s*0\s*\)$", "\n".join(lines[first - 1 : last]).rstrip(" ;\\"))
+        ):
+            out.append("0")
+            continue
         opened = rest.find("(", word.end()) if word and word.group(1) == "for" else -1
         out.append(
             ceiling_of(" ".join(rest[opened + 1 : close_of(rest, opened, "(", ")") - 1].split()))
@@ -375,39 +417,49 @@ class Costs:
         """The body of a function: the one of the same object first, and then the one with that name in the program."""
         return self.bodies.get((unit, name)) or self.bodies.get(("", name))
 
-    def ceiling(self, step):
-        """(kind, ceiling) of the loop that a step turns."""
-        found = self.sources.loop(step.place) if step.place else None
-        if found is None:
-            raise Missing("a loop that no loop of the source gives, at %s" % shown(step.place))
-        name, stated = found
-        if name in self.register["wait"]:
-            return name, "wait", self.register["wait"][name]
-        if name in self.register["loop"]:
-            return name, "loop", self.register["loop"][name]
-        if stated is None:
-            raise Missing("[loop] " + name)
-        return name, "loop", stated
+    def owners(self, steps, claimed):
+        """[(name, ceiling in the source)] of the source loops that a circle of instructions can be.
 
-    def loop(self, back, once):
-        """The cost of a loop. @p back is the last step of each block that goes back to its start, and @p once is the cost
-        of one turn. The start of a loop runs one time more than its body. A wait ends in the turn after its limit."""
-        found = {}
+        Each line gives its innermost loop. A loop that a circle inside this one has goes from the list. The end of an
+        inner loop can go to the start of the outer one. A line can thus be of the wrong loop, and the list then keeps the
+        outermost loop too. A loop too many makes the formula larger, and never too small."""
+        own = {}
+        for step in steps:
+            found = self.sources.loop(step.place) if step.place else None
+            if found:
+                own[found[0]] = found[1:]
+
+        def outermost(name):
+            path, (first, last) = name.split(":")[0], own[name][1]
+            return not any(
+                other != name and other.split(":")[0] == path and own[other][1][0] <= first and last <= own[other][1][1]
+                for other in own
+            )
+
+        left = {name for name in own if name not in claimed}
+        if not any(outermost(name) for name in left):
+            left |= {name for name in own if outermost(name)}
+        return {name: own[name][0] for name in sorted(left)}
+
+    def turns(self, found, once, where):
+        """The cost of a loop from the cost of one turn. The start of a loop runs one time more than its body. A wait ends
+        in the turn after its limit."""
+        if not found:
+            raise Missing("a loop that no loop of the source gives, at %s" % shown(where))
         why = []
-        for step in back:
-            try:
-                name, kind, ceiling = self.ceiling(step)
-                found[name] = (kind, ceiling)
-            except Missing as one:
-                why.append(str(one))
-        if why:
-            raise Missing("; ".join(why))
-        for kind, ceiling in found.values():
+        for name, stated in found.items():
+            wait = self.register["wait"].get(name)
+            ceiling = wait or self.register["loop"].get(name, stated or "").partition("=")[0]
+            if not ceiling:
+                why.append("[loop] " + name)
+                continue
             number = int(ceiling.rstrip("uUlL")) if re.fullmatch(r"\d+[uUlL]*", ceiling) else ceiling
-            if kind == "wait":
+            if wait:
                 once = once.times(2).plus(Cost({(WAIT, ()): 1}).times(number))
             else:
                 once = once.times(number).plus(once)
+        if why:
+            raise Missing("; ".join(why))
         return once
 
     def called(self, step, unit):
@@ -449,10 +501,13 @@ class Costs:
                         whole = whole.plus(kept(lambda step=step: self.called(step, body.unit)))
                 return whole
 
-            def loop(back, once):
-                return kept(lambda: self.loop([blocks[one][-1] for one, _ in back], once))
+            def names(group, claimed):
+                return self.owners([step for block in group for step in blocks[block]], claimed)
 
-            whole = longest(set(blocks), edges, {first}, cost, loop)
+            def turns(found, once):
+                return kept(lambda: self.turns(found, once, body.steps[0].place))
+
+            whole, _ = longest(set(blocks), edges, {first}, cost, names, turns)
             if problems:
                 raise Missing("; ".join(sorted({part for one in problems for part in one.split("; ")})))
             self.known[key] = whole
@@ -639,6 +694,7 @@ extern int outside(int value);
 int planted_line(int a) { return a + 1; }
 int planted_loop(const int *row) { int sum = 0; for (int i = 0; i < PLANTED_MAX; i++) { sum += outside(row[i]); } return sum; }
 int planted_nest(int n) { int sum = 0; for (int i = 0; i < PLANTED_MAX; i++) { for (int k = 0; k < n; k++) { sum += outside(k); } } return sum; }
+int planted_last(int n) { int k = 0; int i = 0; while (i < PLANTED_MAX) { i++; k = 0; while (k < n) { k++; outside(k); } } return i; }
 int planted_most(int a) { if (a) { outside(1); outside(2); outside(3); } else { outside(4); } return a; }
 int planted_while(int a) { while (outside(a)) { a++; } return a; }
 int planted_self(int a) { if (a) { return 1 + planted_self(planted_self(a - 1)); } return 0; }
@@ -648,6 +704,7 @@ ANSWERS = (
     ("planted_line", r"^\d+$"),
     ("planted_loop", r"^\d+ \+ \d+\*PLANTED_MAX \+ (?:outside \+ )?PLANTED_MAX\*outside$"),
     ("planted_nest", r"^\d+ \+ .*\bPLANTED_MAX\*n\*outside\b"),
+    ("planted_last", r"^\d+ \+ .*\bPLANTED_MAX\*n\*outside\b"),
     ("planted_most", r"^\d+ \+ 3\*outside$"),
     ("planted_while", r"^missing \[loop\] src/planted\.c:planted_while:1$"),
     ("planted_self", r"^missing planted_self calls itself$"),
@@ -660,6 +717,8 @@ RUNS = (
     ("planted_loop", (None,), {"PLANTED_MAX": 5}),
     ("planted_nest", (7,), {"PLANTED_MAX": 5, "n": 7}),
     ("planted_nest", (0,), {"PLANTED_MAX": 5, "n": 0}),
+    ("planted_last", (3,), {"PLANTED_MAX": 5, "n": 3}),
+    ("planted_last", (60,), {"PLANTED_MAX": 5, "n": 60}),
     ("planted_most", (1,), {}),
     ("planted_most", (0,), {}),
 )
@@ -744,7 +803,9 @@ def prove(out):
     )
     bodies = read_host(machine.verify.objdump_name(), target, "src/planted.c", root)
     bodies.update({("", name): body for (_, name), body in bodies.items()})
-    costs = Costs(bodies, Sources(root), {part: {} for part in PARTS}, {})
+    register = {part: {} for part in PARTS}
+    register["loop"] = {"src/planted.c:planted_last:1": "PLANTED_MAX", "src/planted.c:planted_last:2": "n"}
+    costs = Costs(bodies, Sources(root), register, {})
     wrong = []
     for name, answer in ANSWERS:
         try:
@@ -775,7 +836,7 @@ def read_register(text):
         elif part == "open":
             values[part][line] = ""
         else:
-            words = re.match(r"(\S+) (\((?:[^()]|\([^()]*\))*\)|\S+) (\S.*)$", line)
+            words = re.match(r"(\S+) ((?:\w+=)?\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\S+) (\S.*)$", line)
             if not words:
                 raise SystemExit("ceilings.txt: [%s] %s has no ceiling or no reason" % (part, line))
             values[part][words.group(1)] = words.group(2)
@@ -884,7 +945,8 @@ def rows_of(costs, sources, entries):
         loops = []
         for loop, stated in sources.names(path, name):
             part = next((one for one in ("wait", "loop") if loop in costs.register[one]), None)
-            ceiling = costs.register[part][loop] + (" ms" if part == "wait" else "") if part else stated or "?"
+            ceiling = costs.register[part][loop].partition("=")[0] if part else stated or "?"
+            ceiling += " ms" if part == "wait" else ""
             loops.append("%s: %s" % (loop.rpartition(":")[2], ceiling))
         try:
             formula, why = costs.of(name, path).shown(), circles.get(name, "")

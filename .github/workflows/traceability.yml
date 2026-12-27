@@ -37,6 +37,7 @@ jobs:
           python3 tools/ci_tooling/trace/test_trace_source.py
           python3 tools/ci_tooling/trace/test_machine.py
           python3 tools/ci_tooling/trace/test_wcet.py
+          python3 tools/ci_tooling/trace/test_turns.py
 
       - name: Check that each quotation has the words of its document
         run: python3 -m tools.ci_tooling.trace.quotes
@@ -162,3 +163,50 @@ jobs:
       - name: Prove that the comparison names a case that fails in one build alone
         if: matrix.part == 0
         run: python3 -m tools.ci_tooling.trace.machine prove-behavior build/gcc build/clang
+
+  # The tests run with a counter in each loop. A loop with more turns than its ceiling ends the test with its name.
+  turns:
+    name: turns ${{ matrix.part }}
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install Ninja and PlatformIO
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ninja-build
+          pip install --upgrade platformio
+
+      - name: Prepare a copy of the tree with the counters
+        run: |
+          python3 test/harness.py libs
+          git ls-files 'test/**/test_*.c' | xargs -n1 dirname | sort -u | xargs python3 test/harness.py runners gen
+          cp -r "$PWD" "$RUNNER_TEMP/copy"
+          python3 -m tools.ci_tooling.trace.turns "$RUNNER_TEMP/copy"
+          cmake -S "$RUNNER_TEMP/copy/test" -B build/turns -G Ninja "-DCMAKE_C_FLAGS=-include $RUNNER_TEMP/copy/turns.h"
+
+      - name: Build a sixth of the test programs
+        run: |
+          ninja -C build/turns -t targets all | sed -n 's#^\(env/native[^:]*\): .*#\1#p' | sort -u |
+              awk -v part=${{ matrix.part }} 'NR % 6 == part' > programs.txt
+          test -s programs.txt
+          xargs ninja -C build/turns < programs.txt
+
+      - name: Run them
+        run: python3 -m tools.ci_tooling.trace.turns --run build/turns programs.txt
+
+      # This writes in the copy again. Thus it is the last step.
+      - name: Prove that a ceiling that is too small ends a test
+        if: matrix.part == 0
+        run: |
+          rm -r "$RUNNER_TEMP/copy/src" && cp -r src "$RUNNER_TEMP/copy/src"
+          python3 -m tools.ci_tooling.trace.turns "$RUNNER_TEMP/copy" --prove
+          ninja -C build/turns env/native_utf8
+          echo env/native_utf8 > one.txt
+          ! python3 -m tools.ci_tooling.trace.turns --run build/turns one.txt

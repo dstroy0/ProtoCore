@@ -2,31 +2,430 @@
 # the rules. src/a.c:run:2 is the second loop of the function run.
 #
 # A person writes these parts:
-# [loop]   PATH:FUNCTION:N CEILING REASON    the most times that the body of the loop runs: a macro, or a length by name
+# [loop]   PATH:FUNCTION:N CEILING REASON    the most times that the body of the loop runs: a macro, or a length by name.
+#                                            NAME=EXPRESSION gives a name to a length that C has to compute
 # [wait]   PATH:FUNCTION:N LIMIT REASON      a loop that ends at a limit of the monotonic clock, in milliseconds
 #
 # --write writes this part:
 # [open]   PATH:FUNCTION                     an entry with no formula yet
 
 [loop]
+src/crypto/pqc/xmss/xmss.c:protocore_xmss_ltree:1 8 each turn halves the count of nodes, and the largest tree has 131 of them
+src/crypto/pqc/xmss/xmss.c:protocore_xmss_ltree:2 (nodes/2u) the head of the loop has this limit
+src/crypto/pqc/xmss/xmss.c:xmss_wots_key:1 (2u*param->n+PROTOCORE_XMSS_LEN2) the head of the loop has this limit
+src/network_drivers/application/dns/dns_server/dns_server.c:table_find:1 PROTOCORE_DNS_SERVER_MAX_RECORDS the count is of the rows of that table
+src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_decode:1 (PROTOCORE_DNS_PTR_HOPS+DNS_DOTTED_MAX/2+2) a turn takes a pointer, or a label with two octets or more of the output
+src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_encode:1 name_length=(__builtin_strlen(dotted)+1u) each turn takes one octet or more of the input
+src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_encode:2 name_length=__builtin_strlen(dotted) each turn takes one octet or more of the input
+src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_eq:1 name_length=__builtin_strlen(a) each turn takes one octet or more of the input
+src/network_drivers/application/nts/nts.c:protocore_nts_ke_parse:1 (len/4) each turn takes a head of that size or more
+src/network_drivers/application/scp/scp/scp.c:protocore_scp_parse_cline:1 len each turn takes one octet or more of the input
+src/network_drivers/application/scp/scp/scp.c:protocore_scp_parse_cline:2 len each turn takes one octet or more of the input
+src/network_drivers/application/scp/scp/scp.c:protocore_scp_parse_cline:3 len each turn takes one octet or more of the input
+src/network_drivers/application/scp/scp/scp.c:protocore_scp_parse_cmd:1 cmd_len each turn takes one octet or more of the input
+src/network_drivers/application/scp/scp/scp.c:protocore_scp_parse_cmd:2 cmd_len each turn takes one octet or more of the input
+src/network_drivers/application/scp/scp/scp.c:protocore_scp_parse_cmd:3 cmd_len each turn takes one octet or more of the input
+src/network_drivers/application/sftp/ssh_sftp/ssh_sftp.c:free_all_handles:1 PROTOCORE_SFTP_MAX_HANDLES each turn clears one bit of the word
+src/network_drivers/application/smb/ntlm/ntlm.c:protocore_ntlm_set_mic_flag:1 (ti_len/4) each turn takes a head of that size or more
+src/network_drivers/application/smb/smb_client/smb_client.c:cipher_to_front:1 PROTOCORE_SMB2_MAX_OFFER_CIPHERS the count is of the rows of that table
+src/network_drivers/application/smb/smb_client/smb_client.c:find_av_timestamp:1 (ti_len/4) each turn takes a head of that size or more
+src/network_drivers/application/smb/smb_client/smb_client.c:protocore_smb_client_smb_read:1 (cap/chunk_max+1) a short part ends the loop
+src/network_drivers/application/smb/smb_client/smb_client.c:protocore_smb_client_smb_write:1 len each turn writes one octet or more
+src/network_drivers/application/smb/smb_client/smb_client.c:read_exact:1 n each turn reads one octet or more
+src/network_drivers/application/smb/spnego/spnego.c:protocore_spnego_parse_response:1 (len/2+1) each turn takes two octets or more, and a cut item ends the loop
+src/network_drivers/application/webdav/webdav.c:dav_lock_path_len:1 PROTOCORE_FILESYSTEM_PATH_MAX each turn takes one octet or more of the input
+src/network_drivers/application/webdav/webdav.c:doc_escaped:1 rest each turn takes one octet or more of the input
+src/network_drivers/application/webdav/webdav.c:protocore_webdav_proppatch_ms:1 body_len each turn takes one octet or more of the input
+src/network_drivers/datalink/roaming/roaming.c:protocore_roam_parse_neighbor_report:1 (len/2) each turn takes a head of that size or more
+src/network_drivers/datalink/rsn/rsn.c:protocore_rsn_find:1 (len/2) each turn takes a head of that size or more
+src/network_drivers/datalink/rsn/rsn.c:rsn_before:1 len each turn takes one octet or more of the input
+src/network_drivers/datalink/rsn/rsn.c:rsn_key_data_read:1 (len/2) each turn takes a head of that size or more
+src/network_drivers/datalink/rsn/rsn.c:rsn_pairwise_make:1 (sizeof(RsnPairwise)/IDEMIP_SHA1_LEN+1) each turn takes a whole part, and the last turn takes the rest
+src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:protocore_rsn_unwrap:1 (UNWRAP_STEPS*halves) the head of the loop has this limit
+src/network_drivers/presentation/codec/base64/base64.c:protocore_base64_encode:1 (src_len/3) each turn takes three octets
+src/network_drivers/presentation/codec/base64/base64.c:protocore_base64_url_encode:1 text_length=__builtin_strlen(dst) each turn takes one octet or more of the input
+src/network_drivers/presentation/codec/deflate/deflate/deflate.c:longest_match:1 PROTOCORE_MAX_CHAIN the head of the loop has this limit
+src/network_drivers/presentation/codec/deflate/deflate/deflate.c:longest_match:2 PROTOCORE_MAX_MATCH the head of the loop has this limit
+src/network_drivers/presentation/codec/deflate/deflate/deflate.c:protocore_deflate_raw:2 src_len each turn takes one octet or more of the input
+src/network_drivers/presentation/codec/deflate/deflate/deflate.c:protocore_deflate_raw:3 PROTOCORE_MAX_MATCH the longest match has that length
+src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c:protocore_rfc1951_build_fixed:1 144 the code has this many symbols of that length
+src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c:protocore_rfc1951_build_fixed:2 112 the code has this many symbols of that length
+src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c:protocore_rfc1951_build_fixed:3 24 the code has this many symbols of that length
+src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c:protocore_rfc1951_build_fixed:4 8 the code has this many symbols of that length
+src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c:protocore_rfc1951_emit_match:1 28 the head of the loop has this limit
+src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c:protocore_rfc1951_emit_match:2 29 the head of the loop has this limit
+src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c:protocore_hpack_prim_decode_int:1 6 five turns take seven bits each, and the sixth ends the loop
+src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c:protocore_hpack_prim_encode_int:1 4 each turn takes one digit or group of a 32-bit number
+src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c:protocore_hpack_prim_huff_encode:2 4 a code has 30 bits or less, and 7 bits can be there before it
+src/network_drivers/presentation/codec/inflate/inflate.c:bits:1 2 no field has more than 13 bits, and a turn takes 8
+src/network_drivers/presentation/codec/inflate/inflate.c:codes:1 (s->outcap-s->outcnt+1) each turn puts one octet or more into the output, and a full output ends the loop
+src/network_drivers/presentation/codec/inflate/inflate.c:dynamic:2 19 the head of the loop has this limit
+src/network_drivers/presentation/codec/inflate/inflate.c:dynamic:3 (nlen+ndist) each turn gives one length or more
+src/network_drivers/presentation/codec/inflate/inflate.c:dynamic:4 138 a repeat code gives 138 lengths or less
+src/network_drivers/presentation/codec/inflate/inflate.c:fixed:1 144 the code has this many symbols of that length
+src/network_drivers/presentation/codec/inflate/inflate.c:fixed:2 112 the code has this many symbols of that length
+src/network_drivers/presentation/codec/inflate/inflate.c:fixed:3 24 the code has this many symbols of that length
+src/network_drivers/presentation/codec/inflate/inflate.c:fixed:4 8 the code has this many symbols of that length
+src/network_drivers/presentation/codec/inflate/inflate.c:protocore_inflate_raw:1 (s.inlen*8/3+1) each block takes three bits or more
+src/network_drivers/presentation/codec/json/json.c:json_copy_string:1 cap each turn puts one octet or more into the output, and a full output ends the loop
+src/network_drivers/presentation/codec/json/json.c:json_find_value:1 room=(text_room(value)+1u) each turn takes one octet or more of the input
+src/network_drivers/presentation/codec/json/json.c:json_name:1 room=(text_room(text)+1u) each turn takes one octet or more of the input
+src/network_drivers/presentation/codec/json/json.c:skip_string:1 room=(text_room(text)+1u) each turn takes one octet or more of the input
+src/network_drivers/presentation/codec/json/json.c:skip_value:1 room=(text_room(text)+1u) each turn takes one octet or more of the input
+src/network_drivers/presentation/codec/multipart/multipart.c:mem_find:1 (hlen+1u) each turn takes one octet or more of the input
+src/network_drivers/presentation/codec/multipart/multipart.c:protocore_multipart_parse:1 MAX_BOUNDARY_LEN the head of the loop has this limit
+src/network_drivers/presentation/codec/multipart/multipart.c:protocore_multipart_parse:2 MAX_MULTIPART_PARTS each turn adds a part or ends the loop
+src/network_drivers/presentation/codec/multipart/multipart.c:protocore_multipart_parse:3 body_length=((size_t)(end-pos)/2u+1u) each turn takes two octets or more, and a cut item ends the loop
+src/network_drivers/presentation/http/auth/auth.c:digest_field:1 hdr_cap each turn takes one octet or more of the input
+src/network_drivers/presentation/http/auth/auth.c:digest_field:2 hdr_cap each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http.c:protocore_http_match_path_params:1 path_length=__builtin_strlen(path) each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http.c:protocore_http_match_path_params:2 route_length=__builtin_strlen(route) each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http.c:protocore_http_match_path_params:3 path_length=__builtin_strlen(path) each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:h2_recv_run:1 H2_PREFACE_LEN the head of the loop has this limit
+src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:h2_recv_run:2 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:h2_respond_data_run:1 (len/H2_ANSWER_PART+1) each turn takes a whole part, and the last turn takes the rest
+src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:h2_respond_head_run:1 (head_len/2) each line has two octets or more
+src/network_drivers/presentation/http/http2/hpack/hpack.c:dyn_insert:1 HPACK_ENTS each turn drops one row of the table
+src/network_drivers/presentation/http/http2/hpack/hpack.c:dyn_set_max:1 HPACK_ENTS each turn drops one row of the table
+src/network_drivers/presentation/http/http2/hpack/hpack.c:hpack_decode_run:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:answer_data:1 (len/H3_DATA_PART+1) each turn takes a whole part, and the last turn takes the rest
+src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:answer_head:1 (head_len/2) each line has two octets or more
+src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:dispatch_request:1 (st->buf_len/2+1) each turn takes two octets or more, and a cut item ends the loop
+src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_frame_parse_settings:1 (len/2+1) each turn takes two octets or more, and a cut item ends the loop
+src/network_drivers/presentation/http/http3/h3_server/h3_server.c:rng:1 (len/4+1) each turn takes a whole part, and the last turn takes the rest
+src/network_drivers/presentation/http/http3/qpack/qpack.c:protocore_qpack_decode:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:build_app_frames:1 32 each turn clears one bit of the word
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:in_ranges:1 (left/2+1) each turn takes two octets or more, and a cut item ends the loop
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:process_frames:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_highest_sealed_level:1 (QUIC_ENC_APP-QUIC_ENC_INITIAL+1) one turn for each level
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:pto_period:1 30 each turn doubles the time, and 2^30 ends the loop
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:quic_conn_take:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:window_end:1 64 each turn clears one bit of the word
+src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_ack_ranges:1 32 a word of 64 bits has 32 runs or less
+src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_ack_ranges:2 32 a word of 64 bits has 32 runs or less
+src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_ack_ranges:3 64 each turn clears one bit of the word
+src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_ack_ranges:4 64 each turn clears one bit of the word
+src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:protocore_quic_tls_server_recv_crypto:1 (len/4) each turn takes a head of that size or more
+src/network_drivers/presentation/http/http3/quic_tp/quic_tp.c:protocore_quic_tp_parse:1 (len/2+1) each turn takes two octets or more, and a cut item ends the loop
+src/network_drivers/presentation/http/http_head/http_head.c:protocore_http_head_next:1 ((cursor->len-cursor->at)/2+1) each line has two octets or more
+src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_extract_client:1 n each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_extract_client:2 n each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_extract_client:3 n each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_param:1 n each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_skip_quoted:1 (n/2+1) an escape takes two octets
+src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_split:1 n each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:header_line_end:1 MAX_VAL_LEN each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:parse_query_params:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:parse_query_params:2 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_cookie:1 clen each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_cookie:2 clen each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_cookie:3 clen each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form:2 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form:3 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:2 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:3 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:4 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:5 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/httpcache/httpcache.c:cc_ci_eq:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/httpcache/httpcache.c:cc_emit_uint:1 10 each turn takes one digit or group of a 32-bit number
+src/network_drivers/presentation/http/httpcache/httpcache.c:cc_parse_delta:1 vlen each turn takes one octet or more of the input
+src/network_drivers/presentation/http/httpcache/httpcache.c:cc_parse_delta:2 vlen each turn takes one octet or more of the input
+src/network_drivers/presentation/http/httpcache/httpcache.c:protocore_httpcache_control_parse:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/sse/sse.c:sse_append_lines:1 (len+1) each turn takes one octet or more of the input
+src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_frame:1 len each turn sends one octet or more
+src/network_drivers/presentation/presentation.c:protocore_http_conn_parse:1 (left/sizeof(HTTP_CONN_CTX(work)->rx)+1) each turn takes a whole part, and the last turn takes the rest
+src/network_drivers/presentation/presentation.c:protocore_http_conn_parse:2 have each turn takes one octet or more of the input
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:drive_handshake:1 (plen/12+1) each turn takes a head of that size or more
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_add:1 (PROTOCORE_DTLS_FLIGHT_MSGS+1) a full table ends the loop
+src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_process:1 len each turn takes a record, or ends the loop
+src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:reasm_merge:1 n each turn goes past a range or removes it
+src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:reasm_merge:2 n the count is of the rows of that table
+src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:reasm_merge:3 n the count is of the rows of that table
+src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c:protocore_dtls_record_unprotect:2 inner_len each turn takes one octet or more of the input
+src/network_drivers/presentation/ssh/common/common.h:protocore_ssh_wr_mpint:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/ssh/connection/connection.c:failures_send:1 ssh_sess[i].failures_due each turn sends one of the messages that are due
+src/network_drivers/presentation/ssh/connection/connection.c:failures_send:3 c->failures_due each turn sends one of the messages that are due
+src/network_drivers/presentation/ssh/connection/connection.c:held_last:1 (ssh_sess[i].held_len/SSH_HELD_HEAD+1) each turn takes a head of that size or more
+src/network_drivers/presentation/ssh/connection/connection.c:held_requests:1 (ssh_sess[i].held_len/SSH_HELD_HEAD+1) each turn takes a head of that size or more
+src/network_drivers/presentation/ssh/connection/connection.c:protocore_ssh_connection_pty_modes_valid:1 (len/5+1) each turn takes a head of that size or more
+src/network_drivers/presentation/ssh/connection/connection.c:protocore_ssh_connection_resume:1 (s->held_len/SSH_HELD_HEAD+1) each turn takes a head of that size or more
+src/network_drivers/presentation/ssh/transport/inflate/inflate.c:do_codes:1 (o->cap-o->cnt+2) each turn puts one octet or more into the output, and a full output ends the loop
+src/network_drivers/presentation/ssh/transport/inflate/inflate.c:do_dynamic:2 19 the head of the loop has this limit
+src/network_drivers/presentation/ssh/transport/inflate/inflate.c:do_dynamic:3 (nlen+ndist) each turn gives one length or more
+src/network_drivers/presentation/ssh/transport/inflate/inflate.c:do_dynamic:4 138 a repeat code gives 138 lengths or less
+src/network_drivers/presentation/ssh/transport/inflate/inflate.c:do_fixed:1 144 the code has this many symbols of that length
+src/network_drivers/presentation/ssh/transport/inflate/inflate.c:do_fixed:2 112 the code has this many symbols of that length
+src/network_drivers/presentation/ssh/transport/inflate/inflate.c:do_fixed:3 24 the code has this many symbols of that length
+src/network_drivers/presentation/ssh/transport/inflate/inflate.c:do_fixed:4 8 the code has this many symbols of that length
+src/network_drivers/presentation/ssh/transport/inflate/inflate.c:protocore_ssh_inflate_packet:2 (b.nbits/3+1) each block takes three bits or more
+src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c:der_step:1 k each turn takes one octet or more of the input
+src/network_drivers/presentation/ssh/transport/transport/transport.c:hash_mpint:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/ssh/transport/transport/transport.c:ident_protoversion_ok:1 n each turn takes one octet or more of the input
+src/network_drivers/presentation/ssh/transport/transport/transport.c:kexinit_read:1 (len+KEXINIT_FIELD_DONE) a turn takes an octet or goes to the next field
+src/network_drivers/presentation/ssh/transport/transport/transport.c:protocore_ssh_transport_recv_ident:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_kdf_derive:1 (out_len/blk+1) each turn takes a whole part, and the last turn takes the rest
+src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_kexdh_parse_init:1 n each turn takes one octet or more of the input
+src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_pkt_recv:1 len each turn takes one octet or more of the input
+src/network_drivers/presentation/ssh/transport/zlib/zlib.c:protocore_zlib_packet:3 total each turn takes one octet or more of the input
+src/network_drivers/presentation/ssh/transport/zlib/zlib.c:protocore_zlib_packet:4 PROTOCORE_MAX_MATCH the longest match has that length
+src/network_drivers/presentation/ssh/transport/zlib/zlib.c:zlib_chain_match:1 PROTOCORE_MAX_CHAIN the caller gives that count
+src/network_drivers/presentation/ssh/transport/zlib/zlib.c:zlib_chain_match:2 PROTOCORE_MAX_MATCH the caller gives that length or less
+src/network_drivers/tls/handshake/handshake.c:alpn_select:2 list_len each turn takes one octet or more of the input
+src/network_drivers/tls/handshake/handshake.c:client_tickets_read:1 (plain_length/TLS_HS_HDR_LEN+1) each turn takes a head of that size or more
+src/network_drivers/tls/handshake/handshake.c:messages_take:1 (have/TLS_HS_HDR_LEN) each turn takes a head of that size or more
+src/network_drivers/tls/record/record.c:protocore_tls_record_unprotect:1 inner_len each turn takes one octet or more of the input
+src/network_drivers/tls/tls.c:protocore_tls_write:1 (len/TLS_RECORD_TEXT+1) each turn takes a whole part, and the last turn takes the rest
+src/network_drivers/tls/tls13_msg/tls13_msg.c:list16_contains:1 (list_len/2) each turn takes a head of that size or more
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn:1 end each turn takes one octet or more of the input
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share:1 (end/4) each turn takes a head of that size or more
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello:1 extensions_length=((ext_end-r.pos)/4+1) each turn takes a head of that size or more
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_encrypted_extensions:1 extensions_length=((r.len-r.pos)/4+1) each turn takes a head of that size or more
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_server_hello:1 extensions_length=((r.len-r.pos)/4+1) each turn takes a head of that size or more
+src/network_drivers/transport/happy_eyeballs/happy_eyeballs.c:protocore_happy_eyeballs_order:2 address_count=i each turn moves one address of the list
+src/network_drivers/transport/happy_eyeballs/happy_eyeballs.c:protocore_happy_eyeballs_order:4 (nv6+nv4) each turn takes one address of the two lists
+src/network_drivers/transport/proxy_protocol/proxy_protocol.c:parse_ipv4:1 4 an address has four numbers
+src/network_drivers/transport/proxy_protocol/proxy_protocol.c:parse_ipv4:2 4 the fourth digit ends the loop
+src/network_drivers/transport/proxy_protocol/proxy_protocol.c:parse_v1:1 108 the head of the loop has this limit
+src/network_drivers/transport/proxy_protocol/proxy_protocol.c:parse_v1:2 6 each turn takes a word or ends the loop
+src/network_drivers/transport/proxy_protocol/proxy_protocol.c:parse_v1:3 108 each turn takes one octet or more of the input
+src/network_drivers/transport/proxy_protocol/proxy_protocol.c:parse_v1:4 108 each turn takes one octet or more of the input
 src/network_drivers/transport/tcp/server/server.c:allowlist_admits:1 PROTOCORE_IP_ALLOWLIST_SLOTS the count is of the rows of that table
-src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_ip_allow_add_cidr:1 cidr_length one octet of the text of the caller in each turn
-src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_ip_allow_add_cidr:2 cidr_length one octet of the text of the caller in each turn
+src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_ip_allow_add_cidr:1 cidr_length=__builtin_strlen(TcpListenerV.gate.cidr) one octet of the text of the caller in each turn
+src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_ip_allow_add_cidr:2 cidr_length=__builtin_strlen(TcpListenerV.gate.cidr) one octet of the text of the caller in each turn
 src/network_drivers/transport/udp/server/server.c:find_bind:1 EMBED_WORD_BITS each turn clears one bit of a machine word
+src/ports/esp/esp_format_words/esp_format_words.c:protocore_esp_words_align:1 format_length=(__builtin_strlen(args->format)+1u) each turn takes one octet or more of the input
+src/ports/esp/esp_format_words/esp_format_words.c:protocore_esp_words_align:2 format_length=(__builtin_strlen(args->format)+1u) each turn takes one octet or more of the input
+src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_digits:1 32 each turn takes one digit or group of the number
+src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_digits:2 33 each turn takes one digit or group of the number
+src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_sort:1 (count/2u) the head of the loop has this limit
+src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_sort:2 count the head of the loop has this limit
+src/ports/esp/esp_stdlib/esp_stdlib.c:sort_exchange:1 (size/4+1) each turn takes a whole part, and the last turn takes the rest
+src/ports/esp/esp_stdlib/esp_stdlib.c:sort_sift:1 32 each turn doubles the place, and a count has 32 bits
+src/ports/idemip/idemip_net.c:net6_iid_key_load:1 IDEMIP_IID_SECRET_BYTES each turn reads one octet or more, or ends the loop
+src/ports/idemip/idemip_net.c:net6_iid_key_store:1 IDEMIP_IID_SECRET_BYTES each turn writes one octet or more, or ends the loop
+src/ports/idemip/idemip_net.c:net_tcb_open_at:1 IDEMIP_TCP_PCBS the head of the loop has this limit
+src/ports/idemip/idemip_net.c:protocore_net_listen:1 2 one turn for each version of IP
+src/server/core/exc_coredump/exc_coredump.c:protocore_exc_save:1 (size/sizeof(s_exc_coredump.chunk)+1) each turn takes a whole part, and the last turn takes the rest
+src/server/core/exc_decoder/exc_decoder.c:parse_backtrace:1 (PROTOCORE_EXC_MAX_FRAMES+1) the head of the loop has this limit
+src/server/core/exc_decoder/exc_decoder.c:parse_cause:1 sizeof(out->cause) the head of the loop has this limit
+src/server/core/exc_decoder/exc_decoder.c:parse_hex:1 8 the head of the loop has this limit
+src/server/core/exc_decoder/exc_decoder.c:parse_small_int:1 text_length=__builtin_strlen(p) each turn takes one octet or more of the input
+src/server/core/exc_decoder/exc_decoder.c:put_int:1 10 each turn takes one digit or group of the number
+src/server/core/exc_decoder/exc_decoder.c:put_json_str:1 text_length=__builtin_strlen(src) each turn takes one octet or more of the input
+src/server/core/exc_decoder/exc_decoder.c:skip_ws:1 text_length=__builtin_strlen(p) each turn takes one octet or more of the input
+src/server/core/failsafe/failsafe.c:fs_put:1 cap each turn writes one octet
+src/server/core/failsafe/failsafe.c:u32_dec:1 10 each turn takes one digit or group of the number
+src/server/core/logbuf/logbuf.c:protocore_logbuf_dump:1 PROTOCORE_LOG_LINES the count is of the rows of that table
+src/server/core/provisioning_service/provisioning_service.c:protocore_prov_form_field:1 body_length=(__builtin_strlen(body)+1u) each turn takes one octet or more of the input
+src/server/core/provisioning_service/provisioning_service.c:protocore_prov_form_field:2 cap each turn writes one octet or more, or ends the loop
+src/server/core/worker/worker.c:protocore_workers_start:2 PROTOCORE_WORKER_COUNT the head of the loop has this limit
+src/server/io/response/response.c:tmpl_render:1 template_length=((size_t)(end-from)/2u+1u) each turn takes two octets or more, and a cut item ends the loop
+src/server/net/gateway/gateway.c:protocore_gateway_topic:1 prefix_length=__builtin_strlen(prefix) each turn takes one octet or more of the input
+src/server/net/gateway/gateway.c:put_u32:1 10 each turn takes one digit or group of the number
+src/server/net/gateway/gateway.c:put_u32:2 10 each turn takes one digit or group of the number
+src/server/peripherals/dmx/dmx.c:protocore_dmx_rdm_decode_disc_response:1 7 the head of the loop has this limit
+src/server/peripherals/fdc2214/fdc2214.c:protocore_fdc2214_begin:1 (n/3) each turn takes three octets
+src/server/peripherals/ldc1614/ldc1614.c:protocore_ldc1614_begin:1 (n/3) each turn takes three octets
+src/server/peripherals/mpr121/mpr121.c:protocore_mpr121_begin:1 (n/2) each turn takes two octets
+src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_check_crc:1 len each turn takes one octet or more of the input
+src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_values:1 len each turn takes one octet or more of the input
+src/server/peripherals/tpm/tpm.c:protocore_tpm_sign_feed:1 (len/PROTOCORE_TPM_BUFFER_MAX+1) each turn takes a whole part, and the last turn takes the rest
+src/server/peripherals/tpm/tpm.c:tpm_block_send:1 TPM_BLOCK each turn sends one octet or more
+src/server/peripherals/tpm/tpm.c:tpm_put:1 (len/TPM_BLOCK+2) each turn takes a whole part, and the last turn takes the rest
+src/server/peripherals/tpm/tpm.c:tpm_spi_transaction:1 PROTOCORE_TPM_WAIT_STATES the head of the loop has this limit
+src/server/peripherals/tpm/tpm.c:tpm_take:1 (len+1) each turn takes one octet or more
+src/server/regex/regex.c:re_atom_len:1 pattern_length=__builtin_strlen(q) each turn takes one octet or more of the input
+src/server/regex/regex.c:re_match_class:1 len each turn takes one octet or more of the input
+src/server/security/audit_log/audit_log.c:json_escape:1 text_length=__builtin_strlen(s) each turn takes one octet or more of the input
+src/server/security/audit_log/audit_log.c:protocore_audit_log_dump_json:1 PROTOCORE_AUDIT_LOG_ENTRIES the count is of the rows of that table
+src/server/security/audit_log/audit_log.c:protocore_audit_log_verify:1 PROTOCORE_AUDIT_LOG_ENTRIES the count is of the rows of that table
+src/server/security/auth_lockout/auth_lockout.c:protocore_auth_lockout_fail:2 32 each turn doubles a time of 32 bits, and its maximum ends the loop
+src/server/security/forwarded_trust/forwarded_trust.c:protocore_forwarded_trust_contains:1 PROTOCORE_TRUSTED_PROXY_MAX the count is of the rows of that table
+src/server/signaling/gpio_map/gpio_map.c:form_field_uint:1 len each turn takes one octet or more of the input
+src/server/signaling/gpio_map/gpio_map.c:form_field_uint:2 run each turn takes one octet or more of the input
+src/server/signaling/trace_capture/trace_capture.c:protocore_trace_capture_trigger:1 PROTOCORE_TC_MAX_WINDOW_SAMPLES the count is of the rows of that table
+src/server/storage/config_io/config_io.c:protocore_config_io_import:1 len each turn takes one octet or more of the input
+src/server/storage/config_io/config_io.c:protocore_config_io_import:2 len each turn takes one octet or more of the input
+src/server/storage/config_io/config_io.c:protocore_config_io_import:3 len each turn takes one octet or more of the input
+src/server/web/dashboard/dashboard.c:protocore_dashboard_layout_json:1 PROTOCORE_DASHBOARD_MAX_WIDGETS the count is of the rows of that table
+src/server/web/dashboard/dashboard.c:protocore_dashboard_set:1 PROTOCORE_DASHBOARD_MAX_WIDGETS the count is of the rows of that table
+src/server/web/dashboard/dashboard.c:protocore_dashboard_values_json:1 PROTOCORE_DASHBOARD_MAX_WIDGETS the count is of the rows of that table
+src/server/web/edge_cache/edge_cache/edge_cache.c:field_line_next:1 headers_length=((size_t)(end-p)) each turn takes one octet or more of the input
+src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_header_list:1 len each turn takes one octet or more of the input
+src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_header_value:1 headers_length=((size_t)(end-p)) each turn takes one octet or more of the input
+src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_store_alloc:2 PROTOCORE_EDGE_CACHE_SLOTS the count is of the rows of that table
+src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_vary_serialize:1 (PROTOCORE_EDGE_VARY_MAX+1) each turn takes one octet or more of the input
+src/server/web/edge_cache/edge_cache_sd/edge_cache_sd.c:purge_matching:1 (PROTOCORE_DBM_SLOTS+1) each turn drops one record or more, or ends the loop
+src/server/web/edge_cache/edge_fetch/edge_fetch.c:chunked_complete:1 (n+1) each turn takes one octet or more of the input
+src/server/web/edge_cache/edge_fetch/edge_fetch.c:chunked_trailer_complete:1 (n+1) each turn takes one octet or more of the input
+src/server/web/edge_cache/edge_fetch/edge_fetch.c:head_end:1 (n+1) each turn takes one octet or more of the input
+src/server/web/edge_cache/edge_fetch/edge_fetch.c:protocore_edge_fetcher_pump:1 sizeof(f->buf) each turn reads one octet or more, or ends the loop
+src/server/web/spa_router/spa_router.c:protocore_spa_router_ui_stream_next:1 (cap+s->count) each turn writes one octet or more, or goes to the next part
+src/server/web/spa_router/spa_router.c:protocore_spa_router_ui_stream_next:2 room each turn takes one octet or more of the input
+src/services/energy/dnp3/dnp3.c:protocore_dnp3_build_frame:1 (user_data_len/DNP3_BLOCK_LEN+1) each turn takes a whole part, and the last turn takes the rest
+src/services/energy/dnp3/dnp3.c:protocore_dnp3_parse_frame:1 (user_len/DNP3_BLOCK_LEN+1) each turn takes a whole part, and the last turn takes the rest
+src/services/energy/goose/goose.c:len_octets:1 sizeof(size_t) each turn takes one digit or group of the number
+src/services/energy/goose/goose.c:protocore_ber_int:1 4 each turn takes one digit or group of the number
+src/services/energy/goose/goose.c:protocore_goose_parse_frame:1 frame_length=((size_t)(inner_end-ip)/2u+1u) each turn takes two octets or more, and a cut item ends the loop
+src/services/energy/goose/goose.c:write_len:1 sizeof(size_t) each turn takes one digit or group of the number
+src/services/energy/iccp/iccp.c:int_content:1 3 the head of the loop has this limit
+src/services/energy/mms/mms.c:integer_size:1 4 the head of the loop has this limit
+src/services/energy/sunspec/sunspec.c:protocore_sunspec_string:1 (nregs*2) each turn takes one octet or more of the input
+src/services/fieldbus/df1/df1.c:protocore_df1_parse_frame:1 len each turn takes one octet or more of the input
+src/services/fieldbus/mbus/mbus.c:protocore_mbus_record_next:1 (len+1) each turn takes one octet or more of the input
+src/services/fieldbus/mbus/mbus.c:protocore_mbus_record_next:2 (len+1) each turn takes one octet or more of the input
+src/services/fieldbus/profinet/profinet.c:protocore_profinet_dcp_walk:1 (len/4) each turn takes a head of that size or more
+src/services/fieldbus/simatic/simatic.c:protocore_simatic_parse_block_3964r:1 len each turn takes one octet or more of the input
+src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_emit_uint:1 10 each turn takes one digit or group of the number
+src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_epsv:1 len each turn takes one octet or more of the input
+src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_epsv:2 len each turn takes one octet or more of the input
+src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_epsv:3 len each turn takes one octet or more of the input
+src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_pasv:1 len each turn takes one octet or more of the input
+src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_pasv:3 len each turn takes one octet or more of the input
+src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_reply:1 len each turn takes one octet or more of the input
+src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_addr:1 len each turn takes one octet or more of the input
+src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_addr:2 len each turn takes one octet or more of the input
+src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_addr:3 len each turn takes one octet or more of the input
+src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_version:1 (len+1) each turn takes one octet or more of the input
+src/services/instrumentation/gpib/gpib.c:trim:1 text_length=n each turn takes one octet or more of the input
+src/services/instrumentation/gpib/gpib.c:trim:2 text_length=n each turn takes one octet or more of the input
+src/services/instrumentation/scpi/scpi.c:protocore_scpi_match:1 (input_len+1) each turn takes one octet or more of the input
+src/services/instrumentation/scpi/scpi.c:protocore_scpi_parse_string:1 len each turn takes one octet or more of the input
+src/services/instrumentation/scpi/scpi.c:scan_digits:1 len each turn takes one octet or more of the input
+src/services/instrumentation/scpi/scpi.c:scan_exponent:1 len each turn takes one octet or more of the input
+src/services/iot/coap/coap/coap.c:find_resource_index:1 PROTOCORE_COAP_MAX_RESOURCES the count is of the rows of that table
+src/services/iot/coap/coap/coap.c:protocore_coap_process_observe:1 options_length=((size_t)(end-p)) each turn takes one octet or more of the input
+src/services/iot/coap/coap/coap.c:protocore_coap_process_observe:2 PROTOCORE_COAP_MAX_RESOURCES the count is of the rows of that table
+src/services/iot/dds/dds.c:protocore_rtps_parse:1 (len/RTPS_SUBMESSAGE_HEADER_LEN) each turn takes a head of that size or more
+src/services/iot/graphql/graphql.c:parse_field:1 (PROTOCORE_GQL_MAX_ARGS+1) each turn adds a row to the table, or ends the loop
+src/services/iot/graphql/graphql.c:parse_value:1 PROTOCORE_GQL_STRBUF each turn puts one octet or more into the store, or ends the loop
+src/services/iot/graphql/graphql.c:parse_value:4 exponent each turn takes one octet or more of the input
+src/services/iot/graphql/graphql.c:skip_ignored:1 text_length=((size_t)(lx->e-lx->p)+1u) each turn takes one octet or more of the input
+src/services/iot/graphql/graphql.c:w_json_str:1 len each turn takes one octet or more of the input
+src/services/iot/grpcweb/grpcweb.c:find_key:1 (len+1) each turn takes one octet or more of the input
+src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_trailers_message:1 len each turn takes one octet or more of the input
+src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_trailers_status:1 len each turn takes one octet or more of the input
+src/services/iot/grpcweb/grpcweb.c:put_int:1 10 each turn takes one digit or group of the number
+src/services/iot/mqtt/mqtt/mqtt.c:inflight_find:1 ctx->inflight_count the count is of the rows of that table
+src/services/iot/mqtt/mqtt/mqtt.c:is_topic_filter:1 length each turn takes one octet or more of the input
+src/services/iot/mqtt/mqtt/mqtt.c:remlen_octets:1 4 each turn takes one digit or group of the number
+src/services/iot/mqtt/mqtt/mqtt.c:rx_id_find:1 PROTOCORE_MQTT_RX_QOS2_SLOTS the count is of the rows of that table
+src/services/iot/mqtt/mqtt/mqtt.c:rx_step:1 (ctx->rx_len/2+1) a packet has two octets or more
+src/services/iot/mqtt/mqtt/mqtt.c:take_next_id:1 (2u*ctx->inflight_count+1u) an identifier in use is of one row of the table
+src/services/iot/nats/nats.c:put_uint:1 19 each turn takes one digit or group of the number
+src/services/iot/nats/nats.c:put_uint:2 20 each turn takes one digit or group of the number
+src/services/iot/nats/nats.c:split_fields:1 (max+1) each turn gives one field, or ends the loop
+src/services/iot/protobuf/protobuf.c:writer_varint:1 10 each turn takes one digit or group of the number
+src/services/iot/redis_resp/redis_resp.c:parse_int:1 end each turn takes one octet or more of the input
+src/services/iot/redis_resp/redis_resp.c:put_len_prefix:1 20 each turn takes one digit or group of the number
+src/services/iot/redis_resp/redis_resp.c:put_len_prefix:2 20 each turn takes one digit or group of the number
+src/services/iot/sparkplug/sparkplug.c:protocore_sparkplug_next_metric:1 len each turn takes one octet or more of the input
+src/services/iot/sparkplug/sparkplug.c:protocore_sparkplug_parse_metric:1 len each turn takes one octet or more of the input
+src/services/iot/sparkplug/sparkplug.c:protocore_sparkplug_parse_payload:1 len each turn takes one octet or more of the input
+src/services/iot/statsd/statsd.c:rate_str:1 2 the head of the loop has this limit
+src/services/iot/statsd/statsd.c:u64_str:1 20 each turn takes one digit or group of the number
+src/services/iot/stomp/stomp.c:protocore_stomp_parse:1 len each turn takes one octet or more of the input
+src/services/iot/stomp/stomp.c:protocore_stomp_unescape:1 src_len each turn takes one octet or more of the input
+src/services/iot/stomp/stomp.c:put_escaped:1 text_length=__builtin_strlen(s) each turn takes one octet or more of the input
+src/services/iot/udp_telemetry/udp_telemetry.c:line_append_escaped:1 text_length=__builtin_strlen(s) each turn takes one octet or more of the input
+src/services/iot/wamp/wamp.c:protocore_wamp_element:1 len each turn takes one octet or more of the input
+src/services/iot/wamp/wamp.c:scan_container:1 len each turn takes one octet or more of the input
+src/services/iot/wamp/wamp.c:scan_string:1 len each turn takes one octet or more of the input
+src/services/iot/xmpp/xmpp.c:protocore_xmpp_attr:1 len each turn takes one octet or more of the input
+src/services/iot/xmpp/xmpp.c:protocore_xmpp_attr:2 len each turn takes one octet or more of the input
+src/services/iot/xmpp/xmpp.c:protocore_xmpp_attr:3 len each turn takes one octet or more of the input
+src/services/iot/xmpp/xmpp.c:protocore_xmpp_stanza_name:1 len each turn takes one octet or more of the input
+src/services/iot/xmpp/xmpp.c:protocore_xmpp_stanza_name:2 len each turn takes one octet or more of the input
+src/services/machine_tool/atc/atc.c:put_json_str:1 text_length=(s?__builtin_strlen(s):0u) each turn takes one octet or more of the input
+src/services/machine_tool/atc/atc.c:put_u8:1 3 each turn takes one digit or group of the number
+src/services/machine_tool/dnc/dnc/dnc.c:protocore_dnc_iso_add_parity:1 7 each turn clears one bit
+src/services/machine_tool/dnc/dnc_stream/dnc_stream.c:dnc_stream:1 prog_len each turn takes one octet or more of the input
+src/services/machine_tool/dnc/dnc_stream/dnc_stream.c:dnc_stream:2 prog_len each turn takes one octet or more of the input
+src/services/machine_tool/dnc/dnc_stream/dnc_stream.c:emit:1 (PROTOCORE_DNC_XOFF_MAX_POLLS+1u) the count of polls ends the loop
+src/services/machine_tool/dnc/dnc_stream/dnc_stream.c:emit_runout:1 (count/sizeof(zeros)+1) each turn takes a whole part, and the last turn takes the rest
+src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_parse:1 PROTOCORE_HAAS_MDC_MAX_FIELDS each turn adds a field
+src/services/machine_tool/mtconnect/mtconnect.c:put_escaped:1 text_length=(__builtin_strlen(text)+1u) each turn takes one octet or more of the input
+src/services/machine_tool/mtconnect/mtconnect.c:put_u64:1 20 each turn takes one digit or group of the number
+src/services/machine_tool/mtconnect/mtconnect.c:reverse:1 (n/2) each turn takes one octet from each end
 src/services/net/http_client/http_client.c:decode_chunked:1 len each chunk takes one octet or more
+src/services/net/http_client/http_client.c:field_section_end:1 n each turn takes one octet or more of the input
 src/services/net/http_client/http_client.c:field_value:1 n each turn goes over one octet or more
 src/services/net/http_client/http_client.c:protocore_http_client_parse_response:1 len each field section takes one octet or more
-src/services/net/smtp/smtp.c:build_content:1 body_length one octet of the body of the caller in each turn
+src/services/net/smtp/smtp.c:build_content:1 body_length=__builtin_strlen(b) one octet of the body of the caller in each turn
 src/services/net/smtp/smtp.c:ehlo_has_keyword:1 len one octet of the reply in each turn
+src/services/net/smtp/smtp.c:read_reply:1 (sizeof(SMTP_CTX(work)->reply)+1) each turn reads one octet or more, or ends the loop
 src/services/net/smtp/smtp.c:reply_complete:1 len one octet of the reply in each turn
+src/services/net/snmp/snmp_agent/snmp_agent.c:decode_varbinds:1 (SNMP_MAX_VARBINDS+1) a full table ends the loop
+src/services/net/snmp/snmp_agent/snmp_agent.c:mib_find_exact:1 SNMP_MAX_MIB_ENTRIES the count is of the rows of that table
+src/services/net/snmp/snmp_agent/snmp_agent.c:mib_find_next:1 SNMP_MAX_MIB_ENTRIES the count is of the rows of that table
+src/services/net/snmp/snmp_agent/snmp_agent.c:mib_object_exists:1 SNMP_MAX_MIB_ENTRIES the count is of the rows of that table
+src/services/net/snmp/snmp_agent/snmp_agent.c:run_bulk:3 SNMP_MAX_VARBINDS each turn adds a row, or ends the loop
+src/services/net/snmp/snmp_agent/snmp_agent.c:run_get:2 SNMP_AGENT_CTX(work)->mib_count each turn goes to a later row of the table
+src/services/net/snmp/snmp_ber/snmp_ber.c:enc_len:1 sizeof(size_t) each turn takes one digit or group of the number
+src/services/net/snmp/snmp_ber/snmp_ber.c:oid_emit_arc:1 5 each turn takes one digit or group of the number
+src/services/net/snmp/snmp_ber/snmp_ber.c:protocore_snmp_ber_put_integer:1 8 each turn takes one digit or group of the number
+src/services/net/snmp/snmp_ber/snmp_ber.c:protocore_snmp_ber_put_uint:1 8 each turn takes one digit or group of the number
+src/services/net/snmp/snmp_crypto/snmp_crypto.c:protocore_snmp_crypto_aes_cfb128:1 (len/16+1) each turn takes a whole part, and the last turn takes the rest
+src/services/net/snmp/snmp_crypto/snmp_crypto.c:protocore_snmp_crypto_localize_key:1 (PROTOCORE_SNMP_USM_EXPAND_LEN/64) each turn takes a block of 64 octets
+src/services/net/webhook/webhook.c:json_append_escaped:1 text_length=__builtin_strlen(s) each turn takes one octet or more of the input
 src/services/net/ws_client/ws_client.c:field_value:1 WSC_RESP_CAP each line of the answer takes one octet or more, and a turn with none ends the loop
 src/services/net/ws_client/ws_client.c:list_has:1 PROTOCORE_WS_CLIENT_BUF_SIZE each element takes one octet or more, with its comma
 src/services/net/ws_client/ws_client.c:offer_is_good:1 PROTOCORE_WS_CLIENT_BUF_SIZE each element takes one octet or more, with its comma
-src/services/net/ws_client/ws_client.c:protocore_ws_client_build_frame:1 8 the shift goes from 56 to 0 in steps of 8
 src/services/net/ws_client/ws_client.c:protocore_ws_client_check_server_handshake:1 WSC_RESP_CAP each field of the answer takes one octet or more
 src/services/net/ws_client/ws_client.c:protocore_ws_client_connect:4 WSC_RESP_CAP one octet goes into the buffer of the answer in each turn
 src/services/net/ws_client/ws_client.c:ws_process_rx:1 (PROTOCORE_WS_CLIENT_BUF_SIZE/2) a frame has two octets or more, and nothing fills the ring in the loop
 src/services/net/ws_client/ws_client.c:ws_pump_plain:1 PROTOCORE_WS_CLIENT_BUF_SIZE each turn puts one octet or more into the ring, and a full ring ends the loop
+src/services/radio/radio_sniff/radio_sniff.c:protocore_radio_sniff_i2f32:1 31 the number is not zero, and one of its 32 bits is thus set
+src/services/radio/sigfox/sigfox.c:protocore_sigfox_build_uplink:1 6 the text has six octets
+src/services/radio/thread/thread.c:frame_unstuff:1 flag each turn takes one octet or more of the input
+src/services/radio/thread/thread.c:protocore_thread_spinel_pack_uint:1 5 each turn takes one digit or group of the number
+src/services/radio/thread/thread.c:protocore_thread_spinel_prop_lookup:1 16 each turn halves the range, and the table has less than 2^16 rows
+src/services/radio/wisun/wisun.c:protocore_wisun_build_coap:1 path_length=(__builtin_strlen(at)+1u) each turn takes one octet or more of the input
+src/services/radio/zigbee/zigbee.c:protocore_zigbee_ash_frame_decode:1 len each turn takes one octet or more of the input
+src/services/radio/zigbee/zigbee.c:protocore_zigbee_ash_frame_decode:2 len each turn takes one octet or more of the input
+src/services/security/ikev2/ikev2/ikev2.c:ike_find_id_auth:1 (inner_len/4+1) each turn takes a head of that size or more
+src/services/security/ikev2/ikev2/ikev2.c:ike_prf_plus:1 (out_len/IDEMIP_SHA256_LEN+1) each turn takes a whole part, and the last turn takes the rest
+src/services/security/ikev2/ikev2/ikev2.c:ike_sa_init_parse:1 (len/4+1) each turn takes a head of that size or more
+src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_transform_next:1 (tlen/4) each turn takes a head of that size or more
+src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_ts_get:1 (body_len/8+1) each turn takes a head of that size or more
+src/services/security/jwt/jwt.c:protocore_jwt_scope_allows:1 PROTOCORE_JWT_MAX_LEN each turn takes one octet or more of the input
+src/services/security/oauth2/oauth2.c:put_form_value:1 text_length=__builtin_strlen(s) each turn takes one octet or more of the input
+src/services/security/oidc/oidc.c:aud_contains:1 text_length=((size_t)(end-p)+1u) each turn takes one octet or more of the input
+src/services/security/oidc/oidc.c:find_field:1 text_length=((size_t)(e-q)+1u) each turn takes one octet or more of the input
+src/services/security/oidc/oidc.c:find_member:1 text_length=((size_t)(e-p)+1u) each turn takes one octet or more of the input
+src/services/security/oidc/oidc.c:get_int64:1 vl each turn takes one octet or more of the input
+src/services/security/oidc/oidc.c:json_unescape:1 (vl+1) each turn takes one octet or more of the input
+src/services/security/oidc/oidc.c:jwks_select:1 text_length=((size_t)(all_end-p)+1u) each turn takes one octet or more of the input
+src/services/security/oidc/oidc.c:string_end:1 text_length=((size_t)(e-q)/2u+1u) each turn takes two octets or more, and a cut item ends the loop
+src/services/security/oidc/oidc.c:value_end:1 text_length=((size_t)(e-p)+1u) each turn takes one octet or more of the input
+src/services/security/totp/totp.c:pow10u:1 n the caller gives the count of digits
+src/services/security/totp/totp.c:protocore_totp_base32_decode:1 text_length=__builtin_strlen(b32) each turn takes one octet or more of the input
+src/services/security/totp/totp.c:protocore_totp_verify:1 (2*drift+1) one turn for each step before and after the present one
+src/services/storage/sqlite/sqlite_format/sqlite_format.c:cursor_descend:1 (SQLITE_BTREE_MAX_DEPTH+1) each turn goes one level down
+src/services/storage/sqlite/sqlite_format/sqlite_format.c:protocore_sqlite_read_payload:1 (cell->payload_len/content+1) each turn takes a whole part, and the last turn takes the rest
+src/services/storage/sqlite/sqlite_format/sqlite_format.c:record_size:2 9 each turn makes the length of a varint larger, and 9 is the longest
+src/services/storage/wal/wal/wal.c:protocore_wal_replay:1 (len/WAL_RECORD_HEADER) each turn takes a head of that size or more
+src/services/storage/wal/wal_store/wal_store.c:protocore_wal_store_scan:1 (s->head/WAL_RECORD_HEADER) each turn takes a head of that size or more
+src/services/storage/wal/wal_store/wal_store.c:tail_record_read:1 (*plen/sizeof(chunk)+1) each turn takes a whole part, and the last turn takes the rest
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:ci_prefix:1 prefix_length=__builtin_strlen(prefix) each turn takes one octet or more of the input
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_request_parse:1 len each turn takes one octet or more of the input
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:scan_headers:1 text_length=((size_t)(end-line)) each turn takes one octet or more of the input
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:scan_headers:2 text_length=((size_t)(end-line)) each turn takes one octet or more of the input
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:scan_headers:3 text_length=((size_t)(end-line)) each turn takes one octet or more of the input
+src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:skip_ws:1 text_length=((size_t)(end-s)) each turn takes one octet or more of the input
+src/services/transportation/j2735/j2735.c:protocore_uper_cint_bits:1 64 the head of the loop has this limit
+src/services/transportation/utmc/utmc.c:protocore_utmc_parse_request:1 len each turn takes one octet or more of the input
+src/services/transportation/utmc/utmc.c:protocore_utmc_parse_request:2 len each turn takes one octet or more of the input
+src/shared/hex/hex.c:protocore_hex_u32:1 7 each turn takes one digit or group of the number
+src/shared/hex/hex.c:protocore_hex_uri_decode:1 n each turn takes one octet or more of the input
+src/shared/hex/hex.c:protocore_hex_uri_encode:1 n each turn takes one octet or more of the input
+src/shared/ip/ip.c:classify_v6:2 15 the head of the loop has this limit
+src/shared/ip/ip.c:parse_v6:1 len each turn takes one octet or more of the input
+src/shared/ip/ip.c:put_hex16:1 4 each turn takes one digit or group of the number
+src/shared/utf8/utf8.c:protocore_utf8_to_utf16le:1 length each turn takes one octet or more of the input
+src/shared/utf8/utf8.c:protocore_utf8_valid:1 length each turn takes one octet or more of the input
 
 [wait]
 src/server/clock/clock.h:protocore_delay_us:1 (us/1000+1) the caller gives the microseconds
@@ -38,331 +437,29 @@ src/services/net/ws_client/ws_client.c:protocore_ws_client_connect:2 WSC_CONNECT
 src/services/net/ws_client/ws_client.c:protocore_ws_client_connect:3 WSC_CONNECT_TIMEOUT_MS the answer of the server has the same limit as the connect before it
 
 [open]
-src/crypto/pqc/xmss/xmss.c:protocore_xmss_ltree
-src/crypto/pqc/xmss/xmss.c:protocore_xmss_sign
-src/crypto/pqc/xmss/xmss.c:protocore_xmss_verify
-src/crypto/pqc/xmss/xmss.c:protocore_xmssmt_verify
-src/network_drivers/application/dns/dns_server/dns_server.c:protocore_dns_server_lookup
-src/network_drivers/application/dns/dns_server/dns_server.c:protocore_dns_server_resolve
-src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_decode
-src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_encode
-src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_eq
-src/network_drivers/application/nts/nts.c:protocore_nts_ke_parse
-src/network_drivers/application/scp/scp/scp.c:protocore_scp_parse_cline
-src/network_drivers/application/scp/scp/scp.c:protocore_scp_parse_cmd
-src/network_drivers/application/sftp/sftp/sftp.c:protocore_sftp_wr_u64
-src/network_drivers/application/sftp/ssh_sftp/ssh_sftp.c:protocore_ssh_sftp_begin
-src/network_drivers/application/smb/ntlm/ntlm.c:protocore_ntlm_set_mic_flag
-src/network_drivers/application/smb/smb_client/smb_client.c:protocore_smb_client_smb_close
-src/network_drivers/application/smb/smb_client/smb_client.c:protocore_smb_client_smb_open
-src/network_drivers/application/smb/smb_client/smb_client.c:protocore_smb_client_smb_read
-src/network_drivers/application/smb/smb_client/smb_client.c:protocore_smb_client_smb_write
-src/network_drivers/application/smb/spnego/spnego.c:protocore_spnego_parse_response
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_acquire
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_can_write
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_drop
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_find
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_of
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_ms_entry
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_proppatch_ms
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_xml_escape
-src/network_drivers/datalink/roaming/roaming.c:protocore_roam_parse_neighbor_report
-src/network_drivers/datalink/rsn/rsn.c:protocore_rsn_find
 src/network_drivers/datalink/rsn/rsn.c:protocore_rsn_password
-src/network_drivers/datalink/rsn/rsn.c:protocore_rsn_take
-src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:protocore_rsn_unwrap
-src/network_drivers/presentation/codec/base64/base64.c:protocore_base64_encode
-src/network_drivers/presentation/codec/base64/base64.c:protocore_base64_url_encode
-src/network_drivers/presentation/codec/deflate/deflate/deflate.c:protocore_deflate_raw
-src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c:protocore_rfc1951_build_fixed
-src/network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c:protocore_rfc1951_emit_match
-src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c:protocore_hpack_prim_decode_int
-src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c:protocore_hpack_prim_encode_int
-src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c:protocore_hpack_prim_huff_decode
-src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c:protocore_hpack_prim_huff_encode
-src/network_drivers/presentation/codec/inflate/inflate.c:protocore_inflate_raw
-src/network_drivers/presentation/codec/json/json.c:protocore_json_get_bool
-src/network_drivers/presentation/codec/json/json.c:protocore_json_get_double
-src/network_drivers/presentation/codec/json/json.c:protocore_json_get_int
-src/network_drivers/presentation/codec/json/json.c:protocore_json_get_str
-src/network_drivers/presentation/codec/json/json.c:protocore_json_lacks
-src/network_drivers/presentation/codec/multipart/multipart.c:protocore_multipart_parse
-src/network_drivers/presentation/http/auth/auth.c:protocore_auth_check
-src/network_drivers/presentation/http/http.c:protocore_http_match_path_params
-src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_recv
-src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_respond_data
-src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:protocore_h2_conn_respond_head
-src/network_drivers/presentation/http/http2/hpack/hpack.c:protocore_hpack_decode
-src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:protocore_h3_conn_respond_data
-src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:protocore_h3_conn_respond_head
-src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c:protocore_h3_conn_resume
-src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c:protocore_h3_frame_parse_settings
-src/network_drivers/presentation/http/http3/h3_server/h3_server.c:protocore_h3_server_rng
-src/network_drivers/presentation/http/http3/qpack/qpack.c:protocore_qpack_decode
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_close
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_close_app
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_on_timeout
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_recv
-src/network_drivers/presentation/http/http3/quic_conn/quic_conn.c:protocore_quic_conn_send
-src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_ack_ranges
-src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:protocore_quic_tls_server_recv_crypto
-src/network_drivers/presentation/http/http3/quic_tp/quic_tp.c:protocore_quic_tp_parse
-src/network_drivers/presentation/http/http_head/http_head.c:protocore_http_head_next
-src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_feed
-src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_forwarded_client
-src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_cookie
-src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form
-src/network_drivers/presentation/http/httpcache/httpcache.c:protocore_httpcache_control_build
-src/network_drivers/presentation/http/httpcache/httpcache.c:protocore_httpcache_control_parse
-src/network_drivers/presentation/http/sse/sse.c:protocore_sse_format
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_parse
-src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_frame
-src/network_drivers/presentation/presentation.c:protocore_http_conn_parse
-src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:protocore_dtls_server_process
-src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_reasm_add
-src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c:protocore_dtls_record_unprotect
-src/network_drivers/presentation/ssh/connection/connection.c:protocore_ssh_connection_dispatch
-src/network_drivers/presentation/ssh/connection/connection.c:protocore_ssh_connection_pty_modes_valid
-src/network_drivers/presentation/ssh/connection/connection.c:protocore_ssh_connection_resume
-src/network_drivers/presentation/ssh/transport/inflate/inflate.c:protocore_ssh_inflate_packet
-src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c:protocore_ssh_rsa_load_pubkey
-src/network_drivers/presentation/ssh/transport/transport/transport.c:protocore_ssh_transport_exchange_hash
-src/network_drivers/presentation/ssh/transport/transport/transport.c:protocore_ssh_transport_kexdh_reply
-src/network_drivers/presentation/ssh/transport/transport/transport.c:protocore_ssh_transport_kexinit_parse
-src/network_drivers/presentation/ssh/transport/transport/transport.c:protocore_ssh_transport_recv_ident
-src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_kdf_derive
-src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_kexdh_parse_init
 src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_pkt_recv
-src/network_drivers/presentation/ssh/transport/zlib/zlib.c:protocore_zlib_packet
 src/network_drivers/presentation/telnet/telnet.c:protocore_telnet_rx
 src/network_drivers/session/session.c:protocore_session_tick
-src/network_drivers/tls/handshake/handshake.c:protocore_tls_connection_open_app
-src/network_drivers/tls/handshake/handshake.c:protocore_tls_connection_process
-src/network_drivers/tls/record/record.c:protocore_tls_record_unprotect
 src/network_drivers/tls/tls.c:protocore_tls_handshake
 src/network_drivers/tls/tls.c:protocore_tls_read
-src/network_drivers/tls/tls.c:protocore_tls_write
-src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello
-src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_encrypted_extensions
-src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_server_hello
-src/network_drivers/transport/happy_eyeballs/happy_eyeballs.c:protocore_happy_eyeballs_order
-src/network_drivers/transport/proxy_protocol/proxy_protocol.c:protocore_proxy_protocol_parse
 src/network_drivers/transport/tcp/protocol/protocol.c:lowlevel_recv_cb
 src/network_drivers/transport/udp/server/server.c:protocore_udp_listener_poll
 src/ports/esp/esp_bus.c:protocore_platform_spi_txn
-src/ports/esp/esp_format_words/esp_format_words.c:protocore_esp_words_align
-src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_digits
-src/ports/esp/esp_stdlib/esp_stdlib.c:protocore_esp_sort
 src/ports/idemip/idemip_net.c:protocore_net_call_marshal
-src/ports/idemip/idemip_net.c:protocore_net_connect
-src/ports/idemip/idemip_net.c:protocore_net_listen
 src/ports/idemip/idemip_net.c:protocore_net_pass
-src/server/core/exc_coredump/exc_coredump.c:protocore_exc_save
-src/server/core/exc_decoder/exc_decoder.c:protocore_exc_json
-src/server/core/exc_decoder/exc_decoder.c:protocore_exc_parse
-src/server/core/failsafe/failsafe.c:protocore_failsafe_json
-src/server/core/logbuf/logbuf.c:protocore_logbuf_dump
-src/server/core/provisioning_service/provisioning_service.c:protocore_prov_form_field
 src/server/core/worker/worker.c:protocore_workers_run_deferred
-src/server/core/worker/worker.c:protocore_workers_start
 src/server/io/response/response.c:chunk_send_pump
-src/server/io/response/response.c:send_template
-src/server/net/gateway/gateway.c:protocore_gateway_topic
-src/server/peripherals/dmx/dmx.c:protocore_dmx_rdm_decode_disc_response
-src/server/peripherals/fdc2214/fdc2214.c:protocore_fdc2214_begin
-src/server/peripherals/ldc1614/ldc1614.c:protocore_ldc1614_begin
-src/server/peripherals/mpr121/mpr121.c:protocore_mpr121_begin
-src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_check_crc
-src/server/peripherals/sdi12/sdi12.c:protocore_sdi12_parse_values
-src/server/peripherals/tpm/tpm.c:protocore_tpm_begin
-src/server/peripherals/tpm/tpm.c:protocore_tpm_flush
-src/server/peripherals/tpm/tpm.c:protocore_tpm_mldsa_primary
-src/server/peripherals/tpm/tpm.c:protocore_tpm_mldsa_public
-src/server/peripherals/tpm/tpm.c:protocore_tpm_mldsa_sign_end
-src/server/peripherals/tpm/tpm.c:protocore_tpm_sign_begin
-src/server/peripherals/tpm/tpm.c:protocore_tpm_sign_feed
-src/server/peripherals/tpm/tpm.c:protocore_tpm_startup
 src/server/regex/regex.c:regex_match
-src/server/security/audit_log/audit_log.c:protocore_audit_log_dump_json
-src/server/security/audit_log/audit_log.c:protocore_audit_log_format
-src/server/security/audit_log/audit_log.c:protocore_audit_log_verify
-src/server/security/auth_lockout/auth_lockout.c:protocore_auth_lockout_fail
-src/server/security/forwarded_trust/forwarded_trust.c:protocore_forwarded_trust_contains
 src/server/signaling/bus_capture/bus_capture.c:protocore_bus_capture_poll
-src/server/signaling/gpio_map/gpio_map.c:protocore_gpio_map_parse_set
-src/server/signaling/trace_capture/trace_capture.c:protocore_trace_capture_trigger
-src/server/storage/config_io/config_io.c:protocore_config_io_import
-src/server/web/dashboard/dashboard.c:protocore_dashboard_layout_json
-src/server/web/dashboard/dashboard.c:protocore_dashboard_set
-src/server/web/dashboard/dashboard.c:protocore_dashboard_values_json
-src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_header_list
-src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_header_value
-src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_response_expires
-src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_store_alloc
-src/server/web/edge_cache/edge_cache/edge_cache.c:protocore_edge_cache_vary_serialize
-src/server/web/edge_cache/edge_cache_sd/edge_cache_sd.c:protocore_edge_cache_sd_purge_all
-src/server/web/edge_cache/edge_cache_sd/edge_cache_sd.c:protocore_edge_cache_sd_purge_prefix
-src/server/web/edge_cache/edge_fetch/edge_fetch.c:protocore_edge_fetcher_edge_resp_complete
-src/server/web/edge_cache/edge_fetch/edge_fetch.c:protocore_edge_fetcher_pump
-src/server/web/spa_router/spa_router.c:protocore_spa_router_ui_stream_next
-src/services/energy/dnp3/dnp3.c:protocore_dnp3_build_frame
-src/services/energy/dnp3/dnp3.c:protocore_dnp3_parse_frame
-src/services/energy/goose/goose.c:protocore_goose_parse_frame
-src/services/energy/goose/goose.c:protocore_goose_pdu
-src/services/energy/iccp/iccp.c:protocore_iccp_real_q
-src/services/energy/mms/mms.c:protocore_mms_read_request
-src/services/energy/mms/mms.c:protocore_mms_read_response
-src/services/energy/sunspec/sunspec.c:protocore_sunspec_string
-src/services/fieldbus/bacnet/bacnet.c:protocore_bacnet_apdu_build_i_am
-src/services/fieldbus/bacnet/bacnet.c:protocore_bacnet_apdu_build_read_property
-src/services/fieldbus/bacnet/bacnet.c:protocore_bacnet_apdu_build_who_is
-src/services/fieldbus/df1/df1.c:protocore_df1_parse_frame
-src/services/fieldbus/mbus/mbus.c:protocore_mbus_parse_var_header
-src/services/fieldbus/mbus/mbus.c:protocore_mbus_record_next
-src/services/fieldbus/mbus/mbus.c:protocore_mbus_record_value_int
 src/services/fieldbus/modbus/modbus/modbus.c:protocore_modbus_rx
-src/services/fieldbus/profinet/profinet.c:protocore_profinet_dcp_walk
-src/services/fieldbus/s7comm/s7comm.c:protocore_s7comm_build_write_request
-src/services/fieldbus/simatic/simatic.c:protocore_simatic_parse_block_3964r
-src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_build_eprt
-src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_build_port
-src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_epsv
-src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_pasv
-src/services/file_transfer/ftp/ftp/ftp.c:protocore_ftp_parse_reply
-src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_addr
-src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_decimal
-src/services/instrumentation/gpib/gpib.c:protocore_gpib_parse_version
-src/services/instrumentation/scpi/scpi.c:protocore_scpi_match
-src/services/instrumentation/scpi/scpi.c:protocore_scpi_parse_number
-src/services/instrumentation/scpi/scpi.c:protocore_scpi_parse_string
-src/services/iot/coap/coap/coap.c:protocore_coap_process_observe
 src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_poll
-src/services/iot/dds/dds.c:protocore_rtps_parse
 src/services/iot/graphql/graphql.c:protocore_graph_ql_execute
-src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_frame_trailers
-src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_trailers_message
-src/services/iot/grpcweb/grpcweb.c:protocore_grpc_web_trailers_status
-src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_build_connect
-src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_build_publish
-src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_build_subscribe
-src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_build_unsubscribe
-src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_encode_remaining_length
-src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_loop
-src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_publish
-src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_subscribe
-src/services/iot/mqtt/mqtt/mqtt.c:protocore_mqtt_unsubscribe
-src/services/iot/nats/nats.c:protocore_nats_hpub
-src/services/iot/nats/nats.c:protocore_nats_parse
-src/services/iot/nats/nats.c:protocore_nats_pub
-src/services/iot/nats/nats.c:protocore_nats_unsub
-src/services/iot/protobuf/protobuf.c:protocore_protobuf_write_bool
-src/services/iot/protobuf/protobuf.c:protocore_protobuf_write_bytes
-src/services/iot/protobuf/protobuf.c:protocore_protobuf_write_double
-src/services/iot/protobuf/protobuf.c:protocore_protobuf_write_fixed32
-src/services/iot/protobuf/protobuf.c:protocore_protobuf_write_fixed64
-src/services/iot/protobuf/protobuf.c:protocore_protobuf_write_float
-src/services/iot/protobuf/protobuf.c:protocore_protobuf_write_int64
-src/services/iot/protobuf/protobuf.c:protocore_protobuf_write_sint64
-src/services/iot/protobuf/protobuf.c:protocore_protobuf_write_string
-src/services/iot/protobuf/protobuf.c:protocore_protobuf_write_tag
-src/services/iot/protobuf/protobuf.c:protocore_protobuf_write_uint64
-src/services/iot/protobuf/protobuf.c:protocore_protobuf_write_varint
-src/services/iot/redis_resp/redis_resp.c:protocore_resp_encode_command
-src/services/iot/redis_resp/redis_resp.c:protocore_resp_parse_reply
-src/services/iot/sparkplug/sparkplug.c:protocore_sparkplug_next_metric
-src/services/iot/sparkplug/sparkplug.c:protocore_sparkplug_parse_metric
-src/services/iot/sparkplug/sparkplug.c:protocore_sparkplug_parse_payload
-src/services/iot/statsd/statsd.c:protocore_statsd_count
-src/services/iot/statsd/statsd.c:protocore_statsd_format
-src/services/iot/statsd/statsd.c:protocore_statsd_gauge
-src/services/iot/statsd/statsd.c:protocore_statsd_gauge_delta
-src/services/iot/statsd/statsd.c:protocore_statsd_timing
-src/services/iot/stomp/stomp.c:protocore_stomp_build
-src/services/iot/stomp/stomp.c:protocore_stomp_parse
-src/services/iot/stomp/stomp.c:protocore_stomp_unescape
 src/services/iot/telemetry/telemetry.c:protocore_telemetry_window_stddev
-src/services/iot/udp_telemetry/udp_telemetry.c:protocore_udp_telemetry_tag
-src/services/iot/wamp/wamp.c:protocore_wamp_element
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_attr
-src/services/iot/xmpp/xmpp.c:protocore_xmpp_stanza_name
-src/services/machine_tool/atc/atc.c:protocore_atc_snapshot_json
-src/services/machine_tool/dnc/dnc/dnc.c:protocore_dnc_iso_add_parity
-src/services/machine_tool/dnc/dnc_stream/dnc_stream.c:dnc_stream
-src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_parse
-src/services/machine_tool/mtconnect/mtconnect.c:protocore_mt_connect_assets_begin
-src/services/machine_tool/mtconnect/mtconnect.c:protocore_mt_connect_devices_add
-src/services/machine_tool/mtconnect/mtconnect.c:protocore_mt_connect_devices_begin
-src/services/machine_tool/mtconnect/mtconnect.c:protocore_mt_connect_error
-src/services/machine_tool/mtconnect/mtconnect.c:protocore_mt_connect_streams_add
-src/services/machine_tool/mtconnect/mtconnect.c:protocore_mt_connect_streams_begin
-src/services/machine_tool/mtconnect/mtconnect.c:protocore_mt_connect_streams_end
-src/services/machine_tool/mtconnect/mtconnect.c:protocore_mt_connect_tool_begin
-src/services/machine_tool/mtconnect/mtconnect.c:protocore_mt_connect_tool_life
-src/services/net/http_client/http_client.c:protocore_http_client_parse_response
-src/services/net/smtp/smtp.c:protocore_smtp_run
-src/services/net/smtp/smtp.c:protocore_smtp_send
-src/services/net/snmp/snmp_agent/snmp_agent.c:protocore_snmp_agent_dispatch_pdu
-src/services/net/snmp/snmp_ber/snmp_ber.c:protocore_snmp_ber_put_integer
-src/services/net/snmp/snmp_ber/snmp_ber.c:protocore_snmp_ber_put_octet_string
-src/services/net/snmp/snmp_ber/snmp_ber.c:protocore_snmp_ber_put_oid
-src/services/net/snmp/snmp_ber/snmp_ber.c:protocore_snmp_ber_put_uint
-src/services/net/snmp/snmp_crypto/snmp_crypto.c:protocore_snmp_crypto_aes_cfb128
-src/services/net/snmp/snmp_crypto/snmp_crypto.c:protocore_snmp_crypto_localize_key
-src/services/net/webhook/webhook.c:protocore_webhook_ifttt_payload
-src/services/net/ws_client/ws_client.c:protocore_ws_client_connect
 src/services/opcua/opcua.c:protocore_opcua_rx
-src/services/radio/radio_sniff/radio_sniff.c:protocore_radio_sniff_i2f32
-src/services/radio/sigfox/sigfox.c:protocore_sigfox_build_uplink
-src/services/radio/thread/thread.c:protocore_thread_spinel_frame_decode
-src/services/radio/thread/thread.c:protocore_thread_spinel_pack_uint
-src/services/radio/thread/thread.c:protocore_thread_spinel_prop_lookup
-src/services/radio/wisun/wisun.c:protocore_wisun_build_coap
-src/services/radio/zigbee/zigbee.c:protocore_zigbee_ash_frame_decode
-src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_child_keymat
-src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_derive_keys
-src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_initiator_on_auth_psk
-src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_initiator_on_sa_init
-src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_prf_plus
-src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_rekey_derive_keys
-src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_responder_on_auth_psk
-src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_responder_on_sa_init
-src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_sa_init_parse
-src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_sa_keys_from_init
-src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_transform_next
-src/services/security/ikev2/ikev2/ikev2.c:protocore_ike_ts_get
-src/services/security/jwt/jwt.c:protocore_jwt_scope_allows
-src/services/security/oauth2/oauth2.c:protocore_oauth2_build_code_request
-src/services/security/oauth2/oauth2.c:protocore_oauth2_build_refresh_request
-src/services/security/oidc/oidc.c:protocore_oidc_jwks_find
-src/services/security/oidc/oidc.c:protocore_oidc_token_kid
-src/services/security/oidc/oidc.c:protocore_oidc_verify_with_key
-src/services/security/totp/totp.c:protocore_totp_base32_decode
-src/services/security/totp/totp.c:protocore_totp_hotp
-src/services/security/totp/totp.c:protocore_totp_totp
-src/services/security/totp/totp.c:protocore_totp_verify
-src/services/storage/dbm/dbm.c:protocore_dbm_compact
-src/services/storage/dbm/dbm.c:protocore_dbm_open
-src/services/storage/dbm/dbm.c:protocore_dbm_put
-src/services/storage/sqlite/sqlite_format/sqlite_format.c:protocore_sqlite_build_table_db
-src/services/storage/sqlite/sqlite_format/sqlite_format.c:protocore_sqlite_encode_record
-src/services/storage/sqlite/sqlite_format/sqlite_format.c:protocore_sqlite_read_payload
-src/services/storage/sqlite/sqlite_format/sqlite_format.c:protocore_sqlite_table_cursor_begin
 src/services/storage/sqlite/sqlite_format/sqlite_format.c:protocore_sqlite_table_cursor_next
-src/services/storage/wal/wal/wal.c:protocore_wal_replay
 src/services/storage/wal/wal_store/wal_store.c:protocore_wal_store_mount
-src/services/storage/wal/wal_store/wal_store.c:protocore_wal_store_scan
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_ecef_to_geodetic
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_geodetic_to_ecef
 src/services/timing_position/gnss/gnss_survey/gnss_survey.c:protocore_gnss_survey_accuracy_m
-src/services/timing_position/gnss/ntrip_caster/ntrip_caster.c:protocore_ntrip_request_parse
-src/services/timing_position/gnss/rtcm3/rtcm3.c:protocore_rtcm_bw_u
-src/services/transportation/j2735/j2735.c:protocore_uper_cint_bits
-src/services/transportation/utmc/utmc.c:protocore_utmc_parse_request
-src/shared/hex/hex.c:protocore_hex_u32
-src/shared/hex/hex.c:protocore_hex_uri_decode
-src/shared/hex/hex.c:protocore_hex_uri_encode
-src/shared/ip/ip.c:protocore_ip_classify
-src/shared/ip/ip.c:protocore_ip_format
-src/shared/ip/ip.c:protocore_ip_parse
-src/shared/utf8/utf8.c:protocore_utf8_to_utf16le
-src/shared/utf8/utf8.c:protocore_utf8_valid

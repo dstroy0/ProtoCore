@@ -121,11 +121,17 @@ class Ceilings(unittest.TestCase):
             ("i = 0; i < (uint8_t)ROWS; i += 2u", "ROWS"),
             ("i = 0; ok && i < sizeof(A) / sizeof(A[0]); i++", "sizeof(A) / sizeof(A[0])"),
             ("i = 0; (i < ctx->count); i++", "ctx->count"),
+            ("int s = 56; s >= 0; s -= 8", "8"),
+            ("int s = 7; s > 0; s -= 2", "4"),
+            ("int i = k - 1; i >= 0; i--", "k"),
+            ("int i = (int)nbits - 1; i >= 0; --i", "nbits"),
+            ("size_t i = id_len; i > 0u; i--", "id_len"),
+            ("int i = top; i >= 0; i--", "(top + 1)"),
         ):
             self.assertEqual(ceiling, wcet.ceiling_of(head), head)
 
     def test_the_heads_that_state_none(self):
-        for head in ("", "; i < 4; i++", "s = 56; s >= 0; s -= 8", "i = 0; i < 4; i += step", "i = 0; i < 4 || x; i++",
+        for head in ("", "; i < 4; i++", "s = 56; s >= 1; s -= 8", "s = f(n) - 1; s >= 0; s--", "w = -n; w <= n; w++", "i = 0; i < 4; i += step", "i = 0; i < 4 || x; i++",
                      "i = 0; i < next(i); i++"):  # fmt: skip
             self.assertIsNone(wcet.ceiling_of(head), head)
 

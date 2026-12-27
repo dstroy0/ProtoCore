@@ -44,16 +44,18 @@ The tool reads the ceiling from the loop, as in `for (i = 0; i < MAX_CONNS; i++)
 line in `tools/ci_tooling/trace/ceilings.txt`, with its ceiling and the reason. A loop with neither puts its entry on the
 list `[open]`. That list gets longer only with a change of the file, which a reader of the commit sees.
 
-A ceiling that a person wrote is a claim. No tool here counts the turns of a loop in a run yet.
+A ceiling that a person wrote is a claim. `tools/ci_tooling/trace/turns.py` checks each claim. It writes a counter into
+each loop, and the tests of the library then run with it. A turn past the ceiling ends the test with the name of the loop.
+CI does that each night. A loop that no test enters has no check.
 
 <!-- BEGIN GENERATED WCET -->
 
 | What                         | Count |
 | ---------------------------- | ----- |
 | Entries of the library       | 2801  |
-| With a formula               | 2473  |
-| Open                         | 328   |
-| Ceilings that a person wrote | 25    |
+| With a formula               | 2775  |
+| Open                         | 26    |
+| Ceilings that a person wrote | 423   |
 
 | Wait                                                               | Limit in milliseconds       | Reason                                                               |
 | ------------------------------------------------------------------ | --------------------------- | -------------------------------------------------------------------- |

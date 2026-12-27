@@ -22,6 +22,7 @@ No one certified this library. Each row names the command or the CI job that giv
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------- |
 | What bounds each loop                    | [Worst-case execution time](wcet.md): a macro of the source, a length of the caller, or a line with a reason | in work |
 | What is the worst case of each entry     | [wcet.tsv](wcet.tsv): a formula for each entry, from its machine code                                        | in work |
+| Does each loop stay below its ceiling    | `turns.py` counts the turns of each loop while the tests run, each night                                     | in work |
 | Does each wait end                       | Each wait has a limit on the one monotonic clock. [wcet.md](wcet.md) lists the waits                         | in work |
 | How long does an entry take on a machine | A measurement by the monotonic clock                                                                         | open    |
 
@@ -35,6 +36,7 @@ A check that cannot fail proves nothing. Thus each tool shows that it finds a de
 | The IR and machine code | `machine prove` puts an object that its IR does not give, and an instruction with no source, into a copy            |
 | The behavior            | `machine prove-behavior` makes one test fail in the build of one compiler                                           |
 | The worst case          | `wcet --prove` compiles functions whose formula a person can count, a loop with no limit, and one that calls itself |
+| The ceilings            | `turns --prove` makes one ceiling too small, and a test must stop at it                                             |
 | The C library           | `tools/ci_tooling/check/test_check_libc.py` gives it an image with one member of the library                        |
 
 ## What is open
