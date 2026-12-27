@@ -75,13 +75,13 @@ CI does that each night. A loop that no test enters has no check.
 
 | Class of a loop | Loops of `src/` |
 | --------------- | --------------- |
-| `define`        | 398             |
+| `define`        | 403             |
 | `constant`      | 231             |
 | `clock`         | 7               |
-| `table`         | 22              |
-| `packet`        | 321             |
+| `table`         | 19              |
+| `packet`        | 320             |
 | `config`        | 30              |
-| `caller`        | 195             |
+| `caller`        | 194             |
 | `rows`          | 45              |
 
 | Wait                                                               | Limit in milliseconds       | Reason                                                               |
