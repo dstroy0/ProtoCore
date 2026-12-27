@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`5c565b5`](https://github.com/dstroy0/ProtoCore/commit/5c565b56839eb7f216c18fc42b59014b161e443b))
 - update CHANGELOG.md [skip ci] ([`cd8577c`](https://github.com/dstroy0/ProtoCore/commit/cd8577c2c2fee67a1696e2be8b5fbfd6e8fa4e8a))
 - update CHANGELOG.md [skip ci] ([`fec3cae`](https://github.com/dstroy0/ProtoCore/commit/fec3caecc7d6dbe9687c9542f419dbe29070fd93))
 - update CHANGELOG.md [skip ci] ([`9ac3bff`](https://github.com/dstroy0/ProtoCore/commit/9ac3bffb37ff7bd6afe9739b794659906ac2c8d5))
@@ -23,6 +24,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Each loop that no macro bounds has a class that says what bounds it. ([`3c999b9`](https://github.com/dstroy0/ProtoCore/commit/3c999b94a985a55059f5a441befa5de6152ab84a))
 - Each entry that a test calls has its longest measured time in the table. ([`b98519a`](https://github.com/dstroy0/ProtoCore/commit/b98519a55cd7d02c66a40c03f5bf0f13255ce6ef))
 - The WebSocket client includes the header of MMgr that has the bound of its texts. ([`9cb3635`](https://github.com/dstroy0/ProtoCore/commit/9cb3635ba5e10f56cf6ff5e8239309beec9c8548))
 - The fragment test of the classic ESP32 has the counts of its board profile. ([`429aa10`](https://github.com/dstroy0/ProtoCore/commit/429aa108a2d706e0eb5af9ffc03f997b0b6f0214))
