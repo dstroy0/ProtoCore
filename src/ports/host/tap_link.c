@@ -233,7 +233,7 @@ static void tap_rx_open(void)
     s_tap.rx_window = EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_tap_rx);
 }
 
-static embed_size tap_rx_claim(const embed_u8 **frame)
+static embed_word tap_rx_claim(const embed_u8 **frame)
 {
     if (s_tap.rx_window == 0u)
     {
@@ -258,7 +258,7 @@ static void tap_rx_release(const embed_u8 *frame)
     EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_tap_rx, .index = slot);
 }
 
-static embed_u8 *tap_tx_claim(embed_size len)
+static embed_u8 *tap_tx_claim(embed_word len)
 {
     if (len > IDEMIP_DMA_BUF_STRIDE)
     {
@@ -270,7 +270,7 @@ static embed_u8 *tap_tx_claim(embed_size len)
     return s_tap.tx_claimed;
 }
 
-static embed_bool tap_tx_commit(embed_size len)
+static embed_bool tap_tx_commit(embed_word len)
 {
     if (s_tap.tx_claimed == EMBED_NULL || s_tap.device == TAP_DEVICE_NONE)
     {
@@ -294,7 +294,7 @@ static const embed_u8 *tap_link_mac(void)
 }
 
 // The buffers are host memory, which no engine reads past the cache.
-static void tap_cache(const void *p, embed_size len)
+static void tap_cache(const void *p, embed_word len)
 {
     (void)p;
     (void)len;

@@ -39,7 +39,7 @@ typedef struct
 static RngOwnCtx s_rng;
 
 // The entropy source of the platform, in the form that the generator takes.
-static embed_bool rng_platform_seed(embed_u8 *out, embed_size len)
+static embed_bool rng_platform_seed(embed_u8 *out, embed_word len)
 {
     protocore_platform_rand_fill(out, len);
     return EMBED_TRUE;
@@ -96,7 +96,7 @@ void protocore_rng_reseed(embed_u8 *work)
     RngV.ok = chacha20_rng.reseed(rng_begun(work));
 }
 
-embed_bool protocore_rng_octets(embed_u8 *out, embed_size len)
+embed_bool protocore_rng_octets(embed_u8 *out, embed_word len)
 {
     RngV.fill_args.out = out;
     RngV.fill_args.len = len;

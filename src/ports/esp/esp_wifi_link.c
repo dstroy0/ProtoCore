@@ -120,7 +120,7 @@ static void link_rx_open(void)
     s_link.rx_window = EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_link_rx);
 }
 
-static embed_size link_rx_claim(const embed_u8 **frame)
+static embed_word link_rx_claim(const embed_u8 **frame)
 {
     if (s_link.rx_window == 0u)
     {
@@ -145,7 +145,7 @@ static void link_rx_release(const embed_u8 *frame)
     EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_link_rx, .index = slot);
 }
 
-static embed_u8 *link_tx_claim(embed_size len)
+static embed_u8 *link_tx_claim(embed_word len)
 {
     if (len > IDEMIP_DMA_BUF_STRIDE)
     {
@@ -157,7 +157,7 @@ static embed_u8 *link_tx_claim(embed_size len)
     return s_link.tx_claimed;
 }
 
-static embed_bool link_tx_commit(embed_size len)
+static embed_bool link_tx_commit(embed_word len)
 {
     if (s_link.tx_claimed == EMBED_NULL || link_load(&s_link.up) == 0u)
     {
@@ -169,7 +169,7 @@ static embed_bool link_tx_commit(embed_size len)
 }
 
 // The buffers are in internal RAM, which the data cache of the part does not cover for the radio.
-static void link_cache(const void *p, embed_size len)
+static void link_cache(const void *p, embed_word len)
 {
     (void)p;
     (void)len;

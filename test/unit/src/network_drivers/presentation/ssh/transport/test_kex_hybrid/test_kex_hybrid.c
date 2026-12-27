@@ -270,7 +270,7 @@ static embed_u8 s_sntrup_sk[IDEMIP_SNTRUP761_SECRET_LEN];
 
 // The octets that a key takes in this suite, from the generator of Marsaglia with 32 bits. They are the same in each
 // run. sntrup761 has no key from one octet that repeats, because that polynomial has no inverse.
-static embed_bool fixed_octets(embed_u8 *out, embed_size len)
+static embed_bool fixed_octets(embed_u8 *out, embed_word len)
 {
     for (embed_word at = 0u; at < len; at++)
     {

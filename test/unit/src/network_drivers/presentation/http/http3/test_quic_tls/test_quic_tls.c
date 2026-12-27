@@ -34,7 +34,7 @@ static embed_u8 quic_tp_work[16]; // the borrow an entry takes; QuicTp never rea
 static embed_u8 tw[4096]; // the borrow every namespace call in this suite runs out of
 
 // The octets that ML-KEM draws in this suite. Each call gives the same ones, thus a run repeats.
-static embed_bool fixed_octets(embed_u8 *out, embed_size len)
+static embed_bool fixed_octets(embed_u8 *out, embed_word len)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0x3Cu, .bytes = len);
     return EMBED_TRUE;

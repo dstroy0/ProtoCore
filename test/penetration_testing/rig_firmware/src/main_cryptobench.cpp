@@ -227,7 +227,7 @@ static bool digest_is(const embed_u8 *msg, embed_word len, const embed_u8 *want)
 }
 
 // The random octets of the benchmark: a count, because the time does not depend on them
-static embed_bool count_octets(embed_u8 *out, embed_size len)
+static embed_bool count_octets(embed_u8 *out, embed_word len)
 {
     static embed_u32 s_next = 1u;
     for (embed_word at = 0u; at < len; at++)

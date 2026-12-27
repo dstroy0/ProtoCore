@@ -33,17 +33,17 @@ static void sha_engine_run(embed_u32 mode, embed_u32 *state, unsigned state_word
     protocore_sha_hw_release();
 }
 
-static void sha_engine_block1(embed_u32 *state, const embed_u8 *block, embed_size blocks)
+static void sha_engine_block1(embed_u32 *state, const embed_u8 *block, embed_word blocks)
 {
     sha_engine_run(PROTOCORE_SHA_MODE_1, state, 5u, block, 16u, blocks);
 }
 
-static void sha_engine_block256(embed_u32 *state, const embed_u8 *block, embed_size blocks)
+static void sha_engine_block256(embed_u32 *state, const embed_u8 *block, embed_word blocks)
 {
     sha_engine_run(PROTOCORE_SHA_MODE_256, state, 8u, block, 16u, blocks);
 }
 
-static void sha_engine_block512(embed_stored_u64 *state, const embed_u8 *block, embed_size blocks)
+static void sha_engine_block512(embed_stored_u64 *state, const embed_u8 *block, embed_word blocks)
 {
     // The stored form of a 64-bit word is two words of 32 bits in the order of memory
     sha_engine_run(PROTOCORE_SHA_MODE_512, (embed_u32 *)(void *)state, 16u, block, 32u, blocks);
@@ -59,8 +59,8 @@ const ShaEngine idemip_sha_engine = {
 
 #if IDEMIP_AES_ENGINE
 
-static void aes_engine_encrypt(const embed_u8 *key, embed_size key_len, const embed_u8 *in, embed_u8 *out,
-                               embed_size blocks)
+static void aes_engine_encrypt(const embed_u8 *key, embed_word key_len, const embed_u8 *in, embed_u8 *out,
+                               embed_word blocks)
 {
     protocore_aes_hw_acquire();
     protocore_aes_hw_setkey(key, (unsigned)key_len); // 16 or 32: the cast narrows nothing

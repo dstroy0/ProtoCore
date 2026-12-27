@@ -160,7 +160,7 @@ static void host_link_rx_open(void)
     s_host_link.rx_window = EMBED_CALL(anularis.available, AnularisCfg, .ring = &s_host_link_rx);
 }
 
-static embed_size host_link_rx_claim(const embed_u8 **frame)
+static embed_word host_link_rx_claim(const embed_u8 **frame)
 {
     if (s_host_link.rx_window == 0u)
     {
@@ -185,7 +185,7 @@ static void host_link_rx_release(const embed_u8 *frame)
     EMBED_CALL(anularis.loculus_drop, AnularisCfg, .ring = &s_host_link_rx, .index = slot);
 }
 
-static embed_u8 *host_link_tx_claim(embed_size len)
+static embed_u8 *host_link_tx_claim(embed_word len)
 {
     if (len > IDEMIP_DMA_BUF_STRIDE)
     {
@@ -197,7 +197,7 @@ static embed_u8 *host_link_tx_claim(embed_size len)
     return s_host_link.tx_claimed;
 }
 
-static embed_bool host_link_tx_commit(embed_size len)
+static embed_bool host_link_tx_commit(embed_word len)
 {
     host_link_rings_set();
     // A link that is down carries no frame. The commit refuses it, and the send of the stack fails.
@@ -219,7 +219,7 @@ static const embed_u8 *host_link_mac(void)
     return HOST_LINK_MAC;
 }
 
-static void host_link_cache(const void *p, embed_size len)
+static void host_link_cache(const void *p, embed_word len)
 {
     (void)p;
     (void)len;

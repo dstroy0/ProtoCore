@@ -38,7 +38,7 @@ void protocore_rng_fill(embed_u8 *work)
     RngV.ok = (embed_bool)!s_broken;
 }
 
-embed_bool protocore_rng_octets(embed_u8 *out, embed_size len)
+embed_bool protocore_rng_octets(embed_u8 *out, embed_word len)
 {
     RngV.fill_args.out = out;
     RngV.fill_args.len = len;

@@ -83,7 +83,7 @@ static embed_u8 g_rec[2048];
 static embed_u8 g_pt[2048];
 
 // The octets that ML-KEM draws in this suite. Each call gives the same ones, thus a run repeats.
-static embed_bool fixed_octets(embed_u8 *out, embed_size len)
+static embed_bool fixed_octets(embed_u8 *out, embed_word len)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0x3Cu, .bytes = len);
     return EMBED_TRUE;

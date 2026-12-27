@@ -339,7 +339,7 @@ static inline protocore_tpm_dev_sequence *protocore_tpm_dev_sequence_at(protocor
 }
 
 // The random octets of the deterministic variant of FIPS 204 sec 3.4, which are zeros
-static inline embed_bool protocore_tpm_dev_zeros(embed_u8 *out, embed_size len)
+static inline embed_bool protocore_tpm_dev_zeros(embed_u8 *out, embed_word len)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = len);
     return EMBED_TRUE;
