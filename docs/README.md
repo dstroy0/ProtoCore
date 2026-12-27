@@ -2357,7 +2357,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `SMTP+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/SmtpAlert` | 804,312 | 85,096 |
 | `DNS_RESOLVER+UDP+TCP_CLIENT+ADS` | `L7-Application/AdsClient` | 804,648 | 82,064 |
 | `HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/HttpClient` | 806,572 | 85,032 |
-| `MQTT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MqttClient` | 815,136 | 85,600 |
+| `MQTT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/MqttClient` | 815,120 | 85,600 |
 | `IKEV2` | `L5-Session/IKEv2` | 816,812 | 81,224 |
 | `ACCEPT_THROTTLE` | `L4-Transport/AcceptThrottle` | 817,720 | 76,520 |
 | `core/Basic` | `Foundation/Basic` | 817,732 | 76,520 |
@@ -2461,7 +2461,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `WEBDAV+FILE_SERVING+MNT+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE` | `L7-Application/WebDav` | 892,260 | 114,856 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 894,752 | 77,360 |
 | `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 912,064 | 82,880 |
-| `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EdgeCache` | 912,860 | 118,792 |
+| `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EdgeCache` | 912,884 | 118,792 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+UDP+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 921,148 | 91,680 |
 | `MNT+DBM+WAL+EDGE_CACHE+HTTP_CACHE+HTTP_CLIENT+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/EdgeCache` | 928,055 | 120,864 |
 | `DNC+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/EthernetDnc` | 931,472 | 85,848 |
