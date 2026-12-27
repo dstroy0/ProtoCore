@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-27 10:55:55
+**Generated:** 2026-12-27 12:19:35
 **Command:** `harness.py run` over 420 native envs
-**Result:** ✅ 8849 passed, 0 failed - 2773s
+**Result:** ✅ 8850 passed, 0 failed - 3335s
 
 ---
 
@@ -430,7 +430,7 @@
 | test_utmc                  | native_utmc_xml                 |    11 |   ✅   |        - |
 | test_vl53l0x               | native_vl53l0x                  |    22 |   ✅   |        - |
 | test_vxi11                 | native_vxi11                    |    21 |   ✅   |        - |
-| test_wal                   | native_wal                      |     8 |   ✅   |        - |
+| test_wal                   | native_wal                      |     9 |   ✅   |        - |
 | test_wal_store             | native_wal                      |    35 |   ✅   |        - |
 | test_wamp                  | native_wamp                     |    29 |   ✅   |        - |
 | test_wave                  | native_wave_wsmp                |    13 |   ✅   |        - |
@@ -14002,7 +14002,7 @@
 
 ---
 
-## test_wal - native_wal - ✅ 8 passed
+## test_wal - native_wal - ✅ 9 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -14013,10 +14013,11 @@
 |   2 | `test_encode_replay_roundtrip`                      |   ✅   |             |
 |   3 | `test_replay_recovers_to_last_good_on_corrupt_tail` |   ✅   |             |
 |   4 | `test_replay_stops_on_truncated_tail`               |   ✅   |             |
-|   5 | `test_encode_capacity_and_empty_payload`            |   ✅   |             |
-|   6 | `test_replay_empty_and_garbage`                     |   ✅   |             |
-|   7 | `test_encode_null_out_fails`                        |   ✅   |             |
-|   8 | `test_replay_null_callback`                         |   ✅   |             |
+|   5 | `test_replay_stops_on_a_length_that_wraps`          |   ✅   |             |
+|   6 | `test_encode_capacity_and_empty_payload`            |   ✅   |             |
+|   7 | `test_replay_empty_and_garbage`                     |   ✅   |             |
+|   8 | `test_encode_null_out_fails`                        |   ✅   |             |
+|   9 | `test_replay_null_callback`                         |   ✅   |             |
 
 </details>
 
