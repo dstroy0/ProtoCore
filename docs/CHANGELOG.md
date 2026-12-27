@@ -6,18 +6,25 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`363c788`](https://github.com/dstroy0/ProtoCore/commit/363c788f296b3b0b4fea8b0b9c0da6a51dd5f875))
+- update CHANGELOG.md [skip ci] ([`c9afe43`](https://github.com/dstroy0/ProtoCore/commit/c9afe43fcd736d4a2aacaa900f8bba0b75cf7f3c))
 - update CHANGELOG.md [skip ci] ([`04a30c4`](https://github.com/dstroy0/ProtoCore/commit/04a30c418a4b7f6e88c9edac8a8c9036bbc65c82))
 - update CHANGELOG.md [skip ci] ([`bb83dfd`](https://github.com/dstroy0/ProtoCore/commit/bb83dfd139ed8c7643b1a55e00da0721c6c5e6b6))
 - update CHANGELOG.md [skip ci] ([`a9344aa`](https://github.com/dstroy0/ProtoCore/commit/a9344aa5add46269384a43cb2cb16dc5e01216d3))
 
 ### Changes
 
+- The WebSocket client does not take a frame that breaks RFC 6455, and a wait for a silent server ends in time. ([`d78e792`](https://github.com/dstroy0/ProtoCore/commit/d78e792ff662cf78eb8c4df1def2d387dbf30af0))
+- CI checks the IR and the machine code of each source, and proves that the check names a defect. ([`0b77fe3`](https://github.com/dstroy0/ProtoCore/commit/0b77fe3bb7cdad212609e8fc058fc7d77adaf72e))
 - Each rule of an RFC goes to its code and its test through a quotation, and CI checks both directions and the words. ([`a581c70`](https://github.com/dstroy0/ProtoCore/commit/a581c708d21a35a43245a8863377418df1356575))
 - The idemIP submodule moves to a53e96b, and the hook stages the board profile. ([`7540995`](https://github.com/dstroy0/ProtoCore/commit/75409950a11b9a044db23a3fbcbc3a9d82141641))
 - Each sketch sets its number of TCP connections, and no feature is on that the build does not select. ([`7d68199`](https://github.com/dstroy0/ProtoCore/commit/7d68199aa06c3996b22914d4a77d87fa017d234f))
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`9abb436`](https://github.com/dstroy0/ProtoCore/commit/9abb436ac1a7da070192e4fd1f8f11646f6f77dd))
+- update the ESP32 build footprint table [skip ci] ([`958b3d4`](https://github.com/dstroy0/ProtoCore/commit/958b3d45f001b57c996f92ff15e5f4ec64b87b86))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`f416f2a`](https://github.com/dstroy0/ProtoCore/commit/f416f2a38cb93bc8b631af2717126ee710812fc4))
 - update the ESP32 build footprint table [skip ci] ([`95ed6c6`](https://github.com/dstroy0/ProtoCore/commit/95ed6c6a6226b3cc26fae9cb98fa0fd620ed0218))
 
 ## [2.0.4] - 2026-12-26
