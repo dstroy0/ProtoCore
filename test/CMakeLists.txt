@@ -4655,7 +4655,7 @@ protocore_env(native_idemip_net_frag_small
     "IDEMIP_IP4_REASS_FRAGS=2"
     "IDEMIP_IP6_REASS_FRAGS=2"
     "IDEMIP_TCP_OOSEQ_SEGS=1"
-    "IDEMIP_ARP_PENDING=1"
+    "IDEMIP_ARP_PENDING=0"
     "IDEMIP_ND6_PENDING=0"
   LIBS
     pc_idemip

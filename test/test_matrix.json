@@ -8410,7 +8410,7 @@
       ]
     },
     "native_idemip_net_frag_small": {
-      "desc": "The same fragments with the numbers of the classic ESP32 (src/ports/board_profiles/stack_profile.h). It has 8 receive buffers and 2 fragments of each IP version. No frame that waits on ND stays in a receive buffer.",
+      "desc": "The same fragments with the numbers of the classic ESP32 (src/ports/board_profiles/stack_profile.h). It has 8 receive buffers and 2 fragments of each IP version. No frame that waits on ARP or ND stays in a receive buffer.",
       "flags": [
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_UDP=1",
@@ -8420,7 +8420,7 @@
         "-DIDEMIP_IP4_REASS_FRAGS=2",
         "-DIDEMIP_IP6_REASS_FRAGS=2",
         "-DIDEMIP_TCP_OOSEQ_SEGS=1",
-        "-DIDEMIP_ARP_PENDING=1",
+        "-DIDEMIP_ARP_PENDING=0",
         "-DIDEMIP_ND6_PENDING=0"
       ],
       "src": [
