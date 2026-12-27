@@ -168,7 +168,7 @@ class Host(Tree):
     def test_a_function_that_calls_itself(self):
         listing = "\n".join(["0000000000000000 <run.localalias>:", "  0: \tcallq\t0x0 <run.localalias>", "  5: \tretq"])
         self.assertEqual("run calls itself", self.why(self.costs(listing, entries=()), "run"))
-        rows = wcet.rows_of(self.costs(listing), self.sources, {"run": "src/a.c", "gone": "src/a.c"})
+        rows = wcet.rows_of(self.costs(listing), self.sources, {"run": "src/a.c", "gone": "src/a.c"}, {})
         self.assertEqual([("src/a.c:run", "", "run calls itself")], [(row.entry, row.formula, row.why) for row in rows])
 
     def test_entries_that_call_each_other(self):
@@ -287,7 +287,7 @@ class Program(Tree):
         self.addCleanup(stack.close)
         for owner, name, value in (
             (matrix, "ROOT", WORK), (wcet, "TABLE", WORK + "/docs/wcet.tsv"), (wcet, "PAGE", WORK + "/docs/wcet.md"),
-            (wcet, "REGISTER", WORK + "/ceilings.txt"), (wcet, "host_objects", lambda build, out: ({"src/a.c": "a.o"}, [])),
+            (wcet, "REGISTER", WORK + "/ceilings.txt"), (wcet, "host_objects", lambda build, out: ({"src/a.c": "a.o"}, {}, [])),
             (wcet, "read_program", lambda objects: self.costs().bodies),
         ):  # fmt: skip
             stack.enter_context(mock.patch.object(owner, name, value))
@@ -325,7 +325,7 @@ class Program(Tree):
         done = types.SimpleNamespace(stdout=Board.LISTING.encode())
         with mock.patch.object(wcet.subprocess, "run", return_value=done):
             self.assertIn("1 entries, 1 with a formula", self.run_it("--board", "objdump")[1])
-        with mock.patch.object(wcet, "host_objects", return_value=({}, [])):
+        with mock.patch.object(wcet, "host_objects", return_value=({}, {}, [])):
             self.assertEqual(1, self.run_it()[0])
 
     def test_the_proof_gives_its_answers(self):
@@ -350,10 +350,51 @@ class Compile(Tree):
             ),
             mock.patch.object(machine, "compile_all", side_effect=lambda rows: rows[wcet.COMPILER]),
         ):
-            objects, rows = wcet.host_objects("build", WORK + "/out")
+            objects, compiles, rows = wcet.host_objects("build", WORK + "/out")
         self.assertEqual(["src/a.c", "src/b.c"], sorted(objects))
         self.assertIn("-DB", rows[0][2])
         self.assertIn("-fno-inline", rows[0][2])
+        self.assertIn("-DB", compiles["src/a.c"])
+
+    def test_the_sizes_come_from_the_compiler(self):
+        self.put("src/config/memory_sizing/sizes.h", "#ifndef ROWS\n#define ROWS 4\n#endif\n")
+        os.makedirs(WORK + "/wcet", exist_ok=True)
+        seen = []
+
+        def run(words, **_):
+            seen.append(words)
+            if words[0] == "nm":
+                return types.SimpleNamespace(stdout=b"0 05 B wcet_size_0\n0 09 B wcet_size_1\n")
+            bad = len(seen) == 1
+            return types.SimpleNamespace(
+                returncode=int(bad), stdout=b"src_a.sizes.c:3:19: error: no variable\n" if bad else b""
+            )
+
+        with mock.patch.object(matrix, "ROOT", WORK), mock.patch.object(wcet.subprocess, "run", side_effect=run):
+            self.assertEqual({"ROWS"}, wcet.default_sizes())
+            words = ["gcc-13", "-DROWS=9", "-DON=1", "-c", WORK + "/src/a.c"]
+            path, sizes = wcet.sizes_of(WORK, {"ROWS"}, ("src/a.c", words, ["ROWS", "ctx->LEN", "(2*ROWS)"]))
+        self.assertEqual(("src/a.c", {"ROWS": 4, "(2*ROWS)": 8}), (path, sizes))
+        self.assertNotIn("-DROWS=9", seen[0])
+        self.assertIn("-DON=1", seen[0])
+        broken = types.SimpleNamespace(returncode=1, stdout=b"a.h:1:1: error: other\n")
+        with mock.patch.object(wcet.subprocess, "run", return_value=broken):
+            self.assertEqual(("src/a.c", {}), wcet.sizes_of(WORK, set(), ("src/a.c", words, ["ROWS"])))
+        one = types.SimpleNamespace(returncode=1, stdout=b"src_a.sizes.c:2:1: error: other\n")
+        with mock.patch.object(wcet.subprocess, "run", return_value=one):
+            self.assertEqual(("src/a.c", {}), wcet.sizes_of(WORK, set(), ("src/a.c", words, ["ROWS"])))
+
+    def test_a_formula_with_its_sizes(self):
+        cost = wcet.Cost(
+            {("", ()): 3, ("", ("ROWS",)): 5, ("", ("ROWS", "n")): 2, ("run", ()): 1, ("ms", ("LIMIT",)): 1}
+        )
+        self.assertEqual("23 + 8*n + 500*ms", wcet.with_sizes(cost, {"ROWS": 4, "LIMIT": 500}))
+        self.register["loop"]["src/a.c:run:2"] = "sum"
+        with mock.patch.object(
+            wcet, "sizes_of", side_effect=lambda out, sized, job: (job[0], dict.fromkeys(job[2], 4))
+        ):
+            found = wcet.all_sizes(self.costs(), self.sources, {"run": "src/a.c"}, {"src/a.c": []}, WORK)
+        self.assertEqual({"src/a.c": {"ROWS": 4}}, found)
 
     def test_the_program_of_each_object(self):
         done = types.SimpleNamespace(stdout=LISTING.encode())

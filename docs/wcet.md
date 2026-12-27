@@ -35,6 +35,9 @@ WCET(entry) = instructions + instructions of one turn * ceiling + calls + ms of 
 | `(*on_message)`                | A call through a pointer: a callback of the application, or a table of functions |
 | `PROTOCORE_SMTP_TIMEOUT_MS*ms` | A wait. It ends when `Clock` is past that limit                                  |
 
+The last column of the table has the instructions and the waits of the entry itself, with the default size of each macro. The
+compiler gives the sizes. A length of the caller stays there by its name.
+
 A formula takes the longest way through each branch, whatever the data is. Where two ways are each the longest in one
 term, the formula has the two of them. Thus it is never below the longest way.
 
@@ -93,6 +96,8 @@ Call such an entry from a task that can wait.
 
 ## What these numbers are not
 
+- A formula is an upper limit, and it can be far above the longest run. Where two loops go over one text, one in the other,
+  the formula has the length of that text two times. The run goes over the text one time.
 - A formula counts instructions. It is no time. A read from flash that is not in the cache takes many cycles, and the CPI
   has to have that in it.
 - The machine code is that of GCC 13 for a 64-bit host, with its functions and loops as the source has them. The code of a board has other

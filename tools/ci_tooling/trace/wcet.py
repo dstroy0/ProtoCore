@@ -859,7 +859,7 @@ def register_text(values, reasons, head):
 
 
 def host_objects(build, out):
-    """({path: object}, what does not compile), for each source of the library, with the most features on."""
+    """({path: object}, {path: the words of its compile}, what does not compile), with the most features on."""
     listing = check_libc.run(["ninja", "-C", build, "-t", "commands"], None) or ""
     lines = {}
 
@@ -874,13 +874,80 @@ def host_objects(build, out):
             lines[path] = line
     folder = os.path.join(out, "wcet")
     os.makedirs(folder, exist_ok=True)
-    rows, objects = [], {}
+    rows, objects, compiles = [], {}, {}
     for path, line in sorted(lines.items()):
         target = os.path.join(folder, path.replace("/", "_")[:-2] + ".o")
         words = machine.words_of(line, target, COMPILER)
         rows.append((path, target, words[:1] + PLAIN + words[1:], build))
-        objects[path] = target
-    return objects, machine.compile_all({COMPILER: rows})
+        objects[path], compiles[path] = target, words
+    return objects, compiles, machine.compile_all({COMPILER: rows})
+
+
+def default_sizes():
+    """The macros of the library that have a default size, which a test build can change."""
+    folder = os.path.join(matrix.ROOT, "src", "config", "memory_sizing")
+    names = [name for name in sorted(os.listdir(folder)) if name.endswith(".h")] if os.path.isdir(folder) else []
+    text = "\n".join(matrix.rfc.read(os.path.join(folder, name)) for name in names)
+    return set(re.findall(r"^#ifndef (\w+)$", text, re.M))
+
+
+def sizes_of(out, sized, job):
+    """{ceiling: number} for the ceilings of one source that are a constant there. The compiler gives each number as the
+    size of an array. A ceiling that does not compile has a variable in it, and it gets no number."""
+    path, words, ceilings = job
+    stem = os.path.join(out, "wcet", path.replace("/", "_")[:-2])
+    source, target = stem + ".sizes.c", stem + ".sizes.o"
+    whole = next(word for word in words if word.endswith("/" + path))
+    words = [source if word == whole else word for word in words]
+    words = [word for word in words if not (word.startswith("-D") and re.split(r"[D=]", word, maxsplit=2)[1] in sized)]
+    left = list(ceilings)
+    while left:
+        lines = ['#include "%s"' % whole]
+        lines += ["char wcet_size_%d[(%s) + 1];" % (order, one) for order, one in enumerate(left)]
+        with open(source, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("\n".join(lines) + "\n")
+        done = subprocess.run(words + ["-O0", "-fno-lto", "-w", "-fmax-errors=0", "-o", target], stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, check=False)  # fmt: skip
+        if not done.returncode:
+            break
+        text = done.stdout.decode("utf-8", "replace")
+        bad = {int(line) - 2 for line in re.findall(r"%s:(\d+):\d+: error" % re.escape(os.path.basename(source)), text)}
+        if not bad:
+            return path, {}
+        left = [one for order, one in enumerate(left) if order not in bad]
+    if not left:
+        return path, {}
+    listing = subprocess.run(["nm", "-S", target], stdout=subprocess.PIPE, check=True).stdout.decode()
+    found = {
+        int(m.group(2)): int(m.group(1), 16) - 1
+        for m in re.finditer(r" ([0-9a-f]+) \w wcet_size_(\d+)$", listing, re.M)
+    }
+    return path, {one: found[order] for order, one in enumerate(left) if order in found}
+
+
+def all_sizes(costs, sources, entries, compiles, out):
+    """{path: {ceiling: number}} for the ceilings in the formulas of each source."""
+    wanted = collections.defaultdict(set)
+    for name, path in entries.items():
+        if costs.find(name, path) is not None and path in compiles:
+            with contextlib.suppress(Missing):
+                for _, ceilings in costs.of(name, path):
+                    wanted[path] |= {one for one in ceilings if re.search(r"[A-Z]{2}|sizeof", one)}
+    jobs = [(path, compiles[path], sorted(ceilings)) for path, ceilings in sorted(wanted.items()) if ceilings]
+    with concurrent.futures.ThreadPoolExecutor(machine.WORKERS) as pool:
+        return dict(pool.map(functools.partial(sizes_of, out, default_sizes()), jobs))
+
+
+def with_sizes(cost, sizes):
+    """The instructions and the waits of a formula, with a number for each ceiling that has one."""
+    out = Cost()
+    for (what, ceilings), count in cost.items():
+        if what in (WORK, WAIT):
+            left = tuple(one for one in ceilings if one not in sizes)
+            for one in ceilings:
+                count *= sizes.get(one, 1)
+            out[(what, left)] = out.get((what, left), 0) + count
+    return out.shown()
 
 
 def read_one(objdump, root, pair):
@@ -916,7 +983,7 @@ def entries_of(sources):
     return out
 
 
-Row = collections.namedtuple("Row", "entry loops formula why")
+Row = collections.namedtuple("Row", "entry loops formula sized why")
 
 
 def circles_of(formulas):
@@ -931,7 +998,7 @@ def circles_of(formulas):
     return out
 
 
-def rows_of(costs, sources, entries):
+def rows_of(costs, sources, entries, sizes):
     """One row for each entry that the program has."""
     out, formulas = [], {}
     for name, path in entries.items():
@@ -950,16 +1017,19 @@ def rows_of(costs, sources, entries):
             loops.append("%s: %s" % (loop.rpartition(":")[2], ceiling))
         try:
             formula, why = costs.of(name, path).shown(), circles.get(name, "")
-            formula = "" if why else formula
+            sized = with_sizes(costs.of(name, path), sizes.get(path, {}))
+            formula, sized = ("", "") if why else (formula, sized)
         except Missing as missing:
-            formula, why = "", str(missing)
-        out.append(Row("%s:%s" % (path, name), "; ".join(loops), formula, why))
+            formula, sized, why = "", "", str(missing)
+        out.append(Row("%s:%s" % (path, name), "; ".join(loops), formula, sized, why))
     return out
 
 
 def table_text(rows):
-    lines = ["entry\tceiling of each loop\tworst case"]
-    lines += ["%s\t%s\t%s" % (row.entry, row.loops or "no loop", row.formula or "open") for row in rows]
+    lines = ["entry\tceiling of each loop\tworst case\tinstructions at the default sizes"]
+    lines += [
+        "\t".join((row.entry, row.loops or "no loop", row.formula or "open", row.sized or "open")) for row in rows
+    ]
     return "\n".join(lines) + "\n"
 
 
@@ -1042,14 +1112,16 @@ def main(argv):
         done = subprocess.run(
             [args.board, "-d", "-l", "--no-show-raw-insn", args.program], stdout=subprocess.PIPE, check=True
         )
-        bodies = parse_board(done.stdout.decode("utf-8", "replace"), matrix.ROOT)
+        bodies, compiles = parse_board(done.stdout.decode("utf-8", "replace"), matrix.ROOT), {}
     else:
-        objects, bad = host_objects(os.path.abspath(args.program), os.path.abspath(args.out))
+        objects, compiles, bad = host_objects(os.path.abspath(args.program), os.path.abspath(args.out))
         if bad or not objects:
             print("\n".join(bad[:20] or ["wcet: %s has no source of the library" % args.program]))
             return 1
         bodies = read_program(objects)
-    rows = rows_of(Costs(bodies, sources, values, entries), sources, entries)
+    costs = Costs(bodies, sources, values, entries)
+    sizes = all_sizes(costs, sources, entries, compiles, os.path.abspath(args.out))
+    rows = rows_of(costs, sources, entries, sizes)
     open_rows = [row for row in rows if row.why]
     print("wcet      %d entries, %d with a formula, %d open" % (len(rows), len(rows) - len(open_rows), len(open_rows)))
     if args.missing:
