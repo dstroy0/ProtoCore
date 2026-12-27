@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`0dc91d2`](https://github.com/dstroy0/ProtoCore/commit/0dc91d2e65c158410f1fea335eee051a425f1d47))
 - update CHANGELOG.md [skip ci] ([`46ecd23`](https://github.com/dstroy0/ProtoCore/commit/46ecd23649595689eb3c72b2e8cafc86ba280c54))
 - update test report + coverage [skip ci] ([`d979d43`](https://github.com/dstroy0/ProtoCore/commit/d979d43a207dd2f0c84b807945eb7a6c4c833e11))
 - update CHANGELOG.md [skip ci] ([`fbf105e`](https://github.com/dstroy0/ProtoCore/commit/fbf105e69d66393adc617217ead8d3777b48314c))
@@ -19,6 +20,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- A test stops where a loop has more turns than its ceiling. ([`f307161`](https://github.com/dstroy0/ProtoCore/commit/f3071613fb3a237cbf05a28f388760150979c447))
+- A purge, a SQLite cursor and a UPER range each end for any input. ([`c0e9060`](https://github.com/dstroy0/ProtoCore/commit/c0e9060c6a9dd849a345a0473dc88467b2824f65))
 - Each entry of the library has a worst-case formula or a line that says it is open. ([`f62a648`](https://github.com/dstroy0/ProtoCore/commit/f62a6480feb0c3991a2661ea516ace2270c0d977))
 - The receive ring of the stack has two free places, and MMgr gives the size of a ring. ([`5a12b19`](https://github.com/dstroy0/ProtoCore/commit/5a12b19c494268fcc7f2a731799c319620cde0be))
 - The register has a reason for RFC 2616, which a quotation names. ([`b2b6944`](https://github.com/dstroy0/ProtoCore/commit/b2b6944d92e55a0f3b4f1327f7eba06e9d72d19e))
