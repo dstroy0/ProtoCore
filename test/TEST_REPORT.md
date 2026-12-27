@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-27 03:20:32
+**Generated:** 2026-12-27 06:53:14
 **Command:** `harness.py run` over 417 native envs
-**Result:** ✅ 8738 passed, 0 failed - 545s
+**Result:** ✅ 8740 passed, 0 failed - 3459s
 
 ---
 
@@ -87,7 +87,7 @@
 | test_edge_fetch            | native_edge_cache               |    23 |   ✅   |        - |
 | test_edge_cache_proxy      | native_edge_cache_proxy         |    41 |   ✅   |        - |
 | test_edge_cache            | native_edge_cache_core          |    45 |   ✅   |        - |
-| test_edge_cache_sd         | native_edge_cache_sd            |    24 |   ✅   |        - |
+| test_edge_cache_sd         | native_edge_cache_sd            |    25 |   ✅   |        - |
 | test_edge_mesh             | native_edge_mesh                |    28 |   ✅   |        - |
 | test_enip                  | native_enip                     |    13 |   ✅   |        - |
 | test_enocean               | native_enocean                  |    11 |   ✅   |        - |
@@ -319,7 +319,7 @@
 | test_southbound            | native_southbound               |    10 |   ✅   |        - |
 | test_spa_router            | native_spa_router               |    12 |   ✅   |        - |
 | test_sparkplug             | native_sparkplug                |    22 |   ✅   |        - |
-| test_sqlite                | native_storage_sqlite           |    35 |   ✅   |        - |
+| test_sqlite                | native_storage_sqlite           |    36 |   ✅   |        - |
 | test_sse                   | native_sse                      |    53 |   ✅   |        - |
 | test_extension             | native_ssh                      |     9 |   ✅   |        - |
 | test_comp                  | native_ssh                      |     1 |   ✅   |        - |
@@ -2852,7 +2852,7 @@
 
 ---
 
-## test_edge_cache_sd - native_edge_cache_sd - ✅ 24 passed
+## test_edge_cache_sd - native_edge_cache_sd - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -2873,16 +2873,17 @@
 |  12 | `test_del`                                            |   ✅   |                                                                                                           |
 |  13 | `test_purge_prefix`                                   |   ✅   |                                                                                                           |
 |  14 | `test_purge_prefix_multipass`                         |   ✅   |                                                                                                           |
-|  15 | `test_purge_all`                                      |   ✅   |                                                                                                           |
-|  16 | `test_shared_dbm_foreign_value_untouched`             |   ✅   |                                                                                                           |
-|  17 | `test_serialize_null_guards_and_every_overflow_point` |   ✅   |                                                                                                           |
-|  18 | `test_deserialize_null_guards_and_every_truncation`   |   ✅   |                                                                                                           |
-|  19 | `test_deserialize_rejects_field_longer_than_its_slot` |   ✅   |                                                                                                           |
-|  20 | `test_deserialize_rejects_oversize_body_length`       |   ✅   |                                                                                                           |
-|  21 | `test_dbm_api_null_guards`                            |   ✅   |                                                                                                           |
-|  22 | `test_purge_skips_foreign_and_unreadable_records`     |   ✅   |                                                                                                           |
-|  23 | `test_purge_prefix_skips_key_without_a_path`          |   ✅   |                                                                                                           |
-|  24 | `test_purge_counts_only_the_deletes_that_were_logged` |   ✅   |                                                                                                           |
+|  15 | `test_purge_ends_when_the_disk_refuses_each_delete`   |   ✅   |                                                                                                           |
+|  16 | `test_purge_all`                                      |   ✅   |                                                                                                           |
+|  17 | `test_shared_dbm_foreign_value_untouched`             |   ✅   |                                                                                                           |
+|  18 | `test_serialize_null_guards_and_every_overflow_point` |   ✅   |                                                                                                           |
+|  19 | `test_deserialize_null_guards_and_every_truncation`   |   ✅   |                                                                                                           |
+|  20 | `test_deserialize_rejects_field_longer_than_its_slot` |   ✅   |                                                                                                           |
+|  21 | `test_deserialize_rejects_oversize_body_length`       |   ✅   |                                                                                                           |
+|  22 | `test_dbm_api_null_guards`                            |   ✅   |                                                                                                           |
+|  23 | `test_purge_skips_foreign_and_unreadable_records`     |   ✅   |                                                                                                           |
+|  24 | `test_purge_prefix_skips_key_without_a_path`          |   ✅   |                                                                                                           |
+|  25 | `test_purge_counts_only_the_deletes_that_were_logged` |   ✅   |                                                                                                           |
 
 </details>
 
@@ -9905,7 +9906,7 @@
 
 ---
 
-## test_sqlite - native_storage_sqlite - ✅ 35 passed
+## test_sqlite - native_storage_sqlite - ✅ 36 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -9943,10 +9944,11 @@
 |  29 | `test_a_payload_with_a_broken_chain_is_no_row`          |   ✅   |                                                                                                                            |
 |  30 | `test_the_cursor_refuses_a_damaged_tree`                |   ✅   |                                                                                                                            |
 |  31 | `test_the_cursor_passes_a_damaged_cell`                 |   ✅   |                                                                                                                            |
-|  32 | `test_the_cursor_stops_where_a_page_does_not_come_back` |   ✅   |                                                                                                                            |
-|  33 | `test_encode_record_with_a_long_header`                 |   ✅   |                                                                                                                            |
-|  34 | `test_encode_record_refuses_a_length_past_32_bits`      |   ✅   |                                                                                                                            |
-|  35 | `test_build_table_db_bounds_each_page`                  |   ✅   | Each row fits the page, and all of them do not                                                                             |
+|  32 | `test_the_cursor_reads_no_leaf_two_times`               |   ✅   |                                                                                                                            |
+|  33 | `test_the_cursor_stops_where_a_page_does_not_come_back` |   ✅   |                                                                                                                            |
+|  34 | `test_encode_record_with_a_long_header`                 |   ✅   |                                                                                                                            |
+|  35 | `test_encode_record_refuses_a_length_past_32_bits`      |   ✅   |                                                                                                                            |
+|  36 | `test_build_table_db_bounds_each_page`                  |   ✅   | Each row fits the page, and all of them do not                                                                             |
 
 </details>
 
