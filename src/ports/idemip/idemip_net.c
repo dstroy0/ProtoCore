@@ -605,12 +605,12 @@ static embed_bool net_bind_shared(const NetUnits *u)
     di->bind_args.icmp6_in = u->icmp6_in;
     di->bind_args.mld6 = u->mld6;
     di->bind_args.raw_pcb = u->raw_pcb;
-    di->bind_args.udp_pcb = u->udp_pcb;
-    di->bind_args.udplite = u->udplite;
-    di->bind_args.tcp_pcb = u->tcp_pcb;
-    di->bind_args.tcp_in = u->tcp_in;
-    di->bind_args.tcp_isn = u->tcp_isn;
-    di->bind_args.tcp_out = u->tcp_out;
+    di->bind_args.udp.pcb = u->udp_pcb;
+    di->bind_args.udp.lite = u->udplite;
+    di->bind_args.tcp.pcb = u->tcp_pcb;
+    di->bind_args.tcp.in = u->tcp_in;
+    di->bind_args.tcp.isn = u->tcp_isn;
+    di->bind_args.tcp.out = u->tcp_out;
     Dispatch.bind(u->dispatch);
     if (di->status != IDEMIP_OK)
     {
@@ -1769,7 +1769,7 @@ static embed_bool net6_addr_at(const struct IdemipNetStorage *n, embed_u8 slot, 
     NetifIo *const ni = IDEMIP_NETIF_IO(n->u.netif);
     ni->addr6_args.index = 0u;
     ni->addr6_args.slot = slot;
-    Netif.get_addr6(n->u.netif);
+    NetifAddr6.get(n->u.netif);
     if (ni->status != IDEMIP_OK || ni->addr6 == EMBED_NULL)
     {
         return EMBED_FALSE;
@@ -1791,7 +1791,7 @@ static embed_bool net6_source(struct IdemipNetStorage *n, const embed_u8 *dst, e
     {
         return EMBED_FALSE;
     }
-    net6_copy(out, oi->src6);
+    net6_copy(out, oi->path.src6);
     return EMBED_TRUE;
 }
 
@@ -2241,7 +2241,7 @@ static void net_dhcp6_duplicate(struct IdemipNetStorage *n)
 {
     NetifIo *const ni = IDEMIP_NETIF_IO(n->u.netif);
     ni->addr6_args = (NetifAddr6Args){.addr = n->dhcp6_addr, .tentative = EMBED_TRUE};
-    Netif.find_addr6(n->u.netif);
+    NetifAddr6.find(n->u.netif);
     if (!n->dhcp6_started || !n->dhcp6_addr_held || ni->status == IDEMIP_OK)
     {
         return;
@@ -3447,7 +3447,7 @@ protocore_net_err protocore_net_connect(protocore_pcb *p, const protocore_net_ip
     {
         return PROTOCORE_NET_ERR_MEM;
     }
-    tp->connect_args = (TcpPcbAddrArgs){.ip = a->bytes, .index = tcb, .port = port};
+    tp->addr.connect = (TcpPcbAddrArgs){.ip = a->bytes, .index = tcb, .port = port};
     TcpPcb.connect(n->u.tcp_pcb);
     if (tp->status != IDEMIP_OK)
     {
