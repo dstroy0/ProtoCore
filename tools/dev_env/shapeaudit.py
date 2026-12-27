@@ -266,7 +266,7 @@ def externs(code):
 # An object at file scope. `;` as well as `=`, and a pointer run before the name.
 #
 # The pattern does not need an initializer. With that need, `no file statics` cannot see the declaration that it exists
-# to find. `static uint8_t mnt_work[16];` reserves sixteen bytes of .bss, and has no `=`. Such a static is a stand-in
+# to find. `static embed_u8 mnt_work[16];` reserves sixteen bytes of .bss, and has no `=`. Such a static is a stand-in
 # borrow for an entry that does not read its borrow.
 #
 # The indent keeps this off locals and struct members. `^` with re.M anchors at a line start, and both of those have an
@@ -483,7 +483,7 @@ def read_design(path):
 
     # static_assert is a declaration that ends in ';'. Thus it matches the shape of a prototype exactly. This step
     # claims its span, and every later reader steps over it. Without that, `static_assert(X_OFF_STATE +
-    # sizeof(uint32_t) * 8 <= ..., "...")` of a module reads as a function with the name `sizeof`.
+    # sizeof(embed_u32) * 8 <= ..., "...")` of a module reads as a function with the name `sizeof`.
     for m in STATIC_ASSERT.finditer(code):
         end = code.find(";", close_paren(code, code.index("(", m.end() - 1)))
         end = len(code) if end == -1 else end + 1
@@ -608,7 +608,7 @@ def read_design(path):
     return out
 
 
-# A declaration inside a function body that reserves storage by extent: `uint8_t buf[64];`. The golden reserves nothing
+# A declaration inside a function body that reserves storage by extent: `embed_u8 buf[64];`. The golden reserves nothing
 # in this way. Each region that it works in comes from the borrow, at a compile-time offset. Thus a local array is
 # storage that the arena never sized, and the stack pays for it.
 #
@@ -795,14 +795,14 @@ def traits(design, which):
         d["name"]
         for d in design
         if d["kind"] == "prototype"
-        and d.get("ret", "").replace(" ", "") == "uint8_t*"
+        and d.get("ret", "").replace(" ", "") == "embed_u8*"
         and not [p for p in d.get("params", []) if p.strip() not in ("", "void")]
     }
     t["entry_param_shapes"] = sorted(
         {tuple(d["params"]) for d in design if d["kind"] == "prototype" and d["name"] not in _acc}
     )
 
-    # An accessor for the OWN borrow of the module: `uint8_t *protocore_<x>_span(void)`. The step knows it by that
+    # An accessor for the OWN borrow of the module: `embed_u8 *protocore_<x>_span(void)`. The step knows it by that
     # signature, and not by the name. Thus a function with `_span` in its name that takes operands is not one.
     # `protocore_span protocore_secure_span(size_t, size_t)` of mmgr is an arena allocator, and shares only the word
     # with this.
@@ -818,7 +818,7 @@ def traits(design, which):
         for d in design
         if d["kind"] in ("prototype", "function")
         and not d.get("static")
-        and d.get("ret", "").replace(" ", "") == "uint8_t*"
+        and d.get("ret", "").replace(" ", "") == "embed_u8*"
         and not [p for p in d.get("params", []) if p.strip() not in ("", "void")]
     )
 
@@ -942,15 +942,15 @@ def _offset_chain(offs, asserts):
 
 
 # A region macro that reaches its bytes through a cast: `((T *)(void *)((w) + X_OFF_Y))`. The cast adds an alignment
-# requirement. A macro that gives a plain `(w) + OFF` stays uint8_t*, which has none.
+# requirement. A macro that gives a plain `(w) + OFF` stays embed_u8*, which has none.
 CAST_REGION = re.compile(r"\(\s*(?P<type>[A-Za-z_]\w*)\s*\*\s*\)\s*\(\s*void\s*\*\s*\)")
 # Types whose alignment is 1 by the standard. Thus an offset assert on them is a tautology. Every other type gets one,
 # also a typedef that this reader cannot resolve. An assert that is not necessary costs a line. An absent assert costs a
 # misaligned pointer with no diagnostic.
-ALIGN_ONE = {"char", "uint8_t", "int8_t", "signed", "unsigned", "void", "byte"}
+ALIGN_ONE = {"char", "embed_u8", "embed_i8", "signed", "unsigned", "void", "byte"}
 OFF_IN_BODY = re.compile(r"\b(\w*_OFF_\w+)\b")
 # `OFF % _Alignof(T) == 0` with any spaces, and each form of alignof.
-ALIGN_ASSERT = re.compile(r"\b(?P<off>\w+)\s*%\s*(?:_Alignof|alignof)\s*\([^)]+\)\s*==\s*0")
+ALIGN_ASSERT = re.compile(r"\b(?P<off>\w+)\s*%\s*(?:EMBED_ALIGNOF|_Alignof|alignof)\s*\([^)]+\)\s*==\s*0")
 
 
 def is_offset_name(name):
@@ -974,7 +974,7 @@ def _region_alignment(macros, asserts):
         body = d.get("body", "")
         m = CAST_REGION.search(body)
         if not m:
-            continue  # yields uint8_t*: no alignment requirement to state
+            continue  # yields embed_u8*: no alignment requirement to state
         if m.group("type") in ALIGN_ONE:
             continue  # alignment 1: the assert would read `OFF % 1 == 0`
         off = OFF_IN_BODY.search(body)

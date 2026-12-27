@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Self-test for readclean.py: what the blind pass removes, and what it must NOT remove.
 
@@ -40,10 +40,10 @@ def blind(text):
 
 print("the module's identity goes, and every role of it goes together")
 b = blind(
-    "typedef struct { const uint8_t *msg; } Sha256UpdateArgs;\n"
+    "typedef struct { const embed_u8 *msg; } Sha256UpdateArgs;\n"
     "typedef struct { Sha256UpdateArgs update_args; proto_bool ok; } Sha256Vars;\n"
     "extern Sha256Vars Sha256V;\n"
-    "typedef struct { void (*const update)(uint8_t *restrict work); } Sha256Ns;\n"
+    "typedef struct { void (*const update)(embed_u8 *restrict work); } Sha256Ns;\n"
     "static const Sha256Ns Sha256 __attribute__((unused)) = {.update = protocore_sha256_update};\n"
 )
 check("the name sha256 is gone entirely", "Sha256" not in b and "sha256" not in b)
@@ -55,7 +55,7 @@ check("and the bare table is that stem too", ("static const %sNs %s " % (stem, s
 
 print()
 print("the shape's own grammar survives, or there is nothing left to check conformity against")
-check("an entry still takes the borrow", "(uint8_t *restrict work)" in b)
+check("an entry still takes the borrow", "(embed_u8 *restrict work)" in b)
 check("the entry is named as an entry, not as a local", "(*const e1)" in b)
 check("the outcome member keeps its name", "proto_bool ok;" in b)
 check("the attribute is not read as a call", "__attribute__((unused))" in b)
@@ -67,7 +67,7 @@ b = blind(
     "#define SHA256_OFF_CTX 0u\n"
     "#define SHA256_OFF_STATE (SHA256_OFF_CTX + 64u)\n"
     "#define SHA256_CTX(w) ((Sha256Ctx *)(void *)((w) + SHA256_OFF_CTX))\n"
-    "#define SHA256_FS(w) ((uint32_t *)(void *)((w) + SHA256_OFF_STATE))\n"
+    "#define SHA256_FS(w) ((embed_u32 *)(void *)((w) + SHA256_OFF_STATE))\n"
     "#ifndef PROTOCORE_SHA256_H\n"
 )
 check("the first region is A", "_OFF_A 0u" in b)
@@ -119,10 +119,10 @@ check("a region part can end in an underscore", " X1_B " in b)
 check("the bare object takes its stem", " X1 PROTOCORE_ENABLE_X1\n" in b)
 check("the legend pairs each generic name with its real name", ("v1", "lower") in bl.legend())
 b = RC.Blinder(set()).whole(
-    "// (*const e)(uint8_t *restrict work)\n"
-    "void (*const go)(uint8_t *restrict work);\n"
-    "void (*const go)(uint8_t *restrict work);\n"
-    "void (*const work)(uint8_t *restrict work);\n"
+    "// (*const e)(embed_u8 *restrict work)\n"
+    "void (*const go)(embed_u8 *restrict work);\n"
+    "void (*const go)(embed_u8 *restrict work);\n"
+    "void (*const work)(embed_u8 *restrict work);\n"
     "// #define NOTE(w) (w + A_OFF_B)\n"
     "#define PLAIN(w) (w)\n"
     "#define work(w) (w + A_OFF_B)\n"

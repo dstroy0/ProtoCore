@@ -23,7 +23,7 @@ def openssl(pem, *args):
 
 
 def carray(name, data, indent="    "):
-    out = ["static const uint8_t %s[] = {" % name]
+    out = ["static const embed_u8 %s[] = {" % name]
     line = indent
     for i, b in enumerate(data):
         line += "0x%02X," % b

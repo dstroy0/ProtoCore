@@ -59,7 +59,7 @@ class TheFixture(unittest.TestCase):
 
     def test_each_certificate_has_its_bytes_and_dates(self):
         for label in ("CA", "ED25519", "P256", "RSA", "CA_ED25519", "CA_P256", "CA_RSA"):
-            self.assertIn("static const uint8_t X509_%s_DER[] = {" % label, self.text)
+            self.assertIn("static const embed_u8 X509_%s_DER[] = {" % label, self.text)
             self.assertIn("#define X509_%s_NOT_BEFORE 1767225600ULL" % label, self.text)
             self.assertIn("#define X509_%s_NOT_AFTER 1767225610ULL" % label, self.text)
         self.assertIn("// subject=CN = test", self.text)

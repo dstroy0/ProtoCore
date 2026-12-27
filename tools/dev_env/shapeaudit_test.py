@@ -66,7 +66,7 @@ check("the borrow is not left as a tail of itself", out == "PROTOCORE_DNP3_BORRO
 print()
 
 print("a function-pointer member is named from inside its parentheses")
-d = design("typedef struct\n{\n    void (*const init)(uint8_t *restrict work);\n    proto_bool ok;\n} FooNs;\n", ".h")
+d = design("typedef struct\n{\n    void (*const init)(embed_u8 *restrict work);\n    proto_bool ok;\n} FooNs;\n", ".h")
 mem = one(d, "record")[0]["members"]
 check("the entry is called init, not work", mem[0]["name"] == "init")
 check("it is seen as a function pointer", mem[0]["fnptr"] is True)
@@ -74,7 +74,7 @@ check("the result member is not one", mem[1] == {"name": "ok", "fnptr": False, "
 print()
 
 print("static_assert is not a prototype")
-d = design('static_assert(A + sizeof(uint32_t) * 8 <= PROTOCORE_FOO_BORROW, "short");\n')
+d = design('static_assert(A + sizeof(embed_u32) * 8 <= PROTOCORE_FOO_BORROW, "short");\n')
 check("read as an assert", len(one(d, "static_assert")) == 1)
 check("and not as a function", one(d, "prototype") == [])
 check("it is seen to cite the borrow", one(d, "static_assert")[0]["cites_borrow"] is True)
@@ -83,11 +83,11 @@ print()
 print("local arrays: data only; thus a flash string does not go into RAM")
 d = design(
     "static void f(void)\n{\n"
-    "    uint8_t buf[64];\n"
+    "    embed_u8 buf[64];\n"
     '    const char name[] = "protocore";\n'
     '    const char *const tab[3] = {"a", "b", "c"};\n'
-    "    const uint8_t k[16] = {0};\n"
-    "    uint8_t vla[n];\n"
+    "    const embed_u8 k[16] = {0};\n"
+    "    embed_u8 vla[n];\n"
     "}\n"
 )
 got = [a["name"] for a in one(d, "function")[0]["locals"]]
@@ -127,18 +127,18 @@ check("which is reported, not accepted for naming an offset", t["offset_chain_in
 check("an assert against a middle region does not cover the last", t["offset_assert_covers_last"] is False)
 print()
 
-print("a cast region needs its offset asserted; a uint8_t* region does not")
+print("a cast region needs its offset asserted; a embed_u8* region does not")
 d = design(
     "#define F_OFF_A 0u\n"
     "#define F_OFF_B (F_OFF_A + sizeof(FCtx))\n"
     'static_assert(F_OFF_A % _Alignof(FCtx) == 0, "misaligned");\n'
     "#define F_CTX(w) ((FCtx *)(void *)((w) + F_OFF_A))\n"
     "#define F_BUF(w) ((w) + F_OFF_B)\n"
-    "#define F_ACC(w) ((uint32_t *)(void *)((w) + F_OFF_B))\n"
+    "#define F_ACC(w) ((embed_u32 *)(void *)((w) + F_OFF_B))\n"
 )
 t = S.traits(d, "source")
 check("the two casts are found", len(t["cast_regions"]) == 2)
-check("the plain uint8_t* region is not a cast region", "F_BUF" not in " ".join(t["cast_regions"]))
+check("the plain embed_u8* region is not a cast region", "F_BUF" not in " ".join(t["cast_regions"]))
 check("the asserted one is covered", "F_CTX" not in " ".join(t["cast_regions_unaligned"]))
 check("the unasserted one is reported", "F_ACC" in " ".join(t["cast_regions_unaligned"]))
 
@@ -153,10 +153,10 @@ print()
 
 print("the null test of the borrow is found in each form")
 d = design(
-    "static void f(uint8_t *restrict work)\n{\n"
+    "static void f(embed_u8 *restrict work)\n{\n"
     "    if (!work || !Ns.args.out)\n    {\n        return;\n    }\n"
     "}\n"
-    "static void g(uint8_t *restrict work)\n{\n"
+    "static void g(embed_u8 *restrict work)\n{\n"
     "    Ns.ok = work != NULL;\n"
     "}\n"
     "static void h(EmCtx *e)\n{\n"
@@ -174,7 +174,7 @@ print()
 
 print("a call does not write the borrow as null")
 d = design(
-    "static void f(uint8_t *restrict work)\n{\n"
+    "static void f(embed_u8 *restrict work)\n{\n"
     "    Der.read(work);\n"
     "    Der.enter(NULL);\n"
     "    Hpack.encode_header(nullptr);\n"
@@ -261,9 +261,9 @@ POSITIONAL = """#ifndef P_H
 #define P_H
 #if PROTOCORE_ENABLE_P
 PROTOCORE_BEGIN_DECLS
-typedef struct { void (*const a)(uint8_t *restrict work); void (*const b)(uint8_t *restrict work); } PNs;
-void p_a(uint8_t *restrict work);
-void p_b(uint8_t *restrict work);
+typedef struct { void (*const a)(embed_u8 *restrict work); void (*const b)(embed_u8 *restrict work); } PNs;
+void p_a(embed_u8 *restrict work);
+void p_b(embed_u8 *restrict work);
 static const PNs p __attribute__((unused)) = {p_a, p_b};
 PROTOCORE_END_DECLS
 #endif
@@ -392,12 +392,12 @@ NAMES = ["a", "b", "c", "d", "e", "f"]
 def sized(names, extra_decl="", extra_def=""):
     """A golden-shaped module with `names` entries, plus anything else to declare and define."""
     h = SIX_H % (
-        " ".join("void (*const %s)(uint8_t *restrict work);" % n for n in names),
-        "\n".join("void protocore_p_%s(uint8_t *restrict work);" % n for n in names) + "\n" + extra_decl,
+        " ".join("void (*const %s)(embed_u8 *restrict work);" % n for n in names),
+        "\n".join("void protocore_p_%s(embed_u8 *restrict work);" % n for n in names) + "\n" + extra_decl,
         "\n".join("    .%s = protocore_p_%s," % (n, n) for n in names),
     )
     c = SIX_C % (
-        "\n".join("void protocore_p_%s(uint8_t *restrict work) { (void)work; }" % n for n in names) + "\n" + extra_def
+        "\n".join("void protocore_p_%s(embed_u8 *restrict work) { (void)work; }" % n for n in names) + "\n" + extra_def
     )
     th = S.traits(design(h, ".h"), "header")
     tc = S.traits(design(c, ".c"), "source")
@@ -418,19 +418,19 @@ check("two entries is the same design too", ask(NO_FLAT_DECLS, th, tc) is True)
 # What the check is actually for.
 th, tc = sized(
     NAMES,
-    "void protocore_p_reset(uint8_t *restrict work);",
-    "void protocore_p_reset(uint8_t *restrict work) { (void)work; }",
+    "void protocore_p_reset(embed_u8 *restrict work);",
+    "void protocore_p_reset(embed_u8 *restrict work) { (void)work; }",
 )
 check("a declaration no table binds IS flat", ask(NO_FLAT_DECLS, th, tc) is False)
 check("and its definition is unplaced", ask(FUNCTIONS_PLACED, th, tc) is False)
 print()
 
 print("an accessor for the module's own borrow is not a flat declaration")
-# `uint8_t *protocore_<x>_span(void)` cannot be a table entry. An entry takes the borrow and
+# `embed_u8 *protocore_<x>_span(void)` cannot be a table entry. An entry takes the borrow and
 # returns void. This returns the borrow, and takes nothing. Many modules publish one, for a caller
 # with no own borrow. The check must not read them as flat, because an accessor has the wrong shape
 # for a table entry.
-th, tc = sized(NAMES, "uint8_t *protocore_p_span(void);", "uint8_t *protocore_p_span(void) { return 0; }")
+th, tc = sized(NAMES, "embed_u8 *protocore_p_span(void);", "embed_u8 *protocore_p_span(void) { return 0; }")
 check("the accessor is recognised", th["borrow_accessors"] == ["protocore_p_span"])
 check("so the header is not flat", ask(NO_FLAT_DECLS, th, tc) is True)
 check("and the definition is placed", ask(FUNCTIONS_PLACED, th, tc) is True)
@@ -455,8 +455,8 @@ check("and the trailing comment is not part of it", all("//" not in p for p in g
 
 def placed(above, below):
     txt = SIX_H % (
-        "void (*const a)(uint8_t *restrict work);",
-        "void protocore_p_a(uint8_t *restrict work);",
+        "void (*const a)(embed_u8 *restrict work);",
+        "void protocore_p_a(embed_u8 *restrict work);",
         "    .a = protocore_p_a,",
     )
     txt = txt.replace('#include "protocore_config.h"\n', "".join('#include "%s"\n' % p for p in above))
@@ -552,7 +552,7 @@ check(
 d = design(
     "typedef struct\n{\nint f(int a) { }\nint g(int b);\nint obj;\n} T;\n"
     "return h(x) {\n}\nreturn k(y);\nreturn q;\nextern Foo bar;\n"
-    'void e(void)\n{\n    FooV.update_args->len = 1;\n    uint8_t msg[6] = "hello";\n    uint32_t w[4];\n}\n'
+    'void e(void)\n{\n    FooV.update_args->len = 1;\n    embed_u8 msg[6] = "hello";\n    embed_u32 w[4];\n}\n'
 )
 check("a function in a record is a member", [x["name"] for x in one(d, "function")] == ["e"])
 check("a keyword head is not a prototype or an object", one(d, "prototype") == [] and one(d, "object") == [])
@@ -573,15 +573,15 @@ check(
 check("a trailing comma adds no parameter", S._params("int a, ") == ["int a"])
 regions = S._region_alignment(
     [
-        {"name": "A_BYTES", "body": "((uint8_t *)(void *)(w + A_OFF_X))"},
-        {"name": "A_WORDS", "body": "((uint32_t *)(void *)(w + 4u))"},
+        {"name": "A_BYTES", "body": "((embed_u8 *)(void *)(w + A_OFF_X))"},
+        {"name": "A_WORDS", "body": "((embed_u32 *)(void *)(w + 4u))"},
         {"name": "A_PLAIN", "body": "(w)"},
     ],
-    [{"text": 'static_assert(SIZE % _Alignof(uint32_t) == 0, "");'}],
+    [{"text": 'static_assert(SIZE % _Alignof(embed_u32) == 0, "");'}],
 )
 check(
     "a byte region needs no alignment, and a size assert covers no region",
-    regions == {"cast_regions": ["A_WORDS->uint32_t@"], "cast_regions_unaligned": ["A_WORDS->uint32_t@"]},
+    regions == {"cast_regions": ["A_WORDS->embed_u32@"], "cast_regions_unaligned": ["A_WORDS->embed_u32@"]},
 )
 saved = S.CHECKS
 S.CHECKS = [("boom", "q", lambda h, c, gh_, gc_: [][1])]

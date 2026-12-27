@@ -533,8 +533,8 @@ XMSS_VECTORS = ROOT / "test" / "unit" / "src" / "crypto" / "pqc" / "test_xmss_ve
 
 
 def c_array(path, name):
-    """The bytes of the array that path declares as static const uint8_t name[...]."""
-    body = re.search(r"static const uint8_t " + name + r"\[\d+\] = \{(.*?)\};", path.read_text(encoding="utf-8"), re.S)
+    """The bytes of the array that path declares as static const embed_u8 name[...]."""
+    body = re.search(r"static const embed_u8 " + name + r"\[\d+\] = \{(.*?)\};", path.read_text(encoding="utf-8"), re.S)
     return bytes(int(octet, 16) for octet in re.findall(r"0x([0-9a-fA-F]{2})", body.group(1)))
 
 

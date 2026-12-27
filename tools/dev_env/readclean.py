@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Three read passes over a ProtoCore module. Writes nothing.
 
@@ -18,7 +18,7 @@ names replaced, only the real effect of the statements stays. Each part that the
 wrong. It is not a mismatch that the names taught the reader to miss.
 
 WHAT BLIND KEEPS, AND WHY IT IS NOT A GENERIC RENAMER. This tree has one shape, and the shape is
-grammar and not vocabulary. An entry takes only `uint8_t *restrict work`, and operands are members
+grammar and not vocabulary. An entry takes only `embed_u8 *restrict work`, and operands are members
 of `<X>V`. The code cuts state out of `PROTOCORE_<X>_BORROW` at `<X>_OFF_*` offsets, under a
 static_assert. If the pass blinds that, nobody can check the text for conformity. Thus the suffixes
 and the fixed vocabulary stay, and only the IDENTITY moves:
@@ -27,7 +27,7 @@ and the fixed vocabulary stay, and only the IDENTITY moves:
     Sha256Ns Sha256Vars Sha256V Sha256Ctx  ->  X1Ns X1Vars X1V X1Ctx
     PROTOCORE_SHA256_BORROW SHA256_OFF_W   ->  PROTOCORE_X1_BORROW X1_OFF_A
     protocore_sha256_update                ->  protocore_x1_fn3
-    work, proto_bool, PROTOCORE_BEGIN_DECLS, uint8_t, static_assert   ->  unchanged
+    work, proto_bool, PROTOCORE_BEGIN_DECLS, embed_u8, static_assert   ->  unchanged
 ```
 
 The result reads as an entry that takes the borrow, and casts a region at an asserted offset. It
@@ -196,6 +196,18 @@ STDLIB = {
 # nothing about the module that the reader reads. Thus a blind form of them costs the reader the
 # shape, and gives no independence.
 SHAPE = {
+    "embed_u8",
+    "embed_u16",
+    "embed_u32",
+    "embed_u64",
+    "embed_i8",
+    "embed_i16",
+    "embed_i32",
+    "embed_i64",
+    "embed_bool",
+    "embed_word",
+    "embed_size",
+    "embed_address",
     "work",
     "ok",
     "proto_bool",
@@ -246,7 +258,7 @@ IDENT = re.compile(r"\b[A-Za-z_]\w*\b")
 # The shape suffixes, longest first. Thus the test for `Vars` comes before the bare object name.
 ROLE_SUFFIX = ("Vars", "Args", "Ctx", "Ns", "V")
 # The single member whose type IS the shape: an entry takes only the borrow.
-ENTRY_MEMBER = re.compile(r"\(\s*\*\s*const\s+(\w+)\s*\)\s*\(\s*uint8_t\s*\*\s*restrict\s+work\s*\)")
+ENTRY_MEMBER = re.compile(r"\(\s*\*\s*const\s+(\w+)\s*\)\s*\(\s*embed_u8\s*\*\s*restrict\s+work\s*\)")
 # A function-like macro and its body: the cast that reads a region off the borrow.
 REGION_MACRO = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\([^)]*\)(.*)$", re.M)
 

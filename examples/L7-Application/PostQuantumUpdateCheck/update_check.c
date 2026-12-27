@@ -106,10 +106,18 @@ static void update_check_answer(embed_u8 slot, const HttpReq *request, const emb
     }
 }
 
+// Checks an image with lms.verify_hss, in the form of UpdateCheckVerify.
+static embed_bool update_check_hss_verify(embed_u8 *work, const embed_u8 *key, embed_word key_len,
+                                          const embed_u8 *image, embed_word image_len, const embed_u8 *signature,
+                                          embed_word signature_len)
+{
+    return lms.verify_hss(work, key, key_len, image, image_len, signature, signature_len);
+}
+
 // POST /update/hss: the body under the HSS key of RFC 8554 Test Case 1.
 static void update_check_hss(embed_u8 slot, HttpReq *request)
 {
-    update_check_answer(slot, request, UPDATE_CHECK_HSS_KEY, sizeof(UPDATE_CHECK_HSS_KEY), lms.verify_hss);
+    update_check_answer(slot, request, UPDATE_CHECK_HSS_KEY, sizeof(UPDATE_CHECK_HSS_KEY), update_check_hss_verify);
 }
 
 // POST /update/xmss: the body under the XMSS-SHA2_10_256 key of the KAT files.
