@@ -6,11 +6,17 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`bb83dfd`](https://github.com/dstroy0/ProtoCore/commit/bb83dfd139ed8c7643b1a55e00da0721c6c5e6b6))
 - update CHANGELOG.md [skip ci] ([`a9344aa`](https://github.com/dstroy0/ProtoCore/commit/a9344aa5add46269384a43cb2cb16dc5e01216d3))
 
 ### Changes
 
+- The idemIP submodule moves to a53e96b, and the hook stages the board profile. ([`7540995`](https://github.com/dstroy0/ProtoCore/commit/75409950a11b9a044db23a3fbcbc3a9d82141641))
 - Each sketch sets its number of TCP connections, and no feature is on that the build does not select. ([`7d68199`](https://github.com/dstroy0/ProtoCore/commit/7d68199aa06c3996b22914d4a77d87fa017d234f))
+
+### Documentation
+
+- update the ESP32 build footprint table [skip ci] ([`95ed6c6`](https://github.com/dstroy0/ProtoCore/commit/95ed6c6a6226b3cc26fae9cb98fa0fd620ed0218))
 
 ## [2.0.4] - 2026-12-26
 
