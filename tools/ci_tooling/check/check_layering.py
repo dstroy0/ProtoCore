@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The `check_layering` guard: fail if a file includes a header from a higher layer.
 
@@ -90,6 +90,10 @@ ORPHAN_ALLOW = {
     ),
     "idemip_capabilities.h": (
         "src/idemip_capabilities.h gives the IDEMIP_ENABLE_* values; the src/idemip_config.h of idemIP"
+        " reads it through the include path"
+    ),
+    "mmgr_settings.h": (
+        "src/mmgr_settings.h gives the tunables of MMgr; the src/config/mmgr_config.h of MMgr"
         " reads it through the include path"
     ),
     "shared/console/console.h": (

@@ -75,6 +75,17 @@ CI measures the coverage over all of `src/`, and it excludes nothing. The number
 
 <!-- END GENERATED PROJECT STATUS -->
 
+## Verification and timing
+
+[The verification page](docs/verification.md) names the check for each question about the library, and what is open. The two
+parts below are in work, and their pages give the counts.
+
+- [The traceability matrix](docs/TRACEABILITY.md) goes from each rule of an RFC to its code and its test, and back.
+- [Worst-case execution time](docs/wcet.md) has a formula for each entry, from its machine code. The macro that bounds a loop
+  is in the formula by its name. The page also has the formula for the load of the processor.
+
+No row has a measured time yet. Measure your own board before you depend on a time.
+
 ## Overview
 
 <!-- BEGIN GENERATED API FLOW (tools/ci_tooling/generate/gen_api_flow.py) -->
