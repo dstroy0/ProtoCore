@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-27 12:19:35
+**Generated:** 2026-12-27 16:23:15
 **Command:** `harness.py run` over 420 native envs
-**Result:** ✅ 8850 passed, 0 failed - 3335s
+**Result:** ✅ 8852 passed, 0 failed - 4378s
 
 ---
 
@@ -446,7 +446,7 @@
 | test_workers               | native_workers                  |    10 |   ✅   |        - |
 | test_workers               | native_workers_stack            |    10 |   ✅   |        - |
 | test_ws_client             | native_ws_client_rfc6455        |    21 |   ✅   |        - |
-| test_ws_client_session     | native_ws_client_session        |    21 |   ✅   |        - |
+| test_ws_client_session     | native_ws_client_session        |    23 |   ✅   |        - |
 | test_websocket             | native_ws_deflate               |    97 |   ✅   |        - |
 | test_xmpp                  | native_xmpp                     |    18 |   ✅   |        - |
 | test_zigbee                | native_radio_zigbee             |    12 |   ✅   |        - |
@@ -14583,7 +14583,7 @@
 
 ---
 
-## test_ws_client_session - native_ws_client_session - ✅ 21 passed
+## test_ws_client_session - native_ws_client_session - ✅ 23 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -14595,22 +14595,24 @@
 |   3 | `test_a_subprotocol_that_the_client_offered`                        |   ✅   |                                                            |
 |   4 | `test_a_server_that_does_not_answer`                                |   ✅   |                                                            |
 |   5 | `test_a_connect_with_a_part_that_is_absent`                         |   ✅   |                                                            |
-|   6 | `test_a_text_and_a_binary_message_come_to_the_sink`                 |   ✅   |                                                            |
-|   7 | `test_a_ping_between_two_fragments`                                 |   ✅   |                                                            |
-|   8 | `test_the_client_sends_each_message_with_a_mask`                    |   ✅   |                                                            |
-|   9 | `test_a_masked_frame_ends_the_connection`                           |   ✅   |                                                            |
-|  10 | `test_a_reserved_bit_ends_the_connection`                           |   ✅   |                                                            |
-|  11 | `test_an_unknown_opcode_ends_the_connection`                        |   ✅   |                                                            |
-|  12 | `test_a_control_frame_that_is_long_or_in_parts_ends_the_connection` |   ✅   |                                                            |
-|  13 | `test_fragments_out_of_their_order_end_the_connection`              |   ✅   |                                                            |
-|  14 | `test_a_text_that_is_not_utf8_ends_the_connection`                  |   ✅   | The sequence of one character can be in two fragments.     |
-|  15 | `test_a_message_past_the_buffer_ends_the_connection`                |   ✅   | Two fragments that each fit, and a message that does not.  |
-|  16 | `test_a_close_frame_gets_its_code_back`                             |   ✅   |                                                            |
-|  17 | `test_a_close_frame_with_a_body_that_breaks_a_rule`                 |   ✅   |                                                            |
-|  18 | `test_no_frame_counts_behind_the_end`                               |   ✅   |                                                            |
-|  19 | `test_a_message_before_the_end_of_the_transport`                    |   ✅   |                                                            |
-|  20 | `test_a_second_connect_ends_the_first_connection`                   |   ✅   | A request that cannot go leaves the open connection alone. |
-|  21 | `test_the_client_closes`                                            |   ✅   |                                                            |
+|   6 | `test_each_connection_has_a_new_key`                                |   ✅   |                                                            |
+|   7 | `test_a_text_and_a_binary_message_come_to_the_sink`                 |   ✅   |                                                            |
+|   8 | `test_a_ping_between_two_fragments`                                 |   ✅   |                                                            |
+|   9 | `test_the_client_sends_each_message_with_a_mask`                    |   ✅   |                                                            |
+|  10 | `test_each_frame_has_a_new_mask`                                    |   ✅   |                                                            |
+|  11 | `test_a_masked_frame_ends_the_connection`                           |   ✅   |                                                            |
+|  12 | `test_a_reserved_bit_ends_the_connection`                           |   ✅   |                                                            |
+|  13 | `test_an_unknown_opcode_ends_the_connection`                        |   ✅   |                                                            |
+|  14 | `test_a_control_frame_that_is_long_or_in_parts_ends_the_connection` |   ✅   |                                                            |
+|  15 | `test_fragments_out_of_their_order_end_the_connection`              |   ✅   |                                                            |
+|  16 | `test_a_text_that_is_not_utf8_ends_the_connection`                  |   ✅   | The sequence of one character can be in two fragments.     |
+|  17 | `test_a_message_past_the_buffer_ends_the_connection`                |   ✅   | Two fragments that each fit, and a message that does not.  |
+|  18 | `test_a_close_frame_gets_its_code_back`                             |   ✅   |                                                            |
+|  19 | `test_a_close_frame_with_a_body_that_breaks_a_rule`                 |   ✅   |                                                            |
+|  20 | `test_no_frame_counts_behind_the_end`                               |   ✅   |                                                            |
+|  21 | `test_a_message_before_the_end_of_the_transport`                    |   ✅   |                                                            |
+|  22 | `test_a_second_connect_ends_the_first_connection`                   |   ✅   | A request that cannot go leaves the open connection alone. |
+|  23 | `test_the_client_closes`                                            |   ✅   |                                                            |
 
 </details>
 
