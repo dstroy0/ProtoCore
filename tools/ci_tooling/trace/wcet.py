@@ -839,6 +839,8 @@ def read_register(text):
             words = re.match(r"(\S+) ((?:\w+=)?\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\S+) (\S.*)$", line)
             if not words:
                 raise SystemExit("ceilings.txt: [%s] %s has no ceiling or no reason" % (part, line))
+            if any(words.group(1) in values[other] for other in ("loop", "wait")):
+                raise SystemExit("ceilings.txt has two ceilings for %s" % words.group(1))
             values[part][words.group(1)] = words.group(2)
             reasons[(part, words.group(1))] = words.group(3)
     return values, reasons, head
@@ -1033,6 +1035,28 @@ def table_text(rows):
     return "\n".join(lines) + "\n"
 
 
+TIMES = "worst time seen"
+
+
+def times_of(table):
+    """{function: time} of the last column of a table. measure.py writes that column, on the machine that docs/wcet.md names."""
+    lines = table.split("\n")
+    if not lines[0].endswith("\t" + TIMES):
+        return {}
+    rows = [line.split("\t") for line in lines[1:] if line]
+    return {row[0].rpartition(":")[2]: row[-1] for row in rows if row[-1] != "none"}
+
+
+def with_times(table, times):
+    """The table with these times as its last column."""
+    lines = table.rstrip("\n").split("\n")
+    if lines[0].endswith("\t" + TIMES):
+        lines = [line.rpartition("\t")[0] for line in lines]
+    out = [lines[0] + "\t" + TIMES]
+    out += ["%s\t%s" % (line, times.get(line.split("\t")[0].rpartition(":")[2], "none")) for line in lines[1:]]
+    return "\n".join(out) + "\n"
+
+
 def region_text(rows, values, reasons):
     """The tables of docs/wcet.md: the counts, each wait, and each entry that calls itself."""
     held = [row for row in rows if row.why]
@@ -1086,7 +1110,7 @@ def problems_of(rows, values, sources, table):
                 out.append("[%s] %s is not in the source, and its line must go" % (part, name))
             elif stated[name] is not None and part == "loop":
                 out.append("[loop] %s states its ceiling %s, and its line must go" % (name, stated[name]))
-    if table_text(rows) != table:
+    if with_times(table_text(rows), times_of(table)) != table:
         out.append("docs/wcet.tsv is not the table of this program: run --write")
     return out
 
@@ -1131,7 +1155,8 @@ def main(argv):
     if args.write:
         values["open"] = {row.entry: "" for row in open_rows}
         page = with_region(matrix.rfc.read(PAGE), region_text(rows, values, reasons))
-        for path, text in ((REGISTER, register_text(values, reasons, head)), (TABLE, table_text(rows)), (PAGE, page)):
+        table = with_times(table_text(rows), times_of(matrix.rfc.read(TABLE) if os.path.isfile(TABLE) else ""))
+        for path, text in ((REGISTER, register_text(values, reasons, head)), (TABLE, table), (PAGE, page)):
             with open(path, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(text)
     if args.check:

@@ -76,7 +76,7 @@ class Turns(unittest.TestCase):
         with open(WORK + "/copy/src/a.c", encoding="utf-8") as handle:
             lines = handle.read().split("\n")
         self.assertIn("WCET_LOOP(1, count) for (int i = 0;", lines[3])
-        self.assertIn('{ WCET_TURN(1, "src/a.c:run:1")', lines[4])
+        self.assertIn('{ WCET_TURN(1, "WCET src/a.c:run:1 has more turns than its ceiling\\n")', lines[4])
         self.assertIn("WCET_LOOP(2, (sum + 1)) while", lines[7])
         self.assertEqual(len(SOURCE.split("\n")), len(lines))
 

@@ -271,7 +271,7 @@ class Register(unittest.TestCase):
         self.assertEqual(self.TEXT, wcet.register_text(values, reasons, head))
 
     def test_a_line_with_no_reason_and_a_part_with_no_rule(self):
-        for text in ("[loop]\na.c:f:1 4\n", "[other]\n"):
+        for text in ("[loop]\na.c:f:1 4\n", "[other]\n", "[loop]\na.c:f:1 4 one\n[wait]\na.c:f:1 5 two\n"):
             with self.assertRaises(SystemExit):
                 wcet.read_register(text)
 

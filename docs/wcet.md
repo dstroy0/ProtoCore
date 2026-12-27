@@ -74,6 +74,29 @@ These functions call themselves, and an entry that calls one of them is open: `a
 
 <!-- END GENERATED WCET -->
 
+## The measured time
+
+The column `worst time seen` has the longest time that a test saw, and the name of that test. The clock is the monotonic clock
+of the host, `CLOCK_MONOTONIC`. `tools/ci_tooling/trace/measure.py` makes the numbers:
+
+1. One run of a test program measures the functions of one call depth. Each of them reads the clock at its start and at its
+   end. The next runs take the next depth.
+2. Each test program runs five times for each depth. The time of a call is its least one, and thus the interrupts of the machine go out.
+3. The time of an entry is the most of its calls, over all test programs.
+
+| What             | On this table                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| The machine      | Intel Core i7-5960X, Ubuntu 24.04 in WSL 2                                                                   |
+| The compiler     | GCC 13 with `-O2`                                                                                            |
+| The clock        | It moves in steps of about 100 ns. A time of one step or less has the word `below`                           |
+| In the time      | The functions that the entry calls, the callbacks of the test, the board functions of the host               |
+| Also in the time | A count at each function inside, of some nanoseconds. Thus a time can be too long, and it is never too short |
+
+The count makes a time much too long in one case alone: an entry that calls small functions hundreds of thousands of times.
+`dnc_stream` shows 5.6 ms in a test that reads its input 200,000 times, and that whole test program takes 1.7 ms with no count in it.
+
+A measured time is no bound. A test with other data can take longer, and a board has its own times.
+
 ## The load of the processor
 
 One worker runs `handle()`. It wakes at an event, or after `PROTOCORE_WORKER_POLL_TICKS` milliseconds at most. Its load is
@@ -103,4 +126,4 @@ Call such an entry from a task that can wait.
 - The machine code is that of GCC 13 for a 64-bit host, with its functions and loops as the source has them. The code of a board has other
   counts. The ceiling of each loop is the same, because it is of the source.
 - The application owns the time of a callback, and the board owns the time of a driver. A formula has only their calls.
-- No row has a measured time yet.
+- No row has a time of a board yet. The times are of the host.

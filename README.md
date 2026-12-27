@@ -84,7 +84,7 @@ parts below are in work, and their pages give the counts.
 - [Worst-case execution time](docs/wcet.md) has a formula for each entry, from its machine code. The macro that bounds a loop
   is in the formula by its name. The page also has the formula for the load of the processor.
 
-No row has a measured time yet. Measure your own board before you depend on a time.
+The times in that table are of a host. Measure your own board before you depend on a time.
 
 ## Overview
 

@@ -28,15 +28,16 @@ import sys
 from tools.ci_tooling.trace import matrix, wcet
 
 HEADER = """#pragma once
-extern int dprintf(int file, const char *format, ...);
-__attribute__((unused, noinline, noreturn)) static void wcet_stop(const char *name, unsigned long long most)
+__attribute__((unused, noinline, noreturn)) static void wcet_stop(const char *text, unsigned long size)
 {
-    dprintf(2, "WCET %s has more turns than its ceiling of %llu\\n", name, most);
+    // The call 1 of the kernel of x86-64 writes to a file, and the file 2 has the errors.
+    unsigned long call = 1ul;
+    __asm__ volatile("syscall" : "+a"(call) : "D"(2ul), "S"(text), "d"(size) : "rcx", "r11", "memory");
     __builtin_trap();
 }
 typedef unsigned long long wcet_count;
-#define WCET_LOOP(order_, ceiling_) wcet_count wcet_most_##order_ = (wcet_count)(ceiling_), wcet_turns_##order_ = 0ULL;
-#define WCET_TURN(order_, name_) if (++wcet_turns_##order_ > wcet_most_##order_) { wcet_stop(name_, wcet_most_##order_); }
+#define WCET_LOOP(order_, ceiling_) wcet_count wcet_most_##order_ = (ceiling_), wcet_turns_##order_ = 0ULL;
+#define WCET_TURN(order_, text_) if (++wcet_turns_##order_ > wcet_most_##order_) { wcet_stop(text_, sizeof(text_) - 1ul); }
 """
 # The loop whose ceiling --prove makes too small. Each program that adds a connection goes through it.
 PLANT = "src/shared/utf8/utf8.c:protocore_utf8_valid:1"
@@ -71,7 +72,7 @@ def with_counters(path, sources, claims, plant=None):
         number = len(done) + 1
         value = "0" if name == plant else expression_of(ceiling)
         edits.append((spot.start, "WCET_LOOP(%d, %s) " % (number, value)))
-        edits.append((spot.body + 1, ' WCET_TURN(%d, "%s")' % (number, name)))
+        edits.append((spot.body + 1, ' WCET_TURN(%d, "WCET %s has more turns than its ceiling\\n")' % (number, name)))
         done.append(name)
     for at, words in sorted(edits, reverse=True):
         text = text[:at] + words + text[at:]
