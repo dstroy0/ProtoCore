@@ -932,6 +932,68 @@ void test_ws_parse_close_marks_ws_closed()
     TEST_ASSERT_EQUAL(WS_CLOSED, ws->parse_state);
 }
 
+// The server sent a Close frame with this code, and it takes no more frames.
+static void close_code_is(uint16_t code)
+{
+    const uint8_t *const wire = (const uint8_t *)tcp_captured();
+    TEST_ASSERT_EQUAL_size_t(4u, tcp_captured_len());
+    TEST_ASSERT_EQUAL_HEX8(0x88, wire[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x02, wire[1]);
+    TEST_ASSERT_EQUAL_UINT16(code, (uint16_t)((wire[2] << 8) | wire[3]));
+}
+
+// RFC 6455 sec 5.5.1: "If there is a body, the first two bytes of the body MUST be a 2-byte unsigned integer (in
+// network byte order) representing a status code with value /code/ defined in Section 7.4."
+//
+// RFC 6455 sec 5.5.1: "If an endpoint receives a Close frame and did not previously send a Close frame, the endpoint
+// MUST send a Close frame in response."
+//
+// RFC 6455 sec 7.4.1: "1005 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
+// endpoint."
+//
+// RFC 6455 sec 7.4.1: "1006 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
+// endpoint."
+//
+// RFC 6455 sec 7.4.1: "1015 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
+// endpoint."
+void test_ws_close_answer_has_the_code_of_the_body(void)
+{
+    static const struct
+    {
+        uint8_t body[5];
+        uint8_t length;
+        uint16_t answer;
+    } CASES[] = {
+        {{0}, 0u, 1000u},
+        {{0x03, 0xE9}, 2u, 1001u},                // 1001 goes back
+        {{0x0F, 0xA0, 'b', 'y', 'e'}, 5u, 4000u}, // a code of an application
+        {{0x03}, 1u, 1002u},                      // half a code
+        {{0x03, 0xE7}, 2u, 1002u},                // 999
+        {{0x03, 0xED}, 2u, 1002u},                // 1005
+        {{0x03, 0xEE}, 2u, 1002u},                // 1006
+        {{0x03, 0xF7}, 2u, 1002u},                // 1015
+        {{0x13, 0x88}, 2u, 1002u},                // 5000
+        {{0x03, 0xE8, 0xC3, 0x28}, 4u, 1007u},    // a reason that is not UTF-8
+    };
+    for (size_t index = 0u; index < sizeof(CASES) / sizeof(CASES[0]); index++)
+    {
+        Ws.init(protocore_ws_span());
+        WsV.slot = 0;
+        Ws.alloc(protocore_ws_span());
+        WsConn *ws = WsV.found;
+        uint8_t frame[16];
+        const size_t whole =
+            build_frame(frame, WS_OP_CLOSE, EMBED_TRUE, CASES[index].body, CASES[index].length, EMBED_TRUE);
+        tcp_capture_reset();
+        push_bytes(0, frame, whole);
+        WsV.conn = ws;
+        Ws.parse(protocore_ws_span());
+        TEST_ASSERT_EQUAL(WS_CLOSED, ws->parse_state);
+        close_code_is(CASES[index].answer);
+    }
+    tcp_capture_disable();
+}
+
 void test_ws_parse_stops_at_frame_ready()
 {
     WsV.slot = 0;
@@ -1043,6 +1105,7 @@ void test_ws_payload_data_buf_capacity_guard_direct()
     TEST_ASSERT_EQUAL('\0', (char)ws->buf[WS_FRAME_SIZE]);
 }
 
+// RFC 6455 sec 6.2: "A server MUST remove masking for data frames received from a client as described in Section 5.3."
 void test_ws_parse_mask_applied_correctly()
 {
     WsV.slot = 0;
@@ -1589,6 +1652,8 @@ void test_ws_pmd_continuation_with_rsv1_rejected()
 
 #endif
 
+// RFC 6455 sec 6.1: "The FIN bit (frame-fin) of the last frame containing the data MUST be set to 1 as defined in
+// Section 5.2."
 void test_ws_outbound_fragmentation()
 {
     WsV.slot = 0;
@@ -1915,6 +1980,7 @@ int main()
     RUN_TEST(test_ws_parse_ping_auto_pong_resets_frame);
     RUN_TEST(test_ws_parse_pong_silently_ignored);
     RUN_TEST(test_ws_parse_close_marks_ws_closed);
+    RUN_TEST(test_ws_close_answer_has_the_code_of_the_body);
     RUN_TEST(test_ws_parse_stops_at_frame_ready);
     RUN_TEST(test_ws_parse_stops_after_close);
     RUN_TEST(test_ws_reset_frame_clears_fields);

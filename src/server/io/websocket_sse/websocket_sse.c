@@ -101,6 +101,8 @@ static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, cha
  * 426 and include a Sec-WebSocket-Version header listing the versions it
  * supports.  Closes the connection afterward.
  */
+// RFC 6455 sec 4.4: "If the server doesn't support the requested version, it MUST respond with a
+// |Sec-WebSocket-Version| header field"
 void ws_send_version_required(uint8_t slot_id)
 {
     if (protocore_resp_needs_http11(slot_id) || !protocore_resp_open(slot_id))
@@ -305,6 +307,7 @@ embed_bool protocore_sse_do_upgrade(const uint8_t *work, uint8_t slot_id, const 
 // ---------------------------------------------------------------------------
 
 #if PROTOCORE_ENABLE_WEBSOCKET
+// RFC 6455 sec 5.5.1: "The application MUST NOT send any more data frames after sending a Close frame."
 void ws_send_text(uint8_t ws_id, const char *text)
 {
     if (ws_id >= MAX_WS_CONNS || !ws_pool[ws_id].active)
@@ -335,6 +338,7 @@ void ws_send_text(uint8_t ws_id, const char *text)
     }
 }
 
+// RFC 6455 sec 5.5.1: "The application MUST NOT send any more data frames after sending a Close frame."
 void ws_send_binary(uint8_t ws_id, const uint8_t *data, uint16_t len)
 {
     if (ws_id >= MAX_WS_CONNS || !ws_pool[ws_id].active)
@@ -371,6 +375,10 @@ void ws_disconnect(uint8_t ws_id)
         return;
     }
     WsConn *ws = &ws_pool[ws_id];
+    if (ws->parse_state == WS_CLOSED || ws->parse_state == WS_ERROR)
+    {
+        return; // the Close frame is out, and the next pass ends the connection
+    }
     WsV.conn = ws;
     WsV.frame.code = WS_CLOSE_NORMAL;
     Ws.close(protocore_ws_span());

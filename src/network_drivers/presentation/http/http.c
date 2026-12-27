@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -667,6 +667,11 @@ static embed_bool protocore_csrf_gate(uint8_t slot_id, HttpReq *req, HttpMethod 
 #endif // PROTOCORE_ENABLE_CSRF
 
 #if PROTOCORE_ENABLE_WEBSOCKET
+// RFC 6455 sec 4.2.2: "If this version does not match a version understood by the server, the server MUST abort the
+// WebSocket handshake described in this section and instead send an appropriate HTTP error code"
+//
+// RFC 6455 sec 4.2.2: "If the requested service is not available, the server MUST send an appropriate HTTP error code
+// (such as 404 Not Found) and abort the WebSocket handshake."
 static void handle_ws_route(const uint8_t *work, uint8_t slot_id, const HttpReq *req, HttpMethod method,
                             const HttpRoute *r)
 {

@@ -208,6 +208,100 @@ void protocore_ws_client_accept_for_key(const uint8_t *work)
     protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
 }
 
+// The octets that each part of the request can have. RFC 6455 sec 3 takes the path and the query of RFC 3986, and an
+// octet outside these sets would end the line or the field. A '#' in the path must be %23.
+#define WSC_LETTERS "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+static const char WSC_HOST_SET[] = WSC_LETTERS "-._~%!$&'()*+,;=:[]";
+static const char WSC_PATH_SET[] = WSC_LETTERS "-._~%!$&'()*+,;=:@/?";
+static const char WSC_TOKEN_SET[] = WSC_LETTERS "!#$%&'*+-.^_`|~";
+
+// Whether a text has this set of octets alone, and one of them at least.
+static embed_bool has_only(const char *text, size_t length, const char *set)
+{
+    return (embed_bool)(length != 0u && EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length,
+                                                   .other = set, .other_cap = MMGR_CARCER_MAX) >= length);
+}
+
+// Whether two texts of these lengths are the same.
+static embed_bool same_text(const char *one, size_t one_length, const char *other, size_t other_length, embed_bool ci)
+{
+    return (embed_bool)(one_length == other_length && one_length != 0u &&
+                        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = one, .other = other, .cap = one_length,
+                                   .ci = ci) >= one_length);
+}
+
+// Whether a list with commas has this element (RFC 9110 sec 5.6.1).
+static embed_bool list_has(const char *list, size_t length, const char *element, size_t element_length, embed_bool ci)
+{
+    size_t at = 0u;
+    while (at < length)
+    {
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = list + at, .cap = length - at, .other = " \t,",
+                         .other_cap = 4u);
+        const size_t whole = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = list + at, .cap = length - at,
+                                        .other = ",", .other_cap = 2u);
+        const size_t tail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = list + at, .cap = whole,
+                                       .other = " \t", .other_cap = 3u);
+        if (same_text(list + at, whole - tail, element, element_length, ci))
+        {
+            return EMBED_TRUE;
+        }
+        at += whole + 1u;
+    }
+    return EMBED_FALSE;
+}
+
+// Whether the subprotocols that the application offers make a good list. RFC 6455 sec 4.1: "The elements that comprise
+// this value MUST be non-empty strings with characters in the range U+0021 to U+007E not including separator characters
+// as defined in [RFC2616] and MUST all be unique strings."
+static embed_bool offer_is_good(const char *offer, size_t whole)
+{
+    size_t at = 0u;
+    while (at <= whole)
+    {
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = offer + at, .cap = whole - at, .other = " \t",
+                         .other_cap = 3u);
+        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = offer + at, .cap = whole - at,
+                                         .other = ",", .other_cap = 2u);
+        const size_t name = length - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = offer + at, .cap = length,
+                                                .other = " \t", .other_cap = 3u);
+        const size_t behind = at + length + 1u;
+        if (!has_only(offer + at, name, WSC_TOKEN_SET) ||
+            (behind < whole && list_has(offer + behind, whole - behind, offer + at, name, EMBED_FALSE)))
+        {
+            return EMBED_FALSE;
+        }
+        at = behind;
+    }
+    return EMBED_TRUE;
+}
+
+// Whether each part of the request can stand in it. RFC 6455 sec 4.1: "The components of the WebSocket URI passed into
+// this algorithm (/host/, /port/, /resource name/, and /secure/ flag) MUST be valid according to the specification of
+// WebSocket URIs specified in Section 3."
+//
+// RFC 6455 sec 3: "Fragment identifiers are meaningless in the context of WebSocket URIs and MUST NOT be used on these
+// URIs."
+static embed_bool request_is_good(void)
+{
+    const char *const host = WsClientV.handshake.host;
+    const char *const path = WsClientV.handshake.resource_name;
+    const char *const offer = WsClientV.handshake.subprotocol;
+    if (!host || !path)
+    {
+        return EMBED_FALSE;
+    }
+    const size_t host_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = PROTOCORE_WS_CLIENT_BUF_SIZE);
+    const size_t path_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PROTOCORE_WS_CLIENT_BUF_SIZE);
+    const size_t offer_length =
+        offer ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = offer, .cap = PROTOCORE_WS_CLIENT_BUF_SIZE) : 0u;
+    return (embed_bool)(has_only(host, host_length, WSC_HOST_SET) && path[0] == '/' &&
+                        has_only(path, path_length, WSC_PATH_SET) &&
+                        (offer_length == 0u || offer_is_good(offer, offer_length)));
+}
+
 // The client's opening handshake: a GET request-line (RFC 9112 sec 3) and the field lines RFC 6455
 // sec 4.1 requires. A |Sec-WebSocket-Protocol| offer is emitted only when a subprotocol is named,
 // and the server echoes the one it selected. Null or empty omits the field line.
@@ -231,7 +325,7 @@ void protocore_ws_client_build_opening_handshake(const uint8_t *work)
     const char *key = WsClientV.handshake.key;
     const char *subprotocol = WsClientV.handshake.subprotocol;
     WsClientV.n = 0;
-    if (!out || !host || !resource_name || !key)
+    if (!out || !key || !request_is_good())
     {
         return;
     }
@@ -243,7 +337,7 @@ void protocore_ws_client_build_opening_handshake(const uint8_t *work)
                     .text = " HTTP/1.1\r\nHost: ");
     sb = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_out, .cap = cap, .at = sb, .text = host);
     // RFC 6455 sec 4.1: "The request MUST contain a |Host| header field whose value contains /host/ plus optionally
-    // ":" followed by /port/ (when not using the default port)".
+    // ':' followed by /port/ (when not using the default port)".
     const uint16_t port = WsClientV.handshake.port;
     if (port != 0u && port != (WsClientV.handshake.secure ? WSC_PORT_TLS : WSC_PORT_PLAIN))
     {
@@ -300,35 +394,6 @@ static const char *field_value(const char *from, const char *end, const char *na
     return NULL;
 }
 
-// Whether two texts of these lengths are the same.
-static embed_bool same_text(const char *one, size_t one_length, const char *other, size_t other_length, embed_bool ci)
-{
-    return (embed_bool)(one_length == other_length && one_length != 0u &&
-                        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = one, .other = other, .cap = one_length,
-                                   .ci = ci) >= one_length);
-}
-
-// Whether a list with commas has this element (RFC 9110 sec 5.6.1).
-static embed_bool list_has(const char *list, size_t length, const char *element, size_t element_length, embed_bool ci)
-{
-    size_t at = 0u;
-    while (at < length)
-    {
-        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = list + at, .cap = length - at, .other = " \t,",
-                         .other_cap = 4u);
-        const size_t whole = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = list + at, .cap = length - at,
-                                        .other = ",", .other_cap = 2u);
-        const size_t tail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = list + at, .cap = whole,
-                                       .other = " \t", .other_cap = 3u);
-        if (same_text(list + at, whole - tail, element, element_length, ci))
-        {
-            return EMBED_TRUE;
-        }
-        at += whole + 1u;
-    }
-    return EMBED_FALSE;
-}
-
 // The one value of a field that stands in the answer one time at most. False when it is there two times.
 static embed_bool one_field(const char *from, const char *end, const char *name, const char **value, size_t *length)
 {
@@ -363,9 +428,9 @@ static embed_bool server_took_the_offer(const char *from, const char *end)
 }
 
 // The server's opening handshake. RFC 6455 sec 4.1: "If the response lacks an |Upgrade| header field or the |Upgrade|
-// header field contains a value that is not an ASCII case- insensitive match for the value "websocket", the client MUST
+// header field contains a value that is not an ASCII case- insensitive match for the value 'websocket', the client MUST
 // _Fail the WebSocket Connection_." And: "If the response lacks a |Connection| header field or the |Connection| header
-// field doesn't contain a token that is an ASCII case-insensitive match for the value "Upgrade", the client MUST _Fail
+// field doesn't contain a token that is an ASCII case-insensitive match for the value 'Upgrade', the client MUST _Fail
 // the WebSocket Connection_." The status is 101 (RFC 9110 sec 15.2.2), and the accept value is that of the key.
 void protocore_ws_client_check_server_handshake(const uint8_t *work)
 {
@@ -416,6 +481,8 @@ void protocore_ws_client_check_server_handshake(const uint8_t *work)
 // 4-octet Masking-key, then Payload data XORed with octet i modulo 4 of that key (sec 5.2, sec 5.3).
 //
 // RFC 6455 sec 5.3: "A masked frame MUST have the field frame-masked set to 1, as defined in Section 5.2."
+//
+// RFC 6455 sec 5.2: "Note that in all cases, the minimal number of bytes MUST be used to encode the length"
 void protocore_ws_client_build_frame(const uint8_t *work)
 {
     (void)work;
@@ -621,6 +688,8 @@ static embed_bool ws_tx(uint8_t *work, const uint8_t *data, size_t len)
 // sec 10.3).
 //
 // RFC 6455 sec 6.1: "If the data is being sent by the client, the frame(s) MUST be masked as defined in Section 5.3."
+//
+// RFC 6455 sec 6.1: "The endpoint MUST ensure the WebSocket connection is in the OPEN state"
 static embed_bool ws_emit_frame(uint8_t *work, uint8_t opcode, const uint8_t *payload, size_t len)
 {
     if (!WS_CLIENT_CTX(work)->established)
@@ -750,6 +819,15 @@ static embed_bool is_close_code(uint16_t code)
 // MUST send a Close frame in response." The response has the code of the server. And: "If there is a body, the first
 // two bytes of the body MUST be a 2-byte unsigned integer (in network byte order) representing a status code with value
 // /code/ defined in Section 7.4."
+//
+// RFC 6455 sec 7.4.1: "1005 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
+// endpoint."
+//
+// RFC 6455 sec 7.4.1: "1006 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
+// endpoint."
+//
+// RFC 6455 sec 7.4.1: "1015 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
+// endpoint."
 static void ws_take_close(uint8_t *work, const uint8_t *body, size_t length)
 {
     if (length == 0u)
@@ -776,6 +854,9 @@ static void ws_take_close(uint8_t *work, const uint8_t *body, size_t length)
 // RFC 6455 sec 5.4: "An endpoint MUST be capable of handling control frames in the middle of a fragmented message."
 //
 // RFC 6455 sec 5.4: "Clients and servers MUST support receiving both fragmented and unfragmented messages."
+//
+// RFC 6455 sec 5.5.2: "Upon receipt of a Ping frame, an endpoint MUST send a Pong frame in response, unless it already
+// received a Close frame."
 static void ws_handle_frame(uint8_t *work, uint8_t opcode, embed_bool fin, const uint8_t *payload, size_t length)
 {
     if (opcode == (uint8_t)WSC_OP_CLOSE)
@@ -877,10 +958,13 @@ void protocore_ws_client_connect(uint8_t *work)
     const uint16_t port = WsClientV.handshake.port;
     const embed_bool secure = WsClientV.handshake.secure;
     WsClientV.ok = EMBED_FALSE;
-    if (!host || !resource_name)
+    if (!request_is_good())
     {
         return;
     }
+    // One connection at a time. A new one ends the connection that is open.
+    protocore_ws_client_close(work);
+    WsClientV.ok = EMBED_FALSE;
     if (secure)
     {
         return;

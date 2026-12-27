@@ -26,6 +26,7 @@ static uint8_t g_opcode;
 static uint8_t g_payload[PROTOCORE_WS_CLIENT_BUF_SIZE];
 static size_t g_payload_length;
 static int g_conn;
+static uint16_t g_port;
 static uint8_t g_frame[FRAME_CAP];
 
 static uint8_t *work(void)
@@ -56,7 +57,7 @@ static const char *in_capture(const char *text)
 static void server_answers(void)
 {
     host_peer_pump();
-    g_conn = host_peer_conn_to(SERVER_PORT);
+    g_conn = host_peer_conn_to(g_port);
     if (g_conn < 0 || in_capture("\r\n\r\n") == NULL)
     {
         return;
@@ -100,6 +101,7 @@ void setUp(void)
     g_messages = 0u;
     g_payload_length = 0u;
     g_conn = -1;
+    g_port = SERVER_PORT;
     WsClientV.handshake = (WsHandshakeArgs){.host = SERVER, .port = SERVER_PORT, .resource_name = "/chat"};
     WsClientV.msg.on_message = on_message;
     WsClient.on_message(work());
@@ -181,6 +183,21 @@ void test_the_request_and_the_answer_open_the_connection(void)
     TEST_ASSERT_TRUE(steps());
 }
 
+// RFC 6455 sec 4.1: "If the response lacks an |Upgrade| header field or the |Upgrade| header field contains a value
+// that is not an ASCII case- insensitive match for the value 'websocket', the client MUST _Fail the WebSocket
+// Connection_."
+//
+// RFC 6455 sec 4.1: "If the response lacks a |Connection| header field or the |Connection| header field doesn't contain
+// a token that is an ASCII case-insensitive match for the value 'Upgrade', the client MUST _Fail the WebSocket
+// Connection_."
+//
+// RFC 6455 sec 4.1: "this header field indicates the use of an extension that was not present in the client's handshake
+// (the server has indicated an extension not requested by the client), the client MUST _Fail the WebSocket
+// Connection_."
+//
+// RFC 6455 sec 4.1: "this header field indicates the use of a subprotocol that was not present in the client's
+// handshake (the server has indicated a subprotocol not requested by the client), the client MUST _Fail the WebSocket
+// Connection_."
 void test_an_answer_that_breaks_a_rule_opens_nothing(void)
 {
     static const char *const FIELDS[] = {
@@ -218,6 +235,7 @@ void test_a_server_that_does_not_answer(void)
     TEST_ASSERT_FALSE(WsClientV.ok);
 }
 
+// RFC 6455 sec 6.1: "The endpoint MUST ensure the WebSocket connection is in the OPEN state"
 void test_a_connect_with_a_part_that_is_absent(void)
 {
     WsClientV.handshake.host = NULL;
@@ -250,6 +268,9 @@ void test_a_text_and_a_binary_message_come_to_the_sink(void)
 // RFC 6455 sec 5.4: "An endpoint MUST be capable of handling control frames in the middle of a fragmented message."
 //
 // RFC 6455 sec 5.4: "Clients and servers MUST support receiving both fragmented and unfragmented messages."
+//
+// RFC 6455 sec 5.5.2: "Upon receipt of a Ping frame, an endpoint MUST send a Pong frame in response, unless it already
+// received a Close frame."
 void test_a_ping_between_two_fragments(void)
 {
     session_up();
@@ -410,13 +431,20 @@ void test_a_close_frame_gets_its_code_back(void)
 
 // RFC 6455 sec 5.5.1: "If there is a body, the first two bytes of the body MUST be a 2-byte unsigned integer (in
 // network byte order) representing a status code with value /code/ defined in Section 7.4."
+//
+// RFC 6455 sec 7.4.1: "1005 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
+// endpoint."
+//
+// RFC 6455 sec 7.4.1: "1006 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
+// endpoint."
+//
+// RFC 6455 sec 7.4.1: "1015 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
+// endpoint."
 void test_a_close_frame_with_a_body_that_breaks_a_rule(void)
 {
     static const uint8_t CASES[][6] = {
-        {0x88, 0x01, 0x03},
-        {0x88, 0x02, 0x03, 0xED},
-        {0x88, 0x02, 0x03, 0xE7},
-        {0x88, 0x02, 0x13, 0x88},
+        {0x88, 0x01, 0x03},       {0x88, 0x02, 0x03, 0xED}, {0x88, 0x02, 0x03, 0xEE},
+        {0x88, 0x02, 0x03, 0xF7}, {0x88, 0x02, 0x03, 0xE7}, {0x88, 0x02, 0x13, 0x88},
     };
     for (size_t index = 0; index < sizeof(CASES) / sizeof(CASES[0]); index++)
     {
@@ -455,6 +483,27 @@ void test_a_message_before_the_end_of_the_transport(void)
     (void)steps();
     TEST_ASSERT_EQUAL_UINT(1u, g_messages);
     TEST_ASSERT_FALSE(steps());
+}
+
+// One connection at a time: the second connect ends the first connection with a Close frame.
+void test_a_second_connect_ends_the_first_connection(void)
+{
+    session_up();
+    const int first = g_conn;
+    g_port = SERVER_PORT + 1u;
+    host_peer_syn_answer(g_port, HOST_PEER_SYN_ACCEPT);
+    WsClientV.handshake.port = g_port;
+    TEST_ASSERT_TRUE(connects());
+    TEST_ASSERT_EQUAL_HEX8(0x88, ((const uint8_t *)tcp_captured())[0]);
+    host_peer_pump();
+    TEST_ASSERT_TRUE(host_peer_fin_seen(first) || host_peer_conn_to(SERVER_PORT) < 0);
+
+    // A request that cannot go leaves the open connection alone.
+    WsClientV.handshake.resource_name = "/a b";
+    WsClient.connect(work());
+    TEST_ASSERT_FALSE(WsClientV.ok);
+    WsClient.connected(work());
+    TEST_ASSERT_TRUE(WsClientV.ok);
 }
 
 void test_the_client_closes(void)

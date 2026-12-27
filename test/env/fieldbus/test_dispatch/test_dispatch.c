@@ -367,6 +367,9 @@ static void ws_message(uint8_t ws_id)
 }
 
 // RFC 6455 sec 4.2.2 step 4: a service that is not available gets an HTTP error, and the handshake stops.
+//
+// RFC 6455 sec 4.2.2: "If the requested service is not available, the server MUST send an appropriate HTTP error code
+// (such as 404 Not Found) and abort the WebSocket handshake."
 void test_a_websocket_route_with_no_handler_set_is_not_found(void)
 {
     set_millis(1); // the connections of setUp have no activity yet, and a later time makes them idle

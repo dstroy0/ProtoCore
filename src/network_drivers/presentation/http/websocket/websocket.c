@@ -302,6 +302,8 @@ static embed_bool ws_emit_one(uint8_t slot, uint8_t b0, const uint8_t *payload, 
     return EMBED_TRUE;
 }
 
+// RFC 6455 sec 6.1: "The FIN bit (frame-fin) of the last frame containing the data MUST be set to 1 as defined in
+// Section 5.2."
 void protocore_ws_send_frame(uint8_t *work)
 {
     WsConn *ws = WsV.conn;
@@ -436,6 +438,41 @@ static inline embed_bool ws_is_control(WsOpcode op)
     return ((uint8_t)op & 0x08) != 0;
 }
 
+// The code that answers a Close frame with this body: the code of the client, or the error of the body. A frame with no
+// body gets 1000. RFC 6455 sec 7.4.1 reserves 1004, 1005, 1006 and 1015, and sec 7.4.2 gives 3000 to 4999 to
+// applications.
+//
+// RFC 6455 sec 5.5.1: "If there is a body, the first two bytes of the body MUST be a 2-byte unsigned integer (in
+// network byte order) representing a status code with value /code/ defined in Section 7.4."
+//
+// RFC 6455 sec 7.4.1: "1005 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
+// endpoint."
+//
+// RFC 6455 sec 7.4.1: "1006 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
+// endpoint."
+//
+// RFC 6455 sec 7.4.1: "1015 is a reserved value and MUST NOT be set as a status code in a Close control frame by an
+// endpoint."
+static WsCloseCode close_answer(const uint8_t *work, const uint8_t *body, size_t length)
+{
+    if (length == 0u)
+    {
+        return WS_CLOSE_NORMAL;
+    }
+    // One byte is no code. The buffer has a NUL behind the body. Thus the second byte is always there to read.
+    const uint16_t code = (uint16_t)((uint16_t)(body[0] << 8) | body[1]);
+    const embed_bool known = (embed_bool)((code >= 1000u && code <= 1003u) || (code >= 1007u && code <= 1014u) ||
+                                          (code >= 3000u && code <= 4999u));
+    if (length == 1u || !known)
+    {
+        return WS_CLOSE_PROTOCOL;
+    }
+    Utf8V.args.s = body + 2;
+    Utf8V.args.n = length - 2u;
+    Utf8.valid(work);
+    return Utf8V.ok ? (WsCloseCode)code : WS_CLOSE_INVALID_PAYLOAD;
+}
+
 // Called when the full payload of a frame arrived (payload_idx == payload_len). For zero-length
 // frames, that is true immediately after the parser consumes the mask key. The parser handles
 // control frames in place. It assembles data frames, and delivers them as WS_FRAME_READY only when
@@ -472,7 +509,7 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
         else if (ws->opcode == WS_OP_CLOSE)
         {
             WsV.conn = ws;
-            WsV.frame.code = WS_CLOSE_NORMAL;
+            WsV.frame.code = close_answer(work, ws->ctl_buf, ws->payload_idx);
             protocore_ws_close(work);
             return;
         }
@@ -647,6 +684,8 @@ void protocore_ws_parse(uint8_t *work)
 // RFC 6455 sec 10.4: "Implementations that have implementation- and/or platform-specific limitations regarding the
 // frame size or total message size after reassembly from multiple frames MUST protect themselves against exceeding
 // those limits."
+//
+// RFC 6455 sec 6.2: "A server MUST remove masking for data frames received from a client as described in Section 5.3."
 void protocore_ws_feed_byte(uint8_t *work)
 {
     (void)work;

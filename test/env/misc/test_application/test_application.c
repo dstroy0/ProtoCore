@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -2698,6 +2698,11 @@ void test_ws_upgrade_with_a_full_table_gets_503(void)
     Ws.init(protocore_ws_span());
 }
 
+// RFC 6455 sec 4.2.2: "If this version does not match a version understood by the server, the server MUST abort the
+// WebSocket handshake described in this section and instead send an appropriate HTTP error code"
+//
+// RFC 6455 sec 4.4: "If the server doesn't support the requested version, it MUST respond with a
+// |Sec-WebSocket-Version| header field"
 void test_ws_upgrade_handshake_gate(void)
 {
     on_ws("/wsg", NULL, NULL, NULL);
@@ -2834,6 +2839,7 @@ void test_sse_send_on_dead_slot_writes_nothing(void)
 
 #if PROTOCORE_ENABLE_WEBSOCKET
 
+// RFC 6455 sec 5.5.1: "The application MUST NOT send any more data frames after sending a Close frame."
 void test_ws_send_api_inactive_error_state_and_dead_slot(void)
 {
     Ws.init(protocore_ws_span());
@@ -2852,6 +2858,10 @@ void test_ws_send_api_inactive_error_state_and_dead_slot(void)
     tcp_capture_reset();
     ws_send_text(ws->ws_id, "nope");
     ws_send_binary(ws->ws_id, (const uint8_t *)"x", 1);
+    ws_disconnect(ws->ws_id);
+    ws->parse_state = WS_CLOSED;
+    ws_send_text(ws->ws_id, "nope");
+    ws_disconnect(ws->ws_id);
     TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());
 
     ws->parse_state = WS_HEADER1;

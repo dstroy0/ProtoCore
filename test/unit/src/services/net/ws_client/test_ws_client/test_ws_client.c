@@ -322,6 +322,8 @@ void test_rfc6455_control_frames(void)
 // RFC 6455 sec 5.2: a Payload len of 0 through 125 is the length itself; 126 means the next two
 // octets are a 16-bit length; 127 means the next eight are a 64-bit one, most significant octet
 // first. The boundary is what the sizes below straddle.
+//
+// RFC 6455 sec 5.2: "Note that in all cases, the minimal number of bytes MUST be used to encode the length"
 void test_rfc6455_payload_length_forms(void)
 {
     static const uint8_t MASK[4] = {0, 0, 0, 0};
@@ -486,6 +488,42 @@ void test_build_handshake_fails_closed(void)
     TEST_ASSERT_EQUAL_size_t(0, build_handshake(out, sizeof(out), "h", NULL, "k", NULL));
     TEST_ASSERT_EQUAL_size_t(0, build_handshake(out, sizeof(out), "h", "/", NULL, NULL));
     TEST_ASSERT_EQUAL_size_t(0, build_handshake(out, 10, "host", "/path", "key", NULL));
+}
+
+// RFC 6455 sec 4.1: "The components of the WebSocket URI passed into this algorithm (/host/, /port/, /resource name/,
+// and /secure/ flag) MUST be valid according to the specification of WebSocket URIs specified in Section 3."
+//
+// RFC 6455 sec 3: "Fragment identifiers are meaningless in the context of WebSocket URIs and MUST NOT be used on these
+// URIs."
+//
+// A part with a line end in it would put a field of its own into the request.
+void test_a_request_with_a_bad_part_is_not_built(void)
+{
+    uint8_t out[256];
+    static const char *const HOSTS[] = {"", "a b", "h\r\nX: y", "h/p", "h\x80"};
+    static const char *const PATHS[] = {"", "chat", "/a b", "/a#b", "/a\r\nX: y", "/\xC3\xA9"};
+    for (size_t index = 0u; index < sizeof(HOSTS) / sizeof(HOSTS[0]); index++)
+    {
+        TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), HOSTS[index], "/", "k", NULL));
+    }
+    for (size_t index = 0u; index < sizeof(PATHS) / sizeof(PATHS[0]); index++)
+    {
+        TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), "h", PATHS[index], "k", NULL));
+    }
+    TEST_ASSERT_TRUE(build_handshake(out, sizeof(out), "[2001:db8::1]", "/a%23b?c=d&e", "k", NULL) != 0u);
+}
+
+// RFC 6455 sec 4.1: "The elements that comprise this value MUST be non-empty strings with characters in the range
+// U+0021 to U+007E not including separator characters as defined in [RFC2616] and MUST all be unique strings."
+void test_a_list_of_subprotocols_that_breaks_a_rule_is_not_sent(void)
+{
+    uint8_t out[256];
+    static const char *const LISTS[] = {"a,,b", "a,", ",a", "a b", "a;b", "a\r\nX: y", "chat, mqtt, chat", " "};
+    for (size_t index = 0u; index < sizeof(LISTS) / sizeof(LISTS[0]); index++)
+    {
+        TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, sizeof(out), "h", "/", "k", LISTS[index]));
+    }
+    TEST_ASSERT_TRUE(build_handshake(out, sizeof(out), "h", "/", "k", "chat , mqtt,v12.stomp") != 0u);
 }
 
 // check_server_handshake refuses what it cannot read: no octets, fewer than a status-line's worth,
