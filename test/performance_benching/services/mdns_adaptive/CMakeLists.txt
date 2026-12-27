@@ -8,8 +8,12 @@ cmake_minimum_required(VERSION 3.16)
 # The whole build gets the feature switches of this bench. Thus they get to the library, and not only to this
 # translation unit. Must precede project().
 add_compile_definitions(
-    PROTOCORE_ENABLE_MDNS_ADAPTIVE=1
+    PROTOCORE_ENABLE_MDNS=1
+    PROTOCORE_ENABLE_PROMISC=1
+    PROTOCORE_ENABLE_RADIO_POWER=1
+    PROTOCORE_PHYSICAL_HAS_BACKEND=1
     PROTOCORE_ENABLE_UDP=1
+    PROTOCORE_ENABLE_MDNS_ADAPTIVE=1
 )
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../common/bench_project.cmake")

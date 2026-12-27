@@ -155,6 +155,10 @@ class Board(unittest.TestCase):
         self.run_it("--sheet", WORK, "native_webdav_wire")
         self.assertIn("PROTOCORE_ENABLE_WEBDAV=1", self.read("worst.cmake"))
 
+    def test_webdav_takes_a_sheet_of_its_own(self):
+        with self.assertRaises(SystemExit):
+            self.run_it("--sheet", WORK, "native_webdav_wire", "core_crc")
+
     def test_the_lines_of_a_board(self):
         found, ended, bad = board.times_of_log(NAMES, LOG)
         self.assertEqual({"run": (2400, "crc"), "walk": (24, "odd")}, found)

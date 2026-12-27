@@ -8,6 +8,8 @@ cmake_minimum_required(VERSION 3.16)
 # The whole build gets the feature switches of this bench. Thus they get to the library, and not only to this
 # translation unit. Must precede project().
 add_compile_definitions(
+    PROTOCORE_ENABLE_WEBSOCKET=1
+    PROTOCORE_ENABLE_DEFLATE_RFC1951=1
     PROTOCORE_ENABLE_WS_DEFLATE=1
 )
 

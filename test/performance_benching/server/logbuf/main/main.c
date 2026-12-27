@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the rotating log ring (server/logbuf): a fixed-RAM ring of
@@ -77,7 +77,7 @@ static void fill_ring(void)
     char msg[64];
     for (int i = 0; i < PROTOCORE_LOG_LINES + 8; i++)
     {
-        ((int)EMBED_CALL(
+        ((void)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)(msg), .cap = (size_t)(sizeof(msg)),
             .spec =
                 (const mmgr_field[]){

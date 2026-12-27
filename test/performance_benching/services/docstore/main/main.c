@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the docstore JSON document store (services/storage/docstore): put
@@ -111,11 +111,11 @@ void dbench_run(void)
         for (int i = 0; i < NUM_DOCS; i++)
         {
             char id[8];
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (size_t)(sizeof(id)),
-                             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("d") - 1u), "d"},
-                                                          {MMGR_FK_DEC, 3u, 0u, NULL},
-                                                          MMGR_END},
-                             .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
+            ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(id), .cap = (size_t)(sizeof(id)),
+                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("d") - 1u), "d"},
+                                                           {MMGR_FK_DEC, 3u, 0u, NULL},
+                                                           MMGR_END},
+                              .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
             put_s(id, (i % 3 == 0) ? doc_lyon : doc_paris);
         }
         // Seed the put/get target (same id + literal body as test_put_get_del).

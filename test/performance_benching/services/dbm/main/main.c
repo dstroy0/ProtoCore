@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the dbm log-structured key-value store (services/storage/dbm): put
@@ -90,11 +90,11 @@ static int g_del_idx = 0;
 static embed_bool del_next(void)
 {
     char k[16];
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
-                                                  {MMGR_FK_DEC, 5u, 0u, NULL},
-                                                  MMGR_END},
-                     .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(g_del_idx))}, .nvals = 1u));
+    ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+                      .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
+                                                   {MMGR_FK_DEC, 5u, 0u, NULL},
+                                                   MMGR_END},
+                      .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(g_del_idx))}, .nvals = 1u));
     g_del_idx++;
     return protocore_dbm_del(&g_db, k,
                              (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX));
@@ -136,11 +136,11 @@ void dbench_run(void)
         for (int i = 0; i < PROTOCORE_DBM_SLOTS; i++)
         {
             char k[16];
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
-                             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
-                                                          {MMGR_FK_DEC, 5u, 0u, NULL},
-                                                          MMGR_END},
-                             .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
+            ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
+                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("s") - 1u), "s"},
+                                                           {MMGR_FK_DEC, 5u, 0u, NULL},
+                                                           MMGR_END},
+                              .vals = (const mmgr_fval[]){MMGR_VDEC((uint32_t)(i))}, .nvals = 1u));
             put_s(k, "x");
         }
         // Delete path: tombstones one WAL record per call and drops the key from the index. 255 loop

@@ -31,8 +31,7 @@
         "-DPRAET_KEEPALIVE_MICROS=1000",
         "-DPRAET_RECOVERY=0",
         "-DEMBED_CLOCK_HZ=240000000",
-        "-DEMBED_CLOCK_SOURCE=0",
-        "-DEMBED_CLOCK_CORE=0"
+        "-DEMBED_CLOCK_SOURCE=1"
       ],
       "src": [
         "src/mmgr/dma/dma.c",
@@ -111,7 +110,9 @@
       "desc": "On-device CCOUNT microbenchmark for the SMB/NTLM codec (network_drivers/application/smb): the NTLMv2 authentication\ncrypto (NT hash, NTOWFv2, the NTLMv2 response) and the NTLMSSP / SMB2 message builders. Pure\ncrypto + framing (MD4 / MD5 / HMAC-MD5); the TCP socket is out of scope.",
       "path": "network_drivers/application/smb",
       "flags": [
-        "-DPROTOCORE_ENABLE_SMB=1"
+        "-DPROTOCORE_ENABLE_SMB=1",
+        "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
       ],
       "src": [
         "src/crypto/aead/aes128gcm/aes128gcm.c",
@@ -250,7 +251,8 @@
       "path": "network_drivers/presentation/deflate",
       "flags": [
         "-DPROTOCORE_ENABLE_WS_DEFLATE=1",
-        "-DPROTOCORE_ENABLE_WEBSOCKET=1"
+        "-DPROTOCORE_ENABLE_WEBSOCKET=1",
+        "-DPROTOCORE_ENABLE_DEFLATE_RFC1951=1"
       ],
       "src": [
         "src/mmgr/bitio/bitio.c",
@@ -818,7 +820,8 @@
       "desc": "On-device CCOUNT microbenchmark for the CloudEvents v1.0 envelope (services/iot/cloudevents):\nprotocore_cloudevents_build_json() (the structured-JSON builder, over the JSON writer) and\nprotocore_cloudevents_from_headers() (the binary-mode ce-* header reader). Both are pure - no heap,\nno sockets - so, like performance_benching/device/modbus, every call here exercises the real production code\npath. The binary-mode reader operates on an HttpReq already parsed by the (equally pure)\nstandalone HTTP parser; feeding the request bytes happens once outside the timed loop so the\nbenched call is protocore_cloudevents_from_headers() itself, not the unrelated byte-at-a-time parser.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/cloudevents -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/cloudevents",
       "flags": [
-        "-DPROTOCORE_ENABLE_CLOUDEVENTS=1"
+        "-DPROTOCORE_ENABLE_CLOUDEVENTS=1",
+        "-DPROTOCORE_ENABLE_JSON=1"
       ],
       "src": [
         "src/mmgr/float_bits/float_bits.c",
@@ -966,7 +969,8 @@
       "flags": [
         "-DPROTOCORE_ENABLE_DASHBOARD=1",
         "-DPROTOCORE_ENABLE_JSON=1",
-        "-DPROTOCORE_ENABLE_SSE=1"
+        "-DPROTOCORE_ENABLE_SSE=1",
+        "-DPROTOCORE_ENABLE_WEB_ASSETS=1"
       ],
       "src": [
         "src/mmgr/arena/arena.c",
@@ -1100,7 +1104,9 @@
       "desc": "On-device CCOUNT microbenchmark for the CNC RS-232 DNC drip-feed codec (services/machine_tool/dnc):\nEIA RS-244 <-> ISO/ASCII tape-code character translation (odd-parity EIA table), ISO even\nparity, G-code block framing (protocore_dnc_encode_block, both tape codes), the byte-at-a-time\nblock decoder (protocore_dnc_decode_feed), and the full drip-feed engine (dnc_stream) that frames a\nwhole program with the '%' start/end marker and paces it against reverse-channel XON/XOFF -\npure (no heap) and, aside from dnc_stream's send/recv seam, no I/O at all. Worked example for\nperformance_benching/device/<service>/: a pure protocol codec with no hardware involved, so every call here\nexercises the real production code path (contrast with performance_benching/device/ads1115, a peripheral\ndriver where the bus transaction itself is stubbed). dnc_stream still needs a transport seam\n(DncSendFn/DncRecvFn) to call at all; here it is wired to a tiny stub - send just counts bytes,\nrecv always reports \"nothing available\" (never asserts XOFF) - the same no-op-stub approach\ntest/test_dnc_stream/test_dnc_stream.cpp uses for its mock controller, never a real UART/socket\ntransaction (this rig has no RS-232/Ethernet DNC controller attached). Sample lines are copied\nfrom test/test_dnc/test_dnc.cpp (test_roundtrip_program, test_encode_block_eia) and\ntest/test_dnc_stream/test_dnc_stream.cpp (test_iso_roundtrip); out of scope: dnc_stream's\nhigher-level callers (there are none in this library - it is the top of the DNC stack).\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/dnc -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/dnc",
       "flags": [
-        "-DPROTOCORE_ENABLE_DNC=1"
+        "-DPROTOCORE_ENABLE_DNC=1",
+        "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
       ],
       "src": [
         "src/mmgr/protomem/protomem.c",
@@ -1204,7 +1210,9 @@
         "-DPROTOCORE_ENABLE_HTTP_CACHE=1",
         "-DPROTOCORE_ENABLE_HTTP_CLIENT=1",
         "-DPROTOCORE_ENABLE_EDGE_CACHE=1",
-        "-DPROTOCORE_ENABLE_RANGE=1"
+        "-DPROTOCORE_ENABLE_RANGE=1",
+        "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
       ],
       "src": [
         "src/crypto/hash/sha256/sha256.c",
@@ -1686,7 +1694,9 @@
       "desc": "On-device CCOUNT microbenchmark for the outbound HTTP client's pure core (services/net/http_client):\n- http_client_parse_url()      : split \"http[s]://host[:port][/path]\" into scheme/host/port/path\n- http_client_build_request()  : format the HTTP/1.1 request line + headers (+ optional body)\n- http_client_parse_response() : locate the status code and body, bounded by Content-Length /\nconnection-close, or decoded from chunked transfer-encoding.\nThese are pure string functions (no sockets, no heap) - the same code the host suite unit-tests in\ntest/test_http_client. The TCP/TLS transport (http_get/http_post, TcpClient, the TLS seam)\nis ESP32-only and deliberately OUT OF SCOPE: this rig has no network up, so no real DNS/TCP/TLS\ntransaction is ever issued - only the CPU-side codec is timed. (Enabling PROTOCORE_ENABLE_HTTP_CLIENT\nstill compiles + links that transport TU via the Library Dependency Finder; we simply never call\ninto it, exactly as bench_modbus/bench_coap keep the wire half stubbed/untouched.)\nThe chunked-decode parse rewrites its input buffer in place, so that block refreshes a scratch\ncopy from a const template each iteration (the memcpy is part of the measured op and noted below);\nthe Content-Length parse does not mutate its input, so it reuses one buffer directly.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/http_client -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/http_client",
       "flags": [
-        "-DPROTOCORE_ENABLE_HTTP_CLIENT=1"
+        "-DPROTOCORE_ENABLE_HTTP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
       ],
       "src": [
         "src/mmgr/arena/arena.c",
@@ -1707,7 +1717,8 @@
       "desc": "On-device CCOUNT microbenchmark for the HTTP delivery cores (services/file_transfer/http_delivery): the three\npure, zero-heap, zero-stdlib functions that make HTTP serving cheaper on a constrained device -\n- protocore_delivery_swr():          RFC 5861 stale-while-revalidate freshness decision (FRESH /\nserve-stale-and-revalidate / EXPIRED) from age + max-age + swr.\n- protocore_delivery_cache_control(): builds the matching \"public, max-age=N[, stale-while-revalidate=M]\"\nheader into a caller buffer.\n- protocore_delivery_sw_manifest():  serializes the versioned {\"version\":..,\"precache\":[..]} JSON a\ngenerated service worker precaches the app shell from.\nAll three are pure math/string-building, so every call here exercises the real production code\npath - like performance_benching/device/modbus, a pure codec with no hardware involved. The Arduino-only route\nregistration half (protocore_delivery_serve_sw, http_delivery_routes.cpp) needs a live PC server + real\nsockets and is deliberately OUT OF SCOPE on this rig; only the deterministic cores are benched.\nByte-range/206 serving is network_drivers/application/http_range.h's job, not this service's, so it is not benched\nhere.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/http_delivery -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/http_delivery",
       "flags": [
-        "-DPROTOCORE_ENABLE_HTTP_DELIVERY=1"
+        "-DPROTOCORE_ENABLE_HTTP_DELIVERY=1",
+        "-DPROTOCORE_ENABLE_WEB_ASSETS=1"
       ],
       "src": [
         "src/mmgr/arena.c",
@@ -2222,7 +2233,9 @@
       "desc": "On-device CCOUNT microbenchmark for the MQTT 3.1.1 packet codec (services/iot/mqtt): the pure\nmqtt_build_* / mqtt_parse_* / *_remlen functions that serialize and deserialize the wire packets\n(CONNECT, PUBLISH, SUBSCRIBE, the fixed header, the Remaining Length varint). These are the\nhost-testable half of the service - no sockets, no heap, no TLS - so every call here exercises the\nexact production code path, just like the modbus worked example. Deliberately out of scope: the\nESP32-only transport half (pc_mqtt_connect / publish / subscribe / loop), which drives a real\nTCP/TLS broker session; this rig has no network peer, so the QoS state machine and socket I/O\nare never invoked - only the deterministic CPU-side codec is benched.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/mqtt -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/mqtt",
       "flags": [
-        "-DPROTOCORE_ENABLE_MQTT=1"
+        "-DPROTOCORE_ENABLE_MQTT=1",
+        "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
       ],
       "src": [
         "src/mmgr/arena.c",
@@ -2321,7 +2334,8 @@
       "desc": "On-device CCOUNT microbenchmark for the NMEA 2000 codec (services/timing_position/nmea2000): the marine\ninstrumentation network, which is J1939 at the transport layer plus the NMEA-specific Fast\nPacket segmentation for 9..223-octet messages. Everything benched here is pure (no wire bus):\n- pc_n2k_fastpacket_num_frames  : frame-count arithmetic for a given payload length\n- pc_n2k_build_single           : build a single-frame (<=8 octet) message (thin J1939 wrap)\n- pc_n2k_fastpacket_build_frame : build one Fast Packet CAN frame (control octet + data)\n- pc_n2k_fastpacket_feed        : full Fast Packet reassembly of a multi-frame message\nThis is a pure protocol codec (like services/modbus), so every call exercises the real\nproduction path. The physical CAN layer is deliberately out of scope: the ESP32 TWAI/MCP2515\ntransceiver that would carry these CanFrames onto an NMEA 2000 backbone is never touched here\n(this rig has no transceiver attached), only the deterministic build/reassemble codec is timed.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/services/nmea2000 -p COM7 flash monitor\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/nmea2000",
       "flags": [
-        "-DPROTOCORE_ENABLE_NMEA2000=1"
+        "-DPROTOCORE_ENABLE_NMEA2000=1",
+        "-DPROTOCORE_ENABLE_J1939=1"
       ],
       "src": [
         "src/mmgr/arena/arena.c",
@@ -2403,7 +2417,8 @@
         "-DPROTOCORE_ENABLE_HTTP_CLOCK=1",
         "-DPROTOCORE_ENABLE_WEBSOCKET=1",
         "-DPROTOCORE_ENABLE_NTP=1",
-        "-DPROTOCORE_ENABLE_UDP=1"
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_WEB_ASSETS=1"
       ],
       "src": [
         "src/mmgr/arena.c",
@@ -2443,7 +2458,8 @@
       "desc": "On-device CCOUNT microbenchmark for the OAuth2 token-endpoint client core (services/security/oauth2):\nbuilding the application/x-www-form-urlencoded request bodies for the authorization_code and\nrefresh_token grants (with proper percent-encoding), and parsing the JSON token response into\npc_o_auth2_tokens (reusing the library's zero-heap JSON reader). All three are pure - no heap, no\nstdlib, no sockets. A pure protocol codec like performance_benching/device/modbus, so every call here exercises\nthe real production code path.\nDeliberately out of scope: the ESP32 HTTP(S) exchange convenience layer\n(pc_oauth2_exchange_code / pc_oauth2_refresh) is guarded by PROTOCORE_ENABLE_HTTP_CLIENT, which is NOT\nenabled here - it POSTs over a real HTTP client (network I/O), which this rig cannot do, so only\nthe deterministic CPU-side codec is benched (no transport is compiled in, hence nothing to stub).\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/oauth2 -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/oauth2",
       "flags": [
-        "-DPROTOCORE_ENABLE_OAUTH2=1"
+        "-DPROTOCORE_ENABLE_OAUTH2=1",
+        "-DPROTOCORE_ENABLE_JSON=1"
       ],
       "src": [
         "src/mmgr/arena.c",
@@ -2729,7 +2745,9 @@
     "services_provisioning_service": {
       "desc": "On-device CCOUNT microbenchmark for the provisioning form-field parser (server/core/provisioning_service):\nprotocore_prov_form_field() locates a whole field name in an x-www-form-urlencoded body (matching only at\nthe start or just after '&'), then copies its value while URL-decoding '+' -> space and '%XX' hex\nescapes into a caller buffer - pure, no heap, no I/O. This is the ONE non-trivial, always-compiled\npiece of the service and the only part the host test suite (test/test_matrix.json) exercises.\nDeliberately OUT OF SCOPE: the captive portal proper - softAP, the UDP catch-all DNS responder,\nand NVS credential persistence (Preferences). Those live behind `#if PROTOCORE_ENABLE_PROVISIONING &&\ndefined(ARDUINO)` and need WiFi/transport/flash peripherals this bare S3 devkit has nothing wired to,\nso - exactly like the host test - we leave PROTOCORE_ENABLE_PROVISIONING at its default 0 and bench only\nthe parser (no stubbing required: the parser has no external dependency beyond the pure hex helper).\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/provisioning_service -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/provisioning_service",
-      "flags": [],
+      "flags": ["-DPROTOCORE_ENABLE_PROVISIONING=1",
+"-DPROTOCORE_ENABLE_UDP=1",
+"-DPROTOCORE_ENABLE_WEB_ASSETS=1"],
       "src": [
         "src/server/clock/clock.c",
         "src/server/core/provisioning_service/provisioning_service.c"
@@ -2829,7 +2847,9 @@
       "desc": "On-device CCOUNT microbenchmark for the byte relay (server/net/relay): protocore_relay_step() pumps bytes\nbetween two ends (client <-> origin) through the per-direction carry buffers - the per-poll hot op\nof a TCP proxy. Driven here over in-memory mock ends (recv always supplies a chunk, send always\naccepts), so it measures the pure relay bookkeeping + copy cost; the real sockets are elsewhere.",
       "path": "services/relay",
       "flags": [
-        "-DPROTOCORE_ENABLE_RELAY=1"
+        "-DPROTOCORE_ENABLE_RELAY=1",
+        "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
       ],
       "src": [
         "src/mmgr/protomem/protomem.c",
@@ -2958,7 +2978,8 @@
       "path": "services/senml",
       "flags": [
         "-DPROTOCORE_ENABLE_SENML=1",
-        "-DPROTOCORE_ENABLE_CBOR=1"
+        "-DPROTOCORE_ENABLE_CBOR=1",
+        "-DPROTOCORE_ENABLE_JSON=1"
       ],
       "src": [
         "src/mmgr/bytes/bytes.c",
@@ -3059,7 +3080,9 @@
       "desc": "On-device CCOUNT microbenchmark for the SMTP client (services/net/smtp): the full smtp_run() dialogue\nend to end (greeting / EHLO / MAIL FROM / RCPT TO / DATA / message-build+dot-stuff / QUIT), driven\nover a scripted in-memory transport (canned server replies, sink send). Pure - no network, no TLS;\nthis exercises the reply parser plus the message builder together.",
       "path": "services/smtp",
       "flags": [
-        "-DPROTOCORE_ENABLE_SMTP=1"
+        "-DPROTOCORE_ENABLE_SMTP=1",
+        "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
       ],
       "src": [
         "src/mmgr/arena.c",
@@ -3162,7 +3185,8 @@
       "desc": "On-device CCOUNT microbenchmark for the Sparkplug B codec (services/iot/sparkplug): the topic string\nbuilder, a single protobuf metric encode, and a full NDATA payload encode. Pure; the MQTT\ntransport is elsewhere.",
       "path": "services/sparkplug",
       "flags": [
-        "-DPROTOCORE_ENABLE_SPARKPLUG=1"
+        "-DPROTOCORE_ENABLE_SPARKPLUG=1",
+        "-DPROTOCORE_ENABLE_PROTOBUF=1"
       ],
       "src": [
         "src/mmgr/arena/arena.c",
@@ -3456,7 +3480,8 @@
       "desc": "On-device CCOUNT microbenchmark for the WAMP codec (services/iot/wamp): the JSON message builders\n(HELLO / SUBSCRIBE / GOODBYE) and the array-element parser used to decode inbound messages. Pure;\nthe WebSocket transport is elsewhere.",
       "path": "services/wamp",
       "flags": [
-        "-DPROTOCORE_ENABLE_WAMP=1"
+        "-DPROTOCORE_ENABLE_WAMP=1",
+        "-DPROTOCORE_ENABLE_JSON=1"
       ],
       "src": [
         "src/mmgr/float_bits/float_bits.c",
@@ -3500,7 +3525,8 @@
       "path": "services/web_terminal",
       "flags": [
         "-DPROTOCORE_ENABLE_WEB_TERMINAL=1",
-        "-DPROTOCORE_ENABLE_WEBSOCKET=1"
+        "-DPROTOCORE_ENABLE_WEBSOCKET=1",
+        "-DPROTOCORE_ENABLE_WEB_ASSETS=1"
       ],
       "src": [
         "src/crypto/hash/sha1/sha1.c",
@@ -3605,7 +3631,9 @@
       "desc": "On-device CCOUNT microbenchmark for the WebSocket client codec (services/net/ws_client): the RFC 6455\nhandshake builder, the Sec-WebSocket-Accept derivation, and the masked frame build/parse. Pure;\nthe TCP/TLS transport is out of scope.",
       "path": "services/ws_client",
       "flags": [
-        "-DPROTOCORE_ENABLE_WS_CLIENT=1"
+        "-DPROTOCORE_ENABLE_WS_CLIENT=1",
+        "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1"
       ],
       "src": [
         "src/crypto/cipher/chacha20/chacha20.c",

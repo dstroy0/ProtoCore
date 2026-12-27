@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """One entry point for each CI operation. Thus the whole surface is in one place.
 
@@ -112,6 +112,7 @@ CHECK = {
     "version_stamps": "check.stamp_version",
     "symbols": "check.check_symbols",
     "null_ctx": "check.check_null_ctx",
+    "feature_needs": "check.check_feature_needs",
     "docs": "check.check_docs",
     "comments": "check.check_comments",
     "comment_files": "check.check_comments",

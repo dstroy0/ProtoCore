@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the GraphQL query subset (services/iot/graphql):
@@ -94,7 +94,7 @@ static embed_bool gql_resolver(const char *path, const struct protocore_gql_args
         GraphQL.arg_str(protocore_graphql_span());
         const char *who = GraphQLV.ok ? GraphQLV.text : "?";
         static char b[64];
-        ((int)EMBED_CALL(
+        ((void)EMBED_CALL(
             numer.build, NumerosCfg, .out = (char *)(b), .cap = (size_t)(sizeof(b)),
             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("hi ") - 1u), "hi "}, MMGR_STR, MMGR_END},
             .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(who))}, .nvals = 1u));

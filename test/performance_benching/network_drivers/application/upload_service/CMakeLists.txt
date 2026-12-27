@@ -8,6 +8,7 @@ cmake_minimum_required(VERSION 3.16)
 # The whole build gets the feature switches of this bench. Thus they get to the library, and not only to this
 # translation unit. Must precede project().
 add_compile_definitions(
+    BODY_BUF_SIZE=64
     PROTOCORE_ENFORCE_HOST_HEADER=0
     PROTOCORE_ENABLE_UPLOAD=1
 )

@@ -244,7 +244,7 @@ Each **green** node is a parent feature, and each **blue** node is a child that 
   <img alt="Build-flag dependencies" src="docs/diagrams/flag_deps.svg">
 </a>
 
-> Not drawn (thus no two lines of the graph cross): **`PROTOCORE_ENABLE_RANGE`** also need `PROTOCORE_ENABLE_FILE_SERVING`; **`PROTOCORE_ENABLE_DOCSTORE`** also need `PROTOCORE_ENABLE_JSON`; **`PROTOCORE_ENABLE_SSH_CLIENT`** also need `PROTOCORE_ENABLE_TCP_CLIENT`; **`PROTOCORE_ENABLE_PROVISIONING`** also need `PROTOCORE_ENABLE_UDP`.
+> Not drawn (thus no two lines of the graph cross): **`PROTOCORE_ENABLE_RANGE`** also need `PROTOCORE_ENABLE_FILE_SERVING`; **`PROTOCORE_ENABLE_EDGE_CACHE`** also need `PROTOCORE_ENABLE_HTTP_CLIENT`; **`PROTOCORE_ENABLE_DASHBOARD`, `PROTOCORE_ENABLE_DOCSTORE`, `PROTOCORE_ENABLE_SENML`** also need `PROTOCORE_ENABLE_JSON`; **`PROTOCORE_ENABLE_MDNS_ADAPTIVE`** also need `PROTOCORE_ENABLE_PROMISC`; **`PROTOCORE_ENABLE_FTP_SESSION`, `PROTOCORE_ENABLE_SSH_CLIENT`** also need `PROTOCORE_ENABLE_TCP_CLIENT`; **`PROTOCORE_ENABLE_NTP_SERVER`, `PROTOCORE_ENABLE_PROVISIONING`, `PROTOCORE_ENABLE_SNMP_TRAP`, `PROTOCORE_ENABLE_SNMP_V3`** also need `PROTOCORE_ENABLE_UDP`; **`PROTOCORE_ENABLE_DASHBOARD`, `PROTOCORE_ENABLE_WEB_TERMINAL`** also need `PROTOCORE_ENABLE_WEB_ASSETS`.
 
 <details><summary><b>Auto-derived flags</b> - enabling the left flag turns the right one on for you; do not set it yourself.</summary>
 
@@ -263,7 +263,7 @@ Each **green** node is a parent feature, and each **blue** node is a child that 
 | `PROTOCORE_ENABLE_TLS` | MAX_TLS_CONNS gt 1 |
 </details>
 
-_41 hard dependencies, 2 PSRAM gates, 3 derived flags._
+_69 hard dependencies, 2 PSRAM gates, 3 derived flags._
 
 <!-- prettier-ignore-end -->
 

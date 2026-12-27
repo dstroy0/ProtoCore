@@ -124,6 +124,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `check_docs.py`                |   | `--all --strict`               |                              |
 | `check_duplicate_symbols.py`   |   |                                |                              |
 | `check_examples.py`            |   | `--verbose`                    |                              |
+| `check_feature_needs.py`       |   |                                | gcc                          |
 | `check_frame_specs.py`         | W | `--fix`                        |                              |
 | `check_layering.py`            |   | `--baseline --list`            |                              |
 | `check_libc.py`                |   |                                | gcc                          |
@@ -139,6 +140,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `compile_examples.sh`          | W | `--remote`                     | arduino-cli, rsync, sed, ssh |
 | `stamp_version.py`             | W | `--check --list --write`       |                              |
 | `test_check_coverage_xml.py`   | W |                                | python                       |
+| `test_check_feature_needs.py`  |   |                                |                              |
 | `test_check_guards.py`         | W |                                | git, python                  |
 | `test_check_layering.py`       | W |                                |                              |
 | `test_check_libc.py`           | W |                                | python                       |

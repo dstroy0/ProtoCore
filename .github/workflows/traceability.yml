@@ -58,6 +58,30 @@ jobs:
           path: build/matrix.csv
           if-no-files-found: ignore
 
+  # Each performance test of the board calls the library as it is, and its two build files name the same features.
+  benches:
+    name: features and performance tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Turn each feature on alone, and check that it names each feature that it needs
+        run: python3 -m tools.ci_tooling.check.check_feature_needs
+
+      - name: Compile the source of each performance test of the board
+        run: python3 test/performance_benching/bench.py check
+
+      - name: Check that each generated build file is the one of the matrix
+        run: |
+          python3 test/performance_benching/bench.py gen
+          git diff --exit-code -- test/performance_benching
+
   # The rules say what the source does, and the program is what a compiler made of it. Clang makes the IR of each source and
   # an object from that IR, and the object must have the instructions of the direct compile. Each instruction of GCC, GCC 14
   # and Clang goes back to a line of src/. Each clause with code has instructions in each build.

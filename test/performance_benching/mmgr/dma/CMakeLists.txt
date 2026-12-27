@@ -14,8 +14,7 @@ add_compile_definitions(
     PRAET_KEEPALIVE_MICROS=1000
     PRAET_RECOVERY=0
     EMBED_CLOCK_HZ=240000000
-    EMBED_CLOCK_SOURCE=0
-    EMBED_CLOCK_CORE=0
+    EMBED_CLOCK_SOURCE=1
 )
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../common/bench_project.cmake")

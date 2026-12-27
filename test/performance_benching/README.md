@@ -55,6 +55,16 @@ The code divides the cycle counts by the clock `DBENCH_CPU_MHZ` (240 by default)
 clock, set it with `-DDBENCH_CPU_MHZ=<n>`. `common/host_bench.h` is the host counterpart:
 `HBENCH_NS(iters, expr, out_ns)` against `CLOCK_MONOTONIC`, plus `hbench_header()` / `hbench_row()`.
 
+## Check
+
+```sh
+python test/performance_benching/bench.py check
+```
+
+This runs the compiler on the `main.c` of each bench, and finds each function that it calls in the library with the
+switches of that bench. It also compares the switches of `bench_matrix.json` with those of `CMakeLists.txt`. CI runs it on each
+push.
+
 ## Build, flash, capture
 
 ```sh

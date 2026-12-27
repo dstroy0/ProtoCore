@@ -148,7 +148,7 @@ def overlay_text(names):
 def sheet(out, names):
     """Writes worst.cmake, worst_list.h and a file for each suite."""
     table = json.loads(matrix.rfc.read(BENCHES + "/bench_matrix.json"))["envs"]
-    names = names or sorted(table)
+    names = names or sorted(name for name in table if ALONE not in table[name].get("flags", []))
     table.update(suites())
     os.makedirs(out, exist_ok=True)
     texts, sources = {}, []
@@ -160,6 +160,8 @@ def sheet(out, names):
             sources.append("%s/suite_%s.c" % (os.path.abspath(out).replace(os.sep, "/"), name))
     # Each sheet has the switches of all. Thus a new sheet does not compile the library again.
     alone = [table[name] for name in names if ALONE in table[name].get("flags", [])]
+    if alone and len(alone) != len(names):
+        raise SystemExit("a bench with %s needs a sheet with no other bench" % ALONE)
     every = alone or [one for one in table.values() if ALONE not in one.get("flags", [])]
     parts = (
         ("WORST_FLAGS", flags_of(every)),

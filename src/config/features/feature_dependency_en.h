@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -50,7 +50,7 @@
 /**
  * @brief Modbus RTU framing (serial / RS-485) over the same data model + PDU dispatch.
  *
- * Default off; implies PROTOCORE_ENABLE_MODBUS. Adds the RTU ADU codec `Modbus.rtu_process_adu`. That is a `[slave
+ * Default off; requires PROTOCORE_ENABLE_MODBUS. Adds the RTU ADU codec `Modbus.rtu_process_adu`. That is a `[slave
  * addr][PDU][CRC16]` frame (CRC16-Modbus, little-endian) around the current host-tested PDU dispatch. The codec drops a
  * CRC mismatch, or a unit address that does not match, with no reply, per the spec. It executes a broadcast (address 0)
  * with no reply.
@@ -71,7 +71,7 @@
 /**
  * @brief NMEA 2000 codec (`services/nmea2000`).
  *
- * Default off; implies PROTOCORE_ENABLE_J1939 (NMEA 2000 is J1939 at the transport layer). A zero-heap codec for the
+ * Default off; requires PROTOCORE_ENABLE_J1939 (NMEA 2000 is J1939 at the transport layer). A zero-heap codec for the
  * marine instrumentation network over CAN. It uses the J1939 29-bit identifier codec, and adds the NMEA-specific Fast
  * Packet transport. `protocore_n2k_fastpacket_build_frame` splits a 9..223-octet message across frames. Each frame has
  * a control octet of sequence + frame counter, and the first frame also has the total length.
@@ -88,9 +88,10 @@
 /**
  * @brief SenML (RFC 8428) measurement-pack builder (`services/senml`).
  *
- * Default off; implies PROTOCORE_ENABLE_CBOR (the SenML-CBOR form uses the CBOR writer). A zero-heap SenML-JSON +
- * SenML-CBOR encoder over the shipped JSON / CBOR codecs. The caller fills a `SenmlRecord` array (base name/time, name,
- * unit, one value, time). `Senml.json_build` / `Senml.binary_build` (each protocore_codec) write the whole Pack.
+ * Default off; requires PROTOCORE_ENABLE_JSON and PROTOCORE_ENABLE_CBOR (each form uses the writer of its codec). A
+ * zero-heap SenML-JSON + SenML-CBOR encoder over the shipped JSON / CBOR codecs. The caller fills a `SenmlRecord` array
+ * (base name/time, name, unit, one value, time). `Senml.json_build` / `Senml.binary_build` (each protocore_codec) write
+ * the whole Pack.
  *
  * The encoder writes integral numbers as integers, and thus timestamps keep their precision. It writes other numbers as
  * floats. The standard measure format for CoAP / LwM2M / HTTP telemetry. Pure codec, host-tested.
@@ -103,7 +104,7 @@
 /**
  * @brief Sparkplug B payload + topic codec (`services/sparkplug`).
  *
- * Default off; implies PROTOCORE_ENABLE_PROTOBUF (the payload is a Protobuf message). A zero-heap
+ * Default off; requires PROTOCORE_ENABLE_PROTOBUF (the payload is a Protobuf message). A zero-heap
  * builder for the Eclipse Sparkplug B industrial-IoT MQTT payload (`Sparkplug.build_payload` /
  * `Sparkplug.build_metric`, over the protobuf codec) and its topic namespace
  * (`Sparkplug.build_topic`, `spBv1.0/group/type/node[/device]`). Field numbers + datatype codes
@@ -113,13 +114,6 @@
 #define PROTOCORE_ENABLE_SPARKPLUG 0
 #endif
 // Sparkplug B payloads are protobuf messages. Thus it needs the protobuf codec compiled in.
-
-// The NTP server answers from protocore_time_now(). Thus with the registry off, it has no clock, and drops every
-// request. It does not serve a wrong time. That is a bind that never answers. Thus it fails here.
-
-// The adaptive announcer re-applies a TXT record through the responder and counts contention
-// through the promiscuous sink. Thus both are what it drives. Stated here so the module is one arm
-// and not a capability test around half its own entries.
 
 /**
  * @brief Opt-in CDN edge-cache tier (PROTOCORE_ENABLE_EDGE_CACHE, requires HTTP_CACHE).

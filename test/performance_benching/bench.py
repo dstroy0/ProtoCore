@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """
 bench.py - the one entry point for the microbenchmark matrix.
@@ -14,6 +14,7 @@ test/performance_benching instead of the native test suite. `bench.py help` is t
   gen     regenerate every bench project's platformio.ini from the matrix
   list    print the benches the matrix defines
   deps    fill each bench's src list from the include closure of its main.c
+  check   compile the main.c of each bench, and compare the switches of its two build files
   run     build and run benches on the host, through test/core_setup/hal/host
   flash   build and upload one bench to a device, through pio
 ```
@@ -25,6 +26,7 @@ each project, and discards each hand edit.
 """
 
 import argparse
+import concurrent.futures
 import json
 import os
 import re
@@ -536,6 +538,89 @@ def host_arm_archive(cc, entry, incs, defs, outdir, name):
     return lib, None
 
 
+def project_defines(entry):
+    """The compile definitions that the CMakeLists.txt of this bench gives to the whole build."""
+    with open(os.path.join(bench_dir(entry), "CMakeLists.txt"), "r", encoding="utf-8") as fh:
+        text = fh.read()
+    found = re.search(r"^add_compile_definitions\((.*?)^\)", text, re.M | re.S)
+    return [line.strip() for line in found.group(1).splitlines() if line.strip()] if found else []
+
+
+# A warning of these kinds is a call that the library does not have, or a call with the wrong arguments.
+CHECK_ERRORS = ["implicit-function-declaration", "unused-value", "int-conversion", "incompatible-pointer-types"]
+
+
+def _symbols(obj, which):
+    """The names that @p obj defines, or the names that it takes from another file, as nm gives them."""
+    done = subprocess.run(["nm", which, obj], capture_output=True, text=True, cwd=ROOT)
+    return {line.split()[-1] for line in done.stdout.splitlines() if line.strip()}
+
+
+def absent_calls(cmd, main_o):
+    """Each function of src/ that the bench calls, and that no file of src/ has with the switches of this bench."""
+    index = symbol_index()
+    needs = {}
+    for name in _symbols(main_o, "-u"):
+        if name in index:
+            needs.setdefault(index[name], set()).add(name)
+    absent = []
+    for at, (src, names) in enumerate(sorted(needs.items())):
+        obj = "%s.%d.o" % (main_o[:-2], at)
+        done = subprocess.run(cmd + ["-c", src, "-o", obj], capture_output=True, text=True, cwd=ROOT)
+        if done.returncode:
+            absent += [line for line in done.stderr.splitlines() if "error" in line]
+            continue
+        has = _symbols(obj, "--defined-only")
+        absent += ["%s has no %s with these switches" % (src, name) for name in sorted(names - has)]
+    return absent
+
+
+def check_one(cc, entry):
+    """What is wrong with one bench: the errors of the compiler, each function that is not in the library, and each
+    switch that only one build file has."""
+    incs, defs = host_flags(entry)
+    main_c = os.path.relpath(os.path.join(bench_dir(entry), "main", "main.c"), ROOT).replace("\\", "/")
+    out = os.path.join(ROOT, "build", "bench_check")
+    os.makedirs(out, exist_ok=True)
+    main_o = os.path.join(out, entry["path"].replace("/", "_") + ".o")
+    # The optimizer removes each table of functions that the bench does not use. Thus the object names only the calls.
+    cmd = [cc, "-std=c11", "-D_POSIX_C_SOURCE=200809L", "-O1"] + defs + incs
+    strict = ["-Werror=" + one for one in CHECK_ERRORS]
+    done = subprocess.run(cmd + strict + ["-c", main_c, "-o", main_o], capture_output=True, text=True, cwd=ROOT)
+    if done.returncode:
+        wrong = [line for line in done.stderr.splitlines() if "error" in line]
+    else:
+        wrong = absent_calls(cmd, main_o)
+    matrix = {flag[2:] for flag in entry.get("flags", []) if flag.startswith("-D")}
+    project = set(project_defines(entry))
+    wrong += ["only bench_matrix.json has " + flag for flag in sorted(matrix - project)]
+    wrong += ["only CMakeLists.txt has " + flag for flag in sorted(project - matrix)]
+    return wrong
+
+
+def cmd_check(a):
+    """Compile the main.c of each bench, and find each function that it calls in the library."""
+    cc = shutil.which("gcc") or shutil.which("cc")
+    if not cc:
+        print("no gcc on PATH")
+        return 1
+    envs = load()
+    names = a.benches or list(envs)
+    known = [name for name in names if name in envs]
+    for name in names:
+        if name not in envs:
+            print("unknown bench:", name)
+    failed = len(names) - len(known)
+    symbol_index()  # one time, before the threads read it
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+        for name, wrong in zip(known, pool.map(lambda name: check_one(cc, envs[name]), known)):
+            failed += bool(wrong)
+            for line in wrong:
+                print("%s: %s" % (name, line))
+    print("%d/%d benches are correct" % (len(names) - failed, len(names)))
+    return 1 if failed else 0
+
+
 def cmd_run(a):
     """Build each bench against the host branch of the platform and run one pass."""
     cc = shutil.which("gcc") or shutil.which("cc")
@@ -701,6 +786,10 @@ def build_parser():
     p.add_argument("--dry-run", action="store_true", dest="dry_run")
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_deps)
+
+    p = sub.add_parser("check", help="compile the main.c of each bench, and compare its two build files")
+    p.add_argument("benches", nargs="*")
+    p.set_defaults(fn=cmd_check)
 
     p = sub.add_parser("run", help="build and run benches on the host")
     p.add_argument("benches", nargs="*")

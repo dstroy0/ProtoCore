@@ -5,5 +5,11 @@
 #   idf.py -C test/performance_benching/services/provisioning_service -p COM7 flash monitor
 cmake_minimum_required(VERSION 3.16)
 
+add_compile_definitions(
+    PROTOCORE_ENABLE_UDP=1
+    PROTOCORE_ENABLE_WEB_ASSETS=1
+    PROTOCORE_ENABLE_PROVISIONING=1
+)
+
 include("${CMAKE_CURRENT_LIST_DIR}/../../common/bench_project.cmake")
 project(bench_provisioning_service)

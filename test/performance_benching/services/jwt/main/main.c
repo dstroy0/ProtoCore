@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the JWT HS256 bearer-auth codec (services/security/jwt): the whole
@@ -42,7 +42,7 @@ void dbench_run(void)
 
     // Full Authorization header value for the bearer-path bench.
     static char auth_hdr[PROTOCORE_AUTH_HDR_CAP_JWT];
-    ((int)EMBED_CALL(
+    ((void)EMBED_CALL(
         numer.build, NumerosCfg, .out = (char *)(auth_hdr), .cap = (size_t)(sizeof(auth_hdr)),
         .spec =
             (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("Bearer ") - 1u), "Bearer "}, MMGR_STR, MMGR_END},

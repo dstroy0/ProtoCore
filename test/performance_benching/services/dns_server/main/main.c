@@ -123,12 +123,12 @@ void dbench_run(void)
         DnsServer.clear(work);
         for (int i = 0; i < PROTOCORE_DNS_SERVER_MAX_RECORDS; i++)
         {
-            ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(nm), .cap = (size_t)(sizeof(nm)),
-                             .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("h") - 1u), "h"},
-                                                          MMGR_I64,
-                                                          {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".lan") - 1u), ".lan"},
-                                                          MMGR_END},
-                             .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
+            ((void)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(nm), .cap = (size_t)(sizeof(nm)),
+                              .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (uint16_t)(sizeof("h") - 1u), "h"},
+                                                           MMGR_I64,
+                                                           {MMGR_FK_LIT, 0u, (uint16_t)(sizeof(".lan") - 1u), ".lan"},
+                                                           MMGR_END},
+                              .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)(i))}, .nvals = 1u));
             add_record(nm, (uint8_t)i);
         }
 

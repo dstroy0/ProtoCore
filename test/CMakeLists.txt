@@ -4345,6 +4345,7 @@ protocore_env(native_http_delivery
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP_DELIVERY=1"
+    "PROTOCORE_ENABLE_WEB_ASSETS=1"
   LIBS
     pc_idemip
   INCLUDES

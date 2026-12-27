@@ -2502,7 +2502,7 @@
     },
     "native_http_delivery": {
       "desc": "HTTP delivery optimizations (services/file_transfer/http_delivery). The suite covers the RFC 5861 stale-while-revalidate\nfreshness decision + its Cache-Control builder, and the versioned service-worker precache manifest\n(including that a full PROTOCORE_DELIVERY_PRECACHE_MAX manifest fits PROTOCORE_DELIVERY_MANIFEST_BUF and that an\noversized one fails closed rather than truncating). Byte-range serving is network_drivers/application/http_range.h's job,\nnot this service's. Pure host tests.",
-      "flags": ["-DPROTOCORE_ENABLE_HTTP_DELIVERY=1"],
+      "flags": ["-DPROTOCORE_ENABLE_HTTP_DELIVERY=1", "-DPROTOCORE_ENABLE_WEB_ASSETS=1"],
       "src": [
         "+<services/file_transfer/http_delivery/http_delivery.c>",
         "+<shared/hex/hex.c>"
