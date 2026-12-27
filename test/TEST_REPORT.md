@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-26 23:30:52
-**Command:** `harness.py run` over 415 native envs
-**Result:** ✅ 8707 passed, 0 failed - 4157s
+**Generated:** 2026-12-27 02:24:17
+**Command:** `harness.py run` over 417 native envs
+**Result:** ✅ 8733 passed, 0 failed - 705s
 
 ---
 
@@ -306,6 +306,7 @@
 | test_pentest               | native_smb_pentest              |    10 |   ✅   |        - |
 | test_smbus                 | native_smbus                    |    41 |   ✅   |        - |
 | test_smtp                  | native_smtp                     |    39 |   ✅   |        - |
+| test_smtp_session          | native_smtp_session             |     6 |   ✅   |        - |
 | test_snmp_ber              | native_snmp                     |    19 |   ✅   |        - |
 | test_snmp_agent            | native_snmp                     |    47 |   ✅   |        - |
 | test_snmp_ber              | native_snmp_ber_x690            |    19 |   ✅   |        - |
@@ -442,6 +443,7 @@
 | test_workers               | native_workers                  |    10 |   ✅   |        - |
 | test_workers               | native_workers_stack            |    10 |   ✅   |        - |
 | test_ws_client             | native_ws_client_rfc6455        |    19 |   ✅   |        - |
+| test_ws_client_session     | native_ws_client_session        |    20 |   ✅   |        - |
 | test_websocket             | native_ws_deflate               |    96 |   ✅   |        - |
 | test_xmpp                  | native_xmpp                     |    18 |   ✅   |        - |
 | test_zigbee                | native_radio_zigbee             |    12 |   ✅   |        - |
@@ -9520,6 +9522,24 @@
 
 ---
 
+## test_smtp_session - native_smtp_session - ✅ 6 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                  | Status | Description |
+| --: | :---------------------------------------------------- | :----: | :---------- |
+|   1 | `test_a_message_goes_to_the_server`                   |   ✅   |             |
+|   2 | `test_a_server_that_says_nothing_ends_in_time`        |   ✅   |             |
+|   3 | `test_a_server_that_stops_in_the_middle_ends_in_time` |   ✅   |             |
+|   4 | `test_a_server_that_does_not_open`                    |   ✅   |             |
+|   5 | `test_a_name_that_does_not_resolve`                   |   ✅   |             |
+|   6 | `test_a_session_that_cannot_start`                    |   ✅   |             |
+
+</details>
+
+---
+
 ## test_snmp_ber - native_snmp - ✅ 19 passed
 
 <details>
@@ -14404,6 +14424,38 @@
 |  17 | `test_build_handshake_fails_closed`              |   ✅   |                                                                                                                    |
 |  18 | `test_check_server_handshake_fails_closed`       |   ✅   |                                                                                                                    |
 |  19 | `test_transport_reports_no_connection`           |   ✅   |                                                                                                                    |
+
+</details>
+
+---
+
+## test_ws_client_session - native_ws_client_session - ✅ 20 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                                | Status | Description                                               |
+| --: | :------------------------------------------------------------------ | :----: | :-------------------------------------------------------- |
+|   1 | `test_the_request_and_the_answer_open_the_connection`               |   ✅   |                                                           |
+|   2 | `test_an_answer_that_breaks_a_rule_opens_nothing`                   |   ✅   |                                                           |
+|   3 | `test_a_subprotocol_that_the_client_offered`                        |   ✅   |                                                           |
+|   4 | `test_a_server_that_does_not_answer`                                |   ✅   |                                                           |
+|   5 | `test_a_connect_with_a_part_that_is_absent`                         |   ✅   |                                                           |
+|   6 | `test_a_text_and_a_binary_message_come_to_the_sink`                 |   ✅   |                                                           |
+|   7 | `test_a_ping_between_two_fragments`                                 |   ✅   |                                                           |
+|   8 | `test_the_client_sends_each_message_with_a_mask`                    |   ✅   |                                                           |
+|   9 | `test_a_masked_frame_ends_the_connection`                           |   ✅   |                                                           |
+|  10 | `test_a_reserved_bit_ends_the_connection`                           |   ✅   |                                                           |
+|  11 | `test_an_unknown_opcode_ends_the_connection`                        |   ✅   |                                                           |
+|  12 | `test_a_control_frame_that_is_long_or_in_parts_ends_the_connection` |   ✅   |                                                           |
+|  13 | `test_fragments_out_of_their_order_end_the_connection`              |   ✅   |                                                           |
+|  14 | `test_a_text_that_is_not_utf8_ends_the_connection`                  |   ✅   | The sequence of one character can be in two fragments.    |
+|  15 | `test_a_message_past_the_buffer_ends_the_connection`                |   ✅   | Two fragments that each fit, and a message that does not. |
+|  16 | `test_a_close_frame_gets_its_code_back`                             |   ✅   |                                                           |
+|  17 | `test_a_close_frame_with_a_body_that_breaks_a_rule`                 |   ✅   |                                                           |
+|  18 | `test_no_frame_counts_behind_the_end`                               |   ✅   |                                                           |
+|  19 | `test_a_message_before_the_end_of_the_transport`                    |   ✅   |                                                           |
+|  20 | `test_the_client_closes`                                            |   ✅   |                                                           |
 
 </details>
 
