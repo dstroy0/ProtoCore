@@ -753,7 +753,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7168 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7170 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -17099,7 +17099,7 @@ A full directory of all **7168 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_edge_cache_sd (24 tests)</b></summary>
+<summary><b>test_edge_cache_sd (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_serialize_roundtrip_all_fields</b></summary>
@@ -17249,6 +17249,14 @@ A full directory of all **7168 test cases**, in **379** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32((uint32_t)N, EdgeCacheSdV.count);`
       * `Assert false (has_path(path))`
       * `Assert true (has_path("/keep/one"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_purge_ends_when_the_disk_refuses_each_delete</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(0, EdgeCacheSdV.count);`
+      * `Assert true (has_path("/cdn/pa"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -34037,6 +34045,9 @@ A full directory of all **7168 test cases**, in **379** test suite directories. 
       * `Assert equal uint (3u, protocore_uper_cint_bits(0, 4))`
       * `Assert equal uint (4u, protocore_uper_cint_bits(0, 9))`
       * `Assert equal uint (5u, protocore_uper_cint_bits(0, 31))`
+      * `Assert equal uint (63u, protocore_uper_cint_bits(0, INT64_MAX))`
+      * `Assert equal uint (64u, protocore_uper_cint_bits(-1, INT64_MAX))`
+      * `Assert equal uint (64u, protocore_uper_cint_bits(INT64_MIN, INT64_MAX))`
       * `Assert equal uint (7u, protocore_uper_cint_bits(0, 127))`
   </details>
 
@@ -65888,7 +65899,7 @@ A full directory of all **7168 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_sqlite (35 tests)</b></summary>
+<summary><b>test_sqlite (36 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_fileformat_magic_header_string</b> &mdash; <i>A buffer shorter than the 100-byte header cannot carry one.</i></summary>
@@ -66328,19 +66339,36 @@ A full directory of all **7168 test cases**, in **379** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_the_cursor_reads_no_leaf_two_times</b></summary>
+
+    * **Assertions**:
+      * `Assert true (cursor_at(&c, 2u))`
+      * `Assert true (cursor_row(&c))`
+      * `Assert false (cursor_row(&c))`
+      * `Assert true (cursor_at(&c, 2u))`
+      * `Assert false (cursor_row(&c))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, s_db.reads);`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_the_cursor_stops_where_a_page_does_not_come_back</b></summary>
 
     * **Assertions**:
       * `Assert true (cursor_at(&c, 2u))`
+      * `Assert true (cursor_row(&c))`
+      * `Assert true (cursor_row(&c))`
       * `Assert false (cursor_row(&c))`
       * `TEST_ASSERT_EQUAL_UINT32(5u, s_db.reads);`
       * `Assert true (cursor_at(&c, 2u))`
+      * `Assert true (cursor_row(&c))`
       * `Assert false (cursor_row(&c))`
       * `TEST_ASSERT_EQUAL_UINT32(3u, s_db.reads);`
       * `Assert true (cursor_at(&c, 2u))`
+      * `Assert true (cursor_row(&c))`
       * `Assert false (cursor_row(&c))`
       * `TEST_ASSERT_EQUAL_UINT32(3u, s_db.reads);`
       * `Assert true (cursor_at(&c, 2u))`
+      * `Assert true (cursor_row(&c))`
       * `Assert false (cursor_row(&c))`
   </details>
 
