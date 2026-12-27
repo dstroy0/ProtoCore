@@ -143,7 +143,7 @@ static embed_bool server_sends(const embed_u8 *octets, embed_word length)
     return steps();
 }
 
-#define SERVER_SENDS(...) server_sends((const embed_u8[]){__VA_ARGS__}, EMBED_SIZEOF((const embed_u8[]){__VA_ARGS__}))
+#define SERVER_SENDS(...) server_sends((const embed_u8[]){__VA_ARGS__}, EMBED_SIZEOF(((const embed_u8[]){__VA_ARGS__})))
 
 // The client sent one frame with a mask, and this payload under it.
 static void client_sent(embed_u8 first, const embed_u8 *payload, embed_word length)

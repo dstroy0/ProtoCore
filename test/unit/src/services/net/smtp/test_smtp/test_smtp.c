@@ -363,8 +363,8 @@ static SmtpResult dialogue(const char *const *replies, embed_word n, SmtpConfig 
 }
 
 #define DIALOGUE(cfg, msg, ...)                                                                                        \
-    dialogue((const char *[]){__VA_ARGS__}, EMBED_SIZEOF((const char *[]){__VA_ARGS__}) / EMBED_SIZEOF(const char *),  \
-             (cfg), (msg))
+    dialogue((const char *[]){__VA_ARGS__},                                                                            \
+             EMBED_SIZEOF(((const char *[]){__VA_ARGS__})) / EMBED_SIZEOF(const char *), (cfg), (msg))
 
 void test_reply_buffer_overflow(void)
 {
