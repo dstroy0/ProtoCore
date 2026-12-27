@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-27 16:23:15
+**Generated:** 2026-12-27 20:07:59
 **Command:** `harness.py run` over 420 native envs
-**Result:** ✅ 8852 passed, 0 failed - 4378s
+**Result:** ✅ 8852 passed, 0 failed - 4298s
 
 ---
 
@@ -5516,19 +5516,19 @@
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                               | Status | Description                                                   |
-| --: | :------------------------------------------------- | :----: | :------------------------------------------------------------ |
-|   1 | `test_lontalk_nv_message_bit_and_selector_width`   |   ✅   |                                                               |
-|   2 | `test_lontalk_nv_header_is_two_octets`             |   ✅   |                                                               |
-|   3 | `test_lontalk_parse_reads_the_two_octet_header`    |   ✅   |                                                               |
-|   4 | `test_lontalk_a_poll_response_is_header_only`      |   ✅   |                                                               |
-|   5 | `test_nv_selector_bounds_and_round_trip`           |   ✅   |                                                               |
-|   6 | `test_nv_value_round_trip`                         |   ✅   |                                                               |
-|   7 | `test_snvt_temp_published_scaling`                 |   ✅   |                                                               |
-|   8 | `test_snvt_temp_saturates_at_the_published_bounds` |   ✅   |                                                               |
-|   9 | `test_snvt_switch_published_states`                |   ✅   | -1 in a signed 8-bit field is 0xFF, the published NULL state. |
-|  10 | `test_snvt_switch_clamps_to_the_published_range`   |   ✅   |                                                               |
-|  11 | `test_guards`                                      |   ✅   |                                                               |
+|   # | Test                                               | Status | Description                                                         |
+| --: | :------------------------------------------------- | :----: | :------------------------------------------------------------------ |
+|   1 | `test_lontalk_nv_message_bit_and_selector_width`   |   ✅   |                                                                     |
+|   2 | `test_lontalk_nv_header_is_two_octets`             |   ✅   |                                                                     |
+|   3 | `test_lontalk_parse_reads_the_two_octet_header`    |   ✅   |                                                                     |
+|   4 | `test_lontalk_a_poll_response_is_header_only`      |   ✅   |                                                                     |
+|   5 | `test_nv_selector_bounds_and_round_trip`           |   ✅   |                                                                     |
+|   6 | `test_nv_value_round_trip`                         |   ✅   |                                                                     |
+|   7 | `test_snvt_temp_published_scaling`                 |   ✅   |                                                                     |
+|   8 | `test_snvt_temp_saturates_at_the_published_bounds` |   ✅   |                                                                     |
+|   9 | `test_snvt_switch_published_states`                |   ✅   | -1 in a signed 8-bit field is 0xFF, the published EMBED_NULL state. |
+|  10 | `test_snvt_switch_clamps_to_the_published_range`   |   ✅   |                                                                     |
+|  11 | `test_guards`                                      |   ✅   |                                                                     |
 
 </details>
 
@@ -9215,7 +9215,7 @@
 |  17 | `test_negotiate_contexts_keep_each_whole_context`    |   ✅   |                                                                                        |
 |  18 | `test_negotiate_contexts_refuse_each_bad_response`   |   ✅   |                                                                                        |
 |  19 | `test_preauth_takes_each_edge_input`                 |   ✅   |                                                                                        |
-|  20 | `test_each_request_build_refuses_each_bad_input`     |   ✅   |                                                                                        |
+|  20 | `test_each_request_build_refuses_each_bad_input`     |   ✅   | The sum of the head and this length wraps to a small number                            |
 |  21 | `test_each_response_parse_refuses_each_bad_response` |   ✅   |                                                                                        |
 |  22 | `test_response_buffers_stay_inside_the_message`      |   ✅   |                                                                                        |
 |  23 | `test_signing_keys_and_aead_refuse_each_null_input`  |   ✅   |                                                                                        |
@@ -9505,7 +9505,7 @@
 |  17 | `test_negotiate_contexts_keep_each_whole_context`    |   ✅   |                                                                                        |
 |  18 | `test_negotiate_contexts_refuse_each_bad_response`   |   ✅   |                                                                                        |
 |  19 | `test_preauth_takes_each_edge_input`                 |   ✅   |                                                                                        |
-|  20 | `test_each_request_build_refuses_each_bad_input`     |   ✅   |                                                                                        |
+|  20 | `test_each_request_build_refuses_each_bad_input`     |   ✅   | The sum of the head and this length wraps to a small number                            |
 |  21 | `test_each_response_parse_refuses_each_bad_response` |   ✅   |                                                                                        |
 |  22 | `test_response_buffers_stay_inside_the_message`      |   ✅   |                                                                                        |
 |  23 | `test_signing_keys_and_aead_refuse_each_null_input`  |   ✅   |                                                                                        |
@@ -12100,37 +12100,37 @@
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                         | Status | Description                                                                            |
-| --: | :----------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------- |
-|   1 | `test_published_error_frame`                                 |   ✅   | sizeof counts the NUL at the end, and that NUL is the NULL octet of the frame (sec 9). |
-|   2 | `test_published_send_frame`                                  |   ✅   |                                                                                        |
-|   3 | `test_repeated_header_first_entry_wins`                      |   ✅   |                                                                                        |
-|   4 | `test_published_connect_frame`                               |   ✅   |                                                                                        |
-|   5 | `test_build_emits_the_published_send_frame`                  |   ✅   |                                                                                        |
-|   6 | `test_build_minimal_frame`                                   |   ✅   |                                                                                        |
-|   7 | `test_build_escapes_a_header`                                |   ✅   |                                                                                        |
-|   8 | `test_a_connect_frame_has_no_escapes`                        |   ✅   |                                                                                        |
-|   9 | `test_build_refuses_a_command_that_is_no_line`               |   ✅   |                                                                                        |
-|  10 | `test_build_escapes_a_cr_and_a_backslash`                    |   ✅   |                                                                                        |
-|  11 | `test_build_at_each_length_of_the_buffer`                    |   ✅   |                                                                                        |
-|  12 | `test_a_content_length_past_the_kept_headers_sizes_the_body` |   ✅   |                                                                                        |
-|  13 | `test_a_content_length_that_is_no_count`                     |   ✅   |                                                                                        |
-|  14 | `test_unescape_stops_at_the_end_of_the_buffer`               |   ✅   |                                                                                        |
-|  15 | `test_a_missing_operand_is_a_refusal`                        |   ✅   |                                                                                        |
-|  16 | `test_unescape_the_four_transformations`                     |   ✅   |                                                                                        |
-|  17 | `test_unescape_rejects_an_undefined_escape`                  |   ✅   |                                                                                        |
-|  18 | `test_eol_accepts_an_optional_cr`                            |   ✅   |                                                                                        |
-|  19 | `test_leading_eols_are_consumed`                             |   ✅   |                                                                                        |
-|  20 | `test_content_length_reads_null_octets`                      |   ✅   |                                                                                        |
-|  21 | `test_content_length_must_land_on_the_null`                  |   ✅   |                                                                                        |
-|  22 | `test_incomplete_frame_is_refused`                           |   ✅   |                                                                                        |
-|  23 | `test_header_without_a_colon_is_refused`                     |   ✅   |                                                                                        |
-|  24 | `test_only_eols_is_not_a_frame`                              |   ✅   |                                                                                        |
-|  25 | `test_header_lookup_misses`                                  |   ✅   |                                                                                        |
-|  26 | `test_build_refuses_a_short_buffer`                          |   ✅   |                                                                                        |
-|  27 | `test_build_refuses_missing_arguments`                       |   ✅   |                                                                                        |
-|  28 | `test_parse_slices_the_source`                               |   ✅   |                                                                                        |
-|  29 | `test_build_parse_round_trip`                                |   ✅   |                                                                                        |
+|   # | Test                                                         | Status | Description                                                                                  |
+| --: | :----------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------- |
+|   1 | `test_published_error_frame`                                 |   ✅   | sizeof counts the NUL at the end, and that NUL is the EMBED_NULL octet of the frame (sec 9). |
+|   2 | `test_published_send_frame`                                  |   ✅   |                                                                                              |
+|   3 | `test_repeated_header_first_entry_wins`                      |   ✅   |                                                                                              |
+|   4 | `test_published_connect_frame`                               |   ✅   |                                                                                              |
+|   5 | `test_build_emits_the_published_send_frame`                  |   ✅   |                                                                                              |
+|   6 | `test_build_minimal_frame`                                   |   ✅   |                                                                                              |
+|   7 | `test_build_escapes_a_header`                                |   ✅   |                                                                                              |
+|   8 | `test_a_connect_frame_has_no_escapes`                        |   ✅   |                                                                                              |
+|   9 | `test_build_refuses_a_command_that_is_no_line`               |   ✅   |                                                                                              |
+|  10 | `test_build_escapes_a_cr_and_a_backslash`                    |   ✅   |                                                                                              |
+|  11 | `test_build_at_each_length_of_the_buffer`                    |   ✅   |                                                                                              |
+|  12 | `test_a_content_length_past_the_kept_headers_sizes_the_body` |   ✅   |                                                                                              |
+|  13 | `test_a_content_length_that_is_no_count`                     |   ✅   |                                                                                              |
+|  14 | `test_unescape_stops_at_the_end_of_the_buffer`               |   ✅   |                                                                                              |
+|  15 | `test_a_missing_operand_is_a_refusal`                        |   ✅   |                                                                                              |
+|  16 | `test_unescape_the_four_transformations`                     |   ✅   |                                                                                              |
+|  17 | `test_unescape_rejects_an_undefined_escape`                  |   ✅   |                                                                                              |
+|  18 | `test_eol_accepts_an_optional_cr`                            |   ✅   |                                                                                              |
+|  19 | `test_leading_eols_are_consumed`                             |   ✅   |                                                                                              |
+|  20 | `test_content_length_reads_null_octets`                      |   ✅   |                                                                                              |
+|  21 | `test_content_length_must_land_on_the_null`                  |   ✅   |                                                                                              |
+|  22 | `test_incomplete_frame_is_refused`                           |   ✅   |                                                                                              |
+|  23 | `test_header_without_a_colon_is_refused`                     |   ✅   |                                                                                              |
+|  24 | `test_only_eols_is_not_a_frame`                              |   ✅   |                                                                                              |
+|  25 | `test_header_lookup_misses`                                  |   ✅   |                                                                                              |
+|  26 | `test_build_refuses_a_short_buffer`                          |   ✅   |                                                                                              |
+|  27 | `test_build_refuses_missing_arguments`                       |   ✅   |                                                                                              |
+|  28 | `test_parse_slices_the_source`                               |   ✅   |                                                                                              |
+|  29 | `test_build_parse_round_trip`                                |   ✅   |                                                                                              |
 
 </details>
 
@@ -12594,10 +12594,10 @@
 |  20 | `test_encode_refuses_each_short_room`                   |   ✅   |                                                                                                                     |
 |  21 | `test_command_build_refuses_each_short_room`            |   ✅   |                                                                                                                     |
 |  22 | `test_command_parse_refuses_a_truncated_integer`        |   ✅   |                                                                                                                     |
-|  23 | `test_each_reader_refuses_a_short_value`                |   ✅   | The reader of each fixed width takes its octets with a NULL out.                                                    |
+|  23 | `test_each_reader_refuses_a_short_value`                |   ✅   | The reader of each fixed width takes its octets with a EMBED_NULL out.                                              |
 |  24 | `test_variable_readers_refuse_a_latched_or_short_value` |   ✅   | A UTF-8 text at the end of its value has no NUL.                                                                    |
 |  25 | `test_spinel_i32_wire_layout`                           |   ✅   |                                                                                                                     |
-|  26 | `test_each_writer_refuses_no_room`                      |   ✅   | A NULL source latches the error, also on a NULL writer.                                                             |
+|  26 | `test_each_writer_refuses_no_room`                      |   ✅   | A EMBED_NULL source latches the error, also on a EMBED_NULL writer.                                                 |
 |  27 | `test_each_property_names_itself`                       |   ✅   |                                                                                                                     |
 |  28 | `test_each_status_code_names_itself`                    |   ✅   |                                                                                                                     |
 |  29 | `test_decode_drops_a_frame_past_its_bound`              |   ✅   |                                                                                                                     |
