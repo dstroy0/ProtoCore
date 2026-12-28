@@ -150,7 +150,7 @@ src/network_drivers/presentation/http/http_parser/http_parser.c:body_stream_byte
 src/network_drivers/presentation/http/http_parser/http_parser.c:chunk_begin 97b3ecf20282 200011e84e2d
 src/network_drivers/presentation/http/http_parser/http_parser.c:chunk_extra_count 0835ff8533d2 8802aa463012
 src/network_drivers/presentation/http/http_parser/http_parser.c:chunk_size_byte b83d39587a4c 8802aa463012
-src/network_drivers/presentation/http/http_parser/http_parser.c:connection_options_read ab0fedbbb442 21e955324c6b
+src/network_drivers/presentation/http/http_parser/http_parser.c:connection_options_read ab0fedbbb442 be26641d15d9
 src/network_drivers/presentation/http/http_parser/http_parser.c:content_length_read 0fa93e2e6b6e c6554579a66b
 src/network_drivers/presentation/http/http_parser/http_parser.c:header_key_store e42d572da8f1 200011e84e2d
 src/network_drivers/presentation/http/http_parser/http_parser.c:header_line_end 8cf7deef2677 21e955324c6b
