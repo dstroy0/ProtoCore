@@ -621,6 +621,8 @@ void test_uri_too_long_auto_resets_slot(void)
 // RFC 9112 sec 2.2: "A recipient that receives whitespace between the start-line and the first header field MUST either
 // reject the message as invalid or consume each whitespace-preceded line".
 //
+// RFC 9112 sec 3.2: "A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect".
+//
 // RFC 9112 sec 5.1: "A server MUST reject, with a response status code of 400 (Bad Request), any received request
 // message that contains whitespace between a header field name and colon."
 //

@@ -151,6 +151,9 @@ static embed_bool parse_ended(const HttpReq *req)
            req->parse_state == PARSE_NOT_IMPLEMENTED || req->parse_state == PARSE_BAD_VERSION;
 }
 
+// RFC 9112 sec 9.3.2: a server "MUST send the corresponding responses in the same order that the requests were
+// received." The connection has one request at a time, and the next one waits in the ring.
+//
 // The parser walks the bytes that the ring has at the start, one piece at a time. Check the terminal state before the
 // parser takes a byte. Thus a pipelined next request stays where it is. The ack_consumed of the worker opens the window
 // again.
@@ -384,6 +387,12 @@ void protocore_http_conn_proto_handler(const embed_u8 *work)
 }
 
 #if PROTOCORE_ENABLE_KEEPALIVE
+// RFC 9112 sec 9.3: "HTTP implementations SHOULD support persistent connections."
+//
+// RFC 9112 sec 9.6: "A server that receives a "close" connection option MUST initiate closure of the connection (see
+// below) after it sends the final response to the request that contained the "close" connection option."
+//
+// Decides whether the connection stays open for the next request.
 void protocore_http_conn_keepalive_eval(embed_u8 *work)
 {
     HttpConnV.ok = EMBED_FALSE;

@@ -443,6 +443,9 @@ embed_bool protocore_http_continue_due(HttpReq *req)
 // RFC 9112 sec 6.1: an HTTP/1.0 message with this field is one that a server "MUST treat the message as if the framing
 // is faulty".
 //
+// RFC 9112 sec 6.1, on a request with both frames: "the server MUST close the connection after responding to such a
+// request to avoid the potential attacks."
+//
 // RFC 9112 sec 7.1, on parameters of chunked: "Their presence SHOULD be treated as an error."
 //
 // The state after a header section with a Transfer-Encoding field. RFC 9112 sec 6.1: such a field in an HTTP/1.0
@@ -945,6 +948,9 @@ static void target_authority_byte(HttpReq *p, char c)
 //
 // RFC 9112 sec 2.2: for octets that do not match the grammar, "the server SHOULD respond with a 400 (Bad Request)
 // response and close the connection."
+//
+// RFC 9112 sec 3: "A server that receives a request-target longer than any URI it wishes to parse MUST respond with a
+// 414 (URI Too Long) status code".
 //
 // RFC 9112 sec 3: "A server that receives a method longer than any that it implements SHOULD respond with a 501 (Not
 // Implemented) status code."

@@ -1046,6 +1046,9 @@ void protocore_http_answer_pump(embed_u8 slot)
     }
 }
 
+// RFC 9112 sec 9.6: after a close option, "The server MUST NOT process any further requests received on that
+// connection." Such a connection is not active, and the pump parses an active one only.
+//
 // The poll pump of HTTP, installed as the on_poll of the HTTP ProtoHandler. Thus the worker dispatch loop pumps HTTP
 // through the same seam as every other protocol, with no HTTP special case in the loop. Runs the file/chunk send pumps,
 // the WebSocket and SSE drains, and the keep-alive re-parse. It also dispatches a completed request into the route

@@ -377,6 +377,9 @@ static void client_streams(const embed_u8 *octets, embed_word length)
 
 // RFC 9112 sec 9.6: a client uploads more than the server takes, in records of the largest size. The server reads all
 // of it, and the client gets the 413 and then the close_notify.
+//
+// RFC 9112 sec 9.3: "A server MUST read the entire request message body or close the connection after sending its
+// response; otherwise, the remaining data on a persistent connection would be misinterpreted as the next request."
 void test_a_refused_upload_of_many_records_gets_its_answer(void)
 {
     static const char HEAD[] = "POST /hello HTTP/1.1\r\nHost: example.com\r\nContent-Length: 50000\r\n\r\n";

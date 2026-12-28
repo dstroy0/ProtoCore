@@ -53,6 +53,7 @@ static void feed_and_handle(embed_u8 slot, const char *req_str)
     handle();
 }
 
+// RFC 9112 sec 9.3: "HTTP implementations SHOULD support persistent connections."
 void test_http11_default_keeps_alive()
 {
     feed_and_handle(0, "GET /res HTTP/1.1\r\n\r\n");
@@ -73,6 +74,15 @@ void test_http11_default_keeps_alive()
     TEST_ASSERT_EQUAL(PARSE_METHOD, http_pool[0].parse_state);
 }
 
+// RFC 9112 sec 9.6: "A server that receives a "close" connection option MUST initiate closure of the connection (see
+// below) after it sends the final response to the request that contained the "close" connection option."
+//
+// RFC 9112 sec 9.6: "A server that sends a "close" connection option MUST initiate closure of the connection (see
+// below) after it sends the response containing the "close" connection option."
+//
+// RFC 9112 sec 9.6: "The server SHOULD send a "close" connection option in its final response on that connection." RFC
+// 9112 sec 9.6: "A sender SHOULD send a Connection header field (Section 7.6.1 of [HTTP]) containing the "close"
+// connection option when it intends to close a connection."
 void test_http11_explicit_close()
 {
     feed_and_handle(0, "GET /res HTTP/1.1\r\nConnection: close\r\n\r\n");
@@ -152,6 +162,16 @@ void test_pipelined_requests()
     TEST_ASSERT_EQUAL(2, handler_calls);
     TEST_ASSERT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                          .word = &conn_pool[0].state));
+}
+
+// RFC 9112 sec 9.6, after a "close" option of the client or of the server: "The server MUST NOT process any further
+// requests received on that connection."
+void test_a_request_behind_a_close_gets_no_answer(void)
+{
+    feed_and_handle(0, "GET /res HTTP/1.1\r\nConnection: close\r\n\r\nGET /res HTTP/1.1\r\n\r\n");
+    handle();
+    handle();
+    TEST_ASSERT_EQUAL_INT(1, handler_calls);
 }
 
 void test_404_still_keeps_alive()

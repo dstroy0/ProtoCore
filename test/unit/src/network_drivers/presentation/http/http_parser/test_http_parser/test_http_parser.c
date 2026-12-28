@@ -581,6 +581,9 @@ static HttpReq *feed_target(const char *target)
     return feed(raw);
 }
 
+// RFC 9112 sec 3.2.2: "the origin server MUST ignore the received Host header field (if any) and instead use the host
+// information of the request-target." RFC 9112 sec 3.2.2: "A server MUST accept the absolute-form in requests".
+//
 // Sec 3.2.2: a server accepts the absolute-form. The host of the target replaces the value of the Host header.
 void test_rfc9112_3_2_2_absolute_form(void)
 {
@@ -1088,6 +1091,9 @@ void test_a_text_past_its_bound_is_cut(void)
     TEST_ASSERT_EQUAL_STRING("v", r->headers[0].val);
 }
 
+// RFC 9112 sec 2.2: "A recipient MUST parse an HTTP message as a sequence of octets in an encoding that is a superset
+// of US-ASCII".
+//
 // An octet that the grammar does not permit ends the parse, in each part of the message that has a grammar.
 void test_an_octet_outside_the_grammar_is_refused(void)
 {

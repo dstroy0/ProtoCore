@@ -1151,6 +1151,12 @@ void metrics(embed_u8 slot_id)
 }
 #endif // PROTOCORE_ENABLE_METRICS
 
+// RFC 9112 sec 9.6: "A server that sends a "close" connection option MUST initiate closure of the connection (see
+// below) after it sends the response containing the "close" connection option."
+//
+// RFC 9112 sec 9.3: "A server MUST read the entire request message body or close the connection after sending its
+// response; otherwise, the remaining data on a persistent connection would be misinterpreted as the next request."
+//
 // Finish a response: flush, then begin the graceful CONN_CLOSING dwell (close path), or leave the connection active for
 // its next request (keep-alive). The step resets the HTTP parser in both cases, and a kept-alive connection goes back
 // to PARSE_METHOD. The connection stays CONN_ACTIVE through the write on BOTH paths. Thus its callbacks stay live. The
@@ -1189,6 +1195,13 @@ void protocore_resp_end(embed_u8 slot_id, int code, int body_len, embed_bool kee
     HttpConn.reset(protocore_http_conn_span());
 }
 
+// RFC 9112 sec 9.6: "The server SHOULD send a "close" connection option in its final response on that connection." RFC
+// 9112 sec 9.6: "A sender SHOULD send a Connection header field (Section 7.6.1 of [HTTP]) containing the "close"
+// connection option when it intends to close a connection."
+//
+// RFC 9112 sec 9.3: "A server that does not support persistent connections MUST send the "close" connection option in
+// every response message that does not have a 1xx (Informational) status code."
+//
 // Resolve the Connection response header (and report keep-alive intent) in one
 // place so every response path agrees. Keep-alive compiled out always closes.
 const char *protocore_resp_conn_hdr(embed_u8 slot_id, embed_bool *keep_out)
