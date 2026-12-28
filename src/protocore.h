@@ -1383,7 +1383,12 @@ void fill_route_base(HttpRoute *r, const char *path);
 
 /** @brief True if the request on connection @p slot_id used the HEAD method (send headers, no body). */
 
-/** @brief Whole-path regex match (anchored both ends; bounded by RE_MAX_STEPS, fails closed). */
+/**
+ * @brief Whole-path regex match (anchored both ends; bounded by RE_MAX_STEPS, fails closed).
+ *
+ * The match keeps one place for each character that a quantifier takes. It has room for MAX_PATH_LEN of them, and a
+ * text that needs more does not match.
+ */
 embed_bool regex_match(const char *pattern, const char *path);
 
 // An outbound transfer owns its connection: the poll skips the rest of the pipeline until the body is out. The file

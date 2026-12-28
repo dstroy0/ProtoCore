@@ -305,7 +305,7 @@ src/server/peripherals/spi/spi.h	12
 src/server/peripherals/uart/uart.h	6
 src/server/peripherals/vl53l0x/vl53l0x.c	7
 src/server/peripherals/vl53l0x/vl53l0x.h	12
-src/server/regex/regex.c	11
+src/server/regex/regex.c	1
 src/server/security/audit_log/audit_log.c	13
 src/server/security/audit_log/audit_log.h	7
 src/server/security/auth_lockout/auth_lockout.c	13
