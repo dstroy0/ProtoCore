@@ -369,6 +369,21 @@ embed_bool protocore_resp_needs_http11(embed_u8 slot_id)
     return EMBED_TRUE;
 }
 
+// True for a status whose answer ends at its head: 1xx, 204 and 304. RFC 9112 sec 6.1: "A server MUST NOT send a
+// Transfer-Encoding header field in any response with a status code of 1xx (Informational) or 204 (No Content)." RFC
+// 9110 sec 8.6 gives the same rule for Content-Length, and a 304 has no content (sec 15.4.5). The octets of a body
+// there are the start of the next answer for the client.
+static embed_bool status_ends_at_head(int code)
+{
+    return (embed_bool)(code < 200 || code == 204 || code == 304);
+}
+
+// True for a status that has no content. RFC 9110 sec 15.3.6: a server sends none with a 205, and its length is zero.
+static embed_bool status_has_no_content(int code)
+{
+    return (embed_bool)(status_ends_at_head(code) || code == 205);
+}
+
 // A cell of the plain pool for a body of @p len octets. It is on the persistent end, because it stays after the call:
 // the pump sends it over the next loops, and then gives it back.
 static embed_u8 *body_cell(embed_word len)
@@ -522,6 +537,12 @@ void send_template(embed_u8 slot_id, int code, const char *content_type, const c
     // Pass 1: size the rendered body (no writes).
     const embed_word body_len = tmpl_render(tmpl, resolver, EMBED_NULL, 0u);
 
+    if (status_has_no_content(code))
+    {
+        send_empty(slot_id, code);
+        return;
+    }
+
     embed_bool keep;
     const char *cl = protocore_resp_conn_hdr(slot_id, &keep);
 
@@ -592,13 +613,20 @@ void send_chunked(embed_u8 slot_id, int code, const char *content_type, ChunkSou
         return;
     }
 
+    if (status_has_no_content(code))
+    {
+        send_empty(slot_id, code);
+        return;
+    }
+
     embed_bool keep;
     const char *cl = protocore_resp_conn_hdr(slot_id, &keep);
 
-    // RFC 7230 3.3.1: chunked is an HTTP/1.1 transfer encoding. A server must not send it to an HTTP/1.0 client, or to
-    // a client of an unknown version. Use a close-delimited body. Omit Transfer-Encoding, force Connection: close, and
-    // stream the body with no frame. Then close the connection to signal its end (RFC 7230 3.3.3). A sink frames the
-    // body itself, and the connection stays open.
+    // RFC 9112 sec 6.1: "A server MUST NOT send a response containing Transfer-Encoding unless the corresponding
+    // request indicates HTTP/1.1 (or later minor revisions)."
+    //
+    // Thus the body for an HTTP/1.0 client has no frame. The answer has Connection: close, and the end of the
+    // connection ends the body (sec 6.3). A sink frames the body itself, and the connection stays open.
     const embed_bool framed = (embed_bool)(resp_sink(slot_id) != EMBED_NULL);
     const embed_bool raw = (embed_bool)(framed || http_pool[slot_id].version != HTTP_11);
 
@@ -608,14 +636,10 @@ void send_chunked(embed_u8 slot_id, int code, const char *content_type, ChunkSou
     {
         keep = EMBED_FALSE; // close-delimited: the connection close IS the message boundary
         cl = "Connection: close\r\n";
-        hb2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb2,
-                         .text = "HTTP/1.0 ");
     }
-    else
-    {
-        hb2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb2,
-                         .text = "HTTP/1.1 ");
-    }
+    // RFC 9110 sec 6.2: the version of an answer is the highest one of this server, also for an HTTP/1.0 client.
+    hb2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb2,
+                     .text = "HTTP/1.1 ");
     hb2 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb2,
                      .val = (embed_u32)code);
     hb2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = RESP_HDR_BUF_SIZE, .at = hb2, .text = " ");
@@ -1296,6 +1320,11 @@ void send_bin(embed_u8 slot_id, int code, const char *content_type, const embed_
     {
         return; // guard the public entry: never index conn_pool out of range
     }
+    if (status_has_no_content(code))
+    {
+        send_empty(slot_id, code);
+        return;
+    }
 
     embed_bool keep;
     const char *cl = protocore_resp_conn_hdr(slot_id, &keep);
@@ -1370,8 +1399,8 @@ void send_empty(embed_u8 slot_id, int code)
                             .at = sb_header3, .text = HttpV.text);
     sb_header3 =
         EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = EMBED_SIZEOF(header), .at = sb_header3,
-                   // RFC 9110 sec 8.6: an answer 1xx and an answer 204 have no Content-Length
-                   .text = (code == 204 || code < 200) ? "\r\n" : "\r\nContent-Length: 0\r\n");
+                   // RFC 9110 sec 8.6: 1xx and 204 have no Content-Length, and that of a 304 is for its 200
+                   .text = status_ends_at_head(code) ? "\r\n" : "\r\nContent-Length: 0\r\n");
     int hlen = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = EMBED_SIZEOF(header),
                                .at = sb_header3);
     hlen = proto_append_resp_trailer(header, EMBED_SIZEOF(header), hlen, slot_id, cl);

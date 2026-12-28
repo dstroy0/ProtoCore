@@ -340,6 +340,11 @@ src/ports/idemip/idemip_net.c:net_udp_act 30c44318123d 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_udp_send 993a92a495d0 5568d79d9d2b
 src/ports/idemip/idemip_net.c:protocore_net_connect d211d8ef6aec 5568d79d9d2b
 src/ports/idemip/idemip_net.c:protocore_net_pass b17a7cd9f3be 5568d79d9d2b
+src/server/io/response/response.c:body_drop 2624b2d13292 17515e5d736f
+src/server/io/response/response.c:resp_sink 85b1f4e072be 17515e5d736f
+src/server/io/response/response.c:send_chunked 2301740f1ed9 17515e5d736f
+src/server/io/response/response.c:status_ends_at_head 5f31ec35b13a 8b897d529f36
+src/server/io/response/response.c:status_has_no_content 3694fa1912c0 17515e5d736f
 src/server/io/websocket_sse/websocket_sse.c:field_count 74f01d5c5a54 c014f7d25339
 src/server/io/websocket_sse/websocket_sse.c:fields_are_single 57f49c688bb8 c014f7d25339
 src/server/io/websocket_sse/websocket_sse.c:has_deflate_offer 2d18a3c430f4 d936dd16162c
@@ -16277,10 +16282,8 @@ RFC9112-5.2-MUST-4 a7985fc2
 RFC9112-6.1-MUST-2 aeb8fccb
 RFC9112-6.1-MUST-3 8cc1523b
 RFC9112-6.1-MUST-4 e91d8c7e
-RFC9112-6.1-MUST-5 33098417
 RFC9112-6.1-MUST-6 e0d78f86
 RFC9112-6.1-MUST-7 a9b73163
-RFC9112-6.1-MUST-8 a7c9611b
 RFC9112-6.1-MUST-9 8cb5be55
 RFC9112-6.2-MUST-1 4a56d33f
 RFC9112-6.3-MUST-1 d543bd0e

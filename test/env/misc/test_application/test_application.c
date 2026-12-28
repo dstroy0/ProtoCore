@@ -670,6 +670,96 @@ void test_rfc9112_a_request_with_an_error_gets_400_and_a_close(void)
     }
 }
 
+static int g_no_body_code;
+static embed_word one_part(embed_u8 *buf, embed_word cap, void *ctx)
+{
+    embed_bool *const sent = (embed_bool *)ctx;
+    if (*sent || cap == 0u)
+    {
+        return 0u;
+    }
+    *sent = EMBED_TRUE;
+    buf[0] = (embed_u8)'x';
+    return 1u;
+}
+static embed_bool g_part_sent;
+static const char *no_value(const char *name)
+{
+    (void)name;
+    return "x";
+}
+static void text_with_a_status(embed_u8 slot, HttpReq *req)
+{
+    (void)req;
+    send_text(slot, g_no_body_code, "text/plain", "body");
+}
+static void template_with_a_status(embed_u8 slot, HttpReq *req)
+{
+    (void)req;
+    send_template(slot, g_no_body_code, "text/plain", "body {{a}}", no_value);
+}
+static void chunks_with_a_status(embed_u8 slot, HttpReq *req)
+{
+    (void)req;
+    g_part_sent = EMBED_FALSE;
+    send_chunked(slot, g_no_body_code, "text/plain", one_part, &g_part_sent);
+}
+
+static embed_bool answer_has(const char *text)
+{
+    return (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                   .other = text, .other_cap = MMGR_CARCER_MAX) != EMBED_NULL);
+}
+
+// RFC 9112 sec 6.1: "A server MUST NOT send a Transfer-Encoding header field in any response with a status code of 1xx
+// (Informational) or 204 (No Content)." RFC 9110 sec 8.6, 15.3.6 and 15.4.5: a 204 has no Content-Length, a 304 has no
+// content, and a 205 has a length of zero. The answer then ends at its empty line.
+void test_rfc9112_6_1_a_status_with_no_content_has_no_body(void)
+{
+    static const int CODES[] = {204, 304, 205};
+    static const char *const PATHS[] = {"GET /t1 HTTP/1.1\r\nHost: x\r\n\r\n", "GET /t2 HTTP/1.1\r\nHost: x\r\n\r\n",
+                                        "GET /t3 HTTP/1.1\r\nHost: x\r\n\r\n"};
+    on_http("/t1", HTTP_GET, text_with_a_status);
+    on_http("/t2", HTTP_GET, template_with_a_status);
+    on_http("/t3", HTTP_GET, chunks_with_a_status);
+    for (int i = 0; i < 9; i++)
+    {
+        g_no_body_code = CODES[i / 3];
+        tcp_capture_reset();
+        arm_slot(0, PATHS[i % 3]);
+        conn_pool[0].pcb = protocore_net_host_pcb();
+        handle();
+        handle();
+        TEST_ASSERT_FALSE(answer_has("Transfer-Encoding"));
+        TEST_ASSERT_EQUAL(g_no_body_code == 205, answer_has("Content-Length: 0\r\n"));
+        const embed_word len = tcp_captured_len();
+        TEST_ASSERT_GREATER_THAN(4, len);
+        TEST_ASSERT_EQUAL_MEMORY("\r\n\r\n", tcp_captured() + len - 4u, 4u);
+        TEST_ASSERT_FALSE(answer_has("body"));
+        tcp_capture_disable();
+    }
+}
+
+// RFC 9112 sec 6.1: "A server MUST NOT send a response containing Transfer-Encoding unless the corresponding request
+// indicates HTTP/1.1 (or later minor revisions)." The end of the connection then ends the body. RFC 9110 sec 6.2: the
+// status line has the version of the server.
+void test_rfc9112_6_1_an_http10_client_gets_no_chunks(void)
+{
+    g_no_body_code = 200;
+    on_http("/t3", HTTP_GET, chunks_with_a_status);
+    tcp_capture_reset();
+    arm_slot(0, "GET /t3 HTTP/1.0\r\nConnection: keep-alive\r\n\r\n");
+    conn_pool[0].pcb = protocore_net_host_pcb();
+    handle();
+    handle();
+    TEST_ASSERT_TRUE(answer_has("HTTP/1.1 200 OK\r\n"));
+    TEST_ASSERT_TRUE(answer_has("Connection: close\r\n"));
+    TEST_ASSERT_TRUE(answer_has("\r\n\r\nx"));
+    TEST_ASSERT_FALSE(answer_has("Transfer-Encoding"));
+    TEST_ASSERT_FALSE(answer_has("Content-Length"));
+    tcp_capture_disable();
+}
+
 void test_redirect_emits_location_and_status(void)
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &conn_pool[0].state, .value = CONN_ACTIVE);
@@ -2440,7 +2530,7 @@ void test_send_template_placeholder_edges(void)
 
     live_slot(0);
     tcp_capture_reset();
-    send_template(0, 204, "text/plain", "", tmpl_resolver);
+    send_template(0, 200, "text/plain", "", tmpl_resolver);
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
         .other = ("Content-Length: 0\r\n"), .other_cap = MMGR_CARCER_MAX)));
@@ -3098,6 +3188,8 @@ int main(void)
 
     RUN_TEST(test_rfc9112_a_request_with_an_error_gets_400_and_a_close);
 
+    RUN_TEST(test_rfc9112_6_1_a_status_with_no_content_has_no_body);
+    RUN_TEST(test_rfc9112_6_1_an_http10_client_gets_no_chunks);
     RUN_TEST(test_redirect_emits_location_and_status);
     RUN_TEST(test_redirect_invalid_code_defaults_to_302);
     RUN_TEST(test_mime_type_detection);
