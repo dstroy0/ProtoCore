@@ -3,6 +3,6 @@
 
 protocore_add_module(server/regex
   SOURCES regex.c
-  DEPS
+  PRIVATE_DEPS
     server/core/worker
 )
