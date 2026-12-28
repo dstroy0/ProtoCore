@@ -242,6 +242,8 @@ src/server/io/response/response.c:tmpl_render:1 template_length=((size_t)(end-fr
 src/server/io/webdav_handler/webdav_handler.c:dav_list_children:1 PROTOCORE_WEBDAV_MAX_ENTRIES the head of the loop has this limit
 src/server/io/webdav_handler/webdav_handler.c:dav_path_drop:1 PROTOCORE_FILESYSTEM_PATH_MAX each turn drops one octet or more, or ends the loop
 src/server/io/websocket_sse/websocket_sse.c:has_deflate_offer:1 whole each turn takes one octet or more of the input
+src/server/io/websocket_sse/websocket_sse.c:origin_is_good:1 whole each turn takes one octet or more of the input
+src/server/io/websocket_sse/websocket_sse.c:set_ws_origin:1 whole each turn takes one octet or more of the input
 src/server/net/gateway/gateway.c:protocore_gateway_topic:1 prefix_length=__builtin_strlen(prefix) each turn takes one octet or more of the input
 src/server/net/gateway/gateway.c:put_u32:1 10 each turn takes one digit or group of the number
 src/server/net/gateway/gateway.c:put_u32:2 10 each turn takes one digit or group of the number
@@ -675,7 +677,10 @@ src/server/io/middleware/middleware.c:run_middleware rows
 src/server/io/response/response.c:tmpl_render caller
 src/server/io/webdav_handler/webdav_handler.c:dav_stream_put_begin config
 src/server/io/webdav_handler/webdav_handler.c:protocore_dav_try_serve_dav config
+src/server/io/websocket_sse/websocket_sse.c:field_count rows
 src/server/io/websocket_sse/websocket_sse.c:has_deflate_offer packet
+src/server/io/websocket_sse/websocket_sse.c:origin_is_good config
+src/server/io/websocket_sse/websocket_sse.c:set_ws_origin caller
 src/server/net/gateway/gateway.c:protocore_gateway_topic config
 src/server/net/sockpool/sockpool.c:protocore_sockpool_acquire config
 src/server/net/sockpool/sockpool.c:protocore_sockpool_find config

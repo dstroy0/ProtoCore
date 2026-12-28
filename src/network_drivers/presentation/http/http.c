@@ -716,8 +716,10 @@ static void handle_ws_route(const embed_u8 *work, embed_u8 slot_id, const HttpRe
     const int refusal = ws_do_upgrade(work, slot_id, req, r->ws_id);
     if (refusal != 0)
     {
-        send_text(slot_id, refusal, PROTOCORE_MIME_TEXT_PLAIN,
-                  refusal == 503 ? "Service Unavailable" : "Bad WebSocket handshake");
+        const char *text = "Bad WebSocket handshake";
+        text = refusal == 503 ? "Service Unavailable" : text;
+        text = refusal == 403 ? "Origin not allowed" : text;
+        send_text(slot_id, refusal, PROTOCORE_MIME_TEXT_PLAIN, text);
     }
 }
 #endif // PROTOCORE_ENABLE_WEBSOCKET

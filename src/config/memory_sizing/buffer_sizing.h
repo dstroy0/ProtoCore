@@ -625,7 +625,12 @@
 // knobs (grouped and gated by feature)". There, each PROTOCORE_ENABLE_* flag already has its value. Thus each group can
 // gate on its own feature.
 
-/** @brief Maximum HTTP headers stored per request. */
+/**
+ * @brief Maximum HTTP headers stored per request.
+ *
+ * A browser sends more than this. A full table gives up a field that only describes the client software, such as
+ * User-Agent, for one that a server reads, such as Cookie.
+ */
 #ifndef MAX_HEADERS
 #define MAX_HEADERS 8
 #endif

@@ -122,6 +122,9 @@ void protocore_server_reset(void)
     static const ServerCtx blank = {0};
     s_inst = blank;
     HttpRoutes.reset(protocore_http_route_span());
+#if PROTOCORE_ENABLE_WEBSOCKET
+    (void)set_ws_origin(EMBED_NULL);
+#endif
     Http.reset(
         protocore_http_span()); // the not-found handler; while it is not null, it answers in place of the built-in 404
 #if PROTOCORE_ENABLE_AUTH

@@ -118,6 +118,98 @@ void ws_send_version_required(embed_u8 slot_id)
     protocore_resp_close(slot_id, protocore_resp_head(slot_id, resp, EMBED_SIZEOF(resp) - 1u, EMBED_TRUE));
 }
 
+// The origins that a web page can have, with a space between them, or EMBED_NULL for each origin.
+static const char *s_ws_origins;
+
+// The longest text of the setting.
+#define WS_ORIGINS_MAX 1024u
+
+embed_bool set_ws_origin(const char *origins)
+{
+    s_ws_origins = (origins != EMBED_NULL && origins[0] != '\0') ? origins : EMBED_NULL;
+    if (s_ws_origins == EMBED_NULL)
+    {
+        return EMBED_TRUE;
+    }
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = origins, .cap = WS_ORIGINS_MAX);
+    embed_word at = 0u;
+    while (at < whole)
+    {
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = origins + at, .cap = whole - at, .other = " ",
+                         .other_cap = 2u);
+        const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = origins + at, .cap = whole - at,
+                                             .other = " ", .other_cap = 2u);
+        // The parser cuts a value at MAX_VAL_LEN - 1 characters. Thus a value of that length can be the start of
+        // another.
+        if (length > MAX_VAL_LEN - 2u)
+        {
+            return EMBED_FALSE;
+        }
+        at += length;
+    }
+    return EMBED_TRUE;
+}
+
+// RFC 6455 sec 10.2: "Servers that are not intended to process input from any web page but only for certain sites
+// SHOULD verify the |Origin| field is an origin they expect."
+//
+// A request with no Origin does not come from a browser. A table with no room for the field is not that request. It
+// gives no answer about the origin, and the server refuses it.
+static embed_bool origin_is_good(const HttpReq *req)
+{
+    if (s_ws_origins == EMBED_NULL)
+    {
+        return EMBED_TRUE;
+    }
+    const char *const origin = HttpParser.get_header(protocore_http_parser_span(), req, "Origin");
+    if (origin == EMBED_NULL)
+    {
+        return (embed_bool)((req->headers_lost & PROTOCORE_HEADERS_LOST_OTHER) == 0u);
+    }
+    const embed_word origin_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = origin, .cap = MAX_VAL_LEN);
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_ws_origins, .cap = WS_ORIGINS_MAX);
+    embed_word at = 0u;
+    while (at < whole)
+    {
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s_ws_origins + at, .cap = whole - at, .other = " ",
+                         .other_cap = 2u);
+        const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s_ws_origins + at,
+                                             .cap = whole - at, .other = " ", .other_cap = 2u);
+        if (length != 0u && length == origin_len && length <= MAX_VAL_LEN - 2u &&
+            EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_ws_origins + at, .other = origin, .bytes = length) == 0)
+        {
+            return EMBED_TRUE;
+        }
+        at += length;
+    }
+    return EMBED_FALSE;
+}
+
+// The count of the fields with the name @p name in the table.
+static embed_word field_count(const HttpReq *req, const char *name)
+{
+    embed_word count = 0u;
+    for (embed_word k = 0u; k < req->header_count; k++)
+    {
+        count += EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->headers[k].key, .other = name, .cap = MAX_KEY_LEN,
+                            .ci = EMBED_TRUE)
+                     ? 1u
+                     : 0u;
+    }
+    return count;
+}
+
+// RFC 6455 sec 11.3.1: "The |Sec-WebSocket-Key| header field MUST NOT appear more than once in an HTTP request."
+//
+// RFC 6455 sec 11.3.5: "the |Sec-WebSocket-Version| header field MUST NOT appear more than once in an HTTP request."
+//
+// Two origins give no answer about the page. Thus the server takes one of that field too.
+static embed_bool fields_are_single(const HttpReq *req)
+{
+    return (embed_bool)(field_count(req, "Sec-WebSocket-Key") == 1u &&
+                        field_count(req, "Sec-WebSocket-Version") <= 1u && field_count(req, "Origin") <= 1u);
+}
+
 #if PROTOCORE_ENABLE_WS_DEFLATE
 // Whether the list of the client has an offer of permessage-deflate that this server can obey. The list has commas
 // between the offers, and an offer has a semicolon before each parameter (RFC 6455 sec 9.1).
@@ -164,9 +256,15 @@ int ws_do_upgrade(const embed_u8 *work, embed_u8 slot_id, const HttpReq *req, em
 {
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Sec-WebSocket-Key");
     const char *client_key = http_parser_text;
-    if (!client_key)
+    if (!client_key || !fields_are_single(req))
     {
         return 400;
+    }
+    // RFC 6455 sec 10.2: "If the origin indicated is unacceptable to the server, then it SHOULD respond to the
+    // WebSocket handshake with a reply containing HTTP 403 Forbidden status code."
+    if (!origin_is_good(req))
+    {
+        return 403;
     }
 
     char accept[32];

@@ -1254,6 +1254,20 @@ void diag(embed_u8 slot_id);
 void on_ws(const char *path, WsConnectHandler on_connect, WsMessageHandler on_message, WsCloseHandler on_close);
 
 /**
+ * @brief Let only the web pages of some origins open a WebSocket (RFC 6455 sec 10.2).
+ *
+ * A browser sends the origin of its page with the handshake. Without this setting, a page of any site can open a
+ * WebSocket to the device from the browser of a user. With it, a handshake with another origin gets 403, and the
+ * connect handler does not run. A client that is not a browser sends no Origin, and its handshake goes on.
+ *
+ * @param origins one or more origins with a space between them, such as https://app.example.com and
+ *                http://192.168.1.50. The text must live as long as the server. EMBED_NULL, or an empty text, takes
+ *                each origin.
+ * @return EMBED_FALSE when an origin has more than MAX_VAL_LEN - 2 characters. No handshake can match it.
+ */
+embed_bool set_ws_origin(const char *origins);
+
+/**
  * @brief Send a text frame to a WebSocket client.
  *
  * @param ws_id    Index into ws_pool[] (from the WsConnectHandler or WsMessageHandler).
@@ -1408,7 +1422,8 @@ char *protocore_resp_extra_hdr(embed_u8 slot);
  * @brief Do the RFC 6455 101 handshake, and give the connection to the WS frame parser.
  *
  * @return 0 when the WebSocket is open. Otherwise the status code of the refusal, which the caller sends. A bad
- *         Sec-WebSocket-Key gives 400 (RFC 6455 sec 4.2.1). A ws_pool[] with no free entry gives 503.
+ *         Sec-WebSocket-Key gives 400 (RFC 6455 sec 4.2.1). An origin that set_ws_origin() does not have gives 403. A
+ *         ws_pool[] with no free entry gives 503.
  */
 int ws_do_upgrade(const embed_u8 *work, embed_u8 slot_id, const HttpReq *req, embed_u8 route_id);
 

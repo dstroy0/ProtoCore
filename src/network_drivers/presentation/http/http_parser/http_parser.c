@@ -389,6 +389,62 @@ static inline embed_bool content_length_read(const char *text, embed_word *value
     return EMBED_TRUE;
 }
 
+// The fields that only describe the client software, and that no code of the library reads. An application that reads
+// one of them needs a table that has room for each field of its clients.
+static const char *const CLIENT_FIELDS[] = {
+    "Accept",   "Accept-Language",           "Cache-Control", "DNT", "Pragma",
+    "Priority", "Upgrade-Insecure-Requests", "User-Agent",
+};
+static const char *const CLIENT_PREFIXES[] = {"Sec-Fetch-", "Sec-CH-"};
+
+static embed_bool is_client_field(const char *name)
+{
+    for (embed_word k = 0u; k < EMBED_SIZEOF(CLIENT_FIELDS) / EMBED_SIZEOF(CLIENT_FIELDS[0]); k++)
+    {
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = CLIENT_FIELDS[k], .cap = MAX_KEY_LEN,
+                       .ci = EMBED_TRUE))
+        {
+            return EMBED_TRUE;
+        }
+    }
+    for (embed_word k = 0u; k < EMBED_SIZEOF(CLIENT_PREFIXES) / EMBED_SIZEOF(CLIENT_PREFIXES[0]); k++)
+    {
+        if (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name, .other = CLIENT_PREFIXES[k], .cap = MAX_KEY_LEN,
+                       .ci = EMBED_TRUE))
+        {
+            return EMBED_TRUE;
+        }
+    }
+    return EMBED_FALSE;
+}
+
+embed_bool protocore_http_header_room(HttpReq *req, const char *name)
+{
+    if (req->header_count < MAX_HEADERS)
+    {
+        return EMBED_TRUE;
+    }
+    if (is_client_field(name))
+    {
+        req->headers_lost |= PROTOCORE_HEADERS_LOST_CLIENT;
+        return EMBED_FALSE;
+    }
+    for (embed_word k = MAX_HEADERS; k > 0u; k--)
+    {
+        if (is_client_field(req->headers[k - 1u].key))
+        {
+            // The entries behind it move down by one. Thus the table keeps the order of the fields.
+            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &req->headers[k - 1u], .src = &req->headers[k],
+                       .bytes = (MAX_HEADERS - k) * EMBED_SIZEOF(Header));
+            req->header_count--;
+            req->headers_lost |= PROTOCORE_HEADERS_LOST_CLIENT;
+            return EMBED_TRUE;
+        }
+    }
+    req->headers_lost |= PROTOCORE_HEADERS_LOST_OTHER;
+    return EMBED_FALSE;
+}
+
 // Ends one header line at its CR. It terminates the scratch value, counts Host, checks Content-Length and refuses
 // Transfer-Encoding. It sets the next state: PARSE_EXPECT_LF, or PARSE_ERROR on a framing error.
 static inline void header_line_end(HttpReq *p)
@@ -451,8 +507,20 @@ static inline void header_line_end(HttpReq *p)
     }
 
     // RFC 9112 sec 3.2.2: the host of the target replaces the value of this line.
-    if (h < MAX_HEADERS && !(is_host && p->target_host))
+    if (is_host && p->target_host)
     {
+        // Header 0 has the host.
+    }
+    else if (h < MAX_HEADERS)
+    {
+        p->header_count++;
+    }
+    else if (protocore_http_header_room(p, p->cur_key))
+    {
+        // The scratch has the whole line, because the parser fills it for each field.
+        Header *const entry = &p->headers[p->header_count];
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = entry->key, .src = p->cur_key, .cap = EMBED_SIZEOF(entry->key));
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = entry->val, .src = p->cur_val, .cap = EMBED_SIZEOF(entry->val));
         p->header_count++;
     }
 

@@ -147,10 +147,12 @@ static embed_bool copy_whole(char *dst, embed_word cap, const char *src, embed_w
 }
 
 // Adds an entry to the header table. The HTTP/1.1 parser has the same capacity limits. A longer name or value keeps its
-// first bytes. A full table takes no more, and the request goes on.
+// first bytes. A full table makes room as the HTTP/1.1 parser does, and the request goes on.
 static void add_header(HttpReq *req, const char *name, embed_word name_len, const char *value, embed_word value_len)
 {
-    if (req->header_count >= MAX_HEADERS)
+    (void)copy_whole(req->cur_key, EMBED_SIZEOF(req->cur_key), name,
+                     name_len < EMBED_SIZEOF(req->cur_key) ? name_len : EMBED_SIZEOF(req->cur_key) - 1u);
+    if (!protocore_http_header_room(req, req->cur_key))
     {
         return;
     }

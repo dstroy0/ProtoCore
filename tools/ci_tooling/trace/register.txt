@@ -139,7 +139,7 @@ src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_octets_turn b03c954f
 src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_product 0c1f49c60e47 -
 src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_substitute_back 46cde13a1e9a -
 src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_turn f6a23c73ba76 -
-src/network_drivers/presentation/http/http.c:handle_ws_route 60c1d22c4461 d45921fca558
+src/network_drivers/presentation/http/http.c:handle_ws_route ad638b07f9bd d45921fca558
 src/network_drivers/presentation/http/websocket/websocket.c:close_answer 8d02b0a3281d 6b986bd96ff8
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_channel_close 96ae3fe3d494 5568d79d9d2b
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_feed_byte 0833b9a114ce 1d04bd99b734
@@ -304,7 +304,12 @@ src/ports/idemip/idemip_net.c:net_udp_act 30c44318123d 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_udp_send 993a92a495d0 5568d79d9d2b
 src/ports/idemip/idemip_net.c:protocore_net_connect d211d8ef6aec 5568d79d9d2b
 src/ports/idemip/idemip_net.c:protocore_net_pass b17a7cd9f3be 5568d79d9d2b
-src/server/io/websocket_sse/websocket_sse.c:has_deflate_offer 2d18a3c430f4 5fefde016c1b
+src/server/io/websocket_sse/websocket_sse.c:field_count 74f01d5c5a54 17974c1fd3bc
+src/server/io/websocket_sse/websocket_sse.c:fields_are_single 57f49c688bb8 17974c1fd3bc
+src/server/io/websocket_sse/websocket_sse.c:has_deflate_offer 2d18a3c430f4 ae1ff1068269
+src/server/io/websocket_sse/websocket_sse.c:origin_is_good f3400811c3aa d79d7bfe7930
+src/server/io/websocket_sse/websocket_sse.c:ws_accept_key eb58d3df7f60 d79d7bfe7930
+src/server/io/websocket_sse/websocket_sse.c:ws_do_upgrade d7f5c892d521 d79d7bfe7930
 src/server/io/websocket_sse/websocket_sse.c:ws_send_binary 8305d1a5411e 4adbe48ff2d9
 src/server/io/websocket_sse/websocket_sse.c:ws_send_text beb63b2358f4 4adbe48ff2d9
 src/server/io/websocket_sse/websocket_sse.c:ws_send_version_required a7f48fc0ff44 f4ad1a83eed6
@@ -476,6 +481,7 @@ test_amqp.test_frame_round_trip_and_consumed
 test_amqp.test_method_payload_shorter_than_its_indices
 test_amqp.test_method_round_trip_over_the_class_table
 test_amqp.test_partial_frame_is_not_parsed
+test_application.test_a_browser_opens_a_websocket_with_a_full_header_table
 test_application.test_all_http_methods_dispatched
 test_application.test_allow_header_dedupes_repeated_method
 test_application.test_allow_header_lists_methods
@@ -2961,6 +2967,7 @@ test_http_ota.test_partial_tail_chunk_is_flushed
 test_http_ota.test_stream_begin_without_data_sink_tolerates_null
 test_http_ota.test_xff_bracketed_ipv6_overflow
 test_http_parser.test_a_body_past_its_buffer_is_cut
+test_http_parser.test_a_full_table_makes_room_for_the_fields_that_matter
 test_http_parser.test_a_query_pair_with_no_name_leaves_no_value
 test_http_parser.test_a_text_past_its_bound_is_cut
 test_http_parser.test_an_octet_outside_the_grammar_is_refused
@@ -6750,6 +6757,7 @@ test_tls_client.test_a_certificate_for_another_name_ends_the_connection
 test_tls_client.test_a_certificate_of_the_ca_speaks_for_its_name
 test_tls_client.test_a_certificate_out_of_its_time_ends_the_connection
 test_tls_client.test_a_close_with_no_close_notify_does_not_end_a_message
+test_tls_client.test_a_connection_with_no_handshake_has_no_alert
 test_tls_client.test_a_connection_with_no_room_for_tls_does_not_open
 test_tls_client.test_a_device_that_trusts_nothing_opens_no_connection
 test_tls_client.test_a_record_that_does_not_open_ends_the_connection
@@ -12337,8 +12345,6 @@ RFC6455-9.1-MUST-1 c60eaf44
 RFC6455-9.1-MUST-2 57fddd6d
 RFC6455-9.1-MUST-3 75bb4fe9
 RFC6455-9.1-MUST-4 a69e84ae
-RFC6455-10.2-SHOULD-1 6a2727bb
-RFC6455-10.2-SHOULD-2 6832c6af
 RFC6455-10.4-SHOULD-1 ab7f5772
 RFC6455-10.6-SHOULD-1 458042b0.2
 RFC6455-10.7-SHOULD-2 73e077e9
@@ -12346,11 +12352,9 @@ RFC6455-11.1.1-MUST-1 670f26a7
 RFC6455-11.1.1-MUST-2 76413d48
 RFC6455-11.1.2-MUST-1 670f26a7
 RFC6455-11.1.2-MUST-2 bb0cff65
-RFC6455-11.3.1-MUST-1 36238665
 RFC6455-11.3.2-MUST-1 f28a251d
 RFC6455-11.3.3-MUST-1 ec1cc6ec
 RFC6455-11.3.4-MUST-1 56568425
-RFC6455-11.3.5-MUST-1 fe1b921b
 RFC6582-5-SHOULD-1 69cb3bfc
 RFC6585-3-SHOULD-1 fd349890
 RFC6585-3-MUST-1 a1bba6a7

@@ -276,9 +276,15 @@ treats a request as a WebSocket request, but it is not one.
 
 ### No Origin Validation by Default {#ws-origin}
 
-By default, the library does not check the `Origin` header. For a deployment that the internet can
-reach, check `HttpParser.get_header(protocore_http_parser_span(), req, "Origin")` in the WebSocket route handler. Reject each origin that is
-not in an allowlist.
+By default, the library does not check the `Origin` header. A page of any site can then open a WebSocket to the
+device from the browser of a user. State the origins of your own pages one time, before the server starts:
+
+```c
+set_ws_origin("https://app.example.com http://192.168.1.50");
+```
+
+A handshake with another origin gets 403, and the connect handler does not run (RFC 6455 sec 10.2). A client that is
+not a browser sends no `Origin`, and its handshake goes on. Thus this setting is not an authentication.
 
 ---
 

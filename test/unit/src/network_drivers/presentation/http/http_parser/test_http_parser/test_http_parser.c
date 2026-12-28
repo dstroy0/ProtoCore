@@ -465,6 +465,41 @@ void test_headers_past_the_cap_still_frame_the_message(void)
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
 }
 
+static const char *value_of(const HttpReq *r, const char *name)
+{
+    return HttpParser.get_header(protocore_http_parser_span(), r, name);
+}
+
+// A full table gives up a field that only describes the client software, the last one first. It keeps the order of the
+// others, and it says what is not there.
+void test_a_full_table_makes_room_for_the_fields_that_matter(void)
+{
+    const HttpReq *r = feed("GET / HTTP/1.1\r\nHost: h\r\nuser-agent: u\r\nX-1: 1\r\nSec-CH-UA: s\r\nX-2: 2\r\n"
+                            "Accept: */*\r\nX-3: 3\r\nX-4: 4\r\nCookie: a=b\r\nSec-Fetch-Mode: m\r\n"
+                            "If-None-Match: \"t\"\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_UINT((unsigned)MAX_HEADERS, (unsigned)r->header_count);
+    TEST_ASSERT_EQUAL_STRING("a=b", value_of(r, "Cookie"));
+    TEST_ASSERT_EQUAL_STRING("\"t\"", value_of(r, "If-None-Match"));
+    TEST_ASSERT_EQUAL_STRING("u", value_of(r, "User-Agent"));
+    TEST_ASSERT_NULL(value_of(r, "Accept"));
+    TEST_ASSERT_NULL(value_of(r, "Sec-CH-UA"));
+    TEST_ASSERT_NULL(value_of(r, "Sec-Fetch-Mode"));
+    TEST_ASSERT_EQUAL_STRING("X-2", r->headers[3].key);
+    TEST_ASSERT_EQUAL_STRING("X-4", r->headers[5].key);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HEADERS_LOST_CLIENT, r->headers_lost);
+
+    // The table has no such field any more. The next one is not there, and the request goes on.
+    r = feed("GET / HTTP/1.1\r\nX-1: 1\r\nX-2: 2\r\nX-3: 3\r\nX-4: 4\r\nX-5: 5\r\nX-6: 6\r\nX-7: 7\r\nX-8: 8\r\n"
+             "Cookie: a=b\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_NULL(value_of(r, "Cookie"));
+    TEST_ASSERT_EQUAL_STRING("8", value_of(r, "X-8"));
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HEADERS_LOST_OTHER, r->headers_lost);
+    r = feed("GET / HTTP/1.1\r\nX-1: 1\r\n\r\n");
+    TEST_ASSERT_EQUAL_UINT8(0u, r->headers_lost);
+}
+
 // A pair with no name is not a parameter. The parser drops it, and its value does not reach the pair after it.
 void test_a_query_pair_with_no_name_leaves_no_value(void)
 {

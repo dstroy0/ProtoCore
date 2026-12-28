@@ -2712,6 +2712,83 @@ void test_ws_upgrade_with_a_full_table_gets_503(void)
     Ws.init(protocore_ws_span());
 }
 
+#define WS_ASK "GET /wso HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+#define WS_KEY "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+#define WS_VERSION "Sec-WebSocket-Version: 13\r\n"
+
+static embed_bool handshake_gets(const char *request, const char *status)
+{
+    WsV.slot = 0;
+    Ws.free(protocore_ws_span());
+    arm_slot(0, request);
+    conn_pool[0].pcb = protocore_net_host_pcb();
+    tcp_capture_reset();
+    handle();
+    const embed_bool got =
+        (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = status, .other_cap = MMGR_CARCER_MAX) != EMBED_NULL);
+    WsV.slot = 0;
+    Ws.free(protocore_ws_span());
+    return got;
+}
+
+// The handshake of a browser has more fields than the table, and its key is behind them.
+void test_a_browser_opens_a_websocket_with_a_full_header_table(void)
+{
+    static const char BROWSER[] =
+        "GET /wso HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nPragma: no-cache\r\n"
+        "Cache-Control: no-cache\r\nUser-Agent: Mozilla/5.0\r\nUpgrade: websocket\r\n"
+        "Origin: http://x\r\n" WS_VERSION "Accept-Encoding: gzip, deflate\r\n"
+        "Accept-Language: en\r\nCookie: a=b\r\n" WS_KEY "Sec-WebSocket-Extensions: permessage-deflate\r\n\r\n";
+    on_ws("/wso", EMBED_NULL, EMBED_NULL, EMBED_NULL);
+    TEST_ASSERT_TRUE(handshake_gets(BROWSER, "101 Switching Protocols"));
+    TEST_ASSERT_TRUE(set_ws_origin("http://x"));
+    TEST_ASSERT_TRUE(handshake_gets(BROWSER, "101 Switching Protocols"));
+    TEST_ASSERT_TRUE(set_ws_origin("http://y"));
+    TEST_ASSERT_TRUE(handshake_gets(BROWSER, "403"));
+    TEST_ASSERT_TRUE(set_ws_origin(EMBED_NULL));
+    tcp_capture_disable();
+}
+
+// RFC 6455 sec 10.2: "If the origin indicated is unacceptable to the server, then it SHOULD respond to the WebSocket
+// handshake with a reply containing HTTP 403 Forbidden status code."
+//
+// RFC 6455 sec 10.2: "Servers that are not intended to process input from any web page but only for certain sites
+// SHOULD verify the |Origin| field is an origin they expect."
+void test_rfc6455_a_page_of_another_site_opens_no_websocket(void)
+{
+    on_ws("/wso", EMBED_NULL, EMBED_NULL, EMBED_NULL);
+    TEST_ASSERT_TRUE(set_ws_origin("https://a.example  http://b.example:81"));
+    TEST_ASSERT_TRUE(handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: https://a.example\r\n\r\n", "101"));
+    TEST_ASSERT_TRUE(handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: http://b.example:81\r\n\r\n", "101"));
+    TEST_ASSERT_TRUE(handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: https://a.example.evil\r\n\r\n", "403"));
+    TEST_ASSERT_TRUE(handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: https://a.exampl\r\n\r\n", "403"));
+    TEST_ASSERT_TRUE(handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: null\r\n\r\n", "403"));
+    TEST_ASSERT_TRUE(handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: \r\n\r\n", "403"));
+    TEST_ASSERT_TRUE_MESSAGE(handshake_gets(WS_ASK WS_KEY WS_VERSION "\r\n", "101"), "no browser sent it");
+    TEST_ASSERT_TRUE_MESSAGE(
+        handshake_gets(WS_ASK WS_KEY WS_VERSION "X-1: 1\r\nX-2: 2\r\nX-3: 3\r\nOrigin: https://evil\r\n\r\n", "403"),
+        "the table had no room for the origin");
+    // An origin that the parser would cut can match no handshake
+    TEST_ASSERT_FALSE(set_ws_origin("http://b https://a-name-that-is-too-long-for-the-value-of-one-field.example"));
+    TEST_ASSERT_TRUE(set_ws_origin(""));
+    TEST_ASSERT_TRUE(handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: https://evil\r\n\r\n", "101"));
+    tcp_capture_disable();
+}
+
+// RFC 6455 sec 11.3.1: "The |Sec-WebSocket-Key| header field MUST NOT appear more than once in an HTTP request."
+//
+// RFC 6455 sec 11.3.5: "the |Sec-WebSocket-Version| header field MUST NOT appear more than once in an HTTP request."
+void test_rfc6455_a_repeated_field_ends_the_handshake(void)
+{
+    on_ws("/wso", EMBED_NULL, EMBED_NULL, EMBED_NULL);
+    TEST_ASSERT_TRUE(handshake_gets(WS_ASK WS_KEY WS_VERSION "\r\n", "101"));
+    TEST_ASSERT_TRUE(handshake_gets(WS_ASK WS_KEY WS_KEY WS_VERSION "\r\n", "400"));
+    TEST_ASSERT_TRUE(handshake_gets(WS_ASK WS_KEY WS_VERSION WS_VERSION "\r\n", "400"));
+    TEST_ASSERT_TRUE(handshake_gets(WS_ASK WS_KEY WS_VERSION "Origin: http://a\r\nOrigin: http://b\r\n\r\n", "400"));
+    tcp_capture_disable();
+}
+
 // RFC 6455 sec 4.2.2: "If this version does not match a version understood by the server, the server MUST abort the
 // WebSocket handshake described in this section and instead send an appropriate HTTP error code"
 //
@@ -3017,6 +3094,9 @@ int main(void)
     RUN_TEST(test_ws_upgrade_with_a_full_table_gets_503);
     RUN_TEST(test_ws_each_message_goes_to_its_own_route);
     RUN_TEST(test_ws_upgrade_handshake_gate);
+    RUN_TEST(test_a_browser_opens_a_websocket_with_a_full_header_table);
+    RUN_TEST(test_rfc6455_a_page_of_another_site_opens_no_websocket);
+    RUN_TEST(test_rfc6455_a_repeated_field_ends_the_handshake);
     RUN_TEST(test_ws_send_api_inactive_error_state_and_dead_slot);
 #endif
 #if PROTOCORE_ENABLE_SSE

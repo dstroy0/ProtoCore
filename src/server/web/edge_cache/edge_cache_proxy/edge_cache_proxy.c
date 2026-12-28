@@ -246,11 +246,13 @@ static void t_close(void *c, int cid)
     TcpClient.close(protocore_tcp_client_span());
 }
 
-// Request-header lookup used to (re)serialize the Vary secondary key; ctx is the client HttpReq.
+// Request-header lookup used to (re)serialize the Vary secondary key; ctx is the client HttpReq. A field can be absent
+// because the table had no room for it. The key then has a text that no request has, and no stored entry matches.
 static const char *req_lookup(void *ctx, const char *name)
 {
-    const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), (const HttpReq *)ctx, name);
-    return http_parser_text;
+    const HttpReq *const req = (const HttpReq *)ctx;
+    const char *const value = HttpParser.get_header(protocore_http_parser_span(), req, name);
+    return (value == EMBED_NULL && req->headers_lost != 0u) ? "\x01" : value;
 }
 
 static EdgeRouteMap *map_match(embed_u8 *work, const char *path)
@@ -713,7 +715,10 @@ static void on_fetch_done(embed_u8 *work, embed_u8 slot, EdgeFetchSlot *fs, embe
         EdgeCacheV.is_storeable_args.vary_header = vary_hdr[0] ? vary_hdr : EMBED_NULL;
         EdgeCacheV.is_storeable_args.body_len = f->body_len;
         EdgeCache.is_storeable(work);
-        if (EdgeCacheV.ok && vary_known)
+        // RFC 9111 sec 4.1: the key of an entry has each field that Vary names. A request that lost a field has no such
+        // key, and its answer goes to the client alone.
+        const embed_bool key_whole = (embed_bool)(vary_hdr[0] == '\0' || req->headers_lost == 0u);
+        if (EdgeCacheV.ok && vary_known && key_whole)
         {
             if (fs->reval_entry) // 200 on a revalidation replaces the stale entry
             {

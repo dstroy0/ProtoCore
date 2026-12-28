@@ -69,6 +69,7 @@ typedef struct HttpReq
 
     Header headers[MAX_HEADERS];
     embed_u8 header_count;
+    embed_u8 headers_lost; ///< the PROTOCORE_HEADERS_LOST_* bits of the fields that are not in the table
     embed_word current_token_idx;
 
     char cur_key[MAX_KEY_LEN];
@@ -94,12 +95,28 @@ typedef void (*HttpStreamDataCb)(HttpReq *req, const embed_u8 *data, embed_word 
 
 typedef void (*HttpStreamAbortCb)(HttpReq *req);
 
+/** @brief A field of the client software is not in the table, such as User-Agent or Sec-Fetch-Mode. */
+#define PROTOCORE_HEADERS_LOST_CLIENT 0x01u
+/** @brief Another field is not in the table. */
+#define PROTOCORE_HEADERS_LOST_OTHER 0x02u
+
 /**
  * @brief The requests, one for each connection. Each HTTP layer parses into this table, and reads from it.
  *
  * It is not an entry of the namespace. A caller takes it by its name, with the number of the connection as the index.
  */
 extern HttpReq http_pool[CONN_POOL_SLOTS];
+
+/**
+ * @brief Make room in a full header table for the field @p name.
+ *
+ * A browser sends more fields than a small table holds, and the last ones include Cookie and Sec-WebSocket-Key. Some
+ * fields only describe the client software, such as User-Agent, Accept and Sec-Fetch-Mode. The last of those leaves
+ * the table for a field that is not one of them. headers_lost then says what is not in the table.
+ *
+ * @return EMBED_TRUE when headers[header_count] is free
+ */
+embed_bool protocore_http_header_room(HttpReq *req, const char *name);
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct

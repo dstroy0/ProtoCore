@@ -5355,6 +5355,9 @@ from the device to IFTTT, a Slack/Discord hook or your own API.
 
 The WebSocket support: the frame format of RFC 6455, and the SHA-1/base64 handshake.
 
+`set_ws_origin()` states the origins whose pages can open a WebSocket (RFC 6455 sec 10.2). A handshake from a page
+of another site then gets 403. Without this call, the server takes each origin.
+
 ## Wi-Fi Capture
 
 `PROTOCORE_ENABLE_PROMISC`
