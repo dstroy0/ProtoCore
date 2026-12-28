@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """One entry point for each CI operation. Thus the whole surface is in one place.
 
@@ -89,6 +89,7 @@ CHECK_DEFAULT = [
     "owned_context",
     "test_coverage",
     "src_banned",
+    "secrets",
     "comment_files",
     "duplicate_symbols",
     "frame_specs",
@@ -105,6 +106,7 @@ CHECK = {
     "owned_context": "check.check_owned_context",
     "test_coverage": "check.check_test_coverage",
     "src_banned": "check.check_src_banned",
+    "secrets": "check.check_secrets",
     "duplicate_symbols": "check.check_duplicate_symbols",
     "frame_specs": "check.check_frame_specs",
     "coverage_xml": "check.check_coverage_xml",
