@@ -2104,6 +2104,8 @@
         "+<src/shared/der/der.c>",
         "+<network_drivers/presentation/http/http_parser/http_parser.c>",
         "+<network_drivers/transport/tcp/client/client.c>",
+        "+<network_drivers/transport/tcp/lower/lower.c>",
+        "+<network_drivers/transport/tcp/server/server.c>",
         "+<network_drivers/transport/tcp/protocol/protocol.c>",
         "+<network_drivers/transport/tcp/tcp.c>",
         "+<network_drivers/application/dns/dial/dial.c>",

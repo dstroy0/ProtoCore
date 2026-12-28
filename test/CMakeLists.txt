@@ -3487,6 +3487,8 @@ protocore_env(native_fuzz_messages
     "${PROTOCORE_ROOT}/src/shared/der/der.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
     "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
     "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
