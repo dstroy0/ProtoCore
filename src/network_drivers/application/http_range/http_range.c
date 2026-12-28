@@ -20,6 +20,24 @@
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
+// The number at @p text, and the count of its digits, 0 when there is none. A number above the word stays at its
+// largest value. That is past the end of each file. Thus a start there is not in range, and an end there is the last
+// octet.
+static embed_word range_number(const char *text, embed_word *value)
+{
+    const embed_word largest = (embed_word)-1;
+    const embed_word digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = MAX_VAL_LEN,
+                                         .other = "0123456789", .other_cap = 11u);
+    *value = 0u;
+    for (embed_word k = 0u; k < digits; k++)
+    {
+        // Explicit cast widens a digit, 0 to 9
+        const embed_word digit = (embed_word)(text[k] - '0');
+        *value = (*value > (largest - digit) / 10u) ? largest : *value * 10u + digit;
+    }
+    return digits;
+}
+
 int protocore_http_range_http_parse_byte_range(embed_u8 *work, const char *hdr, embed_word size, embed_word *out_start,
                                                embed_word *out_end)
 {
@@ -36,10 +54,7 @@ int protocore_http_range_http_parse_byte_range(embed_u8 *work, const char *hdr, 
         return 0;
     }
     const char *p = hdr + 6;
-    while (*p == ' ')
-    {
-        p++;
-    }
+    p += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = MAX_VAL_LEN, .other = " ", .other_cap = 2u);
     if (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p, .cap = MAX_VAL_LEN, .other = ",",
                    .other_cap = EMBED_SIZEOF(","),
                    .ci = EMBED_FALSE)) // multi-range not supported -> fall back to full 200
@@ -47,41 +62,21 @@ int protocore_http_range_http_parse_byte_range(embed_u8 *work, const char *hdr, 
         return 0;
     }
 
-    embed_bool have_start = EMBED_FALSE;
-    embed_bool have_end = EMBED_FALSE;
     embed_word start = 0;
     embed_word end = 0;
-    const embed_word SZMAX = (embed_word)-1;
-    if (*p >= '0' && *p <= '9')
-    {
-        have_start = EMBED_TRUE;
-        while (*p >= '0' && *p <= '9')
-        {
-            embed_word d = (embed_word)(*p++ - '0');
-            // Saturate on overflow: a start past PROTOCORE_WORD_MAX is past EOF -> 416, never wraps.
-            start = (start > (SZMAX - d) / 10) ? SZMAX : start * 10 + d;
-        }
-    }
+    embed_word digits = range_number(p, &start);
+    const embed_bool have_start = (embed_bool)(digits != 0u);
+    p += digits;
     if (*p != '-')
     {
         n = 0; // malformed
         return n;
     }
     p++;
-    if (*p >= '0' && *p <= '9')
-    {
-        have_end = EMBED_TRUE;
-        end = 0;
-        while (*p >= '0' && *p <= '9')
-        {
-            embed_word d = (embed_word)(*p++ - '0');
-            end = (end > (SZMAX - d) / 10) ? SZMAX : end * 10 + d; // saturate -> clamps to last byte
-        }
-    }
-    while (*p == ' ')
-    {
-        p++;
-    }
+    digits = range_number(p, &end);
+    const embed_bool have_end = (embed_bool)(digits != 0u);
+    p += digits;
+    p += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = MAX_VAL_LEN, .other = " ", .other_cap = 2u);
     if (*p != '\0')
     {
         n = 0; // trailing garbage -> ignore the header

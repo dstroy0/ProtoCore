@@ -60,6 +60,7 @@ jobs:
             SSHSftp,
             SSHReverseTunnel,
             EdgeCache,
+            HttpsClient,
             OpcUa,
           ]
     steps:

@@ -11,6 +11,10 @@
 #if PROTOCORE_ENABLE_X509 || PROTOCORE_ENABLE_TLS
 
 #include "crypto/x509/x509_verify/x509_verify.h"
+#if PROTOCORE_ENABLE_X509
+#include "crypto/x509/x509/x509.h" // X509.parse: the certificates between the two ends of a path
+#include "endian/endian.h"         // magna_extremitas.rd: the lengths of a CertificateEntry
+#endif
 
 #include "memoria_operor/memoria_operor.h"    // memor.cmp / memor.set
 #include "server/core/worker/worker.h"        // the persistent end a verification's bytes come from
@@ -197,6 +201,7 @@ static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, con
     }
 
     case PROTOCORE_X509_SIG_RSA_SHA256:
+    case PROTOCORE_X509_SIG_RSA_SHA384:
     case PROTOCORE_X509_SIG_RSA_SHA512:
     case PROTOCORE_X509_SIG_RSA_PSS: {
         if (signer->key_alg != PROTOCORE_X509_KEY_RSA)
@@ -216,10 +221,10 @@ static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, con
             verdict(PROTOCORE_X509_ERR_SIG_MALFORMED);
             return;
         }
-        const RsaMessage message = {.text = msg,
-                                    .len = msg_len,
-                                    .digest =
-                                        alg == PROTOCORE_X509_SIG_RSA_SHA512 ? IDEMIP_SHA512_LEN : IDEMIP_SHA256_LEN};
+        embed_word digest = IDEMIP_SHA256_LEN;
+        digest = alg == PROTOCORE_X509_SIG_RSA_SHA384 ? IDEMIP_SHA384_LEN : digest;
+        digest = alg == PROTOCORE_X509_SIG_RSA_SHA512 ? IDEMIP_SHA512_LEN : digest;
+        const RsaMessage message = {.text = msg, .len = msg_len, .digest = digest};
         const embed_bool rsa_ok = alg == PROTOCORE_X509_SIG_RSA_PSS
                                       ? rsa.pss_verify(work, &key, &message, sig, sig_len)
                                       : rsa.pkcs1_verify(work, &key, &message, sig, sig_len);
@@ -228,8 +233,7 @@ static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, con
     }
 
     default:
-        // An algorithm this build does not verify is refused and not verified under one it
-        // does. RSA-PSS and the SHA-384 variants land here until their paths exist.
+        // This build does not verify the algorithm. Thus it refuses the signature, and tries no other algorithm.
         verdict(PROTOCORE_X509_ERR_ALG_UNSUPPORTED);
         return;
     }
@@ -344,6 +348,13 @@ void protocore_x509_verify_tls_server(const embed_u8 *work)
     verdict(PROTOCORE_X509_OK);
 }
 
+// Both names have the encoding that their certificate has. Thus this is a compare of octets (sec 7.1).
+static embed_bool name_eq(const X509Bytes *name, const X509Bytes *other)
+{
+    return (embed_bool)(name->len != 0u && name->len == other->len &&
+                        EMBED_CALL(memor.cmp, MemoriaCfg, .src = name->p, .other = other->p, .bytes = name->len) == 0);
+}
+
 void protocore_x509_verify_link(embed_u8 *work)
 {
     const X509Cert *cert = X509VerifyV.link_args.cert;
@@ -354,11 +365,8 @@ void protocore_x509_verify_link(embed_u8 *work)
         return;
     }
 
-    // sec 6.1.3 (a)(4): the issuer name is the subject of the certificate above. Both are kept as
-    // they were encoded. Thus this is the byte comparison the rule asks for.
-    if (cert->issuer.len == 0u || cert->issuer.len != issuer->subject.len ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = cert->issuer.p, .other = issuer->subject.p,
-                   .bytes = cert->issuer.len) != 0)
+    // sec 6.1.3 (a)(4): the issuer name is the subject of the certificate above.
+    if (!name_eq(&cert->issuer, &issuer->subject))
     {
         verdict(PROTOCORE_X509_ERR_ISSUER_NAME);
         return;
@@ -376,6 +384,190 @@ void protocore_x509_verify_link(embed_u8 *work)
     }
     protocore_x509_verify_signature(work);
 }
+
+#if PROTOCORE_ENABLE_X509
+// ---------------------------------------------------------------------------
+// The path from a certificate to the anchor (sec 6.1)
+// ---------------------------------------------------------------------------
+
+// The octets around the certificate of a CertificateEntry: a length of 3 ahead of it, and one of 2 behind it.
+#define PATH_ENTRY_HEAD 3u
+#define PATH_ENTRY_TAIL 2u
+
+// One search. A certificate view is large, and thus it is here and not on the stack of the worker.
+typedef struct
+{
+    X509Cert top;                           ///< the last certificate on the path, when @c count is not 0
+    X509Cert issuer;                        ///< the certificate that the search tries above it
+    embed_word at[PROTOCORE_X509_PATH_MAX]; ///< where each certificate on the path is in the list
+    embed_word count;                       ///< how many are on the path
+    embed_word checks;                      ///< how many links the search checked
+    embed_u32 below;                        ///< the certificates on the path that are not self-issued (sec 6.1.4 (l))
+    protocore_x509_status why;              ///< why the search fails, and never PROTOCORE_X509_OK
+} X509PathCtx;
+static X509PathCtx s_path;
+
+// The CertificateEntry at @p at in the list: its certificate, and where the next entry starts. False at the end of the
+// list, and for an entry that goes past that end.
+static embed_bool path_entry(const X509PathArgs *args, embed_word at, X509Bytes *der, embed_word *next)
+{
+    const embed_word left = args->list_len - at;
+    if (left < PATH_ENTRY_HEAD + PATH_ENTRY_TAIL)
+    {
+        return EMBED_FALSE;
+    }
+    const embed_u8 *const entry = args->list + at;
+    // Explicit cast narrows the value, which has 24 bits
+    const embed_word length =
+        (embed_word)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = entry, .width = MMGR_ENDIAN_24);
+    if (length > left - PATH_ENTRY_HEAD - PATH_ENTRY_TAIL)
+    {
+        return EMBED_FALSE;
+    }
+    const embed_u8 *const tail = entry + PATH_ENTRY_HEAD + length;
+    // Explicit cast narrows the value, which has 16 bits
+    const embed_word extensions =
+        (embed_word)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = tail, .width = MMGR_ENDIAN_16);
+    if (extensions > left - PATH_ENTRY_HEAD - PATH_ENTRY_TAIL - length)
+    {
+        return EMBED_FALSE;
+    }
+    *der = (X509Bytes){.p = entry + PATH_ENTRY_HEAD, .len = length};
+    *next = at + PATH_ENTRY_HEAD + length + PATH_ENTRY_TAIL + extensions;
+    return EMBED_TRUE;
+}
+
+// Read the certificate at @p der into @p cert.
+static embed_bool path_read(const embed_u8 *work, const X509Bytes *der, X509Cert *cert)
+{
+    X509V.parse_args.der = der->p;
+    X509V.parse_args.len = der->len;
+    X509.parse(work);
+    *cert = X509V.cert;
+    return X509V.ok;
+}
+
+// The entry at @p at is on the path. Sec 6.1: "A certificate MUST NOT appear more than once in a prospective
+// certification path."
+static embed_bool path_has(embed_word at)
+{
+    for (embed_word k = 0u; k < s_path.count; k++)
+    {
+        if (s_path.at[k] == at)
+        {
+            return EMBED_TRUE;
+        }
+    }
+    return EMBED_FALSE;
+}
+
+// The link from @p cert to @p issuer holds. The names come first, because a signature check is slow.
+static embed_bool path_link(embed_u8 *work, const X509PathArgs *args, const X509Cert *cert, const X509Cert *issuer)
+{
+    if (!name_eq(&cert->issuer, &issuer->subject))
+    {
+        return EMBED_FALSE;
+    }
+    if (s_path.checks == PROTOCORE_X509_PATH_CHECKS)
+    {
+        s_path.why = PROTOCORE_X509_ERR_PATH_CHECKS;
+        return EMBED_FALSE;
+    }
+    s_path.checks++;
+    X509VerifyV.link_args = (X509LinkArgs){.cert = cert, .issuer = issuer};
+    X509VerifyV.time_args = (X509TimeArgs){.cert = cert, .now = args->now};
+    X509VerifyV.issuer_args = (X509IssuerArgs){.issuer = issuer, .depth = s_path.below};
+    protocore_x509_verify_link(work);
+    // The first link that fails gives the reason. A link that holds is no reason, because the path can still end.
+    if (!X509VerifyV.ok && s_path.why == PROTOCORE_X509_ERR_ISSUER_NAME)
+    {
+        s_path.why = X509VerifyV.status;
+    }
+    return X509VerifyV.ok;
+}
+
+// Put one more certificate on the path: the first of the list from @p from that signed @p cert.
+static embed_bool path_extend(embed_u8 *work, const X509PathArgs *args, const X509Cert *cert, embed_word from)
+{
+    if (s_path.count == PROTOCORE_X509_PATH_MAX)
+    {
+        return EMBED_FALSE;
+    }
+    X509Bytes der = {0};
+    embed_word next = 0u;
+    for (embed_word at = from; path_entry(args, at, &der, &next); at = next)
+    {
+        if (path_has(at) || !path_read(work, &der, &s_path.issuer) || !path_link(work, args, cert, &s_path.issuer))
+        {
+            continue;
+        }
+        s_path.at[s_path.count] = at;
+        s_path.count++;
+        s_path.top = s_path.issuer;
+        s_path.below += name_eq(&s_path.top.issuer, &s_path.top.subject) ? 0u : 1u;
+        return EMBED_TRUE;
+    }
+    return EMBED_FALSE;
+}
+
+// Take the last certificate off the path. The result is where the search for another one goes on in the list.
+static embed_word path_retreat(const embed_u8 *work, const X509PathArgs *args)
+{
+    X509Bytes der = {0};
+    embed_word next = 0u;
+    s_path.below -= name_eq(&s_path.top.issuer, &s_path.top.subject) ? 0u : 1u;
+    s_path.count--;
+    // Each entry on the path read well one time. Thus it does so again.
+    if (s_path.count != 0u)
+    {
+        (void)path_entry(args, s_path.at[s_path.count - 1u], &der, &next);
+        (void)path_read(work, &der, &s_path.top);
+    }
+    (void)path_entry(args, s_path.at[s_path.count], &der, &next);
+    return next;
+}
+
+// RFC 8446 sec 4.4.2: "all implementations SHOULD be prepared to handle potentially extraneous certificates and
+// arbitrary orderings from any TLS version, with the exception of the end-entity certificate which MUST be first."
+//
+// The search goes up from the certificate, one link at a time. After each link it tries the anchor. A certificate that
+// goes no further comes off the path, and the search tries the next one of the list. Each link takes one of the
+// PROTOCORE_X509_PATH_CHECKS, thus the search ends.
+void protocore_x509_verify_path(embed_u8 *work)
+{
+    const X509PathArgs args = X509VerifyV.path_args;
+    if (args.cert == EMBED_NULL || args.anchor == EMBED_NULL)
+    {
+        verdict(PROTOCORE_X509_ERR_ARGS);
+        return;
+    }
+    s_path.count = 0u;
+    s_path.checks = 0u;
+    s_path.below = 0u;
+    s_path.why = PROTOCORE_X509_ERR_ISSUER_NAME;
+    embed_word from = 0u;
+    for (;;)
+    {
+        const X509Cert *const last = s_path.count == 0u ? args.cert : &s_path.top;
+        if (from == 0u && path_link(work, &args, last, args.anchor))
+        {
+            verdict(PROTOCORE_X509_OK);
+            return;
+        }
+        if (path_extend(work, &args, last, from))
+        {
+            from = 0u;
+            continue;
+        }
+        if (s_path.count == 0u)
+        {
+            verdict(s_path.why);
+            return;
+        }
+        from = path_retreat(work, &args);
+    }
+}
+#endif // PROTOCORE_ENABLE_X509
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.
 /** @brief The operands and the outcome. */

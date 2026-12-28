@@ -498,7 +498,7 @@ void test_a_server_with_another_key_gets_no_request(void)
     TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_TLS, get(ORIGIN "/secret", "HTTP/1.1 200 OK\r\n\r\n"));
     TEST_ASSERT_EQUAL_size_t(0u, g_request_length);
     TlsClient.alert(protocore_tls_client_span());
-    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_HANDSHAKE_FAILURE, TlsClientV.alert);
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_CERTIFICATE_UNKNOWN, TlsClientV.alert);
 }
 
 static void server_presents_certificate(void)
@@ -525,7 +525,7 @@ void test_a_certificate_for_another_name_ends_the_connection(void)
     trust_ca(X509_CA_ED25519_DER, EMBED_SIZEOF(X509_CA_ED25519_DER));
     server_presents_certificate();
     TEST_ASSERT_FALSE(dial("other.example", &cid));
-    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_HANDSHAKE_FAILURE, alert_after_close(cid));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_CERTIFICATE_UNKNOWN, alert_after_close(cid));
 }
 
 void test_a_certificate_out_of_its_time_ends_the_connection(void)
@@ -535,7 +535,7 @@ void test_a_certificate_out_of_its_time_ends_the_connection(void)
     server_presents_certificate();
     g_now = X509_ED25519_NOT_AFTER + 60u;
     TEST_ASSERT_FALSE(dial(LEAF_HOST, &cid));
-    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_HANDSHAKE_FAILURE, alert_after_close(cid));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_CERTIFICATE_EXPIRED, alert_after_close(cid));
 }
 
 // RFC 9110 sec 4.3.4: "if the host is a literal IP address (Section 4.3.5), the reference identity is an IP-ID". The
@@ -546,7 +546,7 @@ void test_a_certificate_with_no_address_does_not_speak_for_one(void)
     trust_ca(X509_CA_ED25519_DER, EMBED_SIZEOF(X509_CA_ED25519_DER));
     server_presents_certificate();
     TEST_ASSERT_FALSE(dial(SERVER, &cid));
-    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_HANDSHAKE_FAILURE, alert_after_close(cid));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_CERTIFICATE_UNKNOWN, alert_after_close(cid));
 }
 
 // RFC 6066 sec 3: "Literal IPv4 and IPv6 addresses are not permitted in "HostName"."

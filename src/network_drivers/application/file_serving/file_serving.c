@@ -227,50 +227,38 @@ static embed_bool inm_matches(const char *inm, const char *etag)
 {
     // The HTTP/1.x byte parser removes the OWS at the start. A semantic ingress (HTTP/2 / HTTP/3) does NOT, because it
     // gives HPACK/QPACK-decoded values as they are. Thus a `if-none-match: <SP>"abc"` gets here with its whitespace.
-    while (*inm == ' ' || *inm == '\t')
-    {
-        inm++;
-    }
-    if (inm[0] == '*')
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = inm, .cap = MAX_VAL_LEN);
+    embed_word at = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = inm, .cap = whole, .other = " \t", .other_cap = 3u);
+    if (inm[at] == '*')
     {
         return EMBED_TRUE; // "*" matches the current representation
     }
-    embed_word etlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = etag, .cap = FILE_ETAG_MAX);
-    const char *p = inm;
-    while (*p)
+    const embed_word etlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = etag, .cap = FILE_ETAG_MAX);
+    while (at < whole)
     {
-        while (*p == ' ' || *p == '\t' || *p == ',')
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = inm + at, .cap = whole - at, .other = " \t,",
+                         .other_cap = 4u);
+        if (at + 1u < whole && inm[at] == 'W' && inm[at + 1u] == '/') // weak validator: ignore the W/ prefix
         {
-            p++;
+            at += 2u;
         }
-        // At the end of the text the tag is empty and matches nothing. The comma search then finds no comma and stops.
-        const char *tag = p;
-        if (tag[0] == 'W' && tag[1] == '/') // weak validator: ignore the W/ prefix
+        // An opaque-tag can have a comma in it (RFC 9110 sec 8.8.3). Thus a tag ends at its quote, and not at a comma.
+        if (at < whole && inm[at] == '"')
         {
-            tag += 2;
-        }
-        if (tag[0] == '"')
-        {
-            const char *end =
-                EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tag + 1,
-                           .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tag + 1, .cap = MAX_VAL_LEN) + 1u,
-                           .other = "\"", .other_cap = EMBED_SIZEOF("\""), .ci = EMBED_FALSE);
-            if (end && (embed_word)(end - tag + 1) == etlen &&
-                EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = tag, .other = etag, .cap = etlen, .ci = EMBED_FALSE) ==
-                    etlen)
+            const embed_word text = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = inm + at + 1u,
+                                               .cap = whole - at - 1u, .other = "\"", .other_cap = 2u);
+            const embed_bool closed = (embed_bool)(at + 1u + text < whole);
+            const embed_word tag = text + (closed ? 2u : 1u);
+            if (closed && tag == etlen &&
+                EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = inm + at, .other = etag, .cap = etlen,
+                           .ci = EMBED_FALSE) == etlen)
             {
                 return EMBED_TRUE;
             }
+            at += tag;
         }
-        const char *comma =
-            EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = p,
-                       .cap = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = MAX_VAL_LEN) + 1u, .other = ",",
-                       .other_cap = EMBED_SIZEOF(","), .ci = EMBED_FALSE);
-        if (!comma)
-        {
-            break;
-        }
-        p = comma + 1;
+        at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = inm + at, .cap = whole - at, .other = ",",
+                         .other_cap = 2u);
     }
     return EMBED_FALSE;
 }

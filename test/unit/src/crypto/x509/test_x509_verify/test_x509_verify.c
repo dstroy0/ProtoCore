@@ -16,6 +16,8 @@
 #include "crypto/x509/x509/x509.h" // X509.parse: the fixtures are built by parsing real DER
 #include "crypto/x509/x509_verify/x509_verify.h"
 #include "memoria_operor/memoria_operor.h"
+#include "src/crypto/asymmetric/ed25519.h"
+#include "x509_build.h"
 #include "x509_fixture.h"
 
 #include <unity.h>
@@ -477,9 +479,9 @@ void test_an_rsa_key_or_signature_that_is_malformed_is_refused(void)
     TEST_ASSERT_TRUE(load(&g_ca, X509_CA_RSA_DER, EMBED_SIZEOF(X509_CA_RSA_DER)));
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_SIG_MALFORMED, judged(PROTOCORE_X509_SIG_RSA_SHA256, PROTOCORE_X509_KEY_RSA,
                                                                g_ca.key.p, g_ca.key.len, sig, EMBED_SIZEOF(sig) - 1u));
-    static const protocore_x509_sig_alg SCHEME[3] = {PROTOCORE_X509_SIG_RSA_SHA256, PROTOCORE_X509_SIG_RSA_SHA512,
-                                                     PROTOCORE_X509_SIG_RSA_PSS};
-    for (embed_word k = 0u; k < 3u; k++)
+    static const protocore_x509_sig_alg SCHEME[4] = {PROTOCORE_X509_SIG_RSA_SHA256, PROTOCORE_X509_SIG_RSA_SHA384,
+                                                     PROTOCORE_X509_SIG_RSA_SHA512, PROTOCORE_X509_SIG_RSA_PSS};
+    for (embed_word k = 0u; k < 4u; k++)
     {
         TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_BAD_SIGNATURE,
                           judged(SCHEME[k], PROTOCORE_X509_KEY_RSA, g_ca.key.p, g_ca.key.len, sig, EMBED_SIZEOF(sig)));
@@ -495,5 +497,276 @@ void test_a_key_of_another_length_or_scheme_is_refused(void)
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_KEY_MALFORMED,
                       judged(PROTOCORE_X509_SIG_ED25519, PROTOCORE_X509_KEY_ED25519, OCTETS, 32u, OCTETS, 63u));
     TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ALG_UNSUPPORTED,
-                      judged(PROTOCORE_X509_SIG_RSA_SHA384, PROTOCORE_X509_KEY_RSA, OCTETS, 32u, OCTETS, 64u));
+                      judged(PROTOCORE_X509_SIG_ECDSA_SHA384, PROTOCORE_X509_KEY_EC_P256, OCTETS, 32u, OCTETS, 64u));
+}
+
+// ---------------------------------------------------------------------------
+// sec 6.1: the path from a certificate to the anchor
+//
+// Each certificate here has a one-letter name and a one-letter key. The letter fills the Ed25519 seed. Thus a case
+// signs each certificate itself. It can take one thing away: a link, an order, a key, a time or a right to sign.
+// ---------------------------------------------------------------------------
+
+#define NOT_A_CA (-2)
+#define NO_LIMIT (-1)
+
+/** @brief One certificate of a case. */
+typedef struct
+{
+    char name;     ///< its subject
+    char key;      ///< the key that it carries
+    char issuer;   ///< the name that signed it
+    char signer;   ///< the key that signed it
+    int path_len;  ///< its pathLenConstraint, NO_LIMIT or NOT_A_CA
+    embed_u8 year; ///< the last digit of the year 203x of its notAfter, or 0 for one that ended in 2020
+} Made;
+
+static embed_u8 g_der[2][X509_BUILD_MAX]; // the leaf and the anchor
+static embed_u8 g_list[8192];
+static embed_word g_list_len;
+
+static void seed_of(char key, embed_u8 seed[32])
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = seed, .val = (embed_u8)key, .bytes = 32u);
+}
+
+// Write the certificate of @p made to @p out. The count of its octets.
+static embed_word make(embed_u8 *out, const Made *made)
+{
+    static embed_u8 subject[EMBED_SIZEOF(X509_BUILD_NAME)];
+    static embed_u8 issuer[EMBED_SIZEOF(X509_BUILD_NAME)];
+    static embed_u8 spki[EMBED_SIZEOF(X509_BUILD_SPKI)];
+    static embed_u8 validity[EMBED_SIZEOF(X509_BUILD_VALIDITY)];
+    static embed_u8 tail[64];
+    static embed_u8 tbs[X509_BUILD_MAX];
+    static embed_u8 sig[3u + 64u] = {0x03, 0x41, 0x00};
+    embed_u8 seed[32];
+    embed_u8 *const work = protocore_x509_verify_span();
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = subject, .src = X509_BUILD_NAME, .bytes = EMBED_SIZEOF(subject));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = issuer, .src = X509_BUILD_NAME, .bytes = EMBED_SIZEOF(issuer));
+    subject[EMBED_SIZEOF(subject) - 1u] = (embed_u8)made->name;
+    issuer[EMBED_SIZEOF(issuer) - 1u] = (embed_u8)made->issuer;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki, .src = X509_BUILD_SPKI, .bytes = EMBED_SIZEOF(spki));
+    seed_of(made->key, seed);
+    ed25519.public_key(work, seed, spki + 12u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = validity, .src = X509_BUILD_VALIDITY, .bytes = EMBED_SIZEOF(validity));
+    // The two years are at octets 4 and 19: "260101000000Z", then "360101000000Z"
+    validity[4] = (embed_u8)(made->year == 0u ? '1' : '2');
+    validity[19] = (embed_u8)(made->year == 0u ? '2' : '3');
+    validity[20] = (embed_u8)('0' + made->year);
+
+    embed_word tail_len = 0u;
+    if (made->path_len != NOT_A_CA)
+    {
+        const embed_u8 limit[8] = {0x30, 0x06, 0x01, 0x01, 0xFF, 0x02, 0x01, (embed_u8)made->path_len};
+        const embed_u8 open[5] = {0x30, 0x03, 0x01, 0x01, 0xFF};
+        const embed_bool limited = (embed_bool)(made->path_len != NO_LIMIT);
+        tail_len = x509_extension(tail, 0x13u, EMBED_TRUE, limited ? limit : open,
+                                  limited ? EMBED_SIZEOF(limit) : EMBED_SIZEOF(open));
+        tail_len = x509_extensions(tail, tail, tail_len);
+    }
+    X509Parts parts = x509_parts();
+    parts.part[X509_PART_SUBJECT].p = subject;
+    parts.part[X509_PART_ISSUER].p = issuer;
+    parts.part[X509_PART_SPKI].p = spki;
+    parts.part[X509_PART_VALIDITY].p = validity;
+    parts.part[X509_PART_TAIL] = (X509Bytes){.p = tail, .len = tail_len};
+    parts.part[X509_PART_SIG] = (X509Bytes){.p = sig, .len = EMBED_SIZEOF(sig)};
+    const embed_word tbs_len = x509_tbs(tbs, &parts);
+    seed_of(made->signer, seed);
+    ed25519.sign(work, seed, tbs, tbs_len, sig + 3u);
+    return x509_build(out, &parts);
+}
+
+// Put one CertificateEntry behind the list (RFC 8446 sec 4.4.2), with an extension of @p extension octets.
+static void list_add(const embed_u8 *der, embed_word len, embed_u8 extension)
+{
+    TEST_ASSERT_LESS_THAN_size_t(EMBED_SIZEOF(g_list), g_list_len + len + 5u + extension);
+    // Explicit casts take the length one octet at a time
+    g_list[g_list_len] = 0u;
+    g_list[g_list_len + 1u] = (embed_u8)(len >> 8);
+    g_list[g_list_len + 2u] = (embed_u8)len;
+    if (len != 0u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_list + g_list_len + 3u, .src = der, .bytes = len);
+    }
+    g_list[g_list_len + 3u + len] = 0u;
+    g_list[g_list_len + 4u + len] = extension;
+    g_list_len += 5u + len + extension;
+}
+
+static void list_of(const Made *made, embed_word count)
+{
+    static embed_u8 der[X509_BUILD_MAX];
+    g_list_len = 0u;
+    for (embed_word k = 0u; k < count; k++)
+    {
+        list_add(der, make(der, &made[k]), (embed_u8)k);
+    }
+}
+
+// The verdict on a path from @p leaf to @p anchor through the list.
+static protocore_x509_status path_of(const Made *leaf, const Made *anchor)
+{
+    TEST_ASSERT_TRUE(load(&g_leaf, g_der[0], make(g_der[0], leaf)));
+    TEST_ASSERT_TRUE(load(&g_ca, g_der[1], make(g_der[1], anchor)));
+    X509VerifyV.path_args =
+        (X509PathArgs){.cert = &g_leaf, .anchor = &g_ca, .list = g_list, .list_len = g_list_len, .now = inside()};
+    X509Verify.path(protocore_x509_verify_span());
+    TEST_ASSERT_EQUAL(X509VerifyV.status == PROTOCORE_X509_OK, X509VerifyV.ok);
+    return X509VerifyV.status;
+}
+
+static const Made ROOT = {'R', 'R', 'R', 'R', NO_LIMIT, 6u};
+static const Made LEAF_OF_B = {'L', 'L', 'B', 'B', NOT_A_CA, 6u};
+static const Made B_OF_A = {'B', 'B', 'A', 'A', NO_LIMIT, 6u};
+static const Made A_OF_R = {'A', 'A', 'R', 'R', NO_LIMIT, 6u};
+
+void test_a_path_goes_through_the_certificates_between(void)
+{
+    const Made leaf_of_root = {'L', 'L', 'R', 'R', NOT_A_CA, 6u};
+    g_list_len = 0u;
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_OK, path_of(&leaf_of_root, &ROOT));
+    const Made in_order[] = {B_OF_A, A_OF_R};
+    list_of(in_order, 2u);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT));
+    // The CA that this device trusts can be one of the CAs between
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &B_OF_A));
+}
+
+// RFC 8446 sec 4.4.2: "all implementations SHOULD be prepared to handle potentially extraneous certificates and
+// arbitrary orderings from any TLS version".
+void test_rfc8446_the_order_and_other_certificates_do_not_matter(void)
+{
+    static const embed_u8 RUBBISH[] = {0x30, 0x01, 0x00};
+    static embed_u8 der[X509_BUILD_MAX];
+    const Made other = {'X', 'X', 'Y', 'Y', NO_LIMIT, 6u};
+    g_list_len = 0u;
+    list_add(der, make(der, &other), 3u);
+    list_add(der, make(der, &A_OF_R), 0u);
+    list_add(RUBBISH, EMBED_SIZEOF(RUBBISH), 0u);
+    list_add(der, make(der, &ROOT), 0u);
+    list_add(der, make(der, &B_OF_A), 0u);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT));
+}
+
+// Two CAs signed B. The first one leads to no CA that this device trusts.
+void test_a_path_that_ends_early_gives_way_to_another_one(void)
+{
+    const Made both[] = {{'B', 'B', 'Z', 'Z', NO_LIMIT, 6u}, {'Z', 'Z', 'Y', 'Y', NO_LIMIT, 6u}, B_OF_A, A_OF_R};
+    list_of(both, 4u);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT));
+}
+
+void test_a_path_with_a_missing_certificate_is_refused(void)
+{
+    list_of(&B_OF_A, 1u);
+    TEST_ASSERT_NOT_EQUAL(PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT));
+    list_of(&A_OF_R, 1u);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ISSUER_NAME, path_of(&LEAF_OF_B, &ROOT));
+    // An entry that goes past the end of the list ends it
+    const Made in_order[] = {B_OF_A, A_OF_R};
+    list_of(in_order, 2u);
+    g_list_len--;
+    TEST_ASSERT_NOT_EQUAL(PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT));
+    g_list_len = 6u;
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ISSUER_NAME, path_of(&LEAF_OF_B, &ROOT));
+}
+
+// Each link of the path has the rules of sec 6.1.3 and sec 6.1.4, and not the last one alone.
+void test_each_link_of_a_path_must_hold(void)
+{
+    Made list[] = {B_OF_A, A_OF_R};
+    list[0].path_len = NOT_A_CA;
+    list_of(list, 2u);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_NOT_A_CA, path_of(&LEAF_OF_B, &ROOT));
+    list[0] = B_OF_A;
+    list[0].signer = 'Q';
+    list_of(list, 2u);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_BAD_SIGNATURE, path_of(&LEAF_OF_B, &ROOT));
+    list[0] = B_OF_A;
+    list[0].year = 0u;
+    list_of(list, 2u);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_EXPIRED, path_of(&LEAF_OF_B, &ROOT));
+    list[0] = B_OF_A;
+    list[1].signer = 'Q';
+    list_of(list, 2u);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_BAD_SIGNATURE, path_of(&LEAF_OF_B, &ROOT));
+}
+
+// RFC 5280 sec 4.2.1.9: "it gives the maximum number of non-self-issued intermediate certificates that may follow this
+// certificate in a valid certification path."
+void test_rfc5280_a_path_length_counts_the_certificates_below(void)
+{
+    Made list[] = {B_OF_A, A_OF_R};
+    Made root = ROOT;
+    list[1].path_len = 0;
+    list_of(list, 2u);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_PATH_LEN, path_of(&LEAF_OF_B, &ROOT));
+    list[1].path_len = 1;
+    list_of(list, 2u);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT));
+    root.path_len = 1;
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_PATH_LEN, path_of(&LEAF_OF_B, &root));
+    root.path_len = 2;
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &root));
+
+    // A has a new key, and its old key signed the certificate for it. The two names of that certificate are the same.
+    const Made new_key[] = {{'A', 'a', 'A', 'A', NO_LIMIT, 6u}, {'A', 'A', 'R', 'R', 0, 6u}};
+    const Made leaf = {'L', 'L', 'A', 'a', NOT_A_CA, 6u};
+    list_of(new_key, 2u);
+    root.path_len = 1;
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_OK, path_of(&leaf, &root));
+    root.path_len = 0;
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_PATH_LEN, path_of(&leaf, &root));
+}
+
+void test_a_path_has_a_limit_of_certificates_and_of_checks(void)
+{
+    // The certificates 'a', 'b' and so on: each one signed the one ahead of it, and the root signed the last
+    Made list[PROTOCORE_X509_PATH_MAX + 1u];
+    for (embed_word k = 0u; k <= PROTOCORE_X509_PATH_MAX; k++)
+    {
+        const char name = (char)('a' + (char)k);
+        const char above = (char)(name + 1);
+        list[k] = (Made){name, name, above, above, NO_LIMIT, 6u};
+    }
+    const Made leaf = {'L', 'L', 'a', 'a', NOT_A_CA, 6u};
+    list_of(list, PROTOCORE_X509_PATH_MAX + 1u);
+    const char last = (char)('a' + PROTOCORE_X509_PATH_MAX);
+    const Made in_reach = {last, last, last, last, NO_LIMIT, 6u};
+    const Made too_far = {(char)(last + 1), (char)(last + 1), 'R', 'R', NO_LIMIT, 6u};
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_OK, path_of(&leaf, &in_reach));
+    TEST_ASSERT_NOT_EQUAL(PROTOCORE_X509_OK, path_of(&leaf, &too_far));
+
+    // Many certificates have the right name and a wrong key. The search ends before it comes to the good one.
+    Made many[PROTOCORE_X509_PATH_CHECKS + 1u];
+    for (embed_word k = 0u; k < PROTOCORE_X509_PATH_CHECKS; k++)
+    {
+        many[k] = (Made){'A', 'Q', 'R', 'R', NO_LIMIT, 6u};
+    }
+    many[PROTOCORE_X509_PATH_CHECKS] = A_OF_R;
+    const Made leaf_of_a = {'L', 'L', 'A', 'A', NOT_A_CA, 6u};
+    list_of(many, PROTOCORE_X509_PATH_CHECKS + 1u);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_PATH_CHECKS, path_of(&leaf_of_a, &ROOT));
+    list_of(many + 2u, PROTOCORE_X509_PATH_CHECKS - 1u);
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_OK, path_of(&leaf_of_a, &ROOT));
+}
+
+// Two certificates that signed each other are no way to the anchor, and the search does not go round.
+void test_a_ring_of_certificates_ends(void)
+{
+    const Made ring[] = {B_OF_A, {'A', 'A', 'B', 'B', NO_LIMIT, 6u}};
+    list_of(ring, 2u);
+    TEST_ASSERT_NOT_EQUAL(PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT));
+}
+
+void test_a_path_needs_both_of_its_ends(void)
+{
+    X509VerifyV.path_args = (X509PathArgs){.anchor = &g_ca};
+    X509Verify.path(protocore_x509_verify_span());
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ARGS, X509VerifyV.status);
+    X509VerifyV.path_args = (X509PathArgs){.cert = &g_leaf};
+    X509Verify.path(protocore_x509_verify_span());
+    TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ARGS, X509VerifyV.status);
 }

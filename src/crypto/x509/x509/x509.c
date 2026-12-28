@@ -44,6 +44,7 @@ static const embed_u8 OID_ED25519[] = {0x2B, 0x65, 0x70};
 static const embed_u8 OID_KEY_USAGE[] = {0x55, 0x1D, 0x0F};         // { id-ce 15 }
 static const embed_u8 OID_SUBJECT_ALT_NAME[] = {0x55, 0x1D, 0x11};  // { id-ce 17 }
 static const embed_u8 OID_BASIC_CONSTRAINTS[] = {0x55, 0x1D, 0x13}; // { id-ce 19 }
+static const embed_u8 OID_NAME_CONSTRAINTS[] = {0x55, 0x1D, 0x1E};  // { id-ce 30 }
 static const embed_u8 OID_EXT_KEY_USAGE[] = {0x55, 0x1D, 0x25};     // { id-ce 37 }
 
 // RFC 5280 sec 4.2.1.12: anyExtendedKeyUsage is { id-ce 37 0 }, and id-kp-serverAuth is 1.3.6.1.5.5.7.3.1.
@@ -338,6 +339,12 @@ static embed_bool extension_read(const embed_u8 *work, const embed_u8 *der, embe
         const embed_bool first = (embed_bool)(out->san.p == EMBED_NULL);
         out->san = value;
         return first;
+    }
+    // sec 4.2.1.10: a CA gives a limit to the names below it. This profile does not compare names with such a limit.
+    // Thus it refuses the certificate, and a mark that is not critical does not change that.
+    if (oid_is(work, der, end, oid_pos, OID_NAME_CONSTRAINTS, EMBED_SIZEOF(OID_NAME_CONSTRAINTS)))
+    {
+        return EMBED_FALSE;
     }
     return (embed_bool)!critical;
 }

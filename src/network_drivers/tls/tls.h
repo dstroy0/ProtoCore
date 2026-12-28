@@ -96,7 +96,7 @@ typedef struct
     // the client authenticates the peer by certificate. That is the chain to this anchor, and a match of @c hostname by
     // RFC 9525. The client then does not read @c peer_pub. When it is null, the client authenticates the peer by raw
     // public key against @c peer_pub. That is the default of this arm.
-    const embed_u8 *ca_der; ///< one DER trust anchor, or EMBED_NULL
+    const embed_u8 *ca_der; ///< one DER trust anchor, or EMBED_NULL. A path of CAs can go down from it
     embed_word ca_len;      ///< its length
     embed_u64 now;          ///< Seconds since the POSIX epoch, for the validity window (sec 6.1.3 (a)(2)).
     // Server: the DER certificate to present instead of a raw public key. @c ed25519_seed still

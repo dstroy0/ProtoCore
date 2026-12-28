@@ -60,11 +60,14 @@ EMBED_BEGIN_DECLS
 #define TLS_GROUP_X25519MLKEM768 0x11ec ///< PQ/T hybrid group (ML-KEM-768 + X25519), when PROTOCORE_ENABLE_PQC_KEX
 #define TLS_SIG_ED25519 0x0807          ///< the one signature scheme we produce
 
-// SignatureScheme code points that a CertificateVerify can carry (RFC 8446 sec 4.2.3). The
-// RSASSA-PKCS1-v1_5 values are not here, by design. Sec 4.2.3 says they "refer solely to signatures
-// which appear in certificates ... and are not defined for use in signed TLS handshake messages".
+// The SignatureScheme code points of RFC 8446 sec 4.2.3. A CertificateVerify can have the first two and Ed25519. It
+// cannot have the RSASSA-PKCS1-v1_5 values. Sec 4.2.3 says they "refer solely to signatures which appear in
+// certificates ... and are not defined for use in signed TLS handshake messages".
 #define TLS_SIG_ECDSA_SECP256R1_SHA256 0x0403 ///< ECDSA over P-256 with SHA-256
 #define TLS_SIG_RSA_PSS_RSAE_SHA256 0x0804    ///< RSASSA-PSS with an rsaEncryption key
+#define PROTOCORE_TLS_PKCS1_SHA256 0x0401     ///< RSASSA-PKCS1-v1_5, for the signature in a certificate alone
+#define PROTOCORE_TLS_PKCS1_SHA384 0x0501     ///< likewise, with SHA-384
+#define PROTOCORE_TLS_PKCS1_SHA512 0x0601     ///< likewise, with SHA-512
 #define TLS_CERT_TYPE_X509 0                  ///< RFC 7250 CertificateType: X.509 (IANA "TLS Certificate Types" 0)
 #define TLS_CERT_TYPE_RAW_PUBLIC_KEY                                                                                   \
     2                          ///< RFC 7250 CertificateType: RawPublicKey (IANA 2), when PROTOCORE_ENABLE_TLS_RPK
@@ -151,8 +154,12 @@ typedef enum
     TLS_ALERT_BAD_RECORD_MAC = 20,
     TLS_ALERT_RECORD_OVERFLOW = 22,
     TLS_ALERT_HANDSHAKE_FAILURE = 40,
+    TLS_ALERT_BAD_CERTIFICATE = 42,
     TLS_ALERT_UNSUPPORTED_CERTIFICATE = 43,
+    TLS_ALERT_CERTIFICATE_EXPIRED = 45,
+    TLS_ALERT_CERTIFICATE_UNKNOWN = 46,
     TLS_ALERT_ILLEGAL_PARAMETER = 47,
+    TLS_ALERT_UNKNOWN_CA = 48,
     TLS_ALERT_DECODE_ERROR = 50,
     TLS_ALERT_DECRYPT_ERROR = 51,
     TLS_ALERT_PROTOCOL_VERSION = 70,
@@ -218,6 +225,7 @@ typedef struct
     const embed_u8 *cookie;
     embed_word cookie_len;
     embed_bool rpk_server_cert;
+    embed_bool x509_server_cert; ///< the server can present an X.509 certificate of each key type of this build
     embed_bool dtls;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     // A PSK to offer. When the caller gives one, the hello ends with psk_key_exchange_modes and
@@ -231,13 +239,15 @@ typedef struct
 #endif
 } Tls13MsgBuildClientHelloArgs;
 
-/** @brief What parse_certificate takes: msg, len, cert, cert_len. */
+/** @brief What parse_certificate takes: msg, len, cert, cert_len. It gives rest and rest_len. */
 typedef struct
 {
     const embed_u8 *msg;
     embed_word len;
     const embed_u8 **cert;
     embed_word *cert_len;
+    const embed_u8 *rest; ///< the CertificateEntry values behind the first one. Each of them is whole
+    embed_word rest_len;  ///< their octets, 0 when the first one is alone
 } Tls13MsgParseCertificateArgs;
 
 /** @brief What parse_cert_verify takes: msg, len, scheme, sig, sig_len. */

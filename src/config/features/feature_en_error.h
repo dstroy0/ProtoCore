@@ -602,13 +602,12 @@
 // The subjectPublicKey of the peer, kept from its Certificate to the CertificateVerify that it checks. The next
 // handshake message uses the message buffer of the certificate again. Thus a view over that buffer dangles.
 //
-// An RSA-2048
-// RSAPublicKey SEQUENCE is a little over 256 octets, a P-256 point 65 and an Ed25519 key 32. Thus this covers the
-// widest and the header naming its algorithm and length. Only the client role checks a CertificateVerify. Thus a
-// build without it holds no such key.
+// An RSAPublicKey SEQUENCE is a little over its modulus, a P-256 point is 65 octets and an Ed25519 key 32. Thus this
+// covers the widest key of IDEMIP_RSA_BITS_MAX, and the header that names its algorithm and length. Only the client
+// role checks a CertificateVerify. Thus a build without it holds no such key.
 #ifndef PROTOCORE_TLS_CONN_PEERKEY_CAP
 #if PROTOCORE_ENABLE_TLS_CLIENT
-#define PROTOCORE_TLS_CONN_PEERKEY_CAP 320
+#define PROTOCORE_TLS_CONN_PEERKEY_CAP (IDEMIP_RSA_BITS_MAX / 8u + 64u)
 #else
 #define PROTOCORE_TLS_CONN_PEERKEY_CAP 0
 #endif
@@ -1421,6 +1420,9 @@ EMBED_STATIC_ASSERT(EMBED_SIZEOF(protocore_if_kind) == 1,
 #if PROTOCORE_ENABLE_TLS_CLIENT && PROTOCORE_ENABLE_TCP_CLIENT &&                                                      \
     (PROTOCORE_TLS_CLIENT_SESSIONS < 1 || PROTOCORE_TLS_CLIENT_SESSIONS > MAX_TLS_CONNS)
 #error "ProtoCore: PROTOCORE_TLS_CLIENT_SESSIONS must be 1 to MAX_TLS_CONNS"
+#endif
+#if PROTOCORE_ENABLE_X509 && (PROTOCORE_X509_PATH_MAX < 1 || PROTOCORE_X509_PATH_CHECKS < 1)
+#error "ProtoCore: PROTOCORE_X509_PATH_MAX and PROTOCORE_X509_PATH_CHECKS must be 1 or more"
 #endif
 
 // Session resumption (RFC 8446 sec 4.6.1) is a part of the portable TLS 1.3 arm, and AES-256-GCM seals its

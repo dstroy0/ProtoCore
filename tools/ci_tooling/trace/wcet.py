@@ -870,18 +870,25 @@ def register_text(values, reasons, head):
 
 
 def host_objects(build, out):
-    """({path: object}, {path: the words of its compile}, what does not compile), with the most features on."""
-    listing = check_libc.run(["ninja", "-C", build, "-t", "commands"], None) or ""
-    lines = {}
+    """({path: object}, {path: the words of its compile}, what does not compile), with the most features on.
 
-    def features(line):
+    The features that the source tests come first. A compile without one of them has no code for it, and the table then
+    has no row for an entry behind it."""
+    listing = check_libc.run(["ninja", "-C", build, "-t", "commands"], None) or ""
+    lines, tested = {}, {}
+
+    def features(path, line):
         """The order of two compiles of one source, which does not depend on the folder of the tree."""
-        return len(re.findall(r" -D", line)), line.replace(matrix.ROOT.replace(os.sep, "/"), "")
+        if path not in tested:
+            with open(os.path.join(matrix.ROOT, path), encoding="utf-8") as source:
+                tested[path] = set(re.findall(r"\bPROTOCORE_ENABLE_\w+", source.read()))
+        on = len(tested[path] & set(re.findall(r"-D(\w+)=1\b", line)))
+        return on, len(re.findall(r" -D", line)), line.replace(matrix.ROOT.replace(os.sep, "/"), "")
 
     for line in listing.splitlines():
         found = re.search(r" -c (\S+\.c)$", line)
         path = ours(found.group(1), matrix.ROOT) if found else None
-        if path and (path not in lines or features(line) > features(lines[path])):
+        if path and (path not in lines or features(path, line) > features(path, lines[path])):
             lines[path] = line
     folder = os.path.join(out, "wcet")
     os.makedirs(folder, exist_ok=True)

@@ -389,24 +389,19 @@ void protocore_http_conn_has_token(embed_u8 *work)
         return;
     }
     const char *token = HttpConnV.hdr_args.token;
-    embed_word tlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = token, .cap = 32);
-    const char *p = HttpConnV.hdr_args.hdr;
-    while (*p)
+    const embed_word tlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = token, .cap = 32);
+    const char *const text = HttpConnV.hdr_args.hdr;
+    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MAX_VAL_LEN);
+    embed_word at = 0u;
+    while (at < whole)
     {
-        while (*p == ' ' || *p == ',' || *p == '\t')
-        {
-            p++;
-        }
-        const char *start = p;
-        while (*p && *p != ',')
-        {
-            p++;
-        }
-        embed_word len = (embed_word)(p - start);
-        while (len && (start[len - 1] == ' ' || start[len - 1] == '\t'))
-        {
-            len--;
-        }
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = whole - at, .other = " ,\t",
+                         .other_cap = 4u);
+        const char *const start = text + at;
+        const embed_word item = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = start, .cap = whole - at,
+                                           .other = ",", .other_cap = 2u);
+        const embed_word len = item - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = start, .cap = item,
+                                                 .other = " \t", .other_cap = 3u);
         // The element is a slice of the header value, and not its own string. Thus it has no terminator to measure
         // against. The trimmed length is the bound. The length test above it stops a match of a longer token on its
         // prefix.
@@ -416,10 +411,7 @@ void protocore_http_conn_has_token(embed_u8 *work)
             HttpConnV.ok = EMBED_TRUE;
             return;
         }
-        if (*p == ',')
-        {
-            p++;
-        }
+        at += item;
     }
 }
 #endif // PROTOCORE_ENABLE_KEEPALIVE || PROTOCORE_ENABLE_WEBSOCKET

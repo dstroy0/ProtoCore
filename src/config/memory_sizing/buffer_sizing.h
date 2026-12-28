@@ -1090,6 +1090,24 @@
 #endif
 
 /**
+ * @brief The CA certificates that can be between a server certificate and the CA that this device trusts.
+ *
+ * A longer path fails, and the connection with it.
+ */
+#ifndef PROTOCORE_X509_PATH_MAX
+#define PROTOCORE_X509_PATH_MAX 3
+#endif
+
+/**
+ * @brief The signature checks that one search for a certification path can make.
+ *
+ * The server chooses the certificates that it sends. Thus this is the limit on the work that it can cause.
+ */
+#ifndef PROTOCORE_X509_PATH_CHECKS
+#define PROTOCORE_X509_PATH_CHECKS 8
+#endif
+
+/**
  * @brief The ticket_lifetime of a session ticket in seconds, and the time between two ticket keys.
  *
  * A ticket opens under the current key or the key before it. Thus a ticket stays valid for at most

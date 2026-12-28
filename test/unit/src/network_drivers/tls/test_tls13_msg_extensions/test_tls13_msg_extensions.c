@@ -343,6 +343,25 @@ void test_a_certificate_message_that_ends_early_is_refused(void)
     TEST_ASSERT_FALSE(certificate_parses(LONG_EXTENSIONS, EMBED_SIZEOF(LONG_EXTENSIONS)));
 }
 
+// sec 4.4.2: the entries behind the first one. Each of them must be whole too.
+void test_a_certificate_message_gives_the_other_certificates(void)
+{
+    static const embed_u8 TWO[] = {0x00, 0x00, 0x00, 0x0E, 0x00, 0x00, 0x01, 0xAA, 0x00,
+                                   0x00, 0x00, 0x00, 0x02, 0xBB, 0xBC, 0x00, 0x01, 0xEE};
+    static const embed_u8 CUT[] = {0x00, 0x00, 0x00, 0x0D, 0x00, 0x00, 0x01, 0xAA, 0x00,
+                                   0x00, 0x00, 0x00, 0x02, 0xBB, 0xBC, 0x00, 0x01};
+    static const embed_u8 EMPTY[] = {0x00, 0x00, 0x00, 0x0B, 0x00, 0x00, 0x01, 0xAA,
+                                     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    static const embed_u8 ONE[] = {0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x01, 0xAA, 0x00, 0x00};
+    TEST_ASSERT_TRUE(certificate_parses(TWO, EMBED_SIZEOF(TWO)));
+    TEST_ASSERT_EQUAL_size_t(8u, Tls13MsgV.parse_certificate_args.rest_len);
+    TEST_ASSERT_EQUAL_MEMORY(TWO + 10u, Tls13MsgV.parse_certificate_args.rest, 8u);
+    TEST_ASSERT_FALSE(certificate_parses(CUT, EMBED_SIZEOF(CUT)));
+    TEST_ASSERT_FALSE(certificate_parses(EMPTY, EMBED_SIZEOF(EMPTY)));
+    TEST_ASSERT_TRUE(certificate_parses(ONE, EMBED_SIZEOF(ONE)));
+    TEST_ASSERT_EQUAL_size_t(0u, Tls13MsgV.parse_certificate_args.rest_len);
+}
+
 // sec 4.4.3 and sec 4.4.4: each body ends at the end of its last field.
 void test_a_signature_or_finished_of_another_length_is_refused(void)
 {
@@ -568,4 +587,35 @@ void test_a_client_hello_past_its_buffer_is_not_built(void)
     TEST_ASSERT_EQUAL_size_t(whole, client_builds(whole, 16u));
     // The extension of the cookie has 6 octets around it
     TEST_ASSERT_EQUAL_size_t(whole - 22u, client_builds(EMBED_SIZEOF(g_message), 0u));
+}
+
+// RFC 8446 sec 4.2.3: "If no "signature_algorithms_cert" extension is present, then the "signature_algorithms"
+// extension also applies to signatures appearing in certificates."
+void test_rfc8446_a_hello_offers_each_scheme_that_this_end_verifies(void)
+{
+    static const embed_u8 KEY_ALONE[] = {0x00, 0x0d, 0x00, 0x04, 0x00, 0x02, 0x08, 0x07};
+    static const embed_u8 CERTIFICATES[] = {0x00, 0x0d, 0x00, 0x0e, 0x00, 0x0c, 0x08, 0x07, 0x04,
+                                            0x03, 0x08, 0x04, 0x04, 0x01, 0x05, 0x01, 0x06, 0x01};
+    static const embed_u8 OCTETS[32] = {1u};
+    static embed_u8 hello[512];
+    for (embed_word k = 0u; k < 2u; k++)
+    {
+        const embed_u8 *const list = k == 0u ? KEY_ALONE : CERTIFICATES;
+        const embed_word length = k == 0u ? EMBED_SIZEOF(KEY_ALONE) : EMBED_SIZEOF(CERTIFICATES);
+        Tls13MsgV.build_client_hello_args =
+            (Tls13MsgBuildClientHelloArgs){.out = hello,
+                                           .cap = EMBED_SIZEOF(hello),
+                                           .random = OCTETS,
+                                           .share = OCTETS,
+                                           .share_len = 32u,
+                                           .group = TLS_GROUP_X25519,
+                                           .suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256,
+                                           .rpk_server_cert = (embed_bool)(k == 0u),
+                                           .x509_server_cert = (embed_bool)(k == 1u)};
+        Tls13Msg.build_client_hello(tls13_msg_work);
+        TEST_ASSERT_GREATER_THAN_size_t(length, Tls13MsgV.n);
+        // The extension comes after the header of 4, the fixed fields of 41, supported_versions and supported_groups
+        const embed_word at = 4u + 2u + 32u + 1u + 4u + 2u + 2u + 7u + 8u;
+        TEST_ASSERT_EQUAL_MEMORY(list, hello + at, length);
+    }
 }

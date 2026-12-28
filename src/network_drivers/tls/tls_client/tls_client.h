@@ -34,8 +34,10 @@ EMBED_BEGIN_DECLS
 /** @brief Which servers this device trusts. Each pointer must stay valid while the device opens connections. */
 typedef struct
 {
-    const embed_u8 *ca_der; ///< the DER certificate of the CA that signs the server certificates, or EMBED_NULL
-    embed_word ca_len;      ///< its length
+    /// The DER certificate of the CA that this device trusts, or EMBED_NULL. Other CAs can be between it and a server
+    /// (PROTOCORE_X509_PATH_MAX).
+    const embed_u8 *ca_der;
+    embed_word ca_len; ///< its length
     embed_u64 (*unix_time)(
         void);                ///< the seconds since the POSIX epoch now. A certificate needs it (RFC 5280 sec 4.1.2.5)
     const embed_u8 *peer_pub; ///< the 32-byte Ed25519 key of the one server, when there is no @c ca_der

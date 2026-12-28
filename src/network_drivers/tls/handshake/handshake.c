@@ -1164,6 +1164,30 @@ static embed_bool peer_key_keep(protocore_x509_key_alg alg, const embed_u8 *key,
     return EMBED_TRUE;
 }
 
+#if PROTOCORE_ENABLE_X509
+// The alert for a certificate that has no path to the anchor.
+//
+// RFC 8446 sec 4.4.2.2: "If the client cannot construct an acceptable chain using the provided certificates and decides
+// to abort the handshake, then it MUST abort the handshake with an appropriate certificate-related alert (by default,
+// "unsupported_certificate"; see Section 6.2 for more information)."
+static embed_u8 path_alert(protocore_x509_status why)
+{
+    switch (why)
+    {
+    case PROTOCORE_X509_ERR_ISSUER_NAME:
+        return TLS_ALERT_UNKNOWN_CA;
+    case PROTOCORE_X509_ERR_NOT_YET_VALID:
+    case PROTOCORE_X509_ERR_EXPIRED:
+        return TLS_ALERT_CERTIFICATE_EXPIRED;
+    case PROTOCORE_X509_ERR_BAD_SIGNATURE:
+    case PROTOCORE_X509_ERR_SIG_MALFORMED:
+        return TLS_ALERT_BAD_CERTIFICATE;
+    default:
+        return TLS_ALERT_UNSUPPORTED_CERTIFICATE;
+    }
+}
+#endif
+
 // The Certificate of the peer, by the credential that the configuration of this connection accepts. That is an X.509
 // chain to cfg->ca_der (RFC 5280 sec 6.1) plus the RFC 9525 name match, or the RFC 7250 raw public key. In both cases
 // this end keeps the key that it carries, because the CertificateVerify check uses it.
@@ -1206,21 +1230,20 @@ static void client_on_certificate(const embed_u8 *work, const embed_u8 *msg, emb
         }
         const X509Cert anchor = X509V.cert;
 
-        // sec 6.1: one link to the anchor - the signature, the validity window, the issuer name and
-        // whether the anchor may sign at this depth.
-        X509VerifyV.link_args.cert = &leaf;
-        X509VerifyV.link_args.issuer = &anchor;
-        X509VerifyV.time_args.cert = &leaf;
-        X509VerifyV.time_args.now = c->cfg->now;
-        X509VerifyV.issuer_args.issuer = &anchor;
-        X509VerifyV.issuer_args.depth = 0;
-        X509Verify.link(protocore_x509_verify_span());
+        // sec 6.1: a path to the anchor, through the other certificates of the message.
+        X509VerifyV.path_args = (X509PathArgs){.cert = &leaf,
+                                               .anchor = &anchor,
+                                               .list = Tls13MsgV.parse_certificate_args.rest,
+                                               .list_len = Tls13MsgV.parse_certificate_args.rest_len,
+                                               .now = c->cfg->now};
+        X509Verify.path(protocore_x509_verify_span());
         if (!X509VerifyV.ok)
         {
-            fail(TLS_ALERT_HANDSHAKE_FAILURE);
+            fail(path_alert(X509VerifyV.status));
             return;
         }
         // The CA gave the certificate to a server, and not to a client or a signer of code.
+        X509VerifyV.link_args.cert = &leaf;
         X509Verify.tls_server(work);
         if (!X509VerifyV.ok)
         {
@@ -1244,13 +1267,13 @@ static void client_on_certificate(const embed_u8 *work, const embed_u8 *msg, emb
             X509.name_match(work);
             if (!X509V.ok)
             {
-                fail(TLS_ALERT_HANDSHAKE_FAILURE);
+                fail(TLS_ALERT_CERTIFICATE_UNKNOWN);
                 return;
             }
         }
         if (!peer_key_keep(leaf.key_alg, leaf.key.p, leaf.key.len))
         {
-            fail(TLS_ALERT_INTERNAL_ERROR);
+            fail(TLS_ALERT_UNSUPPORTED_CERTIFICATE);
             return;
         }
         transcript_add(msg, len);
@@ -1267,6 +1290,13 @@ static void client_on_certificate(const embed_u8 *work, const embed_u8 *msg, emb
     }
 #endif
 
+    // RFC 8446 sec 4.4.2: "If the RawPublicKey certificate type was negotiated, then the certificate_list MUST contain
+    // no more than one CertificateEntry".
+    if (Tls13MsgV.parse_certificate_args.rest_len != 0u)
+    {
+        fail(TLS_ALERT_ILLEGAL_PARAMETER);
+        return;
+    }
     const embed_u8 *pub = EMBED_NULL;
     embed_bool tls13_rpk_ok = Tls13Rpk.ed25519_from_spki(work, entry, entry_len, &pub);
     if (!tls13_rpk_ok)
@@ -1278,7 +1308,7 @@ static void client_on_certificate(const embed_u8 *work, const embed_u8 *msg, emb
     // configured key does not authenticate the peer, by its own choice (see TlsConnConfig).
     if (c->cfg->peer_pub && !span.eq(c->cfg->peer_pub, pub, IDEMIP_ED25519_KEY_LEN))
     {
-        fail(TLS_ALERT_HANDSHAKE_FAILURE);
+        fail(TLS_ALERT_CERTIFICATE_UNKNOWN);
         return;
     }
     EMBED_STATIC_ASSERT(IDEMIP_ED25519_KEY_LEN <= TLS_PEERKEY_MAX,
@@ -1607,6 +1637,7 @@ void protocore_tls_connection_start(embed_u8 *work) // NOSONAR(c:S995): the TlsC
     // RFC 7250 sec 4.1: the client lists the types that it can take, and a client with no list takes a certificate
     // chain. An anchor takes a certificate chain only. Thus such a client sends no list.
     Tls13MsgV.build_client_hello_args.rpk_server_cert = (embed_bool)(conn->cfg->ca_der == EMBED_NULL);
+    Tls13MsgV.build_client_hello_args.x509_server_cert = (embed_bool)(conn->cfg->ca_der != EMBED_NULL);
     Tls13MsgV.build_client_hello_args.dtls = EMBED_FALSE;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
     client_ticket_offer(work);

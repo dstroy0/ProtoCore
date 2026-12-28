@@ -244,6 +244,36 @@ extern "C"
         return (embed_u32)(embed_u64)(protocore_platform_monotonic_ns() / 1e6);
     }
 
+    /**
+     * @brief The seconds since the POSIX epoch, from the clock that the user of the host sets.
+     *
+     * It is for the validity of a certificate (RFC 5280 sec 4.1.2.5). It can go back, and thus no wait reads it.
+     */
+    static inline embed_u64 protocore_platform_unix_time(void)
+    {
+#if defined(_WIN32)
+        FILETIME now;
+        GetSystemTimeAsFileTime(&now);
+        // The count is in units of 100 ns from the year 1601, 11644473600 s before the epoch.
+        const embed_u64 ticks = ((embed_u64)now.dwHighDateTime << 32) | now.dwLowDateTime;
+        return ticks / 10000000ULL - 11644473600ULL;
+#elif defined(__APPLE__)
+    // Explicit cast: the time is after the epoch, and thus above 0
+    return (embed_u64)time(EMBED_NULL);
+#else
+    // The kernel writes two words of long. The clock 0 is that of the epoch.
+    struct
+    {
+        long seconds;
+        long nanoseconds;
+    } now = {0, 0};
+    // Explicit cast gives the address the width of a register
+    (void)protocore_linux_call(__NR_clock_gettime, 0L, (long)&now, 0, 0);
+    // Explicit cast: the time is after the epoch, and thus above 0
+    return (embed_u64)now.seconds;
+#endif
+    }
+
     /** @brief Wait @p ms milliseconds. A signal does not cut the wait. */
     static inline void protocore_platform_wait_ms(embed_u32 ms)
     {

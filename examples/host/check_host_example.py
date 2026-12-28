@@ -26,8 +26,11 @@
 
     python3 examples/host/check_host_example.py EdgeCache build/host/EdgeCache/EdgeCache
 
+    python3 examples/host/check_host_example.py HttpsClient build/host/HttpsClient/HttpsClient
+
 For SSHReverseTunnel, the check also starts an OpenSSH server (sshd) on 10.77.0.1:2222, with new keys. For
-EdgeCache, it starts the origin: an HTTP server of the check on 10.77.0.1:8080.
+EdgeCache, it starts the origin: an HTTP server of the check on 10.77.0.1:8080. For HttpsClient, it makes a CA with
+OpenSSL, and starts one HTTPS server on 10.77.0.1 for each row of HTTPS_SERVERS.
 
 The TAP device pctap0 must exist and carry 10.77.0.1/24 on the host side. On Linux it must be up. On Windows the
 program brings it up, and the check must run as an administrator. The example takes 10.77.0.2. The
@@ -49,6 +52,7 @@ import re
 import shutil
 import signal
 import socket
+import ssl
 import struct
 import subprocess
 import sys
@@ -91,6 +95,28 @@ ORIGIN_LAST_MODIFIED = "Sun, 06 Nov 1994 08:49:37 GMT"
 ORIGIN_AGE = 5
 ORIGIN_NO_STORE = b"an object that no cache may keep\n"
 ORIGIN_SERVER = None
+
+# The servers of HttpsClient, each on its own port from HTTPS_PORT up. A row has the label, the key of the leaf, and the
+# CA that signed it. The next member is True when the server sends the certificate of that CA. The last two are the
+# address in the leaf and the alert that the program must send. The alert 0 is a server that the program accepts.
+HTTPS_DIR = Path(__file__).resolve().parents[2] / "build" / "host_https"
+HTTPS_PORT = 8441
+HTTPS_PAGE = b"a page over TLS 1.3\n"
+HTTPS_RESULT_SECONDS = 60
+HTTPS_KEYS = {
+    "ecdsa": ("-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256"),
+    "rsa": ("-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"),
+    "ed25519": ("-algorithm", "ed25519"),
+}
+HTTPS_SERVERS = (
+    ("an ECDSA P-256 server behind an ECDSA CA between", "ecdsa", "between_ecdsa", True, "10.77.0.1", 0),
+    ("an RSA-2048 server behind an RSA CA between", "rsa", "between_rsa", True, "10.77.0.1", 0),
+    ("an Ed25519 server behind an ECDSA CA between", "ed25519", "between_ecdsa", True, "10.77.0.1", 0),
+    ("a server that the root signed", "ecdsa", "root", False, "10.77.0.1", 0),
+    ("a server that does not send the CA between: unknown_ca", "ecdsa", "between_ecdsa", False, "10.77.0.1", 48),
+    ("a server with another address: certificate_unknown", "ecdsa", "between_ecdsa", True, "10.77.0.9", 46),
+    ("a server of a CA that the program does not trust: unknown_ca", "ecdsa", "stranger", True, "10.77.0.1", 48),
+)
 
 
 def wait_for_address():
@@ -1220,6 +1246,106 @@ def check_edge_cache():
     return results
 
 
+class PageHandler(http.server.BaseHTTPRequestHandler):
+    """One page for each GET."""
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(HTTPS_PAGE)))
+        self.end_headers()
+        self.wfile.write(HTTPS_PAGE)
+
+    def log_message(self, *args):
+        pass
+
+
+class HttpsServer(http.server.ThreadingHTTPServer):
+    """An HTTPS server of OpenSSL, for TLS 1.3 alone. A client that refuses the certificate is no error of the check."""
+
+    def __init__(self, port, chain, key):
+        super().__init__(("10.77.0.1", port), PageHandler)
+        self.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.context.minimum_version = ssl.TLSVersion.TLSv1_3
+        self.context.load_cert_chain(chain, key)
+
+    def finish_request(self, request, client_address):
+        with contextlib.suppress(ssl.SSLError, OSError), self.context.wrap_socket(request, server_side=True) as secure:
+            super().finish_request(secure, client_address)
+            with contextlib.suppress(ssl.SSLError, OSError):
+                secure.unwrap()
+
+
+def openssl(*arguments):
+    subprocess.run(["openssl", *arguments], check=True, capture_output=True)
+
+
+def https_certificate(name, kind, issuer, extensions):
+    """Make the key NAME.key of the kind @p kind and its certificate NAME.pem, which @p issuer signs.
+
+    A certificate with no issuer signs itself.
+    """
+    key, pem = HTTPS_DIR / f"{name}.key", HTTPS_DIR / f"{name}.pem"
+    openssl("genpkey", *HTTPS_KEYS[kind], "-out", str(key))
+    text = HTTPS_DIR / f"{name}.ext"
+    text.write_text("\n".join(extensions) + "\n")
+    request = HTTPS_DIR / f"{name}.csr"
+    openssl("req", "-new", "-key", str(key), "-subj", f"/CN=check {name}", "-out", str(request))
+    signer = ["-CA", str(HTTPS_DIR / f"{issuer}.pem"), "-CAkey", str(HTTPS_DIR / f"{issuer}.key"), "-CAcreateserial"]
+    signer = signer if issuer else ["-signkey", str(key)]
+    openssl("x509", "-req", "-in", str(request), "-days", "2", "-extfile", str(text), *signer, "-out", str(pem))
+
+
+@contextlib.contextmanager
+def https_servers():
+    """The root, the CAs between and the servers of HTTPS_SERVERS.
+
+    The arguments of the program are the root and the URL of each server.
+    """
+    shutil.rmtree(HTTPS_DIR, ignore_errors=True)
+    HTTPS_DIR.mkdir(parents=True)
+    authority = ("basicConstraints=critical,CA:TRUE", "keyUsage=critical,keyCertSign")
+    https_certificate("root", "ecdsa", None, authority)
+    https_certificate("stranger", "ecdsa", None, authority)
+    https_certificate("between_ecdsa", "ecdsa", "root", authority)
+    https_certificate("between_rsa", "rsa", "root", authority)
+    root = HTTPS_DIR / "root.der"
+    openssl("x509", "-in", str(HTTPS_DIR / "root.pem"), "-outform", "DER", "-out", str(root))
+    servers = []
+    try:
+        for row, (_, kind, issuer, sends, address, _) in enumerate(HTTPS_SERVERS):
+            name = f"leaf{row}"
+            leaf = (f"subjectAltName=IP:{address}", "keyUsage=critical,digitalSignature", "extendedKeyUsage=serverAuth")
+            https_certificate(name, kind, issuer, leaf)
+            chain = HTTPS_DIR / f"{name}.chain.pem"
+            between = (HTTPS_DIR / f"{issuer}.pem").read_text() if sends else ""
+            chain.write_text((HTTPS_DIR / f"{name}.pem").read_text() + between)
+            server = HttpsServer(HTTPS_PORT + row, str(chain), str(HTTPS_DIR / f"{name}.key"))
+            servers.append(server)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield [str(root), *(f"https://10.77.0.1:{HTTPS_PORT + row}/" for row in range(len(HTTPS_SERVERS)))], None
+    finally:
+        for server in servers:
+            server.shutdown()
+            server.server_close()
+
+
+def check_https_client():
+    """The program gets one page from each server, and refuses each server that does not prove its identity."""
+    deadline = time.monotonic() + HTTPS_RESULT_SECONDS
+    lines = []
+    while len(lines) < len(HTTPS_SERVERS) and time.monotonic() < deadline:
+        with contextlib.suppress(OSError):
+            lines = http_get("/results")[1].splitlines()
+        time.sleep(0.5)
+    complete = len(lines) == len(HTTPS_SERVERS)
+    results = [(f"the program has a result for each of the {len(HTTPS_SERVERS)} servers", complete)]
+    for (label, _, _, _, _, alert), line in zip(HTTPS_SERVERS, lines):
+        good = f"status 200 alert 0 body {len(HTTPS_PAGE)}"
+        passed = line == good if alert == 0 else re.fullmatch(rf"status -\d+ alert {alert} body 0", line) is not None
+        results.append((f"{label} ({line})", passed))
+    return results
+
+
 CHECKS = {
     "minimal": check_minimal,
     "Industrial": check_industrial,
@@ -1232,9 +1358,16 @@ CHECKS = {
     "SSHSftp": check_sshsftp,
     "SSHReverseTunnel": check_ssh_reverse_tunnel,
     "EdgeCache": check_edge_cache,
+    "HttpsClient": check_https_client,
     "OpcUa": check_opcua,
 }
-SETUPS = {"SSH": user_keys, "HTTPSPostQuantum": tls_credential, "SSHReverseTunnel": relay, "EdgeCache": origin}
+SETUPS = {
+    "SSH": user_keys,
+    "HTTPSPostQuantum": tls_credential,
+    "SSHReverseTunnel": relay,
+    "EdgeCache": origin,
+    "HttpsClient": https_servers,
+}
 
 
 def main():

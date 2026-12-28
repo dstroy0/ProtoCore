@@ -91,6 +91,9 @@ static const embed_u8 HRR_RANDOM[32] = {0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61
 #define ALERT_UNEXPECTED_MESSAGE 10
 #define ALERT_HANDSHAKE_FAILURE 40
 #define ALERT_UNSUPPORTED_CERTIFICATE 43
+#define ALERT_CERTIFICATE_EXPIRED 45
+#define ALERT_CERTIFICATE_UNKNOWN 46
+#define ALERT_UNKNOWN_CA 48
 #define ALERT_DECODE_ERROR 50
 #define ALERT_DECRYPT_ERROR 51
 #define ALERT_INSUFFICIENT_SECURITY 71
@@ -1165,7 +1168,7 @@ void test_a_client_refuses_the_wrong_peer_key(void)
     TlsConnection.established(EMBED_NULL);
     TEST_ASSERT_FALSE(TlsConnectionV.ok);
     TlsConnection.alert(EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT8(ALERT_HANDSHAKE_FAILURE, TlsConnectionV.u8);
+    TEST_ASSERT_EQUAL_UINT8(ALERT_CERTIFICATE_UNKNOWN, TlsConnectionV.u8);
 }
 
 // ---------------------------------------------------------------------------
@@ -1285,9 +1288,11 @@ void test_a_certificate_for_another_name_is_refused(void)
     TEST_ASSERT_FALSE_MESSAGE(run_handshake(&cli, &srv), "a certificate for another name was accepted");
     TlsConnectionV.conn = &g_cli_conn;
     TlsConnection.alert(EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT8(ALERT_HANDSHAKE_FAILURE, TlsConnectionV.u8);
+    TEST_ASSERT_EQUAL_UINT8(ALERT_CERTIFICATE_UNKNOWN, TlsConnectionV.u8);
 }
 
+// RFC 8446 sec 4.4.2.2: the client "MUST abort the handshake with an appropriate certificate-related alert".
+//
 // RFC 5280 sec 6.1: the chain must get to the anchor of the client configuration. The certificate of a different CA is
 // a good certificate, signed by the wrong key.
 void test_a_chain_to_another_anchor_is_refused(void)
@@ -1299,7 +1304,15 @@ void test_a_chain_to_another_anchor_is_refused(void)
     TEST_ASSERT_FALSE_MESSAGE(run_handshake(&cli, &srv), "a chain to the wrong anchor was accepted");
     TlsConnectionV.conn = &g_cli_conn;
     TlsConnection.alert(EMBED_NULL);
-    TEST_ASSERT_EQUAL_UINT8(ALERT_HANDSHAKE_FAILURE, TlsConnectionV.u8);
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_CERTIFICATE, TlsConnectionV.u8);
+    // The certificate of a CA with another name matches no link at all
+    x509_configs(&cli, &srv, "leaf.example.com");
+    cli.ca_der = X509_ED25519_DER;
+    cli.ca_len = EMBED_SIZEOF(X509_ED25519_DER);
+    TEST_ASSERT_FALSE(run_handshake(&cli, &srv));
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnection.alert(EMBED_NULL);
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNKNOWN_CA, TlsConnectionV.u8);
 }
 
 // sec 6.1.3 (a)(2): the client refuses a certificate outside its validity window, at both ends of the window.
@@ -1309,10 +1322,16 @@ void test_a_certificate_outside_its_validity_is_refused(void)
     x509_configs(&cli, &srv, "leaf.example.com");
     cli.now = X509_ED25519_NOT_BEFORE - 60u;
     TEST_ASSERT_FALSE_MESSAGE(run_handshake(&cli, &srv), "a not-yet-valid certificate was accepted");
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnection.alert(EMBED_NULL);
+    TEST_ASSERT_EQUAL_UINT8(ALERT_CERTIFICATE_EXPIRED, TlsConnectionV.u8);
 
     x509_configs(&cli, &srv, "leaf.example.com");
     cli.now = X509_ED25519_NOT_AFTER + 60u;
     TEST_ASSERT_FALSE_MESSAGE(run_handshake(&cli, &srv), "an expired certificate was accepted");
+    TlsConnectionV.conn = &g_cli_conn;
+    TlsConnection.alert(EMBED_NULL);
+    TEST_ASSERT_EQUAL_UINT8(ALERT_CERTIFICATE_EXPIRED, TlsConnectionV.u8);
 }
 
 // The client checks the CertificateVerify under the key of the certificate. Thus a server that presents this leaf, and
@@ -2434,7 +2453,7 @@ void test_a_name_that_the_hello_cannot_hold_is_an_internal_error(void)
 
 // The connection keeps the key of the peer up to PROTOCORE_TLS_CONN_PEERKEY_CAP. A certificate with an RSA key of 3072
 // bits, which the anchor signed, ends the handshake. A cut key would check no signature.
-void test_a_key_past_its_room_is_an_internal_error(void)
+void test_a_key_past_its_room_is_an_unsupported_certificate(void)
 {
     static const embed_u8 RSA_ALGORITHM[15] = {0x30, 0x0D, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86,
                                                0xF7, 0x0D, 0x01, 0x01, 0x01, 0x05, 0x00};
@@ -2465,5 +2484,5 @@ void test_a_key_past_its_room_is_an_internal_error(void)
     srv.cert_der = g_made_leaf;
     g_made_spki = (X509Bytes){0};
     TEST_ASSERT_FALSE(run_handshake(&cli, &srv));
-    TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, client_alert());
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_CERTIFICATE, client_alert());
 }

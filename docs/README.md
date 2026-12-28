@@ -3181,6 +3181,8 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_WS_CLIENT_BUF_SIZE` | `1024` | WebSocket client send/receive buffer size in bytes (bounds one frame). |
 | `PROTOCORE_WS_CLIENT_CLOSE_MS` | `2000` | The time (ms) that the WebSocket client waits for the server to close the connection (RFC 6455 sec 7.1.1). |
 | `PROTOCORE_WS_FRAG_SIZE` | `0` | WebSocket outbound fragmentation size (RFC 6455 sec 5.4), in payload bytes. |
+| `PROTOCORE_X509_PATH_CHECKS` | `8` | The signature checks that one search for a certification path can make. |
+| `PROTOCORE_X509_PATH_MAX` | `3` | The CA certificates that can be between a server certificate and the CA that this device trusts. |
 | `PROTOCORE_ZIGBEE_MAX_DATA` | `128` | Max ASH payload bytes (an EZSP frame; the ASH data field caps near 128). |
 | `PROTOCORE_ZWAVE_MAX_DATA` | `64` | Reject a Z-Wave frame whose declared length exceeds this data cap (sanity). |
 | `QUERY_KEY_LEN` | `24` | Maximum query-parameter key length. |

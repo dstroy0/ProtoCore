@@ -44,30 +44,31 @@ EMBED_ENUM_BYTE(protocore_x509_status,
                 PROTOCORE_X509_ERR_BAD_SIGNATURE,   ///< it decoded, and it does not verify
                 PROTOCORE_X509_ERR_NO_DIGITAL_SIGNATURE, ///< RFC 8446 sec 4.4.2.2: keyUsage does not let the key sign
                 PROTOCORE_X509_ERR_PURPOSE,              ///< sec 4.2.1.12: extKeyUsage does not have serverAuth
+                PROTOCORE_X509_ERR_PATH_CHECKS,          ///< the search came to its limit, PROTOCORE_X509_PATH_CHECKS
 );
 
-/** @brief What a signature check is given: the certificate, and the one whose key signed it. */
+/** @brief What a signature check takes: the certificate, and the one whose key signed it. */
 typedef struct
 {
     const X509Cert *cert;   ///< the certificate being checked
     const X509Cert *issuer; ///< the certificate whose subjectPublicKey signed it
 } X509LinkArgs;
 
-/** @brief What a time check is given. */
+/** @brief What a time check takes. */
 typedef struct
 {
     const X509Cert *cert; ///< the certificate being checked
     embed_u64 now;        ///< seconds since the POSIX epoch
 } X509TimeArgs;
 
-/** @brief What an issuer check is given: the candidate, and how far down the chain it sits. */
+/** @brief What an issuer check takes: the candidate, and how far down the chain it sits. */
 typedef struct
 {
     const X509Cert *issuer; ///< the candidate issuer
     embed_u32 depth;        ///< certificates below it in the path, 0 for the one that signs a leaf
 } X509IssuerArgs;
 
-/** @brief What a message check is given: whose key verifies it, and the bytes it covers. */
+/** @brief What a message check takes: whose key verifies it, and the bytes it covers. */
 typedef struct
 {
     const X509Cert *signer;     ///< the certificate whose subjectPublicKey verifies
@@ -78,8 +79,18 @@ typedef struct
     embed_word sig_len;         ///< its length
 } X509MessageArgs;
 
+/** @brief What a search for a certification path takes. */
+typedef struct
+{
+    const X509Cert *cert;   ///< the certificate at the end of the path, that of the server
+    const X509Cert *anchor; ///< the certificate of the CA that this end trusts
+    const embed_u8 *list;   ///< the certificates that came with @c cert, each a CertificateEntry (RFC 8446 sec 4.4.2)
+    embed_word list_len;    ///< its octets, 0 when @c cert came alone
+    embed_u64 now;          ///< seconds since the POSIX epoch
+} X509PathArgs;
+
 /**
- * @brief One link of a certification path.
+ * @brief One link of a certification path, and the path itself.
  *
  * A caller sets the members a call takes, invokes it through ::X509Verify, and reads the outcome
  * off the same handle.
@@ -92,6 +103,8 @@ typedef struct
  *                                   the candidate issuer and its depth
  * @var X509VerifyVars::message_args
  *                                   whose key verifies a message, and the bytes it covers
+ * @var X509VerifyVars::path_args
+ *                                   the two ends of a path, and the certificates that can be between them
  * @var X509VerifyVars::ok
  *                                   a call's true/false outcome
  * @var X509VerifyVars::status
@@ -112,6 +125,10 @@ typedef struct
  *                                 the certificate of @c link_args.cert is for a TLS server: its keyUsage has
  *                                 digitalSignature, and its extKeyUsage has serverAuth or any purpose. An
  *                                 extension that is absent sets no limit
+ * @var X509VerifyNs::path
+ *                                 a path of whole links goes from @c path_args.cert to @c path_args.anchor. It can
+ *                                 go through the certificates of @c path_args.list, in any order. A certificate that
+ *                                 is no part of the path changes nothing. Only in a build with PROTOCORE_ENABLE_X509
  *
  * No storage member: the caller hands in the bytes a signature check needs.
  */
@@ -121,6 +138,7 @@ typedef struct
     X509TimeArgs time_args;
     X509IssuerArgs issuer_args;
     X509MessageArgs message_args;
+    X509PathArgs path_args;
     embed_bool ok;
     protocore_x509_status status;
 } X509VerifyVars;
@@ -137,6 +155,9 @@ typedef struct
     void (*const link)(embed_u8 *work);
     void (*const message)(embed_u8 *work);
     void (*const tls_server)(const embed_u8 *work);
+#if PROTOCORE_ENABLE_X509
+    void (*const path)(embed_u8 *work);
+#endif
 } X509VerifyNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -147,6 +168,9 @@ void protocore_x509_verify_may_sign(const embed_u8 *work);
 void protocore_x509_verify_link(embed_u8 *work);
 void protocore_x509_verify_message(embed_u8 *work);
 void protocore_x509_verify_tls_server(const embed_u8 *work);
+#if PROTOCORE_ENABLE_X509
+void protocore_x509_verify_path(embed_u8 *work);
+#endif
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `X509Verify.signature(work)` resolves to a named
@@ -159,13 +183,16 @@ static const X509VerifyNs X509Verify __attribute__((unused)) = {
     .link = protocore_x509_verify_link,
     .message = protocore_x509_verify_message,
     .tls_server = protocore_x509_verify_tls_server,
+#if PROTOCORE_ENABLE_X509
+    .path = protocore_x509_verify_path,
+#endif
 };
 
 /**
  * @brief The PROTOCORE_X509_VERIFY_BORROW bytes a signature check runs out of.
  *
  * This function is beside the namespace and not on it. An entry takes a borrow, and this function gives that borrow.
- * RSA is what sizes it - a 2048-bit verification works over the modulus.
+ * RSA is what sizes it: a verification works over a modulus of IDEMIP_RSA_BITS_MAX.
  *
  * @return the span.
  */

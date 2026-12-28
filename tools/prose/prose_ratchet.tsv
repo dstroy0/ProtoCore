@@ -118,8 +118,8 @@ src/crypto/pqc/sntrup761/sntrup761.h	8
 src/crypto/rng/rng.c	2
 src/crypto/rng/rng.h	21
 src/crypto/x509/x509/x509.c	1
-src/crypto/x509/x509_verify/x509_verify.c	13
-src/crypto/x509/x509_verify/x509_verify.h	22
+src/crypto/x509/x509_verify/x509_verify.c	12
+src/crypto/x509/x509_verify/x509_verify.h	18
 src/derived_sizing.h	16
 src/network_drivers/application/http_range/http_range.c	4
 src/network_drivers/application/http_range/http_range.h	3

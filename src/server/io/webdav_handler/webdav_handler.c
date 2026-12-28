@@ -615,6 +615,7 @@ static embed_word dav_list_children(embed_u8 *work, int d, embed_word cap, embed
         {
             return len;
         }
+        count++; // Each entry counts, and thus also one that the listing leaves out.
         // The href of a child is the href of the collection and the name with its escapes (RFC 4918 sec 8.3). The two
         // octets at the end of the buffer are for the '/' of a collection and the NUL.
         char chref[MAX_PATH_LEN + 80];
@@ -644,7 +645,6 @@ static embed_word dav_list_children(embed_u8 *work, int d, embed_word cap, embed
         len = Webdav.ms_entry(work, WEBDAV_HANDLER_CTX(work)->buf, cap, len, chref, cst.is_dir, (embed_u32)cst.size,
                               cmtbuf, cst.is_dir ? "" : mime_type(WEBDAV_HANDLER_CTX(work)->child));
         more = len != before; // an entry that does not fit stops the listing
-        count++;
     }
     return len;
 }

@@ -597,7 +597,14 @@ void test_serve_static_inm_non_matching_forms()
         .other = ("ETag: \"f-3e8\""), .other_cap = MMGR_CARCER_MAX)));
 
     static const char *misses[] = {
-        "\"nope\",", "\"a\",\t\"b\"", "Wxyz", "bare-token", "\"unterminated", "\"f-3e9\"",
+        "\"nope\",",
+        "\"a\",\t\"b\"",
+        "Wxyz",
+        "bare-token",
+        "\"unterminated",
+        "\"f-3e9\"",
+        // The comma and the tag behind it are text of the first tag
+        "\042a, \042f-3e8\042",
     };
     for (embed_word i = 0; i < EMBED_SIZEOF(misses) / EMBED_SIZEOF(misses[0]); i++)
     {
@@ -793,6 +800,22 @@ void test_inm_list_separators_reach_later_tag()
     FileServingV.serve_static_args.fs_root = "/www";
     FileServing.serve_static(protocore_file_serving_span());
     feed_and_handle(0, "GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: , \"a\" , \"f-3e8\"\r\n\r\n");
+    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
+        cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
+        .other = ("304 Not Modified"), .other_cap = MMGR_CARCER_MAX)));
+    mock_mnt_reset();
+}
+
+// RFC 9110 sec 8.8.3: opaque-tag = DQUOTE *etagc DQUOTE, and a comma is an etagc.
+void test_rfc9110_a_tag_with_a_comma_is_one_tag()
+{
+    mock_mnt_reset();
+    mock_mnt_add_text("/www/p.html", "123456789012345", 1000);
+    FileServingV.serve_static_args.url_prefix = "/";
+    FileServingV.serve_static_args.file_sys = g_fs;
+    FileServingV.serve_static_args.fs_root = "/www";
+    FileServing.serve_static(protocore_file_serving_span());
+    feed_and_handle(0, "GET /p.html HTTP/1.1\r\nHost: x\r\nIf-None-Match: \"a,b\", \"f-3e8\"\r\n\r\n");
     TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
         cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
         .other = ("304 Not Modified"), .other_cap = MMGR_CARCER_MAX)));
@@ -1414,6 +1437,7 @@ int main()
 
     RUN_TEST(test_inm_leading_ows_still_matches);
     RUN_TEST(test_inm_list_separators_reach_later_tag);
+    RUN_TEST(test_rfc9110_a_tag_with_a_comma_is_one_tag);
     RUN_TEST(test_conditional_304_carries_cors_block);
     RUN_TEST(test_serve_static_overlong_prefix_registers_nothing);
     RUN_TEST(test_serve_static_param_mount_shorter_than_pattern);

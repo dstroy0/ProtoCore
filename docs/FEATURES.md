@@ -4947,22 +4947,39 @@ secure pool and the plaintext pool. Host tests cover the record layer, the conne
 
 The client role of the TLS 1.3 engine. Default off. It needs `PROTOCORE_ENABLE_TLS`. When set, the engine
 sends a ClientHello, and reads the ServerHello and the flight of the server. It checks the CertificateVerify
-against the key of the server: RSA-2048, P-256 or Ed25519. A build without it refuses a connection in the
-client role, and holds no key of a peer.
+against the key of the server: RSA, P-256 or Ed25519. A build without it refuses a connection in the client role,
+and holds no key of a peer.
+
+`IDEMIP_RSA_BITS_MAX` is the largest RSA modulus, 2048 by default.
 
 With `PROTOCORE_ENABLE_TCP_CLIENT`, `network_drivers/tls/tls_client` puts TLS under the connections that the
 device opens. One call to `TlsClient.trust` states the trust of the device:
 
-- `trust.ca_der` is the DER certificate of the CA that signed the server certificate, and `trust.unix_time` gives
-  the time. The certificate must speak for the name of the dial, and for the time. This needs
-  `PROTOCORE_ENABLE_X509`. That CA must sign the server certificate directly, with no other CA between.
+- `trust.ca_der` is the DER certificate of one CA, and `trust.unix_time` gives the time. The certificate of the
+  server must speak for the name of the dial, and for the time. This needs `PROTOCORE_ENABLE_X509`. Up to
+  `PROTOCORE_X509_PATH_MAX` other CAs can be between that CA and the server. The server sends their certificates,
+  in any order. One search makes `PROTOCORE_X509_PATH_CHECKS` signature checks at most.
 - `trust.peer_pub` is the raw Ed25519 public key of one server (RFC 7250).
 
 The HTTP client, the WebSocket client, the MQTT client and the mail client then use TLS when a URL or an option
 asks for it. A device with no trust opens no such connection, and nothing goes out in the clear in its place.
+`TlsClient.alert` gives the reason when the device does not take a server:
+
+| Alert | Reason                                |
+| ----- | ------------------------------------- |
+| 42    | The signature is wrong                |
+| 43    | This build cannot use the certificate |
+| 45    | The certificate is out of its time    |
+| 46    | The name or the key is another one    |
+| 48    | The CA is unknown                     |
+
+The build verifies no P-384 signature. Trust a CA that signs with P-256, RSA or Ed25519. A root with an RSA-4096
+key needs `IDEMIP_RSA_BITS_MAX=4096`. In its place, trust the CA below that root.
+
 Each connection takes one of the `MAX_TLS_CONNS` connections of the engine. A server and a client at the same time
 need two. `PROTOCORE_TLS_CLIENT_SESSIONS` is the count of the client connections. The host test is
-`native_tls_client`, and the example is `examples/L7-Application/HttpsClient`.
+`native_tls_client`, and the example is `examples/L7-Application/HttpsClient`. The host example
+`examples/host/HttpsClient` gets a page from OpenSSL servers with ECDSA, RSA and Ed25519 certificates.
 
 ## TLS Policy
 

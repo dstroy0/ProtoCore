@@ -742,6 +742,16 @@ void protocore_tls13_msg_build_server_hello(const embed_u8 *work)
 // The octets of the longest host_name and of the longest ProtocolName that a hello offers.
 #define TLS_NAME_MAX 255u
 
+// The schemes that this end verifies, the best one first. A client that takes a raw public key offers the first alone.
+static const embed_u16 X509_SCHEMES[] = {
+    TLS_SIG_ED25519,
+    TLS_SIG_ECDSA_SECP256R1_SHA256,
+    TLS_SIG_RSA_PSS_RSAE_SHA256,
+    PROTOCORE_TLS_PKCS1_SHA256,
+    PROTOCORE_TLS_PKCS1_SHA384,
+    PROTOCORE_TLS_PKCS1_SHA512,
+};
+
 void protocore_tls13_msg_build_client_hello(const embed_u8 *work)
 {
     (void)work;
@@ -760,6 +770,7 @@ void protocore_tls13_msg_build_client_hello(const embed_u8 *work)
     embed_word cookie_len = Tls13MsgV.build_client_hello_args.cookie_len;
     embed_bool rpk_server_cert = Tls13MsgV.build_client_hello_args.rpk_server_cert;
     embed_bool dtls = Tls13MsgV.build_client_hello_args.dtls;
+    const embed_bool x509_server_cert = Tls13MsgV.build_client_hello_args.x509_server_cert;
 
     Writer w = {out, cap, 0, EMBED_TRUE};
     w_u8(&w, TLS_HS_CLIENT_HELLO);
@@ -792,11 +803,17 @@ void protocore_tls13_msg_build_client_hello(const embed_u8 *work)
     w_u16(&w, 4);
     w_u16(&w, 2);
     w_u16(&w, group);
-    // signature_algorithms (sec 4.2.3): the one scheme this stack produces and verifies.
+    // signature_algorithms (sec 4.2.3): each scheme that this end verifies. A raw public key is Ed25519 alone. With no
+    // signature_algorithms_cert, the list is also for the signatures in the certificates.
+    const embed_word schemes = x509_server_cert ? EMBED_SIZEOF(X509_SCHEMES) / EMBED_SIZEOF(X509_SCHEMES[0]) : 1u;
     w_u16(&w, TLS_EXT_SIGNATURE_ALGORITHMS);
-    w_u16(&w, 4);
-    w_u16(&w, 2);
-    w_u16(&w, TLS_SIG_ED25519);
+    // Explicit casts narrow the count of a small table
+    w_u16(&w, (embed_u16)(2u * schemes + 2u));
+    w_u16(&w, (embed_u16)(2u * schemes));
+    for (embed_word k = 0u; k < schemes; k++)
+    {
+        w_u16(&w, X509_SCHEMES[k]);
+    }
     // key_share: KeyShareEntry client_shares<0..2^16-1>, one entry (sec 4.2.8).
     w_u16(&w, TLS_EXT_KEY_SHARE);
     w_u16(&w, (embed_u16)(share_len + 6));
@@ -902,6 +919,21 @@ static embed_bool hs_body(const embed_u8 *msg, embed_word len, embed_u8 want, Re
     return EMBED_TRUE;
 }
 
+// One CertificateEntry (sec 4.4.2): cert_data<1..2^24-1>, then extensions<0..2^16-1>.
+static embed_bool r_certificate_entry(Reader *r, const embed_u8 **cert, embed_word *cert_len)
+{
+    embed_u32 length = 0u;
+    embed_u16 ext_len = 0u;
+    const embed_u8 *ext = EMBED_NULL;
+    if (!r_u24(r, &length) || length == 0u || !r_take(r, length, cert) || !r_u16(r, &ext_len) ||
+        !r_take(r, ext_len, &ext))
+    {
+        return EMBED_FALSE;
+    }
+    *cert_len = length;
+    return EMBED_TRUE;
+}
+
 void protocore_tls13_msg_parse_certificate(const embed_u8 *work)
 {
     (void)work;
@@ -930,21 +962,15 @@ void protocore_tls13_msg_parse_certificate(const embed_u8 *work)
         return;
     }
     // The end-entity certificate is the first CertificateEntry (sec 4.4.2).
-    embed_u32 entry_len = 0;
-    if (!r_u24(&r, &entry_len) || entry_len == 0 || !r_take(&r, entry_len, cert))
+    Tls13MsgV.ok = r_certificate_entry(&r, cert, cert_len);
+    Tls13MsgV.parse_certificate_args.rest = msg + r.pos;
+    Tls13MsgV.parse_certificate_args.rest_len = r.len - r.pos;
+    const embed_u8 *other = EMBED_NULL;
+    embed_word other_len = 0u;
+    while (Tls13MsgV.ok && r.pos < r.len)
     {
-        Tls13MsgV.ok = EMBED_FALSE;
-        return;
+        Tls13MsgV.ok = r_certificate_entry(&r, &other, &other_len);
     }
-    *cert_len = entry_len;
-    embed_u16 ext_len = 0;
-    const embed_u8 *ext = EMBED_NULL;
-    if (!r_u16(&r, &ext_len) || !r_take(&r, ext_len, &ext))
-    {
-        Tls13MsgV.ok = EMBED_FALSE;
-        return;
-    }
-    Tls13MsgV.ok = EMBED_TRUE;
 }
 
 void protocore_tls13_msg_parse_cert_verify(const embed_u8 *work)

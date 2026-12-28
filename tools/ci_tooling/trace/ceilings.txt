@@ -14,11 +14,20 @@
 src/crypto/pqc/xmss/xmss.c:protocore_xmss_ltree:1 8 each turn halves the count of nodes, and the largest tree has 131 of them
 src/crypto/pqc/xmss/xmss.c:protocore_xmss_ltree:2 (nodes/2u) the head of the loop has this limit
 src/crypto/pqc/xmss/xmss.c:xmss_wots_key:1 (2u*param->n+PROTOCORE_XMSS_LEN2) the head of the loop has this limit
+src/crypto/x509/x509/x509.c:ext_key_usage_read:1 (end/2) each turn takes a head of that size or more
+src/crypto/x509/x509/x509.c:extensions_read:1 (end/2) each turn takes a head of that size or more
+src/crypto/x509/x509/x509.c:protocore_x509_name_match:1 (end/2) each turn takes a head of that size or more
+src/crypto/x509/x509/x509.c:protocore_x509_parse:1 (tbs_end/2) each turn takes a head of that size or more
+src/crypto/x509/x509_verify/x509_verify.c:path_extend:1 (args->list_len/5) each turn takes a head of that size or more
+src/crypto/x509/x509_verify/x509_verify.c:protocore_x509_verify_path:1 (2*PROTOCORE_X509_PATH_CHECKS+1) each turn puts a certificate on the path after a check, or takes one off
 src/network_drivers/application/dns/dns_server/dns_server.c:table_find:1 PROTOCORE_DNS_SERVER_MAX_RECORDS the count is of the rows of that table
 src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_decode:1 (PROTOCORE_DNS_PTR_HOPS+DNS_DOTTED_MAX/2+2) a turn takes a pointer, or a label with two octets or more of the output
 src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_encode:1 name_length=(__builtin_strlen(dotted)+1u) each turn takes one octet or more of the input
 src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_encode:2 name_length=__builtin_strlen(dotted) each turn takes one octet or more of the input
 src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_eq:1 name_length=__builtin_strlen(a) each turn takes one octet or more of the input
+src/network_drivers/application/file_serving/file_serving.c:gzip_accepted:1 length each turn takes one octet or more of the input
+src/network_drivers/application/file_serving/file_serving.c:inm_matches:1 whole each turn takes one octet or more of the input
+src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_file_send_pump:1 s->remaining each turn sends one octet or more, or ends the loop
 src/network_drivers/application/nts/nts.c:protocore_nts_ke_parse:1 (len/4) each turn takes a head of that size or more
 src/network_drivers/application/scp/scp/scp.c:protocore_scp_parse_cline:1 len each turn takes one octet or more of the input
 src/network_drivers/application/scp/scp/scp.c:protocore_scp_parse_cline:2 len each turn takes one octet or more of the input
@@ -82,6 +91,7 @@ src/network_drivers/presentation/http/auth/auth.c:digest_field:2 hdr_cap each tu
 src/network_drivers/presentation/http/http.c:protocore_http_match_path_params:1 path_length=__builtin_strlen(path) each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http.c:protocore_http_match_path_params:2 route_length=__builtin_strlen(route) each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http.c:protocore_http_match_path_params:3 path_length=__builtin_strlen(path) each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http.c:protocore_http_poll_slot:2 (RX_BUF_SIZE/6+1) a frame of a client has six octets or more, and the ring has the frames
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:h2_recv_run:1 H2_PREFACE_LEN the head of the loop has this limit
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:h2_recv_run:2 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http2/h2_conn/h2_conn.c:h2_respond_data_run:1 (len/H2_ANSWER_PART+1) each turn takes a whole part, and the last turn takes the rest
@@ -136,6 +146,7 @@ src/network_drivers/presentation/http/httpcache/httpcache.c:cc_parse_delta:2 vle
 src/network_drivers/presentation/http/httpcache/httpcache.c:protocore_httpcache_control_parse:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/sse/sse.c:sse_append_lines:1 (len+1) each turn takes one octet or more of the input
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_frame:1 len each turn sends one octet or more
+src/network_drivers/presentation/presentation.c:protocore_http_conn_has_token:1 whole each turn takes one octet or more of the input
 src/network_drivers/presentation/presentation.c:protocore_http_conn_parse:1 (left/sizeof(HTTP_CONN_CTX(work)->rx)+1) each turn takes a whole part, and the last turn takes the rest
 src/network_drivers/presentation/presentation.c:protocore_http_conn_parse:2 have each turn takes one octet or more of the input
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:drive_handshake:1 (plen/12+1) each turn takes a head of that size or more
@@ -181,6 +192,9 @@ src/network_drivers/tls/tls.c:protocore_tls_write:1 (len/PROTOCORE_TLS_RECORD_TE
 src/network_drivers/tls/tls13_msg/tls13_msg.c:list16_contains:1 (list_len/2) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn:1 end each turn takes one octet or more of the input
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share:1 (end/4) each turn takes a head of that size or more
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key:1 (identities_end/7) each turn takes a head of that size or more
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key:2 (body_length/33) each turn takes a head of that size or more
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_certificate:1 (len/6) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello:1 extensions_length=((ext_end-r.pos)/4+1) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_encrypted_extensions:1 extensions_length=((r.len-r.pos)/4+1) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_server_hello:1 extensions_length=((r.len-r.pos)/4+1) each turn takes a head of that size or more
@@ -225,6 +239,9 @@ src/server/core/provisioning_service/provisioning_service.c:protocore_prov_form_
 src/server/core/provisioning_service/provisioning_service.c:protocore_prov_form_field:2 cap each turn writes one octet or more, or ends the loop
 src/server/core/worker/worker.c:protocore_workers_start:2 PROTOCORE_WORKER_COUNT the head of the loop has this limit
 src/server/io/response/response.c:tmpl_render:1 template_length=((size_t)(end-from)/2u+1u) each turn takes two octets or more, and a cut item ends the loop
+src/server/io/webdav_handler/webdav_handler.c:dav_list_children:1 PROTOCORE_WEBDAV_MAX_ENTRIES the head of the loop has this limit
+src/server/io/webdav_handler/webdav_handler.c:dav_path_drop:1 PROTOCORE_FILESYSTEM_PATH_MAX each turn drops one octet or more, or ends the loop
+src/server/io/websocket_sse/websocket_sse.c:has_deflate_offer:1 whole each turn takes one octet or more of the input
 src/server/net/gateway/gateway.c:protocore_gateway_topic:1 prefix_length=__builtin_strlen(prefix) each turn takes one octet or more of the input
 src/server/net/gateway/gateway.c:put_u32:1 10 each turn takes one digit or group of the number
 src/server/net/gateway/gateway.c:put_u32:2 10 each turn takes one digit or group of the number
@@ -446,10 +463,21 @@ src/crypto/pqc/xmss/xmss.c:protocore_xmss_ltree table
 src/crypto/pqc/xmss/xmss.c:protocore_xmss_thash table
 src/crypto/pqc/xmss/xmss.c:xmss_root table
 src/crypto/pqc/xmss/xmss.c:xmss_verify_param table
+src/crypto/x509/x509/x509.c:ext_key_usage_read packet
+src/crypto/x509/x509/x509.c:extensions_read packet
 src/crypto/x509/x509/x509.c:key_usage_read packet
+src/crypto/x509/x509/x509.c:protocore_x509_name_match packet
+src/crypto/x509/x509/x509.c:protocore_x509_parse packet
+src/crypto/x509/x509_verify/x509_verify.c:path_extend packet
+src/crypto/x509/x509_verify/x509_verify.c:path_has rows
 src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_encode caller
 src/network_drivers/application/dns/dns_wire/dns_wire.c:protocore_dns_wire_eq caller
+src/network_drivers/application/file_serving/file_serving.c:gzip_accepted packet
+src/network_drivers/application/file_serving/file_serving.c:inm_matches packet
+src/network_drivers/application/file_serving/file_serving.c:protocore_file_serving_file_send_pump caller
+src/network_drivers/application/http_range/http_range.c:range_number packet
 src/network_drivers/application/mdns_service/mdns_service.c:mdns_udp_handler packet
+src/network_drivers/application/mdns_service/mdns_service.c:questions_end packet
 src/network_drivers/application/nts/nts.c:protocore_nts_ef caller
 src/network_drivers/application/nts/nts.c:protocore_nts_ke_parse packet
 src/network_drivers/application/scp/scp/scp.c:apply_scp_flags packet
@@ -551,6 +579,7 @@ src/network_drivers/presentation/http/httpcache/httpcache.c:cc_parse_delta packe
 src/network_drivers/presentation/http/httpcache/httpcache.c:protocore_httpcache_control_parse packet
 src/network_drivers/presentation/http/sse/sse.c:sse_append_lines caller
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_frame caller
+src/network_drivers/presentation/presentation.c:protocore_http_conn_has_token packet
 src/network_drivers/presentation/presentation.c:protocore_http_conn_parse packet
 src/network_drivers/presentation/presentation.c:tls_data packet
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:drive_handshake packet
@@ -593,10 +622,14 @@ src/network_drivers/tls/tls13_msg/tls13_msg.c:list16_contains packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_extension packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share packet
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key packet
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_client_hello table
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_certificate packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_encrypted_extensions packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_server_hello packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:w_mark constant
+src/network_drivers/tls/tls_client/tls_client.c:layer_read caller
 src/network_drivers/transport/happy_eyeballs/happy_eyeballs.c:protocore_happy_eyeballs_order caller
 src/network_drivers/transport/proxy_protocol/proxy_protocol.c:parse_u16 packet
 src/network_drivers/transport/tcp/server/server.c:protocore_tcp_listener_ip_allow_add_cidr config
@@ -642,6 +675,7 @@ src/server/io/middleware/middleware.c:run_middleware rows
 src/server/io/response/response.c:tmpl_render caller
 src/server/io/webdav_handler/webdav_handler.c:dav_stream_put_begin config
 src/server/io/webdav_handler/webdav_handler.c:protocore_dav_try_serve_dav config
+src/server/io/websocket_sse/websocket_sse.c:has_deflate_offer packet
 src/server/net/gateway/gateway.c:protocore_gateway_topic config
 src/server/net/sockpool/sockpool.c:protocore_sockpool_acquire config
 src/server/net/sockpool/sockpool.c:protocore_sockpool_find config

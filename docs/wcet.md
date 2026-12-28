@@ -68,21 +68,21 @@ CI does that each night. A loop that no test enters has no check.
 
 | What                         | Count |
 | ---------------------------- | ----- |
-| Entries of the library       | 2807  |
-| With a formula               | 2781  |
+| Entries of the library       | 2870  |
+| With a formula               | 2844  |
 | Open                         | 26    |
-| Ceilings that a person wrote | 425   |
+| Ceilings that a person wrote | 442   |
 
 | Class of a loop | Loops of `src/` |
 | --------------- | --------------- |
-| `define`        | 406             |
+| `define`        | 410             |
 | `constant`      | 232             |
 | `clock`         | 7               |
-| `table`         | 19              |
-| `packet`        | 320             |
+| `table`         | 20              |
+| `packet`        | 334             |
 | `config`        | 30              |
-| `caller`        | 194             |
-| `rows`          | 45              |
+| `caller`        | 196             |
+| `rows`          | 46              |
 
 | Wait                                                               | Limit in milliseconds       | Reason                                                               |
 | ------------------------------------------------------------------ | --------------------------- | -------------------------------------------------------------------- |

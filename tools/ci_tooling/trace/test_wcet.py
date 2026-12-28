@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for wcet.py. The proof with a real compiler and a real processor is `wcet BUILD --prove`.
 
@@ -371,6 +371,20 @@ class Compile(Tree):
         self.assertIn("-DB", rows[0][2])
         self.assertIn("-fno-inline", rows[0][2])
         self.assertIn("-DB", compiles["src/a.c"])
+
+    def test_the_features_that_the_source_tests_come_first(self):
+        self.put("src/b.c", "#if PROTOCORE_ENABLE_X509\nint path;\n#endif\n")
+        line = "gcc %s -o x.o -c " + WORK + "/src/b.c"
+        off, on = "-DA -DB -DPROTOCORE_ENABLE_X509=0", '"-DPROTOCORE_ENABLE_X509=1"'
+        listing = "\n".join([line % off, line % on, line % "-DA -DB -DC"])
+        with (
+            mock.patch.object(matrix, "ROOT", WORK),
+            mock.patch.object(wcet.check_libc, "run", return_value=listing),
+            mock.patch.object(machine, "words_of", side_effect=lambda text, target, compiler: text.split()),
+            mock.patch.object(machine, "compile_all", side_effect=lambda rows: rows[wcet.COMPILER]),
+        ):
+            compiles = wcet.host_objects("build", WORK + "/out")[1]
+        self.assertIn('"-DPROTOCORE_ENABLE_X509=1"', compiles["src/b.c"])
 
     def test_the_sizes_come_from_the_compiler(self):
         self.put("src/config/memory_sizing/sizes.h", "#ifndef ROWS\n#define ROWS 4\n#endif\n")

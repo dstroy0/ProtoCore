@@ -24,13 +24,14 @@ if (status == HTTP_CLIENT_ERR_TLS)
 ```
 
 A server that does not prove its identity gets no request. The client then gives `HTTP_CLIENT_ERR_TLS`, and
-`TlsClient.alert` gives the TLS alert.
+`TlsClient.alert` gives the TLS alert: 46 is
+another key or name, 48 an unknown CA, and 45 a certificate out of its time.
 
 **Two ways to trust a server:**
 
 - `trust.peer_pub` is the Ed25519 public key of one server (RFC 7250). This sketch uses it with the
   [HTTPS](../../L4-Transport/HTTPS) sketch on a second board.
-- `trust.ca_der` is the DER certificate of the CA that signed the certificate of the server. Use it for a server on
+- `trust.ca_der` is the DER certificate of a CA. Up to three other CAs can be between it and the server. Use it for a server on
   the internet. It needs `PROTOCORE_ENABLE_X509=1`, and a clock in `trust.unix_time`, because a certificate has a
   start and an end.
 

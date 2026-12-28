@@ -469,20 +469,30 @@ void test_each_key_algorithm(void)
 #define LEAF_SUBJECT_ALT_NAME 17u
 #define LEAF_BASIC_CONSTRAINTS 19u
 #define LEAF_NAME_CONSTRAINTS 30u
+#define LEAF_POLICY_CONSTRAINTS 36u
 #define LEAF_EXT_KEY_USAGE 37u
 
-// sec 4.2: a system MUST reject a certificate with a critical extension that it does not recognize. The name
-// constraints of a CA are such an extension here, and a parse that steps over them gives that CA each name.
+// sec 4.2: a system MUST reject a certificate with a critical extension that it does not recognize. The policy
+// constraints of a CA are such an extension here.
 void test_rfc5280_an_unknown_critical_extension_is_refused(void)
 {
     static const embed_u8 VALUE[] = {0x30, 0x00};
-    TEST_ASSERT_FALSE(parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_TRUE, VALUE, EMBED_SIZEOF(VALUE)));
-    TEST_ASSERT_TRUE(parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_FALSE, VALUE, EMBED_SIZEOF(VALUE)));
+    TEST_ASSERT_FALSE(parse_extension(LEAF_POLICY_CONSTRAINTS, EMBED_TRUE, VALUE, EMBED_SIZEOF(VALUE)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_POLICY_CONSTRAINTS, EMBED_FALSE, VALUE, EMBED_SIZEOF(VALUE)));
     // critical has the default FALSE. An encoder that writes it says no more than one that does not.
-    static const embed_u8 WRITTEN[] = {0x30, 0x0C, 0x06, 0x03, 0x55, 0x1D, 0x1E,
+    static const embed_u8 WRITTEN[] = {0x30, 0x0C, 0x06, 0x03, 0x55, 0x1D, 0x24,
                                        0x01, 0x01, 0x00, 0x04, 0x02, 0x30, 0x00};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_list, .src = WRITTEN, .bytes = EMBED_SIZEOF(WRITTEN));
     TEST_ASSERT_TRUE(parse_list(EMBED_SIZEOF(WRITTEN)));
+}
+
+// sec 4.2.1.10: a parse that steps over the name constraints of a CA gives that CA each name. This profile refuses the
+// certificate, and a CA that did not mark them critical changes nothing.
+void test_rfc5280_a_certificate_with_name_constraints_is_refused(void)
+{
+    static const embed_u8 VALUE[] = {0x30, 0x00};
+    TEST_ASSERT_FALSE(parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_TRUE, VALUE, EMBED_SIZEOF(VALUE)));
+    TEST_ASSERT_FALSE(parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_FALSE, VALUE, EMBED_SIZEOF(VALUE)));
 }
 
 // sec 4.2: a certificate MUST NOT include more than one instance of a particular extension.

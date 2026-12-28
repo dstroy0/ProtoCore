@@ -17,6 +17,7 @@ services, with the TAP device in place of Wi-Fi.
 | [`SSHSftp/`](SSHSftp/)                               | [`L5-Session/SSHSftp`](../L5-Session/SSHSftp/README.md)                                       | SFTP and SCP over SSH on TCP port 22, RAM store                          |
 | [`SSHReverseTunnel/`](SSHReverseTunnel/)             | [`L5-Session/SSHReverseTunnel`](../L5-Session/SSHReverseTunnel/README.md)                     | SSH client to an OpenSSH server, which forwards its port 8022 to HTTP 80 |
 | [`EdgeCache/`](EdgeCache/)                           | [`L7-Application/EdgeCache`](../L7-Application/EdgeCache/EdgeCache.ino)                       | HTTP on TCP port 80, a cache of an HTTP origin under /cdn/               |
+| [`HttpsClient/`](HttpsClient/)                       | [`L7-Application/HttpsClient`](../L7-Application/HttpsClient/README.md)                       | Outbound https:// requests, with the trust of a CA                       |
 | [`OpcUa/`](OpcUa/)                                   | [`L7-Application/OpcUa`](../L7-Application/OpcUa/OpcUa.ino)                                   | OPC UA on TCP port 4840: Browse, Read, Write of each scalar type         |
 
 The program takes the address 10.77.0.2/24 on the TAP device. The host side of the device has 10.77.0.1/24.
@@ -152,6 +153,18 @@ curl http://10.77.0.2/cache/stats
 curl -X POST http://10.77.0.2/cache/purge
 ```
 
+`HttpsClient` gets each URL of its command line one time. You give it the CA that you trust. That is the root of a server on the
+internet, or your own. The server must send each CA certificate between its own and that root:
+
+```sh
+build/host/HttpsClient/HttpsClient pctap0 ca.der https://10.77.0.1:8443/ &
+curl http://10.77.0.2/results
+```
+
+Each line of the results has the status, the TLS alert and the length of the body. An alert that is not 0 gives the
+reason when the program does not take the server. 48 is an unknown CA, 46 is another name, and 45 is a certificate
+out of its time.
+
 ## Windows
 
 On Windows the TAP device is the driver in [`src/ports/host/win_tap`](../../src/ports/host/win_tap/). It gives Windows
@@ -241,7 +254,11 @@ every 3 s. It also starts it with no forward, and with no key for the program. T
 For `EdgeCache` it serves the origin on 10.77.0.1:8080. It checks the miss, the hit, a range, and a range past the
 end. It checks the revalidation with If-None-Match, the stale copy when the origin fails, and the purge. A gzip
 object has its headers and its Age on a hit. An object that the origin marks `no-store` goes to the client and not to
-the cache:
+the cache.
+
+For `HttpsClient` it makes a root, two CAs between and the certificates of seven servers with OpenSSL. The program must
+get the page of the four good servers: ECDSA P-256, RSA-2048, Ed25519, and one that the root signed. It must refuse
+the other three with the right alert:
 
 ```sh
 python3 examples/host/check_host_example.py minimal build/host/minimal/minimal
