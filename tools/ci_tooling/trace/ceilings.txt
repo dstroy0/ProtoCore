@@ -118,6 +118,7 @@ src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_qu
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_ack_ranges:4 64 each turn clears one bit of the word
 src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:protocore_quic_tls_server_recv_crypto:1 (len/4) each turn takes a head of that size or more
 src/network_drivers/presentation/http/http3/quic_tp/quic_tp.c:protocore_quic_tp_parse:1 (len/2+1) each turn takes two octets or more, and a cut item ends the loop
+src/network_drivers/presentation/http/http_expect/http_expect.h:protocore_http_expects_continue:1 (len/2+1) each element but the last has a comma or white space behind it
 src/network_drivers/presentation/http/http_head/http_head.c:protocore_http_head_next:1 ((cursor->len-cursor->at)/2+1) each line has two octets or more
 src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_extract_client:1 n each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_extract_client:2 n each turn takes one octet or more of the input
@@ -564,6 +565,7 @@ src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:protocore_quic_t
 src/network_drivers/presentation/http/http3/quic_tp/quic_tp.c:protocore_quic_tp_parse packet
 src/network_drivers/presentation/http/http3/quic_varint/quic_varint.c:protocore_quic_varint_decode constant
 src/network_drivers/presentation/http/http3/quic_varint/quic_varint.c:protocore_quic_varint_encode constant
+src/network_drivers/presentation/http/http_expect/http_expect.h:protocore_http_expects_continue packet
 src/network_drivers/presentation/http/http_fields/http_fields.c:take_content_length packet
 src/network_drivers/presentation/http/http_head/http_head.c:head_line_take packet
 src/network_drivers/presentation/http/http_head/http_head.c:protocore_http_head_next packet

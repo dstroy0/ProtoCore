@@ -1202,6 +1202,12 @@ void protocore_http_poll_slot(embed_u8 *work)
         }
     }
 
+    if (protocore_http_continue_due(&http_pool[i]))
+    {
+        protocore_resp_continue(i);
+        return;
+    }
+
     // HTTP connection
     if (http_pool[i].parse_state == PARSE_COMPLETE)
     {

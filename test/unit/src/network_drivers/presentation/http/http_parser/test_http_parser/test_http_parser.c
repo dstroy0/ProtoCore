@@ -305,6 +305,33 @@ void test_rfc9112_6_1_the_transfer_codings(void)
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, state_of_fields("1.0", "Transfer-Encoding: chunked\r\n"));
 }
 
+// RFC 9110 sec 10.1.1: the 100 (Continue) is due one time, after the header section and before the first octet of the
+// content. An HTTP/1.0 request, a request with no content and another expectation get none.
+void test_rfc9110_10_1_1_the_continue_is_due_once(void)
+{
+    static const struct
+    {
+        const char *raw;
+        embed_bool due;
+    } CASES[] = {
+        {"PUT /x HTTP/1.1\r\nExpect: 100-continue\r\nContent-Length: 3\r\n\r\n", EMBED_TRUE},
+        {"PUT /x HTTP/1.1\r\nexpect: a, 100-Continue\r\nTransfer-Encoding: chunked\r\n\r\n", EMBED_TRUE},
+        {"PUT /x HTTP/1.1\r\nExpect: 100-continue\r\nContent-Length: 3\r\n", EMBED_FALSE},
+        {"PUT /x HTTP/1.1\r\nExpect: 100-continue\r\nContent-Length: 3\r\n\r\na", EMBED_FALSE},
+        {"PUT /x HTTP/1.1\r\nExpect: 100-continue\r\nContent-Length: 0\r\n\r\n", EMBED_FALSE},
+        {"PUT /x HTTP/1.1\r\nExpect: 100-continue\r\nContent-Length: 999999\r\n\r\n", EMBED_FALSE},
+        {"PUT /x HTTP/1.1\r\nExpect: 100-continues\r\nContent-Length: 3\r\n\r\n", EMBED_FALSE},
+        {"PUT /x HTTP/1.1\r\nContent-Length: 3\r\n\r\n", EMBED_FALSE},
+        {"PUT /x HTTP/1.0\r\nExpect: 100-continue\r\nContent-Length: 3\r\n\r\n", EMBED_FALSE},
+    };
+    for (embed_word i = 0u; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
+    {
+        HttpReq *r = feed(CASES[i].raw);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(CASES[i].due, protocore_http_continue_due(r), CASES[i].raw);
+        TEST_ASSERT_FALSE_MESSAGE(protocore_http_continue_due(r), CASES[i].raw);
+    }
+}
+
 // RFC 9112 sec 2.2: a server ignores an empty line that comes in front of the request-line.
 void test_rfc9112_2_2_an_empty_line_before_the_request(void)
 {

@@ -684,6 +684,30 @@ void test_h2s_a_response_goes_to_the_stream_of_the_request(void)
     TEST_ASSERT_FALSE(SINK.room(0, &room));
 }
 
+// RFC 9110 sec 10.1.1 and RFC 9113 sec 8.1: the 100 (Continue) goes out before the DATA of the request. The final
+// header section comes behind it on the same stream.
+void test_h2s_a_client_that_waits_gets_a_continue(void)
+{
+    const Hdr fields[] = {{":method", "PUT"}, {":scheme", "https"}, {":path", "/"}, {"expect", "100-continue"}};
+    static const char HEAD_100[] = "HTTP/1.1 100 Continue\r\n\r\n";
+    const Chunk empty = {1u, "", EMBED_FALSE}; // the stream stays open, and no octet of the content came
+    feed_body(fields, 4u, &empty, 1u);
+    g_out_len = 0u;
+    TEST_ASSERT_TRUE(protocore_http_continue_due(&http_pool[0]));
+    TEST_ASSERT_TRUE(SINK.interim(0, HEAD_100, EMBED_SIZEOF(HEAD_100) - 1u));
+    TEST_ASSERT_EQUAL_INT(1, out_count(H2_HEADERS, EMBED_NULL));
+
+    const Chunk body = {1u, "abc", EMBED_TRUE};
+    g_in_len = 0u;
+    g_in_off = 0u;
+    data_add(&body);
+    wire_run();
+    assert_accepted();
+    TEST_ASSERT_EQUAL_UINT(3u, http_pool[0].body_len);
+    TEST_ASSERT_TRUE(SINK.head(0, HEAD_200, EMBED_SIZEOF(HEAD_200) - 1u, EMBED_TRUE));
+    TEST_ASSERT_EQUAL_INT(2, out_count(H2_HEADERS, EMBED_NULL));
+}
+
 // The room is not more than the windows of the client, and the send storage keeps octets for the control frames.
 void test_h2s_the_room_of_a_response_has_two_bounds(void)
 {

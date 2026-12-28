@@ -18,6 +18,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "http_parser.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/http/http_expect/http_expect.h"
 #include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "shared/ip/ip.h"              // validate a recovered proxy client IP (v4/v6)
 
@@ -434,6 +435,18 @@ static void transfer_codings_read(HttpReq *p, embed_word len)
     }
 }
 
+embed_bool protocore_http_continue_due(HttpReq *req)
+{
+    if (!req->expects_continue || (req->parse_state != PARSE_BODY && req->parse_state != PARSE_CHUNK_SIZE))
+    {
+        return EMBED_FALSE;
+    }
+    req->expects_continue = EMBED_FALSE;
+    // "A server that receives a 100-continue expectation in an HTTP/1.0 request MUST ignore that expectation." It MAY
+    // omit the response when it already has some of the content.
+    return (embed_bool)(req->version != HTTP_10 && req->body_bytes_read == 0u);
+}
+
 // The state after a header section with a Transfer-Encoding field. RFC 9112 sec 6.1: such a field in an HTTP/1.0
 // message is a framing error. Sec 6.3 rule 3 makes it an error beside a Content-Length, and rule 4 makes it an error
 // when chunked is not the final coding. A coding that this server does not decode gets 501.
@@ -563,6 +576,13 @@ static inline void header_line_end(HttpReq *p)
     {
         transfer_codings_read(p, vlen);
         p->transfer_codings |= cut ? HTTP_CODING_BAD : 0u;
+    }
+
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Expect", .cap = MAX_KEY_LEN,
+                   .ci = EMBED_TRUE) &&
+        protocore_http_expects_continue(p->cur_val, vlen))
+    {
+        p->expects_continue = EMBED_TRUE;
     }
 
     // RFC 9112 sec 3.2.2: the host of the target replaces the value of this line.

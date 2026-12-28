@@ -242,6 +242,18 @@ static embed_bool answer_head(embed_u8 slot, const char *text, embed_word len, e
     return (embed_bool)(H2ConnV.ok && !conn_failed(slot));
 }
 
+// RFC 9113 sec 8.1: a response can have interim header sections in front of the final one. The stream stays open, and
+// the response in progress of another stream stays.
+static embed_bool answer_interim(embed_u8 slot, const char *text, embed_word len)
+{
+    H2ConnV.respond_args.stream_id = http_h2_stream[slot];
+    H2ConnV.respond_args.head = text;
+    H2ConnV.respond_args.head_len = len;
+    H2ConnV.respond_args.end = EMBED_FALSE;
+    H2Conn.respond_head(s_conn[slot]);
+    return (embed_bool)(H2ConnV.ok && !conn_failed(slot));
+}
+
 static embed_bool answer_room(embed_u8 slot, embed_word *octets)
 {
     H2ConnV.respond_args.stream_id = answer_stream(slot);
@@ -298,7 +310,7 @@ static embed_bool answer_end(embed_u8 slot, HttpRespEnd how)
 }
 
 const HttpRespSink protocore_h2_resp_sink = {
-    .head = answer_head, .room = answer_room, .body = answer_body, .end = answer_end};
+    .head = answer_head, .interim = answer_interim, .room = answer_room, .body = answer_body, .end = answer_end};
 
 static void close_conn(const embed_u8 *work)
 {

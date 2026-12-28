@@ -581,6 +581,9 @@ void protocore_resp_push(embed_u8 slot_id);
  */
 embed_bool protocore_resp_needs_http11(embed_u8 slot_id);
 
+/** @brief Send a 100 (Continue) to a client that waits for it before it sends its body (RFC 9110 sec 10.1.1). */
+void protocore_resp_continue(embed_u8 slot_id);
+
 /**
  * @brief Resolve the Connection response header and report keep-alive intent.
  *

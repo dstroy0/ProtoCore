@@ -304,6 +304,27 @@ void test_requests_in_one_record_get_their_answers(void)
     TEST_ASSERT_EQUAL_size_t(4u, g_body_length);
 }
 
+// RFC 9110 sec 10.1.1: a client that waits for the 100 (Continue) gets it with no content, and then the final answer.
+void test_a_client_that_waits_gets_a_continue(void)
+{
+    static const char HEAD[] = "POST /hello HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\n";
+    https_connects();
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, HEAD, EMBED_SIZEOF(HEAD) - 1u);
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT(0u, g_calls);
+    TEST_ASSERT_TRUE(reply_has("HTTP/1.1 100 Continue\r\n\r\n"));
+
+    g_reply_length = 0u;
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, "hello", 5u);
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT(1u, g_calls);
+    TEST_ASSERT_EQUAL_size_t(5u, g_body_length);
+    TEST_ASSERT_TRUE(reply_has("HTTP/1.1 200"));
+    TEST_ASSERT_FALSE(reply_has("HTTP/1.1 100"));
+}
+
 // The clock of a target reads 0 at the start, and again at each wrap of its 32 bits. A connection that begins in that
 // millisecond gets its answer, and no 408 (RFC 9110 sec 15.5.9).
 void test_a_connection_at_a_clock_of_zero_gets_its_answer(void)

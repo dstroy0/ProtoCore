@@ -1,4 +1,4 @@
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 protocore_add_module(network_drivers/presentation/http
@@ -25,6 +25,7 @@ add_subdirectory(auth)
 add_subdirectory(http2)
 add_subdirectory(http3)
 add_subdirectory(http_fields)
+add_subdirectory(http_expect)
 add_subdirectory(http_head)
 add_subdirectory(http_parser)
 add_subdirectory(httpcache)

@@ -193,6 +193,16 @@ void test_a_sink_gets_the_whole_answer(void)
     TEST_ASSERT_EQUAL_INT(PARSE_METHOD, (int)http_pool[0].parse_state);
 }
 
+// A protocol that sends its interim heads itself gives no call for them. The answer of the connection then stays whole.
+void test_a_sink_with_no_interim_call_gets_no_head(void)
+{
+    request_set("GET / HTTP/1.1\r\n\r\n");
+    protocore_resp_continue(0);
+    TEST_ASSERT_EQUAL_UINT(0u, g_taken.heads);
+    send_text(0, 200, "text/plain", "abc");
+    TEST_ASSERT_EQUAL_UINT(1u, g_taken.heads);
+}
+
 // An answer with no body, a redirect and an answer to HEAD end with their head.
 void test_a_head_alone_ends_the_answer(void)
 {

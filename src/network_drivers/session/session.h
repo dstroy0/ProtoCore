@@ -124,6 +124,8 @@ typedef struct
 {
     /** @brief Send the head. It is in the form of HTTP/1.1, up to the empty line. @p last: the response has no body. */
     embed_bool (*head)(embed_u8 slot, const char *text, embed_word len, embed_bool last);
+    /** @brief Send an interim head, such as 100 (Continue), in the form of HTTP/1.1. The response comes after it. */
+    embed_bool (*interim)(embed_u8 slot, const char *text, embed_word len);
     /** @brief The octets of the body that can go out now. FALSE: the client takes no more of this response. */
     embed_bool (*room)(embed_u8 slot, embed_word *octets);
     /** @brief Send octets of the body, and never more than the room. @p last: the body ends with them. */

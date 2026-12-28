@@ -775,6 +775,43 @@ static void deliver(embed_u64 stream_id, const embed_u8 *data, embed_word len, e
     stream_bytes(stream_id, data, len, fin);
 }
 
+// RFC 9110 sec 10.1.1 and RFC 9114 sec 4.1: a client that waits gets one 100 (Continue) when its header section is
+// whole. The request then goes to the application, and the stream still takes the final response.
+void test_a_client_that_waits_gets_a_continue(void)
+{
+    static const char *const EXPECT[] = {"100-continue", "other"};
+    static embed_u8 block[256];
+    static embed_u8 bytes[300];
+    for (embed_word i = 0u; i < 2u; i++)
+    {
+        fresh_h3();
+        embed_word at = Qpack.encode_prefix(qpack_work, block, EMBED_SIZEOF(block));
+        at += Qpack.encode_header(qpack_work, block + at, EMBED_SIZEOF(block) - at, ":method", 7, "PUT", 3);
+        at += Qpack.encode_header(qpack_work, block + at, EMBED_SIZEOF(block) - at, ":scheme", 7, "https", 5);
+        at += Qpack.encode_header(qpack_work, block + at, EMBED_SIZEOF(block) - at, ":path", 5, "/x", 2);
+        at += Qpack.encode_header(qpack_work, block + at, EMBED_SIZEOF(block) - at, "expect", 6, EXPECT[i],
+                                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = EXPECT[i], .cap = 16u));
+        const embed_word n = H3Frame.build_headers(h3_frame_work, bytes, EMBED_SIZEOF(bytes), block, at);
+        deliver(0, bytes, n - 1u, EMBED_FALSE);
+        TEST_ASSERT_EQUAL_STRING("", status_on(0)); // the section is not whole
+        deliver(0, bytes + n - 1u, 1u, EMBED_FALSE);
+        TEST_ASSERT_EQUAL_STRING(i == 0u ? "100" : "", status_on(0));
+        TEST_ASSERT_EQUAL_INT(0, g_requests);
+
+        const embed_word before = find_stream(&g_qc, 0)->tx_have;
+        const embed_word body =
+            H3Frame.build_data(h3_frame_work, bytes, EMBED_SIZEOF(bytes), (const embed_u8 *)"abc", 3u);
+        deliver(0, bytes, body, EMBED_FALSE);
+        TEST_ASSERT_EQUAL_UINT(before, find_stream(&g_qc, 0)->tx_have);
+        deliver(0, EMBED_NULL, 0u, EMBED_TRUE);
+        TEST_ASSERT_EQUAL_INT(1, g_requests);
+        TEST_ASSERT_EQUAL_UINT(3u, g_body_len);
+        TEST_ASSERT_TRUE(answer(g_h3_b, 0, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n", "ok", 2u));
+        TEST_ASSERT_GREATER_THAN(before, find_stream(&g_qc, 0)->tx_have);
+        TEST_ASSERT_FALSE(g_qc.close_queued);
+    }
+}
+
 // RFC 9110 sec 15.5.14 and RFC 6585 sec 5: a request past the stream buffer gets one answer, a 413 for its body or a
 // 431 for its fields. The application does not get a part of it.
 void test_a_request_past_the_buffer_is_refused()

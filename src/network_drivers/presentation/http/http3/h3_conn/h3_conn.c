@@ -19,6 +19,7 @@
 #include "network_drivers/presentation/http/http3/qpack/qpack.h"
 #include "network_drivers/presentation/http/http3/quic_conn/quic_conn.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
+#include "network_drivers/presentation/http/http_expect/http_expect.h"
 #include "network_drivers/presentation/http/http_head/http_head.h" // the fields of an answer
 
 static embed_u8 qpack_work[16]; // the borrow an entry takes; Qpack never reads it
@@ -46,6 +47,7 @@ typedef struct
     H3StreamRole role;    ///< stream role
     embed_bool type_read; ///< the type varint of a unidirectional stream came
     embed_bool responded; ///< this request stream has its response
+    embed_bool head_read; ///< the search for an Expect field in the header section is over
     embed_bool whole;     ///< the request is here from its first byte to its end, and has no answer yet
     embed_u8 *buf;        ///< PROTOCORE_H3_STREAM_BUF bytes of the connection's span
     embed_word buf_len;
@@ -301,6 +303,47 @@ static void refuse_request(H3ConnCtx *h3, const H3Stream *st, int status)
     }
 }
 
+// Notes the expectation of a client that waits before it sends its content.
+static embed_bool note_expect(void *ctx, const char *name, embed_word name_len, const char *value, embed_word value_len)
+{
+    static const char EXPECT[] = "expect";
+    const embed_word want = EMBED_SIZEOF(EXPECT) - 1u;
+    if (name_len == want && EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = EXPECT, .bytes = want) == 0 &&
+        protocore_http_expects_continue(value, value_len))
+    {
+        *(embed_bool *)ctx = EMBED_TRUE;
+    }
+    return EMBED_TRUE;
+}
+
+// The request stream is still open. RFC 9110 sec 10.1.1: the server sends the 100 (Continue) after the header section,
+// and it does not wait for the content. RFC 9114 sec 4.1: an interim response is a HEADERS frame in front of the final
+// one. The stream does not end, and it still takes its response.
+static void continue_when_expected(H3ConnCtx *h3, H3Stream *st)
+{
+    static const char CONTINUE[] = "HTTP/1.1 100 Continue\r\n\r\n";
+    H3FrameHeader fr;
+    if (st->head_read || !H3Frame.parse_header(h3_frame_work, st->buf, st->buf_len, &fr) ||
+        fr.length > st->buf_len - fr.header_len)
+    {
+        return; // the first frame is not whole
+    }
+    st->head_read = EMBED_TRUE;
+    embed_bool expected = EMBED_FALSE;
+    char *const scratch = (char *)(h3->b + H3_OFF_QPACK); // Explicit cast reads the region as text
+    // Explicit cast narrows a length that the stream buffer bounds
+    const embed_word section_len = (embed_word)fr.length;
+    // The end of the request closes the connection for a section that does not decode.
+    if (fr.type == H3_HEADERS &&
+        Qpack.decode(qpack_work, st->buf + fr.header_len, section_len, scratch, PROTOCORE_H3_QPACK_SCRATCH, note_expect,
+                     &expected) &&
+        expected)
+    {
+        (void)answer_head(h3, st->id, CONTINUE, EMBED_SIZEOF(CONTINUE) - 1u, EMBED_FALSE);
+        st->responded = EMBED_FALSE;
+    }
+}
+
 // The client ended the request stream. Read its frames, give the fields and the body to the application, or refuse it.
 static void dispatch_request(H3ConnCtx *h3, const H3Stream *st)
 {
@@ -520,7 +563,9 @@ static void on_stream_data(void *app, embed_u8 *, embed_u64 stream_id, const emb
     {
         st->whole = EMBED_TRUE;
         dispatch_whole(h3);
+        return;
     }
+    continue_when_expected(h3, st);
 }
 
 // The stream ended, and its entry is free. RFC 9114 sec 6.2.1 and RFC 9204 sec 4.2: a control stream and a QPACK stream

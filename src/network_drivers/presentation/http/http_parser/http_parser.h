@@ -81,10 +81,11 @@ typedef struct HttpReq
     embed_word content_length; ///< the length of the body; for a chunked body, the parser sets it at the end
     embed_u8 content_length_count;
     embed_u8 host_count;
-    embed_bool target_host;    ///< the target named the host, and header 0 has it (RFC 9112 sec 3.2.2)
-    embed_u8 transfer_codings; ///< what the Transfer-Encoding fields name (RFC 9112 sec 6.1)
-    embed_word chunk_left;     ///< the octets of the current chunk that did not come
-    embed_word chunk_extra;    ///< the octets of the chunk extensions and of the trailer section
+    embed_bool expects_continue; ///< the client waits for a 100 before it sends the body (RFC 9110 sec 10.1.1)
+    embed_bool target_host;      ///< the target named the host, and header 0 has it (RFC 9112 sec 3.2.2)
+    embed_u8 transfer_codings;   ///< what the Transfer-Encoding fields name (RFC 9112 sec 6.1)
+    embed_word chunk_left;       ///< the octets of the current chunk that did not come
+    embed_word chunk_extra;      ///< the octets of the chunk extensions and of the trailer section
     embed_word body_bytes_read;
 
     embed_u8 body[BODY_BUF_SIZE + 1];
@@ -123,6 +124,14 @@ extern HttpReq http_pool[CONN_POOL_SLOTS];
  * @return EMBED_TRUE when headers[header_count] is free
  */
 embed_bool protocore_http_header_room(HttpReq *req, const char *name);
+
+/**
+ * @brief True one time for each request whose client waits for a 100 (Continue).
+ *
+ * The header section is whole, a body follows, and no octet of it came. RFC 9110 sec 10.1.1: the server then "MUST NOT
+ * wait for the content before sending the 100 (Continue) response".
+ */
+embed_bool protocore_http_continue_due(HttpReq *req);
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct

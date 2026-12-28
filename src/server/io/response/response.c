@@ -266,6 +266,21 @@ embed_bool protocore_resp_head(embed_u8 slot_id, const char *head, embed_word le
     return sink != EMBED_NULL ? sink->head(slot_id, head, len, last) : resp_transport_send(slot_id, head, len, last);
 }
 
+void protocore_resp_continue(embed_u8 slot_id)
+{
+    static const char HEAD[] = "HTTP/1.1 100 Continue\r\n\r\n";
+    const HttpRespSink *const sink = resp_sink(slot_id);
+    if (sink == EMBED_NULL)
+    {
+        (void)resp_transport_send(slot_id, HEAD, EMBED_SIZEOF(HEAD) - 1u, EMBED_TRUE);
+        return;
+    }
+    if (sink->interim != EMBED_NULL)
+    {
+        (void)sink->interim(slot_id, HEAD, EMBED_SIZEOF(HEAD) - 1u);
+    }
+}
+
 embed_bool protocore_resp_room(embed_u8 slot_id, embed_word *octets)
 {
     // An answer that still pages out is active, and not idle. Thus the idle sweep of CONN_TIMEOUT_MS does not take its

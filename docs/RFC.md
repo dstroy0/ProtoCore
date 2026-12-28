@@ -44,6 +44,8 @@ Additional behaviors:
 - The parser reads and drops each header after [`MAX_HEADERS`](@ref MAX_HEADERS), and it does not
   reject the request.
 - The parser ignores an empty line in front of the request line (RFC 9112 §2.2).
+- A client that sends `Expect: 100-continue` gets a `100 Continue` before its body, on HTTP/1.1, HTTP/2 and
+  HTTP/3 (RFC 9110 §10.1.1).
 - The parser reads a chunked request body, and `content_length` then has the length of the body. It drops the
   chunk extensions and the trailer fields. A handler for a file or an image gets the data of the body only.
 - [`PROTOCORE_ENFORCE_HOST_HEADER`](@ref PROTOCORE_ENFORCE_HOST_HEADER) (default `1`) controls the Host
