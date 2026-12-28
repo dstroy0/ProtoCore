@@ -137,6 +137,7 @@ src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_p
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form:3 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http_parser/http_parser.c:transfer_codings_read:1 (len/2+1) each coding but the last has a comma behind it
 src/network_drivers/presentation/http/http_tokens/http_tokens.h:protocore_http_list_has:1 (len/2+1) each element but the last has a comma or white space behind it
+src/network_drivers/presentation/http/http_tokens/http_tokens.h:protocore_http_unfold:1 (len/2+1) a line has two octets or more
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:2 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:3 len each turn takes one octet or more of the input
@@ -375,10 +376,12 @@ src/services/machine_tool/haas_mdc/haas_mdc.c:protocore_haas_mdc_parse:1 PROTOCO
 src/services/machine_tool/mtconnect/mtconnect.c:put_escaped:1 text_length=(__builtin_strlen(text)+1u) each turn takes one octet or more of the input
 src/services/machine_tool/mtconnect/mtconnect.c:put_u64:1 20 each turn takes one digit or group of the number
 src/services/machine_tool/mtconnect/mtconnect.c:reverse:1 (n/2) each turn takes one octet from each end
+src/services/net/http_client/http_client.c:content_length_field:1 (end-head) each field line takes one octet or more
 src/services/net/http_client/http_client.c:decode_chunked:1 len each chunk takes one octet or more
 src/services/net/http_client/http_client.c:field_section_end:1 n each turn takes one octet or more of the input
 src/services/net/http_client/http_client.c:field_value:1 n each turn goes over one octet or more
 src/services/net/http_client/http_client.c:protocore_http_client_parse_response:1 len each field section takes one octet or more
+src/services/net/http_client/http_client.c:protocore_http_client_parse_response:2 len each field line takes one octet or more
 src/services/net/smtp/smtp.c:build_content:1 body_length=__builtin_strlen(b) one octet of the body of the caller in each turn
 src/services/net/smtp/smtp.c:ehlo_has_keyword:1 len one octet of the reply in each turn
 src/services/net/smtp/smtp.c:read_reply:1 (sizeof(SMTP_CTX(work)->reply)+1) each turn reads one octet or more, or ends the loop
@@ -581,6 +584,7 @@ src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_p
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_query rows
 src/network_drivers/presentation/http/http_parser/http_parser.c:transfer_codings_read packet
 src/network_drivers/presentation/http/http_tokens/http_tokens.h:protocore_http_list_has packet
+src/network_drivers/presentation/http/http_tokens/http_tokens.h:protocore_http_unfold packet
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive packet
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_ci_eq packet
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_emit_uint constant
@@ -890,6 +894,7 @@ src/services/machine_tool/mtconnect/mtconnect.c:put_u64 constant
 src/services/machine_tool/mtconnect/mtconnect.c:reverse constant
 src/services/net/flow_export/flow_export.c:protocore_flow_export_template_set caller
 src/services/net/http_client/http_client.c:chunk_size_value packet
+src/services/net/http_client/http_client.c:content_length_field packet
 src/services/net/http_client/http_client.c:decode_chunked packet
 src/services/net/http_client/http_client.c:field_section_end packet
 src/services/net/http_client/http_client.c:field_value packet

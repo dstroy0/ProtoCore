@@ -3,10 +3,10 @@
 
 /**
  * @file http_tokens.h
- * @brief Read a field value that is a list of tokens, such as Connection and Expect (RFC 9110 sec 5.6.1).
+ * @brief Read a field value that is a list of tokens (RFC 9110 sec 5.6.1), and unfold a header section.
  *
- * The HTTP/1.1 parser, the fields of HTTP/2 and the engine of HTTP/3 read such lists. The function is in the header.
- * Thus a program with one of them links no other one.
+ * The HTTP/1.1 parser, the fields of HTTP/2 and the engine of HTTP/3 read such lists. The HTTP clients unfold the
+ * header section of a response. The functions are in the header. Thus a program with one of them links no other one.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -18,6 +18,7 @@
 #include "protocore_config.h" // the entry point: the widths
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 EMBED_BEGIN_DECLS
 
@@ -43,6 +44,34 @@ static inline embed_bool protocore_http_list_has(const char *value, embed_word l
         at += element;
     }
     return EMBED_FALSE;
+}
+
+/**
+ * @brief Put spaces in the place of each obsolete line fold in the @p len octets of a header section at @p head.
+ *
+ * RFC 9112 sec 5.2: "A user agent that receives an obs-fold in a response message that is not within a "message/http"
+ * container MUST replace each received obs-fold with one or more SP octets". A
+ * fold is a CRLF with a space or a tab behind it. The section keeps its length.
+ */
+static inline void protocore_http_unfold(embed_u8 *head, embed_word len)
+{
+    embed_word at = 0u;
+    while (at < len)
+    {
+        const embed_u8 *const found =
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = head + at, .bytes = len - at, .val = '\n');
+        if (found == EMBED_NULL)
+        {
+            return;
+        }
+        const embed_word lf = (embed_word)(found - head); // explicit cast: the octet is in the section
+        if (lf > 0u && lf + 1u < len && head[lf - 1u] == '\r' && (head[lf + 1u] == ' ' || head[lf + 1u] == '\t'))
+        {
+            head[lf - 1u] = ' ';
+            head[lf] = ' ';
+        }
+        at = lf + 1u;
+    }
 }
 
 /** @brief protocore_http_list_has() with a string literal as the token. */

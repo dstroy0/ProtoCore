@@ -21,12 +21,13 @@
 #include "crypto/rng/rng.h"                                   // Rng: the key and the Masking-key
 #include "memoria_operor/memoria_operor.h"                    // memor.cpy / memor.cmp / memor.chr
 #include "network_drivers/presentation/codec/base64/base64.h" // Base64.encode (RFC 4648)
-#include "server/clock/clock.h"                               // protocore_millis, pcdelay
-#include "server/core/worker/worker.h"                        // the pool the digest borrow comes from
-#include "shared/utf8/utf8.h"                                 // Utf8.valid (RFC 3629)
-#include "spatium/spatium.h"                                  // mmgr_span, spat.ok
-#include "src/sha1.h"                                         // sha1: the digest of the accept value
-#include "verba_scribo/verba_scribo.h"                        // verba_scribo: the request-line and its field lines
+#include "network_drivers/presentation/http/http_tokens/http_tokens.h" // The unfold of a header section.
+#include "server/clock/clock.h"                                        // protocore_millis, pcdelay
+#include "server/core/worker/worker.h"                                 // the pool the digest borrow comes from
+#include "shared/utf8/utf8.h"                                          // Utf8.valid (RFC 3629)
+#include "spatium/spatium.h"                                           // mmgr_span, spat.ok
+#include "src/sha1.h"                                                  // sha1: the digest of the accept value
+#include "verba_scribo/verba_scribo.h" // verba_scribo: the request-line and its field lines
 
 EMBED_BEGIN_DECLS
 
@@ -1212,6 +1213,7 @@ void protocore_ws_client_connect(embed_u8 *work)
     {
         WsClientV.buf.in = resp;
         WsClientV.buf.avail = rlen;
+        protocore_http_unfold(resp, rlen);
         protocore_ws_client_check_server_handshake(work);
     }
     if (!WsClientV.ok)

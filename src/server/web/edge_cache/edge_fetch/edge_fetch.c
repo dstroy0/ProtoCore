@@ -15,6 +15,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h" // ascii.lower: the value of a hex digit of a chunk size
 #include "cellularum_laboro/cellularum_laboro.h"         // cellul.has, span and to_ulong: the tokens and the lengths
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/http/http_tokens/http_tokens.h" // The unfold of a header section.
 #include "server/web/edge_cache/edge_fetch/edge_fetch.h"
 
 #include "proximus_operor/proximus_operor.h"             // proxim.read: the request into this fetch's buffer
@@ -178,6 +179,20 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const embed_u8 *work, const
     {
         return EMBED_TRUE;
     }
+    // RFC 9112 sec 6.3 rule 3: "the Transfer-Encoding overrides the Content-Length."
+    char te[40];
+    EdgeCacheV.header_value_args.hdrs = (const char *)buf;
+    EdgeCacheV.header_value_args.len = h;
+    EdgeCacheV.header_value_args.name = "Transfer-Encoding";
+    EdgeCacheV.header_value_args.out = te;
+    EdgeCacheV.header_value_args.out_cap = EMBED_SIZEOF(te);
+    EdgeCache.header_value(work);
+    // RFC 9112 sec 7: the names of the transfer codings are case-insensitive
+    if (EdgeCacheV.ok && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = te, .cap = EMBED_SIZEOF(te), .other = "chunked",
+                                    .other_cap = EMBED_SIZEOF("chunked"), .ci = EMBED_TRUE))
+    {
+        return chunked_complete(buf + h, len - h);
+    }
     char v[24];
     EdgeCacheV.header_value_args.hdrs = (const char *)buf;
     EdgeCacheV.header_value_args.len = h;
@@ -199,19 +214,6 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const embed_u8 *work, const
             const embed_word cl = (embed_word)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = v, .end = EMBED_NULL);
             return len - h >= cl;
         }
-    }
-    char te[40];
-    EdgeCacheV.header_value_args.hdrs = (const char *)buf;
-    EdgeCacheV.header_value_args.len = h;
-    EdgeCacheV.header_value_args.name = "Transfer-Encoding";
-    EdgeCacheV.header_value_args.out = te;
-    EdgeCacheV.header_value_args.out_cap = EMBED_SIZEOF(te);
-    EdgeCache.header_value(work);
-    // RFC 9112 sec 7: the names of the transfer codings are case-insensitive
-    if (EdgeCacheV.ok && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = te, .cap = EMBED_SIZEOF(te), .other = "chunked",
-                                    .other_cap = EMBED_SIZEOF("chunked"), .ci = EMBED_TRUE))
-    {
-        return chunked_complete(buf + h, len - h);
     }
     return conn_closed; // close-delimited body
 }
@@ -316,6 +318,7 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const embed_u8 *work, EdgeFetch *f, 
     const embed_bool closed = (embed_bool)(ended && f->got < EMBED_SIZEOF(f->buf));
 
     embed_word hl = 0;
+    protocore_http_unfold(f->buf, head_end(f->buf, f->got)); // a section that is not whole has the length zero
     embed_bool edge_fetcher_ok = EdgeFetcher.edge_resp_complete(work, f->buf, f->got, closed, &hl);
     if (edge_fetcher_ok)
     {
@@ -327,7 +330,7 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const embed_u8 *work, EdgeFetch *f, 
         // parse_response reads the caller's buffer and holds nothing. Thus it takes no borrow.
         HttpClient.parse_response(work);
         int status = (int)HttpClientV.status;
-        if (status < 0)
+        if (status < 0 || HttpClientV.incomplete) // a cache keeps no part of a body as the whole one
         {
             f->st = EDGE_FETCH_STATUS_FAILED;
             return f->st;

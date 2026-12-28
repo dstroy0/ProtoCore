@@ -487,6 +487,16 @@ static embed_bool resp_whole(const char *text)
                                           EMBED_FALSE, &hl);
 }
 
+// RFC 9112 sec 6.3: "the Transfer-Encoding overrides the Content-Length." A small length does not make an answer whole
+// when its last chunk did not come. Thus the cache never keeps the start of a body.
+void test_the_coding_decides_before_the_length(void)
+{
+    TEST_ASSERT_FALSE(
+        resp_whole("HTTP/1.1 200 OK\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello"));
+    TEST_ASSERT_TRUE(resp_whole("HTTP/1.1 200 OK\r\nContent-Length: 300\r\nTransfer-Encoding: chunked\r\n\r\n"
+                                "5\r\nhello\r\n0\r\n\r\n"));
+}
+
 // RFC 9112 sec 6.3 and sec 7.1: a length that no buffer holds cannot complete. A run of digits that overflows the
 // counter must not wrap to a small length, and so end the body early.
 void test_a_length_past_the_counter_does_not_complete(void)

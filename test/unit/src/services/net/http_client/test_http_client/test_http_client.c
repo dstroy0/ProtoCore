@@ -683,6 +683,50 @@ void test_only_two_crlf_end_the_field_section(void)
     assert_body("body");
 }
 
+// RFC 9112 sec 5.2: "A user agent that receives an obs-fold in a response message that is not within a "message/http"
+// container MUST replace each received obs-fold with one or more SP octets".
+void test_a_folded_field_is_one_field(void)
+{
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding:\r\n chunked\r\n\r\n2\r\nab\r\n0\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
+    assert_body("ab");
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip,\r\n\tchunked\r\n\r\n2\r\nab\r\n0\r\n\r\n");
+    assert_body("ab");
+    parse("HTTP/1.1 200 OK\r\nContent-Length:\r\n \r\n 2\r\nA: b\r\n\r\nabc");
+    assert_body("ab");
+    // The line behind a fold is no field of its own, and a body can start with a space.
+    parse("HTTP/1.1 200 OK\r\nA: b\r\n Content-Length: 1\r\n\r\n\r\n abc");
+    assert_body("\r\n abc");
+    // A line fold behind an interim response belongs to that response.
+    parse("HTTP/1.1 103 Early\r\nA: b\r\n c\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length:\r\n 1\r\n\r\nxy");
+    assert_body("x");
+}
+
+// RFC 9112 sec 6.3: with values of Content-Length that are not the same, "the recipient MUST treat it as an
+// unrecoverable error". RFC 9112 sec 6.3: "If it is in a response message received by a user agent, the user agent MUST
+// close the connection to the server and discard the received response."
+void test_two_lengths_that_differ_are_an_error(void)
+{
+    parse("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 3\r\n\r\nabc");
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);
+    parse("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nA: b\r\nContent-Length: x\r\n\r\nabc");
+    TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);
+    parse("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nA: b\r\nContent-Length: 2\r\n\r\nabc");
+    TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
+    assert_body("ab");
+}
+
+// RFC 9110 sec 5.3: the lines of one field are one list. RFC 9112 sec 6.3: Transfer-Encoding overrides Content-Length.
+void test_the_last_line_has_the_final_coding(void)
+{
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\nContent-Length: 1\r\nTransfer-Encoding: chunked\r\n\r\n"
+          "2\r\nab\r\n0\r\n\r\n");
+    assert_body("ab");
+    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\nContent-Length: 1\r\n\r\nabc");
+    assert_body("abc");
+}
+
 // RFC 9112 sec 6.3: chunked frames the body where it is the last coding, after a comma or OWS.
 void test_the_last_coding_after_each_separator(void)
 {

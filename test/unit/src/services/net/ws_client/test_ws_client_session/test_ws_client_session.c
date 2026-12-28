@@ -235,6 +235,14 @@ void test_a_subprotocol_that_the_client_offered(void)
     TEST_ASSERT_TRUE(connects());
 }
 
+// RFC 9112 sec 5.2: "A user agent that receives an obs-fold in a response message that is not within a "message/http"
+// container MUST replace each received obs-fold with one or more SP octets".
+void test_a_folded_field_opens_the_connection(void)
+{
+    g_fields = "\r\nUpgrade:\r\n websocket\r\nConnection: keep-alive,\r\n\tUpgrade\r\n\r\n";
+    TEST_ASSERT_TRUE(connects());
+}
+
 // RFC 6455 sec 4.1: "If the connection could not be opened, either because a direct connection failed or because any
 // proxy used returned an error, then the client MUST _Fail the WebSocket Connection_ and abort the connection attempt."
 void test_a_server_that_does_not_answer(void)

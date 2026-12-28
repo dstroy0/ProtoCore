@@ -30,8 +30,9 @@ EMBED_BEGIN_DECLS
 // The text reads: cellul.len, diff, span, span_not, span_last, digit and to_ulong.
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h" // The octet moves and searches (memor.cpy, move_down, cmp, chr).
-#include "shared/mime/mime.h"              // PROTOCORE_MIME_OCTET_STREAM: the Content-Type default (RFC 9110 sec 8.3)
-#include "verba_scribo/verba_scribo.h"     // verba_scribo: the message builder
+#include "network_drivers/presentation/http/http_tokens/http_tokens.h" // The unfold of a header section.
+#include "shared/mime/mime.h"          // PROTOCORE_MIME_OCTET_STREAM: the Content-Type default (RFC 9110 sec 8.3)
+#include "verba_scribo/verba_scribo.h" // verba_scribo: the message builder
 #ifdef PROTOCORE_HTTP_CLIENT_DEBUG
 #endif
 // ---------------------------------------------------------------------------
@@ -391,6 +392,17 @@ static const char *field_value(const embed_u8 *buf, const embed_u8 *end, const c
     return EMBED_NULL;
 }
 
+// The value of the next field line @p name behind @p value, or EMBED_NULL. The last line of the section has no LF.
+static const char *next_field_value(const char *value, const embed_u8 *end, const char *name)
+{
+    // Explicit casts read the text as the octets of the section, and count the octets up to its end
+    const embed_u8 *const from = (const embed_u8 *)value;
+    const embed_word left = (embed_word)(end - from);
+    const embed_u8 *const lf =
+        left > 0u ? EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .bytes = left, .val = '\n') : EMBED_NULL;
+    return lf != EMBED_NULL ? field_value(lf + 1, end, name) : EMBED_NULL;
+}
+
 // RFC 9112 sec 6.3 item 4: chunked frames the body only when it is the final transfer coding. The test takes the
 // field value to its line end, drops the OWS at its end, and tests the last coding name.
 static embed_bool chunked_is_final(const char *value, const char *end)
@@ -573,6 +585,37 @@ static embed_i32 status_line_code(const embed_u8 *head, embed_word len)
 // RFC 9112 sec 6.3: "If the sender closes the connection or the recipient times out before the indicated number of
 // octets are received, the recipient MUST consider the message to be incomplete and close the connection."
 //
+// The Content-Length of the section, and whether it has one. FALSE is a framing error. RFC 9112 sec 6.3: with an
+// invalid value, or with values that are not the same, "the recipient MUST treat it as an unrecoverable error". RFC
+// 9112 sec 6.3: "If it is in a response message received by a user agent, the user agent MUST close the connection to
+// the server and discard the received response."
+static embed_bool content_length_field(const embed_u8 *head, const embed_u8 *end, embed_bool *found, embed_word *want)
+{
+    const char *value = field_value(head, end, "Content-Length");
+    *found = (embed_bool)(value != EMBED_NULL);
+    *want = 0u;
+    if (value == EMBED_NULL)
+    {
+        return EMBED_TRUE;
+    }
+    // Explicit cast reads the octet behind the section, which is its CR, as text
+    const char *const stop = (const char *)end + 1;
+    if (!content_length_read(value, stop, want))
+    {
+        return EMBED_FALSE;
+    }
+    for (value = next_field_value(value, end, "Content-Length"); value != EMBED_NULL;
+         value = next_field_value(value, end, "Content-Length"))
+    {
+        embed_word other = 0u;
+        if (!content_length_read(value, stop, &other) || other != *want)
+        {
+            return EMBED_FALSE;
+        }
+    }
+    return EMBED_TRUE;
+}
+
 // Read the status-line and frame the message body (RFC 9112 sec 6.3). Item 1: a 1xx, a 204 and a 304 end at the empty
 // line. Items 4, 6 and 8: chunked frames the body when it is the final coding. Else Content-Length frames it. Else it
 // is the octets that came before the close.
@@ -610,6 +653,8 @@ void protocore_http_client_parse_response(const embed_u8 *work)
         return;
     }
     const embed_u8 *const hdr_end = buf + section_end;
+    const embed_word head_at = (embed_word)(head - buf); // explicit cast: the head is in the message
+    protocore_http_unfold(buf + head_at, section_end - head_at);
 
     const embed_word off = section_end + 4u;
     const embed_word avail = len - off;
@@ -624,6 +669,11 @@ void protocore_http_client_parse_response(const embed_u8 *work)
     // RFC 9112 sec 6.3 items 4 and 5: a body framing that does not parse is an unrecoverable error. The user agent
     // discards the response.
     const char *te = field_value(head, hdr_end, "Transfer-Encoding");
+    // More than one line is one list (RFC 9110 sec 5.3). Thus the last line has the final coding.
+    for (const char *next = te; next != EMBED_NULL; next = next_field_value(next, hdr_end, "Transfer-Encoding"))
+    {
+        te = next;
+    }
     if (te && chunked_is_final(te, (const char *)hdr_end))
     {
         embed_word decoded = 0u;
@@ -639,15 +689,15 @@ void protocore_http_client_parse_response(const embed_u8 *work)
 
     // Transfer-Encoding overrides Content-Length (RFC 9112 sec 6.3 item 3). Thus this reads only when
     // the chunked branch did not take it.
-    const char *cl = field_value(head, hdr_end, "Content-Length");
-    if (cl)
+    embed_bool has_length = EMBED_FALSE;
+    embed_word want = 0u;
+    if (!te && !content_length_field(head, hdr_end, &has_length, &want))
     {
-        embed_word want = 0u;
-        if (!content_length_read(cl, (const char *)hdr_end + 1, &want))
-        {
-            ns->status = (embed_i32)HTTP_CLIENT_ERR_RESPONSE;
-            return;
-        }
+        ns->status = (embed_i32)HTTP_CLIENT_ERR_RESPONSE;
+        return;
+    }
+    if (has_length)
+    {
         // RFC 9112 sec 9.8: an incomplete close leaves a message whole only when all of its Content-Length came.
         if (ns->message.cut && want > avail)
         {
