@@ -1,0 +1,79 @@
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
+#
+# The parsers that read the octets of a peer, with libFuzzer. test/env/fuzz/test_fuzz_messages has the harness. The
+# corpus of the last run on main comes back from the cache. Thus each run starts where the last one ended.
+name: Fuzz
+
+on:
+  push:
+    branches: [main, "ci/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: messages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install Ninja and PlatformIO
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ninja-build clang lld llvm
+          pip install --upgrade platformio
+
+      - name: Prepare the build
+        run: |
+          python3 test/harness.py libs
+          git ls-files 'test/**/test_*.c' | xargs -n1 dirname | sort -u | xargs python3 test/harness.py runners gen
+          cmake -S test -B build/fuzz -G Ninja -DCMAKE_C_COMPILER=clang -DPROTOCORE_FUZZ=ON
+
+      - name: Build the harness
+        run: ninja -C build/fuzz env/native_fuzz_messages
+
+      - name: Restore the corpus
+        uses: actions/cache/restore@v6
+        with:
+          path: build/corpus
+          key: fuzz-corpus-${{ github.sha }}
+          restore-keys: fuzz-corpus-
+
+      - name: Write the seeds
+        run: python3 test/env/fuzz/seeds.py build/corpus
+
+      - name: Replay each input of the corpus
+        run: ./build/fuzz/env/native_fuzz_messages -runs=0 -max_len=2049 build/corpus
+
+      - name: Fuzz
+        run: >
+          ./build/fuzz/env/native_fuzz_messages build/corpus -max_len=2049 -max_total_time=180 -timeout=10
+          -rss_limit_mb=2048 -print_final_stats=1 -artifact_prefix=build/found-
+
+      - name: Keep what it found
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-inputs
+          path: build/found-*
+          if-no-files-found: ignore
+
+      - name: Save the corpus
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v6
+        with:
+          path: build/corpus
+          key: fuzz-corpus-${{ github.sha }}
+
+      - name: Prove that the replay stops at a defect
+        run: python3 -m tools.ci_tooling.check.prove_fuzz build/fuzz build/corpus

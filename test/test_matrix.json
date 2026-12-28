@@ -2061,6 +2061,58 @@
       ],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
+    "native_fuzz_messages": {
+      "desc": "The parsers that read the octets of a peer, with changed seeds as input. With PROTOCORE_FUZZ and Clang, the same program is the harness of libFuzzer.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_COAP=1",
+        "-DPROTOCORE_ENABLE_COAP_BLOCK=1",
+        "-DPROTOCORE_COAP_BLOCK_SZX_MAX=2",
+        "-DPROTOCORE_COAP_BLOCK1_MAX=128",
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_DNS_SERVER=1",
+        "-DPROTOCORE_ENABLE_HTTP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_HTTP2=1",
+        "-DPROTOCORE_ENABLE_HTTP3=1",
+        "-DPROTOCORE_ENABLE_X509=1"
+      ],
+      "src": [
+        "+<server/core/worker/worker.c>",
+        "+<services/iot/coap/coap/coap.c>",
+        "+<network_drivers/transport/udp/udp.c>",
+        "+<network_drivers/transport/udp/server/server.c>",
+        "+<network_drivers/transport/udp/client/client.c>",
+        "+<shared/ip/ip.c>",
+        "+<server/clock/clock.c>",
+        "+<shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<network_drivers/transport/net_addr/net_addr.c>",
+        "+<ports/idemip/idemip_net.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/mnt/mnt.c>",
+        "+<crypto/rng/rng.c>",
+        "+<network_drivers/application/dns/dns_server/dns_server.c>",
+        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
+        "+<services/net/http_client/http_client.c>",
+        "+<network_drivers/presentation/codec/hpack_prim/hpack_prim.c>",
+        "+<network_drivers/presentation/http/http2/hpack/hpack.c>",
+        "+<network_drivers/presentation/http/http3/qpack/qpack.c>",
+        "+<crypto/x509/x509/x509.c>",
+        "+<src/shared/der/der.c>",
+        "+<network_drivers/presentation/http/http_parser/http_parser.c>",
+        "+<network_drivers/transport/tcp/client/client.c>",
+        "+<network_drivers/transport/tcp/protocol/protocol.c>",
+        "+<network_drivers/transport/tcp/tcp.c>",
+        "+<network_drivers/application/dns/dial/dial.c>",
+        "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>"
+      ],
+      "tests": [
+        "env/fuzz/test_fuzz_messages"
+      ]
+    },
     "native_h2server": {
       "desc": "HTTP/2 -> request-pipeline bridge (network_drivers/presentation/http/http2/h2_server). The suite covers the\nRFC 9113 sec 8.2 / 8.3 validation a request header block must survive before the route\ndispatcher sees it - the mandatory pseudo-header set, duplicates, pseudo-after-regular\nordering, undefined pseudo-headers, field-name and field-value byte rules, and the\nconnection-specific fields. A rejected block leaves the HttpReq clean and draws an RST_STREAM.\nThe test owns both ends of the wire through protocore_tls_read / protocore_tls_write.",
       "flags": [

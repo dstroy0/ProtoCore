@@ -138,6 +138,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `check_test_matrix.py`         |   | `--baseline`                   |                              |
 | `check_version_sites.py`       |   |                                |                              |
 | `compile_examples.sh`          | W | `--remote`                     | arduino-cli, rsync, sed, ssh |
+| `prove_fuzz.py`                | W |                                |                              |
 | `prove_sanitizers.py`          | W |                                |                              |
 | `stamp_version.py`             | W | `--check --list --write`       |                              |
 | `test_check_coverage_xml.py`   | W |                                | python                       |

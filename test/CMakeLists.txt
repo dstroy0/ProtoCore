@@ -3458,6 +3458,63 @@ protocore_env(native_ftp_session
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The parsers that read the octets of a peer, with changed seeds as input.
+protocore_env(native_fuzz_messages
+  SUITE env/fuzz/test_fuzz_messages
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/services/iot/coap/coap/coap.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/udp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_server/dns_server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_wire/dns_wire.c"
+    "${PROTOCORE_ROOT}/src/services/net/http_client/http_client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http2/hpack/hpack.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/qpack/qpack.c"
+    "${PROTOCORE_ROOT}/src/crypto/x509/x509/x509.c"
+    "${PROTOCORE_ROOT}/src/shared/der/der.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_parser/http_parser.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_resolver/dns_resolver.c"
+  DEFINES
+    "PROTOCORE_ENABLE_COAP=1"
+    "PROTOCORE_ENABLE_COAP_BLOCK=1"
+    "PROTOCORE_COAP_BLOCK_SZX_MAX=2"
+    "PROTOCORE_COAP_BLOCK1_MAX=128"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_ENABLE_DNS_SERVER=1"
+    "PROTOCORE_ENABLE_HTTP_CLIENT=1"
+    "PROTOCORE_ENABLE_TCP_CLIENT=1"
+    "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_HTTP2=1"
+    "PROTOCORE_ENABLE_HTTP3=1"
+    "PROTOCORE_ENABLE_X509=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # Radio / wireless gateway bridge (server/net/gateway), v5 southbound-to-northbound.
 protocore_env(native_gateway
   SUITE unit/src/server/net/gateway/test_gateway

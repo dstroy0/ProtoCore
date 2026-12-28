@@ -11,6 +11,21 @@
 
 option(PROTOCORE_SANITIZE "Build the test programs with the address and undefined behavior sanitizers" OFF)
 
+# The harness of libFuzzer. It needs Clang, and it takes the sanitizers too. Build the target native_fuzz_messages alone,
+# because libFuzzer has the main function.
+#
+#   cmake -S test -B build/fuzz -G Ninja -DCMAKE_C_COMPILER=clang -DPROTOCORE_FUZZ=ON
+option(PROTOCORE_FUZZ "Build the test programs of test/env/fuzz as harnesses of libFuzzer" OFF)
+if(PROTOCORE_FUZZ)
+  if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "PROTOCORE_FUZZ needs Clang, which has libFuzzer")
+  endif()
+  set(PROTOCORE_SANITIZE ON)
+  add_compile_definitions(PROTOCORE_FUZZ=1)
+  add_compile_options(-fsanitize=fuzzer-no-link)
+  add_link_options(-fsanitize=fuzzer -fuse-ld=lld)
+endif()
+
 # The entries of MMgr that test/support/mmgr_checked.c has.
 set(PROTOCORE_CHECKED_ENTRIES
   mmgr_memor_cpy mmgr_memor_move_down mmgr_memor_move_up mmgr_memor_cmp mmgr_memor_chr mmgr_memor_set
