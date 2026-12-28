@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`2795d5d`](https://github.com/dstroy0/ProtoCore/commit/2795d5da1bce45c18684952c829824ba0de2b5f0))
+- update CHANGELOG.md [skip ci] ([`3588b03`](https://github.com/dstroy0/ProtoCore/commit/3588b03d61865eac3e39eeac5023b32c7a298bbc))
 - update test report + coverage [skip ci] ([`9d57b23`](https://github.com/dstroy0/ProtoCore/commit/9d57b23b671ae8072574614a5f1e19f5c7f28679))
 - update CHANGELOG.md [skip ci] ([`11c5d36`](https://github.com/dstroy0/ProtoCore/commit/11c5d368d8afc898cdcc04543d497f5f071c2c39))
 - update test report + coverage [skip ci] ([`8483c78`](https://github.com/dstroy0/ProtoCore/commit/8483c78fb2bf8e928d4db5eb591b91e6ce2de3d4))
@@ -31,6 +33,11 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- CI makes the function of each linked rule empty, and a test must fail. ([`347907f`](https://github.com/dstroy0/ProtoCore/commit/347907ffd4dca23b972d6a6b8b6c1df8510e8be2))
+- CI fails for a file that has a key, a token or a password. ([`7d2f490`](https://github.com/dstroy0/ProtoCore/commit/7d2f49075e4dc144059137241cdd0d32dd16144e))
+- CI sends random changes of messages to 17 formats of the network. ([`2d9f004`](https://github.com/dstroy0/ProtoCore/commit/2d9f004b4569567d149e298f34cad9e5fa5361ba))
+- The SMB client moves its list with MMgr. ([`e014716`](https://github.com/dstroy0/ProtoCore/commit/e01471694e91fceddcc7b35fe3d0f8ad647d3122))
+- The match of a route pattern has no function that calls itself. ([`253fd6e`](https://github.com/dstroy0/ProtoCore/commit/253fd6e1211cd96e8dba20ea8a9b89ecbc7446c7))
 - The worst-case time table has the new compare and search. ([`1a1524a`](https://github.com/dstroy0/ProtoCore/commit/1a1524af97945982311e032a923f8213c0543c2c))
 - A compare or a search of a few bytes reads no byte behind them. ([`d08162d`](https://github.com/dstroy0/ProtoCore/commit/d08162d2459ed90e0842804df937b0e3017f8b36))
 - Each host test program runs in CI with checks of each address and of undefined behavior. ([`869114e`](https://github.com/dstroy0/ProtoCore/commit/869114eca430666151479bdcdbc761fcb9752355))
@@ -71,6 +78,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`9069151`](https://github.com/dstroy0/ProtoCore/commit/906915165708c5c2f9d5cc2307810c538073fa15))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`6699dc3`](https://github.com/dstroy0/ProtoCore/commit/6699dc32fc85920c3db726da01c01ed23aa37f0f))
 - update the ESP32 build footprint table [skip ci] ([`99b0076`](https://github.com/dstroy0/ProtoCore/commit/99b007672770434d43a54e9f949d34bb3b9d5bf5))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`1b400f4`](https://github.com/dstroy0/ProtoCore/commit/1b400f41fb8fc51f5cafbc99a3875d3b10f66652))
 - update the ESP32 build footprint table [skip ci] ([`e2fab2f`](https://github.com/dstroy0/ProtoCore/commit/e2fab2f23bc1a3d0294726c6d964c1ff9f7f745a))
