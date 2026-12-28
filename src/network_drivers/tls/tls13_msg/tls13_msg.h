@@ -305,7 +305,11 @@ typedef struct
                                 ///< server_certificate_type = ...
 } Tls13MsgBuildEncryptedExtensionsArgs;
 
-/** @brief What build_certificate takes: out, cap, cert_der, cert_len. */
+/**
+ * @brief What build_certificate takes: out, cap, cert_der, cert_len.
+ *
+ * cert_der can have several DER certificates, one behind the other. Each of them gets an entry of the message.
+ */
 typedef struct
 {
     embed_u8 *out;

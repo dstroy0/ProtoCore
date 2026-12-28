@@ -136,6 +136,47 @@ void test_a_certificate_that_the_seed_cannot_sign_for_is_refused(void)
         protocore_tls_global_init(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER) - 1u, X509_ED25519_LEAF_SEED, 32));
 }
 
+static embed_u8 g_chain[2048];
+
+static embed_word chain_add(embed_word at, const embed_u8 *der, embed_word length)
+{
+    TEST_ASSERT_LESS_OR_EQUAL_size_t(EMBED_SIZEOF(g_chain) - at, length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_chain + at, .src = der, .bytes = length);
+    return at + length;
+}
+
+// The certificate of the server comes first, and the one of its CA behind it. The install refuses a list that no client
+// could use, and one that no handshake could send.
+void test_the_certificates_of_the_cas_are_installed_in_their_order(void)
+{
+    embed_word length = chain_add(0u, X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER));
+    length = chain_add(length, X509_CA_ED25519_DER, EMBED_SIZEOF(X509_CA_ED25519_DER));
+    TEST_ASSERT_TRUE(protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32));
+    arm_slot(0);
+    TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
+    TEST_ASSERT_EQUAL_UINT(length, protocore_tls_conn_at(0)->cfg->cert_len);
+    TEST_ASSERT_FALSE_MESSAGE(protocore_tls_global_init(g_chain, length - 1u, X509_ED25519_LEAF_SEED, 32), "cut");
+
+    // The CA signed itself. Thus its certificate can follow itself, until the message has no room.
+    embed_bool fits = EMBED_TRUE;
+    while (fits && length + EMBED_SIZEOF(X509_CA_ED25519_DER) <= EMBED_SIZEOF(g_chain))
+    {
+        length = chain_add(length, X509_CA_ED25519_DER, EMBED_SIZEOF(X509_CA_ED25519_DER));
+        fits = protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32);
+    }
+    TEST_ASSERT_FALSE_MESSAGE(fits, "a list larger than the message was installed");
+    TEST_ASSERT_GREATER_THAN_size_t(PROTOCORE_TLS_CONN_MSG_CAP - 32u, length);
+
+    length = chain_add(0u, X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER));
+    length = chain_add(length, X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER));
+    TEST_ASSERT_FALSE_MESSAGE(protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32),
+                              "the second certificate is not the issuer of the first");
+    length = chain_add(0u, X509_CA_ED25519_DER, EMBED_SIZEOF(X509_CA_ED25519_DER));
+    length = chain_add(length, X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER));
+    TEST_ASSERT_FALSE_MESSAGE(protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32),
+                              "the wrong order");
+}
+
 // The install of a raw public key after a certificate presents no certificate.
 void test_a_raw_key_after_a_certificate_presents_no_certificate(void)
 {

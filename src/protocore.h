@@ -715,8 +715,12 @@ embed_i32 begin_http(embed_u16 port, const WebServerConfig *cfg);
  * @brief Load the TLS server credential (call before begin).
  *
  * The key of the TLS 1.3 engine is Ed25519. A @p cert of 32 bytes is the public key, and the engine presents it as an
- * RFC 7250 raw public key. A longer @p cert is the DER of one X.509 certificate whose key is that Ed25519 key (RFC
+ * RFC 7250 raw public key. A longer @p cert is the DER of an X.509 certificate whose key is that Ed25519 key (RFC
  * 8410), and the engine presents it. It needs PROTOCORE_ENABLE_X509.
+ *
+ * A CA between the certificate and the root that the clients trust has a certificate of its own. Put the DER of that
+ * certificate directly behind the first one, and each further one behind the certificate that it signed. The clients do
+ * not need the root. The message with all of them must fit PROTOCORE_TLS_CONN_MSG_CAP.
  *
  * The engine keeps a pointer to the DER and does not copy it. Thus the DER must stay in place while the listener runs.
  * A TLS listener needs the credential before it can complete a handshake.
@@ -726,7 +730,8 @@ embed_i32 begin_http(embed_u16 port, const WebServerConfig *cfg);
  * @param key      The Ed25519 seed of that key.
  * @param key_len  32.
  * @return true on success. False where a pointer is EMBED_NULL or @p key_len is not 32. False where the DER does not
- * parse, where its key is not Ed25519, or where its key is not the key of the seed.
+ * parse, where its key is not Ed25519, or where its key is not the key of the seed. False where the certificates are
+ * out of their order, or do not fit.
  */
 embed_bool tls_cert(const embed_u8 *cert, embed_word cert_len, const embed_u8 *key, embed_word key_len);
 

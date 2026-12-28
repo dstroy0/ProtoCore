@@ -1432,6 +1432,35 @@ void protocore_tls13_msg_build_encrypted_extensions(const embed_u8 *work)
     Tls13MsgV.n = w.ok ? w.pos : 0;
 }
 
+// The octets of the first DER certificate at @p der: a SEQUENCE with its header (X.690 sec 8.1.3). A text that is not a
+// whole SEQUENCE is one certificate to its end.
+static embed_word der_certificate_length(const embed_u8 *der, embed_word left)
+{
+    if (left < 2u || der[0] != 0x30u)
+    {
+        return left;
+    }
+    const embed_word form = der[1];
+    if (form < 0x80u)
+    {
+        return (form + 2u <= left) ? form + 2u : left;
+    }
+    // The long form gives the count of the length octets. A certificate message has a length of three octets at most.
+    const embed_word octets = form & 0x7Fu;
+    if (octets == 0u || octets > 3u || left < 2u + octets)
+    {
+        return left;
+    }
+    embed_word length = 0u;
+    for (embed_word k = 0u; k < octets; k++)
+    {
+        length = (length << 8) | der[2u + k];
+    }
+    return (length <= left - 2u - octets) ? length + 2u + octets : left;
+}
+
+// RFC 8446 sec 4.4.2: "The sender's certificate MUST come in the first CertificateEntry in the list. Each following
+// certificate SHOULD directly certify the one immediately preceding it."
 void protocore_tls13_msg_build_certificate(const embed_u8 *work)
 {
     (void)work;
@@ -1446,9 +1475,15 @@ void protocore_tls13_msg_build_certificate(const embed_u8 *work)
 
     w_u8(&w, 0); // certificate_request_context: empty
     embed_word list_len = w_mark(&w, 3);
-    w_u24(&w, (embed_u32)cert_len); // CertificateEntry cert_data length
-    w_bytes(&w, cert_der, cert_len);
-    w_u16(&w, 0); // entry extensions: empty
+    embed_word at = 0u;
+    while (at < cert_len)
+    {
+        const embed_word length = der_certificate_length(cert_der + at, cert_len - at);
+        w_u24(&w, (embed_u32)length); // CertificateEntry cert_data length
+        w_bytes(&w, cert_der + at, length);
+        w_u16(&w, 0); // entry extensions: empty
+        at += length;
+    }
     w_patch24(&w, list_len);
 
     w_patch24(&w, hs_len);

@@ -4937,7 +4937,8 @@ When set, the server can accept TLS connections. The engine uses the cipher suit
 or `TLS_AES_256_GCM_SHA384`, with X25519 for the key exchange.
 
 The server credential is an Ed25519 raw public key (RFC 7250): a 32-byte public key and the 32-byte seed
-that matches it. `tls_cert()` gives them to the engine. The engine uses no heap, and its state comes from the
+that matches it. `tls_cert()` gives them to the engine. A CA between the server and the root of the clients has a
+certificate too. Its DER goes behind that of the server, in one buffer. The engine uses no heap, and its state comes from the
 secure pool and the plaintext pool. Host tests cover the record layer, the connection and the key schedule (`native_tls_record`,
 `native_tls_conn`, `native_tls13_kdf`).
 

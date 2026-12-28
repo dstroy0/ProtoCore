@@ -85,7 +85,8 @@ ssh -T -o StrictHostKeyChecking=no -o KexAlgorithms=mlkem768x25519-sha256 admin@
 `HTTPSPostQuantum` serves HTTPS on port 443. Its TLS 1.3 key exchange is X25519MLKEM768 (ML-KEM-768 with X25519), or
 X25519 for a client with no hybrid. Give it an X.509 certificate with an Ed25519 key, in DER, in
 `PROTOCORE_TLS_CERT`, and the 32-byte seed of that key in `PROTOCORE_TLS_SEED`. With neither, it draws a seed and
-presents a raw public key (RFC 7250). The clients need OpenSSL 3.5 or later:
+presents a raw public key (RFC 7250). The DER of a CA between goes behind the certificate, in the same file. The clients need
+OpenSSL 3.5 or later:
 
 ```sh
 openssl genpkey -algorithm ed25519 -outform DER -out key.der
@@ -226,8 +227,8 @@ For `SSHPostQuantum` it runs the ssh interop peer with `--matrix` on `mlkem768x2
 `sntrup761x25519-sha512@openssh.com` too, with each cipher and MAC. Then the client offers each classical key exchange
 alone. The example must leave each one out of its offer, and must refuse each one.
 
-For `HTTPSPostQuantum` it makes an Ed25519 key and a certificate for 10.77.0.2 under `build/host_tls`, and gives them
-to the example. Then curl and `openssl s_client` fetch the page on X25519MLKEM768, and verify the certificate. A client
+For `HTTPSPostQuantum` it makes a root, a CA between, and an Ed25519 certificate for 10.77.0.2 under `build/host_tls`.
+The example presents its certificate and that of the CA between, and the clients get the root alone. Then curl and `openssl s_client` fetch the page on X25519MLKEM768, and verify the certificate. A client
 that offers the hybrid with a share for X25519 only must get one HelloRetryRequest for X25519MLKEM768 (RFC 8446
 sec 4.1.4). A client with X25519 only must get X25519.
 

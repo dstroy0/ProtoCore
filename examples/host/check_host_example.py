@@ -320,22 +320,27 @@ TLS_HYBRID = "X25519MLKEM768"
 
 @contextlib.contextmanager
 def tls_credential():
-    """Make an Ed25519 key and a certificate of it for 10.77.0.2 with OpenSSL, in TLS_DIR.
+    """Make a root, a CA between, and an Ed25519 key with its certificate for 10.77.0.2 with OpenSSL, in TLS_DIR.
 
-    The context gives no more arguments. Its environment holds PROTOCORE_TLS_CERT, the path of the DER of the
-    certificate, and PROTOCORE_TLS_SEED, the path of the 32-octet seed of the key. The PKCS#8 DER of an Ed25519 key ends
-    with the seed (RFC 8410 sec 7).
+    The context gives no more arguments. Its environment holds the paths of two files. PROTOCORE_TLS_CERT is
+    the DER of the certificate, with that of the CA between behind it. PROTOCORE_TLS_SEED is the 32-octet seed of the key.
+    The PKCS#8 DER of an Ed25519 key ends with the seed (RFC 8410 sec 7). The clients get the root alone, as cert.pem.
     """
     shutil.rmtree(TLS_DIR, ignore_errors=True)
     TLS_DIR.mkdir(parents=True)
-    key = TLS_DIR / "key.der"
-    subprocess.run(["openssl", "genpkey", "-algorithm", "ed25519", "-outform", "DER", "-out", str(key)], check=True)
-    (TLS_DIR / "seed.bin").write_bytes(key.read_bytes()[-32:])
-    subject = ["-subj", f"/CN={ADDRESS}", "-addext", f"subjectAltName=IP:{ADDRESS}", "-days", "1"]
-    request = ["openssl", "req", "-x509", "-new", "-key", str(key), "-keyform", "DER", *subject]
-    subprocess.run([*request, "-outform", "DER", "-out", str(TLS_DIR / "cert.der")], check=True)
-    der = ["openssl", "x509", "-inform", "DER", "-in", str(TLS_DIR / "cert.der"), "-out", str(TLS_DIR / "cert.pem")]
-    subprocess.run(der, check=True)
+    authority = ("basicConstraints=critical,CA:TRUE", "keyUsage=critical,keyCertSign")
+    https_certificate("root", "ed25519", None, authority, TLS_DIR)
+    https_certificate("between", "ed25519", "root", authority, TLS_DIR)
+    https_certificate("server", "ed25519", "between", (f"subjectAltName=IP:{ADDRESS}",), TLS_DIR)
+    chain = b""
+    for name in ("server", "between"):
+        der = TLS_DIR / f"{name}.der"
+        openssl("x509", "-in", str(TLS_DIR / f"{name}.pem"), "-outform", "DER", "-out", str(der))
+        chain += der.read_bytes()
+    (TLS_DIR / "cert.der").write_bytes(chain)
+    openssl("pkey", "-in", str(TLS_DIR / "server.key"), "-outform", "DER", "-out", str(TLS_DIR / "key.der"))
+    (TLS_DIR / "seed.bin").write_bytes((TLS_DIR / "key.der").read_bytes()[-32:])
+    shutil.copyfile(TLS_DIR / "root.pem", TLS_DIR / "cert.pem")
     environment = dict(os.environ, PROTOCORE_TLS_CERT=str(TLS_DIR / "cert.der"))
     environment["PROTOCORE_TLS_SEED"] = str(TLS_DIR / "seed.bin")
     yield [], environment
@@ -1279,18 +1284,18 @@ def openssl(*arguments):
     subprocess.run(["openssl", *arguments], check=True, capture_output=True)
 
 
-def https_certificate(name, kind, issuer, extensions):
-    """Make the key NAME.key of the kind @p kind and its certificate NAME.pem, which @p issuer signs.
+def https_certificate(name, kind, issuer, extensions, folder=HTTPS_DIR):
+    """Make the key NAME.key of the kind @p kind and its certificate NAME.pem in @p folder, which @p issuer signs.
 
     A certificate with no issuer signs itself.
     """
-    key, pem = HTTPS_DIR / f"{name}.key", HTTPS_DIR / f"{name}.pem"
+    key, pem = folder / f"{name}.key", folder / f"{name}.pem"
     openssl("genpkey", *HTTPS_KEYS[kind], "-out", str(key))
-    text = HTTPS_DIR / f"{name}.ext"
+    text = folder / f"{name}.ext"
     text.write_text("\n".join(extensions) + "\n")
-    request = HTTPS_DIR / f"{name}.csr"
+    request = folder / f"{name}.csr"
     openssl("req", "-new", "-key", str(key), "-subj", f"/CN=check {name}", "-out", str(request))
-    signer = ["-CA", str(HTTPS_DIR / f"{issuer}.pem"), "-CAkey", str(HTTPS_DIR / f"{issuer}.key"), "-CAcreateserial"]
+    signer = ["-CA", str(folder / f"{issuer}.pem"), "-CAkey", str(folder / f"{issuer}.key"), "-CAcreateserial"]
     signer = signer if issuer else ["-signkey", str(key)]
     openssl("x509", "-req", "-in", str(request), "-days", "2", "-extfile", str(text), *signer, "-out", str(pem))
 

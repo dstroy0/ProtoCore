@@ -27,6 +27,7 @@
 #include "crypto/rng/rng.h" // Rng.fill: the ephemeral and the random of a handshake.
 #if PROTOCORE_ENABLE_X509
 #include "crypto/x509/x509/x509.h" // X509.parse: the certificate that this end presents
+#include "shared/der/der.h"        // Der.read: the end of each certificate
 #include "src/crypto/asymmetric/ed25519.h"
 #endif
 #include "network_drivers/tls/record/record.h"               // PROTOCORE_TLS_PLAINTEXT_HDR_LEN: the frame this reads.
@@ -203,6 +204,62 @@ static const TcpSecureLayer s_tcp_secure_layer = {
 EMBED_STATIC_ASSERT(PROTOCORE_TLS_SEAM_OUT_CAP >= IDEMIP_ED25519_WORK_BYTES,
                     "PROTOCORE_TLS_SEAM_OUT_CAP must hold the work of the Ed25519 key derive");
 
+// The octets of the flight around the Certificate message: ServerHello, EncryptedExtensions, CertificateVerify and
+// Finished, with the header and the tag of each record. The hybrid adds its ciphertext.
+#if PROTOCORE_ENABLE_PQC_KEX
+#define TLS_FLIGHT_REST (512u + 1088u)
+#else
+#define TLS_FLIGHT_REST 512u
+#endif
+EMBED_STATIC_ASSERT(PROTOCORE_TLS_SEAM_OUT_CAP > TLS_FLIGHT_REST, "PROTOCORE_TLS_SEAM_OUT_CAP is short of a flight");
+
+// The octets of a Certificate message before its first entry, and of an entry around its certificate (RFC 8446 sec
+// 4.4.2).
+#define TLS_CERTIFICATE_HEAD 8u
+#define TLS_CERTIFICATE_ENTRY 5u
+
+static embed_bool same_name(const X509Bytes *name, const X509Bytes *other)
+{
+    return (embed_bool)(name->len != 0u && name->len == other->len &&
+                        EMBED_CALL(memor.cmp, MemoriaCfg, .src = name->p, .other = other->p, .bytes = name->len) == 0);
+}
+
+// The certificates at @p cert, one behind the other: each one parses, and the name of its issuer is that of the next
+// one. The message with them all fits the two buffers that it goes through. A list that breaks a rule fails here, and
+// not at each handshake.
+//
+// RFC 8446 sec 4.4.2: "Each following certificate SHOULD directly certify the one immediately preceding it."
+static embed_bool tls_chain_is_good(const embed_u8 *work, const embed_u8 *cert, embed_word cert_len)
+{
+    X509Bytes issuer = {0};
+    embed_word message = TLS_CERTIFICATE_HEAD;
+    embed_word at = 0u;
+    while (at < cert_len)
+    {
+        DerV.read_args.buf = cert;
+        DerV.read_args.len = cert_len;
+        DerV.read_args.pos = at;
+        Der.read(work);
+        if (!DerV.ok)
+        {
+            return EMBED_FALSE;
+        }
+        const embed_word next = DerV.tlv.next;
+        X509V.parse_args.der = cert + at;
+        X509V.parse_args.len = next - at;
+        X509.parse(work);
+        if (!X509V.ok || (at != 0u && !same_name(&issuer, &X509V.cert.subject)))
+        {
+            return EMBED_FALSE;
+        }
+        issuer = X509V.cert.issuer;
+        message += TLS_CERTIFICATE_ENTRY + (next - at);
+        at = next;
+    }
+    return (embed_bool)(message <= PROTOCORE_TLS_CONN_MSG_CAP &&
+                        message <= PROTOCORE_TLS_SEAM_OUT_CAP - TLS_FLIGHT_REST);
+}
+
 // The DER certificate @p cert speaks for the key of the seed @p key. The certificate parses (RFC 5280 sec 4.1), its key
 // is Ed25519 (RFC 8410 sec 4), and that key is the public key of the seed. The public key goes to ed_pub.
 static embed_bool tls_cert_of_seed(embed_u8 *work, const embed_u8 *cert, embed_word cert_len, const embed_u8 *key)
@@ -241,7 +298,7 @@ embed_bool protocore_tls_global_init(const embed_u8 *cert, embed_word cert_len, 
     else
     {
 #if PROTOCORE_ENABLE_X509
-        if (!tls_cert_of_seed(work, cert, cert_len, key))
+        if (!tls_chain_is_good(work, cert, cert_len) || !tls_cert_of_seed(work, cert, cert_len, key))
         {
             return EMBED_FALSE;
         }

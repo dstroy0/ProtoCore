@@ -101,8 +101,8 @@ typedef struct
     embed_u64 now;          ///< Seconds since the POSIX epoch, for the validity window (sec 6.1.3 (a)(2)).
     // Server: the DER certificate to present instead of a raw public key. @c ed25519_seed still
     // signs the CertificateVerify. Thus it must be the key this certificate carries.
-    const embed_u8 *cert_der; ///< one DER certificate, or EMBED_NULL to present the raw public key
-    embed_word cert_len;      ///< its length
+    const embed_u8 *cert_der; ///< the DER certificate and those of the CAs behind it, or EMBED_NULL for the raw key
+    embed_word cert_len;      ///< the length of them all
     // Server: the protocols this listener answers, in descending preference (RFC 7301 sec 3.1). A
     // null list leaves ALPN unanswered; a client that offered it then gets no extension back.
     const char *const *alpn; ///< NUL-terminated protocol names, or EMBED_NULL

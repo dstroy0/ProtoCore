@@ -189,11 +189,13 @@ src/network_drivers/tls/handshake/handshake.c:client_tickets_read:1 (plain_lengt
 src/network_drivers/tls/handshake/handshake.c:messages_take:1 (have/TLS_HS_HDR_LEN) each turn takes a head of that size or more
 src/network_drivers/tls/record/record.c:protocore_tls_record_unprotect:1 inner_len each turn takes one octet or more of the input
 src/network_drivers/tls/tls.c:protocore_tls_write:1 (len/PROTOCORE_TLS_RECORD_TEXT+1) each turn takes a whole part, and the last turn takes the rest
+src/network_drivers/tls/tls.c:tls_chain_is_good:1 (cert_len/2) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:list16_contains:1 (list_len/2) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn:1 end each turn takes one octet or more of the input
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share:1 (end/4) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key:1 (identities_end/7) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key:2 (body_length/33) each turn takes a head of that size or more
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_certificate:1 (cert_len/2+1) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_certificate:1 (len/6) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello:1 extensions_length=((ext_end-r.pos)/4+1) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_encrypted_extensions:1 extensions_length=((r.len-r.pos)/4+1) each turn takes a head of that size or more
@@ -620,11 +622,14 @@ src/network_drivers/presentation/telnet/telnet.c:data_send caller
 src/network_drivers/presentation/telnet/telnet.c:protocore_telnet_rx packet
 src/network_drivers/tls/handshake/handshake.c:alpn_select packet
 src/network_drivers/tls/record/record.c:protocore_tls_record_unprotect packet
+src/network_drivers/tls/tls.c:tls_chain_is_good caller
+src/network_drivers/tls/tls13_msg/tls13_msg.c:der_certificate_length constant
 src/network_drivers/tls/tls13_msg/tls13_msg.c:list16_contains packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_extension packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key packet
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_certificate caller
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_client_hello table
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_certificate packet
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello packet

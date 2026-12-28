@@ -13,6 +13,7 @@ protocore_add_module(network_drivers/tls
     idemip
     crypto/rng
     crypto/x509/x509
+    shared/der
     mmgr
     network_drivers/transport/tcp/protocol
     server/clock

@@ -2097,6 +2097,10 @@ static embed_u8 g_sign_work[IDEMIP_ED25519_WORK_BYTES] __attribute__((aligned(16
 // The SubjectPublicKeyInfo that the next certificate has, or none for the Ed25519 key of the leaf.
 static X509Bytes g_made_spki;
 
+// The one-letter names of the next certificate: its subject, and its issuer.
+static char g_made_subject = 'A';
+static char g_made_issuer = 'A';
+
 // Write the certificate with the @p len octets of extensions at @p extensions. The count of its octets.
 static embed_word made_cert(embed_u8 *out, const embed_u8 *extensions, embed_word len)
 {
@@ -2107,6 +2111,14 @@ static embed_word made_cert(embed_u8 *out, const embed_u8 *extensions, embed_wor
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki, .src = X509_BUILD_SPKI, .bytes = EMBED_SIZEOF(spki));
     ed25519.public_key(g_sign_work, X509_ED25519_LEAF_SEED, spki + 12u);
     X509Parts parts = x509_parts();
+    embed_u8 subject[EMBED_SIZEOF(X509_BUILD_NAME)];
+    embed_u8 issuer[EMBED_SIZEOF(X509_BUILD_NAME)];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = subject, .src = X509_BUILD_NAME, .bytes = EMBED_SIZEOF(subject));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = issuer, .src = X509_BUILD_NAME, .bytes = EMBED_SIZEOF(issuer));
+    subject[EMBED_SIZEOF(subject) - 1u] = (embed_u8)g_made_subject;
+    issuer[EMBED_SIZEOF(issuer) - 1u] = (embed_u8)g_made_issuer;
+    parts.part[X509_PART_SUBJECT] = X509_BYTES(subject);
+    parts.part[X509_PART_ISSUER] = X509_BYTES(issuer);
     parts.part[X509_PART_SPKI] = X509_BYTES(spki);
     if (g_made_spki.p != EMBED_NULL)
     {
@@ -2131,6 +2143,34 @@ static embed_u8 made_chain_alert(const embed_u8 *ca_ext, embed_word ca_len, cons
     srv.cert_len = made_cert(g_made_leaf, leaf_ext, leaf_len);
     srv.cert_der = g_made_leaf;
     return run_handshake(&cli, &srv) ? 0u : client_alert();
+}
+
+// The CA between the server and the root has its certificate in the message of the server. A client that trusts the
+// root alone takes that server, and it refuses the same server with no such certificate.
+void test_a_server_presents_the_certificate_of_its_ca(void)
+{
+    static const embed_u8 CA[] = {0x30, 0x03, 0x01, 0x01, 0xFF};
+    static embed_u8 chain[2u * X509_BUILD_MAX];
+    embed_u8 ca_ext[64];
+    const embed_word ca_ext_len = x509_extension(ca_ext, 19u, EMBED_TRUE, CA, EMBED_SIZEOF(CA));
+    TlsConnConfig cli, srv;
+    x509_configs(&cli, &srv, EMBED_NULL);
+    cli.ca_len = made_cert(g_made_ca, ca_ext, ca_ext_len);
+    cli.ca_der = g_made_ca;
+    g_made_subject = 'L';
+    g_made_issuer = 'B';
+    const embed_word leaf_len = made_cert(chain, EMBED_NULL, 0u);
+    g_made_subject = 'B';
+    g_made_issuer = 'A';
+    const embed_word whole = leaf_len + made_cert(chain + leaf_len, ca_ext, ca_ext_len);
+    g_made_subject = 'A';
+    srv.cert_der = chain;
+    srv.cert_len = whole;
+    TEST_ASSERT_TRUE(run_handshake(&cli, &srv));
+    TEST_ASSERT_TRUE(server_established());
+    srv.cert_len = leaf_len;
+    TEST_ASSERT_FALSE(run_handshake(&cli, &srv));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_UNKNOWN_CA, client_alert());
 }
 
 // RFC 5280 sec 4.2.1.12 and RFC 8446 sec 4.4.2.2: the certificate of a server is for serverAuth, and its key signs. A

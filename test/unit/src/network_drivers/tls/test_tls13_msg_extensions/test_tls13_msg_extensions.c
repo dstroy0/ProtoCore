@@ -619,3 +619,46 @@ void test_rfc8446_a_hello_offers_each_scheme_that_this_end_verifies(void)
         TEST_ASSERT_EQUAL_MEMORY(list, hello + at, length);
     }
 }
+
+// RFC 8446 sec 4.4.2: "The sender's certificate MUST come in the first CertificateEntry in the list. Each following
+// certificate SHOULD directly certify the one immediately preceding it."
+void test_rfc8446_each_certificate_gets_an_entry(void)
+{
+    // A short form, then a long form of one octet and one of two octets
+    static embed_u8 list[3u + 131u + 260u] = {0x30, 0x01, 0xAA, 0x30, 0x81, 0x80};
+    static embed_u8 out[512];
+    list[3u + 131u] = 0x30;
+    list[3u + 131u + 1u] = 0x82;
+    list[3u + 131u + 2u] = 0x01;
+    list[3u + 131u + 3u] = 0x00;
+    Tls13MsgV.build_certificate_args = (Tls13MsgBuildCertificateArgs){
+        .out = out, .cap = EMBED_SIZEOF(out), .cert_der = list, .cert_len = EMBED_SIZEOF(list)};
+    Tls13Msg.build_certificate(tls13_msg_work);
+    const embed_word length = Tls13MsgV.n;
+    TEST_ASSERT_EQUAL_size_t(8u + 3u * 5u + EMBED_SIZEOF(list), length);
+    const embed_u8 *certificate = EMBED_NULL;
+    embed_word certificate_length = 0u;
+    Tls13MsgV.parse_certificate_args = (Tls13MsgParseCertificateArgs){
+        .msg = out, .len = length, .cert = &certificate, .cert_len = &certificate_length};
+    Tls13Msg.parse_certificate(tls13_msg_work);
+    TEST_ASSERT_TRUE(Tls13MsgV.ok);
+    TEST_ASSERT_EQUAL_size_t(3u, certificate_length);
+    const embed_u8 *const rest = Tls13MsgV.parse_certificate_args.rest;
+    TEST_ASSERT_EQUAL_size_t(5u + 131u + 5u + 260u, Tls13MsgV.parse_certificate_args.rest_len);
+    TEST_ASSERT_EQUAL_UINT8(131u, rest[2]);
+    TEST_ASSERT_EQUAL_MEMORY(list + 3u, rest + 3u, 131u);
+    TEST_ASSERT_EQUAL_UINT8(1u, rest[5u + 131u + 1u]);
+    TEST_ASSERT_EQUAL_UINT8(4u, rest[5u + 131u + 2u]);
+
+    // A text that is not a whole certificate is one entry to its end
+    static const embed_u8 ODD[][5] = {{0x31, 0x01, 0xAA, 0x30, 0x00}, {0x30, 0x7F, 0xAA, 0x30, 0x00},
+                                      {0x30, 0x80, 0xAA, 0x30, 0x00}, {0x30, 0x84, 0x00, 0x00, 0x00},
+                                      {0x30, 0x83, 0x00, 0x00, 0x09}, {0x30, 0x82, 0xFF, 0xFF, 0x00}};
+    for (embed_word k = 0u; k < EMBED_SIZEOF(ODD) / EMBED_SIZEOF(ODD[0]); k++)
+    {
+        Tls13MsgV.build_certificate_args.cert_der = ODD[k];
+        Tls13MsgV.build_certificate_args.cert_len = EMBED_SIZEOF(ODD[k]);
+        Tls13Msg.build_certificate(tls13_msg_work);
+        TEST_ASSERT_EQUAL_size_t(8u + 5u + 5u, Tls13MsgV.n);
+    }
+}
