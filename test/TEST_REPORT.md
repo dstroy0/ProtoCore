@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-28 19:52:48
+**Generated:** 2026-12-28 22:32:53
 **Command:** `harness.py run` over 422 native envs
-**Result:** ✅ 8938 passed, 0 failed - 658s
+**Result:** ✅ 8941 passed, 0 failed - 3917s
 
 ---
 
@@ -41,9 +41,9 @@
 | test_cloudevents           | native_cloudevents              |    13 |   ✅   |        - |
 | test_coap                  | native_coap                     |    69 |   ✅   |        - |
 | test_coap                  | native_coap_observe             |    81 |   ✅   |        - |
-| test_coaps                 | native_coaps                    |     7 |   ✅   |        - |
-| test_coaps_server          | native_coaps_server             |    17 |   ✅   |        - |
-| test_coaps_server          | native_coaps_server_nostack     |    21 |   ✅   |        - |
+| test_coaps                 | native_coaps                    |     8 |   ✅   |        - |
+| test_coaps_server          | native_coaps_server             |    18 |   ✅   |        - |
+| test_coaps_server          | native_coaps_server_nostack     |    22 |   ✅   |        - |
 | test_compliance            | native_compliance               |    15 |   ✅   |        - |
 | test_concurrency           | native_concurrency              |     2 |   ✅   |        - |
 | test_config_io             | native_config_io                |    12 |   ✅   |        - |
@@ -1510,26 +1510,27 @@
 
 ---
 
-## test_coaps - native_coaps - ✅ 7 passed
+## test_coaps - native_coaps - ✅ 8 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                 | Status | Description |
-| --: | :----------------------------------- | :----: | :---------- |
-|   1 | `test_coap_over_dtls`                |   ✅   |             |
-|   2 | `test_coap_over_dtls_replay_dropped` |   ✅   |             |
-|   3 | `test_coaps_no_coap_response`        |   ✅   |             |
-|   4 | `test_coaps_non_app_record`          |   ✅   |             |
-|   5 | `test_coaps_wrong_epoch_record`      |   ✅   |             |
-|   6 | `test_coaps_forwards_handshake`      |   ✅   |             |
-|   7 | `test_aes256_key_expand_kat`         |   ✅   |             |
+|   # | Test                                        | Status | Description                                         |
+| --: | :------------------------------------------ | :----: | :-------------------------------------------------- |
+|   1 | `test_coap_over_dtls`                       |   ✅   |                                                     |
+|   2 | `test_a_record_with_no_room_gets_no_answer` |   ✅   | Room for no message, and then room for one message. |
+|   3 | `test_coap_over_dtls_replay_dropped`        |   ✅   |                                                     |
+|   4 | `test_coaps_no_coap_response`               |   ✅   |                                                     |
+|   5 | `test_coaps_non_app_record`                 |   ✅   |                                                     |
+|   6 | `test_coaps_wrong_epoch_record`             |   ✅   |                                                     |
+|   7 | `test_coaps_forwards_handshake`             |   ✅   |                                                     |
+|   8 | `test_aes256_key_expand_kat`                |   ✅   |                                                     |
 
 </details>
 
 ---
 
-## test_coaps_server - native_coaps_server - ✅ 17 passed
+## test_coaps_server - native_coaps_server - ✅ 18 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -1537,28 +1538,29 @@
 |   # | Test                                           | Status | Description |
 | --: | :--------------------------------------------- | :----: | :---------- |
 |   1 | `test_server_single_peer`                      |   ✅   |             |
-|   2 | `test_two_peers_routing`                       |   ✅   |             |
-|   3 | `test_idle_reap`                               |   ✅   |             |
-|   4 | `test_pto_retransmit_driven_by_poll`           |   ✅   |             |
-|   5 | `test_cid_address_migration`                   |   ✅   |             |
-|   6 | `test_begin_rejects_invalid_cfg`               |   ✅   |             |
-|   7 | `test_poll_when_stopped`                       |   ✅   |             |
-|   8 | `test_a_zero_length_datagram_is_dropped`       |   ✅   |             |
-|   9 | `test_fatal_handshake_frees_slot`              |   ✅   |             |
-|  10 | `test_pool_full_rejects_new_peer`              |   ✅   |             |
-|  11 | `test_pto_ceiling_frees_slot`                  |   ✅   |             |
-|  12 | `test_unknown_cid_dropped`                     |   ✅   |             |
-|  13 | `test_a_refused_send_keeps_the_slot`           |   ✅   |             |
-|  14 | `test_slot_lookup_same_port_different_ip`      |   ✅   |             |
-|  15 | `test_slot_by_cid_skips_and_bounds`            |   ✅   |             |
-|  16 | `test_cid_no_migration_when_address_unchanged` |   ✅   |             |
-|  17 | `test_cid_migration_same_port_different_ip`    |   ✅   |             |
+|   2 | `test_a_full_pool_keeps_the_datagram`          |   ✅   |             |
+|   3 | `test_two_peers_routing`                       |   ✅   |             |
+|   4 | `test_idle_reap`                               |   ✅   |             |
+|   5 | `test_pto_retransmit_driven_by_poll`           |   ✅   |             |
+|   6 | `test_cid_address_migration`                   |   ✅   |             |
+|   7 | `test_begin_rejects_invalid_cfg`               |   ✅   |             |
+|   8 | `test_poll_when_stopped`                       |   ✅   |             |
+|   9 | `test_a_zero_length_datagram_is_dropped`       |   ✅   |             |
+|  10 | `test_fatal_handshake_frees_slot`              |   ✅   |             |
+|  11 | `test_pool_full_rejects_new_peer`              |   ✅   |             |
+|  12 | `test_pto_ceiling_frees_slot`                  |   ✅   |             |
+|  13 | `test_unknown_cid_dropped`                     |   ✅   |             |
+|  14 | `test_a_refused_send_keeps_the_slot`           |   ✅   |             |
+|  15 | `test_slot_lookup_same_port_different_ip`      |   ✅   |             |
+|  16 | `test_slot_by_cid_skips_and_bounds`            |   ✅   |             |
+|  17 | `test_cid_no_migration_when_address_unchanged` |   ✅   |             |
+|  18 | `test_cid_migration_same_port_different_ip`    |   ✅   |             |
 
 </details>
 
 ---
 
-## test_coaps_server - native_coaps_server_nostack - ✅ 21 passed
+## test_coaps_server - native_coaps_server_nostack - ✅ 22 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -1566,26 +1568,27 @@
 |   # | Test                                            | Status | Description |
 | --: | :---------------------------------------------- | :----: | :---------- |
 |   1 | `test_server_single_peer`                       |   ✅   |             |
-|   2 | `test_two_peers_routing`                        |   ✅   |             |
-|   3 | `test_idle_reap`                                |   ✅   |             |
-|   4 | `test_pto_retransmit_driven_by_poll`            |   ✅   |             |
-|   5 | `test_cid_address_migration`                    |   ✅   |             |
-|   6 | `test_begin_rejects_invalid_cfg`                |   ✅   |             |
-|   7 | `test_poll_when_stopped`                        |   ✅   |             |
-|   8 | `test_ingest_rejects_bad_len`                   |   ✅   |             |
-|   9 | `test_ingest_ring_full`                         |   ✅   |             |
-|  10 | `test_ingest_addr_copy_edges`                   |   ✅   |             |
-|  11 | `test_malformed_peer_addr`                      |   ✅   |             |
-|  12 | `test_a_cookie_names_the_address_of_its_client` |   ✅   |             |
-|  13 | `test_a_server_with_no_sink`                    |   ✅   |             |
-|  14 | `test_fatal_handshake_frees_slot`               |   ✅   |             |
-|  15 | `test_pool_full_rejects_new_peer`               |   ✅   |             |
-|  16 | `test_pto_ceiling_frees_slot`                   |   ✅   |             |
-|  17 | `test_unknown_cid_dropped`                      |   ✅   |             |
-|  18 | `test_slot_lookup_same_port_different_ip`       |   ✅   |             |
-|  19 | `test_slot_by_cid_skips_and_bounds`             |   ✅   |             |
-|  20 | `test_cid_no_migration_when_address_unchanged`  |   ✅   |             |
-|  21 | `test_cid_migration_same_port_different_ip`     |   ✅   |             |
+|   2 | `test_a_full_pool_keeps_the_datagram`           |   ✅   |             |
+|   3 | `test_two_peers_routing`                        |   ✅   |             |
+|   4 | `test_idle_reap`                                |   ✅   |             |
+|   5 | `test_pto_retransmit_driven_by_poll`            |   ✅   |             |
+|   6 | `test_cid_address_migration`                    |   ✅   |             |
+|   7 | `test_begin_rejects_invalid_cfg`                |   ✅   |             |
+|   8 | `test_poll_when_stopped`                        |   ✅   |             |
+|   9 | `test_ingest_rejects_bad_len`                   |   ✅   |             |
+|  10 | `test_ingest_ring_full`                         |   ✅   |             |
+|  11 | `test_ingest_addr_copy_edges`                   |   ✅   |             |
+|  12 | `test_malformed_peer_addr`                      |   ✅   |             |
+|  13 | `test_a_cookie_names_the_address_of_its_client` |   ✅   |             |
+|  14 | `test_a_server_with_no_sink`                    |   ✅   |             |
+|  15 | `test_fatal_handshake_frees_slot`               |   ✅   |             |
+|  16 | `test_pool_full_rejects_new_peer`               |   ✅   |             |
+|  17 | `test_pto_ceiling_frees_slot`                   |   ✅   |             |
+|  18 | `test_unknown_cid_dropped`                      |   ✅   |             |
+|  19 | `test_slot_lookup_same_port_different_ip`       |   ✅   |             |
+|  20 | `test_slot_by_cid_skips_and_bounds`             |   ✅   |             |
+|  21 | `test_cid_no_migration_when_address_unchanged`  |   ✅   |             |
+|  22 | `test_cid_migration_same_port_different_ip`     |   ✅   |             |
 
 </details>
 
