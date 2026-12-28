@@ -66,13 +66,6 @@ extern embed_u16 http_req_count[MAX_CONNS];
  */
 struct ProtoHandler;
 
-/** @brief RFC 9110 sec 5.6.1: a comma-separated header, and the token looked for in it. */
-typedef struct
-{
-    const char *hdr;   ///< the field value scanned
-    const char *token; ///< the token looked for, case-insensitive
-} HttpHdrArgs;
-
 /**
  * @brief Layer 6 - the HTTP connection: what wires a transport connection to the HTTP parser.
  *
@@ -81,8 +74,6 @@ typedef struct
  *
  * @var HttpConnVars::slot
  *                              the connection a call acts on
- * @var HttpConnVars::hdr_args
- *                              the header value a token test reads, and the element it looks for
  * @var HttpConnVars::poll
  *                              the per-connection poll pump that the application installs
  * @var HttpConnVars::ok
@@ -97,8 +88,6 @@ typedef struct
  *                              drain the bytes of the connection and advance the parser
  * @var HttpConnNs::keepalive_eval
  *                                  whether the connection stays open for the next request
- * @var HttpConnNs::has_token
- *                              whether hdr_args.token appears as an element of hdr_args.hdr
  * @var HttpConnNs::proto_handler
  *                                 the L5 dispatch seam this module registers into
  * @var HttpConnNs::set_poll
@@ -108,7 +97,6 @@ typedef struct
 {
     embed_u8 slot;               ///< the connection every call names
     void (*poll)(embed_u8 slot); ///< what set_poll installs as the per-tick step
-    HttpHdrArgs hdr_args;        ///< the header a token scan reads
     embed_bool ok;
     const struct ProtoHandler *handler;
 #if PROTOCORE_ENABLE_KEEPALIVE
@@ -127,7 +115,6 @@ typedef struct
     void (*const conn_open)(const embed_u8 *work);
     void (*const parse)(embed_u8 *work);
     void (*const keepalive_eval)(embed_u8 *work);
-    void (*const has_token)(embed_u8 *work);
     void (*const proto_handler)(const embed_u8 *work);
     void (*const set_poll)(embed_u8 *work);
 } HttpConnNs;
@@ -155,7 +142,7 @@ void protocore_http_conn_conn_open(const embed_u8 *work);
  * Reads all available bytes from the transport ring buffer of the connection, and feeds
  * each byte to `http_parser_feed()`. Stops early if the parser reaches a
  * terminal state (PARSE_COMPLETE, PARSE_ERROR, PARSE_ENTITY_TOO_LARGE,
- * PARSE_URI_TOO_LONG, PARSE_NOT_IMPLEMENTED).
+ * PARSE_URI_TOO_LONG, PARSE_NOT_IMPLEMENTED, PARSE_BAD_VERSION).
  *
  * Silently ignores out-of-range connection IDs.
  */
@@ -168,13 +155,6 @@ void protocore_http_conn_parse(embed_u8 *work);
  * it reaches the bound.
  */
 void protocore_http_conn_keepalive_eval(embed_u8 *work);
-/**
- * @brief Whether @p token appears as an element of the Connection header value @p hdr.
- *
- * The value is a comma-delimited list ("Keep-Alive, Upgrade"). The match is case-insensitive, on whole elements. Thus a
- * longer token cannot match on its prefix.
- */
-void protocore_http_conn_has_token(embed_u8 *work);
 void protocore_http_conn_proto_handler(const embed_u8 *work);
 void protocore_http_conn_set_poll(embed_u8 *work);
 
@@ -187,7 +167,6 @@ static const HttpConnNs HttpConn __attribute__((unused)) = {
     .conn_open = protocore_http_conn_conn_open,
     .parse = protocore_http_conn_parse,
     .keepalive_eval = protocore_http_conn_keepalive_eval,
-    .has_token = protocore_http_conn_has_token,
     .proto_handler = protocore_http_conn_proto_handler,
     .set_poll = protocore_http_conn_set_poll,
 };

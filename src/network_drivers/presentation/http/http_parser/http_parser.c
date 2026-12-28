@@ -18,7 +18,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "http_parser.h"
 #include "memoria_operor/memoria_operor.h"
-#include "network_drivers/presentation/http/http_expect/http_expect.h"
+#include "network_drivers/presentation/http/http_tokens/http_tokens.h"
 #include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "shared/ip/ip.h"              // validate a recovered proxy client IP (v4/v6)
 
@@ -93,24 +93,6 @@ void protocore_http_parser_set_stream_hooks(embed_u8 *work, HttpStreamBeginCb be
     HTTP_PARSER_CTX(work)->stream_data = data;
     HTTP_PARSER_CTX(work)->stream_abort = abort;
 }
-
-// ---------------------------------------------------------------------------
-// FNV-1a hash constants for HTTP version validation
-// ---------------------------------------------------------------------------
-
-// When CR terminates the version field, the parser compares the hash of the
-// 8-byte version token ("HTTP/1.0" or "HTTP/1.1") against the accumulated
-// _version_hash.
-//
-// RFC 7230 sets both tokens. Thus their hashes are constants, and the code writes them as constants. The fold is h = (h
-// ^ byte) * PROTOCORE_FNV_PRIME over the 8 bytes, seeded with PROTOCORE_FNV_OFFSET. The accumulator below runs the same
-// fold on each byte.
-
-#define PROTOCORE_FNV_OFFSET 2166136261u
-#define PROTOCORE_FNV_PRIME 16777619u
-
-#define PROTOCORE_HASH_HTTP10 0xF69731FBu ///< FNV-1a of "HTTP/1.0"
-#define PROTOCORE_HASH_HTTP11 0xF5973068u ///< FNV-1a of "HTTP/1.1"
 
 // ---------------------------------------------------------------------------
 // RFC 7230 character-class table (hot path)
@@ -237,7 +219,6 @@ void protocore_http_parser_reset(const embed_u8 *work, HttpReq *req)
     *req = (HttpReq){0}; // zero all fields
     req->slot_id = id;   // restore the connection identity
     req->parse_state = PARSE_METHOD;
-    req->_version_hash = PROTOCORE_FNV_OFFSET; // seed the FNV-1a accumulator
 }
 
 // Stores one byte of a header name. The scratch key always takes it, and the header entry takes it while one is free.
@@ -373,6 +354,12 @@ static inline void header_val_store(HttpReq *p, char c)
 #define HTTP_LENGTH_DIGITS 9u
 EMBED_STATIC_ASSERT(999999999ULL <= (unsigned long long)(embed_word)-1, "HTTP_LENGTH_DIGITS must fit in an embed_word");
 
+// RFC 9112 sec 6.3: "If a message is received without Transfer-Encoding and with an invalid Content-Length header
+// field, then the message framing is invalid and the recipient MUST treat it as an unrecoverable error".
+//
+// RFC 9112 sec 6.3: "If the unrecoverable error is in a request message, the server MUST respond with a 400 (Bad
+// Request) status code and then close the connection."
+//
 // Reads a Content-Length value. RFC 7230 sec 3.3.2: Content-Length = 1*DIGIT. False for an empty value, a non-digit
 // or a run of more than HTTP_LENGTH_DIGITS digits.
 static inline embed_bool content_length_read(const char *text, embed_word *value)
@@ -447,6 +434,17 @@ embed_bool protocore_http_continue_due(HttpReq *req)
     return (embed_bool)(req->version != HTTP_10 && req->body_bytes_read == 0u);
 }
 
+// RFC 9112 sec 6.3: when chunked is not final, "the server MUST respond with the 400 (Bad Request) status code and then
+// close the connection."
+//
+// RFC 9112 sec 6.1: "A server that receives a request message with a transfer coding it does not understand SHOULD
+// respond with 501 (Not Implemented)."
+//
+// RFC 9112 sec 6.1: an HTTP/1.0 message with this field is one that a server "MUST treat the message as if the framing
+// is faulty".
+//
+// RFC 9112 sec 7.1, on parameters of chunked: "Their presence SHOULD be treated as an error."
+//
 // The state after a header section with a Transfer-Encoding field. RFC 9112 sec 6.1: such a field in an HTTP/1.0
 // message is a framing error. Sec 6.3 rule 3 makes it an error beside a Content-Length, and rule 4 makes it an error
 // when chunked is not the final coding. A coding that this server does not decode gets 501.
@@ -516,6 +514,72 @@ embed_bool protocore_http_header_room(HttpReq *req, const char *name)
     return EMBED_FALSE;
 }
 
+// Notes the options of one Connection field. RFC 9112 sec 9.6 needs the close option of each line. The scratch
+// can cut a list, and the option can be in the lost part. Thus such a connection closes.
+static void connection_options_read(HttpReq *p, embed_word len, embed_bool cut)
+{
+    const embed_bool close = (embed_bool)(cut || PROTOCORE_HTTP_LIST_HAS(p->cur_val, len, "close"));
+    p->connection_options |= close ? PROTOCORE_CONNECTION_CLOSE : 0u;
+    p->connection_options |= PROTOCORE_HTTP_LIST_HAS(p->cur_val, len, "keep-alive") ? PROTOCORE_CONNECTION_KEEP : 0u;
+    p->connection_options |= PROTOCORE_HTTP_LIST_HAS(p->cur_val, len, "upgrade") ? PROTOCORE_CONNECTION_UPGRADE : 0u;
+}
+
+// The characters of a reg-name (RFC 3986 sec 3.2.2: unreserved and sub-delims). An IP-literal also has ":".
+#define HTTP_HOST_NAME "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*+,;="
+#define HTTP_HOST_LITERAL HTTP_HOST_NAME ":"
+
+// The length of the reg-name at the start of @p text. An escape has a "%" and two hex digits.
+static embed_word host_name_span(const char *text, embed_word len)
+{
+    embed_word at = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = len, .other = HTTP_HOST_NAME);
+    // Explicit casts read the characters as the octets of the class test
+    while (len - at > 2u && text[at] == '%' &&
+           EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = (embed_u8)text[at + 1u]) &&
+           EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = (embed_u8)text[at + 2u]))
+    {
+        at += 3u;
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = len - at, .other = HTTP_HOST_NAME);
+    }
+    return at;
+}
+
+// True when @p text is a host with an optional port. RFC 9110 sec 7.2: Host = uri-host [ ":" port ]. An empty value is
+// correct for a target with no authority. The scratch cuts a long name. Then the part in it must be correct.
+static embed_bool host_value_ok(const char *text, embed_word len, embed_bool cut)
+{
+    embed_word at = 0u;
+    if (len > 0u && text[0] == '[')
+    {
+        at =
+            1u + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + 1, .cap = len - 1u, .other = HTTP_HOST_LITERAL);
+        if (at == len)
+        {
+            return cut;
+        }
+        if (at == 1u || text[at] != ']')
+        {
+            return EMBED_FALSE;
+        }
+        at++;
+    }
+    else
+    {
+        at = host_name_span(text, len);
+    }
+    if (at == len)
+    {
+        return EMBED_TRUE;
+    }
+    if (text[at] != ':')
+    {
+        return (embed_bool)(cut && text[at] == '%');
+    }
+    at++;
+    return (embed_bool)(at + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = len - at,
+                                        .other = "0123456789") ==
+                        len);
+}
+
 // Ends one header line at its CR. It terminates the scratch value, counts Host, checks Content-Length and refuses
 // Transfer-Encoding. It sets the next state: PARSE_EXPECT_LF, or PARSE_ERROR on a framing error.
 static inline void header_line_end(HttpReq *p)
@@ -549,6 +613,14 @@ static inline void header_line_end(HttpReq *p)
     if (is_host)
     {
         p->host_count++;
+        // RFC 9112 sec 3.2: "a 400 (Bad Request) status code to any HTTP/1.1 request message that lacks a Host header
+        // field and to any request message that contains more than one Host header field line or a Host header field
+        // with an invalid field value."
+        if (!p->target_host && !host_value_ok(p->cur_val, vlen, cut))
+        {
+            p->parse_state = PARSE_ERROR;
+            return;
+        }
     }
 
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Content-Length", .cap = MAX_KEY_LEN,
@@ -578,9 +650,14 @@ static inline void header_line_end(HttpReq *p)
         p->transfer_codings |= cut ? HTTP_CODING_BAD : 0u;
     }
 
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Connection", .cap = MAX_KEY_LEN,
+                   .ci = EMBED_TRUE))
+    {
+        connection_options_read(p, vlen, cut);
+    }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Expect", .cap = MAX_KEY_LEN,
                    .ci = EMBED_TRUE) &&
-        protocore_http_expects_continue(p->cur_val, vlen))
+        PROTOCORE_HTTP_LIST_HAS(p->cur_val, vlen, "100-continue"))
     {
         p->expects_continue = EMBED_TRUE;
     }
@@ -740,6 +817,34 @@ static void chunk_begin(HttpReq *p)
     p->parse_state = p->chunk_left > room - p->body_bytes_read ? PARSE_ENTITY_TOO_LARGE : PARSE_CHUNK_DATA;
 }
 
+// The characters of "HTTP/1.1". The scratch of the header values holds them, because no header came yet.
+#define HTTP_VERSION_LEN (EMBED_SIZEOF("HTTP/1.1") - 1u)
+
+// Reads the version at the end of the request line. RFC 9112 sec 2.3: HTTP-version = "HTTP" "/" DIGIT "." DIGIT, with
+// its case. RFC 9110 sec 6.2: a server takes a higher minor version as the highest one that it knows. Another major
+// version gets 505 (sec 15.6.6).
+static void version_end(HttpReq *p)
+{
+    const embed_word name_len = EMBED_SIZEOF("HTTP/") - 1u;
+    const char *const text = p->cur_val;
+    if (p->current_token_idx != HTTP_VERSION_LEN || text[name_len + 1u] != '.' ||
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = "HTTP/", .bytes = name_len) != 0 ||
+        !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = text, .at = name_len) ||
+        !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = text, .at = name_len + 2u))
+    {
+        p->parse_state = PARSE_ERROR;
+        return;
+    }
+    if (text[name_len] != '1')
+    {
+        p->parse_state = PARSE_BAD_VERSION;
+        return;
+    }
+    p->version = text[name_len + 2u] == '0' ? HTTP_10 : HTTP_11;
+    p->current_token_idx = 0u;
+    p->parse_state = PARSE_EXPECT_LF;
+}
+
 // Goes to the state @p next when @p good, and to PARSE_ERROR when not.
 static inline void state_when(HttpReq *p, embed_bool good, ParseState next)
 {
@@ -791,6 +896,9 @@ static void target_path_byte(HttpReq *p, char c)
     p->parse_state = PARSE_URI_TOO_LONG;
 }
 
+// RFC 9112 sec 3.2.2: "the origin server MUST ignore the received Host header field (if any) and instead use the host
+// information of the request-target." The same section: "A server MUST accept the absolute-form in requests".
+//
 // Takes one byte of the authority of a target in absolute-form. RFC 9110 sec 4.2.1 refuses an empty host, and
 // sec 4.2.4 makes user information an error. A target with no path asks for "/" (sec 4.2.3).
 static void target_authority_byte(HttpReq *p, char c)
@@ -806,6 +914,11 @@ static void target_authority_byte(HttpReq *p, char c)
         return;
     }
     p->headers[0].val[p->current_token_idx] = '\0';
+    if (!host_value_ok(p->headers[0].val, p->current_token_idx, (embed_bool)(p->current_token_idx >= MAX_VAL_LEN - 1)))
+    {
+        p->parse_state = PARSE_ERROR;
+        return;
+    }
     p->header_count = 1u;
     p->current_token_idx = 0u;
     p->path[0] = '/';
@@ -818,6 +931,41 @@ static void target_authority_byte(HttpReq *p, char c)
     target_part_end(p, c);
 }
 
+// RFC 9112 sec 2.2: "A recipient MUST parse an HTTP message as a sequence of octets in an encoding that is a superset
+// of US-ASCII".
+//
+// RFC 9112 sec 2.2: "A recipient of such a bare CR MUST consider that element to be invalid or replace each bare CR
+// with SP before processing the element". This parser takes the first choice.
+//
+// RFC 9112 sec 2.2: "A recipient that receives whitespace between the start-line and the first header field MUST either
+// reject the message as invalid or consume each whitespace-preceded line". This parser rejects it.
+//
+// RFC 9112 sec 2.2: "a server that is expecting to receive and parse a request-line SHOULD ignore at least one empty
+// line (CRLF)" in front of it.
+//
+// RFC 9112 sec 2.2: for octets that do not match the grammar, "the server SHOULD respond with a 400 (Bad Request)
+// response and close the connection."
+//
+// RFC 9112 sec 3: "A server that receives a method longer than any that it implements SHOULD respond with a 501 (Not
+// Implemented) status code."
+//
+// RFC 9112 sec 3.2: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a
+// 301 (Moved Permanently) redirect". The same section: "A recipient SHOULD NOT attempt to autocorrect and then process
+// the request without a redirect".
+//
+// RFC 9112 sec 5.1: "A server MUST reject, with a response status code of 400 (Bad Request), any received request
+// message that contains whitespace between a header field name and colon."
+//
+// RFC 9112 sec 5.2: "A server that receives an obs-fold in a request message that is not within a "message/http"
+// container MUST either reject the message by sending a 400 (Bad Request)". This parser rejects it.
+//
+// RFC 9112 sec 6.1: "A recipient MUST be able to parse the chunked transfer coding (Section 7.1)". RFC 9112 sec 7.1: "A
+// recipient MUST be able to parse and decode the chunked transfer coding."
+//
+// RFC 9112 sec 7.1.1: "A recipient MUST ignore unrecognized chunk extensions."
+//
+// RFC 9112 sec 7.1.2: "A recipient MUST NOT merge a received trailer field into the header section unless its
+// corresponding header field definition explicitly permits". This parser drops each trailer field.
 void protocore_http_parser_feed(const embed_u8 *work, HttpReq *req, embed_u8 byte)
 {
     (void)work;
@@ -900,23 +1048,15 @@ void protocore_http_parser_feed(const embed_u8 *work, HttpReq *req, embed_u8 byt
     case PARSE_VERSION:
         if (c == '\r')
         {
-            if (p->_version_hash == PROTOCORE_HASH_HTTP11)
-            {
-                p->version = HTTP_11;
-            }
-            else if (p->_version_hash == PROTOCORE_HASH_HTTP10)
-            {
-                p->version = HTTP_10;
-            }
-            else
-            {
-                p->version = HTTP_UNKNOWN;
-            }
-            p->parse_state = PARSE_EXPECT_LF;
+            version_end(p);
+        }
+        else if (p->current_token_idx < HTTP_VERSION_LEN)
+        {
+            p->cur_val[p->current_token_idx++] = c;
         }
         else
         {
-            p->_version_hash = (p->_version_hash ^ byte) * PROTOCORE_FNV_PRIME;
+            p->parse_state = PARSE_ERROR;
         }
         break;
 

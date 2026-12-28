@@ -129,7 +129,6 @@
 "Input Signal versus Ideal Output Code"
 "Instruction Phase Bit Field"
 "Interfacing to High Speed ADCs via SPI"
-"Keep-Alive, Upgrade"
 "Key-value pairs encoded as a HTTP/1 headers block (without the terminating newline)"
 "Keys are limited to 15 chars (NVS), plus null"
 "Length information"

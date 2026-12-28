@@ -11,5 +11,5 @@ protocore_add_module(network_drivers/presentation/http/http3/h3_conn
     network_drivers/presentation/http/http3/quic_conn
     network_drivers/presentation/http/http3/quic_varint
     network_drivers/presentation/http/http_head
-    network_drivers/presentation/http/http_expect
+    network_drivers/presentation/http/http_tokens
 )

@@ -155,7 +155,13 @@ static int state_of_fields(const char *version, const char *fields)
     return feed_more(r, "\r\n")->parse_state;
 }
 
-// RFC 9112 sec 7.1: "A recipient MUST be able to parse and decode the chunked transfer coding."
+// RFC 9112 sec 7.1: "A recipient MUST be able to parse and decode the chunked transfer coding." RFC 9112 sec 6.1: "A
+// recipient MUST be able to parse the chunked transfer coding (Section 7.1)".
+//
+// RFC 9112 sec 7.1.1: "A recipient MUST ignore unrecognized chunk extensions."
+//
+// RFC 9112 sec 7.1.2: "A recipient MUST NOT merge a received trailer field into the header section unless its
+// corresponding header field definition explicitly permits".
 void test_rfc9112_7_1_a_chunked_body(void)
 {
     // The body of two chunks. The hex digits have both cases, and the data has a CRLF of its own.
@@ -247,6 +253,52 @@ void test_rfc9112_7_1_a_large_chunk_size_does_not_wrap(void)
     TEST_ASSERT_EQUAL_INT(PARSE_ENTITY_TOO_LARGE, r->parse_state);
 }
 
+// RFC 9110 sec 7.2: Host = uri-host [ ":" port ], and RFC 3986 sec 3.2.2 gives the forms of a host. RFC 9112 sec 3.2: a
+// server sends 400 to a request with "a Host header field with an invalid field value." The target can name the host.
+// Then the server ignores the Host field.
+void test_rfc9112_3_2_the_value_of_a_host_field(void)
+{
+    static const struct
+    {
+        const char *value;
+        embed_bool good;
+    } CASES[] = {
+        {"example.com", EMBED_TRUE},
+        {"example.com:8080", EMBED_TRUE},
+        {"example.com:", EMBED_TRUE},
+        {"", EMBED_TRUE},
+        {"192.0.2.2:80", EMBED_TRUE},
+        {"[2001:db8::1]", EMBED_TRUE},
+        {"[2001:db8::1]:443", EMBED_TRUE},
+        {"[v1.a:b]", EMBED_TRUE},
+        {"a%2Db%20c", EMBED_TRUE},
+        {"a-very-long-name-of-a-host.in-a-long-domain.example.com:8080", EMBED_TRUE},
+        {"a b", EMBED_FALSE},
+        {"a/b", EMBED_FALSE},
+        {"user@a", EMBED_FALSE},
+        {"a:80x", EMBED_FALSE},
+        {"a:80:81", EMBED_FALSE},
+        {"a%2", EMBED_FALSE},
+        {"a%zz", EMBED_FALSE},
+        {"a%2z", EMBED_FALSE},
+        {"[::1", EMBED_FALSE},
+        {"[]", EMBED_FALSE},
+        {"[::1]x", EMBED_FALSE},
+        {"[::1/]", EMBED_FALSE},
+        {"a\"b", EMBED_FALSE},
+        {"a\xff", EMBED_FALSE},
+    };
+    for (embed_word i = 0u; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
+    {
+        HttpReq *r = feed_more(feed("GET / HTTP/1.1\r\nHost: "), CASES[i].value);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(CASES[i].good ? PARSE_COMPLETE : PARSE_ERROR,
+                                      feed_more(r, "\r\n\r\n")->parse_state, CASES[i].value);
+    }
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, feed("GET http://a.example/ HTTP/1.1\r\nHost: a b\r\n\r\n")->parse_state);
+    TEST_ASSERT_EQUAL_STRING("a.example", http_pool[0].headers[0].val);
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, feed("GET http://a\"b/ HTTP/1.1\r\nHost: a\r\n\r\n")->parse_state);
+}
+
 // RFC 9112 sec 7.1.1: "A server ought to limit the total length of chunk extensions received in a request". The zeros
 // in front of a size and the trailer section count too.
 void test_rfc9112_7_1_1_the_dropped_octets_have_a_limit(void)
@@ -274,6 +326,17 @@ void test_rfc9112_7_1_1_the_dropped_octets_have_a_limit(void)
 }
 
 // RFC 9112 sec 6.1 and sec 6.3: the codings of a request, in one field or in more than one.
+//
+// RFC 9112 sec 6.3: when chunked is not final, "the server MUST respond with the 400 (Bad Request) status code and then
+// close the connection."
+//
+// RFC 9112 sec 6.1: "A server that receives a request message with a transfer coding it does not understand SHOULD
+// respond with 501 (Not Implemented)."
+//
+// RFC 9112 sec 6.1: an HTTP/1.0 message with this field is one that a server "MUST treat the message as if the framing
+// is faulty".
+//
+// RFC 9112 sec 7.1, on parameters of chunked: "Their presence SHOULD be treated as an error."
 void test_rfc9112_6_1_the_transfer_codings(void)
 {
     TEST_ASSERT_EQUAL_INT(PARSE_CHUNK_SIZE, state_of_fields("1.1", "Transfer-Encoding: chunked\r\n"));
@@ -332,7 +395,8 @@ void test_rfc9110_10_1_1_the_continue_is_due_once(void)
     }
 }
 
-// RFC 9112 sec 2.2: a server ignores an empty line that comes in front of the request-line.
+// RFC 9112 sec 2.2: "a server that is expecting to receive and parse a request-line SHOULD ignore at least one empty
+// line (CRLF)" in front of it.
 void test_rfc9112_2_2_an_empty_line_before_the_request(void)
 {
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, feed("\r\n\r\nGET / HTTP/1.1\r\n\r\n")->parse_state);
@@ -342,7 +406,10 @@ void test_rfc9112_2_2_an_empty_line_before_the_request(void)
 }
 
 // RFC 9112 sec 3: "A server that receives a request-target longer than any URI it wishes to parse MUST respond with a
-// 414 (URI Too Long) status code". The query is a part of the target. A method longer than each one gets 501.
+// 414 (URI Too Long) status code". The query is a part of the target.
+//
+// RFC 9112 sec 3: "A server that receives a method longer than any that it implements SHOULD respond with a 501 (Not
+// Implemented) status code."
 void test_rfc9112_3_a_long_target_and_a_long_method(void)
 {
     for (embed_word extra = 0u; extra < 2u; extra++)
@@ -405,10 +472,49 @@ void test_rfc9112_2_3_version_is_case_sensitive(void)
     TEST_ASSERT_EQUAL_INT(HTTP_11, feed("GET / HTTP/1.1\r\n\r\n")->version);
     TEST_ASSERT_EQUAL_INT(HTTP_10, feed("GET / HTTP/1.0\r\n\r\n")->version);
 
-    TEST_ASSERT_EQUAL_INT(HTTP_UNKNOWN, feed("GET / http/1.1\r\n\r\n")->version);
-    TEST_ASSERT_EQUAL_INT(HTTP_UNKNOWN, feed("GET / HTTP/2.0\r\n\r\n")->version);
-    TEST_ASSERT_EQUAL_INT(HTTP_UNKNOWN, feed("GET / HTTP/1.2\r\n\r\n")->version);
-    TEST_ASSERT_EQUAL_INT(HTTP_UNKNOWN, feed("GET / GARBAGE\r\n\r\n")->version);
+    static const char *const BAD[] = {"http/1.1", "GARBAGE",  "",         "HTTP/1.", "HTTP/1.10",
+                                      "HTTP/11",  "HTTP/1x1", "HTTP/x.1", "HTTP/1.x"};
+    for (embed_word i = 0u; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
+    {
+        HttpReq *r = feed_more(feed("GET / "), BAD[i]);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PARSE_ERROR, feed_more(r, "\r\n\r\n")->parse_state, BAD[i]);
+    }
+}
+
+// RFC 9110 sec 6.2: a recipient "SHOULD process the message as if it were in the highest minor version within that
+// major version to which the recipient is conformant". RFC 9110 sec 15.6.6: another major version gets 505.
+void test_rfc9110_6_2_the_version_of_a_request(void)
+{
+    HttpReq *r = feed("GET / HTTP/1.2\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_INT(HTTP_11, r->version);
+    TEST_ASSERT_EQUAL_INT(PARSE_BAD_VERSION, feed("GET / HTTP/2.0\r\n\r\n")->parse_state);
+    TEST_ASSERT_EQUAL_INT(PARSE_BAD_VERSION, feed("GET / HTTP/0.9\r\n\r\n")->parse_state);
+}
+
+// RFC 9112 sec 9.6: "A server that receives a 'close' connection option MUST initiate closure of the connection". The
+// option can be in each Connection field, at each place of its list. A list that the scratch cuts closes too.
+void test_rfc9112_9_6_the_options_of_each_connection_field(void)
+{
+    static const struct
+    {
+        const char *fields;
+        embed_u8 options;
+    } CASES[] = {
+        {"", 0u},
+        {"Connection: close\r\n", PROTOCORE_CONNECTION_CLOSE},
+        {"Connection: keep-alive\r\nConnection: Close\r\n", PROTOCORE_CONNECTION_KEEP | PROTOCORE_CONNECTION_CLOSE},
+        {"Connection: foo ,close\r\nconnection: Upgrade\r\n",
+         PROTOCORE_CONNECTION_CLOSE | PROTOCORE_CONNECTION_UPGRADE},
+        {"Connection: closed, xclose\r\n", 0u},
+        {"Connection: a123456789, b123456789, c123456789, d123456789, close\r\n", PROTOCORE_CONNECTION_CLOSE},
+    };
+    for (embed_word i = 0u; i < EMBED_SIZEOF(CASES) / EMBED_SIZEOF(CASES[0]); i++)
+    {
+        HttpReq *r = feed_more(feed("GET / HTTP/1.1\r\n"), CASES[i].fields);
+        TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, feed_more(r, "\r\n")->parse_state);
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(CASES[i].options, r->connection_options, CASES[i].fields);
+    }
 }
 
 // RFC 9112 sec 5: "field-line = field-name ':' OWS field-value OWS", and RFC 9110 sec 5.1: "Field

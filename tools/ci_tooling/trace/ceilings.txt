@@ -118,7 +118,6 @@ src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_qu
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_ack_ranges:4 64 each turn clears one bit of the word
 src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:protocore_quic_tls_server_recv_crypto:1 (len/4) each turn takes a head of that size or more
 src/network_drivers/presentation/http/http3/quic_tp/quic_tp.c:protocore_quic_tp_parse:1 (len/2+1) each turn takes two octets or more, and a cut item ends the loop
-src/network_drivers/presentation/http/http_expect/http_expect.h:protocore_http_expects_continue:1 (len/2+1) each element but the last has a comma or white space behind it
 src/network_drivers/presentation/http/http_head/http_head.c:protocore_http_head_next:1 ((cursor->len-cursor->at)/2+1) each line has two octets or more
 src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_extract_client:1 n each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_extract_client:2 n each turn takes one octet or more of the input
@@ -127,6 +126,7 @@ src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_param:1 n ea
 src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_skip_quoted:1 (n/2+1) an escape takes two octets
 src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_split:1 n each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http_parser/http_parser.c:header_line_end:1 MAX_VAL_LEN each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:host_name_span:1 (len/3+1) an escape takes three octets
 src/network_drivers/presentation/http/http_parser/http_parser.c:parse_query_params:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http_parser/http_parser.c:parse_query_params:2 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_cookie:1 clen each turn takes one octet or more of the input
@@ -136,6 +136,7 @@ src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_p
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form:2 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form:3 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http_parser/http_parser.c:transfer_codings_read:1 (len/2+1) each coding but the last has a comma behind it
+src/network_drivers/presentation/http/http_tokens/http_tokens.h:protocore_http_list_has:1 (len/2+1) each element but the last has a comma or white space behind it
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:2 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:3 len each turn takes one octet or more of the input
@@ -148,7 +149,6 @@ src/network_drivers/presentation/http/httpcache/httpcache.c:cc_parse_delta:2 vle
 src/network_drivers/presentation/http/httpcache/httpcache.c:protocore_httpcache_control_parse:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/sse/sse.c:sse_append_lines:1 (len+1) each turn takes one octet or more of the input
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_frame:1 len each turn sends one octet or more
-src/network_drivers/presentation/presentation.c:protocore_http_conn_has_token:1 whole each turn takes one octet or more of the input
 src/network_drivers/presentation/presentation.c:protocore_http_conn_parse:1 (left/sizeof(HTTP_CONN_CTX(work)->rx)+1) each turn takes a whole part, and the last turn takes the rest
 src/network_drivers/presentation/presentation.c:protocore_http_conn_parse:2 have each turn takes one octet or more of the input
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:drive_handshake:1 (plen/12+1) each turn takes a head of that size or more
@@ -565,7 +565,6 @@ src/network_drivers/presentation/http/http3/quic_tls/quic_tls.c:protocore_quic_t
 src/network_drivers/presentation/http/http3/quic_tp/quic_tp.c:protocore_quic_tp_parse packet
 src/network_drivers/presentation/http/http3/quic_varint/quic_varint.c:protocore_quic_varint_decode constant
 src/network_drivers/presentation/http/http3/quic_varint/quic_varint.c:protocore_quic_varint_encode constant
-src/network_drivers/presentation/http/http_expect/http_expect.h:protocore_http_expects_continue packet
 src/network_drivers/presentation/http/http_fields/http_fields.c:take_content_length packet
 src/network_drivers/presentation/http/http_head/http_head.c:head_line_take packet
 src/network_drivers/presentation/http/http_head/http_head.c:protocore_http_head_next packet
@@ -573,6 +572,7 @@ src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_extract_clie
 src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_param packet
 src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_skip_quoted packet
 src/network_drivers/presentation/http/http_parser/http_parser.c:fwd_split packet
+src/network_drivers/presentation/http/http_parser/http_parser.c:host_name_span packet
 src/network_drivers/presentation/http/http_parser/http_parser.c:parse_query_params packet
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_cookie packet
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form packet
@@ -580,6 +580,7 @@ src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_p
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_param rows
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_query rows
 src/network_drivers/presentation/http/http_parser/http_parser.c:transfer_codings_read packet
+src/network_drivers/presentation/http/http_tokens/http_tokens.h:protocore_http_list_has packet
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive packet
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_ci_eq packet
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_emit_uint constant
@@ -587,7 +588,6 @@ src/network_drivers/presentation/http/httpcache/httpcache.c:cc_parse_delta packe
 src/network_drivers/presentation/http/httpcache/httpcache.c:protocore_httpcache_control_parse packet
 src/network_drivers/presentation/http/sse/sse.c:sse_append_lines caller
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_frame caller
-src/network_drivers/presentation/presentation.c:protocore_http_conn_has_token packet
 src/network_drivers/presentation/presentation.c:protocore_http_conn_parse packet
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:drive_handshake packet
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_transmit rows

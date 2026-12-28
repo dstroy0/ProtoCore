@@ -495,9 +495,6 @@ src/
 │   │   │   │   │   ├── quic_varint.c
 │   │   │   │   │   └── quic_varint.h
 │   │   │   │   └── CMakeLists.txt
-│   │   │   ├── http_expect/
-│   │   │   │   ├── CMakeLists.txt
-│   │   │   │   └── http_expect.h
 │   │   │   ├── http_fields/
 │   │   │   │   ├── CMakeLists.txt
 │   │   │   │   ├── http_fields.c
@@ -510,6 +507,9 @@ src/
 │   │   │   │   ├── CMakeLists.txt
 │   │   │   │   ├── http_parser.c
 │   │   │   │   └── http_parser.h
+│   │   │   ├── http_tokens/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   └── http_tokens.h
 │   │   │   ├── httpcache/
 │   │   │   │   ├── CMakeLists.txt
 │   │   │   │   ├── httpcache.c

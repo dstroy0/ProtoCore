@@ -28,12 +28,12 @@ The parser enforces these rules, byte by byte, while it reads the request:
 | Path length        | ≤ `MAX_PATH_LEN − 1` bytes                                           | §3.1.1        | 414                                 |
 | Body size          | ≤ [`BODY_BUF_SIZE`](@ref BODY_BUF_SIZE) bytes (via `Content-Length`) | §3.3.2        | 413                                 |
 | Content-Length     | Must be `1*DIGIT`; conflicting duplicates rejected                   | §3.3.2        | 400                                 |
-| Host header        | Required for HTTP/1.1; more than one always rejected                 | §5.4          | 400                                 |
+| Host header | Required for HTTP/1.1; more than one always rejected; the value is a host with an optional port | RFC 9112 §3.2 | 400 |
 | Transfer-Encoding  | `chunked`, one time and last; not with `Content-Length` or HTTP/1.0 | §6.1, §6.3 | 400 |
 | Other coding | A coding such as `gzip` before `chunked` | §6.1 | 501 |
 | Chunk extras | ≤ `PROTOCORE_HTTP_CHUNK_EXTRA_MAX` bytes of extensions and trailer fields | §7.1.1 | 400 |
 | Query length | ≤ `MAX_QUERY_LEN − 1` bytes | §3 | 414 |
-| HTTP version       | FNV-1a hash match; sets [`HttpReq::version`](@ref HttpReq::version)  | §2.6          | [`HTTP_UNKNOWN`](@ref HTTP_UNKNOWN) |
+| HTTP version | `HTTP/1.x`; a minor version above 1 counts as 1. Another form gets 400 | RFC 9112 §2.3 | 505 for another major version |
 
 </details>
 
@@ -448,6 +448,7 @@ request. A close with no `close_notify` leaves a message with no `Content-Length
 | [`PARSE_ENTITY_TOO_LARGE`](@ref PARSE_ENTITY_TOO_LARGE) | 413 Payload Too Large | The body has more than `BODY_BUF_SIZE` bytes                 |
 | [`PARSE_URI_TOO_LONG`](@ref PARSE_URI_TOO_LONG)         | 414 URI Too Long      | The path or the query is too long              |
 | [`PARSE_NOT_IMPLEMENTED`](@ref PARSE_NOT_IMPLEMENTED) | 501 Not Implemented | A method that is too long, or an unknown transfer coding |
+| [`PARSE_BAD_VERSION`](@ref PARSE_BAD_VERSION) | 505 HTTP Version Not Supported | A major version other than 1 |
 
 </details>
 

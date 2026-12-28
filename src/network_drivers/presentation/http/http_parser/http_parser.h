@@ -22,7 +22,7 @@ EMBED_ENUM_BYTE(ParseState, PARSE_METHOD, PARSE_BLANK_LF, PARSE_PATH, PARSE_AUTH
                 PARSE_CHUNK_SPACE, PARSE_CHUNK_EXTENSION, PARSE_CHUNK_LF, PARSE_CHUNK_DATA, PARSE_CHUNK_DATA_CR,
                 PARSE_CHUNK_DATA_LF, PARSE_TRAILER, PARSE_TRAILER_NAME, PARSE_TRAILER_VALUE, PARSE_TRAILER_LF,
                 PARSE_LAST_LF, PARSE_COMPLETE, PARSE_ERROR, PARSE_ENTITY_TOO_LARGE, PARSE_URI_TOO_LONG,
-                PARSE_NOT_IMPLEMENTED);
+                PARSE_NOT_IMPLEMENTED, PARSE_BAD_VERSION);
 
 EMBED_ENUM_BYTE(HttpVersion, HTTP_UNKNOWN = 0, HTTP_10, HTTP_11);
 
@@ -43,7 +43,6 @@ typedef struct HttpReq
     embed_u8 slot_id;
     ParseState parse_state;
     HttpVersion version;
-    embed_u32 _version_hash;
 
     char method[PROTOCORE_METHOD_BUF_SIZE];
     char path[MAX_PATH_LEN];
@@ -81,6 +80,7 @@ typedef struct HttpReq
     embed_word content_length; ///< the length of the body; for a chunked body, the parser sets it at the end
     embed_u8 content_length_count;
     embed_u8 host_count;
+    embed_u8 connection_options; ///< the PROTOCORE_CONNECTION_* bits of each Connection field
     embed_bool expects_continue; ///< the client waits for a 100 before it sends the body (RFC 9110 sec 10.1.1)
     embed_bool target_host;      ///< the target named the host, and header 0 has it (RFC 9112 sec 3.2.2)
     embed_u8 transfer_codings;   ///< what the Transfer-Encoding fields name (RFC 9112 sec 6.1)
@@ -101,6 +101,13 @@ typedef embed_bool (*HttpStreamBeginCb)(HttpReq *req);
 typedef void (*HttpStreamDataCb)(HttpReq *req, const embed_u8 *data, embed_word len);
 
 typedef void (*HttpStreamAbortCb)(HttpReq *req);
+
+/** @brief A Connection field has the option close (RFC 9112 sec 9.6). */
+#define PROTOCORE_CONNECTION_CLOSE 0x01u
+/** @brief A Connection field has the option keep-alive, which an HTTP/1.0 client sends (RFC 9112 sec 9.3). */
+#define PROTOCORE_CONNECTION_KEEP 0x02u
+/** @brief A Connection field has the option upgrade (RFC 9110 sec 7.8). */
+#define PROTOCORE_CONNECTION_UPGRADE 0x04u
 
 /** @brief A field of the client software is not in the table, such as User-Agent or Sec-Fetch-Mode. */
 #define PROTOCORE_HEADERS_LOST_CLIENT 0x01u

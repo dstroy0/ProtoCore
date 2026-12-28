@@ -213,6 +213,9 @@ void protocore_http_status_text(const embed_u8 *work)
     case 503:
         HttpV.text = "Service Unavailable";
         return;
+    case 505:
+        HttpV.text = "HTTP Version Not Supported";
+        return;
     default:
         HttpV.text = "Unknown";
         return;
@@ -684,14 +687,11 @@ static void handle_ws_route(const embed_u8 *work, embed_u8 slot_id, const HttpRe
     const char *upgrade_hdr = http_parser_text;
     // RFC 6455 4.2.1: a valid handshake needs Upgrade: websocket AND a Connection
     // header that includes the "Upgrade" token.
-    const char *http_parser_text2 = HttpParser.get_header(protocore_http_parser_span(), req, "Connection");
-    HttpConnV.hdr_args.hdr = http_parser_text2;
-    HttpConnV.hdr_args.token = "upgrade";
-    HttpConn.has_token(protocore_http_conn_span());
+    const embed_bool asks = (embed_bool)((req->connection_options & PROTOCORE_CONNECTION_UPGRADE) != 0u);
     embed_bool is_ws_upgrade = (method == HTTP_GET) && (upgrade_hdr != EMBED_NULL) &&
                                EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = upgrade_hdr, .other = "websocket",
                                           .cap = EMBED_SIZEOF("websocket"), .ci = EMBED_TRUE) &&
-                               HttpConnV.ok;
+                               asks;
     if (!is_ws_upgrade)
     {
         send_text(slot_id, 400, PROTOCORE_MIME_TEXT_PLAIN, "WebSocket upgrade required");
@@ -1256,6 +1256,10 @@ void protocore_http_answer_refusal(const embed_u8 *work)
     case PARSE_NOT_IMPLEMENTED:
         code = 501;
         reason = "Not Implemented";
+        break;
+    case PARSE_BAD_VERSION:
+        code = 505;
+        reason = "HTTP Version Not Supported";
         break;
     default:
         return; // the request is not complete, or it has no refusal

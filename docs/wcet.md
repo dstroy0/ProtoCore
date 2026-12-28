@@ -68,8 +68,8 @@ CI does that each night. A loop that no test enters has no check.
 
 | What                         | Count |
 | ---------------------------- | ----- |
-| Entries of the library       | 2875  |
-| With a formula               | 2848  |
+| Entries of the library       | 2874  |
+| With a formula               | 2847  |
 | Open                         | 27    |
 | Ceilings that a person wrote | 448   |
 

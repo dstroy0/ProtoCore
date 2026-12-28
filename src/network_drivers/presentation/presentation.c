@@ -148,7 +148,7 @@ static embed_bool parse_ended(const HttpReq *req)
 {
     return req->parse_state == PARSE_COMPLETE || req->parse_state == PARSE_ERROR ||
            req->parse_state == PARSE_ENTITY_TOO_LARGE || req->parse_state == PARSE_URI_TOO_LONG ||
-           req->parse_state == PARSE_NOT_IMPLEMENTED;
+           req->parse_state == PARSE_NOT_IMPLEMENTED || req->parse_state == PARSE_BAD_VERSION;
 }
 
 // The parser walks the bytes that the ring has at the start, one piece at a time. Check the terminal state before the
@@ -383,46 +383,6 @@ void protocore_http_conn_proto_handler(const embed_u8 *work)
     HttpConnV.handler = &s_http_handler;
 }
 
-#if PROTOCORE_ENABLE_KEEPALIVE || PROTOCORE_ENABLE_WEBSOCKET
-// Case-insensitive search for @p token as a comma/space-delimited element of a
-// Connection header value (e.g. "keep-alive" in "Keep-Alive, Upgrade"). Shared by
-// keep-alive evaluation and the WebSocket Upgrade-token check.
-void protocore_http_conn_has_token(embed_u8 *work)
-{
-    (void)work;
-    HttpConnV.ok = EMBED_FALSE;
-    if (HttpConnV.hdr_args.hdr == EMBED_NULL)
-    {
-        return;
-    }
-    const char *token = HttpConnV.hdr_args.token;
-    const embed_word tlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = token, .cap = 32);
-    const char *const text = HttpConnV.hdr_args.hdr;
-    const embed_word whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MAX_VAL_LEN);
-    embed_word at = 0u;
-    while (at < whole)
-    {
-        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = whole - at, .other = " ,\t",
-                         .other_cap = 4u);
-        const char *const start = text + at;
-        const embed_word item = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = start, .cap = whole - at,
-                                           .other = ",", .other_cap = 2u);
-        const embed_word len = item - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = start, .cap = item,
-                                                 .other = " \t", .other_cap = 3u);
-        // The element is a slice of the header value, and not its own string. Thus it has no terminator to measure
-        // against. The trimmed length is the bound. The length test above it stops a match of a longer token on its
-        // prefix.
-        if (len == tlen && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = start, .other = token, .cap = tlen,
-                                      .ci = EMBED_TRUE) == tlen)
-        {
-            HttpConnV.ok = EMBED_TRUE;
-            return;
-        }
-        at += item;
-    }
-}
-#endif // PROTOCORE_ENABLE_KEEPALIVE || PROTOCORE_ENABLE_WEBSOCKET
-
 #if PROTOCORE_ENABLE_KEEPALIVE
 void protocore_http_conn_keepalive_eval(embed_u8 *work)
 {
@@ -434,22 +394,11 @@ void protocore_http_conn_keepalive_eval(embed_u8 *work)
         return;
     }
 
-    const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Connection");
-    HttpConnV.hdr_args.hdr = http_parser_text;
-    embed_bool keep;
-    if (req->version == HTTP_11)
-    {
-        HttpConnV.hdr_args.token = "close";
-        protocore_http_conn_has_token(work);
-        keep = !HttpConnV.ok; // 1.1 default: persistent
-    }
-    else
-    {
-        HttpConnV.hdr_args.token = "keep-alive";
-        protocore_http_conn_has_token(work);
-        keep = HttpConnV.ok; // 1.0/unknown default: close
-    }
-    HttpConnV.ok = EMBED_FALSE;
+    // RFC 9112 sec 9.3: the close option ends each connection. Without it, HTTP/1.1 persists, and HTTP/1.0 persists
+    // with the keep-alive option alone.
+    const embed_bool close = (embed_bool)((req->connection_options & PROTOCORE_CONNECTION_CLOSE) != 0u);
+    const embed_bool asks = (embed_bool)((req->connection_options & PROTOCORE_CONNECTION_KEEP) != 0u);
+    const embed_bool keep = (embed_bool)(!close && (req->version == HTTP_11 || asks));
     if (!keep)
     {
         return;

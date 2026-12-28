@@ -12,8 +12,8 @@
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.span: the name and length reads
 #include "memoria_operor/memoria_operor.h"
-#include "network_drivers/presentation/http/http_expect/http_expect.h"
 #include "network_drivers/presentation/http/http_fields/http_fields.h"
+#include "network_drivers/presentation/http/http_tokens/http_tokens.h"
 
 EMBED_BEGIN_DECLS
 
@@ -294,7 +294,7 @@ void protocore_http_fields_take(const embed_u8 *work, HttpReq *req, embed_u8 *se
     {
         take_content_length(req, seen, value, value_len);
     }
-    if (TEXT_IS(name, name_len, "expect") && protocore_http_expects_continue(value, value_len))
+    if (TEXT_IS(name, name_len, "expect") && PROTOCORE_HTTP_LIST_HAS(value, value_len, "100-continue"))
     {
         req->expects_continue = EMBED_TRUE;
     }

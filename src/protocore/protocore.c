@@ -15,6 +15,7 @@
  *        PARSE_ENTITY_TOO_LARGE  → send_text(413)
  *        PARSE_URI_TOO_LONG      → send_text(414)
  *        PARSE_NOT_IMPLEMENTED   → send_text(501)
+ *        PARSE_BAD_VERSION       → send_text(505)
  * ```
  *
  * **HttpRoute table**

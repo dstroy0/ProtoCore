@@ -611,21 +611,63 @@ void test_uri_too_long_auto_resets_slot(void)
     TEST_ASSERT_NOT_EQUAL(PARSE_URI_TOO_LONG, http_pool[0].parse_state);
 }
 
-void test_transfer_encoding_chunked_is_501(void)
+// RFC 9112 sec 2.2: for octets that do not match the grammar, "the server SHOULD respond with a 400 (Bad Request)
+// response and close the connection." RFC 9112 sec 3.2: "Recipients of an invalid request-line SHOULD respond with
+// either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect".
+//
+// RFC 9112 sec 2.2: "A recipient of such a bare CR MUST consider that element to be invalid or replace each bare CR
+// with SP before processing the element".
+//
+// RFC 9112 sec 2.2: "A recipient that receives whitespace between the start-line and the first header field MUST either
+// reject the message as invalid or consume each whitespace-preceded line".
+//
+// RFC 9112 sec 5.1: "A server MUST reject, with a response status code of 400 (Bad Request), any received request
+// message that contains whitespace between a header field name and colon."
+//
+// RFC 9112 sec 5.2: "A server that receives an obs-fold in a request message that is not within a "message/http"
+// container MUST either reject the message by sending a 400 (Bad Request)".
+//
+// RFC 9112 sec 6.3: "If the unrecoverable error is in a request message, the server MUST respond with a 400 (Bad
+// Request) status code and then close the connection." RFC 9112 sec 6.3: "If a message is received without
+// Transfer-Encoding and with an invalid Content-Length header field, then the message framing is invalid and the
+// recipient MUST treat it as an unrecoverable error".
+//
+// RFC 9112 sec 6.1, on a request with both frames: "the server MUST close the connection after responding to such a
+// request to avoid the potential attacks."
+//
+// RFC 9112 sec 9.6: "A sender SHOULD send a Connection header field (Section 7.6.1 of [HTTP]) containing the "close"
+// connection option when it intends to close a connection."
+void test_rfc9112_a_request_with_an_error_gets_400_and_a_close(void)
 {
-
-    arm_slot(0, "POST /data HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n");
-    on_http("/data", HTTP_POST, fail_handler);
-    handle();
-    TEST_ASSERT_NOT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
-}
-
-void test_transfer_encoding_identity_is_501(void)
-{
-
-    arm_slot(0, "GET / HTTP/1.1\r\nTransfer-Encoding: identity\r\n\r\n");
-    handle();
-    TEST_ASSERT_NOT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
+    static const char *const BAD[] = {
+        "GET /data  HTTP/1.1\r\nHost: x\r\n\r\n",
+        "GET data HTTP/1.1\r\nHost: x\r\n\r\n",
+        "GET /data HTTP/1.1\r\nHost: x\r\nA: b\rc\r\n\r\n",
+        "GET /data HTTP/1.1\r\n Host: x\r\n\r\n",
+        "GET /data HTTP/1.1\r\nHost : x\r\n\r\n",
+        "GET /data HTTP/1.1\r\nHost: x\r\nA: b\r\n c\r\n\r\n",
+        "GET /data HTTP/1.1\r\nHost: x y\r\n\r\n",
+        "GET /data HTTP/1.1\r\nHost: x\r\nContent-Length: 1x\r\n\r\n",
+        "GET /data HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\nTransfer-Encoding: chunked\r\n\r\n",
+        "GET /data HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: identity\r\n\r\n",
+    };
+    on_http("/data", HTTP_GET, fail_handler);
+    for (embed_word i = 0u; i < EMBED_SIZEOF(BAD) / EMBED_SIZEOF(BAD[0]); i++)
+    {
+        tcp_capture_reset();
+        arm_slot(0, BAD[i]);
+        conn_pool[0].pcb = protocore_net_host_pcb();
+        handle();
+        TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = tcp_captured(),
+                                            .other = "HTTP/1.1 400 Bad Request\r\n", .cap = MMGR_CARCER_MAX,
+                                            .ci = EMBED_FALSE),
+                                 BAD[i]);
+        TEST_ASSERT_NOT_NULL_MESSAGE(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
+                                                .cap = PROTOCORE_NET_HOST_TXCAP, .other = "Connection: close\r\n",
+                                                .other_cap = MMGR_CARCER_MAX),
+                                     BAD[i]);
+        tcp_capture_disable();
+    }
 }
 
 void test_redirect_emits_location_and_status(void)
@@ -2723,6 +2765,20 @@ static embed_bool handshake_gets(const char *request, const char *status)
     return got;
 }
 
+// RFC 6455 sec 4.2.1: "A |Connection| header field that includes the token "Upgrade", treated as an ASCII
+// case-insensitive value." The token can be in the second one of two Connection fields (RFC 9110 sec 5.3).
+void test_a_websocket_opens_with_two_connection_fields(void)
+{
+    on_ws("/wso", EMBED_NULL, EMBED_NULL, EMBED_NULL);
+    static const char TWO[] = "GET /wso HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: keep-alive\r\n"
+                              "Connection: upgrade\r\n" WS_KEY WS_VERSION "\r\n";
+    static const char NONE[] =
+        "GET /wso HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: keep-alive\r\n" WS_KEY WS_VERSION "\r\n";
+    TEST_ASSERT_TRUE(handshake_gets(TWO, "HTTP/1.1 101 Switching Protocols\r\n"));
+    TEST_ASSERT_TRUE(handshake_gets(NONE, "HTTP/1.1 400 Bad Request\r\n"));
+    tcp_capture_disable();
+}
+
 // RFC 6455 sec 4.2.2: "If the server chooses to accept the incoming connection, it MUST reply with a valid HTTP
 // response indicating the following."
 //
@@ -3040,8 +3096,7 @@ int main(void)
 
     RUN_TEST(test_uri_too_long_auto_resets_slot);
 
-    RUN_TEST(test_transfer_encoding_chunked_is_501);
-    RUN_TEST(test_transfer_encoding_identity_is_501);
+    RUN_TEST(test_rfc9112_a_request_with_an_error_gets_400_and_a_close);
 
     RUN_TEST(test_redirect_emits_location_and_status);
     RUN_TEST(test_redirect_invalid_code_defaults_to_302);
@@ -3112,6 +3167,7 @@ int main(void)
     RUN_TEST(test_ws_upgrade_handshake_gate);
     RUN_TEST(test_a_browser_opens_a_websocket_with_a_full_header_table);
     RUN_TEST(test_rfc6455_the_answer_names_nothing_that_the_server_does_not_have);
+    RUN_TEST(test_a_websocket_opens_with_two_connection_fields);
     RUN_TEST(test_rfc6455_a_page_of_another_site_opens_no_websocket);
     RUN_TEST(test_rfc6455_a_repeated_field_ends_the_handshake);
     RUN_TEST(test_ws_send_api_inactive_error_state_and_dead_slot);

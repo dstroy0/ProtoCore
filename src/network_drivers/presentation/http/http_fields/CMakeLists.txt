@@ -8,5 +8,5 @@ protocore_add_module(network_drivers/presentation/http/http_fields
     network_drivers/presentation/http/http_parser
   PRIVATE_DEPS
     mmgr
-    network_drivers/presentation/http/http_expect
+    network_drivers/presentation/http/http_tokens
 )

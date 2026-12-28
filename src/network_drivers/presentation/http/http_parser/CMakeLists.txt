@@ -7,6 +7,6 @@ protocore_add_module(network_drivers/presentation/http/http_parser
   PRIVATE_DEPS
     server/core/worker
     mmgr
-    network_drivers/presentation/http/http_expect
+    network_drivers/presentation/http/http_tokens
     shared/ip
 )

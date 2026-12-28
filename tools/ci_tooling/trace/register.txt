@@ -139,10 +139,38 @@ src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_octets_turn b03c954f
 src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_product 0c1f49c60e47 -
 src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_substitute_back 46cde13a1e9a -
 src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_turn f6a23c73ba76 -
-src/network_drivers/presentation/http/http.c:handle_ws_route ad638b07f9bd d45921fca558
-src/network_drivers/presentation/http/http_parser/http_parser.c:chunk_extra_count 0835ff8533d2 1b6e72b8aa55
-src/network_drivers/presentation/http/http_parser/http_parser.c:chunk_size_byte b83d39587a4c 1b6e72b8aa55
+src/network_drivers/presentation/http/http.c:handle_ws_route d1bd6d6a5bbc d45921fca558
+src/network_drivers/presentation/http/http_parser/http_parser.c:body_end 71f00f58c4cc 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:body_store 0cea27b11011 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:body_stream_byte f7828a8d12dd 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:chunk_begin 97b3ecf20282 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:chunk_extra_count 0835ff8533d2 9a4015e2e978
+src/network_drivers/presentation/http/http_parser/http_parser.c:chunk_size_byte b83d39587a4c 9a4015e2e978
+src/network_drivers/presentation/http/http_parser/http_parser.c:connection_options_read ab0fedbbb442 c3fc1f776697
+src/network_drivers/presentation/http/http_parser/http_parser.c:content_length_read 0fa93e2e6b6e c3fc1f776697
+src/network_drivers/presentation/http/http_parser/http_parser.c:header_key_store e42d572da8f1 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:header_line_end 8cf7deef2677 c3fc1f776697
+src/network_drivers/presentation/http/http_parser/http_parser.c:header_name_is 9f30afe547a6 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:header_val_store f586992e59d5 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:host_name_span d44a4f583d0e c3fc1f776697
+src/network_drivers/presentation/http/http_parser/http_parser.c:host_value_ok c03dc03ef184 c3fc1f776697
+src/network_drivers/presentation/http/http_parser/http_parser.c:is_field_value_char e6345b307208 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:is_tchar 7c43fb123e15 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:is_vchar 4a90ed065707 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:long_header_begin 3c0ec702d2da 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:long_header_end da30c53b673e c3fc1f776697
+src/network_drivers/presentation/http/http_parser/http_parser.c:long_header_store c5f505f831bb 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:parse_query_params a739ee4abb28 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:path_so_far_is 32c26e408dee 2f91bfe72650
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_continue_due 34ba94b2a0fd -
+src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_feed 225397efa30e 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:state_when 0e4d5ce064a5 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:target_authority_byte 47d6f2a46029 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:target_part_end c2f1d43eca3e 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:target_path_byte 56aad8b1fd16 2f91bfe72650
+src/network_drivers/presentation/http/http_parser/http_parser.c:transfer_codings_read 95d795fca1ac c3fc1f776697
+src/network_drivers/presentation/http/http_parser/http_parser.c:transfer_codings_state 3f6a399c9651 7f48b0fb8768
+src/network_drivers/presentation/http/http_parser/http_parser.c:version_end 7aae623e151d 2f91bfe72650
 src/network_drivers/presentation/http/websocket/websocket.c:close_answer 8d02b0a3281d 6b986bd96ff8
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_channel_close 96ae3fe3d494 5568d79d9d2b
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_feed_byte 0833b9a114ce 1d04bd99b734
@@ -491,6 +519,7 @@ test_amqp.test_method_payload_shorter_than_its_indices
 test_amqp.test_method_round_trip_over_the_class_table
 test_amqp.test_partial_frame_is_not_parsed
 test_application.test_a_browser_opens_a_websocket_with_a_full_header_table
+test_application.test_a_websocket_opens_with_two_connection_fields
 test_application.test_all_http_methods_dispatched
 test_application.test_allow_header_dedupes_repeated_method
 test_application.test_allow_header_lists_methods
@@ -565,8 +594,6 @@ test_application.test_stats_counters_ignore_sub_200_status
 test_application.test_stats_endpoint_emits_json
 test_application.test_status_text_reason_phrases
 test_application.test_the_transfer_codings_of_a_request
-test_application.test_transfer_encoding_chunked_is_501
-test_application.test_transfer_encoding_identity_is_501
 test_application.test_upgrade_entry_points_on_dead_slot
 test_application.test_uri_too_long_auto_resets_slot
 test_application.test_wildcard_before_exact_wildcard_wins
@@ -2995,7 +3022,6 @@ test_http_parser.test_rfc6265_cookie_extraction
 test_http_parser.test_rfc7239_forwarded_client
 test_http_parser.test_rfc9110_10_1_1_the_continue_is_due_once
 test_http_parser.test_rfc9112_2_1_message_grammar
-test_http_parser.test_rfc9112_2_2_an_empty_line_before_the_request
 test_http_parser.test_rfc9112_2_2_requires_crlf
 test_http_parser.test_rfc9112_2_3_version_is_case_sensitive
 test_http_parser.test_rfc9112_3_2_2_absolute_form
@@ -16220,24 +16246,17 @@ RFC9111-5.3-MUST-3 d0eda358
 RFC9111-5.3-MUST-4 c9d2b516
 RFC9112-2.2-MUST-1 cb4a4ce7
 RFC9112-2.2-MUST-2 dad9521b
-RFC9112-2.2-MUST-3 c5756a90
 RFC9112-2.2-MUST-4 9097329e
 RFC9112-2.2-MUST-5 f8aa6ef4
-RFC9112-2.2-SHOULD-1 3df2eeb4
 RFC9112-2.2-MUST-6 d81ad07b
-RFC9112-2.2-MUST-7 ded1fb9e
-RFC9112-2.2-SHOULD-2 c6ee27c0
 RFC9112-2.3-MUST-1 17872c1b
 RFC9112-2.3-SHOULD-1 2ca2f194
-RFC9112-3-SHOULD-1 a02cf928
 RFC9112-3-MUST-1 191113d3
 RFC9112-3-SHOULD-2 4ddfb368
-RFC9112-3.2-SHOULD-1 3f07c65e
 RFC9112-3.2-SHOULD-2 a36bc3be
 RFC9112-3.2-MUST-1 f1dfc64b
 RFC9112-3.2-MUST-2 afbedbf2
 RFC9112-3.2-MUST-3 c4c532e1
-RFC9112-3.2-MUST-4 7076ed03
 RFC9112-3.2.1-MUST-1 a1af7655
 RFC9112-3.2.1-MUST-2 7eef5a84
 RFC9112-3.2.2-MUST-1 08ba55d1
@@ -16251,29 +16270,21 @@ RFC9112-3.2.4-MUST-1 ec863dfd
 RFC9112-3.2.4-MUST-2 41ecda97
 RFC9112-4-SHOULD-1 af1abde2
 RFC9112-4-MUST-1 7425a6d4
-RFC9112-5.1-MUST-1 bfad90a1
 RFC9112-5.1-MUST-2 ddfed07f
 RFC9112-5.2-MUST-1 1ae163c2
-RFC9112-5.2-MUST-2 0d0b4a8c
 RFC9112-5.2-MUST-3 e872072f
 RFC9112-5.2-MUST-4 a7985fc2
-RFC9112-6.1-MUST-1 f30468aa
 RFC9112-6.1-MUST-2 aeb8fccb
 RFC9112-6.1-MUST-3 8cc1523b
 RFC9112-6.1-MUST-4 e91d8c7e
 RFC9112-6.1-MUST-5 33098417
 RFC9112-6.1-MUST-6 e0d78f86
-RFC9112-6.1-SHOULD-1 37484218
 RFC9112-6.1-MUST-7 a9b73163
 RFC9112-6.1-MUST-8 a7c9611b
 RFC9112-6.1-MUST-9 8cb5be55
-RFC9112-6.1-MUST-10 541df09a
 RFC9112-6.2-MUST-1 4a56d33f
 RFC9112-6.3-MUST-1 d543bd0e
 RFC9112-6.3-MUST-2 3909f8fa
-RFC9112-6.3-MUST-3 f84a3324
-RFC9112-6.3-MUST-4 13b358c8
-RFC9112-6.3-MUST-5 ab03cd9d
 RFC9112-6.3-MUST-6 47b770bc
 RFC9112-6.3-MUST-7 3827aa53
 RFC9112-6.3-MUST-8 e57ec2b2
@@ -16282,11 +16293,7 @@ RFC9112-6.3-SHOULD-2 a362394f
 RFC9112-6.3-MUST-9 ac42abf0
 RFC9112-6.3-MUST-10 a88b50bc
 RFC9112-6.3-MUST-11 612b85b4
-RFC9112-7.1-MUST-1 04c315df
-RFC9112-7.1-SHOULD-1 8a0c2699
-RFC9112-7.1.1-MUST-1 02372073
 RFC9112-7.1.2-MUST-1 92a6ffab
-RFC9112-7.1.2-MUST-2 1102d5bc
 RFC9112-7.2-SHOULD-1 7912ce00
 RFC9112-7.3-MUST-1 d8096ee5.1
 RFC9112-7.3-MUST-2 d8096ee5.2
