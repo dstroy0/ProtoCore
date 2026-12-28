@@ -501,6 +501,21 @@ void test_a_server_with_another_key_gets_no_request(void)
     TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_CERTIFICATE_UNKNOWN, TlsClientV.alert);
 }
 
+// The alert is that of the last connection. One that the peer refuses has no handshake, and thus no alert.
+void test_a_connection_with_no_handshake_has_no_alert(void)
+{
+    static embed_u8 other[32];
+    int cid = -1;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = other, .src = SERVER_PUB, .bytes = EMBED_SIZEOF(other));
+    other[0] ^= 1u;
+    trust_key(other);
+    TEST_ASSERT_FALSE(dial(SERVER, &cid));
+    TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_CERTIFICATE_UNKNOWN, alert_after_close(cid));
+    host_peer_syn_answer(SERVER_PORT, HOST_PEER_SYN_REFUSE);
+    TEST_ASSERT_FALSE(dial(SERVER, &cid));
+    TEST_ASSERT_EQUAL_UINT8(0u, alert_after_close(cid));
+}
+
 static void server_presents_certificate(void)
 {
     g_server_config.ed25519_seed = X509_ED25519_LEAF_SEED;

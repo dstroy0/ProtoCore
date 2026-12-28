@@ -59,7 +59,8 @@ typedef struct
  *                              take @c trust for each later dial. False when it names no CA and no key, or a CA with
  *                              no clock. Each dial that asks for TLS then fails
  * @var TlsClientNs::alert
- *                              report the alert that this end sent on the last connection that failed, or 0
+ *                              report the alert that this end sent on the last connection. It is 0 when that
+ *                              connection failed before its handshake
  */
 typedef struct
 {

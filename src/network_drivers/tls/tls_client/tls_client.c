@@ -44,8 +44,8 @@ typedef struct
 /** @brief The compile-time storage of the layer. It has traffic keys. Thus it takes the end whose release wipes. */
 struct TlsClientStorage
 {
-    TlsTrustArgs trust;                                      ///< which servers this device trusts
-    embed_u8 alert;                                          ///< the alert of the last connection that failed
+    TlsTrustArgs trust; ///< which servers this device trusts
+    embed_u8 alert;     ///< the alert that this end sent on the last connection, or 0
     TlsClientSession session[PROTOCORE_TLS_CLIENT_SESSIONS]; ///< the connections
     EMBED_ALIGN(IDEMIP_ALIGN)
     embed_u8 out[PROTOCORE_TLS_SEAM_OUT_CAP]; ///< one flight or one record, built then sent
@@ -145,6 +145,7 @@ static embed_bool layer_begin(int cid, const char *name)
     embed_u8 *const work = protocore_tls_client_span();
     struct TlsClientStorage *const storage = TLS_CLIENT_CTX(work);
     TlsClientSession *const session = session_free(storage);
+    storage->alert = 0u; // a connection that ends before its handshake has no alert
     if (session == EMBED_NULL || !trust_is_whole(&storage->trust))
     {
         return EMBED_FALSE;
