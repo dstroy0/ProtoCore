@@ -1,0 +1,18 @@
+# What stack.py cannot read from the program. docs/stack.tsv has the numbers.
+#
+# [limit]    NAME OCTETS REASON            the most stack of an entry
+# [circle]   FUNCTION TIMES REASON         a function that calls itself, and the most times that it is on the stack. A
+#                                          value MACRO=NUMBER is the default of that macro, and + adds to it
+# [outside]  NAME REASON                   a function that the library calls and does not have
+
+[limit]
+entry 7168 a worker has 8192 octets by default, and the loop of the worker comes on top
+
+[circle]
+arith_root 2 a subnormal value goes through one more time after its scale
+src/services/iot/graphql/graphql.c:execute_selection_set PROTOCORE_GQL_MAX_DEPTH=6 the parser refuses a document with more levels
+src/services/iot/graphql/graphql.c:parse_selection_set PROTOCORE_GQL_MAX_DEPTH=6+1 the call for the next level refuses the document
+
+[outside]
+clock_gettime the portable port reads the clock of the host
+syscall the portable port waits in the kernel of the host

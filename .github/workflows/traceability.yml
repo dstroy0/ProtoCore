@@ -40,6 +40,7 @@ jobs:
           python3 tools/ci_tooling/trace/test_turns.py
           python3 tools/ci_tooling/trace/test_measure.py
           python3 tools/ci_tooling/trace/test_board.py
+          python3 tools/ci_tooling/trace/test_stack.py
 
       - name: Check that each quotation has the words of its document
         run: python3 -m tools.ci_tooling.trace.quotes
@@ -124,7 +125,7 @@ jobs:
 
   # The formula of each entry, from its machine code. docs/wcet.tsv has the counts of GCC 13, the compiler of this image.
   wcet:
-    name: worst-case execution time
+    name: worst-case execution time and stack
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -147,6 +148,11 @@ jobs:
 
       - name: Compare docs/wcet.tsv and docs/wcet.md with the machine code
         run: python3 -m tools.ci_tooling.trace.wcet build/native --check
+
+      # The table has the numbers of GCC 13 too. Each rule of the stack is in tools/ci_tooling/trace/stack.py.
+      - name: Compare docs/stack.tsv with the frames and the calls of the program
+        if: ${{ !cancelled() }}
+        run: python3 -m tools.ci_tooling.trace.stack build/native --check
 
   # Each test program runs as GCC builds it and as Clang builds it, and it must print the same text.
   behavior:

@@ -869,10 +869,11 @@ def register_text(values, reasons, head):
 # --- the program ------------------------------------------------------------------------------------------------------
 
 
-def host_objects(build, out):
+def host_objects(build, out, parts=OURS, first=PLAIN, last=()):
     """({path: object}, {path: the words of its compile}, what does not compile), with the most features on.
 
-    The features that the source tests come first. A compile without one of them has no code for it, and the table then
+    @p parts names the folders of the sources. The options @p first stand in front of those of the build, and @p last
+    behind them. The features that the source tests come first. A compile without one of them has no code for it, and the table then
     has no row for an entry behind it."""
     listing = check_libc.run(["ninja", "-C", build, "-t", "commands"], None) or ""
     lines, tested = {}, {}
@@ -887,7 +888,7 @@ def host_objects(build, out):
 
     for line in listing.splitlines():
         found = re.search(r" -c (\S+\.c)$", line)
-        path = ours(found.group(1), matrix.ROOT) if found else None
+        path = ours(found.group(1), matrix.ROOT, tuple(parts)) if found else None
         if path and (path not in lines or features(path, line) > features(path, lines[path])):
             lines[path] = line
     folder = os.path.join(out, "wcet")
@@ -896,7 +897,7 @@ def host_objects(build, out):
     for path, line in sorted(lines.items()):
         target = os.path.join(folder, path.replace("/", "_")[:-2] + ".o")
         words = machine.words_of(line, target, COMPILER)
-        rows.append((path, target, words[:1] + PLAIN + words[1:], build))
+        rows.append((path, target, words[:1] + list(first) + words[1:] + list(last), build))
         objects[path], compiles[path] = target, words
     return objects, compiles, machine.compile_all({COMPILER: rows})
 
