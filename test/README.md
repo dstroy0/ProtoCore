@@ -757,7 +757,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7236 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7237 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -28878,7 +28878,7 @@ A full directory of all **7236 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_https_e2e (15 tests)</b></summary>
+<summary><b>test_https_e2e (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_request_in_one_large_record_gets_its_answer</b> &mdash; <i>The connection stays, and a second request on it gets its answer too</i></summary>
@@ -28891,6 +28891,18 @@ A full directory of all **7236 test cases**, in **380** test suite directories. 
       * `Assert true (reply_has("hello from https"))`
       * `Assert equal uint (2u, g_calls)`
       * `Assert true (reply_has("hello from https"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_requests_in_one_record_get_their_answers</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (i + 1u, g_calls)`
+      * `TEST_ASSERT_EQUAL_size_t(lengths[i], g_body_length);`
+      * `Assert true (reply_has("hello from https"))`
+      * `Assert equal uint (4u, g_calls)`
+      * `Assert equal uint (6u, g_calls)`
+      * `TEST_ASSERT_EQUAL_size_t(4u, g_body_length);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -74258,14 +74270,20 @@ A full directory of all **7236 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_record_larger_than_the_buffer_comes_in_parts</b></summary>
+    <summary><b>test_a_record_larger_than_the_buffer_comes_in_parts</b> &mdash; <i>The next read returns the octets that the caller gives back.</i></summary>
 
+    * **Objective**: The next read returns the octets that the caller gives back.
     * **Assertions**:
       * `Assert equal int (1, protocore_tls_handshake(0))`
       * `Assert equal int (PARTS[k], n)`
       * `Assert equal memory (request + at, got, (embed_word)n)`
       * `Assert equal int (20, protocore_tls_read(0, got, EMBED_SIZEOF(got)))`
       * `Assert equal memory (request, got, 20u)`
+      * `Assert equal int (0, protocore_tls_read(0, got, EMBED_SIZEOF(got)))`
+      * `Assert equal int (5, protocore_tls_read(0, got, 5u))`
+      * `Assert equal memory (request + 12, got, 5u)`
+      * `Assert equal int (3, protocore_tls_read(0, got, EMBED_SIZEOF(got)))`
+      * `Assert equal memory (request + 17, got, 3u)`
       * `Assert equal int (0, protocore_tls_read(0, got, EMBED_SIZEOF(got)))`
   </details>
 
