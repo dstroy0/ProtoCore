@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`9d57b23`](https://github.com/dstroy0/ProtoCore/commit/9d57b23b671ae8072574614a5f1e19f5c7f28679))
+- update CHANGELOG.md [skip ci] ([`11c5d36`](https://github.com/dstroy0/ProtoCore/commit/11c5d368d8afc898cdcc04543d497f5f071c2c39))
 - update test report + coverage [skip ci] ([`8483c78`](https://github.com/dstroy0/ProtoCore/commit/8483c78fb2bf8e928d4db5eb591b91e6ce2de3d4))
 - update CHANGELOG.md [skip ci] ([`524459d`](https://github.com/dstroy0/ProtoCore/commit/524459dc97360a424b99dcac73f457ac56fd8a66))
 - update CHANGELOG.md [skip ci] ([`dd5e23d`](https://github.com/dstroy0/ProtoCore/commit/dd5e23d9c2299e86504e5b0228702c05f4448d30))
@@ -29,6 +31,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The worst-case time table has the new compare and search. ([`1a1524a`](https://github.com/dstroy0/ProtoCore/commit/1a1524af97945982311e032a923f8213c0543c2c))
+- A compare or a search of a few bytes reads no byte behind them. ([`d08162d`](https://github.com/dstroy0/ProtoCore/commit/d08162d2459ed90e0842804df937b0e3017f8b36))
+- Each host test program runs in CI with checks of each address and of undefined behavior. ([`869114e`](https://github.com/dstroy0/ProtoCore/commit/869114eca430666151479bdcdbc761fcb9752355))
 - The HTTP clients unfold a header section, and one frame of the body holds for each response. ([`424f143`](https://github.com/dstroy0/ProtoCore/commit/424f14338181fe23369cdfb168f20464c854910d))
 - The HTTP client records a response that is not whole, and OAuth2 takes no token from one. ([`44fde28`](https://github.com/dstroy0/ProtoCore/commit/44fde286685582d13875ce44c630399ec2915e5f))
 - Fifteen more rules of RFC 9112 have their code and their case. ([`34ac290`](https://github.com/dstroy0/ProtoCore/commit/34ac2907b01f9153a9a2be3a09ad7587bfbfa651))
@@ -66,6 +71,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`99b0076`](https://github.com/dstroy0/ProtoCore/commit/99b007672770434d43a54e9f949d34bb3b9d5bf5))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`1b400f4`](https://github.com/dstroy0/ProtoCore/commit/1b400f41fb8fc51f5cafbc99a3875d3b10f66652))
 - update the ESP32 build footprint table [skip ci] ([`e2fab2f`](https://github.com/dstroy0/ProtoCore/commit/e2fab2f23bc1a3d0294726c6d964c1ff9f7f745a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`b77f88a`](https://github.com/dstroy0/ProtoCore/commit/b77f88a3d0d64fc1068fc6228b7a035c12022d3a))
 - update the ESP32 build footprint table [skip ci] ([`21fe09b`](https://github.com/dstroy0/ProtoCore/commit/21fe09b483198908bae1a4c44a97fdedf8b51d09))
