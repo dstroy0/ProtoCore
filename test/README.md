@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **425 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **426 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -193,6 +193,7 @@ The native test matrix has **425 environments**, one for each feature. [`harness
 | `native_forwarded_trust` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_FORWARDED_TRUST=1` | `unit/src/server/security/forwarded_trust/test_forwarded_trust` | Trusted-reverse-proxy forwarded-client resolver (server/security/forwarded_trust). |
 | `native_ftp` | `PROTOCORE_ENABLE_FTP=1` | `unit/src/services/file_transfer/ftp/test_ftp` | FTP client wire codec (services/file_transfer/ftp, RFC 959 + RFC 2428). |
 | `native_ftp_session` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_FTP_SESSION=1`, `PROTOCORE_ENABLE_FTP=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/services/file_transfer/ftp/test_ftp_session` | The FTP client session (services/file_transfer/ftp/ftp_session.c): the stepped store over a real TCP client. |
+| `native_fuzz_messages` | `PROTOCORE_ENABLE_COAP=1`, `PROTOCORE_ENABLE_COAP_BLOCK=1`, `PROTOCORE_COAP_BLOCK_SZX_MAX=2`, `PROTOCORE_COAP_BLOCK1_MAX=128`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_DNS_SERVER=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_HTTP2=1`, `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_ENABLE_MQTT_SN=1`, `PROTOCORE_ENABLE_SNMP=1`, `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `MAX_TLS_CONNS=2`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_PQC_KEX=1` | `env/fuzz/test_fuzz_messages` | The parsers that read the octets of a peer, with changed seeds as input. |
 | `native_gateway` | `PROTOCORE_ENABLE_GATEWAY=1`, `PROTOCORE_GW_MAX_PORTS=4` | `unit/src/server/net/gateway/test_gateway` | Radio / wireless gateway bridge (server/net/gateway), v5 southbound-to-northbound. |
 | `native_gnss_nmea0183` | `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/nmea0183/test_nmea0183` | NMEA 0183 sentence codec (services/timing_position/nmea0183). |
 | `native_gnss_ntrip_caster` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/gnss/ntrip_caster/test_ntrip_caster` | NTRIP caster protocol codec (services/timing_position/gnss/ntrip_caster). |
@@ -289,10 +290,10 @@ The native test matrix has **425 environments**, one for each feature. [`harness
 | `native_mnt` | `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_MNT_RAM_FILES=16` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
 | `native_modbus` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_MODBUS_COILS=256`, `PROTOCORE_MODBUS_DISCRETE_INPUTS=256`, `PROTOCORE_MODBUS_HOLDING_REGS=256`, `PROTOCORE_MODBUS_INPUT_REGS=256`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/test_modbus` | Modbus TCP slave core + RTU framing (services/fieldbus/modbus). |
 | `native_modbus_master` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/modbus_master/test_modbus_master` | Modbus master codec + scanner (services/fieldbus/modbus/modbus_master): build read requests, parse responses; host-tested as a round-trip against the slave codec. |
-| `native_mpr121` | `PROTOCORE_ENABLE_MPR121=1` | `unit/src/server/peripherals/mpr121/test_mpr121` | MPR121 12-channel capacitive touch (server/peripherals/mpr121). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_mpr121` | `PROTOCORE_ENABLE_MPR121=1` | `unit/src/server/peripherals/mpr121/test_mpr121` | MPR121 12-channel capacitive touch (server/peripherals/mpr121). |
 | `native_mqtt_codec` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/mqtt/test_mqtt` | MQTT Control Packet codec (services/iot/mqtt), OASIS MQTT 3.1.1. |
 | `native_mqtt_session` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_DNS=1` | `unit/src/services/iot/mqtt/test_mqtt_session` | MQTT with a net stack, OASIS MQTT 3.1.1. |
 | `native_mqtt_sn_codec` | `PROTOCORE_ENABLE_MQTT_SN=1` | `unit/src/services/iot/mqtt/test_mqtt_sn` | MQTT-SN v1.2 wire codec (services/iot/mqtt/mqtt_sn.c), MQTT-SN Protocol Specification Version 1.2 (Stanford-Clark and Truong, IBM, 2013). |
@@ -392,10 +393,10 @@ The native test matrix has **425 environments**, one for each feature. [`harness
 | `native_scpi` | `PROTOCORE_ENABLE_SCPI=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/instrumentation/scpi/test_scpi` | SCPI / IEEE 488.2 instrument-control codec (services/instrumentation/scpi). |
 | `native_sdi12` | `PROTOCORE_ENABLE_SDI12=1` | `unit/src/server/peripherals/sdi12/test_sdi12` | SDI-12 sensor-bus codec (server/peripherals/sdi12): the command builders, the measurement response parser (atttn), the data-value splitter, and the SDI-12 CRC (compute/encode/verify). |
 | `native_security_totp` | `PROTOCORE_ENABLE_TOTP=1` | `unit/src/services/security/totp/test_totp` | One-time passwords (services/security/totp). |
-| `native_sen0192` | `PROTOCORE_ENABLE_SEN0192=1` | `unit/src/server/peripherals/sen0192/test_sen0192` | SEN0192 microwave motion sensor presence state machine (server/peripherals/sen0192). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_sen0192` | `PROTOCORE_ENABLE_SEN0192=1` | `unit/src/server/peripherals/sen0192/test_sen0192` | SEN0192 microwave motion sensor presence state machine (server/peripherals/sen0192). |
 | `native_senml_pack` | `PROTOCORE_ENABLE_SENML=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_CBOR=1` | `unit/src/services/iot/senml/test_senml` | SenML Pack builders and Record resolver (services/iot/senml), RFC 8428. |
 | `native_sep2` | `PROTOCORE_ENABLE_SEP2=1` | `unit/src/services/energy/sep2/test_sep2` | IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped. |
 | `native_sercos` | `PROTOCORE_ENABLE_SERCOS=1` | `unit/src/services/fieldbus/sercos/test_sercos` | SERCOS III telegram + IDN codec (services/fieldbus/sercos). |
@@ -495,10 +496,10 @@ The native test matrix has **425 environments**, one for each feature. [`harness
 | `native_udp_transport` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_UDP_RX_BUF_SIZE=512` | `env/transport/test_udp_transport` | UDP transport (network_drivers/transport/udp). |
 | `native_umati` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_UMATI=1` | `unit/src/services/opcua/models/umati/test_umati` | umati / OPC UA for Machine Tools (OPC 40501-1) MachineTool model (services/machine_tool/umati). |
 | `native_upload` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_UPLOAD=1`, `BODY_BUF_SIZE=64`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1` | `env/server/test_upload` | Streaming file upload: POST body -> FS file via the parser streaming hook. |
-| `native_utf8` | default | `unit/src/shared/utf8/test_utf8` | UTF-8 well-formedness (shared/utf8). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_utf8` | default | `unit/src/shared/utf8/test_utf8` | UTF-8 well-formedness (shared/utf8). |
 | `native_utmc_xml` | `PROTOCORE_ENABLE_UTMC=1` | `unit/src/services/transportation/utmc/test_utmc` | UTMC common-database codec (services/transportation/utmc): the UTMCRequest and UTMCResponse documents, the quality flag, and the request-id parse. |
 | `native_vl53l0x` | `PROTOCORE_ENABLE_VL53L0X=1` | `unit/src/server/peripherals/vl53l0x/test_vl53l0x` | VL53L0X time-of-flight range sensor (server/peripherals/vl53l0x). |
 | `native_vxi11` | `PROTOCORE_ENABLE_VXI11=1` | `unit/src/services/instrumentation/vxi11/test_vxi11` | VXI-11 (TCP/IP Instrument Protocol) codec over ONC RPC / XDR (services/instrumentation/vxi11). |
@@ -757,7 +758,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7253 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7258 test cases**, in **381** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -2830,10 +2831,13 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_ws_send_api_inactive_error_state_and_dead_slot</b></summary>
+    <summary><b>test_ws_send_api_inactive_error_state_and_dead_slot</b> &mdash; <i>An open connection sends both types.</i></summary>
 
+    * **Objective**: An open connection sends both types.
     * **Assertions**:
       * `Assert not null (ws)`
+      * `TEST_ASSERT_EQUAL_size_t(5, tcp_captured_len());`
+      * `TEST_ASSERT_EQUAL_size_t(8, tcp_captured_len());`
       * `TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());`
       * `TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());`
       * `TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());`
@@ -21966,6 +21970,23 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert equal int ((int)PROTOCORE_FTP_FAILED, (int)FtpSessionV.value)`
       * `Assert equal int (-1, host_peer_conn_to(21u))`
       * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_fuzz_messages (2 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_seed_and_each_part_of_it</b></summary>
+
+    * **Assertions**:
+      * `Assert greater or equal (PARSER_COUNT, SEED_COUNT)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_changed_seeds</b></summary>
+
   </details>
 
 </details>
@@ -56802,7 +56823,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_regex (24 tests)</b></summary>
+<summary><b>test_regex (27 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_numeric_class_plus</b></summary>
@@ -57034,6 +57055,33 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert false (regex_match("\\S", " "))`
       * `Assert false (regex_match("\\S", "\t"))`
       * `Assert true (regex_match("\\S", "q"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_longest_path</b></summary>
+
+    * **Assertions**:
+      * `Assert true (regex_match(".*", path))`
+      * `Assert true (regex_match(".*aaa", path))`
+      * `Assert true (regex_match("a+a?.*", path))`
+      * `Assert false (regex_match(".*b", path))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_text_with_more_places_than_the_cell</b></summary>
+
+    * **Assertions**:
+      * `Assert true (regex_match(".*", text))`
+      * `Assert false (regex_match(".*", text))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_full_pool_matches_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert true (regex_match("a", "a"))`
+      * `Assert false (matched)`
+      * `Assert true (regex_match("a", "a"))`
   </details>
 
 </details>
@@ -71952,10 +72000,11 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_malformed_client_hello_is_refused</b> &mdash; <i>Wrong handshake type.</i></summary>
+    <summary><b>test_malformed_client_hello_is_refused</b> &mdash; <i>The parser accepts the message as it is.</i></summary>
 
-    * **Objective**: Wrong handshake type.
+    * **Objective**: The parser accepts the message as it is.
     * **Assertions**:
+      * `Assert true (Tls13MsgV.ok)`
       * `Assert false (Tls13MsgV.ok)`
       * `Assert false (Tls13MsgV.ok)`
       * `Assert false (Tls13MsgV.ok)`
@@ -82624,6 +82673,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     <summary><b>test_an_answer_that_breaks_a_rule_opens_nothing</b></summary>
 
     * **Assertions**:
+      * `Assert true message (connects(), "the correct answer opens the connection")`
       * `Assert false message (connects(), FIELDS[index])`
       * `Assert false (WsClientV.ok)`
   </details>

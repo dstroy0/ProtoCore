@@ -16,7 +16,6 @@
 
 // The build renames each entry in each source. This file calls the entries of MMgr.
 #undef mmgr_memor_cpy
-#undef mmgr_memor_move_down
 #undef mmgr_memor_move_up
 #undef mmgr_memor_cmp
 #undef mmgr_memor_chr
@@ -83,18 +82,12 @@ static embed_word least(embed_word left, embed_word right)
     return left < right ? left : right;
 }
 
+// The entry memor.move_down is this function too.
 void protocore_checked_mmgr_memor_cpy(const MemoriaCfg *args)
 {
     region(args->src, args->bytes);
     region(args->dst, args->bytes);
     mmgr_memor_cpy(args);
-}
-
-void protocore_checked_mmgr_memor_move_down(const MemoriaCfg *args)
-{
-    region(args->src, args->bytes);
-    region(args->dst, args->bytes);
-    mmgr_memor_move_down(args);
 }
 
 void protocore_checked_mmgr_memor_move_up(const MemoriaCfg *args)
