@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **426 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **427 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -277,6 +277,7 @@ The native test matrix has **426 environments**, one for each feature. [`harness
 | `native_logbuf` | `PROTOCORE_ENABLE_LOGBUF=1` | `unit/src/server/core/test_logbuf` | Log ring with rotation + severity trap (server/logbuf): pure, fully host-tested. |
 | `native_lonworks` | `PROTOCORE_ENABLE_LONWORKS=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/fieldbus/lonworks/test_lonworks` | LonWorks / LON-IP network-variable codec (services/fieldbus/lonworks): the LonTalk NV PDU ([msg-code][14-bit selector][value]) build + parse and the SNVT_temp / SNVT_switch scalar encodings. |
 | `native_lora` | `PROTOCORE_ENABLE_LORA=1` | `unit/src/services/radio/lora/test_lora` | LoRa codec + SX127x driver (services/radio/lora), v5 radio plugin. |
+| `native_lora_small` | `PROTOCORE_ENABLE_LORA=1`, `PROTOCORE_LORA_MAX_PAYLOAD=64` | `unit/src/services/radio/lora/test_lora` | The LoRa codec and driver of native_lora, with a payload limit of 64 octets. |
 | `native_lsv2` | `PROTOCORE_ENABLE_LSV2=1` | `unit/src/services/machine_tool/lsv2/test_lsv2` | Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2). |
 | `native_lwm2m_tlv_codec` | `PROTOCORE_ENABLE_LWM2M=1` | `unit/src/services/iot/lwm2m/test_lwm2m_tlv` | OMA LwM2M TLV codec (services/iot/lwm2m), OMA-TS-LightweightM2M_Core-V1_2-20201110-A sec 7.4.5. |
 | `native_marine_nmea2000` | `PROTOCORE_ENABLE_NMEA2000=1`, `PROTOCORE_ENABLE_J1939=1` | `unit/src/services/timing_position/nmea2000/test_nmea2000` | NMEA 2000 codec (services/timing_position/nmea2000). |
@@ -289,10 +290,10 @@ The native test matrix has **426 environments**, one for each feature. [`harness
 | `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
 | `native_mnt` | `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_MNT_RAM_FILES=16` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
 | `native_modbus` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_MODBUS_COILS=256`, `PROTOCORE_MODBUS_DISCRETE_INPUTS=256`, `PROTOCORE_MODBUS_HOLDING_REGS=256`, `PROTOCORE_MODBUS_INPUT_REGS=256`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/test_modbus` | Modbus TCP slave core + RTU framing (services/fieldbus/modbus). |
-| `native_modbus_master` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/modbus_master/test_modbus_master` | Modbus master codec + scanner (services/fieldbus/modbus/modbus_master): build read requests, parse responses; host-tested as a round-trip against the slave codec. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_modbus_master` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/modbus_master/test_modbus_master` | Modbus master codec + scanner (services/fieldbus/modbus/modbus_master): build read requests, parse responses; host-tested as a round-trip against the slave codec. |
 | `native_mpr121` | `PROTOCORE_ENABLE_MPR121=1` | `unit/src/server/peripherals/mpr121/test_mpr121` | MPR121 12-channel capacitive touch (server/peripherals/mpr121). |
 | `native_mqtt_codec` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/mqtt/test_mqtt` | MQTT Control Packet codec (services/iot/mqtt), OASIS MQTT 3.1.1. |
 | `native_mqtt_session` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_DNS=1` | `unit/src/services/iot/mqtt/test_mqtt_session` | MQTT with a net stack, OASIS MQTT 3.1.1. |
@@ -392,10 +393,10 @@ The native test matrix has **426 environments**, one for each feature. [`harness
 | `native_scp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (rcp) wire codec (network_drivers/application/scp). |
 | `native_scpi` | `PROTOCORE_ENABLE_SCPI=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/instrumentation/scpi/test_scpi` | SCPI / IEEE 488.2 instrument-control codec (services/instrumentation/scpi). |
 | `native_sdi12` | `PROTOCORE_ENABLE_SDI12=1` | `unit/src/server/peripherals/sdi12/test_sdi12` | SDI-12 sensor-bus codec (server/peripherals/sdi12): the command builders, the measurement response parser (atttn), the data-value splitter, and the SDI-12 CRC (compute/encode/verify). |
-| `native_security_totp` | `PROTOCORE_ENABLE_TOTP=1` | `unit/src/services/security/totp/test_totp` | One-time passwords (services/security/totp). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_security_totp` | `PROTOCORE_ENABLE_TOTP=1` | `unit/src/services/security/totp/test_totp` | One-time passwords (services/security/totp). |
 | `native_sen0192` | `PROTOCORE_ENABLE_SEN0192=1` | `unit/src/server/peripherals/sen0192/test_sen0192` | SEN0192 microwave motion sensor presence state machine (server/peripherals/sen0192). |
 | `native_senml_pack` | `PROTOCORE_ENABLE_SENML=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_CBOR=1` | `unit/src/services/iot/senml/test_senml` | SenML Pack builders and Record resolver (services/iot/senml), RFC 8428. |
 | `native_sep2` | `PROTOCORE_ENABLE_SEP2=1` | `unit/src/services/energy/sep2/test_sep2` | IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped. |
@@ -495,10 +496,10 @@ The native test matrix has **426 environments**, one for each feature. [`harness
 | `native_udp_telemetry` | `PROTOCORE_ENABLE_UDP_TELEMETRY=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/udp_telemetry/test_udp_telemetry` | UDP telemetry line builder (services/iot/udp_telemetry): InfluxDB line-protocol formatting, host-tested. |
 | `native_udp_transport` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_UDP_RX_BUF_SIZE=512` | `env/transport/test_udp_transport` | UDP transport (network_drivers/transport/udp). |
 | `native_umati` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_UMATI=1` | `unit/src/services/opcua/models/umati/test_umati` | umati / OPC UA for Machine Tools (OPC 40501-1) MachineTool model (services/machine_tool/umati). |
-| `native_upload` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_UPLOAD=1`, `BODY_BUF_SIZE=64`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1` | `env/server/test_upload` | Streaming file upload: POST body -> FS file via the parser streaming hook. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_upload` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_UPLOAD=1`, `BODY_BUF_SIZE=64`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1` | `env/server/test_upload` | Streaming file upload: POST body -> FS file via the parser streaming hook. |
 | `native_utf8` | default | `unit/src/shared/utf8/test_utf8` | UTF-8 well-formedness (shared/utf8). |
 | `native_utmc_xml` | `PROTOCORE_ENABLE_UTMC=1` | `unit/src/services/transportation/utmc/test_utmc` | UTMC common-database codec (services/transportation/utmc): the UTMCRequest and UTMCResponse documents, the quality flag, and the request-id parse. |
 | `native_vl53l0x` | `PROTOCORE_ENABLE_VL53L0X=1` | `unit/src/server/peripherals/vl53l0x/test_vl53l0x` | VL53L0X time-of-flight range sensor (server/peripherals/vl53l0x). |
@@ -758,7 +759,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7259 test cases**, in **381** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7260 test cases**, in **381** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -37129,7 +37130,7 @@ A full directory of all **7259 test cases**, in **381** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_lora (19 tests)</b></summary>
+<summary><b>test_lora (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_frame_build_then_parse</b></summary>
@@ -37289,6 +37290,14 @@ A full directory of all **7259 test cases**, in **381** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0x0C, g_chip.reg[0x26]);`
       * `Assert true (lora_ok)`
       * `TEST_ASSERT_EQUAL_HEX8(0x04, g_chip.reg[0x26]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_send_refuses_a_frame_past_the_limit</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Lora.send(lora_work, &g_bus, FRAME, PROTOCORE_LORA_MAX_PAYLOAD + 4u))`
+      * `Assert false (Lora.send(lora_work, &g_bus, FRAME, PROTOCORE_LORA_MAX_PAYLOAD + 5u))`
   </details>
 
   <details style="margin-left: 20px;">
