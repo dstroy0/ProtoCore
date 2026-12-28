@@ -219,11 +219,13 @@ void test_rfc6455_server_handshake_is_verified(void)
 
     // One character different: same length. Thus only the comparison itself separates them.
     static const char *const WRONG = "HTTP/1.1 101 Switching Protocols\r\n"
+                                     "Upgrade: websocket\r\nConnection: Upgrade\r\n"
                                      "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOx=\r\n\r\n";
     TEST_ASSERT_FALSE(check_response(WRONG, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));
 
     // A shorter value is not a prefix match either.
     static const char *const SHORT = "HTTP/1.1 101 Switching Protocols\r\n"
+                                     "Upgrade: websocket\r\nConnection: Upgrade\r\n"
                                      "Sec-WebSocket-Accept: s3pPLMBiTxaQ\r\n\r\n";
     TEST_ASSERT_FALSE(check_response(SHORT, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));
 
@@ -548,6 +550,30 @@ void test_a_list_of_subprotocols_that_breaks_a_rule_is_not_sent(void)
         TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, EMBED_SIZEOF(out), "h", "/", "k", LISTS[index]));
     }
     TEST_ASSERT_TRUE(build_handshake(out, EMBED_SIZEOF(out), "h", "/", "k", "chat , mqtt,v12.stomp") != 0u);
+}
+
+// RFC 6455 sec 11.3.2: "the |Sec-WebSocket-Extensions| header field MUST NOT appear more than once in an HTTP
+// response."
+//
+// RFC 6455 sec 11.3.3: "The |Sec-WebSocket-Accept| header MUST NOT appear more than once in an HTTP response."
+//
+// RFC 6455 sec 11.3.4: "the |Sec-WebSocket-Protocol| header field MUST NOT appear more than once in an HTTP
+// response."
+void test_rfc6455_an_answer_with_a_repeated_field_opens_nothing(void)
+{
+#define ANSWER "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+#define ACCEPT "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n"
+    static const char KEY[] = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=";
+    TEST_ASSERT_TRUE(check_response(ANSWER ACCEPT "\r\n", KEY));
+    TEST_ASSERT_FALSE(check_response(ANSWER ACCEPT ACCEPT "\r\n", KEY));
+    TEST_ASSERT_TRUE(check_response(ANSWER ACCEPT "Sec-WebSocket-Extensions:\r\n\r\n", KEY));
+    TEST_ASSERT_FALSE(
+        check_response(ANSWER ACCEPT "Sec-WebSocket-Extensions:\r\nSec-WebSocket-Extensions:\r\n\r\n", KEY));
+    WsClientV.handshake.subprotocol = "chat";
+    TEST_ASSERT_TRUE(check_response(ANSWER ACCEPT "Sec-WebSocket-Protocol: chat\r\n\r\n", KEY));
+    TEST_ASSERT_FALSE(
+        check_response(ANSWER ACCEPT "Sec-WebSocket-Protocol: chat\r\nSec-WebSocket-Protocol: chat\r\n\r\n", KEY));
+    WsClientV.handshake.subprotocol = EMBED_NULL;
 }
 
 // check_server_handshake refuses what it cannot read: no octets, fewer than a status-line's worth,

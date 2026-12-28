@@ -2732,6 +2732,25 @@ static embed_bool handshake_gets(const char *request, const char *status)
     return got;
 }
 
+// RFC 6455 sec 4.2.2: "If the server chooses to accept the incoming connection, it MUST reply with a valid HTTP
+// response indicating the following."
+//
+// RFC 6455 sec 4.2.2: "if the server does not wish to agree to one of the suggested subprotocols, it MUST NOT send
+// back a |Sec-WebSocket-Protocol| header field in its response"
+//
+// RFC 6455 sec 4.2.2: "Extensions not listed by the client MUST NOT be listed."
+void test_rfc6455_the_answer_names_nothing_that_the_server_does_not_have(void)
+{
+    on_ws("/wso", EMBED_NULL, EMBED_NULL, EMBED_NULL);
+    static const char ASK[] = WS_ASK WS_KEY WS_VERSION "Sec-WebSocket-Protocol: chat\r\n"
+                                                       "Sec-WebSocket-Extensions: x-other\r\n\r\n";
+    TEST_ASSERT_TRUE(handshake_gets(ASK, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"));
+    TEST_ASSERT_TRUE(handshake_gets(ASK, "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n"));
+    TEST_ASSERT_FALSE(handshake_gets(ASK, "Sec-WebSocket-Protocol"));
+    TEST_ASSERT_FALSE(handshake_gets(ASK, "Sec-WebSocket-Extensions"));
+    tcp_capture_disable();
+}
+
 // The handshake of a browser has more fields than the table, and its key is behind them.
 void test_a_browser_opens_a_websocket_with_a_full_header_table(void)
 {
@@ -2755,6 +2774,9 @@ void test_a_browser_opens_a_websocket_with_a_full_header_table(void)
 //
 // RFC 6455 sec 10.2: "Servers that are not intended to process input from any web page but only for certain sites
 // SHOULD verify the |Origin| field is an origin they expect."
+//
+// RFC 6455 sec 4.2.2: "If the server does not wish to accept this connection, it MUST return an appropriate HTTP
+// error code (e.g., 403 Forbidden) and abort the WebSocket handshake described in this section."
 void test_rfc6455_a_page_of_another_site_opens_no_websocket(void)
 {
     on_ws("/wso", EMBED_NULL, EMBED_NULL, EMBED_NULL);
@@ -2779,6 +2801,9 @@ void test_rfc6455_a_page_of_another_site_opens_no_websocket(void)
 // RFC 6455 sec 11.3.1: "The |Sec-WebSocket-Key| header field MUST NOT appear more than once in an HTTP request."
 //
 // RFC 6455 sec 11.3.5: "the |Sec-WebSocket-Version| header field MUST NOT appear more than once in an HTTP request."
+//
+// RFC 6455 sec 10.7: "If the invalid data is sent during the WebSocket handshake, the server SHOULD return an
+// appropriate HTTP [RFC2616] status code."
 void test_rfc6455_a_repeated_field_ends_the_handshake(void)
 {
     on_ws("/wso", EMBED_NULL, EMBED_NULL, EMBED_NULL);
@@ -3095,6 +3120,7 @@ int main(void)
     RUN_TEST(test_ws_each_message_goes_to_its_own_route);
     RUN_TEST(test_ws_upgrade_handshake_gate);
     RUN_TEST(test_a_browser_opens_a_websocket_with_a_full_header_table);
+    RUN_TEST(test_rfc6455_the_answer_names_nothing_that_the_server_does_not_have);
     RUN_TEST(test_rfc6455_a_page_of_another_site_opens_no_websocket);
     RUN_TEST(test_rfc6455_a_repeated_field_ends_the_handshake);
     RUN_TEST(test_ws_send_api_inactive_error_state_and_dead_slot);

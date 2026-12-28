@@ -406,6 +406,14 @@ static const char *field_value(const char *from, const char *end, const char *na
 }
 
 // The one value of a field that stands in the answer one time at most. False when it is there two times.
+//
+// RFC 6455 sec 11.3.2: "the |Sec-WebSocket-Extensions| header field MUST NOT appear more than once in an HTTP
+// response."
+//
+// RFC 6455 sec 11.3.3: "The |Sec-WebSocket-Accept| header MUST NOT appear more than once in an HTTP response."
+//
+// RFC 6455 sec 11.3.4: "the |Sec-WebSocket-Protocol| header field MUST NOT appear more than once in an HTTP
+// response."
 static embed_bool one_field(const char *from, const char *end, const char *name, const char **value, embed_word *length)
 {
     *value = field_value(from, end, name, length);
@@ -771,6 +779,9 @@ static void ws_close_transport(embed_u8 *work)
 }
 
 // Sends a Close frame, and starts the wait for the server. The application sends nothing behind it.
+//
+// RFC 6455 sec 5.5.1: "the client SHOULD wait for the server to close the connection but MAY close the connection
+// at any time after sending and receiving a Close message"
 static void ws_send_close(embed_u8 *work, const embed_u8 *body, embed_word length)
 {
     ws_emit_frame(work, (embed_u8)WSC_OP_CLOSE, body, length);
@@ -797,6 +808,8 @@ static void ws_end(embed_u8 *work, const embed_u8 *body, embed_word length)
 //
 // RFC 6455 sec 10.7: "If the invalid data was received after a successful WebSocket handshake, the endpoint SHOULD send
 // a Close frame with an appropriate status code (Section 7.4) before proceeding to _Close the WebSocket Connection_."
+//
+// RFC 6455 sec 7.1.7: "the client MUST _Close the WebSocket Connection_, and MAY report the problem to the user"
 static void ws_fail(embed_u8 *work, embed_u16 code)
 {
     embed_u8 *const body = WS_CLIENT_CTX(work)->pkt; // The frame in it does not count any more.
@@ -1057,6 +1070,14 @@ void protocore_ws_client_on_message(embed_u8 *work)
 // that has been base64-encoded"
 //
 // RFC 6455 sec 4.1: "The nonce MUST be selected randomly for each connection."
+//
+// RFC 6455 sec 4.1: "the client MUST wait until that connection has been established or for that connection to have
+// failed."
+//
+// RFC 6455 sec 4.1: "the client MUST serialize them so that there is no more than one connection at a time running
+// through the following steps."
+//
+// RFC 6455 sec 4.1: "the client MUST wait for a response from the server before sending any further data."
 void protocore_ws_client_connect(embed_u8 *work)
 {
     const char *host = WsClientV.handshake.host;
@@ -1218,6 +1239,8 @@ void protocore_ws_client_send_binary(embed_u8 *work)
     WsClientV.ok = ws_emit_frame(work, (embed_u8)WSC_OP_BINARY, WsClientV.msg.data, WsClientV.msg.len);
 }
 
+// RFC 6455 sec 7.2.1: "If at any point the underlying transport layer connection is unexpectedly lost, the client
+// MUST _Fail the WebSocket Connection_."
 void protocore_ws_client_loop(embed_u8 *work)
 {
     WsClientV.ok = EMBED_FALSE;

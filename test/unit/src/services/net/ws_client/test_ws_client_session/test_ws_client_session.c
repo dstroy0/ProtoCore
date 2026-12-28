@@ -177,6 +177,8 @@ static void client_failed(embed_u16 code)
 //
 // RFC 6455 sec 4.1: "Once a connection to the server has been established (including a connection via a proxy or over a
 // TLS-encrypted tunnel), the client MUST send an opening handshake to the server."
+//
+// RFC 6455 sec 4.1: "the client MUST wait for a response from the server before sending any further data."
 void test_the_request_and_the_answer_open_the_connection(void)
 {
     TEST_ASSERT_TRUE(connects());
@@ -399,6 +401,8 @@ void test_a_masked_frame_ends_the_connection(void)
 //
 // RFC 6455 sec 7.1.7: "the endpoint SHOULD send a Close frame with an appropriate status code (Section 7.4) before
 // proceeding to _Close the WebSocket Connection_."
+//
+// RFC 6455 sec 7.1.7: "the client MUST _Close the WebSocket Connection_, and MAY report the problem to the user"
 void test_a_reserved_bit_ends_the_connection(void)
 {
     static const embed_u8 FIRST[] = {0xC1, 0xA1, 0x91};
@@ -574,6 +578,9 @@ void test_no_frame_counts_behind_the_end(void)
 }
 
 // The last message of a server that closes the transport behind it still comes to the sink.
+//
+// RFC 6455 sec 7.2.1: "If at any point the underlying transport layer connection is unexpectedly lost, the client
+// MUST _Fail the WebSocket Connection_."
 void test_a_message_before_the_end_of_the_transport(void)
 {
     session_up();
@@ -588,6 +595,12 @@ void test_a_message_before_the_end_of_the_transport(void)
 // One connection at a time: the second connect ends the first connection with a Close frame.
 //
 // RFC 6455 sec 4.1: "There MUST be no more than one connection in a CONNECTING state."
+//
+// RFC 6455 sec 4.1: "the client MUST wait until that connection has been established or for that connection to have
+// failed."
+//
+// RFC 6455 sec 4.1: "the client MUST serialize them so that there is no more than one connection at a time running
+// through the following steps."
 void test_a_second_connect_ends_the_first_connection(void)
 {
     session_up();
@@ -612,6 +625,9 @@ void test_a_second_connect_ends_the_first_connection(void)
 // optional close reason (Section 7.1.6) /reason/, an endpoint MUST send a Close control frame".
 //
 // RFC 6455 sec 7.1.1: "when a client is instructed to do the same, it SHOULD wait for a TCP Close from the server."
+//
+// RFC 6455 sec 5.5.1: "the client SHOULD wait for the server to close the connection but MAY close the connection
+// at any time after sending and receiving a Close message"
 void test_the_client_closes_after_the_server(void)
 {
     session_up();

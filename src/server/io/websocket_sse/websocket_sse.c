@@ -252,6 +252,19 @@ static embed_bool has_deflate_offer(const char *offers)
 /**
  * @brief Send the HTTP 101 Switching Protocols answer, and give the connection to the frame parser.
  */
+// RFC 6455 sec 4.2.2: "If the server chooses to accept the incoming connection, it MUST reply with a valid HTTP
+// response indicating the following."
+//
+// RFC 6455 sec 4.2.2: "If the server does not wish to accept this connection, it MUST return an appropriate HTTP
+// error code (e.g., 403 Forbidden) and abort the WebSocket handshake described in this section."
+//
+// RFC 6455 sec 4.2.2: "if the server does not wish to agree to one of the suggested subprotocols, it MUST NOT send
+// back a |Sec-WebSocket-Protocol| header field in its response"
+//
+// RFC 6455 sec 4.2.2: "Extensions not listed by the client MUST NOT be listed."
+//
+// RFC 6455 sec 10.7: "If the invalid data is sent during the WebSocket handshake, the server SHOULD return an
+// appropriate HTTP [RFC2616] status code."
 int ws_do_upgrade(const embed_u8 *work, embed_u8 slot_id, const HttpReq *req, embed_u8 route_id)
 {
     const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Sec-WebSocket-Key");

@@ -703,6 +703,9 @@ void protocore_ws_parse(embed_u8 *work)
 // RFC 6455 sec 5.4: "Control frames themselves MUST NOT be fragmented."
 //
 // RFC 6455 sec 6.2: "Incoming data MUST be parsed as WebSocket frames as defined in Section 5.2."
+//
+// RFC 6455 sec 5.2: "the following 8 bytes interpreted as a 64-bit unsigned integer (the most significant bit MUST
+// be 0) are the payload length."
 void protocore_ws_feed_byte(embed_u8 *work)
 {
     (void)work;

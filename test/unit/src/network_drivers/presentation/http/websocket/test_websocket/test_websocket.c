@@ -744,6 +744,9 @@ void test_ws_parse_rsv3_set_closes_protocol()
 // RFC 6455 sec 10.4: "Implementations that have implementation- and/or platform-specific limitations regarding the
 // frame size or total message size after reassembly from multiple frames MUST protect themselves against exceeding
 // those limits."
+//
+// RFC 6455 sec 5.2: "the following 8 bytes interpreted as a 64-bit unsigned integer (the most significant bit MUST
+// be 0) are the payload length."
 void test_ws_parse_64bit_length_closes_too_big()
 {
     WsV.slot = 0;
