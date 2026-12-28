@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-28 16:04:33
-**Command:** `harness.py run` over 421 native envs
-**Result:** ✅ 8933 passed, 0 failed - 641s
+**Generated:** 2026-12-28 19:52:48
+**Command:** `harness.py run` over 422 native envs
+**Result:** ✅ 8938 passed, 0 failed - 658s
 
 ---
 
@@ -123,6 +123,7 @@
 | test_h2_conn               | native_h2conn                   |    49 |   ✅   |        - |
 | test_http_head             | native_http_head                |     6 |   ✅   |        - |
 | test_h2_frame              | native_h2_frame_rfc             |    16 |   ✅   |        - |
+| test_fuzz_messages         | native_fuzz_messages            |     2 |   ✅   |        - |
 | test_h2_server             | native_h2server                 |    34 |   ✅   |        - |
 | test_h3_conn               | native_h3_conn                  |    37 |   ✅   |        - |
 | test_h3_e2e                | native_h3_e2e                   |     1 |   ✅   |        - |
@@ -266,7 +267,7 @@
 | test_rawl2                 | native_rawl2                    |     9 |   ✅   |        - |
 | test_rcwl0516              | native_rcwl0516                 |    13 |   ✅   |        - |
 | test_redis_resp            | native_redis_resp               |    19 |   ✅   |        - |
-| test_regex                 | native_regex                    |    24 |   ✅   |        - |
+| test_regex                 | native_regex                    |    27 |   ✅   |        - |
 | test_relay                 | native_relay                    |    12 |   ✅   |        - |
 | test_relay_listener        | native_relay_listener           |    17 |   ✅   |        - |
 | test_response_headers      | native_response_headers         |    12 |   ✅   |        - |
@@ -726,7 +727,7 @@
 | 101 | `test_a_websocket_opens_with_two_connection_fields`                   |   ✅   |                                                                  |
 | 102 | `test_rfc6455_a_page_of_another_site_opens_no_websocket`              |   ✅   | An origin that the parser would cut can match no handshake       |
 | 103 | `test_rfc6455_a_repeated_field_ends_the_handshake`                    |   ✅   |                                                                  |
-| 104 | `test_ws_send_api_inactive_error_state_and_dead_slot`                 |   ✅   |                                                                  |
+| 104 | `test_ws_send_api_inactive_error_state_and_dead_slot`                 |   ✅   | An open connection sends both types.                             |
 | 105 | `test_sse_request_with_a_full_table_gets_503`                         |   ✅   | A connection with no stream has no connect to run.               |
 | 106 | `test_upgrade_entry_points_on_dead_slot`                              |   ✅   |                                                                  |
 | 107 | `test_sse_upgrade_fires_connect_handler`                              |   ✅   |                                                                  |
@@ -3923,6 +3924,20 @@
 |  14 | `test_rfc9113_headers_and_data`            |   ✅   | an empty DATA frame is only a header                                 |
 |  15 | `test_builders_refuse_a_short_destination` |   ✅   |                                                                      |
 |  16 | `test_rfc9113_registry_values`             |   ✅   | sec 6.5.2 / sec 6.5: the SETTINGS identifiers are 16-bit wire values |
+
+</details>
+
+---
+
+## test_fuzz_messages - native_fuzz_messages - ✅ 2 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                 | Status | Description |
+| --: | :----------------------------------- | :----: | :---------- |
+|   1 | `test_each_seed_and_each_part_of_it` |   ✅   |             |
+|   2 | `test_changed_seeds`                 |   ✅   |             |
 
 </details>
 
@@ -8437,7 +8452,7 @@
 
 ---
 
-## test_regex - native_regex - ✅ 24 passed
+## test_regex - native_regex - ✅ 27 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -8468,6 +8483,9 @@
 |  22 | `test_escape_class_digit_low_edge`              |   ✅   |             |
 |  23 | `test_escape_class_word_edges`                  |   ✅   |             |
 |  24 | `test_escape_class_space_direct`                |   ✅   |             |
+|  25 | `test_the_longest_path`                         |   ✅   |             |
+|  26 | `test_a_text_with_more_places_than_the_cell`    |   ✅   |             |
+|  27 | `test_a_full_pool_matches_nothing`              |   ✅   |             |
 
 </details>
 
@@ -12774,7 +12792,7 @@
 |   1 | `test_rfc8448_server_hello_bytes`                                     |   ✅   |                                                                                                               |
 |   2 | `test_server_hello_echoes_the_session_id`                             |   ✅   | Handshake header: msg_type then a 24-bit length of everything after it.                                       |
 |   3 | `test_rfc8448_client_hello_parse`                                     |   ✅   |                                                                                                               |
-|   4 | `test_malformed_client_hello_is_refused`                              |   ✅   | Wrong handshake type.                                                                                         |
+|   4 | `test_malformed_client_hello_is_refused`                              |   ✅   | The parser accepts the message as it is.                                                                      |
 |   5 | `test_rfc8446_4_4_3_signed_content`                                   |   ✅   | sec 4.4.3: "The context string for a client signature is 'TLS 1.3, client CertificateVerify'".                |
 |   6 | `test_cert_verify_signature_round_trip`                               |   ✅   | The signature covers only that content: a different transcript hash does not verify under the same signature. |
 |   7 | `test_rfc8446_4_4_2_certificate_layout`                               |   ✅   | 4 header + 1 context + 3 list length + 3 cert length + 5 cert + 2 extensions.                                 |
