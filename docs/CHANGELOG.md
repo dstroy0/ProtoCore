@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`73e9d9d`](https://github.com/dstroy0/ProtoCore/commit/73e9d9d621048f53eb8f9f9699ab83e986da754e))
 - update test report + coverage [skip ci] ([`9cbce15`](https://github.com/dstroy0/ProtoCore/commit/9cbce157600f73db6fe7c06c6de2c57eb9ffddde))
 - update CHANGELOG.md [skip ci] ([`af5c0f8`](https://github.com/dstroy0/ProtoCore/commit/af5c0f846ea43b2bc35b51fa7fc2170fd04c9f0c))
 - update CHANGELOG.md [skip ci] ([`0079149`](https://github.com/dstroy0/ProtoCore/commit/0079149712d8b07f659ed2be0771a7ce567cc0e5))
@@ -20,6 +21,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The TLS client offers each signature scheme that it verifies, and it builds the path from a server certificate to the CA. ([`dc4d6f0`](https://github.com/dstroy0/ProtoCore/commit/dc4d6f0f6eab4cf9e11a517202d18f8f902789cd))
+- The adapter has the grouped fields and tables of idemIP. ([`4b1a9d3`](https://github.com/dstroy0/ProtoCore/commit/4b1a9d3d8415c5cd0dba8f4927241f30b2d21ef5))
 - A simple mDNS resolver gets a unicast answer, and the WebSocket client waits for the server to close the connection. ([`46e7170`](https://github.com/dstroy0/ProtoCore/commit/46e7170e471f718b8c7de25e207f06e76c4006ca))
 - The adapter has the new names of idemIP, and the dependencies are at their current state. ([`d42d4b0`](https://github.com/dstroy0/ProtoCore/commit/d42d4b0bfb8432162cebd190bed2173683fc01d3))
 - The HTTP, WebSocket, MQTT and mail clients use TLS 1.3, and a server that does not prove its identity gets no request. ([`e0dac28`](https://github.com/dstroy0/ProtoCore/commit/e0dac289b15ca8a3fe611bc9c683b38aa900030c))
@@ -42,6 +45,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`424c45e`](https://github.com/dstroy0/ProtoCore/commit/424c45e9f8b91e8aa75c766104d7fd79ed47198d))
+- update the ESP32 build footprint table [skip ci] ([`11d00ed`](https://github.com/dstroy0/ProtoCore/commit/11d00edb1f18ba3008bc998cee339d3042cc74c2))
 - update the ESP32 build footprint table [skip ci] ([`9e713da`](https://github.com/dstroy0/ProtoCore/commit/9e713da141ecaee00a3a4aef959366ef20acc7d6))
 - update the ESP32 build footprint table [skip ci] ([`cd5f9cf`](https://github.com/dstroy0/ProtoCore/commit/cd5f9cfb274abb34e2b428195f19a6971bec8d84))
 - update the ESP32 build footprint table [skip ci] ([`d6f63f7`](https://github.com/dstroy0/ProtoCore/commit/d6f63f70409c35ab00a1623f86ddd4cf5a51954a))
