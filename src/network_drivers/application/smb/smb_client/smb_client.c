@@ -786,10 +786,7 @@ static void cipher_to_front(embed_u16 *offer, embed_u16 pref)
     {
         return;
     }
-    for (embed_word j = i; j > 0; j--)
-    {
-        offer[j] = offer[j - 1];
-    }
+    EMBED_CALL(memor.move_up, MemoriaCfg, .dst = offer + 1, .src = offer, .bytes = i * EMBED_SIZEOF(offer[0]));
     offer[0] = pref;
 }
 
