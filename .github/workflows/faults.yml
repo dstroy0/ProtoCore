@@ -7,7 +7,7 @@ name: Faults
 
 on:
   push:
-    branches: [main, "ci/**"]
+    branches: [main, "ci/faults"]
   pull_request:
     branches: [main]
   workflow_dispatch:

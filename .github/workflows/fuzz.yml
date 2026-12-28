@@ -7,7 +7,7 @@ name: Fuzz
 
 on:
   push:
-    branches: [main, "ci/**"]
+    branches: [main, "ci/fuzz"]
   pull_request:
     branches: [main]
   workflow_dispatch:
