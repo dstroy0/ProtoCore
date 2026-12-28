@@ -757,7 +757,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7221 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7223 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -1874,7 +1874,7 @@ A full directory of all **7221 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_application (105 tests)</b></summary>
+<summary><b>test_application (106 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_response_headers_that_do_not_fit_are_refused</b></summary>
@@ -2763,6 +2763,16 @@ A full directory of all **7221 test cases**, in **380** test suite directories. 
       * `Assert true (set_ws_origin("http://y"))`
       * `Assert true (handshake_gets(BROWSER, "403"))`
       * `Assert true (set_ws_origin(EMBED_NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc6455_the_answer_names_nothing_that_the_server_does_not_have</b></summary>
+
+    * **Assertions**:
+      * `Assert true (handshake_gets(ASK, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"))`
+      * `Assert true (handshake_gets(ASK, "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n"))`
+      * `Assert false (handshake_gets(ASK, "Sec-WebSocket-Protocol"))`
+      * `Assert false (handshake_gets(ASK, "Sec-WebSocket-Extensions"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -81999,7 +82009,7 @@ A full directory of all **7221 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ws_client (21 tests)</b></summary>
+<summary><b>test_ws_client (22 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc6455_accept_for_the_published_key</b> &mdash; <i>28 base64 characters: SHA-1 is 20 octets and RFC 4648 sec 4 encodes 20 octets as 28, the last two of them padding.</i></summary>
@@ -82225,6 +82235,18 @@ A full directory of all **7221 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(0u, build_handshake(out, EMBED_SIZEOF(out), "h", "/", "k", LISTS[index]));`
       * `Assert true (build_handshake(out, EMBED_SIZEOF(out), "h", "/", "k", "chat , mqtt,v12.stomp") != 0u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc6455_an_answer_with_a_repeated_field_opens_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert true (check_response(ANSWER ACCEPT "\r\n", KEY))`
+      * `Assert false (check_response(ANSWER ACCEPT ACCEPT "\r\n", KEY))`
+      * `Assert true (check_response(ANSWER ACCEPT "Sec-WebSocket-Extensions:\r\n\r\n", KEY))`
+      * `TEST_ASSERT_FALSE(`
+      * `Assert true (check_response(ANSWER ACCEPT "Sec-WebSocket-Protocol: chat\r\n\r\n", KEY))`
+      * `TEST_ASSERT_FALSE(`
   </details>
 
   <details style="margin-left: 20px;">
