@@ -450,11 +450,29 @@ void test_chunked_must_be_the_final_coding(void)
 
 // A response cut short of its declared Content-Length reports only the octets that arrived. A read
 // past them gives the caller memory that no peer sent.
+//
+// RFC 9112 sec 8: "A client that receives an incomplete response message, which can occur when a connection is closed
+// prematurely or when decoding a supposedly chunked transfer coding fails, MUST record the message as incomplete."
+//
+// RFC 9112 sec 6.3: "If the sender closes the connection or the recipient times out before the indicated number of
+// octets are received, the recipient MUST consider the message to be incomplete and close the connection."
 void test_a_short_body_is_clamped_to_what_arrived(void)
 {
     parse("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhello");
     TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
+    TEST_ASSERT_TRUE(HttpClientV.incomplete);
     assert_body("hello");
+    parse("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello");
+    TEST_ASSERT_FALSE(HttpClientV.incomplete);
+
+    // The close ends a body with no length. With the connection open, the body can go on.
+    parse("HTTP/1.1 200 OK\r\n\r\nhello");
+    TEST_ASSERT_FALSE(HttpClientV.incomplete);
+    HttpClientV.message.open = EMBED_TRUE;
+    parse("HTTP/1.1 200 OK\r\n\r\nhello");
+    TEST_ASSERT_TRUE(HttpClientV.incomplete);
+    assert_body("hello");
+    HttpClientV.message.open = EMBED_FALSE;
 
     // a Content-Length of zero frames an empty body even with octets in the buffer
     parse("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
@@ -490,15 +508,29 @@ void test_chunked_framing_follows_rfc9112_sec_7_1(void)
 // A chunked message that ends early keeps the octets that arrived, as a short Content-Length body does.
 void test_a_short_chunked_body_keeps_what_arrived(void)
 {
-    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nab");
-    TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);
-    assert_body("ab");
-    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r");
-    assert_body("abc");
-    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n4");
-    assert_body("abc");
-    parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n4;x");
-    assert_body("abc");
+#define CHUNKED_HEAD "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+    static const char *const CUT[][2] = {
+        {CHUNKED_HEAD "5\r\nab", "ab"},          {CHUNKED_HEAD "3\r\nabc\r", "abc"},
+        {CHUNKED_HEAD "3\r\nabc\r\n", "abc"},    {CHUNKED_HEAD "3\r\nabc\r\n4", "abc"},
+        {CHUNKED_HEAD "3\r\nabc\r\n4;x", "abc"}, {CHUNKED_HEAD "3\r\nabc\r\n0", "abc"},
+    };
+    for (embed_word i = 0; i < EMBED_SIZEOF(CUT) / EMBED_SIZEOF(CUT[0]); i++)
+    {
+        parse(CUT[i][0]);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE(200, HttpClientV.status, CUT[i][0]);
+        TEST_ASSERT_TRUE_MESSAGE(HttpClientV.incomplete, CUT[i][0]);
+        assert_body(CUT[i][1]);
+
+        // RFC 9112 sec 9.8: a TLS connection that ends with no close_notify can hide the end of the body.
+        HttpClientV.message.cut = EMBED_TRUE;
+        parse(CUT[i][0]);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, CUT[i][0]);
+        TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);
+        HttpClientV.message.cut = EMBED_FALSE;
+    }
+    parse(CHUNKED_HEAD "3\r\nabc\r\n0\r\n\r\n");
+    TEST_ASSERT_FALSE(HttpClientV.incomplete);
+#undef CHUNKED_HEAD
 }
 
 // RFC 9110 sec 8.6: Content-Length = 1*DIGIT. A value that is not 1*DIGIT makes the framing fail (RFC 9112 sec 6.3

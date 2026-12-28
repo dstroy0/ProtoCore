@@ -385,6 +385,16 @@ src/services/iot/coap/coap/coap.c:transfer_own d615a32a7e60 -
 src/services/net/flow_export/flow_export.c:patch_u16 d85b312a91ab -
 src/services/net/flow_export/flow_export.c:protocore_flow_export_data_set_end a368c6ff9413 -
 src/services/net/flow_export/flow_export.c:put_zero ac00498693a8 -
+src/services/net/http_client/http_client.c:chunk_size_value 865d206a3437 4569afe73a27
+src/services/net/http_client/http_client.c:chunked_is_final 0d95576aec21 4569afe73a27
+src/services/net/http_client/http_client.c:content_length_read 3ce35f4397d4 4569afe73a27
+src/services/net/http_client/http_client.c:decode_chunk 6a712565a30c 4569afe73a27
+src/services/net/http_client/http_client.c:decode_chunked 5a5d3837e209 4569afe73a27
+src/services/net/http_client/http_client.c:field_section_end 763d8224253c 4569afe73a27
+src/services/net/http_client/http_client.c:field_value a88eaaee46bf 4569afe73a27
+src/services/net/http_client/http_client.c:line_feed_at 19508c04a469 4569afe73a27
+src/services/net/http_client/http_client.c:protocore_http_client_parse_response 5b3b9aaf57ab 4569afe73a27
+src/services/net/http_client/http_client.c:status_line_code 01e240528b2c 4569afe73a27
 src/services/net/smtp/smtp.c:now_ms 8e75e1a403e5 863e6f25dcb5
 src/services/net/smtp/smtp.c:wire_starttls ad8a7f237ff3 863e6f25dcb5
 src/services/net/smtp/smtp.c:wire_up 8d741aec1ddf 863e6f25dcb5
@@ -2940,7 +2950,6 @@ test_hpack_table.test_the_encoder_indexes_or_writes_a_literal
 test_hpack_table.test_the_encoder_refuses_a_short_buffer
 test_hpack_table.test_the_ring_wraps_and_keeps_each_entry_whole
 test_http_client.test_a_101_a_204_and_a_304_have_no_body
-test_http_client.test_a_short_body_is_clamped_to_what_arrived
 test_http_client.test_a_short_chunked_body_keeps_what_arrived
 test_http_client.test_a_target_uri_cannot_split_the_request
 test_http_client.test_body_framing_follows_the_rfc9112_precedence
@@ -16291,7 +16300,6 @@ RFC9112-6.3-MUST-1 d543bd0e
 RFC9112-6.3-MUST-2 3909f8fa
 RFC9112-6.3-MUST-6 47b770bc
 RFC9112-6.3-MUST-7 3827aa53
-RFC9112-6.3-MUST-8 e57ec2b2
 RFC9112-6.3-SHOULD-1 c88bfe1d
 RFC9112-6.3-SHOULD-2 a362394f
 RFC9112-6.3-MUST-9 ac42abf0
@@ -16305,7 +16313,6 @@ RFC9112-7.3-SHOULD-1 7f7eef65
 RFC9112-7.3-MUST-3 faf5d6b5
 RFC9112-7.4-MUST-1 93e9c67c
 RFC9112-7.4-MUST-2 f712d0b5
-RFC9112-8-MUST-1 673bfcbb
 RFC9112-9.2-MUST-1 f24ad0a1.1
 RFC9112-9.2-MUST-2 f24ad0a1.2
 RFC9112-9.2-MUST-3 1b53c6da.1

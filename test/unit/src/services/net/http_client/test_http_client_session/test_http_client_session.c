@@ -63,6 +63,7 @@ void test_a_get_brings_the_body_of_the_origin(void)
     protocore_net_host_arm_reply(REPLY, EMBED_SIZEOF(REPLY) - 1u);
     TEST_ASSERT_EQUAL_INT32(200, get(ORIGIN "/a?b=1"));
     TEST_ASSERT_EQUAL_size_t(5u, HttpClientV.body_len);
+    TEST_ASSERT_FALSE(HttpClientV.incomplete);
     TEST_ASSERT_EQUAL_MEMORY("hello", HttpClientV.body, 5u);
     TEST_ASSERT_TRUE(sent("GET /a?b=1 HTTP/1.1\r\nHost: 192.0.2.2:8080\r\n"));
     TEST_ASSERT_FALSE(sent("Content-Length"));
@@ -158,4 +159,5 @@ void test_an_answer_past_the_buffer_stops_at_its_end(void)
     protocore_net_host_arm_reply(reply, EMBED_SIZEOF(reply));
     TEST_ASSERT_EQUAL_INT32(200, get(ORIGIN "/"));
     TEST_ASSERT_EQUAL_size_t(PROTOCORE_HTTP_CLIENT_BUF_SIZE - (EMBED_SIZEOF(HEAD) - 1u), HttpClientV.body_len);
+    TEST_ASSERT_TRUE(HttpClientV.incomplete);
 }

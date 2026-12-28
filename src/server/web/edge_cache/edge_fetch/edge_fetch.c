@@ -321,6 +321,9 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const embed_u8 *work, EdgeFetch *f, 
     {
         HttpClientV.message.buf = f->buf;
         HttpClientV.message.len = f->got;
+        // The test above took the answer as whole. The marks of another exchange must not stay.
+        HttpClientV.message.cut = EMBED_FALSE;
+        HttpClientV.message.open = EMBED_FALSE;
         // parse_response reads the caller's buffer and holds nothing. Thus it takes no borrow.
         HttpClient.parse_response(work);
         int status = (int)HttpClientV.status;

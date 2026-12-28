@@ -1717,6 +1717,9 @@ request, and returns the status and the body in a buffer of the caller.
 It supports `http://`, and `https://` with `PROTOCORE_ENABLE_TLS_CLIENT`. An `https://` request needs a server
 that you trust (see [TLS Client](#tls-client)). Without that trust, the client gives
 `HTTP_CLIENT_ERR_TLS` and sends nothing. It is for a webhook, a telemetry push or a REST call from the device.
+
+A connection can end early, the time can run out, and a response can be larger than the buffer. Then the
+body has only its start, and `HttpClientV.incomplete` is true. Read it before you use the body.
 Host tests cover the request build function, the response parser, and whole exchanges over the host network
 stack.
 

@@ -85,9 +85,10 @@ typedef struct
 /** @brief RFC 9112 sec 2.1: the received message a parse frames. Chunked decoding rewrites it. */
 typedef struct
 {
-    embed_u8 *buf;  ///< the octets received, start-line first
-    embed_word len; ///< how many
-    embed_bool cut; ///< the TLS connection closed with no close_notify. Octets can be absent (RFC 9112 sec 9.8)
+    embed_u8 *buf;   ///< the octets received, start-line first
+    embed_word len;  ///< how many
+    embed_bool cut;  ///< the TLS connection closed with no close_notify. Octets can be absent (RFC 9112 sec 9.8)
+    embed_bool open; ///< the server did not close the connection. The end of @c buf is not the end of a body
 } HttpMessageArgs;
 
 /**
@@ -110,6 +111,9 @@ typedef struct
  *                               a call's true/false outcome
  * @var HttpClientVars::status
  *                               the status-code (RFC 9112 sec 4), or a negative ::HttpClientError
+ * @var HttpClientVars::incomplete
+ *                               the response is not whole, and @c body has only its start (RFC 9112 sec 8). The
+ *                               connection ended early, the time ran out, or the message does not fit the buffer
  * @var HttpClientVars::n
  *                               octets a build wrote; 0 when the message would not fit
  * @var HttpClientVars::body_off
@@ -136,6 +140,7 @@ typedef struct
     HttpMessageArgs message; ///< the received message a parse frames (RFC 9112 sec 2.1)
     embed_bool ok;
     embed_i32 status;
+    embed_bool incomplete;
     embed_word n;
     embed_word body_off;
     embed_word body_len;

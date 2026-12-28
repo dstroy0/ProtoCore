@@ -256,7 +256,8 @@ static void post_and_parse(embed_u8 *work, int body_len)
     // and a borrow is a compile-time guarantee that is never null.
     HttpClient.post(protocore_http_client_span());
     const embed_i32 st = HttpClientV.status;
-    if (st <= 0)
+    // A response that is not whole can have the start of a token only.
+    if (st <= 0 || HttpClientV.incomplete)
     {
         Oauth2V.i32 = (embed_i32)PROTOCORE_OAUTH2_ERR_TRANSPORT;
         return;

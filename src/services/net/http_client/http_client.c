@@ -436,14 +436,15 @@ static embed_word chunk_size_value(const embed_u8 *text, embed_word digits)
 typedef enum
 {
     HTTP_CHUNK_NEXT, ///< the chunk and its CRLF are whole, and another chunk can follow
-    HTTP_CHUNK_END,  ///< the last-chunk, or the message ends inside the chunk
+    HTTP_CHUNK_END,  ///< the last-chunk, which ends the body
+    HTTP_CHUNK_CUT,  ///< the message ends inside the chunk or its line
     HTTP_CHUNK_BAD,  ///< the chunk breaks the grammar of RFC 9112 sec 7.1
 } HttpChunkStep;
 
 // RFC 9112 sec 7.1: decode the chunk at @p *in, and move its chunk-data down to @p *out. A chunk-size is 1*HEXDIG, and
 // a chunk-ext, BWS or the CR of the line follows it (sec 7.1.1). CRLF follows the chunk-data. On HTTP_CHUNK_NEXT the
-// call sets @p *in to the next chunk. A message that ends early keeps the octets that arrived, as a short
-// Content-Length body does.
+// call sets @p *in to the next chunk. HTTP_CHUNK_CUT keeps the octets that arrived, as a short Content-Length body
+// does.
 static HttpChunkStep decode_chunk(embed_u8 *buf, embed_word len, embed_word *in, embed_word *out)
 {
     const embed_word at = *in;
@@ -452,7 +453,7 @@ static HttpChunkStep decode_chunk(embed_u8 *buf, embed_word len, embed_word *in,
                                          .other = "0123456789abcdefABCDEF");
     if (at + digits == len)
     {
-        return HTTP_CHUNK_END; // the message ends in the chunk-size
+        return HTTP_CHUNK_CUT; // the message ends in the chunk-size
     }
     const embed_u8 after = buf[at + digits];
     if (digits == 0u || digits > HTTP_CLIENT_CHUNK_DIGITS ||
@@ -462,9 +463,13 @@ static HttpChunkStep decode_chunk(embed_u8 *buf, embed_word len, embed_word *in,
     }
     embed_word chunk_size = chunk_size_value(buf + at, digits);
     const embed_word lf = line_feed_at(buf, len, at + digits);
-    if (lf == len || chunk_size == 0u)
+    if (lf == len)
     {
-        return HTTP_CHUNK_END; // the message ends in the chunk-size line, or the line is the last-chunk
+        return HTTP_CHUNK_CUT; // the message ends in the chunk-size line
+    }
+    if (chunk_size == 0u)
+    {
+        return HTTP_CHUNK_END;
     }
     const embed_word data = lf + 1u;
     if (chunk_size > len - data)
@@ -477,7 +482,7 @@ static HttpChunkStep decode_chunk(embed_u8 *buf, embed_word len, embed_word *in,
     const embed_word rest = len - crlf;
     if (rest == 0u || (rest == 1u && buf[crlf] == '\r'))
     {
-        return HTTP_CHUNK_END; // the message ends in the chunk-data or its CRLF
+        return HTTP_CHUNK_CUT; // the message ends in the chunk-data or its CRLF
     }
     if (buf[crlf] != '\r' || buf[crlf + 1u] != '\n')
     {
@@ -488,9 +493,9 @@ static HttpChunkStep decode_chunk(embed_u8 *buf, embed_word len, embed_word *in,
 }
 
 // RFC 9112 sec 7.1: decode the chunked coding in place from @p off, chunk after chunk, until the last-chunk. It writes
-// the decoded octet count to @p decoded. A chunk that breaks the grammar gives FALSE, and the call writes nothing to
-// @p decoded.
-static embed_bool decode_chunked(embed_u8 *buf, embed_word len, embed_word off, embed_word *decoded)
+// the decoded octet count to @p decoded, and to @p cut whether the last-chunk did not come. A chunk that breaks the
+// grammar gives FALSE, and the call writes nothing.
+static embed_bool decode_chunked(embed_u8 *buf, embed_word len, embed_word off, embed_word *decoded, embed_bool *cut)
 {
     embed_word in = off;
     embed_word out = off;
@@ -504,6 +509,7 @@ static embed_bool decode_chunked(embed_u8 *buf, embed_word len, embed_word off, 
         return EMBED_FALSE;
     }
     *decoded = out - off;
+    *cut = (embed_bool)(step != HTTP_CHUNK_END);
     return EMBED_TRUE;
 }
 
@@ -561,6 +567,12 @@ static embed_i32 status_line_code(const embed_u8 *head, embed_word len)
     return status < 100 || status > 599 ? HTTP_CLIENT_NO_STATUS : status;
 }
 
+// RFC 9112 sec 8: "A client that receives an incomplete response message, which can occur when a connection is closed
+// prematurely or when decoding a supposedly chunked transfer coding fails, MUST record the message as incomplete."
+//
+// RFC 9112 sec 6.3: "If the sender closes the connection or the recipient times out before the indicated number of
+// octets are received, the recipient MUST consider the message to be incomplete and close the connection."
+//
 // Read the status-line and frame the message body (RFC 9112 sec 6.3). Item 1: a 1xx, a 204 and a 304 end at the empty
 // line. Items 4, 6 and 8: chunked frames the body when it is the final coding. Else Content-Length frames it. Else it
 // is the octets that came before the close.
@@ -570,6 +582,7 @@ void protocore_http_client_parse_response(const embed_u8 *work)
     HttpClientVars *ns = &HttpClientV;
     ns->body_off = 0;
     ns->body_len = 0;
+    ns->incomplete = EMBED_FALSE;
     embed_u8 *buf = ns->message.buf;
     const embed_word len = ns->message.len;
     if (!buf)
@@ -614,7 +627,8 @@ void protocore_http_client_parse_response(const embed_u8 *work)
     if (te && chunked_is_final(te, (const char *)hdr_end))
     {
         embed_word decoded = 0u;
-        if (!decode_chunked(buf, len, off, &decoded))
+        // RFC 9112 sec 9.8: after an incomplete close, only the zero-length chunk tells that the body is whole.
+        if (!decode_chunked(buf, len, off, &decoded, &ns->incomplete) || (ns->message.cut && ns->incomplete))
         {
             ns->status = (embed_i32)HTTP_CLIENT_ERR_RESPONSE;
             return;
@@ -641,6 +655,7 @@ void protocore_http_client_parse_response(const embed_u8 *work)
             return;
         }
         ns->body_len = avail;
+        ns->incomplete = (embed_bool)(want > avail);
         if (want < avail)
         {
             ns->body_len = want;
@@ -655,6 +670,7 @@ void protocore_http_client_parse_response(const embed_u8 *work)
         return;
     }
     ns->body_len = avail;
+    ns->incomplete = ns->message.open; // RFC 9112 sec 6.3 rule 8: the close is the end of this body
 }
 
 // ---------------------------------------------------------------------------
@@ -705,6 +721,7 @@ static void exchange(embed_u8 *work)
 {
     HttpClientVars *ns = &HttpClientV;
     ns->status = 0;
+    ns->incomplete = EMBED_FALSE;
     ns->body = EMBED_NULL;
     ns->body_len = 0;
     ns->body_off = 0;
@@ -838,6 +855,7 @@ static void exchange(embed_u8 *work)
     TcpClientV.cid = HTTP_CLIENT_CTX(work)->cid;
     TcpClient.ended(protocore_tcp_client_span());
     ns->message.cut = (embed_bool)(ns->target.https && !TcpClientV.ok);
+    ns->message.open = (embed_bool)!peer_done(work);
     close_conn(work);
 
     if (msg_len == 0)
