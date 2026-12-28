@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`dd5e23d`](https://github.com/dstroy0/ProtoCore/commit/dd5e23d9c2299e86504e5b0228702c05f4448d30))
 - update CHANGELOG.md [skip ci] ([`11892b1`](https://github.com/dstroy0/ProtoCore/commit/11892b1f415081318725cc9f28036859f11ee976))
 - update CHANGELOG.md [skip ci] ([`af44bbb`](https://github.com/dstroy0/ProtoCore/commit/af44bbb50b0dcb7c886f9106f633d2aa3553ba6f))
 - update CHANGELOG.md [skip ci] ([`49b9532`](https://github.com/dstroy0/ProtoCore/commit/49b9532de7690c120a78b87f37f9b86bfad78dfe))
@@ -26,6 +27,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- ProtoCore builds with idemIP 5261a16d. ([`4e8081d`](https://github.com/dstroy0/ProtoCore/commit/4e8081d218f3a86bc03bbf669ef6b4cdc9a4a620))
+- A request that comes behind another one in a TLS record gets its answer. ([`c62308b`](https://github.com/dstroy0/ProtoCore/commit/c62308b31614ca86e1ef449c9cf77e16e80a7958))
 - The HTTP server reads a chunked request body, and a request that is too long gets the status that RFC 9112 names. ([`9cfdec7`](https://github.com/dstroy0/ProtoCore/commit/9cfdec7b1bb99e0190f29b0cad448860b2b095f4))
 - A TLS server presents the certificates of the CAs between its own certificate and the root. ([`521abc5`](https://github.com/dstroy0/ProtoCore/commit/521abc54ed460d21e9a4b3f391ebd2141a074b23))
 - Fifteen more rules of RFC 6455 have their code and their case. ([`e258c4e`](https://github.com/dstroy0/ProtoCore/commit/e258c4ece8d861a37a44f3f91b146d91d1b06fca))
@@ -55,6 +58,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`21fe09b`](https://github.com/dstroy0/ProtoCore/commit/21fe09b483198908bae1a4c44a97fdedf8b51d09))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`a30fb40`](https://github.com/dstroy0/ProtoCore/commit/a30fb40cbdef3b4eaa0f370149155e82e1a8312c))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`438aa07`](https://github.com/dstroy0/ProtoCore/commit/438aa0793c58048e4d4a2c0f638a2d55d73fc5f8))
 - update the ESP32 build footprint table [skip ci] ([`1ae8198`](https://github.com/dstroy0/ProtoCore/commit/1ae8198ea9d9eae46be62ea1f1514359b89d3e6a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`d5e2d26`](https://github.com/dstroy0/ProtoCore/commit/d5e2d26899bfb156b4bce56b1970ab0a82db64ee))
