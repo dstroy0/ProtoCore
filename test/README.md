@@ -757,7 +757,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7237 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7253 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -1874,7 +1874,7 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_application (106 tests)</b></summary>
+<summary><b>test_application (108 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_response_headers_that_do_not_fit_are_refused</b></summary>
@@ -2191,17 +2191,33 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_transfer_encoding_chunked_is_501</b></summary>
+    <summary><b>test_rfc9112_a_request_with_an_error_gets_400_and_a_close</b></summary>
 
     * **Assertions**:
-      * `Assert not equal (PARSE_COMPLETE, http_pool[0].parse_state)`
+      * `Assert true message (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = tcp_captured()`
+      * `Assert not null message (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured()`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_transfer_encoding_identity_is_501</b></summary>
+    <summary><b>test_rfc9112_6_1_a_status_with_no_content_has_no_body</b></summary>
 
     * **Assertions**:
-      * `Assert not equal (PARSE_COMPLETE, http_pool[0].parse_state)`
+      * `Assert false (answer_has("Transfer-Encoding"))`
+      * `Assert equal (g_no_body_code == 205, answer_has("Content-Length: 0\r\n"))`
+      * `Assert greater than (4, len)`
+      * `Assert equal memory ("\r\n\r\n", tcp_captured() + len - 4u, 4u)`
+      * `Assert false (answer_has("body"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_6_1_an_http10_client_gets_no_chunks</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has("HTTP/1.1 200 OK\r\n"))`
+      * `Assert true (answer_has("Connection: close\r\n"))`
+      * `Assert true (answer_has("\r\n\r\nx"))`
+      * `Assert false (answer_has("Transfer-Encoding"))`
+      * `Assert false (answer_has("Content-Length"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -2774,6 +2790,14 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
       * `Assert true (handshake_gets(ASK, "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n"))`
       * `Assert false (handshake_gets(ASK, "Sec-WebSocket-Protocol"))`
       * `Assert false (handshake_gets(ASK, "Sec-WebSocket-Extensions"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_websocket_opens_with_two_connection_fields</b></summary>
+
+    * **Assertions**:
+      * `Assert true (handshake_gets(TWO, "HTTP/1.1 101 Switching Protocols\r\n"))`
+      * `Assert true (handshake_gets(NONE, "HTTP/1.1 400 Bad Request\r\n"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -17440,7 +17464,7 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_edge_fetch (23 tests)</b></summary>
+<summary><b>test_edge_fetch (24 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_fetch_content_length</b></summary>
@@ -17604,6 +17628,14 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
       * `Assert false (edge_fetcher_ok3)`
       * `Assert false (edge_fetcher_ok4)`
       * `Assert false (edge_fetcher_ok5)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_coding_decides_before_the_length</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_FALSE(`
+      * `TEST_ASSERT_TRUE(resp_whole("HTTP/1.1 200 OK\r\nContent-Length: 300\r\nTransfer-Encoding: chunked\r\n\r\n"`
   </details>
 
   <details style="margin-left: 20px;">
@@ -24488,7 +24520,7 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_h2_server (33 tests)</b></summary>
+<summary><b>test_h2_server (34 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_h2s_minimal_request_is_accepted</b> &mdash; <i>RFC 9113 sec 5.1.1: a client MUST use odd-numbered stream identifiers and 0 cannot establish a stream.</i></summary>
@@ -24691,6 +24723,18 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_h2s_a_client_that_waits_gets_a_continue</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_http_continue_due(&http_pool[0]))`
+      * `Assert true (SINK.interim(0, HEAD_100, EMBED_SIZEOF(HEAD_100) - 1u))`
+      * `Assert equal int (1, out_count(H2_HEADERS, EMBED_NULL))`
+      * `Assert equal uint (3u, http_pool[0].body_len)`
+      * `Assert true (SINK.head(0, HEAD_200, EMBED_SIZEOF(HEAD_200) - 1u, EMBED_TRUE))`
+      * `Assert equal int (2, out_count(H2_HEADERS, EMBED_NULL))`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_h2s_the_room_of_a_response_has_two_bounds</b></summary>
 
     * **Assertions**:
@@ -24754,7 +24798,7 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_h3_conn (36 tests)</b></summary>
+<summary><b>test_h3_conn (37 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_request_dispatch_and_response</b></summary>
@@ -24940,6 +24984,21 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
 
     * **Assertions**:
       * `Assert equal int (0, g_requests)`
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_that_waits_gets_a_continue</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string ("", status_on(0))`
+      * `Assert equal string (i == 0u ? "100" : "", status_on(0))`
+      * `Assert equal int (0, g_requests)`
+      * `Assert equal uint (before, find_stream(&g_qc, 0)->tx_have)`
+      * `Assert equal int (1, g_requests)`
+      * `Assert equal uint (3u, g_body_len)`
+      * `Assert true (answer(g_h3_b, 0, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n", "ok", 2u))`
+      * `Assert greater than (before, find_stream(&g_qc, 0)->tx_have)`
       * `Assert false (g_qc.close_queued)`
   </details>
 
@@ -27365,7 +27424,7 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_http_client (26 tests)</b></summary>
+<summary><b>test_http_client (29 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_target_uri_split</b> &mdash; <i>an explicit port overrides the scheme default</i></summary>
@@ -27533,11 +27592,15 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_short_body_is_clamped_to_what_arrived</b> &mdash; <i>a Content-Length of zero frames an empty body even with octets in the buffer</i></summary>
+    <summary><b>test_a_short_body_is_clamped_to_what_arrived</b> &mdash; <i>The close ends a body with no length.</i></summary>
 
-    * **Objective**: a Content-Length of zero frames an empty body even with octets in the buffer
+    * **Objective**: The close ends a body with no length.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);`
+      * `Assert true (HttpClientV.incomplete)`
+      * `Assert false (HttpClientV.incomplete)`
+      * `Assert false (HttpClientV.incomplete)`
+      * `Assert true (HttpClientV.incomplete)`
       * `TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);`
   </details>
 
@@ -27552,10 +27615,15 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_short_chunked_body_keeps_what_arrived</b></summary>
+    <summary><b>test_a_short_chunked_body_keeps_what_arrived</b> &mdash; <i>RFC 9112 sec 9.8: a TLS connection that ends with no close_notify can hide the end of the body.</i></summary>
 
+    * **Objective**: RFC 9112 sec 9.8: a TLS connection that ends with no close_notify can hide the end of the body.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_INT32_MESSAGE(200, HttpClientV.status, CUT[i][0]);`
+      * `Assert true message (HttpClientV.incomplete, CUT[i][0])`
+      * `TEST_ASSERT_EQUAL_INT32_MESSAGE((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status, CUT[i][0]);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);`
+      * `Assert false (HttpClientV.incomplete)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -27635,6 +27703,29 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_a_folded_field_is_one_field</b> &mdash; <i>The line behind a fold is no field of its own, and a body can start with a space.</i></summary>
+
+    * **Objective**: The line behind a fold is no field of its own, and a body can start with a space.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_two_lengths_that_differ_are_an_error</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, HttpClientV.body_len);`
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, HttpClientV.status);`
+      * `TEST_ASSERT_EQUAL_INT32(200, HttpClientV.status);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_last_line_has_the_final_coding</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_the_last_coding_after_each_separator</b></summary>
 
   </details>
@@ -27659,6 +27750,7 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_INT32(200, get(ORIGIN "/a?b=1"));`
       * `TEST_ASSERT_EQUAL_size_t(5u, HttpClientV.body_len);`
+      * `Assert false (HttpClientV.incomplete)`
       * `Assert equal memory ("hello", HttpClientV.body, 5u)`
       * `Assert true (sent("GET /a?b=1 HTTP/1.1\r\nHost: 192.0.2.2:8080\r\n"))`
       * `Assert false (sent("Content-Length"))`
@@ -27732,6 +27824,7 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_INT32(200, get(ORIGIN "/"));`
       * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_HTTP_CLIENT_BUF_SIZE - (EMBED_SIZEOF(HEAD) - 1u), HttpClientV.body_len);`
+      * `Assert true (HttpClientV.incomplete)`
   </details>
 
 </details>
@@ -28215,7 +28308,7 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_http_parser (35 tests)</b></summary>
+<summary><b>test_http_parser (39 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9112_2_1_message_grammar</b> &mdash; <i>The message requires the empty line.</i></summary>
@@ -28300,6 +28393,16 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_3_2_the_value_of_a_host_field</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT_MESSAGE(CASES[i].good ? PARSE_COMPLETE : PARSE_ERROR,`
+      * `Assert equal int (PARSE_COMPLETE, feed("GET http://a.example/ HTTP/1.1\r\nHost: a b\r\n\r\n")->parse_state)`
+      * `Assert equal string ("a.example", http_pool[0].headers[0].val)`
+      * `Assert equal int (PARSE_ERROR, feed("GET http://a\"b/ HTTP/1.1\r\nHost: a\r\n\r\n")->parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_rfc9112_7_1_1_the_dropped_octets_have_a_limit</b></summary>
 
     * **Assertions**:
@@ -28325,6 +28428,14 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
       * `Assert equal int (PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding:\r\n"))`
       * `TEST_ASSERT_EQUAL_INT(`
       * `Assert equal int (PARSE_ERROR, state_of_fields("1.0", "Transfer-Encoding: chunked\r\n"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9110_10_1_1_the_continue_is_due_once</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (CASES[i].due, protocore_http_continue_due(r), CASES[i].raw)`
+      * `Assert false message (protocore_http_continue_due(r), CASES[i].raw)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -28374,10 +28485,25 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `Assert equal int (HTTP_11, feed("GET / HTTP/1.1\r\n\r\n")->version)`
       * `Assert equal int (HTTP_10, feed("GET / HTTP/1.0\r\n\r\n")->version)`
-      * `Assert equal int (HTTP_UNKNOWN, feed("GET / http/1.1\r\n\r\n")->version)`
-      * `Assert equal int (HTTP_UNKNOWN, feed("GET / HTTP/2.0\r\n\r\n")->version)`
-      * `Assert equal int (HTTP_UNKNOWN, feed("GET / HTTP/1.2\r\n\r\n")->version)`
-      * `Assert equal int (HTTP_UNKNOWN, feed("GET / GARBAGE\r\n\r\n")->version)`
+      * `Assert equal int message (PARSE_ERROR, feed_more(r, "\r\n\r\n")->parse_state, BAD[i])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9110_6_2_the_version_of_a_request</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal int (HTTP_11, r->version)`
+      * `Assert equal int (PARSE_BAD_VERSION, feed("GET / HTTP/2.0\r\n\r\n")->parse_state)`
+      * `Assert equal int (PARSE_BAD_VERSION, feed("GET / HTTP/0.9\r\n\r\n")->parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_9_6_the_options_of_each_connection_field</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PARSE_COMPLETE, feed_more(r, "\r\n")->parse_state)`
+      * `TEST_ASSERT_EQUAL_HEX8_MESSAGE(CASES[i].options, r->connection_options, CASES[i].fields);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -28878,7 +29004,7 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_https_e2e (16 tests)</b></summary>
+<summary><b>test_https_e2e (17 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_request_in_one_large_record_gets_its_answer</b> &mdash; <i>The connection stays, and a second request on it gets its answer too</i></summary>
@@ -28903,6 +29029,18 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
       * `Assert equal uint (4u, g_calls)`
       * `Assert equal uint (6u, g_calls)`
       * `TEST_ASSERT_EQUAL_size_t(4u, g_body_length);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_that_waits_gets_a_continue</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, g_calls)`
+      * `Assert true (reply_has("HTTP/1.1 100 Continue\r\n\r\n"))`
+      * `Assert equal uint (1u, g_calls)`
+      * `TEST_ASSERT_EQUAL_size_t(5u, g_body_length);`
+      * `Assert true (reply_has("HTTP/1.1 200"))`
+      * `Assert false (reply_has("HTTP/1.1 100"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -35215,7 +35353,7 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_keepalive (12 tests)</b></summary>
+<summary><b>test_keepalive (13 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_http11_default_keeps_alive</b></summary>
@@ -35280,6 +35418,13 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `Assert equal (2, handler_calls)`
       * `Assert equal (CONN_ACTIVE, (ConnState)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_behind_a_close_gets_no_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (1, handler_calls)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -57209,7 +57354,7 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_response (11 tests)</b></summary>
+<summary><b>test_response (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_sink_gets_the_whole_answer</b></summary>
@@ -57226,6 +57371,14 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
       * `Assert equal int (200, g_status)`
       * `Assert equal int (3, g_logged)`
       * `Assert equal int (PARSE_METHOD, (int)http_pool[0].parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_sink_with_no_interim_call_gets_no_head</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, g_taken.heads)`
+      * `Assert equal uint (1u, g_taken.heads)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -82454,7 +82607,7 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ws_client_session (25 tests)</b></summary>
+<summary><b>test_ws_client_session (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_request_and_the_answer_open_the_connection</b></summary>
@@ -82477,6 +82630,13 @@ A full directory of all **7237 test cases**, in **380** test suite directories. 
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_subprotocol_that_the_client_offered</b></summary>
+
+    * **Assertions**:
+      * `Assert true (connects())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_folded_field_opens_the_connection</b></summary>
 
     * **Assertions**:
       * `Assert true (connects())`
