@@ -587,7 +587,6 @@ src/network_drivers/presentation/http/sse/sse.c:sse_append_lines caller
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_frame caller
 src/network_drivers/presentation/presentation.c:protocore_http_conn_has_token packet
 src/network_drivers/presentation/presentation.c:protocore_http_conn_parse packet
-src/network_drivers/presentation/presentation.c:tls_data packet
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:drive_handshake packet
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:flight_transmit rows
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.c:process_ack rows
@@ -1051,6 +1050,7 @@ src/shared/utf8/utf8.c:utf8_take constant
 [open]
 src/network_drivers/datalink/rsn/rsn.c:protocore_rsn_password
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_parse
+src/network_drivers/presentation/presentation.c:protocore_http_conn_parse
 src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_pkt_recv
 src/network_drivers/presentation/telnet/telnet.c:protocore_telnet_rx
 src/network_drivers/session/session.c:protocore_session_tick

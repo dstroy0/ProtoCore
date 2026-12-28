@@ -68,9 +68,9 @@ CI does that each night. A loop that no test enters has no check.
 
 | What                         | Count |
 | ---------------------------- | ----- |
-| Entries of the library       | 2872  |
+| Entries of the library       | 2873  |
 | With a formula               | 2846  |
-| Open                         | 26    |
+| Open                         | 27    |
 | Ceilings that a person wrote | 447   |
 
 | Class of a loop | Loops of `src/` |
@@ -79,7 +79,7 @@ CI does that each night. A loop that no test enters has no check.
 | `constant`      | 233             |
 | `clock`         | 7               |
 | `table`         | 20              |
-| `packet`        | 335             |
+| `packet`        | 334             |
 | `config`        | 31              |
 | `caller`        | 199             |
 | `rows`          | 47              |

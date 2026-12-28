@@ -1146,14 +1146,17 @@ void protocore_http_poll_slot(embed_u8 *work)
 
 #if PROTOCORE_ENABLE_KEEPALIVE
     // Keep-alive: after a response, a connection can already hold the next (pipelined) request in its ring buffer. No
-    // new EVT_DATA then starts a parse. Drain it here on each tick, and dispatch it. Skip TLS connections, because
-    // their ring holds ciphertext, and the session layer decrypts it.
+    // new EVT_DATA then starts a parse. Drain it here on each tick, and dispatch it. A TLS connection holds that
+    // request in the record that it opened. Its handshake and its HTTP/2 frames run on the events alone.
     ConnPoolV.slot = i;
     ConnPool.active(protocore_conn_pool_span());
     embed_bool live = ConnPoolV.ok;
 #if PROTOCORE_ENABLE_TLS
     ConnPool.tls(protocore_conn_pool_span());
-    live = live && !ConnPoolV.ok;
+    live = live && (!ConnPoolV.ok || protocore_tls_established(i));
+#if PROTOCORE_ENABLE_HTTP2
+    live = live && !http_h2[i];
+#endif
 #endif
     if (live && http_pool[i].parse_state != PARSE_COMPLETE)
     {

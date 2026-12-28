@@ -139,6 +139,10 @@ void protocore_http_conn_conn_open(const embed_u8 *work)
     protocore_http_conn_reset(work);
 }
 
+#if PROTOCORE_ENABLE_TLS
+static void tls_data(embed_u8 slot);
+#endif
+
 // True when the parser takes no more bytes for this request.
 static embed_bool parse_ended(const HttpReq *req)
 {
@@ -156,6 +160,16 @@ void protocore_http_conn_parse(embed_u8 *work)
     {
         return;
     }
+
+#if PROTOCORE_ENABLE_TLS
+    ConnPoolV.slot = HttpConnV.slot;
+    ConnPool.tls(protocore_conn_pool_span());
+    if (ConnPoolV.ok)
+    {
+        tls_data(HttpConnV.slot); // the ring of this connection has ciphertext
+        return;
+    }
+#endif
 
 #if PROTOCORE_ENABLE_WEBSOCKET
     // After a connection upgrades to WebSocket, its bytes are WS frames, and not HTTP. A separate pump drives the WS
@@ -287,19 +301,20 @@ static void tls_data(embed_u8 slot)
     }
 #endif
 
+    // A request that is whole waits for its answer. The octets behind it are the next request (RFC 9112 sec 9.3.2), and
+    // they stay in the TLS connection until the parser is ready for them.
+    HttpReq *const req = &http_pool[slot];
     embed_u8 buf[256];
-    int n;
-    while ((n = protocore_tls_read(slot, buf, EMBED_SIZEOF(buf))) > 0)
+    int n = 0;
+    while (!parse_ended(req) && (n = protocore_tls_read(slot, buf, EMBED_SIZEOF(buf))) > 0)
     {
-        HttpReq *req = &http_pool[slot];
-        for (int i = 0; i < n; i++)
+        int fed = 0;
+        while (fed < n && !parse_ended(req))
         {
-            if (parse_ended(req))
-            {
-                break; // terminal state - let handle() dispatch before reading more
-            }
-            HttpParser.feed(protocore_http_parser_span(), req, buf[i]);
+            HttpParser.feed(protocore_http_parser_span(), req, buf[fed]);
+            fed++;
         }
+        protocore_tls_unread(slot, (embed_word)(n - fed)); // explicit cast: the count is zero or more
     }
     if (n < 0)
     {
@@ -323,15 +338,6 @@ static void http_evt_accept(embed_u8 slot)
 }
 static void http_evt_data(embed_u8 slot)
 {
-#if PROTOCORE_ENABLE_TLS
-    ConnPoolV.slot = slot;
-    ConnPool.tls(protocore_conn_pool_span());
-    if (ConnPoolV.ok)
-    {
-        tls_data(slot);
-        return;
-    }
-#endif
     HttpConnV.slot = slot;
     protocore_http_conn_parse(protocore_http_conn_span()); // a no-op after a WebSocket upgrade (see parse)
 }

@@ -398,6 +398,14 @@ embed_bool protocore_tls_established(embed_u8 slot);
 int protocore_tls_read(embed_u8 slot, embed_u8 *buf, embed_word len);
 
 /**
+ * @brief Give back the last @p count octets of the last read on @p slot. The next read returns them again.
+ *
+ * A record can hold the end of one message and the start of the next one. A caller that stops at the end of the first
+ * message gives the rest back. @p count is the result of that read or less.
+ */
+void protocore_tls_unread(embed_u8 slot, embed_word count);
+
+/**
  * @brief Seal @p len bytes into application records on @p slot and put them on the wire.
  *
  * All the bytes go out, or none of them. A send with too little room seals nothing, and the caller can send the same

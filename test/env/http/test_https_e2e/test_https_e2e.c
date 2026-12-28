@@ -272,6 +272,38 @@ void test_a_request_in_one_large_record_gets_its_answer(void)
     TEST_ASSERT_TRUE(reply_has("hello from https"));
 }
 
+// RFC 9112 sec 9.3.2: a client "MAY 'pipeline' its requests (i.e., send multiple requests without waiting for each
+// response)", and the server "MUST send the corresponding responses in the same order that the requests were received."
+// The requests share one record, or a record ends in the middle of the second one.
+void test_requests_in_one_record_get_their_answers(void)
+{
+    static const char THREE[] = "POST /hello HTTP/1.1\r\nHost: a\r\nContent-Length: 2\r\n\r\nab"
+                                "POST /hello HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n"
+                                "3\r\ncde\r\n0\r\n\r\n"
+                                "POST /hello HTTP/1.1\r\nHost: a\r\nContent-Length: 4\r\n\r\nfghi";
+    https_connects();
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, THREE, EMBED_SIZEOF(THREE) - 1u);
+    static const embed_word lengths[] = {2u, 3u, 4u};
+    for (unsigned i = 0; i < 3u; i++)
+    {
+        g_reply_length = 0u;
+        pass();
+        client_reads();
+        TEST_ASSERT_EQUAL_UINT(i + 1u, g_calls);
+        TEST_ASSERT_EQUAL_size_t(lengths[i], g_body_length);
+        TEST_ASSERT_TRUE(reply_has("hello from https"));
+    }
+
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, THREE, 70u);
+    pass();
+    TEST_ASSERT_EQUAL_UINT(4u, g_calls);
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, THREE + 70, EMBED_SIZEOF(THREE) - 1u - 70u);
+    pass();
+    pass();
+    TEST_ASSERT_EQUAL_UINT(6u, g_calls);
+    TEST_ASSERT_EQUAL_size_t(4u, g_body_length);
+}
+
 // The clock of a target reads 0 at the start, and again at each wrap of its 32 bits. A connection that begins in that
 // millisecond gets its answer, and no 408 (RFC 9110 sec 15.5.9).
 void test_a_connection_at_a_clock_of_zero_gets_its_answer(void)

@@ -357,6 +357,16 @@ void test_a_record_larger_than_the_buffer_comes_in_parts(void)
     push(0, g_client_out, empty_len + next_len);
     TEST_ASSERT_EQUAL_INT(20, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
     TEST_ASSERT_EQUAL_MEMORY(request, got, 20u);
+
+    // The next read returns the octets that the caller gives back. A count past the start of the record gives nothing.
+    protocore_tls_unread(0, 21u);
+    protocore_tls_unread(MAX_CONNS, 1u);
+    TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
+    protocore_tls_unread(0, 8u);
+    TEST_ASSERT_EQUAL_INT(5, protocore_tls_read(0, got, 5u));
+    TEST_ASSERT_EQUAL_MEMORY(request + 12, got, 5u);
+    TEST_ASSERT_EQUAL_INT(3, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
+    TEST_ASSERT_EQUAL_MEMORY(request + 17, got, 3u);
     TEST_ASSERT_EQUAL_INT(0, protocore_tls_read(0, got, EMBED_SIZEOF(got)));
 
     TlsConnectionV.conn = &g_client;

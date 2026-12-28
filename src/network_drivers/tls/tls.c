@@ -550,6 +550,19 @@ int protocore_tls_read(embed_u8 slot, embed_u8 *buf, embed_word len)
     return (int)take;
 }
 
+void protocore_tls_unread(embed_u8 slot, embed_word count)
+{
+    embed_u8 *work = protocore_tls_span();
+    // The plaintext starts behind the header of its record. The count never goes back past that.
+    if (slot >= MAX_CONNS || TLS_CTX(work)->conn[slot].app_at < PROTOCORE_TLS_PLAINTEXT_HDR_LEN + count)
+    {
+        return;
+    }
+    TlsConn *const c = &TLS_CTX(work)->conn[slot];
+    c->app_at -= count;
+    c->app_left += count;
+}
+
 int protocore_tls_write(embed_u8 slot, const void *data, embed_word len)
 {
     embed_u8 *work = protocore_tls_span();
