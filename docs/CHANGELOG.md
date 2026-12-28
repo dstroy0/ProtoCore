@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`8483c78`](https://github.com/dstroy0/ProtoCore/commit/8483c78fb2bf8e928d4db5eb591b91e6ce2de3d4))
+- update CHANGELOG.md [skip ci] ([`524459d`](https://github.com/dstroy0/ProtoCore/commit/524459dc97360a424b99dcac73f457ac56fd8a66))
 - update CHANGELOG.md [skip ci] ([`dd5e23d`](https://github.com/dstroy0/ProtoCore/commit/dd5e23d9c2299e86504e5b0228702c05f4448d30))
 - update CHANGELOG.md [skip ci] ([`11892b1`](https://github.com/dstroy0/ProtoCore/commit/11892b1f415081318725cc9f28036859f11ee976))
 - update CHANGELOG.md [skip ci] ([`af44bbb`](https://github.com/dstroy0/ProtoCore/commit/af44bbb50b0dcb7c886f9106f633d2aa3553ba6f))
@@ -27,6 +29,12 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The HTTP clients unfold a header section, and one frame of the body holds for each response. ([`424f143`](https://github.com/dstroy0/ProtoCore/commit/424f14338181fe23369cdfb168f20464c854910d))
+- The HTTP client records a response that is not whole, and OAuth2 takes no token from one. ([`44fde28`](https://github.com/dstroy0/ProtoCore/commit/44fde286685582d13875ce44c630399ec2915e5f))
+- Fifteen more rules of RFC 9112 have their code and their case. ([`34ac290`](https://github.com/dstroy0/ProtoCore/commit/34ac2907b01f9153a9a2be3a09ad7587bfbfa651))
+- An answer whose status has no content has no body, and an HTTP/1.0 client gets the version of the server. ([`822e2a0`](https://github.com/dstroy0/ProtoCore/commit/822e2a09812ec2c263ee981aaed16d0366c8df32))
+- The HTTP server refuses a bad version and a bad Host value, and it reads each Connection field. ([`918b707`](https://github.com/dstroy0/ProtoCore/commit/918b707578db417c3778a10ddaa01e3dbe3562ed))
+- A client that expects a 100 (Continue) gets it before it sends its content, on each version of HTTP. ([`8e267c0`](https://github.com/dstroy0/ProtoCore/commit/8e267c02e1b19b8f929b4a67089c2f0123ca9fc8))
 - ProtoCore builds with idemIP 5261a16d. ([`4e8081d`](https://github.com/dstroy0/ProtoCore/commit/4e8081d218f3a86bc03bbf669ef6b4cdc9a4a620))
 - A request that comes behind another one in a TLS record gets its answer. ([`c62308b`](https://github.com/dstroy0/ProtoCore/commit/c62308b31614ca86e1ef449c9cf77e16e80a7958))
 - The HTTP server reads a chunked request body, and a request that is too long gets the status that RFC 9112 names. ([`9cfdec7`](https://github.com/dstroy0/ProtoCore/commit/9cfdec7b1bb99e0190f29b0cad448860b2b095f4))
@@ -58,6 +66,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`e2fab2f`](https://github.com/dstroy0/ProtoCore/commit/e2fab2f23bc1a3d0294726c6d964c1ff9f7f745a))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`b77f88a`](https://github.com/dstroy0/ProtoCore/commit/b77f88a3d0d64fc1068fc6228b7a035c12022d3a))
 - update the ESP32 build footprint table [skip ci] ([`21fe09b`](https://github.com/dstroy0/ProtoCore/commit/21fe09b483198908bae1a4c44a97fdedf8b51d09))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`a30fb40`](https://github.com/dstroy0/ProtoCore/commit/a30fb40cbdef3b4eaa0f370149155e82e1a8312c))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`438aa07`](https://github.com/dstroy0/ProtoCore/commit/438aa0793c58048e4d4a2c0f638a2d55d73fc5f8))
