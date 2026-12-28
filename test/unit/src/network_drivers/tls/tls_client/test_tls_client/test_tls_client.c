@@ -832,6 +832,7 @@ void test_a_wss_connection_to_a_server_with_another_key_fails(void)
     WsClientV.handshake =
         (WsHandshakeArgs){.host = SERVER, .port = SERVER_PORT, .resource_name = "/chat", .secure = EMBED_TRUE};
     protocore_net_host_on_wait = server_turn;
+    WsClientV.ok = EMBED_TRUE; // the call must write its own result
     WsClient.connect(protocore_ws_client_span());
     protocore_net_host_on_wait = EMBED_NULL;
     TEST_ASSERT_FALSE(WsClientV.ok);

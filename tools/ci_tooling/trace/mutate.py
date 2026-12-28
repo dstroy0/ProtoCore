@@ -31,6 +31,9 @@ from tools.ci_tooling.trace import matrix
 rfc, tracematrix = matrix.rfc, matrix.tracematrix
 import tracemutate  # noqa: E402  idemIP has it, and matrix puts its folder on the path
 
+sys.path.insert(0, os.path.join(matrix.ROOT, "tools", "ci_tooling", "build"))
+import gen_cmake  # noqa: E402  it writes test/CMakeLists.txt, and thus it has the names of the programs
+
 ENVIRONMENTS = os.path.join(matrix.ROOT, "test", "test_matrix.json")
 LINE = re.compile(r":(\w+):(PASS|FAIL|IGNORE)\b")
 SECONDS = 120
@@ -42,8 +45,8 @@ def programs():
         environments = json.load(handle)["envs"]
     out = {}
     for name, one in environments.items():
-        for test in one.get("tests", []):
-            out.setdefault(test.rsplit("/", 1)[-1], []).append(name)
+        for test, program in gen_cmake.target_names(name, one.get("tests", [])).items() if one.get("tests") else ():
+            out.setdefault(test.rsplit("/", 1)[-1], []).append(program)
     return out
 
 
@@ -60,12 +63,14 @@ class Build:
 
     def __init__(self, folder):
         self.folder = os.path.abspath(folder)
+        self.said = ""
 
     def make(self, program):
         """Whether the program builds."""
         done = subprocess.run(
             ["ninja", "-C", self.folder, "env/" + program], stdin=subprocess.DEVNULL, capture_output=True, check=False
         )
+        self.said = done.stdout.decode("utf-8", "replace")
         return done.returncode == 0
 
     def run(self, program):
@@ -98,7 +103,7 @@ class Faults:
         """Whether the program passes with no fault. It must, or a failure proves nothing."""
         if program not in self.whole:
             if not self.build.make(program):
-                raise SystemExit(f"{program} does not build with no fault")
+                raise SystemExit(f"{program} does not build with no fault:\n{self.build.said[-3000:]}")
             code, text = self.build.run(program)
             if code != 0:
                 raise SystemExit(f"{program} does not pass with no fault:\n{text[-800:]}")

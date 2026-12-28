@@ -117,6 +117,7 @@ void tearDown(void)
 static embed_bool connects(void)
 {
     protocore_net_host_on_wait = server_answers;
+    WsClientV.ok = EMBED_TRUE; // the call must write its own result
     WsClient.connect(work());
     protocore_net_host_on_wait = EMBED_NULL;
     return WsClientV.ok;
@@ -219,6 +220,7 @@ void test_an_answer_that_breaks_a_rule_opens_nothing(void)
         "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Protocol: chat\r\n\r\n",
         "x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n",
     };
+    TEST_ASSERT_TRUE_MESSAGE(connects(), "the correct answer opens the connection");
     for (embed_word index = 0; index < EMBED_SIZEOF(FIELDS) / EMBED_SIZEOF(FIELDS[0]); index++)
     {
         setUp();
@@ -248,9 +250,11 @@ void test_a_folded_field_opens_the_connection(void)
 // proxy used returned an error, then the client MUST _Fail the WebSocket Connection_ and abort the connection attempt."
 void test_a_server_that_does_not_answer(void)
 {
+    WsClientV.ok = EMBED_TRUE; // the call must write its own result
     WsClient.connect(work());
     TEST_ASSERT_FALSE(WsClientV.ok);
     host_peer_syn_answer(SERVER_PORT, HOST_PEER_SYN_REFUSE);
+    WsClientV.ok = EMBED_TRUE;
     WsClient.connect(work());
     TEST_ASSERT_FALSE(WsClientV.ok);
 }
@@ -527,9 +531,6 @@ void test_a_message_past_the_buffer_ends_the_connection(void)
 
 // RFC 6455 sec 5.5.1: "If an endpoint receives a Close frame and did not previously send a Close frame, the endpoint
 // MUST send a Close frame in response."
-//
-// RFC 6455 sec 5.5.1: "After both sending and receiving a Close message, an endpoint considers the WebSocket connection
-// closed and MUST close the underlying TCP connection."
 void test_a_close_frame_gets_its_code_back(void)
 {
     session_up();
@@ -658,6 +659,9 @@ void test_the_client_closes_after_the_server(void)
 }
 
 // The server never closes. RFC 6455 sec 7.1.1 then lets the client close "after a reasonable amount of time".
+//
+// RFC 6455 sec 5.5.1: "After both sending and receiving a Close message, an endpoint considers the WebSocket connection
+// closed and MUST close the underlying TCP connection."
 void test_a_server_that_does_not_close_is_closed_after_the_wait(void)
 {
     session_up();

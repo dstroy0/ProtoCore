@@ -3105,6 +3105,13 @@ void test_ws_send_api_inactive_error_state_and_dead_slot(void)
     WsConn *ws = WsV.found;
     TEST_ASSERT_NOT_NULL(ws);
 
+    // An open connection sends both types. Thus the silence below comes from the state.
+    tcp_capture_reset();
+    ws_send_text(ws->ws_id, "yes");
+    TEST_ASSERT_EQUAL_size_t(5, tcp_captured_len());
+    ws_send_binary(ws->ws_id, (const embed_u8 *)"x", 1);
+    TEST_ASSERT_EQUAL_size_t(8, tcp_captured_len());
+
     tcp_capture_reset();
     ws_send_binary(1, (const embed_u8 *)"x", 1);
     ws_disconnect(1);

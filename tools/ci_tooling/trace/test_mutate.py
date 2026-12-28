@@ -7,6 +7,7 @@ Usage: python tools/ci_tooling/trace/test_mutate.py
 """
 
 import os
+import re
 import sys
 import unittest
 
@@ -22,7 +23,7 @@ class Pretend:
     """A build that needs no compiler. A case fails when the source has its function empty."""
 
     def __init__(self, strong, breaks=False):
-        self.strong, self.breaks = strong, breaks
+        self.strong, self.breaks, self.said = strong, breaks, ""
         self.path = os.path.join(mutate.matrix.ROOT, *ITEM.split(":")[0].split("/"))
         with open(self.path, encoding="utf-8", newline="") as handle:
             self.whole = handle.read()
@@ -50,6 +51,13 @@ def found(build, cases=("suite.test_one",)):
 
 
 class Mutate(unittest.TestCase):
+    def test_each_program_is_a_target_of_the_build(self):
+        with open(os.path.join(ROOT, "test", "CMakeLists.txt"), encoding="utf-8") as handle:
+            targets = set(re.findall(r"(?m)^protocore_env\((\w+)", handle.read()))
+        named = {program for programs in mutate.programs().values() for program in programs}
+        self.assertTrue(named)
+        self.assertEqual(set(), named - targets)
+
     def test_a_strong_case_finds_the_fault(self):
         build = Pretend(strong=True)
         self.assertEqual({"suite.test_one"}, found(build, ("suite.test_one", "suite.test_two")))
