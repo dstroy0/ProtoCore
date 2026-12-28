@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`11892b1`](https://github.com/dstroy0/ProtoCore/commit/11892b1f415081318725cc9f28036859f11ee976))
 - update CHANGELOG.md [skip ci] ([`af44bbb`](https://github.com/dstroy0/ProtoCore/commit/af44bbb50b0dcb7c886f9106f633d2aa3553ba6f))
 - update CHANGELOG.md [skip ci] ([`49b9532`](https://github.com/dstroy0/ProtoCore/commit/49b9532de7690c120a78b87f37f9b86bfad78dfe))
 - update test report + coverage [skip ci] ([`a968f23`](https://github.com/dstroy0/ProtoCore/commit/a968f23a3cd54d54d66e3c512ed81facb03d5f76))
@@ -25,6 +26,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The HTTP server reads a chunked request body, and a request that is too long gets the status that RFC 9112 names. ([`9cfdec7`](https://github.com/dstroy0/ProtoCore/commit/9cfdec7b1bb99e0190f29b0cad448860b2b095f4))
 - A TLS server presents the certificates of the CAs between its own certificate and the root. ([`521abc5`](https://github.com/dstroy0/ProtoCore/commit/521abc54ed460d21e9a4b3f391ebd2141a074b23))
 - Fifteen more rules of RFC 6455 have their code and their case. ([`e258c4e`](https://github.com/dstroy0/ProtoCore/commit/e258c4ece8d861a37a44f3f91b146d91d1b06fca))
 - A browser opens a WebSocket on a board with a small header table, and set_ws_origin refuses the pages of other sites. ([`1caa5cf`](https://github.com/dstroy0/ProtoCore/commit/1caa5cf72635eec4e97a4941aa5b01b9025a1375))
@@ -53,6 +55,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`438aa07`](https://github.com/dstroy0/ProtoCore/commit/438aa0793c58048e4d4a2c0f638a2d55d73fc5f8))
 - update the ESP32 build footprint table [skip ci] ([`1ae8198`](https://github.com/dstroy0/ProtoCore/commit/1ae8198ea9d9eae46be62ea1f1514359b89d3e6a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`d5e2d26`](https://github.com/dstroy0/ProtoCore/commit/d5e2d26899bfb156b4bce56b1970ab0a82db64ee))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`b901b05`](https://github.com/dstroy0/ProtoCore/commit/b901b05bc0917c8cdea05fb82e0ef7d576cab314))
