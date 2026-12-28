@@ -193,7 +193,7 @@ The native test matrix has **426 environments**, one for each feature. [`harness
 | `native_forwarded_trust` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_FORWARDED_TRUST=1` | `unit/src/server/security/forwarded_trust/test_forwarded_trust` | Trusted-reverse-proxy forwarded-client resolver (server/security/forwarded_trust). |
 | `native_ftp` | `PROTOCORE_ENABLE_FTP=1` | `unit/src/services/file_transfer/ftp/test_ftp` | FTP client wire codec (services/file_transfer/ftp, RFC 959 + RFC 2428). |
 | `native_ftp_session` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_FTP_SESSION=1`, `PROTOCORE_ENABLE_FTP=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/services/file_transfer/ftp/test_ftp_session` | The FTP client session (services/file_transfer/ftp/ftp_session.c): the stepped store over a real TCP client. |
-| `native_fuzz_messages` | `PROTOCORE_ENABLE_COAP=1`, `PROTOCORE_ENABLE_COAP_BLOCK=1`, `PROTOCORE_COAP_BLOCK_SZX_MAX=2`, `PROTOCORE_COAP_BLOCK1_MAX=128`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_DNS_SERVER=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_HTTP2=1`, `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_X509=1` | `env/fuzz/test_fuzz_messages` | The parsers that read the octets of a peer, with changed seeds as input. |
+| `native_fuzz_messages` | `PROTOCORE_ENABLE_COAP=1`, `PROTOCORE_ENABLE_COAP_BLOCK=1`, `PROTOCORE_COAP_BLOCK_SZX_MAX=2`, `PROTOCORE_COAP_BLOCK1_MAX=128`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_DNS_SERVER=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_HTTP2=1`, `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_ENABLE_MQTT_SN=1`, `PROTOCORE_ENABLE_SNMP=1`, `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `MAX_TLS_CONNS=2`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_PQC_KEX=1` | `env/fuzz/test_fuzz_messages` | The parsers that read the octets of a peer, with changed seeds as input. |
 | `native_gateway` | `PROTOCORE_ENABLE_GATEWAY=1`, `PROTOCORE_GW_MAX_PORTS=4` | `unit/src/server/net/gateway/test_gateway` | Radio / wireless gateway bridge (server/net/gateway), v5 southbound-to-northbound. |
 | `native_gnss_nmea0183` | `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/nmea0183/test_nmea0183` | NMEA 0183 sentence codec (services/timing_position/nmea0183). |
 | `native_gnss_ntrip_caster` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/gnss/ntrip_caster/test_ntrip_caster` | NTRIP caster protocol codec (services/timing_position/gnss/ntrip_caster). |
@@ -2831,10 +2831,13 @@ A full directory of all **7255 test cases**, in **381** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_ws_send_api_inactive_error_state_and_dead_slot</b></summary>
+    <summary><b>test_ws_send_api_inactive_error_state_and_dead_slot</b> &mdash; <i>An open connection sends both types.</i></summary>
 
+    * **Objective**: An open connection sends both types.
     * **Assertions**:
       * `Assert not null (ws)`
+      * `TEST_ASSERT_EQUAL_size_t(5, tcp_captured_len());`
+      * `TEST_ASSERT_EQUAL_size_t(8, tcp_captured_len());`
       * `TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());`
       * `TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());`
       * `TEST_ASSERT_EQUAL_size_t(0, tcp_captured_len());`
@@ -82642,6 +82645,7 @@ A full directory of all **7255 test cases**, in **381** test suite directories. 
     <summary><b>test_an_answer_that_breaks_a_rule_opens_nothing</b></summary>
 
     * **Assertions**:
+      * `Assert true message (connects(), "the correct answer opens the connection")`
       * `Assert false message (connects(), FIELDS[index])`
       * `Assert false (WsClientV.ok)`
   </details>

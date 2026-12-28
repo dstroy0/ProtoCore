@@ -2076,7 +2076,17 @@
         "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
         "-DPROTOCORE_ENABLE_HTTP2=1",
         "-DPROTOCORE_ENABLE_HTTP3=1",
-        "-DPROTOCORE_ENABLE_X509=1"
+        "-DPROTOCORE_ENABLE_X509=1",
+        "-DPROTOCORE_ENABLE_JSON=1",
+        "-DPROTOCORE_ENABLE_MQTT=1",
+        "-DPROTOCORE_ENABLE_MQTT_SN=1",
+        "-DPROTOCORE_ENABLE_SNMP=1",
+        "-DPROTOCORE_ENABLE_TLS=1",
+        "-DPROTOCORE_ENABLE_TLS_CLIENT=1",
+        "-DMAX_TLS_CONNS=2",
+        "-DPROTOCORE_ENABLE_TLS_RPK=1",
+        "-DPROTOCORE_ENABLE_TLS_RESUMPTION=1",
+        "-DPROTOCORE_ENABLE_PQC_KEX=1"
       ],
       "src": [
         "+<server/core/worker/worker.c>",
@@ -2109,7 +2119,24 @@
         "+<network_drivers/transport/tcp/protocol/protocol.c>",
         "+<network_drivers/transport/tcp/tcp.c>",
         "+<network_drivers/application/dns/dial/dial.c>",
-        "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>"
+        "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
+        "+<network_drivers/presentation/codec/json/json.c>",
+        "+<network_drivers/presentation/http/http2/h2_frame/h2_frame.c>",
+        "+<network_drivers/presentation/http/http3/quic_frame/quic_frame.c>",
+        "+<network_drivers/presentation/http/http3/quic_packet/quic_packet.c>",
+        "+<network_drivers/presentation/http/http3/quic_tp/quic_tp.c>",
+        "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
+        "+<network_drivers/tls/handshake/handshake.c>",
+        "+<network_drivers/tls/record/record.c>",
+        "+<network_drivers/tls/key_schedule/key_schedule.c>",
+        "+<crypto/x509/x509_verify/x509_verify.c>",
+        "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
+        "+<services/iot/mqtt/mqtt/mqtt.c>",
+        "+<services/iot/mqtt/mqtt_sn/mqtt_sn.c>",
+        "+<services/net/snmp/snmp_agent/snmp_agent.c>",
+        "+<services/net/snmp/snmp_ber/snmp_ber.c>",
+        "+<shared/utf8/utf8.c>"
       ],
       "tests": [
         "env/fuzz/test_fuzz_messages"
