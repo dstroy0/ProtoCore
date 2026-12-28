@@ -757,7 +757,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7197 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7203 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -38004,7 +38004,7 @@ A full directory of all **7197 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_mdns_service (23 tests)</b></summary>
+<summary><b>test_mdns_service (27 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_begin_joins_the_rfc6762_group</b></summary>
@@ -38198,6 +38198,54 @@ A full directory of all **7197 test cases**, in **380** test suite directories. 
       * `Assert true (init_wifi_physical("net", "key"))`
       * `TEST_ASSERT_EQUAL_UINT16_MESSAGE(whole, answer_count(d), ROWS[i].name);`
       * `TEST_ASSERT_EQUAL_size_t(12u + (embed_word)whole * ROWS[i].octets, d->len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_simple_resolver_gets_a_conventional_unicast_answer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(LEGACY_PORT, d->dst_port);`
+      * `TEST_ASSERT_EQUAL_UINT16(MDNS_PORT, d->src_port);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(QUERIER, d->addr, 4u);`
+      * `TEST_ASSERT_EQUAL_HEX8(0xBEu, d->data[0]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0xEFu, d->data[1]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x85u, d->data[2]); // QR, AA and the RD of the query`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00u, d->data[3]);`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, d->data[5]);`
+      * `TEST_ASSERT_EQUAL_UINT16(1u, answer_count(d));`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(q + 12, d->data + 12, n - 12u);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_simple_resolver_gets_no_cache_flush_bit_and_a_short_ttl</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(2u, answer_count(d));`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00u, d->data[off + 2u]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x01u, d->data[off + 3u]);`
+      * `TEST_ASSERT_EQUAL_UINT32(10u, ttl);`
+      * `TEST_ASSERT_EQUAL_size_t(d->len, off);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_group_gets_its_own_form_again</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT16(MDNS_PORT, d->dst_port);`
+      * `TEST_ASSERT_EQUAL_UINT8(224u, d->addr[0]);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, d->data[0]);`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, d->data[5]);`
+      * `Assert true (answer_at(d, 0, &record))`
+      * `TEST_ASSERT_EQUAL_HEX16(0x8001u, record.cls);`
+      * `TEST_ASSERT_GREATER_THAN_UINT32(10u, record.ttl);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_cut_answer_to_a_simple_resolver_says_so</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_LESS_THAN_UINT16(count, answer_count(d));`
+      * `TEST_ASSERT_EQUAL_HEX8(0x02u, d->data[2] & 0x02u);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -82095,7 +82143,7 @@ A full directory of all **7197 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ws_client_session (23 tests)</b></summary>
+<summary><b>test_ws_client_session (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_request_and_the_answer_open_the_connection</b></summary>
@@ -82301,10 +82349,36 @@ A full directory of all **7197 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_the_client_closes</b></summary>
+    <summary><b>test_the_client_closes_after_the_server</b> &mdash; <i>The Close frame of the server gets no second answer, and this end still waits.</i></summary>
 
+    * **Objective**: The Close frame of the server gets no second answer, and this end still waits.
     * **Assertions**:
       * `Assert false (WsClientV.ok)`
+      * `Assert false message (WsClientV.ok, "no message goes out behind a Close frame")`
+      * `Assert false (SERVER_SENDS(0x88, 0x00))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
+      * `Assert false (host_peer_fin_seen(g_conn))`
+      * `Assert true (host_peer_fin_seen(g_conn) || host_peer_conn_to(SERVER_PORT) < 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_that_does_not_close_is_closed_after_the_wait</b></summary>
+
+    * **Assertions**:
+      * `Assert false (SERVER_SENDS(0x88, 0x00, 'x', 'y'))`
+      * `Assert false (host_peer_fin_seen(g_conn))`
+      * `Assert false (steps())`
+      * `Assert true (host_peer_fin_seen(g_conn) || host_peer_conn_to(SERVER_PORT) < 0)`
+      * `Assert false (WsClientV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_on_its_way_arrives_while_the_client_closes</b></summary>
+
+    * **Assertions**:
+      * `Assert false (SERVER_SENDS(0x81, 0x02, 'h', 'i', 0x88, 0x00))`
+      * `Assert equal uint (1u, g_messages)`
+      * `Assert equal memory ("hi", g_payload, 2u)`
   </details>
 
 </details>
