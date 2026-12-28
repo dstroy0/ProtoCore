@@ -169,9 +169,9 @@ static embed_bool zone_change(ZoneText *text, EspChange *out)
     if (zone_take(text, 'M'))
     {
         out->form = ESP_DAY_WEEK;
-        whole = (embed_bool)(zone_number(text, 1, 12, &out->month) && zone_take(text, '.') &&
-                             zone_number(text, 1, 5, &out->week) && zone_take(text, '.') &&
-                             zone_number(text, 0, 6, &out->day));
+        const embed_bool month = (embed_bool)(zone_number(text, 1, 12, &out->month) && zone_take(text, '.'));
+        const embed_bool week = (embed_bool)(month && zone_number(text, 1, 5, &out->week) && zone_take(text, '.'));
+        whole = (embed_bool)(week && zone_number(text, 0, 6, &out->day));
     }
     else if (zone_take(text, 'J'))
     {
@@ -216,8 +216,8 @@ static embed_bool zone_parse(ZoneText *text, EspZone *out)
         out->end = (EspChange){.form = ESP_DAY_WEEK, .month = 11, .week = 1, .day = 0, .second = 2 * ESP_HOUR_S};
         return EMBED_TRUE;
     }
-    return (embed_bool)(zone_take(text, ',') && zone_change(text, &out->start) && zone_take(text, ',') &&
-                        zone_change(text, &out->end) && text->at == text->end);
+    const embed_bool started = (embed_bool)(zone_take(text, ',') && zone_change(text, &out->start));
+    return (embed_bool)(started && zone_take(text, ',') && zone_change(text, &out->end) && text->at == text->end);
 }
 
 embed_bool protocore_esp_zone_read(const char *text, EspZone *out)

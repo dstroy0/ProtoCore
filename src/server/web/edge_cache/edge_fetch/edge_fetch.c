@@ -54,7 +54,7 @@ static embed_word head_end(const embed_u8 *b, embed_word n)
     for (;;)
     {
         const embed_word lf = line_feed_at(b, n, at);
-        if (lf + 2u >= n)
+        if (lf >= n || n - lf <= 2u)
         {
             return 0;
         }

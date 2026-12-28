@@ -485,11 +485,12 @@ static embed_bool dav_lock_norm(char *dst, embed_word cap, const char *path)
 }
 
 // True when the path of @p child_len characters at @p child is the path @p parent, or is under it. A path segment ends
-// at a '/'. Thus "/a" does not hold "/ab". Neither path is empty.
+// at a '/'. Thus "/a" does not hold "/ab". An empty path holds no path.
 static embed_bool dav_path_holds(const char *parent, embed_word parent_len, const char *child, embed_word child_len)
 {
-    if (parent_len > child_len || EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = parent, .other = child,
-                                             .cap = parent_len, .ci = EMBED_FALSE) != parent_len)
+    if (parent_len == 0u || parent_len > child_len ||
+        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = parent, .other = child, .cap = parent_len, .ci = EMBED_FALSE) !=
+            parent_len)
     {
         return EMBED_FALSE;
     }
@@ -512,7 +513,7 @@ static embed_bool dav_lock_covers(const DavLock *l, const char *path, embed_word
 // True when the root of lock @p l is the path of @p n characters at @p path, or is under it.
 static embed_bool dav_lock_is_under(const DavLock *l, const char *path, embed_word n)
 {
-    return (embed_bool)(n != 0u && dav_path_holds(path, n, l->path, dav_lock_len(l)));
+    return dav_path_holds(path, n, l->path, dav_lock_len(l));
 }
 
 // True when the If header has the token of lock @p l as a Coded-URL (RFC 4918 sec 10.4.2).

@@ -425,7 +425,7 @@ src/services/net/ws_client/ws_client.c:ws_end 6f59a8582fa7 29ec74624e3f
 src/services/net/ws_client/ws_client.c:ws_fail fef4c8adfb75 29ec74624e3f
 src/services/net/ws_client/ws_client.c:ws_handle_frame 6553bda4ad87 29b8dda5948d
 src/services/net/ws_client/ws_client.c:ws_header_error f28880e626a2 9ec1d6d61926
-src/services/net/ws_client/ws_client.c:ws_process_rx d127ba02127c 39313de4fc1b
+src/services/net/ws_client/ws_client.c:ws_process_rx 160fc0fe0c2e 39313de4fc1b
 src/services/net/ws_client/ws_client.c:ws_pump a9dde680f35d c568a03f106b
 src/services/net/ws_client/ws_client.c:ws_pump_plain 2ebf62c83707 c568a03f106b
 src/services/net/ws_client/ws_client.c:ws_send_close db8216085608 ae8e413a8500

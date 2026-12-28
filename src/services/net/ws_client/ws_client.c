@@ -1011,6 +1011,7 @@ static void ws_process_rx(embed_u8 *work)
         WsClientV.buf.in = hdr;
         WsClientV.buf.avail = avail;
         protocore_ws_client_parse_frame(work);
+        WsClientV.buf.in = EMBED_NULL; // the header array ends with this turn
         const embed_word consumed = WsClientV.frame.consumed;
         if (consumed == 0u)
         {

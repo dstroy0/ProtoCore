@@ -24,7 +24,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 OUT = os.path.join(ROOT, "test", "unit", "src", "network_drivers", "datalink", "rsn", "test_rsn", "rsn_vectors.h")
 
 NAME = b"ProtoCore test"
-PASSWORD = b"correct horse 42"  # NOSONAR(python:S2068): the public input of a test vector
+PASSWORD = b"correct horse 42"  # NOSONAR(S2068) the public input of a test vector
 STATION = bytes.fromhex("0200000000a1")
 POINT = bytes.fromhex("0200000000b2")
 SUITE = b"\x00\x0f\xac"
@@ -125,7 +125,7 @@ def pairwise_key(pmk):
     out = b""
     for count in range(3):
         block = b"Pairwise key expansion\0" + data + bytes([count])
-        out += hmac.new(pmk, block, hashlib.sha1).digest()  # NOSONAR(python:S4790): sec 12.7.1.2 names SHA-1
+        out += hmac.new(pmk, block, hashlib.sha1).digest()  # NOSONAR(S4790) sec 12.7.1.2 names SHA-1
     return out[:48]
 
 
@@ -156,7 +156,7 @@ def group_entry(index, key):
 
 def vectors():
     # IEEE Std 802.11-2020 sec J.4.1 sets the network name as the salt, and 4096 iterations
-    pmk = hashlib.pbkdf2_hmac("sha1", PASSWORD, NAME, 4096, 32)  # NOSONAR(python:S2053, python:S5344): sec J.4.1
+    pmk = hashlib.pbkdf2_hmac("sha1", PASSWORD, NAME, 4096, 32)  # NOSONAR(S2053, S5344) sec J.4.1
     keys = pairwise_key(pmk)
     confirm, encrypt = keys[:16], keys[16:32]
     third = key_data(POINT_ELEMENT, group_entry(1, GROUP_KEY))

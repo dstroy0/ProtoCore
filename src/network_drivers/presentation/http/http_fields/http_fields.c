@@ -75,13 +75,13 @@ static embed_bool value_ok(const char *value, embed_word len)
     {
         return EMBED_TRUE;
     }
+    const char first = value[0];
+    const char last = value[len - 1u];
     if (protocore_octet_find(value, len, 0x00u) != EMBED_NULL ||
         protocore_octet_find(value, len, 0x0Au) != EMBED_NULL || protocore_octet_find(value, len, 0x0Du) != EMBED_NULL)
     {
         return EMBED_FALSE;
     }
-    const char first = value[0];
-    const char last = value[len - 1u];
     return (embed_bool)(first != ' ' && first != '\t' && last != ' ' && last != '\t');
 }
 

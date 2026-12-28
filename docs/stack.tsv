@@ -194,12 +194,12 @@ src/network_drivers/application/upload_service/upload_service.c:protocore_upload
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_depth	424	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_dest_path	712	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_if_token	984	none
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_acquire	760	none
+src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_acquire	728	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_can_write	1000	none
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_drop	456	none
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_find	488	none
+src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_drop	376	none
+src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_find	440	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_init	8	none
-src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_of	552	none
+src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_of	504	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_refresh	440	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_release	424	none
 src/network_drivers/application/webdav/webdav.c:protocore_webdav_lock_sweep	8	none
