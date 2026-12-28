@@ -757,7 +757,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7226 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7236 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -2603,11 +2603,12 @@ A full directory of all **7226 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_transfer_encoding_on_semantic_ingress_is_501</b></summary>
+    <summary><b>test_the_transfer_codings_of_a_request</b></summary>
 
     * **Assertions**:
-      * `Assert false (handler_called)`
-      * `Assert not null (((char *)(embed_address)`
+      * `Assert equal string ("hello", g_body_seen)`
+      * `Assert equal string ("", g_body_seen)`
+      * `Assert not null (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured()`
   </details>
 
   <details style="margin-left: 20px;">
@@ -7667,10 +7668,12 @@ A full directory of all **7226 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_transfer_encoding_chunked_rejected</b></summary>
+    <summary><b>test_transfer_encoding_chunked_body</b></summary>
 
     * **Assertions**:
-      * `Assert equal (PARSE_ERROR, http_pool[0].parse_state)`
+      * `Assert equal (PARSE_COMPLETE, http_pool[0].parse_state)`
+      * `Assert equal (5, (int)http_pool[0].body_len)`
+      * `Assert equal memory ("hello", http_pool[0].body, 5)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -7681,9 +7684,11 @@ A full directory of all **7226 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_transfer_encoding_case_insensitive_rejected</b></summary>
+    <summary><b>test_transfer_encoding_name_has_no_case</b></summary>
 
     * **Assertions**:
+      * `Assert equal (PARSE_COMPLETE, http_pool[0].parse_state)`
+      * `Assert equal (0, (int)http_pool[0].body_len)`
       * `Assert equal (PARSE_ERROR, http_pool[0].parse_state)`
   </details>
 
@@ -25352,7 +25357,7 @@ A full directory of all **7226 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `Assert equal int (414, ask("GET", text, EMBED_NULL, EMBED_NULL, 0))`
       * `Assert equal int (414, ask("GET", text, EMBED_NULL, EMBED_NULL, 0))`
-      * `Assert equal int (400, ask("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "/x", EMBED_NULL, EMBED_NULL, 0))`
+      * `Assert equal int (501, ask("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "/x", EMBED_NULL, EMBED_NULL, 0))`
       * `Assert equal int (413, ask("GET", "/x", EMBED_NULL, (const embed_u8 *)text, BODY_BUF_SIZE + 1u))`
       * `Assert equal int (413, ask("GET", "/x", large, EMBED_NULL, 0))`
       * `Assert false (g_empty_ran)`
@@ -28132,7 +28137,7 @@ A full directory of all **7226 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_http_ota (6 tests)</b></summary>
+<summary><b>test_http_ota (8 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_large_body_streams_to_completion</b></summary>
@@ -28164,6 +28169,26 @@ A full directory of all **7226 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_a_chunked_body_streams_to_the_sink</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (PARSE_COMPLETE, r.parse_state)`
+      * `Assert true (r.body_streaming)`
+      * `Assert equal uint (4500u, (unsigned)sent)`
+      * `Assert equal uint (4500u, (unsigned)g_total)`
+      * `Assert equal uint (4500u, (unsigned)r.content_length)`
+      * `TEST_ASSERT_EQUAL_UINT8('A' + (i % 26), g_capture[i]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_chunked_stream_has_a_limit</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (PARSE_ENTITY_TOO_LARGE, r.parse_state)`
+      * `Assert equal (PARSE_CHUNK_DATA, r.parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_no_hooks_large_body_is_413</b></summary>
 
     * **Assertions**:
@@ -28190,7 +28215,7 @@ A full directory of all **7226 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_http_parser (28 tests)</b></summary>
+<summary><b>test_http_parser (35 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9112_2_1_message_grammar</b> &mdash; <i>The message requires the empty line.</i></summary>
@@ -28232,6 +28257,92 @@ A full directory of all **7226 test cases**, in **380** test suite directories. 
       * `Assert equal int (PARSE_ERROR, r->parse_state)`
       * `Assert equal int (PARSE_ERROR, r->parse_state)`
       * `Assert equal int (PARSE_ERROR, r->parse_state)`
+      * `Assert equal int (PARSE_ERROR, r->parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_7_1_a_chunked_body</b> &mdash; <i>The body of two chunks.</i></summary>
+
+    * **Objective**: The body of two chunks.
+    * **Assertions**:
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal uint (15u, r->body_len)`
+      * `Assert equal uint (15u, r->content_length)`
+      * `Assert equal string ("hello, \r\nworld!", (const char *)r->body)`
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal string ("0123456789a", (const char *)r->body)`
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal uint (0u, r->body_len)`
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal string ("abcde", (const char *)r->body)`
+      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
+      * `Assert equal string ("z", (const char *)r->body)`
+      * `Assert null (HttpParser.get_header(protocore_http_parser_span(), r, "Authorization"))`
+      * `Assert equal uint (1u, (unsigned)r->header_count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_7_1_a_broken_chunk_is_an_error</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (PARSE_ERROR, feed_chunked(broken[i][0])->parse_state, broken[i][1])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_7_1_a_large_chunk_size_does_not_wrap</b> &mdash; <i>The chunks together must fit in the buffer.</i></summary>
+
+    * **Objective**: The chunks together must fit in the buffer.
+    * **Assertions**:
+      * `Assert equal int message (PARSE_ENTITY_TOO_LARGE, large->parse_state, sizes[i])`
+      * `Assert equal int (PARSE_CHUNK_SIZE, r->parse_state)`
+      * `Assert equal uint (BODY_BUF_SIZE, r->body_len)`
+      * `Assert equal int (PARSE_ENTITY_TOO_LARGE, r->parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_7_1_1_the_dropped_octets_have_a_limit</b></summary>
+
+    * **Assertions**:
+      * `Assert not equal int message (PARSE_ERROR, r->parse_state, starts[i])`
+      * `Assert equal int message (PARSE_ERROR, r->parse_state, starts[i])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_6_1_the_transfer_codings</b> &mdash; <i>"A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented)."</i></summary>
+
+    * **Objective**: "A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented)."
+    * **Assertions**:
+      * `Assert equal int (PARSE_CHUNK_SIZE, state_of_fields("1.1", "Transfer-Encoding: chunked\r\n"))`
+      * `Assert equal int (PARSE_CHUNK_SIZE, state_of_fields("1.1", "Transfer-Encoding: , chunked ,\r\n"))`
+      * `Assert equal int (PARSE_NOT_IMPLEMENTED, state_of_fields("1.1", "Transfer-Encoding: gzip, chunked\r\n"))`
+      * `TEST_ASSERT_EQUAL_INT(PARSE_NOT_IMPLEMENTED,`
+      * `Assert equal int (PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding: chunked, gzip\r\n"))`
+      * `Assert equal int (PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding: chunked, chunked\r\n"))`
+      * `TEST_ASSERT_EQUAL_INT(PARSE_ERROR,`
+      * `Assert equal int (PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding: chunked;a=b\r\n"))`
+      * `Assert equal int (PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding: chunked x\r\n"))`
+      * `Assert equal int (PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding: xchunked\r\n"))`
+      * `Assert equal int (PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding:\r\n"))`
+      * `TEST_ASSERT_EQUAL_INT(`
+      * `Assert equal int (PARSE_ERROR, state_of_fields("1.0", "Transfer-Encoding: chunked\r\n"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_2_2_an_empty_line_before_the_request</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PARSE_COMPLETE, feed("\r\n\r\nGET / HTTP/1.1\r\n\r\n")->parse_state)`
+      * `Assert equal string ("GET", http_pool[0].method)`
+      * `Assert equal int (PARSE_ERROR, feed("\rGET / HTTP/1.1\r\n\r\n")->parse_state)`
+      * `Assert equal int (PARSE_ERROR, feed("GE\r\nT / HTTP/1.1\r\n\r\n")->parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_3_a_long_target_and_a_long_method</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (extra == 0u ? PARSE_COMPLETE : PARSE_URI_TOO_LONG, r->parse_state)`
+      * `Assert equal int (PARSE_NOT_IMPLEMENTED, feed("LONGERTHANEACHMETHOD / HTTP/1.1\r\n\r\n")->parse_state)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -28533,8 +28644,6 @@ A full directory of all **7226 test cases**, in **380** test suite directories. 
       * `Assert equal string ("v", r->query_params[0].val)`
       * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
       * `TEST_ASSERT_EQUAL_UINT(QUERY_VAL_LEN - 1u,`
-      * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
-      * `Assert equal uint (MAX_QUERY_LEN - 1u, (unsigned)r->query_idx)`
       * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
       * `Assert equal uint (MAX_KEY_LEN - 1u, (unsigned)`
       * `Assert equal string ("v", r->headers[0].val)`
@@ -50250,7 +50359,7 @@ A full directory of all **7226 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_presentation (69 tests)</b></summary>
+<summary><b>test_presentation (70 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_fn_reset_sets_parse_state_to_method</b></summary>
@@ -50563,10 +50672,22 @@ A full directory of all **7226 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_overflow_method_sets_error</b></summary>
+    <summary><b>test_overflow_method_sets_501</b></summary>
 
     * **Assertions**:
-      * `Assert equal (PARSE_ERROR, http_pool[3].parse_state)`
+      * `Assert equal (PARSE_NOT_IMPLEMENTED, http_pool[3].parse_state)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_behind_a_chunked_body</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (PARSE_COMPLETE, http_pool[0].parse_state)`
+      * `Assert equal string ("abc", (const char *)http_pool[0].body)`
+      * `Assert equal (PARSE_COMPLETE, http_pool[0].parse_state)`
+      * `Assert equal string ("GET", http_pool[0].method)`
+      * `Assert equal string ("/b", http_pool[0].path)`
+      * `Assert equal uint (0u, http_pool[0].body_len)`
   </details>
 
   <details style="margin-left: 20px;">
