@@ -28,7 +28,7 @@ endif()
 
 # The entries of MMgr that test/support/mmgr_checked.c has.
 set(PROTOCORE_CHECKED_ENTRIES
-  mmgr_memor_cpy mmgr_memor_move_down mmgr_memor_move_up mmgr_memor_cmp mmgr_memor_chr mmgr_memor_set
+  mmgr_memor_cpy mmgr_memor_move_up mmgr_memor_cmp mmgr_memor_chr mmgr_memor_set
   mmgr_memor_run mmgr_memor_run_last
   mmgr_proxim_read mmgr_proxim_load16 mmgr_proxim_load32 mmgr_proxim_load64 mmgr_proxim_put16 mmgr_proxim_put32
   mmgr_proxim_put64 mmgr_proxim_load mmgr_proxim_put
