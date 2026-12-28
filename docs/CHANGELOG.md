@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`49b9532`](https://github.com/dstroy0/ProtoCore/commit/49b9532de7690c120a78b87f37f9b86bfad78dfe))
 - update test report + coverage [skip ci] ([`a968f23`](https://github.com/dstroy0/ProtoCore/commit/a968f23a3cd54d54d66e3c512ed81facb03d5f76))
 - update CHANGELOG.md [skip ci] ([`93044ff`](https://github.com/dstroy0/ProtoCore/commit/93044fffecb5fd26c8b2262a3c2b36cedd3aa536))
 - update CHANGELOG.md [skip ci] ([`73e9d9d`](https://github.com/dstroy0/ProtoCore/commit/73e9d9d621048f53eb8f9f9699ab83e986da754e))
@@ -23,6 +24,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Fifteen more rules of RFC 6455 have their code and their case. ([`e258c4e`](https://github.com/dstroy0/ProtoCore/commit/e258c4ece8d861a37a44f3f91b146d91d1b06fca))
 - A browser opens a WebSocket on a board with a small header table, and set_ws_origin refuses the pages of other sites. ([`1caa5cf`](https://github.com/dstroy0/ProtoCore/commit/1caa5cf72635eec4e97a4941aa5b01b9025a1375))
 - The alert of a TLS client is that of its last connection, and idemIP is at its current state. ([`4d913df`](https://github.com/dstroy0/ProtoCore/commit/4d913dfb3c53014aacd613cffaef9e7b4210494c))
 - The TLS client offers each signature scheme that it verifies, and it builds the path from a server certificate to the CA. ([`dc4d6f0`](https://github.com/dstroy0/ProtoCore/commit/dc4d6f0f6eab4cf9e11a517202d18f8f902789cd))
@@ -49,6 +51,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`b901b05`](https://github.com/dstroy0/ProtoCore/commit/b901b05bc0917c8cdea05fb82e0ef7d576cab314))
 - update the ESP32 build footprint table [skip ci] ([`9ef50ec`](https://github.com/dstroy0/ProtoCore/commit/9ef50ecfe491be036accf16183ce324753f12666))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`afdd173`](https://github.com/dstroy0/ProtoCore/commit/afdd1731faa1f2033df3204d0597310ac854707f))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`424c45e`](https://github.com/dstroy0/ProtoCore/commit/424c45e9f8b91e8aa75c766104d7fd79ed47198d))
