@@ -828,10 +828,11 @@ static void chunk_begin(HttpReq *p)
 // version gets 505 (sec 15.6.6).
 static void version_end(HttpReq *p)
 {
+    // The compare reads whole words. Thus the text that it takes is longer than the part that it compares.
     const embed_word name_len = EMBED_SIZEOF("HTTP/") - 1u;
     const char *const text = p->cur_val;
     if (p->current_token_idx != HTTP_VERSION_LEN || text[name_len + 1u] != '.' ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = "HTTP/", .bytes = name_len) != 0 ||
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = "HTTP/1.1", .bytes = name_len) != 0 ||
         !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = text, .at = name_len) ||
         !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = text, .at = name_len + 2u))
     {
