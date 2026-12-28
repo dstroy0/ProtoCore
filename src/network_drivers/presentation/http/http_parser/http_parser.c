@@ -518,6 +518,9 @@ embed_bool protocore_http_header_room(HttpReq *req, const char *name)
     return EMBED_FALSE;
 }
 
+// RFC 9112 sec 9.6: "A server that receives a "close" connection option MUST initiate closure of the connection (see
+// below) after it sends the final response to the request that contained the "close" connection option."
+//
 // Notes the options of one Connection field. RFC 9112 sec 9.6 needs the close option of each line. The scratch
 // can cut a list, and the option can be in the lost part. Thus such a connection closes.
 static void connection_options_read(HttpReq *p, embed_word len, embed_bool cut)
