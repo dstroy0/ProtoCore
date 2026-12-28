@@ -758,7 +758,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7258 test cases**, in **381** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7259 test cases**, in **381** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7537,7 +7537,7 @@ A full directory of all **7258 test cases**, in **381** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_coaps (7 tests)</b></summary>
+<summary><b>test_coaps (8 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_coap_over_dtls</b></summary>
@@ -7553,6 +7553,16 @@ A full directory of all **7258 test cases**, in **381** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(0x12, coap_resp[2]);`
       * `TEST_ASSERT_EQUAL_UINT8(0x34, coap_resp[3]);`
       * `Assert equal memory ("hi", coap_resp + info.pt_len - 2, 2)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_record_with_no_room_gets_no_answer</b> &mdash; <i>Room for no message, and then room for one message.</i></summary>
+
+    * **Objective**: Room for no message, and then room for one message.
+    * **Assertions**:
+      * `Assert not null (hog)`
+      * `Assert equal int (0, CoapsV.i32)`
+      * `Assert true (CoapsV.i32 > 0)`
   </details>
 
   <details style="margin-left: 20px;">
