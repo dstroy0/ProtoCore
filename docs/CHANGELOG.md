@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`9cbce15`](https://github.com/dstroy0/ProtoCore/commit/9cbce157600f73db6fe7c06c6de2c57eb9ffddde))
+- update CHANGELOG.md [skip ci] ([`af5c0f8`](https://github.com/dstroy0/ProtoCore/commit/af5c0f846ea43b2bc35b51fa7fc2170fd04c9f0c))
 - update CHANGELOG.md [skip ci] ([`0079149`](https://github.com/dstroy0/ProtoCore/commit/0079149712d8b07f659ed2be0771a7ce567cc0e5))
 - update CHANGELOG.md [skip ci] ([`757a293`](https://github.com/dstroy0/ProtoCore/commit/757a2930ca03a80b0b5f6b1e97bfc7208212bc38))
 - update CHANGELOG.md [skip ci] ([`1995451`](https://github.com/dstroy0/ProtoCore/commit/1995451663293dce5becf15a50b8462d9c81663c))
@@ -18,6 +20,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- A simple mDNS resolver gets a unicast answer, and the WebSocket client waits for the server to close the connection. ([`46e7170`](https://github.com/dstroy0/ProtoCore/commit/46e7170e471f718b8c7de25e207f06e76c4006ca))
+- The adapter has the new names of idemIP, and the dependencies are at their current state. ([`d42d4b0`](https://github.com/dstroy0/ProtoCore/commit/d42d4b0bfb8432162cebd190bed2173683fc01d3))
+- The HTTP, WebSocket, MQTT and mail clients use TLS 1.3, and a server that does not prove its identity gets no request. ([`e0dac28`](https://github.com/dstroy0/ProtoCore/commit/e0dac289b15ca8a3fe611bc9c683b38aa900030c))
 - The Windows driver builds on embedded_types 5.0, and the check of the samples and of the WCET table agree with the tree. ([`b5d36b0`](https://github.com/dstroy0/ProtoCore/commit/b5d36b07fb1b21ea9119a7e397386eb5d85b31ca))
 - The WCET table has the formulas of the code on MMgr 4.0 and embedded_types 5.0. ([`7731470`](https://github.com/dstroy0/ProtoCore/commit/7731470129fa2e67094e94a1121fa96f02423a90))
 - Each length that idemIP takes is an embed_word, and it runs on MMgr 4.0 and embedded_types 5.0. ([`9a52b20`](https://github.com/dstroy0/ProtoCore/commit/9a52b2074ad6dd028138da91ada9764a4bb81f58))
@@ -37,6 +42,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`9e713da`](https://github.com/dstroy0/ProtoCore/commit/9e713da141ecaee00a3a4aef959366ef20acc7d6))
 - update the ESP32 build footprint table [skip ci] ([`cd5f9cf`](https://github.com/dstroy0/ProtoCore/commit/cd5f9cfb274abb34e2b428195f19a6971bec8d84))
 - update the ESP32 build footprint table [skip ci] ([`d6f63f7`](https://github.com/dstroy0/ProtoCore/commit/d6f63f70409c35ab00a1623f86ddd4cf5a51954a))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e21c6ae`](https://github.com/dstroy0/ProtoCore/commit/e21c6ae31294f1ba9e65878f0692780acfdba898))
