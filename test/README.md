@@ -1919,7 +1919,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert true (hdr_end > 0)`
       * `Assert equal uint (EMBED_SIZEOF(body), (unsigned)(out_len - hdr_end))`
-      * `Assert equal int (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (out + hdr_end), .other = (body)`
+      * `Assert equal int (0, ((int)(protocore_octets_eq(out + hdr_end, body, EMBED_SIZEOF(body)) ? 0 : 1)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -3109,7 +3109,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
 
     * **Objective**: One result member.
     * **Assertions**:
-      * `Assert not equal (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (first.hash)`
+      * `TEST_ASSERT_NOT_EQUAL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -6441,7 +6441,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert true (cid >= 0)`
       * `Assert true (TcpClientV.ok)`
       * `TEST_ASSERT_EQUAL_size_t(16, n);`
-      * `TEST_ASSERT_EQUAL_INT(`
+      * `Assert equal int (0, ((int)(protocore_octets_eq("GET / HTTP/1.1\r\n", sent, 16) ? 0 : 1)))`
       * `Assert false (TcpClientV.ok)`
       * `Assert false (TcpClientV.ok)`
       * `TEST_ASSERT_EQUAL_size_t(16, n);`
@@ -6457,7 +6457,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_OK, protocore_net_host_deliver(p, body, (embed_u16)(EMBED_SIZEOF(body) - 1)))`
       * `TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(body) - 1, TcpClientV.n);`
       * `TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(body) - 1, got);`
-      * `Assert equal int (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (body), .other = (buf), .bytes = (got))))`
+      * `Assert equal int (0, ((int)(protocore_octets_eq(body, buf, got) ? 0 : 1)))`
       * `TEST_ASSERT_EQUAL_size_t(0, TcpClientV.n);`
   </details>
 
@@ -11203,7 +11203,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert true (put_s(key, "v2"))`
       * `TEST_ASSERT_EQUAL_UINT8(1, g_db.slots[j2].state);`
       * `TEST_ASSERT_EQUAL_UINT16(klen + 1, g_db.slots[j].key_len);`
-      * `Assert equal int (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_db.slots[j1].key)`
+      * `Assert equal int (0, ((int)(protocore_octets_eq(g_db.slots[j1].key, "collide-mE", klen) ? 0 : 1)))`
       * `Assert true (get_eq(key, "v2"))`
       * `TEST_ASSERT_EQUAL_UINT32(3, protocore_dbm_count(&g_db));`
   </details>
@@ -18401,7 +18401,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Objective**: The same IV under the same key and sequence number is deterministic.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT32((embed_u32)na, (embed_u32)nb);`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a + ct), .other = (b + ct), .bytes = (na - ct)))`
+      * `Assert true (((int)!protocore_octets_eq(a + ct, b + ct, na - ct)))`
       * `TEST_ASSERT_EQUAL_UINT32((embed_u32)na, (embed_u32)esp_n);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(a, again, na);`
   </details>
@@ -19430,8 +19430,8 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `Assert equal int (0, extension_n)`
       * `Assert equal int (0, extension_n)`
-      * `TEST_ASSERT_EQUAL_UINT32((embed_u32)alen, (embed_u32)blen); // same names, same total length`
-      * `TEST_ASSERT_NOT_EQUAL(`
+      * `TEST_ASSERT_EQUAL_UINT32((embed_u32)alen, (embed_u32)blen);                 // same names, same total length`
+      * `Assert not equal (0, ((int)(protocore_octets_eq(a, b, alen) ? 0 : 1)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -25851,8 +25851,8 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     <summary><b>test_short_and_null_lists_are_left_alone</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT(`
-      * `TEST_ASSERT_EQUAL_INT(`
+      * `Assert equal int (0, ((int)(protocore_octets_eq(&saved, &one, EMBED_SIZEOF(one)) ? 0 : 1)))`
+      * `Assert equal int (0, ((int)(protocore_octets_eq(&saved, &one, EMBED_SIZEOF(one)) ? 0 : 1)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -29757,7 +29757,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `Assert true (host_peer_ipv6_up(EMBED_NULL))`
       * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));`
-      * `TEST_ASSERT_NOT_EQUAL(`
+      * `Assert not equal (0, (protocore_octets_eq(link_local.bytes + 8, s_eui64, IDEMIP_IID_LEN) ? 0 : 1))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -32145,12 +32145,12 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert true (IkeV.ok)`
       * `Assert true (IkeV.ok)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(short_out, long_out, 32); // T1 is the same block either way`
-      * `TEST_ASSERT_TRUE(`
-      * `TEST_ASSERT_TRUE(`
+      * `Assert true (((int)!protocore_octets_eq(long_out, long_out + 32, 32)))`
+      * `Assert true (((int)!protocore_octets_eq(long_out + 32, long_out + 64, 32)))`
       * `Assert true (IkeV.ok)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32)))`
+      * `Assert true (((int)!protocore_octets_eq(short_out, other, 32)))`
       * `Assert true (IkeV.ok)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (short_out), .other = (other), .bytes = (32)))`
+      * `Assert true (((int)!protocore_octets_eq(short_out, other, 32)))`
       * `Assert false (IkeV.ok)`
       * `Assert false (IkeV.ok)`
       * `Assert false (IkeV.ok)`
@@ -32303,7 +32303,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 68, keys.sk_er, 36);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 104, keys.sk_pi, 32);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(stream + 136, keys.sk_pr, 32);`
-      * `Assert true (EMBED_CALL(memor.cmp, MemoriaCfg, .src = keys.sk_d, .other = old_sk_d, .bytes = 32u) != 0)`
+      * `Assert true (!protocore_octets_eq(keys.sk_d, old_sk_d, 32u))`
       * `Assert false (IkeV.ok)`
       * `Assert false (IkeV.ok)`
       * `Assert false (IkeV.ok)`
@@ -32898,12 +32898,12 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Objective**: A different initiator SPI.
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_size_t(20, digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 500, base));`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (20))) != 0)`
+      * `Assert true (((int)!protocore_octets_eq(base, other, 20)))`
+      * `Assert true (((int)!protocore_octets_eq(base, other, 20)))`
+      * `Assert true (((int)!protocore_octets_eq(base, other, 20)))`
+      * `Assert true (((int)!protocore_octets_eq(base, other, 20)))`
+      * `Assert true (((int)!protocore_octets_eq(base, other, 20)))`
+      * `Assert true (((int)!protocore_octets_eq(a, b, 20)))`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(base, other, 20);`
   </details>
 
@@ -35885,7 +35885,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXINIT, out[0]);`
       * `Assert true (ssh_sess[0].kex_active)`
       * `Assert true (phase_is(SSH_PHASE_KEXINIT))`
-      * `Assert true (EMBED_CALL(memor.cmp, MemoriaCfg, .src = before, .other = ssh_sess[0].ecdh_pk, .bytes = 32u) != 0)`
+      * `Assert true (!protocore_octets_eq(before, ssh_sess[0].ecdh_pk, 32u))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -43145,9 +43145,9 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
 
     * **Assertions**:
       * `Assert true (PhysicalV.ok)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (BEFORE), .other = (mac), .bytes = (6)))`
+      * `Assert true (((int)!protocore_octets_eq(BEFORE, mac, 6)))`
       * `Assert true (PhysicalV.ok)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (BEFORE), .other = (mac), .bytes = (6)))`
+      * `Assert true (((int)!protocore_octets_eq(BEFORE, mac, 6)))`
       * `Assert false (PhysicalV.ok)`
       * `Assert false (PhysicalV.ok)`
   </details>
@@ -44508,9 +44508,9 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert true (ntlm_ok)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, owf, EMBED_SIZEOF(WANT));`
       * `Assert true (ntlm_ok)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (WANT), .other = (lower_domain), .bytes = (16)))`
+      * `Assert true (((int)!protocore_octets_eq(WANT, lower_domain, 16)))`
       * `Assert true (ntlm_ok)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (WANT), .other = (no_domain), .bytes = (16))) != 0)`
+      * `Assert true (((int)!protocore_octets_eq(WANT, no_domain, 16)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -44518,8 +44518,8 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
 
     * **Objective**: MD4 of the empty string is a fixed value.
     * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (empty), .bytes = (16))) != 0)`
+      * `Assert true (((int)!protocore_octets_eq(a, b, 16)))`
+      * `Assert true (((int)!protocore_octets_eq(a, empty, 16)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -44540,7 +44540,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(84, ntlm_n);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(TIME, out + 24, 8); // 16 NTProofStr + 2 + 6 zeros`
       * `TEST_ASSERT_EQUAL_size_t(84, ntlm_n);`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (out), .other = (other), .bytes = (16))) != 0)`
+      * `Assert true (((int)!protocore_octets_eq(out, other, 16)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -44548,8 +44548,8 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
 
     * **Assertions**:
       * `Assert true (ntlm_ok)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16)))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(a + 16, b + 16, 68); // temp is identical: only the proof moved`
+      * `Assert true (((int)!protocore_octets_eq(a, b, 16)))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(a + 16, b + 16, 68);        // temp is identical: only the proof moved`
   </details>
 
   <details style="margin-left: 20px;">
@@ -44583,7 +44583,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `Assert true (ntlm_ok)`
       * `TEST_ASSERT_EQUAL_size_t(44, fl);`
-      * `TEST_ASSERT_TRUE(`
+      * `Assert true (((int)!protocore_octets_eq(plain_resp, flagged_resp, 16)))`
       * `TEST_ASSERT_EQUAL_size_t(0, ntlm_n); // no copy`
       * `TEST_ASSERT_EQUAL_size_t(0, ntlm_n); // no pair`
       * `TEST_ASSERT_EQUAL_size_t(0, ntlm_n);`
@@ -44604,9 +44604,9 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     <summary><b>test_mic_binds_the_key_and_every_message</b></summary>
 
     * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0)`
+      * `Assert true (((int)!protocore_octets_eq(a, b, 16)))`
+      * `Assert true (((int)!protocore_octets_eq(a, b, 16)))`
+      * `Assert true (((int)!protocore_octets_eq(a, b, 16)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -44638,7 +44638,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(upper, lower, EMBED_SIZEOF(upper));`
       * `Assert true (Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "\xC3\xBC", lower))`
       * `Assert true (Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "\xC3\x9C", upper))`
-      * `Assert true (EMBED_CALL(memor.cmp, MemoriaCfg, .src = lower, .other = upper, .bytes = EMBED_SIZEOF(upper))`
+      * `Assert true (!protocore_octets_eq(lower, upper, EMBED_SIZEOF(upper)))`
       * `Assert false (Ntlm.ntowfv2(ntlm_work, nt_hash, "\xFC", DOMAIN_NAME, lower))`
       * `Assert false (Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "\xFC", lower))`
       * `TEST_ASSERT_EQUAL_size_t(0u,`
@@ -46964,7 +46964,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(12, buf[0]);`
       * `Assert true (protocore_ua_r_variant(&r4, &got))`
       * `TEST_ASSERT_EQUAL_INT32(5, got.str_len);`
-      * `TEST_ASSERT_EQUAL_INT(0,`
+      * `Assert equal int (0, ((int)(protocore_octets_eq(got.str, "hello", 5) ? 0 : 1)))`
       * `Assert equal uint (1u, w.n)`
       * `TEST_ASSERT_EQUAL_HEX8(0, buf[0]);`
       * `Assert false (protocore_ua_r_variant(&r5, &got))`
@@ -49477,7 +49477,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `Assert true (PhysicalV.ok)`
       * `Assert true (PhysicalV.ok)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sta), .other = (out), .bytes = (6))) != 0)`
+      * `Assert true (((int)!protocore_octets_eq(sta, out, 6)))`
       * `TEST_ASSERT_EQUAL_HEX8(0x02, out[0] & 0x02u);`
       * `TEST_ASSERT_EQUAL_HEX8(0x00, out[0] & 0x01u);`
   </details>
@@ -54182,7 +54182,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `Assert equal uint (36u, retry_len)`
       * `Assert equal memory (retry + retry_len - 16, tag, 16)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (tag), .other = (tag2), .bytes = (16))) != 0)`
+      * `Assert true (((int)!protocore_octets_eq(tag, tag2, 16)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -55891,7 +55891,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX16(TYPES[i], a.ethertype);`
       * `TEST_ASSERT_EQUAL_HEX16(TYPES[i], b.ethertype);`
       * `Assert equal uint (a.payload_len, b.payload_len)`
-      * `Assert equal int (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a.payload), .other = (b.payload)`
+      * `Assert equal int (0, ((int)(protocore_octets_eq(a.payload, b.payload, a.payload_len) ? 0 : 1)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -56135,7 +56135,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Objective**: The frame holds no plaintext: the payload is not at its offset of an unencrypted packet (sec 6).
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_INT_MESSAGE(0,`
-      * `TEST_ASSERT_NOT_EQUAL_INT_MESSAGE(`
+      * `Assert not equal int message (0, (protocore_octets_eq(s_wire + 5, IGNORE, EMBED_SIZEOF(IGNORE)) ? 0 : 1)`
       * `Assert equal int message (0, client_reads(s_wire, first + second), MODES[k].name)`
       * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u, s_seen_count, MODES[k].name);`
       * `TEST_ASSERT_EQUAL_size_t_MESSAGE(EMBED_SIZEOF(IGNORE), s_seen_len, MODES[k].name);`
@@ -60794,7 +60794,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_NOT_EQUAL_UINT8(SERCOS_TEL_MDT, SERCOS_TEL_AT);`
       * `Assert equal uint (n, SercosV.n)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (mdt), .other = (at), .bytes = (n))) != 0)`
+      * `Assert true (((int)!protocore_octets_eq(mdt, at, n)))`
       * `Assert true (SercosV.ok)`
       * `TEST_ASSERT_EQUAL_HEX8(SERCOS_TEL_MDT, s.type);`
       * `Assert true (SercosV.ok)`
@@ -62319,7 +62319,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Objective**: Verification leaves the message as it found it.
     * **Assertions**:
       * `Assert true ((le32(msg + 16) & SMB2_FLAGS_SIGNED) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (msg + 48), .other = (plain + 48)`
+      * `Assert true (((int)!protocore_octets_eq(msg + 48, plain + 48, 16)))`
       * `Assert true (smb2_ok)`
       * `Assert true (smb2_ok)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(after, msg, EMBED_SIZEOF(after));`
@@ -62379,7 +62379,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(EMBED_SIZEOF(msg), le32(blob + 36));`
       * `TEST_ASSERT_EQUAL_UINT16(0x0001, le16(blob + 42)); // Flags: Encrypted`
       * `TEST_ASSERT_EQUAL_HEX64(0x0102030405060708ull, le64(blob + 44));`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (blob + PROTOCORE_SMB2_TRANSFORM_HDR_LEN)`
+      * `Assert true (((int)!protocore_octets_eq(blob + PROTOCORE_SMB2_TRANSFORM_HDR_LEN, msg, EMBED_SIZEOF(msg))))`
       * `TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(msg), m);`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(msg, back, EMBED_SIZEOF(msg));`
       * `TEST_ASSERT_EQUAL_size_t(0, smb2_n);`
@@ -62412,17 +62412,17 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `Assert true (smb2_ok)`
       * `Assert true (smb2_ok)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sign_311), .other = (sign_300), .bytes = (16)))`
+      * `Assert true (((int)!protocore_octets_eq(sign_311, sign_300, 16)))`
       * `Assert false (smb2_ok)`
       * `Assert false (smb2_ok)`
       * `Assert true (smb2_ok)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sign_311), .other = (tmp), .bytes = (16))) != 0)`
+      * `Assert true (((int)!protocore_octets_eq(sign_311, tmp, 16)))`
       * `Assert true (smb2_ok)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (c2s), .other = (s2c), .bytes = (16))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (c2s), .other = (sign_311), .bytes = (16))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (s2c), .other = (sign_311), .bytes = (16))) != 0)`
+      * `Assert true (((int)!protocore_octets_eq(c2s, s2c, 16)))`
+      * `Assert true (((int)!protocore_octets_eq(c2s, sign_311, 16)))`
+      * `Assert true (((int)!protocore_octets_eq(s2c, sign_311, 16)))`
       * `Assert true (smb2_ok)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (c2s), .other = (c2s256), .bytes = (16))) != 0)`
+      * `Assert true (((int)!protocore_octets_eq(c2s, c2s256, 16)))`
       * `Assert false (smb2_ok)`
       * `Assert false (smb2_ok)`
       * `Assert false (smb2_ok)`
@@ -65146,7 +65146,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
 
     * **Assertions**:
       * `Assert equal memory (msg, pt, n)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (msg), .other = (ct), .bytes = (n))) != 0)`
+      * `Assert true (((int)!protocore_octets_eq(msg, ct, n)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -71780,7 +71780,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_CH_SH_HASH, h, 32);`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_CH_SFIN_HASH, h, 32);`
-      * `TEST_ASSERT_NOT_EQUAL(`
+      * `Assert not equal (0, ((int)(protocore_octets_eq(ch, RFC8448_CH_SH_HASH, 32) ? 0 : 1)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -71809,7 +71809,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_FINISHED_KEY, g_ks.s + TLS13_KS_FINISHED_KEY, 32);`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_SERVER_VERIFY, verify, 32);`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_SERVER_VERIFY, RFC8448_FLIGHT + CV_END + 4, 32);`
-      * `TEST_ASSERT_NOT_EQUAL(`
+      * `Assert not equal (0, ((int)(protocore_octets_eq(other, RFC8448_SERVER_VERIFY, 32) ? 0 : 1)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -71827,7 +71827,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_C_HS, out, 32);`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_S_HS, out, 32);`
-      * `TEST_ASSERT_NOT_EQUAL(`
+      * `Assert not equal (0, ((int)(protocore_octets_eq(out, RFC8448_S_HS, 32) ? 0 : 1)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -71838,7 +71838,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert equal string ("tls13 ", TLS13_KDF.label_prefix)`
       * `Assert equal string ("dtls13", DTLS13_KDF.label_prefix)`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_S_HS, tls_out, 32);`
-      * `TEST_ASSERT_NOT_EQUAL(`
+      * `Assert not equal (0, ((int)(protocore_octets_eq(dtls_out, tls_out, 32) ? 0 : 1)))`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_EARLY, g_ks.s + TLS13_KS_EARLY, 32);`
   </details>
 
@@ -71847,9 +71847,9 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
 
     * **Objective**: The early secret is upstream of the (EC)DHE.
     * **Assertions**:
-      * `Assert not equal (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_HANDSHAKE)`
-      * `Assert not equal (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_CLIENT_HS)`
-      * `Assert not equal (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_SERVER_HS)`
+      * `Assert not equal (0, ((int)(protocore_octets_eq(g_ks.s + TLS13_KS_HANDSHAKE, RFC8448_HANDSHAKE, 32) ? 0 : 1)))`
+      * `Assert not equal (0, ((int)(protocore_octets_eq(g_ks.s + TLS13_KS_CLIENT_HS, RFC8448_C_HS, 32) ? 0 : 1)))`
+      * `Assert not equal (0, ((int)(protocore_octets_eq(g_ks.s + TLS13_KS_SERVER_HS, RFC8448_S_HS, 32) ? 0 : 1)))`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_EARLY, g_ks.s + TLS13_KS_EARLY, 32);`
   </details>
 
@@ -71857,10 +71857,10 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     <summary><b>test_client_and_server_secrets_differ_at_every_level</b></summary>
 
     * **Assertions**:
-      * `Assert not equal (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_CLIENT_HS)`
-      * `Assert not equal (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_CLIENT_AP)`
-      * `Assert not equal (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_CLIENT_HS)`
-      * `Assert not equal (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_HANDSHAKE)`
+      * `TEST_ASSERT_NOT_EQUAL(`
+      * `TEST_ASSERT_NOT_EQUAL(`
+      * `TEST_ASSERT_NOT_EQUAL(`
+      * `TEST_ASSERT_NOT_EQUAL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -71902,7 +71902,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     <summary><b>test_the_two_hashes_give_different_schedules</b></summary>
 
     * **Assertions**:
-      * `Assert not equal (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (early256)`
+      * `TEST_ASSERT_NOT_EQUAL(`
   </details>
 
 </details>
@@ -71973,7 +71973,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert equal uint (EMBED_SIZEOF(WANT), n)`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, out, EMBED_SIZEOF(WANT));`
       * `Assert equal uint (EMBED_SIZEOF(WANT), Tls13MsgV.n)`
-      * `TEST_ASSERT_NOT_EQUAL(`
+      * `Assert not equal (0, ((int)(protocore_octets_eq(cli, out, EMBED_SIZEOF(WANT)) ? 0 : 1)))`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, cli, 64);             // the pad is the same`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT + 97, cli + 97, 33);   // separator + hash are the same`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY("client", cli + 64 + 9, 6); // only the role word differs`
@@ -73973,7 +73973,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0x03, g_out[1]);`
       * `TEST_ASSERT_EQUAL_HEX8(0x03, g_out[2]);`
       * `Assert equal uint (n - PROTOCORE_TLS_PLAINTEXT_HDR_LEN, ((embed_word)g_out[3] << 8) | g_out[4])`
-      * `TEST_ASSERT_NOT_EQUAL(0,`
+      * `TEST_ASSERT_NOT_EQUAL(`
   </details>
 
   <details style="margin-left: 20px;">
@@ -74047,7 +74047,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     <summary><b>test_rederiving_restarts_the_sequence</b></summary>
 
     * **Assertions**:
-      * `Assert not equal (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (saved), .other = (g_out)`
+      * `TEST_ASSERT_NOT_EQUAL(`
       * `TEST_ASSERT_EQUAL_UINT64(0u, g_keys.seq);`
       * `Assert equal uint (first, again)`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(saved, g_out, first);`
@@ -74080,7 +74080,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `Assert false (unprotect(sealed384, n384, opened, EMBED_SIZEOF(opened), &info))`
       * `Assert false (unprotect(sealed256, n256, opened, EMBED_SIZEOF(opened), &info))`
-      * `Assert true (n384 != n256 || ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sealed384), .other = (sealed256)`
+      * `Assert true (n384 != n256 || ((int)!protocore_octets_eq(sealed384, sealed256, n384)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -75926,7 +75926,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, &seg1, PROTOCORE_NET_OK))`
       * `TEST_ASSERT_EQUAL_UINT32(4242, conn_pool[0].last_activity_ms);`
       * `Assert equal (5u, rx_used(&conn_pool[0]))`
-      * `Assert equal int (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ("abcde"), .other = (got), .bytes = (5))))`
+      * `Assert equal int (0, ((int)(protocore_octets_eq("abcde", got, 5) ? 0 : 1)))`
       * `Assert equal int (PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, &seg3, PROTOCORE_NET_OK))`
   </details>
 
@@ -77396,14 +77396,14 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert true (UdpListenerV.ok)`
       * `Assert equal int (1, g_calls)`
       * `Assert equal uint (5, (unsigned)sent_len())`
-      * `TEST_ASSERT_EQUAL_INT(`
+      * `Assert equal int (0, ((int)(protocore_octets_eq("reply", sent_bytes(), 5) ? 0 : 1)))`
       * `TEST_ASSERT_EQUAL_UINT16(5683, protocore_net_host_udp_at(protocore_net_host_udp_count() - 1)->dst_port);`
       * `Assert true (UdpClientV.ok)`
       * `Assert equal uint (7, (unsigned)sent_len())`
       * `TEST_ASSERT_EQUAL_UINT16(514, protocore_net_host_udp_at(protocore_net_host_udp_count() - 1)->dst_port);`
       * `Assert true (UdpListenerV.ok)`
       * `Assert equal uint (6, (unsigned)sent_len())`
-      * `TEST_ASSERT_EQUAL_INT(`
+      * `Assert equal int (0, ((int)(protocore_octets_eq("notify", sent_bytes(), 6) ? 0 : 1)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -80920,7 +80920,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     <summary><b>test_sha1_different_inputs_different_digests</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_NOT_EQUAL(`
+      * `Assert not equal (0, ((int)(protocore_octets_eq(d1, d2, IDEMIP_SHA1_LEN) ? 0 : 1)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -82668,7 +82668,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(16u, key_sent(first, raw, EMBED_SIZEOF(raw)));`
       * `Assert true (connects())`
       * `TEST_ASSERT_EQUAL_UINT32(16u, key_sent(second, raw, EMBED_SIZEOF(raw)));`
-      * `Assert true (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = second, .bytes = KEY_LENGTH) != 0)`
+      * `Assert true (!protocore_octets_eq(first, second, KEY_LENGTH))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -82706,7 +82706,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
     <summary><b>test_each_frame_has_a_new_mask</b></summary>
 
     * **Assertions**:
-      * `Assert true (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = (const embed_u8 *)tcp_captured()`
+      * `Assert true (!protocore_octets_eq(first, (const embed_u8 *)tcp_captured() + 2, EMBED_SIZEOF(first)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -82933,7 +82933,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert true (issuer_len <= EMBED_SIZEOF(issuer))`
       * `Assert true (parse(X509_CA_DER, EMBED_SIZEOF(X509_CA_DER)))`
       * `Assert equal uint (issuer_len, X509V.cert.subject.len)`
-      * `Assert equal int (0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (issuer), .other = (X509V.cert.subject.p)`
+      * `Assert equal int (0, ((int)(protocore_octets_eq(issuer, X509V.cert.subject.p, issuer_len) ? 0 : 1)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -83703,7 +83703,7 @@ A full directory of all **7253 test cases**, in **380** test suite directories. 
       * `Assert true (Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &sig_len))`
       * `Assert true (Xmss.remaining(0u) == before - 2u)`
       * `TEST_ASSERT_EQUAL_size_t(first_len, sig_len);`
-      * `Assert not equal (0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = g_sig, .bytes = sig_len))`
+      * `Assert not equal (0, (protocore_octets_eq(first, g_sig, sig_len) ? 0 : 1))`
       * `Assert true (Xmss.public_key(0u, g_pub, EMBED_SIZEOF(g_pub), &pub_len, &multi))`
       * `Assert true (Xmss.xmssmt_verify(g_work, g_pub, pub_len, kat->msg, kat->msg_len, first, first_len))`
       * `Assert true (Xmss.xmssmt_verify(g_work, g_pub, pub_len, kat->msg, kat->msg_len, g_sig, sig_len))`
