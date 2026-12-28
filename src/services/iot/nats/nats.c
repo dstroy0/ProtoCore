@@ -104,7 +104,7 @@ static void put_uint(Buf *b, embed_u64 v)
     for (embed_word at = b->pos + digits; at > b->pos; at--)
     {
         // Explicit cast narrows one decimal digit, which is 9 at most
-        b->p[at - 1u] = (embed_u8)('0' + (rest % 10u));
+        b->p[at - 1u] = (char)('0' + (char)(rest % 10u));
         rest /= 10u;
     }
     b->pos += digits;

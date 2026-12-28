@@ -662,10 +662,10 @@ void protocore_ptp_compute(const embed_u8 *work)
     {
         return;
     }
-    embed_i64 ms = t2 - t1; // master -> slave transit (+ offset)
-    embed_i64 sm = t4 - t3; // slave -> master transit (- offset)
-    out->offset_ns = (ms - sm) / 2;
-    out->delay_ns = (ms + sm) / 2;
+    embed_i64 master_slave = t2 - t1; // master -> slave transit (+ offset)
+    embed_i64 sm = t4 - t3;           // slave -> master transit (- offset)
+    out->offset_ns = (master_slave - sm) / 2;
+    out->delay_ns = (master_slave + sm) / 2;
 }
 
 void protocore_ptp_compute_link_delay(const embed_u8 *work)

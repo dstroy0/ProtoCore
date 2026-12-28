@@ -73,7 +73,7 @@ static embed_word cc_emit_uint(char *buf, embed_word cap, embed_word n, unsigned
     }
     for (int k = 0; k < ri; k++)
     {
-        buf[n + k] = rev[ri - 1 - k];
+        buf[n + (embed_word)k] = rev[ri - 1 - k];
     }
     return n + (embed_word)ri;
 }

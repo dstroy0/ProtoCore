@@ -26,7 +26,7 @@ static void put(mmgr_span *w, embed_u8 b)
 }
 
 // Write the low @p nbytes of @p val, big-endian (MessagePack is network order).
-static void put_be(mmgr_span *w, embed_u64 val, embed_i32 nbytes)
+static void put_be(mmgr_span *w, embed_u64 val, embed_word nbytes)
 {
     EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = w, .value = val, .bytes = nbytes);
 }

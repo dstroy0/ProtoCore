@@ -95,7 +95,7 @@ void protocore_sftp_rd_u64(const embed_u8 *work)
         return;
     }
     embed_u64 v = 0;
-    for (int i = 0; i < 8; i++)
+    for (embed_word i = 0u; i < 8u; i++)
     {
         v = (v << 8) | r->p[r->off + i];
     }

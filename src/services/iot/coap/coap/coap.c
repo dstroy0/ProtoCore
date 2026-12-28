@@ -1096,6 +1096,7 @@ static embed_bool same_token(const embed_u8 *work, const CoapObserver *o)
 // The entry belongs to this endpoint (RFC 7641 sec 4.1: the key of the list is client endpoint and Token).
 static embed_bool same_endpoint(const embed_u8 *work, const CoapObserver *o)
 {
+    (void)work;
     return o->port == CoapV.exchange.src_port && text_eq(o->ip, CoapV.exchange.src_ip, EMBED_SIZEOF(o->ip));
 }
 

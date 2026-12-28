@@ -289,7 +289,7 @@ void protocore_sdi12_parse_measure(const embed_u8 *work)
     }
     for (int i = 1; i <= 3; i++)
     {
-        if (!EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = resp, .at = i))
+        if (!EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = resp, .at = (embed_word)i))
         {
             Sdi12V.ok = EMBED_FALSE;
             return;

@@ -281,7 +281,7 @@ void protocore_s7comm_read_next_item(const embed_u8 *work)
     embed_word bytes;
     if (out->transport_size == S7_DTS_BIT || out->transport_size == S7_DTS_BYTE || out->transport_size == S7_DTS_INT)
     {
-        bytes = (raw_len + 7) / 8;
+        bytes = ((embed_word)raw_len + 7u) / 8u;
     }
     else
     {

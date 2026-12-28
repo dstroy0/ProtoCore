@@ -17,7 +17,6 @@
 // Both arms of the gate below format the HTTP Date header. Thus the formatter and the borrow its
 // entry takes sit above the gate and not inside one arm.
 #include "shared/http_date/http_date.h" // HttpDate.format - the shared IMF-fixdate formatter
-static embed_u8 http_date_work[16];     // the borrow an entry takes; HttpDate never reads it
 
 #if PROTOCORE_ENABLE_NTP
 

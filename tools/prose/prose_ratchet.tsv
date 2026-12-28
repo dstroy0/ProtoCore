@@ -532,7 +532,7 @@ src/services/timing_position/nmea2000/nmea2000.h	15
 src/services/timing_position/ubx/ubx.h	12
 src/services/transportation/j2735/j2735.c	1
 src/services/transportation/j2735/j2735.h	5
-src/services/transportation/nema_ts2/nema_ts2.h	3
+src/services/transportation/nema_ts2/nema_ts2.h	2
 src/services/transportation/ntcip/ntcip.c	1
 src/services/transportation/ntcip/ntcip.h	5
 src/services/transportation/ocit/ocit.h	4

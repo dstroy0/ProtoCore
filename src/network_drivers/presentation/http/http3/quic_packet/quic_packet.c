@@ -88,7 +88,8 @@ embed_word protocore_quic_packet_build_long_header(const embed_u8 *work, embed_u
     {
         return 0;
     }
-    embed_word need = 1 + 4 + 1 + dcid_len + 1 + scid_len;
+    // The first octet, the version, and one length for each Connection ID take 7 octets.
+    embed_word need = 7u + (embed_word)dcid_len + (embed_word)scid_len;
     if (need > cap)
     {
         return 0;
@@ -138,7 +139,7 @@ embed_word protocore_quic_packet_build_version_negotiation(const embed_u8 *work,
     {
         return 0;
     }
-    embed_word need = 1 + 4 + 1 + dcid_len + 1 + scid_len + nversions * 4;
+    embed_word need = 7u + (embed_word)dcid_len + (embed_word)scid_len + nversions * 4u;
     if (need > cap)
     {
         return 0;

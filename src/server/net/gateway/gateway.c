@@ -70,7 +70,7 @@ EMBED_STATIC_ASSERT(
 
 // The one time source (server/clock/clock.h). A caller that needs to drive the rate window - a
 // test stepping it - installs its own clock with protocore_set_clock(), which governs every module.
-static embed_u32 gw_now()
+static embed_u32 gw_now(void)
 {
     Clock.millis(Clock.internal); // take a reading; Clock.ms is where the last one landed
     return Clock.ms;

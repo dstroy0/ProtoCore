@@ -253,7 +253,7 @@ void protocore_udp_telemetry_field_float(embed_u8 *work)
     char num[32];
     embed_word b = 0;
     b = EMBED_CALL(verba_fractio.fixed, VerbaFractioCfg, .out = num, .cap = EMBED_SIZEOF(num), .at = b,
-                   .real = (double)UdpTelemetryV.fields.f32, .decimals = (unsigned)UdpTelemetryV.fields.decimals);
+                   .real = (double)UdpTelemetryV.fields.f32, .decimals = (embed_u8)UdpTelemetryV.fields.decimals);
     num_finish(num, EMBED_SIZEOF(num), b);
     line_sep(work);
     line_append(work, UdpTelemetryV.fields.key ? UdpTelemetryV.fields.key : "");

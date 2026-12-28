@@ -32,10 +32,10 @@ embed_word protocore_iec104_build_i(embed_u8 *buf, embed_word cap, embed_u16 ns,
         return 0;
     }
     buf[0] = IEC_START_104;
-    buf[1] = (embed_u8)(4 + asdu_len);      // APDU length: 4 control octets + ASDU
-    buf[2] = (embed_u8)((ns << 1) & 0xFEu); // I-format: bit0 of octet 1 is 0
+    buf[1] = (embed_u8)(4 + asdu_len);                 // APDU length: 4 control octets + ASDU
+    buf[2] = (embed_u8)(((embed_u32)ns << 1) & 0xFEu); // I-format: bit0 of octet 1 is 0
     buf[3] = (embed_u8)((ns >> 7) & 0xFFu);
-    buf[4] = (embed_u8)((nr << 1) & 0xFEu);
+    buf[4] = (embed_u8)(((embed_u32)nr << 1) & 0xFEu);
     buf[5] = (embed_u8)((nr >> 7) & 0xFFu);
     if (asdu_len)
     {
@@ -54,7 +54,7 @@ embed_word protocore_iec104_build_s(embed_u8 *buf, embed_word cap, embed_u16 nr)
     buf[1] = 4;
     buf[2] = 0x01; // S-format
     buf[3] = 0x00;
-    buf[4] = (embed_u8)((nr << 1) & 0xFEu);
+    buf[4] = (embed_u8)(((embed_u32)nr << 1) & 0xFEu);
     buf[5] = (embed_u8)((nr >> 7) & 0xFFu);
     return IEC104_APCI_LEN;
 }

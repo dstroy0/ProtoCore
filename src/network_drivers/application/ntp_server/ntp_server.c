@@ -61,7 +61,7 @@ void protocore_ntp_server_build_response(const embed_u8 *work)
         return;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = PROTOCORE_NTP_PACKET_LEN);
-    out[0] = (embed_u8)((0u << 6) | (vn << 3) | reply_mode); // LI = 0 (in sync), VN echoed
+    out[0] = (embed_u8)((0u << 6) | ((embed_u32)vn << 3) | reply_mode); // LI = 0 (in sync), VN echoed
     out[1] = stratum;
     out[2] = req[2];         // poll interval: the request's, intact
     out[3] = (embed_u8)(-6); // precision: ~2^-6 s (16 ms), the clock's granularity

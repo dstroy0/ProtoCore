@@ -175,7 +175,7 @@ void protocore_lwm2m_tlv_write(embed_u8 *work)
         return;
     }
 
-    embed_word need = 1 + (id16 ? 2 : 1) + lenbytes + value_len;
+    embed_word need = 1u + (id16 ? 2u : 1u) + (embed_word)lenbytes + value_len;
     if (w->overflow || w->pos + need > w->cap)
     {
         w->overflow = EMBED_TRUE;

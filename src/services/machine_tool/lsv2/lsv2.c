@@ -55,10 +55,6 @@ embed_word protocore_lsv2_build(embed_u8 *buf, embed_word cap, const char *mnemo
     {
         return 0;
     }
-    if ((embed_u64)payload_len > 0xFFFFFFFFULL) // the length field is 32-bit
-    {
-        return 0;
-    }
     if (payload_len > cap - PROTOCORE_LSV2_HEADER_LEN)
     {
         return 0;

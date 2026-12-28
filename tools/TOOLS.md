@@ -138,6 +138,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `check_test_coverage.py`       |   | `--list --save`                |                              |
 | `check_test_matrix.py`         |   | `--baseline`                   |                              |
 | `check_version_sites.py`       |   |                                |                              |
+| `check_warnings.py`            |   |                                |                              |
 | `compile_examples.sh`          | W | `--remote`                     | arduino-cli, rsync, sed, ssh |
 | `prove_fuzz.py`                | W |                                |                              |
 | `prove_sanitizers.py`          | W |                                |                              |
@@ -150,6 +151,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `test_check_matrix_outputs.py` |   |                                |                              |
 | `test_check_secrets.py`        | W |                                | git                          |
 | `test_check_symbols.py`        | W |                                |                              |
+| `test_check_warnings.py`       | W |                                |                              |
 | `test_source_checks.py`        | W |                                |                              |
 
 `check_frame_specs.py` writes only under `--fix`. `compile_examples.sh` builds on a remote host. Every guard here is reachable as `harness.py ci check <name>`.

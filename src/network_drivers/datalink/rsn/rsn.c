@@ -161,7 +161,7 @@ embed_bool protocore_rsn_password(RsnLink *link, const char *password, const emb
             const embed_u8 low = rsn_digit(password[(2u * at) + 1u]);
             good = good && high < 16u && low < 16u;
             // Explicit cast narrows two digits, which fill one octet
-            pmk[at] = (embed_u8)((high << 4) | (low & 0x0Fu));
+            pmk[at] = (embed_u8)(((embed_u32)high << 4) | (low & 0x0Fu));
         }
         return good;
     }

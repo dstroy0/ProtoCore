@@ -785,7 +785,7 @@ embed_bool protocore_h3_cert(const embed_u8 *cert_der, embed_word cert_len, cons
  * Aborts all active connections, closes the listener, frees the event queue, and resets all HTTP parser entries. The
  * WiFi and TCP/IP stack stay active. Call begin() or restart() to bring the server back up.
  */
-void stop();
+void stop(void);
 
 /**
  * @brief Hard-reset all connections and re-open all registered listeners.
@@ -1066,7 +1066,7 @@ embed_bool set_cache_control_swr(embed_u32 max_age_s, embed_u32 swr_s);
  * push from `loop()`, e.g. an SSE broadcast on a timer, runs concurrently with the worker. Use protocore_defer_slot()
  * for such a push.
  */
-void handle();
+void handle(void);
 
 /**
  * @brief Run exactly one service iteration for worker @p worker_id (the body

@@ -279,7 +279,7 @@ static void mdns_mem_bind(embed_u8 *work)
 /** @brief Service @p i, over the borrow that holds the table. */
 static MdnsSvc *mdns_svc(embed_u8 *work, embed_word i)
 {
-    return &((MdnsSvc *)MDNS_SERVICE_CTX(work)->svc.buf)[i];
+    return &((MdnsSvc *)(void *)MDNS_SERVICE_CTX(work)->svc.buf)[i]; // the pool aligns the cell
 }
 
 /** @brief A borrowed span read as the dotted name it holds. */
@@ -560,7 +560,7 @@ static embed_word question_read(embed_u8 *work, const embed_u8 *data, embed_word
     }
     *qtype = (embed_u16)(((embed_u16)data[at] << 8) | data[at + 1]);
     // RFC 6762 sec 5.4: the top bit of the class asks for a unicast answer, and it is not a part of the class.
-    *qclass = (embed_u16)((((embed_u16)data[at + 2] << 8) | data[at + 3]) & 0x7FFFu);
+    *qclass = (embed_u16)((((embed_u32)data[at + 2] << 8) | data[at + 3]) & 0x7FFFu);
     return at + 4u;
 }
 

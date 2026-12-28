@@ -53,7 +53,7 @@ EMBED_BEGIN_DECLS
 /** @brief The Q queries that have a number, for @ref protocore_haas_mdc_build_q. The enum has no scope. Thus a value
  *  converts to the `embed_u16` command number without a cast. `?Q600` takes an argument, and thus it has its own call,
  *  @ref protocore_haas_mdc_build_var. */
-enum HaasQ : embed_u16 // NOSONAR(cpp:S3642): the call accepts each Haas command number, and no other enum is here
+enum HaasQ // NOSONAR(cpp:S3642): the call accepts each Haas command number, and no other enum is here
 {
     HAAS_Q_SERIAL = 100,         ///< machine serial number
     HAAS_Q_SOFTWARE = 101,       ///< control software version

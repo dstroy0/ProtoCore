@@ -407,7 +407,7 @@ embed_bool protocore_ssh_short_form(embed_u8 *out, const embed_u8 *msg, embed_wo
 /** @brief Reader shorthand: SSH_TRANSPORT->kexinit_parse(...). */
 #define SSH_TRANSPORT (&SshTransport)
 
-#if PROTOCORE_SSH_KEX_BENCH
+#ifdef PROTOCORE_SSH_KEX_BENCH
 // Wall-clock KEX bench (perf / FEATURE_PERFORMANCE). One owned context holds the two device-side compute spans of a key
 // exchange, in microseconds. The call ssh_kex_generate records the ephemeral-keygen span into last_kexgen_us. That is
 // one X25519 base multiply for a curve25519 KEX.

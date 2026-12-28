@@ -76,8 +76,8 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_J519_THRESHOLDS 20
 
 /** @brief Exact octet length of each packet (the parsers require these). */
-enum : embed_word // NOSONAR(cpp:S3642): anonymous table of exact wire lengths compared as bare embed_word in the
-                  // parsers; enum class would force a cast at every bound check
+enum // NOSONAR(cpp:S3642): anonymous table of exact wire lengths compared as bare embed_word in the
+     // parsers; enum class would force a cast at every bound check
 {
     PROTOCORE_J519_LEN_START = 8,    ///< PC -> robot Start.
     PROTOCORE_J519_LEN_MOTION = 64,  ///< PC -> robot Motion Command.
@@ -131,8 +131,8 @@ EMBED_ENUM_BYTE(J519ThresholdType,
 );
 
 /** @brief Robot Status `status` bit masks. */
-enum : embed_u8 // NOSONAR(cpp:S3642): anonymous bitmask constants OR'd/AND'd against a status octet; enum class forbids
-                // the bitwise use
+enum // NOSONAR(cpp:S3642): anonymous bitmask constants OR'd/AND'd against a status octet; enum class forbids
+     // the bitwise use
 {
     J519_STATUS_READY = 0x01,        ///< ready to accept motion commands.
     J519_STATUS_CMD_RECEIVED = 0x02, ///< a command was received.

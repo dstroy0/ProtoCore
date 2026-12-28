@@ -1524,10 +1524,10 @@ static embed_word fwd_skip_quoted(const char *s, embed_word n, embed_word i)
         {
             return n;
         }
-        const embed_word span = (embed_word)(dq - (s + at));
-        const char *bs = span ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = span, .other = "\\",
-                                           .other_cap = EMBED_SIZEOF("\\"), .ci = EMBED_FALSE)
-                              : EMBED_NULL;
+        const embed_word quoted = (embed_word)(dq - (s + at));
+        const char *bs = quoted ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = quoted, .other = "\\",
+                                             .other_cap = EMBED_SIZEOF("\\"), .ci = EMBED_FALSE)
+                                : EMBED_NULL;
         if (!bs)
         {
             return (embed_word)(dq - s) + 1u;
@@ -1550,10 +1550,10 @@ static embed_word fwd_split(const char *s, embed_word n, const char *stop)
         {
             return n;
         }
-        const embed_word span = (embed_word)(hit - (s + at));
-        const char *dq = span ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = span, .other = "\"",
-                                           .other_cap = EMBED_SIZEOF("\""), .ci = EMBED_FALSE)
-                              : EMBED_NULL;
+        const embed_word plain = (embed_word)(hit - (s + at));
+        const char *dq = plain ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s + at, .cap = plain, .other = "\"",
+                                            .other_cap = EMBED_SIZEOF("\""), .ci = EMBED_FALSE)
+                               : EMBED_NULL;
         if (!dq)
         {
             return (embed_word)(hit - s);

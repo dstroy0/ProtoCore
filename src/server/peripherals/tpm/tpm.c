@@ -278,7 +278,7 @@ static embed_bool tpm_status_write(TpmCtx *tpm, embed_u8 bits)
 // Read TPM_STS until the bits under selected_bits equal want, or until PROTOCORE_TPM_WAIT_MS ends.
 static embed_bool tpm_status_wait(TpmCtx *tpm, embed_u32 selected_bits, embed_u32 want)
 {
-    for (embed_u32 ms = 0u; ms <= PROTOCORE_TPM_WAIT_MS; ms++)
+    for (embed_u32 waited = 0u; waited <= PROTOCORE_TPM_WAIT_MS; waited++)
     {
         embed_u32 status = 0u;
         if (!tpm_status(tpm, &status))
@@ -297,7 +297,7 @@ static embed_bool tpm_status_wait(TpmCtx *tpm, embed_u32 selected_bits, embed_u3
 // Read TPM_STS until burstCount is not zero. The bits under selected_bits must equal want at that read.
 static embed_bool tpm_burst_wait(TpmCtx *tpm, embed_u32 selected_bits, embed_u32 want)
 {
-    for (embed_u32 ms = 0u; ms <= PROTOCORE_TPM_WAIT_MS; ms++)
+    for (embed_u32 waited = 0u; waited <= PROTOCORE_TPM_WAIT_MS; waited++)
     {
         embed_u32 status = 0u;
         if (!tpm_status(tpm, &status) || (status & selected_bits) != want)
@@ -316,7 +316,7 @@ static embed_bool tpm_burst_wait(TpmCtx *tpm, embed_u32 selected_bits, embed_u32
 // Read TPM_ACCESS until the bits under selected_bits equal want, or until PROTOCORE_TPM_WAIT_MS ends.
 static embed_bool tpm_access_wait(TpmCtx *tpm, embed_u8 selected_bits, embed_u8 want)
 {
-    for (embed_u32 ms = 0u; ms <= PROTOCORE_TPM_WAIT_MS; ms++)
+    for (embed_u32 waited = 0u; waited <= PROTOCORE_TPM_WAIT_MS; waited++)
     {
         embed_u8 access = 0u;
         if (!tpm_register_read(tpm, TPM_REG_ACCESS, &access, 1u))

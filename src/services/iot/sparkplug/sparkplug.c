@@ -26,7 +26,7 @@ EMBED_BEGIN_DECLS
 
 // Sparkplug 3.0.0 sec 4.1: the namespace element and the MQTT topic level separator that follows it.
 #define SPB_TOPIC_PREFIX SPB_NAMESPACE "/"
-#define SPB_TOPIC_PREFIX_LEN (EMBED_SIZEOF(SPB_TOPIC_PREFIX) - 1)
+#define SPB_TOPIC_PREFIX_LEN ((embed_word)EMBED_SIZEOF(SPB_TOPIC_PREFIX) - 1u)
 
 // Sparkplug 3.0.0 sec 6.4.1 Payload field numbers. uuid(4) and body(5) are not written.
 #define SPB_PAYLOAD_TIMESTAMP 1

@@ -31,7 +31,7 @@ static embed_bool put_segment(embed_u8 *out, embed_word *o, embed_word cap, embe
         return EMBED_FALSE;
     }
     // The casts narrow values below 256: the test above bounds the length.
-    out[*o] = (embed_u8)((delta << 4) | (head == 1u ? len : 13u));
+    out[*o] = (embed_u8)(((embed_u32)delta << 4) | (head == 1u ? len : 13u));
     if (head == 2u)
     {
         out[*o + 1u] = (embed_u8)(len - 13u);

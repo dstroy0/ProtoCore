@@ -33,7 +33,7 @@ void protocore_ad9238_build_instruction(const embed_u8 *work)
         return;
     }
     embed_u16 w1w0 = (embed_u16)(nbytes - 1) & 0x3;
-    embed_u16 word = (embed_u16)((read ? 0x8000u : 0x0000u) | (w1w0 << 13) | (reg_addr & 0x1FFFu));
+    embed_u16 word = (embed_u16)((read ? 0x8000u : 0x0000u) | ((embed_u32)w1w0 << 13) | (reg_addr & 0x1FFFu));
     out2[0] = (embed_u8)(word >> 8);
     out2[1] = (embed_u8)(word & 0xFF);
     Ad9238V.ok = EMBED_TRUE;

@@ -166,7 +166,7 @@ void protocore_xmss_thash(embed_u8 *work, const XmssParam *param, const embed_u8
 {
     embed_u8 *const keyed = XMSS_KEYED(work);
     embed_u8 *const bitmask = XMSS_MASK(work);
-    const embed_word span = (embed_word)blocks * param->n;
+    const embed_word signature_span = (embed_word)blocks * param->n;
     protocore_xmss_adrs_set(work, 7u, 0u);
     xmss_prf(work, param, seed, keyed + param->pad);
     for (embed_u32 block = 0u; block < blocks; block++)
@@ -176,7 +176,7 @@ void protocore_xmss_thash(embed_u8 *work, const XmssParam *param, const embed_u8
     }
     // Each octet of the input meets the octet of its bitmask. Each octet is one step of the mask.
     embed_u8 *const masked = keyed + param->pad + param->n;
-    for (embed_word at = 0u; at < span; at++)
+    for (embed_word at = 0u; at < signature_span; at++)
     {
         masked[at] = (embed_u8)(in[at] ^ bitmask[at]);
     }
@@ -186,7 +186,7 @@ void protocore_xmss_thash(embed_u8 *work, const XmssParam *param, const embed_u8
         function = PROTOCORE_XMSS_PAD_F;
     }
     xmss_pad(keyed, param, function);
-    hbs_hash_once(XMSS_HASH(work), param->family, keyed, param->pad + param->n + span, out, param->n);
+    hbs_hash_once(XMSS_HASH(work), param->family, keyed, param->pad + param->n + signature_span, out, param->n);
 }
 
 // --- WOTS+ and the trees ------------------------------------------------------

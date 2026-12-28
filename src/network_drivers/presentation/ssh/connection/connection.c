@@ -3023,7 +3023,7 @@ static embed_u8 *held_base(embed_u8 i)
 // The length of the message whose head is at @p at.
 static embed_word held_size(const embed_u8 *at)
 {
-    return EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = at, .width = MMGR_ENDIAN_16);
+    return (embed_word)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = at, .width = MMGR_ENDIAN_16);
 }
 
 static void held_size_set(embed_u8 *at, embed_word len)

@@ -395,6 +395,7 @@ void protocore_http_conn_proto_handler(const embed_u8 *work)
 // Decides whether the connection stays open for the next request.
 void protocore_http_conn_keepalive_eval(embed_u8 *work)
 {
+    (void)work;
     HttpConnV.ok = EMBED_FALSE;
     HttpReq *req = &http_pool[HttpConnV.slot];
     // Only a request with a clean parse has a known message boundary; errors close.

@@ -175,11 +175,6 @@ static void copy_str(char *dst, embed_word cap, const char *src)
     dst[n] = 0;
 }
 
-static embed_bool cid_eq(const embed_u8 *a, embed_u8 alen, const embed_u8 *b, embed_u8 blen)
-{
-    return alen == blen && protocore_octets_eq(a, b, alen);
-}
-
 static void server_send(embed_u8 *work, const char *ip, embed_u16 port, const embed_u8 *data, embed_word len)
 {
     protocore_ip dst = {PROTOCORE_IP_NONE, {0}};
@@ -204,8 +199,8 @@ static embed_bool ring_push(embed_u8 *work, const embed_u8 *dg, embed_word len, 
     {
         return EMBED_FALSE;
     }
-    embed_word head =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &QSRV_CTX(work)->ring_head);
+    embed_word head = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                             .word = &QSRV_CTX(work)->ring_head);
     embed_word next = (head + 1) % PROTOCORE_QUIC_INGEST_RING;
     if (next == (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                        .word = &QSRV_CTX(work)->ring_tail))
@@ -226,8 +221,8 @@ static embed_bool ring_push(embed_u8 *work, const embed_u8 *dg, embed_word len, 
 // ring_done() gives it back. Thus no copy of the datagram goes on the stack.
 static const QuicIngest *ring_first(const embed_u8 *work)
 {
-    const embed_word tail =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &QSRV_CTX(work)->ring_tail);
+    const embed_word tail = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                                   .word = &QSRV_CTX(work)->ring_tail);
     if (tail == (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                        .word = &QSRV_CTX(work)->ring_head))
     {
@@ -241,8 +236,8 @@ static void ring_done(embed_u8 *work, const QuicIngest *done)
 {
     if (ring_first(work) == done)
     {
-        const embed_word tail =
-            EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &QSRV_CTX(work)->ring_tail);
+        const embed_word tail = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                                       .word = &QSRV_CTX(work)->ring_tail);
         EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &QSRV_CTX(work)->ring_tail,
                    .value = (tail + 1) % PROTOCORE_QUIC_INGEST_RING);
     }
@@ -293,9 +288,10 @@ static QuicSlot *alloc_slot(embed_u8 *work)
 }
 
 // The HTTP/3 engine gives each field of a request here. Forward it to the application by conn id.
-static void protocore_h3_on_field(void *app, embed_u8 * /*h3*/, embed_u64 stream_id, const char *name,
-                                  embed_word name_len, const char *value, embed_word value_len)
+static void protocore_h3_on_field(void *app, embed_u8 *h3, embed_u64 stream_id, const char *name, embed_word name_len,
+                                  const char *value, embed_word value_len)
 {
+    (void)h3;
     embed_u8 *work = protocore_quic_server_span();
     const QuicSlot *s = (QuicSlot *)app;
     if (QSRV_CTX(work)->on_field)
@@ -312,9 +308,10 @@ static embed_bool protocore_h3_ready(void *app)
     return (embed_bool)(ready == EMBED_NULL || ready());
 }
 
-static void protocore_h3_on_request(void *app, embed_u8 * /*h3*/, embed_u64 stream_id, const embed_u8 *body,
+static void protocore_h3_on_request(void *app, embed_u8 *h3, embed_u64 stream_id, const embed_u8 *body,
                                     embed_word body_len)
 {
+    (void)h3;
     embed_u8 *work = protocore_quic_server_span();
     const QuicSlot *s = (QuicSlot *)app;
     if (QSRV_CTX(work)->on_request)

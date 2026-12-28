@@ -55,7 +55,7 @@ embed_bool protocore_n2k_fastpacket_build_frame(CanFrame *out, embed_u8 seq, emb
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out->data, .val = 0xFF,
                .bytes = EMBED_SIZEOF(out->data)); // pad unused octets with 0xFF
 
-    out->data[0] = (embed_u8)((seq << N2K_FP_SEQ_SHIFT) | (frame_idx & N2K_FP_FRAME_MASK));
+    out->data[0] = (embed_u8)(((embed_u32)seq << N2K_FP_SEQ_SHIFT) | (frame_idx & N2K_FP_FRAME_MASK));
     if (frame_idx == 0)
     {
         out->data[1] = (embed_u8)total_len;

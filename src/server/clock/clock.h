@@ -117,9 +117,9 @@ extern ServerClockNs Clock;
  *
  * Hands the core back for @p ms ticks. A tick is a millisecond, and zero is a bare yield.
  */
-EMBED_INLINE void pcdelay(embed_u32 ms)
+EMBED_INLINE void pcdelay(embed_u32 wait_ms)
 {
-    protocore_platform_task_delay(ms);
+    protocore_platform_task_delay(wait_ms);
 }
 
 // ---------------------------------------------------------------------------

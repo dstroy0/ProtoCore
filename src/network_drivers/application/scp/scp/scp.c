@@ -98,13 +98,13 @@ embed_bool protocore_scp_parse_cline(const embed_u8 *work, const char *line, emb
     embed_word i = 1;
 
     embed_u32 mode = 0;
-    embed_word ms = i;
+    embed_word mode_start = i;
     while (i < len && line[i] >= '0' && line[i] <= '7')
     {
         mode = mode * 8 + (embed_u32)(line[i] - '0');
         i++;
     }
-    if (i == ms || i >= len || line[i] != ' ')
+    if (i == mode_start || i >= len || line[i] != ' ')
     {
         return EMBED_FALSE;
     }

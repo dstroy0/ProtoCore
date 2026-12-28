@@ -111,7 +111,7 @@ embed_word protocore_quic_frame_parse(const embed_u8 *work, const embed_u8 *buf,
             return 0;
         }
         out->crypto.data = buf + pos;
-        pos += out->crypto.length;
+        pos += (embed_word)out->crypto.length;
         return pos;
     }
 
@@ -144,7 +144,7 @@ embed_word protocore_quic_frame_parse(const embed_u8 *work, const embed_u8 *buf,
         }
         out->stream.data = buf + pos;
         out->stream.fin = (embed_u8)((type & QUIC_STREAM_FIN) ? 1 : 0);
-        pos += out->stream.length;
+        pos += (embed_word)out->stream.length;
         return pos;
     }
 
@@ -179,7 +179,7 @@ embed_word protocore_quic_frame_parse(const embed_u8 *work, const embed_u8 *buf,
             return 0;
         }
         out->close.reason = buf + pos;
-        pos += out->close.reason_len;
+        pos += (embed_word)out->close.reason_len;
         return pos;
     }
 
@@ -219,7 +219,7 @@ embed_word protocore_quic_frame_parse(const embed_u8 *work, const embed_u8 *buf,
         {
             return 0;
         }
-        pos += tlen;
+        pos += (embed_word)tlen;
         return pos;
     }
     if (type == QUIC_FT_NEW_CONNECTION_ID)

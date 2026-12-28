@@ -506,9 +506,10 @@ static void protocore_h3_consume_control(H3ConnCtx *h3, H3Stream *st)
     st->buf_len -= off;
 }
 
-static void on_stream_data(void *app, embed_u8 *, embed_u64 stream_id, const embed_u8 *data, embed_word len,
+static void on_stream_data(void *app, embed_u8 *qc, embed_u64 stream_id, const embed_u8 *data, embed_word len,
                            embed_bool fin)
 {
+    (void)qc;
     H3ConnCtx *h3 = (H3ConnCtx *)app;
     H3Stream *st = protocore_h3_stream_get(h3, stream_id, EMBED_TRUE);
     if (!st)
@@ -571,8 +572,9 @@ static void on_stream_data(void *app, embed_u8 *, embed_u64 stream_id, const emb
 
 // The stream ended, and its entry is free. RFC 9114 sec 6.2.1 and RFC 9204 sec 4.2: a control stream and a QPACK stream
 // stay open for the life of the connection.
-static void on_stream_closed(void *app, embed_u8 *, embed_u64 stream_id)
+static void on_stream_closed(void *app, embed_u8 *qc, embed_u64 stream_id)
 {
+    (void)qc;
     H3ConnCtx *h3 = (H3ConnCtx *)app;
     H3Stream *const st = protocore_h3_stream_get(h3, stream_id, EMBED_FALSE);
     if (!st)

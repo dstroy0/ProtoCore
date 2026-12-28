@@ -27,14 +27,10 @@
 EMBED_BEGIN_DECLS
 
 /** @brief Common TS 2 frame types (the third octet). */
-// NEMA TS2 frame types: wire values compared. Thus integer constants in a namespacing struct.
-typedef struct
-{
 #define NEMA_TS2_FT_CMD_LOADSWITCH 0      ///< controller -> BIU: load-switch (signal-head) drivers.
 #define NEMA_TS2_FT_STATUS_LOADSWITCH 128 ///< BIU -> controller: load-switch status (frame type + 128).
 #define NEMA_TS2_FT_CMD_MMU 3             ///< controller <-> MMU status frame.
 #define NEMA_TS2_FT_DETECTOR 9            ///< detector BIU -> controller: detector call/status.
-} NemaTs2;
 
 /** @brief HDLC/X.25 CRC-16 (CRC-16/X-25) over @p len bytes. */
 embed_u16 protocore_nema_ts2_crc(const embed_u8 *bytes, embed_word len);

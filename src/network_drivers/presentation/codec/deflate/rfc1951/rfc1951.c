@@ -149,7 +149,7 @@ void protocore_rfc1951_emit_match(const embed_u8 *work)
     if (len_extra[li])
     {
         EMBED_CALL(bitio.put, BitorumCfg, .writer = w, .val = (embed_u32)(len - len_base[li]),
-                   .bit_count = len_extra[li]);
+                   .bit_count = (embed_u32)len_extra[li]);
     }
 
     int di = 0;
@@ -161,7 +161,7 @@ void protocore_rfc1951_emit_match(const embed_u8 *work)
     if (dist_extra[di])
     {
         EMBED_CALL(bitio.put, BitorumCfg, .writer = w, .val = (embed_u32)(dist - dist_base[di]),
-                   .bit_count = dist_extra[di]);
+                   .bit_count = (embed_u32)dist_extra[di]);
     }
 }
 

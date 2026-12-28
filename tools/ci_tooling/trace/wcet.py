@@ -869,11 +869,10 @@ def register_text(values, reasons, head):
 # --- the program ------------------------------------------------------------------------------------------------------
 
 
-def host_objects(build, out, parts=OURS, first=PLAIN, last=()):
-    """({path: object}, {path: the words of its compile}, what does not compile), with the most features on.
+def host_lines(build, parts=OURS):
+    """{path: the line of its compile} with the most features on, for the sources in the folders @p parts.
 
-    @p parts names the folders of the sources. The options @p first stand in front of those of the build, and @p last
-    behind them. The features that the source tests come first. A compile without one of them has no code for it, and the table then
+    The features that the source tests come first. A compile without one of them has no code for it, and the table then
     has no row for an entry behind it."""
     listing = check_libc.run(["ninja", "-C", build, "-t", "commands"], None) or ""
     lines, tested = {}, {}
@@ -891,14 +890,28 @@ def host_objects(build, out, parts=OURS, first=PLAIN, last=()):
         path = ours(found.group(1), matrix.ROOT, tuple(parts)) if found else None
         if path and (path not in lines or features(path, line) > features(path, lines[path])):
             lines[path] = line
+    return lines
+
+
+def host_rows(build, out, parts=OURS):
+    """[(path, object, the words of its compile, the folder of the compile)] for host_lines()."""
     folder = os.path.join(out, "wcet")
     os.makedirs(folder, exist_ok=True)
-    rows, objects, compiles = [], {}, {}
-    for path, line in sorted(lines.items()):
+    rows = []
+    for path, line in sorted(host_lines(build, parts).items()):
         target = os.path.join(folder, path.replace("/", "_")[:-2] + ".o")
-        words = machine.words_of(line, target, COMPILER)
-        rows.append((path, target, words[:1] + list(first) + words[1:] + list(last), build))
-        objects[path], compiles[path] = target, words
+        rows.append((path, target, machine.words_of(line, target, COMPILER), build))
+    return rows
+
+
+def host_objects(build, out, parts=OURS, first=PLAIN, last=()):
+    """({path: object}, {path: the words of its compile}, what does not compile).
+
+    The options @p first stand in front of those of the build, and @p last behind them."""
+    rows = host_rows(build, out, parts)
+    objects = {path: target for path, target, _, _ in rows}
+    compiles = {path: words for path, _, words, _ in rows}
+    rows = [(path, target, words[:1] + list(first) + words[1:] + list(last), at) for path, target, words, at in rows]
     return objects, compiles, machine.compile_all({COMPILER: rows})
 
 

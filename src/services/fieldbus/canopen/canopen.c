@@ -81,11 +81,11 @@ void protocore_canopen_build_time(const embed_u8 *work)
         return;
     }
     std_frame(out, CANOPEN_COB_TIME, CANOPEN_TIME_LEN);
-    embed_u32 ms = ms_since_midnight & CANOPEN_TIME_MS_MASK; // 28-bit ms after midnight, top 4 bits reserved
-    out->data[0] = (embed_u8)ms;                             // little-endian
-    out->data[1] = (embed_u8)(ms >> 8);
-    out->data[2] = (embed_u8)(ms >> 16);
-    out->data[3] = (embed_u8)(ms >> 24);
+    embed_u32 day_ms = ms_since_midnight & CANOPEN_TIME_MS_MASK; // 28-bit ms after midnight, top 4 bits reserved
+    out->data[0] = (embed_u8)day_ms;                             // little-endian
+    out->data[1] = (embed_u8)(day_ms >> 8);
+    out->data[2] = (embed_u8)(day_ms >> 16);
+    out->data[3] = (embed_u8)(day_ms >> 24);
     out->data[4] = (embed_u8)days_since_1984; // days since 1984-01-01, little-endian
     out->data[5] = (embed_u8)(days_since_1984 >> 8);
     CanopenV.ok = EMBED_TRUE;
@@ -458,9 +458,9 @@ void protocore_canopen_parse_time(const embed_u8 *work)
         CanopenV.ok = EMBED_FALSE;
         return;
     }
-    embed_u32 ms = (embed_u32)f->data[0] | ((embed_u32)f->data[1] << 8) | ((embed_u32)f->data[2] << 16) |
-                   ((embed_u32)f->data[3] << 24);
-    out->ms_since_midnight = ms & CANOPEN_TIME_MS_MASK; // discard the reserved top 4 bits
+    embed_u32 day_ms = (embed_u32)f->data[0] | ((embed_u32)f->data[1] << 8) | ((embed_u32)f->data[2] << 16) |
+                       ((embed_u32)f->data[3] << 24);
+    out->ms_since_midnight = day_ms & CANOPEN_TIME_MS_MASK; // discard the reserved top 4 bits
     out->days_since_1984 = (embed_u16)(f->data[4] | (f->data[5] << 8));
     CanopenV.ok = EMBED_TRUE;
 }

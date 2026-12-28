@@ -88,8 +88,8 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_LSV2_LOGIN_PLCDEBUG "PLCDEBUG" ///< PLC debug
 
 /** @brief Run-info selectors for @ref protocore_lsv2_build_run_info (the 2-byte `R_RI` argument). */
-enum Lsv2RunInfo : embed_u16 // NOSONAR(cpp:S3642): unscoped so a selector converts to the 2-byte R_RI
-                             // argument without a cast. No other enum in this header shares its value space
+enum Lsv2RunInfo // NOSONAR(cpp:S3642): unscoped so a selector converts to the 2-byte R_RI
+                 // argument without a cast. No other enum in this header shares its value space
 {
     LSV2_RI_EXEC_STATE = 23,   ///< program execution state (running / stopped / ...)
     LSV2_RI_SELECTED_PGM = 24, ///< currently selected program

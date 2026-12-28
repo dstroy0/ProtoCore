@@ -13,8 +13,6 @@
 
 #if PROTOCORE_ENABLE_TIME_SOURCE
 
-static embed_u8 http_date_work[16]; // the borrow an entry takes; HttpDate never reads it
-
 EMBED_BEGIN_DECLS
 
 typedef struct

@@ -159,7 +159,8 @@ embed_bool protocore_lora_send(const embed_u8 *work, const protocore_lora_bus *b
 {
     (void)work;
 
-    if (!bus || !frame || len == 0 || len > PROTOCORE_LORA_MAX_PAYLOAD + 4)
+    const embed_word frame_max = PROTOCORE_LORA_MAX_PAYLOAD + 4u;
+    if (!bus || !frame || len == 0 || (embed_word)len > frame_max)
     {
         return EMBED_FALSE;
     }

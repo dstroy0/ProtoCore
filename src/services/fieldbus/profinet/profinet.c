@@ -133,7 +133,7 @@ void protocore_profinet_dcp_walk(const embed_u8 *work)
         {
             cb(option, suboption, blen ? (blocks + off + 4) : EMBED_NULL, blen, arg);
         }
-        embed_word adv = 4 + blen + ((blen & 1) ? 1 : 0); // skip the even-pad filler
+        embed_word adv = 4u + (embed_word)blen + (blen & 1u); // skip the even-pad filler
         off += adv;
     }
     ProfinetV.ok = EMBED_TRUE;

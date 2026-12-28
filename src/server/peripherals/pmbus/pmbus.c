@@ -183,7 +183,7 @@ static void pmbus_linear11_encode(const embed_u8 *work)
     {
         y = -1024;
     }
-    Pmbus.word = (embed_u16)((((embed_u16)((embed_u8)n & 0x1Fu)) << 11) | ((embed_u16)y & 0x07FFu));
+    Pmbus.word = (embed_u16)((((embed_u32)n & 0x1Fu) << 11) | ((embed_u16)y & 0x07FFu));
 }
 
 static void pmbus_linear16_micro(const embed_u8 *work)

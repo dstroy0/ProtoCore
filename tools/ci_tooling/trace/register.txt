@@ -187,7 +187,7 @@ src/network_drivers/presentation/http/websocket/websocket.c:ws_reset_perframe a2
 src/network_drivers/presentation/http/websocket/websocket.c:ws_takes_octets b9e2194cd594 6e11bed5b499
 src/network_drivers/presentation/presentation.c:http_release_upgrade_bindings d605f55f7bf3 5568d79d9d2b
 src/network_drivers/presentation/presentation.c:parse_ended 5e42c031c4b9 4626468cbf46
-src/network_drivers/presentation/presentation.c:protocore_http_conn_keepalive_eval 7b92a5f14308 b000e1a37597
+src/network_drivers/presentation/presentation.c:protocore_http_conn_keepalive_eval 5781cb862d21 b000e1a37597
 src/network_drivers/presentation/presentation.c:protocore_http_conn_parse c5a0770b80af 4626468cbf46
 src/network_drivers/presentation/presentation.c:tls_data ca3053b52a75 4626468cbf46
 src/network_drivers/presentation/presentation.c:tls_end b4b01b1b2a3c 4626468cbf46
@@ -215,11 +215,11 @@ src/network_drivers/tls/tls.c:same_name cd5ab5f8a285 f4299524229b
 src/network_drivers/tls/tls.c:tls_chain_is_good 6f115f29e1dd f4299524229b
 src/network_drivers/tls/tls13_msg/tls13_msg.c:der_certificate_length 96ae8d555787 f4299524229b
 src/network_drivers/tls/tls13_msg/tls13_msg.c:list16_contains 87471b0b5a80 39539ffd3e1a
-src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn 2b60a17ffa95 39539ffd3e1a
-src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_extension 02df5f7d0b9b 39539ffd3e1a
-src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share c3e9758a1c2b 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn c68e78e3053c 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_extension c85daa95ba09 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share a21cfa055b6d 39539ffd3e1a
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key a933d3cd878b 39539ffd3e1a
-src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_server_name 0f7b59a34826 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_server_name 60b5ab52309a 39539ffd3e1a
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_certificate 220aab0cf55c f4299524229b
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_client_hello 8129edb9e4a4 39539ffd3e1a
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello 9a9e13f846ba 39539ffd3e1a
@@ -408,7 +408,7 @@ src/services/net/ws_client/ws_client.c:protocore_ws_client_build_frame 0b844127c
 src/services/net/ws_client/ws_client.c:protocore_ws_client_build_opening_handshake ef5dcdd0f583 05cfa631f4e8
 src/services/net/ws_client/ws_client.c:protocore_ws_client_check_server_handshake 65b49b0e38a6 7b330d0f51c3
 src/services/net/ws_client/ws_client.c:protocore_ws_client_close dcbf736f2f81 559f936abf69
-src/services/net/ws_client/ws_client.c:protocore_ws_client_connect e58e21189b74 33f87fd7b8ab
+src/services/net/ws_client/ws_client.c:protocore_ws_client_connect 1f974001e76b 33f87fd7b8ab
 src/services/net/ws_client/ws_client.c:protocore_ws_client_loop da0ec595c2c7 451536934a41
 src/services/net/ws_client/ws_client.c:request_is_good c60ad3bedda4 7f5886bf8de6
 src/services/net/ws_client/ws_client.c:ring_advance 0a804aed29f9 c568a03f106b
@@ -420,7 +420,7 @@ src/services/net/ws_client/ws_client.c:same_text 838460af98f9 b41341276c94
 src/services/net/ws_client/ws_client.c:server_took_the_offer a980ac65f7cf 7b330d0f51c3
 src/services/net/ws_client/ws_client.c:ws_close_transport 68e0aaeed4e0 519329d31afe
 src/services/net/ws_client/ws_client.c:ws_deliver 866de9e9b57d 781970ccda6f
-src/services/net/ws_client/ws_client.c:ws_emit_frame 45ce453972a1 9fd306c133a2
+src/services/net/ws_client/ws_client.c:ws_emit_frame bb990ca4c4ba 9fd306c133a2
 src/services/net/ws_client/ws_client.c:ws_end 6f59a8582fa7 29ec74624e3f
 src/services/net/ws_client/ws_client.c:ws_fail fef4c8adfb75 29ec74624e3f
 src/services/net/ws_client/ws_client.c:ws_handle_frame 6553bda4ad87 29b8dda5948d

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -98,6 +98,9 @@
 #define PROTOCORE_HAS_VENDOR_XMSS_SIGN PROTOCORE_PLATFORM_HAS_VENDOR_XMSS_SIGN
 #endif
 
+#ifndef PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE
+#define PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE 0
+#endif
 #ifndef PROTOCORE_HAS_VENDOR_NOISE_SOURCE
 #define PROTOCORE_HAS_VENDOR_NOISE_SOURCE PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE
 #endif

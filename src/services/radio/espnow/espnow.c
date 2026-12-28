@@ -240,7 +240,7 @@ void protocore_espnow_peer_count(embed_u8 *work)
             n++;
         }
     }
-    EspnowV.n = n;
+    EspnowV.n = (embed_word)n;
 }
 
 // ---------------------------------------------------------------------------

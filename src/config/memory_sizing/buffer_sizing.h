@@ -2438,13 +2438,6 @@
 // The client dials by name. Thus it needs the resolver: one owner of the hostname marshal
 // instead of a private copy per client.
 
-// The SSH port forward dials the forwarded destination. Thus it is on the same list. Its flag has no ENABLE_ infix.
-// Thus this file states it here, and the generator does not make it with the rest.
-#define PROTOCORE_SSH_PORT_FORWARD_NEEDS_TCP_CLIENT PROTOCORE_ENABLE_TCP_CLIENT
-#if PROTOCORE_SSH_PORT_FORWARD && !PROTOCORE_SSH_PORT_FORWARD_NEEDS_TCP_CLIENT
-#error "ProtoCore: PROTOCORE_SSH_PORT_FORWARD needs PROTOCORE_ENABLE_TCP_CLIENT"
-#endif
-
 #define PROTOCORE_ENABLE_TCP_CLIENT_NEEDS_DNS_RESOLVER PROTOCORE_ENABLE_DNS_RESOLVER
 #if PROTOCORE_ENABLE_TCP_CLIENT && !PROTOCORE_ENABLE_TCP_CLIENT_NEEDS_DNS_RESOLVER
 #error "ProtoCore: PROTOCORE_ENABLE_TCP_CLIENT needs PROTOCORE_ENABLE_DNS_RESOLVER"
@@ -3119,6 +3112,12 @@
  */
 #ifndef PROTOCORE_SSH_PORT_FORWARD
 #define PROTOCORE_SSH_PORT_FORWARD PROTOCORE_ENABLE_SSH_CLIENT
+#endif
+// The SSH port forward dials the forwarded destination. Thus it needs the TCP client. Its flag has no ENABLE_ infix.
+// Thus this file has the guard, and the generator does not make it. The guard stands behind the default of the flag.
+#define PROTOCORE_SSH_PORT_FORWARD_NEEDS_TCP_CLIENT PROTOCORE_ENABLE_TCP_CLIENT
+#if PROTOCORE_SSH_PORT_FORWARD && !PROTOCORE_SSH_PORT_FORWARD_NEEDS_TCP_CLIENT
+#error "ProtoCore: PROTOCORE_SSH_PORT_FORWARD needs PROTOCORE_ENABLE_TCP_CLIENT"
 #endif
 #define PROTOCORE_ENABLE_SSH_CLIENT_NEEDS_SSH_PORT_FORWARD PROTOCORE_SSH_PORT_FORWARD
 #if PROTOCORE_ENABLE_SSH_CLIENT && !PROTOCORE_ENABLE_SSH_CLIENT_NEEDS_SSH_PORT_FORWARD

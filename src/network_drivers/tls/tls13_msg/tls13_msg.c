@@ -230,7 +230,7 @@ static void parse_key_share(const embed_u8 *body, embed_word blen, Tls13ClientHe
     {
         return;
     }
-    embed_word ll = (body[0] << 8) | body[1];
+    embed_word ll = ((embed_word)body[0] << 8) | body[1];
     if (ll + 2 > blen)
     {
         return;
@@ -272,7 +272,7 @@ static void parse_alpn(const embed_u8 *body, embed_word blen, Tls13ClientHello *
     {
         return;
     }
-    embed_word ll = (body[0] << 8) | body[1];
+    embed_word ll = ((embed_word)body[0] << 8) | body[1];
     if (ll + 2 > blen)
     {
         return;
@@ -304,7 +304,7 @@ static void parse_server_name(const embed_u8 *body, embed_word blen, Tls13Client
     {
         return;
     }
-    embed_word ll = (body[0] << 8) | body[1];
+    embed_word ll = ((embed_word)body[0] << 8) | body[1];
     if (ll + 2 > blen)
     {
         return;
@@ -316,7 +316,7 @@ static void parse_server_name(const embed_u8 *body, embed_word blen, Tls13Client
         return;
     }
     embed_u8 nt = body[i++];
-    embed_word nl = (body[i] << 8) | body[i + 1];
+    embed_word nl = ((embed_word)body[i] << 8) | body[i + 1];
     i += 2;
     if (nt == 0 && i + nl <= end)
     {
@@ -412,7 +412,7 @@ static void parse_extension(embed_u16 type, const embed_u8 *body, embed_word ble
         {
             return;
         }
-        embed_word ll = (body[0] << 8) | body[1];
+        embed_word ll = ((embed_word)body[0] << 8) | body[1];
         out->offers_x25519 = list16_contains(body + 2, blen - 2, ll, TLS_GROUP_X25519);
 #if PROTOCORE_ENABLE_PQC_KEX
         out->offers_x25519mlkem768 = list16_contains(body + 2, blen - 2, ll, TLS_GROUP_X25519MLKEM768);
@@ -424,7 +424,7 @@ static void parse_extension(embed_u16 type, const embed_u8 *body, embed_word ble
         {
             return;
         }
-        embed_word ll = (body[0] << 8) | body[1];
+        embed_word ll = ((embed_word)body[0] << 8) | body[1];
         out->offers_ed25519 = list16_contains(body + 2, blen - 2, ll, TLS_SIG_ED25519);
         break;
     }

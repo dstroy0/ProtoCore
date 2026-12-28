@@ -88,7 +88,7 @@ HttpHeadStep protocore_http_head_next(HttpHeadCursor *cursor)
             return HTTP_HEAD_MALFORMED;
         }
         const embed_word line_len = (embed_word)(end - line);
-        cursor->at += line_len + EMBED_SIZEOF("\r\n") - 1u;
+        cursor->at += line_len + (embed_word)EMBED_SIZEOF("\r\n") - 1u;
         if (first)
         {
             if (line_len < HEAD_STATUS_AT + HEAD_STATUS_LEN)

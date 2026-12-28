@@ -966,7 +966,7 @@ static embed_bool slot_storage(const embed_u8 *work)
     c->hash_work = b.buf + TLS_OFF_HASH;
     c->sign_work = b.buf + TLS_OFF_SIGN;
     c->ks_work = b.buf + TLS_OFF_KS;
-    c->hello = (Tls13ClientHello *)(b.buf + TLS_OFF_HELLO);
+    c->hello = (Tls13ClientHello *)(void *)(b.buf + TLS_OFF_HELLO); // the offset keeps the alignment of the cell
     return EMBED_TRUE;
 }
 

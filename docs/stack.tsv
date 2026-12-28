@@ -409,7 +409,7 @@ src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_qu
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_stop_sending	112	none
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_build_stream	488	none
 src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c:protocore_quic_frame_parse	168	none
-src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c:protocore_quic_packet_build_long_header	536	none
+src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c:protocore_quic_packet_build_long_header	520	none
 src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c:protocore_quic_packet_build_version_negotiation	536	none
 src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c:protocore_quic_packet_is_long_header	8	none
 src/network_drivers/presentation/http/http3/quic_packet/quic_packet.c:protocore_quic_packet_parse_long_header	520	none
@@ -1170,7 +1170,7 @@ src/server/io/response/response.c:set_cors	504	none
 src/server/io/response/response.c:stats	5152	(*buf_available) 2496; (*buf_release) 2512; (*cache_clean) 4232; (*conn_end) 2856; (*fn) 2704; (*log_cb) 2560; (*persistent_buf_alloc) 2744; (*room) 2512; (*tx_claim) 4088; (*tx_commit) 4232; (*write) 2808; pointer 2920
 src/server/io/webdav_handler/webdav_handler.c:dav	1032	(*begin) 288; (*persistent_buf_alloc) 336
 src/server/io/webdav_handler/webdav_handler.c:protocore_dav_reset	16	none
-src/server/io/webdav_handler/webdav_handler.c:protocore_dav_try_serve_dav	7168	(*begin) 2032; (*buf_available) 4512; (*buf_release) 4528; (*cache_clean) 6248; (*close) 3104; (*conn_end) 4872; (*copy) 1280; (*exists) 1280; (*fn) 4720; (*log_cb) 4576; (*mkdir) 1280; (*open) 2000; (*opendir) 1280; (*persistent_buf_alloc) 4760; (*read) 3104; (*readdir) 1280; (*remove) 1280; (*rename) 1280; (*room) 4528; (*seed) 1440; (*seek) 3104; (*stat) 2000; (*temporary_buf_alloc) 1312; (*tx_claim) 6104; (*tx_commit) 6248; (*write) 4824; (*write_file) 1280; pointer 4936
+src/server/io/webdav_handler/webdav_handler.c:protocore_dav_try_serve_dav	7152	(*begin) 2016; (*buf_available) 4496; (*buf_release) 4512; (*cache_clean) 6232; (*close) 3088; (*conn_end) 4856; (*copy) 1264; (*exists) 1264; (*fn) 4704; (*log_cb) 4560; (*mkdir) 1264; (*open) 1984; (*opendir) 1264; (*persistent_buf_alloc) 4744; (*read) 3088; (*readdir) 1264; (*remove) 1264; (*rename) 1264; (*room) 4512; (*seed) 1424; (*seek) 3088; (*stat) 1984; (*temporary_buf_alloc) 1296; (*tx_claim) 6088; (*tx_commit) 6232; (*write) 4808; (*write_file) 1264; pointer 4920
 src/server/io/webdav_handler/webdav_handler.c:protocore_webdav_handler_span	56	(*persistent_buf_alloc) 48
 src/server/io/websocket_sse/websocket_sse.c:protocore_sse_broadcast	2616	(*cache_clean) 1696; (*conn_end) 320; (*persistent_buf_alloc) 208; (*tx_claim) 1552; (*tx_commit) 1696; (*write) 272; pointer 384
 src/server/io/websocket_sse/websocket_sse.c:protocore_sse_do_upgrade	2520	(*cache_clean) 1600; (*conn_end) 224; (*handler) 64; (*persistent_buf_alloc) 112; (*tx_claim) 1456; (*tx_commit) 1600; (*write) 176; pointer 288
@@ -1875,7 +1875,7 @@ src/services/fieldbus/profibus/profibus.c:protocore_profibus_parse	32	none
 src/services/fieldbus/profinet/profinet.c:protocore_profinet_dcp_block	456	none
 src/services/fieldbus/profinet/profinet.c:protocore_profinet_dcp_header	8	none
 src/services/fieldbus/profinet/profinet.c:protocore_profinet_dcp_parse_header	8	none
-src/services/fieldbus/profinet/profinet.c:protocore_profinet_dcp_walk	80	pointer 80
+src/services/fieldbus/profinet/profinet.c:protocore_profinet_dcp_walk	64	pointer 64
 src/services/fieldbus/rawl2/rawl2.c:protocore_rawl2_build	584	none
 src/services/fieldbus/rawl2/rawl2.c:protocore_rawl2_build_vlan	616	none
 src/services/fieldbus/rawl2/rawl2.c:protocore_rawl2_fcs	48	none

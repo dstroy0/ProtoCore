@@ -607,7 +607,7 @@ void protocore_ws_client_parse_frame(const embed_u8 *work)
             return;
         }
         embed_u64 v = 0;
-        for (int s = 0; s < 8; s++)
+        for (embed_word s = 0u; s < 8u; s++)
         {
             v = (v << 8) | buf[off + s];
         }
@@ -745,14 +745,14 @@ static embed_bool ws_emit_frame(embed_u8 *work, embed_u8 opcode, const embed_u8 
     {
         return EMBED_FALSE;
     }
-    embed_u8 mask[4];
-    RngV.fill_args.out = mask;
-    RngV.fill_args.len = EMBED_SIZEOF(mask);
+    embed_u32 frame_mask = 0u;                    // a masking key has four octets
+    RngV.fill_args.out = (embed_u8 *)&frame_mask; // explicit cast: the word as its octets
+    RngV.fill_args.len = EMBED_SIZEOF(frame_mask);
     Rng.fill(protocore_rng_span());
     WsClientV.frame.opcode = opcode;
     WsClientV.frame.payload = payload;
     WsClientV.frame.payload_len = len;
-    WsClientV.frame.masking_key = mask;
+    WsClientV.frame.masking_key = (const embed_u8 *)&frame_mask; // explicit cast: the word as its octets
     WsClientV.buf.out = WS_CLIENT_CTX(work)->tx;
     WsClientV.buf.cap = EMBED_SIZEOF(WS_CLIENT_CTX(work)->tx);
     protocore_ws_client_build_frame(work);
@@ -1082,7 +1082,6 @@ void protocore_ws_client_on_message(embed_u8 *work)
 void protocore_ws_client_connect(embed_u8 *work)
 {
     const char *host = WsClientV.handshake.host;
-    const char *resource_name = WsClientV.handshake.resource_name;
     const embed_u16 port = WsClientV.handshake.port;
     const embed_bool secure = WsClientV.handshake.secure;
     WsClientV.ok = EMBED_FALSE;

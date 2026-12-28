@@ -845,7 +845,6 @@ static void serve_dav_request(embed_u8 *work, embed_u8 slot_id, HttpReq *req, co
         }
         MntV.args.id = r->mnt_id;
         Mnt.point_of(work);
-        WebDavMethod webdav_value = Webdav.method(work, req->method);
         FileServingV.serve_file_internal_args.slot_id = slot_id;
         FileServingV.serve_file_internal_args.head = webdav_value == DAV_M_HEAD;
         FileServingV.serve_file_internal_args.file_sys = MntV.backend;
@@ -1016,7 +1015,6 @@ static void serve_dav_request(embed_u8 *work, embed_u8 slot_id, HttpReq *req, co
         dav_path_plain(dest_fs);
         // Both COPY and MOVE write the destination. MOVE also removes the source. Each locked target needs the matching
         // token in the If header (RFC 4918 §7).
-        WebDavMethod webdav_value = Webdav.method(work, req->method);
         embed_bool is_move = webdav_value == DAV_M_MOVE;
         if (dav_write_blocked(work, req, dest_fs, EMBED_TRUE) ||
             (is_move && dav_write_blocked(work, req, fs_path, EMBED_TRUE)))

@@ -524,12 +524,12 @@ static void build_hostkey_list(char *out, embed_word cap, embed_bool as_client)
 {
     // The one "ssh-rsa" host key is behind both rsa-sha2-512 and rsa-sha2-256 (RFC 8332). Advertise 512 before 256, in
     // the order of OpenSSH. A server lists the keys it holds, a client every algorithm verify_host_sig accepts.
-    embed_bool rsa = hostkey_rsa_available();
+    embed_bool rsa_key = hostkey_rsa_available();
     embed_bool ed = protocore_ssh_hostkey_ed25519_available();
     embed_bool ec = protocore_ssh_hostkey_ecdsa_available();
     if (as_client)
     {
-        rsa = EMBED_TRUE;
+        rsa_key = EMBED_TRUE;
         ed = EMBED_TRUE;
         ec = EMBED_TRUE;
     }
@@ -542,8 +542,8 @@ static void build_hostkey_list(char *out, embed_word cap, embed_bool as_client)
     HostkeyCand cand[4] = {{0, EMBED_FALSE}, {0, EMBED_FALSE}, {0, EMBED_FALSE}, {0, EMBED_FALSE}};
     if (SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->prefer_rsa)
     {
-        cand[0] = (HostkeyCand){HOSTKEY_RSA_SHA512, rsa};
-        cand[1] = (HostkeyCand){HOSTKEY_RSA_SHA256, rsa};
+        cand[0] = (HostkeyCand){HOSTKEY_RSA_SHA512, rsa_key};
+        cand[1] = (HostkeyCand){HOSTKEY_RSA_SHA256, rsa_key};
         cand[2] = (HostkeyCand){HOSTKEY_ECDSA, ec};
         cand[3] = (HostkeyCand){HOSTKEY_ED, ed};
     }
@@ -551,8 +551,8 @@ static void build_hostkey_list(char *out, embed_word cap, embed_bool as_client)
     {
         cand[0] = (HostkeyCand){HOSTKEY_ED, ed};
         cand[1] = (HostkeyCand){HOSTKEY_ECDSA, ec};
-        cand[2] = (HostkeyCand){HOSTKEY_RSA_SHA512, rsa};
-        cand[3] = (HostkeyCand){HOSTKEY_RSA_SHA256, rsa};
+        cand[2] = (HostkeyCand){HOSTKEY_RSA_SHA512, rsa_key};
+        cand[3] = (HostkeyCand){HOSTKEY_RSA_SHA256, rsa_key};
     }
     out[0] = '\0';
     for (int k = 0; k < 4; k++)
@@ -713,7 +713,7 @@ static void kexinit_name_take(SshKexinitRead *r, embed_bool as_client)
         r->strict |= kexinit_name_is(r, Extension.strict_indicator(work, !as_client));
     }
     const AlgList list = kexinit_candidates(r->field);
-    const embed_u8 at = r->field - 1u;
+    const embed_u8 at = (embed_u8)(r->field - 1u);
     embed_u8 rank = 0u; // the place of the candidate in the list that this end sends
     embed_bool found = EMBED_FALSE;
     for (embed_u8 c = 0u; c < list.count && !found; c++)

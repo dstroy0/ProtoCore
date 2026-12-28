@@ -245,7 +245,7 @@ embed_bool protocore_quic_tp_parse(const embed_u8 *work, const embed_u8 *buf, em
             return EMBED_FALSE;
         }
         const embed_u8 *val = buf + off;
-        off += vlen;
+        off += (embed_word)vlen;
 
         if (id < 32)
         {
@@ -264,7 +264,7 @@ embed_bool protocore_quic_tp_parse(const embed_u8 *work, const embed_u8 *buf, em
             tp->server_only = EMBED_TRUE;
         }
 
-        if (!quic_tp_apply(work, id, val, vlen, tp))
+        if (!quic_tp_apply(work, id, val, (embed_word)vlen, tp))
         {
             return EMBED_FALSE;
         }

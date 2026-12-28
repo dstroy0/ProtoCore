@@ -1040,7 +1040,7 @@ static embed_word acc_wants(const SftpSession *s)
         if (s->acc[4] == PROTOCORE_SSH_FXP_WRITE && s->acc_len >= SFTP_WRITE_HEAD)
         {
             const embed_word handle =
-                EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = s->acc + 9, .width = MMGR_ENDIAN_32);
+                (embed_word)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = s->acc + 9, .width = MMGR_ENDIAN_32);
             end = handle < EMBED_SIZEOF(s->acc) ? SFTP_WRITE_HEAD + handle + SFTP_WRITE_TAIL : EMBED_SIZEOF(s->acc);
         }
     }

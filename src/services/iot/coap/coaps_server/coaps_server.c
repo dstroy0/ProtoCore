@@ -179,8 +179,8 @@ static embed_bool ring_push(embed_u8 *work, const embed_u8 *dg, embed_word len, 
     {
         return EMBED_FALSE;
     }
-    embed_word head =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &COAPS_SERVER_CTX(work)->ring_head);
+    embed_word head = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                             .word = &COAPS_SERVER_CTX(work)->ring_head);
     embed_word next = (head + 1) % PROTOCORE_COAPS_INGEST_RING;
     if (next == (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                        .word = &COAPS_SERVER_CTX(work)->ring_tail))
@@ -201,8 +201,8 @@ static embed_bool ring_push(embed_u8 *work, const embed_u8 *dg, embed_word len, 
 // ring_done() gives it back. Thus no copy of the datagram goes on the stack.
 static const CoapsIngest *ring_first(const embed_u8 *work)
 {
-    const embed_word tail =
-        EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &COAPS_SERVER_CTX(work)->ring_tail);
+    const embed_word tail = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                                   .word = &COAPS_SERVER_CTX(work)->ring_tail);
     if (tail == (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                        .word = &COAPS_SERVER_CTX(work)->ring_head))
     {
@@ -216,8 +216,8 @@ static void ring_done(embed_u8 *work, const CoapsIngest *done)
 {
     if (ring_first(work) == done)
     {
-        const embed_word tail = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
-                                           .word = &COAPS_SERVER_CTX(work)->ring_tail);
+        const embed_word tail = (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                                       .word = &COAPS_SERVER_CTX(work)->ring_tail);
         EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &COAPS_SERVER_CTX(work)->ring_tail,
                    .value = (tail + 1) % PROTOCORE_COAPS_INGEST_RING);
     }
@@ -259,7 +259,7 @@ static CoapsSlot *slot_by_cid(embed_u8 *work, const embed_u8 *cid, embed_word av
         DtlsServerV.local_cid_args.c = &s->conn;
         DtlsServerV.local_cid_args.out = sc;
         DtlsServer.local_cid(work);
-        embed_word sl = DtlsServerV.n;
+        embed_word sl = (embed_word)DtlsServerV.n;
         if (sl && sl <= avail && protocore_octets_eq(cid, sc, sl))
         {
             return s;
