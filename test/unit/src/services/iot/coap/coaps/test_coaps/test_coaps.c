@@ -7,6 +7,7 @@
 #include "network_drivers/presentation/security/dtls/dtls_record/dtls_record.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#include "server/core/worker/worker.h"
 #include "services/iot/coap/coap/coap.h"
 #include "services/iot/coap/coaps/coaps.h"
 #include "src/crypto/asymmetric/ed25519.h"
@@ -371,6 +372,38 @@ void test_coap_over_dtls(void)
     TEST_ASSERT_EQUAL_UINT8(0x34, coap_resp[3]);
 
     TEST_ASSERT_EQUAL_MEMORY("hi", coap_resp + info.pt_len - 2, 2);
+}
+
+// A record gets no answer when the secure pool has no room for its request, or for its response. The record stays new.
+// Thus the same record gets its answer when the pool has room.
+void test_a_record_with_no_room_gets_no_answer(void)
+{
+    DtlsRecordKeys cli_app_write, cli_app_read;
+    handshake(&g_dtls, &cli_app_write, &cli_app_read);
+    const embed_u8 coap_get[] = {0x40, 0x01, 0x12, 0x34, 0xB4, 't', 'e', 'm', 'p'};
+    embed_u8 app_rec[128];
+    embed_u8 out[256];
+    CoapsV.conn = &g_dtls;
+    CoapsV.dgram.data = app_rec;
+    CoapsV.dgram.len =
+        DtlsRecord.protect(dtls_record_work, &cli_app_write, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA, coap_get,
+                           EMBED_SIZEOF(coap_get), app_rec, EMBED_SIZEOF(app_rec), EMBED_NULL, 0);
+    CoapsV.dgram.out = out;
+    CoapsV.dgram.out_cap = EMBED_SIZEOF(out);
+
+    // Room for no message, and then room for one message.
+    static const embed_word ROOM[] = {512u, 1500u};
+    const MaxSecurityGuard *const guard = protocore_secure_guard();
+    for (embed_word i = 0u; i < EMBED_SIZEOF(ROOM) / EMBED_SIZEOF(ROOM[0]); i++)
+    {
+        void *const hog = guard->temporary_buf_alloc(guard->buf_available() - ROOM[i], protocore_secure_owner());
+        TEST_ASSERT_NOT_NULL(hog);
+        Coaps.process(coaps_work);
+        guard->buf_release(hog, protocore_secure_owner());
+        TEST_ASSERT_EQUAL_INT(0, CoapsV.i32);
+    }
+    Coaps.process(coaps_work);
+    TEST_ASSERT_TRUE(CoapsV.i32 > 0);
 }
 
 void test_coap_over_dtls_replay_dropped(void)

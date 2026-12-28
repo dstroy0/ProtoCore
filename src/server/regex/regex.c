@@ -13,7 +13,10 @@
  * to takes one character of the path. Thus a cell of MAX_PATH_LEN places holds all of them.
  */
 
-#include "protocore.h"                 // PROTOCORE_ENABLE_REGEX
+#include "protocore.h" // PROTOCORE_ENABLE_HTTP_ROUTE
+
+#if PROTOCORE_ENABLE_HTTP_ROUTE
+
 #include "server/core/worker/worker.h" // the plain pool: the temporary cell of a match
 
 // ---------------------------------------------------------------------------
@@ -29,6 +32,8 @@ typedef struct
     const char *pat;
     const char *text;
 } RePlace;
+EMBED_STATIC_ASSERT((MAX_PATH_LEN * EMBED_SIZEOF(RePlace)) + PROTOCORE_CELL_COST <= PROTOCORE_PLAIN_WORK_REGEX,
+                    "PROTOCORE_PLAIN_WORK_REGEX must cover the places of a match");
 
 // One match on its way.
 typedef struct
@@ -269,3 +274,5 @@ embed_bool regex_match(const char *pattern, const char *path)
     protocore_plain_guard()->buf_release(run.kept, protocore_plain_owner());
     return (embed_bool)(result == RE_MATCH);
 }
+
+#endif // PROTOCORE_ENABLE_HTTP_ROUTE

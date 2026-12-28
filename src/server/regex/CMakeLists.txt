@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 protocore_add_module(server/regex
+  GATE PROTOCORE_ENABLE_HTTP_ROUTE
   SOURCES regex.c
   PRIVATE_DEPS
     server/core/worker

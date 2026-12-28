@@ -2783,7 +2783,7 @@
 
 /** @brief Datagrams buffered from the stack task until the server poll drains them. */
 #ifndef PROTOCORE_QUIC_INGEST_RING
-#define PROTOCORE_QUIC_INGEST_RING 8
+#define PROTOCORE_QUIC_INGEST_RING 9
 #endif
 
 /** @brief Largest UDP payload the QUIC transport sends or accepts (conservative, under a 1500 MTU). */
@@ -3593,11 +3593,12 @@
          ((embed_word)PROTOCORE_COAP_MAX_OBSERVERS * ((embed_word)PROTOCORE_COAP_MAX_QUERY + 96u) + 32u))
 #endif
 
-// The connection pool and the ingest ring of the DTLS CoAP server, with its Ed25519 seed and cookie key. Measured at
-// 33664 bytes. Each entry has a whole DtlsConn, whose ks_store is PROTOCORE_TLS13_KS_BORROW. Thus the pool follows the
-// width of the key schedule. Key material, and thus the secure end.
+// The connection pool and the ingest ring of the DTLS CoAP server, with its Ed25519 seed and cookie key. A
+// static_assert in coaps_server.c proves the size. Each entry has a whole DtlsConn, whose ks_store is
+// PROTOCORE_TLS13_KS_BORROW. Thus the pool follows the width of the key schedule. Key material, and thus the secure
+// end.
 #ifndef PROTOCORE_COAPS_SERVER_BORROW
-#define PROTOCORE_COAPS_SERVER_BORROW 34816u
+#define PROTOCORE_COAPS_SERVER_BORROW 36416u
 #endif
 
 // The MQTT session: its transport connection, keep-alive timers, inflight table and topic. Measured at 304 bytes. It is
@@ -3737,6 +3738,18 @@
 #else
 #define PROTOCORE_PLAIN_WORK_WAMP 0u
 #endif
+// The places that a match of a route pattern goes back to: two pointers for each character of the path.
+#if PROTOCORE_ENABLE_HTTP_ROUTE
+#define PROTOCORE_PLAIN_WORK_REGEX ((MAX_PATH_LEN * 2u * EMBED_SIZEOF(embed_address)) + PROTOCORE_CELL_COST)
+#else
+#define PROTOCORE_PLAIN_WORK_REGEX 0u
+#endif
+// The outbound datagram of one poll of the CoAP server over DTLS.
+#if PROTOCORE_ENABLE_DTLS && PROTOCORE_ENABLE_COAP
+#define PROTOCORE_PLAIN_WORK_COAPS (2048u + PROTOCORE_CELL_COST)
+#else
+#define PROTOCORE_PLAIN_WORK_COAPS 0u
+#endif
 // One frame of the Thread co-processor with no escapes.
 #if PROTOCORE_ENABLE_THREAD
 #define PROTOCORE_PLAIN_WORK_THREAD (PROTOCORE_THREAD_MAX_DATA + 2u + PROTOCORE_CELL_COST)
@@ -3757,7 +3770,8 @@
                                                                   : PROTOCORE_PLAIN_WORK_WS_RECV) +                    \
      PROTOCORE_PLAIN_WORK_DASHBOARD + PROTOCORE_PLAIN_WORK_TERMINAL + PROTOCORE_PLAIN_WORK_FILE +                      \
      PROTOCORE_PLAIN_WORK_EDGE_CACHE + PROTOCORE_PLAIN_WORK_JWT + PROTOCORE_PLAIN_WORK_OIDC +                          \
-     PROTOCORE_PLAIN_WORK_WAMP + PROTOCORE_PLAIN_WORK_THREAD)
+     PROTOCORE_PLAIN_WORK_WAMP + PROTOCORE_PLAIN_WORK_THREAD + PROTOCORE_PLAIN_WORK_REGEX +                            \
+     PROTOCORE_PLAIN_WORK_COAPS)
 
 /**
  * @brief The room for each body that waits for the send window of its connection, and for a DNS answer over TCP.

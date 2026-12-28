@@ -42,7 +42,7 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_COAPS_MAX_CONNS 2 ///< simultaneous connections; each slot is one handshake engine
 #endif
 #ifndef PROTOCORE_COAPS_INGEST_RING
-#define PROTOCORE_COAPS_INGEST_RING 6 ///< datagrams buffered from the receive path until a poll drains them
+#define PROTOCORE_COAPS_INGEST_RING 7 ///< datagrams buffered from the receive path until a poll drains them
 #endif
 #ifndef PROTOCORE_COAPS_PORT
 #define PROTOCORE_COAPS_PORT 5684 ///< the port a bind takes by default (RFC 7252 sec 12.7)

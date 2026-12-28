@@ -11,6 +11,7 @@
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/transport/udp/server/server.h" // UdpListener: what the server binds and what drains it
 #include "server/clock/clock.h"
+#include "server/core/worker/worker.h"
 #include "services/iot/coap/coap/coap.h"
 #include "services/iot/coap/coaps_server/coaps_server.h"
 #include "shared/octets/octets.h"
@@ -585,6 +586,46 @@ static void test_server_single_peer(void)
     assert_coap_205(&r, &dg, EMBED_NULL, 0);
 }
 
+// A poll with no room for its outbound datagram does nothing. The datagram stays in the ring, and the next poll with
+// room answers it.
+static void test_a_full_pool_keeps_the_datagram(void)
+{
+    DtlsRecordKeys w, r;
+    client_handshake("10.0.0.5", 40001, &w, &r, EMBED_NULL, 0, EMBED_NULL, EMBED_NULL);
+    embed_u8 rec[128];
+    const embed_word n = client_get_temp(&w, 0, rec, EMBED_SIZEOF(rec), EMBED_NULL, 0);
+    TEST_ASSERT_TRUE(ingest_dgram(rec, n, "10.0.0.5", 40001));
+
+    void *held[32];
+    embed_word count = 0u;
+    for (embed_word size = protocore_plain_guard()->buf_available(); size >= 512u && count < 32u;)
+    {
+        held[count] = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
+        if (held[count] != EMBED_NULL)
+        {
+            count++;
+        }
+        else
+        {
+            size /= 2u;
+        }
+    }
+    pump();
+    const embed_bool polled = CoapsServerV.ok;
+    while (count > 0u)
+    {
+        count--;
+        protocore_plain_guard()->buf_release(held[count], protocore_plain_owner());
+    }
+    OutDg dg;
+    TEST_ASSERT_FALSE(polled);
+    TEST_ASSERT_FALSE(take_out_for("10.0.0.5", 40001, &dg));
+    pump();
+    TEST_ASSERT_TRUE(CoapsServerV.ok);
+    TEST_ASSERT_TRUE(take_out_for("10.0.0.5", 40001, &dg));
+    assert_coap_205(&r, &dg, EMBED_NULL, 0);
+}
+
 static void test_two_peers_routing(void)
 {
     DtlsRecordKeys wA, rA, wB, rB;
@@ -1127,6 +1168,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_server_single_peer);
+    RUN_TEST(test_a_full_pool_keeps_the_datagram);
     RUN_TEST(test_two_peers_routing);
     RUN_TEST(test_idle_reap);
     RUN_TEST(test_pto_retransmit_driven_by_poll);

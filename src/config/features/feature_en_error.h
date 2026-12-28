@@ -240,7 +240,7 @@
 // entry has one buffered datagram plus its peer, whose text takes PROTOCORE_IP_STR_MAX octets: an IPv6 peer fits. The
 // static_assert in quic_server.c proves that the three regions fit.
 //
-// 11496 bytes for the default PROTOCORE_QUIC_MAX_CONNS of 2 and PROTOCORE_QUIC_INGEST_RING of 8, and scales with both
+// 12934 bytes for the default PROTOCORE_QUIC_MAX_CONNS of 2 and PROTOCORE_QUIC_INGEST_RING of 9, and scales with both
 // and with PROTOCORE_QUIC_MAX_DATAGRAM. Entry records and datagrams, and no key material of its own. Thus the plaintext
 // end.
 #ifndef PROTOCORE_QUIC_SERVER_BORROW
@@ -1113,6 +1113,13 @@
 #define PROTOCORE_SECURE_WORK_WIFI 0
 #endif
 
+// The request and the response of one CoAP message over DTLS. A static_assert in coaps.c proves the value.
+#if PROTOCORE_ENABLE_DTLS && PROTOCORE_ENABLE_COAP
+#define PROTOCORE_SECURE_WORK_COAPS (2u * (1152u + PROTOCORE_CELL_COST))
+#else
+#define PROTOCORE_SECURE_WORK_COAPS 0
+#endif
+
 #ifndef PROTOCORE_SECURE_ARENA_SIZE
 #define PROTOCORE_SECURE_ARENA_SIZE                                                                                    \
     (PROTOCORE_SECURE_WORK_HOST_KEY + PROTOCORE_SECURE_WORK_NET + PROTOCORE_SECURE_WORK_AEAD +                         \
@@ -1120,7 +1127,8 @@
      PROTOCORE_SECURE_WORK_JWT + PROTOCORE_SECURE_WORK_SHA1 + PROTOCORE_SECURE_WORK_SHA256 +                           \
      PROTOCORE_SECURE_WORK_CURVE25519 + PROTOCORE_SECURE_WORK_RSA + PROTOCORE_SECURE_WORK_AES128GCM +                  \
      PROTOCORE_SECURE_WORK_TLS_RECORD + PROTOCORE_SECURE_WORK_DTLS_RECORD + PROTOCORE_SECURE_WORK_WIFI +               \
-     PROTOCORE_SECURE_APP_ROOM + 256) // + 256: alignment round-up across the individual borrows
+     PROTOCORE_SECURE_WORK_COAPS + PROTOCORE_SECURE_APP_ROOM +                                                         \
+     256) // + 256: alignment round-up across the individual borrows
 #endif
 
 // Both of these are struct members (TcpConn::proto, TcpConn::iface, Listener::proto, and a route's interface gate).

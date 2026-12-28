@@ -201,6 +201,7 @@ src/network_drivers/presentation/ssh/connection/connection.c:wire_takes a4f2b56c
 src/network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c:protocore_phase_machine_admits_kexinit bd0f2b01d370 -
 src/network_drivers/presentation/ssh/transport/transport/transport.c:disconnect_send 1b798ddd71fe -
 src/network_drivers/presentation/ssh/transport/transport/transport.c:long_gcm_crypt 76749776a355 -
+src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_pkt_recv b23bd543a171 91ce402d08f4
 src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_transport_dispatch 9f69fb306c85 -
 src/network_drivers/session/session.c:conn_end 341c572a2abe 5568d79d9d2b
 src/network_drivers/session/session.c:conn_release 1840c786cd45 5568d79d9d2b
@@ -431,7 +432,6 @@ src/services/net/ws_client/ws_client.c:ws_send_close db8216085608 ae8e413a8500
 src/services/net/ws_client/ws_client.c:ws_take_close 22b5ff1046f0 1c85a5e83235
 src/services/net/ws_client/ws_client.c:ws_tx f7c54b11ddf9 9fd306c133a2
 src/services/net/ws_client/ws_client.c:ws_tx_plain f19b254e0306 9fd306c133a2
-src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_pkt_recv b23bd543a171 91ce402d08f4
 
 [unreached]
 
@@ -1190,6 +1190,7 @@ test_coap.test_uri_query
 test_coap.test_well_known_core_discovery
 test_coap.test_well_known_core_rejects_post
 test_coap.test_well_known_core_truncates
+test_coaps.test_a_record_with_no_room_gets_no_answer
 test_coaps.test_aes256_key_expand_kat
 test_coaps.test_coap_over_dtls
 test_coaps.test_coap_over_dtls_replay_dropped
@@ -1198,6 +1199,7 @@ test_coaps.test_coaps_no_coap_response
 test_coaps.test_coaps_non_app_record
 test_coaps.test_coaps_wrong_epoch_record
 test_coaps_server.test_a_cookie_names_the_address_of_its_client
+test_coaps_server.test_a_full_pool_keeps_the_datagram
 test_coaps_server.test_a_refused_send_keeps_the_slot
 test_coaps_server.test_a_server_with_no_sink
 test_coaps_server.test_a_zero_length_datagram_is_dropped

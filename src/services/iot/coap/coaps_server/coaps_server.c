@@ -61,6 +61,8 @@ EMBED_BEGIN_DECLS
 // Scratch for one poll's outbound datagram: a whole server flight (ServerHello through Finished) or a
 // sealed CoAP response. The certificate-dominated flight is the largest thing written into it.
 #define PROTOCORE_COAPS_OUT_CAP 2048
+EMBED_STATIC_ASSERT(PROTOCORE_COAPS_OUT_CAP + PROTOCORE_CELL_COST <= PROTOCORE_PLAIN_WORK_COAPS,
+                    "PROTOCORE_PLAIN_WORK_COAPS must cover the outbound datagram of a poll");
 // The HelloRetryRequest cookie holds the address and the port of the peer (RFC 9147 sec 5.1).
 #define COAPS_V4_OCTETS 4u   ///< an IPv4 address
 #define COAPS_V6_OCTETS 16u  ///< an IPv6 address
@@ -195,20 +197,30 @@ static embed_bool ring_push(embed_u8 *work, const embed_u8 *dg, embed_word len, 
     return EMBED_TRUE;
 }
 
-// Take the oldest queued datagram. False when the ring holds none.
-static embed_bool ring_pop(embed_u8 *work, CoapsIngest *out)
+// The oldest queued datagram, in its place in the ring, or EMBED_NULL. The receive path does not write that entry until
+// ring_done() gives it back. Thus no copy of the datagram goes on the stack.
+static const CoapsIngest *ring_first(const embed_u8 *work)
 {
-    embed_word tail =
+    const embed_word tail =
         EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &COAPS_SERVER_CTX(work)->ring_tail);
     if (tail == (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                        .word = &COAPS_SERVER_CTX(work)->ring_head))
     {
-        return EMBED_FALSE;
+        return EMBED_NULL;
     }
-    *out = COAPS_SERVER_CTX(work)->ring[tail];
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &COAPS_SERVER_CTX(work)->ring_tail,
-               .value = (tail + 1) % PROTOCORE_COAPS_INGEST_RING);
-    return EMBED_TRUE;
+    return &COAPS_SERVER_CTX(work)->ring[tail];
+}
+
+// Give the entry of @p done back to the receive path. A handler can stop the server, and the ring is then empty.
+static void ring_done(embed_u8 *work, const CoapsIngest *done)
+{
+    if (ring_first(work) == done)
+    {
+        const embed_word tail = EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
+                                           .word = &COAPS_SERVER_CTX(work)->ring_tail);
+        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &COAPS_SERVER_CTX(work)->ring_tail,
+                   .value = (tail + 1) % PROTOCORE_COAPS_INGEST_RING);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -476,18 +488,26 @@ void protocore_coaps_server_poll(embed_u8 *work)
         return;
     }
     const embed_u32 now = Clock.ms;
-    embed_u8 out[PROTOCORE_COAPS_OUT_CAP];
-
-    CoapsIngest ig;
-    while (ring_pop(work, &ig))
+    // The outbound datagram is in a temporary cell. With no room for it, the datagrams stay in the ring for the next
+    // poll.
+    embed_u8 *const out =
+        (embed_u8 *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_COAPS_OUT_CAP, protocore_plain_owner());
+    if (!out)
     {
-        route_datagram(work, &ig, now, out, EMBED_SIZEOF(out));
+        return;
+    }
+
+    for (const CoapsIngest *ig = ring_first(work); ig != EMBED_NULL; ig = ring_first(work))
+    {
+        route_datagram(work, ig, now, out, PROTOCORE_COAPS_OUT_CAP);
+        ring_done(work, ig);
     }
 
     for (embed_u8 i = 0; i < PROTOCORE_COAPS_MAX_CONNS; i++)
     {
-        service_slot(work, &COAPS_SERVER_CTX(work)->pool[i], now, out, EMBED_SIZEOF(out));
+        service_slot(work, &COAPS_SERVER_CTX(work)->pool[i], now, out, PROTOCORE_COAPS_OUT_CAP);
     }
+    protocore_plain_guard()->buf_release(out, protocore_plain_owner());
     CoapsServerV.ok = EMBED_TRUE;
 }
 

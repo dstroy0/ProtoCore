@@ -222,19 +222,30 @@ static embed_bool ring_push(embed_u8 *work, const embed_u8 *dg, embed_word len, 
     return EMBED_TRUE;
 }
 
-static embed_bool ring_pop(embed_u8 *work, QuicIngest *out)
+// The oldest queued datagram, in its place in the ring, or EMBED_NULL. The receive path does not write that entry until
+// ring_done() gives it back. Thus no copy of the datagram goes on the stack.
+static const QuicIngest *ring_first(const embed_u8 *work)
 {
-    embed_word tail =
+    const embed_word tail =
         EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &QSRV_CTX(work)->ring_tail);
     if (tail == (embed_word)EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg,
                                        .word = &QSRV_CTX(work)->ring_head))
     {
-        return EMBED_FALSE;
+        return EMBED_NULL;
     }
-    *out = QSRV_RING(work)[tail];
-    EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &QSRV_CTX(work)->ring_tail,
-               .value = (tail + 1) % PROTOCORE_QUIC_INGEST_RING);
-    return EMBED_TRUE;
+    return &QSRV_RING(work)[tail];
+}
+
+// Give the entry of @p done back to the receive path. A handler can stop the server, and the ring is then empty.
+static void ring_done(embed_u8 *work, const QuicIngest *done)
+{
+    if (ring_first(work) == done)
+    {
+        const embed_word tail =
+            EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &QSRV_CTX(work)->ring_tail);
+        EMBED_CALL(embed_atomic_usize_table.store, EmbedAtomicUsizeStoreCfg, .word = &QSRV_CTX(work)->ring_tail,
+                   .value = (tail + 1) % PROTOCORE_QUIC_INGEST_RING);
+    }
 }
 
 // --- slot pool --------------------------------------------------------------------------------
@@ -549,25 +560,24 @@ static void poll(embed_u8 *work)
     {
         return;
     }
-    QuicIngest ig;
-    while (ring_pop(work, &ig))
+    for (const QuicIngest *ig = ring_first(work); ig != EMBED_NULL; ig = ring_first(work))
     {
         embed_bool is_initial = EMBED_FALSE;
         QuicLongHeader lh;
-        QuicSlot *s = route(work, ig.data, ig.len, &is_initial, &lh);
+        QuicSlot *s = route(work, ig->data, ig->len, &is_initial, &lh);
         if (!s && is_initial)
         {
-            s = open_conn(work, &lh, ig.ip, ig.port);
+            s = open_conn(work, &lh, ig->ip, ig->port);
         }
-        if (!s)
+        if (s)
         {
-            continue;
+            s->last_ms = now_ms; // the idle time starts again
+            QuicConnV.bind.b = s->qcb;
+            QuicConnV.recv_args.datagram = ig->data;
+            QuicConnV.recv_args.len = ig->len;
+            QuicConn.recv(s->qc);
         }
-        s->last_ms = now_ms; // the idle time starts again
-        QuicConnV.bind.b = s->qcb;
-        QuicConnV.recv_args.datagram = ig.data;
-        QuicConnV.recv_args.len = ig.len;
-        QuicConn.recv(s->qc);
+        ring_done(work, ig);
     }
     for (embed_u8 i = 0; i < PROTOCORE_QUIC_MAX_CONNS; i++)
     {

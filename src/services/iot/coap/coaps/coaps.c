@@ -10,6 +10,7 @@
 
 #if PROTOCORE_ENABLE_DTLS && PROTOCORE_ENABLE_COAP
 
+#include "server/core/worker/worker.h"   // the secure pool: the request and the response of a record
 #include "services/iot/coap/coap/coap.h" // Coap.process: the CoAP message inside an application record
 
 EMBED_BEGIN_DECLS
@@ -18,12 +19,52 @@ EMBED_BEGIN_DECLS
 // upper bound at 1152 octets for the message where nothing is known about the headers. Thus a larger
 // record is dropped and not fragmented here.
 #define PROTOCORE_COAPS_MSG_CAP 1152
+EMBED_STATIC_ASSERT(2u * (PROTOCORE_COAPS_MSG_CAP + PROTOCORE_CELL_COST) <= PROTOCORE_SECURE_WORK_COAPS,
+                    "PROTOCORE_SECURE_WORK_COAPS must cover the request and the response of a record");
 
 // RFC 9147 sec 4 Figure 3, the DTLSCiphertext unified header's first byte.
 #define COAPS_UHDR_FIXED_MASK 0xE0u ///< the three high bits
 #define COAPS_UHDR_FIXED 0x20u      ///< which are set to 001
 #define COAPS_UHDR_EPOCH_MASK 0x03u ///< the two low bits, the low-order bits of the epoch
 #define COAPS_EPOCH_APP 3u          ///< the epoch application data travels in
+
+// Answer the CoAP message in one application record. The return is the length of the record in ns->dgram.out, or 0 for
+// no answer. @p req and @p resp have room for PROTOCORE_COAPS_MSG_CAP octets.
+static embed_i32 answer_record(const embed_u8 *work, embed_u8 *req, embed_u8 *resp)
+{
+    embed_word req_len = 0;
+    DtlsServerV.open_app_args.c = CoapsV.conn;
+    DtlsServerV.open_app_args.rec = CoapsV.dgram.data;
+    DtlsServerV.open_app_args.rec_len = CoapsV.dgram.len;
+    DtlsServerV.open_app_args.out = req;
+    DtlsServerV.open_app_args.out_cap = PROTOCORE_COAPS_MSG_CAP;
+    DtlsServerV.open_app_args.out_len = &req_len;
+    DtlsServer.open_app(work);
+    if (!DtlsServerV.ok)
+    {
+        return 0; // replayed, truncated, or not application data
+    }
+    // The handler of a resource can send on this server. Thus the call keeps the connection and the output here.
+    DtlsConn *const conn = CoapsV.conn;
+    embed_u8 *const out = CoapsV.dgram.out;
+    const embed_word out_cap = CoapsV.dgram.out_cap;
+    CoapV.msg.req = req;
+    CoapV.msg.req_len = req_len;
+    CoapV.msg.resp = resp;
+    CoapV.msg.resp_cap = PROTOCORE_COAPS_MSG_CAP;
+    Coap.process(protocore_coap_span());
+    if (CoapV.n == 0)
+    {
+        return 0; // nothing to send, as for a Non-confirmable message the server does not answer
+    }
+    DtlsServerV.seal_app_args.c = conn;
+    DtlsServerV.seal_app_args.data = resp;
+    DtlsServerV.seal_app_args.len = CoapV.n;
+    DtlsServerV.seal_app_args.out = out;
+    DtlsServerV.seal_app_args.out_cap = out_cap;
+    DtlsServer.seal_app(work);
+    return (embed_i32)DtlsServerV.n; // explicit cast: a record is shorter than out_cap
+}
 
 // Turn one datagram for the connection in ns->conn.
 void protocore_coaps_process(const embed_u8 *work)
@@ -60,36 +101,18 @@ void protocore_coaps_process(const embed_u8 *work)
     if (len >= 1 && (dgram[0] & COAPS_UHDR_FIXED_MASK) == COAPS_UHDR_FIXED &&
         (dgram[0] & COAPS_UHDR_EPOCH_MASK) == COAPS_EPOCH_APP)
     {
-        embed_u8 req[PROTOCORE_COAPS_MSG_CAP];
-        embed_word req_len = 0;
-        DtlsServerV.open_app_args.c = c;
-        DtlsServerV.open_app_args.rec = dgram;
-        DtlsServerV.open_app_args.rec_len = len;
-        DtlsServerV.open_app_args.out = req;
-        DtlsServerV.open_app_args.out_cap = EMBED_SIZEOF(req);
-        DtlsServerV.open_app_args.out_len = &req_len;
-        DtlsServer.open_app(work);
-        if (!DtlsServerV.ok)
+        // The messages of a secured channel are in the secure pool, whose release wipes them. With no room for them,
+        // the record gets no answer, and the client sends its message again.
+        const MaxSecurityGuard *const guard = protocore_secure_guard();
+        embed_u8 *const req = (embed_u8 *)guard->temporary_buf_alloc(PROTOCORE_COAPS_MSG_CAP, protocore_secure_owner());
+        embed_u8 *const resp =
+            (embed_u8 *)guard->temporary_buf_alloc(PROTOCORE_COAPS_MSG_CAP, protocore_secure_owner());
+        if (req && resp)
         {
-            return; // replayed, truncated, or not application data
+            CoapsV.i32 = answer_record(work, req, resp);
         }
-        embed_u8 resp[PROTOCORE_COAPS_MSG_CAP];
-        CoapV.msg.req = req;
-        CoapV.msg.req_len = req_len;
-        CoapV.msg.resp = resp;
-        CoapV.msg.resp_cap = EMBED_SIZEOF(resp);
-        Coap.process(protocore_coap_span());
-        if (CoapV.n == 0)
-        {
-            return; // nothing to send, as for a Non-confirmable message the server does not answer
-        }
-        DtlsServerV.seal_app_args.c = c;
-        DtlsServerV.seal_app_args.data = resp;
-        DtlsServerV.seal_app_args.len = CoapV.n;
-        DtlsServerV.seal_app_args.out = out;
-        DtlsServerV.seal_app_args.out_cap = out_cap;
-        DtlsServer.seal_app(work);
-        CoapsV.i32 = (embed_i32)DtlsServerV.n;
+        guard->buf_release(resp, protocore_secure_owner());
+        guard->buf_release(req, protocore_secure_owner());
         return;
     }
     DtlsServerV.process_args.c = c;
