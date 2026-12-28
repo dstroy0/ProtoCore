@@ -93,7 +93,7 @@
     "example": "L7-Application/CoapBlock",
     "flags": "-DPROTOCORE_ENABLE_COAP=1 -DPROTOCORE_ENABLE_COAP_BLOCK=1 -DPROTOCORE_COAP_MAX_PAYLOAD=1024 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 829700,
+    "flash_bytes": 831156,
     "flash_capacity": 1310720,
     "ram_bytes": 90984,
     "ram_capacity": 327680
@@ -564,9 +564,9 @@
     "example": "L5-Session/IKEv2",
     "flags": "-DPROTOCORE_ENABLE_IKEV2=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 817408,
+    "flash_bytes": 818928,
     "flash_capacity": 1310720,
-    "ram_bytes": 81224,
+    "ram_bytes": 81208,
     "ram_capacity": 327680
   },
   "INA219": {
@@ -1295,9 +1295,9 @@
     "example": "L4-Transport/HTTPSPostQuantum",
     "flags": "-DPROTOCORE_ENABLE_TLS=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -DPROTOCORE_ENABLE_X509=1 -DPROTOCORE_ENABLE_PQC_KEX=1 -DMAX_CONNS=4",
     "board": "esp32-s3-devkitc1-n8r8",
-    "flash_bytes": 803916,
+    "flash_bytes": 804840,
     "flash_capacity": 3342336,
-    "ram_bytes": 194416,
+    "ram_bytes": 194448,
     "ram_capacity": 327680
   },
   "TOTP": {
@@ -1412,7 +1412,7 @@
     "example": "Drivers/ZigbeeGateway",
     "flags": "-DPROTOCORE_ENABLE_ZIGBEE=1 -DPROTOCORE_ENABLE_GATEWAY=1 -DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 395344,
+    "flash_bytes": 397156,
     "flash_capacity": 1310720,
     "ram_bytes": 41020,
     "ram_capacity": 327680
@@ -1457,7 +1457,7 @@
     "example": "L7-Application/ChunkedResponse",
     "flags": "-DMAX_CONNS=2",
     "board": "esp32dev",
-    "flash_bytes": 819616,
+    "flash_bytes": 821100,
     "flash_capacity": 1310720,
     "ram_bytes": 76528,
     "ram_capacity": 327680
