@@ -1,0 +1,86 @@
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
+#
+# Each host test program with the address and undefined behavior sanitizers. cmake/ProtoCoreSanitize.cmake has the
+# options, and test/support/mmgr_checked.c has the checks of the regions that go to MMgr. A branch ci/** runs it too.
+name: Sanitizers
+
+on:
+  push:
+    branches: [main, "ci/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: sanitizers-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: tests ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install Ninja and PlatformIO
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ninja-build
+          pip install --upgrade platformio
+
+      - name: Prepare the build
+        run: |
+          python3 test/harness.py libs
+          git ls-files 'test/**/test_*.c' | xargs -n1 dirname | sort -u | xargs python3 test/harness.py runners gen
+          cmake -S test -B build/sanitize -G Ninja -DPROTOCORE_SANITIZE=ON
+
+      # native_tsan has the thread sanitizer, and a program cannot have both.
+      - name: Build an eighth of the test programs
+        run: |
+          ninja -C build/sanitize -t targets all | sed -n 's#^\(env/native[^:]*\): .*#\1#p' | grep -v '^env/native_tsan$' |
+              sort -u | awk -v part=${{ matrix.part }} 'NR % 8 == part' > programs.txt
+          test -s programs.txt
+          xargs ninja -k 0 -j2 -C build/sanitize < programs.txt
+
+      - name: Run them
+        run: |
+          failed=0
+          while read -r program; do
+            if ! timeout 600 "build/sanitize/$program" < /dev/null > run.txt 2>&1; then
+              echo "::error::$program"
+              grep -aE 'runtime error|ERROR: |:FAIL|^    #[0-6] ' run.txt | cut -c1-220 | head -10 || true
+              failed=1
+            fi
+          done < programs.txt
+          exit "$failed"
+
+  proof:
+    name: proof
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install Ninja and PlatformIO
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ninja-build
+          pip install --upgrade platformio
+
+      - name: Prepare the build
+        run: |
+          python3 test/harness.py libs
+          git ls-files 'test/**/test_*.c' | xargs -n1 dirname | sort -u | xargs python3 test/harness.py runners gen
+          cmake -S test -B build/sanitize -G Ninja -DPROTOCORE_SANITIZE=ON
+
+      - name: Prove that the program stops at a defect of each kind
+        run: python3 -m tools.ci_tooling.check.prove_sanitizers build/sanitize

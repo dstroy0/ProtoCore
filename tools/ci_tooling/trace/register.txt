@@ -174,7 +174,7 @@ src/network_drivers/presentation/http/http_parser/http_parser.c:target_part_end 
 src/network_drivers/presentation/http/http_parser/http_parser.c:target_path_byte 56aad8b1fd16 200011e84e2d
 src/network_drivers/presentation/http/http_parser/http_parser.c:transfer_codings_read 95d795fca1ac 21e955324c6b
 src/network_drivers/presentation/http/http_parser/http_parser.c:transfer_codings_state 3f6a399c9651 57478ed74214
-src/network_drivers/presentation/http/http_parser/http_parser.c:version_end 7aae623e151d 200011e84e2d
+src/network_drivers/presentation/http/http_parser/http_parser.c:version_end a89f5be6bd17 200011e84e2d
 src/network_drivers/presentation/http/http_tokens/http_tokens.h:protocore_http_unfold f8b0a6a640cd 816306216ad1
 src/network_drivers/presentation/http/websocket/websocket.c:close_answer 8d02b0a3281d 6b986bd96ff8
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_channel_close 96ae3fe3d494 5568d79d9d2b

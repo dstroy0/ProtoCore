@@ -38,9 +38,11 @@ enable_testing()
 list(APPEND CMAKE_MODULE_PATH "${PROTOCORE_ROOT}/cmake")
 include(ProtoCoreModule)
 include(ProtoCoreSuite)
+include(ProtoCoreSanitize)
 add_subdirectory("${PROTOCORE_ROOT}/src" "${CMAKE_CURRENT_BINARY_DIR}/pc_src")
 add_subdirectory("${PROTOCORE_ROOT}/src/ports" "${CMAKE_CURRENT_BINARY_DIR}/pc_ports")
 add_subdirectory("${PROTOCORE_ROOT}/include" "${CMAKE_CURRENT_BINARY_DIR}/pc_include")
+protocore_sanitize_mmgr(pc_mmgr)
 
 # The doubles of the suites. pc_config holds the production include path, and the suites add theirs to
 # it here. Thus a production build never reaches test/. This build enters these directories after src/,
@@ -78,6 +80,9 @@ target_compile_definitions(protocore_env_base INTERFACE _POSIX_C_SOURCE=200809L)
 target_compile_options(protocore_env_base INTERFACE -fno-exceptions -O1)
 target_include_directories(protocore_env_base INTERFACE "${PROTOCORE_UNITY_DIR}")
 target_link_libraries(protocore_env_base INTERFACE m)
+if(PROTOCORE_SANITIZE)
+  target_sources(protocore_env_base INTERFACE "${PROTOCORE_ROOT}/test/support/mmgr_checked.c")
+endif()
 # On a MinGW target, a reference to a weak name keeps the offset of the weak default in its section.
 # One section for each function and object puts every weak default at offset 0, as include/ does for
 # pc_mmgr.
