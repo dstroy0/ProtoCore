@@ -757,7 +757,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7203 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7216 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -20050,7 +20050,7 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_file_serving (37 tests)</b></summary>
+<summary><b>test_file_serving (38 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_request_stays_until_the_head_has_room</b></summary>
@@ -20206,8 +20206,9 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_serve_static_inm_non_matching_forms</b></summary>
+    <summary><b>test_serve_static_inm_non_matching_forms</b> &mdash; <i>The comma and the tag behind it are text of the first tag</i></summary>
 
+    * **Objective**: The comma and the tag behind it are text of the first tag
     * **Assertions**:
       * `Assert not null (((char *)(embed_address)`
       * `TEST_ASSERT_NOT_NULL_MESSAGE(`
@@ -20234,6 +20235,13 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
 
   <details style="margin-left: 20px;">
     <summary><b>test_inm_list_separators_reach_later_tag</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (((char *)(embed_address)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9110_a_tag_with_a_comma_is_one_tag</b></summary>
 
     * **Assertions**:
       * `Assert not null (((char *)(embed_address)`
@@ -71977,7 +71985,7 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls13_msg_extensions (18 tests)</b></summary>
+<summary><b>test_tls13_msg_extensions (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_s4_2_a_client_extension_that_comes_twice_is_refused</b></summary>
@@ -72103,6 +72111,19 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_message_gives_the_other_certificates</b></summary>
+
+    * **Assertions**:
+      * `Assert true (certificate_parses(TWO, EMBED_SIZEOF(TWO)))`
+      * `TEST_ASSERT_EQUAL_size_t(8u, Tls13MsgV.parse_certificate_args.rest_len);`
+      * `Assert equal memory (TWO + 10u, Tls13MsgV.parse_certificate_args.rest, 8u)`
+      * `Assert false (certificate_parses(CUT, EMBED_SIZEOF(CUT)))`
+      * `Assert false (certificate_parses(EMPTY, EMBED_SIZEOF(EMPTY)))`
+      * `Assert true (certificate_parses(ONE, EMBED_SIZEOF(ONE)))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, Tls13MsgV.parse_certificate_args.rest_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_a_signature_or_finished_of_another_length_is_refused</b></summary>
 
     * **Assertions**:
@@ -72175,6 +72196,15 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8(0xE7u, g_message[cap]);`
       * `TEST_ASSERT_EQUAL_size_t(whole, client_builds(whole, 16u));`
       * `TEST_ASSERT_EQUAL_size_t(whole - 22u, client_builds(EMBED_SIZEOF(g_message), 0u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_a_hello_offers_each_scheme_that_this_end_verifies</b> &mdash; <i>The extension comes after the header of 4, the fixed fields of 41, supported_versions and supported_groups</i></summary>
+
+    * **Objective**: The extension comes after the header of 4, the fixed fields of 41, supported_versions and supported_groups
+    * **Assertions**:
+      * `TEST_ASSERT_GREATER_THAN_size_t(length, Tls13MsgV.n);`
+      * `Assert equal memory (list, hello + at, length)`
   </details>
 
 </details>
@@ -72360,7 +72390,7 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_TLS, get(ORIGIN "/secret", "HTTP/1.1 200 OK\r\n\r\n"));`
       * `TEST_ASSERT_EQUAL_size_t(0u, g_request_length);`
-      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_HANDSHAKE_FAILURE, TlsClientV.alert);`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_CERTIFICATE_UNKNOWN, TlsClientV.alert);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -72377,7 +72407,7 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
 
     * **Assertions**:
       * `Assert false (dial("other.example", &cid))`
-      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_HANDSHAKE_FAILURE, alert_after_close(cid));`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_CERTIFICATE_UNKNOWN, alert_after_close(cid));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -72385,7 +72415,7 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
 
     * **Assertions**:
       * `Assert false (dial(LEAF_HOST, &cid))`
-      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_HANDSHAKE_FAILURE, alert_after_close(cid));`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_CERTIFICATE_EXPIRED, alert_after_close(cid));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -72393,7 +72423,7 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
 
     * **Assertions**:
       * `Assert false (dial(SERVER, &cid))`
-      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_HANDSHAKE_FAILURE, alert_after_close(cid));`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_CERTIFICATE_UNKNOWN, alert_after_close(cid));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -72730,7 +72760,7 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
       * `Assert not equal (0u, rn)`
       * `Assert true message (refused, "the client accepted a key it was not configured for")`
       * `Assert false (TlsConnectionV.ok)`
-      * `TEST_ASSERT_EQUAL_UINT8(ALERT_HANDSHAKE_FAILURE, TlsConnectionV.u8);`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_CERTIFICATE_UNKNOWN, TlsConnectionV.u8);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -72747,15 +72777,18 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
 
     * **Assertions**:
       * `Assert false message (run_handshake(&cli, &srv), "a certificate for another name was accepted")`
-      * `TEST_ASSERT_EQUAL_UINT8(ALERT_HANDSHAKE_FAILURE, TlsConnectionV.u8);`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_CERTIFICATE_UNKNOWN, TlsConnectionV.u8);`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_chain_to_another_anchor_is_refused</b></summary>
+    <summary><b>test_a_chain_to_another_anchor_is_refused</b> &mdash; <i>The certificate of a CA with another name matches no link at all</i></summary>
 
+    * **Objective**: The certificate of a CA with another name matches no link at all
     * **Assertions**:
       * `Assert false message (run_handshake(&cli, &srv), "a chain to the wrong anchor was accepted")`
-      * `TEST_ASSERT_EQUAL_UINT8(ALERT_HANDSHAKE_FAILURE, TlsConnectionV.u8);`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_CERTIFICATE, TlsConnectionV.u8);`
+      * `Assert false (run_handshake(&cli, &srv))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNKNOWN_CA, TlsConnectionV.u8);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -72763,7 +72796,9 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
 
     * **Assertions**:
       * `Assert false message (run_handshake(&cli, &srv), "a not-yet-valid certificate was accepted")`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_CERTIFICATE_EXPIRED, TlsConnectionV.u8);`
       * `Assert false message (run_handshake(&cli, &srv), "an expired certificate was accepted")`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_CERTIFICATE_EXPIRED, TlsConnectionV.u8);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -73063,12 +73098,12 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_key_past_its_room_is_an_internal_error</b> &mdash; <i>RSAPublicKey (RFC 8017 sec A.1.1), then the BIT STRING around it, then the SubjectPublicKeyInfo</i></summary>
+    <summary><b>test_a_key_past_its_room_is_an_unsupported_certificate</b> &mdash; <i>RSAPublicKey (RFC 8017 sec A.1.1), then the BIT STRING around it, then the SubjectPublicKeyInfo</i></summary>
 
     * **Objective**: RSAPublicKey (RFC 8017 sec A.1.1), then the BIT STRING around it, then the SubjectPublicKeyInfo
     * **Assertions**:
       * `Assert false (run_handshake(&cli, &srv))`
-      * `TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, client_alert());`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNSUPPORTED_CERTIFICATE, client_alert());`
   </details>
 
 </details>
@@ -82384,7 +82419,7 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_x509 (29 tests)</b></summary>
+<summary><b>test_x509 (30 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_ed25519_leaf_reads_as_openssl_wrote_it</b> &mdash; <i>-set_serial 4919 == 0x1337, and sec 4.1.2.2 keeps it as it was encoded.</i></summary>
@@ -82611,9 +82646,17 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
 
     * **Objective**: critical has the default FALSE.
     * **Assertions**:
-      * `Assert false (parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_TRUE, VALUE, EMBED_SIZEOF(VALUE)))`
-      * `Assert true (parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_FALSE, VALUE, EMBED_SIZEOF(VALUE)))`
+      * `Assert false (parse_extension(LEAF_POLICY_CONSTRAINTS, EMBED_TRUE, VALUE, EMBED_SIZEOF(VALUE)))`
+      * `Assert true (parse_extension(LEAF_POLICY_CONSTRAINTS, EMBED_FALSE, VALUE, EMBED_SIZEOF(VALUE)))`
       * `Assert true (parse_list(EMBED_SIZEOF(WRITTEN)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc5280_a_certificate_with_name_constraints_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_TRUE, VALUE, EMBED_SIZEOF(VALUE)))`
+      * `Assert false (parse_extension(LEAF_NAME_CONSTRAINTS, EMBED_FALSE, VALUE, EMBED_SIZEOF(VALUE)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -82706,7 +82749,7 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_x509_verify (21 tests)</b></summary>
+<summary><b>test_x509_verify (30 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_ed25519_link_verifies</b></summary>
@@ -82928,6 +82971,90 @@ A full directory of all **7203 test cases**, in **380** test suite directories. 
       * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_KEY_MALFORMED,`
       * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_KEY_MALFORMED,`
       * `TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_ALG_UNSUPPORTED,`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_path_goes_through_the_certificates_between</b> &mdash; <i>The CA that this device trusts can be one of the CAs between</i></summary>
+
+    * **Objective**: The CA that this device trusts can be one of the CAs between
+    * **Assertions**:
+      * `Assert equal (PROTOCORE_X509_OK, path_of(&leaf_of_root, &ROOT))`
+      * `Assert equal (PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT))`
+      * `Assert equal (PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &B_OF_A))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_the_order_and_other_certificates_do_not_matter</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_path_that_ends_early_gives_way_to_another_one</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_path_with_a_missing_certificate_is_refused</b> &mdash; <i>An entry that goes past the end of the list ends it</i></summary>
+
+    * **Objective**: An entry that goes past the end of the list ends it
+    * **Assertions**:
+      * `Assert not equal (PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT))`
+      * `Assert equal (PROTOCORE_X509_ERR_ISSUER_NAME, path_of(&LEAF_OF_B, &ROOT))`
+      * `Assert not equal (PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT))`
+      * `Assert equal (PROTOCORE_X509_ERR_ISSUER_NAME, path_of(&LEAF_OF_B, &ROOT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_link_of_a_path_must_hold</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (PROTOCORE_X509_ERR_NOT_A_CA, path_of(&LEAF_OF_B, &ROOT))`
+      * `Assert equal (PROTOCORE_X509_ERR_BAD_SIGNATURE, path_of(&LEAF_OF_B, &ROOT))`
+      * `Assert equal (PROTOCORE_X509_ERR_EXPIRED, path_of(&LEAF_OF_B, &ROOT))`
+      * `Assert equal (PROTOCORE_X509_ERR_BAD_SIGNATURE, path_of(&LEAF_OF_B, &ROOT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc5280_a_path_length_counts_the_certificates_below</b> &mdash; <i>A has a new key, and its old key signed the certificate for it.</i></summary>
+
+    * **Objective**: A has a new key, and its old key signed the certificate for it.
+    * **Assertions**:
+      * `Assert equal (PROTOCORE_X509_ERR_PATH_LEN, path_of(&LEAF_OF_B, &ROOT))`
+      * `Assert equal (PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT))`
+      * `Assert equal (PROTOCORE_X509_ERR_PATH_LEN, path_of(&LEAF_OF_B, &root))`
+      * `Assert equal (PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &root))`
+      * `Assert equal (PROTOCORE_X509_OK, path_of(&leaf, &root))`
+      * `Assert equal (PROTOCORE_X509_ERR_PATH_LEN, path_of(&leaf, &root))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_path_has_a_limit_of_certificates_and_of_checks</b> &mdash; <i>The certificates 'a', 'b' and so on: each one signed the one ahead of it, and the root signed the last</i></summary>
+
+    * **Objective**: The certificates 'a', 'b' and so on: each one signed the one ahead of it, and the root signed the last
+    * **Assertions**:
+      * `Assert equal (PROTOCORE_X509_OK, path_of(&leaf, &in_reach))`
+      * `Assert not equal (PROTOCORE_X509_OK, path_of(&leaf, &too_far))`
+      * `Assert equal (PROTOCORE_X509_ERR_PATH_CHECKS, path_of(&leaf_of_a, &ROOT))`
+      * `Assert equal (PROTOCORE_X509_OK, path_of(&leaf_of_a, &ROOT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_ring_of_certificates_ends</b></summary>
+
+    * **Assertions**:
+      * `Assert not equal (PROTOCORE_X509_OK, path_of(&LEAF_OF_B, &ROOT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_path_needs_both_of_its_ends</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (PROTOCORE_X509_ERR_ARGS, X509VerifyV.status)`
+      * `Assert equal (PROTOCORE_X509_ERR_ARGS, X509VerifyV.status)`
   </details>
 
 </details>
