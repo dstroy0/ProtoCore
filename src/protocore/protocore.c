@@ -9,11 +9,12 @@
  * ```
  * handle()
  *   └─ Session.tick()                 ← drain the session event queue
- *   └─ for each slot:
+ *   └─ for each connection:
  *        PARSE_COMPLETE          → Http.match_and_execute()
  *        PARSE_ERROR             → send_text(400)
  *        PARSE_ENTITY_TOO_LARGE  → send_text(413)
  *        PARSE_URI_TOO_LONG      → send_text(414)
+ *        PARSE_NOT_IMPLEMENTED   → send_text(501)
  * ```
  *
  * **HttpRoute table**

@@ -29,7 +29,10 @@ The parser enforces these rules, byte by byte, while it reads the request:
 | Body size          | ≤ [`BODY_BUF_SIZE`](@ref BODY_BUF_SIZE) bytes (via `Content-Length`) | §3.3.2        | 413                                 |
 | Content-Length     | Must be `1*DIGIT`; conflicting duplicates rejected                   | §3.3.2        | 400                                 |
 | Host header        | Required for HTTP/1.1; more than one always rejected                 | §5.4          | 400                                 |
-| Transfer-Encoding  | Not supported - rejected at dispatch                                 | §3.3.1        | 501                                 |
+| Transfer-Encoding  | `chunked`, one time and last; not with `Content-Length` or HTTP/1.0 | §6.1, §6.3 | 400 |
+| Other coding | A coding such as `gzip` before `chunked` | §6.1 | 501 |
+| Chunk extras | ≤ `PROTOCORE_HTTP_CHUNK_EXTRA_MAX` bytes of extensions and trailer fields | §7.1.1 | 400 |
+| Query length | ≤ `MAX_QUERY_LEN − 1` bytes | §3 | 414 |
 | HTTP version       | FNV-1a hash match; sets [`HttpReq::version`](@ref HttpReq::version)  | §2.6          | [`HTTP_UNKNOWN`](@ref HTTP_UNKNOWN) |
 
 </details>
@@ -40,8 +43,9 @@ Additional behaviors:
 - The parser removes a leading SP/HTAB in a header value, as the OWS rules say (§3.2.3).
 - The parser reads and drops each header after [`MAX_HEADERS`](@ref MAX_HEADERS), and it does not
   reject the request.
-- A query string that is too long gets a cut, with no signal. That is a capacity limit, and not a
-  protocol error.
+- The parser ignores an empty line in front of the request line (RFC 9112 §2.2).
+- The parser reads a chunked request body, and `content_length` then has the length of the body. It drops the
+  chunk extensions and the trailer fields. A handler for a file or an image gets the data of the body only.
 - [`PROTOCORE_ENFORCE_HOST_HEADER`](@ref PROTOCORE_ENFORCE_HOST_HEADER) (default `1`) controls the Host
   rule. Set it to `0` to accept HTTP/1.1 requests with no Host header. The rules for more than one Host
   and for Content-Length are always on. The detection of `Host` does not depend on the `MAX_HEADERS`
@@ -73,9 +77,8 @@ server reads the pipelined requests that are already in the buffer, in order.
 
 </details>
 
-The two directions are different. The server **rejects** an inbound **request** that has
-`Transfer-Encoding` (501, §3.3.1), because it does not decode a chunked request body. But an outbound
-**response** can use a chunked transfer, through `send_chunked()`.
+The two directions have the chunked coding. The parser reads it in a **request**, and
+`send_chunked()` sends a **response** with it.
 
 ## HTTP authentication (RFC 7235)
 
@@ -440,8 +443,9 @@ request. A close with no `close_notify` leaves a message with no `Content-Length
 | Parser state                                            | Response              | Trigger                                            |
 | ------------------------------------------------------- | --------------------- | -------------------------------------------------- |
 | [`PARSE_ERROR`](@ref PARSE_ERROR)                       | 400 Bad Request       | Any RFC 7230 character violation or malformed CRLF |
-| [`PARSE_ENTITY_TOO_LARGE`](@ref PARSE_ENTITY_TOO_LARGE) | 413 Payload Too Large | `Content-Length` > `BODY_BUF_SIZE`                 |
-| [`PARSE_URI_TOO_LONG`](@ref PARSE_URI_TOO_LONG)         | 414 URI Too Long      | Path exceeds `MAX_PATH_LEN − 1` bytes              |
+| [`PARSE_ENTITY_TOO_LARGE`](@ref PARSE_ENTITY_TOO_LARGE) | 413 Payload Too Large | The body has more than `BODY_BUF_SIZE` bytes                 |
+| [`PARSE_URI_TOO_LONG`](@ref PARSE_URI_TOO_LONG)         | 414 URI Too Long      | The path or the query is too long              |
+| [`PARSE_NOT_IMPLEMENTED`](@ref PARSE_NOT_IMPLEMENTED) | 501 Not Implemented | A method that is too long, or an unknown transfer coding |
 
 </details>
 
@@ -452,7 +456,7 @@ request. A close with no `close_notify` leaves a message with no `Content-Length
 
 | Condition                                    | Response                                     | RFC reference |
 | -------------------------------------------- | -------------------------------------------- | ------------- |
-| `Transfer-Encoding` header present           | 501 Not Implemented                          | 7230 §3.3.1   |
+| A transfer coding other than `chunked` | 501 Not Implemented | 9112 §6.1 |
 | Unrecognized request method                  | 501 Not Implemented                          | 7231 §6.5.2   |
 | Path matches a route but the method does not | 405 Method Not Allowed (with `Allow` header) | 7231 §6.5.5   |
 | No matching route, no `on_not_found` handler | 404 Not Found                                | 7231 §6.5.4   |

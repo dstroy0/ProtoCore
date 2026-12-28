@@ -143,7 +143,8 @@ void protocore_http_conn_conn_open(const embed_u8 *work)
 static embed_bool parse_ended(const HttpReq *req)
 {
     return req->parse_state == PARSE_COMPLETE || req->parse_state == PARSE_ERROR ||
-           req->parse_state == PARSE_ENTITY_TOO_LARGE || req->parse_state == PARSE_URI_TOO_LONG;
+           req->parse_state == PARSE_ENTITY_TOO_LARGE || req->parse_state == PARSE_URI_TOO_LONG ||
+           req->parse_state == PARSE_NOT_IMPLEMENTED;
 }
 
 // The parser walks the bytes that the ring has at the start, one piece at a time. Check the terminal state before the

@@ -14,6 +14,7 @@
 
 #if PROTOCORE_ENABLE_HTTP_PARSER
 
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h" // The class and the value of a hex digit.
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "http_parser.h"
 #include "memoria_operor/memoria_operor.h"
@@ -389,6 +390,63 @@ static inline embed_bool content_length_read(const char *text, embed_word *value
     return EMBED_TRUE;
 }
 
+// What the Transfer-Encoding fields of a request name, in HttpReq.transfer_codings.
+#define HTTP_CODING_FIELD 0x01u   ///< The request has a Transfer-Encoding field.
+#define HTTP_CODING_CHUNKED 0x02u ///< The final coding is chunked.
+#define HTTP_CODING_OTHER 0x04u   ///< The request has a coding that this server does not decode.
+#define HTTP_CODING_BAD 0x08u     ///< A coding comes after chunked, or the value does not fit in the scratch.
+
+// A longer name must not become one of the two names that frame a body when the parser cuts it.
+EMBED_STATIC_ASSERT(MAX_KEY_LEN > EMBED_SIZEOF("Transfer-Encoding"),
+                    "MAX_KEY_LEN must hold more than Transfer-Encoding");
+
+// Reads the codings of one Transfer-Encoding value of @p len characters. RFC 9112 sec 6.1: a sender applies chunked one
+// time, as the final coding. RFC 9110 sec 5.6.1.2: a recipient ignores the empty elements of a list.
+static void transfer_codings_read(HttpReq *p, embed_word len)
+{
+    const embed_word chunked_len = EMBED_SIZEOF("chunked") - 1u;
+    p->transfer_codings |= HTTP_CODING_FIELD;
+    embed_word at = 0u;
+    while (at < len)
+    {
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p->cur_val + at, .cap = len - at, .other = " \t,");
+        if (at == len)
+        {
+            return;
+        }
+        if ((p->transfer_codings & HTTP_CODING_CHUNKED) != 0u)
+        {
+            p->transfer_codings |= HTTP_CODING_BAD;
+        }
+        const char *const coding = p->cur_val + at;
+        const embed_word name_len =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = coding, .cap = len - at, .other = " \t,");
+        const embed_word pad = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = coding + name_len,
+                                          .cap = len - at - name_len, .other = " \t");
+        const embed_word element =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = coding, .cap = len - at, .other = ",");
+        const embed_bool chunked =
+            (embed_bool)(name_len == chunked_len && name_len + pad == element &&
+                         EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = coding, .other = "chunked", .cap = chunked_len,
+                                    .ci = EMBED_TRUE) == chunked_len);
+        p->transfer_codings |= chunked ? HTTP_CODING_CHUNKED : HTTP_CODING_OTHER;
+        at += element;
+    }
+}
+
+// The state after a header section with a Transfer-Encoding field. RFC 9112 sec 6.1: such a field in an HTTP/1.0
+// message is a framing error. Sec 6.3 rule 3 makes it an error beside a Content-Length, and rule 4 makes it an error
+// when chunked is not the final coding. A coding that this server does not decode gets 501.
+static ParseState transfer_codings_state(const HttpReq *p)
+{
+    if (p->version != HTTP_11 || p->content_length_count > 0u || (p->transfer_codings & HTTP_CODING_BAD) != 0u ||
+        (p->transfer_codings & HTTP_CODING_CHUNKED) == 0u)
+    {
+        return PARSE_ERROR;
+    }
+    return (p->transfer_codings & HTTP_CODING_OTHER) != 0u ? PARSE_NOT_IMPLEMENTED : PARSE_CHUNK_SIZE;
+}
+
 // The fields that only describe the client software, and that no code of the library reads. An application that reads
 // one of them needs a table that has room for each field of its clients.
 static const char *const CLIENT_FIELDS[] = {
@@ -464,6 +522,8 @@ static inline void header_line_end(HttpReq *p)
     {
         p->headers[h].val[vlen] = '\0';
     }
+    // The scratch has no more room. Thus the value can have more characters than the scratch has.
+    const embed_bool cut = (embed_bool)(p->current_token_idx >= MAX_VAL_LEN - 1);
 #if PROTOCORE_CAPTURE_LONG_HEADERS
     long_header_end(p);
 #endif
@@ -485,8 +545,9 @@ static inline void header_line_end(HttpReq *p)
         const embed_bool valid = content_length_read(p->cur_val, &cl);
         // A non-numeric value, or a second Content-Length whose value
         // disagrees with the first, is a fatal framing error (request
-        // smuggling vector) -> 400.
-        if (!valid || (p->content_length_count > 0 && cl != p->content_length))
+        // smuggling vector) -> 400. A value that the scratch cut can have
+        // another number behind its white space.
+        if (cut || !valid || (p->content_length_count > 0 && cl != p->content_length))
         {
             p->parse_state = PARSE_ERROR;
             return;
@@ -495,15 +556,13 @@ static inline void header_line_end(HttpReq *p)
         p->content_length_count++;
     }
 
-    // RFC 9112 sec 6.1/sec 6.3: this server does not decode chunked request bodies. A Transfer-Encoding with
-    // Content-Length, or in its place, is a request smuggle vector. If not refused, the chunked octets stay in
-    // the buffer, and the parser reads them as the next request. Reject each request with Transfer-Encoding
-    // (fail closed).
+    // The end of the header section decides what the codings mean for the body. Until then, a Content-Length can still
+    // come, and a second Transfer-Encoding adds to the list of the first.
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Transfer-Encoding", .cap = MAX_KEY_LEN,
                    .ci = EMBED_TRUE))
     {
-        p->parse_state = PARSE_ERROR;
-        return;
+        transfer_codings_read(p, vlen);
+        p->transfer_codings |= cut ? HTTP_CODING_BAD : 0u;
     }
 
     // RFC 9112 sec 3.2.2: the host of the target replaces the value of this line.
@@ -542,20 +601,130 @@ static inline void body_stream_byte(const embed_u8 *work, HttpReq *p, embed_u8 b
     {
         p->body_len = 0;
     }
-    p->body_bytes_read++;
-    if (p->body_bytes_read < p->content_length)
-    {
-        return;
-    }
-    if (p->body_len && HTTP_PARSER_CTX(work)->stream_data)
-    {
-        HTTP_PARSER_CTX(work)->stream_data(p, p->body, p->body_len); // flush the tail
-    }
-    p->body_len = 0;
-    p->body[0] = '\0';
-    p->parse_state = PARSE_COMPLETE;
 }
 #endif
+
+// Puts one octet of the body into the buffer of the request, or gives it to the sink of a streamed body.
+static inline void body_store(const embed_u8 *work, HttpReq *p, embed_u8 byte)
+{
+    (void)work;
+    p->body_bytes_read++;
+#if PROTOCORE_ENABLE_STREAM_BODY
+    if (p->body_streaming)
+    {
+        body_stream_byte(work, p, byte);
+        return;
+    }
+#endif
+    if (p->body_len < BODY_BUF_SIZE)
+    {
+        p->body[p->body_len++] = byte;
+    }
+}
+
+// Ends the body and the request.
+static void body_end(const embed_u8 *work, HttpReq *p)
+{
+    (void)work;
+#if PROTOCORE_ENABLE_STREAM_BODY
+    if (p->body_streaming)
+    {
+        if (p->body_len > 0u && HTTP_PARSER_CTX(work)->stream_data)
+        {
+            HTTP_PARSER_CTX(work)->stream_data(p, p->body, p->body_len); // flush the tail
+        }
+        p->body_len = 0u;
+    }
+#endif
+    p->body[p->body_len] = '\0';
+    p->content_length = p->body_bytes_read;
+    p->parse_state = PARSE_COMPLETE;
+}
+
+// The most octets of a body. A Content-Length of HTTP_LENGTH_DIGITS digits has the same limit.
+#define HTTP_BODY_MAX 999999999u
+// The hex digits that the largest chunk-size needs. The digits after these are zeros in front of it.
+#define HTTP_CHUNK_DIGITS 8u
+
+// Counts one octet of a chunk extension, of the trailer section or of the zeros in front of a chunk-size. RFC 9112 sec
+// 7.1.1 tells a server to limit them, because the parser drops each one.
+static void chunk_extra_count(HttpReq *p)
+{
+    p->chunk_extra++;
+    if (p->chunk_extra > PROTOCORE_HTTP_CHUNK_EXTRA_MAX)
+    {
+        p->parse_state = PARSE_ERROR;
+    }
+}
+
+// Takes one octet of a chunk-size line, from its first digit to its CR or to the ";" of an extension. RFC 9112 sec 7.1:
+// "recipients MUST anticipate potentially large hexadecimal numerals".
+static void chunk_size_byte(HttpReq *p, char c)
+{
+    // Explicit cast reads the character as the octet of the class test
+    const embed_u8 lower = EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)c);
+    if (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_HEX, .byte = lower))
+    {
+        // Explicit casts widen the digit, which is '0' or more, or 'a' or more
+        const embed_word digit =
+            lower <= (embed_u8)'9' ? (embed_word)lower - (embed_word)'0' : (embed_word)lower - (embed_word)'a' + 10u;
+        if (p->chunk_left > (HTTP_BODY_MAX >> 4))
+        {
+            p->parse_state = PARSE_ENTITY_TOO_LARGE;
+            return;
+        }
+        p->chunk_left = (p->chunk_left << 4) | digit;
+        p->current_token_idx++;
+        if (p->current_token_idx > HTTP_CHUNK_DIGITS)
+        {
+            chunk_extra_count(p);
+        }
+        return;
+    }
+    if (p->current_token_idx == 0u)
+    {
+        p->parse_state = PARSE_ERROR; // a chunk-size has one digit or more
+        return;
+    }
+    switch (c)
+    {
+    case '\r':
+        p->parse_state = PARSE_CHUNK_LF;
+        break;
+    case ';':
+        p->parse_state = PARSE_CHUNK_EXTENSION;
+        break;
+    case ' ':
+    case '\t':
+        p->parse_state = PARSE_CHUNK_SPACE;
+        break;
+    default:
+        p->parse_state = PARSE_ERROR;
+        break;
+    }
+}
+
+// Starts the data of a chunk, or the trailer section after the last chunk. The body must fit in the buffer, or in the
+// limit of a streamed body.
+static void chunk_begin(HttpReq *p)
+{
+    if (p->chunk_left == 0u)
+    {
+        p->parse_state = PARSE_TRAILER;
+        return;
+    }
+    embed_word room = BODY_BUF_SIZE;
+#if PROTOCORE_ENABLE_STREAM_BODY
+    room = p->body_streaming ? HTTP_BODY_MAX : room;
+#endif
+    p->parse_state = p->chunk_left > room - p->body_bytes_read ? PARSE_ENTITY_TOO_LARGE : PARSE_CHUNK_DATA;
+}
+
+// Goes to the state @p next when @p good, and to PARSE_ERROR when not.
+static inline void state_when(HttpReq *p, embed_bool good, ParseState next)
+{
+    p->parse_state = good ? next : PARSE_ERROR;
+}
 
 // Goes to the part of the request line after a path or an authority, which @p end ends.
 static inline void target_part_end(HttpReq *p, char end)
@@ -634,8 +803,8 @@ void protocore_http_parser_feed(const embed_u8 *work, HttpReq *req, embed_u8 byt
     (void)work;
     HttpReq *p = req;
 
-    // Terminal states (PARSE_COMPLETE / PARSE_ERROR / PARSE_ENTITY_TOO_LARGE / PARSE_URI_TOO_LONG) have no case
-    // below. Thus they fall through to `default:` and no-op - no separate guard switch on the per-byte hot path.
+    // The terminal states (PARSE_COMPLETE and each refusal) have no case below. Thus they fall through to `default:`
+    // and no-op - no separate guard switch on the per-byte hot path.
     char c = (char)byte;
 
     switch (p->parse_state)
@@ -645,6 +814,11 @@ void protocore_http_parser_feed(const embed_u8 *work, HttpReq *req, embed_u8 byt
         {
             p->parse_state = PARSE_PATH;
             p->current_token_idx = 0;
+        }
+        else if (c == '\r' && p->current_token_idx == 0u)
+        {
+            // RFC 9112 sec 2.2: a server ignores an empty line in front of the request-line.
+            p->parse_state = PARSE_BLANK_LF;
         }
         else if (!is_tchar(byte))
         {
@@ -657,8 +831,12 @@ void protocore_http_parser_feed(const embed_u8 *work, HttpReq *req, embed_u8 byt
         }
         else
         {
-            p->parse_state = PARSE_ERROR;
+            p->parse_state = PARSE_NOT_IMPLEMENTED; // RFC 9112 sec 3: longer than each method of this server
         }
+        break;
+
+    case PARSE_BLANK_LF:
+        state_when(p, (embed_bool)(c == '\n'), PARSE_METHOD);
         break;
 
     case PARSE_PATH:
@@ -693,7 +871,10 @@ void protocore_http_parser_feed(const embed_u8 *work, HttpReq *req, embed_u8 byt
         {
             p->query[p->query_idx++] = c;
         }
-        // Silently truncate - query overflow is a capacity limit, not a protocol error
+        else
+        {
+            p->parse_state = PARSE_URI_TOO_LONG; // RFC 9112 sec 3: the query is a part of the request-target
+        }
         break;
 
     case PARSE_VERSION:
@@ -810,21 +991,31 @@ void protocore_http_parser_feed(const embed_u8 *work, HttpReq *req, embed_u8 byt
                 host_violation = EMBED_TRUE;
             }
 #endif
+            const embed_bool coded = (embed_bool)(p->transfer_codings != 0u);
+            const ParseState body_state = coded ? transfer_codings_state(p) : PARSE_BODY;
             if (host_violation)
             {
                 p->parse_state = PARSE_ERROR;
+            }
+            else if (coded && body_state != PARSE_CHUNK_SIZE)
+            {
+                p->parse_state = body_state;
             }
 #if PROTOCORE_ENABLE_STREAM_BODY
             // Streaming sink (OTA / upload): the parser has all headers here. Thus the hook can match
             // method/path/Authorization, and begin a sink (Update or a file). If it accepts, the body streams in
             // chunks, and the size cap does not apply. The matching route handler still runs at COMPLETE.
-            else if (p->content_length > 0 && HTTP_PARSER_CTX(work)->stream_begin &&
+            else if ((coded || p->content_length > 0) && HTTP_PARSER_CTX(work)->stream_begin &&
                      HTTP_PARSER_CTX(work)->stream_begin(p))
             {
                 p->body_streaming = EMBED_TRUE;
-                p->parse_state = PARSE_BODY;
+                p->parse_state = body_state;
             }
 #endif
+            else if (coded)
+            {
+                p->parse_state = body_state;
+            }
             else if (p->content_length > BODY_BUF_SIZE)
             {
                 p->parse_state = PARSE_ENTITY_TOO_LARGE;
@@ -847,22 +1038,113 @@ void protocore_http_parser_feed(const embed_u8 *work, HttpReq *req, embed_u8 byt
 
     case PARSE_BODY:
         // Body is opaque data - no character validation.
-#if PROTOCORE_ENABLE_STREAM_BODY
-        if (p->body_streaming)
-        {
-            body_stream_byte(work, p, byte);
-            break;
-        }
-#endif
-        if (p->body_len < BODY_BUF_SIZE)
-        {
-            p->body[p->body_len++] = byte;
-        }
-        p->body_bytes_read++;
+        body_store(work, p, byte);
         if (p->body_bytes_read >= p->content_length)
         {
-            p->body[p->body_len] = '\0';
-            p->parse_state = PARSE_COMPLETE;
+            body_end(work, p);
+        }
+        break;
+
+        // The chunked coding (RFC 9112 sec 7.1):
+        // chunked-body = *chunk last-chunk trailer-section CRLF
+        // chunk        = chunk-size [ chunk-ext ] CRLF chunk-data CRLF
+    case PARSE_CHUNK_SIZE:
+        chunk_size_byte(p, c);
+        break;
+
+    case PARSE_CHUNK_SPACE:
+        // Sec 7.1.1: only the ";" of an extension can follow this white space.
+        if (c != ' ' && c != '\t')
+        {
+            state_when(p, (embed_bool)(c == ';'), PARSE_CHUNK_EXTENSION);
+        }
+        chunk_extra_count(p);
+        break;
+
+    case PARSE_CHUNK_EXTENSION:
+        // Sec 7.1.1: a recipient ignores an extension that it does not know, and this parser knows none.
+        if (c == '\r')
+        {
+            p->parse_state = PARSE_CHUNK_LF;
+            break;
+        }
+        state_when(p, is_field_value_char(byte), PARSE_CHUNK_EXTENSION);
+        chunk_extra_count(p);
+        break;
+
+    case PARSE_CHUNK_LF:
+        if (c == '\n')
+        {
+            chunk_begin(p);
+        }
+        else
+        {
+            p->parse_state = PARSE_ERROR;
+        }
+        break;
+
+    case PARSE_CHUNK_DATA:
+        body_store(work, p, byte);
+        p->chunk_left--;
+        if (p->chunk_left == 0u)
+        {
+            p->parse_state = PARSE_CHUNK_DATA_CR;
+        }
+        break;
+
+    case PARSE_CHUNK_DATA_CR:
+        state_when(p, (embed_bool)(c == '\r'), PARSE_CHUNK_DATA_LF);
+        break;
+
+    case PARSE_CHUNK_DATA_LF:
+        p->current_token_idx = 0u; // the next chunk-size has no digit yet
+        state_when(p, (embed_bool)(c == '\n'), PARSE_CHUNK_SIZE);
+        break;
+
+        // The trailer section. Sec 7.1.2: a recipient does not merge a trailer field into the header section. This
+        // parser checks the form of each field and drops it.
+    case PARSE_TRAILER:
+        if (c == '\r')
+        {
+            p->parse_state = PARSE_LAST_LF;
+            break;
+        }
+        state_when(p, is_tchar(byte), PARSE_TRAILER_NAME);
+        chunk_extra_count(p);
+        break;
+
+    case PARSE_TRAILER_NAME:
+        if (c == ':')
+        {
+            p->parse_state = PARSE_TRAILER_VALUE;
+            break;
+        }
+        state_when(p, is_tchar(byte), PARSE_TRAILER_NAME);
+        chunk_extra_count(p);
+        break;
+
+    case PARSE_TRAILER_VALUE:
+        if (c == '\r')
+        {
+            p->parse_state = PARSE_TRAILER_LF;
+            break;
+        }
+        state_when(p, is_field_value_char(byte), PARSE_TRAILER_VALUE);
+        chunk_extra_count(p);
+        break;
+
+    case PARSE_TRAILER_LF:
+        state_when(p, (embed_bool)(c == '\n'), PARSE_TRAILER);
+        break;
+
+    case PARSE_LAST_LF:
+        if (c == '\n')
+        {
+            body_end(work, p);
+        }
+        else
+        {
+            p->parse_state = PARSE_ERROR;
         }
         break;
 

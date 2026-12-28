@@ -661,6 +661,15 @@
 #define MAX_QUERY_LEN 128
 #endif
 
+/**
+ * @brief The most octets of chunk extensions and trailer fields in one chunked request.
+ *
+ * The parser reads them and does not keep them. A request with more of them gets 400 (RFC 9112 sec 7.1.1).
+ */
+#ifndef PROTOCORE_HTTP_CHUNK_EXTRA_MAX
+#define PROTOCORE_HTTP_CHUNK_EXTRA_MAX 1024
+#endif
+
 /** @brief Maximum number of parsed query parameters. */
 #ifndef MAX_QUERY_PARAMS
 #define MAX_QUERY_PARAMS 8

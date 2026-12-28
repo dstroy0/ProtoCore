@@ -134,6 +134,7 @@ src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_p
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form:2 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_form:3 len each turn takes one octet or more of the input
+src/network_drivers/presentation/http/http_parser/http_parser.c:transfer_codings_read:1 (len/2+1) each coding but the last has a comma behind it
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:1 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:2 len each turn takes one octet or more of the input
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive:3 len each turn takes one octet or more of the input
@@ -576,6 +577,7 @@ src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_p
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_header rows
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_param rows
 src/network_drivers/presentation/http/http_parser/http_parser.c:protocore_http_parser_get_query rows
+src/network_drivers/presentation/http/http_parser/http_parser.c:transfer_codings_read packet
 src/network_drivers/presentation/http/httpcache/httpcache.c:cache_parse_one_directive packet
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_ci_eq packet
 src/network_drivers/presentation/http/httpcache/httpcache.c:cc_emit_uint constant

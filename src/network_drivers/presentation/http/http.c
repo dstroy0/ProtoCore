@@ -930,14 +930,6 @@ void protocore_http_match_and_execute(embed_u8 *work)
     }
 #endif
 
-    // RFC 7230 §3.3.1: reject Transfer-Encoding
-    const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Transfer-Encoding");
-    if (http_parser_text != EMBED_NULL)
-    {
-        send_text(slot_id, 501, PROTOCORE_MIME_TEXT_PLAIN, "Not Implemented");
-        return;
-    }
-
     // RFC 7231 §6.5.2: a method the server does not implement → 501.
     if (method == HTTP_METHOD_UNKNOWN)
     {
@@ -1251,6 +1243,10 @@ void protocore_http_answer_refusal(const embed_u8 *work)
     case PARSE_URI_TOO_LONG:
         code = 414;
         reason = "URI Too Long";
+        break;
+    case PARSE_NOT_IMPLEMENTED:
+        code = 501;
+        reason = "Not Implemented";
         break;
     default:
         return; // the request is not complete, or it has no refusal

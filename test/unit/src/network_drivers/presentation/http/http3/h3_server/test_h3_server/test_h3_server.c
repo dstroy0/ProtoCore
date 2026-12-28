@@ -598,7 +598,7 @@ void test_h3_a_request_past_a_bound_is_refused()
     text[MAX_QUERY_LEN + 2] = '\0';
     TEST_ASSERT_EQUAL_INT(414, ask("GET", text, EMBED_NULL, EMBED_NULL, 0));
     text[MAX_QUERY_LEN + 2] = 'p';
-    TEST_ASSERT_EQUAL_INT(400, ask("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "/x", EMBED_NULL, EMBED_NULL, 0));
+    TEST_ASSERT_EQUAL_INT(501, ask("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "/x", EMBED_NULL, EMBED_NULL, 0));
     TEST_ASSERT_EQUAL_INT(413, ask("GET", "/x", EMBED_NULL, (const embed_u8 *)text, BODY_BUF_SIZE + 1u));
     const Field large[] = {{"content-length", "4294967296"}, {EMBED_NULL, EMBED_NULL}};
     TEST_ASSERT_EQUAL_INT(413, ask("GET", "/x", large, EMBED_NULL, 0));

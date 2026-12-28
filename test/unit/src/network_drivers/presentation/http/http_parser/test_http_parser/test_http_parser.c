@@ -114,15 +114,221 @@ void test_rfc9112_6_3_body_framing(void)
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
     TEST_ASSERT_EQUAL_UINT(3u, r->content_length);
 
-    // Rule 3: a message with both a Transfer-Encoding and a Content-Length header field is an error. This parser
-    // decodes no transfer coding. Thus it fails closed on each Transfer-Encoding.
-    r = feed("POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n");
+    // The scratch of the parser cuts a long value. The octets behind the cut can be another number. Thus the parser
+    // refuses the value and does not read the part in front of the white space.
+    r = feed("POST /x HTTP/1.1\r\nContent-Length: 3                                                    ,9\r\n\r\nabc");
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
+
+    // Rule 3: a message with both a Transfer-Encoding and a Content-Length header field is an error, in each order.
+    r = feed("POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\nContent-Length: 3\r\n\r\nabc");
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
     r = feed("POST /x HTTP/1.1\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\nabc");
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
-    // Field names are case-insensitive (RFC 9110 sec 5.1). Thus the lower-case form also fails.
+    // Rule 4: a request where chunked is not the final coding gets 400. Field names are case-insensitive (RFC 9110
+    // sec 5.1).
     r = feed("POST /x HTTP/1.1\r\ntransfer-encoding: gzip\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_ERROR, r->parse_state);
+}
+
+// Feed every octet of @p raw behind the octets that the request already has.
+static HttpReq *feed_more(HttpReq *r, const char *raw)
+{
+    for (const char *p = raw; *p; p++)
+    {
+        HttpParser.feed(protocore_http_parser_span(), r, (embed_u8)*p);
+    }
+    return r;
+}
+
+// A request with a chunked body that starts with @p body.
+static HttpReq *feed_chunked(const char *body)
+{
+    return feed_more(feed("POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"), body);
+}
+
+// The state after the header section of a request with the field lines @p fields.
+static int state_of_fields(const char *version, const char *fields)
+{
+    HttpReq *r = feed_more(feed("POST /x HTTP/"), version);
+    feed_more(r, "\r\nHost: a\r\n");
+    feed_more(r, fields);
+    return feed_more(r, "\r\n")->parse_state;
+}
+
+// RFC 9112 sec 7.1: "A recipient MUST be able to parse and decode the chunked transfer coding."
+void test_rfc9112_7_1_a_chunked_body(void)
+{
+    // The body of two chunks. The hex digits have both cases, and the data has a CRLF of its own.
+    HttpReq *r = feed("POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"
+                      "5\r\nhello\r\nA\r\n, \r\nworld!\r\n0\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_UINT(15u, r->body_len);
+    TEST_ASSERT_EQUAL_UINT(15u, r->content_length);
+    TEST_ASSERT_EQUAL_STRING("hello, \r\nworld!", (const char *)r->body);
+
+    r = feed("POST /x HTTP/1.1\r\ntransfer-encoding: Chunked\r\n\r\n0000b\r\n0123456789a\r\n000\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_STRING("0123456789a", (const char *)r->body);
+
+    // A body with no chunk but the last one is empty.
+    r = feed("POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_UINT(0u, r->body_len);
+
+    // Sec 7.1.1: a recipient ignores the extensions that it does not know. A quoted value can have a ";".
+    r = feed("POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"
+             "3;a=b;c=\"d;e\"\r\nabc\r\n2 \t;f\r\nde\r\n0;g\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_STRING("abcde", (const char *)r->body);
+
+    // Sec 7.1.2: a trailer field does not go into the header section.
+    r = feed("POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"
+             "1\r\nz\r\n0\r\nAuthorization: Basic eA==\r\nEmpty:\r\n\r\n");
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
+    TEST_ASSERT_EQUAL_STRING("z", (const char *)r->body);
+    TEST_ASSERT_NULL(HttpParser.get_header(protocore_http_parser_span(), r, "Authorization"));
+    TEST_ASSERT_EQUAL_UINT(1u, (unsigned)r->header_count);
+}
+
+// RFC 9112 sec 7.1 gives the grammar of each line of the coding. A break of it is a framing error.
+void test_rfc9112_7_1_a_broken_chunk_is_an_error(void)
+{
+    static const char *const broken[][2] = {
+        {"\r\n", "no digit"},
+        {"g\r\n", "not a hex digit"},
+        {"-1\r\n", "a sign"},
+        {"0x5\r\nhello\r\n0\r\n\r\n", "a prefix"},
+        {"5\nhello", "lF with no CR"},
+        {"5\rhello", "cR with no LF"},
+        {"5 \r\nhello", "white space with no extension"},
+        {"5 5\r\nhello", "a second size"},
+        {"5;a\x01\r\nhello", "a control character in an extension"},
+        {"5\r\nhelloX", "data past the size"},
+        {"5\r\nhello\n", "no CR after the data"},
+        {"5\r\nhello\rX", "no LF after the data"},
+        {"0\r\n\rX", "no LF at the end"},
+        {"0\r\n: x\r\n\r\n", "a trailer field with no name"},
+        {"0\r\na b: x\r\n\r\n", "white space in the name of a trailer field"},
+        {"0\r\na: x\x01\r\n\r\n", "a control character in the value of a trailer field"},
+        {"0\r\na: x\rX", "no LF after a trailer field"},
+    };
+    for (embed_word i = 0u; i < EMBED_SIZEOF(broken) / EMBED_SIZEOF(broken[0]); i++)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PARSE_ERROR, feed_chunked(broken[i][0])->parse_state, broken[i][1]);
+    }
+}
+
+// RFC 9112 sec 7.1: "recipients MUST anticipate potentially large hexadecimal numerals and prevent parsing errors due
+// to integer conversion overflows or precision loss due to integer representation."
+void test_rfc9112_7_1_a_large_chunk_size_does_not_wrap(void)
+{
+    static const char *const sizes[] = {"100000001", "FFFFFFFF", "80000000", "10000000000000005", "3B9ACA00"};
+    for (embed_word i = 0u; i < EMBED_SIZEOF(sizes) / EMBED_SIZEOF(sizes[0]); i++)
+    {
+        HttpReq *large = feed_more(feed_chunked(sizes[i]), "\r\nhello");
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PARSE_ENTITY_TOO_LARGE, large->parse_state, sizes[i]);
+    }
+
+    // The chunks together must fit in the buffer. The parser fills the buffer, and one octet more is too large.
+    HttpReq *r = feed("POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n");
+    for (unsigned n = 0; n < BODY_BUF_SIZE; n++)
+    {
+        for (const char *p = "1\r\nq\r\n"; *p; p++)
+        {
+            HttpParser.feed(protocore_http_parser_span(), r, (embed_u8)*p);
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(PARSE_CHUNK_SIZE, r->parse_state);
+    TEST_ASSERT_EQUAL_UINT(BODY_BUF_SIZE, r->body_len);
+    for (const char *p = "1\r\n"; *p; p++)
+    {
+        HttpParser.feed(protocore_http_parser_span(), r, (embed_u8)*p);
+    }
+    TEST_ASSERT_EQUAL_INT(PARSE_ENTITY_TOO_LARGE, r->parse_state);
+}
+
+// RFC 9112 sec 7.1.1: "A server ought to limit the total length of chunk extensions received in a request". The zeros
+// in front of a size and the trailer section count too.
+void test_rfc9112_7_1_1_the_dropped_octets_have_a_limit(void)
+{
+    static const char *const starts[] = {"0", "5;", "5 ", "0\r\na", "0\r\na:"};
+    static const char more[] = {'0', 'x', ' ', 'x', 'x'};
+    for (embed_word i = 0u; i < EMBED_SIZEOF(more); i++)
+    {
+        HttpReq *r = feed("POST /x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n");
+        for (const char *p = starts[i]; *p; p++)
+        {
+            HttpParser.feed(protocore_http_parser_span(), r, (embed_u8)*p);
+        }
+        for (unsigned n = 0; n < PROTOCORE_HTTP_CHUNK_EXTRA_MAX - 8u; n++)
+        {
+            HttpParser.feed(protocore_http_parser_span(), r, (embed_u8)more[i]);
+        }
+        TEST_ASSERT_NOT_EQUAL_INT_MESSAGE(PARSE_ERROR, r->parse_state, starts[i]);
+        for (unsigned n = 0; n < 32u; n++)
+        {
+            HttpParser.feed(protocore_http_parser_span(), r, (embed_u8)more[i]);
+        }
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PARSE_ERROR, r->parse_state, starts[i]);
+    }
+}
+
+// RFC 9112 sec 6.1 and sec 6.3: the codings of a request, in one field or in more than one.
+void test_rfc9112_6_1_the_transfer_codings(void)
+{
+    TEST_ASSERT_EQUAL_INT(PARSE_CHUNK_SIZE, state_of_fields("1.1", "Transfer-Encoding: chunked\r\n"));
+    TEST_ASSERT_EQUAL_INT(PARSE_CHUNK_SIZE, state_of_fields("1.1", "Transfer-Encoding: , chunked ,\r\n"));
+
+    // "A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501
+    // (Not Implemented)."
+    TEST_ASSERT_EQUAL_INT(PARSE_NOT_IMPLEMENTED, state_of_fields("1.1", "Transfer-Encoding: gzip, chunked\r\n"));
+    TEST_ASSERT_EQUAL_INT(PARSE_NOT_IMPLEMENTED,
+                          state_of_fields("1.1", "Transfer-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n"));
+
+    // Chunked is not the final coding, or it is there two times, or it has a parameter, or no coding is there.
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding: chunked, gzip\r\n"));
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding: chunked, chunked\r\n"));
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR,
+                          state_of_fields("1.1", "Transfer-Encoding: chunked\r\nTransfer-Encoding: gzip\r\n"));
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding: chunked;a=b\r\n"));
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding: chunked x\r\n"));
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding: xchunked\r\n"));
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, state_of_fields("1.1", "Transfer-Encoding:\r\n"));
+
+    // The cut of a long value must not hide the coding behind it.
+    TEST_ASSERT_EQUAL_INT(
+        PARSE_ERROR,
+        state_of_fields("1.1", "Transfer-Encoding: chunked                                              , gzip\r\n"));
+
+    // "A server or client that receives an HTTP/1.0 message containing a Transfer-Encoding header field MUST treat the
+    // message as if the framing is faulty".
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, state_of_fields("1.0", "Transfer-Encoding: chunked\r\n"));
+}
+
+// RFC 9112 sec 2.2: a server ignores an empty line that comes in front of the request-line.
+void test_rfc9112_2_2_an_empty_line_before_the_request(void)
+{
+    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, feed("\r\n\r\nGET / HTTP/1.1\r\n\r\n")->parse_state);
+    TEST_ASSERT_EQUAL_STRING("GET", http_pool[0].method);
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, feed("\rGET / HTTP/1.1\r\n\r\n")->parse_state);
+    TEST_ASSERT_EQUAL_INT(PARSE_ERROR, feed("GE\r\nT / HTTP/1.1\r\n\r\n")->parse_state);
+}
+
+// RFC 9112 sec 3: "A server that receives a request-target longer than any URI it wishes to parse MUST respond with a
+// 414 (URI Too Long) status code". The query is a part of the target. A method longer than each one gets 501.
+void test_rfc9112_3_a_long_target_and_a_long_method(void)
+{
+    for (embed_word extra = 0u; extra < 2u; extra++)
+    {
+        HttpReq *r = feed("GET /x?");
+        for (embed_word i = 0u; i < MAX_QUERY_LEN - 1u + extra; i++)
+        {
+            feed_more(r, "q");
+        }
+        feed_more(r, " HTTP/1.1\r\n\r\n");
+        TEST_ASSERT_EQUAL_INT(extra == 0u ? PARSE_COMPLETE : PARSE_URI_TOO_LONG, r->parse_state);
+    }
+    TEST_ASSERT_EQUAL_INT(PARSE_NOT_IMPLEMENTED, feed("LONGERTHANEACHMETHOD / HTTP/1.1\r\n\r\n")->parse_state);
 }
 
 // RFC 9112 sec 3: "request-line = method SP request-target SP HTTP-version", and sec 3.1: "The
@@ -741,10 +947,6 @@ void test_a_text_past_its_bound_is_cut(void)
     TEST_ASSERT_EQUAL_UINT(QUERY_VAL_LEN - 1u,
                            (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->query_params[0].val,
                                                 .cap = EMBED_SIZEOF(r->query_params[0].val)));
-
-    r = feed_run("GET /?", 'q', MAX_QUERY_LEN + 4u, " HTTP/1.1\r\n\r\n");
-    TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
-    TEST_ASSERT_EQUAL_UINT(MAX_QUERY_LEN - 1u, (unsigned)r->query_idx);
 
     r = feed_run("GET / HTTP/1.1\r\n", 'K', MAX_KEY_LEN + 4u, ": v\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);

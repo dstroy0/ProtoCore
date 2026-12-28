@@ -1056,7 +1056,7 @@ embed_bool set_cache_control_swr(embed_u32 max_age_s, embed_u32 swr_s);
  * 3. Scans all connections for `PARSE_COMPLETE` requests, and dispatches them to the matching route handler.
  * 4. Auto-sends 400 for each connection stuck in `PARSE_ERROR`.
  * 5. Auto-sends 413 for each connection stuck in `PARSE_ENTITY_TOO_LARGE`.
- * 6. Auto-sends 414 for each connection stuck in `PARSE_URI_TOO_LONG`.
+ * 6. Auto-sends 414 for each connection stuck in `PARSE_URI_TOO_LONG`, and 501 for `PARSE_NOT_IMPLEMENTED`.
  *
  * Thread note: while the worker task runs, route/WS/SSE handlers run in the worker task. Do server I/O from handlers. A
  * push from `loop()`, e.g. an SSE broadcast on a timer, runs concurrently with the worker. Use protocore_defer_slot()

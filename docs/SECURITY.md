@@ -19,7 +19,7 @@ a real weakness that you must know about.
 | Area                   | Why it's solid                                                                                                                                                                                                                                                 |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Deterministic memory   | No heap after `begin()`. Each buffer has a fixed size and a bound check. No use after free, no fragmentation, no allocation failure paths.                                                                                                                      |
-| HTTP input validation  | The RFC 7230 parser checks each byte. It rejects a malformed method, path or header, enforces Host and Content-Length, and refuses Transfer-Encoding (no request smuggling surface).                                                                            |
+| HTTP input validation  | The RFC 7230 parser checks each byte. It rejects a malformed method, path or header, enforces Host, and accepts one frame of the body only: `Content-Length` or `chunked`.                                                                            |
 | WebSocket framing      | It enforces the client mask, the checks of reserved opcode values and RSV bits, the size of control frames, and the fragment rules.                                                                                                                            |
 | SSH crypto correctness | NIST and RFC vectors check SHA-256/HMAC/AES-CTR/DH. An openssl KAT checks the RSA verification and the RSA signature. The MAC is verified before use, and compared in constant time. |
 | Secret hygiene         | The RSA private key is never in static memory (a secure pool borrow). The code sets session keys, DH secrets and work buffers to zero after use. The key pools are separate linker symbols.                          |
@@ -81,7 +81,7 @@ The other sections document each property in depth.
   - [Character-Class Validation](#parser-validation)
   - [Length Limits](#parser-limits)
   - [CR-Injection Defense](#parser-cr)
-  - [Transfer-Encoding Rejection](#parser-transfer)
+  - [Transfer-Encoding](#parser-transfer)
 - [4. WebSocket Security](#websocket-security)
   - [Handshake Verification](#ws-handshake)
   - [Frame Validation](#ws-frame)
@@ -225,7 +225,10 @@ goes into a buffer.
 | Field              | Limit                                       | Violation response    |
 | ------------------ | ------------------------------------------- | --------------------- |
 | Path               | `MAX_PATH_LEN - 1` bytes                    | 414 URI Too Long      |
+| Query | `MAX_QUERY_LEN - 1` bytes | 414 URI Too Long |
 | Body               | [`BODY_BUF_SIZE`](@ref BODY_BUF_SIZE) bytes | 413 Payload Too Large |
+| Chunk extensions and trailer fields | `PROTOCORE_HTTP_CHUNK_EXTRA_MAX` bytes | 400 Bad Request |
+| `Content-Length` and `Transfer-Encoding` values | `MAX_VAL_LEN - 2` bytes | 400 Bad Request |
 | Header field-name  | [`MAX_KEY_LEN`](@ref MAX_KEY_LEN) bytes     | silently truncated    |
 | Header field-value | [`MAX_VAL_LEN`](@ref MAX_VAL_LEN) bytes     | silently truncated    |
 
@@ -237,11 +240,17 @@ It sends an error response at once.
 A bare CR (`\r`) inside a header `field-name` puts the parser in an error state (400). This prevents HTTP
 response splitting, and CRLF injection through header values made to contain `\r\n`.
 
-### Transfer-Encoding Rejection {#parser-transfer}
+### Transfer-Encoding {#parser-transfer}
 
-The server does not support a chunked request body. It rejects each request with a `Transfer-Encoding`
-header with 501 Not Implemented. On the server side, this closes the class of attack where chunked
-encoding and `Content-Length` do not agree, and an attacker hides one request inside another.
+An attacker can try to hide one request inside another, when two frames of the body do not agree. Thus the
+parser accepts a request with one frame only (RFC 9112 §6.3). It sends 400 and closes the connection when:
+
+- a request has `Transfer-Encoding` and `Content-Length`
+- an HTTP/1.0 request has `Transfer-Encoding`
+- `chunked` is not the last coding, or it is there two times
+- a line of the chunked coding breaks its grammar, as a size with no digit or a line that ends with LF only
+
+A coding other than `chunked` gets 501. A chunk size that is too large gets 413, and it cannot wrap.
 
 ---
 

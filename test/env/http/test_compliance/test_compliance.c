@@ -159,10 +159,12 @@ void test_content_length_valid_body()
     TEST_ASSERT_EQUAL_MEMORY("hello", http_pool[0].body, 5);
 }
 
-void test_transfer_encoding_chunked_rejected()
+void test_transfer_encoding_chunked_body()
 {
     feed_request(0, "POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n");
-    TEST_ASSERT_EQUAL(PARSE_ERROR, http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL(5, (int)http_pool[0].body_len);
+    TEST_ASSERT_EQUAL_MEMORY("hello", http_pool[0].body, 5);
 }
 
 void test_transfer_encoding_with_content_length_rejected()
@@ -172,9 +174,12 @@ void test_transfer_encoding_with_content_length_rejected()
     TEST_ASSERT_EQUAL(PARSE_ERROR, http_pool[0].parse_state);
 }
 
-void test_transfer_encoding_case_insensitive_rejected()
+// A name with another case is the same field. If not, its Content-Length passes and hides the second frame.
+void test_transfer_encoding_name_has_no_case()
 {
-
     feed_request(0, "POST / HTTP/1.1\r\nHost: x\r\ntRaNsFeR-eNcOdInG: chunked\r\n\r\n0\r\n\r\n");
+    TEST_ASSERT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL(0, (int)http_pool[0].body_len);
+    feed_request(0, "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\ntRaNsFeR-eNcOdInG: chunked\r\n\r\n0\r\n\r\n");
     TEST_ASSERT_EQUAL(PARSE_ERROR, http_pool[0].parse_state);
 }

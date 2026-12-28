@@ -239,10 +239,11 @@ static void take_pseudo(HttpReq *req, embed_u8 *seen, const char *name, embed_wo
     *seen |= bit;
     if (bit == FIELD_METHOD)
     {
-        // The HTTP/1.1 parser gives 400 for a method too long for its field. A cut method can name another one.
+        // RFC 9110 sec 15.6.2: 501 is the answer to a method that the server does not know. A cut method can name
+        // another one.
         if (!copy_whole(req->method, EMBED_SIZEOF(req->method), value, len))
         {
-            refuse(req, PARSE_ERROR);
+            refuse(req, PARSE_NOT_IMPLEMENTED);
         }
     }
     else if (bit == FIELD_PATH)

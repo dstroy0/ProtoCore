@@ -145,6 +145,55 @@ void test_stream_begin_without_data_sink_tolerates_null()
     TEST_ASSERT_EQUAL_UINT(0, (unsigned)g_total);
 }
 
+// RFC 9112 sec 7.1: the sink gets the data of the chunks alone, with no size line, CRLF or trailer field in it.
+void test_a_chunked_body_streams_to_the_sink(void)
+{
+    HttpParser.set_stream_hooks(protocore_http_parser_span(), begin_cb, data_cb, EMBED_NULL);
+    HttpReq r = {0};
+    HttpParser.reset(protocore_http_parser_span(), &r);
+    feed(&r, "POST /update HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n");
+    embed_word sent = 0;
+    for (int chunk = 0; chunk < 3; chunk++)
+    {
+        feed(&r, "5DC;n=1\r\n");
+        for (embed_word i = 0; i < 0x5DCu; i++, sent++)
+        {
+            HttpParser.feed(protocore_http_parser_span(), &r, (embed_u8)('A' + (sent % 26)));
+        }
+        feed(&r, "\r\n");
+    }
+    feed(&r, "0\r\nDigest: x\r\n\r\n");
+
+    TEST_ASSERT_EQUAL(PARSE_COMPLETE, r.parse_state);
+    TEST_ASSERT_TRUE(r.body_streaming);
+    TEST_ASSERT_EQUAL_UINT(4500u, (unsigned)sent);
+    TEST_ASSERT_EQUAL_UINT(4500u, (unsigned)g_total);
+    TEST_ASSERT_EQUAL_UINT(4500u, (unsigned)r.content_length);
+    for (embed_word i = 0; i < sent; i++)
+    {
+        TEST_ASSERT_EQUAL_UINT8('A' + (i % 26), g_capture[i]);
+    }
+}
+
+// The length of a streamed body has the limit of a Content-Length, which is 999999999 octets.
+void test_a_chunked_stream_has_a_limit(void)
+{
+    HttpParser.set_stream_hooks(protocore_http_parser_span(), begin_cb, data_cb, EMBED_NULL);
+    static const char *const sizes[] = {"3B9ACA00\r\n", "1\r\nz\r\n3B9AC9FF\r\n"};
+    for (int i = 0; i < 2; i++)
+    {
+        HttpReq r = {0};
+        HttpParser.reset(protocore_http_parser_span(), &r);
+        feed(&r, "POST /update HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n");
+        feed(&r, sizes[i]);
+        TEST_ASSERT_EQUAL(PARSE_ENTITY_TOO_LARGE, r.parse_state);
+    }
+    HttpReq r = {0};
+    HttpParser.reset(protocore_http_parser_span(), &r);
+    feed(&r, "POST /update HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n3B9AC9FF\r\n");
+    TEST_ASSERT_EQUAL(PARSE_CHUNK_DATA, r.parse_state);
+}
+
 void test_no_hooks_large_body_is_413()
 {
     HttpReq r = {0};

@@ -2989,6 +2989,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_HPACK_TABLE_BYTES` | `4096` | Per-connection HPACK dynamic-table size in bytes (our decoder; advertised to the peer as SETTINGS_HEADER_TABLE_SIZE). |
 | `PROTOCORE_HTTP3_PORT` | `443` | UDP port the HTTP/3 (QUIC) server binds by default (used by protocore_h3_cert). |
 | `PROTOCORE_HTTP_BORROW` | `32u` | The registered handlers of the HTTP surface: the not-found handler, and the edge-cache fetch pump when the build has that capability. |
+| `PROTOCORE_HTTP_CHUNK_EXTRA_MAX` | `1024` | The most octets of chunk extensions and trailer fields in one chunked request. |
 | `PROTOCORE_HTTP_CLIENT_BORROW` | `3584u` | The HTTP client's receive buffer, target and built request. |
 | `PROTOCORE_HTTP_CLIENT_BUF_SIZE` | `2048` | Receive buffer (and max response size) for the outbound HTTP client, bytes. |
 | `PROTOCORE_HTTP_CLIENT_TIMEOUT_MS` | `8000` | Outbound HTTP client connect/response timeout in milliseconds. |

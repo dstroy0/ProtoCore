@@ -421,7 +421,7 @@ void test_h2s_value_control_bytes_and_a_bare_colon_are_malformed(void)
     assert_accepted();
 }
 
-// The HTTP/1.1 parser gives 414 for a path or a query too long for its field, and 400 for a method too long for its
+// The HTTP/1.1 parser gives 414 for a path or a query too long for its field, and 501 for a method too long for its
 // field. The h2 bridge gives the same answers on the stream. A cut text can name another resource or method.
 void test_h2s_fields_past_their_bound_are_refused(void)
 {
@@ -453,7 +453,7 @@ void test_h2s_fields_past_their_bound_are_refused(void)
     method[PROTOCORE_METHOD_BUF_SIZE] = 0;
     const Hdr long_method[] = {{":method", method}, {":scheme", "https"}, {":path", "/"}};
     feed_request(long_method, 3);
-    assert_refused(PARSE_ERROR);
+    assert_refused(PARSE_NOT_IMPLEMENTED);
 }
 
 // The credential of a Digest or JWT login is longer than the value field of a header. The URL of a WebDAV target and a

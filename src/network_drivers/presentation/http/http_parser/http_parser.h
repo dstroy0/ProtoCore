@@ -17,9 +17,12 @@ EMBED_BEGIN_DECLS
  * not name the division.
  */
 
-EMBED_ENUM_BYTE(ParseState, PARSE_METHOD, PARSE_PATH, PARSE_AUTHORITY, PARSE_QUERY, PARSE_VERSION, PARSE_HEADER_KEY,
-                PARSE_HEADER_VAL, PARSE_EXPECT_LF, PARSE_EXPECT_BODY_LF, PARSE_BODY, PARSE_COMPLETE, PARSE_ERROR,
-                PARSE_ENTITY_TOO_LARGE, PARSE_URI_TOO_LONG);
+EMBED_ENUM_BYTE(ParseState, PARSE_METHOD, PARSE_BLANK_LF, PARSE_PATH, PARSE_AUTHORITY, PARSE_QUERY, PARSE_VERSION,
+                PARSE_HEADER_KEY, PARSE_HEADER_VAL, PARSE_EXPECT_LF, PARSE_EXPECT_BODY_LF, PARSE_BODY, PARSE_CHUNK_SIZE,
+                PARSE_CHUNK_SPACE, PARSE_CHUNK_EXTENSION, PARSE_CHUNK_LF, PARSE_CHUNK_DATA, PARSE_CHUNK_DATA_CR,
+                PARSE_CHUNK_DATA_LF, PARSE_TRAILER, PARSE_TRAILER_NAME, PARSE_TRAILER_VALUE, PARSE_TRAILER_LF,
+                PARSE_LAST_LF, PARSE_COMPLETE, PARSE_ERROR, PARSE_ENTITY_TOO_LARGE, PARSE_URI_TOO_LONG,
+                PARSE_NOT_IMPLEMENTED);
 
 EMBED_ENUM_BYTE(HttpVersion, HTTP_UNKNOWN = 0, HTTP_10, HTTP_11);
 
@@ -75,10 +78,13 @@ typedef struct HttpReq
     char cur_key[MAX_KEY_LEN];
     char cur_val[MAX_VAL_LEN];
 
-    embed_word content_length;
+    embed_word content_length; ///< the length of the body; for a chunked body, the parser sets it at the end
     embed_u8 content_length_count;
     embed_u8 host_count;
-    embed_bool target_host; ///< the target named the host, and header 0 has it (RFC 9112 sec 3.2.2)
+    embed_bool target_host;    ///< the target named the host, and header 0 has it (RFC 9112 sec 3.2.2)
+    embed_u8 transfer_codings; ///< what the Transfer-Encoding fields name (RFC 9112 sec 6.1)
+    embed_word chunk_left;     ///< the octets of the current chunk that did not come
+    embed_word chunk_extra;    ///< the octets of the chunk extensions and of the trailer section
     embed_word body_bytes_read;
 
     embed_u8 body[BODY_BUF_SIZE + 1];

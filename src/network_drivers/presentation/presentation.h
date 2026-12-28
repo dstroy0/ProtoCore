@@ -155,7 +155,7 @@ void protocore_http_conn_conn_open(const embed_u8 *work);
  * Reads all available bytes from the transport ring buffer of the connection, and feeds
  * each byte to `http_parser_feed()`. Stops early if the parser reaches a
  * terminal state (PARSE_COMPLETE, PARSE_ERROR, PARSE_ENTITY_TOO_LARGE,
- * PARSE_URI_TOO_LONG).
+ * PARSE_URI_TOO_LONG, PARSE_NOT_IMPLEMENTED).
  *
  * Silently ignores out-of-range connection IDs.
  */

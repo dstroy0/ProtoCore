@@ -427,12 +427,12 @@ void test_body_over_buf_size_is_413()
     TEST_ASSERT_EQUAL(0, (int)http_pool[0].body_len);
 }
 
-void test_overflow_method_sets_error()
+void test_overflow_method_sets_501()
 {
     push(3, "TOOLONGMETHODNAME /path HTTP/1.1\r\n\r\n");
     HttpConnV.slot = 3;
     HttpConn.parse(protocore_http_conn_span());
-    TEST_ASSERT_EQUAL(PARSE_ERROR, http_pool[3].parse_state);
+    TEST_ASSERT_EQUAL(PARSE_NOT_IMPLEMENTED, http_pool[3].parse_state);
 }
 
 void test_overflow_path_sets_414()
@@ -748,6 +748,26 @@ void stress_sequential_requests_no_state_leak()
     }
 }
 
+// RFC 9112 sec 7.1: the CRLF after the trailer section ends a chunked body. The next request starts behind it.
+void test_a_request_behind_a_chunked_body(void)
+{
+    push(0, "POST /a HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\nt: v\r\n\r\n"
+            "GET /b HTTP/1.1\r\n\r\n");
+    HttpConnV.slot = 0;
+    HttpConn.parse(protocore_http_conn_span());
+    TEST_ASSERT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL_STRING("abc", (const char *)http_pool[0].body);
+
+    HttpConnV.slot = 0;
+    HttpConn.reset(protocore_http_conn_span());
+    HttpConnV.slot = 0;
+    HttpConn.parse(protocore_http_conn_span());
+    TEST_ASSERT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
+    TEST_ASSERT_EQUAL_STRING("GET", http_pool[0].method);
+    TEST_ASSERT_EQUAL_STRING("/b", http_pool[0].path);
+    TEST_ASSERT_EQUAL_UINT(0u, http_pool[0].body_len);
+}
+
 void race_interleaved_producer_consumer_ring_buffer()
 {
     TcpConn *s = &conn_pool[0];
@@ -1032,7 +1052,8 @@ int main()
     RUN_TEST(test_query_multiple_params);
     RUN_TEST(test_body_null_terminated);
     RUN_TEST(test_body_over_buf_size_is_413);
-    RUN_TEST(test_overflow_method_sets_error);
+    RUN_TEST(test_overflow_method_sets_501);
+    RUN_TEST(test_a_request_behind_a_chunked_body);
     RUN_TEST(test_overflow_path_sets_414);
     RUN_TEST(test_bad_lf_after_cr_sets_error);
     RUN_TEST(test_headers_beyond_max_are_dropped);

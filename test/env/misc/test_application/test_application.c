@@ -385,7 +385,7 @@ void test_slot_not_stuck_in_complete_after_handle(void)
 
 void test_parse_error_slot_auto_reset(void)
 {
-    push_str(0, "TOOLONGMETHODNAME /path HTTP/1.1\r\n\r\n");
+    push_str(0, "BAD(METHOD /path HTTP/1.1\r\n\r\n");
     HttpConnV.slot = 0;
     HttpConn.reset(protocore_http_conn_span());
     HttpConnV.slot = 0;
@@ -559,7 +559,7 @@ void race_error_and_valid_slot_in_same_handle(void)
 {
     on_http("/ok", HTTP_GET, mark0);
 
-    push_str(0, "TOOLONGMETHODNAME /path HTTP/1.1\r\n\r\n");
+    push_str(0, "BAD(METHOD /path HTTP/1.1\r\n\r\n");
     HttpConnV.slot = 0;
     HttpConn.reset(protocore_http_conn_span());
     HttpConnV.slot = 0;
@@ -2228,42 +2228,33 @@ void test_error_close_head_and_dead_connection(void)
     tcp_capture_disable();
 }
 
-void test_transfer_encoding_on_semantic_ingress_is_501(void)
+// RFC 9112 sec 7.1: the handler gets the data of a chunked body. Sec 6.1: a coding that this server does not decode
+// gets 501, and a method longer than each method of this server gets it too (sec 3).
+void test_the_transfer_codings_of_a_request(void)
 {
-    on_http("/te", HTTP_POST, record_handler);
-    live_slot(0);
-    HttpReq *r = &http_pool[0];
-    ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(r->method), .cap = (embed_word)(EMBED_SIZEOF(r->method)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("POST") - 1u), "POST"}, MMGR_END},
-        .vals = EMBED_NULL, .nvals = 0u));
-    ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(r->path), .cap = (embed_word)(EMBED_SIZEOF(r->path)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("/te") - 1u), "/te"}, MMGR_END},
-        .vals = EMBED_NULL, .nvals = 0u));
-    r->path_idx = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (r->path), .cap = MMGR_CARCER_MAX);
-    r->version = HTTP_11;
-    ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(r->headers[0].key),
-                     .cap = (embed_word)(EMBED_SIZEOF(r->headers[0].key)),
-                     .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("transfer-encoding") - 1u),
-                                                   "transfer-encoding"},
-                                                  MMGR_END},
-                     .vals = EMBED_NULL, .nvals = 0u));
-    ((int)EMBED_CALL(
-        numer.build, NumerosCfg, .out = (char *)(r->headers[0].val),
-        .cap = (embed_word)(EMBED_SIZEOF(r->headers[0].val)),
-        .spec = (const mmgr_field[]){{MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("chunked") - 1u), "chunked"}, MMGR_END},
-        .vals = EMBED_NULL, .nvals = 0u));
-    r->header_count = 1;
-    r->parse_state = PARSE_COMPLETE;
-
-    tcp_capture_reset();
+    g_body_seen[0] = '\0';
+    on_http("/te", HTTP_POST, body_handler);
+    arm_slot(0, "POST /te HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n");
     handle();
-    TEST_ASSERT_FALSE(handler_called);
-    TEST_ASSERT_NOT_NULL(((char *)(embed_address)EMBED_CALL(
-        cellul.find, CatenaFinitaCfg, .src = (tcp_captured()), .cap = PROTOCORE_NET_HOST_TXCAP,
-        .other = ("501 Not Implemented"), .other_cap = MMGR_CARCER_MAX)));
-    tcp_capture_disable();
+    TEST_ASSERT_EQUAL_STRING("hello", g_body_seen);
+
+    static const char *const unknown[] = {
+        "POST /te HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: gzip, chunked\r\n\r\n",
+        "TOOLONGMETHODNAME /te HTTP/1.1\r\nHost: x\r\n\r\n",
+    };
+    for (int i = 0; i < 2; i++)
+    {
+        g_body_seen[0] = '\0';
+        tcp_capture_reset();
+        arm_slot(0, unknown[i]);
+        conn_pool[0].pcb = protocore_net_host_pcb();
+        handle();
+        TEST_ASSERT_EQUAL_STRING("", g_body_seen);
+        TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(),
+                                        .cap = PROTOCORE_NET_HOST_TXCAP, .other = "HTTP/1.1 501 Not Implemented",
+                                        .other_cap = MMGR_CARCER_MAX));
+        tcp_capture_disable();
+    }
 }
 
 void test_static_mount_rejects_non_get_methods(void)
@@ -3101,7 +3092,7 @@ int main(void)
     RUN_TEST(test_entity_too_large_auto_413);
     RUN_TEST(test_allow_header_dedupes_repeated_method);
     RUN_TEST(test_error_close_head_and_dead_connection);
-    RUN_TEST(test_transfer_encoding_on_semantic_ingress_is_501);
+    RUN_TEST(test_the_transfer_codings_of_a_request);
     RUN_TEST(test_static_mount_rejects_non_get_methods);
     RUN_TEST(test_send_null_payload_and_slot_bounds);
     RUN_TEST(test_send_body_framing_paths);
