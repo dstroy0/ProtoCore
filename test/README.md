@@ -757,7 +757,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7223 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7226 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -72059,7 +72059,7 @@ A full directory of all **7223 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls13_msg_extensions (20 tests)</b></summary>
+<summary><b>test_tls13_msg_extensions (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_s4_2_a_client_extension_that_comes_twice_is_refused</b></summary>
@@ -72279,6 +72279,22 @@ A full directory of all **7223 test cases**, in **380** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_GREATER_THAN_size_t(length, Tls13MsgV.n);`
       * `Assert equal memory (list, hello + at, length)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_each_certificate_gets_an_entry</b> &mdash; <i>A short form, then a long form of one octet and one of two octets</i></summary>
+
+    * **Objective**: A short form, then a long form of one octet and one of two octets
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(8u + 3u * 5u + EMBED_SIZEOF(list), length);`
+      * `Assert true (Tls13MsgV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(3u, certificate_length);`
+      * `TEST_ASSERT_EQUAL_size_t(5u + 131u + 5u + 260u, Tls13MsgV.parse_certificate_args.rest_len);`
+      * `TEST_ASSERT_EQUAL_UINT8(131u, rest[2]);`
+      * `Assert equal memory (list + 3u, rest + 3u, 131u)`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, rest[5u + 131u + 1u]);`
+      * `TEST_ASSERT_EQUAL_UINT8(4u, rest[5u + 131u + 2u]);`
+      * `TEST_ASSERT_EQUAL_size_t(8u + 5u + 5u, Tls13MsgV.n);`
   </details>
 
 </details>
@@ -72649,7 +72665,7 @@ A full directory of all **7223 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_conn (46 tests)</b></summary>
+<summary><b>test_tls_conn (47 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_cert_verify_content_worked_example</b> &mdash; <i>Same section: the context string of the client differs by one word.</i></summary>
@@ -73079,6 +73095,16 @@ A full directory of all **7223 test cases**, in **380** test suite directories. 
       * `Assert false (client_opens_handshake(CUT_HEADER, EMBED_SIZEOF(CUT_HEADER), &len))`
       * `Assert false (client_opens_handshake(CUT_BODY, EMBED_SIZEOF(CUT_BODY), &len))`
       * `Assert false (client_opens_handshake(OTHER, EMBED_SIZEOF(OTHER), &len))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_presents_the_certificate_of_its_ca</b></summary>
+
+    * **Assertions**:
+      * `Assert true (run_handshake(&cli, &srv))`
+      * `Assert true (server_established())`
+      * `Assert false (run_handshake(&cli, &srv))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_UNKNOWN_CA, client_alert());`
   </details>
 
   <details style="margin-left: 20px;">
@@ -74014,7 +74040,7 @@ A full directory of all **7223 test cases**, in **380** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_seam (30 tests)</b></summary>
+<summary><b>test_tls_seam (31 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_credential_is_a_raw_ed25519_keypair</b></summary>
@@ -74052,6 +74078,21 @@ A full directory of all **7223 test cases**, in **380** test suite directories. 
       * `Assert false (protocore_tls_global_init(X509_ED25519_DER, EMBED_SIZEOF(X509_ED25519_DER), SERVER_ED_SEED, 32))`
       * `TEST_ASSERT_FALSE(`
       * `TEST_ASSERT_FALSE(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_certificates_of_the_cas_are_installed_in_their_order</b> &mdash; <i>The CA signed itself.</i></summary>
+
+    * **Objective**: The CA signed itself.
+    * **Assertions**:
+      * `Assert true (protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32))`
+      * `Assert true (protocore_tls_conn_begin(0))`
+      * `Assert equal uint (length, protocore_tls_conn_at(0)->cfg->cert_len)`
+      * `Assert false message (protocore_tls_global_init(g_chain, length - 1u, X509_ED25519_LEAF_SEED, 32), "cut")`
+      * `Assert false message (fits, "a list larger than the message was installed")`
+      * `TEST_ASSERT_GREATER_THAN_size_t(PROTOCORE_TLS_CONN_MSG_CAP - 32u, length);`
+      * `Assert false message (protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32)`
+      * `Assert false message (protocore_tls_global_init(g_chain, length, X509_ED25519_LEAF_SEED, 32)`
   </details>
 
   <details style="margin-left: 20px;">
