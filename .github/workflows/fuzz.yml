@@ -30,7 +30,7 @@ jobs:
 
       - name: Install Ninja and PlatformIO
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y ninja-build clang lld llvm
+          sudo apt-get update -qq && sudo apt-get install -y ninja-build clang llvm
           pip install --upgrade platformio
 
       - name: Prepare the build

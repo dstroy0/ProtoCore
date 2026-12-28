@@ -23,7 +23,7 @@ if(PROTOCORE_FUZZ)
   set(PROTOCORE_SANITIZE ON)
   add_compile_definitions(PROTOCORE_FUZZ=1)
   add_compile_options(-fsanitize=fuzzer-no-link)
-  add_link_options(-fsanitize=fuzzer -fuse-ld=lld)
+  add_link_options(-fsanitize=fuzzer)
 endif()
 
 # The entries of MMgr that test/support/mmgr_checked.c has.
