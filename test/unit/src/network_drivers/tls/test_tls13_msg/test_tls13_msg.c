@@ -182,6 +182,13 @@ void test_malformed_client_hello_is_refused(void)
     embed_u8 buf[EMBED_SIZEOF(RFC8448_CLIENT_HELLO)];
     Tls13ClientHello ch;
 
+    // The parser accepts the message as it is. Thus each refusal below comes from its change.
+    Tls13MsgV.parse_client_hello_args = (Tls13MsgParseClientHelloArgs){
+        .msg = RFC8448_CLIENT_HELLO, .len = EMBED_SIZEOF(RFC8448_CLIENT_HELLO), .out = &ch, .dtls = EMBED_FALSE};
+    Tls13MsgV.ok = EMBED_FALSE; // the call must write its own result
+    Tls13Msg.parse_client_hello(tls13_msg_work);
+    TEST_ASSERT_TRUE(Tls13MsgV.ok);
+
     // Wrong handshake type.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (RFC8448_CLIENT_HELLO), .bytes = (EMBED_SIZEOF(buf)));
     buf[0] = TLS_HS_SERVER_HELLO;

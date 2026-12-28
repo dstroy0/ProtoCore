@@ -458,6 +458,9 @@ src/shared/utf8/utf8.c:protocore_utf8_valid:1 length each turn takes one octet o
 
 [wait]
 src/server/clock/clock.h:protocore_delay_us:1 (us/1000+1) the caller gives the microseconds
+src/services/net/http_client/http_client.c:exchange:1 PROTOCORE_HTTP_CLIENT_TIMEOUT_MS the lookup of the name has this limit
+src/services/net/http_client/http_client.c:exchange:2 PROTOCORE_HTTP_CLIENT_TIMEOUT_MS the connect has the same limit as the lookup before it
+src/services/net/http_client/http_client.c:exchange:3 PROTOCORE_HTTP_CLIENT_TIMEOUT_MS the answer has the same limit as the connect before it
 src/services/net/smtp/smtp.c:protocore_smtp_send:1 PROTOCORE_SMTP_TIMEOUT_MS the lookup of the name has this limit
 src/services/net/smtp/smtp.c:wire_recv:1 PROTOCORE_SMTP_TIMEOUT_MS each wait for a reply has this limit
 src/services/net/smtp/smtp.c:wire_up:1 PROTOCORE_SMTP_TIMEOUT_MS the connect and the handshake have this limit
@@ -1070,7 +1073,6 @@ src/ports/idemip/idemip_net.c:protocore_net_call_marshal
 src/ports/idemip/idemip_net.c:protocore_net_pass
 src/server/core/worker/worker.c:protocore_workers_run_deferred
 src/server/io/response/response.c:chunk_send_pump
-src/server/regex/regex.c:regex_match
 src/server/signaling/bus_capture/bus_capture.c:protocore_bus_capture_poll
 src/services/fieldbus/modbus/modbus/modbus.c:protocore_modbus_rx
 src/services/iot/coap/coaps_server/coaps_server.c:protocore_coaps_server_poll

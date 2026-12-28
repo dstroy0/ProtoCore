@@ -353,9 +353,8 @@ EMBED_INLINE void protocore_ssh_wr_mpint(mmgr_span *w, const embed_u8 *be, embed
 /**
  * @brief Uncompressed payload RFC 4253 sec 6.1 requires an implementation to process.
  *
- * "All implementations MUST be able to process packets with an uncompressed payload length of
- * 32768 bytes or less". A packet larger than the receive region passes in parts. A build with compression has the
- * region for the whole packet, and comp.c has the room for its payload. This end sends no payload past
+ * ssh_pkt_recv() has the rule. A packet larger than the receive region passes in parts. A build with compression has
+ * the region for the whole packet, and comp.c has the room for its payload. This end sends no payload past
  * SSH_PKT_BUF_SIZE.
  */
 #define SSH_RFC_MAX_PAYLOAD 32768u

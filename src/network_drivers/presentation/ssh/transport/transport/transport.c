@@ -3560,6 +3560,8 @@ static int ssh_recv_plain(embed_u8 i, SshPacketState *s, SshKeyMat *km, ssh_msg_
     return ssh_recv_finish(i, s, pkt_len, wire_need, handler);
 }
 
+// RFC 4253 sec 6.1: "All implementations MUST be able to process packets with an uncompressed payload length of 32768
+// bytes or less"
 int ssh_pkt_recv(embed_u8 i, const embed_u8 *data, embed_word len, ssh_msg_handler_t handler, const SshDir *dir)
 {
     if (i >= MAX_SSH_CONNS)

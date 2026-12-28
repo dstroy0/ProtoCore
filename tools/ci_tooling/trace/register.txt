@@ -194,7 +194,6 @@ src/network_drivers/presentation/presentation.c:tls_end b4b01b1b2a3c 4626468cbf4
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_reasm_add ea446c9e7ca6 -
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:reasm_merge 6ba1e4bec7dd -
 src/network_drivers/presentation/security/dtls/dtls_record/dtls_record.c:protocore_dtls_record_plaintext_parse 93507f27127c -
-src/network_drivers/presentation/ssh/common/common.h:SSH_RFC_MAX_PAYLOAD e90084dc14a0 91ce402d08f4
 src/network_drivers/presentation/ssh/connection/connection.c:build_close_chan 2dd81b8f0836 f7f0b2faeffe
 src/network_drivers/presentation/ssh/connection/connection.c:protocore_ssh_connection_rfwd_bridge_open af76f330c1a0 -
 src/network_drivers/presentation/ssh/connection/connection.c:rbridge_find_free 6a7c8927ae61 -
@@ -214,27 +213,27 @@ src/network_drivers/tls/handshake/handshake.c:transcript_add 6018b767b53d 68936e
 src/network_drivers/tls/tls.c:same_name cd5ab5f8a285 f4299524229b
 src/network_drivers/tls/tls.c:tls_chain_is_good 6f115f29e1dd f4299524229b
 src/network_drivers/tls/tls13_msg/tls13_msg.c:der_certificate_length 96ae8d555787 f4299524229b
-src/network_drivers/tls/tls13_msg/tls13_msg.c:list16_contains 87471b0b5a80 edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn 2b60a17ffa95 edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_extension 02df5f7d0b9b edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share c3e9758a1c2b edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key a933d3cd878b edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_server_name 0f7b59a34826 edd272144822
+src/network_drivers/tls/tls13_msg/tls13_msg.c:list16_contains 87471b0b5a80 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn 2b60a17ffa95 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_extension 02df5f7d0b9b 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share c3e9758a1c2b 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_pre_shared_key a933d3cd878b 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_server_name 0f7b59a34826 39539ffd3e1a
 src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_certificate 220aab0cf55c f4299524229b
-src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_client_hello 8129edb9e4a4 edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello 9a9e13f846ba edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:r_extension 46a767e5283c edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:r_take 94e94a61bbe8 edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:r_u16 9cfc52969e39 edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:r_u24 cb97d1444061 edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:r_u8 1afacd759995 edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:w_bytes f4a6abb4b24a e7bd5ebc0059
-src/network_drivers/tls/tls13_msg/tls13_msg.c:w_mark e9e8b55ecd95 e7bd5ebc0059
-src/network_drivers/tls/tls13_msg/tls13_msg.c:w_patch16 620405176296 edd272144822
-src/network_drivers/tls/tls13_msg/tls13_msg.c:w_patch24 6c9d59d84cd8 e7bd5ebc0059
-src/network_drivers/tls/tls13_msg/tls13_msg.c:w_u16 eb39fe323f73 e7bd5ebc0059
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_build_client_hello 8129edb9e4a4 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:protocore_tls13_msg_parse_client_hello 9a9e13f846ba 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:r_extension 46a767e5283c 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:r_take 94e94a61bbe8 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:r_u16 9cfc52969e39 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:r_u24 cb97d1444061 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:r_u8 1afacd759995 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:w_bytes f4a6abb4b24a ca6844521dd0
+src/network_drivers/tls/tls13_msg/tls13_msg.c:w_mark e9e8b55ecd95 ca6844521dd0
+src/network_drivers/tls/tls13_msg/tls13_msg.c:w_patch16 620405176296 39539ffd3e1a
+src/network_drivers/tls/tls13_msg/tls13_msg.c:w_patch24 6c9d59d84cd8 ca6844521dd0
+src/network_drivers/tls/tls13_msg/tls13_msg.c:w_u16 eb39fe323f73 ca6844521dd0
 src/network_drivers/tls/tls13_msg/tls13_msg.c:w_u24 dc67fd802ad8 f4299524229b
-src/network_drivers/tls/tls13_msg/tls13_msg.c:w_u8 39121a9b9d78 e7bd5ebc0059
+src/network_drivers/tls/tls13_msg/tls13_msg.c:w_u8 39121a9b9d78 ca6844521dd0
 src/network_drivers/tls/tls_client/tls_client.c:flight_send eea5e6230ba9 309456baf5c2
 src/network_drivers/tls/tls_client/tls_client.c:keys_wipe 242f9317d18a 309456baf5c2
 src/network_drivers/tls/tls_client/tls_client.c:layer_end b1c11dbe625d 309456baf5c2
@@ -432,6 +431,7 @@ src/services/net/ws_client/ws_client.c:ws_send_close db8216085608 ae8e413a8500
 src/services/net/ws_client/ws_client.c:ws_take_close 22b5ff1046f0 1c85a5e83235
 src/services/net/ws_client/ws_client.c:ws_tx f7c54b11ddf9 9fd306c133a2
 src/services/net/ws_client/ws_client.c:ws_tx_plain f19b254e0306 9fd306c133a2
+src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_pkt_recv b23bd543a171 91ce402d08f4
 
 [unreached]
 
@@ -5329,6 +5329,8 @@ test_redis_resp.test_sending_commands_to_a_redis_server
 test_redis_resp.test_sets_and_pushes
 test_redis_resp.test_simple_strings_and_errors
 test_redis_resp.test_unknown_first_bytes_are_refused
+test_regex.test_a_full_pool_matches_nothing
+test_regex.test_a_text_with_more_places_than_the_cell
 test_regex.test_anchored_full_match
 test_regex.test_class_escaped_bound_at_end
 test_regex.test_class_escaped_members
@@ -5352,6 +5354,7 @@ test_regex.test_numeric_class_plus
 test_regex.test_optional_quantifier
 test_regex.test_pathological_pattern_terminates_no_match
 test_regex.test_range_class_only
+test_regex.test_the_longest_path
 test_regex.test_trailing_backslash_atom
 test_relay.test_backpressure
 test_relay.test_bidirectional
