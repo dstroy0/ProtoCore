@@ -11,6 +11,7 @@
 #include "network_drivers/presentation/codec/base64/base64.h"
 #include "network_drivers/transport/tcp/client/client.h"
 #include "services/net/ws_client/ws_client.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -300,7 +301,7 @@ void test_each_connection_has_a_new_key(void)
     setUp();
     TEST_ASSERT_TRUE(connects());
     TEST_ASSERT_EQUAL_UINT32(16u, key_sent(second, raw, EMBED_SIZEOF(raw)));
-    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = second, .bytes = KEY_LENGTH) != 0);
+    TEST_ASSERT_TRUE(!protocore_octets_eq(first, second, KEY_LENGTH));
 }
 
 // --- data frames (sec 5.4, sec 5.6) ---------------------------------------------------------------------------------
@@ -386,8 +387,7 @@ void test_each_frame_has_a_new_mask(void)
     client_sent(0x81u, (const embed_u8 *)"Hi", 2u);
     WsClient.send_text(work());
     host_peer_pump();
-    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = (const embed_u8 *)tcp_captured() + 2,
-                                .bytes = EMBED_SIZEOF(first)) != 0);
+    TEST_ASSERT_TRUE(!protocore_octets_eq(first, (const embed_u8 *)tcp_captured() + 2, EMBED_SIZEOF(first)));
     client_sent(0x81u, (const embed_u8 *)"Hi", 2u);
 }
 

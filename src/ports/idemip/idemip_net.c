@@ -25,6 +25,7 @@
 #include "memoria_operor/memoria_operor.h"    // The copies into the send storage and the frame buffers (memor).
 #include "ports/board_profiles/dram2_pools.h" // The zero of the pools of the stack.
 #include "server/core/worker/worker.h"        // mmgr_buf_zero, and the owners of the units.
+#include "shared/octets/octets.h"
 
 #include "server/storage/mnt/mnt.h" // Mnt.active: the store that keeps the RFC 7217 secret key.
 #include "shared/ip/ip.h"           // Ip: the text of an address
@@ -1285,8 +1286,7 @@ static embed_bool net_ip_same(const protocore_net_ip *left, const protocore_net_
         return EMBED_FALSE;
     }
     const embed_word len = protocore_net_ip_is_v6(left) ? IDEMIP_IP6_ADDR_LEN : 4u;
-    return (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->bytes, .other = right->bytes, .bytes = len) ==
-                        0);
+    return (embed_bool)(protocore_octets_eq(left->bytes, right->bytes, len));
 }
 
 // Gives the datagram of the last Dispatch.input to the callback of its binding.
@@ -1524,8 +1524,7 @@ static void net_dhcp_receive(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *
     // them builds the route table of the address in use again.
     const embed_word route_bytes = (embed_word)io->route_count * EMBED_SIZEOF(Dhcp4Route);
     const embed_bool same_routes = (embed_bool)(io->route_count == n->dhcp_route_count &&
-                                                EMBED_CALL(memor.cmp, MemoriaCfg, .src = io->routes,
-                                                           .other = n->dhcp_routes, .bytes = route_bytes) == 0);
+                                                protocore_octets_eq(io->routes, n->dhcp_routes, route_bytes));
     if (acked && !same_routes)
     {
         n->dhcp_route_count = io->route_count;
@@ -1744,7 +1743,7 @@ static const embed_u8 s_net6_unspecified[IDEMIP_IP6_ADDR_LEN] = {0u};
 
 static embed_bool net6_same(const embed_u8 *a, const embed_u8 *b)
 {
-    return (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = IDEMIP_IP6_ADDR_LEN) == 0);
+    return (embed_bool)(protocore_octets_eq(a, b, IDEMIP_IP6_ADDR_LEN));
 }
 
 static void net6_copy(embed_u8 *dst, const embed_u8 *src)
@@ -3268,8 +3267,7 @@ static embed_bool net_ip_any(const protocore_net_ip *a)
 {
     static const embed_u8 zero[IDEMIP_IP6_ADDR_LEN] = {0u};
     const embed_word len = protocore_net_ip_is_v6(a) ? IDEMIP_IP6_ADDR_LEN : (protocore_net_ip_is_v4(a) ? 4u : 0u);
-    return (embed_bool)(len == 0u ||
-                        EMBED_CALL(memor.cmp, MemoriaCfg, .src = a->bytes, .other = zero, .bytes = len) == 0);
+    return (embed_bool)(len == 0u || protocore_octets_eq(a->bytes, zero, len));
 }
 
 // EMBED_TRUE where the two local addresses can name one socket. Either one is the address of any interface, or the

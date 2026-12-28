@@ -16,6 +16,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "server/signaling/bus_capture/bus_capture.h"
+#include "shared/octets/octets.h"
 #include "shared/pcap/pcap.h"
 
 #include <unity.h>
@@ -315,8 +316,7 @@ static void records_differ(const CanFrame *x, const CanFrame *y)
     BusCaptureV.can_to_socketcan_args.cap = EMBED_SIZEOF(b);
     BusCapture.can_to_socketcan(protocore_bus_capture_span());
     TEST_ASSERT_EQUAL_UINT(PROTOCORE_SOCKETCAN_FRAME_LEN, BusCaptureV.n);
-    TEST_ASSERT_NOT_EQUAL(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (EMBED_SIZEOF(a)))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)(protocore_octets_eq(a, b, EMBED_SIZEOF(a)) ? 0 : 1)));
 }
 
 void test_every_frame_field_reaches_the_record(void)

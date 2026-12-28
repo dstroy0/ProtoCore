@@ -6,6 +6,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "services/net/smtp/smtp.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -55,8 +56,7 @@ static int mock_send(void *c, const embed_u8 *d, embed_word n)
     if (m->fail_send_prefix)
     {
         embed_word pn = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (m->fail_send_prefix), .cap = MMGR_CARCER_MAX);
-        if (n >= pn &&
-            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d), .other = (m->fail_send_prefix), .bytes = (pn))) == 0)
+        if (n >= pn && ((int)protocore_octets_eq(d, m->fail_send_prefix, pn)))
         {
             return (int)n - 1;
         }

@@ -15,6 +15,7 @@
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#include "shared/octets/octets.h"
 #include "src/crypto/asymmetric/x25519.h"
 #include "src/sha256.h"
 
@@ -51,7 +52,7 @@ typedef struct
 
 static embed_bool h3_take_status(void *c, const char *nm, embed_word nl, const char *v, embed_word vl)
 {
-    if (nl == 7 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (nm), .other = (":status"), .bytes = (7))) == 0)
+    if (nl == 7 && ((int)protocore_octets_eq(nm, ":status", 7)))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (((H3StatusCtx *)c)->s), .src = (v), .bytes = (vl));
         ((H3StatusCtx *)c)->s[vl] = 0;
@@ -71,7 +72,7 @@ static void keep_field(char *dst, embed_word cap, const char *want, const char *
                        const char *value, embed_word vlen)
 {
     const embed_word want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = 32u);
-    if (nlen == want_len && EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = want, .bytes = nlen) == 0)
+    if (nlen == want_len && protocore_octets_eq(name, want, nlen))
     {
         TEST_ASSERT_LESS_THAN(cap, vlen);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = value, .bytes = vlen);
@@ -540,8 +541,7 @@ void test_http3_get_end_to_end()
                         }
                         else if (hf.type == H3_DATA)
                         {
-                            if (hf.length == 8 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (hp),
-                                                                   .other = ("hello h3"), .bytes = (8))) == 0)
+                            if (hf.length == 8 && ((int)protocore_octets_eq(hp, "hello h3", 8)))
                             {
                                 data_ok = EMBED_TRUE;
                             }

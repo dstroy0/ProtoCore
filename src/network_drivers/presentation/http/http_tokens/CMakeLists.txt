@@ -5,4 +5,5 @@ protocore_add_module(network_drivers/presentation/http/http_tokens
   HEADER_ONLY
   DEPS
     mmgr
+    shared/octets
 )

@@ -13,6 +13,7 @@
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.find: a quoted parameter key, and the boundary in a Content-Type
 #include "memoria_operor/memoria_operor.h"
 #include "multipart.h"
+#include "shared/octets/octets.h"
 
 // Longest parameter key the header scan will match ("name=", "filename=").
 #define MULTIPART_KEY_MAX 32
@@ -27,7 +28,7 @@ static char *mem_find(char *hay, embed_word hlen, const char *needle, embed_word
     }
     for (embed_word i = 0; i + nlen <= hlen; i++)
     {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = hay + i, .other = needle, .bytes = nlen) == 0)
+        if (protocore_octets_eq(hay + i, needle, nlen))
         {
             return hay + i;
         }

@@ -15,6 +15,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
+#include "shared/octets/octets.h"
 #include "src/crypto/asymmetric/ed25519.h"
 #include "src/crypto/hash/sha512.h"
 
@@ -289,8 +290,7 @@ void test_rfc8446_4_4_3_signed_content(void)
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_FALSE;
     Tls13Msg.cert_verify_content(tls13_msg_work);
     TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(WANT), Tls13MsgV.n);
-    TEST_ASSERT_NOT_EQUAL(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (cli), .other = (out), .bytes = (EMBED_SIZEOF(WANT)))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)(protocore_octets_eq(cli, out, EMBED_SIZEOF(WANT)) ? 0 : 1)));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, cli, 64);             // the pad is the same
     TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT + 97, cli + 97, 33);   // separator + hash are the same
     TEST_ASSERT_EQUAL_UINT8_ARRAY("client", cli + 64 + 9, 6); // only the role word differs

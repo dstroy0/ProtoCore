@@ -12,6 +12,7 @@
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/ssh.h"                           // the span of a connection
 #include "network_drivers/presentation/ssh/transport/transport/transport.h" // ssh_sess: the authed flag of a dispatch
+#include "shared/octets/octets.h"
 #include <unity.h>
 #if PROTOCORE_SSH_PORT_FORWARD
 #include "network_drivers/application/dns/dns_resolver/dns_resolver.h" // the name server of a target name
@@ -1276,15 +1277,14 @@ static long find_bytes(const embed_u8 *hay, embed_word len, const char *needle, 
     embed_word at = 0u;
     while (n > 0u && at + n <= len)
     {
-        const embed_u8 *const hit =
-            (const embed_u8 *)EMBED_CALL(memor.chr, MemoriaCfg, .src = hay + at, .bytes = len - at, .val = needle[0]);
+        const embed_u8 *const hit = (const embed_u8 *)protocore_octet_find(hay + at, len - at, needle[0]);
         if (hit == EMBED_NULL)
         {
             return -1;
         }
         // Explicit cast: hit lies in hay, at or past hay + at. Thus the difference is not negative.
         at = (embed_word)(hit - hay);
-        if (at + n <= len && EMBED_CALL(memor.cmp, MemoriaCfg, .src = hit, .other = needle, .bytes = n) == 0)
+        if (at + n <= len && protocore_octets_eq(hit, needle, n))
         {
             return (long)at;
         }

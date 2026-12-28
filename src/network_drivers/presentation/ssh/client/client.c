@@ -23,6 +23,7 @@
 #include "network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.h" // SshKexHash (SHA-256/SHA-512 by method)
 #include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"         // rsa-sha2-256/512 host-key verify
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#include "shared/octets/octets.h"
 #include "src/crypto/asymmetric/dh_group14.h" // dh_group14: diffie-hellman-group14-sha256
 #include "src/crypto/asymmetric/ecdh_p256.h"  // ecdh_p256: ecdh-sha2-nistp256
 #include "src/crypto/asymmetric/ed25519.h"    // ed25519: the login key
@@ -242,8 +243,7 @@ static embed_bool handle_kexdh_reply(const embed_u8 *p, embed_word len)
     sha256.begin(fwork);
     sha256.take(fwork, ks, ks_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fp, .src = sha256.finish(fwork), .bytes = IDEMIP_SHA256_LEN);
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = fp, .other = SSH_CLIENT_CTX(protocore_ssh_client_span())->cfg.host_pin,
-                   .bytes = 32) != 0)
+    if (!protocore_octets_eq(fp, SSH_CLIENT_CTX(protocore_ssh_client_span())->cfg.host_pin, 32))
     {
         cli_fail("relay host key does not match the pin");
         return EMBED_FALSE;

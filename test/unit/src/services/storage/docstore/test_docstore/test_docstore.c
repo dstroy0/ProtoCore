@@ -8,6 +8,7 @@
 #include "services/storage/dbm/dbm.h"
 #include "services/storage/docstore/docstore.h"
 #include "services/storage/wal/wal_store/wal_store.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -107,7 +108,7 @@ static embed_bool get_eq(const char *id, const char *expect)
         return EMBED_FALSE;
     }
     return (embed_word)n == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (expect), .cap = MMGR_CARCER_MAX) &&
-           ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (expect), .bytes = (n))) == 0;
+           ((int)protocore_octets_eq(buf, expect, n));
 }
 
 typedef struct

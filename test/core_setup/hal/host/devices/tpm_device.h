@@ -37,6 +37,7 @@
 
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
+#include "shared/octets/octets.h"
 #include "src/crypto/hash/sha3.h"
 #include "src/crypto/pqc/ml_dsa.h"
 #include "src/sha256.h"
@@ -305,8 +306,7 @@ static inline embed_u32 protocore_tpm_dev_auths(protocore_tpm_dev *d, embed_u16 
         {
             return PROTOCORE_TPM_DEV_RC_AUTH_MISSING;
         }
-        if (len != lens[i] ||
-            (len != 0u && EMBED_CALL(memor.cmp, MemoriaCfg, .src = password, .other = passwords[i], .bytes = len) != 0))
+        if (len != lens[i] || (len != 0u && !protocore_octets_eq(password, passwords[i], len)))
         {
             return PROTOCORE_TPM_DEV_RC_AUTH_FAIL;
         }

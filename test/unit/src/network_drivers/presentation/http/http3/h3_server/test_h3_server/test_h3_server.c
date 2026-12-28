@@ -19,6 +19,7 @@
 #include "network_drivers/transport/tcp/common/common.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore.h"
+#include "shared/octets/octets.h"
 #include "src/crypto/asymmetric/x25519.h"
 #include "src/sha256.h"
 
@@ -69,7 +70,7 @@ typedef struct
 
 static embed_bool h3_take_status(void *c, const char *nm, embed_word nl, const char *v, embed_word vl)
 {
-    if (nl == 7 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (nm), .other = (":status"), .bytes = (7))) == 0)
+    if (nl == 7 && ((int)protocore_octets_eq(nm, ":status", 7)))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (((H3StatusCtx *)c)->s), .src = (v), .bytes = (vl));
         ((H3StatusCtx *)c)->s[vl] = 0;
@@ -365,8 +366,7 @@ static embed_bool response_ok(QuicPacketKeys *ap_s)
                 }
                 else if (hf.type == H3_DATA)
                 {
-                    if (hf.length == 10 && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (hp), .other = ("bridged h3"),
-                                                            .bytes = (10))) == 0)
+                    if (hf.length == 10 && ((int)protocore_octets_eq(hp, "bridged h3", 10)))
                     {
                         data_ok = EMBED_TRUE;
                     }

@@ -12,6 +12,7 @@
 
 #include "memoria_operor/memoria_operor.h" // memor.cmp / memor.cpy / memor.set
 #include "network_drivers/datalink/roaming/roaming.h"
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -34,7 +35,7 @@ EMBED_BEGIN_DECLS
 
 static embed_bool mac_eq(const embed_u8 *a, const embed_u8 *b)
 {
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = a, .other = b, .bytes = PROTOCORE_ROAM_BSSID_LEN) == 0;
+    return protocore_octets_eq(a, b, PROTOCORE_ROAM_BSSID_LEN);
 }
 
 // Index of the strongest candidate that is not the serving BSS, or -1 if there is none.

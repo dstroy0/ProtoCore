@@ -11,6 +11,7 @@
 #include "memoria_operor/memoria_operor.h"       // memor.set / memor.cmp: the fixed-width compares and clears
 #include "server/core/worker/worker.h"           // The persistent end that holds the key material of this module.
 #include "services/net/snmp/snmp_v3/snmp_v3.h"
+#include "shared/octets/octets.h"
 
 #if PROTOCORE_ENABLE_SNMP
 
@@ -589,7 +590,7 @@ static void apply_set_all(embed_u8 *work, embed_word nvb, embed_bool v2c, long *
 static embed_bool community_match(const char *stored, const char *p, embed_word len)
 {
     return stored[0] != '\0' && EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stored, .cap = len + 1) == len &&
-           EMBED_CALL(memor.cmp, MemoriaCfg, .src = stored, .other = p, .bytes = len) == 0;
+           protocore_octets_eq(stored, p, len);
 }
 
 // Response-PDU (RFC 3416 sec 4.2.4): request-id, error-status, error-index, then the first nout

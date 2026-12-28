@@ -13,6 +13,7 @@
 #include "server/clock/clock.h"
 #include "services/iot/coap/coap/coap.h"
 #include "services/iot/coap/coaps_server/coaps_server.h"
+#include "shared/octets/octets.h"
 #include "src/crypto/asymmetric/ed25519.h"
 #include "src/crypto/asymmetric/x25519.h"
 #include "src/sha256.h"
@@ -91,8 +92,7 @@ static embed_bool take_out_for(const char *ip, embed_u16 port, OutDg *dst)
     for (embed_word i = 0; i < protocore_net_host_dgram_n; i++)
     {
         const protocore_net_host_dgram *d = &protocore_net_host_dgrams[i];
-        if (d->dst_port != port || ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d->addr), .other = (want.bytes),
-                                                    .bytes = (EMBED_SIZEOF(d->addr)))) != 0)
+        if (d->dst_port != port || ((int)!protocore_octets_eq(d->addr, want.bytes, EMBED_SIZEOF(d->addr))))
         {
             continue;
         }

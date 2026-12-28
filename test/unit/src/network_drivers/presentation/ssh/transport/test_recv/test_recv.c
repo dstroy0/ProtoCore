@@ -14,6 +14,7 @@
 #include "network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include "server/core/worker/worker.h" // protocore_plain_guard
+#include "shared/octets/octets.h"
 #include "src/crypto/aead/aes_gcm.h"
 #include "src/crypto/aead/chacha20_poly1305_ssh.h"
 #include <unity.h>
@@ -170,9 +171,8 @@ void test_s6_each_mode_carries_the_payload(void)
                                                    EMBED_SIZEOF(s_wire) - first, &dir),
                                       MODES[k].name);
         // The frame holds no plaintext: the payload is not at its offset of an unencrypted packet (sec 6).
-        TEST_ASSERT_NOT_EQUAL_INT_MESSAGE(
-            0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_wire + 5, .other = IGNORE, .bytes = EMBED_SIZEOF(IGNORE)),
-            MODES[k].name);
+        TEST_ASSERT_NOT_EQUAL_INT_MESSAGE(0, (protocore_octets_eq(s_wire + 5, IGNORE, EMBED_SIZEOF(IGNORE)) ? 0 : 1),
+                                          MODES[k].name);
         TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads(s_wire, first + second), MODES[k].name);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u, s_seen_count, MODES[k].name);
         TEST_ASSERT_EQUAL_size_t_MESSAGE(EMBED_SIZEOF(IGNORE), s_seen_len, MODES[k].name);

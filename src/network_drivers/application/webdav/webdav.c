@@ -15,6 +15,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/webdav/webdav.h"
 #include "shared/hex/hex.h"
+#include "shared/octets/octets.h"
 #include "verba_scribo/verba_scribo.h"
 
 // The entries that this file calls before their definitions. --- the entries
@@ -332,7 +333,7 @@ static embed_bool prop_tag_echo(const char *body, embed_word start, embed_word e
     const embed_word trail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = &body[start], .cap = open_end - start,
                                         .other = " \t\r\n", .other_cap = EMBED_SIZEOF(" \t\r\n"), .ci = EMBED_FALSE);
     const embed_word tl = open_end - start - trail;
-    if (tl == 0 || EMBED_CALL(memor.chr, MemoriaCfg, .src = &body[start], .bytes = tl, .val = '<') != EMBED_NULL)
+    if (tl == 0 || protocore_octet_find(&body[start], tl, '<') != EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -353,9 +354,8 @@ static embed_word prop_value_skip(const char *body, embed_word body_len, embed_w
     const embed_word from = end + 1;
     const char *close = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = body + from, .cap = body_len - from,
                                    .other = "</", .other_cap = EMBED_SIZEOF("</"), .ci = EMBED_FALSE);
-    const char *gt = close ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = close,
-                                                      .bytes = body_len - (embed_word)(close - body), .val = '>')
-                           : EMBED_NULL;
+    const char *gt =
+        close ? (const char *)protocore_octet_find(close, body_len - (embed_word)(close - body), '>') : EMBED_NULL;
     return gt ? (embed_word)(gt - body) + 1 : body_len;
 }
 
@@ -382,7 +382,7 @@ embed_word protocore_webdav_proppatch_ms(const embed_u8 *work, char *buf, embed_
     embed_word i = 0;
     while (i < body_len && emitted < PROTOCORE_WEBDAV_MAX_PROPS)
     {
-        const char *open = EMBED_CALL(memor.chr, MemoriaCfg, .src = body + i, .bytes = body_len - i, .val = '<');
+        const char *open = protocore_octet_find(body + i, body_len - i, '<');
         if (open == EMBED_NULL)
         {
             i = body_len; // the rest has no tag
@@ -394,7 +394,7 @@ embed_word protocore_webdav_proppatch_ms(const embed_u8 *work, char *buf, embed_
         {
             start++;
         }
-        const char *gt = EMBED_CALL(memor.chr, MemoriaCfg, .src = body + start, .bytes = body_len - start, .val = '>');
+        const char *gt = protocore_octet_find(body + start, body_len - start, '>');
         if (gt == EMBED_NULL)
         {
             break; // a tag with no '>'

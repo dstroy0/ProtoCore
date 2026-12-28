@@ -19,6 +19,7 @@
 #include "services/iot/coap/coap/coap.h"   // CoapV.exchange: the client of a request.
 #include "services/iot/coap/coaps/coaps.h" // Coaps.process: the handshake and the CoAP exchange.
 #include "shared/ip/ip.h" // Ip.parse: a reply's destination, and PROTOCORE_IP_STR_MAX: the text of a peer
+#include "shared/octets/octets.h"
 
 #if PROTOCORE_HAS_NET_STACK
 #include "network_drivers/transport/udp/server/server.h" // UdpListener: the bound port
@@ -247,7 +248,7 @@ static CoapsSlot *slot_by_cid(embed_u8 *work, const embed_u8 *cid, embed_word av
         DtlsServerV.local_cid_args.out = sc;
         DtlsServer.local_cid(work);
         embed_word sl = DtlsServerV.n;
-        if (sl && sl <= avail && EMBED_CALL(memor.cmp, MemoriaCfg, .src = cid, .other = sc, .bytes = sl) == 0)
+        if (sl && sl <= avail && protocore_octets_eq(cid, sc, sl))
         {
             return s;
         }

@@ -19,6 +19,7 @@ EMBED_BEGIN_DECLS
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#include "shared/octets/octets.h"
 #include "src/common.h" // span.eq: the compare in constant time
 #include "src/crypto/asymmetric/x25519.h"
 
@@ -177,8 +178,7 @@ static embed_bool client_params_ok(const QuicTls *qt)
 {
     const QuicTransportParams *const peer = &qt->peer;
     return !peer->server_only && peer->has_initial_scid && peer->initial_scid_len == qt->cfg.peer_scid_len &&
-           EMBED_CALL(memor.cmp, MemoriaCfg, .src = peer->initial_scid, .other = qt->cfg.peer_scid,
-                      .bytes = peer->initial_scid_len) == 0;
+           protocore_octets_eq(peer->initial_scid, qt->cfg.peer_scid, peer->initial_scid_len);
 }
 
 static embed_bool process_client_hello(const embed_u8 *work, QuicTls *qt, const embed_u8 *msg, embed_word msg_len)

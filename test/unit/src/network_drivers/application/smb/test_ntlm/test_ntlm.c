@@ -16,7 +16,8 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/ntlm/ntlm.h"
 #include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the digests
-#include "src/crypto/hash/md4.h"       // md4: the digest that the hash of a password must match
+#include "shared/octets/octets.h"
+#include "src/crypto/hash/md4.h" // md4: the digest that the hash of a password must match
 
 #include <unity.h>
 
@@ -145,14 +146,13 @@ void test_only_the_user_is_uppercased(void)
     embed_u8 lower_domain[16];
     ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "domain", lower_domain);
     TEST_ASSERT_TRUE(ntlm_ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (WANT), .other = (lower_domain), .bytes = (16))) !=
-                     0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(WANT, lower_domain, 16)));
 
     // An empty domain is legal and gives its own key.
     embed_u8 no_domain[16];
     ntlm_ok = Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "", no_domain);
     TEST_ASSERT_TRUE(ntlm_ok);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (WANT), .other = (no_domain), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(WANT, no_domain, 16)));
 }
 
 // The call widens the password to UTF-16LE before the hash. Thus the NT hash is case-sensitive, and no two forms
@@ -164,12 +164,12 @@ void test_nt_hash_is_case_sensitive(void)
     embed_u8 empty[16];
     Ntlm.nt_hash(ntlm_work, "Password", a);
     Ntlm.nt_hash(ntlm_work, "password", b);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(a, b, 16)));
 
     // MD4 of the empty string is a fixed value. Thus an empty password still yields a defined hash
     // that differs from every non-empty one.
     Ntlm.nt_hash(ntlm_work, "", empty);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (empty), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(a, empty, 16)));
 }
 
 // The response length is 48 + the target-info length, from the temp layout in MS-NLMP 3.3.2. That layout is 16
@@ -222,7 +222,7 @@ void test_timestamp_is_carried_and_bound_in(void)
     ntlm_n = Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
                               EMBED_SIZEOF(TARGET_INFO), other, EMBED_SIZEOF(other), EMBED_NULL);
     TEST_ASSERT_EQUAL_size_t(84, ntlm_n);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (out), .other = (other), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(out, other, 16)));
 }
 
 // The server challenge is the replay defense. So it must be bound into the proof string: the same
@@ -242,9 +242,8 @@ void test_server_challenge_is_bound_into_the_proof(void)
                      EMBED_SIZEOF(TARGET_INFO), a, EMBED_SIZEOF(a), EMBED_NULL);
     Ntlm.v2_response(ntlm_work, owf, OTHER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, TARGET_INFO,
                      EMBED_SIZEOF(TARGET_INFO), b, EMBED_SIZEOF(b), EMBED_NULL);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) !=
-                     0);                              // the proof strings differ
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(a + 16, b + 16, 68); // temp is identical: only the proof moved
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(a, b, 16))); // the proof strings differ
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(a + 16, b + 16, 68);        // temp is identical: only the proof moved
 }
 
 // MS-NLMP 2.2.2.10: MsvAvFlags is AvId 6 with a 32-bit value. In it, 0x00000002 indicates that the client provides
@@ -315,8 +314,7 @@ void test_mic_flag_changes_the_response_and_fails_closed(void)
                      EMBED_SIZEOF(TARGET_INFO), plain_resp, EMBED_SIZEOF(plain_resp), EMBED_NULL);
     Ntlm.v2_response(ntlm_work, owf, SERVER_CHALLENGE, CLIENT_CHALLENGE, ZERO_TIME, flagged, fl, flagged_resp,
                      EMBED_SIZEOF(flagged_resp), EMBED_NULL);
-    TEST_ASSERT_TRUE(
-        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (plain_resp), .other = (flagged_resp), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(plain_resp, flagged_resp, 16)));
 
     embed_u8 small[40];
     ntlm_n = Ntlm.set_mic_flag(ntlm_work, TARGET_INFO, EMBED_SIZEOF(TARGET_INFO), small, 35);
@@ -376,13 +374,13 @@ void test_mic_binds_the_key_and_every_message(void)
     embed_u8 b[16];
     Ntlm.mic(ntlm_work, k1, (const embed_u8 *)"neg", 3, (const embed_u8 *)"chal", 4, (const embed_u8 *)"auth", 4, a);
     Ntlm.mic(ntlm_work, k2, (const embed_u8 *)"neg", 3, (const embed_u8 *)"chal", 4, (const embed_u8 *)"auth", 4, b);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(a, b, 16)));
 
     Ntlm.mic(ntlm_work, k1, (const embed_u8 *)"neg", 3, (const embed_u8 *)"chal", 4, (const embed_u8 *)"autH", 4, b);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(a, b, 16)));
 
     Ntlm.mic(ntlm_work, k1, (const embed_u8 *)"Neg", 3, (const embed_u8 *)"chal", 4, (const embed_u8 *)"auth", 4, b);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(a, b, 16)));
 }
 
 // The scratch that widens Uppercase(User) + domain to UTF-16LE holds 256 characters. Thus the call refuses a longer
@@ -436,8 +434,7 @@ void test_a_user_outside_ascii_has_capital_letters(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(upper, lower, EMBED_SIZEOF(upper));
     TEST_ASSERT_TRUE(Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "\xC3\xBC", lower));
     TEST_ASSERT_TRUE(Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "\xC3\x9C", upper));
-    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = lower, .other = upper, .bytes = EMBED_SIZEOF(upper)) !=
-                     0);
+    TEST_ASSERT_TRUE(!protocore_octets_eq(lower, upper, EMBED_SIZEOF(upper)));
     TEST_ASSERT_FALSE(Ntlm.ntowfv2(ntlm_work, nt_hash, "\xFC", DOMAIN_NAME, lower));
     TEST_ASSERT_FALSE(Ntlm.ntowfv2(ntlm_work, nt_hash, USER, "\xFC", lower));
 }

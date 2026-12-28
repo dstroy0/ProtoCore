@@ -13,6 +13,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
+#include "shared/octets/octets.h"
 
 // --- the entries -----------------------------------------------------------
 
@@ -41,8 +42,7 @@ embed_bool protocore_tls13_rpk_ed25519_from_spki(const embed_u8 *work, const emb
     (void)work;
 
     static const embed_u8 PREFIX[12] = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00};
-    if (len != PROTOCORE_TLS13_ED25519_SPKI_LEN ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = spki, .other = PREFIX, .bytes = EMBED_SIZEOF(PREFIX)) != 0)
+    if (len != PROTOCORE_TLS13_ED25519_SPKI_LEN || !protocore_octets_eq(spki, PREFIX, EMBED_SIZEOF(PREFIX)))
     {
         return EMBED_FALSE;
     }

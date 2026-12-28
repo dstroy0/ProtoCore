@@ -20,6 +20,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "services/opcua/opcua.h"
+#include "shared/octets/octets.h"
 
 // protocore_opcua_protocore_handler() names ProtoHandler in both build arms. Thus the include cannot sit behind
 // the PROTOCORE_HAS_NET_STACK guard below.
@@ -348,8 +349,7 @@ static embed_bool r_request_header(UaReader *r, embed_u32 *request_handle)
 static embed_bool r_msg_preamble(const embed_u8 *msg, embed_word len, UaReader *r, OpcUaMsg *m)
 {
     UaMsgHeader h;
-    if (!protocore_opcua_parse_header(msg, len, &h) ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "MSG", .bytes = 3) != 0)
+    if (!protocore_opcua_parse_header(msg, len, &h) || !protocore_octets_eq(h.type, "MSG", 3))
     {
         return EMBED_FALSE;
     }
@@ -403,8 +403,7 @@ embed_bool protocore_opcua_parse_header(const embed_u8 *buf, embed_word len, UaM
 embed_bool protocore_opcua_parse_hello(const embed_u8 *msg, embed_word len, OpcUaHello *out)
 {
     UaMsgHeader h;
-    if (!protocore_opcua_parse_header(msg, len, &h) ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "HEL", .bytes = 3) != 0)
+    if (!protocore_opcua_parse_header(msg, len, &h) || !protocore_octets_eq(h.type, "HEL", 3))
     {
         return EMBED_FALSE;
     }
@@ -478,8 +477,7 @@ embed_word protocore_opcua_build_error(embed_u32 error_code, const char *reason,
 embed_bool protocore_opcua_parse_open(const embed_u8 *msg, embed_word len, OpcUaOpenChannel *out)
 {
     UaMsgHeader h;
-    if (!protocore_opcua_parse_header(msg, len, &h) ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "OPN", .bytes = 3) != 0)
+    if (!protocore_opcua_parse_header(msg, len, &h) || !protocore_octets_eq(h.type, "OPN", 3))
     {
         return EMBED_FALSE;
     }
@@ -648,8 +646,7 @@ static void w_response_header(UaWriter *w, embed_i64 now_ft, embed_u32 request_h
 embed_bool protocore_opcua_parse_msg(const embed_u8 *msg, embed_word len, OpcUaMsg *out)
 {
     UaMsgHeader h;
-    if (!protocore_opcua_parse_header(msg, len, &h) ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "MSG", .bytes = 3) != 0)
+    if (!protocore_opcua_parse_header(msg, len, &h) || !protocore_octets_eq(h.type, "MSG", 3))
     {
         return EMBED_FALSE;
     }
@@ -1763,7 +1760,7 @@ static embed_bool opcua_take(OpcuaConn *conn, embed_word want)
 
 static embed_bool opcua_type_is(const UaMsgHeader *h, const char *type)
 {
-    return (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = h->type, .other = type, .bytes = 3) == 0);
+    return (embed_bool)(protocore_octets_eq(h->type, type, 3));
 }
 
 // The answer to a Hello, in s_opcua.resp. Zero when the message is malformed.

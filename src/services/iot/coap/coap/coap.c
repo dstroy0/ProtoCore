@@ -21,6 +21,7 @@
 #include "network_drivers/transport/udp/server/server.h" // UdpListener: the receive port and its replies.
 #include "server/clock/clock.h"                          // Clock.ms: the age of a cached answer.
 #include "shared/ip/ip.h"                                // Ip.parse: the address of an observer
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -1089,8 +1090,7 @@ static embed_u16 dgram_mid(const embed_u8 *data)
 static embed_bool same_token(const embed_u8 *work, const CoapObserver *o)
 {
     return o->tkl == COAP_CTX(work)->last_tkl &&
-           (o->tkl == 0 || EMBED_CALL(memor.cmp, MemoriaCfg, .src = o->token, .other = COAP_CTX(work)->last_token,
-                                      .bytes = o->tkl) == 0);
+           (o->tkl == 0 || protocore_octets_eq(o->token, COAP_CTX(work)->last_token, o->tkl));
 }
 
 // The entry belongs to this endpoint (RFC 7641 sec 4.1: the key of the list is client endpoint and Token).

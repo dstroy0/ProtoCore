@@ -14,6 +14,7 @@
 #include "rx_feed.h"
 #include "server/core/proto_handler/proto_handler.h"
 #include "server/storage/mnt/mnt.h"
+#include "shared/octets/octets.h"
 #include <unity.h>
 
 static embed_u8 mnt_work[16]; // the borrow an entry takes; Mnt never reads it
@@ -1812,7 +1813,7 @@ void test_send_binary_body_with_nul(void)
     embed_word hdr_end = 0;
     for (embed_word i = 0; i + 4 <= out_len; i++)
     {
-        if (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (out + i), .other = ("\r\n\r\n"), .bytes = (4))) == 0)
+        if (((int)protocore_octets_eq(out + i, "\r\n\r\n", 4)))
         {
             hdr_end = i + 4;
             break;
@@ -1820,8 +1821,7 @@ void test_send_binary_body_with_nul(void)
     }
     TEST_ASSERT_TRUE(hdr_end > 0);
     TEST_ASSERT_EQUAL_UINT(EMBED_SIZEOF(body), (unsigned)(out_len - hdr_end));
-    TEST_ASSERT_EQUAL_INT(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (out + hdr_end), .other = (body),
-                                              .bytes = (EMBED_SIZEOF(body)))));
+    TEST_ASSERT_EQUAL_INT(0, ((int)(protocore_octets_eq(out + hdr_end, body, EMBED_SIZEOF(body)) ? 0 : 1)));
 }
 
 void test_allow_header_lists_methods(void)

@@ -20,7 +20,8 @@
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
 #include "server/core/worker/worker.h" // the context span is key material
-#include "src/crypto/aead/aead.h"      // IDEMIP_AEAD_TAG_LEN
+#include "shared/octets/octets.h"
+#include "src/crypto/aead/aead.h" // IDEMIP_AEAD_TAG_LEN
 
 static embed_u8 quic_tls_work[16];    // the borrow an entry takes; QuicTlsServer never reads it
 static embed_u8 quic_crypto_work[16]; // the borrow an entry takes; QuicCrypto never reads it
@@ -1897,12 +1898,12 @@ void protocore_quic_conn_owns(embed_u8 *work)
     {
         return;
     }
-    if (len == qc->scid_len && EMBED_CALL(memor.cmp, MemoriaCfg, .src = dcid, .other = qc->scid, .bytes = len) == 0)
+    if (len == qc->scid_len && protocore_octets_eq(dcid, qc->scid, len))
     {
         QuicConnV.ok = EMBED_TRUE;
         return;
     }
-    if (len == qc->odcid_len && EMBED_CALL(memor.cmp, MemoriaCfg, .src = dcid, .other = qc->odcid, .bytes = len) == 0)
+    if (len == qc->odcid_len && protocore_octets_eq(dcid, qc->odcid, len))
     {
         QuicConnV.ok = EMBED_TRUE;
     }

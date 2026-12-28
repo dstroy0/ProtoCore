@@ -12,6 +12,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/storage/dbm/dbm.h"
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -64,8 +65,7 @@ static int find_live(const struct protocore_dbm *db, embed_u64 hash, const char 
         {
             return -1; // empty -> the probe chain ends, key not present
         }
-        if (s->state == 1 && s->hash == hash && s->key_len == key_len &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = s->key, .other = key, .bytes = key_len) == 0)
+        if (s->state == 1 && s->hash == hash && s->key_len == key_len && protocore_octets_eq(s->key, key, key_len))
         {
             return (int)j;
         }
@@ -87,8 +87,7 @@ static int reserve(const struct protocore_dbm *db, embed_u64 hash, const char *k
         const protocore_dbm_slot *s = &db->slots[j];
         if (s->state == 1)
         {
-            if (s->hash == hash && s->key_len == key_len &&
-                EMBED_CALL(memor.cmp, MemoriaCfg, .src = s->key, .other = key, .bytes = key_len) == 0)
+            if (s->hash == hash && s->key_len == key_len && protocore_octets_eq(s->key, key, key_len))
             {
                 *is_new = EMBED_FALSE;
                 return (int)j;

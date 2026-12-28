@@ -20,6 +20,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len, eq, span: the bounded text walks
 #include "memoria_operor/memoria_operor.h"       // memor.cpy, cmp, chr: the spans of a frame
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -131,8 +132,8 @@ static embed_bool parse_len(const char *s, embed_word len, embed_word *out)
 // The index of the first @p octet in buf[at..len), or len when there is none.
 static embed_word index_of(const char *buf, embed_word at, embed_word len, char octet)
 {
-    const char *const hit = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = buf + at, .bytes = len - at,
-                                                     .val = (embed_u8)octet); // Explicit cast: the same 8 bits
+    const char *const hit =
+        (const char *)protocore_octet_find(buf + at, len - at, (embed_u8)octet); // Explicit cast: the same 8 bits
     return hit == EMBED_NULL ? len : (embed_word)(hit - buf); // Explicit cast: the hit is at or after the start
 }
 
@@ -274,8 +275,7 @@ void protocore_stomp_parse(const embed_u8 *work)
         }
         // header = header-name ":" header-value, split at the first colon (sec 9).
         const embed_word line_end = cur + ll;
-        const char *const colon_at =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = buf + cur, .bytes = ll, .val = ':');
+        const char *const colon_at = (const char *)protocore_octet_find(buf + cur, ll, ':');
         if (colon_at == EMBED_NULL)
         {
             return; // header entry with no colon
@@ -290,8 +290,7 @@ void protocore_stomp_parse(const embed_u8 *work)
         // The first content-length entry sizes the body (sec 4.3.1, sec 4.4), also past the last entry that the frame
         // keeps. A value that is no count of digits, or one that an embed_word does not hold, fails the frame.
         if (!have_content_length && entry.name_len == PROTOCORE_STOMP_CONTENT_LENGTH_LEN &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry.name, .other = PROTOCORE_STOMP_CONTENT_LENGTH,
-                       .bytes = PROTOCORE_STOMP_CONTENT_LENGTH_LEN) == 0)
+            protocore_octets_eq(entry.name, PROTOCORE_STOMP_CONTENT_LENGTH, PROTOCORE_STOMP_CONTENT_LENGTH_LEN))
         {
             if (!parse_len(entry.value, entry.value_len, &content_length))
             {
@@ -357,8 +356,7 @@ void protocore_stomp_header(const embed_u8 *work)
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PROTOCORE_STOMP_HEADER_NAME_MAX);
     for (embed_word i = 0; i < f->header_count; i++)
     {
-        if (f->headers[i].name_len == nlen &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = f->headers[i].name, .other = name, .bytes = nlen) == 0)
+        if (f->headers[i].name_len == nlen && protocore_octets_eq(f->headers[i].name, name, nlen))
         {
             StompV.value = f->headers[i].value;
             StompV.value_len = f->headers[i].value_len;

@@ -16,9 +16,10 @@
 #include "endian/endian.h"         // magna_extremitas.rd: the lengths of a CertificateEntry
 #endif
 
-#include "memoria_operor/memoria_operor.h"    // memor.cmp / memor.set
-#include "server/core/worker/worker.h"        // the persistent end a verification's bytes come from
-#include "shared/der/der.h"                   // the reader the key and the signature are decoded with
+#include "memoria_operor/memoria_operor.h" // memor.cmp / memor.set
+#include "server/core/worker/worker.h"     // the persistent end a verification's bytes come from
+#include "shared/der/der.h"                // the reader the key and the signature are decoded with
+#include "shared/octets/octets.h"
 #include "src/crypto/asymmetric/ecdsa_p256.h" // ecdsa_p256.verify: P-256 over the TBS
 #include "src/crypto/asymmetric/ed25519.h"    // ed25519.verify: likewise
 #include "src/crypto/asymmetric/rsa.h"        // rsa.pkcs1_verify and rsa.pss_verify over the TBS
@@ -352,7 +353,7 @@ void protocore_x509_verify_tls_server(const embed_u8 *work)
 static embed_bool name_eq(const X509Bytes *name, const X509Bytes *other)
 {
     return (embed_bool)(name->len != 0u && name->len == other->len &&
-                        EMBED_CALL(memor.cmp, MemoriaCfg, .src = name->p, .other = other->p, .bytes = name->len) == 0);
+                        protocore_octets_eq(name->p, other->p, name->len));
 }
 
 void protocore_x509_verify_link(embed_u8 *work)

@@ -16,6 +16,7 @@
 #include "network_drivers/application/smb/smb2/smb2.h"
 #include "network_drivers/application/smb/smb_client/smb_client.h"
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
+#include "shared/octets/octets.h"
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -165,9 +166,7 @@ int main()
     SmbResult smb_client_value3 =
         SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, EMBED_SIZEOF(buf), &got, sock_send, sock_recv, &fd);
     r = smb_client_value3;
-    embed_bool match =
-        (got == plen) &&
-        (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (buf), .other = (payload), .bytes = (plen))) == 0);
+    embed_bool match = (got == plen) && (((int)protocore_octets_eq(buf, payload, plen)));
     ([&]() -> embed_word {
         static const mmgr_field spec[] = {
             {MMGR_FK_LIT, 0u, (embed_u16)(EMBED_SIZEOF("smb_read -> ") - 1u), "smb_read -> "},

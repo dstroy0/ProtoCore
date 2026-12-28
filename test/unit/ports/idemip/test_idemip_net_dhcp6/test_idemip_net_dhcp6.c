@@ -13,6 +13,7 @@
 #include "memoria_operor/memoria_operor.h" // memor.cmp
 #include "ports/idemip/idemip_net.h"       // protocore_net_get_addr6
 #include "protocore_net_host.h"
+#include "shared/octets/octets.h"
 #include "src/idemip.h" // IDEMIP_ICMP6_RA_FLAG_M, IDEMIP_ICMP6_RA_FLAG_O
 
 #include <unity.h>
@@ -41,7 +42,7 @@ static embed_u8 held_state(const embed_u8 *address)
         protocore_net_ip entry;
         embed_u8 state = 0u;
         if (protocore_net_get_addr6(slot, &entry, &state) && protocore_net_ip_is_v6(&entry) &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry.bytes, .other = address, .bytes = 16u) == 0)
+            protocore_octets_eq(entry.bytes, address, 16u))
         {
             return state;
         }

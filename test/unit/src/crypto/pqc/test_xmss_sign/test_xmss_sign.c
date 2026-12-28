@@ -12,6 +12,7 @@
 #include "crypto/pqc/xmss/xmss.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
+#include "shared/octets/octets.h"
 #include "test/core_setup/hal/host/host_xmss_signer.h"
 
 #include <unity.h>
@@ -114,7 +115,7 @@ void test_each_signature_spends_one_index(void)
     TEST_ASSERT_TRUE(Xmss.sign(g_work, 0u, kat->msg, kat->msg_len, g_sig, EMBED_SIZEOF(g_sig), &sig_len));
     TEST_ASSERT_TRUE(Xmss.remaining(0u) == before - 2u);
     TEST_ASSERT_EQUAL_size_t(first_len, sig_len);
-    TEST_ASSERT_NOT_EQUAL(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = g_sig, .bytes = sig_len));
+    TEST_ASSERT_NOT_EQUAL(0, (protocore_octets_eq(first, g_sig, sig_len) ? 0 : 1));
 
     embed_word pub_len = 0u;
     embed_bool multi = EMBED_FALSE;

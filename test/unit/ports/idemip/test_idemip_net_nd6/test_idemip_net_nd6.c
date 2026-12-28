@@ -14,6 +14,7 @@
 #include "src/idemip.h" // IDEMIP_ND6_MAX_NEIGHBOR_ADVERTISEMENT
 
 #include "memoria_operor/memoria_operor.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -282,7 +283,7 @@ static embed_bool address_of(const embed_u8 *prefix, protocore_net_ip *out)
     {
         embed_u8 held = 0u;
         if (protocore_net_get_addr6(slot, out, &held) && held == PROTOCORE_NET_ADDR6_PREFERRED &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = out->bytes, .other = prefix, .bytes = 8u) == 0)
+            protocore_octets_eq(out->bytes, prefix, 8u))
         {
             return EMBED_TRUE;
         }

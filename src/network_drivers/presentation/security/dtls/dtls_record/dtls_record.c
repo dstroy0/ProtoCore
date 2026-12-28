@@ -13,6 +13,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_record/dtls_record.h"
+#include "shared/octets/octets.h"
 
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "server/core/worker/worker.h" // the secure pool: header-protection key schedule
@@ -299,7 +300,7 @@ embed_bool protocore_dtls_record_unprotect(const embed_u8 *work, DtlsRecordKeys 
         // A connection-id record: a CID must have been negotiated for this direction, and it must be
         // ours (the CID is not length-prefixed on the wire - its length is known only from negotiation).
         if (expected_cid_len == 0 || off + expected_cid_len > rec_len ||
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = rec + off, .other = expected_cid, .bytes = expected_cid_len) != 0)
+            !protocore_octets_eq(rec + off, expected_cid, expected_cid_len))
         {
             return EMBED_FALSE;
         }

@@ -12,6 +12,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/smb2/smb2.h"
+#include "shared/octets/octets.h"
 
 #include "src/aes_cmac.h"               // The message signature of SMB 3.x (aes_cmac).
 #include "src/crypto/aead/aes_ccm.h"    // The AES-128-CCM and AES-256-CCM of SMB 3.x (aes_ccm).
@@ -96,7 +97,7 @@ embed_bool protocore_smb2_parse_header(const embed_u8 *work, const embed_u8 *buf
     {
         return EMBED_FALSE;
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = buf, .other = SMB2_PROTOCOL_ID, .bytes = 4) != 0 ||
+    if (!protocore_octets_eq(buf, SMB2_PROTOCOL_ID, 4) ||
         (embed_u16)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = buf + 4, .width = MMGR_ENDIAN_16) != 64)
     {
         return EMBED_FALSE;

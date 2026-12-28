@@ -17,6 +17,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/codec/hpack_prim/hpack_prim.h" // shared prefix-int + Huffman
 #include "network_drivers/presentation/http/http2/hpack/hpack.h"
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -418,14 +419,14 @@ static embed_word hpack_encode_header_run(const embed_u8 *work, embed_u8 *out, e
     for (int i = 1; i <= 61; i++)
     {
         if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = STATIC[i][0], .cap = name_len + 1) == name_len &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = STATIC[i][0], .other = name, .bytes = name_len) == 0)
+            protocore_octets_eq(STATIC[i][0], name, name_len))
         {
             if (!name_idx)
             {
                 name_idx = i;
             }
             if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = STATIC[i][1], .cap = value_len + 1) == value_len &&
-                EMBED_CALL(memor.cmp, MemoriaCfg, .src = STATIC[i][1], .other = value, .bytes = value_len) == 0)
+                protocore_octets_eq(STATIC[i][1], value, value_len))
             {
                 full_idx = i;
                 break;

@@ -16,6 +16,7 @@
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "network_drivers/transport/tcp/server/server.h"
+#include "shared/octets/octets.h"
 #include "test/core_setup/hal/host/host_peer.h"
 
 #include <unity.h>
@@ -386,7 +387,7 @@ static long find_octets(const embed_u8 *hay, embed_word len, const char *needle)
     const embed_word n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = needle, .cap = 64u);
     for (embed_word at = 0u; at + n <= len; at++)
     {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = hay + at, .other = needle, .bytes = n) == 0)
+        if (protocore_octets_eq(hay + at, needle, n))
         {
             return (long)at;
         }

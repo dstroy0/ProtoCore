@@ -28,7 +28,8 @@
 #include "octetus_introitus_exitus/octetus_introitus_exitus.h" // The byte verbs of a frame (byteio, protocore_ssh_read_string_at).
 #include "server/clock/clock.h"                                // Uses protocore_millis() (re-key timer).
 #include "server/core/worker/worker.h" // Uses temporary_buf_alloc - host-key staging off the worker stack.
-#include "src/common.h"                // The compare in constant time (span.eq).
+#include "shared/octets/octets.h"
+#include "src/common.h" // The compare in constant time (span.eq).
 #include "src/crypto/aead/aes_gcm.h"
 #include "src/crypto/aead/chacha20_poly1305_ssh.h"
 #include "src/crypto/asymmetric/dh_group14.h" // The method diffie-hellman-group14-sha256.
@@ -697,8 +698,7 @@ static embed_bool hostkey_usable(embed_u8 tag, embed_bool as_client)
 static embed_bool kexinit_name_is(const SshKexinitRead *r, const char *want)
 {
     const embed_word len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = PROTOCORE_SSH_NAME_MAX + 1u);
-    return (embed_bool)(len == r->name_len &&
-                        EMBED_CALL(memor.cmp, MemoriaCfg, .src = r->name, .other = want, .bytes = len) == 0);
+    return (embed_bool)(len == r->name_len && protocore_octets_eq(r->name, want, len));
 }
 
 // Take the name that is complete. RFC 4253 sec 7.1: the algorithm is the first name of the list of the CLIENT that the
@@ -937,8 +937,8 @@ static embed_bool ident_protoversion_ok(const embed_u8 *line, embed_u16 n)
         return EMBED_FALSE; // no '-' closing the protoversion
     }
     const embed_u16 vlen = (embed_u16)(p - 4);
-    return (vlen == 3 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = line + 4, .other = "2.0", .bytes = 3) == 0) ||
-           (vlen == 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = line + 4, .other = "1.99", .bytes = 4) == 0);
+    return (vlen == 3 && protocore_octets_eq(line + 4, "2.0", 3)) ||
+           (vlen == 4 && protocore_octets_eq(line + 4, "1.99", 4));
 }
 
 void protocore_ssh_transport_recv_ident(const embed_u8 *work)
@@ -983,8 +983,7 @@ void protocore_ssh_transport_recv_ident(const embed_u8 *work)
                 n--;
             }
 
-            const embed_bool ssh_line =
-                n >= 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = s->ident_buf, .other = "SSH-", .bytes = 4) == 0;
+            const embed_bool ssh_line = n >= 4 && protocore_octets_eq(s->ident_buf, "SSH-", 4);
             if (ssh_line && (n > SSH_VERSION_CONTENT_MAX || !ident_protoversion_ok(s->ident_buf, n)))
             {
                 SshTransportV.i32 = -1;
@@ -1396,7 +1395,7 @@ static embed_bool parse_rsa_pubkey(const embed_u8 *blob, embed_u32 blen, embed_u
     {
         return EMBED_FALSE;
     }
-    if (type_len != 7 || EMBED_CALL(memor.cmp, MemoriaCfg, .src = type, .other = "ssh-rsa", .bytes = 7) != 0)
+    if (type_len != 7 || !protocore_octets_eq(type, "ssh-rsa", 7))
     {
         return EMBED_FALSE;
     }
@@ -1427,7 +1426,7 @@ static embed_bool parse_ed25519_pubkey(const embed_u8 *blob, embed_u32 blen, emb
     {
         return EMBED_FALSE;
     }
-    if (type_len != 11 || EMBED_CALL(memor.cmp, MemoriaCfg, .src = type, .other = "ssh-ed25519", .bytes = 11) != 0)
+    if (type_len != 11 || !protocore_octets_eq(type, "ssh-ed25519", 11))
     {
         return EMBED_FALSE;
     }
@@ -1455,8 +1454,7 @@ static embed_bool parse_ecdsa_pubkey(const embed_u8 *blob, embed_u32 blen, embed
     {
         return EMBED_FALSE;
     }
-    if (type_len != 19 ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = type, .other = "ecdsa-sha2-nistp256", .bytes = 19) != 0)
+    if (type_len != 19 || !protocore_octets_eq(type, "ecdsa-sha2-nistp256", 19))
     {
         return EMBED_FALSE;
     }
@@ -1466,7 +1464,7 @@ static embed_bool parse_ecdsa_pubkey(const embed_u8 *blob, embed_u32 blen, embed
     {
         return EMBED_FALSE;
     }
-    if (curve_len != 8 || EMBED_CALL(memor.cmp, MemoriaCfg, .src = curve, .other = "nistp256", .bytes = 8) != 0)
+    if (curve_len != 8 || !protocore_octets_eq(curve, "nistp256", 8))
     {
         return EMBED_FALSE;
     }
@@ -4375,7 +4373,7 @@ embed_bool ssh_pubkey_algo_supported(const char *pk_algo, const embed_u8 *blob, 
         (embed_u32)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = blob_type, .cap = SSH_AUTH_ALGO_MAX);
     return blob_len >= 4u + tlen &&
            (embed_u32)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = blob, .width = MMGR_ENDIAN_32) == tlen &&
-           EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob + 4, .other = blob_type, .bytes = tlen) == 0;
+           protocore_octets_eq(blob + 4, blob_type, tlen);
 }
 
 // The key type that a blob names, and the buffers for its parts. A connection has them on the temporary tier for one
@@ -4409,14 +4407,14 @@ static void pubkey_parts_release(const SshPubkeyParts *parts)
 // the caller gives them back with pubkey_parts_release.
 static embed_bool pubkey_parts_parse(const embed_u8 *blob, embed_u32 blob_len, SshPubkeyParts *parts)
 {
-    parts->is_ed = blob_len >= 4 + 11 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob,
-                                                    .other = "\x00\x00\x00\x0b"
+    parts->is_ed = blob_len >= 4 + 11 && protocore_octets_eq(blob,
+                                                             "\x00\x00\x00\x0b"
                                                              "ssh-ed25519",
-                                                    .bytes = 4 + 11) == 0;
-    parts->is_ecdsa = blob_len >= 4 + 19 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob,
-                                                       .other = "\x00\x00\x00\x13"
+                                                             4 + 11);
+    parts->is_ecdsa = blob_len >= 4 + 19 && protocore_octets_eq(blob,
+                                                                "\x00\x00\x00\x13"
                                                                 "ecdsa-sha2-nistp256",
-                                                       .bytes = 4 + 19) == 0;
+                                                                4 + 19);
     parts->n_be = pubkey_part_alloc(PROTOCORE_RSA_KEY_BYTES);
     parts->e_be = pubkey_part_alloc(4);
     parts->ed_pub = pubkey_part_alloc(32);

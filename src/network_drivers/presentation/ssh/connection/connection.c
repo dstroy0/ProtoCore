@@ -23,6 +23,7 @@
 #include "server/clock/clock.h"                                // Clock.ms: the time of the last inbound data
 #include "server/core/worker/worker.h" // temporary_buf_alloc / buf_release: the dispatch reply buffer.
 #include "shared/log/log.h"            // PROTOCORE_LOGD
+#include "shared/octets/octets.h"
 
 #if PROTOCORE_ENABLE_SSH_SFTP || PROTOCORE_ENABLE_SSH_SCP
 #include "network_drivers/presentation/ssh/app/server/server.h" // SshAppServer: the service a channel request binds
@@ -790,10 +791,8 @@ void protocore_ssh_connection_global_request_handle(const embed_u8 *work)
     }
     embed_bool want_reply = payload[off++] != 0;
 
-    embed_bool is_fwd =
-        (name_len == 13 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = "tcpip-forward", .bytes = 13) == 0);
-    embed_bool is_cancel = (name_len == 20 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = name,
-                                                         .other = "cancel-tcpip-forward", .bytes = 20) == 0);
+    embed_bool is_fwd = (name_len == 13 && protocore_octets_eq(name, "tcpip-forward", 13));
+    embed_bool is_cancel = (name_len == 20 && protocore_octets_eq(name, "cancel-tcpip-forward", 20));
 
     // RFC 4254 sec 7.1: only a client asks for a remote forward, and a client rejects the request from a server. It
     // then gets the answer of a request with an unknown name.
@@ -1076,16 +1075,12 @@ void protocore_ssh_connection_channel_handle_open(const embed_u8 *work)
     // not, a corrupt server gets a shell, a file transfer or a connection to another host from the client, with no
     // login.
     const embed_bool as_client = ssh_pkt[i].is_client;
-    embed_bool is_session = !as_client && type_len == 7 &&
-                            EMBED_CALL(memor.cmp, MemoriaCfg, .src = type, .other = "session", .bytes = 7) == 0;
-    embed_bool is_dtcpip = !as_client && type_len == 12 &&
-                           EMBED_CALL(memor.cmp, MemoriaCfg, .src = type, .other = "direct-tcpip", .bytes = 12) == 0;
+    embed_bool is_session = !as_client && type_len == 7 && protocore_octets_eq(type, "session", 7);
+    embed_bool is_dtcpip = !as_client && type_len == 12 && protocore_octets_eq(type, "direct-tcpip", 12);
     // RFC 4254 sec 7.2: for a connection to a port with a remote forward, the listen end opens a channel to the other
     // side. That channel travels toward the end that asked for the forward. Thus only that end accepts it. The listen
     // end sends them, and treats an inbound one as a type that it does not serve.
-    embed_bool is_fwd_tcpip = (type_len == 15 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = type,
-                                                            .other = "forwarded-tcpip", .bytes = 15) == 0) &&
-                              as_client;
+    embed_bool is_fwd_tcpip = (type_len == 15 && protocore_octets_eq(type, "forwarded-tcpip", 15)) && as_client;
     if (!is_session && !is_dtcpip && !is_fwd_tcpip)
     {
         SshConnectionV.i32 = build_open_failure(out, cap, sender, 3u, out_len);
@@ -1414,11 +1409,11 @@ void protocore_ssh_connection_channel_handle_request(const embed_u8 *work)
     // still sees the request-specific argument at its expected place.
     embed_word fields = off;
     embed_bool accept = EMBED_FALSE;
-    if (rtype_len == 5 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "shell", .bytes = 5) == 0)
+    if (rtype_len == 5 && protocore_octets_eq(rtype, "shell", 5))
     {
         accept = EMBED_TRUE; // sec 6.5: no request-specific data follows
     }
-    else if (rtype_len == 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "exec", .bytes = 4) == 0)
+    else if (rtype_len == 4 && protocore_octets_eq(rtype, "exec", 4))
     {
         SshConnectionV.pty.p = payload;
         SshConnectionV.chan.len = len;
@@ -1427,7 +1422,7 @@ void protocore_ssh_connection_channel_handle_request(const embed_u8 *work)
         protocore_ssh_connection_req_strings_present(work);
         accept = SshConnectionV.ok;
     }
-    else if (rtype_len == 3 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "env", .bytes = 3) == 0)
+    else if (rtype_len == 3 && protocore_octets_eq(rtype, "env", 3))
     {
         SshConnectionV.pty.p = payload;
         SshConnectionV.chan.len = len;
@@ -1436,7 +1431,7 @@ void protocore_ssh_connection_channel_handle_request(const embed_u8 *work)
         protocore_ssh_connection_req_strings_present(work);
         accept = SshConnectionV.ok;
     }
-    else if (rtype_len == 7 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "pty-req", .bytes = 7) == 0)
+    else if (rtype_len == 7 && protocore_octets_eq(rtype, "pty-req", 7))
     {
         // sec 6.2: allocate a terminal for this session. The dimensions are "only informational". Thus this layer
         // records them, and the owner of the session decides if it has a terminal to give. No handler means no
@@ -1459,8 +1454,7 @@ void protocore_ssh_connection_channel_handle_request(const embed_u8 *work)
             accept = EMBED_TRUE;
         }
     }
-    else if (rtype_len == 13 &&
-             EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "window-change", .bytes = 13) == 0)
+    else if (rtype_len == 13 && protocore_octets_eq(rtype, "window-change", 13))
     {
         // sec 6.7: a receiver should not answer this message. The reply below has a gate on want_reply, which sec 6.7
         // fixes FALSE. Thus a correct peer gets no answer.
@@ -2488,7 +2482,7 @@ static int on_rforward_cancel(embed_u8 ssh_slot, const char *addr, embed_word ad
 {
     SshRFwdBind *const bind = rbind_find(ssh_slot, bind_port);
     if (bind == EMBED_NULL || addr_len >= EMBED_SIZEOF(bind->bind_addr) || bind->bind_addr[addr_len] != '\0' ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = addr, .other = bind->bind_addr, .bytes = addr_len) != 0)
+        !protocore_octets_eq(addr, bind->bind_addr, addr_len))
     {
         return -1;
     }

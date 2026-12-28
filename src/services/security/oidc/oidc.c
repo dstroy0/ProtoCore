@@ -13,6 +13,7 @@
 
 #include "services/security/oidc/oidc.h"
 #include "memoria_operor/memoria_operor.h"
+#include "shared/octets/octets.h"
 #include "spatium/spatium.h"
 
 #if PROTOCORE_ENABLE_OIDC
@@ -90,7 +91,7 @@ static const char kDigits[] = "0123456789";
 // True when the @p vl octets at @p v are the @p wl octets of @p want.
 static embed_bool text_is(const char *v, embed_word vl, const char *want, embed_word wl)
 {
-    return vl == wl && EMBED_CALL(memor.cmp, MemoriaCfg, .src = v, .other = want, .bytes = wl) == 0;
+    return vl == wl && protocore_octets_eq(v, want, wl);
 }
 
 // True when [p, e) has an octet, and its first one is @p octet.
@@ -297,8 +298,8 @@ static embed_bool hex4(const char *p, embed_u32 *out)
     embed_u32 value = 0u;
     for (embed_word k = 0u; k < 4u; k++)
     {
-        const char *const at = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = kHexDigits,
-                                                        .bytes = EMBED_SIZEOF(kHexDigits) - 1u, .val = (embed_u8)p[k]);
+        const char *const at =
+            (const char *)protocore_octet_find(kHexDigits, EMBED_SIZEOF(kHexDigits) - 1u, (embed_u8)p[k]);
         if (!at)
         {
             return EMBED_FALSE;
@@ -323,8 +324,7 @@ static embed_word json_escape(const char *p, embed_word left, embed_u32 *cp)
     if (p[1] != 'u')
     {
         const char *const at =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = kJsonEscapeName,
-                                     .bytes = EMBED_SIZEOF(kJsonEscapeName) - 1u, .val = (embed_u8)p[1]);
+            (const char *)protocore_octet_find(kJsonEscapeName, EMBED_SIZEOF(kJsonEscapeName) - 1u, (embed_u8)p[1]);
         if (!at)
         {
             return 0u;
@@ -524,8 +524,7 @@ static embed_bool aud_contains(const char *s, const char *e, const char *want)
     const char *const end = v + vl;
     for (;;)
     {
-        const char *const q =
-            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = (embed_word)(end - p), .val = '"');
+        const char *const q = (const char *)protocore_octet_find(p, (embed_word)(end - p), '"');
         if (!q)
         {
             return EMBED_FALSE;
@@ -553,19 +552,19 @@ static embed_bool str_member_is(const char *s, const char *e, const char *name, 
 // exactly two '.' separators and three non-empty parts.
 static embed_bool split_compact(const char *tok, embed_word len, OidcCompact *parts)
 {
-    const char *d1 = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = tok, .bytes = len, .val = '.');
+    const char *d1 = (const char *)protocore_octet_find(tok, len, '.');
     if (!d1)
     {
         return EMBED_FALSE;
     }
     embed_word rem = len - (embed_word)(d1 + 1 - tok);
-    const char *d2 = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = d1 + 1, .bytes = rem, .val = '.');
+    const char *d2 = (const char *)protocore_octet_find(d1 + 1, rem, '.');
     if (!d2)
     {
         return EMBED_FALSE;
     }
     embed_word rem2 = len - (embed_word)(d2 + 1 - tok);
-    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = d2 + 1, .bytes = rem2, .val = '.'))
+    if (protocore_octet_find(d2 + 1, rem2, '.'))
     {
         return EMBED_FALSE;
     }

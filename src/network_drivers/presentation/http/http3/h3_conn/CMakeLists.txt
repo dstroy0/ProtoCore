@@ -6,6 +6,7 @@ protocore_add_module(network_drivers/presentation/http/http3/h3_conn
   SOURCES h3_conn.c
   PRIVATE_DEPS
     mmgr
+    shared/octets
     network_drivers/presentation/http/http3/h3_frame
     network_drivers/presentation/http/http3/qpack
     network_drivers/presentation/http/http3/quic_conn

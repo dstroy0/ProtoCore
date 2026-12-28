@@ -16,6 +16,7 @@
 #include "cellularum_laboro/cellularum_laboro.h" // str: the bounded-run walks
 #include "memoria_operor/memoria_operor.h"
 #include "shared/hex/hex.h"
+#include "shared/octets/octets.h"
 #include "spatium/spatium.h"
 #include "verba_scribo/verba_scribo.h" // verba_scribo frame builder
 
@@ -350,7 +351,7 @@ void protocore_audit_log_verify(embed_u8 *work)
         const protocore_audit_entry *e = &AUDIT_LOG_CTX(work)->ring[idx(AUDIT_LOG_CTX(work), i)];
         embed_u8 h[PROTOCORE_AUDIT_HASH_LEN];
         chain_hash(ws.buf, expected, e, h);
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = h, .other = e->hash, .bytes = PROTOCORE_AUDIT_HASH_LEN) != 0)
+        if (!protocore_octets_eq(h, e->hash, PROTOCORE_AUDIT_HASH_LEN))
         {
             if (first_broken_seq)
             {

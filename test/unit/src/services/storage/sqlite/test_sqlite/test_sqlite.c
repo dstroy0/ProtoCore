@@ -16,6 +16,7 @@
 #include "db_overflow.h"
 #include "memoria_operor/memoria_operor.h"
 #include "services/storage/sqlite/sqlite_format/sqlite_format.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -332,7 +333,7 @@ static embed_u32 schema_rootpage(const embed_u8 *page1, embed_u32 page_size, con
 
         TEST_ASSERT_TRUE(protocore_sqlite_record_next(&row, &st, &val, &vlen)); // name
         if (vlen != EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (want_name), .cap = MMGR_CARCER_MAX) ||
-            ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (val), .other = (want_name), .bytes = (vlen))) != 0)
+            ((int)!protocore_octets_eq(val, want_name, vlen)))
         {
             continue;
         }

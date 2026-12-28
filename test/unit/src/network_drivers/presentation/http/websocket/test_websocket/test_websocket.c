@@ -7,6 +7,7 @@
 #include "network_drivers/presentation/codec/base64/base64.h"
 #include "network_drivers/presentation/http/websocket/websocket.h"
 #include "network_drivers/transport/tcp/common/common.h"
+#include "shared/octets/octets.h"
 #include "src/sha1.h"
 
 #include "rx_feed.h"
@@ -147,8 +148,7 @@ void test_sha1_different_inputs_different_digests()
     embed_u8 d1[IDEMIP_SHA1_LEN], d2[IDEMIP_SHA1_LEN];
     sha1_of((const embed_u8 *)"abc", 3, d1);
     sha1_of((const embed_u8 *)"abd", 3, d2);
-    TEST_ASSERT_NOT_EQUAL(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d1), .other = (d2), .bytes = (IDEMIP_SHA1_LEN))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)(protocore_octets_eq(d1, d2, IDEMIP_SHA1_LEN) ? 0 : 1)));
 }
 
 void test_base64_encode_one_byte()

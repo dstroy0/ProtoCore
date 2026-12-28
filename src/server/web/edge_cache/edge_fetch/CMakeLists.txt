@@ -6,6 +6,7 @@ protocore_add_module(server/web/edge_cache/edge_fetch
   SOURCES edge_fetch.c
   PRIVATE_DEPS
     mmgr
+    shared/octets
     network_drivers/presentation/http/http_tokens
     network_drivers/presentation/http/httpcache
     server/web/edge_cache/edge_cache

@@ -19,6 +19,7 @@
 #include "server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h"
 #include "services/storage/dbm/dbm.h"
 #include "shared/http_date/http_date.h"
+#include "shared/octets/octets.h"
 #include "verba_scribo/verba_scribo.h" // verba_scribo frame builder
 
 #include "network_drivers/application/dns/dial/dial.h"
@@ -1319,8 +1320,7 @@ static void mesh_answer(embed_u8 *work, MeshConn *mc, const embed_u8 digest[32],
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = canon, .cap = PROTOCORE_EDGE_KEY_MAX);
     EdgeCacheV.key_digest_args.digest = verify;
     EdgeCache.key_digest(work);
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = verify, .other = digest, .bytes = 32) ==
-        0) // integrity: the canonical key must hash to the advertised digest
+    if (protocore_octets_eq(verify, digest, 32)) // integrity: the canonical key must hash to the advertised digest
     {
         MeshLookupCtx lc;
         lc.blob = EDGE_CACHE_PROXY_CTX(work)->mesh_hdrs;

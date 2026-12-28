@@ -16,6 +16,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/security/ikev2/ikev2_natt/ikev2_natt.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -105,35 +106,35 @@ void test_every_digest_input_matters(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (spi), .src = (SPI_I), .bytes = (8));
     spi[7] = (embed_u8)(spi[7] ^ 0x01);
     digest_of(spi, SPI_R, IP4, EMBED_SIZEOF(IP4), 500, other);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(base, other, 20)));
 
     // A different responder SPI.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (spi), .src = (SPI_R), .bytes = (8));
     spi[7] = (embed_u8)(spi[7] ^ 0x01);
     digest_of(SPI_I, spi, IP4, EMBED_SIZEOF(IP4), 500, other);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(base, other, 20)));
 
     // The SPIs swapped: the header order is part of the digest. Thus this is a different value.
     digest_of(SPI_R, SPI_I, IP4, EMBED_SIZEOF(IP4), 500, other);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(base, other, 20)));
 
     // A different address, which is what a NAT rewrote.
     embed_u8 ip[4];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (ip), .src = (IP4), .bytes = (4));
     ip[3] = (embed_u8)(ip[3] ^ 0x01);
     digest_of(SPI_I, SPI_R, ip, EMBED_SIZEOF(ip), 500, other);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(base, other, 20)));
 
     // A different port, which is what a port-translating NAT rewrote.
     digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 4500, other);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (other), .bytes = (20))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(base, other, 20)));
 
     // The port goes in big endian. Thus 0x0100 and 0x0001 are not the same input.
     embed_u8 a[20];
     embed_u8 b[20];
     digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 0x0100, a);
     digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 0x0001, b);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (20))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(a, b, 20)));
 
     // The same inputs always give the same digest.
     digest_of(SPI_I, SPI_R, IP4, EMBED_SIZEOF(IP4), 500, other);

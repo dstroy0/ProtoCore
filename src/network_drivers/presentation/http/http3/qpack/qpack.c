@@ -18,6 +18,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/codec/hpack_prim/hpack_prim.h" // shared prefix-int + Huffman
 #include "network_drivers/presentation/http/http3/qpack/qpack.h"
+#include "shared/octets/octets.h"
 
 // QPACK static table (RFC 9204 Appendix A, 0-indexed). {name, value}. Generated from the RFC.
 static const char *const QPACK_STATIC[99][2] = {
@@ -149,14 +150,14 @@ embed_word protocore_qpack_encode_header(const embed_u8 *work, embed_u8 *out, em
     for (int i = 0; i < 99; i++)
     {
         if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = QPACK_STATIC[i][0], .cap = name_len + 1) == name_len &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = QPACK_STATIC[i][0], .other = name, .bytes = name_len) == 0)
+            protocore_octets_eq(QPACK_STATIC[i][0], name, name_len))
         {
             if (name_idx < 0)
             {
                 name_idx = i;
             }
             if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = QPACK_STATIC[i][1], .cap = value_len + 1) == value_len &&
-                EMBED_CALL(memor.cmp, MemoriaCfg, .src = QPACK_STATIC[i][1], .other = value, .bytes = value_len) == 0)
+                protocore_octets_eq(QPACK_STATIC[i][1], value, value_len))
             {
                 full_idx = i;
                 break;

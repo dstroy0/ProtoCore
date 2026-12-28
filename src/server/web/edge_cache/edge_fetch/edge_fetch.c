@@ -17,6 +17,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http_tokens/http_tokens.h" // The unfold of a header section.
 #include "server/web/edge_cache/edge_fetch/edge_fetch.h"
+#include "shared/octets/octets.h"
 
 #include "proximus_operor/proximus_operor.h"             // proxim.read: the request into this fetch's buffer
 #include "server/web/edge_cache/edge_cache/edge_cache.h" // edge_header_value
@@ -38,7 +39,7 @@ static embed_word line_feed_at(const embed_u8 *b, embed_word n, embed_word at)
     {
         return n;
     }
-    const embed_u8 *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = b + at, .bytes = n - at, .val = '\n');
+    const embed_u8 *const lf = protocore_octet_find(b + at, n - at, '\n');
     if (!lf)
     {
         return n;
@@ -154,10 +155,8 @@ static embed_bool has_no_body(const embed_u8 *head, embed_word len)
         return EMBED_FALSE;
     }
     const embed_u8 *const status = head + EDGE_FETCH_STATUS_AT;
-    return (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = status, .other = " 204",
-                                   .bytes = EDGE_FETCH_STATUS_LEN) == 0 ||
-                        EMBED_CALL(memor.cmp, MemoriaCfg, .src = status, .other = " 304",
-                                   .bytes = EDGE_FETCH_STATUS_LEN) == 0);
+    return (embed_bool)(protocore_octets_eq(status, " 204", EDGE_FETCH_STATUS_LEN) ||
+                        protocore_octets_eq(status, " 304", EDGE_FETCH_STATUS_LEN));
 }
 
 // The entries that this file calls before their definitions. --- the entries

@@ -19,6 +19,7 @@
 #include "server/core/worker/worker.h"           // the temporary cell of a frame decode
 #include "services/radio/thread/thread.h"
 #include "shared/crc/crc.h" // PROTOCORE_CRC16_X25
+#include "shared/octets/octets.h"
 
 // The octets of one frame without its stuffing: the payload and the two octets of the FCS.
 #define THREAD_UNSTUFFED_CAP ((embed_u16)(PROTOCORE_THREAD_MAX_DATA + 2u))
@@ -420,8 +421,7 @@ embed_bool protocore_thread_spinel_get_utf8(const embed_u8 *work, SpinelReader *
     const embed_u8 *nul = EMBED_NULL;
     if (r->off < r->len)
     {
-        nul = (const embed_u8 *)EMBED_CALL(memor.chr, MemoriaCfg, .src = r->buf + r->off,
-                                           .bytes = (embed_word)(r->len - r->off), .val = 0u);
+        nul = (const embed_u8 *)protocore_octet_find(r->buf + r->off, (embed_word)(r->len - r->off), 0u);
     }
     if (!nul)
     {
@@ -870,8 +870,8 @@ static int frame_unstuff(const embed_u8 *work, const embed_u8 *raw, embed_u16 fl
     embed_u16 i = 0;
     while (i < flag)
     {
-        const embed_u8 *const esc = (const embed_u8 *)EMBED_CALL(memor.chr, MemoriaCfg, .src = raw + i,
-                                                                 .bytes = (embed_word)(flag - i), .val = HDLC_ESCAPE);
+        const embed_u8 *const esc =
+            (const embed_u8 *)protocore_octet_find(raw + i, (embed_word)(flag - i), HDLC_ESCAPE);
         embed_u16 run = (embed_u16)(flag - i);
         if (esc)
         {
@@ -921,8 +921,7 @@ int protocore_thread_spinel_frame_decode(const embed_u8 *work, const embed_u8 *r
     {
         return 0;
     }
-    const embed_u8 *const flag_at =
-        (const embed_u8 *)EMBED_CALL(memor.chr, MemoriaCfg, .src = raw, .bytes = len, .val = HDLC_FLAG);
+    const embed_u8 *const flag_at = (const embed_u8 *)protocore_octet_find(raw, len, HDLC_FLAG);
     if (!flag_at)
     {
         return 0; // no complete frame yet

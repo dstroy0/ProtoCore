@@ -13,6 +13,7 @@
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the length of a text
 #include "memoria_operor/memoria_operor.h"
 #include "shared/hex/hex.h" // PROTOCORE_HEX: the shared digit tables
+#include "shared/octets/octets.h"
 
 // -------------------------------------------------------------------------------------------
 // Parsing helpers (text -> bytes)
@@ -168,11 +169,10 @@ static embed_bool parse_v6(const char *s, embed_word len, embed_u8 out[16])
     while (i < len)
     {
         // Span this token up to the next ':'. A '.' in it marks an embedded IPv4 tail.
-        const char *colon = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s + i, .bytes = len - i, .val = ':');
+        const char *colon = (const char *)protocore_octet_find(s + i, len - i, ':');
         const embed_word j = colon ? (embed_word)(colon - s) : len;
         const embed_word tlen = j - i;
-        const embed_bool has_dot =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = s + i, .bytes = tlen, .val = '.') != EMBED_NULL;
+        const embed_bool has_dot = protocore_octet_find(s + i, tlen, '.') != EMBED_NULL;
 
         if (has_dot) // embedded IPv4 -> two hextets; it must be the final token
         {
@@ -440,7 +440,7 @@ void protocore_ip_parse(const embed_u8 *work)
     }
     // A ':' is in each IPv6 text and in no IPv4 text. The result goes to the caller only when the whole text is right.
     protocore_ip parsed = {PROTOCORE_IP_NONE, {0}};
-    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = s, .bytes = len, .val = ':') != EMBED_NULL)
+    if (protocore_octet_find(s, len, ':') != EMBED_NULL)
     {
         parsed.family = PROTOCORE_IP_V6;
         IpV.ok = parse_v6(s, len, parsed.bytes);
@@ -589,7 +589,7 @@ embed_bool protocore_ip_equal_at(const protocore_ip *a, const protocore_ip *b)
     {
         return EMBED_TRUE; // both the same non-address family (PROTOCORE_IP_NONE)
     }
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = a->bytes, .other = b->bytes, .bytes = n) == 0;
+    return protocore_octets_eq(a->bytes, b->bytes, n);
 }
 
 void protocore_ip_equal(const embed_u8 *work)
@@ -646,7 +646,7 @@ embed_bool protocore_ip_unspecified_at(const protocore_ip *ip)
         return EMBED_TRUE;
     }
     const embed_word n = ip->family == PROTOCORE_IP_V4 ? 4u : 16u;
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = ip->bytes, .other = ip_unspecified_octets, .bytes = n) == 0;
+    return protocore_octets_eq(ip->bytes, ip_unspecified_octets, n);
 }
 
 void protocore_ip_is_unspecified(const embed_u8 *work)
@@ -667,7 +667,7 @@ embed_bool protocore_ip_prefix_match_at(const protocore_ip *addr, const protocor
         return EMBED_FALSE;
     }
     const embed_word whole = prefix_len / 8u; // bytes that must match exactly
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = addr->bytes, .other = net->bytes, .bytes = whole) != 0)
+    if (!protocore_octets_eq(addr->bytes, net->bytes, whole))
     {
         return EMBED_FALSE;
     }

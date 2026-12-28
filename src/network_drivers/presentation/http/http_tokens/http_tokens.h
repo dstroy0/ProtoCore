@@ -19,6 +19,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -58,8 +59,7 @@ static inline void protocore_http_unfold(embed_u8 *head, embed_word len)
     embed_word at = 0u;
     while (at < len)
     {
-        const embed_u8 *const found =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = head + at, .bytes = len - at, .val = '\n');
+        const embed_u8 *const found = protocore_octet_find(head + at, len - at, '\n');
         if (found == EMBED_NULL)
         {
             return;

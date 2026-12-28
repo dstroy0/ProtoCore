@@ -16,6 +16,7 @@
 #include "network_drivers/presentation/ssh/network/network.h"
 #include "network_drivers/presentation/ssh/ssh.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#include "shared/octets/octets.h"
 #include "src/crypto/asymmetric/ed25519.h"
 #include "src/sha256.h"
 #if PROTOCORE_ENABLE_SSH_ZLIB
@@ -71,7 +72,7 @@ static embed_bool login_check(const char *user, const embed_u8 *blob, embed_word
     s_login_checks++;
     // RFC 8709 sec 4: the blob is string "ssh-ed25519", then string key. The key is thus the last 32 octets.
     return (embed_bool)(s_login_ok && blob_len == 51u && user[0] == 'd' &&
-                        EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob + 19u, .other = s_login_pub, .bytes = 32u) == 0);
+                        protocore_octets_eq(blob + 19u, s_login_pub, 32u));
 }
 
 static protocore_ssh_client_state client_state(void)
@@ -294,7 +295,7 @@ static void hide_curve25519(embed_u8 *text, embed_word len)
     static const char NAME[] = "curve25519";
     for (embed_word at = 0u; at + EMBED_SIZEOF(NAME) - 1u <= len; at++)
     {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + at, .other = NAME, .bytes = EMBED_SIZEOF(NAME) - 1u) == 0)
+        if (protocore_octets_eq(text + at, NAME, EMBED_SIZEOF(NAME) - 1u))
         {
             text[at] = (embed_u8)'x';
         }

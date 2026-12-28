@@ -19,6 +19,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "server/core/worker/worker.h" // The cellblock that holds the state of this module.
 #include "server/peripherals/hmmd/hmmd.h"
+#include "shared/octets/octets.h"
 #if PROTOCORE_HAS_BUS
 #include "server/peripherals/uart/uart.h" // the shared UART owner
 #endif
@@ -120,7 +121,7 @@ static void hmmd_parse_report(const embed_u8 *work)
         Hmmd.ok = EMBED_FALSE;
         return;
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = f, .other = HDR, .bytes = 4) != 0)
+    if (!protocore_octets_eq(f, HDR, 4))
     {
         Hmmd.ok = EMBED_FALSE;
         return;
@@ -130,7 +131,7 @@ static void hmmd_parse_report(const embed_u8 *work)
         Hmmd.ok = EMBED_FALSE;
         return; // the only report length this module emits
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = f + 6 + PROTOCORE_HMMD_REPORT_LEN, .other = FTR, .bytes = 4) != 0)
+    if (!protocore_octets_eq(f + 6 + PROTOCORE_HMMD_REPORT_LEN, FTR, 4))
     {
         Hmmd.ok = EMBED_FALSE;
         return;
@@ -397,7 +398,7 @@ static void hmmd_parse_ack(const embed_u8 *work)
         Hmmd.ok = EMBED_FALSE;
         return;
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = f, .other = CMD_HDR, .bytes = 4) != 0)
+    if (!protocore_octets_eq(f, CMD_HDR, 4))
     {
         Hmmd.ok = EMBED_FALSE;
         return;
@@ -408,7 +409,7 @@ static void hmmd_parse_ack(const embed_u8 *work)
         Hmmd.ok = EMBED_FALSE;
         return; // the declared length must account for exactly this frame
     }
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = f + 6 + dl, .other = CMD_FTR, .bytes = 4) != 0)
+    if (!protocore_octets_eq(f + 6 + dl, CMD_FTR, 4))
     {
         Hmmd.ok = EMBED_FALSE;
         return;

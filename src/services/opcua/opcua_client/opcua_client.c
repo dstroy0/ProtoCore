@@ -15,6 +15,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "services/opcua/opcua_client/opcua_client.h"
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -315,8 +316,7 @@ static embed_bool cr_msg_open(const embed_u8 *msg, embed_word len, UaReader *r, 
                               embed_u32 *service_result)
 {
     UaMsgHeader h;
-    if (!protocore_opcua_parse_header(msg, len, &h) ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "MSG", .bytes = 3) != 0 || h.size != len)
+    if (!protocore_opcua_parse_header(msg, len, &h) || !protocore_octets_eq(h.type, "MSG", 3) || h.size != len)
     {
         return EMBED_FALSE;
     }
@@ -343,8 +343,7 @@ static embed_bool cr_msg_open(const embed_u8 *msg, embed_word len, UaReader *r, 
 embed_bool protocore_opcua_client_on_ack(const embed_u8 *msg, embed_word len, OpcUaAckInfo *out)
 {
     UaMsgHeader h;
-    if (!protocore_opcua_parse_header(msg, len, &h) ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "ACK", .bytes = 3) != 0)
+    if (!protocore_opcua_parse_header(msg, len, &h) || !protocore_octets_eq(h.type, "ACK", 3))
     {
         return EMBED_FALSE;
     }
@@ -364,8 +363,7 @@ embed_bool protocore_opcua_client_on_ack(const embed_u8 *msg, embed_word len, Op
 embed_bool protocore_opcua_client_on_open(OpcUaClient *c, const embed_u8 *msg, embed_word len)
 {
     UaMsgHeader h;
-    if (!protocore_opcua_parse_header(msg, len, &h) ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "OPN", .bytes = 3) != 0 || h.size != len)
+    if (!protocore_opcua_parse_header(msg, len, &h) || !protocore_octets_eq(h.type, "OPN", 3) || h.size != len)
     {
         return EMBED_FALSE;
     }

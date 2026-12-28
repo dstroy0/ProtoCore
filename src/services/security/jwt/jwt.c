@@ -11,6 +11,7 @@
 
 #include "services/security/jwt/jwt.h"
 #include "memoria_operor/memoria_operor.h"
+#include "shared/octets/octets.h"
 
 #if PROTOCORE_ENABLE_JWT
 
@@ -70,21 +71,19 @@ typedef struct
 // different serialization and fails here.
 static embed_bool jws_split(const char *jws, embed_word jws_len, JwsParts *parts)
 {
-    const char *d1 =
-        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = jws, .bytes = jws_len, .val = (embed_u8)'.');
+    const char *d1 = (const char *)protocore_octet_find(jws, jws_len, (embed_u8)'.');
     if (!d1)
     {
         return EMBED_FALSE;
     }
     const embed_word rem1 = jws_len - (embed_word)(d1 + 1 - jws);
-    const char *d2 =
-        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = d1 + 1, .bytes = rem1, .val = (embed_u8)'.');
+    const char *d2 = (const char *)protocore_octet_find(d1 + 1, rem1, (embed_u8)'.');
     if (!d2)
     {
         return EMBED_FALSE;
     }
     const embed_word rem2 = jws_len - (embed_word)(d2 + 1 - jws);
-    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = d2 + 1, .bytes = rem2, .val = (embed_u8)'.'))
+    if (protocore_octet_find(d2 + 1, rem2, (embed_u8)'.'))
     {
         return EMBED_FALSE;
     }
@@ -387,7 +386,7 @@ void protocore_jwt_scope_allows(const embed_u8 *work)
         p += gap;
         left -= gap;
         const embed_word token = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = left, .other = " ");
-        if (token == rlen && EMBED_CALL(memor.cmp, MemoriaCfg, .src = p, .other = required, .bytes = rlen) == 0)
+        if (token == rlen && protocore_octets_eq(p, required, rlen))
         {
             JwtV.ok = EMBED_TRUE;
             return;

@@ -21,6 +21,7 @@
 #include "network_drivers/presentation/http/http_tokens/http_tokens.h"
 #include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "shared/ip/ip.h"              // validate a recovered proxy client IP (v4/v6)
+#include "shared/octets/octets.h"
 
 HttpReq http_pool[CONN_POOL_SLOTS] PROTOCORE_POOL_PLACEMENT;
 
@@ -832,7 +833,7 @@ static void version_end(HttpReq *p)
     const embed_word name_len = EMBED_SIZEOF("HTTP/") - 1u;
     const char *const text = p->cur_val;
     if (p->current_token_idx != HTTP_VERSION_LEN || text[name_len + 1u] != '.' ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = "HTTP/1.1", .bytes = name_len) != 0 ||
+        !protocore_octets_eq(text, "HTTP/1.1", name_len) ||
         !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = text, .at = name_len) ||
         !EMBED_CALL(cellul.digit, CatenaFinitaCfg, .src = text, .at = name_len + 2u))
     {
@@ -1476,11 +1477,11 @@ static embed_bool fwd_extract_client(const char *s, embed_word n, char *out, emb
     {
         // A single colon means "IPv4:port" (the address is up to the colon). Two or more colons mean a bare IPv6
         // literal. The code keeps it whole, and removes no port.
-        const char *first_colon = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = s, .bytes = n, .val = ':');
+        const char *first_colon = (const char *)protocore_octet_find(s, n, ':');
         const char *second_colon =
-            first_colon ? (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = first_colon + 1,
-                                                   .bytes = n - (embed_word)(first_colon + 1 - s), .val = ':')
-                        : EMBED_NULL;
+            first_colon
+                ? (const char *)protocore_octet_find(first_colon + 1, n - (embed_word)(first_colon + 1 - s), ':')
+                : EMBED_NULL;
         const embed_word take = (first_colon && !second_colon) ? (embed_word)(first_colon - s) : n;
         if (take == 0 || take + 1 > EMBED_SIZEOF(tok))
         {

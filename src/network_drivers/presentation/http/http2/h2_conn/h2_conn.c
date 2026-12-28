@@ -15,6 +15,7 @@
 #include "network_drivers/presentation/http/http2/h2_frame/h2_frame.h" // H2Settings, the SETTINGS ids
 #include "network_drivers/presentation/http/http2/hpack/hpack.h"       // the dynamic table this context carries
 #include "network_drivers/presentation/http/http_head/http_head.h"     // the fields of an answer
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -350,7 +351,7 @@ static embed_bool emit_header(void *ctx, const char *name, embed_word nl, const 
         }
         return EMBED_TRUE;
     }
-    if (nl == 14 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = "content-length", .bytes = 14) == 0)
+    if (nl == 14 && protocore_octets_eq(name, "content-length", 14))
     {
         note_content_length(b->work, b->stream_id, val, vl);
     }

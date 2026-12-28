@@ -16,6 +16,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h"
 #include "server/core/worker/worker.h"
+#include "shared/octets/octets.h"
 #include "spatium/spatium.h"
 #include "src/crypto/aead/aes_gcm.h" // aes_gcm: the AEAD of the records
 #include "src/crypto/kdf/hkdf.h"
@@ -410,7 +411,7 @@ void test_rfc9001_a4_retry_integrity_tag(void)
     other[0] ^= 0x01;
     embed_u8 tag2[16];
     QuicCrypto.retry_integrity_tag(quic_crypto_work, other, EMBED_SIZEOF(other), retry, retry_len - 16, tag2);
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (tag), .other = (tag2), .bytes = (16))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(tag, tag2, 16)));
 }
 
 // The size of the largest borrow that the secure pool can give now.

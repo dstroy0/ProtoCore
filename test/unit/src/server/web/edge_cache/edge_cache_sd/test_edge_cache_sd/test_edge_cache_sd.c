@@ -11,6 +11,7 @@
 #include "services/storage/dbm/dbm.h"
 #include "services/storage/wal/wal_store/wal_store.h"
 #include "shared/http_date/http_date.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -131,7 +132,7 @@ static void fill_entry(EdgeEntry *e, const char *canon, const char *etag, const 
 
 static embed_bool digest_eq(const embed_u8 a[32], const embed_u8 b[32])
 {
-    return ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (32))) == 0;
+    return ((int)protocore_octets_eq(a, b, 32));
 }
 
 void test_serialize_roundtrip_all_fields(void)

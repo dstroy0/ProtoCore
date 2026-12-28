@@ -12,6 +12,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/transportation/utmc/utmc.h"
+#include "shared/octets/octets.h"
 #include "verba_scribo/verba_scribo.h" // verba_*: the text and number writers the builders chain
 
 EMBED_BEGIN_DECLS
@@ -67,7 +68,7 @@ embed_word protocore_utmc_parse_request(const char *xml, embed_word len, char *o
     embed_word kl = 4;
     for (embed_word i = 0; i + kl < len; i++)
     {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = xml + i, .other = key, .bytes = kl) != 0)
+        if (!protocore_octets_eq(xml + i, key, kl))
         {
             continue;
         }

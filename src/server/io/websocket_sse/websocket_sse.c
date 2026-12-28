@@ -16,6 +16,7 @@
 #include "network_drivers/transport/tcp/protocol/protocol.h"           // ConnPool: the connection of a refusal
 #include "network_drivers/transport/tcp/tcp.h"
 #include "protocore.h" // protocore_resp_open and the other calls of an answer, and the two upgrade functions
+#include "shared/octets/octets.h"
 #include "verba_scribo/verba_scribo.h"
 
 #if PROTOCORE_ENABLE_WEBSOCKET
@@ -176,7 +177,7 @@ static embed_bool origin_is_good(const HttpReq *req)
         const embed_word length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s_ws_origins + at,
                                              .cap = whole - at, .other = " ", .other_cap = 2u);
         if (length != 0u && length == origin_len && length <= MAX_VAL_LEN - 2u &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_ws_origins + at, .other = origin, .bytes = length) == 0)
+            protocore_octets_eq(s_ws_origins + at, origin, length))
         {
             return EMBED_TRUE;
         }

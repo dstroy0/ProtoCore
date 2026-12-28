@@ -14,6 +14,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http_fields/http_fields.h"
 #include "network_drivers/presentation/http/http_tokens/http_tokens.h"
+#include "shared/octets/octets.h"
 
 EMBED_BEGIN_DECLS
 
@@ -44,8 +45,7 @@ EMBED_STATIC_ASSERT(999999999ULL <= (unsigned long long)PROTOCORE_WORD_MAX, "LEN
 // True when the text of @p len characters at @p text is @p want.
 static embed_bool text_is(const char *text, embed_word len, const char *want, embed_word want_len)
 {
-    return (embed_bool)(len == want_len &&
-                        EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = want, .bytes = want_len) == 0);
+    return (embed_bool)(len == want_len && protocore_octets_eq(text, want, want_len));
 }
 
 // text_is with the length of a literal.
@@ -75,9 +75,8 @@ static embed_bool value_ok(const char *value, embed_word len)
     {
         return EMBED_TRUE;
     }
-    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = 0x00u) != EMBED_NULL ||
-        EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = 0x0Au) != EMBED_NULL ||
-        EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = 0x0Du) != EMBED_NULL)
+    if (protocore_octet_find(value, len, 0x00u) != EMBED_NULL ||
+        protocore_octet_find(value, len, 0x0Au) != EMBED_NULL || protocore_octet_find(value, len, 0x0Du) != EMBED_NULL)
     {
         return EMBED_FALSE;
     }
@@ -204,8 +203,7 @@ static void take_path(HttpReq *req, embed_u8 *seen, const char *value, embed_wor
         *seen |= FIELD_MALFORMED;
         return;
     }
-    const char *const mark =
-        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = value, .bytes = len, .val = (embed_u8)'?');
+    const char *const mark = (const char *)protocore_octet_find(value, len, (embed_u8)'?');
     const embed_word path_len = mark != EMBED_NULL ? (embed_word)(mark - value) : len;
     if (!copy_whole(req->path, EMBED_SIZEOF(req->path), value, path_len))
     {

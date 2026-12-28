@@ -17,6 +17,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "server/storage/mnt_ram/mnt_ram.h"
+#include "shared/octets/octets.h"
 
 typedef struct
 {
@@ -92,7 +93,7 @@ static embed_bool ram_parent_exists(const char *name)
     {
         if (ram_used(i) && s_mnt.rf[i].is_dir &&
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_mnt.rf[i].name, .cap = PROTOCORE_MNT_NAME_MAX) == plen &&
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_mnt.rf[i].name, .other = name, .bytes = plen) == 0)
+            protocore_octets_eq(s_mnt.rf[i].name, name, plen))
         {
             return EMBED_TRUE;
         }

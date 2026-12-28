@@ -31,7 +31,8 @@ EMBED_BEGIN_DECLS
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h" // The octet moves and searches (memor.cpy, move_down, cmp, chr).
 #include "network_drivers/presentation/http/http_tokens/http_tokens.h" // The unfold of a header section.
-#include "shared/mime/mime.h"          // PROTOCORE_MIME_OCTET_STREAM: the Content-Type default (RFC 9110 sec 8.3)
+#include "shared/mime/mime.h" // PROTOCORE_MIME_OCTET_STREAM: the Content-Type default (RFC 9110 sec 8.3)
+#include "shared/octets/octets.h"
 #include "verba_scribo/verba_scribo.h" // verba_scribo: the message builder
 #ifdef PROTOCORE_HTTP_CLIENT_DEBUG
 #endif
@@ -337,7 +338,7 @@ EMBED_STATIC_ASSERT(999999999ULL <= (unsigned long long)(embed_word)-1,
 // The offset of the first LF in @p b[at..n), or @p n when there is none. The caller holds @p at below @p n.
 static embed_word line_feed_at(const embed_u8 *b, embed_word n, embed_word at)
 {
-    const embed_u8 *const lf = EMBED_CALL(memor.chr, MemoriaCfg, .src = b + at, .bytes = n - at, .val = '\n');
+    const embed_u8 *const lf = protocore_octet_find(b + at, n - at, '\n');
     if (!lf)
     {
         return n;
@@ -398,8 +399,7 @@ static const char *next_field_value(const char *value, const embed_u8 *end, cons
     // Explicit casts read the text as the octets of the section, and count the octets up to its end
     const embed_u8 *const from = (const embed_u8 *)value;
     const embed_word left = (embed_word)(end - from);
-    const embed_u8 *const lf =
-        left > 0u ? EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .bytes = left, .val = '\n') : EMBED_NULL;
+    const embed_u8 *const lf = left > 0u ? protocore_octet_find(from, left, '\n') : EMBED_NULL;
     return lf != EMBED_NULL ? field_value(lf + 1, end, name) : EMBED_NULL;
 }
 
@@ -562,7 +562,7 @@ static embed_bool content_length_read(const char *value, const char *end, embed_
 // status-line = HTTP-version SP status-code SP [ reason-phrase ], status-code = 3DIGIT (RFC 9112 sec 4).
 static embed_i32 status_line_code(const embed_u8 *head, embed_word len)
 {
-    if (len < 12u || EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = "HTTP/1.", .bytes = 7) != 0)
+    if (len < 12u || !protocore_octets_eq(head, "HTTP/1.", 7))
     {
         return HTTP_CLIENT_NO_STATUS;
     }

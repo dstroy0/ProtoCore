@@ -14,6 +14,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
+#include "shared/octets/octets.h"
 #include "src/sha256.h"
 
 #include <unity.h>
@@ -1088,8 +1089,7 @@ void test_transcript_hashes_match_the_trace(void)
     // Hashing only the ClientHello is a different transcript. Thus the anchors above are not vacuous.
     embed_u8 ch[32];
     transcript(CH_END, ch);
-    TEST_ASSERT_NOT_EQUAL(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (ch), .other = (RFC8448_CH_SH_HASH), .bytes = (32))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)(protocore_octets_eq(ch, RFC8448_CH_SH_HASH, 32) ? 0 : 1)));
 }
 
 // RFC 8446 sec 7.1's schedule, replayed against RFC 8448 sec 3's printed values:
@@ -1173,8 +1173,7 @@ void test_rfc8446_4_4_4_finished_mac(void)
     Tls13KsV.finished_args.transcript_hash = other_hash;
     Tls13KsV.finished_args.out = other;
     Tls13Ks.finished_mac(EMBED_NULL);
-    TEST_ASSERT_NOT_EQUAL(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (other), .other = (RFC8448_SERVER_VERIFY), .bytes = (32))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)(protocore_octets_eq(other, RFC8448_SERVER_VERIFY, 32) ? 0 : 1)));
 }
 
 // RFC 8446 sec 7.3: the record keys are HKDF-Expand-Label(Secret, "key", "", key_length) and
@@ -1224,8 +1223,7 @@ void test_derive_secret_matches_the_trace(void)
     // A label that differs in one octet gives an unrelated secret, and the label exists for that.
     Tls13KsV.derive_args.label = "s hs traffiC";
     Tls13Ks.derive_secret(EMBED_NULL);
-    TEST_ASSERT_NOT_EQUAL(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (out), .other = (RFC8448_S_HS), .bytes = (32))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)(protocore_octets_eq(out, RFC8448_S_HS, 32) ? 0 : 1)));
 }
 
 // RFC 8446 sec 7.1 spells the HkdfLabel prefix "tls13 "; RFC 9147 sec 5.9 replaces it with "dtls13"
@@ -1258,8 +1256,7 @@ void test_dtls_prefix_separates_the_schedules(void)
     Tls13Ks.derive_secret(EMBED_NULL);
 
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_S_HS, tls_out, 32);
-    TEST_ASSERT_NOT_EQUAL(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (dtls_out), .other = (tls_out), .bytes = (32))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)(protocore_octets_eq(dtls_out, tls_out, 32) ? 0 : 1)));
 
     // The early secret is an Extract with no label at all. Thus the two variants share it.
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_EARLY, g_ks.s + TLS13_KS_EARLY, 32);
@@ -1282,12 +1279,9 @@ void test_a_different_ecdhe_gives_a_different_handshake_secret(void)
     Tls13KsV.step.ch_sh_hash = ch_sh;
     Tls13Ks.handshake(EMBED_NULL);
 
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_HANDSHAKE),
-                                              .other = (RFC8448_HANDSHAKE), .bytes = (32))));
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_CLIENT_HS),
-                                              .other = (RFC8448_C_HS), .bytes = (32))));
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_SERVER_HS),
-                                              .other = (RFC8448_S_HS), .bytes = (32))));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)(protocore_octets_eq(g_ks.s + TLS13_KS_HANDSHAKE, RFC8448_HANDSHAKE, 32) ? 0 : 1)));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)(protocore_octets_eq(g_ks.s + TLS13_KS_CLIENT_HS, RFC8448_C_HS, 32) ? 0 : 1)));
+    TEST_ASSERT_NOT_EQUAL(0, ((int)(protocore_octets_eq(g_ks.s + TLS13_KS_SERVER_HS, RFC8448_S_HS, 32) ? 0 : 1)));
     // The early secret is upstream of the (EC)DHE. Thus it is unchanged.
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_EARLY, g_ks.s + TLS13_KS_EARLY, 32);
 }
@@ -1311,14 +1305,14 @@ void test_client_and_server_secrets_differ_at_every_level(void)
     Tls13KsV.step.ch_sfin_hash = ch_sfin;
     Tls13Ks.master(EMBED_NULL);
 
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_CLIENT_HS),
-                                              .other = (g_ks.s + TLS13_KS_SERVER_HS), .bytes = (32))));
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_CLIENT_AP),
-                                              .other = (g_ks.s + TLS13_KS_SERVER_AP), .bytes = (32))));
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_CLIENT_HS),
-                                              .other = (g_ks.s + TLS13_KS_CLIENT_AP), .bytes = (32))));
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (g_ks.s + TLS13_KS_HANDSHAKE),
-                                              .other = (g_ks.s + TLS13_KS_MASTER), .bytes = (32))));
+    TEST_ASSERT_NOT_EQUAL(
+        0, ((int)(protocore_octets_eq(g_ks.s + TLS13_KS_CLIENT_HS, g_ks.s + TLS13_KS_SERVER_HS, 32) ? 0 : 1)));
+    TEST_ASSERT_NOT_EQUAL(
+        0, ((int)(protocore_octets_eq(g_ks.s + TLS13_KS_CLIENT_AP, g_ks.s + TLS13_KS_SERVER_AP, 32) ? 0 : 1)));
+    TEST_ASSERT_NOT_EQUAL(
+        0, ((int)(protocore_octets_eq(g_ks.s + TLS13_KS_CLIENT_HS, g_ks.s + TLS13_KS_CLIENT_AP, 32) ? 0 : 1)));
+    TEST_ASSERT_NOT_EQUAL(
+        0, ((int)(protocore_octets_eq(g_ks.s + TLS13_KS_HANDSHAKE, g_ks.s + TLS13_KS_MASTER, 32) ? 0 : 1)));
 }
 
 // A schedule with no storage cannot derive anything: the early step reports it, and the later steps
@@ -1492,6 +1486,6 @@ void test_the_two_hashes_give_different_schedules(void)
                .bytes = (EMBED_SIZEOF(early256)));
 
     bind_early384(&TLS13_KDF);
-    TEST_ASSERT_NOT_EQUAL(0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (early256),
-                                              .other = (g_ks.s + TLS13_KS_EARLY), .bytes = (EMBED_SIZEOF(early256)))));
+    TEST_ASSERT_NOT_EQUAL(
+        0, ((int)(protocore_octets_eq(early256, g_ks.s + TLS13_KS_EARLY, EMBED_SIZEOF(early256)) ? 0 : 1)));
 }

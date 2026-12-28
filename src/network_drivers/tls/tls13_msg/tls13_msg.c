@@ -17,6 +17,7 @@
 #include "locus_carcerum/locus_carcerum.h"       // mmgr_buf_zero
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#include "shared/octets/octets.h"
 #include "src/crypto/asymmetric/ed25519.h"
 
 EMBED_BEGIN_DECLS
@@ -1124,8 +1125,7 @@ void protocore_tls13_msg_parse_server_hello(const embed_u8 *work)
         return;
     }
     // Sec 4.1.3: a ServerHello with this Random is a HelloRetryRequest, and not a real ServerHello.
-    out->is_hrr =
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = out->random, .other = protocore_tls13_hrr_random, .bytes = 32) == 0;
+    out->is_hrr = protocore_octets_eq(out->random, protocore_tls13_hrr_random, 32);
 
     embed_u8 sid_len = 0;
     if (!r_u8(&r, &sid_len) || sid_len > 32 || !r_take(&r, sid_len, &out->session_id))

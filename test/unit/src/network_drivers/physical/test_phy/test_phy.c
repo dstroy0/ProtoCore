@@ -22,6 +22,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
+#include "shared/octets/octets.h"
 
 #include <unity.h>
 
@@ -262,7 +263,7 @@ void test_i_egress_mac_tracks_the_route(void)
     Physical.egress_mac(protocore_physical_span());
     TEST_ASSERT_TRUE(PhysicalV.ok);
 
-    TEST_ASSERT_TRUE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sta), .other = (out), .bytes = (6))) != 0);
+    TEST_ASSERT_TRUE(((int)!protocore_octets_eq(sta, out, 6)));
     TEST_ASSERT_EQUAL_HEX8(0x02, out[0] & 0x02u);
     TEST_ASSERT_EQUAL_HEX8(0x00, out[0] & 0x01u);
 }
